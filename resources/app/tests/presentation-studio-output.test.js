@@ -30,6 +30,30 @@ test('belge renkleri ekran temasından bağımsız, LCW belge paletinden gelir',
   assert.equal(R.DOC.line, PALETTE.line); assert.equal(R.DOC.rule, PALETTE.line2); assert.equal(R.DOC.image, PALETTE.card2);
 });
 
+test('grup adetleri görsel üyeliğe göre toplanır ve dar başlığın sağ üstünde kullanılır', async () => {
+  const doc = E.createDoc({ ids: ['a', 'b', 'c', 'd', 'e', 'f'], levels: ['fabric'] });
+  const groupOf = id => ({ key: id === 'b' ? 'B' : 'A', vals: ['Uzun kumaş grubu'] });
+  doc.cards.b = { vgroup: 'A' }; doc.cards.c = { excluded: true };
+  doc.cards.d = { pinned: true, detached: true }; doc.cards.e = { pinned: true };
+  const quantities = new Map([['a', 1500], ['b', 200], ['c', 500], ['d', 100], ['e', 30], ['f', 0]]);
+  assert.deepEqual([...E.groupQuantities(doc, groupOf, id => quantities.get(id))], [['A', 1730]]);
+  assert.equal(E.sumQuantities(['d', 'f'], id => quantities.get(id)), 100);
+  assert.equal(E.sumQuantities(['f'], id => quantities.get(id)), 0);
+  assert.equal(E.sumQuantities(['missing'], id => quantities.get(id)), null);
+
+  const src = { lines: () => [], image: () => null, header: () => ({ main: 'Uzun kumaş grubu', count: '1.730 adet', quantity: true }) };
+  const plan = R.textPlan(doc, 60, [], src), g = E.geometry(doc, plan);
+  const hdr = { kind: 'hdr', key: 'A', x: 10, y: 20, w: 60 };
+  hdr.h = g.hdrH(hdr);
+  const list = R.build(doc, { g, pages: [{ id: 'p1', items: [hdr] }] }, src);
+  const header = list.pages[0].elements[0];
+  assert.equal(header.count.t, '1.730 adet');
+  assert.ok(header.count.y < header.lines[0].y);
+  assert.match(R.documentHtml(list, 'Deneme'), /right:0;top:[^>]+>.*1\.730 adet/);
+  const zip = P.build(JSZip, list, { title: 'Deneme', palette: R.DOC, titles: {} });
+  assert.match(await zip.file('ppt/slides/slide1.xml').async('string'), /1\.730 adet/);
+});
+
 test('metin satırları kart genişliğine kısaltılır; boş değer çizgiyle gösterilir', () => {
   const { list } = fixture();
   const cards = list.pages.flatMap(p => p.elements).filter(e => e.type === 'card');

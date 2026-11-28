@@ -183,6 +183,26 @@
   }
   /* groupOf(id) → { key, vals } — anahtar normalize kimlik, vals görünen değerler. */
   function effectiveKey(doc, id, groupOf) { const c = doc.cards[id]; return c && c.vgroup != null ? c.vgroup : groupOf(id).key; }
+  function groupQuantities(doc, groupOf, quantityOf) {
+    const totals = new Map();
+    for (const id of doc.order) {
+      const card = doc.cards[id];
+      if (card?.excluded || (card?.pinned && card.detached)) continue;
+      const quantity = quantityOf(id);
+      if (!Number.isFinite(quantity)) continue;
+      const key = effectiveKey(doc, id, groupOf);
+      totals.set(key, (totals.get(key) ?? 0) + quantity);
+    }
+    return totals;
+  }
+  function sumQuantities(ids, quantityOf) {
+    let total = null;
+    for (const id of ids) {
+      const quantity = quantityOf(id);
+      if (Number.isFinite(quantity)) total = (total ?? 0) + quantity;
+    }
+    return total;
+  }
   function buildChunks(doc, g, groupOf, skip = null) {
     const n = doc.grouping.levels.length, map = new Map(), valsOf = new Map(), ordOf = new Map();
     for (const id of doc.order) { const gi = groupOf(id); if (!valsOf.has(gi.key)) { valsOf.set(gi.key, gi.vals); if (gi.ord) ordOf.set(gi.key, gi.ord); } }
@@ -303,7 +323,7 @@
     return items;
   }
 
-  const pinHeaderRoom = (g, w, key, vals, count = 1) => g.hH ? g.hdrH({ key, vals, count, w, cont: false }) + g.hGap : 0;
+  const pinHeaderRoom = (g, w, key, vals, pins) => g.hH ? g.hdrH({ key, vals, count: pins.length, pins, w, cont: false }) + g.hGap : 0;
 
   /* Yerleşim: belgeyi okur, otomatik sayfaları ekler/budar (doc.pages
      güncellenir), sayfa başına öğe listesi döndürür. */
@@ -323,13 +343,13 @@
     if (g.hH) for (const id of doc.order) { const gi = groupOf(id); if (!valsOf.has(gi.key)) valsOf.set(gi.key, gi.vals); }
     /* Boş alana bırakılarak ayrılan kart ve akış başlığı olmayan diğer sabitler
        kendi başlık bandını ayırır. */
-    const pinHdr = (it, count) => {
-      const key = effectiveKey(doc, it.id, groupOf), hd = { kind: 'hdr', key, vals: valsOf.get(key) || splitVals(doc, key) || key.split(SEP), cont: false, count, x: it.x, w: it.w, pinOf: it.id };
-      const room = pinHeaderRoom(g, it.w, key, hd.vals, count);
+    const pinHdr = (it, pins = [it.id]) => {
+      const key = effectiveKey(doc, it.id, groupOf), hd = { kind: 'hdr', key, vals: valsOf.get(key) || splitVals(doc, key) || key.split(SEP), cont: false, count: pins.length, x: it.x, w: it.w, pinOf: it.id, pins };
+      const room = pinHeaderRoom(g, it.w, key, hd.vals, pins);
       hd.h = room - g.hGap; hd.y = it.y - room; return hd;
     };
     const pad = (it, need) => {
-      const top = need && need.has(it.id) ? pinHdr(it, 1).y : it.y;
+      const top = need && need.has(it.id) ? pinHdr(it).y : it.y;
       return { x: it.x - g.gap / 2, y: top - g.gap / 2, w: it.w + g.gap, h: it.y + it.h - top + g.gap };
     };
     let overflow = false;
@@ -457,7 +477,7 @@
       };
       const obstacles = items => items.filter(it => it.kind === 'area' || it.pinned).map(it => (it.kind === 'area' ? areaPad(it) : pad(it, need)));
       // Başlık bandı gereken sabit kart, başlığı üst kenar boşluğuna taşmayacak kadar aşağıda gösterilir.
-      const room = it => { if (!need || !need.has(it.id)) return it; const top = pinHdr(it, 1).y; return top >= g.m - 0.01 ? it : { ...it, y: Math.min(it.y + g.m - top, g.bottom - it.h) }; };
+      const room = it => { if (!need || !need.has(it.id)) return it; const top = pinHdr(it).y; return top >= g.m - 0.01 ? it : { ...it, y: Math.min(it.y + g.m - top, g.bottom - it.h) }; };
       for (const p of doc.pages) {
         const items = (pinned[p.id] || []).map(room);
         fill(p.id, items);
@@ -500,7 +520,7 @@
           if (run) { run.x2 = it.x + it.w; run.ids.push(it.id); } else runs.push({ key, id: it.id, ids: [it.id], x: it.x, y: it.y, x2: it.x + it.w });
         }
         for (const r of runs) {
-          const hd = pinHdr({ id: r.id, x: r.x, y: r.y, w: r.x2 - r.x }, r.ids.length); hd.pins = r.ids;
+          const hd = pinHdr({ id: r.id, x: r.x, y: r.y, w: r.x2 - r.x }, r.ids);
           if (hd.y >= g.m - 0.01 && !p.items.some(o => !r.ids.includes(o.id) && overlaps(hd, o))) p.items.push(hd);
         }
       }
@@ -715,5 +735,5 @@
 
   return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
     buildChunks, layoutPageFlow, layoutPageBlocks, layout, conflicts, findFree, resolvePinned, pageChangeConflicts, applyPageChange,
-    effectiveKey, pinHeaderRoom, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
+    effectiveKey, groupQuantities, sumQuantities, pinHeaderRoom, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
 });

@@ -73,11 +73,12 @@
   }
   function readSource(rows, info, scope, tab) {
     const built = root.BLOutputSource.build({ module: sourceOf(tab).module, rows, rowId: info.rowId, readRow: info.canonicalRow || (row => row), columns: info.columns || [], scope, lang: isEn() ? 'en' : 'tr' });
-    const meta = fieldMeta(built), models = new Map();
+    const meta = fieldMeta(built), models = new Map(), collection = tab === 'koleksiyon';
     built.items.forEach((item, i) => {
       const rec = built.records[item.image];
       let identity = null; try { identity = root.BLAIScreenData.rowImage(tab, rows[i]); } catch (_) { identity = null; }
-      models.set(String(rec.id), Object.freeze({ id: String(rec.id), title: item.title, values: Object.freeze({ ...rec.values }), keys: Object.freeze({ ...rec.keys }), identity, row: rows[i] }));
+      const quantity = collection ? root.BLCollectionModelGroups.kolParseQuantityNum(rec.values.collectionQuantity) : root.BLColumnSchema.parseNumber(rec.values.orderQuantity);
+      models.set(String(rec.id), Object.freeze({ id: String(rec.id), title: item.title, values: Object.freeze({ ...rec.values }), keys: Object.freeze({ ...rec.keys }), quantity, identity, row: rows[i] }));
     });
     // LCW AI incelemesi için tam kayıt okuyucusu (kısaltmasız; BLOutputSource.fullRecord).
     const reader = { module: sourceOf(tab).module, readRow: info.canonicalRow || (row => row), columns: info.columns || [] };
@@ -186,19 +187,23 @@
   function relayout() {
     const t = performance.now();
     groupCacheCheck();
+    S.groupQuantities = S.doc.grouping.levels.length ? E().groupQuantities(S.doc, groupOf, quantityOf) : null;
     const plan = textPlan(); S.perf.plan = performance.now() - t;
     S.res = E().layout(S.doc, groupOf, plan);
     S.perf.layout = performance.now() - t;
     for (const id of [...S.sel]) if (!S.res.index.has(id)) S.sel.delete(id);
     if (!S.doc.pages.some(p => p.id === S.activePage)) S.activePage = S.doc.pages[0].id;
   }
+  const quantityOf = id => S.models.get(id)?.quantity;
   function renderSource(imageFor) {
     return {
       lines: id => { const m = S.models.get(id); return S.doc.style.fields.map(f => { const chips = chipModel(id, f); return chips ? { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]), chips } : { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]) }; }); },
       image: imageFor,
       header: it => {
         const custom = S.doc.labels[it.key];
-        const out = { main: custom || it.vals[0] || '—', rest: custom ? '' : it.vals.slice(1).filter(Boolean).join(' · '), count: `${it.count} ${it.count === 1 ? L('model', 'model') : L('model', 'models')}${it.cont ? L(' · devam', ' · cont.') : ''}` };
+        const total = it.pins ? E().sumQuantities(it.pins, quantityOf) : S.groupQuantities?.get(it.key);
+        const count = total == null ? '—' : fmt().num.format(total);
+        const out = { main: custom || it.vals[0] || '—', rest: custom ? '' : it.vals.slice(1).filter(Boolean).join(' · '), count: `${count} ${L('adet', 'units')}${it.cont ? L(' · devam', ' · cont.') : ''}`, quantity: true };
         // Başlıkta her gruplama seviyesi ayrı satırda; Kumaş/Artwork seviyesi çip (takım parçaları A/B/C ayrı satır).
         const lv = S.doc.grouping.levels, rep = !custom && S.doc.style.chips && lv.some(chipField) ? groupRow(it.key) : null;
         out.parts = custom ? [{ text: custom }] : lv.map((f, j) => { const chips = rep && chipField(f) ? chipModel(rep, f) : null; return chips ? { chips } : { text: it.vals[j] || '' }; }).filter(p => p.chips || p.text);
@@ -731,7 +736,7 @@
     if (detached) {
       const group = groupOf(id), key = E().effectiveKey(S.doc, id, groupOf);
       const vals = S.doc.splits[key]?.vals || (group.key === key ? group.vals : key.split(E().SEP));
-      room = E().pinHeaderRoom(g, rect.w, key, vals);
+      room = E().pinHeaderRoom(g, rect.w, key, vals, [id]);
     }
     const free = E().findFree({ ...rect, y: Math.max(g.m, rect.y - room), h: rect.h + room }, placed, g);
     return free ? { footprint: free, card: { ...free, y: free.y + room, h: rect.h, detached } } : null;
