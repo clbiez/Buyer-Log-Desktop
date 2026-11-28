@@ -90,8 +90,17 @@ const FINISH_ALIASES = Object.freeze({
   PRINTED: ['PRINTED', 'BASKILI'], // i18n-ignore
   MELANGE: ['MELANGE', 'MELANJ'], // i18n-ignore
   ENZYME_WASHED: ['ENZYME WASHED', 'ENZIM YIKAMALI'], // i18n-ignore
-  BRUSHED: ['BRUSHED', 'SARDONLU', 'TACHED'], // i18n-ignore
+  BRUSHED: ['BRUSHED', 'SARDONLU', 'TACHED', 'RAISED'], // i18n-ignore
+  // Şardonsuz ayrı sözcüktür: "Unbrushed" içindeki "BRUSHED" ön-sınır (?<![A-Z]) yüzünden
+  // tanınmaz ve tüm segment tipi gizlerdi. En uzun eşleşme önce denendiği için SARDONSUZ
+  // SARDONLU ile karışmaz.
+  UNBRUSHED: ['UNBRUSHED', 'NON BRUSHED', 'NON-BRUSHED', 'SARDONSUZ', 'UNRAISED'], // i18n-ignore
 });
+// Şardon (yüzey tüylendirme) iki ürünü ayıran ayrı bir fasettir; apre metninden çıkarılır.
+const BRUSHING_CANONICALS = Object.freeze(['BRUSHED', 'UNBRUSHED']);
+// "Kaşkorse 2x2", "Ribana 1x1" gibi ölçülü yazımlar: ölçü kumaş tipinin parçasıdır,
+// sözlük eşlemesinde yok sayılır (değer metinden olduğu gibi korunur).
+const RIB_SPEC_RX = /(^|\s)\d\s*X\s*\d(?=\s|$)/g;
 const YARN_DESCRIPTORS = ['COMPACT', 'COMBED', 'CARDED', 'PENYE', 'KARDE', 'RING', 'OPEN END', 'OE', 'VORTEX', 'SLUB', 'FLAMLI', 'SIRO', 'MVS', 'ORGANIC', 'ORGANIK']; // i18n-ignore
 
 function aliasRegexSource(aliases) {
@@ -130,6 +139,7 @@ function parseMainFabricInfo(rawValue) {
     fabricSupplier: field('', CONFIDENCE.UNKNOWN, { reason: 'not-in-plm' }),
     fabricSupplierCountry: field('', CONFIDENCE.UNKNOWN, { reason: 'not-in-plm' }),
     unknownTokens: [],
+    brushing: field('', CONFIDENCE.UNKNOWN),
     warnings: [],
   };
   if (!raw) return result;
@@ -228,6 +238,9 @@ function parseMainFabricInfo(rawValue) {
     finishes.push(clean(source.slice(match.index, match.index + match[0].length)));
   });
   if (finishes.length) result.finish = field(finishes.join(' '), CONFIDENCE.EXACT);
+  const brushing = [...new Set(finishes.map(item => canonicalOf(FINISH_ALIASES, item)).filter(item => BRUSHING_CANONICALS.includes(item)))];
+  if (brushing.length === 1) result.brushing = field(finishes.find(item => canonicalOf(FINISH_ALIASES, item) === brushing[0]), CONFIDENCE.EXACT, { canonical: brushing[0] });
+  else if (brushing.length > 1) result.warnings.push('conflicting-brushing');
 
   // 6) Kalan metin parçaları sözlükle sınıflanır. Ayraç yalnız maskelenmiş
   //    aralıklar ve virgül/noktalı virgül/dikey çizgi/eğik çizgidir.
@@ -246,7 +259,7 @@ function parseMainFabricInfo(rawValue) {
     const text = segment.text.replace(/^[\s\-–]+|[\s\-–]+$/g, '');
     if (!text || !/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(text)) { if (text) leftovers.push(text); continue; }
     const category = canonicalOf(CATEGORY_ALIASES, text);
-    const type = canonicalOf(FABRIC_TYPE_ALIASES, text);
+    const type = canonicalOf(FABRIC_TYPE_ALIASES, text) || canonicalOf(FABRIC_TYPE_ALIASES, words(text).replace(RIB_SPEC_RX, ' '));
     if (category && !type) categories.push({ text, canonical: category });
     else if (type) types.push({ text, canonical: type });
     else leftovers.push(text);

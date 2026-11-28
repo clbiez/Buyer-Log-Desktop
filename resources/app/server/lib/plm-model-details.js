@@ -114,7 +114,11 @@ function fabricFieldsFor(entry) {
     const values = [];
     for (const raw of sources) {
       const parsed = parsedFabric(raw);
-      const value = clean(parsed && parsed[name] && parsed[name].value);
+      let value = clean(parsed && parsed[name] && parsed[name].value);
+      // Şardon ayrı fasettir (plm-fabric-info.brushing) ama ürünü ayırır: tip gösteriminde korunur
+      // ki şardonlu ve şardonsuz LFL/CP'de tek "Three Thread" altında birleşmesin.
+      const brushing = name === 'kumasTipi' ? clean(parsed && parsed.brushing && parsed.brushing.value) : '';
+      if (value && brushing && !value.toLocaleLowerCase('tr').includes(brushing.toLocaleLowerCase('tr'))) value = `${value} ${brushing}`;
       if (value && !values.some(item => fieldKey(name, item) === fieldKey(name, value))) values.push(value);
     }
     out[name] = values.join(' + ');

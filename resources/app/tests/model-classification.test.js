@@ -1,0 +1,194 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const core = require('../public/model-classification-core');
+const runner = require('../public/model-classification-runner');
+const store = require('../server/lib/model-class-store');
+const fabric = require('../server/lib/plm-fabric-info');
+const prompt = require('../server/lib/lcwai/lcwai-prompt');
+
+const BRUSHED = '900101-Three Thread Brushed,260 gsm,65% Cotton 35% Polyester';
+const UNBRUSHED = '900102-Knitted,Three Thread Unbrushed,260 gsm,65% Cotton 35% Polyester';
+const crewAi = { fam: 'top', neck: 'crew', clo: 'none', slv: 'set_in', sll: 'long', cuf: 'rib', hem: 'rib', con: 'plain', fit: 'regular', det: '', r: 'Bisiklet yaka' }; // i18n-ignore
+const front = { placements: [{ placement: 'front_body', printType: 'Pigment' }] };
+const rec = (over = {}) => core.buildRecord({ id: 'A', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: fabric.parseMainFabricInfo(BRUSHED), bomEntry: front, ...over });
+
+test('ürün ailesi ürün tanımından kuralla bulunur; en uzun ifade önce', () => {
+  assert.equal(core.familyFromProduct('Sweat'), 'top');
+  assert.equal(core.familyFromProduct('ESOFMAN ALTI'), 'bottom'); // i18n-ignore
+  assert.equal(core.familyFromProduct('Eşofman Takımı'), 'set'); // i18n-ignore
+  assert.equal(core.familyFromProduct('Kapüşonlu Sweatshirt'), 'top'); // i18n-ignore
+  assert.equal(core.familyFromProduct('Aksesuar'), ''); // i18n-ignore
+});
+
+test('AI değerleri yalnız sözlükten; uydurma kod "?" olur ve not düşülür', () => {
+  const n = core.normalizeAi({ neck: 'mandarin', slv: 'raglan', det: 'kangaroo_pocket+laser_cut+drawcord' }, { family: 'top' });
+  assert.equal(n.values.neckline, '?');
+  assert.equal(n.values.sleeveType, 'raglan');
+  assert.deepEqual(n.values.details, ['drawcord', 'kangaroo_pocket']);
+  assert.ok(n.notes.includes('invalid:neck:mandarin'));
+  assert.ok(n.notes.includes('invalid:det:laser_cut'));
+  // Aileye uymayan özellik (üst giyimde paça) hiç tutulmaz.
+  assert.equal('legShape' in core.normalizeAi({ leg: 'wide' }, { family: 'top' }).values, false);
+});
+
+test('kumaş tipi, gramaj ve karışım kuraldan; AI kumaş tipi yalnız kural bilmiyorsa ve işaretli', () => {
+  const r = rec({ ai: { ...crewAi, fab: 'SINGLE_JERSEY' } });
+  assert.deepEqual([r.fabric.type, r.fabric.typeSource, r.fabric.brushing, r.fabric.gsm, r.fabric.compositionKey], ['THREE_THREAD', 'rule', 'BRUSHED', 260, 'COTTON:65|POLYESTER:35']);
+  const unknownText = 'Kumaş: özel örgü 240 gsm'; // i18n-ignore
+  const r2 = rec({ input: { productType: 'Sweat', fabricText: unknownText }, parsedFabric: fabric.parseMainFabricInfo(unknownText), ai: { ...crewAi, fab: 'RIB' } });
+  assert.deepEqual([r2.fabric.type, r2.fabric.typeSource, r2.fabric.gsm], ['RIB', 'ai', 240]);
+  assert.match(core.summary(r2, 'tr'), /Ribana\*/);
+});
+
+test('sınıf anahtarı: şardon ve baskı yeri ayırır; aynı model aynı sınıfa düşer', () => {
+  const a = rec(), b = rec({ id: 'B' });
+  assert.equal(a.classId, b.classId);
+  const unbrushed = rec({ input: { productType: 'Sweat', fabricText: UNBRUSHED }, parsedFabric: fabric.parseMainFabricInfo(UNBRUSHED) });
+  assert.notEqual(unbrushed.classId, a.classId);
+  const backToo = rec({ bomEntry: { placements: [{ placement: 'front_body', printType: 'Pigment' }, { placement: 'back_body', printType: 'Pigment' }, { placement: 'both_sleeves', printType: 'Pigment' }] } });
+  assert.notEqual(backToo.classId, a.classId);
+  const hood = rec({ ai: { ...crewAi, neck: 'hood', det: 'kangaroo_pocket' } });
+  assert.notEqual(hood.classId, a.classId);
+  assert.equal(a.status, 'complete');
+  assert.equal(core.summary(a, 'en'), 'Sweat · Crew neck · Long sleeve · 3-thread brushed 260 gsm · 65% CO 35% PES · Front Pigment');
+});
+
+test('çapraz kontrol: BOM kapüşon baskısıyla çelişen yaka okuması sınıfa girmez', () => {
+  const r = rec({ bomEntry: { placements: [{ placement: 'front_body' }, { placement: 'hood' }] } });
+  assert.deepEqual(r.conflicts.map(c => [c.attr, c.ai, c.rule]), [['neckline', 'crew', 'bom-hood-print']]);
+  assert.equal(r.values.neckline, '?');
+  assert.equal(r.status, 'partial');
+});
+
+test('görsel makbuzu: her paftanın kodu birebir dönmeli', () => {
+  const sheets = [{ name: 's1.jpg', code: 'K7PX' }, { name: 's2.jpg', code: 'AC34' }];
+  assert.equal(core.verifyReceipt(sheets, ['s1.jpg=K7PX', 's2.jpg=ac34']).ok, true);
+  assert.deepEqual(core.verifyReceipt(sheets, ['s1.jpg=K7PX']).failed, ['s2.jpg']);
+  assert.deepEqual(core.verifyReceipt(sheets, ['s1.jpg=K7PY', 's2.jpg=AC34']).failed, ['s1.jpg']);
+  const code = core.sheetCode(() => 0.5);
+  assert.match(code, /^[ACDEFHJKLMNPRTUVWXY3479]{4}$/);
+});
+
+function tempStore() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'buyerlog-model-class-'));
+  return store.createStore(path.join(dir, 'model-classes.json'));
+}
+const items = [
+  { id: 'P1', plmId: 'P1', key: 'M1', input: { productType: 'Sweat', fabricText: BRUSHED, imageRef: 'img-1', hasImage: true } },
+  { id: 'P2', plmId: 'P2', key: 'M2', input: { productType: 'Sweat', fabricText: UNBRUSHED, imageRef: 'img-2', hasImage: true } },
+];
+const line = (k, extra = '') => `k=${k}|fam=top|neck=crew|clo=none|slv=set_in|sll=long|con=plain|det=${extra}|r=ok`;
+
+test('depo: görsel makbuzu tutmazsa hiçbir sonuç kaydedilmez ve sayaç artar', () => {
+  const s = tempStore();
+  assert.throws(() => store.acceptAnswer(s, { items, sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=XXXX'], assignments: [line('M1'), line('M2')] } }), err => err.code === 'VISION_NOT_CONFIRMED' && err.statusCode === 422);
+  const payload = s.publicPayload(() => null);
+  assert.equal(payload.count, 0);
+  assert.equal(payload.stats.visionFailures, 1);
+});
+
+test('depo: doğrulanan cevap kaydedilir, eksik anahtar döner; BOM sonradan değişince AI’a sorulmadan güncellenir', () => {
+  const s = tempStore();
+  const out = store.acceptAnswer(s, { items, sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [line('M1', 'kangaroo_pocket')] }, model: 'GPT-6 Sol' }, { bomEntryFor: () => front });
+  assert.deepEqual(out.saved, ['P1']);
+  assert.deepEqual(out.missing, ['M2']);
+  assert.deepEqual(out.records.P1.values.details, ['kangaroo_pocket']);
+  const before = s.publicPayload(() => front).models.P1;
+  const after = s.publicPayload(() => ({ placements: [{ placement: 'front_body' }, { placement: 'back_body' }] })).models.P1;
+  assert.deepEqual(after.print.places, ['front_body', 'back_body']);
+  assert.notEqual(after.classId, before.classId);
+  assert.equal(after.fp, core.fingerprint(items[0].input));
+});
+
+function fakeDeps(over = {}) {
+  const calls = { ask: [], post: [], uploads: 0, sleeps: [] };
+  const models = Array.from({ length: over.count || 20 }, (_, i) => ({
+    id: 'P' + i, plmId: 'P' + i, imageSrc: i % 10 === 9 ? '' : 'img' + i,
+    input: { productType: 'Sweat', fabricText: BRUSHED, imageRef: 'img' + i, modelName: 'M' + i },
+    fields: [{ label: 'Model', value: 'M' + i }],
+  }));
+  let n = 0;
+  const deps = {
+    listModels: async () => models,
+    fetchStored: async () => over.stored || {},
+    fingerprint: core.fingerprint,
+    sheetCode: () => 'K' + String(++n).padStart(3, '0').replace(/0/g, 'A'),
+    drawSheets: async (list, { perSheet, codeOf }) => {
+      const out = [];
+      for (let i = 0; i < list.length; i += perSheet) { const part = list.slice(i, i + perSheet); out.push({ name: `s${out.length + 1}.jpg`, blob: {}, ids: part.map(x => x.id), code: codeOf() }); }
+      return out;
+    },
+    upload: async (_b, name) => { calls.uploads++; return { fileId: name, contentType: 'image/jpeg' }; },
+    ask: async payload => { calls.ask.push(payload); return over.ask ? over.ask(payload, calls) : { data: { sheetCodes: [], assignments: payload.context.models.map(m => line(m.k)) }, model: { label: 'GPT-6 Sol' } }; },
+    post: async payload => { calls.post.push(payload); if (over.post) return over.post(payload, calls); return { saved: payload.items.map(x => x.id), missing: [] }; },
+    sleep: async ms => { calls.sleeps.push(ms); },
+  };
+  return { deps, calls, models };
+}
+
+test('çalıştırıcı: yalnız değişen/yeni modeller; görselliler paftalı paketlerde, görselsizler ayrı', async () => {
+  const { deps, calls, models } = fakeDeps();
+  const stored = { P0: { fp: core.fingerprint(models[0].input) }, P1: { fp: 'old' } };
+  const status = await runner.run({ ...deps, fetchStored: async () => stored }, { modelsPerSheet: 9, sheetsPerRequest: 1 });
+  assert.equal(status.total, 19);
+  assert.equal(status.done, 19);
+  assert.equal(status.state, 'done');
+  const sent = calls.post.flatMap(p => p.items.map(x => x.id));
+  assert.ok(!sent.includes('P0'));
+  // 17 görselli (P1–P18 içinden P9 hariç) → 2 paket; görselsiz P9, P19 → paftasız tek paket.
+  assert.deepEqual(calls.post.map(p => p.sheets.length), [1, 1, 0]);
+  assert.equal(calls.post[2].items.every(x => x.input.hasImage === false), true);
+  assert.equal(calls.uploads, 2);
+});
+
+test('çalıştırıcı: görsel iki kez doğrulanamazsa durur; kaydedilmiş gibi saymaz', async () => {
+  const { deps, calls } = fakeDeps({ post: () => { throw Object.assign(new Error('x'), { code: 'VISION_NOT_CONFIRMED' }); } });
+  const status = await runner.run(deps);
+  assert.equal(status.state, 'stopped');
+  assert.equal(status.stopCode, 'VISION_NOT_CONFIRMED');
+  assert.equal(status.done, 0);
+  assert.equal(calls.post.length, 2);
+});
+
+test('çalıştırıcı: meşgulde bekler, sığmayanı böler, eksik kalanı bir kez yeniden sorar, kotada durur', async () => {
+  let busy = 1;
+  const a = fakeDeps({ count: 9, ask: (p) => {
+    if (busy-- > 0) throw Object.assign(new Error('busy'), { code: 'LCWAI_BUSY' });
+    if (p.context.models.length > 4) throw Object.assign(new Error('big'), { code: 'LCWAI_CONTEXT_TOO_LARGE' });
+    return { data: { sheetCodes: [], assignments: p.context.models.slice(1).map(m => line(m.k)) } };
+  }, post: (p) => ({ saved: p.items.slice(1).map(x => x.id), missing: p.items.length > 1 ? [p.items[0].key] : [] }) });
+  const status = await runner.run(a.deps, { busyWaitMs: 7 });
+  assert.deepEqual(a.calls.sleeps, [7]);
+  assert.ok(a.calls.post.length >= 3 && a.calls.post.every(p => p.items.length <= 4), 'sığmayan paket bölünerek gönderildi');
+  assert.equal(status.state, 'done');
+  const quota = fakeDeps({ ask: () => { throw Object.assign(new Error('q'), { code: 'LCWAI_QUOTA_EXCEEDED' }); } });
+  const q = await runner.run(quota.deps);
+  assert.deepEqual([q.state, q.stopCode, q.remaining], ['stopped', 'LCWAI_QUOTA_EXCEEDED', 20]);
+  assert.equal(quota.calls.ask.length, 1);
+});
+
+test('LCW AI istemi: sözlük, görsel makbuzu talimatı ve kesintisiz sözleşme', () => {
+  const r = prompt.buildPrompt({ source: 'model-classification', task: 'Classify', context: { models: [{ k: 'M1', image: 's1.jpg', fields: ['Model: X'] }] }, lang: 'en' });
+  assert.equal(r.contract, 'model-classification');
+  assert.equal(r.truncated, false);
+  assert.match(r.prompt, /MODEL VOCABULARY/);
+  assert.match(r.prompt, /kangaroo_pocket/);
+  assert.match(r.prompt, /4-character code printed in the top band/);
+  assert.doesNotMatch(r.prompt, /\[object Object\]/);
+  const ok = prompt.parseStructured(JSON.stringify({ sheetCodes: ['s1.jpg=K7PX'], assignments: [line('M1')] }), 'model-classification');
+  assert.equal(ok.ok, true);
+  // Makbuzsuz cevap: biçim denetimi geçse de sunucu paftalı paketi kabul etmez.
+  const noReceipt = prompt.parseStructured(JSON.stringify({ assignments: [line('M1')] }), 'model-classification');
+  assert.throws(() => store.acceptAnswer(tempStore(), { items: items.slice(0, 1), sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: noReceipt.data }), err => err.code === 'VISION_NOT_CONFIRMED');
+});
+
+test('API: sonuç uçları Koleksiyon yetkisiyle korunur ve görsel doğrulanamazsa 422 döner', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(src, /requireAnyArea\('koleksiyon'\)/);
+  assert.match(src, /VISION_NOT_CONFIRMED[^\n]*status\(422\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8'), /require\('\.\/routes\/model-class-routes'\)\(app/);
+});

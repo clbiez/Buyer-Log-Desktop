@@ -85,3 +85,12 @@ test('Set Style: EN artwork metni parça yerleşimlerinden A/B etiketiyle kurulu
   assert.doesNotMatch(out.plmArtworkEn, /Ön|Toplam|Baskı/);
   assert.equal(out.kumasTipi, 'Süprem + Ribana');
 });
+
+test('PLM kumaş tipi şardonu taşır: şardonlu ve şardonsuz LFL/CP detayında ayrı tip olarak kalır', () => {
+  const brushed = details.detailsForEntry({ plmId: '1', fabric: '900101-Three Thread Brushed,260 gsm,65% Cotton 35% Polyester' }, 'tr');
+  const unbrushed = details.detailsForEntry({ plmId: '2', fabric: '900102-Three Thread Unbrushed,260 gsm,65% Cotton 35% Polyester' }, 'tr');
+  assert.equal(brushed.kumasTipi, 'Three Thread Brushed');
+  assert.equal(unbrushed.kumasTipi, 'Three Thread Unbrushed');
+  const plain = details.detailsForEntry({ plmId: '3', fabric: 'Orme,Süprem,150 gsm,100% Cotton' }, 'tr'); // i18n-ignore
+  assert.equal(plain.kumasTipi, 'Süprem'); // i18n-ignore
+});

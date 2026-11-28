@@ -272,6 +272,20 @@ const CONTRACTS = Object.freeze({
     }),
     example: { categories: ['Kapüşonlu', 'Bisiklet yaka', 'Fermuarlı yaka'], assignments: ['k=M1|c=Kapüşonlu|r=Görselde kapüşon ve kanguru cep', 'k=M2|c=?|r=Görsel yok, alanlarda yaka bilgisi yok'], explanation: '…' },
   }),
+  /* Model Sınıflandırma (otonom): modeller etiketli paftalar ve tüm alanlarıyla incelenir; değerler
+     yalnız public/model-classification-core.js sözlüğünden. sheetCodes görsel makbuzudur: her paftanın
+     üst bandına basılı kod bağlamda YOKTUR; tutmazsa paketin sonucu kaydedilmez. strict: bağlam
+     kesilmeden sığmazsa istek gönderilmez, çalıştırıcı paketi böler. */
+  'model-classification': Object.freeze({
+    label: { tr: 'Model sınıflandırma', en: 'Model classification' },
+    strict: true,
+    fields: Object.freeze({
+      sheetCodes: { type: 'string[]', required: true, max: 120, items: 5, hint: { tr: 'Ekli her pafta için "<dosya adı>=<paftanın üst bandında basılı 4 karakterlik kod>"', en: 'For every attached sheet: "<file name>=<4-character code printed in the sheet\'s top band>"' } },
+      assignments: { type: 'string[]', required: true, max: 900, items: 40, hint: { tr: 'CONTEXT.models içindeki her model için tam bir satır: "k=<anahtar>|fam=<aile>|<kod>=<değer>|…|det=<a+b>|r=<en çok 120 karakter gerekçe>|new=<sözlükte olmayan görünür detay>"', en: 'exactly one line per CONTEXT.models item: "k=<key>|fam=<family>|<code>=<value>|…|det=<a+b>|r=<reason, max 120 characters>|new=<visible detail missing from the vocabulary>"' } },
+      explanation: { type: 'string', max: 600 },
+    }),
+    example: { sheetCodes: ['BuyerLog-class-1.jpg=K7PX'], assignments: ['k=M1|fam=top|neck=hood|clo=none|slv=set_in|sll=long|cuf=rib|hem=rib|con=plain|fit=regular|det=kangaroo_pocket+drawcord|r=Kapüşon, bağcık ve kanguru cep görünüyor', 'k=M2|fam=top|neck=?|clo=?|slv=?|sll=?|con=?|det=|r=Görsel yok; alanlarda yapı bilgisi yok'], explanation: '…' },
+  }),
   'fabric-card': Object.freeze({
     label: { tr: 'Kumaş Kartı', en: 'Fabric Card' },
     fields: Object.freeze({
@@ -449,6 +463,10 @@ function buildPrompt({ source, task, context, guide, lang } = {}) {
       lines.push(english
         ? 'Reply with ONE JSON object only: no code fence, no text before or after it. Write category names and "r" reasons in the language of the user\'s request; "explanation" in English.'
         : 'Yalnız TEK bir JSON nesnesiyle cevap ver: kod bloğu yok, öncesinde/sonrasında metin yok. Kategori adlarını ve "r" gerekçelerini kullanıcının isteğinin dilinde, "explanation" alanını Türkçe yaz.');
+    } else if (key === 'model-classification') {
+      lines.push(english
+        ? 'Reply with ONE JSON object only: no code fence, no text before or after it. Use only the value codes listed under MODEL VOCABULARY; write "r" reasons and "explanation" in English.'
+        : 'Yalnız TEK bir JSON nesnesiyle cevap ver: kod bloğu yok, öncesinde/sonrasında metin yok. Yalnız MODEL SÖZLÜĞÜ altındaki değer kodlarını kullan; "r" gerekçeleri ve "explanation" Türkçe olsun.');
     } else if (key === 'plm-id-extract' || key === 'fabric-card' || key === 'image-search') {
       lines.push(english
         ? 'Reply with ONE JSON object only: no code fence, no text before or after it. Write "explanation" in English.'
@@ -493,6 +511,12 @@ function buildPrompt({ source, task, context, guide, lang } = {}) {
       lines.push(english
         ? 'The request is how the user wants the presentation models grouped. Every CONTEXT.models item is one model: "k" is its key, "image" names the attached contact sheet whose tile is labelled with that key (or "none"), and "fields" lists ALL of its data as "Label: value" (a value split over several items continues with "(cont.)"). Inspect the image AND the fields of every model. CONTEXT.mode "plan": choose 2–12 short, mutually exclusive categories that answer the request and fit these models. CONTEXT.mode "classify": copy CONTEXT.categories exactly into "categories" and use only those names. Write exactly one assignments line for every model, using its exact key; never skip, merge or invent keys. When the image and fields do not show enough evidence, write c=? and say why in r; never guess. A model without an image is classified from its fields only.'
         : 'İstek, kullanıcının sunumdaki modelleri nasıl gruplamak istediğidir. CONTEXT.models içindeki her öğe bir modeldir: "k" anahtarıdır, "image" o anahtarla etiketli karenin bulunduğu ekli paftanın adıdır (ya da "none"), "fields" modelin TÜM bilgisini "Etiket: değer" olarak listeler (birden çok öğeye bölünmüş değer "(devam)" ile sürer). Her modelin görselini VE alanlarını incele. CONTEXT.mode "plan": isteği karşılayan ve bu modellere uyan, birbirini dışlayan 2–12 kısa kategori seç. CONTEXT.mode "classify": CONTEXT.categories değerlerini "categories" alanına aynen yaz ve yalnız bu adları kullan. Her model için tam anahtarıyla tam bir assignments satırı yaz; model atlama, birleştirme ya da anahtar uydurma. Görsel ve alanlar yeterli kanıt göstermiyorsa c=? yaz ve nedenini r içinde söyle; tahmin etme. Görseli olmayan model yalnız alanlarına göre sınıflandırılır.');
+    } else if (key === 'model-classification') {
+      lines.push(english
+        ? 'Classify every CONTEXT.models item. "k" is its key, "image" names the attached contact sheet whose tile is labelled with that key (or "none"), "fields" lists ALL of its data as "Label: value". FIRST read the 4-character code printed in the top band of every attached sheet and report it in sheetCodes; never guess a code. Then inspect each tile: the garment construction (neckline, closure, sleeves, hem, waist, legs, panels, colour blocks, pockets, trims) is read from the IMAGE; fields only help. Use ONLY the codes below. Write "?" when the image does not clearly show the attribute (back view hidden, too small, no image); write "-" when it does not apply to that family. "det" lists only details that are clearly visible, joined with "+", or stays empty. Do not classify print/artwork placement, fabric weight or composition: Buyer Log reads them from PLM. "fab" is read only from the fabric field text (never from the image); "?" when the text does not say. Put a visible detail that has no code into "new" (max 3, short). One line per model, exact keys; never skip, merge or invent keys.'
+        : 'CONTEXT.models içindeki her modeli sınıflandır. "k" anahtarıdır, "image" o anahtarla etiketli karenin bulunduğu ekli paftanın adıdır (ya da "none"), "fields" modelin TÜM bilgisini "Etiket: değer" olarak listeler. ÖNCE ekli her paftanın üst bandına basılı 4 karakterlik kodu oku ve sheetCodes içinde bildir; kodu asla tahmin etme. Sonra her kareyi incele: ürünün yapısı (yaka, kapama, kollar, etek ucu, bel, paça, paneller, renk blokları, cepler, süslemeler) GÖRSELDEN okunur; alanlar yalnız yardımcıdır. YALNIZ aşağıdaki kodları kullan. Görsel özelliği açıkça göstermiyorsa (arka görünmüyor, çok küçük, görsel yok) "?" yaz; o aileye uymayan özelliğe "-" yaz. "det" yalnız açıkça görünen detayları "+" ile birleştirerek listeler ya da boş kalır. Baskı/artwork yerleşimini, gramajı ve karışımı sınıflandırma: Buyer Log bunları PLM\'den okur. "fab" yalnız kumaş alanı metninden okunur (görselden değil); metin söylemiyorsa "?". Kodu olmayan görünür detayı "new" içine yaz (en çok 3, kısa). Her model için tam anahtarla bir satır; anahtar atlama, birleştirme ya da uydurma.');
+      lines.push('', english ? '=== MODEL VOCABULARY (code — meaning [families]: value codes) ===' : '=== MODEL SÖZLÜĞÜ (kod — anlam [aileler]: değer kodları) ===');
+      lines.push(require('../../../public/model-classification-core').promptVocabulary(english ? 'en' : 'tr'));
     } else if (key === 'fabric-card') {
       lines.push(english
         ? 'Each CONTEXT.fabrics item is "<code> :: <PLM fabric text>". Write one "cards" line for every code, using exactly that code. "summary" is what a buyer sees in the Collection table: the full fabric type, yarn count, weight and composition in that order. Write it twice: "summary" in Turkish (e.g. "Süprem · 30/1 Ne Penye · 150 gsm · 100% Pamuk") and "summaryEn" in English with standard textile terms (e.g. "Single Jersey · 30/1 Ne Combed · 150 gsm · 100% Cotton"); both carry exactly the same numbers. Product naming convention: spell this fibre as "Polyester" in the Turkish "summary" and "Poliester" in the English "summaryEn" (even though standard English usually spells it "Polyester"). Fill the other fields only from the text; leave a field empty rather than guessing. Never invent, round or compute a number: Buyer Log discards every value whose numbers are not written in the PLM text. Do not use the "|" character inside a value.'
