@@ -35516,9 +35516,10 @@ function referenceFobHoverFacts(row){
   if(row.isTrial)return {nonDtr,fob,currency,suppFob:row.supplierFob,effectiveRoyalty:row.royalty,hologramCost:row.hologram,direction:'final'};
   const rules=state.overrides.pricingRules||[];
   const order={ 'Order Code':row.orderCode,'Model Name':row.modelName,'C.Code':row.colourCode };
-  const code=String(row.orderCode??'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');
-  const key=row.modelName&&row.colourCode?lineKeyOfRow(order):'';
-  const read=map=>key&&Object.hasOwn(map||{},key)?map[key]:map?.[code];
+  const sourceCode=norm(row.orderCode);
+  const code=/^\d+$/.test(sourceCode)?sourceCode.replace(/^0+(?=\d)/,''):'';
+  const key=code&&row.modelName&&row.colourCode?lineKeyOfRow(order):'';
+  const read=map=>key&&Object.hasOwn(map||{},key)?map[key]:code?map?.[code]:undefined;
   const licensor=read(state.overrides.licensormap)??(norm(row.licensor)||api.resolveOrderLicensor(row.license,rules,
     {manufacturer:row.manufacturer,nonDtrManufacturers:state.overrides.nonDtrManufacturers,licensorMerges:state.licensorMerges}).displayValue);
   const rule=findSuppFobRule(row.opd,row.country,row.season,licensor,row.license,row.classification);
