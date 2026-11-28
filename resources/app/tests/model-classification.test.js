@@ -255,7 +255,9 @@ test('veri gelince tablo yeniden çizilmez, yalnız sınıf hücreleri yerinde g
   const vm = require('node:vm');
   const records = { revision: 7, models: { 2100106: core.buildRecord({ id: '2100106', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front }) } };
   const load = (filters) => {
-    const tds = [{ attrs: { 'data-mc': '2100106' }, getAttribute(k) { return this.attrs[k]; }, className: '', title: '', innerHTML: '—' }];
+    const text = data => ({ nodeType: 3, data });
+    const nodes = [{ nodeType: 1, firstChild: text('—') }, text('\u200b'), { nodeType: 1 }, text('\u200b')];
+    const tds = [{ attrs: { 'data-mc': '2100106' }, getAttribute(k) { return this.attrs[k]; }, title: '', firstElementChild: { childNodes: nodes }, set outerHTML(v) { throw new Error('yapı değişmemeli'); } }];
     const calls = { render: 0, urls: [] };
     const doc = { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' }, querySelectorAll: () => tds };
     const win = { setTimeout: () => 0, BLModelClassCore: core, BLModelClassRunner: runner, document: doc };
@@ -264,11 +266,13 @@ test('veri gelince tablo yeniden çizilmez, yalnız sınıf hücreleri yerinde g
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
     return { ui: win.BLModelClassUI, tds, calls };
   };
+  const nodesOf = x => x.tds[0].firstElementChild.childNodes;
   const a = load({});
   await a.ui.ensure();
   assert.equal(a.calls.render, 0, 'tam tablo çizimi yapılmadı');
-  assert.match(a.tds[0].innerHTML, new RegExp(records.models['2100106'].classId));
-  assert.match(a.tds[0].className, /kolFabricTd/);
+  // Yalnız metin düğümü içerikleri ve title değişir; öğe eklenmez/çıkarılmaz (stil hesabı tetiklenmez).
+  assert.deepEqual([nodesOf(a)[0].firstChild.data, nodesOf(a)[1].data, nodesOf(a)[3].data], [records.models['2100106'].classId, 'Sweat · Bisiklet yaka · Uzun kol', '3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön Pigment']);
+  assert.match(a.tds[0].title, /Bisiklet yaka/);
   const b = load({ __modelClass__: new Set(['x']) });
   await b.ui.ensure();
   assert.equal(b.calls.render, 1, 'sınıf filtresi açıkken satır kümesi değişebilir: tam çizim');

@@ -3020,11 +3020,7 @@ function switchTab(tab){
   }
   if(tab==='koleksiyon'&&profileFirstVisit){
     const dataReady=ensureCollectionCatalogLoaded({deferRender:true});
-    // Model Sınıfı verisi satırlarla paralel istenir: ilk çizimden önce gelirse hücreler ilk çizimde
-    // dolar ve sonradan tablo yerleşimini tetikleyen güncelleme gerekmez (ölçüm: ~127 ms). İlk çizimi
-    // asla geciktirmez (veriyle yarışır). Sütun gizliyse istenmez.
-    const modelClassReady=!kolHiddenCols.has('__modelClass__')&&window.BLModelClassUI?.ensure?Promise.race([window.BLModelClassUI.ensure({quiet:true}),dataReady]):null;
-    void Promise.all([dataReady,profileReady,modelClassReady]).then(()=>{if(currentActiveTab()==='koleksiyon'&&typeof renderKol==='function'){applyStoredProfilesForCurrentPage(true);renderKol();}});
+    void Promise.all([dataReady,profileReady]).then(()=>{if(currentActiveTab()==='koleksiyon'&&typeof renderKol==='function'){applyStoredProfilesForCurrentPage(true);renderKol();}});
   }
   if(tab==='koleksiyon'&&kolFabricRepaintPending){kolFabricRepaintPending=false;if(typeof renderKol==='function')renderKol();}
   // #1079 WS6e: gizliyken ertelenen çizim. İlk girişte profil yolu zaten çizer.

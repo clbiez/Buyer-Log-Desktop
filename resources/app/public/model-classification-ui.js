@@ -33,11 +33,7 @@
   }
   function repaint() { if (document.body.dataset.activeTab === 'koleksiyon' && typeof renderKol === 'function') renderKol(); } // eslint-disable-line no-undef
 
-  /* quiet: ilk çizimden önce paralel okuma — veri gelince hücre güncellemesi yapılmaz (ilk çizim
-     zaten verili çizer). Okuma ilk çizimden sonra biterse sıradaki ensure() normal yolu izler. */
-  let quietPending = false;
-  function ensure({ quiet = false } = {}) {
-    if (quiet) quietPending = true;
+  function ensure() {
     if (S.pending) return S.pending;
     if (S.loadedAt && Date.now() - S.loadedAt < FRESH_MS) { scheduleAuto(); return Promise.resolve(); }
     S.pending = (async () => {
@@ -49,10 +45,9 @@
         S.status = 'ready'; S.loadedAt = Date.now();
         if (data.unchanged) return;
         S.records = new Map(Object.entries(data.models || {})); S.version += 1; S.revision = Number(data.revision) || 0;
-        // Sessiz okuma ilk çizimden önce bittiyse tabloda henüz hücre yoktur; varsa (yarışı kaybettiyse) güncellenir.
-        if (!quietPending || document.querySelector('#kolTable td[data-mc]')) refreshView();
+        refreshView();
       } catch (_) { S.status = 'error'; }
-      finally { S.pending = null; quietPending = false; scheduleAuto(); }
+      finally { S.pending = null; scheduleAuto(); }
     })();
     return S.pending;
   }
@@ -90,16 +85,35 @@
      ve yapı (görselden), 2. satır kumaş ve baskı (kuraldan). Ayrı görünüm/CSS eklenmez. */
   /* Hücrenin içeriği yalnız model anahtarına bağlıdır; bu yüzden veri gelince tablo yeniden
      çizilmeden hücreler yerinde güncellenebilir (data-mc). */
+  /* Hücre her zaman AYNI yapıyı taşır: sabit boyutlu, yerleşimi kapalı kutu (.kolMcBox, contain:strict)
+     içinde kod etiketi + iki satır. Veri gelince yalnız metin düğümlerinin içeriği ve title değişir.
+     Ölçüm (3.000 satır, Chromium): tabloda öğe ekleyip çıkarmak sayfanın tamamında ~100 ms stil
+     hesabı tetikliyor; yalnız metin düğümü güncellemesi stil hesabı gerektirmez (~4 ms). */
+  const TD_CLASS = 'kolBestCell kolFabricTd kolMcTd';
+  const EMPTY = '\u200b'; // boş metin düğümü yerine: düğüm her zaman var olur, sonradan yalnız içeriği değişir
   function cellParts(key) {
     const rec = key ? S.records.get(key) || null : null;
     const title = [rec && Core ? Core.summary(rec, isEn() ? 'en' : 'tr') : '', detail(rec)].filter(Boolean).join('\n');
-    if (!rec || !Core) return { cls: 'kolBestCell kolPriceStripTd', title, html: esc(S.run ? T('Sınıflanıyor…', 'Classifying…') : '—') };
+    if (!rec || !Core) return { title, code: '—', line1: S.run ? T('Sınıflanıyor…', 'Classifying…') : EMPTY, line2: EMPTY };
     const p = Core.summaryParts(rec, isEn() ? 'en' : 'tr');
-    return { cls: 'kolBestCell kolFabricTd isMulti', title, html: `<div class="kolFabricCell"><div class="kolFabricLine"><span class="kolFabricCode">${esc(rec.classId)}</span><span class="kolFabricText">${esc(p.construction)}</span></div><div class="kolFabricLine"><span class="kolFabricText">${esc(p.material)}</span></div></div>` };
+    return { title, code: rec.classId, line1: p.construction || EMPTY, line2: p.material || EMPTY };
   }
+  /* td > kutu (.kolMcBox.kolFabricLine) > [kod etiketi] satır1 <br> satır2 — hücre başına 4 öğe.
+     Ölçüm: açılışta stil ~60 kez yeniden hesaplanır ve maliyet öğe sayısıyla büyür; iç içe satır
+     kapsayıcıları (8 öğe) yerine düz metin düğümleri kullanılır. Kod etiketi Kumaş hücresinin ortak
+     görünümünü (.kolFabricLine .kolFabricCode) korur. */
   function cell(row, attributes) {
     const key = keyOf(row), c = cellParts(key);
-    return `<td class="${c.cls}"${attributes || ''} data-mc="${esc(key)}" title="${esc(c.title)}">${c.html}</td>`;
+    return `<td class="${TD_CLASS}"${attributes || ''} data-mc="${esc(key)}" title="${esc(c.title)}"><div class="kolMcBox kolFabricLine"><span class="kolFabricCode">${esc(c.code)}</span>${esc(c.line1)}<br>${esc(c.line2)}</div></td>`;
+  }
+  /* Yerinde güncelleme: öğe eklenmez/çıkarılmaz; yalnız metin düğümü içeriği ve title. */
+  function patchCell(td) {
+    const c = cellParts(td.getAttribute('data-mc')), box = td.firstElementChild;
+    const nodes = box ? box.childNodes : [];
+    if (!box || nodes.length !== 4 || nodes[1].nodeType !== 3 || nodes[3].nodeType !== 3 || !nodes[0].firstChild) { td.outerHTML = cell({ plmId: td.getAttribute('data-mc') }, ''); return; }
+    const set = (node, value) => { if (node.data !== value) node.data = value; };
+    set(nodes[0].firstChild, c.code); set(nodes[1], c.line1); set(nodes[3], c.line2);
+    if (td.title !== c.title) td.title = c.title;
   }
   /* Veri gelince: bu sütunda filtre/sıralama açıksa satır kümesi değişebilir → tam çizim; değilse
      yalnız görünür sınıf hücreleri yerinde güncellenir (ölçüm: tam çizim ~500 ms/3.000 satır). */
@@ -108,10 +122,7 @@
     let structural = false;
     try { structural = Boolean((kolColFilters.__modelClass__ && kolColFilters.__modelClass__.size) || (kolSort && kolSort.key === '__modelClass__')); } catch (_) { structural = false; } // eslint-disable-line no-undef
     if (structural) { repaint(); return; }
-    for (const td of document.querySelectorAll('#kolTable td[data-mc]')) {
-      const c = cellParts(td.getAttribute('data-mc'));
-      td.className = c.cls; td.title = c.title; td.innerHTML = c.html;
-    }
+    for (const td of document.querySelectorAll('#kolTable td[data-mc]')) patchCell(td);
   }
   function headerTitle() {
     const st = S.runStatus;
