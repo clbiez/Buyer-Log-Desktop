@@ -16099,24 +16099,19 @@ void modelConnLoad().catch(()=>{});
 
 function mbExFactoryContext(){
   const rules=state.overrides.transitRules;
-  const countries=new Set(),seasons=new Set();
-  for(const rule of rules){
-    for(const country of rule.countries) countries.add(country);
-    for(const season of rule.seasons) seasons.add(season);
-  }
+  const countries=new Set();
+  for(const rule of rules) for(const country of rule.countries) countries.add(country);
   const {value}=window.BLCanonicalFields;
   for(const [module,rows] of [['cp',state.cp?.rows],['orders',state.orders?.rows],['collection',kolRows]]){
     for(const row of rows||[]){
-      const country=value(row,module,'country'),season=value(row,module,'season');
+      const country=value(row,module,'country');
       if(country) countries.add(country);
-      if(season) seasons.add(season);
     }
   }
   return {
     rules,
     deliveryTypes:normalizeTransitList(rules.map(rule=>rule.delType),BLBusinessRules.transitDelTypeKey),
-    countries:normalizeTransitList([...countries],transitCountryKey),
-    seasons:normalizeTransitList([...seasons]).sort(BLBusinessRules.compareChronologicalValues),
+    countries:normalizeTransitList([...countries],transitCountryKey).sort((a,b)=>a.localeCompare(b,appLang==='en'?'en':'tr')),
   };
 }
 async function openMbExFactoryCalculator(opener){
@@ -16126,8 +16121,8 @@ async function openMbExFactoryCalculator(opener){
       readContext:mbExFactoryContext, deliveryTypes:DELTYPE_OPTS, deliveryLabel:transitDelTypeDisplay, opener,
     });
   }catch(error){
-    showToast(appLang==='en'?'The MB date calculator could not be opened.':'MB termin hesaplayıcı açılamadı.');
-    console.warn('MB date calculator:',error);
+    showToast(appLang==='en'?'The transit time calculator could not be opened.':'Yol süresi hesaplama açılamadı.');
+    console.warn('Transit time calculator:',error);
   }
 }
 function transitRuleDateLabel(rule){return `${rule&&rule.exfStart?fmtDate(rule.exfStart):'−∞'} – ${rule&&rule.exfEnd?fmtDate(rule.exfEnd):'+∞'}`;}
