@@ -137,7 +137,7 @@ test('supplier workbook round trip addresses each part and refuses legacy whole-
 test('Collection native setter journals separate A/B/C decisions without copying a legacy approval',()=>{
   const source=fs.readFileSync(path.join(ROOT,'public/app-main.js'),'utf8');
   const ctx={window:null,BLChecklistComponents:Components,kolRows:[{id:1,urunTipi:"3'lü Takım",check:'approved'}],KOL_CHECKLIST_STATUSES:['open','approved','rejected','notRequired'],
-    kolRequireWorkspaceEdit:()=>true,kolChecklistColumns:()=>[{k:'check'}],kolCellLinkedToModel:()=>false,kolEffectiveValue:(row,k)=>row[k],
+    kolRequireWorkspaceEdit:()=>true,kolRequireRowEdit:()=>true,kolChecklistColumns:()=>[{k:'check'}],kolCellLinkedToModel:()=>false,kolEffectiveValue:(row,k)=>row[k],
     kolPushUndo:()=>{},kolWriteGroupedStorageValue:(row,k,value)=>{row[k]=value;},
     saveKolRows:()=>{ctx.saved=JSON.parse(JSON.stringify(ctx.kolRows));return true;},kolSaveWorkspaceNow:async()=>{},renderKol:()=>{}};
   ctx.window=ctx;vm.createContext(ctx);

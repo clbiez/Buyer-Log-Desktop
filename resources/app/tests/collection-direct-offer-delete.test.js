@@ -17,6 +17,8 @@ function setup(rows) {
   const context = {
     kolRows: groups.normalizeRows(rows).rows,
     kolWorkspaceCanEdit: true,
+    // Tek görünümde satır izni çalışma alanı iznine eşittir (kolCanEditRow).
+    kolCanEditRowId: () => context.kolWorkspaceCanEdit,
     kolNormalizeModelGroups: rows => groups.normalizeRows(rows).rows,
     kolEffectiveValue: (row, key) => groups.effectiveValue(row, key, context.kolRows),
     kolHasVariantOverride: groups.hasVariantOverride,

@@ -271,6 +271,11 @@ test("workspace application restores pending intent before a pricing render may 
         pending = "render normalization";
       },
       scheduleOverviewCollectionSummaryRender: () => {},
+      // Tek görünüm yüklemesi çoklu görünüm düzenleme durumunu sıfırlar.
+      clearTimeout: () => {},
+      kolMultiSaveTimer: 0,
+      kolMultiOwners: new Map(),
+      kolMultiViewToken: 0,
     };
   vm.createContext(ctx);
   vm.runInContext(fn("kolNormalizeLflCountryExclusions"), ctx);

@@ -1659,7 +1659,7 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .kolWorkspacePicker{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;}
 .kolWorkspacePicker select{max-width:220px;}
 .kolWorkspaceAccess{display:inline-flex;align-items:center;padding:2px 7px;}
-#view-koleksiyon[data-workspace-readonly="1"] .editCell,#view-koleksiyon[data-workspace-readonly="1"] .kolPriceApprove,#view-koleksiyon[data-workspace-readonly="1"] .kolBuyingSampleApprove{pointer-events:none;opacity:.72;}
+#view-koleksiyon[data-workspace-readonly="1"] .editCell,#view-koleksiyon tr[data-kol-row-readonly="1"] .editCell,#view-koleksiyon[data-workspace-readonly="1"] .kolPriceApprove,#view-koleksiyon[data-workspace-readonly="1"] .kolBuyingSampleApprove{pointer-events:none;opacity:.72;}
 #view-koleksiyon[data-workspace-readonly="1"] .kolThumb{pointer-events:auto;opacity:1!important;cursor:zoom-in!important;}
 @media(max-width:900px){.accessUserControls--hierarchy,.accessPermissionGrid,.accessCollectionGrid{grid-template-columns:1fr 1fr;}}
 @media(max-width:620px){.accessUserControls--hierarchy,.accessPermissionGrid,.accessCollectionGrid{grid-template-columns:1fr;}.accessCollectionGrid label{grid-template-columns:1fr;}}

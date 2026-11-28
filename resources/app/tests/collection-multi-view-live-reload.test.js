@@ -19,6 +19,7 @@ function fixture({ mode = 'multi', selected = ['me', 'owner'], editor = false } 
     kolWorkspaceOwnerId: mode === 'multi' ? '__multi__' : 'me',
     kolWorkspaceSelectedOwnerIds: new Set(selected),
     kolWorkspaceSaving: false, kolWorkspaceSaveTimer: 0,
+    kolMultiSavePromise: null, kolMultiSaveTimer: 0,
     kolRemoteReloadPendingOwner: '', kolSelected: new Set(),
     kolHasDirtyWorkspace: () => false,
     kolHasActiveWorkspaceEditor: () => editor,

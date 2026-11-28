@@ -32,7 +32,10 @@
     // v2026-11-25 — Presentation Studio sunumları ve şablonları kişiseldir (hesapla eşitlenir).
     'bl.presentationStudio.',
     // v2026-11-26 — kopyalama sütun profili ve hassas sütunlar kişiseldir (hesapla eşitlenir).
-    'lcw.copyColumns.'
+    'lcw.copyColumns.',
+    // v2026-11-28 — birleşik Koleksiyon görünümünde kaydedilmemiş satır düzenlemesi taslağı
+    // düzenleyen kullanıcıya aittir: aynı cihazdaki başka profil onu kendi kimliğiyle göndermez.
+    'bl.collection.multiPending.'
   ];
   /* AYNI BİLGİSAYARDA BİRDEN FAZLA KULLANICI.
      Aşağıdaki kişisel filtre/görünüm anahtarları eskiden kullanıcı önekine
