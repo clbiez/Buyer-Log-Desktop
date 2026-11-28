@@ -21,7 +21,7 @@
   // Pafta: 3 × 3 kare (Koleksiyon görselleri ön+arka yan yana, geniş). Üst bant kontrol kodunu taşır.
   const SHEET = Object.freeze({ cols: 3, tileW: 680, tileH: 420, label: 44, band: 72, maxBytes: 9.5 * 1024 * 1024 });
   const ALLOWED_FIELDS = new Set(['productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colour', 'line', 'artworkDetail', 'fabric', 'fit', 'licensor', 'lisans', 'mag', 'mmyg', 'buyingGroup', 'season', 'not']);
-  const S = { records: new Map(), version: 0, loadedAt: 0, pending: null, status: 'idle', run: null, runStatus: null, lastAutoAt: 0, autoTimer: 0, controller: null };
+  const S = { records: new Map(), version: 0, revision: 0, loadedAt: 0, pending: null, status: 'idle', run: null, runStatus: null, lastAutoAt: 0, autoTimer: 0, controller: null };
 
   function screen() { return global.BLAIScreenData || null; }
   /* Model kimliği: PLM ID (renkten bağımsız); yoksa model adı. Sınıf modele aittir, renge değil. */
@@ -33,18 +33,26 @@
   }
   function repaint() { if (document.body.dataset.activeTab === 'koleksiyon' && typeof renderKol === 'function') renderKol(); } // eslint-disable-line no-undef
 
-  function ensure() {
+  /* quiet: ilk çizimden önce paralel okuma — veri gelince hücre güncellemesi yapılmaz (ilk çizim
+     zaten verili çizer). Okuma ilk çizimden sonra biterse sıradaki ensure() normal yolu izler. */
+  let quietPending = false;
+  function ensure({ quiet = false } = {}) {
+    if (quiet) quietPending = true;
     if (S.pending) return S.pending;
     if (S.loadedAt && Date.now() - S.loadedAt < FRESH_MS) { scheduleAuto(); return Promise.resolve(); }
     S.pending = (async () => {
       try {
-        const res = await fetch('/api/model-classes', { cache: 'no-store', credentials: 'same-origin' });
+        // Koşullu okuma: depo revizyonu değişmediyse sunucu kayıtları yeniden göndermez ve hiç çizim yapılmaz.
+        const res = await fetch('/api/model-classes' + (S.revision ? `?since=${encodeURIComponent(S.revision)}` : ''), { cache: 'no-store', credentials: 'same-origin' });
         if (!res.ok) { S.status = res.status === 403 ? 'forbidden' : 'error'; return; }
         const data = await res.json();
-        S.records = new Map(Object.entries(data.models || {})); S.version += 1;
         S.status = 'ready'; S.loadedAt = Date.now();
+        if (data.unchanged) return;
+        S.records = new Map(Object.entries(data.models || {})); S.version += 1; S.revision = Number(data.revision) || 0;
+        // Sessiz okuma ilk çizimden önce bittiyse tabloda henüz hücre yoktur; varsa (yarışı kaybettiyse) güncellenir.
+        if (!quietPending || document.querySelector('#kolTable td[data-mc]')) refreshView();
       } catch (_) { S.status = 'error'; }
-      finally { S.pending = null; repaint(); scheduleAuto(); }
+      finally { S.pending = null; quietPending = false; scheduleAuto(); }
     })();
     return S.pending;
   }
@@ -80,11 +88,30 @@
   }
   /* Kumaş hücresinin iki satırlı ortak sınıflarıyla (collection-spreadsheet.css): 1. satır sınıf kodu
      ve yapı (görselden), 2. satır kumaş ve baskı (kuraldan). Ayrı görünüm/CSS eklenmez. */
-  function cell(row, attributes) {
-    const rec = recordFor(row), tip = esc([rec && Core ? text(row) : '', detail(rec)].filter(Boolean).join('\n'));
-    if (!rec || !Core) return `<td class="kolBestCell kolPriceStripTd"${attributes || ''} title="${tip}">${esc(S.run ? T('Sınıflanıyor…', 'Classifying…') : '—')}</td>`;
+  /* Hücrenin içeriği yalnız model anahtarına bağlıdır; bu yüzden veri gelince tablo yeniden
+     çizilmeden hücreler yerinde güncellenebilir (data-mc). */
+  function cellParts(key) {
+    const rec = key ? S.records.get(key) || null : null;
+    const title = [rec && Core ? Core.summary(rec, isEn() ? 'en' : 'tr') : '', detail(rec)].filter(Boolean).join('\n');
+    if (!rec || !Core) return { cls: 'kolBestCell kolPriceStripTd', title, html: esc(S.run ? T('Sınıflanıyor…', 'Classifying…') : '—') };
     const p = Core.summaryParts(rec, isEn() ? 'en' : 'tr');
-    return `<td class="kolBestCell kolFabricTd isMulti"${attributes || ''} title="${tip}"><div class="kolFabricCell"><div class="kolFabricLine"><span class="kolFabricCode">${esc(rec.classId)}</span><span class="kolFabricText">${esc(p.construction)}</span></div><div class="kolFabricLine"><span class="kolFabricText">${esc(p.material)}</span></div></div></td>`;
+    return { cls: 'kolBestCell kolFabricTd isMulti', title, html: `<div class="kolFabricCell"><div class="kolFabricLine"><span class="kolFabricCode">${esc(rec.classId)}</span><span class="kolFabricText">${esc(p.construction)}</span></div><div class="kolFabricLine"><span class="kolFabricText">${esc(p.material)}</span></div></div>` };
+  }
+  function cell(row, attributes) {
+    const key = keyOf(row), c = cellParts(key);
+    return `<td class="${c.cls}"${attributes || ''} data-mc="${esc(key)}" title="${esc(c.title)}">${c.html}</td>`;
+  }
+  /* Veri gelince: bu sütunda filtre/sıralama açıksa satır kümesi değişebilir → tam çizim; değilse
+     yalnız görünür sınıf hücreleri yerinde güncellenir (ölçüm: tam çizim ~500 ms/3.000 satır). */
+  function refreshView() {
+    if (document.body.dataset.activeTab !== 'koleksiyon') return;
+    let structural = false;
+    try { structural = Boolean((kolColFilters.__modelClass__ && kolColFilters.__modelClass__.size) || (kolSort && kolSort.key === '__modelClass__')); } catch (_) { structural = false; } // eslint-disable-line no-undef
+    if (structural) { repaint(); return; }
+    for (const td of document.querySelectorAll('#kolTable td[data-mc]')) {
+      const c = cellParts(td.getAttribute('data-mc'));
+      td.className = c.cls; td.title = c.title; td.innerHTML = c.html;
+    }
   }
   function headerTitle() {
     const st = S.runStatus;
@@ -177,7 +204,7 @@
     if (!res.ok) throw Object.assign(new Error(data.error || 'HTTP ' + res.status), { code: data.code || 'HTTP_' + res.status });
     for (const [id, rec] of Object.entries(data.records || {})) S.records.set(id, rec);
     S.version += 1;
-    repaint();
+    refreshView();
     return data;
   }
   async function runAuto() {

@@ -136,7 +136,8 @@ function createStore(file = DEFAULT_FILE) {
     }
     return { models, count: Object.keys(store.models).length, taxonomy: core.TAXONOMY_VERSION, stats: store.stats, revision: store._revision, updatedAt: store._updatedAt };
   }
-  return { file, load, save, noteVisionFailure, publicPayload };
+  const revision = () => load()._revision;
+  return { file, load, save, noteVisionFailure, publicPayload, revision };
 }
 
 /* LCW AI paket cevabını kabul eder.

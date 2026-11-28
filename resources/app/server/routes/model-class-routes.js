@@ -22,6 +22,9 @@ module.exports = function registerModelClassRoutes(app, deps) {
   };
   app.get('/api/model-classes', guard, (req, res) => {
     try {
+      // Koşullu okuma: istemcinin revizyonu güncelse kayıtlar yeniden hesaplanıp gönderilmez.
+      const since = Number(req.query.since);
+      if (Number.isFinite(since) && since > 0 && since === store.revision()) return res.set('Cache-Control', 'no-store').json({ unchanged: true, revision: since });
       const ids = String(req.query.ids || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 5000);
       res.set('Cache-Control', 'no-store').json(store.publicPayload(bomEntryFor(), ids.length ? ids : null));
     } catch (error) { apiError(res, error, 'Model sınıfları okunamadı. / Model classes could not be read.'); }

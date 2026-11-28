@@ -250,3 +250,28 @@ test('Model Sınıfı sütunu filtrelenebilir: dilden bağımsız sınıf kodu d
     assert.equal(win.BLModelClassUI.filterLabel(id), `${id} · Sweat · Bisiklet yaka · Uzun kol · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön Pigment`);
   });
 });
+
+test('veri gelince tablo yeniden çizilmez, yalnız sınıf hücreleri yerinde güncellenir; sınıf filtresi açıksa tam çizim', async () => {
+  const vm = require('node:vm');
+  const records = { revision: 7, models: { 2100106: core.buildRecord({ id: '2100106', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front }) } };
+  const load = (filters) => {
+    const tds = [{ attrs: { 'data-mc': '2100106' }, getAttribute(k) { return this.attrs[k]; }, className: '', title: '', innerHTML: '—' }];
+    const calls = { render: 0, urls: [] };
+    const doc = { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' }, querySelectorAll: () => tds };
+    const win = { setTimeout: () => 0, BLModelClassCore: core, BLModelClassRunner: runner, document: doc };
+    const ctx = vm.createContext({ window: win, globalThis: win, document: doc, appLang: 'tr', kolColFilters: filters, kolSort: { key: null }, renderKol: () => { calls.render++; },
+      fetch: async url => { calls.urls.push(url); return { ok: true, json: async () => (url.includes('since=7') ? { unchanged: true, revision: 7 } : records) }; } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
+    return { ui: win.BLModelClassUI, tds, calls };
+  };
+  const a = load({});
+  await a.ui.ensure();
+  assert.equal(a.calls.render, 0, 'tam tablo çizimi yapılmadı');
+  assert.match(a.tds[0].innerHTML, new RegExp(records.models['2100106'].classId));
+  assert.match(a.tds[0].className, /kolFabricTd/);
+  const b = load({ __modelClass__: new Set(['x']) });
+  await b.ui.ensure();
+  assert.equal(b.calls.render, 1, 'sınıf filtresi açıkken satır kümesi değişebilir: tam çizim');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(src, /since === store\.revision\(\)\) return res\.set\('Cache-Control', 'no-store'\)\.json\(\{ unchanged: true, revision: since \}\)/);
+});
