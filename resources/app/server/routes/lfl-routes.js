@@ -1,5 +1,6 @@
 'use strict';
 const {createHash}=require('node:crypto');
+const {withLflSupplierPrices}=require('../lib/lfl');
 const collectionLflEngine=require('../../public/collection-lfl-engine');
 const plmBomStore=require('../lib/plm-bom-store');
 const plmModelDetails=require('../lib/plm-model-details');
@@ -94,9 +95,9 @@ function lflResponse(runtime,scopedRows){
   let entry=hit&&hit.store===store&&hit.asasOrders===runtime.asasOrders&&hit.asasOrdersByTarget===runtime.asasOrdersByTarget&&hit.lflMeta===runtime.lflMeta?hit:null;
   if(!entry){
     const imageAware=attachModelImageIdentities(rows,modelImageIdentityOrders(runtime));
-    let enriched=imageAware;
+    let enriched=withLflSupplierPrices(imageAware);
     let plmDetails={};
-    if(store){try{enriched=plmModelDetails.attachToRows(imageAware,store,{compact:true});plmDetails=plmModelDetails.detailsForRows(enriched,store);}catch(err){console.warn('[LFL] PLM model detayları eklenemedi:',err&&err.message);}}
+    if(store){try{enriched=plmModelDetails.attachToRows(enriched,store,{compact:true});plmDetails=plmModelDetails.detailsForRows(enriched,store);}catch(err){console.warn('[LFL] PLM model detayları eklenemedi:',err&&err.message);}}
     const byRow=new Map();rows.forEach((row,index)=>byRow.set(row,withoutAsasBag(enriched[index])));
     // PLM Kumaş / Artwork metinleri model başına bir kez taşınır; istemci PLM ID ile eşler (lfl.js).
     const base=withFabricDimensions(runtime.lflMeta||{},enriched);
@@ -185,7 +186,7 @@ app.post('/api/collection-lfl-detail',userAccess.requireArea('koleksiyon'),userA
     const reference=collectionLflEngine.excludeCountries(stored,excluded);
     if(!reference)return res.status(404).json({code:'LFL_REFERENCE_NOT_FOUND'});
     const rows=collectionLflEngine.referenceDetails(userAccess.filterRowsByScope(req.currentUser,source.rows),stored,excluded);
-    const imageAwareRows=withPlmDetails(attachModelImageIdentities(rows,modelImageIdentityOrders(source.runtime))).rows;
+    const imageAwareRows=withPlmDetails(withLflSupplierPrices(attachModelImageIdentities(rows,modelImageIdentityOrders(source.runtime)))).rows;
     sendDateSafeJson(res,{version:String(source.version),calculatedAt:snapshot.calculatedAt,reference,rows:imageAwareRows});
   }catch(err){apiError(res,err,'LFL order detail could not be loaded.');}
 });

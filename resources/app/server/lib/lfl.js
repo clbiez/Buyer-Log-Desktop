@@ -123,7 +123,8 @@ const FIELD_ALIASES = {
   opd: ['SIPARIS YERLESTIRME MERCHTARIH'],
   retailDate: ['RETAIL DEPO TARIH YIL AY GUN', 'RETAIL DATE', 'RETAIL TARIH', 'RETAIL TARIHI', 'RETAIL DEPO TARIH'],
   exFactory: ['ORIJINAL EXFACTORY MERCH TARIH'],
-  fob: ['FOB FIYATI', 'FOB PRICE', 'FOB ($)', 'FOB USD', 'CONF. FOB', 'CONF FOB', 'SUPP. FOB', 'SUPP FOB', 'FOB'],
+  fob: ['FOB FIYATI', 'FOB PRICE', 'FOB ($)', 'FOB USD', 'CONF. FOB', 'CONF FOB', 'FOB', 'SUPP. FOB', 'SUPP FOB'],
+  supplierFob: ['SUPP. FOB', 'SUPP FOB', 'SUPPLIER FOB', 'TEDARIKCI FOB'],
   quantity: ['NET ALIM SIPARIS MIKTARI', 'ORDER QUANTITY', 'ORDER QTY', 'SIPARIS ADEDI', 'QUANTITY', 'QTY', 'ADET'],
   manufacturer: ['URETICI', 'MANUFACTURER', 'SUPPLIER', 'VENDOR'],
   country: ['SIPARISIN URETILDIGI ULKE', 'URETIM ULKESI', 'COUNTRY OF ORIGIN', 'COUNTRY'],
@@ -146,11 +147,11 @@ const FIELD_ALIASES = {
 const ALIAS_KEYS = Object.fromEntries(Object.entries(FIELD_ALIASES).map(([field, aliases]) => [field, aliases.map(headerKey)]));
 // These LFL dates must come only from the exact ASAS business columns. Do not
 // allow fuzzy header matching to fall back to generic OPD / EX-FACTORY fields.
-const STRICT_HEADER_FIELDS = new Set(['opd', 'retailDate', 'exFactory']);
+const STRICT_HEADER_FIELDS = new Set(['opd', 'retailDate', 'exFactory', 'supplierFob']);
 
-function findFieldIndex(headers, field) {
+function findFieldIndex(headers, field, legacyFobOrder = false) {
   const keys = headers.map(headerKey);
-  const aliases = ALIAS_KEYS[field] || [];
+  const aliases = legacyFobOrder ? ALIAS_KEYS.fob.filter(key=>key!=='FOB').concat('FOB') : ALIAS_KEYS[field] || [];
   for (const alias of aliases) {
     const exact = keys.indexOf(alias);
     if (exact >= 0) return exact;
@@ -162,6 +163,28 @@ function findFieldIndex(headers, field) {
     if (idx >= 0) return idx;
   }
   return -1;
+}
+// Older runtime snapshots can still recover the original price columns from the
+// saved ASAS bag. Resolve the header indices once per sheet.
+function withLflSupplierPrices(rows) {
+  const sheets = new Map();
+  return rows.map(row => {
+    if (!row._asas || Object.hasOwn(row, 'supplierFob') || row.fobIsSupplier) return row;
+    if (!sheets.has(row.sheet)) {
+      const headers = Object.keys(row._asas);
+      const supplier = findFieldIndex(headers, 'supplierFob');
+      const previousFinal = findFieldIndex(headers, 'fob', true);
+      const final = findFieldIndex(headers, 'fob');
+      sheets.set(row.sheet, supplier < 0 ? null : { supplier: headers[supplier],
+        legacySupplier: supplier === previousFinal, final: final !== supplier ? headers[final] : null });
+    }
+    const fields = sheets.get(row.sheet);
+    if (!fields) return row;
+    const supplierFob = parseNumber(row._asas[fields.supplier], 'price');
+    return fields.legacySupplier ? {...row, fobIsSupplier:true, supplierFob,
+      ...(fields.final ? {sourceFinalFob:parseNumber(row._asas[fields.final], 'price')} : {})}
+      : {...row, supplierFob};
+  });
 }
 function mapHeaders(headers) {
   const map = {};
@@ -269,6 +292,9 @@ function* parseDetectedSheetSteps(detected) {
       retailDateMonth: yearMonth(retailDate),
       exFactory: dateIso(valueAt(source, map.exFactory)),
       fob,
+      ...(map.supplierFob >= 0 ? map.supplierFob === map.fob
+        ? { fobIsSupplier: true }
+        : { supplierFob: parseNumber(valueAt(source, map.supplierFob), 'price') } : {}),
       quantity,
       manufacturer: core.manufacturer,
       country: core.country,
@@ -557,4 +583,4 @@ function parseLFLWorkbook(workbook) {
   return finalizeParsedSheets(eligible);
 }
 
-module.exports = { parseLFLWorkbook, parseLFLRows, parseLFLRowsAsync, withFabricDimensions, attachModelImageIdentities, parseNumber, parseDateOnly, dateIso, headerKey };
+module.exports = { withLflSupplierPrices, parseLFLWorkbook, parseLFLRows, parseLFLRowsAsync, withFabricDimensions, attachModelImageIdentities, parseNumber, parseDateOnly, dateIso, headerKey };

@@ -84,6 +84,22 @@ test('Motion+ never creates full-table observers, infinite animations or new har
  assert.match(script,/blMotion!=='off'/);
 });
 
+test('Layout slides translate in both axes, clear on exit and respect motion preferences',()=>{
+ const {root,view,calls}=harness();
+ const effect=root.BLMotionPlus.layoutSlide(view,-25,12);
+ assert.equal(effect.id,'bl-motion-layout-slide');
+ assert.equal(calls.at(-1).frames[0].transform,'translate(-25px,12px)');
+ assert.equal(calls.at(-1).frames[1].transform,'none');
+ assert.equal(calls.at(-1).options.duration,240);
+ assert.equal(calls.at(-1).options.fill,'backwards');
+ root.BLMotionPlus.setEnabled(false);
+ assert.equal(calls.at(-1).cancelled,true);
+ for(const config of [{reduced:true},{hidden:true},{off:true}]){
+   const probe=harness(config);
+   assert.equal(probe.root.BLMotionPlus.layoutSlide(probe.view,24,12),null);
+ }
+});
+
 test('Overview page slides follow direction, shared timing and cancellation',()=>{
  const h=harness();
  h.root.getComputedStyle=()=>({getPropertyValue:()=> '420ms'});

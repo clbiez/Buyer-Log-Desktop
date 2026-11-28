@@ -627,7 +627,13 @@ function reportCell(col,row){
   }).filter(Boolean);
   if(!parts.length)return '—';
   const primary=parts[0],secondary=parts.slice(1);
-  const span=part=>'<span title="'+escapeHtml(part.field.label+': '+part.text)+'">'+(col.reportRole==='buyer'&&root.BLDetailReportLayout?.fieldId(part.field,detailModule(),root.BLCanonicalFields)==='mag'?'MAG: ':'')+part.html+'</span>';
+  const {reportModule:moduleId,priceFields}=active;
+  const span=part=>{
+    const priceField=part.field.priceField?root.BLPriceLineage?.hoverField(moduleId,part.field,row):priceFields.get(part.field);
+    const hover=priceField?' data-bl-price-field="'+priceField+'"':'';
+    return '<span'+hover+' title="'+escapeHtml(part.field.label+': '+part.text)+'">'+
+      (col.reportRole==='buyer'&&root.BLDetailReportLayout?.fieldId(part.field,moduleId,root.BLCanonicalFields)==='mag'?'MAG: ':'')+part.html+'</span>';
+  };
   return '<div class="blDetailReportPrimary">'+(col.reportRole==='status'?'<span class="blDetailReportBadge">'+primary.html+'</span>':span(primary))+'</div>'+
     (secondary.length?'<div class="blDetailReportSub">'+secondary.map(span).join(' · ')+'</div>':'');
 }
@@ -706,6 +712,14 @@ function renderTable(){
   const imageIndex=helper?.buildIndex?helper.buildIndex():null,showImages=active.images&&Boolean(helper);
   const shown=rows.slice(0,Math.max(RENDER_CHUNK,active.limit||RENDER_CHUNK)),rest=rows.length-shown.length,hasRowActions=active.rowActions.length>0,colspan=Math.max(1,columns.length+(showImages?1:0)+(hasRowActions?1:0));
   active.renderedRows=shown;active.renderedColumns=columns;
+  const moduleId=detailModule();
+  active.reportModule=moduleId;
+  active.priceFields=new Map(columns.flatMap(col=>col.fields.filter(field=>!field.priceField)
+    .map(field=>[field,root.BLPriceLineage?.hoverField(moduleId,field)])));
+  table._blPriceHoverFor=(element,field)=>{
+    const row=active?.renderedRows[Number(element.closest('td[data-r]')?.dataset.r)];
+    return row?root.BLPriceLineage?.hoverDetails(row,moduleId,field):null;
+  };
   table.querySelector('colgroup').innerHTML=(hasRowActions?'<col style="width:120px">':'')+(showImages?'<col class="blDetailImageCol" style="width:74px">':'')+columns.map(col=>'<col style="width:'+columnWidth(col)+'px">').join('');
   applyTableWidth(table,columns,showImages);
   table.querySelector('thead').innerHTML=(active.flatColumns&&!hasRowActions?groupHeaderHtml(columns,showImages):'')+'<tr class="blDetailColumnRow">'+(hasRowActions?'<th>'+escapeHtml(L('İşlem','Action'))+'</th>':'')+(showImages?'<th class="blDetailImageHead">'+escapeHtml(L('Görsel','Image'))+'</th>':'')+columns.map(col=>{

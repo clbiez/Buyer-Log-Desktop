@@ -875,7 +875,7 @@ window.addEventListener('bl:merch-calendar-change',()=>{ if(_dateCalendarPopup) 
 window.addEventListener('scroll',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); },true);
 
 function enhanceDateInput(native){
-  if(!native || native.dataset.dateEnhanced==='1' || native.type!=='date') return;
+  if(!native || native.dataset.dateEnhanced==='1' || native.hasAttribute('data-date-native') || native.type!=='date') return;
   native.dataset.dateEnhanced='1';
   const wrap=document.createElement('span');
   wrap.className='dateFieldWrap';
@@ -7690,11 +7690,11 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // Salt-okunur ekip satırlarında da revizyon geçmişi görünür kalmalı.
   // renderedHtml yalnız bu renderer'ın kendi güvenli çıktısı (revisionHtml) için
   // kullanılır; normal view-only değerler önceki gibi escape edilir.
-  const viewOnly = (value, renderedHtml) => {
+  const viewOnly = (value, renderedHtml, hover='') => {
     const text = value == null || value === '' ? '—' : String(value);
     const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? L('Bu sipariş için yalnız görüntüleme yetkiniz var.') : text;
     const body = renderedHtml == null ? escapeHtml(text) : String(renderedHtml);
-    return `<td class="viewOnlyCell" title="${escapeHtml(tip)}"><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
+    return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
   };
   switch(c.type){
     /* v7.28 — hesaplanan sütun. Değer satıra HAM yazıldığı için burada yalnız
@@ -7770,19 +7770,23 @@ function cellHtml(c,r,cf,tableKey='cp'){
       const n = toNum(v);
       const unit = isTurkeyCountry(r.Country) ? '₺' : '$';
       const valHtml = n==null ? '' : `<span style="color:var(--ui-text-muted);font-size:var(--ui-font-2xs);margin-right:2px;">${unit}</span>${n.toFixed(2)}`;
-      const hoverText = c.k==='Supp. FOB' ? suppFobHoverText(r) : '';
+      const hover = c.k==='FOB ($)'||c.k==='Supp. FOB' ? window.BLPriceLineage?.hoverAttributes(r,tableKey,c.k)||'' : '';
       const autoClass = c.k==='Supp. FOB' && isSuppFobAutoCalculated(r) ? ' suppFobAuto' : '';
-      return `<td class="money ${cls}${autoClass}"${hoverText?` title="${escapeHtml(hoverText)}"`:''}>${valHtml}</td>`;
+      return `<td class="money ${cls}${autoClass}"${hover}>${valHtml}</td>`;
     }
     case 'moneyEdit': {
-      if(!canEdit){ const n=toNum(v); return viewOnly(n==null?'':fmtMoneyPlain(n)); }
+      const hover=window.BLPriceLineage?.hoverAttributes(r,tableKey,c.k)||'';
+      if(!canEdit){ const n=toNum(v); return viewOnly(n==null?'':fmtMoneyPlain(n),undefined,hover); }
       const cur = (v==null || v==='') ? '' : fmtMoneyPlain(Number(v));
       /* v7.81 — Non-DTR + eşleşen License Royalty hesabı yoksa Supp. FOB
          hesaplanamaz (recalcSuppFobForRow null bırakır). Eskiden hücre
          sessizce boş görünürdü; artık nedenini söylüyor. */
       const ruleMissing = suppFobRuleMissing(r);
-      const hoverText = ruleMissing ? suppFobRuleMissingText() : suppFobHoverText(r);
-      const tt = hoverText ? ` title="${escapeHtml(hoverText)}"` : '';
+      let tt = ruleMissing ? '' : hover;
+      if(!tt){
+        const hoverText = ruleMissing ? suppFobRuleMissingText() : suppFobHoverText(r);
+        tt = hoverText ? ` title="${escapeHtml(hoverText)}"` : '';
+      }
       const autoSource = isSuppFobAutoCalculated(r);
       const unit = isTurkeyCountry(r.Country) ? '₺' : '$';
       return `<td class="editTd money${autoSource?' suppFobAuto':''}${ruleMissing?' suppFobRuleMissing':''}"${tt}><div style="display:flex;align-items:center;gap:3px;"><span style="color:${ruleMissing?'var(--ui-warning)':'var(--ui-text-muted)'};font-size:var(--ui-font-2xs);flex-shrink:0;">${ruleMissing?'⚠':unit}</span><input class="editCell money" type="text" inputmode="decimal" value="${cur}" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="suppfob" placeholder="—" style="flex:1;min-width:0;"></div></td>`;
@@ -15314,6 +15318,7 @@ function applyIncomingPricingRules(rules,revision,{knownRevision=null}={}){
   state.overrides.pricingRules=next;
   saveLocalPricingRules(next);
   if(Number.isFinite(incomingRevision))state.storeRevisions.pricingRules=Math.max(current,incomingRevision);
+  window.BLLicenseFobCalculator?.refresh();
   return true;
 }
 async function refreshPricingRulesFromServer(){
@@ -15727,6 +15732,29 @@ document.querySelectorAll('[data-license-royalty]').forEach(button=>button.addEv
 }));
 
 
+async function openLicenseFobCalculator(trigger){
+  if(!window.BLCanAccessArea?.('licensecards'))return;
+  try{
+    await window.BLPerf.ensureFeature('licenseFob');
+    window.BLLicenseFobCalculator.open(trigger,()=>state.overrides.pricingRules||[]);
+  }catch(error){
+    showToast(appLang==='en'?'The FOB calculator could not be opened.':'FOB hesaplayıcı açılamadı.');
+  }
+}
+window.addEventListener('bl:user-access-applied',()=>{
+  const allowed=window.BLCanAccessArea?.('licensecards');
+  document.querySelectorAll('[data-license-fob]').forEach(button=>{button.hidden=!allowed;});
+  if(!allowed)window.BLLicenseFobCalculator?.close();
+});
+document.querySelectorAll('[data-license-fob]').forEach(button=>button.addEventListener('click',()=>{
+  const menu=button.closest('.toolbarMoreMenu');
+  const trigger=menu?.parentElement?.querySelector('[aria-expanded]');
+  if(menu)menu.hidden=true;
+  trigger?.setAttribute('aria-expanded','false');
+  void openLicenseFobCalculator(trigger);
+}));
+
+
 // Eski giriş noktası üretici kartlarına yönlendirilir; ayrı liste editörü yok.
 function openNonDtrManufacturersModal(){ window.switchTab('manufacturers'); }
 window.addEventListener('bl:manufacturer-classification-changed',()=>{
@@ -16069,6 +16097,39 @@ async function modelConnLoad(){
 // Bağlantı listesini açılışta yükle.
 void modelConnLoad().catch(()=>{});
 
+function mbExFactoryContext(){
+  const rules=state.overrides.transitRules;
+  const countries=new Set(),seasons=new Set();
+  for(const rule of rules){
+    for(const country of rule.countries) countries.add(country);
+    for(const season of rule.seasons) seasons.add(season);
+  }
+  const {value}=window.BLCanonicalFields;
+  for(const [module,rows] of [['cp',state.cp?.rows],['orders',state.orders?.rows],['collection',kolRows]]){
+    for(const row of rows||[]){
+      const country=value(row,module,'country'),season=value(row,module,'season');
+      if(country) countries.add(country);
+      if(season) seasons.add(season);
+    }
+  }
+  return {
+    rules,
+    deliveryTypes:normalizeTransitList(rules.map(rule=>rule.delType),BLBusinessRules.transitDelTypeKey),
+    countries:normalizeTransitList([...countries],transitCountryKey),
+    seasons:normalizeTransitList([...seasons]).sort(BLBusinessRules.compareChronologicalValues),
+  };
+}
+async function openMbExFactoryCalculator(opener){
+  try{
+    await window.BLPerf.ensureFeature('mbExFactoryCalculator');
+    window.BLMBExFactoryCalculator.open({
+      readContext:mbExFactoryContext, deliveryTypes:DELTYPE_OPTS, deliveryLabel:transitDelTypeDisplay, opener,
+    });
+  }catch(error){
+    showToast(appLang==='en'?'The MB date calculator could not be opened.':'MB termin hesaplayıcı açılamadı.');
+    console.warn('MB date calculator:',error);
+  }
+}
 function transitRuleDateLabel(rule){return `${rule&&rule.exfStart?fmtDate(rule.exfStart):'−∞'} – ${rule&&rule.exfEnd?fmtDate(rule.exfEnd):'+∞'}`;}
 function transitRuleMatchCount(rule){
   return ((state.cp&&state.cp.rows)||[]).filter(row=>isProductionStatus(row.STATUS)&&findTransitRule(row['Ex-factory'],row.Season,row.Country,row['Del. Type'],[rule])).length;
@@ -16094,6 +16155,7 @@ async function persistTransitRules(rules){
     if(typeof fetchCurrentBacklog==='function')fetchCurrentBacklog();
   }
   if(typeof renderKol==='function')renderKol();
+  window.BLMBExFactoryCalculator?.refresh();
   return clean;
 }
 /* Yol Süreleri penceresi (v7.0.214 yeniden tasarım).
@@ -20716,6 +20778,15 @@ document.addEventListener('pointerdown',e=>closeOtherToolbarAndColumnPopups(e.ta
     }
   });
 });
+document.querySelectorAll('[data-mb-ex-factory]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const menu=item.closest('.toolbarMoreMenu');
+    const opener=menu.parentElement.querySelector('[aria-expanded]');
+    menu.hidden=true;
+    opener.setAttribute('aria-expanded','false');
+    void openMbExFactoryCalculator(opener);
+  });
+});
 // Ayrı Excel simgesi mevcut dışa aktarımı çalıştırır; ok çekmeceyi açar.
 [['cpExcelExportBtn','navExcelBtn'],['kolExcelExportBtn','kolExportImgBtn']].forEach(([buttonId,targetId])=>{
   const button=document.getElementById(buttonId),target=document.getElementById(targetId);
@@ -23560,7 +23631,7 @@ function renderBacklogDetailTable(rows,headers){
     let v=r[c];
     if(expanded.sourceDateHeaders.has(c)&&v)v=fmtDate(v);
     else if(v==null)v='';
-    return `<td>${escapeHtml(String(v))}</td>`;
+    return `<td${c==='FOB Fiyatı'?window.BLPriceLineage.hoverAttributes(r,'backlog','fob'): ''}>${escapeHtml(String(v))}</td>`;
   }).join('')}</tr>`).join('')+'</tbody>';
   wrap.innerHTML=`<table class="backlogDetailTable">${thead}${tbody}</table>`;
   const identityCols=detailIdentityColumns(allCols);
@@ -25699,9 +25770,10 @@ function renderShipTable(){
   body.innerHTML = shipRows.map(row=>{
     const editable = c => row._canEdit!==false && (c.type==='manual' || c.type==='manual-num' || c.type==='manual-date' || c.type==='auto' || c.type==='auto-num' || c.type==='auto-date');
     const tds = cols.map(c=>{
+      const hover=c.k==='fob'||c.k==='suppFob'?window.BLPriceLineage.hoverAttributes(row,'logistics',c.k):'';
       if(!editable(c)){
         const lock=row._canEdit===false&&c.type!=='formula'&&c.type!=='formula-date'?'<span class="viewOnlyLock" aria-hidden="true">⊟</span> ':'';
-        return `<td class="${row._canEdit===false?'viewOnlyCell':''}" style="padding:4px 8px;color:var(--ui-text-muted);font-family:var(--ui-font-mono);white-space:nowrap;">${lock}${escapeHtml(shipCellDisplay(c,row))}</td>`;
+        return `<td${hover} class="${row._canEdit===false?'viewOnlyCell':''}" style="padding:4px 8px;color:var(--ui-text-muted);font-family:var(--ui-font-mono);white-space:nowrap;">${lock}${escapeHtml(shipCellDisplay(c,row))}</td>`;
       }
       const isDate = c.type.endsWith('date');
       const isNum = c.type.endsWith('num');
@@ -25713,7 +25785,7 @@ function renderShipTable(){
           ? (appLang==='en'?'Manually edited FX rate':'Elle güncellenmiş kur')
           : (row._kurResolvedMonth ? `${appLang==='en'?'FX month':'Kur ayı'}: ${row._kurResolvedMonth}${row._kurExact?'':` (${appLang==='en'?'nearest available':'en yakın mevcut'})`}` : (appLang==='en'?'Editable; Update FX uses Ex-Factory month':'Düzenlenebilir; Kur Güncelle Ex-Factory ayını kullanır')))
         : '';
-      return `<td style="padding:2px 4px;"><input type="${inputType}" ${isNum?'inputmode="decimal"':''} class="shipEditCell" data-shipid="${row._shipId}" data-key="${c.k}" value="${escapeHtml(String(dispVal))}" ${fxTitle?`title="${escapeHtml(fxTitle)}"`:''} style="width:100%;border:0;background:transparent;font-size:var(--ui-font-xs);padding:3px 5px;border-radius:var(--ui-radius);color:var(--ui-text);"></td>`;
+      return `<td${hover} style="padding:2px 4px;"><input type="${inputType}" ${isNum?'inputmode="decimal"':''} class="shipEditCell" data-shipid="${row._shipId}" data-key="${c.k}" value="${escapeHtml(String(dispVal))}" ${fxTitle?`title="${escapeHtml(fxTitle)}"`:''} style="width:100%;border:0;background:transparent;font-size:var(--ui-font-xs);padding:3px 5px;border-radius:var(--ui-radius);color:var(--ui-text);"></td>`;
     }).join('');
     return `<tr data-shipid="${row._shipId}" class="${row._canEdit===false?'rowViewOnly':''}"><td style="padding:4px 8px;"><input type="checkbox" class="shipRowChk" data-shipid="${row._shipId}" ${shipSelected.has(row._shipId)?'checked':''}></td>${tds}</tr>`;
   }).join('');
@@ -32193,7 +32265,7 @@ function kolSetDependentGroupedField(row,key,value){
 }
 function kolApplyInStoreRetailDependency(row,inStoreIso,setField=kolSetDependentGroupedField){
   if(!row||!inStoreIso)return false;
-  const retail=kolAddDaysISO(inStoreIso,-14);if(!retail)return false;
+  const retail=kolAddDaysISO(inStoreIso,-BLBusinessRules.RETAIL_TO_MB_DAYS);if(!retail)return false;
   if(typeof setField==='function')setField(row,'retail',retail);
   else row.retail=retail;
   return true;
@@ -33107,7 +33179,8 @@ function kolPriceStripCellHtml(row,rc,{showFob=true}={}){
   const mfr=m.main?`<span class="blCellMfr${m.confirmed?' isConfirmed':''}"><em>${escapeHtml(m.confirmed?(en?'✓ Approved':'✓ Onaylı'):(en?'Best':'Öneri'))}</em><b>${escapeHtml(m.main.name)}</b></span>`:'';
   const count=m.offers.length?`<span class="blCellTotal" title="${escapeHtml(en?'Quotations':'Teklif sayısı')}">${m.offers.length}</span>`:'';
   const who=mfr||waiting||count?`<div class="blCellLine">${mfr}${waiting}${count}</div>`:'';
-  return `<td class="kolPriceStripTd${m.confirmed?' isConfirmed':''}" data-kol-drawer="${row.id}"${rc} title="${escapeHtml(tipLines.join('\n'))}"><div class="kolPs blCellCol"><div class="blCellStack">${supp}${fob}</div>${who}</div><button type="button" class="kolManualBtn kolPsOpenBtn" data-kol-drawer-open="${row.id}" title="${escapeHtml(en?'Open price drawer':'Fiyat çekmecesini aç')}" aria-label="${escapeHtml(en?'Open price drawer':'Fiyat çekmecesini aç')}">⤢</button></td>`;
+  const hover=window.BLPriceLineage.hoverAttributes(row,'collection','supplierFob',tipLines.join('\n'));
+  return `<td class="kolPriceStripTd${m.confirmed?' isConfirmed':''}" data-kol-drawer="${row.id}"${rc}${hover}><div class="kolPs blCellCol"><div class="blCellStack">${supp}${fob}</div>${who}</div><button type="button" class="kolManualBtn kolPsOpenBtn" data-kol-drawer-open="${row.id}" title="${escapeHtml(en?'Open price drawer':'Fiyat çekmecesini aç')}" aria-label="${escapeHtml(en?'Open price drawer':'Fiyat çekmecesini aç')}">⤢</button></td>`;
 }
 function kolPriceDetailCellHtml(d,row,rc){
   const field=d.field,en=appLang==='en';
@@ -33119,7 +33192,7 @@ function kolPriceDetailCellHtml(d,row,rc){
   let tone='';
   if(field.k==='__advantage__'&&raw!=null)tone=raw>0?' isGood':(raw<0?' isBad':'');
   if(field.k==='__targetDiff__'&&raw!=null)tone=raw<=0?' isGood':' isBad';
-  return `<td class="${field.type==='text'?'':'num '}kolPriceDetailTd${tone}"${rc}>${text?escapeHtml(text):'<span class="kolPdEmpty">—</span>'}</td>`;
+  return `<td class="${field.type==='text'?'':'num '}kolPriceDetailTd${tone}"${rc}${window.BLPriceLineage.hoverAttributes(row,'collection',field.k)}>${text?escapeHtml(text):'<span class="kolPdEmpty">—</span>'}</td>`;
 }
 function kolPricingRuleInvalidText(tr=false){
   return appLang==='en'
@@ -34013,8 +34086,9 @@ window.BLCollection={
     const raw=typeof kolEffectiveValue==='function'?kolEffectiveValue(row,'fob'):(row&&row.fob);
     const fob=kolParseMoneyNum(raw);
     const r=kolParseMoneyNum(row&&row.royalty),h=kolParseMoneyNum(row&&row.hologramCost),hNum=Number.isFinite(h)?h:0;
+    const supplierFob=kolSuppFob(row)?.price??null;
     return Number.isFinite(fob)&&fob>0
-      ? {fob,source:'fob',base:fob,royalty:Number.isFinite(r)?r:0,hologram:hNum}
+      ? {fob,source:'fob',base:fob,supplierFob,royalty:Number.isFinite(r)?r:0,hologram:hNum}
       : {fob:null,source:'fob',base:null,royalty:Number.isFinite(r)?r:0,hologram:hNum};
   },
   seasonFor(row){ return norm(row&&row.season); },
@@ -34614,7 +34688,8 @@ function renderKol(){
         if(c.percent&&val!=='') display=kolFormatPercentDisplay(val);
         else if(c.hologram&&val!=='') display=kolFormatHologramDisplay(val);
         else if(c.money&&val!=='') display='$'+kolFormatMoneyDisplay(val);
-        html+=`<td class="num kolRuleReadonly${fobFallback?' kolFobFallback':''}${ruleMissing?' kolRuleMissing':''}"${rc} title="${escapeHtml(cellTitle)}" style="text-align:right;font-family:var(--ui-font-mono);background:var(--ui-surface-soft);color:${ruleMissing?'var(--ui-warning)':(fobFallback?'var(--ui-text-muted)':'var(--ui-text-secondary)')};">${ruleMissing?'<span class="kolRuleMissingMark" aria-hidden="true">⚠</span> ':''}${escapeHtml(display)}</td>`;
+        const hover=c.formulaReadonly?window.BLPriceLineage.hoverAttributes(r,'collection',c.k):'';
+        html+=`<td class="num kolRuleReadonly${fobFallback?' kolFobFallback':''}${ruleMissing?' kolRuleMissing':''}"${rc}${hover||` title="${escapeHtml(cellTitle)}"`} style="text-align:right;font-family:var(--ui-font-mono);background:var(--ui-surface-soft);color:${ruleMissing?'var(--ui-warning)':(fobFallback?'var(--ui-text-muted)':'var(--ui-text-secondary)')};">${ruleMissing?'<span class="kolRuleMissingMark" aria-hidden="true">⚠</span> ':''}${escapeHtml(display)}</td>`;
       }else if(c.status){
         const statusValue=kolStatusCanonicalName(val),statusColor=statusRender.color(statusValue);
         html+=`<td class="editTd kolStatusTd"${rc} style="--kol-status-color:${escapeHtml(statusColor)}"><select class="editCell kolStatusNoArrow" data-id="${r.id}" data-k="${c.k}" title="${statusRender.title(statusValue)}" style="--kol-status-color:${escapeHtml(statusColor)}">${statusRender.options(statusValue)}</select></td>`;
@@ -35490,6 +35565,69 @@ function priceLineageResolve(binding){
   const rows=binding?.module==='collection'?kolRows:state[binding?.module]?.rows||[];
   return rows.find(row=>String(row._collectionSourceId??row.id??row._id??'')===binding.id&&window.BLPriceLineage.sameBinding(binding,priceLineageBinding(row,binding.module)))||null;
 }
+function collectionFobHoverFacts(row){
+  const fob=kolParseMoneyNum(kolEffectiveValue(row,'fob'));
+  if(!(fob>0))return null;
+  const source=kolSuppFob(row);
+  if(!source)return null;
+  const nonDtr=kolLandedIsNonDtr(row);
+  const pricing=nonDtr?automaticSuppFobRuleMeta(kolFindPricingRule(row),false,kolPricingRuleContext(row).country):null;
+  return {...pricing,nonDtr,fob,suppFob:source.price,currency:'USD',direction:pricing?'final':''};
+}
+function referenceFobHoverFacts(row){
+  if(row._fobPricing)return row._fobPricing;
+  const api=window.BLBusinessRules,nonDtr=row.isTrial?Boolean(row.licensor&&turknorm(row.licensor)!=='DTR'):classifyDtrByManufacturer(row.manufacturer)==='NON-DTR';
+  if(!nonDtr)return null;
+  const fob=row.fobIsSupplier?row.sourceFinalFob:row.fob;
+  const currency=row.currency||(isTurkeyCountry(row.country)?'TRY':'USD');
+  if(row.isTrial)return {nonDtr,fob,currency,suppFob:row.supplierFob,effectiveRoyalty:row.royalty,hologramCost:row.hologram,direction:'final'};
+  const rules=state.overrides.pricingRules||[];
+  const order={ 'Order Code':row.orderCode,'Model Name':row.modelName,'C.Code':row.colourCode };
+  const sourceCode=norm(row.orderCode);
+  const code=/^\d+$/.test(sourceCode)?sourceCode.replace(/^0+(?=\d)/,''):'';
+  const key=code&&row.modelName&&row.colourCode?lineKeyOfRow(order):'';
+  const read=map=>key&&Object.hasOwn(map||{},key)?map[key]:code?map?.[code]:undefined;
+  const licensor=read(state.overrides.licensormap)??(norm(row.licensor)||api.resolveOrderLicensor(row.license,rules,
+    {manufacturer:row.manufacturer,nonDtrManufacturers:state.overrides.nonDtrManufacturers,licensorMerges:state.licensorMerges}).displayValue);
+  const rule=findSuppFobRule(row.opd,row.country,row.season,licensor,row.license,row.classification);
+  const meta=read(state.overrides.suppfobmetamap),override=read(state.overrides.suppfobmap);
+  const price=fob==null?null:roundHalfUp(fob,2);
+  const calculated=rule&&price!=null?api.calculateSuppFobWithRule(price,rule,row.country):null;
+  const facts={nonDtr,fob,currency,displayField:row.fobIsSupplier?'supplierFob':''};
+  if(override!==undefined&&meta?.source!=='rule'&&(meta?.source==='manual'&&meta.origin!=='cpupdate'||calculated==null)){
+    return {...facts,suppFob:override,origin:meta?.origin==='cpupdate'||!meta?'cpupdate':'manual'};
+  }
+  if(row.supplierFob!=null&&row.supplierFob!==calculated)return {...facts,suppFob:row.supplierFob,origin:'source'};
+  if(calculated!=null)return {...facts,...automaticSuppFobRuleMeta(rule,false,row.country),suppFob:calculated,direction:'supplier'};
+  return {...facts,suppFob:row.supplierFob,origin:'source'};
+}
+window.BLPriceHoverFacts=function(row,module){
+  if(!row)return null;
+  if(row._fobPricing)return row._fobPricing;
+  if(row.row||row.raw)row=row.row||row.raw;
+  if(module==='collection')return collectionFobHoverFacts(row);
+  if(module==='lfl')return referenceFobHoverFacts(row);
+  const fields=window.BLCanonicalFields;
+  const read=id=>fields.canonicalValue(row,module,id);
+  const fob=read('fob'),suppFob=read('supplierFob');
+  if(fob==null||suppFob==null)return null;
+  const country=read('country')??row.country,currency=row.currency||(module==='logistics'&&row._sourceModule==='collection'?'USD':isTurkeyCountry(country)?'TRY':'USD');
+  const licensor=turknorm(read('licensor')??(module==='logistics'?row.licensor:''));
+  const knownShipRule=module==='logistics'&&row.ydRoyaltyPct!=null&&row.ydHologramCost!=null;
+  const nonDtr=licensor?licensor!=='DTR':knownShipRule||classifyDtrByManufacturer(read('subManufacturer')||read('manufacturer')||(module==='logistics'?row.supplier:''))==='NON-DTR';
+  if(knownShipRule){
+    const rule={royalty:row.ydRoyaltyPct,hologramCost:row.ydHologramCost};
+    const final=row._sourceModule==='collection';
+    const matches=final?BLBusinessRules.calculateFinalFobWithRule(suppFob,rule)===Number(fob):BLBusinessRules.calculateSuppFobWithRule(fob,rule)===Number(suppFob);
+    return {nonDtr,fob,suppFob,currency,effectiveRoyalty:rule.royalty,hologramCost:rule.hologramCost,
+      direction:matches?(final?'final':'supplier'):''};
+  }
+  const meta=row._suppFobMeta;
+  const automatic=nonDtr&&meta?.source==='rule'&&row._suppFobManual!==true;
+  return {nonDtr,fob,suppFob,currency,royalty:meta?.royalty,commission:meta?.commission,
+    effectiveRoyalty:meta?.effectiveRoyalty??meta?.royalty,hologramCost:meta?.hologramCost,
+    direction:automatic?'supplier':'',origin:meta?.origin||(!automatic&&row._suppFobManual?'manual':'')};
+};
 function priceLineageSnapshot(row,module='collection',provenance={}){
   const revisions=state.storeRevisions||{},ruleFields=rule=>rule?Object.fromEntries(['id','opdStart','opdEnd','countryGroup','licensor','license','seasons','royalty','hologramCost'].map(key=>[key,rule[key]??null])):null;
   if(module==='collection'){
@@ -36039,7 +36177,7 @@ window.BLPriceSupplierAnalysisBridge={
     if(selected==='collection'){
       const priceTypes=window.BLCollectionAnalyticsBridge.priceTypes(rows);
       const activeType=priceTypes.some(item=>item.key===priceType)?priceType:(priceTypes[0]?.key||'quotation');
-      const observations=[];for(let start=0;start<rows.length;start+=500){const part=window.BLCollectionAnalyticsBridge.buildObservations(rows.slice(start,start+500),activeType);observations.push(...part.map(item=>canonicalPriceObservation(item.row,'collection',item)));if(start+500<rows.length)await new Promise(resolve=>setTimeout(resolve,0));}
+      const observations=[];for(let start=0;start<rows.length;start+=500){const part=window.BLCollectionAnalyticsBridge.buildObservations(rows.slice(start,start+500),activeType);observations.push(...part.map(item=>canonicalPriceObservation(item.row,'collection',{...item,priceType:activeType})));if(start+500<rows.length)await new Promise(resolve=>setTimeout(resolve,0));}
       return {source:selected,scope,priceType:activeType,priceTypes,observations,rawCount:rows.length,version:`collection:${rows.length}:${rows[0]?.id||''}:${rows[rows.length-1]?.id||''}`};
     }
     const priceTypes=[{key:'finalFob',label:appLang==='en'?'Final FOB':'Final FOB',currency:'ROW'},{key:'supplierFob',label:appLang==='en'?'Supplier FOB':'Tedarikçi FOB',currency:'ROW'}];
@@ -36056,7 +36194,7 @@ window.BLPriceSupplierAnalysisBridge={
       window.BLDetailDrawer.open({storageKey:'priceSupplier.'+String(source||'generic')+'.detail',moduleId:detailModuleId,source:'price-supplier',title:sharedTitle,subtitle:sharedRows.length+' '+sharedLabels.records,rows:sharedRows,images:true,fileName:sharedTitle,columns:[
         {key:'orderCode',label:sharedLabels.order},{key:'plmId',label:'PLM ID'},{key:'model',label:sharedLabels.model},{key:'colourCode',label:appLang==='en'?'Colour Code':'Renk Kod'},{key:'colour',label:appLang==='en'?'Colour':'Renk'},
         {key:'manufacturer',label:sharedLabels.supplier},{key:'country',label:sharedLabels.country},{key:'buyer',label:sharedLabels.buyer},{key:'buyingGroup',label:sharedLabels.buyingGroup},{key:'season',label:sharedLabels.season},
-        {key:'status',label:sharedLabels.status},{key:'classification',label:sharedLabels.category},{key:'price',label:sharedLabels.price},{key:'currency',label:sharedLabels.currency},{key:'quantity',label:sharedLabels.quantity}
+        {key:'status',label:sharedLabels.status},{key:'classification',label:sharedLabels.category},{key:'price',label:sharedLabels.price,priceField:row=>['supplierFob','suppFob'].includes(row.priceType)?'supplierFob':['fob','finalFob'].includes(row.priceType)||row.source==='lfl'?'fob':null},{key:'currency',label:sharedLabels.currency},{key:'quantity',label:sharedLabels.quantity}
       ]});
       return;
     }
@@ -46931,6 +47069,7 @@ function applyLanguage(lang){
   // CSS text-transform:uppercase follows the document language. Keep English
   // headers (e.g. LICENSE) from receiving Turkish dotted İ casing.
   if(document.documentElement) document.documentElement.lang = appLang;
+  window.BLLicenseFobCalculator?.refresh();
   window.BLOutputEditor?.refreshLanguage();
   window.BLLayoutControl?.refreshLanguage();
   window.BLExcelImportWizard?.refreshLanguage();
@@ -46992,6 +47131,7 @@ function applyLanguage(lang){
   window.BLCollectionPriceDrawer?.refresh?.({force:true});
   window.BLCpAssistant?.refreshLanguage?.();
   window.BLPresentationStudio?.refreshLanguage?.();
+  window.BLMBExFactoryCalculator?.refreshLanguage();
   // TR/EN etiket genişlikleri farklı: duyarlı araç çubukları yeniden ölçülür.
   window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
 }

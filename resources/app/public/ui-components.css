@@ -15572,9 +15572,9 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
   /* Ürün sahibi kararı: modül kapsayıcıları, KPI kartları ve boş durumlar da çerçevelidir. */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.pdHistoryDetail,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi),
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.pdHistoryDetail,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),
 html[data-ui-system="manifest"] .ovHome > [data-overview-widget],
 /* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
@@ -16045,6 +16045,12 @@ html[data-ui-system="manifest"] .trFocusCenter>.trCenterHeader .cpaBtn{font-size
 /* Unified license workspace: shared surfaces, typography and data layer. */
 html[data-ui-system="manifest"] .lcQuick,html[data-ui-system="manifest"] .lcCreate{background:var(--ui-surface-soft) !important}
 html[data-ui-system="manifest"] .lcQuick small{font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important}
+html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc){z-index:var(--ui-z-popover);background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-overlay)}
+html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc){font:var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead){background:var(--ui-surface-soft)}
+html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead) h2{font:600 var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] .lcFloatingPrices input{font:600 var(--ui-font-sm) var(--ui-font-mono)}
+html[data-ui-system="manifest"] .lcFloatingBody small{color:var(--ui-text-secondary);font-size:var(--ui-font-xs)}
 html[data-ui-system="manifest"] .lcContractFilters{z-index:var(--ui-z-data);background:var(--ui-surface) !important}
 html[data-ui-system="manifest"] .lcContractIdentity>span{color:var(--ui-text-muted) !important}
 .orderAtlasPreview{border:none;background:var(--ui-surface)}
@@ -16319,11 +16325,13 @@ html[data-ui-system="manifest"] .psThumbArea {background:color-mix(in srgb,var(-
 }
 html[data-ui-system="manifest"] .psChipAi {background:transparent;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted
 }
-html[data-ui-system="manifest"] .psArea:hover {background:color-mix(in srgb,var(--ui-accent) 4%,transparent)
+html[data-ui-system="manifest"] .psStudio .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 12%,transparent)
 }
-html[data-ui-system="manifest"] .psArea.isSel {background:color-mix(in srgb,var(--ui-accent) 8%,transparent)
+html[data-ui-system="manifest"] .psStudio .psArea:hover > .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 17%,transparent)
 }
-html[data-ui-system="manifest"] .psArea.isVirtual {background:color-mix(in srgb,var(--ui-accent) 10%,transparent)
+html[data-ui-system="manifest"] .psStudio .psArea.isSel > .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 22%,transparent)
+}
+html[data-ui-system="manifest"] .psStudio .psArea.isVirtual {background:color-mix(in srgb,var(--ui-accent) 8%,transparent)
 }
 html[data-ui-system="manifest"] .psOk {color:var(--ui-success)
 }
@@ -16369,3 +16377,24 @@ html[data-ui-system="manifest"] .pdColHide {z-index:var(--ui-z-data);background:
 }
 html[data-ui-system="manifest"] .pdColHide:hover,html[data-ui-system="manifest"] .pdColHide:focus-visible {color:var(--ui-accent) !important
 }
+
+/* MB date calculator uses the shared floating surface, metric and table tokens. */
+html[data-ui-system="manifest"] .mbCalcMetrics strong,
+html[data-ui-system="manifest"] .mbCalc td {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .mbCalc label,
+html[data-ui-system="manifest"] .mbCalcMetrics span {color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .mbCalcMetrics span,
+html[data-ui-system="manifest"] .mbCalcHint {font-size:var(--ui-font-xs);}
+html[data-ui-system="manifest"] .mbCalcMetrics .isLate {color:var(--ui-danger);}
+html[data-ui-system="manifest"] .mbCalcHint,
+html[data-ui-system="manifest"] .mbCalc td small {color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .mbCalc :is(input,select) {font:inherit;}
+html[data-ui-system="manifest"] .mbCalcFields [data-field="ex"] {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .mbCalc thead th {
+  z-index:var(--ui-z-data);
+  background:var(--ui-header-bg);
+  color:var(--ui-header-ink);
+  font-size:var(--ui-font-xs);
+}
+html[data-ui-system="manifest"] .mbCalc tbody th {font-weight:500;text-transform:none;}
+html[data-ui-system="manifest"] .mbCalcDate {background:transparent;color:var(--ui-accent);text-decoration:underline;font:inherit;}

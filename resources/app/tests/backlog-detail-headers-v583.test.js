@@ -138,3 +138,24 @@ test('v5.83 Backlog Excel satırı ile detay satırı aynı değerleri verir', (
     });
   });
 });
+
+test('Backlog details carry the same line-specific FOB data as Orders', () => {
+  const lines=orders().map(row=>({...row,licensor:'DEMO LICENSOR'}));
+  const lineKey=parse.orderLineKey(1234567,'TSHIRT B','C02');
+  const ov={...overrides,
+    pricingRules:[{id:'example',licensor:'DEMO LICENSOR',license:'FCB',opdStart:'2025-01-01',opdEnd:'2026-01-01',royalty:10,ydCommission:5,hologramCost:0.2}],
+    suppfobmap:{[lineKey]:4},
+    suppfobmetamap:{[lineKey]:{source:'manual'}},
+  };
+  const details=parse.buildBacklogDetailRows(lines,antrepoForFirstLine(),ov,[1234567],{includeInternalMeta:true});
+  const ordersByModel=new Map(parse.buildOrdersRowsFromASAS(lines,antrepoForFirstLine(),ov).map(row=>[row['Model Name'],row]));
+  for(const detail of details){
+    const expected=ordersByModel.get(detail['Model Adı']);
+    assert.equal(detail._fobPricing.fob,expected['FOB ($)']);
+    assert.equal(detail._fobPricing.suppFob,expected['Supp. FOB']);
+  }
+  assert.equal(details.find(row=>row['Model Adı']==='TSHIRT A')._fobPricing.effectiveRoyalty,15);
+  assert.equal(details.find(row=>row['Model Adı']==='TSHIRT B')._fobPricing.origin,'manual');
+  const plain=parse.buildBacklogDetailRows(lines,antrepoForFirstLine(),ov,[1234567]);
+  assert.ok(plain.every(row=>!Object.hasOwn(row,'_fobPricing')));
+});

@@ -247,7 +247,7 @@
           const wrapped = layoutAtoms(headerAtoms(h, size), box.textW, measure, font, room);
           const top = it.y + it.h - 2 - wrapped.length * lh, lines = wrapped.map((r, i) => ({ y: top + i * lh, atoms: r, box: chipBox(lh) }));
           const lastY = lines.length ? lines[lines.length - 1].y : it.y + it.h - 2 - lh;
-          els.push({ type: 'hdr', key: it.key, area: it.area || null, pins: it.pins || (it.pinOf ? [it.pinOf] : null), x: it.x, y: it.y, w: it.w, h: it.h, lines, lh, size, count: box.showCount ? { t: h.count, size: countSize, color: DOC.muted, w: countW, y: lastY + (size - countSize) } : null, rule: { x: it.x, y: it.y + it.h - 0.8, w: it.w, h: 0.8 } });
+          els.push({ type: 'hdr', key: it.key, area: it.area ?? null, cont: Boolean(it.cont), members: it.members, pins: it.pins || (it.pinOf ? [it.pinOf] : null), x: it.x, y: it.y, w: it.w, h: it.h, lines, lh, size, count: box.showCount ? { t: h.count, size: countSize, color: DOC.muted, w: countW, y: lastY + (size - countSize) } : null, rule: { x: it.x, y: it.y + it.h - 0.8, w: it.w, h: 0.8 } });
           continue;
         }
         const img = src.image(it.id), imgH = Math.max(16, it.h - g.th), box = { x: it.x, y: it.y, w: it.w, h: imgH };
@@ -261,7 +261,7 @@
             : wrapRuns(cardRuns(s, f, i), maxW, measure, font, room).map((runs, j) => ({ x: it.x + PAD_X, y: y + j * lh, w: maxW, lh, runs }));
           y += room * lh; return out;
         }).filter(l => l.y + l.lh <= it.y + it.h + 0.5);
-        els.push({ type: 'card', id: it.id, pinned: Boolean(it.pinned), x: it.x, y: it.y, w: it.w, h: it.h, style: s.card,
+        els.push({ type: 'card', id: it.id, area: it.area, pinned: Boolean(it.pinned), x: it.x, y: it.y, w: it.w, h: it.h, style: s.card,
           imageBox: box, image: img && img.src ? { src: img.src, ...containRect(box, img) } : null, lines });
       }
       return { id: p.id, w: g.w, h: g.h, font, elements: els };

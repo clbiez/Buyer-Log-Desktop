@@ -94,11 +94,11 @@
   function waterfallHtml(row){
     const k=kolLandedCalc(kolGroupSummaryEffectiveLandedRow(row));
     const sourceLabel=k.supp?({confirmed:T('Onaylı','Confirmed'),best:'Best Price',target:'Target Price'}[k.supp.source]||''):'';
-    const step=(label,value,cls='')=>`<li class="cpdStep${cls?' '+cls:''}"><span>${label}</span><b>${esc(value)}</b></li>`;
+    const step=(label,value,cls='',hover='')=>`<li class="cpdStep${cls?' '+cls:''}"><span>${label}</span><b${hover}>${esc(value)}</b></li>`;
     const yd=[];
     if(k.ruleMissing||k.ruleInvalid)yd.push(`<li class="cpdStep isWarn" role="status"><span>⚠ ${esc(k.ruleInvalid?kolPricingRuleInvalidText():kolLicenseRuleMissingText(row))}</span></li>`);
     else{
-      yd.push(step(`${esc('Supp. FOB')}${sourceLabel?` <em class="cpdBadge">${esc(sourceLabel)}${k.supp?.name?` · ${esc(k.supp.name)}`:''}</em>`:''}`,money2(k.ydBaseFob)));
+      yd.push(step(`${esc('Supp. FOB')}${sourceLabel?` <em class="cpdBadge">${esc(sourceLabel)}${k.supp?.name?` · ${esc(k.supp.name)}`:''}</em>`:''}`,money2(k.ydBaseFob),'',global.BLPriceLineage.hoverAttributes(row,'collection','supplierFob')));
       if(k.nonDtr){
         yd.push(step(esc(`÷ (1 − ${T('Royalty','Royalty')} %${pct(k.royaltyPct)})`),k.ydBaseFob!=null&&k.royaltyPct<100?money2(k.ydBaseFob/(1-k.royaltyPct/100)):'—'));
         yd.push(step(esc(`+ Hologram`),money2(k.hologramCost)));
@@ -166,13 +166,13 @@
   function lineageHtml(row,ledger){
     const snapshot=lineageSnapshot(row,ledger),facts=lineageRows(snapshot),rule=snapshot.rule||snapshot.trRule,manage=global.BLPriceLineageBridge.canManageRules(),needsRule=snapshot.blockers.length>0;
     const primary=new Set([T('Fiyat kaynağı','Price source'),'FOB','Supp. FOB','Royalty',T('Hologram maliyeti','Hologram cost'),T('Kural kimliği','Rule ID'),T('Hesaplama engeli','Calculation blocker')]);
-    const table=rows=>`<dl>${rows.map(fact=>`<div><dt>${esc(fact.field)}</dt><dd>${esc(['Overseas Landed','TR Landed'].includes(fact.field)&&Number.isFinite(fact.value)?kolMoney2(fact.value):fact.value)}</dd></div>`).join('')}</dl>`;
+    const table=rows=>`<dl>${rows.map(fact=>`<div><dt>${esc(fact.field)}</dt><dd${['FOB','Supp. FOB'].includes(fact.field)?(global.BLPriceLineage?.hoverAttributes(row,state.module,fact.field==='FOB'?'fob':'supplierFob')||''):''}>${esc(['Overseas Landed','TR Landed'].includes(fact.field)&&Number.isFinite(fact.value)?kolMoney2(fact.value):fact.value)}</dd></div>`).join('')}</dl>`;
     const actions=snapshot.module==='collection'?'':`<div class="cpdActions"><button class="tbtn" type="button" data-cpd-source-report>${esc(T('Kaynak raporu · Excel','Source report · Excel'))}</button><button class="tbtn" type="button" data-cpd-rule="${esc(rule?.id||'')}"${manage&&(rule?.id||needsRule)?'':' disabled'} title="${esc(!manage?T('İş kuralı yönetim yetkisi gerekli','Business-rule management permission required'):rule?.id||needsRule?T('Mevcut kural ekranını aç','Open the existing rule screen'):T('Eşleşen kural yok','No matching rule'))}">${esc(rule?.id?T('İlgili kuralı aç','Open matching rule'):needsRule?T('Kuralı tanımla','Define rule'):T('Eşleşen kural yok','No matching rule'))}</button></div>`;
     return `<div class="cpdSection cpdLineage"><header><h4>${esc(T('Bu fiyat nereden geliyor?','Why this value?'))}</h4></header>${table(facts.filter(fact=>primary.has(fact.field)))}<details><summary>${esc(T('Tüm kaynaklar ve varsayımlar','All sources and assumptions'))}</summary>${table(facts.filter(fact=>!primary.has(fact.field)))}</details>${snapshot.blockers.length?`<p class="cpdNote" role="status">${esc(T('Kural düzeltilmeden ilgili hesap üretilmez.','The relevant calculation stays unavailable until the rule is corrected.'))}</p>`:''}${actions}</div>`;
   }
 
   function headHtml(row){
-    if(state.module!=='collection')return `<div class="cpdHead"><div class="cpdImage">Supp. FOB</div><div class="cpdTitle"><small>${esc(T('FİYAT KAYNAĞI','PRICE SOURCE'))}</small><h3>${esc(lineageSnapshot(row).record)}</h3><p>${esc(money(row['Supp. FOB']))}</p></div><button type="button" class="kolPeriodDrawerClose" data-cpd-close aria-label="${esc(T('Kapat','Close'))}">×</button></div>`;
+    if(state.module!=='collection')return `<div class="cpdHead"><div class="cpdImage">Supp. FOB</div><div class="cpdTitle"><small>${esc(T('FİYAT KAYNAĞI','PRICE SOURCE'))}</small><h3>${esc(lineageSnapshot(row).record)}</h3><p${global.BLPriceLineage.hoverAttributes(row,state.module,'supplierFob')}>${esc(money(row['Supp. FOB']))}</p></div><button type="button" class="kolPeriodDrawerClose" data-cpd-close aria-label="${esc(T('Kapat','Close'))}">×</button></div>`;
     const src=imageSrc(row);
     const title=[row.modelKod,row.productMainDefinition].map(value=>String(value||'').trim()).filter(Boolean).join(' · ')||String(row.plmId||row.id);
     const meta=[row.plmId,row.colour,row.lisans,row.urunTipi,row.season].map(value=>String(value||'').trim()).filter(Boolean).join(' · ');
@@ -271,7 +271,15 @@
     if(event.target.closest('[data-cpd-close]')){close();return;}
     const row=findRow(state.rowId);if(!row)return;
     const referenceDetail=event.target.closest('[data-cpd-lfl-details]');if(referenceDetail){if(!referenceDetail.disabled)void openLflDetails(row,referenceDetail);return;}
-    if(event.target.closest('[data-cpd-source-report]')){const snapshot=lineageSnapshot(row),rows=lineageRows(snapshot);close();global.BLDetailDrawer?.open({storageKey:'pricing.source-explanation',title:T('Fiyat kaynak açıklaması','Price source explanation'),rows,images:false,columns:[{key:'field',label:T('Alan / varsayım','Field / assumption')},{key:'value',label:T('Değer','Value')}]});return;}
+    if(event.target.closest('[data-cpd-source-report]')){
+      const snapshot=lineageSnapshot(row),price=global.BLPriceHoverFacts?.(row,state.module);
+      const rows=lineageRows(snapshot).map(fact=>({...fact,_fobPricing:price}));
+      close();
+      global.BLDetailDrawer?.open({storageKey:'pricing.source-explanation',title:T('Fiyat kaynak açıklaması','Price source explanation'),rows,images:false,
+        columns:[{key:'field',label:T('Alan / varsayım','Field / assumption')},{key:'value',label:T('Değer','Value'),
+          priceField:fact=>fact.field==='FOB'?'fob':fact.field==='Supp. FOB'?'supplierFob':''}]});
+      return;
+    }
     const rule=event.target.closest('[data-cpd-rule]');if(rule){const binding=state.binding,id=rule.dataset.cpdRule;if(!global.BLPriceLineageBridge.canManageRules())return;close();global.BLPriceLineageBridge.openRule(binding,id);return;}
     const approve=event.target.closest('[data-cpd-approve]');
     if(approve){if(!canEdit())return;kolToggleConfirmedManufacturer(row,approve.dataset.cpdApprove);render();return;}

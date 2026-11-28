@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.24",
+  "channel": "stable",
+  "publishedAt": "2026-11-28",
+  "title": {
+    "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi; Koleksiyon: başka buyer'ların modellerini görürken kendi modellerinizi ve düzenleme izni verilen modelleri düzenleyin; Görünüm ve Yetkiler paneli açık kalır, listeler yan yana; Kumaş kartı: Ayrıntılar ve özet tek değer, çevirileriniz diğer kartlara uygulanır; Koleksiyon: otomatik Model Sınıfı (görsel + PLM kumaş/baskı) · Sunum Stüdyosu yerleşimi",
+    "en": "Moderator rules: who changed what in an update; Collection: edit your own models and models you may edit while viewing other buyers' models; the View & Permissions panel stays open, lists side by side; Fabric Card: Details and summary are one value, your translations apply to other cards; Collection: automatic Model Class (image + PLM fabric/print) · Presentation Studio layout"
+  },
+  "summary": {
+    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır. Görünüm ve Yetkiler'de başka buyer'ları da seçtiğinizde tablo artık tamamen salt okunur olmaz: kendi modelleriniz ve size Düzenleme izni veren buyer'ların modelleri aynı tabloda düzenlenir (hücre yazma, fiyat hücresi, yapıştırma, aşağı doldurma, temizleme, kontrol listesi, not, dönem seçimi, geri al). Yalnız Görüntüleme izni olan buyer'ların satırları soluk ve kilitlidir; üzerine gelince nedeni yazar. Her değişiklik kendi sahibinin Koleksiyonuna, yalnız değiştirdiğiniz alanla kaydedilir ve kaydedilene kadar bu cihazda korunur. Aynı alanı başka biri önce değiştirdiyse onun değeri korunur ve size bildirilir. Yeni model ekleme, silme, içe aktarma, sütun/durum yönetimi ve fiyat gönderimi gibi işlemler için yalnız ilgili Koleksiyonu seçin. Koleksiyon'daki Görünüm ve Yetkiler paneli artık her seçimde kapanmaz: başka buyer'ların kayıtlarını işaretlemek, izin seviyesini değiştirmek, kullanıcı eklemek veya kaldırmak paneli açık bırakır. Art arda yapılan seçimler kaybolmaz. Erişebildiğiniz Koleksiyonlar ile paylaştığınız izinler yan yana, daha kompakt satırlarda görünür. Panel dışına tıklayınca veya Esc ile kapanır. Kumaş kartında Ayrıntılar bölümündeki Kumaş tipi, İplik, Gramaj ve Karışım artık üstteki özet parçalarıyla aynı değerdir: birine yazdığınız diğerinde görünür, iki kez girmeniz gerekmez. Kaydettiğiniz çeviriler öğrenilir: aynı parça başka bir kartta ya da yeni kartta geçtiğinde sizin çeviriniz önce kullanılır (sayıları farklı aynı karışım da dahil). Kaydettikten sonra aynı parçayı farklı çeviriyle kullanan kartlar önizlemeyle listelenir; seçtiklerinize tek tıkla uygulanır, elle kilitlediğiniz çevirilere dokunulmaz. İplik parçası olmayan eski özetler artık boş açılmaz; yalnız bir dilde dolu parça diğer dile otomatik çevrilir. \"Diğer kumaşlar için kart\" önizlemesinin açılmadan beklemesi de düzeltildi Aynı ürün tanımındaki modeller yaka, kapama, kol, gövde ve detaylarına (LCW AI görsel okuması), kumaş tipi/şardon/gramaj/karışıma ve baskı yerine (PLM) göre otomatik sınıflanır. Araçlar menüsündeki yüzen hesaplayıcı, seçilen lisans sözleşmesiyle Supp. FOB ve TR / YD Final FOB arasında dönüşüm yapar. Sunum Stüdyosu’nda ayrılan model kartı başlığını hemen alır, yer açan gruplar ve kartlar kayarak hareket eder, grup panoları düzenlerken belirgin görünür.",
+    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history. When you also select other buyers in View & Permissions, the table is no longer entirely read-only: your own models and the models of buyers who gave you Edit permission can be edited in the same table (typing, price cells, paste, fill down, clear, checklist, notes, period choice, undo). Rows of buyers who gave you only View permission are dimmed and locked; hovering explains why. Each change is saved to its owner's Collection with only the field you changed, and is kept on this device until it is saved. If someone else changed the same field first, their value is kept and you are told. To add, delete or import models, manage columns or statuses, or send prices, select only that Collection. The View & Permissions panel in Collection no longer closes after every choice: selecting other buyers' records, changing a permission level, adding or removing a user keep it open. Quick successive selections are no longer lost. The Collections you can access and the permissions you shared now sit side by side in more compact rows. The panel closes when you click outside it or press Esc. In the Fabric Card, Fabric type, Yarn, Weight and Composition in Details are now the same values as the summary pieces above: what you type in one appears in the other, so you no longer enter them twice. Your saved translations are learned: when the same piece appears on another or a new card, your translation is used first (including the same blend with different percentages). After saving, cards that use the same piece with a different translation are listed in a preview; the ones you select are updated in one click, and translations you locked manually are left alone. Older summaries without a yarn piece no longer open empty, and a piece filled in only one language is translated into the other automatically. The \"Cards for other fabrics\" preview no longer waits without opening Models sharing a product definition are classified automatically by neckline, closure, sleeve, body and details (LCW AI image reading), fabric type/brushing/weight/composition and print placement (PLM). The floating calculator in Tools converts between Supp. FOB and TR / Overseas Final FOB using the selected license contract. In Presentation Studio, detached model cards show their headings immediately, groups and cards slide as they make room, and group boards stand out while editing."
+  },
+  "stats": {
+    "features": 4,
+    "improvements": 5,
+    "fixes": 0
+  },
+  "changes": [
+    {
+      "id": "mb-ex-factory-calculator",
+      "type": "feature",
+      "module": {
+        "tr": "Araçlar",
+        "en": "Tools"
+      },
+      "title": {
+        "tr": "MB ayından en geç Ex-Factory tarihini hesaplayın",
+        "en": "Calculate the latest Ex-Factory date from an MB month"
+      },
+      "path": {
+        "tr": "CP Tracker, Siparişler, Koleksiyon veya Veri Yönetimi → Araçlar → MB Termin Hesaplayıcı",
+        "en": "CP Tracker, Orders, Collection or Data Management → Tools → MB Date Calculator"
+      },
+      "body": {
+        "tr": "MB ayı veya tarihi girin, nakliye tipini ve sezonu seçin. Hesaplayıcı, ülke bazlı en geç Ex-Factory tarihlerini ve eşleşen yol sürelerini gösterir. Ay seçiminde Merch Calendar ayının son günü esas alınır. Retail hedefi MB’den 14 gün öncedir. Bir sonuç tarihine tıklayıp Ex-Factory denemesine alabilir ya da başka bir tarih girebilirsiniz. Kalan Ex→Retail gün sayısı anında güncellenir. Pencereyi başlığından taşıyıp küçültebilir, diğer ekranlarda çalışırken açık tutabilirsiniz.",
+        "en": "Enter an MB month or date and select the shipping type and season. The calculator shows the latest Ex-Factory dates and matching transit times by country. Month selection uses the last day of the Merch Calendar month. The Retail target is 14 days before MB. Select a result date to use it as a trial Ex-Factory date or enter another date. The available Ex→Retail days update immediately. Drag the window by its header, minimize it, or leave it open while working on another page."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "mb-ex-factory-calculator.png",
+        "alt": {
+          "tr": "CP Tracker üzerinde açık MB Termin Hesaplayıcı, ülke bazlı tarihler, yol süreleri ve kalan Ex→Retail günleri",
+          "en": "MB Date Calculator open above CP Tracker with dates and transit times by country and available Ex→Retail days"
+        },
+        "caption": {
+          "tr": "Mart 2027 MB ayı ve deneme Ex-Factory tarihiyle hesaplanan demo sonuçları.",
+          "en": "Demo results for the March 2027 MB month and trial Ex-Factory date."
+        }
+      }
+    },
+    {
+      "id": "presentation-studio-drag-layout",
+      "type": "improvement",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Kart başlıkları ve kayarak yer değiştiren gruplar",
+        "en": "Card headings and sliding groups"
+      },
+      "body": {
+        "tr": "Bir model kartını grubundan boş alana taşıdığınızda, özgün grup aynı sayfada kalsa bile başlık kartın üzerinde hemen görünür. Sürükle-bırak sırasında yer açan grup panoları ve kartlar yeni konumlarına kayar. Azaltılmış hareket tercihinde yerleşim anında güncellenir. Grup panoları düzenleyicide çerçeve ve hafif zeminle görünür.",
+        "en": "When you move a model card from its group into a free space, its heading appears above the card immediately, even when the original group stays on the same page. Group boards and cards slide into their new positions as they make room during drag and drop. With reduced motion, the layout updates instantly. Group boards have an outline and a subtle background in the editor."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-drag-layout.png",
+        "alt": {
+          "tr": "Sunum düzenleyicisinde çerçeveli grup panoları ve sağ altta kendi başlığıyla yerleşen ayrılmış Hırka kartı",
+          "en": "Outlined group boards in the presentation editor and the detached cardigan card with its own heading in the bottom right"
+        },
+        "caption": {
+          "tr": "Demo verili Buyer Log’da ayrılan model kartı aynı sayfada kendi grup başlığıyla görünüyor.",
+          "en": "A detached model card displays its group heading on the same page in Buyer Log with demo data."
+        }
+      }
+    },
+    {
+      "id": "floating-license-fob-calculator",
+      "type": "feature",
+      "module": {
+        "tr": "Araçlar",
+        "en": "Tools"
+      },
+      "title": {
+        "tr": "Yüzen FOB / Supp. FOB hesaplayıcı",
+        "en": "Floating FOB / Supp. FOB calculator"
+      },
+      "body": {
+        "tr": "Araçlar menüsünden FOB / Supp. FOB hesaplayıcıyı açın. Lisans sözleşmesini seçip Supp. FOB, TR Final FOB veya YD Final FOB alanına bir tutar girin. Seçili sözleşme diğer tutarları belirler. Pencereyi başlığından sürükleyebilir ve hesabı koruyarak küçültebilirsiniz.",
+        "en": "Open the FOB / Supp. FOB calculator from Tools. Select a license contract and enter an amount in Supp. FOB, TR Final FOB or Overseas Final FOB. The selected contract determines the other amounts. Drag the window by its title and minimize it to keep your calculation handy."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "floating-license-fob.png",
+        "alt": {
+          "tr": "CP Tracker üzerinde demo lisans sözleşmesiyle açık FOB hesaplayıcı",
+          "en": "FOB calculator open over CP Tracker with a demo license contract"
+        },
+        "caption": {
+          "tr": "CP Tracker üzerinde TR ve YD Final FOB hesabı",
+          "en": "TR and Overseas Final FOB calculation over CP Tracker"
+        }
+      }
+    },
+    {
+      "id": "moderator-rule-release-details",
+      "type": "improvement",
+      "module": {
+        "tr": "Senkron · Moderatör kuralları",
+        "en": "Sync · Moderator rules"
+      },
+      "title": {
+        "tr": "Kural güncellemesinde kim, neyi değiştirdi",
+        "en": "Who changed what in a rule update"
+      },
+      "body": {
+        "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır.",
+        "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "moderator-rule-release-details.png",
+        "alt": {
+          "tr": "Kural güncellemesi bildirimi: yayımlayan, zaman, değişen alan ve not — gerçek Buyer Log, demo veri",
+          "en": "Rule update notification with publisher, time, changed area and note — real Buyer Log, demo data"
+        },
+        "caption": {
+          "tr": "Kural güncellemesinde kim, neyi değiştirdi",
+          "en": "Who changed what in a rule update"
+        }
+      }
+    },
+    {
+      "id": "collection-combined-view-row-edit",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Birleşik görünümde kendi ve düzenleme izni verilen modelleri düzenleme",
+        "en": "Edit your own and edit-permitted models in the combined view"
+      },
+      "body": {
+        "tr": "Görünüm ve Yetkiler'de başka buyer'ları da seçtiğinizde tablo artık tamamen salt okunur olmaz: kendi modelleriniz ve size Düzenleme izni veren buyer'ların modelleri aynı tabloda düzenlenir (hücre yazma, fiyat hücresi, yapıştırma, aşağı doldurma, temizleme, kontrol listesi, not, dönem seçimi, geri al). Yalnız Görüntüleme izni olan buyer'ların satırları soluk ve kilitlidir; üzerine gelince nedeni yazar. Her değişiklik kendi sahibinin Koleksiyonuna, yalnız değiştirdiğiniz alanla kaydedilir ve kaydedilene kadar bu cihazda korunur. Aynı alanı başka biri önce değiştirdiyse onun değeri korunur ve size bildirilir. Yeni model ekleme, silme, içe aktarma, sütun/durum yönetimi ve fiyat gönderimi gibi işlemler için yalnız ilgili Koleksiyonu seçin.",
+        "en": "When you also select other buyers in View & Permissions, the table is no longer entirely read-only: your own models and the models of buyers who gave you Edit permission can be edited in the same table (typing, price cells, paste, fill down, clear, checklist, notes, period choice, undo). Rows of buyers who gave you only View permission are dimmed and locked; hovering explains why. Each change is saved to its owner's Collection with only the field you changed, and is kept on this device until it is saved. If someone else changed the same field first, their value is kept and you are told. To add, delete or import models, manage columns or statuses, or send prices, select only that Collection."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-combined-view-row-edit.png",
+        "alt": {
+          "tr": "Demo verili birleşik Koleksiyon görünümü: kendi satırında düzenlenmiş model adı, düzenleme izinli buyer satırları açık, yalnız görüntüleme izinli satırlar soluk",
+          "en": "Combined Collection view with demo data: an edited model name on an own row, edit-permitted buyer rows open, view-only rows dimmed"
+        },
+        "caption": {
+          "tr": "Üç buyer seçili: kendi ve düzenleme izinli satırlar düzenlenir, yalnız görüntüleme satırları kilitli.",
+          "en": "Three buyers selected: own and edit-permitted rows are editable, view-only rows are locked."
+        }
+      }
+    },
+    {
+      "id": "collection-view-permissions-panel-open-side-by-side",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Görünüm ve Yetkiler: panel açık kalır, listeler yan yana",
+        "en": "View & Permissions: panel stays open, lists side by side"
+      },
+      "body": {
+        "tr": "Koleksiyon'daki Görünüm ve Yetkiler paneli artık her seçimde kapanmaz: başka buyer'ların kayıtlarını işaretlemek, izin seviyesini değiştirmek, kullanıcı eklemek veya kaldırmak paneli açık bırakır. Art arda yapılan seçimler kaybolmaz. Erişebildiğiniz Koleksiyonlar ile paylaştığınız izinler yan yana, daha kompakt satırlarda görünür. Panel dışına tıklayınca veya Esc ile kapanır.",
+        "en": "The View & Permissions panel in Collection no longer closes after every choice: selecting other buyers' records, changing a permission level, adding or removing a user keep it open. Quick successive selections are no longer lost. The Collections you can access and the permissions you shared now sit side by side in more compact rows. The panel closes when you click outside it or press Esc."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-view-permissions-panel.png",
+        "alt": {
+          "tr": "Demo kullanıcılarla Görünüm ve Yetkiler paneli: solda erişilebilen Koleksiyonlar ve seviyeleri, sağda paylaşılan izinler, seviye seçimi ve kaldır düğmesi",
+          "en": "View & Permissions panel with demo users: accessible Collections and their levels on the left, shared permissions with level choice and remove button on the right"
+        },
+        "caption": {
+          "tr": "İki seçim yapıldıktan sonra panel açık; erişim ve paylaşım listeleri yan yana.",
+          "en": "Panel still open after two selections; access and sharing lists side by side."
+        }
+      }
+    },
+    {
+      "id": "fabric-card-learned-translations",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · Kumaş kartı",
+        "en": "Collection · Fabric Card"
+      },
+      "title": {
+        "tr": "Kumaş kartı: Ayrıntılar ve özet tek değer, çevirileriniz diğer kartlara uygulanır",
+        "en": "Fabric Card: Details and summary are one value, your translations apply to other cards"
+      },
+      "body": {
+        "tr": "Kumaş kartında Ayrıntılar bölümündeki Kumaş tipi, İplik, Gramaj ve Karışım artık üstteki özet parçalarıyla aynı değerdir: birine yazdığınız diğerinde görünür, iki kez girmeniz gerekmez. Kaydettiğiniz çeviriler öğrenilir: aynı parça başka bir kartta ya da yeni kartta geçtiğinde sizin çeviriniz önce kullanılır (sayıları farklı aynı karışım da dahil). Kaydettikten sonra aynı parçayı farklı çeviriyle kullanan kartlar önizlemeyle listelenir; seçtiklerinize tek tıkla uygulanır, elle kilitlediğiniz çevirilere dokunulmaz. İplik parçası olmayan eski özetler artık boş açılmaz; yalnız bir dilde dolu parça diğer dile otomatik çevrilir. \"Diğer kumaşlar için kart\" önizlemesinin açılmadan beklemesi de düzeltildi.",
+        "en": "In the Fabric Card, Fabric type, Yarn, Weight and Composition in Details are now the same values as the summary pieces above: what you type in one appears in the other, so you no longer enter them twice. Your saved translations are learned: when the same piece appears on another or a new card, your translation is used first (including the same blend with different percentages). After saving, cards that use the same piece with a different translation are listed in a preview; the ones you select are updated in one click, and translations you locked manually are left alone. Older summaries without a yarn piece no longer open empty, and a piece filled in only one language is translated into the other automatically. The \"Cards for other fabrics\" preview no longer waits without opening."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "fabric-card-learned-translations.png",
+        "alt": {
+          "tr": "Eski özetli kumaş kartı dolu açılıyor; öğrenilen çeviri ve eşlenen Ayrıntılar — gerçek Buyer Log, demo veri",
+          "en": "Older fabric card opens filled in, with the learned translation and linked Details — real Buyer Log, demo data"
+        },
+        "caption": {
+          "tr": "Ayrıntılar ve özet tek değer; çevirileriniz öğrenilir",
+          "en": "Details and summary are one value; your translations are learned"
+        }
+      }
+    },
+    {
+      "id": "collection-model-class",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı sütunu: modeller kendiliğinden sınıflanır",
+        "en": "Model Class column: models are classified automatically"
+      },
+      "body": {
+        "tr": "Koleksiyon’daki yeni salt okunur “Model Sınıfı” sütunu her modele bir sınıf kodu ve iki satırlık özet verir. Yaka, kapama, kol, gövde kurgusu ve kanguru cep, çıkma kol, ara panel gibi detaylar LCW AI tarafından model görselinden sabit bir sözlükle okunur; kumaş tipi, şardonlu/şardonsuz, gramaj ve karışım PLM kumaş metninden, baskı yeri ve tekniği PLM BOM’dan kuralla gelir. Sütun başlığındaki filtreyle sınıfa göre süzülebilir; filtre listesinde aranan özellik (ör. “Kapüşon”) ilgili sınıfları getirir. Koleksiyon açıkken ve LCW AI oturumu bağlıyken yalnız yeni ya da değişen modeller arka planda gönderilir; model başına onay istenmez. Görseller etiketli paftalarla gider ve her paftadaki kontrol kodu LCW AI tarafından okunmadan sonuç kaydedilmez. BOM ile çelişen okuma sınıfa girmez.",
+        "en": "The new read-only “Model Class” column in Collection gives every model a class code and a two-line summary. Neckline, closure, sleeve, body construction and details such as kangaroo pocket, layered sleeve or panels are read from the model image by LCW AI using a fixed vocabulary; fabric type, brushed/unbrushed, weight and composition come from the PLM fabric text and print placement and technique from the PLM BOM by rule. The column header filter narrows the table by class; searching the filter list for an attribute (e.g. “Hood”) finds the matching classes. While Collection is open and LCW AI is signed in, only new or changed models are sent in the background; no per-model approval is needed. Images go as labelled sheets and no result is saved unless LCW AI reads the check code printed on every sheet. A reading that contradicts the BOM is kept out of the class."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class.png",
+        "alt": {
+          "tr": "Koleksiyon tablosunda Model Sınıfı sütunu: sınıf kodu, yapı ve kumaş/baskı özeti (demo veri)",
+          "en": "Model Class column in the Collection table: class code, construction and fabric/print summary (demo data)"
+        },
+        "caption": {
+          "tr": "Şardonlu ve şardonsuz, kapüşonlu, çıkma kollu ve ön+arka+kol baskılı modeller ayrı sınıflara düşer (demo veri).",
+          "en": "Brushed and unbrushed, hooded, layered-sleeve and front+back+sleeve print models fall into separate classes (demo data)."
+        }
+      }
+    },
+    {
+      "id": "paired-fob-price-hover",
+      "type": "improvement",
+      "module": {
+        "tr": "Buyer Log · Fiyatlar",
+        "en": "Buyer Log · Pricing"
+      },
+      "title": {
+        "tr": "FOB ve Supp. FOB aynı fiyat ipucunda",
+        "en": "FOB and Supp. FOB in one tooltip"
+      },
+      "body": {
+        "tr": "LFL sipariş detayları, CP, Siparişler ve diğer fiyat görünümlerinde Non-DTR bir FOB’un üzerine gelince Supp. FOB, varsa royalty, komisyon, hologram ve hesaplama adımları görünür. Supp. FOB’un üzerine gelince kaydın FOB tutarı görünür.",
+        "en": "Hover over a Non-DTR FOB in LFL order details, CP, Orders and other pricing views to see Supp. FOB and the available royalty, commission, hologram and calculation details. Hover over Supp. FOB to see the record’s FOB."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "fob-price-hover.png",
+        "alt": {
+          "tr": "LFL sipariş detayında FOB, Supp. FOB, royalty, komisyon, hologram ve hesaplama adımları",
+          "en": "FOB, Supp. FOB, royalty, commission, hologram and the calculation in LFL order details"
+        },
+        "caption": {
+          "tr": "LFL sipariş detayında FOB ve Supp. FOB hesabı",
+          "en": "FOB and Supp. FOB calculation in LFL order details"
+        }
+      }
+    }
+  ]
+}

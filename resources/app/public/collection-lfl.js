@@ -265,7 +265,7 @@
     const columns=[field('orderCode'),field('modelName'),field('colour'),field('manufacturer'),field('season'),field('mag'),field('category','classification'),
       {key:'_referenceMonth',label:T('Model Bütçe Ayı','Model Budget Month')},
       {key:'_referenceQuantity',canonicalId:'orderQuantity',label:T('Sipariş Adedi','Order Quantity'),type:'number',format:number},
-      {key:'_referenceFob',label:'FOB (USD)',type:'number',format:value=>`$${number(value)}`},
+      {key:'_referenceFob',canonicalId:'fob',label:'FOB (USD)',type:'number',format:value=>`$${number(value)}`},
       {key:'_referenceValue',label:T('Tutar (USD)','Value (USD)'),type:'number',format:value=>`$${number(value)}`},
       {key:'_referenceWeight',label:T('Ağırlık Payı (%)','Weight Share (%)'),type:'number',format:value=>`${number(value)}%`},
       field('country'),field('buyer'),field('buyingGroup'),field('colourCode'),field('plmId'),field('inStore'),field('orderPlacementDate','opd'),field('license')];

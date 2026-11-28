@@ -314,7 +314,7 @@
     return [...byId.values()];
   }
   function quickHtml(){
-    const rules=quickRules().filter(r=>r.royalty!=null&&r.royalty!==''),search=window.BLTableSearch,terms=search?.parseTerms(S.query),label=r=>[r.license,r.licensor,r.categories?.join(', ')||T('Tüm kategoriler','All categories'),r._draft?T('Taslak','Draft'):'',E.ruleStatus(r,E.today())==='expired'?T('Geçmiş','Expired'):'',seasons(r),range(r),quickRoyalty(r)].join(' · ');
+    const rules=quickRules().filter(r=>r.royalty!=null&&r.royalty!==''),search=window.BLTableSearch,terms=search?.parseTerms(S.query),label=quickLabel;
     const visible=rules.filter(r=>!search||search.matches(label(r),terms,{plainMode:'contains'})).sort((a,b)=>Number(E.ruleStatus(a,E.today())==='expired')-Number(E.ruleStatus(b,E.today())==='expired'));
     S.quick=S.quick||{source:'supp',values:{}};
     if(!rules.some(r=>r.id===S.quick.ruleId))S.quick.ruleId=visible[0]?.id||'';
@@ -327,15 +327,188 @@
     const tr=fmtRate(E.rateValue(r,'trRoyalty')),yd=fmtRate(r.royalty);
     return tr===yd?`Royalty ${yd}%`:`Royalty TR ${tr}% / ${T('YD','Intl')} ${yd}%`;
   }
+  function quickLabel(rule){
+    return [rule.license,rule.licensor,rule.categories?.join(', ')||T('Tüm kategoriler','All categories'),
+      rule._draft?T('Taslak','Draft'):'',E.ruleStatus(rule,E.today())==='expired'?T('Geçmiş','Expired'):'',
+      seasons(rule),range(rule),quickRoyalty(rule)].filter(Boolean).join(' · ');
+  }
+  function quickValues(rule,source,raw){
+    const amount=E.parseRate(raw),api=window.BLBusinessRules;
+    if(!rule||amount==null||!Number.isFinite(amount)||amount<0)return null;
+    const supp=source==='supp'?amount:api.calculateSuppFobWithRule(amount,rule,source==='tr'?'TR':'YD');
+    return {
+      supp,
+      yd:supp==null?null:api.calculateFinalFobWithRule(supp,rule,'YD'),
+      tr:supp==null?null:api.calculateFinalFobWithRule(supp,rule,'TR'),
+    };
+  }
   function runQuick(){
     const quick=S.quick,api=window.BLBusinessRules,status=document.getElementById('lcQuickStatus');if(!quick||!status||!api)return;
-    const rule=quickRules().find(r=>r.id===quick.ruleId),v=E.parseRate(quick.values[quick.source]);
-    const set=(key,value)=>{if(key===quick.source)return;quick.values[key]=value==null?'':new Intl.NumberFormat(locale(),{minimumFractionDigits:2,maximumFractionDigits:3}).format(value);const input=document.getElementById({supp:'lcQuickSupp',yd:'lcQuickYd',tr:'lcQuickTr'}[key]);if(input)input.value=quick.values[key];};
-    if(!rule||v==null||!Number.isFinite(v)||v<0){['supp','yd','tr'].forEach(k=>set(k,null));status.textContent='';return;}
-    const supp=quick.source==='supp'?v:api.calculateSuppFobWithRule(v,rule,quick.source==='tr'?'TR':'YD');
-    set('supp',supp);set('yd',supp==null?null:api.calculateFinalFobWithRule(supp,rule,'YD'));set('tr',supp==null?null:api.calculateFinalFobWithRule(supp,rule,'TR'));
-    status.textContent=supp==null?T('Ülke komisyonu veya toplam oran geçersiz.','Country commission or total rate is invalid.'):T('Önizleme; siparişlere kaydedilmez.','Preview; no order changes.');
+    const rule=quickRules().find(r=>r.id===quick.ruleId),values=quickValues(rule,quick.source,quick.values[quick.source]);
+    const format=values&&new Intl.NumberFormat(locale(),{minimumFractionDigits:2,maximumFractionDigits:3});
+    for(const [key,id] of Object.entries({supp:'lcQuickSupp',yd:'lcQuickYd',tr:'lcQuickTr'})){
+      if(key===quick.source)continue;
+      quick.values[key]=values?.[key]==null?'':format.format(values[key]);
+      const input=document.getElementById(id);
+      if(input)input.value=quick.values[key];
+    }
+    status.textContent=!values?'':values.supp==null?T('Ülke komisyonu veya toplam oran geçersiz.','Country commission or total rate is invalid.'):T('Önizleme; siparişlere kaydedilmez.','Preview; no order changes.');
   }
+
+  let floating;
+  const floatingTitle=()=>T('FOB / Supp. FOB hesaplayıcı','FOB / Supp. FOB calculator');
+  const floatingAllowed=()=>window.BLCanAccessArea?.('licensecards')===true;
+
+  function calculateFloating(){
+    const {select,fields,status,source,rules}=floating;
+    const selected=rules.find(rule=>String(rule.id)===select.value);
+    const raw=fields[source].value;
+    const values=quickValues(selected,source,raw);
+    const format=new Intl.NumberFormat(locale(),{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:3});
+    select.title=selected?quickLabel(selected):'';
+    for(const [key,field] of Object.entries(fields)){
+      field.disabled=!selected;
+      if(key!==source)field.value=values?.[key]==null?'':format.format(values[key]);
+    }
+    if(!selected){status.textContent='';return;}
+    if(!raw.trim())status.textContent=T('Herhangi bir fiyat alanına tutar girin.','Enter an amount in any price field.');
+    else if(!values)status.textContent=T('Geçerli bir tutar girin.','Enter a valid amount.');
+    else if(Object.keys(fields).some(key=>key!==source&&values[key]==null)){
+      status.textContent=T('Sözleşme bazı alanlar için fiyat üretemiyor.','The contract cannot calculate a price for some fields.');
+    }else status.textContent='';
+  }
+  function positionFloating(x,y){
+    const {panel}=floating;
+    const margin=8;
+    const clamp=(value,viewport,size)=>Math.max(margin,Math.min(value,viewport-size-margin));
+    panel.style.left=clamp(x,document.documentElement.clientWidth,panel.offsetWidth)+'px';
+    panel.style.top=clamp(y,document.documentElement.clientHeight,panel.offsetHeight)+'px';
+    panel.style.right=panel.style.bottom='auto';
+  }
+  function fitFloating(){
+    const panel=floating?.panel;
+    if(panel?.style.left)positionFloating(panel.offsetLeft,panel.offsetTop);
+  }
+  function updateFloatingMinimize(minimized){
+    const {panel,body,toggle}=floating;
+    const label=minimized?T('Genişlet','Restore'):T('Küçült','Minimize');
+    panel.classList.toggle('isMinimized',minimized);
+    body.hidden=minimized;
+    toggle.ariaExpanded=String(!minimized);
+    toggle.setAttribute('aria-label',label);
+    toggle.title=label;
+    toggle.querySelector('use').setAttribute('href',minimized?'#i-chevron-up':'#i-chevron-down');
+    fitFloating();
+  }
+  function refreshFloating(){
+    if(!floating)return;
+    const {panel,body,select}=floating;
+    const value=select.value;
+    floating.rules=floating.readRules().filter(rule=>rule.royalty!=null&&rule.royalty!==''&&rule.license);
+    const placeholder=floating.rules.length?T('Lisans sözleşmesi seçin','Choose a license contract'):T('Lisans sözleşmesi bulunamadı','No license contracts available');
+    select.replaceChildren(new Option(placeholder,''),...floating.rules.map(rule=>new Option(quickLabel(rule),rule.id)));
+    select.value=floating.rules.some(rule=>String(rule.id)===value)?value:'';
+    select.disabled=!floating.rules.length;
+    panel.querySelector('h2').textContent=floatingTitle();
+    const move=T('Başlıktan sürükleyin veya ok tuşlarıyla taşıyın.','Drag the title or use the arrow keys to move.');
+    panel.querySelector('h2').title=move;
+    panel.querySelector('h2').setAttribute('aria-description',move);
+    panel.querySelector('[data-fob-contract-label]').textContent=T('Lisans sözleşmesi','License contract');
+    panel.querySelector('[data-fob-yd-label]').textContent=T('Final FOB YD','Final FOB Overseas');
+    panel.querySelector('[data-fob-clear]').textContent=T('Temizle','Clear');
+    const close=panel.querySelector('[data-fob-close]');
+    close.title=T('Kapat','Close');
+    close.setAttribute('aria-label',close.title);
+    updateFloatingMinimize(body.hidden);
+    calculateFloating();
+  }
+  function closeFloating(restoreFocus=true){
+    if(!floating)return;
+    const {panel,trigger,resizeObserver}=floating;
+    const focusInside=panel.contains(document.activeElement);
+    floating=null;
+    window.removeEventListener('resize',fitFloating);
+    resizeObserver.disconnect();
+    panel.remove();
+    if(restoreFocus&&focusInside&&trigger?.getClientRects().length)trigger.focus();
+  }
+  function openFloating(trigger,readRules){
+    if(!floatingAllowed())return;
+    if(floating){
+      floating.trigger=trigger;
+      updateFloatingMinimize(false);
+      (floating.select.disabled?floating.panel.querySelector('h2'):floating.select).focus();
+      return;
+    }
+    const panel=document.createElement('section');
+    panel.className='lcFloatingFob';
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-labelledby','lcFloatingFobTitle');
+    panel.innerHTML=`
+      <header class="lcFloatingHead">
+        <h2 id="lcFloatingFobTitle" tabindex="0"></h2>
+        <button type="button" class="lcIconBtn" data-fob-minimize aria-controls="lcFloatingFobBody"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" class="lcIconBtn" data-fob-close><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </header>
+      <div id="lcFloatingFobBody" class="lcFloatingBody">
+        <label class="lcField"><span data-fob-contract-label></span><select class="lcSelect"></select></label>
+        <div class="lcFloatingPrices">
+          <label class="lcField"><span>Supp. FOB (USD)</span><input data-fob-price="supp" inputmode="decimal"></label>
+          <label class="lcField"><span data-fob-yd-label></span><input data-fob-price="yd" inputmode="decimal"></label>
+          <label class="lcField"><span>Final FOB TR</span><input data-fob-price="tr" inputmode="decimal"></label>
+        </div>
+        <div class="lcFloatingActions"><small role="status"></small><button type="button" class="lcBtn sm" data-fob-clear></button></div>
+      </div>`;
+    const title=panel.querySelector('h2'),body=panel.querySelector('.lcFloatingBody'),select=body.querySelector('select');
+    const fields=Object.fromEntries([...body.querySelectorAll('[data-fob-price]')].map(field=>[field.dataset.fobPrice,field]));
+    const toggle=panel.querySelector('[data-fob-minimize]');
+    const resizeObserver=new ResizeObserver(fitFloating);
+    floating={panel,body,trigger,select,fields,toggle,readRules,resizeObserver,source:'supp',status:body.querySelector('[role="status"]')};
+    select.addEventListener('change',calculateFloating);
+    panel.addEventListener('input',event=>{
+      const key=event.target.dataset.fobPrice;
+      if(key){floating.source=key;calculateFloating();}
+    });
+    panel.addEventListener('click',event=>{
+      if(event.target.closest('[data-fob-close]'))closeFloating();
+      else if(event.target.closest('[data-fob-minimize]'))updateFloatingMinimize(!body.hidden);
+      else if(event.target.closest('[data-fob-clear]')){
+        for(const field of Object.values(fields))field.value='';
+        calculateFloating();
+        (select.value?fields[floating.source]:select).focus();
+      }
+    });
+    panel.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||event.defaultPrevented)return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeFloating();
+    });
+    let drag;
+    title.addEventListener('pointerdown',event=>{
+      if(event.button!==0||drag)return;
+      drag={id:event.pointerId,x:event.clientX-panel.offsetLeft,y:event.clientY-panel.offsetTop};
+      title.setPointerCapture(event.pointerId);
+    });
+    title.addEventListener('pointermove',event=>{
+      if(drag?.id===event.pointerId)positionFloating(event.clientX-drag.x,event.clientY-drag.y);
+    });
+    title.addEventListener('lostpointercapture',()=>{drag=null;});
+    title.addEventListener('keydown',event=>{
+      const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[event.key];
+      if(!delta)return;
+      event.preventDefault();
+      event.stopPropagation();
+      positionFloating(panel.offsetLeft+delta[0],panel.offsetTop+delta[1]);
+    });
+    document.body.append(panel);
+    window.addEventListener('resize',fitFloating);
+    resizeObserver.observe(panel);
+    refreshFloating();
+    (select.disabled?title:select).focus();
+    window.BLMotionPlus?.play('overlay',panel);
+  }
+  window.BLLicenseFobCalculator={open:openFloating,refresh:refreshFloating,close:()=>closeFloating(false)};
   async function applyRules(cardId,ruleId){
     if(!canEdit()||S.applying)return;
     S.applying=true;S.error='';

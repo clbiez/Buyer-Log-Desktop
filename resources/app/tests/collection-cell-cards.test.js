@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const PUBLIC = path.join(__dirname, '..', 'public');
 const APP = fs.readFileSync(path.join(PUBLIC, 'app-main.js'), 'utf8');
 const LAYOUT = fs.readFileSync(path.join(PUBLIC, 'app.css'), 'utf8');
+const LINEAGE = fs.readFileSync(path.join(PUBLIC, 'price-lineage.js'), 'utf8');
 const SEGMENTS = require('../public/fabric-card-segments.js');
 
 function chipsFn() {
@@ -59,11 +60,19 @@ function stripFn(model) {
   const start = APP.indexOf('function kolPriceStripCellHtml(');
   const end = APP.indexOf('\nfunction ', start + 1);
   const context = vm.createContext({
+    window: {},
+    BLPriceHoverFacts: () => ({
+      fob: model.fob, suppFob: model.main?.price, currency: 'USD',
+      nonDtr: model.main?.price !== model.fob, direction: 'final',
+      effectiveRoyalty: 5, hologramCost: 0.09,
+    }),
     appLang: 'tr', norm: s => String(s == null ? '' : s).trim(),
     escapeHtml: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
     kolFormatMoneyDisplay: v => Number(v).toFixed(2).replace('.', ','),
     kolPriceStripModel: () => model,
   });
+  vm.runInContext(LINEAGE, context);
+  context.window.BLPriceLineage = context.BLPriceLineage;
   vm.runInContext(APP.slice(start, end), context);
   return context.kolPriceStripCellHtml;
 }
@@ -76,6 +85,8 @@ test('Quotes & Approval stacks Supp. FOB + %, FOB only when costs apply, then th
   assert.match(confirmed, /<span class="blCellMfr isConfirmed"><em>✓ Onaylı<\/em><b>DEMO A<\/b><\/span><span class="blCellTag" data-tone="4">1 bekliyor<\/span><span class="blCellTotal"[^>]*>2<\/span>/);
   assert.ok(confirmed.indexOf('Supp. FOB') < confirmed.indexOf('>FOB<') && confirmed.indexOf('>FOB<') < confirmed.indexOf('blCellMfr'), 'order: Supp. FOB → FOB → manufacturer');
   assert.match(confirmed, /data-kol-drawer-open="7"/, 'price drawer button stays');
+  assert.match(confirmed, /data-tip="Supp\. FOB: \$3,70"/);
+  assert.match(confirmed, /FOB = \$3,70 ÷ \(1 − 5%\) \+ \$0,09 = \$3,98/);
 
   const best = stripFn({ offers, target: 4, confirmed: null, main: { name: 'DEMO A', price: 3.7 }, delta: { text: '−7,5%', meetsTarget: true }, fob: 3.7, status: null })({ id: 8 }, '');
   assert.match(best, /<b class="blCellValue isSoft">\$3,70<\/b><span class="blCellTag" data-tone="good">/);

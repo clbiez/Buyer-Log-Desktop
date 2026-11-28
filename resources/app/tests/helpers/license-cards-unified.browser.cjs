@@ -1,6 +1,6 @@
 'use strict';
 // Actual shipped UI and routes; all storage and source data are isolated in memory.
-const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const express=require('express'),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const cards=require('../../server/lib/license-cards'),validators=require('../../server/lib/resource-rule-service');
 const register=require('../../server/routes/license-card-routes');
@@ -12,15 +12,74 @@ test('unified license workspace with demo data',async()=>{
  app.use(express.json());app.use((req,_res,next)=>{req.currentUser=actor;next();});
  register(app,{...validators,loadOverrides:()=>store,saveOverrides:next=>{store=next;return store;},getLicenseDiscoveryRows:async()=>({rows:[]}),publishSharedMasterChange:()=>{},
   userAccess:{requireAnyArea:()=>((_req,_res,next)=>next()),requirePermission:()=>((_req,res,next)=>permission?next():res.status(403).json({code:'FORBIDDEN'})),hasPermission:()=>permission,hasArea:()=>true,sessionProfile:()=>actor,appendAudit:(...args)=>audit.push(args)}});
+ if(process.env.LICENSE_FOB_SCREENSHOT){
+  const version=require('../../package.json').version;
+  const index=fs.readFileSync(path.resolve(__dirname,'../../public/index.html'),'utf8')
+    .replaceAll(/__BL_(?:CANONICAL|DISPLAY|ASSET)_VERSION__/g,version).replace('__BL_ASSET_HASH_MAP__','{}');
+  app.get('/',(_req,res)=>res.type('html').send(index));
+ }
  app.use(express.static(path.resolve(__dirname,'../../public')));app.use('/api',(_req,res)=>res.json({ok:true,rows:[],rules:[],items:[],revision:0}));
  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
   page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{window.SERVER_BACKED=false;window.BL_USER_CONTEXT={id:'demo',displayName:'Demo Buyer',systemRole:'moderator',permissions:{manageBusinessRules:true},accessAreas:{cp:true,orders:true,overview:true,source:true,koleksiyon:true}};});
+  await page.addInitScript(version=>{
+    window.SERVER_BACKED=false;
+    window.BL_USER_CONTEXT={id:'demo',displayName:'Demo Buyer',systemRole:'moderator',permissions:{manageBusinessRules:true},accessAreas:{cp:true,orders:true,overview:true,source:true,koleksiyon:true}};
+    localStorage.setItem('bl.user.demo.bl.releaseNotes.lastSeenStable.v1',version);
+  },require('../../package.json').version);
   await page.goto(`http://127.0.0.1:${server.address().port}/?module=cp`);
   await page.getByRole('button',{name:"Buyer Log'a devam et"}).click();await page.waitForFunction(()=>!blOverlayOpen());
+  await page.evaluate(rules=>applyIncomingPricingRules(rules,1),store.pricingRules);
+  await page.locator('#cpToolsBtn').click();
+  await page.locator('#cpToolsMenu [data-license-fob]').click();
+  const calculator=page.getByRole('dialog',{name:'FOB / Supp. FOB hesaplayıcı'});
+  const calculatorContract=calculator.getByRole('combobox');
+  const supp=calculator.getByRole('textbox',{name:'Supp. FOB (USD)',exact:true});
+  const yd=calculator.getByRole('textbox',{name:'Final FOB YD'});
+  const tr=calculator.getByRole('textbox',{name:'Final FOB TR'});
+  await calculatorContract.selectOption('general');
+  await supp.fill('8,60');assert.equal(await yd.inputValue(),'10,06');assert.equal(await tr.inputValue(),'9,85');
+  await yd.fill('10,00');assert.equal(await supp.inputValue(),'8,55');assert.equal(await tr.inputValue(),'9,79');
+  await tr.fill('10,00');assert.equal(await supp.inputValue(),'8,73');assert.equal(await yd.inputValue(),'10,21');
+  const start=await calculator.boundingBox(),handle=calculator.getByRole('heading');
+  const grip=await handle.boundingBox();
+  await page.mouse.move(grip.x+30,grip.y+10);await page.mouse.down();
+  await page.mouse.move(grip.x-80,grip.y-90,{steps:5});await page.mouse.up();
+  const moved=await calculator.boundingBox();assert.ok(moved.x<start.x&&moved.y<start.y);
+  await calculator.getByRole('button',{name:'Küçült'}).click();assert.equal(await supp.isVisible(),false);
+  await page.evaluate(()=>switchTab('orders'));
+  await calculator.getByRole('button',{name:'Genişlet'}).click();
+  assert.equal(await tr.inputValue(),'10,00');
+  assert.equal(await page.locator('body').getAttribute('data-active-tab'),'orders');
+  await page.setViewportSize({width:620,height:500});
+  await page.waitForFunction(()=>{
+    const box=document.querySelector('.lcFloatingFob').getBoundingClientRect();
+    return box.left>=0&&box.top>=0&&box.right<=innerWidth&&box.bottom<=innerHeight;
+  });
+  await page.setViewportSize({width:1440,height:860});
+  await page.evaluate(()=>applyLanguage('en'));
+  await page.getByRole('dialog',{name:'FOB / Supp. FOB calculator'}).waitFor();
+  assert.equal(await page.getByRole('textbox',{name:'Supp. FOB (USD)',exact:true}).inputValue(),'8.73');
+  await page.evaluate(()=>{applyLanguage('tr');switchTab('cp');});
+  await page.locator('#cpToolsBtn').click();
+  await page.locator('#cpToolsMenu [data-license-fob]').click();
+  assert.equal(await calculator.count(),1);
+  assert.equal(await tr.inputValue(),'10,00');
+  if(process.env.LICENSE_FOB_SCREENSHOT){
+    await page.evaluate(()=>{
+      const demo={_id:1,'Order Code':'DEMO-1',License:'Brawl Demo',Licensor:'ERMODA DEMO',Category:'Home',Country:'TR',Season:'S7',OPD:'2026-11-04','FOB ($)':10,'Model Name':'Demo Knit'};
+      state.cp={rows:[demo],fname:'Demo'};
+      renderCP();
+      document.querySelectorAll('[data-ui-feedback-close]').forEach(button=>button.click());
+      document.activeElement.blur();
+    });
+    await page.screenshot({path:process.env.LICENSE_FOB_SCREENSHOT,animations:'disabled'});
+  }
+  await calculator.getByRole('button',{name:'Kapat'}).click();
+  assert.equal(await calculator.count(),0);
+  assert.equal(audit.length,0);
   await page.evaluate(()=>{window.SERVER_BACKED=false;state.cp={rows:[{_id:1,'Order Code':'DEMO-1',License:'Brawl Demo',Licensor:'ERMODA DEMO',Category:'Home',Country:'TR',Season:'',OPD:'2026-11-04','FOB ($)':10}],fname:'Demo'};switchTab('licensecards');});
   await page.locator('.lcRow').first().waitFor();assert.equal(await page.locator('.lcRow').count(),46);
   await page.locator('#lcSearch').fill('ERMO; BRAW');assert.equal(await page.locator('.lcRow').count(),1);
