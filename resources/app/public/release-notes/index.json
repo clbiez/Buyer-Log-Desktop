@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.24",
+      "publishedAt": "2026-11-28",
+      "title": {
+        "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi; Koleksiyon: başka buyer'ların modellerini görürken kendi modellerinizi ve düzenleme izni verilen modelleri düzenleyin; Görünüm ve Yetkiler paneli açık kalır, listeler yan yana; Kumaş kartı: Ayrıntılar ve özet tek değer, çevirileriniz diğer kartlara uygulanır; Koleksiyon: otomatik Model Sınıfı (görsel + PLM kumaş/baskı) · Sunum Stüdyosu yerleşimi",
+        "en": "Moderator rules: who changed what in an update; Collection: edit your own models and models you may edit while viewing other buyers' models; the View & Permissions panel stays open, lists side by side; Fabric Card: Details and summary are one value, your translations apply to other cards; Collection: automatic Model Class (image + PLM fabric/print) · Presentation Studio layout"
+      },
+      "stats": {
+        "features": 4,
+        "improvements": 5,
+        "fixes": 0
+      },
+      "file": "release-notes/8.0.24/release.json"
+    },
+    {
       "version": "8.0.23",
       "publishedAt": "2026-11-26",
       "title": {
