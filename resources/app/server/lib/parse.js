@@ -3591,6 +3591,23 @@ function backlogSubManufacturer(order, overrides) {
   return overrides && overrides.submap ? norm(overrideGet(overrides.submap, order)) : '';
 }
 
+function backlogFobPricing(order, overrides) {
+  const ov = overrides || {};
+  const licensor = backlogLicensor(order, ov);
+  const nonDtr = licensor ? turknorm(licensor) !== 'DTR'
+    : BLBusinessRules.classifyDtrByManufacturer(order.manufacturer, ov.nonDtrManufacturers) === 'NON-DTR';
+  if (!nonDtr) return null;
+  const { fobRounded, suppfob, priced, hasSuppfobOverride, suppFobMeta, isRuleOverride } = resolveOrderFob(order, ov, licensor);
+  if (fobRounded == null || suppfob == null) return null;
+  const currency = BLBusinessRules.pricingRuleCountryGroup(order.countryRaw) === 'TR' ? 'TRY' : 'USD';
+  const prices = { nonDtr, fob:fobRounded, suppFob:suppfob, currency };
+  if (hasSuppfobOverride && !isRuleOverride) return { ...prices, origin:suppFobMeta?.origin || (suppFobMeta ? 'manual' : 'cpupdate') };
+  const meta = automaticRuleMeta(priced.rule, false, order.countryRaw);
+  if (!meta) return prices;
+  const { royalty, commission, effectiveRoyalty, hologramCost } = meta;
+  return { ...prices, royalty, commission, effectiveRoyalty, hologramCost, direction:'supplier' };
+}
+
 // selector:
 //   { path, ...filtre seçenekleri }  → pivotta tıklanan düğümün TAM satır kümesi (v4.32)
 //   { identities:[{orderCode,modelName,colourCode}, ...] } → CP/Siparişler seçiminin tam satır kimlikleri
@@ -3668,17 +3685,9 @@ function buildBacklogDetailRows(asasOrders, antrepoMap, overrides, selector, opt
     const { _backlogExcel, _plmId, _colourCode, _modelName, _imageRef, _partial, ...rest } = row;
     if(includeInternalMeta){
       const order = sourceOrderRef(source[index]) || source[index];
-      if(!pricingByOrder.has(order)){
-        const ov=overrides||{},licensor=backlogLicensor(order,ov);
-        const nonDtr=Boolean(licensor&&turknorm(licensor)!=='DTR');
-        const {fobRounded,suppfob,priced,hasSuppfobOverride,suppFobMeta,isRuleOverride}=resolveOrderFob(order,ov,licensor);
-        const manual=hasSuppfobOverride&&!isRuleOverride;
-        const pricing=manual?null:automaticRuleMeta(priced.rule,false,order.countryRaw);
-        pricingByOrder.set(order,suppfob==null?null:{...pricing,nonDtr,fob:fobRounded,suppFob:suppfob,
-          currency:BLBusinessRules.pricingRuleCountryGroup(order.countryRaw)==='TR'?'TRY':'USD',
-          direction:pricing?'supplier':'',origin:manual?suppFobMeta?.origin||(suppFobMeta?'manual':'cpupdate'):''});
-      }
-      return {...rest,_plmId,_colourCode,_modelName,_imageRef,_partial,_backlogExcel,_fobPricing:pricingByOrder.get(order)};
+      if(!pricingByOrder.has(order))pricingByOrder.set(order,backlogFobPricing(order,overrides));
+      const pricing=pricingByOrder.get(order);
+      return {...rest,_plmId,_colourCode,_modelName,_imageRef,_partial,_backlogExcel,...(pricing?{_fobPricing:pricing}:{})};
     }
     return rest;
   });
