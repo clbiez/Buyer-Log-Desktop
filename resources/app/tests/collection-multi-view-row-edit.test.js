@@ -13,9 +13,9 @@ const cut = (from, to) => { const a = SRC.indexOf(from), b = SRC.indexOf(to, a +
 const fn = name => { const a = SRC.indexOf(`function ${name}(`); assert.ok(a > 0, name); const b = SRC.indexOf('\n}', a); return SRC.slice(a, b + 2); };
 const clone = value => JSON.parse(JSON.stringify(value));
 
-function harness({ me = 'me', items, drafts = {}, respond } = {}) {
+function harness({ me = 'me', items, drafts = {}, respond, migrate = row => row } = {}) {
   const store = new Map(Object.entries(drafts).map(([owner, rows]) => [`bl.collection.multiPending.${owner}.v1`, JSON.stringify({ schemaVersion: 1, ownerId: owner, rows })]));
-  const requests = [], toasts = [], feedback = [];
+  const requests = [], toasts = [], feedback = [], timers = [];
   const server = new Map(items.map(item => [item.owner.id, new Map(item.workspace.rows.map(row => [String(row.id), clone(row)]))]));
   const defaultRespond = (ownerId, body) => {
     const rows = server.get(ownerId), applied = [], conflicts = [];
@@ -30,12 +30,12 @@ function harness({ me = 'me', items, drafts = {}, respond } = {}) {
   const ctx = {
     window: { BLCollectionModelGroups: groups, BL_USER_CONTEXT: { id: me } }, console,
     kolSelected: new Set(), kolRows: [], appLang: 'tr',
-    migrateKolRow: row => row, kolNormalizeLflCountryExclusions: value => value || [], norm: v => String(v == null ? '' : v).trim(),
+    migrateKolRow: migrate, kolNormalizeLflCountryExclusions: value => value || [], norm: v => String(v == null ? '' : v).trim(),
     KOL_STATUS_API: { normalize: () => [] }, kolNormalizeCustomCols: cols => cols,
     refreshSubmfrList() {}, loadKolColState() {}, kolWorkspaceSetReadonly() {}, renderKol() {}, renderKolScopeFilters() {}, scheduleOverviewCollectionSummaryRender() {},
     kolHasActiveRowEditor: () => false, kolReportReplication() {},
     kolSetSaveFeedback: status => feedback.push(status), showToast: message => toasts.push(message),
-    setTimeout: () => 0, clearTimeout() {},
+    setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {}, updateKolUndoRedoButtons() {},
     // Taslaklar kullanıcıya ayrılmış BLStorage'dadır.
     BLStorage: { getItem: key => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key) },
     fetch: async (url, options) => {
@@ -47,16 +47,16 @@ function harness({ me = 'me', items, drafts = {}, respond } = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext([
-    'var kolWorkspaceMode="single",kolWorkspaceOwnerId="me",kolWorkspaceRevision=0,kolWorkspaceCanEdit=true,kolLflCountryExclusions,kolLflCountryExclusionsByOwner,kolStatusCatalog,kolManufacturers,kolCustomCols,kolNextId,kolUndoStack,kolRedoStack,kolBulkHistoryBusy=false;',
+    'var kolWorkspaceMode="single",kolWorkspaceOwnerId="me",kolWorkspaceRevision=0,kolWorkspaceCanEdit=true,kolLflCountryExclusions,kolLflCountryExclusionsByOwner,kolStatusCatalog,kolManufacturers,kolCustomCols,kolNextId,kolUndoStack,kolRedoStack,kolUndoSummaryStack=[],kolRedoSummaryStack=[],kolBulkHistoryBusy=false;',
     fn('kolValueEqual'), fn('kolPersistableRow'), fn('kolCloneConflictValue'), fn('kolMergeLocalRowDelta'), fn('kolNormalizeModelGroups'),
     cut('const KOL_MULTI_LOCAL_KEYS=', 'function kolApplyCombinedWorkspaces(items){'),
     cut('function kolApplyCombinedWorkspaces(items){', '\nasync function kolLoadWorkspaceBatch('),
-    'this.api={apply:kolApplyCombinedWorkspaces,rows:()=>kolRows,setRows:r=>{kolRows=r;},canEdit:kolCanEditRow,canEditAny:kolMultiCanEditAny,save:kolSaveMultiNow,saveRows:kolMultiSaveRows,collect:kolMultiCollect,quoteId:kolQuotationRowId,mode:()=>kolWorkspaceMode,globalCanEdit:()=>kolWorkspaceCanEdit};',
+    'this.api={undo:()=>kolUndoStack,pushUndo:()=>{kolUndoStack.push([]);},apply:kolApplyCombinedWorkspaces,rows:()=>kolRows,setRows:r=>{kolRows=r;},canEdit:kolCanEditRow,canEditAny:kolMultiCanEditAny,save:kolSaveMultiNow,saveRows:kolMultiSaveRows,collect:kolMultiCollect,quoteId:kolQuotationRowId,mode:()=>kolWorkspaceMode,globalCanEdit:()=>kolWorkspaceCanEdit};',
   ].join('\n'), ctx);
   const api = ctx.api;
   api.apply(items);
   const rowOf = (owner, id) => api.rows().find(row => row._collectionOwnerId === owner && String(row._collectionSourceId) === String(id));
-  return { ctx, api, rowOf, requests, toasts, feedback, store, server };
+  return { ctx, api, rowOf, requests, toasts, feedback, store, server, timers };
 }
 const ws = (id, rows, canEdit) => ({ owner: { id, displayName: id.toUpperCase() }, access: { canEdit }, workspace: { _revision: 4, rows, manufacturers: [], customColumns: [], statusCatalog: [] } });
 const legacy = (id, extra = {}) => ({ id, modelKod: `M${id}`, plmId: `P${id}`, colourCode: `C${id}`, _rev: 2, ...extra });
@@ -176,4 +176,58 @@ test('combined-view wiring: row-level gates, routing and default-closed global a
   assert.match(fn('kolMultiReadDraft'), /BLStorage\.getItem\(kolMultiDraftKey\(ownerId\)\)/);
   const spreadsheet = fs.readFileSync(path.join(__dirname, '../public/collection-spreadsheet.js'), 'utf8');
   assert.match(spreadsheet, /bridge\(\)\?\.canEditRow&&!bridge\(\)\.canEditRow\(rowId\)\)return false;/);
+});
+
+// --- Bağımsız inceleme bulguları için regresyonlar ---
+const withDefaults = row => { if (row.trPrice === undefined) row.trPrice = ''; if (row.licensor === undefined) row.licensor = ''; return row; };
+
+test('legacy row without migration defaults: an unrelated remote edit is not mistaken for a clash', async () => {
+  const h = harness({ migrate: withDefaults, items: [ws('editor', [legacy(1)], true)] });
+  h.server.get('editor').set('1', { ...legacy(1), season: 'SS30', _rev: 5 });
+  h.rowOf('editor', 1).trPrice = '5';
+  h.api.saveRows();
+  await h.api.save();
+  const saved = h.server.get('editor').get('1');
+  assert.equal(saved.trPrice, '5', 'my value is written');
+  assert.equal(saved.season, 'SS30', 'their field is kept');
+  assert.equal(saved.licensor, undefined, 'migration defaults are not written');
+  assert.doesNotMatch(h.toasts.join('\n'), /önce değiştirdi/);
+});
+
+test('a stale draft never overwrites a newer value of the same field, even on my own Collection', async () => {
+  const draft = { me: [{ id: '1', base: legacy(1, { note: 'a' }), local: { ...legacy(1, { note: 'eski taslak' }) } }] };
+  const h = harness({ items: [ws('me', [{ ...legacy(1, { note: 'tek görünümde yeni' }), _rev: 3 }], true)], drafts: draft });
+  assert.equal(h.rowOf('me', 1).note, 'tek görünümde yeni');
+  assert.match(h.toasts.join('\n'), /önce değiştirdi/);
+  await h.api.save();
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.store.has('bl.collection.multiPending.me.v1'), false, 'resolved draft is cleared');
+});
+
+test('a restored draft is queued for saving and drafts for vanished rows are dropped', () => {
+  const draft = { me: [{ id: '1', base: legacy(1), local: { ...legacy(1), note: 'x' } }, { id: '99', base: legacy(99), local: { ...legacy(99), note: 'y' } }] };
+  const h = harness({ items: [ws('me', [legacy(1)], true)], drafts: draft });
+  assert.ok(h.timers.length >= 1, 'save queued after restore');
+  const stored = JSON.parse(h.store.get('bl.collection.multiPending.me.v1'));
+  assert.deepEqual(stored.rows.map(row => row.id), ['1'], 'missing row entry no longer kept');
+});
+
+test('a conflict merge clears undo history so undo cannot write back the other user\'s overwritten values', async () => {
+  const h = harness({ items: [ws('me', [legacy(1, { note: 'a', season: 'AW26' })], true)] });
+  h.api.pushUndo();
+  h.server.get('me').set('1', { ...legacy(1, { note: 'a', season: 'SS27' }), _rev: 5 });
+  h.rowOf('me', 1).note = 'b'; h.api.saveRows();
+  await h.api.save();
+  assert.equal(h.api.undo().length, 0);
+});
+
+test('review regressions are wired: note peers stay within owner, background derivations and checklist/buying-sample gates', () => {
+  assert.match(fn('commitKolEditor'), /if\(String\(peer\._collectionOwnerId\?\?''\)!==String\(row\._collectionOwnerId\?\?''\)\)return;/);
+  assert.match(fn('openCollectionNoteEditor'), /if\(String\(peer\._collectionOwnerId\?\?''\)!==String\(row\._collectionOwnerId\?\?''\)\)return;/);
+  for (const name of ['kolSyncLicensorsFromRules', 'kolSyncRulePricing', 'syncKolPlmFromCp', 'kolMigrateInlineImagesToServer'])
+    assert.match(fn(name), /kolWorkspaceMode==='multi'/, name + ' must not mutate combined rows in the background');
+  assert.equal((fn('kolChecklistCellHtml').match(/\$\{kolCanEditRow\(row\)\?'':' disabled aria-disabled="true"'\}/g) || []).length, 2);
+  assert.match(SRC, /row=kolRows\.find\(r=>r\.id===id\);if\(!row\|\|btn\.disabled\|\|!kolRequireRowEdit\(row\)\)return;/);
+  assert.match(SRC, /async function kolFlushBeforeScopeChange\(\)/);
+  assert.equal((SRC.match(/if\(!await kolFlushBeforeScopeChange\(\)\)return;/g) || []).length, 2, 'My records / All buttons honour a failed flush');
 });

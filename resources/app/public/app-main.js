@@ -13339,6 +13339,8 @@ function openCollectionNoteEditor(id){
       kolWriteGroupedStorageValue(row,'not',text);row.notHtml=html;
       const plmKey=kolPlmNormalizeId(row.plmId);
       if(plmKey&&!(row.modelGroupRole==='variant'&&kolHasVariantOverride(row,'not')))kolRows.forEach(peer=>{
+        // Birleşik görünümde not yalnız aynı sahibin satırlarına yayılır; başka buyer'ın satırı değişmez.
+        if(String(peer._collectionOwnerId??'')!==String(row._collectionOwnerId??''))return;
         if(kolPlmNormalizeId(peer.plmId)===plmKey&&!(peer.modelGroupRole==='variant'&&kolHasVariantOverride(peer,'not'))){peer.not=text;peer.notHtml=html;}
       });
       saveKolRows();renderKol();
@@ -28013,9 +28015,9 @@ function kolMultiViewFromSource(source,template){
 }
 // Uzak satır değiştiyse yerel farkı güncel satırın üzerine taşır. Başka sahibin
 // satırında aynı alan iki tarafta da değiştiyse önce kaydedilen (uzak) değer kalır.
-function kolMultiRebase(meta,base,local,current){
+function kolMultiRebase(meta,base,local,current,{keepRemoteOnClash=!meta.own}={}){
   let delta=local;const lost=[];
-  if(!meta.own){
+  if(keepRemoteOnClash){
     const remoteKeys=new Set(kolMultiChangedKeys(base,current));
     const clash=kolMultiChangedKeys(base,local).filter(key=>remoteKeys.has(key));
     if(clash.length){
@@ -28076,10 +28078,11 @@ function kolMultiIndexRows(){const index=new Map();kolRows.forEach((row,i)=>{con
 function kolMultiRowLabel(row){return norm(row&&(row.modelKod||row.plmId))||String(row&&row._collectionSourceId||'');}
 // Birleşik yüklemede bekleyen taslakları geri uygular (kaynak: önceki oturum/yeniden yükleme).
 function kolMultiRestoreDrafts(){
-  let index=null;const lost=[],missing=[];let restored=0;
+  let index=null;const lost=[],missing=[];let restored=0,read=0;
   for(const [ownerId,meta] of kolMultiOwners){
     if(!meta.canEdit)continue;
     const draft=kolMultiReadDraft(ownerId);if(!draft)continue;
+    read++;
     if(!index)index=kolMultiIndexRows(); // dizin yalnız taslak varsa kurulur
     for(const entry of draft.rows){
       const id=String(entry&&entry.id||''),at=index.get(`${ownerId}\n${id}`),current=kolMultiSources(meta).get(id);
@@ -28087,7 +28090,9 @@ function kolMultiRestoreDrafts(){
       if(at==null||!current){missing.push(id);continue;}
       const template=kolRows[at];
       const unchanged=Number(current._rev||0)===Number(entry.base._rev||0)&&!kolMultiChangedKeys(entry.base,current).length;
-      const result=unchanged?{merged:entry.local,lost:[]}:kolMultiRebase(meta,entry.base,entry.local,current);
+      // Önceki oturumdan kalan taslak bayat olabilir: aynı alan sonradan (ör. tek görünümde)
+      // değiştiyse kendi sayfamda da sunucudaki değer korunur ve bildirilir.
+      const result=unchanged?{merged:entry.local,lost:[]}:kolMultiRebase(meta,entry.base,entry.local,current,{keepRemoteOnClash:true});
       kolRows[at]=kolMultiViewFromSource(result.merged,template);
       if(result.lost.length)lost.push(`${kolMultiRowLabel(template)} (${result.lost.join(', ')})`);
       restored++;
@@ -28095,7 +28100,9 @@ function kolMultiRestoreDrafts(){
   }
   if(missing.length)showToast(appLang==='en'?`${missing.length} pending row edit(s) could not be restored: the row no longer exists.`:`${missing.length} bekleyen satır düzenlemesi geri uygulanamadı: satır artık yok.`);
   if(lost.length)showToast(appLang==='en'?`Another user changed the same field first; their value was kept: ${lost.slice(0,5).join('; ')}`:`Aynı alanı başka bir kullanıcı önce değiştirdi; onun değeri korundu: ${lost.slice(0,5).join('; ')}`);
-  if(restored)kolMultiPersistDrafts();
+  // Taslak, geri uygulanan farkla yeniden yazılır: artık olmayan satırlar kalıcı olarak düşer
+  // (her yüklemede aynı uyarı tekrarlanmaz) ve geri uygulanan düzenleme gönderilmek üzere sıraya alınır.
+  if(read){const persisted=kolMultiPersistDrafts();if(persisted.dirty)kolQueueMultiSave(true);}
   return restored;
 }
 function kolMultiSaveRows(){
@@ -28151,7 +28158,9 @@ async function kolSaveMultiOwner(ownerId,meta,outcome){
         outcome.rejected.add(`${ownerId}\n${change.id}`);outcome.lost.push(`${kolMultiRowLabel(template)} (${appLang==='en'?'deleted':'silindi'})`);
         continue;
       }
-      const current=kolPersistableRow(migrateKolRow({...conflict.current}));
+      // Temel (sources) sunucu biçiminde, göç uygulanmamıştır; güncel satır da aynı biçimde
+      // karşılaştırılır, yoksa göçün eklediği varsayılan alanlar karşı tarafın değişikliği sanılır.
+      const current=kolPersistableRow({...conflict.current});
       const local=kolMultiSourceWithChanges(change.source,kolMultiViewFromSource(change.source,template),template)||change.next;
       const result=kolMultiRebase(meta,change.source,local,current);
       kolMultiSources(meta).set(change.id,current);
@@ -28163,12 +28172,14 @@ async function kolSaveMultiOwner(ownerId,meta,outcome){
     }
     if(!retry)return;
   }
+  // Dört denemede uzlaşmayan değişiklik bu cihazda korunur; durum açıkça "çakışma" olur.
+  if(kolMultiOwners.get(ownerId)===meta&&kolMultiCollect(ownerId).length)outcome.unsettled=true;
 }
 async function kolSaveMultiNow(){
   clearTimeout(kolMultiSaveTimer);kolMultiSaveTimer=0;
   if(kolMultiSavePromise){kolMultiSaveAgain=true;return kolMultiSavePromise;}
   if(kolWorkspaceMode!=='multi'||!kolMultiCanEditAny())return {ok:true,durable:true,skipped:true};
-  const outcome={accepted:new Set(),rejected:new Set(),lost:[],rebased:false,errors:[]};
+  const outcome={accepted:new Set(),rejected:new Set(),lost:[],rebased:false,unsettled:false,errors:[]};
   if(kolMultiHasChanges())kolSetSaveFeedback('sending');
   kolMultiSavePromise=(async()=>{
     for(const [ownerId,meta] of [...kolMultiOwners]){
@@ -28177,7 +28188,13 @@ async function kolSaveMultiNow(){
       catch(err){outcome.errors.push(err);}
     }
     const persisted=kolMultiPersistDrafts();
-    if(outcome.rebased){window.BLCollectionModelGroups?.invalidateValueReader?.(kolRows);if(!kolHasActiveRowEditor())renderKol();}
+    if(outcome.rebased){
+      // Birleştirilmiş satırlarda eski geri alma anlık görüntüsü, karşı tarafın yeni değerlerini
+      // "benim değişikliğim" gibi geri yazardı: geçmiş temizlenir.
+      kolUndoStack=[];kolRedoStack=[];kolUndoSummaryStack=[];kolRedoSummaryStack=[];
+      try{updateKolUndoRedoButtons();}catch(_){}
+      window.BLCollectionModelGroups?.invalidateValueReader?.(kolRows);if(!kolHasActiveRowEditor())renderKol();
+    }
     if(outcome.lost.length)showToast(appLang==='en'?`Another user changed the same field first; their value was kept: ${outcome.lost.slice(0,5).join('; ')}`:`Aynı alanı başka bir kullanıcı önce değiştirdi; onun değeri korundu: ${outcome.lost.slice(0,5).join('; ')}`);
     if(outcome.errors.length){
       const err=outcome.errors[0];
@@ -28186,6 +28203,11 @@ async function kolSaveMultiNow(){
       return {ok:false,pending:true,error:err,outcome};
     }
     const dirty=persisted.dirty;
+    if(outcome.unsettled){
+      showToast(appLang==='en'?'Some Collection rows keep changing on the server; your edit is kept on this device and will be retried with your next change.':'Bazı Koleksiyon satırları sunucuda değişmeye devam ediyor; düzenlemeniz bu cihazda korunuyor ve bir sonraki değişikliğinizle yeniden denenecek.');
+      kolSetSaveFeedback('conflict');
+      return {ok:false,pending:true,error:new Error('COLLECTION_MULTI_UNSETTLED'),outcome};
+    }
     kolSetSaveFeedback(dirty?'sending':'local');
     return {ok:true,durable:true,pending:dirty,primaryAcknowledged:true,outcome};
   })();
@@ -28334,6 +28356,13 @@ async function kolRevokePermission(granteeId){
    seçici, arama metni ve odak yeniden çizimde korunur. Art arda yapılan
    seçimler kaybolmaz: istenen küme tutulur ve yüklemeler sırayla uygulanır. */
 let kolScopeDesiredOwnerIds=null,kolScopeApplying=false;
+// Birleşik görünümde kaydedilemeyen düzenleme varken görünüm değiştirilmez: aksi halde
+// tek görünümde aynı satır yeniden düzenlenip eski taslakla çakışabilirdi.
+async function kolFlushBeforeScopeChange(){
+  const flushed=await kolSaveWorkspaceNow();
+  if(flushed&&flushed.ok===false&&kolWorkspaceMode==='multi'){showToast(appLang==='en'?'Unsaved Collection changes could not be saved yet; the view was not changed.':'Kaydedilmemiş Koleksiyon değişiklikleri henüz kaydedilemedi; görünüm değiştirilmedi.');return false;}
+  return true;
+}
 function kolScopeOwnerKey(ids){return [...(ids||[])].map(String).sort().join('\n');}
 async function kolApplyScopeSelection(){
   if(kolScopeApplying)return;
@@ -28343,10 +28372,7 @@ async function kolApplyScopeSelection(){
     while(kolScopeDesiredOwnerIds){
       const ids=[...kolScopeDesiredOwnerIds],key=kolScopeOwnerKey(ids);
       if(key===applied)break;
-      const flushed=await kolSaveWorkspaceNow();
-      // Birleşik görünümde kaydedilemeyen düzenleme varken görünüm değiştirilmez:
-      // aksi halde tek görünümde aynı satır yeniden düzenlenip eski taslakla çakışabilirdi.
-      if(flushed&&flushed.ok===false&&kolWorkspaceMode==='multi'){showToast(appLang==='en'?'Unsaved Collection changes could not be saved yet; the view was not changed.':'Kaydedilmemiş Koleksiyon değişiklikleri henüz kaydedilemedi; görünüm değiştirilmedi.');break;}
+      if(!await kolFlushBeforeScopeChange())break;
       applied=key;
       await kolLoadWorkspaceBatch(ids);
     }
@@ -28523,8 +28549,8 @@ async function initKolWorkspaces(options){
     else {kolWorkspaceOwnerId=own.ownerId;kolWorkspaceCanEdit=Boolean(detail.access&&detail.access.canEdit);kolWorkspaceRevision=Number(detail.workspace&&detail.workspace._revision)||0;kolWorkspaceSetReadonly();if(kolWorkspaceCanEdit)await kolSaveWorkspaceNow();}
     if(!kolWorkspaceSharedMode&&allowed.length&&!(allowed.length===1&&allowed[0]===kolWorkspaceOwnerId))await kolLoadWorkspaceBatch(allowed);else renderKolScopeFilters();
     if(!kolWorkspaceSharedMode){
-      document.getElementById('kolScopeMine')?.addEventListener('click',async()=>{const mine=String(window.BL_USER_CONTEXT&&window.BL_USER_CONTEXT.id||'');try{await kolSaveWorkspaceNow();await kolLoadWorkspaceBatch([kolWorkspaceList.some(item=>item.ownerId===mine)?mine:own.ownerId]);}catch(err){showToast(err.message);}});
-      document.getElementById('kolScopeAll')?.addEventListener('click',async()=>{try{await kolSaveWorkspaceNow();await kolLoadWorkspaceBatch(kolWorkspaceList.map(item=>item.ownerId));}catch(err){showToast(err.message);}});
+      document.getElementById('kolScopeMine')?.addEventListener('click',async()=>{const mine=String(window.BL_USER_CONTEXT&&window.BL_USER_CONTEXT.id||'');try{if(!await kolFlushBeforeScopeChange())return;await kolLoadWorkspaceBatch([kolWorkspaceList.some(item=>item.ownerId===mine)?mine:own.ownerId]);}catch(err){showToast(err.message);}});
+      document.getElementById('kolScopeAll')?.addEventListener('click',async()=>{try{if(!await kolFlushBeforeScopeChange())return;await kolLoadWorkspaceBatch(kolWorkspaceList.map(item=>item.ownerId));}catch(err){showToast(err.message);}});
     }
     if(options&&options.recovered)showToast(appLang==='en'?'Collection sharing is active again.':'Koleksiyon paylaşımı yeniden etkin.');
   }catch(err){
@@ -30930,14 +30956,14 @@ function kolConfigureChecklistParts(row,key){
 function kolChecklistCellHtml(row,c,value,rc){
   const parts=kolChecklistParts(row,value),api=window.BLChecklistComponents;
   if(parts.length||(Number(row.setPieceCount)!==1&&api.isSet(row,'collection'))){
-    const buttons=parts.map(part=>`<button type="button" class="kolChecklistStatusBtn is-${escapeHtml(part.state)}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" data-kol-checklist-part="${part.id}" title="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-label="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-haspopup="menu"${kolWorkspaceCanEdit?'':' disabled aria-disabled="true"'}><b class="clPartLabel">${part.label}</b><span class="kolChecklistDot" aria-hidden="true"></span><span class="clStatusText">${escapeHtml(kolChecklistStatusLabel(part.state))}</span></button>`).join('');
+    const buttons=parts.map(part=>`<button type="button" class="kolChecklistStatusBtn is-${escapeHtml(part.state)}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" data-kol-checklist-part="${part.id}" title="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-label="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-haspopup="menu"${kolCanEditRow(row)?'':' disabled aria-disabled="true"'}><b class="clPartLabel">${part.label}</b><span class="kolChecklistDot" aria-hidden="true"></span><span class="clStatusText">${escapeHtml(kolChecklistStatusLabel(part.state))}</span></button>`).join('');
     const configureLabel=appLang==='en'?'Parts':'Parçalar';
     const summary=parts.length?`${parts.filter(part=>part.state==='approved').length}/${parts.length}`:(appLang==='en'?'Define the part count':'Parça sayısını belirleyin');
     return `<td class="kolChecklistTd clPartsCell"${rc}><div class="clPartsStack">${buttons}<div class="clPartsFooter"><small>${escapeHtml(summary)}</small>${kolWorkspaceCanEdit?`<button type="button" class="clPartsConfigure" data-kol-config-parts="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" title="${escapeHtml(configureLabel)}" aria-label="${escapeHtml(configureLabel)}"><span aria-hidden="true">⋯</span></button>`:''}</div></div></td>`;
   }
   const status=kolChecklistStatus(value),label=kolChecklistStatusLabel(status);
   const title=appLang==='en'?`${kolColumnLabel(c)}: ${label} · Click to change`:`${kolColumnLabel(c)}: ${label} · Değiştirmek için tıklayın`;
-  return `<td class="kolChecklistTd"${rc}><button type="button" class="kolChecklistStatusBtn is-${status}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" title="${escapeHtml(title)}" aria-haspopup="menu"${kolWorkspaceCanEdit?'':' disabled aria-disabled="true"'}><span class="kolChecklistDot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></button>${kolWorkspaceCanEdit&&Number(row.setPieceCount)===1?`<button type="button" class="clPartsConfigure" data-kol-config-parts="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" aria-label="${escapeHtml(appLang==='en'?'Set components':'Set parçaları')}">⋯</button>`:''}</td>`;
+  return `<td class="kolChecklistTd"${rc}><button type="button" class="kolChecklistStatusBtn is-${status}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" title="${escapeHtml(title)}" aria-haspopup="menu"${kolCanEditRow(row)?'':' disabled aria-disabled="true"'}><span class="kolChecklistDot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></button>${kolWorkspaceCanEdit&&Number(row.setPieceCount)===1?`<button type="button" class="clPartsConfigure" data-kol-config-parts="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" aria-label="${escapeHtml(appLang==='en'?'Set components':'Set parçaları')}">⋯</button>`:''}</td>`;
 }
 function kolSetChecklistStatus(rowId,key,status,partId){
   const row=kolRows.find(item=>String(item.id)===String(rowId)),col=kolChecklistColumns().find(c=>c.k===key);
@@ -31149,7 +31175,7 @@ async function kolSetRowImageFile(row,file){
   catch(err){row.imgRef='';row.img=dataUrl;saveKolRows();renderKol();showToast((appLang==='en'?'Server image storage failed; kept in browser: ':'Sunucu görsel belleği kullanılamadı; tarayıcıda tutuldu: ')+err.message);}
 }
 async function kolMigrateInlineImagesToServer(){
-  if(kolImageMigrationRunning)return;const pending=kolRows.filter(r=>/^data:image\//i.test(String(r.img||'')));if(!pending.length)return;
+  if(kolImageMigrationRunning||(typeof kolWorkspaceMode!=='undefined'&&kolWorkspaceMode==='multi'))return;const pending=kolRows.filter(r=>/^data:image\//i.test(String(r.img||'')));if(!pending.length)return;
   kolImageMigrationRunning=true;let moved=0,failed=0;
   try{for(const row of pending){try{await kolPersistImageData(row,row.img,`collection-${row.id}`);moved++;}catch(_){failed++;}}saveKolRows();if(moved)renderKol();if(moved)showToast(appLang==='en'?`${moved} collection image(s) moved to permanent storage.`:`${moved} Koleksiyon görseli kalıcı belleğe taşındı.`);}
   finally{kolImageMigrationRunning=false;}
@@ -33298,6 +33324,9 @@ function kolApplyLicensorFromLicense(row){
   return changed;
 }
 function kolSyncLicensorsFromRules(options={}){
+  // Birleşik görünüm kural/lisansör türetmesini satırlara yazmaz: yazılırsa kullanıcı
+  // dokunmadan sahiplerin Koleksiyonuna kaydedilirdi (tek görünümde sahip açınca hesaplanır).
+  if(typeof kolWorkspaceMode!=='undefined'&&kolWorkspaceMode==='multi')return 0;
   let changed=0;
   kolRows.forEach(row=>{if(kolApplyLicensorFromLicense(row))changed++;});
   if(changed&&options.save!==false)saveKolRows();
@@ -33328,6 +33357,9 @@ function kolApplyRulePricing(row){
   return changed;
 }
 function kolSyncRulePricing(options={}){
+  // Birleşik görünüm kural/lisansör türetmesini satırlara yazmaz: yazılırsa kullanıcı
+  // dokunmadan sahiplerin Koleksiyonuna kaydedilirdi (tek görünümde sahip açınca hesaplanır).
+  if(typeof kolWorkspaceMode!=='undefined'&&kolWorkspaceMode==='multi')return 0;
   let changed=0;
   kolRows.forEach(row=>{ if(kolApplyRulePricing(row)) changed++; });
   if(changed && options.save!==false) saveKolRows();
@@ -34007,6 +34039,7 @@ window.BLCollection={
   },
 };
 function syncKolPlmFromCp(){
+  if(typeof kolWorkspaceMode!=='undefined'&&kolWorkspaceMode==='multi')return 0; // birleşik görünüm arka planda satır yazmaz
   if(!state.cp || !Array.isArray(state.cp.rows)) return;
   const byOrder=new Map();
   state.cp.rows.forEach(r=>{
@@ -34117,6 +34150,8 @@ function commitKolEditor(el, options={}){
       // mutate the parent or sibling colours.
       kolRows.forEach(peer=>{
         if(peer===row||kolPlmNormalizeId(peer.plmId)!==plmKey)return;
+        // Birleşik görünümde not yalnız aynı sahibin satırlarına yayılır; başka buyer'ın satırı değişmez.
+        if(String(peer._collectionOwnerId??'')!==String(row._collectionOwnerId??''))return;
         if(peer.modelGroupRole==='variant'&&kolHasVariantOverride(peer,'not'))return;
         peer.not=val;peer.notHtml='';
       });
@@ -34697,7 +34732,7 @@ function renderKol(){
   }));
   tbody.querySelectorAll('.kolBuyingSampleApprove').forEach(btn=>btn.addEventListener('pointerdown',e=>{
     e.preventDefault();e.stopPropagation();
-    const id=Number(btn.dataset.id),row=kolRows.find(r=>r.id===id);if(!row)return;
+    const id=Number(btn.dataset.id),row=kolRows.find(r=>r.id===id);if(!row||btn.disabled||!kolRequireRowEdit(row))return;
     const input=btn.closest('td')?.querySelector('.kolBuyingSampleInput');
     const manufacturer=norm(input?input.value:row.buyingSampleManufacturer);
     if(!manufacturer){
