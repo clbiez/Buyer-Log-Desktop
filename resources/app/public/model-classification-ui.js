@@ -17,7 +17,8 @@
   const isEn = () => (typeof appLang !== 'undefined' ? appLang === 'en' : String(document.documentElement.lang || '').startsWith('en')); // eslint-disable-line no-undef
   const T = (tr, en) => (isEn() ? en : tr);
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const FRESH_MS = 60000, AUTO_DELAY_MS = 8000, RECHECK_MS = 30 * 60 * 1000;
+  // RETRY_MS: LCW AI'a sessizce bağlanılamadıysa otomatik yol her tablo çiziminde yeniden denemez; ▶ hemen çalışır.
+  const FRESH_MS = 60000, AUTO_DELAY_MS = 8000, RECHECK_MS = 30 * 60 * 1000, RETRY_MS = 10 * 60 * 1000;
   // Pafta: 3 × 3 kare (Koleksiyon görselleri ön+arka yan yana, geniş). Üst bant kontrol kodunu taşır.
   const SHEET = Object.freeze({ cols: 3, tileW: 680, tileH: 420, label: 44, band: 72, maxBytes: 9.5 * 1024 * 1024 });
   const ALLOWED_FIELDS = new Set(['productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colour', 'line', 'artworkDetail', 'fabric', 'fit', 'licensor', 'lisans', 'mag', 'mmyg', 'buyingGroup', 'season', 'not']);
@@ -241,7 +242,8 @@
     return data;
   }
   async function runAuto() {
-    if (S.run || !Core || !Runner || !(await aiReady())) return null;
+    if (S.run || !Core || !Runner) return null;
+    if (!(await aiReady())) { S.lastAutoAt = Date.now() - RECHECK_MS + RETRY_MS; return null; }
     return startRun();
   }
   function startRun() {

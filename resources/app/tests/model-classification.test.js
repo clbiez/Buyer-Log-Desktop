@@ -307,4 +307,19 @@ test('elle başlatma: başlıkta ▶ düğmesi ve ilerleme; LCW AI bağlı deği
   connected = false; calls.connect = 0; calls.run = 0;
   await ui.runNow();
   assert.deepEqual([calls.connect, calls.run], [0, 0]);
+  // Başarısız bağlantıdan sonra otomatik yol hemen yeniden denemez (her tablo çiziminde değil).
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(src, /if \(!\(await aiReady\(\)\)\) \{ S\.lastAutoAt = Date\.now\(\) - RECHECK_MS \+ RETRY_MS; return null; \}/);
+  assert.match(src, /RETRY_MS = 10 \* 60 \* 1000/);
+});
+
+test('her LCW AI isteğinde en çok TEK pafta: ayrı yüklenen paftalar farklı oturuma düşer ve LCW AI onları yok sayar', async () => {
+  // lcwai-client.fileIdFields: sessionId yalnız tüm ekler aynı oturumdaysa gönderilir; her yükleme ayrı
+  // oturum açar. Gerçek kullanımda 2 paftalı istek "contact sheets were not available" ile döndü.
+  assert.equal(runner.DEFAULTS.sheetsPerRequest, 1);
+  const { deps, calls } = fakeDeps({ count: 40 });
+  await runner.run(deps);
+  assert.ok(calls.ask.length >= 4);
+  assert.ok(calls.ask.every(p => p.attachments.length <= 1), 'istek başına en çok bir ek');
+  assert.ok(calls.ask.every(p => p.context.models.length <= runner.DEFAULTS.modelsPerSheet));
 });
