@@ -1,14 +1,38 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
+    "en": "Sync: no more Moderator notices when no rule changed"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
+    "en": "The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "master-release-metadata-churn",
+      "type": "fix",
+      "module": {
+        "tr": "Senkron",
+        "en": "Sync"
+      },
+      "title": {
+        "tr": "Kural değişmeden gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu",
+        "en": "Stopped “The Moderator updated the rules” notices when no rule changed"
+      },
+      "body": {
+        "tr": "Moderatör bilgisayarı, kurallarla aynı belgede duran iş verisi (ör. CP notları) değiştiğinde de her 5 dakikada bir yeni kural sürümü yayımlıyordu; herkes “Değişen: Bu yayım için kaydedilmemiş” bildirimi alıyordu. Yeni kural sürümü artık yalnız bir kural değeri gerçekten değiştiğinde, notla yayımlandığında veya geri alındığında açılır.",
+        "en": "The Moderator's computer published a new rule release every 5 minutes even when only business data stored in the same document as the rules (e.g. CP notes) changed, so everyone received “Changed: Not recorded for this release” notices. A new rule release is now created only when a rule value actually changes, or when it is published with a note or restored."
+      },
+      "visual": {
+        "kind": "none",
+        "reason": {
+          "tr": "Arayüzde değişiklik yok; düzeltme sunucunun kural sürümü açma kararındadır.",
+          "en": "No UI change; the fix is in the server's decision to create a rule release."
+        }
+      }
+    }
+  ]
 }

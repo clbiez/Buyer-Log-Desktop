@@ -9,6 +9,7 @@ const { promisify } = require('util');
 const { replaceFileWithRetry, withFileLeaseAsync } = require('./shared-file-transaction');
 const masterReleases = require('./master-releases');
 const { stableSha256 } = require('./stable-digest');
+const { ruleValueContent } = require('./shared-sync-policy');
 
 const gzipAsync = promisify(zlib.gzip);
 const gunzipAsync = promisify(zlib.gunzip);
@@ -231,7 +232,9 @@ function createSharedHub({ localDataRoot, appVersion = '', networkTimeoutMs = 15
     const next = { revision:head.revision, sha256:head.sha256, file:head.file, payloadSha256:head.payloadSha256 || null, headRulesSha256:head.rulesSha256 || null, checkpointSignature, authority,
       archiveSignature:archived ? archived.signature : null,
       release:envelope.payload ? envelope.payload.release : undefined,
-      rulesSha256:head.rulesSha256 || (authority ? await stableSha256(ruleContent(envelope.payload)) : null) };
+      rulesSha256:head.rulesSha256 || (authority ? await stableSha256(ruleContent(envelope.payload)) : null),
+      // Eski sürümün head'inde değer özeti yoktur: checkpoint içeriğinden bir kez hesaplanır.
+      ruleValuesSha256:head.ruleValuesSha256 || (authority ? await stableSha256(ruleValueContent(envelope.payload)) : null) };
     // Never remember a state whose files could not be fingerprinted: a null
     // signature would later match a deleted file.
     if (next.checkpointSignature && (!authority || next.archiveSignature)) verifiedMasterHeads.set(root, next);
@@ -248,18 +251,23 @@ function createSharedHub({ localDataRoot, appVersion = '', networkTimeoutMs = 15
       if (previousRevision != null && Number(previousRevision) !== actualRevision) throw error('Checkpoint başka bir istemci tarafından güncellendi.', 'CHECKPOINT_REVISION_CONFLICT', 409, { currentRevision: actualRevision, area });
       const sourcePayload = payload && typeof payload === 'object' ? payload : {};
       const versionedRules = area === 'master' && sourcePayload.authority === 'moderator';
-      const rulesSha256 = versionedRules ? await stableSha256(ruleContent(sourcePayload)) : null;
-      const currentRulesSha256 = current && (current.rulesSha256 || (verifiedCurrent ? verifiedCurrent.rulesSha256 : null));
+      // Versioned rules compare rule VALUES only (no release, inventory or record
+      // revision metadata; see shared-sync-policy ruleValueContent). Business writes
+      // to the mixed overrides document bump that metadata and must not open a
+      // new Moderator release. The full payload digest is needed solely for
+      // unversioned areas (and is then the stored payload digest).
+      const ruleValuesSha256 = versionedRules ? await stableSha256(ruleValueContent(sourcePayload)) : null;
+      const currentRuleValuesSha256 = current && (current.ruleValuesSha256 || (verifiedCurrent ? verifiedCurrent.ruleValuesSha256 : null));
       const releaseNote = clean(note, 2000);
       const explicitRevision = versionedRules && (forceRevision === true || Boolean(releaseNote));
-      // Versioned rules compare release-free rule content only; the full payload digest
-      // is needed solely for unversioned areas (and is then the stored payload digest).
       const originalPayloadSha256 = versionedRules ? null : await stableSha256(sourcePayload);
-      if (current && !explicitRevision && (versionedRules ? currentRulesSha256 === rulesSha256 : current.payloadSha256 === originalPayloadSha256)) {
+      if (current && !explicitRevision && (versionedRules ? currentRuleValuesSha256 === ruleValuesSha256 : current.payloadSha256 === originalPayloadSha256)) {
         const release = verifiedCurrent && verifiedCurrent.release;
         return { ...current, ...(release ? { release:structuredClone(release) } : {}), unchanged:true };
       }
       const revision = actualRevision + 1, at = new Date().toISOString();
+      // Full release-free integrity digest: only for a revision that is actually written.
+      const rulesSha256 = versionedRules ? await stableSha256(ruleContent(sourcePayload)) : null;
       // Release metadata only: computed lazily so an unchanged publish never diffs every entity.
       const changedList = versionedRules ? (typeof changedEntities === 'function' ? await changedEntities() : changedEntities) : [];
       const release = versionedRules ? { version:revision, note:releaseNote, publishedBy:clean(actorId,160), publishedAt:at,
@@ -275,7 +283,7 @@ function createSharedHub({ localDataRoot, appVersion = '', networkTimeoutMs = 15
       if (sha256(verify) !== digest) throw error('Checkpoint doğrulanamadı.', 'CHECKPOINT_INVALID', 503, { area });
       const previous = current ? { revision: current.revision, file: current.file, sha256: current.sha256, updatedAt: current.updatedAt || null } : null;
       const head = { schemaVersion, revision, file: path.posix.join('checkpoints', fileName), sha256: digest, payloadSha256, updatedAt: at,
-        ...(versionedRules ? { rulesSha256, release } : {}), ...(previous ? { previous } : {}) };
+        ...(versionedRules ? { rulesSha256, ruleValuesSha256, release } : {}), ...(previous ? { previous } : {}) };
       await atomicWriteJson(currentFile, head);
       verifiedMasterHeads.delete(checked.root);
       if (area === 'master') {
@@ -283,7 +291,7 @@ function createSharedHub({ localDataRoot, appVersion = '', networkTimeoutMs = 15
         const checkpointSignature = await fileSignature(checkpointFile);
         // The bytes were verified against `digest` above; the archive was verified by archiveRelease.
         if (checkpointSignature && (!versionedRules || (archived && archived.signature))) verifiedMasterHeads.set(checked.root, { revision, sha256:digest, file:head.file, payloadSha256, headRulesSha256:head.rulesSha256 || null, checkpointSignature, authority:versionedRules,
-          archiveSignature:archived ? archived.signature : null, release:normalizedPayload.release, rulesSha256:rulesSha256 || null });
+          archiveSignature:archived ? archived.signature : null, release:normalizedPayload.release, rulesSha256:rulesSha256 || null, ruleValuesSha256:ruleValuesSha256 || null });
       }
       void cleanupCheckpointFiles(checked.root, area, [head.file, previous && previous.file]).catch(()=>{});
       return head;
