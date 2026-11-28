@@ -497,7 +497,9 @@ test('v7.81 her araç NE YAPTIĞINI yazar — iki dilde', () => {
   // Merch Calendar da Calculation Rules altında satır içi açılır.
   // DTR / Non-DTR artık üretici kartında düzenlenir.
   // v20261021: + Sipariş Önem Etiketleri (BTS, Bayram … katalog ve Line kuralları).
-  assert.equal(tools.length, 16, `16 araç beklenir, bulunan: ${tools.length}`);
+  // + Lisans sözleşmesine göre FOB / Supp. FOB hesaplayıcı.
+  assert.equal(tools.length, 17, `17 araç beklenir, bulunan: ${tools.length}`);
+  assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'licenseFob').requires, undefined);
   assert.ok(!tools.some(tool => tool.id === 'nondtr'));
   assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'merch').inline, true);
 

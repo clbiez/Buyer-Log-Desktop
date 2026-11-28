@@ -15314,6 +15314,7 @@ function applyIncomingPricingRules(rules,revision,{knownRevision=null}={}){
   state.overrides.pricingRules=next;
   saveLocalPricingRules(next);
   if(Number.isFinite(incomingRevision))state.storeRevisions.pricingRules=Math.max(current,incomingRevision);
+  window.BLLicenseFobCalculator?.refresh();
   return true;
 }
 async function refreshPricingRulesFromServer(){
@@ -15724,6 +15725,29 @@ document.querySelectorAll('[data-license-royalty]').forEach(button=>button.addEv
   }
 
   openSuppFobRulesModal();
+}));
+
+
+async function openLicenseFobCalculator(trigger){
+  if(!window.BLCanAccessArea?.('licensecards'))return;
+  try{
+    await window.BLPerf.ensureFeature('licenseFob');
+    window.BLLicenseFobCalculator.open(trigger,()=>state.overrides.pricingRules||[]);
+  }catch(error){
+    showToast(appLang==='en'?'The FOB calculator could not be opened.':'FOB hesaplayıcı açılamadı.');
+  }
+}
+window.addEventListener('bl:user-access-applied',()=>{
+  const allowed=window.BLCanAccessArea?.('licensecards');
+  document.querySelectorAll('[data-license-fob]').forEach(button=>{button.hidden=!allowed;});
+  if(!allowed)window.BLLicenseFobCalculator?.close();
+});
+document.querySelectorAll('[data-license-fob]').forEach(button=>button.addEventListener('click',()=>{
+  const menu=button.closest('.toolbarMoreMenu');
+  const trigger=menu?.parentElement?.querySelector('[aria-expanded]');
+  if(menu)menu.hidden=true;
+  trigger?.setAttribute('aria-expanded','false');
+  void openLicenseFobCalculator(trigger);
 }));
 
 
@@ -46931,6 +46955,7 @@ function applyLanguage(lang){
   // CSS text-transform:uppercase follows the document language. Keep English
   // headers (e.g. LICENSE) from receiving Turkish dotted İ casing.
   if(document.documentElement) document.documentElement.lang = appLang;
+  window.BLLicenseFobCalculator?.refresh();
   window.BLOutputEditor?.refreshLanguage();
   window.BLLayoutControl?.refreshLanguage();
   window.BLExcelImportWizard?.refreshLanguage();
