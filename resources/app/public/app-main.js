@@ -20380,14 +20380,34 @@ function observeMasterRelease(s){
   if(version<=previous)return;
   masterReleaseNoticeVersions.set(key,version);
   try{BLStorage.setItem(key,String(version));}catch(_){}
-  showToast((appLang==='en'?'The Moderator updated the rules (v{0})':'Moderatör kuralları güncelledi (v{0})').replace('{0}',String(version)),{kind:'info'});
+  const view=masterReleaseView(release),en=appLang==='en';
+  const headline=(en?'The Moderator updated the rules (v{0})':'Moderatör kuralları güncelledi (v{0})').replace('{0}',String(version));
+  // Kim · ne zaman · hangi alanlar · not. Bildirim geçmişi yalnız mesaj metnini
+  // sakladığından ayrıntı orada da kaybolmasın diye tam metin ayrıca yazılır.
+  const lines=[`${en?'Published by':'Yayımlayan'}: ${view.by} · ${view.time}`,`${en?'Changed':'Değişen'}: ${view.changed||(en?'Not recorded for this release':'Bu yayım için kaydedilmemiş')}`];
+  if(view.note)lines.push(`${en?'Note':'Not'}: ${view.note}`);
+  const notify=window.BLUI?.notify;
+  if(typeof notify!=='function'){showToast(`${headline} · ${lines.join(' · ')}`,{kind:'info'});return;}
+  notificationHistoryAdd(`${headline} · ${lines.join(' · ')}`,'toast');
+  notify(headline,{kind:'info',placement:'edge',detail:lines.join(' · '),language:appLang,duration:12000});
+}
+/* Yayım özetini aktif dilde metne çevirir. Sunucu publishedByName ve TR/EN
+   changedLabels ekler (lib/master-release-summary.js); eski sunucu/yayımda
+   ham ID/anahtar gösterilir, hiçbir değer uydurulmaz. */
+function masterReleaseView(release){
+  const en=appLang==='en',r=release||{};
+  const publishedAt=r.publishedAt?new Date(r.publishedAt):null;
+  const time=publishedAt&&!Number.isNaN(publishedAt.getTime())?publishedAt.toLocaleString(en?'en-GB':'tr-TR',{dateStyle:'medium',timeStyle:'short'}):'—';
+  const labels=Array.isArray(r.changedLabels)&&r.changedLabels.length?r.changedLabels.map(item=>String(item&&(en?item.en:item.tr)||item&&item.id||'')).filter(Boolean)
+    :(Array.isArray(r.changedEntities)?r.changedEntities.map(String):[]);
+  return {by:String(r.publishedByName||r.publishedBy||'—'),time,changed:labels.join(', '),note:String(r.note||'').trim()};
 }
 function renderMasterReleaseStatus(node,s){
   const release=s&&s.masterRelease,version=Number(release&&release.version)||0;
   node.hidden=!version;if(!version)return;
-  const publishedAt=release.publishedAt?new Date(release.publishedAt):null;
-  const time=publishedAt&&!Number.isNaN(publishedAt.getTime())?publishedAt.toLocaleString(appLang==='en'?'en-GB':'tr-TR',{dateStyle:'medium',timeStyle:'short'}):'—';
-  node.textContent=(appLang==='en'?'Rules v{0} · {1} · {2}':'Kurallar v{0} · {1} · {2}').replace('{0}',String(version)).replace('{1}',String(release.publishedBy||'—')).replace('{2}',time);
+  const view=masterReleaseView(release),en=appLang==='en';
+  node.textContent=(en?'Rules v{0} · {1} · {2}':'Kurallar v{0} · {1} · {2}').replace('{0}',String(version)).replace('{1}',view.by).replace('{2}',view.time)
+    +(view.changed?` · ${en?'Changed':'Değişen'}: ${view.changed}`:'')+(view.note?` · ${en?'Note':'Not'}: ${view.note}`:'');
 }
 function renderSyncStatusBadge(s){
   observeMasterRelease(s);
