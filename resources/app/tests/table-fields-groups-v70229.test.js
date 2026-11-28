@@ -103,7 +103,9 @@ test('Koleksiyon varsayılan sırası kullanıcı düzenini izler; checklist mad
   const keys = [...preferred.matchAll(/'([^']+)'|\.\.\.checklistKeys/g)].map(match => match[1] || '...checklist');
   assert.deepEqual(keys, [
     'mag', 'mmyg', 'buyingGroup', 'buyer',
-    'season', 'inStoreWeek', 'inStoreMonth', 'durum', 'productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colourCode', 'colour', 'specialCode', 'line', 'artworkDetail', 'fabric', 'assortment', 'fit', 'quantity',
+    'season', 'inStoreWeek', 'inStoreMonth', 'durum', 'productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colourCode', 'colour', 'specialCode', 'line', 'artworkDetail', 'fabric',
+    // Model Sınıfı (salt okunur, türetilmiş): Kumaş'ın sağında, Model Detayları grubunda.
+    '__modelClass__', 'assortment', 'fit', 'quantity',
     'not',
     'licensor', 'lisans', 'royalty', 'hologramCost',
     'country', 'delType', 'exFactory', 'retail', 'exToRetail', 'inStore',
