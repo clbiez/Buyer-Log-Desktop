@@ -37523,7 +37523,14 @@ function kolFabricCardsSet(data){
   kolFabricCards=next;
   kolFabricCardsConflicts=Array.isArray(data?.conflicts)?data.conflicts:[];
   kolFabricCardsSharingPending=Boolean(data?.sharingPending||data?.sync?.pending);
-  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();
+  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();kolFabricMemoryCache=null;
+}
+/* Translation memory learned from user-edited cards (derived; rebuilt when the
+   shared card list changes, never stored). */
+let kolFabricMemoryCache=null;
+function kolFabricTranslationMemory(){
+  if(!kolFabricMemoryCache)kolFabricMemoryCache=window.BLFabricSegments?.learn?.(kolFabricCards)||null;
+  return kolFabricMemoryCache;
 }
 /* Kart sözlüğü değişince onu gösteren üç tablo da yeniden çizilir (CP/Orders
    yalnız açık sekmede çizilir; renderCP/renderOrders bunu kendisi erteler). */
@@ -37760,14 +37767,17 @@ async function kolFabricAiAnalyze(items,{onProgress}={}){
     failures.push(...checked.rejected);
     Object.values(checked.cards).forEach(card=>{
       const raw=batch.find(item=>item.code===card.code)?.raw||card.raw;
-      cards[card.code]=api.applyLearnedStyle(card,raw,approvedStyles);
+      const styled=api.applyLearnedStyle(card,raw,approvedStyles);
+      cards[card.code]=window.BLFabricSegments?.applyMemory?.(styled,kolFabricTranslationMemory())||styled;
       if(card.summarySource==='ai')aiCount++;
     });
   }
   return {cards,aiCount,errorText,failures};
 }
+/* Only a visible window counts: index.html keeps hidden static dialogs with
+   aria-modal="true", which made this permanently "busy". */
 function kolFabricUiBusy(){
-  return Boolean(document.querySelector('.warnOverlay,[aria-modal="true"],dialog[open]'));
+  return [...document.querySelectorAll('.warnOverlay,[aria-modal="true"],dialog[open]')].some(el=>el.getClientRects().length>0);
 }
 async function kolFabricWaitForIdleUi(maxMs=10*60*1000){
   const started=Date.now();
@@ -38027,6 +38037,61 @@ function openKolFabricPicker(rowId,{trigger=null}={}){
   document.body.appendChild(modal);
   window.BLLayerSystem?.openDialog?.(modal,{trigger,onClose:close,initialFocus:'[data-pick-code="0"]'});
 }
+const KOL_FABRIC_SEGMENT_DETAILS=Object.freeze(['type','yarn','weight','composition']);
+/* Kaydedilen kartın çevirileri diğer kartlarda aynı parçaya önerilir. Hiçbir
+   şey arka planda yazılmaz: kullanıcı önizler, seçer ve onaylar; her kart kendi
+   revizyonuyla (CAS) kaydedilir. Elle çeviri kilidi olan parçaya dokunulmaz. */
+async function kolFabricOfferLearnedUpdates(savedCard){
+  const seg=window.BLFabricSegments,en=appLang==='en';
+  if(!seg||!savedCard?.summarySegments||kolFabricUiBusy())return;
+  const memory=seg.learn([{...savedCard,summarySource:'manual'}]);
+  const updates=seg.suggestUpdates(kolFabricCards,memory,{exclude:savedCard.code});
+  if(!updates.length)return;
+  const names=[{tr:'Tür',en:'Type'},{tr:'İplik',en:'Yarn'},{tr:'Gramaj',en:'Weight'},{tr:'İçerik',en:'Composition'}].map(name=>en?name.en:name.tr);
+  const lang=en?'en':'tr';
+  document.getElementById('_kolFabricLearnModal')?.remove();
+  const modal=document.createElement('div');modal.id='_kolFabricLearnModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
+  const rows=updates.map((item,index)=>`<tr><td><input type="checkbox" data-learn-pick="${index}" checked aria-label="${escapeHtml(en?`Update card ${item.code}`:`${item.code} kartını güncelle`)}"></td><td class="kolFabricBatchCode">${escapeHtml(item.code)}</td><td>${item.changed.map(i=>`<div><span class="muted">${escapeHtml(names[i])}:</span> ${escapeHtml(item.before[lang][i]||item.before.tr[i]||'—')} → <strong>${escapeHtml(item.after[lang][i])}</strong>${lang==='tr'&&item.before.en[i]!==item.after.en[i]?` <span class="muted">(EN: ${escapeHtml(item.before.en[i]||'—')} → ${escapeHtml(item.after.en[i])})</span>`:''}</div>`).join('')}</td></tr>`).join('');
+  modal.innerHTML=`<div class="modalCard verHistCard plmImportCard kolFabricCardModal kolFabricBatchModal" role="dialog" aria-modal="true" aria-labelledby="_kolFabricLearnTitle">
+    <div class="verHistHead"><div><strong id="_kolFabricLearnTitle">${escapeHtml(en?'Apply your translations to other fabric cards':'Çevirilerinizi diğer kumaş kartlarına uygulayın')}</strong>
+      <div class="muted">${escapeHtml(en?`Fabric card ${savedCard.code} uses the same summary pieces as ${updates.length} other card(s) with a different translation. Selected cards take the translation you just saved; PLM fabric information is not changed.`:`${savedCard.code} kumaş kartındaki özet parçaları ${updates.length} kartta farklı çeviriyle geçiyor. Seçilen kartlar az önce kaydettiğiniz çeviriyi alır; PLM kumaş bilgisi değişmez.`)}</div></div></div>
+    <div class="plmImportBody"><div class="kolFabricBatchWrap"><table class="kolFabricBatchTable"><thead><tr><th></th><th>${escapeHtml(en?'Code':'Kod')}</th><th>${escapeHtml(en?'Change':'Değişiklik')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="muted" data-learn-status></div></div>
+    <div class="verHistFoot"><button type="button" class="tbtn" data-learn="cancel">${escapeHtml(en?'Not now':'Şimdi değil')}</button><button type="button" class="tbtn primary" data-learn="apply"></button></div>
+  </div>`;
+  const applyBtn=modal.querySelector('[data-learn="apply"]'),status=modal.querySelector('[data-learn-status]');
+  const picked=()=>updates.filter((_,index)=>modal.querySelector(`[data-learn-pick="${index}"]`)?.checked);
+  const refresh=()=>{const count=picked().length;applyBtn.disabled=!count;applyBtn.textContent=en?`Update cards (${count})`:`Kartları güncelle (${count})`;};
+  const close=()=>{window.BLLayerSystem?.closeDialog?.(modal);modal.remove();};
+  modal.addEventListener('change',event=>{if(event.target.matches('[data-learn-pick]'))refresh();});
+  modal.addEventListener('click',async event=>{
+    const action=event.target.closest('[data-learn]');
+    if(!action){if(event.target===modal)close();return;}
+    if(action.dataset.learn==='cancel'){close();return;}
+    const chosen=picked();if(!chosen.length)return;
+    applyBtn.disabled=true;let updated=0,failed=0;
+    const cards=chosen.map(item=>{
+      const details={...(item.card.details||{})};
+      KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{if(item.after.tr[i]!==item.before.tr[i])details[key]=item.after.tr[i];});
+      return {...item.card,details,summary:seg.compose(item.after.tr),summaryEn:seg.compose(item.after.en),
+        summarySegments:{tr:item.after.tr,en:item.after.en},
+        translationOverrides:item.card.translationOverrides||{tr:[false,false,false,false],en:[false,false,false,false]},
+        segmentSourceLang:item.card.segmentSourceLang==='en'?'en':'tr',summarySource:'manual',expectedRevisionId:item.card.revisionId||''};
+    });
+    for(let i=0;i<cards.length;i+=100){
+      const chunk=cards.slice(i,i+100);
+      try{const saved=await kolFabricCardsSave(chunk);updated+=Number(saved.updated)||0;}
+      catch(err){failed+=chunk.length;console.warn('Fabric card translations could not be applied:',err);}
+    }
+    fabricCardsRepaintTables();
+    if(failed){applyBtn.disabled=false;status.textContent=en?`${updated} card(s) updated; ${failed} could not be updated because they changed meanwhile. Open them to review.`:`${updated} kart güncellendi; ${failed} kart bu arada değiştiği için güncellenemedi. Açıp kontrol edin.`;return;}
+    close();
+    showToast(en?`Your translations were applied to ${updated} fabric card(s).`:`Çevirileriniz ${updated} kumaş kartına uygulandı.`);
+  });
+  refresh();
+  document.body.appendChild(modal);
+  window.BLLayerSystem?.openDialog?.(modal,{onClose:close,initialFocus:'[data-learn="apply"]'});
+}
 /* rawText: hücredeki ham PLM kumaş metni. collection=true yalnız Koleksiyon'un
    toplu "diğer kumaşlar için kart" eylemini gösterir; kart sözlüğü ortaktır. */
 function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collection=false,linkRowId=null,pickRowId=null}={}){
@@ -38091,9 +38156,23 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
   </div>`;
   const status=modal.querySelector('[data-fabric-status]');let segmentEditor=null;
   const setSource=next=>{source=next;const badge=modal.querySelector('[data-fabric-source]');if(badge){badge.textContent=kolFabricSourceLabel(next);badge.className=`kolFabricSource is-${next}`;}};
+  /* Details type/yarn/weight/composition and the summary pieces are one value:
+     the detail shows the piece in the interface language and is stored as the
+     Turkish piece (the canonical facet language). A detail with no summary piece
+     keeps its own text until either side is edited. */
+  const uiLang=en?'en':'tr',linkedDetails=new Set();
+  const segmentDetailIndex=key=>KOL_FABRIC_SEGMENT_DETAILS.indexOf(key);
+  const syncDetailsFromSegments=values=>{
+    KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{
+      if(values.tr[i]||values.en[i])linkedDetails.add(key);
+      const input=modal.querySelector(`[data-fabric-detail="${key}"]`);
+      if(linkedDetails.has(key)&&input&&input!==document.activeElement)input.value=values[uiLang][i]||'';
+    });
+  };
   const fill=card=>{
-    segmentEditor?.fill(card);
+    linkedDetails.clear();
     api.DETAIL_FIELDS.forEach(key=>{const input=modal.querySelector(`[data-fabric-detail="${key}"]`);if(input)input.value=displayDetail(key,card);});
+    segmentEditor?.fill(card);
     setSource(card.summarySource);
   };
   const close=()=>{segmentEditor?.dispose();window.BLLayerSystem?.closeDialog?.(modal,{trigger});modal.remove();};
@@ -38101,10 +38180,19 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
   modal.__fabricFill=fill;
   segmentEditor=window.BLFabricSegmentUI?.mount(modal.querySelector('[data-fabric-segments]'),{
     card:draft,sourceLanguage:en?'en':'tr',uiLanguage:en?'en':'tr',
+    memory:kolFabricTranslationMemory(),adoptLearned:draft.summarySource!=='manual',
+    onValues:syncDetailsFromSegments,
     onDirty:()=>{if(segmentEditor?.isDirty()){modal.dataset.fabricDirty='1';setSource('manual');}}
   });
   modal.__fabricEditor=segmentEditor;
-  modal.addEventListener('input',event=>{if(event.target.dataset.fabricDetail){modal.dataset.fabricDirty='1';setSource('manual');}});
+  modal.addEventListener('input',event=>{
+    const key=event.target.dataset.fabricDetail;if(!key)return;
+    modal.dataset.fabricDirty='1';setSource('manual');
+    const index=segmentDetailIndex(key);
+    if(index>=0&&segmentEditor){linkedDetails.add(key);segmentEditor.setPart(uiLang,index,event.target.value);}
+  });
+  // Leaving a linked detail shows its normalised piece ("220" → "220 gsm").
+  modal.addEventListener('focusout',event=>{if(segmentDetailIndex(event.target.dataset?.fabricDetail||'')>=0)setTimeout(()=>segmentEditor?.refresh(),0);});
   // Girilen kodun kartı zaten varsa editör o kartla dolar; kayıt hücreyi mevcut karta bağlar.
   modal.querySelector('#_kolFabricCode')?.addEventListener('input',event=>{
     const known=kolFabricCards.get(api.normalizeCode(event.target.value));
@@ -38193,6 +38281,7 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
       });
       const segmentResult=segmentEditor?.result();
       if(!segmentResult?.ok){status.textContent=segmentResult?.error||(en?'Check the summary segments first.':'Önce özet parçalarını kontrol edin.');return;}
+      KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{if(linkedDetails.has(key))details[key]=segmentResult.summarySegments.tr[i]||'';});
       const card=api.normalizeCard({code:saveCode,summary:segmentResult.summary,summaryEn:segmentResult.summaryEn,details,summarySource:source,raw:saveExisting&&saveExisting.raw||(freeText?rowRaw:raw)});
       if(!card){status.textContent=en?'Enter valid fabric summary segments.':'Geçerli kumaş özeti parçalarını girin.';return;}
       card.summarySegments=segmentResult.summarySegments;
@@ -38205,6 +38294,7 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
         const sharePending=Boolean(saved?.sync?.pending);
         // Düz metin hücresi kartın PLM metnine bağlanır; tablo kart görünümüne geçer.
         if(linkRowId!=null)kolFabricLinkRowText(linkRowId,rowRaw);
+        if(card.summarySource==='manual')setTimeout(()=>void kolFabricOfferLearnedUpdates(card),0);
         showToast(sharePending?(en?'Fabric card saved locally; sharing is pending.':'Kumaş kartı yerelde kaydedildi; paylaşım bekliyor.'):(en?`Fabric card ${saveCode} saved. All connected users will see the update after sync.`:`${saveCode} kumaş kartı kaydedildi. Eşitleme sonrasında bağlı kullanıcılar güncellemeyi görecek.`));
       }catch(err){action.disabled=false;status.textContent=(en?'The card could not be saved: ':'Kart kaydedilemedi: ')+(err&&err.message||String(err));if(err?.code==='FABRIC_CARD_CONFLICT')kolFabricShowRemoteComparison(modal,err.current||null);}
     }

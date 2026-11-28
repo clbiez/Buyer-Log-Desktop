@@ -16,6 +16,8 @@
     ['Üç İplik Şardonlu','Brushed Three Thread',['3 iplik şardonlu','brushed 3 thread']],
     ['Üç İplik Şardonsuz','Unbrushed Three Thread',['3 iplik şardonsuz','unbrushed 3 thread']],
     ['Üç İplik','Three Thread',['3 iplik','3 thread']],
+    ['İki İplik Şardonlu','Brushed Two Thread',['2 iplik şardonlu','brushed 2 thread']],
+    ['İki İplik Şardonsuz','Unbrushed Two Thread',['2 iplik şardonsuz','unbrushed 2 thread']],
     ['İki İplik','Two Thread',['2 iplik','2 thread']],
     ['Süprem','Single Jersey',['suprem']],['İnterlok','Interlock',[]],
     ['Ribana','Rib',[]],['Kaşkorse','Ribbed Knit',[]],['Pike','Pique',[]],
@@ -87,12 +89,128 @@
       return {ok:false,code:'FABRIC_NUMBERS_MISMATCH'};
     return {ok:true,tr:tr.map(clean),en:en.map(clean)};
   }
-  function fromCard(card){
+  /* Older rule/AI summaries omit an unknown slot ("Type · 240 gsm · 60% Cotton").
+     Each piece is assigned to a slot only by an unambiguous shape; any doubt
+     returns null and the caller keeps the original text untouched. */
+  const YARN_SHAPE=/^\d{1,4}(?:\s*\/\s*\d{1,4})*(?:\s*(?:Ne|Nm|Tex|dtex|D|Den|Denye|Denier))?(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü ]*)?$/i; // i18n-ignore — technical yarn pattern, not a UI string.
+  function slotOf(piece){
+    if(weight(piece))return 2;
+    if(/%/.test(piece))return 3;
+    if(!/\d/.test(piece))return 0;
+    return YARN_SHAPE.test(piece)?1:-1;
+  }
+  function classify(summary){
+    const exact=parse(summary);if(exact)return exact;
+    const pieces=String(summary||'').split(/\s*·\s*/).map(clean).filter(x=>x&&x!==EMPTY_PIECE);
+    if(!pieces.length||pieces.length>4||!pieces.every(validPiece))return null;
+    const out=['','','',''];
+    for(const piece of pieces){const slot=slotOf(piece);if(slot<0||out[slot])return null;out[slot]=slot===2?weight(piece):piece;}
+    // A lone free-text phrase is a type only when the glossary knows it.
+    if(pieces.length===1&&out[0]&&!['tr','en'].some(lang=>translateKnown(out[0],'type',lang).status==='known'))return null;
+    return out;
+  }
+  function slotOk(i,a,b){
+    const x=clean(a),y=clean(b);
+    if(!x||!y)return !x&&!y;
+    if(i===2)return weight(x)!==null&&weight(x)===weight(y);
+    if(i===1&&x.replace(/[^\d\/.,]/g,'').replace(/,/g,'.')!==y.replace(/[^\d\/.,]/g,'').replace(/,/g,'.'))return false;
+    return i===0||numbersMatch(x,y);
+  }
+  const NUM=/\d+(?:[.,]\d+)?/g;
+  function shape(text){return fold(text).replace(NUM,'#');}
+  function fieldIndex(field){return typeof field==='number'?field:FIELDS.indexOf(field);}
+  /* Translation memory learned from the user's saved (manual) cards: the most
+     recent card wins. Exact segment first, then the same wording with other
+     numbers ("60% Pamuk 40% Polyester" teaches "50% Pamuk 50% Polyester").
+     Weight is deterministic and is never learned. Pure, rebuilt from cards. */
+  function learn(cards){
+    const memory={exact:new Map(),shape:new Map()},list=[];
+    const each=typeof cards?.forEach==='function'?cards:Object.values(cards||{});
+    each.forEach(card=>{if(card&&card.summarySource==='manual')list.push(card);});
+    list.sort((a,b)=>String(a.updatedAt||'').localeCompare(String(b.updatedAt||'')));
+    for(const card of list){
+      const seg=fromCard(card);
+      if(seg.legacy||!validatePair(seg.tr,seg.en).ok)continue;
+      for(const i of [0,1,3])for(const lang of ['tr','en']){
+        const a=seg[lang][i],b=seg[lang==='tr'?'en':'tr'][i];
+        if(!a||!b)continue;
+        memory.exact.set(i+'|'+lang+'|'+fold(a),b);
+        if(numbers(a).length&&numbersMatch(a,b))memory.shape.set(i+'|'+lang+'|'+shape(a),b);
+      }
+    }
+    return memory;
+  }
+  function recall(memory,field,from,text){
+    const i=fieldIndex(field),src=clean(text);
+    if(!memory||![0,1,3].includes(i)||!validPiece(src))return '';
+    const lang=from==='en'?'en':'tr';
+    let hit=memory.exact.get(i+'|'+lang+'|'+fold(src))||'';
+    if(!hit&&numbers(src).length){
+      const learned=memory.shape.get(i+'|'+lang+'|'+shape(src));
+      if(learned){const values=numbers(src).map(String);let k=0;hit=learned.replace(NUM,()=>values[k++]);}
+    }
+    return hit&&validPiece(hit)&&slotOk(i,lang==='tr'?src:hit,lang==='tr'?hit:src)?clean(hit):'';
+  }
+  /* Segments for a card: stored pair → exact 4-part summaries → slot
+     classification of shorter summaries. A missing/mismatched language piece is
+     derived (memory, then glossary) or left empty for the editor to translate. */
+  function fromCard(card,memory){
     const raw=card&&card.summarySegments;
     if(raw&&raw.tr&&raw.en){const c=validatePair(raw.tr,raw.en);if(c.ok)return {tr:c.tr,en:c.en,legacy:false};}
     const tr=parse(card&&card.summary),en=parse(card&&card.summaryEn);
     if(tr&&en&&validatePair(tr,en).ok)return {tr,en,legacy:false};
-    return {tr:tr||['','','',''],en:en||['','','',''],legacy:Boolean(card&&card.summary)};
+    const ctr=classify(card&&card.summary),cen=classify(card&&card.summaryEn);
+    const base=ctr||cen;
+    if(base){
+      const from=ctr?'tr':'en',to=from==='tr'?'en':'tr',out={tr:['','','',''],en:['','','','']};
+      const other=from==='tr'?cen:ctr;
+      for(let i=0;i<4;i++){
+        out[from][i]=base[i];
+        if(!base[i])continue;
+        if(other&&slotOk(i,from==='tr'?base[i]:other[i],from==='tr'?other[i]:base[i]))out[to][i]=other[i];
+        else{const known=i===2?{status:'known',value:base[i]}:translateKnown(base[i],FIELDS[i],from);out[to][i]=recall(memory,i,from,base[i])||(known.status==='known'?known.value:'');}
+      }
+      return {tr:out.tr,en:out.en,legacy:false};
+    }
+    // Unsplittable legacy text: the warning keeps it visible; details only prefill.
+    const d=card&&card.details||{},prefill=[d.type,d.yarn,d.weight,d.composition].map(x=>{const v=clean(x);return validPiece(v)?v:'';});
+    if(prefill[2])prefill[2]=weight(prefill[2])||'';
+    return {tr:tr||prefill,en:en||['','','',''],legacy:Boolean(card&&card.summary)};
   }
-  return Object.freeze({FIELDS,SEPARATOR,EMPTY_PIECE,TERMS,clean,parse,compose,validPiece,weight,numbers,numbersMatch,translateKnown,validatePair,fromCard});
+  /* Learned translations from one saved card → proposed updates for the other
+     cards. Never writes; segments with a manual override are respected. */
+  function suggestUpdates(cards,memory,options){
+    const skip=String(options&&options.exclude||''),out=[];
+    if(!memory)return out;
+    // Cheap text prefilter: only cards mentioning a learned piece are parsed.
+    const needles=[...memory.exact.keys(),...memory.shape.keys()].map(key=>key.split('|').slice(2).join('|').replace(NUM,'#')).filter(Boolean);
+    const each=typeof cards?.forEach==='function'?cards:Object.values(cards||{});
+    each.forEach(card=>{
+      if(!card||!card.code||String(card.code)===skip)return;
+      const hay=shape([card.summary,card.summaryEn,...(card.summarySegments?[].concat(card.summarySegments.tr||[],card.summarySegments.en||[]):[])].join(' · '));
+      if(!needles.some(needle=>hay.includes(needle)))return;
+      const seg=fromCard(card);if(seg.legacy)return;
+      const tr=seg.tr.slice(),en=seg.en.slice(),ov=card.translationOverrides||{},changed=[];
+      for(const i of [0,1,3]){
+        if(tr[i]&&!(ov.en&&ov.en[i])){const hit=recall(memory,i,'tr',tr[i]);if(hit&&hit!==en[i]){en[i]=hit;changed.push(i);}}
+        else if(!tr[i]&&en[i]&&!(ov.tr&&ov.tr[i])){const hit=recall(memory,i,'en',en[i]);if(hit){tr[i]=hit;changed.push(i);}}
+      }
+      if(!changed.length)return;
+      const checked=validatePair(tr,en);
+      if(checked.ok)out.push({code:String(card.code),card,before:{tr:seg.tr,en:seg.en},after:{tr:checked.tr,en:checked.en},changed});
+    });
+    return out.sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
+  }
+  /* New rule/AI cards adopt the user's learned translations (TR → EN). */
+  function applyMemory(card,memory){
+    if(!card||!memory)return card;
+    const seg=fromCard(card,memory);if(seg.legacy)return card;
+    const en=seg.en.slice();let changed=false;
+    for(const i of [0,1,3]){const hit=seg.tr[i]&&recall(memory,i,'tr',seg.tr[i]);if(hit&&hit!==en[i]){en[i]=hit;changed=true;}}
+    const checked=validatePair(seg.tr,en);
+    if(!changed||!checked.ok)return card;
+    return Object.assign({},card,{summary:compose(checked.tr),summaryEn:compose(checked.en),summarySegments:{tr:checked.tr,en:checked.en},
+      translationOverrides:{tr:[false,false,false,false],en:[false,false,false,false]},segmentSourceLang:'tr'});
+  }
+  return Object.freeze({FIELDS,SEPARATOR,EMPTY_PIECE,TERMS,clean,parse,compose,validPiece,weight,numbers,numbersMatch,translateKnown,validatePair,classify,fromCard,learn,recall,suggestUpdates,applyMemory});
 });
