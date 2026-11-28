@@ -61,7 +61,7 @@
            post(payload) → { saved, missing } · sheetCode() · sleep(ms) · onStatus(status) · signal */
   async function run(deps, options = {}) {
     const o = { ...DEFAULTS, ...options };
-    const status = { state: 'running', total: 0, done: 0, failed: 0, requests: 0, noImage: 0, stopCode: '', visionFailures: 0, startedAt: Date.now() };
+    const status = { state: 'running', total: 0, done: 0, failed: 0, requests: 0, noImage: 0, imageFailed: 0, stopCode: '', visionFailures: 0, startedAt: Date.now() };
     const emit = () => { try { deps.onStatus && deps.onStatus({ ...status }); } catch (_) {} };
     const aborted = () => Boolean(deps.signal && deps.signal.aborted);
     const sleep = ms => (deps.sleep ? deps.sleep(ms) : new Promise(r => setTimeout(r, ms)));
@@ -77,12 +77,20 @@
     let visionStrikes = 0;
 
     async function once(job) {
-      const batch = job.ids.map(id => byId.get(id));
-      const keys = batch.map((_, i) => 'M' + (i + 1));
-      const items = batch.filter(m => m.imageSrc).map(m => ({ id: m.id, key: keys[batch.indexOf(m)], src: m.imageSrc }));
-      const sheets = items.length ? await deps.drawSheets(items, { perSheet: o.modelsPerSheet, codeOf: () => deps.sheetCode() }) : [];
+      const wanted = job.ids.map(id => byId.get(id));
+      const draft = wanted.filter(m => m.imageSrc).map((m, i) => ({ id: m.id, key: 'M' + (i + 1), src: m.imageSrc }));
+      const sheets = draft.length ? await deps.drawSheets(draft, { perSheet: o.modelsPerSheet, codeOf: () => deps.sheetCode() }) : [];
       const sheetOf = new Map();
       for (const sh of sheets) for (const id of sh.ids) sheetOf.set(id, sh.name);
+      // Görseli olup paftaya çizilemeyen model (yüklenemedi/bozuk) bu turda atlanır: metinden
+      // yapılmış bir okuma görselli modelin yerine geçmez. Görsel düzelince parmak izi değişir.
+      const batch = wanted.filter(m => !m.imageSrc || sheetOf.has(m.id));
+      status.imageFailed += wanted.length - batch.length;
+      if (!batch.length) return { saved: [], missing: [] };
+      // Paftadaki etiket ile bağlamdaki anahtar aynı olmalı: anahtarlar çizim sırasından gelir.
+      const keyOf = new Map(draft.map(x => [x.id, x.key]));
+      let extra = draft.length;
+      const keys = batch.map(m => keyOf.get(m.id) || 'M' + (++extra));
       const attachments = [];
       for (const sh of sheets) { if (aborted()) throw Object.assign(new Error('cancelled'), { code: 'LCWAI_CANCELLED' }); attachments.push(await deps.upload(sh.blob, sh.name)); }
       const context = { models: batch.map((m, i) => ({ k: keys[i], image: sheetOf.get(m.id) || 'none', fields: fieldLines(m.fields, o) })) };

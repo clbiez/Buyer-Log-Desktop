@@ -192,3 +192,40 @@ test('API: sonuç uçları Koleksiyon yetkisiyle korunur ve görsel doğrulanama
   assert.match(src, /VISION_NOT_CONFIRMED[^\n]*status\(422\)/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8'), /require\('\.\/routes\/model-class-routes'\)\(app/);
 });
+
+test('çalıştırıcı: görseli olup paftaya çizilemeyen model metinden sınıflanmaz, atlanır', async () => {
+  const { deps, calls } = fakeDeps({ count: 4 });
+  const draw = deps.drawSheets;
+  deps.drawSheets = async (list, opts) => draw(list.filter(x => x.id !== 'P1'), opts);
+  const status = await runner.run(deps);
+  const sent = calls.post.flatMap(p => p.items.map(x => x.id));
+  assert.ok(!sent.includes('P1'));
+  assert.deepEqual([status.done, status.imageFailed], [3, 1]);
+});
+
+test('Koleksiyon bağlantısı: Model Sınıfı salt okunur sentetik sütun, LFL kalıbıyla çizilir ve dışa aktarılır', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
+  assert.match(app, /__modelClass__:\{kind:'modelClass',label:'Model Class',tr:'Model Sınıfı',en:'Model Class',group:'Model Detayları'\}/);
+  assert.match(app, /'fabric','__modelClass__','assortment'/);
+  for (const rx of [
+    /if\(col\.kind==='modelClass'\)return window\.BLModelClassUI\?\.text\(row\)/,
+    /d\.kind==='modelClass'\)\)void window\.BLModelClassUI\?\.ensure\(\)/,
+    /if\(d\.kind==='modelClass'\)\{html\+=window\.BLModelClassUI\?\.cell\(r,rc\)/,
+    /d\.kind==='seasonImpact'\|\|d\.kind==='modelClass'\)return \{key,label:d\.label,type:'text',access:'derived',editable:false/,
+    /if\(d\.kind==='modelClass'\)\{cell\.value=window\.BLModelClassUI\?\.text\(r\)/,
+  ]) assert.match(app, rx);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const order = ['model-classification-core.js', 'model-classification-runner.js', 'model-classification-ui.js'].map(f => html.indexOf(f));
+  assert.ok(order.every(i => i > 0) && order[0] < order[1] && order[1] < order[2]);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'collection-model-groups.js'), 'utf8'), /'__modelClass__'/);
+});
+
+test('otonom köprü: yalnız LCW AI zaten bağlıyken ve Koleksiyon açıkken çalışır; giriş açmaz, pafta 10 MB altında', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(ui, /getStatus\(\{ refresh: false \}\); return Boolean\(st && st\.connected\)/);
+  assert.doesNotMatch(ui, /\.connect\(|showToast|confirm\(/);
+  assert.match(ui, /activeTab !== 'koleksiyon'/);
+  assert.match(ui, /maxBytes: 9\.5 \* 1024 \* 1024/);
+  assert.match(ui, /CHECK CODE: \$\{code\}/);
+  assert.match(ui, /code: data\.code \|\| 'HTTP_' \+ res\.status/);
+});

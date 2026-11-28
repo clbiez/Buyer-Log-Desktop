@@ -30107,7 +30107,7 @@ function releaseKolTransientTopRow(id=null){
 }
 const KOL_COL_STATE_KEY = 'lcw.koleksiyon.colState.v1';
 const KOL_COL_LAYOUT_VERSION = 7;
-const KOL_SYNTHETIC_COL_KEYS = Object.freeze(['__bestPrice__','__confirmedName__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__']);
+const KOL_SYNTHETIC_COL_KEYS = Object.freeze(['__bestPrice__','__confirmedName__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__','__modelClass__']);
 // Sentetik sütunların tek kaynak tanımı: hem çizim (kolDescriptorCatalog) hem de
 // sütun seçici paneli buradan okur, ikisi ayrışamaz.
 const KOL_SYNTHETIC_COL_META = Object.freeze({
@@ -30117,6 +30117,8 @@ const KOL_SYNTHETIC_COL_META = Object.freeze({
   __lfl__:{kind:'lfl',label:'LFL',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği
   __previousSeason__:{kind:'previousSeason',label:'Previous Season',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği
   __seasonImpact__:{kind:'seasonImpact',label:'Season Impact',tr:'Sezon Etkisi',en:'Season Impact',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği; görünür etiket TR/EN çiftinden okunur
+  // Otomatik model sınıfı (model-classification-ui.js): görsel (LCW AI) + PLM kumaş/BOM; salt okunur, türetilmiş.
+  __modelClass__:{kind:'modelClass',label:'Model Class',tr:'Model Sınıfı',en:'Model Class',group:'Model Detayları'}, // i18n-ignore — başlık kimliği; görünür etiket TR/EN çiftinden okunur
 });
 function kolSyntheticColLabel(key){const meta=KOL_SYNTHETIC_COL_META[key];return meta?.tr?(appLang==='en'?meta.en:meta.tr):L(meta?.label||key);}
 function kolIsSyntheticColKey(key){ return KOL_SYNTHETIC_COL_KEYS.indexOf(key)>=0; }
@@ -30342,7 +30344,7 @@ function kolDefaultDisplayOrder(){
   const checklistKeys=kolCustomCols.filter(c=>c.checklist).map(c=>c.k);
   const preferred=[
     'mag','mmyg','buyingGroup','buyer',
-    'season','inStoreWeek','inStoreMonth','durum','productMainDefinition','urunTipi','plmId','modelKod','colourCode','colour','specialCode','line','artworkDetail','fabric','assortment','fit','quantity',
+    'season','inStoreWeek','inStoreMonth','durum','productMainDefinition','urunTipi','plmId','modelKod','colourCode','colour','specialCode','line','artworkDetail','fabric','__modelClass__','assortment','fit','quantity',
     'not',
     'licensor','lisans','royalty','hologramCost',
     'country','delType','exFactory','retail','exToRetail','inStore',
@@ -31577,6 +31579,7 @@ function kolCollapsedGroupSummary(members,descriptors){
   };
   (descriptors||[]).forEach(descriptor=>{
     const key=descriptor.k;
+    if(descriptor.kind==='modelClass'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLModelClassUI?.text(row)||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='lfl'||descriptor.kind==='previousSeason'||descriptor.kind==='seasonImpact'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(key))||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='priceReferences'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLCollectionLfl?.combinedText(row,descriptor.folds)||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='best'){
@@ -31690,6 +31693,7 @@ function kolCollectionProjectionSelected(record,selection){
 function kolCollectionRawCellText(col,row){
   if(!row||!col)return '';
   if(col.kind==='lfl'||col.kind==='previousSeason'||col.kind==='seasonImpact')return window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(col.k))||'';
+  if(col.kind==='modelClass')return window.BLModelClassUI?.text(row)||'';
   if(col.kind==='priceReferences')return window.BLCollectionLfl?.combinedText(row,col.folds)||'';
   if(col.kind==='price'){
     const pricing=kolEffectivePricing(row),v=pricing&&pricing[col.manufacturer];
@@ -32974,6 +32978,7 @@ function kolDisplayDescriptors(opts={}){
 function kolDescriptorDefaultWidth(d){
   if(d.kind==='lfl'||d.kind==='previousSeason')return 165;
   if(d.kind==='seasonImpact')return 250;
+  if(d.kind==='modelClass')return 300;
   if(d.kind==='priceReferences')return 250;
   if(d.kind==='base')return d.col.w;
   if(d.kind==='best')return 112;
@@ -33933,6 +33938,7 @@ function renderKol(){
   const thead=table.querySelector('thead'),tbody=table.querySelector('tbody'),colgroup=table.querySelector('colgroup');
   const descriptors=kolDisplayDescriptors();
   if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>['lfl','previousSeason','priceReferences','seasonImpact'].includes(d.kind)))void window.BLCollectionLfl?.ensure();
+  if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>d.kind==='modelClass'))void window.BLModelClassUI?.ensure();
   descriptors.forEach(descriptor=>{
     if(descriptor.kind==='base')descriptor.col._blSchema=columnSchemaFor(descriptor.col,logicalRows);
   });
@@ -33957,6 +33963,7 @@ function renderKol(){
       const filterLabel=appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`;
       return `<th data-kcol="${d.k}" class="${isFiltered?'columnFilterActive':''}"${userLabelAttr}><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}<span class="arrow">${arrow}</span></span><button type="button" class="thFilterBtn kolThFilterBtn${active}" data-kcol="${d.k}" title="${escapeHtml(filterLabel)}" aria-label="${escapeHtml(filterLabel)}">▾</button></div></th>`;
     }
+    if(d.kind==='modelClass')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='best') return `<th data-kcol="${d.k}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
@@ -34107,6 +34114,7 @@ function renderKol(){
        const rc=` data-r="${ri}" data-c="${di+fixedColCount}" data-key="${escapeHtml(d.k)}"${inherited?' data-kol-inherited="1"':''}${overridden?' data-kol-override="1"':''}${summaryAttrs}`;
       if(d.kind==='priceDetail'){html+=kolPriceDetailCellHtml(d,r,rc);return;}
       if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'){html+=window.BLCollectionLfl?.cell(r,rc,window.BLCollectionLfl.modeForKey(d.k))||`<td${rc}>—</td>`;return;}
+      if(d.kind==='modelClass'){html+=window.BLModelClassUI?.cell(r,rc)||`<td${rc}>—</td>`;return;}
       if(d.kind==='priceReferences'){html+=window.BLCollectionLfl?.combinedCell(r,rc,d.folds)||`<td${rc}>—</td>`;return;}
       // Maliyet görünümünde TR/YD girdileri ayrı sütunlardadır; landed hücresi yalnız sonucu gösterir.
       if(d.kind==='base'&&(d.k==='trLanded'||d.k==='ydLanded')&&kolPriceViewMode()==='cost'){html+=kolPlainLandedCellHtml(d.k,r,rc);return;}
@@ -34475,6 +34483,7 @@ function kolSpreadsheetFormulaInfo(key){
   if(key==='__lfl__')return 'Same MB month last year + MAG + Classification; quantity-weighted USD FOB; Confirmed → Best → Target';
   if(key==='__previousSeason__')return 'Previous full season + MAG + Classification; quantity-weighted USD FOB; Confirmed → Best → Target';
   if(key==='__referenceSummary__')return 'Previous Season and same-MB-month LFL references; current Season Impact from earlier MB months';
+  if(key==='__modelClass__')return 'Construction read from the model image by LCW AI (fixed vocabulary, image check code); fabric type/brushing/gsm/composition from the PLM fabric text; print from the PLM BOM';
   if(key==='__seasonImpact__')return '(Prior-month season value + model price × model quantity) / (prior-month quantity + model quantity); same season + MAG + Classification';
   if(key==='__bestPrice__')return 'Calculated from current valid quotations';
   if(key==='__confirmedName__')return 'Approved quotation manufacturer';
@@ -34496,7 +34505,7 @@ function kolSpreadsheetColumnMeta(key){
   const landedInput=KOL_LANDED_INPUT_COLS[key];
   if(landedInput)return {key,label:kolStyleFieldLabel(landedInput),type:key==='trPrice'?'money':'number',access:'editable',editable:true,formula:'',col:landedInput};
   const d=kolFieldDescriptorByKey(key);if(!d)return {key,label:key,type:'text',access:'system',editable:false,formula:''};
-  if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='priceReferences'||d.kind==='seasonImpact')return {key,label:d.label,type:'text',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
+  if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='priceReferences'||d.kind==='seasonImpact'||d.kind==='modelClass')return {key,label:d.label,type:'text',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
   if(d.kind==='priceDetail')return {key,label:d.label,type:d.field.type==='text'?'text':'number',access:'derived',editable:false,formula:'Calculated from canonical pricing, landed and Endeksmatik results'};
   if(d.kind!=='base')return {key,label:d.label,type:d.kind==='confirmedName'?'text':'money',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
   const c=d.col;
@@ -34517,6 +34526,7 @@ function kolSpreadsheetRawValue(row,key){
   if(String(key||'').startsWith('pricing:'))return kolEffectivePricing(row)[String(key).slice(8)]??'';
   const d=kolDescriptorByKey(key);if(!d)return '';
   if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact')return window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(key))||'';
+  if(d.kind==='modelClass')return window.BLModelClassUI?.text(row)||'';
   if(d.kind==='priceReferences')return window.BLCollectionLfl?.combinedText(row,kolDisplayDescriptors().find(item=>item.k===key)?.folds||[])||'';
   // Hesaplanan para değerleri hücreye yazılan fiyatlarla aynı biçimde (9,20)
   // kopyalanır; ham kayan nokta (9.801300000000001) panoya taşınmaz.
@@ -42581,6 +42591,7 @@ async function kolExportWithImages(rows,fileBase){
   kolSyncRulePricing({save:true});
   const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(appLang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
   if(descriptors.some(d=>d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'))await window.BLCollectionLfl?.ensure();
+  if(descriptors.some(d=>d.kind==='modelClass'))await window.BLModelClassUI?.ensure();
   const statusValidationFormula=kolEnsureExcelStatusList(wb);
   const sourceRows=(rows||[]).map(kolCollectionProjectionSource);
   const headers=[appLang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
@@ -42601,6 +42612,7 @@ async function kolExportWithImages(rows,fileBase){
         if(summaryEntry.title&&summaryEntry.title!==summaryEntry.display)cell.note=summaryEntry.title;
         return;
       }
+      if(d.kind==='modelClass'){cell.value=window.BLModelClassUI?.text(r)||'';cell.alignment={vertical:'middle',wrapText:true};return;}
       if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'){const mode=window.BLCollectionLfl?.modeForKey(d.k);cell.value=window.BLCollectionLfl?.text(r,mode)||'';cell.note=window.BLCollectionLfl?.model(r,mode).detail||'';cell.alignment={vertical:'middle',wrapText:true};return;}
       if(d.kind==='best'){const best=kolBestPricing(r),delta=kolBestPriceTargetDelta(r,best);if(best){cell.value=best.price;cell.numFmt='"$"#,##0.00';cell.font={bold:true,size:10,...(delta&&delta.meetsTarget?{color:{argb:'FF177A4C'}}:{})};if(delta&&delta.meetsTarget)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE4F3EB'}};cell.note=appLang==='en'?`Manufacturer: ${best.name}${delta?`\nTarget Price: $${kolFormatMoneyDisplay(String(delta.target))}\nDifference: ${delta.text}`:''}`:`Üretici: ${best.name}${delta?`\nTarget Price: $${kolFormatMoneyDisplay(String(delta.target))}\nFark: ${delta.text}`:''}`;}cell.alignment={horizontal:'right',vertical:'middle'};return;}
       if(d.kind==='confirmedName'){

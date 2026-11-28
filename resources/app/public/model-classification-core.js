@@ -333,7 +333,7 @@
 
   /* ---------- Bir modelin tam kaydı (sunucu çağırır) ---------- */
   function buildRecord({ id, input = {}, ai = null, parsedFabric = null, bomEntry = null, model = '', at = '' }) {
-    const ruleFamily = familyFromProduct(input.productType);
+    const ruleFamily = familyFromProduct(input.productType) || familyFromProduct(input.extra);
     const fabric = fabricFacets(parsedFabric);
     const norm = ai ? normalizeAi(ai, { family: ruleFamily, fabricKnown: Boolean(fabric.type) }) : { family: ruleFamily || UNSURE, values: {}, reason: '', suggestions: [], notes: ['no-ai'] };
     if (!fabric.type && norm.values.fabricType && norm.values.fabricType !== UNSURE) { fabric.type = norm.values.fabricType; fabric.typeSource = 'ai'; }
