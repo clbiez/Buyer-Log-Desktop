@@ -7,11 +7,13 @@
     mode: ['MB girişi', 'MB input'],
     month: ['MB ayı', 'MB month'],
     date: ['MB tarihi', 'MB date'],
+    monthChoice: ['Ay', 'Month'],
+    dateChoice: ['Tarih', 'Date'],
     delivery: ['Nakliye tipi', 'Shipping type'],
     season: ['Sezon', 'Season'],
     genericSeason: ['Sezon bağımsız', 'Season-independent'],
-    ex: ['Ex-Factory denemesi', 'Trial Ex-Factory'],
-    retail: ['Retail hedefi', 'Retail target'],
+    ex: ['Ex-Factory', 'Ex-Factory'],
+    retail: ['Retail', 'Retail'],
     available: ['Kalan Ex→Retail', 'Available Ex→Retail'],
     country: ['Ülke', 'Country'],
     latest: ['En geç Ex-Factory', 'Latest Ex-Factory'],
@@ -44,29 +46,28 @@
     panel.setAttribute('aria-labelledby', 'mbCalcTitle');
     panel.innerHTML = `
       <header class="mbCalcHead">
-        <div class="mbCalcGrip" role="group" tabindex="0">
-          <svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg>
-          <h2 id="mbCalcTitle" data-label="title"></h2>
-        </div>
-        <button type="button" class="tbtn mbCalcIcon" data-action="minimize" aria-controls="mbCalcBody" aria-expanded="true">−</button>
+        <h2 id="mbCalcTitle" class="mbCalcGrip" tabindex="0" data-label="title"></h2>
+        <button type="button" class="tbtn mbCalcIcon" data-action="minimize" aria-controls="mbCalcBody" aria-expanded="true"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
         <button type="button" class="tbtn mbCalcIcon" data-action="close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </header>
       <div id="mbCalcBody" class="mbCalcBody">
-        <div class="mbCalcFields">
-          <label><span data-label="mode"></span><select data-field="mode">
-            <option value="month" data-label="month"></option><option value="date" data-label="date"></option>
-          </select></label>
+        <div class="mbCalcTarget">
           <label data-mode="month"><span data-label="month"></span><input type="month" data-field="month" min="1900-01" max="9999-12"></label>
           <label data-mode="date" hidden><span data-label="date"></span><input type="date" data-date-native data-field="date" min="1900-01-01" max="9999-12-31"></label>
+          <select class="mbCalcMode" data-field="mode">
+            <option value="month" data-label="monthChoice"></option><option value="date" data-label="dateChoice"></option>
+          </select>
+        </div>
+        <div class="mbCalcFields">
           <label><span data-label="delivery"></span><select data-field="delivery"></select></label>
           <label><span data-label="season"></span><select data-field="season"></select></label>
+          <label><span data-label="ex"></span><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31"></label>
         </div>
         <div class="mbCalcMetrics" aria-live="polite" aria-atomic="true">
-          <div><span data-label="retail"></span><strong data-result="retail"></strong></div>
-          <div><span data-label="available"></span><strong data-result="days"></strong></div>
+          <div><span data-label="retail"></span> <strong data-result="retail"></strong></div>
+          <div><span data-label="available"></span> <strong data-result="days"></strong></div>
         </div>
         <p class="mbCalcHint" data-result="hint"></p>
-        <label class="mbCalcTrial"><span data-label="ex"></span><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31"></label>
         <p class="mbCalcHint" data-result="status" role="status"></p>
         <div class="mbCalcResults" hidden>
           <table class="miniTable">
@@ -100,6 +101,7 @@
       panel.style.left = position.x + 'px';
       panel.style.top = position.y + 'px';
       panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
     }
 
     function keepInView() {
@@ -109,7 +111,7 @@
 
     function setMinimized(value) {
       body.hidden = value;
-      minimize.textContent = value ? '+' : '−';
+      minimize.querySelector('use').setAttribute('href', value ? '#i-chevron-up' : '#i-chevron-down');
       const action = value ? 'restore' : 'minimize';
       minimize.title = label(action);
       minimize.setAttribute('aria-label', label(action));
@@ -126,7 +128,8 @@
     function localize() {
       for (const node of panel.querySelectorAll('[data-label]')) node.textContent = label(node.dataset.label);
       grip.title = label('move');
-      grip.setAttribute('aria-label', label('move'));
+      grip.setAttribute('aria-description', label('move'));
+      field('mode').setAttribute('aria-label', label('mode'));
       closeButton.title = label('close');
       closeButton.setAttribute('aria-label', label('close'));
       setMinimized(body.hidden);
