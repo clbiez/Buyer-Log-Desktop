@@ -14,7 +14,7 @@ const BRUSHED = '900101-Three Thread Brushed,260 gsm,65% Cotton 35% Polyester';
 const UNBRUSHED = '900102-Knitted,Three Thread Unbrushed,260 gsm,65% Cotton 35% Polyester';
 const crewAi = { fam: 'top', neck: 'crew', clo: 'none', slv: 'set_in', sll: 'long', cuf: 'rib', hem: 'rib', con: 'plain', fit: 'regular', det: '', r: 'Bisiklet yaka' }; // i18n-ignore
 const front = { placements: [{ placement: 'front_body', printType: 'Pigment' }] };
-const rec = (over = {}) => core.buildRecord({ id: 'A', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: fabric.parseMainFabricInfo(BRUSHED), bomEntry: front, ...over });
+const rec = (over = {}) => core.buildRecord({ id: 'A', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front, ...over });
 
 test('ürün ailesi ürün tanımından kuralla bulunur; en uzun ifade önce', () => {
   assert.equal(core.familyFromProduct('Sweat'), 'top');
@@ -39,7 +39,7 @@ test('kumaş tipi, gramaj ve karışım kuraldan; AI kumaş tipi yalnız kural b
   const r = rec({ ai: { ...crewAi, fab: 'SINGLE_JERSEY' } });
   assert.deepEqual([r.fabric.type, r.fabric.typeSource, r.fabric.brushing, r.fabric.gsm, r.fabric.compositionKey], ['THREE_THREAD', 'rule', 'BRUSHED', 260, 'COTTON:65|POLYESTER:35']);
   const unknownText = 'Kumaş: özel örgü 240 gsm'; // i18n-ignore
-  const r2 = rec({ input: { productType: 'Sweat', fabricText: unknownText }, parsedFabric: fabric.parseMainFabricInfo(unknownText), ai: { ...crewAi, fab: 'RIB' } });
+  const r2 = rec({ input: { productType: 'Sweat', fabricText: unknownText }, parsedFabric: store.parsedFabric(unknownText), ai: { ...crewAi, fab: 'RIB' } });
   assert.deepEqual([r2.fabric.type, r2.fabric.typeSource, r2.fabric.gsm], ['RIB', 'ai', 240]);
   assert.match(core.summary(r2, 'tr'), /Ribana\*/);
 });
@@ -47,7 +47,7 @@ test('kumaş tipi, gramaj ve karışım kuraldan; AI kumaş tipi yalnız kural b
 test('sınıf anahtarı: şardon ve baskı yeri ayırır; aynı model aynı sınıfa düşer', () => {
   const a = rec(), b = rec({ id: 'B' });
   assert.equal(a.classId, b.classId);
-  const unbrushed = rec({ input: { productType: 'Sweat', fabricText: UNBRUSHED }, parsedFabric: fabric.parseMainFabricInfo(UNBRUSHED) });
+  const unbrushed = rec({ input: { productType: 'Sweat', fabricText: UNBRUSHED }, parsedFabric: store.parsedFabric(UNBRUSHED) });
   assert.notEqual(unbrushed.classId, a.classId);
   const backToo = rec({ bomEntry: { placements: [{ placement: 'front_body', printType: 'Pigment' }, { placement: 'back_body', printType: 'Pigment' }, { placement: 'both_sleeves', printType: 'Pigment' }] } });
   assert.notEqual(backToo.classId, a.classId);

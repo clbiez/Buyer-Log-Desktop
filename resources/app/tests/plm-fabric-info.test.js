@@ -128,20 +128,15 @@ test('karşılaştırma endpoint\'i salt okunur ve yetkili alanla korunur', () =
   assert.doesNotMatch(block, /save|write|patch|replace/i);
 });
 
-test('PLM kumaş metni: şardonlu/şardonsuz ayrı faset olarak okunur ve tipi gizlemez', () => {
+test('model sınıflandırma fasetleri: şardonlu/şardonsuz ve tip ayrı okunur; ortak ayrıştırıcı çıktısı değişmez', () => {
   const brushed = fabric.parseMainFabricInfo('900101-Three Thread Brushed,260 gsm,65% Cotton 35% Polyester');
-  assert.deepEqual([brushed.kumasTipi.canonical, brushed.brushing.canonical, brushed.brushing.confidence], ['THREE_THREAD', 'BRUSHED', 'EXACT']);
-  const unbrushed = fabric.parseMainFabricInfo('900102-Knitted,Three Thread Unbrushed,30/1 Ne Combed + 20/1 Ne OE Fleece Yarn 260gsm, 65%Cotton 35%Polyester Pigment Dyed');
-  assert.deepEqual([unbrushed.kumasTipi.canonical, unbrushed.brushing.canonical], ['THREE_THREAD', 'UNBRUSHED']);
-  assert.equal(unbrushed.fabricCategory.canonical, 'KNIT');
-  assert.equal(unbrushed.fabricWeight.value, '260 gsm');
-  const tr = fabric.parseMainFabricInfo('3 IPLIK SARDONSUZ 280 GR %80 PAMUK %20 POLYESTER'); // i18n-ignore
-  assert.deepEqual([tr.kumasTipi.canonical, tr.brushing.canonical], ['THREE_THREAD', 'UNBRUSHED']);
-  const none = fabric.parseMainFabricInfo('Orme,Süprem,150 gsm,100% Cotton'); // i18n-ignore
-  assert.deepEqual([none.brushing.value, none.brushing.confidence], ['', 'UNKNOWN']);
-});
-
-test('PLM kumaş metni: ölçülü ribana yazımı (Kaşkorse 2x2) kumaş tipi olarak tanınır', () => {
-  const out = fabric.parseMainFabricInfo('Örme, Kaşkorse 2x2, 220 g/m2, 95% Cotton 5% Elastane'); // i18n-ignore
-  assert.deepEqual([out.kumasTipi.value, out.kumasTipi.canonical, out.kumasTipi.confidence], ['Kaşkorse 2x2', 'RIB', 'EXACT']); // i18n-ignore
+  assert.deepEqual(fabric.classificationFacets(brushed), { type: 'THREE_THREAD', brushing: 'BRUSHED' });
+  const unbrushedText = '900102-Knitted,Three Thread Unbrushed,30/1 Ne Combed + 20/1 Ne OE Fleece Yarn 260gsm, 65%Cotton 35%Polyester Pigment Dyed';
+  assert.deepEqual(fabric.classificationFacets(unbrushedText), { type: 'THREE_THREAD', brushing: 'UNBRUSHED' });
+  assert.deepEqual(fabric.classificationFacets('3 IPLIK SARDONSUZ 280 GR %80 PAMUK %20 POLYESTER'), { type: 'THREE_THREAD', brushing: 'UNBRUSHED' }); // i18n-ignore
+  assert.deepEqual(fabric.classificationFacets('Örme, Kaşkorse 2x2, 220 g/m2, 95% Cotton 5% Elastane'), { type: 'RIB', brushing: '' }); // i18n-ignore
+  assert.deepEqual(fabric.classificationFacets('Orme,Süprem,150 gsm,100% Cotton'), { type: 'SINGLE_JERSEY', brushing: '' }); // i18n-ignore
+  // LFL / CP / ASAS kıyası ortak çıktıyı kullanır: şardonsuz metnin eski okuması aynen korunur.
+  const legacy = fabric.parseMainFabricInfo('900102-Three Thread Unbrushed,260 gsm,65% Cotton 35% Polyester');
+  assert.deepEqual([legacy.kumasTipi.value, legacy.kumasTipi.confidence, legacy.finish.value, 'brushing' in legacy], ['Three Thread Unbrushed', 'INFERRED', '', false]);
 });

@@ -70,7 +70,14 @@ const parseCache = new Map();
 function parsedFabric(textValue) {
   if (!textValue) return null;
   let hit = parseCache.get(textValue);
-  if (hit === undefined) { if (parseCache.size >= CACHE_LIMIT) parseCache.clear(); hit = fabricInfo.parseMainFabricInfo(textValue); parseCache.set(textValue, hit); }
+  if (hit === undefined) {
+    if (parseCache.size >= CACHE_LIMIT) parseCache.clear();
+    // Ortak ayrıştırıcının çıktısı değiştirilmez (LFL/CP onu kullanır); sınıflandırmaya özel tip ve
+    // şardon fasetleri ayrı fonksiyondan eklenir.
+    const parsed = fabricInfo.parseMainFabricInfo(textValue), facets = fabricInfo.classificationFacets(parsed);
+    hit = { ...parsed, kumasTipi: { ...parsed.kumasTipi, canonical: facets.type || parsed.kumasTipi.canonical || '' }, brushing: { value: facets.brushing, canonical: facets.brushing } };
+    parseCache.set(textValue, hit);
+  }
   return hit;
 }
 const recordCache = new WeakMap();
@@ -165,4 +172,4 @@ function acceptAnswer(store, payload, { bomEntryFor = null, now = new Date().toI
 }
 
 const defaultStore = createStore();
-module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
+module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, parsedFabric, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
