@@ -21,7 +21,7 @@
   // Pafta: 3 × 3 kare (Koleksiyon görselleri ön+arka yan yana, geniş). Üst bant kontrol kodunu taşır.
   const SHEET = Object.freeze({ cols: 3, tileW: 680, tileH: 420, label: 44, band: 72, maxBytes: 9.5 * 1024 * 1024 });
   const ALLOWED_FIELDS = new Set(['productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colour', 'line', 'artworkDetail', 'fabric', 'fit', 'licensor', 'lisans', 'mag', 'mmyg', 'buyingGroup', 'season', 'not']);
-  const S = { records: new Map(), loadedAt: 0, pending: null, status: 'idle', run: null, runStatus: null, lastAutoAt: 0, autoTimer: 0, controller: null };
+  const S = { records: new Map(), version: 0, loadedAt: 0, pending: null, status: 'idle', run: null, runStatus: null, lastAutoAt: 0, autoTimer: 0, controller: null };
 
   function screen() { return global.BLAIScreenData || null; }
   /* Model kimliği: PLM ID (renkten bağımsız); yoksa model adı. Sınıf modele aittir, renge değil. */
@@ -41,7 +41,7 @@
         const res = await fetch('/api/model-classes', { cache: 'no-store', credentials: 'same-origin' });
         if (!res.ok) { S.status = res.status === 403 ? 'forbidden' : 'error'; return; }
         const data = await res.json();
-        S.records = new Map(Object.entries(data.models || {}));
+        S.records = new Map(Object.entries(data.models || {})); S.version += 1;
         S.status = 'ready'; S.loadedAt = Date.now();
       } catch (_) { S.status = 'error'; }
       finally { S.pending = null; repaint(); scheduleAuto(); }
@@ -49,6 +49,20 @@
     return S.pending;
   }
   function recordFor(row) { const key = keyOf(row); return key ? S.records.get(key) || null : null; }
+  /* Filtre: değer sınıf kodu (dilden bağımsız, kayıtlı filtrede kalıcı); etiket aktif dilde kod + özet.
+     Sınıflanmamış satır '' (filtre panelinde "(boş)"). */
+  function filterValue(row) { const rec = recordFor(row); return rec ? rec.classId : ''; }
+  let labelCache = null;
+  function filterLabel(classId) {
+    if (!classId || !Core) return '';
+    const lang = isEn() ? 'en' : 'tr';
+    if (!labelCache || labelCache.version !== S.version || labelCache.lang !== lang) {
+      const map = new Map();
+      for (const rec of S.records.values()) if (!map.has(rec.classId)) map.set(rec.classId, `${rec.classId} · ${Core.summary(rec, lang)}`);
+      labelCache = { version: S.version, lang, map };
+    }
+    return labelCache.map.get(classId) || classId;
+  }
   function text(row) {
     const rec = recordFor(row);
     if (!rec || !Core) return '';
@@ -162,6 +176,7 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || 'HTTP ' + res.status), { code: data.code || 'HTTP_' + res.status });
     for (const [id, rec] of Object.entries(data.records || {})) S.records.set(id, rec);
+    S.version += 1;
     repaint();
     return data;
   }
@@ -186,5 +201,5 @@
   }
   function cancel() { if (S.controller) S.controller.abort(); }
 
-  global.BLModelClassUI = Object.freeze({ ensure, text, cell, detail, headerTitle, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
+  global.BLModelClassUI = Object.freeze({ ensure, text, cell, detail, headerTitle, filterValue, filterLabel, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
 })(typeof window !== 'undefined' ? window : globalThis);

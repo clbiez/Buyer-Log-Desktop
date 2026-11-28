@@ -30844,6 +30844,8 @@ function kolCanonicalFilterSelection(key,values){
 }
 const KOL_CONFIRMED_NAME_FILTER_KEY = '__confirmedName__';
 const KOL_CONFIRMATION_FILTER_KEY = '__confirmation__';
+// Model Sınıfı filtresi: değer dilden bağımsız sınıf kodudur (kayıtlı filtre TR/EN geçişinde bozulmaz).
+const KOL_MODEL_CLASS_FILTER_KEY = '__modelClass__';
 /* #1079 WS6a — Filtre değeri satır başına çağrılır. Eski yol her çağrıda sütun şemasını
    tüm satırlardan yeniden çıkarıyordu (O(N²); 30.000 satırda ~22 sn), oysa şema
    yalnız özel sütunda kullanılır. Anahtar açıkken şema yalnız özel sütunda ve tek
@@ -30861,6 +30863,7 @@ function kolFilterSchemaFor(col){
 }
 function kolFilterValue(row,key){
   if(key===KOL_CONFIRMATION_FILTER_KEY)return kolConfirmedPricing(row)?'confirmed':'notConfirmed';
+  if(key===KOL_MODEL_CLASS_FILTER_KEY)return window.BLModelClassUI?.filterValue(row)||'';
   if(key===KOL_CONFIRMED_NAME_FILTER_KEY){
     const display=kolConfirmedDisplay(row);
     return display?norm(display.name):'';
@@ -30878,6 +30881,7 @@ function kolFilterMeta(key){
   if(base) return base;
   if(key===KOL_CONFIRMED_NAME_FILTER_KEY) return {k:key,label:'Conf. Manufacturer'};
   if(key===KOL_CONFIRMATION_FILTER_KEY) return {k:key,label:appLang==='en'?'Confirmation':'Onay'};
+  if(key===KOL_MODEL_CLASS_FILTER_KEY) return {k:key,label:kolSyntheticColLabel(key)};
   return null;
 }
 
@@ -33280,7 +33284,7 @@ function openKolHeaderFilter(key, anchorEl){
   // "TEMMUZ 2027" and "JULY 2027" must share one facet, count and selection.
   const monthFacet=key==='inStoreMonth';
   const allEntries=[...new Set(baseRows.map(r=>kolFilterValue(r,key)))].map(raw=>({
-    raw,display:monthFacet?(kolMonthDisplay(raw)||raw):(meta.select?L(raw):raw)
+    raw,display:monthFacet?(kolMonthDisplay(raw)||raw):key===KOL_MODEL_CLASS_FILTER_KEY?(window.BLModelClassUI?.filterLabel(raw)||raw):(meta.select?L(raw):raw)
   })).sort((a,b)=>BLBusinessRules.compareChronologicalValues(monthFacet?a.raw:a.display,monthFacet?b.raw:b.display));
   const allVals=allEntries.map(entry=>entry.display);
   const rawByDisplay=new Map(allEntries.map(entry=>[entry.display,entry.raw]));
@@ -33963,7 +33967,10 @@ function renderKol(){
       const filterLabel=appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`;
       return `<th data-kcol="${d.k}" class="${isFiltered?'columnFilterActive':''}"${userLabelAttr}><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}<span class="arrow">${arrow}</span></span><button type="button" class="thFilterBtn kolThFilterBtn${active}" data-kcol="${d.k}" title="${escapeHtml(filterLabel)}" aria-label="${escapeHtml(filterLabel)}">▾</button></div></th>`;
     }
-    if(d.kind==='modelClass')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
+    if(d.kind==='modelClass'){
+      const key=KOL_MODEL_CLASS_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
+      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="kolComputedHeader${isFiltered?' columnFilterActive':''}" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span><button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
+    }
     if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='best') return `<th data-kcol="${d.k}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;

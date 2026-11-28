@@ -229,3 +229,24 @@ test('otonom köprü: yalnız LCW AI zaten bağlıyken ve Koleksiyon açıkken �
   assert.match(ui, /CHECK CODE: \$\{code\}/);
   assert.match(ui, /code: data\.code \|\| 'HTTP_' \+ res\.status/);
 });
+
+test('Model Sınıfı sütunu filtrelenebilir: dilden bağımsız sınıf kodu değeri, kod + özet etiketi', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
+  assert.match(app, /const KOL_MODEL_CLASS_FILTER_KEY = '__modelClass__';/);
+  assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\)return window\.BLModelClassUI\?\.filterValue\(row\)\|\|'';/);
+  assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\) return \{k:key,label:kolSyntheticColLabel\(key\)\};/);
+  assert.match(app, /d\.kind==='modelClass'\)\{\n\s*const key=KOL_MODEL_CLASS_FILTER_KEY[\s\S]{0,900}kolSyntheticFilterBtn/);
+  assert.match(app, /key===KOL_MODEL_CLASS_FILTER_KEY\?\(window\.BLModelClassUI\?\.filterLabel\(raw\)\|\|raw\)/);
+  // Çalışma zamanı: değer sınıf kodu, etiket aktif dilde kod + özet.
+  const records = { models: { 2100106: core.buildRecord({ id: '2100106', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front }) } };
+  const win = { appLang: 'tr', setTimeout: () => 0, BLModelClassCore: core, BLModelClassRunner: runner, document: { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' } } };
+  const vm = require('node:vm');
+  const ctx = vm.createContext({ window: win, globalThis: win, document: win.document, setTimeout: () => 0, fetch: async () => ({ ok: true, json: async () => records }), appLang: 'tr' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
+  return win.BLModelClassUI.ensure().then(() => {
+    const id = records.models['2100106'].classId;
+    assert.equal(win.BLModelClassUI.filterValue({ plmId: '2100106' }), id);
+    assert.equal(win.BLModelClassUI.filterValue({ plmId: '999' }), '');
+    assert.equal(win.BLModelClassUI.filterLabel(id), `${id} · Sweat · Bisiklet yaka · Uzun kol · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön Pigment`);
+  });
+});
