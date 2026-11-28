@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BLPriceLineage=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
+(function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.BLPriceLineage=api;})(typeof globalThis!=='undefined'?globalThis:this,function(root){
   'use strict';
   // Presentation snapshots only. Amounts and selected sources come from the
   // existing pricing/FX engines; this module never selects or calculates a price.
@@ -26,5 +26,58 @@
     fx.fallback=Boolean(!manual&&fx.requestedMonth&&fx.resolvedMonth&&fx.requestedMonth!==fx.resolvedMonth);
     return {schemaVersion:1,module:input.module,record:input.record||'',capturedAt,source,values:{...(input.values||{})},rule:input.rule?{...input.rule}:null,trRule:input.trRule?{...input.trRule}:null,fx,revisions:{...(input.revisions||{})},blockers:(input.blockers||[]).slice(),precedence:input.precedence||''};
   }
-  return Object.freeze({binding,sameBinding,snapshot,offerProvenance});
+  function number(value){
+    if(value==null||String(value).trim()==='')return null;
+    const n=Number(value);
+    return Number.isFinite(n)?n:null;
+  }
+  const formatters=new Map();
+  function localized(value,language,precision,min=0){
+    const key=language+':'+precision+':'+min;
+    if(!formatters.has(key))formatters.set(key,new Intl.NumberFormat(language==='en'?'en-GB':'tr-TR',{maximumFractionDigits:precision,minimumFractionDigits:min}));
+    return formatters.get(key).format(value);
+  }
+  function hoverLines(facts,field,language){
+    const fob=number(facts?.fob),supp=number(facts?.suppFob);
+    if(!facts||fob==null||supp==null||(field==='fob'&&!facts.nonDtr))return [];
+    const en=language==='en',prefix=facts.currency==='TRY'?'₺':facts.currency==='USD'?'$':(facts.currency?facts.currency+' ':'');
+    const money=(value,precision=2)=>prefix+localized(value,language,precision,2);
+    const percent=value=>localized(value,language,6)+'%';
+    const prices=[['FOB',fob],['Supp. FOB',supp]];
+    if((facts.displayField||field)==='supplierFob')prices.reverse();
+    const lines=prices.map(([label,value])=>label+': '+money(value));
+    const royalty=number(facts.effectiveRoyalty),hologram=number(facts.hologramCost);
+    if(facts.direction&&royalty!=null&&hologram!=null){
+      const base=number(facts.royalty),commission=number(facts.commission);
+      const rate=percent(royalty),fee=money(hologram,6);
+      const breakdown=base!=null&&commission!=null&&commission!==0
+        ? percent(base)+' + '+percent(commission)+' = '+rate
+        : rate;
+      lines.push('Royalty: '+breakdown+' · Hologram: '+fee);
+      lines.push(facts.direction==='final'
+        ? 'FOB = '+money(supp)+' ÷ (1 − '+rate+') + '+fee+' = '+money(fob)
+        : 'Supp. FOB = ('+money(fob)+' − '+fee+') × (1 − '+rate+') = '+money(supp));
+    }else if(facts.nonDtr){
+      lines.push(({manual:en?'Supp. FOB entered manually':'Supp. FOB elle girildi',cpupdate:en?'Supp. FOB imported from CP update':'Supp. FOB CP güncellemesinden aktarıldı',source:en?'Supp. FOB supplied by the source':'Supp. FOB kaynak veriden alındı'})[facts.origin]||
+        (en?'Calculation details are unavailable':'Hesaplama ayrıntısı bulunamadı'));
+    }
+    return lines;
+  }
+  const escape=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+  const titleAttribute=text=>text?' title="'+escape(text)+'"':'';
+  function hoverField(moduleId,column,row){
+    const field=typeof column==='string'?column:column?.priceField?.(row)||column?.canonicalId||column?.key;
+    const id=field==='fob'||field==='supplierFob'?field:root.BLCanonicalFields?.canonicalId(moduleId,field);
+    return id==='fob'||id==='supplierFob'?id:'';
+  }
+  function hoverDetails(row,moduleId,field){
+    return hoverLines(root.BLPriceHoverFacts?.(row,moduleId),field,root.document?.documentElement.lang||'tr');
+  }
+  function hoverAttributes(row,moduleId,column,fallback=''){
+    const field=hoverField(moduleId,column,row);
+    const lines=field?hoverDetails(row,moduleId,field):[];
+    if(!lines.length)return titleAttribute(fallback);
+    return ' data-tip="'+escape(lines[0])+'"'+titleAttribute(lines.join('\n'));
+  }
+  return Object.freeze({binding,sameBinding,snapshot,offerProvenance,hoverLines,hoverField,hoverDetails,hoverAttributes});
 });

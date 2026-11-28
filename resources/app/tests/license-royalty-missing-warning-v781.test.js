@@ -254,7 +254,7 @@ test('royalty hücresi şablonu uyarı durumunda ⚠ ve turuncu rengi BASIYOR', 
   const html = renderTemplate(
     l => l.includes('html+=`<td class="num kolRuleReadonly'),
     {
-      fobFallback: false, ruleMissing: true, rc: ' data-key="royalty"',
+      fobFallback: false, ruleMissing: true, hover: '', rc: ' data-key="royalty"',
       cellTitle: 'Kural yok', display: '—', escapeHtml: v => String(v),
     },
   );
@@ -268,7 +268,7 @@ test('royalty hücresi şablonu normal durumda uyarı BASMIYOR', () => {
   const html = renderTemplate(
     l => l.includes('html+=`<td class="num kolRuleReadonly'),
     {
-      fobFallback: false, ruleMissing: false, rc: ' data-key="royalty"',
+      fobFallback: false, ruleMissing: false, hover: '', rc: ' data-key="royalty"',
       cellTitle: 'License Royalty hesabından', display: '12,00%', escapeHtml: v => String(v),
     },
   );

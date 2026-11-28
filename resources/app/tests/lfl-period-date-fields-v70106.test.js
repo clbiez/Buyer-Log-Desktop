@@ -304,3 +304,21 @@ test('LFL UI exposes independent date-field selectors and multiline table header
   assert.match(CSS, /white-space:pre-line!important/);
   assert.match(CSS, /min-height:42px/);
 });
+
+test('LFL keeps separate FOB values and recovers the pair from older saved source rows', () => {
+  const input=sourceRow({'FOB Fiyatı':undefined,FOB:10,'Supp. FOB':'8,33'});
+  delete input['FOB Fiyatı'];
+  const [row]=serverLfl.parseLFLRows([input],'ASAS').rows;
+  assert.equal(row.fob,10);
+  assert.equal(row.supplierFob,8.33);
+  const {supplierFob,...legacy}=row;
+  const [restored]=serverLfl.withLflSupplierPrices([{...legacy,fob:supplierFob}]);
+  assert.equal(restored.fob,8.33);
+  assert.equal(restored.fobIsSupplier,true);
+  assert.equal(restored.sourceFinalFob,10);
+  assert.equal(restored.supplierFob,8.33);
+  delete input.FOB;
+  const [supplierOnly]=serverLfl.parseLFLRows([input],'ASAS').rows;
+  assert.equal(supplierOnly.fobIsSupplier,true);
+  assert.equal(supplierOnly.sourceFinalFob,undefined);
+});

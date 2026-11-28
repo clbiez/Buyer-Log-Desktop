@@ -97,6 +97,35 @@
           "en": "Panel still open after two selections; access and sharing lists side by side."
         }
       }
+    },
+    {
+      "id": "paired-fob-price-hover",
+      "type": "improvement",
+      "module": {
+        "tr": "Buyer Log · Fiyatlar",
+        "en": "Buyer Log · Pricing"
+      },
+      "title": {
+        "tr": "FOB ve Supp. FOB aynı fiyat ipucunda",
+        "en": "FOB and Supp. FOB in one tooltip"
+      },
+      "body": {
+        "tr": "LFL sipariş detayları, CP, Siparişler ve diğer fiyat görünümlerinde Non-DTR bir FOB’un üzerine gelince Supp. FOB, varsa royalty, komisyon, hologram ve hesaplama adımları görünür. Supp. FOB’un üzerine gelince kaydın FOB tutarı görünür.",
+        "en": "Hover over a Non-DTR FOB in LFL order details, CP, Orders and other pricing views to see Supp. FOB and the available royalty, commission, hologram and calculation details. Hover over Supp. FOB to see the record’s FOB."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "fob-price-hover.png",
+        "alt": {
+          "tr": "LFL sipariş detayında FOB, Supp. FOB, royalty, komisyon, hologram ve hesaplama adımları",
+          "en": "FOB, Supp. FOB, royalty, commission, hologram and the calculation in LFL order details"
+        },
+        "caption": {
+          "tr": "LFL sipariş detayında FOB ve Supp. FOB hesabı",
+          "en": "FOB and Supp. FOB calculation in LFL order details"
+        }
+      }
     }
   ]
 }

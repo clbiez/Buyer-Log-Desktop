@@ -7,7 +7,7 @@
 (function(){
   'use strict';
   if(typeof document==='undefined')return;
-  const SELECTOR='.tableActionToolbar button:not(.primary):not(.tableSearchHelpButton):not(.toolbarMoreMenu *),#shipSecondaryToolbar button,.vfBar button:not(.toolbarMoreMenu *),[data-tip]';
+  const SELECTOR='.tableActionToolbar button:not(.primary):not(.tableSearchHelpButton):not(.toolbarMoreMenu *),#shipSecondaryToolbar button,.vfBar button:not(.toolbarMoreMenu *),[data-tip],[data-bl-price-field]';
   let tip=null,active=null,timer=0;
 
   function ensureTip(){
@@ -30,15 +30,18 @@
     return parseFloat(style.fontSize)===0||el.matches('[data-toolbar-compact] [data-tb-compact="icon"]');
   }
   function show(el){
-    if(!iconOnly(el))return;
-    const label=labelOf(el),title=el.getAttribute('title')||el.dataset.tipTitle||'';
+    const priceField=el.dataset.blPriceField;
+    const price=priceField?el.closest('table')?._blPriceHoverFor?.(el,priceField):null;
+    if(priceField?!price?.length:!iconOnly(el))return;
+    const originalTitle=el.getAttribute('title')||el.dataset.tipTitle||'';
+    const label=price?price[0]:labelOf(el),title=price?price.slice(1).join('\n'):originalTitle;
     if(!label&&!title)return;
-    if(el.hasAttribute('title')){el.dataset.tipTitle=title;el.removeAttribute('title');}
+    if(el.hasAttribute('title')){el.dataset.tipTitle=originalTitle;el.removeAttribute('title');}
     const node=ensureTip();
-    const detail=title&&title!==label?title:'';
+    const detail=title.startsWith(label+'\n')?title.slice(label.length+1):title===label?'':title;
     node.innerHTML='';
     if(label){const b=document.createElement('b');b.textContent=label;node.appendChild(b);}
-    if(detail){const s=document.createElement('span');s.textContent=detail;node.appendChild(s);}
+    for(const line of detail.split('\n').filter(Boolean)){const s=document.createElement('span');s.textContent=line;node.appendChild(s);}
     node.hidden=false;
     const r=el.getBoundingClientRect(),w=node.offsetWidth,h=node.offsetHeight;
     let left=Math.round(r.left+r.width/2-w/2);
@@ -66,7 +69,7 @@
   document.addEventListener('pointerover',event=>{
     const el=event.target.closest&&event.target.closest(SELECTOR);
     if(!el||el===active)return;
-    schedule(el,active?0:280);
+    schedule(el,active?0:el.dataset.blPriceField?160:280);
   });
   document.addEventListener('pointerout',event=>{
     const el=event.target.closest&&event.target.closest(SELECTOR);
