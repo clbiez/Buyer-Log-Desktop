@@ -123,6 +123,8 @@ function boot({ flag, rows, activeTab = 'overview', canEdit = true, draft = null
     kolRows: [], kolManufacturers: [], kolCustomCols: [], kolStatusCatalog: [], kolLflCountryExclusions: [], kolLflCountryExclusionsByOwner: new Map(),
     kolNextId: 1, kolSelected: new Set(), kolUndoStack: [], kolRedoStack: [], kolRemoteRenderPendingOwner: '',
     kolSaveFeedbackByOwner: new Map(), appLang: 'tr',
+    // Tek görünüm yüklemesi çoklu görünüm düzenleme durumunu sıfırlar.
+    kolMultiSaveTimer: 0, kolMultiOwners: new Map(), kolMultiViewToken: 0,
     state: { cp: cp ? { rows: cp } : null },
     // Sınırın dışındaki, iki yolda da aynı çalışan yardımcılar.
     migrateKolRow: row => { if (!row.pricing) row.pricing = {}; if (row.confirmedManufacturer == null) row.confirmedManufacturer = ''; return row; },

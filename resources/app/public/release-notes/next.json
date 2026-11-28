@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi",
-    "en": "Moderator rules: who changed what in an update"
+    "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi; Koleksiyon: başka buyer'ların modellerini görürken kendi modellerinizi ve düzenleme izni verilen modelleri düzenleyin; Görünüm ve Yetkiler paneli açık kalır, listeler yan yana",
+    "en": "Moderator rules: who changed what in an update; Collection: edit your own models and models you may edit while viewing other buyers' models; the View & Permissions panel stays open, lists side by side"
   },
   "summary": {
-    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır.",
-    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history."
+    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır. Görünüm ve Yetkiler'de başka buyer'ları da seçtiğinizde tablo artık tamamen salt okunur olmaz: kendi modelleriniz ve size Düzenleme izni veren buyer'ların modelleri aynı tabloda düzenlenir (hücre yazma, fiyat hücresi, yapıştırma, aşağı doldurma, temizleme, kontrol listesi, not, dönem seçimi, geri al). Yalnız Görüntüleme izni olan buyer'ların satırları soluk ve kilitlidir; üzerine gelince nedeni yazar. Her değişiklik kendi sahibinin Koleksiyonuna, yalnız değiştirdiğiniz alanla kaydedilir ve kaydedilene kadar bu cihazda korunur. Aynı alanı başka biri önce değiştirdiyse onun değeri korunur ve size bildirilir. Yeni model ekleme, silme, içe aktarma, sütun/durum yönetimi ve fiyat gönderimi gibi işlemler için yalnız ilgili Koleksiyonu seçin. Koleksiyon'daki Görünüm ve Yetkiler paneli artık her seçimde kapanmaz: başka buyer'ların kayıtlarını işaretlemek, izin seviyesini değiştirmek, kullanıcı eklemek veya kaldırmak paneli açık bırakır. Art arda yapılan seçimler kaybolmaz. Erişebildiğiniz Koleksiyonlar ile paylaştığınız izinler yan yana, daha kompakt satırlarda görünür. Panel dışına tıklayınca veya Esc ile kapanır.",
+    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history. When you also select other buyers in View & Permissions, the table is no longer entirely read-only: your own models and the models of buyers who gave you Edit permission can be edited in the same table (typing, price cells, paste, fill down, clear, checklist, notes, period choice, undo). Rows of buyers who gave you only View permission are dimmed and locked; hovering explains why. Each change is saved to its owner's Collection with only the field you changed, and is kept on this device until it is saved. If someone else changed the same field first, their value is kept and you are told. To add, delete or import models, manage columns or statuses, or send prices, select only that Collection. The View & Permissions panel in Collection no longer closes after every choice: selecting other buyers' records, changing a permission level, adding or removing a user keep it open. Quick successive selections are no longer lost. The Collections you can access and the permissions you shared now sit side by side in more compact rows. The panel closes when you click outside it or press Esc."
   },
   "changes": [
     {
@@ -37,6 +37,64 @@
         "caption": {
           "tr": "Kural güncellemesinde kim, neyi değiştirdi",
           "en": "Who changed what in a rule update"
+        }
+      }
+    },
+    {
+      "id": "collection-combined-view-row-edit",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Birleşik görünümde kendi ve düzenleme izni verilen modelleri düzenleme",
+        "en": "Edit your own and edit-permitted models in the combined view"
+      },
+      "body": {
+        "tr": "Görünüm ve Yetkiler'de başka buyer'ları da seçtiğinizde tablo artık tamamen salt okunur olmaz: kendi modelleriniz ve size Düzenleme izni veren buyer'ların modelleri aynı tabloda düzenlenir (hücre yazma, fiyat hücresi, yapıştırma, aşağı doldurma, temizleme, kontrol listesi, not, dönem seçimi, geri al). Yalnız Görüntüleme izni olan buyer'ların satırları soluk ve kilitlidir; üzerine gelince nedeni yazar. Her değişiklik kendi sahibinin Koleksiyonuna, yalnız değiştirdiğiniz alanla kaydedilir ve kaydedilene kadar bu cihazda korunur. Aynı alanı başka biri önce değiştirdiyse onun değeri korunur ve size bildirilir. Yeni model ekleme, silme, içe aktarma, sütun/durum yönetimi ve fiyat gönderimi gibi işlemler için yalnız ilgili Koleksiyonu seçin.",
+        "en": "When you also select other buyers in View & Permissions, the table is no longer entirely read-only: your own models and the models of buyers who gave you Edit permission can be edited in the same table (typing, price cells, paste, fill down, clear, checklist, notes, period choice, undo). Rows of buyers who gave you only View permission are dimmed and locked; hovering explains why. Each change is saved to its owner's Collection with only the field you changed, and is kept on this device until it is saved. If someone else changed the same field first, their value is kept and you are told. To add, delete or import models, manage columns or statuses, or send prices, select only that Collection."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-combined-view-row-edit.png",
+        "alt": {
+          "tr": "Demo verili birleşik Koleksiyon görünümü: kendi satırında düzenlenmiş model adı, düzenleme izinli buyer satırları açık, yalnız görüntüleme izinli satırlar soluk",
+          "en": "Combined Collection view with demo data: an edited model name on an own row, edit-permitted buyer rows open, view-only rows dimmed"
+        },
+        "caption": {
+          "tr": "Üç buyer seçili: kendi ve düzenleme izinli satırlar düzenlenir, yalnız görüntüleme satırları kilitli.",
+          "en": "Three buyers selected: own and edit-permitted rows are editable, view-only rows are locked."
+        }
+      }
+    },
+    {
+      "id": "collection-view-permissions-panel-open-side-by-side",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Görünüm ve Yetkiler: panel açık kalır, listeler yan yana",
+        "en": "View & Permissions: panel stays open, lists side by side"
+      },
+      "body": {
+        "tr": "Koleksiyon'daki Görünüm ve Yetkiler paneli artık her seçimde kapanmaz: başka buyer'ların kayıtlarını işaretlemek, izin seviyesini değiştirmek, kullanıcı eklemek veya kaldırmak paneli açık bırakır. Art arda yapılan seçimler kaybolmaz. Erişebildiğiniz Koleksiyonlar ile paylaştığınız izinler yan yana, daha kompakt satırlarda görünür. Panel dışına tıklayınca veya Esc ile kapanır.",
+        "en": "The View & Permissions panel in Collection no longer closes after every choice: selecting other buyers' records, changing a permission level, adding or removing a user keep it open. Quick successive selections are no longer lost. The Collections you can access and the permissions you shared now sit side by side in more compact rows. The panel closes when you click outside it or press Esc."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-view-permissions-panel.png",
+        "alt": {
+          "tr": "Demo kullanıcılarla Görünüm ve Yetkiler paneli: solda erişilebilen Koleksiyonlar ve seviyeleri, sağda paylaşılan izinler, seviye seçimi ve kaldır düğmesi",
+          "en": "View & Permissions panel with demo users: accessible Collections and their levels on the left, shared permissions with level choice and remove button on the right"
+        },
+        "caption": {
+          "tr": "İki seçim yapıldıktan sonra panel açık; erişim ve paylaşım listeleri yan yana.",
+          "en": "Panel still open after two selections; access and sharing lists side by side."
         }
       }
     }
