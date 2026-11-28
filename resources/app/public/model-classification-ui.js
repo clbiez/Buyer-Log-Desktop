@@ -72,7 +72,7 @@
     return Core.summary(rec, isEn() ? 'en' : 'tr');
   }
   function detail(rec) {
-    if (!rec) return S.run ? T('Sınıflandırma sürüyor; bu model henüz işlenmedi.', 'Classification is running; this model has not been processed yet.') : T('Henüz sınıflanmadı.', 'Not classified yet.');
+    if (!rec) return S.run ? T('Sınıflandırma sürüyor; bu model henüz işlenmedi.', 'Classification is running; this model has not been processed yet.') : T('Henüz sınıflanmadı. Sütun başlığındaki ▶ ile şimdi başlatabilirsiniz.', 'Not classified yet. Use ▶ in the column header to start now.');
     const lines = [rec.classId];
     if (rec.status === 'partial') lines.push(T(`Eksik: ${rec.unknown.map(id => Core.attrName(id, 'tr')).join(', ') || 'kumaş'}`, `Missing: ${rec.unknown.map(id => Core.attrName(id, 'en')).join(', ') || 'fabric'}`));
     for (const c of rec.conflicts || []) lines.push(T(`Çelişki: ${Core.attrName(c.attr, 'tr')} (LCW AI: ${c.ai}) PLM BOM ile uyuşmuyor; değer kullanılmadı.`, `Conflict: ${Core.attrName(c.attr, 'en')} (LCW AI: ${c.ai}) disagrees with the PLM BOM; value not used.`));
@@ -150,7 +150,29 @@
   async function aiReady() {
     const ai = global.BuyerLogAI;
     if (!ai || typeof ai.ask !== 'function' || typeof ai.uploadFile !== 'function') return false;
-    try { const st = await ai.getStatus({ refresh: false }); return Boolean(st && st.connected); } catch (_) { return false; }
+    // getStatus() bağlı değilse önce pencere açmadan sessiz arka plan girişini dener (LCW AI sohbetiyle aynı yol).
+    try { const st = await ai.getStatus(); return Boolean(st && st.connected); } catch (_) { return false; }
+  }
+  /* Başlık: ilerleme (120/1500), durduysa "!" (neden ipucunda) ve elle başlatma düğmesi (▶). */
+  function headerStatusText() {
+    const st = S.runStatus;
+    if (S.run && st) return `${st.done}/${st.total}`;
+    if (st && st.stopCode && st.stopCode !== 'RUN_LIMIT') return '!';
+    return '';
+  }
+  function headerExtras() {
+    const label = S.run ? T('Sınıflandırma sürüyor', 'Classification is running') : T('Şimdi sınıflandır', 'Classify now');
+    return `<span class="thLabel" data-mc-status>${esc(headerStatusText())}</span><button type="button" class="thFilterBtn" data-mc-run title="${esc(label)}" aria-label="${esc(label)}"${S.run ? ' disabled' : ''}>▶</button>`;
+  }
+  /* Çizim yapmadan başlığı güncel tutar (metin ve öznitelik; tablo yeniden çizilmez). */
+  function updateHeader() {
+    const th = document.querySelector('#kolTable th[data-kcol="__modelClass__"]');
+    if (!th) return;
+    th.title = headerTitle();
+    const status = th.querySelector('[data-mc-status]');
+    if (status && status.textContent !== headerStatusText()) status.textContent = headerStatusText();
+    const btn = th.querySelector('[data-mc-run]');
+    if (btn) btn.disabled = Boolean(S.run);
   }
   function listModels() {
     const sd = screen();
@@ -220,6 +242,9 @@
   }
   async function runAuto() {
     if (S.run || !Core || !Runner || !(await aiReady())) return null;
+    return startRun();
+  }
+  function startRun() {
     S.lastAutoAt = Date.now();
     const controller = new AbortController(); S.controller = controller;
     const ai = global.BuyerLogAI;
@@ -232,12 +257,37 @@
       upload: (blob, name) => ai.uploadFile(new File([blob], name, { type: 'image/jpeg' }), { signal: controller.signal }),
       ask: payload => ai.ask({ ...payload, lang: isEn() ? 'en' : 'tr', signal: controller.signal }),
       post,
-      onStatus: st => { S.runStatus = st; },
+      onStatus: st => { S.runStatus = st; updateHeader(); },
       signal: controller.signal,
-    }).catch(err => ({ state: 'stopped', stopCode: err && err.code || 'ERROR', done: 0, total: 0 })).then(st => { S.runStatus = st; S.run = null; S.controller = null; repaint(); return st; });
+    }).catch(err => ({ state: 'stopped', stopCode: err && err.code || 'ERROR', done: 0, total: 0 })).then(st => { S.runStatus = st; S.run = null; S.controller = null; refreshView(); updateHeader(); return st; });
+    // Bekleyen hücrelerde "Sınıflanıyor…" görünsün (yalnız metin güncellemesi).
+    refreshView(); updateHeader();
     return S.run;
+  }
+  /* Elle başlatma (başlıktaki ▶): kullanıcının açık eylemi olduğu için LCW AI bağlı değilse LCW AI'ın
+     kendi giriş akışı açılır (önce sessiz, gerekirse küçük giriş penceresi). */
+  async function runManual() {
+    if (S.run) return S.run;
+    if (!Core || !Runner) return null;
+    const ai = global.BuyerLogAI;
+    if (!ai || typeof ai.ask !== 'function') { global.showToast?.(T('LCW AI bu ekranda kullanılamıyor.', 'LCW AI is not available on this screen.')); return null; }
+    if (!(await aiReady())) {
+      try { if (typeof ai.connect === 'function') await ai.connect(); } catch (_) { /* hata bildirimini LCW AI giriş akışı gösterir */ }
+      if (!(await aiReady())) { S.runStatus = { state: 'stopped', stopCode: 'LCWAI_AUTH_REQUIRED', done: 0, total: 0 }; updateHeader(); return null; }
+    }
+    if (S.loadedAt === 0) await ensure();
+    return startRun();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    // Yakalama aşaması: başlık tıklaması (sıralama) tetiklenmeden önce ▶ işlenir.
+    document.addEventListener('click', event => {
+      const btn = event.target && event.target.closest ? event.target.closest('[data-mc-run]') : null;
+      if (!btn) return;
+      event.preventDefault(); event.stopPropagation();
+      void runManual();
+    }, true);
   }
   function cancel() { if (S.controller) S.controller.abort(); }
 
-  global.BLModelClassUI = Object.freeze({ ensure, text, cell, detail, headerTitle, filterValue, filterLabel, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
+  global.BLModelClassUI = Object.freeze({ ensure, text, cell, detail, headerTitle, headerExtras, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
 })(typeof window !== 'undefined' ? window : globalThis);

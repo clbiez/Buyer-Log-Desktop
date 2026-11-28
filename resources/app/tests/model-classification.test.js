@@ -222,8 +222,11 @@ test('Koleksiyon bağlantısı: Model Sınıfı salt okunur sentetik sütun, LFL
 
 test('otonom köprü: yalnız LCW AI zaten bağlıyken ve Koleksiyon açıkken çalışır; giriş açmaz, pafta 10 MB altında', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
-  assert.match(ui, /getStatus\(\{ refresh: false \}\); return Boolean\(st && st\.connected\)/);
-  assert.doesNotMatch(ui, /\.connect\(|showToast|confirm\(/);
+  // Otomatik yol LCW AI'a sessiz (pencere açmayan) bağlanmayı dener; giriş akışını yalnız elle başlatma açar.
+  assert.match(ui, /const st = await ai\.getStatus\(\); return Boolean\(st && st\.connected\)/);
+  const auto = ui.slice(ui.indexOf('async function runAuto('), ui.indexOf('async function runManual('));
+  assert.ok(auto.length > 0);
+  assert.doesNotMatch(auto, /\.connect\(|showToast|confirm\(/);
   assert.match(ui, /activeTab !== 'koleksiyon'/);
   assert.match(ui, /maxBytes: 9\.5 \* 1024 \* 1024/);
   assert.match(ui, /CHECK CODE: \$\{code\}/);
@@ -278,4 +281,30 @@ test('veri gelince tablo yeniden çizilmez, yalnız sınıf hücreleri yerinde g
   assert.equal(b.calls.render, 1, 'sınıf filtresi açıkken satır kümesi değişebilir: tam çizim');
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
   assert.match(src, /since === store\.revision\(\)\) return res\.set\('Cache-Control', 'no-store'\)\.json\(\{ unchanged: true, revision: since \}\)/);
+});
+
+test('elle başlatma: başlıkta ▶ düğmesi ve ilerleme; LCW AI bağlı değilse giriş akışı açılır, sonra çalışır', async () => {
+  const vm = require('node:vm');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
+  assert.match(app, /window\.BLModelClassUI\?\.headerExtras\?\.\(\)\|\|''/);
+  const calls = { connect: 0, run: 0, status: 0, toasts: [] };
+  let connected = false;
+  const doc = { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} };
+  const win = {
+    setTimeout: () => 0, document: doc, BLModelClassCore: core, showToast: (m) => calls.toasts.push(m),
+    BLModelClassRunner: { run: async () => { calls.run++; return { state: 'done', done: 0, total: 0 }; } },
+    BuyerLogAI: { ask() {}, uploadFile() {}, getStatus: async () => { calls.status++; return { connected }; }, connect: async () => { calls.connect++; connected = true; return { connected: true }; } },
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, appLang: 'tr', AbortController, kolColFilters: {}, kolSort: { key: null }, renderKol() {}, fetch: async () => ({ ok: true, json: async () => ({ models: {}, revision: 1 }) }) });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
+  const ui = win.BLModelClassUI;
+  assert.match(ui.headerExtras(), /data-mc-run/);
+  assert.match(ui.headerExtras(), /Şimdi sınıflandır/);
+  await ui.runManual();
+  assert.equal(calls.connect, 1, 'bağlı değilken giriş akışı açıldı');
+  assert.equal(calls.run, 1, 'girişten sonra sınıflandırma başladı');
+  // Otomatik yol: bağlı değilse giriş açmaz, çalışmaz.
+  connected = false; calls.connect = 0; calls.run = 0;
+  await ui.runNow();
+  assert.deepEqual([calls.connect, calls.run], [0, 0]);
 });
