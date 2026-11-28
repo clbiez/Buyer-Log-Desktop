@@ -300,7 +300,9 @@
 
   /* Kullanıcıya görünen tek satır. Varsayılan/boş değerler (kapamasız, düz gövde, detay yok)
      özette yazılmaz; anahtar yine ayırır. */
-  function summary(rec, lang) {
+  function summary(rec, lang) { const p = summaryParts(rec, lang); return [p.construction, p.material].filter(Boolean).join(' · '); }
+  /* İki parça: yapı (görselden) ve malzeme/baskı (kuraldan). Hücre iki satırda çizer. */
+  function summaryParts(rec, lang) {
     const en = isEn(lang), val = rec.values || {}, out = [];
     const unk = en ? '?' : '?';
     out.push(clean(rec.productType) || familyLabel(rec.family, lang));
@@ -313,6 +315,8 @@
     pick('construction', ['plain']);
     const det = Array.isArray(val.details) ? val.details : [];
     for (const d of det) out.push(label('details', d, lang));
+    const construction = out.filter(Boolean).join(' · ');
+    out.length = 0;
     const f = rec.fabric || {};
     const fab = [f.type ? label('fabricType', f.type, lang) + (f.typeSource === 'ai' ? '*' : '') : (en ? 'Fabric ?' : 'Kumaş ?')];
     if (f.brushing && BRUSHING[f.brushing]) fab.push(BRUSHING[f.brushing][en ? 'en' : 'tr']);
@@ -322,7 +326,7 @@
     const pr = rec.print || {};
     if (pr.known && pr.places && pr.places.length) out.push(pr.places.map(p => (PLACEMENT_LABELS[p] || { tr: p, en: p })[en ? 'en' : 'tr']).join('+') + (pr.techniques && pr.techniques.length ? ' ' + pr.techniques.join('/') : ''));
     else if (pr.known) out.push(en ? 'No print' : 'Baskısız');
-    return out.filter(Boolean).join(' · ');
+    return { construction, material: out.filter(Boolean).join(' · ') };
   }
 
   /* ---------- Parmak izi: girdi değişmedikçe yeniden sorulmaz ---------- */
@@ -359,6 +363,6 @@
     TAXONOMY_VERSION, SOURCE, UNSURE, NA, FAMILIES, FAMILY_KEYS, ATTRIBUTES, AI_ATTRS, BRUSHING, PLACEMENT_LABELS,
     familyFromProduct, attributesFor, label, familyLabel, attrName, promptVocabulary,
     sheetCode, verifyReceipt, parseLine, parseAnswer, normalizeAi,
-    fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, summary, fingerprint, buildRecord, fold,
+    fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, summary, summaryParts, fingerprint, buildRecord, fold,
   });
 });

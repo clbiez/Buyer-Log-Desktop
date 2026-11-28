@@ -64,10 +64,13 @@
     if (rec.reason) lines.push(rec.reason);
     return lines.join('\n');
   }
+  /* Kumaş hücresinin iki satırlı ortak sınıflarıyla (collection-spreadsheet.css): 1. satır sınıf kodu
+     ve yapı (görselden), 2. satır kumaş ve baskı (kuraldan). Ayrı görünüm/CSS eklenmez. */
   function cell(row, attributes) {
-    const rec = recordFor(row);
-    const value = rec ? `${rec.classId} · ${text(row)}` : (S.run ? T('Sınıflanıyor…', 'Classifying…') : '—');
-    return `<td class="kolBestCell kolPriceStripTd"${attributes || ''} title="${esc(detail(rec))}">${esc(value)}</td>`;
+    const rec = recordFor(row), tip = esc([rec && Core ? text(row) : '', detail(rec)].filter(Boolean).join('\n'));
+    if (!rec || !Core) return `<td class="kolBestCell kolPriceStripTd"${attributes || ''} title="${tip}">${esc(S.run ? T('Sınıflanıyor…', 'Classifying…') : '—')}</td>`;
+    const p = Core.summaryParts(rec, isEn() ? 'en' : 'tr');
+    return `<td class="kolBestCell kolFabricTd isMulti"${attributes || ''} title="${tip}"><div class="kolFabricCell"><div class="kolFabricLine"><span class="kolFabricCode">${esc(rec.classId)}</span><span class="kolFabricText">${esc(p.construction)}</span></div><div class="kolFabricLine"><span class="kolFabricText">${esc(p.material)}</span></div></div></td>`;
   }
   function headerTitle() {
     const st = S.runStatus;

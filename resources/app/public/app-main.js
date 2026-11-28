@@ -32978,7 +32978,7 @@ function kolDisplayDescriptors(opts={}){
 function kolDescriptorDefaultWidth(d){
   if(d.kind==='lfl'||d.kind==='previousSeason')return 165;
   if(d.kind==='seasonImpact')return 250;
-  if(d.kind==='modelClass')return 300;
+  if(d.kind==='modelClass')return 420;
   if(d.kind==='priceReferences')return 250;
   if(d.kind==='base')return d.col.w;
   if(d.kind==='best')return 112;
