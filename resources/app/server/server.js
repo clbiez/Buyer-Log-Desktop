@@ -4115,6 +4115,12 @@ require('./routes/fabric-card-routes')(app, {
   onChanged: req=>liveEvents.notifyChange('fabric-cards',requestClientId(req)),
   getPendingCount:()=>localDb.pendingCount(),
 });
+// ---- Model Sınıflandırma (türetilmiş; LCW AI görsel okuması + PLM kuralları) → server/routes/model-class-routes.js ----
+require('./routes/model-class-routes')(app, {
+  apiError,
+  express,
+  userAccess,
+});
 // ---- CoreNectum PLM Code -> styleId deep-link dictionary ------------------
 // CoreNectum oturum bilgileri Buyer Log'a alınmaz. Eşleşmeler CSV/Excel ile
 // içe aktarılabilir veya kullanıcının giriş yaptığı mevcut Edge profilinde

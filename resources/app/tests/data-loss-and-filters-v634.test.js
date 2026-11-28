@@ -328,7 +328,8 @@ test('v6.34 sentetik sütunlar Target Price ile birlikte kapanmıyor', () => {
   const metaFor = appLang => new Function('appLang', 'L', `${APP.slice(APP.indexOf('const KOL_SYNTHETIC_COL_KEYS'), APP.indexOf('function kolIsSyntheticColKey'))}; return {KOL_SYNTHETIC_COL_KEYS, KOL_SYNTHETIC_COL_META, kolSyntheticColLabel};`)(appLang, s => s);
   const meta = metaFor('tr');
   // #798 bilinçli olarak Previous Season, LFL ve Season Impact sentetik sütunlarını ekledi.
-  assert.deepEqual([...meta.KOL_SYNTHETIC_COL_KEYS], ['__bestPrice__', '__confirmedName__', '__confirmedPrice__', '__previousSeason__', '__lfl__', '__seasonImpact__']);
+  // Model Sınıfı (model-classification-ui.js) salt okunur, türetilmiş sentetik sütun olarak bilinçli eklendi.
+  assert.deepEqual([...meta.KOL_SYNTHETIC_COL_KEYS], ['__bestPrice__', '__confirmedName__', '__confirmedPrice__', '__previousSeason__', '__lfl__', '__seasonImpact__', '__modelClass__']);
   // Etiketler tek kaynaktan gelmeli; çizim ve sütun seçici ayrışamaz.
   assert.equal(meta.KOL_SYNTHETIC_COL_META.__bestPrice__.label, 'Best Price');
   assert.equal(meta.KOL_SYNTHETIC_COL_META.__confirmedName__.kind, 'confirmedName');
@@ -339,7 +340,7 @@ test('v6.34 sentetik sütunlar Target Price ile birlikte kapanmıyor', () => {
   const hidden = new Set(['targetPrice', '__confirmedPrice__']);
   const read = opts => readWith(hidden, opts);
   // Hiding Target Price still leaves the other synthetic columns visible.
-  assert.deepEqual([...read({}).keys()], ['__bestPrice__', '__confirmedName__', '__previousSeason__', '__lfl__', '__seasonImpact__']);
+  assert.deepEqual([...read({}).keys()], ['__bestPrice__', '__confirmedName__', '__previousSeason__', '__lfl__', '__seasonImpact__', '__modelClass__']);
   // Every synthetic column hides on its own key only.
   assert.deepEqual([...readWith(new Set(['__lfl__']), {}).keys()], meta.KOL_SYNTHETIC_COL_KEYS.filter(key => key !== '__lfl__'));
   // AI all-record context explicitly includes individually hidden columns.

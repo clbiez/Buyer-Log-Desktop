@@ -30548,7 +30548,7 @@ function releaseKolTransientTopRow(id=null){
 }
 const KOL_COL_STATE_KEY = 'lcw.koleksiyon.colState.v1';
 const KOL_COL_LAYOUT_VERSION = 7;
-const KOL_SYNTHETIC_COL_KEYS = Object.freeze(['__bestPrice__','__confirmedName__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__']);
+const KOL_SYNTHETIC_COL_KEYS = Object.freeze(['__bestPrice__','__confirmedName__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__','__modelClass__']);
 // Sentetik sütunların tek kaynak tanımı: hem çizim (kolDescriptorCatalog) hem de
 // sütun seçici paneli buradan okur, ikisi ayrışamaz.
 const KOL_SYNTHETIC_COL_META = Object.freeze({
@@ -30558,6 +30558,8 @@ const KOL_SYNTHETIC_COL_META = Object.freeze({
   __lfl__:{kind:'lfl',label:'LFL',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği
   __previousSeason__:{kind:'previousSeason',label:'Previous Season',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği
   __seasonImpact__:{kind:'seasonImpact',label:'Season Impact',tr:'Sezon Etkisi',en:'Season Impact',group:'Fiyatlandırma'}, // i18n-ignore — başlık kimliği; görünür etiket TR/EN çiftinden okunur
+  // Otomatik model sınıfı (model-classification-ui.js): görsel (LCW AI) + PLM kumaş/BOM; salt okunur, türetilmiş.
+  __modelClass__:{kind:'modelClass',label:'Model Class',tr:'Model Sınıfı',en:'Model Class',group:'Model Detayları'}, // i18n-ignore — başlık kimliği; görünür etiket TR/EN çiftinden okunur
 });
 function kolSyntheticColLabel(key){const meta=KOL_SYNTHETIC_COL_META[key];return meta?.tr?(appLang==='en'?meta.en:meta.tr):L(meta?.label||key);}
 function kolIsSyntheticColKey(key){ return KOL_SYNTHETIC_COL_KEYS.indexOf(key)>=0; }
@@ -30783,7 +30785,7 @@ function kolDefaultDisplayOrder(){
   const checklistKeys=kolCustomCols.filter(c=>c.checklist).map(c=>c.k);
   const preferred=[
     'mag','mmyg','buyingGroup','buyer',
-    'season','inStoreWeek','inStoreMonth','durum','productMainDefinition','urunTipi','plmId','modelKod','colourCode','colour','specialCode','line','artworkDetail','fabric','assortment','fit','quantity',
+    'season','inStoreWeek','inStoreMonth','durum','productMainDefinition','urunTipi','plmId','modelKod','colourCode','colour','specialCode','line','artworkDetail','fabric','__modelClass__','assortment','fit','quantity',
     'not',
     'licensor','lisans','royalty','hologramCost',
     'country','delType','exFactory','retail','exToRetail','inStore',
@@ -31283,6 +31285,8 @@ function kolCanonicalFilterSelection(key,values){
 }
 const KOL_CONFIRMED_NAME_FILTER_KEY = '__confirmedName__';
 const KOL_CONFIRMATION_FILTER_KEY = '__confirmation__';
+// Model Sınıfı filtresi: değer dilden bağımsız sınıf kodudur (kayıtlı filtre TR/EN geçişinde bozulmaz).
+const KOL_MODEL_CLASS_FILTER_KEY = '__modelClass__';
 /* #1079 WS6a — Filtre değeri satır başına çağrılır. Eski yol her çağrıda sütun şemasını
    tüm satırlardan yeniden çıkarıyordu (O(N²); 30.000 satırda ~22 sn), oysa şema
    yalnız özel sütunda kullanılır. Anahtar açıkken şema yalnız özel sütunda ve tek
@@ -31300,6 +31304,7 @@ function kolFilterSchemaFor(col){
 }
 function kolFilterValue(row,key){
   if(key===KOL_CONFIRMATION_FILTER_KEY)return kolConfirmedPricing(row)?'confirmed':'notConfirmed';
+  if(key===KOL_MODEL_CLASS_FILTER_KEY)return window.BLModelClassUI?.filterValue(row)||'';
   if(key===KOL_CONFIRMED_NAME_FILTER_KEY){
     const display=kolConfirmedDisplay(row);
     return display?norm(display.name):'';
@@ -31317,6 +31322,7 @@ function kolFilterMeta(key){
   if(base) return base;
   if(key===KOL_CONFIRMED_NAME_FILTER_KEY) return {k:key,label:'Conf. Manufacturer'};
   if(key===KOL_CONFIRMATION_FILTER_KEY) return {k:key,label:appLang==='en'?'Confirmation':'Onay'};
+  if(key===KOL_MODEL_CLASS_FILTER_KEY) return {k:key,label:kolSyntheticColLabel(key)};
   return null;
 }
 
@@ -32018,6 +32024,7 @@ function kolCollapsedGroupSummary(members,descriptors){
   };
   (descriptors||[]).forEach(descriptor=>{
     const key=descriptor.k;
+    if(descriptor.kind==='modelClass'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLModelClassUI?.text(row)||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='lfl'||descriptor.kind==='previousSeason'||descriptor.kind==='seasonImpact'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(key))||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='priceReferences'){put(key,kolGroupSummaryDistinct(rows.map(row=>window.BLCollectionLfl?.combinedText(row,descriptor.folds)||'')).join(KOL_GROUP_SUMMARY_SEPARATOR));return;}
     if(descriptor.kind==='best'){
@@ -32131,6 +32138,7 @@ function kolCollectionProjectionSelected(record,selection){
 function kolCollectionRawCellText(col,row){
   if(!row||!col)return '';
   if(col.kind==='lfl'||col.kind==='previousSeason'||col.kind==='seasonImpact')return window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(col.k))||'';
+  if(col.kind==='modelClass')return window.BLModelClassUI?.text(row)||'';
   if(col.kind==='priceReferences')return window.BLCollectionLfl?.combinedText(row,col.folds)||'';
   if(col.kind==='price'){
     const pricing=kolEffectivePricing(row),v=pricing&&pricing[col.manufacturer];
@@ -33422,6 +33430,7 @@ function kolDisplayDescriptors(opts={}){
 function kolDescriptorDefaultWidth(d){
   if(d.kind==='lfl'||d.kind==='previousSeason')return 165;
   if(d.kind==='seasonImpact')return 250;
+  if(d.kind==='modelClass')return 420;
   if(d.kind==='priceReferences')return 250;
   if(d.kind==='base')return d.col.w;
   if(d.kind==='best')return 112;
@@ -33723,7 +33732,7 @@ function openKolHeaderFilter(key, anchorEl){
   // "TEMMUZ 2027" and "JULY 2027" must share one facet, count and selection.
   const monthFacet=key==='inStoreMonth';
   const allEntries=[...new Set(baseRows.map(r=>kolFilterValue(r,key)))].map(raw=>({
-    raw,display:monthFacet?(kolMonthDisplay(raw)||raw):(meta.select?L(raw):raw)
+    raw,display:monthFacet?(kolMonthDisplay(raw)||raw):key===KOL_MODEL_CLASS_FILTER_KEY?(window.BLModelClassUI?.filterLabel(raw)||raw):(meta.select?L(raw):raw)
   })).sort((a,b)=>BLBusinessRules.compareChronologicalValues(monthFacet?a.raw:a.display,monthFacet?b.raw:b.display));
   const allVals=allEntries.map(entry=>entry.display);
   const rawByDisplay=new Map(allEntries.map(entry=>[entry.display,entry.raw]));
@@ -34385,6 +34394,7 @@ function renderKol(){
   const thead=table.querySelector('thead'),tbody=table.querySelector('tbody'),colgroup=table.querySelector('colgroup');
   const descriptors=kolDisplayDescriptors();
   if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>['lfl','previousSeason','priceReferences','seasonImpact'].includes(d.kind)))void window.BLCollectionLfl?.ensure();
+  if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>d.kind==='modelClass'))void window.BLModelClassUI?.ensure();
   descriptors.forEach(descriptor=>{
     if(descriptor.kind==='base')descriptor.col._blSchema=columnSchemaFor(descriptor.col,logicalRows);
   });
@@ -34408,6 +34418,10 @@ function renderKol(){
       const isFiltered=!!(kolColFilters[d.k]&&kolColFilters[d.k].size)||(d.k==='fabric'&&Object.values(kolFabricDetailFilters).some(set=>set?.size)),active=isFiltered?' filterActive':'',arrow=kolSort.key===d.k?(kolSort.dir===1?'▲':'▼'):'';
       const filterLabel=appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`;
       return `<th data-kcol="${d.k}" class="${isFiltered?'columnFilterActive':''}"${userLabelAttr}><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}<span class="arrow">${arrow}</span></span><button type="button" class="thFilterBtn kolThFilterBtn${active}" data-kcol="${d.k}" title="${escapeHtml(filterLabel)}" aria-label="${escapeHtml(filterLabel)}">▾</button></div></th>`;
+    }
+    if(d.kind==='modelClass'){
+      const key=KOL_MODEL_CLASS_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
+      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="kolComputedHeader${isFiltered?' columnFilterActive':''}" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span><button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
     }
     if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
@@ -34559,6 +34573,7 @@ function renderKol(){
        const rc=` data-r="${ri}" data-c="${di+fixedColCount}" data-key="${escapeHtml(d.k)}"${inherited?' data-kol-inherited="1"':''}${overridden?' data-kol-override="1"':''}${summaryAttrs}`;
       if(d.kind==='priceDetail'){html+=kolPriceDetailCellHtml(d,r,rc);return;}
       if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'){html+=window.BLCollectionLfl?.cell(r,rc,window.BLCollectionLfl.modeForKey(d.k))||`<td${rc}>—</td>`;return;}
+      if(d.kind==='modelClass'){html+=window.BLModelClassUI?.cell(r,rc)||`<td${rc}>—</td>`;return;}
       if(d.kind==='priceReferences'){html+=window.BLCollectionLfl?.combinedCell(r,rc,d.folds)||`<td${rc}>—</td>`;return;}
       // Maliyet görünümünde TR/YD girdileri ayrı sütunlardadır; landed hücresi yalnız sonucu gösterir.
       if(d.kind==='base'&&(d.k==='trLanded'||d.k==='ydLanded')&&kolPriceViewMode()==='cost'){html+=kolPlainLandedCellHtml(d.k,r,rc);return;}
@@ -34939,6 +34954,7 @@ function kolSpreadsheetFormulaInfo(key){
   if(key==='__lfl__')return 'Same MB month last year + MAG + Classification; quantity-weighted USD FOB; Confirmed → Best → Target';
   if(key==='__previousSeason__')return 'Previous full season + MAG + Classification; quantity-weighted USD FOB; Confirmed → Best → Target';
   if(key==='__referenceSummary__')return 'Previous Season and same-MB-month LFL references; current Season Impact from earlier MB months';
+  if(key==='__modelClass__')return 'Construction read from the model image by LCW AI (fixed vocabulary, image check code); fabric type/brushing/gsm/composition from the PLM fabric text; print from the PLM BOM';
   if(key==='__seasonImpact__')return '(Prior-month season value + model price × model quantity) / (prior-month quantity + model quantity); same season + MAG + Classification';
   if(key==='__bestPrice__')return 'Calculated from current valid quotations';
   if(key==='__confirmedName__')return 'Approved quotation manufacturer';
@@ -34960,7 +34976,7 @@ function kolSpreadsheetColumnMeta(key){
   const landedInput=KOL_LANDED_INPUT_COLS[key];
   if(landedInput)return {key,label:kolStyleFieldLabel(landedInput),type:key==='trPrice'?'money':'number',access:'editable',editable:true,formula:'',col:landedInput};
   const d=kolFieldDescriptorByKey(key);if(!d)return {key,label:key,type:'text',access:'system',editable:false,formula:''};
-  if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='priceReferences'||d.kind==='seasonImpact')return {key,label:d.label,type:'text',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
+  if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='priceReferences'||d.kind==='seasonImpact'||d.kind==='modelClass')return {key,label:d.label,type:'text',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
   if(d.kind==='priceDetail')return {key,label:d.label,type:d.field.type==='text'?'text':'number',access:'derived',editable:false,formula:'Calculated from canonical pricing, landed and Endeksmatik results'};
   if(d.kind!=='base')return {key,label:d.label,type:d.kind==='confirmedName'?'text':'money',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
   const c=d.col;
@@ -34981,6 +34997,7 @@ function kolSpreadsheetRawValue(row,key){
   if(String(key||'').startsWith('pricing:'))return kolEffectivePricing(row)[String(key).slice(8)]??'';
   const d=kolDescriptorByKey(key);if(!d)return '';
   if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact')return window.BLCollectionLfl?.text(row,window.BLCollectionLfl.modeForKey(key))||'';
+  if(d.kind==='modelClass')return window.BLModelClassUI?.text(row)||'';
   if(d.kind==='priceReferences')return window.BLCollectionLfl?.combinedText(row,kolDisplayDescriptors().find(item=>item.k===key)?.folds||[])||'';
   // Hesaplanan para değerleri hücreye yazılan fiyatlarla aynı biçimde (9,20)
   // kopyalanır; ham kayan nokta (9.801300000000001) panoya taşınmaz.
@@ -37593,7 +37610,14 @@ function kolFabricCardsSet(data){
   kolFabricCards=next;
   kolFabricCardsConflicts=Array.isArray(data?.conflicts)?data.conflicts:[];
   kolFabricCardsSharingPending=Boolean(data?.sharingPending||data?.sync?.pending);
-  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();
+  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();kolFabricMemoryCache=null;
+}
+/* Translation memory learned from user-edited cards (derived; rebuilt when the
+   shared card list changes, never stored). */
+let kolFabricMemoryCache=null;
+function kolFabricTranslationMemory(){
+  if(!kolFabricMemoryCache)kolFabricMemoryCache=window.BLFabricSegments?.learn?.(kolFabricCards)||null;
+  return kolFabricMemoryCache;
 }
 /* Kart sözlüğü değişince onu gösteren üç tablo da yeniden çizilir (CP/Orders
    yalnız açık sekmede çizilir; renderCP/renderOrders bunu kendisi erteler). */
@@ -37830,14 +37854,17 @@ async function kolFabricAiAnalyze(items,{onProgress}={}){
     failures.push(...checked.rejected);
     Object.values(checked.cards).forEach(card=>{
       const raw=batch.find(item=>item.code===card.code)?.raw||card.raw;
-      cards[card.code]=api.applyLearnedStyle(card,raw,approvedStyles);
+      const styled=api.applyLearnedStyle(card,raw,approvedStyles);
+      cards[card.code]=window.BLFabricSegments?.applyMemory?.(styled,kolFabricTranslationMemory())||styled;
       if(card.summarySource==='ai')aiCount++;
     });
   }
   return {cards,aiCount,errorText,failures};
 }
+/* Only a visible window counts: index.html keeps hidden static dialogs with
+   aria-modal="true", which made this permanently "busy". */
 function kolFabricUiBusy(){
-  return Boolean(document.querySelector('.warnOverlay,[aria-modal="true"],dialog[open]'));
+  return [...document.querySelectorAll('.warnOverlay,[aria-modal="true"],dialog[open]')].some(el=>el.getClientRects().length>0);
 }
 async function kolFabricWaitForIdleUi(maxMs=10*60*1000){
   const started=Date.now();
@@ -38097,6 +38124,61 @@ function openKolFabricPicker(rowId,{trigger=null}={}){
   document.body.appendChild(modal);
   window.BLLayerSystem?.openDialog?.(modal,{trigger,onClose:close,initialFocus:'[data-pick-code="0"]'});
 }
+const KOL_FABRIC_SEGMENT_DETAILS=Object.freeze(['type','yarn','weight','composition']);
+/* Kaydedilen kartın çevirileri diğer kartlarda aynı parçaya önerilir. Hiçbir
+   şey arka planda yazılmaz: kullanıcı önizler, seçer ve onaylar; her kart kendi
+   revizyonuyla (CAS) kaydedilir. Elle çeviri kilidi olan parçaya dokunulmaz. */
+async function kolFabricOfferLearnedUpdates(savedCard){
+  const seg=window.BLFabricSegments,en=appLang==='en';
+  if(!seg||!savedCard?.summarySegments||kolFabricUiBusy())return;
+  const memory=seg.learn([{...savedCard,summarySource:'manual'}]);
+  const updates=seg.suggestUpdates(kolFabricCards,memory,{exclude:savedCard.code});
+  if(!updates.length)return;
+  const names=[{tr:'Tür',en:'Type'},{tr:'İplik',en:'Yarn'},{tr:'Gramaj',en:'Weight'},{tr:'İçerik',en:'Composition'}].map(name=>en?name.en:name.tr);
+  const lang=en?'en':'tr';
+  document.getElementById('_kolFabricLearnModal')?.remove();
+  const modal=document.createElement('div');modal.id='_kolFabricLearnModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
+  const rows=updates.map((item,index)=>`<tr><td><input type="checkbox" data-learn-pick="${index}" checked aria-label="${escapeHtml(en?`Update card ${item.code}`:`${item.code} kartını güncelle`)}"></td><td class="kolFabricBatchCode">${escapeHtml(item.code)}</td><td>${item.changed.map(i=>`<div><span class="muted">${escapeHtml(names[i])}:</span> ${escapeHtml(item.before[lang][i]||item.before.tr[i]||'—')} → <strong>${escapeHtml(item.after[lang][i])}</strong>${lang==='tr'&&item.before.en[i]!==item.after.en[i]?` <span class="muted">(EN: ${escapeHtml(item.before.en[i]||'—')} → ${escapeHtml(item.after.en[i])})</span>`:''}</div>`).join('')}</td></tr>`).join('');
+  modal.innerHTML=`<div class="modalCard verHistCard plmImportCard kolFabricCardModal kolFabricBatchModal" role="dialog" aria-modal="true" aria-labelledby="_kolFabricLearnTitle">
+    <div class="verHistHead"><div><strong id="_kolFabricLearnTitle">${escapeHtml(en?'Apply your translations to other fabric cards':'Çevirilerinizi diğer kumaş kartlarına uygulayın')}</strong>
+      <div class="muted">${escapeHtml(en?`Fabric card ${savedCard.code} uses the same summary pieces as ${updates.length} other card(s) with a different translation. Selected cards take the translation you just saved; PLM fabric information is not changed.`:`${savedCard.code} kumaş kartındaki özet parçaları ${updates.length} kartta farklı çeviriyle geçiyor. Seçilen kartlar az önce kaydettiğiniz çeviriyi alır; PLM kumaş bilgisi değişmez.`)}</div></div></div>
+    <div class="plmImportBody"><div class="kolFabricBatchWrap"><table class="kolFabricBatchTable"><thead><tr><th></th><th>${escapeHtml(en?'Code':'Kod')}</th><th>${escapeHtml(en?'Change':'Değişiklik')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="muted" data-learn-status></div></div>
+    <div class="verHistFoot"><button type="button" class="tbtn" data-learn="cancel">${escapeHtml(en?'Not now':'Şimdi değil')}</button><button type="button" class="tbtn primary" data-learn="apply"></button></div>
+  </div>`;
+  const applyBtn=modal.querySelector('[data-learn="apply"]'),status=modal.querySelector('[data-learn-status]');
+  const picked=()=>updates.filter((_,index)=>modal.querySelector(`[data-learn-pick="${index}"]`)?.checked);
+  const refresh=()=>{const count=picked().length;applyBtn.disabled=!count;applyBtn.textContent=en?`Update cards (${count})`:`Kartları güncelle (${count})`;};
+  const close=()=>{window.BLLayerSystem?.closeDialog?.(modal);modal.remove();};
+  modal.addEventListener('change',event=>{if(event.target.matches('[data-learn-pick]'))refresh();});
+  modal.addEventListener('click',async event=>{
+    const action=event.target.closest('[data-learn]');
+    if(!action){if(event.target===modal)close();return;}
+    if(action.dataset.learn==='cancel'){close();return;}
+    const chosen=picked();if(!chosen.length)return;
+    applyBtn.disabled=true;let updated=0,failed=0;
+    const cards=chosen.map(item=>{
+      const details={...(item.card.details||{})};
+      KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{if(item.after.tr[i]!==item.before.tr[i])details[key]=item.after.tr[i];});
+      return {...item.card,details,summary:seg.compose(item.after.tr),summaryEn:seg.compose(item.after.en),
+        summarySegments:{tr:item.after.tr,en:item.after.en},
+        translationOverrides:item.card.translationOverrides||{tr:[false,false,false,false],en:[false,false,false,false]},
+        segmentSourceLang:item.card.segmentSourceLang==='en'?'en':'tr',summarySource:'manual',expectedRevisionId:item.card.revisionId||''};
+    });
+    for(let i=0;i<cards.length;i+=100){
+      const chunk=cards.slice(i,i+100);
+      try{const saved=await kolFabricCardsSave(chunk);updated+=Number(saved.updated)||0;}
+      catch(err){failed+=chunk.length;console.warn('Fabric card translations could not be applied:',err);}
+    }
+    fabricCardsRepaintTables();
+    if(failed){applyBtn.disabled=false;status.textContent=en?`${updated} card(s) updated; ${failed} could not be updated because they changed meanwhile. Open them to review.`:`${updated} kart güncellendi; ${failed} kart bu arada değiştiği için güncellenemedi. Açıp kontrol edin.`;return;}
+    close();
+    showToast(en?`Your translations were applied to ${updated} fabric card(s).`:`Çevirileriniz ${updated} kumaş kartına uygulandı.`);
+  });
+  refresh();
+  document.body.appendChild(modal);
+  window.BLLayerSystem?.openDialog?.(modal,{onClose:close,initialFocus:'[data-learn="apply"]'});
+}
 /* rawText: hücredeki ham PLM kumaş metni. collection=true yalnız Koleksiyon'un
    toplu "diğer kumaşlar için kart" eylemini gösterir; kart sözlüğü ortaktır. */
 function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collection=false,linkRowId=null,pickRowId=null}={}){
@@ -38161,9 +38243,23 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
   </div>`;
   const status=modal.querySelector('[data-fabric-status]');let segmentEditor=null;
   const setSource=next=>{source=next;const badge=modal.querySelector('[data-fabric-source]');if(badge){badge.textContent=kolFabricSourceLabel(next);badge.className=`kolFabricSource is-${next}`;}};
+  /* Details type/yarn/weight/composition and the summary pieces are one value:
+     the detail shows the piece in the interface language and is stored as the
+     Turkish piece (the canonical facet language). A detail with no summary piece
+     keeps its own text until either side is edited. */
+  const uiLang=en?'en':'tr',linkedDetails=new Set();
+  const segmentDetailIndex=key=>KOL_FABRIC_SEGMENT_DETAILS.indexOf(key);
+  const syncDetailsFromSegments=values=>{
+    KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{
+      if(values.tr[i]||values.en[i])linkedDetails.add(key);
+      const input=modal.querySelector(`[data-fabric-detail="${key}"]`);
+      if(linkedDetails.has(key)&&input&&input!==document.activeElement)input.value=values[uiLang][i]||'';
+    });
+  };
   const fill=card=>{
-    segmentEditor?.fill(card);
+    linkedDetails.clear();
     api.DETAIL_FIELDS.forEach(key=>{const input=modal.querySelector(`[data-fabric-detail="${key}"]`);if(input)input.value=displayDetail(key,card);});
+    segmentEditor?.fill(card);
     setSource(card.summarySource);
   };
   const close=()=>{segmentEditor?.dispose();window.BLLayerSystem?.closeDialog?.(modal,{trigger});modal.remove();};
@@ -38171,10 +38267,19 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
   modal.__fabricFill=fill;
   segmentEditor=window.BLFabricSegmentUI?.mount(modal.querySelector('[data-fabric-segments]'),{
     card:draft,sourceLanguage:en?'en':'tr',uiLanguage:en?'en':'tr',
+    memory:kolFabricTranslationMemory(),adoptLearned:draft.summarySource!=='manual',
+    onValues:syncDetailsFromSegments,
     onDirty:()=>{if(segmentEditor?.isDirty()){modal.dataset.fabricDirty='1';setSource('manual');}}
   });
   modal.__fabricEditor=segmentEditor;
-  modal.addEventListener('input',event=>{if(event.target.dataset.fabricDetail){modal.dataset.fabricDirty='1';setSource('manual');}});
+  modal.addEventListener('input',event=>{
+    const key=event.target.dataset.fabricDetail;if(!key)return;
+    modal.dataset.fabricDirty='1';setSource('manual');
+    const index=segmentDetailIndex(key);
+    if(index>=0&&segmentEditor){linkedDetails.add(key);segmentEditor.setPart(uiLang,index,event.target.value);}
+  });
+  // Leaving a linked detail shows its normalised piece ("220" → "220 gsm").
+  modal.addEventListener('focusout',event=>{if(segmentDetailIndex(event.target.dataset?.fabricDetail||'')>=0)setTimeout(()=>segmentEditor?.refresh(),0);});
   // Girilen kodun kartı zaten varsa editör o kartla dolar; kayıt hücreyi mevcut karta bağlar.
   modal.querySelector('#_kolFabricCode')?.addEventListener('input',event=>{
     const known=kolFabricCards.get(api.normalizeCode(event.target.value));
@@ -38263,6 +38368,7 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
       });
       const segmentResult=segmentEditor?.result();
       if(!segmentResult?.ok){status.textContent=segmentResult?.error||(en?'Check the summary segments first.':'Önce özet parçalarını kontrol edin.');return;}
+      KOL_FABRIC_SEGMENT_DETAILS.forEach((key,i)=>{if(linkedDetails.has(key))details[key]=segmentResult.summarySegments.tr[i]||'';});
       const card=api.normalizeCard({code:saveCode,summary:segmentResult.summary,summaryEn:segmentResult.summaryEn,details,summarySource:source,raw:saveExisting&&saveExisting.raw||(freeText?rowRaw:raw)});
       if(!card){status.textContent=en?'Enter valid fabric summary segments.':'Geçerli kumaş özeti parçalarını girin.';return;}
       card.summarySegments=segmentResult.summarySegments;
@@ -38275,6 +38381,7 @@ function openFabricCardDialog(rawText,{trigger=null,code:wantedCode='',collectio
         const sharePending=Boolean(saved?.sync?.pending);
         // Düz metin hücresi kartın PLM metnine bağlanır; tablo kart görünümüne geçer.
         if(linkRowId!=null)kolFabricLinkRowText(linkRowId,rowRaw);
+        if(card.summarySource==='manual')setTimeout(()=>void kolFabricOfferLearnedUpdates(card),0);
         showToast(sharePending?(en?'Fabric card saved locally; sharing is pending.':'Kumaş kartı yerelde kaydedildi; paylaşım bekliyor.'):(en?`Fabric card ${saveCode} saved. All connected users will see the update after sync.`:`${saveCode} kumaş kartı kaydedildi. Eşitleme sonrasında bağlı kullanıcılar güncellemeyi görecek.`));
       }catch(err){action.disabled=false;status.textContent=(en?'The card could not be saved: ':'Kart kaydedilemedi: ')+(err&&err.message||String(err));if(err?.code==='FABRIC_CARD_CONFLICT')kolFabricShowRemoteComparison(modal,err.current||null);}
     }
@@ -43109,6 +43216,7 @@ async function kolExportWithImages(rows,fileBase){
   kolSyncRulePricing({save:true});
   const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(appLang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
   if(descriptors.some(d=>d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'))await window.BLCollectionLfl?.ensure();
+  if(descriptors.some(d=>d.kind==='modelClass'))await window.BLModelClassUI?.ensure();
   const statusValidationFormula=kolEnsureExcelStatusList(wb);
   const sourceRows=(rows||[]).map(kolCollectionProjectionSource);
   const headers=[appLang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
@@ -43129,6 +43237,7 @@ async function kolExportWithImages(rows,fileBase){
         if(summaryEntry.title&&summaryEntry.title!==summaryEntry.display)cell.note=summaryEntry.title;
         return;
       }
+      if(d.kind==='modelClass'){cell.value=window.BLModelClassUI?.text(r)||'';cell.alignment={vertical:'middle',wrapText:true};return;}
       if(d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'){const mode=window.BLCollectionLfl?.modeForKey(d.k);cell.value=window.BLCollectionLfl?.text(r,mode)||'';cell.note=window.BLCollectionLfl?.model(r,mode).detail||'';cell.alignment={vertical:'middle',wrapText:true};return;}
       if(d.kind==='best'){const best=kolBestPricing(r),delta=kolBestPriceTargetDelta(r,best);if(best){cell.value=best.price;cell.numFmt='"$"#,##0.00';cell.font={bold:true,size:10,...(delta&&delta.meetsTarget?{color:{argb:'FF177A4C'}}:{})};if(delta&&delta.meetsTarget)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE4F3EB'}};cell.note=appLang==='en'?`Manufacturer: ${best.name}${delta?`\nTarget Price: $${kolFormatMoneyDisplay(String(delta.target))}\nDifference: ${delta.text}`:''}`:`Üretici: ${best.name}${delta?`\nTarget Price: $${kolFormatMoneyDisplay(String(delta.target))}\nFark: ${delta.text}`:''}`;}cell.alignment={horizontal:'right',vertical:'middle'};return;}
       if(d.kind==='confirmedName'){

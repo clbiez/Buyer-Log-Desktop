@@ -426,12 +426,42 @@ function compareFabricSources(asasOrders, plmRecords, options = {}) {
   };
 }
 
+/* ---------------- Model sınıflandırma için kumaş fasetleri ----------------
+   parseMainFabricInfo'nun çıktısı DEĞİŞMEZ (LFL, CP detayları ve ASAS ↔ PLM kıyası onu
+   olduğu gibi kullanır). Bu fonksiyon yalnız model sınıflandırmasına iki ek faset verir:
+   - brushing: BRUSHED | UNBRUSHED | '' (şardon iki ürünü ayırır; "Unbrushed" içindeki
+     "BRUSHED" yanlış eşleşmesin diye önce şardonsuz aranır).
+   - type: kanonik kumaş tipi; ayrıştırıcının bulamadığı "Three Thread Unbrushed",
+     "Kaşkorse 2x2" gibi parçalarda şardon sözcükleri ve ribana ölçüsü atılıp sözlükte aranır. */
+const BRUSHING_RX = Object.freeze({
+  UNBRUSHED: /(^|[^A-Z])(UNBRUSHED|NON[\s-]+BRUSHED|SARDONSUZ|UNRAISED)(?![A-Z])/,
+  BRUSHED: /(^|[^A-Z])(BRUSHED|SARDONLU|RAISED|TACHED)(?![A-Z])/,
+});
+const BRUSHING_WORDS_RX = /(^|\s)(UNBRUSHED|NON BRUSHED|SARDONSUZ|UNRAISED|BRUSHED|SARDONLU|RAISED|TACHED)(?=\s|$)/g;
+const RIB_SPEC_RX = /(^|\s)\d\s*X\s*\d(?=\s|$)/g;
+function classificationFacets(input) {
+  const parsed = input && typeof input === 'object' ? input : parseMainFabricInfo(input);
+  const folded = fold(parsed.raw);
+  const brushing = BRUSHING_RX.UNBRUSHED.test(folded) ? 'UNBRUSHED' : BRUSHING_RX.BRUSHED.test(folded) ? 'BRUSHED' : '';
+  let type = parsed.kumasTipi && parsed.kumasTipi.canonical || '';
+  if (!type) {
+    const candidates = [parsed.kumasTipi && parsed.kumasTipi.value, ...(parsed.unknownTokens || [])].filter(Boolean);
+    for (const candidate of candidates) {
+      const key = words(candidate).replace(BRUSHING_WORDS_RX, ' ').replace(RIB_SPEC_RX, ' ').replace(/\s+/g, ' ').trim();
+      type = key ? canonicalOf(FABRIC_TYPE_ALIASES, key) : '';
+      if (type) break;
+    }
+  }
+  return { type, brushing };
+}
+
 module.exports = {
   CONFIDENCE,
   COMPARISON,
   FIELDS,
   NOT_IN_PLM_FIELDS,
   parseMainFabricInfo,
+  classificationFacets,
   compositionKey,
   yarnKey,
   compareField,
