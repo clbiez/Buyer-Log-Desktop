@@ -1,14 +1,44 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat",
+    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir.",
+    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "collection-model-class-run",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: görseller LCW AI’a ulaşır, ▶ ile şimdi sınıflandır",
+        "en": "Model Class: images reach LCW AI, classify now with ▶"
+      },
+      "body": {
+        "tr": "Model görselleri LCW AI’a ulaşmadığı için sınıflandırma sonuç üretmiyordu: bir istekte gönderilen iki pafta farklı LCW AI oturumlarına düştüğünden yok sayılıyordu. Artık her istekte tek pafta (9 model) gider. Sınıflandırma, LCW AI daha önce kullanılmamış olsa bile pencere açmadan bağlanıp kendiliğinden başlar; bağlanamazsa 10 dakika sonra yeniden dener. Sütun başlığındaki ▶ ile istenildiği an başlatılır (gerekirse LCW AI giriş akışı açılır) ve ilerleme başlıkta görünür (ör. 120/1500; durursa “!” ve nedeni ipucunda). Kontrol kodu okunmadan hiçbir sonuç kaydedilmez.",
+        "en": "Classification produced no results because model images did not reach LCW AI: two sheets sent in one request landed in different LCW AI sessions and were ignored. Each request now sends one sheet (9 models). Classification connects without opening a window and starts on its own even if LCW AI has not been used yet; if it cannot connect it retries after 10 minutes. ▶ in the column header starts it on demand (opening the LCW AI sign-in flow if needed) and progress shows in the header (e.g. 120/1500; “!” with the reason in the tooltip if it stops). No result is saved unless the check code is read."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-run.png",
+        "alt": {
+          "tr": "Model Sınıfı başlığında ▶ düğmesi ve sınıflandırma ilerlemesi (demo veri)",
+          "en": "Run button and classification progress in the Model Class header (demo data)"
+        },
+        "caption": {
+          "tr": "Başlıkta ilerleme (0/8) ve ▶; çalışma sürerken ▶ soluk görünür (demo veri).",
+          "en": "Progress (0/8) and ▶ in the header; ▶ is dimmed while a run is in progress (demo data)."
+        }
+      }
+    }
+  ]
 }
