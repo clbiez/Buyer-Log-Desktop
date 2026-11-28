@@ -15572,7 +15572,7 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
   /* Ürün sahibi kararı: modül kapsayıcıları, KPI kartları ve boş durumlar da çerçevelidir. */
   .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.pdHistoryDetail,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi),
 html[data-ui-system="manifest"] .ovHome > [data-overview-widget],
@@ -16045,6 +16045,11 @@ html[data-ui-system="manifest"] .trFocusCenter>.trCenterHeader .cpaBtn{font-size
 /* Unified license workspace: shared surfaces, typography and data layer. */
 html[data-ui-system="manifest"] .lcQuick,html[data-ui-system="manifest"] .lcCreate{background:var(--ui-surface-soft) !important}
 html[data-ui-system="manifest"] .lcQuick small{font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important}
+html[data-ui-system="manifest"] .lcFloatingFob{z-index:var(--ui-z-popover);background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-overlay);font:var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] .lcFloatingHead{background:var(--ui-surface-soft)}
+html[data-ui-system="manifest"] .lcFloatingHead h2{font:600 var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] .lcFloatingPrices input{font:600 var(--ui-font-sm) var(--ui-font-mono)}
+html[data-ui-system="manifest"] .lcFloatingBody small{color:var(--ui-text-secondary);font-size:var(--ui-font-xs)}
 html[data-ui-system="manifest"] .lcContractFilters{z-index:var(--ui-z-data);background:var(--ui-surface) !important}
 html[data-ui-system="manifest"] .lcContractIdentity>span{color:var(--ui-text-muted) !important}
 .orderAtlasPreview{border:none;background:var(--ui-surface)}

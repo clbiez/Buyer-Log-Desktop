@@ -167,7 +167,7 @@ test('list module: inline edits, selection export, map button and Buyer Log cont
   assert.match(ui,/body\.rules=rules/);
   assert.match(map,/window\.BLLicenseMapEditor=\{open/);
   assert.match(map,/BLLicenseAtlasEngine\.normalize\(atlas\)/);
-  assert.match(perf,/licensecards:\['license-cards-engine\.js\?rev=4','license-atlas-engine\.js\?rev=2','license-supplier-atlas\.js\?rev=3','license-map-editor\.js\?rev=1','license-cards\.js\?rev=7'\]/);
+  assert.match(perf,/licensecards:\['license-cards-engine\.js\?rev=4','license-atlas-engine\.js\?rev=2','license-supplier-atlas\.js\?rev=3','license-map-editor\.js\?rev=1','license-cards\.js\?rev=8'\]/);
   assert.doesNotMatch(perf,/license-atlas-shell/,'the legacy iframe atlas is no longer loaded');
   assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
   const common=require('./helpers/manifest-css')(); for(const selector of ['.lcwaiSeg>button.active','.dmViewToggle>button.active','.lcSeg>button.active']) assert.ok(common.includes(selector),selector);

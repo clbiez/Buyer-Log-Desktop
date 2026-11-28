@@ -148,7 +148,8 @@
     // v7.0.229 — Üreticiler sayfası: saf motor ve ortak rehber görünümden ÖNCE.
     // email-groups.js deferredUi ile AYNI adla listelenir; loadScript tek kez yükler.
     manufacturers:['manufacturer-cards-engine.js?rev=1','email-groups.js?rev=2','manufacturers.js?rev=1'],
-    licensecards:['license-cards-engine.js?rev=4','license-atlas-engine.js?rev=2','license-supplier-atlas.js?rev=3','license-map-editor.js?rev=1','license-cards.js?rev=7'],
+    licensecards:['license-cards-engine.js?rev=4','license-atlas-engine.js?rev=2','license-supplier-atlas.js?rev=3','license-map-editor.js?rev=1','license-cards.js?rev=8'],
+    licenseFob:['license-cards-engine.js?rev=4','license-cards.js?rev=8'],
     orderLicenseAtlas:['license-atlas-engine.js?rev=2','license-supplier-atlas.js?rev=3','order-license-atlas-engine.js?rev=1','order-license-atlas.js?rev=1'],
     collectionTools:['collection-spreadsheet-engine.js?rev=2','collection-spreadsheet.js?rev=12','pricing-workspace-engine.js?rev=2','quotations.js?rev=6','pricing-desk-engine.js?rev=2','pricing-desk.js?rev=2','collection-analytics-engine.js','price-supplier-insights-engine.js','price-supplier-analysis.js'],
     // v9.46 — Backlog teslimat riski analizi. Sıra önemli: iki saf motor
@@ -203,7 +204,7 @@
     /* v7.81 — Veri Yönetimi ekranı açılış kritik yolunda DEĞİLDİR: günlük
        kullanımda hiç açılmayan bir kurulum ekranıdır. Sekmeye ilk geçişte
        yüklenir (§11). */
-    dataManagement:['data-management-picker.js?rev=2','data-management-filter.js?rev=3','data-management-source.js?rev=2','data-management-mapping.js?rev=1','data-management-cpcolumns.js?rev=1','data-management-matchrule.js?rev=1','data-management-query.js?rev=1','data-management-connection.js?rev=1','data-cleanup.js?rev=2','data-management.js?rev=14'],
+    dataManagement:['data-management-picker.js?rev=2','data-management-filter.js?rev=3','data-management-source.js?rev=2','data-management-mapping.js?rev=1','data-management-cpcolumns.js?rev=1','data-management-matchrule.js?rev=1','data-management-query.js?rev=1','data-management-connection.js?rev=1','data-cleanup.js?rev=2','data-management.js?rev=15'],
   };
   // Yüklenmesi TAMAMLANMIŞ özellikler: çağıran "ilk kez mi yüklendi" ayrımını
   // yapabilsin (ör. sekmeye her girişte tabloyu yeniden çizmemek için).
@@ -212,7 +213,7 @@
   // Inert anchors retain the original cascade position, including shared overrides.
   const featureStyles={
     openCosting:['open-costing.css'],automations:['automations-fields.css'],lfl:['lfl.css'],
-    manufacturers:['manufacturers.css','backlog-plan-actual.css'],licensecards:['license-cards.css'],orderLicenseAtlas:['license-cards.css'],
+    manufacturers:['manufacturers.css','backlog-plan-actual.css'],licensecards:['license-cards.css'],licenseFob:['license-cards.css'],orderLicenseAtlas:['license-cards.css'],
     collectionTools:['collection-analytics.css','price-supplier-analysis.css','pricing-workspace.css','pricing-desk.css','collection-spreadsheet.css'],
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
