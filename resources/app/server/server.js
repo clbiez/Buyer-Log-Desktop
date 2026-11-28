@@ -1580,6 +1580,14 @@ async function publishMasterCheckpoint(actorId = '', { note = '', restoredSnapsh
    gizli alanlar) mergeCheckpointRecord ile korunur. Hangi yayımın uygulandığı
    bootstrap işaretinden AYRI tutulur: bootstrap işareti uygulamadan da ilerler. */
 const MODERATOR_MASTER_STATE_FILE = path.join(LOCAL_DATA_ROOT, 'moderator-master-state.json');
+/* Yayım bildirimi/geçmişi için okuma anı özeti: görünen ad + TR/EN alan etiketi.
+   İmzalı arşiv metadatası değişmez (bkz. lib/master-release-summary.js). */
+function describeMasterRelease(release) {
+  return require('./lib/master-release-summary').describeRelease(release || null, id => {
+    const profile = id ? userAccess.profileById(id) : null;
+    return profile && profile.displayName || '';
+  });
+}
 function readModeratorMasterState() {
   try { const value = JSON.parse(fs.readFileSync(MODERATOR_MASTER_STATE_FILE, 'utf8')); return value && typeof value === 'object' ? value : {}; }
   catch (_) { return {}; }
@@ -2482,7 +2490,7 @@ app.get('/api/shared-hub/master-releases', userAccess.requireModerator, async (_
     if (!settings.sharedSyncRoot) return res.json({ ok:true, releases:[] });
     const checked = await sharedHub.validate(settings.sharedSyncRoot);
     const releases = await syncNetworkTimeout(() => masterReleases.listReleases(checked.root), 15000, 'Kural sürüm geçmişi');
-    res.set('Cache-Control','no-store').json({ ok:true, releases, hubId:checked.manifest.hubId });
+    res.set('Cache-Control','no-store').json({ ok:true, releases:releases.map(describeMasterRelease), hubId:checked.manifest.hubId });
   } catch (err) { res.status(err.statusCode || 503).json({ error:err.message, errorEn:'The rule release history could not be read.', code:err.code || 'MASTER_RELEASE_LIST_FAILED' }); }
 });
 app.post('/api/shared-hub/master-releases/restore', userAccess.requireModerator, express.json({ limit:'8kb' }), async (req, res) => {
@@ -10003,7 +10011,7 @@ async function currentSyncStatus() {
   try { status.localSnapshotDate = (await fs.promises.stat(localDb.getFile())).mtime.toISOString(); }
   catch (_) { status.localSnapshotDate = null; }
   const master = readModeratorMasterState();
-  return { ...status, localDbPath:localDb.getFile(), sharedSyncRoot:status.sharedSyncRoot || '', masterRelease:master.release || null, masterHubId:master.hubId || '', transport:syncTransportAssessment };
+  return { ...status, localDbPath:localDb.getFile(), sharedSyncRoot:status.sharedSyncRoot || '', masterRelease:describeMasterRelease(master.release), masterHubId:master.hubId || '', transport:syncTransportAssessment };
 }
 /* OneDrive yardımcı işlemleri yalnız bu bilgisayardaki oturumdan çağrılır:
    uzak bir tarayıcı istemcisi sunucu makinesinin OneDrive'ını yönetemez. */

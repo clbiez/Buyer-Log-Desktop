@@ -224,7 +224,7 @@ test('returning country choices to the saved state clears the redundant draft wi
  const app=fs.readFileSync(path.join(__dirname,'../public/app-main.js'),'utf8');
  const save=app.slice(app.indexOf('async function kolSaveWorkspaceNow'),app.indexOf('function kolQueueWorkspaceSave'));
  const cleared=[];
- const context={clearTimeout(){},kolWorkspaceSaveTimer:null,kolWorkspaceCanEdit:true,kolWorkspaceSaving:false,kolWorkspaceOwnerId:'buyer-a',kolWorkspacePending:true,kolWorkspaceRevision:3,
+ const context={clearTimeout(){},kolWorkspaceSaveTimer:null,kolWorkspaceMode:'single',kolWorkspaceCanEdit:true,kolWorkspaceSaving:false,kolWorkspaceOwnerId:'buyer-a',kolWorkspacePending:true,kolWorkspaceRevision:3,
   kolCollectChanges:()=>({empty:true}),kolClearPendingWorkspace:owner=>cleared.push(owner)};
  vm.createContext(context);vm.runInContext(save,context);
  const result=await context.kolSaveWorkspaceNow();

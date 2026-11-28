@@ -140,7 +140,11 @@ test('v6.52 syncModelFields dışa açık ve commitKolEditor içinde çağrılı
   const rowAssignAt = body.indexOf('row=kolWriteGroupedStorageValue(row,k,val);');
   const syncAt = body.indexOf('window.BL_QUOTATIONS?.syncModelFields');
   assert.ok(rowAssignAt >= 0 && syncAt > rowAssignAt, 'senkron çağrısı kanonik cell write TAMAMLANDIKTAN SONRA yapılmalı');
-  assert.match(body, /window\.BL_QUOTATIONS\.syncModelFields\(id,k,val\)/);
+  // Çoklu görünümde satır kimliği sentetiktir: senkron, fiyat talebinin tuttuğu gerçek
+  // satır kimliğiyle yapılır (tek görünümde aynı id; başka sahibin satırında yapılmaz).
+  assert.match(body, /const quoteId=kolQuotationRowId\(row\);if\(Number\.isFinite\(quoteId\)\)window\.BL_QUOTATIONS\.syncModelFields\(quoteId,k,val\)/);
+  const quoteIdFn = bodyOf(APP, 'kolQuotationRowId');
+  assert.match(quoteIdFn, /if\(kolWorkspaceMode!=='multi'\)return row\?Number\(row\.id\):NaN;/, 'single view keeps syncing with the row id');
 });
 
 test('v6.52 alan haritası recordRequest ile tutarlı (iki yol ayrışmamış)', () => {
