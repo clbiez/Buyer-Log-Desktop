@@ -1,14 +1,44 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi",
+    "en": "Moderator rules: who changed what in an update"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır.",
+    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "moderator-rule-release-details",
+      "type": "improvement",
+      "module": {
+        "tr": "Senkron · Moderatör kuralları",
+        "en": "Sync · Moderator rules"
+      },
+      "title": {
+        "tr": "Kural güncellemesinde kim, neyi değiştirdi",
+        "en": "Who changed what in a rule update"
+      },
+      "body": {
+        "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır.",
+        "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "moderator-rule-release-details.png",
+        "alt": {
+          "tr": "Kural güncellemesi bildirimi: yayımlayan, zaman, değişen alan ve not — gerçek Buyer Log, demo veri",
+          "en": "Rule update notification with publisher, time, changed area and note — real Buyer Log, demo data"
+        },
+        "caption": {
+          "tr": "Kural güncellemesinde kim, neyi değiştirdi",
+          "en": "Who changed what in a rule update"
+        }
+      }
+    }
+  ]
 }
