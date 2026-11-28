@@ -244,3 +244,31 @@ body[data-active-tab="licensecards"] main{height:calc(100dvh - var(--ui-topbar-h
 .lcContractIdentity{display:flex;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) 0}
 .lcContractIdentity b{min-width:140px}
 .lcHead[hidden]{display:none}
+
+
+/* Non-modal calculator stays above the workspace and below modal dialogs. */
+.lcFloatingFob{
+  position:fixed;inset:auto var(--ui-space-4) var(--ui-space-4) auto;
+  box-sizing:border-box;width:min(384px,calc(100vw - 16px));
+  max-height:calc(100vh - 16px);display:flex;flex-direction:column;
+}
+.lcFloatingFob.isMinimized{width:min(304px,calc(100vw - 16px))}
+.lcFloatingHead{
+  display:flex;align-items:center;gap:var(--ui-space-1);padding:var(--ui-space-1) var(--ui-space-2);
+}
+.lcFloatingHead h2{
+  flex:1;min-width:0;margin:0;padding:var(--ui-space-2);
+  cursor:grab;touch-action:none;user-select:none;
+}
+.lcFloatingHead h2:active{cursor:grabbing}
+.lcFloatingHead .lcIconBtn{flex:none;width:var(--ui-control-height);height:var(--ui-control-height)}
+.lcFloatingBody{overflow:auto;padding:var(--ui-space-3)}
+.lcFloatingBody .lcSelect,.lcFloatingPrices input{width:100%;min-width:0;max-width:none;box-sizing:border-box}
+.lcFloatingPrices{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2);
+  margin-top:var(--ui-space-3);
+}
+.lcFloatingPrices input{
+  height:var(--ui-control-height);padding:0 var(--ui-space-2);
+}
+.lcFloatingActions{display:flex;justify-content:space-between;align-items:center;gap:var(--ui-space-2);margin-top:var(--ui-space-2)}

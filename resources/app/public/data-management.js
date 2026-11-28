@@ -761,6 +761,11 @@
           hint: { tr: 'OPD tarih aralığı, sezon, üretim ülkesi, Licensor ve License bazlı royalty ve hologram hesapları.',
             en: 'Royalty and hologram calculations by OPD date range, season, production country, Licensor and License.' },
           run: () => openSuppFobRulesModal() },
+        { id: 'licenseFob', icon: 'i-calculator',
+          label: { tr: 'FOB / Supp. FOB hesaplayıcı', en: 'FOB / Supp. FOB calculator' },
+          hint: { tr: 'Lisans sözleşmesiyle Supp. FOB ve TR / YD Final FOB arasında hesaplama yapın.',
+            en: 'Convert between Supp. FOB and TR / overseas Final FOB using a license contract.' },
+          run: () => openLicenseFobCalculator(root?.querySelector('[data-tool="licenseFob"]')) },
 
       ],
     },

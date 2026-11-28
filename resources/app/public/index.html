@@ -268,7 +268,7 @@
 <script src="file-parser-policy.js?v=__BL_ASSET_VERSION__"></script>
 <script src="file-parser.js?v=__BL_ASSET_VERSION__"></script>
 <script type="application/json" id="blAssetHashes">__BL_ASSET_HASH_MAP__</script>
-<script src="perf-runtime.js?v=__BL_ASSET_VERSION__&rev=20261117-strict-detail-images"></script>
+<script src="perf-runtime.js?v=__BL_ASSET_VERSION__&rev=20261128-floating-fob"></script>
 <script src="startup-module-preparation.js?v=__BL_ASSET_VERSION__"></script>
 <script src="release-notes.js?v=__BL_ASSET_VERSION__&rev=4"></script>
 <script>window.BLPerf?.mark?.('PRE_FRONTEND_STEP_LOCAL_CONTEXT_START');</script>
@@ -375,7 +375,7 @@
 <template data-bl-style="collection-analytics.css" data-href="collection-analytics.css?v=__BL_ASSET_VERSION__&rev=7144"></template>
 <template data-bl-style="price-supplier-analysis.css" data-href="price-supplier-analysis.css?v=__BL_ASSET_VERSION__&rev=1"></template>
 <template data-bl-style="manufacturers.css" data-href="manufacturers.css?v=__BL_ASSET_VERSION__&rev=1"></template>
-<template data-bl-style="license-cards.css" data-href="license-cards.css?v=__BL_ASSET_VERSION__&rev=5"></template>
+<template data-bl-style="license-cards.css" data-href="license-cards.css?v=__BL_ASSET_VERSION__&rev=6"></template>
 <template data-bl-style="pricing-workspace.css" data-href="pricing-workspace.css?v=__BL_ASSET_VERSION__&rev=5"></template>
 <template data-bl-style="pricing-desk.css" data-href="pricing-desk.css?v=__BL_ASSET_VERSION__&rev=2"></template>
 <template data-bl-style="data-maintenance.css" data-href="data-maintenance.css?v=__BL_ASSET_VERSION__&rev=3"></template>
@@ -403,7 +403,7 @@
 <template data-bl-style="presentation-studio.css" data-href="presentation-studio.css?v=__BL_ASSET_VERSION__&rev=1"></template>
 <template data-bl-style="backlog-presentation.css" data-href="backlog-presentation.css?v=__BL_ASSET_VERSION__&rev=2"></template>
 <link rel="stylesheet" href="table-view-drawers.css?v=__BL_ASSET_VERSION__&rev=2">
-<link rel="stylesheet" href="ui-components.css?v=__BL_ASSET_VERSION__&rev=20261125-presentation-studio">
+<link rel="stylesheet" href="ui-components.css?v=__BL_ASSET_VERSION__&rev=20261128-floating-fob">
 <link rel="stylesheet" href="ui-motion.css?v=__BL_ASSET_VERSION__&rev=20261117-flow-selection">
 <link rel="stylesheet" href="thinking-orbs.css?v=__BL_ASSET_VERSION__&rev=1">
 <link id="blBootGuardStyle" rel="stylesheet" href="ui-startup.css?v=__BL_ASSET_VERSION__">
@@ -1126,6 +1126,7 @@
               <button type="button" class="tbtn" data-output-studio="cp"><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Sunum Oluştur" data-i18n-en="Create Presentation">Sunum Oluştur</span></button>
               <button type="button" class="tbtn" id="cpEndeksmatikBtn" title="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-tr="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-en="Calculate Endeksmatik one year before or after the selected order" disabled><svg class="ic"><use href="#i-calculator"/></svg><span>Endeksmatik</span></button>
               <button type="button" class="navActionBtn" id="cpLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+              <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
             </div>
           </div>
           <div class="toolbarMoreWrap" id="cpMoreWrap" data-tb-priority="pinned" data-tb-overflow="never">
@@ -1194,6 +1195,7 @@
               <button type="button" class="tbtn" data-order-license-atlas="orders" disabled><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Lisans Atlası Oluştur" data-i18n-en="Create License Atlas">Lisans Atlası Oluştur</span></button>
               <button type="button" class="tbtn" data-output-studio="orders"><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Sunum Oluştur" data-i18n-en="Create Presentation">Sunum Oluştur</span></button>
               <button type="button" class="navActionBtn" id="ordersLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+              <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
               <button class="tbtn" id="ordersEndeksmatikBtn" title="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-tr="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-en="Calculate Endeksmatik one year before or after the selected order" disabled><svg class="ic"><use href="#i-calculator"/></svg><span>Endeksmatik</span></button>
             </div>
           </div>
@@ -1311,6 +1313,7 @@
             <hr class="toolbarMoreDivider" role="separator">
             <button type="button" class="tbtn" id="kolManageStatusesBtn" title="Collection statuslarını ve renklerini yönet" data-i18n-title-tr="Collection statuslarını ve renklerini yönet" data-i18n-title-en="Manage Collection statuses and colors"><svg class="ic"><use href="#i-settings"/></svg><span data-i18n-tr="Statusları Yönet" data-i18n-en="Manage Statuses">Statusları Yönet</span></button>
             <button type="button" class="navActionBtn" id="kolLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+            <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
             <button class="tbtn" id="kolModelFilesBtn" title="Model dosyalarını yönet" data-i18n-title-tr="Model dosyalarını yönet" data-i18n-title-en="Manage model files"><svg class="ic"><use href="#i-folder"/></svg> <span data-i18n-tr="Dosyalar" data-i18n-en="TPs">Dosyalar</span></button>
             <button class="tbtn" id="kolPricingExcelColsBtn" title="Fiyatlama e-postasına eklenecek Excel sütunlarını seç"><svg class="ic"><use href="#i-columns-3"/></svg> Pricing Excel Columns</button>
             <button type="button" class="tbtn" id="kolEndeksmatikSetsBtn" title="Yüklenen Endeksmatik ülke/bölge setlerini yönet ve varsayılanı seç" data-i18n-title-tr="Yüklenen Endeksmatik ülke/bölge setlerini yönet ve varsayılanı seç" data-i18n-title-en="Manage uploaded Endeksmatik country/region sets and choose the default"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Endeksmatik Setleri" data-i18n-en="Endeksmatik Sets">Endeksmatik Setleri</span></button>
@@ -1783,7 +1786,7 @@
   // switchTab still checks the authenticated access profile after bootstrap.
 })();
 </script>
-<script src="app-main.js?v=__BL_ASSET_VERSION__&rev=20261121-model-swatch"></script>
+<script src="app-main.js?v=__BL_ASSET_VERSION__&rev=20261128-floating-fob"></script>
 <script src="table-view-drawers.js?v=__BL_ASSET_VERSION__&rev=2"></script>
 <script src="collection-artwork-detail.js?v=__BL_ASSET_VERSION__&rev=2"></script>
 <script src="checklist-answer-merge-engine.js?v=__BL_ASSET_VERSION__"></script>
