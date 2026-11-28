@@ -12,6 +12,39 @@
   },
   "changes": [
     {
+      "id": "mb-ex-factory-calculator",
+      "type": "feature",
+      "module": {
+        "tr": "Araçlar",
+        "en": "Tools"
+      },
+      "title": {
+        "tr": "MB ayından en geç Ex-Factory tarihini hesaplayın",
+        "en": "Calculate the latest Ex-Factory date from an MB month"
+      },
+      "path": {
+        "tr": "CP Tracker, Siparişler, Koleksiyon veya Veri Yönetimi → Araçlar → MB Termin Hesaplayıcı",
+        "en": "CP Tracker, Orders, Collection or Data Management → Tools → MB Date Calculator"
+      },
+      "body": {
+        "tr": "MB ayı veya tarihi girin, nakliye tipini ve sezonu seçin. Hesaplayıcı, ülke bazlı en geç Ex-Factory tarihlerini ve eşleşen yol sürelerini gösterir. Ay seçiminde Merch Calendar ayının son günü esas alınır. Retail hedefi MB’den 14 gün öncedir. Bir sonuç tarihine tıklayıp Ex-Factory denemesine alabilir ya da başka bir tarih girebilirsiniz. Kalan Ex→Retail gün sayısı anında güncellenir. Pencereyi başlığından taşıyıp küçültebilir, diğer ekranlarda çalışırken açık tutabilirsiniz.",
+        "en": "Enter an MB month or date and select the shipping type and season. The calculator shows the latest Ex-Factory dates and matching transit times by country. Month selection uses the last day of the Merch Calendar month. The Retail target is 14 days before MB. Select a result date to use it as a trial Ex-Factory date or enter another date. The available Ex→Retail days update immediately. Drag the window by its header, minimize it, or leave it open while working on another page."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "mb-ex-factory-calculator.png",
+        "alt": {
+          "tr": "CP Tracker üzerinde açık MB Termin Hesaplayıcı, ülke bazlı tarihler, yol süreleri ve kalan Ex→Retail günleri",
+          "en": "MB Date Calculator open above CP Tracker with dates and transit times by country and available Ex→Retail days"
+        },
+        "caption": {
+          "tr": "Mart 2027 MB ayı ve deneme Ex-Factory tarihiyle hesaplanan demo sonuçları.",
+          "en": "Demo results for the March 2027 MB month and trial Ex-Factory date."
+        }
+      }
+    },
+    {
       "id": "floating-license-fob-calculator",
       "type": "feature",
       "module": {

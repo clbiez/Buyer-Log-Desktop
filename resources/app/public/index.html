@@ -380,6 +380,7 @@
 <template data-bl-style="pricing-desk.css" data-href="pricing-desk.css?v=__BL_ASSET_VERSION__&rev=2"></template>
 <template data-bl-style="data-maintenance.css" data-href="data-maintenance.css?v=__BL_ASSET_VERSION__&rev=3"></template>
 <template data-bl-style="data-management.css" data-href="data-management.css?v=__BL_ASSET_VERSION__&rev=2"></template>
+<template data-bl-style="mb-ex-factory-calculator.css" data-href="mb-ex-factory-calculator.css?v=__BL_ASSET_VERSION__"></template>
 <link rel="stylesheet" href="dual-week-datepicker.css?v=__BL_ASSET_VERSION__&rev=1">
 <template data-bl-style="backlog-delivery-analysis.css" data-href="backlog-delivery-analysis.css?v=__BL_ASSET_VERSION__&rev=20260926-1"></template>
 <template data-bl-style="backlog-plan-actual.css" data-href="backlog-plan-actual.css?v=__BL_ASSET_VERSION__&rev=2"></template>
@@ -1120,6 +1121,7 @@
           <div class="toolbarMoreWrap" id="cpToolsWrap" data-tb-priority="utility" data-tb-overflow="never">
             <button type="button" class="tbtn" id="cpToolsBtn" title="Seçili satırlar için işlemler" data-i18n-title-tr="Seçili satırlar için işlemler" data-i18n-title-en="Actions for selected rows" aria-haspopup="true" aria-expanded="false" data-tb-compact="icon"><svg class="ic"><use href="#i-bl-tools"/></svg> <span data-i18n-tr="Araçlar" data-i18n-en="Tools">Araçlar</span></button>
             <div class="toolbarMoreMenu" id="cpToolsMenu" hidden>
+              <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="MB Termin Hesaplayıcı" data-i18n-en="MB Date Calculator">MB Termin Hesaplayıcı</span></button>
               <button type="button" class="tbtn" data-order-license-atlas="cp" disabled><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Lisans Atlası Oluştur" data-i18n-en="Create License Atlas">Lisans Atlası Oluştur</span></button>
               <button type="button" class="tbtn" id="cpBomControlBtn" title="Kırılıma göre modellerin BOM kalemlerini karşılaştır; ortak kalemden sapan modelleri göster" data-i18n-title-tr="Kırılıma göre modellerin BOM kalemlerini karşılaştır; ortak kalemden sapan modelleri göster" data-i18n-title-en="Compare models' BOM items by breakdown and show models that deviate from common items"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="BOM Kontrol" data-i18n-en="BOM Check">BOM Kontrol</span></button>
               <button type="button" class="tbtn" id="cpDocumentReviewBtn"><svg class="ic"><use href="#i-file-import"/></svg><span data-i18n-tr="Belge Operasyon Merkezi" data-i18n-en="Document Operations Center">Belge Operasyon Merkezi</span></button>
@@ -1192,6 +1194,7 @@
           <div class="toolbarMoreWrap" id="ordersToolsWrap" data-tb-priority="utility" data-tb-overflow="never">
             <button type="button" class="tbtn" id="ordersToolsBtn" title="Seçili satırlar için işlemler" data-i18n-title-tr="Seçili satırlar için işlemler" data-i18n-title-en="Actions for selected rows" aria-haspopup="true" aria-expanded="false" data-tb-compact="icon"><svg class="ic"><use href="#i-bl-tools"/></svg> <span data-i18n-tr="Araçlar" data-i18n-en="Tools">Araçlar</span></button>
             <div class="toolbarMoreMenu" id="ordersToolsMenu" hidden>
+              <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="MB Termin Hesaplayıcı" data-i18n-en="MB Date Calculator">MB Termin Hesaplayıcı</span></button>
               <button type="button" class="tbtn" data-order-license-atlas="orders" disabled><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Lisans Atlası Oluştur" data-i18n-en="Create License Atlas">Lisans Atlası Oluştur</span></button>
               <button type="button" class="tbtn" data-output-studio="orders"><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Sunum Oluştur" data-i18n-en="Create Presentation">Sunum Oluştur</span></button>
               <button type="button" class="navActionBtn" id="ordersLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
@@ -1306,6 +1309,7 @@
           <div class="toolbarMoreWrap" id="kolToolsWrap" data-tb-priority="utility" data-tb-overflow="never">
           <button type="button" class="tbtn" id="kolToolsBtn" title="Koleksiyon araçları" data-i18n-title-tr="Koleksiyon araçları" data-i18n-title-en="Collection tools" aria-haspopup="true" aria-expanded="false" data-tb-compact="icon"><svg class="ic"><use href="#i-bl-tools"/></svg> <span data-i18n-tr="Araçlar" data-i18n-en="Tools">Araçlar</span></button>
           <div class="toolbarMoreMenu" id="kolToolsMenu" hidden>
+              <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="MB Termin Hesaplayıcı" data-i18n-en="MB Date Calculator">MB Termin Hesaplayıcı</span></button>
               <button type="button" class="tbtn" data-output-studio="koleksiyon"><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Sunum Oluştur" data-i18n-en="Create Presentation">Sunum Oluştur</span></button>
             <button class="tbtn" id="kolSendPricingBtn" title="Seçili modelleri fiyatlamaya gönder" data-i18n-title-tr="Seçili modelleri fiyatlamaya gönder" data-i18n-title-en="Send selected models to pricing" disabled><svg class="ic"><use href="#i-mail-send"/></svg><span data-i18n-tr="Fiyatlamaya Gönder" data-i18n-en="Send to Pricing">Fiyatlamaya Gönder</span></button>
             <button class="tbtn" id="kolSendShippingBtn" title="Seçili modelleri Nakliye Kıyaslama'ya gönder" data-i18n-title-tr="Seçili modelleri Nakliye Kıyaslama'ya gönder" data-i18n-title-en="Send selected models to Shipping Comparison" disabled><svg class="ic"><use href="#i-ship"/></svg><span data-i18n-tr="Nakliye Kıyaslamaya Gönder" data-i18n-en="Send to Shipping Comparison">Nakliye Kıyaslamaya Gönder</span></button>

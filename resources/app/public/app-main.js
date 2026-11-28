@@ -875,7 +875,7 @@ window.addEventListener('bl:merch-calendar-change',()=>{ if(_dateCalendarPopup) 
 window.addEventListener('scroll',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); },true);
 
 function enhanceDateInput(native){
-  if(!native || native.dataset.dateEnhanced==='1' || native.type!=='date') return;
+  if(!native || native.dataset.dateEnhanced==='1' || native.hasAttribute('data-date-native') || native.type!=='date') return;
   native.dataset.dateEnhanced='1';
   const wrap=document.createElement('span');
   wrap.className='dateFieldWrap';
@@ -16093,6 +16093,39 @@ async function modelConnLoad(){
 // Bağlantı listesini açılışta yükle.
 void modelConnLoad().catch(()=>{});
 
+function mbExFactoryContext(){
+  const rules=state.overrides.transitRules;
+  const countries=new Set(),seasons=new Set();
+  for(const rule of rules){
+    for(const country of rule.countries) countries.add(country);
+    for(const season of rule.seasons) seasons.add(season);
+  }
+  const {value}=window.BLCanonicalFields;
+  for(const [module,rows] of [['cp',state.cp?.rows],['orders',state.orders?.rows],['collection',kolRows]]){
+    for(const row of rows||[]){
+      const country=value(row,module,'country'),season=value(row,module,'season');
+      if(country) countries.add(country);
+      if(season) seasons.add(season);
+    }
+  }
+  return {
+    rules,
+    deliveryTypes:normalizeTransitList(rules.map(rule=>rule.delType),BLBusinessRules.transitDelTypeKey),
+    countries:normalizeTransitList([...countries],transitCountryKey),
+    seasons:normalizeTransitList([...seasons]).sort(BLBusinessRules.compareChronologicalValues),
+  };
+}
+async function openMbExFactoryCalculator(opener){
+  try{
+    await window.BLPerf.ensureFeature('mbExFactoryCalculator');
+    window.BLMBExFactoryCalculator.open({
+      readContext:mbExFactoryContext, deliveryTypes:DELTYPE_OPTS, deliveryLabel:transitDelTypeDisplay, opener,
+    });
+  }catch(error){
+    showToast(appLang==='en'?'The MB date calculator could not be opened.':'MB termin hesaplayıcı açılamadı.');
+    console.warn('MB date calculator:',error);
+  }
+}
 function transitRuleDateLabel(rule){return `${rule&&rule.exfStart?fmtDate(rule.exfStart):'−∞'} – ${rule&&rule.exfEnd?fmtDate(rule.exfEnd):'+∞'}`;}
 function transitRuleMatchCount(rule){
   return ((state.cp&&state.cp.rows)||[]).filter(row=>isProductionStatus(row.STATUS)&&findTransitRule(row['Ex-factory'],row.Season,row.Country,row['Del. Type'],[rule])).length;
@@ -16118,6 +16151,7 @@ async function persistTransitRules(rules){
     if(typeof fetchCurrentBacklog==='function')fetchCurrentBacklog();
   }
   if(typeof renderKol==='function')renderKol();
+  window.BLMBExFactoryCalculator?.refresh();
   return clean;
 }
 /* Yol Süreleri penceresi (v7.0.214 yeniden tasarım).
@@ -20738,6 +20772,15 @@ document.addEventListener('pointerdown',e=>closeOtherToolbarAndColumnPopups(e.ta
       menu.hidden=true;
       btn?.setAttribute('aria-expanded','false');
     }
+  });
+});
+document.querySelectorAll('[data-mb-ex-factory]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const menu=item.closest('.toolbarMoreMenu');
+    const opener=menu.parentElement.querySelector('[aria-expanded]');
+    menu.hidden=true;
+    opener.setAttribute('aria-expanded','false');
+    void openMbExFactoryCalculator(opener);
   });
 });
 // Ayrı Excel simgesi mevcut dışa aktarımı çalıştırır; ok çekmeceyi açar.
@@ -32217,7 +32260,7 @@ function kolSetDependentGroupedField(row,key,value){
 }
 function kolApplyInStoreRetailDependency(row,inStoreIso,setField=kolSetDependentGroupedField){
   if(!row||!inStoreIso)return false;
-  const retail=kolAddDaysISO(inStoreIso,-14);if(!retail)return false;
+  const retail=kolAddDaysISO(inStoreIso,-BLBusinessRules.RETAIL_TO_MB_DAYS);if(!retail)return false;
   if(typeof setField==='function')setField(row,'retail',retail);
   else row.retail=retail;
   return true;
@@ -47017,6 +47060,7 @@ function applyLanguage(lang){
   window.BLCollectionPriceDrawer?.refresh?.({force:true});
   window.BLCpAssistant?.refreshLanguage?.();
   window.BLPresentationStudio?.refreshLanguage?.();
+  window.BLMBExFactoryCalculator?.refreshLanguage();
   // TR/EN etiket genişlikleri farklı: duyarlı araç çubukları yeniden ölçülür.
   window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
 }

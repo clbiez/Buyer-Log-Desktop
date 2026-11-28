@@ -1,0 +1,70 @@
+.mbCalc {
+  position: fixed;
+  top: calc(2 * var(--ui-topbar-height) + var(--ui-space-4));
+  right: var(--ui-space-4);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(426px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+}
+
+.mbCalc:has(.mbCalcBody[hidden]) { width: max-content; max-width: calc(100vw - 16px); }
+
+.mbCalcHead {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-1) var(--ui-space-2);
+}
+
+.mbCalcGrip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-1);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.mbCalcGrip:active { cursor: grabbing; }
+.mbCalcGrip .ic { flex: none; }
+.mbCalcGrip h2 { margin: 0; }
+.mbCalcHead .mbCalcIcon { flex: none; display: grid; place-items: center; padding: 0; width: 28px; min-width: 0; height: 28px; min-height: 0; }
+
+.mbCalcBody:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--ui-space-3);
+}
+
+.mbCalcFields, .mbCalcMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+
+.mbCalc label:not([hidden]) { display: grid; gap: var(--ui-space-1); min-width: 0; }
+.mbCalc input, .mbCalc select { box-sizing: border-box; width: 100%; min-width: 0; height: var(--ui-control-height); padding: 0 var(--ui-space-2); }
+.mbCalc .mbCalcTrial { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--ui-space-2); }
+
+.mbCalcMetrics { padding: var(--ui-space-2) var(--ui-space-3); }
+.mbCalcMetrics span { display: block; }
+.mbCalcMetrics strong { display: block; }
+.mbCalcHint { margin: 0; }
+
+.mbCalcResults { flex: none; max-height: min(218px, 32dvh); overflow: auto; overscroll-behavior: contain; }
+.mbCalc table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; }
+.mbCalc :is(th, td) { padding: var(--ui-space-1) var(--ui-space-2); text-align: start; }
+.mbCalc thead th { position: sticky; top: 0; }
+.mbCalc tbody th { overflow-wrap: anywhere; }
+.mbCalc tr > :not(:first-child) { text-align: end; }
+.mbCalc td small { display: block; }
+.mbCalc .mbCalcDate { padding: calc(var(--ui-space-1) / 2) 0; cursor: pointer; }

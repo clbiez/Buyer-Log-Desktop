@@ -6,6 +6,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createBuyerLogBusinessRules(chronology) {
   'use strict';
 
+  const RETAIL_TO_MB_DAYS = 14;
   const DEFAULT_TRANSIT_DAYS = Object.freeze({
     Gemi: 70,
     'Uçak': 15,
@@ -1231,6 +1232,7 @@
   }
 
   return Object.freeze({
+    RETAIL_TO_MB_DAYS,
     DEFAULT_TRANSIT_DAYS,
     norm,
     turkNorm,

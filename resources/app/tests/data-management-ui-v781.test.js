@@ -498,7 +498,10 @@ test('v7.81 her araç NE YAPTIĞINI yazar — iki dilde', () => {
   // DTR / Non-DTR artık üretici kartında düzenlenir.
   // v20261021: + Sipariş Önem Etiketleri (BTS, Bayram … katalog ve Line kuralları).
   // + Lisans sözleşmesine göre FOB / Supp. FOB hesaplayıcı.
-  assert.equal(tools.length, 17, `17 araç beklenir, bulunan: ${tools.length}`);
+  const calculator = tools.find(tool => tool.id === 'mbExFactory');
+  assert.equal(tools.filter(tool => tool.id !== 'mbExFactory').length, 17);
+  assert.ok(calculator, 'the MB date calculator belongs in Tools');
+  assert.equal(calculator.requires, undefined, 'the read-only calculator is available without rule-edit permission');
   assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'licenseFob').requires, undefined);
   assert.ok(!tools.some(tool => tool.id === 'nondtr'));
   assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'merch').inline, true);
