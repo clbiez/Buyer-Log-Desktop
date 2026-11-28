@@ -271,7 +271,15 @@
     if(event.target.closest('[data-cpd-close]')){close();return;}
     const row=findRow(state.rowId);if(!row)return;
     const referenceDetail=event.target.closest('[data-cpd-lfl-details]');if(referenceDetail){if(!referenceDetail.disabled)void openLflDetails(row,referenceDetail);return;}
-    if(event.target.closest('[data-cpd-source-report]')){const snapshot=lineageSnapshot(row),rows=lineageRows(snapshot);close();global.BLDetailDrawer?.open({storageKey:'pricing.source-explanation',title:T('Fiyat kaynak açıklaması','Price source explanation'),rows,images:false,columns:[{key:'field',label:T('Alan / varsayım','Field / assumption')},{key:'value',label:T('Değer','Value')}]});return;}
+    if(event.target.closest('[data-cpd-source-report]')){
+      const snapshot=lineageSnapshot(row),price=global.BLPriceHoverFacts?.(row,state.module);
+      const rows=lineageRows(snapshot).map(fact=>({...fact,_fobPricing:price}));
+      close();
+      global.BLDetailDrawer?.open({storageKey:'pricing.source-explanation',title:T('Fiyat kaynak açıklaması','Price source explanation'),rows,images:false,
+        columns:[{key:'field',label:T('Alan / varsayım','Field / assumption')},{key:'value',label:T('Değer','Value'),
+          priceField:fact=>fact.field==='FOB'?'fob':fact.field==='Supp. FOB'?'supplierFob':''}]});
+      return;
+    }
     const rule=event.target.closest('[data-cpd-rule]');if(rule){const binding=state.binding,id=rule.dataset.cpdRule;if(!global.BLPriceLineageBridge.canManageRules())return;close();global.BLPriceLineageBridge.openRule(binding,id);return;}
     const approve=event.target.closest('[data-cpd-approve]');
     if(approve){if(!canEdit())return;kolToggleConfirmedManufacturer(row,approve.dataset.cpdApprove);render();return;}

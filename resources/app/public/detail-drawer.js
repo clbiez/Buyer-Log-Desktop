@@ -614,7 +614,7 @@ function reportColumns(){
   const labels={identity:L('Sipariş / Model','Order / Model'),buyer:L('Buyer / Grup','Buyer / Group'),supplier:L('Üretici / Sezon','Manufacturer / Season'),status:L('Durum / Portföy','Status / Portfolio'),context:L('Sevkiyat / Rota','Shipment / Route')};
   return root.BLDetailReportLayout.project(current,detailModule(),root.BLCanonicalFields,labels);
 }
-function reportCell(col,row,priceFields){
+function reportCell(col,row){
   const parts=col.fields.map(field=>{
     const text=clean(textValue(field,row));if(!text||text==='—')return null;
     let html=escapeHtml(text);
@@ -627,7 +627,7 @@ function reportCell(col,row,priceFields){
   }).filter(Boolean);
   if(!parts.length)return '—';
   const primary=parts[0],secondary=parts.slice(1);
-  const moduleId=detailModule();
+  const {reportModule:moduleId,priceFields}=active;
   const span=part=>{
     const priceField=part.field.priceField?root.BLPriceLineage?.hoverField(moduleId,part.field,row):priceFields.get(part.field);
     const hover=priceField?' data-bl-price-field="'+priceField+'"':'';
@@ -713,7 +713,8 @@ function renderTable(){
   const shown=rows.slice(0,Math.max(RENDER_CHUNK,active.limit||RENDER_CHUNK)),rest=rows.length-shown.length,hasRowActions=active.rowActions.length>0,colspan=Math.max(1,columns.length+(showImages?1:0)+(hasRowActions?1:0));
   active.renderedRows=shown;active.renderedColumns=columns;
   const moduleId=detailModule();
-  const priceFields=new Map(columns.flatMap(col=>col.fields.filter(field=>!field.priceField)
+  active.reportModule=moduleId;
+  active.priceFields=new Map(columns.flatMap(col=>col.fields.filter(field=>!field.priceField)
     .map(field=>[field,root.BLPriceLineage?.hoverField(moduleId,field)])));
   table._blPriceHoverFor=(element,field)=>{
     const row=active?.renderedRows[Number(element.closest('td[data-r]')?.dataset.r)];
@@ -728,7 +729,7 @@ function renderTable(){
       '<span class="colResizer" data-bl-detail-col-resize="'+escapeHtml(col.key)+'" title="'+escapeHtml(L('Sürükleyerek genişliği ayarla · çift tıklayarak sığdır','Drag to resize · double-click to fit'))+'"></span></th>';
   }).join('')+'</tr>';
   bindColumnResize(table);
-  const rowCells=(row,index)=>(hasRowActions?'<td class="blDetailRowActions">'+active.rowActions.map((action,actionIndex)=>'<button type="button" class="blDetailTool" data-bl-detail-row-action="'+actionIndex+'" data-bl-detail-row="'+index+'"'+(action.disabled?.(row)?' disabled':'')+'>'+escapeHtml(action.label)+'</button>').join('')+'</td>':'')+(showImages?'<td class="blDetailImageCell">'+imageCell(row,imageIndex)+'</td>':'')+columns.map((col,colIndex)=>'<td class="'+(col.reportRole==='number'?'blDetailNumeric':'')+'" data-key="'+escapeHtml(col.key)+'" data-r="'+index+'" data-c="'+colIndex+'">'+reportCell(col,row,priceFields)+'</td>').join('');
+  const rowCells=(row,index)=>(hasRowActions?'<td class="blDetailRowActions">'+active.rowActions.map((action,actionIndex)=>'<button type="button" class="blDetailTool" data-bl-detail-row-action="'+actionIndex+'" data-bl-detail-row="'+index+'"'+(action.disabled?.(row)?' disabled':'')+'>'+escapeHtml(action.label)+'</button>').join('')+'</td>':'')+(showImages?'<td class="blDetailImageCell">'+imageCell(row,imageIndex)+'</td>':'')+columns.map((col,colIndex)=>'<td class="'+(col.reportRole==='number'?'blDetailNumeric':'')+'" data-key="'+escapeHtml(col.key)+'" data-r="'+index+'" data-c="'+colIndex+'">'+reportCell(col,row)+'</td>').join('');
   const rowHtml=(row,index)=>'<tr data-id="'+escapeHtml(rowKey(row))+'">'+rowCells(row,index)+'</tr>';
   const moreCells='<td class="blDetailMore" colspan="'+colspan+'"><button type="button" class="blDetailTool" data-bl-detail-more>'+escapeHtml(L('Daha fazla göster','Show more'))+' · '+rest.toLocaleString(isEn()?'en-GB':'tr-TR')+' '+escapeHtml(L('satır kaldı','rows left'))+'</button></td>';
   const more=rest>0?{}:null,viewRows=more?shown.concat(more):shown;
