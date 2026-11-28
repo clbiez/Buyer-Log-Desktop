@@ -190,7 +190,7 @@ test('API: sonuç uçları Koleksiyon yetkisiyle korunur ve görsel doğrulanama
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
   assert.match(src, /requireAnyArea\('koleksiyon'\)/);
   assert.match(src, /VISION_NOT_CONFIRMED[^\n]*status\(422\)/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8'), /require\('\.\/routes\/model-class-routes'\)\(app/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8'), /require\('\.\/routes\/model-class-routes'\)\(app, \{\n  apiError/);
 });
 
 test('çalıştırıcı: görseli olup paftaya çizilemeyen model metinden sınıflanmaz, atlanır', async () => {

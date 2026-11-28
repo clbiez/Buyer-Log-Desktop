@@ -5,7 +5,15 @@
 const modelClassStore = require('../lib/model-class-store');
 const plmBomStore = require('../lib/plm-bom-store');
 
-module.exports = function registerModelClassRoutes(app, { apiError, express, userAccess, store = modelClassStore.defaultStore, bomStore = plmBomStore }) {
+module.exports = function registerModelClassRoutes(app, deps) {
+  const {
+    apiError,
+    express,
+    userAccess,
+  } = deps;
+  // Testler kendi depolarını verebilir; üretimde varsayılan modül depoları kullanılır.
+  const store = deps.store || modelClassStore.defaultStore;
+  const bomStore = deps.bomStore || plmBomStore;
   const guard = userAccess.requireAnyArea('koleksiyon');
   const bomEntryFor = () => {
     let source = null;
