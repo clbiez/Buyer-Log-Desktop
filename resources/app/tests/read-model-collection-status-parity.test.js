@@ -171,7 +171,7 @@ function loadFilterFns(flag) {
     window: { BL_READ_MODEL_COLLECTION: flag, BLColumnSchema: schemaApi },
     localStorage: { getItem: () => null }, KOL_STATUS_SNAPSHOT_STORAGE_KEY: 'buyerlog.readModel.collection.v1',
     kolStatusSnapshotEnabledCache: null, kolFilterSchemaCache: null, queueMicrotask,
-    KOL_CONFIRMATION_FILTER_KEY: '__confirmation', KOL_CONFIRMED_NAME_FILTER_KEY: '__confirmedName',
+    KOL_CONFIRMATION_FILTER_KEY: '__confirmation', KOL_CONFIRMED_NAME_FILTER_KEY: '__confirmedName', KOL_MODEL_CLASS_FILTER_KEY: '__modelClass__',
     kolConfirmedPricing: row => Boolean(row.buyingSampleApproved), kolConfirmedDisplay: row => (row.selectedManufacturer ? { name: ' ' + row.selectedManufacturer + ' ' } : null),
     norm: value => String(value == null ? '' : value).trim(), kolColDefs: () => cols,
     kolEffectiveValue: (row, key) => row[key], kolChecklistDisplay: (value, row) => 'C:' + row.id,
