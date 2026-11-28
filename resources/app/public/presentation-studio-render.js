@@ -176,8 +176,13 @@
   const cardRuns = (s, f, i) => i === 0 ? [{ t: f.value || '—', size: s.fs * 1.18, bold: true, color: DOC.ink }]
     : [...(s.labels && f.label ? [{ t: f.label + ' ', size: s.fs, bold: false, color: DOC.muted }] : []), { t: f.value || '—', size: s.fs, bold: false, color: DOC.ink2 }];
   /* Dar başlıkta model sayısı metne yer bırakmıyorsa gösterilmez; başlık tam genişliği kullanır. */
-  function headerBox(hd, w, size, measure, font) {
-    const countW = measure(hd.count, size * 0.82, false, font), textW = w - countW - 6;
+  function headerBox(hd, w, size, measure, font, room = Infinity) {
+    const countSize = size * 0.82, countW = measure(hd.count, countSize, false, font), textW = w - countW - 6;
+    if (hd.quantity) {
+      const ownRow = textW < Math.max(32, w * 0.45) && room > 1;
+      const width = Math.min(countW, Math.max(1, (ownRow ? w : w * 0.55) - 6));
+      return { textW: ownRow ? w : w - width - 6, countW: width, countSize: countSize * width / countW, showCount: true, ownRow };
+    }
     return textW >= Math.max(70, w * 0.55) ? { textW, countW, showCount: true } : { textW: Math.max(10, w), countW: 0, showCount: false };
   }
   const headerRuns = (h, size) => [{ t: h.main, size, bold: true, color: DOC.ink }, ...(h.rest ? [{ t: ' · ' + h.rest, size, bold: false, color: DOC.ink2 }] : [])];
@@ -212,15 +217,15 @@
     const plan = { fieldLines, approx: false };
     plan.hdrLines = (h, w) => {
       const hd = src.header(h), base = `${hd.main}\u0001${hd.rest}\u0001${hd.count}\u0001${hd.parts ? JSON.stringify(hd.parts).length + ':' + (hd.parts.map(p => (p.chips ? 'c' : p.text)).join('\u0003')) : ''}`;
+      const box = headerBox(hd, w, size, measure, font), tw = Math.max(10, box.textW), extra = Number(Boolean(box.ownRow));
       if (plan.approx) {
         // Kaydırıcı sürüklenirken: tek satırlık doğal genişlikten tahmin (genişlikten bağımsız önbellek); bırakınca kesin hesap.
         // Satır (seviye) başına doğal genişlik; tahmin = satırların kırılma sayıları toplamı.
         if (!natural.has(base)) natural.set(base, layoutAtoms(headerAtoms(hd, size), 1e9, measure, font).map(r => r.reduce((x, a) => Math.max(x, a.x + a.w), 0)));
-        const tw = Math.max(10, headerBox(hd, w, size, measure, font).textW);
-        return Math.max(1, Math.min(MAX_LINES.header, natural.get(base).reduce((n, rw) => n + Math.max(1, Math.ceil(rw / tw)), 0)));
+        return extra + Math.max(1, Math.min(MAX_LINES.header, natural.get(base).reduce((n, rw) => n + Math.max(1, Math.ceil(rw / tw)), 0)));
       }
       const key = `${base}\u0001${Math.round(w * 10)}`;
-      if (!cache.has(key)) { const tw = headerBox(hd, w, size, measure, font).textW; cache.set(key, layoutAtoms(headerAtoms(hd, size), tw, measure, font, MAX_LINES.header).length); }
+      if (!cache.has(key)) cache.set(key, extra + layoutAtoms(headerAtoms(hd, size), tw, measure, font, MAX_LINES.header).length);
       return cache.get(key);
     };
     return plan;
@@ -240,14 +245,15 @@
         // Grup alanı çerçevesi yalnız editörde görünür (belge çıktısında başlık ve kartlar kalır).
         if (it.kind === 'area') { els.push({ type: 'area', key: it.key, x: it.x, y: it.y, w: it.w, h: it.h, cont: Boolean(it.cont) }); continue; }
         if (it.kind === 'hdr') {
-          const h = src.header(it), size = s.hfs || s.fs * 1.25, countSize = size * 0.82;
-          const box = headerBox(h, it.w, size, measure, font), countW = box.countW;
+          const h = src.header(it), size = s.hfs || s.fs * 1.25;
           // Bandın aldığı satır sayısı kadar kırılır; metin alta (çizgiye) yaslanır.
           const lh = size * 1.3, room = Math.max(1, Math.round((it.h - g.hH) / (g.hLine || lh)) + 1);
-          const wrapped = layoutAtoms(headerAtoms(h, size), box.textW, measure, font, room);
+          const box = headerBox(h, it.w, size, measure, font, room), countSize = box.countSize ?? size * 0.82;
+          const wrapped = layoutAtoms(headerAtoms(h, size), box.textW, measure, font, room - Number(Boolean(box.ownRow)));
           const top = it.y + it.h - 2 - wrapped.length * lh, lines = wrapped.map((r, i) => ({ y: top + i * lh, atoms: r, box: chipBox(lh) }));
           const lastY = lines.length ? lines[lines.length - 1].y : it.y + it.h - 2 - lh;
-          els.push({ type: 'hdr', key: it.key, area: it.area ?? null, cont: Boolean(it.cont), members: it.members, pins: it.pins || (it.pinOf ? [it.pinOf] : null), x: it.x, y: it.y, w: it.w, h: it.h, lines, lh, size, count: box.showCount ? { t: h.count, size: countSize, color: DOC.muted, w: countW, y: lastY + (size - countSize) } : null, rule: { x: it.x, y: it.y + it.h - 0.8, w: it.w, h: 0.8 } });
+          const countY = h.quantity ? (box.ownRow ? it.y + 2 : top + size - countSize) : lastY + size - countSize;
+          els.push({ type: 'hdr', key: it.key, area: it.area ?? null, cont: Boolean(it.cont), members: it.members, pins: it.pins || (it.pinOf ? [it.pinOf] : null), x: it.x, y: it.y, w: it.w, h: it.h, lines, lh, size, count: box.showCount ? { t: h.count, size: countSize, color: h.quantity ? DOC.ink2 : DOC.muted, w: box.countW, y: countY } : null, rule: { x: it.x, y: it.y + it.h - 0.8, w: it.w, h: 0.8 } });
           continue;
         }
         const img = src.image(it.id), imgH = Math.max(16, it.h - g.th), box = { x: it.x, y: it.y, w: it.w, h: imgH };

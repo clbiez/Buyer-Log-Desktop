@@ -1,14 +1,32 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Sunum gruplarında toplam adet",
+    "en": "Total quantities in presentation groups"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Sunum Stüdyosu grup başlığının sağ üstünde gruptaki modellerin toplam adedini gösterir. Aynı toplam PDF ve PowerPoint çıktılarında da görünür.",
+    "en": "Presentation Studio shows the group’s total quantity at the upper right of its heading. The same total appears in PDF and PowerPoint exports."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "presentation-studio-group-quantity",
+      "type": "improvement",
+      "module": { "tr": "Sunum Stüdyosu", "en": "Presentation Studio" },
+      "title": { "tr": "Grup başlığında toplam adet", "en": "Total quantity in the group heading" },
+      "body": {
+        "tr": "Koleksiyon sunumları model adetlerini, CP ve Siparişler sunumları sipariş adetlerini toplar. Başlığın sağ üstündeki toplam, devam sayfalarında ve dışa aktarılan belgelerde de görünür. Ayrılıp kendi başlığını alan kartların adetleri kendi panolarında gösterilir.",
+        "en": "Collection presentations add model quantities. CP and Orders presentations add order quantities. The total at the upper right of the heading also appears on continuation pages and in exported documents. Cards detached into a separate heading display their quantities on their own board."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-group-quantity.png",
+        "alt": { "tr": "Sunum Stüdyosu’nda grup başlıklarının sağ üst köşesindeki adet toplamları", "en": "Quantity totals in the upper-right corner of group headings in Presentation Studio" },
+        "caption": { "tr": "Demo modellerinin grup toplamları Buyer Log Sunum Stüdyosu’nda.", "en": "Group totals for demo models in Buyer Log Presentation Studio." }
+      }
+    }
+  ]
 }
