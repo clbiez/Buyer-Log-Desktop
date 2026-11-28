@@ -250,6 +250,22 @@ test('grubundan çıkarılıp serbest yerleştirilen kartın grup başlığı g�
   }
 });
 
+test('ayrılan kart aynı sayfada kalan grubundan bağımsız bir başlık taşır', () => {
+  for (const keepGroups of [false, true]) {
+    const { doc, groupOf } = setup(24, ['fabric']);
+    doc.style.keepGroups = keepGroups;
+    const g = E.geometry(doc), id = doc.order.find(id => groupOf(id).key === 'Pamuk');
+    E.pinAt(doc, id, { page: 'p1', x: g.w - g.m - g.cellW, y: g.m + g.hH + g.hGap, w: g.cellW, h: g.cellH, detached: true });
+    const restored = E.normalizeDoc(JSON.parse(JSON.stringify(doc)), { ids: doc.order });
+    const res = E.layout(restored, groupOf), p1 = res.pages[0].items;
+    const card = res.index.get(id), hdr = p1.find(i => i.pinOf === id);
+    assert.ok(p1.some(i => i.kind === 'hdr' && i.key === 'Pamuk' && !i.pinOf), 'özgün grup aynı sayfada');
+    assert.ok(hdr && hdr.key === 'Pamuk' && hdr.count === 1, 'ayrılan kartın kendi başlığı');
+    assert.equal(hdr.y + hdr.h + g.hGap, card.y);
+    assertClean(res);
+  }
+});
+
 test('çoklu seçimde boyut: seçili kartların hepsi aynı ölçüye gelir, çakışmadan dizilir', () => {
   const { doc, groupOf } = setup(30, ['fabric']);
   let res = E.layout(doc, groupOf);

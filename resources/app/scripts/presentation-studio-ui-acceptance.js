@@ -346,13 +346,14 @@ function demoImages() {
       await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
       assert.equal(await page.evaluate(k => Boolean(BLPresentationStudio._state().doc.areas[k]), other), false, 'tek adımda geri alınır');
     }
-    // Seçili olmayan alan renklendirilmez (iş bitince gri zemin kalmaz). Esc seçimi kaldırır (editörü kapatmaz).
+    // Esc seçimi kaldırır. Grup panosunun düzenleme sınırı görünür kalır.
     await page.click(areaHdrSel); await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => BLPresentationStudio._state().areaSel), areaKey);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     assert.equal(await page.$('.psDialog'), null, 'Esc yalnız seçimi kaldırır');
     assert.equal(await page.evaluate(() => BLPresentationStudio._state().areaSel), null);
-    assert.equal(await page.$eval('.psArea', el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'seçili olmayan alanın zemini yok');
+    assert.ok(await page.$eval('.psArea', el => { const style = getComputedStyle(el); return !el.classList.contains('isSel') && style.outlineStyle === 'solid' && style.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), 'seçili olmayan grup panosu görünür');
+    assert.ok(await page.$eval('.psGroupBoard', el => { const style = getComputedStyle(el); return style.outlineStyle === 'solid' && style.pointerEvents === 'none'; }), 'akış grubu panosu görünür, kartların seçimini engellemez');
     // Alanı olmayan gruba tıklama: seçim çerçevesi ve kenar tutamakları açılır; tutamaktan boyutlanınca grup alana alınır.
     const flowKey = await page.evaluate(() => { const S = BLPresentationStudio._state(); const h = S.res.pages[0].items.find(i => i.kind === 'hdr' && !i.area && !i.pinOf); return h && h.key; });
     if (flowKey) {

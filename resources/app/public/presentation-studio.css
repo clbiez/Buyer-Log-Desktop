@@ -51,6 +51,7 @@
 .psHandle[data-h="w"]{top:calc(50% - 5px);left:0;cursor:ew-resize}.psHandle[data-h="e"]{top:calc(50% - 5px);right:0;cursor:ew-resize}
 .psDocHdr{cursor:grab}
 .psArea{cursor:move}
+.psGroupBoard{pointer-events:none}
 .psArea.isCont,.psArea.isVirtual{pointer-events:none}
 .psArea .psHandle{pointer-events:auto}
 .psRename{width:100%}

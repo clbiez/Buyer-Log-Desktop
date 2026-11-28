@@ -3,14 +3,31 @@
   "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Moderatör kuralları: güncellemede kim, neyi değiştirdi",
-    "en": "Moderator rules: who changed what in an update"
+    "tr": "Moderatör kural bildirimleri ve Sunum Stüdyosu düzeni",
+    "en": "Moderator rule notifications and Presentation Studio layout"
   },
   "summary": {
-    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır.",
-    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history."
+    "tr": "\"Moderatör kuralları güncelledi\" bildirimi artık yayımlayan kişinin adını, zamanı, değişen alanları (ör. CP Moderatör kuralları, Yol süresi kuralları) ve varsa yayım notunu gösterir. Aynı ayrıntı Bildirim Geçmişi'nde, Sync durumu penceresinde ve Moderatör kural sürüm geçmişinde de yer alır. Sunum Stüdyosu’nda ayrılan model kartı başlığını hemen alır, yer açan gruplar ve kartlar kayarak hareket eder, grup panoları düzenlerken belirgin görünür.",
+    "en": "The \"Moderator updated the rules\" notification now shows the publisher's name, the time, the changed areas (e.g. CP Moderator rules, Transit time rules) and the release note, if any. The same details appear in Notification History, the Sync status window and the Moderator rule release history. In Presentation Studio, detached model cards show their headings immediately, groups and cards slide as they make room, and group boards stand out while editing."
   },
   "changes": [
+    {
+      "id": "presentation-studio-drag-layout",
+      "type": "improvement",
+      "module": { "tr": "Sunum Stüdyosu", "en": "Presentation Studio" },
+      "title": { "tr": "Kart başlıkları ve kayarak yer değiştiren gruplar", "en": "Card headings and sliding groups" },
+      "body": {
+        "tr": "Bir model kartını grubundan boş alana taşıdığınızda, özgün grup aynı sayfada kalsa bile başlık kartın üzerinde hemen görünür. Sürükle-bırak sırasında yer açan grup panoları ve kartlar yeni konumlarına kayar. Azaltılmış hareket tercihinde yerleşim anında güncellenir. Grup panoları düzenleyicide çerçeve ve hafif zeminle görünür.",
+        "en": "When you move a model card from its group into a free space, its heading appears above the card immediately, even when the original group stays on the same page. Group boards and cards slide into their new positions as they make room during drag and drop. With reduced motion, the layout updates instantly. Group boards have an outline and a subtle background in the editor."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-drag-layout.png",
+        "alt": { "tr": "Sunum düzenleyicisinde çerçeveli grup panoları ve sağ altta kendi başlığıyla yerleşen ayrılmış Hırka kartı", "en": "Outlined group boards in the presentation editor and the detached cardigan card with its own heading in the bottom right" },
+        "caption": { "tr": "Demo verili Buyer Log’da ayrılan model kartı aynı sayfada kendi grup başlığıyla görünüyor.", "en": "A detached model card displays its group heading on the same page in Buyer Log with demo data." }
+      }
+    },
     {
       "id": "moderator-rule-release-details",
       "type": "improvement",
