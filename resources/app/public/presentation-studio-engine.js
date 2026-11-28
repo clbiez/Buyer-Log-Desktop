@@ -54,6 +54,7 @@
     out.labels = s.labels === true; out.keepGroups = s.keepGroups === true;
     out.chips = s.chips !== false; // Kumaş/Artwork çip görünümü (varsayılan açık; kullanıcı metne çevirebilir)
     out.fabricCode = s.fabricCode !== false; // kumaş çipinde kod (gizlenince: üstte ad, altta karışım | gramaj)
+    out.qty = s.qty !== false; // grup başlığında toplam adet (varsayılan açık)
     const allowed = allowedFields ? new Set(allowedFields) : null;
     out.fields = [...new Set(Array.isArray(s.fields) ? s.fields.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.fields);
     return out;
@@ -604,6 +605,81 @@
     }
     return null;
   }
+  /* ---------------- Boşlukları doldur / otomatik yerleştir ----------------
+     Yalnız grup alanları (elle konumlanan gruplar) taşınır/büyür; sabit kartlar, devam alanları ve
+     (akışlı sayfada) akan içerik engeldir. Büyüyen alan "sığdır/yay" kuralıyla kartlarını ölçekler. */
+  function pageBoxes(res, pageId, movable) {
+    const p = res.pages.find(pg => pg.id === pageId);
+    if (!p) return { fixed: [], areas: [] };
+    const areas = p.items.filter(i => i.kind === 'area' && !i.cont && movable.has(i.key));
+    const own = new Set(areas.map(a => a.key));
+    // Alanın kendi başlığı/kartları engel değildir; diğer her şey (sabit kart, devam alanı, akan içerik) engeldir.
+    const fixed = p.items.filter(i => i.kind !== 'area' ? !(i.area != null && own.has(i.area)) : !own.has(i.key) || i.cont);
+    return { fixed, areas };
+  }
+  // Engel, çevresine tam bir kart aralığı (gap) kadar genişletilir: büyüyen/yerleşen alan ile arasında aralık kalır.
+  const padBox = (r, g) => ({ x: r.x - g.gap, y: r.y - g.gap, w: r.w + 2 * g.gap, h: r.h + 2 * g.gap });
+  // Dikdörtgeni önce sağa, sonra aşağı engel ya da kenar boşluğuna kadar büyütür.
+  function growBox(r, obs, g) {
+    const hitsRow = o => o.y < r.y + r.h - 0.01 && o.y + o.h > r.y + 0.01;
+    const right = Math.min(g.w - g.m, ...obs.filter(o => hitsRow(o) && o.x >= r.x + r.w - 0.01).map(o => o.x));
+    const w = Math.max(r.w, right - r.x);
+    const hitsCol = o => o.x < r.x + w - 0.01 && o.x + o.w > r.x + 0.01;
+    const bottom = Math.min(g.bottom, ...obs.filter(o => hitsCol(o) && o.y >= r.y + r.h - 0.01).map(o => o.y));
+    return { x: r.x, y: r.y, w, h: Math.max(r.h, bottom - r.y) };
+  }
+  /* Tek grup alanı: sayfadaki boşluğa göre sağa/aşağı büyür (elle boyut; kartlar alanı doldurur). */
+  function fillArea(doc, res, key) {
+    const spec = doc.areas && doc.areas[key];
+    if (!spec) return false;
+    const g = res.g, { fixed, areas } = pageBoxes(res, spec.page, new Set([key])), a = areas[0];
+    if (!a) return false;
+    const r = growBox({ x: a.x, y: a.y, w: a.w, h: a.h }, fixed.map(o => padBox(o, g)), g);
+    if (r.w - a.w < 0.5 && r.h - a.h < 0.5 && spec.h > 0) return false;
+    setArea(doc, key, { ...spec, x: r.x, y: r.y, w: r.w, h: r.h });
+    return true;
+  }
+  /* Sayfadaki grup alanlarını sol üstten satır satır sıkıca yerleştirir; fill ise satırdaki artan
+     genişliği alanlara genişlikleri oranında dağıtır ve her alanı aşağıdaki boşluğa kadar uzatır. */
+  function packPage(doc, res, pageId, { fill = true } = {}) {
+    const g = res.g, keys = new Set(Object.entries(doc.areas || {}).filter(([, a]) => a.page === pageId).map(([k]) => k));
+    const { fixed, areas } = pageBoxes(res, pageId, keys);
+    if (!areas.length) return 0;
+    const obs = fixed.map(o => padBox(o, g)), placed = [];
+    // Okuma sırası; her alan satır satır (üstten alta, soldan sağa) ilk boş yere.
+    const firstFree = (w, h, blocked) => {
+      for (let y = g.m; y + h <= g.bottom + 0.01; y += 4) for (let x = g.m; x + w <= g.w - g.m + 0.01; x += 4) {
+        const r = { x, y, w, h };
+        if (!blocked.some(o => overlaps(r, o))) return r;
+      }
+      return null;
+    };
+    for (const a of [...areas].sort((p, q) => p.y - q.y || p.x - q.x)) {
+      const fr = firstFree(a.w, a.h, [...obs, ...placed.map(r => padBox(r, g))]) || { x: a.x, y: a.y };
+      placed.push({ key: a.key, x: fr.x, y: fr.y, w: a.w, h: a.h });
+    }
+    if (fill) {
+      // Satırlar: üst kenarı aynı (± 1 pt) alanlar. Satır bandında sabit engel yoksa artan genişlik orantılı dağıtılır.
+      const rows = [];
+      for (const r of [...placed].sort((p, q) => p.y - q.y || p.x - q.x)) { const row = rows.find(x => Math.abs(x.y - r.y) < 1); if (row) row.items.push(r); else rows.push({ y: r.y, items: [r] }); }
+      for (const row of rows) {
+        const items = row.items.sort((p, q) => p.x - q.x), band = { y: row.y, h: Math.max(...items.map(r => r.h)) };
+        if (obs.some(o => o.y < band.y + band.h && o.y + o.h > band.y && o.x < g.w - g.m && o.x + o.w > items[0].x)) continue;
+        const used = items.reduce((n, r) => n + r.w, 0), extra = (g.w - g.m) - items[0].x - used - g.gap * (items.length - 1);
+        if (extra <= 0.5) continue;
+        let x = items[0].x;
+        for (const r of items) { r.w += extra * r.w / used; r.x = x; x += r.w + g.gap; }
+      }
+      // Aşağı: her alan altındaki ilk engele (diğer alan ya da sabit içerik) kadar uzar.
+      for (const r of placed) {
+        const others = [...obs, ...placed.filter(o => o !== r).map(o => padBox(o, g))];
+        const below = others.filter(o => o.x < r.x + r.w - 0.01 && o.x + o.w > r.x + 0.01 && o.y >= r.y + r.h - 0.01).map(o => o.y);
+        r.h = Math.max(r.h, Math.min(g.bottom, ...below) - r.y);
+      }
+    }
+    for (const r of placed) { const spec = doc.areas[r.key]; setArea(doc, r.key, { ...spec, x: r.x, y: r.y, w: r.w, h: fill ? r.h : spec.h }); }
+    return placed.length;
+  }
   /* Grubu kendi alanına alır / alanı taşır-boyutlar (sayfa, konum, genişlik, en az yükseklik). */
   function setArea(doc, key, rect) {
     if (!doc.areas) doc.areas = {};
@@ -713,7 +789,7 @@
     return { ok: true, missing: [...new Set(missing)], unpinned, levelsChanged };
   }
 
-  return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
+  return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, fillArea, packPage, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
     buildChunks, layoutPageFlow, layoutPageBlocks, layout, conflicts, findFree, resolvePinned, pageChangeConflicts, applyPageChange,
     effectiveKey, pinHeaderRoom, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
 });
