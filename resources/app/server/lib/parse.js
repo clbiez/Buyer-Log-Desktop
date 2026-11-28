@@ -2471,17 +2471,7 @@ function buildOrderRowsFromASAS(asasOrders, antrepoMap, overrides, options = {})
     const primaryIas = primarySegment && primarySegment._iasRow ? primarySegment._iasRow : null;
     const lf = cpLogisticRowFields(logistic, { status: isActive ? 'Üretimde' : 'Pasif', delType: backlogProductionDelType(o, ov) });
     const sub = licensor === 'DTR' ? norm(o.manufacturer) : norm(overrideGet(ov.submap, o));
-    const fobRounded = isFinite(o.fob) ? roundHalfUp(o.fob, 2) : null;
-    const hasSuppfobOverride = overrideHas(ov.suppfobmap, o);
-    const suppfobOverride = overrideGet(ov.suppfobmap, o);
-    const suppFobMeta = normalizeSuppFobMeta(overrideGet(ov.suppfobmetamap || {}, o));
-    const priced = calculateSuppFobByRule(fobRounded, o.opd, o.countryRaw, o.season, licensor, o.license, ov.pricingRules, ov.licensorMerges, o.category);
-    // A value imported from a CP update file (or stored without a source) is not a deliberate
-    // manual price: the current License Royalty contract wins over it automatically.
-    const isImportedSuppFob = hasSuppfobOverride && (!suppFobMeta || suppFobMeta.origin === 'cpupdate');
-    const isRuleOverride = !!(hasSuppfobOverride && ((suppFobMeta && suppFobMeta.source === 'rule') || (isImportedSuppFob && priced.value != null)));
-    // Öncelik: siparişe uygulanmış değer > OPD aralığı+ülke grubu+Licensor+License kuralı > DTR için FOB > boş.
-    const suppfob = hasSuppfobOverride && !isRuleOverride ? suppfobOverride : (priced.value != null ? priced.value : (licensor === 'DTR' ? fobRounded : null));
+    const {fobRounded,suppfob,priced,hasSuppfobOverride,suppfobOverride,suppFobMeta,isImportedSuppFob,isRuleOverride} = resolveOrderFob(o, ov, licensor);
     const notesRec = overrideGet(ov.notesmap, o) || {};
     const imageKey = plmColourImageKey(o.plm, o.ccode);
     const imageRef = imageKey ? (imageByIdentity.get(imageKey) || '') : '';
@@ -3573,13 +3563,49 @@ function buildBacklogGrouped(asasOrders, antrepoMap, overrides, opts, prepared=n
 // Backlog pivot'unda tıklanan bir düğümün (örn. "Depoda / Eylül 2025") altındaki ham sipariş
 // detaylarını, kullanıcının istediği sütun setiyle döner. Düğüm, istemcideki satır yolu
 // (path) ile ve pivotla AYNI filtre seçenekleriyle sunucuda yeniden çözülür.
-function backlogSubManufacturer(order, overrides) {
-  if (!order) return '';
+function resolveOrderFob(o, ov, licensor) {
+  const fobRounded = isFinite(o.fob) ? roundHalfUp(o.fob, 2) : null;
+  const hasSuppfobOverride = overrideHas(ov.suppfobmap, o);
+  const suppfobOverride = overrideGet(ov.suppfobmap, o);
+  const suppFobMeta = normalizeSuppFobMeta(overrideGet(ov.suppfobmetamap || {}, o));
+  const priced = calculateSuppFobByRule(fobRounded, o.opd, o.countryRaw, o.season, licensor, o.license, ov.pricingRules, ov.licensorMerges, o.category);
+  // A value imported from a CP update file (or stored without a source) is not a deliberate
+  // manual price: the current License Royalty contract wins over it automatically.
+  const isImportedSuppFob = hasSuppfobOverride && (!suppFobMeta || suppFobMeta.origin === 'cpupdate');
+  const isRuleOverride = !!(hasSuppfobOverride && ((suppFobMeta && suppFobMeta.source === 'rule') || (isImportedSuppFob && priced.value != null)));
+  // Öncelik: siparişe uygulanmış değer > OPD aralığı+ülke grubu+Licensor+License kuralı > DTR için FOB > boş.
+  const suppfob = hasSuppfobOverride && !isRuleOverride ? suppfobOverride : (priced.value != null ? priced.value : (licensor === 'DTR' ? fobRounded : null));
+  return {fobRounded,suppfob,priced,hasSuppfobOverride,suppfobOverride,suppFobMeta,isImportedSuppFob,isRuleOverride};
+}
+
+function backlogLicensor(order, overrides) {
   const derivedLicensor = norm(order.licensor) || pricingLicensorForLicense(order.license, overrides && overrides.pricingRules, '', {manufacturer:order.manufacturer,nonDtrManufacturers:overrides && overrides.nonDtrManufacturers,licensorMerges:overrides && overrides.licensorMerges});
   const hasLicensorOverride = overrideHas((overrides && overrides.licensormap) || {}, order);
-  const licensor = order.license && hasLicensorOverride ? norm(overrideGet(overrides.licensormap, order)) : derivedLicensor;
+  return order.license && hasLicensorOverride ? norm(overrideGet(overrides.licensormap, order)) : derivedLicensor;
+}
+
+function backlogSubManufacturer(order, overrides) {
+  if (!order) return '';
+  const licensor = backlogLicensor(order, overrides);
   if (licensor === 'DTR') return norm(order.manufacturer);
   return overrides && overrides.submap ? norm(overrideGet(overrides.submap, order)) : '';
+}
+
+function backlogFobPricing(order, overrides) {
+  const ov = overrides || {};
+  const licensor = backlogLicensor(order, ov);
+  const nonDtr = licensor ? turknorm(licensor) !== 'DTR'
+    : BLBusinessRules.classifyDtrByManufacturer(order.manufacturer, ov.nonDtrManufacturers) === 'NON-DTR';
+  if (!nonDtr) return null;
+  const { fobRounded, suppfob, priced, hasSuppfobOverride, suppFobMeta, isRuleOverride } = resolveOrderFob(order, ov, licensor);
+  if (fobRounded == null || suppfob == null) return null;
+  const currency = BLBusinessRules.pricingRuleCountryGroup(order.countryRaw) === 'TR' ? 'TRY' : 'USD';
+  const prices = { nonDtr, fob:fobRounded, suppFob:suppfob, currency };
+  if (hasSuppfobOverride && !isRuleOverride) return { ...prices, origin:suppFobMeta?.origin || (suppFobMeta ? 'manual' : 'cpupdate') };
+  const meta = automaticRuleMeta(priced.rule, false, order.countryRaw);
+  if (!meta) return prices;
+  const { royalty, commission, effectiveRoyalty, hologramCost } = meta;
+  return { ...prices, royalty, commission, effectiveRoyalty, hologramCost, direction:'supplier' };
 }
 
 // selector:
@@ -3648,14 +3674,21 @@ function buildBacklogDetailRows(asasOrders, antrepoMap, overrides, selector, opt
 
   // Rapor ve Excel aynı segment eşlemesini ve CP'nin satır anahtarlı not
   // kaydını kullanır; not okumak için CP lojistik/fiyat projeksiyonu kurulmaz.
-  return backlogTemplateRowsFromSegments(source, overrides, null).map(row => {
+  const includeInternalMeta = options?.includeInternalMeta === true;
+  const pricingByOrder = new Map();
+  return backlogTemplateRowsFromSegments(source, overrides, null).map((row, index) => {
     // _backlogExcel yalnız Excel yazıcısının işine yarar; iç meta istenmediyse
     // yanıtı şişirmesin. Rapor penceresi (includeInternalMeta) aynı satırları
     // standart Backlog Excel'ine aktarır: meta olmadan _BL_ACTUAL_ANTREPO /
     // _BL_HANDOVER_DATE / _BL_SHIP_CONFIRMATION_DATE boş kalıyor ve parsiyel
     // satırlarının ANTREPO GİRİŞ TARİHİ ile ANTREPO-RETAIL formülleri boş çıkıyordu.
     const { _backlogExcel, _plmId, _colourCode, _modelName, _imageRef, _partial, ...rest } = row;
-    if(options&&options.includeInternalMeta)return {...rest,_plmId,_colourCode,_modelName,_imageRef,_partial,_backlogExcel};
+    if(includeInternalMeta){
+      const order = sourceOrderRef(source[index]) || source[index];
+      if(!pricingByOrder.has(order))pricingByOrder.set(order,backlogFobPricing(order,overrides));
+      const pricing=pricingByOrder.get(order);
+      return {...rest,_plmId,_colourCode,_modelName,_imageRef,_partial,_backlogExcel,...(pricing?{_fobPricing:pricing}:{})};
+    }
     return rest;
   });
 }

@@ -294,7 +294,9 @@
     const count=q.offers.length?`<span class="blCellTotal" title="${esc(L('Teklif sayısı','Quotations'))}">${q.offers.length}</span>`:'';
     const who=mfr||waiting||count?`<div class="blCellLine">${mfr}${waiting}${count}</div>`:'';
     const open=drawer?`<button type="button" class="kolManualBtn kolPsOpenBtn" data-pd-drawer-open="${esc(model.modelKey)}" tabindex="-1" title="${esc(L('Fiyat çekmecesini aç','Open price drawer'))}" aria-label="${esc(L('Fiyat çekmecesini aç','Open price drawer'))}">⤢</button>`:'';
-    return `<td class="pdQuotesCol kolPriceStripTd${q.approved?' isConfirmed':''}" data-pd-quotes${drawer?` data-pd-drawer="${esc(model.modelKey)}"`:''} title="${esc(tip.join('\n'))}"><div class="kolPs blCellCol"><div class="blCellStack">${supp}${fob}</div>${who}</div>${open}</td>`;
+    const sourceFob=drawer?window.BLPriceHoverFacts?.(drawer,'collection'):null;
+    const hover=sourceFob&&sourceFob.suppFob===q.main?.price&&q.fob===sourceFob.fob?window.BLPriceLineage.hoverAttributes(drawer,'collection','supplierFob',tip.join('\n')):` title="${esc(tip.join('\n'))}"`;
+    return `<td class="pdQuotesCol kolPriceStripTd${q.approved?' isConfirmed':''}" data-pd-quotes${drawer?` data-pd-drawer="${esc(model.modelKey)}"`:''}${hover}><div class="kolPs blCellCol"><div class="blCellStack">${supp}${fob}</div>${who}</div>${open}</td>`;
   }
   function quotesText(model,info,stats){
     const q=quotesModel(model,info,stats);

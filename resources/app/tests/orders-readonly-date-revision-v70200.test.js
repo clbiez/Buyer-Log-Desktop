@@ -18,7 +18,7 @@ function sliceBetween(startNeedle, endNeedle) {
 
 test('v7.0.200 Orders salt-okunur Ex-Factory revizyonunda orijinal → revize tarih görünür', () => {
   const cell = sliceBetween('function cellHtml(', 'function cellPlainText(');
-  assert.match(cell, /const viewOnly = \(value, renderedHtml\) =>/);
+  assert.match(cell, /const viewOnly = \(value, renderedHtml, hover=\x27\x27\) =>/);
   assert.match(cell, /const body = renderedHtml == null \? escapeHtml\(text\) : String\(renderedHtml\)/);
 
   const ex = sliceBetween("case 'exfactory': {", "case 'retailEdit': {");

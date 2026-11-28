@@ -393,7 +393,7 @@
   // ASAS order row priced by Final FOB or Supplier FOB; TRY for Turkey, USD otherwise.
   function orderPriceObservation(row,moduleId,chosen,index,fields){
     const country=text(fields.value(row,moduleId,'country')),price=toNumber(fields.value(row,moduleId,chosen==='supplierFob'?'supplierFob':'fob'));
-    return canonicalObservation(row,moduleId,{rowId:row._id??index,price:Number.isFinite(price)&&price>0?price:null,currency:isTurkeyCountry(country)?'TRY':'USD'},fields);
+    return canonicalObservation(row,moduleId,{rowId:row._id??index,priceType:chosen,price:Number.isFinite(price)&&price>0?price:null,currency:isTurkeyCountry(country)?'TRY':'USD'},fields);
   }
 
   return {canonicalObservation,orderPriceObservation,DIMENSIONS,FILTER_DIMENSIONS,PLM_DIMENSIONS,COLUMN_PREFIX,isColumnDim,columnName,isFilterDim,columnKeys,PERIOD_FIELDS,GROUP_DIMENSIONS,RELATION_DIMENSIONS,keyOf,prepare,seasons,defaultPeriods,previousSeason,dimensionValues,availableDimensions,periodValues,analyze,scorecardSuppliers,priceMovers,volumeMovers,newcomers,leavers,relations,insights,round};

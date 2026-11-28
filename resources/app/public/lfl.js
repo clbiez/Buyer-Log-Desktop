@@ -1074,8 +1074,9 @@
     let display=def.display?def.display(source):(def.type==='date'?dateTR(raw):(row[col.k]==null||row[col.k]===''?'—':row[col.k]));
     let classes=[];if(def.cls)classes.push(def.cls);if(typeof def.cellClass==='function'){const extra=def.cellClass(source);if(extra)classes.push(extra);}if(def.type==='number'||def.integer)classes.push('num');
     const title=typeof def.title==='function'?def.title(source):def.title;
+    const hover=window.BLPriceLineage?.hoverAttributes(source,'lfl',def,title)??(title?` title="${esc(title)}"`:'');
     const linked=window.BLDetailLinks?.cellHtml?.({column:def.key,label:columnLabel(def),value:raw,displayValue:display,row:source,plmId:source.plmId});
-    return `<td${classes.length?` class="${esc(classes.join(' '))}"`:''}${title?` title="${esc(title)}"`:''}>${def.html?def.html(source):(linked==null?esc(display):linked)}</td>`;
+    return `<td${classes.length?` class="${esc(classes.join(' '))}"`:''}${hover}>${def.html?def.html(source):(linked==null?esc(display):linked)}</td>`;
   }
   let openLflColumnPanel=null;
   const LFL_TABLE_EXPORTS=new Map();
@@ -1497,7 +1498,7 @@
       ...dimensions,
       license:norm(previous&&previous.license)||norm(model&&model.lisans),licensor:norm(previous&&previous.licensor)||norm(model&&model.licensor),
       collectionSeason:norm(model&&model.season),collectionMonth:ownMonth,image:norm(model&&model.img),
-      priceBase:positiveNumber(priced.base),royalty:positiveNumber(priced.royalty)??0,hologram:positiveNumber(priced.hologram)??0,
+      priceBase:positiveNumber(priced.base),supplierFob:positiveNumber(priced.supplierFob),royalty:positiveNumber(priced.royalty)??0,hologram:positiveNumber(priced.hologram)??0,
     };
   }
   function trialValidationDetails(draft,scope=trialScope()){
@@ -1548,7 +1549,7 @@
       id:`trial:${draft.id}`,sheet:'TRIAL',sourceRow:0,orderCode:`TRIAL-${draft.id}`,
       modelName:norm(draft.modelName)||norm(draft.plmId),...dimensions,
       season:scope.season,inStore:month?`${month}-01`:'',inStoreMonth:month,inStoreWeek:'',
-      fob:num(draft.fob),quantity:num(draft.quantity),license:norm(draft.license),licensor:norm(draft.licensor),
+      fob:num(draft.fob),supplierFob:draft.supplierFob,royalty:draft.royalty,hologram:draft.hologram,quantity:num(draft.quantity),license:norm(draft.license),licensor:norm(draft.licensor),
       dtrType:norm(draft.licensor).toLocaleUpperCase('tr-TR')==='DTR'?'DTR':(norm(draft.licensor)?'NON-DTR':''),line:'',
       currency:isTurkeyCountry(dimensions.country||draft.country)?'TRY':'USD',isTrial:true,trialSource:draft.priceSource||'manual',trialModelId:draft.id,
       collectionSeason:norm(draft.collectionSeason),collectionMonth:norm(draft.collectionMonth),

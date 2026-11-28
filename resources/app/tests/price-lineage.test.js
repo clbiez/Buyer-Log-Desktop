@@ -47,3 +47,21 @@ test('Collection lineage shows final FOB above supplier FOB and only shows appli
  for(const label of ['Rule ID','data-cpd-source-report','data-cpd-rule'])assert.ok(cp.includes(label));
  assert.doesNotMatch(cp,/<dt>FOB<\/dt>/);
 });
+
+test('FOB hover shows the effective rate, both prices and the direction that produced them', () => {
+  const order = {nonDtr:true, currency:'USD', fob:10, suppFob:8.33, royalty:10, commission:5, effectiveRoyalty:15, hologramCost:0.2, direction:'supplier'};
+  assert.deepEqual(Lineage.hoverLines(order,'fob','en'),[
+    'FOB: $10.00','Supp. FOB: $8.33','Royalty: 10% + 5% = 15% · Hologram: $0.20',
+    'Supp. FOB = ($10.00 − $0.20) × (1 − 15%) = $8.33',
+  ]);
+  const collection = {...order, currency:'TRY', direction:'final'};
+  assert.deepEqual(Lineage.hoverLines(collection,'supplierFob','tr'),[
+    'Supp. FOB: ₺8,33','FOB: ₺10,00','Royalty: 10% + 5% = 15% · Hologram: ₺0,20',
+    'FOB = ₺8,33 ÷ (1 − 15%) + ₺0,20 = ₺10,00',
+  ]);
+  assert.deepEqual(Lineage.hoverLines({...order,suppFob:''},'fob','tr'),[]);
+  assert.deepEqual(Lineage.hoverLines({...order,nonDtr:false},'fob','tr'),[]);
+  assert.deepEqual(Lineage.hoverLines({...order,nonDtr:false,direction:''},'supplierFob','en'),['Supp. FOB: $8.33','FOB: $10.00']);
+  assert.deepEqual(Lineage.hoverLines({...order,suppFob:0,direction:'',origin:'manual'},'supplierFob','tr'),
+    ['Supp. FOB: $0,00','FOB: $10,00','Supp. FOB elle girildi']);
+});

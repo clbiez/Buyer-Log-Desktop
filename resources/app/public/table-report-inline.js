@@ -110,7 +110,11 @@ function cellHtml(col,row,moduleId){
   const html=lines.map((fields,index)=>{
     const parts=fields.map(field=>({field,text:cellText(field,row)})).filter(part=>part.text);
     if(!parts.length)return '';
-    return '<div class="'+(index===0?'blDetailReportPrimary':'blDetailReportSub')+'">'+parts.map(part=>'<span title="'+esc(part.field.label+': '+part.text)+'">'+esc(part.text)+'</span>').join(' · ')+'</div>';
+    return '<div class="'+(index===0?'blDetailReportPrimary':'blDetailReportSub')+'">'+parts.map(part=>{
+      const priceField=root.BLPriceLineage?.hoverField(moduleId,part.field,row);
+      const hover=priceField?' data-bl-price-field="'+priceField+'"':'';
+      return '<span'+hover+' title="'+esc(part.field.label+': '+part.text)+'">'+esc(part.text)+'</span>';
+    }).join(' · ')+'</div>';
   }).join('');
   return html||'—';
 }
@@ -334,6 +338,10 @@ function render(key){
   contexts.set(key,context);
   const span=projected.length+(images?1:0)+(checkable?1:0)||1;
   const table=el.querySelector('table');
+  table._blPriceHoverFor=(element,field)=>{
+    const row=contexts.get(key)?.shown[Number(element.closest('td[data-r]')?.dataset.r)];
+    return row?root.BLPriceLineage?.hoverDetails(row,moduleId,field):null;
+  };
   sizeColumns(table,wrap,context);
   assignHtml(table.querySelector('thead'),'<tr class="blDetailColumnRow">'+(checkable?'<th><input type="checkbox" data-tr-check="all" aria-label="'+esc(L('Sayfadaki satırları seç','Select rows on this page'))+'"></th>':'')+(images?'<th class="blDetailImageHead"><button type="button" class="tbtn" data-tr-image-size aria-haspopup="dialog" title="'+esc(L('Görsel boyutunu değiştir','Change image size'))+'">'+esc(L('Görsel','Image'))+'</button></th>':'')+projected.map(col=>{
     const filterable=typeof adapter.filter==='function';
