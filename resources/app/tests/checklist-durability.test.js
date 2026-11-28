@@ -275,7 +275,7 @@ test('Collection Checklist selections are journalled immediately and restored af
     KOL_CHECKLIST_STATUSES:['open','approved','rejected','notRequired'],KOL_STORAGE_KEY:'rows',
     kolWorkspaceCanEdit:true,kolBulkPreparing:false,kolWorkspaceOwnerId:'buyer',kolLflCountryExclusions:[],kolWorkspaceRevision:1,kolNextId:2,
     kolManufacturers:[],kolSelected:new Set(),kolWorkspaceSaving:false,kolHiddenCols:new Set(),appLang:'en',
-    kolRequireWorkspaceEdit:()=>true,kolChecklistColumns:()=>ctx.kolCustomCols,
+    kolRequireWorkspaceEdit:()=>true,kolRequireRowEdit:()=>true,kolChecklistColumns:()=>ctx.kolCustomCols,
     kolCellLinkedToModel:()=>false,kolEffectiveValue:(r,k)=>r[k],kolPushUndo:()=>{},
     kolWriteGroupedStorageValue:(r,k,v)=>{r[k]=v;},kolNormalizeModelGroups:r=>r,kolPersistableRow:r=>({...r}),
     kolManufacturersForPersistence:()=>[],kolStatusEntries:()=>[],kolQueueWorkspaceSave:()=>{},

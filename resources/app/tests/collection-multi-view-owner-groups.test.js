@@ -12,6 +12,8 @@ const groups = require('../public/collection-model-groups.js');
 const source = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
 const start = source.indexOf('function kolApplyCombinedWorkspaces(items){');
 const end = source.indexOf('\nasync function kolLoadWorkspaceBatch(', start);
+// Birleşik yükleme, çoklu görünüm düzenleme motorunun (sahip meta + taslak geri yükleme) gerçek kaynağını kullanır.
+const multiEngine = source.slice(source.indexOf('const KOL_MULTI_LOCAL_KEYS='), start);
 const normalizer = source.slice(source.indexOf('function kolNormalizeModelGroups(rows){'), source.indexOf('\nfunction kolLinkImportedColourVariants('));
 
 function combine(items) {
@@ -21,9 +23,10 @@ function combine(items) {
     migrateKolRow: row => row, kolNormalizeLflCountryExclusions: value => value || [], norm: v => String(v || '').trim(),
     KOL_STATUS_API: { normalize: () => [] }, kolNormalizeCustomCols: cols => cols,
     refreshSubmfrList: noop, loadKolColState: noop, kolWorkspaceSetReadonly: noop, renderKol: noop, renderKolScopeFilters: noop, scheduleOverviewCollectionSummaryRender: noop,
+    clearTimeout: noop, setTimeout: () => 0, BLStorage: { getItem: () => null, setItem: noop, removeItem: noop }, showToast: noop, kolSetSaveFeedback: noop, appLang: 'tr',
   };
   vm.createContext(ctx);
-  vm.runInContext(`var kolWorkspaceMode,kolWorkspaceOwnerId,kolWorkspaceRevision,kolWorkspaceCanEdit,kolLflCountryExclusions,kolLflCountryExclusionsByOwner,kolStatusCatalog,kolManufacturers,kolCustomCols,kolNextId,kolUndoStack,kolRedoStack;\n${normalizer}\n${source.slice(start, end)}\nthis.run=items=>{kolApplyCombinedWorkspaces(items);return kolRows;};`, ctx);
+  vm.runInContext(`var kolWorkspaceMode,kolWorkspaceOwnerId,kolWorkspaceRevision,kolWorkspaceCanEdit,kolLflCountryExclusions,kolLflCountryExclusionsByOwner,kolStatusCatalog,kolManufacturers,kolCustomCols,kolNextId,kolUndoStack,kolRedoStack;\n${normalizer}\n${multiEngine}\n${source.slice(start, end)}\nthis.run=items=>{kolApplyCombinedWorkspaces(items);return kolRows;};`, ctx);
   return JSON.parse(JSON.stringify(ctx.run(items)));
 }
 // Her sahibin kendi kaydettiği satırlar (kendi sayfasında normalize edilmiş).
