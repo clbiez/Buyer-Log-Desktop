@@ -455,7 +455,8 @@
     const motion = slideAttrs(el, page);
     if (el.type === 'area') {
       const on = S.areaSel === el.key;
-      return { attr: motion + ` data-area="${esc(el.key)}" title="${esc(L('Grup alanı · tıklayın: seçin ve kenarlardan boyutlandırın · sürükleyin: taşıyın', 'Group area · click to select and resize from the edges · drag to move'))}"`, cls: (on ? ' isSel' : '') + (el.cont ? ' isCont' : ''), inner: on && !el.cont ? AREA_HANDLES.map(d => `<span class="psHandle" data-h="${d}" data-ah="${d}"></span>`).join('') : '' };
+      const handles = on && !el.cont ? AREA_HANDLES.map(d => `<span class="psHandle" data-h="${d}" data-ah="${d}"></span>`).join('') : '';
+      return { attr: motion + ` data-area="${esc(el.key)}" title="${esc(L('Grup alanı · tıklayın: seçin ve kenarlardan boyutlandırın · sürükleyin: taşıyın', 'Group area · click to select and resize from the edges · drag to move'))}"`, cls: (on ? ' isSel' : '') + (el.cont ? ' isCont' : ''), inner: '<span class="psGroupBoard" aria-hidden="true"></span>' + handles };
     }
     if (el.type === 'hdr') return { attr: motion + ` data-hdr="${esc(el.key)}"${el.area != null ? ` data-area-hdr="${esc(el.key)}"` : ''}${el.pins ? ` data-pins="${esc(el.pins.join('\u001f'))}"` : ''} title="${esc(el.area != null ? L('Tıklayın: grup alanını seçin · sürükleyin: taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group area · drag to move · double-click to rename') : L('Tıklayın: grubu seçip kenarlardan boyutlandırın · sürükleyin: grubu taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group and resize from the edges · drag to move the group · double-click to rename'))}"`, cls: '', inner: '' };
     const c = S.doc.cards[el.id] || {}, sel = S.sel.has(el.id), primary = sel && S.primary === el.id;

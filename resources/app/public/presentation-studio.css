@@ -52,6 +52,8 @@
 .psDocHdr{cursor:grab}
 .psArea{cursor:move}
 .psGroupBoard{pointer-events:none}
+.psPage>.psGroupBoard{box-sizing:content-box;margin:-2px;padding:1px}
+.psArea>.psGroupBoard{position:absolute;inset:-2px}
 .psArea.isCont,.psArea.isVirtual{pointer-events:none}
 .psArea .psHandle{pointer-events:auto}
 .psRename{width:100%}

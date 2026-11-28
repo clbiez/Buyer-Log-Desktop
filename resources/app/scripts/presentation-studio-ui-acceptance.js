@@ -352,8 +352,8 @@ function demoImages() {
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     assert.equal(await page.$('.psDialog'), null, 'Esc yalnız seçimi kaldırır');
     assert.equal(await page.evaluate(() => BLPresentationStudio._state().areaSel), null);
-    assert.ok(await page.$eval('.psArea', el => { const style = getComputedStyle(el); return !el.classList.contains('isSel') && style.outlineStyle === 'solid' && style.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), 'seçili olmayan grup panosu görünür');
-    assert.ok(await page.$eval('.psGroupBoard', el => { const style = getComputedStyle(el); return style.outlineStyle === 'solid' && style.pointerEvents === 'none'; }), 'akış grubu panosu görünür, kartların seçimini engellemez');
+    assert.ok(await page.$eval('.psArea:not(.isSel) .psGroupBoard', el => { const style = getComputedStyle(el); return style.borderTopStyle === 'solid' && style.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), 'seçili olmayan grup panosu görünür');
+    assert.ok(await page.$eval('.psPage > .psGroupBoard', el => { const style = getComputedStyle(el); return style.borderTopStyle === 'solid' && style.pointerEvents === 'none'; }), 'akış grubu panosu görünür, kartların seçimini engellemez');
     // Alanı olmayan gruba tıklama: seçim çerçevesi ve kenar tutamakları açılır; tutamaktan boyutlanınca grup alana alınır.
     const flowKey = await page.evaluate(() => { const S = BLPresentationStudio._state(); const h = S.res.pages[0].items.find(i => i.kind === 'hdr' && !i.area && !i.pinOf); return h && h.key; });
     if (flowKey) {
