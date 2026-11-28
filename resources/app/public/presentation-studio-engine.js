@@ -116,7 +116,10 @@
       const out = {};
       if (c.excluded === true) out.excluded = true;
       if (typeof c.vgroup === 'string' && c.vgroup.length <= 2000) out.vgroup = c.vgroup;
-      if (c.pinned === true && pageIds.has(c.page) && [c.x, c.y, c.w, c.h].every(v => Number.isFinite(Number(v)))) Object.assign(out, { pinned: true, page: c.page, x: Number(c.x), y: Number(c.y), w: Math.max(20, Number(c.w)), h: Math.max(20, Number(c.h)) });
+      if (c.pinned === true && pageIds.has(c.page) && [c.x, c.y, c.w, c.h].every(v => Number.isFinite(Number(v)))) {
+        Object.assign(out, { pinned: true, page: c.page, x: Number(c.x), y: Number(c.y), w: Math.max(20, Number(c.w)), h: Math.max(20, Number(c.h)) });
+        if (c.detached === true) out.detached = true;
+      }
       if (Object.keys(out).length) cards[id] = out;
     }
     const labels = {};
@@ -215,14 +218,16 @@
       const cardY = y + hH + g.hGap, out = [], hdrs = [];
       if (cardY + g.cellH > g.bottom + 0.01) return null;
       let seg = null, any = false, stop = false, n = 0;
-      const close = () => { if (seg && g.hH) { const hd = { kind: 'hdr', key: seg.ch.key, vals: seg.ch.vals, cont: seg.cont, count: seg.ch.total, x: seg.x, y, w: seg.x2 - seg.x, h: hH }; out.push(hd); hdrs.push(hd); } seg = null; };
+      const close = () => { if (seg && g.hH) { const hd = { kind: 'hdr', key: seg.ch.key, vals: seg.ch.vals, cont: seg.cont, count: seg.ch.total, x: seg.x, y, w: seg.x2 - seg.x, h: hH, members: seg.members }; out.push(hd); hdrs.push(hd); } seg = null; };
       for (let c = 0; c < g.cols && queue.length; c++) {
         const ch = queue[0];
         if (ch.brk && placed + n > 0 && ch.items.length === ch.total) { stop = true; break; }
         const x = colX(g, c);
         if (hit({ x, y, w: g.cellW, h: hH + g.hGap + g.cellH })) { close(); continue; }
-        if (!seg || seg.ch !== ch) { close(); seg = { ch, x, cont: ch.cont || ch.items.length < ch.total }; }
-        out.push({ kind: 'card', id: ch.items.shift(), x, y: cardY, w: g.cellW, h: g.cellH });
+        if (!seg || seg.ch !== ch) { close(); seg = { ch, x, cont: ch.cont || ch.items.length < ch.total, members: [] }; }
+        const id = ch.items.shift();
+        seg.members.push(id);
+        out.push({ kind: 'card', id, x, y: cardY, w: g.cellW, h: g.cellH });
         seg.x2 = x + g.cellW; n++; any = true;
         if (!ch.items.length) queue.shift();
       }
@@ -288,7 +293,7 @@
       }
       let s = best;
       if (!s) { if (placed === 0 && part) s = part; else break; }
-      if (g.hH) items.push({ kind: 'hdr', key: ch.key, vals: ch.vals, cont: ch.cont, count: ch.total, x: colX(g, s.c), y: s.y, w: s.bw, h: s.hh });
+      if (g.hH) items.push({ kind: 'hdr', key: ch.key, vals: ch.vals, cont: ch.cont, count: ch.total, x: colX(g, s.c), y: s.y, w: s.bw, h: s.hh, members: s.pl.map(p => p.id) });
       for (const p of s.pl) items.push({ kind: 'card', id: p.id, x: p.x, y: p.y, w: p.w, h: p.h });
       for (let j = s.c; j < s.c + s.w; j++) tops[j] = s.bottom + g.groupGap;
       lastY = s.y; placed += s.pl.length;
@@ -297,6 +302,8 @@
     }
     return items;
   }
+
+  const pinHeaderRoom = (g, w, key, vals, count = 1) => g.hH ? g.hdrH({ key, vals, count, w, cont: false }) + g.hGap : 0;
 
   /* Yerleşim: belgeyi okur, otomatik sayfaları ekler/budar (doc.pages
      güncellenir), sayfa başına öğe listesi döndürür. */
@@ -314,11 +321,12 @@
     const place = doc.style.keepGroups ? layoutPageBlocks : layoutPageFlow;
     const valsOf = new Map();
     if (g.hH) for (const id of doc.order) { const gi = groupOf(id); if (!valsOf.has(gi.key)) valsOf.set(gi.key, gi.vals); }
-    /* Grubundan ayrı sabitlenen kart: aynı sayfada grubun akan başlığı yoksa
-       kartın hemen üstüne kendi başlığı konur (akış o bandı boş bırakır). */
+    /* Boş alana bırakılarak ayrılan kart ve akış başlığı olmayan diğer sabitler
+       kendi başlık bandını ayırır. */
     const pinHdr = (it, count) => {
       const key = effectiveKey(doc, it.id, groupOf), hd = { kind: 'hdr', key, vals: valsOf.get(key) || splitVals(doc, key) || key.split(SEP), cont: false, count, x: it.x, w: it.w, pinOf: it.id };
-      hd.h = g.hdrH(hd); hd.y = it.y - g.hGap - hd.h; return hd;
+      const room = pinHeaderRoom(g, it.w, key, hd.vals, count);
+      hd.h = room - g.hGap; hd.y = it.y - room; return hd;
     };
     const pad = (it, need) => {
       const top = need && need.has(it.id) ? pinHdr(it, 1).y : it.y;
@@ -438,7 +446,7 @@
         // Sayfanın kendi alanları önce (öncelik sırasıyla), önceki sayfadan devam edenler sonra.
         const specs = [...(areaSpecs.get(pid) || []), ...carry]; carry = [];
         for (const sp of specs) {
-          const obs = items.filter(it => it.kind === 'area' || it.pinned).map(it => ({ x: it.x - g.gap / 2, y: it.y - g.gap / 2, w: it.w + g.gap, h: it.h + g.gap }));
+          const obs = obstacles(items);
           const whole = !sp.cont && obs.length ? moveWhole(sp, obs) : null;
           // Sayfada bütün olarak yer yoksa alan biçimi bozulmadan sonraki sayfaya geçer (en çok 3 sayfa ötelenir).
           if (!sp.cont && obs.length && !whole && (sp.moved || 0) < 3) { carry.push({ ...sp, moved: (sp.moved || 0) + 1 }); continue; }
@@ -471,18 +479,18 @@
       const set = new Set();
       for (const p of out) {
         const keys = new Set(p.items.filter(i => i.kind === 'hdr').map(i => i.key));
-        for (const it of p.items) if (it.pinned && !keys.has(effectiveKey(doc, it.id, groupOf))) set.add(it.id);
+        for (const it of p.items) if (it.pinned && (doc.cards[it.id].detached || !keys.has(effectiveKey(doc, it.id, groupOf)))) set.add(it.id);
       }
       return set;
     };
-    let out = run(null);
+    let need = g.hH ? new Set(Object.values(pinned).flatMap(items => items.filter(it => doc.cards[it.id].detached).map(it => it.id))) : null;
+    let out = run(need);
     if (g.hH) {
-      // Başlık bandı gereken sabitler: ikinci geçişte yeni yalnız kalan olursa kümeye eklenip yeniden yerleşir.
-      let need = lonely(out), still = need;
-      for (let k = 0; k < 3 && need.size; k++) {
-        out = run(need); still = lonely(out);
-        if ([...still].every(id => need.has(id))) break;
+      let still = lonely(out);
+      // Yeni yalnız kalan sabitler varsa onların başlık bandını da ayır.
+      for (let k = 0; k < 3 && [...still].some(id => !need.has(id)); k++) {
         need = new Set([...need, ...still]);
+        out = run(need); still = lonely(out);
       }
       for (const p of out) {
         // Aynı gruptan, aynı hizada yan yana duran sabit kartlar tek başlığı paylaşır.
@@ -560,7 +568,12 @@
     return resolvePinned(doc);
   }
 
-  function pinAt(doc, id, it) { const c = doc.cards[id] || (doc.cards[id] = {}); Object.assign(c, { pinned: true, page: it.page, x: it.x, y: it.y, w: it.w, h: it.h }); }
+  function pinAt(doc, id, it) {
+    const c = doc.cards[id] || (doc.cards[id] = {});
+    if (it.detached === true) c.detached = true;
+    else if (it.detached === false || !c.pinned) delete c.detached;
+    Object.assign(c, { pinned: true, page: it.page, x: it.x, y: it.y, w: it.w, h: it.h });
+  }
   /* Sabitlemeyi kaldırır; kart, bulunduğu konumdan önceki akış kartının ardına
      yerleşir ve o kartın görsel grubunu alır (kaynak veri değişmez). */
   function unpin(doc, ids, res, groupOf) {
@@ -702,5 +715,5 @@
 
   return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
     buildChunks, layoutPageFlow, layoutPageBlocks, layout, conflicts, findFree, resolvePinned, pageChangeConflicts, applyPageChange,
-    effectiveKey, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
+    effectiveKey, pinHeaderRoom, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
 });

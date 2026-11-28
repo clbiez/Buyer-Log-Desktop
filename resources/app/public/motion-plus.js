@@ -612,7 +612,14 @@
     if(effect){layoutEffects.set(element,effect);const done=()=>{if(layoutEffects.get(element)===effect)layoutEffects.delete(element);};effect.addEventListener?.('finish',done,{once:true});effect.addEventListener?.('cancel',done,{once:true});}
     return effect;
   }
-  root.BLMotionPlus=Object.freeze({enabled,play,theme,startup,prepareNavigation,arrive,activate,setEnabled,disclosure,reflow,pivotChange,speeds:SPEED});
+  // The owner batches geometry reads and commits the destination. Only the pixels move.
+  function layoutSlide(element,x,y){
+    if(!enabled()||!element?.isConnected||Math.hypot(x,y)<1)return null;
+    const effect=start(element,[{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:duration('overlay'),fill:'backwards'});
+    if(effect)effect.id='bl-motion-layout-slide';
+    return effect;
+  }
+  root.BLMotionPlus=Object.freeze({enabled,play,theme,startup,prepareNavigation,arrive,activate,setEnabled,disclosure,reflow,layoutSlide,pivotChange,speeds:SPEED});
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
 })(typeof window!=='undefined'?window:globalThis);

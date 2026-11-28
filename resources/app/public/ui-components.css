@@ -15572,7 +15572,7 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
   /* Ürün sahibi kararı: modül kapsayıcıları, KPI kartları ve boş durumlar da çerçevelidir. */
   .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.pdHistoryDetail,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),
 html[data-ui-system="manifest"] .ovHome > [data-overview-widget],
@@ -16325,11 +16325,13 @@ html[data-ui-system="manifest"] .psThumbArea {background:color-mix(in srgb,var(-
 }
 html[data-ui-system="manifest"] .psChipAi {background:transparent;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-decoration:underline dotted
 }
-html[data-ui-system="manifest"] .psArea:hover {background:color-mix(in srgb,var(--ui-accent) 4%,transparent)
+html[data-ui-system="manifest"] .psStudio .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 12%,transparent)
 }
-html[data-ui-system="manifest"] .psArea.isSel {background:color-mix(in srgb,var(--ui-accent) 8%,transparent)
+html[data-ui-system="manifest"] .psStudio .psArea:hover > .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 17%,transparent)
 }
-html[data-ui-system="manifest"] .psArea.isVirtual {background:color-mix(in srgb,var(--ui-accent) 10%,transparent)
+html[data-ui-system="manifest"] .psStudio .psArea.isSel > .psGroupBoard {background:color-mix(in srgb,var(--ui-accent) 22%,transparent)
+}
+html[data-ui-system="manifest"] .psStudio .psArea.isVirtual {background:color-mix(in srgb,var(--ui-accent) 8%,transparent)
 }
 html[data-ui-system="manifest"] .psOk {color:var(--ui-success)
 }

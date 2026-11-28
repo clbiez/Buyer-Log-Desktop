@@ -221,10 +221,10 @@
     const dims = S.dims.get(m.identity.source);
     return { src: m.identity.source, w: dims ? dims.w : 0, h: dims ? dims.h : 0 };
   }
-  function commit(fn, { save = true } = {}) {
+  function commit(fn, { save = true, slide = null } = {}) {
     pushHistory();
     fn();
-    relayout(); render();
+    relayout(); render(slide);
     if (save) scheduleSave();
   }
   function pushHistory() { S.hist.push(JSON.stringify(S.doc)); if (S.hist.length > 100) S.hist.shift(); S.fut = []; }
@@ -368,6 +368,7 @@
     if (!S) return;
     clearTimeout(saveTimer); saveDeck();
     closePop();
+    stopSlides();
     S.unbind?.();
     const host = S.host;
     root.BLLayerSystem?.closeDialog?.(host);
@@ -443,12 +444,21 @@
   }
 
   /* ---------------- Çizim ---------------- */
-  function editorAttrs(el) {
+  function slideAttrs(el, page) {
+    const owner = el.type === 'area' ? el.key : el.area;
+    const fragment = el.cont ? `continued:${page}:` : '';
+    const key = el.type === 'area' ? `${fragment}area:${owner}` : el.type === 'card' ? `card:${el.id}`
+      : owner != null ? `${fragment}area-header:${owner}` : `header:${(el.pins || el.members)?.[0] ?? el.key}`;
+    return ` data-ps-slide="${esc(key)}"${owner != null ? ` data-ps-owner="${esc(owner)}"` : ''}`;
+  }
+  function editorAttrs(el, page) {
+    const motion = slideAttrs(el, page);
     if (el.type === 'area') {
       const on = S.areaSel === el.key;
-      return { attr: ` data-area="${esc(el.key)}" title="${esc(L('Grup alanı · tıklayın: seçin ve kenarlardan boyutlandırın · sürükleyin: taşıyın', 'Group area · click to select and resize from the edges · drag to move'))}"`, cls: (on ? ' isSel' : '') + (el.cont ? ' isCont' : ''), inner: on && !el.cont ? AREA_HANDLES.map(d => `<span class="psHandle" data-h="${d}" data-ah="${d}"></span>`).join('') : '' };
+      const handles = on && !el.cont ? AREA_HANDLES.map(d => `<span class="psHandle" data-h="${d}" data-ah="${d}"></span>`).join('') : '';
+      return { attr: motion + ` data-area="${esc(el.key)}" title="${esc(L('Grup alanı · tıklayın: seçin ve kenarlardan boyutlandırın · sürükleyin: taşıyın', 'Group area · click to select and resize from the edges · drag to move'))}"`, cls: (on ? ' isSel' : '') + (el.cont ? ' isCont' : ''), inner: '<span class="psGroupBoard" aria-hidden="true"></span>' + handles };
     }
-    if (el.type === 'hdr') return { attr: ` data-hdr="${esc(el.key)}"${el.area ? ` data-area-hdr="${esc(el.key)}"` : ''}${!el.area && el.pins ? ` data-pins="${esc(el.pins.join('\u001f'))}"` : ''} title="${esc(el.area ? L('Tıklayın: grup alanını seçin · sürükleyin: taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group area · drag to move · double-click to rename') : L('Tıklayın: grubu seçip kenarlardan boyutlandırın · sürükleyin: grubu taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group and resize from the edges · drag to move the group · double-click to rename'))}"`, cls: '', inner: '' };
+    if (el.type === 'hdr') return { attr: motion + ` data-hdr="${esc(el.key)}"${el.area != null ? ` data-area-hdr="${esc(el.key)}"` : ''}${el.pins ? ` data-pins="${esc(el.pins.join('\u001f'))}"` : ''} title="${esc(el.area != null ? L('Tıklayın: grup alanını seçin · sürükleyin: taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group area · drag to move · double-click to rename') : L('Tıklayın: grubu seçip kenarlardan boyutlandırın · sürükleyin: grubu taşıyın · çift tıklayın: yeniden adlandırın', 'Click to select the group and resize from the edges · drag to move the group · double-click to rename'))}"`, cls: '', inner: '' };
     const c = S.doc.cards[el.id] || {}, sel = S.sel.has(el.id), primary = sel && S.primary === el.id;
     const cls = (sel ? ' isSel' : '') + (S.res.conflicts.has(el.id) ? ' isConflict' : '') + (el.pinned ? ' isPinned' : '');
     let inner = '';
@@ -456,7 +466,17 @@
     if (c.vgroup != null) inner += `<span class="psBadge psMoved" title="${esc(L(`Görsel olarak başka gruba taşındı · ${sourceName()} verisi değişmedi`, `Moved to another group visually · ${sourceName()} data unchanged`))}">${svg('move')}</span>`;
     if (primary) inner += ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(d => `<span class="psHandle" data-h="${d}"></span>`).join('');
     const m = S.models.get(el.id);
-    return { attr: ` data-id="${esc(el.id)}" tabindex="-1" role="button" aria-label="${esc((m ? m.title : el.id) + (sel ? L(' · seçili', ' · selected') : ''))}"`, cls, inner };
+    return { attr: motion + ` data-id="${esc(el.id)}" tabindex="-1" role="button" aria-label="${esc((m ? m.title : el.id) + (sel ? L(' · seçili', ' · selected') : ''))}"`, cls, inner };
+  }
+  function groupBoards(page) {
+    let html = '';
+    for (const el of page.elements) {
+      const members = el.pins || el.members;
+      if (!members?.length) continue;
+      const bottom = Math.max(...members.map(id => { const card = S.res.index.get(id); return card.y + card.h; }));
+      html += `<div class="psGroupBoard" aria-hidden="true" data-ps-slide="board:${esc(members[0])}" style="position:absolute;left:${el.x}pt;top:${el.y}pt;width:${el.w}pt;height:${bottom - el.y}pt"></div>`;
+    }
+    return html;
   }
   /* Henüz alanı olmayan grubun seçim çerçevesi (başlığa tıklanınca): kenar tutamaklarından boyutlanınca
      grup kendi alanına alınır. Çerçeve kartları örtmez (yalnız tutamaklar tıklanır). */
@@ -467,16 +487,17 @@
   }
   /* Akıştaki grubun (veya grubundan ayrılmış sabit kartların) bu sayfadaki kapladığı dikdörtgen. */
   function groupFrame(key, pageId, pins) {
-    const parts = pageItems(pageId).filter(i => (i.kind === 'hdr' && i.key === key && !i.area && (pins ? i.pins && i.pins.some(p => pins.includes(p)) : !i.pinOf))
-      || (i.kind === 'card' && !i.area && (pins ? pins.includes(i.id) : !i.pinned && E().effectiveKey(S.doc, i.id, groupOf) === key)));
+    const parts = pageItems(pageId).filter(i => (i.kind === 'hdr' && i.key === key && i.area == null && (pins ? i.pins && i.pins.some(p => pins.includes(p)) : !i.pinOf))
+      || (i.kind === 'card' && i.area == null && (pins ? pins.includes(i.id) : !i.pinned && E().effectiveKey(S.doc, i.id, groupOf) === key)));
     if (!parts.length) return null;
     const x = Math.min(...parts.map(i => i.x)), y = Math.min(...parts.map(i => i.y));
     return { key, page: pageId, pins: pins || null, x, y, w: Math.max(...parts.map(i => i.x + i.w)) - x, h: Math.max(...parts.map(i => i.y + i.h)) - y, n: parts.filter(i => i.kind === 'card').length };
   }
   const clearFrame = () => { S.areaSel = null; S.frame = null; };
-  function render() {
+  function render(slide = null) {
     if (!S) return;
     const t = performance.now();
+    const before = slide && root.BLMotionPlus?.enabled() ? slidePositions(slide) : null;
     renderPages();
     S.perf.render = performance.now() - t;
     // Küçük resimler her karede değil, değişiklik durduktan sonra güncellenir (slider sürüklemesi akıcı kalır).
@@ -484,6 +505,45 @@
     renderTray(); renderBar(); renderStatus(); placeFloat();
     S.$('[data-ps="undo"]').disabled = !S.hist.length; S.$('[data-ps="redo"]').disabled = !S.fut.length;
     if (S.primary && S.sel.has(S.primary)) S.host.querySelector(`.psDocCard[data-id="${CSS.escape(S.primary)}"]`)?.focus({ preventScroll: true });
+    if (before?.size) slideToLayout(before, slide);
+  }
+  function slidePositions({ area, ids }) {
+    const canvas = S.$('[data-ps="canvas"]').getBoundingClientRect(), positions = new Map();
+    const inside = r => r.bottom > canvas.top && r.top < canvas.bottom && r.right > canvas.left && r.left < canvas.right;
+    const [first, last] = visibleRange(0), pages = S.$('[data-ps="pages"]').children;
+    for (let i = first; i <= last && i < pages.length; i++) {
+      const page = pages[i];
+      const paper = page.lastElementChild;
+      if (!paper?.firstElementChild?.hasAttribute('data-ps-slide')) continue;
+      const bounds = paper.getBoundingClientRect();
+      if (!inside(bounds)) continue;
+      for (const el of paper.children) {
+        const { psSlide, psOwner, id } = el.dataset;
+        if (!psSlide || (area != null && psOwner === area) || ids?.has(id)) continue;
+        const rect = el.getBoundingClientRect();
+        if (inside(rect)) positions.set(psSlide, { el, rect, page: page.dataset.psPage, bounds });
+      }
+    }
+    return positions;
+  }
+  function stopSlides() {
+    for (const effect of S.slides || []) effect.cancel();
+    S.slides?.clear();
+  }
+  function slideToLayout(before, slide) {
+    const next = slidePositions(slide), zoom = S.zoom;
+    const effects = S.slides || (S.slides = new Set());
+    for (const effect of effects) if (!effect.effect?.target?.isConnected) { effect.cancel(); effects.delete(effect); }
+    for (const [key, { el, rect, bounds, page }] of next) {
+      const from = before.get(key);
+      if (!from || from.el === el || effects.size >= 48) continue;
+      // For a move between sheets, begin at the edge of the receiving sheet.
+      const y = page !== from.page ? clamp(from.rect.top, bounds.top - rect.height * 0.5, bounds.bottom - rect.height * 0.5) : from.rect.top;
+      const effect = root.BLMotionPlus.layoutSlide(el, (from.rect.left - rect.left) / zoom, (y - rect.top) / zoom);
+      if (!effect) continue;
+      effects.add(effect);
+      for (const event of ['finish', 'cancel']) effect.addEventListener(event, () => effects.delete(effect), { once: true });
+    }
   }
   /* Sanallaştırma: yalnız görünür sayfalar (±1) çizilir; diğerleri doğru boyutta boş kâğıttır.
      Kaydırınca yeni görünen sayfa çizilir; yerleşim ve dışa aktarma bütün sayfaları kullanır. */
@@ -516,7 +576,8 @@
         + `<button type="button" class="tbtn psIcon" data-pa="add" aria-label="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}" title="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}">${sprite('plus')}</button><button type="button" class="tbtn psIcon" data-pa="del" aria-label="${esc(L('Sayfayı sil', 'Delete page'))}" title="${esc(L('Sayfayı sil', 'Delete page'))}"${total < 2 ? ' disabled' : ''}>${sprite('trash')}</button>`;
       if (S.toolsHtml && S.toolsHtml.size > 2000) S.toolsHtml.clear();
       (S.toolsHtml || (S.toolsHtml = new Map())).set(page.id + '|' + toolKey, tools);
-      const html = `<div class="psPageTools">${tools}</div><div class="psPage" style="width:${g.w}pt;height:${g.h}pt;transform:scale(${S.zoom});background:${R().DOC.paper};font-family:${esc(R().fontStack(S.doc.style.font))}">${page.elements ? R().elementsHtml(page, { attrs: editorAttrs, lite: quick }) : ''}${S.frame && S.frame.page === page.id ? frameHtml(S.frame) : ''}<div class="psGuides"></div></div>`;
+      const content = page.elements ? groupBoards(page) + R().elementsHtml(page, { attrs: el => editorAttrs(el, page.id), lite: quick }) : '';
+      const html = `<div class="psPageTools">${tools}</div><div class="psPage" style="width:${g.w}pt;height:${g.h}pt;transform:scale(${S.zoom});background:${R().DOC.paper};font-family:${esc(R().fontStack(S.doc.style.font))}">${content}${S.frame && S.frame.page === page.id ? frameHtml(S.frame) : ''}<div class="psGuides"></div></div>`;
       let w = wrappers.get(page.id);
       if (!w) { w = doc_.createElement('div'); w.className = 'psPageWrap'; w.dataset.psPage = page.id; }
       // Değişmeyen boyut/durum yeniden yazılmaz (her karede yüzlerce sayfada stil yeniden hesabını önler).
@@ -629,7 +690,10 @@
     const fr = f.getBoundingClientRect();
     f.style.left = `${clamp((left + right) / 2 - fr.width / 2, cr.left + 8, root.innerWidth - fr.width - 8)}px`;
     // Üstte yer yoksa seçimin altına iner; grup başlığını kapatmaz.
-    const above = top - fr.height - 10, y = above >= cr.top + 6 ? above : bottom + 10;
+    const headings = new Set(S.sel), headingTop = [...S.host.querySelectorAll('.psDocHdr[data-pins]')]
+      .filter(el => el.dataset.pins.split('\u001f').some(id => headings.has(id)))
+      .reduce((y, el) => Math.min(y, el.getBoundingClientRect().top), top);
+    const above = headingTop - fr.height - 10, y = above >= cr.top + 6 ? above : bottom + 10;
     f.style.top = `${clamp(y, cr.top + 6, cr.bottom - fr.height - 6)}px`;
   }
   function selAction(k) {
@@ -661,6 +725,17 @@
   }
   const pageItems = id => (S.res.pages.find(p => p.id === id) || { items: [] }).items;
   const pinnedRects = (id, except) => pageItems(id).filter(i => i.kind === 'card' && i.pinned && !except.has(i.id));
+  const pinObstacles = (id, except) => pageItems(id).filter(i => (i.pinned && !except.has(i.id)) || (i.pinOf && i.pins.some(id => !except.has(id))));
+  function pinSlot(id, rect, placed, g, detached) {
+    let room = 0;
+    if (detached) {
+      const group = groupOf(id), key = E().effectiveKey(S.doc, id, groupOf);
+      const vals = S.doc.splits[key]?.vals || (group.key === key ? group.vals : key.split(E().SEP));
+      room = E().pinHeaderRoom(g, rect.w, key, vals);
+    }
+    const free = E().findFree({ ...rect, y: Math.max(g.m, rect.y - room), h: rect.h + room }, placed, g);
+    return free ? { footprint: free, card: { ...free, y: free.y + room, h: rect.h, detached } } : null;
+  }
   function snapTargets(id, except, skip = null) {
     const g = S.res.g, xs = [g.m, g.w / 2, g.w - g.m], ys = [g.m, g.h / 2, g.h - g.m];
     for (const it of pageItems(id)) { if ((it.kind === 'card' && except.has(it.id)) || (skip && skip(it))) continue; xs.push(it.x, it.x + it.w / 2, it.x + it.w); ys.push(it.y, it.y + it.h / 2, it.y + it.h); }
@@ -845,11 +920,11 @@
     S.$('[data-ps="drag"]').innerHTML = ''; hideTip(); guides(null);
     S.host.querySelectorAll('.psThumb[data-drop]').forEach(t => t.removeAttribute('data-drop'));
     if (!a.mode || !a.page) { render(); return; }
-    const g = S.res.g;
+    const g = S.res.g, slide = { ids: a.ids };
     if (a.mode === 'insert') {
       const ids = a.items.map(i => i.id), to = E().effectiveKey(S.doc, a.target.id, groupOf);
       let merged = 0;
-      commit(() => { if (!a.single) merged = mergeInto(ids, to); E().insertAt(S.doc, ids, a.target.id, a.target.after, groupOf); });
+      commit(() => { if (!a.single) merged = mergeInto(ids, to); E().insertAt(S.doc, ids, a.target.id, a.target.after, groupOf); }, { slide });
       if (merged) toast(L(`Gruplar birleştirildi: ${merged} model aynı başlık altında. ${sourceName()} verisi değişmedi (Ctrl+Z ile geri alınır).`, `Groups merged: ${merged} models under one title. ${sourceName()} data is unchanged (undo with Ctrl+Z).`));
       else if (ids.some(id => S.doc.cards[id] && S.doc.cards[id].vgroup != null)) toast(L(`Kart görsel olarak yeni gruba taşındı. ${sourceName()} verisi değişmedi.`, `The card moved to a new group visually. ${sourceName()} data is unchanged.`));
       return;
@@ -860,38 +935,43 @@
       let merged = 0, fail = 0;
       commit(() => {
         if (!a.single) merged = mergeInto(ids, to);
-        const placed = pinnedRects(t.page, new Set(ids)).map(r => ({ ...r }));
+        const placed = pinObstacles(t.page, new Set(ids)).map(r => ({ ...r }));
+        const detached = Boolean(S.doc.cards[t.id]?.detached);
         let x = t.x + t.w + g.gap;
         for (const id of ids) {
           E().setGroup(S.doc, id, to, groupOf);
-          const fr = E().findFree({ x, y: t.y, w: t.w, h: t.h }, placed.map(r => ({ x: r.x - g.gap / 2, y: r.y - g.gap / 2, w: r.w + g.gap, h: r.h + g.gap })), g);
+          const fr = pinSlot(id, { x, y: t.y, w: t.w, h: t.h }, placed.map(r => ({ x: r.x - g.gap / 2, y: r.y - g.gap / 2, w: r.w + g.gap, h: r.h + g.gap })), g, detached);
           if (!fr) { fail++; continue; }
-          E().pinAt(S.doc, id, { ...fr, page: t.page }); placed.push(fr); x = fr.x + fr.w + g.gap;
+          E().pinAt(S.doc, id, { ...fr.card, page: t.page }); placed.push(fr.footprint); x = fr.card.x + fr.card.w + g.gap;
         }
-      });
+      }, { slide });
       if (fail) toast(L(`${fail} kart için boş alan bulunamadı.`, `No free space for ${fail} cards.`), 'warning');
       else toast(merged ? L(`Gruplar birleştirildi: ${merged} model aynı başlık altında.`, `Groups merged: ${merged} models under one title.`) : L('Kart aynı gruba alındı ve yanına yerleşti.', 'The card joined the group and was placed alongside.'));
       return;
     }
     let fail = 0, joined = 0;
     commit(() => {
-      const placed = pinnedRects(a.page, a.ids).map(r => ({ ...r }));
+      const placed = pinObstacles(a.page, a.ids);
+      // Hedef grup fare imlecine göre seçilir (kartın tutulduğu köşeye göre değil).
+      const ptr = a.mode === 'thumb' || !a.ptr ? null : toPage(a.page, a.ptr.x, a.ptr.y);
+      const into = ptr ? E().groupAt(S.res, a.page, ptr) : null;
+      const inArea = into == null ? null : pageItems(a.page).find(it => it.kind === 'area' && it.key === into);
       for (const i of a.items) {
-        // Küçük resme bırakılan kart, üstünde grup başlığına (seviye başına bir satır) yer kalacak şekilde konur.
-        const hdrRoom = g.hH ? g.hH + Math.max(0, S.doc.grouping.levels.length - 1) * g.hLine + g.hGap : 0;
-        const r = a.mode === 'thumb' ? { x: g.m, y: g.m + hdrRoom, w: i.it.w, h: i.it.h } : { x: i.it.x + a.off.x, y: i.it.y + a.off.y, w: i.it.w, h: i.it.h };
-        const fr = E().findFree(r, placed, g);
+        if (inArea) {
+          if (!a.single) mergeInto([i.id], inArea.key);
+          const last = [...S.doc.order].reverse().find(x => x !== i.id && E().effectiveKey(S.doc, x, groupOf) === inArea.key);
+          if (last) E().insertAt(S.doc, [i.id], last, true, groupOf);
+          else { E().setGroup(S.doc, i.id, inArea.key, groupOf); S.doc.cards[i.id].pinned = false; }
+          joined++; continue;
+        }
+        const r = { x: a.mode === 'thumb' ? g.m : i.it.x + a.off.x, y: a.mode === 'thumb' ? g.m : i.it.y + a.off.y, w: i.it.w, h: i.it.h };
+        const fr = pinSlot(i.id, r, placed, g, into == null && Boolean(g.hH));
         if (!fr) { fail++; continue; }
-        E().pinAt(S.doc, i.id, { ...fr, page: a.page }); placed.push(fr);
-        // Grup alanının içine bırakılan kart o grubun alanında akar (sabitlenmez).
-        // Hangi gruba/alana bırakıldığı fare imlecinin konumundan anlaşılır (kartın tutulduğu köşeden değil).
-        const ptr = a.ptr ? toPage(a.page, a.ptr.x, a.ptr.y) : null, center = ptr && ptr.x >= 0 && ptr.y >= 0 && ptr.x <= g.w && ptr.y <= g.h ? { x: ptr.x, y: ptr.y } : { x: fr.x + fr.w / 2, y: fr.y + fr.h / 2 }, inArea = a.mode === 'thumb' ? null : pageItems(a.page).find(it => it.kind === 'area' && center.x >= it.x && center.x <= it.x + it.w && center.y >= it.y && center.y <= it.y + it.h);
-        if (inArea) { if (!a.single) mergeInto([i.id], inArea.key); const last = [...S.doc.order].reverse().find(x => x !== i.id && E().effectiveKey(S.doc, x, groupOf) === inArea.key); placed.pop(); if (last) E().insertAt(S.doc, [i.id], last, true, groupOf); else { S.doc.cards[i.id].pinned = false; E().setGroup(S.doc, i.id, inArea.key, groupOf); } joined++; continue; }
+        E().pinAt(S.doc, i.id, { ...fr.card, page: a.page }); placed.push(fr.footprint);
         // Başka grubun alanına bırakılan kart o gruba elle katılır (kaynak veri değişmez, yeni başlık yazılmaz).
-        const into = a.mode === 'thumb' ? null : E().groupAt(S.res, a.page, center);
         if (into != null && into !== E().effectiveKey(S.doc, i.id, groupOf)) { if (!a.single) mergeInto([i.id], into); E().setGroup(S.doc, i.id, into, groupOf); joined++; }
       }
-    });
+    }, { slide });
     if (fail) toast(L(`${fail} kart için boş alan bulunamadı; eski yerinde bırakıldı.`, `No free space for ${fail} cards; left in place.`), 'warning');
     else if (a.bad) toast(L('Çakışma önlendi: kart en yakın boş alana yerleşti.', 'Overlap prevented: the card was placed in the nearest free space.'));
     else if (joined) toast(L(`Kart bırakıldığı gruba elle katıldı. ${sourceName()} verisi değişmedi.`, `The card joined the group it was dropped into. ${sourceName()} data is unchanged.`));
@@ -966,7 +1046,7 @@
     S.areaSel = a.key; S.frame = null; S.sel.clear(); hideFloat();
   }
   function previewArea(a, pid, x, y) {
-    const sig = `${pid}|${x.toFixed(1)}|${y.toFixed(1)}`;
+    const sig = pid == null ? '' : `${pid}|${x.toFixed(1)}|${y.toFixed(1)}`;
     if (sig === a.last) return;
     a.last = sig;
     if (pid == null) { S.doc = JSON.parse(a.base); a.key = a.origKey; a.split = false; }
@@ -976,7 +1056,7 @@
       E().setArea(S.doc, a.key, { page: pid, x, y, w: a.w, h: a.minH, mode: a.mode });
     }
     S.areaSel = pid == null ? null : a.key; S.slider = true;
-    cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(() => { if (!S) return; relayout(); render(); });
+    cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(() => { if (!S) return; relayout(); render({ area: a.key }); });
   }
   function moveAreaDrag(e) {
     const a = S.act, g = S.res.g;
@@ -1001,9 +1081,9 @@
   function endAreaDrag(a) {
     hideTip(); guides(null); cancelAnimationFrame(S.raf); S.slider = false;
     S.host.querySelectorAll('.psThumb[data-drop]').forEach(t => t.removeAttribute('data-drop'));
-    if (!a.page || !a.last) { S.doc = JSON.parse(S.hist.pop()); S.areaSel = null; relayout(); render(); return; }
+    if (!a.page || !a.last) { S.doc = JSON.parse(S.hist.pop()); S.areaSel = null; relayout(); render({ area: a.key }); return; }
     S.fut = []; S.areaSel = a.key; S.frame = null;
-    relayout(); render(); scheduleSave();
+    relayout(); render({ area: a.key }); scheduleSave();
   }
   function moveAreaResize(e) {
     const a = S.act, g = S.res.g;
