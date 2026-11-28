@@ -61,11 +61,30 @@ function normalizeStore(raw) {
   return out;
 }
 
-/* Kaydın tam görünümü: AI okuması + güncel kural fasetleri (kumaş metni, BOM). */
+/* Kaydın tam görünümü: AI okuması + güncel kural fasetleri (kumaş metni, BOM).
+   Gereksiz işi kaldırmak (ilke 05): aynı kumaş metni binlerce modelde tekrar eder ve ayrıştırma
+   pahalıdır; kayıt da depodaki giriş ve BOM kaydı (nesne kimliği) değişmedikçe yeniden kurulmaz.
+   Ölçüm: 5.000 modelde önbelleksiz ~0,7–0,9 sn/istek. */
+const CACHE_LIMIT = 20000;
+const parseCache = new Map();
+function parsedFabric(textValue) {
+  if (!textValue) return null;
+  let hit = parseCache.get(textValue);
+  if (hit === undefined) { if (parseCache.size >= CACHE_LIMIT) parseCache.clear(); hit = fabricInfo.parseMainFabricInfo(textValue); parseCache.set(textValue, hit); }
+  return hit;
+}
+const recordCache = new WeakMap();
 function recordOf(entry, bomEntryFor) {
-  const parsed = entry.input.fabricText ? fabricInfo.parseMainFabricInfo(entry.input.fabricText) : null;
   const bom = typeof bomEntryFor === 'function' ? bomEntryFor(entry.input.plmId || entry.id) : null;
-  return core.buildRecord({ id: entry.id, input: entry.input, ai: entry.ai, parsedFabric: parsed, bomEntry: bom, model: entry.model, at: entry.at });
+  const hit = recordCache.get(entry);
+  if (hit && hit.bom === bom) return hit.rec;
+  const rec = core.buildRecord({ id: entry.id, input: entry.input, ai: entry.ai, parsedFabric: parsedFabric(entry.input.fabricText), bomEntry: bom, model: entry.model, at: entry.at });
+  recordCache.set(entry, { bom, rec });
+  return rec;
+}
+/* İstemciye giden görünüm: çizim, ipucu ve parmak izi için gerekenler (uzun anahtar/not yok). */
+function publicRecord(rec) {
+  return { id: rec.id, fp: rec.fp, classId: rec.classId, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
 }
 
 function createStore(file = DEFAULT_FILE) {
@@ -106,7 +125,7 @@ function createStore(file = DEFAULT_FILE) {
     const models = {};
     for (const entry of Object.values(store.models)) {
       if (want && !want.has(entry.id)) continue;
-      models[entry.id] = recordOf(entry, bomEntryFor);
+      models[entry.id] = publicRecord(recordOf(entry, bomEntryFor));
     }
     return { models, count: Object.keys(store.models).length, taxonomy: core.TAXONOMY_VERSION, stats: store.stats, revision: store._revision, updatedAt: store._updatedAt };
   }
@@ -141,9 +160,9 @@ function acceptAnswer(store, payload, { bomEntryFor = null, now = new Date().toI
   });
   const result = entries.length ? store.save(entries, now) : { saved: [], revision: null };
   const records = {};
-  for (const e of entries) records[e.id] = recordOf(normalizeEntry(e), bomEntryFor);
+  for (const e of entries) records[e.id] = publicRecord(recordOf(normalizeEntry(e), bomEntryFor));
   return { saved: result.saved, missing: parsed.missing, duplicate: parsed.duplicate, unknown: parsed.unknown.slice(0, 20), records, revision: result.revision };
 }
 
 const defaultStore = createStore();
-module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, recordOf, acceptAnswer, createStore, defaultStore };
+module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
