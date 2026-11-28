@@ -1,0 +1,773 @@
+{
+ "arm": "comb",
+ "app": "/home/user/final-6d5b545/wt/cand/resources/app",
+ "version": "8.0.23",
+ "reps": 3,
+ "gapMs": 12000,
+ "runtime": {
+  "node": "24.20.0",
+  "electron": "44.3.0",
+  "NODE_OPTIONS": "--use-openssl-ca --max-old-space-size=3686"
+ },
+ "startup": {
+  "cold": {
+   "cacheDirsRemoved": 1,
+   "serverReadyMs": 565,
+   "ordersFirstRowMs": 10435,
+   "net": {
+    "byKind": {
+     "data:": {
+      "n": 1,
+      "bytes": 2497,
+      "maxMs": 36
+     },
+     "page-projection:orders": {
+      "n": 1,
+      "bytes": 6097591,
+      "maxMs": 6936
+     }
+    },
+    "totalApiBytes": 6121177,
+    "apiRequests": 26
+   },
+   "pageErrors": []
+  },
+  "warm": {
+   "serverReadyMs": 566,
+   "ordersFirstRowMs": 2674,
+   "net": {
+    "byKind": {
+     "data:": {
+      "n": 1,
+      "bytes": 5244,
+      "maxMs": 46
+     },
+     "read-model:orders/query": {
+      "n": 3,
+      "bytes": 1610784,
+      "maxMs": 1273
+     }
+    },
+    "totalApiBytes": 1637513,
+    "apiRequests": 23
+   },
+   "pageErrors": []
+  }
+ },
+ "saves": [
+  {
+   "kind": "Supp. FOB",
+   "i": 0,
+   "codes": [
+    4100015
+   ],
+   "save": {
+    "ms": 37.70958300000348,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 37.70958300000348,
+   "cp": {
+    "ms": 151.3471589999972,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 1,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 189.23008100000152,
+   "orders": {
+    "ms": 6695.043791999997,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 6884.375401000005,
+   "cpuMs": 13090,
+   "windowMs": 18890
+  },
+  {
+   "kind": "not",
+   "i": 0,
+   "codes": [
+    4100718
+   ],
+   "save": {
+    "ms": 34.037586999998894,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 34.037586999998894,
+   "cp": {
+    "ms": 216.8246269999945,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 2,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 250.98652399999264,
+   "orders": {
+    "ms": 6305.733154999994,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 6556.744235000006,
+   "cpuMs": 11360,
+   "windowMs": 18566
+  },
+  {
+   "kind": "toplu Supp. FOB (5)",
+   "i": 0,
+   "codes": [
+    4101410,
+    4102097,
+    4102796,
+    4103476,
+    4104141
+   ],
+   "save": {
+    "ms": 25.121962000004714,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 25.121962000004714,
+   "cp": {
+    "ms": 190.93817399999534,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 3,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 216.18147899999167,
+   "orders": {
+    "ms": 6033.884818999999,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 6250.100078999996,
+   "cpuMs": 11350,
+   "windowMs": 18259
+  },
+  {
+   "kind": "toplu not (5)",
+   "i": 0,
+   "codes": [
+    4104800,
+    4105460,
+    4106183,
+    4106880,
+    4107599
+   ],
+   "save": {
+    "ms": 20.422504000001936,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 20.422504000001936,
+   "cp": {
+    "ms": 142.42893999999797,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 4,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 163.00696299999254,
+   "orders": {
+    "ms": 6000.542979000005,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 6163.618761000005,
+   "cpuMs": 12000,
+   "windowMs": 18173
+  },
+  {
+   "kind": "Del. Type",
+   "i": 0,
+   "codes": [
+    4108303
+   ],
+   "save": {
+    "ms": 23.109607999998843,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 23.109607999998843,
+   "cp": {
+    "ms": 124.76135099999374,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 5,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 147.95266300000367,
+   "orders": {
+    "ms": 6196.269398999997,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 6344.257976000008,
+   "cpuMs": 11750,
+   "windowMs": 18355
+  },
+  {
+   "kind": "Ex-factory",
+   "i": 0,
+   "codes": [
+    4100024
+   ],
+   "save": {
+    "ms": 2145.6258620000153,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 2145.6258620000153,
+   "cp": {
+    "ms": 152.20290499998373,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 6,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 2298.0068570000003,
+   "orders": {
+    "ms": 2320.8802079999878,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 4618.946588000021,
+   "cpuMs": 9420,
+   "windowMs": 16629
+  },
+  {
+   "kind": "Supp. FOB",
+   "i": 1,
+   "codes": [
+    4108950
+   ],
+   "save": {
+    "ms": 28.57517799999914,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 28.57517799999914,
+   "cp": {
+    "ms": 127.94660500000464,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 7,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 156.57271200002288,
+   "orders": {
+    "ms": 2327.448906000005,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2484.04595900001,
+   "cpuMs": 7360,
+   "windowMs": 14494
+  },
+  {
+   "kind": "not",
+   "i": 1,
+   "codes": [
+    4109683
+   ],
+   "save": {
+    "ms": 32.53986499999883,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 32.53986499999883,
+   "cp": {
+    "ms": 140.3828410000133,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 8,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 172.96144700000877,
+   "orders": {
+    "ms": 2283.297086000006,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2456.2798560000083,
+   "cpuMs": 5430,
+   "windowMs": 14466
+  },
+  {
+   "kind": "toplu Supp. FOB (5)",
+   "i": 1,
+   "codes": [
+    4110378,
+    4111027,
+    4111740,
+    4112442,
+    4113153
+   ],
+   "save": {
+    "ms": 42.73770399999921,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 42.73770399999921,
+   "cp": {
+    "ms": 135.3154579999973,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 9,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 178.12525399998412,
+   "orders": {
+    "ms": 2617.658258999989,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2795.8027599999914,
+   "cpuMs": 7490,
+   "windowMs": 14805
+  },
+  {
+   "kind": "toplu not (5)",
+   "i": 1,
+   "codes": [
+    4113864,
+    4114543,
+    4115209,
+    4115853,
+    4116534
+   ],
+   "save": {
+    "ms": 26.92167100001825,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 26.92167100001825,
+   "cp": {
+    "ms": 149.35650799999712,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 10,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 176.33734999998705,
+   "orders": {
+    "ms": 2335.351455999975,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2511.7024159999855,
+   "cpuMs": 6060,
+   "windowMs": 14521
+  },
+  {
+   "kind": "Del. Type",
+   "i": 1,
+   "codes": [
+    4117214
+   ],
+   "save": {
+    "ms": 25.743958000006387,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 25.743958000006387,
+   "cp": {
+    "ms": 96.40020800000639,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 11,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 122.21570900001097,
+   "orders": {
+    "ms": 2298.000782999996,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2420.236383999989,
+   "cpuMs": 4710,
+   "windowMs": 14430
+  },
+  {
+   "kind": "Ex-factory",
+   "i": 1,
+   "codes": [
+    4100192
+   ],
+   "save": {
+    "ms": 94.73532100001466,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 94.73532100001466,
+   "cp": {
+    "ms": 103.22961199999554,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 12,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 198.02498899999773,
+   "orders": {
+    "ms": 2502.3494800000044,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2700.396424000006,
+   "cpuMs": 6360,
+   "windowMs": 14710
+  },
+  {
+   "kind": "Supp. FOB",
+   "i": 2,
+   "codes": [
+    4117922
+   ],
+   "save": {
+    "ms": 40.48853999999119,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 40.48853999999119,
+   "cp": {
+    "ms": 148.5322809999925,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 13,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 189.07840199998464,
+   "orders": {
+    "ms": 2413.825404000003,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2602.919603999995,
+   "cpuMs": 6330,
+   "windowMs": 14612
+  },
+  {
+   "kind": "not",
+   "i": 2,
+   "codes": [
+    4118611
+   ],
+   "save": {
+    "ms": 22.58096300001489,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 22.58096300001489,
+   "cp": {
+    "ms": 140.6778270000359,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 14,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 163.2992100000265,
+   "orders": {
+    "ms": 2595.7861150000244,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2759.1032920000143,
+   "cpuMs": 5800,
+   "windowMs": 14768
+  },
+  {
+   "kind": "toplu Supp. FOB (5)",
+   "i": 2,
+   "codes": [
+    4119335,
+    4120040,
+    4120697,
+    4121379,
+    4122063
+   ],
+   "save": {
+    "ms": 28.057550000026822,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 28.057550000026822,
+   "cp": {
+    "ms": 135.53914099995745,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 15,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 163.6367479999899,
+   "orders": {
+    "ms": 2367.513024999993,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2531.1656359999906,
+   "cpuMs": 6830,
+   "windowMs": 14541
+  },
+  {
+   "kind": "toplu not (5)",
+   "i": 2,
+   "codes": [
+    4122746,
+    4123473,
+    4124168,
+    4124832,
+    4125510
+   ],
+   "save": {
+    "ms": 27.729774000006728,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 27.729774000006728,
+   "cp": {
+    "ms": 168.1665890000295,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 0,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 16,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 195.98546900000656,
+   "orders": {
+    "ms": 2266.477174999949,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2462.482149999996,
+   "cpuMs": 4940,
+   "windowMs": 14472
+  },
+  {
+   "kind": "Del. Type",
+   "i": 2,
+   "codes": [
+    4126224
+   ],
+   "save": {
+    "ms": 21.774726999981795,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 21.774726999981795,
+   "cp": {
+    "ms": 136.30580099998042,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 17,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 158.12653700000374,
+   "orders": {
+    "ms": 2683.3668689999613,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2841.5121679999866,
+   "cpuMs": 7130,
+   "windowMs": 14851
+  },
+  {
+   "kind": "Ex-factory",
+   "i": 2,
+   "codes": [
+    4100376
+   ],
+   "save": {
+    "ms": 108.99166500003776,
+    "status": 200,
+    "attempts": 1,
+    "code": null,
+    "text": ""
+   },
+   "ackMs": 108.99166500003776,
+   "cp": {
+    "ms": 138.65511100000003,
+    "status": 200,
+    "attempts": 1,
+    "delta": true,
+    "rows": 1,
+    "rowPatch": {
+     "steps": 1,
+     "pending": 18,
+     "verified": false
+    },
+    "reloaded": false
+   },
+   "cpReadyMs": 247.6916940000374,
+   "orders": {
+    "ms": 2255.1488119999995,
+    "status": 200,
+    "attempts": 1
+   },
+   "ordersReadyMs": 2502.861280000012,
+   "cpuMs": 5790,
+   "windowMs": 14512
+  }
+ ],
+ "errors": [],
+ "bootMs": 26958,
+ "rows": 24982,
+ "pool": {
+  "prodOnly": 17274,
+  "exCandidates": 6295
+ },
+ "cpOpen": {
+  "ms": 107.49301299999934,
+  "status": 200,
+  "attempts": 1,
+  "delta": false,
+  "rows": 24982,
+  "rowPatch": null,
+  "reloaded": false
+ },
+ "serverCpuSeriesMs": 143200,
+ "seriesWallMs": 284080,
+ "final": {
+  "status": 200,
+  "count": 24982,
+  "digest": "e380778cd68846498066a8ffb930d609c2dc95ec"
+ },
+ "total503Retries": 0
+}

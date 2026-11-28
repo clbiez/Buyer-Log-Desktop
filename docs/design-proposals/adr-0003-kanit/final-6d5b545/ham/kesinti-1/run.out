@@ -1,0 +1,5 @@
+[final] perf başlıyor (deneme 1) 11:44:39
+[final] perf → bkz. perf/perf-ozet.md (ölçüm; karar önceden yazılı bütçeye göre) · cpuSome 0.54/9.01 · ioSome 0.05/0.25 · steal 0.35/0.84 · SAKİN 13:05:35
+[final] soak başlıyor (deneme 1) 13:05:35
+[final] soak → PASS · cpuSome 0.06/7 · ioSome 0/0.34 · steal 0.1/0.4 · SAKİN 14:56:43
+[final] soakbase başlıyor (deneme 1) 14:56:43

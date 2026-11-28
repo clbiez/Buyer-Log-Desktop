@@ -1,0 +1,10 @@
+[
+ {
+  "t": 1215578,
+  "wid": 2,
+  "reason": "after-result(budget/generation)",
+  "lastTask": "read-model-query",
+  "r": 468,
+  "limit": null
+ }
+]

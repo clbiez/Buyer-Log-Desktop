@@ -1,0 +1,175 @@
+{
+ "runtime": {
+  "exec": "/tmp/claude-0/-home-user-Buyer-Log-Desktop/037e4615-db23-5876-994a-5d75d0ead1cf/scratchpad/el/node_modules/electron/dist/electron",
+  "node": "24.20.0",
+  "electron": "44.3.0",
+  "NODE_OPTIONS": "--use-openssl-ca --max-old-space-size=3686 --require=/home/user/final-kit/hook-soak.js",
+  "gcRecheck": null,
+  "flag": null
+ },
+ "bootMs": 27786,
+ "datasetRows": 24982,
+ "durationMin": 30,
+ "edits": 95,
+ "saveStatus": {
+  "200": 95
+ },
+ "nonOkReads": 0,
+ "total503": 0,
+ "editsWith503": 0,
+ "memory": {
+  "rssStartMB": 1393,
+  "rssEndMB": 1738,
+  "rssPeakMB": 2806,
+  "hwmEndMB": 3032,
+  "heapStartMB": 51,
+  "heapEndMB": 92,
+  "heapPeakMB": 92,
+  "mainRetainedMaxMB": 281,
+  "laneRetainedMaxMB": 406
+ },
+ "slopeMBperHour": {
+  "rssMed": {
+   "first30": 1019.1,
+   "last30": 1015.4,
+   "all": 986.6
+  },
+  "heapMed": {
+   "first30": 100.9,
+   "last30": 98.2,
+   "all": 97.9
+  },
+  "mainRetained": {
+   "first30": 23.2,
+   "last30": 34,
+   "all": 21.6
+  },
+  "laneRetained": {
+   "first30": 81.1,
+   "last30": 56.4,
+   "all": 75.4
+  },
+  "rssMax": {
+   "first30": 1609.4,
+   "last30": 1255.3,
+   "all": 1248
+  }
+ },
+ "workers": {
+  "allLog": {
+   "spawns": 3,
+   "exits": 0,
+   "terminates": 0
+  },
+  "spawns": 0,
+  "exits": 0,
+  "terminates": 0,
+  "reasons": {},
+  "exitCodes": {}
+ },
+ "waits": {
+  "cpWaitMed": 3282,
+  "cpWaitP90": 3492,
+  "readyMed": 3967,
+  "readyP90": 4246,
+  "readyMax": 5030
+ },
+ "slices": [
+  {
+   "dk": "0-30",
+   "edits": 95,
+   "cpWaitMed": 3282,
+   "cpWaitP90": 3492,
+   "readyMed": 3967,
+   "readyP90": 4246,
+   "suppFobReadyMed": 3975.5,
+   "noteReadyMed": 3966,
+   "n503": 0,
+   "cpuMsPerEdit": 9840,
+   "rssMedMB": 1547,
+   "heapMedMB": 76
+  },
+  {
+   "dk": "30-31",
+   "edits": 0,
+   "cpWaitMed": null,
+   "cpWaitP90": null,
+   "readyMed": null,
+   "readyP90": null,
+   "suppFobReadyMed": null,
+   "noteReadyMed": null,
+   "n503": 0,
+   "cpuMsPerEdit": null,
+   "rssMedMB": 1738,
+   "heapMedMB": 92
+  }
+ ],
+ "checks": [
+  {
+   "label": "min10",
+   "equal": true,
+   "values": {
+    "checked": 32,
+    "ok": 32,
+    "bad": 0
+   },
+   "count": 24982,
+   "inc": "cff9eae4167d",
+   "full": "cff9eae4167d"
+  },
+  {
+   "label": "min20",
+   "equal": true,
+   "values": {
+    "checked": 63,
+    "ok": 63,
+    "bad": 0
+   },
+   "count": 24982,
+   "inc": "cff9eae4167d",
+   "full": "cff9eae4167d"
+  },
+  {
+   "label": "min30",
+   "equal": true,
+   "values": {
+    "checked": 95,
+    "ok": 95,
+    "bad": 0
+   },
+   "count": 24982,
+   "inc": "cff9eae4167d",
+   "full": "cff9eae4167d"
+  },
+  {
+   "label": "final",
+   "equal": true,
+   "values": {
+    "checked": 95,
+    "ok": 95,
+    "bad": 0
+   },
+   "count": 24982,
+   "inc": "cff9eae4167d",
+   "full": "cff9eae4167d"
+  }
+ ],
+ "baseline": {
+  "cacheRemoved": [
+   "local/page-cache/moderator",
+   "local/page-cache/moderator"
+  ],
+  "status": 200,
+  "digest": "cff9eae4167d3fc6b8f304d2846492a75a073fc1",
+  "count": 24982,
+  "equalToFinal": true,
+  "values": {
+   "status": 200,
+   "checked": 95,
+   "ok": 95,
+   "bad": [],
+   "badCount": 0
+  }
+ },
+ "errors": []
+}

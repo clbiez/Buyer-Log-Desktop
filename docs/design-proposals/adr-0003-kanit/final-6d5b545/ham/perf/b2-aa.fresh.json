@@ -1,0 +1,374 @@
+{
+ "trials": [
+  {
+   "code": 4100007,
+   "domBefore": "Gemi",
+   "bStatus": 200,
+   "ackMs": 27,
+   "cpState": 1060,
+   "cpDom": 13652,
+   "ordersState": 1060,
+   "ordersDom": 11671,
+   "lastCpDom": "Uçak",
+   "lastCpTxt": "Uçak▾",
+   "lastOrdersState": "Uçak",
+   "lastOrdersDom": "YolundaWMA3WOMENEce B.Women LicenceHIRKA LOONEY TUNESHIRKA880049LOONEY Varsity HirkaM01MAVIAktif6W26EgyptNILE KNITNILE KNIT4100007Regular▾$12.84🔒12,842.80002.8000%LOONEY TUNES19.03.2720.11.2624.03.27·07.02.27124·79🔒19.04.2726·71🔒20.05.27",
+   "ordersRowsInState": 30000,
+   "cpEvents": [
+    {
+     "ms": 325,
+     "via": "sse",
+     "d": "{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:27:26.586Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100007,\"patch\":{\"model\":\"LOONEY V"
+    }
+   ],
+   "cpLfs": [],
+   "cpNet": [
+    {
+     "ms": 350,
+     "endMs": 8140,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 350,
+     "endMs": 8232,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 3791,
+     "endMs": 11050,
+     "p": "/api/data-cleanup/reminder"
+    },
+    {
+     "ms": 6084,
+     "endMs": 11064,
+     "p": "/api/shared-revisions"
+    },
+    {
+     "ms": 8159,
+     "endMs": 13283,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 13610,
+     "endMs": 13701,
+     "p": "/api/read-model/cp/facets"
+    }
+   ],
+   "ordersEvents": [
+    {
+     "ms": 0,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":1,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    },
+    {
+     "ms": 894,
+     "via": "bc",
+     "d": "{\"type\":\"event\",\"payload\":{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:27:26.586Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100007,"
+    },
+    {
+     "ms": 11063,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":2,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    }
+   ],
+   "ordersLfs": [],
+   "ordersNet": [
+    {
+     "ms": 874,
+     "endMs": 11159,
+     "p": "/api/read-model/orders/query"
+    },
+    {
+     "ms": 874,
+     "endMs": 11213,
+     "p": "/api/read-model/orders/query"
+    },
+    {
+     "ms": 923,
+     "endMs": 11321,
+     "p": "/api/read-model/orders/query"
+    },
+    {
+     "ms": 923,
+     "endMs": 8240,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 1208,
+     "endMs": 11357,
+     "p": "/api/read-model/orders/query"
+    },
+    {
+     "ms": 11640,
+     "endMs": 11845,
+     "p": "/api/read-model/orders/facets"
+    },
+    {
+     "ms": 12548,
+     "endMs": 12610,
+     "p": "/api/read-model/orders/query"
+    }
+   ]
+  },
+  {
+   "code": 4100009,
+   "domBefore": "Gemi",
+   "bStatus": 200,
+   "ackMs": 17,
+   "cpState": 722,
+   "cpDom": 8114,
+   "ordersState": 722,
+   "ordersDom": 722,
+   "lastCpDom": "Uçak",
+   "lastCpTxt": "Uçak▾",
+   "lastOrdersState": "Uçak",
+   "lastOrdersDom": "YolundaMNC1MENEmre S.Men LicenceT-SHIRT LOONEY TUNEST-SHIRT880063LOONEY Classic T-shirtE03EKRUAktif6S27BangladeshDHAKA APPARELDHAKA APPAREL4100009Regular▾$10.13🔒10,131.30001.3000%LOONEY TUNES03.02.2706.11.2610.02.27·14.01.2796·69🔒22.03.27",
+   "ordersRowsInState": 30000,
+   "cpEvents": [
+    {
+     "ms": 317,
+     "via": "sse",
+     "d": "{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:27:47.420Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100009,\"patch\":{\"model\":\"LOONEY C"
+    }
+   ],
+   "cpLfs": [],
+   "cpNet": [
+    {
+     "ms": 348,
+     "endMs": 7310,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 348,
+     "endMs": 7700,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 4284,
+     "endMs": 4287,
+     "p": "/api/shared-revisions"
+    },
+    {
+     "ms": 7310,
+     "endMs": 7736,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 7705,
+     "endMs": 7773,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 8054,
+     "endMs": null,
+     "p": "/api/read-model/cp/facets"
+    }
+   ],
+   "ordersEvents": [
+    {
+     "ms": 318,
+     "via": "bc",
+     "d": "{\"type\":\"event\",\"payload\":{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:27:47.420Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100009,"
+    },
+    {
+     "ms": 4287,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":3,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    }
+   ],
+   "ordersLfs": [],
+   "ordersNet": [
+    {
+     "ms": 655,
+     "endMs": 7705,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 904,
+     "endMs": null,
+     "p": "/api/read-model/orders/query"
+    }
+   ]
+  },
+  {
+   "code": 4100010,
+   "domBefore": "Gemi",
+   "bStatus": 200,
+   "ackMs": 25,
+   "cpState": 746,
+   "cpDom": 8213,
+   "ordersState": 746,
+   "ordersDom": 746,
+   "lastCpDom": "Uçak",
+   "lastCpTxt": "Uçak▾",
+   "lastOrdersState": "Uçak",
+   "lastOrdersDom": "YolundaTNB2TEENBurak E.Teen KnitSWEATSHIRT STAR WARSSWEATSHIRT880070STAR Stripe SweatshirtB07BORDOECOAktif6W26BangladeshCHITTAGONG KNITCHITTAGONG KNIT4100010Regular▾$13.15🔒13,155.90005.9000%STAR WARS22.02.2716.11.2602.03.27·26.01.27106·71\ud83d",
+   "ordersRowsInState": 30000,
+   "cpEvents": [
+    {
+     "ms": 324,
+     "via": "sse",
+     "d": "{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:28:02.752Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100010,\"patch\":{\"model\":\"STAR Str"
+    }
+   ],
+   "cpLfs": [],
+   "cpNet": [
+    {
+     "ms": 373,
+     "endMs": 7645,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 373,
+     "endMs": 7773,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 2969,
+     "endMs": 2976,
+     "p": "/api/shared-revisions"
+    },
+    {
+     "ms": 7650,
+     "endMs": 7828,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 7773,
+     "endMs": 7856,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 8165,
+     "endMs": 8272,
+     "p": "/api/read-model/cp/facets"
+    }
+   ],
+   "ordersEvents": [
+    {
+     "ms": 325,
+     "via": "bc",
+     "d": "{\"type\":\"event\",\"payload\":{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:28:02.752Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100010,"
+    },
+    {
+     "ms": 2975,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":4,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    }
+   ],
+   "ordersLfs": [],
+   "ordersNet": [
+    {
+     "ms": 707,
+     "endMs": 7790,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 949,
+     "endMs": null,
+     "p": "/api/read-model/orders/query"
+    }
+   ]
+  },
+  {
+   "code": 4100011,
+   "domBefore": "Gemi",
+   "bStatus": 200,
+   "ackMs": 18,
+   "cpState": 688,
+   "cpDom": 13999,
+   "ordersState": 688,
+   "ordersDom": 688,
+   "lastCpDom": "Uçak",
+   "lastCpTxt": "Uçak▾",
+   "lastOrdersState": "Uçak",
+   "lastOrdersDom": "YolundaTNA1TEENBurak E.Teen KnitKAZAK STAR WARSKAZAK880077STAR Hero KazakE03EKRUAktif6W26ChinaNINGBO KNITWEARNINGBO KNITWEAR4100011Regular▾$7.62🔒7,621.10001.1000%STAR WARS24.12.2615.08.2602.01.27·13.12.26140·120🔒28.01.2726·46🔒23.02.27İki",
+   "ordersRowsInState": 30000,
+   "cpEvents": [
+    {
+     "ms": 318,
+     "via": "sse",
+     "d": "{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:28:18.180Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100011,\"patch\":{\"model\":\"STAR Her"
+    }
+   ],
+   "cpLfs": [],
+   "cpNet": [
+    {
+     "ms": 351,
+     "endMs": 10086,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 351,
+     "endMs": 10147,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 1553,
+     "endMs": 1569,
+     "p": "/api/shared-revisions"
+    },
+    {
+     "ms": 8570,
+     "endMs": 8576,
+     "p": "/api/shared-revisions"
+    },
+    {
+     "ms": 10119,
+     "endMs": 13988,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 10147,
+     "endMs": 13708,
+     "p": "/api/read-model/cp/query"
+    },
+    {
+     "ms": 13959,
+     "endMs": 14049,
+     "p": "/api/read-model/cp/facets"
+    }
+   ],
+   "ordersEvents": [
+    {
+     "ms": 319,
+     "via": "bc",
+     "d": "{\"type\":\"event\",\"payload\":{\"area\":\"orders\",\"ownerId\":null,\"at\":\"2026-11-28T12:28:18.180Z\",\"originClientId\":\"\",\"mode\":\"patch\",\"rowPatches\":[{\"orderCode\":4100011,"
+    },
+    {
+     "ms": 1569,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":5,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    },
+    {
+     "ms": 8575,
+     "via": "bc",
+     "d": "{\"type\":\"revisions\",\"revisions\":{\"schemaVersion\":1,\"revision\":5,\"entities\":{\"collection\":{\"revision\":1,\"updatedAt\":\"2026-11-28T12:26:45.728Z\",\"actorId\":\"moderat"
+    }
+   ],
+   "ordersLfs": [],
+   "ordersNet": [
+    {
+     "ms": 651,
+     "endMs": 10311,
+     "p": "/api/read-model/cp/computed"
+    },
+    {
+     "ms": 918,
+     "endMs": 9415,
+     "p": "/api/read-model/orders/query"
+    },
+    {
+     "ms": 9443,
+     "endMs": 9535,
+     "p": "/api/read-model/orders/facets"
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "single": false,
+ "lfsWrapped": [
+  true
+ ]
+}
