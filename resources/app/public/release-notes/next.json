@@ -189,6 +189,29 @@
           "en": "Model Class cards in group headers and model cards (demo data)."
         }
       }
+    },
+    {
+      "id": "collection-plm-list-new-model-defaults",
+      "type": "improvement",
+      "module": {"tr": "Koleksiyon", "en": "Collection"},
+      "title": {"tr": "PLM ID listesinden eklerken Buyer ASAS’tan, Sevk/Retail/MB tarihleri tek seferde", "en": "Add from PLM ID list: Buyer from ASAS, Ex-Factory/Retail/MB dates in one go"},
+      "body": {
+        "tr": "PLM ID Listesinden Ekle penceresinde Buyer artık elle yazılmıyor; ASAS Buyer listesinden seçiliyor ve varsayılan olarak kendi adınız seçili geliyor. Sevk Tarihi, Retail Tarihi ve MB Tarihi girilebiliyor; aradaki Sevk→Retail gün sayısı gösteriliyor. Retail ile MB arasındaki hafta farkı (-2W, -4W…) küçük oklarla seçiliyor ve Retail Tarihi buna göre MB Tarihi’nden otomatik hesaplanıyor. Tarihler eklenen tüm yeni modellere yazılıyor; MB Hafta ve Ay LCW Merch Calendar’a göre doluyor.",
+        "en": "In Add from PLM ID List, Buyer is no longer typed by hand; it is picked from the ASAS buyer list with your own name selected by default. Ex-Factory, Retail Date and MB Date can be entered, with the Ex→Retail day count shown between them. The week gap between Retail and MB (-2W, -4W…) is chosen with small arrows and the Retail Date is calculated from the MB Date automatically. The dates are written to every newly added model; MB Week and Month follow the LCW Merch Calendar."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "plm-list-defaults.png",
+        "alt": {
+          "tr": "Yeni modeller için varsayılanlarda ASAS Buyer listesi ve Sevk Tarihi · Sevk→Retail · Retail Tarihi · -4W · MB Tarihi",
+          "en": "ASAS buyer list and Ex-Factory · Ex→Retail · Retail Date · -4W · MB Date in the defaults for new models"
+        },
+        "caption": {
+          "tr": "Demo veride -4W seçildiğinde Retail Tarihi MB Tarihi’nden dört hafta önceye ayarlanıyor; Sevk→Retail 17 gün.",
+          "en": "With demo data, choosing -4W sets the Retail Date four weeks before the MB Date; Ex→Retail is 17 days."
+        }
+      }
     }
   ]
 }

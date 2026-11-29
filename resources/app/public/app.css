@@ -2308,6 +2308,13 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .plmListOptions select,.plmListOptions input[type=text]{height:30px;padding:0 8px;min-width:0;}
 .plmListOptions .plmListWide{grid-column:1/-1;}
 .plmListCheck{display:flex!important;align-items:center;gap:8px;}
+.plmListDates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
+.plmListDates>label{flex:1 1 150px;min-width:140px;}
+.plmListDateGap{display:grid;justify-items:center;gap:2px;min-width:72px;padding-bottom:4px;}
+.plmListWeekStep{display:inline-flex;align-items:stretch;gap:2px;height:30px;}
+.plmListWeekStep>input{width:52px;min-width:0;height:30px;padding:0 6px;text-align:center;box-sizing:border-box;}
+.plmListWeekArrows{display:grid;grid-template-rows:1fr 1fr;gap:2px;}
+.plmListWeekArrows>.iconbtn{width:20px;height:auto;min-height:0;padding:0;}
 .plmListExtras{display:grid;gap:6px;}
 .plmListPending{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
 .plmListPendingActions{display:flex;gap:6px;flex-wrap:wrap;}

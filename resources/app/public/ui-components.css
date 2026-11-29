@@ -3493,6 +3493,14 @@ html[data-ui-system="manifest"] .plmListOptions label {font-size:var(--ui-font-s
 }
 html[data-ui-system="manifest"] .plmListOptions select,html[data-ui-system="manifest"] .plmListOptions input[type=text] {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important
 }
+html[data-ui-system="manifest"] .plmListDateGap {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .plmListDateGap strong {color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;font-variant-numeric:tabular-nums
+}
+html[data-ui-system="manifest"] .plmListDateGap.isNegative strong {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .plmListWeekStep>input {font-variant-numeric:tabular-nums;font-size:var(--ui-font-sm) !important
+}
 html[data-ui-system="manifest"] .plmListCheck {font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .plmListIdBox {background:var(--ui-surface-soft) !important;font:var(--ui-font-sm)/1.5 var(--ui-font-mono) !important;color:var(--ui-text) !important
