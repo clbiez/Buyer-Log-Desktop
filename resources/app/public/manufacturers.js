@@ -390,11 +390,11 @@
       toast(T(`${(data.summary && data.summary.added || []).length} kart oluşturuldu. E-posta adreslerini kartı düzenleyerek ekleyin.`, `${(data.summary && data.summary.added || []).length} cards created. Add e-mail addresses by editing the card.`));
     } catch (error) { toast(error.message || String(error)); }
   }
-  /* Yenile: kartların ülke / üretim alanı database'den (siparişlerden)
-     rehbere yazılır; elle girilmiş değer kalmaz (kullanıcı kararı). Siparişte
-     görünen her kart gönderilir — değeri aynı olsa da: sunucu listede olmayan
-     elle girilmiş değeri siler, daha önce database'den yazılanı korur (Orders
-     kullanıcıya göre süzülebilir). Yetkisiz kullanıcıda yalnız okuma yapılır. */
+  /* Yenile: siparişte görünen (database'in tanıdığı) her kartın ülke / üretim
+     alanı database'den rehbere yazılır — değeri aynı olsa da gönderilir ki
+     kart database kökenli olarak işaretlensin. Siparişte görünmeyen karta
+     (elle tanımlanmış üretici ya da Orders kapsamı dışı) dokunulmaz.
+     Yetkisiz kullanıcıda yalnız okuma yapılır. */
   function classificationCandidates() {
     return ((S.result && S.result.cards) || []).filter(card => card.record && card.inAsas && !card.sourceOnly && card.classification);
   }
@@ -406,11 +406,10 @@
       S.directory = { countries: data.countries || [], types: data.types || [], records: data.records || [], revision: Number(data.revision) || 0 };
       compute(true); render();
       window.BLEmailDirectory?.ensureDirectory?.(true);
-      const summary = data.summary || {}, updated = (summary.updated || []).length, cleared = (summary.cleared || []).length, locked = summary.locked || [];
+      const summary = data.summary || {}, updated = (summary.updated || []).length, locked = summary.locked || [];
       toast([
-        updated || cleared ? '' : T('Üretici kartlarının ülke ve üretim alanı database ile aynı.', 'Manufacturer card countries and production areas match the database.'),
+        updated ? '' : T('Üretici kartlarının ülke ve üretim alanı database ile aynı.', 'Manufacturer card countries and production areas match the database.'),
         updated ? T(`${nf(updated)} kartın ülke / üretim alanı database'den güncellendi.`, `Country / production area updated from the database on ${nf(updated)} cards.`) : '',
-        cleared ? T(`${nf(cleared)} kartta elle girilmiş ülke / üretim alanı silindi.`, `Manually entered country / production area removed from ${nf(cleared)} cards.`) : '',
         locked.length ? T(`Düzenlenmekte olduğu için atlandı: ${locked.join(', ')}.`, `Skipped while being edited: ${locked.join(', ')}.`) : '',
       ].filter(Boolean).join(' '));
     } catch (error) { toast(error.message || String(error)); }

@@ -241,10 +241,7 @@ test('İÇİNDE KAYIT OLAN başlık silinemez — kayıtlar sahipsiz kalmaz (§1
     const revision = store.publicStore().revision;
     const { countries } = store.replaceHeadings('country', [{ name: 'Türkiye' }], revision);
     const turkey = countries[0];
-    // Ülke elle atanamaz (v20261129); başlığa bağlanmanın yolu siparişten sınıflandırmadır.
-    const { record } = store.createRecord({ manufacturer: 'A', email: 'a@a.a' }, AYSE);
-    store.classifyRecords([{ id: record.id, countryName: 'Türkiye', areaNames: [] }], AYSE);
-    assert.equal(store.publicStore().records[0].countryId, turkey.id);
+    store.createRecord({ manufacturer: 'A', email: 'a@a.a', countryId: turkey.id }, AYSE);
     assert.throws(() => store.replaceHeadings('country', [], store.publicStore().revision), error => {
       assert.equal(error.code, 'EMAIL_HEADING_IN_USE');
       assert.match(error.message, /Türkiye \(1 kayıt\)/);
