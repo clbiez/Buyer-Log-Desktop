@@ -12,6 +12,36 @@
   },
   "changes": [
     {
+      "id": "prepare-email-manufacturer-filters",
+      "type": "feature",
+      "module": {"tr": "Fiyatlamaya Gönder · E-Posta Hazırla", "en": "Send to Pricing · Prepare E-Mail"},
+      "title": {"tr": "Üretici seçiminde ülke ve üretim alanı süzgeci", "en": "Country and production area filters in manufacturer selection"},
+      "body": {
+        "tr": "Fiyatlamaya Gönder, E-Posta Hazırla, Teklif Hatırlatması ve Checklist pencerelerinde üretici listesi ülkeye ve üretim alanına göre süzülebiliyor. Değerler üretici kartından geliyor. Süzgeç değişse de seçilen üreticiler korunuyor ve sağ bölümde görünmeye devam ediyor.",
+        "en": "In Send to Pricing, Prepare E-Mail, Quotation Reminder and Checklist, the manufacturer list can be filtered by country and production area. The values come from the manufacturer card. Selected manufacturers stay selected when the filter changes and remain visible on the right."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "prepare-email-manufacturer-filters.png",
+        "alt": {"tr": "Ülke ve üretim alanı süzgeciyle daraltılmış üretici listesi", "en": "Manufacturer list narrowed by country and production area filters"},
+        "caption": {"tr": "Demo verisinde Fiyatlamaya Gönder: Bangladeş · Denim süzgeciyle DHAKA APPAREL.", "en": "Demo Send to Pricing: DHAKA APPAREL with the Bangladesh · Denim filter."}
+      }
+    },
+    {
+      "id": "manufacturer-auto-classification",
+      "type": "feature",
+      "module": {"tr": "Üreticiler", "en": "Manufacturers"},
+      "title": {"tr": "Üretici kartının ülke ve üretim alanı siparişlerden geliyor", "en": "Manufacturer card country and production area come from orders"},
+      "body": {
+        "tr": "Kartın ülkesi siparişlerdeki üretim ülkesinden, üretim alanı (Örme, Dokuma, Triko, Denim) siparişin buyer grubundan belirleniyor; ORME ALT gibi alt gruplar kendi alanına sayılıyor. Birden çok alanda üretim yapan üreticide alanların tamamı, hacmi büyükten küçüğe sıralı görünüyor. Yetkili kullanıcı Yenile'ye bastığında siparişlerde görünen her üretici database ile eşleniyor ve İletişim rehberine yazılıyor; bu kartlarda eski elle girişlerin yerini database değeri alıyor ve alanlar elle değiştirilmiyor. Siparişlerde olmayan, elle tanımlanmış üreticiler silinmiyor; ülke ve üretim alanları elle girilebiliyor.",
+        "en": "The card's country comes from the production country on orders and its production area (Knit, Woven, Sweater, Denim) from the order's buyer group; sub-groups such as ORME ALT count towards their area. A manufacturer producing in several areas shows all of them, largest volume first. When an authorised user presses Refresh, every manufacturer found in the orders is matched against the database and written to the Contact directory; on these cards database values replace earlier manual entries and the fields cannot be changed by hand. Manually defined manufacturers that are not in the orders are kept; their country and production area can be entered by hand."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "manufacturer-auto-classification.png",
+        "alt": {"tr": "Üretici kartında siparişlerden gelen ülke ve üretim alanı", "en": "Country and production area from orders on a manufacturer card"},
+        "caption": {"tr": "Demo verisinde Yenile sonrası DHAKA APPAREL kartı: Bangladeş · Denim, Dokuma (buyer gruptan).", "en": "Demo DHAKA APPAREL card after Refresh: Bangladesh · Denim, Woven (from buyer group)."}
+      }
+    },
+    {
       "id": "notification-history-important-events",
       "type": "improvement",
       "module": {"tr": "Bildirim Geçmişi", "en": "Notification History"},

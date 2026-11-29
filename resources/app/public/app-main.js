@@ -44708,6 +44708,26 @@ function renderKolMfrModal(ctx){
       </button>`}
     </div>`;
   }).join('') || `<div class="verHistEmpty">${escapeHtml(L('Henüz üretici eklenmedi — sağdan ekleyebilirsin.'))}</div>`;
+  /* Ülke / üretim alanı süzgeci (Send to Pricing ve tüm e-posta hazırlama
+     akışları bu pencereyi kullanır). Değerler üretici kartından gelir
+     (İletişim rehberi; Üreticiler → Yenile ile siparişlerden yazılır). Bir
+     süzgeç seçiliyken kartı ya da değeri olmayan üretici gizlenir; arama gibi
+     süzgeç de mevcut seçimi KALDIRMAZ, seçilenler sağ bölümde görünür. */
+  const mfrClassification = name => {
+    try{return window.BLEmailDirectory?.classificationFor?.(name)||{country:'',areas:[]};}catch(_){return {country:'',areas:[]};}
+  };
+  const mfrMatchesFilters = (m,country,area) => {
+    if(!country&&!area) return true;
+    const info=mfrClassification(m?.name);
+    return (!country||info.country===country)&&(!area||info.areas.includes(area));
+  };
+  const mfrFilterOptionsHtml = (kind,selected) => {
+    const values=new Set();
+    kolManufacturers.forEach(m=>{const info=mfrClassification(m?.name);(kind==='country'?[info.country]:info.areas).forEach(value=>{if(value)values.add(value);});});
+    if(selected)values.add(selected);
+    const all=kind==='country'?(appLang==='en'?'All countries':'Tüm ülkeler'):(appLang==='en'?'All production areas':'Tüm üretim alanları');
+    return `<option value="">${escapeHtml(all)}</option>${[...values].sort((a,b)=>a.localeCompare(b,'tr')).map(value=>`<option value="${escapeHtml(value)}"${value===selected?' selected':''}>${escapeHtml(value)}</option>`).join('')}`;
+  };
   // Sağ bölüm: seçili üreticilerin e-posta adresleri + yeni üretici ekleme
   const directoryRecipients = name => {
     try{return window.BLEmailDirectory?.recipientsFor(name)||[];}catch(_){return [];}
@@ -44737,6 +44757,7 @@ function renderKolMfrModal(ctx){
     <div class="verHistTools prepareEmailTools">
       <div class="prepareEmailToolGroup"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Recipients':'Alıcılar')}</span><input type="search" id="kolMfrSearch" placeholder="${escapeHtml(appLang==='en'?'Search manufacturer or e-mail…':'Üretici veya e-posta ara…')}" autocomplete="off"><span class="verHistCount" id="kolMfrCount"></span></div>
       ${pricingTaskV2?'':`<div class="prepareEmailToolGroup prepareTopicTitle"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Subject':'Başlık')}</span><span class="prepareEmailActiveTopic" id="kolActiveTopicName">${escapeHtml(selectedTopic.name)}</span></div>`}
+      <div class="prepareEmailToolGroup prepareEmailFilterGroup"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Filter':'Süz')}</span><select id="kolMfrCountry" class="prepareEmailFilter" aria-label="${escapeHtml(appLang==='en'?'Country':'Ülke')}">${mfrFilterOptionsHtml('country','')}</select><select id="kolMfrArea" class="prepareEmailFilter" aria-label="${escapeHtml(appLang==='en'?'Production area':'Üretim alanı')}">${mfrFilterOptionsHtml('area','')}</select></div>
     </div>
     ${pricingTaskV2?`<div class="verHistBody prepareEmailBody sendPricingTwoPanel"><div class="verHistNav sendPricingRecipientPanel" id="kolMfrList">${listHtml()}</div><div class="sendPricingRequestPanel"><div class="sendPricingTemplateHost" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div></div>`:`<div class="verHistBody prepareEmailBody"><div class="verHistNav" id="kolMfrList">${listHtml()}</div><div class="verHistNav mailTopicNav" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div>`}
     <div class="verHistFoot">
@@ -44747,7 +44768,14 @@ function renderKolMfrModal(ctx){
     </div>
   </div>`;
   document.body.appendChild(modal);
-  modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();if(typeof refreshAll==='function')refreshAll();};
+  // Süzgeç seçenekleri yalnız rehber (yeniden) yüklenince kurulur; her tuş
+  // vuruşunda yeniden kurulmaz. Seçili değer korunur.
+  const syncMfrFilterOptions=()=>{
+    const countrySelect=modal.querySelector('#kolMfrCountry'), areaSelect=modal.querySelector('#kolMfrArea');
+    if(countrySelect) countrySelect.innerHTML=mfrFilterOptionsHtml('country',countrySelect.value||'');
+    if(areaSelect) areaSelect.innerHTML=mfrFilterOptionsHtml('area',areaSelect.value||'');
+  };
+  modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();syncMfrFilterOptions();if(typeof refreshAll==='function')refreshAll();};
   modal.addEventListener('click',event=>{const manage=event.target.closest('[data-manage-email-groups]');if(manage){event.preventDefault();window.BLEmailGroups?.open?.();}});
   // Üretici adı değiştiğinde o ada bağlı Koleksiyon fiyatlarını ve onaylı
   // üretici referanslarını yeni anahtara taşır; mevcut fiyat verisi kaybolmaz.
@@ -44797,13 +44825,14 @@ function renderKolMfrModal(ctx){
   // Listeyi ve sağ bölümü birlikte tazeler (arama filtresi korunur).
   const refreshAll = ()=>{
     const q = (document.getElementById('kolMfrSearch')?.value||'').trim().toLocaleLowerCase('tr-TR');
+    const country=document.getElementById('kolMfrCountry')?.value||'', area=document.getElementById('kolMfrArea')?.value||'';
     const host = document.getElementById('kolMfrList');
     if(host){
       host.innerHTML = listHtml();
-      if(q) [...host.querySelectorAll('.mfrNavItem')].forEach(el=>{
+      if(q||country||area) [...host.querySelectorAll('.mfrNavItem')].forEach(el=>{
         const i = Number(el.dataset.mfrItem), m = kolManufacturers[i];
         const hay = `${m?.name||''} ${m?.email||''}`.toLocaleLowerCase('tr-TR');
-        if(!hay.includes(q)) el.style.display='none';
+        if((q&&!hay.includes(q))||!mfrMatchesFilters(m,country,area)) el.style.display='none';
       });
     }
     const topicHost=document.getElementById('kolTopicList');
@@ -44868,6 +44897,7 @@ function renderKolMfrModal(ctx){
   const mfrSearch=modal.querySelector('#kolMfrSearch');
   mfrSearch.addEventListener('focus',()=>{ if(editingMfrIndex>=0) commitInlineMfrEdit(editingMfrIndex); });
   mfrSearch.addEventListener('input', refreshAll);
+  modal.querySelectorAll('#kolMfrCountry,#kolMfrArea').forEach(select=>select.addEventListener('change', refreshAll));
   // Kalemle açılan yerinde editör: Ctrl/Cmd+Enter kaydeder, Esc vazgeçer.
   function bindInlineEditor(){
     if(editingMfrIndex<0) return;
