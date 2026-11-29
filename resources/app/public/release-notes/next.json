@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-11-29",
+  "publishedAt": "2026-11-30",
   "bootstrapVisual": false,
   "title": {
     "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen",
     "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio"
   },
   "summary": {
-    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz.",
-    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz. Sağ alt bildirimlerin görünümü ve yerleşimi düzeltildi.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines. Improved the appearance and layout of bottom-right notifications."
   },
   "changes": [
     {
@@ -143,6 +143,25 @@
       "body": {
         "tr": "Grup alanında büyüyen kartlarda bilgiler kartın kendi genişliğine göre yerleşir; artan yükseklik görsele kalır, metnin altında boş satırlar oluşmaz. Uzun kompozisyon gibi sığmayan çipler “…” ile kesilmek yerine alt satıra geçer. Bir gruptan ayrılan kartların yeni grup başlığı artık tek satıra sıkışıp kesilmiyor.",
         "en": "In cards that grow inside a group area, details are laid out for the card’s own width; the extra height goes to the image and no empty lines remain below the text. Chips that do not fit, such as a long composition, wrap to the next line instead of being cut with “…”. The title of a group made from separated cards no longer squeezes into one line and gets cut."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "notification-surfaces",
+      "type": "fix",
+      "module": {
+        "tr": "Bildirimler",
+        "en": "Notifications"
+      },
+      "title": {
+        "tr": "Sağ alt bildirimler artık üst üste binmiyor",
+        "en": "Bottom-right notifications no longer overlap"
+      },
+      "body": {
+        "tr": "E-posta ve PLM ilerleme kartları, Fiyat Masası ve diğer bildirimler açık ve koyu temada opak zemin, ortak çerçeve ve gölge kullanır. Fiyat Masası geri alma sonucu ve PLM hata ayrıntıları da düzgün görüntülenir. Dar pencerelerde seçim çubuğu görünürken bildirimler çubuğun üstünde kalır.",
+        "en": "Email and PLM progress cards, Pricing Desk and other notifications use opaque backgrounds, shared borders and shadows in both themes. Pricing Desk undo results and PLM error details now display correctly. In narrower windows, notifications stay above the selection toolbar while it is visible."
       },
       "visual": {
         "kind": "none"

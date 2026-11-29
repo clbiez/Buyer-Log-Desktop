@@ -18181,8 +18181,7 @@ function showCenterNotice(msg, opts){
   if(o.history!==false)notificationHistoryAdd(msg,'center',o.target);
   const notify=window.BLUI?.notify;
   if(typeof notify==='function'){
-    // Bir modal/overlay açıkken merkez bildirim onun üzerine/içine düşüyordu;
-    // bu durumda standart sağ üst bildirim şeridine (edge) yönlendirilir. Ekranda
+    // Modal açıkken bildirimi sağ alttaki ortak yığına yönlendir. Ekranda
     // modal yoksa bilinçli merkez konumlandırma (bkz. yukarıdaki not) korunur.
     const overlayOpen=typeof blOverlayOpen==='function'&&blOverlayOpen();
     const close=notify(msg,{...o,placement:overlayOpen?'edge':'center',kind:o.kind||(o.icon===false?'info':'success'),language:appLang});
@@ -18222,7 +18221,7 @@ function showToast(msg,opts){
   clearTimeout(el._t); el._t = setTimeout(()=>{ el.style.opacity='0'; }, 1700);
   return ()=>{clearTimeout(el._t);el.style.opacity='0';};
 }
-// Buyer Log'un oluşturduğu/indirdiği dosyalar için ORTAK sağ üst bildirim
+// Buyer Log'un oluşturduğu/indirdiği dosyalar için ORTAK sağ alt bildirim
 // kartı: dosya adı + kayıt konumu, Aç/Klasörde Göster aksiyonlarıyla. Kaynak
 // akış (sunucuda yazılan PO gibi) gerçek yolu zaten biliyorsa onOpen/onReveal
 // üzerinden kendi (order code tabanlı) uç noktasını çağırır; renderer hiçbir
@@ -44514,13 +44513,20 @@ function prepareEmailProgressStart(button,meta={}){
   if(_prepareEmailProgressNote?.stop) _prepareEmailProgressNote.stop();
   if(!button)return {setStage(){},stop(){}};
   const started=performance.now(),note=document.createElement('div');
-  note.className='prepareEmailProgressNote';
-  note.setAttribute('role','status');
-  note.setAttribute('aria-live','polite');
-  document.body.appendChild(note);
+  note.className='prepareEmailProgressNote uiFeedbackSurface';
+  note.innerHTML=`<div class="prepareEmailOperationHead">
+      <div class="prepareEmailOperationTitle"><strong></strong><span class="badge plmOpsBadge isRun"></span></div>
+      <div class="prepareEmailOperationStage" role="status"></div>
+    </div>
+    <div class="plmOpsBar prepareEmailOperationBar" role="progressbar"><span></span></div>
+    <div class="prepareEmailOperationMeta"><small></small><em></em></div>`;
+  const title=note.querySelector('strong'),running=note.querySelector('.plmOpsBadge');
+  const stage=note.querySelector('.prepareEmailOperationStage'),bar=note.querySelector('.prepareEmailOperationBar');
+  const elapsed=note.querySelector('small'),warning=note.querySelector('em');
+  window.BLUI.feedbackDock().appendChild(note);
+  window.BLMotionPlus?.play('overlay',note);
   button.classList.add('prepareEmailBusy');
-  let stage=appLang==='en'?'Preparing files…':'Dosyalar hazırlanıyor…';
-  let stopped=false,raf=0;
+  let stopped=false,stageTr='Dosyalar hazırlanıyor…',stageEn='Preparing files…';
   const rows=Number(meta.rows)||0,manufacturers=Number(meta.manufacturers)||0;
   const files=Array.isArray(meta.files)?meta.files:[];
   const fileCount=files.length,fileBytes=prepareEmailProgressFileBytes(files);
@@ -44534,54 +44540,25 @@ function prepareEmailProgressStart(button,meta={}){
     }
     return parts.join(' · ');
   };
-  // Uzun süren e-posta işlemleri, PLM/diğer uzun işler gibi sağ alttaki
-  // Operation Center özetinde görünür. PLM şeridi açıksa kart onun üstüne
-  // yığılır; iki durum kutusu birbirini örtmez.
-  const position=()=>{
-    raf=0;
-    if(stopped||!note.isConnected)return;
-    note.style.display='grid';
-    const width=Math.min(420,Math.max(300,window.innerWidth-32));
-    const plmStrip=document.getElementById('plmOpsStrip');
-    const plmVisible=Boolean(plmStrip&&!plmStrip.hidden&&plmStrip.offsetHeight>0);
-    const bottom=16+(plmVisible?plmStrip.offsetHeight+8:0);
-    note.style.width=`${width}px`;
-    note.style.right='16px';
-    note.style.bottom=`${bottom}px`;
-    note.style.left='auto';
-    note.style.top='auto';
-  };
-  const schedulePosition=()=>{if(!raf)raf=requestAnimationFrame(position);};
+  const tick=()=>{elapsed.textContent=[workload(),prepareEmailProgressFormatElapsed(performance.now()-started)].filter(Boolean).join(' · ');};
   const render=()=>{
-    if(stopped)return;
-    const elapsed=prepareEmailProgressFormatElapsed(performance.now()-started);
-    const warning=appLang==='en'
-      ?'Processing time may increase depending on file size and workload.'
-      :'Dosya boyutuna ve iş yüküne göre işlem süresi uzayabilir.';
-    const work=workload();
-    const running=appLang==='en'?'Running':'Çalışıyor';
-    const title=appLang==='en'?'E-mail operation':'E-posta işlemi';
-    note.innerHTML=`<div class="prepareEmailOperationHead">
-      <div class="prepareEmailOperationTitle"><strong>${escapeHtml(title)}</strong><span class="badge plmOpsBadge isRun">${escapeHtml(running)}</span></div>
-      <div class="prepareEmailOperationStage">${escapeHtml(stage)}</div>
-    </div>
-    <div class="plmOpsBar prepareEmailOperationBar" role="progressbar" aria-label="${escapeHtml(stage)}"><span></span></div>
-    <div class="prepareEmailOperationMeta"><span class="prepareEmailProgressSpinner" aria-hidden="true"></span><span><small>${escapeHtml([work,elapsed].filter(Boolean).join(' · '))}</small><em>${escapeHtml(warning)}</em></span></div>`;
-    position();
+    const en=appLang==='en';
+    title.textContent=en?'E-mail operation':'E-posta işlemi';
+    running.textContent=en?'Running':'Çalışıyor';
+    warning.textContent=en?'Processing time may increase depending on file size and workload.':'Dosya boyutuna ve iş yüküne göre işlem süresi uzayabilir.';
+    stage.textContent=en?stageEn:stageTr;
+    bar.setAttribute('aria-label',title.textContent);
+    tick();
   };
-  const interval=setInterval(render,1000);
-  const onMove=()=>schedulePosition();
-  window.addEventListener('resize',onMove,{passive:true});
-  document.addEventListener('scroll',onMove,true);
+  const interval=setInterval(tick,1000);
   render();
   const api={
-    setStage(next){stage=String(next||stage);render();},
+    renderLanguage:render,
+    setStage(tr,en){if(!stopped){stageTr=tr;stageEn=en;render();}},
     stop(){
-      if(stopped)return;stopped=true;
+      if(stopped)return;
+      stopped=true;
       clearInterval(interval);
-      if(raf)cancelAnimationFrame(raf);
-      window.removeEventListener('resize',onMove);
-      document.removeEventListener('scroll',onMove,true);
       button.classList.remove('prepareEmailBusy');
       note.remove();
       if(_prepareEmailProgressNote===api)_prepareEmailProgressNote=null;
@@ -45152,18 +45129,18 @@ function renderKolMfrModal(ctx){
       let downloadDelay=0; // v6.43 — art arda indirmeler arasına gecikme
       try{
         const dateText=new Date().toLocaleDateString('tr-TR');
-        prepareProgress.setStage(en?'Preparing e-mail content…':'E-posta içeriği hazırlanıyor…');
+        prepareProgress.setStage('E-posta içeriği hazırlanıyor…','Preparing e-mail content…');
         for(const m of checked){
           const own=selRows.filter(r=>{
             const n=prepareEmailRowManufacturer(r);
             return n&&n.toLocaleLowerCase('tr-TR')===String(m.name||'').toLocaleLowerCase('tr-TR');
           });
           const rowsFor=own.length?own:selRows;
-          prepareProgress.setStage(en?'Preparing Excel and attachments…':'Excel ve ekler hazırlanıyor…');
+          prepareProgress.setStage('Excel ve ekler hazırlanıyor…','Preparing Excel and attachments…');
           const tableWorkbook=topicContent.excel?await prepareEmailBuildTopicTableWorkbook(rowsFor,topicColumns,topicForDraft.name,m.name):null;
-          prepareProgress.setStage(en?'Arranging attachments under the 9.5 MB limit…':'Ekler 9,5 MB sınırına göre düzenleniyor…');
+          prepareProgress.setStage('Ekler 9,5 MB sınırına göre düzenleniyor…','Arranging attachments under the 9.5 MB limit…');
           const attachmentPlans=await pricingPrepareAttachmentPlans(tableWorkbook,pricingFilesForManufacturer(m.name),rowsFor);
-          prepareProgress.setStage(en?'Preparing e-mail images and table…':'E-posta görselleri ve tablosu hazırlanıyor…');
+          prepareProgress.setStage('E-posta görselleri ve tablosu hazırlanıyor…','Preparing e-mail images and table…');
           const tableContent=topicContent.table?await prepareEmailTopicTableContent(rowsFor,topicColumns):{html:'',plain:'',inlineImages:[]};
           const tableHtml=tableContent.html,tablePlain=tableContent.plain;
           const baseSubject=prepareEmailBuildSubject(topicForDraft,rowsFor,m.name,topicSourceKind,dateText);
@@ -45171,7 +45148,7 @@ function renderKolMfrModal(ctx){
             const attachmentPlan=attachmentPlans[pi];
             const subject=attachmentPlans.length>1?`${baseSubject} (${pi+1}/${attachmentPlans.length})`:baseSubject;
             try{
-              prepareProgress.setStage(en?'Creating draft e-mail…':'Taslak e-posta oluşturuluyor…');
+              prepareProgress.setStage('Taslak e-posta oluşturuluyor…','Creating draft e-mail…');
               const data=await kolCreatePreparedEmailDraft({
                 email:m.email,subject,kind:'PreparedEmail',attachmentPlan,
                 text:mailTplToPlain(topicForDraft.body)+(tablePlain?'\r\n\r\n'+tablePlain:''),
@@ -45210,18 +45187,18 @@ function renderKolMfrModal(ctx){
       for(const m of checked){
         let workbook=null;
         try{
-          prepareProgress.setStage(appLang==='en'?'Preparing pricing Excel…':'Fiyatlama Excel’i hazırlanıyor…');
+          prepareProgress.setStage('Fiyatlama Excel’i hazırlanıyor…','Preparing pricing Excel…');
           workbook=topicContent.excel?await prepareEmailBuildTopicTableWorkbook(selRows,topicColumns,topicForDraft.name,m.name,{pricing:true}):null;
-          prepareProgress.setStage(appLang==='en'?'Arranging attachments under the 9.5 MB limit…':'Ekler 9,5 MB sınırına göre düzenleniyor…');
+          prepareProgress.setStage('Ekler 9,5 MB sınırına göre düzenleniyor…','Arranging attachments under the 9.5 MB limit…');
           const attachmentPlans=await pricingPrepareAttachmentPlans(workbook,pricingFilesForDraft,selRows);
-          prepareProgress.setStage(appLang==='en'?'Preparing e-mail images and table…':'E-posta görselleri ve tablosu hazırlanıyor…');
+          prepareProgress.setStage('E-posta görselleri ve tablosu hazırlanıyor…','Preparing e-mail images and table…');
           const tableContent=topicContent.table?await prepareEmailTopicTableContent(selRows,topicColumns):{html:'',plain:'',inlineImages:[]};
           const tableHtml=tableContent.html,tablePlain=tableContent.plain;
           const baseSubject=prepareEmailBuildSubject(topicForDraft,selRows,m.name,topicSourceKind,mailDate);
           for(let pi=0;pi<attachmentPlans.length;pi++){
             const attachmentPlan=attachmentPlans[pi];
             const subject=attachmentPlans.length>1?`${baseSubject} (${pi+1}/${attachmentPlans.length})`:baseSubject;
-            prepareProgress.setStage(appLang==='en'?'Creating draft e-mail…':'Taslak e-posta oluşturuluyor…');
+            prepareProgress.setStage('Taslak e-posta oluşturuluyor…','Creating draft e-mail…');
             const data=await kolCreatePricingEmailDraft({email:m.email,subject,workbook:pi===0?workbook:null,attachmentPlan,body:topicForDraft.body,tableHtml,tablePlain,inlineImages:tableContent.inlineImages});
             const resultManufacturer=attachmentPlans.length>1?`${m.name} (${pi+1}/${attachmentPlans.length})`:m.name;
             const draftRef=data.draftId?{draftId:data.draftId,manufacturer:resultManufacturer,filename:data.filename,reopenUntil:data.reopenUntil}:null;
@@ -47562,6 +47539,7 @@ function applyLanguage(lang){
   if(document.getElementById('_refreshSummaryModal')) renderSourceRefreshHistoryModal(_sourceRefreshHistoryState.items,_sourceRefreshHistoryState.selectedId);
   try{if(window.BLFX)renderSourceFxFreshness(BLFX.store);}catch(_){}
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
+  _prepareEmailProgressNote?.renderLanguage();
   // Modüllerde tek dilde kalan veya yeniden çizilmeyen metinleri sözlükten aktif
   // dile tamamlar (bkz. i18n-runtime.js). Yeniden çizimlerden SONRA çalışır.
   try{window.BLI18n?.absorbLegacy?.();window.BLI18n?.setLanguage?.(appLang);}catch(_){}

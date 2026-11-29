@@ -226,48 +226,40 @@
 
   /* ---------- sayfa içi şerit (yalnız kendi kapsamı) ---------- */
 
-  function stripHost() {
-    let host = document.getElementById('plmOpsStrip');
-    if (host) return host;
-    host = document.createElement('div');
-    host.id = 'plmOpsStrip';
-    host.className = 'plmOpsStrip';
-    document.body.appendChild(host);
-    return host;
-  }
-
-  function syncFeedbackOffset(host) {
-    const root = document.documentElement;
-    if (!host || host.hidden) {
-      root.style.setProperty('--plm-ops-strip-offset', '0px');
-      return;
-    }
-    const apply = () => {
-      if (!host.isConnected || host.hidden) { root.style.setProperty('--plm-ops-strip-offset', '0px'); return; }
-      const height = Math.ceil(host.getBoundingClientRect().height || host.offsetHeight || 0);
-      root.style.setProperty('--plm-ops-strip-offset', height ? (height + 10) + 'px' : '0px');
-    };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(apply); else apply();
-  }
-
   function renderStrip() {
-    const host = stripHost();
+    let host = document.getElementById('plmOpsStrip');
     const scope = activeScope();
-    // KAPSAM KURALI: sayfa yalnız kendi işlerini görür. Sessiz arka plan
-    // işleri şeritte görünmez (kullanıcıya hissettirilmez); merkezde listelenir.
-    const running = jobsForScope(scope).filter(job => job.running && !job.background);
-    if (!scope || !running.length) {
-      host.hidden = true;
-      host.innerHTML = '';
-      syncFeedbackOffset(host);
+    // Arka plan işleri şeritte görünmez, merkezde listelenir.
+    const running = scope ? jobsForScope(scope).filter(job => job.running && !job.background) : [];
+    if (!running.length) {
+      host?.remove();
       return;
     }
-    host.hidden = false;
-    host.innerHTML = `<div class="plmOpsStripInner">
-      ${running.map(job => jobCard(job, { detailed: false })).join('')}
-      <button type="button" class="tbtn plmOpsOpen" data-plmops-open>${esc(t('Operasyon Merkezi', 'Operations Center'))}</button>
-    </div>`;
-    syncFeedbackOffset(host);
+    const entering = !host;
+    if (entering) {
+      host = document.createElement('div');
+      host.id = 'plmOpsStrip';
+      host.className = 'plmOpsStrip';
+      host.innerHTML = `<div class="plmOpsStripInner uiFeedbackSurface">
+        <div class="plmOpsStripJobs"></div>
+        <button type="button" class="tbtn plmOpsOpen" data-plmops-open></button>
+      </div>`;
+      window.BLUI.feedbackDock().appendChild(host);
+    }
+    const jobs = host.querySelector('.plmOpsStripJobs');
+    const open = host.querySelector('[data-plmops-open]');
+    open.textContent = t('Operasyon Merkezi', 'Operations Center');
+    const active = document.activeElement;
+    const attribute = jobs.contains(active) && ['data-plmops-cancel','data-plmops-toggle'].find(name => active.hasAttribute(name));
+    const scrollTop = jobs.scrollTop;
+    jobs.innerHTML = running.map(job => jobCard(job, { detailed: false })).join('');
+    jobs.scrollTop = scrollTop;
+    if (attribute) {
+      const next = jobs.querySelector(`[${attribute}="${CSS.escape(active.getAttribute(attribute))}"]`);
+      (next || open).focus({ preventScroll: true });
+    }
+    renderFailureDetails(jobs);
+    if (entering) window.BLMotionPlus?.play('overlay',host);
   }
 
   /* ---------- operasyon merkezi (hepsi + geçmiş) ---------- */
@@ -293,7 +285,11 @@
           : `<div class="plmOpsEmpty">${esc(t('Geçmiş boş.', 'History is empty.'))}</div>`}
       </section>`;
     body.scrollTop = scrollTop;
-    body.querySelectorAll('[data-plmops-failures]').forEach(node => {
+    renderFailureDetails(body);
+  }
+
+  function renderFailureDetails(container) {
+    container.querySelectorAll('[data-plmops-failures]').forEach(node => {
       const id = String(node.dataset.plmopsFailures || '');
       const job = jobById(id);
       const cached = state.failureCache.get(id);
@@ -314,12 +310,14 @@
         const current = jobById(id);
         if (!current) return;
         state.failureCache.set(id, { failureCount: Number(current.failureCount || 0), failures });
-        const node = document.querySelector(`[data-plmops-failures="${CSS.escape(id)}"]`);
-        if (node && state.expanded.has(id)) node.innerHTML = failureTable(failures);
+        if (state.expanded.has(id)) {
+          document.querySelectorAll(`[data-plmops-failures="${CSS.escape(id)}"]`).forEach(node => { node.innerHTML = failureTable(failures); });
+        }
       } catch (error) {
-        const node = document.querySelector(`[data-plmops-failures="${CSS.escape(id)}"]`);
-        if (node && state.expanded.has(id) && !state.failureCache.has(id)) {
-          node.innerHTML = `<div class="plmOpsEmpty">${esc(t('Hata listesi alınamadı.', 'Could not load errors.'))}</div>`;
+        if (state.expanded.has(id) && !state.failureCache.has(id)) {
+          document.querySelectorAll(`[data-plmops-failures="${CSS.escape(id)}"]`).forEach(node => {
+            node.innerHTML = `<div class="plmOpsEmpty">${esc(t('Hata listesi alınamadı.', 'Could not load errors.'))}</div>`;
+          });
         }
       } finally {
         state.failureLoads.delete(id);

@@ -49,6 +49,7 @@
  /* Ekip rengi: kişi → --ui-chart-1…8 (ui-components .blTeamColor); kişisiz varsayılan. */
  --ui-team-color:var(--ui-text-muted);
  --ui-table-row-height:32px;--ui-table-group-height:29px;--ui-table-head-padding:8px;--ui-table-cell-padding:7px;
+ --ui-feedback-bottom:0px;--ui-selection-bar-bottom:44px;--ui-selection-bar-padding-block:5px;
  --ui-status-default:#667085;--ui-series-color:var(--ui-accent);--ui-metric-color:var(--ui-text);
  --ui-canvas:#f5f7f9;--ui-rail:#f0f3f6;--ui-surface:#fff;--ui-surface-soft:#fafbfc;--ui-surface-strong:#e9edf1;
  --ui-text:#16212d;--ui-text-secondary:#374454;--ui-text-muted:#5f6f80;

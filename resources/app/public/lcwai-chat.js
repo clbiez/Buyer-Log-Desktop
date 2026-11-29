@@ -1276,7 +1276,7 @@
       message.file = await api.createTableOutput(engine.toWorkbook(memo.computed, { title: memo.title, lines: memo.lines, notes: memo.notes, lang }), lang);
       notifyFile(message.file, conv);
     } catch (error) {
-      if (window.BLUI && typeof window.BLUI.notify === 'function') window.BLUI.notify({ kind: 'error', message: api.errorText(error) });
+      window.showToast?.(api.errorText(error), { kind: 'error' });
     } finally {
       message.exporting = false;
       setBusy(false);
