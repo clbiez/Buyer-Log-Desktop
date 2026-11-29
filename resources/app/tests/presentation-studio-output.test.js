@@ -279,3 +279,39 @@ test('görsel arkasında ayrı gri zemin yok: kart zemini görünür (önizleme/
   assert.ok(!slide.includes('name="Image area'), 'PPTX');
   assert.ok(slide.includes('<p:pic>'), 'görsel yine var');
 });
+
+test('uzun çok kelimeli çip kelime sınırından alt satıra akar; "…" yalnız tek sığmayan kelimede', () => {
+  const m = R.approxMeasure, comp = '48% Viscose 47% Poliester 5% Elastan';
+  const rows = R.layoutAtoms(R.chipAtoms([{ items: [{ kind: 'meta', t: comp }, { kind: 'chip', t: '230 gsm' }] }], 8), 90, m, 'Arial');
+  const texts = rows.flat().filter(a => a.type === 'chip').flatMap(a => a.segs.map(sg => sg.t));
+  assert.ok(rows.length >= 2, 'alt satıra akar');
+  assert.equal(texts.some(t => t.endsWith('…')), false, 'kısaltma yok');
+  assert.equal(texts.slice(0, -1).join(' '), comp, 'tüm kelimeler sırayla');
+  for (const r of rows) for (const a of r) assert.ok(a.x + a.w <= 90 + 0.01);
+});
+
+test('grup alanında genel karttan geniş kart: alan satırları kendi genişliğinde; artan yükseklik görsele kalır', () => {
+  const ids = Array.from({ length: 4 }, (_, i) => 'K' + i);
+  const doc = E.createDoc({ ids, fields: ['modelName', 'art', 'pattern'], levels: ['grp'] });
+  doc.style.cardW = 70;
+  const groupOf = () => ({ key: 'G', vals: ['G'] });
+  const long = 'Front 1 Back 1 Sleeve 2 Pigment Foil Print Transfer Print';
+  const src = {
+    lines: () => [{ label: 'Model', value: 'NBA-1-YD' }, { label: 'Art', value: long }, { label: 'Pattern', value: 'Pattern Reference No 8' }],
+    image: () => ({ src: PNG, w: 600, h: 600 }),
+    header: it => ({ main: it.vals[0], rest: '', count: `${it.count} model` }),
+  };
+  const plan = R.textPlan(doc, E.geometry(doc, null).cellW, ids, src);
+  let res = E.layout(doc, groupOf, plan);
+  E.setArea(doc, 'G', { page: res.pages[0].id, x: 40, y: 40, w: 600, h: 300 });
+  res = E.layout(doc, groupOf, plan);
+  const card = R.build(doc, res, src, { plan }).pages[0].elements.find(e => e.type === 'card');
+  assert.ok(card.w > 120, 'alan kartı geniş: ' + card.w);
+  assert.ok(plan.linesAt(card.w)[1] < plan.fieldLines[1], 'geniş kartta daha az satır');
+  // Satırlar kartın altına kadar boşluksuz: son satırın altı kartın altına yakın; görsel kutusu genel plandakinden yüksek.
+  const last = card.lines[card.lines.length - 1];
+  assert.ok(card.y + card.h - (last.y + last.lh) < 12, 'kart altında boş satır kalmaz: ' + (card.y + card.h - (last.y + last.lh)));
+  assert.ok(card.imageBox.h > card.h - res.g.th + 1, 'görsel artan yüksekliği alır');
+  // Plansız çağrı (eski davranış) bozulmaz.
+  assert.equal(R.build(doc, res, src).pages[0].elements.find(e => e.type === 'card').imageBox.h, Math.max(16, card.h - res.g.th));
+});
