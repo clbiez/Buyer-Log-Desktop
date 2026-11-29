@@ -62,8 +62,12 @@
     if(state.scope.all)return true;
     const ids=scopeOwnerIds(),self=me();
     if(ids.has(clean(req.ownerId)))return true;
-    // "Ben" seçiliyken düzenleme yetkisi bana verilmiş başkasının talebi de görünür.
-    return ids.has(self)&&Array.isArray(req.editorIds)&&req.editorIds.includes(self);
+    // "Ben" seçiliyken düzenleme yetkisi bana verilmiş başkasının talebi de görünür
+    // (kayıt editörü ya da Fiyat Masası ekibinde Düzenleme seviyesi).
+    if(!ids.has(self))return false;
+    if(Array.isArray(req.editorIds)&&req.editorIds.includes(self))return true;
+    const members=Q()?.team?.()?.members||{};
+    return members[self]==='edit'&&Boolean(members[clean(req.ownerId)]);
   }
   function scopeIsMulti(){return state.scope.all||scopeOwnerIds().size>1||!scopeOwnerIds().has(me());}
   function availableOwners(){
@@ -218,7 +222,7 @@
      teklif olayıdır (E.priceEnteredBy). Renk, liste rozetiyle aynı ekip paletidir. */
   const enteredAtFormats=new Map();
   function enteredAtFormat(){const locale=isEn()?'en-GB':'tr-TR';let format=enteredAtFormats.get(locale);if(!format){format=new Intl.DateTimeFormat(locale,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});enteredAtFormats.set(locale,format);}return format;}
-  function teamPaletteNow(){const api=Q();return api?E.teamPalette(api.requests()):new Map();}
+  function teamPaletteNow(){const api=Q();if(!api)return new Map();const members=Object.keys(api.team?.()?.members||{});return E.teamPalette(members.length?[...api.requests(),...members.map(ownerId=>({ownerId}))]:api.requests());}
   /* Kişi bilgisi (ad, baş harf, renk) palet başına bir kez hesaplanır: aynı kişi
      yüzlerce hücrede görünür ve tr-TR büyük harf dönüşümü pahalıdır. */
   const teamPeople=new WeakMap();

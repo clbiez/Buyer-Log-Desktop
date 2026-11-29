@@ -8,9 +8,11 @@
       gören herkes aynı rengi görür).
    2) Matris hücresi fiyatı kimin girdiğini Fiyat Defteri'nin son geçerli
       teklif olayından gösterir (geri alma olayı düşülür).
-   3) Ekip yetkisi: sahibi tek işlemle kendi kayıtlarının tümüne aynı editörleri
-      ekler; yeni açılan kayıt seçili ekibi doğrudan editör olarak alır. Yetki
-      kuralı değişmez: yalnız sahibin kendi kayıtları, yalnız geçerli kullanıcılar. */
+   3) Fiyat Masası ekibi (Moderatör yönetir): üye kişiler ekipteki herkesin
+      fiyat taleplerini görür; "düzenleme" seviyesindeki üyeler fiyat da girer.
+      Yetki kayıtlara yazılmaz, tek yerde (quotations-store) dinamik hesaplanır:
+      üyelikten çıkarma anında geri alır, yeni talepler kendiliğinden kapsanır.
+      Kayıt başına editör yetkisi ve sahiplik kuralları değişmez. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -57,50 +59,106 @@ test('ekip paleti sıradan bağımsız, sekiz kişiye kadar çakışmasız ve be
 
 const owner = { id: 'owner', role: 'user', displayName: 'Sahip' };
 const other = { id: 'other', role: 'user', displayName: 'Diğer' };
+const viewer = { id: 'viewer', role: 'user', displayName: 'İzleyici' };
+const outsider = { id: 'outsider', role: 'user', displayName: 'Dışarıdan' };
 const moderator = { id: 'mod', role: 'moderator', displayName: 'Moderatör' };
-const VALID = ['owner', 'other', 'mod', 'u1', 'u2', 'u3'];
+const VALID = ['owner', 'other', 'viewer', 'outsider', 'mod'];
 const payload = (title = 'Talep') => ({ source: 'collection', note: title, manufacturers: [{ name: 'A' }], items: [{ id: `i-${title}`, modelKey: 'kol:1', model: 'M1', manufacturer: 'A', price: '' }] });
+const visibleIds = profile => store.requestsForUser(profile, { canView: () => false }).requests.map(item => item.id);
 
-test('yeni kayıt seçili ekibi editör alır; sahip, geçersiz ve tekrarlı kimlik elenir; doğrulama listesi yoksa editör yazılmaz', () => {
-  const created = store.createRequest(owner, { ...payload('yeni'), editorIds: ['u1', 'u1', 'owner', 'yok'] }, { validUserIds: VALID });
-  assert.deepEqual(created.editorIds, ['u1']);
-  const legacy = store.createRequest(owner, { ...payload('eski'), editorIds: ['u1'] });
-  assert.deepEqual(legacy.editorIds, [], 'doğrulanmamış istemci listesi kabul edilmez');
+test('ekibi yalnız Moderatör değiştirir; geçersiz kullanıcı ve seviye elenir', () => {
+  assert.throws(() => store.setTeam(owner, { owner: 'edit' }, VALID), error => error.code === 'QUOTATION_TEAM_DENIED' && error.statusCode === 403);
+  const team = store.setTeam(moderator, { owner: 'edit', other: 'edit', viewer: 'view', yok: 'edit', outsider: 'admin' }, VALID, store.loadTeam()._revision);
+  assert.deepEqual(team.members, { other: 'edit', owner: 'edit', viewer: 'view' });
+  assert.equal(team.updatedBy, 'mod');
+  assert.deepEqual(store.loadTeam().members, team.members);
 });
 
-test('ekip yetkisi yalnız sahibin kendi kayıtlarına tek kayıtla eklenir; mevcut editörler korunur', () => {
-  const mine = store.createRequest(owner, payload('mine'));
-  store.setEditors(owner, mine.id, ['u3'], VALID);
-  const mine2 = store.createRequest(owner, payload('mine2'));
-  const theirs = store.createRequest(other, payload('theirs'));
-  const before = store.loadStore()._revision;
-  const result = store.addTeamEditors(owner, ['u1', 'u2', 'owner', 'yok'], VALID);
-  assert.equal(store.loadStore()._revision, before + 1, 'tek dosya yazımı');
-  const find = id => store.loadStore().requests.find(item => item.id === id);
-  assert.deepEqual(find(mine.id).editorIds.sort(), ['u1', 'u2', 'u3']);
-  assert.deepEqual(find(mine2.id).editorIds.sort(), ['u1', 'u2']);
-  assert.deepEqual(find(theirs.id).editorIds, [], 'başkasının kaydına dokunulmaz');
-  assert.ok(result.updated >= 2);
-  const again = store.addTeamEditors(owner, ['u1', 'u2'], VALID);
-  assert.equal(again.updated, 0);
-  assert.equal(store.loadStore()._revision, before + 1, 'değişiklik yoksa yazım yok');
-  const modResult = store.addTeamEditors(moderator, ['u1'], VALID);
-  assert.equal(modResult.updated, 0, 'Moderatör de yalnız kendi kayıtlarına toplu ekler');
-  assert.deepEqual(find(theirs.id).editorIds, []);
+test('eşzamanlı ekip kaydı sessizce ezilmez; revizyonsuz kayıt reddedilir', () => {
+  const rev = store.loadTeam()._revision;
+  store.setTeam(moderator, { owner: 'edit' }, VALID, rev);
+  assert.throws(() => store.setTeam(moderator, { other: 'edit' }, VALID, rev), error => error.code === 'QUOTATION_TEAM_CONFLICT' && error.statusCode === 409);
+  assert.throws(() => store.setTeam(moderator, { other: 'edit' }, VALID), error => error.code === 'QUOTATION_TEAM_CONFLICT');
+  assert.deepEqual(store.loadTeam().members, { owner: 'edit' });
+});
+
+test('okuma yolu eski yedeği geri yüklemez; asıl dosya okunamazsa kısa süre son geçerli ekip, sonra yetkisiz', async () => {
+  const file = path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'quotation-team.json');
+  store.setTeam(moderator, { owner: 'edit', other: 'edit' }, VALID, store.loadTeam()._revision);
+  store.setTeam(moderator, { owner: 'edit' }, VALID, store.loadTeam()._revision);
+  const request = store.createRequest(owner, payload('yedek'));
+  // Yedekte "other" hâlâ üye (eski sürüm). Asıl dosya bozulursa okuma yedeğe düşmemeli.
+  fs.writeFileSync(`${file}.bak`, JSON.stringify({ schemaVersion: 1, members: { owner: 'edit', other: 'edit' }, _revision: 1 }));
+  fs.writeFileSync(file, '{bozuk');
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  assert.equal(store.canEdit(other, request), false, 'çıkarılmış üye yedekten geri gelmez');
+  assert.equal(fs.readFileSync(file, 'utf8'), '{bozuk', 'okuma yolu dosyayı değiştirmez');
+  // Kira içindeki Moderatör kaydı onarır.
+  store.setTeam(moderator, { owner: 'edit' }, VALID, 1);
+  assert.deepEqual(store.loadTeam().members, { owner: 'edit' });
+});
+
+test('nesne prototip adları ekip üyesi sayılmaz', () => {
+  store.setTeam(moderator, { owner: 'edit' }, VALID, store.loadTeam()._revision);
+  const request = store.createRequest(owner, payload('proto'));
+  assert.equal(store.canEdit({ id: 'constructor', role: 'user' }, request), false);
+  assert.equal(store.teamCanView({ id: 'toString', role: 'user' }, request), false);
+  assert.equal(store.canEdit(other, { ...request, ownerId: 'constructor' }), false);
+  store.setTeam(moderator, {}, VALID, store.loadTeam()._revision);
+});
+
+test('ekip yetkisi dinamiktir: düzenleme üyesi fiyat girer, görüntüleme üyesi yalnız görür, ekip dışı göremez; çıkarma anında geri alır', () => {
+  store.setTeam(moderator, { owner: 'edit', other: 'edit', viewer: 'view' }, VALID, store.loadTeam()._revision);
+  const request = store.createRequest(owner, payload('ekip'));
+  assert.deepEqual(request.editorIds, [], 'yetki kayda yazılmaz');
+  assert.equal(store.canEdit(other, request), true);
+  assert.equal(store.canEdit(viewer, request), false);
+  assert.equal(store.canEdit(outsider, request), false);
+  assert.ok(visibleIds(other).includes(request.id));
+  assert.ok(visibleIds(viewer).includes(request.id));
+  assert.ok(!visibleIds(outsider).includes(request.id));
+  const line = request.items[0];
+  const patched = store.patchLine(other, request.id, line.id, { price: '3,40', source: 'matrix' });
+  assert.equal(patched.changed, true);
+  assert.throws(() => store.patchLine(viewer, request.id, line.id, { price: '1' }), error => error.code === 'QUOTATION_EDIT_DENIED');
+  assert.equal(store.canManageAccess(other, request), false, 'ekip üyesi kayıt yetkilerini yönetemez');
+  // Ekip dışı sahibin kaydı kapsam dışıdır.
+  const foreign = store.createRequest(outsider, payload('dis'));
+  assert.equal(store.canEdit(other, foreign), false);
+  assert.ok(!visibleIds(other).includes(foreign.id));
+  // Üyelikten çıkarma anında geri alır.
+  store.setTeam(moderator, { owner: 'edit', viewer: 'view' }, VALID, store.loadTeam()._revision);
+  assert.equal(store.canEdit(other, request), false);
+  assert.ok(!visibleIds(other).includes(request.id));
+  store.setTeam(moderator, {}, VALID, store.loadTeam()._revision);
+  assert.ok(!visibleIds(viewer).includes(request.id));
+});
+
+test('eski toplu editör yolu kaldırıldı; yeni kayıt istemci editör listesini kabul etmez', () => {
+  assert.equal(typeof store.addTeamEditors, 'undefined');
+  const created = store.createRequest(owner, { ...payload('istemci'), editorIds: ['other'] }, { validUserIds: VALID });
+  assert.deepEqual(created.editorIds, []);
 });
 
 test('arayüz sözleşmesi: sahip rozeti listede başta, hücrede giren kişi, ekip yetkisi rotası ve TR/EN metinler', () => {
   const q = read('public/quotations.js'), pd = read('public/pricing-desk.js'), server = read('server/server.js'), css = read('public/pricing-workspace.css'), pdCss = read('public/pricing-desk.css');
   assert.match(q, /quotationOwnerChip/);
   assert.ok(q.indexOf('quotationOwnerChip') < q.indexOf('quotationNavTitle">${qEsc(qWorkspaceMounted'), 'sahip rozeti başlıktan önce çizilir');
-  assert.match(q, /data-q-team-editors/);
+  assert.match(q, /data-q-team/);
   assert.match(q, /qLang\('Ekip Yetkisi','Team Access'\)/);
-  assert.match(q, /\/api\/quotations\/team-editors/);
-  assert.match(q, /editorIds:qTeamEditorIds\(\)/);
+  assert.match(q, /\/api\/quotations\/team/);
+  assert.doesNotMatch(q, /team-editors|qTeamEditorIds|lcw\.pricingDesk\.team\.v1/, 'sahip bazlı eski ekip yolu kalmadı');
+  assert.match(q, /qLang\('Görüntüleme','View'\)/);
+  assert.match(q, /qLang\('Düzenleme','Edit'\)/);
+  assert.match(q, /function qTeamLevel\(/);
   assert.match(pd, /data-who="\$\{esc\(who\.initials\)\}"/);
   assert.match(pd, /E\.priceEnteredBy\(/);
-  assert.match(server, /app\.post\('\/api\/quotations\/team-editors', userAccess\.requireCapability\('QUOTATIONS\.EDIT'\)/);
-  assert.match(server, /quotationStore\.createRequest\(req\.currentUser, req\.body \|\| \{\}, \{ validUserIds/);
+  assert.match(server, /app\.put\('\/api\/quotations\/team', userAccess\.requireCapability\('QUOTATIONS\.VIEW'\)/);
+  assert.doesNotMatch(server, /team-editors/);
+  // Express ilk eşleşen rotayı çalıştırır: ekip rotası kayıt rotasından önce olmalı ('team' kayıt kimliği sayılmasın).
+  assert.ok(server.indexOf("app.put('/api/quotations/team'") < server.indexOf("app.put('/api/quotations/:id'"), 'ekip rotası /:id rotasından önce');
+  assert.match(server, /team: publicQuotationTeam\(\)/);
+  assert.match(server, /return \{ members: team\.members, _revision: team\._revision \}/, 'istemciye yalnız üyeler ve revizyon');
   const shared = read('public/ui-components.css'), tokens = read('public/ui-tokens.css');
   // Görünüm ortak Manifest katmanında, tek token üzerinden; modül CSS yalnız yerleşim taşır.
   assert.match(tokens, /--ui-team-color:var\(--ui-text-muted\);/);
@@ -112,4 +170,26 @@ test('arayüz sözleşmesi: sahip rozeti listede başta, hücrede giren kişi, e
   assert.match(pdCss, /\.pdCell:hover \.pdCellOpt\[data-who\]::after[^{]*\{content:attr\(data-who\)/);
   assert.doesNotMatch(pd, /pdEnteredBy/, 'hücre başına ek düğüm yok');
   assert.match(shared, /td\.pdCell\.blTeamColor:not\(\.isDropped\) \.pdCellInput \{text-decoration:underline 3px var\(--ui-team-color\)/);
+});
+
+test('istemci qCanEditRequest ekip kuralında sunucu canEdit ile aynı kararı verir', () => {
+  const vm = require('node:vm');
+  const source = read('public/quotations.js');
+  const slice = (from, to) => { const a = source.indexOf(from), b = source.indexOf(to, a); assert.ok(a >= 0 && b > a, from); return source.slice(a, b); };
+  const script = [
+    "const qNorm=value=>String(value==null?'':value).trim();",
+    'const qCurrentUserId=()=>qNorm(currentUser.id);',
+    "const qIsModerator=()=>currentUser.role==='moderator';",
+    slice('  function qTeamLevel(userId){', '  function qTeamEngine(){'),
+    slice('  function qCanEditRequest(req){', '  function qCanManageAccess(req){'),
+  ].join('\n');
+  const members = { owner: 'edit', other: 'edit', viewer: 'view' };
+  store.setTeam(moderator, members, VALID, store.loadTeam()._revision);
+  const requests = [store.createRequest(owner, payload('p1')), store.createRequest(outsider, payload('p2')), store.createRequest(viewer, payload('p3'))];
+  for (const user of [owner, other, viewer, outsider, moderator]) {
+    const c = { currentUser: user, qTeam: { members } };
+    vm.createContext(c); vm.runInContext(`var qTeam=this.qTeam;\n${script}\nthis.can=qCanEditRequest;`, c);
+    for (const request of requests) assert.equal(c.can(request), store.canEdit(user, request), `${user.id} → ${request.ownerId}`);
+  }
+  store.setTeam(moderator, {}, VALID, store.loadTeam()._revision);
 });

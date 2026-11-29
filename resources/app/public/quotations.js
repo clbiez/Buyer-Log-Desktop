@@ -12,6 +12,8 @@
   let qColumnWidths = null;
   let qState = null;
   let qProfiles = [];
+  // Fiyat Masası ekibi (Moderatör yönetir; sunucu quotations-store.loadTeam ile aynı kural).
+  let qTeam = {members:{},revision:0};
   let qHydrated = false;
   let qReady = null;
   let qSaveQueue = Promise.resolve();
@@ -236,6 +238,7 @@
     try{
       let data=await qApi('/api/quotations');
       qProfiles=Array.isArray(data.profiles)?data.profiles:[];
+      qTeam={members:data.team&&typeof data.team.members==='object'&&data.team.members?data.team.members:{},revision:Number(data.team&&data.team._revision)||0};
       const migrated=BLStorage.getItem(MIGRATION_KEY)==='1';
       if(!migrated&&legacy.length){
         try{
@@ -334,20 +337,14 @@
   function qProfileName(userId){const profile=qProfiles.find(item=>item.id===userId);return qNorm(profile?.displayName||profile?.username||userId)||'—';}
   function qOwnerLabel(req){const profile=qProfiles.find(item=>item.id===req?.ownerId);return qNorm(profile?.displayName||profile?.username||req?.ownerName||req?.ownerId)||'—';}
   function qEditorNames(req){return (Array.isArray(req?.editorIds)?req.editorIds:[]).map(qProfileName).filter(Boolean);}
-  /* Ekip renkleri ve ekip yetkisi (v2026-11-29). Renk, kayıtlarda görünen kişilerin
-     kimlik sırasından gelir (BLPricingDeskEngine.teamPalette); aynı kayıtları gören
-     herkes aynı rengi görür. Seçili ekip kullanıcı başına saklanır ve yeni kayıtta
-     editör olarak gönderilir; sunucu geçerli kullanıcıya ve sahibe göre süzer. */
-  const Q_TEAM_KEY='lcw.pricingDesk.team.v1';
+  /* Ekip renkleri ve Fiyat Masası ekibi (v2026-11-29). Renk, kayıtlarda ve ekipte
+     görünen kişilerin kimlik sırasından gelir (BLPricingDeskEngine.teamPalette);
+     aynı kayıtları gören herkes aynı rengi görür. Ekip üyeliği Moderatördedir. */
+  function qTeamLevel(userId){const id=qNorm(userId),level=Object.prototype.hasOwnProperty.call(qTeam.members,id)?qTeam.members[id]:'';return level==='edit'||level==='view'?level:'';}
   function qTeamEngine(){return typeof window!=='undefined'?window.BLPricingDeskEngine||null:null;}
-  function qTeamPalette(){const engine=qTeamEngine();return engine?.teamPalette?engine.teamPalette(qLoad().requests):new Map();}
+  function qTeamPaletteSource(){return [...qLoad().requests,...Object.keys(qTeam.members).map(ownerId=>({ownerId}))];}
+  function qTeamPalette(){const engine=qTeamEngine();return engine?.teamPalette?engine.teamPalette(qTeamPaletteSource()):new Map();}
   function qInitials(name){const engine=qTeamEngine();return engine?.initials?engine.initials(name):(qNorm(name).slice(0,2).toLocaleUpperCase('tr-TR')||'?');}
-  function qTeamEditorIds(){
-    let ids=[];try{const raw=JSON.parse(BLStorage.getItem(Q_TEAM_KEY)||'[]');ids=Array.isArray(raw)?raw:[];}catch(_){ids=[];}
-    const self=qCurrentUserId(),known=new Set(qProfiles.map(profile=>profile.id));
-    return [...new Set(ids.map(qNorm))].filter(id=>id&&id!==self&&(!qProfiles.length||known.has(id)));
-  }
-  function qSaveTeamEditorIds(ids){try{BLStorage.setItem(Q_TEAM_KEY,JSON.stringify([...new Set(ids.map(qNorm).filter(Boolean))]));}catch(_){}}
   function qOwnerChipHtml(req,palette){
     const owner=qOwnerLabel(req),color=palette.get(qNorm(req?.ownerId))||0,self=qNorm(req?.ownerId)===qCurrentUserId();
     return `<span class="blTeamColor quotationOwnerChip${self?' isSelf':''}" data-team-color="${color}" title="${qEsc(qLang(`Talebi açan: ${owner}`,`Opened by: ${owner}`))}"><span class="quotationOwnerMark" aria-hidden="true">${qEsc(qInitials(owner))}</span><span class="quotationOwnerName">${qEsc(self?qLang(`${owner} (ben)`,`${owner} (me)`):owner)}</span></span>`;
@@ -619,7 +616,7 @@
   function qCanEditRequest(req){
     if(!req)return false;
     const userId=qCurrentUserId();
-    return qIsModerator()||req.ownerId===userId||(Array.isArray(req.editorIds)&&req.editorIds.includes(userId));
+    return qIsModerator()||req.ownerId===userId||(Array.isArray(req.editorIds)&&req.editorIds.includes(userId))||(qTeamLevel(userId)==='edit'&&Boolean(qTeamLevel(req.ownerId)));
   }
   function qCanManageAccess(req){return Boolean(req&&(qIsModerator()||req.ownerId===qCurrentUserId()));}
   // v6.51 — Kapalı kayıtlarda içerik düzenleme yasağı kaldırıldı; yalnız
@@ -1123,7 +1120,7 @@
     if(!safeRows.length)return null;
     if(src==='cp'&&safeRows.some(row=>row._canEdit===false)){qViewOnlyNotice();return null;}
     const created=qNow(),user=qCurrentUser();
-    const req={id:qId('quotation'),source:src,createdAt:created,updatedAt:created,status:'active',closedAt:'',ownerId:qCurrentUserId(),ownerName:qNorm(user?.displayName||user?.username),editorIds:qTeamEditorIds(),note:'',capacityConfirmed:false,manufacturers:safeMfrs,items:[],models:[],sortOrder:Date.now()};
+    const req={id:qId('quotation'),source:src,createdAt:created,updatedAt:created,status:'active',closedAt:'',ownerId:qCurrentUserId(),ownerName:qNorm(user?.displayName||user?.username),editorIds:[],note:'',capacityConfirmed:false,manufacturers:safeMfrs,items:[],models:[],sortOrder:Date.now()};
     safeRows.forEach((row,ri)=>{
       const modelSeed=src==='collection'?`kol:${row.id}`:`cp:${qNorm(row._sourceOrderCode)||qNorm(row.plmId)||qNorm(row.modelKod)||ri}`;
       const base={
@@ -1199,7 +1196,7 @@
         id:qId('quotation-manual'),source:'collection',origin:'manual-collection',
         createdAt:created,updatedAt:created,status:'active',closedAt:'',
         ownerId:qCurrentUserId(),ownerName:qNorm(user?.displayName||user?.username),
-        editorIds:qTeamEditorIds(),note:'',capacityConfirmed:false,manufacturers:[m],
+        editorIds:[],note:'',capacityConfirmed:false,manufacturers:[m],
         items:[buildItem()],sortOrder:Date.now()
       };
       try{
@@ -1659,21 +1656,25 @@
     setTimeout(()=>overlay.querySelector('[data-access-search]')?.focus(),0);
   }
 
-  /* Ekip Yetkisi: seçilen kullanıcılar sahibin TÜM kayıtlarına editör eklenir
-     (yalnız ekleme; tek tek kaldırma kaydın kendi "Düzenleme Yetkisi" penceresinden).
-     Seçim hatırlanır ve yeni açılan kayıtlar aynı ekibi otomatik alır. */
+  /* Ekip Yetkisi (Moderatör): ekipteki kişiler birbirlerinin fiyat taleplerini görür;
+     "Düzenleme" seviyesi fiyat da girer. Yetki dinamik: çıkarılan kişi anında kaybeder,
+     yeni talepler kendiliğinden kapsanır. Diğer kullanıcılar ekibi salt okunur görür. */
   function qOpenTeamAccessModal(){
     document.getElementById('quotationTeamModal')?.remove();
-    const self=qCurrentUserId(),team=new Set(qTeamEditorIds()),palette=qTeamPalette();
-    const mine=qLoad().requests.filter(req=>req.ownerId===self).length;
-    const candidates=qProfiles.filter(profile=>profile.id&&profile.id!==self).sort((a,b)=>qNorm(a.displayName||a.username).localeCompare(qNorm(b.displayName||b.username),'tr'));
+    const editable=qIsModerator(),palette=qTeamPalette();
+    const candidates=qProfiles.filter(profile=>profile.id&&profile.role!=='moderator').sort((a,b)=>qNorm(a.displayName||a.username).localeCompare(qNorm(b.displayName||b.username),'tr'));
+    const shown=editable?candidates:candidates.filter(profile=>qTeamLevel(profile.id));
     const overlay=document.createElement('div');overlay.id='quotationTeamModal';overlay.className='warnOverlay quotationAccessOverlay';overlay.dataset.uiMigrated='commercial';
-    const rows=candidates.map(profile=>{const name=qNorm(profile.displayName||profile.username||profile.id);return `<label class="quotationAccessUser" data-access-user-row data-search="${qEsc(`${profile.displayName||''} ${profile.username||''}`.toLocaleLowerCase('tr-TR'))}"><input type="checkbox" value="${qEsc(profile.id)}" ${team.has(profile.id)?'checked':''}><span class="blTeamColor quotationOwnerMark" data-team-color="${palette.get(profile.id)||0}" aria-hidden="true">${qEsc(qInitials(name))}</span><span>${qEsc(name)}</span></label>`;}).join('');
+    const option=(value,label,level)=>`<option value="${value}" ${level===value?'selected':''}>${qEsc(label)}</option>`;
+    const rows=shown.map(profile=>{const name=qNorm(profile.displayName||profile.username||profile.id),level=qTeamLevel(profile.id);return `<label class="quotationAccessUser" data-access-user-row data-search="${qEsc(`${profile.displayName||''} ${profile.username||''}`.toLocaleLowerCase('tr-TR'))}"><span class="blTeamColor quotationOwnerMark" data-team-color="${palette.get(profile.id)||0}" aria-hidden="true">${qEsc(qInitials(name))}</span><span>${qEsc(name)}</span><span style="flex:1"></span><select data-team-level="${qEsc(profile.id)}" aria-label="${qEsc(qLang(`${name} ekip yetkisi`,`${name} team access`))}" ${editable?'':'disabled'}>${option('',qLang('Ekipte değil','Not in team'),level)}${option('view',qLang('Görüntüleme','View'),level)}${option('edit',qLang('Düzenleme','Edit'),level)}</select></label>`;}).join('');
+    const sub=editable
+      ?qLang('Ekipteki herkes, ekipteki kişilerin açtığı tüm fiyat taleplerini görür. Düzenleme seviyesindekiler fiyat da girer. Çıkarılan kişi yetkisini hemen kaybeder; yeni talepler kendiliğinden kapsanır.','Everyone in the team sees all quotations opened by team members. People with Edit access can also enter prices. Removed people lose access immediately; new quotations are covered automatically.')
+      :qLang('Ekibi Moderatör yönetir. Ekipteki kişiler, ekipteki herkesin fiyat taleplerini görür; Düzenleme seviyesindekiler fiyat da girer.','The Moderator manages the team. Team members see quotations opened by anyone in the team; people with Edit access can also enter prices.');
     overlay.innerHTML=`<div class="modalCard quotationAccessCard" role="dialog" aria-modal="true" aria-labelledby="quotationTeamTitle">
-      <div class="verHistTop"><div><h2 id="quotationTeamTitle">${qEsc(qLang('Ekip Yetkisi','Team Access'))}</h2><p class="verHistSub">${qEsc(qLang(`Seçilen kişiler açtığın ${mine} fiyat talebinin tümünü ve bundan sonra açacaklarını düzenleyebilir. Mevcut yetkiler kaldırılmaz.`,`Selected people can edit all ${mine} quotations you opened and the ones you open from now on. Existing permissions are not removed.`))}</p></div><button type="button" class="verHistClose" data-team-close aria-label="${qEsc(qLang('Kapat','Close'))}"><svg class="ic"><use href="#i-x"/></svg></button></div>
-      <div class="quotationAccessTools"><input type="search" data-access-search placeholder="${qEsc(qLang('Kullanıcı ara…','Search users…'))}" autocomplete="off"></div>
-      <div class="quotationAccessList">${rows||`<div class="verHistEmpty">${qEsc(qLang('Yetki verilebilecek başka kullanıcı yok.','No other users are available.'))}</div>`}</div>
-      <div class="verHistFoot"><button type="button" class="tbtn" data-team-close>${qEsc(qLang('Vazgeç','Cancel'))}</button><span style="flex:1"></span><button type="button" class="tbtn primary" data-team-save>${qEsc(qLang('Ekibe Yetki Ver','Grant Team Access'))}</button></div>
+      <div class="verHistTop"><div><h2 id="quotationTeamTitle">${qEsc(qLang('Ekip Yetkisi','Team Access'))}</h2><p class="verHistSub">${qEsc(sub)}</p></div><button type="button" class="verHistClose" data-team-close aria-label="${qEsc(qLang('Kapat','Close'))}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="quotationAccessTools"><input type="search" data-access-search placeholder="${qEsc(qLang('Kullanıcı ara…','Search users…'))}" autocomplete="off">${editable?`<button type="button" class="tbtn" data-team-all-edit>${qEsc(qLang('Herkese düzenleme','Edit for everyone'))}</button><button type="button" class="tbtn" data-team-clear>${qEsc(qLang('Tümünü çıkar','Remove all'))}</button>`:''}</div>
+      <div class="quotationAccessList">${rows||`<div class="verHistEmpty">${qEsc(editable?qLang('Ekibe eklenebilecek kullanıcı yok.','No users are available for the team.'):qLang('Fiyat Masası ekibi henüz kurulmadı.','The Pricing Desk team has not been set up yet.'))}</div>`}</div>
+      <div class="verHistFoot"><button type="button" class="tbtn" data-team-close>${qEsc(editable?qLang('Vazgeç','Cancel'):qLang('Kapat','Close'))}</button><span style="flex:1"></span>${editable?`<button type="button" class="tbtn primary" data-team-save>${qEsc(qLang('Ekibi Kaydet','Save Team'))}</button>`:''}</div>
     </div>`;
     document.body.appendChild(overlay);
     let releaseKeyboard=()=>{};
@@ -1682,19 +1683,19 @@
     overlay.querySelectorAll('[data-team-close]').forEach(button=>button.addEventListener('click',close));
     overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
     overlay.querySelector('[data-access-search]')?.addEventListener('input',event=>{const value=qNorm(event.target.value).toLocaleLowerCase('tr-TR');overlay.querySelectorAll('[data-access-user-row]').forEach(row=>{row.hidden=Boolean(value&&!row.dataset.search.includes(value));});});
+    overlay.querySelector('[data-team-all-edit]')?.addEventListener('click',()=>overlay.querySelectorAll('[data-access-user-row]:not([hidden]) select[data-team-level]').forEach(select=>{select.value='edit';}));
+    overlay.querySelector('[data-team-clear]')?.addEventListener('click',()=>overlay.querySelectorAll('select[data-team-level]').forEach(select=>{select.value='';}));
     overlay.querySelector('[data-team-save]')?.addEventListener('click',async event=>{
-      const button=event.currentTarget,editorIds=[...overlay.querySelectorAll('input[type="checkbox"]:checked')].map(input=>input.value);
+      const button=event.currentTarget,members={};
+      overlay.querySelectorAll('select[data-team-level]').forEach(select=>{if(select.value==='view'||select.value==='edit')members[select.dataset.teamLevel]=select.value;});
       button.disabled=true;
       try{
-        // Önce seçim saklanır: bundan sonra açılan kayıtlar aynı ekibi alır.
-        qSaveTeamEditorIds(editorIds);
-        const data=editorIds.length?await qApi('/api/quotations/team-editors',{method:'POST',body:JSON.stringify({editorIds})}):{updated:0,requests:[]};
-        const byId=new Map((Array.isArray(data.requests)?data.requests:[]).map(item=>[item.id,item.editorIds]));
-        qLoad().requests.forEach(req=>{if(byId.has(req.id)&&Array.isArray(byId.get(req.id)))req.editorIds=byId.get(req.id).slice();});
-        qPersistLocal();close();
+        const data=await qApi('/api/quotations/team',{method:'PUT',body:JSON.stringify({members,revision:qTeam.revision})});
+        qTeam={members:data.team&&data.team.members||{},revision:Number(data.team&&data.team._revision)||0};close();
+        await qHydrateShared(true);
         const search=document.getElementById('quotationSearch');if(qWorkspaceMounted)qRenderWorkspaceAll(search?.value||'');else qRenderNav(search?.value||'');
-        if(typeof showToast==='function')showToast(editorIds.length?qLang(`Ekip yetkisi ${Number(data.updated)||0} kayda eklendi; yeni kayıtlar da ekibi alacak.`,`Team access added to ${Number(data.updated)||0} records; new records will include the team too.`):qLang('Ekip seçimi temizlendi; mevcut yetkiler korunur.','Team selection cleared; existing permissions are kept.'));
-      }catch(err){button.disabled=false;if(typeof showToast==='function')showToast(err?.message||qLang('Ekip yetkisi kaydedilemedi.','Team access could not be saved.'));}
+        if(typeof showToast==='function')showToast(qLang(`Fiyat Masası ekibi kaydedildi (${Object.keys(qTeam.members).length} kişi).`,`Pricing Desk team saved (${Object.keys(qTeam.members).length} people).`));
+      }catch(err){button.disabled=false;if(err?.status===409)void qHydrateShared(true);if(typeof showToast==='function')showToast(err?.message||qLang('Ekip kaydedilemedi.','The team could not be saved.'));}
     });
     setTimeout(()=>overlay.querySelector('[data-access-search]')?.focus(),0);
   }
@@ -2432,7 +2433,7 @@
         <button type="button" data-quotation-status-filter="all"><span>${qEsc(qLang('Tümü','All'))}</span><b data-status-count>0</b></button>
       </div>
       <div class="pricingWorkspaceSearch"><input type="search" id="quotationSearch" placeholder="${qEsc(qLang('Model, üretici veya kayıt sahibi ara…','Search model, manufacturer or owner…'))}" autocomplete="off"><span id="quotationCount"></span></div>
-      <div class="pricingWorkspaceHeaderActions"><button type="button" class="tbtn primary" data-q-new-pricing><svg class="ic"><use href="#i-copy-plus"/></svg>${qEsc(qLang('Yeni Fiyat Talebi','New Quotation'))}</button><button type="button" class="tbtn" data-q-open-collection-main><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonu Aç','Open Collection'))}</button><button type="button" class="tbtn" data-q-team-editors title="${qEsc(qLang('Seçtiğin ekip, açtığın tüm fiyat taleplerini ve bundan sonra açacaklarını düzenleyebilir.','The team you choose can edit all quotations you opened and the ones you open from now on.'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Ekip Yetkisi','Team Access'))}</button></div></div>
+      <div class="pricingWorkspaceHeaderActions"><button type="button" class="tbtn primary" data-q-new-pricing><svg class="ic"><use href="#i-copy-plus"/></svg>${qEsc(qLang('Yeni Fiyat Talebi','New Quotation'))}</button><button type="button" class="tbtn" data-q-open-collection-main><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonu Aç','Open Collection'))}</button><button type="button" class="tbtn" data-q-team title="${qEsc(qLang('Fiyat Masası ekibi: kimin kimin taleplerini görüp düzenleyebileceği (Moderatör yönetir).','Pricing Desk team: who can view and edit whose quotations (managed by the Moderator).'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Ekip Yetkisi','Team Access'))}</button></div></div>
       <div class="pricingWorkspaceGrid"><aside class="pricingWorkspaceNav"><div class="pricingPaneTitle">${qEsc(qLang('Fiyat Talebi Grupları','Quotation Groups'))}</div><div class="verHistNav" id="quotationNav"></div></aside><main class="quotationDetail pricingWorkspaceMain" id="quotationDetail"></main></div>
     </div>`;
     const search=host.querySelector('#quotationSearch');
@@ -2446,7 +2447,7 @@
     qBindWorkspaceNav(host.querySelector('#quotationNav'),search,host);
     host.querySelector('[data-q-new-pricing]')?.addEventListener('click',()=>openSendToPricing({rows:null,count:window.BLCollection?.selectedIds?.().length||0}));
     host.querySelector('[data-q-open-collection-main]')?.addEventListener('click',()=>{if(typeof switchTab==='function')switchTab('koleksiyon');});
-    host.querySelector('[data-q-team-editors]')?.addEventListener('click',()=>qOpenTeamAccessModal());
+    host.querySelector('[data-q-team]')?.addEventListener('click',()=>qOpenTeamAccessModal());
     qRenderWorkspaceAll('');return true;
   }
 
@@ -3317,7 +3318,7 @@
      Defteri satır olaylarına dönüşür. */
   const qDeskApi={
     ready:()=>qReady,hydrate:(force=true)=>qHydrateShared(force),flush:()=>qFlushSaves(),
-    requests:()=>qLoad().requests,profiles:()=>qProfiles,currentUserId:qCurrentUserId,isModerator:qIsModerator,
+    requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,currentUserId:qCurrentUserId,isModerator:qIsModerator,
     canEdit:qCanEditRequest,canManage:qCanManageAccess,findRow:qFindCollectionRow,rowValue:qCollectionEffectiveValue,withCollectionRead:qWithCollectionRead,
     identityMatchesRow:qLineMatchesCollectionIdentity,
     imageSrc:qCollectionImageSrc,thumb:qCachedModelThumb,selectedColumns:qDeskSelectedColumns,columnLabel:qDeskColumnLabel,fieldValue:qDeskFieldValue,fieldRaw:qDeskFieldRaw,monthCode:qDeskMonthCode,canEditTarget:qCanEditDeskTarget,setTarget:qSetDeskTarget,itemFabricSummary:qItemFabricSummary,itemCategory:qItemCategory,itemTarget:qItemTargetPrice,itemFabric:qItemFabric,

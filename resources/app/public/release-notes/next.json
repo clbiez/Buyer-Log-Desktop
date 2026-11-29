@@ -17,8 +17,8 @@
       "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
       "title": {"tr": "Fiyat Masası ekip çalışmasına hazır", "en": "Pricing Desk is ready for team work"},
       "body": {
-        "tr": "Fiyat talebi listesinde talebi açan kişi en üstte, kişiye özel renk ve baş harfle görünüyor. Matristeki fiyatın altı, fiyatı giren kişinin renginde çiziliyor; hücrenin üzerine gelince baş harf, ad ve saat görünüyor. Ekip Yetkisi ile seçtiğin kişiler açtığın tüm talepleri tek işlemle düzenleyebiliyor ve yeni açtığın talepler aynı ekibi otomatik alıyor.",
-        "en": "The quotation list shows who opened each request at the top, with a personal colour and initials. Each matrix price is underlined in the colour of the person who entered it; hover over the cell to see their initials, name and time. Team Access lets the people you choose edit all quotations you opened in one step, and new quotations you open include the same team automatically."
+        "tr": "Fiyat talebi listesinde talebi açan kişi en üstte, kişiye özel renk ve baş harfle görünüyor. Matristeki fiyatın altı, fiyatı giren kişinin renginde çiziliyor; hücrenin üzerine gelince baş harf, ad ve saat görünüyor. Moderatör, Ekip Yetkisi'nden Fiyat Masası ekibini kuruyor: ekipteki herkes ekibin tüm fiyat taleplerini görüyor, Düzenleme seviyesindekiler fiyat da giriyor. Yetki anında geçerli oluyor, ekipten çıkarılan kişi hemen kaybediyor ve yeni talepler kendiliğinden kapsanıyor.",
+        "en": "The quotation list shows who opened each request at the top, with a personal colour and initials. Each matrix price is underlined in the colour of the person who entered it; hover over the cell to see their initials, name and time. The Moderator sets up the Pricing Desk team in Team Access: everyone in the team sees all team quotations, and people with Edit access can also enter prices. Access applies immediately, removed people lose it at once and new quotations are covered automatically."
       },
       "visual": {
         "kind": "screenshot", "capture": "post-change", "src": "pricing-desk-team.png",

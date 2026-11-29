@@ -1,14 +1,14 @@
 'use strict';
 // Gerçek Buyer Log (izole demo veri) içinde Fiyat Masası ekip görünümünü doğrular:
-// sol listede talebi açan kişi renkli rozetle başta, Ekip Yetkisi ile başka
-// kullanıcılar sahibin kayıtlarına fiyat girebilir ve matris hücresi fiyatı kimin
-// girdiğini gösterir. Sürüm notu görselini üretir. Veriler tamamen demo/anonimdir.
+// sol listede talebi açan kişi renkli rozetle başta; Moderatörün kurduğu Fiyat
+// Masası ekibinde Düzenleme üyeleri birbirinin talebine fiyat girer, Görüntüleme
+// üyesi görür ama yazamaz; matris fiyatı kimin girdiğini gösterir. Sürüm notu görselini üretir. Veriler tamamen demo/anonimdir.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { start } = require('./lib/client-performance-app');
 
 const PASSWORD = 'Demo-pass-123456';
 const MFRS = ['ALPHA SOURCING', 'BETA KNIT', 'GAMMA TEXTILE', 'DELTA APPAREL'];
-const PEOPLE = [['Ayşe Demo', 'ayse.demo'], ['Mehmet Örnek', 'mehmet.ornek'], ['Zeynep Test', 'zeynep.test']];
+const PEOPLE = [['Ayşe Demo', 'ayse.demo'], ['Mehmet Örnek', 'mehmet.ornek'], ['Zeynep Test', 'zeynep.test'], ['Can Deneme', 'can.deneme']];
 const request = (title, models) => ({
   source: 'collection', note: title, manufacturers: MFRS.map(name => ({ name, email: '' })),
   items: models.flatMap((model, j) => MFRS.map(name => ({ id: `${title}-${j}-${name}`.replace(/\s+/g, '-'), modelKey: model, modelCode: model, category: 'Sweat', colour: 'NAVY', quantity: 2400, targetPrice: '3.40', manufacturer: name, price: '' }))),
@@ -33,23 +33,30 @@ const request = (title, models) => ({
       assert.ok(login.ok, 'login ' + username + ' ' + login.status + ' ' + await login.text());
       users.push({ id, displayName, cookie: login.headers.get('set-cookie').split(';')[0] });
     }
-    const [ayse, mehmet, zeynep] = users;
+    const [ayse, mehmet, zeynep, can] = users;
     const reqA = (await as(ayse.cookie, '/api/quotations', request('Triko Kapsül', ['DEMO-KNIT-01', 'DEMO-KNIT-02', 'DEMO-KNIT-03']))).json.request;
     const reqB = (await as(mehmet.cookie, '/api/quotations', request('Sweat Ana Grup', ['DEMO-SWEAT-11', 'DEMO-SWEAT-12']))).json.request;
     await as(zeynep.cookie, '/api/quotations', request('Basic Tişört', ['DEMO-TEE-21']));
-    // Ayşe ekibini tek seferde yetkilendirir; Mehmet ve Zeynep onun kaydına farklı üreticilere fiyat girer.
-    const team = (await as(ayse.cookie, '/api/quotations/team-editors', { editorIds: [mehmet.id, zeynep.id, 'moderator'] })).json;
-    assert.equal(team.updated, 1);
     const line = (model, mfr) => reqA.items.find(item => item.modelKey === model && item.manufacturer === mfr);
+    const patchAs = (who, req, item, price) => fetch(base + `/api/quotations/${encodeURIComponent(req.id)}/lines/${encodeURIComponent(item.id)}`, { method: 'PATCH', headers: { cookie: who.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ price }) });
+    const visible = async who => (await (await fetch(base + '/api/quotations', { headers: { cookie: who.cookie } })).json()).requests.map(item => item.id);
+    // Ekip kurulmadan Mehmet Ayşe'nin talebine yazamaz.
+    assert.equal((await patchAs(mehmet, reqA, line('DEMO-KNIT-01', 'BETA KNIT'), '9')).status, 403);
+    // Moderatör ekibi tek yerden kurar: üçü Düzenleme, Can Görüntüleme.
+    const team = (await (await api('/api/quotations/team', { members: { [ayse.id]: 'edit', [mehmet.id]: 'edit', [zeynep.id]: 'edit', [can.id]: 'view' }, revision: 0 }, 'PUT')).json()).team;
+    assert.equal(Object.keys(team.members).length, 4);
+    // Moderatör olmayan ekibi değiştiremez.
+    assert.equal((await fetch(base + '/api/quotations/team', { method: 'PUT', headers: { cookie: ayse.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ members: {}, revision: team._revision }) })).status, 403);
     const put = async (who, model, mfr, price) => as(who.cookie, `/api/quotations/${encodeURIComponent(reqA.id)}/lines/${encodeURIComponent(line(model, mfr).id)}`, { price, source: 'matrix' }, 'PATCH');
     await Promise.all([
       put(ayse, 'DEMO-KNIT-01', 'ALPHA SOURCING', '3,55'), put(mehmet, 'DEMO-KNIT-01', 'BETA KNIT', '3,38'), put(zeynep, 'DEMO-KNIT-01', 'GAMMA TEXTILE', '3,61'),
       put(ayse, 'DEMO-KNIT-02', 'ALPHA SOURCING', '4,10'), put(mehmet, 'DEMO-KNIT-02', 'BETA KNIT', '4,02'), put(zeynep, 'DEMO-KNIT-02', 'DELTA APPAREL', '3,95'),
       put(mehmet, 'DEMO-KNIT-03', 'BETA KNIT', '2,88'), put(zeynep, 'DEMO-KNIT-03', 'GAMMA TEXTILE', '2,97'),
     ]);
-    // Ekip yetkisi olmayan kullanıcı başkasının kaydına yazamaz (yetki kuralı değişmedi).
-    const denied = await fetch(base + `/api/quotations/${encodeURIComponent(reqB.id)}/lines/${encodeURIComponent(reqB.items[0].id)}`, { method: 'PATCH', headers: { cookie: zeynep.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ price: '1' }) });
-    assert.equal(denied.status, 403);
+    // Görüntüleme üyesi ekibin tüm taleplerini görür ama yazamaz.
+    const canSees = await visible(can);
+    assert.ok(canSees.includes(reqA.id) && canSees.includes(reqB.id), 'görüntüleme üyesi ekibin taleplerini görür');
+    assert.equal((await patchAs(can, reqB, reqB.items[0], '1')).status, 403);
 
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.evaluate(() => { try { BLStorage.setItem('lcw.pricingDesk.scope.v1', JSON.stringify({ all: true, ownerIds: [] })); } catch (_) {} switchTab('quotations'); });
@@ -78,13 +85,18 @@ const request = (title, models) => ({
     fs.mkdirSync(path.dirname(screenshot), { recursive: true });
     await page.screenshot({ path: screenshot, clip: { x: 236, y: 60, width: 1364, height: 560 } });
     // Ekip Yetkisi penceresi açılır, kullanıcıları listeler ve kapanır.
-    await page.click('[data-q-team-editors]');
+    await page.click('[data-q-team]');
     await page.waitForSelector('#quotationTeamModal [data-team-save]', { timeout: 10000 });
-    const modal = await page.evaluate(() => ({ rows: document.querySelectorAll('#quotationTeamModal [data-access-user-row]').length, title: document.getElementById('quotationTeamTitle').textContent }));
-    assert.ok(modal.rows >= 3, JSON.stringify(modal));
+    const modal = await page.evaluate(id => ({ rows: document.querySelectorAll('#quotationTeamModal [data-access-user-row]').length, title: document.getElementById('quotationTeamTitle').textContent, canLevel: document.querySelector(`#quotationTeamModal select[data-team-level="${id}"]`).value }), can.id);
+    assert.ok(modal.rows >= 4, JSON.stringify(modal));
     assert.equal(modal.title, 'Ekip Yetkisi');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#quotationTeamModal').count(), 0);
+    assert.equal(modal.canLevel, 'view');
+    if (process.env.TEAM_MODAL_SHOT) await page.locator('#quotationTeamModal .quotationAccessCard').screenshot({ path: process.env.TEAM_MODAL_SHOT });
+    // Moderatör arayüzden Can'ı Düzenleme'ye yükseltir; Can artık fiyat girebilir.
+    await page.selectOption(`#quotationTeamModal select[data-team-level="${can.id}"]`, 'edit');
+    await page.click('#quotationTeamModal [data-team-save]');
+    await page.waitForSelector('#quotationTeamModal', { state: 'detached', timeout: 15000 });
+    assert.equal((await patchAs(can, reqB, reqB.items[0], '5,10')).status, 200, 'arayüzden verilen düzenleme yetkisi sunucuda geçerli');
     assert.deepEqual(app.errors, []);
     console.log(JSON.stringify({ screenshot, modal, chips: view.chips, marks: view.marks.length }, null, 1));
   } finally { await app.close(); }

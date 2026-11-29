@@ -15,6 +15,70 @@ const { createDocumentApi } = require('./delta-store');
 let documents = createDocumentApi(null);
 function attachDeltaStore(store) { documents = createDocumentApi(store); return documents; }
 const VISIBILITY_DIR = path.join(SERVER_DATA_ROOT, 'quotation-visibility');
+/* FİYAT MASASI EKİBİ (Moderatör yönetir, v2026-11-29).
+   Üye kişiler ekipteki her sahibin fiyat taleplerini görür; "edit" seviyesindeki
+   üyeler fiyat da girer. Yetki kayıtlara yazılmaz; canEdit/teamCanView burada
+   dinamik hesaplar: üyelikten çıkarma anında geri alır, yeni talepler kendiliğinden
+   kapsanır, quotations.json'a toplu yazım olmaz. Kayıt yetkilerini yönetme
+   (canManageAccess) ve sahiplik değişmez. Dosya ortak veri kökündedir; süreç başına
+   kısa önbellek, başka kurulumun değişikliğini en geç TEAM_CACHE_MS içinde görür. */
+const TEAM_FILE = path.join(SERVER_DATA_ROOT, 'quotation-team.json');
+const TEAM_LEVELS = new Set(['view', 'edit']);
+const TEAM_CACHE_MS = 1000;
+// Asıl dosya okunamazsa son geçerli ekip en fazla bu kadar kullanılır, sonra ekip
+// boş sayılır (yetki vermeyen taraf). Okuma yolu .bak'a DÜŞMEZ: yedek eski ekiptir
+// ve çıkarılmış üyeye yetkiyi geri verebilirdi; onarım yalnız setTeam kirası içinde.
+const TEAM_STALE_MS = 30000;
+const MAX_TEAM_MEMBERS = 500;
+let teamCache = null, teamLastGood = null;
+const emptyTeam = () => normalizeTeam({});
+const teamLevelOf = (members, userId) => (Object.prototype.hasOwnProperty.call(members, userId) ? members[userId] : '');
+function normalizeTeam(raw) {
+  const src = cleanObject(raw), members = {};
+  Object.entries(cleanObject(src.members)).slice(0, MAX_TEAM_MEMBERS).forEach(([id, level]) => {
+    const userId = cleanId(id);
+    if (userId && TEAM_LEVELS.has(level)) members[userId] = level;
+  });
+  return { schemaVersion: 1, members, _revision: Math.max(0, Number(src._revision) || 0), updatedAt: clean(src.updatedAt, 80), updatedBy: cleanId(src.updatedBy) };
+}
+function readTeamPrimary() {
+  if (!fs.existsSync(TEAM_FILE)) {
+    // Asıl dosya yok ama yedek var: yazım/geri alma anı olabilir; eski yedeğe güvenme.
+    if (fs.existsSync(`${TEAM_FILE}.bak`)) throw Object.assign(new Error('Quotation team file is being replaced.'), { code: 'TEAM_TRANSIENT' });
+    return emptyTeam();
+  }
+  return normalizeTeam(JSON.parse(fs.readFileSync(TEAM_FILE, 'utf8')));
+}
+function loadTeam() {
+  const at = Date.now();
+  if (teamCache && at - teamCache.at < TEAM_CACHE_MS) return teamCache.value;
+  let value;
+  try { value = readTeamPrimary(); teamLastGood = { at, value }; }
+  catch (_) { value = teamLastGood && at - teamLastGood.at < TEAM_STALE_MS ? teamLastGood.value : emptyTeam(); }
+  teamCache = { at, value };
+  return value;
+}
+function setTeam(profile, members, validUserIds, expectedRevision) {
+  if (!profile || profile.role !== 'moderator') {
+    throw Object.assign(new Error('Fiyat Masası ekibini yalnız Moderatör değiştirebilir. / Only a Moderator can change the Pricing Desk team.'), { code: 'QUOTATION_TEAM_DENIED', statusCode: 403 });
+  }
+  const valid = new Set(validUserIds || []);
+  const requested = normalizeTeam({ members }).members;
+  const next = Object.fromEntries(Object.entries(requested).filter(([id]) => valid.has(id)).sort(([a], [b]) => a.localeCompare(b)));
+  return withFileLeaseSync(TEAM_FILE, () => {
+    fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
+    // Kira içinde onarımlı okuma: bozuk asıl dosya doğrulanmış yedekle düzeltilir.
+    const current = readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+    // Eşzamanlı iki kayıt birbirini sessizce ezmez: istemci gördüğü revizyonu gönderir.
+    if (expectedRevision == null || Number(expectedRevision) !== current._revision) {
+      throw Object.assign(new Error('Fiyat Masası ekibi bu arada değişti; pencereyi yeniden açın. / The Pricing Desk team changed meanwhile; reopen the window.'), { code: 'QUOTATION_TEAM_CONFLICT', statusCode: 409, currentRevision: current._revision });
+    }
+    const saved = { schemaVersion: 1, members: next, _revision: current._revision + 1, updatedAt: now(), updatedBy: cleanId(profile.id) };
+    atomicWriteJson(TEAM_FILE, saved);
+    teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache;
+    return saved;
+  });
+}
 const RETENTION_YEARS = 2;
 const MAX_IMPORT_REQUESTS = 10000;
 const MAX_ITEMS = 50000;
@@ -219,7 +283,7 @@ function requestsForUser(profile, options = {}) {
   return {
     ...store,
     requests: store.requests.filter(request => !request.archived && (includeHidden || !hidden[request.id])
-      && (!canView || canEdit(profile, request) || canView(request))),
+      && (!canView || canEdit(profile, request) || teamCanView(profile, request) || canView(request))),
     hiddenIds: includeHidden ? Object.keys(hidden) : [],
   };
 }
@@ -269,7 +333,15 @@ function cleanupExpired(at = Date.now()) {
 function findRequest(store, id) { return (store.requests || []).find(item => item.id === cleanId(id)) || null; }
 function canEdit(profile, request) {
   if (!profile || !request) return false;
-  return profile.role === 'moderator' || request.ownerId === profile.id || request.editorIds.includes(profile.id);
+  if (profile.role === 'moderator' || request.ownerId === profile.id || request.editorIds.includes(profile.id)) return true;
+  const members = loadTeam().members;
+  return teamLevelOf(members, profile.id) === 'edit' && Boolean(teamLevelOf(members, request.ownerId));
+}
+// Ekip görüntüleme: üye (görüntüleme ya da düzenleme), ekipteki bir sahibin kaydını görür.
+function teamCanView(profile, request) {
+  if (!profile || !request) return false;
+  const members = loadTeam().members;
+  return Boolean(teamLevelOf(members, profile.id) && teamLevelOf(members, request.ownerId));
 }
 function canManageAccess(profile, request) {
   return Boolean(profile && request && (profile.role === 'moderator' || request.ownerId === profile.id));
@@ -279,10 +351,7 @@ function createRequest(profile, payload,options={}) {
   const request = normalizeRequest(payload, { ownerId: profile.id, ownerName: profile.displayName });
   request.ownerId = profile.id;
   request.ownerName = clean(profile.displayName || profile.username || profile.id, 240);
-  // Sahip kaydı açarken ekibini doğrudan editör verebilir (setEditors ile aynı
-  // yetki: sahip). Liste yalnız rota geçerli kullanıcıları bildirdiğinde kabul edilir.
-  const validEditors = Array.isArray(options.validUserIds) ? new Set(options.validUserIds) : null;
-  request.editorIds = validEditors ? uniqueIds(payload && payload.editorIds).filter(userId => userId !== request.ownerId && validEditors.has(userId)) : [];
+  request.editorIds = [];
   request.status = 'active';
   request.closedAt = '';
   request.createdAt = clean(payload && payload.createdAt, 80) || now();
@@ -522,29 +591,6 @@ function setEditors(profile, id, editorIds, validUserIds) {
   saveStore(store);
   return request;
 }
-/* Ekip yetkisi: kullanıcının KENDİ (sahibi olduğu) tüm etkin kayıtlarına aynı
-   editörleri tek dosya yazımıyla ekler. Mevcut editörler korunur (yalnız
-   ekleme); başkasının kaydına — Moderatör için de — toplu dokunulmaz. */
-function addTeamEditors(profile, editorIds, validUserIds) {
-  if (!profile || !profile.id) return { updated: 0, requests: [] };
-  const valid = new Set(validUserIds || []);
-  const team = uniqueIds(editorIds).filter(userId => userId !== profile.id && valid.has(userId));
-  const store = loadStore();
-  const changed = [];
-  if (team.length) {
-    const at = now();
-    for (const request of store.requests) {
-      if (request.archived || request.ownerId !== profile.id) continue;
-      const next = uniqueIds([...request.editorIds, ...team]).filter(userId => userId !== request.ownerId);
-      if (next.length === request.editorIds.length) continue;
-      request.editorIds = next;
-      request.updatedAt = at;
-      changed.push(request);
-    }
-  }
-  if (changed.length) saveStore(store);
-  return { updated: changed.length, requests: changed };
-}
 function deleteRequest(profile, id) { return hideRequest(profile, id); }
 function mergeRequests(profile, sourceId, targetId) {
   const store = loadStore();
@@ -647,6 +693,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, addTeamEditors, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
