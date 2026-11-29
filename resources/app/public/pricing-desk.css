@@ -83,6 +83,11 @@
 .pdSortBtn[data-dir="asc"]::after{content:" ▲"}
 .pdSortBtn[data-dir="desc"]::after{content:" ▼"}
 .pdHeadSorts{display:inline}
+/* Sütun değer filtresi: ortak ▾ düğmesi (thFilterBtn) ve paylaşılan colFilterPanel. */
+.pdMatrix thead .pdFilterBtn{margin-left:4px;vertical-align:baseline}
+.pdMatrixFilterPanel .pdFilterDims{display:flex;flex-wrap:wrap;margin-bottom:6px}
+.pdMatrixFilterPanel .pdFilterDims>button{flex:1 1 auto;white-space:nowrap}
+.pdMatrixFilterPanel .pdFilterDims>button.filterActive:not(.isActive){text-decoration:underline;text-underline-offset:3px}
 .pdColResize{position:absolute;top:0;right:-3px;bottom:0;width:8px;cursor:col-resize;touch-action:none}
 /* Sütun gizleme: başlıkta yalnız üzerine gelince / odakta görünür. */
 .pdColHide{position:absolute;top:2px;right:6px;display:inline-grid;place-items:center;width:18px;height:18px;padding:0;cursor:pointer;opacity:0;pointer-events:none}

@@ -9061,11 +9061,11 @@ html[data-ui-system="manifest"] .pdAddMfr:hover,html[data-ui-system="manifest"] 
 }
 html[data-ui-system="manifest"] .pdMatrix {font-size:var(--ui-font-sm) !important
 }
-html[data-ui-system="manifest"] .pdMatrix thead th {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;border-bottom:0 !important;font:600 var(--ui-font-xs)/1.2 var(--ui-font-body) !important
+html[data-ui-system="manifest"] .pdMatrix thead th {z-index:var(--ui-z-sticky);background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;border-bottom:0 !important;font:600 var(--ui-font-xs)/1.2 var(--ui-font-body) !important
 }
-html[data-ui-system="manifest"] .pdMatrix .pdModelHead,html[data-ui-system="manifest"] .pdMatrix .pdModelCell {z-index:var(--ui-z-data);background:var(--ui-surface) !important
+html[data-ui-system="manifest"] .pdMatrix .pdModelHead,html[data-ui-system="manifest"] .pdMatrix .pdModelCell {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .pdMatrix thead .pdModelHead {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important
+html[data-ui-system="manifest"] .pdMatrix thead .pdModelHead {z-index:var(--ui-z-sticky-column);background:var(--ui-header-bg) !important
 }
 html[data-ui-system="manifest"] .pdMatrix tbody td,html[data-ui-system="manifest"] .pdMatrix tbody th {border-bottom:0 !important;background:var(--ui-surface) !important
 }
@@ -9073,7 +9073,7 @@ html[data-ui-system="manifest"] .pdMatrix tbody tr:hover>td,html[data-ui-system=
 }
 html[data-ui-system="manifest"] .pdMatrix .pdTarget,html[data-ui-system="manifest"] .pdMatrix .pdQuotesCol,html[data-ui-system="manifest"] .pdMatrix .pdRefsCol,html[data-ui-system="manifest"] .pdMatrix .pdSummary {z-index:var(--ui-z-data);background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .pdMatrix thead .pdTarget,html[data-ui-system="manifest"] .pdMatrix thead .pdQuotesCol,html[data-ui-system="manifest"] .pdMatrix thead .pdRefsCol,html[data-ui-system="manifest"] .pdMatrix thead .pdSummary {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important
+html[data-ui-system="manifest"] .pdMatrix thead .pdTarget,html[data-ui-system="manifest"] .pdMatrix thead .pdQuotesCol,html[data-ui-system="manifest"] .pdMatrix thead .pdRefsCol,html[data-ui-system="manifest"] .pdMatrix thead .pdSummary {z-index:var(--ui-z-sticky);background:var(--ui-header-bg) !important
 }
 html[data-ui-system="manifest"] .pdMfrHead b {color:var(--ui-header-ink) !important
 }
@@ -9247,13 +9247,13 @@ html[data-ui-system="manifest"] .pdHeatScroll {background:var(--ui-surface) !imp
 }
 html[data-ui-system="manifest"] .pdHeat,html[data-ui-system="manifest"] .pdScore {font-size:var(--ui-font-sm) !important
 }
-html[data-ui-system="manifest"] .pdHeat thead th,html[data-ui-system="manifest"] .pdScore thead th {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;border-bottom:0 !important;font:600 var(--ui-font-xs)/1.2 var(--ui-font-body) !important
+html[data-ui-system="manifest"] .pdHeat thead th,html[data-ui-system="manifest"] .pdScore thead th {z-index:var(--ui-z-sticky);background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;border-bottom:0 !important;font:600 var(--ui-font-xs)/1.2 var(--ui-font-body) !important
 }
 html[data-ui-system="manifest"] .pdHeat tbody th,html[data-ui-system="manifest"] .pdHeat tbody td,html[data-ui-system="manifest"] .pdScore tbody th,html[data-ui-system="manifest"] .pdScore tbody td {border-bottom:0 !important;background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .pdHeatGroup {z-index:var(--ui-z-data)
+html[data-ui-system="manifest"] .pdHeatGroup {z-index:var(--ui-z-sticky)
 }
-html[data-ui-system="manifest"] .pdHeat thead .pdHeatGroup {z-index:var(--ui-z-data)
+html[data-ui-system="manifest"] .pdHeat thead .pdHeatGroup {z-index:var(--ui-z-sticky-column)
 }
 html[data-ui-system="manifest"] .pdHeatGroup small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important;font-weight:400 !important
 }
@@ -11940,17 +11940,17 @@ html[data-ui-system="manifest"] .quotationAccessOverlay {z-index:var(--ui-z-moda
 }
 html[data-ui-system="manifest"] .quotationAccessTools input {background:var(--ui-surface) !important;color:var(--ui-text) !important;font:var(--ui-font-xs) inherit !important;outline:0
 }
-html[data-ui-system="manifest"] .quotationAccessUser {background:var(--ui-surface) !important
+html[data-ui-system="manifest"] .quotationAccessUser,html[data-ui-system="manifest"] .quotationPrepareChoice {background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .quotationAccessUser:hover {background:var(--ui-row-hover) !important
+html[data-ui-system="manifest"] .quotationAccessUser:hover,html[data-ui-system="manifest"] .quotationPrepareChoice:hover {background:var(--ui-row-hover) !important
 }
-html[data-ui-system="manifest"] .quotationAccessUser input {accent-color:var(--ui-accent)
+html[data-ui-system="manifest"] .quotationAccessUser input,html[data-ui-system="manifest"] .quotationPrepareChoice input {accent-color:var(--ui-accent)
 }
 html[data-ui-system="manifest"] .quotationAccessAvatar {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-size:var(--ui-font-2xs) !important;font-weight:850 !important
 }
-html[data-ui-system="manifest"] .quotationAccessUser strong {font-size:var(--ui-font-xs) !important;color:var(--ui-text) !important
+html[data-ui-system="manifest"] .quotationAccessUser strong,html[data-ui-system="manifest"] .quotationPrepareChoice strong {font-size:var(--ui-font-xs) !important;color:var(--ui-text) !important
 }
-html[data-ui-system="manifest"] .quotationAccessUser small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .quotationAccessUser small,html[data-ui-system="manifest"] .quotationPrepareChoice small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .kolLandedTd {background:var(--ui-surface) !important
 }

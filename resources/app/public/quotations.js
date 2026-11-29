@@ -1918,6 +1918,8 @@
     const reopenDraftOwner=req.origin!=='manual-collection'&&req.ownerId===qCurrentUserId();
     const reopenDraftCount=reopenDraftOwner?Number(window.BLPrepareEmail?.pricingDraftCount?.(req.id)||0):0;
     const reopenDraftAction=reopenDraftOwner?`<button type="button" class="tbtn quotationReopenDraftBtn" data-q-reopen-draft ${reopenDraftCount?'':'disabled'} title="${qEsc(reopenDraftCount?qLang('Bu fiyat talebinin e-posta taslağını yeniden aç','Re-open the e-mail draft for this pricing request'):qLang('Yeniden açılabilir taslak yok veya retry süresi doldu','No reopenable draft is available or the retry window has expired'))}"><svg class="ic"><use href="#i-mail"/></svg>${qEsc(qLang('Taslak E-Postayı Yeniden Aç','Re-open Draft E-Mail'))}${reopenDraftCount>1?` <span class="quotationActionCount">${reopenDraftCount}</span>`:''}</button>`:'';
+    const prepareEmailState=qPrepareEmailState(req);
+    const prepareEmailAction=req.source==='collection'?`<button type="button" class="tbtn quotationPrepareEmailBtn" data-q-prepare-email ${prepareEmailState.ok?'':'disabled'} title="${qEsc(prepareEmailState.reason)}"><svg class="ic"><use href="#i-mail"/></svg>${qEsc(qLang('E-Posta Hazırla','Prepare E-Mail'))}</button>`:'';
     const plmSyncAction=req.source==='collection'&&window.BLDetailImages?.modelImagesButtonHtml?window.BLDetailImages.modelImagesButtonHtml('quotationDetailPlmSync'):'';
     const workspaceReminder=qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn quotationReminderBtn" data-q-send-reminder ${reminderDisabled?'disabled':''} title="${qEsc(reminderManufacturers?qLang(`${reminderManufacturers} üreticiden fiyat bekleniyor`,`${reminderManufacturers} manufacturer(s) are awaiting quotation`):qLang('Fiyatı beklenen üretici yok','No manufacturer is awaiting quotation'))}"><svg class="ic"><use href="#i-mail"/></svg>${qEsc(qLang('Hatırlatma Gönder','Send Reminder'))}${reminderManufacturers?` <span class="quotationActionCount">${reminderManufacturers}</span>`:''}</button>`:'';
     const summaryText=[qDate(req.createdAt),qLang(`${qModelCount(req)} model`,`${qModelCount(req)} models`),qLang(`${supplierCount} üretici`,`${supplierCount} manufacturers`),qLang(`${approvedCount} onay`,`${approvedCount} approvals`),...(visibleItems.length!==req.items.length?[qLang(`${visibleItems.length}/${req.items.length} satır`,`${visibleItems.length}/${req.items.length} rows`)]:[])].join(' · ');
@@ -1925,7 +1927,7 @@
     /* Sade başlık: sık kullanılan eylemler görünür kalır; ikincil eylemler ortak
        toolbarMoreMenu çekmecesinde toplanır (DESIGN_SYSTEM: aynı işi yapan
        eylemler tek çekmecede). Düğme data-* kimlikleri ve işleyicileri aynıdır. */
-    const moreItems=`${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button><button type="button" class="tbtn" data-q-open-history><svg class="ic"><use href="#i-chart-histogram"/></svg>${qEsc(qLang('Fiyat Geçmişi','Pricing History'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
+    const moreItems=`${prepareEmailAction}${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button><button type="button" class="tbtn" data-q-open-history><svg class="ic"><use href="#i-chart-histogram"/></svg>${qEsc(qLang('Fiyat Geçmişi','Pricing History'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
     /* Kompakt başlık (tabloya alan): başlık + durum bir satır; özet, sahip/yetki,
        not ve kapasite ikinci satırda. Tam metinler araç ipucunda kalır. */
     const titleText=qRequestTitle(req),ownerText=`${qLang('Kayıt sahibi','Owner')}: ${qOwnerLabel(req)}`;
@@ -2171,6 +2173,7 @@
     host.querySelector('[data-manage-quotation-access]')?.addEventListener('click',()=>qOpenAccessModal(req));
     host.querySelector('[data-quotation-note]')?.addEventListener('click',()=>qOpenQuotationNote(req));
     host.querySelector('[data-q-send-reminder]')?.addEventListener('click',()=>qOpenReminder(req));
+    host.querySelector('[data-q-prepare-email]')?.addEventListener('click',()=>qOpenPrepareEmail(req));
     host.querySelector('[data-q-reopen-draft]')?.addEventListener('click',event=>{
       const reopen=window.BLPrepareEmail?.reopenPricingRequest;
       if(typeof reopen!=='function'){if(typeof showToast==='function')showToast(qLang('Taslak yeniden açma özelliği hazır değil.','Draft reopen is not available.'));return;}
@@ -2561,6 +2564,78 @@
     qStatusFilter='active';if(typeof switchTab==='function')switchTab('quotations');return true;
   }
 
+  /* Prepare E-Mail (mevcut quotation): kayıttaki modeller için sıfırdan fiyat
+     talebi e-postası hazırlar. Önce alıcı kitlesi sorulur (mevcut üreticiler ya
+     da yeni üretici), ardından Send to Pricing penceresi bu talebe bağlı açılır:
+     yeni quotation kaydı açılmaz; seçilen ve talepte olmayan üretici aynı talebe
+     boş fiyat satırlarıyla eklenir, taslaklar "Taslak E-Postayı Yeniden Aç"a bağlanır. */
+  function qPrepareEmailManufacturers(req){
+    const active=new Set((req?.items||[]).filter(item=>!qItemDropped(req,item)).map(item=>qMfrKey(item.manufacturer)));
+    return [...new Map((req?.manufacturers||[]).filter(m=>active.has(qMfrKey(m.name))).map(m=>[qMfrKey(m.name),qNorm(m.name)])).values()].filter(Boolean);
+  }
+  function qPrepareEmailState(req){
+    if(!req||req.source!=='collection')return {ok:false,reason:qLang('E-posta hazırlama yalnız Koleksiyon quotation kayıtlarında kullanılabilir.','E-mail preparation is available only for Collection quotations.')};
+    if(req.status==='closed')return {ok:false,reason:qLang('Kapalı quotation için e-posta hazırlanamaz; önce durumu Devam ediyor yap.','An e-mail cannot be prepared for a closed quotation; set it to In progress first.')};
+    if(!qCanEditRequest(req))return {ok:false,reason:qLang('Bu quotation için düzenleme yetkin yok.','You do not have editing permission for this quotation.')};
+    return {ok:true,reason:qLang('Bu quotation kaydı için sıfırdan fiyat talebi e-postası hazırla','Prepare a new pricing request e-mail for this quotation')};
+  }
+  function qOpenPrepareEmail(req){
+    const state=qPrepareEmailState(req);
+    if(!state.ok){if(typeof showToast==='function')showToast(state.reason);return false;}
+    const rows=qCollectionRowsForRequest(req),models=qModelCount(req),existing=qPrepareEmailManufacturers(req);
+    // Taslak sonrası "Fiyatlamada" işareti Koleksiyon çalışma alanına yazılır; başka
+    // sahibin satırlarına buradan yazılmaz.
+    const workspaceRows=typeof kolRows!=='undefined'&&Array.isArray(kolRows)?new Set(kolRows):null;
+    if(!rows.length||!workspaceRows||rows.some(row=>!workspaceRows.has(row))){
+      if(typeof showToast==='function')showToast(qLang('Bu quotation’ın modelleri açık Koleksiyon çalışma alanında bulunamadı. Önce kaydı Koleksiyonda açın.','This quotation’s models are not in the open Collection workspace. Open the record in Collection first.'));
+      return false;
+    }
+    document.getElementById('quotationPrepareEmailModal')?.remove();
+    const overlay=document.createElement('div');overlay.id='quotationPrepareEmailModal';overlay.className='warnOverlay quotationAccessOverlay';overlay.dataset.uiMigrated='commercial';
+    const option=(value,title,text,checked,disabled=false)=>`<label class="quotationPrepareChoice${disabled?' isDisabled':''}"><input type="radio" name="quotationPrepareAudience" value="${value}" ${checked?'checked':''} ${disabled?'disabled':''}><span><strong>${qEsc(title)}</strong><small>${qEsc(text)}</small></span></label>`;
+    const partial=rows.length<models?qLang(` · ${rows.length}/${models} model Koleksiyonda bulundu`,` · ${rows.length}/${models} models found in Collection`):'';
+    overlay.innerHTML=`<div class="modalCard quotationAccessCard quotationPrepareCard" role="dialog" aria-modal="true" aria-labelledby="quotationPrepareTitle">
+      <div class="verHistTop"><div><h2 id="quotationPrepareTitle">${qEsc(qLang('E-Posta Hazırla','Prepare E-Mail'))}</h2><p class="verHistSub">${qEsc(qRequestTitle(req)+' · '+qLang(`${rows.length} model`,`${rows.length} models`)+partial)}</p></div><button type="button" class="verHistClose" data-prepare-close aria-label="${qEsc(qLang('Kapat','Close'))}">×</button></div>
+      <div class="quotationPrepareChoices" role="radiogroup" aria-label="${qEsc(qLang('E-posta kime hazırlanacak?','Who is the e-mail for?'))}">
+        ${option('existing',qLang('Mevcut üreticilere','To existing manufacturers'),existing.length?qLang(`${existing.length} üretici seçili gelir: ${existing.join(', ')}`,`${existing.length} manufacturer(s) preselected: ${existing.join(', ')}`):qLang('Bu quotation’da aktif üretici yok.','This quotation has no active manufacturer.'),existing.length>0,!existing.length)}
+        ${option('new',qLang('Yeni üreticiye','To a new manufacturer'),qLang('Üreticiyi Send to Pricing penceresinde seç; bu quotation’a boş fiyat satırlarıyla eklenir.','Pick the manufacturer in Send to Pricing; it is added to this quotation with empty price cells.'),!existing.length)}
+      </div>
+      <div class="verHistFoot"><button type="button" class="tbtn" data-prepare-close>${qEsc(qLang('Vazgeç','Cancel'))}</button><span style="flex:1"></span><button type="button" class="tbtn primary" data-prepare-continue>${qEsc(qLang('Devam','Continue'))}</button></div>
+    </div>`;
+    document.body.appendChild(overlay);
+    let releaseKeyboard=()=>{};
+    const close=()=>{releaseKeyboard();overlay.remove();};
+    releaseKeyboard=window.BLUI?.bindDialogKeyboard(overlay,{onEscape:close})||(()=>{});
+    overlay.querySelectorAll('[data-prepare-close]').forEach(button=>button.addEventListener('click',close));
+    overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+    overlay.querySelector('[data-prepare-continue]').addEventListener('click',()=>{
+      const audience=overlay.querySelector('input[name="quotationPrepareAudience"]:checked')?.value||'new';close();
+      // Ön seçim Koleksiyon üretici listesiyle eşleşir; talepteki ama listede olmayan
+      // üretici (Fiyat Masası'nda elle eklenmiş) Hatırlatma akışındaki gibi listeye alınır.
+      if(audience==='existing'&&typeof kolManufacturers!=='undefined'&&Array.isArray(kolManufacturers)){
+        existing.forEach(name=>{
+          if(kolManufacturers.some(m=>m&&qMfrKey(m.name)===qMfrKey(name)))return;
+          const listed=(req.manufacturers||[]).find(m=>qMfrKey(m.name)===qMfrKey(name));
+          kolManufacturers.push({name,email:qNorm(listed?.email)||(typeof prepareEmailLookupEmail==='function'?prepareEmailLookupEmail(name):'')});
+        });
+      }
+      void openSendToPricing({rows,existingRequestId:req.id,btnId:'quotationPrepareEmailVirtualBtn',preselect:audience==='existing'?existing:[],
+        subtitle:audience==='existing'?qLang(`Mevcut quotation için ${existing.length} üreticiye yeni fiyat talebi e-postası · yeni quotation kaydı açılmaz`,`New pricing request e-mail to ${existing.length} existing manufacturer(s) · no new quotation is created`):qLang('Yeni üreticiyi seç · üretici bu quotation’a eklenir, yeni quotation kaydı açılmaz','Pick the new manufacturer · it is added to this quotation, no new quotation is created')});
+    });
+    setTimeout(()=>overlay.querySelector('input[name="quotationPrepareAudience"]:checked')?.focus(),0);
+    return true;
+  }
+  /* Send to Pricing onayında (mevcut talep modu) seçilen üreticileri talebe ekler. */
+  async function qAttachManufacturersToRequest(requestId,manufacturers){
+    const req=qLoad().requests.find(item=>item.id===requestId);
+    if(!req||!qCanEditRequest(req)){if(req)qViewOnlyNotice(req);return null;}
+    for(const m of Array.isArray(manufacturers)?manufacturers:[]){
+      if(!qNorm(m?.name))continue;
+      if(!qAddManufacturerLines(req,{name:m.name,email:m.email}))return null;
+    }
+    if(qWorkspaceMounted){const search=document.getElementById('quotationSearch');qRenderWorkspaceAll(search?.value||'');}
+    return req;
+  }
   async function openSendToPricing(ctx={}){
     const selected=Array.isArray(ctx.rows)?ctx.rows:(window.BLCollection?.selectedRows?.()||[]);
     if(!selected.length){
@@ -2572,7 +2647,7 @@
       : {proceed:true};
     if(!preflight?.proceed)return false;
     if(typeof renderKolMfrModal!=='function')return false;
-    renderKolMfrModal({rows:Array.isArray(ctx.rows)?ctx.rows:null,count:selected.length,btnId:ctx.btnId||'kolSendPricingBtn',persist:ctx.persist!==false,defaultTopicKind:'pricing',pricingTaskV2:true,...(Array.isArray(ctx.preselect)?{preselect:ctx.preselect}:{}),title:'Send to Pricing',subtitle:qLang('Seçili modeller için üreticilerden fiyat talebi oluştur.','Create pricing requests for the selected models and manufacturers.')});
+    renderKolMfrModal({rows:Array.isArray(ctx.rows)?ctx.rows:null,count:selected.length,btnId:ctx.btnId||'kolSendPricingBtn',persist:ctx.persist!==false,defaultTopicKind:'pricing',pricingTaskV2:true,...(Array.isArray(ctx.preselect)?{preselect:ctx.preselect}:{}),...(ctx.existingRequestId?{existingRequestId:String(ctx.existingRequestId)}:{}),title:'Send to Pricing',subtitle:ctx.subtitle||qLang('Seçili modeller için üreticilerden fiyat talebi oluştur.','Create pricing requests for the selected models and manufacturers.')});
     return true;
   }
 
@@ -3447,5 +3522,5 @@
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,
   };
-  window.BL_QUOTATIONS={collectionQuoteIndex,openTeamAccess:qOpenTeamAccessModal,openPriceHistory,openPricingHistoryWorkspace,mountPricingHistory,mountWorkspace,openWorkspaceFromCollection,openSendToPricing,syncCollectionPricingUI,recordRequest,recordManualCollectionPrice,open:openModal,save:qSave,refresh:()=>{const before=qOpenWorkspaceSignature();return qHydrateShared(true).then(result=>{qRefreshOpenWorkspace(before);return result;});},renameManufacturer,syncModelFields,setPrice,toggleApproval,findCollectionLine,updateCollectionLine,sendReminder(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qOpenReminder(req):false;},toggleDrop(requestId,lineId){const req=qLoad().requests.find(r=>r.id===requestId),line=req?.items.find(x=>x.id===lineId);return req&&line?qToggleDrop(req,line):false;},syncModelFieldsDurable,desk:qDeskApi,exportRequest(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qExportRequest(req):false;},moveRequest:qMoveRequest,deleteRequest:qDeleteRequest};
+  window.BL_QUOTATIONS={collectionQuoteIndex,openTeamAccess:qOpenTeamAccessModal,openPriceHistory,openPricingHistoryWorkspace,mountPricingHistory,mountWorkspace,openWorkspaceFromCollection,openSendToPricing,openPrepareEmail:qOpenPrepareEmail,attachManufacturers:qAttachManufacturersToRequest,syncCollectionPricingUI,recordRequest,recordManualCollectionPrice,open:openModal,save:qSave,refresh:()=>{const before=qOpenWorkspaceSignature();return qHydrateShared(true).then(result=>{qRefreshOpenWorkspace(before);return result;});},renameManufacturer,syncModelFields,setPrice,toggleApproval,findCollectionLine,updateCollectionLine,sendReminder(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qOpenReminder(req):false;},toggleDrop(requestId,lineId){const req=qLoad().requests.find(r=>r.id===requestId),line=req?.items.find(x=>x.id===lineId);return req&&line?qToggleDrop(req,line):false;},syncModelFieldsDurable,desk:qDeskApi,exportRequest(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qExportRequest(req):false;},moveRequest:qMoveRequest,deleteRequest:qDeleteRequest};
 })();

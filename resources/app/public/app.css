@@ -1742,6 +1742,10 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .quotationAccessTools input{height:34px;flex:1;padding:0 10px;}
 .quotationAccessList{min-height:120px;overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:7px;}
 .quotationAccessUser{min-height:49px;display:flex;align-items:center;gap:10px;padding:7px 10px;cursor:pointer;}
+.quotationPrepareChoices{display:flex;flex-direction:column;gap:8px;padding:14px 16px;}
+.quotationPrepareChoice{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer;}
+.quotationPrepareChoice>span{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.quotationPrepareChoice.isDisabled{cursor:default;}
 .quotationAccessUser input{width:15px;height:15px;}
 .quotationAccessAvatar{width:31px;height:31px;flex:none;display:grid;place-items:center;}
 .quotationAccessUser>span:last-child{min-width:0;display:flex;flex-direction:column;gap:2px;}
