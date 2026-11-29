@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.25",
+      "publishedAt": "2026-11-28",
+      "title": {
+        "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası; Sunum Stüdyosu: kes/kopyala/yapıştır, boşlukları doldur, grup toplam adedi ve daha sakin düzenleme · Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
+        "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order; Presentation Studio: cut/copy/paste, fill the gaps, group totals and calmer editing · Sync: no more Moderator notices when no rule changed"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 1,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.25/release.json"
+    },
+    {
       "version": "8.0.24",
       "publishedAt": "2026-11-28",
       "title": {

@@ -31,7 +31,8 @@
 .psThumbPage i{position:absolute}
 .psTrayItem{display:flex;align-items:center;gap:6px}
 .psTrayItem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.psCanvas{position:relative;overflow:auto;padding:8px 32px 64px;min-height:0}
+.psCanvas{position:relative;overflow:auto;overflow-anchor:none;padding:8px 32px 64px;min-height:0}
+.psPages{user-select:none;-webkit-user-select:none}
 .psPages{display:flex;flex-direction:column;align-items:center}
 .psPageWrap{position:relative;flex:none;box-sizing:content-box;margin-top:6px;padding-top:40px;content-visibility:auto}
 .psPageTools{position:absolute;left:0;right:0;top:2px;height:34px;display:flex;align-items:center;gap:4px}
@@ -52,6 +53,8 @@
 .psDocHdr{cursor:grab}
 .psArea{cursor:move}
 .psGroupBoard{pointer-events:none}
+/* Grup panoları yalnız "Grup alanlarını göster" açıkken görünür (seçili alan her zaman); çıktıda hiç yoktur. */
+.psStudio:not(.psShowAreas) .psPage>.psGroupBoard,.psStudio:not(.psShowAreas) .psArea:not(.isSel)>.psGroupBoard{display:none}
 .psPage>.psGroupBoard{box-sizing:content-box;margin:-2px;padding:1px}
 .psArea>.psGroupBoard{position:absolute;inset:-2px}
 .psArea.isCont,.psArea.isVirtual{pointer-events:none}

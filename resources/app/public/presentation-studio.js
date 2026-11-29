@@ -21,7 +21,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const PT_PX = 4 / 3;
-  const KEY = { templates: 'bl.presentationStudio.templates.v1', decks: 'bl.presentationStudio.decks.v1', deck: id => `bl.presentationStudio.deck.${id}.v1` };
+  const KEY = { templates: 'bl.presentationStudio.templates.v1', decks: 'bl.presentationStudio.decks.v1', deck: id => `bl.presentationStudio.deck.${id}.v1`, view: 'bl.presentationStudio.view.v1' };
   const MAX_DECKS = 20, IMAGE_MAX_PX = 1000;
   const PAPER_LABEL = () => ({ A3: 'A3', A4: 'A4', A5: 'A5', '16:9': '16:9', '4:3': '4:3', square: L('Kare', 'Square'), custom: L('Özel ölçü', 'Custom size') });
   const ICON = {
@@ -29,6 +29,7 @@
     left: '<path d="M4 3v18"/><path d="M7 6h11v4H7zM7 14h6v4H7z"/>', hcenter: '<path d="M12 3v18"/><path d="M6 6h12v4H6zM8 14h8v4H8z"/>', right: '<path d="M20 3v18"/><path d="M6 6h11v4H6zM11 14h6v4h-6z"/>',
     top: '<path d="M3 4h18"/><path d="M6 7h4v11H6zM14 7h4v6h-4z"/>', vcenter: '<path d="M3 12h18"/><path d="M6 6h4v12H6zM14 8h4v8h-4z"/>', bottom: '<path d="M3 20h18"/><path d="M6 6h4v11H6zM14 11h4v6h-4z"/>',
     hdist: '<path d="M3 8h4v8H3zM10 8h4v8h-4zM17 8h4v8h-4z"/>', vdist: '<path d="M8 3h8v4H8zM8 10h8v4H8zM8 17h8v4H8z"/>', size: '<path d="M3 3h8v8H3zM13 13h8v8h-8z"/><path d="M11 7h4v4"/>',
+    cut: '<path d="M6 7a2.5 2.5 0 1 0 0-.01M6 17a2.5 2.5 0 1 0 0 .01M8.2 8.2 19 19M8.2 15.8 19 5"/>', copy: '<path d="M8 8h12v12H8z"/><path d="M4 16V4h12"/>', paste: '<path d="M8 4h8v3H8z"/><path d="M6 6H4v15h16V6h-2"/>',
     flow: '<path d="M4 6h16M4 12h10M4 18h13"/>', landscape: '<path d="M3 7h18v10H3z"/>', portrait: '<path d="M7 3h10v18H7z"/>', move: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   };
   const svg = name => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">${ICON[name]}</svg>`;
@@ -41,6 +42,10 @@
 
   let S = null; // açık oturum
   const AI = () => root.BLPresentationAI;
+  /* Kart kopyası: aynı modelin sunumdaki ikinci kartı ("<model id>\u001d<n>"). Model bilgisi, görseli,
+     AI sonucu ve adedi asıl modelden okunur; kopya kaynak tabloya hiçbir şey eklemez. */
+  const COPY = '\u001d', baseId = id => String(id).split(COPY)[0], isCopy = id => String(id).includes(COPY);
+  const modelOf = id => (S ? S.models.get(baseId(id)) : null);
   /* LCW AI gruplama seviyesi: "ai:<id>" → S.doc.ai[id] (yalnız bu sunumda; kaynak tabloya yazılmaz). */
   const aiId = f => (typeof f === 'string' && f.startsWith('ai:') ? f.slice(3) : null);
   // Yalnız içerik değişince yazar: gereksiz DOM değişimi ve genel gözlemci işi oluşmaz.
@@ -98,7 +103,7 @@
   const chipField = f => Boolean(S && S.chipKinds && S.chipKinds.has(f));
   function chipModel(id, f) {
     if (!S.doc.style.chips || !chipField(f)) return null;
-    const m = S.models.get(id), spec = S.chipKinds.get(f);
+    const m = modelOf(id), spec = S.chipKinds.get(f);
     if (!m || !m.row) return null;
     const lang = isEn() ? 'en' : 'tr', raw = root.BLCellChips.raw ? String(root.BLCellChips.raw(spec.kind, m.row, spec.key) || '') : String(m.row[spec.key] == null ? '' : m.row[spec.key]);
     if (!raw.trim()) return null;
@@ -133,7 +138,7 @@
 
   /* ---------------- Oturum ve belge ---------------- */
   function groupOf(id) {
-    const m = S.models.get(id), lv = S.doc.grouping.levels;
+    const m = modelOf(id), lv = S.doc.grouping.levels;
     if (!m) return { key: '', vals: [] };
     // Grup anahtarı yalnız seviyelere ve dile bağlı: önbellek relayout başında doğrulanır (groupCacheCheck).
     if (!S.groupCache || S.groupCacheLevels !== lv) groupCacheCheck();
@@ -188,17 +193,44 @@
     groupCacheCheck();
     const plan = textPlan(); S.perf.plan = performance.now() - t;
     S.res = E().layout(S.doc, groupOf, plan);
+    // Toplamlar yalnız grup üyeliği değişince yeniden hesaplanır (sürükleme/boyutlama önizlemesinde her karede değil).
+    const qs = qtySig();
+    if (qs !== S.qtySig) { S.qtySig = qs; S.qty = groupTotals(); }
     S.perf.layout = performance.now() - t;
     for (const id of [...S.sel]) if (!S.res.index.has(id)) S.sel.delete(id);
     if (!S.doc.pages.some(p => p.id === S.activePage)) S.activePage = S.doc.pages[0].id;
   }
+  /* Grup başına toplam adet: sunumdaki (dışarıda bırakılmamış) modellerin adedi; kopya kart iki kez sayılmaz.
+     Sayısal adedi olmayan grupta gösterilmez. */
+  function qtySig() {
+    let cards = '';
+    for (const [id, c] of Object.entries(S.doc.cards)) if (c.excluded || c.vgroup != null) cards += `${id}:${c.excluded ? 1 : 0}:${c.vgroup || ''};`;
+    return `${S.doc.grouping.levels.join(',')}|${S.doc.order.length}|${S.dataHash || ''}|${aiSig()}|${cards}`;
+  }
+  function groupTotals() {
+    const f = S.tab === 'koleksiyon' ? 'collectionQuantity' : 'orderQuantity';
+    if (!S.meta.ids.includes(f)) return null;
+    const sum = new Map(), seen = new Set();
+    for (const id of S.doc.order) {
+      const c = S.doc.cards[id], m = modelOf(id);
+      if (!m || (c && c.excluded)) continue;
+      const key = E().effectiveKey(S.doc, id, groupOf), once = key + '\u0001' + m.id;
+      if (seen.has(once)) continue;
+      seen.add(once);
+      const v = Number(m.values[f]);
+      if (Number.isFinite(v)) sum.set(key, (sum.get(key) || 0) + v);
+    }
+    return sum;
+  }
   function renderSource(imageFor) {
     return {
-      lines: id => { const m = S.models.get(id); return S.doc.style.fields.map(f => { const chips = chipModel(id, f); return chips ? { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]), chips } : { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]) }; }); },
+      lines: id => { const m = modelOf(id); return S.doc.style.fields.map(f => { const chips = chipModel(id, f); return chips ? { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]), chips } : { label: S.meta.label(f), value: formatValue(S.meta.type(f), m && m.values[f]) }; }); },
       image: imageFor,
       header: it => {
         const custom = S.doc.labels[it.key];
-        const out = { main: custom || it.vals[0] || '—', rest: custom ? '' : it.vals.slice(1).filter(Boolean).join(' · '), count: `${it.count} ${it.count === 1 ? L('model', 'model') : L('model', 'models')}${it.cont ? L(' · devam', ' · cont.') : ''}` };
+        // Sağ üstte model sayısı ve grubun toplam adedi (Tasarım › Grup başlığında toplam adet).
+        const qty = S.doc.style.qty !== false && S.qty ? S.qty.get(it.key) : null;
+        const out = { main: custom || it.vals[0] || '—', rest: custom ? '' : it.vals.slice(1).filter(Boolean).join(' · '), count: `${it.count} ${it.count === 1 ? L('model', 'model') : L('model', 'models')}${qty != null ? ` · ${fmt().num.format(qty)} ${L('adet', 'pcs')}` : ''}${it.cont ? L(' · devam', ' · cont.') : ''}` };
         // Başlıkta her gruplama seviyesi ayrı satırda; Kumaş/Artwork seviyesi çip (takım parçaları A/B/C ayrı satır).
         const lv = S.doc.grouping.levels, rep = !custom && S.doc.style.chips && lv.some(chipField) ? groupRow(it.key) : null;
         out.parts = custom ? [{ text: custom }] : lv.map((f, j) => { const chips = rep && chipField(f) ? chipModel(rep, f) : null; return chips ? { chips } : { text: it.vals[j] || '' }; }).filter(p => p.chips || p.text);
@@ -216,7 +248,7 @@
     return S.groupRows.get(key) || null;
   }
   function screenImage(id) {
-    const m = S.models.get(id);
+    const m = modelOf(id);
     if (!m || !m.identity || !m.identity.source) return null;
     const dims = S.dims.get(m.identity.source);
     return { src: m.identity.source, w: dims ? dims.w : 0, h: dims ? dims.h : 0 };
@@ -255,7 +287,7 @@
     const snap = {};
     // Modeller oturum boyunca değişmez: parmak izi bir kez hesaplanır, otomatik kayıtta yeniden kullanılır.
     if (!S.fp) S.fp = new Map();
-    for (const id of S.doc.order) { const m = S.models.get(id); if (!m) continue; if (!S.fp.has(id)) S.fp.set(id, fingerprint(m)); snap[id] = S.fp.get(id); }
+    for (const id of S.doc.order) { const m = modelOf(id); if (!m) continue; if (!S.fp.has(id)) S.fp.set(id, fingerprint(m)); snap[id] = S.fp.get(id); }
     if (!writeJson(KEY.deck(S.deckId), { ...S.doc, snap, view: { page: S.activePage, zoom: S.zoom } })) { S.saveState = 'error'; renderStatus(); return; }
     writeJson(KEY.decks, index);
     for (const d of removed) removeKey(KEY.deck(d.id));
@@ -318,7 +350,7 @@
     const rows = info.rows.filter(row => wanted.has(String(info.rowId(row))));
     if (!rows.length) { toast(L(`Bu sunumdaki kayıtlar artık ${name} tablosunda yok.`, `The records in this presentation are no longer in ${name}.`), 'warning'); return; }
     const src = readSource(rows, info, 'saved', tab), ids = [...src.models.keys()];
-    const docModel = E().normalizeDoc(raw, { ids: (raw.order || []).map(String).filter(id => src.models.has(id)), fields: src.meta.ids, normalizeAi: AI().normalizeGrouping });
+    const docModel = E().normalizeDoc(raw, { ids: (raw.order || []).map(String).filter(id => src.models.has(baseId(id))), fields: src.meta.ids, normalizeAi: AI().normalizeGrouping });
     const missing = wanted.size - ids.length;
     // Taslak kaydedildiğinden beri tabloda bilgisi değişen modeller (parmak izi karşılaştırması).
     const snap = raw.snap && typeof raw.snap === 'object' ? raw.snap : null;
@@ -334,6 +366,7 @@
     close();
     S = { ...init, sel: new Set(), hist: [], fut: [], zoom: 1, activePage: 'p1', dims: new Map(), chipCache: new Map(), perf: { layout: 0, render: 0 }, saveState: '', pageHtml: new Map(), act: null, measure: R().canvasMeasure(doc_) };
     if (!S.doc.ai) S.doc.ai = {};
+    S.view = { areas: false, ...(readJson(KEY.view, {}) || {}) };
     // Gruplama seviyesi adı: LCW AI seviyesi kullanıcının sorusuyla gösterilir.
     const baseMeta = S.meta;
     S.meta = { ...baseMeta, baseLabel: baseMeta.label, label: f => (aiId(f) ? aiLevelLabel(aiId(f)) : baseMeta.label(f)), type: f => (aiId(f) ? 'text' : baseMeta.type(f)) };
@@ -397,9 +430,10 @@
         <span class="psDim" data-ps="dim"></span><span class="psSep"></span>
         <button type="button" class="tbtn" data-pop="fields"></button><button type="button" class="tbtn" data-pop="design"></button><button type="button" class="tbtn" data-pop="arrange"></button>
         <span class="psChipMode" data-ps="chipModeWrap" hidden><span class="psSep"></span><span class="psLbl" data-l="chipMode"></span><span class="psSeg" data-ps="chipMode"><button type="button" data-v="chips"></button><button type="button" data-v="text"></button></span><label class="psToggle" data-ps="fabricCodeWrap"><input type="checkbox" data-ps="fabricCode"><span data-l="fabricCode"></span></label></span>
+        <label class="psToggle" data-ps="showAreasWrap" hidden><input type="checkbox" data-ps="showAreas"><span data-l="showAreas"></span></label>
       </div>
       <div class="psBody"><aside class="psRail"><div class="psRailHead"><span data-l="pages"></span><button type="button" class="tbtn psIcon" data-ps="addPage">${sprite('plus')}</button></div><div class="psThumbs" data-ps="thumbs" data-no-i18n></div><div class="psTray" data-ps="tray"></div></aside>
-        <div class="psCanvas" data-ps="canvas"><div class="psPages" data-ps="pages" data-no-i18n></div></div></div>
+        <div class="psCanvas" data-ps="canvas" tabindex="-1"><div class="psPages" data-ps="pages" data-no-i18n></div></div></div>
       <footer class="psStatus" data-ps="status" role="status"></footer>
       <div class="psFloat" data-ps="float" hidden></div><div class="psPop" data-ps="pop" hidden></div>
       <div class="psDragLayer" data-ps="drag"></div><div class="psTip" data-ps="tip" hidden></div>
@@ -432,9 +466,10 @@
     $('[data-pop="design"]').innerHTML = `${sprite('palette')}<span>${esc(L('Tasarım', 'Design'))}</span>`;
     $('[data-pop="arrange"]').innerHTML = `${sprite('layout-align-top')}<span>${esc(L('Yeniden düzenle', 'Rearrange'))}</span>`;
     $('[data-ps="chipMode"] [data-v="chips"]').textContent = L('Çip', 'Chips'); $('[data-ps="chipMode"] [data-v="text"]').textContent = L('Metin', 'Text');
+    $('[data-ps="showAreasWrap"]').title = L('Yalnız düzenleme görünümü: grup panolarını ve alanlarını renkli gösterir. Çıktıda (PDF/PowerPoint) bu zemin ve çerçeve yoktur.', 'Editing view only: shows group boards and areas in colour. Exports (PDF/PowerPoint) have no such background or frame.');
     $('[data-ps="fabricCodeWrap"]').title = L('Kapalıyken kumaş çipinde kod gösterilmez: üstte kumaş adı, altta karışım ve gramaj', 'When off, fabric chips hide the code: fabric name on top, composition and weight below');
     $('[data-ps="chipModeWrap"]').title = L('Kumaş, Artwork Detail ve Model Sınıfı kartlarda ve grup başlıklarında tablodaki gibi çip ya da düz metin olarak gösterilir', 'Fabric, Artwork Detail and Model Class appear on cards and group titles as chips, like in the table, or as plain text');
-    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kartlar', 'Cards'], ['fabricCode', 'Kumaş kodu', 'Fabric code']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
+    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kartlar', 'Cards'], ['fabricCode', 'Kumaş kodu', 'Fabric code'], ['showAreas', 'Grup alanlarını göster', 'Show group areas']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
     $('[data-ps="brkWrap"]').title = L('Her ana grup yeni bir sayfadan başlar', 'Each top-level group starts on a new page');
     $('[data-o="landscape"]').title = L('Yatay', 'Landscape'); $('[data-o="landscape"]').setAttribute('aria-label', L('Yatay', 'Landscape'));
     $('[data-o="portrait"]').title = L('Dikey', 'Portrait'); $('[data-o="portrait"]').setAttribute('aria-label', L('Dikey', 'Portrait'));
@@ -465,7 +500,7 @@
     if (el.pinned) inner += `<span class="psBadge psPin" title="${esc(L('Sabit', 'Pinned'))}">${svg('pin')}</span>`;
     if (c.vgroup != null) inner += `<span class="psBadge psMoved" title="${esc(L(`Görsel olarak başka gruba taşındı · ${sourceName()} verisi değişmedi`, `Moved to another group visually · ${sourceName()} data unchanged`))}">${svg('move')}</span>`;
     if (primary) inner += ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(d => `<span class="psHandle" data-h="${d}"></span>`).join('');
-    const m = S.models.get(el.id);
+    const m = modelOf(el.id);
     return { attr: motion + ` data-id="${esc(el.id)}" tabindex="-1" role="button" aria-label="${esc((m ? m.title : el.id) + (sel ? L(' · seçili', ' · selected') : ''))}"`, cls, inner };
   }
   function groupBoards(page) {
@@ -505,6 +540,8 @@
     renderTray(); renderBar(); renderStatus(); placeFloat();
     S.$('[data-ps="undo"]').disabled = !S.hist.length; S.$('[data-ps="redo"]').disabled = !S.fut.length;
     if (S.primary && S.sel.has(S.primary)) S.host.querySelector(`.psDocCard[data-id="${CSS.escape(S.primary)}"]`)?.focus({ preventScroll: true });
+    // Tıklanan düğme yeniden çizimde kalktıysa odak düzenleyiciye döner (Ctrl+Z / Ctrl+V çalışmaya devam eder).
+    else if (!doc_.activeElement || doc_.activeElement === doc_.body) S.$('[data-ps="canvas"]').focus({ preventScroll: true });
     if (before?.size) slideToLayout(before, slide);
   }
   function slidePositions({ area, ids }) {
@@ -570,9 +607,10 @@
       // Hızlı modda (slider sürüklenirken) görünmeyen mevcut sayfalara dokunulmaz; tampon geçişi tamamlar.
       const existing = wrappers.get(page.id);
       if (quick && !page.elements && existing && host.children[i] === existing) return;
-      const pg = docPages.get(page.id), toolKey = `${i}|${total}|${pg.flow}|${isEn()}`;
+      const pg = docPages.get(page.id), toolKey = `${i}|${total}|${pg.flow}|${isEn()}|${S.clip ? S.clip.mode + S.clip.kind : ''}`;
       const tools = S.toolsHtml && S.toolsHtml.get(page.id + '|' + toolKey) ||  `<span class="psPageNo">${esc(L(`Sayfa ${i + 1}`, `Page ${i + 1}`))}</span><button type="button" class="tbtn psFlow" data-pa="flow" aria-pressed="${pg.flow}" title="${esc(pg.flow ? L('Otomatik akış açık: boş alanlar kartlarla dolar', 'Automatic flow on: free space fills with cards') : L('Serbest sayfa: yalnız sabit kartlar', 'Free page: pinned cards only'))}">${svg('flow')}<span>${esc(pg.flow ? L('Otomatik akış', 'Automatic flow') : L('Serbest sayfa', 'Free page'))}</span></button><span class="psGrow"></span>`
         + `<button type="button" class="tbtn psIcon" data-pa="up" aria-label="${esc(L('Yukarı taşı', 'Move up'))}" title="${esc(L('Yukarı taşı', 'Move up'))}"${i === 0 ? ' disabled' : ''}>${sprite('chevron-up')}</button><button type="button" class="tbtn psIcon" data-pa="down" aria-label="${esc(L('Aşağı taşı', 'Move down'))}" title="${esc(L('Aşağı taşı', 'Move down'))}"${i === total - 1 ? ' disabled' : ''}>${sprite('chevron-down')}</button>`
+        + (S.clip ? `<button type="button" class="tbtn" data-pa="paste" title="${esc(L('Kesilen/kopyalanan kartları ya da grubu bu sayfaya yapıştır (Ctrl+V)', 'Paste the cut/copied cards or group on this page (Ctrl+V)'))}">${svg('paste')}<span>${esc(L('Yapıştır', 'Paste'))}</span></button>` : '')
         + `<button type="button" class="tbtn psIcon" data-pa="add" aria-label="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}" title="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}">${sprite('plus')}</button><button type="button" class="tbtn psIcon" data-pa="del" aria-label="${esc(L('Sayfayı sil', 'Delete page'))}" title="${esc(L('Sayfayı sil', 'Delete page'))}"${total < 2 ? ' disabled' : ''}>${sprite('trash')}</button>`;
       if (S.toolsHtml && S.toolsHtml.size > 2000) S.toolsHtml.clear();
       (S.toolsHtml || (S.toolsHtml = new Map())).set(page.id + '|' + toolKey, tools);
@@ -610,7 +648,7 @@
   }
   function renderTray() {
     const ex = S.doc.order.filter(id => S.doc.cards[id] && S.doc.cards[id].excluded);
-    setHtml(S.$('[data-ps="tray"]'), ex.length ? `<div class="psRailHead"><span>${esc(L('Sunum dışı', 'Not in presentation'))}</span></div>${ex.map(id => `<div class="psTrayItem"><span title="${esc(S.models.get(id)?.title || id)}">${esc(S.models.get(id)?.title || id)}</span><button type="button" class="tbtn" data-back="${esc(id)}">${esc(L('Geri ekle', 'Add back'))}</button></div>`).join('')}` : '');
+    setHtml(S.$('[data-ps="tray"]'), ex.length ? `<div class="psRailHead"><span>${esc(L('Sunum dışı', 'Not in presentation'))}</span></div>${ex.map(id => `<div class="psTrayItem"><span title="${esc(modelOf(id)?.title || id)}">${esc(modelOf(id)?.title || id)}</span><button type="button" class="tbtn" data-back="${esc(id)}">${esc(L('Geri ekle', 'Add back'))}</button></div>`).join('')}` : '');
   }
   function renderBar() {
     const $ = S.$, d = S.doc, lv = d.grouping.levels, size = E().pageSize(d.page);
@@ -626,6 +664,9 @@
     $('[data-ps="dim"]').textContent = `${Math.round(size.mmW)} × ${Math.round(size.mmH)} mm`;
     $('[data-ps="zoomVal"]').textContent = `${Math.round(S.zoom * 100)}%`;
     $('[data-ps="chipModeWrap"]').hidden = !chipsInUse();
+    $('[data-ps="showAreasWrap"]').hidden = !d.grouping.levels.length;
+    $('[data-ps="showAreas"]').checked = Boolean(S.view.areas);
+    S.host.classList.toggle('psShowAreas', Boolean(S.view.areas));
     $('[data-ps="fabricCodeWrap"]').hidden = !d.style.chips || !fabricInUse();
     $('[data-ps="fabricCode"]').checked = d.style.fabricCode;
     $('[data-ps="chipMode"]').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'chips') === d.style.chips)));
@@ -677,9 +718,10 @@
       if (n > 2) html += btn('hdist', svg('hdist'), L('Yatay eşit dağıt', 'Distribute horizontally')) + btn('vdist', svg('vdist'), L('Dikey eşit dağıt', 'Distribute vertically'));
       html += btn('size', svg('size'), L('İlk seçilen kartın boyutuna getir', 'Match the first selected card size'));
     }
+    html += '<span class="psSep"></span>' + btn('cut', svg('cut'), L('Kes (Ctrl+X) · yapıştırınca taşınır', 'Cut (Ctrl+X) · moves on paste'), L('Kes', 'Cut')) + btn('copy', svg('copy'), L('Kopyala (Ctrl+C) · yapıştırınca kopya kart eklenir', 'Copy (Ctrl+C) · paste adds copy cards'), L('Kopyala', 'Copy'));
     html += '<span class="psSep"></span>' + btn('exclude', sprite('trash'), L('Sunumdan çıkar (Delete) · veri silinmez', 'Remove from presentation (Delete) · data is not deleted'));
     if (n === 1) {
-      const m = S.models.get(ids[0]), c = S.doc.cards[ids[0]] || {}, lv = S.doc.grouping.levels;
+      const m = modelOf(ids[0]), c = S.doc.cards[ids[0]] || {}, lv = S.doc.grouping.levels;
       const info = [m && m.title, ...lv.map(f => `${S.meta.label(f)}: ${formatValue(S.meta.type(f), m && m.values[f]) || '—'}`)].filter(Boolean).join(' · ');
       html += `<span class="psFloatInfo" title="${esc(info)}">${esc(info)}${c.vgroup != null ? esc(L(' · görsel grup değişti', ' · visual group changed')) : ''}</span>`;
     }
@@ -699,10 +741,14 @@
   function selAction(k) {
     const ids = [...S.sel].filter(id => S.res.index.has(id));
     if (!ids.length) return;
+    if (k === 'cut' || k === 'copy') return clipCards(k, ids);
     if (k === 'pin') return commit(() => ids.forEach(id => E().pinAt(S.doc, id, S.res.index.get(id))));
     if (k === 'unpin') return commit(() => E().unpin(S.doc, ids, S.res, groupOf));
     if (k === 'exclude') {
-      commit(() => { for (const id of ids) { const c = S.doc.cards[id] || (S.doc.cards[id] = {}); c.excluded = true; c.pinned = false; } S.sel.clear(); });
+      commit(() => {
+        for (const id of ids) { if (isCopy(id)) { S.doc.order = S.doc.order.filter(x => x !== id); delete S.doc.cards[id]; continue; } const c = S.doc.cards[id] || (S.doc.cards[id] = {}); c.excluded = true; c.pinned = false; }
+        S.sel.clear();
+      });
       toast(L(`${ids.length} kart sunumdan çıkarıldı · ${sourceName()} verisi değişmedi.`, `${ids.length} cards removed from the presentation · ${sourceName()} data unchanged.`));
       return;
     }
@@ -757,6 +803,8 @@
 
   function onPointerDown(e) {
     if (e.button !== 0) return;
+    // Klavye kısayolları (Ctrl+C/X/V, Delete, oklar) için odak düzenleyicide kalır; başlık/alan tıklaması odağı taşımaz.
+    if (!e.target.closest('input,select,textarea,button')) S.$('[data-ps="canvas"]').focus({ preventScroll: true });
     const pa = e.target.closest('[data-pa]');
     if (pa) return;
     const wrap = e.target.closest('.psPageWrap');
@@ -794,6 +842,7 @@
     if (hdr) {
       // Başlığa basılı tutup sürükle: grup kendi alanına alınır / alan taşınır. Tıklama: alan seçilir.
       S.act = { type: 'hdrPress', key: hdr.dataset.hdr, area: hdr.dataset.areaHdr != null, pins: hdr.dataset.pins ? hdr.dataset.pins.split('\u001f') : null, page: hdr.closest('.psPageWrap')?.dataset.psPage, sx: e.clientX, sy: e.clientY };
+      e.preventDefault(); // metin seçimi başlamaz; sürükle-bırak tutar (çift tıklama yeniden adlandırma çalışır)
       return;
     }
     // Grup alanının boş yerine tıklama: alan seçilir; sürükleme: alan taşınır.
@@ -875,14 +924,14 @@
     const pid = pageAt(e.clientX, e.clientY); a.page = pid;
     if (!pid) { a.items.forEach(i => move(i, i.r.left + dx, i.r.top + dy, S.zoom)); guides(null); tip(e, L('Bırakma alanı dışında · iptal', 'Outside the drop area · cancel')); return; }
     const P = toPage(pid, e.clientX, e.clientY);
-    a.single = e.shiftKey; // Shift: yalnız bu kart (grup birleştirilmez)
+    a.mergeAll = e.shiftKey; // Varsayılan: yalnız sürüklenen kartlar hedef gruba katılır. Shift: iki grup tümüyle birleşir.
     if (!e.altKey) {
       const pinnedOver = pageItems(pid).find(it => it.kind === 'card' && it.pinned && !a.ids.has(it.id) && P.x >= it.x && P.x <= it.x + it.w && P.y >= it.y && P.y <= it.y + it.h);
       if (pinnedOver) {
         a.mode = 'pinNext'; a.target = { id: pinnedOver.id, page: pid };
         a.items.forEach(i => move(i, i.r.left + dx, i.r.top + dy, S.zoom * 0.85));
         guides(pid, null, null, { x: pinnedOver.x + pinnedOver.w + g.gap / 2, y: pinnedOver.y, h: pinnedOver.h });
-        tip(e, a.single ? L('Yanına koy, bu kart o gruba katılır', 'Place alongside; this card joins that group') : L('Yanına koy, gruplar birleşir (Shift: yalnız bu kart)', 'Place alongside; groups merge (Shift: this card only)'));
+        tip(e, a.mergeAll ? L('Yanına koy, iki grup tümüyle birleşir', 'Place alongside; the two groups merge completely') : L('Yanına koy, bu kart o gruba katılır (Shift: grupları birleştir)', 'Place alongside; this card joins that group (Shift: merge the groups)'));
         return;
       }
       const over = pageItems(pid).find(it => it.kind === 'card' && !it.pinned && !a.ids.has(it.id) && P.x >= it.x && P.x <= it.x + it.w && P.y >= it.y && P.y <= it.y + it.h);
@@ -894,7 +943,7 @@
         const vals = S.res.pages.flatMap(p => p.items).find(it => it.kind === 'hdr' && it.key === key);
         const label = S.doc.labels[key] || (vals ? vals.vals.filter(Boolean).join(' · ') : '');
         const other = a.items.some(i => E().effectiveKey(S.doc, i.id, groupOf) !== key);
-        tip(e, (other ? (a.single ? L('Yalnız bu kartı gruba taşı: ', 'Move only this card to group: ') : L('Grupları birleştir: ', 'Merge groups: ')) : L('Sıraya ekle: ', 'Insert in order: ')) + (label || L('akış', 'flow')) + (other && !a.single ? L(' (Shift: yalnız bu kart)', ' (Shift: this card only)') : ''));
+        tip(e, (other ? (a.mergeAll ? L('Grupları birleştir: ', 'Merge groups: ') : L('Gruba ekle: ', 'Add to group: ')) : L('Sıraya ekle: ', 'Insert in order: ')) + (label || L('akış', 'flow')) + (other && !a.mergeAll ? L(' (Shift: grupları birleştir)', ' (Shift: merge the groups)') : ''));
         return;
       }
     }
@@ -924,7 +973,7 @@
     if (a.mode === 'insert') {
       const ids = a.items.map(i => i.id), to = E().effectiveKey(S.doc, a.target.id, groupOf);
       let merged = 0;
-      commit(() => { if (!a.single) merged = mergeInto(ids, to); E().insertAt(S.doc, ids, a.target.id, a.target.after, groupOf); }, { slide });
+      commit(() => { if (a.mergeAll) merged = mergeInto(ids, to); E().insertAt(S.doc, ids, a.target.id, a.target.after, groupOf); }, { slide });
       if (merged) toast(L(`Gruplar birleştirildi: ${merged} model aynı başlık altında. ${sourceName()} verisi değişmedi (Ctrl+Z ile geri alınır).`, `Groups merged: ${merged} models under one title. ${sourceName()} data is unchanged (undo with Ctrl+Z).`));
       else if (ids.some(id => S.doc.cards[id] && S.doc.cards[id].vgroup != null)) toast(L(`Kart görsel olarak yeni gruba taşındı. ${sourceName()} verisi değişmedi.`, `The card moved to a new group visually. ${sourceName()} data is unchanged.`));
       return;
@@ -934,7 +983,7 @@
       const t = S.res.index.get(a.target.id), to = E().effectiveKey(S.doc, a.target.id, groupOf), ids = a.items.map(i => i.id);
       let merged = 0, fail = 0;
       commit(() => {
-        if (!a.single) merged = mergeInto(ids, to);
+        if (a.mergeAll) merged = mergeInto(ids, to);
         const placed = pinObstacles(t.page, new Set(ids)).map(r => ({ ...r }));
         const detached = Boolean(S.doc.cards[t.id]?.detached);
         let x = t.x + t.w + g.gap;
@@ -958,7 +1007,7 @@
       const inArea = into == null ? null : pageItems(a.page).find(it => it.kind === 'area' && it.key === into);
       for (const i of a.items) {
         if (inArea) {
-          if (!a.single) mergeInto([i.id], inArea.key);
+          if (a.mergeAll) mergeInto([i.id], inArea.key);
           const last = [...S.doc.order].reverse().find(x => x !== i.id && E().effectiveKey(S.doc, x, groupOf) === inArea.key);
           if (last) E().insertAt(S.doc, [i.id], last, true, groupOf);
           else { E().setGroup(S.doc, i.id, inArea.key, groupOf); S.doc.cards[i.id].pinned = false; }
@@ -969,7 +1018,7 @@
         if (!fr) { fail++; continue; }
         E().pinAt(S.doc, i.id, { ...fr.card, page: a.page }); placed.push(fr.footprint);
         // Başka grubun alanına bırakılan kart o gruba elle katılır (kaynak veri değişmez, yeni başlık yazılmaz).
-        if (into != null && into !== E().effectiveKey(S.doc, i.id, groupOf)) { if (!a.single) mergeInto([i.id], into); E().setGroup(S.doc, i.id, into, groupOf); joined++; }
+        if (into != null && into !== E().effectiveKey(S.doc, i.id, groupOf)) { if (a.mergeAll) mergeInto([i.id], into); E().setGroup(S.doc, i.id, into, groupOf); joined++; }
       }
     }, { slide });
     if (fail) toast(L(`${fail} kart için boş alan bulunamadı; eski yerinde bırakıldı.`, `No free space for ${fail} cards; left in place.`), 'warning');
@@ -1029,21 +1078,23 @@
     return null;
   }
   function startAreaDrag(a) {
-    const g = S.res.g, area = areaItem(a.key), src = area || groupFrame(a.key, a.page, a.pins);
+    // Grubundan ayrılmış kartların başlığı (pins): özgün grubun alanı değil, yalnız bu kartlar taşınır.
+    const g = S.res.g, area = a.pins ? null : areaItem(a.key), src = area || groupFrame(a.key, a.page, a.pins);
     if (!src || !a.page) { S.act = null; return; }
-    const P0 = toPage(a.page, a.sx, a.sy), spec = S.doc.areas && S.doc.areas[a.key];
+    const P0 = toPage(a.page, a.sx, a.sy), spec = !a.pins && S.doc.areas && S.doc.areas[a.key];
     // Canlı önizleme: alan sürüklenirken belge geçici olarak güncellenir, öteki gruplar biçimlerini koruyarak
     // yer değiştirir. Tek geri alma adımı; bırakma alanı dışında bırakılırsa iptal edilir.
     // Alanı olmayan grup: alan genişliği grubun kart sayısına göre (en çok çerçevesi kadar sütun); boş sütun kalmaz.
-    let w = src.w;
-    if (!area) {
-      const n = a.pins ? a.pins.length : S.doc.order.filter(id => { const c = S.doc.cards[id]; return !(c && (c.excluded || c.pinned)) && E().effectiveKey(S.doc, id, groupOf) === a.key; }).length;
-      const cols = Math.max(1, Math.min(n || 1, Math.floor((src.w + g.gap + 0.01) / (g.cellW + g.gap))));
-      w = cols * g.cellW + (cols - 1) * g.gap;
-    }
+    const w = area ? src.w : frameAreaWidth(a.key, a.pins, src.w);
     pushHistory();
     S.act = { type: 'areaDrag', key: a.key, origKey: a.key, pins: area ? null : a.pins, w: clamp(w, Math.min(g.cellW, g.cw), g.cw), minH: spec ? spec.h : 0, mode: spec ? spec.mode : undefined, dx: P0.x - src.x, dy: P0.y - src.y, base: S.hist[S.hist.length - 1], page: null, x: 0, y: 0, last: '' };
     S.areaSel = a.key; S.frame = null; S.sel.clear(); hideFloat();
+  }
+  // Alanı olmayan grup alana alınırken: genişlik grubun kart sayısına göre (en çok çerçevesi kadar sütun); boş sütun kalmaz.
+  function frameAreaWidth(key, pins, frameW) {
+    const g = S.res.g, n = pins ? pins.length : S.doc.order.filter(id => { const c = S.doc.cards[id]; return !(c && (c.excluded || c.pinned)) && E().effectiveKey(S.doc, id, groupOf) === key; }).length;
+    const cols = Math.max(1, Math.min(n || 1, Math.floor((frameW + g.gap + 0.01) / (g.cellW + g.gap))));
+    return cols * g.cellW + (cols - 1) * g.gap;
   }
   function previewArea(a, pid, x, y) {
     const sig = pid == null ? '' : `${pid}|${x.toFixed(1)}|${y.toFixed(1)}`;
@@ -1118,11 +1169,121 @@
     if (Math.abs(r.w - s.w) < 0.5 && Math.abs(r.h - s.h) < 0.5 && Math.abs(r.x - s.x) < 0.5) { S.doc = JSON.parse(S.hist.pop()); clearFrame(); relayout(); render(); return; }
     S.fut = []; S.areaSel = a.key; relayout(); render(); scheduleSave();
   }
+  // Veri sırası: modeller tablodaki sırayla; kopya kartlar kendi modelinin hemen ardından.
+  function dataOrder() {
+    const copies = new Map();
+    for (const id of S.doc.order) if (isCopy(id)) (copies.get(baseId(id)) || copies.set(baseId(id), []).get(baseId(id))).push(id);
+    return [...S.models.keys()].filter(id => S.doc.order.includes(id)).flatMap(id => [id, ...(copies.get(id) || [])]);
+  }
+  /* Boşlukları doldur: sayfadaki grup alanları sol üstten sıkıca yerleşir, satırdaki artan genişlik ve
+     aşağıdaki boşluk alanlara dağıtılır (kartlar alana göre ölçeklenir). Sabit kartlar ve akan içerik yerinde kalır. */
+  function fillPages(all) {
+    const pages = all ? S.doc.pages.map(p => p.id) : [S.activePage];
+    let n = 0;
+    commit(() => { for (const pid of pages) { n += E().packPage(S.doc, S.res, pid, { fill: true }); } });
+    toast(n ? L(`${n} grup alanı yerleştirildi ve boşluklar dolduruldu. Ctrl+Z ile geri alınır.`, `${n} group areas were arranged and the gaps filled. Undo with Ctrl+Z.`) : L('Bu sayfada grup alanı yok. Grubu başlığından sürükleyerek ya da kenarından boyutlandırarak alana alın; akıştaki gruplar sayfayı zaten doldurur.', 'There are no group areas on this page. Drag a group by its title or resize it from an edge to give it an area; flowing groups already fill the page.'), n ? undefined : 'warning');
+  }
+  /* ---------------- Kes / kopyala / yapıştır ----------------
+     Pano yalnız bu sunumdadır. Kesme yapıştırılana kadar hiçbir şeyi değiştirmez; yapıştırma taşır.
+     Kopya kart aynı modelin ikinci kartıdır (COPY); grup kopyası, kopya kartlarla özgün başlıklı yeni gruptur.
+     Hedef: seçili grup (kartlar o gruba katılır) ya da etkin sayfa (kartlar boş yere sabitlenir / grup alanı sol üste). */
+  function clipCards(mode, ids) {
+    S.clip = { mode, kind: 'cards', ids: ids.slice() };
+    S.pageHtml.clear(); render();
+    toast(mode === 'cut' ? L(`${ids.length} kart kesildi: hedef sayfaya ya da gruba tıklayıp Ctrl+V (Yapıştır) ile taşıyın.`, `${ids.length} cards cut: click the target page or group and press Ctrl+V (Paste) to move them.`) : L(`${ids.length} kart kopyalandı: hedef sayfaya ya da gruba tıklayıp Ctrl+V (Yapıştır) ile kopya ekleyin.`, `${ids.length} cards copied: click the target page or group and press Ctrl+V (Paste) to add copies.`));
+  }
+  function clipGroup(mode) {
+    const frame = S.frame, key = S.areaSel, area = frame ? null : areaItem(key);
+    if (!frame && !area) return;
+    S.clip = { mode, kind: 'group', key, pins: frame ? frame.pins : null, w: frame ? frameAreaWidth(key, frame.pins, frame.w) : area.w, page: (frame || area).page };
+    S.pageHtml.clear(); render();
+    toast(mode === 'cut' ? L('Grup kesildi: hedef sayfaya tıklayıp Ctrl+V (Yapıştır) ile taşıyın.', 'Group cut: click the target page and press Ctrl+V (Paste) to move it.') : L('Grup kopyalandı: hedef sayfaya tıklayıp Ctrl+V (Yapıştır) ile kopyasını ekleyin.', 'Group copied: click the target page and press Ctrl+V (Paste) to add a copy.'));
+  }
+  function newCopyId(id) { return `${baseId(id)}${COPY}${S.doc.seq++}`; }
+  function groupCards(key, pins) {
+    if (pins) return pins.filter(id => S.doc.order.includes(id));
+    return S.doc.order.filter(id => { const c = S.doc.cards[id]; return !(c && c.excluded) && E().effectiveKey(S.doc, id, groupOf) === key; });
+  }
+  function paste() {
+    const clip = S.clip; if (!clip) return;
+    const g = S.res.g, target = S.activePage, intoKey = S.areaSel && !S.frame ? S.areaSel : null, hdrRoom = g.hH ? g.hH + Math.max(0, S.doc.grouping.levels.length - 1) * g.hLine + g.hGap : 0;
+    let note = '';
+    commit(() => {
+      if (clip.kind === 'cards') {
+        const live = clip.ids.filter(id => S.doc.order.includes(id));
+        const ids = clip.mode === 'cut' ? live : live.map(id => { const nid = newCopyId(id), c = S.doc.cards[id]; S.doc.order.splice(S.doc.order.indexOf(id) + 1, 0, nid); S.doc.cards[nid] = c && c.vgroup != null ? { vgroup: c.vgroup } : {}; return nid; });
+        if (intoKey) {
+          // Seçili grubun sonuna: kartlar o gruba elle katılır (kaynak veri değişmez).
+          const last = [...S.doc.order].reverse().find(x => !ids.includes(x) && E().effectiveKey(S.doc, x, groupOf) === intoKey);
+          for (const id of ids) { const c = S.doc.cards[id] || (S.doc.cards[id] = {}); c.pinned = false; c.excluded = false; }
+          if (last) E().insertAt(S.doc, ids, last, true, groupOf); else for (const id of ids) E().setGroup(S.doc, id, intoKey, groupOf);
+          note = L(`${ids.length} kart gruba yapıştırıldı.`, `${ids.length} cards pasted into the group.`);
+        } else {
+          const placed = pageItems(target).filter(i => i.kind === 'card' && i.pinned && !ids.includes(i.id)).map(r => ({ x: r.x - g.gap / 2, y: r.y - g.gap / 2, w: r.w + g.gap, h: r.h + g.gap }));
+          let fail = 0;
+          for (const id of ids) {
+            const it = S.res.index.get(baseId(id)) || S.res.index.get(id), w = it ? it.w : g.cellW, h = it ? it.h : g.cellH;
+            const fr = E().findFree({ x: g.m, y: g.m + hdrRoom, w, h }, placed, g);
+            if (!fr) { fail++; continue; }
+            const c = S.doc.cards[id] || (S.doc.cards[id] = {}); c.excluded = false;
+            E().pinAt(S.doc, id, { ...fr, page: target }); placed.push({ x: fr.x - g.gap / 2, y: fr.y - g.gap / 2, w: fr.w + g.gap, h: fr.h + g.gap });
+          }
+          note = fail ? L(`${fail} kart için sayfada boş yer bulunamadı.`, `No free space on the page for ${fail} cards.`) : L(`${ids.length} kart sayfaya yapıştırıldı.`, `${ids.length} cards pasted on the page.`);
+        }
+        S.sel = new Set(ids.filter(id => S.doc.order.includes(id))); S.primary = [...S.sel][0];
+      } else {
+        const spec = S.doc.areas[clip.key], members = groupCards(clip.key, clip.pins);
+        let key = clip.key;
+        if (clip.mode === 'cut') { if (clip.pins) key = E().splitGroup(S.doc, clip.pins, groupOf); }
+        else {
+          // Grup kopyası: kopya kartlar özgün başlık metniyle yeni (elle) grupta.
+          const copies = members.map(id => { const nid = newCopyId(id); S.doc.order.push(nid); S.doc.cards[nid] = {}; return nid; });
+          for (const nid of copies) E().setGroup(S.doc, nid, clip.key, groupOf);
+          key = E().splitGroup(S.doc, copies, groupOf);
+        }
+        E().setArea(S.doc, key, { page: target, x: g.m, y: g.m, w: clip.w, h: spec ? spec.h : 0, mode: spec ? spec.mode : undefined });
+        S.areaSel = key; S.frame = null;
+        note = clip.mode === 'cut' ? L('Grup bu sayfaya taşındı.', 'The group moved to this page.') : L(`Grubun kopyası eklendi (${members.length} kopya kart).`, `A copy of the group was added (${members.length} copy cards).`);
+      }
+      if (clip.mode === 'cut') S.clip = null; // kesme tek sefer; kopya tekrar yapıştırılabilir
+    });
+    S.pageHtml.clear(); render();
+    if (note) toast(note + ' ' + L('Ctrl+Z ile geri alınır.', 'Undo with Ctrl+Z.'));
+  }
+  /* Grup kısa işlemleri: önceki / sonraki sayfaya ya da hemen sonrasına eklenen yeni serbest sayfaya taşı. */
+  function groupMoveButtons(pageId) {
+    // Simge düğmeler (araç çubuğu tek satırda kalır); ne yaptıkları ipucunda ve ekran okuyucu etiketinde.
+    const i = S.doc.pages.findIndex(p => p.id === pageId), b = (k, icon, label) => `<button type="button" class="tbtn psIcon" data-fa-move="${k}" title="${esc(label)}" aria-label="${esc(label)}">${icon}</button>`;
+    return '<span class="psSep"></span>'
+      + b('cut', svg('cut'), L('Grubu kes (Ctrl+X) · yapıştırdığınız sayfaya taşınır', 'Cut the group (Ctrl+X) · moves to the page you paste on'))
+      + b('copy', svg('copy'), L('Grubu kopyala (Ctrl+C) · yapıştırınca kartların kopyasıyla yeni grup eklenir', 'Copy the group (Ctrl+C) · paste adds a new group of copy cards'))
+      + '<span class="psSep"></span>'
+      + (i > 0 ? b('prev', sprite('chevron-up'), L('Grubu önceki sayfaya taşı (aynı konum)', 'Move the group to the previous page (same position)')) : '')
+      + b('next', sprite('chevron-down'), L('Grubu sonraki sayfaya taşı (aynı konum; son sayfadaysa yeni sayfa eklenir)', 'Move the group to the next page (same position; adds a page after the last one)'))
+      + b('new', sprite('plus'), L('Hemen sonrasına yeni serbest sayfa ekle ve grubu oraya taşı', 'Add a new free page right after and move the group there'));
+  }
+  function moveGroup(where) {
+    const frame = S.frame, key0 = S.areaSel, area = frame ? null : areaItem(key0);
+    const src = frame || area; if (!src) return;
+    const g = S.res.g, pages = S.doc.pages, i = pages.findIndex(p => p.id === src.page);
+    let key = key0, target = null;
+    commit(() => {
+      if (where === 'prev' && i > 0) target = pages[i - 1].id;
+      else if (where === 'next' && i < pages.length - 1) target = pages[i + 1].id;
+      else { const np = { id: 'p' + S.doc.seq++, flow: false, auto: false }; pages.splice(i + 1, 0, np); target = np.id; }
+      const spec = frame ? null : S.doc.areas[key0];
+      if (frame && frame.pins) key = E().splitGroup(S.doc, frame.pins, groupOf);
+      E().setArea(S.doc, key, { page: target, x: src.x, y: where === 'new' ? g.m : src.y, w: spec ? spec.w : frameAreaWidth(key0, frame && frame.pins, src.w), h: spec ? spec.h : 0, mode: spec ? spec.mode : undefined });
+    });
+    S.frame = null; S.areaSel = key; S.activePage = target; render();
+    S.host.querySelector(`.psPageWrap[data-ps-page="${CSS.escape(target)}"]`)?.scrollIntoView({ block: 'start' });
+    toast(L(`Grup Sayfa ${S.doc.pages.findIndex(p => p.id === target) + 1}’e taşındı.`, `The group moved to page ${S.doc.pages.findIndex(p => p.id === target) + 1}.`));
+  }
   function placeAreaFloat(f) {
     if (S.frame) {
       const el = S.host.querySelector('.psArea.isVirtual');
       if (!el) { clearFrame(); return false; }
-      f.innerHTML = `<span class="psFloatInfo">${esc(L(`Grup · ${S.frame.n} model · kenarlardan boyutlandırın, başlıktan sürükleyip taşıyın`, `Group · ${S.frame.n} models · resize from the edges, drag the title to move`))}</span>`;
+      f.innerHTML = `<span class="psFloatInfo">${esc(L(`Grup · ${S.frame.n} model · kenarlardan boyutlandırın, başlıktan sürükleyip taşıyın`, `Group · ${S.frame.n} models · resize from the edges, drag the title to move`))}</span>${groupMoveButtons(S.frame.page)}`;
       f.hidden = false;
       const r = el.getBoundingClientRect(), fw = f.offsetWidth;
       f.style.left = `${clamp(r.left, 8, root.innerWidth - fw - 8)}px`; f.style.top = `${Math.max(8, r.top - f.offsetHeight - 8)}px`;
@@ -1136,7 +1297,8 @@
     const autoBtn = spec && spec.h > 0 ? `<button type="button" class="tbtn" data-fa-area="auto" title="${esc(auto)}" aria-label="${esc(auto)}"><span>${esc(L('Otomatik kart boyutu', 'Automatic card size'))}</span></button>` : '';
     const spread = spec && spec.mode === 'spread';
     const modes = spec && spec.h > 0 ? `<span class="psSeg" role="group" aria-label="${esc(L('Kart yerleşimi', 'Card layout'))}"><button type="button" data-fa-mode="fit" aria-pressed="${!spread}" title="${esc(L('Grubun tüm kartları alana orantılı sığar', 'All cards of the group scale to fit the area'))}">${esc(L('Kartları sığdır', 'Fit cards'))}</button><button type="button" data-fa-mode="spread" aria-pressed="${spread}" title="${esc(L('Kartlar genel ölçüde alanı doldurur; sığmayanlar sonraki sayfada sürer', 'Cards keep the general size and fill the area; the rest continue on the next page'))}">${esc(L('Kartları yay', 'Spread cards'))}</button></span>` : '';
-    f.innerHTML = `<span class="psFloatInfo">${esc(L(`Grup alanı · ${n} model`, `Group area · ${n} models`))}</span>${modes}${autoBtn}<button type="button" class="tbtn" data-fa-area="out" title="${esc(label)}" aria-label="${esc(label)}">${svg('flow')}<span>${esc(L('Akışa döndür', 'Return to flow'))}</span></button>`;
+    const fillBtn = `<button type="button" class="tbtn" data-fa-area="fill" title="${esc(L('Alanı sayfadaki boşluğa göre sağa ve aşağı büyüt; kartlar alanı doldurur', 'Enlarge the area right and down into the free space; cards fill the area'))}"><span>${esc(L('Boşluğu doldur', 'Fill gap'))}</span></button>`;
+    f.innerHTML = `<span class="psFloatInfo">${esc(L(`Grup alanı · ${n} model`, `Group area · ${n} models`))}</span>${modes}${autoBtn}${fillBtn}${groupMoveButtons(it.page)}<button type="button" class="tbtn" data-fa-area="out" title="${esc(label)}" aria-label="${esc(label)}">${svg('flow')}<span>${esc(L('Akışa döndür', 'Return to flow'))}</span></button>`;
     f.hidden = false;
     const r = el.getBoundingClientRect(), fw = f.offsetWidth;
     f.style.left = `${clamp(r.left, 8, root.innerWidth - fw - 8)}px`; f.style.top = `${Math.max(8, r.top - f.offsetHeight - 8)}px`;
@@ -1156,6 +1318,7 @@
   function pageAction(id, k) {
     const pages = S.doc.pages, i = pages.findIndex(p => p.id === id);
     if (i < 0) return;
+    if (k === 'paste') { S.activePage = id; clearFrame(); S.sel.clear(); return paste(); }
     if (k === 'flow') return commit(() => { pages[i].flow = !pages[i].flow; pages[i].auto = false; });
     if (k === 'up' && i > 0) return commit(() => { const [p] = pages.splice(i, 1); p.auto = false; pages.splice(i - 1, 0, p); });
     if (k === 'down' && i < pages.length - 1) return commit(() => { const [p] = pages.splice(i, 1); p.auto = false; pages.splice(i + 1, 0, p); });
@@ -1225,11 +1388,11 @@
   const aiPrint = m => `${strHash(JSON.stringify(aiRecord(m.id)))}.${strHash(String((m.identity && m.identity.source) || ''))}`;
   function aiStale(id) {
     const g = S.doc.ai[id], out = [];
-    for (const mid of S.doc.order) { const m = S.models.get(mid), c = S.doc.cards[mid]; if (!m || (c && c.excluded)) continue; if (g.vals[mid] == null || g.fp[mid] !== aiPrint(m)) out.push(mid); }
+    for (const mid of S.doc.order) { const m = S.models.get(mid), c = S.doc.cards[mid]; if (!m || isCopy(mid) || (c && c.excluded)) continue; if (g.vals[mid] == null || g.fp[mid] !== aiPrint(m)) out.push(mid); }
     return out;
   }
   const aiPending = () => Object.keys(S.doc.ai || {}).filter(id => S.doc.grouping.levels.includes('ai:' + id)).reduce((n, id) => n + aiStale(id).length, 0);
-  const aiModels = () => S.doc.order.filter(id => S.models.has(id) && !(S.doc.cards[id] && S.doc.cards[id].excluded));
+  const aiModels = () => S.doc.order.filter(id => !isCopy(id) && S.models.has(id) && !(S.doc.cards[id] && S.doc.cards[id].excluded));
   const aiImage = id => { const m = S.models.get(id); return (m && m.identity && m.identity.source) || null; };
   // Tüm bilgiler: kaynak tablonun sunuma açık her alanı (boşlar atlanır; uzun değer bölünür, kesilmez).
   function aiRecord(id) {
@@ -1318,7 +1481,7 @@
   }
   /* Önizleme: kategori başına model sayısı, belirsiz ve tamamlanamayan modeller (nedenleriyle). Uygulanmazsa sunum değişmez. */
   function aiPreview({ id, question, ids, res, merge }) {
-    const title = mid => esc((S.models.get(mid) || {}).title || mid);
+    const title = mid => esc((modelOf(mid) || {}).title || mid);
     const failed = Object.entries(res.failed), unsure = Object.entries(res.vals).filter(([, v]) => v === AI().UNSURE);
     if (!res.cats.length) { toast(L('LCW AI kategori belirleyemedi; isteği netleştirip tekrar deneyin.', 'LCW AI could not set categories; clarify the request and try again.') + (res.stopped ? ` (${aiReason(res.stopped.code)})` : ''), 'error'); return; }
     const list = (rows, why) => rows.length ? `<ul class="psAiList psScroll">${rows.map(([mid, v]) => `<li><b>${title(mid)}</b> <span class="psSub">${esc(why(mid, v))}</span></li>`).join('')}</ul>` : '';
@@ -1383,10 +1546,13 @@
       p.innerHTML = h(L('Tasarım', 'Design')) + `<label class="psSlider"><span>${esc(L('Yazı tipi', 'Font'))}</span><select data-ps="font">${E().FONTS.map(f => `<option${f === s.font ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`
         + sl('hfs', L('Başlık yazı boyutu', 'Title text size'), ' pt') + sl('fs', L('Kart yazı boyutu', 'Card text size'), ' pt') + sl('img', L('Görsel oranı', 'Image ratio'), '×') + sl('cardW', L('Kart boyutu', 'Card size'), ' pt') + sl('gap', L('Kart aralığı', 'Card spacing'), ' pt') + sl('margin', L('Sayfa kenarı', 'Page margin'), ' pt')
         + `<div class="psSlider"><span>${esc(L('Kart stili', 'Card style'))}</span><span class="psSeg" data-ps="cardStyle">${[['frame', L('Çerçeve', 'Frame')], ['shadow', L('Gölge', 'Shadow')], ['plain', L('Sade', 'Plain')]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${s.card === v}">${esc(l)}</button>`).join('')}</span></div>`
+        + `<label class="psToggle"><input type="checkbox" data-ps="groupQty"${s.qty !== false ? ' checked' : ''}><span>${esc(L('Grup başlığında toplam adet', 'Total quantity in group titles'))}</span></label>`
         + `<label class="psToggle"><input type="checkbox" data-ps="keepGroups"${s.keepGroups ? ' checked' : ''}><span>${esc(L('Grupları bütün tut (satırda bölme)', 'Keep groups together (no splitting across rows)'))}</span></label><p class="psHint">${esc(L('Değişiklikler anlık uygulanır; sabit kartların konumu ve boyutu korunur.', 'Changes apply instantly; pinned cards keep their position and size.'))}</p>`;
     } else if (kind === 'arrange') {
       p.innerHTML = h(L('Yeniden düzenle', 'Rearrange')) + `<div class="psMenu"><button type="button" class="tbtn" data-rf="keep"><b class="psOptTitle">${esc(L('Sabitleri koru, gerisini dengele', 'Keep pinned cards, rebalance the rest'))}</b><span class="psSub">${esc(L('Çakışmaları çözer, akıştaki kartları yeniden dağıtır.', 'Resolves overlaps and redistributes flowing cards.'))}</span></button>`
         + `<button type="button" class="tbtn" data-rf="order"><b class="psOptTitle">${esc(L('Veri sırasına döndür', 'Return to data order'))}</b><span class="psSub">${esc(L('Elle verilen sıra ve grup taşımaları sıfırlanır; sabitler kalır.', 'Manual order and group moves are reset; pinned cards stay.'))}</span></button>`
+        + `<button type="button" class="tbtn" data-rf="fillPage"><b class="psOptTitle">${esc(L('Bu sayfada boşlukları doldur', 'Fill the gaps on this page'))}</b><span class="psSub">${esc(L('Grup alanlarını sol üstten sıkıca yerleştirir, sayfadaki boşluğa göre büyütür; kartlar alana göre ölçeklenir.', 'Packs the group areas from the top left and enlarges them into the free space; cards scale to their area.'))}</span></button>`
+        + `<button type="button" class="tbtn" data-rf="fillAll"><b class="psOptTitle">${esc(L('Tüm sayfalarda boşlukları doldur', 'Fill the gaps on all pages'))}</b><span class="psSub">${esc(L('Aynı işlemi grup alanı olan her sayfaya uygular.', 'Applies the same to every page with group areas.'))}</span></button>`
         + `<button type="button" class="tbtn" data-rf="all"><b class="psOptTitle">${esc(L('Tümünü sıfırla', 'Reset everything'))}</b><span class="psSub">${esc(L('Sabitleri kaldırır, sunumu baştan dizer.', 'Removes pins and lays the presentation out again.'))}</span></button></div>`;
     } else if (kind === 'level') {
       const rem = S.meta.ids.filter(f => !S.doc.grouping.levels.includes(f));
@@ -1411,7 +1577,7 @@
 
   /* ---------------- Dışa aktarma ---------------- */
   async function exportImage(id) {
-    const m = S.models.get(id);
+    const m = modelOf(id);
     if (!m || !m.identity) return null;
     S.exportCache = S.exportCache || new Map();
     if (S.exportCache.has(m.identity.source)) return S.exportCache.get(m.identity.source);
@@ -1503,7 +1669,10 @@
     S.onMove = e => onPointerMove(e); S.onUp = e => onPointerUp(e);
     root.addEventListener('pointermove', S.onMove); root.addEventListener('pointerup', S.onUp);
     S.onResize = () => placeFloat(); root.addEventListener('resize', S.onResize);
-    S.unbind = () => { root.removeEventListener('pointermove', S.onMove); root.removeEventListener('pointerup', S.onUp); root.removeEventListener('resize', S.onResize); };
+    // Tıklanan menü/araç düğmesi gizlenince odak sayfa gövdesine düşer; kısayollar (Ctrl+Z/C/X/V, Delete) yine düzenleyiciye gider.
+    S.onDocKey = e => { if (S && (e.target === doc_.body || e.target === doc_.documentElement) && !doc_.querySelector('.psDialog')) onKey(e); };
+    doc_.addEventListener('keydown', S.onDocKey);
+    S.unbind = () => { root.removeEventListener('pointermove', S.onMove); root.removeEventListener('pointerup', S.onUp); root.removeEventListener('resize', S.onResize); doc_.removeEventListener('keydown', S.onDocKey); };
     canvas.addEventListener('scroll', () => {
       if (!S) return;
       if (S.sel.size) placeFloat();
@@ -1545,7 +1714,9 @@
       const th = t.closest('[data-th]'); if (th) { S.activePage = th.dataset.th; host.querySelector(`.psPageWrap[data-ps-page="${CSS.escape(S.activePage)}"]`)?.scrollIntoView({ block: 'start' }); render(); return; }
       const back = t.closest('[data-back]'); if (back) return commit(() => { delete S.doc.cards[back.dataset.back].excluded; });
       const fa = t.closest('[data-fa]'); if (fa) return selAction(fa.dataset.fa);
+      const mv = t.closest('[data-fa-move]'); if (mv && S.areaSel) return ['cut', 'copy'].includes(mv.dataset.faMove) ? clipGroup(mv.dataset.faMove) : moveGroup(mv.dataset.faMove);
       const fm = t.closest('[data-fa-mode]'); if (fm && S.areaSel && S.doc.areas[S.areaSel]) { const key = S.areaSel, sp = S.doc.areas[key]; commit(() => E().setArea(S.doc, key, { ...sp, mode: fm.dataset.faMode === 'spread' ? 'spread' : 'fit' })); return; }
+      if (t.closest('[data-fa-area="fill"]') && S.areaSel) { const key = S.areaSel; let ok = false; commit(() => { ok = E().fillArea(S.doc, S.res, key); }); if (!ok) toast(L('Alanın sağında ve altında boş yer yok.', 'There is no free space to the right of or below the area.'), 'warning'); return; }
       const fa2 = t.closest('[data-fa-area="auto"]'); if (fa2 && S.areaSel) {
         // Genel kart ölçüsüne dönüş: alan genişliği tam sütun sayısına oturur (sağda boş şerit kalmaz).
         const key = S.areaSel, g = S.res.g;
@@ -1561,8 +1732,9 @@
       if (rf) {
         closePop();
         if (rf.dataset.rf === 'keep') { let un = 0; commit(() => { un = E().resolvePinned(S.doc); }); toast(un ? L(`${un} kart için yer bulunamadı; akışa döndü.`, `No space for ${un} cards; returned to flow.`) : L('Sabitler korundu, sayfalar yeniden dengelendi.', 'Pinned cards kept, pages rebalanced.')); }
-        if (rf.dataset.rf === 'order') commit(() => { S.doc.order = [...S.models.keys()].filter(id => S.doc.order.includes(id)); for (const c of Object.values(S.doc.cards)) delete c.vgroup; });
-        if (rf.dataset.rf === 'all') commit(() => { for (const c of Object.values(S.doc.cards)) { c.pinned = false; delete c.vgroup; } S.doc.order = [...S.models.keys()].filter(id => S.doc.order.includes(id)); S.doc.pages = S.doc.pages.filter(p => p.flow); if (!S.doc.pages.length) S.doc.pages = [{ id: 'p' + S.doc.seq++, flow: true, auto: true }]; });
+        if (rf.dataset.rf === 'order') commit(() => { S.doc.order = dataOrder(); for (const c of Object.values(S.doc.cards)) delete c.vgroup; });
+        if (rf.dataset.rf === 'fillPage' || rf.dataset.rf === 'fillAll') { fillPages(rf.dataset.rf === 'fillAll'); return; }
+        if (rf.dataset.rf === 'all') commit(() => { for (const c of Object.values(S.doc.cards)) { c.pinned = false; delete c.vgroup; } S.doc.order = dataOrder(); S.doc.pages = S.doc.pages.filter(p => p.flow); if (!S.doc.pages.length) S.doc.pages = [{ id: 'p' + S.doc.seq++, flow: true, auto: true }]; });
         return;
       }
       const tp = t.closest('[data-tpl]');
@@ -1580,6 +1752,8 @@
       if (ps === 'font') return commit(() => { S.doc.style.font = t.value; });
       if (ps === 'keepGroups') return commit(() => { S.doc.style.keepGroups = t.checked; });
       if (ps === 'fabricCode') return commit(() => { S.doc.style.fabricCode = t.checked; });
+      if (ps === 'showAreas') { S.view.areas = t.checked; writeJson(KEY.view, S.view); renderBar(); return; }
+      if (ps === 'groupQty') return commit(() => { S.doc.style.qty = t.checked; });
       if (ps === 'brk') return commit(() => { S.doc.grouping.breakTop = t.checked; });
       if (ps === 'title') return commit(() => { S.doc.title = t.value.trim().slice(0, 120); });
       if (ps === 'paper') { const size = E().pageSize(S.doc.page); return changePage({ ...S.doc.page, preset: t.value, cw: Math.round(size.mmW), ch: Math.round(size.mmH) }); }
@@ -1632,6 +1806,12 @@
     }
     if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && (k === 'c' || k === 'x')) {
+      const cards = [...S.sel].filter(id => S.res.index.has(id));
+      if (cards.length) { e.preventDefault(); clipCards(k === 'x' ? 'cut' : 'copy', cards); return; }
+      if (S.areaSel) { e.preventDefault(); clipGroup(k === 'x' ? 'cut' : 'copy'); return; }
+    }
+    if (mod && k === 'v' && S.clip) { e.preventDefault(); paste(); return; }
     if (mod && k === 'a') { e.preventDefault(); S.sel = new Set(pageItems(S.activePage).filter(i => i.kind === 'card').map(i => i.id)); S.primary = [...S.sel][0]; render(); return; }
     if (!S.sel.size) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); selAction('exclude'); return; }
