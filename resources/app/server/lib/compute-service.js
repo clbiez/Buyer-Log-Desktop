@@ -132,15 +132,29 @@ function createComputeService({pool,root,diskBudgetBytes=2*1024*MiB}={}){
     if(!owner||!version||!Number.isSafeInteger(uncompressedBytes)||uncompressedBytes<1)throw failure('COMPUTE_SOURCE_TOO_LARGE');
     const id=key(owner,version),known=records.get(id);if(known&&!known.retired)return known.ready;
     const diskBytes=uncompressedBytes*2+MiB;
-    if(!Number.isSafeInteger(diskBytes)||reservedDiskBytes+diskBytes>diskBudgetBytes)throw failure('COMPUTE_SOURCE_TOO_LARGE');
-    const replicaFile=path.join(privateRoot,crypto.randomBytes(24).toString('hex')+'.v8');
-    const descriptor={ownerId:owner,generation:version,loadedAt:source.loadedAt||null,replicaFile,capability:crypto.randomBytes(24).toString('hex'),bytes:Math.max(64*MiB,uncompressedBytes*4)};
-    const record={key:id,owner,generation:version,descriptor,diskBytes,pins:1,retired:false,liveSource:source};
-    reservedDiskBytes+=diskBytes;records.set(id,record);preparing.set(owner,version);
+    if(!Number.isSafeInteger(diskBytes))throw failure('COMPUTE_SOURCE_TOO_LARGE');
+    /* Kopya disk bütçesine sığmıyorsa (tek başına ≈1 GiB üstü kaynak ya da yenilemede yayımdaki eski
+       kopyayla birlikte aşım) yenileme düşürülmez: kopya dosyası yazılmadan kaynak kapasite yoluna
+       (sunucu iş parçacığı, aynı motor) bağlanır. Eskiden COMPUTE_SOURCE_TOO_LARGE ile yenileme başarısız oluyordu. */
+    const overBudget=reservedDiskBytes+diskBytes>diskBudgetBytes;
+    const replicaFile=overBudget?undefined:path.join(privateRoot,crypto.randomBytes(24).toString('hex')+'.v8');
+    const descriptor={ownerId:owner,generation:version,loadedAt:source.loadedAt||null,...(replicaFile?{replicaFile}:{}),capability:crypto.randomBytes(24).toString('hex'),bytes:Math.max(64*MiB,uncompressedBytes*4)};
+    const record={key:id,owner,generation:version,descriptor,diskBytes:overBudget?0:diskBytes,pins:1,retired:false,liveSource:source};
+    reservedDiskBytes+=record.diskBytes;records.set(id,record);preparing.set(owner,version);
     const preparationOwner='prepare:'+owner;pool.setGeneration(preparationOwner,version);
+    const adoptInline=async()=>{
+      await locally(()=>{
+        if(preparing.get(owner)!==version)throw failure('COMPUTE_STALE_GENERATION');
+        delete descriptor.replicaFile;descriptor.inlineSource=true;
+        descriptor.projectionKeys=Object.freeze({...require('../workers/compute-worker').projectionSourceKeys(source)});
+        reservedDiskBytes-=record.diskBytes;record.diskBytes=0;
+      });
+      Object.freeze(descriptor);if(publish)advance(owner,version);return descriptor;
+    };
     record.ready=(async()=>{
       let lease;
       try{
+        if(overBudget)return await adoptInline();
         try{
           lease=await pool.run('seed-source',{ownerId:owner,generation:version,source,antrepoMetadata:captureAntrepoMetadata(source),replicaFile,maxBytes:diskBytes},
             {ownerKey:preparationOwner,generation:version,priority:'background',estimatedBytes:96*MiB+uncompressedBytes*SOURCE_JOB_FACTOR,inputBytes:uncompressedBytes*2});
@@ -150,13 +164,7 @@ function createComputeService({pool,root,diskBudgetBytes=2*1024*MiB}={}){
           // İşçi yazdıktan sonra heap'i tükettiyse (sonlanmış; başka yazma olmaz) yarım/tam kopya
           // izlenmeden diskte kalmasın: kayıttan ve bütçeden düşmeden önce silinir.
           if(error.workerOutOfMemory)await fs.promises.rm(replicaFile,{force:true});
-          await locally(()=>{
-            if(preparing.get(owner)!==version)throw failure('COMPUTE_STALE_GENERATION');
-            delete descriptor.replicaFile;descriptor.inlineSource=true;
-            descriptor.projectionKeys=Object.freeze({...require('../workers/compute-worker').projectionSourceKeys(source)});
-            reservedDiskBytes-=record.diskBytes;record.diskBytes=0;
-          });
-          Object.freeze(descriptor);if(publish)advance(owner,version);return descriptor;
+          return await adoptInline();
         }
         if(preparing.get(owner)!==version)throw failure('COMPUTE_STALE_GENERATION');
         descriptor.checksum=lease.value.checksum;descriptor.loadedAt=lease.value.loadedAt;
