@@ -305,7 +305,8 @@
       }
       // Çerçeve, görselin üstünde kalması için ayrı katmandır (aşağıda).
       const frame = el.style === 'shadow' ? 'box-shadow:0 1pt 4pt rgba(16,24,40,.18);' : '';
-      const image = el.image ? `<img src="${esc(el.image.src)}" alt="" draggable="false" style="position:absolute;left:${r2(el.image.x - el.x)}pt;top:${r2(el.image.y - el.y)}pt;width:${r2(el.image.w)}pt;height:${r2(el.image.h)}pt">` : '';
+      // object-fit: ölçüsü henüz bilinmeyen görsel de kutuda aynı yere oturur; yüklenince kayma/titreme olmaz.
+      const image = el.image ? `<img src="${esc(el.image.src)}" alt="" draggable="false" style="position:absolute;left:${r2(el.image.x - el.x)}pt;top:${r2(el.image.y - el.y)}pt;width:${r2(el.image.w)}pt;height:${r2(el.image.h)}pt;object-fit:contain">` : '';
       const lines = el.lines.map(l => (l.atoms
         ? `<div style="position:absolute;left:${r2(l.x - el.x)}pt;top:${r2(l.y - el.y)}pt;width:${r2(l.w)}pt;height:${r2(l.lh)}pt">${atomsHtml(l.atoms, l.lh, lite)}</div>`
         : `<div style="position:absolute;left:${r2(l.x - el.x)}pt;top:${r2(l.y - el.y)}pt;width:${r2(l.w)}pt;white-space:pre;overflow:hidden;line-height:${r2(l.lh)}pt">${l.runs.map(runHtml).join('')}</div>`)).join('');

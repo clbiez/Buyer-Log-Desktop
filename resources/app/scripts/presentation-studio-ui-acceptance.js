@@ -125,15 +125,22 @@ function demoImages() {
     const pair = await page.evaluate(() => { const S = BLPresentationStudio._state(), E = BLPresentationEngine, flow = S.res.pages[0].items.filter(i => i.kind === 'card' && !i.pinned); const a = flow[0]; const b = flow.find(x => E.effectiveKey(S.doc, x.id, id => ({ key: '' })) !== null && S.models.get(x.id).values.productGroup !== S.models.get(a.id).values.productGroup); return [a.id, b.id]; });
     const box = id => page.$eval(`.psDocCard[data-id="${pair[id]}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
     const a = await box(0), b = await box(1);
-    // Shift: yalnız bu kart başka gruba geçer (grup birleştirilmez).
-    await page.mouse.move(a.x + 15, a.y + 15); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y + 40, { steps: 4 }); await page.keyboard.down('Shift'); await page.mouse.move(b.x + b.w * 0.7, b.y + b.h / 2, { steps: 8 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(300);
+    // Varsayılan bırakma: yalnız sürüklenen kart başka gruba geçer (grup birleştirilmez).
+    await page.mouse.move(a.x + 15, a.y + 15); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y + 40, { steps: 4 }); await page.mouse.move(b.x + b.w * 0.7, b.y + b.h / 2, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(300);
     s = await state(); assert.equal(s.moved, movedBefore + 1, 'kart görsel olarak başka gruba taşındı'); assert.equal(await clean(), 0);
-    // Shiftsiz bırakma: iki kartın grupları birleşir (kaynak grubun tüm kartları hedef gruba geçer; kaynak başlığı kalkar).
+    // Kalabalık gruptan bir kartı başka karta bırakma: yalnız o kart taşınır, kaynak grubun diğer kartları yerinde kalır
+    // (bildirilen hata). Shift ile bırakma: iki grup tümüyle birleşir (kaynak başlığı kalkar).
     const mg = await page.evaluate(() => { const S = BLPresentationStudio._state(), E = BLPresentationEngine, key = id => E.effectiveKey(S.doc, id, x => { const m = S.models.get(x); return { key: S.doc.grouping.levels.map(f => String(m.keys[f] == null ? '' : m.keys[f])).join(E.SEP) }; }); const flow = S.res.pages[0].items.filter(i => i.kind === 'card' && !i.pinned && !i.area); const counts = new Map(); for (const c of S.doc.order) { const k = key(c); counts.set(k, (counts.get(k) || 0) + 1); } for (const x of flow) { if ((counts.get(key(x.id)) || 0) < 2) continue; const y = flow.find(o => key(o.id) !== key(x.id)); if (y) return { a: x.id, b: y.id, from: key(x.id), to: key(y.id), n: counts.get(key(x.id)) }; } return null; });
     if (mg) {
       const ma = await page.$eval(`.psDocCard[data-id="${mg.a}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + 15, y: r.y + 15 }; });
       const mb2 = await page.$eval(`.psDocCard[data-id="${mg.b}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width * 0.7, y: r.y + r.height / 2 }; });
+      const leftOf = () => page.evaluate(m => { const S = BLPresentationStudio._state(), E = BLPresentationEngine; return S.doc.order.filter(id => E.effectiveKey(S.doc, id, x => { const mm = S.models.get(x); return { key: S.doc.grouping.levels.map(f => String(mm.keys[f] == null ? '' : mm.keys[f])).join(E.SEP) }; }) === m.from).length; }, mg);
+      const left0 = await leftOf();
       await page.mouse.move(ma.x, ma.y); await page.mouse.down(); await page.mouse.move(ma.x + 25, ma.y + 25, { steps: 4 }); await page.mouse.move(mb2.x, mb2.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(400);
+      assert.equal(await leftOf(), left0 - 1, 'yalnız sürüklenen kart taşındı, diğerleri kaynak grupta');
+      assert.equal(await clean(), 0);
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+      await page.mouse.move(ma.x, ma.y); await page.mouse.down(); await page.mouse.move(ma.x + 25, ma.y + 25, { steps: 4 }); await page.keyboard.down('Shift'); await page.mouse.move(mb2.x, mb2.y, { steps: 8 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
       const after = await page.evaluate(m => { const S = BLPresentationStudio._state(), E = BLPresentationEngine, key = id => E.effectiveKey(S.doc, id, x => { const mm = S.models.get(x); return { key: S.doc.grouping.levels.map(f => String(mm.keys[f] == null ? '' : mm.keys[f])).join(E.SEP) }; }); return { left: S.doc.order.filter(id => key(id) === m.from).length, hdrFrom: S.res.pages.flatMap(p => p.items).filter(i => i.kind === 'hdr' && i.key === m.from).length }; }, mg);
       assert.deepEqual(after, { left: 0, hdrFrom: 0 }, 'gruplar birleşti: ' + JSON.stringify({ mg, after }));
       assert.equal(await clean(), 0);
@@ -299,7 +306,7 @@ function demoImages() {
       const sa = await page.$eval(`.psDocCard[data-id="${addId}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + 20, y: r.y + 20 }; });
       const ta = await page.$eval(`.psArea[data-area="${areaKey.replace(/"/g, '\\"')}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height - 10 }; });
       await page.mouse.move(sa.x, sa.y); await page.mouse.down(); await page.mouse.move(sa.x + 25, sa.y + 25, { steps: 4 });
-      await page.keyboard.down('Shift'); await page.mouse.move(ta.x, ta.y, { steps: 10 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(400);
+      await page.mouse.move(ta.x, ta.y, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(400);
       const grown = await page.evaluate(k => { const S = BLPresentationStudio._state(); const items = S.res.pages.flatMap(p => p.items); const a = items.find(i => i.kind === 'area' && i.key === k && !i.cont), cards = items.filter(i => i.kind === 'card' && i.area === k); return { n: cards.length, cw: cards[0].w, ch: cards[0].h, right: Math.max(...cards.map(c => c.x + c.w)) - (a.x + a.w), bottom: Math.max(...cards.map(c => c.y + c.h)) - (a.y + a.h) }; }, areaKey);
       const dbgA = await page.evaluate(({ k, id }) => { const S = BLPresentationStudio._state(); const a = S.res.pages.flatMap(p => p.items).find(i => i.kind === 'area' && i.key === k && !i.cont); return { spec: S.doc.areas[k], card: S.doc.cards[id], idx: S.res.index.get(id), area: a && { x: a.x, y: a.y, w: a.w, h: a.h, fit: a.fit } }; }, { k: areaKey, id: addId });
       assert.ok(grown.n === groupTotal + 1, 'kart alana eklendi: ' + JSON.stringify({ grown, dbgA, ta, sa }));
@@ -352,8 +359,85 @@ function demoImages() {
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     assert.equal(await page.$('.psDialog'), null, 'Esc yalnız seçimi kaldırır');
     assert.equal(await page.evaluate(() => BLPresentationStudio._state().areaSel), null);
-    assert.ok(await page.$eval('.psArea:not(.isSel) .psGroupBoard', el => { const style = getComputedStyle(el); return style.borderTopStyle === 'solid' && style.backgroundColor !== 'rgba(0, 0, 0, 0)'; }), 'seçili olmayan grup panosu görünür');
-    assert.ok(await page.$eval('.psPage > .psGroupBoard', el => { const style = getComputedStyle(el); return style.borderTopStyle === 'solid' && style.pointerEvents === 'none'; }), 'akış grubu panosu görünür, kartların seçimini engellemez');
+    // Grup panoları/alanları varsayılan gizli (kullanıcı çıktının böyle olacağını sanmasın); "Grup alanlarını göster" açar, tercih hatırlanır.
+    const boardShown = () => page.evaluate(() => [...document.querySelectorAll('.psPage > .psGroupBoard, .psArea:not(.isSel) > .psGroupBoard')].filter(b => getComputedStyle(b).display !== 'none').length);
+    assert.equal(await boardShown(), 0, 'grup panoları varsayılan gizli');
+    await page.click('.psStudio [data-ps="showAreas"]'); await page.waitForTimeout(150);
+    assert.ok(await boardShown() > 0, 'açılınca grup panoları görünür');
+    assert.ok(await page.$eval('.psPage > .psGroupBoard', el => { const style = getComputedStyle(el); return style.borderTopStyle === 'solid' && style.pointerEvents === 'none'; }), 'pano kartları örtmez');
+    assert.equal(await page.evaluate(() => JSON.parse(BLStorage.getItem('bl.presentationStudio.view.v1') || '{}').areas), true, 'tercih hatırlanır');
+    await page.click('.psStudio [data-ps="showAreas"]'); await page.waitForTimeout(150);
+    assert.equal(await boardShown(), 0);
+    // Sayfada metin seçilmez (sürükle-bırak tutar); görsel yüklenirken yer değiştirmez (object-fit).
+    assert.equal(await page.$eval('.psStudio [data-ps="pages"]', el => getComputedStyle(el).userSelect), 'none');
+    assert.ok(await page.$$eval('.psDocCard img', imgs => imgs.length > 0 && imgs.every(i => getComputedStyle(i).objectFit === 'contain')), 'görsel kutuda sabit');
+    // Grup başlığında toplam adet (sunumdaki modellerin adedi toplamı).
+    const qtyHdr = await page.evaluate(k => { const S = BLPresentationStudio._state(); const sum = S.doc.order.filter(id => !(S.doc.cards[id] && S.doc.cards[id].excluded) && BLPresentationEngine.effectiveKey(S.doc, id, x => { const m = S.models.get(x); return { key: S.doc.grouping.levels.map(f => String(m.keys[f] == null ? '' : m.keys[f])).join(BLPresentationEngine.SEP) }; }) === k).reduce((n, id) => n + Number(S.models.get(id).values.collectionQuantity || 0), 0); const el = S.list.pages.flatMap(p => p.elements).find(e => e.type === 'hdr' && e.key === k); return { sum, text: el && el.count && el.count.t }; }, areaKey);
+    assert.ok(qtyHdr.text && qtyHdr.text.includes(new Intl.NumberFormat('tr-TR').format(qtyHdr.sum) + ' adet'), 'başlıkta toplam adet: ' + JSON.stringify(qtyHdr));
+    // Kopyala / kes / yapıştır.
+    // Karşılaştırma: otomatik eklenen akış sayfaları ve kimlik sayacı (seq) yerleşimin yan ürünüdür.
+    const snapDoc = () => page.evaluate(() => { const d = BLPresentationStudio._state().doc; return JSON.stringify({ ...d, pages: d.pages.filter(p => !p.auto), seq: 0 }); });
+    const docAt = await snapDoc();
+    const copies = () => page.evaluate(() => BLPresentationStudio._state().doc.order.filter(id => id.includes('\u001d')).length);
+    const fc = await page.evaluate(() => { const S = BLPresentationStudio._state(); const c = S.res.pages[0].items.find(i => i.kind === 'card' && !i.area && !i.pinned); return c && c.id; });
+    const fcb = await page.$eval(`.psDocCard[data-id="${fc}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + 15, y: r.y + 15 }; });
+    await page.mouse.click(fcb.x, fcb.y); await page.keyboard.press('Control+c'); await page.waitForTimeout(150);
+    assert.ok(await page.$('.psPageWrap [data-pa="paste"]'), 'pano doluyken sayfada Yapıştır');
+    await page.keyboard.press('Control+v'); await page.waitForTimeout(300);
+    assert.equal(await copies(), 1, 'kopya kart eklendi');
+    assert.ok(await page.evaluate(() => { const S = BLPresentationStudio._state(), id = S.doc.order.find(x => x.includes('\u001d')); return S.doc.cards[id].pinned && S.res.index.has(id) && S.list.pages.some(p => p.elements.some(e => e.id === id)); }), 'kopya sayfada, aynı modelin bilgisiyle');
+    await page.keyboard.press('Delete'); await page.waitForTimeout(300);
+    assert.equal(await copies(), 0, 'kopya silinince tamamen kalkar (Sunum dışı listesine düşmez)');
+    await page.click(areaHdrSel); await page.waitForTimeout(150);
+    await page.keyboard.press('Control+c'); await page.waitForTimeout(150); await page.keyboard.press('Control+v'); await page.waitForTimeout(400);
+    const gcopy = await page.evaluate(k => { const S = BLPresentationStudio._state(); return { copies: S.doc.order.filter(id => id.includes('\u001d')).length, newArea: Object.keys(S.doc.areas).some(x => x !== k && x.startsWith(k)), sel: S.areaSel !== k }; }, areaKey);
+    assert.ok(gcopy.copies >= 1 && gcopy.newArea && gcopy.sel, 'grup kopyası yeni alanda: ' + JSON.stringify(gcopy));
+    assert.equal(await clean(), 0);
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+    assert.equal(await snapDoc(), docAt, 'tek Ctrl+Z ile geri');
+    // Kes → başka sayfaya yapıştır: grup oraya taşınır.
+    const pages2 = await page.evaluate(() => BLPresentationStudio._state().doc.pages.map(p => p.id));
+    if (pages2.length > 1) {
+      await page.click(areaHdrSel); await page.waitForTimeout(150);
+      await page.keyboard.press('Control+x'); await page.waitForTimeout(150);
+      await page.click(`.psStudio .psThumb[data-th="${pages2[1]}"]`); await page.waitForTimeout(300);
+      await page.click(`.psPageWrap[data-ps-page="${pages2[1]}"] [data-pa="paste"]`); await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(k => BLPresentationStudio._state().doc.areas[k].page, areaKey), pages2[1], 'kesilen grup yapıştırılan sayfada');
+      assert.equal(await clean(), 0);
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+      await page.click(`.psStudio .psThumb[data-th="${pages2[0]}"]`); await page.waitForTimeout(300);
+    }
+    // Kısa işlem: sonraki sayfaya taşı.
+    await page.click(areaHdrSel); await page.waitForTimeout(200);
+    const fromPage = await page.evaluate(k => BLPresentationStudio._state().doc.areas[k].page, areaKey);
+    await page.click('.psFloat [data-fa-move="next"]'); await page.waitForTimeout(400);
+    const toPage2 = await page.evaluate(k => { const S = BLPresentationStudio._state(); return S.doc.pages.findIndex(p => p.id === S.doc.areas[k].page) - S.doc.pages.findIndex(p => p.id === (window.__fp || '')); }, areaKey);
+    assert.notEqual(await page.evaluate(k => BLPresentationStudio._state().doc.areas[k].page, areaKey), fromPage, 'grup sonraki sayfada');
+    assert.ok(Number.isFinite(toPage2));
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+    await page.click(`.psStudio .psThumb[data-th="${fromPage}"]`); await page.waitForTimeout(300);
+    assert.equal(await snapDoc(), docAt);
+    // Bildirilen hata: alanı olan gruptan ayrılan kartın başlığı sürüklenince özgün grubun alanı yerinde kalır, kart yeni grup alanına alınır.
+    const nPages = await page.evaluate(() => BLPresentationStudio._state().doc.pages.length);
+    await page.click('.psStudio [data-ps="addPage"]'); await page.waitForTimeout(300);
+    const freeP = await page.evaluate(n => BLPresentationStudio._state().doc.pages[n].id, nPages);
+    const sc = await page.evaluate(k => { const S = BLPresentationStudio._state(); const c = S.res.pages.flatMap(p => p.items).find(i => i.kind === 'card' && i.area === k); return c && c.id; }, areaKey);
+    await page.click(`.psStudio .psThumb[data-th="${pages2[0]}"]`); await page.waitForTimeout(300);
+    const scb = await page.$eval(`.psDocCard[data-id="${sc}"]`, el => { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + 15, y: r.y + 15 }; });
+    const fth = await page.$eval(`.psStudio .psThumb[data-th="${freeP}"]`, el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(scb.x, scb.y); await page.mouse.down(); await page.mouse.move(scb.x + 25, scb.y + 25, { steps: 4 }); await page.keyboard.down('Shift'); await page.mouse.move(fth.x, fth.y, { steps: 12 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(300);
+    await page.click(`.psStudio .psThumb[data-th="${freeP}"]`); await page.waitForTimeout(400);
+    const areaA = await page.evaluate(k => JSON.stringify(BLPresentationStudio._state().doc.areas[k]), areaKey);
+    const sph = await page.evaluate(id => { const el = [...document.querySelectorAll('.psDocHdr[data-pins]')].find(e => e.dataset.pins.split('\u001f').includes(id)); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + 8, y: r.y + r.height / 2 }; }, sc);
+    assert.ok(sph, 'ayrılan kartın kendi başlığı');
+    await page.mouse.move(sph.x, sph.y); await page.mouse.down(); await page.mouse.move(sph.x + 10, sph.y + 10, { steps: 3 }); await page.mouse.move(sph.x + 120, sph.y + 90, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(400);
+    const split2 = await page.evaluate(({ k, id }) => { const S = BLPresentationStudio._state(); const nk = S.doc.cards[id].vgroup; return { same: JSON.stringify(S.doc.areas[k]), nk: Boolean(nk && nk !== k && S.doc.areas[nk]), sel: S.areaSel === nk }; }, { k: areaKey, id: sc });
+    assert.equal(split2.same, areaA, 'özgün grubun alanı yerinde');
+    assert.ok(split2.nk && split2.sel, 'ayrılan kart kendi alanında, seçili');
+    assert.equal(await clean(), 0);
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('Control+z'); await page.waitForTimeout(250); }
+    assert.equal(await snapDoc(), docAt, 'geri alınınca belge aynı');
+    await page.click(`.psStudio .psThumb[data-th="${pages2[0]}"]`); await page.waitForTimeout(300);
     // Alanı olmayan gruba tıklama: seçim çerçevesi ve kenar tutamakları açılır; tutamaktan boyutlanınca grup alana alınır.
     const flowKey = await page.evaluate(() => { const S = BLPresentationStudio._state(); const h = S.res.pages[0].items.find(i => i.kind === 'hdr' && !i.area && !i.pinOf); return h && h.key; });
     if (flowKey) {
@@ -367,6 +451,24 @@ function demoImages() {
       assert.equal(await clean(), 0);
       await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
     }
+    // Boşlukları doldur: tek alan ("Boşluğu doldur") ve sayfa ("Yeniden düzenle › Bu sayfada boşlukları doldur").
+    await page.click(areaHdrSel); await page.waitForTimeout(200);
+    const fa0 = await page.evaluate(k => { const S = BLPresentationStudio._state(), a = S.res.pages.flatMap(p => p.items).find(i => i.kind === 'area' && i.key === k && !i.cont); return { w: a.w, h: a.h, page: S.doc.areas[k].page }; }, areaKey);
+    await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = 'hidden'; }));
+    await page.screenshot({ path: path.join(OUT, `group-tools-${THEME}.png`) });
+    await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = ''; }));
+    await page.click('.psFloat [data-fa-area="fill"]'); await page.waitForTimeout(400);
+    const fa1 = await page.evaluate(k => { const S = BLPresentationStudio._state(), a = S.res.pages.flatMap(p => p.items).find(i => i.kind === 'area' && i.key === k && !i.cont); return { w: a.w, h: a.h }; }, areaKey);
+    assert.ok(fa1.w * fa1.h >= fa0.w * fa0.h, 'alan büyüdü ya da zaten doluydu: ' + JSON.stringify({ fa0, fa1 }));
+    assert.equal(await clean(), 0);
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+    await page.click(`.psStudio .psThumb[data-th="${fa0.page}"]`); await page.waitForTimeout(300);
+    await page.click('.psStudio [data-pop="arrange"]'); await page.waitForTimeout(150);
+    await page.click('.psPop [data-rf="fillPage"]'); await page.waitForTimeout(400);
+    assert.equal(await clean(), 0, 'sayfa doldurulunca çakışma yok');
+    assert.ok(await page.evaluate(k => BLPresentationStudio._state().doc.areas[k].h > 0, areaKey), 'alan sayfaya göre boyutlandı');
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+    assert.equal(await snapDoc(), docAt, 'doldurma tek adımda geri alınır');
     // Yeniden adlandırma uygulama içi pencerede (masaüstünde window.prompt yok).
     const rh = await page.$eval('.psPageWrap .psDocHdr', el => { const r = el.getBoundingClientRect(); return { x: r.x + 10, y: r.y + r.height / 2, key: el.dataset.hdr }; });
     await page.mouse.dblclick(rh.x, rh.y); await page.waitForTimeout(250);

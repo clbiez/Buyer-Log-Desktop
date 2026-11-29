@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası · Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
-    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order · Sync: no more Moderator notices when no rule changed"
+    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası; Sunum Stüdyosu: kes/kopyala/yapıştır, boşlukları doldur, grup toplam adedi ve daha sakin düzenleme · Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
+    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order; Presentation Studio: cut/copy/paste, fill the gaps, group totals and calmer editing · Sync: no more Moderator notices when no rule changed"
   },
   "summary": {
-    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir. Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı. Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
-    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header. Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool. The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
+    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir. Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı. Sunum Stüdyosu’nda kartlar ve gruplar kesilip kopyalanıp başka sayfaya ya da gruba yapıştırılır; grup alanları sayfadaki boşluğa göre otomatik yerleşip büyür; grup başlığı toplam adedi gösterir; grup panoları isteğe bağlı görünür. Kart bırakma, kaydırma ve sürükleme davranışındaki hatalar giderildi. Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
+    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header. Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool. In Presentation Studio, cards and groups can be cut or copied and pasted on another page or into a group; group areas arrange and grow into the free space automatically; group titles show the total quantity; group boards are shown only on request. Issues with dropping cards, scrolling and dragging were fixed. The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
   },
   "changes": [
     {
@@ -70,6 +70,35 @@
         "caption": {
           "tr": "Demo yol süresi kurallarıyla Bangladesh için 40 günlük Ex→Retail; aşan ortalamalar vurgulu.",
           "en": "A 40-day Ex→Retail for Bangladesh with demo transit rules; longer averages are highlighted."
+        }
+      }
+    },
+    {
+      "id": "presentation-studio-clipboard-fill-totals",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon · CP · Siparişler",
+        "en": "Collection · CP · Orders"
+      },
+      "title": {
+        "tr": "Sunum Stüdyosu: kes/kopyala/yapıştır, boşlukları doldur, grup toplam adedi",
+        "en": "Presentation Studio: cut/copy/paste, fill the gaps, group totals"
+      },
+      "body": {
+        "tr": "Kartları ve grupları Ctrl+X / Ctrl+C ile kesip kopyalayabilir, hedef sayfaya ya da seçili gruba Ctrl+V ya da sayfanın Yapıştır düğmesiyle ekleyebilirsiniz; kopya kart aynı modelin ikinci kartıdır, silinince tamamen kalkar. Seçili grubun araç çubuğunda grubu önceki/sonraki sayfaya ya da yeni sayfaya taşıyan ve tek alanı boşluğa göre büyüten (Boşluğu doldur) düğmeler var; Yeniden düzenle › Boşlukları doldur sayfadaki grup alanlarını sol üstten yerleştirip satır genişliğine ve alttaki boşluğa göre büyütür, kartlar alana göre ölçeklenir. Grup başlığının sağ üstünde model sayısının yanında grubun toplam adedi yazar (Tasarım’dan kapatılabilir). Grup panoları artık varsayılan olarak renksizdir; “Grup alanlarını göster” ile yalnız düzenleme görünümünde açılır, çıktıda hiç görünmez. Bir kartı başka bir kartın ya da grubun üzerine bırakınca artık yalnız sürüklenen kart taşınır (Shift ile iki grup birleşir); grubundan ayrılan kartın başlığı sürüklenince eski grubun alanı değil yeni grup taşınır. Sayfada metin seçilmez, görseller yüklenirken kaymaz (kaydırırken titreme yok), menü düğmesinden sonra da Ctrl+Z ve diğer kısayollar çalışır.",
+        "en": "Cut or copy cards and groups with Ctrl+X / Ctrl+C and paste them on the target page or into the selected group with Ctrl+V or the page’s Paste button; a copy card is a second card of the same model and is removed completely when deleted. The selected group’s toolbar moves the group to the previous/next page or a new page and grows a single area into the free space (Fill gap); Rearrange › Fill the gaps packs the group areas on the page from the top left and enlarges them to the row width and the space below, with cards scaling to their area. Group titles show the group’s total quantity next to the model count at the top right (can be turned off in Design). Group boards are now uncoloured by default; “Show group areas” turns them on in the editing view only, never in exports. Dropping a card onto another card or group now moves only the dragged card (hold Shift to merge the two groups); dragging the title of a card separated from its group now moves the new group, not the old group’s area. Text on the page is no longer selected, images no longer shift while loading (no jitter when scrolling), and Ctrl+Z and the other shortcuts keep working after using a menu button."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-group-tools.png",
+        "alt": {
+          "tr": "Demo modellerle Sunum Stüdyosu: seçili grup alanı; araç çubuğunda Boşluğu doldur, kes, kopyala, sonraki/yeni sayfaya taşı; başlıkta 4 model · 4.250 adet",
+          "en": "Presentation Studio with demo models: a selected group area; the toolbar shows Fill gap, cut, copy and move to next/new page; the title reads 4 models · 4,250 pcs"
+        },
+        "caption": {
+          "tr": "Seçili grubun kısa işlemleri ve başlıkta grubun toplam adedi (demo veri).",
+          "en": "Quick actions of the selected group and the group total in its title (demo data)."
         }
       }
     },

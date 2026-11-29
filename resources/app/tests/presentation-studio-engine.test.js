@@ -629,3 +629,41 @@ test('LCW AI gruplaması: sınır aşılsa da etkin seviyenin sonucu taslakla ko
   assert.deepEqual(round.grouping.levels, ['fabric', 'ai:a9']);
   assert.ok(round.ai.a9); assert.equal(Object.keys(round.ai).length, E.LIMITS.aiGroupings);
 });
+
+test('boşlukları doldur: tek alan sağa/aşağı boşluğa kadar büyür; engel ve kenar boşluğu aşılmaz', () => {
+  const { doc, groupOf } = setup(40, ['fabric']);
+  doc.pages = [{ id: 'p1', flow: false, auto: false }];
+  let res = E.layout(doc, groupOf);
+  const g = res.g, keys = [...new Set(doc.order.map(id => groupOf(id).key))];
+  const other = doc.order.find(id => groupOf(id).key === keys[1]);
+  doc.cards[other] = { pinned: true, page: 'p1', x: g.w - g.m - g.cellW, y: g.m, w: g.cellW, h: g.cellH };
+  E.setArea(doc, keys[0], { page: 'p1', x: g.m, y: g.m, w: 2 * g.cellW + g.gap, h: 220 });
+  res = E.layout(doc, groupOf);
+  assert.equal(E.fillArea(doc, res, keys[0]), true);
+  res = E.layout(doc, groupOf);
+  assertClean(res);
+  const a = res.pages[0].items.find(i => i.kind === 'area' && i.key === keys[0]);
+  assert.ok(Math.abs(a.x + a.w - (g.w - g.m - g.cellW - g.gap)) < 1, 'sağdaki sabit karta kadar');
+  assert.ok(Math.abs(a.y + a.h - (g.h - g.m)) < 1, 'alt kenar boşluğuna kadar');
+});
+
+test('otomatik yerleştir: sayfadaki alanlar sol üstten sıkışır, satır genişliği ve alt boşluk dolar; kart kaybı yok', () => {
+  const { doc, groupOf } = setup(40, ['fabric']);
+  doc.pages = [{ id: 'p1', flow: false, auto: false }];
+  let res = E.layout(doc, groupOf);
+  const g = res.g, keys = [...new Set(doc.order.map(id => groupOf(id).key))];
+  E.setArea(doc, keys[0], { page: 'p1', x: 300, y: 260, w: 2 * g.cellW + g.gap, h: 200 });
+  E.setArea(doc, keys[1], { page: 'p1', x: 60, y: 300, w: 2 * g.cellW + g.gap, h: 200 });
+  res = E.layout(doc, groupOf);
+  const cards = () => res.pages.flatMap(p => p.items).filter(i => i.kind === 'card').length;
+  const before = cards();
+  assert.equal(E.packPage(doc, res, 'p1'), 2);
+  res = E.layout(doc, groupOf);
+  assertClean(res);
+  const areas = res.pages[0].items.filter(i => i.kind === 'area' && !i.cont).sort((a, b) => a.x - b.x);
+  assert.ok(areas.every(a => Math.abs(a.y - g.m) < 1), 'üst kenara yerleşti');
+  assert.ok(Math.abs(areas[0].x - g.m) < 1, 'sol kenardan başlar');
+  assert.ok(Math.abs(areas[1].x + areas[1].w - (g.w - g.m)) < 1, 'satır sağ kenar boşluğuna kadar dolu');
+  assert.ok(areas.every(a => Math.abs(a.y + a.h - (g.h - g.m)) < 1), 'alt boşluk dolu');
+  assert.equal(cards(), before, 'kart kaybı yok');
+});
