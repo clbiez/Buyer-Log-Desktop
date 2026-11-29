@@ -865,6 +865,9 @@
     if (state.patchedRender || typeof global.renderKol !== 'function') return;
     const base = global.renderKol;
     const wrapped = function (...args) {
+      // Hızlı filtre toplu seçimi sürerken çizim (ve bu sarmalayıcının işi)
+      // iş bitince bir kez yapılır.
+      if (typeof global.quickFilterBatchDefer === 'function' && global.quickFilterBatchDefer(wrapped)) return undefined;
       // Önbellekteki PLM özetleri render'dan ÖNCE satıra yazılır; böylece
       // filtre/sıralama/hücre aynı çizimde doğru değeri görür.
       project();

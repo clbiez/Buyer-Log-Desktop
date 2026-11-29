@@ -2260,8 +2260,28 @@ function deferRenderForTab(tab){
 function flushDeferredRenderForTab(tab){
   if(_deferredTabRenders.has(tab))runDeferredRender(tab);
 }
-function renderCP(){ deferRenderForTab('cp'); }
-function renderOrders(){ deferRenderForTab('orders'); }
+/* Hızlı filtre toplu seçimi (sağ tık: "bu hariç tümü"). kpi-groups.js her
+   çipin KENDİ tıklama işleyicisini çalıştırır; böylece değer eşleme kuralı tek
+   yerde kalır. Toplu iş sürerken modül render'ları ertelenir ve iş bitince her
+   biri bir kez çizilir — 25 çip için 25 tam tablo çizimi yapılmaz. */
+let _quickFilterBatchDepth=0;
+const _quickFilterBatchRenders=new Set();
+function quickFilterBatchDefer(render){
+  if(!_quickFilterBatchDepth)return false;
+  _quickFilterBatchRenders.add(render);return true;
+}
+function runQuickFilterBatch(work){
+  _quickFilterBatchDepth++;
+  try{work();}
+  finally{
+    if(--_quickFilterBatchDepth===0){
+      const renders=[..._quickFilterBatchRenders];_quickFilterBatchRenders.clear();
+      renders.forEach(render=>render());
+    }
+  }
+}
+function renderCP(){ if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderCP))return; deferRenderForTab('cp'); }
+function renderOrders(){ if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderOrders))return; deferRenderForTab('orders'); }
 function renderOverview(){ deferRenderForTab('overview'); }
 /* ---------------------------------------------------------------------------
    UFUK ROZETİ.
@@ -34654,6 +34674,8 @@ function kolDeferHiddenRender(){
   return true;
 }
 function renderKol(){
+  // typeof: testler bu fonksiyonu kaynaktan kesip izole bağlamda çalıştırır.
+  if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderKol)) return;
   if(!document.getElementById('kolTable')) return;
   kolRenderSaveFeedback();
   if(kolWorkspaceCanEdit&&kolBaseline?.ownerId===kolWorkspaceOwnerId){
@@ -37794,7 +37816,7 @@ function kolPlmPendingSave(list){
   return items;
 }
 function kolPlmListLoadOptions(){
-  const fallback={existingMode:'ask',colourMode:'each',language:appLang==='en'?'en':'tr',downloadFile:false,defaults:{status:'',buyer:'',note:''}};
+  const fallback={existingMode:'ask',colourMode:'each',language:appLang==='en'?'en':'tr',downloadFile:false,retailWeeks:kolPlmListRetailWeeks(null),defaults:{status:'',buyer:'',note:''}};
   try{
     const raw=JSON.parse(BLStorage.getItem(KOL_PLM_LIST_OPTIONS_KEY)||'null');
     if(!raw||typeof raw!=='object')return fallback;
@@ -37803,12 +37825,38 @@ function kolPlmListLoadOptions(){
       colourMode:raw.colourMode==='single'?'single':'each',
       language:raw.language==='en'?'en':raw.language==='tr'?'tr':fallback.language,
       downloadFile:raw.downloadFile===true,
+      retailWeeks:kolPlmListRetailWeeks(raw.retailWeeks),
       defaults:{status:norm(raw.defaults&&raw.defaults.status),buyer:norm(raw.defaults&&raw.defaults.buyer),note:norm(raw.defaults&&raw.defaults.note)},
     };
   }catch(_){return fallback;}
 }
 function kolPlmListSaveOptions(options){
-  try{BLStorage.setItem(KOL_PLM_LIST_OPTIONS_KEY,JSON.stringify({existingMode:options.existingMode,colourMode:options.colourMode,language:options.language,downloadFile:Boolean(options.downloadFile),defaults:options.defaults||{}}));}catch(_){}
+  // Ex-Factory / Retail / MB tarihleri listeye özeldir; saklanırsa sonraki liste ya da
+  // bekleyenlerin otomatik yeniden denemesi eski tarihi sessizce yazardı. Retail–MB
+  // hafta farkı ise kullanıcı tercihidir ve hatırlanır.
+  const defaults=options.defaults||{};
+  try{BLStorage.setItem(KOL_PLM_LIST_OPTIONS_KEY,JSON.stringify({existingMode:options.existingMode,colourMode:options.colourMode,language:options.language,downloadFile:Boolean(options.downloadFile),retailWeeks:kolPlmListRetailWeeks(options.retailWeeks),defaults:{status:defaults.status||'',buyer:defaults.buyer||'',note:defaults.note||''}}));}catch(_){}
+}
+/* Buyer yalnız ASAS Buyer kataloğundan (ya da kullanıcının kendi adından)
+   seçilir; serbest metin yazılmaz. Kullanıcının adı ASAS'ta farklı yazımla
+   (büyük/küçük harf, Türkçe karakter) varsa ASAS yazımı kullanılır. */
+function kolPlmListOwnBuyer(){
+  const own=norm(kolNewModelDefaults().buyer);
+  return own?(kolCatalogMatch('buyer',own)||own):'';
+}
+function kolPlmListAllowedBuyer(value){
+  const raw=norm(value);if(!raw)return '';
+  const own=kolPlmListOwnBuyer();
+  if(own&&kolCatalogIdentity(own)===kolCatalogIdentity(raw))return own;
+  return kolCatalogMatch('buyer',raw)||'';
+}
+// Açılışta yalnız seçili değer çizilir; tam ASAS listesi (yüzlerce seçenek
+// sıralama + DOM) kullanıcı alana ilk dokunduğunda doldurulur (full=true).
+function kolPlmListBuyerOptionsHtml(selected,{full=false}={}){
+  const en=appLang==='en',own=kolPlmListOwnBuyer(),current=kolPlmListAllowedBuyer(selected)||own;
+  const values=full?kolUniqueCatalogValues([own,...kolCatalogValues('buyer')]):(current?[current]:[]);
+  const empty=!current?`<option value="" selected>${escapeHtml(full&&!values.length?(en?'— No ASAS buyer list —':'— ASAS buyer listesi yok —'):(en?'— Select from ASAS —':'— ASAS’tan seçin —'))}</option>`:'';
+  return empty+values.map(value=>`<option value="${escapeHtml(value)}"${value===current?' selected':''}>${escapeHtml(value)}</option>`).join('');
 }
 function kolPlmListExistingIds(){
   return new Set(kolRows.map(row=>kolPlmNormalizeId(row&&row.plmId)).filter(Boolean));
@@ -37824,11 +37872,45 @@ function kolPlmListFieldLabel(fieldId){
   const field=kolImportFields().find(item=>item.id===fieldId);
   return field?field.label:fieldId;
 }
+/* Yeni modeller için tarih zinciri: Ex-Factory · Retail Date · MB Date.
+   Retail = MB − X hafta (X kullanıcı seçer; varsayılan iş kuralı RETAIL_TO_MB_DAYS).
+   MB Week/Month, MB Date'ten hücre düzenlemesiyle aynı LCW Merch Calendar
+   kuralıyla türetilir. */
+const KOL_PLM_LIST_RETAIL_WEEKS_MAX=12;
+function kolPlmListRetailWeeks(value){
+  const fallback=Math.round(BLBusinessRules.RETAIL_TO_MB_DAYS/7);
+  if(value===null||value===undefined||value==='')return fallback;
+  const n=Number(value);
+  return Number.isInteger(n)&&n>=0&&n<=KOL_PLM_LIST_RETAIL_WEEKS_MAX?n:fallback;
+}
+function kolPlmListRetailFromMb(mbIso,weeks){return mbIso?kolAddDaysISO(mbIso,-7*kolPlmListRetailWeeks(weeks)):'';}
+function kolPlmListMbFromRetail(retailIso,weeks){return retailIso?kolAddDaysISO(retailIso,7*kolPlmListRetailWeeks(weeks)):'';}
+function kolPlmListDaysBetween(fromIso,toIso){
+  const from=coerceDateLoose(fromIso),to=coerceDateLoose(toIso);if(!from||!to)return null;
+  return Math.round((Date.UTC(to.getFullYear(),to.getMonth(),to.getDate())-Date.UTC(from.getFullYear(),from.getMonth(),from.getDate()))/86400000);
+}
+function kolPlmListMbSchedule(mbIso){
+  const iso=toISODate(mbIso);if(!iso)return null;
+  const schedule=kolScheduleFromInStoreDate(iso);
+  return {inStore:iso,inStoreWeek:schedule&&schedule.inStoreWeek||'',inStoreMonth:schedule&&kolMonthCode(schedule.inStoreMonth)||''};
+}
 function kolPlmListApplyNewRowValues(row,defaults,valuesById){
   const managed=new Set(PLM_MANAGED_FIELDS());
   const values=(valuesById||{})[kolPlmNormalizeId(row&&row.plmId)]||{};
   if(norm(defaults&&defaults.status))row.durum=norm(defaults.status);
-  if(norm(defaults&&defaults.buyer))row.buyer=norm(defaults.buyer);
+  const buyer=kolPlmListAllowedBuyer(defaults&&defaults.buyer);
+  if(buyer)row.buyer=buyer;
+  const exFactory=toISODate(defaults&&defaults.exFactory);
+  if(exFactory)kolImportWriteTyped(row,'exFactory',exFactory);
+  const mb=defaults&&defaults.mb;
+  if(mb&&typeof mb==='object'){
+    if(norm(mb.inStoreWeek))row.inStoreWeek=norm(mb.inStoreWeek);
+    if(kolMonthCode(mb.inStoreMonth))row.inStoreMonth=kolMonthDisplay(mb.inStoreMonth);
+    const inStore=toISODate(mb.inStore);
+    if(inStore)kolImportWriteTyped(row,'inStore',inStore);
+  }
+  const retail=toISODate(defaults&&defaults.retail);
+  if(retail)kolImportWriteTyped(row,'retail',retail);
   if(norm(defaults&&defaults.note))row.not=norm(defaults.note);
   Object.keys(values).forEach(fieldId=>{
     if(fieldId==='plmId'||managed.has(fieldId))return;
@@ -38743,10 +38825,18 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
         <h4>${escapeHtml(en?'Defaults for new models':'Yeni modeller için varsayılanlar')}</h4>
         <div class="plmListOptions">
           <label><span>${escapeHtml(en?'Status':'Durum')}</span><select data-plmlist-def="status">${kolPlmListStatusOptions(options.defaults.status)}</select></label>
-          <label><span>${escapeHtml(L('Buyer'))}</span><input type="text" maxlength="120" data-plmlist-def="buyer" value="${escapeHtml(options.defaults.buyer)}"></label>
+          <label><span>${escapeHtml(L('Buyer'))}</span><select data-plmlist-def="buyer" title="${escapeHtml(en?'Buyer names come from ASAS; your own name is selected by default.':'Buyer adları ASAS’tan gelir; varsayılan olarak kendi adınız seçilidir.')}">${kolPlmListBuyerOptionsHtml('')}</select></label>
+          <div class="plmListWide plmListDates">
+            <label><span data-no-i18n>${escapeHtml(en?'Ex-Factory':'Sevk Tarihi')}</span><input type="date" id="_kolPlmListExFactory" data-plmlist-date="exFactory"></label>
+            <span class="plmListDateGap" data-plmlist-exr data-no-i18n title="${escapeHtml(en?'Days from Ex-Factory to Retail Date':'Sevk Tarihi ile Retail Tarihi arasındaki gün')}"><small>${escapeHtml(en?'Ex→Retail':'Sevk→Retail')}</small><strong>—</strong></span>
+            <label><span data-no-i18n>${escapeHtml(en?'Retail Date':'Retail Tarihi')}</span><input type="date" id="_kolPlmListRetail" data-plmlist-date="retail"></label>
+            <span class="plmListWeekStep" data-no-i18n title="${escapeHtml(en?'Retail Date = MB Date minus this many weeks':'Retail Tarihi = MB Tarihi eksi bu kadar hafta')}"><input type="text" role="spinbutton" inputmode="numeric" autocomplete="off" maxlength="4" data-plmlist-weeks aria-valuemin="0" aria-valuemax="${KOL_PLM_LIST_RETAIL_WEEKS_MAX}" aria-valuenow="${options.retailWeeks}" aria-label="${escapeHtml(en?'Weeks from Retail Date to MB Date':'Retail Tarihi ile MB Tarihi arasındaki hafta')}" value="-${options.retailWeeks}W"><span class="plmListWeekArrows"><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="1" aria-label="${escapeHtml(en?'One more week':'Bir hafta artır')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 5 4 0 8 5Z" fill="currentColor"/></svg></button><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="-1" aria-label="${escapeHtml(en?'One week less':'Bir hafta azalt')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 0 4 5 8 0Z" fill="currentColor"/></svg></button></span></span>
+            <label><span data-no-i18n>${escapeHtml(en?'MB Date':'MB Tarihi')}</span><input type="date" id="_kolPlmListMbDate" data-plmlist-date="mb"></label>
+          </div>
+          <div class="plmListWide plmExistingWarning" data-plmlist-date-warning hidden></div>
           <label class="plmListWide"><span>${escapeHtml(en?'Notes':'Notlar')}</span><input type="text" maxlength="400" data-plmlist-def="note" value="${escapeHtml(options.defaults.note)}" placeholder="${escapeHtml(en?'e.g. SS27 Drop 2 · new quotation':'ör. SS27 Drop 2 · Yeni teklif')}"></label>
         </div>
-        <div class="muted">${escapeHtml(en?'Defaults and file columns are written only to newly created models; existing rows keep their Buyer Log data.':'Varsayılanlar ve dosya sütunları yalnız yeni oluşturulan modellere yazılır; mevcut satırların Buyer Log verisi korunur.')}</div>
+        <div class="muted">${escapeHtml(en?'Defaults and file columns are written to every newly added model; existing rows keep their Buyer Log data. Retail Date = MB Date minus the chosen weeks; MB Week and Month follow the LCW Merch Calendar.':'Varsayılanlar ve dosya sütunları eklenen tüm yeni modellere yazılır; mevcut satırların Buyer Log verisi korunur. Retail Tarihi = MB Tarihi eksi seçilen hafta; MB Hafta ve Ay LCW Merch Calendar’a göre gelir.')}</div>
       </div>
       <div class="verHistFoot"><button type="button" class="tbtn" data-plmlist="cancel">${escapeHtml(en?'Cancel':'Vazgeç')}</button><button type="button" class="tbtn primary" data-plmlist="run" disabled></button></div>
     </div>`;
@@ -38754,6 +38844,58 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     const statsHost=modal.querySelector('[data-plmlist-stats]'),issuesHost=modal.querySelector('[data-plmlist-issues]'),pendingHost=modal.querySelector('[data-plmlist-pending]');
     const runBtn=modal.querySelector('[data-plmlist="run"]'),fileInput=modal.querySelector('[data-plmlist-file]'),extrasHost=modal.querySelector('[data-plmlist-extras]');
     let tab='paste',fileState=null,aiNote='',current={ids:[],invalid:[],duplicates:[],valuesById:{}};
+    let retailWeeks=kolPlmListRetailWeeks(options.retailWeeks),dateInvalid=false;
+    const dateNative=key=>modal.querySelector({exFactory:'#_kolPlmListExFactory',retail:'#_kolPlmListRetail',mb:'#_kolPlmListMbDate'}[key]);
+    const dateValue=key=>toISODate(dateNative(key)?.value)||'';
+    const setDate=(key,iso)=>{const native=dateNative(key);if(!native)return;native.value=iso||'';syncEnhancedDateDisplay(native);};
+    const dateWarningHost=modal.querySelector('[data-plmlist-date-warning]'),exrHost=modal.querySelector('[data-plmlist-exr] strong');
+    const weekStep=modal.querySelector('.plmListWeekStep'),weeksInput=modal.querySelector('[data-plmlist-weeks]');
+    const renderDates=()=>{
+      // Geçersiz yazımda tarih bileşeni olay yaymaz ve eski değeri tutar; görünen
+      // metin esas alınır ki eski tarih sessizce yazılmasın.
+      const invalid=['exFactory','retail','mb'].filter(key=>{const display=dateNative(key)?._dateDisplayInput;return Boolean(display&&(display.classList.contains('dateInvalid')||(norm(display.value)&&parseKeyboardDateToISO(display.value)===null)));});
+      dateInvalid=invalid.length>0;
+      const days=kolPlmListDaysBetween(dateValue('exFactory'),dateValue('retail'));
+      exrHost.textContent=days==null?'—':(en?`${days} days`:`${days} gün`);
+      exrHost.parentElement.classList.toggle('isNegative',days!=null&&days<0);
+      if(document.activeElement!==weeksInput)weeksInput.value=`-${retailWeeks}W`;weeksInput.setAttribute('aria-valuenow',String(retailWeeks));
+      const warnings=[];
+      if(dateInvalid)warnings.push(en?'Enter valid dates (DD.MM.YY).':'Geçerli tarih girin (GG.AA.YY).');
+      if(days!=null&&days<0)warnings.push(en?'Retail Date is before Ex-Factory.':'Retail Tarihi, Sevk Tarihi’nden önce.');
+      dateWarningHost.textContent=warnings.join(' ');dateWarningHost.hidden=!warnings.length;
+    };
+    // Değişmez: Retail = MB − X hafta. MB ya da X değişince Retail, Retail elle
+    // değişince MB yeniden hesaplanır.
+    const onDateChange=key=>{
+      if(key==='mb'&&dateValue('mb'))setDate('retail',kolPlmListRetailFromMb(dateValue('mb'),retailWeeks));
+      else if(key==='mb'&&!norm(dateNative('mb')?._dateDisplayInput?.value))setDate('retail','');
+      if(key==='retail'&&dateValue('retail'))setDate('mb',kolPlmListMbFromRetail(dateValue('retail'),retailWeeks));
+      else if(key==='retail'&&!norm(dateNative('retail')?._dateDisplayInput?.value))setDate('mb','');
+      renderDates();refresh();
+    };
+    const setWeeks=next=>{
+      next=Math.max(0,Math.min(KOL_PLM_LIST_RETAIL_WEEKS_MAX,next));if(next===retailWeeks)return;
+      retailWeeks=next;
+      if(dateValue('mb'))setDate('retail',kolPlmListRetailFromMb(dateValue('mb'),retailWeeks));
+      renderDates();refresh();
+    };
+    const stepWeeks=delta=>{setWeeks(retailWeeks+delta);weeksInput.value=`-${retailWeeks}W`;};
+    // Tarih bileşeni geçersiz yazımda olay yaymaz: odak çıkışı ve Enter sonrası yeniden denetlenir.
+    const recheckDates=event=>{if(event.target.closest?.('.plmListDates'))setTimeout(()=>{if(!settled){renderDates();refresh();}},0);};
+    modal.addEventListener('focusout',recheckDates);
+    modal.addEventListener('keydown',event=>{if(event.key==='Enter')recheckDates(event);},true);
+    weekStep.addEventListener('click',event=>{const button=event.target.closest('[data-plmlist-weeks-step]');if(button)stepWeeks(Number(button.dataset.plmlistWeeksStep));});
+    weeksInput.addEventListener('keydown',event=>{
+      const delta={ArrowUp:1,ArrowDown:-1}[event.key];
+      if(delta){event.preventDefault();stepWeeks(delta);}
+    });
+    // Elle yazım: "-4W", "4", "-4" kabul edilir; geçersiz yazım son değere döner.
+    weeksInput.addEventListener('change',()=>{
+      const m=/^\s*-?\s*(\d{1,2})\s*[wW]?\s*$/.exec(weeksInput.value);
+      const n=m?Number(m[1]):NaN;
+      if(Number.isInteger(n)&&n<=KOL_PLM_LIST_RETAIL_WEEKS_MAX)setWeeks(n);
+      weeksInput.value=`-${retailWeeks}W`;
+    });
     textArea.value=api.uniqueIds(initialIds).join('\n');
     const chosenExtras=()=>fileState?fileState.layout.extras.filter(extra=>modal.querySelector(`[data-plmlist-extra="${extra.index}"]`)?.checked):[];
     const compute=()=>{
@@ -38778,7 +38920,7 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
       if(current.duplicates.length)issues.push(`<div class="muted">${escapeHtml(en?'Repeated IDs are queried once: ':'Tekrarlanan ID’ler bir kez sorgulanır: ')}${escapeHtml(current.duplicates.slice(0,30).join(', '))}${current.duplicates.length>30?' …':''}</div>`);
       if(split.existing.length)issues.push(`<div class="muted">${escapeHtml(en?'Already in the Collection: ':'Koleksiyon’da zaten var: ')}${escapeHtml(split.existing.slice(0,30).join(', '))}${split.existing.length>30?' …':''}</div>`);
       issuesHost.innerHTML=issues.join('');
-      runBtn.disabled=!current.ids.length;
+      runBtn.disabled=!current.ids.length||dateInvalid;
       runBtn.textContent=en?`Find in PLM and add (${current.ids.length})`:`PLM’de bul ve ekle (${current.ids.length})`;
     };
     const setTab=next=>{
@@ -38802,6 +38944,8 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     modal.addEventListener('input',event=>{if(event.target===textArea){aiNote='';refresh();}});
     modal.addEventListener('change',event=>{
       if(event.target.matches('[data-plmlist-extra]'))refresh();
+      const dateKey=event.target.dataset&&event.target.dataset.plmlistDate;
+      if(dateKey)onDateChange(dateKey);
       if(event.target===fileInput){
         const file=fileInput.files&&fileInput.files[0];fileInput.value='';
         if(!file)return;
@@ -38841,7 +38985,8 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
         return;
       }
       if(kind==='run'){
-        if(!current.ids.length)return;
+        renderDates();
+        if(!current.ids.length||dateInvalid){refresh();return;}
         const read=name=>modal.querySelector(`[data-plmlist-opt="${name}"]`);
         const config={
           ids:current.ids.slice(),
@@ -38853,9 +38998,13 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
           colourMode:read('colourMode').value,
           language:read('language').value,
           downloadFile:read('downloadFile').checked,
+          retailWeeks,
           defaults:{
             status:norm(modal.querySelector('[data-plmlist-def="status"]').value),
-            buyer:norm(modal.querySelector('[data-plmlist-def="buyer"]').value),
+            buyer:kolPlmListAllowedBuyer(modal.querySelector('[data-plmlist-def="buyer"]').value),
+            exFactory:dateValue('exFactory'),
+            retail:dateValue('retail'),
+            mb:kolPlmListMbSchedule(dateValue('mb')),
             note:norm(modal.querySelector('[data-plmlist-def="note"]').value),
           },
         };
@@ -38864,9 +39013,20 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
       }
     });
     renderPending();
+    renderDates();
     refresh();
     document.body.appendChild(modal);
     window.BLLayerSystem?.openDialog?.(modal,{trigger,onClose:()=>finish(null),initialFocus:'#_kolPlmListText'});
+    // Tam ASAS Buyer listesi ilk dokunuşta doldurulur; katalog henüz yüklenmediyse
+    // yüklenince yeniden kurulur. Seçim her durumda korunur.
+    const buyerSelect=modal.querySelector('[data-plmlist-def="buyer"]');let buyerListFull=false;
+    const fillBuyerList=()=>{if(settled||!buyerSelect)return;buyerListFull=true;buyerSelect.innerHTML=kolPlmListBuyerOptionsHtml(buyerSelect.value,{full:true});};
+    buyerSelect?.addEventListener('pointerdown',()=>{if(!buyerListFull)fillBuyerList();});
+    buyerSelect?.addEventListener('focus',()=>{if(!buyerListFull)fillBuyerList();});
+    if(!collectionCatalogsReady(state.collectionCatalogs))void Promise.resolve(ensureCollectionCatalogLoaded({deferRender:true})).then(()=>{
+      if(settled||!buyerSelect)return;
+      if(buyerListFull)fillBuyerList();else buyerSelect.innerHTML=kolPlmListBuyerOptionsHtml(buyerSelect.value);
+    }).catch(()=>{});
   });
 }
 function showKolPlmListImportReport(report){
@@ -44583,6 +44743,26 @@ function renderKolMfrModal(ctx){
       </button>`}
     </div>`;
   }).join('') || `<div class="verHistEmpty">${escapeHtml(L('Henüz üretici eklenmedi — sağdan ekleyebilirsin.'))}</div>`;
+  /* Ülke / üretim alanı süzgeci (Send to Pricing ve tüm e-posta hazırlama
+     akışları bu pencereyi kullanır). Değerler üretici kartından gelir
+     (İletişim rehberi; Üreticiler → Yenile ile siparişlerden yazılır). Bir
+     süzgeç seçiliyken kartı ya da değeri olmayan üretici gizlenir; arama gibi
+     süzgeç de mevcut seçimi KALDIRMAZ, seçilenler sağ bölümde görünür. */
+  const mfrClassification = name => {
+    try{return window.BLEmailDirectory?.classificationFor?.(name)||{country:'',areas:[]};}catch(_){return {country:'',areas:[]};}
+  };
+  const mfrMatchesFilters = (m,country,area) => {
+    if(!country&&!area) return true;
+    const info=mfrClassification(m?.name);
+    return (!country||info.country===country)&&(!area||info.areas.includes(area));
+  };
+  const mfrFilterOptionsHtml = (kind,selected) => {
+    const values=new Set();
+    kolManufacturers.forEach(m=>{const info=mfrClassification(m?.name);(kind==='country'?[info.country]:info.areas).forEach(value=>{if(value)values.add(value);});});
+    if(selected)values.add(selected);
+    const all=kind==='country'?(appLang==='en'?'All countries':'Tüm ülkeler'):(appLang==='en'?'All production areas':'Tüm üretim alanları');
+    return `<option value="">${escapeHtml(all)}</option>${[...values].sort((a,b)=>a.localeCompare(b,'tr')).map(value=>`<option value="${escapeHtml(value)}"${value===selected?' selected':''}>${escapeHtml(value)}</option>`).join('')}`;
+  };
   // Sağ bölüm: seçili üreticilerin e-posta adresleri + yeni üretici ekleme
   const directoryRecipients = name => {
     try{return window.BLEmailDirectory?.recipientsFor(name)||[];}catch(_){return [];}
@@ -44612,6 +44792,7 @@ function renderKolMfrModal(ctx){
     <div class="verHistTools prepareEmailTools">
       <div class="prepareEmailToolGroup"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Recipients':'Alıcılar')}</span><input type="search" id="kolMfrSearch" placeholder="${escapeHtml(appLang==='en'?'Search manufacturer or e-mail…':'Üretici veya e-posta ara…')}" autocomplete="off"><span class="verHistCount" id="kolMfrCount"></span></div>
       ${pricingTaskV2?'':`<div class="prepareEmailToolGroup prepareTopicTitle"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Subject':'Başlık')}</span><span class="prepareEmailActiveTopic" id="kolActiveTopicName">${escapeHtml(selectedTopic.name)}</span></div>`}
+      <div class="prepareEmailToolGroup prepareEmailFilterGroup"><span class="prepareEmailToolLabel">${escapeHtml(appLang==='en'?'Filter':'Süz')}</span><select id="kolMfrCountry" class="prepareEmailFilter" aria-label="${escapeHtml(appLang==='en'?'Country':'Ülke')}">${mfrFilterOptionsHtml('country','')}</select><select id="kolMfrArea" class="prepareEmailFilter" aria-label="${escapeHtml(appLang==='en'?'Production area':'Üretim alanı')}">${mfrFilterOptionsHtml('area','')}</select></div>
     </div>
     ${pricingTaskV2?`<div class="verHistBody prepareEmailBody sendPricingTwoPanel"><div class="verHistNav sendPricingRecipientPanel" id="kolMfrList">${listHtml()}</div><div class="sendPricingRequestPanel"><div class="sendPricingTemplateHost" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div></div>`:`<div class="verHistBody prepareEmailBody"><div class="verHistNav" id="kolMfrList">${listHtml()}</div><div class="verHistNav mailTopicNav" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div>`}
     <div class="verHistFoot">
@@ -44622,7 +44803,14 @@ function renderKolMfrModal(ctx){
     </div>
   </div>`;
   document.body.appendChild(modal);
-  modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();if(typeof refreshAll==='function')refreshAll();};
+  // Süzgeç seçenekleri yalnız rehber (yeniden) yüklenince kurulur; her tuş
+  // vuruşunda yeniden kurulmaz. Seçili değer korunur.
+  const syncMfrFilterOptions=()=>{
+    const countrySelect=modal.querySelector('#kolMfrCountry'), areaSelect=modal.querySelector('#kolMfrArea');
+    if(countrySelect) countrySelect.innerHTML=mfrFilterOptionsHtml('country',countrySelect.value||'');
+    if(areaSelect) areaSelect.innerHTML=mfrFilterOptionsHtml('area',areaSelect.value||'');
+  };
+  modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();syncMfrFilterOptions();if(typeof refreshAll==='function')refreshAll();};
   modal.addEventListener('click',event=>{const manage=event.target.closest('[data-manage-email-groups]');if(manage){event.preventDefault();window.BLEmailGroups?.open?.();}});
   // Üretici adı değiştiğinde o ada bağlı Koleksiyon fiyatlarını ve onaylı
   // üretici referanslarını yeni anahtara taşır; mevcut fiyat verisi kaybolmaz.
@@ -44672,13 +44860,14 @@ function renderKolMfrModal(ctx){
   // Listeyi ve sağ bölümü birlikte tazeler (arama filtresi korunur).
   const refreshAll = ()=>{
     const q = (document.getElementById('kolMfrSearch')?.value||'').trim().toLocaleLowerCase('tr-TR');
+    const country=document.getElementById('kolMfrCountry')?.value||'', area=document.getElementById('kolMfrArea')?.value||'';
     const host = document.getElementById('kolMfrList');
     if(host){
       host.innerHTML = listHtml();
-      if(q) [...host.querySelectorAll('.mfrNavItem')].forEach(el=>{
+      if(q||country||area) [...host.querySelectorAll('.mfrNavItem')].forEach(el=>{
         const i = Number(el.dataset.mfrItem), m = kolManufacturers[i];
         const hay = `${m?.name||''} ${m?.email||''}`.toLocaleLowerCase('tr-TR');
-        if(!hay.includes(q)) el.style.display='none';
+        if((q&&!hay.includes(q))||!mfrMatchesFilters(m,country,area)) el.style.display='none';
       });
     }
     const topicHost=document.getElementById('kolTopicList');
@@ -44743,6 +44932,7 @@ function renderKolMfrModal(ctx){
   const mfrSearch=modal.querySelector('#kolMfrSearch');
   mfrSearch.addEventListener('focus',()=>{ if(editingMfrIndex>=0) commitInlineMfrEdit(editingMfrIndex); });
   mfrSearch.addEventListener('input', refreshAll);
+  modal.querySelectorAll('#kolMfrCountry,#kolMfrArea').forEach(select=>select.addEventListener('change', refreshAll));
   // Kalemle açılan yerinde editör: Ctrl/Cmd+Enter kaydeder, Esc vazgeçer.
   function bindInlineEditor(){
     if(editingMfrIndex<0) return;

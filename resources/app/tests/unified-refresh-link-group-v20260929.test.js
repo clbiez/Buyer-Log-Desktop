@@ -203,7 +203,8 @@ test('istemci: yenileme sonrası açık olmayan sayfalar çizilmeden arka planda
   assert.match(prewarm, /token!==refreshPrewarmToken\|\|isRefreshRunning\(\)/);
   assert.match(APP, /refreshPrewarmToken\+\+;/);
   // Görünmeyen CP/Siparişler çizilmez: renderCP/renderOrders ertelenmiş çizimdir.
-  assert.match(APP, /function renderCP\(\)\{ deferRenderForTab\('cp'\); \}/);
+  // Hızlı filtre toplu seçim kapısı (yalnız toplu iş sırasında erteler) dışında doğrudan ertelenmiş çizim.
+  assert.match(APP, /function renderCP\(\)\{ (?:if\(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer\(renderCP\)\)return; )?deferRenderForTab\('cp'\); \}/);
   // Backlog ön yanıtı aynı sorgu için tüketilene/kaynak değişene kadar korunur.
   const current = APP.slice(APP.indexOf('function fetchCurrentBacklog(){'), APP.indexOf('function fetchCurrentBacklog(){') + 600);
   assert.match(current, /ready&&ready\.key===key/);
