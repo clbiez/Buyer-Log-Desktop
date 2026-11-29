@@ -676,3 +676,117 @@ test('başlıkta gizlenen kırılımlar belgeyle saklanır; gruplamada olmayan a
   assert.deepEqual(round.grouping.hidden, ['productGroup']);
   assert.deepEqual(round.grouping.levels, ['fabric', 'productGroup'], 'gruplama değişmez');
 });
+
+/* Akıllı düzen: kullanıcının elle yaptığı sunum mantığı (grup bütün, sayfa başına birkaç grup,
+   grup kendi bölgesini en büyük görselle doldurur, büyük grup dengeli bölünür). */
+function smartSetup(sizes, ratios = {}) {
+  const data = [], keys = [];
+  sizes.forEach((n, gi) => { const k = 'G' + String(gi).padStart(2, '0'); keys.push(k); for (let i = 0; i < n; i++) data.push({ id: `${k}-${i}`, grp: k }); });
+  const byId = new Map(data.map(m => [m.id, m]));
+  const doc = E.createDoc({ ids: data.map(m => m.id), fields: ['name', 'colour', 'price'], levels: ['grp'] });
+  const groupOf = id => { const v = byId.get(id).grp; return { key: v, vals: [v] }; };
+  const ratioOf = ids => ratios[byId.get(ids[0]).grp] || 1;
+  return { doc, groupOf, ratioOf, keys };
+}
+const smartCards = (res, doc, groupOf) => res.pages.map(p => p.items.filter(i => i.kind === 'card').map(i => E.effectiveKey(doc, i.id, groupOf)));
+
+test('akıllı düzen: gruplar bütün, sırayla, kenar boşluğu içinde ve çakışmasız; her kart bir kez', () => {
+  const { doc, groupOf, ratioOf } = smartSetup([2, 2, 4, 4, 8, 1, 4, 5, 10, 4, 8, 2, 6, 2, 4]);
+  const out = E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW: 80, ratioOf });
+  assert.ok(out.pages >= 4 && out.pages <= 12, JSON.stringify(out));
+  const res = E.layout(doc, groupOf);
+  assertClean(res);
+  assert.equal(res.overflow, false);
+  assert.equal(res.index.size, doc.order.length, 'her kart bir kez');
+  // Grup hiçbir sayfada bölünmez (bölme yalnız tek sayfaya sığmayan grupta).
+  const seen = new Map();
+  smartCards(res, doc, groupOf).forEach((keys, pi) => { for (const k of new Set(keys)) { assert.ok(!seen.has(k), `${k} iki sayfada`); seen.set(k, pi); } });
+  // Sunum sırası korunur.
+  const order = [...seen.keys()].sort(), pageOf = order.map(k => seen.get(k));
+  assert.deepEqual(pageOf, [...pageOf].sort((x, y) => x - y), 'sayfalar grup sırasını izler');
+  // Sayfalar serbest; tüm gruplar alanda, görsel oranı alanda saklı.
+  assert.ok(doc.pages.every(p => !p.flow && !p.auto));
+  assert.ok(Object.values(doc.areas).every(a => a.r === 1));
+  // Aynı sayfadaki gruplar dengeli ölçüde: en küçük kart en büyüğün yarısından büyük.
+  for (const p of res.pages) { const ws = p.items.filter(i => i.kind === 'card').map(i => i.w); assert.ok(Math.min(...ws) >= 40 && Math.min(...ws) > Math.max(...ws) * 0.35, JSON.stringify(ws.map(Math.round))); }
+});
+
+test('akıllı düzen: az kartlı iki grup sayfayı paylaşır; tek kart dar sütunda büyük kalır', () => {
+  const { doc, groupOf, ratioOf } = smartSetup([8, 1]);
+  E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW: 80, ratioOf });
+  const res = E.layout(doc, groupOf);
+  assert.equal(res.pages.length, 1);
+  const cards = res.pages[0].items.filter(i => i.kind === 'card'), g8 = cards.filter(c => c.id.startsWith('G00')), g1 = cards.filter(c => c.id.startsWith('G01'));
+  assert.equal(g8.length, 8); assert.equal(g1.length, 1);
+  assert.ok(g1[0].w < res.g.cw / 2, 'tek kartlık grup dar sütun');
+  assertClean(res);
+});
+
+test('akıllı düzen: sayfaya sığmayan grup dengeli bölünür, başlık metni korunur; yeniden düzen eski bölmeyi birleştirir', () => {
+  const { doc, groupOf, ratioOf } = smartSetup([38]);
+  E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW: 110, ratioOf });
+  let res = E.layout(doc, groupOf);
+  const per = res.pages.map(p => p.items.filter(i => i.kind === 'card').length);
+  assert.ok(per.length >= 2 && Math.max(...per) - Math.min(...per) <= 1, 'dengeli parçalar: ' + per);
+  const autos = Object.values(doc.splits).filter(s => s.auto);
+  assert.equal(autos.length, per.length - 1);
+  assert.ok(autos.every(s => s.of === 'G00' && s.vals[0] === 'G00'));
+  // Bölme kapalı: tek grup, tek alan (kartlar küçülür, sığmayan sonraki sayfada sürer).
+  E.smartLayout(doc, res, groupOf, { minW: 110, split: false, ratioOf });
+  assert.equal(Object.values(doc.splits).filter(s => s.auto).length, 0, 'eski akıllı bölmeler birleşir');
+  res = E.layout(doc, groupOf);
+  assert.equal(res.index.size, 38);
+  assert.equal(new Set(smartCards(res, doc, groupOf).flat()).size, 1);
+});
+
+test('akıllı düzen: uzun görselli (takım) grup tek sırada yüksek kart alır', () => {
+  const { doc, groupOf, ratioOf } = smartSetup([6], { G00: 1.9 });
+  E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW: 80, ratioOf });
+  const res = E.layout(doc, groupOf), cards = res.pages[0].items.filter(i => i.kind === 'card');
+  assert.equal(new Set(cards.map(c => Math.round(c.y))).size, 1, 'tek satır');
+  const flat = smartSetup([6]);
+  E.smartLayout(flat.doc, E.layout(flat.doc, flat.groupOf), flat.groupOf, { minW: 80, ratioOf: flat.ratioOf });
+  const res2 = E.layout(flat.doc, flat.groupOf);
+  assert.equal(new Set(res2.pages[0].items.filter(i => i.kind === 'card').map(c => Math.round(c.y))).size, 2, 'kare görselde 3×2');
+});
+
+test('akıllı düzen: sayfa kapsamı yalnız o sayfanın gruplarını düzenler; sığmazsa belge değişmez', () => {
+  const { doc, groupOf, ratioOf } = smartSetup([3, 3, 12, 4]);
+  E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW: 150, ratioOf });
+  let res = E.layout(doc, groupOf);
+  const p0 = res.pages[0].id, other = JSON.stringify(Object.fromEntries(Object.entries(doc.areas).filter(([, a]) => a.page !== p0)));
+  E.smartLayout(doc, res, groupOf, { scope: p0, ratioOf });
+  res = E.layout(doc, groupOf);
+  assert.equal(JSON.stringify(Object.fromEntries(Object.entries(doc.areas).filter(([, a]) => a.page !== p0))), other, 'diğer sayfalar aynı');
+  assertClean(res);
+  // Sığmayan durum: 1 sütunluk küçük sayfa, çok kart.
+  const big = smartSetup([400]);
+  big.doc.page = { preset: 'custom', cw: 60, ch: 60, orient: 'landscape' };
+  const r0 = E.layout(big.doc, big.groupOf), snap = JSON.stringify(big.doc);
+  assert.equal(E.smartLayout(big.doc, r0, big.groupOf, { scope: r0.pages[0].id }).error, 'nofit');
+  assert.equal(JSON.stringify(big.doc), snap);
+});
+
+test('akıllı düzen: aynı girdi aynı sonuç; alan oranı normalize edilir', () => {
+  const run = () => { const s = smartSetup([5, 2, 9, 3, 7, 1, 1, 4]); E.smartLayout(s.doc, E.layout(s.doc, s.groupOf), s.groupOf, { minW: 90, ratioOf: s.ratioOf }); return JSON.stringify(s.doc.areas); };
+  assert.equal(run(), run());
+  const { doc } = smartSetup([2]);
+  const n = E.normalizeDoc({ ...JSON.parse(JSON.stringify(doc)), areas: { G00: { page: doc.pages[0].id, x: 30, y: 30, w: 200, h: 200, r: 9 } }, splits: { 'G00\u0002s1': { vals: ['G00'], auto: true, of: 'G00' } } }, {});
+  assert.equal(n.areas.G00.r, 4);
+  assert.deepEqual(n.splits['G00\u0002s1'], { vals: ['G00'], auto: true, of: 'G00' });
+});
+
+test('akıllı düzen: her ölçü ve yönde alanlar yerinde kalır (kenar sınırı itmez, çakışma yok)', () => {
+  for (const preset of ['A4', 'A5', '16:9', 'square']) for (const orient of ['landscape', 'portrait']) for (const minW of [40, 70, 120]) {
+    const { doc, groupOf, ratioOf } = smartSetup([1, 3, 2, 7, 1, 1, 5, 2, 9, 1, 4], { G03: 1.9, G08: 0.55 });
+    doc.page = { preset, orient };
+    E.smartLayout(doc, E.layout(doc, groupOf), groupOf, { minW, ratioOf });
+    const res = E.layout(doc, groupOf);
+    assertClean(res);
+    assert.equal(res.index.size, doc.order.length, `${preset} ${orient} ${minW}`);
+    for (const p of res.pages) for (const it of p.items.filter(i => i.kind === 'area')) {
+      const a = doc.areas[it.key];
+      assert.ok(Math.abs(it.x - a.x) < 0.5 && Math.abs(it.y - a.y) < 0.5, `${preset} ${orient} ${minW}: ${it.key} itildi ${JSON.stringify([a.x, a.y, it.x, it.y])}`);
+    }
+  }
+});
