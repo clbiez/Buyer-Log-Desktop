@@ -180,7 +180,7 @@
   /* Metin planı yalnız alanlar, yazı, kart genişliği veya başlık adları değişince yeniden ölçülür. */
   function textPlan() {
     const st = S.doc.style, cellW = E().geometry(S.doc, null).cellW;
-    const vkey = [st.fields.join(','), st.labels, st.chips, st.fabricCode, st.classCode, S.doc.grouping.levels.join(','), S.doc.order.length, isEn(), aiSig()].join('|');
+    const vkey = [st.fields.join(','), st.labels, st.chips, st.fabricCode, st.classCode, S.doc.grouping.levels.join(','), (S.doc.grouping.hidden || []).join(','), S.doc.order.length, isEn(), aiSig()].join('|');
     const key = [vkey, st.fs, st.hfs, st.font, cellW.toFixed(2), JSON.stringify(S.doc.labels)].join('|');
     if (S.plan) S.plan.approx = Boolean(S.slider);
     if (S.plan && S.planKey === key) return S.plan;
@@ -233,10 +233,12 @@
         const custom = S.doc.labels[it.key];
         // Sağ üstte model sayısı ve grubun toplam adedi (Tasarım › Grup başlığında toplam adet).
         const qty = S.doc.style.qty !== false && S.qty ? S.qty.get(it.key) : null;
-        const out = { main: custom || it.vals[0] || '—', rest: custom ? '' : it.vals.slice(1).filter(Boolean).join(' · '), count: `${it.count} ${it.count === 1 ? L('model', 'model') : L('model', 'models')}${qty != null ? ` · ${fmt().num.format(qty)} ${L('adet', 'pcs')}` : ''}${it.cont ? L(' · devam', ' · cont.') : ''}` };
+        // Başlıkta gizlenen kırılımlar (çipteki "Başlıkta göster" tiki) metne girmez; gruplama değişmez.
+        const lv = S.doc.grouping.levels, hid = new Set(S.doc.grouping.hidden || []), shown = lv.map((f, j) => j).filter(j => !hid.has(lv[j]));
+        const out = { main: custom || (shown.length ? it.vals[shown[0]] || '—' : ''), rest: custom ? '' : shown.slice(1).map(j => it.vals[j]).filter(Boolean).join(' · '), count: `${it.count} ${it.count === 1 ? L('model', 'model') : L('model', 'models')}${qty != null ? ` · ${fmt().num.format(qty)} ${L('adet', 'pcs')}` : ''}${it.cont ? L(' · devam', ' · cont.') : ''}` };
         // Başlıkta her gruplama seviyesi ayrı satırda; Kumaş/Artwork seviyesi çip (takım parçaları A/B/C ayrı satır).
-        const lv = S.doc.grouping.levels, rep = !custom && S.doc.style.chips && lv.some(chipField) ? groupRow(it.key) : null;
-        out.parts = custom ? [{ text: custom }] : lv.map((f, j) => { const chips = rep && chipField(f) ? chipModel(rep, f) : null; return chips ? { chips } : { text: it.vals[j] || '' }; }).filter(p => p.chips || p.text);
+        const rep = !custom && S.doc.style.chips && shown.some(j => chipField(lv[j])) ? groupRow(it.key) : null;
+        out.parts = custom ? [{ text: custom }] : shown.map(j => { const f = lv[j], chips = rep && chipField(f) ? chipModel(rep, f) : null; return chips ? { chips } : { text: it.vals[j] || '' }; }).filter(p => p.chips || p.text);
         if (!out.parts.length) out.parts = [{ text: out.main }];
         return out;
       },
@@ -657,7 +659,7 @@
   function renderBar() {
     const $ = S.$, d = S.doc, lv = d.grouping.levels, size = E().pageSize(d.page);
     if (doc_.activeElement !== $('[data-ps="title"]')) $('[data-ps="title"]').value = d.title;
-    setHtml($('[data-ps="chips"]'), lv.map((f, i) => `<span class="psChip" draggable="true" data-lv="${i}" title="${esc(L('Sürükleyerek seviye sırasını değiştirin', 'Drag to reorder levels'))}"><b class="psChipNo">${i + 1}</b>${aiId(f) ? `<button type="button" class="psChipAi" data-ai-open="${esc(aiId(f))}" title="${esc(L('LCW AI gruplamasını görüntüle, eksikleri inceletin ya da yeniden gruplayın', 'View the LCW AI grouping, review missing models or group again'))}">${esc(S.meta.label(f))}</button>` : esc(S.meta.label(f))}<button type="button" class="psChipX" data-rmlv="${i}" aria-label="${esc(L(`${S.meta.label(f)} seviyesini kaldır`, `Remove ${S.meta.label(f)} level`))}">${sprite('x')}</button></span>`).join('')
+    setHtml($('[data-ps="chips"]'), lv.map((f, i) => `<span class="psChip" draggable="true" data-lv="${i}" title="${esc(L('Sürükleyerek seviye sırasını değiştirin', 'Drag to reorder levels'))}"><b class="psChipNo">${i + 1}</b><label class="psChipHdr" title="${esc(L('Bu kırılımı grup başlığında göster (gruplama değişmez)', 'Show this level in group titles (grouping is unchanged)'))}"><input type="checkbox" data-ps="lvhdr" data-f="${esc(f)}"${(d.grouping.hidden || []).includes(f) ? '' : ' checked'} aria-label="${esc(L(`${S.meta.label(f)}: grup başlığında göster`, `${S.meta.label(f)}: show in group titles`))}"></label>${aiId(f) ? `<button type="button" class="psChipAi" data-ai-open="${esc(aiId(f))}" title="${esc(L('LCW AI gruplamasını görüntüle, eksikleri inceletin ya da yeniden gruplayın', 'View the LCW AI grouping, review missing models or group again'))}">${esc(S.meta.label(f))}</button>` : esc(S.meta.label(f))}<button type="button" class="psChipX" data-rmlv="${i}" aria-label="${esc(L(`${S.meta.label(f)} seviyesini kaldır`, `Remove ${S.meta.label(f)} level`))}">${sprite('x')}</button></span>`).join('')
       + (lv.length < E().LIMITS.levels ? `<button type="button" class="tbtn" data-pop="level">${sprite('plus')}<span>${esc(lv.length ? L('Seviye', 'Level') : L('Grup ekle', 'Add group'))}</span></button>` : ''));
     $('[data-ps="brk"]').checked = d.grouping.breakTop; $('[data-ps="brkWrap"]').hidden = !lv.length;
     $('[data-ps="paper"]').value = d.page.preset;
@@ -1653,7 +1655,7 @@
   /* ---------------- Olay bağlama ---------------- */
   function setLevels(levels) {
     const had = Object.values(S.doc.cards).some(c => c.vgroup != null);
-    commit(() => { S.doc.grouping.levels = levels; for (const c of Object.values(S.doc.cards)) delete c.vgroup; S.doc.labels = {}; });
+    commit(() => { S.doc.grouping.levels = levels; S.doc.grouping.hidden = (S.doc.grouping.hidden || []).filter(f => levels.includes(f)); for (const c of Object.values(S.doc.cards)) delete c.vgroup; S.doc.labels = {}; });
     if (had) toast(L('Gruplama değişti: görsel grup taşımaları sıfırlandı, sabit kartlar korundu.', 'Grouping changed: visual group moves were reset, pinned cards were kept.'));
   }
   function applyTemplate(t) {
@@ -1757,6 +1759,7 @@
       if (ps === 'labels') return commit(() => { S.doc.style.labels = t.checked; });
       if (ps === 'font') return commit(() => { S.doc.style.font = t.value; });
       if (ps === 'keepGroups') return commit(() => { S.doc.style.keepGroups = t.checked; });
+      if (ps === 'lvhdr') return commit(() => { const f = t.dataset.f, h = new Set(S.doc.grouping.hidden || []); if (t.checked) h.delete(f); else h.add(f); S.doc.grouping.hidden = S.doc.grouping.levels.filter(x => h.has(x)); });
       if (ps === 'fabricCode') return commit(() => { S.doc.style.fabricCode = t.checked; });
       if (ps === 'classCode') return commit(() => { S.doc.style.classCode = t.checked; });
       if (ps === 'showAreas') { S.view.areas = t.checked; writeJson(KEY.view, S.view); renderBar(); return; }

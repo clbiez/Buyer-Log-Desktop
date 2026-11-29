@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama · Büyük veride güvenli yenileme",
-    "en": "License contract search in the FOB calculator · Reliable refresh on large data"
+    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama · Büyük veride güvenli yenileme · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar",
+    "en": "License contract search in the FOB calculator · Reliable refresh on large data · Choose which levels appear in Presentation Studio group titles"
   },
   "summary": {
-    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz. Koleksiyon seçim çubuğundaki × tüm seçimleri temizler. Büyük veride yenileme artık COMPUTE_SOURCE_TOO_LARGE hatasıyla düşmüyor.",
-    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools. The × on the Collection selection bar clears all selections. Refresh on large data no longer fails with COMPUTE_SOURCE_TOO_LARGE."
+    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz. Koleksiyon seçim çubuğundaki × tüm seçimleri temizler. Büyük veride yenileme artık COMPUTE_SOURCE_TOO_LARGE hatasıyla düşmüyor. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz.",
+    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools. The × on the Collection selection bar clears all selections. Refresh on large data no longer fails with COMPUTE_SOURCE_TOO_LARGE. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles."
   },
   "changes": [
     {
@@ -26,7 +26,9 @@
         "tr": "Sözleşme listesini açıp lisans adı, lisansör, kategori, sezon, tarih veya royalty oranına göre arayın. Sonuçlardan fareyle veya klavyeyle sözleşme seçin.",
         "en": "Open the contract list and search by license name, licensor, category, season, date, or royalty rate. Select a contract from the results with the mouse or keyboard."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
     },
     {
       "id": "collection-selection-bar-clear",
@@ -43,7 +45,9 @@
         "tr": "Koleksiyonda model seçince açılan çubuğun sağındaki × artık yalnız çubuğu gizlemiyor; tüm model seçimlerini kaldırıyor. Yanlışlıkla temizlerseniz bildirimdeki Geri al ile seçimi geri getirebilirsiniz.",
         "en": "In Collection, the × at the right of the selection bar no longer just hides the bar; it removes all model selections. If you clear them by mistake, use Undo in the notification to restore them."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
     },
     {
       "id": "refresh-large-data-compute-budget",
@@ -60,7 +64,9 @@
         "tr": "Yenilenen veri yerel hesaplama kopyası için ayrılan disk bütçesine sığmadığında yenileme “COMPUTE_SOURCE_TOO_LARGE” ile başarısız oluyordu. Yenileme artık tamamlanıyor ve ekranlar aynı sonuçları gösteriyor; bu durumda hesaplamalar biraz daha yavaş olabilir. Bu hata yine görünürse ağ veya eşleme sorunu olarak değil, Buyer Log kapasite hatası olarak açıklanır.",
         "en": "When refreshed data did not fit in the disk budget reserved for the local compute copy, refresh failed with “COMPUTE_SOURCE_TOO_LARGE”. Refresh now completes and screens show the same results; calculations may be slightly slower in this case. If this error still appears, it is explained as a Buyer Log capacity error rather than a network or mapping problem."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
     },
     {
       "id": "header-filter-panels-uniform",
@@ -77,7 +83,28 @@
         "tr": "FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT ve Ex→Retail filtrelerinde değer seçimi artık paneli kapatmıyor; seçimi Uygula, Geçerli Seçime Ekle veya Filtreyi Kaldır ile tamamlayın. Tarih sütunlarındaki Revizyon seçimi de Uygula ile birlikte uygulanır. Satırlar yüklenirken açılan filtre, yükleme bitince değerleriyle kendiliğinden açılır.",
         "en": "In the FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT and Ex→Retail filters, selecting a value no longer closes the panel; finish with Apply, Add to Current or Remove Filter. The Revision choice in date columns is also applied with Apply. A filter opened while rows are loading now opens with its values once loading finishes."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-header-levels",
+      "type": "feature",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Grup başlığında gösterilecek kırılımları seçin",
+        "en": "Choose which levels appear in group titles"
+      },
+      "body": {
+        "tr": "Gruplama çubuğundaki her kırılımın yanında bir tik var. Tiki kaldırdığınız kırılım grup başlıklarında yazılmaz; gruplar, sıralama ve yerleşim aynı kalır. Tercih taslakla birlikte kaydedilir, tiki geri koyunca başlık geri gelir.",
+        "en": "Each level in the grouping bar has a checkbox. A level you uncheck is not written in group titles; groups, order and layout stay the same. The choice is saved with the draft, and checking it again brings the title back."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
