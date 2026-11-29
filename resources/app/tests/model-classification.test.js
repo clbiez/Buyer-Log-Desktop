@@ -281,7 +281,7 @@ test('veri gelince tablo yeniden çizilmez, yalnız içeriği değişen sınıf 
   assert.equal(a.box.innerHTML, core.cardsHtml(records.models['2100106'], 'tr'));
   assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="[1-5]">CRW-3TB260-F<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
   assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="3">3 İplik Şardonlu 260 gsm<\/span><span class="blCellTag" data-tone="3">65% CO 35% PES<\/span><span class="blCellTag" data-tone="4">Ön<\/span>/);
-  assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr`);
+  assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr:`, 'sürüm: sınıf + dil + elle düzeltme zamanı');
   assert.match(a.tds[0].title, /Bisiklet yaka/);
   // Sürüm aynıysa ikinci tazelemede kutuya dokunulmaz.
   a.box.innerHTML = 'değişmedi';
@@ -534,4 +534,53 @@ test('detay: kontrast astar gibi renk/kumaş farkı, süsleme ve yıkama efektle
   const text = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'lcwai', 'lcwai-prompt.js'), 'utf8');
   assert.match(text, /Write only details whose shape is clearly visible on the sketch/);
   assert.match(text, /Yalnız çizimde biçimi açıkça görünen detayları yaz/);
+});
+
+test('elle düzeltme: yalnız sözlükteki değerler; düzeltme ayrı dosyada, AI yeniden sınıflasa da kalır; AI sonucuna dönülebilir', () => {
+  assert.deepEqual(core.sanitizeManual({ family: 'set', values: { neckline: 'mandarin', details: ['kangaroo_pocket', 'lining_contrast'], fabricType: 'RIB' } }), { values: { details: ['kangaroo_pocket'] } });
+  assert.equal(core.sanitizeManual({ values: { neckline: 'bogus' } }), null);
+  const s = tempStore();
+  assert.throws(() => s.setManual('P1', { values: { neckline: 'stand' } }, 'Ali', () => null), err => err.code === 'MODEL_CLASS_NOT_FOUND');
+  store.acceptAnswer(s, { items: items.slice(0, 1), sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [line('M1', 'kangaroo_pocket') + '|prt=front'] } });
+  const rev0 = s.revision();
+  const out = s.setManual('P1', { values: { neckline: 'stand', details: ['chest_pocket'] } }, 'Ali', () => null);
+  assert.equal(out.record.code, 'STD-CHP-3TB260-F');
+  assert.deepEqual([out.record.manual.attrs, out.record.manual.by, out.record.auto.values.neckline], [['neckline', 'details'], 'Ali', 'crew']);
+  assert.ok(s.revision() > rev0, 'düzeltme revizyonu artırır (koşullu okuma tazelenir)');
+  // Ayrı dosya: türetilmiş sınıf deposuna yazılmaz.
+  assert.ok(fs.existsSync(store.overrideFileFor(s.file)));
+  assert.equal(JSON.stringify(s.load().models.P1).includes('stand'), false);
+  // AI yeniden sınıflar (kapüşonlu der): elle düzeltilen yaka ve detay kalır.
+  store.acceptAnswer(s, { items: items.slice(0, 1), sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: ['k=M1|fam=top|neck=hood|clo=none|sll=long|con=plain|det=kangaroo_pocket|prt=front|r=ok'] } });
+  const again = s.publicPayload(() => null).models.P1;
+  assert.equal(again.code, 'STD-CHP-3TB260-F');
+  assert.equal(again.auto.values.neckline, 'hood');
+  // Yeni süreç (önbelleksiz) aynı dosyalardan aynı sonucu okur.
+  assert.equal(store.createStore(s.file).publicPayload(() => null).models.P1.code, 'STD-CHP-3TB260-F');
+  // AI sonucuna dön: düzeltme silinir, son AI okuması görünür.
+  const reset = s.setManual('P1', null, 'Ali', () => null);
+  assert.equal(reset.record.code, 'HOD-KP-3TB260-F');
+  assert.equal(reset.record.manual, undefined);
+});
+
+test('elle düzeltme: set modelde parça bazında; aile değişince uymayan özellik düşer', () => {
+  const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
+  const set = core.buildRecord({ id: 'S', input: setInput, ai: core.parseLine(setLine('M1')), fabricPieces: pieces, manual: core.sanitizeManual({ parts: { B: { values: { legShape: 'wide' } }, a: { values: { neckline: 'polo' } } } }) });
+  assert.deepEqual([set.parts[0].values.neckline, set.parts[1].values.legShape], ['polo', 'wide']);
+  assert.deepEqual(set.manual.attrs, ['A.neckline', 'B.legShape']);
+  const r = rec({ manual: core.sanitizeManual({ family: 'bottom', values: { waist: 'elastic', neckline: 'crew' } }) });
+  assert.equal(r.family, 'bottom');
+  assert.equal('neckline' in r.values, false, 'alt giyimde yaka yok');
+  assert.equal(r.values.waist, 'elastic');
+});
+
+test('elle düzeltme arayüzü: hücreye çift tık (seçim katmanı üstünde olsa da), PUT/DELETE uçları Koleksiyon yetkisiyle', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(ui, /document\.addEventListener\('dblclick', event => \{/);
+  assert.match(ui, /document\.elementsFromPoint\(event\.clientX, event\.clientY\)\.map\(el => el\.closest && el\.closest\('#kolTable td\[data-mc\]'\)\)/);
+  assert.match(ui, /global\.BLLayerSystem\?\.openDialog\?\.\(modal, \{ trigger, onClose: close, initialFocus: 'select' \}\)/);
+  assert.match(ui, /method: body \? 'PUT' : 'DELETE'/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(routes, /app\.put\('\/api\/model-classes\/manual\/:id', guard, express\.json\(\{ limit: '32kb' \}\)/);
+  assert.match(routes, /app\.delete\('\/api\/model-classes\/manual\/:id', guard,/);
 });

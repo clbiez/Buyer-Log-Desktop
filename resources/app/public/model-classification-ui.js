@@ -86,6 +86,7 @@
   function detail(rec) {
     if (!rec) return S.run ? T('Sınıflandırma sürüyor; bu model henüz işlenmedi.', 'Classification is running; this model has not been processed yet.') : T('Henüz sınıflanmadı. Sütun başlığındaki ▶ ile şimdi başlatabilirsiniz.', 'Not classified yet. Use ▶ in the column header to start now.');
     const lines = [displayCode(rec)];
+    if (rec.manual) lines.push(T(`✎ Elle düzeltildi (${rec.manual.by || '—'}): ${rec.manual.attrs.map(a => Core.attrName(a.replace(/^[A-Z]\./, ''), 'tr')).join(', ')}`, `✎ Corrected manually (${rec.manual.by || '—'}): ${rec.manual.attrs.map(a => Core.attrName(a.replace(/^[A-Z]\./, ''), 'en')).join(', ')}`));
     if (rec.status === 'partial') lines.push(T(`Eksik: ${rec.unknown.map(id => Core.attrName(id, 'tr')).join(', ') || 'kumaş'}`, `Missing: ${rec.unknown.map(id => Core.attrName(id, 'en')).join(', ') || 'fabric'}`));
     for (const c of rec.conflicts || []) lines.push(T(`Çelişki: ${Core.attrName(c.attr, 'tr')} (LCW AI: ${c.ai}) PLM BOM ile uyuşmuyor; değer kullanılmadı.`, `Conflict: ${Core.attrName(c.attr, 'en')} (LCW AI: ${c.ai}) disagrees with the PLM BOM; value not used.`));
     if (rec.fabric && rec.fabric.typeSource === 'ai') lines.push(T('* Kumaş tipi PLM metninden kuralla okunamadı; LCW AI okuması.', '* Fabric type could not be read by rule from the PLM text; LCW AI reading.'));
@@ -112,7 +113,7 @@
     }
     const hit = cellMemo.get(rec);
     if (hit && hit.lang === lang) return hit;
-    const out = { lang, title: [Core.summary(rec, lang), detail(rec)].filter(Boolean).join('\n'), version: `${rec.classId}:${lang}`, html: Core.cardsHtml(rec, lang) };
+    const out = { lang, title: [Core.summary(rec, lang), detail(rec)].filter(Boolean).join('\n'), version: `${rec.classId}:${lang}:${rec.manual ? rec.manual.at : ''}`, html: Core.cardsHtml(rec, lang) };
     cellMemo.set(rec, out);
     return out;
   }
@@ -359,6 +360,108 @@
     if (global.BLLayerSystem && global.BLLayerSystem.openMenu) global.BLLayerSystem.openMenu(menu, { trigger: anchor, onClose: closeRunMenu, label: T('Sınıflandırma kapsamı', 'Classification scope') });
     setTimeout(() => document.addEventListener('pointerdown', runMenuOutside, true), 0);
   }
+  /* ---------- Elle düzeltme (hücreye çift tık) ----------
+     Özellik başına seçim: boş = LCW AI değeri, değer = elle düzeltme. Kayıt sunucuda sözlükle doğrulanır ve
+     ayrı dosyada saklanır; AI yeniden sınıflasa da kalır. Set modelde her parça (A, B…) ayrı düzeltilir. */
+  const langNow = () => (isEn() ? 'en' : 'tr');
+  function editFields(rec) {
+    const auto = rec.auto || { family: rec.family, values: rec.values, parts: rec.parts };
+    const manualOf = (prefix, id) => Boolean(rec.manual && rec.manual.attrs.includes(prefix + id));
+    const pieces = Array.isArray(rec.parts) && rec.parts.length
+      ? rec.parts.map((p, i) => ({ label: p.label, family: p.family, values: p.values, auto: (auto.parts && auto.parts[i] && auto.parts[i].values) || {} }))
+      : [{ label: '', family: rec.family, values: rec.values || {}, auto: auto.values || {} }];
+    return { auto, pieces, manualOf };
+  }
+  function attrSelect(piece, a, manualOf) {
+    const lang = langNow(), prefix = piece.label ? piece.label + '.' : '', autoVal = piece.auto[a.id];
+    const cur = manualOf(prefix, a.id) ? piece.values[a.id] : '';
+    const aiText = autoVal == null ? T('yok', 'none') : Core.label(a.id, autoVal, lang);
+    const opts = a.values.map(v => `<option value="${esc(v[0])}"${cur === v[0] ? ' selected' : ''}>${esc(lang === 'en' ? v[2] : v[1])}</option>`).join('');
+    return `<label><span>${esc(Core.attrName(a.id, lang))}${cur ? ' ✎' : ''}</span><select data-mc-attr="${esc(a.id)}" data-mc-part="${esc(piece.label)}"><option value="">${esc(`LCW AI: ${aiText}`)}</option>${opts}</select></label>`;
+  }
+  function detailBoxes(piece, a, manualOf) {
+    const lang = langNow(), prefix = piece.label ? piece.label + '.' : '';
+    const have = new Set(Array.isArray(piece.values.details) ? piece.values.details : []);
+    const mark = manualOf(prefix, 'details') ? ' ✎' : '';
+    const id = `_mcDet${piece.label || 'X'}`;
+    return `<div class="plmListWide mcEditDetails" role="group" aria-labelledby="${id}" data-mc-details="${esc(piece.label)}"><label id="${id}"><span>${esc(Core.attrName('details', lang))}${mark}</span></label><div class="mcEditOptions">${a.values.map(v => `<label class="mcEditOption"><input type="checkbox" value="${esc(v[0])}"${have.has(v[0]) ? ' checked' : ''}><span>${esc(lang === 'en' ? v[2] : v[1])}</span></label>`).join('')}</div></div>`;
+  }
+  function pieceHtml(piece, family, manualOf) {
+    const attrs = Core.attributesFor(family).filter(a => Core.EDITABLE.includes(a.id));
+    return `${piece.label ? `<h4>${esc(T(`Parça ${piece.label}`, `Piece ${piece.label}`))}</h4>` : ''}<div class="plmListOptions" data-mc-piece="${esc(piece.label)}">${attrs.filter(a => a.id !== 'details').map(a => attrSelect(piece, a, manualOf)).join('')}${attrs.filter(a => a.id === 'details').map(a => detailBoxes(piece, a, manualOf)).join('')}</div>`;
+  }
+  function collectManual(modal, rec, view) {
+    const out = { values: {}, parts: {} };
+    const famSel = modal.querySelector('[data-mc-family]');
+    if (famSel && famSel.value && famSel.value !== view.auto.family) out.family = famSel.value;
+    for (const sel of modal.querySelectorAll('[data-mc-attr]')) {
+      if (!sel.value) continue;
+      const label = sel.getAttribute('data-mc-part'), piece = view.pieces.find(p => p.label === label);
+      if (!piece || (sel.value === piece.auto[sel.getAttribute('data-mc-attr')] && !famSel?.value)) continue;
+      (label ? (out.parts[label] = out.parts[label] || { values: {} }).values : out.values)[sel.getAttribute('data-mc-attr')] = sel.value;
+    }
+    for (const box of modal.querySelectorAll('[data-mc-details]')) {
+      const label = box.getAttribute('data-mc-details'), piece = view.pieces.find(p => p.label === label);
+      const list = [...box.querySelectorAll('input:checked')].map(x => x.value).sort();
+      const auto = [...(Array.isArray(piece && piece.auto.details) ? piece.auto.details : [])].sort();
+      if (list.join('+') === auto.join('+')) continue;
+      (label ? (out.parts[label] = out.parts[label] || { values: {} }).values : out.values).details = list;
+    }
+    if (!Object.keys(out.values).length) delete out.values;
+    if (!Object.keys(out.parts).length) delete out.parts;
+    return out;
+  }
+  async function sendManual(id, body) {
+    const res = await fetch('/api/model-classes/manual/' + encodeURIComponent(id), { method: body ? 'PUT' : 'DELETE', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || 'HTTP ' + res.status), { code: data.code });
+    if (data.record) S.records.set(id, data.record);
+    if (Number(data.revision)) S.revision = Number(data.revision);
+    S.version += 1;
+    refreshView();
+    return data.record;
+  }
+  function openEditor(key, trigger) {
+    const rec = key ? S.records.get(key) : null;
+    if (!rec || !Core) { global.showToast?.(T('Bu model henüz sınıflanmadı. Önce sınıflandırın (▶ ya da sağ tık).', 'This model is not classified yet. Classify it first (▶ or right-click).')); return; }
+    document.getElementById('_mcEditModal')?.remove();
+    const lang = langNow(), view = editFields(rec), isSet = view.pieces[0].label !== '';
+    const modal = document.createElement('div');
+    modal.id = '_mcEditModal'; modal.className = 'warnOverlay'; modal.dataset.uiMigrated = 'dialog';
+    const famOptions = Core.FAMILY_KEYS.filter(f => f !== 'set').map(f => `<option value="${esc(f)}"${f === rec.family && rec.manual && rec.manual.attrs.includes('family') ? ' selected' : ''}>${esc(Core.familyLabel(f, lang))}</option>`).join('');
+    const famAuto = view.auto.family && view.auto.family !== '?' ? Core.familyLabel(view.auto.family, lang) : T('bilinmiyor', 'unknown');
+    const meta = rec.manual ? T(`Elle düzeltildi: ${rec.manual.by || '—'}${rec.manual.at ? ' · ' + new Date(rec.manual.at).toLocaleString('tr-TR') : ''}. Boş seçim LCW AI değerini kullanır.`, `Corrected manually: ${rec.manual.by || '—'}${rec.manual.at ? ' · ' + new Date(rec.manual.at).toLocaleString('en-GB') : ''}. An empty choice uses the LCW AI value.`)
+      : T('LCW AI okumasını özellik bazında düzeltin. Düzeltme ayrı saklanır; yeniden sınıflandırmada da korunur. Kumaş ve baskı PLM\'den kuralla gelir.', 'Correct the LCW AI reading per attribute. Corrections are stored separately and kept when the model is classified again. Fabric and print come from PLM by rule.');
+    const render = family => `${isSet ? '' : `<div class="plmListOptions"><label><span>${esc(T('Ürün ailesi', 'Product family'))}</span><select data-mc-family><option value="">${esc(`LCW AI: ${famAuto}`)}</option>${famOptions}</select></label></div>`}${view.pieces.map(p => pieceHtml(p, isSet ? p.family : family, view.manualOf)).join('')}`;
+    modal.innerHTML = `<div class="modalCard verHistCard plmImportCard mcEditCard" role="dialog" aria-modal="true" aria-labelledby="_mcEditTitle">
+      <div class="verHistHead"><div><strong id="_mcEditTitle">${esc(T(`Model Sınıfı · ${rec.code || rec.classId}`, `Model Class · ${rec.code || rec.classId}`))}</strong><div class="muted">${esc(meta)}</div></div></div>
+      <div class="plmImportBody" data-mc-body>${render(rec.family)}<div class="muted" data-mc-edit-status></div></div>
+      <div class="verHistFoot">${rec.manual ? `<button type="button" class="tbtn danger" data-mc-edit="reset">${esc(T('LCW AI sonucuna dön', 'Back to LCW AI result'))}</button>` : ''}<span class="kolFabricFootSpacer"></span><button type="button" class="tbtn" data-mc-edit="cancel">${esc(T('Vazgeç', 'Cancel'))}</button><button type="button" class="tbtn primary" data-mc-edit="save">${esc(T('Kaydet', 'Save'))}</button></div>
+    </div>`;
+    const close = () => { global.BLLayerSystem?.closeDialog?.(modal, { trigger }); modal.remove(); };
+    const status = () => modal.querySelector('[data-mc-edit-status]');
+    modal.addEventListener('change', e => {
+      if (!e.target.matches || !e.target.matches('[data-mc-family]')) return;
+      const body = modal.querySelector('[data-mc-body]'), chosen = e.target.value;
+      body.innerHTML = render(chosen || view.auto.family) + '<div class="muted" data-mc-edit-status></div>';
+      body.querySelector('[data-mc-family]').value = chosen;
+    });
+    modal.addEventListener('click', async e => {
+      const btn = e.target.closest && e.target.closest('[data-mc-edit]');
+      if (!btn) { if (e.target === modal) close(); return; }
+      const act = btn.getAttribute('data-mc-edit');
+      if (act === 'cancel') return close();
+      btn.disabled = true;
+      try {
+        if (act === 'reset') await sendManual(key, null);
+        else { const body = collectManual(modal, rec, view); await sendManual(key, Object.keys(body).length ? body : null); }
+        close();
+      } catch (err) { btn.disabled = false; status().textContent = err.message || String(err); }
+    });
+    document.body.appendChild(modal);
+    global.BLLayerSystem?.openDialog?.(modal, { trigger, onClose: close, initialFocus: 'select' });
+  }
+
   /* ---------- Özellik bazlı filtre paneli ----------
      Bölümler: durum, aile, yaka, kapama, kol boyu, bel/paça/boy, gövde, detay, kumaş tipi, şardon,
      gramaj, karışım, baskı yeri, sınıf kodu. Aynı bölümde seçimler VEYA, bölümler arası VE. Sonuç
@@ -367,7 +470,7 @@
   // Set modelinde her parçanın kumaşı ayrı değerdir (A 150 gsm, B 200 gsm); tekrarlar bir kez sayılır.
   const fabricsOf = rec => (!rec ? [] : Array.isArray(rec.parts) && rec.parts.length ? rec.parts.map(p => p.fabric || {}) : [rec.fabric || {}]);
   const FACETS = [
-    { id: 'status', tr: 'Durum', en: 'Status', of: rec => [rec ? 'classified' : 'unclassified'], label: v => (v === 'classified' ? T('Sınıflanmış', 'Classified') : T('Sınıflanmamış', 'Not classified')) },
+    { id: 'status', tr: 'Durum', en: 'Status', of: rec => (rec ? (rec.manual ? ['classified', 'manual'] : ['classified']) : ['unclassified']), label: v => (v === 'manual' ? T('Elle düzeltilmiş', 'Corrected manually') : v === 'classified' ? T('Sınıflanmış', 'Classified') : T('Sınıflanmamış', 'Not classified')) },
     { id: 'family', tr: 'Ürün ailesi', en: 'Product family', of: rec => (rec ? [rec.family] : []), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : Core.familyLabel(v, isEn() ? 'en' : 'tr')) },
     ...['neckline', 'closure', 'sleeveLength', 'waist', 'legShape', 'legLength', 'dressLength', 'silhouette', 'filling', 'construction'].map(id => ({ id, attr: id, of: rec => (rec && rec.values && rec.values[id] != null ? [rec.values[id]] : []) })),
     { id: 'details', attr: 'details', of: rec => (rec && rec.values && Array.isArray(rec.values.details) ? (rec.values.details.length ? rec.values.details : ['none']) : []), label: v => (v === 'none' ? T('Detay yok', 'No details') : Core.label('details', v, isEn() ? 'en' : 'tr')) },
@@ -456,8 +559,17 @@
       event.preventDefault(); event.stopPropagation();
       if (document.querySelector('.mcRunMenu')) closeRunMenu(); else openRunMenu(btn);
     }, true);
+    // Hücreye çift tık: elle düzeltme penceresi (tablo bu sütunu düzenlenemez saydığı için çakışma yok).
+    document.addEventListener('dblclick', event => {
+      // Hedef çoğu zaman hücrenin üstündeki seçim katmanıdır: hücre tıklanan noktadan bulunur.
+      let td = event.target && event.target.closest ? event.target.closest('#kolTable td[data-mc]') : null;
+      if (!td && document.body.dataset.activeTab === 'koleksiyon' && typeof document.elementsFromPoint === 'function') td = document.elementsFromPoint(event.clientX, event.clientY).map(el => el.closest && el.closest('#kolTable td[data-mc]')).find(Boolean) || null;
+      if (!td || event.defaultPrevented) return;
+      event.preventDefault();
+      openEditor(td.getAttribute('data-mc'), td);
+    });
   }
   function cancel() { if (S.controller) S.controller.abort(); }
 
-  global.BLModelClassUI = Object.freeze({ ensure, text, cell, chipModel, chipKey, detail, headerTitle, headerExtras, openFilter, openRunMenu, contextActions, matches, FACETS, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
+  global.BLModelClassUI = Object.freeze({ ensure, text, cell, chipModel, chipKey, detail, headerTitle, headerExtras, openFilter, openRunMenu, openEditor, contextActions, matches, FACETS, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
 })(typeof window !== 'undefined' ? window : globalThis);

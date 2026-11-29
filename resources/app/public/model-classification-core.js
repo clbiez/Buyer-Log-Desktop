@@ -542,9 +542,70 @@
     return list.map((p, i) => ({ ...p, fabric: fabricFor(p.label, i) }));
   }
 
+  /* ---------- Elle düzeltme ----------
+     Kullanıcı AI okumasını özellik bazında düzeltir. Düzeltme ayrı saklanır (türetilmiş depoya değil) ve her
+     hesaplamada AI + kural sonucunun üzerine uygulanır; AI yeniden sınıflasa da düzeltilen özellik kalır.
+     Yalnız sözlükteki değerler kabul edilir; aileye uymayan özellik uygulanmaz. Kumaş ve baskı kuraldan gelir. */
+  const EDITABLE = Object.freeze(['neckline', 'closure', 'sleeveLength', 'waist', 'legShape', 'legLength', 'dressLength', 'silhouette', 'filling', 'construction', 'details']);
+  function cleanManualValues(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    for (const id of EDITABLE) {
+      if (!Object.prototype.hasOwnProperty.call(raw, id)) continue;
+      const a = ATTR.get(id), allowed = new Set(a.values.map(x => x[0])), x = raw[id];
+      if (a.multi) { if (Array.isArray(x)) out[id] = [...new Set(x.map(clean).filter(v => allowed.has(v)))].sort(); }
+      else if (allowed.has(clean(x))) out[id] = clean(x);
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function sanitizeManual(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    const fam = clean(raw.family).toLowerCase();
+    if (fam && fam !== 'set' && FAMILY_KEYS.includes(fam)) out.family = fam;
+    const values = cleanManualValues(raw.values);
+    if (values) out.values = values;
+    if (raw.parts && typeof raw.parts === 'object') {
+      const parts = {};
+      for (const [k, p] of Object.entries(raw.parts).slice(0, 8)) {
+        const label = clean(k).toUpperCase();
+        const v = /^[A-Z]$/.test(label) ? cleanManualValues(p && p.values) : null;
+        if (v) parts[label] = { values: v };
+      }
+      if (Object.keys(parts).length) out.parts = parts;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function applyManual(rec, manual) {
+    const used = [];
+    const put = (target, family, values, prefix) => {
+      for (const [id, x] of Object.entries(values || {})) {
+        if (!EDITABLE.includes(id) || !applies(ATTR.get(id), family)) continue;
+        target[id] = Array.isArray(x) ? [...x] : x; used.push(prefix + id);
+      }
+    };
+    if (isSet(rec)) {
+      rec.parts = rec.parts.map(p => {
+        const m = manual.parts && manual.parts[p.label];
+        if (!m) return p;
+        const values = { ...p.values }; put(values, p.family, m.values, p.label + '.');
+        return { ...p, values };
+      });
+      rec.values = mergedValues(rec.parts);
+    } else {
+      if (manual.family && manual.family !== rec.family) {
+        rec.family = manual.family; used.push('family');
+        rec.values = Object.fromEntries(Object.entries(rec.values || {}).filter(([id]) => applies(ATTR.get(id), rec.family)));
+      }
+      rec.values = { ...rec.values }; put(rec.values, rec.family, manual.values, '');
+    }
+    rec.conflicts = (rec.conflicts || []).filter(c => !used.includes(c.attr));
+    if (used.length) rec.manual = { attrs: used, by: clean(manual.by).slice(0, 80), at: clean(manual.at).slice(0, 40) };
+  }
+
   /* ---------- Bir modelin tam kaydı (sunucu çağırır) ---------- */
   /* fabricPieces: çok kumaşlı metinde parça başına [{ label, parsedFabric, override }] (A, B…); yoksa tek kumaş. */
-  function buildRecord({ id, input = {}, ai = null, parsedFabric = null, fabricOverride = null, fabricPieces = null, bomEntry = null, model = '', at = '' }) {
+  function buildRecord({ id, input = {}, ai = null, parsedFabric = null, fabricOverride = null, fabricPieces = null, bomEntry = null, manual = null, model = '', at = '' }) {
     const ruleFamily = familyFromProduct(input.productType) || familyFromProduct(input.extra);
     const fallbackFamily = ruleFamily ? '' : familyFallback(input.productType) || familyFallback(input.extra);
     // fabricOverride: aynı kumaş kodlu modellerin ortak (en eksiksiz) kumaş fasetleri — yazım farkı sınıfı bölmez.
@@ -578,6 +639,11 @@
     };
     if (parts) rec.parts = parts;
     rec.conflicts = crossCheck(rec);
+    // Düzeltmeden önceki otomatik sonuç: düzenleyici "LCW AI" değerini gösterebilsin.
+    if (manual) {
+      rec.auto = { family: rec.family, values: { ...rec.values }, parts: isSet(rec) ? rec.parts.map(p => ({ label: p.label, family: p.family, values: { ...p.values } })) : undefined };
+      applyManual(rec, manual);
+    }
     const unknown = [...new Set(pieces(rec).flatMap(p => AI_ATTRS.filter(id => applies(ATTR.get(id), p.family) && ATTR.get(id).key && (p.values || {})[id] === UNSURE)))];
     rec.unknown = unknown;
     const fabricKnown = pieces(rec).every(p => p.fabric && p.fabric.type);
@@ -594,7 +660,7 @@
 
   return Object.freeze({
     TAXONOMY_VERSION, SOURCE, UNSURE, NA, FAMILIES, FAMILY_KEYS, ATTRIBUTES, AI_ATTRS, BRUSHING, PLACEMENT_LABELS,
-    familyFromProduct, familyFallback, canonicalValues, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
+    familyFromProduct, familyFallback, canonicalValues, EDITABLE, sanitizeManual, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
     sheetCode, verifyReceipt, parseLine, parseAnswer, normalizeAi,
     CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, buildRecord, fold,
   });

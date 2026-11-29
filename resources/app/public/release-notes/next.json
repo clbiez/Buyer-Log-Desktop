@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı LCW AI’a aynı anda iki istek gönderir",
-    "en": "Collection: Model Class sends two LCW AI requests at once"
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details"
   },
   "summary": {
-    "tr": "Model Sınıfı sınıflandırması LCW AI’ı tek tek beklemez; sohbet ve BOM analizi için yer bırakarak iki istekle paralel çalışır.",
-    "en": "Model Class classification no longer waits for LCW AI one request at a time; it runs two requests in parallel while leaving room for the chat and BOM analysis."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click."
   },
   "changes": [
     {
@@ -48,6 +48,25 @@
       "body": {
         "tr": "Kontrast astar, kontrast ribana, şerit, biye ve kontrast kol gibi renk/kumaş farkına dayanan detaylar; nakış, aplike, arma ve pul gibi süslemeler; kesik kenar ve yıpratma gibi yıkama efektleri artık sınıfa yazılmaz. Bunlar çizimden güvenilir okunmuyordu; baskı ve artwork zaten PLM BOM’dan gelir. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir; sınıf kodu da kısalır (ör. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB).",
         "en": "Details based on colour or fabric contrast (contrast lining, contrast rib, tape, piping, contrast sleeve), embellishments (embroidery, appliqué, badges, sequins) and wash effects (raw edge, distressed) are no longer written into the class. They could not be read reliably from the sketch; print and artwork already come from the PLM BOM. Existing records are corrected without asking LCW AI again, and the class code gets shorter (e.g. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-model-class-manual",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: çift tıkla elle düzeltme",
+        "en": "Model Class: correct manually with a double-click"
+      },
+      "body": {
+        "tr": "Model Sınıfı hücresine çift tıklayınca açılan pencerede LCW AI okuması özellik bazında düzeltilebilir: ürün ailesi, yaka, kapama, kol boyu, bel, paça, boy, gövde kurgusu ve detaylar. Boş seçim LCW AI değerini kullanır; set modellerde her parça ayrı düzeltilir. Düzeltmeler ayrı saklanır ve model yeniden sınıflandırıldığında da korunur; \"LCW AI sonucuna dön\" ile kaldırılır. Kim düzelttiği hücre ipucunda görünür ve filtrede \"Elle düzeltilmiş\" seçilebilir. Kumaş ve baskı PLM’den kuralla gelmeye devam eder.",
+        "en": "Double-click a Model Class cell to correct the LCW AI reading per attribute: product family, neckline, closure, sleeve length, waist, leg shape, length, construction and details. An empty choice uses the LCW AI value; in sets each piece is corrected separately. Corrections are stored separately and kept when the model is classified again; \"Back to LCW AI result\" removes them. Who corrected it shows in the cell tooltip, and the filter offers \"Corrected manually\". Fabric and print still come from PLM by rule."
       },
       "visual": {
         "kind": "none"
