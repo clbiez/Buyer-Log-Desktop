@@ -164,22 +164,22 @@
       "id": "collection-plm-list-new-model-defaults",
       "type": "improvement",
       "module": {"tr": "Koleksiyon", "en": "Collection"},
-      "title": {"tr": "PLM ID listesinden eklerken Buyer ASAS’tan, Ex-Factory ve MB dönemi tek seferde", "en": "Add from PLM ID list: Buyer from ASAS, Ex-Factory and MB period in one go"},
+      "title": {"tr": "PLM ID listesinden eklerken Buyer ASAS’tan, Sevk/Retail/MB tarihleri tek seferde", "en": "Add from PLM ID list: Buyer from ASAS, Ex-Factory/Retail/MB dates in one go"},
       "body": {
-        "tr": "PLM ID Listesinden Ekle penceresinde Buyer artık elle yazılmıyor; ASAS Buyer listesinden seçiliyor ve varsayılan olarak kendi adınız seçili geliyor. Aynı pencerede Ex-Factory ile MB Tarihi, Haftası ya da Ayı girilebiliyor; biri girildiğinde diğerleri LCW Merch Calendar’a göre doluyor ve değerler eklenen tüm yeni modellere yazılıyor. Retail tarihi MB Tarihi’nden her zamanki kuralla hesaplanıyor.",
-        "en": "In Add from PLM ID List, Buyer is no longer typed by hand; it is picked from the ASAS buyer list with your own name selected by default. The same dialog accepts Ex-Factory and an MB Date, Week or Month; entering one fills the others from the LCW Merch Calendar, and the values are written to every newly added model. Retail is derived from the MB Date with the usual rule."
+        "tr": "PLM ID Listesinden Ekle penceresinde Buyer artık elle yazılmıyor; ASAS Buyer listesinden seçiliyor ve varsayılan olarak kendi adınız seçili geliyor. Sevk Tarihi, Retail Tarihi ve MB Tarihi girilebiliyor; aradaki Sevk→Retail gün sayısı gösteriliyor. Retail ile MB arasındaki hafta farkı (-2W, -4W…) küçük oklarla seçiliyor ve Retail Tarihi buna göre MB Tarihi’nden otomatik hesaplanıyor. Tarihler eklenen tüm yeni modellere yazılıyor; MB Hafta ve Ay LCW Merch Calendar’a göre doluyor.",
+        "en": "In Add from PLM ID List, Buyer is no longer typed by hand; it is picked from the ASAS buyer list with your own name selected by default. Ex-Factory, Retail Date and MB Date can be entered, with the Ex→Retail day count shown between them. The week gap between Retail and MB (-2W, -4W…) is chosen with small arrows and the Retail Date is calculated from the MB Date automatically. The dates are written to every newly added model; MB Week and Month follow the LCW Merch Calendar."
       },
       "visual": {
         "kind": "screenshot",
         "capture": "post-change",
         "src": "plm-list-defaults.png",
         "alt": {
-          "tr": "Yeni modeller için varsayılanlarda ASAS Buyer listesi, Ex-Factory ve MB Tarih/Hafta/Ay alanları",
-          "en": "ASAS buyer list, Ex-Factory and MB Date/Week/Month fields in the defaults for new models"
+          "tr": "Yeni modeller için varsayılanlarda ASAS Buyer listesi ve Sevk Tarihi · Sevk→Retail · Retail Tarihi · -4W · MB Tarihi",
+          "en": "ASAS buyer list and Ex-Factory · Ex→Retail · Retail Date · -4W · MB Date in the defaults for new models"
         },
         "caption": {
-          "tr": "Demo veride MB Haftası girildiğinde MB Tarihi ve Ayı LCW Merch Calendar’dan doluyor.",
-          "en": "With demo data, entering the MB Week fills the MB Date and Month from the LCW Merch Calendar."
+          "tr": "Demo veride -4W seçildiğinde Retail Tarihi MB Tarihi’nden dört hafta önceye ayarlanıyor; Sevk→Retail 17 gün.",
+          "en": "With demo data, choosing -4W sets the Retail Date four weeks before the MB Date; Ex→Retail is 17 days."
         }
       }
     }

@@ -167,9 +167,11 @@ function plmListBuyerSandbox({ catalog, user }) {
 test('PLM ID listesi Buyer varsayılanı ASAS listesinden seçilir, varsayılan kullanıcının adıdır', () => {
   const ctx = plmListBuyerSandbox({ catalog: ['AYSE YILMAZ', 'GOKBERK CELEBI'], user: 'Gokberk Celebi' });
   assert.equal(ctx.kolPlmListOwnBuyer(), 'GOKBERK CELEBI', 'kullanıcının adı ASAS yazımıyla gelir');
-  const html = ctx.kolPlmListBuyerOptionsHtml('');
+  assert.equal(ctx.kolPlmListBuyerOptionsHtml(''), '<option value="GOKBERK CELEBI" selected>GOKBERK CELEBI</option>', 'açılışta yalnız seçili değer çizilir');
+  const html = ctx.kolPlmListBuyerOptionsHtml('', { full: true });
   assert.match(html, /<option value="GOKBERK CELEBI" selected>/);
   assert.match(html, /<option value="AYSE YILMAZ">/);
+  assert.doesNotMatch(html, /value=""/);
   assert.equal(ctx.kolPlmListAllowedBuyer('ayse yilmaz'), 'AYSE YILMAZ');
   assert.equal(ctx.kolPlmListAllowedBuyer('Elle Yazılan Ad'), '', 'ASAS’ta olmayan serbest metin reddedilir');
   const row = ctx.kolPlmListApplyNewRowValues({ plmId: '1234567', buyer: 'GOKBERK CELEBI' }, { buyer: 'Eski serbest metin' }, {});
@@ -180,44 +182,62 @@ test('PLM ID listesi Buyer varsayılanı ASAS listesinden seçilir, varsayılan 
 test('PLM ID listesi: ASAS’ta olmayan kullanıcı adı yine varsayılan seçenektir', () => {
   const ctx = plmListBuyerSandbox({ catalog: ['AYSE YILMAZ'], user: 'Yeni Kullanıcı' });
   assert.match(ctx.kolPlmListBuyerOptionsHtml(''), /<option value="Yeni Kullanıcı" selected>/);
+  const anonymous = plmListBuyerSandbox({ catalog: ['AYSE YILMAZ'], user: '' });
+  const full = anonymous.kolPlmListBuyerOptionsHtml('', { full: true });
+  assert.match(full, /^<option value="" selected>/, 'kullanıcı adı yoksa rastgele buyer seçilmez');
+  assert.match(full, /<option value="AYSE YILMAZ">/);
   assert.equal(ctx.kolPlmListAllowedBuyer('yeni kullanıcı'), 'Yeni Kullanıcı');
   assert.doesNotMatch(APP, /data-plmlist-def="buyer" value=/, 'Buyer serbest metin kutusu kalmamalı');
   assert.match(APP, /<select data-plmlist-def="buyer"/);
 });
 
-test('PLM ID listesi: Ex-Factory ve MB dönemi eklenen tüm yeni modellere yazılır, saklanmaz', () => {
+test('PLM ID listesi: Ex-Factory / Retail / MB eklenen tüm yeni modellere yazılır; Retail = MB − X hafta', () => {
   const vm = require('node:vm');
   const pick = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\nfunction ', start + 10)); };
   const stored = {};
+  const iso = d => d.toISOString().slice(0, 10);
   const ctx = {
-    appLang: 'tr', KOL_PLM_LIST_OPTIONS_KEY: 'k',
+    appLang: 'tr', KOL_PLM_LIST_OPTIONS_KEY: 'k', KOL_PLM_LIST_RETAIL_WEEKS_MAX: 12,
+    BLBusinessRules: { RETAIL_TO_MB_DAYS: 14 },
     BLStorage: { setItem: (key, value) => { stored[key] = value; } },
     norm: value => String(value ?? '').trim(),
     toISODate: value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? String(value) : ''),
+    coerceDateLoose: value => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? new Date(`${value}T00:00:00`) : null),
+    kolAddDaysISO: (value, days) => { const d = new Date(`${value}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return iso(d); },
     kolMonthCode: value => (/^\d{6}$/.test(String(value ?? '')) ? String(value) : ''),
     kolMonthDisplay: code => `AY ${code}`,
+    kolScheduleFromInStoreDate: value => (value === '2027-02-15' ? { inStoreWeek: '2027-07', inStoreMonth: '202702' } : null),
     kolPlmListAllowedBuyer: () => '',
     kolImportWriteTyped: (row, key, value) => { row[key] = value; },
-    kolApplyInStoreRetailDependency: (row, iso, setField) => { assert.equal(setField, null); row.retail = `retail<${iso}`; },
     PLM_MANAGED_FIELDS: () => [], kolPlmNormalizeId: value => String(value),
   };
   vm.createContext(ctx);
-  vm.runInContext(['kolPlmListApplyNewRowValues', 'kolPlmListSaveOptions'].map(pick).join('\n'), ctx);
-  const defaults = { exFactory: '2027-03-15', mb: { inStore: '2027-05-03', inStoreWeek: '2027-14', inStoreMonth: '202705' } };
+  vm.runInContext(['kolPlmListRetailWeeks', 'kolPlmListRetailFromMb', 'kolPlmListMbFromRetail', 'kolPlmListDaysBetween', 'kolPlmListMbSchedule', 'kolPlmListApplyNewRowValues', 'kolPlmListSaveOptions'].map(pick).join('\n'), ctx);
+  assert.equal(ctx.kolPlmListRetailWeeks(undefined), 2, 'varsayılan X iş kuralından: 14 gün = 2 hafta');
+  assert.equal(ctx.kolPlmListRetailWeeks(13), 2, 'aralık dışı X reddedilir');
+  assert.equal(ctx.kolPlmListRetailWeeks(0), 0);
+  assert.equal(ctx.kolPlmListRetailFromMb('2027-02-15', 4), '2027-01-18');
+  assert.equal(ctx.kolPlmListMbFromRetail('2027-01-18', 4), '2027-02-15');
+  assert.equal(ctx.kolPlmListDaysBetween('2027-01-01', '2027-01-18'), 17);
+  assert.equal(ctx.kolPlmListDaysBetween('2027-01-18', '2027-01-01'), -17);
+  const mb = ctx.kolPlmListMbSchedule('2027-02-15');
+  assert.deepEqual({ ...mb }, { inStore: '2027-02-15', inStoreWeek: '2027-07', inStoreMonth: '202702' });
+  assert.deepEqual({ ...ctx.kolPlmListMbSchedule('2030-01-07') }, { inStore: '2030-01-07', inStoreWeek: '', inStoreMonth: '' }, 'takvim dışı MB tarihi yine yazılır');
+  const defaults = { exFactory: '2027-01-01', retail: '2027-01-18', mb };
   for (const row of [{ plmId: '1' }, { plmId: '2', colour: 'NAVY' }]) {
     ctx.kolPlmListApplyNewRowValues(row, defaults, {});
-    assert.equal(row.exFactory, '2027-03-15');
-    assert.equal(row.inStore, '2027-05-03');
-    assert.equal(row.inStoreWeek, '2027-14');
-    assert.equal(row.inStoreMonth, 'AY 202705');
-    assert.equal(row.retail, 'retail<2027-05-03', 'MB Date → Retail bağımlılığı hücre düzenlemesiyle aynı');
+    assert.equal(row.exFactory, '2027-01-01');
+    assert.equal(row.retail, '2027-01-18', 'seçilen hafta farkıyla Retail, 14 gün kuralıyla ezilmez');
+    assert.equal(row.inStore, '2027-02-15');
+    assert.equal(row.inStoreWeek, '2027-07');
+    assert.equal(row.inStoreMonth, 'AY 202702');
   }
   const untouched = ctx.kolPlmListApplyNewRowValues({ plmId: '3', exFactory: '2026-01-01' }, { exFactory: 'geçersiz', mb: null }, {});
   assert.equal(untouched.exFactory, '2026-01-01');
   assert.equal(untouched.inStore, undefined);
-  ctx.kolPlmListSaveOptions({ existingMode: 'ask', colourMode: 'each', language: 'tr', downloadFile: false, defaults: { status: 'S', buyer: 'B', note: 'N', ...defaults } });
-  assert.deepEqual(JSON.parse(stored.k).defaults, { status: 'S', buyer: 'B', note: 'N' }, 'listeye özel tarihler saklanmaz');
-  // Dönem tek bir kaynaktan, mevcut LCW Merch Calendar türetmeleriyle çözülür.
-  const body = pick('kolPlmListMbSchedule');
-  for (const fn of ['kolScheduleFromInStoreDate', 'kolScheduleFromWeekCode', 'kolWeekPasteCode', 'kolScheduleFromMonthCode']) assert.match(body, new RegExp(fn));
+  ctx.kolPlmListSaveOptions({ existingMode: 'ask', colourMode: 'each', language: 'tr', downloadFile: false, retailWeeks: 4, defaults: { status: 'S', buyer: 'B', note: 'N', ...defaults } });
+  const saved = JSON.parse(stored.k);
+  assert.deepEqual(saved.defaults, { status: 'S', buyer: 'B', note: 'N' }, 'listeye özel tarihler saklanmaz');
+  assert.equal(saved.retailWeeks, 4, 'hafta farkı tercihi hatırlanır');
+  assert.doesNotMatch(APP, /data-plmlist-mb=/, 'MB Hafta/Ay ayrı giriş alanı yok');
 });
