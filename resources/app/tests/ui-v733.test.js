@@ -144,7 +144,7 @@ test('v7.33 · bilinen tüm süre sayaçları ortak biçimlendiriciden geçer', 
        bir sayaç eklendiğinde bu test onu da zorunlu kılar. */
     ['refreshSeconds', /function refreshSeconds\(ms\)\{\s*return fmtDurationSn\(ms\);/],
     ['prepareEmailProgressFormatElapsed', /function prepareEmailProgressFormatElapsed\(ms\)\{\s*return fmtDurationSn\(ms\);/],
-    ['yenileme zamanlaması', /const t=c\.timings,\s*sec=ms=>fmtDurationSn\(ms\)/],
+    ['yenileme bildiriminin toplam süresi', /fmtDurationSn\(event\.elapsedMs\)/],
     ['yenileme düğmesi sayacı', /const elapsed=fmtDurationSn\(jobState\.elapsedMs\)/],
     ['kaynak satır sayacı', /return fmtDurationSn\(elapsed\);/],
   ];
