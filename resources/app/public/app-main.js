@@ -19084,8 +19084,6 @@ function mergeStoreRevisions(current,incoming){
   return merged;
 }
 async function loadFromServer(force, targets){
-  const refreshStartedAt=Date.now();
-  let completedJob=null;
   // İstemcinin eski snapshot'ı bir hedefi yanlış gruba dahil edip geçerli
   // filtre bulunamadı hatası üretebiliyordu. Her manuel yenilemeden önce aynı
   // yapılandırmayı sunucudan oku; API sunucu tarafında yine kesin genişletir.
@@ -19212,6 +19210,8 @@ async function waitForRefreshJob(expectedJob=null){
   // kontrolüne AÇIKÇA tıkladığında açılır — bkz. isRefreshRunning() ⇒
   // openRefreshStagesModal() çağıran tıklama işleyicileri.
   if(userVisibleRefresh){ setRefreshFailureState(false); }
+  const refreshStartedAt=Date.now();
+  let completedJob=null;
   try{
     const res = await fetch(force ? '/api/refresh' : ((initialScreenLoad||leanReload)?'/api/data?mode=initial':'/api/data'), {
       method: force ? 'POST' : 'GET',
