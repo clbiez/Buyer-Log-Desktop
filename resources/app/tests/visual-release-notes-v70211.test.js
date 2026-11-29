@@ -98,13 +98,12 @@ test('pending release-note contract has bilingual detail and verified post-chang
       assert.ok(change[key]?.tr?.trim(),key+' tr missing');
       assert.ok(change[key]?.en?.trim(),key+' en missing');
     }
-    // CLAUDE.md §4.2 + scripts/release-notes.js: görsel olmayan fix/improvement
-    // iki dilli gerekçeyle kind="none" taşır; feature ve ekranda görünen her
-    // değişiklik aşağıdaki ekran görüntüsü kuralına tabi kalır.
+    // CLAUDE.md §4.2 + scripts/release-notes.js: varsayılan metin notudur
+    // (kind="none", her tipte). Ekran görüntüsü yalnız istenirse eklenir ve
+    // eklendiğinde aşağıdaki PNG kuralına tabi kalır.
     if(RELEASE_NOTES_SCRIPT.isNonVisual(change)){
-      assert.ok(['fix','improvement'].includes(change.type),'kind=none only for fix/improvement');
       assert.equal(change.visual.src,undefined);
-      assert.ok(change.visual?.reason?.tr?.trim()&&change.visual?.reason?.en?.trim(),'non-visual reason tr/en');
+      if(change.visual.reason)assert.ok(change.visual.reason.tr?.trim()&&change.visual.reason.en?.trim(),'reason tr/en');
       continue;
     }
     assert.ok(change.visual?.alt?.tr&&change.visual?.alt?.en);
@@ -135,11 +134,13 @@ test('release-note image guard detects archived corruption and unreadable crops'
 test('Codex and Claude contracts require the same visual release-note workflow',()=>{
   assert.match(CLAUDE,/Görsel stable sürüm notları/);
   assert.match(CLAUDE,/release-notes\/next\.json/);
-  assert.match(CLAUDE,/visual\.kind="screenshot"/);
+  assert.match(CLAUDE,/visual: \{ "kind": "none" \}/);
+  assert.match(CLAUDE,/yalnız kullanıcı açıkça isterse/);
   assert.match(CLAUDE,/visual\.capture="post-change"/);
   assert.match(CLAUDE,/kayıpsız PNG/);
   assert.match(AGENTS,/release-notes\/next\.json/);
-  assert.match(AGENTS,/PNG ekran görüntüsü/);
+  assert.match(AGENTS,/yalnız kullanıcı isterse/);
+  assert.doesNotMatch(AGENTS,/PNG ekran görüntüsü\*\*;/,'screenshot must not be a default gate');
 });
 
 test('TEST seals notes and STABLE promotion persists immutable archive',()=>{
@@ -148,7 +149,7 @@ test('TEST seals notes and STABLE promotion persists immutable archive',()=>{
   assert.match(STABLE_WORKFLOW,/git push origin HEAD:main/);
 });
 
-test('non-visual fixes may omit the screenshot only with an explicit bilingual reason',()=>{
+test('text-only notes are valid for every type; reason optional but bilingual; screenshots stay validated',()=>{
   const os=require('node:os');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-rn-'));
   const assets=path.join(dir,'next-assets');fs.mkdirSync(assets);
@@ -160,8 +161,8 @@ test('non-visual fixes may omit the screenshot only with an explicit bilingual r
   try{
     assert.equal(run([change('fix',{kind:'none',reason})]).changes.length,1);
     assert.equal(run([change('improvement',{kind:'none',reason})]).changes.length,1);
-    assert.throws(()=>run([change('feature',{kind:'none',reason})]),/feature/);
-    assert.throws(()=>run([change('fix',{kind:'none'})]),/reason/);
+    assert.equal(run([change('feature',{kind:'none'})]).changes.length,1);
+    assert.equal(run([change('fix',{kind:'none'})]).changes.length,1);
     assert.throws(()=>run([change('fix',{kind:'none',reason:{tr:'yalnız tr'}})]),/reason/);
     assert.throws(()=>run([change('fix',{kind:'none',reason,src:'x.png'})]),/src/);
     assert.throws(()=>run([change('fix',{kind:'screenshot',src:'missing.png'})]),/bulunamadı/);
@@ -170,4 +171,6 @@ test('non-visual fixes may omit the screenshot only with an explicit bilingual r
   assert.equal(RELEASE_NOTES_SCRIPT.visualAssetName({visual:{kind:'screenshot',src:'a.png'}}),'a.png');
   assert.match(JS,/v\?\.kind==='none'/);
   assert.match(JS,/pick\(v\.reason\)/);
+  // Gerekçesiz metin notu "ekranda görünmeyen değişiklik" diye etiketlenmez.
+  assert.match(JS,/Text release note/);
 });

@@ -120,7 +120,10 @@ function fallbackVisual(release,change,reason,label){
 }
 function visualHtml(change,release){
   const v=change?.visual;
-  if(v?.kind==='none')return fallbackVisual(release,change,pick(v.reason)||L('Arka plan düzeltmesi; ekranda görünür bir değişiklik yok.','Background fix; nothing changes on screen.'),L('Ekranda görünmeyen değişiklik','Change not visible on screen'));
+  if(v?.kind==='none'){
+    if(v.reason)return fallbackVisual(release,change,pick(v.reason),L('Ekranda görünmeyen değişiklik','Change not visible on screen'));
+    return fallbackVisual(release,change,L('Metin sürüm notu','Text release note'),L('Metin sürüm notu','Text release note'));
+  }
   if(!v?.src)return fallbackVisual(release,change);
   if(v.kind==='screenshot'&&!/\.png(?:\?|$)/i.test(String(v.src||'')))return fallbackVisual(release,change,L('Eski veya doğrulanmamış ekran görüntüsü güvenli şekilde gösterilmedi.','An old or unverified screenshot was hidden safely.'));
   const src=visualSource(release,v),focus=v.focus;

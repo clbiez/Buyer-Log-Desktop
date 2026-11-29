@@ -1,0 +1,15 @@
+# Agent arama gürültüsünü azaltır: ripgrep (Codex `rg`, Claude Code Grep) bu
+# dosyayı okur. Dosyalar silinmez/okunabilir kalır; gerekirse `rg --no-ignore-dot`.
+# Yalnız üretilmiş/arşiv içerik burada; kaynak kod ve bekleyen sürüm notu eklenmez.
+docs/performance/
+docs/performance-program/
+docs/design-proposals/
+resources/app/public/vendor/
+resources/app/vendor/
+resources/app/tests/fixtures/retired-ui/
+resources/app/public/release-notes/*/
+!resources/app/public/release-notes/next-assets/
+*.log
+*.cpuprofile
+*.min.js
+LICENSES.chromium.html
