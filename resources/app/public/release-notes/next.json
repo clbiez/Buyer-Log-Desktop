@@ -3,14 +3,76 @@
   "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
-    "en": "Sync: no more Moderator notices when no rule changed"
+    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası · Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
+    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order · Sync: no more Moderator notices when no rule changed"
   },
   "summary": {
-    "tr": "Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
-    "en": "The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
+    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir. Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı. Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
+    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header. Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool. The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
   },
   "changes": [
+    {
+      "id": "collection-model-class-run",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: görseller LCW AI’a ulaşır, ▶ ile şimdi sınıflandır",
+        "en": "Model Class: images reach LCW AI, classify now with ▶"
+      },
+      "body": {
+        "tr": "Model görselleri LCW AI’a ulaşmadığı için sınıflandırma sonuç üretmiyordu: bir istekte gönderilen iki pafta farklı LCW AI oturumlarına düştüğünden yok sayılıyordu. Artık her istekte tek pafta (9 model) gider. Sınıflandırma, LCW AI daha önce kullanılmamış olsa bile pencere açmadan bağlanıp kendiliğinden başlar; bağlanamazsa 10 dakika sonra yeniden dener. Sütun başlığındaki ▶ ile istenildiği an başlatılır (gerekirse LCW AI giriş akışı açılır) ve ilerleme başlıkta görünür (ör. 120/1500; durursa “!” ve nedeni ipucunda). Kontrol kodu okunmadan hiçbir sonuç kaydedilmez.",
+        "en": "Classification produced no results because model images did not reach LCW AI: two sheets sent in one request landed in different LCW AI sessions and were ignored. Each request now sends one sheet (9 models). Classification connects without opening a window and starts on its own even if LCW AI has not been used yet; if it cannot connect it retries after 10 minutes. ▶ in the column header starts it on demand (opening the LCW AI sign-in flow if needed) and progress shows in the header (e.g. 120/1500; “!” with the reason in the tooltip if it stops). No result is saved unless the check code is read."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-run.png",
+        "alt": {
+          "tr": "Model Sınıfı başlığında ▶ düğmesi ve sınıflandırma ilerlemesi (demo veri)",
+          "en": "Run button and classification progress in the Model Class header (demo data)"
+        },
+        "caption": {
+          "tr": "Başlıkta ilerleme (0/8) ve ▶; çalışma sürerken ▶ soluk görünür (demo veri).",
+          "en": "Progress (0/8) and ▶ in the header; ▶ is dimmed while a run is in progress (demo data)."
+        }
+      }
+    },
+    {
+      "id": "transit-time-calculator",
+      "type": "improvement",
+      "module": {
+        "tr": "Araçlar",
+        "en": "Tools"
+      },
+      "title": {
+        "tr": "MB Termin Hesaplayıcı artık Yol Süresi Hesaplama",
+        "en": "MB Date Calculator is now the Transit Time Calculator"
+      },
+      "path": {
+        "tr": "CP Tracker, Siparişler, Koleksiyon veya Veri Yönetimi → Araçlar → Yol Süresi Hesaplama",
+        "en": "CP Tracker, Orders, Collection or Data Management → Tools → Transit Time Calculator"
+      },
+      "body": {
+        "tr": "Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı.",
+        "en": "Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "transit-time-calculator.png",
+        "alt": {
+          "tr": "CP Tracker üzerinde açık Yol Süresi Hesaplama; Country, Ex-Factory, Ex→Retail, Retail satırı ve ülke × vasıta ortalama gün tablosu",
+          "en": "Transit Time Calculator open above CP Tracker with the Country, Ex-Factory, Ex→Retail, Retail row and the country × vehicle average days table"
+        },
+        "caption": {
+          "tr": "Demo yol süresi kurallarıyla Bangladesh için 40 günlük Ex→Retail; aşan ortalamalar vurgulu.",
+          "en": "A 40-day Ex→Retail for Bangladesh with demo transit rules; longer averages are highlighted."
+        }
+      }
+    },
     {
       "id": "master-release-metadata-churn",
       "type": "fix",

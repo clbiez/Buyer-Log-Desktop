@@ -20,7 +20,10 @@
   const SOURCE = 'model-classification';
   const DEFAULTS = Object.freeze({
     modelsPerSheet: 9,        // 3 × 3 kare; pafta ~2000 px → model başına ~650 px
-    sheetsPerRequest: 2,      // istek başına en çok 18 model: ince detay için küçük paket
+    /* İstek başına TEK pafta (9 model). Her yükleme LCW AI'da ayrı bir oturum açar ve mesaj yalnız tüm
+       ekler aynı oturumdaysa sessionId taşır (lcwai-client.fileIdFields); oturumsuz ekler LCW AI'da
+       sessizce yok sayılır. Gerçek kullanımda 2 paftalı istek "contact sheets were not available" döndü. */
+    sheetsPerRequest: 1,
     maxRequestsPerRun: 400,
     busyWaitMs: 30000,
     transientWaitMs: 15000,
