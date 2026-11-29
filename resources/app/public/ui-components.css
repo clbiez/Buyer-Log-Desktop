@@ -7880,7 +7880,9 @@ html[data-ui-system="manifest"] .notificationHistoryItem.isPriority .notificatio
 }
 html[data-ui-system="manifest"] .notificationHistoryItem time {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .notificationHistoryAction:hover,.notificationHistoryAction:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .notificationHistoryAction {border:0 !important;background:transparent !important;font:inherit
+}
+html[data-ui-system="manifest"] .notificationHistoryAction:hover,html[data-ui-system="manifest"] .notificationHistoryAction:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .notificationHistoryCopy p,html[data-ui-system="manifest"] .notificationHistoryAction {font-size:var(--ui-font-xs) !important;line-height:1.5;color:inherit
 }

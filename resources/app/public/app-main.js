@@ -18124,7 +18124,7 @@ function openNotificationHistory(){
       modal.querySelector('#notificationHistorySearch')?.focus();
     }
   });
-  modal.querySelector('#notificationUpdateHistoryBtn').addEventListener('click',()=>{close();void openSourceRefreshHistory();});
+  modal.querySelector('#notificationUpdateHistoryBtn')?.addEventListener('click',()=>{close();openSourceRefreshHistory();});
   const search=modal.querySelector('#notificationHistorySearch');
   search.addEventListener('input',event=>renderNotificationHistoryList(event.target.value));
   modal.querySelector('#notificationHistoryClear').addEventListener('click',()=>{
