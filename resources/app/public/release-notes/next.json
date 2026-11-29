@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama",
-    "en": "License contract search in the FOB calculator"
+    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama · Büyük veride güvenli yenileme",
+    "en": "License contract search in the FOB calculator · Reliable refresh on large data"
   },
   "summary": {
-    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz.",
-    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools."
+    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz. Koleksiyon seçim çubuğundaki × tüm seçimleri temizler. Büyük veride yenileme artık COMPUTE_SOURCE_TOO_LARGE hatasıyla düşmüyor.",
+    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools. The × on the Collection selection bar clears all selections. Refresh on large data no longer fails with COMPUTE_SOURCE_TOO_LARGE."
   },
   "changes": [
     {
