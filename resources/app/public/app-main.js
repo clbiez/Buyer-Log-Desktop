@@ -2260,8 +2260,28 @@ function deferRenderForTab(tab){
 function flushDeferredRenderForTab(tab){
   if(_deferredTabRenders.has(tab))runDeferredRender(tab);
 }
-function renderCP(){ deferRenderForTab('cp'); }
-function renderOrders(){ deferRenderForTab('orders'); }
+/* Hızlı filtre toplu seçimi (sağ tık: "bu hariç tümü"). kpi-groups.js her
+   çipin KENDİ tıklama işleyicisini çalıştırır; böylece değer eşleme kuralı tek
+   yerde kalır. Toplu iş sürerken modül render'ları ertelenir ve iş bitince her
+   biri bir kez çizilir — 25 çip için 25 tam tablo çizimi yapılmaz. */
+let _quickFilterBatchDepth=0;
+const _quickFilterBatchRenders=new Set();
+function quickFilterBatchDefer(render){
+  if(!_quickFilterBatchDepth)return false;
+  _quickFilterBatchRenders.add(render);return true;
+}
+function runQuickFilterBatch(work){
+  _quickFilterBatchDepth++;
+  try{work();}
+  finally{
+    if(--_quickFilterBatchDepth===0){
+      const renders=[..._quickFilterBatchRenders];_quickFilterBatchRenders.clear();
+      renders.forEach(render=>render());
+    }
+  }
+}
+function renderCP(){ if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderCP))return; deferRenderForTab('cp'); }
+function renderOrders(){ if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderOrders))return; deferRenderForTab('orders'); }
 function renderOverview(){ deferRenderForTab('overview'); }
 /* ---------------------------------------------------------------------------
    UFUK ROZETİ.
@@ -34649,6 +34669,8 @@ function kolDeferHiddenRender(){
   return true;
 }
 function renderKol(){
+  // typeof: testler bu fonksiyonu kaynaktan kesip izole bağlamda çalıştırır.
+  if(typeof quickFilterBatchDefer==='function'&&quickFilterBatchDefer(renderKol)) return;
   if(!document.getElementById('kolTable')) return;
   kolRenderSaveFeedback();
   if(kolWorkspaceCanEdit&&kolBaseline?.ownerId===kolWorkspaceOwnerId){

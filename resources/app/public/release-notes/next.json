@@ -159,6 +159,21 @@
           "en": "Model Class cards in group headers and model cards (demo data)."
         }
       }
+    },
+    {
+      "id": "quick-filter-right-click-all-except",
+      "type": "feature",
+      "module": {"tr": "Hızlı Filtreler", "en": "Quick Filters"},
+      "title": {"tr": "Hızlı filtrede sağ tık: bu hariç tümü", "en": "Quick filter right-click: all except this"},
+      "body": {
+        "tr": "Bir hızlı filtre başlığında henüz seçim yokken bir etikete sağ tıklamak, o etiket dışındaki tüm etiketleri seçer. Ardından sol tıkla etiketler her zamanki gibi tek tek eklenip çıkarılır. Başlıkta seçim varken sağ tık bir şey değiştirmez.",
+        "en": "When a quick filter heading has no selection yet, right-clicking a value selects every other value. Left-click then adds or removes values one by one as before. Right-click changes nothing once the heading has a selection."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "quick-filter-right-click-all-except.png",
+        "alt": {"tr": "TAKIM'a sağ tıklandıktan sonra diğer beş Product Main Definition etiketi seçili", "en": "The other five Product Main Definition values selected after right-clicking TAKIM"},
+        "caption": {"tr": "Koleksiyon hızlı filtresinde TAKIM hariç tüm etiketler seçildi (demo veri).", "en": "All values except TAKIM selected in the Collection quick filter (demo data)."}
+      }
     }
   ]
 }
