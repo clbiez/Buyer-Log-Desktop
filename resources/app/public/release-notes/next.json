@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-30",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen",
-    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio"
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen · Fiyat Masasında sütun filtreleri ve E-Posta Hazırla",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio · Pricing Desk column filters and Prepare E-Mail"
   },
   "summary": {
-    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz. Sağ alt bildirimlerin görünümü ve yerleşimi düzeltildi.",
-    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines. Improved the appearance and layout of bottom-right notifications."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz. Sağ alt bildirimlerin görünümü ve yerleşimi düzeltildi. Fiyat Masası matrisinde başlık kaydırırken ezilmiyor; Model, Klasman, Kumaş ve MB Ay gibi alanlar başlıktan filtrelenebiliyor. Quotation kaydından E-Posta Hazırla ile mevcut ya da yeni üreticiye yeni kayıt açmadan fiyat talebi e-postası hazırlanır.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines. Improved the appearance and layout of bottom-right notifications. The Pricing Desk matrix header no longer gets covered while scrolling, and fields such as Model, Classification, Fabric and MB Month can be filtered from the header. Prepare E-Mail on a quotation prepares a pricing request e-mail to existing or new manufacturers without creating a new record."
   },
   "changes": [
     {
