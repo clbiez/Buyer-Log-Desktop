@@ -21,7 +21,7 @@ test('Claude and Codex share evidence, PR gates and honest release reporting',()
   for(const token of ['Kanıta dayalı eleştirel','P0','P1','P2','P3','buyerlog-pr-fast-checks.yml','TR/EN dil desteği','release-notes/next.json']){
     assert.ok(c.includes(token),'contract missing: '+token);
   }
-  for(const token of ['CLAUDE.md','PNG ekran görüntüsü','PR/merge/TEST/STABLE']){
+  for(const token of ['CLAUDE.md','visual.kind="none"','PR/merge/TEST/STABLE']){
     assert.ok(a.includes(token),'Codex fast path missing: '+token);
   }
 });

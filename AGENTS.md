@@ -27,8 +27,8 @@ Node + Express, tarayıcı istemcili, yerel-öncelikli sipariş/koleksiyon yöne
 - **TR + EN:** görünen her metin aynı committe iki dilde (`L('Kaydet','Save')`).
   `tests/fixtures/i18n-coverage-baseline.json` boş kalır.
 - **Sürüm notu:** görünür değişiklikte `resources/app/public/release-notes/next.json`
-  + gerçek post-change **PNG ekran görüntüsü**; ekranda değişiklik olmayan
-  fix/improvement için `visual.kind="none"` + TR/EN `reason`.
+  TR+EN metin kaydı, `visual.kind="none"`. Ekran görüntüsü alma;
+  yalnız kullanıcı isterse (`CLAUDE.md` §4.2).
 - **Performans:** kademe seç — N/A (runtime etkisi yok) · L1 tek önce/sonra ölçüm ·
   L2 3 çift A/B yalnız sıcak yol/büyük veri/sync/başlangıç. Karar PR'da yazılır.
 - **UI:** `DESIGN_SYSTEM.md` tokenları ve Motion+; yeni renk/animasyon motoru yok.
