@@ -72,6 +72,16 @@
     if (!rec || !Core) return '';
     return Core.summary(rec, isEn() ? 'en' : 'tr');
   }
+  /* Sunum Stüdyosu (BLCellChips): kart modeli ve önbellek anahtarı; kayıt yoksa null → stüdyo metne düşer. */
+  function chipModel(row) {
+    const rec = recordFor(row);
+    return rec && Core ? Core.chipLines(rec, isEn() ? 'en' : 'tr') : null;
+  }
+  function chipKey(row) {
+    if (S.status !== 'ready') void ensure();
+    const rec = recordFor(row);
+    return rec ? `${keyOf(row)}\u0001${rec.classId}\u0001${S.version}` : '';
+  }
   function detail(rec) {
     if (!rec) return S.run ? T('Sınıflandırma sürüyor; bu model henüz işlenmedi.', 'Classification is running; this model has not been processed yet.') : T('Henüz sınıflanmadı. Sütun başlığındaki ▶ ile şimdi başlatabilirsiniz.', 'Not classified yet. Use ▶ in the column header to start now.');
     const lines = [rec.classId];
@@ -82,47 +92,51 @@
     if (rec.reason) lines.push(rec.reason);
     return lines.join('\n');
   }
-  /* Kumaş hücresinin iki satırlı ortak sınıflarıyla (collection-spreadsheet.css): 1. satır sınıf kodu
-     ve yapı (görselden), 2. satır kumaş ve baskı (kuraldan). Ayrı görünüm/CSS eklenmez. */
-  /* Hücrenin içeriği yalnız model anahtarına bağlıdır; bu yüzden veri gelince tablo yeniden
-     çizilmeden hücreler yerinde güncellenebilir (data-mc). */
-  /* Hücre her zaman AYNI yapıyı taşır: sabit boyutlu, yerleşimi kapalı kutu (.kolMcBox, contain:strict)
-     içinde kod etiketi + iki satır. Veri gelince yalnız metin düğümlerinin içeriği ve title değişir.
-     Ölçüm (3.000 satır, Chromium): tabloda öğe ekleyip çıkarmak sayfanın tamamında ~100 ms stil
-     hesabı tetikliyor; yalnız metin düğümü güncellemesi stil hesabı gerektirmez (~4 ms). */
-  const TD_CLASS = 'kolBestCell kolFabricTd kolMcTd';
-  const EMPTY = '\u200b'; // boş metin düğümü yerine: düğüm her zaman var olur, sonradan yalnız içeriği değişir
-  function cellParts(key) {
+  /* Hücre: sabit boyutlu, yerleşimi kapalı kutu (.kolMcBox, contain:strict) içinde ortak hücre kartları
+     (Core.cardsHtml: sınıf kodu + özellik kartları). Kartların yapısı modele göre değiştiği için veri
+     gelince kutu içeriği yeniden yazılır; bu tabloda öğe değişikliği ~100 ms stil hesabı tetikler (ölçüm).
+     Bu yüzden yalnız içeriği değişen hücrelere dokunulur (data-mcv) ve çalışma sürerken hücreler en çok
+     2 dakikada bir tazelenir; ilerleme başlıkta anlık görünür. */
+  const TD_CLASS = 'kolBestCell kolMcTd';
+  const PATCH_EVERY_MS = 2 * 60 * 1000;
+  // Kayıt nesnesi başına (dil ile) bir kez kurulur: çizim ve 2 dakikalık tazeleme aynı kartları yeniden üretmez.
+  // Kayıt güncellenince yeni nesne gelir, önbellek kendiliğinden düşer.
+  const cellMemo = new WeakMap();
+  function cellState(key) {
     const rec = key ? S.records.get(key) || null : null;
-    const title = [rec && Core ? Core.summary(rec, isEn() ? 'en' : 'tr') : '', detail(rec)].filter(Boolean).join('\n');
-    if (!rec || !Core) return { title, code: '—', line1: S.run ? T('Sınıflanıyor…', 'Classifying…') : EMPTY, line2: EMPTY };
-    const p = Core.summaryParts(rec, isEn() ? 'en' : 'tr');
-    return { title, code: rec.classId, line1: p.construction || EMPTY, line2: p.material || EMPTY };
+    const lang = isEn() ? 'en' : 'tr';
+    if (!rec || !Core) {
+      const label = S.run ? T('Sınıflanıyor…', 'Classifying…') : '—';
+      return { title: detail(rec), version: `none:${lang}:${label}`, html: `<div class="blCellLine"><span class="blCellNone">${esc(label)}</span></div>` };
+    }
+    const hit = cellMemo.get(rec);
+    if (hit && hit.lang === lang) return hit;
+    const out = { lang, title: [Core.summary(rec, lang), detail(rec)].filter(Boolean).join('\n'), version: `${rec.classId}:${lang}`, html: Core.cardsHtml(rec, lang) };
+    cellMemo.set(rec, out);
+    return out;
   }
-  /* td > kutu (.kolMcBox.kolFabricLine) > [kod etiketi] satır1 <br> satır2 — hücre başına 4 öğe.
-     Ölçüm: açılışta stil ~60 kez yeniden hesaplanır ve maliyet öğe sayısıyla büyür; iç içe satır
-     kapsayıcıları (8 öğe) yerine düz metin düğümleri kullanılır. Kod etiketi Kumaş hücresinin ortak
-     görünümünü (.kolFabricLine .kolFabricCode) korur. */
   function cell(row, attributes) {
-    const key = keyOf(row), c = cellParts(key);
-    return `<td class="${TD_CLASS}"${attributes || ''} data-mc="${esc(key)}" title="${esc(c.title)}"><div class="kolMcBox kolFabricLine"><span class="kolFabricCode">${esc(c.code)}</span>${esc(c.line1)}<br>${esc(c.line2)}</div></td>`;
+    const key = keyOf(row), c = cellState(key);
+    return `<td class="${TD_CLASS}"${attributes || ''} data-mc="${esc(key)}" data-mcv="${esc(c.version)}" title="${esc(c.title)}"><div class="kolMcBox">${c.html}</div></td>`;
   }
-  /* Yerinde güncelleme: öğe eklenmez/çıkarılmaz; yalnız metin düğümü içeriği ve title. */
   function patchCell(td) {
-    const c = cellParts(td.getAttribute('data-mc')), box = td.firstElementChild;
-    const nodes = box ? box.childNodes : [];
-    if (!box || nodes.length !== 4 || nodes[1].nodeType !== 3 || nodes[3].nodeType !== 3 || !nodes[0].firstChild) { td.outerHTML = cell({ plmId: td.getAttribute('data-mc') }, ''); return; }
-    const set = (node, value) => { if (node.data !== value) node.data = value; };
-    set(nodes[0].firstChild, c.code); set(nodes[1], c.line1); set(nodes[3], c.line2);
+    const c = cellState(td.getAttribute('data-mc'));
     if (td.title !== c.title) td.title = c.title;
+    if (td.getAttribute('data-mcv') === c.version) return;
+    td.setAttribute('data-mcv', c.version);
+    const box = td.firstElementChild;
+    if (box && box.classList && box.classList.contains('kolMcBox')) box.innerHTML = c.html; else td.innerHTML = `<div class="kolMcBox">${c.html}</div>`;
   }
+  let lastPatchAt = 0;
   /* Veri gelince: bu sütunda filtre/sıralama açıksa satır kümesi değişebilir → tam çizim; değilse
-     yalnız görünür sınıf hücreleri yerinde güncellenir (ölçüm: tam çizim ~500 ms/3.000 satır). */
-  function refreshView() {
+     yalnız içeriği değişen görünür sınıf hücreleri güncellenir (ölçüm: tam çizim ~500 ms/3.000 satır). */
+  function refreshView({ during = false } = {}) {
     if (document.body.dataset.activeTab !== 'koleksiyon') return;
+    if (during && Date.now() - lastPatchAt < PATCH_EVERY_MS) return;
+    lastPatchAt = Date.now();
     let structural = false;
     try { structural = Boolean((kolColFilters.__modelClass__ && kolColFilters.__modelClass__.size) || (kolSort && kolSort.key === '__modelClass__')); } catch (_) { structural = false; } // eslint-disable-line no-undef
-    if (structural) { repaint(); return; }
+    if (structural && !during) { repaint(); return; }
     for (const td of document.querySelectorAll('#kolTable td[data-mc]')) patchCell(td);
   }
   function headerTitle() {
@@ -162,8 +176,8 @@
     return '';
   }
   function headerExtras() {
-    const label = S.run ? T('Sınıflandırma sürüyor', 'Classification is running') : T('Şimdi sınıflandır', 'Classify now');
-    return `<span class="thLabel" data-mc-status>${esc(headerStatusText())}</span><button type="button" class="thFilterBtn" data-mc-run title="${esc(label)}" aria-label="${esc(label)}"${S.run ? ' disabled' : ''}>▶</button>`;
+    const label = S.run ? T('Sınıflandırma sürüyor (durdurmak için tıklayın)', 'Classification is running (click to stop)') : T('Sınıflandır: eksikler, işaretli modeller veya tümü', 'Classify: missing, checked models or all');
+    return `<span class="thLabel" data-mc-status>${esc(headerStatusText())}</span><button type="button" class="thFilterBtn" data-mc-run title="${esc(label)}" aria-label="${esc(label)}" aria-haspopup="menu">▶</button>`;
   }
   /* Çizim yapmadan başlığı güncel tutar (metin ve öznitelik; tablo yeniden çizilmez). */
   function updateHeader() {
@@ -172,13 +186,12 @@
     th.title = headerTitle();
     const status = th.querySelector('[data-mc-status]');
     if (status && status.textContent !== headerStatusText()) status.textContent = headerStatusText();
-    const btn = th.querySelector('[data-mc-run]');
-    if (btn) btn.disabled = Boolean(S.run);
   }
-  function listModels() {
+  /* only: Set(model anahtarı) verilirse yalnız o modeller (işaretli / sağ tıklanan satırlar). */
+  function listModels(only = null) {
     const sd = screen();
     const info = sd && sd.table ? sd.table('koleksiyon', { all: true }) : null;
-    const rows = info && Array.isArray(info.rows) ? info.rows : [];
+    const rows = (info && Array.isArray(info.rows) ? info.rows : []).filter(row => !only || only.has(keyOf(row)));
     const columns = (info && info.columns || []).filter(c => ALLOWED_FIELDS.has(c.key));
     const read = (row, key) => { const c = columns.find(x => x.key === key); try { return c ? String(c.readValue(row) || '') : ''; } catch (_) { return ''; } };
     const byKey = new Map();
@@ -238,7 +251,7 @@
     if (!res.ok) throw Object.assign(new Error(data.error || 'HTTP ' + res.status), { code: data.code || 'HTTP_' + res.status });
     for (const [id, rec] of Object.entries(data.records || {})) S.records.set(id, rec);
     S.version += 1;
-    refreshView();
+    refreshView({ during: true });
     return data;
   }
   async function runAuto() {
@@ -246,14 +259,17 @@
     if (!(await aiReady())) { S.lastAutoAt = Date.now() - RECHECK_MS + RETRY_MS; return null; }
     return startRun();
   }
-  function startRun() {
+  /* Kapsam: only = yalnız bu model anahtarları; force = kayıtlı sonuç olsa da yeniden sor (elle seçim).
+     Varsayılan (otomatik ve "Eksik ve değişenler"): kaydı olmayan, girdisi değişen veya eski okuması
+     baskı yerini içermeyen modeller. Karşılaştırma içerik parmak iziyledir (görsel adresi girmez). */
+  function startRun({ only = null, force = false } = {}) {
     S.lastAutoAt = Date.now();
     const controller = new AbortController(); S.controller = controller;
     const ai = global.BuyerLogAI;
     S.run = Runner.run({
-      listModels: async () => listModels(),
-      fetchStored: async () => Object.fromEntries([...S.records].map(([id, rec]) => [id, { fp: rec.fp }])),
-      fingerprint: Core.fingerprint,
+      listModels: async () => listModels(only),
+      fetchStored: async () => (force ? {} : storedPrints()),
+      fingerprint: Core.contentFingerprint,
       sheetCode: () => Core.sheetCode(),
       drawSheets,
       upload: (blob, name) => ai.uploadFile(new File([blob], name, { type: 'image/jpeg' }), { signal: controller.signal }),
@@ -268,7 +284,8 @@
   }
   /* Elle başlatma (başlıktaki ▶): kullanıcının açık eylemi olduğu için LCW AI bağlı değilse LCW AI'ın
      kendi giriş akışı açılır (önce sessiz, gerekirse küçük giriş penceresi). */
-  async function runManual() {
+  const storedPrints = () => Object.fromEntries([...S.records].map(([id, rec]) => [id, { fp: rec.stale ? '' : rec.cfp || '' }]));
+  async function runManual(scope = {}) {
     if (S.run) return S.run;
     if (!Core || !Runner) return null;
     const ai = global.BuyerLogAI;
@@ -278,18 +295,168 @@
       if (!(await aiReady())) { S.runStatus = { state: 'stopped', stopCode: 'LCWAI_AUTH_REQUIRED', done: 0, total: 0 }; updateHeader(); return null; }
     }
     if (S.loadedAt === 0) await ensure();
-    return startRun();
+    return startRun(scope);
+  }
+  /* Satır kimliklerinden (Koleksiyon satır id) model anahtarları; renk satırları aynı modele düşer. */
+  function keysForRowIds(ids) {
+    const want = new Set((ids || []).map(String)), out = new Set();
+    let rows = []; try { rows = kolRows; } catch (_) { rows = []; } // eslint-disable-line no-undef
+    for (const row of rows || []) if (want.has(String(row && row.id))) { const k = keyOf(row); if (k) out.add(k); }
+    return out;
+  }
+  function checkedKeys() {
+    const sd = screen();
+    let info = null; try { info = sd && sd.table ? sd.table('koleksiyon', { all: true }) : null; } catch (_) { info = null; }
+    return keysForRowIds(info && info.selectedIds || []);
+  }
+  function rerun(keys) { return keys && keys.size ? runManual({ only: keys, force: true }) : null; }
+  /* Sağ tık menüsü (Model Sınıfı hücresi): sağ tıklanan model ya da aynı sütunda seçili hücrelerin modelleri. */
+  function contextActions(row, rowIds) {
+    if (!Core || !Runner) return [];
+    const keys = keysForRowIds(rowIds && rowIds.length ? rowIds : [row && row.id]);
+    if (!keys.size) { const k = keyOf(row); if (k) keys.add(k); }
+    const n = keys.size;
+    return [{ label: n > 1 ? T(`${n} modeli yeniden sınıfla`, `Reclassify ${n} models`) : T('Bu modeli yeniden sınıfla', 'Reclassify this model'), disabled: Boolean(S.run) || !n, run: () => void rerun(keys) }];
+  }
+  /* Başlıktaki ▶: kapsam menüsü. Çalışma sürerken yalnız "Durdur". */
+  function closeRunMenu() {
+    const m = document.querySelector('.mcRunMenu');
+    if (!m) return;
+    if (global.BLLayerSystem && global.BLLayerSystem.closeMenu) global.BLLayerSystem.closeMenu(m);
+    m.remove();
+    document.removeEventListener('pointerdown', runMenuOutside, true);
+  }
+  function runMenuOutside(e) { const m = document.querySelector('.mcRunMenu'); if (m && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-mc-run]'))) closeRunMenu(); }
+  function openRunMenu(anchor) {
+    closeRunMenu();
+    if (!Core || !Runner) return;
+    const items = [];
+    if (S.run) items.push({ label: T('Sınıflandırmayı durdur', 'Stop classification'), run: cancel });
+    else {
+      const models = listModels(), stored = storedPrints();
+      const missing = models.filter(m => { const st = stored[m.id]; return !st || st.fp !== Core.contentFingerprint(m.input); }).length;
+      const checked = checkedKeys();
+      items.push({ label: T(`Eksik ve değişenleri sınıfla (${missing})`, `Classify missing and changed (${missing})`), disabled: !missing, run: () => void runManual() });
+      items.push({ label: checked.size ? T(`İşaretli ${checked.size} modeli yeniden sınıfla`, `Reclassify ${checked.size} checked models`) : T('İşaretli modelleri yeniden sınıfla (işaretli yok)', 'Reclassify checked models (none checked)'), disabled: !checked.size, run: () => void rerun(checked) });
+      items.push({ label: T(`Tümünü yeniden sınıfla (${models.length})`, `Reclassify all (${models.length})`), disabled: !models.length, run: () => {
+        const ok = global.confirm(T(`${models.length} modelin tümü LCW AI'a yeniden sorulacak; mevcut sınıflar yeni okumayla değişir. Devam edilsin mi?`, `All ${models.length} models will be sent to LCW AI again; current classes are replaced by the new reading. Continue?`));
+        if (ok) void runManual({ force: true });
+      } });
+    }
+    const menu = document.createElement('div');
+    menu.className = 'kolSpreadsheetContextMenu mcRunMenu'; menu.setAttribute('role', 'menu');
+    for (const it of items) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.label; b.disabled = Boolean(it.disabled);
+      b.addEventListener('click', () => { if (b.disabled) return; closeRunMenu(); it.run(); });
+      menu.appendChild(b);
+    }
+    document.body.appendChild(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(r.left, global.innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = Math.min(global.innerHeight - menu.offsetHeight - 4, r.bottom + 4) + 'px';
+    if (global.BLLayerSystem && global.BLLayerSystem.openMenu) global.BLLayerSystem.openMenu(menu, { trigger: anchor, onClose: closeRunMenu, label: T('Sınıflandırma kapsamı', 'Classification scope') });
+    setTimeout(() => document.addEventListener('pointerdown', runMenuOutside, true), 0);
+  }
+  /* ---------- Özellik bazlı filtre paneli ----------
+     Bölümler: durum, aile, yaka, kapama, kol boyu, bel/paça/boy, gövde, detay, kumaş tipi, şardon,
+     gramaj, karışım, baskı yeri, sınıf kodu. Aynı bölümde seçimler VEYA, bölümler arası VE. Sonuç
+     mevcut filtre altyapısına sınıf kodu kümesi olarak yazılır (kolColFilters.__modelClass__): kayıt,
+     aktif filtre göstergesi ve "Filtreleri temizle" aynı kalır. Ortak panel sınıfları kullanılır. */
+  // Set modelinde her parçanın kumaşı ayrı değerdir (A 150 gsm, B 200 gsm); tekrarlar bir kez sayılır.
+  const fabricsOf = rec => (!rec ? [] : Array.isArray(rec.parts) && rec.parts.length ? rec.parts.map(p => p.fabric || {}) : [rec.fabric || {}]);
+  const FACETS = [
+    { id: 'status', tr: 'Durum', en: 'Status', of: rec => [rec ? 'classified' : 'unclassified'], label: v => (v === 'classified' ? T('Sınıflanmış', 'Classified') : T('Sınıflanmamış', 'Not classified')) },
+    { id: 'family', tr: 'Ürün ailesi', en: 'Product family', of: rec => (rec ? [rec.family] : []), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : Core.familyLabel(v, isEn() ? 'en' : 'tr')) },
+    ...['neckline', 'closure', 'sleeveLength', 'waist', 'legShape', 'legLength', 'dressLength', 'silhouette', 'filling', 'construction'].map(id => ({ id, attr: id, of: rec => (rec && rec.values && rec.values[id] != null ? [rec.values[id]] : []) })),
+    { id: 'details', attr: 'details', of: rec => (rec && rec.values && Array.isArray(rec.values.details) ? (rec.values.details.length ? rec.values.details : ['none']) : []), label: v => (v === 'none' ? T('Detay yok', 'No details') : Core.label('details', v, isEn() ? 'en' : 'tr')) },
+    { id: 'fabricType', attr: 'fabricType', of: rec => fabricsOf(rec).map(f => f.type || '?') },
+    { id: 'brushing', tr: 'Şardon', en: 'Brushing', of: rec => fabricsOf(rec).map(f => f.brushing || '-'), label: v => (v === '-' ? T('Belirtilmemiş', 'Not stated') : Core.BRUSHING[v] ? Core.BRUSHING[v][isEn() ? 'en' : 'tr'] : v) },
+    { id: 'gsm', tr: 'Gramaj', en: 'Weight', of: rec => fabricsOf(rec).map(f => (f.gsm != null ? String(f.gsm) : '?')), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : `${v} gsm`) },
+    { id: 'composition', tr: 'Karışım', en: 'Composition', of: rec => fabricsOf(rec).map(f => (f.compositionKey ? Core.compositionShort(f.compositionKey) : '?')), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : v) },
+    { id: 'print', attr: 'printPlacement', of: rec => (!rec ? [] : !rec.print || !rec.print.known ? ['?'] : rec.print.places.length ? rec.print.places : ['none']), label: v => (v === 'none' ? T('Baskısız', 'No print') : Core.label('printPlacement', v, isEn() ? 'en' : 'tr')) },
+    { id: 'code', tr: 'Sınıf kodu', en: 'Class code', of: rec => (rec ? [rec.classId] : []), label: v => v },
+  ];
+  const facetName = f => (f.attr ? Core.attrName(f.attr, isEn() ? 'en' : 'tr') : T(f.tr, f.en));
+  const facetLabel = (f, v) => (f.label ? f.label(v) : v === '?' ? T('bilinmiyor', 'unknown') : Core.label(f.attr, v, isEn() ? 'en' : 'tr'));
+  S.facetSel = {};
+  function filterRows() {
+    let rows = [], filters = {};
+    try { rows = Array.isArray(kolRows) ? kolRows : []; filters = kolColFilters || {}; } catch (_) { rows = []; } // eslint-disable-line no-undef
+    const others = Object.entries(filters).filter(([k, set]) => k !== '__modelClass__' && set && set.size);
+    if (!others.length || typeof kolFilterValue !== 'function') return rows; // eslint-disable-line no-undef
+    return rows.filter(r => others.every(([k, set]) => set.has(kolFilterValue(r, k)))); // eslint-disable-line no-undef
+  }
+  function matches(rec, sel) {
+    return FACETS.every(f => { const want = sel[f.id]; if (!want || !want.size) return true; return f.of(rec).some(v => want.has(v)); });
+  }
+  function applyFacets(sel) {
+    const active = Object.values(sel).some(set => set && set.size);
+    try {
+      if (!active) delete kolColFilters.__modelClass__; // eslint-disable-line no-undef
+      else {
+        const ids = new Set();
+        for (const row of filterRows()) { const rec = recordFor(row); if (matches(rec, sel)) ids.add(rec ? rec.classId : ''); }
+        kolColFilters.__modelClass__ = ids.size ? ids : new Set(['\u0000']); // eslint-disable-line no-undef
+      }
+      if (typeof saveKolColState === 'function') saveKolColState(); // eslint-disable-line no-undef
+    } catch (_) { /* Koleksiyon yüklü değil */ }
+    repaint();
+  }
+  function closePanel() { const old = document.querySelector('.mcFilterPanel'); if (old) old.remove(); document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', onKey, true); }
+  function outside(e) { const p = document.querySelector('.mcFilterPanel'); if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('[data-mc-filter]'))) closePanel(); }
+  function onKey(e) { if (e.key === 'Escape') closePanel(); }
+  function openFilter(anchor) {
+    closePanel();
+    if (!Core) return;
+    const rows = filterRows(), counts = new Map(FACETS.map(f => [f.id, new Map()]));
+    for (const row of rows) { const rec = recordFor(row); for (const f of FACETS) for (const v of new Set(f.of(rec))) counts.get(f.id).set(v, (counts.get(f.id).get(v) || 0) + 1); }
+    let persisted = 0; try { persisted = kolColFilters.__modelClass__ ? kolColFilters.__modelClass__.size : 0; } catch (_) { persisted = 0; } // eslint-disable-line no-undef
+    const sel = {}; for (const [k, set] of Object.entries(S.facetSel)) sel[k] = new Set(set);
+    const panel = document.createElement('div');
+    panel.className = 'colFilterPanel kolColFilterPanel mcFilterPanel';
+    const fields = FACETS.filter(f => counts.get(f.id).size > 1 || (sel[f.id] && sel[f.id].size)).map(f => {
+      const vals = [...counts.get(f.id)].sort((a, b) => b[1] - a[1] || facetLabel(f, a[0]).localeCompare(facetLabel(f, b[0]), isEn() ? 'en' : 'tr'));
+      const chosen = sel[f.id] ? sel[f.id].size : 0;
+      const open = chosen > 0 || ['neckline', 'details', 'fabricType', 'print'].includes(f.id);
+      const search = vals.length > 8 ? `<input type="search" class="kolFabricFacetSearch" data-mc-search="${esc(f.id)}" placeholder="${esc(T('Ara…', 'Search…'))}" aria-label="${esc(`${T('Ara', 'Search')}: ${facetName(f)}`)}">` : '';
+      return `<details class="kolFabricFacetField"${open ? ' open' : ''}><summary>${esc(facetName(f))}${chosen ? ` (${chosen})` : ''}</summary>${search}<div class="kolFabricFacetOptions">${vals.map(([v, n]) => `<label class="kolFabricFacetOption" data-mc-label="${esc(facetLabel(f, v).toLocaleLowerCase(isEn() ? 'en' : 'tr'))}"><input type="checkbox" data-mc-facet="${esc(f.id)}" value="${esc(v)}"${sel[f.id] && sel[f.id].has(v) ? ' checked' : ''}> <span>${esc(facetLabel(f, v))} <i>${n}</i></span></label>`).join('')}</div></details>`;
+    }).join('');
+    const note = persisted && !Object.values(sel).some(x => x && x.size) ? `<p class="cfpHeader">${esc(T(`Kayıtlı filtre: ${persisted} sınıf. Yeni seçim onun yerine geçer.`, `Saved filter: ${persisted} classes. A new selection replaces it.`))}</p>` : '';
+    panel.innerHTML = `<div class="kolSpreadsheetFilterSort"><button type="button" data-mc-sort="1">${esc(T('A → Z', 'A → Z'))}</button><button type="button" data-mc-sort="-1">${esc(T('Z → A', 'Z → A'))}</button></div>${note}<section class="kolFabricFacetPanel"><strong>${esc(T('Özelliklere göre süz', 'Filter by attributes'))}</strong>${fields || `<p>${esc(T('Henüz süzülecek sınıf yok.', 'No classes to filter yet.'))}</p>`}</section><div class="cfpApplyRow"><button type="button" class="cfpApplySelection" data-mc-apply>${esc(T('Uygula', 'Apply'))}</button><button type="button" class="numFilterClear cfpRemoveSelection" data-mc-clear>${esc(T('Filtreyi Kaldır', 'Remove Filter'))}</button></div>`;
+    document.body.appendChild(panel);
+    if (global.BLFloatingPlacement && global.BLFloatingPlacement.place) global.BLFloatingPlacement.place(panel, anchor, { left: rect => rect.left - 320 });
+    panel.addEventListener('change', e => {
+      const box = e.target.closest && e.target.closest('[data-mc-facet]'); if (!box) return;
+      const id = box.getAttribute('data-mc-facet'); sel[id] = sel[id] || new Set();
+      if (box.checked) sel[id].add(box.value); else sel[id].delete(box.value);
+    });
+    panel.addEventListener('input', e => {
+      const q = e.target.getAttribute && e.target.getAttribute('data-mc-search'); if (!q) return;
+      const term = String(e.target.value || '').trim().toLocaleLowerCase(isEn() ? 'en' : 'tr');
+      for (const lab of e.target.parentElement.querySelectorAll('[data-mc-label]')) lab.hidden = Boolean(term) && !lab.getAttribute('data-mc-label').includes(term);
+    });
+    panel.addEventListener('click', e => {
+      const t = e.target.closest ? e.target.closest('button') : null; if (!t) return;
+      if (t.hasAttribute('data-mc-apply')) { S.facetSel = sel; closePanel(); applyFacets(sel); }
+      else if (t.hasAttribute('data-mc-clear')) { S.facetSel = {}; closePanel(); applyFacets({}); }
+      else if (t.hasAttribute('data-mc-sort')) { try { kolSort = { key: '__modelClass__', dir: Number(t.getAttribute('data-mc-sort')) || 1 }; } catch (_) { /* yok */ } closePanel(); repaint(); } // eslint-disable-line no-undef
+    });
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('keydown', onKey, true);
   }
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     // Yakalama aşaması: başlık tıklaması (sıralama) tetiklenmeden önce ▶ işlenir.
     document.addEventListener('click', event => {
+      const filterBtn = event.target && event.target.closest ? event.target.closest('[data-mc-filter]') : null;
+      if (filterBtn) { event.preventDefault(); event.stopPropagation(); if (document.querySelector('.mcFilterPanel')) closePanel(); else openFilter(filterBtn); return; }
       const btn = event.target && event.target.closest ? event.target.closest('[data-mc-run]') : null;
       if (!btn) return;
       event.preventDefault(); event.stopPropagation();
-      void runManual();
+      if (document.querySelector('.mcRunMenu')) closeRunMenu(); else openRunMenu(btn);
     }, true);
   }
   function cancel() { if (S.controller) S.controller.abort(); }
 
-  global.BLModelClassUI = Object.freeze({ ensure, text, cell, detail, headerTitle, headerExtras, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
+  global.BLModelClassUI = Object.freeze({ ensure, text, cell, chipModel, chipKey, detail, headerTitle, headerExtras, openFilter, openRunMenu, contextActions, matches, FACETS, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
 })(typeof window !== 'undefined' ? window : globalThis);

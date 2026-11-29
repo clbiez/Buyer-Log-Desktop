@@ -86,7 +86,7 @@
   const defaultFields = (ids, tab) => sourceOf(tab).fields.filter(id => ids.includes(id)).slice(0, 5);
   const defaultLevels = ids => ['productGroup'].filter(id => ids.includes(id));
 
-  /* ---------------- Çip görünümü (Kumaş, Artwork Detail) ----------------
+  /* ---------------- Çip görünümü (Kumaş, Artwork Detail, Model Sınıfı) ----------------
      Tablodaki kart hücresinin yapısal modeli BLCellChips'ten okunur; yalnız okuma,
      kaynak satır değişmez. Değeri kartı/önbelleği olmayan hücre metin kalır. */
   const columnId = key => 'col.' + String(key).replace(/[^\w.%-]/g, '_').slice(0, 56);
@@ -100,7 +100,7 @@
     if (!S.doc.style.chips || !chipField(f)) return null;
     const m = S.models.get(id), spec = S.chipKinds.get(f);
     if (!m || !m.row) return null;
-    const lang = isEn() ? 'en' : 'tr', raw = String(m.row[spec.key] == null ? '' : m.row[spec.key]);
+    const lang = isEn() ? 'en' : 'tr', raw = root.BLCellChips.raw ? String(root.BLCellChips.raw(spec.kind, m.row, spec.key) || '') : String(m.row[spec.key] == null ? '' : m.row[spec.key]);
     if (!raw.trim()) return null;
     // Kumaş modeli yalnız değere, artwork modeli PLM kaydına bağlıdır.
     const key = `${spec.kind}\u0001${lang}\u0001${raw}\u0001${spec.kind === 'artwork' ? id : ''}\u0001${S.doc.style.fabricCode ? 1 : 0}`;
@@ -433,8 +433,8 @@
     $('[data-pop="arrange"]').innerHTML = `${sprite('layout-align-top')}<span>${esc(L('Yeniden düzenle', 'Rearrange'))}</span>`;
     $('[data-ps="chipMode"] [data-v="chips"]').textContent = L('Çip', 'Chips'); $('[data-ps="chipMode"] [data-v="text"]').textContent = L('Metin', 'Text');
     $('[data-ps="fabricCodeWrap"]').title = L('Kapalıyken kumaş çipinde kod gösterilmez: üstte kumaş adı, altta karışım ve gramaj', 'When off, fabric chips hide the code: fabric name on top, composition and weight below');
-    $('[data-ps="chipModeWrap"]').title = L('Kumaş ve Artwork Detail kartlarda ve grup başlıklarında tablodaki gibi çip ya da düz metin olarak gösterilir', 'Fabric and Artwork Detail appear on cards and group titles as chips, like in the table, or as plain text');
-    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kumaş/Artwork', 'Fabric/Artwork'], ['fabricCode', 'Kumaş kodu', 'Fabric code']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
+    $('[data-ps="chipModeWrap"]').title = L('Kumaş, Artwork Detail ve Model Sınıfı kartlarda ve grup başlıklarında tablodaki gibi çip ya da düz metin olarak gösterilir', 'Fabric, Artwork Detail and Model Class appear on cards and group titles as chips, like in the table, or as plain text');
+    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kartlar', 'Cards'], ['fabricCode', 'Kumaş kodu', 'Fabric code']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
     $('[data-ps="brkWrap"]').title = L('Her ana grup yeni bir sayfadan başlar', 'Each top-level group starts on a new page');
     $('[data-o="landscape"]').title = L('Yatay', 'Landscape'); $('[data-o="landscape"]').setAttribute('aria-label', L('Yatay', 'Landscape'));
     $('[data-o="portrait"]').title = L('Dikey', 'Portrait'); $('[data-o="portrait"]').setAttribute('aria-label', L('Dikey', 'Portrait'));

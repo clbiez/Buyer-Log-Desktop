@@ -14,6 +14,7 @@ const { SERVER_DATA_ROOT, atomicWriteBuffer } = require('../user-data');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const core = require('../../public/model-classification-core');
 const fabricInfo = require('./plm-fabric-info');
+const fabricCards = require('../../public/fabric-cards-engine');
 
 const DEFAULT_FILE = path.join(SERVER_DATA_ROOT, 'model-classes.json');
 const MAX_MODELS = 100000;
@@ -28,7 +29,8 @@ function normalizeAi(raw) {
   const out = {};
   for (const [k, val] of Object.entries(raw)) {
     const key = text(k, 12).toLowerCase();
-    if (!/^[a-z]{1,8}$/.test(key) || key === 'k' || key === 'key') continue;
+    // Set parçası önekli kodlar ("a.neck") da saklanır.
+    if (!/^(?:[a-z]\.)?[a-z]{1,8}$/.test(key) || key === 'k' || key === 'key') continue;
     out[key] = text(val, key === 'r' ? 200 : key === 'new' ? 200 : 300);
   }
   return out;
@@ -80,18 +82,63 @@ function parsedFabric(textValue) {
   }
   return hit;
 }
+/* Çok kumaşlı metin ("A - 3859-… / B - 2832-…") parça başına ayrıştırılır (Kumaş kartlarıyla aynı
+   bölücü); tek kumaşta metnin tamamı. */
+const piecesCache = new Map();
+function fabricPiecesOf(textValue) {
+  if (!textValue) return [];
+  let hit = piecesCache.get(textValue);
+  if (hit === undefined) {
+    if (piecesCache.size >= CACHE_LIMIT) piecesCache.clear();
+    const list = fabricCards.parts(textValue);
+    hit = list.length > 1 ? list.map(p => ({ label: p.label || '', parsed: parsedFabric(p.raw) })) : [{ label: '', parsed: parsedFabric(textValue) }];
+    piecesCache.set(textValue, hit);
+  }
+  return hit;
+}
+/* Aynı kumaş kodu = aynı kumaş. Kodu paylaşan modellerin kumaş metinleri yazımca farklı olabilir
+   (kart özeti / PLM metni / eksik alan); sınıf bölünmesin diye kod başına en eksiksiz (eşitlikte en
+   sık) faset seti seçilir ve hepsine uygulanır. Depo nesnesi başına bir kez hesaplanır. */
+const fabricConsensusCache = new WeakMap();
+function fabricCodeOf(parsed) { return parsed && parsed.fabricCode && parsed.fabricCode.value || ''; }
+function fabricConsensus(entries, cacheKey) {
+  if (cacheKey && fabricConsensusCache.has(cacheKey)) return fabricConsensusCache.get(cacheKey);
+  const byCode = new Map();
+  for (const parsed of entries.flatMap(entry => fabricPiecesOf(entry.input && entry.input.fabricText).map(p => p.parsed))) {
+    const code = fabricCodeOf(parsed);
+    if (!code) continue;
+    const facets = core.fabricFacets(parsed);
+    const score = (facets.type ? 2 : 0) + (facets.brushing ? 1 : 0) + (facets.gsm != null ? 1 : 0) + (facets.compositionKey ? 1 : 0);
+    const sig = JSON.stringify([facets.type, facets.brushing, facets.gsm, facets.compositionKey]);
+    if (!byCode.has(code)) byCode.set(code, new Map());
+    const bucket = byCode.get(code);
+    const hit = bucket.get(sig) || { facets, score, count: 0 };
+    hit.count += 1; bucket.set(sig, hit);
+  }
+  const out = new Map();
+  for (const [code, bucket] of byCode) {
+    const best = [...bucket.values()].sort((a, b) => b.score - a.score || b.count - a.count)[0];
+    if (best && best.score > 0) out.set(code, Object.freeze({ ...best.facets }));
+  }
+  if (cacheKey) fabricConsensusCache.set(cacheKey, out);
+  return out;
+}
 const recordCache = new WeakMap();
-function recordOf(entry, bomEntryFor) {
+function recordOf(entry, bomEntryFor, consensus = null) {
   const bom = typeof bomEntryFor === 'function' ? bomEntryFor(entry.input.plmId || entry.id) : null;
+  const list = fabricPiecesOf(entry.input.fabricText);
+  const overrides = list.map(p => (consensus ? consensus.get(fabricCodeOf(p.parsed)) || null : null));
   const hit = recordCache.get(entry);
-  if (hit && hit.bom === bom) return hit.rec;
-  const rec = core.buildRecord({ id: entry.id, input: entry.input, ai: entry.ai, parsedFabric: parsedFabric(entry.input.fabricText), bomEntry: bom, model: entry.model, at: entry.at });
-  recordCache.set(entry, { bom, rec });
+  if (hit && hit.bom === bom && hit.overrides.length === overrides.length && hit.overrides.every((o, i) => o === overrides[i])) return hit.rec;
+  const parsed = list.length ? list[0].parsed : null;
+  const rec = core.buildRecord({ id: entry.id, input: entry.input, ai: entry.ai, parsedFabric: list.length > 1 ? null : parsed, fabricOverride: list.length > 1 ? null : overrides[0] || null,
+    fabricPieces: list.length > 1 ? list.map((p, i) => ({ label: p.label, parsedFabric: p.parsed, override: overrides[i] })) : null, bomEntry: bom, model: entry.model, at: entry.at });
+  recordCache.set(entry, { bom, overrides, rec });
   return rec;
 }
 /* İstemciye giden görünüm: çizim, ipucu ve parmak izi için gerekenler (uzun anahtar/not yok). */
 function publicRecord(rec) {
-  return { id: rec.id, fp: rec.fp, classId: rec.classId, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
+  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), classId: rec.classId, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
 }
 
 function createStore(file = DEFAULT_FILE) {
@@ -130,9 +177,10 @@ function createStore(file = DEFAULT_FILE) {
     const store = load();
     const want = Array.isArray(ids) && ids.length ? new Set(ids.map(x => text(x, 120))) : null;
     const models = {};
+    const consensus = fabricConsensus(Object.values(store.models), store.models);
     for (const entry of Object.values(store.models)) {
       if (want && !want.has(entry.id)) continue;
-      models[entry.id] = publicRecord(recordOf(entry, bomEntryFor));
+      models[entry.id] = publicRecord(recordOf(entry, bomEntryFor, consensus));
     }
     return { models, count: Object.keys(store.models).length, taxonomy: core.TAXONOMY_VERSION, stats: store.stats, revision: store._revision, updatedAt: store._updatedAt };
   }
@@ -168,9 +216,11 @@ function acceptAnswer(store, payload, { bomEntryFor = null, now = new Date().toI
   });
   const result = entries.length ? store.save(entries, now) : { saved: [], revision: null };
   const records = {};
-  for (const e of entries) records[e.id] = publicRecord(recordOf(normalizeEntry(e), bomEntryFor));
+  const all = store.load();
+  const consensus = fabricConsensus(Object.values(all.models), all.models);
+  for (const e of entries) records[e.id] = publicRecord(recordOf(all.models[e.id] || normalizeEntry(e), bomEntryFor, consensus));
   return { saved: result.saved, missing: parsed.missing, duplicate: parsed.duplicate, unknown: parsed.unknown.slice(0, 20), records, revision: result.revision };
 }
 
 const defaultStore = createStore();
-module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, parsedFabric, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
+module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, parsedFabric, fabricConsensus, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
