@@ -10,7 +10,7 @@ const handlerStart=modal.indexOf("modal.querySelector('#kolMfrDeskOnly')");
 const handler=modal.slice(handlerStart,modal.indexOf("modal.querySelector('#kolMfrConfirm')",handlerStart));
 
 test('Send to Pricing offers a TR/EN desk-only button that is limited to the pricing V2 dialog',()=>{
-  assert.match(modal,/\$\{pricingTaskV2\?`<button type="button" class="tbtn" id="kolMfrDeskOnly"/);
+  assert.match(modal,/\$\{pricingTaskV2&&!existingRequestId\?`<button type="button" class="tbtn" id="kolMfrDeskOnly"/,'V2 only, and never when the dialog prepares an e-mail for an existing quotation');
   assert.match(modal,/Send to Pricing Desk Only/);
   assert.match(modal,/Yalnız Fiyat Masası’na Gönder/);
 });

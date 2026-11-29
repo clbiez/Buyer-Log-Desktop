@@ -44681,6 +44681,12 @@ function renderKolMfrModal(ctx){
   let pricingStoredLoading = false;
   let storedPricingFilesLoaded = false;
   const pricingTaskV2=!!SRC.pricingTaskV2;
+  // Prepare E-Mail (mevcut quotation): yeni Fiyat Masası kaydı açılmaz; seçilen ve
+  // talepte olmayan üreticiler aynı talebe eklenir, taslaklar o talebe bağlanır.
+  const existingRequestId=pricingTaskV2?String(SRC.existingRequestId||''):'';
+  const pricingConfirmText=n=>existingRequestId
+    ?(appLang==='en'?(n>1?`Prepare E-Mail · ${n} manufacturers`:'Prepare E-Mail'):(n>1?`E-Posta Hazırla · ${n} üretici`:'E-Posta Hazırla'))
+    :(appLang==='en'?(n>1?`Create Request · ${n} manufacturers`:'Create Quotation Request'):(n>1?`Fiyat Talebi Oluştur · ${n} üretici`:'Fiyat Talebi Oluştur'));
   let selectedTopic = mailTopicActiveDescriptor(SRC.defaultTopicKind || SRC.kind || 'pricing');
   if(SRC.defaultTopicId){
     const preferred=mailTopicCatalog().find(topic=>topic.id===SRC.defaultTopicId&&(SRC.defaultTopicKind?topic.kind===SRC.defaultTopicKind:true));
@@ -44812,8 +44818,8 @@ function renderKolMfrModal(ctx){
     <div class="verHistFoot">
       <span style="flex:1;"></span>
       <button type="button" class="tbtn" id="kolMfrCancel">${escapeHtml(L('Vazgeç'))}</button>
-      ${pricingTaskV2?`<button type="button" class="tbtn" id="kolMfrDeskOnly" title="${escapeHtml(appLang==='en'?'Creates only a Pricing Desk request for the selected models; no e-mail draft is prepared. Manufacturers are optional and can be added later on the Pricing Desk.':'Seçili modeller için yalnız Fiyat Masası kaydı açar; e-posta taslağı hazırlanmaz. Üretici seçimi isteğe bağlıdır; üreticiler sonra Fiyat Masası’ndan eklenebilir.')}"><svg class="ic"><use href="#i-bl-quotes"/></svg><span>${escapeHtml(appLang==='en'?'Send to Pricing Desk Only':'Yalnız Fiyat Masası’na Gönder')}</span></button>`:''}
-      <button type="button" class="tbtn primary" id="kolMfrConfirm"><svg class="ic"><use href="#i-file-export"/></svg><span id="kolMfrConfirmLabel">${escapeHtml(_mfrPicked.size>1?(pricingTaskV2?(appLang==='en'?`Create Request · ${_mfrPicked.size} manufacturers`:`Fiyat Talebi Oluştur · ${_mfrPicked.size} üretici`):(appLang==='en'?`Create ${_mfrPicked.size} Separate Draft E-Mails`:`${_mfrPicked.size} Ayrı Taslak E-Posta Oluştur`)):(pricingTaskV2?(appLang==='en'?'Create Quotation Request':'Fiyat Talebi Oluştur'):L('Taslak E-Posta Oluştur')))}</span></button>
+      ${pricingTaskV2&&!existingRequestId?`<button type="button" class="tbtn" id="kolMfrDeskOnly" title="${escapeHtml(appLang==='en'?'Creates only a Pricing Desk request for the selected models; no e-mail draft is prepared. Manufacturers are optional and can be added later on the Pricing Desk.':'Seçili modeller için yalnız Fiyat Masası kaydı açar; e-posta taslağı hazırlanmaz. Üretici seçimi isteğe bağlıdır; üreticiler sonra Fiyat Masası’ndan eklenebilir.')}"><svg class="ic"><use href="#i-bl-quotes"/></svg><span>${escapeHtml(appLang==='en'?'Send to Pricing Desk Only':'Yalnız Fiyat Masası’na Gönder')}</span></button>`:''}
+      <button type="button" class="tbtn primary" id="kolMfrConfirm"><svg class="ic"><use href="#i-file-export"/></svg><span id="kolMfrConfirmLabel">${escapeHtml(_mfrPicked.size>1?(pricingTaskV2?pricingConfirmText(_mfrPicked.size):(appLang==='en'?`Create ${_mfrPicked.size} Separate Draft E-Mails`:`${_mfrPicked.size} Ayrı Taslak E-Posta Oluştur`)):(pricingTaskV2?pricingConfirmText(_mfrPicked.size):L('Taslak E-Posta Oluştur')))}</span></button>
     </div>
   </div>`;
   document.body.appendChild(modal);
@@ -44899,7 +44905,7 @@ function renderKolMfrModal(ctx){
     if(confirmLabel){
       const n=_mfrPicked.size;
       confirmLabel.textContent = pricingTaskV2
-        ? (appLang==='en'?(n>1?`Create Request · ${n} manufacturers`:'Create Quotation Request'):(n>1?`Fiyat Talebi Oluştur · ${n} üretici`:'Fiyat Talebi Oluştur'))
+        ? pricingConfirmText(n)
         : (n>1 ? (appLang==='en'?`Create ${n} Separate Draft E-Mails`:`${n} Ayrı Taslak E-Posta Oluştur`) : L('Taslak E-Posta Oluştur'));
     }
     const confirmBtn=modal.querySelector('#kolMfrConfirm');
@@ -45137,6 +45143,14 @@ function renderKolMfrModal(ctx){
         return !owner || owner.toLocaleLowerCase('tr-TR')===key;
       });
     };
+    // Mevcut quotation'dan açılan Prepare E-Mail aynı talebi günceller (mükerrer kayıt yok).
+    // Talep güncellenemezse taslak hazırlanmaz ve pencere açık kalır: takipsiz
+    // fiyat talebi e-postası gitmesin.
+    let attachedRequest=null;
+    if(existingRequestId){
+      attachedRequest=window.BL_QUOTATIONS?.attachManufacturers?await window.BL_QUOTATIONS.attachManufacturers(existingRequestId,checked):null;
+      if(!attachedRequest){showToast(appLang==='en'?'The quotation record could not be updated; no e-mail draft was prepared.':'Quotation kaydı güncellenemedi; e-posta taslağı hazırlanmadı.');return;}
+    }
     close(); if(SRC.persist) renderKol();
     const btn=document.getElementById(SRC.btnId);
     if(btn){btn.disabled=true;window.BLTableToolbarActionCleanup?.begin?.(btn);}
@@ -45202,7 +45216,7 @@ function renderKolMfrModal(ctx){
     // Her Send to Pricing onayı, e-posta istemcisi sonucu ne olursa olsun tek bir
     // tarihsel Fiyat Çalışması kaydı oluşturur. Böylece başarısız taslak denemeleri
     // dahi takip ekranında ve Not Defteri'nde görünür kalır.
-    const quotationRequest=window.BL_QUOTATIONS?.recordRequest?await window.BL_QUOTATIONS.recordRequest(SRC.persist?'collection':'cp',selRows,checked):null;
+    const quotationRequest=existingRequestId?attachedRequest:(window.BL_QUOTATIONS?.recordRequest?await window.BL_QUOTATIONS.recordRequest(SRC.persist?'collection':'cp',selRows,checked):null);
     const quotationRequestId=String(quotationRequest?.id||'');
     const results=[]; let changed=false;
     let downloadDelay=0; // v6.43 — art arda indirmeler arasına gecikme
