@@ -78,12 +78,38 @@
     });
     return list;
   }
+  /* Fiyatı giren kişi: yürürlükteki fiyatı yazan son geçerli teklif olayı
+     (negotiation() ile aynı liste; geri alınan teklif offers() içinde düşer; onay olayı fiyat sahibini
+     değiştirmez). Boş fiyatta kimse gösterilmez. */
+  function priceEnteredBy(line,request,known){
+    if(price(line&&line.price)==null)return null;
+    const neg=known!==undefined?known:negotiation(line,request);
+    return neg&&neg.lastBy?{by:neg.lastBy,byName:neg.lastByName,at:clean(neg.lastAt)}:null;
+  }
+  /* Ekip renkleri: kayıtlarda sahip ya da editör olarak görünen kişiler kimlik
+     sırasıyla 1…8 renk alır. Aynı kayıtları gören herkes aynı eşlemeyi görür;
+     sekiz kişiye kadar çakışma olmaz, fazlası döngüye girer (ad her zaman yazılır). */
+  const TEAM_COLORS=8;
+  function teamPalette(requests){
+    const ids=new Set();
+    (Array.isArray(requests)?requests:[]).forEach(req=>{
+      if(clean(req&&req.ownerId))ids.add(clean(req.ownerId));
+      (Array.isArray(req&&req.editorIds)?req.editorIds:[]).forEach(id=>{if(clean(id))ids.add(clean(id));});
+    });
+    return new Map([...ids].sort().map((id,i)=>[id,(i%TEAM_COLORS)+1]));
+  }
+  function initials(name){
+    const parts=clean(name).split(/\s+/).filter(Boolean);
+    if(!parts.length)return '?';
+    const text=parts.length>1?parts[0][0]+parts[parts.length-1][0]:parts[0].slice(0,2);
+    return text.toLocaleUpperCase('tr-TR');
+  }
   /* Bir satırın pazarlık özeti: ilk geçerli teklif → son geçerli teklif. */
   function negotiation(line,request){
     const list=offers(line,request).filter(event=>event.value!=null);
     if(!list.length)return null;
     const first=list[0],last=list[list.length-1];
-    return {first:first.value,last:last.value,count:list.length,rounds:new Set(list.map(event=>event.round||1)).size,gainPct:pct(last.value,first.value),firstAt:first.at,lastAt:last.at,previous:list.length>1?list[list.length-2].value:null};
+    return {first:first.value,last:last.value,count:list.length,rounds:new Set(list.map(event=>event.round||1)).size,gainPct:pct(last.value,first.value),firstAt:first.at,lastAt:last.at,lastBy:clean(last.by),lastByName:clean(last.byName),previous:list.length>1?list[list.length-2].value:null};
   }
 
   /* MATRİS: talep içindeki satırlar model × üretici olarak düzenlenir.
@@ -357,5 +383,5 @@
       .sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'tr'));
   }
 
-  return {lineOptions,compareSuppliers,supplierScorecards,supplierLayout,OUTLIER_RATIO,GROUP_DIMENSIONS,price,mean,median,pct,keyOf,effectiveHistory,offers,negotiation,requestMatrix,rowStats,outlierRatio,rounds,requestGain,lane,responseRates,historySeries,filterObservations,dimensionValues,analyze,buyerComparison};
+  return {priceEnteredBy,teamPalette,initials,TEAM_COLORS,lineOptions,compareSuppliers,supplierScorecards,supplierLayout,OUTLIER_RATIO,GROUP_DIMENSIONS,price,mean,median,pct,keyOf,effectiveHistory,offers,negotiation,requestMatrix,rowStats,outlierRatio,rounds,requestGain,lane,responseRates,historySeries,filterObservations,dimensionValues,analyze,buyerComparison};
 });

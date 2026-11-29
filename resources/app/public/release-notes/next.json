@@ -12,6 +12,21 @@
   },
   "changes": [
     {
+      "id": "pricing-desk-team-work",
+      "type": "feature",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Fiyat Masası ekip çalışmasına hazır", "en": "Pricing Desk is ready for team work"},
+      "body": {
+        "tr": "Fiyat talebi listesinde talebi açan kişi en üstte, kişiye özel renk ve baş harfle görünüyor. Matristeki fiyatın altı, fiyatı giren kişinin renginde çiziliyor; hücrenin üzerine gelince baş harf, ad ve saat görünüyor. Ekip Yetkisi ile seçtiğin kişiler açtığın tüm talepleri tek işlemle düzenleyebiliyor ve yeni açtığın talepler aynı ekibi otomatik alıyor.",
+        "en": "The quotation list shows who opened each request at the top, with a personal colour and initials. Each matrix price is underlined in the colour of the person who entered it; hover over the cell to see their initials, name and time. Team Access lets the people you choose edit all quotations you opened in one step, and new quotations you open include the same team automatically."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "pricing-desk-team.png",
+        "alt": {"tr": "Renkli sahip rozetli talep listesi ve fiyatı giren kişiyi gösteren matris", "en": "Quotation list with coloured owner badges and a matrix showing who entered each price"},
+        "caption": {"tr": "Buyer Log Fiyat Masası demo verileriyle üç kişinin aynı talebe girdiği fiyatları gösteriyor.", "en": "Buyer Log Pricing Desk shows prices entered by three people on the same request with demo data."}
+      }
+    },
+    {
       "id": "notification-history-important-events",
       "type": "improvement",
       "module": {"tr": "Bildirim Geçmişi", "en": "Notification History"},

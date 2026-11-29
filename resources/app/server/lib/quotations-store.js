@@ -279,7 +279,10 @@ function createRequest(profile, payload,options={}) {
   const request = normalizeRequest(payload, { ownerId: profile.id, ownerName: profile.displayName });
   request.ownerId = profile.id;
   request.ownerName = clean(profile.displayName || profile.username || profile.id, 240);
-  request.editorIds = [];
+  // Sahip kaydı açarken ekibini doğrudan editör verebilir (setEditors ile aynı
+  // yetki: sahip). Liste yalnız rota geçerli kullanıcıları bildirdiğinde kabul edilir.
+  const validEditors = Array.isArray(options.validUserIds) ? new Set(options.validUserIds) : null;
+  request.editorIds = validEditors ? uniqueIds(payload && payload.editorIds).filter(userId => userId !== request.ownerId && validEditors.has(userId)) : [];
   request.status = 'active';
   request.closedAt = '';
   request.createdAt = clean(payload && payload.createdAt, 80) || now();
@@ -519,6 +522,29 @@ function setEditors(profile, id, editorIds, validUserIds) {
   saveStore(store);
   return request;
 }
+/* Ekip yetkisi: kullanıcının KENDİ (sahibi olduğu) tüm etkin kayıtlarına aynı
+   editörleri tek dosya yazımıyla ekler. Mevcut editörler korunur (yalnız
+   ekleme); başkasının kaydına — Moderatör için de — toplu dokunulmaz. */
+function addTeamEditors(profile, editorIds, validUserIds) {
+  if (!profile || !profile.id) return { updated: 0, requests: [] };
+  const valid = new Set(validUserIds || []);
+  const team = uniqueIds(editorIds).filter(userId => userId !== profile.id && valid.has(userId));
+  const store = loadStore();
+  const changed = [];
+  if (team.length) {
+    const at = now();
+    for (const request of store.requests) {
+      if (request.archived || request.ownerId !== profile.id) continue;
+      const next = uniqueIds([...request.editorIds, ...team]).filter(userId => userId !== request.ownerId);
+      if (next.length === request.editorIds.length) continue;
+      request.editorIds = next;
+      request.updatedAt = at;
+      changed.push(request);
+    }
+  }
+  if (changed.length) saveStore(store);
+  return { updated: changed.length, requests: changed };
+}
 function deleteRequest(profile, id) { return hideRequest(profile, id); }
 function mergeRequests(profile, sourceId, targetId) {
   const store = loadStore();
@@ -621,6 +647,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, addTeamEditors, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

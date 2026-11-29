@@ -46,6 +46,8 @@
  /* Ink colors used by all categorical charts; labels carry category meaning. */
  --ui-chart-1:var(--ui-accent);--ui-chart-2:var(--ui-warning);--ui-chart-3:#376f73;--ui-chart-4:#81523e;
  --ui-chart-5:#665b35;--ui-chart-6:var(--ui-success);--ui-chart-7:var(--ui-danger);--ui-chart-8:#536478;
+ /* Ekip rengi: kişi → --ui-chart-1…8 (ui-components .blTeamColor); kişisiz varsayılan. */
+ --ui-team-color:var(--ui-text-muted);
  --ui-table-row-height:32px;--ui-table-group-height:29px;--ui-table-head-padding:8px;--ui-table-cell-padding:7px;
  --ui-status-default:#667085;--ui-series-color:var(--ui-accent);--ui-metric-color:var(--ui-text);
  --ui-canvas:#f5f7f9;--ui-rail:#f0f3f6;--ui-surface:#fff;--ui-surface-soft:#fafbfc;--ui-surface-strong:#e9edf1;

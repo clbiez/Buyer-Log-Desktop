@@ -3523,7 +3523,8 @@ app.post('/api/quotations', userAccess.requireCapability('QUOTATIONS.CREATE'), e
   try {
     const source = req.body && req.body.source === 'cp' ? 'cp' : 'collection';
     if (!userAccess.hasArea(req.currentUser, source === 'cp' ? 'cp' : 'koleksiyon')) return res.status(403).json({ error: 'Bu quotation kaynağına erişim yetkiniz bulunmuyor.', code: 'ACCESS_AREA_REQUIRED' });
-    const request = await withQuotationWriteRetry(() => quotationStore.createRequest(req.currentUser, req.body || {}), { attempts: 6 });
+    const validUserIds = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => profile.id);
+    const request = await withQuotationWriteRetry(() => quotationStore.createRequest(req.currentUser, req.body || {}, { validUserIds }), { attempts: 6 });
     void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
     userAccess.appendAudit(req.currentUser, 'QUOTATION_CREATE', request.id, { source: request.source, items: request.items.length });
     res.status(201).json({ ok: true, request });
@@ -3608,6 +3609,22 @@ app.patch('/api/quotations/:id/editors', userAccess.requireCapability('QUOTATION
     res.json({ ok: true, request });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_EDITORS_FAILED' });
+  }
+});
+/* Ekip yetkisi: oturumdaki kullanıcının kendi kayıtlarının tümüne seçili
+   editörleri ekler (yalnız ekleme). Tek dosya yazımı; geçici çekişme yeniden denenir. */
+app.post('/api/quotations/team-editors', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '256kb' }), async (req, res) => {
+  try {
+    const validUserIds = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => profile.id);
+    const result = await withQuotationWriteRetry(() => quotationStore.addTeamEditors(req.currentUser, req.body && req.body.editorIds, validUserIds), { attempts: 6 });
+    if (result.updated) {
+      void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+      userAccess.appendAudit(req.currentUser, 'QUOTATION_TEAM_EDITORS', 'quotations', { updated: result.updated, requestIds: result.requests.map(request => request.id) });
+    }
+    // Yanıt yalnız yetki alanını taşır; fiyat satırları yeniden gönderilmez.
+    res.json({ ok: true, updated: result.updated, requests: result.requests.map(request => ({ id: request.id, editorIds: request.editorIds })) });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_TEAM_EDITORS_FAILED' });
   }
 });
 app.post('/api/quotations/merge', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '64kb' }), (req, res) => {
