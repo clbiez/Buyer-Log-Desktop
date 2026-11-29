@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-11-29",
+  "publishedAt": "2026-11-30",
   "bootstrapVisual": false,
   "title": {
     "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar",
     "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles"
   },
   "summary": {
-    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz.",
-    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Sağ alt bildirimlerin görünümü ve yerleşimi düzeltildi.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Improved the appearance and layout of bottom-right notifications."
   },
   "changes": [
     {
@@ -105,6 +105,25 @@
       "body": {
         "tr": "Gruplama çubuğundaki her kırılımın yanında bir tik var. Tiki kaldırdığınız kırılım grup başlıklarında yazılmaz; gruplar, sıralama ve yerleşim aynı kalır. Tercih taslakla birlikte kaydedilir, tiki geri koyunca başlık geri gelir.",
         "en": "Each level in the grouping bar has a checkbox. A level you uncheck is not written in group titles; groups, order and layout stay the same. The choice is saved with the draft, and checking it again brings the title back."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "notification-surfaces",
+      "type": "fix",
+      "module": {
+        "tr": "Bildirimler",
+        "en": "Notifications"
+      },
+      "title": {
+        "tr": "Sağ alt bildirimler artık üst üste binmiyor",
+        "en": "Bottom-right notifications no longer overlap"
+      },
+      "body": {
+        "tr": "E-posta ve PLM ilerleme kartları, Fiyat Masası ve diğer bildirimler açık ve koyu temada opak zemin, ortak çerçeve ve gölge kullanır. Fiyat Masası geri alma sonucu ve PLM hata ayrıntıları da düzgün görüntülenir.",
+        "en": "Email and PLM progress cards, Pricing Desk and other notifications use opaque backgrounds, shared borders and shadows in both themes. Pricing Desk undo results and PLM error details now display correctly."
       },
       "visual": {
         "kind": "none"

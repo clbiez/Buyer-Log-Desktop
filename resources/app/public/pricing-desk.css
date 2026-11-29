@@ -146,8 +146,6 @@
 .pdOther small{display:block;max-width:80px;overflow:hidden;text-overflow:ellipsis}
 
 /* Bildirim */
-.pdToast{position:fixed;right:20px;bottom:20px;display:flex;align-items:center;gap:12px;max-width:min(520px,92vw);padding:10px 12px 10px 14px}
-.pdToast[hidden]{display:none}
 
 /* TURLAR */
 .pdRoundsGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:0;height:100%;min-height:0}

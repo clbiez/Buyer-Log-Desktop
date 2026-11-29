@@ -27,10 +27,9 @@ test('standard notification supports in-place state updates',()=>{
 
 test('edge notification stack reserves space above PLM operations strip',()=>{
   const ops=read('plm-operations.js');
-  const experience=read('experience.css');
-  assert.match(ops,/--plm-ops-strip-offset/);
-  assert.match(ops,/getBoundingClientRect\(\)\.height/);
-  assert.match(experience,/bottom:calc\(18px \+ var\(--plm-ops-strip-offset,0px\)\)/);
+  const design=read('design.css');
+  assert.match(ops,/window\.BLUI\.feedbackDock\(\)\.appendChild\(host\)/);
+  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0;[^}]+flex-direction:column-reverse/);
 });
 
 test('sync guide assets are normal HTML tags, not literal escaped newlines',()=>{

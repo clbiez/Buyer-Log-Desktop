@@ -31,7 +31,7 @@ test('PLM/ASAS işlem bildirimi Buyer Log standart notification yüzeyini kullan
   const ui=read('plm-sync-guide.js');
   const primitives=read('ui-primitives.js');
   const ops=read('plm-operations.js');
-  const experience=read('experience.css');
+  const design=read('design.css');
   const css=read('plm-sync-guide.css');
   assert.match(ui,/window\.showToast\(message,\{kind:'info'/);
   assert.match(ui,/kindLabel:t\('BİLGİLENDİRME','INFORMATION'\)/);
@@ -40,8 +40,8 @@ test('PLM/ASAS işlem bildirimi Buyer Log standart notification yüzeyini kullan
   assert.doesNotMatch(ui,/blSyncGuideProgress/);
   assert.doesNotMatch(css,/\.blSyncGuideProgress/);
   assert.match(primitives,/close\.update=update/);
-  assert.match(ops,/--plm-ops-strip-offset/);
-  assert.match(experience,/bottom:calc\(18px \+ var\(--plm-ops-strip-offset,0px\)\)/);
+  assert.match(ops,/window\.BLUI\.feedbackDock\(\)\.appendChild\(host\)/);
+  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0;[^}]+flex-direction:column-reverse/);
 });
 
 test('PLM doğrudan API kullanır: PLM butonları Edge/Remote Debugging ön koşuluna kilitlenmez',()=>{

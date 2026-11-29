@@ -113,18 +113,30 @@
     const detail=detailText?`<span class="uiFeedbackDetail">${detailText}</span>`:'';
     const actionsList=Array.isArray(options.actions)?options.actions:[];
     const actions=actionsList.length?`<div class="uiFeedbackActions">${actionsList.map(a=>`<button type="button" class="navActionBtn uiFeedbackAction${a.primary?' primary':''}" data-ui-feedback-action="${escapeHtml(a.id)}">${escapeHtml(a.label)}</button>`).join('')}</div>`:'';
-    return `<div class="uiFeedback uiFeedback--${kind}" data-ui-feedback data-kind="${kind}" role="${role}" aria-live="${kind==='error'?'assertive':'polite'}" aria-atomic="true"${kind==='loading'?' aria-busy="true"':''}>${visual}<div class="uiFeedbackCopy"><span class="uiFeedbackKind">${label}</span><span class="uiFeedbackMessage">${text}</span>${detail}${actions}</div>${close}</div>`;
+    return `<div class="uiFeedback uiFeedback--${kind} uiFeedbackSurface" data-ui-feedback data-kind="${kind}" role="${role}" aria-live="${kind==='error'?'assertive':'polite'}" aria-atomic="true"${kind==='loading'?' aria-busy="true"':''}>${visual}<div class="uiFeedbackCopy"><span class="uiFeedbackKind">${label}</span><span class="uiFeedbackMessage">${text}</span>${detail}${actions}</div>${close}</div>`;
   }
 
-  function feedbackHost(placement){
+  function feedbackDock(){
+    let dock=document.getElementById('uiFeedbackDock');
+    if(dock)return dock;
+    dock=document.createElement('div');
+    dock.id='uiFeedbackDock';
+    dock.className='uiFeedbackDock';
+    document.body.appendChild(dock);
+    return dock;
+  }
+
+  function feedbackHost(placement,language){
     if(typeof document==='undefined'||!document.body)return null;
     let host=document.querySelector(`[data-ui-feedback-region="${placement}"]`);
-    if(host)return host;
-    host=document.createElement('div');
-    host.className=`uiFeedbackRegion uiFeedbackRegion--${placement}`;
-    host.dataset.uiFeedbackRegion=placement;
-    host.setAttribute('aria-label',placement==='center'?'Önemli bildirimler':'Bildirimler');
-    document.body.appendChild(host);
+    if(!host){
+      host=document.createElement('div');
+      host.className=`uiFeedbackRegion uiFeedbackRegion--${placement}`;
+      host.dataset.uiFeedbackRegion=placement;
+      (placement==='edge'?feedbackDock():document.body).appendChild(host);
+    }
+    const en=language==='en';
+    host.setAttribute('aria-label',placement==='center'?(en?'Important notifications':'Önemli bildirimler'):(en?'Notifications':'Bildirimler'));
     return host;
   }
 
@@ -132,7 +144,7 @@
     if(typeof document==='undefined')return function closeFeedback(){};
     const kind=normalizeKind(options.kind);
     const placement=options.placement==='center'?'center':'edge';
-    const host=feedbackHost(placement);
+    const host=feedbackHost(placement,options.language);
     if(!host)return function closeFeedback(){};
     let liveOptions={...options,kind};
     let liveMessage=message;
@@ -162,7 +174,10 @@
       closed=true;
       clearTimeout(timer);
       document.removeEventListener('keydown',onDocumentKeydown);
-      if(immediate){remove();return;}
+      if(immediate||document.documentElement?.dataset.blMotion==='off'||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        remove();
+        return;
+      }
       item.classList.add('isLeaving');
       setTimeout(remove,160);
     };
@@ -222,9 +237,7 @@
       nextTemplate.innerHTML=feedbackView(liveMessage,liveOptions);
       const fresh=nextTemplate.content.firstElementChild;
       if(!fresh)return close;
-      const wasIn=item.classList.contains('isIn');
       item.className=fresh.className;
-      if(wasIn)item.classList.add('isIn');
       ['data-kind','role','aria-live','aria-atomic','aria-busy'].forEach(name=>{
         if(fresh.hasAttribute(name))item.setAttribute(name,fresh.getAttribute(name));
         else item.removeAttribute(name);
@@ -235,8 +248,7 @@
     close.update=update;
     close.element=item;
     item._uiFeedbackClose=close;
-    if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>item.classList.add('isIn'));
-    else item.classList.add('isIn');
+    globalThis.BLMotionPlus?.play('overlay',item);
     schedule();
     return close;
   }
@@ -305,5 +317,5 @@
   // Yalnız gerçek tarayıcı penceresinde bağlanır (sahte DOM'lu birim testleri dinleyici sayar).
   if(typeof window!=='undefined'&&typeof document!=='undefined'&&window.document===document)bindLongSelectSearch(document);
 
-  return Object.freeze({STATE_KINDS,bindDialogKeyboard,orbHtml,stateView,renderState,persistenceView,progressView,renderProgress,createProgress,feedbackDuration,feedbackView,notify});
+  return Object.freeze({STATE_KINDS,bindDialogKeyboard,orbHtml,stateView,renderState,persistenceView,progressView,renderProgress,createProgress,feedbackDuration,feedbackView,feedbackDock,notify});
 });

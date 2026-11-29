@@ -155,10 +155,7 @@ button:disabled .ic{--ic-tint-o:.08;}
 .uiState--loading .uiStateOrb{--orb-size:28px;margin-top:1px;}
 .ovLaunchHeading{position:relative;}
 .ovLaunchPulse{display:inline-flex;align-items:center;gap:8px;margin-top:10px;}
-.uiFeedbackRegion--edge{top:auto;bottom:18px;right:18px;width:min(360px,calc(100vw - 36px));flex-direction:column-reverse;}
-.uiFeedbackRegion--edge{bottom:calc(18px + var(--plm-ops-strip-offset,0px));}
 .uiFeedback{padding:10px 12px;gap:10px;}
-.uiFeedbackRegion--edge .uiFeedback.isLeaving{transform:translateY(6px);}
 :is(.tbtn,.navActionBtn).copied .ic{--ic-tint-o:.4;}
 :is(.tbtn,.navActionBtn).isActionWorking{position:relative;}
 :is(.tbtn,.navActionBtn).isActionWorking::after{

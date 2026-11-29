@@ -2171,22 +2171,13 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
   margin-right:auto!important;
 }
 .prepareEmailProgressNote{
-  position:fixed;right:16px;bottom:16px;display:grid;gap:7px;
-  width:min(420px,calc(100vw - 32px));box-sizing:border-box;
-  padding:10px;pointer-events:none;
+  order:1;display:grid;gap:7px;padding:10px 12px;pointer-events:none;
 }
 .prepareEmailOperationHead{display:grid;gap:3px;min-width:0;}
 .prepareEmailOperationTitle{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .prepareEmailOperationStage{overflow-wrap:anywhere;}
-.prepareEmailOperationMeta{display:flex;align-items:flex-start;gap:8px;}
-.prepareEmailOperationMeta>span:last-child{display:grid;gap:1px;min-width:0;}
-.prepareEmailProgressSpinner{
-  width:14px;height:14px;flex:none;margin-top:1px;
-}
-.prepareEmailOperationBar>span{width:38%;}
-@media(max-width:720px){
-  .prepareEmailProgressNote{left:12px!important;right:12px!important;width:auto!important;}
-}
+.prepareEmailOperationMeta{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere;}
+.prepareEmailOperationBar>span{width:100%;opacity:.35;}
 .ovNoteDate{white-space:nowrap;}
 #cpTable tbody tr{height:var(--cp-row-h-cp,var(--cp-row-h,46px));}
 #ordersTable tbody tr{height:var(--cp-row-h-orders,var(--cp-row-h,46px));}
@@ -3186,9 +3177,12 @@ td.formulaCell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .syncStatusActions{padding-left:12px;padding-right:12px;}.syncStatusActions>[data-refresh]{margin-right:0;}
   .syncConflictPanel{margin-left:12px;margin-right:12px;}.syncConflictItem{flex-direction:column;}.syncConflictSides{grid-template-columns:1fr;}
 }
-.plmOpsStrip{position:fixed;right:16px;bottom:16px;max-width:min(420px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;}
+.plmOpsStrip{pointer-events:auto;}
 .plmOpsStrip[hidden]{display:none;}
-.plmOpsStripInner{display:flex;flex-direction:column;gap:8px;padding:10px;}
+.plmOpsStripInner,.plmOpsStripJobs{display:flex;flex-direction:column;gap:8px;}
+.plmOpsStripInner{padding:10px 12px;}
+.plmOpsStripJobs{max-height:min(32vh, 280px);overflow:auto;overscroll-behavior:contain;}
+.plmOpsJob :is(.plmOpsPhase,.plmOpsLine){overflow-wrap:anywhere;}
 .plmOpsOpen{align-self:flex-start;}
 
 .plmOpsJob{display:grid;gap:6px;padding:9px 10px;}
@@ -3211,9 +3205,6 @@ td.formulaCell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .plmOpsEmpty{padding:8px 0;}
 .plmOpsFailures{margin-top:6px;}
 
-@media (max-width:720px){
-  .plmOpsStrip{left:12px;right:12px;max-width:none;}
-}
 .egCardShell{width:min(1260px,calc(100vw - 28px));height:min(880px,calc(100vh - 36px));}
 .egBody{padding:0;display:grid;grid-template-columns:minmax(310px,360px) minmax(0,1fr);gap:0;overflow:hidden;}
 .egDirectory{min-width:0;overflow:hidden;}
