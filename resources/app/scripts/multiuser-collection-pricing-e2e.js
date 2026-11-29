@@ -539,8 +539,8 @@ async function readDesk(page) {
       }
       return [tr.dataset.pdModel, { target: n(tr.querySelector('.pdTarget')?.textContent), best: n(tr.querySelector('.pdStickyBest')?.textContent), delta: n(tr.querySelector('.pdStickyDelta')?.textContent), thumb: nearest }];
     }));
-    // Hücre üzerine gelinmeden onay/drop düğmeleri görünmez (fiyatın üstüne binmez).
-    const visibleActions = [...document.querySelectorAll('.pdMatrix .pdCell .pdApprove,.pdMatrix .pdCell .pdDrop')].filter(button => getComputedStyle(button).opacity !== '0').length;
+    // Onaysız hücrelerde onay düğmesi, fare veya odak hücreye gelince görünür.
+    const visibleActions = [...document.querySelectorAll('.pdMatrix .pdCell .pdApprove')].filter(button => getComputedStyle(button).opacity !== '0').length;
     return {
       rows, visibleActions,
       inputs: inputs.length, disabled: inputs.filter(input => input.disabled).length,

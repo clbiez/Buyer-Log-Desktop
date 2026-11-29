@@ -161,7 +161,7 @@
     clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,undo?7000:3200);
   }
   function hideToast(){const el=document.getElementById('pdToast');if(!el)return;el.classList.add('isOut');setTimeout(()=>{el.hidden=true;},reducedMotion()?0:190);}
-  function snapshot(line){return {price:clean(line.price),approved:!!line.approved,dropped:!!line.dropped};}
+  function snapshot(line){return {price:clean(line.price),approved:!!line.approved};}
   function pushUndo(req,lines,label){
     const entries=lines.filter(Boolean).map(line=>({lineId:line.id,prev:snapshot(line)}));
     if(!entries.length)return;
@@ -182,7 +182,6 @@
     group.entries.forEach(entry=>{
       const line=req.items.find(item=>item.id===entry.lineId);if(!line)return;
       if(clean(line.price)!==entry.prev.price)api.applyPrice(req,line,entry.prev.price,'undo');
-      if(!!line.dropped!==entry.prev.dropped)api.toggleDrop(req,line,'undo');
       if(!!line.approved!==entry.prev.approved)api.setApproval(req,line,entry.prev.approved,'undo');
       state.flash.add(line.id);
     });
@@ -230,7 +229,6 @@
       <div class="pdCellMain">
         <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(E.lineOptions(line).length?L(` · ${E.lineOptions(line).length} alternatif fiyat`,` · ${E.lineOptions(line).length} alternative prices`):''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
         <button type="button" class="pdApprove${isAppr?' isOn':''}" data-pd-approve="${esc(line.id)}" tabindex="-1" aria-pressed="${isAppr?'true':'false'}" ${ctx.canEdit&&!dropped&&value!=null?'':'disabled'} title="${esc(isAppr?L('Onayı kaldır (A)','Remove approval (A)'):L('Onayla (A)','Approve (A)'))}" aria-label="${esc((isAppr?L('Onayı kaldır: ','Remove approval: '):L('Onayla: ','Approve: '))+label)}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
-        <button type="button" class="pdDrop${dropped?' isOn':''}" data-pd-drop="${esc(line.id)}" tabindex="-1" aria-pressed="${dropped?'true':'false'}" ${ctx.canEdit?'':'disabled'} title="${esc(dropped?L('Drop işaretini kaldır (D)','Remove Drop (D)'):L('Drop (D)','Drop (D)'))}" aria-label="${esc('Drop: '+label)}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <div class="pdCellOpt">${optionBadgeHtml(line,label,ctx.canEdit)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}
       <div class="pdCellNote">${outlier?esc(L('Olağan dışı · emin misin?','Unusual · are you sure?')):(dropped?esc(L('Drop','Dropped')):(neg&&neg.rounds>1?esc(L(`${neg.rounds} tur · ${pctText(neg.gainPct)}`,`${neg.rounds} rounds · ${pctText(neg.gainPct)}`)):''))}</div>
@@ -669,7 +667,7 @@
     matrix.models=filterUnapproved(sortModels(req,allModels,sortKeysFor(context,layout)));
     if(req.source==='collection'&&matrix.models.length)ensureReferences();
     const approvedModels=allModels.filter(model=>E.rowStats(model.lines).approved).length,openModels=allModels.length-approvedModels;
-    const hintsText=[['Enter',L('alt satır','next row')],['Tab',L('sonraki üretici','next manufacturer')],['A',L('onayla','approve')],['D','Drop'],['O',L('alternatif fiyat','alternative price')],['Ctrl+V',L('Excel’den blok yapıştır','paste a block from Excel')],['Ctrl+Z',L('geri al','undo')],['Esc',L('vazgeç','cancel')]].map(([key,text])=>`${key}: ${text}`).join('\n');
+    const hintsText=[['Enter',L('alt satır','next row')],['Tab',L('sonraki üretici','next manufacturer')],['A',L('onayla','approve')],['O',L('alternatif fiyat','alternative price')],['Ctrl+V',L('Excel’den blok yapıştır','paste a block from Excel')],['Ctrl+Z',L('geri al','undo')],['Esc',L('vazgeç','cancel')]].map(([key,text])=>`${key}: ${text}`).join('\n');
     const contextHeads=context.extra.map(key=>`<th scope="col"${ariaSort(['field:'+key])}>${sortLabel('field:'+key,api.columnLabel(key))}${resizeHandle('ctx:'+key)}</th>`).join('');
     host.innerHTML=`<div class="pdMatrixBar">
         <span class="pdLegend" title="${esc(L('Yeşil dolu hücre onaylı fiyattır; açık yeşil, onay verilmemiş satırdaki en iyi tekliftir.','A solid green cell is the approved price; light green is the best offer in a row without approval.'))}"><i class="pdLegendAppr"></i>${esc(L('Onaylı','Approved'))}<i class="pdLegendBest"></i>${esc(L('En iyi','Best'))}<i class="pdLegendOut"></i>${esc(L('Olağan dışı','Unusual'))}</span>
@@ -768,7 +766,11 @@
       const opt=td.querySelector('.pdCellOpt');if(opt)opt.innerHTML=next.querySelector('.pdCellOpt').innerHTML;
       td.querySelector('.pdApprovedMark')?.remove();const mark=next.querySelector('.pdApprovedMark');if(mark)td.appendChild(mark);
       const input=td.querySelector('.pdCellInput'),freshInput=next.querySelector('.pdCellInput');if(input&&freshInput)input.setAttribute('aria-label',freshInput.getAttribute('aria-label'));
-      ['.pdApprove','.pdDrop'].forEach(selector=>{const a=td.querySelector(selector),b=next.querySelector(selector);if(a&&b){a.className=b.className;a.disabled=b.disabled;a.setAttribute('aria-pressed',b.getAttribute('aria-pressed'));a.title=b.title;}});
+      const approval=td.querySelector('.pdApprove'),freshApproval=next.querySelector('.pdApprove');
+      approval.className=freshApproval.className;
+      approval.disabled=freshApproval.disabled;
+      approval.setAttribute('aria-pressed',freshApproval.getAttribute('aria-pressed'));
+      approval.title=freshApproval.title;
     });
     const swap=(selector,html)=>{const td=tr.querySelector(selector);if(!td)return;const tmp=document.createElement('tbody');tmp.innerHTML=`<tr>${html}</tr>`;const next=tmp.querySelector('td');if(next)td.replaceWith(next);};
     swap('td[data-pd-quotes]',quotesCellHtml(model,info,stats));
@@ -870,12 +872,6 @@
     const cellInput=host?.querySelector?.(`[data-pd-input="${CSS.escape(line.id)}"]`);
     state.focus={requestId:req.id,lineId:line.id,r:cellInput?Number(cellInput.dataset.r):null,c:cellInput?Number(cellInput.dataset.c):null};state.flash.add(line.id);
     api.setApproval(req,line,!line.approved,source);
-  }
-  function toggleDrop(host,req,line){
-    const api=Q();if(!api||!line)return;
-    pushUndo(req,[line],'drop');
-    state.focus={requestId:req.id,lineId:line.id,select:false};
-    api.toggleDrop(req,line,'matrix');
   }
   /* Excel'den kopyalanan blok (sekme/satır ayrımlı) odaktaki hücreden başlayarak
      matrise yazılır. Tek geri alma adımıdır. */
@@ -1040,7 +1036,6 @@
         if(event.ctrlKey||event.metaKey||event.altKey)return;
         const key=event.key.toLowerCase();
         if(key==='a'){event.preventDefault();commitInput(host,req,input);toggleApprove(host,req,line);return;}
-        if(key==='d'){event.preventDefault();toggleDrop(host,req,line);return;}
         if(key==='o'){event.preventDefault();commitInput(host,req,input);openOptionsPanel(host,req,line);return;}
         if(key==='h'){event.preventDefault();openTab('history',{query:lineInfo(req,line).model});}
       });
@@ -1056,7 +1051,6 @@
       });
     });
     root.querySelectorAll('[data-pd-approve]').forEach(button=>button.addEventListener('click',()=>{const active=document.activeElement;if(active?.classList?.contains('pdCellInput'))commitInput(host,req,active);toggleApprove(host,req,lineOf(req,button.dataset.pdApprove));}));
-    root.querySelectorAll('[data-pd-drop]').forEach(button=>button.addEventListener('click',()=>toggleDrop(host,req,lineOf(req,button.dataset.pdDrop))));
     root.querySelectorAll('tr[data-pd-model] [data-pd-expand]').forEach(button=>button.addEventListener('click',()=>host.querySelector('thead [data-pd-expand]')?.click()));
   }
   function bindMatrix(host,req,matrix){

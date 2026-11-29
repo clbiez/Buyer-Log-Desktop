@@ -26,7 +26,7 @@ test('v4.65 quotation note and capacity confirmation persist at request level',(
 
 test('v4.66 quotation table returns to its original fixed column order',()=>{
   assert.match(JS,/const COLUMN_WIDTHS_KEY = 'lcw\.quotations\.columnWidths\.v1'/);
-  assert.match(JS,/const qColumnDefaults = Object\.freeze\(\{model:260,category:140,manufacturer:180,target:125,best:190,price:170,approved:90,dropped:105\}\)/);
+  assert.match(JS,/const qColumnDefaults = Object\.freeze\(\{model:260,category:140,manufacturer:180,target:125,best:190,price:170,approved:90\}\)/);
   assert.doesNotMatch(JS,/COLUMN_ORDER_KEY/);
   assert.doesNotMatch(JS,/function qMoveColumn\(/);
   assert.doesNotMatch(JS,/function qBindColumnReorder\(/);

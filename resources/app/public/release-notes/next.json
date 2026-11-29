@@ -12,6 +12,23 @@
   },
   "changes": [
     {
+      "id": "pricing-desk-remove-drop",
+      "type": "improvement",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Fiyat Masası’ndan Drop işlemi kaldırıldı", "en": "Drop removed from Pricing Desk"},
+      "body": {
+        "tr": "Matris ve Liste görünümlerindeki Drop düğmesi ve D kısayolu kaldırıldı. Matris hücresinde onay düğmesi sağ kenarda görünür. Daha önce Drop olarak kaydedilen teklifler mevcut durumunu korur.",
+        "en": "The Drop button and D shortcut were removed from the Matrix and List views. The approval button appears at the right edge of a matrix cell. Previously dropped offers retain their status."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "pricing-desk-no-drop.png",
+        "alt": {"tr": "Fiyat Masası’nda fareyle üzerine gelinen teklif hücresinin sağındaki onay düğmesi", "en": "Approval button at the right edge of a hovered offer cell in Pricing Desk"},
+        "caption": {"tr": "Demo verili Fiyat Masası matrisinde teklif onayı.", "en": "Offer approval in the Pricing Desk matrix with demo data."}
+      }
+    },
+    {
       "id": "collection-model-class-cards",
       "type": "improvement",
       "module": {

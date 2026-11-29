@@ -9125,15 +9125,11 @@ html[data-ui-system="manifest"] .pdCellInput {background:var(--ui-surface) !impo
 }
 html[data-ui-system="manifest"] .pdCellInput:disabled {background:transparent !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .pdApprove,html[data-ui-system="manifest"] .pdDrop {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .pdApprove {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .pdApprove:hover:not(:disabled) {color:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .pdApprove.isOn {background:var(--ui-success) !important;color:var(--ui-on-accent) !important;animation:none !important
-}
-html[data-ui-system="manifest"] .pdDrop:hover:not(:disabled) {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .pdDrop.isOn {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .pdCellNote {z-index:var(--ui-z-data);background:var(--ui-surface) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
 }
@@ -11786,14 +11782,6 @@ html[data-ui-system="manifest"] .kolBestDelta {font-size:var(--ui-font-2xs) !imp
 html[data-ui-system="manifest"] .kolBestDelta.isAtOrBelowTarget {color:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .kolBestDelta.isAboveTarget {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:750 !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn:hover {color:var(--ui-danger,var(--ui-accent)) !important;background:color-mix(in srgb,var(--ui-danger,var(--ui-accent)) 8%,var(--ui-surface)) !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn.isDropped {background:var(--ui-danger,var(--ui-accent)) !important;color:var(--ui-on-accent) !important
-}
-html[data-ui-system="manifest"] .quotationDropUnavailable {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .quotationTable tbody tr.quotationDroppedLine td {background:color-mix(in srgb,var(--ui-text) 12%,var(--ui-surface))!important;color:var(--ui-text-muted)!important
 }

@@ -6,6 +6,7 @@ const path=require('node:path');
 const ROOT=path.join(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
 const html=read('public/index.html'), app=read('public/app-main.js'), q=read('public/quotations.js'), perf=read('public/perf-runtime.js'), access=read('public/user-access-ui.js'), css=read('public/pricing-workspace.css');
+const desk=read('public/pricing-desk.js');
 
 test('Pricing Desk is one navigation page; the legacy Pricing History route opens its History tab',()=>{
   // v2026-10-22: Quotations ve Fiyat Geçmişi "Fiyat Masası" menüsünde birleşti.
@@ -37,9 +38,16 @@ test('Quotations workspace preserves core business actions without KPI strip or 
   assert.match(q,/class="quotationWorkspaceTopBar"/);assert.match(q,/function qMarkWorkspaceSelectedLine\(/);
   assert.match(css,/\.quotationWorkspaceShell \.quotationTableWrap\{flex:1 1 auto;min-height:0;[^}]*overflow:auto/);
   require('./helpers/manifest-css').assertReset();
-  assert.match(q,/qToggleApproval\(req,line\)/);assert.match(q,/qToggleDrop\(req,line\)/);
+  assert.match(q,/qToggleApproval\(req,line\)/);
   assert.match(q,/data-manage-quotation-access/);assert.match(q,/data-export-quotation/);assert.match(q,/data-quotation-capacity/);assert.match(q,/data-quotation-note/);
   assert.match(q,/openPricingHistoryWorkspace/);assert.match(q,/qOpenRequestInCollection/);
+});
+
+test('Pricing Desk offers approval while Drop cannot be triggered from either view or undo',()=>{
+  assert.match(desk,/data-pd-approve=/);
+  assert.match(q,/data-quote-approve=/);
+  assert.doesNotMatch(desk,/data-pd-drop|key==='d'|\['D','Drop'\]|toggleDrop\(/);
+  assert.doesNotMatch(q,/data-quote-drop|key:'dropped'|toggleDrop\(req,line,source=/);
 });
 
 test('Pricing History V2 derives summaries and chart from canonical quotation history instead of a new store',()=>{
