@@ -205,6 +205,9 @@ const CLIENT_SCRIPT = [
   slice('  const qItemOwners=new WeakMap();', '  function qLoad(){'),
   slice('  function qMoneyNumber(value){', '  function qRequestTitle(req){'),
   slice('  const qRowCollections=new WeakMap();', '  function qCollectionImageSrc('),
+  // Fiyat Masası ekibi (v2026-11-29): istemci kuralı gerçek kaynaktan; bu senaryoda ekip boştur.
+  'let qTeam={members:{}};',
+  slice('  function qTeamLevel(userId){', '  function qTeamEngine(){'),
   slice('  function qCanEditRequest(req){', '  function qFabricValue(row){'),
   slice('  function qCollectionPricingMap(row){', '  function qSameCollectionRow(row,line){'),
   slice('  const PROJECTED_KEY=', '  function qRefreshCollection(){'),

@@ -26,6 +26,11 @@ try{
         const menuId=`kpiGroupMenu-${++kpiGroupSeq}`;
         trigger.type='button'; trigger.className='kpiGroupLabel'; trigger.id=`kpiGroupTrigger-${kpiGroupSeq}`;
         trigger.textContent=label.textContent; trigger.setAttribute('aria-expanded','false'); trigger.setAttribute('aria-controls',menuId);
+        // Başlık çiplerin bir kısmını gösteriyorsa (+N) sağ tık toplu seçimi kapalıdır.
+        if(label.querySelector('.kpiGroupMore')) grp.dataset.truncated='1';
+        else trigger.title=(typeof appLang!=='undefined'&&appLang==='en')
+          ?'Right-click a value to select all the others'
+          :'Bir değere sağ tıklayın: o hariç tümü seçilir';
         row.insertBefore(grp,label);
         label.replaceWith(trigger); grp.appendChild(trigger);
         // Çipleri önce topla, sonra dağıt: dolaşırken taşımak kardeş zincirini bozar.
@@ -78,6 +83,25 @@ try{
     closeKpiGroups(grp); setKpiGroupOpen(grp,open);
   });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeKpiGroups(); });
+  /* Sağ tık = "bu hariç tümü". Grupta henüz seçim yokken sağ tıklanan çip
+     dışındaki tüm çipler seçilir; sonra sol tık her zamanki gibi tek tek
+     ekler/çıkarır. Grupta seçim varken sağ tık hiçbir şey yapmaz. Her çipin
+     kendi tıklama işleyicisi çalışır (değer eşleme tek yerde kalır);
+     runQuickFilterBatch tablo çizimini tek seferde yapar. */
+  const QUICK_SKIP='[data-act],[data-computed-pending]';
+  document.addEventListener('contextmenu',e=>{
+    const chip=e.target.closest('.kpiGroup .kpi');
+    if(!chip||chip.matches(QUICK_SKIP)) return;
+    const grp=chip.closest('.kpiGroup');
+    if(grp.dataset.truncated==='1') return;
+    const chips=[...grp.querySelectorAll('.kpi')].filter(el=>!el.matches(QUICK_SKIP));
+    if(chips.some(el=>el.classList.contains('active'))) return;
+    const others=chips.filter(el=>el!==chip);
+    if(!others.length) return;
+    e.preventDefault();
+    const run=()=>others.forEach(el=>el.click());
+    if(typeof window.runQuickFilterBatch==='function') window.runQuickFilterBatch(run); else run();
+  });
 })();
 
 /* --- Araç çubuğu grupları: "Filtreler" ve "Seçilenler" ---

@@ -63,7 +63,8 @@
 .pdOptActions{display:inline-flex;align-items:center;gap:4px}
 .pdOptRemove{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;cursor:pointer}
 .pdOptRemove .ic{width:14px;height:14px}
-.pdCellOpt{position:absolute;left:3px;top:1px;display:flex}
+.pdCellOpt{position:absolute;left:3px;right:3px;top:1px;display:flex;pointer-events:none}
+.pdCellOpt .pdOptBadge.hasOptions{pointer-events:auto}
 .pdOptBadge{display:inline-flex;align-items:center;height:13px;padding:0 4px;cursor:pointer;white-space:nowrap}
 .pdOptBadge:not(.hasOptions){opacity:0;pointer-events:none}
 .pdCell:hover .pdOptBadge,.pdCell:focus-within .pdOptBadge{opacity:1;pointer-events:auto}
@@ -336,3 +337,12 @@ td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2p
 .pdColumnsPanel{display:flex;flex-direction:column;gap:8px;margin:8px 10px;padding:12px}
 .pdColumnsPanel[hidden]{display:none}
 .pdColumnsList{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));max-height:240px;overflow:auto;gap:2px 12px}
+/* Fiyatı giren kişi (yalnız yerleşim; renk ui-components.css'te): fiyat rakamının
+   altı kişinin ekip renginde çizilir; baş harf yalnız üzerine gelince / odakta
+   seçenek şeridinin sağ ucunda açılır (data-who sözde öğesi; ayrı düğüm yok), ad ve
+   saat hücre başlığındadır (title). L2: hücre başına görünür kutu ~40 ms, gizli
+   düğüm de ~20 ms ekliyordu (120×20 matris). */
+.pdCell:hover .pdCellOpt[data-who]::after,.pdCell:focus-within .pdCellOpt[data-who]::after{content:attr(data-who);margin-left:auto;padding:0 2px}
+/* Kayıt/senkron durumu (yalnız yerleşim; renk ui-components.css'te). */
+.pdSyncStatus{display:inline-flex;align-items:center;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdSyncStatus:empty{display:none}
