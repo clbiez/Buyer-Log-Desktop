@@ -97,3 +97,46 @@ test('sayı panelindeki tüm mevcut operatörler korunuyor', () => {
   assert.match(block,/if\(!NUM_TYPES\.has\(col\.type\)\|\|col\.type==='pct'\)\{originalOpen\(/,
     'yüzde sütunlarının özel aralık filtresi korunmalı');
 });
+
+test('sayı paneli değer seçimi diğer filtre panelleri gibi Uygula ile uygulanır ve seçimde kapanmaz', () => {
+  const start=INDEX.indexOf('function upgradeExcelFilters(){');
+  const end=INDEX.indexOf('// Antrepo Giriş Tarihi',start);
+  const block=INDEX.slice(start,end);
+  // Ortak paneldeki alt eylem satırı: Uygula / Geçerli Seçime Ekle / Filtreyi Kaldır (TR+EN).
+  assert.match(block,/class="cfpApplyRow"/,'alt eylem satırı bulunmalı');
+  assert.match(block,/class="cfpApplySelection"/);
+  assert.match(block,/class="cfpAddSelection"/);
+  assert.match(block,/class="numFilterClear cfpRemoveSelection"/);
+  for (const [tr,en] of [['Uygula','Apply'],['Geçerli Seçime Ekle','Add to Current'],['Filtreyi Kaldır','Remove Filter'],['Sayı Filtreleri','Number Filters'],['Değer seçimi','Value Selection']]) {
+    assert.ok(block.includes(`'${tr}'`)&&block.includes(`'${en}'`),`${tr}/${en} çifti bulunmalı`);
+  }
+  // Checkbox ve Tümü/Temizle yalnız seçimi değiştirir; tabloyu yeniden çizip paneli kapatmaz.
+  assert.doesNotMatch(block,/applyVals/,'her tıklamada uygulayan eski akış kalmamalı');
+  assert.doesNotMatch(block,/x\.onchange=/,'checkbox değişimi filtreyi anında uygulamamalı');
+});
+
+test('pencereli CP/Orders: sayı paneli tam satırlar yüklenmeden boş liste ile açılmaz', () => {
+  const start=INDEX.indexOf('function upgradeExcelFilters(){');
+  const end=INDEX.indexOf('// Antrepo Giriş Tarihi',start);
+  const block=INDEX.slice(start,end);
+  const guard=block.indexOf("cpRMOpenHeaderFilter(key,anchorEl,rerenderOuter))return;");
+  assert.ok(guard>0,'CP satır yükleme adımı sayı panelinde de çalışmalı');
+  assert.ok(guard<block.indexOf("panel.className='colFilterPanel'"),'yükleme kontrolü panel kurulmadan önce olmalı');
+  assert.match(block,/tableKey==='orders'&&!state\.orders&&typeof ordersRMWindowedActive==='function'&&ordersRMWindowedActive\(\)/);
+  assert.match(block,/ensureOrdersLoaded\(\{deferRender:true\}\)\.then\(ok=>\{if\(ok\)reopenHeaderFilterAfterLoad\('orders'/);
+});
+
+test('yükleme sonrası panel güncel başlık düğmesine yerleşimden sonra yeniden açılır', () => {
+  const body=bodyOf(APP,'reopenHeaderFilterAfterLoad');
+  assert.match(body,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(/);
+  assert.match(body,/anchorEl&&anchorEl\.isConnected\?anchorEl:document\.querySelector/);
+  assert.match(bodyOf(APP,'cpRMOpenHeaderFilter'),/reopenHeaderFilterAfterLoad\('cp'/);
+  assert.match(bodyOf(APP,'ordersRMOpenHeaderFilter'),/reopenHeaderFilterAfterLoad\('orders'/);
+});
+
+test('konumlandırma, yeniden çizimde DOM\'dan düşen başlık düğmesi yüzünden açık paneli kapatmaz', () => {
+  const body=bodyOf(INDEX,'repositionVisiblePanels');
+  assert.match(body,/if\(lastFloatingAnchor && !lastFloatingAnchor\.isConnected\)/);
+  // Gizli sekmedeki aynı adlı sütun değil, gerçekten yerleşmiş düğme seçilir.
+  assert.match(body,/\.find\(btn=>btn\.getClientRects\(\)\.length>0\)/);
+});

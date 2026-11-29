@@ -25,7 +25,7 @@
     excel:{icon:'#i-file-export',label:['Excel','Excel']},
     tools:{icon:'#i-bl-tools',label:['Araçlar','Tools']},
   });
-  let panel=null,lastSignature='',lastInput='',host=null,bar=null,lastKey='',lastCount=0,lastLang='',dismissedAt='',queued=false,poll=0;
+  let panel=null,lastSignature='',lastInput='',host=null,bar=null,lastKey='',lastCount=0,lastLang='',queued=false,poll=0;
 
   function mount(){
     host=doc.createElement('div');
@@ -62,7 +62,8 @@
         }
         schedule();return;
       }
-      if(button.dataset.selectionDismiss!==undefined){if(lastKey==='cp'||lastKey==='orders'){root.BLManagedSelection?.clear(lastKey);schedule();return;}dismissedAt=lastKey+':'+lastCount;hide();return;}
+      // × her sayfada seçimi temizler (geri alınabilir); çubuk seçim boşalınca kendiliğinden kapanır.
+      if(button.dataset.selectionDismiss!==undefined){root.BLManagedSelection?.clear(lastKey);schedule();return;}
       const target=doc.getElementById(button.dataset.selectionTarget||'');
       if(target&&!target.disabled)target.click();
       schedule();
@@ -108,7 +109,7 @@
     const hidden=data?.hidden.length||0;
     const details=T('Seçili satırları göster','Show selected rows');
     const badge=hidden?`<button type="button" class="blSelectionHidden" data-selection-details title="${details}">${hidden} ${T('filtre dışında','outside filters')}</button>`:'';
-    const dismiss=data?T('Tüm seçimleri temizle','Clear all selections'):T('Seçim çubuğunu gizle','Hide selection bar');
+    const dismiss=T('Tüm seçimleri temizle','Clear all selections');
     bar.setAttribute('aria-label',T('Seçili satır işlemleri','Selected row actions'));
     bar.innerHTML=`<button type="button" class="blSelectionCount" data-selection-details aria-expanded="false" aria-label="${details}"${data?'':' disabled'}><b>${count.toLocaleString(en()?'en-US':'tr-TR')}</b> ${T(page.unit[0],page.unit[1])}${data?' ▴':''}</button>${badge}<span class="blSelectionDivider" aria-hidden="true"></span>${items}<button type="button" class="iconbtn blSelectionDismiss" data-selection-dismiss title="${dismiss}" aria-label="${dismiss}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>`;
   }
@@ -117,11 +118,7 @@
     if(!bar)return;
     const key=String(doc.body&&doc.body.dataset.activeTab||'');
     const count=PAGES[key]?selected(key):0;
-    const signature=key+':'+count;
-    // Seçim boşalınca gizleme unutulur; aynı sayıda yeni seçim çubuğu yeniden gösterir.
-    if(!count)dismissedAt='';
-    if(!count||dismissedAt===signature){hide();lastKey=key;lastCount=count;return;}
-    if(dismissedAt&&dismissedAt!==signature)dismissedAt='';
+    if(!count){hide();lastKey=key;lastCount=count;return;}
     const lang=en()?'en':'tr';
     const oldKey=lastKey;lastKey=key;
     const input=inputSignature(key);

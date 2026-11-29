@@ -105,6 +105,21 @@ function diagnoseRefreshError(error, context = {}) {
     );
   }
 
+  // Buyer Log'un kendi yerel hesaplama bütçesi (kaynak kopyası / işçi belleği) aşıldı: kaynak bağlantısı
+  // ve eşleme sağlamdır; ağ veya Field Mapping önermek yanlış yönlendirir.
+  if (/^COMPUTE_SOURCE_TOO_LARGE$/.test(code)) {
+    return result(
+      'local-capacity', source,
+      lang('Veri Buyer Log hesaplama bütçesini aştı', 'Data exceeded the Buyer Log compute budget'),
+      lang('Kaynak verisi alındı; ancak Buyer Log bu bilgisayarda yenilenen veri için ayırdığı yerel bellek/disk bütçesine sığdıramadı. Bu ağ/VPN, yetki veya alan eşleme hatası değil.',
+        'The source data was received, but Buyer Log could not fit the refreshed data into the local memory/disk budget it reserves on this computer. This is not a network/VPN, permission, or field-mapping problem.'),
+      lang('Buyer Log’u kapatıp yeniden açın ve Yenile’yi tekrar çalıştırın. Tekrarlarsa Data Management → Horizon kapsamını (sezon, tarih) daraltın ve teknik ayrıntıyı paylaşın; bağlantı veya eşleme ayarlarını değiştirmeyin.',
+        'Close and reopen Buyer Log, then run Refresh again. If it repeats, narrow the Data Management → Horizon scope (season, dates) and share the technical detail; do not change connection or mapping settings.'),
+      lang('Buyer Log yerel kapasitesi / veri hacmi', 'Buyer Log local capacity / data volume'),
+      raw, code, { confidence: 'high', repairable: false, vpnRelated: false }
+    );
+  }
+
   // Tabular sunucu sorgu sırasında belleği tükettiğinde (MODEL_QUERY_OUT_OF_MEMORY)
   // bağlantı ve yetki sağlamdır; sorunu ağda veya eşlemede aramak yanlış yönlendirir.
   if (/MODEL_QUERY_OUT_OF_MEMORY/.test(code) || /not enough memory|yeterli bellek/i.test(raw)) {

@@ -112,3 +112,15 @@ test('refresh UI shows classified cause, responsibility and action instead of a 
   assert.match(APP, /if\(antrepoFallback\)showAntrepoFallbackWarning\(antrepoFallback\)/);
   assert.match(APP, /Yenileme kaynak uyarısıyla tamamlandı/);
 });
+
+// Buyer Log'un kendi yerel hesaplama/bellek bütçesi aşıldığında dialog "sınıflandırılamadı" demez; ağ/eşleme önermez.
+test('local compute budget errors are classified as Buyer Log capacity, not unknown or VPN', () => {
+  const error = Object.assign(new Error('Kaynak kopyası bayt bütçesine sığmıyor. / Source replica exceeds the byte budget.'), { code: 'COMPUTE_SOURCE_TOO_LARGE', statusCode: 413 });
+  const result = diagnostics.diagnoseRefreshError(error);
+  assert.equal(result.category, 'local-capacity');
+  assert.equal(result.code, 'COMPUTE_SOURCE_TOO_LARGE');
+  assert.equal(result.vpnRelated, false);
+  assert.equal(result.repairable, false);
+  for (const key of ['title', 'summary', 'action', 'owner']) assert.ok(result[key].tr && result[key].en, key);
+  assert.doesNotMatch(result.action.en, /Field Mapping|VPN/);
+});

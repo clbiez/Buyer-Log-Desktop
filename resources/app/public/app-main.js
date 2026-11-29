@@ -3377,14 +3377,20 @@ function managedSelectionSnapshot(tableKey){
   const rows=managedSelectionSourceRows(tableKey,row=>selectionHasId(selected,row._id));
   return {rows,hidden:rows.filter(row=>!ids.has(String(row._id))),selected};
 }
+// Koleksiyon seçimi kolSelected'tır ve başka akışlarca yeniden atanabilir; küme her işlemde yeniden okunur.
+function managedSelectionSet(tableKey){
+  if(tableKey==='koleksiyon')return kolSelected;
+  return tableKey==='orders'?state.ordersSelected:state.cpSelected;
+}
 function managedSelectionChange(tableKey,change){
-  const selected=tableKey==='orders'?state.ordersSelected:state.cpSelected,before=[...selected];
-  change(selected);
-  const render=tableKey==='orders'?renderOrders:renderCP;render();window.BLSelectionBar?.refresh();
+  const kol=tableKey==='koleksiyon',before=[...managedSelectionSet(tableKey)];
+  change(managedSelectionSet(tableKey));
+  const render=kol?renderKol:tableKey==='orders'?renderOrders:renderCP;render();window.BLSelectionBar?.refresh();
   showToast(appLang==='en'?'Selection updated.':'Seçim güncellendi.',{actions:[{id:'undo',label:appLang==='en'?'Undo':'Geri al'}],onAction:id=>{
     if(id!=='undo')return;
-    const allowed=new Set(managedSelectionSourceRows(tableKey).map(row=>String(row._id)));
-    selected.clear();before.forEach(value=>{if(allowed.has(String(value)))selected.add(value);});render();window.BLSelectionBar?.refresh();
+    const allowed=kol?null:new Set(managedSelectionSourceRows(tableKey).map(row=>String(row._id)));
+    const selected=managedSelectionSet(tableKey);
+    selected.clear();before.forEach(value=>{if(kol?kolRowIndexById(value)>=0:allowed.has(String(value)))selected.add(value);});render();window.BLSelectionBar?.refresh();
   }});
 }
 // Seçim çubuğu her tıklamada ve görünürken 700 ms'de bir yoklar. Snapshot tüm
@@ -8577,7 +8583,7 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
   panel.style.top = (rect.bottom+4)+'px';
   document.body.appendChild(panel);
   _openFilterPanel = panel;
-  const GRAN_LABELS = {year:'Yıl', month:'Ay', week:'Hafta', day:'Gün'};
+  const GRAN_LABELS = appLang==='en' ? {year:'Year', month:'Month', week:'Week', day:'Day'} : {year:'Yıl', month:'Ay', week:'Hafta', day:'Gün'};
   function currentAllVals(){ return isDate ? uniqueDateBuckets(tableKey, key, currentGran) : uniqueColValues(tableKey, key); }
   function checklistHtml(gran){
     const allVals = isDate ? uniqueDateBuckets(tableKey, key, gran) : uniqueColValues(tableKey, key);
@@ -8647,7 +8653,9 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
     const nextVals=new Set([...existing,...chosen.map(normalizePicked)]);
     // v6.34 — revizyon seçimi değer seçiminden bağımsızdır; burada korunmalı,
     // yoksa kullanıcı değer seçtiği anda revizyon filtresi sessizce düşerdi.
-    const keepRevision = revisionFilterMode(ex);
+    // Revizyon seçimi de diğer seçimler gibi Uygula ile birlikte uygulanır;
+    // radyo seçimi paneli kapatmaz.
+    const keepRevision = pendingRevisionMode(ex);
     if(nextVals.size===allVals.size){
       if(keepRevision) state.colFilters[tableKey][key] = {revision:keepRevision};
       else delete state.colFilters[tableKey][key];
@@ -8673,9 +8681,9 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
   const SORT_STATE_KEY = {cp:'cpSort',orders:'ordersSort'}[tableKey];
   function sortBarHtml(){
     return `<div class="cfpSortBar">
-      <button type="button" class="cfpSortBtn" data-dir="1">A→Z Sırala</button>
-      <button type="button" class="cfpSortBtn" data-dir="-1">Z→A Sırala</button>
-      <button type="button" class="cfpClearCol">Filtreyi Temizle</button>
+      <button type="button" class="cfpSortBtn" data-dir="1">${appLang==='en'?'Sort A→Z':'A→Z Sırala'}</button>
+      <button type="button" class="cfpSortBtn" data-dir="-1">${appLang==='en'?'Sort Z→A':'Z→A Sırala'}</button>
+      <button type="button" class="cfpClearCol">${appLang==='en'?'Clear Filter':'Filtreyi Temizle'}</button>
     </div>`;
   }
   function wireSortBar(){
@@ -8759,21 +8767,16 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
       ${opt('original', en?'Not revised only':'Yalnız revize edilmeyenler')}
     </div>`;
   }
+  function pendingRevisionMode(entry){
+    if(!canFilterRevision) return revisionFilterMode(entry);
+    const picked = panel.querySelector('input[name="cfpRev"]:checked');
+    return picked ? picked.value : revisionFilterMode(entry);
+  }
   function wireRevisionSection(){
     if(!canFilterRevision) return;
+    // Seçim yalnız bekletilir; Uygula düğmesi görünür olsun diye kapalıysa açık tarih çekmecesi açılır.
     panel.querySelectorAll('input[name="cfpRev"]').forEach(radio=>radio.addEventListener('change',()=>{
-      const bucket = state.colFilters[tableKey];
-      const entry = bucket[key];
-      const mode = radio.value;
-      if(!mode){
-        // Revizyon kaldırıldı; sütunun DEĞER filtresi varsa o korunur.
-        if(entry && colFilterHasValueTest(entry)) delete entry.revision;
-        else delete bucket[key];
-      }else{
-        bucket[key] = {...(entry||{}), revision:mode};
-      }
-      if(rerenderOuter) rerenderOuter();
-      closeHeaderFilter();
+      if(panel.querySelector('.cfpDrawerHead')&&!panel.querySelector('.cfpDrawerHead.open')) panel.querySelector(`.cfpDrawerHead[data-g="${currentGran||'day'}"]`)?.click();
     }));
   }
   function renderNonDate(){
@@ -11928,11 +11931,22 @@ function cpRMMaterializedRows(){
   return materialized&&materialized.signature===cpRM.signature?materialized.rows:null;
 }
 // Sütun paneli değer listesi tam satırlardan (eski evren) hesaplanır: satırlar yoksa önce yüklenir.
+// Satırlar yüklenince tablo yeniden çizilir: tıklanan başlık düğmesi DOM'dan düşer ve
+// tablo o karede henüz yerleşmemiştir. Panel, yerleşimden sonra aynı sütunun güncel
+// düğmesine bağlanarak açılır; kullanıcı ikinci kez tıklamak zorunda kalmaz.
+function reopenHeaderFilterAfterLoad(tableKey,key,anchorEl,rerenderOuter){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(currentActiveTab()!==tableKey)return;
+    const tableId=tableKey==='cp'?'cpTable':'ordersTable';
+    const anchor=anchorEl&&anchorEl.isConnected?anchorEl:document.querySelector(`#${tableId} .thFilterBtn[data-fk="${CSS.escape(String(key))}"]`);
+    if(anchor)openHeaderFilter(tableKey,key,anchor,rerenderOuter);
+  }));
+}
 function cpRMOpenHeaderFilter(key,anchorEl,rerenderOuter){
   if(!cpRMWindowedActive()||state.cp)return false;
   anchorEl?.setAttribute?.('aria-busy','true');
   void ensureCpLoaded({deferRender:true}).then(ok=>{
-    if(ok&&anchorEl&&anchorEl.isConnected&&currentActiveTab()==='cp')openHeaderFilter('cp',key,anchorEl,rerenderOuter);
+    if(ok)reopenHeaderFilterAfterLoad('cp',key,anchorEl,rerenderOuter);
   }).finally(()=>anchorEl?.removeAttribute?.('aria-busy'));
   return true;
 }
@@ -12794,7 +12808,7 @@ function ordersRMOpenHeaderFilter(key,anchorEl,rerenderOuter){
   const spec=ordersReadModelSpec({excludeKey:key});
   const cacheKey=spec.ok?ordersRMColumnFacetKey(spec,key):'';
   if(cacheKey&&ordersRM.columnFacets.has(cacheKey))return false;
-  const reopen=()=>{if(anchorEl&&anchorEl.isConnected&&currentActiveTab()==='orders')openHeaderFilter('orders',key,anchorEl,rerenderOuter);};
+  const reopen=()=>reopenHeaderFilterAfterLoad('orders',key,anchorEl,rerenderOuter);
   // Eski evren: filteredOrders() tam satırlarla hesaplar; satırlar yoksa önce yüklenir.
   const legacy=()=>{
     if(cacheKey)ordersRM.columnFacets.set(cacheKey,{legacy:true});

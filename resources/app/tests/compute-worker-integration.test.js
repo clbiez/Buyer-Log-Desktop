@@ -74,10 +74,31 @@ test('generation changes refuse old jobs and owner mismatch is rejected before s
   await assert.rejects(service.run('projections',old,params),{code:'COMPUTE_STALE_GENERATION'});
   const lease=await service.run('projections',next,{...params,modules:['cp']});lease.release();
 });
-test('disk admission refuses oversized source before creating files and close removes only its own replicas',async t=>{
+// Disk bütçesini aşan kaynak yenilemeyi düşürmez: kopya dosyası oluşturulmadan kapasite yolunda (sunucu iş parçacığı) yayımlanır.
+test('disk budget overflow publishes the source on the capacity path without creating files and close removes only its own replicas',async t=>{
   const {service,root}=setup(t,{diskBudgetBytes:1000});fs.writeFileSync(path.join(root,'unrelated.txt'),'Keep synthetic neighboring file');
-  await assert.rejects(service.seedSource({ownerId:'a',generation:'g1',source:source(),uncompressedBytes:MiB}),{code:'COMPUTE_SOURCE_TOO_LARGE'});
-  assert.equal(service.stats().sourceFiles,0);await service.close();assert.equal(fs.readFileSync(path.join(root,'unrelated.txt'),'utf8'),'Keep synthetic neighboring file');
+  const raw=source(),descriptor=await service.seedSource({ownerId:'a',generation:'g1',source:raw,uncompressedBytes:MiB});
+  assert.equal(descriptor.inlineSource,true);assert.equal(descriptor.replicaFile,undefined);
+  assert.equal(service.stats().sourceFiles,0);assert.equal(service.stats().reservedDiskBytes,0);
+  const lease=await service.run('projections',descriptor,{...params,modules:['cp']});
+  try{
+    assert.equal(lease.metrics.threadId,0);
+    const text=zlib.gunzipSync(Buffer.from(lease.value.compressed.cp.buffer)).toString('utf8');
+    assert.equal(text,tasks.serialize(tasks.buildProjections(raw,{...params,modules:['cp']}).cp,'projection'));
+  }finally{lease.release();}
+  await service.close();assert.equal(fs.readFileSync(path.join(root,'unrelated.txt'),'utf8'),'Keep synthetic neighboring file');
+});
+// Yenileme sırasında yayımlı eski kopya bütçeyi tutarken yeni sürüm sığmasa da hazırlanır; eski sürüm yayına kadar hizmet verir.
+test('replacement exceeding the disk budget beside the published replica still prepares and publishes',async t=>{
+  const {service}=setup(t,{diskBudgetBytes:4*MiB}),old=await service.seedSource({ownerId:'a',generation:'g1',source:source(),uncompressedBytes:MiB});
+  assert.ok(old.replicaFile);
+  const pending=await service.seedSource({ownerId:'a',generation:'g2',source:source('new'),uncompressedBytes:2*MiB,publish:false});
+  assert.equal(pending.inlineSource,true);
+  const before=await service.run('projections',old,{...params,modules:['overview']});before.release();
+  await service.publishSource(pending);
+  await assert.rejects(service.run('projections',old,params),{code:'COMPUTE_STALE_GENERATION'});
+  const lease=await service.run('projections',pending,{...params,modules:['cp']});
+  try{assert.equal(lease.metrics.threadId,0);assert.ok(lease.value.compressed.cp);}finally{lease.release();}
 });
 test('native Backlog gzip equals the existing builder and refuses corrupted replicas',async t=>{
   const {service,workers}=setup(t),raw=source(),descriptor=await service.seedSource({ownerId:'a',generation:'g1',source:raw,uncompressedBytes:MiB});

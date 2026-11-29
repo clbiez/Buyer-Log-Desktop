@@ -7,7 +7,7 @@ const register=require('../../server/routes/license-card-routes');
 
 test('unified license workspace with demo data',async()=>{
  const rule=(id,categories=[],royalty=10)=>({id,license:'Brawl Demo',licensor:'ERMODA DEMO',opdStart:'',opdEnd:'',seasons:[],categories,royalty,trCommission:2,ydCommission:4,hologramCost:.057,legacyTrHologramCost:.079});
- let store=cards.appendDiscovered({pricingRules:[rule('general'),rule('home',['Home'],3),rule('tee',['T-shirt'],5)],_revision:1},[{license:'Brawl Demo',licensor:'ERMODA DEMO'},...Array.from({length:45},(_,i)=>({license:`Demo ${String(i).padStart(2,'0')}`,licensor:'DEMO AGENCY'}))]).overrides;
+ let store=cards.appendDiscovered({pricingRules:[rule('general'),rule('home',['Home'],3),rule('tee',['Örme'],5)],_revision:1},[{license:'Brawl Demo',licensor:'ERMODA DEMO'},...Array.from({length:45},(_,i)=>({license:`Demo ${String(i).padStart(2,'0')}`,licensor:'DEMO AGENCY'}))]).overrides;
  const actor={id:'demo',enabled:true},audit=[],app=express();let permission=true;
  app.use(express.json());app.use((req,_res,next)=>{req.currentUser=actor;next();});
  register(app,{...validators,loadOverrides:()=>store,saveOverrides:next=>{store=next;return store;},getLicenseDiscoveryRows:async()=>({rows:[]}),publishSharedMasterChange:()=>{},
@@ -39,7 +39,18 @@ test('unified license workspace with demo data',async()=>{
   const supp=calculator.getByRole('textbox',{name:'Supp. FOB (USD)',exact:true});
   const yd=calculator.getByRole('textbox',{name:'Final FOB YD'});
   const tr=calculator.getByRole('textbox',{name:'Final FOB TR'});
-  await calculatorContract.selectOption('general');
+  const contractPicker=page.locator('#_dmPicker');
+  const contractSearch=contractPicker.getByRole('searchbox',{name:'Lisans sözleşmesi ara…'});
+  await calculatorContract.click();
+  await contractSearch.waitFor({timeout:3000});
+  await contractSearch.fill('orme');
+  assert.equal(await contractPicker.getByRole('button').count(),1);
+  await contractSearch.press('Enter');
+  assert.equal(await calculatorContract.inputValue(),'tee');
+  await calculatorContract.press('ArrowDown');
+  await contractSearch.fill('royalty 10%');
+  await contractPicker.getByRole('button',{name:/Brawl Demo/}).click();
+  assert.equal(await calculatorContract.inputValue(),'general');
   await supp.fill('8,60');assert.equal(await yd.inputValue(),'10,06');assert.equal(await tr.inputValue(),'9,85');
   await yd.fill('10,00');assert.equal(await supp.inputValue(),'8,55');assert.equal(await tr.inputValue(),'9,79');
   await tr.fill('10,00');assert.equal(await supp.inputValue(),'8,73');assert.equal(await yd.inputValue(),'10,21');
@@ -60,9 +71,24 @@ test('unified license workspace with demo data',async()=>{
   });
   await page.setViewportSize({width:1440,height:860});
   await page.evaluate(()=>applyLanguage('en'));
-  await page.getByRole('dialog',{name:'FOB / Supp. FOB calculator'}).waitFor();
+  const englishCalculator=page.getByRole('dialog',{name:'FOB / Supp. FOB calculator'});
+  const englishContract=englishCalculator.getByRole('combobox');
+  await englishCalculator.waitFor();
   assert.equal(await page.getByRole('textbox',{name:'Supp. FOB (USD)',exact:true}).inputValue(),'8.73');
-  await page.evaluate(()=>{applyLanguage('tr');switchTab('cp');});
+  await englishContract.click();
+  const englishSearch=contractPicker.getByRole('searchbox',{name:'Search license contracts…'});
+  await englishSearch.fill('missing demo contract');
+  assert.equal(await contractPicker.getByText('No results',{exact:true}).isVisible(),true);
+  await englishSearch.press('Escape');
+  assert.equal(await contractPicker.count(),0);
+  assert.equal(await englishContract.inputValue(),'general');
+  assert.equal(await englishContract.evaluate(el=>el===document.activeElement),true);
+  await englishContract.press('ArrowDown');
+  await englishSearch.fill('Brawl');
+  await page.evaluate(()=>applyLanguage('tr'));
+  assert.equal(await contractPicker.count(),0);
+  assert.equal(await calculatorContract.inputValue(),'general');
+  await page.evaluate(()=>switchTab('cp'));
   await page.locator('#cpToolsBtn').click();
   await page.locator('#cpToolsMenu [data-license-fob]').click();
   assert.equal(await calculator.count(),1);
@@ -93,7 +119,15 @@ test('unified license workspace with demo data',async()=>{
   assert.ok((await page.locator('[data-lc-act="export"]').boundingBox()).y<(await page.locator('.lcTable').boundingBox()).y);
   // Three-way calculator uses the exact existing decimal/hologram engine and never writes.
   assert.equal(await page.evaluate(()=>endeksmatikRoyaltyRule('cp',state.cp.rows[0]).royalty),5);assert.equal(await page.evaluate(()=>endeksmatikRoyaltyRule('orders',state.cp.rows[0]).royalty),5);
-  const before=JSON.stringify(store);await page.locator('#lcQuickRule').selectOption('home');await page.locator('#lcQuickSupp').fill('1');
+  const before=JSON.stringify(store),quickContract=page.locator('#lcQuickRule');
+  await quickContract.press('Enter');
+  await contractSearch.fill('HOME');
+  assert.equal(await contractPicker.getByRole('button').count(),1);
+  await contractSearch.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal(await quickContract.inputValue(),'home');
+  assert.equal(await page.locator('#lcSearch').inputValue(),'');
+  await page.locator('#lcQuickSupp').fill('1');
   assert.equal(await page.locator('#lcQuickTr').inputValue(),'1,13');assert.equal(JSON.stringify(store),before);
   await page.locator('#lcQuickTr').fill('10');assert.equal(await page.locator('#lcQuickSupp').inputValue(),'9,42');
   await page.locator('#lcQuickSupp').fill('abc');assert.equal(await page.locator('#lcQuickYd').inputValue(),'');

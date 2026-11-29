@@ -89,6 +89,38 @@ test('harita ülke etiketleri düğüm ve araç işaretlerinin üstüne yazılma
   assert.match(fn,/!rects\.some\(r=>/);
 });
 
+test('Koleksiyon × çubuğu gizlemez, model seçimlerini temizler',()=>{
+  const s=mountBar({tab:'koleksiyon'});
+  const cleared=[];
+  s.ctx.kolSelected.add(7);
+  s.ctx.window.BLManagedSelection={clear(key){cleared.push(key);s.ctx.kolSelected.clear();}};
+  s.fire();
+  assert.equal(s.bar.hidden,false);
+  assert.match(s.bar.innerHTML,/data-selection-dismiss title="Tüm seçimleri temizle"/);
+  assert.doesNotMatch(s.bar.innerHTML,/Seçim çubuğunu gizle/);
+  s.bar.l.click({target:{closest:()=>({dataset:{selectionDismiss:''}})},stopPropagation(){}});
+  assert.deepEqual(cleared,['koleksiyon']);
+  assert.equal(s.ctx.kolSelected.size,0);
+  assert.equal(s.bar.hidden,true);
+});
+
+test('BLManagedSelection Koleksiyon seçimini kendi tablosuyla temizler ve geri alınabilir tutar',()=>{
+  const main=read('app-main.js');
+  const fn=main.slice(main.indexOf('function managedSelectionSet('),main.indexOf('// Seçim çubuğu her tıklamada'));
+  const toasts=[];let renders=0;
+  const ctx={state:{cpSelected:new Set(),ordersSelected:new Set()},kolSelected:new Set([1,2]),appLang:'tr',
+    renderKol(){renders++;},renderCP(){},renderOrders(){},kolRowIndexById:id=>id===1?0:-1,
+    showToast(msg,opts){toasts.push(opts);},window:{}};
+  vm.runInNewContext(fn+';this.change=managedSelectionChange;',ctx);
+  ctx.change('koleksiyon',selected=>selected.clear());
+  assert.equal(ctx.kolSelected.size,0);
+  assert.equal(renders,1);
+  ctx.kolSelected=new Set();
+  toasts[0].onAction('undo');
+  assert.deepEqual([...ctx.kolSelected],[1]);
+  assert.equal(renders,2);
+});
+
 test('Fiyat Masası boş durumu ortak BLUI kart desenini TR/EN kullanır',()=>{
   const q=read('quotations.js');
   assert.match(q,/qLang\('Fiyat çalışması seçilmedi','No quotation selected'\)/);
