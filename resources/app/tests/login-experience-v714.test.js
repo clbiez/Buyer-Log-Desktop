@@ -13,6 +13,20 @@ const CSS = fs.readFileSync(path.join(ROOT, 'public', 'giris.css'), 'utf8');
 const SERVER = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
 const USER_ACCESS = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'user-access.js'), 'utf8');
 
+test('sign-in presents its fields without the three redundant descriptions', () => {
+  assert.doesNotMatch(LOGIN, /\b(?:brandFoot|usernameHelp|subtitle)\b/);
+  for (const id of ['brandText', 'hint', 'usernameLabel', 'passwordLabel']) {
+    assert.ok(LOGIN.includes(`id="${id}"`));
+  }
+});
+
+test('sign-in exposes a keyboard-operable theme toggle and remembers the choice', () => {
+  assert.match(LOGIN, /<button[^>]+id="loginThemeBtn"[^>]+type="button"[^>]+aria-pressed="false"/);
+  assert.match(LOGIN, /button\.setAttribute\('aria-pressed', String\(dark\)\)/);
+  assert.match(LOGIN, /window\.BLUIAppearance\?\.remember\(\)/);
+  assert.match(LOGIN, /window\.BLMotionPlus\?\.theme\(apply, event\.currentTarget\)/);
+});
+
 test('v7.14 login autocomplete uses dedicated lightweight auth endpoint and race guards', () => {
   assert.match(SERVER, /app\.get\('\/api\/auth\/users\/suggest', userAccess\.suggestHandler\)/);
   assert.match(LOGIN, /fetch\('\/api\/auth\/users\/suggest\?q='/);

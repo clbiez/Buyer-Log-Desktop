@@ -5475,9 +5475,6 @@ html[data-ui-system="manifest"] .gsearch {background:var(--ui-surface-soft) !imp
 }
 html[data-ui-system="manifest"] .gsearch:hover,html[data-ui-system="manifest"] .gsearch:focus-visible {background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .userAvatarBtn,html[data-ui-system="manifest"] [data-theme] .userAvatarBtn,html[data-ui-system="manifest"] .userMenuAvatar,html[data-ui-system="manifest"] [data-theme] .userMenuAvatar {
-  background:var(--ui-avatar-paper) url("icons/avatar-patch.png") center/cover no-repeat !important
-}
 html[data-ui-system="manifest"] .blSteelInitials {
   font-family:var(--ui-font-body),"Yu Gothic UI","Meiryo UI","Microsoft YaHei UI","Microsoft JhengHei UI","Noto Sans CJK JP","Noto Sans CJK SC",sans-serif !important;
   font-weight:800 !important;font-size:var(--ui-font-sm) !important;letter-spacing:.03em;line-height:1;
@@ -15404,7 +15401,7 @@ html[data-ui-system="manifest"] .tableDensityControl select {border:0;border-rad
 html[data-ui-system="manifest"] .tableDensityControl select:focus-visible {box-shadow:none
 }
 
-html[data-ui-system="manifest"] .blSteelInitials,html[data-ui-system="manifest"] #currentUserBtn #currentUserInitials{background:transparent!important;color:var(--ui-avatar-ink)!important;-webkit-text-fill-color:var(--ui-avatar-ink)!important;}
+html[data-ui-system="manifest"] .blSteelInitials{background:transparent!important;color:var(--ui-avatar-ink)!important;}
 
 @media(prefers-reduced-motion:reduce){html[data-ui-system="manifest"] .modalCard,html[data-ui-system="manifest"] .blBulkOverlay{animation:none!important;transition:none!important;}}
 
@@ -15668,14 +15665,14 @@ html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]::after,
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]:checked::after{content:none!important;}
 html[data-ui-system="manifest"] table tbody tr.rowDirty>td:first-child{box-shadow:inset 3px 0 0 var(--ui-warning)!important;}
-/* No outer frame: preserve the existing mark artwork and crop only its rim. */
+/* The logo image carries its frame. The user button keeps a separate hit area. */
 html[data-ui-system="manifest"] .rail .brandMark--image,
 html[data-ui-system="manifest"] #currentUserBtn{
   width:34px;height:34px;border:0!important;background:transparent!important;box-shadow:none!important;
-  border-radius:var(--ui-mark-radius)!important;
+  border-radius:var(--ui-radius)!important;
 }
-html[data-ui-system="manifest"] .rail .brandMarkImage{width:34px;height:34px;clip-path:inset(2px round var(--ui-mark-radius));}
-/* Use the very same geometry/ink for the topbar and menu initials. */
+html[data-ui-system="manifest"] .rail .brandMarkImage{width:34px;height:34px;}
+/* The sidebar and menu use the same visible dimensions for their user marks. */
 html[data-ui-system="manifest"] .userMenu .userMenuHead{grid-template-columns:34px minmax(0,1fr);}
 html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar{
   box-sizing:border-box;display:grid;place-items:center;width:34px;height:34px;
@@ -15684,10 +15681,17 @@ html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar{
 html[data-ui-system="manifest"] #currentUserBtn #currentUserInitials,
 html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar .blSteelInitials{
   display:grid;place-items:center;width:30px;height:30px;
-  border-radius:var(--ui-mark-radius)!important;
-  background:var(--ui-mark-paper)!important;color:var(--ui-avatar-ink)!important;
-  -webkit-text-fill-color:var(--ui-avatar-ink)!important;
   font-size:var(--ui-font-sm)!important;font-weight:800!important;
+}
+html[data-ui-system="manifest"] :is(#currentUserInitials,.userMenuAvatar .blSteelInitials,.suggestionAvatar){
+  box-sizing:border-box;
+  border:1px solid var(--ui-mark-edge);
+  border-radius:var(--ui-radius);
+  background:var(--ui-mark-paper)!important;
+  color:var(--ui-avatar-ink)!important;
+}
+html[data-ui-system="manifest"] :is(.logoMark--image > img,.rail .brandMarkImage){
+  filter:var(--ui-mark-filter);
 }
 /* ===== v7.0.319 · Sade ve tutarlı yüzeyler (DESIGN_SYSTEM.md §5) =====
    Vurgu dolgusu yalnız birincil eylemdedir. Seçim grupları (segment) açık
@@ -15842,6 +15846,9 @@ html[data-ui-system="manifest"] :is(input:not([type="checkbox"],[type="radio"],[
 }
 html[data-ui-system="manifest"] :is(input,select,textarea,.pricingRuleSeasonBtn):is(:disabled,[readonly]):not(td *) {border-color:var(--ui-group-divider) !important
 }
+/* Simge, metin ve düğme giriş alanında tek sınırı paylaşır. */
+html[data-ui-system="manifest"] .loginForm .inputWrap {border:1px solid var(--ui-field-border);}
+html[data-ui-system="manifest"] .loginForm .inputWrap > input {border:0 !important;background:transparent;}
 html[data-ui-system="manifest"] [data-ui-migrated] .tableRangePager>input[data-range-page] {border:1px solid var(--ui-field-border) !important
 }
 html[data-ui-system="manifest"] [data-ui-migrated] .tableRangePager>input[data-range-page]:disabled {border-color:var(--ui-group-divider) !important

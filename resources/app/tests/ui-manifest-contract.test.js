@@ -92,6 +92,7 @@ const classicBorder = d => classicFrame(d) && ({
 const SHARED_FIELD_SELECTORS=[
  ':is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select,textarea,.pricingRuleSeasonBtn):not(td *)',
  ':is(input,select,textarea,.pricingRuleSeasonBtn):is(:disabled,[readonly]):not(td *)',
+ '.loginForm .inputWrap',
  '[data-ui-migrated] .tableRangePager>input[data-range-page]',
  '[data-ui-migrated] .tableRangePager>input[data-range-page]:disabled',
  '.dateFieldWrap>.datePickerBtn:not(td *)',
@@ -108,6 +109,7 @@ const sharedFieldBorder = d => d.file==='ui-components.css' && SHARED_FIELD_SELE
 // User-chosen subtle selector boundary; exact shared selector/token only.
 const sharedRowSelectionBorder = d => d.file==='ui-components.css' && d.selector==='html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
 const sharedNotificationBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)==='.uiFeedback' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
+const sharedAvatarBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)===':is(#currentUserInitials,.userMenuAvatar .blSteelInitials,.suggestionAvatar)' && d.prop==='border' && d.value==='1px solid var(--ui-mark-edge)';
 // Ürün sahibi kararı (ortak hücre kartları: Artwork, Kumaş; Koleksiyon Durum rozeti):
 // kart/etiket/rozet kenarlığı yalnız bu tam selector'larda ve tasarım tokenlarıyla.
 // Genel bir modül istisnası değildir.
@@ -143,13 +145,13 @@ test('Manifest permits only shared classic frames and existing table/print borde
  for(const d of entries){
   if(d.prop.startsWith('--')||d.ancestors.some(s=>s.startsWith('@font-face')))continue;
   if(/gradient\(|blur\(/.test(d.value)&&!(d.file==='ui-components.css'&&d.selector.startsWith('.blWorkspaceBlur')&&d.prop==='backdrop-filter'&&/^blur\((0|var\(--ui-backdrop-blur\))\)$/.test(d.value)))failures.push(d);
-  if(/radius$/.test(d.prop)&&!/^0$|^var\(--ui-radius\)$/.test(d.value)&&!(d.file==='ui-components.css'&&d.value==='var(--ui-mark-radius)'&&(/#currentUserBtn|\.rail \.brandMark--image/.test(d.selector))))failures.push(d);
+  if(/radius$/.test(d.prop)&&!/^0$|^var\(--ui-radius\)$/.test(d.value))failures.push(d);
   if(/^border(?!-collapse|-spacing)/.test(d.prop)&&!/radius$/.test(d.prop)&&!/^0(?:\s|$)|^none$/.test(d.value)){
    const row=['#cpTable tbody td','[data-ui-migrated] table tbody td','.blTableReportTable tbody tr[data-id]>td'].includes(d.selector)&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-row-divider)';
    const group=['#cpTable','#ordersTable','#kolTable'].some(id=>d.selector===groupSeparator(id))&&d.prop==='border-inline-start'&&d.value==='1px solid var(--ui-group-divider)';
    const headerColumns=d.selector===':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child)'&&d.prop==='border-inline-end'&&d.value==='1px solid var(--ui-row-divider)';
    const printRule=isPrint(d)&&d.selector==='.shipCompare tbody td'&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-print-rule)';
-   if(!row&&!group&&!headerColumns&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d))failures.push(d); // explicit shared-surface restoration
+   if(!row&&!group&&!headerColumns&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d))failures.push(d); // explicit shared-surface restoration
   }
   if(d.prop==='outline'&&!/^(?:none|0)$/.test(d.value)){
    const cursor=['.blDetailDrawer .blDetailTable td.blGridActiveCell','#cpTable td.blGridActiveCell,#ordersTable td.blGridActiveCell','[data-ui-migrated] .blDetailTable .blGridActiveCell','#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolActiveGridCell,#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolSpreadsheetActiveCell'].includes(d.selector);
