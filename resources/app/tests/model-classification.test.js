@@ -151,7 +151,7 @@ test('çalıştırıcı: yalnız değişen/yeni modeller; görselliler paftalı 
 
 test('çalıştırıcı: görsel iki kez doğrulanamazsa durur; kaydedilmiş gibi saymaz', async () => {
   const { deps, calls } = fakeDeps({ post: () => { throw Object.assign(new Error('x'), { code: 'VISION_NOT_CONFIRMED' }); } });
-  const status = await runner.run(deps);
+  const status = await runner.run(deps, { concurrency: 1 });
   assert.equal(status.state, 'stopped');
   assert.equal(status.stopCode, 'VISION_NOT_CONFIRMED');
   assert.equal(status.done, 0);
@@ -165,12 +165,12 @@ test('çalıştırıcı: meşgulde bekler, sığmayanı böler, eksik kalanı bi
     if (p.context.models.length > 4) throw Object.assign(new Error('big'), { code: 'LCWAI_CONTEXT_TOO_LARGE' });
     return { data: { sheetCodes: [], assignments: p.context.models.slice(1).map(m => line(m.k)) } };
   }, post: (p) => ({ saved: p.items.slice(1).map(x => x.id), missing: p.items.length > 1 ? [p.items[0].key] : [] }) });
-  const status = await runner.run(a.deps, { busyWaitMs: 7 });
+  const status = await runner.run(a.deps, { busyWaitMs: 7, concurrency: 1 });
   assert.deepEqual(a.calls.sleeps, [7]);
   assert.ok(a.calls.post.length >= 3 && a.calls.post.every(p => p.items.length <= 4), 'sığmayan paket bölünerek gönderildi');
   assert.equal(status.state, 'done');
   const quota = fakeDeps({ ask: () => { throw Object.assign(new Error('q'), { code: 'LCWAI_QUOTA_EXCEEDED' }); } });
-  const q = await runner.run(quota.deps);
+  const q = await runner.run(quota.deps, { concurrency: 1 });
   assert.deepEqual([q.state, q.stopCode, q.remaining], ['stopped', 'LCWAI_QUOTA_EXCEEDED', 20]);
   assert.equal(quota.calls.ask.length, 1);
 });
@@ -495,4 +495,29 @@ test('Sunum Stüdyosu: "Sınıf kodu" kapatılınca Model Sınıfı kartından y
   // Kod çipi işaretlidir, diğerleri değil.
   const lines = core.chipLines(rec(), 'tr');
   assert.deepEqual(lines.map(l => l.items.filter(i => i.code).map(i => i.t)), [['CRW-3TB260-F'], []]);
+});
+
+test('çalıştırıcı paralel: en çok 2 istek aynı anda; meşgulde bir işçi çekilir, hız sınırında hepsi bekler, durdurmada hepsi durur', async () => {
+  assert.equal(runner.DEFAULTS.concurrency, 2);
+  // lcwai-config: kullanıcı başına 3 eşzamanlı istek; biri sohbete/BOM analizine kalır.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'lcwai', 'lcwai-config.js'), 'utf8'), /maxConcurrentPerOwner: 3,/);
+  let inFlight = 0, peak = 0;
+  const gate = () => new Promise(r => setImmediate(r));
+  const par = fakeDeps({ count: 40, ask: async p => { inFlight++; peak = Math.max(peak, inFlight); await gate(); await gate(); inFlight--; return { data: { sheetCodes: [], assignments: p.context.models.map(m => line(m.k)) } }; } });
+  const st = await runner.run(par.deps);
+  assert.equal(peak, 2, 'iki istek aynı anda');
+  assert.deepEqual([st.state, st.done], ['done', 40]);
+  // Meşgul (kullanıcı da LCW AI kullanıyor): ikinci işçi işini bırakıp çekilir; iş kaybolmaz, bekleme yapılmaz.
+  let busyOnce = true;
+  const b = fakeDeps({ count: 40, ask: async p => { await gate(); if (busyOnce && p.context.models[0].k === 'M1' && b.calls.ask.length === 2) { busyOnce = false; throw Object.assign(new Error('busy'), { code: 'LCWAI_BUSY' }); } return { data: { sheetCodes: [], assignments: p.context.models.map(m => line(m.k)) } }; } });
+  const bs = await runner.run(b.deps, { staggerMs: 0 });
+  assert.deepEqual([bs.state, bs.done], ['done', 40]);
+  assert.equal(busyOnce, false, 'meşgul cevabı gerçekten geldi');
+  assert.equal(b.calls.ask.length, 6, '5 paket + meşgul dönen paketin bir kez yeniden sorulması');
+  assert.equal(b.calls.sleeps.includes(runner.DEFAULTS.busyWaitMs), false, 'çekilen işçi beklemez');
+  // Kota: en çok iki istek gider (ikincisi zaten yoldaydı), hiçbir şey kaydedilmez, hepsi durur.
+  const quota = fakeDeps({ ask: async () => { await gate(); throw Object.assign(new Error('q'), { code: 'LCWAI_QUOTA_EXCEEDED' }); } });
+  const q = await runner.run(quota.deps);
+  assert.deepEqual([q.state, q.stopCode, q.done, q.remaining], ['stopped', 'LCWAI_QUOTA_EXCEEDED', 0, 20]);
+  assert.ok(quota.calls.ask.length <= 2);
 });

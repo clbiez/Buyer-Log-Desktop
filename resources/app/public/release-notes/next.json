@@ -97,6 +97,29 @@
           "en": "Model Class cards in group headers and model cards (demo data)."
         }
       }
+    },
+    {
+      "id": "collection-model-class-parallel",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: LCW AI’a aynı anda iki istek",
+        "en": "Model Class: two LCW AI requests at once"
+      },
+      "body": {
+        "tr": "Sınıflandırma artık LCW AI’ı tek tek beklemez; aynı anda iki pafta gönderir. Üçüncü yuva LCW AI sohbeti ve BOM analizi için boş kalır: LCW AI meşgul derse sınıflandırma kendiliğinden tek isteğe iner, sohbet beklemez. Hız sınırında tüm istekler birlikte bekler; giriş, kota veya görsel doğrulama sorununda çalışma durur ve nedeni başlıkta görünür.",
+        "en": "Classification no longer waits for LCW AI one request at a time; it sends two sheets at once. The third slot stays free for the LCW AI chat and BOM analysis: when LCW AI reports busy, classification drops to a single request on its own and the chat does not wait. On a rate limit all requests wait together; on a sign-in, quota or image verification problem the run stops and the reason shows in the header."
+      },
+      "visual": {
+        "kind": "none",
+        "reason": {
+          "tr": "Arka plan istek düzeni değişti; ekranda değişen bir öğe yok (ilerleme göstergesi aynı).",
+          "en": "The background request pattern changed; no on-screen element changed (the progress indicator is the same)."
+        }
+      }
     }
   ]
 }
