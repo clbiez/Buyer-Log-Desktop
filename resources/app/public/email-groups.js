@@ -171,9 +171,12 @@
     const lock = record && record.lock;
     return lock && lock.userId && lock.userId !== S.currentUserId ? lock : null;
   }
+  /* Üretim alanı birden çok olabilir (Dokuma + Denim); typeId ilkidir. */
+  function typeIdsOf(record) { return (record.typeIds && record.typeIds.length ? record.typeIds : [record.typeId]).filter(Boolean); }
+  function typeNames(record) { return typeIdsOf(record).map(id => headingName(S.data.types, id)).filter(Boolean); }
   function matchesFilters(record) {
     if (S.filterCountry && record.countryId !== S.filterCountry) return false;
-    if (S.filterType && record.typeId !== S.filterType) return false;
+    if (S.filterType && !typeIdsOf(record).includes(S.filterType)) return false;
     const query = S.search.toLocaleLowerCase('tr-TR');
     if (!query) return true;
     return [record.manufacturer, record.email, record.contact, record.phone, record.note, ...(record.aliases || [])]
@@ -187,9 +190,9 @@
     if (S.groupBy === 'none') return [{ id: '', name: T('Tüm kayıtlar', 'All records'), records: visible }];
     const isCountry = S.groupBy === 'country';
     const headings = isCountry ? S.data.countries : S.data.types;
-    const field = isCountry ? 'countryId' : 'typeId';
-    const out = headings.map(heading => ({ id: heading.id, name: heading.name, records: visible.filter(record => record[field] === heading.id) }));
-    const orphans = visible.filter(record => !record[field] || !headings.some(heading => heading.id === record[field]));
+    const refs = record => (isCountry ? [record.countryId].filter(Boolean) : typeIdsOf(record));
+    const out = headings.map(heading => ({ id: heading.id, name: heading.name, records: visible.filter(record => refs(record).includes(heading.id)) }));
+    const orphans = visible.filter(record => !refs(record).some(id => headings.some(heading => heading.id === id)));
     if (orphans.length) out.push({ id: '', name: T('Atanmamış', 'Unassigned'), records: orphans });
     return out.filter(section => section.records.length);
   }
@@ -203,7 +206,7 @@
   function cardHtml(record) {
     const other = lockedByOther(record);
     const country = headingName(S.data.countries, record.countryId);
-    const type = headingName(S.data.types, record.typeId);
+    const types = typeNames(record);
     if (S.editingId === record.id) return editCardHtml(record);
     return `<article class="egCard${other ? ' isLocked' : ''}" data-eg-card="${esc(record.id)}">
       <div class="egCardTop">
@@ -219,7 +222,7 @@
       ${record.note ? `<p class="egCardNote">${esc(record.note)}</p>` : ''}
       <div class="egChips">
         ${country ? `<span class="egChip">${esc(country)}</span>` : ''}
-        ${type ? `<span class="egChip egChipType">${esc(type)}</span>` : ''}
+        ${types.map(type => `<span class="egChip egChipType">${esc(type)}</span>`).join('')}
       </div>
       <footer class="egCardFoot">${esc(T('Son güncelleme', 'Last updated'))}: ${esc(stampText(record.updatedAt))}${record.updatedByName ? ` · ${esc(record.updatedByName)}` : ''}</footer>
     </article>`;
@@ -236,8 +239,8 @@
         <label class="egField egFieldWide egRecipientsField">${esc(T('E-posta alıcıları', 'E-mail recipients'))}<div class="egRecipientEditor"><div class="egRecipientChips" data-eg-recipient-chips>${recipientChipsHtml(draft.email, true)}</div><textarea data-eg-input="email" data-eg-recipient-input rows="3" maxlength="2000" placeholder="${esc(T('Birden fazla adresi ; veya yeni satır ile ayırabilirsiniz. e-posta istemcisinden liste yapıştırabilirsiniz.', 'Separate multiple addresses with ; or a new line. You can paste a list from your e-mail client.'))}">${esc(draft.email)}</textarea><div class="egRecipientHint">${esc(T('Örnek: Zeynep <zeynep@firma.com>; merch@firma.com', 'Example: Zeynep <zeynep@company.com>; merch@company.com'))}</div></div></label>
         <label class="egField">${esc(T('İlgili kişi', 'Contact'))}<input type="text" data-eg-input="contact" value="${esc(draft.contact)}" maxlength="240"></label>
         <label class="egField">${esc(T('Telefon', 'Phone'))}<input type="text" data-eg-input="phone" value="${esc(draft.phone)}" maxlength="80"></label>
-        <label class="egField">${esc(T('Ülke', 'Country'))}<select data-eg-input="countryId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.countries, draft.countryId)}</select></label>
-        <label class="egField">${esc(T('Üretim alanı', 'Production area'))}<select data-eg-input="typeId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.types, draft.typeId)}</select></label>
+        ${draft.classifiedAt ? `<div class="egField egFieldWide">${esc(T('Ülke · Üretim alanı', 'Country · Production area'))}<strong>${esc([headingName(S.data.countries, draft.countryId), typeNames(draft).join(', ')].filter(Boolean).join(' · ') || '—')}</strong><small>${esc(T('Siparişlerden otomatik; Üreticiler sayfasındaki Yenile ile güncellenir.', 'Automatic from orders; updated with Refresh on the Manufacturers page.'))}</small></div>` : `<label class="egField">${esc(T('Ülke', 'Country'))}<select data-eg-input="countryId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.countries, draft.countryId)}</select></label>
+        <label class="egField">${esc(T('Üretim alanı', 'Production area'))}<select data-eg-input="typeId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.types, draft.typeId)}</select></label>`}
         <label class="egField">${esc(T('DTR / Non-DTR', 'DTR / Non-DTR'))}<select data-eg-input="dtrStatus"><option value="DTR"${draft.dtrStatus !== 'NON-DTR' ? ' selected' : ''}>DTR</option><option value="NON-DTR"${draft.dtrStatus === 'NON-DTR' ? ' selected' : ''}>Non-DTR</option></select><small>${esc(T('Varsayılan DTR. Bu ayar LFL sınıflandırmasını belirler; CP ve Orders lisansör alanlarını değiştirmez.', 'DTR by default. This setting determines LFL classification; it does not change CP or Orders licensor fields.'))}</small></label>
         <label class="egField egFieldWide">${esc(T('Not', 'Note'))}<textarea data-eg-input="note" rows="2" maxlength="2000">${esc(draft.note)}</textarea></label>
       </div>
@@ -267,7 +270,7 @@
   function directoryRowHtml(record) {
     const other = lockedByOther(record);
     const country = headingName(S.data.countries, record.countryId);
-    const type = headingName(S.data.types, record.typeId);
+    const type = typeNames(record).join(', ');
     const recipients = parseRecipients(record.email).filter(r => !r.invalid);
     return `<button type="button" class="egDirectoryRow${S.selectedId===record.id?' isSelected':''}${other?' isLocked':''}" data-eg-select="${esc(record.id)}">
       <span class="egDirectoryMain"><strong>${esc(record.manufacturer || T('(adsız üretici)','(unnamed manufacturer)'))}</strong>
@@ -280,7 +283,7 @@
   function detailPaneHtml(record) {
     if (!record) return `<div class="egDetailEmpty"><strong>${esc(T('Bir üretici seçin','Select a manufacturer'))}</strong><p>${esc(T('İletişim bilgilerini görüntülemek veya düzenlemek için soldaki listeden kayıt seçin.','Select a record from the directory to view or edit contact information.'))}</p></div>`;
     if (S.editingId === record.id) return editCardHtml(record).replace('egCard isEditing','egDetailCard isEditing');
-    const other=lockedByOther(record), country=headingName(S.data.countries,record.countryId), type=headingName(S.data.types,record.typeId);
+    const other=lockedByOther(record), country=headingName(S.data.countries,record.countryId), type=typeNames(record).join(', ');
     return `<section class="egDetailCard">
       <header class="egDetailHead"><div><span>${esc(T('Üretici kaydı','Manufacturer record'))}</span><h3>${esc(record.manufacturer||T('(adsız üretici)','(unnamed manufacturer)'))}</h3></div>
         ${other?`<span class="egLockBadge"><svg class="ic"><use href="#i-user"/></svg>${esc(other.userName||other.userId)} ${esc(T('düzenliyor','is editing'))}</span>`:`<button type="button" class="egBtn egPrimary" data-eg-edit="${esc(record.id)}"><svg class="ic"><use href="#i-pencil"/></svg>${esc(T('Düzenle','Edit'))}</button>`}
@@ -387,6 +390,9 @@
   }
   async function saveEdit(id) {
     const record = collectDraft();
+    // Otomatik sınıflanan kartta ülke / alan siparişlerden gelir; açık formun
+    // eski değeri araya giren bir Yenile sonucunu geri yazmasın.
+    if (record.classifiedAt) { delete record.countryId; delete record.typeId; }
     const parsed = parseRecipients(record.email);
     const invalid = parsed.filter(r => r.invalid);
     if (invalid.length) { toast(T(`Geçersiz e-posta: ${invalid[0].email}`, `Invalid e-mail: ${invalid[0].email}`)); S.modal?.querySelector('[data-eg-recipient-input]')?.focus(); return; }

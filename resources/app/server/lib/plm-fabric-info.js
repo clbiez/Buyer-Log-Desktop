@@ -47,12 +47,10 @@ function words(value) {
 const escapeRx = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Kumaş kategorisi (yapı) sözlüğü. Anahtar karşılaştırma için kanonik addır.
-const CATEGORY_ALIASES = Object.freeze({
-  KNIT: ['ORME', 'KNIT', 'KNITTED', 'KNITTING'], // i18n-ignore
-  WOVEN: ['DOKUMA', 'WOVEN'], // i18n-ignore
-  SWEATER: ['TRIKO', 'SWEATER', 'FLAT KNIT'], // i18n-ignore
-  DENIM: ['DENIM', 'KOT'], // i18n-ignore
-});
+// Tek kaynak üretici kartı motorudur: üretici kartının üretim alanı da aynı
+// sözlükle hesaplanır.
+const { PRODUCTION_AREAS } = require('../../public/manufacturer-cards-engine.js');
+const CATEGORY_ALIASES = Object.freeze(Object.fromEntries(Object.entries(PRODUCTION_AREAS).map(([code, area]) => [code, area.aliases])));
 // Kumaş tipi sözlüğü. Süprem sektörde single jersey'dir; ikisi aynı kanonik ada bağlanır.
 const FABRIC_TYPE_ALIASES = Object.freeze({
   SINGLE_JERSEY: ['SUPREM', 'SINGLE JERSEY', 'JERSEY', 'TEK JERSEY'], // i18n-ignore
