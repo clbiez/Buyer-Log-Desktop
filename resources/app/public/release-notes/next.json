@@ -315,6 +315,21 @@
         "alt": {"tr": "TAKIM'a sağ tıklandıktan sonra diğer beş Product Main Definition etiketi seçili", "en": "The other five Product Main Definition values selected after right-clicking TAKIM"},
         "caption": {"tr": "Koleksiyon hızlı filtresinde TAKIM hariç tüm etiketler seçildi (demo veri).", "en": "All values except TAKIM selected in the Collection quick filter (demo data)."}
       }
+    },
+    {
+      "id": "collection-lfl-stale-detail-auto-refresh",
+      "type": "fix",
+      "module": {"tr": "Koleksiyon · Fiyat Paneli", "en": "Collection · Price Drawer"},
+      "title": {"tr": "Kaynak yenilendikten sonra LFL detayları uyarısız açılıyor", "en": "LFL details open without a warning after a source refresh"},
+      "body": {
+        "tr": "ASAS yenilemesi gibi bir kaynak güncellemesinden sonra Previous Season, LFL veya Sezon Etkisi detayına tıklandığında artık \"LFL kaynağı değişti\" uyarısı çıkmıyor. Buyer Log, Referansları yenile komutunu kendisi bir kez çalıştırıyor ve sipariş detaylarını güncel kaynakla açıyor. Yenileme başarısız olursa kayıtlı referanslar korunuyor ve neden bildiriliyor.",
+        "en": "After a source update such as an ASAS refresh, clicking Previous Season, LFL or Season Impact details no longer shows the \"LFL source changed\" warning. Buyer Log runs Refresh references once by itself and opens the order details from the current source. If the refresh fails, saved references are preserved and the reason is shown."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "collection-lfl-stale-detail-auto-refresh.png",
+        "alt": {"tr": "Otomatik referans yenilemesinden sonra açılan LFL sipariş detayları", "en": "LFL order details opened after the automatic reference refresh"},
+        "caption": {"tr": "Demo verisinde kaynak yenilendikten sonra LFL ↗: detaylar açılıyor, yalnız Referanslar yenilendi bilgisi görünüyor.", "en": "Demo LFL ↗ after a source refresh: details open with only the References refreshed notice."}
+      }
     }
   ]
 }
