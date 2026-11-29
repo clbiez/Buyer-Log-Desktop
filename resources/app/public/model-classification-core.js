@@ -357,7 +357,7 @@
      Örn. HOD-KP-3TB260-C65P35-F. Set: SET/A:CRW-SL-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F (parça
      kodları "/" ile). Bilinmeyen parça "?" taşır; aynı anahtar her zaman aynı kodu verir. */
   const codeOf = (table, value, fallback = '') => (value === UNSURE || value == null ? '?' : CODE[table][value] || fallback);
-  function pieceCode(p, { familyCode = true } = {}) {
+  function pieceCode(p, { familyCode = true, composition = true } = {}) {
     const val = p.values || {}, groups = [], fam = p.family;
     if (familyCode) { if (fam === UNSURE) groups.push('?'); else if (CODE.family[fam]) groups.push(CODE.family[fam]); }
     // Kapama ve gövde kurgusu bilinmiyorsa kodda "?" taşımaz (kartta da yazılmaz); anahtar yine ayırır.
@@ -373,7 +373,7 @@
     const f = p.fabric || {};
     groups.push(f.type ? (CODE.fabricType[f.type] || f.type) + (CODE.brushing[f.brushing] || '') + (f.gsm != null ? String(f.gsm) : '') : 'FAB?');
     const mats = dedupeComposition(f.compositionKey).split('|').filter(Boolean).map(x => { const [m, q] = x.split(':'); return { m: CODE.material[m] || 'O', p: Number(q) }; }).sort((a, b) => b.p - a.p || a.m.localeCompare(b.m));
-    if (mats.length) groups.push(mats.map(x => x.m + x.p).join(''));
+    if (composition && mats.length) groups.push(mats.map(x => x.m + x.p).join(''));
     return groups.filter(Boolean).join('-');
   }
   const printCode = rec => { const pr = rec.print || {}; return pr.known ? (pr.places.length ? pr.places.map(p => CODE.print[p]).join('') : 'NP') : 'P?'; };
@@ -382,6 +382,15 @@
   function classId(rec) {
     if (isSet(rec)) return ['SET', ...rec.parts.map(p => p.label + ':' + partCode(p)), printCode(rec)].join('/');
     return [pieceCode(pieces(rec)[0]), printCode(rec)].join('-');
+  }
+  /* Görünen kısa kod: yapı + kumaş tipi/şardon/gramaj + baskı. Karışım yanındaki kartta yazdığı için
+     koda girmez (HOD-KP-3TB260-F). Set: parça kumaşları + baskı (SET-SJ150/SJ200-F); parçaların yapısı
+     A/B satırlarında. Ayırt edici tam kod (classId, karışım ve set parçaları dahil) filtre değeri olarak
+     kalır: kısa kodu paylaşan farklı sınıflar birbirine karışmaz. */
+  const fabricToken = f => (f && f.type ? (CODE.fabricType[f.type] || f.type) + (CODE.brushing[f.brushing] || '') + (f.gsm != null ? String(f.gsm) : '') : 'FAB?');
+  function shortCode(rec) {
+    if (isSet(rec)) return `SET-${[...new Set(rec.parts.map(p => fabricToken(p.fabric)))].join('/')}-${printCode(rec)}`;
+    return [pieceCode(pieces(rec)[0], { composition: false }), printCode(rec)].join('-');
   }
 
   /* Parça başına görünen değerler: özellikler (görselden) ve kumaş (kuraldan). Varsayılan/boş değerler
@@ -437,13 +446,13 @@
      özellikleri, kumaşı); ilk satırda "SET" kod kartı, baskı son satırda; tam set kodu ipucunda ve filtrede. */
   const codeTone = id => String((parseInt(hash(id), 36) % 5) + 1);
   function cards(rec, lang) {
-    const code = rec.classId || classId(rec), print = printChip(rec, lang);
+    const code = rec.code || shortCode(rec), print = printChip(rec, lang);
     if (isSet(rec)) {
       const last = rec.parts.length - 1;
       // Satıra sığsın diye kod kartı kısa "SET" yazar; rengi tam set kodundan gelir (aynı set aynı renk).
       return { code, codeTone: codeTone(code), lines: rec.parts.map((p, i) => {
         const c = pieceChips(p, lang, { inSet: true });
-        return { label: p.label, items: [...(i ? [] : [{ kind: 'code', text: 'SET', tone: codeTone(code) }]), ...c.attrs, ...c.fab, ...(i === last ? [print] : [])] };
+        return { label: p.label, items: [...(i ? [] : [{ kind: 'code', text: 'SET', tone: codeTone(rec.classId || code) }]), ...c.attrs, ...c.fab, ...(i === last ? [print] : [])] };
       }) };
     }
     const c = pieceChips(pieces(rec)[0], lang);
@@ -453,7 +462,8 @@
   const chipHtml = c => (c.kind === 'unknown' ? `<span class="blCellNone">${escHtml(c.text)}</span>` : `<span class="blCellTag" data-tone="${c.kind === 'code' ? c.tone : KIND_TONE[c.kind]}">${escHtml(c.text)}</span>`);
   /* Sunum Stüdyosu / PPTX çip modeli (BLCellChips biçimi): tablodaki kartlarla aynı veri ve tonlar. */
   function chipLines(rec, lang) {
-    const item = x => (x.kind === 'unknown' ? { kind: 'none', t: x.text } : { kind: 'tag', t: x.text, tone: x.kind === 'code' ? x.tone : KIND_TONE[x.kind] });
+    // code: true → Sunum Stüdyosu "Sınıf kodu" kapalıyken bu çip çıkarılır.
+    const item = x => (x.kind === 'unknown' ? { kind: 'none', t: x.text } : { kind: 'tag', t: x.text, tone: x.kind === 'code' ? x.tone : KIND_TONE[x.kind], ...(x.kind === 'code' ? { code: true } : {}) });
     return cards(rec, lang).lines.filter(l => l.items.length).map(l => ({ label: l.label, items: l.items.map(item) }));
   }
   function cardsHtml(rec, lang) {
@@ -578,6 +588,7 @@
     rec.stale = oldAnswer && (!rec.print.known || Boolean(parts));
     rec.classKey = classKey(rec);
     rec.classId = classId(rec);
+    rec.code = shortCode(rec);
     return rec;
   }
 
@@ -585,6 +596,6 @@
     TAXONOMY_VERSION, SOURCE, UNSURE, NA, FAMILIES, FAMILY_KEYS, ATTRIBUTES, AI_ATTRS, BRUSHING, PLACEMENT_LABELS,
     familyFromProduct, familyFallback, canonicalValues, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
     sheetCode, verifyReceipt, parseLine, parseAnswer, normalizeAi,
-    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, summary, summaryParts, fingerprint, contentFingerprint, buildRecord, fold,
+    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, buildRecord, fold,
   });
 });

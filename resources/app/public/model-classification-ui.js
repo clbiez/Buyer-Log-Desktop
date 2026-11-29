@@ -52,6 +52,7 @@
     })();
     return S.pending;
   }
+  const displayCode = rec => (rec && (rec.code || (Core && Core.shortCode ? Core.shortCode(rec) : rec.classId))) || '';
   function recordFor(row) { const key = keyOf(row); return key ? S.records.get(key) || null : null; }
   /* Filtre: değer sınıf kodu (dilden bağımsız, kayıtlı filtrede kalıcı); etiket aktif dilde kod + özet.
      Sınıflanmamış satır '' (filtre panelinde "(boş)"). */
@@ -62,7 +63,7 @@
     const lang = isEn() ? 'en' : 'tr';
     if (!labelCache || labelCache.version !== S.version || labelCache.lang !== lang) {
       const map = new Map();
-      for (const rec of S.records.values()) if (!map.has(rec.classId)) map.set(rec.classId, `${rec.classId} · ${Core.summary(rec, lang)}`);
+      for (const rec of S.records.values()) if (!map.has(rec.classId)) map.set(rec.classId, `${displayCode(rec)} · ${Core.summary(rec, lang)}`);
       labelCache = { version: S.version, lang, map };
     }
     return labelCache.map.get(classId) || classId;
@@ -84,7 +85,7 @@
   }
   function detail(rec) {
     if (!rec) return S.run ? T('Sınıflandırma sürüyor; bu model henüz işlenmedi.', 'Classification is running; this model has not been processed yet.') : T('Henüz sınıflanmadı. Sütun başlığındaki ▶ ile şimdi başlatabilirsiniz.', 'Not classified yet. Use ▶ in the column header to start now.');
-    const lines = [rec.classId];
+    const lines = [displayCode(rec)];
     if (rec.status === 'partial') lines.push(T(`Eksik: ${rec.unknown.map(id => Core.attrName(id, 'tr')).join(', ') || 'kumaş'}`, `Missing: ${rec.unknown.map(id => Core.attrName(id, 'en')).join(', ') || 'fabric'}`));
     for (const c of rec.conflicts || []) lines.push(T(`Çelişki: ${Core.attrName(c.attr, 'tr')} (LCW AI: ${c.ai}) PLM BOM ile uyuşmuyor; değer kullanılmadı.`, `Conflict: ${Core.attrName(c.attr, 'en')} (LCW AI: ${c.ai}) disagrees with the PLM BOM; value not used.`));
     if (rec.fabric && rec.fabric.typeSource === 'ai') lines.push(T('* Kumaş tipi PLM metninden kuralla okunamadı; LCW AI okuması.', '* Fabric type could not be read by rule from the PLM text; LCW AI reading.'));
@@ -375,7 +376,7 @@
     { id: 'gsm', tr: 'Gramaj', en: 'Weight', of: rec => fabricsOf(rec).map(f => (f.gsm != null ? String(f.gsm) : '?')), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : `${v} gsm`) },
     { id: 'composition', tr: 'Karışım', en: 'Composition', of: rec => fabricsOf(rec).map(f => (f.compositionKey ? Core.compositionShort(f.compositionKey) : '?')), label: v => (v === '?' ? T('bilinmiyor', 'unknown') : v) },
     { id: 'print', attr: 'printPlacement', of: rec => (!rec ? [] : !rec.print || !rec.print.known ? ['?'] : rec.print.places.length ? rec.print.places : ['none']), label: v => (v === 'none' ? T('Baskısız', 'No print') : Core.label('printPlacement', v, isEn() ? 'en' : 'tr')) },
-    { id: 'code', tr: 'Sınıf kodu', en: 'Class code', of: rec => (rec ? [rec.classId] : []), label: v => v },
+    { id: 'code', tr: 'Sınıf kodu', en: 'Class code', of: rec => (rec ? [displayCode(rec)] : []), label: v => v },
   ];
   const facetName = f => (f.attr ? Core.attrName(f.attr, isEn() ? 'en' : 'tr') : T(f.tr, f.en));
   const facetLabel = (f, v) => (f.label ? f.label(v) : v === '?' ? T('bilinmiyor', 'unknown') : Core.label(f.attr, v, isEn() ? 'en' : 'tr'));

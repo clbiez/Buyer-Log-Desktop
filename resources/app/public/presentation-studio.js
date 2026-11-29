@@ -108,12 +108,14 @@
     const lang = isEn() ? 'en' : 'tr', raw = root.BLCellChips.raw ? String(root.BLCellChips.raw(spec.kind, m.row, spec.key) || '') : String(m.row[spec.key] == null ? '' : m.row[spec.key]);
     if (!raw.trim()) return null;
     // Kumaş modeli yalnız değere, artwork modeli PLM kaydına bağlıdır.
-    const key = `${spec.kind}\u0001${lang}\u0001${raw}\u0001${spec.kind === 'artwork' ? id : ''}\u0001${S.doc.style.fabricCode ? 1 : 0}`;
+    const key = `${spec.kind}\u0001${lang}\u0001${raw}\u0001${spec.kind === 'artwork' ? id : ''}\u0001${S.doc.style.fabricCode ? 1 : 0}\u0001${S.doc.style.classCode ? 1 : 0}`;
     if (S.chipCache.has(key)) return S.chipCache.get(key);
     let model = null;
     try { model = root.BLCellChips.model(spec.kind, m.row, spec.key); } catch (_) { model = null; }
     model = Array.isArray(model) && model.length ? model : null;
     if (model && spec.kind === 'fabric' && !S.doc.style.fabricCode) model = withoutFabricCode(model);
+    // Sınıf kodu kapalı: Model Sınıfı kartından kod çipi çıkar (parça harfleri ve özellikler kalır).
+    if (model && spec.kind === 'modelClass' && !S.doc.style.classCode) { model = model.map(l => ({ ...l, items: (l.items || []).filter(it => !it.code) })).filter(l => l.items.length); if (!model.length) model = null; }
     S.chipCache.set(key, model);
     return model;
   }
@@ -133,6 +135,7 @@
     }
     return out.length ? out : model;
   }
+  const classInUse = () => Boolean(S && S.chipKinds && [...S.doc.style.fields, ...S.doc.grouping.levels].some(f => S.chipKinds.get(f)?.kind === 'modelClass'));
   const fabricInUse = () => Boolean(S && S.chipKinds && [...S.doc.style.fields, ...S.doc.grouping.levels].some(f => S.chipKinds.get(f)?.kind === 'fabric'));
   const chipsInUse = () => Boolean(S && S.chipKinds && S.chipKinds.size && [...S.doc.style.fields, ...S.doc.grouping.levels].some(chipField));
 
@@ -177,7 +180,7 @@
   /* Metin planı yalnız alanlar, yazı, kart genişliği veya başlık adları değişince yeniden ölçülür. */
   function textPlan() {
     const st = S.doc.style, cellW = E().geometry(S.doc, null).cellW;
-    const vkey = [st.fields.join(','), st.labels, st.chips, st.fabricCode, S.doc.grouping.levels.join(','), S.doc.order.length, isEn(), aiSig()].join('|');
+    const vkey = [st.fields.join(','), st.labels, st.chips, st.fabricCode, st.classCode, S.doc.grouping.levels.join(','), S.doc.order.length, isEn(), aiSig()].join('|');
     const key = [vkey, st.fs, st.hfs, st.font, cellW.toFixed(2), JSON.stringify(S.doc.labels)].join('|');
     if (S.plan) S.plan.approx = Boolean(S.slider);
     if (S.plan && S.planKey === key) return S.plan;
@@ -429,7 +432,7 @@
         <span class="psCustom" data-ps="custom" hidden><input type="number" data-ps="cw" min="50" max="1200" step="1">×<input type="number" data-ps="ch" min="50" max="1200" step="1"><span>mm</span></span>
         <span class="psDim" data-ps="dim"></span><span class="psSep"></span>
         <button type="button" class="tbtn" data-pop="fields"></button><button type="button" class="tbtn" data-pop="design"></button><button type="button" class="tbtn" data-pop="arrange"></button>
-        <span class="psChipMode" data-ps="chipModeWrap" hidden><span class="psSep"></span><span class="psLbl" data-l="chipMode"></span><span class="psSeg" data-ps="chipMode"><button type="button" data-v="chips"></button><button type="button" data-v="text"></button></span><label class="psToggle" data-ps="fabricCodeWrap"><input type="checkbox" data-ps="fabricCode"><span data-l="fabricCode"></span></label></span>
+        <span class="psChipMode" data-ps="chipModeWrap" hidden><span class="psSep"></span><span class="psLbl" data-l="chipMode"></span><span class="psSeg" data-ps="chipMode"><button type="button" data-v="chips"></button><button type="button" data-v="text"></button></span><label class="psToggle" data-ps="fabricCodeWrap"><input type="checkbox" data-ps="fabricCode"><span data-l="fabricCode"></span></label><label class="psToggle" data-ps="classCodeWrap"><input type="checkbox" data-ps="classCode"><span data-l="classCode"></span></label></span>
         <label class="psToggle" data-ps="showAreasWrap" hidden><input type="checkbox" data-ps="showAreas"><span data-l="showAreas"></span></label>
       </div>
       <div class="psBody"><aside class="psRail"><div class="psRailHead"><span data-l="pages"></span><button type="button" class="tbtn psIcon" data-ps="addPage">${sprite('plus')}</button></div><div class="psThumbs" data-ps="thumbs" data-no-i18n></div><div class="psTray" data-ps="tray"></div></aside>
@@ -468,8 +471,9 @@
     $('[data-ps="chipMode"] [data-v="chips"]').textContent = L('Çip', 'Chips'); $('[data-ps="chipMode"] [data-v="text"]').textContent = L('Metin', 'Text');
     $('[data-ps="showAreasWrap"]').title = L('Yalnız düzenleme görünümü: grup panolarını ve alanlarını renkli gösterir. Çıktıda (PDF/PowerPoint) bu zemin ve çerçeve yoktur.', 'Editing view only: shows group boards and areas in colour. Exports (PDF/PowerPoint) have no such background or frame.');
     $('[data-ps="fabricCodeWrap"]').title = L('Kapalıyken kumaş çipinde kod gösterilmez: üstte kumaş adı, altta karışım ve gramaj', 'When off, fabric chips hide the code: fabric name on top, composition and weight below');
+    $('[data-ps="classCodeWrap"]').title = L('Kapalıyken Model Sınıfı kartlarında sınıf kodu gösterilmez; özellik, kumaş ve baskı kartları kalır', 'When off, Model Class cards hide the class code; attribute, fabric and print cards remain');
     $('[data-ps="chipModeWrap"]').title = L('Kumaş, Artwork Detail ve Model Sınıfı kartlarda ve grup başlıklarında tablodaki gibi çip ya da düz metin olarak gösterilir', 'Fabric, Artwork Detail and Model Class appear on cards and group titles as chips, like in the table, or as plain text');
-    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kartlar', 'Cards'], ['fabricCode', 'Kumaş kodu', 'Fabric code'], ['showAreas', 'Grup alanlarını göster', 'Show group areas']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
+    for (const [key, tr, en] of [['group', 'Grupla', 'Group by'], ['brk', 'Yeni sayfa', 'New page'], ['page', 'Sayfa', 'Page'], ['pages', 'Sayfalar', 'Pages'], ['chipMode', 'Kartlar', 'Cards'], ['fabricCode', 'Kumaş kodu', 'Fabric code'], ['classCode', 'Sınıf kodu', 'Class code'], ['showAreas', 'Grup alanlarını göster', 'Show group areas']]) S.host.querySelectorAll(`[data-l="${key}"]`).forEach(el => { el.textContent = L(tr, en); });
     $('[data-ps="brkWrap"]').title = L('Her ana grup yeni bir sayfadan başlar', 'Each top-level group starts on a new page');
     $('[data-o="landscape"]').title = L('Yatay', 'Landscape'); $('[data-o="landscape"]').setAttribute('aria-label', L('Yatay', 'Landscape'));
     $('[data-o="portrait"]').title = L('Dikey', 'Portrait'); $('[data-o="portrait"]').setAttribute('aria-label', L('Dikey', 'Portrait'));
@@ -669,6 +673,8 @@
     S.host.classList.toggle('psShowAreas', Boolean(S.view.areas));
     $('[data-ps="fabricCodeWrap"]').hidden = !d.style.chips || !fabricInUse();
     $('[data-ps="fabricCode"]').checked = d.style.fabricCode;
+    $('[data-ps="classCodeWrap"]').hidden = !d.style.chips || !classInUse();
+    $('[data-ps="classCode"]').checked = d.style.classCode;
     $('[data-ps="chipMode"]').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'chips') === d.style.chips)));
   }
   function renderStatus() {
@@ -1752,6 +1758,7 @@
       if (ps === 'font') return commit(() => { S.doc.style.font = t.value; });
       if (ps === 'keepGroups') return commit(() => { S.doc.style.keepGroups = t.checked; });
       if (ps === 'fabricCode') return commit(() => { S.doc.style.fabricCode = t.checked; });
+      if (ps === 'classCode') return commit(() => { S.doc.style.classCode = t.checked; });
       if (ps === 'showAreas') { S.view.areas = t.checked; writeJson(KEY.view, S.view); renderBar(); return; }
       if (ps === 'groupQty') return commit(() => { S.doc.style.qty = t.checked; });
       if (ps === 'brk') return commit(() => { S.doc.grouping.breakTop = t.checked; });

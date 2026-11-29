@@ -254,7 +254,8 @@ test('Model Sınıfı sütunu filtrelenebilir: dilden bağımsız sınıf kodu d
     const id = records.models['2100106'].classId;
     assert.equal(win.BLModelClassUI.filterValue({ plmId: '2100106' }), id);
     assert.equal(win.BLModelClassUI.filterValue({ plmId: '999' }), '');
-    assert.equal(win.BLModelClassUI.filterLabel(id), `${id} · Bisiklet yaka · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön`);
+    // Etikette görünen kısa kod (karışım kartta yazdığı için kodda yok); değer ayırt edici tam kod.
+    assert.equal(win.BLModelClassUI.filterLabel(id), 'CRW-3TB260-F · Bisiklet yaka · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön');
   });
 });
 
@@ -278,7 +279,7 @@ test('veri gelince tablo yeniden çizilmez, yalnız içeriği değişen sınıf 
   // Kutu (contain:strict) yerinde kalır; yalnız içindeki kartlar yazılır. Kartlar ortak hücre sistemiyle ve tonludur.
   const id = records.models['2100106'].classId;
   assert.equal(a.box.innerHTML, core.cardsHtml(records.models['2100106'], 'tr'));
-  assert.match(a.box.innerHTML, new RegExp(`<span class="blCellTag" data-tone="[1-5]">${id}</span><span class="blCellTag" data-tone="5">Bisiklet yaka</span>`));
+  assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="[1-5]">CRW-3TB260-F<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
   assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="3">3 İplik Şardonlu 260 gsm<\/span><span class="blCellTag" data-tone="3">65% CO 35% PES<\/span><span class="blCellTag" data-tone="4">Ön<\/span>/);
   assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr`);
   assert.match(a.tds[0].title, /Bisiklet yaka/);
@@ -451,7 +452,7 @@ test('Sunum Stüdyosu: Model Sınıfı kart (çip) olarak çizilir; değer satı
   assert.match(studio, /raw = root\.BLCellChips\.raw \? String\(root\.BLCellChips\.raw\(spec\.kind, m\.row, spec\.key\) \|\| ''\)/);
   const lines = core.chipLines(rec(), 'tr');
   assert.deepEqual(lines.map(l => l.items.map(i => [i.kind, i.t, i.tone])), [
-    [['tag', 'CRW-3TB260-C65P35-F', lines[0].items[0].tone], ['tag', 'Bisiklet yaka', '5']],
+    [['tag', 'CRW-3TB260-F', lines[0].items[0].tone], ['tag', 'Bisiklet yaka', '5']],
     [['tag', '3 İplik Şardonlu 260 gsm', '3'], ['tag', '65% CO 35% PES', '3'], ['tag', 'Ön', '4']],
   ]);
 });
@@ -465,4 +466,33 @@ test('istem: aile görselden, çıkma kol tek değer, set parçaları harf önek
   // Depo önekli parça kodlarını saklar.
   const s = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'model-class-store.js'), 'utf8');
   assert.match(s, /\/\^\(\?:\[a-z\]\\\.\)\?\[a-z\]\{1,8\}\$\//);
+});
+
+test('kısa sınıf kodu: karışım ve set parça yapısı koda girmez; ayırt edici tam kod filtre değeri olarak kalır', () => {
+  const a = rec();
+  assert.deepEqual([a.code, a.classId], ['CRW-3TB260-F', 'CRW-3TB260-C65P35-F']);
+  const hood = rec({ ai: { ...crewAi, neck: 'hood', det: 'kangaroo_pocket' }, bomEntry: { placements: [{ placement: 'front_body' }, { placement: 'back_body' }] } });
+  assert.equal(hood.code, 'HOD-KP-3TB260-FB');
+  const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
+  const set = core.buildRecord({ id: 'S', input: setInput, ai: core.parseLine(setLine('M1')), fabricPieces: pieces });
+  assert.deepEqual([set.code, set.classId], ['SET-SJ150/SJ200-F', 'SET/A:CRW-SL-CRB-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F']);
+  // Karışımı farklı iki sınıf kısa kodu paylaşabilir ama filtrede ayrı kalır.
+  const other = '900109-Three Thread Brushed,260 gsm,80% Cotton 20% Polyester';
+  const b = rec({ input: { productType: 'Sweat', fabricText: other }, parsedFabric: store.parsedFabric(other) });
+  assert.equal(b.code, a.code);
+  assert.notEqual(b.classId, a.classId);
+});
+
+test('Sunum Stüdyosu: "Sınıf kodu" kapatılınca Model Sınıfı kartından yalnız kod çipi çıkar', () => {
+  const studio = fs.readFileSync(path.join(__dirname, '..', 'public', 'presentation-studio.js'), 'utf8');
+  const engine = require('../public/presentation-studio-engine');
+  assert.equal(engine.createDoc({}).style.classCode, true);
+  assert.equal(engine.normalizeStyle({ classCode: false }).classCode, false);
+  assert.match(studio, /<label class="psToggle" data-ps="classCodeWrap"><input type="checkbox" data-ps="classCode"><span data-l="classCode"><\/span><\/label>/);
+  assert.match(studio, /\['classCode', 'Sınıf kodu', 'Class code'\]/);
+  assert.match(studio, /if \(ps === 'classCode'\) return commit\(\(\) => \{ S\.doc\.style\.classCode = t\.checked; \}\);/);
+  assert.match(studio, /if \(model && spec\.kind === 'modelClass' && !S\.doc\.style\.classCode\) \{ model = model\.map\(l => \(\{ \.\.\.l, items: \(l\.items \|\| \[\]\)\.filter\(it => !it\.code\) \}\)\)/);
+  // Kod çipi işaretlidir, diğerleri değil.
+  const lines = core.chipLines(rec(), 'tr');
+  assert.deepEqual(lines.map(l => l.items.filter(i => i.code).map(i => i.t)), [['CRW-3TB260-F'], []]);
 });

@@ -138,7 +138,7 @@ function recordOf(entry, bomEntryFor, consensus = null) {
 }
 /* İstemciye giden görünüm: çizim, ipucu ve parmak izi için gerekenler (uzun anahtar/not yok). */
 function publicRecord(rec) {
-  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), classId: rec.classId, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
+  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), classId: rec.classId, code: rec.code, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
 }
 
 function createStore(file = DEFAULT_FILE) {
