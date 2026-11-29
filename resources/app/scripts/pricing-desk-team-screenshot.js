@@ -84,6 +84,40 @@ const request = (title, models) => ({
     const screenshot = path.join(__dirname, '../public/release-notes/next-assets/pricing-desk-team.png');
     fs.mkdirSync(path.dirname(screenshot), { recursive: true });
     await page.screenshot({ path: screenshot, clip: { x: 236, y: 60, width: 1364, height: 560 } });
+    // CANLI HÜCRE: Moderatör bir hücreye yazarken (kaydetmeden) Mehmet başka hücreye fiyat girer.
+    const cellInput = id => `[data-pd-matrix] td[data-pd-line="${id}"] .pdCellInput`;
+    const typing = line('DEMO-KNIT-03', 'ALPHA SOURCING'), remote = line('DEMO-KNIT-03', 'DELTA APPAREL');
+    await page.evaluate(() => { document.querySelector('[data-pd-matrix] table').dataset.liveMark = '1'; });
+    await page.click(cellInput(typing.id));
+    await page.fill(cellInput(typing.id), '7,77');
+    await as(mehmet.cookie, `/api/quotations/${encodeURIComponent(reqA.id)}/lines/${encodeURIComponent(remote.id)}`, { price: '2,55', source: 'matrix' }, 'PATCH');
+    await page.evaluate(() => window.BL_QUOTATIONS.refresh());
+    const live = await page.evaluate(([typingSel, remoteSel]) => ({
+      sameTable: document.querySelector('[data-pd-matrix] table')?.dataset.liveMark === '1',
+      focused: document.activeElement === document.querySelector(typingSel),
+      typed: document.querySelector(typingSel).value,
+      remote: document.querySelector(remoteSel).value,
+    }), [cellInput(typing.id), cellInput(remote.id)]);
+    assert.deepEqual(live, { sameTable: true, focused: true, typed: '7,77', remote: '2,55' }, 'yazarken başkasının fiyatı görünür, tablo yeniden çizilmez');
+    await page.keyboard.press('Escape');
+    // YENİDEN DENEME: ilk iki kayıt isteği ağda düşer; fiyat kırmızı kalır, sonra kaydedilir.
+    let dropped = 0;
+    await page.route('**/api/quotations/*/lines/*', route => (route.request().method() === 'PATCH' && dropped < 2 ? (dropped++, route.abort('failed')) : route.continue()));
+    const retryLine = line('DEMO-KNIT-03', 'DELTA APPAREL');
+    await page.fill(cellInput(retryLine.id), '2,49');
+    await page.press(cellInput(retryLine.id), 'Enter');
+    await page.waitForFunction(id => document.querySelector(`[data-pd-matrix] td[data-pd-line="${id}"]`)?.classList.contains('isUnsaved'), retryLine.id, { timeout: 15000 });
+    const failing = await page.evaluate(() => ({ state: document.querySelector('[data-pd-sync]').dataset.state, text: document.querySelector('[data-pd-sync]').textContent }));
+    assert.equal(failing.state, 'error', JSON.stringify(failing));
+    assert.match(failing.text, /kaydedilemedi · yeniden deneniyor/);
+    await page.evaluate(() => document.querySelectorAll('[data-ui-feedback],.toast,.blToast').forEach(el => el.remove()));
+    await page.mouse.move(5, 5);
+    await page.screenshot({ path: path.join(__dirname, '../public/release-notes/next-assets/pricing-desk-sync.png'), clip: { x: 236, y: 60, width: 1364, height: 560 } });
+    await page.waitForFunction(id => !document.querySelector(`[data-pd-matrix] td[data-pd-line="${id}"]`)?.classList.contains('isUnsaved') && document.querySelector('[data-pd-sync]').dataset.state === 'ok', retryLine.id, { timeout: 30000 });
+    const saved = (await (await api('/api/quotations')).json()).requests.find(item => item.id === reqA.id).items.find(item => item.id === retryLine.id).price;
+    assert.equal(saved, '2,49', 'yeniden deneme fiyatı sunucuya yazdı');
+    assert.equal(dropped, 2);
+    await page.unroute('**/api/quotations/*/lines/*');
     // Ekip Yetkisi penceresi açılır, kullanıcıları listeler ve kapanır.
     await page.click('[data-q-team]');
     await page.waitForSelector('#quotationTeamModal [data-team-save]', { timeout: 10000 });

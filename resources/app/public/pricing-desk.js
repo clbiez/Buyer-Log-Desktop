@@ -260,7 +260,7 @@
     const isBest=!dropped&&stats.best&&stats.best.lineId===line.id&&stats.priced>1,isAppr=!!line.approved&&!dropped,outlier=stats.outliers.has(line.id);
     const neg=E.negotiation(line,req),prev=neg&&neg.previous!=null&&Math.abs(neg.previous-(value||0))>0.0001?neg.previous:null;
     const who=enteredByInfo(req,line,ctx.palette||teamPaletteNow(),neg);
-    const classes=['pdCell',who?'blTeamColor':'',isBest?'isBest':'',isAppr?'isApproved':'',!isAppr&&stats.approved?'isNotChosen':'',dropped?'isDropped':'',outlier?'isOutlier':'',state.flash.has(line.id)?'pdFlash':''].filter(Boolean).join(' ');
+    const classes=['pdCell',who?'blTeamColor':'',Q()?.lineUnsaved?.(req.id,line.id)?'isUnsaved':'',isBest?'isBest':'',isAppr?'isApproved':'',!isAppr&&stats.approved?'isNotChosen':'',dropped?'isDropped':'',outlier?'isOutlier':'',state.flash.has(line.id)?'pdFlash':''].filter(Boolean).join(' ');
     const label=`${info.model} · ${name}`;
     const whoText=who?L(`Fiyatı giren: ${who.name}`,`Price entered by: ${who.name}`):'';
     return `<td class="${classes}" data-pd-line="${esc(line.id)}"${who?` data-team-color="${who.color}"`:''}>
@@ -370,6 +370,55 @@
     let pending;try{pending=lfl.ensure();}catch(_){return;}
     if(!lfl.isPending?.()||!pending?.then)return;
     referenceWait=pending.catch(()=>{}).then(()=>{referenceWait=null;Q()?.withCollectionRead?Q().withCollectionRead(()=>rerenderMatrices()):rerenderMatrices();});
+  }
+  /* KAYIT/SENKRON DURUMU (v2026-11-29): araç çubuğunda tek satır. Zamanlayıcı yok;
+     yalnız kayıt başlangıcı/sonucu ve ortak yenileme olaylarında güncellenir. */
+  const syncTimeFormats=new Map();
+  function syncTime(at){const locale=isEn()?'en-GB':'tr-TR';let format=syncTimeFormats.get(locale);if(!format){format=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit'});syncTimeFormats.set(locale,format);}return format.format(new Date(at));}
+  function syncStatusState(){
+    const status=Q()?.syncStatus?.()||{};
+    if(status.unsaved)return {state:status.offline?'warn':'error',text:status.offline?L(`Bağlantı yok · ${status.unsaved} fiyat bekliyor`,`Offline · ${status.unsaved} prices waiting`):L(`${status.unsaved} fiyat kaydedilemedi · yeniden deneniyor`,`${status.unsaved} prices not saved · retrying`)};
+    if(status.offline)return {state:'warn',text:L('Bağlantı yok','Offline')};
+    if(status.inflight)return {state:'busy',text:L('Kaydediliyor…','Saving…')};
+    return status.lastOkAt?{state:'ok',text:L(`Güncel · ${syncTime(status.lastOkAt)}`,`Up to date · ${syncTime(status.lastOkAt)}`)}:{state:'ok',text:''};
+  }
+  function syncStatusHtml(){return esc(syncStatusState().text);}
+  function updateSyncStatus(){
+    const next=syncStatusState();
+    document.querySelectorAll('[data-pd-sync]').forEach(chip=>{chip.dataset.state=next.state;if(chip.textContent!==next.text)chip.textContent=next.text;});
+    // Kaydedilmemiş hücre işareti yalnız değişen hücrelerde güncellenir.
+    const api=Q(),unsaved=new Set((api?.unsavedLines?.()||[]).map(item=>item.lineId));
+    document.querySelectorAll('[data-pd-matrix] td.pdCell.isUnsaved').forEach(td=>{if(!unsaved.has(td.dataset.pdLine))td.classList.remove('isUnsaved');});
+    unsaved.forEach(id=>document.querySelectorAll(`[data-pd-matrix] td[data-pd-line="${CSS.escape(id)}"]`).forEach(td=>td.classList.add('isUnsaved')));
+  }
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){window.addEventListener('bl:quotation-sync',updateSyncStatus);window.addEventListener('offline',updateSyncStatus);window.addEventListener('online',updateSyncStatus);}
+
+  /* CANLI HÜCRE GÜNCELLEMESİ (v2026-11-29): kullanıcı matriste yazarken gelen ortak
+     değişiklik tabloyu yeniden çizmez (odak ve yazılan metin korunur). Yapı aynıysa
+     (aynı satırlar, üreticiler, yetki) değişen modellerin satırı yerinde güncellenir,
+     odaktaki hücrenin girişine dokunulmaz; değişen hücre Motion+ ile bir kez işaretlenir.
+     Yapı değiştiyse false döner ve çağıran tam yenilemeyi odak çıkana kadar erteler. */
+  const lineSignature=line=>JSON.stringify([line.rev||0,line.price,!!line.approved,!!line.dropped,(line.options||[]).length,line.updatedBy||'']);
+  const matrixStructure=req=>JSON.stringify([(req.items||[]).map(item=>[item.id,item.modelKey,item.manufacturer]),(req.manufacturers||[]).map(item=>item.name),(req.models||[]).map(item=>item.modelKey)]);
+  function patchMatrix(host,req){
+    const api=Q(),view=host&&matrixViews.get(host);
+    if(!api||!view||!req||view.req?.id!==req.id||!host.isConnected)return false;
+    if(view.structure!==matrixStructure(req)||view.canEdit!==api.canEdit(req))return false;
+    const before=new Map((view.items||[]).map(item=>[item.id,lineSignature(item)]));
+    const fresh=new Map(E.requestMatrix(req).models.map(model=>[model.modelKey,model]));
+    view.matrix.models=view.matrix.models.map(model=>fresh.get(model.modelKey)||model);
+    view.req=req;view.items=req.items;
+    const changed=(req.items||[]).filter(item=>before.get(item.id)!==lineSignature(item));
+    if(!changed.length)return true;
+    const active=document.activeElement;
+    [...new Set(changed.map(item=>item.modelKey))].forEach(modelKey=>refreshModelRow(host,req,modelKey));
+    changed.forEach(line=>{
+      const td=host.querySelector(`td[data-pd-line="${CSS.escape(line.id)}"]`);if(!td)return;
+      const input=td.querySelector('.pdCellInput');
+      if(input&&input!==active){const value=E.price(line.price);input.value=value!=null?kplain(value):clean(line.price);input.disabled=!(view.canEdit&&!line.dropped);}
+      if(!td.contains(active))window.BLMotionPlus?.play?.('card',td);
+    });
+    return true;
   }
   function rerenderMatrices(){
     document.querySelectorAll('[data-pd-matrix]').forEach(host=>{
@@ -716,6 +765,7 @@
         ${gain&&Number.isFinite(gain.gainPct)&&Math.abs(gain.gainPct)>=0.05?`<span class="pdChip ${toneOf(gain.gainPct)}" title="${esc(L('İlk tur en iyi tekliflerine göre güncel fiyat','Current price versus first-round best offers'))}">${esc(L('Pazarlık','Negotiation'))} ${esc(pctText(gain.gainPct))}</span>`:''}
         ${hiddenColumnCount(req)?`<button type="button" class="tbtn" data-pd-show-hidden title="${esc(L('Gizlenen sütunları yeniden göster','Show the hidden columns again'))}">${esc(L(`${hiddenColumnCount(req)} gizli sütun · göster`,`${hiddenColumnCount(req)} hidden column(s) · show`))}</button>`:''}
         <span class="pdBarSpacer"></span>
+        <span class="pdSyncStatus" data-pd-sync role="status" aria-live="polite">${syncStatusHtml()}</span>
         <span class="pdHintsBtn" tabindex="0" role="note" title="${esc(hintsText)}" aria-label="${esc(L('Klavye kısayolları','Keyboard shortcuts')+': '+hintsText.replace(/\n/g,' · '))}">${esc(L('Kısayollar','Shortcuts'))}</span>
         <button type="button" class="tbtn pdIconBtn" data-pd-copy title="${esc(L('Matrisi kopyala','Copy matrix'))}" aria-label="${esc(L('Matrisi kopyala','Copy matrix'))}"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button>
         ${state.expandedSuppliers[req.id]&&matrix.manufacturers.length>8?`<button type="button" class="tbtn" data-pd-collapse aria-expanded="true">${esc(L('Üreticileri katla','Collapse manufacturers'))}</button>`:''}
@@ -748,6 +798,7 @@
       renderMatrix(host,req);const scroll=host.querySelector('.pdMatrixScroll');if(scroll)scroll.scrollLeft=left;
     },0);
     const scroll=host.querySelector('.pdMatrixScroll'),view={host,scroll,req,matrix,items:req.items,layout,canEdit,other:layout.other,virtual,columnKeys,columns:columnKeys.length,rowHeight:scroll.querySelector('tr[data-pd-row]')?.getBoundingClientRect().height||42};
+    view.structure=matrixStructure(req);
     matrixViews.set(host,view);matrixScrollViews.set(scroll,view);matrixRenderWindow(view);
     if(virtual){
       let frame=0;scroll.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;matrixRenderWindow(view);});},{passive:true});
@@ -801,9 +852,12 @@
       fresh.innerHTML=`<tr>${cellHtml(req,model,name,stats,{mi:Number(td.querySelector('.pdCellInput')?.dataset.r||0),ci:Number(td.querySelector('.pdCellInput')?.dataset.c||0),canEdit:Q().canEdit(req),moved:Boolean(bestId&&prev&&prev!==bestId&&bestId===line.id)})}</tr>`;
       const next=fresh.querySelector('td');
       td.className=next.className;
+      // Ekip rengi/baş harf öznitelikleri sınıfla birlikte izlenir; ad+saat başlığı üzerine gelince yeniden üretilir.
+      if(next.hasAttribute('data-team-color'))td.setAttribute('data-team-color',next.getAttribute('data-team-color'));else td.removeAttribute('data-team-color');
+      td.removeAttribute('title');
       td.querySelector('.pdCellTop').innerHTML=next.querySelector('.pdCellTop').innerHTML;
       td.querySelector('.pdCellNote').innerHTML=next.querySelector('.pdCellNote').innerHTML;
-      const opt=td.querySelector('.pdCellOpt');if(opt)opt.innerHTML=next.querySelector('.pdCellOpt').innerHTML;
+      const opt=td.querySelector('.pdCellOpt'),nextOpt=next.querySelector('.pdCellOpt');if(opt){opt.innerHTML=nextOpt.innerHTML;if(nextOpt.dataset.who)opt.dataset.who=nextOpt.dataset.who;else delete opt.dataset.who;}
       td.querySelector('.pdApprovedMark')?.remove();const mark=next.querySelector('.pdApprovedMark');if(mark)td.appendChild(mark);
       const input=td.querySelector('.pdCellInput'),freshInput=next.querySelector('.pdCellInput');if(input&&freshInput)input.setAttribute('aria-label',freshInput.getAttribute('aria-label'));
       const approval=td.querySelector('.pdApprove'),freshApproval=next.querySelector('.pdApprove');
@@ -1556,5 +1610,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved}};
 })();

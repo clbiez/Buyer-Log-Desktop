@@ -16407,3 +16407,13 @@ html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.blTeamColor:not(.isDro
 }
 html[data-ui-system="manifest"] .pdCellOpt[data-who]::after {color:var(--ui-team-color) !important;font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
 }
+/* Fiyat Masası kayıt durumu (v2026-11-29): kaydedilemeyen fiyat kırmızı dalgalı alt
+   çizgiyle işaretlenir ve ekip rengini geçici olarak bastırır. */
+html[data-ui-system="manifest"] .pdSyncStatus {color:var(--ui-text-muted) !important;font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="error"] {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="warn"] {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput {color:var(--ui-danger) !important;text-decoration:underline wavy 2px var(--ui-danger) !important;text-underline-offset:3px
+}

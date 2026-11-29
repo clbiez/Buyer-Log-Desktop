@@ -206,6 +206,24 @@
     return {known:true,ops,structural};
   }
   let qConflictNoticeAt=0;
+  /* KAYIT DURUMU (v2026-11-29). Geçici hata (ağ kesintisi, 5xx, sunucunun kendi
+     denemelerini tüketen çekişme 409'u) fiyatı düşürmez: değişiklik kuyrukta ve
+     ekranda kalır, hücre "kaydedilmedi" işaretlenir ve artan aralıkla yeniden
+     gönderilir. Çevrimdışıyken deneme sayılmaz; bağlantı gelince hemen denenir.
+     Denemeler tükenirse ya da hata kalıcıysa (403/404/422) eskisi gibi sunucu
+     hâline dönülür: kaydedilmemiş fiyat kaydedilmiş gibi gösterilmez. */
+  const Q_RETRY_DELAYS=[2000,4000,8000,15000,30000,30000,30000,30000];
+  const qSyncState={inflight:0,unsaved:new Map(),lastOkAt:0};
+  function qSyncEmit(){try{window.dispatchEvent(new CustomEvent('bl:quotation-sync'));}catch(_){}}
+  function qSyncStatus(){return {inflight:qSyncState.inflight,unsaved:qSyncState.unsaved.size,lastOkAt:qSyncState.lastOkAt,offline:typeof navigator!=='undefined'&&navigator.onLine===false};}
+  function qLineUnsaved(requestId,lineId){return qSyncState.unsaved.has(`${requestId}\u0000${lineId}`);}
+  function qUnsavedLines(){return [...qSyncState.unsaved.values()].map(item=>({requestId:item.requestId,lineId:item.lineId}));}
+  const qTransientSaveError=err=>!err?.status||err.status>=500||(err.status===409&&['REVISION_CONFLICT','SHARED_WRITE_BUSY'].includes(err.code));
+  function qRetryLineSoon(req,lineId,source,delay){
+    const key=`${req.id}\u0000${lineId}`;
+    setTimeout(()=>{if(qPendingLines.has(key)&&qSyncState.unsaved.has(key))qQueueLineOp(req,{lineId,patch:{}},source);},delay);
+  }
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('online',()=>{qSyncState.unsaved.forEach(item=>{const req=qLoad().requests.find(r=>r.id===item.requestId);if(req)qRetryLineSoon(req,item.lineId,item.source,0);});qSyncEmit();});
   function qQueueLineOp(req,op,source){
     const key=`${req.id}\u0000${op.lineId}`,pending=qPendingLines.get(key);
     qPendingLines.set(key,{requestId:req.id,lineId:op.lineId,patch:{...(pending?.patch||{}),...op.patch},source:source||pending?.source||'manual'});
@@ -213,20 +231,34 @@
       const next=qPendingLines.get(key);if(!next)return;
       qPendingLines.delete(key);
       const baseRev=qServerState.get(req.id)?.items?.find(item=>item.id===op.lineId)?.rev;
+      qSyncState.inflight++;qSyncEmit();
       try{
         const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/lines/${encodeURIComponent(op.lineId)}`,{method:'PATCH',body:JSON.stringify({...next.patch,baseRev:baseRev??null,source:next.source})});
         if(data.request)qReplaceRequest(data.request);
         (Array.isArray(data.affected)?data.affected:[]).forEach(item=>qReplaceRequest(item));
+        if(!qPendingLines.has(key))qSyncState.unsaved.delete(key);qSyncState.lastOkAt=Date.now();
         if(data.conflict&&Date.now()-qConflictNoticeAt>4000&&typeof showToast==='function'){
           qConflictNoticeAt=Date.now();
           showToast(qLang('Bu satır başka bir kullanıcı tarafından da değiştirilmişti; önceki değer Fiyat Geçmişi’nde saklandı.','This line had also been changed by another user; the previous value is kept in Pricing History.'));
         }
       }catch(err){
         qSaveFailureSerial++;qSaveFailureError=err;
+        const prior=qSyncState.unsaved.get(key),offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+        const attempt=(prior?.attempt||0)+(offline?0:1);
+        if(qTransientSaveError(err)&&attempt<=Q_RETRY_DELAYS.length){
+          // Değişiklik kuyruğa geri döner; bu arada girilen daha yeni değer kazanır.
+          const newer=qPendingLines.get(key);
+          qPendingLines.set(key,{...next,patch:{...next.patch,...(newer?.patch||{})},source:newer?.source||next.source});
+          qSyncState.unsaved.set(key,{requestId:req.id,lineId:op.lineId,attempt,source:next.source});
+          if(!prior&&typeof showToast==='function')showToast(qLang('Fiyat kaydedilemedi; ekranda kırmızı işaretli, otomatik yeniden deneniyor.','Price was not saved; it is marked red and will be retried automatically.'));
+          if(!offline)qRetryLineSoon(req,op.lineId,next.source,Q_RETRY_DELAYS[Math.max(0,attempt-1)]);
+          return;
+        }
+        qSyncState.unsaved.delete(key);
         if(typeof showToast==='function')showToast(err?.message||qLang('Fiyat kaydedilemedi.','Price could not be saved.'));
-        // 409: sunucu geçici çekişmeyi zaten yeniden denedi; ekran (açık masa dahil) kaydedilmemiş fiyatı göstermeye devam etmez.
-        if(err?.status===403||err?.status===404||err?.status===409||err?.status===422){const before=qOpenWorkspaceSignature();await qHydrateShared(true);qRefreshOpenWorkspace(before);}
-      }
+        // Kalıcı hata ya da tükenen yeniden deneme: ekran (açık masa dahil) kaydedilmemiş fiyatı göstermeye devam etmez.
+        if(qTransientSaveError(err)||err?.status===403||err?.status===404||err?.status===409||err?.status===422){const before=qOpenWorkspaceSignature();await qHydrateShared(true);qRefreshOpenWorkspace(before);}
+      }finally{qSyncState.inflight=Math.max(0,qSyncState.inflight-1);qSyncEmit();}
     });
   }
   // Kaynak etiketi (matris, yapıştırma, Excel dönüşü…) bir sonraki qSave'deki satır olaylarına geçer.
@@ -264,7 +296,7 @@
         return existing&&qStructuralSaves.has(req.id)?existing:qMergeRequestInPlace(existing,req);
       }).map(qTrackOwners)};
       qState.requests.forEach(qReapplyPendingLines);
-      qHydrated=true;qPersistLocal();
+      qHydrated=true;qPersistLocal();qSyncState.lastOkAt=Date.now();qSyncEmit();
       qProjectForeignLineEdits();
       qNotifyCollectionQuotes();
     }catch(err){
@@ -2465,6 +2497,12 @@
     const editing=Boolean(active&&host.contains(active)&&active.matches?.('input:not([type="search"]),textarea,select,[contenteditable="true"]'));
     const panelOpen=[...detail.querySelectorAll(Q_DESK_PANELS)].some(panel=>!panel.hidden);
     if(editing||panelOpen){
+      // Matriste yazarken: yapı aynıysa değişen hücreler yerinde güncellenir (odak ve yazılan metin
+      // korunur), liste de yenilenir; başlık özetleri ve sıralama odak tablodan çıkınca tam yenilemeyle tazelenir.
+      const matrixHost=detail.querySelector?.('[data-pd-matrix]'),activeReq=qLoad().requests.find(req=>req.id===qActiveId);
+      if(editing&&!panelOpen&&matrixHost&&matrixHost.contains(active)&&window.BLPricingDesk?.patchMatrix?.(matrixHost,activeReq)){
+        const search=document.getElementById('quotationSearch');qRenderNav(search?.value||'');
+      }
       if(qOpenWorkspaceRefreshPending)return;
       qOpenWorkspaceRefreshPending=true;
       host.addEventListener('focusout',()=>setTimeout(()=>{qOpenWorkspaceRefreshPending=false;qRefreshOpenWorkspace();},0),{once:true});
@@ -3381,7 +3419,7 @@
      Defteri satır olaylarına dönüşür. */
   const qDeskApi={
     ready:()=>qReady,hydrate:(force=true)=>qHydrateShared(force),flush:()=>qFlushSaves(),
-    requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,currentUserId:qCurrentUserId,isModerator:qIsModerator,
+    requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,syncStatus:qSyncStatus,lineUnsaved:qLineUnsaved,unsavedLines:qUnsavedLines,currentUserId:qCurrentUserId,isModerator:qIsModerator,
     canEdit:qCanEditRequest,canManage:qCanManageAccess,findRow:qFindCollectionRow,rowValue:qCollectionEffectiveValue,withCollectionRead:qWithCollectionRead,
     identityMatchesRow:qLineMatchesCollectionIdentity,
     imageSrc:qCollectionImageSrc,thumb:qCachedModelThumb,selectedColumns:qDeskSelectedColumns,columnLabel:qDeskColumnLabel,fieldValue:qDeskFieldValue,fieldRaw:qDeskFieldRaw,monthCode:qDeskMonthCode,canEditTarget:qCanEditDeskTarget,setTarget:qSetDeskTarget,itemFabricSummary:qItemFabricSummary,itemCategory:qItemCategory,itemTarget:qItemTargetPrice,itemFabric:qItemFabric,

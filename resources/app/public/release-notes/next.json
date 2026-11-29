@@ -12,6 +12,21 @@
   },
   "changes": [
     {
+      "id": "pricing-desk-live-safe-save",
+      "type": "improvement",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Fiyat Masası canlı güncellenir, kaydedilemeyen fiyat kaybolmaz", "en": "Pricing Desk updates live and unsaved prices are not lost"},
+      "body": {
+        "tr": "Matriste yazarken başkalarının girdiği fiyatlar tablo yeniden çizilmeden hücrelere gelir; yazdığın değer ve imleç yerinde kalır. Bir fiyat ağ ya da yoğunluk nedeniyle kaydedilemezse hücre kırmızı işaretlenir ve otomatik yeniden denenir. Araç çubuğundaki durum satırı kaydediliyor, kaydedilemedi ve güncel durumlarını gösterir.",
+        "en": "While you type in the matrix, prices entered by others appear in their cells without redrawing the table; your value and cursor stay in place. If a price cannot be saved because of the network or heavy load, the cell is marked red and saving is retried automatically. The status line in the toolbar shows saving, not saved and up-to-date states."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "pricing-desk-sync.png",
+        "alt": {"tr": "Kırmızı işaretli kaydedilemeyen fiyat ve yeniden deneme durum satırı", "en": "An unsaved price marked red and the retry status line"},
+        "caption": {"tr": "Buyer Log Fiyat Masası demo verileriyle kaydedilemeyen fiyatın yeniden denendiğini gösteriyor.", "en": "Buyer Log Pricing Desk shows an unsaved price being retried with demo data."}
+      }
+    },
+    {
       "id": "pricing-desk-team-work",
       "type": "feature",
       "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},

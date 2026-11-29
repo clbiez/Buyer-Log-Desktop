@@ -343,3 +343,6 @@ td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2p
    saat hücre başlığındadır (title). L2: hücre başına görünür kutu ~40 ms, gizli
    düğüm de ~20 ms ekliyordu (120×20 matris). */
 .pdCell:hover .pdCellOpt[data-who]::after,.pdCell:focus-within .pdCellOpt[data-who]::after{content:attr(data-who);margin-left:auto;padding:0 2px}
+/* Kayıt/senkron durumu (yalnız yerleşim; renk ui-components.css'te). */
+.pdSyncStatus{display:inline-flex;align-items:center;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdSyncStatus:empty{display:none}
