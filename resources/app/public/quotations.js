@@ -7,8 +7,8 @@
   const COLUMN_WIDTHS_KEY = 'lcw.quotations.columnWidths.v1';
   const LEGACY_DROP_DETACH_KEY = 'lcw.quotations.dropDetached.v2.82';
   const NOTEBOOK_DETACH_KEY = 'lcw.quotations.notebookDetached.v4.76';
-  const qColumnDefaults = Object.freeze({model:260,category:140,manufacturer:180,target:125,best:190,price:170,approved:90,dropped:105});
-  const qColumnMinimums = Object.freeze({model:110,category:80,manufacturer:100,target:90,best:130,price:125,approved:64,dropped:76});
+  const qColumnDefaults = Object.freeze({model:260,category:140,manufacturer:180,target:125,best:190,price:170,approved:90});
+  const qColumnMinimums = Object.freeze({model:110,category:80,manufacturer:100,target:90,best:130,price:125,approved:64});
   let qColumnWidths = null;
   let qState = null;
   let qProfiles = [];
@@ -1471,7 +1471,6 @@
     {key:'best',tr:'En İyi Fiyat / Üretici',en:'Best Price / Mfr',value:(req,item)=>{const best=qBestForModel(req,item);return best?`$${qMoneyDisplay(best.price)} · ${best.manufacturer}`:'';},number:(item,req)=>qBestForModel(req,item)?.price,sort:'number',align:'right'},
     {key:'price',tr:'Teklif Fiyatı',en:'Quotation Price',value:(req,item)=>{const price=qValidPrice(item.price)?`$${qMoneyDisplay(item.price)}`:qNorm(item.price),delta=qTargetDelta(qItemTargetPrice(req,item),item.price);return delta?`${delta.text} ${price}`:price;},number:item=>qMoneyNumber(item.price),sort:'number',align:'right'},
     {key:'approved',tr:'Onay',en:'Approval',value:(_req,item)=>item.approved?qLang('Onaylı','Approved'):qLang('Onaysız','Not approved'),number:item=>item.approved?1:0,sort:'number',align:'center'},
-    {key:'dropped',tr:'Drop',en:'Drop',value:(req,item)=>req.source==='collection'?(qItemDropped(req,item)?qLang('Drop','Dropped'):qLang('Aktif','Active')):'—',number:(item,req)=>qItemDropped(req,item)?1:0,sort:'number',align:'center'},
   ];
   function qListColumns(){
     if(qCollectionRead?.deskListColumns)return qCollectionRead.deskListColumns;
@@ -1735,8 +1734,7 @@
         target:`<td class="quotationMoney">${qEsc(target)}</td>`,
         best:`<td class="quotationBestCell" data-quote-best="${qEsc(item.modelKey)}">${qBestMarkup(req,item)}</td>`,
         price:`<td class="quotationMoney${lineCanEdit?'':' viewOnlyCell'}"><div class="quotationPriceEditor">${qPriceDeltaMarkup(req,item)}<input type="text" inputmode="decimal" class="quotationPriceInput" data-quote-price="${qEsc(item.id)}" value="${qEsc(qValidPrice(item.price)?qMoneyDisplay(item.price):item.price)}" placeholder="0.00" aria-label="${qEsc(qLang('Teklif fiyatı','Quotation price'))}" ${lineCanEdit?'':'disabled title="'+qEsc(qLang('Yalnız görüntüleme','View only'))+'"'}></div>${qOptionsMarkup(item,lineCanEdit&&!dropped)}</td>`,
-        approved:`<td style="text-align:center;"><button type="button" class="quotationApproveBtn${item.approved?' isApproved':''}" data-quote-approve="${qEsc(item.id)}" aria-pressed="${item.approved?'true':'false'}" ${lineCanEdit?'':'disabled'} title="${qEsc(item.approved?qLang('Onayı kaldır','Remove approval'):qLang('Bu üreticiyi ve fiyatı onayla','Approve this manufacturer and price'))}">✓</button></td>`,
-        dropped:`<td style="text-align:center;">${req.source==='collection'?`<button type="button" class="quotationDropBtn${dropped?' isDropped':''}" data-quote-drop="${qEsc(item.id)}" aria-pressed="${dropped?'true':'false'}" ${lineCanEdit?'':'disabled'} title="${qEsc(lineCanEdit?(dropped?qLang('Drop işaretini kaldır','Remove Drop mark'):qLang('Bu quotation içindeki modeli Drop olarak işaretle','Mark the model as Drop in this quotation')):qLang('Yalnız görüntüleme','View only'))}"><span aria-hidden="true">✓</span> Drop</button>`:'<span class="quotationDropUnavailable">—</span>'}</td>`
+        approved:`<td style="text-align:center;"><button type="button" class="quotationApproveBtn${item.approved?' isApproved':''}" data-quote-approve="${qEsc(item.id)}" aria-pressed="${item.approved?'true':'false'}" ${lineCanEdit?'':'disabled'} title="${qEsc(item.approved?qLang('Onayı kaldır','Remove approval'):qLang('Bu üreticiyi ve fiyatı onayla','Approve this manufacturer and price'))}">✓</button></td>`
       };
       return `<tr data-quote-line="${qEsc(item.id)}" class="${dropped?'quotationDroppedLine ':''}${lineCanEdit?'':'rowViewOnly'}">${qListColumns().map(column=>{
         if(cells[column.key])return cells[column.key];
@@ -2078,7 +2076,6 @@
       host.querySelectorAll('[data-quote-line]').forEach(tr=>tr.classList.toggle('isWorkspaceSelected',tr.dataset.quoteLine===qWorkspaceSelectedLineId));
     });
     host.querySelectorAll('[data-quote-approve]').forEach(btn=>btn.addEventListener('click',()=>{const line=getLine(btn.dataset.quoteApprove);if(line)qToggleApproval(req,line);}));
-    host.querySelectorAll('[data-quote-drop]').forEach(btn=>btn.addEventListener('click',()=>{const line=getLine(btn.dataset.quoteDrop);if(line)qToggleDrop(req,line);}));
     host.querySelector('[data-delete-quotation]')?.addEventListener('click',()=>qDeleteRequest(req));
   }
 
@@ -3255,8 +3252,8 @@
 
   /* Fiyat Masası iç API'si (pricing-desk.js). Masa, Turlar, Geçmiş ve Analiz
      ekranları quotation verisine ve işlemlerine yalnız bu yüzeyden erişir;
-     fiyat/onay/drop yazımı aynı kanonik yoldan (qApplyPrice/qToggleApproval/
-     qToggleDrop → Fiyat Defteri satır olayı) geçer. */
+     fiyat ve onay yazımı qApplyPrice ve qToggleApproval üzerinden Fiyat
+     Defteri satır olaylarına dönüşür. */
   const qDeskApi={
     ready:()=>qReady,hydrate:(force=true)=>qHydrateShared(force),flush:()=>qFlushSaves(),
     requests:()=>qLoad().requests,profiles:()=>qProfiles,currentUserId:qCurrentUserId,isModerator:qIsModerator,
@@ -3272,7 +3269,6 @@
     saveLineOptions(req,line,value){return qSaveLineOptions(req,line,value);},
     promoteOption(req,line,optionId,source='matrix'){return qPromoteLineOption(req,line,optionId,source);},
     setApproval(req,line,approved,source='matrix'){if(!req||!line||(line.approved===true)===Boolean(approved))return false;qWithLineSource(source,()=>qToggleApproval(req,line));return true;},
-    toggleDrop(req,line,source='matrix'){return qWithLineSource(source,()=>qToggleDrop(req,line));},
     async startRound(req,note=''){
       if(!req||!qCanEditRequest(req)){qViewOnlyNotice(req);return null;}
       await qFlushSaves();

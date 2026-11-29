@@ -1159,9 +1159,6 @@ body[data-active-tab="shipping"] #navExcelBtn{display:none!important;}
 .kolBestDelta{display:inline-block;margin-right:7px;vertical-align:middle;}
 .kolBestPrice{vertical-align:middle;}
 .quotationExportBtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
-.quotationDropBtn{min-width:58px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0 7px;}
-.quotationDropBtn span{opacity:.35;}
-.quotationDropBtn.isDropped span{opacity:1;}
 .quotationTable tbody tr.quotationDroppedLine td:not(:last-child){text-decoration-thickness:1.5px;}
 .quotationTable tbody tr.quotationDroppedLine .quotationModelThumb{opacity:.42;}
 #kolTable tbody tr.kolDroppedRow td:not(.chkCell){text-decoration-thickness:1.5px;}
@@ -1740,7 +1737,6 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .quotationAccessAvatar{width:31px;height:31px;flex:none;display:grid;place-items:center;}
 .quotationAccessUser>span:last-child{min-width:0;display:flex;flex-direction:column;gap:2px;}
 .quotationAccessUser strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.quotationDropBtn:disabled{cursor:not-allowed;opacity:.58;}
 @media(max-width:760px){
   .quotationStatusTabs{padding:8px 10px;overflow-x:auto;}
   .quotationStatusTabs button{flex:none;}
