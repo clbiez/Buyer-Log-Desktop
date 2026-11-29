@@ -500,7 +500,7 @@ test('v7.81 her araç NE YAPTIĞINI yazar — iki dilde', () => {
   // + Lisans sözleşmesine göre FOB / Supp. FOB hesaplayıcı.
   const calculator = tools.find(tool => tool.id === 'mbExFactory');
   assert.equal(tools.filter(tool => tool.id !== 'mbExFactory').length, 17);
-  assert.ok(calculator, 'the MB date calculator belongs in Tools');
+  assert.ok(calculator, 'the transit time calculator belongs in Tools');
   assert.equal(calculator.requires, undefined, 'the read-only calculator is available without rule-edit permission');
   assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'licenseFob').requires, undefined);
   assert.ok(!tools.some(tool => tool.id === 'nondtr'));

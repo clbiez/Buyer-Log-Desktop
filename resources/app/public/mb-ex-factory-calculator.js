@@ -3,24 +3,16 @@
 
   const engine = window.BLMBExFactoryEngine;
   const labels = {
-    title: ['MB Termin Hesaplayıcı', 'MB Date Calculator'],
-    mode: ['MB girişi', 'MB input'],
-    month: ['MB ayı', 'MB month'],
-    date: ['MB tarihi', 'MB date'],
-    monthChoice: ['Ay', 'Month'],
-    dateChoice: ['Tarih', 'Date'],
-    delivery: ['Nakliye tipi', 'Shipping type'],
-    season: ['Sezon', 'Season'],
-    genericSeason: ['Sezon bağımsız', 'Season-independent'],
+    title: ['Yol Süresi Hesaplama', 'Transit Time Calculator'],
+    country: ['Country', 'Country'],
     ex: ['Ex-Factory', 'Ex-Factory'],
+    exRetail: ['Ex→Retail', 'Ex→Retail'],
     retail: ['Retail', 'Retail'],
-    available: ['Kalan Ex→Retail', 'Available Ex→Retail'],
-    country: ['Ülke', 'Country'],
-    latest: ['En geç Ex-Factory', 'Latest Ex-Factory'],
-    transit: ['Yol süresi', 'Transit time'],
-    general: ['Genel kural', 'General rule'],
+    chooseCountry: ['Ülke seçin', 'Select a country'],
+    averages: ['Ülke ve vasıta tipine göre ortalama yol süresi (gün)', 'Average transit time by country and vehicle type (days)'],
+    averagesHint: ['Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Ex→Retail süresini aşan ortalamalar seçili ülkede vurgulanır.', 'Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country.'],
+    general: ['Genel', 'General'],
     default: ['Varsayılan', 'Default'],
-    noRule: ['Kural yok', 'No rule'],
     close: ['Kapat', 'Close'],
     minimize: ['Küçült', 'Minimize'],
     restore: ['Genişlet', 'Expand'],
@@ -41,6 +33,9 @@
     panel.id = 'mbExFactoryCalculator';
     panel.className = 'mbCalc';
     panel.dataset.uiMigrated = 'mb-calculator';
+    // Panel kendi TR/EN metnini yazar; güvenlik ağı CP sütun adlarını ve ülke
+    // adlarını yeniden çevirmesin (Ex→Retail, Retail, kural ülke değerleri).
+    panel.setAttribute('data-no-i18n', '');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'false');
     panel.setAttribute('aria-labelledby', 'mbCalcTitle');
@@ -51,30 +46,28 @@
         <button type="button" class="tbtn mbCalcIcon" data-action="close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </header>
       <div id="mbCalcBody" class="mbCalcBody">
-        <div class="mbCalcTarget">
-          <label data-mode="month"><span data-label="month"></span><input type="month" data-field="month" min="1900-01" max="9999-12"></label>
-          <label data-mode="date" hidden><span data-label="date"></span><input type="date" data-date-native data-field="date" min="1900-01-01" max="9999-12-31"></label>
-          <select class="mbCalcMode" data-field="mode">
-            <option value="month" data-label="monthChoice"></option><option value="date" data-label="dateChoice"></option>
-          </select>
-        </div>
-        <div class="mbCalcFields">
-          <label><span data-label="delivery"></span><select data-field="delivery"></select></label>
-          <label><span data-label="season"></span><select data-field="season"></select></label>
-          <label><span data-label="ex"></span><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31"></label>
-        </div>
-        <div class="mbCalcMetrics" aria-live="polite" aria-atomic="true">
-          <div><span data-label="retail"></span> <strong data-result="retail"></strong></div>
-          <div><span data-label="available"></span> <strong data-result="days"></strong></div>
-        </div>
-        <p class="mbCalcHint" data-result="hint"></p>
-        <p class="mbCalcHint" data-result="status" role="status"></p>
-        <div class="mbCalcResults" hidden>
-          <table class="miniTable">
-            <thead><tr><th scope="col" data-label="country"></th><th scope="col" data-label="latest"></th><th scope="col" data-label="transit"></th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <table class="miniTable mbCalcInputTable">
+          <thead><tr>
+            <th scope="col" lang="en" id="mbCalcColCountry" data-label="country"></th>
+            <th scope="col" lang="en" id="mbCalcColEx" data-label="ex"></th>
+            <th scope="col" lang="en" id="mbCalcColExRetail" data-label="exRetail"></th>
+            <th scope="col" lang="en" id="mbCalcColRetail" data-label="retail"></th>
+          </tr></thead>
+          <tbody><tr>
+            <td><select data-field="country" aria-labelledby="mbCalcColCountry"></select></td>
+            <td><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColEx"></td>
+            <td><input type="number" data-field="exRetail" step="1" inputmode="numeric" aria-labelledby="mbCalcColExRetail"></td>
+            <td><input type="date" data-date-native data-field="retail" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColRetail"></td>
+          </tr></tbody>
+        </table>
+        <p class="mbCalcHint" data-result="status" role="status" aria-live="polite"></p>
+        <section class="mbCalcAverages" aria-labelledby="mbCalcAveragesTitle">
+          <h3 id="mbCalcAveragesTitle" data-label="averages"></h3>
+          <div class="mbCalcResults">
+            <table class="miniTable"><thead><tr></tr></thead><tbody></tbody></table>
+          </div>
+          <p class="mbCalcHint" data-label="averagesHint"></p>
+        </section>
       </div>`;
 
     const $ = selector => panel.querySelector(selector);
@@ -84,11 +77,10 @@
     const grip = $('.mbCalcGrip');
     const minimize = $('[data-action="minimize"]');
     const closeButton = $('[data-action="close"]');
-    const table = $('.mbCalcResults');
-    const dateField = () => field(field('mode').value);
+    const averages = $('.mbCalcAverages');
     const controller = new AbortController();
     const { signal } = controller;
-    let position, drag, target;
+    let position, drag;
     let context = readContext();
 
     function setPosition(x, y) {
@@ -125,114 +117,124 @@
       if (options.some(([value]) => value === current)) select.value = current;
     }
 
+    function deliveryOptions() {
+      const types = new Map();
+      for (const value of [...deliveryTypes, ...context.deliveryTypes]) {
+        const key = window.BLBusinessRules.transitDelTypeKey(value);
+        if (key && !types.has(key)) types.set(key, value);
+      }
+      return [...types.values()];
+    }
+
     function localize() {
       for (const node of panel.querySelectorAll('[data-label]')) node.textContent = label(node.dataset.label);
       grip.title = label('move');
       grip.setAttribute('aria-description', label('move'));
-      field('mode').setAttribute('aria-label', label('mode'));
       closeButton.title = label('close');
       closeButton.setAttribute('aria-label', label('close'));
       setMinimized(body.hidden);
       if (body.hidden) return;
       setFormats();
-      const types = new Map();
-      for (const value of [...deliveryTypes, ...context.deliveryTypes]) {
-        const key = window.BLBusinessRules.transitDelTypeKey(value);
-        if (!types.has(key)) types.set(key, value);
-      }
-      selectOptions(field('delivery'), [...types.values()].map(value => [value, deliveryLabel(value)]));
-      selectOptions(field('season'), [['', label('genericSeason')], ...context.seasons.map(value => [value, value])]);
-      renderPlan();
+      selectOptions(field('country'), [['', label('chooseCountry')], ...context.countries.map(value => [value, value])]);
+      render();
     }
 
-    let dateFormat, numberFormat;
+    let numberFormat;
     function setFormats() {
-      const locale = T('tr-TR', 'en-GB');
-      dateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' });
-      numberFormat = new Intl.NumberFormat(locale);
+      numberFormat = new Intl.NumberFormat(T('tr-TR', 'en-GB'), { maximumFractionDigits: 1 });
     }
 
-    function displayDate(value) {
-      if (!value) return '—';
-      const date = new Date(value + 'T00:00:00Z');
-      return dateFormat.format(date);
+    const validDate = name => (field(name).validity.valid && field(name).value) || '';
+    function typedDays() {
+      const input = field('exRetail');
+      const days = input.value === '' || !input.validity.valid ? null : Number(input.value);
+      return Number.isInteger(days) ? days : null;
     }
 
-    function displayDays(days) {
-      if (days == null) return '—';
-      const number = numberFormat.format(days);
-      return T(`${number} gün`, `${number} ${Math.abs(days) === 1 ? 'day' : 'days'}`);
-    }
-
-    function renderAvailable() {
-      const days = target ? engine.availableDays(target.retail, field('ex').value) : null;
-      const output = result('days');
-      output.textContent = displayDays(days);
-      output.classList.toggle('isLate', days != null && days < 0);
-    }
-
-    function renderPlan() {
-      if (body.hidden) return;
-      const mode = field('mode').value;
-      for (const node of panel.querySelectorAll('[data-mode]')) node.hidden = node.dataset.mode !== mode;
-      target = engine.targetDates(mode, dateField().validity.valid ? dateField().value : '');
-      result('retail').textContent = displayDate(target?.retail);
-      renderAvailable();
-
-      const offset = window.BLBusinessRules.RETAIL_TO_MB_DAYS;
-      const monthEnd = window.BLDateDimension.hasMerchCalendar() ? T('Merch Calendar ay sonu', 'Merch Calendar month end') : T('Takvim ayı sonu', 'Calendar month end');
-      result('hint').textContent = mode === 'month'
-        ? T(`${monthEnd}${target ? ' · ' + displayDate(target.mb) : ''} · Retail ${offset} gün önce`, `${monthEnd}${target ? ' · ' + displayDate(target.mb) : ''} · Retail ${offset} days earlier`)
-        : T(`Retail, MB tarihinden ${offset} gün önce`, `Retail is ${offset} days before the MB date`);
-
-      const { countries, rules } = context;
-      const delType = field('delivery').value;
-      const season = field('season').value;
-      const rows = [];
-      if (target) {
-        for (const country of countries) {
-          const plan = engine.latestExFactory({ retail: target.retail, country, delType, season, rules });
-          const row = document.createElement('tr');
-          const name = document.createElement('th');
-          name.scope = 'row';
-          name.textContent = country;
-          const date = document.createElement('td');
-          if (plan) {
-            const useDate = document.createElement('button');
-            useDate.type = 'button';
-            useDate.className = 'mbCalcDate';
-            useDate.textContent = displayDate(plan.date);
-            useDate.title = T('Deneme tarihi olarak kullan', 'Use as trial date');
-            useDate.addEventListener('click', () => {
-              field('ex').value = plan.date;
-              renderAvailable();
-              field('ex').focus();
-            });
-            date.append(useDate);
-          } else {
-            date.textContent = '—';
-          }
-          const route = document.createElement('td');
-          route.textContent = plan ? displayDays(plan.days) : label('noRule');
-          if (plan && plan.source !== 'country') {
-            const source = document.createElement('small');
-            source.textContent = label(plan.source);
-            route.append(source);
-          }
-          row.append(name, date, route);
-          rows.push(row);
-        }
+    /* CP ile aynı ilişki: Ex→Retail = Retail − Ex-Factory. İki tarih varsa
+       gün hesaplanır; gün yazılırsa Ex-Factory'den Retail (yoksa Retail'den
+       Ex-Factory) türetilir. */
+    function syncFrom(name) {
+      const ex = validDate('ex');
+      const retail = validDate('retail');
+      if (name === 'exRetail') {
+        const days = typedDays();
+        if (days == null) return;
+        if (ex) field('retail').value = engine.shiftDate(ex, days);
+        else if (retail) field('ex').value = engine.shiftDate(retail, -days);
+      } else if (ex && retail) {
+        field('exRetail').value = String(engine.exToRetailDays(ex, retail));
       }
-      $('tbody').replaceChildren(...rows);
-      table.hidden = !rows.length;
+    }
+
+    function render() {
+      if (body.hidden) return;
+      const days = typedDays();
+      field('exRetail').classList.toggle('isLate', days != null && days < 0);
       const status = result('status');
-      status.textContent = rows.length ? '' : target
-        ? T('Ülke bilgisi bulunamadı.', 'No countries found.')
-        : dateField().value
-          ? T('Bu dönem için geçerli bir MB tarihi bulunamadı.', 'No valid MB date was found for this period.')
-          : T('Hesaplamak için MB ayı veya tarihi girin.', 'Enter an MB month or date to calculate.');
+      status.textContent = days != null && days < 0
+        ? T('Retail, Ex-Factory tarihinden önce.', 'Retail is before the Ex-Factory date.')
+        : '';
       status.hidden = !status.textContent;
+      renderAverages(days);
       keepInView();
+    }
+
+    function renderAverages(days) {
+      const types = deliveryOptions();
+      const selected = window.BLBusinessRules.transitCountryKey(field('country').value);
+      const headRow = $('.mbCalcResults thead tr');
+      const corner = document.createElement('th');
+      corner.scope = 'col';
+      corner.lang = 'en';
+      corner.textContent = label('country');
+      headRow.replaceChildren(corner, ...types.map(type => {
+        const cell = document.createElement('th');
+        cell.scope = 'col';
+        cell.textContent = deliveryLabel(type);
+        return cell;
+      }));
+      const rows = [];
+      let selectedRow = null;
+      for (const country of context.countries) {
+        const row = document.createElement('tr');
+        const isSelected = !!selected && window.BLBusinessRules.transitCountryKey(country) === selected;
+        row.classList.toggle('isSelected', isSelected);
+        const name = document.createElement('th');
+        name.scope = 'row';
+        name.textContent = country;
+        if (isSelected) {
+          name.setAttribute('aria-current', 'true');
+          selectedRow = row;
+        }
+        row.append(name);
+        for (const type of types) {
+          const cell = document.createElement('td');
+          const average = engine.averageTransitDays({ country, delType: type, rules: context.rules });
+          if (!average) {
+            cell.textContent = '—';
+          } else {
+            cell.textContent = numberFormat.format(average.days);
+            if (average.source !== 'country') {
+              const source = document.createElement('small');
+              source.textContent = label(average.source);
+              cell.append(source);
+            }
+            cell.title = average.count
+              ? T(`${average.count} kuralın ortalaması`, `Average of ${average.count} ${average.count === 1 ? 'rule' : 'rules'}`)
+              : T('Kural yok; vasıtanın varsayılan günü', 'No rule; vehicle default');
+            if (isSelected && days != null && average.days > days) {
+              cell.classList.add('isLate');
+              cell.title += T(' · Ex→Retail süresinden uzun', ' · Longer than Ex→Retail');
+            }
+          }
+          row.append(cell);
+        }
+        rows.push(row);
+      }
+      $('.mbCalcResults tbody').replaceChildren(...rows);
+      averages.hidden = !rows.length || !types.length;
+      selectedRow?.scrollIntoView({ block: 'nearest' });
     }
 
     function close() {
@@ -274,11 +276,12 @@
       }
     });
     body.addEventListener('input', event => {
-      if (event.target === field('ex')) renderAvailable();
-      else if (event.target.matches('[data-field]')) renderPlan();
+      const name = event.target.dataset?.field;
+      if (!name) return;
+      syncFrom(name);
+      render();
     });
     window.addEventListener('resize', keepInView, { signal });
-    window.addEventListener('bl:merch-calendar-change', renderPlan, { signal });
     window.addEventListener('bl-refresh-finished', () => active?.refresh(), { signal });
 
     active = {
@@ -287,7 +290,7 @@
         opener = nextOpener;
         setMinimized(false);
         active.refresh();
-        dateField().focus({ preventScroll: true });
+        field('country').focus({ preventScroll: true });
       },
       refresh() {
         if (!body.hidden) {
@@ -299,7 +302,7 @@
     document.body.append(panel);
     localize();
     window.BLMotionPlus?.play('overlay', panel);
-    dateField().focus({ preventScroll: true });
+    field('country').focus({ preventScroll: true });
   }
 
   window.BLMBExFactoryCalculator = { open, refresh: () => active?.refresh(), refreshLanguage: () => active?.localize() };
