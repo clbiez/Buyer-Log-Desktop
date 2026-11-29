@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-28",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası; Sunum Stüdyosu: kes/kopyala/yapıştır, boşlukları doldur, grup toplam adedi ve daha sakin düzenleme",
-    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order; Presentation Studio: cut/copy/paste, fill the gaps, group totals and calmer editing"
+    "tr": "Koleksiyon: Model Sınıfı görselleri LCW AI’a doğru iletir, ▶ ile şimdi başlat · Araçlar: Yol Süresi Hesaplama (Country / Ex-Factory / Ex→Retail / Retail) ve yeni araç sırası; Sunum Stüdyosu: kes/kopyala/yapıştır, boşlukları doldur, grup toplam adedi ve daha sakin düzenleme · Senkron: kural değişmeden gelen Moderatör bildirimleri durduruldu",
+    "en": "Collection: Model Class delivers images to LCW AI correctly, start now with ▶ · Tools: Transit Time Calculator (Country / Ex-Factory / Ex→Retail / Retail) and new tool order; Presentation Studio: cut/copy/paste, fill the gaps, group totals and calmer editing · Sync: no more Moderator notices when no rule changed"
   },
   "summary": {
-    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir. Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı. Sunum Stüdyosu’nda kartlar ve gruplar kesilip kopyalanıp başka sayfaya ya da gruba yapıştırılır; grup alanları sayfadaki boşluğa göre otomatik yerleşip büyür; grup başlığı toplam adedi gösterir; grup panoları isteğe bağlı görünür. Kart bırakma, kaydırma ve sürükleme davranışındaki hatalar giderildi.",
-    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header. Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool. In Presentation Studio, cards and groups can be cut or copied and pasted on another page or into a group; group areas arrange and grow into the free space automatically; group titles show the total quantity; group boards are shown only on request. Issues with dropping cards, scrolling and dragging were fixed."
+    "tr": "Model Sınıfı sınıflandırması model görsellerini LCW AI’a görünür biçimde iletir, kendiliğinden başlar ve sütun başlığından elle başlatılıp izlenebilir. Hesaplayıcı CP tablosundaki gibi Country, Ex-Factory, Ex→Retail ve Retail sütunlarını yan yana gösterir. Ex-Factory ve Retail girildiğinde Ex→Retail gün sayısı hesaplanır. Ex→Retail girildiğinde Ex-Factory'den Retail tarihi, Ex-Factory yoksa Retail'den Ex-Factory tarihi bulunur. Alttaki tablo, yol süresi kurallarından ülke ve vasıta tipine göre ortalama gün sayılarını gösterir. Ülkeye özel kural yoksa genel kural, o da yoksa vasıtanın varsayılan günü kullanılır. Seçili ülkede Ex→Retail süresini aşan ortalamalar vurgulanır. Araçlar menüsünde sıra artık Yol Süresi Hesaplama, FOB / Supp. FOB hesaplayıcı ve Lisans Kartları şeklindedir. MB ayından en geç Ex-Factory hesaplaması bu araçtan kaldırıldı. Sunum Stüdyosu’nda kartlar ve gruplar kesilip kopyalanıp başka sayfaya ya da gruba yapıştırılır; grup alanları sayfadaki boşluğa göre otomatik yerleşip büyür; grup başlığı toplam adedi gösterir; grup panoları isteğe bağlı görünür. Kart bırakma, kaydırma ve sürükleme davranışındaki hatalar giderildi. Kural değişmeden her 5 dakikada bir gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu; yeni kural sürümü yalnız bir kural değeri değiştiğinde açılır.",
+    "en": "Model Class classification delivers model images to LCW AI visibly, starts on its own and can be started and followed from the column header. Like the CP table, the calculator shows Country, Ex-Factory, Ex→Retail and Retail side by side. Entering Ex-Factory and Retail calculates the Ex→Retail days. Entering Ex→Retail finds Retail from Ex-Factory, or Ex-Factory from Retail when no Ex-Factory is given. The table below shows average days by country and vehicle type from the transit time rules. Without a country rule the general rule is used, otherwise the vehicle default. Averages longer than Ex→Retail are highlighted for the selected country. In the Tools menus the order is now Transit Time Calculator, FOB / Supp. FOB calculator, then License Cards. The latest Ex-Factory calculation from an MB month was removed from this tool. In Presentation Studio, cards and groups can be cut or copied and pasted on another page or into a group; group areas arrange and grow into the free space automatically; group titles show the total quantity; group boards are shown only on request. Issues with dropping cards, scrolling and dragging were fixed. The “The Moderator updated the rules” notices that arrived every 5 minutes without any rule change have stopped; a new rule release is created only when a rule value changes."
   },
   "changes": [
     {
@@ -99,6 +99,29 @@
         "caption": {
           "tr": "Seçili grubun kısa işlemleri ve başlıkta grubun toplam adedi (demo veri).",
           "en": "Quick actions of the selected group and the group total in its title (demo data)."
+        }
+      }
+    },
+    {
+      "id": "master-release-metadata-churn",
+      "type": "fix",
+      "module": {
+        "tr": "Senkron",
+        "en": "Sync"
+      },
+      "title": {
+        "tr": "Kural değişmeden gelen “Moderatör kuralları güncelledi” bildirimleri durduruldu",
+        "en": "Stopped “The Moderator updated the rules” notices when no rule changed"
+      },
+      "body": {
+        "tr": "Moderatör bilgisayarı, kurallarla aynı belgede duran iş verisi (ör. CP notları) değiştiğinde de her 5 dakikada bir yeni kural sürümü yayımlıyordu; herkes “Değişen: Bu yayım için kaydedilmemiş” bildirimi alıyordu. Yeni kural sürümü artık yalnız bir kural değeri gerçekten değiştiğinde, notla yayımlandığında veya geri alındığında açılır.",
+        "en": "The Moderator's computer published a new rule release every 5 minutes even when only business data stored in the same document as the rules (e.g. CP notes) changed, so everyone received “Changed: Not recorded for this release” notices. A new rule release is now created only when a rule value actually changes, or when it is published with a note or restored."
+      },
+      "visual": {
+        "kind": "none",
+        "reason": {
+          "tr": "Arayüzde değişiklik yok; düzeltme sunucunun kural sürümü açma kararındadır.",
+          "en": "No UI change; the fix is in the server's decision to create a rule release."
         }
       }
     }

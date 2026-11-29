@@ -295,11 +295,37 @@ function mergeKnowledge(current, incoming) {
   return out;
 }
 
+/* KURAL DEĞERİ — sürüm eşitliğinin tek tanımı (v20261128).
+   Master kaydının üst düzey `_` alanları (motor revizyonu, alan saatleri,
+   yazan izi) ve storeRevisionMeta (belge revizyon defteri) kural değeri
+   değildir: overrides belgesine yazılan iş verisi (CP notu, tarih…) de
+   bunları artırır. Yeni Moderatör kural sürümü yalnız kural değeri
+   değiştiğinde açılır; checkpoint üstveriyi yine olduğu gibi taşır. */
+function ruleValueRecord(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return record;
+  const out = {};
+  for (const [key, value] of Object.entries(record)) if (!key.startsWith('_') && key !== 'storeRevisionMeta') out[key] = value;
+  return out;
+}
+function ruleValueContent(payload) {
+  const source = payload && typeof payload === 'object' ? payload : {}, out = {};
+  for (const [key, value] of Object.entries(source)) {
+    // Envanter kayıtlardan türetilir; release yayım üstverisidir.
+    if (key === 'release' || key === 'inventory') continue;
+    out[key] = value;
+  }
+  if (source.records && typeof source.records === 'object') {
+    out.records = {};
+    for (const [id, record] of Object.entries(source.records)) out.records[id] = ruleValueRecord(record);
+  }
+  return out;
+}
+
 module.exports = {
   PEER_CP_FIELDS, PEER_DOCUMENTS, peerChannelAllows, conflictInPeerScope, scopeCheckpointRecords,
   checkpointWriterKnowledge, mergeKnowledge,
   MASTER_OVERRIDE_FIELDS, CP_OVERRIDE_FIELDS, classifyRecordId, scrubSecrets,
   sanitizeSettings, sanitizeOverridesMaster, sanitizeOverridesBusiness,
   sanitizeDelta, filterDeltas, masterRecordsFromState, businessRecordsFromState,
-  mergeCheckpointRecord, checkpointRecordRevision,
+  mergeCheckpointRecord, checkpointRecordRevision, ruleValueRecord, ruleValueContent,
 };

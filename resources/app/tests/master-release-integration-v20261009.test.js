@@ -234,3 +234,49 @@ test('stalled ordinary pull cannot undo a later restore and stale snapshots neve
  assert.equal((await mod.localDb.read()).records['store:settings.json'].modelConnections[0].name,'old-rule');
  assert.equal((await mod.context.pullModeratorMasterIfNewer()).unchanged,true);
 });
+
+// Saha (v4714→v4724): Moderatör hiçbir kural değiştirmeden 5 dakikalık uzlaştırma
+// her turda yeni kural sürümü yayımlıyordu ("Değişen: kaydedilmemiş"). Neden:
+// overrides belgesinin motor/belge revizyon üstverisi (_revision, storeRevisionMeta)
+// iş verisi yazımında da artıyor ve kural eşitliği bu üstveriyi içeriyordu.
+test('metadata-only overrides churn (business edits, document revision) never creates a new rule release', async t => {
+  const { root, shared, hubId } = await hubRoot(t);
+  const mod = await device(root, shared, hubId, 'moderator', true);
+  await mod.localDb.queuePatch({ id:'store:overrides.json', patch:{ transitRules:[{ country:'TR', days:7 }], notesmap:{ order:'a' } }, userId:'moderator' });
+  assert.equal((await mod.context.publishMasterCheckpoint('moderator')).head.revision, 1);
+  for (const note of ['b', 'c']) {
+    // İş verisi (CP notu) aynı belgeye yazılır; kural değeri değişmez.
+    await mod.localDb.queuePatch({ id:'store:overrides.json', patch:{ notesmap:{ order:note } }, userId:'moderator' });
+    await mod.localDb.transaction(next => {
+      const record = next.records['store:overrides.json'];
+      record.storeRevisionMeta = { revision:(Number(record.storeRevisionMeta && record.storeRevisionMeta.revision) || 0) + 1, revisions:null, updatedAt:new Date().toISOString() };
+    });
+    const tick = await mod.context.publishMasterCheckpoint('moderator');
+    assert.equal(tick.unchanged, true);
+    assert.equal(tick.head.revision, 1);
+  }
+  assert.deepEqual((await releases.listReleases(shared)).map(item => item.version), [1]);
+  // Gerçek kural değişikliği yine yayımlanır ve değişen alanı kaydeder.
+  await mod.localDb.queuePatch({ id:'store:overrides.json', patch:{ transitRules:[{ country:'TR', days:9 }] }, userId:'moderator' });
+  const changed = await mod.context.publishMasterCheckpoint('moderator');
+  assert.equal(changed.head.revision, 2);
+  assert.deepEqual(changed.head.release.changedEntities, ['transitRules']);
+});
+
+test('rule-value equality ignores record metadata, also against a legacy head without a value digest', async t => {
+  const { shared, hub } = await hubRoot(t);
+  const rules = meta => ({ authority:'moderator', records:{ 'store:overrides.json':{ transitRules:[{ country:'TR', days:7 }], _revision:meta, _fieldRevisions:{ transitRules:1 }, storeRevisionMeta:{ revision:meta, revisions:null, updatedAt:`2026-11-28T00:0${meta}:00.000Z` } } } });
+  const first = await hub.publishMaster(shared, rules(1), { actorId:'moderator' });
+  assert.equal(first.revision, 1);
+  assert.equal((await hub.publishMaster(shared, rules(2), { actorId:'moderator', previousRevision:1 })).unchanged, true);
+  // Eski sürümün yazdığı head (değer özeti yok): yeni süreç checkpoint içeriğinden hesaplar.
+  const currentFile = path.join(shared, 'master', 'current.json');
+  const legacy = JSON.parse(await fsp.readFile(currentFile, 'utf8'));
+  delete legacy.ruleValuesSha256;
+  await fsp.writeFile(currentFile, JSON.stringify(legacy));
+  const fresh = createSharedHub({ localDataRoot:path.join(path.dirname(shared), 'fresh-process'), appVersion:'test' });
+  assert.equal((await fresh.publishMaster(shared, rules(3), { actorId:'moderator', previousRevision:1 })).unchanged, true);
+  const real = await fresh.publishMaster(shared, { ...rules(3), records:{ 'store:overrides.json':{ ...rules(3).records['store:overrides.json'], transitRules:[{ country:'TR', days:8 }] } } }, { actorId:'moderator', previousRevision:1 });
+  assert.equal(real.revision, 2);
+  assert.ok(/^[a-f0-9]{64}$/.test(real.ruleValuesSha256));
+});
