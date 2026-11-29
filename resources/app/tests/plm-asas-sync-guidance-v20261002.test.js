@@ -41,7 +41,7 @@ test('PLM/ASAS işlem bildirimi Buyer Log standart notification yüzeyini kullan
   assert.doesNotMatch(css,/\.blSyncGuideProgress/);
   assert.match(primitives,/close\.update=update/);
   assert.match(ops,/window\.BLUI\.feedbackDock\(\)\.appendChild\(host\)/);
-  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0;[^}]+flex-direction:column-reverse/);
+  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:var\(--ui-feedback-bottom\);[^}]+flex-direction:column-reverse/);
 });
 
 test('PLM doğrudan API kullanır: PLM butonları Edge/Remote Debugging ön koşuluna kilitlenmez',()=>{

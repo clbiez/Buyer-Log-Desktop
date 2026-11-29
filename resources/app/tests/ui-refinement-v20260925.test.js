@@ -27,7 +27,8 @@ test('Kopyalama geri bildirimi düğme içeriğini değiştirmez (simge kaybolma
 
 test('Açılış yükleme kartı sayfayı itmez; bildirimler sağ altta', () => {
   assert.match(EXP, /#ovEmpty:has\(>\.uiState--loading\)\{\s*position:absolute;/);
-  assert.match(EXP, /\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0;/);
+  assert.match(EXP, /\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:var\(--ui-feedback-bottom\);/);
+  assert.match(EXP, /body:has\(#blSelectionBar:not\(\[hidden\]\)\) \.uiFeedbackDock\{[\s\S]*?--ui-feedback-bottom:calc\(var\(--ui-selection-bar-bottom\)/);
 });
 
 test('İkon-only araç çubuğu kuralı ve ipucu açılır menülerin içine uygulanmaz', () => {

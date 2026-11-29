@@ -45,7 +45,7 @@ test('e-mail generation updates the live Operation Center stage and always remov
 
 test('e-mail Operation Center card reuses PLM visual language and busy-button styling',()=>{
   assert.match(CSS,/\.prepareEmailProgressNote\{/);
-  assert.match(CSS,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0/);
+  assert.match(CSS,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:var\(--ui-feedback-bottom\)/);
   assert.match(CSS,/\.prepareEmailOperationTitle\{/);
   assert.match(CSS,/\.prepareEmailOperationStage\{/);
   assert.match(CSS,/\.prepareEmailOperationBar>span\{/);

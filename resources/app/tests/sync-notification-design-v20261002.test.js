@@ -29,7 +29,7 @@ test('edge notification stack reserves space above PLM operations strip',()=>{
   const ops=read('plm-operations.js');
   const design=read('design.css');
   assert.match(ops,/window\.BLUI\.feedbackDock\(\)\.appendChild\(host\)/);
-  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:0;[^}]+flex-direction:column-reverse/);
+  assert.match(design,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:var\(--ui-feedback-bottom\);[^}]+flex-direction:column-reverse/);
 });
 
 test('sync guide assets are normal HTML tags, not literal escaped newlines',()=>{

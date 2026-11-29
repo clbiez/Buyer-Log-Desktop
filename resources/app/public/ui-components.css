@@ -15741,9 +15741,9 @@ html[data-ui-system="manifest"] .railFoot .railAppearanceMenu button {width:100%
 html[data-ui-system="manifest"] .railFoot .railAppearanceMenu button span {display:inline !important
 }
 /* Seçim çubuğu: tablonun altında, içerik alanının ortasında. */
-html[data-ui-system="manifest"] .blSelectionBarHost {position:fixed;left:var(--ui-rail-width);right:0;bottom:44px;display:flex;justify-content:center;pointer-events:none;z-index:var(--ui-z-popover)
+html[data-ui-system="manifest"] .blSelectionBarHost {position:fixed;left:var(--ui-rail-width);right:0;bottom:var(--ui-selection-bar-bottom);display:flex;justify-content:center;pointer-events:none;z-index:var(--ui-z-popover)
 }
-html[data-ui-system="manifest"] .blSelectionBar {pointer-events:auto;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 14px;background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;color:var(--ui-text)
+html[data-ui-system="manifest"] .blSelectionBar {pointer-events:auto;display:flex;align-items:center;gap:4px;padding:var(--ui-selection-bar-padding-block) 6px var(--ui-selection-bar-padding-block) 14px;background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;color:var(--ui-text)
 }
 html[data-ui-system="manifest"] .blSelectionBar[hidden] {display:none !important
 }
