@@ -12,12 +12,12 @@ const CSS = require('./helpers/manifest-css')();
 const DESIGN = require('./helpers/manifest-css')();
 const INTAKE = fs.readFileSync(path.join(ROOT, 'public', 'intake.js'), 'utf8');
 
-test('refresh scope feedback uses normal notifications without the yellow global strip', () => {
+test('refresh marks the workspace busy without restoring the global strip', () => {
   const start = APP.indexOf('function setReadOnlyMode(on, targets)');
   const end = APP.indexOf('function readOnlyGuard(area)', start);
   assert.ok(start >= 0 && end > start);
   const block = APP.slice(start, end);
-  assert.match(block, /showToast\(appLang==='en'/);
+  assert.match(block, /setAttribute\('aria-busy', next \? 'true' : 'false'\)/);
   assert.match(block, /removeAttribute\('data-readonly-label'\)/);
   assert.doesNotMatch(DESIGN, /body\.bl-readonly::before/);
 });

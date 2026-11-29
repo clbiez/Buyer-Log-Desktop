@@ -9797,7 +9797,7 @@ function flashCopyBtn(btnId, ok, n){
     clearTimeout(btn._copyFlashTimer);
     btn._copyFlashTimer = setTimeout(()=>btn.classList.remove('copied','copyFailed'), 1600);
   }
-  if(!ok)showToast(en?'Copy failed':'Kopyalama başarısız',{kind:'error'});
+  if(!ok)showToast(en?'Copy failed':'Kopyalama başarısız',{kind:'error',history:false});
 }
 // ---- Panoya kopyalama: "Excel'e Aktar" ile AYNI hücre biçimi ----
 // Excel dışa aktarımı hücre renklerini/hizasını canlı DOM'dan (getComputedStyle) okur.
@@ -10582,7 +10582,7 @@ async function copyRowsWithCopyColumns(tableKey,mode){
   }else return false;
   if(!built)return noRows();
   const ok=await copyRichToClipboard(built.html,built.plain);
-  if(!ok){showToast(en?'Copy failed':'Kopyalama başarısız',{kind:'error'});return false;}
+  if(!ok){showToast(en?'Copy failed':'Kopyalama başarısız',{kind:'error',history:false});return false;}
   showToast(mode==='profile'
     ?(en?`${built.count} row(s) copied with ${columnCount} custom column(s).`:`${built.count} satır, ${columnCount} özel sütunla kopyalandı.`)
     :(en?`${built.count} row(s) copied · ${hidden} sensitive column(s) hidden.`:`${built.count} satır kopyalandı · ${hidden} hassas sütun gizlendi.`),{kind:'success'});
@@ -17234,9 +17234,12 @@ function syncOverrideToServer(orderCode,notes,row){
 
 let appWarnings = [];
 let appWarningDetails = new Map();
+let warningSnapshotLoaded=false;
 function warningDetailKey(value){return String(value||'').replace(/\s+/g,' ').trim();}
 function setWarnings(list,details){
-  appWarnings = [...new Set((list||[]).filter(Boolean).map(value=>String(value)))];
+  const previousWarnings=appWarnings;
+  appWarnings=[...new Set((list||[]).map(warningDetailKey))].filter(message=>message
+    &&!/^Antrepo \([^)]+\): (?:eşleştirme kuralı "|modelden gelen statü dağılımı — )/u.test(message));
   appWarningDetails = new Map();
   (Array.isArray(details)?details:[]).forEach(detail=>{
     if(!detail||!detail.message)return;
@@ -17245,6 +17248,10 @@ function setWarnings(list,details){
     appWarningDetails.set(key,detail);
   });
   refreshWarnChips();
+  const current=new Set(appWarnings);
+  const changed=previousWarnings.length!==current.size||previousWarnings.some(message=>!current.has(message));
+  updateWarningHistory(changed,warningSnapshotLoaded);
+  warningSnapshotLoaded=true;
 }
 function refreshWarnChips(){
   ['serverStatus','sourceStatusInline','sourceHint'].forEach(id=>{
@@ -17303,27 +17310,29 @@ function showWarnDetails(){
   document.getElementById('warnOverlay')?.remove();
   const ov = document.createElement('div');
   ov.id='warnOverlay'; ov.className='warnOverlay';ov.dataset.uiMigrated='dialog';
+  const warnings=appWarnings,details=appWarningDetails,en=appLang==='en';
   ov.innerHTML = `<div class="modalCard warningListCard" role="dialog" aria-modal="true" aria-labelledby="warningListTitle">
     <div class="modalTitle warningListTitle" id="warningListTitle">${escapeHtml(appLang==='en'?`Warnings (${appWarnings.length})`:`Uyarılar (${appWarnings.length})`)}
       <button type="button" class="warnClose" aria-label="${escapeHtml(appLang==='en'?'Close':'Kapat')}"><svg class="ic"><use href="#i-x"/></svg></button></div>
-    <ol class="warningList">
-      ${appWarnings.map((w,index)=>{
-        const hasDetail=appWarningDetails.has(warningDetailKey(w));
-        return `<li data-warning-index="${index}" class="${hasDetail?'hasDetail':''}"${hasDetail?` title="${escapeHtml(appLang==='en'?'Double-click to view the related rows':'İlgili satırları görmek için çift tıkla')}"`:''}><span>${escapeHtml(w)}</span>${hasDetail?`<small>${escapeHtml(appLang==='en'?'Double-click for details':'Detay için çift tıkla')}</small>`:''}</li>`;
+    ${warnings.length?`<ol class="warningList">
+      ${warnings.map((w,index)=>{
+        const hasDetail=details.has(warningDetailKey(w));
+        return hasDetail?`<li class="hasDetail"><span>${escapeHtml(w)}</span>
+          <button type="button" class="tbtn" data-warning-index="${index}">${en?'View affected rows':'Etkilenen satırları göster'}</button></li>`
+          :`<li><span>${escapeHtml(w)}</span></li>`;
       }).join('')}
-    </ol>
+    </ol>`:`<p class="notificationRefreshDetail">${en?'There are no active data warnings.':'Etkin veri uyarısı yok.'}</p>`}
   </div>`;
-  let releaseKeyboard=()=>{};
-  const close=()=>{releaseKeyboard();ov.remove();};
-  releaseKeyboard=window.BLUI?.bindDialogKeyboard(ov,{onEscape:close})||(()=>{});
-  ov.addEventListener('click', e=>{ if(e.target===ov || e.target.closest('.warnClose')) close(); });
-  ov.addEventListener('dblclick',e=>{
-    const item=e.target.closest('.warningList li.hasDetail');if(!item)return;
-    const message=appWarnings[Number(item.dataset.warningIndex)];
-    const detail=appWarningDetails.get(warningDetailKey(message));
-    if(detail){e.preventDefault();e.stopPropagation();showWarningDetailTable(detail);}
-  });
   document.body.appendChild(ov);
+  const close=()=>{window.BLLayerSystem?.closeDialog(ov);ov.remove();};
+  window.BLLayerSystem?.openDialog(ov,{onClose:close});
+  window.BLMotionPlus?.play('overlay',ov);
+  ov.addEventListener('click',e=>{
+    if(e.target===ov||e.target.closest('.warnClose')){close();return;}
+    const button=e.target.closest('[data-warning-index]');
+    const detail=button&&details.get(warningDetailKey(warnings[Number(button.dataset.warningIndex)]));
+    if(detail){close();showWarningDetailTable(detail);}
+  });
 }
 function updSourceHint(msg){ const hint=document.getElementById('sourceHint'); if(hint)hint.textContent=msg; const inline=document.getElementById('sourceStatusInline'); if(inline)inline.textContent=msg; refreshWarnChips(); }
 /* v7.81 — Kaynak Veri şeridi kaldırıldı; KORUMASIZ olan bu bağlama da
@@ -17674,20 +17683,21 @@ function sourceRefreshDetailTable(rec){
   const en=appLang==='en';
   const rows=(rec.details||[]).map(d=>`<tr>
     <td><span class="sourceRefreshChip ${d.source==='ASAS'?'isAsas':'isAntrepo'}">${escapeHtml(d.source||'')}</span></td>
-    <td class="sourceRefreshMono">${escapeHtml(String(d.ocode||''))}</td><td>${escapeHtml(d.colourCode||'')}</td><td>${escapeHtml(d.colour||'')}</td>
-    <td>${escapeHtml(d.modelName||'')}</td><td>${escapeHtml(d.importFile||'')}</td><td>${escapeHtml(d.containerNo||'')}</td>
+    <td class="sourceRefreshMono">${escapeHtml(String(d.ocode||''))}</td><td>${escapeHtml(d.modelName||'')}</td><td>${escapeHtml(d.colourCode||'')}</td>
+    <td>${escapeHtml(d.field||'')}</td><td class="sourceRefreshValue">${escapeHtml(d.before??'')}</td><td class="sourceRefreshValue">${escapeHtml(d.after??'')}</td>
+    <td>${escapeHtml(d.changeType||'')}</td><td>${escapeHtml(d.colour||'')}</td><td>${escapeHtml(d.importFile||'')}</td><td>${escapeHtml(d.containerNo||'')}</td>
     <td>${escapeHtml(d.subMfr||'')}</td><td>${escapeHtml(d.specialCode||'')}</td>
     <td>${escapeHtml(d.mag||'')}</td><td>${escapeHtml(d.mmyg||'')}</td><td>${escapeHtml(d.buyer||'')}</td>
     <td>${escapeHtml(d.buyingGroup||'')}</td><td>${escapeHtml(d.season||'')}</td><td>${escapeHtml(d.manufacturer||'')}</td>
-    <td>${escapeHtml(d.changeType||'')}</td><td>${escapeHtml(d.field||'')}</td><td class="sourceRefreshValue">${escapeHtml(d.before||'')}</td><td class="sourceRefreshValue">${escapeHtml(d.after||'')}</td><td>${escapeHtml(d.detail||'')}</td>
+    <td>${escapeHtml(d.detail||'')}</td>
   </tr>`).join('');
   if(!rows)return `<div class="verHistEmpty">${escapeHtml(en?'No detail rows.':'Detay satırı yok.')}</div>`;
   const shown=(rec.details||[]).length,total=Number(rec.detailsTotal)||shown;
   const clipped=total>shown?`<div class="verHistEmpty">${escapeHtml(en
     ?`Showing the first ${shown.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} rows. Older detail is not kept, to keep the history file small.`
     :`${total.toLocaleString('tr-TR')} satırın ilk ${shown.toLocaleString('tr-TR')} tanesi gösteriliyor. Geçmiş dosyası küçük kalsın diye gerisi saklanmıyor.`)}</div>`:'';
-  const heads=en?['Source','Order','Colour Code','Colour','Model','Import File','Container','Sub-Mfr','Special Code','MAG','MMYG','Buyer','Buying Group','Season','Manufacturer','Change','Field','Previous','New','Detail']:
-    ['Kaynak','Sipariş','Renk Kodu','Renk','Model','İthalat Dosyası','Konteyner','Sub-Mfr','Special Code','MAG','MMYG','Buyer','Buying Group','Season','Üretici','Değişiklik','Alan','Önceki','Yeni','Detay'];
+  const heads=en?['Source','Order','Model','Colour Code','Field','Previous','New','Change','Colour','Import File','Container','Sub-Mfr','Special Code','MAG','MMYG','Buyer','Buying Group','Season','Manufacturer','Detail']:
+    ['Kaynak','Sipariş','Model','Renk Kodu','Alan','Önceki','Yeni','Değişiklik','Renk','İthalat Dosyası','Konteyner','Sub-Mfr','Special Code','MAG','MMYG','Buyer','Buying Group','Season','Üretici','Detay'];
   return `<div class="sourceRefreshTableWrap"><table class="sourceRefreshTable"><thead><tr>${heads.map(h=>`<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${clipped}`;
 }
 function renderSourceRefreshHistoryDetail(){
@@ -17752,15 +17762,10 @@ function renderSourceRefreshHistoryModal(items,selectedId,revision=0){
   });
   setTimeout(()=>search.focus(),0);
 }
-/* Yenileme bitince değişiklik notlarını otomatik aç (v5.84).
-   Önceden sonuç yalnız Genel Bakış ekranındaki karta yazılıyordu; kullanıcı o
-   ekranda değilse yeniliğin ne olduğunu görmüyordu. Artık DEĞİŞİKLİK VARSA
-   geçmiş penceresi kendiliğinden açılır. Değişiklik yoksa açılmaz — okunacak
-   bir not olmadığı hâlde pencere açmak yalnız rahatsız ederdi.
-   Pencerenin altındaki kutucukla kapatılabilir; tercih kullanıcıda saklanır. */
+/* Kullanıcı isterse değişiklik içeren yenilemelerde detayları otomatik açabilir. */
 const REFRESH_AUTO_OPEN_KEY='bl.refreshHistory.autoOpen.v1';
 function refreshHistoryAutoOpen(){
-  try{ return BLStorage.getItem(REFRESH_AUTO_OPEN_KEY)!=='0'; }catch(_){ return true; }
+  try{ return BLStorage.getItem(REFRESH_AUTO_OPEN_KEY)==='1'; }catch(_){ return false; }
 }
 function setRefreshHistoryAutoOpen(on){
   try{ BLStorage.setItem(REFRESH_AUTO_OPEN_KEY,on?'1':'0'); }catch(_){}
@@ -17779,7 +17784,10 @@ async function openSourceRefreshHistory(selectedId){
   try{
     const res=await fetch('/api/refresh-history',{cache:'no-store'});
     if(!res.ok){const e=await res.json().catch(()=>({error:res.statusText}));throw new Error(e.error||res.statusText);}
-    const data=await res.json(); renderSourceRefreshHistoryModal(data.items||[],selectedId,data._revision);
+    const data=await res.json(),items=data.items||[];
+    if(selectedId&&!items.some(item=>item.id===selectedId))return false;
+    renderSourceRefreshHistoryModal(items,selectedId,data._revision);
+    return true;
   }catch(err){showToast((appLang==='en'?'ASAS & ANTREPO history could not be loaded: ':'ASAS & ANTREPO geçmişi yüklenemedi: ')+err.message);}
 }
 async function deleteSourceRefreshRecord(rec){
@@ -17920,19 +17928,215 @@ function notificationOptions(options){
     actions:[...(Array.isArray(o.actions)?o.actions:[]),{id:actionId,label:appLang==='en'?'Open related record':'İlgili kayda git',primary:true}],
     onAction:async(id,context)=>{if(id===actionId){if(await openNotificationTarget(target))context?.close?.();}else if(typeof previous==='function')await previous(id,context);}};
 }
-function notificationHistoryText(){const en=appLang==='en';return{title:en?'Notification History':'Bildirim Geçmişi',sub:en?'Recent messages shown by Buyer Log':'Buyer Log tarafından gösterilen son mesajlar',search:en?'Search notifications…':'Bildirimlerde ara…',empty:en?'No notifications yet.':'Henüz bildirim yok.',noMatch:en?'No matching notifications.':'Eşleşen bildirim yok.',clear:en?'Clear all':'Tümünü temizle',confirm:en?'Clear the entire notification history?':'Tüm bildirim geçmişi temizlensin mi?',close:en?'Close':'Kapat',count:n=>en?`${n} notification(s)`:`${n} bildirim`,toast:en?'Quick notification':'Kısa bildirim',center:en?'Important notification':'Önemli bildirim',remove:en?'Remove notification':'Bildirimi kaldır'};}
-function notificationHistoryLoad(){if(_notificationHistoryState)return _notificationHistoryState;let state=null;try{state=JSON.parse(BLStorage.getItem(NOTIFICATION_HISTORY_KEY)||'null');}catch(_){}if(!state||!Array.isArray(state.items))state={items:[]};state.items=state.items.filter(item=>item&&item.message).slice(0,NOTIFICATION_HISTORY_LIMIT).map(item=>({...item,read:item.read===true}));_notificationHistoryState=state;return state;}
-function notificationHistorySave(){try{BLStorage.setItem(NOTIFICATION_HISTORY_KEY,JSON.stringify(notificationHistoryLoad()));return true;}catch(_){return false;}}
-function notificationHistoryUnread(){return notificationHistoryLoad().items.reduce((count,item)=>count+(item.read?0:1),0);}
+function notificationHistoryText(){
+  const en=appLang==='en';
+  return {
+    title:en?'Notification History':'Bildirim Geçmişi',search:en?'Search notifications…':'Bildirimlerde ara…',
+    empty:en?'No notifications yet.':'Henüz bildirim yok.',noMatch:en?'No matching notifications.':'Eşleşen bildirim yok.',
+    clear:en?'Clear all':'Tümünü temizle',confirm:en?'Clear the entire notification history?':'Tüm bildirim geçmişi temizlensin mi?',
+    close:en?'Close':'Kapat',count:n=>en?`${n} notifications`:`${n} bildirim`,remove:en?'Remove notification':'Bildirimi kaldır',
+    details:en?'View details':'Detayları göster',openFile:en?'Open file':'Dosyayı aç',
+    related:en?'Open related record':'İlgili kayda git',sync:en?'Open Sync Status':'Sync durumunu aç',
+  };
+}
+function notificationHistoryLegacyNoise(message){
+  return /^(?:Selection updated|Seçim güncellendi|Freeze removed|Dondurma kaldırıldı|Copied|Kopyalandı|Table cells copied|Tablo hücreleri kopyalandı)[.!]?$/iu.test(message)
+    || /^\d[\d.,]*\s*(?:[×x]\s*\d[\d.,]*)?\s*(?:cells? copied(?: with headers)?|cell\(s\) pasted|rows? copied as image|hücre(?: başlıklarıyla)? (?:kopyalandı|yapıştırıldı)|satır görsel olarak kopyalandı)/iu.test(message)
+    || /^(?:\d+ warnings? — click the warning counter|\d+ uyarı var — detay için durum satırındaki)/iu.test(message)
+    || /^(?:Refreshing .*editing is paused there|.* yenileniyor — hiçbir giriş kaybolmasın diye)/iu.test(message)
+    || /^(?:\d+ columns? frozen on the left|Soldan \d+ sütun donduruldu|Move over the table and click the last column to freeze|Tablo üzerinde gez ve dondurmak istediğin son sütuna tıkla)/iu.test(message)
+    || /\((?:connection .* · server .* · write .* · parse |bağlantı .* · sunucu .* · yazma .* · ayrıştırma ).*\) — \d+ (?:rows|satır)/iu.test(message);
+}
+function notificationHistoryLoad(){
+  if(_notificationHistoryState)return _notificationHistoryState;
+  let history=null;
+  try{history=JSON.parse(BLStorage.getItem(NOTIFICATION_HISTORY_KEY)||'null');}catch(_){}
+  const items=Array.isArray(history?.items)?history.items:[];
+  _notificationHistoryState={items:items.filter(item=>typeof item?.message==='string'&&item.message).slice(0,NOTIFICATION_HISTORY_LIMIT)};
+  return _notificationHistoryState;
+}
+function notificationHistoryVisibleItems(){
+  const items=notificationHistoryLoad().items;
+  const hasSyncEvent=items.some(item=>item.event?.type==='sync');
+  let legacySyncShown=false;
+  return items.filter(item=>{
+    if(item.event||item.target)return true;
+    if(isLegacySyncNotice(item.message)){
+      if(hasSyncEvent||legacySyncShown)return false;
+      legacySyncShown=true;
+    }
+    return !notificationHistoryLegacyNoise(item.message);
+  });
+}
+function notificationHistorySave(){
+  const history=notificationHistoryLoad();
+  try{BLStorage.setItem(NOTIFICATION_HISTORY_KEY,JSON.stringify(history));}catch(_){}
+  notificationHistoryUpdateBadge();
+  const search=document.getElementById('notificationHistorySearch');
+  if(search)renderNotificationHistoryList(search.value);
+}
+function notificationHistoryUnread(){return notificationHistoryVisibleItems().reduce((count,item)=>count+(item.read===true?0:1),0);}
 function notificationHistoryUpdateBadge(){const button=document.getElementById('notificationsBtn'),badge=document.getElementById('notificationUnreadBadge'),count=notificationHistoryUnread(),t=notificationHistoryText();if(badge){badge.hidden=!count;badge.textContent=count>99?'99+':String(count);}if(button){button.classList.toggle('hasUnread',count>0);button.setAttribute('aria-label',count?`${t.title} (${count})`:t.title);}}
-function notificationHistoryAdd(message,kind='toast',target){const text=String(message==null?'':message).replace(/\s+/g,' ').trim().slice(0,5000);if(!text)return;const state=notificationHistoryLoad();state.items.unshift({id:`notification-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`,message:text,...(notificationTarget(target)?{target:notificationTarget(target)}:{}),kind:kind==='center'?'center':'toast',createdAt:new Date().toISOString(),read:false});if(state.items.length>NOTIFICATION_HISTORY_LIMIT)state.items.length=NOTIFICATION_HISTORY_LIMIT;notificationHistorySave();notificationHistoryUpdateBadge();}
-function notificationHistoryDate(value,formatter){const date=new Date(value);if(Number.isNaN(date.getTime()))return'';return (formatter||new Intl.DateTimeFormat(appLang==='en'?'en-GB':'tr-TR',{dateStyle:'medium',timeStyle:'short'})).format(date);}
-function renderNotificationHistoryList(query=''){const host=document.getElementById('notificationHistoryList'),countEl=document.getElementById('notificationHistoryCount');if(!host)return;const t=notificationHistoryText(),all=notificationHistoryLoad().items,q=String(query||'').trim().toLocaleLowerCase('tr-TR'),items=q?all.filter(item=>[item.message,item.target&&notificationTarget(item.target)?notificationTargetText(item.target):''].join(' ').toLocaleLowerCase('tr-TR').includes(q)):all;if(countEl)countEl.textContent=t.count(items.length);if(!items.length){host.innerHTML=`<div class="verHistEmpty">${escapeHtml(all.length?t.noMatch:t.empty)}</div>`;return;}const formatter=new Intl.DateTimeFormat(appLang==='en'?'en-GB':'tr-TR',{dateStyle:'medium',timeStyle:'short'});host.innerHTML=items.map(item=>`<article class="notificationHistoryItem${item.read?'':' isUnread'}" data-notification-id="${escapeHtml(item.id)}"><span class="notificationHistoryMarker" aria-hidden="true"></span><div class="notificationHistoryCopy"><div class="notificationHistoryMeta"><span>${escapeHtml(item.kind==='center'?t.center:t.toast)}</span><time datetime="${escapeHtml(item.createdAt||'')}">${escapeHtml(notificationHistoryDate(item.createdAt,formatter))}</time></div><p>${escapeHtml(item.message)}</p>${notificationTarget(item.target)?`<button type="button" class="tbtn notificationHistoryTarget" data-notification-open="${escapeHtml(item.id)}" title="${escapeHtml(notificationTargetText(item.target))}">${escapeHtml(notificationTargetText(item.target))} · ${escapeHtml(appLang==='en'?'Open related record':'İlgili kayda git')}</button>`:''}</div><button type="button" class="notificationHistoryRemove" data-notification-remove="${escapeHtml(item.id)}" title="${escapeHtml(t.remove)}" aria-label="${escapeHtml(t.remove)}"><svg class="ic"><use href="#i-trash"/></svg></button></article>`).join('');}
-function notificationHistoryMarkAllRead(){const state=notificationHistoryLoad();let changed=false;state.items.forEach(item=>{if(!item.read){item.read=true;changed=true;}});if(changed)notificationHistorySave();notificationHistoryUpdateBadge();}
-function openNotificationHistory(){const t=notificationHistoryText();document.getElementById('notificationHistoryModal')?.remove();notificationHistoryMarkAllRead();const modal=document.createElement('div');modal.id='notificationHistoryModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';modal.innerHTML=`<div class="modalCard verHistCard notificationHistoryCard" role="dialog" aria-modal="true" aria-labelledby="notificationHistoryTitle"><div class="verHistTop"><div><h2 id="notificationHistoryTitle">${escapeHtml(t.title)}</h2><p class="verHistSub">${escapeHtml(t.sub)}</p></div><button type="button" class="verHistClose" data-notification-close title="${escapeHtml(t.close)}" aria-label="${escapeHtml(t.close)}"><svg class="ic"><use href="#i-x"/></svg></button></div><div class="verHistTools"><input type="search" id="notificationHistorySearch" placeholder="${escapeHtml(t.search)}" autocomplete="off"><span class="verHistCount" id="notificationHistoryCount"></span><button type="button" class="tbtn" id="notificationUpdateHistoryBtn"><svg class="ic"><use href="#i-reload"/></svg>${escapeHtml(appLang==='en'?'Update history':'Güncelleme geçmişi')}</button><button type="button" class="notificationHistoryClear" id="notificationHistoryClear"><svg class="ic"><use href="#i-trash"/></svg>${escapeHtml(t.clear)}</button></div><div class="notificationHistoryList" id="notificationHistoryList"></div><div class="verHistFoot"><button type="button" class="tbtn" data-notification-close>${escapeHtml(t.close)}</button></div></div>`;document.body.appendChild(modal);window.BLMotionPlus?.play('overlay',modal);renderNotificationHistoryList('');const close=()=>{window.BLLayerSystem?.closeDialog(modal);modal.remove();};window.BLLayerSystem?.openDialog(modal,{onClose:close});modal.addEventListener('click',event=>{if(event.target===modal){close();return;}if(event.target.closest('[data-notification-close]')){close();return;}const open=event.target.closest('[data-notification-open]');if(open){const item=notificationHistoryLoad().items.find(item=>item.id===open.dataset.notificationOpen);if(item){open.disabled=true;void openNotificationTarget(item.target).then(ok=>{if(ok)close();}).finally(()=>{open.disabled=false;});}return;}const remove=event.target.closest('[data-notification-remove]');if(remove){const state=notificationHistoryLoad();state.items=state.items.filter(item=>item.id!==remove.dataset.notificationRemove);notificationHistorySave();renderNotificationHistoryList(modal.querySelector('#notificationHistorySearch')?.value||'');notificationHistoryUpdateBadge();}});// v7.26 — "Güncelleme geçmişi" artık Kaynak Veri şeridinde değil, bildirim
-// penceresinin içinde: iki ayrı yerde iki ayrı geçmiş aramak yerine tek yer.
-modal.querySelector('#notificationUpdateHistoryBtn')?.addEventListener('click',()=>{close();openSourceRefreshHistory();});
-modal.querySelector('#notificationHistorySearch').addEventListener('input',event=>renderNotificationHistoryList(event.target.value));modal.querySelector('#notificationHistoryClear').addEventListener('click',()=>{if(!notificationHistoryLoad().items.length||!confirm(t.confirm))return;notificationHistoryLoad().items=[];notificationHistorySave();renderNotificationHistoryList('');notificationHistoryUpdateBadge();});setTimeout(()=>modal.querySelector('#notificationHistorySearch')?.focus(),0);}
+const notificationFileOpeners=new Map();
+function notificationHistoryAdd(message,kind='toast',target,event){
+  const text=String(message??'').replace(/\s+/g,' ').trim().slice(0,5000);
+  if(!text)return null;
+  const history=notificationHistoryLoad(),destination=notificationTarget(target);
+  const item={id:`notification-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`,
+    message:text,kind,createdAt:new Date().toISOString(),read:false};
+  if(destination)item.target=destination;
+  if(event)item.event=event;
+  history.items.unshift(item);
+  history.items.splice(NOTIFICATION_HISTORY_LIMIT).forEach(removed=>notificationFileOpeners.delete(removed.id));
+  notificationHistorySave();
+  return item;
+}
+function notificationRefreshMessage(event){
+  const count=Number(event.orders)||0,en=appLang==='en',number=count.toLocaleString(en?'en-GB':'tr-TR');
+  return `${fmtDurationSn(event.elapsedMs)} · ${en?`${number} ${count===1?'order':'orders'} affected`:`${number} sipariş etkilendi`}`;
+}
+function notificationWarningsMessage(count){
+  const en=appLang==='en';
+  return en?`${count} data ${count===1?'warning':'warnings'}`:`${count} veri uyarısı`;
+}
+function updateWarningHistory(changed,hadSnapshot){
+  const history=notificationHistoryLoad(),count=appWarnings.length;
+  const existing=history.items.find(item=>item.event?.type==='warnings');
+  if(!count){
+    if(existing){history.items.splice(history.items.indexOf(existing),1);notificationHistorySave();}
+    return;
+  }
+  if(!existing&&!changed)return;
+  if(existing&&existing.event.count===count&&(!hadSnapshot||!changed))return;
+  const message=notificationWarningsMessage(count),event={type:'warnings',count};
+  if(!existing){notificationHistoryAdd(message,'toast',null,event);return;}
+  Object.assign(existing,{message,event,createdAt:new Date().toISOString(),read:false});
+  notificationHistorySave();
+}
+function notificationSyncMessage(event){
+  const en=appLang==='en';
+  if(event.resolved)return en?'OneDrive sync delay resolved':'OneDrive eşitleme gecikmesi çözüldü';
+  if(event.outbound&&event.inbound)return en?'OneDrive sync is delayed in both directions':'OneDrive eşitlemesi iki yönde gecikiyor';
+  return event.outbound?(en?'OneDrive upload is delayed':'OneDrive yüklemesi gecikiyor')
+    :(en?'OneDrive download is delayed':'OneDrive indirmesi gecikiyor');
+}
+function isLegacySyncNotice(message){
+  return /^(?:Your changes have not reached other devices|Changes from other devices have not arrived|Değişiklikleriniz bir süredir diğer cihazlara ulaşmadı|Diğer cihazların değişiklikleri gelmedi)/u.test(message);
+}
+function notificationHistoryEntry(item,t){
+  const event=item.event, type=event?.type;
+  if(type==='refresh')return {message:notificationRefreshMessage(event),label:t.details,open:()=>openNotificationRefreshDetails(event)};
+  if(type==='warnings')return {message:notificationWarningsMessage(event.count),label:t.details,priority:true,open:showWarnDetails};
+  if(type==='sync'||isLegacySyncNotice(item.message)){
+    return {message:type==='sync'?notificationSyncMessage(event):item.message,label:t.sync,priority:!event?.resolved,open:openSyncStatusModal};
+  }
+  const target=notificationTarget(item.target);
+  if(target)return {message:item.message,label:t.related,context:notificationTargetText(target),open:()=>openNotificationTarget(target),keepOpen:true};
+  const openFile=notificationFileOpeners.get(item.id);
+  return {message:item.message,label:openFile?t.openFile:'',open:openFile,keepOpen:true};
+}
+function notificationHistoryDate(value,formatter){const date=new Date(value);return Number.isNaN(date.getTime())?'':formatter.format(date);}
+function renderNotificationHistoryList(query=''){
+  const host=document.getElementById('notificationHistoryList'),countEl=document.getElementById('notificationHistoryCount');
+  if(!host)return;
+  const t=notificationHistoryText(),locale=appLang==='en'?'en-GB':'tr-TR';
+  const all=notificationHistoryVisibleItems().map(item=>({item,...notificationHistoryEntry(item,t)}));
+  all.sort((a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority)));
+  const q=String(query||'').trim().toLocaleLowerCase(locale);
+  const items=q?all.filter(entry=>[entry.message,entry.context].join(' ').toLocaleLowerCase(locale).includes(q)):all;
+  if(countEl)countEl.textContent=t.count(items.length);
+  if(!items.length){host.innerHTML=`<div class="verHistEmpty">${escapeHtml(all.length?t.noMatch:t.empty)}</div>`;return;}
+  const formatter=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'});
+  host.innerHTML=items.map(({item,message,label,context,open,priority})=>{
+    const copy=`${escapeHtml(message)}${context?`<small>${escapeHtml(context)}</small>`:''}`;
+    return `<article class="notificationHistoryItem${item.read===true?'':' isUnread'}${priority?' isPriority':''}" data-notification-id="${escapeHtml(item.id)}">
+      <span class="notificationHistoryMarker" aria-hidden="true"></span>
+      <div class="notificationHistoryCopy">${open?`<button type="button" class="notificationHistoryAction" data-notification-open="${escapeHtml(item.id)}" aria-label="${escapeHtml(`${message} · ${label}`)}" title="${escapeHtml(label)}">${copy}<svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>`:`<p>${copy}</p>`}</div>
+      <time datetime="${escapeHtml(item.createdAt||'')}">${escapeHtml(notificationHistoryDate(item.createdAt,formatter))}</time>
+      <button type="button" class="notificationHistoryRemove" data-notification-remove="${escapeHtml(item.id)}" title="${escapeHtml(t.remove)}" aria-label="${escapeHtml(t.remove)}"><svg class="ic"><use href="#i-trash"/></svg></button>
+    </article>`;
+  }).join('');
+}
+async function openNotificationRefreshDetails(event){
+  if(event.historyId&&await openSourceRefreshHistory(event.historyId))return;
+  const en=appLang==='en',modal=document.createElement('div');
+  modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
+  const note=!event.hasChanges&&event.orders===0?(en?'No order changes were found in this refresh.':'Bu yenilemede sipariş değişikliği bulunmadı.')
+    :(en?'Detailed changes for this refresh are unavailable.':'Bu yenilemenin değişiklik detayları artık görüntülenemiyor.');
+  modal.innerHTML=`<div class="modalCard warningListCard" role="dialog" aria-modal="true" aria-labelledby="notificationRefreshTitle">
+    <div class="modalTitle warningListTitle" id="notificationRefreshTitle">${en?'Refresh details':'Yenileme detayları'}
+      <button type="button" class="warnClose" aria-label="${en?'Close':'Kapat'}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <p class="notificationRefreshDetail">${escapeHtml(note)}</p></div>`;
+  document.body.appendChild(modal);
+  const close=()=>{window.BLLayerSystem?.closeDialog(modal);modal.remove();};
+  window.BLLayerSystem?.openDialog(modal,{onClose:close});
+  window.BLMotionPlus?.play('overlay',modal);
+  modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.warnClose'))close();});
+}
+function notificationHistoryMarkAllRead(){
+  const unread=notificationHistoryVisibleItems().filter(item=>item.read!==true);
+  unread.forEach(item=>{item.read=true;});
+  if(unread.length)notificationHistorySave();
+}
+function openNotificationHistory(){
+  const t=notificationHistoryText();
+  document.getElementById('notificationHistoryModal')?.remove();
+  notificationHistoryMarkAllRead();
+  const modal=document.createElement('div');
+  modal.id='notificationHistoryModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
+  modal.innerHTML=`<div class="modalCard verHistCard notificationHistoryCard" role="dialog" aria-modal="true" aria-labelledby="notificationHistoryTitle">
+    <div class="verHistTop"><h2 id="notificationHistoryTitle">${escapeHtml(t.title)}</h2>
+      <button type="button" class="verHistClose" data-notification-close aria-label="${escapeHtml(t.close)}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="verHistTools"><input type="search" id="notificationHistorySearch" aria-label="${escapeHtml(t.search)}" placeholder="${escapeHtml(t.search)}" autocomplete="off">
+      <span class="verHistCount" id="notificationHistoryCount"></span>
+      <button type="button" class="tbtn" id="notificationUpdateHistoryBtn"><svg class="ic"><use href="#i-reload"/></svg>${appLang==='en'?'Refresh history':'Yenileme geçmişi'}</button>
+      <button type="button" class="notificationHistoryClear" id="notificationHistoryClear"><svg class="ic"><use href="#i-trash"/></svg>${escapeHtml(t.clear)}</button></div>
+    <div class="notificationHistoryList" id="notificationHistoryList"></div>
+    <div class="verHistFoot"><button type="button" class="tbtn" data-notification-close>${escapeHtml(t.close)}</button></div></div>`;
+  document.body.appendChild(modal);
+  window.BLMotionPlus?.play('overlay',modal);
+  renderNotificationHistoryList();
+  const close=()=>{window.BLLayerSystem?.closeDialog(modal);modal.remove();};
+  window.BLLayerSystem?.openDialog(modal,{onClose:close});
+  modal.addEventListener('click',async event=>{
+    if(event.target===modal||event.target.closest('[data-notification-close]')){close();return;}
+    const open=event.target.closest('[data-notification-open]');
+    if(open){
+      const item=notificationHistoryLoad().items.find(item=>item.id===open.dataset.notificationOpen);
+      if(!item)return;
+      const entry=notificationHistoryEntry(item,t);
+      if(!entry.open)return;
+      open.disabled=true;
+      if(!entry.keepOpen)close();
+      try{
+        const ok=await entry.open();
+        if(ok===true&&item.target)close();
+      }catch(error){showToast(error.message||String(error),{kind:'error',history:false});}
+      finally{open.disabled=false;}
+      return;
+    }
+    const remove=event.target.closest('[data-notification-remove]');
+    if(remove){
+      const history=notificationHistoryLoad();
+      history.items=history.items.filter(item=>item.id!==remove.dataset.notificationRemove);
+      notificationFileOpeners.delete(remove.dataset.notificationRemove);
+      notificationHistorySave();
+      modal.querySelector('#notificationHistorySearch')?.focus();
+    }
+  });
+  modal.querySelector('#notificationUpdateHistoryBtn')?.addEventListener('click',()=>{close();openSourceRefreshHistory();});
+  const search=modal.querySelector('#notificationHistorySearch');
+  search.addEventListener('input',event=>renderNotificationHistoryList(event.target.value));
+  modal.querySelector('#notificationHistoryClear').addEventListener('click',()=>{
+    if(!notificationHistoryLoad().items.length||!confirm(t.confirm))return;
+    notificationHistoryLoad().items.forEach(item=>notificationFileOpeners.delete(item.id));
+    notificationHistoryLoad().items=[];
+    search.value='';
+    notificationHistorySave();
+    search.focus();
+  });
+  setTimeout(()=>search.focus(),0);
+}
 notificationHistoryUpdateBadge();
 
 // Ekranin ORTASINDA gosterilen kisa bildirim. Alt kenardaki toast, yenileme sonucu gibi
@@ -17940,7 +18144,7 @@ notificationHistoryUpdateBadge();
 // kendiliginden kapanir ve tiklama/Esc ile de kapatilabilir.
 function showCenterNotice(msg, opts){
   const o=notificationOptions(opts);
-  notificationHistoryAdd(msg,'center',o.target);
+  if(o.history!==false)notificationHistoryAdd(msg,'center',o.target);
   const notify=window.BLUI?.notify;
   if(typeof notify==='function'){
     // Bir modal/overlay açıkken merkez bildirim onun üzerine/içine düşüyordu;
@@ -17975,7 +18179,7 @@ function showCenterNotice(msg, opts){
 }
 function showToast(msg,opts){
   const o=notificationOptions(opts);
-  notificationHistoryAdd(msg,'toast',o.target);
+  if(o.history!==false&&(o.history===true||o.target||o.kind==='warning'||o.kind==='error'))notificationHistoryAdd(msg,'toast',o.target);
   const notify=window.BLUI?.notify;
   if(typeof notify==='function')return notify(msg,{...o,placement:'edge',kind:o.kind||'info',language:appLang});
   let el = document.getElementById('_toast');
@@ -17994,7 +18198,12 @@ function notifyFileReady({filename, path, mode='created', onOpen, onReveal}={}){
   const en=appLang==='en';
   const label=mode==='downloaded'?(en?'File downloaded':'Dosya indirildi'):(en?'File created':'Dosya oluşturuldu');
   const text=String(filename||'');
-  notificationHistoryAdd(`${label}: ${text}`,'toast');
+  const item=notificationHistoryAdd(`${label}: ${text}`,'toast');
+  if(item&&typeof onOpen==='function'){
+    notificationFileOpeners.set(item.id,onOpen);
+    const search=document.getElementById('notificationHistorySearch');
+    if(search)renderNotificationHistoryList(search.value);
+  }
   const notify=window.BLUI?.notify;
   if(typeof notify!=='function'){showToast(`${label}: ${text}`);return()=>{};}
   const actions=[];
@@ -18170,7 +18379,17 @@ async function applyCpGridPaste(plan,range){
         }catch(error){capture?.reject(error);throw error;}finally{cpBulkInFlight=false;}
       }
     });
-    return {ok:receipt?.status==='accepted',changed:receipt?.outcomes.filter(item=>item.status==='accepted').length||0,receipt};
+    const changed=receipt?.outcomes.filter(item=>item.status==='accepted').length||0;
+    if(receipt){
+      const skipped=(Number(plan.readonly)||0)+(Number(plan.invalid)||0)+(Number(plan.skipped)||0);
+      const unconfirmed=receipt.outcomes.length-changed;
+      if(skipped||unconfirmed){
+        const en=appLang==='en';
+        showToast(en?`Paste · ${changed} saved · ${skipped} skipped · ${unconfirmed} not confirmed. See bulk operation receipts for details.`
+          :`Yapıştırma · ${changed} kaydedildi · ${skipped} atlandı · ${unconfirmed} doğrulanamadı. Detaylar toplu işlem kayıtlarında.`,{kind:'warning'});
+      }
+    }
+    return {ok:receipt?.status==='accepted',changed,receipt};
   }
   return applyCpGridPasteConfirmed(plan,range);
 }
@@ -18273,7 +18492,7 @@ function registerManagedGridClipboard(tableId,tableKey){
       const ok=await copyRichToClipboard(html,plain);
       window.BLGridClipboard.diagnostics.record({module:tableKey,operation:'copy',selection:window.BLGridClipboard.selectionSize(range),includeHeaders:payload.includeHeaders,transport:'rich',ok});
       window.BLTableToolbarActionCleanup?.finish?.('navCopy',ok);
-      if(!ok)showToast(appLang==='en'?'Copy failed.':'Kopyalama başarısız.',{kind:'error'});
+      if(!ok)showToast(appLang==='en'?'Copy failed.':'Kopyalama başarısız.',{kind:'error',history:false});
       else{const size=window.BLGridClipboard.selectionSize(range);showToast(appLang==='en'?`${size.label} cells copied${payload.includeHeaders?' with headers':''}.`:`${size.label} hücre${payload.includeHeaders?' başlıklarıyla':''} kopyalandı.`);}
       return ok;
     },
@@ -18743,9 +18962,7 @@ function setReadOnlyMode(on, targets){
       else section.removeAttribute('data-bl-frozen');
     });
     document.body.removeAttribute('data-readonly-label');
-    if(next) showToast(appLang==='en'
-      ? `Refreshing ${areas.map(areaLabel).join(', ')} — editing is paused there so no entry is lost. Other screens stay editable.`
-      : `${areas.map(areaLabel).join(', ')} yenileniyor — hiçbir giriş kaybolmasın diye YALNIZ bu alanlarda düzenleme duraklatıldı. Diğer ekranlar açık.`);
+
   }catch(_){ }
   try{ document.body.setAttribute('aria-busy', next ? 'true' : 'false'); }catch(_){ }
 }
@@ -18874,7 +19091,7 @@ async function loadFromServer(force, targets){
     try{await syncLinkedRefreshMembers();}
     catch(error){
       const message=(appLang==='en'?'Refresh could not start: ':'Yenileme başlatılamadı: ')+(error.message||String(error));
-      setServerStatus(message);updSourceHint(message);showToast(message);
+      setServerStatus(message);updSourceHint(message);showToast(message,{kind:'error'});
       return false;
     }
   }
@@ -18993,6 +19210,8 @@ async function waitForRefreshJob(expectedJob=null){
   // kontrolüne AÇIKÇA tıkladığında açılır — bkz. isRefreshRunning() ⇒
   // openRefreshStagesModal() çağıran tıklama işleyicileri.
   if(userVisibleRefresh){ setRefreshFailureState(false); }
+  const refreshStartedAt=Date.now();
+  let completedJob=null;
   try{
     const res = await fetch(force ? '/api/refresh' : ((initialScreenLoad||leanReload)?'/api/data?mode=initial':'/api/data'), {
       method: force ? 'POST' : 'GET',
@@ -19021,7 +19240,7 @@ async function waitForRefreshJob(expectedJob=null){
       const startedJob=data.job||null;window.BL_REFRESH_JOB_STATE=startedJob;
       if(refreshTimerKey&&sourceRefreshTimers[refreshTimerKey]){sourceRefreshTimers[refreshTimerKey].eta=startedJob&&startedJob.eta||null;updateSourceRefreshTimerDisplays();}
       if(topBtn&&startedJob&&startedJob.eta&&startedJob.eta.available)topBtn.title=(appLang==='en'?'Refresh in progress · Estimated ':'Yenileme sürüyor · Tahmini ')+refreshEtaRangeText(startedJob.eta);
-      const completedJob=await waitForRefreshJob(startedJob);
+      completedJob=await waitForRefreshJob(startedJob);
       // Aynı URL'nin eski yanıtını tarayıcıdan alma ihtimalini tamamen kapat. Refresh
       // tamamlandıktan SONRA bellekteki yeni snapshot tek seferde geri okunur.
       // Refresh sonrasında yalnız hafif Overview bootstrap'ını al. CP/Orders/
@@ -19182,27 +19401,12 @@ async function waitForRefreshJob(expectedJob=null){
         warnDetails.push(...data.fabricHeaderInfo.warningDetails);
       }
       setWarnings(warnList,warnDetails);
-      if(warnList.length) showToast(appLang==='en'?`${warnList.length} warnings — click the warning counter in the status bar for details.`:`${warnList.length} uyarı var — detay için durum satırındaki uyarı sayacına tıklayın.`);
     }
     // Sunucu hedefleri filtre bağının GERÇEK üyeleriyle genişletir; istemcinin
     // tahmini eskiyse (grup yeni düzenlendiyse) sunucunun listesi esas alınır.
     const serverRefreshTargets=userVisibleRefresh&&data.lastRefreshResult&&Array.isArray(data.lastRefreshResult.targets)?data.lastRefreshResult.targets:null;
     if(Array.isArray(targets)&&targets.length&&serverRefreshTargets)targets=[...new Set([...targets,...serverRefreshTargets.filter(target=>ALL_REFRESH_TARGETS.includes(target))])];
     if(userVisibleRefresh){ setRefreshFailureState(false); markSourceRefreshed(targets); }
-    // Yenileme süresinin nerede geçtiğini göster: sunucu sorgusu / veri yazımı /
-    // ayrıştırma. Yavaşlık şikayetinde tahmin yürütmek yerine ölçüme bakılır.
-    if(userVisibleRefresh){
-      const conns=(data.modelRefresh&&Array.isArray(data.modelRefresh.connections)?data.modelRefresh.connections:null)
-        ||window.BL_LAST_REFRESH_CONNECTIONS||[];
-      const parts=conns.filter(c=>c&&c.timings).map(c=>{
-        /* v7.33 — "5.2s" İngilizce ondalık nokta ile yazıyordu; Türkçe arayüzde
-           diğer sayaçlarla aynı biçim kullanılır. */
-        const t=c.timings, sec=ms=>fmtDurationSn(ms);
-        const label=c.name||c.catalog||c.role||'';
-        return `${label}: ${sec(t.totalMs)} (${appLang==='en'?'connection':'bağlantı'} ${sec(t.connectionOpenMs)} · ${appLang==='en'?'server':'sunucu'} ${sec(t.executeMs)} · ${appLang==='en'?'write':'yazma'} ${sec(t.writeMs)} · ${appLang==='en'?'parse':'ayrıştırma'} ${sec(t.parseMs)}) — ${Number(c.rowCount)||0} ${appLang==='en'?'rows':'satır'}`;
-      });
-      if(parts.length) showToast(parts.join('   |   '));
-    }
     state.overviewDeferred=Boolean(data.overviewDeferred);
     if(initialScreenLoad)startupOverviewPending=state.overviewDeferred&&window.BLBootGuard?.autoContinue===true;
     if(!state.overviewDeferred)startupOverviewPending=false;
@@ -19329,6 +19533,14 @@ async function waitForRefreshJob(expectedJob=null){
           ?(appLang==='en'?`Refresh completed: ${_overviewRefreshResult.totalChanges.toLocaleString('en-GB')} source-data changes found.`:`Yenileme tamamlandı: ${_overviewRefreshResult.totalChanges.toLocaleString('tr-TR')} kaynak veri değişikliği bulundu.`)
           :(appLang==='en'?'Refresh completed. No changes were found in ASAS or ANTREPO data.':'Yenileme tamamlandı. ASAS veya ANTREPO verisinde değişiklik bulunmadı.'));
       updSourceHint(resultMessage);
+      const event={type:'refresh',elapsedMs:completedJob?.elapsedMs??(Date.now()-refreshStartedAt),
+        orders:Number(summary?.affectedOrderCount)||0,hasChanges:Boolean(summary?.hasChanges),
+        historyId:summary?.historyItemId||persisted?.historyItemId||null};
+      const message=notificationRefreshMessage(event);
+      notificationHistoryAdd(message,'toast',null,event);
+      showToast(message,{kind:'success',
+        actions:[{id:'details',label:notificationHistoryText().details,primary:true}],
+        onAction:(_,context)=>{context.close();return openNotificationRefreshDetails(event);}});
       if(antrepoFallback)showAntrepoFallbackWarning(antrepoFallback);
       // Otomatik yenileme sayacı baştan başlasın (v6.03).
       try{ window.dispatchEvent(new Event('bl-refresh-finished')); }catch(_){}
@@ -19360,7 +19572,7 @@ async function waitForRefreshJob(expectedJob=null){
       setRefreshFailureState(true);
       _overviewRefreshResult=normalizeOverviewRefreshResult({status:'error',at:new Date().toISOString(),message:diagnosisSummary});
       showSourceRefreshFailureModal(err.message,err.repairAction||null,err.diagnosis||null);
-      showToast((appLang==='en'?'Refresh failed: ':'Yenileme başarısız: ')+diagnosisSummary);
+      showToast((appLang==='en'?'Refresh failed: ':'Yenileme başarısız: ')+diagnosisSummary,{kind:'error'});
     }
     console.warn('Sunucu veri hatası:', err);
     return false;
@@ -20476,18 +20688,33 @@ function renderSyncStatusBadge(s){
   button?.setAttribute('aria-label',view.label);
   noticeSyncTransportAlert(s);
 }
-/* Aynı takılma için tek bildirim: anahtar değişmedikçe tekrar gösterilmez. */
-let syncTransportNoticeKey='';
 function noticeSyncTransportAlert(s){
   const transport=s&&s.transport;
-  if(!transport||!transport.alert){if(transport)syncTransportNoticeKey='';return;}
-  if(!transport.key||transport.key===syncTransportNoticeKey)return;
-  syncTransportNoticeKey=transport.key;
-  const en=appLang==='en',out=transport.outbound&&transport.outbound.status==='stalled';
-  showToast(out
-    ?(en?'Your changes have not reached other devices for a while. OneDrive upload may be stuck — open Sync Status for safe fixes.':'Değişiklikleriniz bir süredir diğer cihazlara ulaşmadı. OneDrive yüklemesi takılmış olabilir; güvenli çözümler için Sync durumunu açın.')
-    :(en?'Changes from other devices have not arrived. OneDrive download may be stuck — open Sync Status for safe fixes.':'Diğer cihazların değişiklikleri gelmedi. OneDrive indirmesi takılmış olabilir; güvenli çözümler için Sync durumunu açın.'),
-    {kind:'warning'});
+  if(!transport||!s.deviceId)return;
+  const history=notificationHistoryLoad(),deviceId=s.deviceId;
+  const existing=history.items.find(item=>item.event?.type==='sync'&&item.event.deviceId===deviceId&&!item.event.resolved);
+  const outbound=transport.outbound?.status==='stalled',inbound=transport.inbound?.status==='stalled';
+  if(!transport.alert){
+    if(!existing)return;
+    const event=existing.event;
+    if(event.outbound&&transport.outbound?.status!=='ok'||event.inbound&&transport.inbound?.status!=='ok')return;
+    event.resolved=true;
+    existing.message=notificationSyncMessage(event);
+    existing.createdAt=new Date().toISOString();
+    notificationHistorySave();
+    return;
+  }
+  if(!transport.key||existing?.event.key===transport.key)return;
+  const event={type:'sync',deviceId,outbound,inbound,key:transport.key},message=notificationSyncMessage(event);
+  if(existing){
+    Object.assign(existing,{message,event,createdAt:new Date().toISOString(),read:false});
+    notificationHistorySave();
+    return;
+  }
+  notificationHistoryAdd(message,'toast',null,event);
+  showToast(message,{kind:'warning',history:false,
+    actions:[{id:'sync',label:notificationHistoryText().sync,primary:true}],
+    onAction:(_,context)=>{context.close();return openSyncStatusModal();}});
 }
 let syncStatusModalRenderer=null, syncStatusPollTimer=0;
 function syncStatusRelativeTime(value){

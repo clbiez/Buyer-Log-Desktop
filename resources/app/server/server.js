@@ -8471,14 +8471,22 @@ async function computeRefreshSummary(oldOrders, oldAntrepoMap, newOrders, newAnt
     }
   }
 
-  const asasChangeCount = details.filter(d => d.source === 'ASAS').length;
-  const antrepoChangeCount = details.filter(d => d.source === 'Antrepo').length;
+  let asasChangeCount = 0;
+  const affectedOrders = new Set(), normalizedCodes = new Map();
+  for (const detail of details) {
+    if (detail.source === 'ASAS') asasChangeCount++;
+    const raw = detail.ocode;
+    if (!normalizedCodes.has(raw)) normalizedCodes.set(raw, parseLib.orderCodeKey(raw));
+    const code = normalizedCodes.get(raw);
+    if (code) affectedOrders.add(code);
+  }
+  const antrepoChangeCount = details.length - asasChangeCount;
   return {
     oldOrderCount: oldMap.size,
     newOrderCount: newMap.size,
     newlyAppeared, disappeared, statusChanged, qtyChangedOrders, kalanDelta,
     asasChangedOrders: asasChangedKeys.size, antrepoChangedOrders: antrepoChangedKeys.size,
-    asasChangeCount, antrepoChangeCount,
+    asasChangeCount, antrepoChangeCount, affectedOrderCount: affectedOrders.size,
     hasChanges: details.length > 0,
     details,
   };

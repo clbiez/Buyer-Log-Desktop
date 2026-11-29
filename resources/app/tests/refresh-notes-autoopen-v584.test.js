@@ -79,10 +79,13 @@ test('v5.84 açık bir pencere varken araya girilmez', async () => {
   assert.deepEqual(calls, []);
 });
 
-test('v5.84 tercih varsayılan olarak AÇIK ve kalıcı', () => {
-  const body = bodyOf('refreshHistoryAutoOpen');
-  // Kayıt yoksa (getItem null) açık kabul edilmeli.
-  assert.match(body, /!=='0'/);
+test('refresh history auto-open is opt-in and the explicit preference is retained', () => {
+  function enabled(value) {
+    return new Function('BLStorage', 'REFRESH_AUTO_OPEN_KEY', bodyOf('refreshHistoryAutoOpen'))({ getItem: () => value }, 'preference');
+  }
+  assert.equal(enabled(null), false);
+  assert.equal(enabled('0'), false);
+  assert.equal(enabled('1'), true);
   assert.match(APP, /const REFRESH_AUTO_OPEN_KEY='bl\.refreshHistory\.autoOpen\.v1'/);
   assert.match(bodyOf('setRefreshHistoryAutoOpen'), /BLStorage\.setItem\(REFRESH_AUTO_OPEN_KEY,on\?'1':'0'\)/);
 });

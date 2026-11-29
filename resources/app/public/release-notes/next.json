@@ -12,6 +12,51 @@
   },
   "changes": [
     {
+      "id": "notification-history-important-events",
+      "type": "improvement",
+      "module": {"tr": "Bildirim Geçmişi", "en": "Notification History"},
+      "title": {"tr": "Bildirim geçmişinde önemli sonuçlar öne çıkıyor", "en": "Notification history highlights important outcomes"},
+      "body": {
+        "tr": "Kopyalama, seçim, dondurma, başarılı yapıştırma ve yenilemenin başlangıcı geçmişe kaydedilmiyor. Dosya kayıtlarının yanında kaydetme hataları, kısmen uygulanan yapıştırmalar ve eşitleme sorunları yer alıyor. Devam eden OneDrive gecikmesi tek satırda güncelleniyor. Bu satır Sync durumunu açıyor ve aktarım doğrulandığında çözüldü olarak işaretleniyor.",
+        "en": "Copying, selecting, freezing, successful pastes and refresh starts stay out of history. File notifications, save failures, partially applied pastes and sync issues are recorded. An ongoing OneDrive delay updates a single row that opens Sync Status and is marked resolved when delivery is confirmed."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "notification-history-summary.png",
+        "alt": {"tr": "Öncelikli uyarılar, yenileme özeti ve oluşturulan dosya kaydı", "en": "Priority warnings, refresh summary and created file entry"},
+        "caption": {"tr": "Buyer Log bildirim geçmişi demo verileriyle dört önemli kaydı gösteriyor.", "en": "Buyer Log notification history shows four important records with demo data."}
+      }
+    },
+    {
+      "id": "notification-refresh-change-details",
+      "type": "improvement",
+      "module": {"tr": "Yenileme", "en": "Refresh"},
+      "title": {"tr": "Yenileme süresi ve etkilenen siparişler tek satırda", "en": "Refresh duration and affected orders on one line"},
+      "body": {
+        "tr": "Yenileme tamamlandığında toplam süre ve değişiklikten etkilenen benzersiz sipariş sayısı görünür. Bildirim açıldığında ilgili yenilemenin değişen alanları ve önceki ve yeni değerleri görünür.",
+        "en": "A completed refresh shows its total duration and the number of distinct orders affected by changes. Opening the notification shows the fields that changed in that refresh alongside their previous and new values."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "notification-refresh-details.png",
+        "alt": {"tr": "Seçili yenilemede değişen miktarlar ve önceki değerler", "en": "Changed quantities and their previous values in the selected refresh"},
+        "caption": {"tr": "Demo yenileme bildiriminden açılan ASAS ve Antrepo değişiklik tablosu.", "en": "ASAS and bonded warehouse changes opened from the demo refresh notification."}
+      }
+    },
+    {
+      "id": "notification-open-data-warnings",
+      "type": "fix",
+      "module": {"tr": "Bildirim Geçmişi", "en": "Notification History"},
+      "title": {"tr": "Veri uyarılarının nedenleri bildirimden açılıyor", "en": "Data warning reasons open directly from history"},
+      "body": {
+        "tr": "Eşleştirme istatistikleri ve tekrarlar uyarı sayısına eklenmiyor. Etkin veri uyarıları tek bildirimde toplanıyor. Satıra tıklayarak uyarı nedenlerini ve varsa etkilenen satırları inceleyebilirsiniz.",
+        "en": "Matching statistics and duplicates are excluded from the warning count. Active data warnings share one notification. Open it to see each reason and any available affected rows."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "notification-warning-details.png",
+        "alt": {"tr": "Uyarı nedeni ve etkilenen satırları açan düğme", "en": "Warning reason and button to open the affected rows"},
+        "caption": {"tr": "Bildirimden doğrudan açılan demo IAS veri uyarısı.", "en": "Demo IAS data warning opened directly from the notification."}
+      }
+    },
+    {
       "id": "pricing-desk-remove-drop",
       "type": "improvement",
       "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
