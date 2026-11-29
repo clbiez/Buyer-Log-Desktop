@@ -90,11 +90,43 @@ test('classification writes country and areas onto cards, reusing headings and s
   assert.equal(again.summary.updated.length, 0);
   assert.equal(store.loadStore()._revision, revision);
 
-  // Siparişte kumaş kategorisi yoksa mevcut alan silinmez (bilinmiyor ≠ yok).
+  // Kullanıcı kararı: değer yalnız database'den gelir. Siparişte kumaş
+  // kategorisi yoksa alan boşalır; kullanılmayan başlık kalmaz.
   store.classifyRecords([{ id: b.id, countryName: 'India', areaNames: [] }], actor);
-  const afterEmpty = store.loadStore().records.find(item => item.id === b.id);
-  assert.equal(heading(store.loadStore().countries, afterEmpty.countryId), 'India');
-  assert.equal(afterEmpty.typeIds.length, 2);
+  const afterEmpty = store.loadStore();
+  const emptied = afterEmpty.records.find(item => item.id === b.id);
+  assert.equal(heading(afterEmpty.countries, emptied.countryId), 'India');
+  assert.deepEqual(emptied.typeIds, []);
+  assert.equal(emptied.typeId, '');
+  assert.ok(!afterEmpty.countries.some(item => item.name === 'Bangladesh'), 'kullanılmayan ülke başlığı silinir');
+  assert.ok(!afterEmpty.types.some(item => item.name === 'Denim'), 'kullanılmayan alan başlığı silinir');
+}));
+
+test('Refresh wipes every manual country / area, keeps values another user derived from the database', () => withStore(store => {
+  const actor = { id: 'u1', name: 'User' };
+  const seen = store.createRecord({ manufacturer: 'SEEN', email: 's@s.co' }, actor).record;
+  const derivedElsewhere = store.createRecord({ manufacturer: 'OTHER SCOPE', email: 'o@o.co' }, actor).record;
+  store.classifyRecords([{ id: derivedElsewhere.id, countryName: 'Egypt', areaNames: ['Örme'] }], actor);
+  // Eski sürümden kalan elle girilmiş değerler (manuel başlık + manuel seçim).
+  const legacy = store.loadStore();
+  const manualCountry = { id: 'h-manual', name: 'Hindistan', order: legacy.countries.length };
+  const manualType = { id: 'h-manual-type', name: 'Triko', order: legacy.types.length };
+  store.saveStore({ ...legacy, countries: [...legacy.countries, manualCountry], types: [...legacy.types, manualType], records: [...legacy.records, store.normalizeRecord({ id: 'em-manual', manufacturer: 'MANUAL ONLY', countryId: manualCountry.id, typeId: manualType.id })] }, legacy._revision);
+  store.saveStore(current => ({ ...current, records: current.records.map(item => (item.id === seen.id ? { ...item, countryId: manualCountry.id, typeId: manualType.id } : item)) }), null);
+
+  const result = store.classifyRecords([{ id: seen.id, countryName: 'India', areaNames: ['Denim'] }], actor);
+  const loaded = store.loadStore();
+  const heading = (list, id) => (list.find(item => item.id === id) || {}).name;
+  const byId = id => loaded.records.find(item => item.id === id);
+  assert.equal(heading(loaded.countries, byId(seen.id).countryId), 'India');
+  assert.deepEqual(byId(seen.id).typeIds.map(id => heading(loaded.types, id)), ['Denim']);
+  assert.equal(byId('em-manual').countryId, '', 'siparişte görünmeyen kartın elle girilmiş ülkesi silinir');
+  assert.deepEqual(byId('em-manual').typeIds, []);
+  assert.equal(byId('em-manual').classifiedAt, '');
+  assert.equal(heading(loaded.countries, byId(derivedElsewhere.id).countryId), 'Egypt', 'başka kullanıcının database sonucu korunur');
+  assert.ok(!loaded.countries.some(item => item.name === 'Hindistan'));
+  assert.ok(!loaded.types.some(item => item.name === 'Triko'));
+  assert.deepEqual(result.summary.cleared, ['MANUAL ONLY']);
 }));
 
 test('cards created from ASAS start with derived areas, and a heading used as a secondary area cannot be deleted', () => withStore(store => {
@@ -108,14 +140,14 @@ test('cards created from ASAS start with derived areas, and a heading used as a 
   assert.throws(() => store.replaceHeadings('type', withoutWoven, loaded._revision), /kayıt var/);
 }));
 
-test('a manual area change on an unclassified card replaces the area list', () => withStore(store => {
+test('country and area cannot be entered by hand when creating or editing a card', () => withStore(store => {
   const actor = { id: 'u1', name: 'User' };
-  const record = store.createRecord({ manufacturer: 'E', email: 'e@e.co' }, actor).record;
   const types = store.loadStore().types;
+  const record = store.createRecord({ manufacturer: 'E', email: 'e@e.co', countryId: 'h-x', typeId: types[1].id, typeIds: [types[1].id], classifiedAt: '2026-01-01' }, actor).record;
+  assert.equal(record.countryId, ''); assert.deepEqual(record.typeIds, []); assert.equal(record.classifiedAt, '');
   store.acquireLock(record.id, actor);
-  const saved = store.updateRecord(record.id, { typeId: types[1].id }, actor, store.loadStore()._revision).record;
-  assert.deepEqual(saved.typeIds, [types[1].id]);
-  assert.equal(saved.typeId, types[1].id);
+  const saved = store.updateRecord(record.id, { typeId: types[1].id, countryId: 'h-x', note: 'n' }, actor, store.loadStore()._revision).record;
+  assert.deepEqual(saved.typeIds, []); assert.equal(saved.countryId, ''); assert.equal(saved.note, 'n');
 }));
 
 test('Refresh revises card country and areas for managers; the editor no longer asks for them', () => {
@@ -125,8 +157,9 @@ test('Refresh revises card country and areas for managers; the editor no longer 
   assert.match(PAGE, /api\('\/api\/email-groups\/classify'/);
   assert.match(PAGE, /\[data-mfp-refresh\][\s\S]{0,120}syncClassification\(/);
   assert.match(PAGE, /areaNames: card\.classification\.areas/);
-  // Otomatik sınıflandırılan kartta ülke / alan seçimi gösterilmez ve kaydetme bunları geri yazmaz.
-  assert.match(EG, /record\.classifiedAt/);
+  // Düzenleyicide ülke / alan seçimi yoktur; kaydetme bunları göndermez.
+  assert.doesNotMatch(EG, /data-eg-input="countryId"/);
+  assert.doesNotMatch(EG, /data-eg-input="typeId"/);
   assert.match(EG, /delete record\.countryId; delete record\.typeId;/);
   assert.match(EG, /\(record\.typeIds && record\.typeIds\.length \? record\.typeIds : \[record\.typeId\]\)/);
 });

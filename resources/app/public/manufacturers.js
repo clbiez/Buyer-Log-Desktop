@@ -390,32 +390,27 @@
       toast(T(`${(data.summary && data.summary.added || []).length} kart oluşturuldu. E-posta adreslerini kartı düzenleyerek ekleyin.`, `${(data.summary && data.summary.added || []).length} cards created. Add e-mail addresses by editing the card.`));
     } catch (error) { toast(error.message || String(error)); }
   }
-  /* Yenile: kartların ülke / üretim alanı siparişlerden rehbere yazılır ki
-     İletişim rehberi, filtreler ve siparişi kalmayan kartlar da aynı değeri
-     görsün. Yalnız farklı olan kartlar gönderilir; sunucu kilitli kaydı atlar,
-     değeri olmayanı silmez. Yetkisiz kullanıcıda yalnız okuma yapılır. */
-  function classificationChanges() {
-    const sameText = (a, b) => E.nameKey(a) === E.nameKey(b);
-    const sameAreas = (a, b) => a.length === b.length && a.every((name, index) => E.productionAreaKey(name) === E.productionAreaKey(b[index]));
-    return ((S.result && S.result.cards) || []).filter(card => {
-      const c = card.classification;
-      if (!card.record || !card.inAsas || card.sourceOnly || !c || (!c.country && !c.areas.length)) return false;
-      const storedAreas = recordTypeIds(card.record).map(id => headingName(S.directory.types, id));
-      return (c.country && !sameText(c.country, headingName(S.directory.countries, card.record.countryId))) || (c.areas.length && !sameAreas(c.areas, storedAreas));
-    });
+  /* Yenile: kartların ülke / üretim alanı database'den (siparişlerden)
+     rehbere yazılır; elle girilmiş değer kalmaz (kullanıcı kararı). Siparişte
+     görünen her kart gönderilir — değeri aynı olsa da: sunucu listede olmayan
+     elle girilmiş değeri siler, daha önce database'den yazılanı korur (Orders
+     kullanıcıya göre süzülebilir). Yetkisiz kullanıcıda yalnız okuma yapılır. */
+  function classificationCandidates() {
+    return ((S.result && S.result.cards) || []).filter(card => card.record && card.inAsas && !card.sourceOnly && card.classification);
   }
   async function syncClassification() {
     if (!canManage() || !S.result || S.error) return;
-    const cards = classificationChanges();
-    if (!cards.length) { toast(T('Üretici kartlarının ülke ve üretim alanı güncel.', 'Manufacturer card countries and production areas are up to date.')); return; }
+    const cards = classificationCandidates();
     try {
       const data = await api('/api/email-groups/classify', { method: 'POST', body: JSON.stringify({ records: cards.map(card => ({ id: card.record.id, countryName: card.classification.country, areaNames: card.classification.areas })) }) });
       S.directory = { countries: data.countries || [], types: data.types || [], records: data.records || [], revision: Number(data.revision) || 0 };
       compute(true); render();
       window.BLEmailDirectory?.ensureDirectory?.(true);
-      const summary = data.summary || {}, updated = (summary.updated || []).length, locked = summary.locked || [];
+      const summary = data.summary || {}, updated = (summary.updated || []).length, cleared = (summary.cleared || []).length, locked = summary.locked || [];
       toast([
-        T(`${nf(updated)} üretici kartının ülke / üretim alanı siparişlerden güncellendi.`, `Country / production area updated from orders on ${nf(updated)} manufacturer cards.`),
+        updated || cleared ? '' : T('Üretici kartlarının ülke ve üretim alanı database ile aynı.', 'Manufacturer card countries and production areas match the database.'),
+        updated ? T(`${nf(updated)} kartın ülke / üretim alanı database'den güncellendi.`, `Country / production area updated from the database on ${nf(updated)} cards.`) : '',
+        cleared ? T(`${nf(cleared)} kartta elle girilmiş ülke / üretim alanı silindi.`, `Manually entered country / production area removed from ${nf(cleared)} cards.`) : '',
         locked.length ? T(`Düzenlenmekte olduğu için atlandı: ${locked.join(', ')}.`, `Skipped while being edited: ${locked.join(', ')}.`) : '',
       ].filter(Boolean).join(' '));
     } catch (error) { toast(error.message || String(error)); }
@@ -647,5 +642,5 @@
 
   window.initManufacturersPage = initManufacturersPage;
   window.renderManufacturersLanguage = renderManufacturersLanguage;
-  window.BLManufacturersPage = { state: S, refresh, syncClassification, classificationChanges, invalidate, visibleCards, performanceComment, openDrill };
+  window.BLManufacturersPage = { state: S, refresh, syncClassification, classificationCandidates, invalidate, visibleCards, performanceComment, openDrill };
 })();

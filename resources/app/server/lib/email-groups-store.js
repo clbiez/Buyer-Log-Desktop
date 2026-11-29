@@ -160,6 +160,7 @@ function normalizeAliases(value, manufacturer) {
    elemanıdır. typeId listede olmayan bir değere ayarlanırsa bu açık tek
    seçimdir ve listenin yerini alır. */
 const MAX_TYPE_IDS = 20;
+const NO_CLASSIFICATION = Object.freeze({ countryId: '', typeId: '', typeIds: [], classifiedAt: '' });
 function normalizeTypeIds(list, primary) {
   const ids = [...new Set((Array.isArray(list) ? list : []).map(cleanId).filter(Boolean))].slice(0, MAX_TYPE_IDS);
   const first = cleanId(primary);
@@ -340,6 +341,8 @@ function createRecord(input, actor, expectedRevision, options={}) {
   const stamp = now();
   const record = normalizeRecord({
     ...cleanObject(input),
+    // Ülke ve üretim alanı yalnız siparişlerden (classifyRecords) yazılır.
+    ...NO_CLASSIFICATION,
     id: '',
     dtrStatusAssigned: Object.hasOwn(cleanObject(input), 'dtrStatus'),
     createdAt: stamp, createdBy: actor && actor.id, createdByName: actor && actor.name,
@@ -366,13 +369,11 @@ function updateRecord(id, patch, actor, expectedRevision, options={}) {
   const record = store.records[index];
   assertHoldsLock(record, actor);
   const src = cleanObject(patch);
-  // Elle seçilen tek üretim alanı otomatik listenin yerini alır.
-  const manualType = Object.hasOwn(src, 'typeId') && cleanId(src.typeId) !== record.typeId;
   const next = normalizeRecord({
     ...record,
-    ...(manualType ? { typeIds: [] } : {}),
     // Yalnız gönderilen alanlar değişir; kimlik ve oluşturma bilgisi korunur.
-    ...Object.fromEntries(['manufacturer', 'aliases', 'origin', 'dtrStatus', 'email', 'contact', 'phone', 'note', 'countryId', 'typeId']
+    // Ülke / üretim alanı elle değiştirilemez: değerleri siparişlerden gelir.
+    ...Object.fromEntries(['manufacturer', 'aliases', 'origin', 'dtrStatus', 'email', 'contact', 'phone', 'note']
       .filter(field => Object.prototype.hasOwnProperty.call(src, field))
       .map(field => [field, src[field]])),
     dtrStatusAssigned: Object.hasOwn(src, 'dtrStatus') ? true : record.dtrStatusAssigned,
@@ -645,47 +646,57 @@ function createFromAsas(list, actor, expectedRevision = null, options = {}) {
 /* ---------------- Ülke / üretim alanı otomatik sınıflandırması ----------
 
    Kullanıcı talebi (özet): "Üretici kartlarında ülke ve üretim alanını
-   (örme, dokuma, denim…) Buyer Log siparişlerden kendisi doldursun;
-   kullanıcı seçmek zorunda kalmasın. Üretici kartlarını Yenile butonu bu
-   özelliklerin hepsini revize etsin."
+   (örme, dokuma, denim…) Buyer Log siparişlerden kendisi doldursun.
+   Üretici kartlarını Yenile butonu bu özelliklerin hepsini revize etsin."
+   "Mevcut bütün üretici kartlarını sıfırlasın. Manuel girişleri de silsin.
+   Hepsini database ile kontrol ederek eşlesin. Manuel yazılmış bir şey
+   kalmasın."
 
-   Aday değerleri istemcinin yüklü Orders verisinden hesaplanır (aynı motor:
+   Adaylar istemcinin yüklü Orders verisinden hesaplanır (aynı motor:
    manufacturer-cards-engine.js); yazma kararını sunucu verir:
-     · Siparişte değer yoksa mevcut değer SİLİNMEZ (bilinmiyor ≠ yok).
-     · Kaydı o an biri düzenliyorsa dokunulmaz, atlananlar bildirilir —
-       açık düzenleme formunun kaydı eski değeri geri yazmasın.
-     · Değişmeyen kayıt yazılmaz; hiçbir şey değişmediyse revizyon artmaz. */
+     · Listede gelen (siparişte görünen) kart database değerini alır; database
+       boşsa alan boşalır.
+     · Listede olmayan kartın ELLE girilmiş değeri (classifiedAt boş) silinir.
+     · Listede olmayan ama daha önce database'den yazılmış değer KORUNUR:
+       Orders verisi kullanıcıya göre süzülebildiği için (Horizon filtresi),
+       dar kapsamlı bir kullanıcının Yenile'si başkalarının kartlarını
+       boşaltmamalı.
+     · Kaydı o an biri düzenliyorsa dokunulmaz, atlananlar bildirilir.
+     · Hiçbir kartın kullanmadığı ülke / alan başlığı kalmaz (elle açılmış
+       başlıklar dahil); değişiklik yoksa revizyon artmaz. */
 function planClassifyRecords(list, actor, current = loadStore(), options = {}) {
-  const stamp = options.stamp || now(), summary = { updated: [], unchanged: 0, locked: [], missing: 0 };
+  const stamp = options.stamp || now(), summary = { updated: [], cleared: [], unchanged: 0, locked: [], missing: 0 };
   const stats = { countriesCreated: 0, typesCreated: 0 };
   const resolve = classificationResolvers(current, stats, options);
   const records = current.records.slice(), positions = new Map(records.map((record, index) => [record.id, index]));
-  const affectedIds = [];
+  const targets = new Map(), affectedIds = [];
   (Array.isArray(list) ? list.slice(0, MAX_RECORDS) : []).forEach((item, position) => {
-    const src = cleanObject(item), index = positions.get(cleanId(src.id));
-    if (index == null) { summary.missing++; return; }
-    const record = records[index];
-    const countryId = resolve.countries.resolve(src.countryName, position) || record.countryId;
-    const derivedTypes = resolvedAreaIds(resolve.types, src.areaNames, position);
-    const typeIds = derivedTypes.length ? derivedTypes : normalizeTypeIds(record.typeIds, record.typeId);
-    if (countryId === record.countryId && JSON.stringify(typeIds) === JSON.stringify(normalizeTypeIds(record.typeIds, record.typeId))) { summary.unchanged++; return; }
-    if (activeLock(record.lock)) { summary.locked.push(record.manufacturer); return; }
-    records[index] = normalizeRecord({ ...record, countryId, typeIds, typeId: '', classifiedAt: stamp,
-      updatedAt: stamp, updatedBy: actor && actor.id, updatedByName: actor && actor.name });
-    summary.updated.push(record.manufacturer); affectedIds.push(record.id);
+    const src = cleanObject(item), id = cleanId(src.id);
+    if (!positions.has(id)) { summary.missing++; return; }
+    targets.set(id, { countryId: resolve.countries.resolve(src.countryName, position), typeIds: resolvedAreaIds(resolve.types, src.areaNames, position), classifiedAt: stamp });
   });
-  // Yalnız kullanılan yeni başlıklar kalır: kilitli kayıt için açılan başlık boşta kalmasın.
+  records.forEach((record, index) => {
+    const target = targets.get(record.id) || (record.classifiedAt ? null : { ...NO_CLASSIFICATION });
+    if (!target) return;
+    const storedTypes = normalizeTypeIds(record.typeIds, record.typeId);
+    const same = target.countryId === record.countryId && JSON.stringify(target.typeIds) === JSON.stringify(storedTypes) && Boolean(target.classifiedAt) === Boolean(record.classifiedAt);
+    if (same) { summary.unchanged++; return; }
+    if (activeLock(record.lock)) { summary.locked.push(record.manufacturer); return; }
+    records[index] = normalizeRecord({ ...record, countryId: target.countryId, typeIds: target.typeIds, typeId: '', classifiedAt: target.classifiedAt,
+      updatedAt: stamp, updatedBy: actor && actor.id, updatedByName: actor && actor.name });
+    (targets.has(record.id) ? summary.updated : summary.cleared).push(record.manufacturer);
+    affectedIds.push(record.id);
+  });
   const used = new Set(records.flatMap(record => [record.countryId, ...normalizeTypeIds(record.typeIds, record.typeId)]));
-  const keepHeading = original => item => original.some(old => old.id === item.id) || used.has(item.id);
-  const countries = resolve.countries.items.filter(keepHeading(current.countries));
-  const types = resolve.types.items.filter(keepHeading(current.types));
-  return { store: current, records, countries, types, summary, stats, affectedIds };
+  const countries = resolve.countries.items.filter(item => used.has(item.id));
+  const types = resolve.types.items.filter(item => used.has(item.id));
+  const headingsChanged = countries.length !== current.countries.length || types.length !== current.types.length;
+  return { store: current, records, countries, types, summary, stats, affectedIds, changed: affectedIds.length > 0 || headingsChanged };
 }
 function classifyRecords(list, actor, expectedRevision = null, options = {}) {
-  let plan;
   const current = loadStore();
-  plan = planClassifyRecords(list, actor, current, options);
-  if (!plan.affectedIds.length) return { summary: plan.summary, revision: current._revision, changed: false };
+  let plan = planClassifyRecords(list, actor, current, options);
+  if (!plan.changed) return { summary: plan.summary, revision: current._revision, changed: false };
   const saved = saveStore(latest => {
     plan = planClassifyRecords(list, actor, latest, options);
     return { ...latest, records: plan.records, countries: plan.countries, types: plan.types };

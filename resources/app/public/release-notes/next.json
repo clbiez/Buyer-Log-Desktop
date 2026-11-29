@@ -17,8 +17,8 @@
       "module": {"tr": "Üreticiler", "en": "Manufacturers"},
       "title": {"tr": "Üretici kartının ülke ve üretim alanı siparişlerden geliyor", "en": "Manufacturer card country and production area come from orders"},
       "body": {
-        "tr": "Kartın ülkesi siparişlerdeki üretim ülkesinden, üretim alanı (Örme, Dokuma, Triko, Denim) kumaş kategorisinden belirleniyor. Birden çok alanda üretim yapan üreticide alanların tamamı, hacmi büyükten küçüğe sıralı görünüyor. Yetkili kullanıcı Yenile'ye bastığında değerler İletişim rehberine de yazılıyor. Bu değerler otomatik geldiği için kart düzenlenirken seçilmiyor. Siparişte değer yoksa kayıtlı değer korunuyor.",
-        "en": "The card's country comes from the production country on orders and its production area (Knit, Woven, Sweater, Denim) from the fabric category. A manufacturer producing in several areas shows all of them, largest volume first. When an authorised user presses Refresh, the values are also written to the Contact directory. Because these values are automatic, they are no longer selected when editing a card. If orders carry no value, the saved one is kept."
+        "tr": "Kartın ülkesi siparişlerdeki üretim ülkesinden, üretim alanı (Örme, Dokuma, Triko, Denim) kumaş kategorisinden belirleniyor. Birden çok alanda üretim yapan üreticide alanların tamamı, hacmi büyükten küçüğe sıralı görünüyor. Yetkili kullanıcı Yenile'ye bastığında tüm kartlar database ile eşleniyor ve İletişim rehberine yazılıyor; elle girilmiş ülke ve üretim alanları siliniyor. Bu alanlar artık elle seçilmiyor.",
+        "en": "The card's country comes from the production country on orders and its production area (Knit, Woven, Sweater, Denim) from the fabric category. A manufacturer producing in several areas shows all of them, largest volume first. When an authorised user presses Refresh, every card is matched against the database and written to the Contact directory; manually entered countries and production areas are removed. These fields are no longer selected by hand."
       },
       "visual": {
         "kind": "screenshot", "capture": "post-change", "src": "manufacturer-auto-classification.png",
