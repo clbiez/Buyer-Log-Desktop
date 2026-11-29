@@ -275,6 +275,8 @@ function handleCopyShortcut(event,options={}){if(!isCollectionActive()||modalOpe
       {label:selectionSize>1?(lang()==='en'?'Clear Selected Cells':'Seçili Hücreleri Temizle'):(lang()==='en'?'Clear Cell':'Hücreyi Temizle'),key:'Delete',run:clearSelection,disabled:!editableSelection},
       ...(groupActions.length?['sep',...groupActions]:[]),
       ...(modelNameContext?['sep',{label:lang()==='en'?'Go to PLM Page':'PLM Sayfasına Git',run:()=>bridge()?.openPlm?.(contextRow),disabled:!canOpenContextPlm}]:[]),
+      // Model Sınıfı: sağ tıklanan (veya bu sütunda seçili) modelleri LCW AI'a yeniden sorar.
+      ...(()=>{const items=contextCoord.key==='__modelClass__'?global.BLModelClassUI?.contextActions?.(contextRow,viewRowIds)||[]:[];return items.length?['sep',...items]:[];})(),
       ...(contextCoord.key==='artworkDetail'&&bridge()?.openArtworkBom?['sep',{label:lang()==='en'?'Open BOM Detail':'BOM Detayını Aç',run:()=>bridge().openArtworkBom(contextRow)}]:[]),
       // Artwork / Kumaş: kart ↔ düz metin görünümü; aynı sütundaki seçili hücrelere uygulanır.
       ...(()=>{const items=bridge()?.cellViewActions?.(contextRow,contextCoord.key,viewRowIds)||[];return items.length?['sep',...items]:[];})(),

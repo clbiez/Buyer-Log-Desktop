@@ -33492,7 +33492,7 @@ function kolDisplayDescriptors(opts={}){
 function kolDescriptorDefaultWidth(d){
   if(d.kind==='lfl'||d.kind==='previousSeason')return 165;
   if(d.kind==='seasonImpact')return 250;
-  if(d.kind==='modelClass')return 420;
+  if(d.kind==='modelClass')return 520;
   if(d.kind==='priceReferences')return 250;
   if(d.kind==='base')return d.col.w;
   if(d.kind==='best')return 112;
@@ -34483,7 +34483,7 @@ function renderKol(){
     }
     if(d.kind==='modelClass'){
       const key=KOL_MODEL_CLASS_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
-      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="kolComputedHeader${isFiltered?' columnFilterActive':''}" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span>${window.BLModelClassUI?.headerExtras?.()||''}<button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
+      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="kolComputedHeader${isFiltered?' columnFilterActive':''}" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span>${window.BLModelClassUI?.headerExtras?.()||''}<button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-mc-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter by attributes':'Özelliklere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
     }
     if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
     if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
@@ -37858,12 +37858,18 @@ function cpArtworkCellHtml(row){
 }
 /* Sunum Stüdyosu: çip gösterimi olan sütunlar ve satırdan yapısal çip modeli. */
 window.BLCellChips=Object.freeze({
-  columns:Object.freeze({koleksiyon:Object.freeze({fabric:'fabric',artworkDetail:'artwork'}),cp:Object.freeze({[CP_FABRIC_PLM_KEY]:'fabric',[CP_ARTWORK_PLM_KEY]:'artwork'}),orders:Object.freeze({[CP_FABRIC_PLM_KEY]:'fabric',[CP_ARTWORK_PLM_KEY]:'artwork'})}),
+  columns:Object.freeze({koleksiyon:Object.freeze({fabric:'fabric',artworkDetail:'artwork',__modelClass__:'modelClass'}),cp:Object.freeze({[CP_FABRIC_PLM_KEY]:'fabric',[CP_ARTWORK_PLM_KEY]:'artwork'}),orders:Object.freeze({[CP_FABRIC_PLM_KEY]:'fabric',[CP_ARTWORK_PLM_KEY]:'artwork'})}),
   model(kind,row,key){
     if(!row)return null;
     if(kind==='fabric'){kolFabricCardsEnsureLoaded();return fabricCardCellModel(row[key]);}
     if(kind==='artwork')return window.BLCollectionArtworkDetail?.cellModel?.(row,row[key])||null;
+    if(kind==='modelClass')return window.BLModelClassUI?.chipModel?.(row)||null;
     return null;
+  },
+  // Hücre değeri satırda saklanmayan (türetilmiş) sütunlar için önbellek/varlık anahtarı.
+  raw(kind,row,key){
+    if(kind==='modelClass')return window.BLModelClassUI?.chipKey?.(row)||'';
+    return String(row?.[key]??'');
   },
 });
 function cpFabricRowForCell(cell){

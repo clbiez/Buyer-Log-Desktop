@@ -1,14 +1,102 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Koleksiyon: Model Sınıfı kartlar, set parçaları ve kapsamlı sınıflandırma",
+    "en": "Collection: Model Class cards, set pieces and scoped classification"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir.",
+    "en": "Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "collection-model-class-cards",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: okunur sınıf kodu, özellik kartları ve set parçaları",
+        "en": "Model Class: readable class code, attribute cards and set pieces"
+      },
+      "body": {
+        "tr": "Sınıf kodu artık modelin özelliklerinden okunur ve kısadır (ör. HOD-KP-3TB260-F: kapüşonlu, kanguru cep, 3 iplik şardonlu 260 gsm, önde baskı; karışım yanındaki kartta yazar, set: SET-SJ150/SJ200-F). Özet, Kumaş ve Artwork sütunlarındaki gibi renkli kartlarla gösterilir; renk özellik türünü (yaka, kalıp, detay, kumaş, baskı) ve sınıf kodunu izler. Kol tipi (reglan, düşük omuz) sınıflandırılmaz. Baskı yeri her modelde aynı yoldan gelir: önce PLM BOM, yoksa LCW AI görsel okuması. Aynı kumaş kodu yazım farkına rağmen tek kumaş sayılır. Set modellerde A ve B parçaları kendi özellikleri ve kendi kumaşlarıyla ayrı satırda yazılır. \"BODY\" gibi iki anlamlı ürün adları artık modele alakasız bel/paça/boy bilgisi eklemez; aynı şeyi anlatan değerler (çıkma kol, katmanlı, kontrast kol) tek değere iner. Sütun filtresi özellik bazlıdır: yaka, detay, kumaş tipi, şardon, gramaj, karışım ve baskı yerine göre birlikte süzülebilir.",
+        "en": "The class code is now read from the model attributes and is short (e.g. HOD-KP-3TB260-F: hooded, kangaroo pocket, 3-thread brushed 260 gsm, front print; the composition is on the card next to it, sets: SET-SJ150/SJ200-F). The summary is shown as coloured cards like the Fabric and Artwork columns; colours follow the attribute kind (neckline, shape, details, fabric, print) and the class code. Sleeve type (raglan, drop shoulder) is no longer classified. Print placement comes the same way for every model: the PLM BOM first, otherwise the LCW AI image reading. The same fabric code counts as one fabric despite spelling differences. In sets, pieces A and B are written on separate lines with their own attributes and their own fabric. Ambiguous product names such as \"BODY\" no longer add unrelated waist/leg/length details, and values describing the same thing (layered sleeve, layered, contrast sleeve) collapse into one. The column filter is attribute-based: filter by neckline, details, fabric type, brushing, weight, composition and print placement together."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-cards.png",
+        "alt": {
+          "tr": "Model Sınıfı sütununda renkli özellik kartları; set modelinde A ve B parçaları ayrı (demo veri)",
+          "en": "Coloured attribute cards in the Model Class column; set model with separate A and B pieces (demo data)"
+        },
+        "caption": {
+          "tr": "Sınıf kodu ve özellik kartları; set satırında A (atlet, 150 gsm) ve B (şort, 200 gsm) ayrı (demo veri).",
+          "en": "Class code and attribute cards; the set row shows A (tank, 150 gsm) and B (shorts, 200 gsm) separately (demo data)."
+        }
+      }
+    },
+    {
+      "id": "collection-model-class-scope",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: eksikleri, işaretlileri veya tek modeli sınıflandır",
+        "en": "Model Class: classify missing, checked or a single model"
+      },
+      "body": {
+        "tr": "Başlıktaki ▶ artık bir menü açar: yalnız eksik ve değişen modelleri sınıflandır, işaretli modelleri yeniden sınıflandır ya da onayla tümünü yeniden sınıflandır. Tek model için Model Sınıfı hücresine sağ tıklayıp \"Bu modeli yeniden sınıfla\" seçilir. Daha önce sınıflanan modeller görselin adresi değişti diye (renk satırı, paylaşılan depo) yeniden LCW AI’a gönderilmez; çalışma sürerken ▶ menüsünden durdurulabilir.",
+        "en": "The ▶ in the header now opens a menu: classify only missing and changed models, reclassify checked models, or reclassify all after confirmation. For a single model, right-click its Model Class cell and choose \"Reclassify this model\". Models classified earlier are no longer resent to LCW AI just because the image address changed (colour row, shared storage); a running classification can be stopped from the ▶ menu."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-scope.png",
+        "alt": {
+          "tr": "Model Sınıfı ▶ menüsü: eksikler, işaretliler, tümü (demo veri)",
+          "en": "Model Class ▶ menu: missing, checked, all (demo data)"
+        },
+        "caption": {
+          "tr": "▶ menüsü: eksik ve değişenler, işaretli modeller veya tümü (demo veri).",
+          "en": "▶ menu: missing and changed, checked models or all (demo data)."
+        }
+      }
+    },
+    {
+      "id": "presentation-studio-model-class-cards",
+      "type": "improvement",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Sunum Stüdyosu: Model Sınıfı kart olarak",
+        "en": "Presentation Studio: Model Class as cards"
+      },
+      "body": {
+        "tr": "Model Sınıfı alanı ve Model Sınıfı’na göre gruplama, sunumda düz metin yerine tablodaki renkli kartlarla çizilir; set modellerde A/B parçaları ayrı satırdadır. \"Sınıf kodu\" kapatılınca kartlarda kod gösterilmez. Kartlar seçeneği Çip/Metin ile değiştirilebilir ve PowerPoint dışa aktarımında da kart olarak gelir.",
+        "en": "The Model Class field and grouping by Model Class are drawn with the same coloured cards as the table instead of plain text; sets show pieces A/B on separate lines. Turning off \"Class code\" hides the code on the cards. The Cards option switches between Chips and Text, and PowerPoint export keeps the cards."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-model-class-cards.png",
+        "alt": {
+          "tr": "Sunum Stüdyosu’nda Model Sınıfı’na göre gruplanmış modeller ve kart görünümü (demo veri)",
+          "en": "Models grouped by Model Class with card view in Presentation Studio (demo data)"
+        },
+        "caption": {
+          "tr": "Grup başlıkları ve model kartlarında Model Sınıfı kartları (demo veri).",
+          "en": "Model Class cards in group headers and model cards (demo data)."
+        }
+      }
+    }
+  ]
 }

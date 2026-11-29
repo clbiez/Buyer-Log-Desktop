@@ -39,7 +39,7 @@
   }
 
   function defaultStyle(fields) {
-    return { font: 'Arial', fs: 8, hfs: 10, img: 1.05, cardW: 112, gap: 10, margin: 26, labels: false, card: 'frame', keepGroups: false, chips: true, fabricCode: true, fields: (fields || []).slice(0, LIMITS.fields) };
+    return { font: 'Arial', fs: 8, hfs: 10, img: 1.05, cardW: 112, gap: 10, margin: 26, labels: false, card: 'frame', keepGroups: false, chips: true, fabricCode: true, classCode: true, fields: (fields || []).slice(0, LIMITS.fields) };
   }
   const SOURCES = Object.freeze(['koleksiyon', 'cp', 'orders']);
   function createDoc({ ids = [], fields = [], levels = [], title = '', source = 'koleksiyon' } = {}) {
@@ -54,6 +54,7 @@
     out.labels = s.labels === true; out.keepGroups = s.keepGroups === true;
     out.chips = s.chips !== false; // Kumaş/Artwork çip görünümü (varsayılan açık; kullanıcı metne çevirebilir)
     out.fabricCode = s.fabricCode !== false; // kumaş çipinde kod (gizlenince: üstte ad, altta karışım | gramaj)
+    out.classCode = s.classCode !== false; // Model Sınıfı kartında sınıf kodu çipi
     out.qty = s.qty !== false; // grup başlığında toplam adet (varsayılan açık)
     const allowed = allowedFields ? new Set(allowedFields) : null;
     out.fields = [...new Set(Array.isArray(s.fields) ? s.fields.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.fields);

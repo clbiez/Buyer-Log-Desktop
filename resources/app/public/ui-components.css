@@ -8683,9 +8683,6 @@ html[data-ui-system="manifest"] #kolTable tbody .kolFabricCode,html[data-ui-syst
 }
 html[data-ui-system="manifest"] #kolTable tbody .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricText {line-height:15px
 }
-/* Model Sınıfı hücresi (model-classification-ui.js): Kumaş hücresi metniyle aynı satır yüksekliği. */
-html[data-ui-system="manifest"] #kolTable tbody td.kolMcTd>.kolMcBox {line-height:15px
-}
 html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode {background:var(--ui-surface-strong,var(--ui-row-divider)) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricText {color:var(--ui-text-secondary) !important

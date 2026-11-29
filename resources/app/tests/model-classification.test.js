@@ -27,7 +27,8 @@ test('ürün ailesi ürün tanımından kuralla bulunur; en uzun ifade önce', (
 test('AI değerleri yalnız sözlükten; uydurma kod "?" olur ve not düşülür', () => {
   const n = core.normalizeAi({ neck: 'mandarin', slv: 'raglan', det: 'kangaroo_pocket+laser_cut+drawcord' }, { family: 'top' });
   assert.equal(n.values.neckline, '?');
-  assert.equal(n.values.sleeveType, 'raglan');
+  // Kol tipi (reglan/düşük omuz) sınıflandırılmaz: karışıklık yaratıyordu.
+  assert.equal('sleeveType' in n.values, false);
   assert.deepEqual(n.values.details, ['drawcord', 'kangaroo_pocket']);
   assert.ok(n.notes.includes('invalid:neck:mandarin'));
   assert.ok(n.notes.includes('invalid:det:laser_cut'));
@@ -54,7 +55,10 @@ test('sınıf anahtarı: şardon ve baskı yeri ayırır; aynı model aynı sın
   const hood = rec({ ai: { ...crewAi, neck: 'hood', det: 'kangaroo_pocket' } });
   assert.notEqual(hood.classId, a.classId);
   assert.equal(a.status, 'complete');
-  assert.equal(core.summary(a, 'en'), 'Sweat · Crew neck · Long sleeve · 3-thread brushed 260 gsm · 65% CO 35% PES · Front Pigment');
+  // Kategori adı, varsayılan uzun kol ve baskı tekniği özete yazılmaz; baskı yeri kaba gruptur.
+  assert.equal(core.summary(a, 'en'), 'Crew neck · 3-thread brushed 260 gsm · 65% CO 35% PES · Front');
+  assert.equal(a.classId, 'CRW-3TB260-C65P35-F');
+  assert.equal(backToo.classId, 'CRW-3TB260-C65P35-FBS');
 });
 
 test('çapraz kontrol: BOM kapüşon baskısıyla çelişen yaka okuması sınıfa girmez', () => {
@@ -99,7 +103,7 @@ test('depo: doğrulanan cevap kaydedilir, eksik anahtar döner; BOM sonradan de�
   assert.deepEqual(out.records.P1.values.details, ['kangaroo_pocket']);
   const before = s.publicPayload(() => front).models.P1;
   const after = s.publicPayload(() => ({ placements: [{ placement: 'front_body' }, { placement: 'back_body' }] })).models.P1;
-  assert.deepEqual(after.print.places, ['front_body', 'back_body']);
+  assert.deepEqual(after.print.places, ['front', 'back']);
   assert.notEqual(after.classId, before.classId);
   assert.equal(after.fp, core.fingerprint(items[0].input));
 });
@@ -250,32 +254,39 @@ test('Model Sınıfı sütunu filtrelenebilir: dilden bağımsız sınıf kodu d
     const id = records.models['2100106'].classId;
     assert.equal(win.BLModelClassUI.filterValue({ plmId: '2100106' }), id);
     assert.equal(win.BLModelClassUI.filterValue({ plmId: '999' }), '');
-    assert.equal(win.BLModelClassUI.filterLabel(id), `${id} · Sweat · Bisiklet yaka · Uzun kol · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön Pigment`);
+    // Etikette görünen kısa kod (karışım kartta yazdığı için kodda yok); değer ayırt edici tam kod.
+    assert.equal(win.BLModelClassUI.filterLabel(id), 'CRW-3TB260-F · Bisiklet yaka · 3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön');
   });
 });
 
-test('veri gelince tablo yeniden çizilmez, yalnız sınıf hücreleri yerinde güncellenir; sınıf filtresi açıksa tam çizim', async () => {
+test('veri gelince tablo yeniden çizilmez, yalnız içeriği değişen sınıf hücreleri yerinde güncellenir; sınıf filtresi açıksa tam çizim', async () => {
   const vm = require('node:vm');
   const records = { revision: 7, models: { 2100106: core.buildRecord({ id: '2100106', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front }) } };
   const load = (filters) => {
-    const text = data => ({ nodeType: 3, data });
-    const nodes = [{ nodeType: 1, firstChild: text('—') }, text('\u200b'), { nodeType: 1 }, text('\u200b')];
-    const tds = [{ attrs: { 'data-mc': '2100106' }, getAttribute(k) { return this.attrs[k]; }, title: '', firstElementChild: { childNodes: nodes }, set outerHTML(v) { throw new Error('yapı değişmemeli'); } }];
+    const box = { classList: { contains: k => k === 'kolMcBox' }, innerHTML: '<div class="blCellLine"><span class="blCellNone">—</span></div>' };
+    const tds = [{ attrs: { 'data-mc': '2100106', 'data-mcv': 'none:tr:—' }, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; }, title: '', firstElementChild: box, set innerHTML(v) { throw new Error('kutu korunmalı'); } }];
     const calls = { render: 0, urls: [] };
     const doc = { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' }, querySelectorAll: () => tds };
     const win = { setTimeout: () => 0, BLModelClassCore: core, BLModelClassRunner: runner, document: doc };
     const ctx = vm.createContext({ window: win, globalThis: win, document: doc, appLang: 'tr', kolColFilters: filters, kolSort: { key: null }, renderKol: () => { calls.render++; },
       fetch: async url => { calls.urls.push(url); return { ok: true, json: async () => (url.includes('since=7') ? { unchanged: true, revision: 7 } : records) }; } });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
-    return { ui: win.BLModelClassUI, tds, calls };
+    return { ui: win.BLModelClassUI, tds, box, calls };
   };
-  const nodesOf = x => x.tds[0].firstElementChild.childNodes;
   const a = load({});
   await a.ui.ensure();
   assert.equal(a.calls.render, 0, 'tam tablo çizimi yapılmadı');
-  // Yalnız metin düğümü içerikleri ve title değişir; öğe eklenmez/çıkarılmaz (stil hesabı tetiklenmez).
-  assert.deepEqual([nodesOf(a)[0].firstChild.data, nodesOf(a)[1].data, nodesOf(a)[3].data], [records.models['2100106'].classId, 'Sweat · Bisiklet yaka · Uzun kol', '3 İplik Şardonlu 260 gsm · 65% CO 35% PES · Ön Pigment']);
+  // Kutu (contain:strict) yerinde kalır; yalnız içindeki kartlar yazılır. Kartlar ortak hücre sistemiyle ve tonludur.
+  const id = records.models['2100106'].classId;
+  assert.equal(a.box.innerHTML, core.cardsHtml(records.models['2100106'], 'tr'));
+  assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="[1-5]">CRW-3TB260-F<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
+  assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="3">3 İplik Şardonlu 260 gsm<\/span><span class="blCellTag" data-tone="3">65% CO 35% PES<\/span><span class="blCellTag" data-tone="4">Ön<\/span>/);
+  assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr`);
   assert.match(a.tds[0].title, /Bisiklet yaka/);
+  // Sürüm aynıysa ikinci tazelemede kutuya dokunulmaz.
+  a.box.innerHTML = 'değişmedi';
+  a.ui.ensure();
+  assert.equal(a.box.innerHTML, 'değişmedi');
   const b = load({ __modelClass__: new Set(['x']) });
   await b.ui.ensure();
   assert.equal(b.calls.render, 1, 'sınıf filtresi açıkken satır kümesi değişebilir: tam çizim');
@@ -299,7 +310,8 @@ test('elle başlatma: başlıkta ▶ düğmesi ve ilerleme; LCW AI bağlı deği
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
   const ui = win.BLModelClassUI;
   assert.match(ui.headerExtras(), /data-mc-run/);
-  assert.match(ui.headerExtras(), /Şimdi sınıflandır/);
+  assert.match(ui.headerExtras(), /Sınıflandır: eksikler, işaretli modeller veya tümü/);
+  assert.match(ui.headerExtras(), /aria-haspopup="menu"/);
   await ui.runManual();
   assert.equal(calls.connect, 1, 'bağlı değilken giriş akışı açıldı');
   assert.equal(calls.run, 1, 'girişten sonra sınıflandırma başladı');
@@ -322,4 +334,165 @@ test('her LCW AI isteğinde en çok TEK pafta: ayrı yüklenen paftalar farklı 
   assert.ok(calls.ask.length >= 4);
   assert.ok(calls.ask.every(p => p.attachments.length <= 1), 'istek başına en çok bir ek');
   assert.ok(calls.ask.every(p => p.context.models.length <= runner.DEFAULTS.modelsPerSheet));
+});
+
+test('çok anlamlı ürün adı ("BODY") kesin aile vermez: görselden LCW AI ailesi, yoksa üst giyim; alakasız alt giyim özellikleri yazılmaz', () => {
+  assert.equal(core.familyFromProduct('KEY ORME BODY U.KOL-LİSANS'), ''); // i18n-ignore
+  assert.equal(core.familyFallback('KEY ORME BODY U.KOL-LİSANS'), 'top'); // i18n-ignore
+  assert.equal(core.familyFromProduct('BEBEK ZIBIN'), 'onepiece'); // i18n-ignore
+  const ai = { neck: 'crew', clo: 'none', sll: 'long', wst: '?', leg: '?', lgl: '?', con: 'layered', det: 'contrast_sleeve+layered_sleeve', prt: 'front' };
+  const r = core.buildRecord({ id: 'X', input: { productType: 'KEY ORME BODY U.KOL-LİSANS', hasImage: true }, ai }); // i18n-ignore
+  assert.deepEqual([r.family, r.familySource], ['top', 'fallback']);
+  assert.equal(core.buildRecord({ id: 'X', input: { productType: 'KEY ORME BODY' }, ai: { ...ai, fam: 'onepiece' } }).family, 'onepiece'); // i18n-ignore
+  // Çıkma kol zaten katmanlı görünüm ve kontrast koldur: üçü birden yazılmaz.
+  assert.equal(r.values.construction, 'plain');
+  assert.deepEqual(r.values.details, ['layered_sleeve']);
+  assert.equal(core.summary(r, 'tr'), 'Bisiklet yaka · Çıkma kol · Kumaş ? · Ön');
+  assert.doesNotMatch(core.summary(r, 'en'), /Waist|Leg shape|Length|KEY ORME/);
+});
+
+test('bilinmeyen özellik kartta ve özette yer kaplamaz; ipucunda eksik olarak kalır', () => {
+  const r = rec({ ai: { ...crewAi, clo: '?', con: '?' } });
+  assert.doesNotMatch(core.cardsHtml(r, 'tr'), /\?/);
+  assert.equal(r.classId, 'CRW-3TB260-C65P35-F');
+  assert.ok(r.unknown.includes('closure'));
+});
+
+const SET_FABRIC = 'A - 3859-Knitted,Single Jersey,150 gsm,100% Cotton / B - 2832-Knitted,Single Jersey,200 gsm,100% Cotton';
+const setInput = { productType: 'KEY ORME TAKIM-LİSANS', fabricText: SET_FABRIC, hasImage: true, imageRef: 'img-set' }; // i18n-ignore
+const setLine = k => `k=${k}|fam=set|a.fam=top|a.neck=crew|a.sll=none|a.det=contrast_rib|b.fam=bottom|b.wst=elastic_drawcord|b.leg=straight|b.lgl=shorts|b.det=drawcord|prt=front|r=ok`;
+
+test('set: A/B parçaları ayrı özellik ve ayrı kumaşla sınıflanır; kod, özet ve kartlar parça başına', () => {
+  const s = tempStore();
+  store.acceptAnswer(s, { items: [{ id: 'S1', plmId: 'S1', key: 'M1', input: setInput }], sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [setLine('M1')] } });
+  const r = s.publicPayload(() => null).models.S1;
+  assert.equal(r.classId, 'SET/A:CRW-SL-CRB-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F');
+  assert.deepEqual(r.parts.map(p => [p.label, p.family, p.fabric.gsm]), [['A', 'top', 150], ['B', 'bottom', 200]]);
+  assert.deepEqual(r.parts[1].values.details, [], 'lastikli + bağcıklı bel bağcığı zaten söyler');
+  assert.equal(core.summary(r, 'tr'), 'A: Bisiklet yaka · Kolsuz · Kontrast ribana · Süprem 150 gsm · 100% CO | B: Lastikli + bağcıklı · Düz paça · Şort · Süprem 200 gsm · 100% CO · Ön');
+  const html = core.cardsHtml(r, 'tr');
+  assert.match(html, /^<div class="blCellLine"><span class="blCellPart">A<\/span><span class="blCellBody"><span class="blCellTag" data-tone="[1-5]">SET<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
+  assert.match(html, /<span class="blCellPart">B<\/span>[\s\S]*Süprem 200 gsm[\s\S]*data-tone="4">Ön<\/span><\/span><\/div>$/);
+  // Sunum Stüdyosu modeli: parça harfi satır etiketi olur (çip "part" atomu).
+  assert.deepEqual(core.chipLines(r, 'en').map(l => l.label), ['A', 'B']);
+});
+
+test('set: parçasız eski okuma aileye göre bölünür ve bir kez yeniden sorulmak üzere işaretlenir', () => {
+  const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
+  const old = { fam: 'set', neck: 'crew', sll: 'none', wst: 'elastic_drawcord', leg: 'straight', lgl: 'shorts', det: 'contrast_rib+drawcord+side_pockets' };
+  const r = core.buildRecord({ id: 'S', input: setInput, ai: old, fabricPieces: pieces });
+  assert.deepEqual(r.parts.map(p => [p.label, p.family]), [['A', 'top'], ['B', 'bottom']]);
+  assert.deepEqual([r.parts[0].values.neckline, r.parts[0].values.sleeveLength, 'waist' in r.parts[0].values], ['crew', 'none', false]);
+  assert.deepEqual([r.parts[1].values.waist, r.parts[1].values.legLength, 'neckline' in r.parts[1].values], ['elastic_drawcord', 'shorts', false]);
+  assert.deepEqual([r.parts[0].values.details, r.parts[1].values.details], [['contrast_rib'], ['side_pockets']]);
+  assert.equal(r.stale, true);
+  // Yeni okuma (prt içerir) parçasız gelse de döngü olmaz.
+  assert.equal(core.buildRecord({ id: 'S', input: setInput, ai: { ...old, prt: 'front' }, fabricPieces: pieces }).stale, false);
+});
+
+test('çok kumaşlı metin tek kumaş gibi okunmaz; kumaş kodu uzlaşısı parça başına', () => {
+  const s = tempStore();
+  const sweat = { productType: 'Sweat', fabricText: SET_FABRIC, hasImage: true, imageRef: 'img-x' };
+  store.acceptAnswer(s, { items: [{ id: 'W1', plmId: 'W1', key: 'M1', input: sweat }, { id: 'W2', plmId: 'W2', key: 'M2', input: { ...sweat, fabricText: '2832-Single Jersey', imageRef: 'img-y' } }], sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [line('M1') + '|prt=', line('M2') + '|prt='] } });
+  const models = s.publicPayload(() => null).models;
+  assert.deepEqual([models.W1.fabric.type, models.W1.fabric.gsm, models.W1.fabric.compositionKey], ['SINGLE_JERSEY', 150, 'COTTON:100']);
+  // W2'nin eksik yazılmış 2832 kumaşı, W1 setinin B parçasındaki 2832 okumasıyla tamamlanır.
+  assert.deepEqual([models.W2.fabric.gsm, models.W2.fabric.compositionKey], [200, 'COTTON:100']);
+});
+
+test('yeniden sorma kararı görsel adresine bağlı değil; yalnız görselin varlığı ve içerik girer', () => {
+  const base = { productType: 'Sweat', fabricText: BRUSHED, modelName: 'M1' };
+  assert.equal(core.contentFingerprint({ ...base, imageRef: '/api/collection-images/a.jpg' }), core.contentFingerprint({ ...base, imageRef: 'https://shared/x/a.jpg?v=2' }));
+  assert.equal(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, hasImage: true }));
+  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint(base));
+  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', fabricText: UNBRUSHED }));
+  const r = rec({ input: { ...base, imageRef: 'x' } });
+  const payload = store.createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bl-mc-')), 'm.json'));
+  assert.equal(typeof payload.publicPayload, 'function');
+  assert.equal(r.cfp, core.contentFingerprint({ ...base, imageRef: 'x' }));
+});
+
+test('kapsamlı çalıştırma: ▶ menüsü eksikler / işaretliler / tümü; sağ tık yalnız o modeli yeniden sorar', async () => {
+  const vm = require('node:vm');
+  const runs = [];
+  const rows = [{ id: 'r1', plmId: '101' }, { id: 'r2', plmId: '101' }, { id: 'r3', plmId: '102' }, { id: 'r4', plmId: '103' }];
+  const recs = { 101: { ...rec({ id: '101' }), cfp: 'old' }, 102: rec({ id: '102' }) };
+  const doc = { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} };
+  const win = {
+    setTimeout: () => 0, document: doc, BLModelClassCore: core,
+    BLModelClassRunner: { run: async deps => { const models = await deps.listModels(); const stored = await deps.fetchStored(); runs.push(JSON.stringify({ ids: models.map(m => m.id), stored: Object.keys(stored) })); return { state: 'done', done: 0, total: 0 }; } },
+    BuyerLogAI: { ask() {}, uploadFile() {}, getStatus: async () => ({ connected: true }) },
+    BLAIScreenData: { table: () => ({ rows, selectedIds: ['r3'], columns: [] }), rowImage: () => null },
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, appLang: 'tr', AbortController, kolRows: rows, kolColFilters: {}, kolSort: { key: null }, renderKol() {}, fetch: async () => ({ ok: true, json: async () => ({ models: recs, revision: 1 }) }) });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8'), ctx);
+  const ui = win.BLModelClassUI;
+  await ui.ensure();
+  await ui.runManual();
+  assert.equal(runs.pop(), JSON.stringify({ ids: ['101', '102', '103'], stored: ['101', '102'] }), 'eksik/değişen: kayıtlılar karşılaştırılır');
+  const act = ui.contextActions(rows[0], ['r1', 'r2']);
+  assert.equal(act[0].label, 'Bu modeli yeniden sınıfla', 'aynı modelin renk satırları tek model');
+  act[0].run(); await new Promise(r => setImmediate(r));
+  assert.equal(runs.pop(), JSON.stringify({ ids: ['101'], stored: [] }), 'sağ tık: yalnız o model, kayıt yok sayılır');
+  assert.equal(ui.contextActions(rows[0], ['r1', 'r3', 'r4'])[0].label, '3 modeli yeniden sınıfla');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(src, /Eksik ve değişenleri sınıfla \(\$\{missing\}\)/);
+  assert.match(src, /İşaretli \$\{checked\.size\} modeli yeniden sınıfla/);
+  assert.match(src, /if \(ok\) void runManual\(\{ force: true \}\);/);
+  assert.match(src, /fingerprint: Core\.contentFingerprint,/);
+  const sheet = fs.readFileSync(path.join(__dirname, '..', 'public', 'collection-spreadsheet.js'), 'utf8');
+  assert.match(sheet, /contextCoord\.key==='__modelClass__'\?global\.BLModelClassUI\?\.contextActions\?\.\(contextRow,viewRowIds\)/);
+});
+
+test('Sunum Stüdyosu: Model Sınıfı kart (çip) olarak çizilir; değer satırda saklanmadığı için anahtar BLCellChips.raw ile', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
+  const studio = fs.readFileSync(path.join(__dirname, '..', 'public', 'presentation-studio.js'), 'utf8');
+  assert.match(app, /if\(kind==='modelClass'\)return window\.BLModelClassUI\?\.chipModel\?\.\(row\)\|\|null;/);
+  assert.match(app, /if\(kind==='modelClass'\)return window\.BLModelClassUI\?\.chipKey\?\.\(row\)\|\|'';/);
+  assert.match(studio, /raw = root\.BLCellChips\.raw \? String\(root\.BLCellChips\.raw\(spec\.kind, m\.row, spec\.key\) \|\| ''\)/);
+  const lines = core.chipLines(rec(), 'tr');
+  assert.deepEqual(lines.map(l => l.items.map(i => [i.kind, i.t, i.tone])), [
+    [['tag', 'CRW-3TB260-F', lines[0].items[0].tone], ['tag', 'Bisiklet yaka', '5']],
+    [['tag', '3 İplik Şardonlu 260 gsm', '3'], ['tag', '65% CO 35% PES', '3'], ['tag', 'Ön', '4']],
+  ]);
+});
+
+test('istem: aile görselden, çıkma kol tek değer, set parçaları harf önekiyle', () => {
+  const text = prompt.buildInstructions ? '' : fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'lcwai', 'lcwai-prompt.js'), 'utf8');
+  assert.match(text, /Decide "fam" from the image/);
+  assert.match(text, /A layered \(2-in-1\) sleeve is "det=layered_sleeve" alone/);
+  assert.match(text, /For "fam=set" describe EVERY piece separately/);
+  assert.match(text, /"fam=set" ise HER parçayı ayrı yaz/);
+  // Depo önekli parça kodlarını saklar.
+  const s = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'model-class-store.js'), 'utf8');
+  assert.match(s, /\/\^\(\?:\[a-z\]\\\.\)\?\[a-z\]\{1,8\}\$\//);
+});
+
+test('kısa sınıf kodu: karışım ve set parça yapısı koda girmez; ayırt edici tam kod filtre değeri olarak kalır', () => {
+  const a = rec();
+  assert.deepEqual([a.code, a.classId], ['CRW-3TB260-F', 'CRW-3TB260-C65P35-F']);
+  const hood = rec({ ai: { ...crewAi, neck: 'hood', det: 'kangaroo_pocket' }, bomEntry: { placements: [{ placement: 'front_body' }, { placement: 'back_body' }] } });
+  assert.equal(hood.code, 'HOD-KP-3TB260-FB');
+  const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
+  const set = core.buildRecord({ id: 'S', input: setInput, ai: core.parseLine(setLine('M1')), fabricPieces: pieces });
+  assert.deepEqual([set.code, set.classId], ['SET-SJ150/SJ200-F', 'SET/A:CRW-SL-CRB-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F']);
+  // Karışımı farklı iki sınıf kısa kodu paylaşabilir ama filtrede ayrı kalır.
+  const other = '900109-Three Thread Brushed,260 gsm,80% Cotton 20% Polyester';
+  const b = rec({ input: { productType: 'Sweat', fabricText: other }, parsedFabric: store.parsedFabric(other) });
+  assert.equal(b.code, a.code);
+  assert.notEqual(b.classId, a.classId);
+});
+
+test('Sunum Stüdyosu: "Sınıf kodu" kapatılınca Model Sınıfı kartından yalnız kod çipi çıkar', () => {
+  const studio = fs.readFileSync(path.join(__dirname, '..', 'public', 'presentation-studio.js'), 'utf8');
+  const engine = require('../public/presentation-studio-engine');
+  assert.equal(engine.createDoc({}).style.classCode, true);
+  assert.equal(engine.normalizeStyle({ classCode: false }).classCode, false);
+  assert.match(studio, /<label class="psToggle" data-ps="classCodeWrap"><input type="checkbox" data-ps="classCode"><span data-l="classCode"><\/span><\/label>/);
+  assert.match(studio, /\['classCode', 'Sınıf kodu', 'Class code'\]/);
+  assert.match(studio, /if \(ps === 'classCode'\) return commit\(\(\) => \{ S\.doc\.style\.classCode = t\.checked; \}\);/);
+  assert.match(studio, /if \(model && spec\.kind === 'modelClass' && !S\.doc\.style\.classCode\) \{ model = model\.map\(l => \(\{ \.\.\.l, items: \(l\.items \|\| \[\]\)\.filter\(it => !it\.code\) \}\)\)/);
+  // Kod çipi işaretlidir, diğerleri değil.
+  const lines = core.chipLines(rec(), 'tr');
+  assert.deepEqual(lines.map(l => l.items.filter(i => i.code).map(i => i.t)), [['CRW-3TB260-F'], []]);
 });
