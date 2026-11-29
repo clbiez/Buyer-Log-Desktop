@@ -108,7 +108,7 @@ const sharedFieldBorder = d => d.file==='ui-components.css' && SHARED_FIELD_SELE
 }[d.prop]||[]).includes(d.value);
 // User-chosen subtle selector boundary; exact shared selector/token only.
 const sharedRowSelectionBorder = d => d.file==='ui-components.css' && d.selector==='html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
-const sharedNotificationBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)==='.uiFeedback' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
+const sharedNotificationBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)==='.uiFeedbackSurface' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
 const sharedAvatarBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)===':is(#currentUserInitials,.userMenuAvatar .blSteelInitials,.suggestionAvatar)' && d.prop==='border' && d.value==='1px solid var(--ui-mark-edge)';
 // Ürün sahibi kararı (ortak hücre kartları: Artwork, Kumaş; Koleksiyon Durum rozeti):
 // kart/etiket/rozet kenarlığı yalnız bu tam selector'larda ve tasarım tokenlarıyla.

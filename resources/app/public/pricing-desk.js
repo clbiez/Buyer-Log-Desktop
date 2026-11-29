@@ -155,16 +155,19 @@
   function bindThumbs(host){try{window.BLDetailImages?.bindThumbs?.(host);}catch(_){}}
 
   /* ---------------- Bildirim + geri al ---------------- */
-  let toastTimer=null;
+  let closeToast;
   function toast(message,{undo=false}={}){
-    let el=document.getElementById('pdToast');
-    if(!el){el=document.createElement('div');el.id='pdToast';el.className='pdToast';el.setAttribute('role','status');document.body.appendChild(el);}
-    el.innerHTML=`<span>${esc(message)}</span>${undo?`<button type="button" class="tbtn" data-pd-toast-undo>${esc(L('Geri al','Undo'))}</button>`:''}`;
-    el.classList.remove('isOut');el.hidden=false;
-    el.querySelector('[data-pd-toast-undo]')?.addEventListener('click',()=>{undoLast();hideToast();});
-    clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,undo?7000:3200);
+    closeToast?.({immediate:true});
+    closeToast=window.showToast(message,{
+      duration:undo?7000:3200,
+      actions:undo?[{id:'undo',label:L('Geri al','Undo')}]:[],
+      onAction:async(id,{close})=>{
+        if(id!=='undo')return;
+        close({immediate:true});
+        await undoLast();
+      },
+    });
   }
-  function hideToast(){const el=document.getElementById('pdToast');if(!el)return;el.classList.add('isOut');setTimeout(()=>{el.hidden=true;},reducedMotion()?0:190);}
   function snapshot(line){return {price:clean(line.price),approved:!!line.approved};}
   function pushUndo(req,lines,label){
     const entries=lines.filter(Boolean).map(line=>({lineId:line.id,prev:snapshot(line)}));

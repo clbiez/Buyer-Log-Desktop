@@ -3434,8 +3434,7 @@ html[data-ui-system="manifest"] .imageDeleteConfirmActions button {
 }
 html[data-ui-system="manifest"] .imageDeleteConfirmActions .imageDeleteApprove {background:color-mix(in srgb,var(--ui-danger) 14%,var(--ui-surface)) !important;color:var(--ui-danger) !important
 }
-html[data-ui-system="manifest"] .prepareEmailProgressNote {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;color:var(--ui-text) !important;
-  font-size:var(--ui-font-xs) !important;line-height:1.35
+html[data-ui-system="manifest"] .prepareEmailProgressNote {font-size:var(--ui-font-xs) !important;line-height:1.35
 }
 html[data-ui-system="manifest"] .prepareEmailOperationTitle {font-size:var(--ui-font-sm) !important
 }
@@ -3448,10 +3447,6 @@ html[data-ui-system="manifest"] .prepareEmailOperationMeta {color:var(--ui-text-
 html[data-ui-system="manifest"] .prepareEmailOperationMeta small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important;font-weight:650 !important
 }
 html[data-ui-system="manifest"] .prepareEmailOperationMeta em {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;font-style:normal !important
-}
-html[data-ui-system="manifest"] .prepareEmailProgressSpinner {animation:none !important
-}
-html[data-ui-system="manifest"] .prepareEmailOperationBar>span {animation:none !important
 }
 html[data-ui-system="manifest"] .ovNoteDate {color:var(--ui-text-muted) !important;font-weight:600 !important
 }
@@ -4560,10 +4555,6 @@ html[data-ui-system="manifest"] .syncConflictSide pre {background:var(--ui-surfa
 }
 html[data-ui-system="manifest"] .syncConflictSide small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
 }
-html[data-ui-system="manifest"] .plmOpsStrip {z-index:var(--ui-z-popover)
-}
-html[data-ui-system="manifest"] .plmOpsStripInner {background:var(--ui-surface) !important
-}
 html[data-ui-system="manifest"] .plmOpsJob {background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .plmOpsTitle {font-size:var(--ui-font-sm) !important
@@ -4735,10 +4726,6 @@ html[data-ui-system="manifest"] #serverRefreshBtn.spinning .ic,html[data-ui-syst
 }
 @media (prefers-reduced-motion: reduce){
 html[data-ui-system="manifest"] .appBlockingSpinner {animation:none!important
-}
-}
-@media (prefers-reduced-motion: reduce){
-html[data-ui-system="manifest"] .prepareEmailProgressSpinner {animation:none!important
 }
 }
 @media (prefers-reduced-motion: reduce){
@@ -8417,19 +8404,21 @@ html[data-ui-system="manifest"] .sourceRefreshChip,html[data-ui-system="manifest
 }
 html[data-ui-system="manifest"] .sourceToggle {background:transparent !important;font-weight:600 !important;font-family:var(--ui-font-heading) !important
 }
-html[data-ui-system="manifest"] .uiFeedbackRegion {z-index:var(--ui-z-tooltip)
+html[data-ui-system="manifest"] :is(.uiFeedbackDock,.uiFeedbackRegion--center) {z-index:var(--ui-z-tooltip)
 }
-html[data-ui-system="manifest"] .uiFeedback {--ui-feedback-tone:var(--ui-accent);--ui-feedback-surface:var(--ui-surface);background:var(--ui-feedback-surface) !important;color:var(--ui-text) !important;border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .uiFeedbackSurface {background:var(--ui-feedback-surface,var(--ui-surface)) !important;color:var(--ui-text) !important;border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important
 }
-html[data-ui-system="manifest"] .uiFeedback--loading,html[data-ui-system="manifest"] .uiFeedback--info {--ui-feedback-tone:var(--ui-accent);--ui-feedback-surface:color-mix(in srgb,var(--ui-selected) 54%,var(--ui-surface))
+html[data-ui-system="manifest"] .uiFeedback {--ui-feedback-tone:var(--ui-accent);transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+}
+html[data-ui-system="manifest"] :is(.uiFeedback--loading,.uiFeedback--info) {--ui-feedback-surface:color-mix(in srgb,var(--ui-accent) 8%,var(--ui-surface))
 }
 html[data-ui-system="manifest"] .uiFeedback--empty {--ui-feedback-tone:var(--ui-text-muted);--ui-feedback-surface:var(--ui-surface-soft)
 }
-html[data-ui-system="manifest"] .uiFeedback--success {--ui-feedback-tone:var(--ui-success);--ui-feedback-surface:color-mix(in srgb,var(--ui-success-bg) 64%,var(--ui-surface))
+html[data-ui-system="manifest"] .uiFeedback--success {--ui-feedback-tone:var(--ui-success);--ui-feedback-surface:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface))
 }
-html[data-ui-system="manifest"] .uiFeedback--warning {--ui-feedback-tone:var(--ui-warning);--ui-feedback-surface:color-mix(in srgb,var(--ui-warning-bg) 64%,var(--ui-surface))
+html[data-ui-system="manifest"] .uiFeedback--warning {--ui-feedback-tone:var(--ui-warning);--ui-feedback-surface:color-mix(in srgb,var(--ui-warning) 10%,var(--ui-surface))
 }
-html[data-ui-system="manifest"] .uiFeedback--error {--ui-feedback-tone:var(--ui-danger);--ui-feedback-surface:color-mix(in srgb,var(--ui-danger-bg) 64%,var(--ui-surface))
+html[data-ui-system="manifest"] .uiFeedback--error {--ui-feedback-tone:var(--ui-danger);--ui-feedback-surface:color-mix(in srgb,var(--ui-danger) 10%,var(--ui-surface))
 }
 html[data-ui-system="manifest"] .uiFeedbackIcon,html[data-ui-system="manifest"] .uiFeedbackSpinner {color:var(--ui-feedback-tone) !important
 }
@@ -8446,10 +8435,6 @@ html[data-ui-system="manifest"] .uiFeedbackClose:hover {background:var(--ui-surf
 html[data-ui-system="manifest"] .uiFeedbackClose:focus-visible {color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .uiFeedbackDetail {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-@media (prefers-reduced-motion:reduce){
-html[data-ui-system="manifest"] .uiFeedback {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
-}
 }
 html[data-ui-system="manifest"] .dmPanel,html[data-ui-system="manifest"] .dmLabPanel {background:var(--ui-surface) !important
 }
@@ -8489,8 +8474,6 @@ html[data-ui-system="manifest"] .blOrb[data-state="warn"] {background:var(--ui-w
 html[data-ui-system="manifest"] .blOrb[data-state="done"] {background:var(--ui-success) !important}
 html[data-ui-system="manifest"] .blOrb[data-state="idle"] {background:var(--ui-text-muted) !important}
 @media(prefers-reduced-motion:reduce){html[data-ui-system="manifest"] .blOrb,html[data-ui-system="manifest"] .blOrb::after{animation:none!important;transition:none!important}}
-html[data-ui-system="manifest"] .uiFeedbackRegion--edge {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
-}
 html[data-ui-system="manifest"] #ovEmpty:has(>.uiState--loading) {z-index:var(--ui-z-sticky);background:transparent !important
 }
 html[data-ui-system="manifest"] #ovEmpty>.uiState--loading {background:var(--ui-surface) !important;animation:none !important
@@ -9154,12 +9137,6 @@ html[data-ui-system="manifest"] .pdHints kbd {background:var(--ui-surface) !impo
 }
 html[data-ui-system="manifest"] .pdFlash {animation:none !important
 }
-html[data-ui-system="manifest"] .pdToast {z-index:var(--ui-z-tooltip);background:var(--ui-text) !important;color:var(--ui-on-accent) !important;font-size:var(--ui-font-sm) !important;animation:none !important
-}
-html[data-ui-system="manifest"] .pdToast.isOut {animation:none !important
-}
-html[data-ui-system="manifest"] .pdToast .tbtn {background:transparent !important;color:var(--ui-on-accent) !important
-}
 html[data-ui-system="manifest"] .pdLane {background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .pdLaneHead {font:700 var(--ui-font-xs) var(--ui-font-heading) !important;text-transform:uppercase;letter-spacing:.04em
@@ -9333,7 +9310,7 @@ html[data-ui-system="manifest"] .pdHighlight {font-size:var(--ui-font-sm) !impor
 html[data-ui-system="manifest"] .pdHighlight small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
 }
 @media (prefers-reduced-motion:reduce){
-html[data-ui-system="manifest"] .pdShell *,html[data-ui-system="manifest"] .pdToast,html[data-ui-system="manifest"] .pdScopePanel {animation:none!important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .pdShell *,html[data-ui-system="manifest"] .pdScopePanel {animation:none!important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 }
 @media (prefers-reduced-motion:reduce){
@@ -15760,9 +15737,9 @@ html[data-ui-system="manifest"] .railFoot .railAppearanceMenu button {width:100%
 html[data-ui-system="manifest"] .railFoot .railAppearanceMenu button span {display:inline !important
 }
 /* Seçim çubuğu: tablonun altında, içerik alanının ortasında. */
-html[data-ui-system="manifest"] .blSelectionBarHost {position:fixed;left:var(--ui-rail-width);right:0;bottom:44px;display:flex;justify-content:center;pointer-events:none;z-index:var(--ui-z-popover)
+html[data-ui-system="manifest"] .blSelectionBarHost {position:fixed;left:var(--ui-rail-width);right:0;bottom:var(--ui-selection-bar-bottom);display:flex;justify-content:center;pointer-events:none;z-index:var(--ui-z-popover)
 }
-html[data-ui-system="manifest"] .blSelectionBar {pointer-events:auto;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 14px;background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;color:var(--ui-text)
+html[data-ui-system="manifest"] .blSelectionBar {pointer-events:auto;display:flex;align-items:center;gap:4px;padding:var(--ui-selection-bar-padding-block) 6px var(--ui-selection-bar-padding-block) 14px;background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;color:var(--ui-text)
 }
 html[data-ui-system="manifest"] .blSelectionBar[hidden] {display:none !important
 }

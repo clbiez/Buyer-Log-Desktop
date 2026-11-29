@@ -53,7 +53,7 @@ test('sayfa şeridi YALNIZ kendi kapsamının işlerini gösterir', () => {
   // Sessiz arka plan işleri şeritte gösterilmez (kullanıcıya hissettirilmez).
   assert.match(block, /jobsForScope\(scope\)\.filter\(job => job\.running && !job\.background\)/);
   // Kapsam yoksa şerit hiç gösterilmez; başka sayfanın işi sızmaz.
-  assert.match(block, /if \(!scope \|\| !running\.length\)/);
+  assert.match(block, /const running = scope \? jobsForScope\(scope\)[^;]+ : \[\];[\s\S]+if \(!running\.length\) \{\s*host\?\.remove\(\)/);
 });
 
 test('operasyon merkezi kapsam süzmez — hepsini gösterir', () => {

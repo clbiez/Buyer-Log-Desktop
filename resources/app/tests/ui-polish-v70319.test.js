@@ -39,24 +39,29 @@ function mountBar({tab='cp',cp=0,disabled={}}={}){
   const listeners={},nodes={};
   const el=()=>({hidden:false,dataset:{},children:[],attrs:{},className:'',id:'',innerHTML:'',appendChild(c){this.children.push(c);},setAttribute(k,v){this.attrs[k]=v;},addEventListener(t,f){(this.l||(this.l={}))[t]=f;},contains:()=>false,querySelector:()=>null});
   for(const id of ['navCopy','cpExcelBtn','cpToolsBtn'])nodes[id]={id,disabled:Boolean(disabled[id]),clicks:0,click(){this.clicks++;}};
-  const body=el();body.dataset.activeTab=tab;
+  const body=el(),bodyClasses=new Set();
+  body.dataset.activeTab=tab;
+  body.classList={add:name=>bodyClasses.add(name),remove:name=>bodyClasses.delete(name)};
   const document={readyState:'complete',body,createElement:el,getElementById:id=>nodes[id]||null,addEventListener:(t,f)=>{listeners[t]=f;}};
   const window={document,appLang:'tr',requestAnimationFrame:f=>{f();return 1;},setInterval:()=>1,clearInterval(){},MutationObserver:class{observe(){}}};
   const ctx={window,appLang:'tr',state:{cpSelected:new Set(Array.from({length:cp},(_,i)=>i)),ordersSelected:new Set()},kolSelected:new Set()};
   vm.runInNewContext(BAR,ctx);
-  return {ctx,bar:body.children[0].children[0],nodes,fire:()=>listeners.change({target:{}})};
+  return {ctx,bar:body.children[0].children[0],bodyClasses,nodes,fire:()=>listeners.change({target:{}})};
 }
 
 test('seçim çubuğu yalnız seçim varken görünür, gerçek düğmelerin pasif durumunu yansıtır',()=>{
   const empty=mountBar({cp:0});
   assert.equal(empty.bar.hidden,true);
+  assert.equal(empty.bodyClasses.has('blSelectionBarVisible'),false);
   const s=mountBar({cp:3,disabled:{cpExcelBtn:false,navCopy:true}});
   assert.equal(s.bar.hidden,false);
+  assert.equal(s.bodyClasses.has('blSelectionBarVisible'),true);
   assert.match(s.bar.innerHTML,/<b>3<\/b> satır seçili/);
   assert.match(s.bar.innerHTML,/data-selection-target="navCopy" disabled/);
   assert.match(s.bar.innerHTML,/data-selection-target="cpExcelBtn">/);
   s.ctx.state.cpSelected.clear();s.fire();
   assert.equal(s.bar.hidden,true);
+  assert.equal(s.bodyClasses.has('blSelectionBarVisible'),false);
   const other=mountBar({tab:'overview',cp:5});
   assert.equal(other.bar.hidden,true);
 });

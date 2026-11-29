@@ -18,10 +18,12 @@ function between(start,end){
 test('Prepare E-Mail uses the lower-right Operation Center summary and stacks above PLM jobs',()=>{
   const block=between('function prepareEmailProgressStart','function renderKolMfrModal');
   assert.match(block,/prepareEmailProgressNote/);
-  assert.match(block,/plmOpsStrip/);
-  assert.match(block,/plmStrip\.offsetHeight/);
-  assert.match(block,/note\.style\.right='16px'/);
-  assert.match(block,/note\.style\.bottom=/);
+  assert.match(block,/prepareEmailProgressNote uiFeedbackSurface/);
+  assert.match(block,/window\.BLUI\.feedbackDock\(\)\.appendChild\(note\)/);
+  assert.match(block,/const interval=setInterval\(tick,1000\)/);
+  assert.match(block,/renderLanguage:render/);
+  assert.match(APP,/_prepareEmailProgressNote\?\.renderLanguage\(\)/);
+  assert.doesNotMatch(block,/offsetHeight|note\.style\.|addEventListener\('scroll'/);
   assert.match(block,/prepareEmailOperationTitle/);
   assert.match(block,/prepareEmailOperationStage/);
   assert.match(block,/plmOpsBadge isRun/);
@@ -43,10 +45,9 @@ test('e-mail generation updates the live Operation Center stage and always remov
 
 test('e-mail Operation Center card reuses PLM visual language and busy-button styling',()=>{
   assert.match(CSS,/\.prepareEmailProgressNote\{/);
-  assert.match(CSS,/right:16px;bottom:16px/);
+  assert.match(CSS,/\.uiFeedbackDock\{\s*position:fixed;right:0;bottom:var\(--ui-feedback-bottom\)/);
   assert.match(CSS,/\.prepareEmailOperationTitle\{/);
   assert.match(CSS,/\.prepareEmailOperationStage\{/);
   assert.match(CSS,/\.prepareEmailOperationBar>span\{/);
-  assert.match(CSS,/\.prepareEmailProgressSpinner\{/);
   for(const id of ["cpProdStatusBtn","kolSendPricingBtn"]) assert.ok(CSS.includes(`#${id}.prepareEmailBusy`));
 });
