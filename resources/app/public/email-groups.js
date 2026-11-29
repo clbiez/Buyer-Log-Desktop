@@ -153,6 +153,14 @@
   function recordFor(name) { return directory.get(dirKey(name)) || null; }
   function recipientsFor(name) { return (recordFor(name)?.recipients || []).filter(r => !r.invalid); }
   function emailFor(name) { return formatRecipients(recipientsFor(name)); }
+  /* Üretici seçim pencerelerindeki ülke / üretim alanı süzgeci: değerler kartta
+     (Üreticiler → Yenile ile siparişlerden yazılır). Kart yoksa boş döner. */
+  function classificationFor(name) {
+    const record = recordFor(name);
+    return record
+      ? { country: headingName(S.data.countries, record.countryId), areas: typeNames(record) }
+      : { country: '', areas: [] };
+  }
 
   /* ---------------- yardımcılar ---------------- */
 
@@ -811,7 +819,7 @@
     prepareEmailCandidates, importFromPrepareEmail, importSummaryText, reconcileLegacyDirectoryIfSparse };
   /* Prepare E-Mail bu rehberden okur. Ayrı bir nesne olmasının sebebi, adres
      sorgulamak için e-posta grupları EKRANINA hiç ihtiyaç duyulmamasıdır. */
-  window.BLEmailDirectory = { emailFor, recordFor, recipientsFor, ensureDirectory, parseRecipients, formatRecipients, records:()=>S.data.records.slice(), size: () => directory.size };
+  window.BLEmailDirectory = { emailFor, recordFor, recipientsFor, ensureDirectory, parseRecipients, formatRecipients, records:()=>S.data.records.slice(), size: () => directory.size, classificationFor };
   // Açılışta bir kez okunur; ilk e-posta hazırlamada rehber hazır olsun.
   setTimeout(() => { void ensureDirectory().then(() => reconcileLegacyDirectoryIfSparse()); }, 2500);
 })();
