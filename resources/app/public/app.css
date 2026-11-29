@@ -1241,6 +1241,8 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .prepareEmailToolGroup.prepareTopicTitle{grid-column:2 / 4;}
 .prepareEmailToolLabel{white-space:nowrap;}
 .prepareEmailTools #kolMfrSearch{min-width:0;width:100%;}
+.prepareEmailToolGroup.prepareEmailFilterGroup{grid-column:1 / -1;min-height:40px;padding-top:0;}
+.prepareEmailFilter{height:32px;min-width:150px;max-width:240px;box-sizing:border-box;padding:0 8px;}
 .prepareEmailActiveTopic{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .mailTopicNav{padding:8px;overflow:auto;}
 .mailTopicListHead{position:sticky;top:-8px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -8px 8px;padding:8px;}

@@ -3451,6 +3451,19 @@ app.post('/api/email-groups/asas-cards', userAccess.requirePermission('manageBus
     emailGroupsRespond(res, { summary: result.summary });
   } catch (err) { apiError(res, err, 'Üretici kartları oluşturulamadı.'); }
 });
+/* Üretici kartlarının ülke / üretim alanı, Üreticiler sayfasındaki Yenile ile
+   database'den (siparişlerden) eşlenir; elle girilmiş değer silinir. Adaylar
+   istemcinin yüklü Orders verisinden gelir; kurallar classifyRecords'tadır. */
+app.post('/api/email-groups/classify', userAccess.requirePermission('manageBusinessRules'), express.json({ limit: '4mb' }), (req, res) => {
+  try {
+    const result = emailGroupsStore.classifyRecords((req.body || {}).records, emailGroupsActor(req));
+    if (result.changed) {
+      userAccess.appendAudit(req.currentUser, 'MANUFACTURER_CARDS_CLASSIFIED', 'asas', { updated: result.summary.updated.length, cleared: result.summary.cleared.length, locked: result.summary.locked.length });
+      publishSharedMasterChange('emailGroups', req);
+    }
+    emailGroupsRespond(res, { summary: result.summary });
+  } catch (err) { apiError(res, err, 'Üretici kartlarının ülke ve üretim alanı güncellenemedi.'); }
+});
 app.post('/api/email-groups/records/:id/link', userAccess.requirePermission('manageBusinessRules'), express.json({ limit: '256kb' }), (req, res) => {
   try {
     const result = emailGroupsStore.linkRecord(req.params.id, (req.body || {}).name, emailGroupsActor(req));
