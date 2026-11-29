@@ -16378,18 +16378,15 @@ html[data-ui-system="manifest"] .pdColHide {z-index:var(--ui-z-data);background:
 html[data-ui-system="manifest"] .pdColHide:hover,html[data-ui-system="manifest"] .pdColHide:focus-visible {color:var(--ui-accent) !important
 }
 
-/* MB date calculator uses the shared floating surface, metric and table tokens. */
-html[data-ui-system="manifest"] .mbCalcMetrics strong,
+/* Transit time calculator uses the shared floating surface and table tokens. */
 html[data-ui-system="manifest"] .mbCalc td {font-variant-numeric:tabular-nums;}
-html[data-ui-system="manifest"] .mbCalc label,
-html[data-ui-system="manifest"] .mbCalcMetrics span {color:var(--ui-text-secondary);}
-html[data-ui-system="manifest"] .mbCalcMetrics span,
-html[data-ui-system="manifest"] .mbCalcHint {font-size:var(--ui-font-xs);}
-html[data-ui-system="manifest"] .mbCalcMetrics .isLate {color:var(--ui-danger);}
-html[data-ui-system="manifest"] .mbCalcHint,
+html[data-ui-system="manifest"] .mbCalcHint {font-size:var(--ui-font-xs);color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .mbCalcAverages h3 {font:600 var(--ui-font-xs) var(--ui-font-body);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .mbCalc :is(.isLate,input.isLate) {color:var(--ui-danger);}
+html[data-ui-system="manifest"] .mbCalc tr.isSelected > * {background:var(--ui-selected);color:var(--ui-selected-ink);}
+html[data-ui-system="manifest"] .mbCalc tr.isSelected > .isLate {background:var(--ui-danger-bg);color:var(--ui-danger);}
 html[data-ui-system="manifest"] .mbCalc td small {color:var(--ui-text-muted);}
-html[data-ui-system="manifest"] .mbCalc :is(input,select) {font:inherit;}
-html[data-ui-system="manifest"] .mbCalcFields [data-field="ex"] {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .mbCalc :is(input,select) {font:inherit;font-variant-numeric:tabular-nums;}
 html[data-ui-system="manifest"] .mbCalc thead th {
   z-index:var(--ui-z-data);
   background:var(--ui-header-bg);
@@ -16397,4 +16394,3 @@ html[data-ui-system="manifest"] .mbCalc thead th {
   font-size:var(--ui-font-xs);
 }
 html[data-ui-system="manifest"] .mbCalc tbody th {font-weight:500;text-transform:none;}
-html[data-ui-system="manifest"] .mbCalcDate {background:transparent;color:var(--ui-accent);text-decoration:underline;font:inherit;}

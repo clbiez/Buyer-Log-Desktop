@@ -7,62 +7,50 @@
 })(globalThis, function (calendar, transit) {
   'use strict';
 
+  /* Yol Süresi Hesaplama: CP'deki Country / Ex-Factory / Ex→Retail / Retail
+     ilişkisi (Ex→Retail = Retail − Ex-Factory, takvim günü) ve yol süresi
+     kurallarından ülke × vasıta ortalama gün sayıları. Kural eşleştirmesi
+     business-rules.js'teki ortak politikayı kullanır; ikinci bir eşleme yok. */
   const DAY_MS = 86400000;
   const ordinal = transit.defaultDateOrdinal;
   const iso = day => new Date(day * DAY_MS).toISOString().slice(0, 10);
+  const dayOf = value => ordinal(calendar.toISO(value));
 
-  function targetDates(mode, value) {
-    let mb;
-    if (mode === 'month') {
-      const parts = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
-      if (!parts) return null;
-      mb = calendar.businessMonthRange(Number(parts[1]), Number(parts[2]))?.end;
-    } else {
-      mb = calendar.toISO(value);
-    }
-    return mb ? { mb, retail: iso(ordinal(mb) - transit.RETAIL_TO_MB_DAYS) } : null;
-  }
-
-  function latestExFactory({ retail, country, delType, season, rules }) {
-    const deadline = ordinal(calendar.toISO(retail));
-    const type = transit.transitDelTypeKey(delType);
-    if (deadline == null || !type) return null;
-
-    const matchingRules = (rules || []).filter(rule => transit.transitDelTypeKey(rule.delType) === type
-      && transit.transitRuleCountryMatches(rule, country)
-      && transit.transitRuleSeasonMatches(rule, season));
-    const starts = new Set([-Infinity]);
-    for (const rule of matchingRules) {
-      const start = ordinal(rule.exfStart);
-      const end = ordinal(rule.exfEnd);
-      if (start != null && start <= deadline) starts.add(start);
-      if (end != null && end < deadline) starts.add(end + 1);
-    }
-
-    // Within each window the same rules apply. Search newest first, since a
-    // shorter route in a later window can beat subtracting today's transit days.
-    let end = deadline;
-    for (const start of [...starts].sort((a, b) => b - a)) {
-      const resolved = transit.resolveTransitDays({
-        exFactory: iso(end), rules: matchingRules, season, country, delType, forceRules: true,
-      });
-      if (resolved.days != null) {
-        const candidate = Math.min(end, deadline - Math.ceil(resolved.days));
-        if (candidate >= start) {
-          const source = resolved.rule ? (resolved.rule.countries?.length ? 'country' : 'general') : 'default';
-          return { date: iso(candidate), days: resolved.days, source };
-        }
-      }
-      end = start - 1;
-    }
-    return null;
-  }
-
-  function availableDays(retail, exFactory) {
-    const end = ordinal(calendar.toISO(retail));
-    const start = ordinal(calendar.toISO(exFactory));
+  function exToRetailDays(exFactory, retail) {
+    const start = dayOf(exFactory);
+    const end = dayOf(retail);
     return start == null || end == null ? null : end - start;
   }
 
-  return { targetDates, latestExFactory, availableDays };
+  function shiftDate(value, days) {
+    const day = dayOf(value);
+    return day == null || !Number.isInteger(days) ? '' : iso(day + days);
+  }
+
+  /* Ülkeye özel kurallar varsa yalnız onların, yoksa genel (ülkesiz)
+     kuralların ortalaması; ikisi de yoksa vasıtanın varsayılan günü.
+     Sezon ve Ex-Factory tarih aralıkları ayrı kurallar olarak ortalamaya girer. */
+  function averageTransitDays({ country, delType, rules }) {
+    const type = transit.transitDelTypeKey(delType);
+    if (!type) return null;
+    const matching = (rules || []).filter(rule => transit.transitDelTypeKey(rule && rule.delType) === type
+      && Number.isFinite(Number(rule.days)));
+    const countryKey = transit.transitCountryKey(country);
+    const specific = countryKey ? matching.filter(rule => (rule.countries || []).length
+      && transit.transitRuleCountryMatches(rule, country)) : [];
+    const general = matching.filter(rule => !(rule.countries || []).length);
+    const used = specific.length ? specific : general;
+    if (used.length) {
+      const total = used.reduce((sum, rule) => sum + Number(rule.days), 0);
+      return {
+        days: Math.round((total / used.length) * 10) / 10,
+        count: used.length,
+        source: specific.length ? 'country' : 'general',
+      };
+    }
+    const fallback = transit.defaultTransitDays(delType);
+    return fallback == null ? null : { days: fallback, count: 0, source: 'default' };
+  }
+
+  return { exToRetailDays, shiftDate, averageTransitDays };
 });
