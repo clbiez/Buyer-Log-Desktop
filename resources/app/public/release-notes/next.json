@@ -1,14 +1,95 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "collection-model-class-parallel",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: LCW AI’a aynı anda iki istek",
+        "en": "Model Class: two LCW AI requests at once"
+      },
+      "body": {
+        "tr": "Sınıflandırma artık LCW AI’ı tek tek beklemez; aynı anda iki pafta gönderir. Üçüncü yuva LCW AI sohbeti ve BOM analizi için boş kalır: LCW AI meşgul derse sınıflandırma kendiliğinden tek isteğe iner, sohbet beklemez. Hız sınırında tüm istekler birlikte bekler; giriş, kota veya görsel doğrulama sorununda çalışma durur ve nedeni başlıkta görünür.",
+        "en": "Classification no longer waits for LCW AI one request at a time; it sends two sheets at once. The third slot stays free for the LCW AI chat and BOM analysis: when LCW AI reports busy, classification drops to a single request on its own and the chat does not wait. On a rate limit all requests wait together; on a sign-in, quota or image verification problem the run stops and the reason shows in the header."
+      },
+      "visual": {
+        "kind": "none",
+        "reason": {
+          "tr": "Arka plan istek düzeni değişti; ekranda değişen bir öğe yok (ilerleme göstergesi aynı).",
+          "en": "The background request pattern changed; no on-screen element changed (the progress indicator is the same)."
+        }
+      }
+    },
+    {
+      "id": "collection-model-class-details",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: güvenilmeyen detaylar yazılmaz",
+        "en": "Model Class: unreliable details are no longer written"
+      },
+      "body": {
+        "tr": "Kontrast astar, kontrast ribana, şerit, biye ve kontrast kol gibi renk/kumaş farkına dayanan detaylar; nakış, aplike, arma ve pul gibi süslemeler; kesik kenar ve yıpratma gibi yıkama efektleri artık sınıfa yazılmaz. Bunlar çizimden güvenilir okunmuyordu; baskı ve artwork zaten PLM BOM’dan gelir. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir; sınıf kodu da kısalır (ör. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB).",
+        "en": "Details based on colour or fabric contrast (contrast lining, contrast rib, tape, piping, contrast sleeve), embellishments (embroidery, appliqué, badges, sequins) and wash effects (raw edge, distressed) are no longer written into the class. They could not be read reliably from the sketch; print and artwork already come from the PLM BOM. Existing records are corrected without asking LCW AI again, and the class code gets shorter (e.g. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-model-class-manual",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: çift tıkla elle düzeltme",
+        "en": "Model Class: correct manually with a double-click"
+      },
+      "body": {
+        "tr": "Model Sınıfı hücresine çift tıklayınca açılan pencerede LCW AI okuması özellik bazında düzeltilebilir: ürün ailesi, yaka, kapama, kol boyu, bel, paça, boy, gövde kurgusu ve detaylar. Boş seçim LCW AI değerini kullanır; set modellerde her parça ayrı düzeltilir. Düzeltmeler ayrı saklanır ve model yeniden sınıflandırıldığında da korunur; \"LCW AI sonucuna dön\" ile kaldırılır. Kim düzelttiği hücre ipucunda görünür ve filtrede \"Elle düzeltilmiş\" seçilebilir. Kumaş ve baskı PLM’den kuralla gelmeye devam eder.",
+        "en": "Double-click a Model Class cell to correct the LCW AI reading per attribute: product family, neckline, closure, sleeve length, waist, leg shape, length, construction and details. An empty choice uses the LCW AI value; in sets each piece is corrected separately. Corrections are stored separately and kept when the model is classified again; \"Back to LCW AI result\" removes them. Who corrected it shows in the cell tooltip, and the filter offers \"Corrected manually\". Fabric and print still come from PLM by rule."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-model-class-set-fabric",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: takımlarda kumaş tipi ve gramaj",
+        "en": "Model Class: fabric type and weight in sets"
+      },
+      "body": {
+        "tr": "Takım modellerinde Model Sınıfı kumaşı \"Kumaş ?\" ve gramajsız gösteriyordu: sınıflandırma ham PLM kumaş metni yerine Kumaş sütununda görünen özeti okuyordu ve A/B parçalarını ayıramıyordu. Artık ham PLM metni okunur; her parçanın tipi ve gramajı ayrı yazılır, kumaş kodu da korunur. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir. Kumaş metni ve arayüz dili değişikliği artık modelleri yeniden LCW AI’a göndermez; kumaş her zaman güncel PLM metninden kuralla okunur.",
+        "en": "In sets, Model Class showed the fabric as \"Fabric ?\" without a weight: classification read the summary shown in the Fabric column instead of the raw PLM fabric text and could not split pieces A/B. It now reads the raw PLM text; each piece gets its own type and weight and the fabric code is kept. Existing records are corrected without asking LCW AI again. Changing the fabric text or the interface language no longer sends models to LCW AI again; the fabric is always read by rule from the current PLM text."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

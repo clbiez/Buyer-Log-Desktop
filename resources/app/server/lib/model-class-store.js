@@ -124,24 +124,61 @@ function fabricConsensus(entries, cacheKey) {
   return out;
 }
 const recordCache = new WeakMap();
-function recordOf(entry, bomEntryFor, consensus = null) {
+function recordOf(entry, bomEntryFor, consensus = null, manual = null) {
   const bom = typeof bomEntryFor === 'function' ? bomEntryFor(entry.input.plmId || entry.id) : null;
   const list = fabricPiecesOf(entry.input.fabricText);
   const overrides = list.map(p => (consensus ? consensus.get(fabricCodeOf(p.parsed)) || null : null));
   const hit = recordCache.get(entry);
-  if (hit && hit.bom === bom && hit.overrides.length === overrides.length && hit.overrides.every((o, i) => o === overrides[i])) return hit.rec;
+  if (hit && hit.bom === bom && hit.manual === manual && hit.overrides.length === overrides.length && hit.overrides.every((o, i) => o === overrides[i])) return hit.rec;
   const parsed = list.length ? list[0].parsed : null;
   const rec = core.buildRecord({ id: entry.id, input: entry.input, ai: entry.ai, parsedFabric: list.length > 1 ? null : parsed, fabricOverride: list.length > 1 ? null : overrides[0] || null,
-    fabricPieces: list.length > 1 ? list.map((p, i) => ({ label: p.label, parsedFabric: p.parsed, override: overrides[i] })) : null, bomEntry: bom, model: entry.model, at: entry.at });
-  recordCache.set(entry, { bom, overrides, rec });
+    fabricPieces: list.length > 1 ? list.map((p, i) => ({ label: p.label, parsedFabric: p.parsed, override: overrides[i] })) : null, bomEntry: bom, manual, model: entry.model, at: entry.at });
+  recordCache.set(entry, { bom, overrides, manual, rec });
   return rec;
 }
 /* İstemciye giden görünüm: çizim, ipucu ve parmak izi için gerekenler (uzun anahtar/not yok). */
 function publicRecord(rec) {
-  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), classId: rec.classId, code: rec.code, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
+  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), manual: rec.manual, auto: rec.auto, ffp: core.fabricKey(rec.fabricText), classId: rec.classId, code: rec.code, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
 }
 
-function createStore(file = DEFAULT_FILE) {
+/* Elle düzeltmeler: kullanıcının emeği, türetilmiş depodan AYRI dosyada (sınıflar silinip yeniden
+   üretilse de kalır). Yalnız sözlükte doğrulanmış değerler (core.sanitizeManual) ve kim/ne zaman. */
+const overrideFileFor = file => file.replace(/\.json$/i, '') + '-overrides.json';
+function emptyOverrides() { return { schemaVersion: 1, models: {}, _revision: 0, _updatedAt: null }; }
+function normalizeOverrides(raw) {
+  const out = emptyOverrides();
+  if (!raw || typeof raw !== 'object') return out;
+  out._revision = Number.isFinite(Number(raw._revision)) ? Math.max(0, Math.floor(Number(raw._revision))) : 0;
+  out._updatedAt = raw._updatedAt ? text(raw._updatedAt, 40) : null;
+  for (const [id, m] of Object.entries(raw.models || {}).slice(0, MAX_MODELS)) {
+    const key = text(id, 120), clean = core.sanitizeManual(m);
+    if (key && clean) out.models[key] = Object.freeze({ ...clean, by: text(m.by, 80), at: text(m.at, 40) });
+  }
+  return out;
+}
+function createOverrideStore(file) {
+  let cached = null, cachedIdentity = '';
+  const identity = () => { try { const s = fs.statSync(file); return `${s.mtimeMs}:${s.size}:${s.ino}`; } catch (_) { return ''; } };
+  const write = value => atomicWriteBuffer(file, Buffer.from(JSON.stringify(value), 'utf8'));
+  function remember(value) { cachedIdentity = identity(); cached = cachedIdentity ? value : null; return value; }
+  function load() {
+    const id = identity();
+    if (cached && id && id === cachedIdentity) return cached;
+    return remember(readJsonWithValidatedBackup(file, { fallback: emptyOverrides, normalize: normalizeOverrides, restore: restored => write(restored) }));
+  }
+  function set(modelId, raw, by, now = new Date().toISOString()) {
+    const key = text(modelId, 120), clean = core.sanitizeManual(raw);
+    if (!key) throw Object.assign(new Error('Model bulunamadı. / Model not found.'), { statusCode: 400, code: 'VALIDATION_ERROR' });
+    const current = load(), next = { ...current, models: { ...current.models } };
+    if (clean) next.models[key] = Object.freeze({ ...clean, by: text(by, 80), at: now }); else delete next.models[key];
+    next._revision += 1; next._updatedAt = now;
+    write(next); remember(next);
+    return next.models[key] || null;
+  }
+  return { file, load, get: id => load().models[text(id, 120)] || null, set, clear: (id, by, now) => set(id, null, by, now), revision: () => load()._revision };
+}
+
+function createStore(file = DEFAULT_FILE, { overrides = createOverrideStore(overrideFileFor(file)) } = {}) {
   let cached = null, cachedIdentity = '';
   const identity = () => { try { const s = fs.statSync(file); return `${s.mtimeMs}:${s.size}:${s.ino}`; } catch (_) { return ''; } };
   const write = value => atomicWriteBuffer(file, Buffer.from(JSON.stringify(value), 'utf8'));
@@ -180,12 +217,39 @@ function createStore(file = DEFAULT_FILE) {
     const consensus = fabricConsensus(Object.values(store.models), store.models);
     for (const entry of Object.values(store.models)) {
       if (want && !want.has(entry.id)) continue;
-      models[entry.id] = publicRecord(recordOf(entry, bomEntryFor, consensus));
+      models[entry.id] = publicRecord(recordOf(entry, bomEntryFor, consensus, overrides.get(entry.id)));
     }
-    return { models, count: Object.keys(store.models).length, taxonomy: core.TAXONOMY_VERSION, stats: store.stats, revision: store._revision, updatedAt: store._updatedAt };
+    return { models, count: Object.keys(store.models).length, taxonomy: core.TAXONOMY_VERSION, stats: store.stats, revision: revision(), updatedAt: store._updatedAt };
   }
-  const revision = () => load()._revision;
-  return { file, load, save, noteVisionFailure, publicPayload, revision };
+  // Sınıflar ve düzeltmeler ayrı sayılır; ikisi de yalnız artar → toplam her değişiklikte artar (koşullu okuma).
+  const revision = () => load()._revision + overrides.revision();
+  /* Elle düzeltme: yalnız sınıflanmış model (girdisi ve AI okuması depoda); null → AI sonucuna dön. */
+  function setManual(modelId, raw, by, bomEntryFor, now = new Date().toISOString()) {
+    const all = load(), entry = all.models[text(modelId, 120)];
+    if (!entry) throw Object.assign(new Error('Bu model henüz sınıflanmadı; önce sınıflandırın. / This model is not classified yet; classify it first.'), { statusCode: 404, code: 'MODEL_CLASS_NOT_FOUND' });
+    const manual = raw ? overrides.set(entry.id, raw, by, now) : overrides.clear(entry.id, by, now);
+    const consensus = fabricConsensus(Object.values(all.models), all.models);
+    return { record: publicRecord(recordOf(entry, bomEntryFor, consensus, manual)), revision: revision() };
+  }
+  /* Kayıtlı kumaş metnini güncel PLM metniyle eşitler (LCW AI'a sormadan): kumaş fasetleri kuralla
+     yeniden hesaplanır. Yalnız sınıflanmış modeller; AI okuması ve parmak izi değişmez. */
+  function syncInputs(rawItems, bomEntryFor, now = new Date().toISOString()) {
+    const current = load(), next = { ...current, models: { ...current.models } }, changed = [];
+    for (const it of (Array.isArray(rawItems) ? rawItems : []).slice(0, 1000)) {
+      const id = text(it && it.id, 120), entry = id && next.models[id];
+      if (!entry) continue;
+      const fabricText = text(it.fabricText, MAX_TEXT);
+      if (!fabricText || fabricText === entry.input.fabricText) continue;
+      next.models[id] = { ...entry, input: { ...entry.input, fabricText } }; changed.push(id);
+    }
+    if (!changed.length) return { records: {}, revision: revision() };
+    next._revision += 1; next._updatedAt = now;
+    write(next); remember(next);
+    const consensus = fabricConsensus(Object.values(next.models), next.models), records = {};
+    for (const id of changed) records[id] = publicRecord(recordOf(next.models[id], bomEntryFor, consensus, overrides.get(id)));
+    return { records, revision: revision() };
+  }
+  return { file, load, save, noteVisionFailure, publicPayload, revision, setManual, syncInputs, overrides };
 }
 
 /* LCW AI paket cevabını kabul eder.
@@ -218,9 +282,9 @@ function acceptAnswer(store, payload, { bomEntryFor = null, now = new Date().toI
   const records = {};
   const all = store.load();
   const consensus = fabricConsensus(Object.values(all.models), all.models);
-  for (const e of entries) records[e.id] = publicRecord(recordOf(all.models[e.id] || normalizeEntry(e), bomEntryFor, consensus));
-  return { saved: result.saved, missing: parsed.missing, duplicate: parsed.duplicate, unknown: parsed.unknown.slice(0, 20), records, revision: result.revision };
+  for (const e of entries) records[e.id] = publicRecord(recordOf(all.models[e.id] || normalizeEntry(e), bomEntryFor, consensus, store.overrides ? store.overrides.get(e.id) : null));
+  return { saved: result.saved, missing: parsed.missing, duplicate: parsed.duplicate, unknown: parsed.unknown.slice(0, 20), records, revision: store.revision ? store.revision() : result.revision };
 }
 
 const defaultStore = createStore();
-module.exports = { DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, parsedFabric, fabricConsensus, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };
+module.exports = { overrideFileFor, createOverrideStore, normalizeOverrides, DEFAULT_FILE, MAX_MODELS, emptyStore, normalizeStore, normalizeEntry, parsedFabric, fabricConsensus, recordOf, publicRecord, acceptAnswer, createStore, defaultStore };

@@ -151,7 +151,7 @@ test('çalıştırıcı: yalnız değişen/yeni modeller; görselliler paftalı 
 
 test('çalıştırıcı: görsel iki kez doğrulanamazsa durur; kaydedilmiş gibi saymaz', async () => {
   const { deps, calls } = fakeDeps({ post: () => { throw Object.assign(new Error('x'), { code: 'VISION_NOT_CONFIRMED' }); } });
-  const status = await runner.run(deps);
+  const status = await runner.run(deps, { concurrency: 1 });
   assert.equal(status.state, 'stopped');
   assert.equal(status.stopCode, 'VISION_NOT_CONFIRMED');
   assert.equal(status.done, 0);
@@ -165,12 +165,12 @@ test('çalıştırıcı: meşgulde bekler, sığmayanı böler, eksik kalanı bi
     if (p.context.models.length > 4) throw Object.assign(new Error('big'), { code: 'LCWAI_CONTEXT_TOO_LARGE' });
     return { data: { sheetCodes: [], assignments: p.context.models.slice(1).map(m => line(m.k)) } };
   }, post: (p) => ({ saved: p.items.slice(1).map(x => x.id), missing: p.items.length > 1 ? [p.items[0].key] : [] }) });
-  const status = await runner.run(a.deps, { busyWaitMs: 7 });
+  const status = await runner.run(a.deps, { busyWaitMs: 7, concurrency: 1 });
   assert.deepEqual(a.calls.sleeps, [7]);
   assert.ok(a.calls.post.length >= 3 && a.calls.post.every(p => p.items.length <= 4), 'sığmayan paket bölünerek gönderildi');
   assert.equal(status.state, 'done');
   const quota = fakeDeps({ ask: () => { throw Object.assign(new Error('q'), { code: 'LCWAI_QUOTA_EXCEEDED' }); } });
-  const q = await runner.run(quota.deps);
+  const q = await runner.run(quota.deps, { concurrency: 1 });
   assert.deepEqual([q.state, q.stopCode, q.remaining], ['stopped', 'LCWAI_QUOTA_EXCEEDED', 20]);
   assert.equal(quota.calls.ask.length, 1);
 });
@@ -281,7 +281,7 @@ test('veri gelince tablo yeniden çizilmez, yalnız içeriği değişen sınıf 
   assert.equal(a.box.innerHTML, core.cardsHtml(records.models['2100106'], 'tr'));
   assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="[1-5]">CRW-3TB260-F<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
   assert.match(a.box.innerHTML, /<span class="blCellTag" data-tone="3">3 İplik Şardonlu 260 gsm<\/span><span class="blCellTag" data-tone="3">65% CO 35% PES<\/span><span class="blCellTag" data-tone="4">Ön<\/span>/);
-  assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr`);
+  assert.equal(a.tds[0].attrs['data-mcv'], `${id}:tr:`, 'sürüm: sınıf + dil + elle düzeltme zamanı');
   assert.match(a.tds[0].title, /Bisiklet yaka/);
   // Sürüm aynıysa ikinci tazelemede kutuya dokunulmaz.
   a.box.innerHTML = 'değişmedi';
@@ -360,16 +360,16 @@ test('bilinmeyen özellik kartta ve özette yer kaplamaz; ipucunda eksik olarak 
 
 const SET_FABRIC = 'A - 3859-Knitted,Single Jersey,150 gsm,100% Cotton / B - 2832-Knitted,Single Jersey,200 gsm,100% Cotton';
 const setInput = { productType: 'KEY ORME TAKIM-LİSANS', fabricText: SET_FABRIC, hasImage: true, imageRef: 'img-set' }; // i18n-ignore
-const setLine = k => `k=${k}|fam=set|a.fam=top|a.neck=crew|a.sll=none|a.det=contrast_rib|b.fam=bottom|b.wst=elastic_drawcord|b.leg=straight|b.lgl=shorts|b.det=drawcord|prt=front|r=ok`;
+const setLine = k => `k=${k}|fam=set|a.fam=top|a.neck=crew|a.sll=none|a.det=chest_pocket|b.fam=bottom|b.wst=elastic_drawcord|b.leg=straight|b.lgl=shorts|b.det=drawcord|prt=front|r=ok`;
 
 test('set: A/B parçaları ayrı özellik ve ayrı kumaşla sınıflanır; kod, özet ve kartlar parça başına', () => {
   const s = tempStore();
   store.acceptAnswer(s, { items: [{ id: 'S1', plmId: 'S1', key: 'M1', input: setInput }], sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [setLine('M1')] } });
   const r = s.publicPayload(() => null).models.S1;
-  assert.equal(r.classId, 'SET/A:CRW-SL-CRB-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F');
+  assert.equal(r.classId, 'SET/A:CRW-SL-CHP-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F');
   assert.deepEqual(r.parts.map(p => [p.label, p.family, p.fabric.gsm]), [['A', 'top', 150], ['B', 'bottom', 200]]);
   assert.deepEqual(r.parts[1].values.details, [], 'lastikli + bağcıklı bel bağcığı zaten söyler');
-  assert.equal(core.summary(r, 'tr'), 'A: Bisiklet yaka · Kolsuz · Kontrast ribana · Süprem 150 gsm · 100% CO | B: Lastikli + bağcıklı · Düz paça · Şort · Süprem 200 gsm · 100% CO · Ön');
+  assert.equal(core.summary(r, 'tr'), 'A: Bisiklet yaka · Kolsuz · Göğüs cebi · Süprem 150 gsm · 100% CO | B: Lastikli + bağcıklı · Düz paça · Şort · Süprem 200 gsm · 100% CO · Ön');
   const html = core.cardsHtml(r, 'tr');
   assert.match(html, /^<div class="blCellLine"><span class="blCellPart">A<\/span><span class="blCellBody"><span class="blCellTag" data-tone="[1-5]">SET<\/span><span class="blCellTag" data-tone="5">Bisiklet yaka<\/span>/);
   assert.match(html, /<span class="blCellPart">B<\/span>[\s\S]*Süprem 200 gsm[\s\S]*data-tone="4">Ön<\/span><\/span><\/div>$/);
@@ -379,12 +379,12 @@ test('set: A/B parçaları ayrı özellik ve ayrı kumaşla sınıflanır; kod, 
 
 test('set: parçasız eski okuma aileye göre bölünür ve bir kez yeniden sorulmak üzere işaretlenir', () => {
   const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
-  const old = { fam: 'set', neck: 'crew', sll: 'none', wst: 'elastic_drawcord', leg: 'straight', lgl: 'shorts', det: 'contrast_rib+drawcord+side_pockets' };
+  const old = { fam: 'set', neck: 'crew', sll: 'none', wst: 'elastic_drawcord', leg: 'straight', lgl: 'shorts', det: 'chest_pocket+drawcord+side_pockets' };
   const r = core.buildRecord({ id: 'S', input: setInput, ai: old, fabricPieces: pieces });
   assert.deepEqual(r.parts.map(p => [p.label, p.family]), [['A', 'top'], ['B', 'bottom']]);
   assert.deepEqual([r.parts[0].values.neckline, r.parts[0].values.sleeveLength, 'waist' in r.parts[0].values], ['crew', 'none', false]);
   assert.deepEqual([r.parts[1].values.waist, r.parts[1].values.legLength, 'neckline' in r.parts[1].values], ['elastic_drawcord', 'shorts', false]);
-  assert.deepEqual([r.parts[0].values.details, r.parts[1].values.details], [['contrast_rib'], ['side_pockets']]);
+  assert.deepEqual([r.parts[0].values.details, r.parts[1].values.details], [['chest_pocket'], ['side_pockets']]);
   assert.equal(r.stale, true);
   // Yeni okuma (prt içerir) parçasız gelse de döngü olmaz.
   assert.equal(core.buildRecord({ id: 'S', input: setInput, ai: { ...old, prt: 'front' }, fabricPieces: pieces }).stale, false);
@@ -405,7 +405,9 @@ test('yeniden sorma kararı görsel adresine bağlı değil; yalnız görselin v
   assert.equal(core.contentFingerprint({ ...base, imageRef: '/api/collection-images/a.jpg' }), core.contentFingerprint({ ...base, imageRef: 'https://shared/x/a.jpg?v=2' }));
   assert.equal(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, hasImage: true }));
   assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint(base));
-  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', fabricText: UNBRUSHED }));
+  // Kumaş kuralla okunur (LCW AI'a sorulmaz): kumaş farkı yeniden sordurmaz; ürün tipi farkı sordurur.
+  assert.equal(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', fabricText: UNBRUSHED }));
+  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', productType: 'Hoodie' }));
   const r = rec({ input: { ...base, imageRef: 'x' } });
   const payload = store.createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bl-mc-')), 'm.json'));
   assert.equal(typeof payload.publicPayload, 'function');
@@ -475,7 +477,7 @@ test('kısa sınıf kodu: karışım ve set parça yapısı koda girmez; ayırt 
   assert.equal(hood.code, 'HOD-KP-3TB260-FB');
   const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
   const set = core.buildRecord({ id: 'S', input: setInput, ai: core.parseLine(setLine('M1')), fabricPieces: pieces });
-  assert.deepEqual([set.code, set.classId], ['SET-SJ150/SJ200-F', 'SET/A:CRW-SL-CRB-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F']);
+  assert.deepEqual([set.code, set.classId], ['SET-SJ150/SJ200-F', 'SET/A:CRW-SL-CHP-SJ150-C100/B:EDW-STR-SHO-SJ200-C100/F']);
   // Karışımı farklı iki sınıf kısa kodu paylaşabilir ama filtrede ayrı kalır.
   const other = '900109-Three Thread Brushed,260 gsm,80% Cotton 20% Polyester';
   const b = rec({ input: { productType: 'Sweat', fabricText: other }, parsedFabric: store.parsedFabric(other) });
@@ -495,4 +497,123 @@ test('Sunum Stüdyosu: "Sınıf kodu" kapatılınca Model Sınıfı kartından y
   // Kod çipi işaretlidir, diğerleri değil.
   const lines = core.chipLines(rec(), 'tr');
   assert.deepEqual(lines.map(l => l.items.filter(i => i.code).map(i => i.t)), [['CRW-3TB260-F'], []]);
+});
+
+test('çalıştırıcı paralel: en çok 2 istek aynı anda; meşgulde bir işçi çekilir, hız sınırında hepsi bekler, durdurmada hepsi durur', async () => {
+  assert.equal(runner.DEFAULTS.concurrency, 2);
+  // lcwai-config: kullanıcı başına 3 eşzamanlı istek; biri sohbete/BOM analizine kalır.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'lcwai', 'lcwai-config.js'), 'utf8'), /maxConcurrentPerOwner: 3,/);
+  let inFlight = 0, peak = 0;
+  const gate = () => new Promise(r => setImmediate(r));
+  const par = fakeDeps({ count: 40, ask: async p => { inFlight++; peak = Math.max(peak, inFlight); await gate(); await gate(); inFlight--; return { data: { sheetCodes: [], assignments: p.context.models.map(m => line(m.k)) } }; } });
+  const st = await runner.run(par.deps);
+  assert.equal(peak, 2, 'iki istek aynı anda');
+  assert.deepEqual([st.state, st.done], ['done', 40]);
+  // Meşgul (kullanıcı da LCW AI kullanıyor): ikinci işçi işini bırakıp çekilir; iş kaybolmaz, bekleme yapılmaz.
+  let busyOnce = true;
+  const b = fakeDeps({ count: 40, ask: async p => { await gate(); if (busyOnce && p.context.models[0].k === 'M1' && b.calls.ask.length === 2) { busyOnce = false; throw Object.assign(new Error('busy'), { code: 'LCWAI_BUSY' }); } return { data: { sheetCodes: [], assignments: p.context.models.map(m => line(m.k)) } }; } });
+  const bs = await runner.run(b.deps, { staggerMs: 0 });
+  assert.deepEqual([bs.state, bs.done], ['done', 40]);
+  assert.equal(busyOnce, false, 'meşgul cevabı gerçekten geldi');
+  assert.equal(b.calls.ask.length, 6, '5 paket + meşgul dönen paketin bir kez yeniden sorulması');
+  assert.equal(b.calls.sleeps.includes(runner.DEFAULTS.busyWaitMs), false, 'çekilen işçi beklemez');
+  // Kota: en çok iki istek gider (ikincisi zaten yoldaydı), hiçbir şey kaydedilmez, hepsi durur.
+  const quota = fakeDeps({ ask: async () => { await gate(); throw Object.assign(new Error('q'), { code: 'LCWAI_QUOTA_EXCEEDED' }); } });
+  const q = await runner.run(quota.deps);
+  assert.deepEqual([q.state, q.stopCode, q.done, q.remaining], ['stopped', 'LCWAI_QUOTA_EXCEEDED', 0, 20]);
+  assert.ok(quota.calls.ask.length <= 2);
+});
+
+test('detay: kontrast astar gibi renk/kumaş farkı, süsleme ve yıkama efektleri sınıflandırılmaz; eski okumada da düşer', () => {
+  const det = core.ATTRIBUTES.find(a => a.id === 'details').values.map(v => v[0]);
+  for (const gone of ['lining_contrast', 'contrast_rib', 'contrast_tape', 'piping', 'contrast_sleeve', 'embroidery', 'applique', 'badge', 'sequins', 'raw_edge', 'distressed']) assert.equal(det.includes(gone), false, gone);
+  for (const kept of ['kangaroo_pocket', 'drawcord', 'layered_sleeve', 'side_slit', 'pleats']) assert.equal(det.includes(kept), true, kept);
+  // Kayıtlı eski okuma ("kontrast astar") LCW AI'a sorulmadan yeniden hesaplanınca detay düşer, kod kısalır.
+  const old = rec({ ai: { ...crewAi, neck: 'hood', det: 'kangaroo_pocket+lining_contrast', prt: 'front+back' }, bomEntry: null });
+  assert.deepEqual(old.values.details, ['kangaroo_pocket']);
+  assert.equal(old.code, 'HOD-KP-3TB260-FB');
+  assert.doesNotMatch(core.cardsHtml(old, 'en'), /Contrast lining/);
+  const text = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'lcwai', 'lcwai-prompt.js'), 'utf8');
+  assert.match(text, /Write only details whose shape is clearly visible on the sketch/);
+  assert.match(text, /Yalnız çizimde biçimi açıkça görünen detayları yaz/);
+});
+
+test('elle düzeltme: yalnız sözlükteki değerler; düzeltme ayrı dosyada, AI yeniden sınıflasa da kalır; AI sonucuna dönülebilir', () => {
+  assert.deepEqual(core.sanitizeManual({ family: 'set', values: { neckline: 'mandarin', details: ['kangaroo_pocket', 'lining_contrast'], fabricType: 'RIB' } }), { values: { details: ['kangaroo_pocket'] } });
+  assert.equal(core.sanitizeManual({ values: { neckline: 'bogus' } }), null);
+  const s = tempStore();
+  assert.throws(() => s.setManual('P1', { values: { neckline: 'stand' } }, 'Ali', () => null), err => err.code === 'MODEL_CLASS_NOT_FOUND');
+  store.acceptAnswer(s, { items: items.slice(0, 1), sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [line('M1', 'kangaroo_pocket') + '|prt=front'] } });
+  const rev0 = s.revision();
+  const out = s.setManual('P1', { values: { neckline: 'stand', details: ['chest_pocket'] } }, 'Ali', () => null);
+  assert.equal(out.record.code, 'STD-CHP-3TB260-F');
+  assert.deepEqual([out.record.manual.attrs, out.record.manual.by, out.record.auto.values.neckline], [['neckline', 'details'], 'Ali', 'crew']);
+  assert.ok(s.revision() > rev0, 'düzeltme revizyonu artırır (koşullu okuma tazelenir)');
+  // Ayrı dosya: türetilmiş sınıf deposuna yazılmaz.
+  assert.ok(fs.existsSync(store.overrideFileFor(s.file)));
+  assert.equal(JSON.stringify(s.load().models.P1).includes('stand'), false);
+  // AI yeniden sınıflar (kapüşonlu der): elle düzeltilen yaka ve detay kalır.
+  store.acceptAnswer(s, { items: items.slice(0, 1), sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: ['k=M1|fam=top|neck=hood|clo=none|sll=long|con=plain|det=kangaroo_pocket|prt=front|r=ok'] } });
+  const again = s.publicPayload(() => null).models.P1;
+  assert.equal(again.code, 'STD-CHP-3TB260-F');
+  assert.equal(again.auto.values.neckline, 'hood');
+  // Yeni süreç (önbelleksiz) aynı dosyalardan aynı sonucu okur.
+  assert.equal(store.createStore(s.file).publicPayload(() => null).models.P1.code, 'STD-CHP-3TB260-F');
+  // AI sonucuna dön: düzeltme silinir, son AI okuması görünür.
+  const reset = s.setManual('P1', null, 'Ali', () => null);
+  assert.equal(reset.record.code, 'HOD-KP-3TB260-F');
+  assert.equal(reset.record.manual, undefined);
+});
+
+test('elle düzeltme: set modelde parça bazında; aile değişince uymayan özellik düşer', () => {
+  const pieces = require('../public/fabric-cards-engine').parts(SET_FABRIC).map(p => ({ label: p.label, parsedFabric: store.parsedFabric(p.raw) }));
+  const set = core.buildRecord({ id: 'S', input: setInput, ai: core.parseLine(setLine('M1')), fabricPieces: pieces, manual: core.sanitizeManual({ parts: { B: { values: { legShape: 'wide' } }, a: { values: { neckline: 'polo' } } } }) });
+  assert.deepEqual([set.parts[0].values.neckline, set.parts[1].values.legShape], ['polo', 'wide']);
+  assert.deepEqual(set.manual.attrs, ['A.neckline', 'B.legShape']);
+  const r = rec({ manual: core.sanitizeManual({ family: 'bottom', values: { waist: 'elastic', neckline: 'crew' } }) });
+  assert.equal(r.family, 'bottom');
+  assert.equal('neckline' in r.values, false, 'alt giyimde yaka yok');
+  assert.equal(r.values.waist, 'elastic');
+});
+
+test('elle düzeltme arayüzü: hücreye çift tık (seçim katmanı üstünde olsa da), PUT/DELETE uçları Koleksiyon yetkisiyle', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(ui, /document\.addEventListener\('dblclick', event => \{/);
+  assert.match(ui, /document\.elementsFromPoint\(event\.clientX, event\.clientY\)\.map\(el => el\.closest && el\.closest\('#kolTable td\[data-mc\]'\)\)/);
+  assert.match(ui, /global\.BLLayerSystem\?\.openDialog\?\.\(modal, \{ trigger, onClose: close, initialFocus: 'select' \}\)/);
+  assert.match(ui, /method: body \? 'PUT' : 'DELETE'/);
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(routes, /app\.put\('\/api\/model-classes\/manual\/:id', guard, express\.json\(\{ limit: '32kb' \}\)/);
+  assert.match(routes, /app\.delete\('\/api\/model-classes\/manual\/:id', guard,/);
+});
+
+test('kumaş: sınıflandırıcıya ham PLM metni gider; görünen metin (takımda "A · kod · özet") parçalanamazdı', () => {
+  // Kök neden: Kumaş hücresinin görünen metni PLM parça biçiminde değil → takım tek kumaş gibi okunuyor, iki gramaj → "?".
+  const shown = 'A · 900103 · Single Jersey | 150 gsm | 100% Cotton / B · 900104 · Single Jersey | 200 gsm | 100% Cotton';
+  assert.equal(require('../public/fabric-cards-engine').parts(shown).length, 0);
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(ui, /fabricText: rawFabric\(row\),/);
+  assert.match(ui, /kolEffectiveValue\(row, 'fabric'\)/);
+  assert.doesNotMatch(ui, /fabricText: read\(row, 'fabric'\)/);
+});
+
+test('kumaş metni LCW AI yeniden sorma kararına girmez; kayıtlı metin LCW AI\'sız eşitlenir ve takım parçaları düzelir', () => {
+  const base = { productType: 'Sweat', modelName: 'M1', imageRef: 'x' };
+  assert.equal(core.contentFingerprint({ ...base, fabricText: 'Three Thread Brushed | 260 gsm' }), core.contentFingerprint({ ...base, fabricText: '900101-Knitted,Three Thread Brushed,260 gsm' }));
+  const s = tempStore();
+  const shown = 'A · 900103 · Single Jersey | 150 gsm | 100% Cotton / B · 900104 · Single Jersey | 200 gsm | 100% Cotton';
+  store.acceptAnswer(s, { items: [{ id: 'S1', plmId: 'S1', key: 'M1', input: { ...setInput, fabricText: shown } }], sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [setLine('M1')] } });
+  const before = s.publicPayload(() => null).models.S1;
+  assert.match(before.code, /FAB\?/, 'hata yeniden üretildi');
+  const rev = s.revision();
+  const out = s.syncInputs([{ id: 'S1', fabricText: SET_FABRIC }, { id: 'NOPE', fabricText: 'x' }], () => null);
+  assert.deepEqual(Object.keys(out.records), ['S1']);
+  assert.equal(out.records.S1.code, 'SET-SJ150/SJ200-F');
+  assert.equal(out.records.S1.ffp, core.fabricKey(SET_FABRIC));
+  assert.ok(s.revision() > rev);
+  assert.equal(s.load().models.S1.ai.fam, 'set', 'AI okuması korunur');
+  // Aynı metin yeniden gelirse yazma yok.
+  assert.deepEqual(s.syncInputs([{ id: 'S1', fabricText: SET_FABRIC }], () => null).records, {});
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(routes, /app\.post\('\/api\/model-classes\/inputs', guard, express\.json\(\{ limit: '2mb' \}\)/);
 });
