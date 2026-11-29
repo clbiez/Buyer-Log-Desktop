@@ -12,6 +12,36 @@
   },
   "changes": [
     {
+      "id": "pricing-desk-live-safe-save",
+      "type": "improvement",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Fiyat Masası canlı güncellenir, kaydedilemeyen fiyat kaybolmaz", "en": "Pricing Desk updates live and unsaved prices are not lost"},
+      "body": {
+        "tr": "Matriste yazarken başkalarının girdiği fiyatlar tablo yeniden çizilmeden hücrelere gelir; yazdığın değer ve imleç yerinde kalır. Bir fiyat ağ ya da yoğunluk nedeniyle kaydedilemezse hücre kırmızı işaretlenir ve otomatik yeniden denenir. Araç çubuğundaki durum satırı kaydediliyor, kaydedilemedi ve güncel durumlarını gösterir.",
+        "en": "While you type in the matrix, prices entered by others appear in their cells without redrawing the table; your value and cursor stay in place. If a price cannot be saved because of the network or heavy load, the cell is marked red and saving is retried automatically. The status line in the toolbar shows saving, not saved and up-to-date states."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "pricing-desk-sync.png",
+        "alt": {"tr": "Kırmızı işaretli kaydedilemeyen fiyat ve yeniden deneme durum satırı", "en": "An unsaved price marked red and the retry status line"},
+        "caption": {"tr": "Buyer Log Fiyat Masası demo verileriyle kaydedilemeyen fiyatın yeniden denendiğini gösteriyor.", "en": "Buyer Log Pricing Desk shows an unsaved price being retried with demo data."}
+      }
+    },
+    {
+      "id": "pricing-desk-team-work",
+      "type": "feature",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Fiyat Masası ekip çalışmasına hazır", "en": "Pricing Desk is ready for team work"},
+      "body": {
+        "tr": "Fiyat talebi listesinde talebi açan kişi en üstte, kişiye özel renk ve baş harfle görünüyor. Matristeki fiyatın altı, fiyatı giren kişinin renginde çiziliyor; hücrenin üzerine gelince baş harf, ad ve saat görünüyor. Moderatör, Ekip Yetkisi'nden Fiyat Masası ekibini kuruyor: ekipteki herkes ekibin tüm fiyat taleplerini görüyor, Düzenleme seviyesindekiler fiyat da giriyor. Yetki anında geçerli oluyor, ekipten çıkarılan kişi hemen kaybediyor ve yeni talepler kendiliğinden kapsanıyor. Aynı pencerenin Koleksiyon sekmesinden Moderatör herkesin Koleksiyonu için Görüntüleme veya Düzenleme izni veriyor; Koleksiyon'daki Görünüm ve Yetkiler panelinden de açılıyor.",
+        "en": "The quotation list shows who opened each request at the top, with a personal colour and initials. Each matrix price is underlined in the colour of the person who entered it; hover over the cell to see their initials, name and time. The Moderator sets up the Pricing Desk team in Team Access: everyone in the team sees all team quotations, and people with Edit access can also enter prices. Access applies immediately, removed people lose it at once and new quotations are covered automatically. From the Collection tab of the same window, the Moderator grants View or Edit access to anyone's Collection; it also opens from the View & Permissions panel in Collection."
+      },
+      "visual": {
+        "kind": "screenshot", "capture": "post-change", "src": "pricing-desk-team.png",
+        "alt": {"tr": "Renkli sahip rozetli talep listesi ve fiyatı giren kişiyi gösteren matris", "en": "Quotation list with coloured owner badges and a matrix showing who entered each price"},
+        "caption": {"tr": "Buyer Log Fiyat Masası demo verileriyle üç kişinin aynı talebe girdiği fiyatları gösteriyor.", "en": "Buyer Log Pricing Desk shows prices entered by three people on the same request with demo data."}
+      }
+    },
+    {
       "id": "prepare-email-manufacturer-filters",
       "type": "feature",
       "module": {"tr": "Fiyatlamaya Gönder · E-Posta Hazırla", "en": "Send to Pricing · Prepare E-Mail"},

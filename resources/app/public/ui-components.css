@@ -16389,3 +16389,39 @@ html[data-ui-system="manifest"] .mbCalc thead th {
   font-size:var(--ui-font-xs);
 }
 html[data-ui-system="manifest"] .mbCalc tbody th {font-weight:500;text-transform:none;}
+/* Ekip renkleri (Fiyat Masası, v2026-11-29): kişi → --ui-chart-1…8. Renk tek başına
+   anlam taşımaz; ad ve baş harf her zaman yazılır. Seçici .blTeamColor sınıfına bağlıdır. */
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="1"] {--ui-team-color:var(--ui-chart-1)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="2"] {--ui-team-color:var(--ui-chart-2)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="3"] {--ui-team-color:var(--ui-chart-3)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="4"] {--ui-team-color:var(--ui-chart-4)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="5"] {--ui-team-color:var(--ui-chart-5)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="6"] {--ui-team-color:var(--ui-chart-6)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="7"] {--ui-team-color:var(--ui-chart-7)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="8"] {--ui-team-color:var(--ui-chart-8)
+}
+html[data-ui-system="manifest"] .quotationOwnerChip {color:var(--ui-team-color) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .quotationOwnerMark {background:color-mix(in srgb,var(--ui-team-color) 16%,var(--ui-surface)) !important;color:var(--ui-team-color) !important;border-radius:var(--ui-radius) !important;font:800 var(--ui-font-2xs)/1 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.blTeamColor:not(.isDropped) .pdCellInput {text-decoration:underline 3px var(--ui-team-color);text-underline-offset:3px
+}
+html[data-ui-system="manifest"] .pdCellOpt[data-who]::after {color:var(--ui-team-color) !important;font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+/* Fiyat Masası kayıt durumu (v2026-11-29): kaydedilemeyen fiyat kırmızı dalgalı alt
+   çizgiyle işaretlenir ve ekip rengini geçici olarak bastırır. */
+html[data-ui-system="manifest"] .pdSyncStatus {color:var(--ui-text-muted) !important;font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="error"] {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="warn"] {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput {color:var(--ui-danger) !important;text-decoration:underline wavy 2px var(--ui-danger) !important;text-underline-offset:3px
+}

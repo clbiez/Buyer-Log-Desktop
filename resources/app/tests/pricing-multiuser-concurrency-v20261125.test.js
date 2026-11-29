@@ -335,7 +335,7 @@ test('20 kurulum aynı ortak veri köküne eşzamanlı satır PATCH yazar: kayı
   assert.equal(hot.rev, USERS.length, 'aynı satır 20 kez tek tek ilerler');
 });
 
-test('rota ve istemci sözleşmesi: yazım rotaları geçici çekişmeyi yeniden dener, istemci 409 sonrası sunucu hâline döner', () => {
+test('rota ve istemci sözleşmesi: yazım rotaları geçici çekişmeyi yeniden dener; istemci geçici hatayı görünür biçimde yeniden dener, tükenince/kalıcı hatada sunucu hâline döner', () => {
   const server = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
   const route = (method, url) => {
     const start = server.indexOf(`app.${method}('${url}'`);
@@ -350,5 +350,11 @@ test('rota ve istemci sözleşmesi: yazım rotaları geçici çekişmeyi yeniden
   const quotes = fs.readFileSync(path.join(ROOT, 'public', 'quotations.js'), 'utf8');
   const lineOp = quotes.slice(quotes.indexOf('function qQueueLineOp('), quotes.indexOf('// Kaynak etiketi'));
   assert.match(lineOp, /err\?\.status===409/, 'tükenen çekişmede ekran kaydedilmemiş fiyatı göstermeye devam etmez');
+  // v2026-11-29: geçici hata (ağ, 5xx, çekişme 409'u) önce sınırlı ve görünür biçimde yeniden denenir;
+  // denemeler tükenince yine sunucu hâline dönülür. Kalıcı hata (403/404/422) hemen sunucu hâlidir.
+  assert.match(quotes, /const qTransientSaveError=err=>!err\?\.status\|\|err\.status>=500\|\|\(err\.status===409&&\['REVISION_CONFLICT','SHARED_WRITE_BUSY'\]\.includes\(err\.code\)\);/);
+  assert.match(lineOp, /if\(qTransientSaveError\(err\)&&attempt<=Q_RETRY_DELAYS\.length\)\{/);
+  assert.match(lineOp, /qSyncState\.unsaved\.set\(key,/, 'kaydedilmeyen fiyat işaretli kalır');
+  assert.match(lineOp, /if\(qTransientSaveError\(err\)\|\|err\?\.status===403\|\|err\?\.status===404\|\|err\?\.status===409\|\|err\?\.status===422\)\{const before=qOpenWorkspaceSignature\(\);await qHydrateShared\(true\);qRefreshOpenWorkspace\(before\);\}/, 'tükenen deneme ve kalıcı hata sunucu hâline döner');
   assert.match(lineOp, /const before=qOpenWorkspaceSignature\(\);await qHydrateShared\(true\);qRefreshOpenWorkspace\(before\);/, 'açık Fiyat Masası da sunucu hâliyle yeniden çizilir');
 });

@@ -3512,12 +3512,14 @@ app.delete('/api/email-groups/records/:id/lock', express.json({ limit: '256kb' }
   } catch (err) { apiError(res, err, 'Kilit bırakılamadı.'); }
 });
 
+// Ekip: istemciye yalnız üyeler ve revizyon gider (salt okunur görünüm + çakışma denetimi).
+function publicQuotationTeam() { const team = quotationStore.loadTeam(); return { members: team.members, _revision: team._revision }; }
 app.get('/api/quotations', userAccess.requireCapability('QUOTATIONS.VIEW'), (req, res) => {
   const store = quotationsVisibleTo(req.currentUser);
   const profiles = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => ({
     id: profile.id, displayName: profile.displayName, username: profile.username, role: profile.role,
   }));
-  res.json({ requests: store.requests, revision: store._revision, profiles, currentUserId: req.currentUser.id });
+  res.json({ requests: store.requests, revision: store._revision, profiles, currentUserId: req.currentUser.id, team: publicQuotationTeam() });
 });
 app.post('/api/quotations/import', userAccess.requireCapability('QUOTATIONS.CREATE'), express.json({ limit: '100mb' }), (req, res) => {
   try {
@@ -3542,6 +3544,21 @@ app.post('/api/quotations', userAccess.requireCapability('QUOTATIONS.CREATE'), e
     res.status(201).json({ ok: true, request });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_CREATE_FAILED' });
+  }
+});
+/* Fiyat Masası ekibi: yalnız Moderatör değiştirir (quotations-store.setTeam).
+   Yetki dinamik hesaplanır; kayıtlara toplu yazım yoktur. İstemciler paylaşılan
+   'quotation' revizyonuyla listeyi ve ekibi yeniden okur. Bu rota '/api/quotations/:id'
+   PUT rotasından ÖNCE kayıtlı olmalıdır; aksi hâlde 'team' kayıt kimliği sayılır. */
+app.put('/api/quotations/team', userAccess.requireCapability('QUOTATIONS.VIEW'), express.json({ limit: '64kb' }), (req, res) => {
+  try {
+    const validUserIds = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => profile.id);
+    const team = quotationStore.setTeam(req.currentUser, req.body && req.body.members, validUserIds, req.body && req.body.revision);
+    void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+    userAccess.appendAudit(req.currentUser, 'QUOTATION_TEAM', 'quotations', { members: team.members, revision: team._revision });
+    res.json({ ok: true, team: { members: team.members, _revision: team._revision } });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_TEAM_FAILED' });
   }
 });
 app.put('/api/quotations/:id', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '100mb' }), async (req, res) => {
@@ -3884,8 +3901,9 @@ async function updateCollectionPermission(req, res, revoke = false) {
        Kıdemli Yönetici rolleri de COLLECTIONS.MANAGE taşır; tek başına bu yetki
        kişinin kendine veya ekibine herhangi bir buyer'ın Koleksiyonunu (satır,
        fiyat, görsel ve bağlı fiyat talepleri) açmasına izin veriyordu. Rol ve
-       hiyerarşi Koleksiyon erişimini genişletmez; arayüz yalnız kendi izinlerini
-       yönetir (ownerId göndermez). */
+       hiyerarşi Koleksiyon erişimini genişletmez. Koleksiyon paneli yalnız kendi
+       izinlerini yönetir (ownerId göndermez); sahip adına yönetim Moderatörün
+       Ekip Yetkisi penceresindedir (/api/collection-permissions-admin). */
     if (!ownsWorkspace && !(isModeratorProfile(req.currentUser) && userAccess.hasCapability(req.currentUser, 'COLLECTIONS.MANAGE'))) return res.status(403).json({ error: 'Başka bir kullanıcının Koleksiyon izinlerini değiştirme yetkiniz bulunmuyor. / You do not have permission to change another user\'s Collection permissions.', code: 'COLLECTION_GRANT_DENIED' });
     const result = revoke
       ? await collectionPermissions.removeGrant({ ownerId, granteeId, actorId: req.currentUser.id })
@@ -3902,6 +3920,23 @@ async function updateCollectionPermission(req, res, revoke = false) {
     res.json({ ok: true, ...result });
   } catch (err) { res.status(err.statusCode || 500).json({ error: err.message || 'Koleksiyon izni güncellenemedi.', code: err.code || 'COLLECTION_PERMISSION_WRITE_FAILED', currentRevision: err.currentRevision }); }
 }
+/* Moderatör yetki yönetimi (v2026-11-29): bütün sahip → kullanıcı Koleksiyon
+   izinlerini listeler. Yazım ayrı bir yol açmaz; sahip adına izin, yukarıdaki
+   updateCollectionPermission ile aynı Moderatör + COLLECTIONS.MANAGE kuralından geçer. */
+app.get('/api/collection-permissions-admin', userAccess.requireArea('koleksiyon'), async (req, res) => {
+  try {
+    if (!(isModeratorProfile(req.currentUser) && userAccess.hasCapability(req.currentUser, 'COLLECTIONS.MANAGE'))) return res.status(403).json({ error: 'Koleksiyon izinlerini yalnız Moderatör yönetebilir. / Only a Moderator can manage Collection permissions.', code: 'COLLECTION_PERMISSION_ADMIN_DENIED' });
+    await refreshCollectionPermissionScope();
+    const state = await collectionPermissions.read();
+    // Rol Koleksiyon erişimini genişletmez: Moderatörler de sahip/alıcı olarak listelenir.
+    const users = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false)
+      .map(profile => ({ id: profile.id, displayName: profile.displayName, username: profile.username }));
+    const known = new Set(users.map(user => user.id));
+    const grants = (state.grants || []).filter(grant => known.has(grant.ownerId) && known.has(grant.granteeId))
+      .map(grant => ({ ownerId: grant.ownerId, granteeId: grant.granteeId, level: grant.level }));
+    res.set('Cache-Control', 'no-store').json({ revision: state.revision, grants, users });
+  } catch (err) { res.status(err.statusCode || 500).json({ error: err.message || 'Koleksiyon izinleri okunamadı.', code: err.code || 'COLLECTION_PERMISSION_READ_FAILED' }); }
+});
 app.put('/api/collection-permissions/:granteeId', userAccess.requireArea('koleksiyon'), express.json({ limit: '16kb' }), (req, res) => updateCollectionPermission(req, res, false));
 app.delete('/api/collection-permissions/:granteeId', userAccess.requireArea('koleksiyon'), express.json({ limit: '16kb' }), (req, res) => updateCollectionPermission(req, res, true));
 // Multi-Buyer Collection is a read-only projection.  The server intersects the

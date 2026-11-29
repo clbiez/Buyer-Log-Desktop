@@ -103,3 +103,26 @@ test('açık panel varken çizim ertelenir', () => {
   assert.deepEqual(f.renders, []);
   assert.equal(f.listeners.length, 1);
 });
+
+test('matriste yazarken yapı aynıysa hücreler yerinde güncellenir, liste yenilenir; tam çizim yine odak çıkınca', () => {
+  const matrixHost = { contains: el => el === editingInput };
+  const f = fixture({ focus: editingInput });
+  const patched = [], navs = [];
+  f.ctx.window = { BLPricingDesk: { patchMatrix: (host, req) => { patched.push([host, req.id]); return true; } } };
+  f.ctx.qRenderNav = query => navs.push(query);
+  f.ctx.document.getElementById('quotationDetail').querySelector = selector => (selector === '[data-pd-matrix]' ? matrixHost : null);
+  f.ctx.refresh(); f.ctx.refresh();
+  assert.deepEqual(patched.map(item => item[1]), ['req-1', 'req-1'], 'her ortak yenilemede yerinde güncelleme');
+  assert.deepEqual(navs, ['q', 'q']);
+  assert.deepEqual(f.renders, [], 'yazarken tam çizim yok');
+  assert.equal(f.listeners.length, 1, 'tam çizim odak çıkınca bir kez');
+  // Yapı değiştiyse (patchMatrix false) eski erteleme davranışı aynen sürer.
+  const g = fixture({ focus: editingInput }), gNavs = [];
+  g.ctx.window = { BLPricingDesk: { patchMatrix: () => false } };
+  g.ctx.qRenderNav = query => gNavs.push(query);
+  g.ctx.document.getElementById('quotationDetail').querySelector = () => matrixHost;
+  g.ctx.refresh();
+  assert.deepEqual(gNavs, []);
+  assert.deepEqual(g.renders, []);
+  assert.equal(g.listeners.length, 1);
+});
