@@ -2145,36 +2145,63 @@
     // ondalık kesir olduğu için hem liste okunaksız hem de girilen "%80" anlamsız
     // oluyordu. Bunlar app-main'deki yüzde aralığı paneline gider (v5.99).
     if(!NUM_TYPES.has(col.type)||col.type==='pct'){originalOpen(tableKey,key,anchorEl,rerenderOuter);activeAnchor=anchorEl;return;}
+    // Pencereli (read-model) CP/Orders'ta tam satırlar henüz bellekte değilse değer
+    // listesi boş açılıyordu: diğer sütunlardaki gibi önce satırlar yüklenir, panel sonra açılır.
+    if(tableKey==='cp'&&typeof cpRMOpenHeaderFilter==='function'&&cpRMOpenHeaderFilter(key,anchorEl,rerenderOuter))return;
+    if(tableKey==='orders'&&!state.orders&&typeof ordersRMWindowedActive==='function'&&ordersRMWindowedActive()&&typeof ensureOrdersLoaded==='function'){
+      anchorEl?.setAttribute?.('aria-busy','true');
+      void ensureOrdersLoaded({deferRender:true}).then(ok=>{if(ok)reopenHeaderFilterAfterLoad('orders',key,anchorEl,rerenderOuter);}).finally(()=>anchorEl?.removeAttribute?.('aria-busy'));
+      return;
+    }
     const base=(typeof rowsForFilterUniverse==='function')?rowsForFilterUniverse(tableKey,key):(state.cp?.rows||[]);
     const nums=base.map(r=>numericFilterValue(numericRawValue(col,r),col)).filter(n=>n!=null);const avg=nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:0;
     const panel=document.createElement('div');panel.className='colFilterPanel';document.body.appendChild(panel);_openFilterPanel=panel;
     if(typeof window.positionBuyerLogPopup==='function')window.positionBuyerLogPopup(panel,anchorEl,{gap:5});
     const ex=state.colFilters[tableKey][key]?.numericRule||{};
-    panel.innerHTML=`<div class="filterSectionTitle">Sayı Filtreleri</div><div class="excelFilterTop"><select class="numOp"><option value="eq">Eşittir</option><option value="neq">Eşit değildir</option><option value="gt">Büyüktür</option><option value="gte">Büyük veya eşittir</option><option value="lt">Küçüktür</option><option value="lte">Küçük veya eşittir</option><option value="between">Belirli aralık</option><option value="aboveAvg">Ortalamanın üstünde</option><option value="belowAvg">Ortalamanın altında</option></select><div class="numFilterRow"><input class="numA" type="number" step="any" placeholder="Değer"><input class="numB" type="number" step="any" placeholder="Üst sınır"></div><button class="numFilterApply">Uygula</button><button class="numFilterClear">Sayı filtresini temizle</button></div><div class="filterSectionTitle">Değer seçimi</div><div class="numericValueList"></div>`;
+    const en=appLang==='en',L=(tr,enText)=>en?enText:tr;
+    panel.innerHTML=`<div class="filterSectionTitle">${escapeHtml(L('Sayı Filtreleri','Number Filters'))}</div><div class="excelFilterTop"><select class="numOp"><option value="eq">${escapeHtml(L('Eşittir','Equals'))}</option><option value="neq">${escapeHtml(L('Eşit değildir','Does not equal'))}</option><option value="gt">${escapeHtml(L('Büyüktür','Greater than'))}</option><option value="gte">${escapeHtml(L('Büyük veya eşittir','Greater than or equal'))}</option><option value="lt">${escapeHtml(L('Küçüktür','Less than'))}</option><option value="lte">${escapeHtml(L('Küçük veya eşittir','Less than or equal'))}</option><option value="between">${escapeHtml(L('Belirli aralık','Between'))}</option><option value="aboveAvg">${escapeHtml(L('Ortalamanın üstünde','Above average'))}</option><option value="belowAvg">${escapeHtml(L('Ortalamanın altında','Below average'))}</option></select><div class="numFilterRow"><input class="numA" type="number" step="any" placeholder="${escapeHtml(L('Değer','Value'))}"><input class="numB" type="number" step="any" placeholder="${escapeHtml(L('Üst sınır','Upper bound'))}"></div><button class="numFilterApply">${escapeHtml(L('Uygula','Apply'))}</button></div><div class="filterSectionTitle">${escapeHtml(L('Değer seçimi','Value Selection'))}</div><div class="numericValueList"></div>`;
     const op=panel.querySelector('.numOp'),a=panel.querySelector('.numA'),b=panel.querySelector('.numB');op.value=ex.op||'eq';a.value=ex.a??'';b.value=ex.b??'';
     function sync(){const need=!['aboveAvg','belowAvg'].includes(op.value);a.style.display=need?'':'none';b.style.display=op.value==='between'?'':'none'}op.addEventListener('change',sync);sync();
-    panel.querySelector('.numFilterApply').onclick=()=>{state.colFilters[tableKey][key]={values:new Set(),numericRule:{op:op.value,a:a.value,b:b.value,avg}};rerenderOuter?.();closeHeaderFilter()};
-    panel.querySelector('.numFilterClear').onclick=()=>{delete state.colFilters[tableKey][key];rerenderOuter?.();closeHeaderFilter()};
+    const applyRule=()=>{state.colFilters[tableKey][key]={values:new Set(),numericRule:{op:op.value,a:a.value,b:b.value,avg}};rerenderOuter?.();closeHeaderFilter()};
+    panel.querySelector('.numFilterApply').onclick=applyRule;
+    [a,b].forEach(input=>input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyRule();}}));
     const list=panel.querySelector('.numericValueList');
     const vals=[...new Set(nums)].sort((x,y)=>x-y);
     const existingValues=state.colFilters[tableKey][key]?.values;
-    list.innerHTML=`<input class="cfpSearch" placeholder="Ara…"><div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">Tümü</button><button type="button" class="cfpAll" data-v="none">Temizle</button></div><div class="cfpList">${vals.map((v,index)=>{const k=numericValueKey(v,col);const checked=!existingValues||existingValues.has(k);const display=v.toLocaleString('tr-TR',{maximumFractionDigits:6});return `<label class="cfpItem" data-filter-order="${index}" data-txt="${escapeHtml(display.toLowerCase())}"><input type="checkbox" value="${escapeHtml(k)}" ${checked?'checked':''}> ${escapeHtml(display)}</label>`}).join('')}</div>`;
-    const boxes=[...list.querySelectorAll('input[type=checkbox]')];
-    const applyVals=()=>{
-      const checked=boxes.filter(x=>x.checked).map(x=>x.value);
+    // Kural filtresi (numericRule) values'u boş Set olarak taşır; o durumda liste
+    // "hepsi seçili" görünür, aksi halde değer filtresi hiç yokmuş gibi boş açılırdı.
+    const listedSelection=state.colFilters[tableKey][key]?.numericRule?null:existingValues;
+    list.innerHTML=`<input class="cfpSearch" placeholder="${escapeHtml(L('Ara…','Search…'))}"><div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">${escapeHtml(L('Tümü','All'))}</button><button type="button" class="cfpAll" data-v="none">${escapeHtml(L('Temizle','Clear'))}</button></div><div class="cfpList">${vals.map((v,index)=>{const k=numericValueKey(v,col);const checked=!listedSelection||listedSelection.has(k);const display=v.toLocaleString('tr-TR',{maximumFractionDigits:6});return `<label class="cfpItem" data-filter-order="${index}" data-txt="${escapeHtml(display.toLowerCase())}"><input type="checkbox" value="${escapeHtml(k)}" ${checked?'checked':''}> ${escapeHtml(display)}</label>`}).join('')}</div><div class="cfpApplyRow"><button type="button" class="cfpApplySelection">${escapeHtml(L('Uygula','Apply'))}</button><button type="button" class="cfpAddSelection">${escapeHtml(L('Geçerli Seçime Ekle','Add to Current'))}</button><button type="button" class="numFilterClear cfpRemoveSelection">${escapeHtml(L('Filtreyi Kaldır','Remove Filter'))}</button></div>`;
+    const boxes=[...list.querySelectorAll('.cfpList input[type=checkbox]')];
+    const searchInp=list.querySelector('.cfpSearch');
+    const visibleBoxes=()=>boxes.filter(x=>x.closest('.cfpItem').style.display!=='none');
+    // Diğer başlık filtreleriyle aynı akış: seçim yalnız panelde değişir; Uygula /
+    // Geçerli Seçime Ekle / Enter ile uygulanır. Eskiden her tıklama tabloyu yeniden
+    // çizip paneli kapatıyordu.
+    const applySelection=addToCurrent=>{
+      const searching=!!searchInp.value.trim();
+      const chosen=(searching?visibleBoxes():boxes).filter(x=>x.checked).map(x=>x.value);
       const listed=new Set(boxes.map(x=>x.value));
-      const exv=state.colFilters[tableKey][key]?.values;
-      const preserved=exv?[...exv].filter(v=>!listed.has(v)):[];
-      const next=new Set([...checked,...preserved]);
-      if(checked.length===boxes.length && preserved.length===0) delete state.colFilters[tableKey][key];
+      const cur=state.colFilters[tableKey][key];
+      const curValues=cur&&!cur.numericRule?cur.values:null;
+      // Listede olmayan (ör. başka filtrelerle evrenden düşmüş) önceden seçili değerler korunur.
+      const preserved=curValues?[...curValues].filter(v=>!listed.has(v)):[];
+      const added=addToCurrent&&curValues?[...curValues]:[];
+      const next=new Set([...added,...chosen,...preserved]);
+      const coversAll=[...listed].every(v=>next.has(v));
+      if(coversAll&&preserved.length===0)delete state.colFilters[tableKey][key];
       else state.colFilters[tableKey][key]={values:next};
-      rerenderOuter?.();
+      rerenderOuter?.();closeHeaderFilter();
     };
-    boxes.forEach(x=>x.onchange=()=>{pinCheckedFilterChoices(list);applyVals();});
+    list.querySelector('.cfpList').addEventListener('change',e=>{if(e.target.matches('input[type="checkbox"]'))pinCheckedFilterChoices(list);});
     pinCheckedFilterChoices(list);
-    list.querySelector('[data-v=all]').onclick=()=>{boxes.forEach(x=>x.checked=true);pinCheckedFilterChoices(list);applyVals()};
-    list.querySelector('[data-v=none]').onclick=()=>{boxes.forEach(x=>x.checked=false);pinCheckedFilterChoices(list);applyVals()};
-    list.querySelector('.cfpSearch').oninput=e=>{const q=e.target.value.trim().toLocaleLowerCase('tr-TR');list.querySelectorAll('.cfpItem').forEach(x=>x.style.display=!q||x.dataset.txt.includes(q)?'':'none')};
+    list.querySelector('[data-v=all]').onclick=()=>{visibleBoxes().forEach(x=>x.checked=true);pinCheckedFilterChoices(list)};
+    list.querySelector('[data-v=none]').onclick=()=>{visibleBoxes().forEach(x=>x.checked=false);pinCheckedFilterChoices(list)};
+    searchInp.oninput=e=>{const q=e.target.value.trim().toLocaleLowerCase('tr-TR');list.querySelectorAll('.cfpItem').forEach(x=>x.style.display=!q||x.dataset.txt.includes(q)?'':'none')};
+    searchInp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applySelection(false);}});
+    list.querySelector('.cfpApplySelection').onclick=()=>applySelection(false);
+    list.querySelector('.cfpAddSelection').onclick=()=>applySelection(true);
+    list.querySelector('.cfpRemoveSelection').onclick=()=>{delete state.colFilters[tableKey][key];rerenderOuter?.();closeHeaderFilter()};
   };
   const originalCheck=openCheckFilter;
   openCheckFilter=function(tableKey,anchorEl,rerenderOuter){if(_openFilterPanel&&activeAnchor===anchorEl){closeHeaderFilter();return;}closeHeaderFilter();activeAnchor=anchorEl;originalCheck(tableKey,anchorEl,rerenderOuter);activeAnchor=anchorEl;};
@@ -2368,6 +2395,15 @@
       panel.classList.add('viewportFloating');
       positionFloating(panel,anchor);
     });
+    // Tablo yeniden çizilince (veri yükleme, senkron) tıklanan başlık düğmesi DOM'dan
+    // düşer; boyutu 0 olduğu için panel "görünmüyor" sayılıp kapanıyordu. Aynı
+    // sütunun görünür güncel düğmesine geçilir (gizli sekmedeki aynı adlı sütun değil:
+    // gizli alt ağaçtaki öğenin kutusu olmaz); sütun artık yoksa panel kapanır.
+    if(lastFloatingAnchor && !lastFloatingAnchor.isConnected){
+      const fk=lastFloatingAnchor.dataset?.fk;
+      lastFloatingAnchor=fk==null?null:([...document.querySelectorAll(`.thFilterBtn[data-fk="${CSS.escape(fk)}"]`)].find(btn=>btn.getClientRects().length>0)||null);
+      if(!lastFloatingAnchor&&_openFilterPanel){closeHeaderFilter();return;}
+    }
     if(_openFilterPanel && isVisible(_openFilterPanel) && lastFloatingAnchor){
       const rect=lastFloatingAnchor.getBoundingClientRect();
       const tableRect=lastFloatingAnchor.closest('table')?.getBoundingClientRect?.();

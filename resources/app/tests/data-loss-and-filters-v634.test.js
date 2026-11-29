@@ -274,8 +274,20 @@ test('v6.34 revizyon bölümü yalnız revize edilebilir tarih sütunlarında', 
 
 test('v6.34 değer seçimi uygulanınca revizyon kipi düşmüyor', () => {
   const block = bodyOf(APP, 'openHeaderFilter');
-  assert.match(block, /const keepRevision = revisionFilterMode\(ex\);/);
+  assert.match(block, /const keepRevision = pendingRevisionMode\(ex\);/);
+  // Panelde radyo yoksa ya da seçili değilse kayıtlı revizyon kipi korunur.
+  assert.match(block, /return picked \? picked\.value : revisionFilterMode\(entry\);/);
+  assert.match(block, /if\(!canFilterRevision\) return revisionFilterMode\(entry\);/);
   assert.match(block, /if\(keepRevision\) state\.colFilters\[tableKey\]\[key\] = \{revision:keepRevision\};/);
+});
+
+test('revizyon radyosu seçimde paneli kapatmaz; Uygula ile değer seçimiyle birlikte uygulanır', () => {
+  const block = bodyOf(APP, 'openHeaderFilter');
+  const start = block.indexOf('function wireRevisionSection(){');
+  const end = block.indexOf('function renderNonDate(){', start);
+  assert.ok(start >= 0 && end > start);
+  const wire = block.slice(start, end);
+  assert.doesNotMatch(wire, /rerenderOuter|closeHeaderFilter|state\.colFilters/);
 });
 
 /* ------------------------------------------------- 4) ÜÇ DURUMLU İŞARET FİLTRESİ */
