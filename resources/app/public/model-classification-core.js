@@ -95,15 +95,16 @@
       v('layered', { tr: 'Katmanlı (2\'si 1 arada)', en: 'Layered (2-in-1)' })] },
     { id: 'fit', code: 'fit', families: ALL, key: false, tr: 'Kalıp', en: 'Fit', values: [
       v('regular', { tr: 'Regular', en: 'Regular' }), v('oversize', { tr: 'Oversize', en: 'Oversize' }), v('relaxed', { tr: 'Rahat', en: 'Relaxed' }), v('slim', { tr: 'Slim', en: 'Slim' }), v('crop', { tr: 'Crop', en: 'Crop' })] },
+    /* Detay: yalnız çizimde biçimiyle görünen yapı detayları. Renk/kumaş farkına dayanan trimler (kontrast
+       astar, ribana, şerit, biye, kontrast kol), süsleme (nakış, aplike, arma, pul; baskı/artwork BOM'dan)
+       ve yıkama efektleri sınıflandırılmaz: görselden güvenilir okunmuyordu (ürün sahibi, 2026-11-29). */
     { id: 'details', code: 'det', families: ALL, key: true, multi: true, tr: 'Detaylar', en: 'Details', values: [
       v('kangaroo_pocket', { tr: 'Kanguru cep', en: 'Kangaroo pocket' }), v('patch_pocket', { tr: 'Aplike cep', en: 'Patch pocket' }), v('side_pockets', { tr: 'Yan cep', en: 'Side pockets' }),
       v('zip_pocket', { tr: 'Fermuarlı cep', en: 'Zip pocket' }), v('cargo_pocket', { tr: 'Kargo cep', en: 'Cargo pocket' }), v('chest_pocket', { tr: 'Göğüs cebi', en: 'Chest pocket' }),
-      v('drawcord', { tr: 'Bağcık', en: 'Drawcord' }), v('contrast_tape', { tr: 'Şerit', en: 'Contrast tape' }), v('piping', { tr: 'Biye', en: 'Piping' }),
-      v('layered_sleeve', { tr: 'Çıkma kol', en: 'Layered sleeve' }), v('contrast_sleeve', { tr: 'Kontrast kol', en: 'Contrast sleeve' }), v('contrast_rib', { tr: 'Kontrast ribana', en: 'Contrast rib' }),
+      v('drawcord', { tr: 'Bağcık', en: 'Drawcord' }),
+      v('layered_sleeve', { tr: 'Çıkma kol', en: 'Layered sleeve' }),
       v('thumbhole', { tr: 'Başparmak deliği', en: 'Thumbhole' }), v('side_slit', { tr: 'Yan yırtmaç', en: 'Side slit' }), v('ruffle', { tr: 'Fırfır', en: 'Ruffle' }),
-      v('pleats', { tr: 'Pile', en: 'Pleats' }), v('belt', { tr: 'Kemer', en: 'Belt' }), v('deco_buttons', { tr: 'Süs düğme', en: 'Decorative buttons' }),
-      v('embroidery', { tr: 'Nakış', en: 'Embroidery' }), v('applique', { tr: 'Aplike', en: 'Appliqué' }), v('badge', { tr: 'Arma / patch', en: 'Badge / patch' }),
-      v('sequins', { tr: 'Pul / payet', en: 'Sequins' }), v('raw_edge', { tr: 'Kesik kenar', en: 'Raw edge' }), v('distressed', { tr: 'Yıpratma', en: 'Distressed' }), v('lining_contrast', { tr: 'Kontrast astar', en: 'Contrast lining' })] },
+      v('pleats', { tr: 'Pile', en: 'Pleats' }), v('belt', { tr: 'Kemer', en: 'Belt' }), v('deco_buttons', { tr: 'Süs düğme', en: 'Decorative buttons' })] },
     { id: 'printPlacement', code: 'prt', families: ALL, key: false, multi: true, printFallback: true, tr: 'Baskı yeri', en: 'Print placement', values: [
       v('front', { tr: 'Ön', en: 'Front' }), v('back', { tr: 'Arka', en: 'Back' }), v('sleeves', { tr: 'Kollar', en: 'Sleeves' }),
       v('hood', { tr: 'Kapüşon', en: 'Hood' }), v('legs', { tr: 'Bacaklar', en: 'Legs' }), v('all_over', { tr: 'All over', en: 'All over' })] },
@@ -131,7 +132,7 @@
     silhouette: { a_line: 'AL', straight: 'STS', bodycon: 'BC', tiered: 'TRD', wrap: 'WRP', pleated: 'PLT' },
     filling: { puffer: 'PUF', quilted: 'QLT' },
     construction: { panelled: 'PNL', colour_block: 'CBL', layered: 'LYR' },
-    details: { kangaroo_pocket: 'KP', patch_pocket: 'PP', side_pockets: 'SP', zip_pocket: 'ZP', cargo_pocket: 'CGP', chest_pocket: 'CHP', drawcord: 'DC', contrast_tape: 'CT', piping: 'PIP', layered_sleeve: 'LSL', contrast_sleeve: 'CSL', contrast_rib: 'CRB', thumbhole: 'THB', side_slit: 'SSL', ruffle: 'RUF', pleats: 'PLS', belt: 'BLT', deco_buttons: 'DBT', embroidery: 'EMB', applique: 'APQ', badge: 'BDG', sequins: 'SEQ', raw_edge: 'RAW', distressed: 'DST', lining_contrast: 'CLN' },
+    details: { kangaroo_pocket: 'KP', patch_pocket: 'PP', side_pockets: 'SP', zip_pocket: 'ZP', cargo_pocket: 'CGP', chest_pocket: 'CHP', drawcord: 'DC', layered_sleeve: 'LSL', thumbhole: 'THB', side_slit: 'SSL', ruffle: 'RUF', pleats: 'PLS', belt: 'BLT', deco_buttons: 'DBT' },
     fabricType: { THREE_THREAD: '3T', TWO_THREAD: '2T', SINGLE_JERSEY: 'SJ', RIB: 'RB', INTERLOCK: 'IL', PIQUE: 'PQ', FLEECE: 'FL', FRENCH_TERRY: 'FT', WAFFLE: 'WF', SCUBA: 'SC', MESH: 'MS', VELVET: 'VL', DENIM: 'DN', WOVEN: 'WV', SWEATER_KNIT: 'KN' },
     brushing: { BRUSHED: 'B', UNBRUSHED: 'U' },
     material: { COTTON: 'C', POLYESTER: 'P', ELASTANE: 'E', VISCOSE: 'V', MODAL: 'M', LYOCELL: 'L', POLYAMIDE: 'A', WOOL: 'W', ACRYLIC: 'R', LINEN: 'N', CASHMERE: 'K', SILK: 'S', OTHER: 'O' },
@@ -168,12 +169,11 @@
     return '';
   }
   /* Aynı görünümü birden çok değerle anlatan okumaları tek değere indirir (sınıf kodu, kart ve filtre
-     aynı sonucu verir): çıkma kol zaten katmanlı görünüm ve kontrast koldur. */
+     aynı sonucu verir): çıkma kol zaten katmanlı görünümdür. */
   function canonicalValues(values) {
     const v = { ...values }, det = Array.isArray(v.details) ? v.details : null;
     if (det && det.includes('layered_sleeve')) {
       if (v.construction === 'layered') v.construction = 'plain';
-      v.details = v.details.filter(x => x !== 'contrast_sleeve');
     }
     // "Lastikli + bağcıklı" bel bağcığı zaten söyler.
     if (Array.isArray(v.details) && v.waist === 'elastic_drawcord') v.details = v.details.filter(x => x !== 'drawcord');

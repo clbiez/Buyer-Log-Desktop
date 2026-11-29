@@ -33,6 +33,25 @@
           "en": "The background request pattern changed; no on-screen element changed (the progress indicator is the same)."
         }
       }
+    },
+    {
+      "id": "collection-model-class-details",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: güvenilmeyen detaylar yazılmaz",
+        "en": "Model Class: unreliable details are no longer written"
+      },
+      "body": {
+        "tr": "Kontrast astar, kontrast ribana, şerit, biye ve kontrast kol gibi renk/kumaş farkına dayanan detaylar; nakış, aplike, arma ve pul gibi süslemeler; kesik kenar ve yıpratma gibi yıkama efektleri artık sınıfa yazılmaz. Bunlar çizimden güvenilir okunmuyordu; baskı ve artwork zaten PLM BOM’dan gelir. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir; sınıf kodu da kısalır (ör. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB).",
+        "en": "Details based on colour or fabric contrast (contrast lining, contrast rib, tape, piping, contrast sleeve), embellishments (embroidery, appliqué, badges, sequins) and wash effects (raw edge, distressed) are no longer written into the class. They could not be read reliably from the sketch; print and artwork already come from the PLM BOM. Existing records are corrected without asking LCW AI again, and the class code gets shorter (e.g. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB)."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
