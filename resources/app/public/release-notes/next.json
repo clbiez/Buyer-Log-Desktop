@@ -27,6 +27,23 @@
         "en": "Open the contract list and search by license name, licensor, category, season, date, or royalty rate. Select a contract from the results with the mouse or keyboard."
       },
       "visual": { "kind": "none" }
+    },
+    {
+      "id": "collection-selection-bar-clear",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Seçim çubuğundaki × seçimleri temizler",
+        "en": "The × on the selection bar clears selections"
+      },
+      "body": {
+        "tr": "Koleksiyonda model seçince açılan çubuğun sağındaki × artık yalnız çubuğu gizlemiyor; tüm model seçimlerini kaldırıyor. Yanlışlıkla temizlerseniz bildirimdeki Geri al ile seçimi geri getirebilirsiniz.",
+        "en": "In Collection, the × at the right of the selection bar no longer just hides the bar; it removes all model selections. If you clear them by mistake, use Undo in the notification to restore them."
+      },
+      "visual": { "kind": "none" }
     }
   ]
 }

@@ -3377,14 +3377,20 @@ function managedSelectionSnapshot(tableKey){
   const rows=managedSelectionSourceRows(tableKey,row=>selectionHasId(selected,row._id));
   return {rows,hidden:rows.filter(row=>!ids.has(String(row._id))),selected};
 }
+// Koleksiyon seçimi kolSelected'tır ve başka akışlarca yeniden atanabilir; küme her işlemde yeniden okunur.
+function managedSelectionSet(tableKey){
+  if(tableKey==='koleksiyon')return kolSelected;
+  return tableKey==='orders'?state.ordersSelected:state.cpSelected;
+}
 function managedSelectionChange(tableKey,change){
-  const selected=tableKey==='orders'?state.ordersSelected:state.cpSelected,before=[...selected];
-  change(selected);
-  const render=tableKey==='orders'?renderOrders:renderCP;render();window.BLSelectionBar?.refresh();
+  const kol=tableKey==='koleksiyon',before=[...managedSelectionSet(tableKey)];
+  change(managedSelectionSet(tableKey));
+  const render=kol?renderKol:tableKey==='orders'?renderOrders:renderCP;render();window.BLSelectionBar?.refresh();
   showToast(appLang==='en'?'Selection updated.':'Seçim güncellendi.',{actions:[{id:'undo',label:appLang==='en'?'Undo':'Geri al'}],onAction:id=>{
     if(id!=='undo')return;
-    const allowed=new Set(managedSelectionSourceRows(tableKey).map(row=>String(row._id)));
-    selected.clear();before.forEach(value=>{if(allowed.has(String(value)))selected.add(value);});render();window.BLSelectionBar?.refresh();
+    const allowed=kol?null:new Set(managedSelectionSourceRows(tableKey).map(row=>String(row._id)));
+    const selected=managedSelectionSet(tableKey);
+    selected.clear();before.forEach(value=>{if(kol?kolRowIndexById(value)>=0:allowed.has(String(value)))selected.add(value);});render();window.BLSelectionBar?.refresh();
   }});
 }
 // Seçim çubuğu her tıklamada ve görünürken 700 ms'de bir yoklar. Snapshot tüm
