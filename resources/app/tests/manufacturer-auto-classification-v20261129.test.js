@@ -28,30 +28,34 @@ function withStore(work) {
   }
 }
 
-test('production area spellings collapse to one canonical area; unknown values stay as written', () => {
-  for (const value of ['Örme', 'ORME', 'knit', 'Knitted']) assert.equal(engine.productionArea(value), 'Örme');
-  for (const value of ['Dokuma', 'WOVEN']) assert.equal(engine.productionArea(value), 'Dokuma');
-  for (const value of ['Triko', 'Sweater', 'Flat Knit']) assert.equal(engine.productionArea(value), 'Triko');
-  for (const value of ['Denim', 'KOT']) assert.equal(engine.productionArea(value), 'Denim');
-  assert.equal(engine.productionArea('  Aksesuar '), 'Aksesuar');
+test('buyer groups collapse to one production area; sub-groups follow their area, others stay as written', () => {
+  for (const value of ['ORME', 'ORME ALT', 'ORME BASIC', 'Örme', 'knit']) assert.equal(engine.productionArea(value), 'Örme');
+  for (const value of ['DOKUMA ALT', 'DOKUMA UST', 'Dokuma', 'WOVEN']) assert.equal(engine.productionArea(value), 'Dokuma');
+  for (const value of ['TRIKO', 'Triko', 'Flat Knit', 'FLAT KNIT TOP']) assert.equal(engine.productionArea(value), 'Triko');
+  for (const value of ['DENIM', 'Denim', 'KOT']) assert.equal(engine.productionArea(value), 'Denim');
+  // Üretim alanına karşılık gelmeyen buyer gruplar uydurulmaz, yazıldığı gibi kalır.
+  assert.equal(engine.productionArea('LISANS'), 'LISANS');
+  assert.equal(engine.productionArea('TAKIM'), 'TAKIM');
+  assert.equal(engine.productionArea('ORMEX'), 'ORMEX', 'yalnız tam kelime öneki eşleşir');
   assert.equal(engine.productionArea(''), '');
-  assert.equal(engine.productionAreaKey('knit'), engine.productionAreaKey('Örme'));
+  assert.equal(engine.productionAreaKey('ORME ALT'), engine.productionAreaKey('Örme'));
   assert.notEqual(engine.productionAreaKey('Denim'), engine.productionAreaKey('Dokuma'));
 });
 
-test('cards derive country and every production area from order rows, largest volume first', () => {
+test('cards take every production area from the Buyer Group, never from the fabric category', () => {
   const rows = [
-    row({ Manufacturer: 'B MILLS', Country: 'Bangladesh', 'Kumaş Kategorisi': 'Dokuma', 'Order Quantity': 3000 }),
-    row({ Manufacturer: 'B MILLS', Country: 'Bangladesh', 'Kumaş Kategorisi': 'DENIM', 'Order Quantity': 5000, 'Order Code': 'O2' }),
-    row({ Manufacturer: 'B MILLS', Country: 'India', 'Kumaş Kategorisi': 'woven', 'Order Quantity': 1000, 'Order Code': 'O3' }),
-    row({ Manufacturer: 'A KNIT', Country: 'India', 'Order Quantity': 800, 'Order Code': 'O4' }),
+    row({ Manufacturer: 'B MILLS', Country: 'Bangladesh', 'Buyer Grup (TR)': 'DOKUMA UST', 'Kumaş Kategorisi': 'Örme', 'Order Quantity': 3000 }),
+    row({ Manufacturer: 'B MILLS', Country: 'Bangladesh', 'Buyer Grup (TR)': 'DENIM', 'Kumaş Kategorisi': 'Örme', 'Order Quantity': 5000, 'Order Code': 'O2' }),
+    row({ Manufacturer: 'B MILLS', Country: 'India', 'Buying Group': 'DOKUMA ALT', 'Order Quantity': 1000, 'Order Code': 'O3' }),
+    row({ Manufacturer: 'A KNIT', Country: 'India', 'Kumaş Kategorisi': 'Örme', 'Order Quantity': 800, 'Order Code': 'O4' }),
   ];
   const result = engine.buildCards(rows, [], { today: '2026-11-29' });
   const b = result.cards.find(card => card.key === engine.nameKey('B MILLS'));
   assert.deepEqual(b.classification, { country: 'Bangladesh', areas: ['Denim', 'Dokuma'] });
   assert.deepEqual(b.areas.map(item => item.name), ['Denim', 'Dokuma']);
+  assert.equal(b.areas.find(item => item.name === 'Dokuma').qty, 4000, 'alt gruplar (DOKUMA UST + ALT) tek alanda toplanır');
   const a = result.cards.find(card => card.key === engine.nameKey('A KNIT'));
-  // Kumaş kategorisi yoksa alan "bilinmiyor"dur: boş liste, uydurma değer yok.
+  // Buyer grup yoksa alan boştur; kumaş kategorisine düşülmez.
   assert.deepEqual(a.classification, { country: 'India', areas: [] });
 });
 

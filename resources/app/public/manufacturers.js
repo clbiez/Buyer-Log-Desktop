@@ -324,7 +324,7 @@
       ${warnings.join('')}
       ${card.inAsas && !card.sourceOnly ? `<div class="mfpTiles">
         ${tile(T('Ülke', 'Country'), esc(country || '—'), card.countries.length > 1 ? T(`Siparişlerden · diğer: ${card.countries.slice(1).map(item => item.name).join(', ')}`, `From orders · also: ${card.countries.slice(1).map(item => item.name).join(', ')}`) : (card.classification.country ? T('Siparişlerden otomatik', 'Automatic from orders') : ''))}
-        ${tile(T('Üretim alanı', 'Production area'), esc(area || '—'), areaShares ? T(`Kumaş kategorisinden: ${areaShares}`, `From fabric category: ${areaShares}`) : T('Siparişlerde kumaş kategorisi yok', 'No fabric category on orders'))}
+        ${tile(T('Üretim alanı', 'Production area'), esc(area || '—'), areaShares ? T(`Buyer gruptan: ${areaShares}`, `From buyer group: ${areaShares}`) : T('Siparişlerde buyer grup yok', 'No buyer group on orders'))}
         ${tile(T('Toplam sipariş hacmi', 'Total order volume'), `${esc(nf(card.quantity))} <small>${esc(T('adet', 'units'))}</small>`, T(`${nf(card.orders)} sipariş · ${nf(card.activeOrders)} açık`, `${nf(card.orders)} orders · ${nf(card.activeOrders)} open`), 'all')}
         ${tile(T('Açık bakiye', 'Open balance'), `${esc(nf(card.remaining))} <small>${esc(T('adet', 'units'))}</small>`, card.fobValue ? T(`FOB değeri ≈ ${nf(card.fobValue)}`, `FOB value ≈ ${nf(card.fobValue)}`) : '', 'open')}
         ${tile(T('Aylık ortalama yükleme', 'Average monthly shipment'), `${esc(nf(card.avgMonthlyLoaded))} <small>${esc(T('adet', 'units'))}</small>`, T('Son 6 ay, yükleme onayı ayına göre', 'Last 6 months, by loading-approval month'), 'recent_loaded')}

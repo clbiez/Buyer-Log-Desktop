@@ -26,10 +26,13 @@
       işaretlenir.
    =================================================================== */
 (function attachManufacturerCards(root, factory) {
-  const api = factory(typeof module==='object'&&module.exports?require('./business-rules'):root.BLBusinessRules);
+  const node = typeof module === 'object' && module.exports;
+  // Canonical alan kaydı tarayıcıda çekirdek betiktir; çağrı anında okunur.
+  const nodeCanonical = node ? require('./canonical-fields') : null;
+  const api = factory(node ? require('./business-rules') : root.BLBusinessRules, () => nodeCanonical || root.BLCanonicalFields || null);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.BLManufacturerCards = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function createManufacturerCards(businessRules) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createManufacturerCards(businessRules, canonicalFields) {
   'use strict';
 
   const DAY = 86400000;
@@ -55,7 +58,6 @@
     modelName: ['Model Name', 'Model Adı', 'model'], // i18n-ignore
     colourCode: ['C.Code', 'Renk Kod', 'ccode'],
     season: ['Season', 'Sezon', 'season'],
-    fabricCategory: ['Kumaş Kategorisi', 'fabricCategory'], // i18n-ignore
     active: ['_isActive', 'Active/Inactive'],
   });
   const MANUFACTURER_FIELD_KEYS = ['manufacturer', 'uretici', 'supplier', 'tedarikci', 'sorumlu uretici', 'responsible manufacturer'];
@@ -63,8 +65,10 @@
   const NOISE_WORDS = new Set(['TEKSTIL', 'TEXTILE', 'TEXTILES', 'SAN', 'SANAYI', 'VE', 'TIC', 'TICARET', 'AS', 'A', 'S', 'LTD', 'STI', 'SIRKETI', 'CO', 'COMPANY', 'LIMITED', 'INC', 'GARMENT', 'GARMENTS', 'APPAREL', 'KONFEKSIYON', 'IC', 'DIS', 'PVT', 'LLC', 'GMBH', 'SRL', 'THE', 'AND', 'INDUSTRY', 'INDUSTRIES', 'IND']);
   const TR_FOLD = { 'ı': 'I', 'i': 'I', 'İ': 'I', 'I': 'I', 'ş': 'S', 'Ş': 'S', 'ğ': 'G', 'Ğ': 'G', 'ü': 'U', 'Ü': 'U', 'ö': 'O', 'Ö': 'O', 'ç': 'C', 'Ç': 'C' };
 
-  /* Üretim alanı = ASAS "Kumaş Kategorisi". Aynı alanın farklı yazımları
-     (Örme / ORME / Knit) TEK kanonik ada iner; sözlükte olmayan değer
+  /* Üretim alanı = siparişin Buyer Grubu (canonical: buyingGroup). Kullanıcı
+     kararı: "kumaş bilgisini buyer gruptan alsın" — Kumaş Kategorisi
+     kullanılmaz. Alt gruplar alanına iner (ORME ALT / ORME BASIC → Örme,
+     DOKUMA UST / ALT → Dokuma); karşılığı olmayan grup (LISANS, TAKIM)
      uydurulmaz, yazıldığı gibi kalır. PLM kumaş karşılaştırması da bu
      sözlüğü kullanır (server/lib/plm-fabric-info.js) — eşleme tek yerde. */
   const PRODUCTION_AREAS = Object.freeze({
@@ -85,16 +89,31 @@
   }
   const AREA_BY_ALIAS = new Map();
   for (const [code, area] of Object.entries(PRODUCTION_AREAS)) for (const alias of [area.name, ...area.aliases]) AREA_BY_ALIAS.set(nameKey(alias), code);
+  // Önek eşleşmesinde uzun ad önce: "FLAT KNIT TOP" Triko'dur, Örme değil.
+  const AREA_PREFIXES = [...AREA_BY_ALIAS.keys()].sort((a, b) => b.length - a.length);
+  function areaCode(key) {
+    if (!key) return '';
+    if (AREA_BY_ALIAS.has(key)) return AREA_BY_ALIAS.get(key);
+    const prefix = AREA_PREFIXES.find(alias => key.startsWith(`${alias} `));
+    return prefix ? AREA_BY_ALIAS.get(prefix) : '';
+  }
   /* Karşılaştırma anahtarı: kanonik alanlar kodla, diğerleri adla eşleşir. */
   function productionAreaKey(value) {
-    const key = nameKey(value);
-    if (!key) return '';
-    const code = AREA_BY_ALIAS.get(key);
-    return code ? `area:${code}` : `name:${key}`;
+    const key = nameKey(value), code = areaCode(key);
+    return !key ? '' : code ? `area:${code}` : `name:${key}`;
   }
   function productionArea(value) {
-    const raw = clean(value), code = AREA_BY_ALIAS.get(nameKey(raw));
+    const raw = clean(value), code = areaCode(nameKey(raw));
     return code ? PRODUCTION_AREAS[code].name : raw;
+  }
+  /* Buyer grup anahtarları canonical kayıttaki Orders bağlamasından gelir.
+     Anahtarlar buildCards başında BİR KEZ çözülür: registry.value() her
+     satırda eksik anahtar için tüm sütunları tarıyordu (30k satırda ölçülen
+     gerileme). Kayıt yoksa alan okunmaz; ham başlık tahmini yapılmaz. */
+  function buyingGroupKeys() {
+    const registry = canonicalFields();
+    const binding = registry && typeof registry.bindingFor === 'function' ? registry.bindingFor('orders', 'buyingGroup') : null;
+    return binding && Array.isArray(binding.keys) ? binding.keys.slice() : [];
   }
   function pick(row, keys) {
     if (!row || typeof row !== 'object') return undefined;
@@ -327,8 +346,8 @@
     // Inventory every Orders Manufacturer label independently of routing:
     // licensed Non-DTR orders are still owned by Sub-Manufacturer.
     const sourceNames = new Map();
-    // Kumaş kategorisi birkaç farklı değer taşır; satır başına regex yerine değer başına bir kez.
-    const areaOf = new Map();
+    // Buyer grup birkaç farklı değer taşır; satır başına regex yerine değer başına bir kez.
+    const areaOf = new Map(), groupKeys = buyingGroupKeys();
     const unassigned = { rows: 0, quantity: 0, orders: [], licensors: new Map() };
     let totalRows = 0;
     const cardFor = (name, key) => {
@@ -337,7 +356,7 @@
           key, name, spellings: new Map(), record: null, status: 'missing_card', inAsas: true,
           sourceOnly: false, sourceRows: 0,
           orders: 0, activeOrders: 0, quantity: 0, activeQuantity: 0, remaining: 0, shipped: 0, fobValue: 0,
-          countries: new Map(), mags: new Map(), fabric: new Map(), areas: new Map(), seasons: new Set(), licensors: new Map(),
+          countries: new Map(), mags: new Map(), areas: new Map(), seasons: new Set(), licensors: new Map(),
           monthly: new Map(months.map(month => [month, { month, planned: 0, loaded: 0 }])), loadedByMonth: new Map(),
           perf: emptyPerformance(), licensedOrders: 0,
         });
@@ -379,11 +398,10 @@
       if (active) { card.activeOrders += 1; card.activeQuantity += qty; }
       const country = text(row, KEYS.country); if (country) card.countries.set(country, (card.countries.get(country) || 0) + qty);
       const mag = text(row, KEYS.mag); if (mag) card.mags.set(mag, (card.mags.get(mag) || 0) + qty);
-      const fabric = text(row, KEYS.fabricCategory);
-      if (fabric) {
-        card.fabric.set(fabric, (card.fabric.get(fabric) || 0) + qty);
-        let area = areaOf.get(fabric);
-        if (area === undefined) { area = productionArea(fabric); areaOf.set(fabric, area); }
+      const group = groupKeys.length ? text(row, groupKeys) : '';
+      if (group) {
+        let area = areaOf.get(group);
+        if (area === undefined) { area = productionArea(group); areaOf.set(group, area); }
         card.areas.set(area, (card.areas.get(area) || 0) + qty);
       }
       const season = text(row, KEYS.season); if (season) card.seasons.add(season);
@@ -446,7 +464,7 @@
         key: nameKey(name) || `record:${record.id}`, name, record, status: 'not_in_asas', inAsas: false,
         sourceOnly: false, sourceRows: 0,
         orders: 0, activeOrders: 0, quantity: 0, activeQuantity: 0, remaining: 0, shipped: 0, fobValue: 0,
-        countries: [], mags: [], fabric: [], areas: [], classification: { country: '', areas: [] }, seasons: [], licensors: [], licensedOrders: 0,
+        countries: [], mags: [], areas: [], classification: { country: '', areas: [] }, seasons: [], licensors: [], licensedOrders: 0,
         monthly: months.map(month => ({ month, planned: 0, loaded: 0 })), avgMonthlyLoaded: 0,
         performance: finishPerformance(emptyPerformance()),
         recipients: parseRecipients(record.email),
@@ -481,7 +499,6 @@
       remaining: card.remaining, shipped: card.shipped, fobValue: Math.round(card.fobValue),
       countries,
       mags: topEntries(card.mags, card.quantity, 30),
-      fabric: topEntries(card.fabric, card.quantity, 5),
       areas,
       classification: { country: countries[0] ? countries[0].name : '', areas: areas.map(item => item.name) },
       seasons: [...card.seasons].sort(businessRules.compareSeasonNumberThenLetter),
