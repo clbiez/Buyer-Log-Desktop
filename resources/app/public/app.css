@@ -1241,6 +1241,8 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .prepareEmailToolGroup.prepareTopicTitle{grid-column:2 / 4;}
 .prepareEmailToolLabel{white-space:nowrap;}
 .prepareEmailTools #kolMfrSearch{min-width:0;width:100%;}
+.prepareEmailToolGroup.prepareEmailFilterGroup{grid-column:1 / -1;min-height:40px;padding-top:0;}
+.prepareEmailFilter{height:32px;min-width:150px;max-width:240px;box-sizing:border-box;padding:0 8px;}
 .prepareEmailActiveTopic{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .mailTopicNav{padding:8px;overflow:auto;}
 .mailTopicListHead{position:sticky;top:-8px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -8px 8px;padding:8px;}
@@ -2306,6 +2308,13 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .plmListOptions select,.plmListOptions input[type=text]{height:30px;padding:0 8px;min-width:0;}
 .plmListOptions .plmListWide{grid-column:1/-1;}
 .plmListCheck{display:flex!important;align-items:center;gap:8px;}
+.plmListDates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
+.plmListDates>label{flex:1 1 150px;min-width:140px;}
+.plmListDateGap{display:grid;justify-items:center;gap:2px;min-width:72px;padding-bottom:4px;}
+.plmListWeekStep{display:inline-flex;align-items:stretch;gap:2px;height:30px;}
+.plmListWeekStep>input{width:52px;min-width:0;height:30px;padding:0 6px;text-align:center;box-sizing:border-box;}
+.plmListWeekArrows{display:grid;grid-template-rows:1fr 1fr;gap:2px;}
+.plmListWeekArrows>.iconbtn{width:20px;height:auto;min-height:0;padding:0;}
 .plmListExtras{display:grid;gap:6px;}
 .plmListPending{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
 .plmListPendingActions{display:flex;gap:6px;flex-wrap:wrap;}
