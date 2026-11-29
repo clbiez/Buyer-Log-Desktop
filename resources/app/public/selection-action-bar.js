@@ -91,6 +91,7 @@
     closePanel();
     if(!bar||bar.hidden)return;
     bar.hidden=true;
+    doc.body.classList.remove('blSelectionBarVisible');
     if(poll){root.clearInterval(poll);poll=0;}
   }
   function render(key,count,data){
@@ -136,7 +137,10 @@
     render(key,count,data);
     if(panelOpen){drawPanel();bar.querySelector('[data-selection-details]')?.setAttribute('aria-expanded','true');}
     bar.hidden=false;
-    if(wasHidden)root.BLMotionPlus?.play?.('overlay',bar);
+    if(wasHidden){
+      doc.body.classList.add('blSelectionBarVisible');
+      root.BLMotionPlus?.play?.('overlay',bar);
+    }
     // Seçim kodla temizlenirse (işlem sonrası) çubuk da kapanır; yalnız görünürken yoklanır.
     if(!poll)poll=root.setInterval(schedule,700);
   }

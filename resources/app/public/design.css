@@ -143,7 +143,7 @@ body.blDialogOpen{overflow:hidden;}
 }
 /* Dar pencerede seçim çubuğundaki eylemler ve bildirimler aynı alanı paylaşır. */
 @media(max-width:1840px){
-  body:has(#blSelectionBar:not([hidden])) .uiFeedbackDock{
+  body.blSelectionBarVisible .uiFeedbackDock{
     --ui-feedback-bottom:calc(var(--ui-selection-bar-bottom) + var(--ui-control-height) + 2 * var(--ui-selection-bar-padding-block));
   }
 }
