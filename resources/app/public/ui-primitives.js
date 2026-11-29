@@ -266,17 +266,16 @@
     return()=>{dialog.removeEventListener('keydown',keydown);if(previous?.isConnected)previous.focus();};
   }
 
-  /* Widget'lardaki uzun açılır listelere arama. Yalnız küçük bir yakalayıcıdır:
-     widget ayar pencereleri (OAB, OAB Küp, FOB Sonrası, INTAKE, Backlog pivot
-     alanları) ve Genel Bakış widget'larındaki ≥10 seçenekli tekil <select>
-     tıklanınca ortak aranabilir seçiciyi (data-management-picker.js, ilk
-     kullanımda lazy) açar. Kısa listeler ve `data-bl-native-select` yerel kalır. */
+  /* İşaretli tekil listeler ve widget'lardaki uzun listeler, ilk kullanımda
+     yüklenen ortak aranabilir seçiciyi açar. */
   const LONG_SELECT_SCOPE='.oabSettingsModal, #ovDashboardGrid, [data-overview-widget]';
   const LONG_SELECT_MIN_OPTIONS=10;
   function searchableSelect(target){
     const select=target&&typeof target.closest==='function'?target.closest('select'):null;
     if(!select||select.multiple||select.disabled||Number(select.size)>1)return null;
-    if(!select.closest(LONG_SELECT_SCOPE)||select.closest('[data-bl-native-select]'))return null;
+    if(select.closest('[data-bl-native-select]'))return null;
+    if(select.hasAttribute('data-bl-searchable-select'))return select;
+    if(!select.closest(LONG_SELECT_SCOPE))return null;
     return select.options.length>=LONG_SELECT_MIN_OPTIONS?select:null;
   }
   function openSelectSearch(select){
@@ -288,12 +287,14 @@
       if(event.button!==0)return;
       const select=searchableSelect(event.target);if(!select)return;
       event.preventDefault(); // yerel açılır listeyi engelle
+      const alreadyOpen=globalThis.BLDataPicker?.isOpenFor?.(select);
+      if(alreadyOpen)globalThis.BLDataPicker.close();
       select.focus({preventScroll:true});
-      if(globalThis.BLDataPicker?.isOpenFor?.(select)){globalThis.BLDataPicker.close();return;}
-      openSelectSearch(select);
+      if(!alreadyOpen)openSelectSearch(select);
     },true);
     doc.addEventListener('keydown',event=>{
-      const opens=event.key==='F4'||event.key===' '||event.key==='Enter'||(event.altKey&&(event.key==='ArrowDown'||event.key==='ArrowUp'));
+      const arrow=event.key==='ArrowDown'||event.key==='ArrowUp';
+      const opens=event.key==='F4'||event.key===' '||event.key==='Enter'||(arrow&&(event.altKey||event.target.hasAttribute?.('data-bl-searchable-select')));
       if(!opens||event.target!==doc.activeElement)return;
       const select=searchableSelect(event.target);
       if(!select||globalThis.BLDataPicker?.isOpenFor?.(select))return;

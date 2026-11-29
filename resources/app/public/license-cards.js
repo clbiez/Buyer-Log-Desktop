@@ -313,6 +313,7 @@
     }
     return [...byId.values()];
   }
+  const contractSearchLabel=()=>T('Lisans sözleşmesi ara…','Search license contracts…');
   function quickHtml(){
     const rules=quickRules().filter(r=>r.royalty!=null&&r.royalty!==''),search=window.BLTableSearch,terms=search?.parseTerms(S.query),label=quickLabel;
     const visible=rules.filter(r=>!search||search.matches(label(r),terms,{plainMode:'contains'})).sort((a,b)=>Number(E.ruleStatus(a,E.today())==='expired')-Number(E.ruleStatus(b,E.today())==='expired'));
@@ -321,7 +322,7 @@
     const chosen=rules.find(r=>r.id===S.quick.ruleId);
     if(chosen&&!visible.includes(chosen))visible.unshift(chosen);
     const input=(key,id,tr,en)=>`<label class="lcField"><span>${esc(T(tr,en))}</span><input id="${id}" data-lc-quick="${key}" inputmode="decimal" value="${esc(S.quick.values[key]||'')}" aria-label="${esc(T(tr,en))}"></label>`;
-    return `<div class="lcQuick" role="group" aria-label="${esc(T('Hızlı FOB hesabı','Quick FOB calculator'))}"><label class="lcField lcQuickRule"><span>${esc(T('Hızlı FOB · sözleşme','Quick FOB · contract'))}</span><select id="lcQuickRule" aria-label="${esc(T('Hesaplama sözleşmesi','Calculator contract'))}">${visible.map(r=>`<option value="${esc(r.id)}" ${r.id===S.quick.ruleId?'selected':''}>${esc(label(r))}</option>`).join('')||`<option value="">${esc(T('Önce sözleşme ekleyin','Add a contract first'))}</option>`}</select></label>${input('supp','lcQuickSupp','Supp. FOB (USD)','Supp. FOB (USD)')}<span>⇄</span>${input('yd','lcQuickYd','Final FOB YD','Final FOB Overseas')}${input('tr','lcQuickTr','Final FOB TR','Final FOB TR')}<button type="button" class="lcBtn sm" data-lc-act="quickClear">${esc(T('Temizle','Clear'))}</button><small id="lcQuickStatus" role="status"></small></div>`;
+    return `<div class="lcQuick" role="group" aria-label="${esc(T('Hızlı FOB hesabı','Quick FOB calculator'))}"><label class="lcField lcQuickRule"><span>${esc(T('Hızlı FOB · sözleşme','Quick FOB · contract'))}</span><select id="lcQuickRule" aria-label="${esc(T('Hesaplama sözleşmesi','Calculator contract'))}" data-bl-searchable-select="${esc(contractSearchLabel())}" ${visible.length?'':'disabled'}>${visible.map(r=>`<option value="${esc(r.id)}" ${r.id===S.quick.ruleId?'selected':''}>${esc(label(r))}</option>`).join('')||`<option value="">${esc(T('Önce sözleşme ekleyin','Add a contract first'))}</option>`}</select></label>${input('supp','lcQuickSupp','Supp. FOB (USD)','Supp. FOB (USD)')}<span>⇄</span>${input('yd','lcQuickYd','Final FOB YD','Final FOB Overseas')}${input('tr','lcQuickTr','Final FOB TR','Final FOB TR')}<button type="button" class="lcBtn sm" data-lc-act="quickClear">${esc(T('Temizle','Clear'))}</button><small id="lcQuickStatus" role="status"></small></div>`;
   }
   function quickRoyalty(r){
     const tr=fmtRate(E.rateValue(r,'trRoyalty')),yd=fmtRate(r.royalty);
@@ -403,12 +404,16 @@
   function refreshFloating(){
     if(!floating)return;
     const {panel,body,select}=floating;
+    const picker=window.BLDataPicker;
+    const restorePickerFocus=picker?.isOpenFor(select);
+    if(restorePickerFocus)picker.close();
     const value=select.value;
     floating.rules=floating.readRules().filter(rule=>rule.royalty!=null&&rule.royalty!==''&&rule.license);
     const placeholder=floating.rules.length?T('Lisans sözleşmesi seçin','Choose a license contract'):T('Lisans sözleşmesi bulunamadı','No license contracts available');
     select.replaceChildren(new Option(placeholder,''),...floating.rules.map(rule=>new Option(quickLabel(rule),rule.id)));
     select.value=floating.rules.some(rule=>String(rule.id)===value)?value:'';
     select.disabled=!floating.rules.length;
+    select.dataset.blSearchableSelect=contractSearchLabel();
     panel.querySelector('h2').textContent=floatingTitle();
     const move=T('Başlıktan sürükleyin veya ok tuşlarıyla taşıyın.','Drag the title or use the arrow keys to move.');
     panel.querySelector('h2').title=move;
@@ -421,11 +426,15 @@
     close.setAttribute('aria-label',close.title);
     updateFloatingMinimize(body.hidden);
     calculateFloating();
+    if(restorePickerFocus)(select.disabled?panel.querySelector('h2'):select).focus({preventScroll:true});
   }
   function closeFloating(restoreFocus=true){
     if(!floating)return;
-    const {panel,trigger,resizeObserver}=floating;
-    const focusInside=panel.contains(document.activeElement);
+    const {panel,trigger,resizeObserver,select}=floating;
+    const picker=window.BLDataPicker;
+    const pickerOpen=picker?.isOpenFor(select);
+    const focusInside=pickerOpen||panel.contains(document.activeElement);
+    if(pickerOpen)picker.close();
     floating=null;
     window.removeEventListener('resize',fitFloating);
     resizeObserver.disconnect();
@@ -539,6 +548,9 @@
     // Never rebuild under the user's cursor; re-render once focus leaves the list.
     const active=document.activeElement;
     if(S.host.contains(active)&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)&&active.id!=='lcSearch'&&active.dataset?.lcContractFilter==null&&active.type!=='checkbox'&&S.host.querySelector('.lcPage')){S.renderQueued=true;return;}
+    const picker=window.BLDataPicker;
+    const restorePickerFocus=picker?.isOpenFor(S.host.querySelector('#lcQuickRule'));
+    if(restorePickerFocus)picker.close();
     S.renderQueued=false;
     const oldEditor=S.host.querySelector('.lcEditor'),sameEditor=oldEditor?.dataset.detail===S.expanded;
     const editorScroll=oldEditor?.querySelector('.lcDetailIn')?.scrollTop||0;
@@ -598,6 +610,7 @@
     S.animate=false;S.flash.clear();
     runQuick();
     const editor=S.host.querySelector('.lcEditor');
+    if(restorePickerFocus&&!editor)S.host.querySelector('#lcQuickRule')?.focus({preventScroll:true});
     if(editor){
       editor.showModal();editor.addEventListener('cancel',event=>{event.preventDefault();closeEditor();});
       window.BLLayerSystem?.openDialog(editor,{onClose:()=>{
