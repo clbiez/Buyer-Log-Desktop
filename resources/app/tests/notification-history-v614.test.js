@@ -43,3 +43,23 @@ test('v6.14 panel supports search, unread badge, individual removal and clear al
   assert.match(CSS, /\.notificationUnreadBadge/);
   assert.match(CSS, /\.notificationHistoryList/);
 });
+
+test('routine grid feedback remains transient and obsolete notification noise is filtered', () => {
+  assert.match(APP, /function notificationHistoryLegacyNoise/);
+  assert.match(APP, /o\.history!==false&&\(o\.history===true\|\|o\.target\|\|o\.kind==='warning'\|\|o\.kind==='error'\)/);
+  assert.doesNotMatch(APP, /showToast\(parts\.join\('   \|   '\)\)/);
+  const readOnly = APP.slice(APP.indexOf('function setReadOnlyMode'), APP.indexOf('function readOnlyGuard'));
+  assert.doesNotMatch(readOnly, /showToast/);
+});
+
+test('refresh notifications carry elapsed time, affected orders and the matching history entry', () => {
+  assert.match(APP, /elapsedMs:completedJob\?\.elapsedMs/);
+  assert.match(APP, /orders:Number\(summary\?\.affectedOrderCount\)/);
+  assert.match(APP, /await openSourceRefreshHistory\(event\.historyId\)/);
+});
+
+test('data warnings and OneDrive events expose their detail views from history', () => {
+  assert.match(APP, /type==='warnings'.*open:showWarnDetails/);
+  assert.match(APP, /type==='sync'.*open:openSyncStatusModal/);
+  assert.doesNotMatch(APP, /showToast\([^\n]+click the warning counter/);
+});

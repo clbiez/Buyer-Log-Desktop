@@ -33,7 +33,7 @@ function adoptAckRevision(key,value,{verified=false,own=false}={}){
 }
 function notifyOverrideSaveError(message){
   const now=Date.now();
-  if(now-lastOverrideErrorToastAt>3500){lastOverrideErrorToastAt=now;showToast(message);}
+  if(now-lastOverrideErrorToastAt>3500){lastOverrideErrorToastAt=now;showToast(message,{kind:'error'});}
 }
 function enqueueOverrideMutation(kind,url,opts={}){
   if(overrideBatchCapture){

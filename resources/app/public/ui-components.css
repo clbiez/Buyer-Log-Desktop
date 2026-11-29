@@ -1958,8 +1958,6 @@ html[data-ui-system="manifest"] .warningList li.hasDetail {background:var(--ui-s
 }
 html[data-ui-system="manifest"] .warningList li.hasDetail:hover {background:var(--ui-selected) !important
 }
-html[data-ui-system="manifest"] .warningList li small {color:var(--ui-selected-ink) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important
-}
 html[data-ui-system="manifest"] .warningDetailOverlay {z-index:var(--ui-z-modal)
 }
 html[data-ui-system="manifest"] .warningDetailHead h2 {font-size:var(--ui-font-lg) !important
@@ -7878,13 +7876,13 @@ html[data-ui-system="manifest"] .notificationHistoryMarker {background:var(--ui-
 }
 html[data-ui-system="manifest"] .notificationHistoryItem.isUnread .notificationHistoryMarker {background:var(--ui-accent) !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
+html[data-ui-system="manifest"] .notificationHistoryItem.isPriority .notificationHistoryMarker {background:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta span {font-weight:700 !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .notificationHistoryItem time {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta time {font-variant-numeric:tabular-nums !important
+html[data-ui-system="manifest"] .notificationHistoryAction:hover,.notificationHistoryAction:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .notificationHistoryCopy p {font-size:var(--ui-font-xs) !important;line-height:1.5;color:var(--ui-text) !important
+html[data-ui-system="manifest"] .notificationHistoryCopy p,html[data-ui-system="manifest"] .notificationHistoryAction {font-size:var(--ui-font-xs) !important;line-height:1.5;color:inherit
 }
 html[data-ui-system="manifest"] .notificationHistoryRemove {background:transparent !important;color:var(--ui-text-muted) !important
 }
