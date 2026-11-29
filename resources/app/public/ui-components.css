@@ -4729,10 +4729,6 @@ html[data-ui-system="manifest"] .appBlockingSpinner {animation:none!important
 }
 }
 @media (prefers-reduced-motion: reduce){
-html[data-ui-system="manifest"] .prepareEmailProgressSpinner {animation:none!important
-}
-}
-@media (prefers-reduced-motion: reduce){
 html[data-ui-system="manifest"] .outlookLoading>span {animation:none!important
 }
 }
