@@ -57,7 +57,7 @@ function uiHarness(){
   fetch:async(url,options)=>{
    const references=Engine.buildReferences(source);
    if(url.startsWith('/api/collection-lfl-reference')){
-    state.referenceRequests++;if(state.referenceGate)await state.referenceGate;
+    state.referenceRequests++;state.lastReferenceUrl=url;if(state.referenceGate)await state.referenceGate;
     if(state.referenceFailure==='network')throw Error('network failure');
     if(state.referenceFailure)return {ok:false,status:state.referenceFailure==='FORBIDDEN'?403:409,json:async()=>({code:state.referenceFailure})};
     return {ok:true,json:async()=>({version:state.version,references,...(state.removedCount?{removedCount:state.removedCount}:{})})};
@@ -94,15 +94,28 @@ test('detail reports load on click, coalesce by reference and reuse the shared r
  assert.equal(state.referenceRequests,2);assert.equal(state.detailRequests,3,'detail rows are never reused across users');
 });
 
-test('stale details preserve saved references until explicit refresh, and failed detail requests remain retryable',async()=>{
+test('stale details run the Refresh references command once and open without a warning; failed detail requests remain retryable',async()=>{
  const {ui,state}=uiHarness();await ui.ensure();state.version='v2';
- await assert.rejects(ui.detailReport(candidate,'month'),error=>error.code==='LFL_REFERENCE_STALE');
- assert.equal(state.referenceRequests,1,'opening a stale detail never replaces saved references');
- await ui.ensure({rebuild:true});const report=await ui.detailReport(candidate,'month');assert.equal(report.rows.length,2);assert.equal(state.referenceRequests,2);assert.equal(state.detailRequests,2);
- await ui.ensure({rebuild:true});await ui.detailReport(candidate,'month');assert.equal(state.detailRequests,3);
+ const report=await ui.detailReport(candidate,'month');assert.equal(report.rows.length,2);
+ assert.equal(state.referenceRequests,2,'a stale detail triggers exactly one reference rebuild');assert.equal(state.lastReferenceUrl,'/api/collection-lfl-reference?rebuild=1');
+ assert.equal(state.detailRequests,2,'the stale request is retried once after the rebuild');
+ state.version='v3';const [a,b]=await Promise.all([ui.detailReport(candidate,'month'),ui.detailReport({...candidate,id:2},'season')]);
+ assert.ok(a.rows.length&&b.rows.length);assert.equal(state.referenceRequests,3,'concurrent stale clicks share one rebuild');
+ await ui.ensure({rebuild:true});const requests=state.detailRequests;await ui.detailReport(candidate,'month');assert.equal(state.detailRequests,requests+1);
  await ui.ensure({rebuild:true});state.fail=true;
  await assert.rejects(ui.detailReport(candidate,'month'),/Sipariş detayları yüklenemedi/);
- state.fail=false;await ui.detailReport(candidate,'month');assert.equal(state.detailRequests,5);
+ state.fail=false;const before=state.detailRequests;await ui.detailReport(candidate,'month');assert.equal(state.detailRequests,before+1);
+});
+
+test('a failed automatic refresh preserves saved references and is announced once by the refresh itself',async()=>{
+ const {ui,context,state}=uiHarness();const toasts=[];context.showToast=message=>toasts.push(message);
+ await ui.ensure();const average=ui.model(candidate).reference.average;
+ state.version='v2';state.referenceFailure='LFL_REFERENCE_INCOMPLETE';
+ await assert.rejects(ui.detailReport(candidate,'month'),error=>error.code==='LFL_REFRESH_FAILED'&&error.announced===true);
+ assert.equal(state.referenceRequests,2);assert.equal(state.detailRequests,1,'no detail retry after a failed refresh');
+ assert.equal(ui.model(candidate).reference.average,average,'saved references are preserved');
+ assert.equal(toasts.length,1);assert.match(toasts[0],/Kayıtlı referanslar korundu/);
+ assert.ok(!/Referansları yenile düğmesini/.test(toasts.join(' ')));
 });
 
 test('an in-flight detail response cannot cross a user change or a reference refresh',async()=>{

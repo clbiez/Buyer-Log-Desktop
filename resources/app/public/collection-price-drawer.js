@@ -239,7 +239,7 @@
       global.BLDetailDrawer.open({...report,trigger});
       global.BLMotionPlus?.play?.('overlay',document.getElementById('blSharedDetailDrawer'));
     }catch(error){
-      if(state===session&&session.detailToken===token&&error.code!=='LFL_DETAIL_CANCELLED')showToast(error.message||T('Sipariş detayları yüklenemedi.','Could not load order details.'));
+      if(state===session&&session.detailToken===token&&error.code!=='LFL_DETAIL_CANCELLED'&&!error.announced)showToast(error.message||T('Sipariş detayları yüklenemedi.','Could not load order details.'));
     }finally{if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=label;}}
   }
 
