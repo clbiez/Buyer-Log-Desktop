@@ -230,10 +230,10 @@
     };
     return Object.assign(new Error(messages[code]||T('Sipariş detayları yüklenemedi. Tekrar deneyin.','Could not load order details. Please try again.')),{code});
   }
-  async function detailData(row,mode){
+  async function detailData(row,mode,retried=false){
     if(!['season','month','impact'].includes(mode))throw detailError('INVALID_MODE');
     await ensure();
-    const active=session(),m=model(row,mode),reference=m.reference;
+    const active=session(),version=active.version,m=model(row,mode),reference=m.reference;
     if(!reference)throw new Error(m.message);
     const cache=active.detailRows,key=reference.key,excluded=m.excluded||[],cacheKey=key+'|'+excluded.join(',');
     let task=cache.get(cacheKey);
@@ -253,6 +253,12 @@
     }
     try{return await task;}
     catch(error){
+      if(error.code==='LFL_REFERENCE_STALE'&&!retried&&session()===active){
+        await rebuildStale(active,version);
+        if(session()!==active)throw detailError('LFL_DETAIL_CANCELLED');
+        if(active.version===version&&active.refreshError)throw Object.assign(new Error(refreshErrorMessage(active.refreshError)),{code:'LFL_REFRESH_FAILED',announced:true});
+        return detailData(row,mode,true);
+      }
       throw error.code?error:detailError('LOAD_ERROR');
     }
   }
@@ -269,20 +275,8 @@
     active.staleRebuild={version:staleVersion,task};
     return task;
   }
-  async function currentDetailData(row,mode){
-    await ensure();
-    const active=session(),version=active.version;
-    try{return await detailData(row,mode);}
-    catch(error){
-      if(error.code!=='LFL_REFERENCE_STALE'||session()!==active)throw error;
-      await rebuildStale(active,version);
-      if(session()!==active)throw detailError('LFL_DETAIL_CANCELLED');
-      if(active.version===version&&active.refreshError)throw Object.assign(new Error(refreshErrorMessage(active.refreshError)),{code:'LFL_REFRESH_FAILED',announced:true});
-      return detailData(row,mode);
-    }
-  }
   async function detailReport(row,mode){
-    const data=await currentDetailData(row,mode),m=model(row,mode),projected=projectRow(row),reference=data.reference;
+    const data=await detailData(row,mode),m=model(row,mode),projected=projectRow(row),reference=data.reference;
     if(m.reference?.key!==reference.key||session().version!==data.version)throw detailError('LFL_DETAIL_CANCELLED');
     const key=mode==='impact'?'__seasonImpact__':mode==='season'?'__previousSeason__':'__lfl__',label=labelFor(key);
     const fields=global.BLCanonicalFields,number=value=>Number(value).toLocaleString(en()?'en-GB':'tr-TR',{maximumFractionDigits:2});
