@@ -87,5 +87,6 @@
 /* Collapsed navigation keeps the content offset at its narrow width. */
 :root[data-ui-scale][data-rail="min"]{--ui-rail-width:var(--ui-rail-collapsed-width);}
 
-/* Packaged satin avatar patch is light in every theme. */
-:root{--ui-avatar-ink:#23272c;--ui-avatar-paper:#e6e9ec;--ui-mark-radius:8px;--ui-mark-paper:#efefef;}
+/* Avatar colors match the logo pixels, including their exact light-theme inverse. */
+:root{--ui-avatar-paper:#e6e9ec;--ui-avatar-ink:#d9d9d9;--ui-mark-paper:#0f0f0f;--ui-mark-edge:#656565;--ui-mark-filter:invert(1);}
+:root[data-theme="dark"]{--ui-avatar-ink:#262626;--ui-mark-paper:#f0f0f0;--ui-mark-edge:#9a9a9a;--ui-mark-filter:none;}

@@ -7,10 +7,68 @@
     "en": "Collection: Model Class cards, set pieces and scoped classification"
   },
   "summary": {
-    "tr": "Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir.",
-    "en": "Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models."
+    "tr": "Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir. Giriş ekranı sadeleşti ve sol alta tema düğmesi eklendi. BL logosu, kullanıcı avatarları ve Windows simgesi kare ve ince çerçeveli.",
+    "en": "Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models. The simpler sign-in screen includes a lower-left theme toggle. The BL logo, user avatars and Windows icon are square with thin borders."
   },
   "changes": [
+    {
+      "id": "login-simple-plate",
+      "type": "improvement",
+      "module": {
+        "tr": "Giriş",
+        "en": "Sign-in"
+      },
+      "title": {
+        "tr": "Daha sade giriş ekranı",
+        "en": "A simpler sign-in screen"
+      },
+      "body": {
+        "tr": "Girişte BL logosu büyütüldü ve sol alta aydınlık ve karanlık tema düğmesi eklendi. Tema seçimi giriş ekranı yenilendiğinde korunur. Üç açıklama kaldırıldı, kullanıcı adı ve şifre alanları tek çerçeve kullanıyor.",
+        "en": "The sign-in screen has a larger BL logo and a light and dark theme toggle in the lower-left corner. The chosen theme is retained when the sign-in screen reloads. Three explanatory lines were removed and the username and password fields use a single border."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "login-simple-plate.png",
+        "alt": {
+          "tr": "Büyütülmüş BL logosu ve tema düğmesiyle Buyer Log giriş ekranı",
+          "en": "Buyer Log sign-in screen with the larger BL logo and theme toggle"
+        },
+        "caption": {
+          "tr": "Aydınlık temada örnek hesap ve sol alttaki tema düğmesi.",
+          "en": "A sample account and the lower-left theme toggle in light mode."
+        }
+      }
+    },
+    {
+      "id": "theme-identity-marks",
+      "type": "improvement",
+      "module": {
+        "tr": "Görünüm",
+        "en": "Appearance"
+      },
+      "title": {
+        "tr": "Kare ve ince çerçeveli BL işaretleri",
+        "en": "Square BL marks with thin borders"
+      },
+      "body": {
+        "tr": "BL logosu ve kullanıcı avatarları kare, ince çerçeveli ve aynı düz gri tonlarında. Giriş ve uygulama içinde karanlık tema açık gri plaka ve koyu harfleri, aydınlık tema ise tam ters renkleri kullanır. Windows görev çubuğu, pencere ve kısayol simgeleri de çerçeveli kare BL işaretini kullanır.",
+        "en": "The BL logo and user avatars are square with thin borders and share the same flat greyscale palette. On sign-in and in the workspace, dark mode uses a light grey plate and dark lettering, while light mode uses the exact inverse. Windows taskbar, window and shortcut icons use the framed square BL mark as well."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "theme-identity-marks.png",
+        "alt": {
+          "tr": "Aydınlık temada ince çerçeveli kare sol menü logosu ve kullanıcı avatarları",
+          "en": "Square sidebar logo and user avatars with thin borders in light mode"
+        },
+        "caption": {
+          "tr": "Demo çalışma alanında sol menü logosu ve açık kullanıcı menüsü.",
+          "en": "Sidebar logo and open user menu in the demo workspace."
+        }
+      }
+    },
     {
       "id": "pricing-desk-live-safe-save",
       "type": "improvement",
