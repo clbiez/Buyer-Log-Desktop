@@ -5,6 +5,7 @@ const path = require('node:path'), assert = require('node:assert/strict');
 const { start } = require('./lib/client-performance-app');
 const { refreshWithRealBuyerGroups } = require('./lib/demo-real-buyer-groups');
 const MAKER = 'DHAKA APPAREL'; // i18n-ignore — demo üretici adı
+const MANUAL = 'ELLE TANIMLI ÖRNEK'; // i18n-ignore — demo üretici adı (siparişlerde yok)
 (async () => {
   const lang = process.argv.includes('--en') ? 'en' : 'tr';
   const app = await start({ initScript: l => { try { localStorage.setItem('bl.user.moderator.lcw.lang.v1', l); } catch (_) {} }, initArg: lang, deviceScaleFactor: 2 });
@@ -13,6 +14,10 @@ const MAKER = 'DHAKA APPAREL'; // i18n-ignore — demo üretici adı
     await refreshWithRealBuyerGroups(app);
     const directory = await (await api('/api/email-groups')).json();
     await api('/api/email-groups/records', { record: { manufacturer: MAKER, email: 'orders@dhaka-apparel.example' }, expectedRevision: directory.revision });
+    // Siparişlerde olmayan, elle tanımlanmış üretici ve elle girilmiş ülkesi: Yenile ona dokunmamalı.
+    const withHeading = await (await api('/api/email-groups/headings/country', { items: [{ name: 'Portekiz' }], expectedRevision: (await (await api('/api/email-groups')).json()).revision }, 'PUT')).json(); // i18n-ignore — demo başlık
+    const manualCountryId = withHeading.countries.find(item => item.name === 'Portekiz').id; // i18n-ignore — demo başlık
+    await api('/api/email-groups/records', { record: { manufacturer: MANUAL, email: 'sales@manual.example', countryId: manualCountryId }, expectedRevision: withHeading.revision });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !document.getElementById('blBootGuard') || document.querySelector('[data-boot-continue]'), null, { timeout: 180000 });
     if (await page.$('[data-boot-continue]')) await page.click('[data-boot-continue]');
@@ -30,6 +35,10 @@ const MAKER = 'DHAKA APPAREL'; // i18n-ignore — demo üretici adı
     const heading = (list, id) => (list.find(item => item.id === id) || {}).name;
     const country = heading(after.countries, saved.countryId), areas = saved.typeIds.map(id => heading(after.types, id));
     assert.ok(country, 'ülke yazıldı'); assert.ok(areas.length, 'üretim alanı yazıldı'); assert.ok(saved.classifiedAt);
+    const manual = after.records.find(item => item.manufacturer === MANUAL);
+    assert.ok(manual, 'elle tanımlanmış üretici silinmedi');
+    assert.equal(heading(after.countries, manual.countryId), 'Portekiz', 'elle girilmiş ülke korundu'); // i18n-ignore — demo başlık
+    assert.equal(manual.classifiedAt, '');
     await page.fill('[data-mfp-search]', MAKER);
     await page.waitForTimeout(400);
     await page.click(`.mfpRow:has-text("${MAKER}")`);
@@ -45,7 +54,14 @@ const MAKER = 'DHAKA APPAREL'; // i18n-ignore — demo üretici adı
     const editor = await page.evaluate(() => ({ countrySelect: !!document.querySelector('[data-eg-input="countryId"]'), typeSelect: !!document.querySelector('[data-eg-input="typeId"]'), text: document.querySelector('.isEditing')?.textContent.replace(/\s+/g, ' ') || '' }));
     assert.equal(editor.countrySelect, false); assert.equal(editor.typeSelect, false);
     assert.match(editor.text, /Siparişlerden otomatik|Automatic from orders/);
+    // Elle tanımlanmış üretici: ülke / alan seçimi açık, elle girilen ülke seçili.
+    await page.click('[data-eg-cancel]');
+    await page.waitForFunction(() => !document.querySelector('[data-eg-input="manufacturer"]'), null, { timeout: 30000 });
+    await page.evaluate(id => window.BLEmailGroups.openRecord(id, { edit: true }), manual.id);
+    await page.waitForSelector('[data-eg-input="countryId"]', { timeout: 30000 });
+    const manualEditor = await page.evaluate(() => ({ country: document.querySelector('[data-eg-input="countryId"]').selectedOptions[0]?.textContent || '', typeSelect: !!document.querySelector('[data-eg-input="typeId"]') }));
+    assert.equal(manualEditor.country, 'Portekiz'); assert.equal(manualEditor.typeSelect, true); // i18n-ignore — demo başlık
     assert.deepEqual(app.errors, []);
-    console.log(JSON.stringify({ country, areas, tiles, editor: { countrySelect: editor.countrySelect, typeSelect: editor.typeSelect }, screenshot }, null, 1));
+    console.log(JSON.stringify({ country, areas, tiles, editor: { countrySelect: editor.countrySelect, typeSelect: editor.typeSelect }, manual: { country: heading(after.countries, manual.countryId), editor: manualEditor }, screenshot }, null, 1));
   } finally { await app.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

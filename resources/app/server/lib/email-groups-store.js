@@ -160,7 +160,8 @@ function normalizeAliases(value, manufacturer) {
    elemanıdır. typeId listede olmayan bir değere ayarlanırsa bu açık tek
    seçimdir ve listenin yerini alır. */
 const MAX_TYPE_IDS = 20;
-const NO_CLASSIFICATION = Object.freeze({ countryId: '', typeId: '', typeIds: [], classifiedAt: '' });
+// İstemci database kökenini iddia edemez: bu alanları yalnız classifyRecords yazar.
+const DATABASE_CLASSIFICATION_ONLY = Object.freeze({ typeIds: [], classifiedAt: '' });
 function normalizeTypeIds(list, primary) {
   const ids = [...new Set((Array.isArray(list) ? list : []).map(cleanId).filter(Boolean))].slice(0, MAX_TYPE_IDS);
   const first = cleanId(primary);
@@ -341,8 +342,8 @@ function createRecord(input, actor, expectedRevision, options={}) {
   const stamp = now();
   const record = normalizeRecord({
     ...cleanObject(input),
-    // Ülke ve üretim alanı yalnız siparişlerden (classifyRecords) yazılır.
-    ...NO_CLASSIFICATION,
+    // Elle tanımlanan üreticide ülke / alan (countryId, typeId) elle girilebilir.
+    ...DATABASE_CLASSIFICATION_ONLY,
     id: '',
     dtrStatusAssigned: Object.hasOwn(cleanObject(input), 'dtrStatus'),
     createdAt: stamp, createdBy: actor && actor.id, createdByName: actor && actor.name,
@@ -369,11 +370,15 @@ function updateRecord(id, patch, actor, expectedRevision, options={}) {
   const record = store.records[index];
   assertHoldsLock(record, actor);
   const src = cleanObject(patch);
+  // Ülke / üretim alanı yalnız database'in tanımadığı (classifiedAt boş, elle
+  // tanımlanmış) üreticide elle değişir; database'in tanıdığında yok sayılır.
+  const manualClassification = !record.classifiedAt;
+  const manualType = manualClassification && Object.hasOwn(src, 'typeId') && cleanId(src.typeId) !== record.typeId;
   const next = normalizeRecord({
     ...record,
+    ...(manualType ? { typeIds: [] } : {}),
     // Yalnız gönderilen alanlar değişir; kimlik ve oluşturma bilgisi korunur.
-    // Ülke / üretim alanı elle değiştirilemez: değerleri siparişlerden gelir.
-    ...Object.fromEntries(['manufacturer', 'aliases', 'origin', 'dtrStatus', 'email', 'contact', 'phone', 'note']
+    ...Object.fromEntries(['manufacturer', 'aliases', 'origin', 'dtrStatus', 'email', 'contact', 'phone', 'note', ...(manualClassification ? ['countryId', 'typeId'] : [])]
       .filter(field => Object.prototype.hasOwnProperty.call(src, field))
       .map(field => [field, src[field]])),
     dtrStatusAssigned: Object.hasOwn(src, 'dtrStatus') ? true : record.dtrStatusAssigned,
@@ -652,20 +657,22 @@ function createFromAsas(list, actor, expectedRevision = null, options = {}) {
    Hepsini database ile kontrol ederek eşlesin. Manuel yazılmış bir şey
    kalmasın."
 
+   "Sisteme manuel tanımlanmış bir üretici varsa bunu silmesin."
+
    Adaylar istemcinin yüklü Orders verisinden hesaplanır (aynı motor:
    manufacturer-cards-engine.js); yazma kararını sunucu verir:
-     · Listede gelen (siparişte görünen) kart database değerini alır; database
-       boşsa alan boşalır.
-     · Listede olmayan kartın ELLE girilmiş değeri (classifiedAt boş) silinir.
-     · Listede olmayan ama daha önce database'den yazılmış değer KORUNUR:
-       Orders verisi kullanıcıya göre süzülebildiği için (Horizon filtresi),
-       dar kapsamlı bir kullanıcının Yenile'si başkalarının kartlarını
-       boşaltmamalı.
+     · Listede gelen (siparişte görünen = database'in tanıdığı) kart database
+       değerini alır; eski elle girilmiş değerin üzerine yazılır, database
+       boşsa alan boşalır. Kart classifiedAt ile işaretlenir; artık elle
+       değişmez.
+     · Listede olmayan karta DOKUNULMAZ: ya elle tanımlanmış (database'de yok)
+       bir üreticidir ya da Yenile'yi yapanın Orders kapsamı (Horizon) dışında
+       kalmıştır. İkisinde de silmek veri kaybıdır.
      · Kaydı o an biri düzenliyorsa dokunulmaz, atlananlar bildirilir.
      · Hiçbir kartın kullanmadığı ülke / alan başlığı kalmaz (elle açılmış
        başlıklar dahil); değişiklik yoksa revizyon artmaz. */
 function planClassifyRecords(list, actor, current = loadStore(), options = {}) {
-  const stamp = options.stamp || now(), summary = { updated: [], cleared: [], unchanged: 0, locked: [], missing: 0 };
+  const stamp = options.stamp || now(), summary = { updated: [], unchanged: 0, locked: [], missing: 0 };
   const stats = { countriesCreated: 0, typesCreated: 0 };
   const resolve = classificationResolvers(current, stats, options);
   const records = current.records.slice(), positions = new Map(records.map((record, index) => [record.id, index]));
@@ -676,7 +683,7 @@ function planClassifyRecords(list, actor, current = loadStore(), options = {}) {
     targets.set(id, { countryId: resolve.countries.resolve(src.countryName, position), typeIds: resolvedAreaIds(resolve.types, src.areaNames, position), classifiedAt: stamp });
   });
   records.forEach((record, index) => {
-    const target = targets.get(record.id) || (record.classifiedAt ? null : { ...NO_CLASSIFICATION });
+    const target = targets.get(record.id);
     if (!target) return;
     const storedTypes = normalizeTypeIds(record.typeIds, record.typeId);
     const same = target.countryId === record.countryId && JSON.stringify(target.typeIds) === JSON.stringify(storedTypes) && Boolean(target.classifiedAt) === Boolean(record.classifiedAt);
@@ -684,7 +691,7 @@ function planClassifyRecords(list, actor, current = loadStore(), options = {}) {
     if (activeLock(record.lock)) { summary.locked.push(record.manufacturer); return; }
     records[index] = normalizeRecord({ ...record, countryId: target.countryId, typeIds: target.typeIds, typeId: '', classifiedAt: target.classifiedAt,
       updatedAt: stamp, updatedBy: actor && actor.id, updatedByName: actor && actor.name });
-    (targets.has(record.id) ? summary.updated : summary.cleared).push(record.manufacturer);
+    summary.updated.push(record.manufacturer);
     affectedIds.push(record.id);
   });
   const used = new Set(records.flatMap(record => [record.countryId, ...normalizeTypeIds(record.typeIds, record.typeId)]));

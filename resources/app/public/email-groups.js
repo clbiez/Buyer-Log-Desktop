@@ -247,7 +247,8 @@
         <label class="egField egFieldWide egRecipientsField">${esc(T('E-posta alıcıları', 'E-mail recipients'))}<div class="egRecipientEditor"><div class="egRecipientChips" data-eg-recipient-chips>${recipientChipsHtml(draft.email, true)}</div><textarea data-eg-input="email" data-eg-recipient-input rows="3" maxlength="2000" placeholder="${esc(T('Birden fazla adresi ; veya yeni satır ile ayırabilirsiniz. e-posta istemcisinden liste yapıştırabilirsiniz.', 'Separate multiple addresses with ; or a new line. You can paste a list from your e-mail client.'))}">${esc(draft.email)}</textarea><div class="egRecipientHint">${esc(T('Örnek: Zeynep <zeynep@firma.com>; merch@firma.com', 'Example: Zeynep <zeynep@company.com>; merch@company.com'))}</div></div></label>
         <label class="egField">${esc(T('İlgili kişi', 'Contact'))}<input type="text" data-eg-input="contact" value="${esc(draft.contact)}" maxlength="240"></label>
         <label class="egField">${esc(T('Telefon', 'Phone'))}<input type="text" data-eg-input="phone" value="${esc(draft.phone)}" maxlength="80"></label>
-        <div class="egField egFieldWide">${esc(T('Ülke · Üretim alanı', 'Country · Production area'))}<strong>${esc([headingName(S.data.countries, draft.countryId), typeNames(draft).join(', ')].filter(Boolean).join(' · ') || '—')}</strong><small>${esc(T('Siparişlerden otomatik; Üreticiler sayfasındaki Yenile ile güncellenir. Elle girilmez.', 'Automatic from orders; updated with Refresh on the Manufacturers page. Not entered by hand.'))}</small></div>
+        ${draft.classifiedAt ? `<div class="egField egFieldWide">${esc(T('Ülke · Üretim alanı', 'Country · Production area'))}<strong>${esc([headingName(S.data.countries, draft.countryId), typeNames(draft).join(', ')].filter(Boolean).join(' · ') || '—')}</strong><small>${esc(T('Siparişlerden otomatik; Üreticiler sayfasındaki Yenile ile güncellenir.', 'Automatic from orders; updated with Refresh on the Manufacturers page.'))}</small></div>` : `<label class="egField">${esc(T('Ülke', 'Country'))}<select data-eg-input="countryId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.countries, draft.countryId)}</select><small>${esc(T('Bu üretici siparişlerde yok; elle girilir.', 'This manufacturer is not in the orders; entered by hand.'))}</small></label>
+        <label class="egField">${esc(T('Üretim alanı', 'Production area'))}<select data-eg-input="typeId"><option value="">${esc(T('— seçilmedi —', '— none —'))}</option>${optionsHtml(S.data.types, draft.typeId)}</select></label>`}
         <label class="egField">${esc(T('DTR / Non-DTR', 'DTR / Non-DTR'))}<select data-eg-input="dtrStatus"><option value="DTR"${draft.dtrStatus !== 'NON-DTR' ? ' selected' : ''}>DTR</option><option value="NON-DTR"${draft.dtrStatus === 'NON-DTR' ? ' selected' : ''}>Non-DTR</option></select><small>${esc(T('Varsayılan DTR. Bu ayar LFL sınıflandırmasını belirler; CP ve Orders lisansör alanlarını değiştirmez.', 'DTR by default. This setting determines LFL classification; it does not change CP or Orders licensor fields.'))}</small></label>
         <label class="egField egFieldWide">${esc(T('Not', 'Note'))}<textarea data-eg-input="note" rows="2" maxlength="2000">${esc(draft.note)}</textarea></label>
       </div>
@@ -397,8 +398,12 @@
   }
   async function saveEdit(id) {
     const record = collectDraft();
-    // Ülke / alan yalnız siparişlerden gelir (sunucu da elle değeri kabul etmez).
-    delete record.countryId; delete record.typeId; delete record.typeIds; delete record.classifiedAt;
+    // Database'in tanıdığı kartta ülke / alan siparişlerden gelir; açık formun
+    // eski değeri araya giren bir Yenile sonucunu geri yazmasın (sunucu da
+    // bu kartta elle değeri yok sayar — form açıkken kart database kökenli
+    // olduysa da). Elle tanımlanan üreticide gönderilir.
+    if (record.classifiedAt) { delete record.countryId; delete record.typeId; }
+    delete record.typeIds; delete record.classifiedAt;
     const parsed = parseRecipients(record.email);
     const invalid = parsed.filter(r => r.invalid);
     if (invalid.length) { toast(T(`Geçersiz e-posta: ${invalid[0].email}`, `Invalid e-mail: ${invalid[0].email}`)); S.modal?.querySelector('[data-eg-recipient-input]')?.focus(); return; }
