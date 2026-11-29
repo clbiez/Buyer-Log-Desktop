@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay",
-    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details"
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles"
   },
   "summary": {
-    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir.",
-    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles."
   },
   "changes": [
     {
@@ -86,6 +86,25 @@
       "body": {
         "tr": "Takım modellerinde Model Sınıfı kumaşı \"Kumaş ?\" ve gramajsız gösteriyordu: sınıflandırma ham PLM kumaş metni yerine Kumaş sütununda görünen özeti okuyordu ve A/B parçalarını ayıramıyordu. Artık ham PLM metni okunur; her parçanın tipi ve gramajı ayrı yazılır, kumaş kodu da korunur. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir. Kumaş metni ve arayüz dili değişikliği artık modelleri yeniden LCW AI’a göndermez; kumaş her zaman güncel PLM metninden kuralla okunur.",
         "en": "In sets, Model Class showed the fabric as \"Fabric ?\" without a weight: classification read the summary shown in the Fabric column instead of the raw PLM fabric text and could not split pieces A/B. It now reads the raw PLM text; each piece gets its own type and weight and the fabric code is kept. Existing records are corrected without asking LCW AI again. Changing the fabric text or the interface language no longer sends models to LCW AI again; the fabric is always read by rule from the current PLM text."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-header-levels",
+      "type": "feature",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Grup başlığında gösterilecek kırılımları seçin",
+        "en": "Choose which levels appear in group titles"
+      },
+      "body": {
+        "tr": "Gruplama çubuğundaki her kırılımın yanında bir tik var. Tiki kaldırdığınız kırılım grup başlıklarında yazılmaz; gruplar, sıralama ve yerleşim aynı kalır. Tercih taslakla birlikte kaydedilir, tiki geri koyunca başlık geri gelir.",
+        "en": "Each level in the grouping bar has a checkbox. A level you uncheck is not written in group titles; groups, order and layout stay the same. The choice is saved with the draft, and checking it again brings the title back."
       },
       "visual": {
         "kind": "none"

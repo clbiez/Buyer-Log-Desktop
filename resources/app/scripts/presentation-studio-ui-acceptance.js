@@ -501,6 +501,22 @@ function demoImages() {
     await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = 'hidden'; }));
     await page.screenshot({ path: path.join(OUT, `header-lines-${THEME}.png`) });
     await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = ''; }));
+    // Kırılımın "başlıkta göster" tiki: yalnız başlık metni değişir, gruplama/anahtarlar aynı kalır.
+    const hdrState = () => page.evaluate(() => { const S = BLPresentationStudio._state(); const hs = S.list.pages.flatMap(p => p.elements).filter(e => e.type === 'hdr' && !e.pins); return { keys: S.res.pages.flatMap(p => p.items).filter(i => i.kind === 'card').map(i => i.area || '').join('|'), lines: hs.reduce((n, h) => n + h.lines.length, 0), hidden: [...(S.doc.grouping.hidden || [])] }; });
+    const hv0 = await hdrState();
+    const lv2 = await page.evaluate(() => BLPresentationStudio._state().doc.grouping.levels[1]);
+    assert.equal(await page.$eval(`.psStudio [data-ps="lvhdr"][data-f="${lv2}"]`, el => el.checked), true, 'varsayılan: tüm kırılımlar başlıkta');
+    await page.click(`.psStudio [data-ps="lvhdr"][data-f="${lv2}"]`); await page.waitForTimeout(300);
+    const hv1 = await hdrState();
+    assert.deepEqual(hv1.hidden, [lv2]);
+    assert.equal(hv1.keys, hv0.keys, 'gruplama değişmez');
+    assert.ok(hv1.lines < hv0.lines, 'gizlenen kırılım başlıktan çıkar: ' + JSON.stringify([hv0.lines, hv1.lines]));
+    assert.equal(await clean(), 0);
+    await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = 'hidden'; }));
+    await page.screenshot({ path: path.join(OUT, `header-level-hidden-${THEME}.png`) });
+    await page.evaluate(() => document.querySelectorAll('[data-ui-feedback-region]').forEach(el => { el.style.visibility = ''; }));
+    await page.click(`.psStudio [data-ps="lvhdr"][data-f="${lv2}"]`); await page.waitForTimeout(300);
+    assert.equal((await hdrState()).lines, hv0.lines, 'tik geri gelince başlık geri gelir');
 
     // Sayfa ölçüsü ve yön: tüm hazır ölçüler + özel ölçü.
     for (const preset of ['A3', '16:9', '4:3', 'square', 'A5', 'A4']) {

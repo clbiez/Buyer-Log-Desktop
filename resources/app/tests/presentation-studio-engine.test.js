@@ -667,3 +667,12 @@ test('otomatik yerleştir: sayfadaki alanlar sol üstten sıkışır, satır gen
   assert.ok(areas.every(a => Math.abs(a.y + a.h - (g.h - g.m)) < 1), 'alt boşluk dolu');
   assert.equal(cards(), before, 'kart kaybı yok');
 });
+
+test('başlıkta gizlenen kırılımlar belgeyle saklanır; gruplamada olmayan alan atılır', () => {
+  const { doc } = setup(12, ['fabric', 'productGroup']);
+  assert.deepEqual(doc.grouping.hidden, []);
+  doc.grouping.hidden = ['productGroup', 'yok'];
+  const round = E.normalizeDoc(JSON.parse(JSON.stringify(doc)), { ids: doc.order, fields: ['fabric', 'productGroup'] });
+  assert.deepEqual(round.grouping.hidden, ['productGroup']);
+  assert.deepEqual(round.grouping.levels, ['fabric', 'productGroup'], 'gruplama değişmez');
+});

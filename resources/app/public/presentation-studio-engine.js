@@ -44,7 +44,7 @@
   const SOURCES = Object.freeze(['koleksiyon', 'cp', 'orders']);
   function createDoc({ ids = [], fields = [], levels = [], title = '', source = 'koleksiyon' } = {}) {
     return { v: 2, source: SOURCES.includes(source) ? source : 'koleksiyon', title: text(title, LIMITS.title), page: { preset: 'A4', orient: 'landscape', cw: 297, ch: 210 }, style: defaultStyle(fields),
-      grouping: { levels: levels.slice(0, LIMITS.levels), breakTop: false }, pages: [{ id: 'p1', flow: true, auto: true }], cards: {}, order: ids.slice(0, LIMITS.cards), areas: {}, splits: {}, labels: {}, ai: {}, seq: 2 };
+      grouping: { levels: levels.slice(0, LIMITS.levels), hidden: [], breakTop: false }, pages: [{ id: 'p1', flow: true, auto: true }], cards: {}, order: ids.slice(0, LIMITS.cards), areas: {}, splits: {}, labels: {}, ai: {}, seq: 2 };
   }
   function normalizeStyle(raw, allowedFields) {
     const s = raw && typeof raw === 'object' ? raw : {}, out = defaultStyle([]);
@@ -92,7 +92,10 @@
   }
   function normalizeGrouping(raw, allowedFields) {
     const g = raw && typeof raw === 'object' ? raw : {}, allowed = allowedFields ? new Set(allowedFields) : null;
-    return { levels: [...new Set(Array.isArray(g.levels) ? g.levels.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.levels), breakTop: g.breakTop === true };
+    const levels = [...new Set(Array.isArray(g.levels) ? g.levels.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.levels);
+    // hidden: grup başlığında yazılmayan kırılımlar (gruplama aynı kalır; yalnız başlık metni).
+    const hidden = Array.isArray(g.hidden) ? levels.filter(f => g.hidden.map(String).includes(f)) : [];
+    return { levels, hidden, breakTop: g.breakTop === true };
   }
   /* Kayıtlı belge yeniden açılırken: bilinmeyen kayıtlar ve sınır dışı
      değerler atılır, yeni seçilen kayıtlar sıranın sonuna eklenir. */
