@@ -306,3 +306,7 @@
 .kolManualConflictValue{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px}
 .kolManualConflictAll{display:flex;align-items:center;gap:8px}
 @media (max-width:520px){.kolManualConflictGrid{grid-template-columns:minmax(0,1fr)}}
+/* Model Sınıfı elle düzeltme penceresi: detay onay kutuları ızgara (görünüm ortak etiket kurallarından). */
+.mcEditCard{width:min(860px,calc(100vw - 32px))}
+.mcEditDetails .mcEditOptions{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px}
+.mcEditDetails .mcEditOption{display:flex;align-items:center;gap:6px;min-width:0}

@@ -95,15 +95,16 @@
       v('layered', { tr: 'Katmanlı (2\'si 1 arada)', en: 'Layered (2-in-1)' })] },
     { id: 'fit', code: 'fit', families: ALL, key: false, tr: 'Kalıp', en: 'Fit', values: [
       v('regular', { tr: 'Regular', en: 'Regular' }), v('oversize', { tr: 'Oversize', en: 'Oversize' }), v('relaxed', { tr: 'Rahat', en: 'Relaxed' }), v('slim', { tr: 'Slim', en: 'Slim' }), v('crop', { tr: 'Crop', en: 'Crop' })] },
+    /* Detay: yalnız çizimde biçimiyle görünen yapı detayları. Renk/kumaş farkına dayanan trimler (kontrast
+       astar, ribana, şerit, biye, kontrast kol), süsleme (nakış, aplike, arma, pul; baskı/artwork BOM'dan)
+       ve yıkama efektleri sınıflandırılmaz: görselden güvenilir okunmuyordu (ürün sahibi, 2026-11-29). */
     { id: 'details', code: 'det', families: ALL, key: true, multi: true, tr: 'Detaylar', en: 'Details', values: [
       v('kangaroo_pocket', { tr: 'Kanguru cep', en: 'Kangaroo pocket' }), v('patch_pocket', { tr: 'Aplike cep', en: 'Patch pocket' }), v('side_pockets', { tr: 'Yan cep', en: 'Side pockets' }),
       v('zip_pocket', { tr: 'Fermuarlı cep', en: 'Zip pocket' }), v('cargo_pocket', { tr: 'Kargo cep', en: 'Cargo pocket' }), v('chest_pocket', { tr: 'Göğüs cebi', en: 'Chest pocket' }),
-      v('drawcord', { tr: 'Bağcık', en: 'Drawcord' }), v('contrast_tape', { tr: 'Şerit', en: 'Contrast tape' }), v('piping', { tr: 'Biye', en: 'Piping' }),
-      v('layered_sleeve', { tr: 'Çıkma kol', en: 'Layered sleeve' }), v('contrast_sleeve', { tr: 'Kontrast kol', en: 'Contrast sleeve' }), v('contrast_rib', { tr: 'Kontrast ribana', en: 'Contrast rib' }),
+      v('drawcord', { tr: 'Bağcık', en: 'Drawcord' }),
+      v('layered_sleeve', { tr: 'Çıkma kol', en: 'Layered sleeve' }),
       v('thumbhole', { tr: 'Başparmak deliği', en: 'Thumbhole' }), v('side_slit', { tr: 'Yan yırtmaç', en: 'Side slit' }), v('ruffle', { tr: 'Fırfır', en: 'Ruffle' }),
-      v('pleats', { tr: 'Pile', en: 'Pleats' }), v('belt', { tr: 'Kemer', en: 'Belt' }), v('deco_buttons', { tr: 'Süs düğme', en: 'Decorative buttons' }),
-      v('embroidery', { tr: 'Nakış', en: 'Embroidery' }), v('applique', { tr: 'Aplike', en: 'Appliqué' }), v('badge', { tr: 'Arma / patch', en: 'Badge / patch' }),
-      v('sequins', { tr: 'Pul / payet', en: 'Sequins' }), v('raw_edge', { tr: 'Kesik kenar', en: 'Raw edge' }), v('distressed', { tr: 'Yıpratma', en: 'Distressed' }), v('lining_contrast', { tr: 'Kontrast astar', en: 'Contrast lining' })] },
+      v('pleats', { tr: 'Pile', en: 'Pleats' }), v('belt', { tr: 'Kemer', en: 'Belt' }), v('deco_buttons', { tr: 'Süs düğme', en: 'Decorative buttons' })] },
     { id: 'printPlacement', code: 'prt', families: ALL, key: false, multi: true, printFallback: true, tr: 'Baskı yeri', en: 'Print placement', values: [
       v('front', { tr: 'Ön', en: 'Front' }), v('back', { tr: 'Arka', en: 'Back' }), v('sleeves', { tr: 'Kollar', en: 'Sleeves' }),
       v('hood', { tr: 'Kapüşon', en: 'Hood' }), v('legs', { tr: 'Bacaklar', en: 'Legs' }), v('all_over', { tr: 'All over', en: 'All over' })] },
@@ -131,7 +132,7 @@
     silhouette: { a_line: 'AL', straight: 'STS', bodycon: 'BC', tiered: 'TRD', wrap: 'WRP', pleated: 'PLT' },
     filling: { puffer: 'PUF', quilted: 'QLT' },
     construction: { panelled: 'PNL', colour_block: 'CBL', layered: 'LYR' },
-    details: { kangaroo_pocket: 'KP', patch_pocket: 'PP', side_pockets: 'SP', zip_pocket: 'ZP', cargo_pocket: 'CGP', chest_pocket: 'CHP', drawcord: 'DC', contrast_tape: 'CT', piping: 'PIP', layered_sleeve: 'LSL', contrast_sleeve: 'CSL', contrast_rib: 'CRB', thumbhole: 'THB', side_slit: 'SSL', ruffle: 'RUF', pleats: 'PLS', belt: 'BLT', deco_buttons: 'DBT', embroidery: 'EMB', applique: 'APQ', badge: 'BDG', sequins: 'SEQ', raw_edge: 'RAW', distressed: 'DST', lining_contrast: 'CLN' },
+    details: { kangaroo_pocket: 'KP', patch_pocket: 'PP', side_pockets: 'SP', zip_pocket: 'ZP', cargo_pocket: 'CGP', chest_pocket: 'CHP', drawcord: 'DC', layered_sleeve: 'LSL', thumbhole: 'THB', side_slit: 'SSL', ruffle: 'RUF', pleats: 'PLS', belt: 'BLT', deco_buttons: 'DBT' },
     fabricType: { THREE_THREAD: '3T', TWO_THREAD: '2T', SINGLE_JERSEY: 'SJ', RIB: 'RB', INTERLOCK: 'IL', PIQUE: 'PQ', FLEECE: 'FL', FRENCH_TERRY: 'FT', WAFFLE: 'WF', SCUBA: 'SC', MESH: 'MS', VELVET: 'VL', DENIM: 'DN', WOVEN: 'WV', SWEATER_KNIT: 'KN' },
     brushing: { BRUSHED: 'B', UNBRUSHED: 'U' },
     material: { COTTON: 'C', POLYESTER: 'P', ELASTANE: 'E', VISCOSE: 'V', MODAL: 'M', LYOCELL: 'L', POLYAMIDE: 'A', WOOL: 'W', ACRYLIC: 'R', LINEN: 'N', CASHMERE: 'K', SILK: 'S', OTHER: 'O' },
@@ -168,12 +169,11 @@
     return '';
   }
   /* Aynı görünümü birden çok değerle anlatan okumaları tek değere indirir (sınıf kodu, kart ve filtre
-     aynı sonucu verir): çıkma kol zaten katmanlı görünüm ve kontrast koldur. */
+     aynı sonucu verir): çıkma kol zaten katmanlı görünümdür. */
   function canonicalValues(values) {
     const v = { ...values }, det = Array.isArray(v.details) ? v.details : null;
     if (det && det.includes('layered_sleeve')) {
       if (v.construction === 'layered') v.construction = 'plain';
-      v.details = v.details.filter(x => x !== 'contrast_sleeve');
     }
     // "Lastikli + bağcıklı" bel bağcığı zaten söyler.
     if (Array.isArray(v.details) && v.waist === 'elastic_drawcord') v.details = v.details.filter(x => x !== 'drawcord');
@@ -483,10 +483,14 @@
      oturuma, sıralamaya veya görsel kaydının yüklenme anına göre farklı adresle gelebilir (renk satırı,
      paylaşılan depo / kayıt adresi); adres girdiğinde tüm modeller boşuna yeniden sorulur. Görseli
      değişen model "Seçili satırları yeniden sınıfla" ile yenilenir. */
+  /* Kumaş metni de girmez: kumaş sunucuda kuralla (güncel PLM metninden) okunur, LCW AI'a yeniden
+     sorulması gerekmez; metin değişince yalnız kayıtlı girdi eşitlenir (fabricKey). */
   function contentFingerprint(input) {
     const i = input || {};
-    return fingerprint({ ...i, imageRef: clean(i.imageRef) || i.hasImage === true ? 'image' : '' });
+    return fingerprint({ ...i, fabricText: '', imageRef: clean(i.imageRef) || i.hasImage === true ? 'image' : '' });
   }
+  // Depo metni 2000 karakterde keser (model-class-store MAX_TEXT); anahtar aynı kesimle hesaplanır.
+  const fabricKey = text => { const t = clean(text).slice(0, 2000).trim(); return t ? hash(t) : ''; };
 
   /* ---------- Set (takım) parçaları ----------
      LCW AI set modelinde her parçayı harf önekiyle yazar: "a.fam=top|a.neck=crew|b.fam=bottom|b.wst=…".
@@ -542,9 +546,70 @@
     return list.map((p, i) => ({ ...p, fabric: fabricFor(p.label, i) }));
   }
 
+  /* ---------- Elle düzeltme ----------
+     Kullanıcı AI okumasını özellik bazında düzeltir. Düzeltme ayrı saklanır (türetilmiş depoya değil) ve her
+     hesaplamada AI + kural sonucunun üzerine uygulanır; AI yeniden sınıflasa da düzeltilen özellik kalır.
+     Yalnız sözlükteki değerler kabul edilir; aileye uymayan özellik uygulanmaz. Kumaş ve baskı kuraldan gelir. */
+  const EDITABLE = Object.freeze(['neckline', 'closure', 'sleeveLength', 'waist', 'legShape', 'legLength', 'dressLength', 'silhouette', 'filling', 'construction', 'details']);
+  function cleanManualValues(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    for (const id of EDITABLE) {
+      if (!Object.prototype.hasOwnProperty.call(raw, id)) continue;
+      const a = ATTR.get(id), allowed = new Set(a.values.map(x => x[0])), x = raw[id];
+      if (a.multi) { if (Array.isArray(x)) out[id] = [...new Set(x.map(clean).filter(v => allowed.has(v)))].sort(); }
+      else if (allowed.has(clean(x))) out[id] = clean(x);
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function sanitizeManual(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const out = {};
+    const fam = clean(raw.family).toLowerCase();
+    if (fam && fam !== 'set' && FAMILY_KEYS.includes(fam)) out.family = fam;
+    const values = cleanManualValues(raw.values);
+    if (values) out.values = values;
+    if (raw.parts && typeof raw.parts === 'object') {
+      const parts = {};
+      for (const [k, p] of Object.entries(raw.parts).slice(0, 8)) {
+        const label = clean(k).toUpperCase();
+        const v = /^[A-Z]$/.test(label) ? cleanManualValues(p && p.values) : null;
+        if (v) parts[label] = { values: v };
+      }
+      if (Object.keys(parts).length) out.parts = parts;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function applyManual(rec, manual) {
+    const used = [];
+    const put = (target, family, values, prefix) => {
+      for (const [id, x] of Object.entries(values || {})) {
+        if (!EDITABLE.includes(id) || !applies(ATTR.get(id), family)) continue;
+        target[id] = Array.isArray(x) ? [...x] : x; used.push(prefix + id);
+      }
+    };
+    if (isSet(rec)) {
+      rec.parts = rec.parts.map(p => {
+        const m = manual.parts && manual.parts[p.label];
+        if (!m) return p;
+        const values = { ...p.values }; put(values, p.family, m.values, p.label + '.');
+        return { ...p, values };
+      });
+      rec.values = mergedValues(rec.parts);
+    } else {
+      if (manual.family && manual.family !== rec.family) {
+        rec.family = manual.family; used.push('family');
+        rec.values = Object.fromEntries(Object.entries(rec.values || {}).filter(([id]) => applies(ATTR.get(id), rec.family)));
+      }
+      rec.values = { ...rec.values }; put(rec.values, rec.family, manual.values, '');
+    }
+    rec.conflicts = (rec.conflicts || []).filter(c => !used.includes(c.attr));
+    if (used.length) rec.manual = { attrs: used, by: clean(manual.by).slice(0, 80), at: clean(manual.at).slice(0, 40) };
+  }
+
   /* ---------- Bir modelin tam kaydı (sunucu çağırır) ---------- */
   /* fabricPieces: çok kumaşlı metinde parça başına [{ label, parsedFabric, override }] (A, B…); yoksa tek kumaş. */
-  function buildRecord({ id, input = {}, ai = null, parsedFabric = null, fabricOverride = null, fabricPieces = null, bomEntry = null, model = '', at = '' }) {
+  function buildRecord({ id, input = {}, ai = null, parsedFabric = null, fabricOverride = null, fabricPieces = null, bomEntry = null, manual = null, model = '', at = '' }) {
     const ruleFamily = familyFromProduct(input.productType) || familyFromProduct(input.extra);
     const fallbackFamily = ruleFamily ? '' : familyFallback(input.productType) || familyFallback(input.extra);
     // fabricOverride: aynı kumaş kodlu modellerin ortak (en eksiksiz) kumaş fasetleri — yazım farkı sınıfı bölmez.
@@ -569,7 +634,7 @@
     }
     const rec = {
       id: clean(id), fp: fingerprint(input), cfp: contentFingerprint(input), taxonomy: TAXONOMY_VERSION,
-      productType: clean(input.productType).slice(0, 80),
+      productType: clean(input.productType).slice(0, 80), fabricText: clean(input.fabricText),
       family: norm.family, familySource: ruleFamily ? 'rule' : FAMILY_KEYS.includes(aiFamily) ? 'ai' : fallbackFamily ? 'fallback' : 'ai',
       // Çok kumaşlı set dışı model (ör. gövde A + garni B): sınıfı ana kumaş (A) belirler; metnin tamamı tek kumaş gibi okunmaz.
       values: norm.values, fabric: parts ? { ...parts[0].fabric } : fabrics.length > 1 ? (({ label: _l, ...rest }) => rest)(fabrics[0]) : fabric, print: printFacets(bomEntry, aiPrint),
@@ -578,6 +643,11 @@
     };
     if (parts) rec.parts = parts;
     rec.conflicts = crossCheck(rec);
+    // Düzeltmeden önceki otomatik sonuç: düzenleyici "LCW AI" değerini gösterebilsin.
+    if (manual) {
+      rec.auto = { family: rec.family, values: { ...rec.values }, parts: isSet(rec) ? rec.parts.map(p => ({ label: p.label, family: p.family, values: { ...p.values } })) : undefined };
+      applyManual(rec, manual);
+    }
     const unknown = [...new Set(pieces(rec).flatMap(p => AI_ATTRS.filter(id => applies(ATTR.get(id), p.family) && ATTR.get(id).key && (p.values || {})[id] === UNSURE)))];
     rec.unknown = unknown;
     const fabricKnown = pieces(rec).every(p => p.fabric && p.fabric.type);
@@ -594,8 +664,8 @@
 
   return Object.freeze({
     TAXONOMY_VERSION, SOURCE, UNSURE, NA, FAMILIES, FAMILY_KEYS, ATTRIBUTES, AI_ATTRS, BRUSHING, PLACEMENT_LABELS,
-    familyFromProduct, familyFallback, canonicalValues, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
+    familyFromProduct, familyFallback, canonicalValues, EDITABLE, sanitizeManual, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
     sheetCode, verifyReceipt, parseLine, parseAnswer, normalizeAi,
-    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, buildRecord, fold,
+    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, fabricKey, buildRecord, fold,
   });
 });
