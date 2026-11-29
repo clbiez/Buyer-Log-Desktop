@@ -25,6 +25,7 @@
   const MAX_DECKS = 20, IMAGE_MAX_PX = 1000;
   const PAPER_LABEL = () => ({ A3: 'A3', A4: 'A4', A5: 'A5', '16:9': '16:9', '4:3': '4:3', square: L('Kare', 'Square'), custom: L('Özel ölçü', 'Custom size') });
   const ICON = {
+    smart: '<path d="M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z"/>',
     pin: '<path d="M12 17v5"/><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3z"/>', unpin: '<path d="M12 17v5"/><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3z"/><path d="M3 3l18 18"/>',
     left: '<path d="M4 3v18"/><path d="M7 6h11v4H7zM7 14h6v4H7z"/>', hcenter: '<path d="M12 3v18"/><path d="M6 6h12v4H6zM8 14h8v4H8z"/>', right: '<path d="M20 3v18"/><path d="M6 6h11v4H6zM11 14h6v4h-6z"/>',
     top: '<path d="M3 4h18"/><path d="M6 7h4v11H6zM14 7h4v6h-4z"/>', vcenter: '<path d="M3 12h18"/><path d="M6 6h4v12H6zM14 8h4v8h-4z"/>', bottom: '<path d="M3 20h18"/><path d="M6 6h4v11H6zM14 11h4v6h-4z"/>',
@@ -195,6 +196,9 @@
     const t = performance.now();
     groupCacheCheck();
     const plan = textPlan(); S.perf.plan = performance.now() - t;
+    // Grup temsilcileri (başlık çipleri) yerleşimden önce yenilenir: bölme/akıllı düzenle doğan yeni grubun
+    // başlık bandı çipleriyle ölçülür (yoksa bant tek satır kalır, çizimde başlık "…" ile kesilirdi).
+    S.groupRows = null;
     S.res = E().layout(S.doc, groupOf, plan);
     // Toplamlar yalnız grup üyeliği değişince yeniden hesaplanır (sürükleme/boyutlama önizlemesinde her karede değil).
     const qs = qtySig();
@@ -246,8 +250,8 @@
   }
   /* Grubun temsilci kartı (başlık çipleri için): anahtar başına ilk kart, yerleşim başına bir kez. */
   function groupRow(key) {
-    if (!S.groupRows || S.groupRowsFor !== S.res) {
-      S.groupRows = new Map(); S.groupRowsFor = S.res;
+    if (!S.groupRows) {
+      S.groupRows = new Map();
       for (const id of S.doc.order) { const k = E().effectiveKey(S.doc, id, groupOf); if (!S.groupRows.has(k)) S.groupRows.set(k, id); }
     }
     return S.groupRows.get(key) || null;
@@ -433,7 +437,7 @@
         <span class="psSeg" data-ps="orient"><button type="button" data-o="landscape">${svg('landscape')}</button><button type="button" data-o="portrait">${svg('portrait')}</button></span>
         <span class="psCustom" data-ps="custom" hidden><input type="number" data-ps="cw" min="50" max="1200" step="1">×<input type="number" data-ps="ch" min="50" max="1200" step="1"><span>mm</span></span>
         <span class="psDim" data-ps="dim"></span><span class="psSep"></span>
-        <button type="button" class="tbtn" data-pop="fields"></button><button type="button" class="tbtn" data-pop="design"></button><button type="button" class="tbtn" data-pop="arrange"></button>
+        <button type="button" class="tbtn" data-pop="fields"></button><button type="button" class="tbtn" data-pop="design"></button><button type="button" class="tbtn" data-pop="smart"></button><button type="button" class="tbtn" data-pop="arrange"></button>
         <span class="psChipMode" data-ps="chipModeWrap" hidden><span class="psSep"></span><span class="psLbl" data-l="chipMode"></span><span class="psSeg" data-ps="chipMode"><button type="button" data-v="chips"></button><button type="button" data-v="text"></button></span><label class="psToggle" data-ps="fabricCodeWrap"><input type="checkbox" data-ps="fabricCode"><span data-l="fabricCode"></span></label><label class="psToggle" data-ps="classCodeWrap"><input type="checkbox" data-ps="classCode"><span data-l="classCode"></span></label></span>
         <label class="psToggle" data-ps="showAreasWrap" hidden><input type="checkbox" data-ps="showAreas"><span data-l="showAreas"></span></label>
       </div>
@@ -469,6 +473,8 @@
     $('[data-pop="export"]').innerHTML = `${sprite('file-export')}<span>${esc(L('Dışa aktar', 'Export'))}</span>`;
     $('[data-pop="fields"]').innerHTML = `${sprite('columns-3')}<span>${esc(L('Kart bilgileri', 'Card details'))}</span>`;
     $('[data-pop="design"]').innerHTML = `${sprite('palette')}<span>${esc(L('Tasarım', 'Design'))}</span>`;
+    $('[data-pop="smart"]').innerHTML = `${svg('smart')}<span>${esc(L('Akıllı düzen', 'Smart layout'))}</span>`;
+    $('[data-pop="smart"]').title = L('Grupları bölmeden sayfalara dağıtır; her grup kendi bölgesini en büyük kartlarla doldurur', 'Spreads whole groups over the pages; each group fills its region with the largest cards');
     $('[data-pop="arrange"]').innerHTML = `${sprite('layout-align-top')}<span>${esc(L('Yeniden düzenle', 'Rearrange'))}</span>`;
     $('[data-ps="chipMode"] [data-v="chips"]').textContent = L('Çip', 'Chips'); $('[data-ps="chipMode"] [data-v="text"]').textContent = L('Metin', 'Text');
     $('[data-ps="showAreasWrap"]').title = L('Yalnız düzenleme görünümü: grup panolarını ve alanlarını renkli gösterir. Çıktıda (PDF/PowerPoint) bu zemin ve çerçeve yoktur.', 'Editing view only: shows group boards and areas in colour. Exports (PDF/PowerPoint) have no such background or frame.');
@@ -602,7 +608,7 @@
     clearTimeout(S.fillTimer);
     if (quick) S.fillTimer = setTimeout(() => { if (!S || S.act) return; const keep = S.slider; S.slider = false; renderPages(); S.slider = keep; }, 160);
     const live = S.res.pages.filter((p, i) => i >= first && i <= last);
-    S.list = R().build(S.doc, { ...S.res, pages: live }, renderSource(screenImage), { measure: S.measure });
+    S.list = R().build(S.doc, { ...S.res, pages: live }, renderSource(screenImage), { measure: S.measure, plan: S.plan });
     const built = new Map(S.list.pages.map(p => [p.id, p]));
     S.range = `${first}:${last}`;
     const host = S.$('[data-ps="pages"]'), seen = new Set();
@@ -613,9 +619,10 @@
       // Hızlı modda (slider sürüklenirken) görünmeyen mevcut sayfalara dokunulmaz; tampon geçişi tamamlar.
       const existing = wrappers.get(page.id);
       if (quick && !page.elements && existing && host.children[i] === existing) return;
-      const pg = docPages.get(page.id), toolKey = `${i}|${total}|${pg.flow}|${isEn()}|${S.clip ? S.clip.mode + S.clip.kind : ''}`;
+      const pg = docPages.get(page.id), smartOk = S.doc.grouping.levels.length > 0, toolKey = `${i}|${total}|${pg.flow}|${isEn()}|${S.clip ? S.clip.mode + S.clip.kind : ''}|${smartOk}`;
       const tools = S.toolsHtml && S.toolsHtml.get(page.id + '|' + toolKey) ||  `<span class="psPageNo">${esc(L(`Sayfa ${i + 1}`, `Page ${i + 1}`))}</span><button type="button" class="tbtn psFlow" data-pa="flow" aria-pressed="${pg.flow}" title="${esc(pg.flow ? L('Otomatik akış açık: boş alanlar kartlarla dolar', 'Automatic flow on: free space fills with cards') : L('Serbest sayfa: yalnız sabit kartlar', 'Free page: pinned cards only'))}">${svg('flow')}<span>${esc(pg.flow ? L('Otomatik akış', 'Automatic flow') : L('Serbest sayfa', 'Free page'))}</span></button><span class="psGrow"></span>`
         + `<button type="button" class="tbtn psIcon" data-pa="up" aria-label="${esc(L('Yukarı taşı', 'Move up'))}" title="${esc(L('Yukarı taşı', 'Move up'))}"${i === 0 ? ' disabled' : ''}>${sprite('chevron-up')}</button><button type="button" class="tbtn psIcon" data-pa="down" aria-label="${esc(L('Aşağı taşı', 'Move down'))}" title="${esc(L('Aşağı taşı', 'Move down'))}"${i === total - 1 ? ' disabled' : ''}>${sprite('chevron-down')}</button>`
+        + (smartOk ? `<button type="button" class="tbtn psIcon" data-pa="smart" aria-label="${esc(L('Bu sayfayı akıllı düzenle', 'Smart-arrange this page'))}" title="${esc(L('Bu sayfayı akıllı düzenle: sayfadaki gruplar sayfayı paylaşır, kartlar en büyük ölçüyü alır', 'Smart-arrange this page: the groups on it share the page and cards take the largest size'))}">${svg('smart')}</button>` : '')
         + (S.clip ? `<button type="button" class="tbtn" data-pa="paste" title="${esc(L('Kesilen/kopyalanan kartları ya da grubu bu sayfaya yapıştır (Ctrl+V)', 'Paste the cut/copied cards or group on this page (Ctrl+V)'))}">${svg('paste')}<span>${esc(L('Yapıştır', 'Paste'))}</span></button>` : '')
         + `<button type="button" class="tbtn psIcon" data-pa="add" aria-label="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}" title="${esc(L('Sonrasına serbest sayfa ekle', 'Add a free page after'))}">${sprite('plus')}</button><button type="button" class="tbtn psIcon" data-pa="del" aria-label="${esc(L('Sayfayı sil', 'Delete page'))}" title="${esc(L('Sayfayı sil', 'Delete page'))}"${total < 2 ? ' disabled' : ''}>${sprite('trash')}</button>`;
       if (S.toolsHtml && S.toolsHtml.size > 2000) S.toolsHtml.clear();
@@ -1191,6 +1198,53 @@
     commit(() => { for (const pid of pages) { n += E().packPage(S.doc, S.res, pid, { fill: true }); } });
     toast(n ? L(`${n} grup alanı yerleştirildi ve boşluklar dolduruldu. Ctrl+Z ile geri alınır.`, `${n} group areas were arranged and the gaps filled. Undo with Ctrl+Z.`) : L('Bu sayfada grup alanı yok. Grubu başlığından sürükleyerek ya da kenarından boyutlandırarak alana alın; akıştaki gruplar sayfayı zaten doldurur.', 'There are no group areas on this page. Drag a group by its title or resize it from an edge to give it an area; flowing groups already fill the page.'), n ? undefined : 'warning');
   }
+  /* ---------------- Akıllı düzen ----------------
+     Kart boyutu eşiği sayfa içerik genişliğine göredir (her kağıt ölçüsünde aynı yoğunluk). Grubun görsel
+     oranı görsellerin gerçek ölçüsünden (ortanca yükseklik/genişlik) okunur; ölçüsü bilinmeyen görseller
+     önce yüklenir. Oran alanla saklanır: sonuç görsellerin yüklenme sırasına bağlı değildir. */
+  const SMART_DENSITY = { large: 6.5, balanced: 9, compact: 12 };
+  const smartOpts = () => { const o = (S.view && S.view.smart) || {}; return { density: SMART_DENSITY[o.density] ? o.density : 'balanced', split: o.split !== false }; };
+  const imageSrcOf = id => { const m = modelOf(id); return m && m.identity && m.identity.source ? m.identity.source : null; };
+  async function loadDims(ids) {
+    const srcs = [...new Set(ids.map(imageSrcOf).filter(src => src && !S.dims.has(src)))];
+    for (let i = 0; i < srcs.length && S; i += 24) {
+      await Promise.all(srcs.slice(i, i + 24).map(src => new Promise(resolve => {
+        const img = new Image(), timer = setTimeout(resolve, 5000);
+        img.onload = () => { clearTimeout(timer); if (S && img.naturalWidth) S.dims.set(src, { w: img.naturalWidth, h: img.naturalHeight }); resolve(); };
+        img.onerror = () => { clearTimeout(timer); resolve(); };
+        img.src = src;
+      })));
+    }
+  }
+  function smartRatio(ids) {
+    const rs = ids.map(id => { const d = S.dims.get(imageSrcOf(id)); return d && d.w && d.h ? d.h / d.w : 0; }).filter(Boolean).sort((a, b) => a - b);
+    return rs.length ? rs[rs.length >> 1] : null;
+  }
+  async function runSmart(scope) {
+    if (!S) return;
+    closePop();
+    if (!S.doc.grouping.levels.length) { toast(L('Akıllı düzen grupları yerleştirir; önce bir gruplama seviyesi ekleyin.', 'Smart layout arranges groups; add a grouping level first.'), 'warning'); return; }
+    const page = scope === 'all' ? 'all' : S.activePage, pageRes = page === 'all' ? null : S.res.pages.find(pg => pg.id === page);
+    const ids = page === 'all' ? S.doc.order : (pageRes ? pageRes.items.filter(i => i.kind === 'card').map(i => i.id) : []);
+    if (S.busy) return;
+    S.busy = true;
+    // Sayfa kapsamında grup bütün olarak gelir: sayfadaki grupların tüm kartlarının görselleri ölçülür.
+    const keys = page === 'all' ? null : new Set(ids.map(id => E().effectiveKey(S.doc, id, groupOf)));
+    try { await loadDims(keys ? S.doc.order.filter(id => keys.has(E().effectiveKey(S.doc, id, groupOf))) : ids); } finally { if (S) S.busy = false; }
+    if (!S) return;
+    const o = smartOpts(), before = JSON.stringify(S.doc);
+    const out = E().smartLayout(S.doc, S.res, groupOf, { scope: page, minW: S.res.g.cw / SMART_DENSITY[o.density], split: o.split, ratioOf: smartRatio });
+    if (out.error) {
+      toast(out.error === 'nofit' ? L('Bu sayfadaki gruplar tek sayfaya sığmıyor. Bazı grupları başka sayfaya taşıyın ya da tüm sunumu düzenleyin.', 'The groups on this page do not fit on one page. Move some groups to another page or arrange the whole presentation.')
+        : out.error === 'empty' ? L('Bu sayfada düzenlenecek kart yok.', 'There are no cards to arrange on this page.') : L('Akıllı düzen uygulanamadı.', 'Smart layout could not be applied.'), 'warning');
+      return;
+    }
+    S.hist.push(before); if (S.hist.length > 100) S.hist.shift(); S.fut = [];
+    clearFrame(); S.sel.clear(); S.pageHtml.clear();
+    relayout(); render(); scheduleSave();
+    toast(page === 'all' ? L(`Akıllı düzen: ${out.groups} grup ${out.pages} sayfaya yerleşti. Grupları sürükleyip boyutlandırarak rötuş yapabilirsiniz; Ctrl+Z geri alır.`, `Smart layout: ${out.groups} groups placed on ${out.pages} pages. Retouch by dragging and resizing groups; Ctrl+Z undoes.`)
+      : L(`Bu sayfadaki ${out.groups} grup sayfayı paylaşacak biçimde yerleşti. Ctrl+Z geri alır.`, `The ${out.groups} groups on this page now share it. Ctrl+Z undoes.`));
+  }
   /* ---------------- Kes / kopyala / yapıştır ----------------
      Pano yalnız bu sunumdadır. Kesme yapıştırılana kadar hiçbir şeyi değiştirmez; yapıştırma taşır.
      Kopya kart aynı modelin ikinci kartıdır (COPY); grup kopyası, kopya kartlarla özgün başlıklı yeni gruptur.
@@ -1327,6 +1381,7 @@
     const pages = S.doc.pages, i = pages.findIndex(p => p.id === id);
     if (i < 0) return;
     if (k === 'paste') { S.activePage = id; clearFrame(); S.sel.clear(); return paste(); }
+    if (k === 'smart') { S.activePage = id; return runSmart('page'); }
     if (k === 'flow') return commit(() => { pages[i].flow = !pages[i].flow; pages[i].auto = false; });
     if (k === 'up' && i > 0) return commit(() => { const [p] = pages.splice(i, 1); p.auto = false; pages.splice(i - 1, 0, p); });
     if (k === 'down' && i < pages.length - 1) return commit(() => { const [p] = pages.splice(i, 1); p.auto = false; pages.splice(i + 1, 0, p); });
@@ -1556,6 +1611,14 @@
         + `<div class="psSlider"><span>${esc(L('Kart stili', 'Card style'))}</span><span class="psSeg" data-ps="cardStyle">${[['frame', L('Çerçeve', 'Frame')], ['shadow', L('Gölge', 'Shadow')], ['plain', L('Sade', 'Plain')]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${s.card === v}">${esc(l)}</button>`).join('')}</span></div>`
         + `<label class="psToggle"><input type="checkbox" data-ps="groupQty"${s.qty !== false ? ' checked' : ''}><span>${esc(L('Grup başlığında toplam adet', 'Total quantity in group titles'))}</span></label>`
         + `<label class="psToggle"><input type="checkbox" data-ps="keepGroups"${s.keepGroups ? ' checked' : ''}><span>${esc(L('Grupları bütün tut (satırda bölme)', 'Keep groups together (no splitting across rows)'))}</span></label><p class="psHint">${esc(L('Değişiklikler anlık uygulanır; sabit kartların konumu ve boyutu korunur.', 'Changes apply instantly; pinned cards keep their position and size.'))}</p>`;
+    } else if (kind === 'smart') {
+      const o = smartOpts();
+      p.innerHTML = h(L('Akıllı düzen', 'Smart layout')) + `<p class="psHint">${esc(L('Gruplar bölünmeden, sırayla sayfalara dağılır. Sayfa, üzerindeki gruplar arasında yan yana ya da üst üste paylaştırılır; her grup kendi bölgesini görsellerinin oranına uygun en büyük kartlarla doldurur. Sonuç düzenlenebilir grup alanlarıdır: sürükleyerek ve boyutlandırarak rötuş yapın.', 'Groups are spread over the pages in order, without being split. Each page is shared between its groups side by side or stacked; every group fills its region with the largest cards that suit its image proportions. The result is editable group areas: retouch by dragging and resizing.'))}</p>`
+        + `<div class="psSlider"><span>${esc(L('Kart boyutu', 'Card size'))}</span><span class="psSeg" data-ps="smartDensity">${[['large', L('Büyük', 'Large')], ['balanced', L('Dengeli', 'Balanced')], ['compact', L('Sık', 'Compact')]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${o.density === v}">${esc(l)}</button>`).join('')}</span></div>`
+        + `<label class="psToggle"><input type="checkbox" data-ps="smartSplit"${o.split ? ' checked' : ''}><span>${esc(L('Tek sayfaya sığmayan grubu eşit parçalara böl', 'Split a group that does not fit one page into equal parts'))}</span></label>`
+        + `<div class="psMenu"><button type="button" class="tbtn" data-smart="all"><b class="psOptTitle">${esc(L('Tüm sunumu düzenle', 'Arrange the whole presentation'))}</b><span class="psSub">${esc(L('Sayfalar baştan kurulur; sabit kartlar gruplarına döner.', 'Pages are rebuilt; pinned cards return to their groups.'))}</span></button>`
+        + `<button type="button" class="tbtn" data-smart="page"><b class="psOptTitle">${esc(L('Yalnız bu sayfayı düzenle', 'Arrange this page only'))}</b><span class="psSub">${esc(L('Bu sayfadaki gruplar sayfayı paylaşır; diğer sayfalar değişmez. Bir grubu sayfaya sürükleyip burayı kullanın.', 'The groups on this page share it; other pages stay as they are. Drag a group onto the page, then use this.'))}</span></button></div>`
+        + `<p class="psHint">${esc(L('Ctrl+Z ile tek adımda geri alınır.', 'Undo in one step with Ctrl+Z.'))}</p>`;
     } else if (kind === 'arrange') {
       p.innerHTML = h(L('Yeniden düzenle', 'Rearrange')) + `<div class="psMenu"><button type="button" class="tbtn" data-rf="keep"><b class="psOptTitle">${esc(L('Sabitleri koru, gerisini dengele', 'Keep pinned cards, rebalance the rest'))}</b><span class="psSub">${esc(L('Çakışmaları çözer, akıştaki kartları yeniden dağıtır.', 'Resolves overlaps and redistributes flowing cards.'))}</span></button>`
         + `<button type="button" class="tbtn" data-rf="order"><b class="psOptTitle">${esc(L('Veri sırasına döndür', 'Return to data order'))}</b><span class="psSub">${esc(L('Elle verilen sıra ve grup taşımaları sıfırlanır; sabitler kalır.', 'Manual order and group moves are reset; pinned cards stay.'))}</span></button>`
@@ -1614,7 +1677,7 @@
     const ids = [...S.res.index.keys()]; let done = 0, next = 0;
     const images = new Map();
     await Promise.all(Array.from({ length: 4 }, async () => { while (next < ids.length) { const id = ids[next++]; images.set(id, await exportImage(id)); done++; onProgress(done, ids.length); } }));
-    return R().build(S.doc, S.res, renderSource(id => images.get(id) || null), { measure: S.measure });
+    return R().build(S.doc, S.res, renderSource(id => images.get(id) || null), { measure: S.measure, plan: S.plan });
   }
   function fileStem() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${(S.doc.title || L('Sunum', 'Presentation')).replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'Buyer_Log'}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
   function download(blob, name) { const url = URL.createObjectURL(blob), a = doc_.createElement('a'); a.href = url; a.download = name; doc_.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
@@ -1717,6 +1780,8 @@
       }
       const o = t.closest('[data-ps="orient"] button'); if (o && !o.disabled) return changePage({ ...S.doc.page, orient: o.dataset.o });
       const cm = t.closest('[data-ps="chipMode"] button'); if (cm) { const on = cm.dataset.v === 'chips'; if (on !== S.doc.style.chips) commit(() => { S.doc.style.chips = on; }); return; }
+      const sd = t.closest('[data-ps="smartDensity"] button'); if (sd) { S.view.smart = { ...smartOpts(), density: sd.dataset.v }; writeJson(KEY.view, S.view); fillPop('smart'); return; }
+      const sm = t.closest('[data-smart]'); if (sm) { runSmart(sm.dataset.smart); return; }
       const cs = t.closest('[data-ps="cardStyle"] button'); if (cs) { commit(() => { S.doc.style.card = cs.dataset.v; }); fillPop('design'); return; }
       const pa = t.closest('[data-pa]'); if (pa) return pageAction(pa.closest('.psPageWrap').dataset.psPage, pa.dataset.pa);
       const th = t.closest('[data-th]'); if (th) { S.activePage = th.dataset.th; host.querySelector(`.psPageWrap[data-ps-page="${CSS.escape(S.activePage)}"]`)?.scrollIntoView({ block: 'start' }); render(); return; }
@@ -1762,6 +1827,7 @@
       if (ps === 'lvhdr') return commit(() => { const f = t.dataset.f, h = new Set(S.doc.grouping.hidden || []); if (t.checked) h.delete(f); else h.add(f); S.doc.grouping.hidden = S.doc.grouping.levels.filter(x => h.has(x)); });
       if (ps === 'fabricCode') return commit(() => { S.doc.style.fabricCode = t.checked; });
       if (ps === 'classCode') return commit(() => { S.doc.style.classCode = t.checked; });
+      if (ps === 'smartSplit') { S.view.smart = { ...smartOpts(), split: t.checked }; writeJson(KEY.view, S.view); return; }
       if (ps === 'showAreas') { S.view.areas = t.checked; writeJson(KEY.view, S.view); renderBar(); return; }
       if (ps === 'groupQty') return commit(() => { S.doc.style.qty = t.checked; });
       if (ps === 'brk') return commit(() => { S.doc.grouping.breakTop = t.checked; });

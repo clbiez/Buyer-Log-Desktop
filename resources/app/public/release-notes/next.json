@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar",
-    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles"
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio"
   },
   "summary": {
-    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz.",
-    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines."
   },
   "changes": [
     {
@@ -105,6 +105,44 @@
       "body": {
         "tr": "Gruplama çubuğundaki her kırılımın yanında bir tik var. Tiki kaldırdığınız kırılım grup başlıklarında yazılmaz; gruplar, sıralama ve yerleşim aynı kalır. Tercih taslakla birlikte kaydedilir, tiki geri koyunca başlık geri gelir.",
         "en": "Each level in the grouping bar has a checkbox. A level you uncheck is not written in group titles; groups, order and layout stay the same. The choice is saved with the draft, and checking it again brings the title back."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-smart-layout",
+      "type": "feature",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Akıllı düzen: sayfalar tek tıkla dengeli dolar",
+        "en": "Smart layout: pages fill evenly in one click"
+      },
+      "body": {
+        "tr": "Akıllı düzen grupları bölmeden, sırayla sayfalara dağıtır. Sayfa, üzerindeki gruplar arasında yan yana ya da üst üste paylaştırılır. Her grup kendi bölgesini, görsellerinin oranına uygun en büyük kartlarla doldurur; takım gibi uzun görselli gruplar yüksek kart alır. Kart boyutu Büyük, Dengeli veya Sık seçilebilir. Tek sayfaya sığmayan grup eşit parçalara bölünür; bu seçenek kapatılabilir. Sayfa araç çubuğundaki düğme yalnız o sayfayı düzenler: bir grubu sayfaya sürükleyip bu düğmeye basın. Sonuç, sürükleyip boyutlandırabileceğiniz grup alanlarıdır. İşlem Ctrl+Z ile tek adımda geri alınır.",
+        "en": "Smart layout spreads groups over the pages in order, without splitting them. Each page is shared between its groups, side by side or stacked. Every group fills its region with the largest cards that suit its image proportions; groups with tall images, such as sets, get tall cards. Choose Large, Balanced or Compact card size. A group that does not fit one page is split into equal parts; you can turn this off. The button on the page toolbar arranges only that page: drag a group onto the page, then press it. The result is group areas you can drag and resize. Undo it in one step with Ctrl+Z."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-card-text-fit",
+      "type": "fix",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Geniş kartta boş satır, başlıkta kesik kumaş bilgisi kalmaz",
+        "en": "No empty lines in wide cards, no cut fabric details in titles"
+      },
+      "body": {
+        "tr": "Grup alanında büyüyen kartlarda bilgiler kartın kendi genişliğine göre yerleşir; artan yükseklik görsele kalır, metnin altında boş satırlar oluşmaz. Uzun kompozisyon gibi sığmayan çipler “…” ile kesilmek yerine alt satıra geçer. Bir gruptan ayrılan kartların yeni grup başlığı artık tek satıra sıkışıp kesilmiyor.",
+        "en": "In cards that grow inside a group area, details are laid out for the card’s own width; the extra height goes to the image and no empty lines remain below the text. Chips that do not fit, such as a long composition, wrap to the next line instead of being cut with “…”. The title of a group made from separated cards no longer squeezes into one line and gets cut."
       },
       "visual": {
         "kind": "none"

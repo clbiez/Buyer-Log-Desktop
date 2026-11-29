@@ -129,6 +129,20 @@
       if (a.type === 'part') return Math.max(measure(a.t, a.size, true, font) + 3, a.size * 1.5);
       return measure(a.t, a.size, a.bold, font);
     };
+    /* Genişliğe sığmayan çok kelimeli çip (ör. uzun kompozisyon) kelime sınırından parçalara bölünür ve
+       alt satıra akar; "…" yalnız tek başına sığmayan kelimede kalır. Ek parçalar (kod) son parçaya bağlıdır. */
+    atoms = atoms.flatMap(src => {
+      if (src.type !== 'chip' || width(src) <= maxW || !/\S\s+\S/.test(src.segs[0].t)) return [src];
+      const ws = src.segs[0].t.trim().split(/\s+/), rest = src.segs.slice(1), out = [];
+      const piece = (t, last) => ({ ...src, segs: [{ ...src.segs[0], t }, ...(last ? rest.map(sg => ({ ...sg })) : [])] });
+      let cur = '';
+      for (let i = 0; i < ws.length; i++) {
+        const t = cur ? cur + ' ' + ws[i] : ws[i];
+        if (cur && width(piece(t, i === ws.length - 1)) > maxW) { out.push(piece(cur, false)); cur = ws[i]; } else cur = t;
+      }
+      out.push(piece(cur, true));
+      return out;
+    });
     const space = a => (a.type === 'text' ? measure(' ', a.size, false, font) : CHIP_GAP);
     for (const src of atoms) {
       if (src.type === 'br') { rows.push([]); x = 0; continue; }
@@ -194,8 +208,10 @@
     return out.map(m => [...m.values()]);
   }
   function textPlan(doc, cellW, ids, src, { measure = approxMeasure, values = null } = {}) {
-    const s = doc.style, font = s.font, maxW = Math.max(10, cellW - PAD_X * 2);
-    const vals = values || distinctValues(doc, ids, src), fieldLines = s.fields.map(() => 1);
+    const s = doc.style, font = s.font;
+    const vals = values || distinctValues(doc, ids, src);
+    const linesAt = w => {
+    const maxW = Math.max(10, w - PAD_X * 2), fieldLines = s.fields.map(() => 1);
     for (let i = 0; i < fieldLines.length && i < vals.length; i++) {
       const cap = vals[i].some(f => f.chips) ? MAX_LINES.chips : i ? MAX_LINES.field : MAX_LINES.title;
       for (const f of vals[i]) {
@@ -208,10 +224,14 @@
         if (fieldLines[i] >= cap) break;
       }
     }
-    const size = s.hfs || s.fs * 1.25, cache = new Map(), natural = new Map();
-    const plan = { fieldLines, approx: false };
+    return fieldLines;
+    };
+    const fieldLines = linesAt(cellW), size = s.hfs || s.fs * 1.25, cache = new Map(), natural = new Map(), byW = new Map();
+    /* Genel kart genişliğinden farklı (grup alanında ölçeklenen) kart: alanlar o genişlikte kaç satır
+       gerektiriyorsa o kadar yer alır; artan yükseklik görsele kalır (geniş kartta boş satır kalmaz). */
+    const plan = { fieldLines, approx: false, linesAt: w => { const k = Math.round(w * 2) / 2; if (Math.abs(k - cellW) < 0.5) return fieldLines; if (!byW.has(k)) byW.set(k, linesAt(k)); return byW.get(k); } };
     plan.hdrLines = (h, w) => {
-      const hd = src.header(h), base = `${hd.main}\u0001${hd.rest}\u0001${hd.count}\u0001${hd.parts ? JSON.stringify(hd.parts).length + ':' + (hd.parts.map(p => (p.chips ? 'c' : p.text)).join('\u0003')) : ''}`;
+      const hd = src.header(h), base = `${hd.main}\u0001${hd.rest}\u0001${hd.count}\u0001${hd.parts ? JSON.stringify(hd.parts) : ''}`;
       if (plan.approx) {
         // Kaydırıcı sürüklenirken: tek satırlık doğal genişlikten tahmin (genişlikten bağımsız önbellek); bırakınca kesin hesap.
         // Satır (seviye) başına doğal genişlik; tahmin = satırların kırılma sayıları toplamı.
@@ -232,7 +252,7 @@
   }
 
   /* src: { lines(id) → [{label, value}], image(id) → {src, w, h} | null, header(item) → {main, rest, count} } */
-  function build(doc, res, src, { measure = approxMeasure } = {}) {
+  function build(doc, res, src, { measure = approxMeasure, plan = null } = {}) {
     const s = doc.style, g = res.g, font = s.font;
     const pages = res.pages.map(p => {
       const els = [];
@@ -250,12 +270,13 @@
           els.push({ type: 'hdr', key: it.key, area: it.area ?? null, cont: Boolean(it.cont), members: it.members, pins: it.pins || (it.pinOf ? [it.pinOf] : null), x: it.x, y: it.y, w: it.w, h: it.h, lines, lh, size, count: box.showCount ? { t: h.count, size: countSize, color: DOC.muted, w: countW, y: lastY + (size - countSize) } : null, rule: { x: it.x, y: it.y + it.h - 0.8, w: it.w, h: 0.8 } });
           continue;
         }
-        const img = src.image(it.id), imgH = Math.max(16, it.h - g.th), box = { x: it.x, y: it.y, w: it.w, h: imgH };
+        const fl = plan && plan.linesAt && !plan.approx && g.textH ? plan.linesAt(it.w) : g.fieldLines, th = fl === g.fieldLines ? g.th : g.textH(fl);
+        const img = src.image(it.id), imgH = Math.max(16, it.h - th), box = { x: it.x, y: it.y, w: it.w, h: imgH };
         const maxW = Math.max(10, it.w - PAD_X * 2);
         let y = it.y + imgH + PAD_TOP;
         // Her alan plandaki satır sayısı kadar yer alır: kısa değerde boş kalır, alanlar kartlar arasında hizalıdır.
         const lines = src.lines(it.id).flatMap((f, i) => {
-          const size = i === 0 ? s.fs * 1.18 : s.fs, lh = size * 1.3, room = (g.fieldLines && g.fieldLines[i]) || 1;
+          const size = i === 0 ? s.fs * 1.18 : s.fs, lh = size * 1.3, room = (fl && fl[i]) || 1;
           const out = f.chips
             ? layoutAtoms(cardAtoms(s, f, i), maxW, measure, font, room).map((atoms, j) => ({ x: it.x + PAD_X, y: y + j * lh, w: maxW, lh, atoms, box: chipBox(lh) }))
             : wrapRuns(cardRuns(s, f, i), maxW, measure, font, room).map((runs, j) => ({ x: it.x + PAD_X, y: y + j * lh, w: maxW, lh, runs }));
