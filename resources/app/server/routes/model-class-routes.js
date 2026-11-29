@@ -37,6 +37,12 @@ module.exports = function registerModelClassRoutes(app, deps) {
       apiError(res, error, 'Model sınıfları kaydedilemedi. / Model classes could not be saved.');
     }
   });
+  // Kumaş metni eşitleme: kayıtlı metin güncel PLM metninden farklıysa (LCW AI'a sorulmaz).
+  app.post('/api/model-classes/inputs', guard, express.json({ limit: '2mb' }), (req, res) => {
+    try {
+      res.json({ ok: true, ...store.syncInputs(req.body && req.body.items, bomEntryFor()) });
+    } catch (error) { apiError(res, error, 'Model girdileri eşitlenemedi. / Model inputs could not be synchronised.'); }
+  });
   // Elle düzeltme (çift tık): sözlükte doğrulanır, ayrı dosyada saklanır; DELETE LCW AI sonucuna döner.
   const actor = req => String(req.currentUser && (req.currentUser.displayName || req.currentUser.username) || '');
   app.put('/api/model-classes/manual/:id', guard, express.json({ limit: '32kb' }), (req, res) => {

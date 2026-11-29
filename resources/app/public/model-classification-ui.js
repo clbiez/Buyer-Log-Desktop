@@ -48,11 +48,35 @@
         S.records = new Map(Object.entries(data.models || {})); S.version += 1; S.revision = Number(data.revision) || 0;
         refreshView();
       } catch (_) { S.status = 'error'; }
-      finally { S.pending = null; scheduleAuto(); }
+      finally { S.pending = null; scheduleAuto(); if (S.status === 'ready') void syncFabric(); }
     })();
     return S.pending;
   }
   const displayCode = rec => (rec && (rec.code || (Core && Core.shortCode ? Core.shortCode(rec) : rec.classId))) || '';
+  /* Kayıtlı kumaş metni güncel PLM metninden farklı olan sınıflanmış modeller: metin sunucuya bildirilir,
+     kumaş fasetleri LCW AI'a sorulmadan kuralla yeniden okunur. En çok 2 dakikada bir; fark yoksa istek yok. */
+  const SYNC_EVERY_MS = 2 * 60 * 1000;
+  let lastSyncAt = 0, syncing = null;
+  function syncFabric() {
+    if (syncing || !Core || !Core.fabricKey || Date.now() - lastSyncAt < SYNC_EVERY_MS || document.body.dataset.activeTab !== 'koleksiyon') return syncing;
+    lastSyncAt = Date.now();
+    syncing = (async () => {
+      const items = [];
+      for (const m of listModels()) {
+        const rec = S.records.get(m.id), text = m.input.fabricText;
+        if (rec && text && rec.ffp !== undefined && Core.fabricKey(text) !== rec.ffp) items.push({ id: m.id, fabricText: text });
+      }
+      for (let i = 0; i < items.length; i += 300) {
+        const res = await fetch('/api/model-classes/inputs', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.slice(i, i + 300) }) });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        for (const [id, rec] of Object.entries(data.records || {})) S.records.set(id, rec);
+        if (Number(data.revision)) S.revision = Number(data.revision);
+      }
+      if (items.length) { S.version += 1; refreshView(); }
+    })().catch(() => {}).finally(() => { syncing = null; });
+    return syncing;
+  }
   function recordFor(row) { const key = keyOf(row); return key ? S.records.get(key) || null : null; }
   /* Filtre: değer sınıf kodu (dilden bağımsız, kayıtlı filtrede kalıcı); etiket aktif dilde kod + özet.
      Sınıflanmamış satır '' (filtre panelinde "(boş)"). */
@@ -189,6 +213,13 @@
     const status = th.querySelector('[data-mc-status]');
     if (status && status.textContent !== headerStatusText()) status.textContent = headerStatusText();
   }
+  /* Kumaş: hücrede GÖRÜNEN metin (kart özeti; takımda "A · kod · özet", dile göre değişir) değil, ham PLM
+     metni ("A - 3859-… / B - 2832-…"). Sunucu kuralla okur; parçalar ve kumaş kodu ancak bu metinde var. */
+  function rawFabric(row) {
+    let v = null;
+    try { v = typeof kolEffectiveValue === 'function' ? kolEffectiveValue(row, 'fabric') : row && row.fabric; } catch (_) { v = row && row.fabric; } // eslint-disable-line no-undef
+    return String(v == null ? '' : v).trim();
+  }
   /* only: Set(model anahtarı) verilirse yalnız o modeller (işaretli / sağ tıklanan satırlar). */
   function listModels(only = null) {
     const sd = screen();
@@ -205,7 +236,7 @@
       if (cur && (cur.imageSrc || !image)) continue;
       byKey.set(key, {
         id: key, plmId: /^\d+$/.test(key) ? key : '', imageSrc: image && image.source || '',
-        input: { productType: read(row, 'urunTipi') || read(row, 'productMainDefinition'), extra: read(row, 'productMainDefinition'), fabricText: read(row, 'fabric'), imageRef: image && image.source || '', modelName: read(row, 'modelKod') },
+        input: { productType: read(row, 'urunTipi') || read(row, 'productMainDefinition'), extra: read(row, 'productMainDefinition'), fabricText: rawFabric(row), imageRef: image && image.source || '', modelName: read(row, 'modelKod') },
         fields: columns.map(c => ({ label: c.label, value: read(row, c.key) })),
       });
     }
@@ -571,5 +602,5 @@
   }
   function cancel() { if (S.controller) S.controller.abort(); }
 
-  global.BLModelClassUI = Object.freeze({ ensure, text, cell, chipModel, chipKey, detail, headerTitle, headerExtras, openFilter, openRunMenu, openEditor, contextActions, matches, FACETS, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
+  global.BLModelClassUI = Object.freeze({ ensure, text, cell, chipModel, chipKey, detail, headerTitle, headerExtras, openFilter, openRunMenu, openEditor, syncFabric, contextActions, matches, FACETS, filterValue, filterLabel, runManual, runNow: () => { S.lastAutoAt = 0; return runAuto(); }, cancel, status: () => ({ loaded: S.status, run: S.runStatus ? { ...S.runStatus } : null, count: S.records.size }) });
 })(typeof window !== 'undefined' ? window : globalThis);

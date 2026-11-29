@@ -483,10 +483,14 @@
      oturuma, sıralamaya veya görsel kaydının yüklenme anına göre farklı adresle gelebilir (renk satırı,
      paylaşılan depo / kayıt adresi); adres girdiğinde tüm modeller boşuna yeniden sorulur. Görseli
      değişen model "Seçili satırları yeniden sınıfla" ile yenilenir. */
+  /* Kumaş metni de girmez: kumaş sunucuda kuralla (güncel PLM metninden) okunur, LCW AI'a yeniden
+     sorulması gerekmez; metin değişince yalnız kayıtlı girdi eşitlenir (fabricKey). */
   function contentFingerprint(input) {
     const i = input || {};
-    return fingerprint({ ...i, imageRef: clean(i.imageRef) || i.hasImage === true ? 'image' : '' });
+    return fingerprint({ ...i, fabricText: '', imageRef: clean(i.imageRef) || i.hasImage === true ? 'image' : '' });
   }
+  // Depo metni 2000 karakterde keser (model-class-store MAX_TEXT); anahtar aynı kesimle hesaplanır.
+  const fabricKey = text => { const t = clean(text).slice(0, 2000).trim(); return t ? hash(t) : ''; };
 
   /* ---------- Set (takım) parçaları ----------
      LCW AI set modelinde her parçayı harf önekiyle yazar: "a.fam=top|a.neck=crew|b.fam=bottom|b.wst=…".
@@ -630,7 +634,7 @@
     }
     const rec = {
       id: clean(id), fp: fingerprint(input), cfp: contentFingerprint(input), taxonomy: TAXONOMY_VERSION,
-      productType: clean(input.productType).slice(0, 80),
+      productType: clean(input.productType).slice(0, 80), fabricText: clean(input.fabricText),
       family: norm.family, familySource: ruleFamily ? 'rule' : FAMILY_KEYS.includes(aiFamily) ? 'ai' : fallbackFamily ? 'fallback' : 'ai',
       // Çok kumaşlı set dışı model (ör. gövde A + garni B): sınıfı ana kumaş (A) belirler; metnin tamamı tek kumaş gibi okunmaz.
       values: norm.values, fabric: parts ? { ...parts[0].fabric } : fabrics.length > 1 ? (({ label: _l, ...rest }) => rest)(fabrics[0]) : fabric, print: printFacets(bomEntry, aiPrint),
@@ -662,6 +666,6 @@
     TAXONOMY_VERSION, SOURCE, UNSURE, NA, FAMILIES, FAMILY_KEYS, ATTRIBUTES, AI_ATTRS, BRUSHING, PLACEMENT_LABELS,
     familyFromProduct, familyFallback, canonicalValues, EDITABLE, sanitizeManual, aiPieces, splitSetValues, attributesFor, label, familyLabel, attrName, promptVocabulary,
     sheetCode, verifyReceipt, parseLine, parseAnswer, normalizeAi,
-    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, buildRecord, fold,
+    CODE, KIND_TONE, cards, cardsHtml, chipLines, dedupeComposition, fabricFacets, compositionShort, printFacets, crossCheck, classParts, classKey, classId, shortCode, summary, summaryParts, fingerprint, contentFingerprint, fabricKey, buildRecord, fold,
   });
 });

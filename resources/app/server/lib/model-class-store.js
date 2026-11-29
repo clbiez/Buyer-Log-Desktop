@@ -138,7 +138,7 @@ function recordOf(entry, bomEntryFor, consensus = null, manual = null) {
 }
 /* İstemciye giden görünüm: çizim, ipucu ve parmak izi için gerekenler (uzun anahtar/not yok). */
 function publicRecord(rec) {
-  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), manual: rec.manual, auto: rec.auto, classId: rec.classId, code: rec.code, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
+  return { id: rec.id, fp: rec.fp, cfp: rec.cfp, parts: rec.parts, stale: Boolean(rec.stale), manual: rec.manual, auto: rec.auto, ffp: core.fabricKey(rec.fabricText), classId: rec.classId, code: rec.code, status: rec.status, productType: rec.productType, family: rec.family, values: rec.values, fabric: rec.fabric, print: rec.print, conflicts: rec.conflicts, unknown: rec.unknown, image: rec.image, reason: rec.reason };
 }
 
 /* Elle düzeltmeler: kullanıcının emeği, türetilmiş depodan AYRI dosyada (sınıflar silinip yeniden
@@ -231,7 +231,25 @@ function createStore(file = DEFAULT_FILE, { overrides = createOverrideStore(over
     const consensus = fabricConsensus(Object.values(all.models), all.models);
     return { record: publicRecord(recordOf(entry, bomEntryFor, consensus, manual)), revision: revision() };
   }
-  return { file, load, save, noteVisionFailure, publicPayload, revision, setManual, overrides };
+  /* Kayıtlı kumaş metnini güncel PLM metniyle eşitler (LCW AI'a sormadan): kumaş fasetleri kuralla
+     yeniden hesaplanır. Yalnız sınıflanmış modeller; AI okuması ve parmak izi değişmez. */
+  function syncInputs(rawItems, bomEntryFor, now = new Date().toISOString()) {
+    const current = load(), next = { ...current, models: { ...current.models } }, changed = [];
+    for (const it of (Array.isArray(rawItems) ? rawItems : []).slice(0, 1000)) {
+      const id = text(it && it.id, 120), entry = id && next.models[id];
+      if (!entry) continue;
+      const fabricText = text(it.fabricText, MAX_TEXT);
+      if (!fabricText || fabricText === entry.input.fabricText) continue;
+      next.models[id] = { ...entry, input: { ...entry.input, fabricText } }; changed.push(id);
+    }
+    if (!changed.length) return { records: {}, revision: revision() };
+    next._revision += 1; next._updatedAt = now;
+    write(next); remember(next);
+    const consensus = fabricConsensus(Object.values(next.models), next.models), records = {};
+    for (const id of changed) records[id] = publicRecord(recordOf(next.models[id], bomEntryFor, consensus, overrides.get(id)));
+    return { records, revision: revision() };
+  }
+  return { file, load, save, noteVisionFailure, publicPayload, revision, setManual, syncInputs, overrides };
 }
 
 /* LCW AI paket cevabını kabul eder.

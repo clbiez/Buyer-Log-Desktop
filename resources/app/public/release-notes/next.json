@@ -71,6 +71,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-model-class-set-fabric",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: takımlarda kumaş tipi ve gramaj",
+        "en": "Model Class: fabric type and weight in sets"
+      },
+      "body": {
+        "tr": "Takım modellerinde Model Sınıfı kumaşı \"Kumaş ?\" ve gramajsız gösteriyordu: sınıflandırma ham PLM kumaş metni yerine Kumaş sütununda görünen özeti okuyordu ve A/B parçalarını ayıramıyordu. Artık ham PLM metni okunur; her parçanın tipi ve gramajı ayrı yazılır, kumaş kodu da korunur. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir. Kumaş metni ve arayüz dili değişikliği artık modelleri yeniden LCW AI’a göndermez; kumaş her zaman güncel PLM metninden kuralla okunur.",
+        "en": "In sets, Model Class showed the fabric as \"Fabric ?\" without a weight: classification read the summary shown in the Fabric column instead of the raw PLM fabric text and could not split pieces A/B. It now reads the raw PLM text; each piece gets its own type and weight and the fabric code is kept. Existing records are corrected without asking LCW AI again. Changing the fabric text or the interface language no longer sends models to LCW AI again; the fabric is always read by rule from the current PLM text."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

@@ -405,7 +405,9 @@ test('yeniden sorma kararı görsel adresine bağlı değil; yalnız görselin v
   assert.equal(core.contentFingerprint({ ...base, imageRef: '/api/collection-images/a.jpg' }), core.contentFingerprint({ ...base, imageRef: 'https://shared/x/a.jpg?v=2' }));
   assert.equal(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, hasImage: true }));
   assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint(base));
-  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', fabricText: UNBRUSHED }));
+  // Kumaş kuralla okunur (LCW AI'a sorulmaz): kumaş farkı yeniden sordurmaz; ürün tipi farkı sordurur.
+  assert.equal(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', fabricText: UNBRUSHED }));
+  assert.notEqual(core.contentFingerprint({ ...base, imageRef: 'x' }), core.contentFingerprint({ ...base, imageRef: 'x', productType: 'Hoodie' }));
   const r = rec({ input: { ...base, imageRef: 'x' } });
   const payload = store.createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bl-mc-')), 'm.json'));
   assert.equal(typeof payload.publicPayload, 'function');
@@ -583,4 +585,35 @@ test('elle düzeltme arayüzü: hücreye çift tık (seçim katmanı üstünde o
   const routes = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
   assert.match(routes, /app\.put\('\/api\/model-classes\/manual\/:id', guard, express\.json\(\{ limit: '32kb' \}\)/);
   assert.match(routes, /app\.delete\('\/api\/model-classes\/manual\/:id', guard,/);
+});
+
+test('kumaş: sınıflandırıcıya ham PLM metni gider; görünen metin (takımda "A · kod · özet") parçalanamazdı', () => {
+  // Kök neden: Kumaş hücresinin görünen metni PLM parça biçiminde değil → takım tek kumaş gibi okunuyor, iki gramaj → "?".
+  const shown = 'A · 900103 · Single Jersey | 150 gsm | 100% Cotton / B · 900104 · Single Jersey | 200 gsm | 100% Cotton';
+  assert.equal(require('../public/fabric-cards-engine').parts(shown).length, 0);
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'public', 'model-classification-ui.js'), 'utf8');
+  assert.match(ui, /fabricText: rawFabric\(row\),/);
+  assert.match(ui, /kolEffectiveValue\(row, 'fabric'\)/);
+  assert.doesNotMatch(ui, /fabricText: read\(row, 'fabric'\)/);
+});
+
+test('kumaş metni LCW AI yeniden sorma kararına girmez; kayıtlı metin LCW AI\'sız eşitlenir ve takım parçaları düzelir', () => {
+  const base = { productType: 'Sweat', modelName: 'M1', imageRef: 'x' };
+  assert.equal(core.contentFingerprint({ ...base, fabricText: 'Three Thread Brushed | 260 gsm' }), core.contentFingerprint({ ...base, fabricText: '900101-Knitted,Three Thread Brushed,260 gsm' }));
+  const s = tempStore();
+  const shown = 'A · 900103 · Single Jersey | 150 gsm | 100% Cotton / B · 900104 · Single Jersey | 200 gsm | 100% Cotton';
+  store.acceptAnswer(s, { items: [{ id: 'S1', plmId: 'S1', key: 'M1', input: { ...setInput, fabricText: shown } }], sheets: [{ name: 's1.jpg', code: 'K7PX' }], answer: { sheetCodes: ['s1.jpg=K7PX'], assignments: [setLine('M1')] } });
+  const before = s.publicPayload(() => null).models.S1;
+  assert.match(before.code, /FAB\?/, 'hata yeniden üretildi');
+  const rev = s.revision();
+  const out = s.syncInputs([{ id: 'S1', fabricText: SET_FABRIC }, { id: 'NOPE', fabricText: 'x' }], () => null);
+  assert.deepEqual(Object.keys(out.records), ['S1']);
+  assert.equal(out.records.S1.code, 'SET-SJ150/SJ200-F');
+  assert.equal(out.records.S1.ffp, core.fabricKey(SET_FABRIC));
+  assert.ok(s.revision() > rev);
+  assert.equal(s.load().models.S1.ai.fam, 'set', 'AI okuması korunur');
+  // Aynı metin yeniden gelirse yazma yok.
+  assert.deepEqual(s.syncInputs([{ id: 'S1', fabricText: SET_FABRIC }], () => null).records, {});
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'model-class-routes.js'), 'utf8');
+  assert.match(routes, /app\.post\('\/api\/model-classes\/inputs', guard, express\.json\(\{ limit: '2mb' \}\)/);
 });
