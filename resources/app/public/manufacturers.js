@@ -113,15 +113,22 @@
   }
 
   /* ---------------- süzme ---------------- */
-  function cardArea(card) { return card.record ? headingName(S.directory.types, card.record.typeId) : ''; }
-  function cardCountry(card) { return (card.countries[0] && card.countries[0].name) || (card.record ? headingName(S.directory.countries, card.record.countryId) : ''); }
+  /* Ülke ve üretim alanı siparişlerden gelir (motor: classification). Kartın
+     siparişi yoksa rehberde kayıtlı (son Yenile'de yazılan) değer gösterilir. */
+  const recordTypeIds = record => (record ? (Array.isArray(record.typeIds) && record.typeIds.length ? record.typeIds : [record.typeId]).filter(Boolean) : []);
+  function cardAreas(card) {
+    if (card.classification && card.classification.areas.length) return card.classification.areas;
+    return recordTypeIds(card.record).map(id => headingName(S.directory.types, id)).filter(Boolean);
+  }
+  function cardArea(card) { return cardAreas(card).join(', '); }
+  function cardCountry(card) { return (card.classification && card.classification.country) || (card.record ? headingName(S.directory.countries, card.record.countryId) : ''); }
   function visibleCards() {
     const cards = (S.result && S.result.cards) || [];
     const query = E.nameKey(S.search);
     const list = cards.filter(card => {
       if (S.status === 'source_only' ? !card.sourceOnly : S.status === 'missing_email' ? !(card.record && !card.recipients.length) : (S.status && card.status !== S.status)) return false;
       if (S.country && cardCountry(card) !== S.country) return false;
-      if (S.area && (card.record ? card.record.typeId : '') !== S.area) return false;
+      if (S.area && !cardAreas(card).includes(S.area)) return false;
       if (!query) return true;
       return [card.name, ...(card.record ? [card.record.email, ...(card.record.aliases || [])] : []), ...card.mags.map(item => item.name)]
         .some(value => E.nameKey(value).includes(query));
@@ -182,7 +189,8 @@
       { value: 'source_only', label: T('Yalnız kaynakta görünen', 'Source references only') },
     ], S.status, T('Tümü', 'All')));
     set('country', optionList(countries, S.country, T('Tüm ülkeler', 'All countries')));
-    set('area', optionList(S.directory.types.map(item => ({ value: item.id, label: item.name })), S.area, T('Tüm alanlar', 'All areas')));
+    const areas = [...new Set(cards.flatMap(cardAreas))].sort((a, b) => a.localeCompare(b, 'tr')).map(value => ({ value, label: value }));
+    set('area', optionList(areas, S.area, T('Tüm alanlar', 'All areas')));
     const sort = host.querySelector('[data-mfp-filter="sort"]');
     if (sort) sort.innerHTML = [['volume', T('Hacim', 'Volume')], ['performance', T('En iyi termin', 'Best delivery')], ['risk', T('En riskli termin', 'Riskiest delivery')], ['name', T('İsim', 'Name')]]
       .map(([value, label]) => `<option value="${value}"${S.sort === value ? ' selected' : ''}>${esc(label)}</option>`).join('');
@@ -210,7 +218,7 @@
     host.innerHTML = `
       ${canManage() && missing ? `<button type="button" class="mfpBtn isPrimary" data-mfp-create-all><svg class="ic"><use href="#i-copy-plus"/></svg>${esc(T(`Eksik kartları ASAS’tan oluştur (${nf(missing)})`, `Create missing cards from ASAS (${nf(missing)})`))}</button>` : ''}
       <button type="button" class="mfpBtn" data-mfp-directory><svg class="ic"><use href="#i-mail-send"/></svg>${esc(T('İletişim rehberi', 'Contact directory'))}</button>
-      <button type="button" class="mfpBtn" data-mfp-refresh title="${esc(T('Sipariş verisini ve rehberi yeniden oku', 'Re-read order data and the directory'))}"><svg class="ic"><use href="#i-refresh"/></svg>${esc(T('Yenile', 'Refresh'))}</button>`;
+      <button type="button" class="mfpBtn" data-mfp-refresh title="${esc(canManage() ? T('Sipariş verisini yeniden oku; kartların ülke ve üretim alanını siparişlerden güncelle', 'Re-read order data; update card countries and production areas from orders') : T('Sipariş verisini ve rehberi yeniden oku', 'Re-read order data and the directory'))}"><svg class="ic"><use href="#i-refresh"/></svg>${esc(T('Yenile', 'Refresh'))}</button>`;
   }
 
   function listRowHtml(card) {
@@ -280,7 +288,7 @@
     if (!card) return `<div class="mfpEmpty"><strong>${esc(T('Bir üretici seçin', 'Select a manufacturer'))}</strong><p>${esc(T('Kartı görmek için soldaki listeden bir üretici seçin.', 'Select a manufacturer from the list to see its card.'))}</p></div>`;
     const record = card.record;
     const country = cardCountry(card), area = cardArea(card);
-    const fabric = card.fabric.map(item => `${item.name} ${pct(item.share)}`).join(' · ');
+    const areaShares = (card.areas || []).map(item => `${item.name} ${pct(item.share)}`).join(' · ');
     const manage = canManage();
     const actions = [
       record && manage ? `<button type="button" class="mfpBtn isPrimary" data-mfp-edit="${esc(record.id)}"><svg class="ic"><use href="#i-pencil"/></svg>${esc(T('Kartı düzenle', 'Edit card'))}</button>` : '',
@@ -315,8 +323,8 @@
         <div class="mfpCardActions">${actions}</div></header>
       ${warnings.join('')}
       ${card.inAsas && !card.sourceOnly ? `<div class="mfpTiles">
-        ${tile(T('Ülke', 'Country'), esc(country || '—'), card.countries.length > 1 ? card.countries.slice(1).map(item => item.name).join(', ') : '')}
-        ${tile(T('Üretim alanı', 'Production area'), esc(area || '—'), fabric ? T(`ASAS kumaş kategorisi: ${fabric}`, `ASAS fabric category: ${fabric}`) : '')}
+        ${tile(T('Ülke', 'Country'), esc(country || '—'), card.countries.length > 1 ? T(`Siparişlerden · diğer: ${card.countries.slice(1).map(item => item.name).join(', ')}`, `From orders · also: ${card.countries.slice(1).map(item => item.name).join(', ')}`) : (card.classification.country ? T('Siparişlerden otomatik', 'Automatic from orders') : ''))}
+        ${tile(T('Üretim alanı', 'Production area'), esc(area || '—'), areaShares ? T(`Buyer gruptan: ${areaShares}`, `From buyer group: ${areaShares}`) : T('Siparişlerde buyer grup yok', 'No buyer group on orders'))}
         ${tile(T('Toplam sipariş hacmi', 'Total order volume'), `${esc(nf(card.quantity))} <small>${esc(T('adet', 'units'))}</small>`, T(`${nf(card.orders)} sipariş · ${nf(card.activeOrders)} açık`, `${nf(card.orders)} orders · ${nf(card.activeOrders)} open`), 'all')}
         ${tile(T('Açık bakiye', 'Open balance'), `${esc(nf(card.remaining))} <small>${esc(T('adet', 'units'))}</small>`, card.fobValue ? T(`FOB değeri ≈ ${nf(card.fobValue)}`, `FOB value ≈ ${nf(card.fobValue)}`) : '', 'open')}
         ${tile(T('Aylık ortalama yükleme', 'Average monthly shipment'), `${esc(nf(card.avgMonthlyLoaded))} <small>${esc(T('adet', 'units'))}</small>`, T('Son 6 ay, yükleme onayı ayına göre', 'Last 6 months, by loading-approval month'), 'recent_loaded')}
@@ -375,11 +383,35 @@
       : T(`${cards.length} ASAS üreticisi için TAM ASAS adıyla kart oluşturulsun mu? Mevcut kartlara dokunulmaz.`, `Create cards for ${cards.length} ASAS manufacturers with their exact ASAS names? Existing cards are not touched.`);
     if (!confirm(message)) return;
     try {
-      const data = await api('/api/email-groups/asas-cards', { method: 'POST', body: JSON.stringify({ records: cards.map(card => ({ manufacturer: card.name, countryName: card.countries[0] ? card.countries[0].name : '' })) }) });
+      const data = await api('/api/email-groups/asas-cards', { method: 'POST', body: JSON.stringify({ records: cards.map(card => ({ manufacturer: card.name, countryName: card.classification.country, areaNames: card.classification.areas })) }) });
       S.directory = { countries: data.countries || [], types: data.types || [], records: data.records || [], revision: Number(data.revision) || 0 };
       compute(); render();
       window.BLEmailDirectory?.ensureDirectory?.(true);
       toast(T(`${(data.summary && data.summary.added || []).length} kart oluşturuldu. E-posta adreslerini kartı düzenleyerek ekleyin.`, `${(data.summary && data.summary.added || []).length} cards created. Add e-mail addresses by editing the card.`));
+    } catch (error) { toast(error.message || String(error)); }
+  }
+  /* Yenile: siparişte görünen (database'in tanıdığı) her kartın ülke / üretim
+     alanı database'den rehbere yazılır — değeri aynı olsa da gönderilir ki
+     kart database kökenli olarak işaretlensin. Siparişte görünmeyen karta
+     (elle tanımlanmış üretici ya da Orders kapsamı dışı) dokunulmaz.
+     Yetkisiz kullanıcıda yalnız okuma yapılır. */
+  function classificationCandidates() {
+    return ((S.result && S.result.cards) || []).filter(card => card.record && card.inAsas && !card.sourceOnly && card.classification);
+  }
+  async function syncClassification() {
+    if (!canManage() || !S.result || S.error) return;
+    const cards = classificationCandidates();
+    try {
+      const data = await api('/api/email-groups/classify', { method: 'POST', body: JSON.stringify({ records: cards.map(card => ({ id: card.record.id, countryName: card.classification.country, areaNames: card.classification.areas })) }) });
+      S.directory = { countries: data.countries || [], types: data.types || [], records: data.records || [], revision: Number(data.revision) || 0 };
+      compute(true); render();
+      window.BLEmailDirectory?.ensureDirectory?.(true);
+      const summary = data.summary || {}, updated = (summary.updated || []).length, locked = summary.locked || [];
+      toast([
+        updated ? '' : T('Üretici kartlarının ülke ve üretim alanı database ile aynı.', 'Manufacturer card countries and production areas match the database.'),
+        updated ? T(`${nf(updated)} kartın ülke / üretim alanı database'den güncellendi.`, `Country / production area updated from the database on ${nf(updated)} cards.`) : '',
+        locked.length ? T(`Düzenlenmekte olduğu için atlandı: ${locked.join(', ')}.`, `Skipped while being edited: ${locked.join(', ')}.`) : '',
+      ].filter(Boolean).join(' '));
     } catch (error) { toast(error.message || String(error)); }
   }
   async function linkCard(recordId, name) {
@@ -536,7 +568,7 @@
       const status = target.closest('[data-mfp-status]');
       if (status) { S.status = S.status === status.dataset.mfpStatus ? '' : status.dataset.mfpStatus; persist(); render(); return; }
       if (target.closest('[data-mfp-unassigned]')) { openOrders(null, rowsMissingSub(), T('Alt Üreticisi eksik Non-DTR lisans siparişleri', 'Non-DTR license orders missing a Sub-Manufacturer')); return; }
-      if (target.closest('[data-mfp-refresh]')) { await refresh({force:true}); return; }
+      if (target.closest('[data-mfp-refresh]')) { await refresh({force:true}); await syncClassification(); return; }
       if (target.closest('[data-mfp-directory]')) { window.BLEmailGroups?.open?.(); return; }
       if (target.closest('[data-mfp-create-all]')) { await createCards(S.result.cards.filter(card => card.status === 'missing_card' && !card.sourceOnly)); return; }
       const create = target.closest('[data-mfp-create]');
@@ -609,5 +641,5 @@
 
   window.initManufacturersPage = initManufacturersPage;
   window.renderManufacturersLanguage = renderManufacturersLanguage;
-  window.BLManufacturersPage = { state: S, refresh, invalidate, visibleCards, performanceComment, openDrill };
+  window.BLManufacturersPage = { state: S, refresh, syncClassification, classificationCandidates, invalidate, visibleCards, performanceComment, openDrill };
 })();

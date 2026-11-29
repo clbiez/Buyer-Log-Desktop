@@ -224,16 +224,16 @@
   function detailError(code){
     const messages={
       SOURCE_FILTER_REQUIRED:T('Kaynak Veride LFL filtresini tamamlayın.','Complete the LFL filter in Source Data.'),
-      LFL_REFERENCE_STALE:T('LFL kaynağı değişti. Kayıtlı referanslar korunuyor; güncel detay için Referansları yenile düğmesini kullanın.','The LFL source changed. Saved references are preserved; use Refresh references for current details.'),
+      LFL_REFERENCE_STALE:T('LFL kaynağı yükleme sırasında yeniden değişti. Tekrar deneyin.','The LFL source changed again while loading. Please try again.'),
       LFL_REFERENCE_NOT_FOUND:T('Bu referans için erişilebilir sipariş bulunamadı.','No accessible orders were found for this reference.'),
       FORBIDDEN:T('Sipariş detayları için Koleksiyon ve LFL erişimi gerekli.','Collection and LFL access are required for order details.'),
     };
     return Object.assign(new Error(messages[code]||T('Sipariş detayları yüklenemedi. Tekrar deneyin.','Could not load order details. Please try again.')),{code});
   }
-  async function detailData(row,mode){
+  async function detailData(row,mode,retried=false){
     if(!['season','month','impact'].includes(mode))throw detailError('INVALID_MODE');
     await ensure();
-    const active=session(),m=model(row,mode),reference=m.reference;
+    const active=session(),version=active.version,m=model(row,mode),reference=m.reference;
     if(!reference)throw new Error(m.message);
     const cache=active.detailRows,key=reference.key,excluded=m.excluded||[],cacheKey=key+'|'+excluded.join(',');
     let task=cache.get(cacheKey);
@@ -253,8 +253,27 @@
     }
     try{return await task;}
     catch(error){
+      if(error.code==='LFL_REFERENCE_STALE'&&!retried&&session()===active){
+        await rebuildStale(active,version);
+        if(session()!==active)throw detailError('LFL_DETAIL_CANCELLED');
+        if(active.version===version&&active.refreshError)throw Object.assign(new Error(refreshErrorMessage(active.refreshError)),{code:'LFL_REFRESH_FAILED',announced:true});
+        return detailData(row,mode,true);
+      }
       throw error.code?error:detailError('LOAD_ERROR');
     }
+  }
+  /* Kaynak (ör. ASAS yenilemesi) kayıtlı referanslardan yeniyse detay açılışı, kullanıcının
+     Referansları yenile komutunun aynısını (ensure({rebuild:true})) bir kez çalıştırır ve detayı
+     tekrar ister. Aynı eski sürüm için eşzamanlı tıklamalar tek yenilemeyi paylaşır. Yenileme
+     başarısızsa kayıtlı referanslar korunur; hata ensure() tarafından zaten bildirilmiştir. */
+  function rebuildStale(active,staleVersion){
+    if(active.staleRebuild?.version===staleVersion)return active.staleRebuild.task;
+    const task=(async()=>{
+      while(active.pending)await active.pending;
+      if(session()===active&&active.version===staleVersion)await ensure({rebuild:true});
+    })();
+    active.staleRebuild={version:staleVersion,task};
+    return task;
   }
   async function detailReport(row,mode){
     const data=await detailData(row,mode),m=model(row,mode),projected=projectRow(row),reference=data.reference;

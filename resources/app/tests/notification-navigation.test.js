@@ -45,3 +45,14 @@ test('target actions preserve unrelated callbacks and close only after successfu
  f.ctx.BLCanAccessArea=()=>false;await options.onAction('notification-target',{close:()=>closed++});assert.equal(closed,1);
  assert.equal(f.ctx.notificationTarget({module:'https://bad'}),null);
 });
+test('legacy copy, selection, refresh progress and opaque warning notes stay out of the view and badge',()=>{
+ const {ctx,saved}=fixture();
+ ctx.notificationHistoryAdd('1×1 cells copied.');
+ ctx.notificationHistoryAdd('Seçim güncellendi.');
+ ctx.notificationHistoryAdd('Refreshing CP — editing is paused there so no entry is lost.');
+ ctx.notificationHistoryAdd('19 warnings — click the warning counter in the status bar for details.');
+ ctx.notificationHistoryAdd('Refresh failed: source unavailable');
+ assert.equal(JSON.parse([...saved.values()][0]).items.length,5);
+ assert.deepEqual(Array.from(ctx.notificationHistoryVisibleItems(),item=>item.message),['Refresh failed: source unavailable']);
+ assert.equal(ctx.notificationHistoryUnread(),1);
+});

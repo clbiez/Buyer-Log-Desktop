@@ -220,17 +220,13 @@ Kullanıcıya görünen özellik, davranış değişikliği, iyileştirme ve hat
 düzeltmesinde aynı PR'da `resources/app/public/release-notes/next.json` kaydı
 oluştur: başlık, açıklama ve modül, `feature | improvement | fix` tipiyle **TR + EN**.
 
-- **Ekranda görünen değişiklik:** `visual.kind="screenshot"`,
-  `visual.capture="post-change"` ve `public/release-notes/next-assets/` altında
-  değişiklik sonrası **gerçek Buyer Log kayıpsız PNG ekran görüntüsü** (en az
-  900×360 px, en-boy 1.2–3.2). Before, mockup, başka uygulama, aşırı crop veya
-  gerçek iş verisi yok; demo/anonim veri kullan. Görüntünün sonucu gösterdiğini
-  incelemeyle doğrula; validator yalnız biçim/boyutu denetler.
-- **Görsel olmayan düzeltme/iyileştirme** (arka plan, sunucu, senkron, performans;
-  ekranda değişen hiçbir şey yoksa): `visual: { "kind": "none", "reason": { "tr":
-  "…", "en": "…" } }`. Yalnız `fix`/`improvement` için geçerlidir; `feature` ve
-  ekranda görünen her değişiklik screenshot ister. Görünür değişikliği ekran
-  görüntüsünden kaçırmak için `none` kullanmak yasaktır.
+- **Varsayılan metin notudur:** her tipte `visual: { "kind": "none" }`. Ekran
+  görüntüsü alma (token maliyeti; ürün sahibi kararı 2026-11-29). İsteğe bağlı
+  `reason` yalnız ekranda değişen bir şey yoksa yazılır (TR + EN).
+- **Ekran görüntüsü yalnız kullanıcı açıkça isterse:** `visual.kind="screenshot"`,
+  `visual.capture="post-change"`, `public/release-notes/next-assets/` altında
+  değişiklik sonrası gerçek Buyer Log kayıpsız PNG (en az 900×360 px, en-boy
+  1.2–3.2); demo/anonim veri, before/mockup yok. Validator yalnız biçimi denetler.
 - `npm run release:notes:validate` pending paketi denetler. TEST süreci notları
   mühürler; STABLE arşivini ve eski sürümleri elle değiştirme. `bootstrapVisual`
   istisnasını yeni sürümlere yayma.

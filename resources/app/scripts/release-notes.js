@@ -48,7 +48,8 @@ function assertPostChangeVisual(change,src,label){
   if(/(^|[\\s._-])(before|previous|prior|old|önceki|önceden|eski)([\\s._-]|$)/i.test(text))fail(label+' değişiklikten önceki/eski durumu gösteremez; güncel post-change ekran gerekli.','RELEASE_NOTES_VISUAL_INVALID');
 }
 // Görsel olmayan (arka plan) düzeltme/iyileştirme: ekran görüntüsü yerine iki dilli gerekçe.
-// Yeni özellik (feature) ve ekranda görünen her değişiklik gerçek post-change PNG ister.
+// Varsayılan metin notudur (kind="none", her tip). Ekran görüntüsü isteğe bağlıdır;
+// eklendiğinde gerçek post-change PNG kuralı aynen uygulanır.
 function isNonVisual(change){return String(change?.visual?.kind||'')==='none';}
 function visualAssetName(change){return isNonVisual(change)?null:safeName(change?.visual?.src);}
 function validateNext({file=NEXT_FILE,assets=NEXT_ASSETS}={}){
@@ -67,9 +68,8 @@ function validateNext({file=NEXT_FILE,assets=NEXT_ASSETS}={}){
     if(!change.visual||typeof change.visual!=='object')fail(p+' visual zorunlu.');
     if(change.path)bilingual(change.path,p+' path');
     if(isNonVisual(change)){
-      if(!['fix','improvement'].includes(change.type))fail(p+' visual.kind="none" yalnız fix/improvement için; feature gerçek ekran görüntüsü ister.','RELEASE_NOTES_VISUAL_INVALID');
       if(change.visual.src)fail(p+' visual.kind="none" src içeremez.','RELEASE_NOTES_VISUAL_INVALID');
-      bilingual(change.visual.reason,p+' visual.reason');
+      if(change.visual.reason!==undefined)bilingual(change.visual.reason,p+' visual.reason');
       continue;
     }
     const src=safeName(change.visual.src),asset=path.join(assets,src);

@@ -15,8 +15,8 @@ test('genel disabled kuralı hâlâ mevcut (bu düzeltmenin sebebi)', () => {
   assert.match(globalRule, /html\[data-ui-system="manifest"\] button:disabled\{cursor:not-allowed;opacity:\.5;\}/);
 });
 test('devre dışı hücre eylemleri varsayılan olarak gizli (0,3,0 > 0,2,1)', () => {
-  assert.match(css, /\.pdCell \.pdApprove:disabled,\.pdCell \.pdDrop:disabled\{opacity:0\}/);
+  assert.match(css, /\.pdCell \.pdApprove:disabled\{opacity:0\}/);
 });
 test('üzerine gelince/odakta devre dışı eylem soluk görünür', () => {
-  assert.match(css, /\.pdCell:hover \.pdApprove:disabled,\.pdCell:hover \.pdDrop:disabled,\.pdCell:focus-within \.pdApprove:disabled,\.pdCell:focus-within \.pdDrop:disabled\{opacity:\.45\}/);
+  assert.match(css, /\.pdCell:hover \.pdApprove:disabled,\.pdCell:focus-within \.pdApprove:disabled\{opacity:\.45\}/);
 });

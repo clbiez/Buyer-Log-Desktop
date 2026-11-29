@@ -1958,8 +1958,6 @@ html[data-ui-system="manifest"] .warningList li.hasDetail {background:var(--ui-s
 }
 html[data-ui-system="manifest"] .warningList li.hasDetail:hover {background:var(--ui-selected) !important
 }
-html[data-ui-system="manifest"] .warningList li small {color:var(--ui-selected-ink) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important
-}
 html[data-ui-system="manifest"] .warningDetailOverlay {z-index:var(--ui-z-modal)
 }
 html[data-ui-system="manifest"] .warningDetailHead h2 {font-size:var(--ui-font-lg) !important
@@ -3494,6 +3492,14 @@ html[data-ui-system="manifest"] .plmListText {background:var(--ui-surface) !impo
 html[data-ui-system="manifest"] .plmListOptions label {font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .plmListOptions select,html[data-ui-system="manifest"] .plmListOptions input[type=text] {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important
+}
+html[data-ui-system="manifest"] .plmListDateGap {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .plmListDateGap strong {color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;font-variant-numeric:tabular-nums
+}
+html[data-ui-system="manifest"] .plmListDateGap.isNegative strong {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .plmListWeekStep>input {font-variant-numeric:tabular-nums;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .plmListCheck {font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
 }
@@ -5468,9 +5474,6 @@ html[data-ui-system="manifest"] .appTop .pageMeta,html[data-ui-system="manifest"
 html[data-ui-system="manifest"] .gsearch {background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .gsearch:hover,html[data-ui-system="manifest"] .gsearch:focus-visible {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .userAvatarBtn,html[data-ui-system="manifest"] [data-theme] .userAvatarBtn,html[data-ui-system="manifest"] .userMenuAvatar,html[data-ui-system="manifest"] [data-theme] .userMenuAvatar {
-  background:var(--ui-avatar-paper) url("icons/avatar-patch.png") center/cover no-repeat !important
 }
 html[data-ui-system="manifest"] .blSteelInitials {
   font-family:var(--ui-font-body),"Yu Gothic UI","Meiryo UI","Microsoft YaHei UI","Microsoft JhengHei UI","Noto Sans CJK JP","Noto Sans CJK SC",sans-serif !important;
@@ -7878,13 +7881,15 @@ html[data-ui-system="manifest"] .notificationHistoryMarker {background:var(--ui-
 }
 html[data-ui-system="manifest"] .notificationHistoryItem.isUnread .notificationHistoryMarker {background:var(--ui-accent) !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
+html[data-ui-system="manifest"] .notificationHistoryItem.isPriority .notificationHistoryMarker {background:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta span {font-weight:700 !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .notificationHistoryItem time {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .notificationHistoryMeta time {font-variant-numeric:tabular-nums !important
+html[data-ui-system="manifest"] .notificationHistoryAction {border:0 !important;background:transparent !important;font:inherit
 }
-html[data-ui-system="manifest"] .notificationHistoryCopy p {font-size:var(--ui-font-xs) !important;line-height:1.5;color:var(--ui-text) !important
+html[data-ui-system="manifest"] .notificationHistoryAction:hover,html[data-ui-system="manifest"] .notificationHistoryAction:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .notificationHistoryCopy p,html[data-ui-system="manifest"] .notificationHistoryAction {font-size:var(--ui-font-xs) !important;line-height:1.5;color:inherit
 }
 html[data-ui-system="manifest"] .notificationHistoryRemove {background:transparent !important;color:var(--ui-text-muted) !important
 }
@@ -9125,15 +9130,11 @@ html[data-ui-system="manifest"] .pdCellInput {background:var(--ui-surface) !impo
 }
 html[data-ui-system="manifest"] .pdCellInput:disabled {background:transparent !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .pdApprove,html[data-ui-system="manifest"] .pdDrop {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .pdApprove {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .pdApprove:hover:not(:disabled) {color:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .pdApprove.isOn {background:var(--ui-success) !important;color:var(--ui-on-accent) !important;animation:none !important
-}
-html[data-ui-system="manifest"] .pdDrop:hover:not(:disabled) {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .pdDrop.isOn {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .pdCellNote {z-index:var(--ui-z-data);background:var(--ui-surface) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
 }
@@ -11786,14 +11787,6 @@ html[data-ui-system="manifest"] .kolBestDelta {font-size:var(--ui-font-2xs) !imp
 html[data-ui-system="manifest"] .kolBestDelta.isAtOrBelowTarget {color:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .kolBestDelta.isAboveTarget {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:750 !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn:hover {color:var(--ui-danger,var(--ui-accent)) !important;background:color-mix(in srgb,var(--ui-danger,var(--ui-accent)) 8%,var(--ui-surface)) !important
-}
-html[data-ui-system="manifest"] .quotationDropBtn.isDropped {background:var(--ui-danger,var(--ui-accent)) !important;color:var(--ui-on-accent) !important
-}
-html[data-ui-system="manifest"] .quotationDropUnavailable {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .quotationTable tbody tr.quotationDroppedLine td {background:color-mix(in srgb,var(--ui-text) 12%,var(--ui-surface))!important;color:var(--ui-text-muted)!important
 }
@@ -15408,7 +15401,7 @@ html[data-ui-system="manifest"] .tableDensityControl select {border:0;border-rad
 html[data-ui-system="manifest"] .tableDensityControl select:focus-visible {box-shadow:none
 }
 
-html[data-ui-system="manifest"] .blSteelInitials,html[data-ui-system="manifest"] #currentUserBtn #currentUserInitials{background:transparent!important;color:var(--ui-avatar-ink)!important;-webkit-text-fill-color:var(--ui-avatar-ink)!important;}
+html[data-ui-system="manifest"] .blSteelInitials{background:transparent!important;color:var(--ui-avatar-ink)!important;}
 
 @media(prefers-reduced-motion:reduce){html[data-ui-system="manifest"] .modalCard,html[data-ui-system="manifest"] .blBulkOverlay{animation:none!important;transition:none!important;}}
 
@@ -15672,14 +15665,14 @@ html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]::after,
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]:checked::after{content:none!important;}
 html[data-ui-system="manifest"] table tbody tr.rowDirty>td:first-child{box-shadow:inset 3px 0 0 var(--ui-warning)!important;}
-/* No outer frame: preserve the existing mark artwork and crop only its rim. */
+/* The logo image carries its frame. The user button keeps a separate hit area. */
 html[data-ui-system="manifest"] .rail .brandMark--image,
 html[data-ui-system="manifest"] #currentUserBtn{
   width:34px;height:34px;border:0!important;background:transparent!important;box-shadow:none!important;
-  border-radius:var(--ui-mark-radius)!important;
+  border-radius:var(--ui-radius)!important;
 }
-html[data-ui-system="manifest"] .rail .brandMarkImage{width:34px;height:34px;clip-path:inset(2px round var(--ui-mark-radius));}
-/* Use the very same geometry/ink for the topbar and menu initials. */
+html[data-ui-system="manifest"] .rail .brandMarkImage{width:34px;height:34px;}
+/* The sidebar and menu use the same visible dimensions for their user marks. */
 html[data-ui-system="manifest"] .userMenu .userMenuHead{grid-template-columns:34px minmax(0,1fr);}
 html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar{
   box-sizing:border-box;display:grid;place-items:center;width:34px;height:34px;
@@ -15688,10 +15681,17 @@ html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar{
 html[data-ui-system="manifest"] #currentUserBtn #currentUserInitials,
 html[data-ui-system="manifest"] .userMenu .userMenuHead .userMenuAvatar .blSteelInitials{
   display:grid;place-items:center;width:30px;height:30px;
-  border-radius:var(--ui-mark-radius)!important;
-  background:var(--ui-mark-paper)!important;color:var(--ui-avatar-ink)!important;
-  -webkit-text-fill-color:var(--ui-avatar-ink)!important;
   font-size:var(--ui-font-sm)!important;font-weight:800!important;
+}
+html[data-ui-system="manifest"] :is(#currentUserInitials,.userMenuAvatar .blSteelInitials,.suggestionAvatar){
+  box-sizing:border-box;
+  border:1px solid var(--ui-mark-edge);
+  border-radius:var(--ui-radius);
+  background:var(--ui-mark-paper)!important;
+  color:var(--ui-avatar-ink)!important;
+}
+html[data-ui-system="manifest"] :is(.logoMark--image > img,.rail .brandMarkImage){
+  filter:var(--ui-mark-filter);
 }
 /* ===== v7.0.319 · Sade ve tutarlı yüzeyler (DESIGN_SYSTEM.md §5) =====
    Vurgu dolgusu yalnız birincil eylemdedir. Seçim grupları (segment) açık
@@ -15846,6 +15846,9 @@ html[data-ui-system="manifest"] :is(input:not([type="checkbox"],[type="radio"],[
 }
 html[data-ui-system="manifest"] :is(input,select,textarea,.pricingRuleSeasonBtn):is(:disabled,[readonly]):not(td *) {border-color:var(--ui-group-divider) !important
 }
+/* Simge, metin ve düğme giriş alanında tek sınırı paylaşır. */
+html[data-ui-system="manifest"] .loginForm .inputWrap {border:1px solid var(--ui-field-border);}
+html[data-ui-system="manifest"] .loginForm .inputWrap > input {border:0 !important;background:transparent;}
 html[data-ui-system="manifest"] [data-ui-migrated] .tableRangePager>input[data-range-page] {border:1px solid var(--ui-field-border) !important
 }
 html[data-ui-system="manifest"] [data-ui-migrated] .tableRangePager>input[data-range-page]:disabled {border-color:var(--ui-group-divider) !important
@@ -16393,3 +16396,39 @@ html[data-ui-system="manifest"] .mbCalc thead th {
   font-size:var(--ui-font-xs);
 }
 html[data-ui-system="manifest"] .mbCalc tbody th {font-weight:500;text-transform:none;}
+/* Ekip renkleri (Fiyat Masası, v2026-11-29): kişi → --ui-chart-1…8. Renk tek başına
+   anlam taşımaz; ad ve baş harf her zaman yazılır. Seçici .blTeamColor sınıfına bağlıdır. */
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="1"] {--ui-team-color:var(--ui-chart-1)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="2"] {--ui-team-color:var(--ui-chart-2)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="3"] {--ui-team-color:var(--ui-chart-3)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="4"] {--ui-team-color:var(--ui-chart-4)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="5"] {--ui-team-color:var(--ui-chart-5)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="6"] {--ui-team-color:var(--ui-chart-6)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="7"] {--ui-team-color:var(--ui-chart-7)
+}
+html[data-ui-system="manifest"] .blTeamColor[data-team-color="8"] {--ui-team-color:var(--ui-chart-8)
+}
+html[data-ui-system="manifest"] .quotationOwnerChip {color:var(--ui-team-color) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .quotationOwnerMark {background:color-mix(in srgb,var(--ui-team-color) 16%,var(--ui-surface)) !important;color:var(--ui-team-color) !important;border-radius:var(--ui-radius) !important;font:800 var(--ui-font-2xs)/1 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.blTeamColor:not(.isDropped) .pdCellInput {text-decoration:underline 3px var(--ui-team-color);text-underline-offset:3px
+}
+html[data-ui-system="manifest"] .pdCellOpt[data-who]::after {color:var(--ui-team-color) !important;font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+/* Fiyat Masası kayıt durumu (v2026-11-29): kaydedilemeyen fiyat kırmızı dalgalı alt
+   çizgiyle işaretlenir ve ekip rengini geçici olarak bastırır. */
+html[data-ui-system="manifest"] .pdSyncStatus {color:var(--ui-text-muted) !important;font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="error"] {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .pdSyncStatus[data-state="warn"] {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput {color:var(--ui-danger) !important;text-decoration:underline wavy 2px var(--ui-danger) !important;text-underline-offset:3px
+}

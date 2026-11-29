@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.26",
+      "publishedAt": "2026-11-29",
+      "title": {
+        "tr": "Fiyat Masası ekip çalışması ve güvenli kayıt · Koleksiyon: Model Sınıfı kartlar, set parçaları ve kapsamlı sınıflandırma",
+        "en": "Pricing Desk team work and safe saving · Collection: Model Class cards, set pieces and scoped classification"
+      },
+      "stats": {
+        "features": 4,
+        "improvements": 10,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.26/release.json"
+    },
+    {
       "version": "8.0.25",
       "publishedAt": "2026-11-28",
       "title": {

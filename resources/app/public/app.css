@@ -575,20 +575,28 @@ select.editCell,input.editCell{width:100%;min-width:0;padding:5px 7px;cursor:poi
 }
 
 #_toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 18px;}
-.notificationHistoryCard{width:min(760px,95vw);height:min(78vh,760px);max-height:calc(100vh - 28px);}
+.verHistCard.notificationHistoryCard{width:min(920px,95vw);max-height:min(82vh,760px);}
 .notificationHistoryCard .verHistTop,.notificationHistoryCard .verHistTools{flex:0 0 auto;}
 .notificationHistoryClear{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:6px 9px;cursor:pointer;white-space:nowrap;}
 .notificationHistoryClear .ic,.notificationHistoryRemove .ic{width:13px;height:13px;}
 .notificationHistoryList{flex:1;min-height:0;overflow:auto;padding:8px 12px;}
-.notificationHistoryItem{display:grid;grid-template-columns:5px minmax(0,1fr) 30px;gap:10px;align-items:start;margin:5px 0;padding:11px 9px 11px 8px;}
-.notificationHistoryMarker{width:4px;height:100%;min-height:30px;}
+.notificationHistoryItem{display:grid;grid-template-columns:4px minmax(0,1fr) auto 28px;gap:8px;align-items:center;margin:4px 0;padding:5px 8px;}
+.notificationHistoryMarker{width:3px;height:100%;min-height:22px;}
 .notificationHistoryCopy{min-width:0;}
-.notificationHistoryMeta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;}
-.notificationHistoryMeta time{white-space:nowrap;}
-.notificationHistoryCopy p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
-.notificationHistoryTarget{margin-top:8px;max-width:100%;white-space:normal;text-align:start;overflow-wrap:anywhere;}
+.notificationHistoryItem time{white-space:nowrap;}
+.notificationHistoryCopy p,.notificationHistoryAction{margin:0;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;}
+.notificationHistoryAction{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;gap:5px;text-align:start;cursor:pointer;}
+.notificationHistoryAction small{grid-column:1;}
+.notificationHistoryAction .ic{grid-column:2;grid-row:1;width:14px;height:14px;}
+.notificationRefreshDetail{margin:12px 16px;}
 .notificationHistoryRemove{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;}
-@media(max-width:620px){.notificationHistoryCard{height:calc(100vh - 20px);}.notificationHistoryCard .verHistTools{flex-wrap:wrap;}.notificationHistoryCard .verHistTools input{flex-basis:100%;}.notificationHistoryMeta{align-items:flex-start;flex-direction:column;gap:2px;}}
+@media(max-width:620px){.verHistCard.notificationHistoryCard{max-height:calc(100vh - 20px);}.notificationHistoryCard .verHistTools{flex-wrap:wrap;}.notificationHistoryCard .verHistTools input{flex-basis:100%;}}
+@media(max-width:460px){
+  .notificationHistoryItem{grid-template-columns:4px minmax(0,1fr) 28px;column-gap:7px;row-gap:0;}
+  .notificationHistoryMarker{grid-row:1/3;}
+  .notificationHistoryItem time{grid-column:2;grid-row:2;padding-inline-start:6px;}
+  .notificationHistoryRemove{grid-column:3;grid-row:1;}
+}
 .dropzone{position:fixed;inset:0;display:none;align-items:center;justify-content:center;}
 .dropzone.show{display:flex;}
 @media (max-width:1100px){
@@ -633,9 +641,8 @@ select.editCell,input.editCell{width:100%;min-width:0;padding:5px 7px;cursor:poi
 .warningListTitle .warnClose,.warningDetailClose{width:30px;height:30px;display:grid;place-items:center;cursor:pointer;flex:none;}
 .warningList{margin:0;padding:12px 16px 16px 34px;overflow:auto;display:flex;flex-direction:column;gap:7px;}
 .warningList li{padding:8px 10px;}
-.warningList li.hasDetail{cursor:zoom-in;}
 .warningList li span{display:block;}
-.warningList li small{display:block;margin-top:3px;}
+.warningList li button{margin-top:5px;}
 .warningDetailCard{width:min(1500px,97vw);height:min(880px,92vh);max-height:92vh;padding:0;overflow:hidden;display:flex;flex-direction:column;}
 .warningDetailHead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;}
 .warningDetailHead h2{margin:0;}
@@ -1159,9 +1166,6 @@ body[data-active-tab="shipping"] #navExcelBtn{display:none!important;}
 .kolBestDelta{display:inline-block;margin-right:7px;vertical-align:middle;}
 .kolBestPrice{vertical-align:middle;}
 .quotationExportBtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
-.quotationDropBtn{min-width:58px;height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0 7px;}
-.quotationDropBtn span{opacity:.35;}
-.quotationDropBtn.isDropped span{opacity:1;}
 .quotationTable tbody tr.quotationDroppedLine td:not(:last-child){text-decoration-thickness:1.5px;}
 .quotationTable tbody tr.quotationDroppedLine .quotationModelThumb{opacity:.42;}
 #kolTable tbody tr.kolDroppedRow td:not(.chkCell){text-decoration-thickness:1.5px;}
@@ -1237,6 +1241,8 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .prepareEmailToolGroup.prepareTopicTitle{grid-column:2 / 4;}
 .prepareEmailToolLabel{white-space:nowrap;}
 .prepareEmailTools #kolMfrSearch{min-width:0;width:100%;}
+.prepareEmailToolGroup.prepareEmailFilterGroup{grid-column:1 / -1;min-height:40px;padding-top:0;}
+.prepareEmailFilter{height:32px;min-width:150px;max-width:240px;box-sizing:border-box;padding:0 8px;}
 .prepareEmailActiveTopic{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .mailTopicNav{padding:8px;overflow:auto;}
 .mailTopicListHead{position:sticky;top:-8px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -8px 8px;padding:8px;}
@@ -1740,7 +1746,6 @@ tr:hover .quotationOptions:not(.hasOptions),tr:focus-within .quotationOptions:no
 .quotationAccessAvatar{width:31px;height:31px;flex:none;display:grid;place-items:center;}
 .quotationAccessUser>span:last-child{min-width:0;display:flex;flex-direction:column;gap:2px;}
 .quotationAccessUser strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.quotationDropBtn:disabled{cursor:not-allowed;opacity:.58;}
 @media(max-width:760px){
   .quotationStatusTabs{padding:8px 10px;overflow-x:auto;}
   .quotationStatusTabs button{flex:none;}
@@ -2303,6 +2308,13 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .plmListOptions select,.plmListOptions input[type=text]{height:30px;padding:0 8px;min-width:0;}
 .plmListOptions .plmListWide{grid-column:1/-1;}
 .plmListCheck{display:flex!important;align-items:center;gap:8px;}
+.plmListDates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
+.plmListDates>label{flex:1 1 150px;min-width:140px;}
+.plmListDateGap{display:grid;justify-items:center;gap:2px;min-width:72px;padding-bottom:4px;}
+.plmListWeekStep{display:inline-flex;align-items:stretch;gap:2px;height:30px;}
+.plmListWeekStep>input{width:52px;min-width:0;height:30px;padding:0 6px;text-align:center;box-sizing:border-box;}
+.plmListWeekArrows{display:grid;grid-template-rows:1fr 1fr;gap:2px;}
+.plmListWeekArrows>.iconbtn{width:20px;height:auto;min-height:0;padding:0;}
 .plmListExtras{display:grid;gap:6px;}
 .plmListPending{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}
 .plmListPendingActions{display:flex;gap:6px;flex-wrap:wrap;}

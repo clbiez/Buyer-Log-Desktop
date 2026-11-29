@@ -63,7 +63,8 @@
 .pdOptActions{display:inline-flex;align-items:center;gap:4px}
 .pdOptRemove{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;cursor:pointer}
 .pdOptRemove .ic{width:14px;height:14px}
-.pdCellOpt{position:absolute;left:3px;top:1px;display:flex}
+.pdCellOpt{position:absolute;left:3px;right:3px;top:1px;display:flex;pointer-events:none}
+.pdCellOpt .pdOptBadge.hasOptions{pointer-events:auto}
 .pdOptBadge{display:inline-flex;align-items:center;height:13px;padding:0 4px;cursor:pointer;white-space:nowrap}
 .pdOptBadge:not(.hasOptions){opacity:0;pointer-events:none}
 .pdCell:hover .pdOptBadge,.pdCell:focus-within .pdOptBadge{opacity:1;pointer-events:auto}
@@ -123,25 +124,23 @@
 .pdBestTag{display:inline-flex;align-items:center;padding:1px 5px}
 .pdCellMain{position:relative;display:flex;align-items:center;min-height:28px}
 .pdCellInput{width:100%;height:var(--ui-control-height);padding:0 4px;text-align:right}
-.pdApprove,.pdDrop{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;cursor:pointer}
-.pdApprove .ic,.pdDrop .ic{width:14px;height:14px}
-.pdApprove:disabled,.pdDrop:disabled{opacity:.45;cursor:default}
-.pdApprove:active:not(:disabled),.pdDrop:active:not(:disabled){transform:scale(.92)}
+.pdApprove{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;cursor:pointer}
+.pdApprove .ic{width:14px;height:14px}
+.pdApprove:disabled{opacity:.45;cursor:default}
+.pdApprove:active:not(:disabled){transform:scale(.92)}
 .pdCellNote{display:none;position:absolute;bottom:100%;right:0;padding:3px;text-align:right;white-space:nowrap}
 .pdCell.isOutlier:hover .pdCellNote,.pdCell.isOutlier:focus-within .pdCellNote{display:block}
-.pdCell .pdApprove,.pdCell .pdDrop{position:absolute;right:20px;width:20px;height:24px;opacity:0;pointer-events:none}
-.pdCell .pdDrop{right:0}
+.pdCell .pdApprove{position:absolute;right:0;width:20px;height:24px;opacity:0;pointer-events:none}
 /* Onaylı hücre her zaman okunur: dolu onay düğmesi ve ONAYLI etiketi
    üzerine gelmeden de görünür (eskiden yalnız fareyle görünüyordu). */
 .pdCell .pdApprove.isOn,.pdCell .pdApprove.isOn:disabled{opacity:1;pointer-events:auto}
 .pdCell.isApproved .pdCellInput{padding-right:24px}
-.pdCell.isApproved:not(:hover):not(:focus-within) .pdApprove{right:0}
 .pdApprovedMark{position:absolute;left:4px;bottom:1px;pointer-events:none;white-space:nowrap}
-.pdCell:hover .pdApprove,.pdCell:hover .pdDrop,.pdCell:focus-within .pdApprove,.pdCell:focus-within .pdDrop{opacity:1;pointer-events:auto}
+.pdCell:hover .pdApprove,.pdCell:focus-within .pdApprove{opacity:1;pointer-events:auto}
 /* Genel `button:disabled{opacity:.5}` (0,2,1) gizli durumu ezmesin: devre dışı eylem yalnız hücre üzerindeyken soluk görünür. */
-.pdCell .pdApprove:disabled,.pdCell .pdDrop:disabled{opacity:0}
-.pdCell:hover .pdApprove:disabled,.pdCell:hover .pdDrop:disabled,.pdCell:focus-within .pdApprove:disabled,.pdCell:focus-within .pdDrop:disabled{opacity:.45}
-.pdCell:hover .pdCellInput,.pdCell:focus-within .pdCellInput{padding-right:42px}
+.pdCell .pdApprove:disabled{opacity:0}
+.pdCell:hover .pdApprove:disabled,.pdCell:focus-within .pdApprove:disabled{opacity:.45}
+.pdCell:hover .pdCellInput,.pdCell:focus-within .pdCellInput{padding-right:24px}
 @media (hover:none){.pdCell:focus-within .pdCellTop{display:flex}}
 .pdOther button{display:block;width:100%;cursor:pointer;text-align:right}
 .pdOther small{display:block;max-width:80px;overflow:hidden;text-overflow:ellipsis}
@@ -338,3 +337,12 @@ td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2p
 .pdColumnsPanel{display:flex;flex-direction:column;gap:8px;margin:8px 10px;padding:12px}
 .pdColumnsPanel[hidden]{display:none}
 .pdColumnsList{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));max-height:240px;overflow:auto;gap:2px 12px}
+/* Fiyatı giren kişi (yalnız yerleşim; renk ui-components.css'te): fiyat rakamının
+   altı kişinin ekip renginde çizilir; baş harf yalnız üzerine gelince / odakta
+   seçenek şeridinin sağ ucunda açılır (data-who sözde öğesi; ayrı düğüm yok), ad ve
+   saat hücre başlığındadır (title). L2: hücre başına görünür kutu ~40 ms, gizli
+   düğüm de ~20 ms ekliyordu (120×20 matris). */
+.pdCell:hover .pdCellOpt[data-who]::after,.pdCell:focus-within .pdCellOpt[data-who]::after{content:attr(data-who);margin-left:auto;padding:0 2px}
+/* Kayıt/senkron durumu (yalnız yerleşim; renk ui-components.css'te). */
+.pdSyncStatus{display:inline-flex;align-items:center;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdSyncStatus:empty{display:none}

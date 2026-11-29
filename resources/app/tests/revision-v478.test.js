@@ -62,10 +62,12 @@ test('v4.78 invalid IAS quantities retain source rows for warning details', () =
   assert.equal(meta.warningDetailRows.blankIasOrderQty[0].sourceRow, 2);
 });
 
-test('v4.78 warning list opens related rows on double-click', () => {
+test('warning list opens related rows from a keyboard-accessible button', () => {
   assert.match(INDEX, /let appWarningDetails = new Map\(\)/);
-  assert.match(INDEX, /ov\.addEventListener\('dblclick'/);
-  assert.match(INDEX, /showWarningDetailTable\(detail\)/);
+  const start = INDEX.indexOf('function showWarnDetails()');
+  const warningList = INDEX.slice(start, INDEX.indexOf('function updSourceHint', start));
+  assert.match(warningList, /<button type="button" class="tbtn" data-warning-index=/);
+  assert.match(warningList, /ov\.addEventListener\('click'[\s\S]*?closest\('\[data-warning-index\]'\)[\s\S]*?showWarningDetailTable\(detail\)/);
   assert.match(INDEX, /class="warningDetailTable"/);
   assert.match(CSS, /\.warningDetailTableWrap\{[^}]*overflow:auto/s);
   assert.match(SERVER, /warningDetails:/);

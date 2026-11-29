@@ -19,13 +19,9 @@
 <main class="loginShell" aria-labelledby="loginTitle">
   <section class="brandPane" aria-label="Buyer Log">
     <div class="brandContent">
-      <div class="logoMark logoMark--image" aria-hidden="true"><img src="/icons/icon-mark.png" alt="" width="64" height="64" decoding="async"></div>
+      <div class="logoMark logoMark--image" aria-hidden="true"><img src="/icons/icon-mark.png" alt="" width="88" height="88" decoding="async"></div>
       <h2 class="brandTitle">Buyer Log</h2>
       <p class="brandText" id="brandText">Sipariş, fiyat, onay ve koleksiyon süreçleri için tek çalışma alanı.</p>
-    </div>
-    <div class="brandFoot" id="brandFoot">
-      <span class="statusDot" aria-hidden="true"></span>
-      <span>Güvenli kullanıcı oturumu · Yetki bazlı görünüm</span>
     </div>
   </section>
 
@@ -34,7 +30,6 @@
       <div class="formTop">
         <div class="formHeading">
           <h1 id="loginTitle">Hesabınıza giriş yapın</h1>
-          <p id="subtitle">Buyer Log çalışma alanınıza devam etmek için kullanıcı hesabınızı seçin.</p>
         </div>
         <button class="languageToggle" id="lang" type="button" aria-label="Switch language">
           <span id="langPrimary" class="languageCurrent">TR</span><span class="languageSep">/</span><span id="langSecondary">EN</span>
@@ -58,7 +53,6 @@
             <input id="username" name="username" type="text" autocomplete="username" spellcheck="false" placeholder="Kullanıcı adınızı yazın" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="suggestions" aria-expanded="false">
             <button type="button" class="clearSelection" id="clearSelection" aria-label="Seçimi temizle" title="Seçimi temizle" hidden>×</button>
           </div>
-          <p class="fieldHelp" id="usernameHelp">Yazmaya başladığınızda eşleşen aktif hesaplar gösterilir.</p>
           <div class="suggestions" id="suggestions" role="listbox" aria-label="Kullanıcı önerileri" hidden></div>
         </div>
 
@@ -110,6 +104,10 @@
       </div>
     </div>
   </section>
+  <button class="themeToggle" id="loginThemeBtn" type="button" aria-label="Karanlık tema" data-i18n-aria-label-tr="Karanlık tema" data-i18n-aria-label-en="Dark theme" aria-pressed="false">
+    <svg class="themeMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.7 14a8.9 8.9 0 0 1-10.8-10.7A9 9 0 1 0 20.7 14Z"/></svg>
+    <svg class="themeSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+  </button>
 </main>
 
 <script>
@@ -141,6 +139,7 @@
   let updateUnsubscribe = null;
   let lastUpdateStatus = null;
   let updateRestartBusy = false;
+  let loginTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 
   const $ = id => document.getElementById(id);
   const tr = (trText, enText) => lang === 'en' ? enText : trText;
@@ -226,12 +225,9 @@
     // Sunucudan gelen Shared Sync / giriş mesajları da seçili dile tamamlanır.
     try { window.BLI18n && window.BLI18n.setLanguage(lang); } catch (_) {}
     $('loginTitle').textContent = tr('Hesabınıza giriş yapın', 'Sign in to your account');
-    $('subtitle').textContent = tr('Buyer Log çalışma alanınıza devam etmek için kullanıcı hesabınızı seçin.', 'Select your user account to continue to your Buyer Log workspace.');
     $('brandText').textContent = tr('Sipariş, fiyat, onay ve koleksiyon süreçleri için tek çalışma alanı.', 'One workspace for order, pricing, approval and collection workflows.');
-    $('brandFoot').lastElementChild.textContent = tr('Güvenli kullanıcı oturumu · Yetki bazlı görünüm', 'Secure user session · Permission-based view');
     $('usernameLabel').textContent = tr('Kullanıcı adı', 'Username');
     $('username').placeholder = tr('Kullanıcı adınızı yazın', 'Enter your username');
-    $('usernameHelp').textContent = tr('Yazmaya başladığınızda eşleşen aktif hesaplar gösterilir.', 'Matching active accounts appear as you type.');
     $('passwordLabel').textContent = selected && selected.needsPasswordSetup ? tr('Yeni şifre', 'New password') : tr('Şifre', 'Password');
     $('password').placeholder = selected && selected.needsPasswordSetup ? tr('Yeni şifrenizi oluşturun', 'Create your new password') : tr('Şifrenizi girin', 'Enter your password');
     $('setupBox').textContent = tr('Bu Moderatör hesabı ilk kez kullanılıyor. En az 6 karakterli bir şifre oluşturun.', 'This Moderator account is being used for the first time. Create a password of at least 6 characters.');
@@ -245,12 +241,21 @@
     $('langPrimary').textContent = lang === 'tr' ? 'TR' : 'EN';
     $('langSecondary').textContent = lang === 'tr' ? 'EN' : 'TR';
     $('lang').setAttribute('aria-label', lang === 'tr' ? 'Switch to English' : 'Türkçeye geç');
+    renderThemeToggle();
     $('clearSelection').setAttribute('aria-label', tr('Seçimi temizle', 'Clear selection'));
     $('clearSelection').title = tr('Seçimi temizle', 'Clear selection');
     if (lastUpdateStatus) renderStartupUpdate(lastUpdateStatus);
     updatePasswordToggle();
     renderSuggestions();
     renderHubStatus();
+  }
+
+  function renderThemeToggle() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const button = $('loginThemeBtn');
+    button.setAttribute('aria-label', tr('Karanlık tema', 'Dark theme'));
+    button.setAttribute('aria-pressed', String(dark));
+    button.title = dark ? tr('Aydınlık temaya geç', 'Switch to light theme') : tr('Karanlık temaya geç', 'Switch to dark theme');
   }
 
   function updatePasswordToggle() {
@@ -697,6 +702,17 @@
     translate();
     if (loginFailureData) setError(loginErrorMessage(loginFailureData), loginFailureData);
     if (lastUpdateStatus) renderStartupUpdate(lastUpdateStatus);
+  });
+  $('loginThemeBtn').addEventListener('click', (event) => {
+    loginTheme = loginTheme === 'dark' ? 'light' : 'dark';
+    const theme = loginTheme;
+    const apply = () => {
+      if (theme !== loginTheme) return;
+      document.documentElement.dataset.theme = theme;
+      window.BLUIAppearance?.remember();
+      renderThemeToggle();
+    };
+    if (!window.BLMotionPlus?.theme(apply, event.currentTarget)) apply();
   });
 
   async function runUserBootstrap() {
