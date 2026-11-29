@@ -36,7 +36,7 @@ const { start } = require('./lib/client-performance-app');
       exFactory: document.querySelector('#_kolPlmListExFactory').value,
       retail: document.querySelector('#_kolPlmListRetail').value,
       mb: document.querySelector('#_kolPlmListMbDate').value,
-      weeks: document.querySelector('[data-plmlist-weeks]').textContent,
+      weeks: document.querySelector('[data-plmlist-weeks]').value,
       exr: document.querySelector('[data-plmlist-exr] strong').textContent,
       run: document.querySelector('[data-plmlist="run"]').disabled,
       warning: document.querySelector('[data-plmlist-date-warning]').hidden ? '' : document.querySelector('[data-plmlist-date-warning]').textContent,
@@ -50,9 +50,16 @@ const { start } = require('./lib/client-performance-app');
     d = await dates();
     assert.deepEqual([d.weeks, d.retail, d.mb, d.exr], ['-4W', '2027-01-18', '2027-02-15', '17 gün']);
     // Klavye: ▼ ile -3W, sonra ▲ ile -4W.
-    await page.focus('.plmListWeekStep'); await page.keyboard.press('ArrowDown');
+    await page.focus('[data-plmlist-weeks]'); await page.keyboard.press('ArrowDown');
     assert.equal((await dates()).retail, '2027-01-25');
     await page.keyboard.press('ArrowUp');
+    // Elle yazım: "6" → -6W, geçersiz "-99W" son değere döner; sonra -4W'ye dönülür.
+    await page.fill('[data-plmlist-weeks]', '6'); await page.locator('[data-plmlist-weeks]').blur();
+    assert.deepEqual([(await dates()).weeks, (await dates()).retail], ['-6W', '2027-01-04']);
+    await page.fill('[data-plmlist-weeks]', '-99W'); await page.locator('[data-plmlist-weeks]').blur();
+    assert.equal((await dates()).weeks, '-6W');
+    await page.fill('[data-plmlist-weeks]', '-4W'); await page.locator('[data-plmlist-weeks]').blur();
+    assert.equal((await dates()).retail, '2027-01-18');
     // Retail elle girilirse MB = Retail + X hafta.
     await typeDate('_kolPlmListRetail', '11.01.27');
     d = await dates();
@@ -71,7 +78,7 @@ const { start } = require('./lib/client-performance-app');
     const expected = await page.evaluate(() => kolScheduleFromInStoreDate('2027-02-15'));
     const labels = await page.evaluate(() => [...document.querySelectorAll('.plmListDates label>span:first-child, .plmListDateGap small')].map(el => el.textContent.trim()));
     assert.deepEqual(labels, ['Sevk Tarihi', 'Sevk→Retail', 'Retail Tarihi', 'MB Tarihi'], 'Koleksiyon başlıklarıyla aynı adlar; sözlük yeniden yazmaz');
-    const arrows = await page.evaluate(() => { const wrap = document.querySelector('.plmListWeekStep').getBoundingClientRect(); return [...document.querySelectorAll('[data-plmlist-weeks-step]')].every(b => { const r = b.getBoundingClientRect(); return r.top >= wrap.top - 0.5 && r.bottom <= wrap.bottom + 0.5; }); });
+    const arrows = await page.evaluate(() => { const wrap = document.querySelector('[data-plmlist-weeks]').getBoundingClientRect(); return [...document.querySelectorAll('[data-plmlist-weeks-step]')].every(b => { const r = b.getBoundingClientRect(); return r.top >= wrap.top - 0.5 && r.bottom <= wrap.bottom + 0.5; }); });
     assert.ok(arrows, '▲▼ okları kutunun içinde');
     await page.evaluate(() => document.querySelectorAll('[data-ui-feedback]').forEach(el => el.remove()));
     await page.mouse.move(5, 5); await page.waitForTimeout(300);

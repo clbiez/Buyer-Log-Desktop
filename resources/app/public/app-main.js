@@ -38803,7 +38803,7 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
             <label><span data-no-i18n>${escapeHtml(en?'Ex-Factory':'Sevk Tarihi')}</span><input type="date" id="_kolPlmListExFactory" data-plmlist-date="exFactory"></label>
             <span class="plmListDateGap" data-plmlist-exr data-no-i18n title="${escapeHtml(en?'Days from Ex-Factory to Retail Date':'Sevk Tarihi ile Retail Tarihi arasındaki gün')}"><small>${escapeHtml(en?'Ex→Retail':'Sevk→Retail')}</small><strong>—</strong></span>
             <label><span data-no-i18n>${escapeHtml(en?'Retail Date':'Retail Tarihi')}</span><input type="date" id="_kolPlmListRetail" data-plmlist-date="retail"></label>
-            <span class="plmListWeekStep" role="spinbutton" tabindex="0" aria-valuemin="0" aria-valuemax="${KOL_PLM_LIST_RETAIL_WEEKS_MAX}" aria-valuenow="${options.retailWeeks}" aria-label="${escapeHtml(en?'Weeks from Retail Date to MB Date':'Retail Tarihi ile MB Tarihi arasındaki hafta')}" title="${escapeHtml(en?'Retail Date = MB Date minus this many weeks':'Retail Tarihi = MB Tarihi eksi bu kadar hafta')}" data-no-i18n><strong data-plmlist-weeks>-${options.retailWeeks}W</strong><span class="plmListWeekArrows"><button type="button" tabindex="-1" data-plmlist-weeks-step="1" aria-label="${escapeHtml(en?'One more week':'Bir hafta artır')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 5 4 0 8 5Z" fill="currentColor"/></svg></button><button type="button" tabindex="-1" data-plmlist-weeks-step="-1" aria-label="${escapeHtml(en?'One week less':'Bir hafta azalt')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 0 4 5 8 0Z" fill="currentColor"/></svg></button></span></span>
+            <span class="plmListWeekStep" data-no-i18n title="${escapeHtml(en?'Retail Date = MB Date minus this many weeks':'Retail Tarihi = MB Tarihi eksi bu kadar hafta')}"><input type="text" role="spinbutton" inputmode="numeric" autocomplete="off" maxlength="4" data-plmlist-weeks aria-valuemin="0" aria-valuemax="${KOL_PLM_LIST_RETAIL_WEEKS_MAX}" aria-valuenow="${options.retailWeeks}" aria-label="${escapeHtml(en?'Weeks from Retail Date to MB Date':'Retail Tarihi ile MB Tarihi arasındaki hafta')}" value="-${options.retailWeeks}W"><span class="plmListWeekArrows"><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="1" aria-label="${escapeHtml(en?'One more week':'Bir hafta artır')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 5 4 0 8 5Z" fill="currentColor"/></svg></button><button type="button" class="iconbtn" tabindex="-1" data-plmlist-weeks-step="-1" aria-label="${escapeHtml(en?'One week less':'Bir hafta azalt')}"><svg viewBox="0 0 8 5" width="8" height="5" aria-hidden="true"><path d="M0 0 4 5 8 0Z" fill="currentColor"/></svg></button></span></span>
             <label><span data-no-i18n>${escapeHtml(en?'MB Date':'MB Tarihi')}</span><input type="date" id="_kolPlmListMbDate" data-plmlist-date="mb"></label>
           </div>
           <div class="plmListWide plmExistingWarning" data-plmlist-date-warning hidden></div>
@@ -38822,7 +38822,7 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     const dateValue=key=>toISODate(dateNative(key)?.value)||'';
     const setDate=(key,iso)=>{const native=dateNative(key);if(!native)return;native.value=iso||'';syncEnhancedDateDisplay(native);};
     const dateWarningHost=modal.querySelector('[data-plmlist-date-warning]'),exrHost=modal.querySelector('[data-plmlist-exr] strong');
-    const weekStep=modal.querySelector('.plmListWeekStep'),weeksLabel=modal.querySelector('[data-plmlist-weeks]');
+    const weekStep=modal.querySelector('.plmListWeekStep'),weeksInput=modal.querySelector('[data-plmlist-weeks]');
     const renderDates=()=>{
       // Geçersiz yazımda tarih bileşeni olay yaymaz ve eski değeri tutar; görünen
       // metin esas alınır ki eski tarih sessizce yazılmasın.
@@ -38831,7 +38831,7 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
       const days=kolPlmListDaysBetween(dateValue('exFactory'),dateValue('retail'));
       exrHost.textContent=days==null?'—':(en?`${days} days`:`${days} gün`);
       exrHost.parentElement.classList.toggle('isNegative',days!=null&&days<0);
-      weeksLabel.textContent=`-${retailWeeks}W`;weekStep.setAttribute('aria-valuenow',String(retailWeeks));
+      if(document.activeElement!==weeksInput)weeksInput.value=`-${retailWeeks}W`;weeksInput.setAttribute('aria-valuenow',String(retailWeeks));
       const warnings=[];
       if(dateInvalid)warnings.push(en?'Enter valid dates (DD.MM.YY).':'Geçerli tarih girin (GG.AA.YY).');
       if(days!=null&&days<0)warnings.push(en?'Retail Date is before Ex-Factory.':'Retail Tarihi, Sevk Tarihi’nden önce.');
@@ -38846,20 +38846,28 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
       else if(key==='retail'&&!norm(dateNative('retail')?._dateDisplayInput?.value))setDate('mb','');
       renderDates();refresh();
     };
-    const stepWeeks=delta=>{
-      const next=Math.max(0,Math.min(KOL_PLM_LIST_RETAIL_WEEKS_MAX,retailWeeks+delta));if(next===retailWeeks)return;
+    const setWeeks=next=>{
+      next=Math.max(0,Math.min(KOL_PLM_LIST_RETAIL_WEEKS_MAX,next));if(next===retailWeeks)return;
       retailWeeks=next;
       if(dateValue('mb'))setDate('retail',kolPlmListRetailFromMb(dateValue('mb'),retailWeeks));
       renderDates();refresh();
     };
+    const stepWeeks=delta=>{setWeeks(retailWeeks+delta);weeksInput.value=`-${retailWeeks}W`;};
     // Tarih bileşeni geçersiz yazımda olay yaymaz: odak çıkışı ve Enter sonrası yeniden denetlenir.
     const recheckDates=event=>{if(event.target.closest?.('.plmListDates'))setTimeout(()=>{if(!settled){renderDates();refresh();}},0);};
     modal.addEventListener('focusout',recheckDates);
     modal.addEventListener('keydown',event=>{if(event.key==='Enter')recheckDates(event);},true);
     weekStep.addEventListener('click',event=>{const button=event.target.closest('[data-plmlist-weeks-step]');if(button)stepWeeks(Number(button.dataset.plmlistWeeksStep));});
-    weekStep.addEventListener('keydown',event=>{
-      const delta={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[event.key];
+    weeksInput.addEventListener('keydown',event=>{
+      const delta={ArrowUp:1,ArrowDown:-1}[event.key];
       if(delta){event.preventDefault();stepWeeks(delta);}
+    });
+    // Elle yazım: "-4W", "4", "-4" kabul edilir; geçersiz yazım son değere döner.
+    weeksInput.addEventListener('change',()=>{
+      const m=/^\s*-?\s*(\d{1,2})\s*[wW]?\s*$/.exec(weeksInput.value);
+      const n=m?Number(m[1]):NaN;
+      if(Number.isInteger(n)&&n<=KOL_PLM_LIST_RETAIL_WEEKS_MAX)setWeeks(n);
+      weeksInput.value=`-${retailWeeks}W`;
     });
     textArea.value=api.uniqueIds(initialIds).join('\n');
     const chosenExtras=()=>fileState?fileState.layout.extras.filter(extra=>modal.querySelector(`[data-plmlist-extra="${extra.index}"]`)?.checked):[];
