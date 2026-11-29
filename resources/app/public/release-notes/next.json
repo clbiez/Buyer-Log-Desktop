@@ -1,14 +1,32 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama",
+    "en": "License contract search in the FOB calculator"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz.",
+    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "fob-calculator-contract-search",
+      "type": "feature",
+      "module": {
+        "tr": "Lisans Kartları ve Araçlar",
+        "en": "Licence Cards and Tools"
+      },
+      "title": {
+        "tr": "FOB hesaplayıcısında lisans sözleşmesi arama",
+        "en": "License contract search in the FOB calculator"
+      },
+      "body": {
+        "tr": "Sözleşme listesini açıp lisans adı, lisansör, kategori, sezon, tarih veya royalty oranına göre arayın. Sonuçlardan fareyle veya klavyeyle sözleşme seçin.",
+        "en": "Open the contract list and search by license name, licensor, category, season, date, or royalty rate. Select a contract from the results with the mouse or keyboard."
+      },
+      "visual": { "kind": "none" }
+    }
+  ]
 }

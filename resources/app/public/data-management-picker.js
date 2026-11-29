@@ -26,9 +26,9 @@
   let currentAnchor = null;
 
   function close() {
-    document.getElementById(ID)?.remove();
     currentAnchor = null;
     if (cleanup) { cleanup(); cleanup = null; }
+    document.getElementById(ID)?.remove();
   }
 
   /**
@@ -45,6 +45,8 @@
    *   keepOrder     true ise gruplu liste çağıranın sırasıyla çizilir (sıralanmaz)
    *   matchWidth    true ise liste en az anchor genişliğinde açılır
    *   returnFocus   true ise seçim/Escape sonrası odak anchor'a döner
+   *   normalizeSearch arama metni ve sorgu için normalleştirici
+   *   dismissOnBlur true ise odak seçiciyi terk ettiğinde liste kapanır
    * Öğe `group: ['Tablo', 'Klasör']` taşıyorsa liste hiyerarşik başlıklarla çizilir.
    */
   function open(anchor, items, onPick, options = {}) {
@@ -60,8 +62,9 @@
     const picker = document.createElement('div');
     picker.id = ID;
     picker.className = 'dmfPicker';
+    const searchLabel = esc(options.placeholder || T('Ara…', 'Search…'));
     picker.innerHTML = `
-      ${search ? `<input type="text" class="dmfPickerSearch" placeholder="${esc(options.placeholder || T('Ara…', 'Search…'))}" autocomplete="off">` : ''}
+      ${search ? `<input type="text" class="dmfPickerSearch" placeholder="${searchLabel}" aria-label="${searchLabel}" autocomplete="off">` : ''}
       <div class="dmfPickerList"></div>`;
     document.body.appendChild(picker);
 
@@ -133,10 +136,11 @@
 
     const field = picker.querySelector('.dmfPickerSearch');
     if (field) {
+      const normalizeSearch = options.normalizeSearch || (text => text.toLocaleLowerCase('tr'));
       field.addEventListener('input', () => {
-        const needle = field.value.trim().toLocaleLowerCase('tr');
+        const needle = normalizeSearch(field.value.trim());
         /* Gruplu listede tablo/klasör adıyla, her listede ikinci satırla (ör. MAG'ın MMYG adı) da aranır. */
-        draw(needle ? list.filter(entry => `${grouped ? pathOf(entry).join(' ') + ' ' : ''}${entry.hint || ''} ${entry.label}`.toLocaleLowerCase('tr').includes(needle)) : list);
+        draw(needle ? list.filter(entry => entry.searchable !== false && normalizeSearch(`${grouped ? pathOf(entry).join(' ') + ' ' : ''}${entry.hint || ''} ${entry.label}`).includes(needle)) : list);
       });
       /* Klavye: ↓ listeye iner; Enter (serbest değer yoksa) ilk eşleşmeyi seçer. */
       field.addEventListener('keydown', event => {
@@ -167,6 +171,11 @@
         });
       }
       requestAnimationFrame(() => field.focus());
+    }
+    if (options.dismissOnBlur) {
+      picker.addEventListener('focusout', event => {
+        if (currentAnchor === anchor && !picker.contains(event.relatedTarget)) close();
+      });
     }
 
     picker.addEventListener('click', event => {
@@ -217,23 +226,27 @@
     };
   }
 
-  /* ---------- Uzun açılır listelere arama (widget'lar) ----------
-     ui-primitives.js'teki küçük eager yakalayıcı, widget ayar pencerelerindeki
-     ve Genel Bakış widget'larındaki uzun yerel <select>'e tıklanınca bu dosyayı
-     ilk kullanımda yükler ve openForSelect'i çağırır. <select> DOM'da kalır:
+  /* ui-primitives.js'teki yakalayıcı bu dosyayı ilk kullanımda yükler ve
+     openForSelect'i çağırır. <select> DOM'da kalır:
      seçilen değer ona yazılır ve `input`/`change` olayı tetiklenir; modüllerin
      kaydetme/okuma kodu değişmez. */
   function openForSelect(select) {
+    const placeholder = select.getAttribute('data-bl-searchable-select');
+    const explicit = placeholder !== null;
     const entries = [...select.options].filter(option => !option.disabled).map(option => {
       const group = option.parentElement && option.parentElement.tagName === 'OPTGROUP' ? option.parentElement.label : '';
-      return { value: option.value, label: option.textContent.trim() || option.value, ...(group ? { group: [group] } : {}) };
+      return { value: option.value, label: option.textContent.trim() || option.value, searchable: !explicit || option.value !== '', ...(group ? { group: [group] } : {}) };
     });
     open(select, entries, value => {
       if (!select.isConnected || select.value === value) return;
       select.value = value;
       select.dispatchEvent(new Event('input', { bubbles: true }));
       select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, { selectedValues: [select.value], keepOrder: true, matchWidth: true, returnFocus: true, limit: 1000 });
+    }, {
+      selectedValues: [select.value], keepOrder: true, matchWidth: true, returnFocus: true, limit: 1000,
+      placeholder, dismissOnBlur: explicit, normalizeSearch: explicit && typeof turknorm === 'function' ? turknorm : undefined,
+    });
+    if (explicit) window.BLMotionPlus?.play('overlay', document.getElementById(ID));
   }
   const isOpenFor = anchor => Boolean(anchor) && currentAnchor === anchor && Boolean(document.getElementById(ID));
 
