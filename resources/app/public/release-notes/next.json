@@ -78,6 +78,23 @@
         "en": "In the FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT and Ex→Retail filters, selecting a value no longer closes the panel; finish with Apply, Add to Current or Remove Filter. The Revision choice in date columns is also applied with Apply. A filter opened while rows are loading now opens with its values once loading finishes."
       },
       "visual": { "kind": "none" }
+    },
+    {
+      "id": "pricing-desk-matrix-header-and-filters",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat Masası matrisinde sütun filtreleri ve sabit başlık",
+        "en": "Column filters and a fixed header in the Pricing Desk matrix"
+      },
+      "body": {
+        "tr": "Tabloyu kaydırırken model ve teklif metinleri artık sütun başlıklarının üzerine çıkmıyor. Model başlığındaki ▾ ile Model, Klasman, Ürün Ana Tanım ve Kumaş; Adet / MB Ay başlığındaki ▾ ile adet ve MB ayı; eklenen Koleksiyon sütunlarını da kendi başlığından filtreleyebilirsiniz. Etkin filtre sayısı ve görünen model sayısı üst çubukta görünür, tek tıkla temizlenir.",
+        "en": "Model and quotation text no longer runs over the column headers while you scroll the table. Use ▾ in the Model header to filter by Model, Classification, Product Main Definition and Fabric, and ▾ in the Quantity / MB Month header to filter by quantity and MB month. Added Collection columns can be filtered from their own header. The bar shows the active filter count and the number of visible models, and clears them in one click."
+      },
+      "visual": { "kind": "none" }
     }
   ]
 }

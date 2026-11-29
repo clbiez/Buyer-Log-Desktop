@@ -451,6 +451,49 @@
      Onaylanan satır sonraki çizimde listeden çıkar, odak aynı sütunda sıradaki
      modele geçer. Tercih kullanıcıda saklanır; düğme sayıyı ve durumu gösterir. */
   function filterUnapproved(models){return matrixLayout.unapprovedOnly?models.filter(model=>!E.rowStats(model.lines).approved):models;}
+  /* Sütun değer filtreleri (Excel benzeri): Model başlığındaki ▾ Model / Klasman /
+     Ürün Ana Tanım / Kumaş, Adet / MB Ay başlığındaki ▾ o alanları, ek Koleksiyon
+     sütunları kendi alanını filtreler. Filtre model düzeyindedir (modelin ilk
+     satırı), talep başına ve yalnız oturum boyunca tutulur: değer listeleri her
+     talepte farklıdır ve kalıcı gizli filtre unutulup eksik veri sanılmasın.
+     Gizli/kapalı sütunun filtresi uygulanmaz (sıralamadaki kuralla aynı). */
+  const matrixFilters=new Map();
+  function matrixFilterDims(context){return ['model','classification','productMainDefinition','fabric',...context.summary.map(key=>'field:'+key),...context.extra.map(key=>'field:'+key)];}
+  function matrixFilterLabel(dim){
+    if(dim==='model')return L('Model','Model');
+    if(dim==='classification')return L('Klasman','Classification');
+    if(dim==='productMainDefinition')return L('Ürün Ana Tanım','Product Main Definition');
+    if(dim==='fabric')return L('Kumaş','Fabric');
+    return clean(Q()?.columnLabel?.(dim.slice(6)))||dim.slice(6);
+  }
+  function matrixFilterValue(req,model,dim){
+    const info=lineInfo(req,model.first);
+    if(dim==='model')return info.model==='—'?'':clean(info.model);
+    if(dim==='classification')return info.classification==='—'?'':clean(info.classification);
+    if(dim==='productMainDefinition'||dim==='fabric')return clean(info[dim]);
+    return dim.startsWith('field:')?clean(Q().fieldValue(req,model.first,dim.slice(6))):'';
+  }
+  function matrixFilterEntries(req,validDims){const bucket=req&&matrixFilters.get(req.id);return bucket?[...bucket].filter(([dim])=>validDims.has(dim)):[];}
+  function matrixFilterCount(req,validDims){return matrixFilterEntries(req,validDims).length;}
+  function filterMatrixModels(req,models,validDims,exceptDim=''){
+    const active=matrixFilterEntries(req,validDims).filter(([dim])=>dim!==exceptDim);
+    return active.length?models.filter(model=>active.every(([dim,values])=>values.has(matrixFilterValue(req,model,dim)))):models;
+  }
+  const compareFilterValues=(a,b)=>window.BLBusinessRules?.compareChronologicalValues?window.BLBusinessRules.compareChronologicalValues(a,b):String(a).localeCompare(String(b),'tr',{numeric:true,sensitivity:'base'});
+  function matrixFilterValues(req,models,dim,validDims){
+    // Alan sütunları (MB Ay, Adet…) sıralamadaki sayısal anahtarla dizilir: "JULY 27" < "AUGUST 27".
+    const keyed=new Map();
+    filterMatrixModels(req,models,validDims,dim).forEach(model=>{const value=matrixFilterValue(req,model,dim);if(!keyed.has(value))keyed.set(value,dim.startsWith('field:')?sortValue(req,model,dim):null);});
+    const num=value=>typeof value==='number'&&Number.isFinite(value);
+    return [...keyed.keys()].sort((a,b)=>{const ka=keyed.get(a),kb=keyed.get(b);return (num(ka)&&num(kb)?ka-kb:0)||compareFilterValues(a,b);});
+  }
+  function setMatrixFilter(req,dim,values){
+    if(!req)return;const bucket=matrixFilters.get(req.id)||new Map();
+    if(values)bucket.set(dim,new Set(values));else bucket.delete(dim);
+    if(bucket.size)matrixFilters.set(req.id,bucket);else matrixFilters.delete(req.id);
+  }
+  function clearMatrixFilters(req){if(req)matrixFilters.delete(req.id);}
+  const filterButton=(dims,label,active)=>`<button type="button" class="thFilterBtn pdFilterBtn${active?' filterActive':''}" data-pd-filter="${esc(dims.join('|'))}" title="${esc(L(`${label} filtrele`,`Filter ${label}`))}" aria-label="${esc(L(`${label} filtrele`,`Filter ${label}`))}" aria-haspopup="dialog">▾</button>`;
   const fixedShown=key=>!matrixLayout.hidden.includes(key);
   const supplierHidden=(req,name)=>Boolean(req&&(matrixLayout.hiddenSuppliers[req.id]||[]).some(item=>E.keyOf(item)===E.keyOf(name)));
   function setColumnHidden(req,key,hidden){
@@ -629,8 +672,8 @@
     // Rebind values while keeping the model order currently shown to the user.
     const fresh=E.requestMatrix(view.req),order=new Map(view.matrix.models.map((model,index)=>[model.modelKey,index]));
     fresh.models.sort((a,b)=>(order.get(a.modelKey)??Infinity)-(order.get(b.modelKey)??Infinity));
-    // "Yalnız onaysız" açıkken görünmeyen modeller yapıştırma/gezinme aralığına geri girmez.
-    if(matrixLayout.unapprovedOnly)fresh.models=fresh.models.filter(model=>order.has(model.modelKey));
+    // "Yalnız onaysız" ya da sütun filtresi açıkken görünmeyen modeller yapıştırma/gezinme aralığına geri girmez.
+    if(matrixLayout.unapprovedOnly||matrixFilters.has(view.req.id))fresh.models=fresh.models.filter(model=>order.has(model.modelKey));
     view.matrix={...fresh,manufacturers:view.matrix.manufacturers};view.items=view.req.items;infoCache=new WeakMap();
     const indices=new Map(fresh.models.map((model,index)=>[model.modelKey,index]));
     view.scroll?.querySelector('table')?.setAttribute('aria-rowcount',String(fresh.models.length+1));
@@ -752,15 +795,18 @@
     const columnCount=matrix.manufacturers.length+(layout.other.length?1:0)+(canEdit?1:0);
     const virtual=matrix.models.length>100,initialEnd=virtual?40:matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
     const allModels=matrix.models;
-    matrix.models=filterUnapproved(sortModels(req,allModels,sortKeysFor(context,layout)));
+    const filterDims=new Set(matrixFilterDims(context)),activeFilters=matrixFilterEntries(req,filterDims),filteredDim=dims=>dims.some(dim=>activeFilters.some(([key])=>key===dim));
+    matrix.models=filterUnapproved(filterMatrixModels(req,sortModels(req,allModels,sortKeysFor(context,layout)),filterDims));
     if(req.source==='collection'&&matrix.models.length)ensureReferences();
     const approvedModels=allModels.filter(model=>E.rowStats(model.lines).approved).length,openModels=allModels.length-approvedModels;
     const hintsText=[['Enter',L('alt satır','next row')],['Tab',L('sonraki üretici','next manufacturer')],['A',L('onayla','approve')],['O',L('alternatif fiyat','alternative price')],['Ctrl+V',L('Excel’den blok yapıştır','paste a block from Excel')],['Ctrl+Z',L('geri al','undo')],['Esc',L('vazgeç','cancel')]].map(([key,text])=>`${key}: ${text}`).join('\n');
-    const contextHeads=context.extra.map(key=>`<th scope="col"${ariaSort(['field:'+key])}>${sortLabel('field:'+key,api.columnLabel(key))}${resizeHandle('ctx:'+key)}</th>`).join('');
+    const contextHeads=context.extra.map(key=>`<th scope="col"${filteredDim(['field:'+key])?' class="columnFilterActive"':''}${ariaSort(['field:'+key])}>${sortLabel('field:'+key,api.columnLabel(key))}${filterButton(['field:'+key],api.columnLabel(key),filteredDim(['field:'+key]))}${resizeHandle('ctx:'+key)}</th>`).join('');
+    const modelDims=['model','classification','productMainDefinition','fabric'],summaryDims=context.summary.map(key=>'field:'+key);
     host.innerHTML=`<div class="pdMatrixBar">
         <span class="pdLegend" title="${esc(L('Yeşil dolu hücre onaylı fiyattır; açık yeşil, onay verilmemiş satırdaki en iyi tekliftir.','A solid green cell is the approved price; light green is the best offer in a row without approval.'))}"><i class="pdLegendAppr"></i>${esc(L('Onaylı','Approved'))}<i class="pdLegendBest"></i>${esc(L('En iyi','Best'))}<i class="pdLegendOut"></i>${esc(L('Olağan dışı','Unusual'))}</span>
         <span class="pdApprovalProgress${allModels.length&&approvedModels===allModels.length?' isComplete':''}" data-pd-approval-progress title="${esc(L('Onaylı fiyatı olan model sayısı','Models with an approved price'))}">${esc(L(`${approvedModels}/${allModels.length} model onaylı`,`${approvedModels}/${allModels.length} models approved`))}</span>
         <button type="button" class="tbtn pdFilterToggle${matrixLayout.unapprovedOnly?' isActive':''}" data-pd-unapproved aria-pressed="${matrixLayout.unapprovedOnly?'true':'false'}" title="${esc(matrixLayout.unapprovedOnly?L('Tüm modelleri göster','Show all models'):L('Yalnız onaylı fiyatı olmayan modelleri göster','Show only models without an approved price'))}">${esc(L(`Yalnız onaysız (${openModels})`,`Unapproved only (${openModels})`))}</button>
+        ${activeFilters.length?`<button type="button" class="tbtn pdFilterToggle isActive" data-pd-clear-filters title="${esc(activeFilters.map(([dim,values])=>`${matrixFilterLabel(dim)}: ${[...values].map(value=>value||L('(boş)','(blank)')).join(', ')}`).join('\n'))}">${esc(L(`${activeFilters.length} filtre · ${matrix.models.length}/${allModels.length} model · temizle`,`${activeFilters.length} filter(s) · ${matrix.models.length}/${allModels.length} models · clear`))}</button>`:''}
         <span class="pdRoundBadge" title="${esc(L('Bu talepteki pazarlık turu','Negotiation round of this request'))}">${esc(L(`Tur ${round}`,`Round ${round}`))}</span>
         ${gain&&Number.isFinite(gain.gainPct)&&Math.abs(gain.gainPct)>=0.05?`<span class="pdChip ${toneOf(gain.gainPct)}" title="${esc(L('İlk tur en iyi tekliflerine göre güncel fiyat','Current price versus first-round best offers'))}">${esc(L('Pazarlık','Negotiation'))} ${esc(pctText(gain.gainPct))}</span>`:''}
         ${hiddenColumnCount(req)?`<button type="button" class="tbtn" data-pd-show-hidden title="${esc(L('Gizlenen sütunları yeniden göster','Show the hidden columns again'))}">${esc(L(`${hiddenColumnCount(req)} gizli sütun · göster`,`${hiddenColumnCount(req)} hidden column(s) · show`))}</button>`:''}
@@ -779,8 +825,8 @@
       <div class="pdOptionsPanel" data-pd-options-panel hidden></div>
       <div class="pdMatrixScroll" tabindex="0"><table class="pdMatrix" style="${matrixTableStyle(columnKeys)}" aria-rowcount="${matrix.models.length+1}" aria-colcount="${columnKeys.length}" aria-label="${esc(L('Model × üretici teklif matrisi','Model × manufacturer quotation matrix'))}">
         <colgroup>${columnKeys.map(key=>`<col data-pd-col="${esc(key)}" style="width:${colWidth(key)}px">`).join('')}</colgroup>
-        <thead><tr><th scope="col" class="pdModelHead"${ariaSort(['model'])}>${sortLabel('model',L('Model','Model'))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
-        <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd}):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(allModels.length?L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'):L('Bu talepte model yok.','There are no models in this request.'))}</div></td></tr>`}</tbody>
+        <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
+        <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd}):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(!allModels.length?L('Bu talepte model yok.','There are no models in this request.'):activeFilters.length?L('Filtreyle eşleşen model yok. Sütun filtrelerini değiştirin ya da temizleyin.','No models match the filters. Change or clear the column filters.'):L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'))}</div></td></tr>`}</tbody>
       </table></div>`;
     host.querySelectorAll('thead [data-pd-expand],[data-pd-collapse]').forEach(button=>button.addEventListener('click',()=>{
       const scroll=host.querySelector('.pdMatrixScroll'),left=scroll?.scrollLeft||0;
@@ -910,6 +956,62 @@
     return true;
   }
   /* Başlık: sıralama etiketi (tık / Enter / Boşluk) ve sürükleyerek genişlik. */
+  /* Ortak sütun filtresi paneli (Liste görünümü ve diğer tablolarla aynı
+     colFilterPanel dili): birden çok alanı olan başlıkta üstte alan seçimi,
+     değer listesinde arama, Tümü/Temizle, Uygula/Ekle/Kaldır. Değer listesi diğer
+     filtrelerden geçen modellerden kurulur (Excel'deki gibi kademeli). */
+  let matrixFilterPanel=null,matrixFilterDocHandler=null;
+  function closeMatrixFilter(){
+    if(matrixFilterPanel){matrixFilterPanel.remove();matrixFilterPanel=null;}
+    if(matrixFilterDocHandler){document.removeEventListener('mousedown',matrixFilterDocHandler,true);matrixFilterDocHandler=null;}
+  }
+  function openMatrixFilter(view,dims,anchor,dim){
+    closeMatrixFilter();
+    if(typeof closeHeaderFilter==='function')closeHeaderFilter();
+    const {host,req}=view,context=matrixContext(),validDims=new Set(matrixFilterDims(context));if(!validDims.has(dim))return;
+    const all=E.requestMatrix(req).models,values=matrixFilterValues(req,all,dim,validDims),current=matrixFilters.get(req.id)?.get(dim);
+    const blank=L('(boş)','(blank)'),search=window.BLTableSearch;
+    const ordered=values.slice().sort((a,b)=>Number(Boolean(current?.has(b)))-Number(Boolean(current?.has(a))));
+    const tabs=dims.length>1?`<div class="pdSeg pdFilterDims" role="tablist">${dims.map(key=>`<button type="button" role="tab" data-pd-filter-dim="${esc(key)}" aria-selected="${key===dim?'true':'false'}" class="${key===dim?'isActive':''}${matrixFilters.get(req.id)?.has(key)?' filterActive':''}">${esc(matrixFilterLabel(key))}</button>`).join('')}</div>`:'';
+    const panel=document.createElement('div');panel.className='colFilterPanel quotationColFilterPanel pdMatrixFilterPanel';panel.dataset.uiMigrated='commercial';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-label',L(`${matrixFilterLabel(dim)} filtresi`,`${matrixFilterLabel(dim)} filter`));
+    panel.innerHTML=`${tabs}<input type="text" class="cfpSearch" placeholder="${esc(L('Ara…','Search…'))}" aria-label="${esc(L('Değer ara','Search values'))}">
+      <div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">${esc(L('Tümü','All'))}</button><button type="button" class="cfpAll" data-v="none">${esc(L('Temizle','Clear'))}</button></div>
+      <div class="cfpList">${ordered.map(value=>{const checked=!current||current.has(value),display=value||blank;return `<label class="cfpItem" data-txt="${esc(display.toLocaleLowerCase('tr-TR'))}"><input type="checkbox" value="${esc(value)}" ${checked?'checked':''}> ${value?esc(value):`<i>${esc(display)}</i>`}</label>`;}).join('')||`<div class="pricingEmptyState">${esc(L('Filtrelenecek değer yok.','No values to filter.'))}</div>`}</div>
+      <div class="cfpApplyRow"><button type="button" class="cfpApplySelection">${esc(L('Uygula','Apply'))}</button><button type="button" class="cfpAddSelection">${esc(L('Geçerli Seçime Ekle','Add to Current'))}</button><button type="button" class="numFilterClear cfpRemoveSelection">${esc(L('Filtreyi Kaldır','Remove Filter'))}</button></div>`;
+    document.body.appendChild(panel);matrixFilterPanel=panel;
+    if(window.BLFloatingPlacement?.place)window.BLFloatingPlacement.place(panel,anchor,{left:rect=>rect.left});
+    try{window.BLMotionPlus?.play?.('card',panel);}catch(_){}
+    const pin=()=>{if(typeof pinCheckedFilterChoices==='function')pinCheckedFilterChoices(panel);};
+    panel.querySelector('.cfpList').addEventListener('change',event=>{if(event.target.matches('input[type="checkbox"]'))pin();});
+    pin();
+    const visibleBoxes=()=>[...panel.querySelectorAll('.cfpItem')].filter(item=>item.style.display!=='none').map(item=>item.querySelector('input'));
+    panel.querySelectorAll('.cfpAll').forEach(btn=>btn.addEventListener('click',()=>{visibleBoxes().forEach(box=>{box.checked=btn.dataset.v==='all';});pin();}));
+    panel.querySelectorAll('[data-pd-filter-dim]').forEach(btn=>btn.addEventListener('click',()=>openMatrixFilter(view,dims,anchor,btn.dataset.pdFilterDim)));
+    const input=panel.querySelector('.cfpSearch');
+    input.addEventListener('input',()=>{
+      const terms=search?.parseTerms?search.parseTerms(input.value):null,raw=input.value.trim().toLocaleLowerCase('tr-TR');
+      panel.querySelectorAll('.cfpItem').forEach(item=>{const hit=terms?search.matches(item.dataset.txt,terms,{plainMode:'contains'}):item.dataset.txt.includes(raw);item.style.display=hit?'':'none';});
+    });
+    const rerender=()=>{
+      const live=matrixViews.get(host),scroll=host.querySelector('.pdMatrixScroll'),left=scroll?.scrollLeft||0;
+      closeMatrixFilter();renderMatrix(host,live?.req||req);
+      const next=host.querySelector('.pdMatrixScroll');if(next)next.scrollLeft=left;
+      host.querySelector(`thead [data-pd-filter="${CSS.escape(dims.join('|'))}"]`)?.focus({preventScroll:true});
+    };
+    const apply=add=>{
+      const chosen=visibleBoxes().filter(box=>box.checked).map(box=>box.value),next=new Set(add?[...(current||[]),...chosen]:chosen);
+      setMatrixFilter(req,dim,next.size===values.length&&values.every(value=>next.has(value))?null:[...next]);rerender();
+    };
+    panel.querySelector('.cfpApplySelection').addEventListener('click',()=>apply(false));
+    panel.querySelector('.cfpAddSelection').addEventListener('click',()=>apply(true));
+    panel.querySelector('.cfpRemoveSelection').addEventListener('click',()=>{setMatrixFilter(req,dim,null);rerender();});
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply(false);}});
+    panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeMatrixFilter();anchor.focus?.({preventScroll:true});}});
+    matrixFilterDocHandler=event=>{if(matrixFilterPanel&&!matrixFilterPanel.contains(event.target)&&!anchor.contains(event.target))closeMatrixFilter();};
+    setTimeout(()=>document.addEventListener('mousedown',matrixFilterDocHandler,true),0);
+    setTimeout(()=>input.focus(),0);
+  }
   function bindMatrixHead(view){
     const {host,scroll,req}=view,table=scroll.querySelector('table'),head=table?.tHead;if(!head)return;
     const sortBy=key=>{
@@ -926,6 +1028,14 @@
       setColumnHidden(req,hide.dataset.pdHide,true);rerender('[data-pd-show-hidden]');
     });
     host.querySelector('[data-pd-show-hidden]')?.addEventListener('click',()=>{showAllColumns(req);rerender();});
+    head.addEventListener('click',event=>{
+      const button=event.target.closest('[data-pd-filter]');if(!button||!head.contains(button))return;
+      event.preventDefault();event.stopPropagation();
+      const active=document.activeElement;if(active?.classList?.contains('pdCellInput'))commitInput(host,req,active);
+      const dims=button.dataset.pdFilter.split('|').filter(Boolean),current=matrixFilters.get(req.id);
+      openMatrixFilter(view,dims,button,dims.find(dim=>current?.has(dim))||dims[0]);
+    });
+    host.querySelector('[data-pd-clear-filters]')?.addEventListener('click',()=>{closeMatrixFilter();clearMatrixFilters(req);rerender('[data-pd-unapproved]');});
     head.addEventListener('click',event=>{const label=event.target.closest('[data-pd-sort]');if(label&&head.contains(label)){event.preventDefault();sortBy(label.dataset.pdSort);}});
     head.addEventListener('keydown',event=>{const label=event.target.closest('[data-pd-sort]');if(label&&(event.key==='Enter'||event.key===' ')){event.preventDefault();sortBy(label.dataset.pdSort);}});
     head.querySelectorAll('[data-pd-resize]').forEach(handle=>{
@@ -1610,5 +1720,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
 })();
