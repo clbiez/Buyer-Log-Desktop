@@ -113,7 +113,7 @@ diğer grafik işaretçilerine veya kart/kontrol köşelerine uygulanmaz.
 6. Panel, modül ve kontrol sınırları: yalnız ortak `ui-components.css`
    üzerinde `--ui-group-divider` ile 1px sınır (modül kapsayıcıları, KPI kartları,
    boş durumlar ve menü öğeleri dahil; §2); giriş alanları `--ui-field-border` (§5). Checkbox'ta durum
-   okunabilirliği, kullanıcı avatarında logo ile eşit `--ui-mark-radius` köşe uygulanır.
+   okunabilirliği, kullanıcı avatarında logo ile aynı kare biçim ve ince kenarlık uygulanır.
    Ürün sahibi kararıyla tablo içi istisna — ortak hücre kartları (`blCell*`;
    Artwork Detayı ve Kumaş, Koleksiyon/CP/Siparişler): kart (`.blCellChip`) 1px
    `--ui-group-divider` sınır ve sayı/değer bölmesinde aynı tokenla iç ayraç;
@@ -386,11 +386,13 @@ Nonmodal filtreler Tab sırasını hapsetmez.
 
 ## Kullanıcı işareti ve güncel iş akışları
 
-Kullanıcı avatarı çerçevesiz `--ui-mark-paper` zemini ve `--ui-mark-radius` köşesini, uygulama logosu
-`icons/icon-mark.png` dosyasını kullanır. Plaka bütün temalarda açık olduğu için
-baş harfler `--ui-avatar-ink`, yedek zemin `--ui-avatar-paper` ile sabittir.
-Baş harfler logoyla aynı düz zeminde görünür; ad/baş harf üretimi değişmez.
-Metin gradyanı, ışıma veya yeni avatar çerçevesi eklenmez.
+Kare BL işaretinin ince çerçevesi `icons/icon-mark.png` görseline dahildir.
+Windows görev çubuğu, pencere ve kısayol simgeleri aynı açık gri kareyi
+`buyerlog.ico` dosyasından kullanır. Giriş ve uygulama içindeki kullanıcı
+avatarları logo ile aynı düz zemin, harf ve 1px çerçeve renklerini kullanır.
+Karanlık arayüzde açık gri plaka ve koyu harfler görünür. Aydınlık
+arayüz için logo `--ui-mark-filter` ile tersine çevrilir. Avatarın tema
+değerleri aynı renkleri doğrudan baş harflere ve plakaya uygular.
 
 Satır sıklığı, istisna kutusu, fiyat kaynağı, toplu işlem ve kayıt/ilerleme
 yüzeyleri de `ui-components.css` sahibidir; modül CSS dosyaları yalnız ölçü ve
@@ -398,4 +400,4 @@ yerleşim taşır. Kullanıcıya bağlı sıklık ayarı yazı ölçeğinden ba�
 
 **Paylaşılan bulanık arka plan:** Sidebar hover/klavye ve dialog açılışlarında `--ui-backdrop-blur` ile hafif siyah `--ui-backdrop-tint` birlikte kullanılır. Karartma tek kalıcı `.blWorkspaceBlur` katmanındadır; dialog scrimleri şeffaf kalır, iç içe açılışlar karartmayı katlamaz. Katman açılış/kapanışta `backdrop-filter` ve `opacity` geçişini Motion+ süresiyle yapar. Geçici genişleyen sidebar `--ui-shadow-rail` ile çalışma alanına hafif kenar gölgesi düşürür. Yazılım çiziminde blur kapalıdır; aynı karartma açılıp kapanır. Sidebar genişliği aynı ortak süre/easing ile değişir; reduced-motion her ikisini durdurur. Bu iki ortak kontrol, transform/opacity kuralının sınırlı istisnalarıdır.
 
-Kimlik işaretlerinin dış kutusu 34px, görünen simge alanı 30px olur. Logo görselinin yalnız dış çerçevesi kırpılır; baş harfler korunur. Kullanıcı baş harfleri aynı kavis ve düz zeminde görünür. Açılış genel kültür ekranındaki Breathing Orb, 7.0.294 gibi durum metninin solunda 64px ve 12px sağ boşlukla gösterilir.
+Sol menü işaretinin ve üst çubuk kullanıcı düğmesinin dış kutusu 34px, görünen plaka yaklaşık 30px olur. Açılış genel kültür ekranındaki Breathing Orb, 7.0.294 gibi durum metninin solunda 64px ve 12px sağ boşlukla gösterilir.
