@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.26",
+  "channel": "stable",
+  "publishedAt": "2026-11-29",
+  "title": {
+    "tr": "Fiyat Masası ekip çalışması ve güvenli kayıt · Koleksiyon: Model Sınıfı kartlar, set parçaları ve kapsamlı sınıflandırma",
+    "en": "Pricing Desk team work and safe saving · Collection: Model Class cards, set pieces and scoped classification"
+  },
+  "summary": {
+    "tr": "Fiyat Masası'nda talebi açan kişi renkli rozetle, fiyatı giren kişi renkli alt çizgiyle görünür; Moderatör Fiyat Masası ekibini ve Koleksiyon izinlerini tek pencereden yönetir; başkalarının fiyatları yazarken canlı gelir ve kaydedilemeyen fiyat kırmızı işaretlenip yeniden denenir. Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir. Giriş ekranı sadeleşti ve sol alta tema düğmesi eklendi. BL logosu, kullanıcı avatarları ve Windows simgesi kare ve ince çerçeveli.",
+    "en": "Pricing Desk shows who opened each request with a coloured badge and who entered each price with a coloured underline; the Moderator manages the Pricing Desk team and Collection access in one window; others' prices arrive live while you type and unsaved prices are marked red and retried. Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models. The simpler sign-in screen includes a lower-left theme toggle. The BL logo, user avatars and Windows icon are square with thin borders."
+  },
+  "stats": {
+    "features": 4,
+    "improvements": 10,
+    "fixes": 2
+  },
+  "changes": [
+    {
+      "id": "login-simple-plate",
+      "type": "improvement",
+      "module": {
+        "tr": "Giriş",
+        "en": "Sign-in"
+      },
+      "title": {
+        "tr": "Daha sade giriş ekranı",
+        "en": "A simpler sign-in screen"
+      },
+      "body": {
+        "tr": "Girişte BL logosu büyütüldü ve sol alta aydınlık ve karanlık tema düğmesi eklendi. Tema seçimi giriş ekranı yenilendiğinde korunur. Üç açıklama kaldırıldı, kullanıcı adı ve şifre alanları tek çerçeve kullanıyor.",
+        "en": "The sign-in screen has a larger BL logo and a light and dark theme toggle in the lower-left corner. The chosen theme is retained when the sign-in screen reloads. Three explanatory lines were removed and the username and password fields use a single border."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "login-simple-plate.png",
+        "alt": {
+          "tr": "Büyütülmüş BL logosu ve tema düğmesiyle Buyer Log giriş ekranı",
+          "en": "Buyer Log sign-in screen with the larger BL logo and theme toggle"
+        },
+        "caption": {
+          "tr": "Aydınlık temada örnek hesap ve sol alttaki tema düğmesi.",
+          "en": "A sample account and the lower-left theme toggle in light mode."
+        }
+      }
+    },
+    {
+      "id": "theme-identity-marks",
+      "type": "improvement",
+      "module": {
+        "tr": "Görünüm",
+        "en": "Appearance"
+      },
+      "title": {
+        "tr": "Kare ve ince çerçeveli BL işaretleri",
+        "en": "Square BL marks with thin borders"
+      },
+      "body": {
+        "tr": "BL logosu ve kullanıcı avatarları kare, ince çerçeveli ve aynı düz gri tonlarında. Giriş ve uygulama içinde karanlık tema açık gri plaka ve koyu harfleri, aydınlık tema ise tam ters renkleri kullanır. Windows görev çubuğu, pencere ve kısayol simgeleri de çerçeveli kare BL işaretini kullanır.",
+        "en": "The BL logo and user avatars are square with thin borders and share the same flat greyscale palette. On sign-in and in the workspace, dark mode uses a light grey plate and dark lettering, while light mode uses the exact inverse. Windows taskbar, window and shortcut icons use the framed square BL mark as well."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "theme-identity-marks.png",
+        "alt": {
+          "tr": "Aydınlık temada ince çerçeveli kare sol menü logosu ve kullanıcı avatarları",
+          "en": "Square sidebar logo and user avatars with thin borders in light mode"
+        },
+        "caption": {
+          "tr": "Demo çalışma alanında sol menü logosu ve açık kullanıcı menüsü.",
+          "en": "Sidebar logo and open user menu in the demo workspace."
+        }
+      }
+    },
+    {
+      "id": "pricing-desk-live-safe-save",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat Masası canlı güncellenir, kaydedilemeyen fiyat kaybolmaz",
+        "en": "Pricing Desk updates live and unsaved prices are not lost"
+      },
+      "body": {
+        "tr": "Matriste yazarken başkalarının girdiği fiyatlar tablo yeniden çizilmeden hücrelere gelir; yazdığın değer ve imleç yerinde kalır. Bir fiyat ağ ya da yoğunluk nedeniyle kaydedilemezse hücre kırmızı işaretlenir ve otomatik yeniden denenir. Araç çubuğundaki durum satırı kaydediliyor, kaydedilemedi ve güncel durumlarını gösterir.",
+        "en": "While you type in the matrix, prices entered by others appear in their cells without redrawing the table; your value and cursor stay in place. If a price cannot be saved because of the network or heavy load, the cell is marked red and saving is retried automatically. The status line in the toolbar shows saving, not saved and up-to-date states."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "pricing-desk-sync.png",
+        "alt": {
+          "tr": "Kırmızı işaretli kaydedilemeyen fiyat ve yeniden deneme durum satırı",
+          "en": "An unsaved price marked red and the retry status line"
+        },
+        "caption": {
+          "tr": "Buyer Log Fiyat Masası demo verileriyle kaydedilemeyen fiyatın yeniden denendiğini gösteriyor.",
+          "en": "Buyer Log Pricing Desk shows an unsaved price being retried with demo data."
+        }
+      }
+    },
+    {
+      "id": "pricing-desk-team-work",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat Masası ekip çalışmasına hazır",
+        "en": "Pricing Desk is ready for team work"
+      },
+      "body": {
+        "tr": "Fiyat talebi listesinde talebi açan kişi en üstte, kişiye özel renk ve baş harfle görünüyor. Matristeki fiyatın altı, fiyatı giren kişinin renginde çiziliyor; hücrenin üzerine gelince baş harf, ad ve saat görünüyor. Moderatör, Ekip Yetkisi'nden Fiyat Masası ekibini kuruyor: ekipteki herkes ekibin tüm fiyat taleplerini görüyor, Düzenleme seviyesindekiler fiyat da giriyor. Yetki anında geçerli oluyor, ekipten çıkarılan kişi hemen kaybediyor ve yeni talepler kendiliğinden kapsanıyor. Aynı pencerenin Koleksiyon sekmesinden Moderatör herkesin Koleksiyonu için Görüntüleme veya Düzenleme izni veriyor; Koleksiyon'daki Görünüm ve Yetkiler panelinden de açılıyor.",
+        "en": "The quotation list shows who opened each request at the top, with a personal colour and initials. Each matrix price is underlined in the colour of the person who entered it; hover over the cell to see their initials, name and time. The Moderator sets up the Pricing Desk team in Team Access: everyone in the team sees all team quotations, and people with Edit access can also enter prices. Access applies immediately, removed people lose it at once and new quotations are covered automatically. From the Collection tab of the same window, the Moderator grants View or Edit access to anyone's Collection; it also opens from the View & Permissions panel in Collection."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "pricing-desk-team.png",
+        "alt": {
+          "tr": "Renkli sahip rozetli talep listesi ve fiyatı giren kişiyi gösteren matris",
+          "en": "Quotation list with coloured owner badges and a matrix showing who entered each price"
+        },
+        "caption": {
+          "tr": "Buyer Log Fiyat Masası demo verileriyle üç kişinin aynı talebe girdiği fiyatları gösteriyor.",
+          "en": "Buyer Log Pricing Desk shows prices entered by three people on the same request with demo data."
+        }
+      }
+    },
+    {
+      "id": "prepare-email-manufacturer-filters",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyatlamaya Gönder · E-Posta Hazırla",
+        "en": "Send to Pricing · Prepare E-Mail"
+      },
+      "title": {
+        "tr": "Üretici seçiminde ülke ve üretim alanı süzgeci",
+        "en": "Country and production area filters in manufacturer selection"
+      },
+      "body": {
+        "tr": "Fiyatlamaya Gönder, E-Posta Hazırla, Teklif Hatırlatması ve Checklist pencerelerinde üretici listesi ülkeye ve üretim alanına göre süzülebiliyor. Değerler üretici kartından geliyor. Süzgeç değişse de seçilen üreticiler korunuyor ve sağ bölümde görünmeye devam ediyor.",
+        "en": "In Send to Pricing, Prepare E-Mail, Quotation Reminder and Checklist, the manufacturer list can be filtered by country and production area. The values come from the manufacturer card. Selected manufacturers stay selected when the filter changes and remain visible on the right."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "prepare-email-manufacturer-filters.png",
+        "alt": {
+          "tr": "Ülke ve üretim alanı süzgeciyle daraltılmış üretici listesi",
+          "en": "Manufacturer list narrowed by country and production area filters"
+        },
+        "caption": {
+          "tr": "Demo verisinde Fiyatlamaya Gönder: Bangladeş · Denim süzgeciyle DHAKA APPAREL.",
+          "en": "Demo Send to Pricing: DHAKA APPAREL with the Bangladesh · Denim filter."
+        }
+      }
+    },
+    {
+      "id": "manufacturer-auto-classification",
+      "type": "feature",
+      "module": {
+        "tr": "Üreticiler",
+        "en": "Manufacturers"
+      },
+      "title": {
+        "tr": "Üretici kartının ülke ve üretim alanı siparişlerden geliyor",
+        "en": "Manufacturer card country and production area come from orders"
+      },
+      "body": {
+        "tr": "Kartın ülkesi siparişlerdeki üretim ülkesinden, üretim alanı (Örme, Dokuma, Triko, Denim) siparişin buyer grubundan belirleniyor; ORME ALT gibi alt gruplar kendi alanına sayılıyor. Birden çok alanda üretim yapan üreticide alanların tamamı, hacmi büyükten küçüğe sıralı görünüyor. Yetkili kullanıcı Yenile'ye bastığında siparişlerde görünen her üretici database ile eşleniyor ve İletişim rehberine yazılıyor; bu kartlarda eski elle girişlerin yerini database değeri alıyor ve alanlar elle değiştirilmiyor. Siparişlerde olmayan, elle tanımlanmış üreticiler silinmiyor; ülke ve üretim alanları elle girilebiliyor.",
+        "en": "The card's country comes from the production country on orders and its production area (Knit, Woven, Sweater, Denim) from the order's buyer group; sub-groups such as ORME ALT count towards their area. A manufacturer producing in several areas shows all of them, largest volume first. When an authorised user presses Refresh, every manufacturer found in the orders is matched against the database and written to the Contact directory; on these cards database values replace earlier manual entries and the fields cannot be changed by hand. Manually defined manufacturers that are not in the orders are kept; their country and production area can be entered by hand."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "manufacturer-auto-classification.png",
+        "alt": {
+          "tr": "Üretici kartında siparişlerden gelen ülke ve üretim alanı",
+          "en": "Country and production area from orders on a manufacturer card"
+        },
+        "caption": {
+          "tr": "Demo verisinde Yenile sonrası DHAKA APPAREL kartı: Bangladeş · Denim, Dokuma (buyer gruptan).",
+          "en": "Demo DHAKA APPAREL card after Refresh: Bangladesh · Denim, Woven (from buyer group)."
+        }
+      }
+    },
+    {
+      "id": "notification-history-important-events",
+      "type": "improvement",
+      "module": {
+        "tr": "Bildirim Geçmişi",
+        "en": "Notification History"
+      },
+      "title": {
+        "tr": "Bildirim geçmişinde önemli sonuçlar öne çıkıyor",
+        "en": "Notification history highlights important outcomes"
+      },
+      "body": {
+        "tr": "Kopyalama, seçim, dondurma, başarılı yapıştırma ve yenilemenin başlangıcı geçmişe kaydedilmiyor. Dosya kayıtlarının yanında kaydetme hataları, kısmen uygulanan yapıştırmalar ve eşitleme sorunları yer alıyor. Devam eden OneDrive gecikmesi tek satırda güncelleniyor. Bu satır Sync durumunu açıyor ve aktarım doğrulandığında çözüldü olarak işaretleniyor.",
+        "en": "Copying, selecting, freezing, successful pastes and refresh starts stay out of history. File notifications, save failures, partially applied pastes and sync issues are recorded. An ongoing OneDrive delay updates a single row that opens Sync Status and is marked resolved when delivery is confirmed."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "notification-history-summary.png",
+        "alt": {
+          "tr": "Öncelikli uyarılar, yenileme özeti ve oluşturulan dosya kaydı",
+          "en": "Priority warnings, refresh summary and created file entry"
+        },
+        "caption": {
+          "tr": "Buyer Log bildirim geçmişi demo verileriyle dört önemli kaydı gösteriyor.",
+          "en": "Buyer Log notification history shows four important records with demo data."
+        }
+      }
+    },
+    {
+      "id": "notification-refresh-change-details",
+      "type": "improvement",
+      "module": {
+        "tr": "Yenileme",
+        "en": "Refresh"
+      },
+      "title": {
+        "tr": "Yenileme süresi ve etkilenen siparişler tek satırda",
+        "en": "Refresh duration and affected orders on one line"
+      },
+      "body": {
+        "tr": "Yenileme tamamlandığında toplam süre ve değişiklikten etkilenen benzersiz sipariş sayısı görünür. Bildirim açıldığında ilgili yenilemenin değişen alanları ve önceki ve yeni değerleri görünür.",
+        "en": "A completed refresh shows its total duration and the number of distinct orders affected by changes. Opening the notification shows the fields that changed in that refresh alongside their previous and new values."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "notification-refresh-details.png",
+        "alt": {
+          "tr": "Seçili yenilemede değişen miktarlar ve önceki değerler",
+          "en": "Changed quantities and their previous values in the selected refresh"
+        },
+        "caption": {
+          "tr": "Demo yenileme bildiriminden açılan ASAS ve Antrepo değişiklik tablosu.",
+          "en": "ASAS and bonded warehouse changes opened from the demo refresh notification."
+        }
+      }
+    },
+    {
+      "id": "notification-open-data-warnings",
+      "type": "fix",
+      "module": {
+        "tr": "Bildirim Geçmişi",
+        "en": "Notification History"
+      },
+      "title": {
+        "tr": "Veri uyarılarının nedenleri bildirimden açılıyor",
+        "en": "Data warning reasons open directly from history"
+      },
+      "body": {
+        "tr": "Eşleştirme istatistikleri ve tekrarlar uyarı sayısına eklenmiyor. Etkin veri uyarıları tek bildirimde toplanıyor. Satıra tıklayarak uyarı nedenlerini ve varsa etkilenen satırları inceleyebilirsiniz.",
+        "en": "Matching statistics and duplicates are excluded from the warning count. Active data warnings share one notification. Open it to see each reason and any available affected rows."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "notification-warning-details.png",
+        "alt": {
+          "tr": "Uyarı nedeni ve etkilenen satırları açan düğme",
+          "en": "Warning reason and button to open the affected rows"
+        },
+        "caption": {
+          "tr": "Bildirimden doğrudan açılan demo IAS veri uyarısı.",
+          "en": "Demo IAS data warning opened directly from the notification."
+        }
+      }
+    },
+    {
+      "id": "pricing-desk-remove-drop",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat Masası’ndan Drop işlemi kaldırıldı",
+        "en": "Drop removed from Pricing Desk"
+      },
+      "body": {
+        "tr": "Matris ve Liste görünümlerindeki Drop düğmesi ve D kısayolu kaldırıldı. Matris hücresinde onay düğmesi sağ kenarda görünür. Daha önce Drop olarak kaydedilen teklifler mevcut durumunu korur.",
+        "en": "The Drop button and D shortcut were removed from the Matrix and List views. The approval button appears at the right edge of a matrix cell. Previously dropped offers retain their status."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "pricing-desk-no-drop.png",
+        "alt": {
+          "tr": "Fiyat Masası’nda fareyle üzerine gelinen teklif hücresinin sağındaki onay düğmesi",
+          "en": "Approval button at the right edge of a hovered offer cell in Pricing Desk"
+        },
+        "caption": {
+          "tr": "Demo verili Fiyat Masası matrisinde teklif onayı.",
+          "en": "Offer approval in the Pricing Desk matrix with demo data."
+        }
+      }
+    },
+    {
+      "id": "collection-model-class-cards",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: okunur sınıf kodu, özellik kartları ve set parçaları",
+        "en": "Model Class: readable class code, attribute cards and set pieces"
+      },
+      "body": {
+        "tr": "Sınıf kodu artık modelin özelliklerinden okunur ve kısadır (ör. HOD-KP-3TB260-F: kapüşonlu, kanguru cep, 3 iplik şardonlu 260 gsm, önde baskı; karışım yanındaki kartta yazar, set: SET-SJ150/SJ200-F). Özet, Kumaş ve Artwork sütunlarındaki gibi renkli kartlarla gösterilir; renk özellik türünü (yaka, kalıp, detay, kumaş, baskı) ve sınıf kodunu izler. Kol tipi (reglan, düşük omuz) sınıflandırılmaz. Baskı yeri her modelde aynı yoldan gelir: önce PLM BOM, yoksa LCW AI görsel okuması. Aynı kumaş kodu yazım farkına rağmen tek kumaş sayılır. Set modellerde A ve B parçaları kendi özellikleri ve kendi kumaşlarıyla ayrı satırda yazılır. \"BODY\" gibi iki anlamlı ürün adları artık modele alakasız bel/paça/boy bilgisi eklemez; aynı şeyi anlatan değerler (çıkma kol, katmanlı, kontrast kol) tek değere iner. Sütun filtresi özellik bazlıdır: yaka, detay, kumaş tipi, şardon, gramaj, karışım ve baskı yerine göre birlikte süzülebilir.",
+        "en": "The class code is now read from the model attributes and is short (e.g. HOD-KP-3TB260-F: hooded, kangaroo pocket, 3-thread brushed 260 gsm, front print; the composition is on the card next to it, sets: SET-SJ150/SJ200-F). The summary is shown as coloured cards like the Fabric and Artwork columns; colours follow the attribute kind (neckline, shape, details, fabric, print) and the class code. Sleeve type (raglan, drop shoulder) is no longer classified. Print placement comes the same way for every model: the PLM BOM first, otherwise the LCW AI image reading. The same fabric code counts as one fabric despite spelling differences. In sets, pieces A and B are written on separate lines with their own attributes and their own fabric. Ambiguous product names such as \"BODY\" no longer add unrelated waist/leg/length details, and values describing the same thing (layered sleeve, layered, contrast sleeve) collapse into one. The column filter is attribute-based: filter by neckline, details, fabric type, brushing, weight, composition and print placement together."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-cards.png",
+        "alt": {
+          "tr": "Model Sınıfı sütununda renkli özellik kartları; set modelinde A ve B parçaları ayrı (demo veri)",
+          "en": "Coloured attribute cards in the Model Class column; set model with separate A and B pieces (demo data)"
+        },
+        "caption": {
+          "tr": "Sınıf kodu ve özellik kartları; set satırında A (atlet, 150 gsm) ve B (şort, 200 gsm) ayrı (demo veri).",
+          "en": "Class code and attribute cards; the set row shows A (tank, 150 gsm) and B (shorts, 200 gsm) separately (demo data)."
+        }
+      }
+    },
+    {
+      "id": "collection-model-class-scope",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Model Sınıfı: eksikleri, işaretlileri veya tek modeli sınıflandır",
+        "en": "Model Class: classify missing, checked or a single model"
+      },
+      "body": {
+        "tr": "Başlıktaki ▶ artık bir menü açar: yalnız eksik ve değişen modelleri sınıflandır, işaretli modelleri yeniden sınıflandır ya da onayla tümünü yeniden sınıflandır. Tek model için Model Sınıfı hücresine sağ tıklayıp \"Bu modeli yeniden sınıfla\" seçilir. Daha önce sınıflanan modeller görselin adresi değişti diye (renk satırı, paylaşılan depo) yeniden LCW AI’a gönderilmez; çalışma sürerken ▶ menüsünden durdurulabilir.",
+        "en": "The ▶ in the header now opens a menu: classify only missing and changed models, reclassify checked models, or reclassify all after confirmation. For a single model, right-click its Model Class cell and choose \"Reclassify this model\". Models classified earlier are no longer resent to LCW AI just because the image address changed (colour row, shared storage); a running classification can be stopped from the ▶ menu."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-model-class-scope.png",
+        "alt": {
+          "tr": "Model Sınıfı ▶ menüsü: eksikler, işaretliler, tümü (demo veri)",
+          "en": "Model Class ▶ menu: missing, checked, all (demo data)"
+        },
+        "caption": {
+          "tr": "▶ menüsü: eksik ve değişenler, işaretli modeller veya tümü (demo veri).",
+          "en": "▶ menu: missing and changed, checked models or all (demo data)."
+        }
+      }
+    },
+    {
+      "id": "presentation-studio-model-class-cards",
+      "type": "improvement",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Sunum Stüdyosu: Model Sınıfı kart olarak",
+        "en": "Presentation Studio: Model Class as cards"
+      },
+      "body": {
+        "tr": "Model Sınıfı alanı ve Model Sınıfı’na göre gruplama, sunumda düz metin yerine tablodaki renkli kartlarla çizilir; set modellerde A/B parçaları ayrı satırdadır. \"Sınıf kodu\" kapatılınca kartlarda kod gösterilmez. Kartlar seçeneği Çip/Metin ile değiştirilebilir ve PowerPoint dışa aktarımında da kart olarak gelir.",
+        "en": "The Model Class field and grouping by Model Class are drawn with the same coloured cards as the table instead of plain text; sets show pieces A/B on separate lines. Turning off \"Class code\" hides the code on the cards. The Cards option switches between Chips and Text, and PowerPoint export keeps the cards."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "presentation-studio-model-class-cards.png",
+        "alt": {
+          "tr": "Sunum Stüdyosu’nda Model Sınıfı’na göre gruplanmış modeller ve kart görünümü (demo veri)",
+          "en": "Models grouped by Model Class with card view in Presentation Studio (demo data)"
+        },
+        "caption": {
+          "tr": "Grup başlıkları ve model kartlarında Model Sınıfı kartları (demo veri).",
+          "en": "Model Class cards in group headers and model cards (demo data)."
+        }
+      }
+    },
+    {
+      "id": "collection-plm-list-new-model-defaults",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "PLM ID listesinden eklerken Buyer ASAS’tan, Sevk/Retail/MB tarihleri tek seferde",
+        "en": "Add from PLM ID list: Buyer from ASAS, Ex-Factory/Retail/MB dates in one go"
+      },
+      "body": {
+        "tr": "PLM ID Listesinden Ekle penceresinde Buyer artık elle yazılmıyor; ASAS Buyer listesinden seçiliyor ve varsayılan olarak kendi adınız seçili geliyor. Sevk Tarihi, Retail Tarihi ve MB Tarihi girilebiliyor; aradaki Sevk→Retail gün sayısı gösteriliyor. Retail ile MB arasındaki hafta farkı (-2W, -4W…) küçük oklarla seçiliyor ve Retail Tarihi buna göre MB Tarihi’nden otomatik hesaplanıyor. Tarihler eklenen tüm yeni modellere yazılıyor; MB Hafta ve Ay LCW Merch Calendar’a göre doluyor.",
+        "en": "In Add from PLM ID List, Buyer is no longer typed by hand; it is picked from the ASAS buyer list with your own name selected by default. Ex-Factory, Retail Date and MB Date can be entered, with the Ex→Retail day count shown between them. The week gap between Retail and MB (-2W, -4W…) is chosen with small arrows and the Retail Date is calculated from the MB Date automatically. The dates are written to every newly added model; MB Week and Month follow the LCW Merch Calendar."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "plm-list-defaults.png",
+        "alt": {
+          "tr": "Yeni modeller için varsayılanlarda ASAS Buyer listesi ve Sevk Tarihi · Sevk→Retail · Retail Tarihi · -4W · MB Tarihi",
+          "en": "ASAS buyer list and Ex-Factory · Ex→Retail · Retail Date · -4W · MB Date in the defaults for new models"
+        },
+        "caption": {
+          "tr": "Demo veride -4W seçildiğinde Retail Tarihi MB Tarihi’nden dört hafta önceye ayarlanıyor; Sevk→Retail 17 gün.",
+          "en": "With demo data, choosing -4W sets the Retail Date four weeks before the MB Date; Ex→Retail is 17 days."
+        }
+      }
+    },
+    {
+      "id": "quick-filter-right-click-all-except",
+      "type": "feature",
+      "module": {
+        "tr": "Hızlı Filtreler",
+        "en": "Quick Filters"
+      },
+      "title": {
+        "tr": "Hızlı filtrede sağ tık: bu hariç tümü",
+        "en": "Quick filter right-click: all except this"
+      },
+      "body": {
+        "tr": "Bir hızlı filtre başlığında henüz seçim yokken bir etikete sağ tıklamak, o etiket dışındaki tüm etiketleri seçer. Ardından sol tıkla etiketler her zamanki gibi tek tek eklenip çıkarılır. Başlıkta seçim varken sağ tık bir şey değiştirmez.",
+        "en": "When a quick filter heading has no selection yet, right-clicking a value selects every other value. Left-click then adds or removes values one by one as before. Right-click changes nothing once the heading has a selection."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "quick-filter-right-click-all-except.png",
+        "alt": {
+          "tr": "TAKIM'a sağ tıklandıktan sonra diğer beş Product Main Definition etiketi seçili",
+          "en": "The other five Product Main Definition values selected after right-clicking TAKIM"
+        },
+        "caption": {
+          "tr": "Koleksiyon hızlı filtresinde TAKIM hariç tüm etiketler seçildi (demo veri).",
+          "en": "All values except TAKIM selected in the Collection quick filter (demo data)."
+        }
+      }
+    },
+    {
+      "id": "collection-lfl-stale-detail-auto-refresh",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon · Fiyat Paneli",
+        "en": "Collection · Price Drawer"
+      },
+      "title": {
+        "tr": "Kaynak yenilendikten sonra LFL detayları uyarısız açılıyor",
+        "en": "LFL details open without a warning after a source refresh"
+      },
+      "body": {
+        "tr": "ASAS yenilemesi gibi bir kaynak güncellemesinden sonra Previous Season, LFL veya Sezon Etkisi detayına tıklandığında artık \"LFL kaynağı değişti\" uyarısı çıkmıyor. Buyer Log, Referansları yenile komutunu kendisi bir kez çalıştırıyor ve sipariş detaylarını güncel kaynakla açıyor. Yenileme başarısız olursa kayıtlı referanslar korunuyor ve neden bildiriliyor.",
+        "en": "After a source update such as an ASAS refresh, clicking Previous Season, LFL or Season Impact details no longer shows the \"LFL source changed\" warning. Buyer Log runs Refresh references once by itself and opens the order details from the current source. If the refresh fails, saved references are preserved and the reason is shown."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-lfl-stale-detail-auto-refresh.png",
+        "alt": {
+          "tr": "Otomatik referans yenilemesinden sonra açılan LFL sipariş detayları",
+          "en": "LFL order details opened after the automatic reference refresh"
+        },
+        "caption": {
+          "tr": "Demo verisinde kaynak yenilendikten sonra LFL ↗: detaylar açılıyor, yalnız Referanslar yenilendi bilgisi görünüyor.",
+          "en": "Demo LFL ↗ after a source refresh: details open with only the References refreshed notice."
+        }
+      }
+    }
+  ]
+}
