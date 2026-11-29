@@ -3888,8 +3888,9 @@ async function updateCollectionPermission(req, res, revoke = false) {
        Kıdemli Yönetici rolleri de COLLECTIONS.MANAGE taşır; tek başına bu yetki
        kişinin kendine veya ekibine herhangi bir buyer'ın Koleksiyonunu (satır,
        fiyat, görsel ve bağlı fiyat talepleri) açmasına izin veriyordu. Rol ve
-       hiyerarşi Koleksiyon erişimini genişletmez; arayüz yalnız kendi izinlerini
-       yönetir (ownerId göndermez). */
+       hiyerarşi Koleksiyon erişimini genişletmez. Koleksiyon paneli yalnız kendi
+       izinlerini yönetir (ownerId göndermez); sahip adına yönetim Moderatörün
+       Ekip Yetkisi penceresindedir (/api/collection-permissions-admin). */
     if (!ownsWorkspace && !(isModeratorProfile(req.currentUser) && userAccess.hasCapability(req.currentUser, 'COLLECTIONS.MANAGE'))) return res.status(403).json({ error: 'Başka bir kullanıcının Koleksiyon izinlerini değiştirme yetkiniz bulunmuyor. / You do not have permission to change another user\'s Collection permissions.', code: 'COLLECTION_GRANT_DENIED' });
     const result = revoke
       ? await collectionPermissions.removeGrant({ ownerId, granteeId, actorId: req.currentUser.id })
@@ -3906,6 +3907,23 @@ async function updateCollectionPermission(req, res, revoke = false) {
     res.json({ ok: true, ...result });
   } catch (err) { res.status(err.statusCode || 500).json({ error: err.message || 'Koleksiyon izni güncellenemedi.', code: err.code || 'COLLECTION_PERMISSION_WRITE_FAILED', currentRevision: err.currentRevision }); }
 }
+/* Moderatör yetki yönetimi (v2026-11-29): bütün sahip → kullanıcı Koleksiyon
+   izinlerini listeler. Yazım ayrı bir yol açmaz; sahip adına izin, yukarıdaki
+   updateCollectionPermission ile aynı Moderatör + COLLECTIONS.MANAGE kuralından geçer. */
+app.get('/api/collection-permissions-admin', userAccess.requireArea('koleksiyon'), async (req, res) => {
+  try {
+    if (!(isModeratorProfile(req.currentUser) && userAccess.hasCapability(req.currentUser, 'COLLECTIONS.MANAGE'))) return res.status(403).json({ error: 'Koleksiyon izinlerini yalnız Moderatör yönetebilir. / Only a Moderator can manage Collection permissions.', code: 'COLLECTION_PERMISSION_ADMIN_DENIED' });
+    await refreshCollectionPermissionScope();
+    const state = await collectionPermissions.read();
+    // Rol Koleksiyon erişimini genişletmez: Moderatörler de sahip/alıcı olarak listelenir.
+    const users = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false)
+      .map(profile => ({ id: profile.id, displayName: profile.displayName, username: profile.username }));
+    const known = new Set(users.map(user => user.id));
+    const grants = (state.grants || []).filter(grant => known.has(grant.ownerId) && known.has(grant.granteeId))
+      .map(grant => ({ ownerId: grant.ownerId, granteeId: grant.granteeId, level: grant.level }));
+    res.set('Cache-Control', 'no-store').json({ revision: state.revision, grants, users });
+  } catch (err) { res.status(err.statusCode || 500).json({ error: err.message || 'Koleksiyon izinleri okunamadı.', code: err.code || 'COLLECTION_PERMISSION_READ_FAILED' }); }
+});
 app.put('/api/collection-permissions/:granteeId', userAccess.requireArea('koleksiyon'), express.json({ limit: '16kb' }), (req, res) => updateCollectionPermission(req, res, false));
 app.delete('/api/collection-permissions/:granteeId', userAccess.requireArea('koleksiyon'), express.json({ limit: '16kb' }), (req, res) => updateCollectionPermission(req, res, true));
 // Multi-Buyer Collection is a read-only projection.  The server intersects the

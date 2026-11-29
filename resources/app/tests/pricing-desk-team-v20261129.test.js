@@ -151,6 +151,15 @@ test('arayüz sözleşmesi: sahip rozeti listede başta, hücrede giren kişi, e
   assert.match(q, /qLang\('Görüntüleme','View'\)/);
   assert.match(q, /qLang\('Düzenleme','Edit'\)/);
   assert.match(q, /function qTeamLevel\(/);
+  // Moderatör yetki yönetimi: Koleksiyon sekmesi mevcut sahip adına izin yolunu kullanır.
+  assert.match(q, /qApi\('\/api\/collection-permissions-admin'\)/);
+  assert.match(q, /method:'PUT',body:JSON\.stringify\(\{level,ownerId\}\)/);
+  assert.match(q, /method:'DELETE',body:JSON\.stringify\(\{ownerId\}\)/);
+  assert.match(q, /openTeamAccess:qOpenTeamAccessModal/);
+  assert.match(q, /editable&&initialTab==='collection'/, 'Koleksiyon sekmesi yalnız Moderatöre');
+  const app = read('public/app-main.js');
+  assert.match(app, /\$\{kolIsModerator\(\)\?`<div class="kolPermAdmin">/);
+  assert.match(app, /window\.BL_QUOTATIONS\.openTeamAccess\('collection'\)/);
   assert.match(pd, /data-who="\$\{esc\(who\.initials\)\}"/);
   assert.match(pd, /E\.priceEnteredBy\(/);
   assert.match(server, /app\.put\('\/api\/quotations\/team', userAccess\.requireCapability\('QUOTATIONS\.VIEW'\)/);

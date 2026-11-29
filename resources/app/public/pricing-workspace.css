@@ -101,3 +101,11 @@
 .quotationOwnerName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .quotationOwnerMark{display:inline-grid;place-items:center;flex:none;min-width:22px;height:18px;padding:0 3px}
 .quotationAccessUser .quotationOwnerMark{margin-right:2px}
+.quotationTeamTabs{margin:0 0 8px}
+.quotationCollectionOwner{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.quotationCollectionOwner select{min-width:0;flex:1}
+/* Sekme bölmeleri kartın flex düzenini sürdürür: liste kayar, alt düğmeler görünür kalır. */
+.quotationAccessCard>.quotationTeamPane{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.quotationAccessCard>.quotationTeamPane[hidden]{display:none}
+.quotationTeamPane>.verHistSub{padding:0 14px 6px}
+.quotationTeamTabs{padding:0 14px}

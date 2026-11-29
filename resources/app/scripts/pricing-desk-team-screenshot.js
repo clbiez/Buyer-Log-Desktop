@@ -97,6 +97,28 @@ const request = (title, models) => ({
     await page.click('#quotationTeamModal [data-team-save]');
     await page.waitForSelector('#quotationTeamModal', { state: 'detached', timeout: 15000 });
     assert.equal((await patchAs(can, reqB, reqB.items[0], '5,10')).status, 200, 'arayüzden verilen düzenleme yetkisi sunucuda geçerli');
+    // Koleksiyon sekmesi (Moderatör): Ayşe'nin Koleksiyonuna Can'a görüntüleme, sonra herkese görüntüleme.
+    await page.click('[data-q-team]');
+    await page.click('#quotationTeamModal [data-team-tab="collection"]');
+    await page.waitForSelector('#quotationTeamModal [data-kperm-list] select[data-kperm-grantee]', { timeout: 15000 });
+    await page.selectOption('#quotationTeamModal [data-kperm-owner]', ayse.id);
+    const grantsOf = async () => (await (await api('/api/collection-permissions-admin')).json()).grants.filter(grant => grant.ownerId === ayse.id);
+    await page.selectOption(`#quotationTeamModal select[data-kperm-grantee="${can.id}"]`, 'view');
+    await page.waitForFunction(id => !document.querySelector(`#quotationTeamModal select[data-kperm-grantee="${id}"]`).disabled, can.id);
+    assert.deepEqual((await grantsOf()).map(grant => [grant.granteeId, grant.level]), [[can.id, 'view']]);
+    await page.click('#quotationTeamModal [data-kperm-all-view]');
+    await page.waitForFunction(() => !document.querySelector('#quotationTeamModal [data-kperm-all-view]').disabled, null, { timeout: 30000 });
+    const after = await grantsOf();
+    assert.ok(after.length >= 4 && after.every(grant => grant.level === 'view'), JSON.stringify(after));
+    if (process.env.TEAM_MODAL_SHOT) await page.locator('#quotationTeamModal .quotationAccessCard').screenshot({ path: process.env.TEAM_MODAL_SHOT.replace(/\.png$/, '-collection.png') });
+    await page.keyboard.press('Escape');
+    // Koleksiyon ekranındaki Moderatör kısayolu aynı pencereyi Koleksiyon sekmesinde açar.
+    await page.evaluate(() => switchTab('koleksiyon'));
+    await page.waitForSelector('#kolScopeBar details.kolScopeWorkspace summary', { timeout: 60000 });
+    await page.click('#kolScopeBar details.kolScopeWorkspace summary');
+    await page.click('#kolScopeBar [data-kol-perm-admin]');
+    await page.waitForSelector('#quotationTeamModal [data-team-pane="collection"]:not([hidden])', { timeout: 15000 });
+    await page.keyboard.press('Escape');
     assert.deepEqual(app.errors, []);
     console.log(JSON.stringify({ screenshot, modal, chips: view.chips, marks: view.marks.length }, null, 1));
   } finally { await app.close(); }
