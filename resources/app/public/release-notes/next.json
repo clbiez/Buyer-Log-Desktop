@@ -3,12 +3,12 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: Model Sınıfı kartlar, set parçaları ve kapsamlı sınıflandırma",
-    "en": "Collection: Model Class cards, set pieces and scoped classification"
+    "tr": "Fiyat Masası ekip çalışması ve güvenli kayıt · Koleksiyon: Model Sınıfı kartlar, set parçaları ve kapsamlı sınıflandırma",
+    "en": "Pricing Desk team work and safe saving · Collection: Model Class cards, set pieces and scoped classification"
   },
   "summary": {
-    "tr": "Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir. Giriş ekranı sadeleşti ve sol alta tema düğmesi eklendi. BL logosu, kullanıcı avatarları ve Windows simgesi kare ve ince çerçeveli.",
-    "en": "Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models. The simpler sign-in screen includes a lower-left theme toggle. The BL logo, user avatars and Windows icon are square with thin borders."
+    "tr": "Fiyat Masası'nda talebi açan kişi renkli rozetle, fiyatı giren kişi renkli alt çizgiyle görünür; Moderatör Fiyat Masası ekibini ve Koleksiyon izinlerini tek pencereden yönetir; başkalarının fiyatları yazarken canlı gelir ve kaydedilemeyen fiyat kırmızı işaretlenip yeniden denenir. Model Sınıfı okunur bir koddan ve renkli özellik kartlarından oluşur, set parçalarını ayrı yazar, özellik bazlı filtrelenir, sunumda kart olarak görünür ve eksik, işaretli veya tek model için ayrı ayrı çalıştırılabilir. Giriş ekranı sadeleşti ve sol alta tema düğmesi eklendi. BL logosu, kullanıcı avatarları ve Windows simgesi kare ve ince çerçeveli.",
+    "en": "Pricing Desk shows who opened each request with a coloured badge and who entered each price with a coloured underline; the Moderator manages the Pricing Desk team and Collection access in one window; others' prices arrive live while you type and unsaved prices are marked red and retried. Model Class is a readable code with coloured attribute cards, writes set pieces separately, filters by attribute, appears as cards in presentations and can be run for missing, checked or single models. The simpler sign-in screen includes a lower-left theme toggle. The BL logo, user avatars and Windows icon are square with thin borders."
   },
   "changes": [
     {
