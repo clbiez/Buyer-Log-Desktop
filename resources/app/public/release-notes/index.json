@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.27",
+      "publishedAt": "2026-11-29",
+      "title": {
+        "tr": "FOB hesaplayıcısında lisans sözleşmesi arama · Büyük veride güvenli yenileme",
+        "en": "License contract search in the FOB calculator · Reliable refresh on large data"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 0,
+        "fixes": 3
+      },
+      "file": "release-notes/8.0.27/release.json"
+    },
+    {
       "version": "8.0.26",
       "publishedAt": "2026-11-29",
       "title": {

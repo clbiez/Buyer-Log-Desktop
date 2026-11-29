@@ -3,81 +3,150 @@
   "publishedAt": "2026-11-29",
   "bootstrapVisual": false,
   "title": {
-    "tr": "FOB hesaplayıcısında lisans sözleşmesi arama · Büyük veride güvenli yenileme",
-    "en": "License contract search in the FOB calculator · Reliable refresh on large data"
+    "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen",
+    "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio"
   },
   "summary": {
-    "tr": "Licence Cards ve Tools üzerinden açılan FOB / Supp. FOB hesaplayıcılarında lisans sözleşmesini listede arayarak seçebilirsiniz. Koleksiyon seçim çubuğundaki × tüm seçimleri temizler. Büyük veride yenileme artık COMPUTE_SOURCE_TOO_LARGE hatasıyla düşmüyor.",
-    "en": "Use the searchable contract list in the FOB / Supp. FOB calculators in Licence Cards and Tools. The × on the Collection selection bar clears all selections. Refresh on large data no longer fails with COMPUTE_SOURCE_TOO_LARGE."
+    "tr": "Model Sınıfı LCW AI’a aynı anda iki istek gönderir, güvenilmeyen detayları yazmaz ve çift tıkla elle düzeltilebilir. Sunum Stüdyosunda her gruplama kırılımının yanındaki tikle o kırılımı grup başlığından çıkarabilirsiniz. Akıllı düzen grupları bölmeden sayfalara dağıtır ve her grubun kartlarını bölgesini dolduracak en büyük ölçüye getirir; geniş kartlarda boş satır kalmaz.",
+    "en": "Model Class sends two LCW AI requests at once, no longer writes unreliable details and can be corrected manually with a double-click. In Presentation Studio, use the checkbox next to each grouping level to leave it out of group titles. Smart layout spreads whole groups over the pages and gives each group the largest cards that fill its region; wide cards no longer keep empty lines."
   },
   "changes": [
     {
-      "id": "fob-calculator-contract-search",
-      "type": "feature",
+      "id": "collection-model-class-parallel",
+      "type": "improvement",
       "module": {
-        "tr": "Lisans Kartları ve Araçlar",
-        "en": "Licence Cards and Tools"
+        "tr": "Koleksiyon",
+        "en": "Collection"
       },
       "title": {
-        "tr": "FOB hesaplayıcısında lisans sözleşmesi arama",
-        "en": "License contract search in the FOB calculator"
+        "tr": "Model Sınıfı: LCW AI’a aynı anda iki istek",
+        "en": "Model Class: two LCW AI requests at once"
       },
       "body": {
-        "tr": "Sözleşme listesini açıp lisans adı, lisansör, kategori, sezon, tarih veya royalty oranına göre arayın. Sonuçlardan fareyle veya klavyeyle sözleşme seçin.",
-        "en": "Open the contract list and search by license name, licensor, category, season, date, or royalty rate. Select a contract from the results with the mouse or keyboard."
+        "tr": "Sınıflandırma artık LCW AI’ı tek tek beklemez; aynı anda iki pafta gönderir. Üçüncü yuva LCW AI sohbeti ve BOM analizi için boş kalır: LCW AI meşgul derse sınıflandırma kendiliğinden tek isteğe iner, sohbet beklemez. Hız sınırında tüm istekler birlikte bekler; giriş, kota veya görsel doğrulama sorununda çalışma durur ve nedeni başlıkta görünür.",
+        "en": "Classification no longer waits for LCW AI one request at a time; it sends two sheets at once. The third slot stays free for the LCW AI chat and BOM analysis: when LCW AI reports busy, classification drops to a single request on its own and the chat does not wait. On a rate limit all requests wait together; on a sign-in, quota or image verification problem the run stops and the reason shows in the header."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none",
+        "reason": {
+          "tr": "Arka plan istek düzeni değişti; ekranda değişen bir öğe yok (ilerleme göstergesi aynı).",
+          "en": "The background request pattern changed; no on-screen element changed (the progress indicator is the same)."
+        }
+      }
     },
     {
-      "id": "collection-selection-bar-clear",
+      "id": "collection-model-class-details",
       "type": "fix",
       "module": {
         "tr": "Koleksiyon",
         "en": "Collection"
       },
       "title": {
-        "tr": "Seçim çubuğundaki × seçimleri temizler",
-        "en": "The × on the selection bar clears selections"
+        "tr": "Model Sınıfı: güvenilmeyen detaylar yazılmaz",
+        "en": "Model Class: unreliable details are no longer written"
       },
       "body": {
-        "tr": "Koleksiyonda model seçince açılan çubuğun sağındaki × artık yalnız çubuğu gizlemiyor; tüm model seçimlerini kaldırıyor. Yanlışlıkla temizlerseniz bildirimdeki Geri al ile seçimi geri getirebilirsiniz.",
-        "en": "In Collection, the × at the right of the selection bar no longer just hides the bar; it removes all model selections. If you clear them by mistake, use Undo in the notification to restore them."
+        "tr": "Kontrast astar, kontrast ribana, şerit, biye ve kontrast kol gibi renk/kumaş farkına dayanan detaylar; nakış, aplike, arma ve pul gibi süslemeler; kesik kenar ve yıpratma gibi yıkama efektleri artık sınıfa yazılmaz. Bunlar çizimden güvenilir okunmuyordu; baskı ve artwork zaten PLM BOM’dan gelir. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir; sınıf kodu da kısalır (ör. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB).",
+        "en": "Details based on colour or fabric contrast (contrast lining, contrast rib, tape, piping, contrast sleeve), embellishments (embroidery, appliqué, badges, sequins) and wash effects (raw edge, distressed) are no longer written into the class. They could not be read reliably from the sketch; print and artwork already come from the PLM BOM. Existing records are corrected without asking LCW AI again, and the class code gets shorter (e.g. HOD-KP.CLN-3TB260-FB → HOD-KP-3TB260-FB)."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
     },
     {
-      "id": "refresh-large-data-compute-budget",
-      "type": "fix",
+      "id": "collection-model-class-manual",
+      "type": "feature",
       "module": {
-        "tr": "Veri Yönetimi ve Yenileme",
-        "en": "Data Management and Refresh"
+        "tr": "Koleksiyon",
+        "en": "Collection"
       },
       "title": {
-        "tr": "Büyük veride yenileme artık bütçe hatasıyla düşmüyor",
-        "en": "Refresh no longer fails with a budget error on large data"
+        "tr": "Model Sınıfı: çift tıkla elle düzeltme",
+        "en": "Model Class: correct manually with a double-click"
       },
       "body": {
-        "tr": "Yenilenen veri yerel hesaplama kopyası için ayrılan disk bütçesine sığmadığında yenileme “COMPUTE_SOURCE_TOO_LARGE” ile başarısız oluyordu. Yenileme artık tamamlanıyor ve ekranlar aynı sonuçları gösteriyor; bu durumda hesaplamalar biraz daha yavaş olabilir. Bu hata yine görünürse ağ veya eşleme sorunu olarak değil, Buyer Log kapasite hatası olarak açıklanır.",
-        "en": "When refreshed data did not fit in the disk budget reserved for the local compute copy, refresh failed with “COMPUTE_SOURCE_TOO_LARGE”. Refresh now completes and screens show the same results; calculations may be slightly slower in this case. If this error still appears, it is explained as a Buyer Log capacity error rather than a network or mapping problem."
+        "tr": "Model Sınıfı hücresine çift tıklayınca açılan pencerede LCW AI okuması özellik bazında düzeltilebilir: ürün ailesi, yaka, kapama, kol boyu, bel, paça, boy, gövde kurgusu ve detaylar. Boş seçim LCW AI değerini kullanır; set modellerde her parça ayrı düzeltilir. Düzeltmeler ayrı saklanır ve model yeniden sınıflandırıldığında da korunur; \"LCW AI sonucuna dön\" ile kaldırılır. Kim düzelttiği hücre ipucunda görünür ve filtrede \"Elle düzeltilmiş\" seçilebilir. Kumaş ve baskı PLM’den kuralla gelmeye devam eder.",
+        "en": "Double-click a Model Class cell to correct the LCW AI reading per attribute: product family, neckline, closure, sleeve length, waist, leg shape, length, construction and details. An empty choice uses the LCW AI value; in sets each piece is corrected separately. Corrections are stored separately and kept when the model is classified again; \"Back to LCW AI result\" removes them. Who corrected it shows in the cell tooltip, and the filter offers \"Corrected manually\". Fabric and print still come from PLM by rule."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
     },
     {
-      "id": "header-filter-panels-uniform",
+      "id": "collection-model-class-set-fabric",
       "type": "fix",
       "module": {
-        "tr": "CP · Siparişler",
-        "en": "CP · Orders"
+        "tr": "Koleksiyon",
+        "en": "Collection"
       },
       "title": {
-        "tr": "Sayısal sütun filtreleri diğer filtrelerle aynı çalışır",
-        "en": "Number column filters work like the other filters"
+        "tr": "Model Sınıfı: takımlarda kumaş tipi ve gramaj",
+        "en": "Model Class: fabric type and weight in sets"
       },
       "body": {
-        "tr": "FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT ve Ex→Retail filtrelerinde değer seçimi artık paneli kapatmıyor; seçimi Uygula, Geçerli Seçime Ekle veya Filtreyi Kaldır ile tamamlayın. Tarih sütunlarındaki Revizyon seçimi de Uygula ile birlikte uygulanır. Satırlar yüklenirken açılan filtre, yükleme bitince değerleriyle kendiliğinden açılır.",
-        "en": "In the FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT and Ex→Retail filters, selecting a value no longer closes the panel; finish with Apply, Add to Current or Remove Filter. The Revision choice in date columns is also applied with Apply. A filter opened while rows are loading now opens with its values once loading finishes."
+        "tr": "Takım modellerinde Model Sınıfı kumaşı \"Kumaş ?\" ve gramajsız gösteriyordu: sınıflandırma ham PLM kumaş metni yerine Kumaş sütununda görünen özeti okuyordu ve A/B parçalarını ayıramıyordu. Artık ham PLM metni okunur; her parçanın tipi ve gramajı ayrı yazılır, kumaş kodu da korunur. Mevcut kayıtlar LCW AI’a yeniden sorulmadan düzelir. Kumaş metni ve arayüz dili değişikliği artık modelleri yeniden LCW AI’a göndermez; kumaş her zaman güncel PLM metninden kuralla okunur.",
+        "en": "In sets, Model Class showed the fabric as \"Fabric ?\" without a weight: classification read the summary shown in the Fabric column instead of the raw PLM fabric text and could not split pieces A/B. It now reads the raw PLM text; each piece gets its own type and weight and the fabric code is kept. Existing records are corrected without asking LCW AI again. Changing the fabric text or the interface language no longer sends models to LCW AI again; the fabric is always read by rule from the current PLM text."
       },
-      "visual": { "kind": "none" }
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-header-levels",
+      "type": "feature",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Grup başlığında gösterilecek kırılımları seçin",
+        "en": "Choose which levels appear in group titles"
+      },
+      "body": {
+        "tr": "Gruplama çubuğundaki her kırılımın yanında bir tik var. Tiki kaldırdığınız kırılım grup başlıklarında yazılmaz; gruplar, sıralama ve yerleşim aynı kalır. Tercih taslakla birlikte kaydedilir, tiki geri koyunca başlık geri gelir.",
+        "en": "Each level in the grouping bar has a checkbox. A level you uncheck is not written in group titles; groups, order and layout stay the same. The choice is saved with the draft, and checking it again brings the title back."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-smart-layout",
+      "type": "feature",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Akıllı düzen: sayfalar tek tıkla dengeli dolar",
+        "en": "Smart layout: pages fill evenly in one click"
+      },
+      "body": {
+        "tr": "Akıllı düzen grupları bölmeden, sırayla sayfalara dağıtır. Sayfa, üzerindeki gruplar arasında yan yana ya da üst üste paylaştırılır. Her grup kendi bölgesini, görsellerinin oranına uygun en büyük kartlarla doldurur; takım gibi uzun görselli gruplar yüksek kart alır. Kart boyutu Büyük, Dengeli veya Sık seçilebilir. Tek sayfaya sığmayan grup eşit parçalara bölünür; bu seçenek kapatılabilir. Sayfa araç çubuğundaki düğme yalnız o sayfayı düzenler: bir grubu sayfaya sürükleyip bu düğmeye basın. Sonuç, sürükleyip boyutlandırabileceğiniz grup alanlarıdır. İşlem Ctrl+Z ile tek adımda geri alınır.",
+        "en": "Smart layout spreads groups over the pages in order, without splitting them. Each page is shared between its groups, side by side or stacked. Every group fills its region with the largest cards that suit its image proportions; groups with tall images, such as sets, get tall cards. Choose Large, Balanced or Compact card size. A group that does not fit one page is split into equal parts; you can turn this off. The button on the page toolbar arranges only that page: drag a group onto the page, then press it. The result is group areas you can drag and resize. Undo it in one step with Ctrl+Z."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "presentation-studio-card-text-fit",
+      "type": "fix",
+      "module": {
+        "tr": "Sunum Stüdyosu",
+        "en": "Presentation Studio"
+      },
+      "title": {
+        "tr": "Geniş kartta boş satır, başlıkta kesik kumaş bilgisi kalmaz",
+        "en": "No empty lines in wide cards, no cut fabric details in titles"
+      },
+      "body": {
+        "tr": "Grup alanında büyüyen kartlarda bilgiler kartın kendi genişliğine göre yerleşir; artan yükseklik görsele kalır, metnin altında boş satırlar oluşmaz. Uzun kompozisyon gibi sığmayan çipler “…” ile kesilmek yerine alt satıra geçer. Bir gruptan ayrılan kartların yeni grup başlığı artık tek satıra sıkışıp kesilmiyor.",
+        "en": "In cards that grow inside a group area, details are laid out for the card’s own width; the extra height goes to the image and no empty lines remain below the text. Chips that do not fit, such as a long composition, wrap to the next line instead of being cut with “…”. The title of a group made from separated cards no longer squeezes into one line and gets cut."
+      },
+      "visual": {
+        "kind": "none"
+      }
     },
     {
       "id": "pricing-desk-matrix-header-and-filters",

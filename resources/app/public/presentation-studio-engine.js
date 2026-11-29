@@ -44,7 +44,7 @@
   const SOURCES = Object.freeze(['koleksiyon', 'cp', 'orders']);
   function createDoc({ ids = [], fields = [], levels = [], title = '', source = 'koleksiyon' } = {}) {
     return { v: 2, source: SOURCES.includes(source) ? source : 'koleksiyon', title: text(title, LIMITS.title), page: { preset: 'A4', orient: 'landscape', cw: 297, ch: 210 }, style: defaultStyle(fields),
-      grouping: { levels: levels.slice(0, LIMITS.levels), breakTop: false }, pages: [{ id: 'p1', flow: true, auto: true }], cards: {}, order: ids.slice(0, LIMITS.cards), areas: {}, splits: {}, labels: {}, ai: {}, seq: 2 };
+      grouping: { levels: levels.slice(0, LIMITS.levels), hidden: [], breakTop: false }, pages: [{ id: 'p1', flow: true, auto: true }], cards: {}, order: ids.slice(0, LIMITS.cards), areas: {}, splits: {}, labels: {}, ai: {}, seq: 2 };
   }
   function normalizeStyle(raw, allowedFields) {
     const s = raw && typeof raw === 'object' ? raw : {}, out = defaultStyle([]);
@@ -72,6 +72,8 @@
       out[k] = { page: a.page, x: Math.max(0, x), y: Math.max(0, y), w: Math.max(20, w), h: Number.isFinite(h) ? Math.max(0, h) : 0 };
       if (a.mode === 'spread') out[k].mode = 'spread';
       if (Number.isFinite(Number(a.z)) && Number(a.z) > 0) out[k].z = Math.min(1e9, Math.round(Number(a.z)));
+      // r: akıllı düzenin grup görsel oranı (yükseklik/genişlik); sığdır ızgarası bu oranla seçilir.
+      if (Number.isFinite(Number(a.r)) && Number(a.r) > 0) out[k].r = Math.round(clamp(Number(a.r), 0.3, 4) * 100) / 100;
     }
     return out;
   }
@@ -81,6 +83,8 @@
     for (const [k, v] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(0, 400)) {
       if (typeof k !== 'string' || k.length > 2000 || !v || !Array.isArray(v.vals)) continue;
       out[k] = { vals: v.vals.slice(0, LIMITS.levels).map(x => text(x, 200)) };
+      // auto: akıllı düzenin böldüğü parça (yeniden düzenlemede özgün gruba (of) döner).
+      if (v.auto === true && typeof v.of === 'string' && v.of.length <= 2000) { out[k].auto = true; out[k].of = v.of; }
     }
     return out;
   }
@@ -92,7 +96,10 @@
   }
   function normalizeGrouping(raw, allowedFields) {
     const g = raw && typeof raw === 'object' ? raw : {}, allowed = allowedFields ? new Set(allowedFields) : null;
-    return { levels: [...new Set(Array.isArray(g.levels) ? g.levels.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.levels), breakTop: g.breakTop === true };
+    const levels = [...new Set(Array.isArray(g.levels) ? g.levels.map(String) : [])].filter(f => !allowed || allowed.has(f)).slice(0, LIMITS.levels);
+    // hidden: grup başlığında yazılmayan kırılımlar (gruplama aynı kalır; yalnız başlık metni).
+    const hidden = Array.isArray(g.hidden) ? levels.filter(f => g.hidden.map(String).includes(f)) : [];
+    return { levels, hidden, breakTop: g.breakTop === true };
   }
   /* Kayıtlı belge yeniden açılırken: bilinmeyen kayıtlar ve sınır dışı
      değerler atılır, yeni seçilen kayıtlar sıranın sonuna eklenir. */
@@ -166,7 +173,7 @@
     const fieldLines = s.fields.map((_, i) => lineCount(text && text.fieldLines && text.fieldLines[i])), hLine = s.hfs * 1.3;
     // Başlık bandı: grup adının w genişliğinde gerektirdiği satır kadar uzar.
     const hdrH = hd => (!hH ? 0 : hH + (text && typeof text.hdrLines === 'function' ? lineCount(text.hdrLines(hd, hd.w)) - 1 : 0) * hLine);
-    return { w, h, m, cx, cy, cw, ch, bottom: cy + ch, gap, cols, cellW, cellH, th, hH, hGap, cap: cols * rows, groupGap, fieldLines, hLine, hdrH };
+    return { w, h, m, cx, cy, cw, ch, bottom: cy + ch, gap, cols, cellW, cellH, th, hH, hGap, cap: cols * rows, groupGap, fieldLines, hLine, hdrH, textH: lines => textHeight(s, lines) };
   }
 
   // localeCompare her çağrıda karşılaştırıcı kurar; aynı seçeneklerle tek Collator (aynı sıralama).
@@ -185,18 +192,22 @@
   }
   /* groupOf(id) → { key, vals } — anahtar normalize kimlik, vals görünen değerler. */
   function effectiveKey(doc, id, groupOf) { const c = doc.cards[id]; return c && c.vgroup != null ? c.vgroup : groupOf(id).key; }
-  function buildChunks(doc, g, groupOf, skip = null) {
+  /* Grupları sunum sırasıyla döndürür: [{ key, vals, items }]; skip'teki anahtarlar alınmaz. */
+  function orderedGroups(doc, groupOf, skip = null, { pinned = false } = {}) {
     const n = doc.grouping.levels.length, map = new Map(), valsOf = new Map(), ordOf = new Map();
     for (const id of doc.order) { const gi = groupOf(id); if (!valsOf.has(gi.key)) { valsOf.set(gi.key, gi.vals); if (gi.ord) ordOf.set(gi.key, gi.ord); } }
     for (const id of doc.order) {
       const c = doc.cards[id];
-      if (c && (c.excluded || c.pinned)) continue;
+      if (c && (c.excluded || (c.pinned && !pinned))) continue;
       const key = effectiveKey(doc, id, groupOf);
       if (skip && skip.has(key)) continue; // grup alanındaki kartlar akışa girmez
       if (!map.has(key)) map.set(key, { key, vals: valsOf.get(key) || splitVals(doc, key) || key.split(SEP), items: [] });
       map.get(key).items.push(id);
     }
-    const groups = [...map.values()].sort((a, b) => compareVals(a.vals, b.vals, n, ordOf.get(a.key), ordOf.get(b.key)));
+    return [...map.values()].sort((a, b) => compareVals(a.vals, b.vals, n, ordOf.get(a.key), ordOf.get(b.key)));
+  }
+  function buildChunks(doc, g, groupOf, skip = null) {
+    const n = doc.grouping.levels.length, groups = orderedGroups(doc, groupOf, skip);
     const out = []; let prev = null;
     for (const gr of groups) {
       const total = gr.items.length, k = doc.style.keepGroups ? Math.ceil(total / g.cap) : 1;
@@ -348,8 +359,9 @@
       }
       for (const [k, ids] of byKey) {
         // Alan sayfa kenar boşluğunun (baskı payı) içinde kalır.
-        const a = doc.areas[k], w = clamp(a.w, Math.min(g.cellW, g.cw), g.cw), y = clamp(a.y, g.m, g.bottom - g.hH - g.hGap - g.th - 24);
-        const spec = { key: k, page: a.page, x: clamp(a.x, g.m, g.w - g.m - w), y, w, h: a.h > 0 ? Math.min(a.h, g.bottom - y) : 0, mode: a.mode === 'spread' ? 'spread' : 'fit', z: a.z || 0, ids, total: ids.length, vals: valsOf.get(k) || splitVals(doc, k) || k.split(SEP), cont: false };
+        // Yüksekliği verilmiş "sığdır" alanı kartlarını ölçekler: genel kart genişliğinden dar olabilir (en az 48 pt).
+        const a = doc.areas[k], fitted = a.h > 0 && a.mode !== 'spread', w = clamp(a.w, Math.min(fitted ? 48 : g.cellW, g.cw), g.cw), y = clamp(a.y, g.m, g.bottom - g.hH - g.hGap - g.th - 24);
+        const spec = { key: k, page: a.page, x: clamp(a.x, g.m, g.w - g.m - w), y, w, h: a.h > 0 ? Math.min(a.h, g.bottom - y) : 0, mode: a.mode === 'spread' ? 'spread' : 'fit', z: a.z || 0, r: a.r || 0, ids, total: ids.length, vals: valsOf.get(k) || splitVals(doc, k) || k.split(SEP), cont: false };
         (areaSpecs.get(a.page) || areaSpecs.set(a.page, []).get(a.page)).push(spec);
         areaKeys.add(k);
       }
@@ -391,7 +403,7 @@
         }
       }
       if (sp.h > 0 && !sp.cont) {
-        const H = Math.min(sp.h, limit - y), bodyH = H - hd.h - g.hGap, n = sp.ids.length, ratio = (g.cellH - g.th) / g.cellW;
+        const H = Math.min(sp.h, limit - y), bodyH = H - hd.h - g.hGap, n = sp.ids.length, ratio = sp.r || (g.cellH - g.th) / g.cellW;
         let best = null, grow = null;
         for (let c = 1; c <= Math.min(n, 24); c++) {
           const rws = Math.ceil(n / c), cwW = (sp.w - (c - 1) * g.gap) / c;
@@ -681,6 +693,149 @@
     for (const r of placed) { const spec = doc.areas[r.key]; setArea(doc, r.key, { ...spec, x: r.x, y: r.y, w: r.w, h: fill ? r.h : spec.h }); }
     return placed.length;
   }
+  /* ---------------- Akıllı düzen ----------------
+     Gruplar bütün kalır ve sunum sırasıyla sayfalara dağılır. Sayfa, gruplar arasında art arda ikiye
+     bölünür (yan yana ya da üst üste; giyotin kesimi); her grup kendi dikdörtgeninde kartlarını en büyük
+     görselle gösteren ızgarayı alır (alanın "sığdır" kuralıyla aynı hesap). Sayfa düzeni, en küçük görselin
+     en büyük olduğu bölmedir (gruplar arasında dengeli ölçü), eşitlikte toplam büyük olan. Bir sayfaya,
+     en küçük görsel minW'nin altına düşmeden sığan en çok grup alınır. Tek başına sayfaya sığmayan grup
+     (split) dengeli parçalara bölünür: 19 kart → 10 + 9 (15 + 4 değil). Saf hesap; belgeyi değiştirmez. */
+  const SMART_RATIOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(k => k / 12);
+  /* Grup dikdörtgeni → en iyi ızgara (alanın "sığdır" seçimiyle aynı: en geniş görsel, eşitlikte az boş hücre).
+     w/h alanın tamamı (başlık dahil). size: görselin yönden bağımsız ölçüsü √(en × boy); dikey görselli
+     grup yatay görselli grupla aynı ölçekte karşılaştırılır. */
+  function smartLeaf(g, part, w, h, hdr) {
+    // Yerleşimin alan sınırlarıyla aynı: en az 48 pt genişlik ve başlık + bir kart satırı + 24 pt (alan yukarı itilmez).
+    if (w < 48 || h < g.hH + g.hGap + g.th + 24) return null;
+    const hh = hdr(part, w), bodyH = h - hh - g.hGap, n = part.n, r = part.r;
+    if (bodyH <= 0) return null;
+    let best = null;
+    for (let c = 1; c <= Math.min(n, 24); c++) {
+      const rws = Math.ceil(n / c), cw = (w - (c - 1) * g.gap) / c;
+      if (cw < 40) break;
+      const ch = (bodyH - (rws - 1) * g.gap) / rws, size = Math.min(cw, (ch - g.th) / r);
+      if (ch - g.th >= 16 && size >= 40 && (!best || size > best.iw + 0.01 || (Math.abs(size - best.iw) <= 0.01 && c * rws - n < best.empty))) best = { c, iw: size, empty: c * rws - n };
+    }
+    if (best) best.size = best.iw * Math.sqrt(r);
+    return best;
+  }
+  function smartCompose(g, parts, rect, hdr) {
+    const memo = new Map(), gg = g.groupGap;
+    const better = (a, b) => !b || a.min > b.min + 0.5 || (Math.abs(a.min - b.min) <= 0.5 && a.sum > b.sum + 0.5);
+    const solve = (i, j, w, h) => {
+      const key = `${i},${j},${w.toFixed(1)},${h.toFixed(1)}`;
+      if (memo.has(key)) return memo.get(key);
+      let best = null;
+      if (j - i === 1) {
+        const leaf = smartLeaf(g, parts[i], w, h, hdr);
+        if (leaf) best = { min: leaf.size, sum: leaf.size * parts[i].n, cells: [{ i, x: 0, y: 0, w, h }] };
+      } else {
+        for (let k = i + 1; k < j; k++) for (const vert of [true, false]) {
+          const len = (vert ? w : h) - gg;
+          if (len <= 0) continue;
+          for (const t of SMART_RATIOS) {
+            const a = len * t, b = len - a;
+            const A = vert ? solve(i, k, a, h) : solve(i, k, w, a);
+            if (!A) continue;
+            const B = vert ? solve(k, j, b, h) : solve(k, j, w, b);
+            if (!B) continue;
+            const cand = { min: Math.min(A.min, B.min), sum: A.sum + B.sum };
+            if (!better(cand, best)) continue;
+            cand.cells = [...A.cells, ...B.cells.map(c => (vert ? { ...c, x: c.x + a + gg } : { ...c, y: c.y + a + gg }))];
+            best = cand;
+          }
+        }
+      }
+      memo.set(key, best);
+      return best;
+    };
+    const out = solve(0, parts.length, rect.w, rect.h);
+    return out && { min: out.min, sum: out.sum, cells: out.cells.map(c => ({ ...parts[c.i], x: rect.x + c.x, y: rect.y + c.y, w: c.w, h: c.h })) };
+  }
+  /* groups: [{ key, n, r }] sırayla. Dönüş: sayfa başına [{ key, from, n, r, x, y, w, h }]. */
+  function smartPlan(g, groups, { minW = 80, split = true, maxPer = 4, hdr = () => g.hH } = {}) {
+    const rect = { x: g.cx, y: g.cy, w: g.cw, h: g.ch }, parts = [];
+    for (const gr of groups) {
+      const fits = n => { const l = smartLeaf(g, { ...gr, n }, rect.w, rect.h, hdr); return l && l.size >= minW; };
+      let m = 1;
+      if (split && !fits(gr.n)) { m = 2; while (m < gr.n && !fits(Math.ceil(gr.n / m))) m++; }
+      let from = 0;
+      for (let i = 0; i < m; i++) { const n = Math.floor(gr.n / m) + (i < gr.n % m ? 1 : 0); parts.push({ key: gr.key, r: gr.r, from, n, part: i }); from += n; }
+    }
+    const pages = [];
+    for (let i = 0; i < parts.length;) {
+      let pick = null;
+      for (let k = 1; k <= maxPer && i + k <= parts.length; k++) {
+        const c = smartCompose(g, parts.slice(i, i + k), rect, hdr);
+        if (!c || (k > 1 && c.min < minW)) break;
+        pick = { k, c };
+      }
+      // Hiçbir ızgara sığmıyorsa (çok kart, bölme kapalı) grup kendi sayfasına alınır; alan sonraki sayfada sürer.
+      if (!pick) pick = { k: 1, c: { cells: [{ ...parts[i], ...rect }] } };
+      pages.push(pick.c.cells.map(({ key, from, n, r, part, x, y, w, h }) => ({ key, from, n, r, part, x, y, w, h })));
+      i += pick.k;
+    }
+    return pages;
+  }
+  /* Akıllı düzeni belgeye uygular. scope: 'all' (tüm sunum) ya da sayfa kimliği (yalnız o sayfadaki gruplar,
+     bütün olarak o sayfaya). ratioOf(ids) → grubun görsel oranı (yükseklik/genişlik). Sabit kartlar
+     gruplarına döner; önceki akıllı bölmeler birleşir. Dönüş: { pages, groups } ya da { error }. */
+  function smartLayout(doc, res, groupOf, { scope = 'all', minW = 80, split = true, maxPer = 4, ratioOf = null } = {}) {
+    const g = res.g;
+    if (!g.hH) return { error: 'nogroups' };
+    let only = null;
+    if (scope !== 'all') {
+      const p = res.pages.find(pg => pg.id === scope);
+      if (!p) return { error: 'nopage' };
+      only = new Set(p.items.filter(it => it.kind === 'card').map(it => effectiveKey(doc, it.id, groupOf)));
+      if (!only.size) return { error: 'empty' };
+    }
+    // Tüm sunumda önceki akıllı bölmeler özgün gruba döner (yeniden bölünür). Sayfa kapsamında parçalar
+    // olduğu gibi kalır: diğer sayfadaki parça bu sayfaya çekilmez.
+    if (!only) for (const [k, sp] of Object.entries(doc.splits || {})) {
+      if (!sp.auto) continue;
+      for (const id of doc.order) if (effectiveKey(doc, id, groupOf) === k) setGroup(doc, id, sp.of, groupOf);
+      delete doc.splits[k];
+    }
+    const groups = orderedGroups(doc, groupOf, null, { pinned: true }).filter(gr => !only || only.has(gr.key));
+    const valsOf = new Map(groups.map(gr => [gr.key, gr.vals]));
+    const hdr = (part, w) => g.hdrH({ key: part.key, vals: valsOf.get(part.key), count: part.n, w, cont: false });
+    const specs = groups.map(gr => ({ key: gr.key, n: gr.items.length, r: Math.round(clamp(Number(ratioOf && ratioOf(gr.items)) || (g.cellH - g.th) / g.cellW, 0.3, 4) * 100) / 100 }));
+    let pages;
+    if (only) {
+      const c = smartCompose(g, specs.map(sp => ({ ...sp, from: 0, part: 0 })), { x: g.cx, y: g.cy, w: g.cw, h: g.ch }, hdr);
+      if (!c) return { error: 'nofit' };
+      pages = [c.cells];
+    } else pages = smartPlan(g, specs, { minW, split, maxPer, hdr });
+    for (const gr of groups) for (const id of gr.items) { const c = doc.cards[id]; if (c && c.pinned) { c.pinned = false; delete c.detached; } }
+    // Parçalar: ilk parça grubun anahtarını korur, diğerleri akıllı bölme anahtarı alır (başlık metni aynı).
+    const itemsOf = new Map(groups.map(gr => [gr.key, gr.items]));
+    if (!doc.splits) doc.splits = {};
+    const keyFor = cell => {
+      if (!cell.part) return cell.key;
+      let n = cell.part, key;
+      do key = `${cell.key}\u0002s${n++}`; while (doc.splits[key] || doc.order.some(id => effectiveKey(doc, id, groupOf) === key));
+      doc.splits[key] = { vals: (valsOf.get(cell.key) || cell.key.split(SEP)).slice(), auto: true, of: cell.key };
+      for (const id of itemsOf.get(cell.key).slice(cell.from, cell.from + cell.n)) setGroup(doc, id, key, groupOf);
+      return key;
+    };
+    if (!doc.areas) doc.areas = {};
+    for (const gr of groups) delete doc.areas[gr.key];
+    let pageIds;
+    if (only) {
+      const p = doc.pages.find(pg => pg.id === scope);
+      p.flow = false; p.auto = false; pageIds = [scope];
+    } else {
+      // Tüm sunum: sayfalar baştan kurulur (mevcut kimlikler sırayla yeniden kullanılır); hepsi serbest sayfa.
+      const old = doc.pages.map(p => p.id);
+      doc.pages = pages.map((_, i) => ({ id: old[i] || 'p' + doc.seq++, flow: false, auto: false }));
+      if (!doc.pages.length) doc.pages = [{ id: old[0] || 'p' + doc.seq++, flow: true, auto: false }];
+      pageIds = doc.pages.map(p => p.id);
+      doc.areas = {};
+    }
+    pages.forEach((cells, i) => { for (const c of cells) setArea(doc, keyFor(c), { page: pageIds[i], x: c.x, y: c.y, w: c.w, h: c.h, r: c.r, mode: 'fit' }); });
+    return { pages: pages.length, groups: pages.reduce((n, cs) => n + cs.length, 0) };
+  }
   /* Grubu kendi alanına alır / alanı taşır-boyutlar (sayfa, konum, genişlik, en az yükseklik). */
   function setArea(doc, key, rect) {
     if (!doc.areas) doc.areas = {};
@@ -689,6 +844,8 @@
     const top = Math.max(0, ...Object.values(doc.areas).map(a => a.z || 0)), z = prev && prev.z && prev.z === top ? top : top + 1;
     doc.areas[key] = { page: rect.page, x: Math.max(0, Number(rect.x) || 0), y: Math.max(0, Number(rect.y) || 0), w: Math.max(20, Number(rect.w) || 20), h: Math.max(0, Number(rect.h) || 0), z };
     if (mode === 'spread') doc.areas[key].mode = 'spread';
+    const r = rect.r !== undefined ? rect.r : prev && prev.r;
+    if (r > 0) doc.areas[key].r = r;
   }
   function clearArea(doc, key) { if (doc.areas) delete doc.areas[key]; }
   /* Grubundan ayrılmış (sabit) kartları kendi elle grubuna alır: yeni anahtar, özgün başlık metni.
@@ -790,7 +947,7 @@
     return { ok: true, missing: [...new Set(missing)], unpinned, levelsChanged };
   }
 
-  return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, fillArea, packPage, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
+  return { MM, SEP, PAPERS, FONTS, CARD_STYLES, STYLE_SPEC, LIMITS, overlaps, pageSize, createDoc, resizeAll, groupAt, setArea, clearArea, fillArea, packPage, smartPlan, smartCompose, smartLayout, orderedGroups, splitGroup, mergeGroups, normalizeDoc, normalizeStyle, normalizePage, geometry, textHeight,
     buildChunks, layoutPageFlow, layoutPageBlocks, layout, conflicts, findFree, resolvePinned, pageChangeConflicts, applyPageChange,
     effectiveKey, pinHeaderRoom, pinAt, unpin, insertAt, setGroup, align, templateOf, normalizeTemplate, applyTemplate };
 });

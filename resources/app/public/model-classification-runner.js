@@ -7,9 +7,11 @@
    - Görseller tek tek ek olarak değil, etiketli PAFTALAR hâlinde gider (ek sayısı
      sınırı ve dosya kotası). Her paftaya bağlamda olmayan bir kontrol kodu basılır;
      sunucu kodu doğrulamadan hiçbir sonucu kaydetmez (görsel makbuzu).
-   - Tek seferde tek LCW AI isteği: kullanıcının sohbetine ve BOM analizine slot kalır.
-     Meşgul/geçici hatada bekler; giriş gerekirse, kota dolarsa ya da görsel iki kez
-     doğrulanamazsa durur ve nedenini bildirir (döngüye girmez, kullanıcıyı darlamaz).
+   - Paralel ama yer bırakan: en çok `concurrency` (2) işçi, her biri tek LCW AI isteği; sunucu
+     kullanıcı başına 3 eşzamanlı istek tanır, biri sohbete/BOM analizine kalır. LCW AI "meşgul"
+     derse (kullanıcı da kullanıyor) işçilerden biri işini kuyruğa bırakıp çekilir, son işçi eskisi
+     gibi bekleyip yeniden dener. Hız sınırında tüm işçiler birlikte bekler. Giriş gerekirse, kota
+     dolarsa ya da görsel iki kez doğrulanamazsa hepsi durur ve neden bildirilir.
    - Bağlam sığmazsa paket ikiye bölünür; cevapta eksik kalan model bir kez yeniden sorulur.
    =================================================================== */
 (function (root, factory) {
@@ -24,6 +26,8 @@
        ekler aynı oturumdaysa sessionId taşır (lcwai-client.fileIdFields); oturumsuz ekler LCW AI'da
        sessizce yok sayılır. Gerçek kullanımda 2 paftalı istek "contact sheets were not available" döndü. */
     sheetsPerRequest: 1,
+    concurrency: 2,
+    staggerMs: 1500,           // sunucu sınırı 3/kullanıcı (lcwai-config maxConcurrentPerOwner); 1 yuva kullanıcıya
     maxRequestsPerRun: 400,
     busyWaitMs: 30000,
     transientWaitMs: 15000,
@@ -114,41 +118,62 @@
       return { saved: out.saved || [], missing: (out.missing || []).map(k => idOf.get(k)).filter(Boolean) };
     }
 
-    try {
-      while (queue.length) {
-        if (aborted()) throw Object.assign(new Error('cancelled'), { code: 'LCWAI_CANCELLED' });
-        if (status.requests >= o.maxRequestsPerRun) { status.stopCode = 'RUN_LIMIT'; break; }
-        const job = queue.shift();
-        let r;
-        try { r = await once(job); }
-        catch (e) {
-          const code = e && e.code || '';
-          if (code === 'VISION_NOT_CONFIRMED') {
-            status.visionFailures += 1; visionStrikes += 1;
-            // Bir kez daha (yeni kodlarla); ikinci kez de görülmezse çalıştırma durur: görme kapalı olabilir.
-            if (!job.vision && visionStrikes < 2) { queue.unshift({ ...job, vision: 1 }); continue; }
-            status.stopCode = 'VISION_NOT_CONFIRMED'; queue.unshift(job); break;
+    let pauseUntil = 0, active = 0;
+    const stopping = () => Boolean(status.stopCode) || aborted();
+    async function worker() {
+      active += 1;
+      try {
+        while (queue.length && !stopping()) {
+          if (status.requests >= o.maxRequestsPerRun) { status.stopCode = 'RUN_LIMIT'; break; }
+          // Hız sınırı ortak: bir işçi sınıra takılınca diğerleri de yeni istek göndermez.
+          if (pauseUntil > Date.now()) { await sleep(pauseUntil - Date.now()); continue; }
+          const job = queue.shift();
+          let r;
+          try { r = await once(job); }
+          catch (e) {
+            const code = e && e.code || '';
+            if (code === 'LCWAI_CANCELLED') { queue.unshift(job); throw e; }
+            if (code === 'VISION_NOT_CONFIRMED') {
+              status.visionFailures += 1; visionStrikes += 1;
+              // Bir kez daha (yeni kodlarla); ikinci kez de görülmezse çalıştırma durur: görme kapalı olabilir.
+              if (!job.vision && visionStrikes < 2) { queue.unshift({ ...job, vision: 1 }); continue; }
+              status.stopCode = status.stopCode || 'VISION_NOT_CONFIRMED'; queue.unshift(job); break;
+            }
+            if (STOP_CODES.has(code)) { status.stopCode = status.stopCode || code; queue.unshift(job); break; }
+            // Meşgul: yuvalar kullanıcının sohbetine/BOM analizine de lazım; son işçi değilse çekil.
+            if (code === 'LCWAI_BUSY' && active > 1) { queue.unshift(job); break; }
+            if (code === 'LCWAI_BUSY' || code === 'LCWAI_RATE_LIMITED' || (e && e.retryable)) {
+              if (job.transient >= o.maxTransientRetries) { status.stopCode = status.stopCode || code || 'TRANSIENT'; queue.unshift(job); break; }
+              queue.unshift({ ...job, transient: job.transient + 1 });
+              const wait = code === 'LCWAI_BUSY' ? o.busyWaitMs : o.transientWaitMs;
+              if (code !== 'LCWAI_BUSY') pauseUntil = Math.max(pauseUntil, Date.now() + wait);
+              await sleep(wait);
+              continue;
+            }
+            status.stopCode = status.stopCode || code || 'LCWAI_INTERNAL'; queue.unshift(job); break;
           }
-          if (STOP_CODES.has(code)) { status.stopCode = code; queue.unshift(job); break; }
-          if (code === 'LCWAI_BUSY' || code === 'LCWAI_RATE_LIMITED' || (e && e.retryable)) {
-            if (job.transient >= o.maxTransientRetries) { status.stopCode = code || 'TRANSIENT'; queue.unshift(job); break; }
-            queue.unshift({ ...job, transient: job.transient + 1 });
-            await sleep(code === 'LCWAI_BUSY' ? o.busyWaitMs : o.transientWaitMs);
+          if (r.split) {
+            if (job.ids.length > 1) { const h = Math.ceil(job.ids.length / 2); queue.unshift({ ...job, ids: job.ids.slice(0, h) }, { ...job, ids: job.ids.slice(h) }); }
+            else status.failed += 1;
             continue;
           }
-          status.stopCode = code || 'LCWAI_INTERNAL'; queue.unshift(job); break;
+          if (r.bad) { if (!job.retry) queue.unshift({ ...job, retry: true }); else status.failed += job.ids.length; continue; }
+          visionStrikes = 0;
+          status.done += r.saved.length;
+          if (r.missing.length) { if (!job.retry) queue.push({ ids: r.missing, retry: true, vision: 0, transient: 0 }); else status.failed += r.missing.length; }
+          emit();
         }
-        if (r.split) {
-          if (job.ids.length > 1) { const h = Math.ceil(job.ids.length / 2); queue.unshift({ ...job, ids: job.ids.slice(0, h) }, { ...job, ids: job.ids.slice(h) }); }
-          else status.failed += 1;
-          continue;
-        }
-        if (r.bad) { if (!job.retry) queue.unshift({ ...job, retry: true }); else status.failed += job.ids.length; continue; }
-        visionStrikes = 0;
-        status.done += r.saved.length;
-        if (r.missing.length) { if (!job.retry) queue.push({ ids: r.missing, retry: true, vision: 0, transient: 0 }); else status.failed += r.missing.length; }
-        emit();
-      }
+      } finally { active -= 1; }
+    }
+    try {
+      const n = Math.max(1, Math.min(Number(o.concurrency) || 1, queue.length || 1));
+      // İşçiler kısa arayla başlar: ilk paftalar aynı anda çizilip yüklenmez.
+      const started = [];
+      for (let i = 0; i < n; i++) { if (i) await sleep(o.staggerMs); if (stopping() || !queue.length) break; started.push(worker()); }
+      const results = await Promise.allSettled(started);
+      const cancelled = results.find(x => x.status === 'rejected');
+      if (cancelled) throw cancelled.reason;
+      if (aborted()) throw Object.assign(new Error('cancelled'), { code: 'LCWAI_CANCELLED' });
     } finally {
       status.remaining = queue.reduce((n, j) => n + j.ids.length, 0);
       status.state = status.stopCode && status.stopCode !== 'RUN_LIMIT' ? 'stopped' : status.remaining ? 'paused' : 'done';
