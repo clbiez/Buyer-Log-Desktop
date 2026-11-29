@@ -72,7 +72,8 @@ test('Overview and numeric filters pin choices in-place without resetting scroll
   assert.match(flow, /list\.scrollTop=position/);
   assert.match(flow, /data-gf-order=/);
   assert.match(flow, /labels\.sort\(\(a,b\)=>Number\(b\.querySelector\('input'\)\?\.checked\)/);
-  assert.match(html, /boxes\.forEach\(x=>x\.onchange=\(\)=>\{pinCheckedFilterChoices\(list\);applyVals\(\);\}\)/);
+  // Sayı paneli: seçim değişince işaretliler yerinde sabitlenir (uygulama Uygula düğmesiyle).
+  assert.match(html, /list\.querySelector\('\.cfpList'\)\.addEventListener\('change',e=>\{if\(e\.target\.matches\('input\[type="checkbox"\]'\)\)pinCheckedFilterChoices\(list\);\}\)/);
   assert.match(html, /data-filter-order="\$\{index\}"/);
 });
 

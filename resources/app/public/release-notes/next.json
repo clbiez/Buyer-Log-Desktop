@@ -61,6 +61,23 @@
         "en": "When refreshed data did not fit in the disk budget reserved for the local compute copy, refresh failed with “COMPUTE_SOURCE_TOO_LARGE”. Refresh now completes and screens show the same results; calculations may be slightly slower in this case. If this error still appears, it is explained as a Buyer Log capacity error rather than a network or mapping problem."
       },
       "visual": { "kind": "none" }
+    },
+    {
+      "id": "header-filter-panels-uniform",
+      "type": "fix",
+      "module": {
+        "tr": "CP · Siparişler",
+        "en": "CP · Orders"
+      },
+      "title": {
+        "tr": "Sayısal sütun filtreleri diğer filtrelerle aynı çalışır",
+        "en": "Number column filters work like the other filters"
+      },
+      "body": {
+        "tr": "FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT ve Ex→Retail filtrelerinde değer seçimi artık paneli kapatmıyor; seçimi Uygula, Geçerli Seçime Ekle veya Filtreyi Kaldır ile tamamlayın. Tarih sütunlarındaki Revizyon seçimi de Uygula ile birlikte uygulanır. Satırlar yüklenirken açılan filtre, yükleme bitince değerleriyle kendiliğinden açılır.",
+        "en": "In the FOB, Supp. FOB, Order/Shipment Qty, Remaining, LT and Ex→Retail filters, selecting a value no longer closes the panel; finish with Apply, Add to Current or Remove Filter. The Revision choice in date columns is also applied with Apply. A filter opened while rows are loading now opens with its values once loading finishes."
+      },
+      "visual": { "kind": "none" }
     }
   ]
 }
