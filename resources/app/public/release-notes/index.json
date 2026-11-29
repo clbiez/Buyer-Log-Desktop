@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.28",
+      "publishedAt": "2026-11-30",
+      "title": {
+        "tr": "Koleksiyon: Model Sınıfı paralel sınıflandırma, elle düzeltme ve daha az hatalı detay · Sunum Stüdyosunda başlıkta gösterilecek kırılımlar · Sunum Stüdyosunda akıllı düzen · Fiyat Masasında sütun filtreleri ve E-Posta Hazırla",
+        "en": "Collection: Model Class parallel classification, manual correction and fewer wrong details · Choose which levels appear in Presentation Studio group titles · Smart layout in Presentation Studio · Pricing Desk column filters and Prepare E-Mail"
+      },
+      "stats": {
+        "features": 4,
+        "improvements": 2,
+        "fixes": 4
+      },
+      "file": "release-notes/8.0.28/release.json"
+    },
+    {
       "version": "8.0.27",
       "publishedAt": "2026-11-29",
       "title": {
