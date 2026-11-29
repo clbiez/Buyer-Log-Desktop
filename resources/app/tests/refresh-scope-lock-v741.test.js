@@ -168,9 +168,9 @@ test('v7.41 · kilit bırakılırken işaretler temizlenir', () => {
   assert.match(APP, /window\.BL_REFRESH_BUSY='';\s*setReadOnlyMode\(false\)/);
 });
 
-test('v7.41 · şerit hangi alanların donduğunu ve diğerlerinin açık olduğunu yazar', () => {
-  assert.match(APP, /yenileniyor — hiçbir giriş kaybolmasın diye YALNIZ bu alanlarda düzenleme duraklatıldı\. Diğer ekranlar açık\./);
-  assert.match(APP, /editing is paused there so no entry is lost\. Other screens stay editable\./);
+test('refresh starts with a busy refresh button and no start notification', () => {
+  assert.doesNotMatch(extractFunction(APP, 'setReadOnlyMode'), /showToast\(/);
+  assert.match(APP, /if\(userVisibleRefresh && topBtn\)\{topBtn\.classList\.add\('spinning'\);topBtn\.setAttribute\('aria-busy','true'\)/);
 });
 
 test('v7.41 · uyarı metni de donan alanı adıyla söyler', () => {
