@@ -29311,6 +29311,14 @@ function kolMonthDisplay(value){
   const idx=Number(code.slice(4))-1;
   return `${(appLang==='en'?KOL_MONTHS_EN:KOL_MONTHS_TR)[idx]} ${code.slice(0,4)}`;
 }
+// MB Listesi Excel'i için MB MONTH: kullanıcı dilinden bağımsız, tek kanonik
+// İngilizce biçim ("JUNE 2027"). Hücre 202706 · HAZİRAN 2027 · May 2027 gibi
+// karışık biçimde girilmiş olabilir; dosyaya ham değer yazılmaz. Geçersiz/tam
+// tarih değerleri ekrandaki kolMonthDisplay kuralıyla aynı şekilde boş kalır.
+function kolMbMonthExport(value){
+  const code=kolMonthCode(value);
+  return code?`${KOL_MONTHS_EN[Number(code.slice(4))-1]} ${code.slice(0,4)}`:'';
+}
 
 // ===================== Collection In-Store period picker =====================
 // LCW Merch Calendar is the authority for business week/month assignment.
@@ -43948,7 +43956,7 @@ function mbValue(row,index,forExcel=false){
     case 12:return forExcel?(mbDate(row.exFactory)||''):row.exFactory||'';
     case 13:return forExcel?(mbDate(row.retail)||''):row.retail||'';
     case 14:return forExcel?(mbDate(row.inStore)||''):row.inStore||'';
-    case 15:return row.inStoreMonth||'';
+    case 15:return kolMbMonthExport(row.inStoreMonth);
     case 16:{const ex=mbDate(row.exFactory),ret=mbDate(row.retail);return ex&&ret?Math.round((ret-ex)/86400000):'';}
     case 17:{const n=kolParseQuantityNum(row.quantity);return Number.isFinite(n)?n:'';}
     case 18:return row.durum||'';
