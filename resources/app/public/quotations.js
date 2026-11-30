@@ -14,6 +14,8 @@
   let qProfiles = [];
   // Fiyat Masası ekibi (Moderatör yönetir; sunucu quotations-store.loadTeam ile aynı kural).
   let qTeam = {members:{},revision:0};
+  // Oturumdaki kullanıcının Koleksiyon izinleri (sahip → view|edit); sunucunun canEdit kuralıyla aynı.
+  let qCollectionAccess = {};
   let qHydrated = false;
   let qReady = null;
   let qSaveQueue = Promise.resolve();
@@ -77,6 +79,7 @@
       status:req?.status==='closed'?'closed':'active',closedAt:req?.status==='closed'?qNorm(req?.closedAt||req?.updatedAt||created):'',
       ownerId,ownerName:qNorm(req?.ownerName)||qNorm(current?.displayName||current?.username||ownerId),
       editorIds:[...new Set((Array.isArray(req?.editorIds)?req.editorIds:[]).map(qNorm).filter(id=>id&&id!==ownerId))],
+      private:req?.private===true,
       note:qNorm(req?.note).slice(0,10000),
       capacityConfirmed:!!req?.capacityConfirmed,
       manufacturers:Array.isArray(req?.manufacturers)?req.manufacturers.map(m=>({name:qNorm(m?.name),email:qNorm(m?.email)})).filter(m=>m.name):[],
@@ -271,6 +274,7 @@
       let data=await qApi('/api/quotations');
       qProfiles=Array.isArray(data.profiles)?data.profiles:[];
       qTeam={members:data.team&&typeof data.team.members==='object'&&data.team.members?data.team.members:{},revision:Number(data.team&&data.team._revision)||0};
+      qCollectionAccess=data.collectionAccess&&typeof data.collectionAccess==='object'?data.collectionAccess:{};
       const migrated=BLStorage.getItem(MIGRATION_KEY)==='1';
       if(!migrated&&legacy.length){
         try{
@@ -648,7 +652,11 @@
   function qCanEditRequest(req){
     if(!req)return false;
     const userId=qCurrentUserId();
-    return qIsModerator()||req.ownerId===userId||(Array.isArray(req.editorIds)&&req.editorIds.includes(userId))||(qTeamLevel(userId)==='edit'&&Boolean(qTeamLevel(req.ownerId)));
+    if(qIsModerator()||req.ownerId===userId||(Array.isArray(req.editorIds)&&req.editorIds.includes(userId)))return true;
+    // Gizli kayıt: Koleksiyon izni ve Fiyat Masası ekibi düzenleme açmaz (sunucu canEdit ile aynı).
+    if(req.private)return false;
+    if(req.source==='collection'&&qCollectionAccess[qNorm(req.ownerId)]==='edit')return true;
+    return qTeamLevel(userId)==='edit'&&Boolean(qTeamLevel(req.ownerId));
   }
   function qCanManageAccess(req){return Boolean(req&&(qIsModerator()||req.ownerId===qCurrentUserId()));}
   // v6.51 — Kapalı kayıtlarda içerik düzenleme yasağı kaldırıldı; yalnız
@@ -1688,6 +1696,20 @@
     setTimeout(()=>overlay.querySelector('[data-access-search]')?.focus(),0);
   }
 
+  /* Gizli kayıt: sahip, kaydı Koleksiyon izni/Fiyat Masası ekibi/sipariş kapsamıyla
+     görenlerden gizler; kayda özel düzenleyiciler ve Moderatör görmeye devam eder. */
+  async function qTogglePrivate(req){
+    if(!req||!qCanManageAccess(req)){qViewOnlyNotice(req);return;}
+    const next=!req.private;
+    if(next&&!confirm(qLang('Bu kayıt diğer kullanıcılardan gizlenecek. Yalnız siz, Düzenleme Yetkisi verdiğiniz kişiler ve Moderatör görebilir. Devam edilsin mi?','This record will be hidden from other users. Only you, the people you granted Editing Permission, and the Moderator can see it. Continue?')))return;
+    try{
+      const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/privacy`,{method:'PATCH',body:JSON.stringify({private:next})});
+      qReplaceRequest(data.request||{...req,private:next});
+      const search=document.getElementById('quotationSearch');if(qWorkspaceMounted)qRenderWorkspaceAll(search?.value||'');else{qRenderNav(search?.value||'');qRenderDetail();}
+      if(typeof showToast==='function')showToast(next?qLang('Kayıt diğer kullanıcılardan gizlendi.','The record is now hidden from other users.'):qLang('Kayıt Koleksiyon izni olan kullanıcılara yeniden görünür.','The record is visible again to users with Collection access.'));
+    }catch(err){if(typeof showToast==='function')showToast(err?.message||qLang('Gizlilik ayarı kaydedilemedi.','The privacy setting could not be saved.'));}
+  }
+
   /* Ekip Yetkisi (Moderatör yetki yönetimi, v2026-11-29). İki sekme:
      · Fiyat Masası: ekipteki kişiler birbirlerinin fiyat taleplerini görür; Düzenleme
        seviyesi fiyat da girer. Yetki dinamik: çıkarılan kişi anında kaybeder, yeni
@@ -1927,12 +1949,12 @@
     /* Sade başlık: sık kullanılan eylemler görünür kalır; ikincil eylemler ortak
        toolbarMoreMenu çekmecesinde toplanır (DESIGN_SYSTEM: aynı işi yapan
        eylemler tek çekmecede). Düğme data-* kimlikleri ve işleyicileri aynıdır. */
-    const moreItems=`${prepareEmailAction}${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button><button type="button" class="tbtn" data-q-open-history><svg class="ic"><use href="#i-chart-histogram"/></svg>${qEsc(qLang('Fiyat Geçmişi','Pricing History'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
+    const moreItems=`${prepareEmailAction}${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button><button type="button" class="tbtn" data-q-open-history><svg class="ic"><use href="#i-chart-histogram"/></svg>${qEsc(qLang('Fiyat Geçmişi','Pricing History'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button><button type="button" class="tbtn quotationPrivacyBtn" data-q-toggle-private title="${qEsc(req.private?qLang('Kaydı Koleksiyon izni olan kullanıcılara yeniden göster','Show this record again to users with Collection access'):qLang('Kaydı yalnız siz ve seçtiğiniz düzenleyiciler görsün','Only you and the editors you selected can see this record'))}"><svg class="ic"><use href="#i-eye-off"/></svg>${qEsc(req.private?qLang('Diğer kullanıcılara göster','Show to other users'):qLang('Diğer kullanıcılardan gizle','Hide from other users'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
     /* Kompakt başlık (tabloya alan): başlık + durum bir satır; özet, sahip/yetki,
        not ve kapasite ikinci satırda. Tam metinler araç ipucunda kalır. */
     const titleText=qRequestTitle(req),ownerText=`${qLang('Kayıt sahibi','Owner')}: ${qOwnerLabel(req)}`;
     host.innerHTML=`<div class="quotationDetailHead">
-        <div class="quotationDetailIdentity"><div class="quotationTitleLine"><h3 title="${qEsc(titleText)}">${qEsc(titleText)}</h3>${statusControl}</div><div class="quotationSubLine"><p class="quotationSummaryLine" title="${qEsc([summaryText,manufacturerNames,ownerText,permissionText].filter(Boolean).join('\n'))}">${qEsc(summaryText)}<span class="quotationOwnership"> · <strong>${qEsc(qLang('Kayıt sahibi','Owner'))}:</strong> ${qEsc(qOwnerLabel(req))}${editorNames.length?` · ${qEsc(permissionText)}`:''}</span></p><div class="quotationMetaStrip">
+        <div class="quotationDetailIdentity"><div class="quotationTitleLine"><h3 title="${qEsc(titleText)}">${qEsc(titleText)}</h3>${statusControl}</div><div class="quotationSubLine"><p class="quotationSummaryLine" title="${qEsc([summaryText,manufacturerNames,ownerText,permissionText].filter(Boolean).join('\n'))}">${qEsc(summaryText)}<span class="quotationOwnership"> · <strong>${qEsc(qLang('Kayıt sahibi','Owner'))}:</strong> ${qEsc(qOwnerLabel(req))}${editorNames.length?` · ${qEsc(permissionText)}`:''}${req.private?` · <span class="quotationPrivateBadge" title="${qEsc(qLang('Yalnız kayıt sahibi ve seçilen düzenleyiciler görür','Only the owner and selected editors can see it'))}"><svg class="ic"><use href="#i-eye-off"/></svg>${qEsc(qLang('Gizli','Private'))}</span>`:''}</span></p><div class="quotationMetaStrip">
         <button type="button" class="quotationNoteTrigger${noteValue?' hasValue':''}" data-quotation-note title="${qEsc(noteValue||qLang('Quotation notunu aç','Open quotation note'))}">
           <svg class="ic"><use href="#i-notebook"/></svg><span>${qEsc(qLang('Not','Note'))}</span><em>${qEsc(noteLabel)}</em>
         </button>
@@ -2171,6 +2193,7 @@
     moreMenu?.addEventListener('click',event=>{if(event.target.closest('button:not([disabled])'))closeMore(false);});
     host.querySelector('[data-export-quotation]')?.addEventListener('click',event=>void qExportRequest(req,event.currentTarget));
     host.querySelector('[data-manage-quotation-access]')?.addEventListener('click',()=>qOpenAccessModal(req));
+    host.querySelector('[data-q-toggle-private]')?.addEventListener('click',()=>void qTogglePrivate(req));
     host.querySelector('[data-quotation-note]')?.addEventListener('click',()=>qOpenQuotationNote(req));
     host.querySelector('[data-q-send-reminder]')?.addEventListener('click',()=>qOpenReminder(req));
     host.querySelector('[data-q-prepare-email]')?.addEventListener('click',()=>qOpenPrepareEmail(req));
@@ -3494,7 +3517,7 @@
      Defteri satır olaylarına dönüşür. */
   const qDeskApi={
     ready:()=>qReady,hydrate:(force=true)=>qHydrateShared(force),flush:()=>qFlushSaves(),
-    requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,syncStatus:qSyncStatus,lineUnsaved:qLineUnsaved,unsavedLines:qUnsavedLines,currentUserId:qCurrentUserId,isModerator:qIsModerator,
+    requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,collectionAccess:()=>qCollectionAccess,syncStatus:qSyncStatus,lineUnsaved:qLineUnsaved,unsavedLines:qUnsavedLines,currentUserId:qCurrentUserId,isModerator:qIsModerator,
     canEdit:qCanEditRequest,canManage:qCanManageAccess,findRow:qFindCollectionRow,rowValue:qCollectionEffectiveValue,withCollectionRead:qWithCollectionRead,
     identityMatchesRow:qLineMatchesCollectionIdentity,
     imageSrc:qCollectionImageSrc,thumb:qCachedModelThumb,selectedColumns:qDeskSelectedColumns,columnLabel:qDeskColumnLabel,fieldValue:qDeskFieldValue,fieldRaw:qDeskFieldRaw,monthCode:qDeskMonthCode,canEditTarget:qCanEditDeskTarget,setTarget:qSetDeskTarget,itemFabricSummary:qItemFabricSummary,itemCategory:qItemCategory,itemTarget:qItemTargetPrice,itemFabric:qItemFabric,

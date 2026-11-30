@@ -176,6 +176,9 @@ function normalizeRequest(value, defaults = {}) {
     ownerId,
     ownerName,
     editorIds: uniqueIds(src.editorIds).filter(id => id !== ownerId),
+    // Gizli kayıt: yalnız sahip, kayda özel düzenleyiciler ve Moderatör görür;
+    // Koleksiyon izni, Fiyat Masası ekibi ve sipariş kapsamı bu kaydı açmaz.
+    private: src.private === true,
     note: clean(src.note, 10000),
     capacityConfirmed: Boolean(src.capacityConfirmed),
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
@@ -331,15 +334,28 @@ function cleanupExpired(at = Date.now()) {
 }
 
 function findRequest(store, id) { return (store.requests || []).find(item => item.id === cleanId(id)) || null; }
+/* Koleksiyon izni (sahip -> kullanıcı) fiyat talebine de uygulanır (kullanıcı
+   kararı 2026-11-30): sahibin Koleksiyonunda "edit" izni olan kişi o sahibin
+   Koleksiyon kaynaklı taleplerini düzenler; "view" izni görüntüler (bkz.
+   quotation-visibility.js). Çözümleyiciyi sunucu bağlar; bağlı değilse izin
+   genişlemez (yetki vermeyen taraf). */
+let collectionAccessResolver = null;
+function setCollectionAccessResolver(resolver) { collectionAccessResolver = typeof resolver === 'function' ? resolver : null; }
+function collectionLevelFor(profile, request) {
+  if (!collectionAccessResolver || request.source !== 'collection' || !request.ownerId) return null;
+  try { return collectionAccessResolver(profile, request.ownerId) || null; } catch (_) { return null; }
+}
 function canEdit(profile, request) {
   if (!profile || !request) return false;
-  if (profile.role === 'moderator' || request.ownerId === profile.id || request.editorIds.includes(profile.id)) return true;
+  if (profile.role === 'moderator' || request.ownerId === profile.id || (request.editorIds || []).includes(profile.id)) return true;
+  if (request.private) return false;
+  if (collectionLevelFor(profile, request) === 'edit') return true;
   const members = loadTeam().members;
   return teamLevelOf(members, profile.id) === 'edit' && Boolean(teamLevelOf(members, request.ownerId));
 }
 // Ekip görüntüleme: üye (görüntüleme ya da düzenleme), ekipteki bir sahibin kaydını görür.
 function teamCanView(profile, request) {
-  if (!profile || !request) return false;
+  if (!profile || !request || request.private) return false;
   const members = loadTeam().members;
   return Boolean(teamLevelOf(members, profile.id) && teamLevelOf(members, request.ownerId));
 }
@@ -352,6 +368,7 @@ function createRequest(profile, payload,options={}) {
   request.ownerId = profile.id;
   request.ownerName = clean(profile.displayName || profile.username || profile.id, 240);
   request.editorIds = [];
+  request.private = false;
   request.status = 'active';
   request.closedAt = '';
   request.createdAt = clean(payload && payload.createdAt, 80) || now();
@@ -383,6 +400,7 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.source = current.source;
   incoming.origin = current.origin;
   incoming.editorIds = current.editorIds;
+  incoming.private = Boolean(current.private);
   incoming.createdAt = current.createdAt;
   incoming.status = current.status;
   incoming.closedAt = current.closedAt;
@@ -591,6 +609,20 @@ function setEditors(profile, id, editorIds, validUserIds) {
   saveStore(store);
   return request;
 }
+/* Gizlilik yalnız kayıt sahibi (ya da Moderatör) tarafından değiştirilir. */
+function setPrivate(profile, id, value) {
+  const store = loadStore();
+  const request = findRequest(store, id);
+  if (!request || request.archived) return null;
+  if (!canManageAccess(profile, request)) {
+    const error = new Error('Bu quotation kaydının gizliliğini yalnız kayıt sahibi değiştirebilir. / Only the owner can change this quotation\'s privacy.');
+    error.statusCode = 403; error.code = 'QUOTATION_ACCESS_DENIED'; throw error;
+  }
+  request.private = value === true;
+  request.updatedAt = now();
+  saveStore(store);
+  return request;
+}
 function deleteRequest(profile, id) { return hideRequest(profile, id); }
 function mergeRequests(profile, sourceId, targetId) {
   const store = loadStore();
@@ -643,6 +675,8 @@ function mergeRequests(profile, sourceId, targetId) {
   const notes = [clean(target.note, 10000), clean(source.note, 10000)].filter(Boolean);
   target.note = [...new Set(notes)].join('\n\n').slice(0, 10000);
   target.capacityConfirmed = Boolean(target.capacityConfirmed || source.capacityConfirmed);
+  // Gizli kaynağın içeriği birleşmeyle başkalarına açılmaz.
+  target.private = Boolean(target.private || source.private);
   target.manufacturers = [...manufacturers.values()];
   target.items = [...items.values()];
   target.models = normalizeModels([...(target.models || []), ...(source.models || [])]);
@@ -693,6 +727,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

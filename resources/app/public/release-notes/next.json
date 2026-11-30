@@ -29,6 +29,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-collection-access-edit",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Koleksiyon izni quotation düzenlemeyi de kapsar",
+        "en": "Collection access now covers quotation editing"
+      },
+      "body": {
+        "tr": "Bir kullanıcının Koleksiyonunda Düzenleme izniniz varsa o kullanıcının Koleksiyon kaynaklı quotation kayıtlarını da düzenleyebilirsiniz; Görüntüleme izni kayıtları görmenizi sağlar. Quotation içinde ayrıca yetki vermeniz gerekmez.",
+        "en": "If you have Edit access to a user's Collection, you can now also edit that user's Collection-based quotations; View access lets you see them. No separate permission is needed inside Quotations."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-private-quotation",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Quotation kaydını diğer kullanıcılardan gizleme",
+        "en": "Hide a quotation from other users"
+      },
+      "body": {
+        "tr": "Kayıt sahibi Diğer → Diğer kullanıcılardan gizle ile bir quotation kaydını gizleyebilir. Gizli kaydı yalnız sahip, Düzenleme Yetkisi verilen kişiler ve Moderatör görür; Koleksiyon izni ve Fiyat Masası ekibi bu kaydı açmaz.",
+        "en": "The owner can hide a quotation via More → Hide from other users. Only the owner, people granted Editing Permission and the Moderator can see a private record; Collection access and the Pricing Desk team do not open it."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

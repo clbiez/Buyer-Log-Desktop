@@ -707,9 +707,25 @@ const quotationStore = require('./lib/quotations-store');
 // Fiyat talebi yazımlarında geçici dosya kirası çekişmesi (beklemesiz HTTP kirası) taze durumla yeniden denenir.
 const { withQuotationWriteRetry } = require('./lib/quotation-write-retry');
 const overrideScope = require('./lib/override-scope');
+/* Koleksiyon izni fiyat talebine uygulanır: sahibin Koleksiyonunda "edit" izni
+   olan kişi o sahibin Koleksiyon kaynaklı taleplerini düzenler, "view" izni
+   görüntüler. Liste okumasında her talep için yeniden çözülmesin diye kullanıcı
+   başına izin haritası 1 sn tutulur (Fiyat Masası ekibi önbelleğiyle aynı süre). */
+const QUOTATION_COLLECTION_ACCESS_MS = 1000;
+const quotationCollectionAccessMemo = new WeakMap();
+function quotationCollectionAccessMap(profile) {
+  if (!profile || typeof profile !== 'object') return new Map();
+  const at = Date.now(), cached = quotationCollectionAccessMemo.get(profile);
+  if (cached && at - cached.at < QUOTATION_COLLECTION_ACCESS_MS) return cached.levels;
+  const levels = new Map(userAccess.effectiveCollectionAccess(profile).map(item => [item.ownerId, item.level]));
+  quotationCollectionAccessMemo.set(profile, { at, levels });
+  return levels;
+}
+function quotationCollectionAccessLevel(profile, ownerId) { return quotationCollectionAccessMap(profile).get(String(ownerId || '')) || null; }
+quotationStore.setCollectionAccessResolver(quotationCollectionAccessLevel);
 const quotationVisibility = require('./lib/quotation-visibility').createQuotationVisibility({
   canEdit: quotationStore.canEdit,
-  collectionAccessLevel: (profile, ownerId) => userAccess.collectionAccessLevel(profile, ownerId),
+  collectionAccessLevel: quotationCollectionAccessLevel,
   hasPermission: (profile, key) => userAccess.hasPermission(profile, key),
   authoritativeOrderRows: code => userAccess.authoritativeOrderRows(code),
   canEditOrder: (profile, order) => userAccess.canEditOrder(profile, order),
@@ -3519,7 +3535,9 @@ app.get('/api/quotations', userAccess.requireCapability('QUOTATIONS.VIEW'), (req
   const profiles = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => ({
     id: profile.id, displayName: profile.displayName, username: profile.username, role: profile.role,
   }));
-  res.json({ requests: store.requests, revision: store._revision, profiles, currentUserId: req.currentUser.id, team: publicQuotationTeam() });
+  // İstemci düzenleme hakkını sunucuyla aynı kuralla hesaplasın diye kullanıcının Koleksiyon izinleri gider.
+  const collectionAccess = Object.fromEntries(quotationCollectionAccessMap(req.currentUser));
+  res.json({ requests: store.requests, revision: store._revision, profiles, currentUserId: req.currentUser.id, team: publicQuotationTeam(), collectionAccess });
 });
 app.post('/api/quotations/import', userAccess.requireCapability('QUOTATIONS.CREATE'), express.json({ limit: '100mb' }), (req, res) => {
   try {
@@ -3638,6 +3656,18 @@ app.patch('/api/quotations/:id/editors', userAccess.requireCapability('QUOTATION
     res.json({ ok: true, request });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_EDITORS_FAILED' });
+  }
+});
+app.patch('/api/quotations/:id/privacy', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '16kb' }), (req, res) => {
+  try {
+    if (!quotationVisibleById(req.currentUser, req.params.id)) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
+    const request = quotationStore.setPrivate(req.currentUser, req.params.id, req.body && req.body.private === true);
+    if (!request) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
+    void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+    userAccess.appendAudit(req.currentUser, 'QUOTATION_PRIVACY', request.id, { private: request.private });
+    res.json({ ok: true, request });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_PRIVACY_FAILED' });
   }
 });
 app.post('/api/quotations/merge', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '64kb' }), (req, res) => {

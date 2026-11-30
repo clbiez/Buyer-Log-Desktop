@@ -207,18 +207,21 @@ const CLIENT_SCRIPT = [
   slice('  const qRowCollections=new WeakMap();', '  function qCollectionImageSrc('),
   // Fiyat Masası ekibi (v2026-11-29): istemci kuralı gerçek kaynaktan; bu senaryoda ekip boştur.
   'let qTeam={members:{}};',
+  // Koleksiyon izni (v2026-11-30): sunucunun /api/quotations yanıtındaki harita.
+  "let qCollectionAccess=(typeof qCollectionAccessInit!=='undefined'&&qCollectionAccessInit)||{};",
   slice('  function qTeamLevel(userId){', '  function qTeamEngine(){'),
   slice('  function qCanEditRequest(req){', '  function qFabricValue(row){'),
   slice('  function qCollectionPricingMap(row){', '  function qSameCollectionRow(row,line){'),
   slice('  const PROJECTED_KEY=', '  function qRefreshCollection(){'),
 ].join('\n');
-function client(user, requests, { kolRows = [], owner = '', canEdit = true, mode = '', lang = 'tr' } = {}) {
+function client(user, requests, { kolRows = [], owner = '', canEdit = true, mode = '', lang = 'tr', collectionAccess = {} } = {}) {
   const storage = new Map([['lcw.quotations.projectedLineEdits.v1', '{}']]);
   const c = {
     state: { currentUser: user }, appLang: lang, toasts: [], saves: 0,
     window: { BLCollectionModelGroups: require('../public/collection-model-groups') },
     BLStorage: { getItem: key => (storage.has(key) ? storage.get(key) : null), setItem: (key, value) => storage.set(key, String(value)) },
     kolRows, kolWorkspaceOwnerId: owner, kolWorkspaceMode: mode, kolWorkspaceSharedMode: false, kolWorkspaceCanEdit: canEdit,
+    qCollectionAccessInit: collectionAccess,
   };
   c.showToast = message => c.toasts.push(message);
   c.saveKolRows = () => { c.saves += 1; };
@@ -229,7 +232,7 @@ function client(user, requests, { kolRows = [], owner = '', canEdit = true, mode
   return c;
 }
 
-test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izniyle, düzenleme sahip/editör/Moderatörle birebir; istemci sunucuyla aynı karar verir', async t => {
+test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izniyle, düzenleme sahip/editör/Moderatör/Koleksiyon edit izniyle birebir; gizli kayıt yalnız sahip/editör/Moderatöre; istemci sunucuyla aynı karar verir', async t => {
   const { s } = await fixture(t);
   const grants = GRANTS.map(item => item.slice());
   await Promise.all(OWNERS.map(owner => s[owner].put(`/api/collection-workspaces/${owner}`, { rows: rowsFor(owner), nextId: 3 })));
@@ -266,9 +269,13 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
   assert.deepEqual([...manageAllOrders].sort(), ['mgr', 'mod2', 'moderator'], 'ön koşul: yalnız yönetici ve Moderatörler tüm siparişleri yönetir');
   const scopeCodes = { n2: new Set(['4100002']) };
   const keyOf = id => Object.keys(ids).find(key => ids[key] === id);
-  const canEditExpected = (user, key) => moderators.has(user) || owners[key] === user || (editors[key] || []).includes(user);
+  // Kullanıcı kararı (2026-11-30): sahibin Koleksiyonunda "edit" izni o sahibin Koleksiyon kaynaklı taleplerini de düzenletir.
+  const canEditExpected = (user, key) => moderators.has(user) || owners[key] === user || (editors[key] || []).includes(user)
+    || (!privateKeys.has(key) && specs[key][1].source === 'collection' && grantLevel(grants, user, owners[key]) === 'edit');
+  const accessOf = {}, privateKeys = new Set();
   const visibleExpected = (user, key) => {
     if (canEditExpected(user, key)) return true;
+    if (privateKeys.has(key)) return false;
     const spec = specs[key][1];
     if (spec.source === 'collection') return Boolean(grantLevel(grants, user, owners[key]));
     if (manageAllOrders.has(user)) return true;
@@ -280,6 +287,10 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
       assert.equal(lists[index].status, 200, `${label}: ${user}`);
       const expected = Object.keys(ids).filter(key => visibleExpected(user, key)).sort();
       assert.deepEqual(lists[index].body.requests.map(request => keyOf(request.id)).sort(), expected, `${label}: ${user} görünür talepler`);
+      // İstemciye giden Koleksiyon izin haritası grant matrisiyle birebir.
+      const expectedAccess = Object.fromEntries([[user, 'edit'], ...grants.filter(([, grantee]) => grantee === user).map(([owner, , level]) => [owner, level])]);
+      assert.deepEqual(lists[index].body.collectionAccess, expectedAccess, `${label}: ${user} Koleksiyon izin haritası`);
+      accessOf[user] = lists[index].body.collectionAccess;
       const text = JSON.stringify(lists[index].body.requests);
       Object.keys(ids).filter(key => !expected.includes(key)).forEach(key => assert.equal(text.includes(ids[key]), false, `${label}: ${user} yanıtında ${key} sızmaz`));
     });
@@ -300,7 +311,7 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
     if (!allowed) assert.equal(JSON.stringify(results[index].body).includes('Demo Üretici A'), false, `${user} → ${key} ret yanıtı içerik sızdırmaz`); // i18n-ignore
     // İstemci parite: görünür her talepte qCanEditRequest sunucu kararıyla aynı.
     const request = visible[user].find(item => item.id === ids[key]);
-    if (request) assert.equal(client(profiles[user], visible[user]).qCanEditRequest(request), allowed, `${user} → ${key} istemci qCanEditRequest`);
+    if (request) assert.equal(client(profiles[user], visible[user], { collectionAccess: accessOf[user] }).qCanEditRequest(request), allowed, `${user} → ${key} istemci qCanEditRequest`);
   });
   const finalLines = (await s.moderator.get('/api/quotations')).body.requests;
   for (const key of ['QA', 'QB', 'QD', 'QE', 'QG']) {
@@ -320,7 +331,8 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
     s.v1.patch(`/api/quotations/${ids.QA}/editors`, { editorIds: ['v1'] }),
     s.v1.post('/api/quotations/merge', { sourceId: ids.QA, targetId: ids.QB }),
     s.v4.put(`/api/quotations/${ids.QC}`, { ...visible.v4.find(request => request.id === ids.QC), manufacturers: [{ name: 'Demo Üretici A' }], items: [line('o3', 1)] }), // i18n-ignore
-    s.e3.put(`/api/quotations/${ids.QC}`, { ...visible.e3.find(request => request.id === ids.QC), manufacturers: [{ name: 'Demo Üretici A' }], items: [line('o3', 1)] }), // i18n-ignore
+    // e3: o1'de yalnız view (o3'teki edit izni o1 talebini açmaz).
+    s.e3.put(`/api/quotations/${ids.QA}`, { ...visible.e3.find(request => request.id === ids.QA), note: 'e3' }),
     s.e1.post('/api/quotations/merge', { sourceId: ids.QD, targetId: ids.QE }),
   ];
   (await Promise.all(viewOnly)).forEach((result, index) => assert.equal(result.status, 403, `view-only/editor yasak işlem #${index}: ${JSON.stringify(result.body)}`));
@@ -369,9 +381,10 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
   assert.equal(multi.qWritePriceToCollection(multiReq, multiReq.items.find(item => item.id === lineIds.QA)), false, 'çoklu görünüm salt okunurdur');
 
   // Geri alma ve editörlükten çıkarma bir sonraki istekte etkin.
-  const revokeAndRemove = await Promise.all([s.o1.del('/api/collection-permissions/v1', {}), s.o1.patch(`/api/quotations/${ids.QA}/editors`, { editorIds: [] })]);
+  const revokeAndRemove = await Promise.all([s.o1.del('/api/collection-permissions/v1', {}), s.o1.del('/api/collection-permissions/e1', {}), s.o1.patch(`/api/quotations/${ids.QA}/editors`, { editorIds: [] })]);
   revokeAndRemove.forEach(result => assert.equal(result.status, 200));
   grants.splice(grants.findIndex(([owner, grantee]) => owner === 'o1' && grantee === 'v1'), 1);
+  grants.splice(grants.findIndex(([owner, grantee]) => owner === 'o1' && grantee === 'e1'), 1);
   editors.QA = [];
   const afterRevoke = await Promise.all([
     s.v1.as('POST', `/api/quotations/${ids.QA}/restore`), s.v1.del(`/api/quotations/${ids.QA}`),
@@ -382,8 +395,21 @@ test('20 eşzamanlı kullanıcı: Fiyat Masası görünürlüğü Koleksiyon izn
   assert.ok([403, 404].includes(afterRevoke[1].status), 'geri alınan kullanıcı talebe dokunamaz');
   assert.equal((await s.mod2.del(`/api/quotations/${ids.QE}`)).status, 200, 'görünür talep kişisel olarak gizlenir');
   assert.equal((await s.mod2.as('POST', `/api/quotations/${ids.QE}/restore`)).status, 200);
-  assert.equal(afterRevoke[2].status, 403, 'editörlükten çıkarılan yazamaz');
+  assert.equal(afterRevoke[2].status, 403, 'editörlükten ve Koleksiyon edit izninden çıkarılan yazamaz');
   await assertVisibility('geri alma sonrası');
+
+  // Gizli kayıt: yalnız sahip değiştirir; Koleksiyon izinliler (view/edit) görmez, kaldırınca yeniden görür.
+  const privacyDenied = await Promise.all([s.e2.patch(`/api/quotations/${ids.QB}/privacy`, { private: true }), s.v2.patch(`/api/quotations/${ids.QB}/privacy`, { private: true })]);
+  privacyDenied.forEach(result => assert.ok([403, 404].includes(result.status), JSON.stringify(result.body)));
+  const hide = await s.o2.patch(`/api/quotations/${ids.QB}/privacy`, { private: true });
+  assert.equal(hide.status, 200, JSON.stringify(hide.body));
+  assert.equal(hide.body.request.private, true);
+  privateKeys.add('QB');
+  await assertVisibility('gizli kayıt');
+  assert.equal((await s.e2.patch(`/api/quotations/${ids.QB}/lines/${lineIds.QB}`, { price: '5,10' })).status, 403, 'Koleksiyon edit izni gizli kaydı açmaz');
+  assert.equal((await s.o2.patch(`/api/quotations/${ids.QB}/privacy`, { private: false })).status, 200);
+  privateKeys.delete('QB');
+  await assertVisibility('gizlilik kaldırıldı');
 
   // Rol değişimi: buyer → Moderatör → buyer; açık oturum her adımda yeni rolü kullanır.
   const promote = await s.moderator.put('/api/users/c1', { systemRole: 'moderator', reason: 'Demo rol testi', confirmCritical: true });

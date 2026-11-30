@@ -63,9 +63,11 @@
     const ids=scopeOwnerIds(),self=me();
     if(ids.has(clean(req.ownerId)))return true;
     // "Ben" seçiliyken düzenleme yetkisi bana verilmiş başkasının talebi de görünür
-    // (kayıt editörü ya da Fiyat Masası ekibinde Düzenleme seviyesi).
+    // (kayıt editörü, sahibin Koleksiyonunda Düzenleme izni ya da Fiyat Masası ekibinde Düzenleme seviyesi).
     if(!ids.has(self))return false;
     if(Array.isArray(req.editorIds)&&req.editorIds.includes(self))return true;
+    if(req.private)return false;
+    if(req.source==='collection'&&Q()?.collectionAccess?.()?.[clean(req.ownerId)]==='edit')return true;
     const members=Q()?.team?.()?.members||{};
     return members[self]==='edit'&&Boolean(members[clean(req.ownerId)]);
   }
