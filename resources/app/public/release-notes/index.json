@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.29",
+      "publishedAt": "2026-11-30",
+      "title": {
+        "tr": "Fiyat Masası: quotation kayıtları kullanıcılar arasında paylaşılır",
+        "en": "Pricing Desk: quotations are shared between users"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 1,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.29/release.json"
+    },
+    {
       "version": "8.0.28",
       "publishedAt": "2026-11-30",
       "title": {
