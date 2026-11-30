@@ -850,6 +850,70 @@ const collectionReplication = createCollectionReplication({
   onTrace: markStartup,
   onApplied: item => liveEvents.notifyChange('collection', null, { ownerId:item.ownerId, revision:item.revision, source:item.published&&!item.synced&&!item.merged?'shared-hub-publish':'shared-hub-import' }),
 });
+/* FİYAT TALEBİ SHARED HUB PAYLAŞIMI (v2026-11-30, bkz. quotation-replication.js).
+   Bu cihazda Fiyat Masası kullanan kullanıcıların (son 12 saat) görebildiği
+   talepler içe alınır; yerel yazım sahibin ortak kopyasına birleşerek yayımlanır. */
+const QUOTATION_LIVE_USER_MS = 12 * 3600 * 1000;
+const quotationLiveUsers = new Map();
+let quotationLiveProfilesMemo = { at: 0, value: [] };
+function quotationLiveProfiles() {
+  // İçe almada her talep için çağrılır; profil çözümü 1 sn tutulur.
+  if (Date.now() - quotationLiveProfilesMemo.at < 1000) return quotationLiveProfilesMemo.value;
+  const out = [];
+  for (const [userId, seenAt] of [...quotationLiveUsers]) {
+    if (Date.now() - seenAt > QUOTATION_LIVE_USER_MS) { quotationLiveUsers.delete(userId); continue; }
+    const profile = userAccess.profileById(userId);
+    if (profile && profile.enabled !== false && userAccess.hasCapability(profile, 'QUOTATIONS.VIEW')) out.push(profile);
+  }
+  quotationLiveProfilesMemo = { at: Date.now(), value: out };
+  return out;
+}
+function quotationRequestVisibleTo(profile, request) {
+  return quotationStore.canEdit(profile, request) || quotationStore.teamCanView(profile, request) || quotationVisibility.visibleTo(profile, request);
+}
+const { replicaScopeProfile } = require('./lib/quotation-visibility');
+const quotationReplication = require('./lib/quotation-replication').createQuotationReplication({
+  store: quotationStore,
+  trialPolicy: trialWritePolicy,
+  getSharedSyncRoot: async () => (await syncSettings.read()).sharedSyncRoot,
+  stateFile: path.join(LOCAL_DATA_ROOT, 'quotation-replication-state.json'),
+  accept: request => quotationLiveProfiles().some(profile => quotationRequestVisibleTo(replicaScopeProfile(profile), request)),
+  // Yerel kullanıcıların Koleksiyon izni, rolü ya da tüm sipariş yetkisi değişince uzak kopyalar yeniden okunur.
+  accessSignature: () => JSON.stringify(quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()),
+  onTrace: markStartup,
+  onApplied: () => { void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error)); },
+});
+let quotationPublishTimer = null, quotationPollBusy = false, quotationLastPollAt = 0;
+function scheduleQuotationPublish(delayMs = 1500) {
+  if (quotationPublishTimer) return;
+  quotationPublishTimer = setTimeout(() => {
+    quotationPublishTimer = null;
+    void quotationReplication.publishPending().catch(error => logRuntimeFailure('quotationReplicaPublish', error));
+  }, delayMs);
+  quotationPublishTimer.unref?.();
+}
+quotationStore.onSaved(() => scheduleQuotationPublish());
+async function pollQuotationReplicas() {
+  if (quotationPollBusy) return null;
+  quotationPollBusy = true; quotationLastPollAt = Date.now();
+  try {
+    await quotationReplication.publishPending();
+    if (!quotationLiveProfiles().length) return null;
+    return await quotationReplication.poll();
+  } finally { quotationPollBusy = false; }
+}
+function touchQuotationLiveUser(userId) {
+  if (!userId) return;
+  const isNew = !quotationLiveUsers.has(String(userId));
+  quotationLiveUsers.set(String(userId), Date.now());
+  if (isNew) quotationLiveProfilesMemo = { at: 0, value: [] };
+  // Yeni kullanıcı ya da 5 sn'den eski yoklama: arka planda eşitle; yanıtı bekletme.
+  if (isNew || Date.now() - quotationLastPollAt > 5000) void pollQuotationReplicas().catch(error => logRuntimeFailure('quotationReplicaPoll', error));
+}
+setInterval(() => {
+  if (!uiReadySignaled) return;
+  void pollQuotationReplicas().catch(error => logRuntimeFailure('quotationReplicaPoll', error));
+}, 15000).unref();
 const collectionPermissionsReady = new Promise(resolve=>trialWritePolicy.whenConfirmed(resolve)).then(async () => {
   await collectionPermissions.ensure();
   try { await collectionPermissions.sync(); } catch (error) { markStartup('COLLECTION_PERMISSION_SYNC_DEFERRED', { error: error && error.code || error && error.message || String(error) }); }
@@ -3531,6 +3595,7 @@ app.delete('/api/email-groups/records/:id/lock', express.json({ limit: '256kb' }
 // Ekip: istemciye yalnız üyeler ve revizyon gider (salt okunur görünüm + çakışma denetimi).
 function publicQuotationTeam() { const team = quotationStore.loadTeam(); return { members: team.members, _revision: team._revision }; }
 app.get('/api/quotations', userAccess.requireCapability('QUOTATIONS.VIEW'), (req, res) => {
+  touchQuotationLiveUser(req.currentUser.id);
   const store = quotationsVisibleTo(req.currentUser);
   const profiles = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => ({
     id: profile.id, displayName: profile.displayName, username: profile.username, role: profile.role,

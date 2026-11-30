@@ -41,4 +41,12 @@ function createQuotationVisibility({ canEdit, collectionAccessLevel, hasPermissi
   return { visibleTo };
 }
 
-module.exports = { createQuotationVisibility, orderCodeOf };
+/* Shared Hub içe alma kapsamı (quotation-replication.js): Moderatör rolü tek
+   başına başkalarının bütün taleplerini cihaza çekmez; kişi sahip, kayda özel
+   düzenleyici, Koleksiyon izni, ekip ya da sipariş kapsamıyla eriştiklerini
+   alır. Yerelde zaten olan kayıtlar için ekranda Moderatör kuralı geçerlidir. */
+function replicaScopeProfile(profile) {
+  return profile && profile.role === 'moderator' ? { ...profile, role: 'buyer' } : profile;
+}
+
+module.exports = { createQuotationVisibility, orderCodeOf, replicaScopeProfile };
