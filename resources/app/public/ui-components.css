@@ -11930,6 +11930,8 @@ html[data-ui-system="manifest"] .quotationNavItem.isClosed .quotationNavTitle {t
 }
 html[data-ui-system="manifest"] .quotationOwnership {font-size:var(--ui-font-2xs)!important
 }
+html[data-ui-system="manifest"] .quotationPrivateBadge {color:var(--ui-warning) !important;font-weight:700 !important
+}
 html[data-ui-system="manifest"] .quotationStatusControl {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;font-weight:700 !important
 }
 html[data-ui-system="manifest"] .quotationStatusControl select {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font:700 var(--ui-font-2xs) inherit !important;outline:0

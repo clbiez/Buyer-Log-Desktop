@@ -210,9 +210,51 @@ const roundKey = round => JSON.stringify([clean(round && round.at, 80), clean(ro
 function mergeRounds(a, b) {
   return normalizeRounds([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].sort((x, y) => (Number(x && x.n) || 0) - (Number(y && y.n) || 0) || roundKey(x).localeCompare(roundKey(y))));
 }
+/* Alan grupları kendi zaman damgasıyla birleşir (v2026-11-30, Shared Hub
+   fiyat talebi paylaşımı). Satır düzenlemesi talebin updatedAt'ini ilerletir;
+   bu yüzden eski kopyadaki gizlilik/düzenleyici listesi ya da durum/not, salt
+   "daha yeni talep" kuralıyla sahibin değişikliğini geri alabilirdi.
+     access → private, editorIds        (accessUpdatedAt)
+     meta   → status, closedAt, note, capacityConfirmed (metaUpdatedAt)
+   Damgası büyük kopya kazanır; eşitlikte talep kazananı korunur (eski kayıtlar
+   damgasızdır: davranış değişmez). Arşiv (birleştirmeyle kapanan talep) geri
+   alınamaz: kopyalardan biri arşivliyse sonuç arşivlidir. */
+const REQUEST_FIELD_GROUPS = Object.freeze({
+  accessUpdatedAt: ['private', 'editorIds'],
+  metaUpdatedAt: ['status', 'closedAt', 'note', 'capacityConfirmed'],
+});
+const ARCHIVE_FIELDS = ['archived', 'archiveReason', 'mergedIntoId', 'mergedAt'];
+function applyRequestFieldGroups(merged, a, b) {
+  let out = merged;
+  for (const [stamp, fields] of Object.entries(REQUEST_FIELD_GROUPS)) {
+    const at = String(a && a[stamp] || ''), bt = String(b && b[stamp] || '');
+    if (at === bt) continue;
+    const winner = at > bt ? a : b;
+    const differs = String(out[stamp] || '') !== String(winner[stamp] || '') || fields.some(field => JSON.stringify(out[field]) !== JSON.stringify(winner[field]));
+    if (!differs) continue;
+    out = out === merged ? { ...merged } : out;
+    out[stamp] = winner[stamp];
+    for (const field of fields) if (Object.prototype.hasOwnProperty.call(winner, field)) out[field] = winner[field];
+  }
+  // Arşiv alanları kopya kümesinin deterministik maksimumudur (mergedAt, sonra içerik):
+  // birleşme sırası ne olursa olsun her cihaz aynı hedefi seçer (birleşmeli/eşgüçlü).
+  const archived = [a, b].filter(copy => copy && copy.archived);
+  if (archived.length) {
+    const key = copy => `${String(copy.mergedAt || '')}\u0000${JSON.stringify(ARCHIVE_FIELDS.map(field => copy[field] == null ? '' : copy[field]))}`;
+    const source = archived.length === 2 && key(archived[1]) > key(archived[0]) ? archived[1] : archived[0];
+    if (ARCHIVE_FIELDS.some(field => JSON.stringify(out[field]) !== JSON.stringify(source[field]))) {
+      out = out === merged ? { ...merged } : out;
+      for (const field of ARCHIVE_FIELDS) out[field] = source[field];
+    }
+  }
+  return out;
+}
 function mergeRequestCopies(a, b) {
   if (!a || typeof a !== 'object') return b;
   if (!b || typeof b !== 'object') return a;
+  return applyRequestFieldGroups(mergeRequestContent(a, b), a, b);
+}
+function mergeRequestContent(a, b) {
   let newer = newerRequest(a, b);
   const other = newer === a ? b : a;
   /* Üreticisiz talebin bekleyen modelleri (request.models) yeni sürüm alanıdır.

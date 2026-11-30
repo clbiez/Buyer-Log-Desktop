@@ -3,14 +3,33 @@
   "publishedAt": "2026-11-30",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Koleksiyon: MB Listesi Excel’inde MB ayı tek biçimde",
-    "en": "Collection: MB month in a single format in the MB List Excel"
+    "tr": "Fiyat Masası: quotation kayıtları kullanıcılar arasında paylaşılır",
+    "en": "Pricing Desk: quotations are shared between users"
   },
   "summary": {
-    "tr": "MB Listesi Excel’indeki MB MONTH sütunu artık her satırda İngilizce “JUNE 2027” biçiminde yazılır.",
-    "en": "The MB MONTH column in the MB List Excel is now written as English “JUNE 2027” on every row."
+    "tr": "Koleksiyon izni olan kullanıcıların quotation kayıtları ve fiyatları Shared Hub üzerinden görünür ve düzenlenebilir; kayıtlar istenirse gizlenebilir.",
+    "en": "Quotations and prices of users whose Collection you can access are visible and editable through the Shared Hub; records can be made private."
   },
   "changes": [
+    {
+      "id": "pricing-desk-shared-hub-quotations",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Arkadaşlarınızın quotation kayıtları ve fiyatları artık görünür",
+        "en": "Your colleagues' quotations and prices are now visible"
+      },
+      "body": {
+        "tr": "Quotation kayıtları yalnız oluşturuldukları bilgisayarda kalıyordu; yetkiler doğru olsa da başka kullanıcıların talepleri ve teklif fiyatları görünmüyordu. Kayıtlar artık Shared Hub üzerinden sahip bazında paylaşılır: Koleksiyonuna izin verildiğiniz kişilerin quotation kayıtları ve fiyatları birkaç saniye içinde ekranınıza gelir, düzenlemeleriniz de sahibine geri döner. Gizli kayıtlar yalnız sahibine ve seçilen düzenleyicilere gider.",
+        "en": "Quotations used to stay on the computer where they were created, so other users' requests and quoted prices were not visible even with the right permissions. Quotations are now shared per owner through the Shared Hub: quotations and prices of people whose Collection you can access reach your screen within seconds, and your edits flow back to the owner. Private records go only to the owner and the selected editors."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "collection-mb-excel-month-english",
       "type": "fix",
@@ -25,6 +44,44 @@
       "body": {
         "tr": "MB Listesi Excel’indeki MB MONTH sütunu artık hücreye nasıl girilmiş olursa olsun (202703, HAZİRAN 2027, May 2027) her satırda İngilizce “JUNE 2027” biçiminde yazılır.",
         "en": "The MB MONTH column in the MB List Excel is now written as English “JUNE 2027” on every row, however the month was entered in the cell (202703, HAZİRAN 2027, May 2027)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-collection-access-edit",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Koleksiyon izni quotation düzenlemeyi de kapsar",
+        "en": "Collection access now covers quotation editing"
+      },
+      "body": {
+        "tr": "Bir kullanıcının Koleksiyonunda Düzenleme izniniz varsa o kullanıcının Koleksiyon kaynaklı quotation kayıtlarını da düzenleyebilirsiniz; Görüntüleme izni kayıtları görmenizi sağlar. Quotation içinde ayrıca yetki vermeniz gerekmez.",
+        "en": "If you have Edit access to a user's Collection, you can now also edit that user's Collection-based quotations; View access lets you see them. No separate permission is needed inside Quotations."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-private-quotation",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Quotation kaydını diğer kullanıcılardan gizleme",
+        "en": "Hide a quotation from other users"
+      },
+      "body": {
+        "tr": "Kayıt sahibi Diğer → Diğer kullanıcılardan gizle ile bir quotation kaydını gizleyebilir. Gizli kaydı yalnız sahip, Düzenleme Yetkisi verilen kişiler ve Moderatör görür; Koleksiyon izni ve Fiyat Masası ekibi bu kaydı açmaz.",
+        "en": "The owner can hide a quotation via More → Hide from other users. Only the owner, people granted Editing Permission and the Moderator can see a private record; Collection access and the Pricing Desk team do not open it."
       },
       "visual": {
         "kind": "none"

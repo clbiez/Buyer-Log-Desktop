@@ -11,7 +11,9 @@
        açmaz — Koleksiyon izin kuralıyla aynı),
      · CP kaynaklı kayıtta: kalemlerindeki siparişlerden en az biri kendi veri
        kapsamında olan kullanıcılar (ya da tüm siparişleri yönetme yetkisi).
-   Sipariş kapsamı Moderatörün yetkili ASAS görüntüsünden türetilir. */
+   Sipariş kapsamı Moderatörün yetkili ASAS görüntüsünden türetilir.
+   Gizli kayıt (request.private) yalnız sahip, kayda özel düzenleyiciler ve
+   Moderatör içindir; yukarıdaki genişletmeler ona uygulanmaz. */
 
 function orderCodeOf(item) {
   const code = Number(String(item && item.orderCode != null ? item.orderCode : '').replace(/\./g, '').trim());
@@ -22,6 +24,8 @@ function createQuotationVisibility({ canEdit, collectionAccessLevel, hasPermissi
   function visibleTo(profile, request) {
     if (!profile || !request) return false;
     if (typeof canEdit === 'function' && canEdit(profile, request)) return true;
+    // Gizli kayıt: düzenleme hakkı (sahip, kayda özel düzenleyici, Moderatör) dışında kimse görmez.
+    if (request.private) return false;
     if (request.source === 'collection') {
       return Boolean(request.ownerId && typeof collectionAccessLevel === 'function' && collectionAccessLevel(profile, request.ownerId));
     }
@@ -37,4 +41,12 @@ function createQuotationVisibility({ canEdit, collectionAccessLevel, hasPermissi
   return { visibleTo };
 }
 
-module.exports = { createQuotationVisibility, orderCodeOf };
+/* Shared Hub içe alma kapsamı (quotation-replication.js): Moderatör rolü tek
+   başına başkalarının bütün taleplerini cihaza çekmez; kişi sahip, kayda özel
+   düzenleyici, Koleksiyon izni, ekip ya da sipariş kapsamıyla eriştiklerini
+   alır. Yerelde zaten olan kayıtlar için ekranda Moderatör kuralı geçerlidir. */
+function replicaScopeProfile(profile) {
+  return profile && profile.role === 'moderator' ? { ...profile, role: 'buyer' } : profile;
+}
+
+module.exports = { createQuotationVisibility, orderCodeOf, replicaScopeProfile };

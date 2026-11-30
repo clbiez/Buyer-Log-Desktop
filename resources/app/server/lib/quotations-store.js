@@ -176,6 +176,13 @@ function normalizeRequest(value, defaults = {}) {
     ownerId,
     ownerName,
     editorIds: uniqueIds(src.editorIds).filter(id => id !== ownerId),
+    // Gizli kayıt: yalnız sahip, kayda özel düzenleyiciler ve Moderatör görür;
+    // Koleksiyon izni, Fiyat Masası ekibi ve sipariş kapsamı bu kaydı açmaz.
+    private: src.private === true,
+    // Alan grubu damgaları (bkz. quotation-ledger REQUEST_FIELD_GROUPS): cihazlar arası birleşimde
+    // eski kopyanın gizlilik/düzenleyici ya da durum/not değerini geri almasını engeller.
+    accessUpdatedAt: clean(src.accessUpdatedAt, 80),
+    metaUpdatedAt: clean(src.metaUpdatedAt, 80),
     note: clean(src.note, 10000),
     capacityConfirmed: Boolean(src.capacityConfirmed),
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
@@ -231,7 +238,86 @@ function saveStore(store,options={}) {
   const mirrored=documents.mirror(DOCUMENT_ID,saved,{guardSource:!!options.mirrorResults,assertAuthority:options.assertAuthority});options.mirrorResults?.push(mirrored);
   return saved;
   };return options.withDependencies?options.withDependencies(persist):persist();
-  };return options[HELD_DOCUMENT_LEASE]?write():withFileLeaseSync(FILE,write);
+  };const saved=options[HELD_DOCUMENT_LEASE]?write():withFileLeaseSync(FILE,write);
+  notifySaved(saved);
+  return saved;
+}
+/* Kayıt dinleyicileri: Shared Hub paylaşımı (quotation-replication.js) yerel
+   yazımdan sonra sahip kopyasını yayımlamak için dinler. Dinleyici hatası
+   kaydı asla geri almaz. */
+const saveListeners = new Set();
+function onSaved(listener) { if (typeof listener === 'function') saveListeners.add(listener); return () => saveListeners.delete(listener); }
+function notifySaved(saved) { for (const listener of saveListeners) { try { listener(saved); } catch (_) {} } }
+/* SHARED HUB SAHİP KOPYASI (v2026-11-30). Bir sahibin talepleri ve onlara ait
+   mezar taşları. Kopyalar ledger.mergeRequestCopies ile birleşir (değişmeli,
+   eşgüçlü), bu yüzden herhangi bir cihaz yayımlayabilir ya da içe alabilir;
+   sahiplik dosya kimliğinden gelir ve başka sahibe ait talep asla karışmaz. */
+function ownerReplica(ownerId, loaded = null) {
+  const owner = cleanId(ownerId), store = loaded || loadStore();
+  const requests = store.requests.filter(request => request.ownerId === owner);
+  return { requests, deletedRequests: normalizeDeletedRequests(store.deletedRequests) };
+}
+function mergeReplicaCopies(ownerId, remote = {}, local = {}) {
+  const owner = cleanId(ownerId), byId = new Map();
+  for (const raw of [...(Array.isArray(remote.requests) ? remote.requests : []), ...(Array.isArray(local.requests) ? local.requests : [])]) {
+    const request = normalizeRequest(raw);
+    if (request.ownerId !== owner) continue;
+    byId.set(request.id, byId.has(request.id) ? normalizeRequest(ledger.mergeRequestCopies(byId.get(request.id), request)) : request);
+  }
+  // Uzak mezar taşları korunur; yerel mezar taşı yalnız bu sahibin talebine aitse taşınır.
+  const remoteDeleted = normalizeDeletedRequests(remote.deletedRequests), deletedRequests = { ...remoteDeleted };
+  for (const [id, stamp] of Object.entries(normalizeDeletedRequests(local.deletedRequests))) {
+    if (!byId.has(id) && !remoteDeleted[id]) continue;
+    if (!deletedRequests[id] || String(deletedRequests[id]) < String(stamp)) deletedRequests[id] = stamp;
+  }
+  const requests = withoutDeletedRequests([...byId.values()], deletedRequests).sort((a, b) => a.id.localeCompare(b.id));
+  return { requests, deletedRequests: Object.fromEntries(Object.entries(deletedRequests).sort(([a], [b]) => a.localeCompare(b))) };
+}
+/* Uzak sahip kopyalarını yerel depoya TEK okuma/yazımla katar (yoklama birçok
+   sahibi birlikte uygular). Yerelde olmayan talep yalnız accept(talep)
+   onaylarsa eklenir (görünürlük çağırandan); yerel kopyası olan talep her
+   zaman birleşir ki gizlilik/izin değişikliği de ulaşsın. */
+function mergeReplicas(list = [], { accept = () => true } = {}) {
+  const store = loadStore();
+  const deleted = normalizeDeletedRequests(store.deletedRequests);
+  const index = new Map(store.requests.map((request, at) => [request.id, at]));
+  const results = new Map();
+  let changed = false;
+  for (const { ownerId, remote = {} } of Array.isArray(list) ? list : []) {
+    const owner = cleanId(ownerId), result = { ownerId: owner, changed: false, added: 0, merged: 0 };
+    results.set(owner, result);
+    // Mezar taşı yalnız bu sahibin yerelde bulunan talebine uygulanır: başka sahibin
+    // dosyası (bozuk ya da kasıtlı) henüz gelmemiş bir talebi kalıcı olarak engelleyemez.
+    for (const [id, stamp] of Object.entries(normalizeDeletedRequests(remote.deletedRequests))) {
+      const local = index.has(id) ? store.requests[index.get(id)] : null;
+      if (!local || local.ownerId !== owner) continue;
+      if (!deleted[id] || String(deleted[id]) < String(stamp)) { deleted[id] = stamp; changed = result.changed = true; }
+    }
+    for (const raw of Array.isArray(remote.requests) ? remote.requests : []) {
+      if (!raw || cleanId(raw.ownerId) !== owner) continue;
+      const known = index.has(cleanId(raw.id));
+      const incoming = normalizeRequest(raw);
+      if (deleted[incoming.id] && String(deleted[incoming.id]) >= String(incoming.updatedAt || '') && (!known || store.requests[index.get(incoming.id)].ownerId === owner)) continue;
+      if (!known) {
+        if (!accept(incoming)) continue;
+        store.requests.push(incoming); index.set(incoming.id, store.requests.length - 1); changed = result.changed = true; result.added++;
+        continue;
+      }
+      const at = index.get(incoming.id), local = store.requests[at];
+      if (local.ownerId !== owner) continue;
+      const next = normalizeRequest(ledger.mergeRequestCopies(local, incoming));
+      if (JSON.stringify(next) !== JSON.stringify(local)) { store.requests[at] = next; changed = result.changed = true; result.merged++; }
+    }
+  }
+  if (!changed) return { changed: false, results: [...results.values()], store };
+  store.deletedRequests = deleted;
+  store.requests = withoutDeletedRequests(store.requests, deleted);
+  const saved = saveStore(store);
+  return { changed: true, results: [...results.values()], store: saved, revision: saved._revision };
+}
+function mergeReplica(ownerId, remote = {}, options = {}) {
+  const outcome = mergeReplicas([{ ownerId, remote }], options), result = outcome.results[0];
+  return { changed: result.changed, added: result.added, merged: result.merged, revision: outcome.store._revision, store: outcome.store };
 }
 
 function retentionTimestamp(request) {
@@ -331,15 +417,28 @@ function cleanupExpired(at = Date.now()) {
 }
 
 function findRequest(store, id) { return (store.requests || []).find(item => item.id === cleanId(id)) || null; }
+/* Koleksiyon izni (sahip -> kullanıcı) fiyat talebine de uygulanır (kullanıcı
+   kararı 2026-11-30): sahibin Koleksiyonunda "edit" izni olan kişi o sahibin
+   Koleksiyon kaynaklı taleplerini düzenler; "view" izni görüntüler (bkz.
+   quotation-visibility.js). Çözümleyiciyi sunucu bağlar; bağlı değilse izin
+   genişlemez (yetki vermeyen taraf). */
+let collectionAccessResolver = null;
+function setCollectionAccessResolver(resolver) { collectionAccessResolver = typeof resolver === 'function' ? resolver : null; }
+function collectionLevelFor(profile, request) {
+  if (!collectionAccessResolver || request.source !== 'collection' || !request.ownerId) return null;
+  try { return collectionAccessResolver(profile, request.ownerId) || null; } catch (_) { return null; }
+}
 function canEdit(profile, request) {
   if (!profile || !request) return false;
-  if (profile.role === 'moderator' || request.ownerId === profile.id || request.editorIds.includes(profile.id)) return true;
+  if (profile.role === 'moderator' || request.ownerId === profile.id || (request.editorIds || []).includes(profile.id)) return true;
+  if (request.private) return false;
+  if (collectionLevelFor(profile, request) === 'edit') return true;
   const members = loadTeam().members;
   return teamLevelOf(members, profile.id) === 'edit' && Boolean(teamLevelOf(members, request.ownerId));
 }
 // Ekip görüntüleme: üye (görüntüleme ya da düzenleme), ekipteki bir sahibin kaydını görür.
 function teamCanView(profile, request) {
-  if (!profile || !request) return false;
+  if (!profile || !request || request.private) return false;
   const members = loadTeam().members;
   return Boolean(teamLevelOf(members, profile.id) && teamLevelOf(members, request.ownerId));
 }
@@ -352,10 +451,13 @@ function createRequest(profile, payload,options={}) {
   request.ownerId = profile.id;
   request.ownerName = clean(profile.displayName || profile.username || profile.id, 240);
   request.editorIds = [];
+  request.private = false;
   request.status = 'active';
   request.closedAt = '';
   request.createdAt = clean(payload && payload.createdAt, 80) || now();
   request.updatedAt = request.createdAt;
+  request.accessUpdatedAt = request.createdAt;
+  request.metaUpdatedAt = request.createdAt;
   request.sortOrder = Date.now();
   request.round = 1; request.rounds = [];
   // İlk fiyatlar (ör. Koleksiyon'dan elle girilen fiyat) deftere ilk olay olarak yazılır.
@@ -383,10 +485,13 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.source = current.source;
   incoming.origin = current.origin;
   incoming.editorIds = current.editorIds;
+  incoming.private = Boolean(current.private);
+  incoming.accessUpdatedAt = current.accessUpdatedAt;
   incoming.createdAt = current.createdAt;
   incoming.status = current.status;
   incoming.closedAt = current.closedAt;
   incoming.updatedAt = now();
+  incoming.metaUpdatedAt = incoming.note !== current.note || incoming.capacityConfirmed !== current.capacityConfirmed ? incoming.updatedAt : current.metaUpdatedAt;
   incoming.sortOrder = Number.isFinite(Number(payload && payload.sortOrder)) ? Number(payload.sortOrder) : current.sortOrder;
   incoming.round = current.round || 1;
   incoming.rounds = current.rounds || [];
@@ -574,6 +679,7 @@ function setStatus(profile, id, status,options={}) {
   request.status = status === 'closed' ? 'closed' : 'active';
   request.closedAt = request.status === 'closed' ? now() : '';
   request.updatedAt = now();
+  request.metaUpdatedAt = request.updatedAt;
   saveStore(store,options);
   return request;
 }
@@ -588,6 +694,22 @@ function setEditors(profile, id, editorIds, validUserIds) {
   const valid = new Set(validUserIds || []);
   request.editorIds = uniqueIds(editorIds).filter(userId => userId !== request.ownerId && valid.has(userId));
   request.updatedAt = now();
+  request.accessUpdatedAt = request.updatedAt;
+  saveStore(store);
+  return request;
+}
+/* Gizlilik yalnız kayıt sahibi (ya da Moderatör) tarafından değiştirilir. */
+function setPrivate(profile, id, value) {
+  const store = loadStore();
+  const request = findRequest(store, id);
+  if (!request || request.archived) return null;
+  if (!canManageAccess(profile, request)) {
+    const error = new Error('Bu quotation kaydının gizliliğini yalnız kayıt sahibi değiştirebilir. / Only the owner can change this quotation\'s privacy.');
+    error.statusCode = 403; error.code = 'QUOTATION_ACCESS_DENIED'; throw error;
+  }
+  request.private = value === true;
+  request.updatedAt = now();
+  request.accessUpdatedAt = request.updatedAt;
   saveStore(store);
   return request;
 }
@@ -643,6 +765,9 @@ function mergeRequests(profile, sourceId, targetId) {
   const notes = [clean(target.note, 10000), clean(source.note, 10000)].filter(Boolean);
   target.note = [...new Set(notes)].join('\n\n').slice(0, 10000);
   target.capacityConfirmed = Boolean(target.capacityConfirmed || source.capacityConfirmed);
+  target.metaUpdatedAt = now();
+  // Gizli kaynağın içeriği birleşmeyle başkalarına açılmaz.
+  if (source.private && !target.private) { target.private = true; target.accessUpdatedAt = now(); }
   target.manufacturers = [...manufacturers.values()];
   target.items = [...items.values()];
   target.models = normalizeModels([...(target.models || []), ...(source.models || [])]);
@@ -693,6 +818,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

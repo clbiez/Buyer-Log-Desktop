@@ -189,6 +189,8 @@ test('istemci qCanEditRequest ekip kuralında sunucu canEdit ile aynı kararı v
     "const qNorm=value=>String(value==null?'':value).trim();",
     'const qCurrentUserId=()=>qNorm(currentUser.id);',
     "const qIsModerator=()=>currentUser.role==='moderator';",
+    // Koleksiyon izni bu testin kapsamı dışında (bkz. quotation-collection-access-private-v20261130).
+    'const qCollectionAccess={};',
     slice('  function qTeamLevel(userId){', '  function qTeamEngine(){'),
     slice('  function qCanEditRequest(req){', '  function qCanManageAccess(req){'),
   ].join('\n');
