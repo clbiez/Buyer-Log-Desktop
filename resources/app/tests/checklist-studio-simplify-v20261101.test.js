@@ -41,11 +41,15 @@ test('tracking metadata reaches server automation filters without replacing the 
  assert.equal(output[0].matches[0].row[FIELDS.priorityCode], 'CRITICAL');
 });
 
-test('the compact widget defaults to four rows and preserves custom saved heights', () => {
+// 8.0.30: Genel Bakış'taki Kontrol Listesi ve Kurallar widget'ı ürün sahibi kararıyla kaldırıldı;
+// CP içindeki checklist sütunları ve kurallar değişmez.
+test('the retired Overview checklist widget is not in the defaults and saved layouts cannot bring it back', () => {
  const Layout = require('../public/overview-layout');
- assert.equal(Layout.locate(Layout.defaults(), 'checklistRules').item.h, 4);
- const saved = Layout.normalize({ version: Layout.VERSION, known: Layout.widgets, pages: [{ items: [{ key: 'checklistRules', x: 0, y: 0, w: 8, h: 9 }] }] });
- assert.equal(Layout.locate(saved, 'checklistRules').item.h, 9);
+ assert.equal(Layout.spec('checklistRules'), null);
+ assert.equal(Layout.locate(Layout.defaults(), 'checklistRules'), null);
+ const saved = Layout.normalize({ version: Layout.VERSION, defaultsRevision: Layout.DEFAULTS_REVISION, known: Layout.widgets, pages: [{ items: [{ key: 'checklistRules', x: 0, y: 0, w: 8, h: 9 }, { key: 'oab', x: 0, y: 9, w: 12, h: 8 }] }] });
+ assert.equal(Layout.locate(saved, 'checklistRules'), null);
+ assert.equal(Layout.locate(saved, 'oab').item.y, 0, 'boşluk kapanır');
 });
 
 test('Overview shows the full attention total beyond the displayed list limit', () => {
