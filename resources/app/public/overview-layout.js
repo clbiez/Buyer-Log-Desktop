@@ -14,20 +14,17 @@
   const COLS=12;
   const MAX_PAGES=5;
   const MAX_ROWS=80;
-  /* Widget kataloğu. Boyutlar hücre cinsindendir; presets widget çekmecesinde
+  /* 8.0.30: Genel Bakış'ın karar widget'ları (Operasyon Nabzı, Termin Ufku, İstisna kutusu,
+     Kontrol Listesi ve Kurallar, Aktif Sipariş Kırılımı, Veri Kapsamı) ve Koleksiyon
+     widget'ları (Koleksiyon Vitrini, Koleksiyon) ürün sahibi kararıyla kaldırıldı: sunucuda
+     CP'nin ikinci bir kopyasını ve ikinci karar motorunu çalıştırıyorlardı. Not Hatırlatıcısı
+     kalır (yalnız hızlı aşama; karar motoru gerekmez). Katalogda olmayan anahtar normalize() ile kayıtlı düzenlerden düşer.
+     Widget kataloğu. Boyutlar hücre cinsindendir; presets widget çekmecesinde
      ve klavye kısayollarında kullanılır. `group` çekmecedeki kategoridir. */
   const REGISTRY=Object.freeze({
-    pulse:{icon:'chart-bar',group:'today',tr:'Operasyon Nabzı',en:'Operation Pulse',descTr:'Gerçek CP kapsamı, öncelik dağılımı ve yakın yüklemeler.',descEn:'Current CP scope, priority mix and upcoming loading.',w:12,h:2,minW:6,minH:2,maxW:12,maxH:4},
-    deadline:{icon:'calendar',group:'operations',tr:'Termin Ufku',en:'Delivery Horizon',descTr:'Önümüzdeki 7 veya 14 günün planlı yüklemeleri.',descEn:'Planned loading over the next 7 or 14 days.',w:5,h:4,minW:3,minH:4,maxW:12,maxH:9},
-    collectionPreview:{icon:'table',group:'commercial',tr:'Koleksiyon Vitrini',en:'Collection Showcase',descTr:'Seçili ayın model görselleri ve durum dağılımı.',descEn:'Model images and status mix for the selected month.',w:4,h:4,minW:3,minH:4,maxW:12,maxH:10},
     launchpad:{icon:'clock',group:'today',tr:'Dünya Saatleri',en:'World Clocks',descTr:'Selamlama ve çalıştığın ülkelerin canlı saatleri.',descEn:'Greeting and live clocks of the countries you work with.',w:12,h:1,minW:3,minH:1,maxW:12,maxH:1},
-    exceptionInbox:{icon:'alert-circle',group:'operations',tr:'İstisna kutusu',en:'Exception inbox',descTr:'Kayıtlı CP verisinde geçmiş Ex-Factory ve ASAS tarih farkları.',descEn:'Overdue Ex-Factory and ASAS date differences in confirmed CP data.',w:12,h:4,minW:4,minH:3,maxW:12,maxH:10},
-    checklistRules:{icon:'checklist',group:'operations',tr:'Kontrol Listesi ve Kurallar',en:'Checklist & Rules',descTr:'Kontroller, onay durumları ve kişisel kurallar.',descEn:'Checks, approval statuses and personal rules.',w:8,h:4,minW:4,minH:4,maxW:12,maxH:16},
     notes:{icon:'notebook',group:'operations',tr:'Not Hatırlatıcısı',en:'Notes Reminder',descTr:'Yalnız senin yazdığın CP notları.',descEn:'Only the CP notes you wrote.',w:4,h:2,minW:3,minH:2,maxW:12,maxH:12},
-    breakdown:{icon:'chart-bar',group:'operations',tr:'Aktif Sipariş Kırılımı',en:'Active Order Breakdown',descTr:'Ülke, alt üretici, sezon ve buying group dağılımı tek grafikte.',descEn:'Country, sub-manufacturer, season and buying group in one chart.',w:3,h:4,minW:3,minH:4,maxW:12,maxH:14},
-    dataCoverage:{icon:'checklist',group:'operations',tr:'Veri Kapsamı',en:'Data Coverage',descTr:'Eksik tarih/kural sayıları ve takip dışı alanlar.',descEn:'Missing dates/rules and untracked fields.',w:4,h:5,minW:3,minH:3,maxW:12,maxH:12},
     globalFlowMap:{icon:'globe',group:'operations',tr:'Global Flow Map',en:'Global Flow Map',descTr:'Üretim ve sevkiyat akışı haritası.',descEn:'Production and shipment flow map.',w:8,h:6,minW:5,minH:5,maxW:12,maxH:16},
-    collectionSummary:{icon:'table',group:'commercial',tr:'Koleksiyon',en:'Collection',descTr:'Aylık adet, model görselleri ve status dağılımı.',descEn:'Monthly quantity, model images and status mix.',w:12,h:3,minW:4,minH:3,maxW:12,maxH:12},
     oab:{icon:'chart-histogram',group:'commercial',tr:'OAB',en:'OAB',descTr:'Order-Assortment-Budget pivotu.',descEn:'Order-Assortment-Budget pivot.',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
     intake:{icon:'database-import',group:'commercial',tr:'INTAKE',en:'INTAKE',descTr:'INTAKE bütçe pivotu.',descEn:'INTAKE budget pivot.',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
     postFob:{icon:'chart-bar',group:'commercial',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',descTr:'FOB sonrası landed ve Integral maliyet analizi (FiyatMaliyetKontrolRapor).',descEn:'Post-FOB landed and Integral cost analysis (FiyatMaliyetKontrolRapor).',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
@@ -35,32 +32,29 @@
     oabCube:{icon:'chart-histogram',group:'commercial',tr:'OAB (Küp)',en:'OAB (Cube)',descTr:'OAB verisi doğrudan OAB_Cube SSAS küpünden (PASS gerekmez).',descEn:'OAB data straight from the OAB_Cube SSAS cube (no PASS needed).',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
   });
   const WIDGETS=Object.freeze(Object.keys(REGISTRY));
+  /* Varsayılan ve "Premium düzen" (8.0.30, ürün sahibinin kendi düzeni): rahat yoğunluk,
+     üç adsız sayfa. 1) Global Flow Map solda, Dünya Saatleri ve Not Hatırlatıcısı sağda;
+     2) OAB ve OAB (Küp); 3) TR/YD Landed Avantaj, FOB Sonrası Maliyet ve INTAKE. */
+  const DEFAULT_DENSITY='comfortable';
   const DEFAULT_PAGES=Object.freeze([
-    {name:{tr:'Operasyon',en:'Operations'},items:[
-      {key:'launchpad',x:0,y:0,w:12,h:1},
-      {key:'pulse',x:0,y:1,w:12,h:3},
-      {key:'exceptionInbox',x:0,y:4,w:12,h:4},
-      {key:'globalFlowMap',x:0,y:8,w:8,h:7},
-      {key:'notes',x:8,y:8,w:4,h:7},
-      {key:'deadline',x:0,y:15,w:5,h:6},
-      {key:'breakdown',x:5,y:15,w:3,h:6},
-      {key:'collectionPreview',x:8,y:15,w:4,h:6},
-      {key:'checklistRules',x:0,y:21,w:8,h:4},
-      {key:'dataCoverage',x:8,y:21,w:4,h:6},
+    {name:null,items:[
+      {key:'globalFlowMap',x:0,y:0,w:6,h:13},
+      {key:'launchpad',x:6,y:0,w:6,h:1},
+      {key:'notes',x:6,y:1,w:6,h:12},
     ]},
-    {name:{tr:'Ticari',en:'Commercial'},items:[
-      {key:'collectionSummary',x:0,y:0,w:12,h:4},
-      {key:'oab',x:0,y:4,w:6,h:9},
-      {key:'intake',x:6,y:4,w:6,h:9},
-      {key:'postFob',x:0,y:13,w:12,h:9},
-      {key:'trydAdvantage',x:0,y:22,w:12,h:9},
-      {key:'oabCube',x:0,y:31,w:12,h:9},
+    {name:null,items:[
+      {key:'oab',x:0,y:0,w:12,h:4},
+      {key:'oabCube',x:0,y:4,w:12,h:4},
+    ]},
+    {name:null,items:[
+      {key:'trydAdvantage',x:0,y:0,w:12,h:5},
+      {key:'postFob',x:0,y:5,w:12,h:6},
+      {key:'intake',x:0,y:11,w:12,h:8},
     ]},
   ]);
-  /* v1 → v2 taşıması için eski anahtarlar. */
-  const V1_WIDTH_COLS=Object.freeze({full:12,threeQuarter:9,twoThirds:8,half:6,third:4,quarter:3});
-  const V1_BREAKDOWN_KEYS=Object.freeze(['country','subManufacturer','season','buyingGroup']);
-  const V1_ROW_PX=64,V1_GAP_PX=16;
+  /* Varsayılan düzen sürümü. Kayıtlı düzen başka bir sürümden geliyorsa (eski v1/v2 kayıtları
+     dahil) güncellemeden sonra BİR KEZ varsayılana döner; kullanıcı sonra istediği gibi düzenler. */
+  const DEFAULTS_REVISION=20261201;
 
   const int=(value,fallback=0)=>{const n=Math.round(Number(value));return Number.isFinite(n)?n:fallback;};
   const clampNum=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -148,71 +142,28 @@
     }
     const text=String(value||'').trim().slice(0,40);return text||null;
   }
-  function blankState(){return {version:VERSION,page:0,known:WIDGETS.slice(),pages:[]};}
+  function blankState(){return {version:VERSION,defaultsRevision:DEFAULTS_REVISION,page:0,known:WIDGETS.slice(),pages:[]};}
   function defaults(){
-    const state=blankState();state.density='compact';
-    state.pages=DEFAULT_PAGES.map(page=>({name:{...page.name},items:page.items.map(item=>clampItem(item))}));
+    const state=blankState();state.density=DEFAULT_DENSITY;
+    state.pages=DEFAULT_PAGES.map(page=>({name:page.name?{...page.name}:null,items:page.items.map(item=>clampItem(item))}));
     return state;
   }
-  /* Eski tek sütunlu sıra/genişlik düzeni tek sayfaya akış sırasıyla yerleşir;
-     yarım/üçte bir genişlikler yan yana dizilir. Kullanıcının gizledikleri gizli
-     kalır; CP Öncelik Radarı Üretim Odağı'na, dört kırılım tek widget'a katıldı. */
-  function migrateV1(input){
-    const detail=input.details&&typeof input.details==='object'?input.details:{};
-    const pageOrder=Array.isArray(input.order)?input.order.map(String):[];
-    const detailOrder=(Array.isArray(detail.order)?detail.order.map(String):[]).concat(['productionFocus','attention','dataCoverage',...V1_BREAKDOWN_KEYS]);
-    const pageHidden=new Set(Array.isArray(input.hidden)?input.hidden.map(String):[]);
-    const detailHidden=new Set(Array.isArray(detail.hidden)?detail.hidden.map(String):[]);
-    const widths={...(input.widths||{})},heights={...(input.heights||{})};
-    const detailWidths={...(detail.widths||{})},detailHeights={...(detail.heights||{})};
-    const flat=[];const push=(key,width,height,hidden)=>{
-      if(key==='productionFocus')key='checklistRules';if(!REGISTRY[key]||flat.some(item=>item.key===key))return;flat.push({key,width,height,hidden});};
-    const expandDetails=hiddenParent=>{
-      const seen=new Set();
-      detailOrder.forEach(key=>{
-        if(seen.has(key))return;seen.add(key);
-        if(key==='priorityRadar')return;
-        if(V1_BREAKDOWN_KEYS.includes(key)){
-          if(flat.some(item=>item.key==='breakdown'))return;
-          const allHidden=V1_BREAKDOWN_KEYS.every(k=>detailHidden.has(k));
-          push('breakdown','half',detailHeights[key],hiddenParent||allHidden);return;
-        }
-        push(key,detailWidths[key],detailHeights[key],hiddenParent||detailHidden.has(key));
-      });
-    };
-    const order=pageOrder.length?pageOrder:['launchpad','globalFlowMap','notes','collectionSummary','oab','intake','overviewContent'];
-    order.forEach(key=>{
-      if(key==='overviewContent'){expandDetails(pageHidden.has('overviewContent'));return;}
-      push(key,widths[key],heights[key],pageHidden.has(key));
-    });
-    if(!order.includes('overviewContent'))expandDetails(pageHidden.has('overviewContent'));
-    ['launchpad','globalFlowMap','notes','collectionSummary','oab','intake'].forEach(key=>push(key,widths[key],heights[key],pageHidden.has(key)));
-    const items=[];
-    flat.forEach(entry=>{
-      if(entry.hidden)return;
-      const s=REGISTRY[entry.key];
-      const w=V1_WIDTH_COLS[entry.width]||(entry.key==='breakdown'?6:s.w);
-      const px=int(entry.height,0);
-      const h=px>=120?Math.round((px+V1_GAP_PX)/(V1_ROW_PX+V1_GAP_PX)):s.h;
-      const sized=clampItem({key:entry.key,x:0,y:0,w,h});
-      const at=firstFit(items,sized.w,sized.h);
-      items.push({...sized,...at});
-    });
-    const state=blankState();state.density='compact';
-    state.pages=[{name:null,items}];
-    return state;
+  /* "Premium düzen" düğmesi düzen zaten varsayılansa gizlenir (sayfa seçimi hariç). */
+  function isDefaultLayout(value){
+    const current=normalize(value),base=defaults(),shape=state=>JSON.stringify([state.density,state.pages.map(page=>[page.name,page.items.slice().sort(byPosition)])]);
+    return shape(current)===shape(base);
   }
   function normalize(value){
     const input=value&&typeof value==='object'?value:null;
     if(!input)return defaults();
-    if(input.version!==VERSION)return ('order' in input||'details' in input||'widths' in input||'hidden' in input)?migrateV1(input):defaults();
-    const widgetKey=key=>key==='productionFocus'?'checklistRules':key;
-    const known=new Set((Array.isArray(input.known)?input.known:[]).map(widgetKey).filter(key=>REGISTRY[key]));
+    // Eski sürüm (v1 dahil) ya da önceki varsayılan sürümünün kaydı: bir kez varsayılana döner.
+    if(input.version!==VERSION||input.defaultsRevision!==DEFAULTS_REVISION)return defaults();
+    const known=new Set((Array.isArray(input.known)?input.known:[]).filter(key=>REGISTRY[key]));
     const placed=new Set();
     let pages=(Array.isArray(input.pages)?input.pages:[]).slice(0,MAX_PAGES).map(page=>{
-      const items=[],shrinks=[];
+      const items=[],shrinks=[];let dropped=false;
       (Array.isArray(page&&page.items)?page.items:[]).forEach(raw=>{
-        const item=clampItem({...raw,key:widgetKey(raw?.key)});if(!item||placed.has(item.key))return;
+        const item=clampItem({...raw,key:raw?.key});if(!item){dropped=true;return;}if(placed.has(item.key))return;
         const rawH=int(raw&&raw.h,item.h);if(rawH>item.h)shrinks.push({x:item.x,w:item.w,from:item.y+rawH,delta:rawH-item.h});
         placed.add(item.key);items.push(item);
       });
@@ -220,7 +171,9 @@
       const clean=[];items.sort(byPosition).forEach(item=>{
         let guard=0,hit;while((hit=clean.find(other=>overlaps(item,other)))&&guard++<400)item.y=hit.y+hit.h;clean.push(item);
       });
-      return {name:cleanPageName(page&&page.name),items:closeShrinkGaps(clean,shrinks)};
+      /* Katalogdan kaldırılan widget'ın (8.0.30) bıraktığı boşluk kapanır; sıra korunur. */
+      const settled=closeShrinkGaps(clean,shrinks);
+      return {name:cleanPageName(page&&page.name),items:dropped?compact(settled):settled};
     });
     if(!pages.length)pages=[{name:null,items:[]}];
     /* Sonradan eklenen yeni widget'lar ilk sayfada ilk uygun yere yerleşir;
@@ -231,7 +184,7 @@
       target.items.push({key,x:at.x,y:at.y,w:s.w,h:s.h});placed.add(key);
     });
     const page=clampNum(int(input.page,0),0,pages.length-1);
-    return {version:VERSION,page,density:input.density==='compact'?'compact':'comfortable',known:WIDGETS.slice(),pages};
+    return {version:VERSION,defaultsRevision:DEFAULTS_REVISION,page,density:input.density==='compact'?'compact':'comfortable',known:WIDGETS.slice(),pages};
   }
   function locate(state,key){
     for(let p=0;p<state.pages.length;p++){const index=state.pages[p].items.findIndex(item=>item.key===key);if(index>=0)return {page:p,index,item:state.pages[p].items[index]};}
@@ -295,8 +248,8 @@
     next.pages[index].name=cleanPageName(name);return next;
   }
   return {
-    VERSION,COLS,MAX_PAGES,MAX_ROWS,REGISTRY,widgets:WIDGETS,spec,
-    defaults,normalize,migrateV1,clampItem,overlaps,resolveCollisions,compact,firstFit,rows,sizeClass,pageName,
+    VERSION,DEFAULTS_REVISION,COLS,MAX_PAGES,MAX_ROWS,REGISTRY,widgets:WIDGETS,spec,
+    defaults,isDefaultLayout,normalize,clampItem,overlaps,resolveCollisions,compact,firstFit,rows,sizeClass,pageName,
     locate,hiddenWidgets,moveWidget,resizeWidget,addWidget,removeWidget,sendToPage,addPage,removePage,compactPage,setPage,renamePage,
   };
 });

@@ -1,4 +1,6 @@
 require('./lib/update-trial-backend').waitForTrialBackend();
+// Hiçbir işçi açılmadan: süreç geneli heap bayrağı işçi sınırlarını ezmesin (lib/worker-heap-limits).
+require('./lib/worker-heap-limits').releaseProcessHeapFlag();
 // Derleme önbelleği diğer modüllerden ÖNCE açılır (lib/compile-cache).
 const backendCompileCache = require('./lib/compile-cache');
 const backendCompileCacheState = backendCompileCache.enableBackendCompileCache();
@@ -90,7 +92,7 @@ if (backendCompileCacheState.status !== 'disabled') markStartup('COMPILE_CACHE_'
 
 // Local-first bootstrap. The retired whole-folder legacy import is deliberately
 // not part of startup; business data remains in the local DB + delta registry.
-const localDb = createLocalDb(LOCAL_DB_FILE, { trace:markStartup, cooperativeLoad:true, encodeSnapshot:state=>require('./lib/compute-runtime').getComputeService().encodeLocalDbSnapshot(state) });
+const localDb = createLocalDb(LOCAL_DB_FILE, { trace:markStartup, cooperativeLoad:true, encodeSnapshot:(state,options)=>require('./lib/compute-runtime').getComputeService().encodeLocalDbSnapshot(state,options) });
 let rejectedOwnerDeltas = 0;
 function sharedHubDeltaFilter(direction) {
   return deltas => sharedSyncPolicy.filterDeltas(filterCollectionWorkspaceDeltas(deltas), direction).filter(delta => {
@@ -257,6 +259,11 @@ const localDbReadyPromise = (async () => {
     markStartup('LOCAL_DB_ACTIVE_CONNECTION', { path: activeLocalDbPath });
     markStartup('LOCAL_DB_READY');
     markStartup('LOCAL_STATE_READY');
+    // Saha tanısı (8.0.30): yerel DB boyutu ve bölüm sayıları; yalnız sayılar loglanır.
+    void Promise.all([localDb.read(),fs.promises.stat(activeLocalDbPath).then(stat=>stat.size,()=>0)]).then(([state,bytes])=>{
+      const counts=require('./lib/local-db').localDbSectionCounts(state);
+      console.log(`[LOCAL_DB] sections fileMiB=${Math.round(bytes/1048576)} ${Object.entries(counts).map(([key,value])=>`${key}=${value}`).join(' ')}`);
+    }).catch(error=>logRuntimeFailure('localDbSections',error));
     // Bakım işleri açılış kritik yolunun DIŞINDA kalır: yalnız bir kez çalışan
     // asset boşaltımı ve yetim temp süpürmesi UI'ı bekletmez, hata verirse de
     // yalnız kendi sınırında kalır.

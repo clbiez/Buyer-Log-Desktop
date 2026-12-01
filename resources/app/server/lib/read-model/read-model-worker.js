@@ -83,4 +83,12 @@ if(parentPort)parentPort.on('message',message=>{
     parentPort.postMessage({type:'result',id:message.id,ok:true,value,metrics:{threadId,executionMs:performance.now()-start,retainedBytes:memory.heapUsed+memory.arrayBuffers,outputBytes}});
   }).catch(error=>{parentPort.postMessage({type:'result',id:message.id,ok:false,error:{code:error?.code||'COMPUTE_WORKER_FAILED'}});});
 });
-module.exports={execute,createDatasetCache,cache};
+/* İşçi kendi heap sınırını aştığında (read-model-pool yerel geri dönüşü) aynı görevler
+   sunucu iş parçacığında bu modülün kendi önbelleğiyle çalışır. Takvim kurulumu
+   compute-service kapasite yolundaki compute-worker.execute ile aynıdır: değer sunucunun
+   kendi takvim kaydının projeksiyonudur. */
+function runTask(task,payload){
+  if(Object.hasOwn(ASYNC_TASKS,task))return Promise.resolve().then(()=>require(ASYNC_TASKS[task]).execute(payload||{},{cache,engine}));
+  return Promise.resolve().then(()=>execute(task,payload||{}));
+}
+module.exports={execute,runTask,createDatasetCache,cache};

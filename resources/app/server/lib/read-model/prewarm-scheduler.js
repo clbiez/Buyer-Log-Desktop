@@ -9,17 +9,15 @@
  * diğer API çağrıları ön ısıtma başlatmaz.
  *
  * Sıra (oturum başına bir kez, kullanıcı başına tek koşu):
- *  1. Genel Bakış modeli 'fast' ve 'full' aşamaları: kullanıcının sunucudaki dil
- *     ve Genel Bakış filtre tercihleriyle, istemcinin isteyeceği gövdenin aynısı.
- *     Sonuç Genel Bakış servisinin önbelleğine girer; işçide veri kümeleri ve
- *     karar barındırıcısı sıcak kalır (filtre değişse de pahalı karar işi tekrar
- *     edilmez).
- *  2. CP hesaplanmış sütunları (#1078): kullanıcının dili, istemcinin ilk isteğiyle aynı gövde. Sonuç CP
+ *  1. CP hesaplanmış sütunları (#1078): kullanıcının dili, istemcinin ilk isteğiyle aynı gövde. Sonuç CP
  *     servisinin önbelleğine girer; işçide CP karar barındırıcısı sıcak kalır (ilk filtre/CP açılışı soğuk
  *     hesap beklemez). CP alanı yoksa atlanır. 'bl.cpComputed.v1' tercihi cihazda kalır (sunucuya eşitlenmez);
  *     sunucuda '0' kaydı varsa atlanır, yoksa ısıtılır: iş 'background' önceliklidir ve CP dışı her
  *     kullanıcı işi onu keser (kapatmış kullanıcıda maliyet boşta geçen işçi zamanıdır).
- *  3. CP / Siparişler / Koleksiyon sayfa projeksiyonları (sayfa önbelleği).
+ *  2. CP / Koleksiyon sayfa projeksiyonları (sayfa önbelleği). Siparişler açılınca hesaplanır (8.0.30).
+ *  3. Genel Bakış modelinin yalnız 'fast' aşaması (Not Hatırlatıcısı): kullanıcının sunucudaki dil
+ *     ve Genel Bakış filtre tercihleriyle, istemcinin isteyeceği gövdenin aynısı. 'full' aşaması
+ *     (karar barındırıcısı) 8.0.30'da kaldırılan karar widget'larına aitti; açılışta kurulmaz.
  *
  * Tek işçi (maxWorkers:1) güvenceleri:
  *  - Ön ısıtma işleri havuza 'background' önceliğiyle girer; kuyrukta bekleyen
@@ -46,7 +44,11 @@ const {validateRequest}=require('./overview-model-service');
 const Model=require('../../../public/overview-model');
 
 // Sayfa projeksiyonu → alan. Genel Bakış projeksiyonu istemci açılışta zaten ister.
-const PROJECTIONS=Object.freeze([['cp','cp'],['orders','orders'],['collection-catalog','koleksiyon']]);
+/* 8.0.30 (ürün sahibi kararı): açılışta yalnız ana çalışma alanları hazırlanır. Siparişler sayfası
+   açılınca hesaplanır; Genel Bakış'tan yalnız Not Hatırlatıcısı'nın kullandığı hızlı aşama ısıtılır
+   (tam aşamanın karar widget'ları kaldırıldı; ikinci karar motoru açılışta kurulmaz). */
+const PROJECTIONS=Object.freeze([['cp','cp'],['collection-catalog','koleksiyon']]);
+const OVERVIEW_PARTS=Object.freeze(['fast']);
 const LANG_KEY='lcw.lang.v1';
 const CP_COMPUTED_PREF='bl.cpComputed.v1';
 const CP_TASKS=new Set(['read-model-cp-computed','read-model-cp-query']);
@@ -206,8 +208,11 @@ function createReadModelPrewarm({getPool,userAccess,preferenceValue=()=>null,loa
       if(typeof userAccess.prepareComputeAccessContext==='function')await userAccess.prepareComputeAccessContext();
       if(!live(session)){status.state='skipped';return;}
       const profile=session.req.currentUser;
-      if(getOverviewService&&userAccess.hasArea(profile,'overview')){
-        for(const parts of ['fast','full']){
+      // 8.0.30: önce ana çalışma alanları (CP, ardından CP/Koleksiyon sayfaları); Genel Bakış en son.
+      if(live(session))await warmCpComputed(session,status);
+      await warmProjections(session,status.projections);
+      if(live(session)&&getOverviewService&&userAccess.hasArea(profile,'overview')){
+        for(const parts of OVERVIEW_PARTS){
           status.overview[parts]='pending';
           for(let attempt=1;;attempt++){
             // İstemcinin katıldığı oturumda sonraki aşamalar da spekülatif değildir.
@@ -228,8 +233,6 @@ function createReadModelPrewarm({getPool,userAccess,preferenceValue=()=>null,loa
           if(status.overview[parts]!=='ready'&&status.overview[parts]!=='cached')break;
         }
       }
-      if(live(session))await warmCpComputed(session,status);
-      await warmProjections(session,status.projections);
       status.state='done';counters.completed++;
     }catch(error){status.state='error';counters.failed++;onFailure('session',error);}
     finally{status.finishedAt=now();session.running=false;}
@@ -261,4 +264,4 @@ function createReadModelPrewarm({getPool,userAccess,preferenceValue=()=>null,loa
   function runInPrewarm(run,fn){runs.add(run);return Promise.resolve().then(()=>als.run({run},fn)).finally(()=>runs.delete(run));}
   return {runCompute,overviewServiceProxy,noteSession,statusFor,stats,_runInPrewarm:runInPrewarm};
 }
-module.exports={createReadModelPrewarm,prewarmEnabled,overviewBodyFor,PROJECTIONS};
+module.exports={createReadModelPrewarm,prewarmEnabled,overviewBodyFor,PROJECTIONS,OVERVIEW_PARTS};

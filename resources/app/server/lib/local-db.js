@@ -113,6 +113,17 @@ function receiptFirstSequence(delta) {
   return cover;
 }
 
+/* Saha tanısı (8.0.30): yerel DB'nin hangi bölümünün büyüdüğünü YALNIZ sayılarla söyler (iş verisi,
+   anahtar ya da yol yok). Diziler oluşturmadan sayar; milyonlarca girişte de geçici bellek az kalır. */
+function countKeys(value) { let n = 0; if (value && typeof value === 'object') for (const key in value) if (Object.prototype.hasOwnProperty.call(value, key)) n += 1; return n; }
+function localDbSectionCounts(state) {
+  const s = state && typeof state === 'object' ? state : {}, ledger = s.syncLedger || {};
+  return {
+    records: countKeys(s.records), tombstones: countKeys(s.tombstones), events: countKeys(s.events), appliedEvents: countKeys(s.appliedEvents),
+    appliedPackages: countKeys(s.appliedPackages), journal: Array.isArray(s.journal) ? s.journal.length : 0, conflicts: Array.isArray(s.conflicts) ? s.conflicts.length : 0,
+    ledgerEventIds: countKeys(ledger.eventIds), ackEventIds: countKeys(ledger.acknowledgedEventIds), assets: countKeys(s.assets), causalKnowledge: countKeys(s.causalKnowledge),
+  };
+}
 function emptyState(deviceId = crypto.randomUUID()) {
   return {
     schemaVersion: SCHEMA_VERSION, revision: 0, deviceId: String(deviceId), localSequence: 0,
@@ -261,7 +272,11 @@ async function writeState(file, state, { encodeSnapshot = null, assertCurrent = 
   /* Parçalı serileştirme: tek dev string oluşmaz (bkz. large-json.js). Girinti
      yok — okuyan her yol JSON.parse kullanır; dosya ~%30 küçülür. */
   if (!encodeSnapshot) { assertCurrent(); await recovery.replace(file, jsonToBuffer(state)); return; }
-  const lease = await encodeSnapshot(state);
+  // Önceki anlık görüntünün boyutu kodlayıcıya ipucudur: bütçeyi kesin aşan bir durum işçiye
+  // aktarılmak üzere ikinci kez kopyalanmaz (compute-service encodeLocalDbSnapshot).
+  let previousBytes = null;
+  try { previousBytes = (await fsp.stat(file)).size; } catch (_) { previousBytes = null; }
+  const lease = await encodeSnapshot(state, { previousBytes });
   try {
     assertCurrent();
     if (lease.value.revision !== state.revision) throw dataIntegrityError(file);
@@ -1837,4 +1852,4 @@ async function migrateLegacyFiles(db, roots = []) {
   return [];
 }
 
-module.exports = { SCHEMA_VERSION, DEFAULT_DB_NAME, createLocalDb, walRotationLimits, bumpRemoteApplyRevision, summarizeConflict, migrateLegacyFiles, offloadLegacyAssets, sweepWriteDebris };
+module.exports = { SCHEMA_VERSION, DEFAULT_DB_NAME, createLocalDb, localDbSectionCounts, walRotationLimits, bumpRemoteApplyRevision, summarizeConflict, migrateLegacyFiles, offloadLegacyAssets, sweepWriteDebris };

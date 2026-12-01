@@ -37,14 +37,16 @@ test('metric chart retains signed values and plots each category once, never sub
  assert.equal(series.rows.find(r=>r.label==='D').value,0);
 });
 
-test('premium defaults surface map above details; saved v2 geometry and density survive normalisation',()=>{
- const next=layout.defaults();assert.equal(next.density,'compact');
- assert.ok(layout.locate(next,'globalFlowMap').item.y<layout.locate(next,'checklistRules').item.y);
- for(const key of ['pulse','deadline','collectionPreview'])assert.ok(layout.locate(next,key));
- const old={version:2,known:layout.widgets,pages:[{items:[{key:'globalFlowMap',x:0,y:16,w:8,h:9}]}]};
- const restored=layout.normalize(old);
- assert.equal(restored.density,'comfortable');assert.equal(layout.locate(restored,'globalFlowMap').item.y,16);
- assert.equal(layout.normalize(next).density,'compact');
+// 8.0.30: premium (varsayılan) düzen ürün sahibinin üç sayfalık düzenidir; rahat yoğunluk.
+test('premium defaults put the map first; saved current-revision geometry and density survive normalisation',()=>{
+ const next=layout.defaults();assert.equal(next.density,'comfortable');
+ assert.deepEqual(layout.locate(next,'globalFlowMap'),{page:0,index:0,item:{key:'globalFlowMap',x:0,y:0,w:6,h:13}});
+ assert.ok(layout.locate(next,'globalFlowMap').item.y<layout.locate(next,'notes').item.y);
+ for(const key of ['pulse','deadline','collectionPreview'])assert.equal(layout.locate(next,key),null);
+ const mine={version:2,defaultsRevision:layout.DEFAULTS_REVISION,density:'compact',known:layout.widgets,pages:[{items:[{key:'globalFlowMap',x:0,y:16,w:8,h:9}]}]};
+ const restored=layout.normalize(mine);
+ assert.equal(restored.density,'compact');assert.equal(layout.locate(restored,'globalFlowMap').item.y,16);
+ assert.equal(layout.normalize(next).density,'comfortable');assert.equal(layout.isDefaultLayout(next),true);
 });
 
 test('delivery horizon overdue list excludes orders whose production is finished (loading/transit/customs/warehouse)',()=>{

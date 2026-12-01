@@ -20,11 +20,19 @@ const noOverlap = items => {
   }
 };
 const item = (state, key) => L.locate(state, key)?.item;
+// Güncel varsayılan sürümünde kaydedilmiş v2 düzeni (daha eski kayıtlar bir kez varsayılana döner).
+const saved = record => ({ version: 2, defaultsRevision: L.DEFAULTS_REVISION, ...record });
 
-test('varsayılan ana ekran: iki sayfa, her widget tek kez, çakışmasız ve ızgara içinde', () => {
+test('varsayılan ana ekran: üç sayfa, her widget tek kez, çakışmasız ve ızgara içinde', () => {
   const state = L.defaults();
   assert.equal(state.version, 2);
-  assert.equal(state.pages.length, 2);
+  assert.equal(state.pages.length, 3);
+  assert.equal(state.density, 'comfortable');
+  // 8.0.30 ürün sahibi düzeni: harita + saatler/notlar; OAB + OAB Küp; TR/YD + FOB Sonrası + INTAKE.
+  assert.deepEqual(state.pages.map(page => page.items.map(i => i.key)), [
+    ['globalFlowMap', 'launchpad', 'notes'], ['oab', 'oabCube'], ['trydAdvantage', 'postFob', 'intake'],
+  ]);
+  assert.equal(L.isDefaultLayout(state), true);
   const keys = state.pages.flatMap(page => page.items.map(i => i.key));
   assert.deepEqual([...keys].sort(), [...L.widgets].sort());
   state.pages.forEach(page => {
@@ -35,12 +43,12 @@ test('varsayılan ana ekran: iki sayfa, her widget tek kez, çakışmasız ve ı
 });
 
 test('normalize bilinmeyen widget\'ı atar, boyutu sözleşmeye kıstırır, bozuk çakışmayı çözer', () => {
-  const state = L.normalize({ version: 2, known: L.widgets, pages: [{ items: [
+  const state = L.normalize(saved({ known: L.widgets, pages: [{ items: [
     { key: 'unknown', x: 0, y: 0, w: 4, h: 4 },
     { key: 'oab', x: 10, y: 0, w: 1, h: 99 },
     { key: 'notes', x: 0, y: 0, w: 4, h: 4 },
     { key: 'notes', x: 5, y: 5, w: 4, h: 4 },
-  ] }] });
+  ] }] }));
   const oab = item(state, 'oab');
   assert.equal(oab.w, L.spec('oab').minW);
   assert.equal(oab.h, L.spec('oab').maxH);
@@ -55,34 +63,34 @@ test('kaldırılan widget gizli kalır; sonradan eklenen yeni widget ilk sayfaya
   state = L.normalize(JSON.parse(JSON.stringify(state)));
   assert.equal(L.locate(state, 'notes'), null);
   assert.ok(L.hiddenWidgets(state).includes('notes'));
-  const older = L.normalize({ version: 2, known: L.widgets.filter(k => k !== 'breakdown'), pages: [{ items: [{ key: 'oab', x: 0, y: 0, w: 12, h: 8 }] }] });
-  assert.equal(L.locate(older, 'breakdown').page, 0);
+  const older = L.normalize(saved({ known: L.widgets.filter(k => k !== 'postFob'), pages: [{ items: [{ key: 'oab', x: 0, y: 0, w: 12, h: 8 }] }] }));
+  assert.equal(L.locate(older, 'postFob').page, 0);
   noOverlap(older.pages[0].items);
 });
 
 test('taşıma: komşu widget önce aynı satırda yana kayarak yer açar, yer yoksa aşağı itilir', () => {
-  const base = L.normalize({ version: 2, known: L.widgets, pages: [{ items: [
-    { key: 'checklistRules', x: 0, y: 0, w: 8, h: 6 },
+  const base = L.normalize(saved({ known: L.widgets, pages: [{ items: [
+    { key: 'intake', x: 0, y: 0, w: 8, h: 6 },
     { key: 'notes', x: 8, y: 0, w: 4, h: 6 },
     { key: 'oab', x: 0, y: 6, w: 12, h: 8 },
-  ] }] });
+  ] }] }));
   const swapped = L.moveWidget(base, 'notes', 0, 0);
   assert.deepEqual(item(swapped, 'notes'), { key: 'notes', x: 0, y: 0, w: 4, h: 6 });
-  assert.equal(item(swapped, 'checklistRules').x, 4);
-  assert.equal(item(swapped, 'checklistRules').y, 0);
+  assert.equal(item(swapped, 'intake').x, 4);
+  assert.equal(item(swapped, 'intake').y, 0);
   const pushed = L.moveWidget(base, 'oab', 0, 0);
   assert.equal(item(pushed, 'oab').y, 0);
-  assert.ok(item(pushed, 'checklistRules').y >= 8);
+  assert.ok(item(pushed, 'intake').y >= 8);
   noOverlap(pushed.pages[0].items);
 });
 
 test('boyutlandırma min/max sözleşmesine uyar ve çakışanları iter', () => {
   const base = L.defaults();
-  const tiny = L.resizeWidget(base, 'breakdown', { w: 1, h: 1 });
-  assert.equal(item(tiny, 'breakdown').w, L.spec('breakdown').minW);
-  assert.equal(item(tiny, 'breakdown').h, L.spec('breakdown').minH);
-  const wide = L.resizeWidget(base, 'breakdown', { w: 12 });
-  assert.equal(item(wide, 'breakdown').w, 12);
+  const tiny = L.resizeWidget(base, 'notes', { w: 1, h: 1 });
+  assert.equal(item(tiny, 'notes').w, L.spec('notes').minW);
+  assert.equal(item(tiny, 'notes').h, L.spec('notes').minH);
+  const wide = L.resizeWidget(base, 'notes', { w: 12 });
+  assert.equal(item(wide, 'notes').w, 12);
   noOverlap(wide.pages[wide.page].items);
 });
 
@@ -100,27 +108,28 @@ test('sayfalar: widget başka sayfaya gönderilir, dolu sayfa silinmez, boş say
   state = L.sendToPage(state, 'notes', 1);
   assert.equal(L.locate(state, 'notes').page, 1);
   noOverlap(state.pages[1].items);
-  assert.equal(L.removePage(state, 1).pages.length, 2, 'dolu sayfa silinmez');
+  assert.equal(L.removePage(state, 1).pages.length, 3, 'dolu sayfa silinmez');
   state = L.addPage(state);
-  assert.equal(state.pages.length, 3);
-  assert.equal(state.page, 2);
-  assert.equal(L.removePage(state, 2).pages.length, 2);
+  assert.equal(state.pages.length, 4);
+  assert.equal(state.page, 3);
+  assert.equal(L.removePage(state, 3).pages.length, 3);
   for (let i = 0; i < 10; i++) state = L.addPage(state);
   assert.equal(state.pages.length, L.MAX_PAGES);
   assert.equal(L.pageName(L.renamePage(state, 0, 'Sabah').pages[0], 0, 'tr'), 'Sabah');
   assert.equal(L.pageName({ name: null }, 3, 'en'), 'Page 4');
 });
 
-test('v1 kaydı tek sayfaya akış sırası ve genişlik/yükseklikle taşınır', () => {
-  const state = L.normalize({ order: ['oab', 'notes', 'collectionSummary', 'launchpad', 'globalFlowMap', 'intake', 'overviewContent'], hidden: ['intake'], widths: { notes: 'half', collectionSummary: 'half' }, heights: { oab: 600 } });
-  assert.equal(state.pages.length, 1);
-  const items = state.pages[0].items;
-  noOverlap(items);
-  assert.equal(items[0].key, 'oab');
-  assert.equal(item(state, 'oab').h, Math.round((600 + 16) / (64 + 16)));
-  assert.equal(item(state, 'notes').w, 6);
-  assert.equal(item(state, 'collectionSummary').x, 6, 'yarım genişlikler yan yana dizilir');
-  assert.equal(L.locate(state, 'intake'), null, 'v1 gizli modül gizli kalır');
+test('eski kayıtlar (v1 ya da önceki varsayılan sürümü) güncellemeden sonra bir kez yeni varsayılana döner', () => {
+  const v1 = L.normalize({ order: ['oab', 'notes', 'launchpad'], hidden: ['intake'], widths: { notes: 'half' } });
+  assert.deepEqual(v1, L.defaults());
+  const previous = L.normalize({ version: 2, known: L.widgets, pages: [{ items: [{ key: 'oab', x: 0, y: 0, w: 12, h: 8 }] }] });
+  assert.deepEqual(previous, L.defaults(), 'önceki sürümün kişisel düzeni bir kez sıfırlanır');
+  // Yeni sürümde kaydedilen kişisel düzen korunur (kullanıcı sonra istediği gibi düzenler).
+  const mine = L.normalize(saved({ known: L.widgets, density: 'compact', pages: [{ items: [{ key: 'oab', x: 0, y: 0, w: 12, h: 8 }] }] }));
+  assert.equal(mine.density, 'compact');
+  assert.deepEqual(mine.pages[0].items.map(i => i.key), ['oab']);
+  assert.equal(L.isDefaultLayout(mine), false);
+  assert.equal(L.normalize(mine).defaultsRevision, L.DEFAULTS_REVISION);
 });
 
 test('ana ekran DOM kancaları ve denetleyici sözleşmesi', () => {
@@ -175,15 +184,15 @@ test('sayfa kenarı taşıması hareketsiz bırakılsa da korunur; iptal başlan
 test('Dünya saatleri tek satıra sabittir; eski yüksek kayıt kısalınca alttaki boşluk kapanır', () => {
   assert.equal(L.spec('launchpad').maxH, 1);
   const state = L.defaults();
-  state.pages[0].items.forEach(entry => { if (entry.key === 'launchpad') entry.h = 4; else entry.y += 3; });
+  state.pages[0].items.forEach(entry => { if (entry.key === 'launchpad') entry.h = 4; else if (entry.x >= 6) entry.y += 3; });
   const next = L.normalize(state);
   assert.equal(item(next, 'launchpad').h, 1);
   assert.deepEqual(next.pages[0].items.map(i => [i.key, i.y]), L.defaults().pages[0].items.map(i => [i.key, i.y]));
   noOverlap(next.pages[0].items);
   // Yanındaki widget çekilmez; yalnız gerçekten boşalan sütunlardaki widget'lar yukarı gelir.
-  const side = L.normalize({ version: 2, page: 0, known: L.widgets.slice(), pages: [{ items: [
-    { key: 'launchpad', x: 0, y: 0, w: 6, h: 4 }, { key: 'notes', x: 6, y: 0, w: 6, h: 4 }, { key: 'pulse', x: 0, y: 4, w: 12, h: 2 },
-  ] }] });
-  assert.deepEqual(side.pages[0].items.map(i => [i.key, i.y, i.h]), [['launchpad', 0, 1], ['notes', 0, 4], ['pulse', 4, 2]]);
+  const side = L.normalize(saved({ page: 0, known: L.widgets.slice(), pages: [{ items: [
+    { key: 'launchpad', x: 0, y: 0, w: 6, h: 4 }, { key: 'notes', x: 6, y: 0, w: 6, h: 4 }, { key: 'oab', x: 0, y: 4, w: 12, h: 4 },
+  ] }] }));
+  assert.deepEqual(side.pages[0].items.map(i => [i.key, i.y, i.h]), [['launchpad', 0, 1], ['notes', 0, 4], ['oab', 4, 4]]);
   assert.equal(item(L.resizeWidget(L.defaults(), 'launchpad', { h: 5 }), 'launchpad').h, 1);
 });

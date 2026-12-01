@@ -135,7 +135,7 @@
     g.dataset.page=String(pageIndex);
     g.dataset.density=view.density||'comfortable';
     const preset=document.getElementById('ovHomePremiumBtn');
-    if(preset){preset.hidden=view.density==='compact'&&!previousLayout;preset.textContent=previousLayout?T('Önceki düzen','Previous layout'):T('Premium düzen','Premium layout');}
+    if(preset){preset.hidden=!previousLayout&&L.isDefaultLayout(view);preset.textContent=previousLayout?T('Önceki düzen','Previous layout'):T('Premium düzen','Premium layout');}
     window.BLOverviewPremium?.onViewChanged?.();
     g.style.setProperty('--ov-rows',String(Math.max(L.rows(page.items)+(editing?3:0),editing?6:1)));
     g.classList.toggle('isEditing',editing);

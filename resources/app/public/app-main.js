@@ -14641,7 +14641,16 @@ function renderOverviewSeasonTable(season){
    aksiyon gerekenler, not düzenleme…) materializeOverview ile bu oturumda eski
    yola geçer: CP yüklenir, kararlar istemcide hesaplanır, tıklama yinelenir.
    Sunucu modeli veremezse (eski sunucu, hata) aynı şekilde eski yola dönülür. */
-function overviewReadModelEnabled(){return window.BL_READ_MODEL_OVERVIEW!==false&&!overviewReadModel.materialized;}
+/* 8.0.30: Genel Bakış'ın karar widget'ları ve Koleksiyon widget'ları ürün sahibi kararıyla
+   katalogdan kaldırıldı (public/overview-layout.js); Not Hatırlatıcısı kalır. Not Hatırlatıcısı
+   yalnız modelin hızlı aşamasını kullanır. Tam aşama (sunucuda ikinci karar motoru) yalnız bir
+   karar widget'ı katalogdaysa istenir; hiçbir model widget'ı yoksa model hiç istenmez ve
+   Genel Bakış için CP/karar motoru yüklenmez. */
+const OVERVIEW_DECISION_WIDGETS=Object.freeze(['pulse','deadline','exceptionInbox','checklistRules','breakdown','dataCoverage']);
+function overviewWidgetRegistered(key){const layout=window.BLOverviewLayout;return Boolean(layout&&typeof layout.spec==='function'&&layout.spec(key));}
+function overviewDecisionWidgetsActive(){return OVERVIEW_DECISION_WIDGETS.some(overviewWidgetRegistered);}
+function overviewModelWidgetsActive(){return overviewDecisionWidgetsActive()||overviewWidgetRegistered('notes');}
+function overviewReadModelEnabled(){return window.BL_READ_MODEL_OVERVIEW!==false&&!overviewReadModel.materialized&&overviewModelWidgetsActive();}
 function overviewModelFilters(scope){
   return Object.fromEntries(Object.entries(ovStateFor(scope)).filter(([,set])=>set&&set.size).map(([dim,set])=>[dim,[...set].map(String)]));
 }
@@ -14688,7 +14697,7 @@ function requestOverviewModel(part='full'){
 }
 function requestOverviewModelParts(){
   // Hızlı aşama bittikten (ya da önbellekten döndükten) sonra tam aşama istenir.
-  return requestOverviewModel('fast').then(fast=>fast&&overviewReadModelEnabled()?requestOverviewModel('full'):null);
+  return requestOverviewModel('fast').then(fast=>fast&&overviewReadModelEnabled()&&overviewDecisionWidgetsActive()?requestOverviewModel('full'):null);
 }
 async function materializeOverview(){
   if(overviewReadModel.materialized&&state.cp&&window.BLCpAssistant?._state?.model)return true;
@@ -14780,8 +14789,16 @@ function renderOverviewNow(){
     empty.style.display='flex';
     return;
   }
-  renderOverviewExceptionInbox();
-  renderOverviewCollectionSummary();
+  if(!overviewModelWidgetsActive()){
+    // Kalan widget'lar (saatler, akış haritası, OAB/INTAKE raporları) kendi modülleriyle çizilir.
+    empty.style.display='none';
+    updateOvFilterBadge('main');
+    updateOvFilterBadge('bg');
+    window.BLINTAKE?.onOverviewFiltersChanged?.();
+    return;
+  }
+  if(overviewWidgetRegistered('exceptionInbox'))renderOverviewExceptionInbox();
+  if(overviewWidgetRegistered('collectionSummary'))renderOverviewCollectionSummary();
   if(!state.cp && !state.orderSummary && !state.overviewSummary){renderOverviewCpDependencyState('loading');return;}
   /* Ana ekran widget'ları konumlarını korur; veri yokken her widget kendi boş
      durumunu gösterir, üstteki durum kartı nedenini ve aksiyonu söyler. */
