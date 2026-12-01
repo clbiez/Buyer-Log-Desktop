@@ -13984,6 +13984,7 @@ async function saveWorkbookWithValidations(wb, filename, validations, conditiona
   const blob=charts.length
     ? await window.BLBacklogChart.applyExcelCharts(patched,charts,JSZip,'blob')
     : new Blob([patched],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(window.BLExcelExportSize){await window.BLExcelExportSize.deliver(blob,filename);return;}
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -41927,6 +41928,7 @@ function kolArrayBufferToBase64(buffer){
   return btoa(binary);
 }
 function kolDownloadBuffer(buffer,name,mime='application/octet-stream'){
+  if(window.BLExcelExportSize&&window.BLExcelExportSize.isWorkbookName(name))return window.BLExcelExportSize.deliver(buffer,name);
   const blob=new Blob([buffer],{type:mime});
   const url=URL.createObjectURL(blob), a=document.createElement('a');
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
@@ -42863,7 +42865,7 @@ function pricingMultipartInstructions(chunkedNames){
   const en=`Buyer Log attachments were split into numbered parts to stay below the 9.5 MB email limit.\r\n\r\nSave all .001, .002 and .003 parts with the same base name in one folder, then open the .001 file with 7-Zip.\r\n\r\nSplit files:\r\n${names.map(x=>'• '+x).join('\r\n')}`;
   return new Blob([appLang==='en'?en:tr],{type:'text/plain;charset=utf-8'});
 }
-async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
+async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows,options={}){
   const excelBytes=workbook?.buffer?.byteLength||0;
   if(workbook && !excelBytes) throw new Error(appLang==='en'?'The pricing Excel file could not be prepared.':'Fiyatlama Excel dosyası hazırlanamadı.');
   if(excelBytes>=PRICING_ATTACHMENT_LIMIT_BYTES) throw new Error(appLang==='en'?'The Excel attachment alone reaches the 9.5 MB limit. Reduce the pricing Excel columns or images.':'Excel eki tek başına 9,5 MB sınırına ulaşıyor. Fiyatlama Excel sütunlarını veya görsellerini azalt.');
@@ -42903,7 +42905,7 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
       // Supplier Checklist Excel gibi doğrudan eklenmesi istenen dosyaları
       // GZIP/ZIP'e dönüştürmeyiz; alıcı .xlsx dosyasını doğrudan açabilmelidir.
       if(fixed[i].directAttachment) continue;
-      const zipped=await pricingGzipFile(fixed[i].source);
+      const zipped=await pricingLosslessOnce(options.losslessCache,fixed[i].source,()=>pricingGzipFile(fixed[i].source));
       if(zipped){
         fixedBytes-=fixed[i].source.size||0;
         fixed[i]={...fixed[i],source:zipped.blob,name:zipped.name,mimeType:zipped.mimeType,compressed:true,archive:true};
@@ -42918,10 +42920,11 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
   const directFixed=fixed.filter(x=>x.directAttachment);
   const archivableFixed=fixed.filter(x=>!x.directAttachment);
   if(archivableFixed.length){
-    const candidate=await pricingZipFiles(
-      entries.filter(x=>!x.isImage&&!x.isPdf&&!x.directAttachment).map(item=>({source:item.file,name:item.file.name})),
+    const zipItems=entries.filter(x=>!x.isImage&&!x.isPdf&&!x.directAttachment);
+    const candidate=await pricingLosslessOnce(options.losslessCache,'zip:'+zipItems.map(x=>x.index).join(','),()=>pricingZipFiles(
+      zipItems.map(item=>({source:item.file,name:item.file.name})),
       'Model_Files.zip'
-    );
+    ));
     const archivableBytes=archivableFixed.reduce((sum,x)=>sum+(x.source.size||0),0);
     if(candidate && candidate.blob.size<archivableBytes){
       fixedArchive=candidate;
@@ -42955,6 +42958,11 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
   // Sıkıştırılabilir dosyaların tamamına AYNI sıkıştırma kademesi uygulanır (eşit oran).
   // Önce özgün hâlleriyle sığıyorlarsa hiçbirine dokunulmaz; sığmıyorsa en yüksek
   // kaliteli kademeden başlanır ve hepsi birlikte sığana kadar tek tık aşağı inilir.
+  // Kayıpsız kip: orijinal model görsel/PDF'leri sığmıyorsa kayıplı küçültmeye hiç
+  // başlamadan durulur; çağıran önce Excel'in e-posta sürümünü dener.
+  if(options.losslessOnly&&compressibleItems.reduce((s,x)=>s+(x.file.size||0),0)>availableForModels){
+    const err=new Error('Lossy attachment compression required');err.code='PRICING_LOSSY_REQUIRED';throw err;
+  }
   const compressors=[];
   try{
     for(const item of compressibleItems) compressors.push(await pricingBuildCompressor(item));
@@ -43088,11 +43096,66 @@ async function pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows)
   plans.forEach((p,i)=>{p.partIndex=i+1;p.partCount=plans.length;});
   return plans;
 }
+/* Excel + ekler e-posta sınırına sığmıyorsa önce ORİJİNAL Excel ile yalnız kayıpsız
+   yollar (GZIP/ZIP) denenir; yetiyorsa Excel'e dokunulmaz. Model görsel/PDF'lerinin
+   kayıplı küçültülmesi, taslağın bölünmesi gerekiyorsa ya da Excel tek başına sınırı
+   aşıyorsa Excel'in e-posta sürümü (görseller e-posta çözünürlüğünde, veri/biçim/
+   yerleşim aynı) kullanılır. Sonuç penceresindeki ayrı Excel bağlantısı her zaman
+   orijinal kitabı verir. */
+// Aynı taslak hazırlığında kayıpsız GZIP/ZIP sonucu bir kez üretilir; kayıpsız
+// deneme ile Excel sıkıştırıldıktan sonraki planlama aynı sonucu paylaşır.
+function pricingLosslessOnce(cache,key,make){
+  if(!cache)return make();
+  if(!cache.has(key))cache.set(key,Promise.resolve().then(make).catch(()=>null));
+  return cache.get(key);
+}
+// Kayıpsız yolun (GZIP/ZIP) sığdırma şansını ucuzca tahmin eder: her arşivlenebilir
+// dosyanın ilk 256 KB'ı sıkıştırılıp oran tüm dosyaya uygulanır. Görsel/PDF ve doğrudan
+// ekler kayıpsız kipte ham boyutlarıyla sayılır. Tahmin yalnız denemeyi atlamak için
+// kullanılır; asıl karar planlayıcınındır (yanılırsa sonuç yine doğrudur).
+const PRICING_LOSSLESS_SAMPLE_BYTES=256*1024;
+async function pricingEstimateLosslessBytes(fileEntries){
+  let total=0;
+  for(const entry of fileEntries||[]){
+    const file=entry?.file||entry,size=Number(file?.size)||0;
+    if(!size)continue;
+    const raw=/^image\//i.test(String(file.type||''))||pricingIsPdf(file)||entry?.directAttachment===true;
+    if(raw){total+=size;continue;}
+    const sample=file.slice(0,Math.min(size,PRICING_LOSSLESS_SAMPLE_BYTES));
+    const zipped=await pricingGzipFile(sample);
+    total+=zipped?Math.ceil(size*zipped.blob.size/(sample.size||1)):size;
+  }
+  return total;
+}
+function pricingIsAttachmentFitError(err){return err?.code==='PRICING_MULTIPART_REQUIRED'||err?.code==='PRICING_LOSSY_REQUIRED'||/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''));}
+async function pricingFitWorkbookForEmail(workbook){
+  const excelBytes=workbook?.buffer?.byteLength||0;
+  try{
+    const result=await window.BLExcelExportSize.compressForEmail(workbook.buffer);
+    if(!(result.compressedBytes<excelBytes))return workbook;
+    return {...workbook,buffer:result.bytes,emailCompression:{originalBytes:excelBytes,compressedBytes:result.compressedBytes}};
+  }catch(err){console.warn('Excel e-posta sıkıştırması:',err?.message||err);return workbook;}
+}
 async function pricingPrepareAttachmentPlans(workbook,fileEntries,rows){
-  try{return [await pricingPrepareAttachmentPlan(workbook,fileEntries,rows)];}
+  const size=window.BLExcelExportSize,excelBytes=workbook?.buffer?.byteLength||0;
+  let emailWorkbook=workbook;
+  const losslessCache=new Map();
+  if(size&&excelBytes){
+    const otherBytes=(fileEntries||[]).reduce((sum,entry)=>sum+(Number((entry?.file||entry)?.size)||0),0);
+    if(size.needsEmailCompression(excelBytes,otherBytes)){
+      const estimated=await pricingEstimateLosslessBytes(fileEntries);
+      if(excelBytes<PRICING_ATTACHMENT_LIMIT_BYTES&&!size.needsEmailCompression(excelBytes,estimated)){
+        try{return [await pricingPrepareAttachmentPlan(workbook,fileEntries,rows,{losslessOnly:true,losslessCache})];}
+        catch(err){if(!pricingIsAttachmentFitError(err))throw err;}
+      }
+      emailWorkbook=await pricingFitWorkbookForEmail(workbook);
+    }
+  }
+  const mark=plans=>{if(emailWorkbook?.emailCompression)plans.forEach(plan=>{if(plan.excelBytes)plan.excelEmailCompression=emailWorkbook.emailCompression;});return plans;};
+  try{return mark([await pricingPrepareAttachmentPlan(emailWorkbook,fileEntries,rows,{losslessCache})]);}
   catch(err){
-    if(err?.code!=='PRICING_MULTIPART_REQUIRED' && !/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''))) throw err;
-    return await pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows);
+    if(!pricingIsAttachmentFitError(err)) throw err;
+    return mark(await pricingPrepareMultipartAttachmentPlans(emailWorkbook,fileEntries,rows));
   }
 }
 
@@ -43643,7 +43706,7 @@ function kolShowPricingDraftResults(results,previewWarning='',resultTitle){
   const multiDownloadNote=unopenedCount>1
     ?`<div style="padding:9px 11px;margin-bottom:10px;border:0;background:var(--ui-warning-bg);border-radius:var(--ui-radius);color:var(--ui-text);font-size:var(--ui-font-xs);">${escapeHtml(appLang==='en'?`${unopenedCount} draft e-mails were downloaded automatically. If your browser blocked some of them, click the links below one by one.`:`${unopenedCount} taslak e-posta otomatik indirildi. Tarayıcınız bir kısmını engellediyse aşağıdaki bağlantılara tek tek tıklayın.`)}</div>`
     :'';
-  const rows=results.map((r,resultIndex)=>{ const resized=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.compressed&&!x.archive).length:0; const archived=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.archive).length:0; const attachNote=r.ok&&r.attachmentPlan?`${pricingFormatBytes(r.attachmentPlan.totalBytes)}${r.attachmentPlan.multiPart?` · ${(appLang==='en'?'part':'parça')} ${r.attachmentPlan.partIndex}/${r.attachmentPlan.partCount}`:''} · ${r.attachmentPlan.included.length} ${appLang==='en'?'attachment(s) included':'dosya eki dahil'}${resized?` · ${resized} ${appLang==='en'?'resized':'yeniden boyutlandırıldı'}`:''}${archived?` · ${archived} ${appLang==='en'?'losslessly compressed':'kayıpsız sıkıştırıldı'}`:''}`:''; const reopenLink=r.ok&&r.draftId?`<button type="button" class="tbtn" data-reopen-pricing-draft="${resultIndex}"><svg class="ic"><use href="#i-mail-send"/></svg>${escapeHtml(appLang==='en'?'Re-open Draft E-Mail':'Taslak E-Postayı Yeniden Aç')}</button>`:''; const emlLink=r.ok&&r.emlUrl?`<a class="tbtn" href="${escapeHtml(r.emlUrl)}" download="${escapeHtml(r.emlFilename||'Pricing_Draft.eml')}"><svg class="ic"><use href="#i-mail-send"/></svg> E-Posta Taslağı</a>`:''; const excelLink=r.ok&&r.excelUrl?`<a class="tbtn" href="${escapeHtml(r.excelUrl)}" download="${escapeHtml(r.excelFilename||'Quotation_Request.xlsx')}"><svg class="ic"><use href="#i-file-export"/></svg> Excel</a>`:''; return `<div style="display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:10px;align-items:center;padding:10px 0;border:0;">
+  const rows=results.map((r,resultIndex)=>{ const resized=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.compressed&&!x.archive).length:0; const archived=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.archive).length:0; const attachNote=r.ok&&r.attachmentPlan?`${pricingFormatBytes(r.attachmentPlan.totalBytes)}${r.attachmentPlan.multiPart?` · ${(appLang==='en'?'part':'parça')} ${r.attachmentPlan.partIndex}/${r.attachmentPlan.partCount}`:''} · ${r.attachmentPlan.included.length} ${appLang==='en'?'attachment(s) included':'dosya eki dahil'}${resized?` · ${resized} ${appLang==='en'?'resized':'yeniden boyutlandırıldı'}`:''}${archived?` · ${archived} ${appLang==='en'?'losslessly compressed':'kayıpsız sıkıştırıldı'}`:''}${r.attachmentPlan.excelEmailCompression?` · Excel ${pricingFormatBytes(r.attachmentPlan.excelEmailCompression.originalBytes)} → ${pricingFormatBytes(r.attachmentPlan.excelEmailCompression.compressedBytes)} ${appLang==='en'?'compressed for e-mail':'e-posta için sıkıştırıldı'}`:''}`:''; const reopenLink=r.ok&&r.draftId?`<button type="button" class="tbtn" data-reopen-pricing-draft="${resultIndex}"><svg class="ic"><use href="#i-mail-send"/></svg>${escapeHtml(appLang==='en'?'Re-open Draft E-Mail':'Taslak E-Postayı Yeniden Aç')}</button>`:''; const emlLink=r.ok&&r.emlUrl?`<a class="tbtn" href="${escapeHtml(r.emlUrl)}" download="${escapeHtml(r.emlFilename||'Pricing_Draft.eml')}"><svg class="ic"><use href="#i-mail-send"/></svg> E-Posta Taslağı</a>`:''; const excelLink=r.ok&&r.excelUrl?`<a class="tbtn" href="${escapeHtml(r.excelUrl)}" download="${escapeHtml(r.excelFilename||'Quotation_Request.xlsx')}"><svg class="ic"><use href="#i-file-export"/></svg> Excel</a>`:''; return `<div style="display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:10px;align-items:center;padding:10px 0;border:0;">
     <div><div style="font-weight:700;color:var(--ui-text);">${escapeHtml(r.manufacturer)}</div><div style="font-size:var(--ui-font-xs);color:${r.ok?'var(--ui-success, #177a4c)':'var(--ui-danger, #c0392b)'};margin-top:2px;">${escapeHtml(r.ok?(r.opened?'Taslak e-posta açıldı; geçici dosya otomatik silinecek.':'Taslak sunucuda saklanmadı; geçici bağlantı aşağıdadır.'):(r.error||'Oluşturulamadı.'))}</div>${attachNote?`<div style="font-size:var(--ui-font-2xs);color:var(--ui-text-muted);margin-top:3px;">${escapeHtml(attachNote)}</div>`:''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${reopenLink}${emlLink}${excelLink}</div>
   </div>`; }).join('');
@@ -43794,8 +43857,8 @@ async function kolExportWithImages(rows,fileBase){
     for(let rowNum=2;rowNum<=validationEnd;rowNum++)ws.getCell(rowNum,statusColumn).dataValidation={type:'list',allowBlank:true,formulae:[statusValidationFormula],showErrorMessage:true,errorTitle:appLang==='en'?'Invalid status':'Geçersiz status',error:appLang==='en'?'Select a status from the shared catalog.':'Paylaşılan status kataloğundan bir değer seç.'};
   }
   if(window.BLExcelDates)BLExcelDates.normalizeExcelJsWorkbookDateColumns(wb);
-  const buf=await wb.xlsx.writeBuffer(),blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),d=new Date(),pad=x=>String(x).padStart(2,'0'),name=`${fileBase||'Koleksiyon'}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`,url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return name;
+  const buf=await wb.xlsx.writeBuffer(),d=new Date(),pad=x=>String(x).padStart(2,'0'),name=`${fileBase||'Koleksiyon'}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`;
+  kolDownloadBuffer(buf,name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return name;
 }
 
 

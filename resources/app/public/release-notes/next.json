@@ -3,14 +3,52 @@
   "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: anında fiyat girişi, hızlı talep geçişi ve kapanışta fiyat koruması",
-    "en": "Pricing Desk: instant price entry, fast request switching and price protection on close"
+    "tr": "Fiyat Masası: anında fiyat girişi ve kapanış koruması; Excel: e-posta için sıkıştırılmış boyut",
+    "en": "Pricing Desk: instant price entry and close protection; Excel: compressed size for e-mail"
   },
   "summary": {
-    "tr": "Matriste fiyat yazıp Enter ile ilerlerken takılma kalmadı; talep açma ve talepler arası geçiş birkaç kat hızlandı. Kaydedilmemiş fiyat varken uygulama kapatılırsa uyarı verilir.",
-    "en": "No more stutter when typing prices and moving on with Enter; opening and switching requests is several times faster. Closing the app while a price is still unsaved now shows a warning."
+    "tr": "Matriste fiyat yazıp Enter ile ilerlerken takılma kalmadı; talep açma ve talepler arası geçiş birkaç kat hızlandı. Kaydedilmemiş fiyat varken uygulama kapatılırsa uyarı verilir. Büyük Excel dışa aktarımlarında orijinal ile e-postaya sığan sıkıştırılmış sürüm arasında seçim yapabilirsiniz; e-posta taslakları büyük Excel ekini otomatik sığdırır.",
+    "en": "No more stutter when typing prices and moving on with Enter; opening and switching requests is several times faster. Closing the app while a price is still unsaved now shows a warning. For large Excel exports you can choose between the original and a compressed version that fits in an e-mail; e-mail drafts fit large Excel attachments automatically."
   },
   "changes": [
+    {
+      "id": "excel-export-email-size",
+      "type": "feature",
+      "module": {
+        "tr": "Excel dışa aktarım",
+        "en": "Excel export"
+      },
+      "title": {
+        "tr": "Büyük Excel dosyaları e-posta için sıkıştırılabilir",
+        "en": "Large Excel files can be compressed for e-mail"
+      },
+      "body": {
+        "tr": "Dışa aktarılan Excel 5 MB veya üzerindeyse indirmeden önce Orijinal boyut ile E-posta için sıkıştır arasında seçim yaparsınız. E-posta sürümünde veri, biçim ve görsel yerleşimi aynı kalır; yalnız gömülü model görselleri e-posta çözünürlüğüne indirilir. Böylece görselli dosyalar 10 MB e-posta sınırına genellikle sığar; sığmazsa uyarı gösterilir.",
+        "en": "When an exported Excel file is 5 MB or larger, you choose between Original size and Compress for e-mail before downloading. The e-mail version keeps data, formatting and image placement; only embedded model images are reduced to e-mail resolution, so files with images usually fit the 10 MB e-mail limit. A warning is shown if it still does not fit."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "email-draft-excel-fit",
+      "type": "improvement",
+      "module": {
+        "tr": "E-posta taslakları",
+        "en": "E-mail drafts"
+      },
+      "title": {
+        "tr": "Büyük Excel eki e-posta taslağına otomatik sığdırılır",
+        "en": "Large Excel attachments are fitted into e-mail drafts automatically"
+      },
+      "body": {
+        "tr": "Fiyatlama ve genel e-posta taslaklarında Excel ve diğer ekler 9,5 MB sınırını aşarsa Buyer Log önce kayıpsız yolları (GZIP/ZIP) dener; bunlar yetiyorsa Excel orijinal kalır. Ancak model görsellerinin küçültülmesi ya da taslağın bölünmesi gerekecekse veya Excel tek başına sınırı aşıyorsa Excel ekinin e-posta sürümü kullanılır; tek başına büyük Excel artık hata vermez. Sonuç penceresi sıkıştırmayı gösterir ve Excel bağlantısı orijinal dosyayı indirir.",
+        "en": "In pricing and general e-mail drafts, when Excel plus the other attachments exceeds the 9.5 MB limit, Buyer Log first tries lossless options (GZIP/ZIP); if they suffice, the Excel stays original. Only when model images would have to be reduced or the draft split, or the Excel alone exceeds the limit, is the e-mail version of the Excel attachment used; a large Excel on its own no longer causes an error. The result window shows the compression and its Excel link downloads the original file."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "pricing-desk-input-stutter",
       "type": "improvement",
