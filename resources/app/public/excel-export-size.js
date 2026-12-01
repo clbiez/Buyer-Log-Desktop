@@ -110,13 +110,14 @@
 
   /* Tarayıcı kodlayıcısı: en uzun kenar EMAIL_IMAGE_MAX_EDGE, beyaz zeminli JPEG.
      Saydam PNG (logo vb.) beyaz kutuya dönmesin diye yalnız küçültülüp PNG kalır. */
-  async function browserRecodeImage(input, mime) {
+  async function browserRecodeImage(input, mime, maxEdge) {
+    const edge = Number(maxEdge) > 0 ? Number(maxEdge) : EMAIL_IMAGE_MAX_EDGE;
     if (!root || typeof root.createImageBitmap !== 'function') return null;
     const bitmap = await root.createImageBitmap(new Blob([input], { type: mime }));
     try {
       const w = bitmap.width, h = bitmap.height;
       if (!w || !h) return null;
-      const scale = Math.min(1, EMAIL_IMAGE_MAX_EDGE / Math.max(w, h));
+      const scale = Math.min(1, edge / Math.max(w, h));
       const ow = Math.max(1, Math.round(w * scale)), oh = Math.max(1, Math.round(h * scale));
       const canvas = root.document.createElement('canvas');
       canvas.width = ow; canvas.height = oh;
@@ -217,9 +218,12 @@
   /* Tek teslim noktası. Küçük dosyada ilk await'ten önce indirir (senkron indirme
      bekleyen SheetJS writeFile çağıranları için davranış aynı kalır). */
   /* Tarayıcıda e-posta sürümü: indirme seçimi ve e-posta taslağı aynı yolu kullanır. */
-  async function compressForEmail(data) {
+  /* options.maxEdge: e-posta taslak planlayıcısı (BLPricingAttachmentPlanner) bütçe
+     gerektirdiğinde 800 px altına inen kademeler için; varsayılan EMAIL_IMAGE_MAX_EDGE. */
+  async function compressForEmail(data, options) {
     const raw = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : toUint8(data);
-    return compressWorkbook(raw, { JSZip: await ensureZip(), recodeImage: browserRecodeImage });
+    const maxEdge = options && options.maxEdge;
+    return compressWorkbook(raw, { JSZip: await ensureZip(), recodeImage: (input, mime) => browserRecodeImage(input, mime, maxEdge) });
   }
 
   async function deliver(data, name) {
