@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Excel: e-posta için sıkıştırılmış boyut seçeneği",
-    "en": "Excel: compressed size option for e-mail"
+    "tr": "Fiyat Masası: anında fiyat girişi ve kapanış koruması; Excel: e-posta için sıkıştırılmış boyut",
+    "en": "Pricing Desk: instant price entry and close protection; Excel: compressed size for e-mail"
   },
   "summary": {
-    "tr": "Büyük Excel dışa aktarımlarında orijinal ile e-postaya sığan sıkıştırılmış sürüm arasında seçim yapabilirsiniz; e-posta taslakları büyük Excel ekini otomatik sığdırır.",
-    "en": "For large Excel exports you can choose between the original and a compressed version that fits in an e-mail; e-mail drafts fit large Excel attachments automatically."
+    "tr": "Matriste fiyat yazıp Enter ile ilerlerken takılma kalmadı; talep açma ve talepler arası geçiş birkaç kat hızlandı. Kaydedilmemiş fiyat varken uygulama kapatılırsa uyarı verilir. Büyük Excel dışa aktarımlarında orijinal ile e-postaya sığan sıkıştırılmış sürüm arasında seçim yapabilirsiniz; e-posta taslakları büyük Excel ekini otomatik sığdırır.",
+    "en": "No more stutter when typing prices and moving on with Enter; opening and switching requests is several times faster. Closing the app while a price is still unsaved now shows a warning. For large Excel exports you can choose between the original and a compressed version that fits in an e-mail; e-mail drafts fit large Excel attachments automatically."
   },
   "changes": [
     {
@@ -44,6 +44,44 @@
       "body": {
         "tr": "Fiyatlama ve genel e-posta taslaklarında Excel ve diğer ekler 9,5 MB sınırını aşarsa Buyer Log önce kayıpsız yolları (GZIP/ZIP) dener; bunlar yetiyorsa Excel orijinal kalır. Ancak model görsellerinin küçültülmesi ya da taslağın bölünmesi gerekecekse veya Excel tek başına sınırı aşıyorsa Excel ekinin e-posta sürümü kullanılır; tek başına büyük Excel artık hata vermez. Sonuç penceresi sıkıştırmayı gösterir ve Excel bağlantısı orijinal dosyayı indirir.",
         "en": "In pricing and general e-mail drafts, when Excel plus the other attachments exceeds the 9.5 MB limit, Buyer Log first tries lossless options (GZIP/ZIP); if they suffice, the Excel stays original. Only when model images would have to be reduced or the draft split, or the Excel alone exceeds the limit, is the e-mail version of the Excel attachment used; a large Excel on its own no longer causes an error. The result window shows the compression and its Excel link downloads the original file."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-input-stutter",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Takılmadan fiyat girişi ve hızlı talep geçişi",
+        "en": "Stutter-free price entry and fast request switching"
+      },
+      "body": {
+        "tr": "Fiyat girişinden sonra tüm fiyat taleplerinin yerel önbelleğe yeniden yazılması kaldırıldı: yalnız değişen talep, tarayıcı boştayken küçük parçalar hâlinde yazılır. Kayıt sunucuya eskisi gibi hemen gider. Talep açılışında ve geçişinde yalnız görünen satırlar çizilir, sol liste yeniden çizilmez; referanslar yüklenince tablo baştan çizilmez.",
+        "en": "The local cache of all quotation requests is no longer rewritten after every price entry: only the changed request is written, in small pieces while the browser is idle. Saving to the server still happens immediately. Opening or switching a request draws only the visible rows and no longer redraws the left list; the table is no longer redrawn when references load."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-unsaved-close-guard",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Kaydedilmemiş fiyat varken kapanış uyarısı",
+        "en": "Warning when closing with an unsaved price"
+      },
+      "body": {
+        "tr": "Sunucuya henüz ulaşmamış ya da yeniden denenen bir fiyat varken uygulama veya sekme kapatılırsa “Kaydedilmemiş değişiklikler var” uyarısı gösterilir. Hücreye yazılıp Enter’a basılmamış değer de kapanışta kayda alınır.",
+        "en": "Closing the app or tab while a price has not yet reached the server or is being retried now shows the “unsaved changes” warning. A value typed into a cell without pressing Enter is also saved on close."
       },
       "visual": {
         "kind": "none"

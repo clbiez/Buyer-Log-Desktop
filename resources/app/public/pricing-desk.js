@@ -374,7 +374,23 @@
     const lfl=window.BLCollectionLfl;if(!lfl?.ensure||referenceWait)return;
     let pending;try{pending=lfl.ensure();}catch(_){return;}
     if(!lfl.isPending?.()||!pending?.then)return;
-    referenceWait=pending.catch(()=>{}).then(()=>{referenceWait=null;Q()?.withCollectionRead?Q().withCollectionRead(()=>rerenderMatrices()):rerenderMatrices();});
+    referenceWait=pending.catch(()=>{}).then(()=>{referenceWait=null;Q()?.withCollectionRead?Q().withCollectionRead(()=>patchReferenceCells()):patchReferenceCells();});
+  }
+  /* Referans yüklenince yalnız çizili satırların referans hücresi yenilenir; matris baştan
+     çizilmez (açılışta ikinci tam çizim). Sonradan pencereye giren satırlar zaten güncel
+     referansla çizilir. Sıralama bir referans sütunundaysa satır sırası değişebileceği için
+     eski yol (tam yeniden çizim) kullanılır. */
+  function patchReferenceCells(){
+    if(String(matrixLayout.sort?.key||'').startsWith('ref:')){rerenderMatrices();return;}
+    document.querySelectorAll('[data-pd-matrix]').forEach(host=>{
+      const view=matrixViews.get(host);if(!view||!host.isConnected)return;
+      const models=new Map(matrixCurrent(view).models.map(model=>[model.modelKey,model]));
+      host.querySelectorAll('tr[data-pd-model]').forEach(tr=>{
+        const td=tr.querySelector('td[data-pd-refs]'),model=models.get(tr.dataset.pdModel);if(!td||!model)return;
+        const tmp=document.createElement('tbody');tmp.innerHTML=`<tr>${refsCellHtml(model,lineInfo(view.req,model.first))}</tr>`;
+        const next=tmp.querySelector('td');if(next&&next.outerHTML!==td.outerHTML)td.replaceWith(next);
+      });
+    });
   }
   /* KAYIT/SENKRON DURUMU (v2026-11-29): araç çubuğunda tek satır. Zamanlayıcı yok;
      yalnız kayıt başlangıcı/sonucu ve ortak yenileme olaylarında güncellenir. */
@@ -685,14 +701,22 @@
     view.scroll?.querySelectorAll('tr[data-pd-row]').forEach(row=>{const index=indices.get(row.dataset.pdModel);if(index==null){row.remove();return;}row.dataset.pdRow=String(index);row.setAttribute('aria-rowindex',String(index+2));row.querySelectorAll('.pdCellInput').forEach(input=>{input.dataset.r=String(index);});});
     return view.matrix;
   }
-  function matrixRenderWindow(view){
+  /* Geometri okuması (thead yüksekliği, scrollTop, clientHeight) yerleşimi zorlar. Enter/ok
+     gezinmesinde değerler DOM yazımlarından ÖNCE okunup buraya verilir; böylece her adımda
+     yazım→okuma→yazım döngüsüyle tablo tekrar tekrar yerleştirilmez. */
+  function matrixGeometryNow(view){return {header:view.scroll.querySelector('thead').getBoundingClientRect().height,scrollTop:view.scroll.scrollTop,clientHeight:view.scroll.clientHeight};}
+  function matrixRenderWindow(view,geometry=null){
     if(!view.virtual||!view.host.isConnected)return;
-    const {host,scroll,req}=view,matrix=matrixCurrent(view),tbody=scroll.querySelector('tbody'),header=scroll.querySelector('thead').getBoundingClientRect().height;
-    const range=matrixWindow(matrix.models.length,Math.max(0,scroll.scrollTop-header),Math.max(1,scroll.clientHeight-header),view.rowHeight),keep=new Set();
+    const {host,scroll,req}=view,matrix=matrixCurrent(view),tbody=scroll.querySelector('tbody'),geo=geometry||matrixGeometryNow(view),header=geo.header;
+    const range=matrixWindow(matrix.models.length,Math.max(0,geo.scrollTop-header),Math.max(1,geo.clientHeight-header),view.rowHeight),keep=new Set();
+    if(geo.clientHeight-header>0)matrixHints.viewport=geo.clientHeight-header;
     for(let i=range.start;i<range.end;i++)keep.add(i);
     const pin=node=>{const row=(node?.nodeType===1?node:node?.parentElement)?.closest('tr[data-pd-row]');if(row&&tbody.contains(row))keep.add(Number(row.dataset.pdRow));};
     pin(document.activeElement);
     const selection=window.getSelection?.();if(selection&&!selection.isCollapsed){pin(selection.anchorNode);pin(selection.focusNode);}
+    // Pencere ve görünen satır kümesi aynıysa DOM'a dokunulmaz (Enter ile pencere içinde ilerlemek).
+    const keepKey=view.rowHeight+'|'+[...keep].sort((a,b)=>a-b).join(',');
+    if(view.windowKey===keepKey&&view.windowModels===matrix.models&&view.windowTbody===tbody)return;
     const existing=new Map([...tbody.querySelectorAll('tr[data-pd-row]')].map(row=>[Number(row.dataset.pdRow),row]));
     // Keep editing and selection endpoint nodes mounted; never move or replace them.
     for(const row of [...tbody.children])if(!row.hasAttribute('data-pd-row')||!keep.has(Number(row.dataset.pdRow)))row.remove();
@@ -705,15 +729,15 @@
       insert(row);previous=index+1;
     }
     if(previous<matrix.models.length){const spacer=document.createElement('tr');spacer.className='pdVirtualSpacer';spacer.setAttribute('aria-hidden','true');spacer.innerHTML=`<td colspan="${view.columns}" style="height:${(matrix.models.length-previous)*view.rowHeight}px"></td>`;insert(spacer);}
-    view.range=range;bindThumbs(host);
+    view.range=range;view.windowKey=keepKey;view.windowModels=matrix.models;view.windowTbody=tbody;bindThumbs(host);
   }
-  function matrixEnsureRow(host,index){
+  function matrixEnsureRow(host,index,geometry=null){
     const view=matrixViews.get(host);if(!view||index<0||index>=view.matrix.models.length)return false;
     if(view.virtual){
-      const header=view.scroll.querySelector('thead').getBoundingClientRect().height,top=index*view.rowHeight,bottom=header+(index+1)*view.rowHeight;
-      if(top<view.scroll.scrollTop)view.scroll.scrollTop=top;
-      else if(bottom>view.scroll.scrollTop+view.scroll.clientHeight)view.scroll.scrollTop=bottom-view.scroll.clientHeight;
-      matrixRenderWindow(view);
+      const geo=geometry?{...geometry}:matrixGeometryNow(view),top=index*view.rowHeight,bottom=geo.header+(index+1)*view.rowHeight;
+      if(top<geo.scrollTop){view.scroll.scrollTop=top;geo.scrollTop=top;}
+      else if(bottom>geo.scrollTop+geo.clientHeight){geo.scrollTop=bottom-geo.clientHeight;view.scroll.scrollTop=geo.scrollTop;}
+      matrixRenderWindow(view,geo);
     }
     return true;
   }
@@ -785,6 +809,33 @@
     const node=window.getSelection?.()?.anchorNode,scroll=(node?.nodeType===1?node:node?.parentElement)?.closest('.pdMatrixScroll');
     matrixScrollViews.get(scroll)?.copy?.(event);
   },true);
+  /* SANAL SATIR PENCERESİ (v2026-12-01): satır başına ~85 DOM düğümü ve ~1,5 ms
+     ayrıştırma/yerleşim maliyeti var; 80 modelli talep açılışı/geçişi ~140 ms
+     sürüyordu. Pencere artık 30 modelden büyük matrislerde de kullanılır ve ilk
+     çizim yalnız görünür alan kadar satırla başlar; gezinme, yapıştırma ve kopyalama
+     zaten mantıksal sıra (view.matrix.models) üzerinden çalışır. */
+  const MATRIX_VIRTUAL_MIN=30;
+  /* İlk kare: ortak stil sayfası büyük olduğundan (öğe başına ~15 µs stil hesabı) talep açılışı/
+     geçişinin çoğu satırların stil/yerleşimine gider. Son ölçülen satır yüksekliği ve görünür alan
+     biliniyorsa ilk çizim yalnız görünen satırlarla yapılır (alt boşluk satırıyla kaydırma boyu
+     doğru kalır); tampon satırlar ve gerçek ölçüm ilk boyamadan sonra eklenir. */
+  const matrixHints={rowHeight:0,viewport:0};
+  function matrixHinted(){return matrixHints.rowHeight>0&&matrixHints.viewport>0;}
+  function matrixInitialRows(){
+    if(matrixHinted())return Math.max(4,Math.min(40,Math.ceil(matrixHints.viewport/matrixHints.rowHeight)+1));
+    const height=Number(typeof window!=='undefined'&&window.innerHeight)||900;return Math.max(12,Math.min(40,Math.ceil(height/44)+4));
+  }
+  function matrixAfterPaint(work){if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(work,0));else setTimeout(work,0);}
+  /* Kapanışta odaktaki matris hücresine yazılmış ama Enter/Tab ile onaylanmamış değer
+     kaybolmaz: kayıt kuyruğuna alınır ve bekleyen kayıt varsa kapanış burada da durdurulur.
+     Pencere düzeyindeki dinleyici sırası (capture/bubble) tarayıcıda güvenilir olmadığı için
+     quotations.js korumasının bu değeri görmesine güvenilmez (gerçek tarayıcıda doğrulandı). */
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',event=>{
+    const input=typeof document!=='undefined'?document.activeElement:null,host=input?.closest?.('[data-pd-matrix]'),view=host&&matrixViews.get(host);
+    if(!view)return;
+    try{if(input.classList.contains('pdCellInput'))commitInput(host,view.req,input);else if(input.matches('[data-pd-target]'))commitTarget(host,view.req,input);}catch(_){}
+    if(Q()?.hasUnsavedWork?.()){event.preventDefault();event.returnValue='';}
+  },{capture:true});
   function renderMatrix(host,req){
     return Q()?.withCollectionRead?Q().withCollectionRead(()=>renderMatrixContent(host,req)):renderMatrixContent(host,req);
   }
@@ -793,12 +844,13 @@
     infoCache=new WeakMap();
     const canEdit=api.canEdit(req),layout=E.supplierLayout(visibleSupplierCards(req),Boolean(state.expandedSuppliers[req.id])),matrix={...E.requestMatrix(req),manufacturers:layout.visible.map(s=>s.name)};
     const gain=E.requestGain(req),round=Math.max(1,Number(req.round)||1);
-    const heads=layout.visible.map(card=>`<th scope="col" class="pdMfrHead" data-pd-supplier="${esc(card.key)}"${ariaSort(['mfr:'+card.name])}><div class="pdMfrHeadBody">${supplierHeadHtml(card)}</div>${hideButton('mfr:'+card.name,card.name)}${resizeHandle('mfr:'+card.name)}</th>`).join('');
+    const headHtml=new Map(layout.visible.map(card=>[card.key,supplierHeadHtml(card)]));
+    const heads=layout.visible.map(card=>`<th scope="col" class="pdMfrHead" data-pd-supplier="${esc(card.key)}"${ariaSort(['mfr:'+card.name])}><div class="pdMfrHeadBody">${headHtml.get(card.key)}</div>${hideButton('mfr:'+card.name,card.name)}${resizeHandle('mfr:'+card.name)}</th>`).join('');
     const otherHead=layout.other.length?`<th scope="col" class="pdMfrHead"><button type="button" class="linkBtn" data-pd-expand aria-expanded="false">${esc(L(`Diğer (${layout.other.length})`,`Other (${layout.other.length})`))}</button>${resizeHandle('other')}</th>`:'';
     // Tablodan üretici ekleme sütunu (Send to Pricing kullanmadan fiyat veren üretici için).
     const addHead=canEdit?`<th scope="col" class="pdMfrHead pdAddMfrHead"><button type="button" class="pdAddMfr" data-pd-add-mfr title="${esc(L('Tabloya üretici ekle','Add a manufacturer to the table'))}"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L('Üretici','Manufacturer'))}</button></th>`:'';
     const columnCount=matrix.manufacturers.length+(layout.other.length?1:0)+(canEdit?1:0);
-    const virtual=matrix.models.length>100,initialEnd=virtual?40:matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
+    const virtual=matrix.models.length>MATRIX_VIRTUAL_MIN,hinted=virtual&&matrixHinted(),initialEnd=virtual?matrixInitialRows():matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
     const allModels=matrix.models;
     const filterDims=new Set(matrixFilterDims(context)),activeFilters=matrixFilterEntries(req,filterDims),filteredDim=dims=>dims.some(dim=>activeFilters.some(([key])=>key===dim));
     matrix.models=filterUnapproved(filterMatrixModels(req,sortModels(req,allModels,sortKeysFor(context,layout)),filterDims));
@@ -831,8 +883,9 @@
       <div class="pdMatrixScroll" tabindex="0"><table class="pdMatrix" style="${matrixTableStyle(columnKeys)}" aria-rowcount="${matrix.models.length+1}" aria-colcount="${columnKeys.length}" aria-label="${esc(L('Model × üretici teklif matrisi','Model × manufacturer quotation matrix'))}">
         <colgroup>${columnKeys.map(key=>`<col data-pd-col="${esc(key)}" style="width:${colWidth(key)}px">`).join('')}</colgroup>
         <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
-        <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd}):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(!allModels.length?L('Bu talepte model yok.','There are no models in this request.'):activeFilters.length?L('Filtreyle eşleşen model yok. Sütun filtrelerini değiştirin ya da temizleyin.','No models match the filters. Change or clear the column filters.'):L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'))}</div></td></tr>`}</tbody>
+        <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd})+(hinted&&matrix.models.length>initialEnd?`<tr class="pdVirtualSpacer" aria-hidden="true"><td colspan="${columnKeys.length}" style="height:${(matrix.models.length-initialEnd)*matrixHints.rowHeight}px"></td></tr>`:''):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(!allModels.length?L('Bu talepte model yok.','There are no models in this request.'):activeFilters.length?L('Filtreyle eşleşen model yok. Sütun filtrelerini değiştirin ya da temizleyin.','No models match the filters. Change or clear the column filters.'):L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'))}</div></td></tr>`}</tbody>
       </table></div>`;
+    host.querySelectorAll('[data-pd-supplier]').forEach(th=>{const body=th.querySelector('.pdMfrHeadBody');if(body&&headHtml.has(th.dataset.pdSupplier))body.__pdHtml=headHtml.get(th.dataset.pdSupplier);});
     host.querySelectorAll('thead [data-pd-expand],[data-pd-collapse]').forEach(button=>button.addEventListener('click',()=>{
       const scroll=host.querySelector('.pdMatrixScroll'),left=scroll?.scrollLeft||0;
       if(button.hasAttribute('data-pd-expand'))state.expandedSuppliers[req.id]=true;else delete state.expandedSuppliers[req.id];
@@ -848,12 +901,26 @@
       const left=host.querySelector('.pdMatrixScroll')?.scrollLeft||0;
       renderMatrix(host,req);const scroll=host.querySelector('.pdMatrixScroll');if(scroll)scroll.scrollLeft=left;
     },0);
-    const scroll=host.querySelector('.pdMatrixScroll'),view={host,scroll,req,matrix,items:req.items,layout,canEdit,other:layout.other,virtual,columnKeys,columns:columnKeys.length,rowHeight:scroll.querySelector('tr[data-pd-row]')?.getBoundingClientRect().height||42};
+    const measureRow=()=>scroll.querySelector('tr[data-pd-row]')?.getBoundingClientRect().height||0;
+    const scroll=host.querySelector('.pdMatrixScroll'),view={host,scroll,req,matrix,items:req.items,layout,canEdit,other:layout.other,virtual,columnKeys,columns:columnKeys.length,rowHeight:!virtual?42:hinted?matrixHints.rowHeight:(measureRow()||42)}; // sanal olmayan matriste satır yüksekliği kullanılmaz: zorunlu ölçüm yok
+    if(virtual&&!hinted&&view.rowHeight>0)matrixHints.rowHeight=view.rowHeight;
     view.structure=matrixStructure(req);
-    matrixViews.set(host,view);matrixScrollViews.set(scroll,view);matrixRenderWindow(view);
+    matrixViews.set(host,view);matrixScrollViews.set(scroll,view);
+    if(!hinted)matrixRenderWindow(view);
+    else matrixAfterPaint(()=>{
+      if(!host.isConnected||matrixViews.get(host)!==view)return;
+      const measured=measureRow();if(measured>0&&Math.abs(measured-view.rowHeight)>0.5){view.rowHeight=measured;matrixHints.rowHeight=measured;}
+      matrixRenderWindow(view);
+    });
     if(virtual){
       let frame=0;scroll.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;matrixRenderWindow(view);});},{passive:true});
-      if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{if(!host.isConnected||matrixViews.get(host)!==view){observer.disconnect();return;}view.rowHeight=scroll.querySelector('tr[data-pd-row]')?.getBoundingClientRect().height||view.rowHeight;matrixRenderWindow(view);});observer.observe(scroll);}
+      // İlk bildirim yalnız boyutu kaydeder (ilk karede tampon satır eklenmez); gerçek boyut değişiminde pencere yeniden hesaplanır.
+      if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(entries=>{
+        if(!host.isConnected||matrixViews.get(host)!==view){observer.disconnect();return;}
+        const height=entries?.[0]?.contentRect?.height;
+        if(view.observedHeight===undefined||height===view.observedHeight){view.observedHeight=height;return;}
+        view.observedHeight=height;view.rowHeight=measureRow()||view.rowHeight;if(view.rowHeight>0)matrixHints.rowHeight=view.rowHeight;matrixRenderWindow(view);
+      });observer.observe(scroll);}
     }
     state.flash.clear();
     bindMatrix(host,req,matrix);view.ready=true;bindMatrixClipboard(view);bindMatrixHead(view);
@@ -874,12 +941,14 @@
     if(input&&!input.disabled){input.focus();if(target.select!==false)input.select();}
   }
   function lineOf(req,id){return (req.items||[]).find(item=>item.id===id)||null;}
-  function moveFocus(host,input,dr,dc){
+  function moveFocus(host,input,dr,dc,geometry=null){
     const view=matrixViews.get(host);if(view)matrixCurrent(view);
     const r=Number(input.dataset.r)+dr,c=Number(input.dataset.c)+dc;
-    if(view&&(c<0||c>=view.matrix.manufacturers.length||!matrixEnsureRow(host,r)))return false;
+    if(view&&(c<0||c>=view.matrix.manufacturers.length||!matrixEnsureRow(host,r,geometry)))return false;
     const next=host.querySelector(`.pdCellInput[data-r="${r}"][data-c="${c}"]`);
-    if(next&&!next.disabled){next.focus();next.select();return true;}
+    // Sanal pencerede satır görünürlüğü matrixEnsureRow'da (yapışkan başlık payıyla) ayarlandı;
+    // tarayıcının ayrıca kaydırmaya çalışması ek yerleşim demektir. Aynı sütunda kalındığı için yatay konum değişmez.
+    if(next&&!next.disabled){next.focus(view?.virtual&&!dc?{preventScroll:true}:undefined);next.select();return true;}
     return false;
   }
   /* Değer yazıldıktan sonra yalnız ilgili model satırının en iyi/onay/Δ
@@ -922,7 +991,8 @@
     swap('td[data-pd-refs]',refsCellHtml(model,info));
     tr.classList.toggle('pdRowApproved',Boolean(stats.approved));
     updateApprovalProgress(host,req);
-    E.supplierScorecards(req).forEach(card=>{const head=host.querySelector(`[data-pd-supplier="${CSS.escape(card.key)}"] .pdMfrHeadBody`);if(head)head.innerHTML=supplierHeadHtml(card);});
+    // Başlık yalnız içeriği değiştiyse yazılır (yapışkan başlığın her girişte yeniden yerleşmesini önler).
+    E.supplierScorecards(req).forEach(card=>{const head=host.querySelector(`[data-pd-supplier="${CSS.escape(card.key)}"] .pdMfrHeadBody`);if(!head)return;const html=supplierHeadHtml(card);if(head.__pdHtml!==html){head.innerHTML=html;head.__pdHtml=html;}});
     host.dataset.pdOrderDirty='1';
     const undo=host.querySelector('[data-pd-undo]');if(undo)undo.disabled=!state.undo.some(group=>group.requestId===req.id);
   }
@@ -1060,7 +1130,8 @@
   }
   function flashCell(host,lineId){
     const td=host.querySelector(`td[data-pd-line="${CSS.escape(lineId)}"]`);if(!td||reducedMotion())return;
-    td.classList.remove('pdFlash');void td.offsetWidth;td.classList.add('pdFlash');
+    // Animasyonu yeniden başlatmak için bir sonraki karede eklenir (offsetWidth ile zorunlu yerleşim yok).
+    td.classList.remove('pdFlash');requestAnimationFrame(()=>{if(td.isConnected)td.classList.add('pdFlash');});
   }
   function commitInput(host,req,input,source='matrix'){
     const api=Q(),line=lineOf(req,input.dataset.pdInput);if(!api||!line)return false;
@@ -1234,8 +1305,10 @@
         if(event.isComposing)return;
         const line=lineOf(req,input.dataset.pdInput);
         if(event.key==='Enter'||event.key==='ArrowDown'||event.key==='ArrowUp'){
-          event.preventDefault();commitInput(host,req,input);
-          moveFocus(host,input,(event.key==='ArrowUp'||(event.key==='Enter'&&event.shiftKey))?-1:1,0);return;
+          event.preventDefault();
+          const view=matrixViews.get(host),geometry=view?.virtual?matrixGeometryNow(view):null;
+          commitInput(host,req,input);
+          moveFocus(host,input,(event.key==='ArrowUp'||(event.key==='Enter'&&event.shiftKey))?-1:1,0,geometry);return;
         }
         if(event.key==='Escape'){const v=E.price(line?.price);input.value=v!=null?kplain(v):clean(line?.price);input.blur();return;}
         if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&event.key.toLowerCase()==='z'){
