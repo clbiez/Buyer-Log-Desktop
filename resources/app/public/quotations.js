@@ -336,20 +336,46 @@
   const qSyncState={inflight:0,unsaved:new Map(),lastOkAt:0};
   function qSyncEmit(){try{window.dispatchEvent(new CustomEvent('bl:quotation-sync'));}catch(_){}}
   function qSyncStatus(){return {inflight:qSyncState.inflight,unsaved:qSyncState.unsaved.size,lastOkAt:qSyncState.lastOkAt,offline:typeof navigator!=='undefined'&&navigator.onLine===false};}
-  function qLineUnsaved(requestId,lineId){return qSyncState.unsaved.has(`${requestId}\u0000${lineId}`);}
-  function qUnsavedLines(){return [...qSyncState.unsaved.values()].map(item=>({requestId:item.requestId,lineId:item.lineId}));}
+  // Gönderilemeyen yapı kaydında (ör. tablodan eklenen üretici) sunucunun henüz tanımadığı satırlar da kaydedilmemiş görünür.
+  function qStructuralUnsavedLineIds(requestId){
+    if(!qSyncState.unsaved.has(`${requestId}\u0000*`))return [];
+    const req=qLoad().requests.find(item=>item.id===requestId);
+    return (req?.items||[]).filter(item=>!qServerKnowsLine(requestId,item.id)).map(item=>item.id);
+  }
+  function qLineUnsaved(requestId,lineId){return qSyncState.unsaved.has(`${requestId}\u0000${lineId}`)||qStructuralUnsavedLineIds(requestId).includes(lineId);}
+  function qUnsavedLines(){return [...qSyncState.unsaved.values()].flatMap(item=>item.structural?qStructuralUnsavedLineIds(item.requestId).map(lineId=>({requestId:item.requestId,lineId})):[{requestId:item.requestId,lineId:item.lineId}]);}
   const qTransientSaveError=err=>!err?.status||err.status>=500||(err.status===409&&['REVISION_CONFLICT','SHARED_WRITE_BUSY'].includes(err.code));
   function qRetryLineSoon(req,lineId,source,delay){
     const key=`${req.id}\u0000${lineId}`;
     setTimeout(()=>{if(qPendingLines.has(key)&&qSyncState.unsaved.has(key))qQueueLineOp(req,{lineId,patch:{}},source);},delay);
   }
-  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('online',()=>{qSyncState.unsaved.forEach(item=>{const req=qLoad().requests.find(r=>r.id===item.requestId);if(req)qRetryLineSoon(req,item.lineId,item.source,0);});qSyncEmit();});
+  /* KESİNTİDE VAZGEÇMEME (v2026-12-01, P0). Ağ hatası/5xx (sunucu çöküp yeniden başlarken) kalıcı
+     hata değildir: değişiklik ekranda "kaydedilmedi" olarak kalır ve en çok 30 sn aralıkla sunucu
+     dönene kadar yeniden denenir; kapanış koruması bekleyen işi görür. Eskiden 8 denemeden (~2,5 dk)
+     sonra sunucu hâline dönülüyor, ardışık çöküşlerde girilen fiyat siliniyordu. Gerçek çekişme
+     (409) ve kalıcı hatalar (403/404/422) eskisi gibi sınırlıdır. */
+  // Çevrimdışı bildirilse de zamanlayıcı kurulur: masaüstünde sunucu yereldir (ağ olmadan da dönebilir).
+  const qRetryDelay=(attempt,offline=false)=>offline?Q_RETRY_DELAYS[Q_RETRY_DELAYS.length-1]:Q_RETRY_DELAYS[Math.min(Math.max(0,attempt-1),Q_RETRY_DELAYS.length-1)];
+  // Uzun süren kesintide (~2,5 dk) değişiklik bırakılmaz ama kullanıcı bir kez açıkça uyarılır.
+  let qLongOutageNoticeAt=0;
+  function qLongOutageNotice(attempt){
+    if(attempt!==Q_RETRY_DELAYS.length||Date.now()-qLongOutageNoticeAt<60000||typeof showToast!=='function')return;
+    qLongOutageNoticeAt=Date.now();
+    showToast(qLang('Sunucuya uzun süredir ulaşılamıyor. Kaydedilmemiş fiyatlar ekranda kırmızı işaretli korunuyor ve otomatik yeniden deneniyor; uygulamayı kapatmayın.','The server has been unreachable for a while. Unsaved prices are kept on screen marked red and retried automatically; do not close the app.'));
+  }
+  const qRetryAllowed=(err,attempt)=>qTransientSaveError(err)&&(err?.status!==409||attempt<=Q_RETRY_DELAYS.length);
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('online',()=>{qSyncState.unsaved.forEach(item=>{const req=qLoad().requests.find(r=>r.id===item.requestId);if(!req)return;if(item.structural)qRetryStructuralSoon(req.id,0);else qRetryLineSoon(req,item.lineId,item.source,0);});qSyncEmit();});
+  // Sunucunun bildiği son hâlde bu satır yoksa (yeni eklenen üretici/model satırı) satır olayı
+  // gönderilmez: satır ve fiyatı tam kayıtla (PUT) gider. Aksi hâlde sunucu 404 verir ve istemci
+  // sunucu hâline dönerek eklenen üreticiyi ve fiyatlarını siler (saha, v8.0.29).
+  function qServerKnowsLine(requestId,lineId){const known=qServerState.get(requestId);return !known||(known.items||[]).some(item=>item.id===lineId);}
   function qQueueLineOp(req,op,source){
     const key=`${req.id}\u0000${op.lineId}`,pending=qPendingLines.get(key);
     qPendingLines.set(key,{requestId:req.id,lineId:op.lineId,patch:{...(pending?.patch||{}),...op.patch},source:source||pending?.source||'manual'});
     return qQueue(async()=>{
       const next=qPendingLines.get(key);if(!next)return;
       qPendingLines.delete(key);
+      if(!qServerKnowsLine(req.id,op.lineId)){qSyncState.unsaved.delete(key);qSendStructural(req);return;}
       const baseRev=qServerState.get(req.id)?.items?.find(item=>item.id===op.lineId)?.rev;
       qSyncState.inflight++;qSyncEmit();
       try{
@@ -365,15 +391,18 @@
         qSaveFailureSerial++;qSaveFailureError=err;
         const prior=qSyncState.unsaved.get(key),offline=typeof navigator!=='undefined'&&navigator.onLine===false;
         const attempt=(prior?.attempt||0)+(offline?0:1);
-        if(qTransientSaveError(err)&&attempt<=Q_RETRY_DELAYS.length){
+        if(qRetryAllowed(err,attempt)){
           // Değişiklik kuyruğa geri döner; bu arada girilen daha yeni değer kazanır.
           const newer=qPendingLines.get(key);
           qPendingLines.set(key,{...next,patch:{...next.patch,...(newer?.patch||{})},source:newer?.source||next.source});
           qSyncState.unsaved.set(key,{requestId:req.id,lineId:op.lineId,attempt,source:next.source});
           if(!prior&&typeof showToast==='function')showToast(qLang('Fiyat kaydedilemedi; ekranda kırmızı işaretli, otomatik yeniden deneniyor.','Price was not saved; it is marked red and will be retried automatically.'));
-          if(!offline)qRetryLineSoon(req,op.lineId,next.source,Q_RETRY_DELAYS[Math.max(0,attempt-1)]);
+          qLongOutageNotice(attempt);qRetryLineSoon(req,op.lineId,next.source,qRetryDelay(attempt,offline));
           return;
         }
+        // Sunucu satırı tanımıyorsa ve sunucu hâlinde de yoksa bu, gönderilememiş bir yapı değişikliğidir:
+        // sunucu hâline dönülmez (satır silinirdi), tam kayıtla yeniden gönderilir.
+        if(err?.status===404&&!qServerKnowsLine(req.id,op.lineId)&&(req.items||[]).some(item=>item.id===op.lineId)){qSyncState.unsaved.delete(key);qSendStructural(req);return;}
         qSyncState.unsaved.delete(key);
         if(typeof showToast==='function')showToast(err?.message||qLang('Fiyat kaydedilemedi.','Price could not be saved.'));
         // Kalıcı hata ya da tükenen yeniden deneme: ekran (açık masa dahil) kaydedilmemiş fiyatı göstermeye devam etmez.
@@ -458,26 +487,79 @@
     // değişikliği ezemez.
     list.forEach(req=>{
       const plan=qPlanSave(req);
-      plan.ops.forEach(op=>qQueueLineOp(req,op,qNextLineSource));
-      if(plan.structural)structural.push(req);
-    });
-    if(!structural.length)return true;
-    structural.forEach(req=>qStructuralSave(req.id,1));
-    qQueue(async()=>{
-      for(const req of structural){
-        // Her satır, bilinen son sunucu revizyonuyla gönderilir: başka bir
-        // kullanıcının bu arada girdiği fiyat bu kayıtla ezilmez.
-        const known=new Map((qServerState.get(req.id)?.items||[]).map(item=>[item.id,item.rev||0]));
-        const body={...req,items:(req.items||[]).map(item=>known.has(item.id)?{...item,rev:known.get(item.id)}:item)};
-        // Sayaç yanıttan hemen sonra düşer: 403 yolundaki hydrate yetkisiz yerel hâli korumaz.
-        let data=null,err=null;
-        try{data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}`,{method:'PUT',body:JSON.stringify(body)});}catch(error){err=error;}
-        qStructuralSave(req.id,-1);
-        if(!err){if(data.request)qReplaceRequest(data.request);continue;}
-        qSaveFailureSerial++;qSaveFailureError=err;if(typeof showToast==='function')showToast((err?.message||qLang('Quotation kaydedilemedi.','Quotation could not be saved.')));if(err?.status===403)await qHydrateShared(true);
-      }
+      let structural=plan.structural;
+      plan.ops.forEach(op=>{if(qServerKnowsLine(req.id,op.lineId))qQueueLineOp(req,op,qNextLineSource);else structural=true;});
+      if(structural)qSendStructural(req);
     });
     return true;
+  }
+  /* YAPISAL KAYIT (tam PUT): üretici/model/satır kümesi, not, kapasite. Gövde gönderim anında
+     req nesnesinden kurulur (o ana kadarki fiyatlar dahil). Sayaç (qStructuralSaves) kayıt
+     sunucuya ulaşana ya da kalıcı hatayla bitene kadar düşmez: bu sürede hydrate yerel hâli
+     ezmez ve kapanış koruması uyarır. Geçici hatada (ağ/5xx, sunucu yeniden başlıyor) talep
+     başına tek zamanlayıcıyla yeniden denenir; kalıcı hatada beklenen hâl sunucu hâline
+     sıfırlanır ki sonraki kayıt yapı farkını yeniden görsün. */
+  const qStructuralRetries=new Map();
+  function qSendStructural(req){
+    if(!req?.id)return;
+    qStructuralSave(req.id,1);
+    qQueue(async()=>{
+      // Her satır, bilinen son sunucu revizyonuyla gönderilir: başka bir
+      // kullanıcının bu arada girdiği fiyat bu kayıtla ezilmez.
+      // Satırın gönderilen revizyonu, yerel değerin dayandığı revizyondur (sunucunun son revizyonundan
+      // büyük olamaz). Yapı kaydı beklerken gelen hydrate sunucu hâlini ilerletir ama yerel satıra
+      // birleşmez; en son sunucu revizyonunu göndermek, başka kullanıcının bu arada girdiği fiyatı eski
+      // yerel fiyatla ezerdi. Sunucu, eski revizyonlu satırda kendi değerini korur (reconcileLines).
+      const known=new Map((qServerState.get(req.id)?.items||[]).map(item=>[item.id,item.rev||0]));
+      const body={...req,items:(req.items||[]).map(item=>known.has(item.id)?{...item,rev:Math.min(known.get(item.id),Math.max(0,Number(item.rev)||0))}:item)};
+      const key=`${req.id}\u0000*`;
+      let data=null,err=null;
+      try{data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}`,{method:'PUT',body:JSON.stringify(body)});}catch(error){err=error;}
+      if(!err){
+        // Bekleyen bir yeniden deneme varsa tuttuğu sayaç da bırakılır (bu gönderim en güncel hâli taşıdı).
+        const retry=qStructuralRetries.get(req.id);if(retry?.timer)clearTimeout(retry.timer);if(retry?.pending)qStructuralSave(req.id,-1);qStructuralRetries.delete(req.id);
+        qSyncState.unsaved.delete(key);qSyncState.lastOkAt=Date.now();
+        // Sayaç yanıt birleştirilmeden önce düşer: birleşme yalnız bekleyen başka yapı kaydı yoksa yapılır.
+        qStructuralSave(req.id,-1);
+        if(data.request)qReplaceRequest(data.request);
+        qSyncEmit();return;
+      }
+      qSaveFailureSerial++;qSaveFailureError=err;
+      const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+      const retry=qStructuralRetries.get(req.id)||{attempt:0,timer:null};
+      retry.attempt+=offline?0:1;
+      if(qRetryAllowed(err,retry.attempt)){
+        if(!qSyncState.unsaved.has(key)&&typeof showToast==='function')showToast(qLang('Değişiklik kaydedilemedi; ekranda korunuyor, sunucu dönünce otomatik kaydedilecek.','The change was not saved; it is kept on screen and will be saved automatically when the server is back.'));
+        qSyncState.unsaved.set(key,{requestId:req.id,lineId:'*',attempt:retry.attempt,structural:true});
+        // Bu talep için zaten bir yeniden deneme bekliyorsa o, gönderim anındaki en güncel hâli taşır.
+        // Talep başına tek bekleyen deneme sayacı tutar; o, gönderim anındaki en güncel hâli taşır.
+        qLongOutageNotice(retry.attempt);
+        if(retry.pending)qStructuralSave(req.id,-1);
+        else{retry.pending=true;retry.timer=setTimeout(()=>qRetryStructuralNow(req.id),qRetryDelay(retry.attempt,offline));}
+        qStructuralRetries.set(req.id,retry);qSyncEmit();
+        return;
+      }
+      if(retry.timer)clearTimeout(retry.timer);if(retry.pending)qStructuralSave(req.id,-1);qStructuralRetries.delete(req.id);qSyncState.unsaved.delete(key);
+      qStructuralSave(req.id,-1);
+      const server=qServerState.get(req.id);if(server)qExpectedState.set(req.id,server);
+      if(typeof showToast==='function')showToast((err?.message||qLang('Quotation kaydedilemedi.','Quotation could not be saved.')));
+      // Sunucunun kalıcı olarak reddettiği değişiklik kaydedilmiş gibi ekranda kalmaz (satır olaylarıyla aynı kural).
+      if(!qStructuralSaves.has(req.id)){const before=qOpenWorkspaceSignature();await qHydrateShared(true);qRefreshOpenWorkspace(before);}
+      qSyncEmit();
+    });
+  }
+  // Bekleyen yeniden deneme sayacı (qStructuralSave) zaten artıktır; gönderim sayacı devralır.
+  function qRetryStructuralNow(requestId){
+    const retry=qStructuralRetries.get(requestId);if(!retry||!retry.pending)return;
+    retry.timer=null;retry.pending=false;
+    const req=qLoad().requests.find(item=>item.id===requestId);
+    if(!req){qStructuralRetries.delete(requestId);qSyncState.unsaved.delete(`${requestId}\u0000*`);qStructuralSave(requestId,-1);qSyncEmit();return;}
+    qStructuralSave(requestId,-1);qSendStructural(req);
+  }
+  function qRetryStructuralSoon(requestId,delay){
+    const retry=qStructuralRetries.get(requestId);if(!retry||!retry.pending)return;
+    if(retry.timer)clearTimeout(retry.timer);
+    retry.timer=setTimeout(()=>qRetryStructuralNow(requestId),delay);
   }
 
   // Quotation içeriği ile durum değişikliği iki farklı API çağrısıdır. Kullanıcı
