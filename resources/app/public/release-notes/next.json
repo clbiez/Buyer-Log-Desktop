@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası: ekip yetkisi tüm bilgisayarlarda geçerli",
+    "en": "Pricing Desk: team access works on every computer"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Moderatörün belirlediği Fiyat Masası ekibi Shared Hub üzerinden herkese ulaşır; ekip üyeleri birbirlerinin quotation kayıtlarını görür ve Düzenleme seviyesindekiler fiyat girer.",
+    "en": "The Pricing Desk team set by the Moderator reaches everyone through the Shared Hub; team members see each other's quotations and Edit-level members can enter prices."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-desk-team-shared-hub",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat Masası ekibi tüm bilgisayarlarda geçerli",
+        "en": "Pricing Desk team applies on every computer"
+      },
+      "body": {
+        "tr": "Moderatörün Ekip Yetkisi penceresinde belirlediği Fiyat Masası ekibi yalnız Moderatörün bilgisayarında kalıyordu; ekip üyeleri birbirlerinin kayıtlarını göremiyordu. Ekip artık Shared Hub üzerinden herkese ulaşır: üyeler ekipteki kişilerin quotation kayıtlarını görür, Düzenleme seviyesindekiler fiyat girer. İki Moderatör aynı anda farklı kişileri değiştirse de iki değişiklik korunur; çıkarılan kişi eski bir kopyadan geri gelmez.",
+        "en": "The Pricing Desk team set in the Moderator's Team Access window stayed on the Moderator's computer, so team members could not see each other's records. The team now reaches everyone through the Shared Hub: members see the quotations of people in the team, and Edit-level members can enter prices. If two Moderators change different people at the same time, both changes are kept; a removed person does not come back from an old copy."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

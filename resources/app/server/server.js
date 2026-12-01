@@ -879,7 +879,8 @@ const quotationReplication = require('./lib/quotation-replication').createQuotat
   stateFile: path.join(LOCAL_DATA_ROOT, 'quotation-replication-state.json'),
   accept: request => quotationLiveProfiles().some(profile => quotationRequestVisibleTo(replicaScopeProfile(profile), request)),
   // Yerel kullanıcıların Koleksiyon izni, rolü ya da tüm sipariş yetkisi değişince uzak kopyalar yeniden okunur.
-  accessSignature: () => JSON.stringify(quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()),
+  // Fiyat Masası ekibi de imzaya girer: ekip ortak klasörden değişince ekip sahiplerinin talepleri de okunur.
+  accessSignature: () => JSON.stringify([quotationStore.loadTeam().members, quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()]),
   onTrace: markStartup,
   onApplied: () => { void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error)); },
 });

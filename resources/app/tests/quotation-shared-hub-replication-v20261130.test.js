@@ -12,11 +12,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { fork } = require('node:child_process');
-const { replicaFile, readEnvelope } = require('../server/lib/quotation-replication');
+const { replicaFile, readEnvelope, teamFile, readTeamEnvelope } = require('../server/lib/quotation-replication');
 
 const USERS = {
   owner: { id: 'owner', role: 'buyer' }, friend: { id: 'friend', role: 'buyer' }, viewer: { id: 'viewer', role: 'buyer' },
   outsider: { id: 'outsider', role: 'buyer' }, editor: { id: 'editor', role: 'buyer' }, moderator: { id: 'moderator', role: 'moderator' },
+  mod2: { id: 'mod2', role: 'moderator' }, member: { id: 'member', role: 'buyer' },
 };
 // friend: owner'ın Koleksiyonunda edit; viewer: view; outsider: izinsiz; editor: yalnız kayda özel düzenleyici.
 const GRANTS = { friend: { owner: 'edit' }, viewer: { owner: 'view' } };
@@ -209,6 +210,85 @@ test('arşiv alanları birleşme sırasından bağımsızdır (birleşmeli, değ
   assert.equal(JSON.parse(expected)[1], 'q2', 'en son birleştirme hedefi kazanır');
   const ab = mergeRequestCopies(a, b);
   assert.equal(view(mergeRequestCopies(ab, ab)), view(ab));
+});
+
+/* FİYAT MASASI EKİBİ ORTAK KLASÖRDE (v2026-12-01). Kök neden (RED):
+   quotation-team.json yalnız Moderatörün cihazındaydı; ekip üyelerinin cihazında
+   ekip boş görünüyor, ekip yetkisiyle görüntüleme/düzenleme çalışmıyordu. */
+test('Moderatörün ekibi ortak klasörle her cihaza ulaşır; ekip üyesi sahibin kaydını görür ve düzenler', async t => {
+  const { hub, modPc, ownerPc, memberPc } = await devices(t, { modPc: ['moderator'], ownerPc: ['owner'], memberPc: ['member'] });
+  const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:1')] } });
+  await ownerPc.publish();
+  await modPc.setTeam({ user: 'moderator', members: { owner: 'edit', member: 'edit' } });
+  // RED kanıtı: yayım/yoklama olmadan ekip üyesinin cihazında ekip boştur.
+  assert.deepEqual((await memberPc.team()).members, {});
+  await modPc.publish();
+  assert.deepEqual((await readTeamEnvelope(teamFile(hub))).stamps.member.level, 'edit');
+  await memberPc.poll({});
+  assert.deepEqual((await memberPc.team()).members, { member: 'edit', owner: 'edit' }, 'ekip üye cihazına ulaşır');
+  const seen = (await memberPc.visible({ user: 'member' })).find(item => item.id === request.id);
+  assert.ok(seen, 'ekip yetkisiyle sahibin kaydı üyenin cihazına iner (aynı yoklamada)');
+  await memberPc.patchLine({ user: 'member', id: request.id, lineId: seen.items[0].id, patch: { price: '7,70' } });
+  await sync(memberPc, ownerPc);
+  assert.equal((await ownerPc.visible({ user: 'owner' })).find(item => item.id === request.id).items[0].price, '7,70', 'ekip üyesinin fiyatı sahibe döner');
+  // Çıkarma: üye çıkarılınca cihazında ekip yetkisi kalkar (kayıt API'de görünmez).
+  await modPc.setTeam({ user: 'moderator', members: { owner: 'edit' } });
+  await modPc.publish();
+  await memberPc.poll({});
+  assert.deepEqual((await memberPc.team()).members, { owner: 'edit' });
+  assert.equal((await memberPc.visible({ user: 'member' })).some(item => item.id === request.id), false, 'çıkarılan üye artık görmez');
+});
+
+test('iki Moderatörün eşzamanlı ekip değişiklikleri kaybolmaz; çıkarılan üye eski kopyadan geri gelmez', async t => {
+  const { hub, modPc, mod2Pc } = await devices(t, { modPc: ['moderator'], mod2Pc: ['mod2'] });
+  await modPc.setTeam({ user: 'moderator', members: { owner: 'edit', viewer: 'view' } });
+  await sync(modPc, mod2Pc);
+  assert.deepEqual((await mod2Pc.team()).members, { owner: 'edit', viewer: 'view' });
+  // Çevrimdışı/eşzamanlı: biri viewer'ı çıkarır, diğeri member ekler ve owner'ı view yapar.
+  await modPc.setTeam({ user: 'moderator', members: { owner: 'edit' } });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await mod2Pc.setTeam({ user: 'mod2', members: { owner: 'view', viewer: 'view', member: 'edit' } });
+  await sync(modPc, mod2Pc, modPc);
+  const expected = { member: 'edit', owner: 'view' };
+  assert.deepEqual((await modPc.team()).members, expected, 'iki değişiklik de korunur; aynı kişide son değişiklik geçerli');
+  assert.deepEqual((await mod2Pc.team()).members, expected);
+  assert.deepEqual((await readTeamEnvelope(teamFile(hub))).stamps.viewer.level, '', 'çıkarma damgası korunur');
+  // Eski (damgasız) ekip dosyası olan üçüncü cihaz çıkarılan üyeyi geri getiremez.
+  await modPc.writeLegacyTeam({ members: { viewer: 'edit', owner: 'edit' } });
+  await sync(modPc, mod2Pc);
+  assert.deepEqual((await mod2Pc.team()).members, expected, 'damgasız eski kopya yeni değişiklikleri ezmez');
+  assert.deepEqual((await modPc.team()).members, expected);
+});
+
+test('ilk açılışta yalnız yerel ekip dosyası ortak klasöre taşınır; açık ekip penceresinin eski kaydı reddedilir', async t => {
+  const { hub, modPc, mod2Pc, memberPc } = await devices(t, { modPc: ['moderator'], mod2Pc: ['mod2'], memberPc: ['member'] });
+  await modPc.writeLegacyTeam({ members: { owner: 'edit', member: 'view' } });
+  assert.equal(await modPc.teamPending(), true);
+  await modPc.publish();
+  assert.equal(await modPc.teamPending(), false);
+  assert.ok(fs.existsSync(teamFile(hub)));
+  await memberPc.poll({});
+  assert.deepEqual((await memberPc.team()).members, { member: 'view', owner: 'edit' }, 'mevcut ekip kaybolmadan herkese ulaşır');
+  const staleRevision = (await modPc.team())._revision;
+  await mod2Pc.poll({});
+  await mod2Pc.setTeam({ user: 'mod2', members: { owner: 'edit', member: 'view', viewer: 'view' } });
+  await mod2Pc.publish();
+  await modPc.poll({});
+  await assert.rejects(modPc.setTeam({ user: 'moderator', members: { owner: 'edit' }, revision: staleRevision }), error => error.code === 'QUOTATION_TEAM_CONFLICT', 'uzak değişiklikten sonra eski pencere kaydı 409');
+  assert.deepEqual((await modPc.team()).members, { member: 'view', owner: 'edit', viewer: 'view' });
+});
+
+test('bozuk ekip paylaşım dosyasının üzerine yazılmaz; yerel ekip korunur', async t => {
+  const { hub, modPc } = await devices(t, { modPc: ['moderator'] });
+  const file = teamFile(hub);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{"version":1,"kind":"quotation-team","stamps":{},"sha256":"bozuk"}'); // i18n-ignore
+  await modPc.setTeam({ user: 'moderator', members: { owner: 'edit' } });
+  const results = await modPc.publish();
+  assert.equal(results.find(item => item.team).error, 'QUOTATION_TEAM_REPLICA_CHECKSUM');
+  assert.match(fs.readFileSync(file, 'utf8'), /"sha256":"bozuk"/); // i18n-ignore
+  assert.deepEqual((await modPc.team()).members, { owner: 'edit' });
+  assert.equal(await modPc.teamPending(), true, 'yayım beklemede kalır');
 });
 
 test('sunucu bağlantısı: yazım yayım planlar, okuma yoklar, uygulanan değişiklik istemcileri yeniler (kaynak sözleşmesi)', () => {

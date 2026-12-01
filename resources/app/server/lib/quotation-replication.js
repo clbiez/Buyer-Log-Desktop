@@ -48,6 +48,24 @@ function fileName(ownerId) { return `${safeId(ownerId).replace(/[.:]/g, '_')}.js
 function sha(value) { return crypto.createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value), 'utf8').digest('hex'); }
 function replicaDir(root) { return path.join(path.resolve(root), 'BUYER_LOG_SYNC', 'quotations', 'v1'); }
 function replicaFile(root, ownerId) { return path.join(replicaDir(root), fileName(ownerId)); }
+/* Fiyat Masası ekibi (Moderatör yönetir) tek ortak belgedir; sahip dosyalarından ayrı klasörde. */
+function teamFile(root) { return path.join(path.resolve(root), 'BUYER_LOG_SYNC', 'quotation-team', 'v1', 'team.json'); }
+function teamEnvelopeChecksum(envelope) { return sha({ version: REPLICATION_VERSION, kind: 'quotation-team', stamps: envelope.stamps || {} }); }
+function teamDigest(team) { return sha((team && team.stamps) || {}); }
+async function readTeamEnvelope(file) {
+  let raw;
+  try { raw = JSON.parse(await fsp.readFile(file, 'utf8')); }
+  catch (error) {
+    if (error && error.code === 'ENOENT') return null;
+    if (error instanceof SyntaxError) throw replicaError('QUOTATION_TEAM_REPLICA_INVALID', 'Fiyat Masası ekip paylaşım dosyası okunamadı. / The Pricing Desk team share file could not be read.');
+    throw error;
+  }
+  if (!raw || raw.version !== REPLICATION_VERSION || raw.kind !== 'quotation-team' || !raw.stamps || typeof raw.stamps !== 'object' || Array.isArray(raw.stamps)) {
+    throw replicaError('QUOTATION_TEAM_REPLICA_INVALID', 'Fiyat Masası ekip paylaşım dosyası geçersiz. / The Pricing Desk team share file is invalid.');
+  }
+  if (raw.sha256 !== teamEnvelopeChecksum(raw)) throw replicaError('QUOTATION_TEAM_REPLICA_CHECKSUM', 'Fiyat Masası ekip paylaşım dosyası doğrulanamadı. / The Pricing Desk team share file failed verification.');
+  return raw;
+}
 function contentOf(ownerId, copy) { return { version: REPLICATION_VERSION, ownerId: clean(ownerId), requests: copy.requests || [], deletedRequests: copy.deletedRequests || {} }; }
 function envelopeChecksum(envelope) { return sha(contentOf(envelope.ownerId, envelope)); }
 // Özet yalnız talepleri kapsar: yerel mezar taşı sahibe atfedilemez ve her sahibi
@@ -92,7 +110,7 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
   if (!store) throw new Error('quotation-replication: store gerekli.');
   let state = null;
   const remoteStamps = new Map();
-  let lastDirStamp = '', lastSignature = null, lastFullScanAt = 0, lastRefreshAllAt = now();
+  let lastDirStamp = '', lastSignature = null, lastFullScanAt = 0, lastRefreshAllAt = now(), remoteTeamStamp = '';
   function trace(event, detail) { try { if (typeof onTrace === 'function') onTrace(event, detail); } catch (_) {} }
 
   function loadState() {
@@ -101,7 +119,7 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
     if (stateFile) {
       try {
         const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-        if (raw && raw.version === STATE_VERSION && raw.owners && typeof raw.owners === 'object') { state.owners = raw.owners; state.root = clean(raw.root); }
+        if (raw && raw.version === STATE_VERSION && raw.owners && typeof raw.owners === 'object') { state.owners = raw.owners; state.root = clean(raw.root); state.team = clean(raw.team); }
       } catch (_) { /* yoksa ya da bozuksa: ilk açılışta yerel kopyalar bir kez yayımlanır (birleşim eşgüçlü) */ }
     }
     return state;
@@ -118,7 +136,58 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
   function bindRoot(sharedRoot) {
     const current = loadState();
     if (current.root === sharedRoot) return;
-    current.root = sharedRoot; current.owners = {};
+    current.root = sharedRoot; current.owners = {}; current.team = '';
+    remoteTeamStamp = '';
+  }
+  /* EKİP: yerel ekip uzak kopyanın alt kümesiyse eşitlenmiştir; değilse yayımlanır. */
+  function reconcileTeam(remote, local) {
+    if (teamDigest(store.mergeTeamCopies(remote, local)) === teamDigest(store.normalizeTeam(remote))) loadState().team = teamDigest(local);
+    else loadState().team = '';
+  }
+  function localTeam() {
+    try { return store.teamReplica(); }
+    catch (error) { trace('QUOTATION_TEAM_READ_DEFERRED', { error: error && (error.code || error.message) }); return null; }
+  }
+  function teamPending(team) { return Boolean(team && Object.keys(team.stamps || {}).length && teamDigest(team) !== clean(loadState().team)); }
+  async function publishTeamInternal(sharedRoot) {
+    const team = localTeam();
+    if (!teamPending(team)) return null;
+    const file = teamFile(sharedRoot);
+    const combined = await withFileLeaseAsync(file, async () => {
+      const remote = await readTeamEnvelope(file);
+      const merged = store.mergeTeamCopies(remote || {}, store.teamReplica());
+      if (!remote || teamDigest(merged) !== teamDigest(store.normalizeTeam(remote))) {
+        const envelope = { version: REPLICATION_VERSION, kind: 'quotation-team', stamps: merged.stamps, updatedAt: new Date(now()).toISOString() };
+        envelope.sha256 = teamEnvelopeChecksum(envelope);
+        await writeEnvelope(file, envelope);
+      }
+      return merged;
+    });
+    const applied = store.applyRemoteTeam(combined);
+    reconcileTeam(combined, applied.team);
+    try { const stat = await fsp.stat(file); remoteTeamStamp = `${stat.mtimeMs}:${stat.size}`; } catch (_) {}
+    trace('QUOTATION_TEAM_PUBLISHED', { members: Object.keys(combined.members).length });
+    return { team: true, published: true, merged: applied.changed };
+  }
+  async function pullTeamInternal(sharedRoot, force) {
+    const file = teamFile(sharedRoot);
+    let stat;
+    try { stat = await fsp.stat(file); }
+    catch (error) {
+      if (!error || error.code !== 'ENOENT') throw error;
+      // Ekip dosyası kaybolmuş: yerel ekip yeniden yayımlanır.
+      if (clean(loadState().team)) { loadState().team = ''; await saveState(); }
+      return null;
+    }
+    const stamp = `${stat.mtimeMs}:${stat.size}`;
+    if (!force && stamp === remoteTeamStamp) return null;
+    const remote = await readTeamEnvelope(file);
+    remoteTeamStamp = stamp;
+    if (!remote) return null;
+    const applied = store.applyRemoteTeam(remote);
+    reconcileTeam(remote, applied.team);
+    await saveState();
+    return applied.changed ? { team: true, changed: true } : null;
   }
   function clearSynced(ownerId) { delete loadState().owners[safeId(ownerId)]; }
   /* Yerel sahip kopyası uzak kopyanın alt kümesiyse (birleşim uzakta değişiklik
@@ -178,6 +247,8 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
       if (!sharedRoot) return [];
       bindRoot(sharedRoot);
       const results = [];
+      try { const team = await publishTeamInternal(sharedRoot); if (team) results.push(team); }
+      catch (error) { trace('QUOTATION_TEAM_PUBLISH_FAILED', { error: error && (error.code || error.message) }); results.push({ team: true, published: false, error: error && (error.code || error.message) }); }
       for (const ownerId of pendingOwners()) {
         try { results.push(await publishOwnerInternal(sharedRoot, ownerId)); }
         catch (error) { trace('QUOTATION_REPLICA_PUBLISH_FAILED', { ownerId, error: error && (error.code || error.message) }); results.push({ ownerId, published: false, error: error && (error.code || error.message) }); }
@@ -198,6 +269,12 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
       if (!sharedRoot) return { configured: false, changed: [] };
       bindRoot(sharedRoot);
       const dir = replicaDir(sharedRoot);
+      // Ekip önce eşitlenir: üyelik değişirse aşağıdaki erişim imzası da değişir ve
+      // ekip sahiplerinin talepleri aynı yoklamada yeniden okunur.
+      let teamChange = null;
+      try { teamChange = await pullTeamInternal(sharedRoot, force); }
+      catch (error) { trace('QUOTATION_TEAM_PULL_FAILED', { error: error && (error.code || error.message) }); }
+      if (teamChange && typeof onApplied === 'function') await onApplied({ results: [teamChange] });
       const signature = clean(accessSignature());
       if (signature !== lastSignature) { remoteStamps.clear(); lastSignature = signature; force = true; }
       const at = now();
@@ -265,7 +342,7 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
       return clean(JSON.parse(match[1]));
     } finally { await handle.close(); }
   }
-  return { publishPending, pendingOwners: () => pendingOwners(), poll, replicaFile, replicaDir };
+  return { publishPending, pendingOwners: () => pendingOwners(), teamPending: () => teamPending(localTeam()), poll, replicaFile, replicaDir, teamFile };
 }
 
-module.exports = { REPLICATION_VERSION, createQuotationReplication, replicaFile, replicaDir, fileName, envelopeChecksum, readEnvelope };
+module.exports = { REPLICATION_VERSION, createQuotationReplication, replicaFile, replicaDir, teamFile, fileName, envelopeChecksum, readEnvelope, teamEnvelopeChecksum, readTeamEnvelope };

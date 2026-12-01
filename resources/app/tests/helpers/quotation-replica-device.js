@@ -21,7 +21,7 @@ const replication = createQuotationReplication({
   store, getSharedSyncRoot: async () => hub,
   stateFile: path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'replication-state.json'),
   accept: request => liveUsers.some(id => visibleTo(replicaScopeProfile(users[id]), request)),
-  accessSignature: () => JSON.stringify([liveUsers, grants]),
+  accessSignature: () => JSON.stringify([store.loadTeam().members, liveUsers, grants]),
   onApplied: () => { applied++; },
 });
 store.onSaved(() => {});
@@ -41,6 +41,10 @@ const handlers = {
   setGrant: ({ grantee, owner, value }) => { grants[grantee] = { ...(grants[grantee] || {}), [owner]: value }; if (!value) delete grants[grantee][owner]; return grants; },
   setLive: ({ ids }) => { liveUsers = ids; return liveUsers; },
   applied: () => applied,
+  setTeam: ({ user, members, revision }) => store.setTeam(users[user], members, Object.keys(users), revision == null ? store.loadTeam()._revision : revision),
+  team: () => store.loadTeam(),
+  teamPending: () => replication.teamPending(),
+  writeLegacyTeam: ({ members }) => { require('node:fs').writeFileSync(require('node:path').join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'quotation-team.json'), JSON.stringify({ schemaVersion: 1, members, _revision: 3 })); return true; },
   // Yarış senaryosu: yayım hub'a yazdıktan sonra, sonucu yerele katmadan hemen önce yerel düzenleme.
   armEditDuringPublish: ({ user, id, patch }) => {
     const original = store.mergeReplica;

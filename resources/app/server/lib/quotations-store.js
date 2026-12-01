@@ -20,8 +20,9 @@ const VISIBILITY_DIR = path.join(SERVER_DATA_ROOT, 'quotation-visibility');
    üyeler fiyat da girer. Yetki kayıtlara yazılmaz; canEdit/teamCanView burada
    dinamik hesaplar: üyelikten çıkarma anında geri alır, yeni talepler kendiliğinden
    kapsanır, quotations.json'a toplu yazım olmaz. Kayıt yetkilerini yönetme
-   (canManageAccess) ve sahiplik değişmez. Dosya ortak veri kökündedir; süreç başına
-   kısa önbellek, başka kurulumun değişikliğini en geç TEAM_CACHE_MS içinde görür. */
+   (canManageAccess) ve sahiplik değişmez. Yerel kopya sunucu veri kökündedir ve
+   Shared Hub ile cihazlar arasında birleşir (aşağıda "ORTAK KLASÖR"); süreç başına
+   kısa önbellek, yerel değişikliği en geç TEAM_CACHE_MS içinde görür. */
 const TEAM_FILE = path.join(SERVER_DATA_ROOT, 'quotation-team.json');
 const TEAM_LEVELS = new Set(['view', 'edit']);
 const TEAM_CACHE_MS = 1000;
@@ -33,14 +34,52 @@ const MAX_TEAM_MEMBERS = 500;
 let teamCache = null, teamLastGood = null;
 const emptyTeam = () => normalizeTeam({});
 const teamLevelOf = (members, userId) => (Object.prototype.hasOwnProperty.call(members, userId) ? members[userId] : '');
+/* ORTAK KLASÖR (v2026-12-01): ekip Shared Hub üzerinden cihazlar arasında
+   paylaşılır (quotation-replication.js). Kanonik veri üye başına damgadır:
+     stamps[userId] = { level: 'view'|'edit'|'' (çıkarıldı), at, by }
+   Birleşim üye başına "en yeni damga kazanır"dır (değişmeli, eşgüçlü, birleşmeli):
+   iki Moderatör farklı cihazlarda, çevrimdışıyken bile farklı kişileri
+   değiştirirse ikisi de korunur; aynı kişide son değişiklik geçerlidir.
+   Çıkarma damgası (level '') eski bir kopyanın üyeyi geri getirmesini engeller.
+   members damgalardan türetilir. Damgasız eski dosyadaki üyeler at='' damgası alır. */
+const MAX_TEAM_STAMPS = 2000;
+const TEAM_LEVEL_RANK = { '': 0, view: 1, edit: 2 };
+function normalizeTeamStamp(value) {
+  const src = cleanObject(value), level = TEAM_LEVELS.has(src.level) ? src.level : '';
+  return { level, at: clean(src.at, 80), by: cleanId(src.by) };
+}
+function teamStampWins(a, b) {
+  if (!a) return false;
+  if (!b) return true;
+  if (a.at !== b.at) return a.at > b.at;
+  if (a.level !== b.level) return TEAM_LEVEL_RANK[a.level] > TEAM_LEVEL_RANK[b.level];
+  return a.by > b.by;
+}
+function teamFromStamps(stamps, meta = {}) {
+  const ordered = Object.entries(stamps).sort(([, a], [, b]) => (a.at === b.at ? 0 : a.at > b.at ? -1 : 1)).slice(0, MAX_TEAM_STAMPS).sort(([a], [b]) => a.localeCompare(b));
+  const kept = Object.fromEntries(ordered), members = {};
+  for (const [id, stamp] of ordered) if (stamp.level && Object.keys(members).length < MAX_TEAM_MEMBERS) members[id] = stamp.level;
+  return { schemaVersion: 2, members, stamps: kept, _revision: Math.max(0, Number(meta._revision) || 0), updatedAt: clean(meta.updatedAt, 80), updatedBy: cleanId(meta.updatedBy) };
+}
 function normalizeTeam(raw) {
-  const src = cleanObject(raw), members = {};
+  const src = cleanObject(raw), stamps = {};
+  for (const [id, value] of Object.entries(cleanObject(src.stamps))) {
+    const userId = cleanId(id), stamp = normalizeTeamStamp(value);
+    if (userId && teamStampWins(stamp, stamps[userId])) stamps[userId] = stamp;
+  }
   Object.entries(cleanObject(src.members)).slice(0, MAX_TEAM_MEMBERS).forEach(([id, level]) => {
     const userId = cleanId(id);
-    if (userId && TEAM_LEVELS.has(level)) members[userId] = level;
+    if (userId && TEAM_LEVELS.has(level) && !stamps[userId]) stamps[userId] = { level, at: '', by: '' };
   });
-  return { schemaVersion: 1, members, _revision: Math.max(0, Number(src._revision) || 0), updatedAt: clean(src.updatedAt, 80), updatedBy: cleanId(src.updatedBy) };
+  return teamFromStamps(stamps, src);
 }
+/* İki ekip kopyasının üye bazında birleşimi (revizyon/yazar bilgisi çağırandan). */
+function mergeTeamCopies(a, b) {
+  const left = normalizeTeam(a), right = normalizeTeam(b), stamps = { ...left.stamps };
+  for (const [id, stamp] of Object.entries(right.stamps)) if (teamStampWins(stamp, stamps[id])) stamps[id] = stamp;
+  return teamFromStamps(stamps);
+}
+const sameTeamStamps = (a, b) => JSON.stringify(normalizeTeam(a).stamps) === JSON.stringify(normalizeTeam(b).stamps);
 function readTeamPrimary() {
   if (!fs.existsSync(TEAM_FILE)) {
     // Asıl dosya yok ama yedek var: yazım/geri alma anı olabilir; eski yedeğe güvenme.
@@ -73,12 +112,35 @@ function setTeam(profile, members, validUserIds, expectedRevision) {
     if (expectedRevision == null || Number(expectedRevision) !== current._revision) {
       throw Object.assign(new Error('Fiyat Masası ekibi bu arada değişti; pencereyi yeniden açın. / The Pricing Desk team changed meanwhile; reopen the window.'), { code: 'QUOTATION_TEAM_CONFLICT', statusCode: 409, currentRevision: current._revision });
     }
-    const saved = { schemaVersion: 1, members: next, _revision: current._revision + 1, updatedAt: now(), updatedBy: cleanId(profile.id) };
+    // Yalnız değişen kişiler damgalanır: başka cihazdaki Moderatörün eşzamanlı değişikliği korunur.
+    const at = now(), by = cleanId(profile.id), stamps = { ...current.stamps };
+    for (const id of new Set([...Object.keys(current.members), ...Object.keys(next)])) {
+      const level = next[id] || '';
+      if ((current.members[id] || '') !== level) stamps[id] = { level, at, by };
+    }
+    const saved = teamFromStamps(stamps, { _revision: current._revision + 1, updatedAt: at, updatedBy: by });
     atomicWriteJson(TEAM_FILE, saved);
     teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache;
+    notifySaved(null);
     return saved;
   });
 }
+/* Shared Hub'dan gelen ekip kopyasını yerel ekiple birleştirir. Değişiklik varsa
+   yerel revizyon artar: açık ekip penceresinin eski kaydı 409 ile durur. */
+function applyRemoteTeam(remote) {
+  return withFileLeaseSync(TEAM_FILE, () => {
+    fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
+    const current = readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+    const merged = mergeTeamCopies(current, remote);
+    if (sameTeamStamps(merged, current)) return { changed: false, team: current };
+    const saved = teamFromStamps(merged.stamps, { _revision: current._revision + 1, updatedAt: now(), updatedBy: 'shared-hub' });
+    atomicWriteJson(TEAM_FILE, saved);
+    teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache;
+    return { changed: true, team: saved };
+  });
+}
+/* Yayım için güncel ekip: önbellek değil diskteki dosya (okunamazsa yayım yapılmaz). */
+function teamReplica() { return readTeamPrimary(); }
 const RETENTION_YEARS = 2;
 const MAX_IMPORT_REQUESTS = 10000;
 const MAX_ITEMS = 50000;
@@ -818,6 +880,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, mergeTeamCopies, applyRemoteTeam, teamReplica, normalizeTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
