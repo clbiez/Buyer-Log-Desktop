@@ -43090,11 +43090,29 @@ async function pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows)
   plans.forEach((p,i)=>{p.partIndex=i+1;p.partCount=plans.length;});
   return plans;
 }
+/* Excel + ekler e-posta sınırına sığmıyorsa Excel'in e-posta sürümü (görseller
+   e-posta çözünürlüğünde, veri/biçim/yerleşim aynı) kullanılır; böylece model
+   dosyaları daha az küçültülür, taslak gereksiz yere parçalara bölünmez ve tek
+   başına büyük Excel artık hata vermez. Sığıyorsa Excel orijinal kalır. Sonuç
+   penceresindeki ayrı Excel bağlantısı her zaman orijinal kitabı verir. */
+async function pricingFitWorkbookForEmail(workbook,fileEntries){
+  const size=window.BLExcelExportSize,excelBytes=workbook?.buffer?.byteLength||0;
+  if(!size||!excelBytes)return workbook;
+  const otherBytes=(fileEntries||[]).reduce((sum,entry)=>sum+(Number((entry?.file||entry)?.size)||0),0);
+  if(!size.needsEmailCompression(excelBytes,otherBytes))return workbook;
+  try{
+    const result=await size.compressForEmail(workbook.buffer);
+    if(!(result.compressedBytes<excelBytes))return workbook;
+    return {...workbook,buffer:result.bytes,emailCompression:{originalBytes:excelBytes,compressedBytes:result.compressedBytes}};
+  }catch(err){console.warn('Excel e-posta sıkıştırması:',err?.message||err);return workbook;}
+}
 async function pricingPrepareAttachmentPlans(workbook,fileEntries,rows){
-  try{return [await pricingPrepareAttachmentPlan(workbook,fileEntries,rows)];}
+  const emailWorkbook=await pricingFitWorkbookForEmail(workbook,fileEntries);
+  const mark=plans=>{if(emailWorkbook?.emailCompression)plans.forEach(plan=>{if(plan.excelBytes)plan.excelEmailCompression=emailWorkbook.emailCompression;});return plans;};
+  try{return mark([await pricingPrepareAttachmentPlan(emailWorkbook,fileEntries,rows)]);}
   catch(err){
     if(err?.code!=='PRICING_MULTIPART_REQUIRED' && !/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''))) throw err;
-    return await pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows);
+    return mark(await pricingPrepareMultipartAttachmentPlans(emailWorkbook,fileEntries,rows));
   }
 }
 
@@ -43645,7 +43663,7 @@ function kolShowPricingDraftResults(results,previewWarning='',resultTitle){
   const multiDownloadNote=unopenedCount>1
     ?`<div style="padding:9px 11px;margin-bottom:10px;border:0;background:var(--ui-warning-bg);border-radius:var(--ui-radius);color:var(--ui-text);font-size:var(--ui-font-xs);">${escapeHtml(appLang==='en'?`${unopenedCount} draft e-mails were downloaded automatically. If your browser blocked some of them, click the links below one by one.`:`${unopenedCount} taslak e-posta otomatik indirildi. Tarayıcınız bir kısmını engellediyse aşağıdaki bağlantılara tek tek tıklayın.`)}</div>`
     :'';
-  const rows=results.map((r,resultIndex)=>{ const resized=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.compressed&&!x.archive).length:0; const archived=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.archive).length:0; const attachNote=r.ok&&r.attachmentPlan?`${pricingFormatBytes(r.attachmentPlan.totalBytes)}${r.attachmentPlan.multiPart?` · ${(appLang==='en'?'part':'parça')} ${r.attachmentPlan.partIndex}/${r.attachmentPlan.partCount}`:''} · ${r.attachmentPlan.included.length} ${appLang==='en'?'attachment(s) included':'dosya eki dahil'}${resized?` · ${resized} ${appLang==='en'?'resized':'yeniden boyutlandırıldı'}`:''}${archived?` · ${archived} ${appLang==='en'?'losslessly compressed':'kayıpsız sıkıştırıldı'}`:''}`:''; const reopenLink=r.ok&&r.draftId?`<button type="button" class="tbtn" data-reopen-pricing-draft="${resultIndex}"><svg class="ic"><use href="#i-mail-send"/></svg>${escapeHtml(appLang==='en'?'Re-open Draft E-Mail':'Taslak E-Postayı Yeniden Aç')}</button>`:''; const emlLink=r.ok&&r.emlUrl?`<a class="tbtn" href="${escapeHtml(r.emlUrl)}" download="${escapeHtml(r.emlFilename||'Pricing_Draft.eml')}"><svg class="ic"><use href="#i-mail-send"/></svg> E-Posta Taslağı</a>`:''; const excelLink=r.ok&&r.excelUrl?`<a class="tbtn" href="${escapeHtml(r.excelUrl)}" download="${escapeHtml(r.excelFilename||'Quotation_Request.xlsx')}"><svg class="ic"><use href="#i-file-export"/></svg> Excel</a>`:''; return `<div style="display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:10px;align-items:center;padding:10px 0;border:0;">
+  const rows=results.map((r,resultIndex)=>{ const resized=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.compressed&&!x.archive).length:0; const archived=r.ok&&r.attachmentPlan?(r.attachmentPlan.included||[]).filter(x=>x.archive).length:0; const attachNote=r.ok&&r.attachmentPlan?`${pricingFormatBytes(r.attachmentPlan.totalBytes)}${r.attachmentPlan.multiPart?` · ${(appLang==='en'?'part':'parça')} ${r.attachmentPlan.partIndex}/${r.attachmentPlan.partCount}`:''} · ${r.attachmentPlan.included.length} ${appLang==='en'?'attachment(s) included':'dosya eki dahil'}${resized?` · ${resized} ${appLang==='en'?'resized':'yeniden boyutlandırıldı'}`:''}${archived?` · ${archived} ${appLang==='en'?'losslessly compressed':'kayıpsız sıkıştırıldı'}`:''}${r.attachmentPlan.excelEmailCompression?` · Excel ${pricingFormatBytes(r.attachmentPlan.excelEmailCompression.originalBytes)} → ${pricingFormatBytes(r.attachmentPlan.excelEmailCompression.compressedBytes)} ${appLang==='en'?'compressed for e-mail':'e-posta için sıkıştırıldı'}`:''}`:''; const reopenLink=r.ok&&r.draftId?`<button type="button" class="tbtn" data-reopen-pricing-draft="${resultIndex}"><svg class="ic"><use href="#i-mail-send"/></svg>${escapeHtml(appLang==='en'?'Re-open Draft E-Mail':'Taslak E-Postayı Yeniden Aç')}</button>`:''; const emlLink=r.ok&&r.emlUrl?`<a class="tbtn" href="${escapeHtml(r.emlUrl)}" download="${escapeHtml(r.emlFilename||'Pricing_Draft.eml')}"><svg class="ic"><use href="#i-mail-send"/></svg> E-Posta Taslağı</a>`:''; const excelLink=r.ok&&r.excelUrl?`<a class="tbtn" href="${escapeHtml(r.excelUrl)}" download="${escapeHtml(r.excelFilename||'Quotation_Request.xlsx')}"><svg class="ic"><use href="#i-file-export"/></svg> Excel</a>`:''; return `<div style="display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:10px;align-items:center;padding:10px 0;border:0;">
     <div><div style="font-weight:700;color:var(--ui-text);">${escapeHtml(r.manufacturer)}</div><div style="font-size:var(--ui-font-xs);color:${r.ok?'var(--ui-success, #177a4c)':'var(--ui-danger, #c0392b)'};margin-top:2px;">${escapeHtml(r.ok?(r.opened?'Taslak e-posta açıldı; geçici dosya otomatik silinecek.':'Taslak sunucuda saklanmadı; geçici bağlantı aşağıdadır.'):(r.error||'Oluşturulamadı.'))}</div>${attachNote?`<div style="font-size:var(--ui-font-2xs);color:var(--ui-text-muted);margin-top:3px;">${escapeHtml(attachNote)}</div>`:''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">${reopenLink}${emlLink}${excelLink}</div>
   </div>`; }).join('');

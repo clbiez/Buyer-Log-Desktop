@@ -7,8 +7,8 @@
     "en": "Excel: compressed size option for e-mail"
   },
   "summary": {
-    "tr": "Büyük Excel dışa aktarımlarında orijinal boyut ile e-postaya sığacak sıkıştırılmış sürüm arasında seçim yapabilirsiniz.",
-    "en": "For large Excel exports you can choose between the original size and a compressed version that fits in an e-mail."
+    "tr": "Büyük Excel dışa aktarımlarında orijinal ile e-postaya sığan sıkıştırılmış sürüm arasında seçim yapabilirsiniz; e-posta taslakları büyük Excel ekini otomatik sığdırır.",
+    "en": "For large Excel exports you can choose between the original and a compressed version that fits in an e-mail; e-mail drafts fit large Excel attachments automatically."
   },
   "changes": [
     {
@@ -25,6 +25,25 @@
       "body": {
         "tr": "Dışa aktarılan Excel 5 MB veya üzerindeyse indirmeden önce Orijinal boyut ile E-posta için sıkıştır arasında seçim yaparsınız. E-posta sürümünde veri, biçim ve görsel yerleşimi aynı kalır; yalnız gömülü model görselleri e-posta çözünürlüğüne indirilir. Böylece görselli dosyalar 10 MB e-posta sınırına genellikle sığar; sığmazsa uyarı gösterilir.",
         "en": "When an exported Excel file is 5 MB or larger, you choose between Original size and Compress for e-mail before downloading. The e-mail version keeps data, formatting and image placement; only embedded model images are reduced to e-mail resolution, so files with images usually fit the 10 MB e-mail limit. A warning is shown if it still does not fit."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "email-draft-excel-fit",
+      "type": "improvement",
+      "module": {
+        "tr": "E-posta taslakları",
+        "en": "E-mail drafts"
+      },
+      "title": {
+        "tr": "Büyük Excel eki e-posta taslağına otomatik sığdırılır",
+        "en": "Large Excel attachments are fitted into e-mail drafts automatically"
+      },
+      "body": {
+        "tr": "Fiyatlama ve genel e-posta taslaklarında Excel ve diğer ekler 9,5 MB sınırını aşarsa Excel ekinin e-posta sürümü kullanılır. Excel tek başına bu sınırı aştığında artık hata verilmez; ekler sığıyorsa Excel orijinal kalır. Sonuç penceresi sıkıştırmayı gösterir ve Excel bağlantısı orijinal dosyayı indirir.",
+        "en": "In pricing and general e-mail drafts, the e-mail version of the Excel attachment is used when Excel plus the other attachments exceeds the 9.5 MB limit. An Excel file over the limit on its own no longer causes an error; if the attachments fit, the Excel stays original. The result window shows the compression and its Excel link downloads the original file."
       },
       "visual": {
         "kind": "none"

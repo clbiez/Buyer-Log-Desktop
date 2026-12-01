@@ -134,3 +134,33 @@ test('Excel indirme yolları ortak boyut seçimine bağlıdır', () => {
   assert.doesNotMatch(app, /url=URL\.createObjectURL\(blob\),a=document\.createElement\('a'\);\n\s*a\.href=url;a\.download=name;/);
   assert.match(app, /BLExcelExportSize\.deliver\(blob,filename\)/);
 });
+
+test('e-posta taslağı kuralı: Excel yalnız ekler sınırı aşınca sıkıştırılır', () => {
+  const MB = 1024 * 1024;
+  assert.equal(typeof size.compressForEmail, 'function');
+  assert.equal(size.needsEmailCompression(0, 20 * MB), false, 'Excel eki yoksa sıkıştırılacak Excel yok');
+  assert.equal(size.needsEmailCompression(3 * MB, 4 * MB), false, 'toplam sığıyorsa Excel orijinal kalır');
+  assert.equal(size.needsEmailCompression(3 * MB, 7 * MB), true, 'model dosyalarıyla birlikte sınır aşılıyor');
+  assert.equal(size.needsEmailCompression(12 * MB, 0), true, 'Excel tek başına sınırı aşıyor');
+  assert.equal(size.needsEmailCompression(size.EMAIL_LIMIT_BYTES, 0), true, 'sınıra eşit dosya da sığmaz');
+});
+
+test('fiyatlama ve genel e-posta taslakları Excel ekini e-posta sürümüne sığdırır', () => {
+  const app = read('public/app-main.js');
+  // Taslak planlayıcısı ile Excel sıkıştırma kuralı aynı 9,5 MB sınırını kullanır.
+  assert.match(app, /const PRICING_ATTACHMENT_LIMIT_BYTES = Math\.floor\(9\.5 \* 1024 \* 1024\)/);
+  assert.equal(size.EMAIL_LIMIT_BYTES, Math.floor(9.5 * 1024 * 1024));
+  const start = app.indexOf('async function pricingPrepareAttachmentPlans(');
+  const body = app.slice(start, app.indexOf('\n}\n', start));
+  assert.match(body, /const emailWorkbook=await pricingFitWorkbookForEmail\(workbook,fileEntries\);/);
+  assert.match(body, /pricingPrepareAttachmentPlan\(emailWorkbook,fileEntries,rows\)/);
+  assert.match(body, /pricingPrepareMultipartAttachmentPlans\(emailWorkbook,fileEntries,rows\)/);
+  const fit = app.slice(app.indexOf('async function pricingFitWorkbookForEmail('));
+  assert.match(fit.slice(0, 1600), /const size=window\.BLExcelExportSize,/);
+  assert.match(fit.slice(0, 1600), /size\.needsEmailCompression\(excelBytes,otherBytes\)/);
+  assert.match(fit.slice(0, 1600), /size\.compressForEmail\(workbook\.buffer\)/);
+  // Sonuç penceresi sıkıştırmayı TR/EN bildirir; ayrı Excel bağlantısı orijinal kitabı verir.
+  assert.match(app, /excelEmailCompression\?`[^`]*e-posta için sıkıştırıldı/);
+  assert.match(app, /data\.excelDownloadUrl=URL\.createObjectURL\(new Blob\(\[workbook\.buffer\]/);
+  assert.match(read('public/user-management.js'), /BLExcelExportSize/);
+});

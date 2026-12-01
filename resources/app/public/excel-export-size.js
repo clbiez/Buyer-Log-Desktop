@@ -32,6 +32,12 @@
 
   function isWorkbookName(name) { return /\.xlsx$/i.test(String(name || '')); }
   function shouldOfferChoice(name, byteLength) { return isWorkbookName(name) && Number(byteLength) >= PROMPT_MIN_BYTES; }
+  // E-posta taslağı: Excel ancak Excel + diğer ekler sınıra sığmıyorsa sıkıştırılır;
+  // sığıyorsa orijinal kalite korunur.
+  function needsEmailCompression(excelBytes, otherBytes) {
+    const excel = Number(excelBytes) || 0;
+    return excel > 0 && excel + (Number(otherBytes) || 0) >= EMAIL_LIMIT_BYTES;
+  }
   function formatBytes(n, language) {
     const value = Math.max(0, Number(n) || 0) / MB;
     const text = value.toFixed(1);
@@ -209,6 +215,12 @@
 
   /* Tek teslim noktası. Küçük dosyada ilk await'ten önce indirir (senkron indirme
      bekleyen SheetJS writeFile çağıranları için davranış aynı kalır). */
+  /* Tarayıcıda e-posta sürümü: indirme seçimi ve e-posta taslağı aynı yolu kullanır. */
+  async function compressForEmail(data) {
+    const raw = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : toUint8(data);
+    return compressWorkbook(raw, { JSZip: await ensureZip(), recodeImage: browserRecodeImage });
+  }
+
   async function deliver(data, name) {
     const fileName = String(name || 'Buyer_Log.xlsx');
     const byteLength = data instanceof Blob ? data.size : toUint8(data).byteLength;
@@ -222,8 +234,7 @@
     toast(L('Excel e-posta için sıkıştırılıyor…', 'Compressing Excel for e-mail…'));
     let result;
     try {
-      const raw = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : toUint8(data);
-      result = await compressWorkbook(raw, { JSZip: await ensureZip(), recodeImage: browserRecodeImage });
+      result = await compressForEmail(data);
     } catch (err) {
       toast(L(`E-posta sürümü hazırlanamadı (${err && err.message || err}). Orijinal dosya indirildi.`, `The e-mail version could not be prepared (${err && err.message || err}). The original file was downloaded.`), 'warning');
       download(data, fileName);
@@ -260,8 +271,10 @@
     EMAIL_IMAGE_MAX_EDGE,
     isWorkbookName,
     shouldOfferChoice,
+    needsEmailCompression,
     formatBytes,
     compressWorkbook,
+    compressForEmail,
     deliver,
     installSheetJsHook,
   });
