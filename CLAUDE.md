@@ -41,10 +41,12 @@ test/log → güncel source → hedefli indeks/graph → güncel doküman → es
 kodu/testi çalıştırılmış, kanıtlanmamış kök nedeni kesin gösterme.
 
 **Minimum bağlamla keşif.** Önce görevde adı verilen dosya/sembol/çağrı zincirini
-doğrula; aday yoksa dar `rg`/`grep` ile başla. `codebase-memory-mcp` mevcut ve
-güncelse sıra: `search_graph` → gerekirse `trace_path` → `get_code_snippet` +
-gerçek source → gerekirse `detect_changes`; graph çıktısı source'un yerine geçmez.
-`get_architecture`, tam repo grep veya full map varsayılan değildir; yalnız
+doğrula; sembol/çağrı/endpoint/test sorusunda önce yerel kod indeksi
+`node tools/codebase-index/cb.js`: `find` → `show` / `callers` / `api` / `file`;
+değişiklikten sonra `changes` (değişen semboller + ilgili test komutu). İndeks her
+çağrıda kendini artımlı tazeler; çıktısı source'un yerine geçmez, şüphede dosyayı
+oku. Serbest metin aramasında dar `rg`/`grep`. Tam repo grep veya full map
+varsayılan değildir; yalnız
 hedefli kanıt yetersizse ya da kapsam gerçekten repo çapındaysa. Yeterli kanıt
 toplanınca keşfi durdur.
 
@@ -66,7 +68,7 @@ güncelleme ver. `devam` mesajını otomatik yeni görev sayma.
 3. Test altyapısı varsa yeni davranışı önce başarısız testle (RED) sabitle, sonra
    geçir (GREEN). Altyapı yoksa belirt ve uygulanabilir doğrulamayı seç.
 4. **Geliştirme sırasında yalnız filtrelenmiş testler:** `npm test -- <modül>`
-   (filtreler OR mantığında). **Tam `npm test` merge öncesinde bir kez** koşar;
+   (filtreler OR mantığında; adayları `cb.js changes` sıralar). **Tam `npm test` merge öncesinde bir kez** koşar;
    TEST yayınındaki zorunlu tam regresyon son kapıdır. Tam koşudan sonra kod
    değişirse ilgili filtreli testleri yeniden koş; tam paketi tekrarlama.
    Maliyet gerekçesiyle geçersiz eski sonucu başarılı sayma; flake için yalnız
@@ -253,7 +255,6 @@ Yalnız ilgili görevde ve **repo içinde mevcutsa** aç:
 - `docs/ai/SHARED_FOLDER_WRITERS.md` — ortak klasör / çok kullanıcılı yazma
 - `docs/ai/SYNC_PROFESYONEL_PAKETLER.md`, `docs/ai/SYNC_SIMULATION.md` — senkron
 - `docs/ai/LICENSE_ATLAS_INTEGRATION.md` — lisans atlası
+- `tools/codebase-index/README.md` — yerel kod indeksi komutları ve sınırları
 
 Eski handoff, snapshot veya repo dışı belgelere zorunlu bağımlılık kurma.
-Codebase indeksini yalnız araç varsa yenile; `npm run generate-codebase-map`
-komutunun mevcut olduğunu doğrulamadan varsayma.
