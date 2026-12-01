@@ -27,3 +27,36 @@ test('DS-08: JSON-compatible toJSON values retain the pre-worker encoding contra
  const {service}=fixture(t),state={revision:10,records:{custom:{toJSON(){return {value:'compatible'};}}}};
  const lease=await service.encodeLocalDbSnapshot(state);try{assert.deepEqual(Buffer.from(lease.value.buffer),jsonToBuffer(state));assert.equal(lease.metrics.fallbackReason,'COMPUTE_INPUT_ENCODING');}finally{lease.release();}
 });
+/* 8.0.30 saha (2 GB BuyerLogLocal.db): işçi tahmini (96 MiB + 8×girdi) bütçeyi aştığı için iş her yazımda
+   reddediliyordu, ama ondan ÖNCE durum v8.serialize ile ikinci bir ~2 GB tampona kopyalanıyordu. Önceki dosya
+   boyutu kopyanın reddedileceğini kesin gösteriyorsa (v8 ≥ JSON'un yarısı varsayımı) kopya yapılmaz. */
+test('a checkpoint whose previous file is far over the pool budget skips the transfer copy and keeps exact bytes',async t=>{
+ const {root}=fixture(t),calls=[];
+ const pool={run:async(...args)=>{calls.push(args);throw Object.assign(Error('x'),{code:'COMPUTE_JOB_TOO_LARGE'});},stats:()=>({memoryBudgetBytes:160*1024*1024}),setGeneration(){},close:async()=>{}};
+ const service=createComputeService({root,pool});t.after(()=>service.close());
+ // Fonksiyon v8.serialize'ı düşürür: kopya denenseydi neden COMPUTE_INPUT_ENCODING olurdu.
+ const state={revision:11,records:{a:{text:'x'.repeat(300000),fn(){}}}};
+ const lease=await service.encodeLocalDbSnapshot(state,{previousBytes:400*1024*1024});
+ try{assert.deepEqual(Buffer.from(lease.value.buffer),jsonToBuffer(state));assert.equal(lease.metrics.fallbackReason,'COMPUTE_JOB_TOO_LARGE');assert.equal(calls.length,0);}finally{lease.release();}
+ // Bütçeye sığabilecek önceki boyut eski yolu korur.
+ const small=await service.encodeLocalDbSnapshot({revision:12,records:{a:{text:'x'.repeat(300000)}}},{previousBytes:1024*1024});
+ try{assert.equal(calls.length,1);assert.equal(small.metrics.fallbackReason,'COMPUTE_JOB_TOO_LARGE');}finally{small.release();}
+});
+test('the local DB passes the previous snapshot size to the encoder',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'bl-snapshot-hint-'));t.after(()=>fsp.rm(root,{recursive:true,force:true}));
+ const file=path.join(root,'BuyerLogLocal.db'),hints=[];
+ const {createLocalDb}=require('../server/lib/local-db');
+ const db=createLocalDb(file,{walMaxBytes:1,encodeSnapshot:async(state,options={})=>{hints.push(options.previousBytes);return {value:{buffer:jsonToBuffer(state),revision:state.revision},release(){}};}});
+ for(let i=0;i<4;i++)await db.queuePatch({id:'r'+i,patch:{v:i},origin:'test'});
+ assert.ok(hints.length>=1,'snapshot written');
+ assert.ok(hints.some(value=>Number.isSafeInteger(value)&&value>0),JSON.stringify(hints));
+});
+test('local DB section counts are numeric only and count every section without building key arrays',()=>{
+ const {localDbSectionCounts}=require('../server/lib/local-db');
+ const counts=localDbSectionCounts({records:{a:{secret:'x'},b:{}},events:{e1:{},e2:{},e3:{}},appliedEvents:{e1:{}},journal:[{},{}],conflicts:[{}],syncLedger:{eventIds:{x:1},acknowledgedEventIds:{}},tombstones:{t:1},appliedPackages:{p:1},assets:{},causalKnowledge:{d:3}});
+ assert.deepEqual(counts,{records:2,tombstones:1,events:3,appliedEvents:1,appliedPackages:1,journal:2,conflicts:1,ledgerEventIds:1,ackEventIds:0,assets:0,causalKnowledge:1});
+ assert.ok(Object.values(counts).every(Number.isInteger));
+ assert.deepEqual(localDbSectionCounts(null).records,0);
+ const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');
+ assert.match(server,/\[LOCAL_DB\] sections fileMiB=/);
+});

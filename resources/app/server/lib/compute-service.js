@@ -267,13 +267,19 @@ function createComputeService({pool,root,diskBudgetBytes=2*1024*MiB}={}){
       {ownerKey:'output:'+String(ownerId),generation:'1',priority:'interactive',...options,estimatedBytes,inputBytes,transferList:[encoded]});
     return {...lease,metrics:{...lease.metrics,paramsSerializeMs,paramsBytes:inputBytes-1024}};
   }
-  async function encodeLocalDbSnapshot(state){
+  async function encodeLocalDbSnapshot(state,{previousBytes=null}={}){
     const started=performance.now();
     const local=fallbackReason=>({value:{buffer:require('./large-json').jsonToBuffer(state),revision:state.revision},
       metrics:{threadId:0,paramsSerializeMs:performance.now()-started,...(fallbackReason?{fallbackReason}:{})},release(){}});
     // The shared pool is an optimization, not a new prerequisite for durable
     // writes. Retain large-json capacity and JSON-compatible toJSON behavior.
     if(closed)return local('COMPUTE_POOL_CLOSED');
+    /* 8.0.30 saha (2 GB yerel DB): aşağıdaki tahmin (96 MiB + 8×girdi) bütçeyi aştığında havuz işi her
+       yazımda reddediyordu; ama önce durum v8.serialize ile ikinci bir tam tampona kopyalanıyordu (RSS +2 GB,
+       saniyelerce CPU). Önceki dosyanın JSON boyutu, v8 kopyasının en az yarısı kadar olacağı varsayımıyla
+       (ölçüm ≈0,94) reddi kesin gösteriyorsa kopya yapılmaz; baytlar aynı jsonToBuffer ile üretilir. */
+    const budget=Number(typeof pool.stats==='function'?pool.stats()?.memoryBudgetBytes:0)||0;
+    if(budget&&Number.isSafeInteger(previousBytes)&&previousBytes>0&&96*MiB+Math.floor(previousBytes/2)*8>budget)return local('COMPUTE_JOB_TOO_LARGE');
     let snapshotBytes;
     try{snapshotBytes=serializeForTransfer(state);}catch{return local('COMPUTE_INPUT_ENCODING');}
     const inputBytes=snapshotBytes.byteLength+1024;

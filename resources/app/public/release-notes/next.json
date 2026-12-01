@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "local-db-snapshot-copy",
+      "type": "fix",
+      "module": {
+        "tr": "Yerel veritabanı",
+        "en": "Local database"
+      },
+      "title": {
+        "tr": "Büyük yerel veritabanı kaydı bellekte ikinci kopya oluşturmaz",
+        "en": "Large local database saves no longer create a second copy in memory"
+      },
+      "body": {
+        "tr": "Yerel veritabanı çok büyüdüğünde her kayıtta tüm veri gereksiz yere ikinci kez belleğe kopyalanıyordu. Bu kopya artık yapılmaz; kaydedilen dosya aynıdır, kayıt sırasında bellek ve işlemci kullanımı azalır. Açılışta yerel veritabanının bölüm boyutları teşhis için kayıt dosyasına yazılır.",
+        "en": "When the local database grew very large, every save copied all of its data into memory a second time for no benefit. This copy is no longer made; the saved file is identical and saves use less memory and CPU. At startup the local database section sizes are written to the log for diagnosis."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

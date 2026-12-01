@@ -259,6 +259,11 @@ const localDbReadyPromise = (async () => {
     markStartup('LOCAL_DB_ACTIVE_CONNECTION', { path: activeLocalDbPath });
     markStartup('LOCAL_DB_READY');
     markStartup('LOCAL_STATE_READY');
+    // Saha tanısı (8.0.30): yerel DB boyutu ve bölüm sayıları; yalnız sayılar loglanır.
+    void Promise.all([localDb.read(),fs.promises.stat(activeLocalDbPath).then(stat=>stat.size,()=>0)]).then(([state,bytes])=>{
+      const counts=require('./lib/local-db').localDbSectionCounts(state);
+      console.log(`[LOCAL_DB] sections fileMiB=${Math.round(bytes/1048576)} ${Object.entries(counts).map(([key,value])=>`${key}=${value}`).join(' ')}`);
+    }).catch(error=>logRuntimeFailure('localDbSections',error));
     // Bakım işleri açılış kritik yolunun DIŞINDA kalır: yalnız bir kez çalışan
     // asset boşaltımı ve yetim temp süpürmesi UI'ı bekletmez, hata verirse de
     // yalnız kendi sınırında kalır.
