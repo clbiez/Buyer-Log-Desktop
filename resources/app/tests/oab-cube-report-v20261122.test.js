@@ -351,9 +351,11 @@ test('widget OAB/INTAKE başlık yapısıyla Ticari sayfasına eklenir; PASS OAB
   assert.equal(layout.REGISTRY.oabCube.tr, 'OAB (Küp)');
   assert.equal(layout.REGISTRY.oabCube.en, 'OAB (Cube)');
   assert.equal(layout.REGISTRY.oabCube.group, 'commercial');
-  const commercial = layout.defaults().pages.find(page => page.name && page.name.en === 'Commercial');
-  assert.equal(commercial.items.some(item => item.key === 'oabCube'), true);
-  assert.equal(commercial.items.some(item => item.key === 'oab'), true);
+  // 8.0.30 varsayılanı adsız üç sayfadır; OAB (Küp) PASS OAB ile aynı (2.) sayfada, hemen altında durur.
+  const located = layout.locate(layout.defaults(), 'oabCube'), oab = layout.locate(layout.defaults(), 'oab');
+  assert.ok(located && oab);
+  assert.equal(located.page, oab.page);
+  assert.ok(located.item.y >= oab.item.y + oab.item.h);
 });
 
 test('istemci: pivot toplamları OABPivotEngine ile, görünür olunca yüklenir, PASS uç noktası çağırmaz', () => {
