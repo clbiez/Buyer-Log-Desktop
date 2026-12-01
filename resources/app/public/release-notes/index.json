@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.31",
+      "publishedAt": "2026-12-01",
+      "title": {
+        "tr": "Daha az bellek ve kararlı sunucu; Genel Bakış yeni düzen; Fiyat Masası hızlı giriş",
+        "en": "Less memory and a stable server; new Overview layout; instant Pricing Desk entry"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 5,
+        "fixes": 3
+      },
+      "file": "release-notes/8.0.31/release.json"
+    },
+    {
       "version": "8.0.29",
       "publishedAt": "2026-11-30",
       "title": {
