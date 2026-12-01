@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: takılmadan fiyat girişi ve daha hızlı talep geçişi",
-    "en": "Pricing Desk: stutter-free price entry and faster request switching"
+    "tr": "Fiyat Masası: anında fiyat girişi, hızlı talep geçişi ve kapanışta fiyat koruması",
+    "en": "Pricing Desk: instant price entry, fast request switching and price protection on close"
   },
   "summary": {
-    "tr": "Matriste fiyat yazıp Enter ile ilerlerken oluşan takılmalar giderildi; talep açma ve talepler arası geçiş belirgin şekilde hızlandı.",
-    "en": "The stutter when typing prices and moving on with Enter in the matrix is gone; opening a request and switching between requests is noticeably faster."
+    "tr": "Matriste fiyat yazıp Enter ile ilerlerken takılma kalmadı; talep açma ve talepler arası geçiş birkaç kat hızlandı. Kaydedilmemiş fiyat varken uygulama kapatılırsa uyarı verilir.",
+    "en": "No more stutter when typing prices and moving on with Enter; opening and switching requests is several times faster. Closing the app while a price is still unsaved now shows a warning."
   },
   "changes": [
     {
@@ -19,12 +19,31 @@
         "en": "Pricing Desk"
       },
       "title": {
-        "tr": "Takılmadan fiyat girişi ve daha hızlı talep geçişi",
-        "en": "Stutter-free price entry and faster request switching"
+        "tr": "Takılmadan fiyat girişi ve hızlı talep geçişi",
+        "en": "Stutter-free price entry and fast request switching"
       },
       "body": {
-        "tr": "Fiyat girişinden sonra tüm fiyat taleplerinin yerel önbelleğe her seferinde yeniden yazılması kaldırıldı: yazımlar birleştirilir ve tarayıcı boştayken yapılır. Kayıt sunucuya eskisi gibi hemen gider. 30’dan fazla modelli taleplerde yalnız görünen satırlar çizilir; talep açma ve geçiş süresi yaklaşık yarıya iner.",
-        "en": "The local cache of all quotation requests is no longer rewritten after every price entry: writes are combined and run while the browser is idle. Saving to the server still happens immediately. Requests with more than 30 models draw only the visible rows, roughly halving the time to open or switch requests."
+        "tr": "Fiyat girişinden sonra tüm fiyat taleplerinin yerel önbelleğe yeniden yazılması kaldırıldı: yalnız değişen talep, tarayıcı boştayken küçük parçalar hâlinde yazılır. Kayıt sunucuya eskisi gibi hemen gider. Talep açılışında ve geçişinde yalnız görünen satırlar çizilir, sol liste yeniden çizilmez; referanslar yüklenince tablo baştan çizilmez.",
+        "en": "The local cache of all quotation requests is no longer rewritten after every price entry: only the changed request is written, in small pieces while the browser is idle. Saving to the server still happens immediately. Opening or switching a request draws only the visible rows and no longer redraws the left list; the table is no longer redrawn when references load."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-unsaved-close-guard",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Kaydedilmemiş fiyat varken kapanış uyarısı",
+        "en": "Warning when closing with an unsaved price"
+      },
+      "body": {
+        "tr": "Sunucuya henüz ulaşmamış ya da yeniden denenen bir fiyat varken uygulama veya sekme kapatılırsa “Kaydedilmemiş değişiklikler var” uyarısı gösterilir. Hücreye yazılıp Enter’a basılmamış değer de kapanışta kayda alınır.",
+        "en": "Closing the app or tab while a price has not yet reached the server or is being retried now shows the “unsaved changes” warning. A value typed into a cell without pressing Enter is also saved on close."
       },
       "visual": {
         "kind": "none"

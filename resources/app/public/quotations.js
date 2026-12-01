@@ -114,39 +114,99 @@
 
   function qLoad(){
     if(qState) return qState;
-    let parsed=null;
-    try{parsed=JSON.parse(BLStorage.getItem(STORAGE_KEY)||'null');}catch(e){}
+    let parsed=qReadLocalCache();
+    if(!parsed)try{parsed=JSON.parse(BLStorage.getItem(STORAGE_KEY)||'null');}catch(e){}
     if(!parsed||!Array.isArray(parsed.requests))parsed={version:2,requests:[]};
     qState={version:2,requests:parsed.requests.filter(Boolean).map(qNormalizeRequest).map(qTrackOwners)};
     return qState;
   }
-  /* YEREL ÖNBELLEK YAZIMI (v2026-12-01). lcw.quotations.v1, sunucuya ulaşılamayan
-     açılışta gösterilen önbellektir (qLoad oturumda yalnız bir kez okur); kaydın
-     kaynağı sunucuya giden satır olaylarıdır. Önceden her fiyat girişi tüm talepleri
-     iki kez (giriş + sunucu yanıtı) JSON'a çevirip yazıyordu: Fiyat Masası'nda Enter
-     başına ~50 ms takılma. Yazımlar birleştirilir: ilk çağrıdan kısa süre sonra,
-     tarayıcı boştayken tek tam yazım; sayfa gizlenir/kapanırken bekleyen yazım
-     hemen yapılır. Zamanlayıcı olmayan ortamda (testler) eskisi gibi anında yazar. */
-  const Q_PERSIST_DELAY_MS=1500;
-  let qPersistPending=false,qPersistTimer=null;
+  /* YEREL ÖNBELLEK (v2026-12-01). Sunucuya ulaşılamayan açılışta gösterilen önbellektir;
+     kaydın kaynağı sunucuya giden satır olaylarıdır (qLoad oturumda bir kez okur).
+     Eskiden tek anahtar (lcw.quotations.v1) her fiyat girişinde tüm taleplerle iki kez
+     baştan yazılıyordu: Fiyat Masası'nda Enter başına ~50 ms takılma; veri büyüdükçe
+     daha da uzun. Artık:
+     - Talep başına bir anahtar (lcw.quotations.v2.req.<id>) + sıra dizini; yalnız
+       içeriği değişen talep yeniden yazılır (son yazılan metinle karşılaştırılır).
+     - Yazım ilk çağrıdan kısa süre sonra, tarayıcı boştayken ve ~6 ms'lik dilimlerle
+       yapılır; yazım sürerken gelen değişiklik bir sonraki tura kalır.
+     - Sayfa gizlenir/kapanırken bekleyen yazım tek seferde, hemen tamamlanır.
+     - Anahtarlar kullanıcıya özeldir (user-storage.js); eski cihaz geneli v1 anahtarı
+       ilk başarılı yazımda kaldırılır.
+     Zamanlayıcı olmayan ortamda (testler) eskisi gibi anında yazar. */
+  const STORAGE_INDEX_KEY='lcw.quotations.v2.index',STORAGE_REQUEST_PREFIX='lcw.quotations.v2.req.';
+  const Q_PERSIST_DELAY_MS=1500,Q_PERSIST_SLICE_MS=6;
+  const qPersistWritten=new Map();
+  let qPersistPending=false,qPersistTimer=null,qPersistRun=null,qPersistLegacyCleared=false,qPersistFailNoticeAt=0;
+  function qReadLocalCache(){
+    try{
+      const index=JSON.parse(BLStorage.getItem(STORAGE_INDEX_KEY)||'null');
+      if(!index||!Array.isArray(index.ids))return null;
+      const requests=[];
+      index.ids.forEach(id=>{const raw=BLStorage.getItem(STORAGE_REQUEST_PREFIX+id);if(raw==null)return;try{const req=JSON.parse(raw);if(req&&typeof req==='object'){requests.push(req);qPersistWritten.set(String(id),raw);}}catch(_){}});
+      qPersistLegacyCleared=true;
+      return {version:2,requests};
+    }catch(_){return null;}
+  }
+  function qPersistFailed(){
+    const now=Date.now();if(now-qPersistFailNoticeAt<10000)return;qPersistFailNoticeAt=now;
+    if(typeof showToast==='function')showToast(qLang('Fiyat çalışmaları yerel önbelleğe kaydedilemedi.','Quotations could not be cached locally.'));
+  }
+  // Tek tur: sıradaki talepleri yazar; süre biterse kaldığı yerden devam etmek üzere false döner.
+  // Tur, başladığı andaki talep listesinin kopyası üzerinde ilerler (araya giren ekleme/silme
+  // sırayı kaydırmaz); tur sırasında gelen değişiklik qPersistPending ile yeni tura kalır.
+  function qPersistStep(run,hasTime){
+    const requests=run.list||(run.list=qLoad().requests.slice());
+    while(run.index<requests.length){
+      if(hasTime&&!hasTime())return false;
+      const req=requests[run.index++],id=String(req?.id||'');if(!id||run.seen.has(id))continue;
+      run.seen.add(id);run.ids.push(id);
+      const raw=JSON.stringify(req);
+      if(qPersistWritten.get(id)===raw)continue;
+      try{BLStorage.setItem(STORAGE_REQUEST_PREFIX+id,raw);qPersistWritten.set(id,raw);}catch(_){run.failed=true;}
+    }
+    const keep=run.seen;
+    try{
+      BLStorage.setItem(STORAGE_INDEX_KEY,JSON.stringify({version:2,ids:run.ids}));
+      [...qPersistWritten.keys()].forEach(id=>{if(!keep.has(id)){BLStorage.removeItem(STORAGE_REQUEST_PREFIX+id);qPersistWritten.delete(id);}});
+      if(!run.failed&&!qPersistLegacyCleared){BLStorage.removeItem(STORAGE_KEY);qPersistLegacyCleared=true;}
+    }catch(_){run.failed=true;}
+    if(run.failed)qPersistFailed();
+    return true;
+  }
   function qPersistLocalNow(){
     qPersistPending=false;
     if(qPersistTimer){clearTimeout(qPersistTimer);qPersistTimer=null;}
-    try{BLStorage.setItem(STORAGE_KEY,JSON.stringify(qLoad()));return true;}
-    catch(e){if(typeof showToast==='function')showToast(qLang('Fiyat çalışmaları yerel önbelleğe kaydedilemedi.','Quotations could not be cached locally.'));return false;}
+    qPersistRun=null;
+    const run={index:0,ids:[],seen:new Set(),failed:false,list:null};
+    qPersistStep(run,null);
+    return !run.failed;
+  }
+  function qPersistSlice(deadline){
+    if(!qPersistRun)return;
+    const run=qPersistRun,started=Date.now();
+    const hasTime=()=>deadline&&typeof deadline.timeRemaining==='function'&&!deadline.didTimeout?deadline.timeRemaining()>1:Date.now()-started<Q_PERSIST_SLICE_MS;
+    if(!qPersistStep(run,hasTime)){qPersistIdle(qPersistSlice);return;}
+    if(qPersistRun!==run)return;
+    qPersistRun=null;
+    if(qPersistPending){qPersistPending=false;qPersistLocal();}
+  }
+  function qPersistIdle(work){
+    if(typeof requestIdleCallback==='function')requestIdleCallback(work,{timeout:1000});
+    else setTimeout(()=>work(null),0);
   }
   function qPersistLocal(){
-    if(qPersistPending)return true;
     if(typeof setTimeout!=='function'||typeof clearTimeout!=='function')return qPersistLocalNow();
+    if(qPersistPending)return true;
     qPersistPending=true;
+    if(qPersistRun)return true; // süren tur bitince yeniden başlar
     qPersistTimer=setTimeout(()=>{
-      qPersistTimer=null;if(!qPersistPending)return;
-      if(typeof requestIdleCallback==='function')requestIdleCallback(()=>{if(qPersistPending)qPersistLocalNow();},{timeout:1000});
-      else qPersistLocalNow();
+      qPersistTimer=null;if(!qPersistPending||qPersistRun)return;
+      qPersistPending=false;qPersistRun={index:0,ids:[],seen:new Set(),failed:false,list:null};
+      qPersistIdle(qPersistSlice);
     },Q_PERSIST_DELAY_MS);
     return true;
   }
-  function qFlushPersistLocal(){if(qPersistPending)qPersistLocalNow();}
+  function qFlushPersistLocal(){if(qPersistPending||qPersistRun)qPersistLocalNow();}
   if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
     window.addEventListener('pagehide',qFlushPersistLocal);window.addEventListener('beforeunload',qFlushPersistLocal);
     if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')qFlushPersistLocal();});
@@ -205,11 +265,21 @@
   const qLineStateKeys=['price','approved','dropped'];
   const qClonePlain=value=>JSON.parse(JSON.stringify(value));
   // İki haritanın değerleri salt okunurdur (yalnız .set ile değiştirilir); tek kopya paylaşılır.
-  function qRememberServerState(req){if(req?.id){const copy=qClonePlain(req);qServerState.set(req.id,copy);qExpectedState.set(req.id,copy);}}
+  /* Sunucu/beklenen hâl anlık görüntüsü yalnız okunan alanları taşır: satır kimliği ve tüm şekil
+     alanları (qRequestShape), fiyat/onay/drop ve rev. Satır geçmişi (satır başına 200 olaya kadar),
+     updatedAt/updatedBy ve tur listesi hiçbir tüketici tarafından okunmaz; her sunucu yanıtında ve
+     yüklemede tüm talebin geçmişiyle kopyalanması gereksiz bekleme yaratıyordu. qRequestShape bu
+     alanları zaten dışarıda bıraktığı için tam kopyayla aynı şekil metnini üretir. */
+  const qSnapshotOmitItemKeys=new Set(['history','updatedAt','updatedBy']);
+  function qServerSnapshot(req){
+    return qClonePlain({id:req.id,note:req.note,capacityConfirmed:req.capacityConfirmed,manufacturers:req.manufacturers,models:req.models,sortOrder:req.sortOrder,
+      items:(req.items||[]).map(item=>{const copy={};Object.keys(item||{}).forEach(key=>{if(!qSnapshotOmitItemKeys.has(key))copy[key]=item[key];});return copy;})});
+  }
+  function qRememberServerState(req){if(req?.id){const copy=qServerSnapshot(req);qServerState.set(req.id,copy);qExpectedState.set(req.id,copy);}}
   function qReapplyPendingLines(req){
     let touched=false;
     (req?.items||[]).forEach(item=>{const pending=qPendingLines.get(`${req.id}\u0000${item.id}`);if(pending){Object.assign(item,pending.patch);touched=true;}});
-    if(touched)qExpectedState.set(req.id,qClonePlain(req));
+    if(touched)qExpectedState.set(req.id,qServerSnapshot(req));
     return req;
   }
   /* Kuyrukta gönderilmemiş yapı kaydı (tam PUT) olan talepler. PUT gövdesi görev
@@ -231,9 +301,29 @@
       if(!!prior.approved!==!!item.approved)patch.approved=!!item.approved;
       if(Object.keys(patch).length)ops.push({lineId:item.id,patch});
     });
-    const structural=qRequestShape(req)!==qRequestShape(base);
-    qExpectedState.set(req.id,qClonePlain(req));
+    const shape=qRequestShape(req),structural=shape!==qStateShape(base);
+    // Yapı aynıysa beklenen hâl tam kopya yerine tabandan türetilir: yalnız fiyat/onay/drop
+    // alanı değişen satır yeni nesne olur, diğerleri paylaşılır (haritalar salt okunur).
+    // qPlanSave'in okuduğu her alan (satır kimliği, fiyat/onay/drop, şekil) tam kopyayla aynıdır;
+    // Enter başına tüm talebin JSON kopyası (~2–3 ms, satır geçmişiyle büyür) alınmaz.
+    const next=structural?qServerSnapshot(req):qExpectedFromBase(base,req);
+    qStateShapes.set(next,shape);qExpectedState.set(req.id,next);
     return {known:true,ops,structural};
+  }
+  const qStateShapes=new WeakMap();
+  function qStateShape(state){let shape=qStateShapes.get(state);if(shape==null){shape=qRequestShape(state);qStateShapes.set(state,shape);}return shape;}
+  function qExpectedFromBase(base,req){
+    const current=new Map((req.items||[]).map(item=>[item.id,item]));
+    return {...base,items:(base.items||[]).map(item=>{
+      const cur=current.get(item.id);if(!cur)return item;
+      let copy=null;
+      qLineStateKeys.forEach(key=>{
+        const has=Object.prototype.hasOwnProperty.call(cur,key)&&cur[key]!==undefined,value=has?cur[key]:undefined;
+        if(has?item[key]===value:!Object.prototype.hasOwnProperty.call(item,key))return;
+        copy=copy||{...item};if(has)copy[key]=value;else delete copy[key];
+      });
+      return copy||item;
+    })};
   }
   let qConflictNoticeAt=0;
   /* KAYIT DURUMU (v2026-11-29). Geçici hata (ağ kesintisi, 5xx, sunucunun kendi
@@ -291,6 +381,13 @@
       }finally{qSyncState.inflight=Math.max(0,qSyncState.inflight-1);qSyncEmit();}
     });
   }
+  /* KAPANIŞ KORUMASI (v2026-12-01). Gönderilmemiş, yolda olan ya da yeniden denenen fiyat
+     veya yapı kaydı varken sayfa/sekme kapanırsa değişiklik sessizce kaybolurdu (kuyruk
+     yalnız bellekte). Diğer modüllerle aynı yoldan (beforeunload → Electron "Kaydedilmemiş
+     değişiklikler var" sorusu) kullanıcı durdurulur. Açık matris hücresindeki yazılmış
+     ama henüz onaylanmamış değer pricing-desk.js'te bu kontrolden önce kuyruğa alınır. */
+  function qHasUnsavedWork(){return qPendingLines.size>0||qSyncState.inflight>0||qSyncState.unsaved.size>0||qStructuralSaves.size>0;}
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',event=>{if(!qHasUnsavedWork())return;event.preventDefault();event.returnValue='';});
   // Kaynak etiketi (matris, yapıştırma, Excel dönüşü…) bir sonraki qSave'deki satır olaylarına geçer.
   let qNextLineSource='';
   function qWithLineSource(source,work){const previous=qNextLineSource;qNextLineSource=source;try{return work();}finally{qNextLineSource=previous;}}
@@ -2517,7 +2614,11 @@
     nav.addEventListener('dragend',()=>{qClearDragMarks(nav);qDragId=null;setTimeout(()=>{qDragMoved=false;},0);});
     nav.addEventListener('click',e=>{
       if(qDragMoved){e.preventDefault();return;}const btn=e.target.closest('[data-quotation-id]');if(!btn)return;
-      qCommitActivePriceInput(qActiveRequest(),root);qActiveId=btn.dataset.quotationId;qWorkspaceSelectedLineId='';qRenderWorkspaceAll(search?.value||'');
+      qCommitActivePriceInput(qActiveRequest(),root);qActiveId=btn.dataset.quotationId;qWorkspaceSelectedLineId='';
+      // Seçim listedeki hiçbir içeriği değiştirmez (yalnız vurgu): liste ve durum sekmeleri baştan
+      // çizilmez (her talep için istatistik hesabı); yalnız ayrıntı çizilir.
+      if(btn.isConnected&&nav.contains(btn)){nav.querySelectorAll('.quotationNavItem.isActive').forEach(item=>item.classList.remove('isActive'));btn.classList.add('isActive');qRenderDetail();}
+      else qRenderWorkspaceAll(search?.value||'');
     });
   }
 
@@ -3568,7 +3669,7 @@
     refreshFabricSummary(){const host=document.getElementById('quotationDetail');if(!host||host.querySelector('[data-pd-columns-panel]:not([hidden])')||host.contains(document.activeElement)||!window.getSelection?.()?.isCollapsed)return;qRenderDetail();},
     renderDetail:()=>qRenderDetail(),renderAll:()=>qRenderWorkspaceAll(document.getElementById('quotationSearch')?.value||''),
     reminder:req=>qOpenReminder(req),applyBenchmark:record=>qApplyHistoryBenchmark(record),
-    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),
+    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),hasUnsavedWork:()=>qHasUnsavedWork(),
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,
   };

@@ -14,6 +14,8 @@
     // v2026-10-22 — Koleksiyon fiyat görünümü, Fiyat Masası tercihleri ve kullanıcının
     // Koleksiyon'a henüz yansımamış teklif düzenlemeleri kişiseldir.
     'lcw.koleksiyon.priceView.','lcw.pricingDesk.','lcw.quotations.projectedLineEdits.',
+    // v2026-12-01 — Fiyat Masası yerel önbelleği (talep başına) kullanıcıya özeldir; eşitlenmez.
+    'lcw.quotations.v2.',
     'bl.privateOrderNotes.v1.','lcw.personalOrderNotes.','lcw.todo.','lcw.notifications.','lcw.masterReleaseNotice.','lcw.lfl.filters.','lcw.lfl.readyFilters.','lcw.lfl.customCompare.','lcw.lfl.analysisSplit.','lcw.quotations.columnWidths.','lcw.oab.','lcw.intake.','lcw.postfob.',
     'lcw_view_favorite_','lcw_filter_favorite_','buyerlog.fx.persist.v1','buyerlog.workspace.','buyerlog.dashboard.','buyerlog.favorites.','buyerlog.presetCache.v2.',
     'bl.backlog.excelColumns.','bl.detailTables.showImages.','bl.modelImages.','bl.tableRange.','bl.refreshHistory.','bl.autoRefresh.','bl.lcwai.history.','buyerlog.overview.notesReminderCollapsed','buyerlog.overview.collectionSummary.','buyerlog.overview.layout.','buyerlog.overview.breakdown.','buyerlog.overview.globalFlow.',

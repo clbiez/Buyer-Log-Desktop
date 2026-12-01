@@ -41,6 +41,7 @@ function fixture(serverRequests, { pending = [] } = {}) {
     function qLoad(){return qState;}
     const qServerState=new Map(),qExpectedState=new Map();this.serverState=qServerState;
     const qClonePlain=value=>JSON.parse(JSON.stringify(value));
+    ${slice('  const qSnapshotOmitItemKeys=', '\n  function qRememberServerState(')}
     ${slice('  function qRememberServerState(', '\n')}
     ${slice('  const qStructuralSaves=', '\n  function qPlanSave(')}
     ${JSON.stringify(pending)}.forEach(id=>qStructuralSave(id,1));
