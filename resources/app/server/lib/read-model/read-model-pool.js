@@ -30,7 +30,54 @@ function readModelPoolOptions(env=process.env){
     // Varsayılan: 1 GiB veya makine belleğinin 1/4'ü (hangisi küçükse), en az 256 MiB.
     memoryBudgetBytes:Number.isFinite(mb)&&mb>=128&&mb<=4096?Math.floor(mb)*MiB:Math.max(256*MiB,Math.min(1024*MiB,Math.floor(os.totalmem()/4)))};
 }
-function getReadModelPool(){return pool||(pool=createComputePool(readModelPoolOptions()));}
+/* İşçi bellek aşımında yerel geri dönüş (8.0.30).
+   İşçinin heap sınırı artık gerçekten uygulanıyor (lib/worker-heap-limits). Veri kümesi
+   sınıra sığmazsa işçi ERR_WORKER_OUT_OF_MEMORY ile durur ve havuz işi
+   COMPUTE_JOB_TOO_LARGE + workerOutOfMemory ile reddeder. Eskiden bu durumda CP/Siparişler
+   pencereleri boş kalırdı (istemcinin bu yol için geri dönüşü yok). Bunun yerine aynı görev
+   sunucu iş parçacığında çalışır ve havuz bu süreç boyunca yerel kalır: işçi her istekte
+   veri kümesini yeniden yükleyip yeniden taşmaz. Yerel işler sıralıdır (tek kopya).
+   İşçiye taşınan (transfer) tamponlar gönderimden önce yedeklenir; işçi taşarsa yerel
+   çalışma aynı baytları alır. Tamponlar Electron'un ortak JS heap alanına sayılmaz;
+   yedek iş bitince bırakılır. */
+const isPlainObject=value=>value!==null&&typeof value==='object'&&!ArrayBuffer.isView(value)&&!(value instanceof ArrayBuffer)&&!Array.isArray(value);
+function restoreTransferred(value,backups,depth=0){
+  if(value instanceof ArrayBuffer)return backups.get(value)||value;
+  if(depth>3||!isPlainObject(value))return value;
+  const out={};
+  for(const [key,item] of Object.entries(value))out[key]=restoreTransferred(item,backups,depth+1);
+  return out;
+}
+function defaultRunLocal(task,payload){return require('./read-model-worker').runTask(task,payload);}
+function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,log=message=>console.log(message)}={}){
+  let local=false,tail=Promise.resolve(),fallbacks=0,localRuns=0;
+  function runLocally(task,payload,options){
+    const run=tail.then(async()=>{
+      if(options.signal?.aborted)throw Object.assign(new Error('Hesaplama iptal edildi. / Compute operation cancelled.'),{code:'COMPUTE_ABORTED',statusCode:499});
+      const started=Date.now();localRuns++;
+      const value=await runLocal(task,payload);
+      return {value,metrics:{threadId:0,fallbackReason:'READ_MODEL_WORKER_OUT_OF_MEMORY',durationMs:Date.now()-started},release(){}};
+    });
+    tail=run.then(()=>{},()=>{});
+    return run;
+  }
+  return {
+    run(task,payload,options={}){
+      if(local)return runLocally(task,payload,options);
+      const transfer=Array.isArray(options.transferList)?options.transferList.filter(item=>item instanceof ArrayBuffer):[];
+      const backups=new Map(transfer.map(buffer=>[buffer,buffer.slice(0)]));
+      return inner.run(task,payload,options).catch(error=>{
+        if(error?.code!=='COMPUTE_JOB_TOO_LARGE'||error.workerOutOfMemory!==true)throw error;
+        if(!local){local=true;fallbacks++;log(`[READ_MODEL] worker-out-of-memory pool=${label} task=${task} → server thread`);}
+        return runLocally(task,restoreTransferred(payload,backups),options);
+      });
+    },
+    stats(){return {...inner.stats(),localFallback:local,localFallbacks:fallbacks,localRuns};},
+    setGeneration:(...args)=>inner.setGeneration(...args),
+    close:()=>inner.close(),
+  };
+}
+function getReadModelPool(){return pool||(pool=withLocalFallback(createComputePool(readModelPoolOptions()),{label:'main'}));}
 /* Şerit ilk Siparişler sorgusunda kurulur (açılış maliyeti yok); bütçe ana havuzla aynı kuraldır.
    Boşta bırakma: iki havuz ayrı bütçe tuttuğundan tek havuzda yer açmak için emekli edilecek
    önbellekler ikisinde birden kalabilir (30k ölçümü: şerit ~360 MB veri kümesi). Şerit, son işinden
@@ -39,7 +86,7 @@ function getReadModelPool(){return pool||(pool=createComputePool(readModelPoolOp
    Sonraki sorgu veri kümesini yeniden yükler (servisin `missing` yolu). */
 function laneIdleMs(env=process.env){const ms=Number(env.BL_READ_MODEL_QUERY_LANE_IDLE_MS);return Number.isFinite(ms)&&ms>=1000?Math.floor(ms):60000;}
 function createQueryLanePool({poolOptions=readModelPoolOptions(),idleMs=laneIdleMs(),createPool=createComputePool}={}){
-  const inner=createPool(poolOptions);
+  const inner=withLocalFallback(createPool(poolOptions),{label:'lane'});
   let epoch=1,active=0,timer=null,releases=0;
   const owners=new Set();
   function arm(){
@@ -67,4 +114,4 @@ async function closeReadModelPool(){
   const current=[pool,lanePool].filter(Boolean);pool=null;lanePool=null;
   await Promise.all(current.map(p=>p.close()));
 }
-module.exports={getReadModelPool,getReadModelQueryLanePool,createQueryLanePool,laneIdleMs,closeReadModelPool,readModelPoolOptions,queryLaneEnabled,usesQueryLane,QUERY_LANE_TASKS};
+module.exports={getReadModelPool,getReadModelQueryLanePool,createQueryLanePool,withLocalFallback,laneIdleMs,closeReadModelPool,readModelPoolOptions,queryLaneEnabled,usesQueryLane,QUERY_LANE_TASKS};

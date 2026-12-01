@@ -1,4 +1,6 @@
 require('./lib/update-trial-backend').waitForTrialBackend();
+// Hiçbir işçi açılmadan: süreç geneli heap bayrağı işçi sınırlarını ezmesin (lib/worker-heap-limits).
+require('./lib/worker-heap-limits').releaseProcessHeapFlag();
 // Derleme önbelleği diğer modüllerden ÖNCE açılır (lib/compile-cache).
 const backendCompileCache = require('./lib/compile-cache');
 const backendCompileCacheState = backendCompileCache.enableBackendCompileCache();

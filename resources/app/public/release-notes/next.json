@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "server-worker-memory-limits",
+      "type": "fix",
+      "module": {
+        "tr": "Sunucu kararlılığı",
+        "en": "Server stability"
+      },
+      "title": {
+        "tr": "Arka plan işçileri bellek sınırına uyuyor",
+        "en": "Background workers respect their memory limits"
+      },
+      "body": {
+        "tr": "Büyük veride hesap ve okuma işçileri kendi bellek sınırlarını aşıp tüm sunucuyu \"bellek yetersiz\" hatasıyla kapatabiliyordu. İşçi sınırları artık uygulanıyor; sınırı aşan iş yalnız o işçiyi durdurur ve CP/Siparişler sorguları sunucunun kendisinde tamamlanır.",
+        "en": "With large data, compute and read workers could exceed their memory limits and shut down the whole server with an out-of-memory error. Worker limits are now enforced; a job that exceeds its limit stops only that worker and CP/Orders queries complete on the server itself."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
