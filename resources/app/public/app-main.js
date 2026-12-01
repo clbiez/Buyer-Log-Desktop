@@ -13984,6 +13984,7 @@ async function saveWorkbookWithValidations(wb, filename, validations, conditiona
   const blob=charts.length
     ? await window.BLBacklogChart.applyExcelCharts(patched,charts,JSZip,'blob')
     : new Blob([patched],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(window.BLExcelExportSize){await window.BLExcelExportSize.deliver(blob,filename);return;}
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -41927,6 +41928,7 @@ function kolArrayBufferToBase64(buffer){
   return btoa(binary);
 }
 function kolDownloadBuffer(buffer,name,mime='application/octet-stream'){
+  if(window.BLExcelExportSize&&window.BLExcelExportSize.isWorkbookName(name))return window.BLExcelExportSize.deliver(buffer,name);
   const blob=new Blob([buffer],{type:mime});
   const url=URL.createObjectURL(blob), a=document.createElement('a');
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
@@ -43794,8 +43796,8 @@ async function kolExportWithImages(rows,fileBase){
     for(let rowNum=2;rowNum<=validationEnd;rowNum++)ws.getCell(rowNum,statusColumn).dataValidation={type:'list',allowBlank:true,formulae:[statusValidationFormula],showErrorMessage:true,errorTitle:appLang==='en'?'Invalid status':'Geçersiz status',error:appLang==='en'?'Select a status from the shared catalog.':'Paylaşılan status kataloğundan bir değer seç.'};
   }
   if(window.BLExcelDates)BLExcelDates.normalizeExcelJsWorkbookDateColumns(wb);
-  const buf=await wb.xlsx.writeBuffer(),blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),d=new Date(),pad=x=>String(x).padStart(2,'0'),name=`${fileBase||'Koleksiyon'}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`,url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return name;
+  const buf=await wb.xlsx.writeBuffer(),d=new Date(),pad=x=>String(x).padStart(2,'0'),name=`${fileBase||'Koleksiyon'}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`;
+  kolDownloadBuffer(buf,name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return name;
 }
 
 

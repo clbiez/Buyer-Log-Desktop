@@ -548,6 +548,7 @@ function filterText(){
   return parts.join(' · ');
 }
 function download(data,name){
+  if(window.BLExcelExportSize&&window.BLExcelExportSize.isWorkbookName(name)){window.BLExcelExportSize.deliver(data,name);return;}
   const blob=data instanceof Blob?data:new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();

@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Excel: e-posta için sıkıştırılmış boyut seçeneği",
+    "en": "Excel: compressed size option for e-mail"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Büyük Excel dışa aktarımlarında orijinal boyut ile e-postaya sığacak sıkıştırılmış sürüm arasında seçim yapabilirsiniz.",
+    "en": "For large Excel exports you can choose between the original size and a compressed version that fits in an e-mail."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "excel-export-email-size",
+      "type": "feature",
+      "module": {
+        "tr": "Excel dışa aktarım",
+        "en": "Excel export"
+      },
+      "title": {
+        "tr": "Büyük Excel dosyaları e-posta için sıkıştırılabilir",
+        "en": "Large Excel files can be compressed for e-mail"
+      },
+      "body": {
+        "tr": "Dışa aktarılan Excel 5 MB veya üzerindeyse indirmeden önce Orijinal boyut ile E-posta için sıkıştır arasında seçim yaparsınız. E-posta sürümünde veri, biçim ve görsel yerleşimi aynı kalır; yalnız gömülü model görselleri e-posta çözünürlüğüne indirilir. Böylece görselli dosyalar 10 MB e-posta sınırına genellikle sığar; sığmazsa uyarı gösterilir.",
+        "en": "When an exported Excel file is 5 MB or larger, you choose between Original size and Compress for e-mail before downloading. The e-mail version keeps data, formatting and image placement; only embedded model images are reduced to e-mail resolution, so files with images usually fit the 10 MB e-mail limit. A warning is shown if it still does not fit."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

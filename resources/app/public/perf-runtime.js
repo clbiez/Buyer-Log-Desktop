@@ -11,7 +11,7 @@
   const runtimeMetrics=new Map();
   const runtimeMarks=[];
   const specs={
-    xlsx:{global:'XLSX',files:['vendor/xlsx-style.js'],after(){if(global.BLExcelDates&&global.XLSX)global.BLExcelDates.installSheetJsHooks(global.XLSX);}},
+    xlsx:{global:'XLSX',files:['vendor/xlsx-style.js'],after(){if(global.BLExcelDates&&global.XLSX)global.BLExcelDates.installSheetJsHooks(global.XLSX);if(global.BLExcelExportSize&&global.XLSX)global.BLExcelExportSize.installSheetJsHook(global.XLSX);}},
     jszip:{global:'JSZip',files:['vendor/jszip.min.js']},
     exceljs:{global:'ExcelJS',files:['vendor/exceljs-shim.js','vendor/exceljs.min.js']},
     // Global Flow · Earth 3D: yalnız Earth görünümü açıldığında yüklenir (CESIUM_BASE_URL çağıran tarafından ayarlanır).
