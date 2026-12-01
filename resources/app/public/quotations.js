@@ -2954,6 +2954,7 @@
     return ordered;
   }
   function qhDownload(blob,name){
+    if(window.BLExcelExportSize&&window.BLExcelExportSize.isWorkbookName(name)){window.BLExcelExportSize.deliver(blob,name);return;}
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url; a.download=name; document.body.appendChild(a); a.click();
     setTimeout(()=>{ try{a.remove(); URL.revokeObjectURL(url);}catch(e){} },0);

@@ -1563,8 +1563,10 @@
     try {
       const response = await fetch(`/api/iam/export.xlsx?lang=${T('tr', 'en')}`, { credentials: 'same-origin' });
       if (!response.ok) { let data = {}; try { data = await response.json(); } catch (_) {} throw new Error(data.error || response.statusText); }
-      const blob = await response.blob(), url = URL.createObjectURL(blob), link = document.createElement('a');
-      link.href = url; link.download = `buyerlog-users-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const blob = await response.blob(), name = `buyerlog-users-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      if (window.BLExcelExportSize) { window.BLExcelExportSize.deliver(blob, name); return; }
+      const url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = name;
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { toast(T(`Excel indirilemedi: ${error.message}`, `The Excel file could not be downloaded: ${error.message}`)); }

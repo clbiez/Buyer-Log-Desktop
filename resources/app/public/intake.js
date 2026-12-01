@@ -83,8 +83,9 @@
       const response = await fetch('/api/intake/export', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ viewConfig: clone(state.viewConfig), language: isEnglish() ? 'en' : 'tr', calculated: intakeCalculatedSheet() }) });
       if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.error || text('Excel aktarımı başarısız.', 'Excel export failed.')); }
-      const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
-      link.href = url;link.download = 'INTAKE-Live-Pivot.xlsx';link.click();setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const blob = await response.blob();
+      if (window.BLExcelExportSize) { const outcome = await window.BLExcelExportSize.deliver(blob, 'INTAKE-Live-Pivot.xlsx'); if (outcome.mode === 'cancel') return; }
+      else { const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url;link.download = 'INTAKE-Live-Pivot.xlsx';link.click();setTimeout(() => URL.revokeObjectURL(url), 30000); }
       setStatus({ tr: 'Canlı INTAKE pivotu aktarıldı. Excel’de Veri → Tümünü Yenile ile güncelleyebilirsiniz.', en: 'Live INTAKE pivot exported. In Excel, use Data → Refresh All to update it.' }, 'ok');
     } catch (error) { setStatus(error.message || text('Excel aktarımı başarısız.', 'Excel export failed.'), 'error'); }
     finally { state.exporting = false;renderChrome(); }

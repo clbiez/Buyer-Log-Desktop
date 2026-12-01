@@ -2960,6 +2960,11 @@ body.horizon-modal-open{overflow:hidden;}
 .horizonTextInputCard{width:min(440px,calc(100vw - 28px));padding:0;}
 .horizonTextInputBody{padding:16px 20px;display:flex;flex-direction:column;gap:6px;}
 .horizonTextInputBody input{height:32px;padding:0 9px;}
+.excelExportSizeCard{width:min(520px,calc(100vw - 28px));padding:0;}
+.excelExportSizeName{margin-top:4px;overflow-wrap:anywhere;}
+.excelExportSizeBody{padding:16px 20px;display:flex;flex-direction:column;gap:8px;}
+.excelExportSizeBody p{margin:0;}
+.excelExportSizeFoot{justify-content:flex-end;flex-wrap:wrap;}
 @media(max-width:900px){.horizonOverviewGrid{grid-template-columns:1fr;}}
 .colPanelItem.isFormulaCol .colPanelName{display:flex;align-items:center;gap:6px;text-align:left;cursor:pointer;padding:0;min-width:0;}
 .colPanelFx{flex:0 0 auto;padding:0 4px;}
