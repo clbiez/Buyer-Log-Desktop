@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Send to Pricing: okunur ekler ve daha hızlı taslaklar",
+    "en": "Send to Pricing: readable attachments and faster drafts"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "E-posta sınırına önce Excel ve tablo görselleri küçültülerek uyulur; model dosyaları okunurluk sınırının altına inmez, gerekirse ayrı taslaklara bölünür.",
+    "en": "The e-mail limit is met by first reducing Excel and table pictures; model files never go below the readability limit and are split into separate drafts when needed."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-email-readable-attachments",
+      "type": "improvement",
+      "module": {
+        "tr": "Send to Pricing / Prepare E-Mail",
+        "en": "Send to Pricing / Prepare E-Mail"
+      },
+      "title": {
+        "tr": "Model dosyaları artık okunamayacak kadar sıkıştırılmıyor",
+        "en": "Model files are no longer compressed until they become unreadable"
+      },
+      "body": {
+        "tr": "9,5 MB e-posta sınırına önce Excel ve e-posta tablosundaki model görselleri küçültülerek uyulur; teknik paket PDF'leri ve model görselleri mümkünse orijinal hâliyle gider. Küçültme gerekirse dosyalar ölçü tablolarının okunduğu sınırın altına inmez; sığmayan ekler numaralı ayrı taslaklara bölünür. Birden fazla üreticiye gönderimde Excel, tablo ve ekler bir kez hazırlanır, bu yüzden taslaklar belirgin şekilde daha hızlı oluşur.",
+        "en": "The 9.5 MB e-mail limit is now met by first reducing the model pictures in the Excel and the e-mail table; tech-pack PDFs and model images are sent in their original form whenever possible. When reduction is needed, files never go below the level where measurement tables stay readable; attachments that do not fit are split into separate numbered drafts. When sending to several manufacturers, the Excel, table and attachments are prepared once, so drafts are created noticeably faster."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

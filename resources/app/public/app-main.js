@@ -42659,58 +42659,24 @@ async function pricingBlobBase64(blob){
   const buffer=await blob.arrayBuffer();
   return kolArrayBufferToBase64(buffer);
 }
+function pricingBase64Bytes(base64){
+  const text=String(base64||'');if(!text)return 0;
+  const pad=text.endsWith('==')?2:text.endsWith('=')?1:0;
+  return Math.max(0,Math.floor(text.length*3/4)-pad);
+}
 function pricingCanvasBlob(canvas,type,quality){
   return new Promise(resolve=>canvas.toBlob(resolve,type,quality));
-}
-async function pricingCompressImageFile(file,maxBytes){
-  if(!file || !/^image\//i.test(String(file.type||'')) || maxBytes<900) return null;
-  let bitmap=null,img=null,url='';
-  try{
-    let width=0,height=0,drawSource=null;
-    if(typeof createImageBitmap==='function'){
-      bitmap=await createImageBitmap(file); width=bitmap.width; height=bitmap.height; drawSource=bitmap;
-    }else{
-      url=URL.createObjectURL(file);
-      img=await new Promise((resolve,reject)=>{ const el=new Image(); el.onload=()=>resolve(el); el.onerror=()=>reject(new Error('Görsel okunamadı.')); el.src=url; });
-      width=img.naturalWidth||img.width; height=img.naturalHeight||img.height; drawSource=img;
-    }
-    if(!width||!height) return null;
-    const maxDim=Math.max(width,height);
-    let scale=Math.min(1,2200/maxDim,Math.sqrt(maxBytes/Math.max(1,file.size))*0.94);
-    scale=Math.max(0.01,scale);
-    let best=null;
-    // Her görsel, kendisine ayrılan bütçeye sığana kadar kalite ve çözünürlük
-    // birlikte azaltılır. Böylece işlem sırasından bağımsız olarak tüm görseller kalır.
-    for(let attempt=0;attempt<30;attempt++){
-      const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
-      const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
-      const ctx=canvas.getContext('2d',{alpha:false});
-      if(!ctx) break;
-      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,w,h); ctx.drawImage(drawSource,0,0,w,h);
-      const quality=Math.max(0.05,0.88-attempt*0.04);
-      const blob=await pricingCanvasBlob(canvas,'image/jpeg',quality);
-      if(blob){
-        if(!best || blob.size<best.size) best=blob;
-        if(blob.size<=maxBytes){ best=blob; break; }
-      }
-      scale*=attempt<10?0.82:0.68;
-    }
-    if(!best || best.size>maxBytes) return null;
-    const name=String(file.name||'model-image').replace(/\.[^.]+$/,'')+'.jpg';
-    return {blob:best,name,mimeType:'image/jpeg'};
-  }catch(err){ return null; }
-  finally{ try{bitmap?.close?.();}catch(e){} if(url)URL.revokeObjectURL(url); }
 }
 function pricingIsPdf(file){
   return /pdf$/i.test(String(file?.type||'')) || /\.pdf$/i.test(String(file?.name||''));
 }
-// Bir PDF sayfasını hedef ölçekte tuvale çizip JPEG olarak alır, ardından tüm
-// sayfaları tek yeni PDF'e paketler. Metin katmanı raster'a döner; bu, görsel
-// ağırlıklı model/teknik-paket PDF'lerini ciddi biçimde küçültür.
-async function pricingRenderPdfToBlob(pdf,scale,quality){
-  if(!(window.jspdf&&window.jspdf.jsPDF)) return null;
+// PDF sayfalarını hedef ölçekte BİR KEZ tuvale çizer ve aynı tuvalden istenen her JPEG
+// kalitesi için ayrı bir PDF üretir. Metin katmanı raster'a döner; görsel ağırlıklı
+// model/teknik-paket PDF'lerini küçültür. Dönüş: qualities ile aynı sırada Blob|null.
+async function pricingRenderPdfToBlobs(pdf,scale,qualities){
+  if(!(window.jspdf&&window.jspdf.jsPDF)) return qualities.map(()=>null);
   const { jsPDF }=window.jspdf;
-  let doc=null;
+  const docs=qualities.map(()=>null);
   for(let p=1;p<=pdf.numPages;p++){
     const page=await pdf.getPage(p);
     const viewport=page.getViewport({scale});
@@ -42718,112 +42684,126 @@ async function pricingRenderPdfToBlob(pdf,scale,quality){
     canvas.width=Math.max(1,Math.round(viewport.width));
     canvas.height=Math.max(1,Math.round(viewport.height));
     const ctx=canvas.getContext('2d',{alpha:false});
-    if(!ctx){ try{page.cleanup?.();}catch(e){} return null; }
+    if(!ctx){ try{page.cleanup?.();}catch(e){} return qualities.map(()=>null); }
     ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height);
     await page.render({canvasContext:ctx,viewport}).promise;
-    const dataUrl=canvas.toDataURL('image/jpeg',quality);
     const base=page.getViewport({scale:1});
     const wPt=Math.max(1,base.width), hPt=Math.max(1,base.height);
     const orient=wPt>hPt?'l':'p';
-    if(!doc){ doc=new jsPDF({orientation:orient,unit:'pt',format:[wPt,hPt],compress:true}); }
-    else { doc.addPage([wPt,hPt],orient); }
-    doc.addImage(dataUrl,'JPEG',0,0,wPt,hPt,undefined,'FAST');
+    // toBlob kodlamayı ana iş parçacığı dışında ve paralel yapar (toDataURL arayüzü kilitler).
+    const jpegs=await Promise.all(qualities.map(quality=>pricingCanvasBlob(canvas,'image/jpeg',quality)));
+    for(let i=0;i<qualities.length;i++){
+      if(!jpegs[i]){ try{page.cleanup?.();}catch(e){} return qualities.map(()=>null); }
+      if(!docs[i]) docs[i]=new jsPDF({orientation:orient,unit:'pt',format:[wPt,hPt],compress:true});
+      else docs[i].addPage([wPt,hPt],orient);
+      docs[i].addImage(new Uint8Array(await jpegs[i].arrayBuffer()),'JPEG',0,0,wPt,hPt,undefined,'FAST');
+    }
+    canvas.width=canvas.height=0;
     try{page.cleanup?.();}catch(e){}
   }
-  if(!doc) return null;
-  return doc.output('blob');
+  return docs.map(doc=>doc?doc.output('blob'):null);
 }
-async function pricingCompressPdfFile(file,maxBytes){
-  if(window.BLPerf) await window.BLPerf.ensureLibrary('pdf');
-  if(!file || typeof pdfjsLib==='undefined' || !(window.jspdf&&window.jspdf.jsPDF)) return null;
-  if(!pricingIsPdf(file) || maxBytes<20*1024 || file.size>40*1024*1024) return null;
-  let pdf=null;
-  try{
-    const data=new Uint8Array(await file.arrayBuffer());
-    pdf=await pdfjsLib.getDocument({data,disableAutoFetch:true,isEvalSupported:false,maxImageSize:16777216}).promise;if(pdf.numPages>80){await pdf.destroy();return null;}
-    // Çözünürlük (ölçek) ve JPEG kalitesi hedefe sığana kadar birlikte düşürülür.
-    const ladder=[
-      {s:1.6,q:0.72},{s:1.35,q:0.66},{s:1.15,q:0.6},{s:0.95,q:0.54},
-      {s:0.8,q:0.48},{s:0.68,q:0.44},{s:0.58,q:0.4},{s:0.5,q:0.36},{s:0.42,q:0.32}
-    ];
-    let best=null;
-    for(const cfg of ladder){
-      const blob=await pricingRenderPdfToBlob(pdf,cfg.s,cfg.q);
-      if(!blob) continue;
-      if(!best || blob.size<best.size) best=blob;
-      if(blob.size<=maxBytes){ best=blob; break; }
-    }
-    if(!best) return null;
-    // Ölçeklenmiş PDF orijinalden büyükse (zaten çok sıkıştırılmış küçük PDF)
-    // özgün dosya korunur; yalnızca gerçekten küçültebiliyorsak yenisini döndür.
-    if(best.size>=(file.size||0) && (file.size||0)<=maxBytes) return null;
-    if(best.size>maxBytes) return null;
-    const name=String(file.name||'model').replace(/\.[^.]+$/,'')+'.pdf';
-    return {blob:best,name,mimeType:'application/pdf'};
-  }catch(err){ return null; }
-  finally{ try{pdf?.destroy?.();}catch(e){} }
-}
-// Ortak sıkıştırma kademeleri: EN İYİ'den EN DÜŞÜK'e. Her kademe tüm model
-// dosyalarına AYNI oranda uygulanır (görsel ve PDF için eşdeğer görsel kalite).
-// Görsellerde ölçek = özgün piksele göre; PDF'lerde ölçek = pdf.js render DPI çarpanı.
-const PRICING_UNIFORM_TIERS=[
-  {img:{s:1.00,q:0.82}, pdf:{s:2.00,q:0.82}},
-  {img:{s:0.92,q:0.78}, pdf:{s:1.75,q:0.76}},
-  {img:{s:0.84,q:0.72}, pdf:{s:1.50,q:0.70}},
-  {img:{s:0.76,q:0.66}, pdf:{s:1.28,q:0.64}},
-  {img:{s:0.68,q:0.60}, pdf:{s:1.10,q:0.58}},
-  {img:{s:0.60,q:0.54}, pdf:{s:0.95,q:0.52}},
-  {img:{s:0.52,q:0.48}, pdf:{s:0.82,q:0.46}},
-  {img:{s:0.45,q:0.42}, pdf:{s:0.70,q:0.42}},
-  {img:{s:0.38,q:0.38}, pdf:{s:0.60,q:0.38}},
-  {img:{s:0.32,q:0.34}, pdf:{s:0.52,q:0.34}},
-  {img:{s:0.27,q:0.30}, pdf:{s:0.44,q:0.30}}
-];
-// Bir görseli sabit (ölçek, kalite) ile JPEG'e dönüştürür — bayt hedefi yok,
-// kademe bazlı eşit sıkıştırma için.
-async function pricingRenderImageAtLevel(file,scale,quality){
-  let bitmap=null,img=null,url='';
-  try{
-    let w=0,h=0,src=null;
-    if(typeof createImageBitmap==='function'){ bitmap=await createImageBitmap(file); w=bitmap.width; h=bitmap.height; src=bitmap; }
-    else { url=URL.createObjectURL(file); img=await new Promise((res,rej)=>{ const el=new Image(); el.onload=()=>res(el); el.onerror=()=>rej(new Error('Görsel okunamadı.')); el.src=url; }); w=img.naturalWidth||img.width; h=img.naturalHeight||img.height; src=img; }
-    if(!w||!h) return null;
-    const ow=Math.max(1,Math.round(w*scale)), oh=Math.max(1,Math.round(h*scale));
-    const canvas=document.createElement('canvas'); canvas.width=ow; canvas.height=oh;
-    const ctx=canvas.getContext('2d',{alpha:false}); if(!ctx) return null;
-    ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,ow,oh); ctx.drawImage(src,0,0,ow,oh);
-    const blob=await pricingCanvasBlob(canvas,'image/jpeg',quality);
-    if(!blob) return null;
-    const name=String(file.name||'model-image').replace(/\.[^.]+$/,'')+'.jpg';
-    return {blob,name,mimeType:'image/jpeg'};
-  }catch(e){ return null; }
-  finally{ try{bitmap?.close?.();}catch(e){} if(url)URL.revokeObjectURL(url); }
-}
-// Dosya başına bir "sıkıştırıcı": PDF belgesini bir kez yükler ve farklı
-// kademelerde tekrar tekrar render edebilir; görselleri de kademe bazlı işler.
+/* Okunurluk tabanlı küçültme (2026-12-01). Kademeler BLPricingAttachmentPlanner
+   içindedir; en düşük kademe ölçü tablolarının hâlâ okunduğu sınırdır (PDF ölçek 1,5).
+   Bir dosya bu sınırın altına HİÇBİR ZAMAN indirilmez; sığmayan ekler numaralı
+   taslaklara dağıtılır. Her dosya bir kez çözülür (PDF belgesi / görsel bitmap) ve
+   aynı kademe aynı çalıştırmada bir kez üretilir. */
 async function pricingBuildCompressor(item){
+  const P=window.BLPricingAttachmentPlanner;
+  const stem=String(item.file.name||(item.isPdf?'model':'model-image')).replace(/\.[^.]+$/,'');
   if(item.isPdf){
-    // PDF motorlari (pdf.js + jsPDF) v3.66'dan beri tembel yukleniyor. Burada
-    // ensureLibrary CAGRILMADIGI icin pdfjsLib tanimsiz kaliyor, kucultme sessizce
-    // basarisiz oluyor ve akis "tek e-postaya sigmiyor" sanip dosyalari numarali
-    // parcalara bolerek birden fazla taslak uretiyordu. Once kutuphaneleri yukle.
+    // PDF motorları tembel yüklenir; motor yoksa sessizce "sığmıyor" deyip bölmek
+    // yanlış olur — aşağıda açık hata verilir.
     let pdf=null;
     try{
       if(window.BLPerf) await window.BLPerf.ensureLibrary('pdf');
       if(typeof pdfjsLib==='undefined' || !(window.jspdf&&window.jspdf.jsPDF)) throw new Error('pdf-engine-unavailable');
-      if(item.file.size>40*1024*1024)return null;const data=new Uint8Array(await item.file.arrayBuffer()); pdf=await pdfjsLib.getDocument({data,disableAutoFetch:true,isEvalSupported:false,maxImageSize:16777216}).promise;if(pdf.numPages>80){await pdf.destroy();return null;}
+      if(item.file.size<=40*1024*1024){
+        const data=new Uint8Array(await item.file.arrayBuffer());
+        pdf=await pdfjsLib.getDocument({data,disableAutoFetch:true,isEvalSupported:false,maxImageSize:16777216}).promise;
+        if(pdf.numPages>80){await pdf.destroy();pdf=null;}
+      }
+    }catch(e){
+      if(String(e?.message||'')==='pdf-engine-unavailable') return {kind:'pdf',ready:false,async render(){return null;},destroy(){}};
+      pdf=null;
     }
-    catch(e){ pdf=null; }
+    // Aynı ölçekteki kademeler tek rasterize geçişinde birlikte üretilir.
+    const groups=new Map();
     return {
-      item, kind:'pdf', ready:!!pdf,
-      async render(tier){ if(!pdf) return null; const blob=await pricingRenderPdfToBlob(pdf,tier.pdf.s,tier.pdf.q); return blob?{blob,name:String(item.file.name||'model').replace(/\.[^.]+$/,'')+'.pdf',mimeType:'application/pdf'}:null; },
+      kind:'pdf', ready:true,
+      async render(tier){
+        if(!pdf) return null;
+        const scale=P.MODEL_TIERS[tier].pdf.s;
+        if(!groups.has(scale)) groups.set(scale,(async()=>{
+          const tiers=P.MODEL_TIERS.map((t,i)=>i).filter(i=>P.MODEL_TIERS[i].pdf.s===scale);
+          const blobs=await pricingRenderPdfToBlobs(pdf,scale,tiers.map(i=>P.MODEL_TIERS[i].pdf.q));
+          return new Map(tiers.map((i,k)=>[i,blobs[k]?{blob:blobs[k],name:stem+'.pdf',mimeType:'application/pdf'}:null]));
+        })());
+        return (await groups.get(scale)).get(tier)||null;
+      },
       destroy(){ try{pdf?.destroy?.();}catch(e){} }
     };
   }
+  let decoded=null;
+  const decode=async()=>{
+    if(decoded) return decoded;
+    let bitmap=null,img=null,url='';
+    try{
+      if(typeof createImageBitmap==='function'){ bitmap=await createImageBitmap(item.file); decoded={src:bitmap,w:bitmap.width,h:bitmap.height,close(){try{bitmap.close?.();}catch(e){}}}; }
+      else { url=URL.createObjectURL(item.file); img=await new Promise((res,rej)=>{ const el=new Image(); el.onload=()=>res(el); el.onerror=()=>rej(new Error('Görsel okunamadı.')); el.src=url; }); decoded={src:img,w:img.naturalWidth||img.width,h:img.naturalHeight||img.height,close(){URL.revokeObjectURL(url);}}; }
+    }catch(e){ if(url)URL.revokeObjectURL(url); decoded={src:null,w:0,h:0,close(){}}; }
+    return decoded;
+  };
   return {
-    item, kind:'image', ready:true,
-    async render(tier){ return await pricingRenderImageAtLevel(item.file,tier.img.s,tier.img.q); },
-    destroy(){}
+    kind:'image', ready:true,
+    async render(tier){
+      const d=await decode(); if(!d.src||!d.w||!d.h) return null;
+      const scale=P.imageScaleFor(tier,d.w,d.h),t=P.MODEL_TIERS[tier];
+      const ow=Math.max(1,Math.round(d.w*scale)), oh=Math.max(1,Math.round(d.h*scale));
+      const canvas=document.createElement('canvas'); canvas.width=ow; canvas.height=oh;
+      const ctx=canvas.getContext('2d',{alpha:false}); if(!ctx) return null;
+      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,ow,oh); ctx.drawImage(d.src,0,0,ow,oh);
+      const blob=await pricingCanvasBlob(canvas,'image/jpeg',t.img.q);
+      return blob?{blob,name:stem+'.jpg',mimeType:'image/jpeg'}:null;
+    },
+    destroy(){ try{decoded?.close?.();}catch(e){} }
+  };
+}
+// Tek bir Prepare E-Mail / Send to Pricing işleminin önbelleği: model görselleri
+// Excel ve e-posta tablosu için bir kez hazırlanır, model dosyaları her üretici
+// için yeniden küçültülmez. İşlem bitince destroy() ile serbest bırakılır.
+function pricingAttachmentRunContext(){
+  const images=new Map(),decoded=new Map(),rasters=new Map(),compressors=new Map(),renders=new Map();
+  const RASTER_SIDE=960; // en büyük küçültülmüş önizleme; küçük seviyeler bu ara tuvalden türetilir
+  const once=(map,key,fn)=>{ if(!map.has(key)) map.set(key,Promise.resolve().then(fn)); return map.get(key); };
+  return {
+    image(key,load){ return once(images,key,()=>Promise.resolve().then(load).catch(()=>null)); },
+    // maxSide için yeterli çözünürlükte çizim kaynağı: büyük görsel bir kez çözülür ve
+    // bir kez 960 px'e indirilir; her seviye/Excel/tablo bu ara tuvalden ölçeklenir.
+    async source(key,dataUrl,maxSide){
+      const image=await once(decoded,key,()=>kolLoadPricingImage(dataUrl));
+      if(!image||!(maxSide>0)||maxSide>RASTER_SIDE) return image;
+      return await once(rasters,key,()=>{
+        const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height,scale=Math.min(1,RASTER_SIDE/Math.max(1,w,h));
+        if(scale>=1) return image;
+        const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+        const ctx=canvas.getContext('2d');if(!ctx) return image;
+        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        return canvas;
+      });
+    },
+    async render(item,tier){
+      const compressor=await once(compressors,item.file,()=>pricingBuildCompressor(item));
+      if(!compressor.ready) throw new Error(appLang==='en'
+        ?'The PDF compression engine could not be loaded, so attachments cannot be reduced. Check the connection and try again.'
+        :'PDF küçültme motoru yüklenemedi; ekler küçültülemiyor. Bağlantıyı kontrol edip tekrar deneyin.');
+      let byTier=renders.get(item.file); if(!byTier){ byTier=new Map(); renders.set(item.file,byTier); }
+      return await once(byTier,tier,()=>compressor.render(tier).catch(()=>null));
+    },
+    destroy(){
+      compressors.forEach(p=>p.then(c=>c?.destroy?.()).catch(()=>{}));
+      images.clear(); decoded.clear(); rasters.clear(); compressors.clear(); renders.clear();
+    }
   };
 }
 async function pricingGzipFile(file){
@@ -42863,236 +42843,118 @@ function pricingMultipartInstructions(chunkedNames){
   const en=`Buyer Log attachments were split into numbered parts to stay below the 9.5 MB email limit.\r\n\r\nSave all .001, .002 and .003 parts with the same base name in one folder, then open the .001 file with 7-Zip.\r\n\r\nSplit files:\r\n${names.map(x=>'• '+x).join('\r\n')}`;
   return new Blob([appLang==='en'?en:tr],{type:'text/plain;charset=utf-8'});
 }
-async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
-  const excelBytes=workbook?.buffer?.byteLength||0;
-  if(workbook && !excelBytes) throw new Error(appLang==='en'?'The pricing Excel file could not be prepared.':'Fiyatlama Excel dosyası hazırlanamadı.');
-  if(excelBytes>=PRICING_ATTACHMENT_LIMIT_BYTES) throw new Error(appLang==='en'?'The Excel attachment alone reaches the 9.5 MB limit. Reduce the pricing Excel columns or images.':'Excel eki tek başına 9,5 MB sınırına ulaşıyor. Fiyatlama Excel sütunlarını veya görsellerini azalt.');
-  const attachments=[];
-  if(excelBytes) attachments.push({
-    filename:workbook.name,
-    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    base64:kolArrayBufferToBase64(workbook.buffer),
-    size:excelBytes,
-    role:'excel'
+function pricingExcelAttachment(workbook){
+  const size=workbook?.buffer?.byteLength||0;
+  return size?{filename:workbook.name,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base64:kolArrayBufferToBase64(workbook.buffer),size,role:'excel'}:null;
+}
+// Aynı modeller/dosyalar için hazırlanan planı başka bir üreticiye uyarlar: yalnız Excel adı değişir.
+function pricingPlansForWorkbookName(plans,name){
+  return (plans||[]).map(plan=>{
+    const workbook=plan.workbook&&name?{...plan.workbook,name}:plan.workbook;
+    return {...plan,workbook,attachments:(plan.attachments||[]).map(a=>a.role==='excel'&&name?{...a,filename:name}:a)};
   });
-  const entries=(fileEntries||[]).map((entry,index)=>{
-    const file=entry?.file||entry;
-    if(!file||!file.name) return null;
-    const isImage=/^image\//i.test(String(file.type||''));
-    return {index,file,modelLabel:entry?.modelLabel||pricingMatchFileToRow(file,rows)||'',isImage,isPdf:!isImage&&pricingIsPdf(file),directAttachment:entry?.directAttachment===true};
-  }).filter(Boolean);
-  const included=[];
-  if(!entries.length) return {attachments,included,excluded:[],totalBytes:excelBytes,limitBytes:PRICING_ATTACHMENT_LIMIT_BYTES,excelBytes,allIncluded:true};
-
-  // Sıkıştırılabilir dosyalar (görsel + PDF) ortak bütçeyi paylaşır; her biri tek tek
-  // hedefe sığana kadar küçültülür. Görseller tuvalde yeniden boyutlandırılır, PDF'ler
-  // sayfa sayfa daha düşük çözünürlükte yeniden taranır. Yalnızca görsel/PDF olmayan
-  // dosyalar (AI, Office, vb.) kayıpsız korunur; gerektiğinde GZIP/ZIP uygulanır.
-  const compressibleItems=entries.filter(x=>x.isImage||x.isPdf);
-  const floorFor=it=>it.isPdf?24*1024:700; // PDF için makul en küçük hedef, görsel için 700 B
-
-  const fixed=[];
-  for(const item of entries.filter(x=>!x.isImage&&!x.isPdf)){
-    fixed.push({item,source:item.file,name:item.file.name,mimeType:item.file.type||'application/octet-stream',compressed:false,archive:false,directAttachment:item.directAttachment===true});
-  }
-  let fixedBytes=fixed.reduce((sum,x)=>sum+(x.source.size||0),0);
-  const minimumModelBudget=compressibleItems.reduce((s,it)=>s+floorFor(it),0);
-  let availableForModels=PRICING_ATTACHMENT_LIMIT_BYTES-excelBytes-fixedBytes;
-  if(availableForModels<minimumModelBudget){
-    for(let i=0;i<fixed.length;i++){
-      // Supplier Checklist Excel gibi doğrudan eklenmesi istenen dosyaları
-      // GZIP/ZIP'e dönüştürmeyiz; alıcı .xlsx dosyasını doğrudan açabilmelidir.
-      if(fixed[i].directAttachment) continue;
-      const zipped=await pricingGzipFile(fixed[i].source);
-      if(zipped){
-        fixedBytes-=fixed[i].source.size||0;
-        fixed[i]={...fixed[i],source:zipped.blob,name:zipped.name,mimeType:zipped.mimeType,compressed:true,archive:true};
-        fixedBytes+=zipped.blob.size||0;
-      }
-    }
-    availableForModels=PRICING_ATTACHMENT_LIMIT_BYTES-excelBytes-fixedBytes;
-  }
-  // Maksimum ZIP yalnız arşivlenmesine izin verilen dosyalar için kullanılabilir.
-  // directAttachment işaretli dosyalar e-postada kendi uzantısıyla kalır.
-  let fixedArchive=null;
-  const directFixed=fixed.filter(x=>x.directAttachment);
-  const archivableFixed=fixed.filter(x=>!x.directAttachment);
-  if(archivableFixed.length){
-    const candidate=await pricingZipFiles(
-      entries.filter(x=>!x.isImage&&!x.isPdf&&!x.directAttachment).map(item=>({source:item.file,name:item.file.name})),
-      'Model_Files.zip'
-    );
-    const archivableBytes=archivableFixed.reduce((sum,x)=>sum+(x.source.size||0),0);
-    if(candidate && candidate.blob.size<archivableBytes){
-      fixedArchive=candidate;
-      fixedBytes=directFixed.reduce((sum,x)=>sum+(x.source.size||0),0)+candidate.blob.size;
-    }
-  }
-  availableForModels=PRICING_ATTACHMENT_LIMIT_BYTES-excelBytes-fixedBytes;
-  if(availableForModels<minimumModelBudget){
-    const err=new Error(appLang==='en'
-      ?'The selected files need more than one 9.5 MB draft. Buyer Log will create numbered continuation drafts automatically.'
-      :'Seçili dosyalar tek bir 9,5 MB taslağa sığmıyor. Buyer Log numaralı devam taslaklarını otomatik oluşturacak.');
-    err.code='PRICING_MULTIPART_REQUIRED'; throw err;
-  }
-
-  // Doğrudan ekler her zaman özgün dosya olarak kalır. Diğer Office/ikili
-  // dosyalar gerekiyorsa mevcut ZIP/GZIP optimizasyonunu kullanabilir.
-  if(fixedArchive){
-    for(const x of directFixed){
-      attachments.push({filename:x.name,mimeType:x.mimeType,base64:await pricingBlobBase64(x.source),size:x.source.size||0,role:'model'});
-      included.push({name:x.name,size:x.source.size||0,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:false,archive:false});
-    }
-    attachments.push({filename:fixedArchive.name,mimeType:fixedArchive.mimeType,base64:await pricingBlobBase64(fixedArchive.blob),size:fixedArchive.blob.size||0,role:'model'});
-    archivableFixed.forEach(x=>included.push({name:fixedArchive.name,size:fixedArchive.blob.size||0,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:true,archive:true}));
-  }else{
-    for(const x of fixed){
-      attachments.push({filename:x.name,mimeType:x.mimeType,base64:await pricingBlobBase64(x.source),size:x.source.size||0,role:'model'});
-      included.push({name:x.name,size:x.source.size||0,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:x.compressed,archive:x.archive});
-    }
-  }
-
-  // Sıkıştırılabilir dosyaların tamamına AYNI sıkıştırma kademesi uygulanır (eşit oran).
-  // Önce özgün hâlleriyle sığıyorlarsa hiçbirine dokunulmaz; sığmıyorsa en yüksek
-  // kaliteli kademeden başlanır ve hepsi birlikte sığana kadar tek tık aşağı inilir.
-  const compressors=[];
+}
+/* Ek planı: Excel + e-posta tablosu görselleri + model dosyaları tek e-postada en çok
+   9,5 MB. Karar BLPricingAttachmentPlanner'dadır (önce önizleme görselleri küçülür,
+   model dosyaları okunurluk tabanının altına inmez, gerekirse numaralı taslaklar).
+   body: prepareEmailBodyBuilder(...) ya da null. Her plan seçilen Excel'i ve tabloyu taşır. */
+async function pricingPrepareAttachmentPlans(body,fileEntries,rows,runCtx){
+  const P=window.BLPricingAttachmentPlanner;
+  if(!P) throw new Error(appLang==='en'?'The attachment planner could not be loaded.':'Ek planlayıcı yüklenemedi.');
+  const ownCtx=!runCtx; const ctx=runCtx||pricingAttachmentRunContext();
   try{
-    for(const item of compressibleItems) compressors.push(await pricingBuildCompressor(item));
-    // Kucultme motoru kurulamadiysa sessizce "sigmiyor" deyip parcalara bolmek yanlis
-    // olur: kullanici dosyalarin kuculmedigini degil, e-postanin bolundugunu gorur.
-    const brokenPdf=compressors.find(c=>c.kind==='pdf'&&!c.ready);
-    if(brokenPdf) throw new Error(appLang==='en'
-      ?'The PDF compression engine could not be loaded, so attachments cannot be reduced. Check the connection and try again.'
-      :'PDF küçültme motoru yüklenemedi; ekler küçültülemiyor. Bağlantıyı kontrol edip tekrar deneyin.');
-    const origTotal=compressibleItems.reduce((s,x)=>s+(x.file.size||0),0);
-    let chosen=null; // her dosya için {source,name,mimeType,compressed,item}
-    if(origTotal<=availableForModels){
-      // Özgün dosyalar zaten sığıyor: hiçbirini bozma.
-      chosen=compressors.map(c=>({item:c.item,source:c.item.file,name:c.item.file.name,mimeType:c.item.file.type||'application/octet-stream',compressed:false}));
-    }else{
-      for(let ti=0;ti<PRICING_UNIFORM_TIERS.length;ti++){
-        const tier=PRICING_UNIFORM_TIERS[ti];
-        const candidate=[]; let sum=0;
-        for(const c of compressors){
-          const out=await c.render(tier);
-          // Sıkıştırılmış sürüm özgünden büyük olursa (zaten küçük/vektörel dosya)
-          // özgün korunur; asla şişirilmez.
-          if(out && out.blob && (out.blob.size < (c.item.file.size||Infinity))){
-            candidate.push({item:c.item,source:out.blob,name:out.name,mimeType:out.mimeType,compressed:true});
-          }else{
-            candidate.push({item:c.item,source:c.item.file,name:c.item.file.name,mimeType:c.item.file.type||'application/octet-stream',compressed:false});
-          }
-          sum+=(candidate[candidate.length-1].source.size||0);
-        }
-        if(sum<=availableForModels){ chosen=candidate; break; }
-        // Son kademe bile sığmıyorsa yine de en küçük hâli tut; aşağıda kontrol edilir.
-        if(ti===PRICING_UNIFORM_TIERS.length-1) chosen=candidate;
-      }
-      const chosenTotal=(chosen||[]).reduce((s,x)=>s+(x.source.size||0),0);
-      if(!chosen || chosenTotal>availableForModels){
-        const err=new Error(appLang==='en'
-          ?'The selected files cannot fit below 9.5 MB in one email even at the lowest resolution. Buyer Log will create numbered continuation drafts automatically.'
-          :'Seçili dosyalar en düşük çözünürlükte bile tek bir 9,5 MB e-postaya sığmıyor. Buyer Log numaralı devam taslaklarını otomatik oluşturacak.');
-        err.code='PRICING_MULTIPART_REQUIRED'; throw err;
-      }
+    const entries=(fileEntries||[]).map((entry,index)=>{
+      const file=entry?.file||entry;
+      if(!file||!file.name) return null;
+      const isImage=/^image\//i.test(String(file.type||''));
+      return {index,file,modelLabel:entry?.modelLabel||pricingMatchFileToRow(file,rows)||'',isImage,isPdf:!isImage&&pricingIsPdf(file),directAttachment:entry?.directAttachment===true};
+    }).filter(Boolean);
+    const compressible=entries.filter(x=>x.isImage||x.isPdf);
+    // Görsel/PDF olmayan dosyalar (AI, Office…) kayıpsız kalır. Tek e-postada, küçültüyorsa
+    // arşivlenebilenler tek Model_Files.zip olur; doğrudan ekler (ör. Checklist .xlsx) özgün kalır.
+    const fixedEntries=entries.filter(x=>!x.isImage&&!x.isPdf);
+    const own=x=>({item:x,source:x.file,name:x.file.name,mimeType:x.file.type||'application/octet-stream',compressed:false,archive:false});
+    let fixedSingle=fixedEntries.map(own);
+    const archivable=fixedEntries.filter(x=>!x.directAttachment);
+    if(archivable.length){
+      const zip=await pricingZipFiles(archivable.map(item=>({source:item.file,name:item.file.name})),'Model_Files.zip');
+      const rawBytes=archivable.reduce((s,x)=>s+(x.file.size||0),0);
+      if(zip&&zip.blob.size<rawBytes) fixedSingle=[...fixedEntries.filter(x=>x.directAttachment).map(own),{items:archivable,source:zip.blob,name:zip.name,mimeType:zip.mimeType,compressed:true,archive:true}];
     }
-    for(const x of chosen){
-      const size=x.source.size||0;
-      attachments.push({filename:x.name,mimeType:x.mimeType,base64:await pricingBlobBase64(x.source),size,role:'model'});
-      included.push({name:x.name,size,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:x.compressed,archive:false});
+    let fixedMulti=null;
+    const buildFixedMulti=async()=>{
+      fixedMulti=[];
+      for(const x of fixedEntries){
+        const zipped=x.directAttachment?null:await pricingGzipFile(x.file);
+        fixedMulti.push(zipped?{item:x,source:zipped.blob,name:zipped.name,mimeType:zipped.mimeType,compressed:true,archive:true}:own(x));
+      }
+      return fixedMulti.map((f,i)=>({id:'x'+i,bytes:f.source.size||0}));
+    };
+    const levels=body?body.levels:1;
+    const decision=await P.plan({
+      limit:PRICING_ATTACHMENT_LIMIT_BYTES,
+      bodyLevels:levels,
+      bodySize:async level=>{ if(!body) return {excel:0,inline:0}; const b=await body.level(level); return {excel:b.excelBytes,inline:b.inlineBytes}; },
+      fixed:fixedSingle.map((f,i)=>({id:'f'+i,bytes:f.source.size||0})),
+      fixedMulti:buildFixedMulti,
+      files:compressible.map((item,i)=>({id:'m'+i,origBytes:item.file.size||0,sizeAt:async tier=>(await ctx.render(item,tier))?.blob?.size||null}))
+    }).catch(err=>{
+      if(err?.code!=='PRICING_BODY_TOO_LARGE') throw err;
+      throw Object.assign(new Error(appLang==='en'
+        ?'The Excel and e-mail table exceed 9.5 MB even with the smallest pictures. Select fewer models or columns.'
+        :'Excel ve e-posta tablosu en küçük görsellerle bile 9,5 MB’ı aşıyor. Daha az model veya sütun seç.'),{code:err.code});
+    });
+    const chosenBody=body?await body.level(decision.bodyLevel):null;
+    const workbook=chosenBody?.workbook||null;
+    const tableContent=chosenBody?.tableContent||{html:'',plain:'',inlineImages:[]};
+    const inlineBytes=chosenBody?.inlineBytes||0;
+    const excelAttachment=pricingExcelAttachment(workbook);
+    const excelBytes=excelAttachment?.size||0;
+    const models=new Map();
+    for(let i=0;i<compressible.length;i++){
+      const item=compressible[i];
+      const out=decision.tier>=0?await ctx.render(item,decision.tier):null;
+      models.set('m'+i,out&&out.blob&&out.blob.size<(item.file.size||Infinity)
+        ?{item,source:out.blob,name:out.name,mimeType:out.mimeType,compressed:true,archive:false}
+        :own(item));
     }
+    const includedOf=(x,extra={})=>({name:x.name,size:x.source.size||0,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:x.compressed,archive:x.archive,...extra});
+    const finish=async(list,includeExcel)=>{
+      const attachments=[],included=[];
+      if(includeExcel&&excelAttachment) attachments.push(excelAttachment);
+      for(const x of list){
+        attachments.push({filename:x.name,mimeType:x.mimeType,base64:await pricingBlobBase64(x.source),size:x.source.size||0,role:'model'});
+        if(x.instructions) continue;
+        if(x.items) x.items.forEach(item=>included.push({name:x.name,size:x.source.size||0,originalName:item.file.name,originalSize:item.file.size||0,modelLabel:item.modelLabel,compressed:true,archive:true}));
+        else included.push(includedOf(x,x.split?{split:true}:{}));
+      }
+      const totalBytes=attachments.reduce((sum,a)=>sum+(a.size||0),0);
+      if(totalBytes+inlineBytes>PRICING_ATTACHMENT_LIMIT_BYTES) throw new Error(appLang==='en'?'A draft still exceeds 9.5 MB.':'Taslaklardan biri hâlâ 9,5 MB sınırını aşıyor.');
+      return {attachments,included,excluded:[],totalBytes,inlineBytes,limitBytes:PRICING_ATTACHMENT_LIMIT_BYTES,excelBytes:includeExcel?excelBytes:0,allIncluded:true,workbook,tableContent,bodyLevel:decision.bodyLevel,tier:decision.tier};
+    };
+    if(decision.mode==='single'){
+      return [await finish([...fixedSingle,...compressible.map((_,i)=>models.get('m'+i))],true)];
+    }
+    const resolve=id=>id[0]==='x'?fixedMulti[Number(id.slice(1))]:models.get(id);
+    const chunkedNames=[];
+    const drafts=decision.drafts.map(items=>items.map(entry=>{
+      const x=resolve(entry.id);
+      if(!entry.chunk) return x;
+      if(entry.chunk.index===1) chunkedNames.push(x.item.file.name);
+      // Kayıpsız ikili parça: 7-Zip ile .001 dosyasından geri birleştirilir.
+      return {...x,source:x.source.slice(entry.chunk.offset,entry.chunk.offset+entry.chunk.length,'application/octet-stream'),name:`${x.name}.part.${String(entry.chunk.index).padStart(3,'0')}`,mimeType:'application/octet-stream',compressed:true,archive:true,split:true};
+    }));
+    if(chunkedNames.length){
+      const instructions=pricingMultipartInstructions(chunkedNames);
+      // Her taslakta ayrılan 24 KB güvenlik payı bu küçük açıklama dosyasını kapsar.
+      drafts[0].unshift({item:{file:{name:'BuyerLog_Attachment_Instructions.txt',size:instructions.size||0},modelLabel:''},source:instructions,name:'BuyerLog_Attachment_Instructions.txt',mimeType:'text/plain;charset=utf-8',compressed:false,archive:false,instructions:true});
+    }
+    const plans=[];
+    for(let i=0;i<drafts.length;i++) plans.push({...(await finish(drafts[i],i===0)),multiPart:true});
+    plans.forEach((p,i)=>{p.partIndex=i+1;p.partCount=plans.length;});
+    return plans;
   }finally{
-    compressors.forEach(c=>{ try{c.destroy?.();}catch(e){} });
-  }
-  const totalBytes=attachments.reduce((sum,x)=>sum+(x.size||0),0);
-  if(totalBytes>PRICING_ATTACHMENT_LIMIT_BYTES || included.length!==entries.length){
-    throw new Error(appLang==='en'?'The complete attachment set could not be fitted below 9.5 MB.':'Dosyaların tamamı 9,5 MB sınırının altına sığdırılamadı.');
-  }
-  return {attachments,included,excluded:[],totalBytes,limitBytes:PRICING_ATTACHMENT_LIMIT_BYTES,excelBytes,allIncluded:true};
-}
-
-async function pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows){
-  const excelBytes=workbook?.buffer?.byteLength||0;
-  if(workbook && (!excelBytes||excelBytes>=PRICING_ATTACHMENT_LIMIT_BYTES)) throw new Error(appLang==='en'?'The pricing Excel attachment is too large.':'Fiyatlama Excel eki çok büyük.');
-  const excelAttachment=excelBytes?{filename:workbook.name,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',base64:kolArrayBufferToBase64(workbook.buffer),size:excelBytes,role:'excel'}:null;
-  const entries=(fileEntries||[]).map((entry,index)=>{ const file=entry?.file||entry; if(!file||!file.name)return null; const isImage=/^image\//i.test(String(file.type||'')); return {index,file,modelLabel:entry?.modelLabel||pricingMatchFileToRow(file,rows)||'',isImage,isPdf:!isImage&&pricingIsPdf(file),directAttachment:entry?.directAttachment===true}; }).filter(Boolean);
-  const safety=24*1024;
-  const firstCapacity=PRICING_ATTACHMENT_LIMIT_BYTES-excelBytes-safety;
-  const otherCapacity=PRICING_ATTACHMENT_LIMIT_BYTES-safety;
-  const prepared=[];
-  for(const item of entries){
-    let source=item.file,name=item.file.name,mimeType=item.file.type||'application/octet-stream',compressed=false,archive=false;
-    if(item.isImage && (source.size||0)>Math.floor(1.25*1024*1024)){
-      const smaller=await pricingCompressImageFile(source,Math.floor(1.25*1024*1024));
-      if(smaller){ source=smaller.blob; name=smaller.name; mimeType=smaller.mimeType; compressed=true; }
-    }else if(item.isPdf && (source.size||0)>otherCapacity){
-      // Tek bir PDF bir e-postaya sığmıyorsa önce rasterize ederek küçültmeyi dene;
-      // ikili parçalara bölmek yalnızca bu da yetmezse devreye girer.
-      const smaller=await pricingCompressPdfFile(source,otherCapacity);
-      if(smaller){ source=smaller.blob; name=smaller.name; mimeType=smaller.mimeType; compressed=true; }
-    }else if(!item.isImage&&!item.directAttachment){
-      const zipped=await pricingGzipFile(source);
-      if(zipped){ source=zipped.blob; name=zipped.name; mimeType=zipped.mimeType; compressed=true; archive=true; }
-    }
-    prepared.push({item,source,name,mimeType,compressed,archive});
-  }
-  if(firstCapacity<64*1024) throw new Error(appLang==='en'?'The attachments leave no usable room below the 9.5 MB limit.':'Ekler 9,5 MB sınırının altında kullanılabilir alan bırakmıyor.');
-  const expanded=[]; const chunkedNames=[];
-  for(const x of prepared){
-    let source=x.source,name=x.name,mimeType=x.mimeType,compressed=x.compressed,archive=x.archive;
-    if(x.item.isImage && (source.size||0)>otherCapacity){
-      const smaller=await pricingCompressImageFile(x.item.file,otherCapacity);
-      if(smaller){ source=smaller.blob; name=smaller.name; mimeType=smaller.mimeType; compressed=true; }
-    }
-    if((source.size||0)<=otherCapacity){ expanded.push({...x,source,name,mimeType,compressed,archive}); continue; }
-    // Kayıpsız sıkıştırılmış tek dosya dahi bir e-postaya sığmıyorsa numaralı
-    // parçalara böl. Böylece hiçbir byte kaybolmaz ve hata yerine devam taslakları oluşur.
-    const base=`${name}.part`;
-    // İlk parça Excel'in bulunduğu ilk taslağın daha küçük kapasitesine de sığsın;
-    // sonraki parçalar tam devam-taslağı kapasitesini kullanır.
-    const chunks=[]; let offset=0,partNo=1;
-    while(offset<source.size){
-      const cap=partNo===1?firstCapacity:otherCapacity;
-      const end=Math.min(source.size,offset+cap),part=source.slice(offset,end,'application/octet-stream');
-      chunks.push({source:part,name:`${base}.${String(partNo).padStart(3,'0')}`,mimeType:'application/octet-stream',chunkIndex:partNo});
-      offset=end; partNo++;
-    }
-    chunks.forEach(c=>c.chunkCount=chunks.length);
-    chunkedNames.push(x.item.file.name);
-    chunks.forEach(c=>expanded.push({...x,...c,compressed:true,archive:true,split:true}));
-  }
-  const batches=[{attachments:excelAttachment?[excelAttachment]:[],items:[],remaining:firstCapacity}];
-  for(const x of expanded){
-    let batch=batches[batches.length-1];
-    if((x.source.size||0)>batch.remaining){ batch={attachments:[],items:[],remaining:otherCapacity}; batches.push(batch); }
-    batch.items.push(x); batch.remaining-=x.source.size||0;
-  }
-  if(chunkedNames.length){
-    const instructions=pricingMultipartInstructions(chunkedNames),size=instructions.size||0;
-    const target=batches[0];
-    target.items.unshift({item:{file:{name:'BuyerLog_Attachment_Instructions.txt',size},modelLabel:''},source:instructions,name:'BuyerLog_Attachment_Instructions.txt',mimeType:'text/plain;charset=utf-8',compressed:false,archive:false,instructions:true});
-    // Her taslakta ayrılan 24 KB güvenlik payı, bu küçük açıklama dosyasını kapsar.
-    if(size>safety) target.remaining-=size-safety;
-  }
-  const plans=[];
-  for(const batch of batches){
-    const attachments=[...batch.attachments],included=[];
-    for(const x of batch.items){
-      attachments.push({filename:x.name,mimeType:x.mimeType,base64:await pricingBlobBase64(x.source),size:x.source.size||0,role:'model'});
-      if(!x.instructions) included.push({name:x.name,size:x.source.size||0,originalName:x.item.file.name,originalSize:x.item.file.size||0,modelLabel:x.item.modelLabel,compressed:x.compressed,archive:x.archive,split:Boolean(x.split)});
-    }
-    const totalBytes=attachments.reduce((sum,a)=>sum+(a.size||0),0);
-    if(totalBytes>PRICING_ATTACHMENT_LIMIT_BYTES) throw new Error(appLang==='en'?'A multipart draft still exceeds 9.5 MB.':'Bölünmüş taslaklardan biri hâlâ 9,5 MB sınırını aşıyor.');
-    plans.push({attachments,included,excluded:[],totalBytes,limitBytes:PRICING_ATTACHMENT_LIMIT_BYTES,excelBytes:attachments.some(a=>a.role==='excel')?excelBytes:0,allIncluded:true,multiPart:true});
-  }
-  plans.forEach((p,i)=>{p.partIndex=i+1;p.partCount=plans.length;});
-  return plans;
-}
-async function pricingPrepareAttachmentPlans(workbook,fileEntries,rows){
-  try{return [await pricingPrepareAttachmentPlan(workbook,fileEntries,rows)];}
-  catch(err){
-    if(err?.code!=='PRICING_MULTIPART_REQUIRED' && !/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''))) throw err;
-    return await pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows);
+    if(ownCtx) ctx.destroy();
   }
 }
 
@@ -43272,7 +43134,7 @@ function kolRevokeTransientUrls(urls){
   (urls||[]).forEach(url=>{ try{ URL.revokeObjectURL(url); }catch(_){} });
 }
 async function kolCreatePricingEmailDraft({email,subject,workbook,attachmentPlan,body,tableHtml,tablePlain,inlineImages}){
-  const plan=attachmentPlan||await pricingPrepareAttachmentPlan(workbook,[],[]);
+  const plan=attachmentPlan||{attachments:[pricingExcelAttachment(workbook)].filter(Boolean)};
   const resp=await fetch('/api/email-drafts/pricing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     to:email||'',subject,text:kolPricingMailPlain(body,tablePlain),html:kolPricingMailHtml(body,tableHtml),
     attachments:(plan.attachments||[]).map(a=>({filename:a.filename,mimeType:a.mimeType,base64:a.base64})),
@@ -43306,21 +43168,27 @@ function prepareEmailImageSource(row,sourceKind){
   return kolModelImageSource(row);
 }
 function prepareEmailImageDims(sourceKind){return sourceKind==='cp'?cpImageDims():kolImgDims();}
-async function prepareEmailInlineAsset(row,column,rowIndex){
+async function prepareEmailInlineAsset(row,column,rowIndex,options={}){
   const sourceKind=column.sourceKind||'collection',src=prepareEmailImageSource(row,sourceKind);if(!src)return null;
   // Off-screen CP thumbnails may still contain placeholders. Resolve the actual
   // picture through the same canonical cache as CP clipboard/Excel exports.
-  let canonical='';
-  if(sourceKind==='cp')canonical=await cpOrdersRowImageDataUrl(row);
-  const prepared=sourceKind==='cp'?await kolPrepareExcelImage(canonical||src):await kolPrepareModelExcelImage(row);
+  const key=(sourceKind==='cp'?'inline-cp:':'model:')+src;
+  const load=async()=>{
+    let canonical='';
+    if(sourceKind==='cp')canonical=await cpOrdersRowImageDataUrl(row);
+    return sourceKind==='cp'?await kolPrepareExcelImage(canonical||src):await kolPrepareModelExcelImage(row);
+  };
+  const prepared=options.runCtx?await options.runCtx.image(key,load):await load();
   if(!prepared)return null;
   const dims=prepareEmailImageDims(sourceKind),fit=kolFitImageDimensions(prepared.width,prepared.height,dims.w,dims.h);
   const width=Math.max(1,Math.round(fit.width)),height=Math.max(1,Math.round(fit.height));
   let dataUrl=prepared.dataUrl,mimeType=prepared.extension==='jpeg'?'image/jpeg':'image/png';
   // Downscale inline mail previews, not the separate Excel image: Outlook clients
-  // cannot reliably handle hundreds of multi-megabyte inline originals.
+  // cannot reliably handle hundreds of multi-megabyte inline originals. The side
+  // shrinks with the 9.5 MB e-mail budget (BLPricingAttachmentPlanner.BODY_LEVELS).
   try{
-    const image=await kolLoadPricingImage(dataUrl),maxSide=480;
+    const maxSide=Math.min(480,Number(options.maxSide)||480);
+    const image=options.runCtx?await options.runCtx.source(key,dataUrl,maxSide):await kolLoadPricingImage(dataUrl);
     if(image){
       const scale=Math.min(1,maxSide/Math.max(prepared.width,prepared.height));
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(prepared.width*scale));canvas.height=Math.max(1,Math.round(prepared.height*scale));
@@ -43331,7 +43199,7 @@ async function prepareEmailInlineAsset(row,column,rowIndex){
   const cid=`buyerlog-image-${Date.now()}-${rowIndex}-${Math.random().toString(36).slice(2,8)}@local`;
   return {cid,filename:`BuyerLog_Image_${rowIndex+1}.${mimeType==='image/jpeg'?'jpg':'png'}`,mimeType,base64:match[2],width,height,src};
 }
-async function prepareEmailTopicTableContent(rows,columns){
+async function prepareEmailTopicTableContent(rows,columns,options={}){
   const list=Array.isArray(rows)?rows:[],cols=Array.isArray(columns)?columns:[],assets=new Map(),inlineImages=[];
   const pictureCols=cols.map((column,index)=>({column,index})).filter(item=>prepareEmailColumnIsPicture(item.column));
   if(pictureCols.length){
@@ -43341,7 +43209,7 @@ async function prepareEmailTopicTableContent(rows,columns){
     await blMapWithConcurrency(list,6,async(row,ri)=>{
       for(const item of pictureCols){
         const src=prepareEmailImageSource(row,item.column.sourceKind||'collection');if(!src)continue;
-        if(!promises.has(src))promises.set(src,prepareEmailInlineAsset(row,item.column,ri));
+        if(!promises.has(src))promises.set(src,prepareEmailInlineAsset(row,item.column,ri,options));
         let asset=null;
         try{asset=await promises.get(src);}catch(_){/* Report failures outside the concurrency pool. */}
         if(!asset){failures.push(String(row?.['Model Name']||row?.modelKod||row?.['PLM ID']||src));continue;}
@@ -43490,18 +43358,73 @@ async function prepareEmailBuildTopicTableWorkbook(rows,columns,topicName,manufa
       keyCell.value=String(row&&(row._collectionSourceId??row.id)||'');keyCell.numFmt='@';
     }
   });
-  const prepared=await Promise.all(imageJobs.map(job=>job.column.sourceKind==='cp'
-    ? kolPrepareExcelImage(job.src) : kolPrepareModelExcelImage(job.row)));
+  const prepared=await Promise.all(imageJobs.map(job=>prepareEmailWorkbookImage(job,options)));
+  // Gömülecek görseller tek başına e-posta sınırını aşıyorsa bu Excel hiçbir planda
+  // kullanılamaz: pahalı yazma adımı atlanır, yalnız alt sınır bayt bildirilir.
+  if(Number(options.skipAboveBytes)>0){
+    const imageBytes=[...new Set(prepared.filter(Boolean))].reduce((sum,img)=>sum+Math.floor(String(img.dataUrl||'').length*3/4),0);
+    if(imageBytes>Number(options.skipAboveBytes))return {name:prepareEmailTopicWorkbookName(topicName,manufacturerName,options),buffer:null,oversizedBytes:imageBytes};
+  }
+  const imageIds=new Map(); // aynı görsel (ör. aynı modelin birden çok PO satırı) Excel'e bir kez gömülür
   imageJobs.forEach((job,index)=>{const image=prepared[index];if(!image)return;try{
-    const dims=prepareEmailImageDims(job.column.sourceKind||'collection'),imgId=wb.addImage({base64:image.dataUrl,extension:image.extension||'png'});
+    const dims=prepareEmailImageDims(job.column.sourceKind||'collection');
+    let imgId=imageIds.get(image);if(imgId==null){imgId=wb.addImage({base64:image.dataUrl,extension:image.extension||'png'});imageIds.set(image,imgId);}
     const cellWidth=kolExcelColumnWidthPx(ws.getColumn(job.columnIndex).width),cellHeight=(Number(ws.getRow(job.rowNum).height)||dims.row*72/96)*96/72;
     ws.addImage(imgId,kolExcelImageTwoCellPlacement(image,job.rowNum,cellWidth,cellHeight,job.columnIndex,2));
   }catch(_){}});
   if(window.BLExcelDates)BLExcelDates.normalizeExcelJsWorkbookDateColumns(wb);
-  const buffer=await wb.xlsx.writeBuffer(),d=new Date(),pad=x=>String(x).padStart(2,'0');
+  const buffer=await wb.xlsx.writeBuffer();
+  return {name:prepareEmailTopicWorkbookName(topicName,manufacturerName,options),buffer};
+}
+function prepareEmailTopicWorkbookName(topicName,manufacturerName,options={}){
+  const d=new Date(),pad=x=>String(x).padStart(2,'0');
   const topic=kolSafePricingFileName(topicName||'Email'),mfr=kolSafePricingFileName(manufacturerName||'Orders');
   const prefix=options.pricing?`Quotation_Request_${mfr}`:`Email_Table_${topic}_${mfr}`;
-  return {name:`${prefix}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`,buffer};
+  return `${prefix}_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`;
+}
+// E-posta Excel'i hücre önizlemesi taşır: görsel gerektiğinde bütçe seviyesine göre
+// küçültülür (imageMaxSide 0 = özgün). Genel Excel dışa aktarımları etkilenmez.
+const prepareEmailScaledImages=new WeakMap();
+async function prepareEmailWorkbookImage(job,options={}){
+  const cp=job.column.sourceKind==='cp',key=(cp?'xl:':'model:')+job.src;
+  const load=()=>cp?kolPrepareExcelImage(job.src):kolPrepareModelExcelImage(job.row);
+  const prepared=options.runCtx?await options.runCtx.image(key,load):await load();
+  const maxSide=Number(options.imageMaxSide)||0;
+  if(!prepared||!maxSide||Math.max(prepared.width,prepared.height)<=maxSide)return prepared;
+  let bySide=prepareEmailScaledImages.get(prepared);if(!bySide){bySide=new Map();prepareEmailScaledImages.set(prepared,bySide);}
+  if(!bySide.has(maxSide))bySide.set(maxSide,(async()=>{
+    const image=options.runCtx?await options.runCtx.source(key,prepared.dataUrl,maxSide):await kolLoadPricingImage(prepared.dataUrl);
+    if(!image)return prepared;
+    const scale=maxSide/Math.max(prepared.width,prepared.height);
+    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(prepared.width*scale));canvas.height=Math.max(1,Math.round(prepared.height*scale));
+    const ctx=canvas.getContext('2d');if(!ctx)return prepared;
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    return {dataUrl:canvas.toDataURL('image/jpeg',0.85),extension:'jpeg',width:canvas.width,height:canvas.height};
+  })());
+  return await bySide.get(maxSide);
+}
+/* E-posta gövdesi (Excel + tablo) bütçe seviyesine göre bir kez üretilir. Görsel
+   sütunu yoksa tek seviye vardır; aksi hâlde BLPricingAttachmentPlanner.BODY_LEVELS. */
+function prepareEmailBodyBuilder(rows,columns,{excel=false,table=false,topicName='',manufacturerName='',pricing=false,runCtx=null,onStage=null}={}){
+  const P=window.BLPricingAttachmentPlanner,levels=P?.BODY_LEVELS||[{excelSide:0,inlineSide:480}];
+  const pictures=(columns||[]).some(prepareEmailColumnIsPicture);
+  const count=(excel||table)&&pictures?levels.length:1,built=new Map();
+  const level=index=>{
+    const i=Math.max(0,Math.min(count-1,Number(index)||0));
+    if(!built.has(i))built.set(i,(async()=>{
+      const spec=levels[i]||levels[0];
+      // Yalnız özgün görselli seviye (0) sınırı aşacaksa üretilmez; daha küçük seviyeler hep üretilir.
+      const book=excel?await prepareEmailBuildTopicTableWorkbook(rows,columns,topicName,manufacturerName,{pricing,imageMaxSide:spec.excelSide,runCtx,skipAboveBytes:i===0&&count>1?PRICING_ATTACHMENT_LIMIT_BYTES:0}):null;
+      const workbook=book&&book.buffer?book:null;
+      if(table&&typeof onStage==='function')onStage('table');
+      const tableContent=table?await prepareEmailTopicTableContent(rows,columns,{maxSide:spec.inlineSide,runCtx}):{html:'',plain:'',inlineImages:[]};
+      if(typeof onStage==='function')onStage('attachments');
+      const inlineBytes=(tableContent.inlineImages||[]).reduce((sum,img)=>sum+pricingBase64Bytes(img.base64),0);
+      return {level:i,workbook,tableContent,excelBytes:workbook?workbook.buffer.byteLength:(book?.oversizedBytes||0),inlineBytes};
+    })());
+    return built.get(i);
+  };
+  return {levels:count,level};
 }
 
 function prepareEmailWorkbookFileEntry(workbook){
@@ -43512,7 +43435,7 @@ function prepareEmailGenericHtml(body,tableHtml=''){
   return `<!doctype html><html><body style="margin:0;padding:0;background:#ffffff;color:#101828;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;"><div style="max-width:1100px;margin:0;padding:8px 4px;">${mailTplToHtml(body)}${tableHtml||''}</div></body></html>`;
 }
 async function kolCreatePreparedEmailDraft({email,subject,text,html,attachmentPlan,kind,inlineImages}){
-  const plan=attachmentPlan||await pricingPrepareAttachmentPlan(null,[],[]);
+  const plan=attachmentPlan||{attachments:[]};
   const resp=await fetch('/api/email-drafts/pricing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     kind:kind||'PreparedEmail',to:email||'',subject,text:text||'',html:html||'',
     attachments:(plan.attachments||[]).map(a=>({filename:a.filename,mimeType:a.mimeType,base64:a.base64})),
@@ -45146,9 +45069,15 @@ function renderKolMfrModal(ctx){
     });
     // Genel konularda Add TPs açıksa seçili modellerin kayıtlı dosyaları da,
     // manuel ekler ve isteğe bağlı Excel ile birlikte 9,5 MB sınırına dahil edilir.
+    // Tek işlem önbelleği: model görselleri bir kez hazırlanır, dosyalar her üretici için yeniden küçültülmez.
+    const runCtx=pricingAttachmentRunContext();
+    const bodyStage=stage=>stage==='table'
+      ?prepareProgress.setStage('E-posta görselleri ve tablosu hazırlanıyor…','Preparing e-mail images and table…')
+      :prepareProgress.setStage('Ekler 9,5 MB sınırına göre düzenleniyor…','Arranging attachments under the 9.5 MB limit…');
     if(topicForDraft.kind!=='pricing'){
       const en=appLang==='en',results=[];
       let downloadDelay=0; // v6.43 — art arda indirmeler arasına gecikme
+      const planByContent=new Map(); // aynı satır + dosya kümesi için plan bir kez üretilir
       try{
         const dateText=new Date().toLocaleDateString('tr-TR');
         prepareProgress.setStage('E-posta içeriği hazırlanıyor…','Preparing e-mail content…');
@@ -45158,12 +45087,14 @@ function renderKolMfrModal(ctx){
             return n&&n.toLocaleLowerCase('tr-TR')===String(m.name||'').toLocaleLowerCase('tr-TR');
           });
           const rowsFor=own.length?own:selRows;
+          const filesFor=pricingFilesForManufacturer(m.name);
+          const contentKey=(own.length?own.map(r=>selRows.indexOf(r)).join(','):'*')+'|'+filesFor.map(f=>pricingFilesForDraft.indexOf(f)).join(',');
           prepareProgress.setStage('Excel ve ekler hazırlanıyor…','Preparing Excel and attachments…');
-          const tableWorkbook=topicContent.excel?await prepareEmailBuildTopicTableWorkbook(rowsFor,topicColumns,topicForDraft.name,m.name):null;
+          const tableBody=prepareEmailBodyBuilder(rowsFor,topicColumns,{excel:topicContent.excel,table:topicContent.table,topicName:topicForDraft.name,manufacturerName:m.name,runCtx,onStage:bodyStage});
           prepareProgress.setStage('Ekler 9,5 MB sınırına göre düzenleniyor…','Arranging attachments under the 9.5 MB limit…');
-          const attachmentPlans=await pricingPrepareAttachmentPlans(tableWorkbook,pricingFilesForManufacturer(m.name),rowsFor);
-          prepareProgress.setStage('E-posta görselleri ve tablosu hazırlanıyor…','Preparing e-mail images and table…');
-          const tableContent=topicContent.table?await prepareEmailTopicTableContent(rowsFor,topicColumns):{html:'',plain:'',inlineImages:[]};
+          if(!planByContent.has(contentKey))planByContent.set(contentKey,await pricingPrepareAttachmentPlans(tableBody,filesFor,rowsFor,runCtx));
+          const attachmentPlans=pricingPlansForWorkbookName(planByContent.get(contentKey),topicContent.excel?prepareEmailTopicWorkbookName(topicForDraft.name,m.name):'');
+          const tableContent=attachmentPlans[0]?.tableContent||{html:'',plain:'',inlineImages:[]};
           const tableHtml=tableContent.html,tablePlain=tableContent.plain;
           const baseSubject=prepareEmailBuildSubject(topicForDraft,rowsFor,m.name,topicSourceKind,dateText);
           for(let pi=0;pi<attachmentPlans.length;pi++){
@@ -45190,6 +45121,7 @@ function renderKolMfrModal(ctx){
       }catch(err){
         showToast((en?'E-mail preparation error: ':'E-posta hazırlama hatası: ')+(err?.message||String(err)));
       }finally{
+        runCtx.destroy();
         prepareProgress.stop();
         if(btn){btn.disabled=false;window.BLTableToolbarActionCleanup?.finish?.(btn,null);}
         if(SRC.persist)updateKolSendBtnState();else if(typeof updateShippingBtnVisibility==='function')updateShippingBtnVisibility();
@@ -45205,16 +45137,20 @@ function renderKolMfrModal(ctx){
     const quotationRequestId=String(quotationRequest?.id||'');
     const results=[]; let changed=false;
     let downloadDelay=0; // v6.43 — art arda indirmeler arasına gecikme
+    // Send to Pricing'de modeller, dosyalar ve tablo her üretici için aynıdır: Excel,
+    // tablo ve ek planı BİR KEZ hazırlanır; üreticiye göre yalnız Excel adı değişir.
+    let sharedPricingPlans=null,pricingBody=null;
     try{
       for(const m of checked){
         let workbook=null;
         try{
           prepareProgress.setStage('Fiyatlama Excel’i hazırlanıyor…','Preparing pricing Excel…');
-          workbook=topicContent.excel?await prepareEmailBuildTopicTableWorkbook(selRows,topicColumns,topicForDraft.name,m.name,{pricing:true}):null;
+          pricingBody=pricingBody||prepareEmailBodyBuilder(selRows,topicColumns,{excel:topicContent.excel,table:topicContent.table,topicName:topicForDraft.name,manufacturerName:m.name,pricing:true,runCtx,onStage:bodyStage});
           prepareProgress.setStage('Ekler 9,5 MB sınırına göre düzenleniyor…','Arranging attachments under the 9.5 MB limit…');
-          const attachmentPlans=await pricingPrepareAttachmentPlans(workbook,pricingFilesForDraft,selRows);
-          prepareProgress.setStage('E-posta görselleri ve tablosu hazırlanıyor…','Preparing e-mail images and table…');
-          const tableContent=topicContent.table?await prepareEmailTopicTableContent(selRows,topicColumns):{html:'',plain:'',inlineImages:[]};
+          sharedPricingPlans=sharedPricingPlans||await pricingPrepareAttachmentPlans(pricingBody,pricingFilesForDraft,selRows,runCtx);
+          const attachmentPlans=pricingPlansForWorkbookName(sharedPricingPlans,topicContent.excel?prepareEmailTopicWorkbookName(topicForDraft.name,m.name,{pricing:true}):'');
+          workbook=attachmentPlans[0]?.workbook||null;
+          const tableContent=attachmentPlans[0]?.tableContent||{html:'',plain:'',inlineImages:[]};
           const tableHtml=tableContent.html,tablePlain=tableContent.plain;
           const baseSubject=prepareEmailBuildSubject(topicForDraft,selRows,m.name,topicSourceKind,mailDate);
           for(let pi=0;pi<attachmentPlans.length;pi++){
@@ -45239,7 +45175,8 @@ function renderKolMfrModal(ctx){
           }
         }catch(err){
           results.push({manufacturer:m.name,ok:false,error:err?.message||String(err)});
-          // Sunucu taslağı oluşturamadığında hazırlanmış Excel'in kaybolmasını önle.
+          // Sunucu taslağı ya da ek planı oluşturulamadığında hazırlanmış Excel'in kaybolmasını önle.
+          if(!workbook&&pricingBody&&topicContent.excel){try{for(let li=0;li<pricingBody.levels&&!workbook;li++){const b=await pricingBody.level(li);if(b.workbook)workbook={...b.workbook,name:prepareEmailTopicWorkbookName(topicForDraft.name,m.name,{pricing:true})};}}catch(_){}}
           if(workbook) kolDownloadBuffer(workbook.buffer,workbook.name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         }
       }
@@ -45249,8 +45186,9 @@ function renderKolMfrModal(ctx){
       if(okCount) showToast(appLang==='en'?`${okCount} draft email(s) created.`:`${okCount} taslak e-posta oluşturuldu.`);
       else showToast(appLang==='en'?'Send to Pricing could not be completed. Check the error details in the result window.':'Send to Pricing tamamlanamadı. Sonuç penceresindeki hata açıklamasını kontrol et.');
     }catch(err){
-      showToast('Send to Pricing hatası: '+(err?.message||String(err)));
+      showToast((appLang==='en'?'Send to Pricing error: ':'Send to Pricing hatası: ')+(err?.message||String(err)));
     }finally{
+      runCtx.destroy();
       prepareProgress.stop();
       if(btn){btn.disabled=false;window.BLTableToolbarActionCleanup?.finish?.(btn,null);}
       if(SRC.persist) updateKolSendBtnState(); else if(typeof updateShippingBtnVisibility==='function') updateShippingBtnVisibility();

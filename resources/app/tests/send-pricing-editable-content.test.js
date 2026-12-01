@@ -124,8 +124,10 @@ test('task-specific pricing opens the shared editor and uses its selections for 
   const taskPreview=between('if(pricingTaskV2){','const head=`<div class="mailTopicListHead">');
   assert.match(taskPreview,/data-mail-topic-edit=/);
   const flow=between('mailTopicSelect(topicForDraft.kind,topicForDraft.id);','/* Pricing Workspace V2 — quotation reminder.');
-  assert.match(flow,/workbook=topicContent.excel\?await prepareEmailBuildTopicTableWorkbook\(selRows,topicColumns,topicForDraft.name,m.name,\{pricing:true\}\):null/);
-  assert.match(flow,/topicContent.table\?await prepareEmailTopicTableContent\(selRows,topicColumns\)/);
+  assert.match(flow,/prepareEmailBodyBuilder\(selRows,topicColumns,\{excel:topicContent.excel,table:topicContent.table,topicName:topicForDraft.name,manufacturerName:m.name,pricing:true,runCtx,onStage:bodyStage\}\)/);
+  const builder=between('function prepareEmailBodyBuilder(','\n}\n');
+  assert.match(builder,/excel\?await prepareEmailBuildTopicTableWorkbook\(rows,columns,topicName,manufacturerName,\{pricing,imageMaxSide:spec\.excelSide,runCtx,skipAboveBytes:/);
+  assert.match(builder,/table\?await prepareEmailTopicTableContent\(rows,columns,\{maxSide:spec\.inlineSide,runCtx\}\)/);
   assert.doesNotMatch(flow,/kolBuildPricingPreviewImages|previews:|topicTableEntries|kolBuildPricingRequestWorkbook/);
   assert.match(flow,/recordRequest\(SRC.persist\?'collection':'cp',selRows,checked\)/,'quotation history is preserved');
 });
