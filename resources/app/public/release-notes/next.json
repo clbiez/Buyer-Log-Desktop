@@ -42,8 +42,8 @@
         "en": "Large Excel attachments are fitted into e-mail drafts automatically"
       },
       "body": {
-        "tr": "Fiyatlama ve genel e-posta taslaklarında Excel ve diğer ekler 9,5 MB sınırını aşarsa Excel ekinin e-posta sürümü kullanılır. Excel tek başına bu sınırı aştığında artık hata verilmez; ekler sığıyorsa Excel orijinal kalır. Sonuç penceresi sıkıştırmayı gösterir ve Excel bağlantısı orijinal dosyayı indirir.",
-        "en": "In pricing and general e-mail drafts, the e-mail version of the Excel attachment is used when Excel plus the other attachments exceeds the 9.5 MB limit. An Excel file over the limit on its own no longer causes an error; if the attachments fit, the Excel stays original. The result window shows the compression and its Excel link downloads the original file."
+        "tr": "Fiyatlama ve genel e-posta taslaklarında Excel ve diğer ekler 9,5 MB sınırını aşarsa Buyer Log önce kayıpsız yolları (GZIP/ZIP) dener; bunlar yetiyorsa Excel orijinal kalır. Ancak model görsellerinin küçültülmesi ya da taslağın bölünmesi gerekecekse veya Excel tek başına sınırı aşıyorsa Excel ekinin e-posta sürümü kullanılır; tek başına büyük Excel artık hata vermez. Sonuç penceresi sıkıştırmayı gösterir ve Excel bağlantısı orijinal dosyayı indirir.",
+        "en": "In pricing and general e-mail drafts, when Excel plus the other attachments exceeds the 9.5 MB limit, Buyer Log first tries lossless options (GZIP/ZIP); if they suffice, the Excel stays original. Only when model images would have to be reduced or the draft split, or the Excel alone exceeds the limit, is the e-mail version of the Excel attachment used; a large Excel on its own no longer causes an error. The result window shows the compression and its Excel link downloads the original file."
       },
       "visual": {
         "kind": "none"

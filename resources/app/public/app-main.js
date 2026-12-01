@@ -42865,7 +42865,7 @@ function pricingMultipartInstructions(chunkedNames){
   const en=`Buyer Log attachments were split into numbered parts to stay below the 9.5 MB email limit.\r\n\r\nSave all .001, .002 and .003 parts with the same base name in one folder, then open the .001 file with 7-Zip.\r\n\r\nSplit files:\r\n${names.map(x=>'• '+x).join('\r\n')}`;
   return new Blob([appLang==='en'?en:tr],{type:'text/plain;charset=utf-8'});
 }
-async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
+async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows,options={}){
   const excelBytes=workbook?.buffer?.byteLength||0;
   if(workbook && !excelBytes) throw new Error(appLang==='en'?'The pricing Excel file could not be prepared.':'Fiyatlama Excel dosyası hazırlanamadı.');
   if(excelBytes>=PRICING_ATTACHMENT_LIMIT_BYTES) throw new Error(appLang==='en'?'The Excel attachment alone reaches the 9.5 MB limit. Reduce the pricing Excel columns or images.':'Excel eki tek başına 9,5 MB sınırına ulaşıyor. Fiyatlama Excel sütunlarını veya görsellerini azalt.');
@@ -42905,7 +42905,7 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
       // Supplier Checklist Excel gibi doğrudan eklenmesi istenen dosyaları
       // GZIP/ZIP'e dönüştürmeyiz; alıcı .xlsx dosyasını doğrudan açabilmelidir.
       if(fixed[i].directAttachment) continue;
-      const zipped=await pricingGzipFile(fixed[i].source);
+      const zipped=await pricingLosslessOnce(options.losslessCache,fixed[i].source,()=>pricingGzipFile(fixed[i].source));
       if(zipped){
         fixedBytes-=fixed[i].source.size||0;
         fixed[i]={...fixed[i],source:zipped.blob,name:zipped.name,mimeType:zipped.mimeType,compressed:true,archive:true};
@@ -42920,10 +42920,11 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
   const directFixed=fixed.filter(x=>x.directAttachment);
   const archivableFixed=fixed.filter(x=>!x.directAttachment);
   if(archivableFixed.length){
-    const candidate=await pricingZipFiles(
-      entries.filter(x=>!x.isImage&&!x.isPdf&&!x.directAttachment).map(item=>({source:item.file,name:item.file.name})),
+    const zipItems=entries.filter(x=>!x.isImage&&!x.isPdf&&!x.directAttachment);
+    const candidate=await pricingLosslessOnce(options.losslessCache,'zip:'+zipItems.map(x=>x.index).join(','),()=>pricingZipFiles(
+      zipItems.map(item=>({source:item.file,name:item.file.name})),
       'Model_Files.zip'
-    );
+    ));
     const archivableBytes=archivableFixed.reduce((sum,x)=>sum+(x.source.size||0),0);
     if(candidate && candidate.blob.size<archivableBytes){
       fixedArchive=candidate;
@@ -42957,6 +42958,11 @@ async function pricingPrepareAttachmentPlan(workbook,fileEntries,rows){
   // Sıkıştırılabilir dosyaların tamamına AYNI sıkıştırma kademesi uygulanır (eşit oran).
   // Önce özgün hâlleriyle sığıyorlarsa hiçbirine dokunulmaz; sığmıyorsa en yüksek
   // kaliteli kademeden başlanır ve hepsi birlikte sığana kadar tek tık aşağı inilir.
+  // Kayıpsız kip: orijinal model görsel/PDF'leri sığmıyorsa kayıplı küçültmeye hiç
+  // başlamadan durulur; çağıran önce Excel'in e-posta sürümünü dener.
+  if(options.losslessOnly&&compressibleItems.reduce((s,x)=>s+(x.file.size||0),0)>availableForModels){
+    const err=new Error('Lossy attachment compression required');err.code='PRICING_LOSSY_REQUIRED';throw err;
+  }
   const compressors=[];
   try{
     for(const item of compressibleItems) compressors.push(await pricingBuildCompressor(item));
@@ -43090,28 +43096,65 @@ async function pricingPrepareMultipartAttachmentPlans(workbook,fileEntries,rows)
   plans.forEach((p,i)=>{p.partIndex=i+1;p.partCount=plans.length;});
   return plans;
 }
-/* Excel + ekler e-posta sınırına sığmıyorsa Excel'in e-posta sürümü (görseller
-   e-posta çözünürlüğünde, veri/biçim/yerleşim aynı) kullanılır; böylece model
-   dosyaları daha az küçültülür, taslak gereksiz yere parçalara bölünmez ve tek
-   başına büyük Excel artık hata vermez. Sığıyorsa Excel orijinal kalır. Sonuç
-   penceresindeki ayrı Excel bağlantısı her zaman orijinal kitabı verir. */
-async function pricingFitWorkbookForEmail(workbook,fileEntries){
-  const size=window.BLExcelExportSize,excelBytes=workbook?.buffer?.byteLength||0;
-  if(!size||!excelBytes)return workbook;
-  const otherBytes=(fileEntries||[]).reduce((sum,entry)=>sum+(Number((entry?.file||entry)?.size)||0),0);
-  if(!size.needsEmailCompression(excelBytes,otherBytes))return workbook;
+/* Excel + ekler e-posta sınırına sığmıyorsa önce ORİJİNAL Excel ile yalnız kayıpsız
+   yollar (GZIP/ZIP) denenir; yetiyorsa Excel'e dokunulmaz. Model görsel/PDF'lerinin
+   kayıplı küçültülmesi, taslağın bölünmesi gerekiyorsa ya da Excel tek başına sınırı
+   aşıyorsa Excel'in e-posta sürümü (görseller e-posta çözünürlüğünde, veri/biçim/
+   yerleşim aynı) kullanılır. Sonuç penceresindeki ayrı Excel bağlantısı her zaman
+   orijinal kitabı verir. */
+// Aynı taslak hazırlığında kayıpsız GZIP/ZIP sonucu bir kez üretilir; kayıpsız
+// deneme ile Excel sıkıştırıldıktan sonraki planlama aynı sonucu paylaşır.
+function pricingLosslessOnce(cache,key,make){
+  if(!cache)return make();
+  if(!cache.has(key))cache.set(key,Promise.resolve().then(make).catch(()=>null));
+  return cache.get(key);
+}
+// Kayıpsız yolun (GZIP/ZIP) sığdırma şansını ucuzca tahmin eder: her arşivlenebilir
+// dosyanın ilk 256 KB'ı sıkıştırılıp oran tüm dosyaya uygulanır. Görsel/PDF ve doğrudan
+// ekler kayıpsız kipte ham boyutlarıyla sayılır. Tahmin yalnız denemeyi atlamak için
+// kullanılır; asıl karar planlayıcınındır (yanılırsa sonuç yine doğrudur).
+const PRICING_LOSSLESS_SAMPLE_BYTES=256*1024;
+async function pricingEstimateLosslessBytes(fileEntries){
+  let total=0;
+  for(const entry of fileEntries||[]){
+    const file=entry?.file||entry,size=Number(file?.size)||0;
+    if(!size)continue;
+    const raw=/^image\//i.test(String(file.type||''))||pricingIsPdf(file)||entry?.directAttachment===true;
+    if(raw){total+=size;continue;}
+    const sample=file.slice(0,Math.min(size,PRICING_LOSSLESS_SAMPLE_BYTES));
+    const zipped=await pricingGzipFile(sample);
+    total+=zipped?Math.ceil(size*zipped.blob.size/(sample.size||1)):size;
+  }
+  return total;
+}
+function pricingIsAttachmentFitError(err){return err?.code==='PRICING_MULTIPART_REQUIRED'||err?.code==='PRICING_LOSSY_REQUIRED'||/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''));}
+async function pricingFitWorkbookForEmail(workbook){
+  const excelBytes=workbook?.buffer?.byteLength||0;
   try{
-    const result=await size.compressForEmail(workbook.buffer);
+    const result=await window.BLExcelExportSize.compressForEmail(workbook.buffer);
     if(!(result.compressedBytes<excelBytes))return workbook;
     return {...workbook,buffer:result.bytes,emailCompression:{originalBytes:excelBytes,compressedBytes:result.compressedBytes}};
   }catch(err){console.warn('Excel e-posta sıkıştırması:',err?.message||err);return workbook;}
 }
 async function pricingPrepareAttachmentPlans(workbook,fileEntries,rows){
-  const emailWorkbook=await pricingFitWorkbookForEmail(workbook,fileEntries);
+  const size=window.BLExcelExportSize,excelBytes=workbook?.buffer?.byteLength||0;
+  let emailWorkbook=workbook;
+  const losslessCache=new Map();
+  if(size&&excelBytes){
+    const otherBytes=(fileEntries||[]).reduce((sum,entry)=>sum+(Number((entry?.file||entry)?.size)||0),0);
+    if(size.needsEmailCompression(excelBytes,otherBytes)){
+      const estimated=await pricingEstimateLosslessBytes(fileEntries);
+      if(excelBytes<PRICING_ATTACHMENT_LIMIT_BYTES&&!size.needsEmailCompression(excelBytes,estimated)){
+        try{return [await pricingPrepareAttachmentPlan(workbook,fileEntries,rows,{losslessOnly:true,losslessCache})];}
+        catch(err){if(!pricingIsAttachmentFitError(err))throw err;}
+      }
+      emailWorkbook=await pricingFitWorkbookForEmail(workbook);
+    }
+  }
   const mark=plans=>{if(emailWorkbook?.emailCompression)plans.forEach(plan=>{if(plan.excelBytes)plan.excelEmailCompression=emailWorkbook.emailCompression;});return plans;};
-  try{return mark([await pricingPrepareAttachmentPlan(emailWorkbook,fileEntries,rows)]);}
+  try{return mark([await pricingPrepareAttachmentPlan(emailWorkbook,fileEntries,rows,{losslessCache})]);}
   catch(err){
-    if(err?.code!=='PRICING_MULTIPART_REQUIRED' && !/9[,.]5 MB|attachment limit|ek sınır|sığdırılamadı|fit/i.test(String(err?.message||''))) throw err;
+    if(!pricingIsAttachmentFitError(err)) throw err;
     return mark(await pricingPrepareMultipartAttachmentPlans(emailWorkbook,fileEntries,rows));
   }
 }

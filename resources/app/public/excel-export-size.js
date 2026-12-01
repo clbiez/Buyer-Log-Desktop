@@ -32,8 +32,9 @@
 
   function isWorkbookName(name) { return /\.xlsx$/i.test(String(name || '')); }
   function shouldOfferChoice(name, byteLength) { return isWorkbookName(name) && Number(byteLength) >= PROMPT_MIN_BYTES; }
-  // E-posta taslağı: Excel ancak Excel + diğer ekler sınıra sığmıyorsa sıkıştırılır;
-  // sığıyorsa orijinal kalite korunur.
+  // E-posta taslağı ön kapısı: ham Excel + diğer ekler sınıra sığıyorsa Excel'e hiç
+  // dokunulmaz. Sığmıyorsa çağıran önce kayıpsız yolları (GZIP/ZIP) dener; Excel
+  // yalnız kayıplı küçültme/bölme gerekecekse sıkıştırılır (app-main planlayıcısı).
   function needsEmailCompression(excelBytes, otherBytes) {
     const excel = Number(excelBytes) || 0;
     return excel > 0 && excel + (Number(otherBytes) || 0) >= EMAIL_LIMIT_BYTES;
