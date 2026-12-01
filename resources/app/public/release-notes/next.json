@@ -181,6 +181,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-outage-no-data-loss",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Sunucu kesintisinde eklenen üretici ve fiyatlar silinmez",
+        "en": "Manufacturers and prices added during a server outage are no longer deleted"
+      },
+      "body": {
+        "tr": "Sunucu kısa süreliğine ulaşılamazken (ör. yeniden başlarken) tablodan eklenen üretici ve girilen fiyatlar artık silinmez: değişiklik ekranda kırmızı “kaydedilmedi” işaretiyle kalır ve sunucu döner dönmez otomatik kaydedilir. Kesinti uzun sürse de fiyatlar bırakılmaz; kaydedilene kadar kapatma uyarısı gösterilir.",
+        "en": "Manufacturers added from the table and prices entered while the server is briefly unreachable (for example while it restarts) are no longer deleted: the change stays on screen marked red as “not saved” and is saved automatically as soon as the server is back. Prices are kept even during a long outage, and closing shows a warning until they are saved."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
