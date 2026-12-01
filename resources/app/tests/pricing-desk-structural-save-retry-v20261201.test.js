@@ -30,7 +30,10 @@ function fakeServer(initial) {
     if (m && method === 'PUT') {
       const id = decodeURIComponent(m[1]), current = server.requests.get(id);if (!current) fail(404, 'QUOTATION_NOT_FOUND');
       const known = new Map(current.items.map(item => [item.id, item]));
-      const next = { ...current, ...body, items: body.items.map(item => { const prior = known.get(item.id);const changed = !prior || prior.price !== item.price || !!prior.approved !== !!item.approved;return { ...item, rev: prior ? (changed ? (prior.rev || 0) + 1 : prior.rev || 0) : (item.price ? 1 : 0) }; }) };
+      // Gerçek sunucu kuralı (quotations-store reconcileLines): gönderilen rev sunucudakinden eskiyse satır sunucu değerinde kalır.
+      const next = { ...current, ...body, items: body.items.map(item => { const prior = known.get(item.id);if (!prior) return { ...item, rev: item.price ? 1 : 0 };
+        if (item.rev != null && Number(item.rev) < (prior.rev || 0)) return { ...item, price: prior.price, approved: prior.approved, dropped: prior.dropped, rev: prior.rev };
+        const changed = prior.price !== item.price || !!prior.approved !== !!item.approved;return { ...item, rev: changed ? (prior.rev || 0) + 1 : prior.rev || 0 }; }) };
       server.requests.set(id, next);return { request: clone(next) };
     }
     m = url.match(/^\/api\/quotations\/([^/]+)\/lines\/([^/]+)$/);
@@ -146,16 +149,15 @@ test('çevrimdışıyken art arda başarısız kayıtlar tek bekleyen iş bırak
   assert.equal(c.api.qHasUnsavedWork(), false, 'bekleyen yapı sayacı sızmaz (kapanış uyarısı takılı kalmaz)');
 });
 
-test('kalıcı hata (422) bekleyen denemeyi de bırakır; sonraki kayıt yapı farkını yeniden gönderir', async () => {
+test('kalıcı hata (422) bekleyen denemeyi de bırakır; reddedilen değişiklik kaydedilmiş gibi ekranda kalmaz', async () => {
   const { server, c, req } = await setup();
   server.down = true;addManufacturer(req, 'B', 'b1');c.api.qSave(req);await c.flush();
-  server.down = false;const handle = server.handle;let reject = true;
-  server.handle = (url, options) => { if (reject && options?.method === 'PUT') { const error = new Error('Geçersiz'); error.status = 422; throw error; } return handle(url, options); };
+  server.down = false;const handle = server.handle;
+  server.handle = (url, options) => { if (options?.method === 'PUT') { const error = new Error('Geçersiz'); error.status = 422; throw error; } return handle(url, options); };
   await c.advance(5000);
   assert.equal(c.api.qHasUnsavedWork(), false, 'kalıcı hatada sayaç sıfırlanır');
   assert.ok(c.toasts.some(text => text.includes('Geçersiz')), 'kullanıcı kalıcı hatayı görür');
-  reject = false;req.note = 'yeni not';c.api.qSave(req);await c.advance(5000);
-  assert.ok(server.requests.get('q1').items.some(item => item.id === 'b1'), 'beklenen hâl sıfırlandığı için üretici sonraki kayıtla gider');
+  assert.equal(c.api.qLoad().requests[0].items.some(item => item.id === 'b1'), false, 'sunucunun reddettiği satır gerçek sunucu hâline döner');
 });
 
 test('yarış: sunucu döndüğünde PUT bir kez daha 503 alırsa yeni satırın fiyatı PATCH ile 404’e gitmez, kayıp olmaz', async () => {
@@ -169,4 +171,35 @@ test('yarış: sunucu döndüğünde PUT bir kez daha 503 alırsa yeni satırın
   assert.equal(server.requests.get('q1').items.find(item => item.id === 'b1')?.price, '7');
   assert.equal(c.api.qLoad().requests[0].items.find(item => item.id === 'b1')?.price, '7');
   assert.equal(c.api.qHasUnsavedWork(), false);
+});
+
+test('yapı kaydı beklerken başka kullanıcının girdiği fiyat yeniden denenen PUT ile eski değere ezilmez', async () => {
+  const { server, c, req } = await setup();
+  server.down = true;addManufacturer(req, 'B', 'b1');c.api.qSave(req);await c.flush();
+  server.down = false;
+  const line = server.requests.get('q1').items.find(item => item.id === 'a1');line.price = '8';line.rev = 2;   // B kullanıcısının PATCH'i
+  await c.api.qHydrateShared(true);   // A canlı senkronla sunucu hâlini alır (yerel talep bekleyen yapı kaydı yüzünden birleşmez)
+  await c.advance(120000);
+  const saved = server.requests.get('q1');
+  assert.equal(saved.items.find(item => item.id === 'a1').price, '8', "B'nin fiyatı korunur");
+  assert.ok(saved.items.some(item => item.id === 'b1'), "A'nın eklediği üretici yine kaydedilir");
+});
+
+test('tarayıcı çevrimdışı bildirse de yerel sunucu dönünce kayıt zamanlayıcıyla tamamlanır', async () => {
+  const { server, c, req } = await setup();
+  server.down = true;c.ctx.navigator.onLine = false;
+  addManufacturer(req, 'B', 'b1');c.api.qSave(req);await c.flush();
+  req.items[0].price = '4';c.api.qSave(req);await c.flush();
+  server.down = false;await c.advance(120000);   // "online" olayı gelmeden
+  assert.ok(server.requests.get('q1').items.some(item => item.id === 'b1'));
+  assert.equal(server.requests.get('q1').items[0].price, '4');
+  assert.equal(c.api.qHasUnsavedWork(), false);
+});
+
+test('uzun kesintide kullanıcı bir kez açıkça uyarılır; değişiklik bırakılmaz', async () => {
+  const { server, c, req } = await setup();
+  server.down = true;req.items[0].price = '4';c.api.qSave(req);await c.flush();
+  await c.advance(15 * 60 * 1000);
+  assert.equal(c.toasts.filter(text => text.includes('uzun süredir')).length >= 1, true);
+  assert.equal(c.api.qLoad().requests[0].items[0].price, '4');
 });

@@ -354,7 +354,15 @@
      dönene kadar yeniden denenir; kapanış koruması bekleyen işi görür. Eskiden 8 denemeden (~2,5 dk)
      sonra sunucu hâline dönülüyor, ardışık çöküşlerde girilen fiyat siliniyordu. Gerçek çekişme
      (409) ve kalıcı hatalar (403/404/422) eskisi gibi sınırlıdır. */
-  const qRetryDelay=attempt=>Q_RETRY_DELAYS[Math.min(Math.max(0,attempt-1),Q_RETRY_DELAYS.length-1)];
+  // Çevrimdışı bildirilse de zamanlayıcı kurulur: masaüstünde sunucu yereldir (ağ olmadan da dönebilir).
+  const qRetryDelay=(attempt,offline=false)=>offline?Q_RETRY_DELAYS[Q_RETRY_DELAYS.length-1]:Q_RETRY_DELAYS[Math.min(Math.max(0,attempt-1),Q_RETRY_DELAYS.length-1)];
+  // Uzun süren kesintide (~2,5 dk) değişiklik bırakılmaz ama kullanıcı bir kez açıkça uyarılır.
+  let qLongOutageNoticeAt=0;
+  function qLongOutageNotice(attempt){
+    if(attempt!==Q_RETRY_DELAYS.length||Date.now()-qLongOutageNoticeAt<60000||typeof showToast!=='function')return;
+    qLongOutageNoticeAt=Date.now();
+    showToast(qLang('Sunucuya uzun süredir ulaşılamıyor. Kaydedilmemiş fiyatlar ekranda kırmızı işaretli korunuyor ve otomatik yeniden deneniyor; uygulamayı kapatmayın.','The server has been unreachable for a while. Unsaved prices are kept on screen marked red and retried automatically; do not close the app.'));
+  }
   const qRetryAllowed=(err,attempt)=>qTransientSaveError(err)&&(err?.status!==409||attempt<=Q_RETRY_DELAYS.length);
   if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('online',()=>{qSyncState.unsaved.forEach(item=>{const req=qLoad().requests.find(r=>r.id===item.requestId);if(!req)return;if(item.structural)qRetryStructuralSoon(req.id,0);else qRetryLineSoon(req,item.lineId,item.source,0);});qSyncEmit();});
   // Sunucunun bildiği son hâlde bu satır yoksa (yeni eklenen üretici/model satırı) satır olayı
@@ -389,7 +397,7 @@
           qPendingLines.set(key,{...next,patch:{...next.patch,...(newer?.patch||{})},source:newer?.source||next.source});
           qSyncState.unsaved.set(key,{requestId:req.id,lineId:op.lineId,attempt,source:next.source});
           if(!prior&&typeof showToast==='function')showToast(qLang('Fiyat kaydedilemedi; ekranda kırmızı işaretli, otomatik yeniden deneniyor.','Price was not saved; it is marked red and will be retried automatically.'));
-          if(!offline)qRetryLineSoon(req,op.lineId,next.source,qRetryDelay(attempt));
+          qLongOutageNotice(attempt);qRetryLineSoon(req,op.lineId,next.source,qRetryDelay(attempt,offline));
           return;
         }
         // Sunucu satırı tanımıyorsa ve sunucu hâlinde de yoksa bu, gönderilememiş bir yapı değişikliğidir:
@@ -498,8 +506,12 @@
     qQueue(async()=>{
       // Her satır, bilinen son sunucu revizyonuyla gönderilir: başka bir
       // kullanıcının bu arada girdiği fiyat bu kayıtla ezilmez.
+      // Satırın gönderilen revizyonu, yerel değerin dayandığı revizyondur (sunucunun son revizyonundan
+      // büyük olamaz). Yapı kaydı beklerken gelen hydrate sunucu hâlini ilerletir ama yerel satıra
+      // birleşmez; en son sunucu revizyonunu göndermek, başka kullanıcının bu arada girdiği fiyatı eski
+      // yerel fiyatla ezerdi. Sunucu, eski revizyonlu satırda kendi değerini korur (reconcileLines).
       const known=new Map((qServerState.get(req.id)?.items||[]).map(item=>[item.id,item.rev||0]));
-      const body={...req,items:(req.items||[]).map(item=>known.has(item.id)?{...item,rev:known.get(item.id)}:item)};
+      const body={...req,items:(req.items||[]).map(item=>known.has(item.id)?{...item,rev:Math.min(known.get(item.id),Math.max(0,Number(item.rev)||0))}:item)};
       const key=`${req.id}\u0000*`;
       let data=null,err=null;
       try{data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}`,{method:'PUT',body:JSON.stringify(body)});}catch(error){err=error;}
@@ -521,8 +533,9 @@
         qSyncState.unsaved.set(key,{requestId:req.id,lineId:'*',attempt:retry.attempt,structural:true});
         // Bu talep için zaten bir yeniden deneme bekliyorsa o, gönderim anındaki en güncel hâli taşır.
         // Talep başına tek bekleyen deneme sayacı tutar; o, gönderim anındaki en güncel hâli taşır.
+        qLongOutageNotice(retry.attempt);
         if(retry.pending)qStructuralSave(req.id,-1);
-        else{retry.pending=true;if(!offline)retry.timer=setTimeout(()=>qRetryStructuralNow(req.id),qRetryDelay(retry.attempt));}
+        else{retry.pending=true;retry.timer=setTimeout(()=>qRetryStructuralNow(req.id),qRetryDelay(retry.attempt,offline));}
         qStructuralRetries.set(req.id,retry);qSyncEmit();
         return;
       }
@@ -530,7 +543,8 @@
       qStructuralSave(req.id,-1);
       const server=qServerState.get(req.id);if(server)qExpectedState.set(req.id,server);
       if(typeof showToast==='function')showToast((err?.message||qLang('Quotation kaydedilemedi.','Quotation could not be saved.')));
-      if(err?.status===403)await qHydrateShared(true);
+      // Sunucunun kalıcı olarak reddettiği değişiklik kaydedilmiş gibi ekranda kalmaz (satır olaylarıyla aynı kural).
+      if(!qStructuralSaves.has(req.id)){const before=qOpenWorkspaceSignature();await qHydrateShared(true);qRefreshOpenWorkspace(before);}
       qSyncEmit();
     });
   }
