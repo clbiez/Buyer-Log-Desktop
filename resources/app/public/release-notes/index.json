@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.32",
+      "publishedAt": "2026-12-01",
+      "title": {
+        "tr": "Fiyat Masası: sunucu kesintisinde fiyatlar ve üreticiler silinmez",
+        "en": "Pricing Desk: prices and manufacturers are no longer deleted during a server outage"
+      },
+      "stats": {
+        "features": 0,
+        "improvements": 0,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.32/release.json"
+    },
+    {
       "version": "8.0.31",
       "publishedAt": "2026-12-01",
       "title": {
