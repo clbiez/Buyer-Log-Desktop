@@ -64,12 +64,12 @@ test('workspace opening starts one prewarm per session with background priority'
   assert.equal(h.prewarm.noteSession(req()),true);assert.equal(h.prewarm.noteSession(req()),false,'same session runs once');
   await until(()=>h.pool.jobs.length===1);
   assert.equal(h.pool.jobs[0].options.priority,'background');assert.equal(h.pool.jobs[0].payload.parts,'fast');
-  h.pool.jobs[0].resolve({});await until(()=>h.pool.jobs.length===2);
-  assert.equal(h.pool.jobs[1].payload.parts,'full');assert.equal(h.pool.jobs[1].options.priority,'background');
-  h.pool.jobs[1].resolve({});
+  h.pool.jobs[0].resolve({});
   await until(()=>h.prewarm.statusFor(req()).state==='done');
-  assert.deepEqual(h.projections,['cp','orders','collection-catalog']);
-  assert.deepEqual(h.prewarm.statusFor(req()).overview,{fast:'ready',full:'ready'});
+  // 8.0.30: yalnız ana çalışma alanları (CP, Koleksiyon) önceden hazırlanır; Siparişler açılınca.
+  assert.deepEqual(h.projections,['cp','collection-catalog']);
+  // Tam aşama (ikinci karar motoru) kaldırılan karar widget'larına aitti: açılışta kurulmaz.
+  assert.deepEqual(h.prewarm.statusFor(req()).overview,{fast:'ready'});assert.equal(h.pool.jobs.length,1);
   // Yeni oturum (yeniden giriş) tekrar ısıtır.
   assert.equal(h.prewarm.noteSession(req('bl=def')),true);
 });
@@ -78,7 +78,7 @@ test('areas, logged-out sessions and the server switch gate the prewarm',async()
   const none=setup({areas:['orders']});none.prewarm.noteSession(req());
   await until(()=>none.prewarm.statusFor(req()).state==='done');
   assert.equal(none.pool.jobs.length,0,'no overview area → no overview model');
-  assert.deepEqual(none.projections,['orders']);
+  assert.deepEqual(none.projections,[],'Siparişler açılışta hazırlanmaz (8.0.30)');
   const out=setup({session:false});out.prewarm.noteSession(req());
   await until(()=>out.prewarm.statusFor(req()).state==='skipped');
   assert.equal(out.pool.jobs.length,0);assert.deepEqual(out.projections,[]);
@@ -97,12 +97,11 @@ test('a client asking for the same Overview body joins the running prewarm inste
   await tick();assert.equal(h.pool.jobs[0].done,false,'joined prewarm keeps running');
   h.pool.jobs[0].resolve({fast:true});
   assert.equal((await client).body,'{"fast":true}');
-  await until(()=>h.pool.jobs.length===3);
-  assert.equal(h.pool.jobs[2].payload.parts,'full');assert.equal(h.pool.jobs[2].options.priority,'interactive','joined run continues as interactive');
-  h.pool.jobs[1].resolve({});h.pool.jobs[2].resolve({});await orders;
+  h.pool.jobs[1].resolve({});await orders;
+  await until(()=>h.prewarm.statusFor(req()).state==='done');assert.equal(h.pool.jobs.length,2,'no full-part prewarm follows');
   // Farklı gövde katılmaz; servis doğrudan çağrılır.
   const other=h.proxy.model(req(),{version:1,lang:'en',parts:'fast',filters:{}},{});await tick();
-  assert.equal(h.calls.length,3);h.pool.jobs.at(-1).resolve({});await other;
+  assert.equal(h.calls.length,2);h.pool.jobs.at(-1).resolve({});await other;
   assert.ok(h.prewarm.stats().joined>=1);
 });
 
@@ -117,7 +116,6 @@ test('a second session that joins a prewarm is revalidated before it receives th
   const out=await second;
   assert.equal(out.error?.code,'SESSION_REQUIRED','revoked joining session must not receive the model');
   // Ön ısıtmanın kendi oturumu geçerli: koşu tamamlanır.
-  await until(()=>h.pool.jobs.length===2);h.pool.jobs[1].resolve({});
   await until(()=>h.prewarm.statusFor(req('bl=first')).state==='done');
   // Geçersiz oturum hiç katılmaz (yakalama başarısız): servis kendi 401'ini verir.
   h.userAccess.state.revoked.add('bl=third');
@@ -139,7 +137,6 @@ test('an interactive read model job preempts a speculative prewarm; a different 
   // Okuma modeli sessizleşince ön ısıtma yeniden dener ve tamamlanır.
   await until(()=>h.pool.jobs.filter(j=>!j.done).length===1);
   assert.equal(h.pool.jobs.at(-1).payload.parts,'fast');h.pool.jobs.at(-1).resolve({});
-  await until(()=>h.pool.jobs.filter(j=>!j.done).length===1);h.pool.jobs.at(-1).resolve({});
   await until(()=>h.prewarm.statusFor(req()).state==='done');
   assert.equal(h.prewarm.stats().preempted,1);
 });
@@ -177,12 +174,11 @@ test('with the real single-worker pool a user query does not wait behind a specu
 
 /* #1078 satır yaması: CP hesabı oturum açılınca ısıtılır (ilk CP açılışı/filtre soğuk hesap beklemez).
    Kullanıcının CP okuması süren CP ısıtmasını kesmez (kesmek işçiyi emekli eder; aynı hesap soğuk baştan). */
-test('CP computed columns are warmed after Overview with the saved language; CP reads join a running CP warm',async()=>{
+// 8.0.30: CP ana çalışma alanıdır; ısıtma Genel Bakış'tan ÖNCE gelir.
+test('CP computed columns are warmed first with the saved language; CP reads join a running CP warm',async()=>{
   const h=setup({cp:true,prefs:{'lcw.lang.v1':'en'}});h.prewarm.noteSession(req());
-  await until(()=>h.pool.jobs.length===1);h.pool.jobs[0].resolve({});
-  await until(()=>h.pool.jobs.length===2);h.pool.jobs[1].resolve({});
-  await until(()=>h.pool.jobs.length===3);
-  const warm=h.pool.jobs[2];
+  await until(()=>h.pool.jobs.length===1);
+  const warm=h.pool.jobs[0];
   assert.equal(warm.task,'read-model-cp-computed');assert.equal(warm.options.priority,'background');
   assert.deepEqual(h.calls.at(-1),{cp:{version:1,lang:'en'}},'istemcinin ilk gövdesi (kayıtlı dil)');
   // Kullanıcının CP okuması ısıtmayı kesmez; Siparişler sorgusu keserdi.
@@ -190,31 +186,29 @@ test('CP computed columns are warmed after Overview with the saved language; CP 
   await tick();
   assert.equal(warm.done,false,'CP ısıtması iptal edilmedi');assert.equal(h.prewarm.stats().preempted,0);
   warm.resolve({});h.pool.jobs.at(-1).resolve({});await read;
+  await until(()=>h.pool.jobs.some(job=>job.payload?.parts==='fast'));
+  h.pool.jobs.find(job=>job.payload?.parts==='fast').resolve({});
   await until(()=>h.prewarm.statusFor(req()).state==='done');
   assert.equal(h.prewarm.statusFor(req()).cp,'ready');
-  assert.deepEqual(h.projections,['cp','orders','collection-catalog']);
+  assert.deepEqual(h.projections,['cp','collection-catalog']);
 });
 test('CP warm is skipped without the CP area or when the user turned server computed columns off',async()=>{
   const noArea=setup({cp:true,areas:['overview']});noArea.prewarm.noteSession(req());
   await until(()=>noArea.pool.jobs.length===1);noArea.pool.jobs[0].resolve({});
-  await until(()=>noArea.pool.jobs.length===2);noArea.pool.jobs[1].resolve({});
   await until(()=>noArea.prewarm.statusFor(req()).state==='done');
-  assert.equal(noArea.prewarm.statusFor(req()).cp,'skipped');assert.equal(noArea.pool.jobs.length,2);
+  assert.equal(noArea.prewarm.statusFor(req()).cp,'skipped');assert.equal(noArea.pool.jobs.length,1);
   const optOut=setup({cp:true,prefs:{'bl.cpComputed.v1':'0'}});optOut.prewarm.noteSession(req());
   await until(()=>optOut.pool.jobs.length===1);optOut.pool.jobs[0].resolve({});
-  await until(()=>optOut.pool.jobs.length===2);optOut.pool.jobs[1].resolve({});
   await until(()=>optOut.prewarm.statusFor(req()).state==='done');
-  assert.equal(optOut.prewarm.statusFor(req()).cp,'disabled');assert.equal(optOut.pool.jobs.length,2);
+  assert.equal(optOut.prewarm.statusFor(req()).cp,'disabled');assert.equal(optOut.pool.jobs.length,1);
 });
 
 /* Codex #1096 P2: CP servisi istemci sinyalini işçiye iletmez; spekülatif CP ısıtmasının iptali zamanlayıcının kendi
    sinyaliyle havuza ulaşmalı. Aksi halde Siparişler gibi bir kullanıcı işi soğuk CP hesabının arkasında bekler. */
 test('a speculative CP warm job carries the scheduler signal: a non-CP user job preempts it',async()=>{
   const h=setup({cp:true});h.prewarm.noteSession(req());
-  await until(()=>h.pool.jobs.length===1);h.pool.jobs[0].resolve({});
-  await until(()=>h.pool.jobs.length===2);h.pool.jobs[1].resolve({});
-  await until(()=>h.pool.jobs.length===3);
-  const warm=h.pool.jobs[2];
+  await until(()=>h.pool.jobs.length===1);
+  const warm=h.pool.jobs[0];
   assert.equal(warm.task,'read-model-cp-computed');assert.ok(warm.options.signal,'işçi işinde iptal sinyali var');
   const orders=h.prewarm.runCompute('read-model-query',{},{ownerKey:'read-model',generation:'1',estimatedBytes:1});
   await tick();

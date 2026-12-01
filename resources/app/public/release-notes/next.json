@@ -67,6 +67,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "overview-default-three-pages",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Genel Bakış yeni varsayılan düzen: üç sayfa",
+        "en": "Overview new default layout: three pages"
+      },
+      "body": {
+        "tr": "Genel Bakış artık üç sayfayla açılır: 1) Global Flow Map, Dünya Saatleri ve Not Hatırlatıcısı; 2) OAB ve OAB (Küp); 3) TR/YD Landed Avantaj, FOB Sonrası Maliyet ve INTAKE. Bu güncellemeyle herkesin Genel Bakış düzeni bir kez bu düzene alınır; Premium düzen de bu düzeni uygular. Operasyon Nabzı, Termin Ufku, İstisna kutusu, Kontrol Listesi ve Kurallar, Aktif Sipariş Kırılımı, Veri Kapsamı ve Koleksiyon widget'ları kaldırıldı; bunların sunucuda çalıştırdığı ikinci karar hesabı da artık yapılmaz, bellek kullanımı azalır.",
+        "en": "Overview now opens with three pages: 1) Global Flow Map, World Clocks and Notes Reminder; 2) OAB and OAB (Cube); 3) TR/YD Landed Advantage, Post-FOB Cost and INTAKE. With this update everyone's Overview layout is moved to this layout once; Premium layout applies the same layout. The Operation Pulse, Delivery Horizon, Exception inbox, Checklist & Rules, Active Order Breakdown, Data Coverage and Collection widgets were removed; the second decision calculation they ran on the server no longer runs, which lowers memory use."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "startup-prewarm-cp-first",
+      "type": "improvement",
+      "module": {
+        "tr": "Açılış",
+        "en": "Startup"
+      },
+      "title": {
+        "tr": "Açılışta önce CP ve Koleksiyon hazırlanır",
+        "en": "CP and Collection are prepared first at startup"
+      },
+      "body": {
+        "tr": "Uygulama açılırken arka planda yalnız ana çalışma alanları (CP ve Koleksiyon) hazırlanır ve CP ilk sıradadır. Siparişler ekranı açıldığında hazırlanır; ilk açılışı birkaç saniye sürebilir, sonraki açılışlar önbellekten gelir. Böylece açılışta daha az bellek kullanılır.",
+        "en": "At startup only the main workspaces (CP and Collection) are prepared in the background, with CP first. The Orders screen is prepared when you open it; its first opening may take a few seconds and later openings come from cache. This uses less memory at startup."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

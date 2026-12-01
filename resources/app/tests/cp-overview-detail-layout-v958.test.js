@@ -4,7 +4,7 @@
    Ana ekran (v2) modelinde her modül doğrudan bir widget'tır; dört kırılım
    tek "Aktif Sipariş Kırılımı" widget'ında birleşti, CP Öncelik Radarı
    Üretim Odağı'ndaki öncelik dağılım çubuğuna katıldı. Bu dosya o geçişin
-   kullanıcı kaydını kaybetmediğini korur. */
+   kullanıcı kaydını kaybetmediğini koruyordu; 8.0.30'da karar widget'ları kataloğdan kalktı. */
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -15,26 +15,15 @@ const VIEW=fs.readFileSync(path.join(ROOT,'public','cp-overview-assistant.js'),'
 const CPA_CSS=fs.readFileSync(path.join(ROOT,'public','cp-overview-assistant.css'),'utf8');
 const layout=require('../public/overview-layout.js');
 
-test('CP modülleri ana ekranda bağımsız widget olarak bulunur',()=>{
-  for(const key of ['checklistRules','dataCoverage','breakdown']){
-    assert.ok(layout.widgets.includes(key),key);
-    assert.match(INDEX,new RegExp(`data-overview-widget="${key}"`));
-  }
+// 8.0.30: karar widget'ları ürün sahibi kararıyla Genel Bakış kataloğundan kaldırıldı; eski (v1)
+// kayıtlar artık taşınmaz, bir kez yeni varsayılana döner (overview-home-layout testi).
+test('CP karar widget\'ları Genel Bakış kataloğunda yoktur; eski kayıt onları geri getirmez',()=>{
+  for(const key of ['checklistRules','dataCoverage','breakdown','pulse','deadline','exceptionInbox'])assert.ok(!layout.widgets.includes(key),key);
   assert.doesNotMatch(INDEX,/data-overview-detail-widget|id="ovDetailGrid"|id="ovContent"/);
   assert.ok(!layout.widgets.includes('priorityRadar'));
-});
-
-test('v1 detay kaydı ana ekrana taşınır: gizlenenler gizli kalır, dört kırılım tek widget olur',()=>{
   const migrated=layout.normalize({order:['oab','overviewContent'],hidden:['notes'],details:{order:['season','country','attention'],hidden:['dataCoverage','priorityRadar'],widths:{country:'third'}}});
-  assert.equal(migrated.version,2);
-  const placed=migrated.pages.flatMap(page=>page.items.map(item=>item.key));
-  assert.ok(placed.includes('breakdown'));
-  assert.ok(!placed.includes('notes'),'v1 gizli modül gizli kalır');
-  assert.ok(!placed.includes('dataCoverage'),'v1 gizli detay modülü gizli kalır');
-  assert.equal(placed.filter(key=>key==='breakdown').length,1);
-  assert.ok(placed.indexOf('oab')<placed.indexOf('breakdown'),'v1 sırası korunur');
-  const allHidden=layout.normalize({details:{hidden:['country','subManufacturer','season','buyingGroup']}});
-  assert.ok(!allHidden.pages.some(page=>page.items.some(item=>item.key==='breakdown')),'dört kırılım da gizliyse birleşik widget da gizli');
+  assert.deepEqual(migrated,layout.defaults());
+  assert.ok(!migrated.pages.some(page=>page.items.some(item=>['breakdown','dataCoverage','checklistRules'].includes(item.key))));
 });
 
 test('Kontrol listesi ve Veri Kapsamı bağımsız hostlara çizilir',()=>{

@@ -12,15 +12,16 @@ test('pulse scopes omit empty categories and use exact source rows for every dra
   assert.deepEqual(P.pulseScopes({orders:[orders[3]]},{start:day}).map(s=>s.key),['scope']);
   assert.deepEqual(P.pulseScopes({orders:[]}),[]);
 });
-test('saved layouts replace focus with checklist, retire attention and preserve hidden widgets',()=>{
-  const known=L.widgets.filter(k=>k!=='checklistRules').concat('productionFocus','attention');
-  const saved={version:2,known,pages:[{items:[{key:'productionFocus',x:2,y:8,w:8,h:6},{key:'attention',x:0,y:20,w:6,h:7}]}]};
-  const next=L.normalize(saved);
-  assert.deepEqual(L.locate(next,'checklistRules').item,{key:'checklistRules',x:2,y:8,w:8,h:6});
-  assert.doesNotThrow(()=>L.normalize({...saved,pages:[{items:[null]}]}));
-  assert.equal(L.locate(next,'attention'),null);assert.equal(L.spec('productionFocus'),null);assert.equal(L.spec('attention'),null);
-  assert.equal(L.locate(L.normalize({...saved,pages:[{items:[]}]}),'checklistRules'),null);
-  assert.ok(L.locate(L.normalize({details:{order:['productionFocus','attention']}}),'checklistRules'));
+// 8.0.30: Kontrol Listesi ve Kurallar / Operasyon Nabzı kataloğdan kaldırıldı; Not Hatırlatıcısı kalır.
+test('retired overview widgets never come back from saved layouts; notes reminder stays',()=>{
+  for(const key of ['checklistRules','pulse','productionFocus','attention'])assert.equal(L.spec(key),null,key);
+  assert.ok(L.spec('notes'));
+  const old={version:2,known:L.widgets.concat('productionFocus','attention'),pages:[{items:[{key:'productionFocus',x:2,y:8,w:8,h:6},{key:'attention',x:0,y:20,w:6,h:7}]}]};
+  assert.deepEqual(L.normalize(old),L.defaults(),'önceki varsayılan sürümünün kaydı bir kez sıfırlanır');
+  const current={...old,defaultsRevision:L.DEFAULTS_REVISION};
+  assert.doesNotThrow(()=>L.normalize({...current,pages:[{items:[null]}]}));
+  const next=L.normalize(current);
+  assert.equal(L.locate(next,'checklistRules'),null);assert.equal(L.locate(next,'attention'),null);
   assert.doesNotMatch(read('index.html'),/data-overview-widget="(?:attention|productionFocus)"/);
 });
 test('note report routes through shared CP drawer with an isolated per-order delete callback',async()=>{

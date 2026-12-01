@@ -14,8 +14,11 @@ const INDEX=fs.readFileSync(path.join(ROOT,'public','index.html'),'utf8');
 const fn=name=>{const start=APP.indexOf(`function ${name}(`);assert.ok(start>=0,name);return APP.slice(start,APP.indexOf('\nfunction ',start+10));};
 
 test('feature switch: model path only when BL_READ_MODEL_OVERVIEW is not false and not materialized; legacy path intact',()=>{
-  assert.match(APP,/function overviewReadModelEnabled\(\)\{return window\.BL_READ_MODEL_OVERVIEW!==false&&!overviewReadModel\.materialized;\}/);
   const render=fn('renderOverviewNow');
+  // 8.0.30: model yalnız bir model widget'ı (Not Hatırlatıcısı ya da karar widget'ı) katalogdaysa istenir.
+  assert.match(APP,/function overviewReadModelEnabled\(\)\{return window\.BL_READ_MODEL_OVERVIEW!==false&&!overviewReadModel\.materialized&&overviewModelWidgetsActive\(\);\}/);
+  assert.match(APP,/function overviewModelWidgetsActive\(\)\{return overviewDecisionWidgetsActive\(\)\|\|overviewWidgetRegistered\('notes'\);\}/);
+  assert.match(render,/if\(!overviewModelWidgetsActive\(\)\)\{[\s\S]*?window\.BLINTAKE\?\.onOverviewFiltersChanged\?\.\(\);\s*return;\s*\}/);
   assert.match(render,/if\(overviewReadModelEnabled\(\)\)\{renderOverviewFromModel\(\);return;\}\n  const cpRows = ovFilteredCpRows\(\);/);
   // Eski yol (anahtar kapalı) CP bağımlılığını ve istemci karar katmanını aynen kullanır.
   assert.match(render,/window\.BLCpAssistant\?\.onOverviewRendered\?\.\(cpRows,/);
@@ -36,7 +39,8 @@ test('fallback: any model error switches this session to the client path; tıkla
   assert.match(request,/if\(serial!==slot\.serial\)return slot\.data/);
   assert.match(request,/if\(serial!==slot\.serial\)return null/);
   // İki aşama (#1085 koordinasyon): hızlı aşama önce, tam aşama yalnız ondan sonra.
-  assert.match(fn('requestOverviewModelParts'),/requestOverviewModel\('fast'\)\.then\(fast=>fast&&overviewReadModelEnabled\(\)\?requestOverviewModel\('full'\):null\)/);
+  // 8.0.30: tam aşama (ikinci karar motoru) yalnız bir karar widget'ı katalogdaysa istenir.
+  assert.match(fn('requestOverviewModelParts'),/requestOverviewModel\('fast'\)\.then\(fast=>fast&&overviewReadModelEnabled\(\)&&overviewDecisionWidgetsActive\(\)\?requestOverviewModel\('full'\):null\)/);
   const materialize=fn('materializeOverview');
   assert.match(materialize,/overviewReadModel\.materialized=true;[\s\S]*await ensureCpLoaded\(\{deferRender:true,reason:'overview'\}\)/);
   assert.match(materialize,/if\(!loaded\|\|!state\.cp\)\{overviewReadModel\.materialized=false;/);
