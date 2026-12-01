@@ -147,42 +147,39 @@ test('e-posta taslağı kuralı: Excel yalnız ekler sınırı aşınca sıkış
 
 test('fiyatlama ve genel e-posta taslakları Excel ekini e-posta sürümüne sığdırır', () => {
   const app = read('public/app-main.js');
+  const planner = require('../public/pricing-attachment-planner');
   // Taslak planlayıcısı ile Excel sıkıştırma kuralı aynı 9,5 MB sınırını kullanır.
   assert.match(app, /const PRICING_ATTACHMENT_LIMIT_BYTES = Math\.floor\(9\.5 \* 1024 \* 1024\)/);
   assert.equal(size.EMAIL_LIMIT_BYTES, Math.floor(9.5 * 1024 * 1024));
-  const start = app.indexOf('async function pricingPrepareAttachmentPlans(');
-  const body = app.slice(start, app.indexOf('\n}\n', start));
-  assert.match(body, /const size=window\.BLExcelExportSize,/);
-  assert.match(body, /size\.needsEmailCompression\(excelBytes,otherBytes\)/);
-  // Ham boyut aşıyorsa önce ORİJİNAL Excel yalnız kayıpsız yollarla (GZIP/ZIP) denenir;
-  // sığarsa Excel'e dokunulmaz. Kayıplı küçültme/bölme gerekiyorsa Excel sıkıştırılır.
-  assert.match(body, /return \[await pricingPrepareAttachmentPlan\(workbook,fileEntries,rows,\{losslessOnly:true,losslessCache\}\)\];/);
-  assert.match(body, /if\(!pricingIsAttachmentFitError\(err\)\)throw err;/);
-  assert.match(body, /emailWorkbook=await pricingFitWorkbookForEmail\(workbook\);/);
-  assert.ok(body.indexOf('losslessOnly:true') < body.indexOf('pricingFitWorkbookForEmail('), 'kayıpsız deneme sıkıştırmadan önce');
-  assert.match(body, /pricingPrepareMultipartAttachmentPlans\(emailWorkbook,fileEntries,rows\)/);
-  const fit = app.slice(app.indexOf('async function pricingFitWorkbookForEmail('));
-  assert.match(fit.slice(0, 1200), /BLExcelExportSize\.compressForEmail\(workbook\.buffer\)/);
-  // Kayıpsız kipte planlayıcı model görsel/PDF'lerini kayıplı küçültmeye başlamadan durur.
-  const planner = app.slice(app.indexOf('async function pricingPrepareAttachmentPlan('), app.indexOf('async function pricingPrepareMultipartAttachmentPlans('));
-  assert.match(planner, /async function pricingPrepareAttachmentPlan\(workbook,fileEntries,rows,options=\{\}\)/);
-  const lossyGuard = planner.indexOf("err.code='PRICING_LOSSY_REQUIRED'");
-  assert.ok(lossyGuard > 0 && lossyGuard < planner.indexOf('pricingBuildCompressor(item)'), 'kayıplı kontrol kompresör kurulmadan önce');
-  assert.match(app, /function pricingIsAttachmentFitError\(err\)\{[^\n]*PRICING_LOSSY_REQUIRED/);
-  // Kayıpsız deneme ile asıl planlama aynı GZIP/ZIP sonucunu paylaşır (iş tekrarlanmaz).
-  assert.match(planner, /await pricingLosslessOnce\(options\.losslessCache,fixed\[i\]\.source,\(\)=>pricingGzipFile\(fixed\[i\]\.source\)\)/);
-  assert.match(planner, /await pricingLosslessOnce\(options\.losslessCache,'zip:'\+/);
-  assert.match(body, /const losslessCache=new Map\(\);/);
-  // Sıkışmayan dosyalarda boşuna tam GZIP denemesi yapılmaz: örnek tabanlı ön tahmin.
-  assert.match(body, /const estimated=await pricingEstimateLosslessBytes\(fileEntries\);/);
-  assert.match(body, /if\(excelBytes<PRICING_ATTACHMENT_LIMIT_BYTES&&!size\.needsEmailCompression\(excelBytes,estimated\)\)/);
-  const estimate = app.slice(app.indexOf('async function pricingEstimateLosslessBytes('));
-  assert.match(estimate.slice(0, 1400), /PRICING_LOSSLESS_SAMPLE_BYTES/);
-  assert.match(estimate.slice(0, 1400), /directAttachment/);
-  assert.match(body, /\{losslessOnly:true,losslessCache\}/);
-  assert.match(body, /pricingPrepareAttachmentPlan\(emailWorkbook,fileEntries,rows,\{losslessCache\}\)/);
+  assert.equal(planner.LIMIT_BYTES, size.EMAIL_LIMIT_BYTES);
+  // Seviye 0 orijinal Excel; ilk küçültme seviyesi dışa aktarımın e-posta sürümüyle aynı kenar.
+  assert.equal(planner.BODY_LEVELS[0].excelSide, 0);
+  assert.equal(planner.BODY_LEVELS[1].excelSide, size.EMAIL_IMAGE_MAX_EDGE);
+  // Excel küçültmesi tek mekanizmadır: ortak BLExcelExportSize.compressForEmail (yalnız görseller).
+  const level = app.slice(app.indexOf('async function prepareEmailCompressWorkbookLevel('));
+  assert.match(level.slice(0, 900), /S\.compressForEmail\(previous\.buffer,\{maxEdge\}\)/);
+  assert.match(level.slice(0, 900), /emailCompression:\{originalBytes,compressedBytes:result\.compressedBytes\}/);
+  assert.doesNotMatch(app, /imageMaxSide|prepareEmailScaledImages|pricingFitWorkbookForEmail/);
+  // Kayıpsız yollar (ZIP) Excel'e dokunmadan önce her plan adayında uygulanır.
+  const plans = app.slice(app.indexOf('async function pricingPrepareAttachmentPlans('), app.indexOf('function kolPricingMailHtml('));
+  assert.match(plans, /const zip=await pricingZipFiles\(/);
+  assert.match(plans, /fixed:fixedSingle\.map/);
   // Sonuç penceresi sıkıştırmayı TR/EN bildirir; ayrı Excel bağlantısı orijinal kitabı verir.
+  assert.match(plans, /excelEmailCompression:workbook\.emailCompression/);
+  assert.match(plans, /const originalWorkbook=decision\.bodyLevel>0&&body\?\(await body\.level\(0\)\)\.workbook:workbook;/);
+  assert.match(app, /workbook=attachmentPlans\[0\]\?\.originalWorkbook\|\|attachmentPlans\[0\]\?\.workbook\|\|null;/);
   assert.match(app, /excelEmailCompression\?`[^`]*e-posta için sıkıştırıldı/);
   assert.match(app, /data\.excelDownloadUrl=URL\.createObjectURL\(new Blob\(\[workbook\.buffer\]/);
   assert.match(read('public/user-management.js'), /BLExcelExportSize/);
+});
+
+test('e-posta planlayıcısı: toplam sığıyorsa Excel orijinal kalır, sığmıyorsa önce Excel küçülür', async () => {
+  const planner = require('../public/pricing-attachment-planner');
+  const MB = 1024 * 1024;
+  const levels = [{ excel: 3 * MB, inline: 0 }, { excel: 1 * MB, inline: 0 }, { excel: 0.8 * MB, inline: 0 }, { excel: 0.6 * MB, inline: 0 }, { excel: 0.5 * MB, inline: 0 }];
+  const file = orig => ({ id: 'f', origBytes: orig, sizeAt: async () => { throw new Error('model files must not be touched'); } });
+  const fits = await planner.plan({ bodySize: async l => levels[l], files: [file(4 * MB)] });
+  assert.deepEqual(fits, { mode: 'single', bodyLevel: 0, tier: -1 }, '3 + 4 MB sığar: Excel orijinal');
+  const excelFirst = await planner.plan({ bodySize: async l => levels[l], files: [file(7 * MB)] });
+  assert.deepEqual(excelFirst, { mode: 'single', bodyLevel: 1, tier: -1 }, 'model dosyasından önce Excel e-posta sürümü');
 });

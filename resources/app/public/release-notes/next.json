@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: anında fiyat girişi ve kapanış koruması; Excel: e-posta için sıkıştırılmış boyut",
-    "en": "Pricing Desk: instant price entry and close protection; Excel: compressed size for e-mail"
+    "tr": "Fiyat Masası: anında fiyat girişi; e-posta taslakları: okunur ekler, Excel sığdırma, daha hızlı hazırlık",
+    "en": "Pricing Desk: instant price entry; e-mail drafts: readable attachments, Excel fitting, faster preparation"
   },
   "summary": {
-    "tr": "Matriste fiyat yazıp Enter ile ilerlerken takılma kalmadı; talep açma ve talepler arası geçiş birkaç kat hızlandı. Kaydedilmemiş fiyat varken uygulama kapatılırsa uyarı verilir. Büyük Excel dışa aktarımlarında orijinal ile e-postaya sığan sıkıştırılmış sürüm arasında seçim yapabilirsiniz; e-posta taslakları büyük Excel ekini otomatik sığdırır.",
-    "en": "No more stutter when typing prices and moving on with Enter; opening and switching requests is several times faster. Closing the app while a price is still unsaved now shows a warning. For large Excel exports you can choose between the original and a compressed version that fits in an e-mail; e-mail drafts fit large Excel attachments automatically."
+    "tr": "Fiyat girişi takılmadan çalışır; e-posta taslaklarında önce Excel görselleri küçülür, model dosyaları okunurluk sınırının altına inmez, sığmayan dosya bölünmeden uyarılır ve hazırlık arka planda daha hızlı yapılır.",
+    "en": "Price entry no longer stutters; in e-mail drafts Excel pictures shrink first, model files never go below the readability limit, a file that cannot fit is reported instead of split, and preparation runs faster in the background."
   },
   "changes": [
     {
@@ -82,6 +82,25 @@
       "body": {
         "tr": "Sunucuya henüz ulaşmamış ya da yeniden denenen bir fiyat varken uygulama veya sekme kapatılırsa “Kaydedilmemiş değişiklikler var” uyarısı gösterilir. Hücreye yazılıp Enter’a basılmamış değer de kapanışta kayda alınır.",
         "en": "Closing the app or tab while a price has not yet reached the server or is being retried now shows the “unsaved changes” warning. A value typed into a cell without pressing Enter is also saved on close."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-email-readable-attachments",
+      "type": "improvement",
+      "module": {
+        "tr": "Send to Pricing / Prepare E-Mail",
+        "en": "Send to Pricing / Prepare E-Mail"
+      },
+      "title": {
+        "tr": "Model dosyaları artık okunamayacak kadar sıkıştırılmıyor",
+        "en": "Model files are no longer compressed until they become unreadable"
+      },
+      "body": {
+        "tr": "9,5 MB e-posta sınırına önce Excel'in e-posta sürümü (gerekirse daha küçük görsellerle) ve e-posta tablosundaki görseller küçültülerek uyulur; teknik paket PDF'leri ve model görselleri mümkünse orijinal hâliyle gider. Küçültme gerekirse dosyalar ölçü tablolarının okunduğu sınırın altına inmez ve sığmayan ekler ayrı taslaklara dağıtılır. Okunur en küçük hâlinde bile tek bir e-postaya sığmayan dosya parçalara bölünmez; taslağa eklenmez ve sonuç penceresinde uyarı gösterilir. PDF'ler arka planda paralel küçültülür, küçültülmüş kopyalar bu bilgisayarda saklanıp yeniden kullanılır ve küçültme gerektiği kesinse dosyalar pencere açılırken hazırlanmaya başlar; birden fazla üreticiye gönderimde tüm hazırlık bir kez yapılır.",
+        "en": "The 9.5 MB e-mail limit is now met by first using the Excel e-mail version (with smaller pictures when needed) and reducing the pictures in the e-mail table; tech-pack PDFs and model images are sent in their original form whenever possible. When reduction is needed, files never go below the level where measurement tables stay readable, and attachments that do not fit are distributed across separate drafts. A file that cannot fit a single e-mail even at its smallest readable size is never split into parts; it is left out and the result window shows a warning. PDFs are reduced in the background in parallel, reduced copies are kept on this computer and reused, and when reduction is certain, files start being prepared as soon as the window opens; when sending to several manufacturers everything is prepared once."
       },
       "visual": {
         "kind": "none"

@@ -39,7 +39,7 @@ test('checklist evidence fields, lossless sync and supplier e-mail wiring are pr
   assert.match(app, /openChecklist:prepareEmailOpenChecklist/);
   assert.match(app, /Array\.isArray\(SRC\.initialFiles\)/);
   assert.match(app, /PRICING_ATTACHMENT_LIMIT_BYTES = Math\.floor\(9\.5 \* 1024 \* 1024\)/);
-  assert.match(app, /pricingPrepareAttachmentPlans\(tableWorkbook,pricingFilesForManufacturer\(m\.name\),rowsFor\)/);
+  assert.match(app, /const filesFor=pricingFilesForManufacturer\(m\.name\)[\s\S]*pricingPrepareAttachmentPlans\(tableBody,filesFor,rowsFor,runCtx\)/);
 });
 
 test('checklist attachment is renamed from order/model/checklist identity and evidence survives partial updates', () => {
@@ -109,8 +109,9 @@ test('supplier checklist mail groups selected rows per supplier, keeps each Exce
   assert.match(app, /manufacturer:String\(entry\?\.manufacturer\|\|''\)/);
   assert.match(app, /directAttachment:entry\?\.directAttachment===true/);
   assert.match(app, /pricingFilesForManufacturer=name=>/);
-  assert.match(app, /pricingPrepareAttachmentPlans\(tableWorkbook,pricingFilesForManufacturer\(m\.name\),rowsFor\)/);
-  assert.match(app, /if\(fixed\[i\]\.directAttachment\) continue/);
-  assert.match(app, /entries\.filter\(x=>!x\.isImage&&!x\.isPdf&&!x\.directAttachment\)/);
-  assert.match(app, /else if\(!item\.isImage&&!item\.directAttachment\)/);
+  assert.match(app, /const filesFor=pricingFilesForManufacturer\(m\.name\)[\s\S]*pricingPrepareAttachmentPlans\(tableBody,filesFor,rowsFor,runCtx\)/);
+  // Direct attachments (supplier checklist .xlsx) are never put into Model_Files.zip nor GZIP'ed.
+  assert.match(app, /const archivable=fixedEntries\.filter\(x=>!x\.directAttachment\)/);
+  assert.match(app, /fixedSingle=\[\.\.\.fixedEntries\.filter\(x=>x\.directAttachment\)\.map\(own\)/);
+  assert.match(app, /const zipped=x\.directAttachment\?null:await pricingGzipFile\(x\.file\)/);
 });
