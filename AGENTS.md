@@ -9,7 +9,8 @@ Node + Express, tarayıcı istemcili, yerel-öncelikli sipariş/koleksiyon yöne
   source ile doğrula, daha iyisi varsa gerekçesiyle seç. Ürün kararını sessizce değiştirme.
 - Sembol/çağrı/endpoint/test keşfi: `node tools/codebase-index/cb.js find|show|callers|api|file`;
   değişiklikten sonra `cb.js changes` ilgili testleri ve `npm test --` komutunu verir.
-  İndeks kendini tazeler; şüphede gerçek dosyayı oku.
+  İndeks kendini tazeler; şüphede gerçek dosyayı oku. "Referans yok" ölü kod
+  kanıtı değildir; test alt kümesi tam `npm test`'in yerine geçmez.
 - Önce verilen dosya/sembolü doğrula, sonra dar `rg`. Tam repo taraması, mimari
   haritası ve `docs/ai` handoff'ları varsayılan değil. Kanıt yetince keşfi durdur.
 - Kök `.ignore` log/vendor/arşivi `rg` dışında tutar; oralarda aramak gerekirse

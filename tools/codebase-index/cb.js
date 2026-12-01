@@ -30,8 +30,11 @@ function parse(argv) {
   return { o, args };
 }
 
-function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
+const COMMANDS = ['find', 'show', 'outline', 'file', 'callers', 'api', 'tests', 'changes', 'stats'];
+
+// argv: ['find', 'lfl', '--limit', '5'] → metin. CLI ve MCP sunucusu aynı yolu kullanır.
+function run(argv) {
+  const [cmd, ...rest] = argv;
   const { o, args } = parse(rest);
   if (!cmd || cmd === 'help' || cmd === '--help') return HELP;
   const need = n => { if (args.length < n) throw new Error('missing argument\n' + HELP); };
@@ -50,5 +53,9 @@ function main() {
   }
 }
 
-try { process.stdout.write(main() + '\n'); }
-catch (e) { process.stderr.write(String(e && e.message || e) + '\n'); process.exitCode = 1; }
+module.exports = { run, COMMANDS, HELP };
+
+if (require.main === module) {
+  try { process.stdout.write(run(process.argv.slice(2)) + '\n'); }
+  catch (e) { process.stderr.write(String(e && e.message || e) + '\n'); process.exitCode = 1; }
+}

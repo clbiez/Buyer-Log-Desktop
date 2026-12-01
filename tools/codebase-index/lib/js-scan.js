@@ -128,10 +128,16 @@ function chainBefore(toks, k) {
 // Fonksiyon ifadesinin başladığı k'den geriye bakarak ad/endpoint bağlamı bulur.
 function nameFromContext(toks, k) {
   if (tv(toks, k) === 'async' && isId(toks, k)) k--;
-  if (isP(toks, k, '=')) return { kind: 'function', name: chainBefore(toks, k - 1) };
+  if (isP(toks, k, '=')) {
+    const name = chainBefore(toks, k - 1);
+    let at = k - 1;
+    while (isP(toks, at - 1, '.') && isId(toks, at - 2)) at -= 2;
+    if (['const', 'let', 'var'].includes(tv(toks, at - 1))) at--;
+    return { kind: 'function', name, at };
+  }
   if (isP(toks, k, ':')) {
     const key = toks[k - 1];
-    if (key && (key.t === 'id' || key.t === 's') && (isP(toks, k - 2, '{') || isP(toks, k - 2, ','))) return { kind: 'method', name: key.v };
+    if (key && (key.t === 'id' || key.t === 's') && (isP(toks, k - 2, '{') || isP(toks, k - 2, ','))) return { kind: 'method', name: key.v, at: k - 1 };
     return null;
   }
   if (isP(toks, k, ',') || isP(toks, k, '(')) {
@@ -146,7 +152,7 @@ function nameFromContext(toks, k) {
           if (t.v !== '(') return null;
           const method = toks[j - 1], dot = toks[j - 2], obj = toks[j - 3], first = toks[j + 1];
           if (method && method.t === 'id' && HTTP.has(method.v) && dot && dot.v === '.' && obj && /^(app|router|api|server)$/.test(obj.v) && first && first.t === 's' && first.v.startsWith('/')) {
-            return { kind: 'endpoint', name: method.v.toUpperCase() + ' ' + first.v };
+            return { kind: 'endpoint', name: method.v.toUpperCase() + ' ' + first.v, at: j - 3 };
           }
           return null;
         }
@@ -173,14 +179,14 @@ function classify(toks, b) {
     if (isId(toks, o - 1)) {
       let f = o - 2;
       if (isP(toks, f, '*')) f--;
-      if (tv(toks, f) === 'function') return { kind: 'function', name: before.v };
+      if (tv(toks, f) === 'function') return { kind: 'function', name: before.v, at: tv(toks, f - 1) === 'async' ? f - 1 : f };
       if (before.v === 'function') return nameFromContext(toks, o - 2);
       if (CONTROL.has(before.v)) return null;
       // Metot kısayolu: { foo(a) { … } } veya class içi
       let q = o - 2;
       while (isId(toks, q) && ['async', 'get', 'set', 'static'].includes(toks[q].v)) q--;
       if (isP(toks, q, '*')) q--;
-      if (q < 0 || isP(toks, q, '{') || isP(toks, q, '}') || isP(toks, q, ',') || isP(toks, q, ';')) return { kind: 'method', name: before.v };
+      if (q < 0 || isP(toks, q, '{') || isP(toks, q, '}') || isP(toks, q, ',') || isP(toks, q, ';')) return { kind: 'method', name: before.v, at: q + 1 };
       return null;
     }
     if (isP(toks, o - 1, '*') && tv(toks, o - 2) === 'function') return nameFromContext(toks, o - 3);
@@ -188,12 +194,12 @@ function classify(toks, b) {
   }
   // class X [extends Y.Z] {
   for (let j = p, steps = 0; j >= 0 && steps < 8; j--, steps++) {
-    if (tv(toks, j) === 'class' && isId(toks, j)) return isId(toks, j + 1) && toks[j + 1].v !== 'extends' ? { kind: 'class', name: toks[j + 1].v } : nameFromContext(toks, j - 1);
+    if (tv(toks, j) === 'class' && isId(toks, j)) return isId(toks, j + 1) && toks[j + 1].v !== 'extends' ? { kind: 'class', name: toks[j + 1].v, at: j } : nameFromContext(toks, j - 1);
     if (toks[j].t === 'p' && toks[j].v !== '.') break;
   }
   // global.BLX = { … } namespace nesnesi
   if (isP(toks, p, '=') && isId(toks, p - 1) && isP(toks, p - 2, '.') && /^(global|window|globalThis|module)$/.test(tv(toks, p - 3) || '')) {
-    return { kind: 'object', name: tv(toks, p - 3) === 'module' ? 'module.' + toks[p - 1].v : toks[p - 1].v };
+    return { kind: 'object', name: tv(toks, p - 3) === 'module' ? 'module.' + toks[p - 1].v : toks[p - 1].v, at: p - 3 };
   }
   return null;
 }
@@ -214,7 +220,9 @@ function scanJs(src, opts = {}) {
       const sym = classify(toks, k);
       if (sym && sym.name) {
         const idx = symbols.length;
-        symbols.push([sym.kind, sym.name, t.l, t.l, symStack.length ? symStack[symStack.length - 1] : -1]);
+        // Başlangıç: bildirimin ilk token'ı (çok satırlı imza dahil), yoksa '{' satırı.
+        const start = sym.at >= 0 && toks[sym.at] ? Math.min(toks[sym.at].l, t.l) : t.l;
+        symbols.push([sym.kind, sym.name, start, t.l, symStack.length ? symStack[symStack.length - 1] : -1]);
         frames.push(idx); symStack.push(idx);
       } else frames.push(-1);
       continue;
@@ -235,7 +243,7 @@ function scanJs(src, opts = {}) {
         const dynamic = /\$\{/.test(t.v.slice(0, m[0].length + 2)) || isP(toks, k + 1, '+');
         api.push([m[0].replace(/\$\{$/, ''), t.l, dynamic ? 1 : 0]);
       }
-      if (opts.collectStrings && /\.m?js\b/.test(t.v)) for (const r of t.v.match(/[\w.@-]+\.m?js\b/g) || []) strRefs.add(r);
+      if (opts.collectStrings && /\.(m?js|css|html|json|md|ya?ml)\b/.test(t.v)) for (const r of t.v.match(/[\w.@-]+\.(?:m?js|css|html|json|md|ya?ml)\b/g) || []) strRefs.add(r);
     }
     if (t.t === 'id' && /^(app|router)$/.test(t.v) && isP(toks, k + 1, '.') && isId(toks, k + 2) && HTTP.has(toks[k + 2].v) && isP(toks, k + 3, '(') && toks[k + 4] && toks[k + 4].t === 's' && toks[k + 4].v.startsWith('/')) {
       routes.push([toks[k + 2].v.toUpperCase() + ' ' + toks[k + 4].v, t.l]);

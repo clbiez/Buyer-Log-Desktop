@@ -6,18 +6,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { scanJs } = require('./js-scan');
 
-const VERSION = 4; // tarayıcı/şema değişince artır → tam yeniden tarama
+const VERSION = 6; // tarayıcı/şema değişince artır → tam yeniden tarama
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCAN_DIRS = ['server', 'public', 'electron', 'shared', 'scripts', 'tests'];
 const SKIP_DIRS = new Set(['node_modules', 'vendor', 'fixtures', 'release-notes', 'dist', 'data', 'test-results']);
 
-function walk(base, dir, out) {
+function walk(base, dir, out, html) {
   let entries;
   try { entries = fs.readdirSync(path.join(base, dir), { withFileTypes: true }); } catch { return; }
   for (const e of entries) {
     const rel = dir ? dir + '/' + e.name : e.name;
-    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(base, rel, out); }
+    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) walk(base, rel, out, html); }
     else if (e.isFile() && /\.(m?js)$/.test(e.name) && !/\.min\.js$/.test(e.name)) out.push(rel);
+    else if (e.isFile() && html && /\.html$/.test(e.name) && !rel.startsWith('tests/')) html.push(rel);
   }
 }
 
@@ -49,8 +50,8 @@ function load(opts = {}) {
     if (!cache || cache.v !== VERSION || cache.app !== appRoot) cache = null;
   }
   const prev = cache ? cache.files : {};
-  const list = [];
-  for (const d of SCAN_DIRS) walk(appRoot, d, list);
+  const list = [], html = [];
+  for (const d of SCAN_DIRS) walk(appRoot, d, list, html);
   const files = {};
   let parsed = 0, changed = !cache || Object.keys(prev).length !== list.length;
   for (const rel of list) {
@@ -75,13 +76,21 @@ function load(opts = {}) {
       changed = true;
     }
   }
+  let cacheError = null;
   if (changed && !opts.noCache) {
-    fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+    // Önbellek isteğe bağlıdır: yazılamazsa (salt-okunur disk, Windows'ta açık
+    // dosya, eşzamanlı agent) sorgu yine taze indeksle yanıt verir.
     const tmp = cacheFile + '.' + process.pid + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify({ v: VERSION, app: appRoot, files, special }));
-    fs.renameSync(tmp, cacheFile);
+    try {
+      fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+      fs.writeFileSync(tmp, JSON.stringify({ v: VERSION, app: appRoot, files, special }));
+      fs.renameSync(tmp, cacheFile);
+    } catch (e) {
+      cacheError = e.code || e.message;
+      try { fs.unlinkSync(tmp); } catch { /* yoksa sorun değil */ }
+    }
   }
-  return buildIndex({ repoRoot, appRoot, files, special, parsed, ms: Date.now() - t0 });
+  return buildIndex({ repoRoot, appRoot, files, special, html, parsed, cacheError, ms: Date.now() - t0 });
 }
 
 function resolveSpec(from, spec, files) {
@@ -104,12 +113,16 @@ function buildIndex(ix) {
   }
   const byBase = {};
   for (const id of ids) if (!isTest(id)) (byBase[path.posix.basename(id)] ||= []).push(id);
-  // test → kaynak: require + string içindeki dosya adları (aynı ad birden çok yerdeyse hepsi)
-  const testsOf = {};
+  // test → kaynak: require + string içindeki dosya adları (aynı ad birden çok yerdeyse hepsi).
+  // testsByName JS dışı dosyalar (css, html, json, md, yml) için ad bazlı eşlemedir.
+  const testsOf = {}, testsByName = {};
   for (const id of ids) {
     if (!isTest(id)) continue;
     const refs = new Set(deps[id]);
-    for (const b of files[id].sr || []) for (const t of byBase[b] || []) refs.add(t);
+    for (const b of files[id].sr || []) {
+      (testsByName[b] ||= []).push(id);
+      for (const t of byBase[b] || []) refs.add(t);
+    }
     for (const r of refs) if (!isTest(r)) (testsOf[r] ||= []).push(id);
   }
   const globals = {};
@@ -122,7 +135,7 @@ function buildIndex(ix) {
   }
   const feat = ix.special.feat ? ix.special.feat.d : {};
   const eager = new Set(ix.special.eager ? ix.special.eager.d : []);
-  return { ...ix, ids, deps, rdeps, testsOf, globals, endpoints, feat, eager, isTest,
+  return { ...ix, ids, deps, rdeps, testsOf, testsByName, globals, endpoints, feat, eager, isTest,
     read: rel => fs.readFileSync(path.join(ix.appRoot, rel), 'utf8') };
 }
 

@@ -42,10 +42,12 @@ kodu/testi çalıştırılmış, kanıtlanmamış kök nedeni kesin gösterme.
 
 **Minimum bağlamla keşif.** Önce görevde adı verilen dosya/sembol/çağrı zincirini
 doğrula; sembol/çağrı/endpoint/test sorusunda önce yerel kod indeksi
-`node tools/codebase-index/cb.js`: `find` → `show` / `callers` / `api` / `file`;
-değişiklikten sonra `changes` (değişen semboller + ilgili test komutu). İndeks her
-çağrıda kendini artımlı tazeler; çıktısı source'un yerine geçmez, şüphede dosyayı
-oku. Serbest metin aramasında dar `rg`/`grep`. Tam repo grep veya full map
+`node tools/codebase-index/cb.js` (MCP: `buyerlog-codebase` / `codebase` aracı):
+`find` → `show` / `callers` / `api` / `file`; değişiklikten sonra `changes`
+(değişen semboller + ilgili test komutu). İndeks her çağrıda kendini artımlı
+tazeler; çıktısı source'un yerine geçmez, şüphede dosyayı oku. "Referans yok"
+ölü kod kanıtı değildir (dinamik çağrı görünmez); önerilen test alt kümesi tam
+`npm test`'in yerine geçmez. Serbest metin aramasında dar `rg`/`grep`. Tam repo grep veya full map
 varsayılan değildir; yalnız
 hedefli kanıt yetersizse ya da kapsam gerçekten repo çapındaysa. Yeterli kanıt
 toplanınca keşfi durdur.

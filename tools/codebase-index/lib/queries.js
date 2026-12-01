@@ -96,7 +96,7 @@ function show(ix, arg, o) {
     const src = ix.read(h.file).split('\n').map(l => l.replace(/\r$/, ''));
     const end = Math.min(h.end, src.length);
     const len = end - h.start + 1;
-    out.push(`== ${h.label}  ${h.file}:${range(h.start, end)} (${len}L)`);
+    out.push(`== ${h.label}  ${h.file}:${range(h.start, end)} (${len}L)${ix.files[h.file].ok ? '' : '  [WARN parse unbalanced: range may be wrong, verify in the file]'}`);
     const stop = len > max ? h.start + max - 1 : end;
     for (let l = h.start; l <= stop; l++) out.push(o.numbers ? `${l}\t${src[l - 1]}` : src[l - 1]);
     if (stop < end) {
@@ -133,7 +133,7 @@ function liveSearch(ix, word, { tests = false, files = null } = {}) {
   const re = new RegExp('(?<![\\w$])' + esc(word) + '(?![\\w$])');
   const call = new RegExp('(?<![\\w$])' + esc(word) + '\\s*\\(');
   const hits = [];
-  for (const id of files || ix.ids) {
+  for (const id of files || ix.ids.concat(ix.html || [])) {
     if (!tests && ix.isTest(id)) continue;
     const src = ix.read(id);
     if (!src.includes(word)) continue;
@@ -144,9 +144,11 @@ function liveSearch(ix, word, { tests = false, files = null } = {}) {
 }
 
 function callers(ix, name, o) {
-  const defs = new Set(allSymbols(ix).filter(x => x.s[1] === name).map(x => x.file + ':' + x.s[2]));
+  const defList = allSymbols(ix).filter(x => x.s[1] === name);
+  const defs = new Set(defList.map(x => x.file + ':' + x.s[2]));
   const hits = liveSearch(ix, name, { tests: !!o.tests }).filter(h => !defs.has(h.file + ':' + h.line));
-  if (!hits.length) return [`no references to "${name}"`];
+  const defNote = defList.length > 1 ? [`WARN ${defList.length} definitions share this name (${defList.slice(0, 4).map(x => x.file + ':' + x.s[2]).join(' ')}); refs below are not split by definition`] : [];
+  if (!hits.length) return [...defNote, `no static references to "${name}" in JS/HTML${o.tests ? '' : ' (tests excluded; --tests to include)'}.`, 'NOT proof of dead code: window[name], strings built at runtime and callers outside resources/app are invisible. Verify before deleting.'];
   const groups = new Map();
   for (const h of hits) {
     const e = enclosing(ix, h.file, h.line);
@@ -157,10 +159,10 @@ function callers(ix, name, o) {
   const lim = o.limit || 30;
   const arr = [...groups.values()];
   const files = new Set(arr.map(g => g.file));
-  const out = [`${hits.length} refs (${hits.filter(h => h.call).length} calls) in ${files.size} files, ${arr.length} enclosing scopes`];
+  const out = [...defNote, `${hits.length} refs (${hits.filter(h => h.call).length} calls) in ${files.size} files, ${arr.length} enclosing scopes`];
   for (const g of arr.slice(0, lim)) {
-    const sy = ix.files[g.file].sy || [];
-    const where = g.e >= 0 ? `${ABBR[sy[g.e][0]]} ${symName(sy, g.e)}` : '(top level)';
+    const sy = (ix.files[g.file] && ix.files[g.file].sy) || [];
+    const where = g.e >= 0 ? `${ABBR[sy[g.e][0]]} ${symName(sy, g.e)}` : (ix.files[g.file] ? '(top level)' : '(html)');
     out.push(`  ${g.file}:${g.lines.slice(0, 6).join(',')}${g.lines.length > 6 ? ',…' : ''}  in ${where}`);
   }
   if (arr.length > lim) out.push(`… ${arr.length - lim} more scopes (--limit N)`);
@@ -228,13 +230,17 @@ function fileInfo(ix, arg) {
   return out;
 }
 
+const SUBSET_NOTE = 'note: dev-time subset (~70% recall on past commits); full `npm test` before merge is still required.';
+
 function testCommand(tests) {
   return `cd resources/app && npm test -- ${tests.map(t => t.split('/').pop()).join(' ')}`;
 }
 
-function relatedTests(ix, files, names) {
+function relatedTests(ix, files, names, others = []) {
   const score = new Map();
   const add = (t, w) => score.set(t, (score.get(t) || 0) + w);
+  // İndekste olmayan (css/html/json/md/yml veya app dışı) dosyalar: testte adı geçiyor mu
+  for (const o of others) for (const t of (ix.testsByName || {})[o.split('/').pop()] || []) add(t, 5);
   for (const f of files) {
     if (ix.isTest(f) && f.endsWith('.test.js')) add(f, 10);
     const stem = f.split('/').pop().replace(/\.m?js$/, '');
@@ -252,14 +258,14 @@ function relatedTests(ix, files, names) {
 }
 
 function tests(ix, args, o) {
-  const files = [], names = [];
+  const files = [], names = [], others = [];
   for (const a of args) {
-    try { files.push(fileArg(ix, a)); } catch { names.push(a); }
+    try { files.push(fileArg(ix, a)); } catch { (/\.\w{1,5}$/.test(a) ? others : names).push(a); }
   }
-  const t = relatedTests(ix, files, names);
+  const t = relatedTests(ix, files, names, others);
   if (!t.length) return ['no related tests found'];
   const lim = o.limit || 15;
-  return [`${t.length} related tests (strongest first)`, ...t.slice(0, lim).map(x => '  ' + x), `run: ${testCommand(t.slice(0, lim))}`];
+  return [`${t.length} related tests (strongest first)`, ...t.slice(0, lim).map(x => '  ' + x), `run: ${testCommand(t.slice(0, lim))}`, SUBSET_NOTE];
 }
 
 function git(ix, args) {
@@ -267,27 +273,43 @@ function git(ix, args) {
 }
 
 function changes(ix, o) {
-  let base = o.base;
-  if (!base) { try { base = git(ix, ['merge-base', 'HEAD', 'origin/main']).trim(); } catch { base = 'HEAD'; } }
+  let base = o.base, warn = null;
+  if (!base) {
+    for (const ref of ['origin/main', 'main']) {
+      try { base = git(ix, ['merge-base', 'HEAD', ref]).trim(); break; } catch { /* sıradaki aday */ }
+    }
+    if (!base) { base = 'HEAD'; warn = 'WARN origin/main and main not found: only uncommitted changes are listed (git fetch origin main, or --base REF).'; }
+  }
   const prefix = 'resources/app/';
-  const diff = git(ix, ['diff', '-U0', '--no-color', '--no-ext-diff', base, '--', 'resources/app']);
-  const ranges = {};
+  const diff = git(ix, ['diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', base]);
+  const ranges = {}, others = new Set();
   let cur = null;
   for (const line of diff.split('\n')) {
-    if (line.startsWith('+++ ')) { const p = line.slice(4).replace(/^b\//, ''); cur = p.startsWith(prefix) ? p.slice(prefix.length) : null; if (cur) ranges[cur] ||= []; continue; }
+    if (line.startsWith('+++ ') || line.startsWith('--- ')) {
+      const p = line.slice(4).replace(/^[ab]\//, '');
+      if (p === '/dev/null') continue;
+      if (!p.startsWith(prefix)) { others.add(p); cur = null; continue; }
+      cur = p.slice(prefix.length);
+      if (line.startsWith('+++ ')) ranges[cur] ||= [];
+      continue;
+    }
     const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (m && cur) { const s = +m[1], n = m[2] === undefined ? 1 : +m[2]; ranges[cur].push([s, Math.max(s, s + n - 1)]); }
+    if (m && cur && ranges[cur]) { const s = +m[1], n = m[2] === undefined ? 1 : +m[2]; ranges[cur].push([s, Math.max(s, s + n - 1)]); }
   }
-  for (const p of git(ix, ['ls-files', '--others', '--exclude-standard', '--', 'resources/app']).split('\n')) {
-    if (p.startsWith(prefix)) ranges[p.slice(prefix.length)] = [[1, Infinity]];
+  for (const p of git(ix, ['ls-files', '--others', '--exclude-standard']).split('\n')) {
+    if (!p) continue;
+    if (p.startsWith(prefix)) ranges[p.slice(prefix.length)] = [[1, Infinity]]; else others.add(p);
   }
+  // Silinen app dosyaları: yalnız '---' tarafında görünür
+  for (const p of others) if (p.startsWith(prefix)) others.delete(p);
   const changed = Object.keys(ranges);
-  if (!changed.length) return [`no changes vs ${base.slice(0, 12)}`];
-  const out = [`changes vs ${base.slice(0, 12)}: ${changed.length} files`];
+  if (!changed.length && !others.size) return [warn, `no changes vs ${base.slice(0, 12)}`].filter(Boolean);
+  const out = [warn, `changes vs ${base.slice(0, 12)}: ${changed.length} app files${others.size ? `, ${others.size} outside resources/app` : ''}`].filter(Boolean);
   const names = new Set();
   for (const file of changed) {
     const f = ix.files[file];
-    if (!f) { out.push(`  ${file}  (not indexed)`); continue; }
+    if (!f) { out.push(`  ${file}  (not indexed)`); others.add(prefix + file); continue; }
+    if (!f.ok) out.push(`  WARN ${file}: parse unbalanced, symbol mapping may be wrong`);
     const sy = f.sy || [];
     const hit = new Set();
     for (const [s, e] of ranges[file]) {
@@ -311,10 +333,11 @@ function changes(ix, o) {
   }
   if (dependents.size) out.push(`dependents (${dependents.size}): ${[...dependents].slice(0, 15).join(' ')}${dependents.size > 15 ? ' …' : ''}`);
   const generic = n => allSymbols(ix).filter(x => x.s[1] === n).length > 3;
-  const t = relatedTests(ix, changed, [...names].filter(n => !generic(n)));
+  for (const p of others) if (!p.startsWith(prefix)) out.push(`  ../../${p}`);
+  const t = relatedTests(ix, changed.filter(f => ix.files[f]), [...names].filter(n => !generic(n)), [...others]);
   const lim = o.limit || 15;
-  if (t.length) { out.push(`related tests (${t.length}, strongest first): ${t.slice(0, lim).map(x => x.replace(/^tests\//, '')).join(' ')}`); out.push(`run: ${testCommand(t.slice(0, lim))}`); }
-  else out.push('related tests: none found');
+  if (t.length) { out.push(`related tests (${t.length}, strongest first): ${t.slice(0, lim).map(x => x.replace(/^tests\//, '')).join(' ')}`); out.push(`run: ${testCommand(t.slice(0, lim))}`); out.push(SUBSET_NOTE); }
+  else out.push('related tests: none found; run the module filter by hand and the full suite before merge');
   return out;
 }
 
@@ -324,7 +347,7 @@ function stats(ix) {
   const sy = src.reduce((a, id) => a + (ix.files[id].sy || []).length, 0);
   return [
     `indexed ${src.length} source + ${ix.ids.length - src.length} test files, ${sy} symbols, ${ix.endpoints.length} endpoints, ${Object.keys(ix.globals).length} globals`,
-    `refreshed ${ix.parsed} files in ${ix.ms} ms`,
+    `refreshed ${ix.parsed} files in ${ix.ms} ms; ${(ix.html || []).length} html files searched by callers${ix.cacheError ? '; cache not written (' + ix.cacheError + '), every call rescans' : ''}`,
     `parse health: ${bad.length ? bad.length + ' unbalanced: ' + bad.slice(0, 10).join(' ') : 'all balanced'}`
   ];
 }
