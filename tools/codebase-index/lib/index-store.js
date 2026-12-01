@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { scanJs } = require('./js-scan');
 
-const VERSION = 6; // tarayıcı/şema değişince artır → tam yeniden tarama
+const VERSION = 7; // tarayıcı/şema değişince artır → tam yeniden tarama
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCAN_DIRS = ['server', 'public', 'electron', 'shared', 'scripts', 'tests'];
 const SKIP_DIRS = new Set(['node_modules', 'vendor', 'fixtures', 'release-notes', 'dist', 'data', 'test-results']);

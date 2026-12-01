@@ -15,7 +15,7 @@ function tokenize(src) {
   const toks = [];
   const stack = []; // 'b' = blok/obje süslüsü, 't' = şablon ${ }
   let i = 0, line = 1, n = src.length;
-  const push = (t, v, l) => toks.push({ t, v, l });
+  const push = (t, v, l, tc) => toks.push(tc ? { t, v, l, tc: 1 } : { t, v, l });
   const regexAllowed = () => {
     const p = toks[toks.length - 1];
     if (!p) return true;
@@ -23,18 +23,18 @@ function tokenize(src) {
     if (p.t === 'p') return !(p.v === ')' || p.v === ']' || p.v === '}');
     return false;
   };
-  function readTemplate() { // i şablon gövdesinin içinde
+  function readTemplate(cont) { // i şablon gövdesinin içinde; cont: ${…} sonrası devam parçası
     const startLine = line;
     let text = '';
     while (i < n) {
       const c = src[i];
       if (c === '\\') { text += src.slice(i, i + 2); if (src[i + 1] === '\n') line++; i += 2; continue; }
-      if (c === '`') { i++; push('s', text, startLine); return; }
-      if (c === '$' && src[i + 1] === '{') { i += 2; push('s', text + '${', startLine); stack.push('t'); return; }
+      if (c === '`') { i++; push('s', text, startLine, cont); return; }
+      if (c === '$' && src[i + 1] === '{') { i += 2; push('s', text + '${', startLine, cont); stack.push('t'); return; }
       if (c === '\n') line++;
       text += c; i++;
     }
-    push('s', text, startLine);
+    push('s', text, startLine, cont);
   }
   while (i < n) {
     const c = src[i];
@@ -86,7 +86,7 @@ function tokenize(src) {
     if (c === '}') {
       const top = stack.pop();
       i++;
-      if (top === 't') { readTemplate(); continue; }
+      if (top === 't') { readTemplate(true); continue; }
       push('p', '}', line); continue;
     }
     if (c === '=' && src[i + 1] === '>') { push('p', '=>', line); i += 2; continue; }
@@ -204,6 +204,46 @@ function classify(toks, b) {
   return null;
 }
 
+// '/api/x/' + id + '/privacy' ve `/api/x/${id}/privacy` → '/api/x/*/privacy'.
+// tail=1: devamı çözülemedi (yalnız ön ek biliniyor).
+function apiPattern(toks, k) {
+  let path = toks[k].v, tail = false, j = k + 1;
+  if (path.endsWith('${')) {
+    path = path.slice(0, -2);
+    let found = true;
+    while (found) {
+      found = false;
+      for (let q = j; q < toks.length && q < j + 60; q++) {
+        if (toks[q].t === 's' && toks[q].tc) {
+          let v = toks[q].v;
+          const more = v.endsWith('${');
+          if (more) v = v.slice(0, -2);
+          path += '*' + v; j = q + 1;
+          found = more;
+          break;
+        }
+        if (q === j + 59) tail = true;
+      }
+      if (!found && !path.endsWith('*') && j === k + 1) { tail = true; }
+    }
+  } else {
+    while (isP(toks, j, '+')) {
+      const nx = toks[j + 1];
+      if (nx && nx.t === 's' && !nx.tc && !nx.v.endsWith('${')) { path += nx.v; j += 2; continue; }
+      path += '*'; j++;
+      let depth = 0;
+      for (; toks[j]; j++) {
+        const v = toks[j].t === 'p' ? toks[j].v : null;
+        if (v === '(' || v === '[' || v === '{') depth++;
+        else if (v === ')' || v === ']' || v === '}') { if (depth === 0) break; depth--; }
+        else if (depth === 0 && (v === ',' || v === ';' || v === '+' || v === '?' || v === ':')) break;
+      }
+    }
+  }
+  path = path.split(/[?#]/)[0].replace(/\*+/g, '*');
+  return [path, tail];
+}
+
 function scanJs(src, opts = {}) {
   const { toks, balanced } = tokenize(src);
   const symbols = []; // [kind, name, start, end, parentIdx]
@@ -239,9 +279,9 @@ function scanJs(src, opts = {}) {
     }
     if (t.t === 's') {
       const m = /^\/api\/[^\s'"`?#]*/.exec(t.v);
-      if (m) {
-        const dynamic = /\$\{/.test(t.v.slice(0, m[0].length + 2)) || isP(toks, k + 1, '+');
-        api.push([m[0].replace(/\$\{$/, ''), t.l, dynamic ? 1 : 0]);
+      if (m && !t.tc) {
+        const [pattern, tail] = apiPattern(toks, k);
+        api.push([pattern, t.l, tail ? 1 : 0]);
       }
       if (opts.collectStrings && /\.(m?js|css|html|json|md|ya?ml)\b/.test(t.v)) for (const r of t.v.match(/[\w.@-]+\.(?:m?js|css|html|json|md|ya?ml)\b/g) || []) strRefs.add(r);
     }

@@ -83,9 +83,14 @@ test('scanner records requires, api literals (dynamic marked) and test string re
     "fetch(`/api/orders/${id}`);",
     "fetch('/api/model-' + kind);",
     "read('public/lfl.js');",
+    "fetch('/api/quotations/' + encodeURIComponent(req.id) + '/privacy', { method: 'PATCH' });",
+    "fetch(`/api/q/${a}/x/${b + 1}`);",
   ].join('\n'), { collectStrings: true });
   assert.deepEqual(r.requires, ['./lib/a']);
-  assert.deepEqual(r.api, [['/api/lfl/refresh', 2, 0], ['/api/orders/', 3, 1], ['/api/model-', 4, 1]]);
+  assert.deepEqual(r.api, [
+    ['/api/lfl/refresh', 2, 0], ['/api/orders/*', 3, 0], ['/api/model-*', 4, 0],
+    ['/api/quotations/*/privacy', 6, 0], ['/api/q/*/x/*', 7, 0]
+  ]);
   assert.deepEqual(r.strRefs, ['lfl.js']);
 });
 
@@ -95,7 +100,11 @@ test('endpoint matching handles params, truncated dynamic paths and ignores bare
   assert.equal(Q.endpointMatches(ep, ['/api/orders/', 1, 1]), true);
   assert.equal(Q.endpointMatches(ep, ['/api/orders', 1, 0]), false);
   assert.equal(Q.endpointMatches(ep, ['/api/', 1, 1]), false);
-  assert.equal(Q.endpointMatches({ name: 'POST /api/model-connections' }, ['/api/model-', 1, 1]), true);
+  assert.equal(Q.endpointMatches({ name: 'POST /api/model-connections' }, ['/api/model-*', 1, 0]), true);
+  assert.equal(Q.endpointMatches(ep, ['/api/orders/*', 1, 0]), true);
+  assert.equal(Q.endpointMatches({ name: 'PATCH /api/orders/:id/privacy' }, ['/api/orders/*', 1, 0]), false, 'suffix-resolved calls do not leak to longer routes');
+  assert.equal(Q.endpointMatches({ name: 'PATCH /api/orders/:id/privacy' }, ['/api/orders/*/privacy', 1, 0]), true);
+  assert.equal(Q.endpointMatches(ep, ['/api/*', 1, 0]), false);
 });
 
 test('index refreshes incrementally: only changed files are rescanned, deletions drop out', opt, () => {

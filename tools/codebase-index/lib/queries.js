@@ -172,12 +172,17 @@ function callers(ix, name, o) {
 function endpointMatches(ep, call) {
   const path = ep.name.split(' ')[1];
   const es = path.split('/'), cs = call[0].split('/');
-  // Yalnız '/api/' + dinamik kısım her endpoint'e uyar; eşleme için anlamsız.
-  if (call[2] && cs.length <= 3 && !cs[cs.length - 1]) return false;
+  // Statik kısmı yalnız '/api/' olan dinamik çağrı her endpoint'e uyar; eşleme için anlamsız.
+  if (cs.slice(2).every(c => !c || c === '*')) return false;
   if (call[2] ? cs.length > es.length : cs.length !== es.length) return false;
   for (let k = 0; k < cs.length; k++) {
     const e = es[k], c = cs[k];
-    if (e.startsWith(':') || e === '*') continue;
+    if (e.startsWith(':') || e === '*' || c === '*') continue;
+    if (c.includes('*')) {
+      const pre = c.slice(0, c.indexOf('*'));
+      if (!e.startsWith(pre)) return false;
+      continue;
+    }
     const last = k === cs.length - 1 && call[2];
     if (last ? !e.startsWith(c) : e !== c) return false;
   }
@@ -189,11 +194,22 @@ function api(ix, frag, o) {
   const eps = ix.endpoints.filter(e => e.name.toLowerCase().includes(f));
   const calls = [];
   for (const id of ix.ids) if (!ix.isTest(id)) for (const c of ix.files[id].api || []) calls.push({ file: id, c });
+  // '/api/lfl' + query → 'lfl*': tam segment eşleşmesi (lfl) varsa önek eşleşmeleri (lfl-source) elenir.
+  const exactness = (ep, c) => { const es = ep.name.split(' ')[1].split('/'); return c[0].split('/').reduce((n, seg, k) => n + (seg.includes('*') && seg !== '*' && es[k] === seg.slice(0, seg.indexOf('*')) ? 1 : 0), 0); };
+  const targets = new Map();
+  const targetsOf = x => {
+    if (!targets.has(x)) {
+      const m = ix.endpoints.filter(e => endpointMatches(e, x.c));
+      const best = Math.max(0, ...m.map(e => exactness(e, x.c)));
+      targets.set(x, new Set(m.filter(e => exactness(e, x.c) === best)));
+    }
+    return targets.get(x);
+  };
   const out = [];
   const lim = o.limit || 25;
   for (const ep of eps.slice(0, lim)) {
     out.push(`${ep.name}  ${ep.file}:${range(ep.start, ep.end)}`);
-    const users = calls.filter(x => !ix.endpoints.some(e => e.file === x.file && e.start <= x.c[1] && x.c[1] <= e.end) && endpointMatches(ep, x.c));
+    const users = calls.filter(x => !ix.endpoints.some(e => e.file === x.file && e.start <= x.c[1] && x.c[1] <= e.end) && endpointMatches(ep, x.c) && targetsOf(x).has(ep));
     for (const u of users.slice(0, 8)) {
       const e = enclosing(ix, u.file, u.c[1]);
       out.push(`  <- ${u.file}:${u.c[1]}${e >= 0 ? '  in ' + symName(ix.files[u.file].sy, e) : ''}`);
