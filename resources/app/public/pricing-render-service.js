@@ -5,7 +5,7 @@
      (300 MB / 30 gün sınırı, en eski kullanılan önce silinir). Hiçbir senkron yükü yoktur.
    · PDF'ler Web Worker havuzunda (OffscreenCanvas) küçültülür; ortam desteklemezse veya
      işçi hata verirse çağıranın ana iş parçacığı yedeği kullanılır.
-   · warm(): dosya yüklenince / Send to Pricing penceresi açılınca büyük PDF'lerin
+   · warm(): Send to Pricing penceresi açılınca, küçültme kesinse, büyük PDF'lerin
      kademeleri arka planda hazırlanır; onaylandığında hazır olan kopyalar beklenmez. */
 (function(global){
   'use strict';
@@ -145,9 +145,10 @@
   // ---- arka plan ön-hazırlığı
   const warmQueue=[];let warming=false;
   const idle=fn=>typeof global.requestIdleCallback==='function'?global.requestIdleCallback(fn,{timeout:3000}):setTimeout(fn,300);
-  /* warm(entries): [{file,fallbackGroup}] — büyük PDF'lerin iki ölçek grubu
-     (en iyi ve taban) arka planda hazırlanır. Aynı istek planlayıcıdan gelirse bekleyen
-     iş paylaşılır; iş tekrarlanmaz. */
+  /* warm(entries): [{file,tier,fallbackGroup}] — yalnız istenen kademenin ölçek grubu
+     (planlayıcının ilk deneyeceği grup) arka planda hazırlanır. Aynı istek planlayıcıdan
+     gelirse bekleyen iş paylaşılır; iş tekrarlanmaz. cancelWarm() kuyruğu boşaltır
+     (pencere gönderilmeden kapanınca); çalışan iş biter ve önbelleğe girer. */
   function warm(entries){
     // Yalnız PDF'ler ve yalnız işçi havuzu varken: ana iş parçacığında arka plan render
     // arayüzü dondurur; görseller gönderim anında zaten hızlı küçülür.
@@ -160,12 +161,14 @@
     try{
       while(warmQueue.length){
         const batch=warmQueue.splice(0,POOL_SIZE);
-        await Promise.all(batch.map(async e=>{try{await variant(e.file,0,e.fallbackGroup);await variant(e.file,floor,e.fallbackGroup);}catch(_){}}));
+        await Promise.all(batch.map(async e=>{try{await variant(e.file,Math.max(0,Math.min(floor,Number(e.tier)||0)),e.fallbackGroup);}catch(_){}}));
       }
     }finally{warming=false;}
   }
 
-  global.BLPricingRenderService=Object.freeze({variant,warm,fileHash,poolSize:POOL_SIZE,
+  function cancelWarm(){warmQueue.length=0;}
+
+  global.BLPricingRenderService=Object.freeze({variant,warm,cancelWarm,fileHash,poolSize:POOL_SIZE,
     // Tanı/test: işçi havuzunu kapatıp ana iş parçacığı yedeğini zorlar.
     _debug:{get broken(){return pool.broken;},disableWorkers(){pool.broken=true;terminateAll();},memoryBytes:()=>memoryBytes,clearMemory(){memory.clear();memoryBytes=0;},
       async resetStore(){memory.clear();memoryBytes=0;const d=await db();if(d)d.close();dbPromise=null;await new Promise(r=>{const q=global.indexedDB.deleteDatabase('buyerlog-pricing-derived');q.onsuccess=q.onerror=q.onblocked=()=>r();});}}});

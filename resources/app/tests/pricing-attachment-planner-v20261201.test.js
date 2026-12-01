@@ -145,3 +145,19 @@ test('render service and PDF worker are wired: cache first, worker pool, main-th
   assert.match(APP,/function warmPricingFilesIfLarge\(\)/);
 });
 
+test('background pre-render only when reduction is certain, and only the first-probed scale group',()=>{
+  assert.equal(P.warmTier(9*MB),null,'files that may fit after the Excel shrinks are not prepared');
+  assert.equal(P.warmTier(LIMIT),null);
+  assert.equal(P.warmTier(12*MB),0,'needs ~70 % → the 1.75 scale group is probed first');
+  assert.equal(P.warmTier(40*MB),FLOOR,'needs < 55 % → the floor group is probed first');
+  const modal=between('function warmPricingFilesIfLarge(){','function syncStoredFilesForTopic(){');
+  assert.match(modal,/P\.warmTier\(/);
+  assert.match(modal,/pricingWarmModelFiles\(items\.filter\(x=>x\.isPdf\)\.map\(x=>x\.file\),tier\)/);
+  assert.doesNotMatch(between('async function kolUploadStoredModelFile(','async function kolDeleteStoredModelFile('),/Warm/);
+  assert.equal((APP.match(/pricingWarmModelFiles\(/g)||[]).length,2,'only definition + Send to Pricing window');
+  assert.match(APP,/window\.BLPricingRenderService\?\.cancelWarm\?\.\(\);\n    closeSubmfrDrop\(\); modal\.remove\(\);/);
+  const SERVICE=fs.readFileSync(path.join(__dirname,'../public/pricing-render-service.js'),'utf8');
+  assert.match(SERVICE,/function cancelWarm\(\)\{warmQueue\.length=0;\}/);
+  assert.doesNotMatch(SERVICE,/await variant\(e\.file,floor,e\.fallbackGroup\)/,'no second (unneeded) group');
+});
+

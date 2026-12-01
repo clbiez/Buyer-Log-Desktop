@@ -126,7 +126,9 @@ test('task-specific pricing opens the shared editor and uses its selections for 
   const flow=between('mailTopicSelect(topicForDraft.kind,topicForDraft.id);','/* Pricing Workspace V2 — quotation reminder.');
   assert.match(flow,/prepareEmailBodyBuilder\(selRows,topicColumns,\{excel:topicContent.excel,table:topicContent.table,topicName:topicForDraft.name,manufacturerName:m.name,pricing:true,runCtx,onStage:bodyStage\}\)/);
   const builder=between('function prepareEmailBodyBuilder(','\n}\n');
-  assert.match(builder,/excel\?await prepareEmailBuildTopicTableWorkbook\(rows,columns,topicName,manufacturerName,\{pricing,imageMaxSide:spec\.excelSide,runCtx,skipAboveBytes:/);
+  // One original workbook per selection; smaller levels are its e-mail versions (no rebuild).
+  assert.match(builder,/if\(excel&&i===0\) workbook=await prepareEmailBuildTopicTableWorkbook\(rows,columns,topicName,manufacturerName,\{pricing,runCtx\}\);/);
+  assert.match(builder,/prepareEmailCompressWorkbookLevel\(\(await level\(i-1\)\)\.workbook,\(await level\(0\)\)\.workbook,spec\.excelSide\)/);
   assert.match(builder,/table\?await prepareEmailTopicTableContent\(rows,columns,\{maxSide:spec\.inlineSide,runCtx\}\)/);
   assert.doesNotMatch(flow,/kolBuildPricingPreviewImages|previews:|topicTableEntries|kolBuildPricingRequestWorkbook/);
   assert.match(flow,/recordRequest\(SRC.persist\?'collection':'cp',selRows,checked\)/,'quotation history is preserved');

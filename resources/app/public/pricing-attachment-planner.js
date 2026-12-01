@@ -46,12 +46,13 @@
   // Images are never reduced below this long side (unless the original is smaller):
   // ≈ the floor PDF page width (842 pt × 1.5).
   const IMAGE_MIN_LONG_SIDE=1300;
-  // Body levels: Excel cell images and inline e-mail table images. 0 = current behaviour
-  // (Excel keeps the original picture, inline previews 480 px).
+  // Body levels: Excel cell images and inline e-mail table images. 0 = original Excel,
+  // inline previews 480 px. 800 px is the Excel export "e-mail version" edge
+  // (BLExcelExportSize.EMAIL_IMAGE_MAX_EDGE); smaller edges only when the budget needs them.
   const BODY_LEVELS=Object.freeze([
     {excelSide:0,inlineSide:480},
-    {excelSide:960,inlineSide:400},
-    {excelSide:640,inlineSide:320},
+    {excelSide:800,inlineSide:400},
+    {excelSide:560,inlineSide:320},
     {excelSide:400,inlineSide:240},
     {excelSide:240,inlineSide:160}
   ].map(Object.freeze));
@@ -61,6 +62,18 @@
     const long=Math.max(1,Number(width)||0,Number(height)||0);
     const floor=Math.min(1,IMAGE_MIN_LONG_SIDE/long);
     return Math.min(1,Math.max(t.img.s,floor));
+  }
+  /* Background pre-render decision (Send to Pricing window open). Returns null when
+     reduction is not certain, otherwise the tier whose scale group the planner probes
+     first. Reduction is certain only when the model files alone exceed the limit: with
+     less, shrinking the Excel/table pictures may already make the originals fit.
+     assumedBodyBytes is a guess for the smallest Excel + table (not yet built then). */
+  const WARM_ASSUMED_BODY_BYTES=1024*1024;
+  function warmTier(modelBytes,assumedBodyBytes,limit){
+    const lim=bytes(limit)||LIMIT_BYTES,total=bytes(modelBytes);
+    if(total<=lim)return null;
+    const room=lim-(assumedBodyBytes==null?WARM_ASSUMED_BODY_BYTES:bytes(assumedBodyBytes));
+    return room/total>=FLOOR_FIRST_RATIO?0:MODEL_TIERS.length-1;
   }
   function bytes(value){const n=Number(value);return Number.isFinite(n)&&n>0?Math.ceil(n):0;}
   function memo(fn){const map=new Map();return key=>{if(!map.has(key))map.set(key,Promise.resolve().then(()=>fn(key)));return map.get(key);};}
@@ -156,5 +169,5 @@
     return {mode:'multi',bodyLevel:last,tier,drafts:pack(chosen.filter(x=>!x.excluded),capFirst,capOther),excluded:chosen.filter(x=>x.excluded).map(x=>({id:x.id,bytes:x.bytes}))};
   }
 
-  return Object.freeze({LIMIT_BYTES,MULTIPART_SAFETY_BYTES,MODEL_TIERS,BODY_LEVELS,IMAGE_MIN_LONG_SIDE,imageScaleFor,pack,plan});
+  return Object.freeze({warmTier,LIMIT_BYTES,MULTIPART_SAFETY_BYTES,MODEL_TIERS,BODY_LEVELS,IMAGE_MIN_LONG_SIDE,imageScaleFor,pack,plan});
 });
