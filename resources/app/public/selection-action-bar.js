@@ -70,7 +70,8 @@
     });
   }
   function closePanel(focus=false){
-    if(panel)panel.hidden=true;
+    // Zaten gizliyken yeniden yazmak her seçim değişiminde boş DOM mutasyonu (ve belge çapı gözlemciler) üretir.
+    if(panel&&!panel.hidden)panel.hidden=true;
     bar?.querySelector('[data-selection-details]')?.setAttribute('aria-expanded','false');
     if(focus)bar?.querySelector('[data-selection-details]')?.focus();
   }

@@ -120,9 +120,36 @@
     qState={version:2,requests:parsed.requests.filter(Boolean).map(qNormalizeRequest).map(qTrackOwners)};
     return qState;
   }
-  function qPersistLocal(){
+  /* YEREL ÖNBELLEK YAZIMI (v2026-12-01). lcw.quotations.v1, sunucuya ulaşılamayan
+     açılışta gösterilen önbellektir (qLoad oturumda yalnız bir kez okur); kaydın
+     kaynağı sunucuya giden satır olaylarıdır. Önceden her fiyat girişi tüm talepleri
+     iki kez (giriş + sunucu yanıtı) JSON'a çevirip yazıyordu: Fiyat Masası'nda Enter
+     başına ~50 ms takılma. Yazımlar birleştirilir: ilk çağrıdan kısa süre sonra,
+     tarayıcı boştayken tek tam yazım; sayfa gizlenir/kapanırken bekleyen yazım
+     hemen yapılır. Zamanlayıcı olmayan ortamda (testler) eskisi gibi anında yazar. */
+  const Q_PERSIST_DELAY_MS=1500;
+  let qPersistPending=false,qPersistTimer=null;
+  function qPersistLocalNow(){
+    qPersistPending=false;
+    if(qPersistTimer){clearTimeout(qPersistTimer);qPersistTimer=null;}
     try{BLStorage.setItem(STORAGE_KEY,JSON.stringify(qLoad()));return true;}
     catch(e){if(typeof showToast==='function')showToast(qLang('Fiyat çalışmaları yerel önbelleğe kaydedilemedi.','Quotations could not be cached locally.'));return false;}
+  }
+  function qPersistLocal(){
+    if(qPersistPending)return true;
+    if(typeof setTimeout!=='function'||typeof clearTimeout!=='function')return qPersistLocalNow();
+    qPersistPending=true;
+    qPersistTimer=setTimeout(()=>{
+      qPersistTimer=null;if(!qPersistPending)return;
+      if(typeof requestIdleCallback==='function')requestIdleCallback(()=>{if(qPersistPending)qPersistLocalNow();},{timeout:1000});
+      else qPersistLocalNow();
+    },Q_PERSIST_DELAY_MS);
+    return true;
+  }
+  function qFlushPersistLocal(){if(qPersistPending)qPersistLocalNow();}
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+    window.addEventListener('pagehide',qFlushPersistLocal);window.addEventListener('beforeunload',qFlushPersistLocal);
+    if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')qFlushPersistLocal();});
   }
   async function qApi(path,options={}){
     const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}});
@@ -1966,7 +1993,7 @@
         <div class="quotationHeadActions">${viewToggle}<button type="button" class="tbtn" data-pd-columns aria-expanded="false">${qEsc(qLang('Sütunlar','Columns'))}</button>${plmSyncAction}${workspaceReminder}${activeFilterCount?`<button type="button" class="tbtn quotationClearFilters" title="${qEsc(qLang('Tüm tablo filtrelerini kaldır','Remove all table filters'))}">${qEsc(qLang('Filtreleri Temizle','Clear Filters'))}</button>`:''}<div class="toolbarMoreWrap quotationMoreWrap"><button type="button" class="tbtn quotationMoreBtn" data-q-more aria-haspopup="true" aria-expanded="false" title="${qEsc(qLang('Diğer işlemler','More actions'))}"><svg class="ic"><use href="#i-dots"/></svg><span>${qEsc(qLang('Diğer','More'))}</span></button><div class="toolbarMoreMenu quotationMoreMenu" data-q-more-menu hidden>${moreItems}</div></div></div>
       </div>
       <div class="pdColumnsPanel" data-pd-columns-panel hidden></div>
-      ${matrixMode?`<div class="quotationTableWrap pdMatrixWrap" data-pd-matrix></div>`:`<div class="pdOptionsPanel" data-pd-options-panel hidden></div><div class="quotationTableWrap"><table class="quotationTable" style="width:${tableWidth}px;min-width:${tableWidth}px"><colgroup>${columnGroup}</colgroup><thead><tr>${headers}</tr></thead><tbody>${rows||`<tr><td colspan="${qListColumns().length}"><div class="quotationFilteredEmpty">${qEsc(qLang('Seçili filtrelere uyan satır yok.','No rows match the selected filters.'))}</div></td></tr>`}</tbody></table></div>`}
+      ${matrixMode?`<div class="quotationTableWrap pdMatrixWrap" data-pd-matrix data-blur-skip></div>`:`<div class="pdOptionsPanel" data-pd-options-panel hidden></div><div class="quotationTableWrap"><table class="quotationTable" style="width:${tableWidth}px;min-width:${tableWidth}px"><colgroup>${columnGroup}</colgroup><thead><tr>${headers}</tr></thead><tbody>${rows||`<tr><td colspan="${qListColumns().length}"><div class="quotationFilteredEmpty">${qEsc(qLang('Seçili filtrelere uyan satır yok.','No rows match the selected filters.'))}</div></td></tr>`}</tbody></table></div>`}
       ${(!requestCanEdit?`<div class="quotationCpNotice">${qEsc(qLang(`Bu kayıt ${qOwnerLabel(req)} tarafından oluşturuldu. Görüntüleyebilirsiniz; düzenleme için kayıt sahibinin yetki vermesi gerekir.`,`This record was created by ${qOwnerLabel(req)}. You can view it; the owner must grant editing permission.`))}</div>`:(req.source==='cp'?`<div class="quotationCpNotice">${qEsc(qLang('CP quotation kayıtları takip amaçlıdır. Buradaki fiyat ve onay değişiklikleri CP tablosuna geri aktarılmaz.','CP quotations are for tracking. Price and approval changes here are not written back to the CP table.'))}</div>`:''))}`;
     qBindDetail(req);
     qBindDeskColumns(host,req);

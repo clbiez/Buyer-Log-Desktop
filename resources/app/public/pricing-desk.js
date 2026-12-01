@@ -785,6 +785,13 @@
     const node=window.getSelection?.()?.anchorNode,scroll=(node?.nodeType===1?node:node?.parentElement)?.closest('.pdMatrixScroll');
     matrixScrollViews.get(scroll)?.copy?.(event);
   },true);
+  /* SANAL SATIR PENCERESİ (v2026-12-01): satır başına ~85 DOM düğümü ve ~1,5 ms
+     ayrıştırma/yerleşim maliyeti var; 80 modelli talep açılışı/geçişi ~140 ms
+     sürüyordu. Pencere artık 30 modelden büyük matrislerde de kullanılır ve ilk
+     çizim yalnız görünür alan kadar satırla başlar; gezinme, yapıştırma ve kopyalama
+     zaten mantıksal sıra (view.matrix.models) üzerinden çalışır. */
+  const MATRIX_VIRTUAL_MIN=30;
+  function matrixInitialRows(){const height=Number(typeof window!=='undefined'&&window.innerHeight)||900;return Math.max(12,Math.min(40,Math.ceil(height/44)+4));}
   function renderMatrix(host,req){
     return Q()?.withCollectionRead?Q().withCollectionRead(()=>renderMatrixContent(host,req)):renderMatrixContent(host,req);
   }
@@ -798,7 +805,7 @@
     // Tablodan üretici ekleme sütunu (Send to Pricing kullanmadan fiyat veren üretici için).
     const addHead=canEdit?`<th scope="col" class="pdMfrHead pdAddMfrHead"><button type="button" class="pdAddMfr" data-pd-add-mfr title="${esc(L('Tabloya üretici ekle','Add a manufacturer to the table'))}"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L('Üretici','Manufacturer'))}</button></th>`:'';
     const columnCount=matrix.manufacturers.length+(layout.other.length?1:0)+(canEdit?1:0);
-    const virtual=matrix.models.length>100,initialEnd=virtual?40:matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
+    const virtual=matrix.models.length>MATRIX_VIRTUAL_MIN,initialEnd=virtual?matrixInitialRows():matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
     const allModels=matrix.models;
     const filterDims=new Set(matrixFilterDims(context)),activeFilters=matrixFilterEntries(req,filterDims),filteredDim=dims=>dims.some(dim=>activeFilters.some(([key])=>key===dim));
     matrix.models=filterUnapproved(filterMatrixModels(req,sortModels(req,allModels,sortKeysFor(context,layout)),filterDims));

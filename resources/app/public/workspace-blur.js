@@ -25,7 +25,9 @@
   new MutationObserver(records=>{if(relevant(records))schedule();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden','open','aria-hidden','style']});
   document.querySelector('.rail')?.addEventListener('pointerenter',schedule);
   document.querySelector('.rail')?.addEventListener('pointerleave',schedule);
-  document.addEventListener('focusin',schedule);document.addEventListener('focusout',schedule);
+  // Yoğun alan içindeki odak gezinmesi (ör. Fiyat Masası matrisinde Enter/Tab) belge taramasını tetiklemez.
+  const focusSchedule=event=>{const el=event&&event.target;if(el&&el.nodeType===1&&el.closest('[data-blur-skip]'))return;schedule();};
+  document.addEventListener('focusin',focusSchedule);document.addEventListener('focusout',focusSchedule);
   new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['data-rail']});
   sync();
 })();

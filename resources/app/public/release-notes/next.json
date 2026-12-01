@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-01",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası: takılmadan fiyat girişi ve daha hızlı talep geçişi",
+    "en": "Pricing Desk: stutter-free price entry and faster request switching"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Matriste fiyat yazıp Enter ile ilerlerken oluşan takılmalar giderildi; talep açma ve talepler arası geçiş belirgin şekilde hızlandı.",
+    "en": "The stutter when typing prices and moving on with Enter in the matrix is gone; opening a request and switching between requests is noticeably faster."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-desk-input-stutter",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Takılmadan fiyat girişi ve daha hızlı talep geçişi",
+        "en": "Stutter-free price entry and faster request switching"
+      },
+      "body": {
+        "tr": "Fiyat girişinden sonra tüm fiyat taleplerinin yerel önbelleğe her seferinde yeniden yazılması kaldırıldı: yazımlar birleştirilir ve tarayıcı boştayken yapılır. Kayıt sunucuya eskisi gibi hemen gider. 30’dan fazla modelli taleplerde yalnız görünen satırlar çizilir; talep açma ve geçiş süresi yaklaşık yarıya iner.",
+        "en": "The local cache of all quotation requests is no longer rewritten after every price entry: writes are combined and run while the browser is idle. Saving to the server still happens immediately. Requests with more than 30 models draw only the visible rows, roughly halving the time to open or switch requests."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
