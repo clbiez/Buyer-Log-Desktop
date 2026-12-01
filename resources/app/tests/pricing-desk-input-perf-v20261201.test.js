@@ -150,8 +150,10 @@ test('gönderilmemiş, yolda ya da başarısız fiyat varken kapanış durdurulu
   assert.match(QUOTATIONS, /function qHasUnsavedWork\(\)\{return qPendingLines\.size>0\|\|qSyncState\.inflight>0\|\|qSyncState\.unsaved\.size>0\|\|qStructuralSaves\.size>0;\}/);
   assert.match(QUOTATIONS, /window\.addEventListener\('beforeunload',event=>\{if\(!qHasUnsavedWork\(\)\)return;event\.preventDefault\(\);event\.returnValue='';\}\);/);
   assert.match(QUOTATIONS, /hasUnsavedWork:\(\)=>qHasUnsavedWork\(\),/);
-  const guard = DESK.slice(DESK.indexOf("window.addEventListener('beforeunload',()=>{"), DESK.indexOf('},{capture:true});'));
+  const guard = DESK.slice(DESK.indexOf("window.addEventListener('beforeunload',event=>{"), DESK.indexOf('},{capture:true});'));
   assert.match(guard, /commitInput\(host,view\.req,input\)/);assert.match(guard, /commitTarget\(host,view\.req,input\)/);
+  // Pencere dinleyici sırasına güvenilmez: hücreyi kuyruğa alan dinleyici kapanışı kendisi de durdurur.
+  assert.match(guard, /if\(Q\(\)\?\.hasUnsavedWork\?\.\(\)\)\{event\.preventDefault\(\);event\.returnValue='';\}/);
   assert.match(DESK, /\},\{capture:true\}\);/, 'koruma bubble aşamasındaki kontrolden önce çalışır');
 });
 

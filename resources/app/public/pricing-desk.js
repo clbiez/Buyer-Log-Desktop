@@ -827,12 +827,14 @@
   }
   function matrixAfterPaint(work){if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(work,0));else setTimeout(work,0);}
   /* Kapanışta odaktaki matris hücresine yazılmış ama Enter/Tab ile onaylanmamış değer
-     kaybolmaz: kayıt kuyruğuna alınır; quotations.js'in kapanış koruması (beforeunload)
-     bekleyen kaydı görür ve kullanıcıyı uyarır. Yakalama aşamasında, korumadan önce çalışır. */
-  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',()=>{
+     kaybolmaz: kayıt kuyruğuna alınır ve bekleyen kayıt varsa kapanış burada da durdurulur.
+     Pencere düzeyindeki dinleyici sırası (capture/bubble) tarayıcıda güvenilir olmadığı için
+     quotations.js korumasının bu değeri görmesine güvenilmez (gerçek tarayıcıda doğrulandı). */
+  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',event=>{
     const input=typeof document!=='undefined'?document.activeElement:null,host=input?.closest?.('[data-pd-matrix]'),view=host&&matrixViews.get(host);
     if(!view)return;
     try{if(input.classList.contains('pdCellInput'))commitInput(host,view.req,input);else if(input.matches('[data-pd-target]'))commitTarget(host,view.req,input);}catch(_){}
+    if(Q()?.hasUnsavedWork?.()){event.preventDefault();event.returnValue='';}
   },{capture:true});
   function renderMatrix(host,req){
     return Q()?.withCollectionRead?Q().withCollectionRead(()=>renderMatrixContent(host,req)):renderMatrixContent(host,req);
