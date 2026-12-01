@@ -60,3 +60,8 @@ test('local DB section counts are numeric only and count every section without b
  const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');
  assert.match(server,/\[LOCAL_DB\] sections fileMiB=/);
 });
+// Bağımsız inceleme (8.0.30): üretim kablosu ipucunu düşürüyordu; iki yarı ayrı test edildiği için kaçtı.
+test('production wiring forwards the encoder options (previous snapshot size) to the compute service',()=>{
+ const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');
+ assert.match(server,/encodeSnapshot:\(state,options\)=>require\('\.\/lib\/compute-runtime'\)\.getComputeService\(\)\.encodeLocalDbSnapshot\(state,options\)/);
+});

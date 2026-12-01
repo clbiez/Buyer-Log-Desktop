@@ -49,32 +49,57 @@ function restoreTransferred(value,backups,depth=0){
   return out;
 }
 function defaultRunLocal(task,payload){return require('./read-model-worker').runTask(task,payload);}
-function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,log=message=>console.log(message)}={}){
-  let local=false,tail=Promise.resolve(),fallbacks=0,localRuns=0;
+/* Sunucu iş parçacığının boş heap'i. Electron'da ana süreç ve işçiler ortak ~4 GB alanı paylaşır;
+   alan dolarsa tüm sunucu çöker (boş bir CP/Siparişler penceresinden kötü). Bu yüzden yerel çalışma
+   yalnız işin tahmini + güvenlik payı ana heap'te boş kalıyorsa yapılır; aksi halde istek kontrollü
+   hatayla döner (bağımsız inceleme, 8.0.30). */
+const LOCAL_RESERVE_BYTES=768*MiB;
+function defaultHeapHeadroom(){const stats=require('node:v8').getHeapStatistics();return stats.heap_size_limit-stats.used_heap_size;}
+const tooLarge=cause=>Object.assign(new Error('İşlem bellek bütçesine sığmıyor. / Operation exceeds the memory budget.'),{code:'COMPUTE_JOB_TOO_LARGE',statusCode:413,errorEn:'Operation exceeds the memory budget.',...(cause?{cause}:{})});
+// İşçi yolunda görev hataları {code} ile döner ve havuz bilinmeyenleri COMPUTE_WORKER_FAILED yapar;
+// yerel yol iç hata metnini istemciye taşımaz.
+const workerFailed=cause=>Object.assign(new Error('Hesaplama işçisi tamamlanamadı. / Compute worker failed.'),{code:'COMPUTE_WORKER_FAILED',statusCode:500,errorEn:'Compute worker failed.',cause});
+function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,headroom=defaultHeapHeadroom,log=message=>console.log(message)}={}){
+  let overflowed=false,tail=Promise.resolve(),fallbacks=0,localRuns=0,localQueued=0,localActive=0,innerInFlight=0,innerClosing=null;
+  // Taşmadan sonra işçi kullanılmaz: elindeki işler bitince havuz kapanır, veri kümesi önbelleği
+  // ortak alanda ikinci kopya olarak kalmaz.
+  function retireInner(){if(overflowed&&!innerInFlight&&!innerClosing)innerClosing=Promise.resolve(inner.close()).catch(()=>{});}
   function runLocally(task,payload,options){
+    localQueued++;
     const run=tail.then(async()=>{
+      localQueued--;
       if(options.signal?.aborted)throw Object.assign(new Error('Hesaplama iptal edildi. / Compute operation cancelled.'),{code:'COMPUTE_ABORTED',statusCode:499});
-      const started=Date.now();localRuns++;
-      const value=await runLocal(task,payload);
-      return {value,metrics:{threadId:0,fallbackReason:'READ_MODEL_WORKER_OUT_OF_MEMORY',durationMs:Date.now()-started},release(){}};
+      const need=(Number(options.estimatedBytes)||64*MiB)+LOCAL_RESERVE_BYTES;
+      if(headroom()<need)throw tooLarge();
+      const started=Date.now();localRuns++;localActive++;
+      try{
+        let value;
+        try{value=await runLocal(task,payload);}catch(error){throw error?.code==='COMPUTE_ABORTED'?error:workerFailed(error);}
+        return {value,metrics:{threadId:0,fallbackReason:'READ_MODEL_WORKER_OUT_OF_MEMORY',durationMs:Date.now()-started},release(){}};
+      }finally{localActive--;}
     });
     tail=run.then(()=>{},()=>{});
     return run;
   }
   return {
     run(task,payload,options={}){
-      if(local)return runLocally(task,payload,options);
+      if(overflowed)return runLocally(task,payload,options);
       const transfer=Array.isArray(options.transferList)?options.transferList.filter(item=>item instanceof ArrayBuffer):[];
       const backups=new Map(transfer.map(buffer=>[buffer,buffer.slice(0)]));
-      return inner.run(task,payload,options).catch(error=>{
+      innerInFlight++;
+      return inner.run(task,payload,options).finally(()=>{innerInFlight--;retireInner();}).catch(error=>{
         if(error?.code!=='COMPUTE_JOB_TOO_LARGE'||error.workerOutOfMemory!==true)throw error;
-        if(!local){local=true;fallbacks++;log(`[READ_MODEL] worker-out-of-memory pool=${label} task=${task} → server thread`);}
+        if(!overflowed){overflowed=true;fallbacks++;log(`[READ_MODEL] worker-out-of-memory pool=${label} task=${task} → server thread`);retireInner();}
         return runLocally(task,restoreTransferred(payload,backups),options);
       });
     },
-    stats(){return {...inner.stats(),localFallback:local,localFallbacks:fallbacks,localRuns};},
+    stats(){
+      const base=inner.stats();
+      // Yerel işler de meşguliyettir: ön ısıtmanın "havuz sessiz" denetimi onları görür.
+      return {...base,pending:(base.pending||0)+localQueued,activeWorkers:(base.activeWorkers||0)+localActive,localFallback:overflowed,localFallbacks:fallbacks,localRuns};
+    },
     setGeneration:(...args)=>inner.setGeneration(...args),
-    close:()=>inner.close(),
+    close:()=>innerClosing||inner.close(),
   };
 }
 function getReadModelPool(){return pool||(pool=withLocalFallback(createComputePool(readModelPoolOptions()),{label:'main'}));}
