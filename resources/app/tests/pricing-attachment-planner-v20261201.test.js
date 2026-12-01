@@ -76,13 +76,27 @@ test('rendered copies larger than the original keep the original bytes',async()=
   assert.equal(r.drafts.flat().find(x=>x.id==='vector').bytes,Math.ceil(0.7*MB));
 });
 
-test('one file larger than a whole draft is cut into lossless chunks',()=>{
-  const drafts=P.pack([{id:'big',bytes:20*MB}],5*MB,9*MB);
-  const chunks=drafts.flat();
-  assert.equal(chunks.reduce((s,c)=>s+c.bytes,0),20*MB);
-  assert.ok(chunks.every(c=>c.chunk&&c.chunk.count===chunks.length));
-  assert.deepEqual(chunks.map(c=>c.chunk.offset).sort((a,b)=>a-b),[0,9*MB,18*MB]);
-  drafts.forEach((d,i)=>assert.ok(sumDraft(d)<=(i===0?5*MB:9*MB)));
+test('a file that cannot fit an empty draft even at the floor is excluded, never split',async()=>{
+  const calls=[];
+  // 30 MB at the floor is still 13.5 MB > one draft; the 2 MB files are delivered normally.
+  const r=await P.plan({bodySize:body([{excel:1*MB,inline:0}]),files:[model('huge',30*MB,calls),model('a',2*MB,calls),model('b',2*MB,calls)]});
+  assert.equal(r.mode,'multi');
+  assert.deepEqual(r.excluded.map(x=>x.id),['huge']);
+  assert.equal(r.excluded[0].bytes,eff(30*MB,FLOOR));
+  assert.ok(r.drafts.flat().every(x=>x.id!=='huge'&&!x.chunk));
+  assert.deepEqual(r.drafts.flat().map(x=>x.id).sort(),['a','b']);
+  assert.equal(r.drafts.length,1,'excluding the file must not create empty drafts');
+  assert.ok(P.pack([{id:'big',bytes:20*MB}],5*MB,9*MB).flat().length===0,'pack never places an oversized item');
+});
+
+test('a file too big as original but fitting at a lower tier steps down alone, others keep their tier',async()=>{
+  const calls=[];
+  // 12 MB original → floor 5.4 MB fits a draft; the small files stay original.
+  const r=await P.plan({bodySize:body([{excel:1*MB,inline:0}]),files:[model('big',12*MB,calls),model('s1',4*MB,calls,P.MODEL_TIERS.map(()=>0.99)),model('s2',4*MB,calls,P.MODEL_TIERS.map(()=>0.99))]});
+  assert.equal(r.mode,'multi');assert.deepEqual(r.excluded,[]);
+  const big=r.drafts.flat().find(x=>x.id==='big');
+  assert.ok(big.tier>=0&&big.tier<=FLOOR&&big.bytes<=LIMIT-P.MULTIPART_SAFETY_BYTES);
+  assert.ok(eff(12*MB,big.tier-1)>LIMIT-P.MULTIPART_SAFETY_BYTES||big.tier===0,'steps down only as far as needed');
 });
 
 test('an Excel/table that cannot fit even with the smallest thumbnails is reported, not truncated',async()=>{
@@ -108,3 +122,26 @@ test('app wiring: planner is loaded, drives both draft flows and every draft re-
   // The pricing flow plans once for all manufacturers (same models and files).
   assert.match(flow,/sharedPricingPlans=sharedPricingPlans\|\|await pricingPrepareAttachmentPlans\(/);
 });
+
+test('render service and PDF worker are wired: cache first, worker pool, main-thread fallback, no binary parts',()=>{
+  const plannerAt=INDEX.indexOf('pricing-attachment-planner.js'),serviceAt=INDEX.indexOf('pricing-render-service.js');
+  assert.ok(plannerAt>=0&&serviceAt>plannerAt&&serviceAt<INDEX.indexOf('app-main.js?'),'service loads after planner, before app-main');
+  const ctx=between('function pricingAttachmentRunContext(','async function pricingGzipFile(');
+  assert.match(ctx,/S\.variant\(item\.file,tier,fallback\)/);
+  assert.match(ctx,/pricingMainThreadGroup\(/);
+  assert.doesNotMatch(APP,/pricingMultipartInstructions|BuyerLog_Attachment_Instructions|chunkedNames/);
+  const results=between('function kolShowPricingDraftResults(','// Teklifler sayfası');
+  assert.match(results,/data-pricing-excluded-files/);
+  assert.match(results,/attachmentPlan\?\.excluded/);
+  const SERVICE=fs.readFileSync(path.join(__dirname,'../public/pricing-render-service.js'),'utf8');
+  assert.match(SERVICE,/indexedDB\.open\('buyerlog-pricing-derived',1\)/);
+  assert.match(SERVICE,/crypto\.subtle\.digest\('SHA-256'/);
+  assert.match(SERVICE,/if\(pool\.broken\)return;/,'no background warming without a worker');
+  const WORKER=fs.readFileSync(path.join(__dirname,'../public/pricing-pdf-worker.js'),'utf8');
+  assert.match(WORKER,/disableFontFace: true, canvasFactory: new OffscreenCanvasFactory\(\), filterFactory: new NoFilterFactory\(\)/);
+  assert.match(WORKER,/canvas\.convertToBlob\(\{ type: 'image\/jpeg', quality \}\)/);
+  // Stored TP files are downloaded in parallel and large PDF sets are warmed in background.
+  assert.match(APP,/blMapWithConcurrency\(wanted,4,/);
+  assert.match(APP,/function warmPricingFilesIfLarge\(\)/);
+});
+

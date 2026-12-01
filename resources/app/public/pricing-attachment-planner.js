@@ -8,6 +8,8 @@
      their original bytes as long as possible.
    · Model files are never compressed below the readability floor. When even the floor
      does not fit one e-mail, the files are distributed across numbered drafts instead.
+   · A file that does not fit an empty draft even at the floor is never split into binary
+     parts: it is left out of every draft and reported (plan.excluded) so the user is warned.
    · Among the plans that need the fewest drafts, the highest quality tier is chosen.
 
    Ladder evidence (5 LCW tech-pack PDFs, A4 landscape, smallest text 5.6 pt, measured by
@@ -70,22 +72,14 @@
   function planError(code,message){const err=new Error(message);err.code=code;return err;}
 
   // First-fit in the given order keeps files of the same model close together.
-  // A single item larger than an empty continuation draft is cut into lossless chunks.
+  // Items larger than an empty continuation draft are not placed (callers exclude them).
   function pack(items,capFirst,capOther){
     const drafts=[{room:capFirst,items:[]}];
-    const place=item=>{
+    for(const item of items){
+      if(item.bytes>capOther)continue;
       let draft=drafts.find(d=>d.room>=item.bytes);
       if(!draft){draft={room:capOther,items:[]};drafts.push(draft);}
       draft.items.push(item);draft.room-=item.bytes;
-    };
-    for(const item of items){
-      if(item.bytes<=capOther){place(item);continue;}
-      const count=Math.ceil(item.bytes/capOther);
-      for(let index=0,offset=0;offset<item.bytes;index++){
-        const length=Math.min(capOther,item.bytes-offset);
-        place({...item,bytes:length,chunk:{index:index+1,count,offset,length}});
-        offset+=length;
-      }
     }
     return drafts.map(d=>d.items);
   }
@@ -96,7 +90,9 @@
      fixedMulti [{id,bytes}] | async () => [...] the same files as separate items for
                 multipart packing (defaults to fixed),
      files      [{id,origBytes,sizeAt(tier) → bytes|null}] compressible model files.
-     Returns {mode:'single'|'multi',bodyLevel,tier,drafts?}; tier -1 = original files. */
+     Returns {mode:'single'|'multi',bodyLevel,tier,drafts?,excluded?}; tier -1 = original
+     files. In multi mode an item may carry its own (lower) tier when the uniform tier would
+     not fit an empty draft; excluded lists files that cannot fit even at the floor. */
   async function plan(options={}){
     const limit=bytes(options.limit)||LIMIT_BYTES;
     const levelCount=Math.max(1,Number(options.bodyLevels)||BODY_LEVELS.length);
@@ -112,7 +108,8 @@
       const rendered=bytes(await file.sizeAt(tier));
       return rendered&&rendered<file.origBytes?rendered:file.origBytes;
     });
-    const modelSizes=async tier=>{const out=[];for(let i=0;i<files.length;i++)out.push(await sizeOf(i+':'+tier));return out;};
+    // All files are probed together; the caller's renderer decides how many run at once.
+    const modelSizes=tier=>Promise.all(files.map((f,i)=>sizeOf(i+':'+tier)));
     const fits=async(level,tier)=>{
       const b=await body(level),sizes=await modelSizes(tier);
       return b.excel+b.inline+fixedSum+sizes.reduce((s,n)=>s+n,0)<=limit;
@@ -138,11 +135,25 @@
     // fixedMulti may be lazy: per-file GZIP is only worth computing for numbered drafts.
     const rawMulti=typeof options.fixedMulti==='function'?await options.fixedMulti():(options.fixedMulti||options.fixed||[]);
     const fixedMulti=rawMulti.map(f=>({...f,bytes:bytes(f.bytes)}));
-    const items=async tier=>{const sizes=await modelSizes(tier);return [...fixedMulti.map(f=>({id:f.id,bytes:f.bytes,fixed:true})),...files.map((f,i)=>({id:f.id,bytes:sizes[i],tier}))];};
-    const count=memo(async tier=>pack(await items(tier),capFirst,capOther).length);
+    // A file that does not fit an empty draft at the uniform tier steps down on its own
+    // (never below the floor); if even the floor does not fit, it is excluded.
+    const fileItem=async(f,i,tier)=>{
+      for(let t=tier;t<=floor;t=t<0?0:t+1){
+        const size=await sizeOf(i+':'+t);
+        if(size<=capOther)return {id:f.id,bytes:size,tier:t};
+      }
+      return {id:f.id,bytes:await sizeOf(i+':'+floor),tier:floor,excluded:true};
+    };
+    const items=async tier=>{
+      await modelSizes(tier);
+      const models=await Promise.all(files.map((f,i)=>fileItem(f,i,tier)));
+      return [...fixedMulti.map(f=>({id:f.id,bytes:f.bytes,fixed:true,excluded:f.bytes>capOther})),...models];
+    };
+    const count=memo(async tier=>pack((await items(tier)).filter(x=>!x.excluded),capFirst,capOther).length);
     const fewest=await count(floor);
     const tier=files.length&&(await count(-1))!==fewest?await smallest(0,floor,async t=>(await count(t))===fewest):-1;
-    return {mode:'multi',bodyLevel:last,tier,drafts:pack(await items(tier),capFirst,capOther)};
+    const chosen=await items(tier);
+    return {mode:'multi',bodyLevel:last,tier,drafts:pack(chosen.filter(x=>!x.excluded),capFirst,capOther),excluded:chosen.filter(x=>x.excluded).map(x=>({id:x.id,bytes:x.bytes}))};
   }
 
   return Object.freeze({LIMIT_BYTES,MULTIPART_SAFETY_BYTES,MODEL_TIERS,BODY_LEVELS,IMAGE_MIN_LONG_SIDE,imageScaleFor,pack,plan});
