@@ -17,7 +17,8 @@ function createPricingCalculation({rows,overrides,fx,cpRows=[],cpContextAvailabl
  const freshness=rule=>({start:parse.dateOrdinal(rule.opdStart)??-Infinity,end:parse.dateOrdinal(rule.opdEnd)??-Infinity});
  const findRule=(row,group)=>Engine.findRule(context(row),group,{api:Business,rules,matches:ruleMatcher((a,b)=>Business.turkNorm(a)===Business.turkNorm(b)),freshness})||(Business.licensorHasOwnRules(rules,context(row).licensor,context(row).license)?null:Engine.findRule(context(row),group,{api:Business,rules,matches:ruleMatcher((a,b)=>Business.licensorsMerged(a,b,overrides.licensorMerges)),freshness}));
  const nonDtr=row=>Boolean(Business.turkNorm(row?.licensor)&&Business.turkNorm(row.licensor)!=='DTR');
- const unresolved=row=>!norm(row?.licensor)&&Business.isUnresolvedLicensorStatus(Business.resolveAutoLicensor(norm(row?.lisans),rules,{manufacturer:norm(row?.confirmedManufacturer),nonDtrManufacturers:overrides.nonDtrManufacturers}).status);
+ // Same gate as the UI (kolLicensorUnresolvedState): a filled License without a royalty rule blocks Final FOB.
+ const unresolved=row=>{if(norm(row?.licensor))return false;const status=Business.resolveAutoLicensor(norm(row?.lisans),rules,{manufacturer:norm(row?.confirmedManufacturer),nonDtrManufacturers:overrides.nonDtrManufacturers}).status;return Business.collectionLicensorBlocksFob(status,row?.licensor,status==='missing-rule'?context(row).licensor:'');};
  const ruleMissing=row=>unresolved(row)||(nonDtr(row)&&!findRule(row,context(row).country));
  const trRuleMissing=row=>unresolved(row)||(nonDtr(row)&&!findRule(row,'TR'));
  function supplierFob(row){const confirmed=Groups.confirmedPricing(row,row.pricing,Groups.kolParseMoneyNum),best=Groups.bestPricing(row.pricing,Groups.kolParseMoneyNum),target=Groups.kolParseMoneyNum(row.targetPrice);return confirmed?{...confirmed,source:'confirmed'}:best?{...best,source:'best'}:Number.isFinite(target)&&target>0?{price:target,source:'target',name:''}:null;}

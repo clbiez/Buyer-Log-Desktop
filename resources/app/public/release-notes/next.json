@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-final-fob-missing-license-rule",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon · Fiyat / LFL",
+        "en": "Collection · Price / LFL"
+      },
+      "title": {
+        "tr": "Royalty kuralı olmayan lisanslı modelde FOB sessizce düşük hesaplanmaz",
+        "en": "A licensed model without a royalty rule no longer gets a silently low FOB"
+      },
+      "body": {
+        "tr": "License dolu ama Lisans Kartları'nda License Royalty kuralı (Licensor) olmayan modelde Final FOB, royalty ve hologram yokmuş gibi Supp. FOB'a eşit hesaplanıyor; PS, LFL ve Sezon Etkisi yüzdeleri bu düşük değerle çıkıyordu. Artık bu modellerde Final FOB, Landed ve kıyas yüzdeleri hesaplanmaz; Royalty hücresi ve kıyas ipucu eksik kuralı söyler. Kural eklendiğinde değerler royalty ve hologram dahil hesaplanır. LFL ipucundaki Final FOB kırılımı da artık gerçekte uygulanan royalty oranını ve hologram tutarını, maliyet yoksa nedenini (DTR veya lisanssız) gösterir.",
+        "en": "For a model whose License is filled but has no License Royalty rule (Licensor) in License Cards, Final FOB was calculated equal to Supp. FOB as if there were no royalty or hologram, and the PS, LFL and Season Impact percentages used this low value. These models now get no Final FOB, Landed or comparison percentages; the Royalty cell and the comparison tooltip name the missing rule. Once the rule is added, values include royalty and hologram. The Final FOB breakdown in the LFL tooltip now also shows the royalty rate and hologram amount actually applied, or why there are none (DTR or unlicensed)."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

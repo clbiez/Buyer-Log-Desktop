@@ -33663,12 +33663,18 @@ function kolAutoLicensorState(row){
     nonDtrManufacturers:state.overrides&&state.overrides.nonDtrManufacturers,
   });
 }
-// Satırda geçerli bir Licensor yokken belirsizlik sürüyor mu? Dolu Licensor
-// (otomatik veya manuel seçim) belirsizliği bitirir.
+// Satırda geçerli bir Licensor yokken belirsizlik sürüyor ya da License'ın
+// royalty kuralı hiç yok mu? Dolu Licensor (otomatik veya manuel seçim) bitirir.
 function kolLicensorUnresolvedState(row){
   if(!row||norm(row.licensor))return null;
   const resolution=kolAutoLicensorState(row);
-  return licensorStatusUnresolved(resolution.status)?resolution:null;
+  // Kuralsız dolu License da çözümsüzdür (tek tanım: collectionLicensorBlocksFob);
+  // CP Licensor bağlamı yalnız bu durumda okunur.
+  const api=window.BLBusinessRules;
+  const blocked=api&&typeof api.collectionLicensorBlocksFob==='function'
+    ?api.collectionLicensorBlocksFob(resolution.status,row.licensor,resolution.status==='missing-rule'?kolPricingRuleContext(row).licensor:'')
+    :licensorStatusUnresolved(resolution.status);
+  return blocked?resolution:null;
 }
 function licenseLicensorStateForRow(row){
   const license=norm(row&&row.License);

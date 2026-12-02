@@ -78,22 +78,34 @@
     if(document.body.dataset.activeTab==='koleksiyon')void ensure({rebuild:false});
   }
   /* LFL / Previous Season / Sezon Etkisi kıyası FOB sütunundaki Final FOB ile yapılır:
-     Supp. FOB (Confirmed → Best → Target) + License Royalty + Hologram. ASAS referans
+     Supp. FOB (Confirmed → Best → Target) ÷ (1 − Royalty%) + Hologram. ASAS referans
      FOB'u da Final FOB olduğundan ham Supp. FOB lisanslı modelleri sistematik düşük
      gösterirdi. Değer FOB sütununun kendisidir (row.fob): renderKol çizimden önce
      kolSyncRulePricing ile tüm satırlarda yeniler; kural eksik/belirsizse FOB boştur
-     ve kıyas da yapılmaz (price=null). Kural burada yeniden çözülmez. */
+     ve kıyas da yapılmaz (price=null); License dolu ama royalty kuralı yoksa da öyle.
+     Kural burada yeniden çözülmez; kırılım satırın uyguladığı royalty/hologram'ı gösterir. */
   function finalFobValue(row){
     const value=global.kolParseMoneyNum(row?.fob);
     return Number.isFinite(value)&&value>0?value:null;
   }
   function finalFob(row,supp){
     if(!supp||!Number.isFinite(supp.price)||supp.price<=0)return null;
-    return {...supp,suppPrice:supp.price,price:finalFobValue(row)};
+    return {...supp,suppPrice:supp.price,price:finalFobValue(row),royalty:String(row?.royalty??'').trim(),hologram:String(row?.hologramCost??'').trim(),licensor:String(row?.licensor??'').trim(),licensed:Boolean(String(row?.lisans??'').trim())};
   }
+  const positive=value=>{const number=global.kolParseMoneyNum(String(value??'').replace('%',''));return Number.isFinite(number)&&number>0;};
   const sourceName=price=>price?({confirmed:'Confirmed Price',best:'Best Price',target:'Target Price'}[price.source]||''):'';
   const sourceLabel=price=>price?.price!=null?`Final FOB · ${sourceName(price)}`:'';
-  const finalFobBreakdown=price=>price?.price!=null?`Final FOB $${kolFormatMoneyDisplay(String(price.price))} = ${sourceName(price)} $${kolFormatMoneyDisplay(String(price.suppPrice))} + Royalty + Hologram`:'';
+  /* Kırılım yalnız gerçekten uygulanan maliyeti yazar; royalty/hologram yoksa nedenini
+     (DTR / lisanssız) söyler. Sabit "+ Royalty + Hologram" metni uygulanmamış maliyeti
+     eklenmiş gibi gösteriyordu. */
+  function finalFobBreakdown(price){
+    if(price?.price==null)return '';
+    const head=`Final FOB $${kolFormatMoneyDisplay(String(price.price))} = ${sourceName(price)} $${kolFormatMoneyDisplay(String(price.suppPrice))}`;
+    const royalty=positive(price.royalty),hologram=positive(price.hologram);
+    if(royalty||hologram)return head+(royalty?` ÷ (1 − ${price.royalty} royalty)`:'')+(hologram?` + $${price.hologram} hologram`:'');
+    if(!price.licensed&&!price.licensor)return `${head} · ${T('Lisanssız model: royalty ve hologram yok','Unlicensed model: no royalty or hologram')}`;
+    return `${head} · Licensor ${price.licensor||'—'}: ${T('royalty ve hologram yok','no royalty or hologram')}`;
+  }
   const ruleMissingText=()=>T('Final FOB hesaplanamadı: eşleşen License Royalty / Hologram kuralı yok veya Licensor belirsiz.','Final FOB could not be calculated: no matching License Royalty / Hologram rule or the Licensor is unresolved.');
   function projectRow(row,read=kolEffectiveValue){
     const projected={...row};
@@ -159,7 +171,7 @@
     else if(active.status==='error')message=T('LFL referansı yüklenemedi.','Could not load the LFL reference.');
     else if(active.status!=='ready')message=T('LFL referansı yükleniyor…','Loading LFL reference…');
     else if(!reference)message=T(`Kıyaslanacak veri yok. ${period} için MAG + Klasman ile eşleşen USD siparişi bulunamadı.`,`No comparison data. No USD orders matching MAG + Classification were found for ${period}.`);
-    const explanation=(mode==='month'?T('Önceki yılın aynı MB ayı + MAG + Klasman için adet ağırlıklı FOB ortalaması.','Quantity-weighted FOB average for the same MB month last year + MAG + Classification.'):T('Önceki sezonun tüm ayları + MAG + Klasman için adet ağırlıklı FOB ortalaması.','Quantity-weighted FOB average for all months of the previous season + MAG + Classification.'))+' '+T('Yalnız USD siparişleri. Fark = (Final FOB / ortalama − 1) × 100; Final FOB = Supp. FOB + Royalty + Hologram (FOB sütunu).','USD orders only. Change = (Final FOB / average − 1) × 100; Final FOB = Supp. FOB + Royalty + Hologram (FOB column).');
+    const explanation=(mode==='month'?T('Önceki yılın aynı MB ayı + MAG + Klasman için adet ağırlıklı FOB ortalaması.','Quantity-weighted FOB average for the same MB month last year + MAG + Classification.'):T('Önceki sezonun tüm ayları + MAG + Klasman için adet ağırlıklı FOB ortalaması.','Quantity-weighted FOB average for all months of the previous season + MAG + Classification.'))+' '+T('Yalnız USD siparişleri. Fark = (Final FOB / ortalama − 1) × 100; Final FOB = Supp. FOB ÷ (1 − Royalty%) + Hologram (FOB sütunu).','USD orders only. Change = (Final FOB / average − 1) × 100; Final FOB = Supp. FOB ÷ (1 − Royalty%) + Hologram (FOB column).');
     const countries=exclusionText(excluded);
     const detail=reference?[`${period} · ${projected.mag} · ${projected.urunTipi}`,`${orderInfo?orderInfo+' · ':''}${reference.count} ${T('kayıt','records')} · ${reference.quantity.toLocaleString(en()?'en-GB':'tr-TR')} ${T('adet','units')}`,finalFobBreakdown(price)||(price?ruleMissingText():''),warning,countries,explanation].filter(Boolean).join('\n'):[message,countries].filter(Boolean).join('\n');
     const text=reference?[period,averageText,percentText,source,orderInfo,warning,countries].filter(Boolean).join(' · '):noData?`${period} · ${emptyText}`:'';
