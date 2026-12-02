@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.34",
+      "publishedAt": "2026-12-02",
+      "title": {
+        "tr": "Bellek taşması döngüsü: yerel veritabanı açılışta hemen küçülür",
+        "en": "Out-of-memory loop: the local database shrinks right at startup"
+      },
+      "stats": {
+        "features": 0,
+        "improvements": 1,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.34/release.json"
+    },
+    {
       "version": "8.0.33",
       "publishedAt": "2026-12-02",
       "title": {

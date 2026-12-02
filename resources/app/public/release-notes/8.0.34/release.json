@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.34",
+  "channel": "stable",
+  "publishedAt": "2026-12-02",
+  "title": {
+    "tr": "Bellek taşması döngüsü: yerel veritabanı açılışta hemen küçülür",
+    "en": "Out-of-memory loop: the local database shrinks right at startup"
+  },
+  "summary": {
+    "tr": "Yerel veritabanındaki eski, paylaşılmış değişiklik geçmişi artık açılışta okunur okunmaz bellekten atılır; sunucu temizlik tamamlanmadan bellek yetersizliğinden kapanmaz.",
+    "en": "Old, already shared change history in the local database is now dropped from memory as soon as it is read at startup; the server no longer runs out of memory before the cleanup completes."
+  },
+  "stats": {
+    "features": 0,
+    "improvements": 1,
+    "fixes": 1
+  },
+  "changes": [
+    {
+      "id": "local-db-retention-on-load",
+      "type": "fix",
+      "module": {
+        "tr": "Yerel veritabanı",
+        "en": "Local database"
+      },
+      "title": {
+        "tr": "Yerel veritabanı açılışta hemen bellekten temizlenir",
+        "en": "The local database is cleaned from memory immediately at startup"
+      },
+      "body": {
+        "tr": "8.0.33 eski paylaşılmış değişiklik geçmişini temizliyordu, ancak temizlik açılıştan bir süre sonra çalıştığı için büyük veritabanlarında sunucu bundan önce bellek yetersizliğiyle kapanabiliyor ve \"Failed to fetch\" hataları sürüyordu. Bu geçmiş artık veritabanı okunur okunmaz bellekten atılır; dosyanın küçülmüş hali açılış tamamlandıktan sonra kaydedilir. Henüz paylaşılmamış ya da onaylanmamış hiçbir değişiklik silinmez.",
+        "en": "8.0.33 cleaned up old shared change history, but because the cleanup ran some time after startup, on large databases the server could run out of memory before it and \"Failed to fetch\" errors continued. This history is now dropped from memory as soon as the database is read; the smaller file is saved after startup completes. No change that is not yet shared or confirmed is removed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-larger-row-thumbs",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Tabloda daha büyük model görselleri",
+        "en": "Larger model images in the table"
+      },
+      "body": {
+        "tr": "Fiyat Masası tablosundaki model görselleri satır yüksekliğini dolduracak şekilde büyütüldü; satırlar uzamaz. Model sütunu da görsel büyüdüğü kadar genişler, model adlarına ayrılan alan daralmaz.",
+        "en": "Model images in the Pricing Desk table are now enlarged to fill the row height without making rows taller. The model column widens by the same amount, so model names keep their space."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
