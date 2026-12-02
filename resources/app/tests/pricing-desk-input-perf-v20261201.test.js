@@ -147,7 +147,7 @@ test('yapı değişmeyen kayıtta tüm talep kopyalanmaz; değişmeyen satır ne
 
 /* ---------- 5) Kapanış koruması ---------- */
 test('gönderilmemiş, yolda ya da başarısız fiyat varken kapanış durdurulur; odaktaki hücre önce kuyruğa alınır', () => {
-  assert.match(QUOTATIONS, /function qHasUnsavedWork\(\)\{return qPendingLines\.size>0\|\|qSyncState\.inflight>0\|\|qSyncState\.unsaved\.size>0\|\|qStructuralSaves\.size>0;\}/);
+  assert.match(QUOTATIONS, /function qHasUnsavedWork\(\)\{return qPendingLines\.size>0\|\|qSyncState\.inflight>0\|\|qSyncState\.unsaved\.size>0\|\|qStructuralSaves\.size>0\|\|\(typeof qRemovalsPending==='number'&&qRemovalsPending>0\);\}/, 'yoldaki model silme/geri alma da bekleyen iştir (v2026-12-02)');
   assert.match(QUOTATIONS, /window\.addEventListener\('beforeunload',event=>\{if\(!qHasUnsavedWork\(\)\)return;event\.preventDefault\(\);event\.returnValue='';\}\);/);
   assert.match(QUOTATIONS, /hasUnsavedWork:\(\)=>qHasUnsavedWork\(\),/);
   const guard = DESK.slice(DESK.indexOf("window.addEventListener('beforeunload',event=>{"), DESK.indexOf('},{capture:true});'));
