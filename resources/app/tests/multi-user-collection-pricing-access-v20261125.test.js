@@ -533,5 +533,6 @@ test('Fiyat Masası istemci yazma girişleri view-only kullanıcıda sunucuya gi
   assert.ok(batch.indexOf('if(!req||!qCanEditRequest(req))throw') > 0 && batch.indexOf('if(!req||!qCanEditRequest(req))throw') < batch.indexOf('/lines/batch'), 'toplu fiyat kapısı');
   const desk = QUOTATIONS_SOURCE.slice(QUOTATIONS_SOURCE.indexOf('  const qDeskApi={'), QUOTATIONS_SOURCE.indexOf('selectRequest(id)'));
   assert.match(desk, /applyPrice\(req,line,value,source='matrix'\)\{if\(!req\|\|!line\|\|!qCanEditLine\(req,line\)\)\{qViewOnlyNotice\(req\);return null;\}/);
-  assert.match(desk, /async startRound\(req,note=''\)\{\s*if\(!req\|\|!qCanEditRequest\(req\)\)\{qViewOnlyNotice\(req\);return null;\}/);
+  // v2026-12-02: tur işlevi istemciden kaldırıldı (kullanıcı kararı); istemci tur başlatma yolu yok.
+  assert.doesNotMatch(QUOTATIONS_SOURCE, /async startRound\(/);
 });

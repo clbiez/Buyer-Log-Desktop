@@ -2977,7 +2977,7 @@ function switchTab(tab){
       // Fiyat Masası: Quotations + Fiyat Geçmişi tek çalışma alanında (Masa · Turlar · Geçmiş · Analiz).
       // Eski "pricinghistory" adresi aynı masayı Geçmiş sekmesinde açar.
       if(tab==='quotations')return window.BLPricingDesk?.mount?.(document.getElementById('quotationWorkspacePage'))||window.BL_QUOTATIONS?.mountWorkspace?.(document.getElementById('quotationWorkspacePage'),{source:'collection',preserveContext:true});
-      if(tab==='pricinghistory')return window.BLPricingDesk?.mount?.(document.getElementById('pricingHistoryWorkspacePage'),{tab:'history'})||window.BL_QUOTATIONS?.mountPricingHistory?.(document.getElementById('pricingHistoryWorkspacePage'),{preserveContext:true});
+      if(tab==='pricinghistory')return window.BLPricingDesk?.mount?.(document.getElementById('pricingHistoryWorkspacePage'),{tab:'desk'})||window.BL_QUOTATIONS?.mountPricingHistory?.(document.getElementById('pricingHistoryWorkspacePage'),{preserveContext:true});
       if(tab==='koleksiyon'){
         window.BL_QUOTATIONS?.syncCollectionPricingUI?.();
         // Teklif & Onay şeridindeki "bekliyor" sayısı quotation verisine bağlıdır;

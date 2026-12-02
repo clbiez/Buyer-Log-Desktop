@@ -32,20 +32,19 @@
   const kplain=value=>Number.isFinite(value)?kformat.format(value):'';
   const kmoney=value=>Number.isFinite(value)?'$'+kplain(value):'—';
   const pctText=value=>{if(!Number.isFinite(value))return '—';const r=Math.round(value*10)/10;return `${r>0?'+':r<0?'−':''}${Math.abs(r).toLocaleString(locale(),{maximumFractionDigits:1})}%`;};
-  const dateText=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString(locale());};
   const toneOf=value=>!Number.isFinite(value)?'isNeutral':value<=0?'isGood':'isBad';
   const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const store={get(key,fallback){try{const raw=BLStorage.getItem(key);return raw?JSON.parse(raw):fallback;}catch(_){return fallback;}},set(key,value){try{BLStorage.setItem(key,JSON.stringify(value));}catch(_){}}};
 
-  const TAB_KEY='lcw.pricingDesk.tab.v1',SCOPE_KEY='lcw.pricingDesk.scope.v1',VIEW_KEY='lcw.pricingDesk.detailView.v1',ANALYSIS_KEY='lcw.pricingDesk.analysis.v1',HISTORY_KEY='lcw.pricingDesk.history.v1',SUPPLIERS_KEY='lcw.pricingDesk.suppliers.v1';
-  const TABS=['desk','rounds','history','analysis'];
+  const TAB_KEY='lcw.pricingDesk.tab.v1',SCOPE_KEY='lcw.pricingDesk.scope.v1',VIEW_KEY='lcw.pricingDesk.detailView.v1',ANALYSIS_KEY='lcw.pricingDesk.analysis.v1',SUPPLIERS_KEY='lcw.pricingDesk.suppliers.v1';
+  // v2026-12-02: Turlar ve Geçmiş sekmeleri kaldırıldı (kullanıcı kararı); eski kayıtlar fiyat geçmişi penceresinde görünür.
+  const TABS=['desk','analysis'];
   const state={
     tab:TABS.includes(store.get(TAB_KEY,'desk'))?store.get(TAB_KEY,'desk'):'desk',
     scope:normalizeScope(store.get(SCOPE_KEY,null)),
     detailViews:store.get(VIEW_KEY,{})||{},
     expandedSuppliers:store.get(SUPPLIERS_KEY,{})||{},
     analysis:{groupBy:'classification',basis:'latest',view:'matrix',filters:{},allSuppliers:false,...(store.get(ANALYSIS_KEY,{})||{})},
-    history:{view:'models',query:'',filters:{},selected:'',limit:48,...(store.get(HISTORY_KEY,{})||{})},
     hosts:new Set(),ownerRows:new Map(),ownerRowsLoading:null,ownerRowsFailed:new Set(),
     roundsSelected:'',lastBest:new Map(),flash:new Set(),focus:null,undo:[],drill:null,
     // Model seçimi (CP tablosu gibi): talep başına seçili model anahtarları ve Shift aralığının çapası.
@@ -940,7 +939,6 @@
     const api=Q();if(!host||!req||!api)return;
     infoCache=new WeakMap();
     const canEdit=api.canEdit(req),layout=E.supplierLayout(visibleSupplierCards(req),Boolean(state.expandedSuppliers[req.id])),matrix={...E.requestMatrix(req),manufacturers:layout.visible.map(s=>s.name)};
-    const gain=E.requestGain(req),round=Math.max(1,Number(req.round)||1);
     const headHtml=new Map(layout.visible.map(card=>[card.key,supplierHeadHtml(card)]));
     const heads=layout.visible.map(card=>`<th scope="col" class="pdMfrHead" data-pd-supplier="${esc(card.key)}"${ariaSort(['mfr:'+card.name])}><div class="pdMfrHeadBody">${headHtml.get(card.key)}</div>${hideButton('mfr:'+card.name,card.name)}${resizeHandle('mfr:'+card.name)}</th>`).join('');
     const otherHead=layout.other.length?`<th scope="col" class="pdMfrHead"><button type="button" class="linkBtn" data-pd-expand aria-expanded="false">${esc(L(`Diğer (${layout.other.length})`,`Other (${layout.other.length})`))}</button>${resizeHandle('other')}</th>`:'';
@@ -963,8 +961,6 @@
         <span class="pdApprovalProgress${allModels.length&&approvedModels===allModels.length?' isComplete':''}" data-pd-approval-progress title="${esc(L('Onaylı fiyatı olan model sayısı','Models with an approved price'))}">${esc(L(`${approvedModels}/${allModels.length} model onaylı`,`${approvedModels}/${allModels.length} models approved`))}</span>
         <button type="button" class="tbtn pdFilterToggle${matrixLayout.unapprovedOnly?' isActive':''}" data-pd-unapproved aria-pressed="${matrixLayout.unapprovedOnly?'true':'false'}" title="${esc(matrixLayout.unapprovedOnly?L('Tüm modelleri göster','Show all models'):L('Yalnız onaylı fiyatı olmayan modelleri göster','Show only models without an approved price'))}">${esc(L(`Yalnız onaysız (${openModels})`,`Unapproved only (${openModels})`))}</button>
         ${activeFilters.length?`<button type="button" class="tbtn pdFilterToggle isActive" data-pd-clear-filters title="${esc(activeFilters.map(([dim,values])=>`${matrixFilterLabel(dim)}: ${[...values].map(value=>value||L('(boş)','(blank)')).join(', ')}`).join('\n'))}">${esc(L(`${activeFilters.length} filtre · ${matrix.models.length}/${allModels.length} model · temizle`,`${activeFilters.length} filter(s) · ${matrix.models.length}/${allModels.length} models · clear`))}</button>`:''}
-        <span class="pdRoundBadge" title="${esc(L('Bu talepteki pazarlık turu','Negotiation round of this request'))}">${esc(L(`Tur ${round}`,`Round ${round}`))}</span>
-        ${gain&&Number.isFinite(gain.gainPct)&&Math.abs(gain.gainPct)>=0.05?`<span class="pdChip ${toneOf(gain.gainPct)}" title="${esc(L('İlk tur en iyi tekliflerine göre güncel fiyat','Current price versus first-round best offers'))}">${esc(L('Pazarlık','Negotiation'))} ${esc(pctText(gain.gainPct))}</span>`:''}
         ${hiddenColumnCount(req)?`<button type="button" class="tbtn" data-pd-show-hidden title="${esc(L('Gizlenen sütunları yeniden göster','Show the hidden columns again'))}">${esc(L(`${hiddenColumnCount(req)} gizli sütun · göster`,`${hiddenColumnCount(req)} hidden column(s) · show`))}</button>`:''}
         <span class="pdBarSpacer"></span>
         <span class="pdSyncStatus" data-pd-sync role="status" aria-live="polite">${syncStatusHtml()}</span>
@@ -972,10 +968,8 @@
         <button type="button" class="tbtn pdIconBtn" data-pd-copy title="${esc(L('Matrisi kopyala','Copy matrix'))}" aria-label="${esc(L('Matrisi kopyala','Copy matrix'))}"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg></button>
         ${state.expandedSuppliers[req.id]&&matrix.manufacturers.length>8?`<button type="button" class="tbtn" data-pd-collapse aria-expanded="true">${esc(L('Üreticileri katla','Collapse manufacturers'))}</button>`:''}
         ${canEdit?`<button type="button" class="tbtn" data-pd-import title="${esc(L('Üreticinin doldurduğu fiyat talep Excel’ini seç ya da tabloya sürükle','Choose the pricing request Excel returned by the manufacturer, or drag it onto the table'))}"><svg class="ic"><use href="#i-file-import"/></svg>${esc(L('Dönüş Excel’i','Supplier Excel'))}</button><input type="file" accept=".xlsx,.xls" data-pd-import-file hidden>`:''}
-        ${canEdit?`<button type="button" class="tbtn" data-pd-round><svg class="ic"><use href="#i-refresh"/></svg>${esc(L('Yeni tur','New round'))}</button>`:''}
         <button type="button" class="tbtn pdIconBtn" data-pd-undo ${state.undo.some(group=>group.requestId===req.id)?'':'disabled'} title="${esc(L('Geri al (Ctrl+Z)','Undo (Ctrl+Z)'))}" aria-label="${esc(L('Geri al','Undo'))}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-back-up"/></svg></button>
       </div>
-      <div class="pdRoundPanel" data-pd-round-panel hidden></div>
       <div class="pdImportPanel" data-pd-import-panel hidden></div>
       <div class="pdMfrPanel" data-pd-mfr-panel hidden></div>
       <div class="pdOptionsPanel" data-pd-options-panel hidden></div>
@@ -1281,23 +1275,6 @@
     toast(L(`${changed} teklif hücresi yapıştırıldı.`,`${changed} quotation cells pasted.`),{undo:changed>0});
     return true;
   }
-  function openRoundPanel(host,req){
-    const panel=host.querySelector('[data-pd-round-panel]');if(!panel)return;
-    if(!panel.hidden){panel.hidden=true;return;}
-    const next=Math.max(1,Number(req.round)||1)+1;
-    panel.innerHTML=`<div class="pdPanelHead"><b>${esc(L(`Tur ${next} başlat`,`Start round ${next}`))}</b><span>${esc(L('Mevcut fiyatlar korunur; bundan sonra girilen teklifler yeni tur olarak kaydedilir ve eski fiyatlar geçmişte üstü çizili görünür.','Current prices are kept; offers entered from now on are recorded as the new round and earlier prices appear struck through in history.'))}</span></div>
-      <label class="pdField"><span>${esc(L('Tur notu (ör. karşı teklif hedefi)','Round note (e.g. counter-offer target)'))}</span><input type="text" maxlength="300" data-pd-round-note placeholder="${esc(L('Karşı teklif: …','Counter-offer: …'))}"></label>
-      <div class="pdPanelActions"><button type="button" class="tbtn" data-pd-round-cancel>${esc(L('Vazgeç','Cancel'))}</button><button type="button" class="tbtn primary" data-pd-round-apply>${esc(L('Turu başlat','Start round'))}</button></div>`;
-    panel.hidden=false;
-    const note=panel.querySelector('[data-pd-round-note]');setTimeout(()=>note?.focus(),0);
-    panel.querySelector('[data-pd-round-cancel]').addEventListener('click',()=>{panel.hidden=true;});
-    panel.querySelector('[data-pd-round-apply]').addEventListener('click',async event=>{
-      event.currentTarget.disabled=true;
-      const saved=await Q().startRound(req,note?.value||'');
-      if(saved){toast(L(`Tur ${saved.round} başladı.`,`Round ${saved.round} started.`));Q().renderDetail();}
-      else event.currentTarget.disabled=false;
-    });
-  }
   function playPanel(panel){try{window.BLMotionPlus?.play?.('card',panel);}catch(_){}}
   function closeSiblingPanels(host,keep){host.querySelectorAll('[data-pd-mfr-panel],[data-pd-options-panel]').forEach(panel=>{if(panel!==keep)panel.hidden=true;});}
   /* Talepte yeni üretici: her model için boş fiyat hücresi açılır ve ilk hücreye
@@ -1430,7 +1407,6 @@
         const key=event.key.toLowerCase();
         if(key==='a'){event.preventDefault();commitInput(host,req,input);toggleApprove(host,req,line);return;}
         if(key==='o'){event.preventDefault();commitInput(host,req,input);openOptionsPanel(host,req,line);return;}
-        if(key==='h'){event.preventDefault();openTab('history',{query:lineInfo(req,line).model});}
       });
       input.addEventListener('paste',event=>{const text=event.clipboardData?.getData('text/plain')||'';if(/[\t\n]/.test(text.replace(/\r?\n$/,''))){event.preventDefault();pasteBlock(host,req,input,text);}});
     });
@@ -1448,7 +1424,6 @@
   }
   function bindMatrix(host,req,matrix){
     const api=Q();bindMatrixRows(host,req);
-    host.querySelector('[data-pd-round]')?.addEventListener('click',()=>openRoundPanel(host,req));
     host.querySelector('[data-pd-add-mfr]')?.addEventListener('click',()=>openManufacturerPanel(host,req));
     // Hücre içi rozet/boş hücre düğmeleri kısmi yenilemede yeniden çizildiği için tablo kabında dinlenir.
     host.querySelector('.pdMatrixScroll')?.addEventListener('click',event=>{
@@ -1583,7 +1558,7 @@
   }
 
   /* ================= SHELL ================= */
-  const TAB_LABELS={desk:['Masa','Desk'],rounds:['Turlar','Rounds'],history:['Geçmiş','History'],analysis:['Analiz','Analysis']};
+  const TAB_LABELS={desk:['Masa','Desk'],analysis:['Analiz','Analysis']};
   const TAB_ICONS={desk:'i-table',rounds:'i-layout-dashboard',history:'i-chart-histogram',analysis:'i-chart-bar'};
   function shellHtml(tab){
     return `<div class="pdShell">
@@ -1645,161 +1620,16 @@
     // Klavyeyle seçilebilen kartlar/hücreler (role=button, tabindex=0) Enter/Space ile açılır.
     body.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches?.('[data-pd-acell],[data-pd-asupplier],[data-pd-req]')){event.preventDefault();event.target.click();}});
     if(state.tab==='desk')void Q().mountWorkspace(body,{source:'collection',preserveContext:true});
-    else if(state.tab==='rounds')renderRounds(body);
-    else if(state.tab==='history')renderHistory(body);
     else renderAnalysis(body);
   }
   function renderAllHosts(){[...state.hosts].forEach(host=>{if(!host.isConnected){state.hosts.delete(host);return;}if(host.offsetParent!==null||host.closest('section')?.classList.contains('active'))renderHost(host);});}
   function openTab(tab,options={}){
     if(!TABS.includes(tab))return;
     state.tab=tab;store.set(TAB_KEY,tab);
-    if(tab==='history'&&options.query!=null){state.history.query=clean(options.query);state.history.view='models';store.set(HISTORY_KEY,historyPrefs());}
     const active=typeof currentActiveTab==='function'?currentActiveTab():document.body?.dataset?.activeTab;
     if(active!=='quotations'&&active!=='pricinghistory'&&typeof switchTab==='function'){switchTab('quotations');return;}
     renderAllHosts();
   }
-
-  /* ================= TURLAR ================= */
-  const LANES=[['sent','Gönderildi','Sent'],['waiting','Teklif bekleniyor','Awaiting quotes'],['compare','Karşılaştırma','Comparing'],['approved','Onaylandı','Approved'],['closed','Kapandı','Closed']];
-  function renderRounds(body){
-    const api=Q(),requests=scopedRequests('collection').slice().sort((a,b)=>String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt)));
-    const multi=scopeIsMulti();
-    if(!state.roundsSelected||!requests.some(req=>req.id===state.roundsSelected))state.roundsSelected=requests.find(req=>E.lane(req)==='compare')?.id||requests[0]?.id||'';
-    const lanes=LANES.map(([key,tr,en])=>{
-      const list=requests.filter(req=>E.lane(req)===key);
-      return `<section class="pdLane" data-lane="${key}"><div class="pdLaneHead"><b>${esc(L(tr,en))}</b><span>${list.length}</span></div><div class="pdLaneBody">${list.slice(0,key==='closed'?12:40).map(req=>roundCardHtml(req,multi)).join('')||`<div class="pdLaneEmpty">${esc(L('Kayıt yok','No records'))}</div>`}${key==='closed'&&list.length>12?`<div class="pdLaneEmpty">${esc(L(`+${list.length-12} kapalı talep`,`+${list.length-12} closed requests`))}</div>`:''}</div></section>`;
-    }).join('');
-    const selected=requests.find(req=>req.id===state.roundsSelected)||null;
-    body.innerHTML=`<div class="pdRoundsGrid"><div class="pdBoard">${lanes}</div><aside class="pdRoundsPanel" aria-live="polite">${selected?roundsPanelHtml(selected):`<div class="pricingEmptyState">${esc(L('Kapsamda fiyat talebi yok.','No pricing requests in scope.'))}</div>`}</aside></div>`;
-    body.querySelectorAll('[data-pd-req]').forEach(card=>card.addEventListener('click',event=>{if(event.target.closest('[data-pd-remind]'))return;state.roundsSelected=card.dataset.pdReq;renderRounds(body);}));
-    body.querySelectorAll('[data-pd-remind]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();const req=api.requests().find(item=>item.id===button.dataset.pdRemind);if(req)api.reminder(req);}));
-    body.querySelector('[data-pd-open-desk]')?.addEventListener('click',event=>{api.selectRequest(event.currentTarget.dataset.pdOpenDesk);api.setStatusFilter('all');openTab('desk');});
-    body.querySelector('[data-pd-new-round]')?.addEventListener('click',async event=>{const req=api.requests().find(item=>item.id===event.currentTarget.dataset.pdNewRound);if(!req)return;event.currentTarget.disabled=true;const saved=await api.startRound(req,'');if(saved){toast(L(`Tur ${saved.round} başladı.`,`Round ${saved.round} started.`));renderRounds(body);}});
-    bindThumbs(body);
-  }
-  function roundCardHtml(req,multi){
-    const api=Q(),rates=E.responseRates(req),priced=rates.reduce((a,r)=>a+r.priced,0),total=rates.reduce((a,r)=>a+r.total,0),rate=total?Math.round(priced/total*100):0;
-    const waiting=rates.filter(r=>r.priced<r.total).length,gain=E.requestGain(req),models=E.requestMatrix(req).models.length,round=Math.max(1,Number(req.round)||1);
-    const canEdit=api.canEdit(req);
-    return `<div role="button" tabindex="0" class="pdCard${req.id===state.roundsSelected?' isActive':''}" data-pd-req="${esc(req.id)}">
-      <div class="pdCardHead"><div><b title="${esc(api.workspaceTitle(req))}">${esc(api.workspaceTitle(req))}</b><span>${esc(api.date(req.createdAt,false))} · ${esc(L(`${models} model`,`${models} models`))}${round>1?` · ${esc(L(`Tur ${round}`,`Round ${round}`))}`:''}</span></div><span class="pdRing isLarge" style="--pd-rate:${rate}%" title="${esc(L(`${priced}/${total} satır fiyatlı`,`${priced}/${total} lines priced`))}" aria-hidden="true"></span></div>
-      ${multi||clean(req.ownerId)!==me()?`<span class="pdOwnerChip">${esc(api.ownerLabel(req))}</span>`:''}
-      <div class="pdCardChips">${rates.slice(0,6).map(r=>`<span class="pdMiniChip${r.approved?' isApproved':r.priced===r.total?' isDone':r.priced?' isPartial':''}" title="${esc(r.name)}">${esc(r.name.length>14?r.name.slice(0,13)+'…':r.name)} ${r.priced}/${r.total}</span>`).join('')}</div>
-      <div class="pdCardFoot">${gain&&Number.isFinite(gain.gainPct)&&Math.abs(gain.gainPct)>=0.05?`<span class="pdChip ${toneOf(gain.gainPct)}">${esc(L('Pazarlık','Negotiation'))} ${esc(pctText(gain.gainPct))}</span>`:'<span></span>'}${canEdit&&waiting&&req.status!=='closed'?`<button type="button" class="tbtn sm" data-pd-remind="${esc(req.id)}"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>${esc(L(`Hatırlat (${waiting})`,`Remind (${waiting})`))}</button>`:''}</div>
-    </div>`;
-  }
-  function roundOffersHtml(req,round,byLine){
-    const groups=new Map();
-    round.offers.forEach(offer=>{const line=byLine.get(offer.lineId),key=line?.modelKey||offer.lineId;if(!groups.has(key))groups.set(key,{line,offers:[]});groups.get(key).offers.push(offer);});
-    return [...groups.values()].map(({line,offers})=>{const info=line?lineInfo(req,line):{model:'—'},prices=offers.map(o=>o.price).filter(Number.isFinite),best=prices.length?Math.min(...prices):null;
-      return `<div class="pdRoundModelGroup"><div class="pdRoundModelHead">${line?thumbHtml(req,line,'pdThumb isSmall'):''}<b>${esc(info.model)}</b><span>${esc(L('En iyi','Best'))} ${esc(money(best))}</span></div><div class="pdRoundChips">${offers.map(offer=>{const change=offer.previous!=null&&offer.price!=null?E.pct(offer.price,offer.previous):null;return `<span class="pdRoundQuote${offer.price===best?' isBest':''}" title="${esc(change==null?'':pctText(change))}"><b>${esc(offer.manufacturer)}</b>${offer.previous!=null?`<s>${esc(moneyPlain(offer.previous))}</s>`:''}<strong>${offer.price!=null?esc(money(offer.price)):esc(L('geri çekildi','withdrawn'))}</strong>${change!=null?`<small class="${toneOf(change)}">${esc(pctText(change))}</small>`:''}</span>`;}).join('')}</div></div>`;
-    }).join('')||`<div class="pdLaneEmpty">${esc(L('Bu turda henüz teklif yok.','No offers in this round yet.'))}</div>`;
-  }
-  function roundsPanelHtml(req){
-    const api=Q(),rounds=E.rounds(req),gain=E.requestGain(req),byLine=new Map((req.items||[]).map(item=>[item.id,item]));
-    const list=rounds.slice().reverse().map(round=>`<div class="pdRound">
-      <div class="pdRoundHead"><i class="pdRoundDot${round.n===Math.max(1,Number(req.round)||1)?' isCurrent':''}" aria-hidden="true"></i><b>${esc(L(`Tur ${round.n}`,`Round ${round.n}`))}</b><span>${esc(round.at?dateText(round.at):'')}${round.byName?` · ${esc(round.byName)}`:''}</span></div>
-      ${round.note?`<div class="pdRoundNote">${esc(round.note)}</div>`:''}
-      <div class="pdRoundOffers">${roundOffersHtml(req,round,byLine)}</div>
-    </div>`).join('');
-    return `<div class="pdPanelHead"><b>${esc(api.workspaceTitle(req))}</b><span>${esc(api.ownerLabel(req))} · ${esc(api.date(req.createdAt,false))}</span></div>
-      ${gain?`<div class="pdGain"><div><span>${esc(L('İlk tur ort. en iyi','First-round avg best'))}</span><b>${esc(money(gain.firstAvg))}</b></div><div><span>${esc(L('Güncel ort.','Current avg'))}</span><b>${esc(money(gain.currentAvg))}</b></div><div><span>${esc(L('Kazanım','Gain'))}</span><b class="${toneOf(gain.gainPct)}">${esc(pctText(gain.gainPct))}</b></div></div>`:''}
-      <div class="pdPanelActions"><button type="button" class="tbtn primary" data-pd-open-desk="${esc(req.id)}"><svg class="ic" aria-hidden="true"><use href="#i-table"/></svg>${esc(L('Masada aç','Open in Desk'))}</button>${api.canEdit(req)&&req.status!=='closed'?`<button type="button" class="tbtn" data-pd-new-round="${esc(req.id)}"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg>${esc(L('Yeni tur başlat','Start new round'))}</button>`:''}</div>
-      <div class="pdRoundList">${list}</div>`;
-  }
-
-  /* ================= GEÇMİŞ ================= */
-  function historyPrefs(){return {view:state.history.view,query:state.history.query,filters:state.history.filters,limit:48};}
-  /* Koleksiyon'dan "Fiyat Geçmişi" ile açıldığında yalnız seçili modeller gösterilir. */
-  function setHistoryContext(rows){
-    const loadedOwner=typeof kolWorkspaceOwnerId!=='undefined'?clean(kolWorkspaceOwnerId):me();
-    const keys=(Array.isArray(rows)?rows:[]).filter(Boolean).map(row=>`${clean(row._collectionOwnerId)||loadedOwner}|kol:${row._collectionSourceId??row.id}`);
-    state.history.context=keys.length?keys:null;state.history.view='models';state.history.query='';state.history.selected=keys.length===1?keys[0]:'';
-    state.tab='history';
-  }
-  function historyEvents(){
-    const out=[],context=Array.isArray(state.history.context)&&state.history.context.length?new Set(state.history.context):null;
-    scopedRequests('collection').forEach(req=>(req.items||[]).forEach(line=>{
-      if(line.dropped)return;
-      if(context&&!context.has(`${clean(req.ownerId)}|${clean(line.modelKey)}`))return;
-      const info=lineInfo(req,line);
-      E.offers(line,req).forEach(event=>{
-        if(event.value==null)return;
-        out.push({identityKey:`${clean(req.ownerId)}|${clean(line.modelKey)}`,modelKey:line.modelKey,model:info.model,plmId:info.plmId,image:info.image,colourCode:info.colourCode,colour:info.colour,manufacturer:clean(line.manufacturer),value:event.value,at:event.at,round:event.round||1,approved:!!line.approved,target:info.target,
-          classification:info.classification,season:info.season||'—',buyer:info.buyer,requestId:req.id,itemId:line.id,byName:clean(event.byName),source:event.source||'manual',req,line});
-      });
-    }));
-    return out;
-  }
-  const SERIES_CLASSES=['pdS0','pdS1','pdS2','pdS3','pdS4','pdS5'];
-  function seriesChart(model){
-    const all=model.series.flatMap(entry=>entry.points);
-    const times=all.map(point=>Date.parse(point.at)).filter(Number.isFinite);
-    const values=all.map(point=>point.value).concat(model.target!=null?[model.target]:[]);
-    let lo=Math.min(...values),hi=Math.max(...values);if(hi-lo<0.01){lo-=0.5;hi+=0.5;}
-    const pad=(hi-lo)*0.12;lo-=pad;hi+=pad;
-    const t0=Math.min(...times),t1=Math.max(...times),W=300,H=96,P=8;
-    const x=at=>{const t=Date.parse(at);return t1>t0?P+(t-t0)/(t1-t0)*(W-2*P):W/2;};
-    const y=v=>H-P-(v-lo)/(hi-lo)*(H-2*P);
-    const lines=model.series.map((entry,index)=>{
-      const cls=SERIES_CLASSES[index%SERIES_CLASSES.length],pts=entry.points.map(point=>`${x(point.at).toFixed(1)},${y(point.value).toFixed(1)}`).join(' ');
-      const last=entry.points[entry.points.length-1];
-      return `<polyline class="pdSeries ${cls}" points="${pts}"/>${entry.points.map(point=>`<rect class="pdDot ${cls}" x="${(x(point.at)-(point===last?3.4:2.2)).toFixed(1)}" y="${(y(point.value)-(point===last?3.4:2.2)).toFixed(1)}" width="${point===last?6.8:4.4}" height="${point===last?6.8:4.4}"><title>${esc(`${entry.manufacturer} · ${dateText(point.at)} · ${money(point.value)} · ${L('Tur','Round')} ${point.round}`)}</title></rect>`).join('')}`;
-    }).join('');
-    const target=model.target!=null?`<line class="pdTargetLine" x1="0" x2="${W}" y1="${y(model.target).toFixed(1)}" y2="${y(model.target).toFixed(1)}"/>`:'';
-    return `<svg class="pdChart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L(`${model.model} fiyat trendi`,`${model.model} price trend`))}">${target}${lines}</svg>`;
-  }
-  function renderHistory(body){
-    const view=state.history.view==='records'?'records':'models';
-    body.innerHTML=`<div class="pdHistory"><div class="pdSubBar"><div class="pdSeg" role="group" aria-label="${esc(L('Geçmiş görünümü','History view'))}"><button type="button" data-pd-hview="models" class="${view==='models'?'isActive':''}" aria-pressed="${view==='models'}">${esc(L('Modeller','Models'))}</button><button type="button" data-pd-hview="records" class="${view==='records'?'isActive':''}" aria-pressed="${view==='records'}">${esc(L('Kayıt tablosu','Records table'))}</button></div><div class="pdSubTools" data-pd-htools></div></div><div class="pdHistoryBody" data-pd-hbody></div></div>`;
-    body.querySelectorAll('[data-pd-hview]').forEach(button=>button.addEventListener('click',()=>{state.history.view=button.dataset.pdHview;store.set(HISTORY_KEY,historyPrefs());renderHistory(body);}));
-    const host=body.querySelector('[data-pd-hbody]');
-    if(view==='records'){void Q().mountHistoryTable(host,{preserveContext:true});return;}
-    renderHistoryModels(body,host);
-  }
-  function renderHistoryModels(body,host){
-    const events=historyEvents(),tools=body.querySelector('[data-pd-htools]');
-    const dims=[['classification','Klasman','Classification'],['manufacturer','Üretici','Manufacturer'],['season','Sezon','Season'],...(scopeIsMulti()?[['buyer','Buyer','Buyer']]:[])];
-    const filters=state.history.filters||{};
-    const contextCount=Array.isArray(state.history.context)?state.history.context.length:0;
-    tools.innerHTML=`${contextCount?`<span class="pdContextChip">${esc(L(`Koleksiyon seçimi: ${contextCount} model`,`Collection selection: ${contextCount} models`))}<button type="button" class="linkBtn" data-pd-hcontext-clear>${esc(L('Tümünü göster','Show all'))}</button></span>`:''}<label class="pdSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span class="pdSr">${esc(L('Model ara','Search model'))}</span><input type="search" data-pd-hsearch value="${esc(state.history.query)}" placeholder="${esc(L('Model, PLM ID veya üretici ara…','Search model, PLM ID or manufacturer…'))}"></label>${dims.map(([dim,tr,en])=>`<label class="pdField isInline"><span class="pdSr">${esc(L(tr,en))}</span><select data-pd-hfilter="${dim}"><option value="">${esc(L(`Tüm ${tr.toLocaleLowerCase('tr-TR')}`,`All ${en.toLowerCase()}`))}</option>${E.dimensionValues(events,dim).map(item=>`<option value="${esc(item.label)}"${(filters[dim]||[])[0]===item.label?' selected':''}>${esc(item.label)}</option>`).join('')}</select></label>`).join('')}`;
-    const query=clean(state.history.query).toLocaleLowerCase('tr-TR');
-    const filtered=E.filterObservations(events,filters).filter(event=>!query||`${event.model} ${event.plmId} ${event.manufacturer} ${event.classification}`.toLocaleLowerCase('tr-TR').includes(query));
-    const series=E.historySeries(filtered);
-    const limit=Math.max(12,Number(state.history.limit)||48);
-    const selected=series.find(model=>model.identityKey===state.history.selected)||null;
-    const totalModels=series.length,rounds=new Set(filtered.map(event=>`${event.requestId}|${event.round}`)).size;
-    const improving=series.filter(model=>Number.isFinite(model.trendPct)&&model.trendPct<0);
-    host.innerHTML=`<div class="pdKpis"><div class="pricingMetric isHistory"><span>${esc(L('Model','Models'))}</span><b>${totalModels}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Teklif olayı','Offer events'))}</span><b>${filtered.length}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Tur','Rounds'))}</span><b>${rounds}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Pazarlıkla düşen','Lowered by negotiation'))}</span><b>${improving.length}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Ort. tur kazancı','Avg negotiation gain'))}</span><b>${esc(pctText(E.mean(improving.map(model=>model.trendPct))))}</b></div></div>
-      <div class="pdHistoryGrid"><div class="pdCards">${series.slice(0,limit).map((model,index)=>historyCardHtml(model,index)).join('')||`<div class="pricingEmptyState">${esc(L('Bu filtrelerde fiyat geçmişi yok.','No pricing history for these filters.'))}</div>`}${series.length>limit?`<button type="button" class="tbtn pdMore" data-pd-more>${esc(L(`${series.length-limit} model daha göster`,`Show ${series.length-limit} more models`))}</button>`:''}</div>
-      <aside class="pdHistoryDetail" aria-live="polite">${selected?historyDetailHtml(selected):`<div class="pricingEmptyState">${esc(L('Ayrıntı ve tur kayıtları için bir model kartı seç.','Select a model card for details and round records.'))}</div>`}</aside></div>`;
-    tools.querySelector('[data-pd-hcontext-clear]')?.addEventListener('click',()=>{state.history.context=null;renderHistoryModels(body,host);});
-    tools.querySelector('[data-pd-hsearch]')?.addEventListener('input',event=>{state.history.query=event.target.value;clearTimeout(renderHistoryModels._t);renderHistoryModels._t=setTimeout(()=>{store.set(HISTORY_KEY,historyPrefs());renderHistoryModels(body,host);const input=body.querySelector('[data-pd-hsearch]');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},160);});
-    tools.querySelectorAll('[data-pd-hfilter]').forEach(select=>select.addEventListener('change',()=>{const next={...(state.history.filters||{})};if(select.value)next[select.dataset.pdHfilter]=[select.value];else delete next[select.dataset.pdHfilter];state.history.filters=next;store.set(HISTORY_KEY,historyPrefs());renderHistoryModels(body,host);}));
-    host.querySelectorAll('[data-pd-hcard]').forEach(card=>card.addEventListener('click',()=>{state.history.selected=card.dataset.pdHcard;renderHistoryModels(body,host);}));
-    host.querySelector('[data-pd-more]')?.addEventListener('click',()=>{state.history.limit=limit+48;renderHistoryModels(body,host);});
-    host.querySelector('[data-pd-benchmark]')?.addEventListener('click',event=>{const event0=filtered.find(item=>`${item.requestId}:${item.itemId}`===event.currentTarget.dataset.pdBenchmark);if(event0)Q().applyBenchmark({requestId:event0.requestId,itemId:event0.itemId,price:event0.value,model:event0.model});});
-    host.querySelectorAll('[data-pd-open-req]').forEach(button=>button.addEventListener('click',()=>{const api=Q();api.selectRequest(button.dataset.pdOpenReq);api.setStatusFilter('all');openTab('desk');}));
-    bindThumbs(host);
-  }
-  function historyCardHtml(model,index){
-    const first=model.events[0],req=first.req,line=first.line;
-    const legend=model.series.map((entry,i)=>{const last=entry.points[entry.points.length-1];return `<span class="pdLegendItem"><i class="${SERIES_CLASSES[i%SERIES_CLASSES.length]}"></i>${esc(entry.manufacturer)} <b>${esc(moneyPlain(last.value))}</b></span>`;}).join('');
-    return `<button type="button" class="pdHCard${model.identityKey===state.history.selected?' isActive':''}" data-pd-hcard="${esc(model.identityKey)}" style="--pd-delay:${Math.min(index,16)*30}ms">
-      <div class="pdHCardHead">${thumbHtml(req,line)}<div class="pdHCardText"><b>${esc(model.model)}</b><span>${esc(first.classification)}${scopeIsMulti()?` · ${esc(first.buyer)}`:''}</span></div><div class="pdHCardValue"><b>${esc(money(model.latestBest))}</b><span class="pdChip ${toneOf(model.trendPct)}">${esc(pctText(model.trendPct))}</span></div></div>
-      ${seriesChart(model)}
-      <div class="pdLegendRow">${legend}${model.target!=null?`<span class="pdLegendItem isTarget"><i></i>${esc(L('Hedef','Target'))} <b>${esc(moneyPlain(model.target))}</b></span>`:''}</div>
-    </button>`;
-  }
-  function historyDetailHtml(model){
-    const first=model.events[0],events=model.events.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-    const latestBest=events.filter(event=>event.value===model.latestBest)[0];
-    return `<div class="pdPanelHead"><div class="pdHDetailHead">${thumbHtml(first.req,first.line,'pdThumb isLarge')}<div><b>${esc(model.model)}</b><span>${esc(first.classification)} · ${esc(first.season)}</span><span>${esc(first.buyer)}</span></div></div></div>
-      <dl class="pricingDecisionStats"><div><dt>${esc(L('İlk tur en iyi','First-round best'))}</dt><dd>${esc(money(model.firstBest))}</dd></div><div><dt>${esc(L('Güncel en iyi','Current best'))}</dt><dd>${esc(money(model.latestBest))}</dd></div><div><dt>${esc(L('Değişim','Change'))}</dt><dd class="${toneOf(model.trendPct)}">${esc(pctText(model.trendPct))}</dd></div><div><dt>${esc(L('Hedef','Target'))}</dt><dd>${esc(money(model.target))}</dd></div></dl>
-      <div class="pdPanelActions">${latestBest?`<button type="button" class="tbtn" data-pd-benchmark="${esc(`${latestBest.requestId}:${latestBest.itemId}`)}">${esc(L('Hedef fiyat olarak uygula','Apply as Target Price'))}</button>`:''}</div>
-      <div class="pdEventList">${events.map(event=>`<div class="pdEvent"><span class="pdEventDate">${esc(dateText(event.at))}</span><span><b>${esc(event.manufacturer)}</b><small>${esc(L(`Tur ${event.round}`,`Round ${event.round}`))}${event.byName?` · ${esc(event.byName)}`:''}${event.source&&event.source!=='manual'?` · ${esc(sourceLabel(event.source))}`:''}</small></span><b class="pdNum">${esc(money(event.value))}</b><button type="button" class="linkBtn" data-pd-open-req="${esc(event.requestId)}">${esc(L('Talep','Request'))}</button></div>`).join('')}</div>`;
-  }
-  function sourceLabel(source){return ({undo:L('geri alma','undo'),matrix:L('matris','matrix'),paste:L('yapıştırma','paste'),import:L('dönüş Excel’i','supplier Excel'),bulk:L('toplu onay','bulk approval'),legacy:L('eski kayıt','legacy record'),exclusive:L('tek onay kuralı','single approval rule'),ai:'LCW AI',collection:L('Koleksiyon','Collection')})[source]||source;}
 
   /* ================= ANALİZ ================= */
   const GROUP_LABELS={classification:['Klasman','Classification'],mag:['MAG','MAG'],mmyg:['MMYG','MMYG'],buyingGroup:['Buying Group','Buying Group'],buyer:['Buyer','Buyer'],productMainDefinition:['Ürün Ana Tanım','Product Main Definition'],season:['Sezon','Season'],license:['Lisans','License']};
@@ -1819,14 +1649,13 @@
     return L(...(GROUP_LABELS[dim]||[dim,dim]));
   }
   function filterValueDisplay(dim,value){return dim==='inStoreMonth'?mbMonthDisplay(value):value;}
-  const BASIS=[['latest','Son teklif','Latest offer'],['first','İlk tur teklifi','First-round offer'],['approved','Yalnız onaylı','Approved only']];
+  const BASIS=[['latest','Son teklif','Latest offer'],['approved','Yalnız onaylı','Approved only']];
   function analysisObservations(){
     const basis=state.analysis.basis,out=[];
     scopedRequests('collection').forEach(req=>(req.items||[]).forEach(line=>{
       if(line.dropped)return;
       if(basis==='approved'&&!line.approved)return;
       let value=E.price(line.price);
-      if(basis==='first'){const list=E.offers(line,req).filter(event=>event.value!=null);value=list.length?list[0].value:null;}
       if(value==null)return;
       const info=lineInfo(req,line);
       out.push({identityKey:`${clean(req.ownerId)}|${clean(line.modelKey)}`,modelKey:line.modelKey,model:info.model,plmId:info.plmId,manufacturer:clean(line.manufacturer),value,approved:!!line.approved,
@@ -1927,5 +1756,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
 })();

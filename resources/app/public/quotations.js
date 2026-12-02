@@ -2237,7 +2237,7 @@
     /* Sade başlık: sık kullanılan eylemler görünür kalır; ikincil eylemler ortak
        toolbarMoreMenu çekmecesinde toplanır (DESIGN_SYSTEM: aynı işi yapan
        eylemler tek çekmecede). Düğme data-* kimlikleri ve işleyicileri aynıdır. */
-    const moreItems=`${prepareEmailAction}${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button><button type="button" class="tbtn" data-q-open-history><svg class="ic"><use href="#i-chart-histogram"/></svg>${qEsc(qLang('Fiyat Geçmişi','Pricing History'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button><button type="button" class="tbtn quotationPrivacyBtn" data-q-toggle-private title="${qEsc(req.private?qLang('Kaydı Koleksiyon izni olan kullanıcılara yeniden göster','Show this record again to users with Collection access'):qLang('Kaydı yalnız siz ve seçtiğiniz düzenleyiciler görsün','Only you and the editors you selected can see this record'))}"><svg class="ic"><use href="#i-eye-off"/></svg>${qEsc(req.private?qLang('Diğer kullanıcılara göster','Show to other users'):qLang('Diğer kullanıcılardan gizle','Hide from other users'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
+    const moreItems=`${prepareEmailAction}${reopenDraftAction}${qWorkspaceMounted&&req.source==='collection'?`<button type="button" class="tbtn" data-q-open-collection><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonda Aç','Open in Collection'))}</button>`:''}${canManageAccess?`<button type="button" class="tbtn quotationAccessBtn" data-manage-quotation-access title="${qEsc(qLang('Bu quotation için düzenleme yetkisi ver','Grant editing permission for this quotation'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Düzenleme Yetkisi','Editing Permission'))}</button><button type="button" class="tbtn quotationPrivacyBtn" data-q-toggle-private title="${qEsc(req.private?qLang('Kaydı Koleksiyon izni olan kullanıcılara yeniden göster','Show this record again to users with Collection access'):qLang('Kaydı yalnız siz ve seçtiğiniz düzenleyiciler görsün','Only you and the editors you selected can see this record'))}"><svg class="ic"><use href="#i-eye-off"/></svg>${qEsc(req.private?qLang('Diğer kullanıcılara göster','Show to other users'):qLang('Diğer kullanıcılardan gizle','Hide from other users'))}</button>`:''}<button type="button" class="tbtn quotationExportBtn" data-export-quotation="${qEsc(req.id)}" title="${qEsc(qLang('Bu fiyat çalışmasını Excel’e aktar','Export this quotation request to Excel'))}"><svg class="ic"><use href="#i-file-export"/></svg>${qEsc(qLang('Excel’e Aktar','Export to Excel'))}</button><hr class="toolbarMoreDivider" role="separator"><button type="button" class="tbtn quotationDeleteMenuItem" data-delete-quotation="${qEsc(req.id)}" ${canDelete?'':'disabled'} title="${qEsc(canDelete?qLang('Fiyat çalışmasını sil','Delete quotation request'):qLang('Yalnız kayıt sahibi silebilir','Only the owner can delete'))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Sil','Delete'))}</button>`;
     /* Kompakt başlık (tabloya alan): başlık + durum bir satır; özet, sahip/yetki,
        not ve kapasite ikinci satırda. Tam metinler araç ipucunda kalır. */
     const titleText=qRequestTitle(req),ownerText=`${qLang('Kayıt sahibi','Owner')}: ${qOwnerLabel(req)}`;
@@ -2491,7 +2491,6 @@
       void Promise.resolve(reopen(req.id,event.currentTarget)).finally(()=>{if(document.getElementById('quotationDetail'))qRenderDetail();});
     });
     host.querySelector('[data-q-open-collection]')?.addEventListener('click',()=>qOpenRequestInCollection(req));
-    host.querySelector('[data-q-open-history]')?.addEventListener('click',()=>openPricingHistoryWorkspace(qCollectionRowsForRequest(req),{requestId:req.id}));
     host.querySelector('[data-quotation-capacity]')?.addEventListener('change',event=>{
       if(!qCanEditLine(req,req.items[0])){event.target.checked=!!req.capacityConfirmed;qViewOnlyNotice(req);return;}
       req.capacityConfirmed=!!event.target.checked;
@@ -3783,7 +3782,9 @@
     host.querySelector('[data-ph-export]')?.addEventListener('click',async event=>{const btn=event.currentTarget;btn.disabled=true;try{const data=qHistoryFilters(qhCollect(qHistoryRowsFromContext(qPricingHistoryRows)),host),pivot=qhPivot(data);await qhExportExcel(pivot.models,pivot.manufacturers,'ranked');}finally{btn.disabled=false;}});
     qRenderPricingHistory(host);return true;
   }
-  async function openPricingHistoryWorkspace(rows=null,context={}){if(Array.isArray(rows)&&rows.length){qPricingHistoryRows=rows;window.BLPricingDesk?.setHistoryContext?.(rows);}qPricingHistorySelected=context.requestId&&context.itemId?`${context.requestId}:${context.itemId}`:null;if(typeof switchTab==='function')switchTab('pricinghistory');return true;}
+  // v2026-12-02: Fiyat Masası'nda ayrı Geçmiş sekmesi yok. Koleksiyon/CP'deki "Fiyat Geçmişi" seçili modellerin
+  // geçmişini (eski fiyat talebi kayıtları dahil) fiyat geçmişi penceresinde açar; model yoksa Masa açılır.
+  async function openPricingHistoryWorkspace(rows=null){if(Array.isArray(rows)&&rows.length)return openPriceHistory(rows);if(typeof switchTab==='function')switchTab('quotations');return true;}
 
   function syncCollectionPricingUI(){
     // Collection V3 is intentionally spreadsheet-first. Pricing Workspace V2
@@ -3823,12 +3824,6 @@
     saveLineOptions(req,line,value){return qSaveLineOptions(req,line,value);},
     promoteOption(req,line,optionId,source='matrix'){return qPromoteLineOption(req,line,optionId,source);},
     setApproval(req,line,approved,source='matrix'){if(!req||!line||(line.approved===true)===Boolean(approved))return false;qWithLineSource(source,()=>qToggleApproval(req,line));return true;},
-    async startRound(req,note=''){
-      if(!req||!qCanEditRequest(req)){qViewOnlyNotice(req);return null;}
-      await qFlushSaves();
-      try{const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/rounds`,{method:'POST',body:JSON.stringify({note:qNorm(note).slice(0,1000)})});return qReplaceRequest(data.request||req);}
-      catch(err){if(typeof showToast==='function')showToast(err?.message||qLang('Yeni tur başlatılamadı.','New round could not be started.'));return null;}
-    },
     selectRequest(id){qActiveId=id||null;qWorkspaceSelectedLineId='';},activeRequestId:()=>qActiveId,activeRequest:()=>qActiveRequest(),
     setStatusFilter(key){qStatusFilter=key||'active';},
     refreshFabricSummary(){const host=document.getElementById('quotationDetail');if(!host||host.querySelector('[data-pd-columns-panel]:not([hidden])')||host.contains(document.activeElement)||!window.getSelection?.()?.isCollapsed)return;qRenderDetail();},
