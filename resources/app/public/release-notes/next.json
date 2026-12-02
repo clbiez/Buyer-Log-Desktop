@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-percent-sort",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon · Fiyatlandırma",
+        "en": "Collection · Pricing"
+      },
+      "title": {
+        "tr": "% içeren fiyat sütunları %'ye göre sıralanır",
+        "en": "Price columns with a % can be sorted by that %"
+      },
+      "body": {
+        "tr": "Teklif & Onay, Landed Özeti, Best Price, Approved Mfr. Price ve % ayrıntı sütunlarında başlığa tıklayınca satırlar hücredeki %'ye göre artan/azalan sıralanır. Birleşik \"Previous Season / LFL / Sezon Etkisi\" başlığındaki üç ad ayrı ayrı tıklanır; her biri kendi %'sine göre sıralar. % değeri olmayan satırlar her iki yönde de sona kalır.",
+        "en": "In Quotes & Approval, Landed Summary, Best Price, Approved Mfr. Price and the % detail columns, clicking the header sorts rows ascending/descending by the % shown in the cell. Each of the three names in the combined \"Previous Season / LFL / Season Impact\" header can be clicked separately to sort by its own %. Rows without a % stay at the end in both directions."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

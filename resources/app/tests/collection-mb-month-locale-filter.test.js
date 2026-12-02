@@ -27,6 +27,7 @@ function collectionContext(){
     kolRows:[],
     kolEffectiveValue:(row,key)=>row[key],
     kolSort:{key:'inStoreMonth',dir:1},
+    kolActiveSortIsPercent:()=>false,
   };
   const ctx=vm.createContext(sandbox);
   const helpers=between('const KOL_MONTHS_TR=', '// ===================== Collection In-Store period picker');

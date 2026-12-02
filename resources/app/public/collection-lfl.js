@@ -340,5 +340,7 @@
       :T('Referanslar kalıcı saklanır. Güncellemek için Referansları yenile düğmesini kullanın.','References are saved permanently. Use Refresh references to update them.');
     return sections+countryRuleHtml(row)+`<p class="cpdNote" role="status">${esc(note)}</p><div class="cpdActions"><button type="button" class="tbtn" data-cpd-lfl-refresh${active.pending||active.status==='loading'?' disabled':''}>${esc(T('Referansları yenile','Refresh references'))}</button></div>`;
   }
-  global.BLCollectionLfl={ensure,isPending:()=>Boolean(current&&current.pending),invalidate,model,cell,combinedCell,combinedText,modeForKey,drawer,onDrawerChange,detailReport,footerSummaries,footerCells,text:(row,mode='month')=>model(row,mode).text};
+  // Koleksiyon % sıralaması: hücredeki % etiketiyle aynı değer; referans yoksa null.
+  function percent(row,mode='month'){const m=model(row,mode);return m.reference&&Number.isFinite(m.percent)?m.percent:null;}
+  global.BLCollectionLfl={ensure,percent,isPending:()=>Boolean(current&&current.pending),invalidate,model,cell,combinedCell,combinedText,modeForKey,drawer,onDrawerChange,detailReport,footerSummaries,footerCells,text:(row,mode='month')=>model(row,mode).text};
 })(window);
