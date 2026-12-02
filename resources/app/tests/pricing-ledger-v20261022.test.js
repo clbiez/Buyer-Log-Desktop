@@ -77,16 +77,19 @@ test('görüntüleme yetkisi olan kullanıcı satır PATCH yapamaz', () => {
   assert.equal(line(req, 'v1').price, '5,00');
 });
 
-test('onay geçerli fiyat ister ve aynı modeldeki diğer onayları defterli olarak kaldırır', () => {
+test('onay geçerli fiyat ister ve aynı kayıttaki aynı modelin diğer onayını defterli olarak kaldırır; başka kayıt etkilenmez', () => {
+  // v2026-12-02 (kullanıcı kararı): model başına tek onay yalnız aynı kayıt içinde; eski kayıtlar geçmiş olarak aynen kalır.
   const first = makeRequest([{ id: 'a1', modelKey: 'M4', manufacturer: 'A', price: '8,00' }, { id: 'a2', modelKey: 'M4', manufacturer: 'B' }]);
   const second = makeRequest([{ id: 'a3', modelKey: 'M4', manufacturer: 'B', price: '7,90' }]);
   assert.throws(() => store.patchLine(owner, first.id, 'a2', { approved: true }), error => error.code === 'QUOTATION_PRICE_REQUIRED');
   store.patchLine(owner, first.id, 'a1', { approved: true });
   assert.equal(line(first, 'a1').approved, true);
   const result = store.patchLine(owner, second.id, 'a3', { approved: true });
-  assert.deepEqual(result.affected.map(item => item.id), [first.id], 'kaldırılan onay başka talepteyse affected listesinde döner');
-  assert.equal(line(first, 'a1').approved, false);
+  assert.deepEqual(result.affected, [], 'başka kayıttaki onay kaldırılmaz');
+  assert.equal(line(first, 'a1').approved, true);
   assert.equal(line(second, 'a3').approved, true);
+  store.patchLine(owner, first.id, 'a2', { price: '7,50' });store.patchLine(owner, first.id, 'a2', { approved: true });
+  assert.equal(line(first, 'a1').approved, false, 'aynı kayıtta tek onay');
   const removed = line(first, 'a1').history.at(-1);
   assert.equal(removed.type, 'unapprove');
   assert.equal(removed.source, 'exclusive');

@@ -93,6 +93,7 @@
         manufacturer:qNorm(item.manufacturer),manufacturerEmail:qNorm(item.manufacturerEmail),price:qNorm(item.price),approved:!!item.approved,dropped:!!item.dropped,
         priceLabel:qNorm(item.priceLabel).slice(0,120),priceNote:qNorm(item.priceNote).slice(0,500),options:qNormalizeOptions(item.options),
         // Fiyat Defteri alanları sunucu tarafından yazılır; istemci yalnız taşır.
+        carriedFrom:qNormalizeCarried(item.carriedFrom),
         rev:Number.isFinite(Number(item.rev))&&Number(item.rev)>0?Math.floor(Number(item.rev)):0,updatedAt:qNorm(item.updatedAt),updatedBy:qNorm(item.updatedBy),
         history:Array.isArray(item.history)?item.history.filter(event=>event&&typeof event==='object'&&event.type).slice(-200):[],
       })).filter(item=>item.modelKey&&item.manufacturer):[],
@@ -196,7 +197,50 @@
     if(typeof requestIdleCallback==='function')requestIdleCallback(work,{timeout:1000});
     else setTimeout(()=>work(null),0);
   }
+  /* GÜNCEL KAYIT KURALI (v2026-12-02, kullanıcı kararı). Aynı Koleksiyon modeli × üretici hücresi birden
+     çok fiyat talebi kaydında olabilir (yeniden teklif). Güncel satır, o hücreyi içeren en son AÇILAN
+     (createdAt) kayıttaki satırdır; eski kayıtlar fiyat geçmişi olarak aynen kalır. Koleksiyon'a fiyat ve
+     onaylı üretici yalnız güncel satırdan yansır; Koleksiyon'dan elle giriş güncel kayda yazılır; Koleksiyon
+     sayaçları ve Analiz yalnız güncel satırları sayar. Eski kayıtta düzenleme güncel fiyatı değiştirmez. */
+  let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};
+  function qNormalizeCarried(value){
+    if(!value||typeof value!=='object')return null;
+    const requestId=qNorm(value.requestId).slice(0,160),lineId=qNorm(value.lineId).slice(0,160),price=qNorm(value.price).slice(0,120),at=qNorm(value.at).slice(0,80),source=value.source==='collection'?'collection':'quotation';
+    return price?{requestId,lineId,price,at,source}:null;
+  }
+  function qCellKey(req,line){return `${qNorm(req?.ownerId)}|${line?.rowId??qNorm(line?.modelKey)}|${qNorm(line?.manufacturer).toLocaleUpperCase('tr-TR')}`;}
+  function qRequestStamp(req){return `${qNorm(req?.createdAt)}|${qNorm(req?.id)}`;}
+  function qCurrentLineIndex(){
+    if(qCurrentIndexCache.version===qStateVersion&&qCurrentIndexCache.map)return qCurrentIndexCache.map;
+    const map=new Map();
+    (qState?.requests||[]).forEach(req=>{
+      if(req?.source!=='collection')return;
+      const stamp=qRequestStamp(req);
+      (req.items||[]).forEach(line=>{const key=qCellKey(req,line),prev=map.get(key);if(!prev||stamp>prev.stamp)map.set(key,{stamp,requestId:req.id,lineId:line.id});});
+    });
+    qCurrentIndexCache={version:qStateVersion,map};
+    return map;
+  }
+  function qIsCurrentLine(req,line){
+    if(!req||!line||req.source!=='collection')return true;
+    const hit=qCurrentLineIndex().get(qCellKey(req,line));
+    return !hit||hit.lineId===line.id;
+  }
+  // Eski kayıttaki satır için güncel (daha yeni) kaydı döndürür; satır güncelse null.
+  function qNewerRequestFor(req,line){
+    if(qIsCurrentLine(req,line))return null;
+    const hit=qCurrentLineIndex().get(qCellKey(req,line));
+    return hit?qLoad().requests.find(item=>item.id===hit.requestId)||null:null;
+  }
+  // Yeni kayda taşınacak önceki teklif: hücrenin güncel satırı (geçerli fiyatlıysa).
+  function qPreviousOffer(ownerId,rowId,manufacturer){
+    const hit=qCurrentLineIndex().get(qCellKey({ownerId},{rowId,manufacturer}));if(!hit)return null;
+    const req=qLoad().requests.find(item=>item.id===hit.requestId),line=req?.items.find(item=>item.id===hit.lineId);
+    if(!line||line.dropped||!qValidPrice(line.price))return null;
+    return {req,line};
+  }
   function qPersistLocal(){
+    qStateVersion++;
     if(typeof setTimeout!=='function'||typeof clearTimeout!=='function')return qPersistLocalNow();
     if(qPersistPending)return true;
     qPersistPending=true;
@@ -797,7 +841,7 @@
     qLoad().requests.forEach(req=>{
       if(req.status==='closed')return;
       (req.items||[]).forEach(line=>{
-        if(line.dropped)return;
+        if(line.dropped||!qIsCurrentLine(req,line))return;
         const owner=qLineOwnerId(line);
         if(!scopes.has(owner)){
           const scope=qRowsForOwner(owner),byId=new Map();
@@ -1288,6 +1332,8 @@
 
   function qWritePriceToCollection(req,line,{save=true}={}){
     if(!req||!qCanProjectToCollection(req))return false;
+    // Eski (geçmiş) kayıttaki düzenleme Koleksiyon'daki güncel fiyatı/onayı değiştirmez.
+    if(!qIsCurrentLine(req,line))return false;
     let row=qFindCollectionRow(line); if(!row) return false;
     const manufacturer=qNorm(line.manufacturer); if(!manufacturer)return false;
     const pricing=qCollectionPricingMap(row);
@@ -1404,6 +1450,7 @@
       (req.items||[]).forEach(item=>{
         const at=qNorm(item.updatedAt),by=qNorm(item.updatedBy);
         if(!at||!by||by===me)return;
+        if(!qIsCurrentLine(req,item))return;
         if(String(stamps[item.id]||'')>=at)return;
         stamps[item.id]=at;dirty=true;
         if(firstRun)return;
@@ -1414,7 +1461,7 @@
       // Yalnız yeni yabancı değişikliğin modelleri taranır (değişiklik yoksa ek maliyet yok).
       // rowId normalize edilmiş (sayı/null) değerdir; üyelik ham değerle denetlenir.
       const rows=new Set(candidates.map(entry=>entry.item.rowId)),keys=new Map(candidates.map(entry=>[entry.item,entry.key])),latestAt=new Map();
-      owned.forEach(req=>(req.items||[]).forEach(item=>{if(!rows.has(item.rowId))return;const at=qNorm(item.updatedAt);if(!at)return;const key=keys.get(item)||cellKey(item);if(at>(latestAt.get(key)||''))latestAt.set(key,at);}));
+      owned.forEach(req=>(req.items||[]).forEach(item=>{if(!rows.has(item.rowId)||!qIsCurrentLine(req,item))return;const at=qNorm(item.updatedAt);if(!at)return;const key=keys.get(item)||cellKey(item);if(at>(latestAt.get(key)||''))latestAt.set(key,at);}));
       candidates.forEach(({req,item,at,key})=>{
         /* Aynı model × üretici için birden çok talep olabilir (yeniden teklif).
            Yalnız en yeni satır yansıtılır; eşit zamanda onaylı olan kazanır.
@@ -1459,10 +1506,16 @@
       };
       if(!safeMfrs.length){req.models.push(qModelSeed(base));return;}
       safeMfrs.forEach((m,mi)=>{
-        const oldPrice=row.pricing&&row.pricing[m.name];
+        // Önceki teklif yeni kayda taşınır (eski kayıt değişmez): önce hücrenin güncel fiyat talebi satırı,
+        // yoksa Koleksiyon'daki fiyat. Taşınan fiyat "önceki" olarak işaretlenir; revize edilince işaret kalkar.
+        const previous=src==='collection'?qPreviousOffer(req.ownerId,base.rowId,m.name):null;
+        const collectionPrice=row.pricing&&row.pricing[m.name];
+        const oldPrice=previous?previous.line.price:collectionPrice;
+        const carriedFrom=previous?{requestId:previous.req.id,lineId:previous.line.id,price:qMoneyDisplay(previous.line.price),at:previous.req.createdAt||'',source:'quotation'}:(qValidPrice(collectionPrice)?{requestId:'',lineId:'',price:qMoneyDisplay(collectionPrice),at:'',source:'collection'}:null);
         req.items.push({
           id:qId(`quote-${ri}-${mi}`),...base,
           manufacturer:m.name,manufacturerEmail:m.email,price:qValidPrice(oldPrice)?qMoneyDisplay(oldPrice):'',approved:src==='collection'&&qNorm(row.confirmedManufacturer)===m.name&&qValidPrice(oldPrice),dropped:false,
+          ...(carriedFrom?{carriedFrom}:{}),
         });
       });
     });
@@ -2658,7 +2711,8 @@
         if(Number(line.rowId)!==id) return;
         if(qNorm(line.manufacturer)!==name) return;
         if(!qCanEditLine(req,line)) return;
-        const stamp=String(req.updatedAt||req.createdAt||'');
+        // Koleksiyon'dan elle giriş güncel kayda (en son AÇILAN) yazılır; son düzenlenen eski kayda değil.
+        const stamp=qRequestStamp(req);
         if(!hit||stamp>hit.stamp) hit={stamp,requestId:req.id,lineId:line.id,price:line.price,approved:line.approved===true};
       });
     });
@@ -3829,7 +3883,7 @@
     refreshFabricSummary(){const host=document.getElementById('quotationDetail');if(!host||host.querySelector('[data-pd-columns-panel]:not([hidden])')||host.contains(document.activeElement)||!window.getSelection?.()?.isCollapsed)return;qRenderDetail();},
     renderDetail:()=>qRenderDetail(),renderAll:()=>qRenderWorkspaceAll(document.getElementById('quotationSearch')?.value||''),
     reminder:req=>qOpenReminder(req),applyBenchmark:record=>qApplyHistoryBenchmark(record),
-    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),hasUnsavedWork:()=>qHasUnsavedWork(),removeModels:(req,modelKeys)=>qRemoveModels(req,modelKeys),restoreModels:record=>qRestoreModels(record),
+    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),isCurrentLine:(req,line)=>qIsCurrentLine(req,line),newerRequestFor:(req,line)=>qNewerRequestFor(req,line),hasUnsavedWork:()=>qHasUnsavedWork(),removeModels:(req,modelKeys)=>qRemoveModels(req,modelKeys),restoreModels:record=>qRestoreModels(record),
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,
   };

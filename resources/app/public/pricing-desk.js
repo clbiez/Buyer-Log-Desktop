@@ -262,6 +262,10 @@
     const person=teamPerson(teamPaletteNow(),entry.by,entry.byName),d=new Date(entry.at),when=Number.isNaN(d.getTime())?'':enteredAtFormat().format(d);
     td.title=L(`Fiyatı giren: ${person.name}${when?` · ${when}`:''}`,`Price entered by: ${person.name}${when?` · ${when}`:''}`);
   }
+  function newerRecordName(req){
+    const d=new Date(req.createdAt),when=Number.isNaN(d.getTime())?'':d.toLocaleDateString(L('tr-TR','en-GB'));
+    return [Q()?.requestTitle?.(req)||clean(req.id),when].filter(Boolean).join(' · ');
+  }
   function cellHtml(req,model,name,stats,ctx){
     const line=model.cell(name);
     if(!line){
@@ -275,6 +279,12 @@
     const who=enteredByInfo(req,line,ctx.palette||teamPaletteNow(),neg);
     const classes=['pdCell',who?'blTeamColor':'',Q()?.lineUnsaved?.(req.id,line.id)?'isUnsaved':'',isBest?'isBest':'',isAppr?'isApproved':'',!isAppr&&stats.approved?'isNotChosen':'',dropped?'isDropped':'',outlier?'isOutlier':'',state.flash.has(line.id)?'pdFlash':''].filter(Boolean).join(' ');
     const label=`${info.model} · ${name}`;
+    // Güncel kayıt kuralı (v2026-12-02): aynı model × üretici için daha yeni bir kayıt varsa bu satır yalnız fiyat geçmişidir.
+    const newer=Q()?.isCurrentLine?.(req,line)===false?Q()?.newerRequestFor?.(req,line):null;
+    const carried=line.carriedFrom&&value!=null&&E.price(line.carriedFrom.price)!=null&&Math.abs(E.price(line.carriedFrom.price)-value)<0.0001?line.carriedFrom:null;
+    const newerName=newer?newerRecordName(newer):'';
+    const historyTag=newer?`<span class="pdHistoryTag" title="${esc(L(`Geçmiş fiyat — güncel kayıt: ${newerName}. Buradaki değişiklik Koleksiyon fiyatını etkilemez.`,`Price history — current record: ${newerName}. Edits here do not change the Collection price.`))}">${esc(L('GEÇMİŞ','HISTORY'))}</span>`:'';
+    const carriedTag=!newer&&carried?`<span class="pdCarriedTag" title="${esc(L('Önceki teklif kaydından taşındı; revize edilene kadar bu etiket kalır','Carried from the previous quotation record; stays until revised'))}">${esc(L('ÖNCEKİ','PREVIOUS'))}</span>`:'';
     const whoText=who?L(`Fiyatı giren: ${who.name}`,`Price entered by: ${who.name}`):'';
     return `<td class="${classes}" data-pd-line="${esc(line.id)}"${who?` data-team-color="${who.color}"`:''}>
       <div class="pdCellTop">${prev!=null?`<s class="pdPrev" title="${esc(L('Önceki teklif','Previous offer'))}">${esc(kplain(prev))}</s>`:''}${isBest?`<span class="pdBestTag${ctx.moved?' isMoved':''}">${esc(L('EN İYİ','BEST'))}</span>`:''}${isAppr?`<span class="pdApprovedTag">${esc(L('ONAYLI','APPROVED'))}</span>`:''}</div>
@@ -282,7 +292,7 @@
         <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(E.lineOptions(line).length?L(` · ${E.lineOptions(line).length} alternatif fiyat`,` · ${E.lineOptions(line).length} alternative prices`):'')+(who?` · ${whoText}`:''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
         <button type="button" class="pdApprove${isAppr?' isOn':''}" data-pd-approve="${esc(line.id)}" tabindex="-1" aria-pressed="${isAppr?'true':'false'}" ${ctx.canEdit&&!dropped&&value!=null?'':'disabled'} title="${esc(isAppr?L('Onayı kaldır (A)','Remove approval (A)'):L('Onayla (A)','Approve (A)'))}" aria-label="${esc((isAppr?L('Onayı kaldır: ','Remove approval: '):L('Onayla: ','Approve: '))+label)}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
       </div>
-      <div class="pdCellOpt"${who?` data-who="${esc(who.initials)}"`:''}>${optionBadgeHtml(line,label,ctx.canEdit)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}
+      <div class="pdCellOpt"${who?` data-who="${esc(who.initials)}"`:''}>${optionBadgeHtml(line,label,ctx.canEdit)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}${historyTag}${carriedTag}
       <div class="pdCellNote">${outlier?esc(L('Olağan dışı · emin misin?','Unusual · are you sure?')):(dropped?esc(L('Drop','Dropped')):(neg&&neg.rounds>1?esc(L(`${neg.rounds} tur · ${pctText(neg.gainPct)}`,`${neg.rounds} rounds · ${pctText(neg.gainPct)}`)):''))}</div>
     </td>`;
   }
@@ -1071,7 +1081,8 @@
       td.querySelector('.pdCellTop').innerHTML=next.querySelector('.pdCellTop').innerHTML;
       td.querySelector('.pdCellNote').innerHTML=next.querySelector('.pdCellNote').innerHTML;
       const opt=td.querySelector('.pdCellOpt'),nextOpt=next.querySelector('.pdCellOpt');if(opt){opt.innerHTML=nextOpt.innerHTML;if(nextOpt.dataset.who)opt.dataset.who=nextOpt.dataset.who;else delete opt.dataset.who;}
-      td.querySelector('.pdApprovedMark')?.remove();const mark=next.querySelector('.pdApprovedMark');if(mark)td.appendChild(mark);
+      td.querySelectorAll(':scope>.pdApprovedMark,:scope>.pdHistoryTag,:scope>.pdCarriedTag').forEach(node=>node.remove());
+      next.querySelectorAll(':scope>.pdApprovedMark,:scope>.pdHistoryTag,:scope>.pdCarriedTag').forEach(node=>td.appendChild(node));
       const input=td.querySelector('.pdCellInput'),freshInput=next.querySelector('.pdCellInput');if(input&&freshInput)input.setAttribute('aria-label',freshInput.getAttribute('aria-label'));
       const approval=td.querySelector('.pdApprove'),freshApproval=next.querySelector('.pdApprove');
       approval.className=freshApproval.className;
@@ -1654,6 +1665,8 @@
     const basis=state.analysis.basis,out=[];
     scopedRequests('collection').forEach(req=>(req.items||[]).forEach(line=>{
       if(line.dropped)return;
+      // Analiz yalnız güncel kaydı sayar: eski kayıtlar fiyat geçmişidir, aynı teklifi iki kez saymaz.
+      if(Q()?.isCurrentLine?.(req,line)===false)return;
       if(basis==='approved'&&!line.approved)return;
       let value=E.price(line.price);
       if(value==null)return;

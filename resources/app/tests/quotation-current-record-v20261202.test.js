@@ -1,0 +1,132 @@
+'use strict';
+
+/* GÜNCEL KAYIT KURALI + ÖNCEKİ TEKLİFİN TAŞINMASI (v2026-12-02).
+
+   Turlar kaldırıldı. Aynı model × üretici hücresi için GÜNCEL fiyat, o hücreyi
+   içeren en son AÇILAN (createdAt|id) Koleksiyon fiyat talebindeki satırdır.
+   - Yeni kayıt açılırken hücrenin güncel fiyatı yeni kayda taşınır (carriedFrom).
+   - Yeni kayıttaki revizyon eski kaydı değiştirmez; eski kayıt fiyat geçmişidir.
+   - Eski kayıttaki düzenleme Koleksiyon'u değiştirmez (qWritePriceToCollection).
+   - Analiz yalnız güncel satırları sayar; masada eski satır "GEÇMİŞ", taşınan
+     ve revize edilmemiş fiyat "ÖNCEKİ" etiketi taşır. */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..', 'public');
+const QUOTES = fs.readFileSync(path.join(ROOT, 'quotations.js'), 'utf8');
+const DESK = fs.readFileSync(path.join(ROOT, 'pricing-desk.js'), 'utf8');
+
+function functionSource(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} bulunmalı`);
+  const open = source.indexOf('{', source.indexOf(')', start));
+  let depth = 0;
+  for (let j = open; j < source.length; j++) {
+    if (source[j] === '{') depth++;
+    else if (source[j] === '}' && --depth === 0) return source.slice(start, j + 1);
+  }
+  throw new Error(`${name} ayrıştırılamadı`);
+}
+
+function harness(requests) {
+  const body = [
+    "const qNorm=v=>String(v==null?'':v).trim();",
+    'const qValidPrice=v=>Number.isFinite(Number(String(v).replace(",",".")))&&String(v).trim()!=="";',
+    'const qState={requests};const qLoad=()=>qState;',
+    'let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};',
+    ...['qCellKey', 'qRequestStamp', 'qCurrentLineIndex', 'qIsCurrentLine', 'qNewerRequestFor', 'qPreviousOffer', 'qNormalizeCarried'].map(name => functionSource(QUOTES, name)),
+    'return {qIsCurrentLine,qNewerRequestFor,qPreviousOffer,qNormalizeCarried,bump:()=>{qStateVersion++;}};',
+  ].join('\n');
+  // eslint-disable-next-line no-new-func
+  return new Function('requests', body)(requests);
+}
+const line = (id, rowId, manufacturer, price, extra = {}) => ({ id, modelKey: `kol:${rowId}`, rowId, manufacturer, price, approved: false, dropped: false, ...extra });
+const request = (id, createdAt, items, extra = {}) => ({ id, ownerId: 'u1', source: 'collection', createdAt, items, ...extra });
+
+test('güncel satır: hücreyi içeren en son açılan kayıt; eski kayıt yalnız geçmiş', () => {
+  const oldReq = request('r1', '2026-11-01T10:00:00Z', [line('a', 1, 'ACME', '10'), line('b', 2, 'ACME', '7')]);
+  const newReq = request('r2', '2026-12-01T10:00:00Z', [line('c', 1, 'acme', '9')]);
+  const q = harness([oldReq, newReq]);
+  assert.equal(q.qIsCurrentLine(oldReq, oldReq.items[0]), false, 'r1/ACME/1 artık geçmiş');
+  assert.equal(q.qIsCurrentLine(newReq, newReq.items[0]), true, 'üretici adı büyük/küçük harf duyarsız eşleşir');
+  assert.equal(q.qIsCurrentLine(oldReq, oldReq.items[1]), true, 'yeni kayıtta olmayan hücre eski kayıtta güncel kalır');
+  assert.equal(q.qNewerRequestFor(oldReq, oldReq.items[0]).id, 'r2');
+  assert.equal(q.qNewerRequestFor(newReq, newReq.items[0]), null);
+  // Fiyat talebi dışı (CP) kayıtlar kurala girmez.
+  const cp = { id: 'cp', source: 'cp', items: [line('x', 1, 'ACME', '1')] };
+  assert.equal(q.qIsCurrentLine(cp, cp.items[0]), true);
+});
+
+test('aynı createdAt: id kararlı ikinci anahtardır; sonuç girdi sırasına bağlı değil', () => {
+  const a = request('r-a', '2026-12-01T10:00:00Z', [line('a', 1, 'ACME', '10')]);
+  const b = request('r-b', '2026-12-01T10:00:00Z', [line('b', 1, 'ACME', '11')]);
+  for (const order of [[a, b], [b, a]]) {
+    const q = harness(order);
+    assert.equal(q.qIsCurrentLine(b, b.items[0]), true);
+    assert.equal(q.qIsCurrentLine(a, a.items[0]), false);
+  }
+});
+
+test('önceki teklif: hücrenin güncel ve geçerli fiyatı taşınır; drop/boş fiyat taşınmaz', () => {
+  const r1 = request('r1', '2026-11-01T10:00:00Z', [line('a', 1, 'ACME', '10'), line('b', 2, 'ACME', '8', { dropped: true }), line('c', 3, 'ACME', '')]);
+  const r2 = request('r2', '2026-11-15T10:00:00Z', [line('d', 1, 'ACME', '9.5')]);
+  const q = harness([r1, r2]);
+  const prev = q.qPreviousOffer('u1', 1, 'ACME');
+  assert.equal(prev.req.id, 'r2', 'en son kayıttaki revize fiyat taşınır, ilk fiyat değil');
+  assert.equal(prev.line.price, '9.5');
+  assert.equal(q.qPreviousOffer('u1', 2, 'ACME'), null, 'drop edilmiş teklif taşınmaz');
+  assert.equal(q.qPreviousOffer('u1', 3, 'ACME'), null, 'boş fiyat taşınmaz');
+  assert.equal(q.qPreviousOffer('u2', 1, 'ACME'), null, 'başka sahibin kaydı taşınmaz');
+});
+
+test('yeni kayıttaki revizyon eski kaydın fiyatını değiştirmez; önbellek sürüm artışıyla yenilenir', () => {
+  const r1 = request('r1', '2026-11-01T10:00:00Z', [line('a', 1, 'ACME', '10')]);
+  const requests = [r1];
+  const q = harness(requests);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), true);
+  const prev = q.qPreviousOffer('u1', 1, 'ACME');
+  const r2 = request('r2', '2026-12-01T10:00:00Z', [line('n', 1, 'ACME', prev.line.price, { carriedFrom: { requestId: prev.req.id, lineId: prev.line.id, price: prev.line.price, source: 'quotation' } })]);
+  requests.push(r2); q.bump();
+  r2.items[0].price = '8.75';
+  assert.equal(r1.items[0].price, '10', 'eski kayıt aynen kalır');
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), false);
+  assert.equal(q.qIsCurrentLine(r2, r2.items[0]), true);
+  assert.equal(q.qPreviousOffer('u1', 1, 'ACME').line.price, '8.75', 'sonraki kayıt revize fiyatı devralır');
+});
+
+test('carriedFrom normalize: fiyatsız/geçersiz kayıt düşer, kaynak yalnız quotation|collection', () => {
+  const q = harness([]);
+  assert.equal(q.qNormalizeCarried(null), null);
+  assert.equal(q.qNormalizeCarried({ price: '' }), null);
+  const kept = q.qNormalizeCarried({ requestId: 'r1', lineId: 'a', price: '10', at: '2026-11-01', source: 'weird' });
+  assert.equal(kept.price, '10');
+  assert.ok(['quotation', 'collection'].includes(kept.source));
+});
+
+test('kaynak sözleşmesi: Koleksiyon yazımı, yansıtma, Koleksiyon indeksi ve yeni kayıt tohumlaması güncel kayıt kuralını kullanır', () => {
+  assert.match(functionSource(QUOTES, 'qWritePriceToCollection'), /if\(!qIsCurrentLine\(req,line\)\)return false;/);
+  assert.match(functionSource(QUOTES, 'qProjectForeignLineEdits'), /qIsCurrentLine\(req,item\)/);
+  assert.match(functionSource(QUOTES, 'collectionQuoteIndex'), /qIsCurrentLine\(req,line\)/);
+  const record = QUOTES.slice(QUOTES.indexOf('const previous=src===\'collection\'?qPreviousOffer('), QUOTES.indexOf('const previous=src===\'collection\'?qPreviousOffer(') + 1200);
+  assert.match(record, /carriedFrom/);
+  assert.match(QUOTES, /isCurrentLine:\(req,line\)=>qIsCurrentLine\(req,line\)/);
+  assert.match(QUOTES, /newerRequestFor:\(req,line\)=>qNewerRequestFor\(req,line\)/);
+});
+
+test('masa: GEÇMİŞ / ÖNCEKİ etiketleri TR+EN; analiz yalnız güncel satırları sayar', () => {
+  const cell = functionSource(DESK, 'cellHtml');
+  assert.match(cell, /class="pdHistoryTag"/);
+  assert.match(cell, /L\('GEÇMİŞ','HISTORY'\)/);
+  assert.match(cell, /class="pdCarriedTag"/);
+  assert.match(cell, /L\('ÖNCEKİ','PREVIOUS'\)/);
+  assert.match(cell, /Q\(\)\?\.isCurrentLine\?\.\(req,line\)===false/);
+  assert.match(functionSource(DESK, 'analysisObservations'), /Q\(\)\?\.isCurrentLine\?\.\(req,line\)===false\)return;/);
+  // Etiketler hover'a bağlı üst alanda değil, kalıcı işaret olarak hücrede; yerinde yamada da yenilenir
+  // (revize edilen fiyatın ÖNCEKİ etiketi tam çizim beklemeden kalkar).
+  assert.doesNotMatch(cell, /<div class="pdCellTop">\$\{historyTag\}/);
+  assert.match(cell, /\$\{historyTag\}\$\{carriedTag\}/);
+  assert.match(DESK, /next\.querySelectorAll\(':scope>\.pdApprovedMark,:scope>\.pdHistoryTag,:scope>\.pdCarriedTag'\)\.forEach\(node=>td\.appendChild\(node\)\)/);
+});

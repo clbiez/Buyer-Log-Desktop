@@ -8760,6 +8760,10 @@ html[data-ui-system="manifest"] .pdThumb {background:var(--ui-surface-soft) !imp
 }
 html[data-ui-system="manifest"] .pdThumbEmpty {background:var(--ui-surface) !important
 }
+html[data-ui-system="manifest"] .pdHistoryTag {background:var(--ui-surface-strong) !important;color:var(--ui-text-muted) !important;font:800 var(--ui-font-2xs)/1.1 var(--ui-font-body) !important;letter-spacing:.04em
+}
+html[data-ui-system="manifest"] .pdCarriedTag {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;font:800 var(--ui-font-2xs)/1.1 var(--ui-font-body) !important;letter-spacing:.04em
+}
 html[data-ui-system="manifest"] .pdApprovedTag {background:var(--ui-success) !important;color:var(--ui-on-accent) !important;font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;letter-spacing:.04em
 }
 html[data-ui-system="manifest"] .pdViewToggle {background:var(--ui-surface-soft) !important

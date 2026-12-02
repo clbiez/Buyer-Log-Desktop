@@ -203,6 +203,7 @@ const CLIENT_SCRIPT = [
   'function qLoad(){return qState;}',
   'function qRefreshCollection(){}',
   slice('  const qItemOwners=new WeakMap();', '  function qLoad(){'),
+  slice('  let qStateVersion=0,', '  function qNewerRequestFor('),
   slice('  function qMoneyNumber(value){', '  function qRequestTitle(req){'),
   slice('  const qRowCollections=new WeakMap();', '  function qCollectionImageSrc('),
   // Fiyat Masası ekibi (v2026-11-29): istemci kuralı gerçek kaynaktan; bu senaryoda ekip boştur.

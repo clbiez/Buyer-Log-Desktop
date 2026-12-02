@@ -238,6 +238,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-remove-rounds-history",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Turlar ve Geçmiş sekmeleri kaldırıldı",
+        "en": "Rounds and History tabs removed"
+      },
+      "body": {
+        "tr": "Fiyat Masası'nda artık yalnız Masa ve Analiz sekmeleri var. Tur başlatma, tur rozetleri ve Geçmiş ekranı kaldırıldı; fiyat geçmişi artık eski fiyat talebi kayıtlarında kalır. Mevcut kayıtlar ve fiyatlar silinmez.",
+        "en": "Pricing Desk now has only the Desk and Analysis tabs. Starting rounds, round badges and the History screen were removed; price history now lives in older quotation records. Existing records and prices are not deleted."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-current-record",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Yeni fiyat talebi önceki teklifi getirir; eski kayıt geçmiş olarak kalır",
+        "en": "New quotation brings the previous offer; the old record stays as history"
+      },
+      "body": {
+        "tr": "Koleksiyon'dan yeni fiyat talebi açıldığında her model × üretici için en son kayıttaki fiyat yeni kayda \"ÖNCEKİ\" etiketiyle gelir; fiyatı revize edince etiket kalkar. Yeni kayıttaki revizyon eski kaydı değiştirmez. Koleksiyon fiyatı ve onayı yalnız en yeni kayıttan gelir; eski kayıttaki satırlar \"GEÇMİŞ\" etiketi taşır, düzenlenebilir ama Koleksiyon'u değiştirmez. Onaylar her kayıtta ayrı tutulur. Analiz her model × üretici için yalnız en yeni kaydı sayar.",
+        "en": "When a new quotation is opened from Collection, the price from the latest record for each model × manufacturer is carried into it with a \"PREVIOUS\" tag; the tag disappears once the price is revised. Revisions in the new record do not change the old one. The Collection price and approval come only from the newest record; lines in older records carry a \"HISTORY\" tag and can be edited without changing Collection. Approvals are kept per record. Analysis counts only the newest record for each model × manufacturer."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
