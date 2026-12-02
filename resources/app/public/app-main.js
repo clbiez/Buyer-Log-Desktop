@@ -40197,7 +40197,7 @@ async function plmSyncImagesStep(source,mode,imageSource,setLabel){
   if(!items.length)return {saved:0,requested:0,failed:0,skipped:true};
   if(setLabel)setLabel(appLang==='en'?`Updating ${items.length} images…`:`${items.length} görsel güncelleniyor…`);
   const endpoint=imageSource==='asas'?'/api/model-images/import-asas':'/api/model-images/import-plm';
-  const data=await plmJsonRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,mode:requestMode,revalidate:mode==='selected',scope:source})});
+  const data=await plmJsonRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,mode:requestMode,revalidate:requestMode==='all',scope:source})});
   applySyncedPlmImages(data);
   return {
     saved:Number(data.imagesSaved??data.saved)||0,
@@ -40588,7 +40588,7 @@ async function updateModelImages({source=MODEL_ASSET_SOURCE_PLM,mode='missing',b
        the one allowed interactive retry only when the backend proves a real
        CoreNectum authentication failure. */
     if(span)span.textContent=appLang==='en'?`Updating ${items.length} images…`:`${items.length} görsel güncelleniyor…`;
-    const data=await plmJsonRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,mode:requestMode,revalidate:mode==='selected',scope:operation.contextType})});
+    const data=await plmJsonRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,mode:requestMode,revalidate:requestMode==='all',scope:operation.contextType})});
     // Kanonik kalıcılık HER HÂLÜKÂRDA uygulanır; yalnız yeniden çizim
     // görünüm jetonuna bağlıdır.
     applySyncedPlmImages(data);

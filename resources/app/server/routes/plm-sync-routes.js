@@ -279,6 +279,9 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
     const ownership = technicalSheetOwnership.resolveTechnicalSheetOwnership(index, items.map(item => item.plmId), { fileExists: modelStoredFileExists });
     const saved = [];
     const storeFailed = [];
+    // Eski föyün baytları yalnız yeni dizin diske yazıldıktan SONRA silinir;
+    // aksi hâlde dizin yazımı başarısız olursa model föysüz kalırdı.
+    const replacedStoredNames = [];
     for (const file of collected.files) {
       const meta = byPlmId.get(file.plmId);
       if (!meta || !meta.modelKey) { storeFailed.push({ plmId: file.plmId, error: 'Model anahtarı yok.', code: 'MODEL_KEY_REQUIRED' }); continue; }
@@ -295,7 +298,7 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
         for (let i = index.length - 1; i >= 0; i -= 1) {
           const old = index[i];
           if (old && old.modelKey === meta.modelKey && old.plmSource === 'technical-sheet') {
-            try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, old.storedName)); } catch (err) { if (err && err.code !== 'ENOENT') throw err; }
+            if (old.storedName) replacedStoredNames.push(old.storedName);
             index.splice(i, 1);
           }
         }
@@ -311,7 +314,19 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
         storeFailed.push({ plmId: file.plmId, error: String(err && err.message || err).slice(0, 300), code: 'MODEL_FILE_WRITE_FAILED' });
       }
     }
-    if (saved.length || ownership.migrated.length) writeModelFilesIndex(index);
+    if (saved.length || ownership.migrated.length) {
+      // Dizin yazımı hata verirse HİÇBİR dosya silinmez: dayanıklı yazıcı
+      // hedefi değiştirdikten sonra (kurtarma kaydı temizlenirken) da hata
+      // verebilir ya da yeni dizini sonradan yeniden uygulayacak bir kayıt
+      // bırakabilir. Hangi dizin geçerli kalırsa kalsın işaret ettiği dosya
+      // diskte durur; bedeli nadir bir hatada öksüz kalan PDF'lerdir.
+      writeModelFilesIndex(index);
+      const stillReferenced = new Set(index.map(item => item && item.storedName).filter(Boolean));
+      for (const storedName of replacedStoredNames) {
+        if (stillReferenced.has(storedName)) continue;
+        try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, storedName)); } catch (err) { if (!err || err.code !== 'ENOENT') console.warn('Eski teknik föy dosyası silinemedi:', err && err.message); }
+      }
+    }
 
     const failed = [...collected.failed, ...storeFailed];
     userAccess.appendAudit(profile, 'PLM_SYNC_MODEL_FILES', 'corenectum', {
