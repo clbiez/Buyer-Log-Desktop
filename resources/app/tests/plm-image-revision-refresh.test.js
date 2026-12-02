@@ -5,10 +5,11 @@
  * Kullanıcı kararı: PLM'de model revize edildiğinde Buyer Log senkronu yeni
  * görseli getirmelidir. CoreNectum revize görseli AYNI Attachment adresiyle
  * verebildiği için kaynak kimliği (URL yolu) tek başına "değişmedi" kanıtı
- * değildir. DAR açık yenileme (Seçili / tek model: mode 'all' + revalidate)
- * baytları indirip içerik özetiyle karşılaştırır. "Tümünü Yenile" (revalidate
- * yok) ve "Eksikleri tamamla" kimlik önbelleğiyle hızlı kalır: L2 ölçümünde
- * tüm koleksiyonu yeniden indirmek +%83 süre / 500 modelde ~73 MB getirdi.
+ * değildir. "Eksikleri tamamla" DIŞINDAKİ her senkron (Tümü / Seçili / tek
+ * model: mode 'all' + revalidate) baytları indirip içerik özetiyle karşılaştırır.
+ * Yalnız "Eksikleri tamamla" kimlik önbelleğiyle hızlı kalır.
+ * Ürün sahibi kararı (2026-12-02): Tümü de PLM'deki güncel görseli çekmeli;
+ * eski L2 ölçümündeki bedel (+%83 süre / 500 modelde ~73 MB) bilerek kabul edildi.
  */
 
 const test = require('node:test');
@@ -132,12 +133,12 @@ test('revalidate yalnız mode=all ile geçerlidir', async () => {
   assert.match(ctx.currentBytes(), /v1$/);
 });
 
-test('istemci revalidate bayrağını yalnız Seçili ve tek model çağrısında gönderir; sunucu iletir', () => {
+test('istemci revalidate bayrağını Eksikleri tamamla dışındaki her görsel senkronunda gönderir; sunucu iletir', () => {
   const root = path.join(__dirname, '..');
   const main = fs.readFileSync(path.join(root, 'public', 'app-main.js'), 'utf8');
   const server = fs.readFileSync(path.join(root, 'server', 'server.js'), 'utf8');
-  assert.equal((main.match(/revalidate:mode==='selected'/g) || []).length, 2, 'Koleksiyon ve güncel görünüm görsel adımları');
+  assert.equal((main.match(/revalidate:requestMode==='all'/g) || []).length, 2, 'Koleksiyon ve güncel görünüm görsel adımları');
   assert.match(main, /mode:'all',revalidate:true,items:\[\{plmId:id/, 'tek model görsel çağırma');
-  assert.doesNotMatch(main, /revalidate:mode!==|revalidate:mode==='all'/, 'Tümünü Yenile revalidate göndermez');
+  assert.doesNotMatch(main, /revalidate:mode==='selected'/, 'Tümü de revalidate gönderir; yalnız Seçili ile sınırlı değil');
   assert.match(server, /revalidate: mode==='all' && Boolean\(req\.body && req\.body\.revalidate===true\)/);
 });

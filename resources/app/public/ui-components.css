@@ -8383,6 +8383,25 @@ html[data-ui-system="manifest"] .kolColourDot::before {content:"";position:absol
 }
 html[data-ui-system="manifest"] .kolColourDot.isUnknown::before {background:var(--ui-surface)
 }
+/* Model Bloğu — renk opsiyonu hiyerarşisi (Koleksiyon). Ana renk satırı grup
+   başlığı bandı taşır (satır zemini: şeffaf hücrelerin altında kalır; hover, seçim,
+   aralık ve hücrenin kendi zemini üstüne boyanır). Alt opsiyonda modele bağlı (yalnız
+   ana renkten düzenlenen) hücre soluk, renk özelindeki düzenlenebilir hücre tam
+   mürekkep; renk özeline çevrilmiş alan köşe işaretiyle ayrışır. Manifest sözleşmesi:
+   yeni kenarlık/gölge/gradyan yok (3px sol şerit seçili satır işaretidir); ebeveyn
+   (has) seçicisi yok. */
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent{background-color:color-mix(in srgb,var(--ui-accent) 7%,var(--ui-surface))}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent>td.kolSpreadsheetRowGutter{background-color:color-mix(in srgb,var(--ui-accent) 7%,var(--ui-surface))}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace .tablewrap #kolTable tbody tr.kolModelGroupParent:hover>td{background-color:color-mix(in srgb,var(--ui-accent) 11%,var(--ui-surface))!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent td[data-key="modelKod"] .editCell{font-weight:700!important;color:var(--ui-text)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"],html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"] *{color:var(--ui-text-muted)!important;font-weight:400!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"][data-key="__priceStrip__"]>*{opacity:.5}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"] .editCell{padding-left:20px!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"]::before{content:"└";position:absolute;left:8px;top:50%;transform:translateY(-55%);color:var(--ui-text-muted);font:400 var(--ui-font-2xs)/1 var(--ui-font-mono);pointer-events:none}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td:not([data-kol-inherited="1"]):not(.kolSpreadsheetRowGutter):not(.kolPictureCell) .editCell{color:var(--ui-text)!important;font-weight:600!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td[data-kol-override="1"]:not(.kolArtworkManual)::after{content:""!important;position:absolute;top:0;right:0;width:9px;height:9px;background:var(--ui-accent);clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td[data-kol-override="1"] *{color:var(--ui-text)!important;font-weight:600!important}
+/* /Model Bloğu */
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody td[data-kol-group-summary="1"]:not(.kolSpreadsheetEditing):not(:focus-within) {
   color:transparent!important
 }
@@ -10516,6 +10535,10 @@ html[data-ui-system="manifest"] .lflReferenceBadge {background:var(--ui-selected
 html[data-ui-system="manifest"] .lflTableSortLabel {border:0 !important;background:transparent !important;color:inherit !important;font:inherit !important;font-weight:inherit !important;letter-spacing:inherit
 }
 html[data-ui-system="manifest"] .lflTableSortLabel .arrow {color:var(--ui-accent) !important;font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] #kolTable .kolPctSortBtn {border:0 !important;background:transparent !important;color:inherit !important;font:inherit !important;font-weight:inherit !important;letter-spacing:inherit !important;text-transform:inherit !important;padding:0 !important;box-shadow:none !important;min-height:0 !important
+}
+html[data-ui-system="manifest"] #kolTable .kolPctSortBtn .arrow {color:var(--ui-accent) !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .lflManufacturerFobMetrics {font-variant-numeric:tabular-nums !important
 }

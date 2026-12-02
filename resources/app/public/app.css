@@ -2368,6 +2368,10 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .endeksmatikCellBtn small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .endeksmatikCellBtn em{grid-column:2;grid-row:1;padding:2px 5px;white-space:nowrap;}
 .kolComputedHeader .thLabel{cursor:default!important;}
+.kolPctSortBtn{padding:0;margin:0;cursor:pointer!important;white-space:inherit;text-align:inherit;}
+.kolPctSortParts{display:inline-flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;}
+.kolPctSortSep{opacity:.55;}
+.kolPctSortBtn .arrow:empty{display:none;}
 .endeksmatikOverlay{padding:16px;overflow:auto;align-items:flex-start;}
 .endeksmatikModalCard{width:min(1080px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;display:flex;flex-direction:column;overflow:hidden;}
 .endeksmatikModalHead{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;}
