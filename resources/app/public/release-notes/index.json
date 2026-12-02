@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.35",
+      "publishedAt": "2026-12-02",
+      "title": {
+        "tr": "Sunucu kararlılığı ve geri dönüşüm kutusu",
+        "en": "Server stability and the recycle bin"
+      },
+      "stats": {
+        "features": 0,
+        "improvements": 0,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.35/release.json"
+    },
+    {
       "version": "8.0.34",
       "publishedAt": "2026-12-02",
       "title": {

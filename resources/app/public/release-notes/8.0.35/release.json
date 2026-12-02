@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.35",
+  "channel": "stable",
+  "publishedAt": "2026-12-02",
+  "title": {
+    "tr": "Sunucu kararlılığı ve geri dönüşüm kutusu",
+    "en": "Server stability and the recycle bin"
+  },
+  "summary": {
+    "tr": "Yerel veritabanı büyük kayıtlarda yeniden şişip sunucuyu bellek taşmasıyla düşürmez; silinen modeller geri dönüşüm kutusunda adı ve görseliyle listelenir.",
+    "en": "The local database no longer grows back with large records and crashes the server with out-of-memory errors; deleted models are listed in the recycle bin with their name and image."
+  },
+  "stats": {
+    "features": 0,
+    "improvements": 0,
+    "fixes": 2
+  },
+  "changes": [
+    {
+      "id": "local-db-journal-size-retention",
+      "type": "fix",
+      "module": {
+        "tr": "Senkronizasyon",
+        "en": "Sync"
+      },
+      "title": {
+        "tr": "Yerel veritabanı büyük kayıtlarda yeniden şişmez",
+        "en": "The local database no longer grows back with large records"
+      },
+      "body": {
+        "tr": "8.0.34 sonrası yerel veritabanı birkaç saat içinde yeniden 1 GB'ı aşıyor, sunucu bellek taşmasıyla çöküyor ve ekranlarda \"Failed to fetch\" görünüyordu. Koleksiyon çalışma alanı gibi büyük belgelerde her kayıt işlemi ~15 MB tutuyordu. Tamamlanmış değişikliklerin yerel kopyası artık sayıyla (25) ve boyutla (8 MB) sınırlı; fazlasının içeriği bir sonraki kayıtta temizlenir, yalnız kimlik ve sıra bilgisi kalır. Kayıtlı veriniz ve henüz gönderilmemiş hiçbir değişiklik silinmez. Ayrıca yalnız bu bilgisayarda kalan değişikliklerin erken temizlenip diğer cihazların senkron ilerlemesini takabileceği bir durum düzeltildi.",
+        "en": "After 8.0.34 the local database grew past 1 GB again within hours, the server crashed with out-of-memory errors and screens showed \"Failed to fetch\". With large documents such as a collection workspace, each save took about 15 MB. The local copy of completed changes is now limited by count (25) and size (8 MB); the content of older ones is cleared at the next save and only their ID and sequence remain. Your saved data and changes that have not been uploaded yet are never removed. A case where changes that stay on this computer could be cleaned up too early and stall other devices' sync progress is also fixed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-recycle-bin-name-image",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Geri dönüşüm kutusunda model adı ve görseli görünür",
+        "en": "The recycle bin shows model names and images"
+      },
+      "body": {
+        "tr": "Geri dönüşüm kutusunda silinen modellerin adı boş (—) görünüyordu ve görsel sütunu yoktu. Artık her kaydın model adı ve küçük görseli listelenir; daha önce silinmiş kayıtların adı da geri gelir. Ayrıca model silinirken görsel dosyası artık silinmez, böylece geri yüklenen veya Geri Al ile dönen model görseliyle birlikte döner. Bu düzeltmeden önce silinmiş ve görseli sunucuda kalmamış kayıtlarda görsel yerinde boş kutu görünür.",
+        "en": "The recycle bin showed deleted models with an empty name (—) and had no image column. Each entry now lists its model name and a thumbnail; names of models deleted earlier come back too. Deleting a model no longer deletes its image file, so a model restored from the bin or brought back with Undo keeps its image. Entries deleted before this fix whose image file no longer exists show an empty placeholder."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
