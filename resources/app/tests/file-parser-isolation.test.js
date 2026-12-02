@@ -33,11 +33,5 @@ test('actual child parser retains TL formula/date contracts and rejects malforme
 test('application workbook reads use the patched reader in a worker; every browser PDF entry disables eval',()=>{
  assert.equal(XLSX.version,'0.20.3');const root=path.join(__dirname,'../public'),worker=fs.readFileSync(path.join(root,'file-parser-worker.js'),'utf8');assert.match(worker,/vendor\/xlsx-reader\.min\.js/);assert.match(worker,/inspectWorkbook/);
  for(const file of ['app-main.js','excel-import-wizard.js','open-costing.js','fx.js','pricing-desk.js','transit-analysis-ui.js']){const source=fs.readFileSync(path.join(root,file),'utf8');assert.doesNotMatch(source,/XLSX\.read\(/,file);}
- for(const file of ['app-main.js','layout-document-reader.js','layout-control.js']){const source=fs.readFileSync(path.join(root,file),'utf8');for(const call of source.matchAll(/getDocument\(([^\n]*?)\)\.promise/g))assert.match(call[1],/isEvalSupported:false/,file);}
-});
-test('isolated mail sources keep their evidence file identifiers in the parent staging namespace',async()=>{
- const crypto=require('node:crypto'),files=new Map(),stage=file=>{const id=crypto.randomBytes(12).toString('hex');files.set(id,file);return id;},buffer=Buffer.from('From: fixture@example.invalid\r\nTo: buyer@example.invalid\r\nSubject: Synthetic report\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSynthetic unrecognized report body');
- const out=await require('../server/lib/test-reports/extract').processFiles([{name:'fixture.eml',buffer}],{stage});assert.ok(files.size>0);const sources=out.files.flatMap(file=>file.sources);assert.ok(sources.length>0);
- for(const source of sources)assert.ok(files.has(source.fileId),'source evidence must resolve in the actual parent session, not the terminated child');
- for(const file of out.files)if(file.ai?.uploadId)assert.ok(files.has(file.ai.uploadId));
+ for(const file of ['app-main.js']){const source=fs.readFileSync(path.join(root,file),'utf8');for(const call of source.matchAll(/getDocument\(([^\n]*?)\)\.promise/g))assert.match(call[1],/isEvalSupported:false/,file);}
 });

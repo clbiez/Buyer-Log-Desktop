@@ -2,7 +2,7 @@
 // CP ve Koleksiyon'da Excel üreten/alan işlemler Araçlar'dan tek "Excel" çekmecesine taşındı.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'../public',f),'utf8');
-const HTML=read('index.html'),APP=read('app-main.js'),CHECKLIST=read('checklist-supplier-sync.js'),ROWMENU=read('row-context-menu.js'),CLEANUP=read('table-toolbar-action-cleanup.js');
+const HTML=read('index.html'),APP=read('app-main.js'),ROWMENU=read('row-context-menu.js'),CLEANUP=read('table-toolbar-action-cleanup.js');
 const block=(id,next)=>HTML.slice(HTML.indexOf(`id="${id}"`),HTML.indexOf(`id="${next}"`));
 
 test('CP Excel çekmecesi oluşturma ve içe aktarma işlemlerini iki bölümde toplar',()=>{
@@ -38,9 +38,7 @@ test('CP tablo dışa aktarımı çekmecenin ilk işlemi; diğer sekmelerde evin
   assert.match(CLEANUP,/if \(button\.closest\('\.toolbarMoreMenu'\)\) \{\s*button\.classList\.remove\('tableActionIconOnly'\);/);
 });
 
-test('Checklist alt menüsü Excel oluştur bölümüne, sağ tık menüsü Excel işlemlerine erişir',()=>{
-  assert.match(CHECKLIST,/getElementById\('cpExcelMenu'\) \|\| root\.document\.getElementById\('cpToolsMenu'\)/);
-  assert.match(CHECKLIST,/menu\.insertBefore\(wrap, menu\.querySelector\('\.blExcelManageDivider'\)\)/);
+test('Sağ tık menüsü Araçlar ve Excel çekmecesi işlemlerine erişir',()=>{
   assert.match(ROWMENU,/tools: 'cpToolsMenu', excel: 'cpExcelMenu'/);
   assert.match(ROWMENU,/tools: 'kolToolsMenu', excel: 'kolExcelMenu'/);
   assert.match(ROWMENU,/\[\.\.\.toolEntries\(config\.tools\), \.\.\.toolEntries\(config\.excel\)\]/);

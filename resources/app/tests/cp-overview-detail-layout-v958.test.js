@@ -26,19 +26,21 @@ test('CP karar widget\'ları Genel Bakış kataloğunda yoktur; eski kayıt onla
   assert.ok(!migrated.pages.some(page=>page.items.some(item=>['breakdown','dataCoverage','checklistRules'].includes(item.key))));
 });
 
-test('Kontrol listesi ve Veri Kapsamı bağımsız hostlara çizilir',()=>{
+test('Kurallar özeti ve Veri Kapsamı bağımsız hostlara çizilir',()=>{
   assert.match(INDEX,/id="cpAssistant"/);
   assert.doesNotMatch(INDEX,/id="cpAssistantAttention"/);
   assert.match(INDEX,/id="cpAssistantCoverage"/);
   assert.match(VIEW,/function attentionHost\(\)/);
   assert.match(VIEW,/function coverageHost\(\)/);
   assert.doesNotMatch(VIEW,/attention\.innerHTML = attentionCard\(\)/);
-  assert.match(VIEW,/cpaChecklistOverview/);
+  // 2026-12: CP Checklist özeti kaldırıldı; ana host yalnız Kurallar özetini çizer.
+  assert.match(VIEW,/container\.innerHTML = overviewWidgetHtml\(summary\)/);
+  assert.doesNotMatch(VIEW,/cpaChecklistOverview/);
   assert.doesNotMatch(VIEW,/state\.perspective === 'manager'/);
   assert.match(VIEW,/coverage\.innerHTML = coverageCard\(summary\)/);
 });
 
-test('v9.58 Priorities ve Checklist iki eşit sütun, tek kartta tam genişlik kullanır',()=>{
+test('v9.58 iki görünür kart eşit sütun, tek kartta tam genişlik kullanır',()=>{
   assert.match(CPA_CSS,/\.cpaGrid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(CPA_CSS,/\.cpaGrid\.is-single\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
 });

@@ -109,7 +109,7 @@
   const fmt=value=>number(value).toLocaleString(locale(),{maximumFractionDigits:1});
   const icon=name=>`<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const visible=node=>node&&!node.classList.contains('ovHomeOff')&&doc.body.dataset.activeTab==='overview';
-  let model=null,checklist=null,collection=null,context={},horizonDays=7,selectedMonth='',frame=0;
+  let model=null,collection=null,context={},horizonDays=7,selectedMonth='',frame=0;
   const metricViews=new Map(),metricPrefs=new Map();
   const dateLabel=ordinal=>new Date(ordinal*DAY).toLocaleDateString(locale(),{day:'numeric',month:'short',timeZone:'UTC'});
   function head(title,actions=''){return `<header class="ovPremiumHead"><b>${esc(title)}</b><div>${actions}</div></header>`;}
@@ -205,7 +205,7 @@
   function openRows(items,title){if(!model)return;const rows=(items||[]).map(item=>item.sourceRow).filter(Boolean);root.BLCpAssistant?.openOverviewRows?.(rows,title);}
   function render(){if(doc.body.dataset.activeTab!=='overview')return;renderPulse();renderHorizon();renderCollection();for(const [id,input] of metricViews)renderMetricChart(id,input);}
   function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;render();});}
-  function update(input={}){model=input.model||null;checklist=input.checklist||null;context={...context,summary:null,materialize:null,...input,message:input.message||''};schedule();}
+  function update(input={}){model=input.model||null;context={...context,summary:null,materialize:null,...input,message:input.message||''};schedule();}
   // Çizilecek özet: model varsa ondan, yoksa okuma modelinden gelen özet.
   function view(){return model?summarize(model):(context.summary||null);}
   function updateCollection(input){collection=input;schedule();}

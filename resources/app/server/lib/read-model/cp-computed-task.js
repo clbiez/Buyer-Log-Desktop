@@ -1,6 +1,6 @@
 'use strict';
 /* CP hesaplanmış sütunlar (#1078, WS5 alt PR 1): okuma modeli işçisinde
- * kullanıcının CP satırları için öncelik, karar ve checklist sonuçlarını üretir.
+ * kullanıcının CP satırları için öncelik ve karar sonuçlarını üretir.
  *
  * Mantık ikinci kez yazılmaz:
  *  - Karar katmanı: WS2a barındırıcısı (overview-decision-host.js), yani
@@ -9,39 +9,29 @@
  *  - Öncelik sütunları: app-main.js syncUnifiedPrioritiesForTable /
  *    applyUnifiedPriorityAnalysis ile aynı alanlar; revizyonlu satırların temel
  *    önceliği BLRevision.baselineRow gölge satırında aynı motorla hesaplanır.
- *  - Checklist hücreleri: aynı vm bağlamında checklist-supplier-sync.js
- *    `refreshColumns({decision})` çalışır; hücre değerleri satırdan okunur.
  *
  * Satır verisi WS2a'nın 'cp-overview' veri kümesiyle paylaşılır (aynı anahtar,
- * aynı tarayıcı biçimi hazırlığı; ikinci 30k kopya tutulmaz). Checklist geçişi
- * bu satırlara yalnız `__checklist__*` alanlarını ve sayılmayan `_checklist*`
- * özelliklerini yazar; Genel Bakış modeli bu alanları okumaz (test kilitler).
+ * aynı tarayıcı biçimi hazırlığı; ikinci 30k kopya tutulmaz). Hesap paylaşılan
+ * satırlara alan YAZMAZ; değerler `current.out` haritasında durur.
  *
- * Barındırıcı (kullanıcı kapsamı + dil + cevap dışı bağlam) anahtarıyla küçük
- * LRU'da tutulur. Checklist cevabı değişince barındırıcı korunur: cevaplar
- * değişmeyen kayıtların nesne kimliği korunarak yerinde güncellenir; böylece
- * istemcinin kendi delta mekanizmaları (kişisel katman CPR-09 ve checklist
- * sütun deltası) yalnız etkilenen sipariş/opsiyonları yeniden değerlendirir.
+ * Barındırıcı (kullanıcı kapsamı + dil + bağlam) anahtarıyla küçük LRU'da tutulur.
  *
- * Yük: { dataset:{datasetKey,scopeKey,buffer?}, scopeKey, lang, since?, context,
- *        tasks:[test raporu görevi] }
- * Çıktı (version 1): { version, lang, token, delta, total, fields, rows:[[...]], removed:[id] }
+ * Yük: { dataset:{datasetKey,scopeKey,buffer?}, scopeKey, lang, since?, context }
+ * Çıktı (version 2): { version, lang, token, delta, total, fields, rows:[[...]], removed:[id] }
+ * version 2 (2026-12, CP Checklist kaldırıldı): satır demeti 8 alandır; checklist/orderKey/optionId yok.
  */
-const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const crypto=require('node:crypto');
 const {performance}=require('node:perf_hooks');
 const {createDecisionHost}=require('./overview-decision-host');
 const {prepareCpRows}=require('./overview-row-prep');
 const parseLib=require('../parse');
 const {stringifyWithDates}=require('../json-dates');
 const {applyIncrementalProjectionPatch,projectionPatchMatches}=require('../projection-row-patch');
-const PUBLIC=path.resolve(__dirname,'..','..','..','public');
 const MAX_HOSTS=2,HISTORY=4;
-const ANSWER_KEY='lcw.cp.checklist.v1';
 // Satır demeti alanları; istemci (app-main.js applyCpComputedRow) aynı sırayı okur.
-// orderKey/optionId: checklist cevap anahtarının satıra eşlenmesi (istemcinin iyimser yerel güncellemesi).
-const FIELDS=Object.freeze(['id','priority','calculationStatus','trackingTags','priorityTags','actionReasons','signals','basePriority','checklist','orderKey','optionId']);
+const FIELDS=Object.freeze(['id','priority','calculationStatus','trackingTags','priorityTags','actionReasons','signals','basePriority']);
+const {COLUMNS_VERSION}=require('./cp-computed-service');
 const hosts=new Map();
-let supplierScript=null;
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 
 function datasetFor(spec,deps,loads){
@@ -69,9 +59,7 @@ function datasetFor(spec,deps,loads){
 const projectionDate=d=>{const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;};
 const diskJson=value=>stringifyWithDates(value,projectionDate);
 function diskRow(row){
-  const raw=JSON.parse(diskJson(row));
-  for(const key of Object.keys(raw))if(COMPUTED_KEY.test(key))delete raw[key];
-  return raw;
+  return JSON.parse(diskJson(row));
 }
 function workerRow(raw,engine){
   const row=engine.prepareDataset([JSON.parse(diskJson(raw))]).rows[0];
@@ -129,59 +117,21 @@ function verifyRows(dataset,rowsJson,engine){
   return {checked,mismatched,ids};
 }
 
-/* Cevap dışındaki bağlam: değişirse barındırıcı yeniden kurulur. */
+/* Karar bağlamı: değişirse barındırıcı yeniden kurulur. */
 // Barındırıcının okumadığı arayüz tercihleri (tek tanım: overview-model-service createContextLoader).
 // Bağlam yükleyicisi bunları zaten çıkarır; burada eski/doğrudan yüklerde de anahtara girmez.
 const {UI_ONLY_ENTRY}=require('./overview-model-service');
 function hostKeyOf(payload){
   const context=payload.context||{},entries={...(context.entries||{})};
-  delete entries[ANSWER_KEY];
   for(const key of Object.keys(entries))if(UI_ONLY_ENTRY.test(key))delete entries[key];
   return hash(JSON.stringify([payload.scopeKey||'',payload.lang==='en'?'en':'tr',String(context.userId||''),entries,
-    context.managedRules||null,context.plm||null,context.transitRules||[]]));
+    context.managedRules||null,context.transitRules||[]]));
 }
 
 async function createEntry(payload){
   const host=await createDecisionHost({...payload.context,lang:payload.lang});
-  const win=host.window;
-  win.COLS_BY_TABLE={cp:[]};
-  win.__cpComputedRows=[];
-  win.BLFormulaRows={cp:()=>win.__cpComputedRows};
-  if(!supplierScript)supplierScript=new vm.Script(fs.readFileSync(path.join(PUBLIC,'checklist-supplier-sync.js'),'utf8'),{filename:'public/checklist-supplier-sync.js'});
-  supplierScript.runInContext(win);
-  const sync=win.BLChecklistSupplierSync;
-  if(!sync||typeof sync.refreshColumns!=='function')throw Object.assign(new Error('CP computed host failed to start'),{code:'CP_COMPUTED_HOST_FAILED'});
-  return {host,sync,answersJson:new Map(),answersVersion:0,tasksSignature:'',history:[],current:null};
-}
-
-/* Değişmeyen cevap kayıtlarının nesne kimliği korunur (delta mekanizmaları
-   değişikliği kimlikle algılar); değişen/eklenen/silinen kayıtlar işlenir. */
-function syncAnswers(entry,answers){
-  const state=entry.host.assistant._state,current=state.answers||{},next={},seen=new Map();
-  for(const [key,value] of Object.entries(answers||{})){
-    const json=JSON.stringify(value);
-    seen.set(key,json);
-    next[key]=entry.answersJson.get(key)===json&&Object.prototype.hasOwnProperty.call(current,key)?current[key]:value;
-  }
-  // Barındırıcının kendi yükselttiği opsiyon onayları (promoteReusableChecklistAnswers)
-  // kaynakta yoksa düşer; karar katmanı aynı geçişte yeniden üretir (istemciyle aynı).
-  let changed=seen.size!==entry.answersJson.size;
-  if(!changed)for(const [key,json] of seen)if(entry.answersJson.get(key)!==json){changed=true;break;}
-  if(changed)entry.answersVersion=(entry.answersVersion||0)+1;
-  entry.answersJson=seen;
-  state.answers=next;
-}
-function syncTasks(entry,tasks){
-  const list=Array.isArray(tasks)?tasks:[],signature=JSON.stringify(list);
-  if(signature===entry.tasksSignature)return;
-  const map=new Map();
-  for(const task of list){
-    if(!task||!task.orderKey||!task.itemId)continue;
-    const key=String(task.orderKey).replace(/\s+/g,' ').trim()+'::'+String(task.itemId).replace(/\s+/g,' ').trim();
-    if(!map.has(key))map.set(key,[]);
-    map.get(key).push(task);
-  }
-  entry.sync._state.testTasks=map;entry.tasksSignature=signature;
+  if(!host||typeof host.decide!=='function')throw Object.assign(new Error('CP computed host failed to start'),{code:'CP_COMPUTED_HOST_FAILED'});
+  return {host,history:[],current:null};
 }
 
 /* app-main.js computeFlags → applyFormulas gölge satırı (yalnız Ex→Retail ve LT). */
@@ -202,9 +152,9 @@ function shadowFormulas(win,transitRules){
   };
 }
 
-/* targets: yalnız bu satırlar hesaplanır (artımlı yol); checklist ağırlıkları yine tüm satırlardan. */
+/* targets: yalnız bu satırlar hesaplanır (artımlı yol). */
 function computeRows(entry,rows,transitRules,targets=null){
-  const {host,sync}=entry,win=host.window,OD=win.BLOrderDecisionEngine,Model=win.BLOverviewModel,Rev=win.BLRevision,Checklist=win.BLCpChecklistEngine;
+  const {host}=entry,win=host.window,OD=win.BLOrderDecisionEngine,Model=win.BLOverviewModel,Rev=win.BLRevision;
   const phases={};let started=performance.now();
   const list=targets||rows;
   const decision=host.decide(list.slice());
@@ -221,8 +171,8 @@ function computeRows(entry,rows,transitRules,targets=null){
       actionReasons:analysis&&Array.isArray(analysis.actionReasons)?analysis.actionReasons.slice():[],
       signals:analysis&&Array.isArray(analysis.signals)?analysis.signals.slice():[],
       basePriority:null,
+      // Yalnız artımlı plan için (aynı siparişin satırları birlikte yeniden hesaplanır); demete girmez.
       orderKey:analysis&&analysis.orderKey||'',
-      optionId:analysis&&Checklist&&typeof Checklist.optionIdentity==='function'?Checklist.optionIdentity(analysis)||'':'',
     });
     let revised=[];try{revised=Rev.revisedDateKeys(row)||[];}catch(_){revised=[];}
     if(revised.length)bases.push(row);
@@ -237,23 +187,12 @@ function computeRows(entry,rows,transitRules,targets=null){
       shadow['Priority']=value;out.get(bases[index]).basePriority=value;
     });
   }
-  phases.priorityMs=performance.now()-started;started=performance.now();
-  win.__cpComputedRows=rows;
-  sync.refreshColumns(targets?{render:false,decision,reuse:true,rows:targets}:{render:false,decision,reuse:true});
-  const columns=(win.COLS_BY_TABLE.cp||[]).filter(col=>col&&col.checklistSupplierColumn).map(col=>col.k);
-  for(const row of list){
-    const values=out.get(row);
-    if(!columns.length){values.checklist=null;continue;}
-    const cells={};for(const key of columns)cells[key]=row[key]==null?'':row[key];
-    values.checklist={cells,status:row._checklistStatus||{},parts:row._checklistParts||{},elements:row._checklistElements||{},
-      single:row._checklistSingleSet===true,tasks:row._checklistTasks||{}};
-  }
-  phases.checklistMs=performance.now()-started;
-  return {out,columns,phases};
+  phases.priorityMs=performance.now()-started;
+  return {out,phases};
 }
 
-/* Hesaplanmış sütunlar: barındırıcı + satır değerleri. Aynı veri kümesi, aynı cevap/görev
-   sürümü ve aynı yerel gün için önceki sonuç yeniden kullanılır (pencere/yüzey sorguları
+/* Hesaplanmış sütunlar: barındırıcı + satır değerleri. Aynı veri kümesi ve aynı yerel gün
+   için önceki sonuç yeniden kullanılır (pencere/yüzey sorguları
    her filtrede yeniden hesap yapmaz). Dönen: {dataset, entry, current, hostMs, loads, reused}
    ya da {missing:[...]}. current: {rows, out:Map(row→değerler), serialized:Map(id→demet JSON),
    digests:Map(id→özet), phases}. */
@@ -281,16 +220,14 @@ async function ensureComputed(payload,deps){
     hosts.set(key,entry);
     while(hosts.size>MAX_HOSTS)hosts.delete(hosts.keys().next().value);
   }
-  syncAnswers(entry,payload.context.answers);
-  syncTasks(entry,payload.tasks);
   const rows=dataset.rows;
-  const signature=JSON.stringify([entry.answersVersion,entry.tasksSignature,new Date().toDateString()]);
+  const signature=JSON.stringify([new Date().toDateString()]);
   if(entry.current&&entry.current.rows===rows&&entry.current.signature===signature)return {dataset,entry,current:entry.current,hostMs,loads,reused:true,verify};
   const transitRules=payload.context.transitRules||[];
   /* Satır kaynak özetleri yalnız yeni bir nesil geldiğinde (düzenleme) alınır; soğuk/tam hesap ödemez.
-     Önceki neslin özeti hesaptan SONRA alınabilir: hesap satırlara yalnız COMPUTED_KEY alanlarını yazar
-     ve özet onları dışarıda bırakır (parite testi değişen satır sayısının birebir eşitliğiyle bekçiler;
-     varsayım bozulursa her satır değişmiş görünür ve tam hesaba düşülür — yanlış sonuç değil). */
+     Önceki neslin özeti hesaptan SONRA alınabilir: hesap paylaşılan satırlara alan yazmaz
+     (parite testi değişen satır sayısının birebir eşitliğiyle bekçiler; varsayım bozulursa her satır
+     değişmiş görünür ve tam hesaba düşülür — yanlış sonuç değil). */
   // Bekleyen satır yaması veri kümesi: değişen satırlar bilinir; kimlik ve diğer satırların özetleri önceki sonuçtan.
   const virtual=dataset.virtual,hinted=Boolean(virtual&&entry.current&&virtual.baseRows.deref()===entry.current.rows);
   const identity=hinted&&virtual.identityStable?entry.current.identity:sourceIdentity(rows);
@@ -325,17 +262,15 @@ async function ensureComputed(payload,deps){
       serialized.set(id,previous.serialized.get(id));digests.set(id,previous.digests.get(id));
       continue;
     }
-    const json=JSON.stringify([id,v.priority,v.calculationStatus,v.trackingTags,v.priorityTags,v.actionReasons,v.signals,v.basePriority,v.checklist,v.orderKey,v.optionId]);
+    const json=JSON.stringify([id,v.priority,v.calculationStatus,v.trackingTags,v.priorityTags,v.actionReasons,v.signals,v.basePriority]);
     serialized.set(id,json);digests.set(id,crypto.createHash('sha1').update(json).digest('base64'));
   }
   if(incremental){phases.incremental={changed:incremental.changed,targets:incremental.targets.length,...(hinted?{rowPatch:true}:{})};}
   entry.current={rows,signature,out,serialized,digests,phases,source,identity};
   return {dataset,entry,current:entry.current,hostMs,loads,reused:false,incremental:Boolean(incremental),verify};
 }
-/* Satırın kaynak özeti (hesaplanmış/checklist alanları hariç) ve kimlik parmak izi (_id → satır kimliği). */
-const COMPUTED_KEY=/^(?:__checklist__|_checklist|_cp(?:OrderKey|OptionId)$)/;
-const digestReplacer=(key,value)=>key&&COMPUTED_KEY.test(key)?undefined:value;
-function rowDigest(row){return crypto.createHash('sha1').update(JSON.stringify(row,digestReplacer)).digest('base64');}
+/* Satırın kaynak özeti ve kimlik parmak izi (_id → satır kimliği). */
+function rowDigest(row){return crypto.createHash('sha1').update(JSON.stringify(row)).digest('base64');}
 function sourceDigests(rows){
   const digests=new Map();
   for(const row of rows){
@@ -354,14 +289,13 @@ function sourceIdentity(rows){
   }
   return identity.digest('base64');
 }
-/* Artımlı plan: kaynağı değişen satırlar + aynı sipariş/opsiyon grubundaki satırlar (karar ve
-   opsiyon kapsamlı checklist satırlar arası etkiler). Kimlik eşlemesi değiştiyse ya da değişim
-   büyükse null (tam hesap). */
+/* Artımlı plan: kaynağı değişen satırlar + aynı siparişin satırları (karar satırlar arası
+   etkiler). Kimlik eşlemesi değiştiyse ya da değişim büyükse null (tam hesap). */
 const INCREMENTAL_MAX=Number(process.env.BUYER_LOG_CP_INCREMENTAL_MAX)||2000;
 function incrementalPlan(previous,rows,changed){
   if(changed.length>INCREMENTAL_MAX)return null;
   const oldById=new Map(),groups=new Map();
-  const groupKeys=values=>[values&&values.orderKey?'o:'+values.orderKey:null,values&&values.optionId?'p:'+values.optionId:null].filter(Boolean);
+  const groupKeys=values=>values&&values.orderKey?['o:'+values.orderKey]:[];
   for(const row of previous.rows){
     const id=String(row&&row._id!=null?row._id:'');if(!id)continue;
     oldById.set(id,row);
@@ -391,7 +325,7 @@ async function execute(payload,deps){
   // Eski neslin satırları tutulmaz (barındırıcı nesiller boyu yaşar; bellek bütçesi): kimlik parmak izi yeterli.
   entry.history.unshift({token,digests,identity:current.identity});entry.history.length=Math.min(entry.history.length,HISTORY);
   const lang=payload.lang==='en'?'en':'tr';
-  const body=`{"version":1,"lang":${JSON.stringify(lang)},"token":${JSON.stringify(token)},"delta":${delta?'true':'false'},"total":${serialized.size},"fields":${JSON.stringify(FIELDS)},"rows":[${parts.join(',')}],"removed":${JSON.stringify(removed)}}`;
+  const body=`{"version":${COLUMNS_VERSION},"lang":${JSON.stringify(lang)},"token":${JSON.stringify(token)},"delta":${delta?'true':'false'},"total":${serialized.size},"fields":${JSON.stringify(FIELDS)},"rows":[${parts.join(',')}],"removed":${JSON.stringify(removed)}}`;
   return {body,timing:{loadMs:loads.cp||0,queryMs:performance.now()-started-(loads.cp||0),totalMs:performance.now()-started,rows:rows.length,
     changed:parts.length,delta,reused:computed.reused,phases:{hostMs,...(computed.reused?{}:current.phases)},
     // Tanı: veri kümesi yeniden çözüldüyse (önbellekten düştüyse) kararlar baştan hesaplanır.
@@ -400,4 +334,4 @@ async function execute(payload,deps){
 }
 function clearHosts(){hosts.clear();}
 function hostCount(){return hosts.size;}
-module.exports={execute,ensureComputed,clearHosts,hostCount,hostKeyOf,UI_ONLY_ENTRY,FIELDS,MAX_HOSTS};
+module.exports={execute,ensureComputed,clearHosts,hostCount,hostKeyOf,UI_ONLY_ENTRY,FIELDS,COLUMNS_VERSION,MAX_HOSTS};

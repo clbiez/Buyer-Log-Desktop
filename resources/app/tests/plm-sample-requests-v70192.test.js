@@ -4,15 +4,15 @@
  *
  * Kullanıcı talebi: PLM'deki Requests sayfasındaki numune onay süreçleri
  * (Artwork / Fit Sample / Perfect Sign Off …) PLM Sync ile Buyer Log'a
- * aktarılsın. Karar: CP kontrol listesindeki PPS / S-Off / kritik numune /
- * Artwork soruları PLM kanıtıyla kendiliğinden cevaplanır; model bazında
- * talep listesi sağ tık penceresinde görünür.
+ * aktarılsın. Karar: CP'de PLM Numune sütunu ve model bazında talep listesi
+ * (sağ tık penceresi) gösterilir. (2026-12: CP kontrol listesi kaldırıldı;
+ * PLM kanıtıyla soru kapatma onunla birlikte kalktı.)
  *
  * Korunan kusurlar:
  * 1) Tahmini uç nokta / gövde: yalnız canlı ölçülen GetRequestList biçimi.
  * 2) Yanlış styleId ile BAŞKA modelin taleplerinin yazılması.
  * 3) Başarısız isteğin eski veriyi silmesi.
- * 4) PLM'de talep YOKKEN sorunun "onaylı" ya da "eksik" sayılması.
+ * 4) PLM'de talep YOKKEN modelin "onaylı" ya da "eksik" sayılması.
  * 5) Reddedilip yeni iterasyonda açılan talebin eski onayla kapanması.
  */
 
@@ -26,7 +26,6 @@ const Engine = require('../public/plm-sample-requests-engine.js');
 const requestApi = require('../server/lib/corenectum-request-api.js');
 const syncLib = require('../server/lib/plm-sample-request-sync.js');
 const storeLib = require('../server/lib/plm-sample-requests-store.js');
-const Checklist = require('../public/cp-checklist-engine.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -197,48 +196,12 @@ test('v7.0.192 başarısız istek eski veriyi silmez; yetki hatası işi durduru
   await assert.rejects(() => syncLib.syncSampleRequests(['2081327'], ctx.deps), err => err.code === 'CORENECTUM_API_TOKEN_INVALID');
 });
 
-/* ------------------------------------------------ CP kontrol listesi kanıtı */
 function analysis(over) {
   return {
     orderKey: '8001|MODEL-1|C1', stage: 'PRODUCTION', daysToLoad: 20, orderAgeDays: 60,
     plannedLoadDate: 20000, qty: 1000, ...over,
   };
 }
-const milestones = Engine.summarizeMilestones(requestApi.parseRequestList(LIVE_PAYLOAD, '2366351'));
-const plmEvidence = (_analysis, itemId) => Engine.evidenceFor(milestones, itemId);
-
-test('v7.0.192 PLM onayı soruyu kapatır; açık talep soruyu PLM durumuyla açık tutar; talep yoksa soru sorulur', () => {
-  const settings = Checklist.normalizeSettings(null);
-  assert.ok(Checklist.ITEM_BY_ID.artwork, 'Artwork kontrolü eklendi');
-  const plain = Checklist.openItems(analysis(), { settings, answers: {} }).map(item => item.id);
-  assert.ok(['pps', 'soff', 'artwork'].every(id => plain.includes(id)), 'kanıt yokken sorular eskisi gibi sorulur');
-
-  const open = Checklist.openItems(analysis(), { settings, answers: {}, plmEvidence });
-  const ids = open.map(item => item.id);
-  assert.ok(!ids.includes('artwork'), 'PLM’de onaylı Artwork → soru kapanır');
-  assert.ok(ids.includes('soff'), 'PLM’de açık S/Off → soru açık kalır');
-  assert.equal(open.find(item => item.id === 'soff').plm.state, 'open');
-  assert.ok(ids.includes('pps'), 'PLM’de PPS talebi yok → soru sorulmaya devam eder (cevapsız ≠ eksik)');
-  assert.equal(open.find(item => item.id === 'pps').plm, null);
-
-  const state = Checklist.stateFor(analysis(), { settings, answers: {}, plmEvidence });
-  assert.equal(state.artwork, 'approved', 'PLM onayı soruyu Approved durumuna kapatır');
-  assert.equal(state.soff, 'open');
-});
-
-test('v7.0.192 özet PLM ile kapananları ve PLM’de açık olanları ayrıca sayar; kullanıcı cevabı önceliklidir', () => {
-  const settings = Checklist.normalizeSettings(null);
-  const a = analysis();
-  const answers = { [Checklist.answerKey(a.orderKey, 'soff')]: Checklist.makeAnswer('done', a, {}) };
-  const summary = Checklist.summarize([a], { settings, answers, plmEvidence });
-  assert.ok(!summary.items.some(item => item.id === 'soff'), 'kullanıcının cevabı PLM açık olsa da soruyu susturur');
-  assert.ok(!summary.items.some(item => item.id === 'artwork'));
-  assert.equal(summary.plmAnsweredTotal, 1, 'Artwork PLM onayıyla kapandı');
-  assert.ok(summary.answeredTotal >= 2);
-
-  const withOpen = Checklist.summarize([a], { settings, answers: {}, plmEvidence });
-  assert.equal(withOpen.items.find(item => item.id === 'soff').plmOpen, 1);
-});
 
 test('v7.0.192 kablolama: PLM Sync, CP, sağ tık menüsü, lazy yükleme ve sunucu kaydı bağlı', () => {
   const server = read('server/server.js');
@@ -280,9 +243,7 @@ test('v7.0.192 kablolama: PLM Sync, CP, sağ tık menüsü, lazy yükleme ve sun
   assert.doesNotMatch(kolMenu, /SampleRequests/);
 
   const view = read('public/cp-overview-assistant.js');
-  assert.equal((view.match(/plmEvidence\b/g) || []).length >= 3, true);
   assert.match(view, /addEventListener\('bl:plm-requests-changed'/);
-  assert.match(view, /data-cpa-plm-requests-sync/);
 
   const ctxMenu = read('public/row-context-menu.js');
   assert.match(ctxMenu, /sampleRequests\.openForRow\(row, config\.module\)/);
@@ -302,9 +263,9 @@ test('v7.0.192 CP PLM Numune sütunu: tanımlı, salt okunur ve kayda girmeyen e
   assert.match(app, /if\(c\.type==='plmSample'\) return norm\(v\);/);
   // Hem ham satırlar hem Partial View kopyaları erişimciyi taşır.
   assert.match(app, /ensurePlmSampleAccessors\(state\.cp\.rows\);\n  const source=partialViewRows\('cp',state\.cp\.rows\);ensurePlmSampleAccessors\(source\);/);
-  // Siparişler'de checklist/PLM numune çalışmaz (kullanıcı kararı).
+  // Siparişler'de PLM numune çalışmaz (kullanıcı kararı).
   assert.doesNotMatch(app, /ensurePlmSampleAccessors\(state\.orders\.rows\)/);
-  // v20261116: Priority Siparişler'e döndü; PLM numune (checklist kanıtı) yine yalnız CP'de.
+  // v20261116: Priority Siparişler'e döndü; PLM numune yine yalnız CP'de.
   assert.match(app, /filter\(c=>c\.type!=='plmSample'\)/);
   assert.match(app, /window\.addEventListener\('bl:plm-requests-changed'/);
 
@@ -394,28 +355,26 @@ test('v7.0.193 Sample Evaluation Status onaylıysa talep onaylı sayılır', () 
   assert.match(read('server/lib/plm-sample-requests-store.js'), /engine\.requestStatus\(item\.statusId, item\.statusName, item\.evaluationStatusName\)/);
 });
 
-test('v7.0.193 Priority: Ex-factory’ye 21 gün kala PPS onayı yoksa ayrı sebep; eşik düzenlenebilir', () => {
+test('v7.0.193 Priority: kullanıcı kuralının eşiği düzenlenebilir; kaydı kazanır (checklist alanı artık yok)', () => {
   const Rules = require('../public/cp-rules-engine.js');
   // 2026-11-21: yerleşik kural kaldırıldı; aynı tanım kullanıcı kuralı olarak sınanır.
   assert.ok(!Rules.DEFAULT_RULES.some(item => item.id === 'builtin_action_pps_exfactory'));
-  const rule = Rules.normalizeRule({ id: 'user_pps_exfactory', kind: 'priority', target: 'ACTION_THIS_WEEK', name: 'PPS', match: 'all',
-    reasonTr: 'Ex-factory yaklaşıyor, PPS onayı yok', reasonEn: 'Ex-factory is approaching without PPS approval',
+  const rule = Rules.normalizeRule({ id: 'user_pps_exfactory', kind: 'priority', target: 'ACTION_THIS_WEEK', name: 'Ex-factory', match: 'all',
+    reasonTr: 'Ex-factory yaklaşıyor', reasonEn: 'Ex-factory is approaching',
     conditions: [
       { field: '@daysToLoad', operator: 'gte', value: 0 },
       { field: '@daysToLoad', operator: 'lte', value: 21 },
-      { field: '@checklist:pps', operator: 'in', value: ['open', 'rejected'] },
     ] });
   const a = analysis({ daysToLoad: 18 });
-  assert.ok(Rules.applyPriorityRules(a, [rule], { pps: 'open' }).matched.length, 'PPS açık → kural eşleşir');
-  assert.equal(Rules.applyPriorityRules(a, [rule], { pps: 'approved' }).matched.length, 0, 'PPS onaylı → eşleşmez');
-  assert.ok(Rules.applyPriorityRules(a, [rule], { pps: 'rejected' }).matched.length, 'PPS reddedildi → eşleşir');
+  assert.ok(Rules.applyPriorityRules(a, [rule]).matched.length, '21 gün içinde → kural eşleşir');
+  assert.equal(Rules.applyPriorityRules(analysis({ daysToLoad: 30 }), [rule]).matched.length, 0, 'eşik dışında → eşleşmez');
   // Kullanıcı eşiği değiştirirse (kural düzenleyici) kaydı kazanır.
   const edited = JSON.parse(JSON.stringify(rule));
   const editedDays = edited.conditions.find(c => c.field === '@daysToLoad' && c.operator === 'lte');
   editedDays.value = 10; editedDays.right.value = 10; // kural düzenleyici sağ tarafı yazar
   const merged = Rules.mergeWithDefaults([edited]).find(item => item.id === rule.id);
   assert.equal(merged.conditions.find(c => c.operator === 'lte').value, 10);
-  assert.equal(Rules.applyPriorityRules(a, [merged], { pps: 'open' }).matched.length, 0);
+  assert.equal(Rules.applyPriorityRules(a, [merged]).matched.length, 0);
 });
 
 test('CP açılınca PLM numune verisi otomatik tazelenmez (yalnız kullanıcı butonuyla)', () => {
@@ -442,21 +401,12 @@ test('v7.0.193 üretimi bitmiş sipariş: tüm numune kalemleri onaylı; üretim
   assert.equal(Engine.applyOrderStage(m, 'PRODUCTION'), m);
   assert.equal(Engine.applyOrderStage(m, 'UNKNOWN'), m, 'aşaması bilinmeyen sipariş onaylı sayılmaz');
   assert.equal(Engine.applyOrderStage(null, 'PRODUCTION'), null);
-
-  // Kontrol listesi: yükleme aşamasındaki siparişte numune soruları kapanır.
-  const evidence = (a, id) => Engine.evidenceFor(Engine.applyOrderStage(null, a.stage), id);
-  const settings = Checklist.normalizeSettings(null);
-  const ids = Checklist.openItems(analysis({ stage: 'LOADING' }), { settings, answers: {}, plmEvidence: evidence }).map(item => item.id);
-  assert.ok(!['pps', 'soff', 'criticalSample', 'artwork'].some(id => ids.includes(id)));
-  const prodIds = Checklist.openItems(analysis({ stage: 'PRODUCTION' }), { settings, answers: {}, plmEvidence: evidence }).map(item => item.id);
-  assert.ok(prodIds.includes('pps'), 'üretimdeki siparişte soru sorulmaya devam eder');
 });
 
 test('v7.0.193 istemci: aşama kanonik business-rules’tan okunur, üretim sonrası tek rozet', () => {
   const src = read('public/plm-sample-requests.js');
   assert.match(src, /rules\.operationalStageOf\(row && row\.STATUS\)/);
   assert.match(src, /if \(Engine\.isPostProductionStage\(stage\)\) \{/);
-  assert.match(src, /Engine\.evidenceFor\(orderMilestones\(plmId, stage\), itemId\)/);
 });
 
 /* v7.0.193 — Kullanıcı: "Üretim statüsünde olmayan bir sipariş yükleme ve
@@ -515,9 +465,6 @@ test('v7.0.193 ekran örnekleri: üretim sonrası/sevk edilmiş sipariş tek "On
   assert.equal(api.columnText({ 'PLM ID': 1205431, STATUS: 'In Production 5.012', 'Shipment Quantity': 0 }, 'cp'), 'PPS: Açık · S/Off: Onaylı · Artwork: Onaylı');
   // Üretimdeki GRINCH: tüm kalemler PLM onayı/zinciriyle onaylı.
   assert.equal(api.columnText({ 'PLM ID': 1165835, STATUS: 'Üretimde' }, 'cp'), 'PPS: Onaylı · S/Off: Onaylı · FIT/SIZE: Onaylı · Artwork: Onaylı');
-  // Kontrol listesi: gümrükteki sipariş numune sorusu sormaz.
-  const evidence = api.evidenceForAnalysis({ stage: 'UNKNOWN', sourceRow: { 'PLM ID': 9999999, STATUS: 'Customs & Port Operations 10.616' } }, 'pps');
-  assert.equal(evidence && evidence.state, 'approved');
   // Eskiyen veri tespiti yalnız üretimdeki siparişleri hedefler.
   assert.deepEqual([...api.staleProductionPlmIds([{ 'PLM ID': 1, STATUS: 'Üretimde' }, { 'PLM ID': 2, STATUS: 'In Transit' }, { 'PLM ID': 3, STATUS: 'Üretimde', 'Shipment Quantity': 50 }])], ['1']);
 });

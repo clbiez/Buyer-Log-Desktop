@@ -26,7 +26,6 @@ function fixture() {
   const kolRows = [{ id: 1, modelKod: 'DEMO', cx_demo: 'Raw', variantOverrides: { cx_demo: 'Displayed' }, pricing: { Demo: 19.5 } }];
   const providers = new Map();
   const window = { appLang: 'tr', addEventListener() {}, BLCollectionModelGroups: modelGroups,
-    BLChecklistComponents: require('../public/checklist-components-engine'),
     BLFormulaColumns: { formatValue: value => value == null ? '' : Number(value).toFixed(2) },
     BuyerLogAI: { registerContextProvider: provider => providers.set(provider.id, provider) } };
   const env = {
@@ -49,7 +48,6 @@ function fixture() {
     kolEffectivePricing: row => row.pricing, kolParseMoneyNum: Number, kolFormatMoneyDisplay: value => Number(value).toFixed(2),
     kolBestPricing: () => ({ name: 'Demo', price: 19.5 }), kolConfirmedDisplay: () => ({ name: 'Demo', price: 19.5 }),
     kolGroupSummaryFormatBaseValue: (_col, _row, value) => value == null ? '' : String(value),
-    kolChecklistStatus: value => value, kolChecklistStatusLabel: value => `status:${value}`,
     endeksmatikCompactText: row => String(row.endeksmatikData?.result?.prices?.usd ?? ''),
     kolLandedCalc: row => ({ trPrice: row.trPrice, fx: row.trFx, trMult: 1, trLanded: Number(row.trPrice) / Number(row.trFx), ydLanded: 9, supp: { price: 9, source: 'best' }, ydMult: 1, profitPct: null }),
     kolMoney2: value => Number(value).toFixed(2),
@@ -58,7 +56,6 @@ function fixture() {
   for (const [start, end] of [
     // #798: synthetic column labels resolve through one TR/EN helper.
     ['function kolSyntheticColLabel(', 'function kolIsSyntheticColKey('],
-    ['function kolChecklistParts(', 'function kolConfigureChecklistParts('],
     ['function cellPlainText(', 'function escapeHtml('],
     ['function kolDescriptorCatalog(', 'function kolDescriptorDefaultWidth('],
     ['function kolEffectiveValue(', 'function kolWriteGroupedStorageValue('],
@@ -128,18 +125,17 @@ test('CP column metadata is available even when the CP filter matches no rows', 
   env.tableInfoForTab = tab => ({ ...original(tab), rowsFn: () => { throw new Error('Metadata must not filter CP rows'); } });
   assert.ok(window.BLAIScreenData.cpColumns().some(col => col.key === 'note_demo'));
 });
-test('Collection effective zero/false values, checklist labels and image identities survive CSV conversion', async () => {
+test('Collection effective zero/false values and image identities survive CSV conversion', async () => {
   const { env, window, chat, kolCols, kolRows } = fixture();
-  kolCols.push({ k: 'cx_zero', label: 'Zero', custom: true }, { k: 'cx_false', label: 'False', custom: true }, { k: 'cx_check', label: 'Check', checklist: true });
-  env.kolColOrder.push('cx_zero', 'cx_false', 'cx_check');
-  Object.assign(kolRows[0].variantOverrides, { cx_zero: 0, cx_false: false, cx_check: 'done' });
+  kolCols.push({ k: 'cx_zero', label: 'Zero', custom: true }, { k: 'cx_false', label: 'False', custom: true });
+  env.kolColOrder.push('cx_zero', 'cx_false');
+  Object.assign(kolRows[0].variantOverrides, { cx_zero: 0, cx_false: false });
   window.BLAIScreenData.rowImage = () => ({ source: '/api/demo-image', modelId: 'DEMO', colourCode: 'BLUE' });
   const data = chat.tableContext('koleksiyon', 'all');
   assert.equal(data.columns[0], 'BL Image');
   assert.match(data.rows[0][0], /^KOL-/);
   assert.equal(data.rows[0][data.columns.indexOf('Zero')], '0');
   assert.equal(data.rows[0][data.columns.indexOf('False')], 'false');
-  assert.equal(data.rows[0][data.columns.indexOf('Check')], 'status:done');
   const converted = chat.contextAsFile(data);
   const csv = await converted.file.text();
   assert.ok(!csv.includes('/api/demo-image'));

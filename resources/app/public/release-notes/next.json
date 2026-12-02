@@ -3,14 +3,166 @@
   "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: modelleri seçme, kopyalama ve silme",
-    "en": "Pricing Desk: select, copy and remove models"
+    "tr": "Checklist, Test Raporu ve Layout Kontrol kaldırıldı; PLM ve Koleksiyon iyileştirmeleri",
+    "en": "Checklist, Test Report and Layout Control removed; PLM and Collection improvements"
   },
   "summary": {
-    "tr": "Fiyat Masası tablosunda modeller CP tablosundaki gibi seçilir: satırın solundaki şeritle tek tek, Shift ile aralık, başlıktan görünenlerin tümü. Seçim çubuğundan ya da Ctrl+C ile seçili modeller kopyalanır; Sil ya da Delete tuşu onay sorusundan sonra modelleri fiyat talebinden kaldırır. Silme tüm kullanıcılara yansır, fiyat geçmişi korunur ve Geri al (Ctrl+Z) ile geri getirilebilir.",
-    "en": "Models in the Pricing Desk table can now be selected like in the CP table: one by one with the strip on the left of the row, a range with Shift, or all visible models from the header. Selected models are copied from the selection bar or with Ctrl+C; Delete (button or key) removes them from the quotation after a confirmation. The removal applies for all users, price history is kept, and Undo (Ctrl+Z) brings the models back."
+    "tr": "CP ve Koleksiyon checklistleri, Test Raporu ve Layout Kontrol modülleri verileriyle birlikte kaldırıldı; öncelik kuralları ve öncelikler aynen çalışır. \"Eksikleri tamamla\" dışındaki her PLM senkronu görselleri PLM'den yeniden kontrol eder; Tech Pack değiştirilirken eskisi yalnız yenisi güvenle kaydedildikten sonra silinir.",
+    "en": "CP and Collection checklists, Test Report and Layout Control were removed together with their data; priority rules and priorities keep working. Every PLM sync other than \"Complete missing\" rechecks images against PLM; when a Tech Pack is replaced, the old one is removed only after the new one is safely saved."
   },
   "changes": [
+    {
+      "id": "remove-checklist",
+      "type": "improvement",
+      "module": {
+        "tr": "CP Tracker",
+        "en": "CP Tracker"
+      },
+      "title": {
+        "tr": "CP ve Koleksiyon checklistleri kaldırıldı",
+        "en": "CP and Collection checklists removed"
+      },
+      "body": {
+        "tr": "Checklist soruları, cevapları, açık soru kuyruğu, tedarikçi checklist senkronu, ekler, parça takibi ve Koleksiyon'daki checklist maddeleri kaldırıldı. CP araç çubuğundaki düğmenin adı artık \"Kurallar\"; öncelik kuralları, öncelik etiketleri ve dikkat kartları aynen çalışır. Checklist türündeki kurallar ve koşulunda checklist cevabı kullanan öncelik kuralları (ve bunlara bağlı kurallar) silindi. Bu bilgisayardaki checklist verisi güncelleme onaylandıktan sonra kalıcı olarak silinir; arşiv tutulmaz. Hologram Excel dışa aktarımı çalışmaya devam eder.",
+        "en": "Checklist questions, answers, the open-questions queue, supplier checklist sync, attachments, part tracking and Collection checklist items were removed. The CP toolbar button is now called \"Rules\"; priority rules, priority tags and attention cards keep working. Checklist-type rules and priority rules whose conditions used a checklist answer (and rules depending on them) were deleted. Checklist data on this computer is permanently deleted after the update is confirmed; no archive is kept. Hologram Excel export keeps working."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "remove-test-report-layout-control",
+      "type": "improvement",
+      "module": {
+        "tr": "LCW AI",
+        "en": "LCW AI"
+      },
+      "title": {
+        "tr": "Test Raporu ve Layout Kontrol kaldırıldı",
+        "en": "Test Report and Layout Control removed"
+      },
+      "body": {
+        "tr": "Test raporu / yıkama talimatı okuma (Belge Operasyon Merkezi) ve Layout Kontrol (bakım etiketi, fiyat etiketi, iç barkod okuma) modülleri kaldırıldı. Bu modüllerin bu bilgisayardaki kayıtları güncelleme onaylandıktan sonra kalıcı olarak silinir.",
+        "en": "Test report / care instruction reading (Document Operations Center) and Layout Control (care label, price tag and inner barcode reading) were removed. Their records on this computer are permanently deleted after the update is confirmed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "source-info-reuse",
+      "type": "fix",
+      "module": {
+        "tr": "Performans",
+        "en": "Performance"
+      },
+      "title": {
+        "tr": "Büyük kaynakta periyodik takılmalar azaldı",
+        "en": "Fewer periodic freezes with a large source"
+      },
+      "body": {
+        "tr": "Kaynak verisi çok büyükken (yüzlerce MB) sunucu, yalnız birkaç özet bilgiyi doğrulamak için tüm kaynağı senkron sonrasında tekrar tekrar açıyor; bu sırada ekranlar birkaç saniye yanıt vermiyor ve \"Failed to fetch\" görülebiliyordu. Kaynak dosyası değişmediği sürece doğrulama sonucu artık yeniden kullanılır; dosya yenilenince yeniden doğrulanır.",
+        "en": "With a very large source (hundreds of MB), the server repeatedly reopened the whole source after syncs just to verify a few summary values; screens stopped responding for several seconds and \"Failed to fetch\" could appear. As long as the source file is unchanged, the verification result is now reused; it is verified again when the file is refreshed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "plm-image-refresh-all-revalidates",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · PLM Sync",
+        "en": "Collection · PLM Sync"
+      },
+      "title": {
+        "tr": "\"Tümü\" görsel senkronu PLM'deki güncel görseli getirir",
+        "en": "\"All\" image sync brings the current PLM image"
+      },
+      "body": {
+        "tr": "PLM revize görseli aynı adresle verebildiği için \"Tümü\" modu değişen görseli kaçırabiliyordu. Artık \"Eksikleri tamamla\" dışındaki her görsel senkronu görseli PLM'den indirip içerikle karşılaştırır; içerik aynıysa hiçbir şey yazılmaz. Elle seçtiğiniz görseller korunur. \"Tümü\" büyük koleksiyonlarda daha uzun sürer ve daha fazla veri indirir; hızlı tamamlama için \"Eksikleri tamamla\" kullanılabilir.",
+        "en": "Because PLM can serve a revised image at the same address, \"All\" mode could miss a changed image. Now every image sync other than \"Complete missing\" downloads the image from PLM and compares its content; nothing is written if the content is the same. Images you picked manually are kept. \"All\" takes longer and downloads more data on large collections; use \"Complete missing\" for a quick fill."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "plm-tech-pack-safe-replace",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon · Model Dosyaları",
+        "en": "Collection · Model Files"
+      },
+      "title": {
+        "tr": "Tech Pack değiştirilirken model föysüz kalmaz",
+        "en": "A model is never left without a Tech Pack during replacement"
+      },
+      "body": {
+        "tr": "Tech Pack yeniden indirildiğinde eski dosya, dosya listesi kaydedilmeden önce siliniyordu; kayıt o anda başarısız olursa model Tech Pack'siz kalabiliyordu. Artık eski Tech Pack yalnız yenisi listeye güvenle kaydedildikten sonra silinir; kayıt başarısız olursa eski Tech Pack yerinde kalır.",
+        "en": "When a Tech Pack was downloaded again, the old file was deleted before the file list was saved; if saving failed at that moment, the model could be left without a Tech Pack. Now the old Tech Pack is removed only after the new one is safely saved to the list; if saving fails, the old Tech Pack stays in place."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-percent-sort",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon · Fiyatlandırma",
+        "en": "Collection · Pricing"
+      },
+      "title": {
+        "tr": "% içeren fiyat sütunları %'ye göre sıralanır",
+        "en": "Price columns with a % can be sorted by that %"
+      },
+      "body": {
+        "tr": "Teklif & Onay, Landed Özeti, Best Price, Approved Mfr. Price ve % ayrıntı sütunlarında başlığa tıklayınca satırlar hücredeki %'ye göre artan/azalan sıralanır. Birleşik \"Previous Season / LFL / Sezon Etkisi\" başlığındaki üç ad ayrı ayrı tıklanır; her biri kendi %'sine göre sıralar. % değeri olmayan satırlar her iki yönde de sona kalır.",
+        "en": "In Quotes & Approval, Landed Summary, Best Price, Approved Mfr. Price and the % detail columns, clicking the header sorts rows ascending/descending by the % shown in the cell. Each of the three names in the combined \"Previous Season / LFL / Season Impact\" header can be clicked separately to sort by its own %. Rows without a % stay at the end in both directions."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-model-group-hierarchy",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · Renk opsiyonları",
+        "en": "Collection · Colour options"
+      },
+      "title": {
+        "tr": "Ana renk ve alt opsiyonlar model bazında net ayrışır",
+        "en": "Main colour and colour options are clearly grouped per model"
+      },
+      "body": {
+        "tr": "Ana renk satırı artık hafif bir bantla model başlığı gibi görünür ve bir sonraki modeli ayırır. Alt opsiyonlarda Model Adı önünde \"└\" işareti bulunur; modelden gelen ve yalnız ana renkten değiştirilebilen hücreler soluk yazılır, renk özelindeki düzenlenebilir alanlar (Renk, Renk Kodu, Adet, Durum) koyu görünür. Renk özeline çevrilmiş alanın köşesinde küçük bir işaret bulunur.",
+        "en": "The main colour row now looks like a model header with a light band that separates it from the next model. Colour options show a \"└\" mark before the model name; cells that come from the model and can only be changed on the main colour are shown dimmed, while editable colour-specific fields (Colour, Colour Code, Quantity, Status) stay dark. A field made colour-specific has a small corner mark."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "table-row-hover-no-resize",
+      "type": "fix",
+      "module": {
+        "tr": "Nakliye Kıyaslama · Tablolar",
+        "en": "Shipping Comparison · Tables"
+      },
+      "title": {
+        "tr": "Fare satırın üzerine gelince tablo artık daralmıyor",
+        "en": "Tables no longer shrink when the pointer is over a row"
+      },
+      "body": {
+        "tr": "Satır vurgusu tablo düzenine fazladan bir sütun gibi giriyordu; Nakliye Kıyaslama tablosu fareyle üzerine gelindiğinde daralıp çıkınca genişliyordu. Vurgu artık tablo genişliğini ve sütun genişliklerini değiştirmeden çiziliyor; satır seçimi tablolarının hepsinde aynı düzeltme geçerli.",
+        "en": "The row highlight was laid out as an extra column, so the Shipping Comparison table shrank while the pointer was over it and widened again when it left. The highlight is now drawn without changing the table or column widths; the same fix applies to every table with row selection."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "pricing-desk-select-copy-delete-models",
       "type": "feature",

@@ -1,19 +1,17 @@
 'use strict';
 /* POST /api/read-model/cp/computed — CP hesaplanmış sütunlar (#1078, WS5 alt PR 1).
  *
- * İstek gövdesi: { version:1, lang:'tr'|'en', since?:<önceki yanıtın token'ı>,
- *   answers?:{<cevap anahtarı>:cevap|null} (senkronu bekleyen kendi cevapları; cp-computed-service.js) }
+ * İstek gövdesi: { version:1, lang:'tr'|'en', since?:<önceki yanıtın token'ı> }
  * Yanıt (200): { ok:true, version:1, generation, cached, timing,
- *   columns:{ version:1, lang, token, delta, total, fields:[...]|null, rows:[[id, priority,
- *     calculationStatus, trackingTags, priorityTags, actionReasons, signals, basePriority,
- *     checklist:null|{cells,status,parts,elements,single,tasks}]], removed:[id] } }
+ *   columns:{ version:2, lang, token, delta, total, fields:[...]|null, rows:[[id, priority,
+ *     calculationStatus, trackingTags, priorityTags, actionReasons, signals, basePriority]], removed:[id] } }
  *   delta:false → kullanıcının bütün CP satırları; delta:true → yalnız `since` sonrası değişenler.
  * Hatalar: { ok:false, code, error(TR), errorEn, detail? }
  *   400 READ_MODEL_QUERY_INVALID / READ_MODEL_BODY_INVALID · 401 SESSION_REQUIRED
  *   403 AREA_FORBIDDEN · 409 COMPUTE_STALE_GENERATION (3 denemeden sonra) /
  *   SOURCE_FILTER_REQUIRED · 413 READ_MODEL_BODY_TOO_LARGE · 503 COMPUTE_QUEUE_BUSY
  * POST /api/read-model/cp/query · /api/read-model/cp/facets (alt PR 2) — pencereli okuma:
- *   gövde { version:1, lang?, answers?, query|facets:<cp-query.js> } · yanıt { ok, version, generation, timing, result }.
+ *   gövde { version:1, lang?, query|facets:<cp-query.js> } · yanıt { ok, version, generation, timing, result }.
  * Global 100 MB JSON ayrıştırıcısından ÖNCE kaydolur; kendi 1 MB sınırını uygular.
  */
 const express=require('express');
@@ -27,13 +25,12 @@ module.exports=function registerCpComputedRoutes(app,deps){
   let service=deps.cpComputedService||null;
   const getService=()=>service||(service=(()=>{
     const {createContextLoader}=require('./overview-model-service');
-    const {createCpComputedService,createTaskLoader}=require('./cp-computed-service');
+    const {createCpComputedService}=require('./cp-computed-service');
     return createCpComputedService({
       guard:{capture:(req,area)=>getComputeReadGuard().capture(req,area)},
       loadProjection:(req,module)=>ensureComputedProjection(req,module),
       runCompute:(task,payload,options)=>(deps.runReadModelCompute||require('./read-model-pool').getReadModelPool().run)(task,payload,options),
       loadContext:deps.loadContext||createContextLoader(deps.contextSources),
-      loadTasks:deps.testTasks?createTaskLoader(deps.testTasks):async()=>[],
       // Bekleyen satır yaması zinciri (cp-row-patch-log.js); yoksa her okuma projeksiyon kirasıyla.
       rowPatchLog:deps.rowPatchLog||null,
       onRowPatchMismatch:typeof deps.onRowPatchMismatch==='function'?deps.onRowPatchMismatch:()=>{},

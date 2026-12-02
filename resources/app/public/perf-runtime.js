@@ -138,8 +138,6 @@
     automations:['automation-assistant.js','automations.js','ai-automation-import.js'],
     // Genel LCW AI çalışma alanı: ortak istemci + güvenli Markdown + görünüm.
     lcwaiChat:['lcwai-assistant.js?rev=1','lcwai-markdown.js?rev=1','lfl-calculation-engine.js','lcwai-lfl-query.js','lcwai-data-query.js?rev=1','lcwai-chat.js?rev=1'],
-    layoutDocument:['lcwai-assistant.js?rev=1','layout-control-template.js?rev=3','layout-control-engine.js?rev=4','layout-document-reader.js?rev=2'],
-    layoutControl:['lcwai-assistant.js?rev=1','layout-control-template.js?rev=3','layout-control-engine.js?rev=4','layout-document-reader.js?rev=2','layout-ai-review.js?rev=1','layout-control.js?rev=6'],
     // LCW AI Çıktı Düzenleyici + çıktı şablonları: yalnız "Düzenle"/"Şablonlar" ile yüklenir.
     lcwaiOutputEditor:['lcwai-output-layout.js?rev=7','lcwai-output-editor.js?rev=9'],
     // Presentation Studio (Koleksiyon › Sunum Oluştur): saf motor/çizim/PPTX yazıcısı editörden ÖNCE.
@@ -173,17 +171,13 @@
     // Sync durumu › OneDrive aktarım uyarısı: yalnız uyarı varken yüklenir.
     syncTransport:['sync-transport-ui.js?rev=1'],
     masterReleases:['master-releases-ui.js'],
-    /* PLM numune talepleri (CoreNectum Requests) kontrol listesine kanıt verir;
-       iki dosya görünümden ÖNCE yüklenir. deferredUi'de de listelidir (sağ tık
+    /* PLM numune talepleri (CoreNectum Requests): iki dosya görünümden ÖNCE yüklenir. deferredUi'de de listelidir (sağ tık
        penceresi); loadScript aynı dosyayı tek kez yükler. */
-    cpAssistant:['backlog-delivery-engine.js','cp-readiness-engine.js','cp-checklist-engine.js','cp-rules-engine.js','plm-sample-requests-engine.js','plm-sample-requests.js','cp-decision-runtime.js','orders-priority-engine.js','orders-priority.js','cp-managed-rules.js?rev=20261101','cp-overview-assistant.js?rev=20261105-workspace'],
+    cpAssistant:['backlog-delivery-engine.js','cp-readiness-engine.js','cp-rules-engine.js','plm-sample-requests-engine.js','plm-sample-requests.js','cp-decision-runtime.js','orders-priority-engine.js','orders-priority.js','cp-managed-rules.js?rev=20261101','cp-overview-assistant.js?rev=20261105-workspace'],
     exceptionInbox:['backlog-delivery-engine.js','cp-readiness-engine.js','exception-inbox.js','exception-inbox-view.js'],
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['bom-control-engine.js?rev=1','bom-control.js?rev=1'],
-    /* Test Raporu Aktarımı: yalnız menüden açılınca ya da CP'ye dosya
-       bırakılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
-    testReportImport:['lcwai-assistant.js?rev=1','test-report-engine.js?rev=3','test-report-assessment.js?rev=1','test-report-focus-view.js?rev=1','test-report-import.js?rev=6'],
     // Overview'un ilk çizimine gerekmeyen yardımcılar UI_READY sonrasında
     // ortak lazy-loader ile yüklenir. Sekmeye geçiş bunları aynı promise ile
     // bekler; böylece işlevler kaybolmaz, yalnız açılış kritik yolundan çıkar.
@@ -250,7 +244,6 @@
     if(name==='automations'&&typeof global.initAutomationStudio==='function'&&typeof global.initAiAutomationImport==='function')return true;
     if(name==='lfl'&&typeof global.initLFL==='function')return true;
     if(name==='lcwaiChat'&&typeof global.initLcwAiChat==='function'&&global.BLMarkdown)return true;
-    if(name==='layoutControl'&&global.BLLayoutControl&&global.BLLayoutControlEngine)return true;
     if(name==='lcwaiOutputEditor'&&global.BLOutputEditor&&global.BLOutputLayout)return true;
     if(name==='presentationStudio'&&global.BLPresentationStudio&&global.BLPresentationEngine&&global.BLPresentationRender&&global.BLPresentationPptx&&global.BLOutputSource)return true;
     if(name==='manufacturers'&&typeof global.initManufacturersPage==='function'&&global.BLEmailGroups)return true;

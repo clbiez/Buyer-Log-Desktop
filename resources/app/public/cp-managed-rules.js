@@ -1,7 +1,7 @@
 /* Buyer Log v7.0.290 — MODERATÖR KURAL YAYINI (istemci kanalı)
  *
- * Moderatörün "tüm kullanıcılara uygula" dediği CP öncelik kuralları /
- * checklist soruları ve "tüm kullanıcılardan sil" dediği kimlikler sunucuda
+ * Moderatörün "tüm kullanıcılara uygula" dediği CP öncelik kuralları,
+ * öncelik kataloğu ve "tüm kullanıcılardan sil" dediği kimlikler sunucuda
  * tek kayıtta durur (/api/cp-managed-rules) ve Master kural yayınıyla her
  * cihaza dağılır. Bu dosya yalnız okuma/yazma kanalıdır; birleştirme kuralı
  * cp-rules-engine.js › effectiveRules içindedir, ekran cp-overview-assistant.js.
@@ -46,7 +46,6 @@
       body: JSON.stringify({
         rules: next.rules || [], deletedRuleIds: next.deletedRuleIds || [],
         ...(Array.isArray(next.priorityCatalog) ? { priorityCatalog: next.priorityCatalog } : {}),
-        ...(Array.isArray(next.checklistStatuses) ? { checklistStatuses: next.checklistStatuses } : {}),
       }),
     }); } catch (error) {
       if (controller?.signal.aborted) throw new Error(L('Kaydetme yanıtı gecikti. Yeniden deneyin.', 'Saving took too long to confirm. Try again.'));

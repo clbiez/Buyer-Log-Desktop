@@ -31,11 +31,10 @@ const UNDO_ROOT = path.join(SERVER_DATA_ROOT, 'preset-share-undo');
 const HORIZON_PREFIX = userPreferences.WORKSPACE_HORIZON_PREFIX;
 const TABLE_VIEW_PRESET_PREFIX = 'lcw.tableViewFocus.';
 const FORMULA_COLUMNS_PREFIX = 'bl.formulaColumns.';
-// v7.221 — kişisel CP kuralları: öncelik kuralları ve checklist soruları ayrı
-// anahtarlarda durur ki kullanıcı ikisini ayrı ayrı alabilsin.
+// Kişisel CP öncelik kuralları. (CP Checklist 2026-12'de kaldırıldı; checklist
+// soruları artık paylaşılmaz.)
 const PRIORITY_RULES_KEY_PREFIX = 'lcw.cp.rules.priority.';
-const CHECKLIST_RULES_KEY_PREFIX = 'lcw.cp.rules.checklist.';
-const RULE_STORE_PREFIX = 'lcw.cp.rules.';
+const RULE_STORE_PREFIX = PRIORITY_RULES_KEY_PREFIX;
 const COLUMN_PREFIXES = userPreferences.WORKSPACE_CATEGORY_PREFIXES.columns;
 
 // Değeri { sayfa: ayar } biçiminde tutulan anahtarlar. MERGE bu anahtarlarda
@@ -61,9 +60,6 @@ const SHARE_ITEMS = Object.freeze([
   { id: 'cpPriorityRules', prefixes: [PRIORITY_RULES_KEY_PREFIX], defaultSelected: false,
     labelTr: 'Öncelik kuralları', labelEn: 'Priority rules',
     hintTr: 'Kullanıcının CP öncelik kuralları (Rules). Aynı kimlikli kurallarınız güncellenir, diğerleri korunur.', hintEn: 'The user’s CP priority rules (Rules). Your rules with the same ID are updated, the others are kept.' },
-  { id: 'cpChecklistQuestions', prefixes: [CHECKLIST_RULES_KEY_PREFIX], defaultSelected: false,
-    labelTr: 'Checklist soruları', labelEn: 'Checklist questions',
-    hintTr: 'Kullanıcının checklist soruları ve kimlere sorulduğu (Checklist Settings). Kendi sorularınız korunur.', hintEn: 'The user’s checklist questions and who they are asked for (Checklist Settings). Your own questions are kept.' },
   { id: 'views', prefixes: ['lcw_view_favorite_'], profileStore: 'views', defaultSelected: true,
     labelTr: 'Kayıtlı görünümler', labelEn: 'Saved views',
     hintTr: 'Adlandırılmış görünüm profilleri ve sayfa favorisi.', hintEn: 'Named view profiles and the page favourite.' },
@@ -137,7 +133,6 @@ function mergeValue(key, targetValue, sourceValue) {
     const ids = new Set(source.rules.map(rule => rule && rule.id).filter(Boolean));
     const rules = [...source.rules, ...target.rules.filter(rule => rule && rule.id && !ids.has(rule.id))];
     const deletedRuleIds = (Array.isArray(target.deletedRuleIds) ? target.deletedRuleIds : []).filter(id => !ids.has(id));
-    const adopted = Boolean(target.sharedChecklistAdopted || source.sharedChecklistAdopted);
     const mergeById = (srcList, tgtList) => {
       if (!Array.isArray(srcList) && !Array.isArray(tgtList)) return undefined;
       const src = (Array.isArray(srcList) ? srcList : []).filter(item => item && item.id);
@@ -146,16 +141,17 @@ function mergeValue(key, targetValue, sourceValue) {
       return [...src, ...tgt.filter(item => !srcIds.has(item.id))];
     };
     const priorityCatalog = mergeById(source.priorityCatalog, target.priorityCatalog);
-    const customStatuses = mergeById(source.customStatuses, target.customStatuses);
-    return JSON.stringify({
+    const merged = {
       ...target,
       ...source,
       rules,
       deletedRuleIds,
       ...(priorityCatalog ? { priorityCatalog } : {}),
-      ...(customStatuses ? { customStatuses } : {}),
-      ...(adopted ? { sharedChecklistAdopted: true } : {}),
-    });
+    };
+    // Kaldırılan CP Checklist alanları eski kayıtlardan taşınmaz.
+    delete merged.customStatuses;
+    delete merged.sharedChecklistAdopted;
+    return JSON.stringify(merged);
   }
   if (String(key).indexOf(HORIZON_PREFIX) === 0 && isPlainObject(target) && isPlainObject(source)
     && isPlainObject(target.byConnection) && isPlainObject(source.byConnection)) {

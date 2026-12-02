@@ -293,7 +293,7 @@ test('Operations module CSS owns layout only; loading avoids decorative canvas',
 });
 
 test('Remaining module CSS owns layout only; nested output forms use the shared dialog stack',()=>{
- const modules=['command-palette.css','dual-week-datepicker.css','excel-import.css','excel-templates.css','layout-control.css','overview-global-flow.css','overview-home.css','table-search-help.css'];
+ const modules=['command-palette.css','dual-week-datepicker.css','excel-import.css','excel-templates.css','overview-global-flow.css','overview-home.css','table-search-help.css'];
  const failures=[];
  for(const file of modules)for(const d of declarations(read(file))){
   if(/^(?:color|accent-color|background(?:-.*)?|border(?!-collapse|-spacing)(?:-.*)?|box-shadow|text-shadow|font(?:-.*)?|letter-spacing|line-height|text-transform|fill|stroke(?:-.*)?|outline(?:-.*)?|animation(?:-.*)?|transition(?:-.*)?|filter|backdrop-filter|(?:-webkit-)?mask(?:-.*)?|z-index)$/.test(d.prop))failures.push({file,...d});
@@ -301,7 +301,7 @@ test('Remaining module CSS owns layout only; nested output forms use the shared 
  }
  assert.deepEqual(failures,[]);
  assert.match(read('index.html'),/<body[^>]*data-ui-migrated="manifest"/);
- for(const file of ['excel-templates.js','layout-control.js','overview-home.js'])assert.match(read(file),/BLLayerSystem\?\.openDialog/);
+ for(const file of ['excel-templates.js','overview-home.js'])assert.match(read(file),/BLLayerSystem\?\.openDialog/);
  const editor=read('lcwai-output-editor.js');
  assert.match(editor,/host\.setAttribute\('role','dialog'\)/);
  assert.match(editor,/BLLayerSystem\?\.openDialog\(host,\{onClose:closeDialog\}\)/);

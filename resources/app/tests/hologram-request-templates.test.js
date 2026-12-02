@@ -46,17 +46,12 @@ test('revisions move/add/remove columns, clear stale examples and preserve other
   const s=read.getWorksheet('Revised');assert.equal(s.getCell('A2').value,'=SUM(A1)');assert.equal(s.getCell('B2').value,'001');assert.equal(s.getCell('A3').text,'');assert.equal(s.getCell('A2').font.bold,true);assert.equal(read.getWorksheet('Instructions').getCell('A1').text,'KEEP');assert.notEqual(s.getCell('C2').numFmt,'General');
   assert.throws(()=>templates.validate({...config,dataRow:1}),/INVALID_TEMPLATE/);assert.throws(()=>templates.validate({...config,columns:[{column:1,field:''}]}),/EMPTY_MAPPING/);
 });
-test('successful creation downloads before changing checklist; failed serialization never changes answers',async()=>{
+test('successful creation downloads the workbook; failed serialization downloads nothing',async()=>{
   const source=fs.readFileSync(path.join(__dirname,'../public/app-main.js'),'utf8');const code=extractFunction(source,'createHologramRequestExcel');
-  const events=[],root={BLHologramRequest:H,BLPerf:{ensureFeature:async()=>{}},BLChecklistSupplierSync:{loadShared:async()=>{},syncAnswerChanges:async()=>events.push('sync')},BLCpAssistant:{validateHologramOrders:()=>{},markHologramOrdered:()=>events.push('ordered')},BLExcelTemplates:{records:()=>[],build:async()=>new Uint8Array(),error:()=>new Error('invalid')}};
+  const events=[],root={BLHologramRequest:H,BLPerf:{ensureFeature:async()=>{}},BLExcelTemplates:{records:()=>[],build:async()=>new Uint8Array(),error:()=>new Error('invalid')}};
   const ctx=vm.createContext({window:root,appLang:'en',showToast:()=>{},kolDownloadBuffer:()=>events.push('download')});vm.runInContext(code,ctx);
-  await ctx.createHologramRequestExcel([row]);assert.deepEqual(events,['download','ordered','sync']);events.length=0;
+  await ctx.createHologramRequestExcel([row]);assert.deepEqual(events,['download']);events.length=0;
   root.BLExcelTemplates.build=async()=>{throw new Error('write failed');};await assert.rejects(()=>ctx.createHologramRequestExcel([row]),/write failed/);assert.deepEqual(events,[]);
-});
-test('Ordered status stays distinct from Approved and is recognized by browser and server',()=>{
-  const c=require('../public/cp-checklist-engine.js'),sync=require('../public/checklist-supplier-sync.js'),server=require('../server/lib/checklist-supplier-store.js');
-  assert.ok(c.statusIds().includes('custom:ordered'));assert.equal(c.statusLabel('custom:ordered','en'),'Ordered');assert.equal(c.statusLabel('custom:ordered','tr'),'Sipariş Geçildi');
-  for(const status of ['Ordered','Sipariş Geçildi','custom:ordered']){assert.equal(c.normalizeStatus(status),'custom:ordered');assert.equal(sync.normalizeState(status),'custom:ordered');assert.equal(server.normalizeState(status),'custom:ordered');}
 });
 test('saved hologram calculation is applied to exports, including legacy templates',async()=>{
   const source=fs.readFileSync(path.join(__dirname,'../public/excel-templates.js'),'utf8');
