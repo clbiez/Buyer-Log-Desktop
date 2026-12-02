@@ -165,19 +165,81 @@ test('açılış sırası: konum → geri yükleme kurtarması → DB yükleme; 
 });
 
 /* 8.0.33 saha (BuyerLogLocal.db 2030 MiB, yalnız 26.907 kayıt / 1.085 journal): ortak belgeler
-   (overrides.json…) belge başına tek kayıt olarak aynalandığından tek bir CP düzenlemesi değişen
-   haritanın TAMAMINI journal'a yazar (27k siparişte ~1,5 MB/olay, ölçüldü). Varsayılan tanılama
-   kuyruğu 1000 yerleşmiş olayı tam payload'la tutuyor ve budama 3000 girişe kadar başlamıyordu.
-   Varsayılanlar küçük tutulur; yerleşmemiş (yüklenmemiş/onaylanmamış) hiçbir olay atılmaz. */
-test('varsayılan saklama küçük bir tanılama kuyruğu tutar ve 125 girişte budar; açık olaylar korunur', async t => {
-  const { db, openIds } = await settledFixture(t, { total: 130, journalRetention: {} });
+   belge başına tek kayıt olarak aynalandığından tek bir düzenleme belgenin değişen alanının TAMAMINI
+   journal'a yazar. 8.0.35 saha (8.0.34 logu): 25'lik kuyruk ve 125'lik eşikle DB 485 → 1133 MiB'a çıktı
+   (journal 25 → 69, ~15 MiB/olay; Koleksiyon çalışma alanı). Kuyruk artık sayı (25) VE boyutla (8 MiB)
+   sınırlı, budama her anlık görüntüde; en yeni yerleşmiş olay kalır. Yerleşmemiş hiçbir olay atılmaz. */
+test('varsayılan saklama küçük olaylarda 25 tutar ve eşik beklemeden budar; açık olaylar korunur', async t => {
+  const { db, openIds } = await settledFixture(t, { total: 30, journalRetention: {} });
   const result = await db.pruneJournal();
-  assert.equal(result.pruned, 105, 'default keeps the newest 25 settled events');
+  assert.equal(result.pruned, 5, 'default keeps the newest 25 small settled events');
   const state = await db.read();
   assert.equal(state.journal.length, 25 + openIds.length);
   assert.deepEqual(state.journal.slice(-openIds.length).map(item => item.eventId), openIds);
-  const small = await settledFixture(t, { total: 110, journalRetention: {} });
-  assert.deepEqual(await small.db.pruneJournal(), { pruned: 0, skipped: true }, 'below 125 entries no snapshot is written');
+  assert.deepEqual(await db.pruneJournal(), { pruned: 0, skipped: true }, 'nothing more to drop → no snapshot write');
+});
+
+test('büyük olaylarda kuyruk 8 MiB ile sınırlıdır; en yeni yerleşmiş olay bütçeyi aşsa da kalır', () => {
+  const { pruneSettledJournal } = require('../server/lib/local-db');
+  const item = (seq, mib) => ({ eventId: 'e' + seq, id: 'collection-workspaces:o', localSequence: seq, uploaded: true, acknowledged: true, patch: { rows: 'x'.repeat(mib * 1024 * 1024) } });
+  const state = { journal: [1, 2, 3, 4, 5, 6].map(seq => item(seq, 3)), events: {} };
+  assert.equal(pruneSettledJournal(state, {}).pruned, 4, '3 MiB × 2 fits 8 MiB, a third does not');
+  assert.deepEqual(state.journal.map(entry => entry.localSequence), [5, 6]);
+  const huge = { journal: [item(1, 20), item(2, 20)], events: {} };
+  assert.equal(pruneSettledJournal(huge, {}).pruned, 1);
+  assert.deepEqual(huge.journal.map(entry => entry.localSequence), [2], 'newest settled event always stays');
+});
+
+/* Yalnız yerel olay yazıldığı anda yerleşmiştir ama karşı cihaza ancak sonraki paylaşılan paketin kapsama
+   aralığıyla duyurulur. Journal'dan düşerse kapsama yanlış sıradan başlar ve alıcının checkpoint'i takılır
+   (kuyruk 0'a indirildiğinde sync-scope-moderator-authority testinde yakalandı). Koleksiyon çalışma alanları
+   bu türdendir (bağımsız inceleme): düşmez, payload'ı atılır. */
+test('duyurulmamış yerel olaylar journal\'da kalır ama payload\'ı atılır; sonraki paylaşılan yüklemeden sonra düşer', async t => {
+  const { pruneSettledJournal } = require('../server/lib/local-db');
+  const settled = (seq, localOnly = false) => ({ eventId: 'e' + seq, id: 'store:x', localSequence: seq, uploaded: true, acknowledged: true, patch: { v: seq }, ...(localOnly ? { localOnly: true } : {}) });
+  const state = { journal: [settled(1), settled(2, true), settled(3, true)], events: {} };
+  assert.deepEqual([pruneSettledJournal(state, { keepTail: 0 })].map(r => [r.pruned, r.stripped]), [[1, 2]]);
+  assert.deepEqual(state.journal.map(entry => [entry.localSequence, entry.patch, entry.payloadPruned]), [[2, undefined, true], [3, undefined, true]], 'local-only events above the last shared upload stay without payload');
+  assert.equal(state.syncLedger.transportThrough, 1);
+  assert.equal(state.syncLedger.compactedThrough, 1, 'published sequence does not move over un-announced local events');
+  assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 0, 'already stripped entries cause no further write');
+  state.journal.push(settled(4));
+  assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 3);
+  assert.equal(state.syncLedger.transportThrough, 4);
+  state.journal.push(settled(5, true));
+  assert.deepEqual((({ pruned, stripped }) => [pruned, stripped])(pruneSettledJournal(state, { keepTail: 0 })), [0, 1], 'seq 5 is not announced yet');
+  // Sınır yeniden açılışta korunur (ledger normalizasyonu alanı düşürmez).
+  const { db } = await tempDb(t);
+  await db.queuePatch({ id: 'cp-order:1', patch: { v: 1 } });
+  const raw = await db.read();
+  raw.syncLedger.transportThrough = 7;
+  const file = db.getFile(); fs.writeFileSync(file, JSON.stringify(raw)); try { fs.rmSync(file + '.wal'); } catch (_) {}
+  assert.equal((await createLocalDb(file).read()).syncLedger.transportThrough, 7);
+});
+
+// Saha şekli (8.0.34 logu): compactedThrough=100, journal'da 69 yerleşmiş yerel Koleksiyon olayı (~15 MiB).
+test('saha şekli: büyük yerel Koleksiyon olaylarının payload\'ı atılır, en yenisi tam kalır, sıra defteri değişmez', () => {
+  const { pruneSettledJournal } = require('../server/lib/local-db');
+  const big = 'x'.repeat(2 * 1024 * 1024);
+  const journal = Array.from({ length: 69 }, (_, i) => ({ eventId: 'c' + (101 + i), id: 'store:collection-workspaces/owner.json', localSequence: 101 + i, uploaded: true, acknowledged: true, localOnly: true, patch: { rows: big } }));
+  const state = { journal, events: {}, syncLedger: { compactedThrough: 100, eventIds: {}, acknowledgedEventIds: {} } };
+  const result = pruneSettledJournal(state, {});
+  assert.equal(result.pruned, 0, 'nothing above the published boundary leaves the journal');
+  assert.equal(result.stripped, 66, '2 MiB entries (+ envelope): newest 3 fit the 8 MiB tail');
+  assert.equal(state.journal.length, 69);
+  assert.ok(JSON.stringify(state.journal).length < 9 * 1024 * 1024, 'journal shrinks from ~138 MiB to the tail');
+  assert.equal(state.syncLedger.compactedThrough, 100);
+  assert.deepEqual(result.collections, { 'store:collection-workspaces': 66 });
+});
+
+test('düşen yerleşmiş olaylar koleksiyon adına göre sayılır; kayıt kimliği taşınmaz', () => {
+  const { pruneSettledJournal } = require('../server/lib/local-db');
+  const item = (seq, id) => ({ eventId: 'e' + seq, id, localSequence: seq, uploaded: true, acknowledged: true });
+  const state = { journal: [item(1, 'store:collection-workspaces/owner-1.json'), item(2, 'store:collection-workspaces/owner-2.json'), item(3, 'cp-order:7300001')], events: {} };
+  const result = pruneSettledJournal(state, { keepTail: 0 });
+  assert.equal(result.pruned, 3);
+  assert.deepEqual(result.collections, { 'store:collection-workspaces': 2, 'cp-order': 1 });
+  assert.equal(state.journal.length, 0);
 });
 
 test('yerel DB tanı satırı journal\'ın yerleşmiş ve açık sayısını ayırır', () => {
@@ -198,6 +260,8 @@ test('okuma anında yerleşmiş journal bellekte budanır, dosya bakıma kadar d
   const db = createLocalDb(file, { walMaxBytes: 64 * 1024 * 1024 });
   const state = await db.read();
   assert.equal(state.journal.length, 25 + openIds.length, 'settled prefix is dropped in memory at load');
+  assert.equal(state.__retentionPending, 275);
+  assert.deepEqual(state.__retentionCollections, { 'cp-order': 275 });
   assert.deepEqual(state.journal.slice(-openIds.length).map(item => item.eventId), openIds, 'open events stay');
   assert.equal(stamp(file), before, 'reading must not write the snapshot (update trial safety)');
   const hash = await db.businessHash();

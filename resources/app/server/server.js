@@ -262,7 +262,9 @@ const localDbReadyPromise = (async () => {
     // Saha tanısı (8.0.30): yerel DB boyutu ve bölüm sayıları; yalnız sayılar loglanır.
     void Promise.all([localDb.read(),fs.promises.stat(activeLocalDbPath).then(stat=>stat.size,()=>0)]).then(([state,bytes])=>{
       const counts=require('./lib/local-db').localDbSectionCounts(state);
-      console.log(`[LOCAL_DB] sections fileMiB=${Math.round(bytes/1048576)} ${Object.entries(counts).map(([key,value])=>`${key}=${value}`).join(' ')}`);
+      // 8.0.35: okuma anında düşen yerleşmiş olayların koleksiyon dağılımı (yalnız ad ve sayı).
+      const pruned=Number(state.__retentionPending)||0,byCollection=Object.entries(state.__retentionCollections||{}).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,count])=>`${name}:${count}`).join(',');
+      console.log(`[LOCAL_DB] sections fileMiB=${Math.round(bytes/1048576)} ${Object.entries(counts).map(([key,value])=>`${key}=${value}`).join(' ')} prunedOnLoad=${pruned}${byCollection?` prunedCollections=${byCollection}`:''}`);
     }).catch(error=>logRuntimeFailure('localDbSections',error));
     // Bakım işleri açılış kritik yolunun DIŞINDA kalır: yalnız bir kez çalışan
     // asset boşaltımı ve yetim temp süpürmesi UI'ı bekletmez, hata verirse de

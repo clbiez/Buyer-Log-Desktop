@@ -187,6 +187,8 @@ function normalizeState(raw, deviceId) {
     acknowledgedEventIds: ledger.acknowledgedEventIds && typeof ledger.acknowledgedEventIds === 'object' ? ledger.acknowledgedEventIds : {},
     compactedEvents: Math.max(0, Number(ledger.compactedEvents) || 0),
     compactedThrough: Math.max(0, Number(ledger.compactedThrough) || 0),
+    // 8.0.35: budanmış en yüksek paylaşılan (yüklenmiş, localOnly olmayan) sıra; yerel olay budama sınırı.
+    transportThrough: Math.max(0, Number(ledger.transportThrough) || 0),
     acknowledgedThrough: Math.max(0, Number(ledger.acknowledgedThrough) || 0),
     ranges: Array.isArray(ledger.ranges) ? ledger.ranges.slice(-200) : [],
     receivedBeyondByDevice: ledger.receivedBeyondByDevice && typeof ledger.receivedBeyondByDevice === 'object' ? ledger.receivedBeyondByDevice : {},
@@ -559,33 +561,75 @@ function walRotationLimits(snapshotBytes, explicitMaxBytes = null) {
    olaylık tam payload'lı tanılama kuyruğu ve 3000 girişe kadar budamayan eşik bu yüzden GB'larca
    yer tutuyor ve açılışta ana heap'i doldurup sunucuyu düşürüyordu. Kuyruk küçültüldü; yerleşmemiş
    olaylar ve sıra/kimlik defteri kuralları değişmedi. */
-const JOURNAL_RETAIN_TAIL = 25;
-const JOURNAL_PRUNE_MIN_BATCH = 100;
+/* 8.0.35 saha (8.0.34 logu): budamadan sonra DB 485 MiB'tan birkaç saatte 1133 MiB'a çıktı; journal
+   yalnız 25 → 69 giriş büyüdü (~15 MiB/olay). Koleksiyon çalışma alanı gibi belgeler tek kayıt olarak
+   aynalandığından her kayıt tüm satır dizisini yazar; 25 girişlik kuyruk ve 125'lik eşik bu boyutta GB'lara
+   ulaşıp sunucuyu yine bellekten düşürüyordu. Kuyruk artık hem sayıyla (25) hem boyutla (8 MiB) sınırlı;
+   en yeni yerleşmiş olay her zaman kalır (kopyalanmış kurulum kurtarması ve sıra bilgisi onu kullanır).
+   Budama her anlık görüntü yazımında olur (ek I/O yok).
 
-function settledJournalPlan(state, { keepTail = JOURNAL_RETAIN_TAIL, minBatch = JOURNAL_PRUNE_MIN_BATCH } = {}) {
+   Yalnız yerel olaylar (localOnly) yazıldıkları anda "yerleşmiş" sayılır ama karşı cihaza ancak SONRAKİ
+   paylaşılan paketin kapsama aralığıyla (coverFromSeq) duyurulur; bu aralık "yayımlanmış en yüksek sıra"
+   bilgisinden hesaplanır ve `compactedThrough` onu kapsar. Henüz duyurulmamış yerel olay journal'dan
+   DÜŞERSE kapsama yanlış yerden başlar ve alıcının kesintisiz checkpoint'i bu cihazda takılır. Koleksiyon
+   çalışma alanları tam olarak böyle yerel olaylardır (sahibe özel çoğaltma yolu; genel senkrona girmez).
+   Bu yüzden sınırın (paylaşılan son yüklenen sıra / compactedThrough) üstündeki yerel olay düşmez, yalnız
+   payload'ı atılır (kimlik, sıra ve durum kalır). Yerel olayın payload'ı hiçbir yere gönderilmez ve
+   kimlik yenilemede yeniden yayımlanmaz; kaydın kendisi `records` içinde durur. */
+const JOURNAL_RETAIN_TAIL = 25;
+const JOURNAL_RETAIN_BYTES = 8 * 1024 * 1024;
+const JOURNAL_PRUNE_MIN_BATCH = 1;
+const JOURNAL_PAYLOAD_KEYS = Object.freeze(['patch', 'listClocks', 'subfields']);
+// Tanı: yalnız koleksiyon/belge türü adı (ör. store:collection-workspaces); kullanıcıya özgü kimlik/dosya adı loglanmaz.
+function journalCollectionName(item) {
+  const id = String(item && item.id || ''), head = id.split('/')[0], colon = head.indexOf(':');
+  // store:<uygulama belgesi> (overrides.json…) sabit addır; diğer koleksiyonlarda yalnız koleksiyon adı (sipariş kodu yok).
+  return (id.includes('/') || head.startsWith('store:') ? head : colon > 0 ? head.slice(0, colon) : head).slice(0, 48) || '-';
+}
+function journalItemBytes(item) { try { return JSON.stringify(item).length; } catch (_) { return Infinity; } }
+
+function settledJournalPlan(state, { keepTail = JOURNAL_RETAIN_TAIL, keepBytes = JOURNAL_RETAIN_BYTES, minBatch = JOURNAL_PRUNE_MIN_BATCH } = {}) {
   const journal = Array.isArray(state && state.journal) ? state.journal : [];
   const tail = Math.max(0, Number(keepTail) || 0), batch = Math.max(1, Number(minBatch) || 1);
-  if (journal.length < tail + batch) return null;
-  let firstOpen = Infinity;
+  const byteBudget = Number(keepBytes) >= 0 ? Number(keepBytes) : JOURNAL_RETAIN_BYTES;
+  const ledger = state && state.syncLedger || {};
+  let firstOpen = Infinity, boundary = Math.max(0, Number(ledger.transportThrough) || 0, Number(ledger.compactedThrough) || 0);
   for (const item of journal) {
-    if (!item || (item.uploaded && item.acknowledged)) continue;
+    if (!item) continue;
     const seq = Number(item.localSequence) || 0;
+    if (item.uploaded && !item.localOnly && seq > boundary) boundary = seq;
+    if (item.uploaded && item.acknowledged) continue;
     if (seq < firstOpen) firstOpen = seq;
   }
-  const candidates = [];
+  const settled = [];
   for (let index = 0; index < journal.length; index += 1) {
     const item = journal[index];
     const seq = item ? Number(item.localSequence) || 0 : 0;
-    if (!item || !item.uploaded || !item.acknowledged || !eventId(item.eventId) || seq < 1 || seq >= firstOpen) continue;
-    candidates.push({ index, seq });
+    if (!item || !item.uploaded || !item.acknowledged || !eventId(item.eventId) || seq < 1) continue;
+    // İlk açık olayın üstündeki paylaşılan olaylar hiç küçülmez; kuyruk küçülebilecekler arasından seçilir.
+    if (seq >= firstOpen && !item.localOnly) continue;
+    settled.push({ index, seq });
   }
-  if (candidates.length - tail < batch) return null;
-  candidates.sort((a, b) => a.seq - b.seq || a.index - b.index);
-  return { prune: candidates.slice(0, candidates.length - tail) };
+  settled.sort((a, b) => a.seq - b.seq || a.index - b.index);
+  // En yeniden geriye: en çok `tail` giriş ve `byteBudget` bayt; en yeni giriş bütçeden bağımsız kalır.
+  let keep = 0, bytes = 0;
+  for (let i = settled.length - 1; i >= 0 && keep < tail; i -= 1) {
+    const size = journalItemBytes(journal[settled[i].index]);
+    if (keep >= 1 && bytes + size > byteBudget) break;
+    bytes += size; keep += 1;
+  }
+  const prune = [], strip = [];
+  for (const entry of settled.slice(0, settled.length - keep)) {
+    const item = journal[entry.index];
+    if (entry.seq < firstOpen && (!item.localOnly || entry.seq <= boundary)) prune.push(entry);
+    else if (item.localOnly && !item.payloadPruned) strip.push(entry);
+  }
+  if (prune.length < batch && !strip.length) return null;
+  return { prune, strip, boundary };
 }
 function pruneSettledJournal(state, options = {}) {
   const plan = settledJournalPlan(state, options);
-  if (!plan) return { pruned: 0 };
+  if (!plan) return { pruned: 0, stripped: 0 };
   const at = options.at || now();
   const ledger = state.syncLedger = state.syncLedger && typeof state.syncLedger === 'object' ? state.syncLedger : { version: 1 };
   ledger.eventIds = ledger.eventIds && typeof ledger.eventIds === 'object' ? ledger.eventIds : {};
@@ -593,20 +637,37 @@ function pruneSettledJournal(state, options = {}) {
   const through = Math.max(0, Number(ledger.acknowledgedThrough) || 0);
   const drop = new Set();
   let firstSeq = 0, lastSeq = 0;
+  const collections = {};
   for (const { index, seq } of plan.prune) {
     const item = state.journal[index], id = eventId(item.eventId);
     drop.add(index);
+    // Tanı: yalnız koleksiyon adı sayılır (kayıt kimliği/iş verisi loglanmaz).
+    const collection = journalCollectionName(item);
+    collections[collection] = (collections[collection] || 0) + 1;
     ledger.eventIds[id] = seq;
     if (seq > through && !ledger.acknowledgedEventIds[id]) ledger.acknowledgedEventIds[id] = item.acknowledgedAt || at;
     if (state.events && state.events[id]) delete state.events[id];
     if (!firstSeq || seq < firstSeq) firstSeq = seq;
     if (seq > lastSeq) lastSeq = seq;
   }
+  // Budanan paylaşılan olaylar da "yüklenmiş paylaşılan" sırayı taşır (yerel olay budama sınırı).
+  for (const { index } of plan.prune) { const item = state.journal[index]; if (item && !item.localOnly) ledger.transportThrough = Math.max(Number(ledger.transportThrough) || 0, Number(item.localSequence) || 0); }
+  // Duyurulmamış yerel olaylar journal'da kalır; yalnız payload'ları atılır.
+  for (const { index } of plan.strip) {
+    const item = state.journal[index];
+    for (const key of JOURNAL_PAYLOAD_KEYS) delete item[key];
+    item.payloadPruned = true;
+    item.sha256 = sha256(Buffer.from(JSON.stringify({ ...item, sha256: undefined }), 'utf8'));
+    const collection = journalCollectionName(item);
+    collections[collection] = (collections[collection] || 0) + 1;
+  }
   state.journal = state.journal.filter((_, index) => !drop.has(index));
-  ledger.compactedEvents = (Number(ledger.compactedEvents) || 0) + drop.size;
-  ledger.compactedThrough = Math.max(Number(ledger.compactedThrough) || 0, lastSeq);
-  ledger.ranges = (Array.isArray(ledger.ranges) ? ledger.ranges : []).concat({ firstSequence: firstSeq, lastSequence: lastSeq, count: drop.size, compactedAt: at, automatic: true }).slice(-200);
-  return { pruned: drop.size, firstSequence: firstSeq, lastSequence: lastSeq };
+  if (drop.size) {
+    ledger.compactedEvents = (Number(ledger.compactedEvents) || 0) + drop.size;
+    ledger.compactedThrough = Math.max(Number(ledger.compactedThrough) || 0, lastSeq);
+    ledger.ranges = (Array.isArray(ledger.ranges) ? ledger.ranges : []).concat({ firstSequence: firstSeq, lastSequence: lastSeq, count: drop.size, compactedAt: at, automatic: true }).slice(-200);
+  }
+  return { pruned: drop.size, stripped: plan.strip.length, firstSequence: firstSeq, lastSequence: lastSeq, collections };
 }
 
 function walLine(operation, payload) {
@@ -847,8 +908,9 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
   function retainOnLoad(state) {
     if (journalRetention === false || !state) return state;
     const result = pruneSettledJournal(state, journalRetention || {});
-    if (result.pruned) {
-      Object.defineProperty(state, '__retentionPending', { value: result.pruned, enumerable: false, configurable: true, writable: true });
+    if (result.pruned || result.stripped) {
+      Object.defineProperty(state, '__retentionPending', { value: result.pruned + result.stripped, enumerable: false, configurable: true, writable: true });
+      Object.defineProperty(state, '__retentionCollections', { value: result.collections, enumerable: false, configurable: true, writable: true });
       if (typeof trace === 'function') { try { trace('LOCAL_DB_JOURNAL_RETAINED_ON_LOAD', result); } catch (_) {} }
     }
     return state;
@@ -869,12 +931,13 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     const retention = journalRetention === false ? { pruned: 0 } : pruneSettledJournal(state, journalRetention || {});
     await writeState(target, state, { encodeSnapshot, assertCurrent });
     assertCurrent();
-    if (retention.pruned && typeof trace === 'function') { try { trace('LOCAL_DB_JOURNAL_RETAINED', retention); } catch (_) {} }
+    if ((retention.pruned || retention.stripped) && typeof trace === 'function') { try { trace('LOCAL_DB_JOURNAL_RETAINED', retention); } catch (_) {} }
     try { await replaceFileWithRetry(`${target}.wal`, `${target}.wal.bak`); }
     catch (error) { if (error && error.code !== 'ENOENT') throw error; }
     walMetadata = null;
     // Okuma anında bellekte budanan hal artık diskte.
     if (state.__retentionPending) delete state.__retentionPending;
+    if (state.__retentionCollections) delete state.__retentionCollections;
   }
 
   async function inspectWalForWrite(preserveTorn = false) {
@@ -1758,6 +1821,7 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
       }
       ledger.acknowledgedThrough = 0;
       ledger.compactedThrough = 0;
+      ledger.transportThrough = 0;
       state.localSequence = sequence;
       state.deviceId = next;
       state.deviceBinding = { fingerprint: String(fingerprint || (state.deviceBinding && state.deviceBinding.fingerprint) || ''), deviceId: next, boundAt: at };
@@ -1878,4 +1942,4 @@ async function migrateLegacyFiles(db, roots = []) {
   return [];
 }
 
-module.exports = { SCHEMA_VERSION, DEFAULT_DB_NAME, createLocalDb, localDbSectionCounts, walRotationLimits, bumpRemoteApplyRevision, summarizeConflict, migrateLegacyFiles, offloadLegacyAssets, sweepWriteDebris };
+module.exports = { SCHEMA_VERSION, DEFAULT_DB_NAME, createLocalDb, localDbSectionCounts, pruneSettledJournal, walRotationLimits, bumpRemoteApplyRevision, summarizeConflict, migrateLegacyFiles, offloadLegacyAssets, sweepWriteDebris };
