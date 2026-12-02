@@ -3,10 +3,10 @@
  *
  * Pilot (2026-11-27'den beri varsayılan; bayrak yok) eski kayıt yollarının (PATCH /api/overrides/:kod, /batch, /batch-suppfob)
  * yamalarını mevcut satır yaması günlüğüne yazar; okuma modeli bu yamaları işçideki son veri kümesine uygular ve
- * kararları mevcut içerik tabanlı artımlı planla (kaynak özeti değişen satırlar + sipariş/opsiyon grubu) yeniden hesaplar.
+ * kararları mevcut içerik tabanlı artımlı planla (kaynak özeti değişen satırlar + sipariş grubu) yeniden hesaplar.
  * Bu test, her senaryoda pilot sonucunu AYNI veride, AYRI (sıfır durumlu) barındırıcıda yapılan TAM hesapla karşılaştırır.
  * Tek bir satır farkı testi düşürür. Senaryolar: karar girdisi olmayan düzenleme, karar girdisini doğrudan değiştiren
- * düzenleme, dolaylı bağımlılık (aynı siparişin başka satırı), çoklu hücre, ardışık + aynı okumaya düşen eşzamanlı kayıtlar,
+ * düzenleme, sipariş grubu, çoklu hücre, ardışık + aynı okumaya düşen eşzamanlı kayıtlar,
  * gün dönümü ve yapılandırma (transit kuralı) değişikliği. Başka kullanıcının yazımı günlük zinciri kurmaz (ayrı test). */
 const test=require('node:test'),assert=require('node:assert/strict');
 const zlib=require('node:zlib'),crypto=require('node:crypto');
@@ -25,8 +25,8 @@ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${Str
 const TRANSIT=[{id:'t-sea',seasons:[],countries:[],delType:'',days:35,exfStart:'',exfEnd:''}];
 const NOTE_COLUMNS=[{id:'nc_a',label:'A'}];
 const gz=json=>Uint8Array.from(zlib.gzipSync(Buffer.from(json))).buffer;
-const KEY=/^(?:__checklist__|_checklist|_cp(?:OrderKey|OptionId)$)/;
-const digest=row=>crypto.createHash('sha1').update(JSON.stringify(row,(k,v)=>k&&KEY.test(k)?undefined:v)).digest('base64');
+// 2026-12: hesap paylaşılan satırlara alan yazmaz (checklist alanları kaldırıldı); satır özeti tam satırdır.
+const digest=row=>crypto.createHash('sha1').update(JSON.stringify(row)).digest('base64');
 
 function fixture(rows){
   const fx=parity.makeFixture({rows,today:iso(TODAY)});
@@ -46,10 +46,9 @@ function fixture(rows){
 function contextFor(userId,transitRules=TRANSIT){
   return createContextLoader({
     preferences:{load:()=>({entries:{}})},
-    roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}}),
-    managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],checklistStatuses:[],revision:0}),
-    transitRules:()=>transitRules,plmPayload:()=>({models:{},updatedAt:null}),
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>'r1',merge:(own,shared)=>({...own,...shared})})({id:userId}).value;
+    roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}}),
+    managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],revision:0}),
+    transitRules:()=>transitRules,revision:()=>'r1'})({id:userId}).value;
 }
 /* server.js projeksiyon yeniden yazımıyla aynı dönüşüm (rewriteProjectionCacheForRowPatches → applyIncrementalProjectionPatch). */
 function rewrite(doc,items,overrides){
@@ -143,15 +142,14 @@ for(const user of twoScopes(fx.buyers)){
       return {orderCode:Number(row['Order Code']),patch:{...lineOf(row),...kinds[i%kinds.length]}};});
     const r2=await h.read('karar girdisi (tarih / Del. Type)',[{items:dated}]);
     assert.ok(r2.rec.changedResults>0,'karar girdisi gerçekten sonucu değiştirdi (boş parite değil)');
-    // 3) Dolaylı bağımlılık: aynı opsiyonu (PLM + model + renk; checklist cevabı opsiyon kapsamlı) paylaşan satırlardan
-    //    YALNIZ biri düzenlenir; diğerleri de hedeflenir ve sonuçları tam hesapla aynı kalır.
-    const byOption=new Map();for(const [row,values] of h.state.first.current.out){if(!values.optionId)continue;if(!byOption.has(values.optionId))byOption.set(values.optionId,[]);byOption.get(values.optionId).push(String(row._id));}
-    const byId=new Map(rows().map(row=>[String(row._id),row]));
-    const multi=[...byOption.values()].filter(ids=>ids.length>=2).slice(0,4).map(ids=>ids.map(id=>byId.get(id)).filter(Boolean)).filter(list=>list.length>=2);
-    assert.ok(multi.length>=1,'opsiyonu paylaşan satırlar var');
-    const indirect=multi.map(list=>({orderCode:Number(list[0]['Order Code']),patch:{...lineOf(list[0]),delType:'Kamyon',dates:{exFactory:iso(new Date(TODAY.getTime()-40*864e5))}}}));
-    const r3=await h.read('dolaylı (aynı opsiyonun diğer satırları)',[{items:indirect}]);
-    assert.ok(r3.info.targets>r3.info.changed,`grup kapanışı: hedef ${r3.info.targets} > değişen ${r3.info.changed}`);
+    // 3) Karar girdisi, sipariş grubu: artımlı plan yalnız aynı siparişin satırlarını birlikte hedefler.
+    //    2026-12: opsiyon (PLM + model + renk) kapsamlı checklist cevabı kaldırıldı; opsiyon grubu genişlemesi
+    //    ve satır demetindeki optionId yoktur. Bu veri kümesinde her sipariş satırı tekil olduğundan hedef = değişen.
+    const indirect=pick((row,i)=>i%151===8,4).map(row=>({orderCode:Number(row['Order Code']),patch:{...lineOf(row),delType:'Kamyon',dates:{exFactory:iso(new Date(TODAY.getTime()-40*864e5))}}}));
+    const r3=await h.read('karar girdisi (sipariş grubu)',[{items:indirect}]);
+    assert.equal(r3.info.targets,r3.info.changed,`opsiyon grubu genişlemesi yok: hedef ${r3.info.targets} = değişen ${r3.info.changed}`);
+    assert.ok(r3.info.changed>0,'yamalanan satırlar değişti');
+    for(const json of r3.pilot.current.serialized.values())assert.equal(JSON.parse(json).length,8,'satır demeti 8 alan (checklist/orderKey/optionId yok)');
     // 4) Çoklu hücre: tek kayıtta 60 satır (yapıştırma / toplu Supp. FOB).
     const paste=pick((row,i)=>i%31===2,60).map((row,i)=>({orderCode:Number(row['Order Code']),patch:{...lineOf(row),...(i%3?{suppFob:5+i}:{delType:'Uçak',dates:{retailDate:iso(new Date(TODAY.getTime()+(i%40)*864e5))}})}}));
     await h.read('çoklu hücre (60 satır)',[{items:paste}]);

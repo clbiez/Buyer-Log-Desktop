@@ -404,7 +404,7 @@
   /* ---------------- editör (CP "Hesaplanan sütun" penceresi) ---------------- */
 
   function editorIndex(columns) {
-    const index = { byKey: new Map(), base: new Map(), calculated: new Map(), model: new Map(), checklist: new Map() };
+    const index = { byKey: new Map(), base: new Map(), calculated: new Map(), model: new Map() };
     const nameKey = text => String(text).trim().toLocaleLowerCase('tr-TR');
     columns.forEach(col => {
       index.byKey.set(col.ref, { key: col.ref, name: col.label, kind: col.calculated ? 'calculated' : 'base' });

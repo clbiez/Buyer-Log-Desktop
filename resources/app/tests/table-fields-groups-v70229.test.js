@@ -1,7 +1,7 @@
 'use strict';
 
 /* v7.0.229 — Alanlar (ana başlık) katmanı, CP/Orders/Koleksiyon ana başlık
-   düzeni ve Koleksiyon Checklist.
+   düzeni; kaldırılan Koleksiyon Checklist sütunlarının temizlenmesi.
    Korunan davranışlar:
    - CP / Orders / Koleksiyon sütunları kullanıcının verdiği ana başlık ve sıra
      düzeninde tanımlıdır; Sipariş Tipi ve Buying Numunesi Koleksiyon
@@ -10,7 +10,7 @@
      önce kişisel yerleşim kaydı olmayan kullanıcıya uygulanır.
    - Alanlar katmanı Odak / Genişletilmiş tanımlarını değiştirmez; döngü
      Preset → Tümü → Gizli → Preset şeklindedir.
-   - Koleksiyon Checklist maddesi yoksa Checklist başlığı oluşmaz. */
+   - Kaldırılan Koleksiyon Checklist sütunları (checklist:true) yüklemede atılır. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -97,10 +97,11 @@ test('Koleksiyon ana başlıkları; Sipariş Tipi ve Buying Numunesi tabloda yok
   assert.match(APP, /'Approved Mfr\. Price':'Onaylı Üretici Fiyatı'/);
 });
 
-test('Koleksiyon varsayılan sırası kullanıcı düzenini izler; checklist maddeleri Tarihler ile Fiyatlandırma arasındadır', () => {
+test('Koleksiyon varsayılan sırası kullanıcı düzenini izler; Tarihler doğrudan Fiyatlandırma ile devam eder', () => {
   const fn = extractFunction(APP, 'kolDefaultDisplayOrder');
   const preferred = fn.slice(fn.indexOf('const preferred=['), fn.indexOf('];', fn.indexOf('const preferred=[')));
-  const keys = [...preferred.matchAll(/'([^']+)'|\.\.\.checklistKeys/g)].map(match => match[1] || '...checklist');
+  assert.doesNotMatch(preferred, /checklist/i, 'checklist sütunları kaldırıldı');
+  const keys = [...preferred.matchAll(/'([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(keys, [
     'mag', 'mmyg', 'buyingGroup', 'buyer',
     'season', 'inStoreWeek', 'inStoreMonth', 'durum', 'productMainDefinition', 'urunTipi', 'plmId', 'modelKod', 'colourCode', 'colour', 'specialCode', 'line', 'artworkDetail', 'fabric',
@@ -109,7 +110,6 @@ test('Koleksiyon varsayılan sırası kullanıcı düzenini izler; checklist mad
     'not',
     'licensor', 'lisans', 'royalty', 'hologramCost',
     'country', 'delType', 'exFactory', 'retail', 'exToRetail', 'inStore',
-    '...checklist',
     // #798: fiyat referansları ve sezon etkisi Fiyatlandırma grubunda, onaylı fiyat ile FOB arasında.
     'targetPrice', '__bestPrice__', '__confirmedName__', '__confirmedPrice__', '__previousSeason__', '__lfl__', '__seasonImpact__', 'fob',
     'endeksmatik', 'ydLanded', 'trLanded',
@@ -262,23 +262,18 @@ test('Üç tabloda her görünümün sağındaki kalem Alanlar ekranını açar 
   assert.match(read('server/lib/user-preferences.js'), /'lcw\.tableGroupOverrides\.'/);
 });
 
-test('Koleksiyon Checklist: dört durum, ortak özel sütun bayrağı, madde yoksa başlık yok', () => {
-  const context = { appLang: 'tr' };
-  vm.runInNewContext(`${extractConst(APP, 'KOL_CHECKLIST_STATUSES')}${extractFunction(APP, 'kolChecklistStatus')}${extractFunction(APP, 'kolChecklistStatusLabel')};this.status=kolChecklistStatus;this.label=kolChecklistStatusLabel;`, context);
-  assert.equal(context.status('approved'), 'approved');
-  assert.equal(context.status(''), 'open');
-  assert.equal(context.status('serbest metin'), 'open');
-  assert.equal(context.label('rejected'), 'Reddedildi');
-  assert.match(extractFunction(APP, 'kolNormalizeCustomCols'), /entry\.checklist===true\?\{checklist:true\}/);
-  assert.match(APP, /\}else if\(c\.checklist\)\{html\+=kolChecklistCellHtml\(r,c,val,rc\);\s*\}else if\(c\.custom\)\{/);
-  const group = extractFunction(APP, 'kolColumnGroupFor');
-  assert.match(group, /if\(def&&def\.checklist\)return 'Checklist';/);
-  // Checklist başlığı yalnız checklist sütunu varsa oluşur: katalog boş başlık üretmez.
-  assert.match(extractFunction(APP, 'tableViewGroupCatalog'), /groups\.get\(group\)\.keys\.push\(key\)/);
-  const meta = extractFunction(APP, 'kolSpreadsheetColumnMeta');
-  assert.match(meta, /if\(c\.checklist\)return \{[^}]*editable:false/);
-  assert.match(extractFunction(APP, 'kolSetChecklistStatus'), /kolWriteGroupedStorageValue\(row,key,next\)/);
-  assert.match(extractFunction(APP, 'kolSetChecklistStatus'), /let next=status==='open'\?'':status/);
+test('Kaldırılan Koleksiyon Checklist sütunları yüklemede atılır; diğer özel sütunlar korunur', () => {
+  const context = {};
+  vm.runInNewContext(`const KOL_COLS=[{k:'season'}];${extractFunction(APP, 'kolWithoutRetiredChecklistCols')}${extractFunction(APP, 'kolNormalizeCustomCols')};this.normalize=kolNormalizeCustomCols;`, context);
+  const out = plain(context.normalize([
+    { k: 'c_1', label: 'Not A' },
+    { k: 'c_2', label: 'Fabric Test', checklist: true },
+    { k: 'season', label: 'Sistem anahtarı' },
+  ]));
+  assert.deepEqual(out.map(c => c.k), ['c_1']);
+  assert.equal(out[0].checklist, undefined, 'normalize edilen sütun checklist bayrağı taşımaz');
+  assert.doesNotMatch(extractFunction(APP, 'kolColumnGroupFor'), /Checklist/);
+  assert.doesNotMatch(APP, /function kolChecklistCellHtml\(|function kolSetChecklistStatus\(|KOL_CHECKLIST_STATUSES/);
 });
 
 test('Alanlar çekmecesi: Tümü de tiklenir; hariç tutulanlar ayrı saklanır, yeni sütunlar Tümü\'ye girer', () => {

@@ -42,13 +42,13 @@ jobs:
         run: node --test tests/supp-fob-quick-calculator.test.js tests/license-royalty-commission-v2.test.js tests/grid-context-copy-v1052.test.js
       - name: Unified license cards, category pricing and legacy peer compatibility
         run: node --test tests/license-cards-unified.test.js tests/license-cards-editor.test.js tests/license-quick-fob-close.test.js tests/email-directory-snapshot-identity.test.js tests/collection-pricing-engine.test.js tests/royalty-precision-license-cards-v20261021.test.js
-      - name: Checklist Worker, formula editor and attention regressions
+      - name: CP decision worker, formula editor and attention regressions
         run: node --test tests/cp-background-personal-decisions-v249.test.js tests/cp-rule-editor-v980.test.js tests/cp-studio-workspace.test.js tests/cp-attention-exclusions-v959.test.js tests/current-ui-regressions-v20260920.test.js
-      # CP checklist performance guards (#886, #888, #889, #892, #916): row-level
-      # caches, single refresh and delta recalculation. Removing them made the
-      # first CP open ~3.8 s slower and a single answer ~8 s; keep them on every PR.
-      - name: CP checklist pass caches, single refresh and delta recalculation
-        run: node --test tests/checklist-components-row-cache.test.js tests/cp-personal-layer-delta.test.js tests/checklist-columns-delta.test.js tests/checklist-summary-contribution-cache.test.js tests/checklist-applies-row-memo.test.js tests/checklist-answer-batch-notify.test.js tests/checklist-assistant-view-reuse.test.js tests/checklist-remote-merge-noop.test.js tests/checklist-components-count-lookups.test.js
+      # CP decision performance guard (#886, #888, #889, #892, #916): the personal
+      # layer reuses the base analysis and recalculates only changed rows. The
+      # checklist caches were removed with the checklist module (8.0.36).
+      - name: CP personal layer reuse and delta recalculation
+        run: node --test tests/cp-personal-layer-delta.test.js
       - name: Thinking Orbs startup and navigation regression
         run: node --test tests/boot-thinking-orb-v20260929.test.js tests/startup-guide-v20260930.test.js tests/startup-trivia-v20261001.test.js tests/navigation-revisit-perf-v250.test.js tests/persistent-page-navigation.test.js tests/startup-background-warmup.test.js tests/shell05-native-module-warmup.test.js tests/intake-ui-controls.test.js tests/first-transition-benchmark.test.js
       - name: Post-update startup freeze, launch notice steps and module gate
@@ -86,8 +86,8 @@ jobs:
         run: node --test tests/orders-closed-importance.test.js
       # Node-only regression. The HTTP authorization suite needs Express and
       # runs with dependencies installed in the full test environment.
-      - name: Checklist denied writes, journal durability and CP first load
-        run: node --test tests/checklist-forbidden-retry-v20261027.test.js tests/checklist-durability.test.js
+      - name: CP rules store durability
+        run: node --test tests/cp-rules-store-durability.test.js
       - name: Collection LFL references and buyer country filter
         run: node --test tests/collection-lfl-country-filter.test.js tests/collection-lfl-reference.test.js tests/collection-lfl-detail.test.js
       - name: Collection catalog worker contract, live guards and CP input revision

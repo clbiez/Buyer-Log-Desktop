@@ -355,7 +355,7 @@ function annotatePriorities(list){
     const hit=ready?api.lookup(item.orderCode,item.modelName,item.colourCode):null;
     const code=hit&&hit.priority||'';
     item.priorityCode=code;
-    // 'cp' = CP (checklist dahil) · 'orders' = Siparişler (aynı kurallar, checklist hariç)
+    // 'cp' = CP · 'orders' = Siparişler (aynı öncelik kuralları)
     item.prioritySource=hit&&hit.source||'';
     item.trackingTags=hit&&Array.isArray(hit.trackingTags)?hit.trackingTags.filter(tag=>tag&&tag!==code):[];
     item.priorityTags=window.BLOrderDecisionEngine.resolvePriorityTags(code,hit?.priorityTags,item.trackingTags).visible;
@@ -392,7 +392,7 @@ function prioritySourceTitle(list){
   let cp=0,orders=0;
   for(const it of list||[]){if(it.prioritySource==='orders')orders+=Number(it.qty)||0;else cp+=Number(it.qty)||0;}
   const lines=[L(`CP: ${n(cp)} adet`,`CP: ${n(cp)} pcs`)];
-  if(orders)lines.push(L(`Siparişler (checklist hariç): ${n(orders)} adet`,`Orders (excluding checklist): ${n(orders)} pcs`));
+  if(orders)lines.push(L(`Siparişler: ${n(orders)} adet`,`Orders: ${n(orders)} pcs`));
   return lines.join('\n');
 }
 function priorityTone(code){const meta=priorityMeta(code);return meta&&meta.tone?String(meta.tone):'gray';}

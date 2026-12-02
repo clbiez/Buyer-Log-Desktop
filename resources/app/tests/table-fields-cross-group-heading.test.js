@@ -2,15 +2,15 @@
 
 /* Alanlar çekmecesi — sütunu başka ana başlığa sürükle-bırak.
    Korunan davranışlar:
-   - CP / Orders'ta her sütun (sabit görsel ve checklist hariç) başka başlığa
+   - CP / Orders'ta her sütun (sabit görsel ve Endeksmatik hariç) başka başlığa
      taşınabilir. Başlık KİŞİSEL yerleşim tercihidir: lcw.table.columnState.v1
      içinde `groups` olarak saklanır, paylaşılan sütun tanımı değişmez.
    - Etkin başlık sütun nesnesinin group alanına yazılır, tanım başlığı baseGroup'ta
      kalır; sütun listesi yeniden kurulunca (invalidateColumnIndex) yeniden uygulanır.
    - Tanımın başlığına açıkça yeniden yerleştirilen sütunun eşlemesi düşer.
    - Koleksiyon sistem sütunu kolColGroupOverrides ile taşınır; serbest sütun
-     başlığını yine soldaki komşusundan alır. Fiyat / Endeksmatik / Checklist
-     sütunları taşınmaz; Checklist ve Endeksmatik başlığı hedef olamaz.
+     başlığını yine soldaki komşusundan alır. Fiyat / Endeksmatik
+     sütunları taşınmaz; Endeksmatik başlığı hedef olamaz.
    - "Alanları sıfırla" taşınan sütunları tanımdaki başlığın sonuna geri koyar. */
 
 const test = require('node:test');
@@ -73,12 +73,12 @@ function cpHarness() {
       {k:'__picture',group:'Model Detayları',type:'cpImage'},
       {k:'Line',group:'Model Detayları'},{k:'Ürün Tanım',group:'Model Detayları'},{k:'Category',group:'Model Detayları'},
       {k:'Season',group:'Sipariş Detayları'},{k:'Country',group:'Sipariş Detayları'},
-      {k:'chk_1',group:'Checklist',checklistSupplierColumn:true},
+      {k:'em_1',group:'Endeksmatik & Avantaj'},
     ]};
     const colmgr={cp:{order:COLS_BY_TABLE.cp.map(c=>c.k),hidden:new Set(),widthPx:{}}};
     function tableFieldsColumn(tableKey,key){
       const col=COLS_BY_TABLE[tableKey].find(c=>c.k===key);
-      return {key,col,kind:col&&col.checklistSupplierColumn?'cpChecklist':'system',fixed:col&&col.type==='cpImage'};
+      return {key,col,kind:'system',fixed:col&&col.type==='cpImage'};
     }
     function hideUnseenDefaultHiddenColumns(){}
     ${fns(['canonicalColumnGroup', 'placeColumnInGroup', 'tableColumnBaseGroup', 'applyColumnGroupOverrides',
@@ -99,18 +99,18 @@ test('CP: sistem sütunu başka başlığa sürüklenir; başlık kişisel kayı
   const api = cpHarness();
   assert.equal(api.can('cp', 'Ürün Tanım'), true);
   assert.equal(api.can('cp', '__picture'), false, 'sabit görsel sütunu başlık değiştirmez');
-  assert.equal(api.can('cp', 'chk_1'), false, 'checklist maddesi kendi başlığına aittir');
+  assert.equal(api.can('cp', 'em_1'), false, 'kilitli Endeksmatik başlığındaki sütun başlık değiştirmez');
   // Ürün Tanım, Sipariş Detayları'nın ilk sütunu Season'ın önüne bırakılır.
   assert.equal(api.move('cp', 'Ürün Tanım', 'Season', false, 'Sipariş Detayları'), true);
-  assert.deepEqual(plain(api.colmgr.cp.order), ['__picture', 'Line', 'Category', 'Ürün Tanım', 'Season', 'Country', 'chk_1']);
+  assert.deepEqual(plain(api.colmgr.cp.order), ['__picture', 'Line', 'Category', 'Ürün Tanım', 'Season', 'Country', 'em_1']);
   assert.equal(api.group('Ürün Tanım'), 'Sipariş Detayları');
   const column = api.COLS_BY_TABLE.cp.find(c => c.k === 'Ürün Tanım');
   assert.equal(column.group, 'Sipariş Detayları', 'tablo bantları / sunum / dışa aktarım aynı başlığı okur');
   assert.equal(column.baseGroup, 'Model Detayları', 'tanımdaki başlık korunur');
   const saved = JSON.parse(api.store['lcw.table.columnState.v1']).cp;
   assert.deepEqual(saved.groups, { 'Ürün Tanım': 'Sipariş Detayları' });
-  // Checklist hedef olamaz; reddedilen taşıma sırayı ve kaydı değiştirmez.
-  assert.equal(api.move('cp', 'Line', 'chk_1', false, 'Checklist'), false);
+  // Kilitli Endeksmatik başlığı hedef olamaz; reddedilen taşıma sırayı ve kaydı değiştirmez.
+  assert.equal(api.move('cp', 'Line', 'em_1', false, 'Endeksmatik & Avantaj'), false);
   assert.equal(api.toasts.length, 1);
   assert.equal(api.group('Line'), 'Model Detayları');
   // Kendi başlığına geri taşınan sütunun eşlemesi silinir.
@@ -123,7 +123,7 @@ test('CP: sütun listesi yeniden kurulunca başlık yeniden uygulanır; kayıtta
   const api = cpHarness();
   api.move('cp', 'Category', 'Country', true, 'Sipariş Detayları');
   // Dinamik sütun eşitlemesi gibi: aynı anahtarlarla yeni nesneler kurulur.
-  const fresh = api.COLS_BY_TABLE.cp.map(c => ({ k: c.k, group: c.baseGroup, type: c.type, checklistSupplierColumn: c.checklistSupplierColumn }));
+  const fresh = api.COLS_BY_TABLE.cp.map(c => ({ k: c.k, group: c.baseGroup, type: c.type }));
   api.COLS_BY_TABLE.cp.splice(0, api.COLS_BY_TABLE.cp.length, ...fresh);
   api.invalidate('cp');
   assert.equal(api.group('Category'), 'Sipariş Detayları');
@@ -214,7 +214,7 @@ test('Koleksiyon: sistem sütunu başka başlığa taşınır; arkasındaki serb
   // Serbest sütun, taşınmış sistem sütununun ardına bırakılınca onun kişisel başlığını alır.
   assert.equal(api.move('koleksiyon', 'x', 'desc', true, 'Sipariş Detayları'), true);
   assert.equal(api.group('x'), 'Sipariş Detayları');
-  // Endeksmatik ve Checklist hedef olamaz.
+  // Endeksmatik hedef olamaz.
   assert.equal(api.plan('line', 'endeksmatik', false, 'Endeksmatik & Avantaj'), null);
   assert.equal(api.move('koleksiyon', 'line', 'endeksmatik', false, 'Endeksmatik & Avantaj'), false);
   assert.equal(api.toasts.length, 1);

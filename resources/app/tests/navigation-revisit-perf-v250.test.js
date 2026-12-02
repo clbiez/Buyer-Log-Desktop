@@ -19,15 +19,7 @@ const vm = require('node:vm');
 const ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('CP tab revisits reuse the checklist runtime instead of re-downloading and re-rendering', () => {
-  const sync = read('public/checklist-supplier-sync.js');
-  assert.match(sync, /startRuntime\(\{ ifStale: true \}\)/, 'tab clicks only refresh a stale runtime');
-  assert.match(sync, /if \(!first && signature === state\.runtimeSignature\) return;/, 'an unchanged reload does not render CP again');
-  assert.match(sync, /refreshColumns\(\{render:false,decision,reuse:true\}\)/, 'the render wrapper may reuse applied checklist cells');
-  assert.match(sync, /applied\.rows === rows && applied\.decision === opts\.decision/);
-  assert.doesNotMatch(sync, /dataRevision: Date\.now\(\)/, 'Production Focus is not forced to recompute on every checklist refresh');
-  assert.match(sync, /if \(sharedSignature !== state\.sharedViewSignature\)/);
-});
+// The CP checklist runtime revisit test was removed with the checklist feature.
 
 test('map loading uses the Working orb only while the operation is active',()=>{
   const flow=read('public/overview-global-flow.js');

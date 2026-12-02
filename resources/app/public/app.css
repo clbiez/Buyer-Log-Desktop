@@ -472,16 +472,6 @@ select.editCell,input.editCell{width:100%;min-width:0;padding:5px 7px;cursor:poi
 .delTypeTrigger{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;cursor:pointer;width:100%;justify-content:space-between;}
 .delTypeTrigger[aria-expanded="true"] .delTypeChevron{transform:rotate(180deg);}
 .delTypeMenu{position:fixed;padding:4px;overflow:auto;}
-.clStatusTrigger{display:inline-flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 7px;cursor:pointer;text-align:left;}
-.clStatusTrigger.has-task{flex-wrap:wrap;row-gap:2px}
-.clStatusTrigger.has-task .clStatusText{flex:1 1 auto}
-.clTaskFlag{order:3;flex:none;padding:0 5px}
-.trDropOverlay{position:fixed;inset:12px;display:flex;align-items:center;justify-content:center;pointer-events:none}
-.trDropOverlay>div{display:grid;gap:4px;padding:var(--ui-space-4) var(--ui-space-5);text-align:center}
-.clStatusTrigger .clStatusText{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.clStatusTrigger[aria-expanded="true"] .delTypeChevron{transform:rotate(180deg);}
-.clStatusDot{flex:0 0 auto;width:8px;height:8px;}
-.delTypeOption.clStatusOption{display:flex;align-items:center;gap:8px;}
 .delTypeOption{display:block;width:100%;text-align:left;padding:7px 10px;cursor:pointer;}
 .impChip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;padding:1px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .impChip--regular{padding-left:0;}
@@ -2378,6 +2368,10 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .endeksmatikCellBtn small{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .endeksmatikCellBtn em{grid-column:2;grid-row:1;padding:2px 5px;white-space:nowrap;}
 .kolComputedHeader .thLabel{cursor:default!important;}
+.kolPctSortBtn{padding:0;margin:0;cursor:pointer!important;white-space:inherit;text-align:inherit;}
+.kolPctSortParts{display:inline-flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;}
+.kolPctSortSep{opacity:.55;}
+.kolPctSortBtn .arrow:empty{display:none;}
 .endeksmatikOverlay{padding:16px;overflow:auto;align-items:flex-start;}
 .endeksmatikModalCard{width:min(1080px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;display:flex;flex-direction:column;overflow:hidden;}
 .endeksmatikModalHead{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;}
@@ -3644,12 +3638,6 @@ td.plmSampleCell .badge+.badge{margin-left:2px}
 @media (max-width:700px){.trxEditor{grid-template-columns:1fr;}.trxSearch{min-width:0;flex:1;}}
 .trxBuffer{gap:4px;}
 .trxBuffer .trxBufferInput{width:58px;text-align:right;padding:0 6px;}
-.kolChecklistTd{padding:3px 6px!important;}
-.kolChecklistStatusBtn{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:22px;padding:2px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.kolChecklistStatusBtn:disabled{cursor:default;opacity:.75;}
-.kolChecklistDot{flex:0 0 auto;width:7px;height:7px;}
-.kolChecklistMenu{position:fixed;display:flex;flex-direction:column;min-width:160px;padding:4px;}
-.kolChecklistMenuItem{display:flex;align-items:center;gap:8px;padding:6px 10px;text-align:left;cursor:pointer;}
 .tableRangeBar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:4px 8px;}
 .tableRangeBar select,.tableRangeBar input{height:24px;padding:0 4px;}
 .tableRangeBar input{width:46px;text-align:right;}
@@ -3694,17 +3682,8 @@ td.plmSampleCell .badge+.badge{margin-left:2px}
 .ovCollectionMonthTip>span:not(.ovCollectionTipStatus){display:flex;flex-direction:column}
 @container ovmonths (max-width:620px){.ovCollectionMonthRow{grid-template-columns:78px 72px minmax(0,1fr) minmax(60px,26%);gap:8px}.ovCollectionMonthQty span{display:none}}
 @container ovmonths (max-width:420px){.ovCollectionMonthRow{grid-template-columns:70px minmax(0,1fr) minmax(48px,30%)}.ovCollectionMonthQty{display:none}}
-.trLabDipDetails { margin-top: 6px; padding-top: 5px; }
-.trLabDipDetails summary { cursor: pointer; }
-.trLabDipDetails ul { list-style: none; margin: 5px 0 0; padding: 0; }
-.trLabDipRow { padding: 6px 0; }
-.trLabDipRow .trBadge { margin-left: 6px; }
-.trLabDipRow small { display: inline-block; margin-left: 6px; }
-.trLabDipRow p { margin: 4px 0 0; white-space: normal; overflow-wrap: anywhere; }
 
 
-.clRosStatusDetails { padding: 7px 9px; margin-top: 4px; max-width: 360px; max-height: 230px; overflow: auto; }
-.clRosStatusDetails p { margin: 6px 0 0; padding-top: 6px; white-space: normal; overflow-wrap: anywhere; }
 .mailTopicEditorCard{width:min(1080px,96vw);}
 .mailTopicColumnsTools{align-items:center;}
 .mailTopicFieldSearch{width:min(245px,100%);min-width:155px;height:34px;padding:6px 10px;}
@@ -3767,29 +3746,6 @@ td.plmSampleCell .badge+.badge{margin-left:2px}
 }
 
 button.ovNoteCount{cursor:pointer;}
-.clPartsStack{display:flex;align-items:center;gap:var(--ui-space-1);min-width:0;max-width:100%;overflow-x:auto;}
-.clPartsStack .clStatusTrigger{flex:0 0 auto;width:auto;min-width:0;min-height:22px;padding:2px 4px;gap:3px;}
-.clPartsStack .kolChecklistStatusBtn{flex:0 0 auto;width:auto;min-width:0;min-height:22px;padding:2px 4px;gap:3px;}
-.clPartsStack .clStatusText,.clPartsStack .delTypeChevron{display:none;}
-.clPartLabel{min-width:1em;}
-.clPartsFooter{display:flex;flex:0 0 auto;align-items:center;gap:var(--ui-space-1);}
-.clPartsConfigure{flex:0 0 auto;cursor:pointer;padding:2px;}
-.clPartAnswerGroup{display:flex;align-items:center;gap:var(--ui-space-2);margin-block:var(--ui-space-1);}
-.clPartAnswerGroup>div{display:flex;flex-wrap:wrap;gap:var(--ui-space-1);}
-.clPartsLegacyNote{white-space:pre-wrap;}
-.clElementStack{display:flex;align-items:center;gap:var(--ui-space-1);min-width:0;overflow:hidden;}
-.clElementChip{display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;min-width:0;padding:1px 4px;}
-.clElementName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.clElementEditor{display:grid;gap:var(--ui-space-1);}
-.clElementRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto) auto;gap:var(--ui-space-1);align-items:center;}
-.clElementRow input,.clElementRow select{min-width:0;}
-.clMenuElements{padding:4px 8px 6px;display:grid;gap:3px;}
-.clMenuElements p{margin:0;display:flex;align-items:center;gap:6px;}
-.clElementsCell .clStatusTrigger{max-width:100%;}
-.clElementChip{flex:1 1 auto;min-width:0;max-width:100%;padding:0;}
-.clElementMore{flex:0 0 auto;}
-.clElementEditor .cpaSettingRow>span{display:flex;flex-direction:column;gap:2px;}
-.clElementEditor [data-element-add]{white-space:nowrap;flex:0 0 auto;}
 .todoToolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-bottom:8px;}
 .todoToolbar select{max-width:130px;min-width:0;height:var(--ui-control-height);}
 .todoToolbar label{display:inline-flex;align-items:center;gap:4px;}

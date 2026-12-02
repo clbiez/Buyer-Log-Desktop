@@ -5,7 +5,7 @@
 // event-loop stalls). Readers of confirmed CP data now reuse the page cache.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const SERVER=read('server/server.js'),APP=read('public/app-main.js'),LAYOUT=read('public/layout-control.js'),INBOX=read('public/exception-inbox-view.js');
+const SERVER=read('server/server.js'),APP=read('public/app-main.js'),INBOX=read('public/exception-inbox-view.js');
 
 test('Backlog endpoints hydrate the model snapshot before falling back to an Excel read', () => {
   assert.doesNotMatch(SERVER,/if\(!runtime\.asasOrders\) await loadFromDisk\(id,false\);/);
@@ -29,10 +29,9 @@ test('ensureBacklogRuntime keeps the legacy Excel read only when no snapshot exi
   }
 });
 
-test('exception inbox and layout control read confirmed CP from the page cache first', () => {
+test('exception inbox reads confirmed CP from the page cache first', () => {
   const bridge=APP.slice(APP.indexOf('window.BLExceptionInboxBridge={'),APP.indexOf('function renderOverviewNow(){'));
   assert.match(bridge,/let response=await fetch\('\/api\/page-projection\/cp',\{cache:'no-store',signal\}\);\s*if\(response\.status===404\)response=await fetch\('\/api\/data\/cp',\{cache:'no-store',signal\}\);/);
-  assert.match(LAYOUT,/let response=await fetch\('\/api\/page-projection\/cp',\{credentials:'same-origin',cache:'no-store'\}\);[\s\S]{0,160}response=await fetch\('\/api\/data\/cp'/);
 });
 
 test('an Orders-only data change does not re-read the CP exception inbox; bursts coalesce', () => {
@@ -40,6 +39,3 @@ test('an Orders-only data change does not re-read the CP exception inbox; bursts
   assert.match(INBOX,/if\(name==='bl:global-flow-data-changed'&&\(event\.detail\?\.reason==='priority-ready'\|\|\(Array\.isArray\(tables\)&&!tables\.includes\('cp'\)\)\)\)return;/);
 });
 
-test('layout control keeps working while source filters are pending (409 falls back like 404)', () => {
-  assert.match(LAYOUT,/if\(response\.status===404\|\|response\.status===409\)response=await fetch\('\/api\/data\/cp'/);
-});

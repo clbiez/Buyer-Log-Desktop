@@ -295,20 +295,34 @@
   // per-cell listeners, row movement or idle pseudo-elements across large grids.
   const rowLights=new WeakMap();
   const rowSelectionAnimations=new WeakMap();
+  // Chromium lays out any tr::before/::after as an extra column: in a fixed-layout
+  // table wider than its columns the row light would shrink the table on hover.
+  // The light is painted by one static cell's ::after instead; with a static cell
+  // its containing block is the row, so inset:0 still covers the whole row.
+  // The selection cell is sticky and hidden cells render no pseudo-element.
+  function rowLightCell(row){
+    const cells=row.cells||[];
+    for(let i=cells.length-1;i>0;i--){
+      const style=root.getComputedStyle?.(cells[i]);
+      if(style&&style.display!=='none'&&style.position==='static'&&root.getComputedStyle(cells[i],'::after').content==='none')return cells[i];
+    }
+    return null;
+  }
   function rowLight(row,on){
     const previous=rowLights.get(row);if(previous?.on===on)return;
-    const from=previous?Number(root.getComputedStyle?.(row,'::after').opacity||'0'):0;
-    const state={on,animation:null};rowLights.set(row,state);previous?.animation?.cancel();
-    row.classList.add('blSoftRowHover');row.classList.toggle('blRowHoverActive',on);
-    const a=animate(row,[{opacity:from},{opacity:on?1:0}],{duration:duration('theme'),pseudoElement:'::after'});state.animation=a;
-    const done=()=>{if(rowLights.get(row)!==state)return;state.animation=null;if(!on){row.classList.remove('blSoftRowHover');rowLights.delete(row);}};
+    const cell=previous?.cell||(on?rowLightCell(row):null);
+    if(!cell)return;
+    const from=previous?Number(root.getComputedStyle?.(cell,'::after').opacity||'0'):0;
+    const state={on,cell,animation:null};rowLights.set(row,state);previous?.animation?.cancel();
+    cell.classList.add('blRowLightCell');row.classList.add('blSoftRowHover');row.classList.toggle('blRowHoverActive',on);
+    const a=animate(cell,[{opacity:from},{opacity:on?1:0}],{duration:duration('theme'),pseudoElement:'::after'});state.animation=a;
+    const done=()=>{if(rowLights.get(row)!==state)return;state.animation=null;if(!on){row.classList.remove('blSoftRowHover');cell.classList.remove('blRowLightCell');rowLights.delete(row);}};
     if(a){a.id='bl-row-light';a.addEventListener?.('finish',done,{once:true});a.addEventListener?.('cancel',done,{once:true});}else done();
   }
   function hoverRow(event){
     const row=event.target.closest?.('tbody tr');
     if(!row||row.parentElement?.tagName!=='TBODY'||row===event.relatedTarget?.closest?.('tr'))return null;
-    // Chromium redistributes fixed column widths when these rows gain a pseudo-element.
-    // The classic grids already paint the hover state on their cells.
+    // The classic grids paint their own hover state on their cells.
     const tableId=row.parentElement.parentElement?.id;
     if(tableId==='cpTable'||tableId==='ordersTable')return null;
     return row.firstElementChild?.querySelector?.(':scope > '+ROW_SELECTION_CONTROL+',:scope > label > '+ROW_SELECTION_CONTROL)?row:null;
@@ -429,7 +443,7 @@
   /* Segment / sekme geçişi: seçim değişince 2px vurgu çizgisi eski seçenekten
      yenisine kayar ve söner. Yalnız transform/opacity; metnin üstünü örtmez,
      sayfa yeniden çizse de tıklanan noktadaki grup yeniden bulunur. */
-  const SEGMENTS='.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.cpaSeg,.cpaStudioTabs,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.trFocusTabs,.psSeg,.kolFabricPartSeg,.lflMethodSeg';
+  const SEGMENTS='.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.cpaSeg,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.psSeg,.kolFabricPartSeg,.lflMethodSeg';
   const SEGMENT_ACTIVE=':is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"])';
   let segmentPress=null;
   function segmentActive(group){return group&&group.isConnected?Array.from(group.querySelectorAll(':scope > button'+SEGMENT_ACTIVE+',:scope > * > button'+SEGMENT_ACTIVE)).find(visible)||null:null;}

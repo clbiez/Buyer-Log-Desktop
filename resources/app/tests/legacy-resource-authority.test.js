@@ -43,24 +43,19 @@ test('normal automation stops before draft persistence when access is revoked be
 });
 
 test('literal legacy write/asset matrix rejects foreign, mixed, stale and unselected requests without resource mutation',async()=>{
- const own=await call('/api/overrides/4100001',{method:'PATCH',body:{model:'DEMO-A',ccode:'01',notes:{Notes:'OWN POSITIVE CONTROL'}}});assert.equal(own.status,200);assert.equal((await call('/api/checklist-supplier/answers',{method:'POST',body:{entries:[{orderKey:info.keys[0],itemId:'fabric',state:'approved'}]}})).status,200);
- const upload=await call('/api/checklist-supplier/attachments',{who:b,method:'POST',body:{filename:'synthetic.txt',base64:Buffer.from('foreign synthetic evidence').toString('base64'),context:{orderKey:info.keys[1]}}});assert.equal(upload.status,200);const attachment=upload.body.attachment;assert.equal((await call('/api/checklist-supplier/attachments/'+attachment.id,{who:b})).status,200);
+ const own=await call('/api/overrides/4100001',{method:'PATCH',body:{model:'DEMO-A',ccode:'01',notes:{Notes:'OWN POSITIVE CONTROL'}}});assert.equal(own.status,200);
  const cases=[
   {name:'foreign-note',url:'/api/overrides/4100002',method:'PATCH',body:{model:'DEMO-B',ccode:'01',notes:{Notes:'DENIED'}},status:403},
   {name:'mixed-note-batch',url:'/api/overrides/batch',method:'POST',body:{items:[{orderCode:4100001,patch:{model:'DEMO-A',ccode:'01',notes:{Notes:'MUST NOT APPLY'}}},{orderCode:4100002,patch:{model:'DEMO-B',ccode:'01',notes:{Notes:'DENIED'}}}]},status:403},
   {name:'foreign-supplier-price',url:'/api/overrides/batch-suppfob',method:'POST',body:{items:[{orderCode:4100002,model:'DEMO-B',ccode:'01',suppFob:5}]},status:403},
   {name:'stale-revision',url:'/api/overrides/4100001',method:'PATCH',body:{model:'DEMO-A',ccode:'01',notes:{Notes:'STALE'}},headers:{'If-Match':'"0"'},status:409},
-  {name:'foreign-answer',url:'/api/checklist-supplier/answers',method:'POST',body:{entries:[{orderKey:info.keys[1],itemId:'fabric',state:'approved'}]},status:403},
-  {name:'global-definition-capability',url:'/api/checklist-supplier/definitions',method:'POST',body:{definitions:[{id:'denied',kind:'checklist',name:'Denied'}]},status:403},
-  {name:'foreign-evidence-upload',url:'/api/checklist-supplier/attachments',method:'POST',body:{filename:'denied.txt',base64:Buffer.from('denied').toString('base64'),context:{orderKey:info.keys[1]}},status:403},
-  {name:'foreign-evidence-read',url:'/api/checklist-supplier/attachments/'+attachment.id,status:404},
-  {name:'foreign-evidence-delete',url:'/api/checklist-supplier/attachments/'+attachment.id,method:'DELETE',status:404},
   {name:'image-path-traversal',url:'/api/cp-images/%2e%2e%2fuser-access.json',status:404},
-  {name:'evidence-path-traversal',url:'/api/checklist-supplier/attachments/%2e%2e%2fuser-access.json',status:404},
+  // 2026-12: CP checklist ve test raporu kaldırıldı; eski yazım uçları kaynak yazmaz.
+  {name:'retired-checklist-answer',url:'/api/checklist-supplier/answers',method:'POST',body:{entries:[{orderKey:info.keys[0],itemId:'fabric',state:'approved'}]},status:404},
+  {name:'retired-test-report-commit',url:'/api/test-reports/commit',method:'POST',body:{items:[]},status:404},
   {name:'unselected-session',url:'/api/overrides/4100001',who:null,method:'PATCH',body:{notes:{Notes:'DENIED'}},status:401}
  ];
  for(const row of cases){const before=await rpc('snapshot'),result=await call(row.url,row);assert.equal(result.status,row.status,row.name+' '+JSON.stringify(result.body));assert.deepEqual(await rpc('snapshot'),before,row.name+' must leave protected resources unchanged');}
- for(const [who,ownId,foreignId] of [[a,'510001','510002'],[b,'510002','510001']]){const reports=await call('/api/test-reports',{who});assert.equal(reports.status,200);assert.ok(reports.body.reports[ownId]);assert.equal(reports.body.reports[foreignId],undefined);}
  for(const who of [a,b])assert.equal((await call('/api/fabric-cards',{who})).status,200,'fabric cards are an intentionally shared dictionary, not private order evidence');
  await rpc('deleteForeignOrder');const beforeDeleted=await rpc('snapshot');assert.equal((await call('/api/overrides/4100002',{who:b,method:'PATCH',body:{model:'DEMO-B',ccode:'01',notes:{Notes:'DELETED ORDER'}}})).status,403);assert.deepEqual(await rpc('snapshot'),beforeDeleted);
  const directory=await call('/api/users/admin',{who:admin}),disabled=await call('/api/users/'+info.users[0].id,{who:admin,method:'PUT',body:{expectedRevision:directory.body.revision,enabled:false,status:'INACTIVE',reason:'Disposable authority fixture'}});assert.equal(disabled.status,200,JSON.stringify(disabled.body));assert.equal(disabled.body.user.enabled,false);const rawAfterDisable=await rpc('identity');assert.equal(rawAfterDisable.users.find(user=>user.id===info.users[0].id).enabled,false,JSON.stringify(rawAfterDisable));const beforeDisabled=await rpc('snapshot'),deniedDisabled=await call('/api/overrides/4100001',{method:'PATCH',body:{notes:{Notes:'DISABLED'}}});assert.equal(deniedDisabled.status,401,JSON.stringify({rawAfterDisable,after:await rpc('identity')}));assert.deepEqual(await rpc('snapshot'),beforeDisabled);

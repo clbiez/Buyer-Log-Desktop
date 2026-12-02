@@ -23,12 +23,14 @@ test('Kaynak klasör seçiminde eski FolderBrowserDialog yerine Sync ile aynı m
   assert.match(PICKER, /Kaynak klasörünü seçin \(klasörün içine girip Aç'a basın\)/);
 });
 
-test('Kontrol özeti kalıcı Buyer görünümünde kalır ve dağılım ayrıntıları açılır bölümde gösterilir', () => {
+test('Genel Bakış özeti kalıcı Buyer görünümünde kalır ve öncelik dağılımı açılır bölümde gösterilir', () => {
   assert.match(CP_ASSIST, /perspective: 'buyer'/);
-  assert.match(CP_ASSIST, /buyer: \['priorities', 'checklist'\]/);
+  // Checklist kaldırıldı: Buyer görünümünde yalnız öncelik kartı kalır.
+  assert.match(CP_ASSIST, /buyer: \['priorities'\]/);
   // #1074: kart istemci ya da okuma modeli özetinden çizilir.
   assert.match(CP_ASSIST, /container\.innerHTML = overviewWidgetHtml\(summary\)/);
-  assert.match(CP_ASSIST, /<details class="cpaOverviewDetails"[\s\S]*?prioritiesOverviewBlock\(summary\)[\s\S]*?checklistCard\(summary\)/);
+  assert.match(CP_ASSIST, /<details class="cpaOverviewDetails"[\s\S]*?prioritiesOverviewBlock\(summary\)[\s\S]*?<\/details>/);
+  assert.doesNotMatch(CP_ASSIST, /checklistCard/);
   assert.doesNotMatch(CP_ASSIST, /data-cpa-perspective|cpaPerspective/);
 });
 

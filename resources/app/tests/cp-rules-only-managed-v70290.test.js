@@ -66,7 +66,7 @@ test('moderator publication adds/deletes for everyone but never touches user-cre
   const sharedId = 'shared-rule';
   const shared = Rules.normalizeRule({ id: sharedId, kind: 'priority', target: 'WATCH', name: 'Shared', conditions: [{ field: '@qty', operator: 'gt', value: 0 }] });
   const managed = Rules.normalizeManagedRules({
-    rules: [{ id: 'mod-1', kind: 'checklist', name: 'Hologram', conditions: [{ field: '@daysToLoad', operator: 'lte', value: 60 }] }],
+    rules: [{ id: 'mod-1', kind: 'priority', target: 'ACTION_THIS_WEEK', name: 'Hologram', conditions: [{ field: '@daysToLoad', operator: 'lte', value: 60 }] }],
     deletedRuleIds: [sharedId, 'mod-1'],
   });
   assert.deepEqual(managed.deletedRuleIds, [sharedId], 'a published id cannot also be deleted');
@@ -105,10 +105,12 @@ test('server: only the Moderator writes; every read path uses the same layered r
   assert.match(server, /app\.put\('\/api\/cp-managed-rules', userAccess\.requireModerator/);
   assert.match(server, /publishSharedMasterChange\('cpManagedRules', req\)/);
   assert.match(server, /createCpRulePreferences\(userPreferences,userAccess,cpManagedRulesState\)/);
-  // Test report steps no longer resurrect legacy shared definitions the user deleted.
-  const quality = server.slice(server.indexOf('async function agentQualityReviewContext('), server.indexOf("require('./routes/test-report-routes')"));
-  assert.doesNotMatch(quality, /data\.checklist\.definitions/);
-  assert.match(read('server/lib/cp-rule-preferences.js'), /Rules\.effectiveRules\(payload\.rules,payload\.deletedRuleIds\|\|\[\],managedRules\(\)\)/);
+  // 2026-12: shared checklist definitions and Test Report steps were removed; nothing can resurrect them.
+  assert.doesNotMatch(server, /data\.checklist\.definitions|test-report-routes/);
+  // Office rule snapshots read the same layered list (personal + deletions + Moderator release).
+  const prefs = read('server/lib/cp-rule-preferences.js');
+  assert.match(prefs, /const managed=managedRules\(\);/);
+  assert.match(prefs, /Rules\.effectiveRules\(payload\.rules,payload\.deletedRuleIds\|\|\[\],managed\)/);
   // The view uses the dedicated channel, and non-moderators see published rules read-only.
   const view = read('public/cp-overview-assistant.js');
   assert.match(view, /window\.BLCpManagedRules/);

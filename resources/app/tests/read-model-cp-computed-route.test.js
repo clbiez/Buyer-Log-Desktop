@@ -2,7 +2,7 @@
 /* WS5 (#1078): CP hesaplanmış sütun servisi ve POST /api/read-model/cp/computed
    sözleşmesi — CP alan yetkisi, kapsam yalıtımı (kapsam dışı satır yanıta girmez),
    önbelleğin kullanıcılar arasında paylaşılmaması, bağlam/dil/gün ile önbellek,
-   boş ve dolu delta, test raporu görevi süzmesi, bayat nesil yeniden denemesi,
+   boş ve dolu delta, bayat nesil yeniden denemesi,
    gövde doğrulaması ve gerçek compute-pool işçisinde uçtan uca görev. */
 const test=require('node:test'),assert=require('node:assert/strict');
 const zlib=require('node:zlib'),crypto=require('node:crypto');
@@ -11,11 +11,10 @@ const tasks=require('../server/lib/compute-tasks'),access=require('../server/lib
 const worker=require('../server/lib/read-model/read-model-worker');
 const engine=require('../server/lib/read-model/query-engine');
 const task=require('../server/lib/read-model/cp-computed-task');
-const {createCpComputedService,createTaskLoader,validateRequest}=require('../server/lib/read-model/cp-computed-service');
+const {createCpComputedService,validateRequest}=require('../server/lib/read-model/cp-computed-service');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
 const registerRoutes=require('../server/lib/read-model/cp-computed-routes');
-const Merge=require('../public/checklist-answer-merge-engine');
-const Readiness=require('../public/cp-readiness-engine');
+const Rules=require('../public/cp-rules-engine');
 
 function source(){
   const rows=Array.from({length:60},(_,i)=>({ocode:9000+i,model:'Model '+i,ccode:'R'+(i%3),colour:'Red',buyer:i%2?'Buyer A':'Buyer B',merch:'M',ageGroup:'A',buyerGrup:i%3?'G1':'G2',
@@ -38,7 +37,7 @@ const users={
 };
 let harnessId=0;
 function harness({day='2026-11-20',realGuard=false}={}){
-  const state={generation:`g${++harnessId}-${process.pid}`,stale:0,revoked:new Set(),own:{},contextRevision:'c1',day,tasks:[],authorizedCalls:0,contextHash:'h1',mutate:null};
+  const state={generation:`g${++harnessId}-${process.pid}`,stale:0,revoked:new Set(),extraRules:[],contextRevision:'c1',day,contextHash:'h1',mutate:null};
   const guard={capture(req,area){
     const profile=req.currentUser;
     if(!profile.areas.includes(area))throw Object.assign(Error('Bu alana erişim yetkiniz yok. / You do not have access to this area.'),{code:'AREA_FORBIDDEN',statusCode:403,errorEn:'You do not have access to this area.'});
@@ -56,26 +55,21 @@ function harness({day='2026-11-20',realGuard=false}={}){
   };
   const loadContext=createContextLoader({
     // 2026-11-21: yerleşik kural yok; eski tanımlar kullanıcı kuralı olarak kurulur.
-    preferences:{load:()=>({entries:{...Object.fromEntries(Object.entries(require('./fixtures/legacy-builtin-rules').storeEntries()).map(([k,v])=>[k,{value:v}])),'lcw.cp.checklist.v1':{value:JSON.stringify(state.own)},
-      'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}}})},
-    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],plmPayload:()=>null,
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>state.contextRevision,merge:(own,shared)=>Merge.merge(own,shared)});
+    preferences:{load:()=>({entries:{...Object.fromEntries(Object.entries(require('./fixtures/legacy-builtin-rules').storeEntries({extraPriority:state.extraRules})).map(([k,v])=>[k,{value:v}])),
+      'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}}})},
+    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],
+    revision:()=>state.contextRevision});
   const allOrders=new Map(source().asasOrders.map(row=>[row.ocode,row]));
-  const loadTasks=createTaskLoader({list:()=>state.tasks,authorizedOrders:async profile=>{
-    state.authorizedCalls++;
-    // Kullanıcının yetkili siparişleri (GET /api/test-reports/tasks ile aynı kaynak).
-    const rows=projection(profile).rows;return new Map(rows.map(row=>[Readiness.analyzeOrder(row).orderKey,{}]));
-  }});
   const calls=[];
   const runCompute=async(name,payload,options)=>{
     assert.equal(name,'read-model-cp-computed');
-    const call={buffer:Boolean(payload.dataset&&payload.dataset.buffer),since:payload.since,tasks:payload.tasks,options,warmOnly:Boolean(payload.warmOnly)};calls.push(call);
+    const call={buffer:Boolean(payload.dataset&&payload.dataset.buffer),since:payload.since,options,warmOnly:Boolean(payload.warmOnly)};calls.push(call);
     const value=await task.execute(structuredClone(payload),{cache:worker.cache,engine});
     // #1078 satır yaması: sıcak tahminli deneme soğuk hesap gerekiyorsa hesap yapmadan `cold` döner (bkz. computing()).
     call.cold=Boolean(value&&value.cold);
     return {value,release(){}};
   };
-  const service=createCpComputedService({guard,loadProjection,runCompute,loadContext,loadTasks,today:()=>state.day});
+  const service=createCpComputedService({guard,loadProjection,runCompute,loadContext,today:()=>state.day});
   return {state,service,calls,allOrders};
 }
 const req=user=>({currentUser:user});
@@ -86,13 +80,11 @@ const computing=calls=>calls.filter(call=>!call.cold);
 test('request validation: version, lang, since token and unknown keys',()=>{
   for(const bad of [null,[],{},{version:2},{version:1,lang:'de'},{version:1,since:5},{version:1,since:'x'.repeat(65)},{version:1,since:'a b'},{version:1,rows:[]}])
     assert.throws(()=>validateRequest(bad),error=>error.code==='READ_MODEL_QUERY_INVALID'&&error.statusCode===400,JSON.stringify(bad));
-  assert.deepEqual(validateRequest({version:1}),{lang:'tr',since:null,answers:null});
-  assert.deepEqual(validateRequest({version:1,lang:'en',since:'abc_-9'}),{lang:'en',since:'abc_-9',answers:null});
-  for(const answers of [[],'x',{nokey:{state:'open'}},{'a::b':{state:5}},{'a::b':[]},{'a::b':{state:'x'.repeat(65)}},{'a::b':{state:'open',note:'x'.repeat(17000)}},
-    Object.fromEntries(Array.from({length:5001},(_,i)=>[`o${i}::pps`,null]))])
-    assert.throws(()=>validateRequest({version:1,answers}),error=>error.statusCode===400,JSON.stringify(answers).slice(0,80));
-  assert.deepEqual(validateRequest({version:1,answers:{'b::x':null,'a::y':{state:'open'}}}).answers,{'a::y':{state:'open'},'b::x':null});
-  assert.equal(validateRequest({version:1,answers:{}}).answers,null);
+  assert.deepEqual(validateRequest({version:1}),{lang:'tr',since:null});
+  assert.deepEqual(validateRequest({version:1,lang:'en',since:'abc_-9'}),{lang:'en',since:'abc_-9'});
+  // 2026-12: checklist kaldırıldı; bekleyen cevap katmanı (answers) artık bilinmeyen anahtardır.
+  for(const answers of [{},{'a::y':{state:'open'}}])
+    assert.throws(()=>validateRequest({version:1,answers}),error=>error.code==='READ_MODEL_QUERY_INVALID'&&error.statusCode===400,JSON.stringify(answers));
 });
 
 test('authorization: CP area is required; scoped user gets only rows in scope; cache never crosses users',async()=>{
@@ -107,8 +99,9 @@ test('authorization: CP area is required; scoped user gets only rows in scope; c
   assert.ok(scoped.total>0&&scoped.total<all.total,'kapsam daraltıldı');
   assert.ok(scopedIds.every(id=>inScope.has(id)&&allIds.has(id)),'kapsam dışı satır yanıta girmedi');
   assert.deepEqual(scoped.fields,task.FIELDS);
-  // Satır demeti: öncelik kodu ve checklist hücreleri dolu.
-  assert.ok(all.rows.every(row=>typeof row[1]==='string'&&row[1]&&row[8]&&typeof row[8].cells==='object'));
+  // Satır demeti (8 alan): öncelik kodu dolu, etiket dizileri var.
+  assert.deepEqual(task.FIELDS,['id','priority','calculationStatus','trackingTags','priorityTags','actionReasons','signals','basePriority']);
+  assert.ok(all.rows.every(row=>row.length===task.FIELDS.length&&typeof row[1]==='string'&&row[1]&&Array.isArray(row[3])&&Array.isArray(row[4])));
 });
 
 test('cache and delta: same request hits; language, context revision and day miss; unchanged since is an empty delta without the worker',async()=>{
@@ -122,50 +115,33 @@ test('cache and delta: same request hits; language, context revision and day mis
   const empty=await service.computed(req(users.moderator),{version:1,since:head.token});
   assert.equal(calls.length,2,'değişmeyen bağlamda işçiye gidilmedi');
   assert.deepEqual(columns(empty).rows,[]);assert.equal(columns(empty).delta,true);
-  // Dil: hücre etiketleri dile bağlıdır.
+  // Dil: barındırıcı dile bağlıdır (ayrı önbellek ve barındırıcı).
   const en=columns(await service.computed(req(users.moderator),{version:1,lang:'en'}));
   assert.equal(en.lang,'en');assert.equal(computing(calls).length,3);
   assert.equal(calls.at(-2).cold,true,'yeni dil = yeni barındırıcı: sıcak yoklama hesapsız döndü');assert.equal(calls.at(-1).warmOnly,false);
-  assert.ok(JSON.stringify(en.rows).includes('Pending')&&JSON.stringify(head.rows).includes('Bekliyor'),'checklist etiketleri dile göre');
+  assert.deepEqual(en.rows.map(row=>row[0]),head.rows.map(row=>row[0]));
   // Gün değişimi: kararlar yerel güne bağlıdır.
   state.day='2026-11-21';
   assert.equal((await service.computed(req(users.moderator),{version:1})).cached,false);
   assert.equal(computing(calls).length,4);
-  // Checklist cevabı (bağlam revizyonu) → delta yalnız etkilenen satırları taşır, barındırıcı korunur.
+  // Kişisel öncelik kuralı (barındırıcı girdisi) değişince eski token'a delta verilmez:
+  // yeni barındırıcı tam yanıt döner ve kural sonucu satıra yansır. (Veri değişiminde
+  // yalnız etkilenen satırların deltası: 'an edit …' testi.)
   const latest=columns(await service.computed(req(users.moderator),{version:1}));
-  // Satıra uygulanan (hücresi dolu) bir checklist kalemi seçilir.
-  const pick=latest.rows.find(row=>row[8]&&Object.keys(row[8].status).length);
-  assert.ok(pick,'uygulanan checklist kalemi var');
-  const item=Object.keys(pick[8].status)[0];
-  const target=projection(users.moderator).rows.find(row=>String(row._id)===pick[0]),key=Readiness.analyzeOrder(target).orderKey;
-  state.own={[`${key}::${item}`]:{state:'approved',at:'2026-11-20T10:00:00.000Z',by:'moderator'}};state.contextRevision='c2';
-  const hosts=task.hostCount();
-  const delta=await service.computed(req(users.moderator),{version:1,since:latest.token});
-  const body=columns(delta);
-  assert.equal(body.delta,true);assert.equal(task.hostCount(),hosts,'cevap değişikliğinde yeni barındırıcı kurulmadı');
-  assert.ok(body.rows.length>=1&&body.rows.length<body.total,`yalnız değişen satırlar (${body.rows.length}/${body.total})`);
-  const changed=body.rows.find(row=>row[0]===String(target._id));
-  assert.ok(changed,'cevabı değişen satır deltada');assert.equal(changed[8].status[item],'approved');
-  assert.equal(delta.timing.phases.hostMs,0);
+  const pick=latest.rows.find(row=>row[1]!=='CRITICAL');
+  assert.ok(pick,'CRITICAL olmayan satır var');
+  const target=projection(users.moderator).rows.find(row=>String(row._id)===pick[0]);
+  state.extraRules=[Rules.normalizeRule({id:'one-order',kind:'priority',target:'CRITICAL',name:'Tek sipariş',conditions:[{field:'Order Code',operator:'eq',value:String(target['Order Code'])}]})];
+  const body=columns(await service.computed(req(users.moderator),{version:1,since:latest.token}));
+  assert.equal(body.delta,false,'kural değişikliği eski geçmişe delta üretmez');assert.equal(body.rows.length,body.total);
+  assert.equal(body.rows.find(row=>row[0]===String(target._id))[1],'CRITICAL','kural sonucu satırda');
+  const before=new Map(latest.rows.map(row=>[row[0],row[1]])),orderOf=new Map(projection(users.moderator).rows.map(row=>[String(row._id),String(row['Order Code'])]));
+  const raised=body.rows.filter(row=>row[1]!==before.get(row[0]));
+  assert.ok(raised.length>=1&&raised.every(row=>orderOf.get(row[0])===String(target['Order Code'])),'kural yalnız hedef siparişi etkiler');
   // Bilinmeyen token: tam yanıt.
   state.contextRevision='c3';
   const full=columns(await service.computed(req(users.moderator),{version:1,since:'unknown-token'}));
   assert.equal(full.delta,false);assert.equal(full.rows.length,full.total);
-});
-
-test('test report tasks: only authorized orders reach the worker; empty task store skips authorization',async()=>{
-  worker.cache.clear();task.clearHosts();
-  const {service,state,calls}=harness();
-  await service.computed(req(users.buyerA),{version:1});
-  assert.equal(state.authorizedCalls,0,'görev yoksa yetki modeli kurulmadı');
-  const mod=projection(users.moderator).rows,inScope=new Set(projection(users.buyerA).rows.map(row=>Readiness.analyzeOrder(row).orderKey));
-  const visible=mod.map(row=>Readiness.analyzeOrder(row).orderKey).find(key=>inScope.has(key));
-  const hidden=mod.map(row=>Readiness.analyzeOrder(row).orderKey).find(key=>!inScope.has(key));
-  state.tasks=[{id:'a',orderKey:visible,itemId:'tests',title:'Görünür'},{id:'b',orderKey:hidden,itemId:'tests',title:'Gizli'}];
-  const out=columns(await service.computed(req(users.buyerA),{version:1}));
-  assert.deepEqual(calls.at(-1).tasks.map(item=>item.id),['a'],'yetkisiz siparişin görevi işçiye gitmedi');
-  assert.ok(!JSON.stringify(out).includes('Gizli'));
-  assert.ok(out.rows.some(row=>row[8]&&row[8].tasks.tests&&row[8].tasks.tests[0].id==='a'),'görev hücrede');
 });
 
 test('stale generation during the read is a 409 that the route retries; body, size and area errors',async()=>{
@@ -209,7 +185,7 @@ test('real compute-pool worker: async task runs once, shares the dataset cache a
     const service=createCpComputedService({
       guard:{capture:r=>({profile:r.currentUser,key:'k-'+r.currentUser.id,assertResponse(){}})},
       loadProjection:async r=>{const built=projection(r.currentUser);return {value:{buffer:built.buffer,uncompressedBytes:built.buffer.length*10},manifest:{activeGeneration:state.generation,modules:{cp:{checksum:built.checksum}}},assertResponse(){},release(){}};},
-      loadContext:()=>({key:'c1',value:{userId:'moderator',entries:{},answers:{},managedRules:null,plm:null,transitRules:[]}}),
+      loadContext:()=>({key:'c1',value:{userId:'moderator',entries:{},managedRules:null,transitRules:[]}}),
       runCompute:(name,payload,options)=>{estimates.push(options.estimatedBytes);return pool.run(name,payload,options);},
       today:()=>state.day,
     });
@@ -223,7 +199,7 @@ test('real compute-pool worker: async task runs once, shares the dataset cache a
     const second=await createCpComputedService({
       guard:{capture:r=>({profile:r.currentUser,key:'k-'+r.currentUser.id,assertResponse(){}})},
       loadProjection:async r=>{const built=projection(r.currentUser);return {value:{buffer:built.buffer,uncompressedBytes:built.buffer.length*10},manifest:{activeGeneration:state.generation,modules:{cp:{checksum:built.checksum}}},assertResponse(){},release(){}};},
-      loadContext:()=>({key:'c2',value:{userId:'moderator',entries:{},answers:{},managedRules:null,plm:null,transitRules:[]}}),
+      loadContext:()=>({key:'c2',value:{userId:'moderator',entries:{},managedRules:null,transitRules:[]}}),
       runCompute:(name,payload,options)=>{estimates.push(payload.dataset.buffer?'buffer':'cached');return pool.run(name,payload,options);},
       today:()=>state.day,
     }).computed(req(users.moderator),{version:1});
@@ -232,32 +208,6 @@ test('real compute-pool worker: async task runs once, shares the dataset cache a
     // Sorgu görevi aynı işçide hâlâ çalışır (eşzamanlı dinleyici bu görevi yanıtlamaz).
     assert.deepEqual((await pool.run('health',{},{estimatedBytes:MiB,ownerKey:'read-model',generation:'1'})).value,{ok:true});
   }finally{await pool.close();}
-});
-
-test('pending-answer overlay: applies only to this request and user, is part of the cache key, never persisted',async()=>{
-  worker.cache.clear();task.clearHosts();
-  const {service,state}=harness();
-  const base=columns(await service.computed(req(users.moderator),{version:1}));
-  const pick=base.rows.find(row=>row[8]&&Object.keys(row[8].status).length),item=Object.keys(pick[8].status)[0];
-  const target=projection(users.moderator).rows.find(row=>String(row._id)===pick[0]),key=`${Readiness.analyzeOrder(target).orderKey}::${item}`;
-  const overlay={[key]:{state:'rejected',at:'2026-11-20T12:00:00.000Z',by:'moderator',note:'Renk'}};
-  const delta=columns(await service.computed(req(users.moderator),{version:1,since:base.token,answers:overlay}));
-  assert.equal(delta.delta,true);
-  assert.equal(delta.rows.find(row=>row[0]===pick[0])[8].status[item],'rejected','katman uygulandı');
-  assert.deepEqual(state.own,{},'sunucu kaydı değişmedi');
-  // Katmansız aynı istek önbellekteki katmanlı sonucu almaz.
-  const plain=columns(await service.computed(req(users.moderator),{version:1}));
-  assert.equal(plain.rows.find(row=>row[0]===pick[0])[8].status[item],pick[8].status[item]);
-  // Başka kullanıcı etkilenmez.
-  const other=columns(await service.computed(req(users.buyerA),{version:1}));
-  assert.ok(!JSON.stringify(other).includes('rejected'));
-  // Katman kaldırılınca (senkron tamamlandı, sunucu cevabı yok) önceki değere döner.
-  const back=columns(await service.computed(req(users.moderator),{version:1,since:delta.token}));
-  assert.equal(back.rows.find(row=>row[0]===pick[0])[8].status[item],pick[8].status[item]);
-  // İstemci araya giren bir sonucu atmış olabilir: daha eski (geçmişteki) token da delta alır.
-  const older=columns(await service.computed(req(users.moderator),{version:1,since:base.token,answers:overlay}));
-  assert.equal(older.delta,true,'geçmişteki token ile delta');
-  assert.deepEqual(older.rows.map(row=>row[0]),[pick[0]],'yalnız tabana göre değişen satır');
 });
 
 test('an edit (new generation, new data version) keeps the decision host and recomputes only the affected rows (#1078 alt PR 3)',async()=>{

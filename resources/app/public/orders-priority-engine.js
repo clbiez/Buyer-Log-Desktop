@@ -1,9 +1,9 @@
 /* Siparişler (Orders) öncelik motoru — SAF: DOM, ağ, depolama yok.
  *
  * CP ile aynı kanonik motorlar kullanılır: taban analiz cp-readiness-engine,
- * kurallar cp-rules-engine. Fark: Siparişler'de kontrol listesi (checklist)
- * YOKTUR; kurallar checklistEnabled:false ve boş cevaplarla değerlendirilir.
- * Checklist'e bağlı koşullar bu yüzden "notApplicable" sayılır ve tetiklenmez.
+ * kurallar cp-rules-engine. Yalnız öncelik kuralları değerlendirilir;
+ * kaldırılan CP Checklist kuralları ve onlara bağlı kurallar
+ * Rules.dropChecklistRules ile normalizasyondan önce düşürülür.
  *
  * Bu modül worker'da (orders-priority-worker.js), worker yoksa ana iş
  * parçacığında parça parça ve Node testlerinde aynı kodla çalışır.
@@ -28,11 +28,11 @@
     const context = spec.context || {};
     const priorityCatalog = Array.isArray(spec.priorityCatalog) ? spec.priorityCatalog : null;
     if (OD && typeof OD.setPriorityCatalog === 'function') OD.setPriorityCatalog(priorityCatalog);
-    const rules = (Array.isArray(spec.rules) ? spec.rules : [])
-      .map(rule => Rules.normalizeRule(rule, { kind: rule && rule.kind, priorityCatalog: priorityCatalog || undefined }))
+    const rules = Rules.dropChecklistRules(Array.isArray(spec.rules) ? spec.rules : []).rules
+      .map(rule => Rules.normalizeRule(rule, { priorityCatalog: priorityCatalog || undefined }))
       .filter(rule => rule && rule.kind === 'priority');
     const preparedRules = typeof Rules.prepareEvaluation === 'function' ? Rules.prepareEvaluation(rules) : null;
-    const options = { rules, preparedRules, answers: {}, checklistEnabled: false, priorityCatalog: priorityCatalog || undefined };
+    const options = { rules, preparedRules, priorityCatalog: priorityCatalog || undefined };
     if (spec.today != null) options.today = spec.today;
     function evaluateRow(row) {
       if (!row || typeof row !== 'object') return { priority: '', trackingTags: [], priorityTags: [] };

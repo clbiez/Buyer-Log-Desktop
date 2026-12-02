@@ -24,7 +24,6 @@ const worker=require('../server/lib/read-model/read-model-worker');
 const computedTask=require('../server/lib/read-model/cp-computed-task');
 const queryTask=require('../server/lib/read-model/cp-query-task');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
-const Merge=require('../public/checklist-answer-merge-engine');
 const rules=require('../public/business-rules'),schema=require('../public/column-schema'),dates=require('../public/date-dimension');
 const rowGroups=require('../public/table-search-row-groups'),fields=require('../server/lib/canonical-fields');
 const optionStats=require('../public/model-option-stats');
@@ -98,16 +97,16 @@ function projections(rows=PARITY_ROWS){
 const CONTEXT=createContextLoader({
   // 2026-11-21: yerleşik kural yok; eski tanımlar kullanıcı kuralı olarak kurulur.
   preferences:{load:()=>({entries:Object.fromEntries(Object.entries(require('./fixtures/legacy-builtin-rules').storeEntries()).map(([k,v])=>[k,{value:v}]))})},
-  roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}}),
-  managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],checklistStatuses:[],revision:0}),// Vasıta tipine bağlı kurallar (fixture vasıtaları). delType:'' hiçbir vasıtayla eşleşmez: üretim aşamasındaki
+  roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}}),
+  managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],revision:0}),// Vasıta tipine bağlı kurallar (fixture vasıtaları). delType:'' hiçbir vasıtayla eşleşmez: üretim aşamasındaki
   // satırlar kuralsız (UNKNOWN) kalır ve öncelik çeşitliliği yalnız sevk edilmiş satırlardan gelirdi.
   transitRules:()=>['Gemi','Uçak','TIR','Gemi+Uçak','Kamyon'].map((delType,i)=>({id:'t-'+i,seasons:[],countries:[],delType,days:35,exfStart:'',exfEnd:''})),
-  plmPayload:()=>({models:{},updatedAt:null}),checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>'r1',merge:(own,shared)=>Merge.merge(own,shared)})({id:'u'}).value;
+  revision:()=>'r1'})({id:'u'}).value;
 async function serverRun(projection,kind,request){
   const deps={cache:worker.cache,engine};
   const dataset={datasetKey:'cp-window-'+projection.id,scopeKey:'cp-overview'};
   if(!worker.cache.get(dataset.datasetKey))dataset.buffer=Uint8Array.from(zlib.gzipSync(Buffer.from(projection.json))).buffer;
-  const out=await queryTask.execute({dataset,scopeKey:'s-'+projection.id,lang:'tr',context:CONTEXT,tasks:[],kind,request},deps);
+  const out=await queryTask.execute({dataset,scopeKey:'s-'+projection.id,lang:'tr',context:CONTEXT,kind,request},deps);
   assert.ok(out.result,'işçi sonucu döndü');return out;
 }
 // Tarayıcıdaki ensureCpLoaded (reviveServerDates → gerçek normalizeCPDates) + alt PR 1 hesaplanmış sütunları (Priority, etiketler).
@@ -217,7 +216,7 @@ async function runScopes(rows){
     // Hesaplanmış sütunlar: aynı işçi önbelleği (ensureComputed) → istemci satırlarına.
     const deps={cache:worker.cache,engine};
     const dataset={datasetKey:'cp-window-'+projection.id,scopeKey:'cp-overview',buffer:Uint8Array.from(zlib.gzipSync(Buffer.from(projection.json))).buffer};
-    const columns=JSON.parse((await computedTask.execute({dataset,scopeKey:'s-'+projection.id,lang:'tr',context:CONTEXT,tasks:[]},deps)).body);
+    const columns=JSON.parse((await computedTask.execute({dataset,scopeKey:'s-'+projection.id,lang:'tr',context:CONTEXT},deps)).body);
     const computed=new Map(columns.rows.map(row=>[row[0],row]));
     const client=loadClient();
     client.state.cp={rows:clientRowsFrom(projection,client,computed)};
@@ -261,7 +260,7 @@ test('sunucunun değerlendiremediği durumlar eski yola düşer (sessiz yanlış
     [{colFilters:{'Ex-factory':{revision:'revised'}}},'filter:Ex-factory'],
     [{colFilters:{'Supp. FOB':{values:['1,00']}}},'filter:Supp. FOB'],
     [{colFilters:{'Fabric (PLM)':{values:['x']}}},'filter:Fabric (PLM)'],
-    [{colFilters:{'__checklist__pps':{values:['Onaylandı']}}},'filter:__checklist__pps'],
+    [{colFilters:{'__f_fc_risk':{values:['EVET']}}},'filter:__f_fc_risk'],
     [{colFilters:{Priority:{range:{min:0,max:1}}}},'filter:Priority'],
     [{sort:{key:'Licensor',dir:1}},'sort:Licensor'],
     [{sort:{key:'Ex→Retail',dir:1}},'sort:Ex→Retail'],

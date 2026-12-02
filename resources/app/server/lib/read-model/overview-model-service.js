@@ -9,8 +9,8 @@
  *    kullanıcının 'cp' alanı varsa yüklenir (istemcideki BLCanAccessArea('cp')).
  *  - Yanıt öncesi captured.assertResponse() + lease.assertResponse(): okuma
  *    sırasında yetki/veri nesli değişirse 409 COMPUTE_STALE_GENERATION.
- * Kullanıcıya özel karar bağlamı (CP kuralları, checklist ayarları ve cevapları,
- * Moderatör kuralları, PLM numune verisi, transit kuralları) loadContext(req)
+ * Kullanıcıya özel karar bağlamı (CP kuralları ve ayarları, Moderatör kuralları,
+ * transit kuralları) loadContext(req)
  * ile sunucu kaynaklarından okunur; bağlam revizyonu önbellek anahtarına girer.
  * Önbellek: (yetki damgası, nesiller, bağlam revizyonu, filtre imzası, dil)
  * anahtarlı sınırlı LRU.
@@ -51,18 +51,17 @@ function validateRequest(raw){
 }
 
 /* Sunucu kaynaklarından kişisel karar bağlamı. İstemcideki BLStorage ile aynı
-   öncelik: kişisel kayıt, yoksa rol varsayılanı. Checklist cevapları istemcideki
-   supplier-sync gibi paylaşılan cevap deposuyla birleştirilir. */
+   öncelik: kişisel kayıt, yoksa rol varsayılanı. */
 /* Bağlam anahtarı (#1077): karar barındırıcısına giden girdilerin içerik özeti +
    revision(profile) (takvim/gün gibi girdide olmayan bağımlılıklar). Kullanıcının
    CP kararına girmeyen bir tercihi (tablo sütun durumu, tema, yerleşim…) değişince
    anahtar değişmez; Genel Bakış tam modeli ve barındırıcı yeniden hesaplanmaz. */
-/* Karar barındırıcısında çalışan betiklerin (overview-decision-host SCRIPTS + checklist-supplier-sync)
+/* Karar barındırıcısında çalışan betiklerin (overview-decision-host SCRIPTS)
    HİÇ okumadığı lcw.cp.* arayüz durumu: boyut filtreleri, görsel boyutu, BOM işaretleri. Girdiye ve
    anahtara alınmaz; aksi halde bir filtre kaydı Genel Bakış tam modelini ve CP kararlarını baştan
    hesaplatır (#1078 alt PR 2/3). Bekçi: read-model-cp-window-route.test.js (betik taraması). */
 const UI_ONLY_ENTRY=/^lcw\.cp\.(?:dimFilters|imageSize|bomControl)\./;
-function createContextLoader({preferences,roleEntries,managedRules,transitRules,plmPayload,checklistPayload,revision,merge}){
+function createContextLoader({preferences,roleEntries,managedRules,transitRules,revision}){
   return function loadContext(profile){
     const entries={},roles=roleEntries(profile)||{},personal=(preferences.load(profile.id)||{}).entries||{};
     for(const source of [roles,personal]){
@@ -71,10 +70,7 @@ function createContextLoader({preferences,roleEntries,managedRules,transitRules,
         entries[name]=String(entry.value);
       }
     }
-    let own={};
-    try{const parsed=JSON.parse(entries['lcw.cp.checklist.v1']||'{}');own=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{};}catch(_){own={};}
-    const value={userId:String(profile.id),entries,answers:merge(own,checklistPayload()||{}),managedRules:managedRules()||null,
-      plm:plmPayload()||null,transitRules:transitRules(profile)||[]};
+    const value={userId:String(profile.id),entries,managedRules:managedRules()||null,transitRules:transitRules(profile)||[]};
     const rev=revision(profile);
     return {key:hash(JSON.stringify([rev,value])),value,revision:rev};
   };

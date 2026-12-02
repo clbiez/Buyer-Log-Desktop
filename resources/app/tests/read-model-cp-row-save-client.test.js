@@ -300,7 +300,8 @@ test('CP read-model requests: at most 2 in flight per tab; a row save drops queu
 });
 
 test('computed-columns request goes through the limiter; a save abort is not an error (no session-wide fallback to the 30k client path) and is rescheduled after the save',()=>{
-  const schedule=SOURCE.slice(SOURCE.indexOf("job.promise=(async()=>{"),SOURCE.indexOf("/* checklist-supplier-sync.js için sağlayıcı"));
+  const full=extractFunction(SOURCE,'scheduleCpComputedColumns'),schedule=full.slice(full.indexOf("job.promise=(async()=>{"));
+  assert.ok(schedule.length>200,'scheduleCpComputedColumns gövdesi bulundu');
   assert.match(schedule,/await cpRMLimitedFetch\('\/api\/read-model\/cp\/computed'/);
   assert.doesNotMatch(schedule,/await fetch\('\/api\/read-model\/cp\/computed'/);
   const abort=schedule.indexOf('if(error&&error.aborted)'),disable=schedule.indexOf('cpComputed.disabled=true');

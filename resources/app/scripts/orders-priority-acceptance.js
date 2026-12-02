@@ -1,6 +1,6 @@
 'use strict';
 // Real Buyer Log on isolated demo data: Orders gets the Priority column from the
-// checklist-free worker path, and Backlog uses Orders priorities for orders that
+// priority worker path, and Backlog uses Orders priorities for orders that
 // are not in CP. CP is cut to 200 lines to mirror real use (CP ~200, Orders 30–50k).
 // Requires Playwright + Chromium. No production data is read.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
@@ -47,7 +47,7 @@ async function api(url,body){
   await page.waitForFunction(()=>typeof switchTab==='function',null,{timeout:90000});
   await page.getByText(/Buyer Log'a devam et|Continue to Buyer Log/).click({timeout:4000}).catch(()=>{});
   await page.waitForFunction(()=>!document.getElementById('blBootGuard'),null,{timeout:90000});
-  // CP ~200 satır; bir özel etiket + checklist'ten bağımsız kural; checklist'e bağlı yerleşikler de açık.
+  // CP ~200 satır; bir özel etiket + bir öncelik kuralı.
   const tag=await page.evaluate(async()=>{
     await window.BLPerf.ensureFeature('cpAssistant');
     if(state.cp&&state.cp.rows.length>200){state.cp.rows=state.cp.rows.slice(0,200);invalidateUnifiedPriorityDecisions('acceptance-cp-200',['cp']);}
@@ -65,7 +65,7 @@ async function api(url,body){
     header:Boolean(document.querySelector('#ordersTable th[data-k="Priority"]')),
     stats:window.BLOrdersPriority.stats(),rows:state.orders.rows.length,
     tagged:state.orders.rows.filter(r=>r.Priority===id).length,
-    checklistAction:state.orders.rows.filter(r=>r.Priority==='ACTION_THIS_WEEK').length,
+    actionThisWeek:state.orders.rows.filter(r=>r.Priority==='ACTION_THIS_WEEK').length,
     cells:[...document.querySelectorAll('#ordersTable tbody tr')].slice(0,30).map(tr=>tr.querySelector('td[data-k="Priority"]')?.textContent.trim()||'').filter(Boolean).length,
   }),tag);
   // Worker'a giden izdüşümlü satırlar, tam satırla aynı sonucu vermeli (tüm demo satırları).
@@ -94,7 +94,7 @@ async function api(url,body){
   await page.evaluate(async()=>{switchTab('backlog');await BLPerf.ensureFeature('backlogAnalysis');});
   await page.waitForFunction(id=>document.querySelector(`#backlogOverview .blvPriorityTile[data-priority-code="${id}"]`),tag,{timeout:120000});
   const backlog=await page.evaluate(id=>{const tile=document.querySelector(`#backlogOverview .blvPriorityTile[data-priority-code="${id}"]`);return {title:tile.getAttribute('title')||'',value:tile.querySelector('.bpaTileValue').textContent.trim()};},tag);
-  assert.match(backlog.title,/Siparişler \(checklist hariç\)/,'tile names the Orders source: '+backlog.title);
+  assert.match(backlog.title,/Siparişler/,'tile names the Orders source: '+backlog.title);
   console.log({orders,backlog,errors});
   assert.deepEqual(errors,[]);
   console.log('PASS');

@@ -17,7 +17,6 @@ const facts = {
     'Empty Text': '',
   },
   derived: {},
-  checklist: {},
 };
 
 test('v9.80 basic condition compares two fields without changing the legacy shape', () => {
@@ -81,12 +80,12 @@ test('v9.80 invalid formulas return actionable validation errors and unknown fie
 });
 
 test('v9.80 empty operands never crash or match numeric/date rules', () => {
-  const emptyFacts = { row: { 'A Date': '', 'Number A': '' }, derived: {}, checklist: {} };
+  const emptyFacts = { row: { 'A Date': '', 'Number A': '' }, derived: {} };
   assert.equal(Rules.evaluateExpression('=TODAY()>[A Date]', emptyFacts, { today: '2026-09-11' }).value, false);
   assert.equal(Rules.evaluateExpression('=[Number A]>0', emptyFacts).value, false);
 });
 
-test('v9.80 formula rules are normalized once and evaluated by the shared priority/checklist engine', () => {
+test('v9.80 formula rules are normalized once and evaluated by the shared priority engine', () => {
   const rule = Rules.normalizeRule({
     id: 'formula-rule', kind: 'priority', mode: 'formula', target: 'CRITICAL',
     formula: '=AND([Status]="Approved",[Number A]>[Number B])',
@@ -94,9 +93,10 @@ test('v9.80 formula rules are normalized once and evaluated by the shared priori
   });
   assert.equal(rule.mode, 'formula');
   assert.equal(Rules.matchesRule(rule, facts), true);
-  assert.equal(Rules.customChecklistItems({ sourceRow: facts.row }, [
-    Rules.normalizeRule({ id: 'check-formula', kind: 'checklist', mode: 'formula', formula: '=TRUE', name: 'Check' }),
-  ], {}).length, 1);
+  // The same compiled formula drives priority evaluation of an order.
+  const result = Rules.evaluateOrder({ sourceRow: facts.row, priority: 'ON_TRACK' }, { rules: [rule] });
+  assert.equal(result.priority, 'CRITICAL');
+  assert.equal(result.ruleState['formula-rule'], 'matched');
 });
 
 test('v9.80 formula source is parsed safely and never compiled as JavaScript', () => {

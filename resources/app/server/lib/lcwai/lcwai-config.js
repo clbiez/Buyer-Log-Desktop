@@ -44,7 +44,6 @@ const DEFAULT_MODEL = MODELS[0].key;
 const REASONING_LEVELS = Object.freeze(['Low', 'Medium', 'High']);
 const DEFAULT_REASONING_LEVEL = 'High';
 const SOURCE_DEFAULTS = Object.freeze({
-  'test-report-assess': Object.freeze({ reasoningLevel: 'High' }),
 });
 
 const DEFAULTS = Object.freeze({
