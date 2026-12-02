@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-save-storage-quota",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Tarayıcı deposu dolsa da Koleksiyon değişikliği sunucuya kaydedilir",
+        "en": "Collection changes are saved to the server even when browser storage is full"
+      },
+      "body": {
+        "tr": "Sunucuya ulaşılamadığı sırada Koleksiyon satırları bu bilgisayarın tarayıcı deposunu doldurursa \"tarayıcı depolama sınırı dolmuş olabilir\" hatası veriliyor ve değişiklik sunucuya kaydedilmek üzere sıraya alınmıyordu. Tarayıcı deposu yalnız yedek kopyadır; artık dolu olsa da değişiklik sunucuya kaydedilmeye devam eder ve kayıt bitene kadar uygulamayı kapatmamanız için uyarı gösterilir.",
+        "en": "If Collection rows filled this computer's browser storage while the server was unreachable, a \"browser storage may be full\" error was shown and the change was not queued to be saved to the server. Browser storage is only a backup copy; now the change keeps being saved to the server even when it is full, and a warning asks you not to close the app until the save completes."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

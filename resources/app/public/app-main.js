@@ -31618,12 +31618,19 @@ function saveKolRows(){
     kolRows=kolNormalizeModelGroups(kolRows);
     // Görseller sunucu destekliyse ayrı kalıcı dosya deposundadır; satırlarda yalnız
     // küçük URL/ref bilgisi tutulur. Sunucu erişilemezse base64 geriye uyumluluk için korunur.
-    const json = JSON.stringify(kolRows);
-    BLStorage.setItem(KOL_STORAGE_KEY, json);
+    /* 8.0.33: tarayıcı deposu yalnız önbellektir; asıl kayıt sunucuya gider. Kota dolunca (sunucu
+       kesintisinde base64 görseller satırları büyütür) yerel yazım fırlatıyor, sunucu kaydı da HİÇ
+       kuyruğa girmiyordu. Önbellek hatası artık sunucu kaydını engellemez. */
+    let cacheError=null;
+    try{BLStorage.setItem(KOL_STORAGE_KEY, JSON.stringify(kolRows));}catch(e){cacheError=e;}
     try{localStorage.setItem(kolWorkspaceLocalKey(kolWorkspaceOwnerId),JSON.stringify({rows:kolRows,manufacturers:kolManufacturersForPersistence(),customColumns:kolCustomCols,statusCatalog:kolStatusEntries(),nextId:kolNextId,_revision:kolWorkspaceRevision}));}catch(_){}
     kolPersistPendingWorkspace(kolWorkspaceSaving?'saving':'pending');
     kolQueueWorkspaceSave();
     scheduleOverviewCollectionSummaryRender();
+    // Kota dolu kaldıkça her düzenlemede tekrarlanmaz: en çok dakikada bir.
+    if(cacheError&&Date.now()-(saveKolRows.quotaWarnedAt||0)>60000&&(saveKolRows.quotaWarnedAt=Date.now()))showToast(appLang==='en'
+      ?'Browser storage on this computer is full; the Collection change is still being saved to the server. Do not close Buyer Log until the save completes.'
+      :'Bu bilgisayarın tarayıcı deposu dolu; Koleksiyon değişikliği sunucuya kaydedilmeye devam ediyor. Kayıt tamamlanana kadar Buyer Log\'u kapatmayın.');
     return true;
   }catch(e){
     showToast((appLang==='en'?'Could not save the collection (browser storage may be full): ':'Koleksiyon kaydedilemedi (tarayıcı depolama sınırı dolmuş olabilir): ')+e.message);
