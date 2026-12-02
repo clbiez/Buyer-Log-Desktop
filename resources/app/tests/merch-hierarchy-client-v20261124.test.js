@@ -78,7 +78,7 @@ test('bütün filtre yüzeyleri aynı modülü kullanır', () => {
     'detail-drawer.js': [/columnKey:col\.key\|\|key/],
     'quotations.js': [/BLMerchHierarchy\?\.decorate/],
     'lfl.js': [/item:'\.lflDimOption'/, /item:'\.lflCustomCompareOption'/, /item:'\.lflScenarioValueOption'/],
-    'pricing-desk.js': [/item:'\.pdCheck'/],
+    'pricing-desk.js': [/item:'\.cfpItem'/],
     'price-supplier-analysis.js': [/item:'\.psaMultiOption'/, /BLMerchHierarchy\.searchText/],
     'backlog-plan-actual.js': [/decorateSelect\(select,select\.dataset\.bpaFilter\)/],
     'overview-global-flow.js': [/\['mag','mmyg'\]\.forEach\(key=>window\.BLMerchHierarchy/],

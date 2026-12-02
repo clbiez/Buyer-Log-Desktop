@@ -217,12 +217,6 @@
 
 /* ANALİZ */
 .pdFilters{display:flex;flex-wrap:wrap;gap:6px}
-.pdFilter{position:relative}
-.pdFilter>summary{display:inline-flex;align-items:center;gap:5px;height:var(--ui-control-height);padding:0 9px;cursor:pointer;list-style:none}
-.pdFilter>summary::-webkit-details-marker{display:none}
-.pdFilter>summary .ic{width:12px;height:12px}
-.pdFilter>summary b{min-width:16px;padding:0 4px;text-align:center}
-.pdFilterList{position:absolute;left:0;top:calc(100% + 4px);width:260px;max-height:320px;overflow:auto;padding:6px}
 .pdAnalysisMain{min-width:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
 .pdHeatScroll{overflow:auto}
 .pdHeat,.pdScore{border-collapse:separate;border-spacing:0;min-width:100%}

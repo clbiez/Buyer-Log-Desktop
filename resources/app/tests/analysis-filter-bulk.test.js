@@ -22,14 +22,19 @@ test('LFL bulk actions select visible values, preserve hidden selections and oth
   clear.click();assert.deepEqual([...selected],['Hidden']);assert.equal(renders,5);
 });
 
-test('Pricing Desk bulk actions select all 20 options, persist, reopen drawer and preserve other filters',()=>{
-  const all=button({pdAbulk:'all',pdAdim:'manufacturer'}),clear=button({pdAbulk:'clear',pdAdim:'manufacturer'});
-  const a={filters:{country:['TR']}},state={drill:{}};let renders=0,saves=0,opened=0;
-  const body={querySelectorAll:()=>[all,clear],querySelector(){return {closest(){return {setAttribute(name,value){assert.equal(name,'open');assert.equal(value,'');opened++;}};}};}};
-  const code=handlerBlock(read('pricing-desk.js'),"    body.querySelectorAll('[data-pd-abulk]')","    body.querySelectorAll('[data-pd-afilter]')");
-  const observations=Array.from({length:20},(_,i)=>({manufacturer:`Demo ${i}`}));
-  vm.runInNewContext(code,{body,a,state,observations,E:{dimensionValues:rows=>rows.map(row=>({label:row.manufacturer}))},ANALYSIS_KEY:'analysis',analysisPrefs:()=>a,store:{set(key,value){assert.equal(key,'analysis');assert.equal(value,a);saves++;}},renderAnalysis(){renders++;}});
-  all.click();assert.equal(a.filters.manufacturer.length,20);assert.equal(new Set(a.filters.manufacturer).size,20);assert.deepEqual(a.filters.country,['TR']);assert.equal(state.drill,null);
-  a.filters.manufacturer.splice(0,3);assert.equal(a.filters.manufacturer.length,17);
-  clear.click();assert.equal(a.filters.manufacturer,undefined);assert.deepEqual(a.filters.country,['TR']);assert.equal(renders,2);assert.equal(saves,2);assert.equal(opened,2);
+test('Pricing Desk filters use the shared BL filter panel: Select all keeps all 20 options, apply persists, other dimensions are preserved',()=>{
+  // v2026-12-02: <details> listeleri yerine ortak colFilterPanel (tek açık panel, dışarı tıklayınca kapanır).
+  // Toplu seçim panelde görünen kutuları işaretler; Uygula sonucu nextValueFilter belirler.
+  const source=read('pricing-desk.js');
+  const fn=handlerBlock(source,'  function nextValueFilter(','  function openValueFilter(');
+  const run=vm.runInNewContext(`${fn};({nextValueFilter})`,{}).nextValueFilter,nextValueFilter=(...args)=>{const out=run(...args);return out==null?out:[...out];};
+  const values=Array.from({length:20},(_,i)=>`Demo ${i}`);
+  assert.equal(nextValueFilter(values,null,values,false),null,'tümü seçili = filtre yok');
+  assert.deepEqual(nextValueFilter(values,null,values.slice(0,17),false),values.slice(0,17));
+  assert.deepEqual(nextValueFilter(values,new Set(['Demo 0']),['Demo 5'],true),['Demo 0','Demo 5'],'Geçerli Seçime Ekle birleştirir');
+  assert.equal(nextValueFilter(values,new Set(values.slice(0,10)),values.slice(10),true),null);
+  const opener=handlerBlock(source,"    body.querySelectorAll('[data-pd-afilter-open]')","    body.querySelectorAll('[data-pd-acell]')");
+  assert.match(opener,/const next=\{\.\.\.\(a\.filters\|\|\{\}\)\};if\(list&&list\.length\)next\[dim\]=list;else delete next\[dim\];/,'diğer boyutlar korunur');
+  assert.match(opener,/store\.set\(ANALYSIS_KEY,analysisPrefs\(\)\);renderAnalysis\(body\);/,'kalıcı');
+  assert.match(source,/panel\.querySelectorAll\('\.cfpAll'\)\.forEach\(btn=>btn\.addEventListener\('click',\(\)=>\{visibleBoxes\(\)\.forEach\(box=>\{box\.checked=btn\.dataset\.v==='all';\}\)/,'Tümü/Temizle görünen değerleri işaretler');
 });

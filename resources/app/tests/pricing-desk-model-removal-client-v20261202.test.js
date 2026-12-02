@@ -166,3 +166,30 @@ test('seçim çubuğunun sayım sorgusu seçim yokken sıfır maliyetlidir (yerl
   assert.doesNotMatch(DESK.slice(DESK.indexOf('  function activeMatrixView(){'), DESK.indexOf('\n', DESK.indexOf('  function activeMatrixView(){'))), /getClientRects|offsetParent/);
   assert.match(DESK, /selectedCount:selectedCountNow,/);
 });
+
+/* ---------- Analiz filtreleri (v2026-12-02) ---------- */
+test('Analiz filtreleri BL genelindeki düğme + ortak panel; tek panel, dışarı tıklama/Esc kapatır; MB Ay boyutu', () => {
+  assert.doesNotMatch(DESK, /<details class="pdFilter/, 'yerel <details> listeleri yok (üst üste açılıp kapanmıyordu)');
+  assert.match(DESK, /class="navActionBtn dimFilterBtn\$\{chosen\.length\?' hasFilter':''\}" data-pd-afilter-open=/);
+  assert.match(DESK, /function openValueFilter\(\{anchor,label,values,current=null/);
+  assert.match(DESK, /openValueFilter\(\{anchor:button,label:filterDimLabel\(dim\),current,extraClass:'pdAnalysisFilterPanel'/);
+  assert.match(DESK, /openValueFilter\(\{anchor,label:matrixFilterLabel\(dim\),values:values\.map/, 'matris başlık filtresi aynı paneli kullanır');
+  const open = DESK.slice(DESK.indexOf('  function openValueFilter('), DESK.indexOf('  function openMatrixFilter('));
+  assert.match(open, /closeMatrixFilter\(\);/, 'yeni panel açılmadan önceki kapanır');
+  assert.match(open, /matrixFilterDocHandler=event=>\{if\(matrixFilterPanel&&!matrixFilterPanel\.contains\(event\.target\)&&!anchor\?\.contains\?\.\(event\.target\)\)closeMatrixFilter\(\);\};/);
+  assert.match(open, /if\(event\.key==='Escape'\)/);
+  assert.match(DESK, /const FILTER_DIMS=\['season','inStoreMonth','classification'/);
+  assert.match(DESK, /inStoreMonth:mbMonthKey\(req,line\)/);
+  assert.match(UI_CSS, /html\[data-ui-system="manifest"\] \.pdFilters \.dimFilterBtn\.hasFilter/, 'düğme görünümü CP/Siparişler ile ortak');
+});
+test('MB Ay değeri dilden bağımsız YYYY-MM; panelde aktif dilde ay adı', () => {
+  const block = DESK.slice(DESK.indexOf('  const mbMonthFormats='), DESK.indexOf('  function filterDimLabel('));
+  const make = (lang, monthCode) => new Function('Q', 'isEn', `${block};return {mbMonthKey,mbMonthDisplay};`)(() => ({ fieldRaw: (req, line) => line.inStoreMonth, monthCode }), () => lang === 'en');
+  const tr = make('tr', raw => ({ '202706': '202706', 'HAZİRAN 2027': '202706', 'x': '' })[raw] || '');
+  assert.equal(tr.mbMonthKey({}, { inStoreMonth: 'HAZİRAN 2027' }), '2027-06');
+  assert.equal(tr.mbMonthKey({}, { inStoreMonth: '202706' }), '2027-06', 'farklı yazımlar tek değerde birleşir');
+  assert.equal(tr.mbMonthKey({}, { inStoreMonth: 'x' }), '—');
+  assert.match(tr.mbMonthDisplay('2027-06'), /Haziran 2027/i);
+  assert.match(make('en', () => '').mbMonthDisplay('2027-06'), /June 2027/);
+  assert.equal(tr.mbMonthDisplay('—'), '—');
+});

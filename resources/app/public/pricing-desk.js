@@ -1134,26 +1134,33 @@
      colFilterPanel dili): birden çok alanı olan başlıkta üstte alan seçimi,
      değer listesinde arama, Tümü/Temizle, Uygula/Ekle/Kaldır. Değer listesi diğer
      filtrelerden geçen modellerden kurulur (Excel'deki gibi kademeli). */
-  let matrixFilterPanel=null,matrixFilterDocHandler=null;
+  let matrixFilterPanel=null,matrixFilterDocHandler=null,matrixFilterAnchor=null;
   function closeMatrixFilter(){
     if(matrixFilterPanel){matrixFilterPanel.remove();matrixFilterPanel=null;}
+    if(matrixFilterAnchor){matrixFilterAnchor.setAttribute?.('aria-expanded','false');matrixFilterAnchor=null;}
     if(matrixFilterDocHandler){document.removeEventListener('mousedown',matrixFilterDocHandler,true);matrixFilterDocHandler=null;}
   }
-  function openMatrixFilter(view,dims,anchor,dim){
+  /* ORTAK DEĞER FİLTRESİ PANELİ (v2026-12-02). Matris başlık filtreleri ve Analiz filtreleri BL genelindeki
+     colFilterPanel'i kullanır: arama, Tümü/Temizle, Uygula · Geçerli Seçime Ekle · Filtreyi Kaldır, seçililer
+     başta; aynı anda tek panel açıktır, dışarı tıklama ve Esc kapatır, tetikleyici aria-expanded taşır.
+     values: [{value, display, count}] · current: seçili değerler (Set) ya da null (filtre yok = hepsi seçili). */
+  function nextValueFilter(values,current,chosen,add){
+    const next=new Set(add?[...(current||[]),...chosen]:chosen);
+    return next.size===values.length&&values.every(value=>next.has(value))?null:[...next];
+  }
+  function openValueFilter({anchor,label,values,current=null,tabsHtml='',extraClass='',onApply,onTab,decorate}){
     closeMatrixFilter();
     if(typeof closeHeaderFilter==='function')closeHeaderFilter();
-    const {host,req}=view,context=matrixContext(),validDims=new Set(matrixFilterDims(context));if(!validDims.has(dim))return;
-    const all=E.requestMatrix(req).models,values=matrixFilterValues(req,all,dim,validDims),current=matrixFilters.get(req.id)?.get(dim);
-    const blank=L('(boş)','(blank)'),search=window.BLTableSearch;
-    const ordered=values.slice().sort((a,b)=>Number(Boolean(current?.has(b)))-Number(Boolean(current?.has(a))));
-    const tabs=dims.length>1?`<div class="pdSeg pdFilterDims" role="tablist">${dims.map(key=>`<button type="button" role="tab" data-pd-filter-dim="${esc(key)}" aria-selected="${key===dim?'true':'false'}" class="${key===dim?'isActive':''}${matrixFilters.get(req.id)?.has(key)?' filterActive':''}">${esc(matrixFilterLabel(key))}</button>`).join('')}</div>`:'';
-    const panel=document.createElement('div');panel.className='colFilterPanel quotationColFilterPanel pdMatrixFilterPanel';panel.dataset.uiMigrated='commercial';
-    panel.setAttribute('role','dialog');panel.setAttribute('aria-label',L(`${matrixFilterLabel(dim)} filtresi`,`${matrixFilterLabel(dim)} filter`));
-    panel.innerHTML=`${tabs}<input type="text" class="cfpSearch" placeholder="${esc(L('Ara…','Search…'))}" aria-label="${esc(L('Değer ara','Search values'))}">
+    const blank=L('(boş)','(blank)'),search=window.BLTableSearch,keys=values.map(item=>item.value);
+    const ordered=values.slice().sort((a,b)=>Number(Boolean(current?.has(b.value)))-Number(Boolean(current?.has(a.value))));
+    const panel=document.createElement('div');panel.className=`colFilterPanel quotationColFilterPanel${extraClass?' '+extraClass:''}`;panel.dataset.uiMigrated='commercial';
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-label',L(`${label} filtresi`,`${label} filter`));
+    panel.innerHTML=`${tabsHtml}<input type="text" class="cfpSearch" placeholder="${esc(L('Ara…','Search…'))}" aria-label="${esc(L('Değer ara','Search values'))}">
       <div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">${esc(L('Tümü','All'))}</button><button type="button" class="cfpAll" data-v="none">${esc(L('Temizle','Clear'))}</button></div>
-      <div class="cfpList">${ordered.map(value=>{const checked=!current||current.has(value),display=value||blank;return `<label class="cfpItem" data-txt="${esc(display.toLocaleLowerCase('tr-TR'))}"><input type="checkbox" value="${esc(value)}" ${checked?'checked':''}> ${value?esc(value):`<i>${esc(display)}</i>`}</label>`;}).join('')||`<div class="pricingEmptyState">${esc(L('Filtrelenecek değer yok.','No values to filter.'))}</div>`}</div>
+      <div class="cfpList">${ordered.map(item=>{const checked=!current||current.has(item.value),display=item.display||item.value||blank;return `<label class="cfpItem" data-txt="${esc(display.toLocaleLowerCase('tr-TR'))}"><input type="checkbox" value="${esc(item.value)}" ${checked?'checked':''}> ${item.value?`<span>${esc(display)}</span>`:`<i>${esc(display)}</i>`}${Number.isFinite(item.count)?` <small class="cfpCount">${item.count}</small>`:''}</label>`;}).join('')||`<div class="pricingEmptyState">${esc(L('Filtrelenecek değer yok.','No values to filter.'))}</div>`}</div>
       <div class="cfpApplyRow"><button type="button" class="cfpApplySelection">${esc(L('Uygula','Apply'))}</button><button type="button" class="cfpAddSelection">${esc(L('Geçerli Seçime Ekle','Add to Current'))}</button><button type="button" class="numFilterClear cfpRemoveSelection">${esc(L('Filtreyi Kaldır','Remove Filter'))}</button></div>`;
-    document.body.appendChild(panel);matrixFilterPanel=panel;
+    document.body.appendChild(panel);matrixFilterPanel=panel;matrixFilterAnchor=anchor;anchor?.setAttribute?.('aria-expanded','true');
+    try{decorate?.(panel.querySelector('.cfpList'));}catch(_){}
     if(window.BLFloatingPlacement?.place)window.BLFloatingPlacement.place(panel,anchor,{left:rect=>rect.left});
     try{window.BLMotionPlus?.play?.('card',panel);}catch(_){}
     const pin=()=>{if(typeof pinCheckedFilterChoices==='function')pinCheckedFilterChoices(panel);};
@@ -1161,30 +1168,35 @@
     pin();
     const visibleBoxes=()=>[...panel.querySelectorAll('.cfpItem')].filter(item=>item.style.display!=='none').map(item=>item.querySelector('input'));
     panel.querySelectorAll('.cfpAll').forEach(btn=>btn.addEventListener('click',()=>{visibleBoxes().forEach(box=>{box.checked=btn.dataset.v==='all';});pin();}));
-    panel.querySelectorAll('[data-pd-filter-dim]').forEach(btn=>btn.addEventListener('click',()=>openMatrixFilter(view,dims,anchor,btn.dataset.pdFilterDim)));
+    if(onTab)panel.querySelectorAll('[data-pd-filter-dim]').forEach(btn=>btn.addEventListener('click',()=>onTab(btn.dataset.pdFilterDim)));
     const input=panel.querySelector('.cfpSearch');
     input.addEventListener('input',()=>{
       const terms=search?.parseTerms?search.parseTerms(input.value):null,raw=input.value.trim().toLocaleLowerCase('tr-TR');
       panel.querySelectorAll('.cfpItem').forEach(item=>{const hit=terms?search.matches(item.dataset.txt,terms,{plainMode:'contains'}):item.dataset.txt.includes(raw);item.style.display=hit?'':'none';});
     });
+    const apply=add=>{const chosen=visibleBoxes().filter(box=>box.checked).map(box=>box.value);closeMatrixFilter();onApply(nextValueFilter(keys,current,chosen,add));};
+    panel.querySelector('.cfpApplySelection').addEventListener('click',()=>apply(false));
+    panel.querySelector('.cfpAddSelection').addEventListener('click',()=>apply(true));
+    panel.querySelector('.cfpRemoveSelection').addEventListener('click',()=>{closeMatrixFilter();onApply(null);});
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply(false);}});
+    panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeMatrixFilter();anchor?.focus?.({preventScroll:true});}});
+    matrixFilterDocHandler=event=>{if(matrixFilterPanel&&!matrixFilterPanel.contains(event.target)&&!anchor?.contains?.(event.target))closeMatrixFilter();};
+    setTimeout(()=>document.addEventListener('mousedown',matrixFilterDocHandler,true),0);
+    setTimeout(()=>input.focus(),0);
+    return panel;
+  }
+  function openMatrixFilter(view,dims,anchor,dim){
+    const {host,req}=view,context=matrixContext(),validDims=new Set(matrixFilterDims(context));if(!validDims.has(dim))return;
+    const all=E.requestMatrix(req).models,values=matrixFilterValues(req,all,dim,validDims),current=matrixFilters.get(req.id)?.get(dim)||null;
+    const tabs=dims.length>1?`<div class="pdSeg pdFilterDims" role="tablist">${dims.map(key=>`<button type="button" role="tab" data-pd-filter-dim="${esc(key)}" aria-selected="${key===dim?'true':'false'}" class="${key===dim?'isActive':''}${matrixFilters.get(req.id)?.has(key)?' filterActive':''}">${esc(matrixFilterLabel(key))}</button>`).join('')}</div>`:'';
     const rerender=()=>{
       const live=matrixViews.get(host),scroll=host.querySelector('.pdMatrixScroll'),left=scroll?.scrollLeft||0;
-      closeMatrixFilter();renderMatrix(host,live?.req||req);
+      renderMatrix(host,live?.req||req);
       const next=host.querySelector('.pdMatrixScroll');if(next)next.scrollLeft=left;
       host.querySelector(`thead [data-pd-filter="${CSS.escape(dims.join('|'))}"]`)?.focus({preventScroll:true});
     };
-    const apply=add=>{
-      const chosen=visibleBoxes().filter(box=>box.checked).map(box=>box.value),next=new Set(add?[...(current||[]),...chosen]:chosen);
-      setMatrixFilter(req,dim,next.size===values.length&&values.every(value=>next.has(value))?null:[...next]);rerender();
-    };
-    panel.querySelector('.cfpApplySelection').addEventListener('click',()=>apply(false));
-    panel.querySelector('.cfpAddSelection').addEventListener('click',()=>apply(true));
-    panel.querySelector('.cfpRemoveSelection').addEventListener('click',()=>{setMatrixFilter(req,dim,null);rerender();});
-    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();apply(false);}});
-    panel.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeMatrixFilter();anchor.focus?.({preventScroll:true});}});
-    matrixFilterDocHandler=event=>{if(matrixFilterPanel&&!matrixFilterPanel.contains(event.target)&&!anchor.contains(event.target))closeMatrixFilter();};
-    setTimeout(()=>document.addEventListener('mousedown',matrixFilterDocHandler,true),0);
-    setTimeout(()=>input.focus(),0);
+    openValueFilter({anchor,label:matrixFilterLabel(dim),values:values.map(value=>({value,display:value})),current,tabsHtml:tabs,extraClass:'pdMatrixFilterPanel',
+      onApply:list=>{setMatrixFilter(req,dim,list);rerender();},onTab:key=>openMatrixFilter(view,dims,anchor,key)});
   }
   function bindMatrixHead(view){
     const {host,scroll,req}=view,table=scroll.querySelector('table'),head=table?.tHead;if(!head)return;
@@ -1791,7 +1803,22 @@
 
   /* ================= ANALİZ ================= */
   const GROUP_LABELS={classification:['Klasman','Classification'],mag:['MAG','MAG'],mmyg:['MMYG','MMYG'],buyingGroup:['Buying Group','Buying Group'],buyer:['Buyer','Buyer'],productMainDefinition:['Ürün Ana Tanım','Product Main Definition'],season:['Sezon','Season'],license:['Lisans','License']};
-  const FILTER_DIMS=['season','classification','manufacturer','buyer','mag','mmyg','buyingGroup'];
+  // MB Ay (v2026-12-02): değer dilden bağımsız "YYYY-MM" (kayıtlı filtre dil değişiminde bozulmaz, takvim sırasıyla dizilir);
+  // panelde ve düğmede aktif dilde ay adıyla görünür. Koleksiyon'daki farklı yazımlar (202703, HAZİRAN 2027…) monthCode ile tekleşir.
+  const FILTER_DIMS=['season','inStoreMonth','classification','manufacturer','buyer','mag','mmyg','buyingGroup'];
+  const mbMonthFormats=new Map();
+  function mbMonthKey(req,line){const api=Q(),raw=api?.fieldRaw?api.fieldRaw(req,line,'inStoreMonth'):line?.inStoreMonth,code=String(api?.monthCode?.(raw)||'');return /^\d{6}$/.test(code)?`${code.slice(0,4)}-${code.slice(4)}`:'—';}
+  function mbMonthDisplay(key){
+    const m=/^(\d{4})-(\d{2})$/.exec(String(key||''));if(!m)return key||'—';
+    const locale=isEn()?'en-GB':'tr-TR';let format=mbMonthFormats.get(locale);if(!format){format=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'});mbMonthFormats.set(locale,format);}
+    return format.format(new Date(Date.UTC(Number(m[1]),Number(m[2])-1,1)));
+  }
+  function filterDimLabel(dim){
+    if(dim==='manufacturer')return L('Üretici','Manufacturer');
+    if(dim==='inStoreMonth')return clean(Q()?.columnLabel?.('inStoreMonth'))||L('MB Ay','MB Month');
+    return L(...(GROUP_LABELS[dim]||[dim,dim]));
+  }
+  function filterValueDisplay(dim,value){return dim==='inStoreMonth'?mbMonthDisplay(value):value;}
   const BASIS=[['latest','Son teklif','Latest offer'],['first','İlk tur teklifi','First-round offer'],['approved','Yalnız onaylı','Approved only']];
   function analysisObservations(){
     const basis=state.analysis.basis,out=[];
@@ -1803,7 +1830,7 @@
       if(value==null)return;
       const info=lineInfo(req,line);
       out.push({identityKey:`${clean(req.ownerId)}|${clean(line.modelKey)}`,modelKey:line.modelKey,model:info.model,plmId:info.plmId,manufacturer:clean(line.manufacturer),value,approved:!!line.approved,
-        classification:info.classification,mag:info.mag||'—',mmyg:info.mmyg||'—',buyingGroup:info.buyingGroup||'—',buyer:info.buyer||'—',season:info.season||'—',license:info.license||'—',productMainDefinition:info.productMainDefinition||'—',
+        classification:info.classification,inStoreMonth:mbMonthKey(req,line),mag:info.mag||'—',mmyg:info.mmyg||'—',buyingGroup:info.buyingGroup||'—',buyer:info.buyer||'—',season:info.season||'—',license:info.license||'—',productMainDefinition:info.productMainDefinition||'—',
         target:info.target,requestId:req.id,itemId:line.id,req,line});
     }));
     return out;
@@ -1816,10 +1843,11 @@
     const multi=scopeIsMulti();
     const views=[['matrix','Klasman × Üretici','Group × Manufacturer'],['scorecard','Üretici karnesi','Manufacturer scorecard'],...(multi?[['buyers','Buyer karşılaştırması','Buyer comparison']]:[])];
     const view=views.some(item=>item[0]===a.view)?a.view:'matrix';
+    // BL genelindeki boyut filtresi düğmesi (CP/Siparişler ile aynı: dimFilterBtn, "Etiket: a, b" / "Etiket: N seçili").
     const filterChips=FILTER_DIMS.filter(dim=>dim!=='buyer'||multi).map(dim=>{
-      const values=E.dimensionValues(observations,dim),chosen=new Set((a.filters[dim]||[]).map(E.keyOf));
-      const label=dim==='manufacturer'?L('Üretici','Manufacturer'):L(...(GROUP_LABELS[dim]||[dim,dim]));
-      return `<details class="pdFilter${chosen.size?' isOn':''}"><summary>${esc(label)}${chosen.size?` <b>${chosen.size}</b>`:''}<svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div class="pdFilterList blMotionOverlay"><div class="cfpHeader"><button type="button" class="cfpAll" data-pd-abulk="all" data-pd-adim="${dim}">${esc(L('Tümünü seç','Select all'))}</button><button type="button" class="cfpAll" data-pd-abulk="clear" data-pd-adim="${dim}">${esc(L('Temizle','Clear'))}</button></div>${values.map(item=>`<label class="pdCheck"><input type="checkbox" data-pd-afilter="${dim}" value="${esc(item.label)}" ${chosen.has(item.key)?'checked':''}><span>${esc(item.label)}</span><small>${item.count}</small></label>`).join('')||`<span class="pdLaneEmpty">${esc(L('Değer yok','No values'))}</span>`}</div></details>`;
+      const chosen=(a.filters[dim]||[]),label=filterDimLabel(dim);
+      const text=!chosen.length?label:chosen.length<=2?`${label}: ${chosen.map(value=>filterValueDisplay(dim,value)).join(', ')}`:L(`${label}: ${chosen.length} seçili`,`${label}: ${chosen.length} selected`);
+      return `<button type="button" class="navActionBtn dimFilterBtn${chosen.length?' hasFilter':''}" data-pd-afilter-open="${esc(dim)}" aria-haspopup="dialog" aria-expanded="false" title="${esc(text)}"><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg><span class="dimBtnText">${esc(text)}</span><svg class="ic dimChevron" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>`;
     }).join('');
     const spread=result.groups.filter(group=>Number.isFinite(group.spreadPct)).sort((x,y)=>y.spreadPct-x.spreadPct)[0];
     body.innerHTML=`<div class="pdAnalysis">
@@ -1834,8 +1862,6 @@
       <div class="pdKpis"><div class="pricingMetric isHistory"><span>${esc(L('Model','Models'))}</span><b>${result.models}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Teklif','Offers'))}</span><b>${result.count}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Üretici','Manufacturers'))}</span><b>${result.suppliers.length}</b></div><div class="pricingMetric isHistory"><span>${esc(L('Ortalama','Average'))}</span><b>${esc(money(result.avg))}</b></div><div class="pricingMetric isHistory"><span>${esc(L('En geniş yayılım','Widest spread'))}</span><b title="${esc(spread?spread.label:'')}">${spread?esc(`${pctText(spread.spreadPct)} · ${spread.label}`):'—'}</b></div></div>
       <div class="pdAnalysisGrid"><div class="pdAnalysisMain" data-pd-amain></div><aside class="pdDrill" data-pd-drill aria-live="polite"></aside></div>
     </div>`;
-    // MAG/MMYG süzgeç listeleri kodun altında hiyerarşi bağlamını gösterir (değer ham kod kalır).
-    body.querySelectorAll('.pdFilterList').forEach(list=>{const dim=list.querySelector('[data-pd-afilter]')?.dataset.pdAfilter;if(dim)window.BLMerchHierarchy?.decorate?.(list,dim,{item:'.pdCheck',text:'span'});});
     const main=body.querySelector('[data-pd-amain]');
     if(view==='scorecard')main.innerHTML=scorecardHtml(result);
     else if(view==='buyers')main.innerHTML=buyersHtml(observations);
@@ -1845,16 +1871,20 @@
     body.querySelector('[data-pd-abasis]')?.addEventListener('change',event=>{a.basis=event.target.value;state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);});
     body.querySelectorAll('[data-pd-aview]').forEach(button=>button.addEventListener('click',()=>{a.view=button.dataset.pdAview;state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);}));
     body.querySelector('[data-pd-aclear]')?.addEventListener('click',()=>{a.filters={};state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);});
-    body.querySelectorAll('[data-pd-abulk]').forEach(button=>button.addEventListener('click',()=>{
-      const dim=button.dataset.pdAdim,next={...(a.filters||{})};
-      if(button.dataset.pdAbulk==='all')next[dim]=E.dimensionValues(observations,dim).map(item=>item.label);else delete next[dim];
-      a.filters=next;state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);
-      body.querySelector(`[data-pd-afilter="${dim}"]`)?.closest('details')?.setAttribute('open','');
-    }));
-    body.querySelectorAll('[data-pd-afilter]').forEach(box=>box.addEventListener('change',()=>{
-      const dim=box.dataset.pdAfilter,values=[...body.querySelectorAll(`[data-pd-afilter="${dim}"]:checked`)].map(input=>input.value);
-      const next={...(a.filters||{})};if(values.length)next[dim]=values;else delete next[dim];a.filters=next;state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());
-      const open=dim;renderAnalysis(body);body.querySelector(`[data-pd-afilter="${open}"]`)?.closest('details')?.setAttribute('open','');
+    body.querySelectorAll('[data-pd-afilter-open]').forEach(button=>button.addEventListener('click',()=>{
+      const dim=button.dataset.pdAfilterOpen;
+      if(matrixFilterPanel&&matrixFilterAnchor===button){closeMatrixFilter();return;}
+      const current=(a.filters[dim]||[]).length?new Set((a.filters[dim]||[]).map(String)):null;
+      openValueFilter({anchor:button,label:filterDimLabel(dim),current,extraClass:'pdAnalysisFilterPanel',
+        values:E.dimensionValues(observations,dim).map(item=>({value:item.label,display:filterValueDisplay(dim,item.label),count:item.count})),
+        // MAG/MMYG listeleri kodun altında hiyerarşi bağlamını gösterir (değer ham kod kalır).
+        decorate:list=>{if(dim==='mag'||dim==='mmyg')window.BLMerchHierarchy?.decorate?.(list,dim,{item:'.cfpItem',text:'span'});},
+        onApply:list=>{
+          // Diğer boyutların filtreleri korunur; tümü seçiliyse bu boyutun filtresi kalkar.
+          const next={...(a.filters||{})};if(list&&list.length)next[dim]=list;else delete next[dim];
+          a.filters=next;state.drill=null;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);
+          body.querySelector(`[data-pd-afilter-open="${CSS.escape(dim)}"]`)?.focus({preventScroll:true});
+        }});
     }));
     body.querySelectorAll('[data-pd-acell]').forEach(cell=>cell.addEventListener('click',()=>{const group=cell.dataset.pdAcellGroup,supplier=cell.dataset.pdAcell;state.drill={type:'cell',group,supplier};renderDrill(body.querySelector('[data-pd-drill]'),result);body.querySelectorAll('.isDrill').forEach(el=>el.classList.remove('isDrill'));cell.classList.add('isDrill');}));
     body.querySelector('[data-pd-all-suppliers]')?.addEventListener('click',()=>{a.allSuppliers=!a.allSuppliers;store.set(ANALYSIS_KEY,analysisPrefs());renderAnalysis(body);});

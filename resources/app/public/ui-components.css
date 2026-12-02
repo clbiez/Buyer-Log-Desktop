@@ -1976,13 +1976,13 @@ html[data-ui-system="manifest"] .warningDetailTable tbody tr:hover td {backgroun
 }
 html[data-ui-system="manifest"] .warningDetailTable td.empty {color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn>.ic:first-child {color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn>.ic:first-child,html[data-ui-system="manifest"] .pdFilters .dimFilterBtn>.ic:first-child {color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn .dimChevron {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn .dimChevron,html[data-ui-system="manifest"] .pdFilters .dimFilterBtn .dimChevron {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
-html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn.hasFilter {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
+html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn.hasFilter,html[data-ui-system="manifest"] .pdFilters .dimFilterBtn.hasFilter {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
 }
-html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn.hasFilter>.ic:first-child {color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .ordersDimFilterGroup .dimFilterBtn.hasFilter>.ic:first-child,html[data-ui-system="manifest"] .pdFilters .dimFilterBtn.hasFilter>.ic:first-child {color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .ovEditBtn {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important
 }
@@ -9239,13 +9239,9 @@ html[data-ui-system="manifest"] .pdEvent small {font-size:var(--ui-font-2xs) !im
 }
 html[data-ui-system="manifest"] .pdEventDate {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .pdFilter>summary {background:var(--ui-surface) !important;font:600 var(--ui-font-xs) var(--ui-font-body) !important;color:var(--ui-text) !important
 }
-html[data-ui-system="manifest"] .pdFilter.isOn>summary {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .pdFilter>summary b {background:var(--ui-accent) !important;color:var(--ui-on-accent) !important
 }
-html[data-ui-system="manifest"] .pdFilterList {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;animation:none !important
 }
 html[data-ui-system="manifest"] .pdAnalysisNote {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;line-height:1.45
 }
