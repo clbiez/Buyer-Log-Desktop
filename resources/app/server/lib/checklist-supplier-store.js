@@ -106,18 +106,11 @@ function getAttachmentPath(id) {
   return fullPath && fs.existsSync(fullPath) ? fullPath : '';
 }
 // Historical files have no staging owner. They remain readable only through
-// an authorized durable answer/tombstone/event or test-report reference.
+// an authorized durable answer/tombstone/event (Test Raporu modülü 8.0.35'te kaldırıldı).
 function attachmentOrders(id, store = read()) {
   const keys = new Set();
   for (const record of Object.values(store.answers).concat(Object.values(store.tombstones), store.events)) {
     if ((record.attachments || []).some(item => item.id === id)) keys.add(record.orderKey);
-  }
-  const reports = require('./test-reports/store').read();
-  const Engine = require('../../public/test-report-engine');
-  for (const [reportId, link] of Object.entries(reports.links)) {
-    for (const target of Engine.reportLinks(link)) {
-      if ((target.files || reports.reports[reportId]?.dosyalar || []).some(file => file.attachmentId === id)) keys.add(target.orderKey);
-    }
   }
   return keys;
 }
@@ -125,12 +118,6 @@ function attachmentAccess(actor, allowedOrderKeys) {
   const allowedIds = new Set(), checklist = read();
   for (const record of Object.values(checklist.answers).concat(Object.values(checklist.tombstones), checklist.events)) {
     if (allowedOrderKeys.has(record.orderKey)) for (const item of record.attachments || []) allowedIds.add(item.id);
-  }
-  const reports = require('./test-reports/store').read(), Engine = require('../../public/test-report-engine');
-  for (const [reportId, link] of Object.entries(reports.links)) {
-    for (const target of Engine.reportLinks(link)) {
-      if (allowedOrderKeys.has(target.orderKey)) for (const file of target.files || reports.reports[reportId]?.dosyalar || []) allowedIds.add(file.attachmentId);
-    }
   }
   return id => {
     if (!getAttachmentPath(id)) return false;
