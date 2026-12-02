@@ -163,3 +163,27 @@ test('açılış sırası: konum → geri yükleme kurtarması → DB yükleme; 
   assert.match(data, /await startupDataGate;/);
   assert.doesNotMatch(data, /await localDbReadyPromise/, 'first screen must not wait for the full DB parse');
 });
+
+/* 8.0.33 saha (BuyerLogLocal.db 2030 MiB, yalnız 26.907 kayıt / 1.085 journal): ortak belgeler
+   (overrides.json…) belge başına tek kayıt olarak aynalandığından tek bir CP düzenlemesi değişen
+   haritanın TAMAMINI journal'a yazar (27k siparişte ~1,5 MB/olay, ölçüldü). Varsayılan tanılama
+   kuyruğu 1000 yerleşmiş olayı tam payload'la tutuyor ve budama 3000 girişe kadar başlamıyordu.
+   Varsayılanlar küçük tutulur; yerleşmemiş (yüklenmemiş/onaylanmamış) hiçbir olay atılmaz. */
+test('varsayılan saklama küçük bir tanılama kuyruğu tutar ve 125 girişte budar; açık olaylar korunur', async t => {
+  const { db, openIds } = await settledFixture(t, { total: 130, journalRetention: {} });
+  const result = await db.pruneJournal();
+  assert.equal(result.pruned, 105, 'default keeps the newest 25 settled events');
+  const state = await db.read();
+  assert.equal(state.journal.length, 25 + openIds.length);
+  assert.deepEqual(state.journal.slice(-openIds.length).map(item => item.eventId), openIds);
+  const small = await settledFixture(t, { total: 110, journalRetention: {} });
+  assert.deepEqual(await small.db.pruneJournal(), { pruned: 0, skipped: true }, 'below 125 entries no snapshot is written');
+});
+
+test('yerel DB tanı satırı journal\'ın yerleşmiş ve açık sayısını ayırır', () => {
+  const { localDbSectionCounts } = require('../server/lib/local-db');
+  const counts = localDbSectionCounts({ journal: [{ uploaded: true, acknowledged: true }, { uploaded: true }, {}, null] });
+  assert.equal(counts.journal, 4);
+  assert.equal(counts.journalSettled, 1);
+  assert.equal(counts.journalOpen, 2);
+});

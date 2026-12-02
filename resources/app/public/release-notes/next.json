@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yerel veritabanı küçülür; sunucu bellek taşmasıyla kapanmaz",
+    "en": "Local database shrinks; the server no longer crashes out of memory"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Yerel veritabanının gereksiz yere sakladığı eski, zaten paylaşılmış kayıt geçmişi temizlenir; dosya ve bellek kullanımı büyük ölçüde azalır, açılış hızlanır.",
+    "en": "Old change history that the local database kept needlessly, already shared, is cleaned up; file size and memory use drop sharply and startup is faster."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "local-db-journal-retention",
+      "type": "fix",
+      "module": {
+        "tr": "Yerel veritabanı",
+        "en": "Local database"
+      },
+      "title": {
+        "tr": "Yerel veritabanı eski paylaşılmış değişiklikleri tutmaz",
+        "en": "The local database no longer keeps old shared changes"
+      },
+      "body": {
+        "tr": "Yerel veritabanı, Shared Hub'a yüklenip onaylanmış son 1000 değişikliği tam içerikleriyle saklıyordu; ortak notlar ve tarihler gibi büyük belgelerde her değişiklik megabaytlar tuttuğu için dosya gigabaytlara çıkıp sunucunun belleğini dolduruyor ve \"Failed to fetch\" hatalarına yol açan çökmelere neden oluyordu. Artık yalnız son birkaç onaylanmış değişiklik saklanır; henüz paylaşılmamış ya da onaylanmamış hiçbir değişiklik silinmez. Temizlik uygulama açıldıktan kısa süre sonra kendiliğinden yapılır.",
+        "en": "The local database kept the last 1000 changes that were already uploaded to and confirmed by the Shared Hub, with their full content. For large shared documents such as notes and dates each change held megabytes, so the file grew to gigabytes, filled the server memory and caused crashes that showed up as \"Failed to fetch\" errors. Now only the last few confirmed changes are kept; no change that is not yet shared or confirmed is removed. The cleanup runs automatically shortly after the app starts."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-save-storage-quota",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Tarayıcı deposu dolsa da Koleksiyon değişikliği sunucuya kaydedilir",
+        "en": "Collection changes are saved to the server even when browser storage is full"
+      },
+      "body": {
+        "tr": "Sunucuya ulaşılamadığı sırada Koleksiyon satırları bu bilgisayarın tarayıcı deposunu doldurursa \"tarayıcı depolama sınırı dolmuş olabilir\" hatası veriliyor ve değişiklik sunucuya kaydedilmek üzere sıraya alınmıyordu. Tarayıcı deposu yalnız yedek kopyadır; artık dolu olsa da değişiklik sunucuya kaydedilmeye devam eder ve kayıt bitene kadar uygulamayı kapatmamanız için uyarı gösterilir.",
+        "en": "If Collection rows filled this computer's browser storage while the server was unreachable, a \"browser storage may be full\" error was shown and the change was not queued to be saved to the server. Browser storage is only a backup copy; now the change keeps being saved to the server even when it is full, and a warning asks you not to close the app until the save completes."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

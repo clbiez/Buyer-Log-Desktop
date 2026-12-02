@@ -120,7 +120,10 @@ function localDbSectionCounts(state) {
   const s = state && typeof state === 'object' ? state : {}, ledger = s.syncLedger || {};
   return {
     records: countKeys(s.records), tombstones: countKeys(s.tombstones), events: countKeys(s.events), appliedEvents: countKeys(s.appliedEvents),
-    appliedPackages: countKeys(s.appliedPackages), journal: Array.isArray(s.journal) ? s.journal.length : 0, conflicts: Array.isArray(s.conflicts) ? s.conflicts.length : 0,
+    appliedPackages: countKeys(s.appliedPackages), journal: Array.isArray(s.journal) ? s.journal.length : 0,
+    journalSettled: Array.isArray(s.journal) ? s.journal.filter(item => item && item.uploaded && item.acknowledged).length : 0,
+    journalOpen: Array.isArray(s.journal) ? s.journal.filter(item => item && !(item.uploaded && item.acknowledged)).length : 0,
+    conflicts: Array.isArray(s.conflicts) ? s.conflicts.length : 0,
     ledgerEventIds: countKeys(ledger.eventIds), ackEventIds: countKeys(ledger.acknowledgedEventIds), assets: countKeys(s.assets), causalKnowledge: countKeys(s.causalKnowledge),
   };
 }
@@ -550,8 +553,14 @@ function walRotationLimits(snapshotBytes, explicitMaxBytes = null) {
    noktasının üstünde onaylanmış olaylar `acknowledgedEventIds`'e yazılır;
    bekleyen-onay sayısı değişmez. İş verisi (records/tombstones/conflicts/
    assets/migrations/revision) hiç değişmez. */
-const JOURNAL_RETAIN_TAIL = 1000;
-const JOURNAL_PRUNE_MIN_BATCH = 2000;
+/* 8.0.33 saha: BuyerLogLocal.db 2030 MiB iken yalnız 26.907 kayıt ve 1.085 journal girişi vardı.
+   Ortak belgeler (overrides.json…) belge başına tek kayıt olarak aynalanır; tek bir CP düzenlemesi
+   değişen üst düzey haritanın TAMAMINI journal'a yazar (27k siparişte ~1,5 MB/olay, ölçüldü). 1000
+   olaylık tam payload'lı tanılama kuyruğu ve 3000 girişe kadar budamayan eşik bu yüzden GB'larca
+   yer tutuyor ve açılışta ana heap'i doldurup sunucuyu düşürüyordu. Kuyruk küçültüldü; yerleşmemiş
+   olaylar ve sıra/kimlik defteri kuralları değişmedi. */
+const JOURNAL_RETAIN_TAIL = 25;
+const JOURNAL_PRUNE_MIN_BATCH = 100;
 
 function settledJournalPlan(state, { keepTail = JOURNAL_RETAIN_TAIL, minBatch = JOURNAL_PRUNE_MIN_BATCH } = {}) {
   const journal = Array.isArray(state && state.journal) ? state.journal : [];
