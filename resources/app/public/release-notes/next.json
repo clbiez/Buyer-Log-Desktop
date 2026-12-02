@@ -50,6 +50,25 @@
       }
     },
     {
+      "id": "source-info-reuse",
+      "type": "fix",
+      "module": {
+        "tr": "Performans",
+        "en": "Performance"
+      },
+      "title": {
+        "tr": "Büyük kaynakta periyodik takılmalar azaldı",
+        "en": "Fewer periodic freezes with a large source"
+      },
+      "body": {
+        "tr": "Kaynak verisi çok büyükken (yüzlerce MB) sunucu, yalnız birkaç özet bilgiyi doğrulamak için tüm kaynağı senkron sonrasında tekrar tekrar açıyor; bu sırada ekranlar birkaç saniye yanıt vermiyor ve \"Failed to fetch\" görülebiliyordu. Kaynak dosyası değişmediği sürece doğrulama sonucu artık yeniden kullanılır; dosya yenilenince yeniden doğrulanır.",
+        "en": "With a very large source (hundreds of MB), the server repeatedly reopened the whole source after syncs just to verify a few summary values; screens stopped responding for several seconds and \"Failed to fetch\" could appear. As long as the source file is unchanged, the verification result is now reused; it is verified again when the file is refreshed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "plm-image-refresh-all-revalidates",
       "type": "improvement",
       "module": {
