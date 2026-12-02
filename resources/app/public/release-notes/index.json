@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.33",
+      "publishedAt": "2026-12-02",
+      "title": {
+        "tr": "Yerel veritabanı küçülür; sunucu bellek taşmasıyla kapanmaz",
+        "en": "Local database shrinks; the server no longer crashes out of memory"
+      },
+      "stats": {
+        "features": 0,
+        "improvements": 0,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.33/release.json"
+    },
+    {
       "version": "8.0.32",
       "publishedAt": "2026-12-01",
       "title": {
