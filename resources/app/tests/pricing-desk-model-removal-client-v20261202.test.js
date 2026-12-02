@@ -12,6 +12,7 @@ const NORMALIZE = `const qCurrentUser=()=>({id:'u1'}),qNow=()=>'2026-12-02T00:00
     ${slice('  const Q_MODEL_FIELDS', '\n')}
     ${slice('  function qModelSeed(', '\n  function qNormalizeModels(')}
     ${slice('  function qNormalizeModels(', '\n  function qPruneModels(')}
+    ${slice('  function qNormalizeCarried(', '\n  /* Güncel kayıt kuralı')}
     ${slice('  function qNormalizeRequest(', '\n  /* Satır → talep sahibi.')}`;
 function fakeServer(initial) {
   const server = { down: false, requests: new Map(initial.map(req => [req.id, clone(req)])), calls: [] };
@@ -215,4 +216,14 @@ test('yolda olan silme isteği bekleyen iştir (kapanış koruması uyarır)', a
   assert.equal(c.api.qHasUnsavedWork(), true);
   release();await result.done;await c.flush();
   assert.equal(c.api.qHasUnsavedWork(), false);
+});
+
+/* ---------- Turlar ve Geçmiş kaldırıldı (v2026-12-02, kullanıcı kararı) ---------- */
+test('Fiyat Masası yalnız Masa ve Analiz; tur işlevi (rozet, pazarlık çipi, yeni tur) ve H kısayolu yok; eski geçmiş penceresi Koleksiyon/CP için kalır', () => {
+  assert.match(DESK, /const TABS=\['desk','analysis'\];/);
+  assert.match(DESK, /const TAB_LABELS=\{desk:\['Masa','Desk'\],analysis:\['Analiz','Analysis'\]\};/);
+  for (const gone of ['renderRounds', 'renderHistory', 'openRoundPanel', 'data-pd-round', 'pdRoundBadge', 'requestGain', "openTab('history'", 'setHistoryContext', "'first','İlk tur teklifi'"]) assert.equal(DESK.includes(gone), false, gone);
+  const Q_SRC = fs.readFileSync(path.join(__dirname, '..', 'public', 'quotations.js'), 'utf8');
+  assert.match(Q_SRC, /async function openPricingHistoryWorkspace\(rows=null\)\{if\(Array\.isArray\(rows\)&&rows\.length\)return openPriceHistory\(rows\);/);
+  assert.equal(Q_SRC.includes('data-q-open-history'), false);
 });

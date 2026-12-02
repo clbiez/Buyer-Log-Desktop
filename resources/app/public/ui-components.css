@@ -8755,11 +8755,14 @@ html[data-ui-system="manifest"] .pdChip.isNeutral {color:var(--ui-text-secondary
 }
 html[data-ui-system="manifest"] .pdNum {font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .pdRing {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
-}
+
 html[data-ui-system="manifest"] .pdThumb {background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .pdThumbEmpty {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .pdHistoryTag {background:var(--ui-surface-strong) !important;color:var(--ui-text-muted) !important;font:800 var(--ui-font-2xs)/1.1 var(--ui-font-body) !important;letter-spacing:.04em
+}
+html[data-ui-system="manifest"] .pdCarriedTag {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;font:800 var(--ui-font-2xs)/1.1 var(--ui-font-body) !important;letter-spacing:.04em
 }
 html[data-ui-system="manifest"] .pdApprovedTag {background:var(--ui-success) !important;color:var(--ui-on-accent) !important;font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;letter-spacing:.04em
 }
@@ -8785,9 +8788,8 @@ html[data-ui-system="manifest"] .pdLegendAppr {background:var(--ui-success) !imp
 }
 html[data-ui-system="manifest"] .pdLegendOut {background:var(--ui-warning-bg) !important
 }
-html[data-ui-system="manifest"] .pdRoundBadge {color:var(--ui-selected-ink) !important;background:var(--ui-selected) !important;font:700 var(--ui-font-2xs) var(--ui-font-body) !important
-}
-html[data-ui-system="manifest"] .pdRoundPanel,html[data-ui-system="manifest"] .pdImportPanel,html[data-ui-system="manifest"] .pdMfrPanel,html[data-ui-system="manifest"] .pdOptionsPanel,html[data-ui-system="manifest"] .pdColumnsPanel {background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;animation:none !important
+
+html[data-ui-system="manifest"] .pdImportPanel,html[data-ui-system="manifest"] .pdMfrPanel,html[data-ui-system="manifest"] .pdOptionsPanel,html[data-ui-system="manifest"] .pdColumnsPanel {background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;animation:none !important
 }
 html[data-ui-system="manifest"] .pdOptHeadRow {font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;color:var(--ui-text-muted) !important;text-transform:uppercase;letter-spacing:.04em;min-height:20px !important
 }
@@ -8901,102 +8903,58 @@ html[data-ui-system="manifest"] .pdHints kbd {background:var(--ui-surface) !impo
 }
 html[data-ui-system="manifest"] .pdFlash {animation:none !important
 }
-html[data-ui-system="manifest"] .pdLane {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .pdLaneHead {font:700 var(--ui-font-xs) var(--ui-font-heading) !important;text-transform:uppercase;letter-spacing:.04em
-}
-html[data-ui-system="manifest"] .pdLaneHead span {background:var(--ui-surface) !important;font-family:var(--ui-font-mono) !important
-}
-html[data-ui-system="manifest"] .pdLaneEmpty {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .pdCard {background:var(--ui-surface) !important;color:var(--ui-text) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast);animation:none !important
-}
-html[data-ui-system="manifest"] .pdCardHead b {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .pdCardHead span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdOwnerChip {background:var(--ui-surface-soft) !important;font-size:var(--ui-font-2xs) !important;font-weight:600 !important
-}
-html[data-ui-system="manifest"] .pdMiniChip {background:var(--ui-surface-soft) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdMiniChip.isPartial {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .pdMiniChip.isDone {color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .pdMiniChip.isApproved {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .pdRoundsPanel {background:var(--ui-surface) !important;animation:none !important
-}
-html[data-ui-system="manifest"] .pdGain span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdGain b {font:700 var(--ui-font-lg) var(--ui-font-body) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .pdRoundHead span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdRoundDot {background:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .pdRoundDot.isCurrent {background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .pdRoundNote {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;font-style:italic !important
-}
-html[data-ui-system="manifest"] .pdRoundOffer {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .pdRoundOffer s {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 html[data-ui-system="manifest"] .pdRoundModel small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .pdSubBar {z-index:var(--ui-z-data);background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .pdSearch {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .pdSearch .ic {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .pdSearch input {outline:0;background:transparent !important;color:var(--ui-text) !important;font:400 var(--ui-font-sm) var(--ui-font-body) !important
-}
+
+
+
 html[data-ui-system="manifest"] .pdKpis {background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .pdHCard {background:var(--ui-surface) !important;color:var(--ui-text) !important;font:inherit !important;animation:none !important;animation-delay:none !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+html[data-ui-system="manifest"] .pdDrill {background:var(--ui-surface) !important;animation:none !important
 }
-html[data-ui-system="manifest"] .pdHCardText span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdHCardValue b {font:700 var(--ui-font-md) var(--ui-font-body) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .pdChart {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .pdSeries {fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:640;stroke-dashoffset:0;animation:none !important
-}
-html[data-ui-system="manifest"] .pdDot {stroke:var(--ui-surface);stroke-width:1.2
-}
-html[data-ui-system="manifest"] .pdTargetLine {stroke:var(--ui-danger);stroke-width:1.2;stroke-dasharray:5 4
-}
-html[data-ui-system="manifest"] .pdS0 {stroke:var(--ui-accent);fill:var(--ui-accent);background:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .pdS1 {stroke:var(--ui-warning);fill:var(--ui-warning);background:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .pdS2 {stroke:var(--ui-success);fill:var(--ui-success);background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .pdS3 {stroke:var(--ui-text-secondary);fill:var(--ui-text-secondary);background:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdS4 {stroke:var(--ui-danger);fill:var(--ui-danger);background:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .pdS5 {stroke:var(--ui-accent);fill:var(--ui-accent);background:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .pdSeries.pdS0,html[data-ui-system="manifest"] .pdSeries.pdS1,html[data-ui-system="manifest"] .pdSeries.pdS2,html[data-ui-system="manifest"] .pdSeries.pdS3,html[data-ui-system="manifest"] .pdSeries.pdS4,html[data-ui-system="manifest"] .pdSeries.pdS5 {fill:none
-}
-html[data-ui-system="manifest"] .pdLegendRow {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdLegendItem b {color:var(--ui-text) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .pdHistoryDetail,html[data-ui-system="manifest"] .pdDrill {background:var(--ui-surface) !important;animation:none !important
-}
-html[data-ui-system="manifest"] .pdHDetailHead span {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdEvent {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .pdEvent small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdEventDate {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;font-variant-numeric:tabular-nums !important
-}
+
+
+
+
 }
 }
 }
@@ -9074,11 +9032,9 @@ html[data-ui-system="manifest"] .pdShell *,html[data-ui-system="manifest"] .pdSc
 }
 }
 @media (prefers-reduced-motion:reduce){
-html[data-ui-system="manifest"] .pdSeries {stroke-dashoffset:0
+
 }
-}
-html[data-ui-system="manifest"] .pdContextChip {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font:600 var(--ui-font-xs) var(--ui-font-body) !important
-}
+
 html[data-ui-system="manifest"] .kolPs {line-height:1.15
 }
 html[data-ui-system="manifest"] .kolPsPrice {font:700 var(--ui-font-sm)/1.1 var(--ui-font-mono) !important;font-variant-numeric:tabular-nums !important;color:var(--ui-text) !important
@@ -9203,16 +9159,11 @@ html[data-ui-system="manifest"] .kolHealthChip,html[data-ui-system="manifest"] .
 html[data-ui-system="manifest"] .kolHealthBar,html[data-ui-system="manifest"] .cpdSection {animation:none !important
 }
 }
-html[data-ui-system="manifest"] .pdRoundModelHead {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .pdRoundModelHead>span {font-variant-numeric:tabular-nums !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .pdRoundQuote {background:var(--ui-surface-soft) !important;font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .pdRoundQuote.isBest {background:var(--ui-success-bg) !important
-}
-html[data-ui-system="manifest"] .pdRoundQuote s {color:var(--ui-text-muted) !important
-}
+
+
+
+
+
 html[data-ui-system="manifest"] .pdMfrHead small.isGood {color:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .pdMfrHead small.isBad {color:var(--ui-danger) !important
@@ -14742,8 +14693,8 @@ html[data-ui-system="manifest"] [data-ui-migrated="commercial"] :is(.ocButton--d
 html[data-ui-system="manifest"] [data-ui-migrated="commercial"] input:not([type="checkbox"]):not([type="radio"]),html[data-ui-system="manifest"] [data-ui-migrated="commercial"] select:not([type="checkbox"]):not([type="radio"]),html[data-ui-system="manifest"] [data-ui-migrated="commercial"] textarea:not([type="checkbox"]):not([type="radio"]){font-family:var(--ui-font-body)!important;color:var(--ui-text)!important;}
 html[data-ui-system="manifest"] [data-ui-migrated="commercial"] table thead th{font-family:var(--ui-font-body)!important;background:var(--ui-header-bg)!important;color:var(--ui-header-ink)!important;border:0!important;}
 html[data-ui-system="manifest"] [data-ui-migrated="commercial"] table tbody td,html[data-ui-system="manifest"] [data-ui-migrated="commercial"] table tbody th{border-top:0!important;border-inline:0!important;}
-html[data-ui-system="manifest"] .pdRing{background:var(--ui-surface-strong)!important;mask:none!important;-webkit-mask:none!important;}
-html[data-ui-system="manifest"] .pdRing::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--pd-rate);background:var(--ui-accent);}
+
+
 html[data-ui-system="manifest"] .psaCountryMeasure strong{font:500 var(--ui-font-2xl)/1 var(--ui-font-body);}
 html[data-ui-system="manifest"] .psaCountryMeasure span{font-size:var(--ui-font-xs);color:var(--ui-text-secondary);}
 html[data-ui-system="manifest"] .psaDonut rect{stroke:none;}
@@ -15120,11 +15071,8 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,
-  /* Ürün sahibi kararı: modül kapsayıcıları, KPI kartları ve boş durumlar da çerçevelidir. */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.pdHistoryDetail,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),
-html[data-ui-system="manifest"] .ovHome > [data-overview-widget],
-/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,/* Ürün sahibi kararı: modül kapsayıcıları,KPI kartları ve boş durumlar da çerçevelidir. */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }

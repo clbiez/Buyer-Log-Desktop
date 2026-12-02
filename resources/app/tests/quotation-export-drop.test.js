@@ -90,24 +90,30 @@ test('Drop is isolated to the active quotation and never mutates the Collection 
   const { api, context, kolRows } = quotationApi();
   const first = await api.recordRequest('collection', [{ id: 7, modelKod: 'MODEL-7', targetPrice: '10.00', pricing: {} }], [{ name: 'A' }, { name: 'B' }]);
   const second = await api.recordRequest('collection', [{ id: 7, modelKod: 'MODEL-7', targetPrice: '10.00', pricing: {} }], [{ name: 'C' }]);
-  const line = first.items[0];
+  // v2026-12-02 güncel kayıt kuralı: MODEL-7'yi içeren en yeni kayıt `second`; Drop orada Koleksiyon'a yansır.
+  const line = second.items[0];
 
-  assert.equal(api._test.qToggleDrop(first, line), true);
+  assert.equal(api._test.qToggleDrop(second, line), true);
   assert.equal(kolRows[0].dropped, false);
-  assert.equal(first.items[0].dropped, true);
-  assert.equal(first.items[1].dropped, false);
-  assert.ok(second.items.every(item => !item.dropped));
+  assert.equal(second.items[0].dropped, true);
+  assert.ok(first.items.every(item => !item.dropped), 'diğer kayıt etkilenmez');
   // v5.99: Drop işareti sahibinin kendi Koleksiyon satırına (fiyat haritası üzerinden)
-  // yansıtılır — bu yüzden saveKolRows/renderKol artık çağrılıyor. Testin asıl koruduğu
-  // "izolasyon" budur değil: kolRows[0].dropped'ın (satırın kendisinin) değişmemesi
-  // (yukarıdaki assertion), tekliften bağımsız kalması.
+  // yansıtılır — bu yüzden saveKolRows/renderKol çağrılıyor. Testin asıl koruduğu
+  // izolasyon: kolRows[0].dropped'ın (satırın kendisinin) değişmemesi.
   assert.equal(context.saved || 0, 1);
   assert.equal(context.rendered || 0, 1);
 
-  assert.equal(api._test.qToggleDrop(first, line), false);
+  assert.equal(api._test.qToggleDrop(second, line), false);
   assert.equal(kolRows[0].dropped, false);
   assert.ok(first.items.every(item => !item.dropped));
   assert.ok(second.items.every(item => !item.dropped));
+
+  // Eski (geçmiş) kayıttaki Drop yalnız o kayıtta kalır; Koleksiyon'a yazılmaz.
+  const savedBefore = context.saved || 0;
+  assert.equal(api._test.qToggleDrop(first, first.items[0]), true);
+  assert.equal(first.items[0].dropped, true);
+  assert.equal(first.items[1].dropped, false);
+  assert.equal(context.saved || 0, savedBefore, 'geçmiş kayıttaki Drop Koleksiyon kaydını tetiklemez');
 });
 
 test('Legacy quotation Drop flags are detached from Collection without losing quotation state', async () => {

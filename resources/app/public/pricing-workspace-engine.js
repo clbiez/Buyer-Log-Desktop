@@ -136,7 +136,7 @@
   }
   function applyApprovedPrice(row,line,formatPrice=String,normalize=clean){if(line.approved){if(!row.pricing)row.pricing={};row.pricing[line.manufacturer]=formatPrice(line.price);row.confirmedManufacturer=line.manufacturer;}else if(normalize(row.confirmedManufacturer)===line.manufacturer)row.confirmedManufacturer='';return row;}
   function approveQuotationLine(requests,request,line,approved,canEdit){
-    const affected=new Set();(requests||[]).forEach(otherRequest=>{if(otherRequest.source!==request.source||otherRequest.ownerId!==request.ownerId||!canEdit(otherRequest))return;otherRequest.items.forEach(other=>{if(other.modelKey===line.modelKey&&other.approved){other.approved=false;affected.add(otherRequest);}});});line.approved=approved===true;affected.add(request);return [...affected];
+    const affected=new Set();(requests||[]).forEach(otherRequest=>{/* v2026-12-02: model başına tek onay yalnız aynı kayıt içinde; eski kayıtlar geçmiş olarak kalır. */if(otherRequest!==request&&otherRequest.id!==request.id||!canEdit(otherRequest))return;otherRequest.items.forEach(other=>{if(other.modelKey===line.modelKey&&other.approved){other.approved=false;affected.add(otherRequest);}});});line.approved=approved===true;affected.add(request);return [...affected];
   }
   return {applyApprovedPrice,approveQuotationLine,price,modelCount,manufacturerCount,requestStats,requestMatchesFilter,workspaceKpis,lineMatchesRow,selectionSummary,historySummary};
 });

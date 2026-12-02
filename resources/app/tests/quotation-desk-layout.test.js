@@ -20,7 +20,9 @@ test('workspace group cards cannot overflow the narrow nav column', () => {
 
 test('secondary detail actions live in the shared More menu with unchanged hooks', () => {
   const menu = q.slice(q.indexOf('const moreItems='), q.indexOf('host.innerHTML=`<div class="quotationDetailHead">'));
-  for (const hook of ['${reopenDraftAction}', 'data-q-open-collection', 'data-q-open-history', 'data-manage-quotation-access', 'data-export-quotation', 'data-delete-quotation']) assert.ok(menu.includes(hook), hook);
+  for (const hook of ['${reopenDraftAction}', 'data-q-open-collection', 'data-manage-quotation-access', 'data-export-quotation', 'data-delete-quotation']) assert.ok(menu.includes(hook), hook);
+  // v2026-12-02: Fiyat Masası'nda Geçmiş ekranı yok; menüde Fiyat Geçmişi girişi kaldırıldı.
+  assert.ok(!menu.includes('data-q-open-history'), 'no Pricing History entry');
   assert.match(q, /class="toolbarMoreWrap quotationMoreWrap"><button type="button" class="tbtn quotationMoreBtn" data-q-more aria-haspopup="true" aria-expanded="false"/);
   assert.match(q, /class="toolbarMoreMenu quotationMoreMenu" data-q-more-menu hidden>\$\{moreItems\}/);
   assert.match(q, /BLLayerSystem\?\.openMenu\?\.\(moreMenu,\{trigger:moreBtn/);

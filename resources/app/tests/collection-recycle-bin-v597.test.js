@@ -123,8 +123,12 @@ test('v5.97 çakışmada engelleme değil UYARI var', () => {
   assert.match(block, /const clashing=picked\.filter\(entry=>entry\.plmId&&livePlm\.has/);
   assert.match(block, /window\.confirm\(message\)/);
   assert.match(block, /ikinci bir satır oluşturur/);
-  // Geri yüklenen satır YENİ kimlik almalı: eski kimlik başka satıra verilmiş olabilir.
-  assert.match(block, /row\.id=kolNextId\+\+;/);
+  // v2026-12-02: eski kimlik boştaysa KORUNUR (Fiyat Masası satırları modele bu kimlikle bağlı);
+  // yalnız kimlik bu arada başka canlı satıra verildiyse YENİ kimlik alınır.
+  assert.match(block, /if\(Number\.isInteger\(oldId\)&&oldId>0&&!takenIds\.has\(oldId\)\)row\.id=oldId;/);
+  assert.match(block, /else row\.id=kolNextId\+\+;/);
+  assert.match(block, /takenIds\.add\(Number\(row\.id\)\);/);
+  assert.match(block, /kolNextId=Math\.max\(kolNextId,Number\(row\.id\)\+1\);/);
   // Geri alma zincirine girmeli ki kullanıcı vazgeçebilsin.
   assert.match(block, /kolPushUndo\(\);/);
   // Listede çakışan satır ayrıca işaretlenmeli.

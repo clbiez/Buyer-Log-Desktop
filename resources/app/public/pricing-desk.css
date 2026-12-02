@@ -15,7 +15,6 @@
 .pdCheck>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdBody{flex:1 1 auto;min-height:0;overflow:auto}
 .pdBody:has(>.pricingWorkspaceShell){overflow:hidden}
-.pdSr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Ortak panel / çip / alan */
 .pdPanelHead{display:flex;flex-direction:column;gap:3px}
@@ -28,8 +27,6 @@
 .pdField.isInline{flex-direction:row;align-items:center;gap:6px}
 .pdChip{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:2px 6px;white-space:nowrap}
 .pdNum{text-align:right;white-space:nowrap}
-.pdRing{--pd-rate:0%;display:inline-block;position:relative;flex:0 0 44px;width:44px;height:6px}
-.pdRing.isLarge{flex-basis:64px;width:64px;height:8px}
 .pdThumb{display:block;flex:0 0 44px;width:44px;height:54px;object-fit:contain}
 .pdThumb.isSmall{flex-basis:36px;width:36px;height:42px}
 .pdThumb.isLarge{flex-basis:72px;width:72px;height:88px}
@@ -49,9 +46,8 @@
 .pdLegend{display:inline-flex;align-items:center;gap:6px}
 .pdLegend i{display:inline-block;width:12px;height:12px;margin-left:6px}
 .pdLegend i:first-child{margin-left:0}
-.pdRoundBadge{display:inline-flex;align-items:center;height:22px;padding:0 8px}
-.pdRoundPanel,.pdImportPanel,.pdMfrPanel,.pdOptionsPanel{display:flex;flex-direction:column;gap:8px;margin:8px 10px 0;padding:10px 12px}
-.pdRoundPanel[hidden],.pdImportPanel[hidden],.pdMfrPanel[hidden],.pdOptionsPanel[hidden]{display:none}
+.pdImportPanel,.pdMfrPanel,.pdOptionsPanel{display:flex;flex-direction:column;gap:8px;margin:8px 10px 0;padding:10px 12px}
+.pdImportPanel[hidden],.pdMfrPanel[hidden],.pdOptionsPanel[hidden]{display:none}
 /* Tablodan üretici ekleme + alternatif fiyatlar */
 .pdMfrFields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;max-width:640px}
 .pdOptGrid{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto}
@@ -142,6 +138,8 @@
 .pdCell .pdApprove.isOn,.pdCell .pdApprove.isOn:disabled{opacity:1;pointer-events:auto}
 .pdCell.isApproved .pdCellInput{padding-right:24px}
 .pdApprovedMark{position:absolute;left:4px;bottom:1px;pointer-events:none;white-space:nowrap}
+/* Güncel kayıt kuralı: eski kayıttaki satır GEÇMİŞ, taşınıp revize edilmemiş fiyat ÖNCEKİ (kalıcı, sağ alt). */
+.pdHistoryTag,.pdCarriedTag{position:absolute;right:4px;bottom:1px;padding:0 3px;white-space:nowrap;cursor:help}
 .pdCell:hover .pdApprove,.pdCell:focus-within .pdApprove{opacity:1;pointer-events:auto}
 /* Genel `button:disabled{opacity:.5}` (0,2,1) gizli durumu ezmesin: devre dışı eylem yalnız hücre üzerindeyken soluk görünür. */
 .pdCell .pdApprove:disabled{opacity:0}
@@ -154,66 +152,14 @@
 /* Bildirim */
 
 /* TURLAR */
-.pdRoundsGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:0;height:100%;min-height:0}
-.pdBoard{display:grid;grid-template-columns:repeat(5,minmax(156px,1fr));gap:10px;padding:12px;overflow:auto;min-height:0;align-items:start}
-.pdLane{display:flex;flex-direction:column;gap:8px;min-height:240px;padding:8px}
-.pdLaneHead{display:flex;justify-content:space-between;align-items:center;padding-bottom:6px}
-.pdLaneHead span{min-width:22px;padding:0 6px;text-align:center}
-.pdLaneBody{display:flex;flex-direction:column;gap:8px}
-.pdLaneEmpty{padding:6px 2px}
-.pdCard{display:flex;flex-direction:column;gap:7px;padding:9px 10px;cursor:pointer;text-align:left}
-.pdCard:hover{transform:translateY(-1px)}
-.pdCardHead{display:flex;justify-content:space-between;gap:8px}
-.pdCardHead>div{display:flex;flex-direction:column;gap:2px;min-width:0}
-.pdCardHead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pdOwnerChip{align-self:flex-start;padding:1px 6px}
-.pdCardChips{display:flex;flex-wrap:wrap;gap:4px}
-.pdMiniChip{padding:1px 5px;white-space:nowrap}
-.pdCardFoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
-.pdCardFoot .pdChip{min-width:0}
-.pdRoundsPanel{display:flex;flex-direction:column;gap:12px;padding:14px;overflow:auto;min-height:0}
-.pdGain{display:grid;grid-template-columns:repeat(3,1fr)}
-.pdGain>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px}
-.pdRoundList{display:flex;flex-direction:column}
-.pdRound{position:relative;padding:0 0 14px 22px;margin-left:7px}
-.pdRoundHead{display:flex;align-items:baseline;gap:8px;margin-left:-30px}
-.pdRoundDot{display:inline-block;width:14px;height:14px;flex:0 0 14px;transform:translateY(2px)}
-.pdRoundNote{margin:4px 0 0}
-.pdRoundOffers{display:flex;flex-direction:column;margin-top:6px}
-.pdRoundOffer{display:grid;grid-template-columns:36px minmax(0,1fr) 56px 70px auto;align-items:center;gap:8px;min-height:44px}
-.pdRoundModel{display:flex;flex-direction:column;min-width:0}
-.pdRoundModel b,.pdRoundModel small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* GEÇMİŞ */
 .pdHistory,.pdAnalysis{display:flex;flex-direction:column;min-height:100%}
 .pdSubBar{position:sticky;top:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px}
-.pdSubTools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 auto}
-.pdSearch{display:inline-flex;align-items:center;gap:6px;flex:1 1 240px;max-width:360px;height:var(--ui-control-height);padding:0 8px}
-.pdSearch .ic{width:14px;height:14px}
-.pdSearch input{flex:1 1 auto;min-width:0}
-.pdHistoryBody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-.pdHistoryBody>.pricingWorkspaceShell{min-height:560px}
 .pdKpis{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr))}
 .pdKpis>.pricingMetric{min-height:58px}
-.pdHistoryGrid,.pdAnalysisGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);flex:1 1 auto;min-height:0}
-.pdCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:12px;align-content:start}
-.pdHCard{display:flex;flex-direction:column;gap:6px;padding:10px;text-align:left;cursor:pointer}
-.pdHCardHead{display:flex;align-items:center;gap:8px}
-.pdHCardText{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0}
-.pdHCardText b,.pdHCardText span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pdHCardValue{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.pdChart{display:block;width:100%;height:96px;overflow:visible}
-.pdLegendRow{display:flex;flex-wrap:wrap;gap:3px 10px}
-.pdLegendItem{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.pdLegendItem i{display:inline-block;width:10px;height:3px}
-.pdLegendItem.isTarget i{height:0}
-.pdMore{grid-column:1/-1;justify-self:center}
-.pdHistoryDetail,.pdDrill{display:flex;flex-direction:column;gap:10px;padding:14px;overflow:auto;min-height:0}
-.pdHDetailHead{display:flex;gap:10px;align-items:center}
-.pdHDetailHead>div{display:flex;flex-direction:column;gap:2px}
-.pdEventList{display:flex;flex-direction:column}
-.pdEvent{display:grid;grid-template-columns:78px minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:40px}
-.pdEvent small{display:block}
+.pdAnalysisGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);flex:1 1 auto;min-height:0}
+.pdDrill{display:flex;flex-direction:column;gap:10px;padding:14px;overflow:auto;min-height:0}
 
 /* ANALİZ */
 .pdFilters{display:flex;flex-wrap:wrap;gap:6px}
@@ -242,10 +188,9 @@
 .pdDrillList{display:flex;flex-direction:column}
 .pdDrillRow{grid-template-columns:36px minmax(0,1fr) auto auto auto}
 @media (max-width:1250px){
-  .pdRoundsGrid,.pdHistoryGrid,.pdAnalysisGrid{grid-template-columns:1fr}
+  .pdAnalysisGrid{grid-template-columns:1fr}
   .pdKpis{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-.pdContextChip{display:inline-flex;align-items:center;gap:8px;height:var(--ui-control-height);padding:0 8px}
 
 /* ─── Koleksiyon fiyat görünümü (v2026-10-22) ─────────────────────────────
    Teklif & Onay şeridi, Landed Özeti, Veri Sağlığı çipleri ve Fiyat
@@ -322,11 +267,6 @@ td.kolPriceStripTd:hover .kolManualBtn,td.kolPriceStripTd:focus-within .kolManua
 @media (max-width:560px){.cpdHead{grid-template-columns:72px 1fr auto}.cpdImage{width:72px;height:72px}.cpdWaterfall,.cpdInputs{grid-template-columns:1fr}}
 
 /* Tur başına bir model grubu, üreticiler satır içi tekliflerdir. */
-.pdRoundModelGroup{padding:8px 0}
-.pdRoundModelHead{display:flex;align-items:center;gap:6px}
-.pdRoundModelHead>span{margin-left:auto}
-.pdRoundChips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.pdRoundQuote{display:inline-flex;align-items:center;gap:5px;padding:3px 5px}
 
 /* Collection context and per-user column selection. */
 td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
@@ -348,3 +288,6 @@ td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2p
    model hücresinin solunda; içerik şerit kadar içeriden başlar (seçili satır tonu ui-components.css'te).
    Başlık kutusu sarmalayıcıdadır: ortak :has(>input) kuralı başlığın dolgusunu sıfırlamaz. */
 html body .pdMatrix .pdModelHead,html body .pdMatrix tbody th.pdModelCell{padding-left:calc(var(--ui-row-select-width,8px) + 8px)!important}
+
+.pdRoundModel{display:flex;flex-direction:column;min-width:0}
+.pdRoundModel b,.pdRoundModel small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

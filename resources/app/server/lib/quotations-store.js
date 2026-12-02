@@ -135,6 +135,8 @@ function normalizeItem(value) {
     approved: Boolean(src.approved), dropped: Boolean(src.dropped),
     // v2026-12-02: model fiyat talebinden silindi (geri alınabilir satır durumu; yalnız setLinesRemoved değiştirir).
     removed: Boolean(src.removed),
+    // v2026-12-02: yeni kayda taşınan önceki teklif (kaynak kayıt/satır, fiyat, tarih); yalnız gösterim işareti.
+    carriedFrom: normalizeCarried(src.carriedFrom),
     priceLabel: clean(src.priceLabel, 120), priceNote: clean(src.priceNote, 500), options: normalizeOptions(src.options),
     // Fiyat Defteri: satır revizyonu, son değişiklik ve değişmez olay kaydı.
     rev: Number.isFinite(Number(src.rev)) && Number(src.rev) > 0 ? Math.floor(Number(src.rev)) : 0,
@@ -146,6 +148,11 @@ function normalizeItem(value) {
    açabildiği için model kimliği satırdan (model × üretici) ayrı taşınır. Bir
    modele ilk üretici satırı eklendiğinde bekleyen kayıt düşer (pruneModels). */
 const MODEL_FIELDS = ['modelKey','rowId','orderCode','plmId','modelCode','license','category','colour','fabric','season','picture','inStoreMonth','quantity','targetPrice'];
+function normalizeCarried(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const price = clean(value.price, 120);if (!price) return null;
+  return { requestId: cleanId(value.requestId), lineId: cleanId(value.lineId), price, at: clean(value.at, 80), source: value.source === 'collection' ? 'collection' : 'quotation' };
+}
 function normalizeModels(value) {
   const seen = new Set(), out = [];
   for (const raw of (Array.isArray(value) ? value : []).slice(0, MAX_ITEMS)) {
@@ -622,9 +629,10 @@ function patchLine(profile, id, lineId, patch = {}, options = {}) {
     affected.set(request.id, request);
   }
   if (result.line.approved && !line.approved) {
-    // Model başına tek onay: aynı kaynak + sahip + model için diğer onaylar kalkar.
+    // Model başına tek onay YALNIZ AYNI KAYIT İÇİNDE (v2026-12-02): eski fiyat talebi kayıtları geçmiştir ve aynen
+    // kalır; Koleksiyon'daki güncel onay en yeni kayıttan gelir (istemci qIsCurrentLine).
     for (const other of store.requests) {
-      if (other.archived || other.source !== request.source || other.ownerId !== request.ownerId || !canEdit(profile, other)) continue;
+      if (other.id !== request.id || other.archived || !canEdit(profile, other)) continue;
       if (options.visibleRequestIds && !options.visibleRequestIds.includes(other.id)) continue;
       other.items = other.items.map(item => {
         if (item.id === line.id && other.id === request.id) return item;
@@ -685,7 +693,7 @@ function setLinesRemoved(profile, id, lineIds, removed, options = {}) {
   const occupied = new Set(request.items.filter(item => !targets.has(item.id) && !item.removed).map(cellKey));
   const approvedModels = new Set();
   if (!flag) for (const other of store.requests) {
-    if (other.archived || other.source !== request.source || other.ownerId !== request.ownerId) continue;
+    if (other.id !== request.id || other.archived) continue;
     for (const item of other.items || []) if (!item.removed && item.approved && !(other.id === request.id && targets.has(item.id))) approvedModels.add(item.modelKey);
   }
   let changed = false;

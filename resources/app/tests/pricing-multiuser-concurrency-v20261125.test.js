@@ -114,7 +114,8 @@ for (const seed of sim.SEEDS) {
           const before = prev.get(id);
           const changed = JSON.stringify(state(line)) !== JSON.stringify(state(before));
           if (!changed) { assert.equal(line.rev, before.rev, `${id}: değişmeyen satırın rev'i sabit`); assert.deepEqual(line.history, before.history); continue; }
-          const exclusive = kind === 'approve' && line.modelKey === target.modelKey && !line.approved;
+          // v2026-12-02: model başına tek onay yalnız aynı kayıt içinde (eski kayıtlar geçmiş olarak aynen kalır).
+          const exclusive = kind === 'approve' && line.modelKey === target.modelKey && line.requestId === target.requestId && !line.approved;
           assert.ok(touched.has(id) || exclusive, `${id}: yalnız hedef satır ve aynı modelin onayları değişebilir`);
           assert.equal(line.rev, (before.rev || 0) + 1, `${id}: rev bir ilerler`);
           const old = new Set(before.history.map(event => event.id));
@@ -123,10 +124,10 @@ for (const seed of sim.SEEDS) {
           assert.ok(fresh.length >= 1 && fresh.every(event => event.by === user.id), `${id}: yeni olaylar işlemi yapan kullanıcıya ait`);
           if (exclusive) assert.ok(fresh.some(event => event.type === 'unapprove' && event.source === 'exclusive'));
         }
-        // Model başına tek onay (aynı sahip + kaynak, iki talep birlikte).
+        // Model başına tek onay — kayıt içinde (v2026-12-02; kayıtlar arası onaylar birbirini etkilemez).
         const approvedByModel = new Map();
-        for (const line of after.values()) if (line.approved) approvedByModel.set(line.modelKey, (approvedByModel.get(line.modelKey) || 0) + 1);
-        for (const [modelKey, count] of approvedByModel) assert.ok(count <= 1, `${modelKey}: model başına en fazla bir onay`);
+        for (const line of after.values()) if (line.approved) { const key = `${line.requestId}|${line.modelKey}`; approvedByModel.set(key, (approvedByModel.get(key) || 0) + 1); }
+        for (const [modelKey, count] of approvedByModel) assert.ok(count <= 1, `${modelKey}: kayıt içinde model başına en fazla bir onay`);
         const present = new Set([...after.values()].flatMap(line => line.history.map(event => event.id)));
         for (const id of seen) assert.ok(present.has(id), 'hiçbir defter olayı kaybolmaz');
         for (const id of present) seen.add(id);

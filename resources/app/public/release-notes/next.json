@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Checklist, Test Raporu ve Layout Kontrol kaldırıldı; PLM ve Koleksiyon iyileştirmeleri",
-    "en": "Checklist, Test Report and Layout Control removed; PLM and Collection improvements"
+    "tr": "Fiyat Masası sadeleşti ve önceki teklifi taşıyor; Checklist, Test Raporu ve Layout Kontrol kaldırıldı",
+    "en": "Pricing Desk simplified and carries the previous offer; Checklist, Test Report and Layout Control removed"
   },
   "summary": {
-    "tr": "CP ve Koleksiyon checklistleri, Test Raporu ve Layout Kontrol modülleri verileriyle birlikte kaldırıldı; öncelik kuralları ve öncelikler aynen çalışır. \"Eksikleri tamamla\" dışındaki her PLM senkronu görselleri PLM'den yeniden kontrol eder; Tech Pack değiştirilirken eskisi yalnız yenisi güvenle kaydedildikten sonra silinir.",
-    "en": "CP and Collection checklists, Test Report and Layout Control were removed together with their data; priority rules and priorities keep working. Every PLM sync other than \"Complete missing\" rechecks images against PLM; when a Tech Pack is replaced, the old one is removed only after the new one is safely saved."
+    "tr": "Fiyat Masası: model seçme/kopyalama/silme, BL standardında analiz filtreleri ve MB ay filtresi geldi; Turlar ve Geçmiş kaldırıldı. Yeni fiyat talebi önceki teklifi getirir, eski kayıt fiyat geçmişi olarak kalır ve Koleksiyon yalnız güncel kayıttan beslenir. CP ve Koleksiyon checklistleri, Test Raporu ve Layout Kontrol modülleri verileriyle birlikte kaldırıldı; öncelik kuralları ve öncelikler aynen çalışır. \"Eksikleri tamamla\" dışındaki her PLM senkronu görselleri PLM'den yeniden kontrol eder; Tech Pack değiştirilirken eskisi yalnız yenisi güvenle kaydedildikten sonra silinir.",
+    "en": "Pricing Desk: model select/copy/delete, BL-standard analysis filters and an MB month filter were added; Rounds and History were removed. A new quotation brings the previous offer, the old record stays as price history and Collection is fed only by the current record. CP and Collection checklists, Test Report and Layout Control were removed together with their data; priority rules and priorities keep working. Every PLM sync other than \"Complete missing\" rechecks images against PLM; when a Tech Pack is replaced, the old one is removed only after the new one is safely saved."
   },
   "changes": [
     {
@@ -234,6 +234,63 @@
       "body": {
         "tr": "Fiyat Masası Analiz sekmesinde teklifler MB aya göre süzülebilir. Koleksiyon'da farklı yazılmış aynı ay (ör. 202706 ve HAZİRAN 2027) tek değerde birleşir; aylar takvim sırasıyla listelenir.",
         "en": "Offers on the Pricing Desk Analysis tab can now be filtered by MB month. The same month written differently in the Collection (e.g. 202706 and HAZİRAN 2027) is combined into one value, and months are listed in calendar order."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-remove-rounds-history",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Turlar ve Geçmiş sekmeleri kaldırıldı",
+        "en": "Rounds and History tabs removed"
+      },
+      "body": {
+        "tr": "Fiyat Masası'nda artık yalnız Masa ve Analiz sekmeleri var. Tur başlatma, tur rozetleri ve Geçmiş ekranı kaldırıldı; fiyat geçmişi artık eski fiyat talebi kayıtlarında kalır. Mevcut kayıtlar ve fiyatlar silinmez.",
+        "en": "Pricing Desk now has only the Desk and Analysis tabs. Starting rounds, round badges and the History screen were removed; price history now lives in older quotation records. Existing records and prices are not deleted."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-current-record",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Yeni fiyat talebi önceki teklifi getirir; eski kayıt geçmiş olarak kalır",
+        "en": "New quotation brings the previous offer; the old record stays as history"
+      },
+      "body": {
+        "tr": "Bir modeli içeren en yeni fiyat talebi o modelin güncel kaydıdır. Koleksiyon'dan yeni fiyat talebi açıldığında her üretici için modelin güncel kaydındaki fiyat (yoksa Koleksiyon'daki fiyat) yeni kayda \"ÖNCEKİ\" etiketiyle gelir; fiyatı revize edince etiket kalkar. Yeni kayıttaki revizyon eski kaydı değiştirmez. Koleksiyon fiyatı ve onayı yalnız güncel kayıttan gelir; eski kayıttaki satırlar \"GEÇMİŞ\" etiketi taşır, düzenlenebilir ve onaylanabilir ama Koleksiyon'u değiştirmez. Onaylar her kayıtta ayrı tutulur. Analiz her model için yalnız güncel kaydı sayar.",
+        "en": "The newest quotation that contains a model is that model's current record. When a new quotation is opened from Collection, each manufacturer's price from the model's current record (or the Collection price if there is none) is carried into it with a \"PREVIOUS\" tag; the tag disappears once the price is revised. Revisions in the new record do not change the old one. The Collection price and approval come only from the current record; lines in older records carry a \"HISTORY\" tag and can be edited and approved without changing Collection. Approvals are kept per record. Analysis counts only the current record for each model."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-restored-model-link",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Geri yüklenen modellerin görseli ve detayları Fiyat Masası'nda görünüyor",
+        "en": "Restored models show their image and details in Pricing Desk"
+      },
+      "body": {
+        "tr": "Koleksiyon geri dönüşüm kutusundan geri yüklenen model artık eski satır kimliğini korur; Fiyat Masası'ndaki görseli, ürün tanımı ve Koleksiyon'a fiyat yansıtması kopmaz. Daha önce geri yüklenip bağı kopmuş modeller de PLM ID + renk veya model + renk eşleşmesiyle (yalnız tek aday varsa) yeniden bağlanır.",
+        "en": "A model restored from the Collection recycle bin now keeps its original row identity, so its image, product description and Collection price projection stay linked in Pricing Desk. Models restored earlier whose link was broken are relinked by PLM ID + colour or model + colour (only when there is a single match)."
       },
       "visual": {
         "kind": "none"

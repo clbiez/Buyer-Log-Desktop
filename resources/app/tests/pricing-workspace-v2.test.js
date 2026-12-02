@@ -8,10 +8,10 @@ const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
 const html=read('public/index.html'), app=read('public/app-main.js'), q=read('public/quotations.js'), perf=read('public/perf-runtime.js'), access=read('public/user-access-ui.js'), css=read('public/pricing-workspace.css');
 const desk=read('public/pricing-desk.js');
 
-test('Pricing Desk is one navigation page; the legacy Pricing History route opens its History tab',()=>{
+test('Pricing Desk is one navigation page; the legacy Pricing History route opens the Desk (History tab removed v2026-12-02)',()=>{
   // v2026-10-22: Quotations ve Fiyat Geçmişi "Fiyat Masası" menüsünde birleşti.
   assert.match(html,/data-tab="quotations"[^>]*data-i18n-title-en="Pricing Desk"/);assert.doesNotMatch(html,/data-tab="pricinghistory"/);
-  assert.match(app,/tab==='pricinghistory'\)return window\.BLPricingDesk\?\.mount\?\.\(document\.getElementById\('pricingHistoryWorkspacePage'\),\{tab:'history'\}\)/);
+  assert.match(app,/tab==='pricinghistory'\)return window\.BLPricingDesk\?\.mount\?\.\(document\.getElementById\('pricingHistoryWorkspacePage'\),\{tab:'desk'\}\)/);
   assert.match(html,/id="quotationWorkspacePage"/);assert.match(html,/id="pricingHistoryWorkspacePage"/);
   assert.match(app,/tab==='quotations'.*mountWorkspace/s);assert.match(app,/tab==='pricinghistory'.*mountPricingHistory/s);
 });

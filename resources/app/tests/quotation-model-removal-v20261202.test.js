@@ -125,7 +125,7 @@ test('silinmiş satır eski üretici adını "kullanmaz": yeniden adlandırma ha
   assert.ok(fresh(req.id).manufacturers.some(item => item.name === 'A'), 'geri gelen satırın üreticisi listeye döner (satır görünmez kalmaz)');
 });
 
-test('model yeniden eklendikten sonra geri alma hücrede ikinci etkin satır açmaz; talepler arası tek onay korunur', () => {
+test('model yeniden eklendikten sonra geri alma hücrede ikinci etkin satır açmaz; kayıtlar arası onay birbirini etkilemez', () => {
   const req = create();store.patchLine(owner, req.id, 'l1A', { approved: true });
   store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
   const current = fresh(req.id);
@@ -134,12 +134,12 @@ test('model yeniden eklendikten sonra geri alma hücrede ikinci etkin satır aç
   assert.deepEqual(result.skipped, ['l1A'], 'dolu hücredeki eski satır silinmiş kalır');
   const cell = fresh(req.id).items.filter(item => item.modelKey === 'kol:1' && item.manufacturer === 'A' && !item.removed);
   assert.equal(cell.length, 1);
-  // Talepler arası: başka talepte aynı model onaylandıysa geri gelen onay kalkar.
+  // v2026-12-02 (kullanıcı kararı): kayıtlar arası onay birbirini etkilemez; eski kayıt geçmiş olarak aynen kalır.
   const a = create(), b = create();
   store.patchLine(owner, a.id, 'l2A', { approved: true });store.setLinesRemoved(owner, a.id, ['l2A', 'l2B'], true);
   store.patchLine(owner, b.id, 'l2A', { approved: true });
   store.setLinesRemoved(owner, a.id, ['l2A', 'l2B'], false);
-  assert.equal(line(fresh(a.id), 'l2A').approved, false);assert.equal(line(fresh(b.id), 'l2A').approved, true);
+  assert.equal(line(fresh(a.id), 'l2A').approved, true, 'geri gelen satır kendi kaydındaki onayını korur');assert.equal(line(fresh(b.id), 'l2A').approved, true);
 });
 
 test('çoğaltma birleşimi: silinmiş satır, yeniden eklenen boş etkin satırı fazlalık saydırıp düşürmez', () => {
@@ -151,4 +151,25 @@ test('çoğaltma birleşimi: silinmiş satır, yeniden eklenen boş etkin satır
     assert.ok(merged.items.some(item => item.id === 'newA'), 'yeniden eklenen etkin satır kalır');
     assert.ok(merged.items.some(item => item.id === 'old' && item.removed), 'silinmiş satır geçmişiyle kalır');
   }
+});
+
+/* ---------- Güncel kayıt kuralı (v2026-12-02, kullanıcı kararı): eski kayıt geçmiş olarak aynen kalır ---------- */
+test('yeni kayıtta onay vermek eski kayıttaki onayı kaldırmaz (model başına tek onay yalnız aynı kayıt içinde)', () => {
+  const old = create(), fresh2 = create();
+  store.patchLine(owner, old.id, 'l1A', { approved: true });
+  store.patchLine(owner, fresh2.id, 'l1A', { approved: true });
+  assert.equal(line(fresh(old.id), 'l1A').approved, true, 'eski kayıt değişmez');
+  assert.equal(line(fresh(fresh2.id), 'l1A').approved, true);
+  // Aynı kayıt içinde tek onay sürer.
+  store.patchLine(owner, fresh2.id, 'l1B', { price: '2,90' });store.patchLine(owner, fresh2.id, 'l1B', { approved: true });
+  assert.equal(line(fresh(fresh2.id), 'l1A').approved, false);
+  // LCW AI / Office yolu (approveLine) da aynı kural.
+  const third = create();store.approveLine(owner, third.id, 'l1A', true);
+  assert.equal(line(fresh(fresh2.id), 'l1B').approved, true, 'başka kayıttaki onay korunur');
+});
+test('taşınan önceki teklif işareti (carriedFrom) saklanır ve doğrulanır', () => {
+  const req = store.createRequest(owner, { source: 'collection', manufacturers: [{ name: 'A' }], items: [{ id: 'c1', modelKey: 'kol:1', rowId: 1, manufacturer: 'A', price: '3,00', carriedFrom: { requestId: 'q-old', lineId: 'x', price: '3,00', at: '2026-11-01T00:00:00.000Z', source: 'quotation', extra: 'drop' } }] });
+  assert.deepEqual(line(fresh(req.id), 'c1').carriedFrom, { requestId: 'q-old', lineId: 'x', price: '3,00', at: '2026-11-01T00:00:00.000Z', source: 'quotation' });
+  const bad = store.createRequest(owner, { source: 'collection', manufacturers: [{ name: 'A' }], items: [{ id: 'c2', modelKey: 'kol:1', rowId: 1, manufacturer: 'A', price: '', carriedFrom: 'x' }] });
+  assert.equal(line(fresh(bad.id), 'c2').carriedFrom, null);
 });
