@@ -191,20 +191,23 @@ test('büyük olaylarda kuyruk 8 MiB ile sınırlıdır; en yeni yerleşmiş ola
 });
 
 /* Yalnız yerel olay yazıldığı anda yerleşmiştir ama karşı cihaza ancak sonraki paylaşılan paketin kapsama
-   aralığıyla duyurulur. Duyurulmadan budanırsa kapsama yanlış sıradan başlar ve alıcının checkpoint'i takılır
-   (kuyruk 0'a indirildiğinde sync-scope-moderator-authority testinde yakalandı). */
-test('duyurulmamış yerel olaylar budanmaz; sonraki paylaşılan yüklemeden sonra budanır ve sınır kalıcıdır', async t => {
+   aralığıyla duyurulur. Journal'dan düşerse kapsama yanlış sıradan başlar ve alıcının checkpoint'i takılır
+   (kuyruk 0'a indirildiğinde sync-scope-moderator-authority testinde yakalandı). Koleksiyon çalışma alanları
+   bu türdendir (bağımsız inceleme): düşmez, payload'ı atılır. */
+test('duyurulmamış yerel olaylar journal\'da kalır ama payload\'ı atılır; sonraki paylaşılan yüklemeden sonra düşer', async t => {
   const { pruneSettledJournal } = require('../server/lib/local-db');
-  const settled = (seq, localOnly = false) => ({ eventId: 'e' + seq, id: 'store:x', localSequence: seq, uploaded: true, acknowledged: true, ...(localOnly ? { localOnly: true } : {}) });
+  const settled = (seq, localOnly = false) => ({ eventId: 'e' + seq, id: 'store:x', localSequence: seq, uploaded: true, acknowledged: true, patch: { v: seq }, ...(localOnly ? { localOnly: true } : {}) });
   const state = { journal: [settled(1), settled(2, true), settled(3, true)], events: {} };
-  assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 1);
-  assert.deepEqual(state.journal.map(entry => entry.localSequence), [2, 3], 'local-only events above the last shared upload stay');
+  assert.deepEqual([pruneSettledJournal(state, { keepTail: 0 })].map(r => [r.pruned, r.stripped]), [[1, 2]]);
+  assert.deepEqual(state.journal.map(entry => [entry.localSequence, entry.patch, entry.payloadPruned]), [[2, undefined, true], [3, undefined, true]], 'local-only events above the last shared upload stay without payload');
   assert.equal(state.syncLedger.transportThrough, 1);
+  assert.equal(state.syncLedger.compactedThrough, 1, 'published sequence does not move over un-announced local events');
+  assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 0, 'already stripped entries cause no further write');
   state.journal.push(settled(4));
   assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 3);
   assert.equal(state.syncLedger.transportThrough, 4);
   state.journal.push(settled(5, true));
-  assert.equal(pruneSettledJournal(state, { keepTail: 0 }).pruned, 0, 'seq 5 is not announced yet');
+  assert.deepEqual((({ pruned, stripped }) => [pruned, stripped])(pruneSettledJournal(state, { keepTail: 0 })), [0, 1], 'seq 5 is not announced yet');
   // Sınır yeniden açılışta korunur (ledger normalizasyonu alanı düşürmez).
   const { db } = await tempDb(t);
   await db.queuePatch({ id: 'cp-order:1', patch: { v: 1 } });
@@ -214,13 +217,28 @@ test('duyurulmamış yerel olaylar budanmaz; sonraki paylaşılan yüklemeden so
   assert.equal((await createLocalDb(file).read()).syncLedger.transportThrough, 7);
 });
 
+// Saha şekli (8.0.34 logu): compactedThrough=100, journal'da 69 yerleşmiş yerel Koleksiyon olayı (~15 MiB).
+test('saha şekli: büyük yerel Koleksiyon olaylarının payload\'ı atılır, en yenisi tam kalır, sıra defteri değişmez', () => {
+  const { pruneSettledJournal } = require('../server/lib/local-db');
+  const big = 'x'.repeat(2 * 1024 * 1024);
+  const journal = Array.from({ length: 69 }, (_, i) => ({ eventId: 'c' + (101 + i), id: 'store:collection-workspaces/owner.json', localSequence: 101 + i, uploaded: true, acknowledged: true, localOnly: true, patch: { rows: big } }));
+  const state = { journal, events: {}, syncLedger: { compactedThrough: 100, eventIds: {}, acknowledgedEventIds: {} } };
+  const result = pruneSettledJournal(state, {});
+  assert.equal(result.pruned, 0, 'nothing above the published boundary leaves the journal');
+  assert.equal(result.stripped, 66, '2 MiB entries (+ envelope): newest 3 fit the 8 MiB tail');
+  assert.equal(state.journal.length, 69);
+  assert.ok(JSON.stringify(state.journal).length < 9 * 1024 * 1024, 'journal shrinks from ~138 MiB to the tail');
+  assert.equal(state.syncLedger.compactedThrough, 100);
+  assert.deepEqual(result.collections, { 'store:collection-workspaces': 66 });
+});
+
 test('düşen yerleşmiş olaylar koleksiyon adına göre sayılır; kayıt kimliği taşınmaz', () => {
   const { pruneSettledJournal } = require('../server/lib/local-db');
   const item = (seq, id) => ({ eventId: 'e' + seq, id, localSequence: seq, uploaded: true, acknowledged: true });
-  const state = { journal: [item(1, 'collection-workspaces:owner-1'), item(2, 'collection-workspaces:owner-2'), item(3, 'store:overrides')], events: {} };
+  const state = { journal: [item(1, 'store:collection-workspaces/owner-1.json'), item(2, 'store:collection-workspaces/owner-2.json'), item(3, 'cp-order:7300001')], events: {} };
   const result = pruneSettledJournal(state, { keepTail: 0 });
   assert.equal(result.pruned, 3);
-  assert.deepEqual(result.collections, { 'collection-workspaces': 2, store: 1 });
+  assert.deepEqual(result.collections, { 'store:collection-workspaces': 2, 'cp-order': 1 });
   assert.equal(state.journal.length, 0);
 });
 
