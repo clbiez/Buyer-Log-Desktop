@@ -66,12 +66,10 @@ test('v9.50 alanlar motorun ÇIKTISINI taşır, yeniden hesaplamaz', () => {
   });
 });
 
-/* Sunucu kontrol listesi cevaplarını GÖREMEZ (kullanıcının tarayıcısında,
-   kişiye özel). Ekranda kontrol listesi bir siparişi yukarı taşıyabilir;
-   otomasyon bunu göremediği için farkı GİZLEMEK yerine alanla söylemeli. */
 /* v7.0.290 — Aksiyon Önceliği yalnız kullanıcı kurallarından gelir. Sunucu
-   sahibin çalışan kurallarını ve checklist cevaplarını verirse aynı kural motoru
-   uygulanır; verilmezse fark "Kural uygulanmadı" olarak açıkça yazılır. */
+   sahibin çalışan kurallarını verirse aynı kural motoru uygulanır; verilmezse
+   fark GİZLENMEZ, "Kural uygulanmadı" olarak açıkça yazılır.
+   (2026-12: CP Checklist kaldırıldı; checklist cevabı bağlamı yoktur.) */
 test('v9.50 kural bağlamı yoksa fark açıkça işaretlenir; varsa ekrandaki kurallar uygulanır', () => {
   const rows = cpRows([order({ ocode: 6301, opd: '2026-06-01', ex: '2026-09-12', retail: '2027-03-01' })]);
   const [plain] = CpAuto.enrichRows(rows, { today: TODAY, transitRules: TRANSIT_RULES });
@@ -79,7 +77,7 @@ test('v9.50 kural bağlamı yoksa fark açıkça işaretlenir; varsa ekrandaki k
   assert.equal(plain[CpAuto.FIELDS.priorityCode], 'ON_TRACK');
   const Rules = require('../public/cp-rules-engine.js');
   const rule = Rules.normalizeRule({ id: 'auto-r', kind: 'priority', target: 'ACTION_TODAY', name: 'Üretimde', reasonTr: 'Üretim takibi', reasonEn: 'Production follow-up', conditions: [{ field: '@stage', operator: 'eq', value: 'PRODUCTION' }] });
-  const [ruled] = CpAuto.enrichRows(rows, { today: TODAY, transitRules: TRANSIT_RULES, rules: [rule], answers: {} });
+  const [ruled] = CpAuto.enrichRows(rows, { today: TODAY, transitRules: TRANSIT_RULES, rules: [rule] });
   assert.equal(ruled[CpAuto.FIELDS.prioritySource], 'Kullanıcı kuralları');
   assert.equal(ruled[CpAuto.FIELDS.priorityCode], 'ACTION_TODAY');
   assert.match(String(ruled[CpAuto.FIELDS.riskReasons]), /Üretim takibi/);

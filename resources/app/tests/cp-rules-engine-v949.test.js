@@ -1,12 +1,13 @@
 'use strict';
 
-/* v9.49 — CP KURAL MOTORU (öncelik + özel kontrol kuralları)
+/* v9.49 — CP KURAL MOTORU (öncelik kuralları; 2026-12'de CP Checklist kaldırıldı)
  *
  * Kullanıcı talebi (birebir): "bu alandaki koşulları kullanıcı dilediği gibi
  * ekle/çıkar yapabilsin". Verilen iki gerçek örnek:
  *   · CP'de KENDİ oluşturduğu hesaplamalı RFID sütununda sipariş yoksa,
  *     yükleme terminine 60 gün kala Bu Hafta Aksiyon uyarısı,
- *   · Hologram siparişi hatırlatması — YALNIZ belirli lisanslar için.
+ *   · Hologram siparişi hatırlatması — YALNIZ belirli lisanslar için
+ *     (eskiden checklist sorusuydu; artık kapsamlı bir öncelik kuralıdır).
  *
  * Korunan asıl kusurlar:
  * 1) Yanlış yazılmış bir kuralın gerçekten geciken siparişi listeden DÜŞÜRMESİ.
@@ -23,7 +24,6 @@ const path = require('node:path');
 
 const parse = require('../server/lib/parse.js');
 const Engine = require('../public/cp-readiness-engine.js');
-const Checklist = require('../public/cp-checklist-engine.js');
 const Rules = require('../public/cp-rules-engine.js');
 
 const ord = Engine.defaultOrdinal;
@@ -58,7 +58,7 @@ function nearOrder(ocode, license) {
 /* 2026-11-21 — yerleşik öncelik/checklist kuralları kaldırıldı. Aşağıdaki
    motor testleri eski yerleşik tanımların KULLANICI KURALI karşılıklarıyla
    koşar; böylece türetilmiş hesaplamaların (@deliveryOutcome, @daysToLoad,
-   @checklist:<id>) anlamı korunur. */
+   @stage) anlamı korunur. 2026-12: [@checklist:<id>] koşulları kaldırıldı. */
 const LATE_RULE = Rules.normalizeRule({ id: 'user_critical_late', kind: 'priority', target: 'CRITICAL', name: 'Geç', match: 'all',
   conditions: [
     { field: '@daysToLoad', operator: 'lt', value: 0 },
@@ -68,12 +68,12 @@ const CONFIRMATION_RULE = Rules.normalizeRule({ id: 'user_action_confirmation', 
   conditions: [
     { field: '@daysToLoad', operator: 'gte', value: 0 },
     { field: '@daysToLoad', operator: 'lte', value: 14 },
-    { field: '@checklist:supplierConfirmation', operator: 'in', value: ['open', 'rejected'] },
+    { field: '@stage', operator: 'in', value: ['PRODUCTION'] },
   ] });
 
-test('yerleşik öncelik ve checklist kuralı yoktur', () => {
+test('yerleşik öncelik kuralı yoktur; checklist kural kimlikleri de kalmadı', () => {
   assert.deepEqual(Rules.DEFAULT_RULES, []);
-  assert.deepEqual(Rules.DEFAULT_CHECKLIST_RULE_IDS, Checklist.ITEMS.map(item => item.id), 'eski kimlikler susturma için korunur');
+  assert.equal(Rules.DEFAULT_CHECKLIST_RULE_IDS, undefined);
 });
 
 test('v9.49 Kritik tanımı: yükleme geçmiş VE hedef tarihe yetişmiyor', () => {
@@ -94,26 +94,19 @@ test('v9.49 Kritik tanımı: yükleme geçmiş VE hedef tarihe yetişmiyor', () 
   assert.equal(Rules.matchesRule(rule, facts), analysis.deliveryOutcome === 'EXPECTED_LATE' || analysis.deliveryOutcome === 'ALREADY_LATE');
 });
 
-test('v9.49 Bu Hafta Aksiyon: gelecek hafta yükleme + teyit/numune/test işaretsiz', () => {
+test('v9.49 Bu Hafta Aksiyon: gelecek hafta yükleme + üretimde', () => {
   const model = analyze([order({ ocode: 7201, opd: '2026-06-01', ex: '2026-09-12', retail: '2027-03-01' })]);
   const analysis = model.orders[0];
   assert.equal(analysis.daysToLoad, 7);
-  const settings = Checklist.normalizeSettings(null);
-  const stateOpen = Checklist.stateFor(analysis, { settings, answers: {} });
-  assert.equal(stateOpen.supplierConfirmation, 'open', 'ön koşul: teyit sorusu açık');
+  assert.equal(analysis.stage, 'PRODUCTION', 'ön koşul: üretimde');
 
-  const applied = Rules.applyPriorityRules(analysis, [CONFIRMATION_RULE], stateOpen);
+  const applied = Rules.applyPriorityRules(analysis, [CONFIRMATION_RULE], {});
   assert.equal(applied.priority, 'ACTION_THIS_WEEK');
   assert.ok(applied.matched.some(rule => rule.id === 'user_action_confirmation'));
 
-  // İşaretlendiğinde o kural artık eşleşmemeli.
-  const answers = {};
-  for (const id of ['supplierConfirmation', 'pps', 'tests']) {
-    answers[Checklist.answerKey(analysis.orderKey, id)] = Checklist.makeAnswer('done', analysis, {});
-  }
-  const stateDone = Checklist.stateFor(analysis, { settings, answers });
-  const after = Rules.applyPriorityRules(analysis, [CONFIRMATION_RULE], stateDone);
-  assert.deepEqual(after.matched.map(rule => rule.id), [], 'işaretlenen kontroller kural üretmemeli');
+  // Koşullardan biri sağlanmayınca ("hepsi") kural eşleşmemeli.
+  const after = Rules.applyPriorityRules({ ...analysis, stage: 'IN_WAREHOUSE' }, [CONFIRMATION_RULE], {});
+  assert.deepEqual(after.matched.map(rule => rule.id), [], 'aşama koşulu sağlanmayınca kural üretilmemeli');
 });
 
 test('v9.49 kurallar önceliği YALNIZ yükseltir, asla düşürmez', () => {
@@ -156,7 +149,7 @@ test('v9.49 kullanıcının kendi hesaplamalı sütunu koşulda kullanılabiliyo
   assert.equal(present.matched.length, 0, 'RFID dolu olan uyarı vermemeli');
 
   // Alan listesi hesaplamalı sütunu KULLANICININ VERDİĞİ ADLA göstermeli.
-  const catalog = Rules.fieldCatalog([model.orders[0].sourceRow], { formulaColumns: [{ id: 'rfid', name: 'RFID' }], checklistItems: Checklist.ITEMS });
+  const catalog = Rules.fieldCatalog([model.orders[0].sourceRow], { formulaColumns: [{ id: 'rfid', name: 'RFID' }] });
   const entry = catalog.columns.find(item => item.id === '__f_rfid');
   assert.ok(entry, 'hesaplamalı sütun alan listesinde olmalı');
   assert.equal(entry.tr, 'RFID');
@@ -164,31 +157,24 @@ test('v9.49 kullanıcının kendi hesaplamalı sütunu koşulda kullanılabiliyo
   assert.ok(!catalog.columns.some(item => item.id.startsWith('_asas')), 'iç alanlar listeye sızmamalı');
 });
 
-/* KULLANICININ İKİNCİ ÖRNEĞİ: yalnız belirli lisanslara sorulan Hologram kontrolü. */
-test('v9.49 özel kontrol sorusu yalnız KAPSAMDAKİ siparişlere sorulur (Hologram / lisans örneği)', () => {
+/* KULLANICININ İKİNCİ ÖRNEĞİ: yalnız belirli lisanslar için Hologram hatırlatması.
+   2026-12: CP Checklist kaldırıldı; hatırlatma kapsamlı bir öncelik kuralıdır. */
+test('v9.49 kapsamlı kural yalnız KAPSAMDAKİ siparişlere uygulanır (Hologram / lisans örneği)', () => {
   const model = analyze([nearOrder(7601, 'LIC-A'), nearOrder(7602, 'LIC-B')]);
   const rule = Rules.normalizeRule({
-    id: 'hologram', kind: 'checklist', name: 'Hologram siparişi',
-    questionTr: 'Hologram siparişi verildi mi?', questionEn: 'Has the hologram been ordered?',
+    id: 'hologram', kind: 'priority', target: 'ACTION_THIS_WEEK', name: 'Hologram siparişi',
     match: 'all',
     conditions: [
       { field: 'License', operator: 'in', value: ['LIC-A'] },
       { field: '@daysToLoad', operator: 'lte', value: 60 },
     ],
   });
-  const inScope = Rules.customChecklistItems(model.orders[0], [rule], {});
-  const outScope = Rules.customChecklistItems(model.orders[1], [rule], {});
-  assert.equal(inScope.length, 1, 'kapsamdaki lisansa sorulmalı');
-  assert.equal(inScope[0].questionTr, 'Hologram siparişi verildi mi?');
-  assert.equal(outScope.length, 0, 'kapsam dışı lisansa SORULMAMALI');
-
-  // Soru kontrol listesine girmeli ve işaretlenince susmalı.
-  const settings = Checklist.normalizeSettings(null);
-  const open = Checklist.openItems(model.orders[0], { settings, answers: {}, customItems: inScope });
-  assert.ok(open.some(item => item.id === 'hologram'));
-  const answers = { [Checklist.answerKey(model.orders[0].orderKey, 'hologram')]: Checklist.makeAnswer('done', model.orders[0], {}) };
-  const after = Checklist.openItems(model.orders[0], { settings, answers, customItems: inScope });
-  assert.ok(!after.some(item => item.id === 'hologram'), 'işaretlenen özel soru tekrar sorulmamalı');
+  const inScope = Rules.evaluateOrder(model.orders[0], { rules: [rule] });
+  const outScope = Rules.evaluateOrder(model.orders[1], { rules: [rule] });
+  assert.equal(inScope.ruleState.hologram, 'matched', 'kapsamdaki lisansa uygulanmalı');
+  assert.equal(inScope.priority, 'ACTION_THIS_WEEK');
+  assert.equal(outScope.ruleState.hologram, 'notMatched', 'kapsam dışı lisansa UYGULANMAMALI');
+  assert.equal(outScope.matched.length, 0);
 });
 
 test('v9.49 boş/okunamayan değer sayısal koşulda ASLA eşleşmez', () => {
@@ -258,7 +244,7 @@ test('v9.49 kural uygulandıktan sonra öncelik sayımları yeniden kurulur', ()
 test('formula kuralı edit sonrası yeniden derlenir', () => {
   const model = analyze([nearOrder(7961)]);
   const rule = Rules.normalizeRule({
-    id: 'formula-recompile', kind: 'checklist', name: 'x', mode: 'formula',
+    id: 'formula-recompile', kind: 'priority', name: 'x', mode: 'formula',
     formula: '=[@daysToLoad]<=60', conditions: [{ field: '@daysToLoad', operator: 'lte', value: 60 }],
   });
   assert.equal(Rules.matchesRule(rule, Rules.factsFor(model.orders[0], {})), true);
@@ -283,7 +269,6 @@ test('Rules Field listesi canlı CP metadata etiketlerini ve Formula Columns lab
         { key: '__CPX_db_only', displayName: 'Ürün Tanım', dataType: 'text', modelCustom: true },
       ],
       formulaColumns: [{ id: 'calc', label: 'RFID Order', format: 'text' }],
-      checklistItems: Checklist.ITEMS,
     }
   );
   assert.equal(catalog.columns.find(item => item.id === 'custom_key').tr, 'RFID Status');

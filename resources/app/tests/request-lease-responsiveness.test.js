@@ -25,7 +25,6 @@ test('contended request writers leave unrelated HTTP health responsive and ackno
    assert.ok(fs.existsSync(target),`${name}: persisted file must exist before success`);
    const saved=JSON.parse(fs.readFileSync(target,'utf8'));
    if(name==='fabric')assert.equal(saved.cards['1001'].summary,'Synthetic fabric');
-   if(name==='checklist')assert.ok(saved.definitions.some(item=>item.id==='demo'));
    if(name==='preferences')assert.equal(saved.entries['lcw.todo.demo'].value,'Synthetic note');
   });
  }

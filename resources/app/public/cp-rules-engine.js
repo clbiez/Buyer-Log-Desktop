@@ -1005,6 +1005,8 @@
      SAF: girdiyi değiştirmez; kalan kurallar normalize EDİLMEZ. */
   function isRetiredChecklistRule(rule) {
     if (!rule || typeof rule !== 'object') return false;
+    // Daha önce tek başına normalize edilmiş kalıntı (tür 'priority'ye çevrilmiş): işaret korunur.
+    if (rule._retiredChecklist === true) return true;
     if (text(rule.kind) === 'checklist') return true;
     for (const field of referencedFields(rule)) if (field.indexOf(RETIRED_CHECKLIST_PREFIX) === 0) return true;
     return false;

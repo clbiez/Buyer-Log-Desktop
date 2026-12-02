@@ -6,18 +6,16 @@
  *  - CP projeksiyonu JSON'dan gelir; satırlar app-main.js'in gerçek normalizeCPDates
  *    zinciriyle canlandırılır;
  *  - karar katmanı istemcinin yüklediği dosyalarla ayrı vm'de, istemci gibi beslenen
- *    BLStorage (kişisel kayıt > rol varsayılanı) ve supplier-sync birleştirmesiyle;
+ *    BLStorage (kişisel kayıt > rol varsayılanı) ile;
  *  - öncelik sütunları app-main.js'in GERÇEK syncUnifiedPrioritiesForTable /
- *    applyUnifiedPriorityAnalysis / computeFlags fonksiyonlarıyla yazılır;
- *  - checklist hücreleri GERÇEK checklist-supplier-sync.js refreshColumns ile,
- *    CP çiziminin kullandığı karar nesnesiyle (peekDecisionsForRows) yazılır.
+ *    applyUnifiedPriorityAnalysis / computeFlags fonksiyonlarıyla yazılır.
  * Aday ("candidate") gerçek sunucu yoludur: gzip projeksiyon → işçi görevi
  * (cp-computed-task + WS1 veri kümesi önbelleği) → karar barındırıcısı; bağlam
  * WS2a createContextLoader ile; değerler istemcinin GERÇEK applyCpComputedColumns
  * fonksiyonuyla ayrı bir tarayıcı bağlamındaki taze satırlara uygulanır.
  * Karşılaştırma: satır başına bütün hesaplanmış sütunlar (öncelik kodu, nedenler,
- * sinyaller, etiketler, hesap durumu, revizyon temel önceliği, checklist hücre/durum/
- * parça/bileşen/görev) kanonik hash olarak eşit.
+ * sinyaller, etiketler, hesap durumu, revizyon temel önceliği) kanonik hash olarak eşit.
+ * (2026-12: CP checklist ve test raporu görevleri kaldırıldı; demet 8 alandır.)
  * 30k satır: BUYER_LOG_PARITY_30K=1 ile (varsayılan pakette 2k).
  */
 const test=require('node:test'),assert=require('node:assert/strict');
@@ -31,8 +29,7 @@ const task=require('../server/lib/read-model/cp-computed-task');
 const overviewTask=require('../server/lib/read-model/overview-model-task');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
 const {SCRIPTS}=require('../server/lib/read-model/overview-decision-host');
-const Merge=require('../public/checklist-answer-merge-engine');
-const OD=require('../public/order-decision-engine'),Rules=require('../public/cp-rules-engine'),Readiness=require('../public/cp-readiness-engine');
+const OD=require('../public/order-decision-engine'),Rules=require('../public/cp-rules-engine');
 const ROOT=path.resolve(__dirname,'..'),PUBLIC=path.join(ROOT,'public');
 const SOURCE=fs.readFileSync(path.join(PUBLIC,'app-main.js'),'utf8');
 
@@ -45,7 +42,7 @@ const CLIENT_FUNCTIONS=['norm','toNum','turknorm','makeDateOnly','dateOnlyFromDa
 function loadClientFunctions(browser){
   const code=[
     'const ISO_DAY_CACHE_MAX = 20000;','const _isoDayCache = new Map();',
-    block("const CP_BASELINE_DATE_KEYS = [","];"),block("const CP_DATE_KEYS = [","];"),block('const CP_COMPUTED_HIDDEN=[','];'),
+    block("const CP_BASELINE_DATE_KEYS = [","];"),block("const CP_DATE_KEYS = [","];"),
     'const _unifiedPriorityCache={cp:null,orders:null};const _unifiedPriorityTableRevision={cp:1,orders:1};',
     'let _cpPriorityIndex=null,_cpPriorityIndexRevision=0;const cpComputed={applied:null};const cpComputedEligible=()=>false;',
     ...CLIENT_FUNCTIONS.map(name=>extractFunction(SOURCE,name)),
@@ -54,10 +51,8 @@ function loadClientFunctions(browser){
   vm.runInContext(code,browser,{filename:'app-main.js (parite)'});
   return browser.__client;
 }
-async function loadBrowser({userId,personal,roleDefaults,shared,managed,plm,transitRules,tasks:taskList}){
+async function loadBrowser({userId,personal,roleDefaults,managed,transitRules}){
   const local=new Map(Object.entries(personal||{}));
-  const own=JSON.parse(local.get('lcw.cp.checklist.v1')||'{}');
-  local.set('lcw.cp.checklist.v1',JSON.stringify(Merge.merge(own,shared,{})));
   const BLStorage={getItem:k=>local.has(k)?local.get(k):(roleDefaults[k]&&roleDefaults[k].value!=null?String(roleDefaults[k].value):null),
     setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k),actualKey:k=>'bl.user.'+userId+'.'+k};
   const localStorage={getItem:()=>null,setItem(){},removeItem(){}};
@@ -66,29 +61,25 @@ async function loadBrowser({userId,personal,roleDefaults,shared,managed,plm,tran
   const browser={console:{log:noop,warn:noop,error:noop,info:noop},Date,Map,Set,WeakMap,WeakSet,JSON,Promise,Intl,queueMicrotask,structuredClone,
     setTimeout:noop,clearTimeout:noop,localStorage,BLStorage,BL_USER_CONTEXT:{id:userId},appLang:'tr',state:{overrides:{transitRules},cp:null},
     document:{documentElement:{lang:'tr',dataset:{}},body:{dataset:{}},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:noop},
-    fetch:async url=>url==='/api/cp-managed-rules'?json(managed):url==='/api/plm-requests'?json(plm):url==='/api/test-reports/tasks'?json({tasks:taskList||[]}):{ok:false,status:404,json:async()=>({})},
+    fetch:async url=>url==='/api/cp-managed-rules'?json(managed):{ok:false,status:404,json:async()=>({})},
     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init&&init.detail;}},addEventListener:noop,dispatchEvent:()=>true,showToast:noop,
     COLS_BY_TABLE:{cp:[]}};
   browser.window=browser;browser.globalThis=browser;
   browser.BLFormulaRows={cp:()=>browser.state.cp&&browser.state.cp.rows||[]};
   vm.createContext(browser);
-  for(const name of [...SCRIPTS,'checklist-supplier-sync.js']){
+  for(const name of SCRIPTS){
     const hide=name==='overview-premium.js',doc=browser.document;
     if(hide)browser.document=undefined;
     try{vm.runInContext(fs.readFileSync(path.join(PUBLIC,name),'utf8'),browser,{filename:name});}finally{browser.document=doc;}
   }
   for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
-  // İstemci: supplier-sync startRuntime → loadTestReportTasks (sunucu yetkili görevleri).
-  await browser.BLChecklistSupplierSync.loadTestReportTasks();
   return {browser,client:loadClientFunctions(browser)};
 }
 // Bir satırın bütün hesaplanmış sütunları (istemcinin ekranda/filtrede/exportta okuduğu alanlar).
-function computedOf(rows,columns){
+function computedOf(rows){
   return rows.map(row=>({id:String(row._id),priority:row.Priority,calculationStatus:row._calculationStatus,trackingTags:row._trackingTags,priorityTags:row._priorityTags,
     reasons:row._actionPriorityReasons,signals:row._actionPrioritySignals,basePriority:row._unifiedBasePriority,
-    revisionBase:row._revBaseRow?row._revBaseRow.Priority:null,
-    cells:Object.fromEntries(columns.map(key=>[key,row[key]===undefined?null:row[key]])),
-    checklist:{status:row._checklistStatus||null,parts:row._checklistParts||null,elements:row._checklistElements||null,tasks:row._checklistTasks||null,single:row._checklistSingleSet===true}}));
+    revisionBase:row._revBaseRow?row._revBaseRow.Priority:null}));
 }
 async function legacyComputed(projection,ctx){
   const {browser,client}=await loadBrowser(ctx);
@@ -98,26 +89,21 @@ async function legacyComputed(projection,ctx){
   // scheduleUnifiedPrioritiesForTable: CP satırlarının kararı, sonra gerçek senkron (revizyon temeli dahil).
   const result=A.computeDecisionsForRows(rows);
   assert.equal(client.syncUnifiedPrioritiesForTable('cp',result),true);
-  // CP çizimi (wrapRender): aynı karar nesnesiyle checklist sütunları.
-  const decision=A.peekDecisionsForRows(rows)||result;
-  browser.BLChecklistSupplierSync.refreshColumns({render:false,decision,reuse:true});
-  const columns=browser.COLS_BY_TABLE.cp.filter(col=>col.checklistSupplierColumn).map(col=>col.k);
-  return {columns,computed:computedOf(rows,columns)};
+  return {computed:computedOf(rows)};
 }
 
 /* ---------- sunucu (candidate) ---------- */
 function contextFor(ctx){
   return createContextLoader({
     preferences:{load:()=>({entries:Object.fromEntries(Object.entries(ctx.personal||{}).map(([k,v])=>[k,{value:v}]))})},
-    roleEntries:()=>ctx.roleDefaults,managedRules:()=>ctx.managed,transitRules:()=>ctx.transitRules,plmPayload:()=>ctx.plm,
-    checklistPayload:()=>ctx.shared,revision:()=>'r1',merge:(own,shared)=>Merge.merge(own,shared)})({id:ctx.userId});
+    roleEntries:()=>ctx.roleDefaults,managedRules:()=>ctx.managed,transitRules:()=>ctx.transitRules,revision:()=>'r1'})({id:ctx.userId});
 }
 async function candidateRun(projection,ctx,{since=null,fresh=true}={}){
   if(fresh){task.clearHosts();worker.cache.clear();}
   const deps={cache:worker.cache,engine};
   const dataset={datasetKey:'cp-overview-'+projection.id,scopeKey:'cp-overview'};
   if(!worker.cache.get(dataset.datasetKey))dataset.buffer=Uint8Array.from(zlib.gzipSync(Buffer.from(projection.cpJson))).buffer;
-  const out=await task.execute({dataset,scopeKey:'s-'+ctx.userId,lang:'tr',since,context:contextFor(ctx).value,tasks:ctx.tasks||[]},deps);
+  const out=await task.execute({dataset,scopeKey:'s-'+ctx.userId,lang:'tr',since,context:contextFor(ctx).value},deps);
   assert.ok(out.body,'işçi sonucu döndü');
   return {columns:JSON.parse(out.body),timing:out.timing};
 }
@@ -149,36 +135,20 @@ function projections(rows){
         d.setDate(d.getDate()+(i%2?12:-40));row[field]=d.toISOString().slice(0,10);
       }
     });
-    const keys=built.cp.rows.map(row=>Readiness.analyzeOrder(row).orderKey);
-    return {id:`${rows}-${user.id}`,cpRows:built.cp.rows.length,keys,cpJson:tasks.serialize({rows:built.cp.rows},'projection')};
+    return {id:`${rows}-${user.id}`,cpRows:built.cp.rows.length,cpJson:tasks.serialize({rows:built.cp.rows},'projection')};
   };
   return {buyers,scoped};
 }
-const ITEMS=['pps','soff','artwork','tests','fabric'];
-function answersFor(keys,salt){
-  const answers={};
-  keys.forEach((key,i)=>{
-    if((i+salt)%7===0)answers[`${key}::${ITEMS[i%ITEMS.length]}`]={state:'approved',at:'2026-01-0'+(1+i%8)+'T10:00:00.000Z',by:'u'};
-    else if((i+salt)%11===0)answers[`${key}::${ITEMS[(i+1)%ITEMS.length]}`]={state:'rejected',at:'2026-01-0'+(1+i%8)+'T11:00:00.000Z',by:'u',note:'Renk farkı'};
-  });
-  return answers;
-}
-function decisionContext(userId,keys,{salt=0}={}){
+function decisionContext(userId,{vipQty=4000}={}){
   const catalog=OD.normalizePriorityCatalog([{id:'prio:vip-acil',tr:'VIP Acil',en:'VIP Urgent',tone:'red',isRisk:true},...OD.DEFAULT_PRIORITY_CATALOG]);
-  const rule=Rules.normalizeRule({id:'vip-qty',kind:'priority',target:'prio:vip-acil',name:'VIP Adet',conditions:[{field:'@qty',operator:'gte',value:4000}]},{priorityCatalog:catalog});
-  const own=answersFor(keys.slice(0,Math.ceil(keys.length/2)),salt);
-  const shared=answersFor(keys.slice(Math.ceil(keys.length/2)),salt+3);
+  const rule=Rules.normalizeRule({id:'vip-qty',kind:'priority',target:'prio:vip-acil',name:'VIP Adet',conditions:[{field:'@qty',operator:'gte',value:vipQty}]},{priorityCatalog:catalog});
   return {
     userId,
     // 2026-11-21: yerleşik kural yok; eski tanımlar kullanıcı kuralı olarak kurulur.
-    personal:{...require('./fixtures/legacy-builtin-rules').storeEntries({extraPriority:[rule],priorityCatalog:catalog}),
-      'lcw.cp.checklist.v1':JSON.stringify(own)},
-    roleDefaults:{'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}},
-    shared:{answers:shared,tombstones:{}},
-    managed:{rules:[],deletedRuleIds:[],priorityCatalog:[],checklistStatuses:[],revision:0},
-    plm:{models:{},updatedAt:null},
+    personal:require('./fixtures/legacy-builtin-rules').storeEntries({extraPriority:[rule],priorityCatalog:catalog}),
+    roleDefaults:{'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}},
+    managed:{rules:[],deletedRuleIds:[],priorityCatalog:[],revision:0},
     transitRules:[{id:'t-sea',seasons:[],countries:[],delType:'',days:35,exfStart:'',exfEnd:''}],
-    tasks:keys.filter((_,i)=>i%97===5).map((orderKey,i)=>({id:'t'+i,orderKey,itemId:'tests',kind:'buying-review',title:'Buyingden dönüş bekleniyor'})),
   };
 }
 
@@ -187,7 +157,7 @@ async function runParity(rows,users){
   for(const user of users(buyers)){
     const projection=scoped(user);
     assert.ok(projection.cpRows>0,`${user.id}: kapsamda CP satırı var`);
-    const ctx=decisionContext(user.id,projection.keys);
+    const ctx=decisionContext(user.id);
     let candidate=null,client=null;
     const first=await parity.assertParity({name:`cp-computed ${rows} ${user.id} tam`,rows:[],context:{},
       legacy:async()=>(await legacyComputed(projection,ctx)).computed,
@@ -196,29 +166,29 @@ async function runParity(rows,users){
         assert.equal(candidate.columns.delta,false);assert.equal(candidate.columns.total,projection.cpRows);
         client=await candidateClient(projection,ctx);
         assert.equal(client.client.applyCpComputedColumns(client.rows,candidate.columns,null),projection.cpRows);
-        const columns=client.browser.BLCpAssistant&&Object.keys(candidate.columns.rows[0][8]?.cells||{});
-        return computedOf(client.rows,columns);
+        assert.ok(candidate.columns.rows.every(row=>row.length===task.FIELDS.length),'8 alanlı demet');
+        return computedOf(client.rows);
       }});
     assert.ok(first.equal);
     // Parite boş/kararsız veride geçmesin.
     const values=candidate.columns.rows;
     assert.ok(values.some(row=>row[1]==='prio:vip-acil'),'kişisel öncelik kuralı uygulandı');
     assert.ok(values.some(row=>row[7]!=null),'revizyonlu satırın temel önceliği üretildi');
-    assert.ok(values.some(row=>row[8]&&Object.values(row[8].status).includes('approved'))&&values.some(row=>row[8]&&Object.values(row[8].status).includes('rejected')),'checklist cevapları hücrelere işlendi');
-    assert.ok(values.some(row=>row[8]&&Object.keys(row[8].tasks).length),'test raporu görevi hücrede');
     totals.add(projection.cpRows);
 
-    // Bağlam değişikliği (checklist cevabı): aynı barındırıcı, yalnız değişen satırlar döner.
-    const ctx2=decisionContext(user.id,projection.keys,{salt:1});
-    const next=await parity.assertParity({name:`cp-computed ${rows} ${user.id} cevap deltası`,rows:[],context:{},
+    // Bağlam değişikliği (kişisel öncelik kuralının eşiği): eski barındırıcı/geçmiş yeniden
+    // kullanılmaz (delta yok), istemci tam yanıtı uygular ve sonuç eski yolla yine eşittir.
+    const ctx2=decisionContext(user.id,{vipQty:3000});
+    const next=await parity.assertParity({name:`cp-computed ${rows} ${user.id} kural değişimi`,rows:[],context:{},
       legacy:async()=>(await legacyComputed(projection,ctx2)).computed,
       candidate:async()=>{
-        const delta=await candidateRun(projection,ctx2,{since:candidate.columns.token,fresh:false});
-        assert.equal(delta.columns.delta,true,'önceki sonuca göre delta');
-        assert.ok(delta.columns.rows.length>0&&delta.columns.rows.length<projection.cpRows,`yalnız etkilenen satırlar (${delta.columns.rows.length}/${projection.cpRows})`);
-        assert.equal(delta.timing.phases.hostMs,0,'cevap değişikliğinde barındırıcı yeniden kurulmadı');
-        client.client.applyCpComputedColumns(client.rows,delta.columns,candidate.columns.token);
-        return computedOf(client.rows,Object.keys(candidate.columns.rows[0][8]?.cells||{}));
+        const changed=await candidateRun(projection,ctx2,{since:candidate.columns.token,fresh:false});
+        assert.equal(changed.columns.delta,false,'kural değişikliğinde eski geçmişe delta yok');
+        assert.equal(changed.columns.rows.length,projection.cpRows);
+        const vip=columns=>columns.rows.filter(row=>row[1]==='prio:vip-acil').length;
+        assert.ok(vip(changed.columns)>vip(candidate.columns),'düşük eşik daha çok satırı VIP yapar');
+        client.client.applyCpComputedColumns(client.rows,changed.columns,candidate.columns.token);
+        return computedOf(client.rows);
       }});
     assert.ok(next.equal);
   }
@@ -226,7 +196,7 @@ async function runParity(rows,users){
 }
 const twoScopes=buyers=>[{id:'moderator',all:true,buyers:[]},{id:'buyer-a',all:false,buyers:buyers.slice(0,Math.ceil(buyers.length/2))}];
 
-test('CP hesaplanmış sütunlar: 2k fixture, iki yetki kapsamı, tam + cevap deltası istemciyle hash-eşit',{timeout:300000},async()=>{
+test('CP hesaplanmış sütunlar: 2k fixture, iki yetki kapsamı, tam + kural değişimi istemciyle hash-eşit',{timeout:300000},async()=>{
   await runParity(2000,twoScopes);
 });
 test('CP hesaplanmış sütunlar: 30k fixture (BUYER_LOG_PARITY_30K=1)',{skip:process.env.BUYER_LOG_PARITY_30K!=='1',timeout:1800000},async()=>{
@@ -235,7 +205,7 @@ test('CP hesaplanmış sütunlar: 30k fixture (BUYER_LOG_PARITY_30K=1)',{skip:pr
 
 test('CP hesaplanmış sütunlar paylaşılan cp-overview veri kümesinde Genel Bakış modelini değiştirmez',{timeout:120000},async()=>{
   const {scoped}=projections(600),projection=scoped({id:'moderator',all:true,buyers:[]});
-  const ctx=decisionContext('moderator',projection.keys);
+  const ctx=decisionContext('moderator');
   worker.cache.clear();task.clearHosts();overviewTask.clearHosts();
   const deps={cache:worker.cache,engine},key='cp-overview-shared';
   const summaryJson=tasks.serialize({rows:[]},'projection');
@@ -247,7 +217,7 @@ test('CP hesaplanmış sütunlar paylaşılan cp-overview veri kümesinde Genel 
     assert.ok(out.body);return out.body;
   };
   const before=await overview();
-  const computed=await task.execute({dataset:{datasetKey:key,scopeKey:'cp-overview'},scopeKey:'s',lang:'tr',context:contextFor(ctx).value,tasks:ctx.tasks},deps);
+  const computed=await task.execute({dataset:{datasetKey:key,scopeKey:'cp-overview'},scopeKey:'s',lang:'tr',context:contextFor(ctx).value},deps);
   assert.ok(computed.body&&JSON.parse(computed.body).total===projection.cpRows,'aynı veri kümesi kullanıldı (yeniden çözülmedi)');
   assert.equal(computed.timing.loadMs,0);
   assert.equal(await overview(),before);
@@ -258,10 +228,10 @@ test('CP hesaplanmış sütunlar paylaşılan cp-overview veri kümesinde Genel 
    hash-eşit olmalı; aksi halde artımlı yol kullanılamaz. */
 async function incrementalParity(rows,user){
   const {scoped}=projections(rows),projection=scoped(user);
-  const ctx=decisionContext(user.id,projection.keys),context=contextFor(ctx).value;
+  const ctx=decisionContext(user.id),context=contextFor(ctx).value;
   const deps={cache:worker.cache,engine};
   const run=(json,key,extra={})=>task.ensureComputed({dataset:{datasetKey:key,scopeKey:'cp-overview',buffer:Uint8Array.from(zlib.gzipSync(Buffer.from(json))).buffer},
-    scopeKey:'s-'+user.id,lang:'tr',context,tasks:ctx.tasks||[],...extra},deps);
+    scopeKey:'s-'+user.id,lang:'tr',context,...extra},deps);
   worker.cache.clear();task.clearHosts();
   const first=await run(projection.cpJson,'gen-1');
   assert.equal(first.incremental,false);

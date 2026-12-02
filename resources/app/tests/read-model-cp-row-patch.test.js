@@ -18,7 +18,7 @@ const task=require('../server/lib/read-model/cp-computed-task');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
 const {applyIncrementalProjectionPatch,projectionPatchMatches}=require('../server/lib/projection-row-patch');
 const {createCpRowPatchLog}=require('../server/lib/read-model/cp-row-patch-log');
-const OD=require('../public/order-decision-engine'),Readiness=require('../public/cp-readiness-engine');
+const OD=require('../public/order-decision-engine');
 
 const TODAY=new Date();
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -35,24 +35,22 @@ function fixture(rows){
     const built=tasks.buildProjections(src,{modules:['cp'],overrides:{},horizons:{},access:ctx});
     // Onaydan gelen Ex-factory yolunu da kapsa: bazı satırlarda yükleme onayı var.
     built.cp.rows.forEach((row,i)=>{if(i%17===4&&row['Ex-factory'])row['Buying Son Onay Tarihi']=row['Ex-factory'];});
-    const keys=built.cp.rows.map(row=>Readiness.analyzeOrder(row).orderKey);
-    return {cpJson:tasks.serialize({rows:built.cp.rows},'projection'),keys,rows:built.cp.rows.length};
+    return {cpJson:tasks.serialize({rows:built.cp.rows},'projection'),rows:built.cp.rows.length};
   };
   return {buyers,scoped,all};
 }
 function contextFor(userId){
   return createContextLoader({
     preferences:{load:()=>({entries:{}})},
-    roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}}),
-    managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],checklistStatuses:[],revision:0}),
-    transitRules:()=>TRANSIT,plmPayload:()=>({models:{},updatedAt:null}),
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>'r1',merge:(own,shared)=>({...own,...shared})})({id:userId}).value;
+    roleEntries:()=>({'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}}),
+    managedRules:()=>({rules:[],deletedRuleIds:[],priorityCatalog:[],revision:0}),
+    transitRules:()=>TRANSIT,revision:()=>'r1'})({id:userId}).value;
 }
 const TRANSIT=[{id:'t-sea',seasons:[],countries:[],delType:'',days:35,exfStart:'',exfEnd:''}];
 const NOTE_COLUMNS=[{id:'nc_a',label:'A'}];
 const gz=json=>Uint8Array.from(zlib.gzipSync(Buffer.from(json))).buffer;
-const KEY=/^(?:__checklist__|_checklist|_cp(?:OrderKey|OptionId)$)/;
-const digest=row=>crypto.createHash('sha1').update(JSON.stringify(row,(k,v)=>k&&KEY.test(k)?undefined:v)).digest('base64');
+// cp-computed-task rowDigest ile aynı: satırın tamamı (2026-12: checklist alanları dışlanmaz, satırda yoklar).
+const digest=row=>crypto.createHash('sha1').update(JSON.stringify(row)).digest('base64');
 
 /* Sunucunun projeksiyon yeniden yazımı (server.js rewriteProjectionCacheForRowPatches dönüşümü) — aynı fonksiyonlar. */
 function rewrite(doc,items,overrides){
@@ -135,7 +133,7 @@ async function rowPatchParity(rows,user,fx){
   for(const row of virtual.current.rows){
     const other=realById.get(String(row._id));
     if(!other||digest(row)!==digest(other)){
-      if(diffs.length<3)diffs.push({id:row._id,keys:Object.keys(row).filter(k=>!KEY.test(k)&&JSON.stringify(row[k])!==JSON.stringify(other&&other[k])).slice(0,6)});
+      if(diffs.length<3)diffs.push({id:row._id,keys:Object.keys(row).filter(k=>JSON.stringify(row[k])!==JSON.stringify(other&&other[k])).slice(0,6)});
     }
   }
   assert.deepEqual(diffs,[],'sanal satırlar gerçek nesille birebir');

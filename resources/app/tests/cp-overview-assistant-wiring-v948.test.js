@@ -139,6 +139,9 @@ test('v9.48 teslimat motoru yoksa panel SESSİZCE UNKNOWN göstermez, uyarır', 
 test('v9.48 panel kabuğu Genel Bakış içeriğinde ve stil sayfası kayıtlı', () => {
   assert.match(HTML, /<div id="cpAssistant"><\/div>/);
   assert.match(HTML, /cp-overview-assistant\.css/);
+  // Stil sayfası önbelleği sürüm + revizyonla kırılır (revizyon her stil değişikliğinde ilerler).
+  const rev = HTML.match(/cp-overview-assistant\.css\?v=__BL_ASSET_VERSION__&rev=(\d{8})/);
+  assert.ok(rev && Number(rev[1]) >= 20261020, 'cp-overview-assistant.css cache revision');
   // Kabuk artık kendi ana ekran widget'ının içindedir; veri yokken boş kart
   // yerine açıklayıcı boş durum görünür (ovContent sarmalayıcısı kaldırıldı).
   const widgetIndex = HTML.indexOf('data-overview-widget="checklistRules"');
