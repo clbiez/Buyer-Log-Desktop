@@ -54,7 +54,7 @@ test('the local DB passes the previous snapshot size to the encoder',async t=>{
 test('local DB section counts are numeric only and count every section without building key arrays',()=>{
  const {localDbSectionCounts}=require('../server/lib/local-db');
  const counts=localDbSectionCounts({records:{a:{secret:'x'},b:{}},events:{e1:{},e2:{},e3:{}},appliedEvents:{e1:{}},journal:[{},{}],conflicts:[{}],syncLedger:{eventIds:{x:1},acknowledgedEventIds:{}},tombstones:{t:1},appliedPackages:{p:1},assets:{},causalKnowledge:{d:3}});
- assert.deepEqual(counts,{records:2,tombstones:1,events:3,appliedEvents:1,appliedPackages:1,journal:2,conflicts:1,ledgerEventIds:1,ackEventIds:0,assets:0,causalKnowledge:1});
+ assert.deepEqual(counts,{records:2,tombstones:1,events:3,appliedEvents:1,appliedPackages:1,journal:2,journalSettled:0,journalOpen:2,conflicts:1,ledgerEventIds:1,ackEventIds:0,assets:0,causalKnowledge:1});
  assert.ok(Object.values(counts).every(Number.isInteger));
  assert.deepEqual(localDbSectionCounts(null).records,0);
  const server=fs.readFileSync(path.join(__dirname,'..','server','server.js'),'utf8');

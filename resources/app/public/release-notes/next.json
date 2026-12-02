@@ -3,12 +3,32 @@
   "publishedAt": "",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yerel veritabanı küçülür; sunucu bellek taşmasıyla kapanmaz",
+    "en": "Local database shrinks; the server no longer crashes out of memory"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Yerel veritabanının gereksiz yere sakladığı eski, zaten paylaşılmış kayıt geçmişi temizlenir; dosya ve bellek kullanımı büyük ölçüde azalır, açılış hızlanır.",
+    "en": "Old change history that the local database kept needlessly, already shared, is cleaned up; file size and memory use drop sharply and startup is faster."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "local-db-journal-retention",
+      "type": "fix",
+      "module": {
+        "tr": "Yerel veritabanı",
+        "en": "Local database"
+      },
+      "title": {
+        "tr": "Yerel veritabanı eski paylaşılmış değişiklikleri tutmaz",
+        "en": "The local database no longer keeps old shared changes"
+      },
+      "body": {
+        "tr": "Yerel veritabanı, Shared Hub'a yüklenip onaylanmış son 1000 değişikliği tam içerikleriyle saklıyordu; ortak notlar ve tarihler gibi büyük belgelerde her değişiklik megabaytlar tuttuğu için dosya gigabaytlara çıkıp sunucunun belleğini dolduruyor ve \"Failed to fetch\" hatalarına yol açan çökmelere neden oluyordu. Artık yalnız son birkaç onaylanmış değişiklik saklanır; henüz paylaşılmamış ya da onaylanmamış hiçbir değişiklik silinmez. Temizlik uygulama açıldıktan kısa süre sonra kendiliğinden yapılır.",
+        "en": "The local database kept the last 1000 changes that were already uploaded to and confirmed by the Shared Hub, with their full content. For large shared documents such as notes and dates each change held megabytes, so the file grew to gigabytes, filled the server memory and caused crashes that showed up as \"Failed to fetch\" errors. Now only the last few confirmed changes are kept; no change that is not yet shared or confirmed is removed. The cleanup runs automatically shortly after the app starts."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
