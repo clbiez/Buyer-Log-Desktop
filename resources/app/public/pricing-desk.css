@@ -117,7 +117,8 @@
 .pdMfrHeadBody{display:flex;flex-direction:column;gap:1px;min-width:0}
 .pdMfrHead b,.pdMfrHead small{display:block;white-space:normal;overflow-wrap:anywhere}
 .pdModel{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
-.pdModel .pdThumb{width:24px;height:28px;flex:0 0 24px}
+/* Matris satırı: görsel satır yüksekliğini (3 satırlık model metni, ~53 px) aşmadan doldurur; satırı büyütmez. */
+.pdModel .pdThumb{width:42px;height:52px;flex:0 0 42px}
 .pdModelText small{display:block}
 .pdModelText{display:flex;flex-direction:column;gap:1px;min-width:0}
 .pdModelText b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

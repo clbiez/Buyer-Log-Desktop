@@ -12,7 +12,7 @@
    5) Gönderilmemiş/başarısız fiyat varken kapanışta uyarı yoktu (sessiz veri kaybı riski). */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '../public', file), 'utf8');
-const QUOTATIONS = read('quotations.js'), BLUR = read('workspace-blur.js'), DESK = read('pricing-desk.js'), SELECTION = read('selection-action-bar.js'), STORAGE = read('user-storage.js');
+const QUOTATIONS = read('quotations.js'), DESK_CSS = read('pricing-desk.css'), BLUR = read('workspace-blur.js'), DESK = read('pricing-desk.js'), SELECTION = read('selection-action-bar.js'), STORAGE = read('user-storage.js');
 const slice = (from, to) => { const a = QUOTATIONS.indexOf(from), b = QUOTATIONS.indexOf(to, a + 1); assert.ok(a >= 0 && b > a, 'bulunamadı: ' + from); return QUOTATIONS.slice(a, b); };
 
 /* ---------- 1) Yerel önbellek ---------- */
@@ -195,4 +195,14 @@ test('talep seçimi listeyi baştan çizmez; referans yüklenince yalnız refera
   assert.match(QUOTATIONS, /if\(btn\.isConnected&&nav\.contains\(btn\)\)\{nav\.querySelectorAll\('\.quotationNavItem\.isActive'\)\.forEach\(item=>item\.classList\.remove\('isActive'\)\);btn\.classList\.add\('isActive'\);qRenderDetail\(\);\}/);
   assert.match(DESK, /Q\(\)\.withCollectionRead\(\(\)=>patchReferenceCells\(\)\):patchReferenceCells\(\)/);
   assert.match(DESK, /if\(String\(matrixLayout\.sort\?\.key\|\|''\)\.startsWith\('ref:'\)\)\{rerenderMatrices\(\);return;\}/);
+});
+
+test('matris model görseli satır yüksekliğini doldurur ama aşmaz; model sütunu görsel kadar genişler', () => {
+  // Satır: 4 px üst/alt dolgu + 3 satırlık model metni (~53 px, gerçek tarayıcıda ölçüldü, satır 60,7 px).
+  const rule = DESK_CSS.match(/\.pdModel \.pdThumb\{width:(\d+)px;height:(\d+)px;flex:0 0 (\d+)px\}/);
+  assert.ok(rule, 'matris görsel kuralı bulunamadı');
+  const [, width, height, basis] = rule.map(Number);
+  assert.ok(height >= 48 && height <= 52, 'görsel satır içeriğini doldurur ve satırı uzatmaz: ' + height);
+  assert.equal(width, basis);assert.ok(width >= 40, 'görsel oranı korunur');
+  assert.match(DESK, /const COL_DEFAULT=\{model:208,/, 'varsayılan model sütunu görsel büyümesi kadar (+18 px) genişler');
 });

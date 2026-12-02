@@ -546,7 +546,7 @@
     if(!req||!panel)return;
     panel.querySelectorAll('[data-pd-matrix-col]').forEach(box=>setColumnHidden(req,box.dataset.pdMatrixCol,!box.checked));
   }
-  const COL_DEFAULT={model:190,summary:104,target:88,quotes:268,refs:124,ctx:150,mfr:104,other:104,add:124};
+  const COL_DEFAULT={model:208,summary:104,target:88,quotes:268,refs:124,ctx:150,mfr:104,other:104,add:124};
   const COL_MIN={model:120,summary:72,target:72,quotes:150,refs:96,ctx:64,mfr:72,other:72,add:96};
   // Yalnız Model sütunu dondurulur; tablonun geri kalanı yatayda kayar.
   const STICKY_COLS=['model'];
