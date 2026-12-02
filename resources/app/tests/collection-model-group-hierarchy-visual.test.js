@@ -1,0 +1,44 @@
+'use strict';
+/* Koleksiyon renk opsiyonları — "Model Bloğu" görsel hiyerarşisi (kaynak sözleşmesi).
+   Ana renk satırı grup başlığı bandı taşır; alt opsiyonda modele bağlı (düzenlenemez)
+   hücre soluk, renk özelindeki (düzenlenebilir) hücre tam mürekkep görünür. Kurallar
+   Manifest sözleşmesine uyar (yeni kenarlık/gölge/gradyan yok; 3px sol şerit seçili
+   satır işaretidir) ve 30k satırlık tabloda stil hesabını büyütecek `:has()` içermez. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'ui-components.css'), 'utf8');
+const start = css.indexOf('/* Model Bloğu — renk opsiyonu hiyerarşisi');
+const end = css.indexOf('/* /Model Bloğu */');
+const block = start >= 0 && end > start ? css.slice(start, end) : '';
+const rules = block.replace(/\/\*[\s\S]*?\*\//g, '');
+
+test('Model Bloğu bloğu ui-components.css manifest katmanında tanımlı', () => {
+  assert.ok(block, 'Model Bloğu CSS bloğu bulunamadı');
+});
+
+test('ana renk bandı satır zemininde; hover/seçim/aralık hücre zeminleri üstüne boyanır', () => {
+  assert.match(rules, /tr\.kolModelGroupParent\{background-color:color-mix\(in srgb,var\(--ui-accent\) 7%,var\(--ui-surface\)\)\}/);
+  assert.match(rules, /tr\.kolModelGroupParent>td\.kolSpreadsheetRowGutter\{background-color:color-mix\(in srgb,var\(--ui-accent\) 7%,var\(--ui-surface\)\)\}/, 'yapışkan gutter bandı kesmez');
+  assert.match(rules, /tr\.kolModelGroupParent:hover>td\{background-color:color-mix\(in srgb,var\(--ui-accent\) 11%,var\(--ui-surface\)\)!important\}/, 'ana renk satırında hover geri bildirimi kaybolmaz');
+  assert.doesNotMatch(rules, /tr\.kolModelGroupParent>td\{/, 'bant hücre zeminini ezmez');
+  assert.match(rules, /tr\.kolModelGroupParent td\[data-key="modelKod"\] \.editCell\{[^}]*font-weight:700/);
+});
+
+test('alt opsiyonda modele bağlı hücre soluk, renk özelindeki hücre vurgulu', () => {
+  assert.match(rules, /tr\.kolModelGroupVariant td\[data-kol-inherited="1"\][^{]*\{[^}]*color:var\(--ui-text-muted\)/);
+  assert.match(rules, /tr\.kolModelGroupVariant td:not\(\[data-kol-inherited="1"\]\)[^{]*\.editCell\{[^}]*color:var\(--ui-text\)[^}]*font-weight:600/);
+  assert.match(rules, /tr\.kolModelGroupVariant td\[data-key="modelKod"\]::before\{content:"└"/);
+});
+
+test('renk özeline çevrilmiş alan köşe işaretiyle ayrışır', () => {
+  assert.match(rules, /tr\.kolModelGroupVariant>td\[data-kol-override="1"\]:not\(\.kolArtworkManual\)::after\{[^}]*background:var\(--ui-accent\);clip-path:polygon\(/);
+});
+
+test('Manifest sözleşmesi: yalnız token; kenarlık, gölge, gradyan ve :has() yok', () => {
+  assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b(?![-\w])/i, 'keyfi hex renk yok');
+  assert.doesNotMatch(rules, /(?:^|[;{])\s*(?:border(?:-[a-z]+)*|box-shadow|outline)\s*:/m, 'yeni kenarlık/gölge yok');
+  assert.doesNotMatch(rules, /gradient\(|:has\(/);
+});
