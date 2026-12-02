@@ -155,7 +155,7 @@ test('aynı PLM ID için önceki canonical föy dil fark etmeksizin değiştiril
   assert.match(block, /plmSource: 'technical-sheet', plmLanguage: language/);
 });
 
-test('eski föy dosyası yalnız yeni dizin diske yazıldıktan sonra silinir; dizin yazılamazsa yeni dosyalar geri alınır', () => {
+test('eski föy dosyası yalnız yeni dizin diske yazıldıktan sonra silinir; dizin yazımı hata verirse hiçbir föy silinmez', () => {
   const block = modelFilesBlock();
   // Değiştirme döngüsü eski dosyayı hemen SİLMEZ; yalnız silinecekler listesine alır.
   const loop = block.slice(block.indexOf('for (const file of collected.files)'), block.indexOf('const failed = [...collected.failed'));
@@ -164,8 +164,10 @@ test('eski föy dosyası yalnız yeni dizin diske yazıldıktan sonra silinir; d
   const write = loop.indexOf('writeModelFilesIndex(index)');
   const unlinkOld = loop.indexOf('for (const storedName of replacedStoredNames)');
   assert.ok(write >= 0 && unlinkOld > write, 'eski dosyalar dizin yazımından SONRA silinmeli');
-  // Dizin yazımı başarısızsa yeni baytlar öksüz kalmaz, eski kayıt bozulmaz.
-  assert.match(loop, /catch \(err\) \{\s*for \(const storedName of writtenStoredNames\)/);
+  // Dayanıklı yazıcı hedefi değiştirdikten SONRA da hata verebilir; bu yüzden
+  // hata yolunda yeni (dizinin işaret edebileceği) föyler geri alınıp silinmez.
+  assert.doesNotMatch(loop, /writtenStoredNames/);
+  assert.doesNotMatch(loop.slice(0, unlinkOld), /catch \(err\) \{\s*for \(const storedName of/);
 });
 
 test('rota mevcut Dosyalar deposuna yazar (ayrı bir depo açmaz)', () => {

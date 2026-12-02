@@ -282,7 +282,6 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
     // Eski föyün baytları yalnız yeni dizin diske yazıldıktan SONRA silinir;
     // aksi hâlde dizin yazımı başarısız olursa model föysüz kalırdı.
     const replacedStoredNames = [];
-    const writtenStoredNames = [];
     for (const file of collected.files) {
       const meta = byPlmId.get(file.plmId);
       if (!meta || !meta.modelKey) { storeFailed.push({ plmId: file.plmId, error: 'Model anahtarı yok.', code: 'MODEL_KEY_REQUIRED' }); continue; }
@@ -293,7 +292,6 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
         const id = `mf_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
         const storedName = `${id}_${filename}`;
         fs.writeFileSync(resolveStoredFile(MODEL_FILES_ROOT, storedName), buffer);
-        writtenStoredNames.push(storedName);
         // Aynı PLM ID için önceki canonical PLM föyünü değiştir; dil varyantı
         // ikinci bir source of truth yaratamaz. Kullanıcının kendi
         // yüklediği dosyalara (plmSource'u olmayanlara) DOKUNULMAZ.
@@ -317,14 +315,12 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
       }
     }
     if (saved.length || ownership.migrated.length) {
-      try {
-        writeModelFilesIndex(index);
-      } catch (err) {
-        for (const storedName of writtenStoredNames) {
-          try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, storedName)); } catch (_) { /* öksüz kalırsa bile eski kayıt bozulmaz */ }
-        }
-        throw err;
-      }
+      // Dizin yazımı hata verirse HİÇBİR dosya silinmez: dayanıklı yazıcı
+      // hedefi değiştirdikten sonra (kurtarma kaydı temizlenirken) da hata
+      // verebilir ya da yeni dizini sonradan yeniden uygulayacak bir kayıt
+      // bırakabilir. Hangi dizin geçerli kalırsa kalsın işaret ettiği dosya
+      // diskte durur; bedeli nadir bir hatada öksüz kalan PDF'lerdir.
+      writeModelFilesIndex(index);
       const stillReferenced = new Set(index.map(item => item && item.storedName).filter(Boolean));
       for (const storedName of replacedStoredNames) {
         if (stillReferenced.has(storedName)) continue;
