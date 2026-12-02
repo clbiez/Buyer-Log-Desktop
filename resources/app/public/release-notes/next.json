@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Checklist, Test Raporu ve Layout Kontrol kaldırıldı",
+    "en": "Checklist, Test Report and Layout Control removed"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "CP ve Koleksiyon checklistleri, Test Raporu ve Layout Kontrol modülleri verileriyle birlikte kaldırıldı; öncelik kuralları ve öncelikler aynen çalışır.",
+    "en": "CP and Collection checklists, Test Report and Layout Control were removed together with their data; priority rules and priorities keep working."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "remove-checklist",
+      "type": "improvement",
+      "module": {
+        "tr": "CP Tracker",
+        "en": "CP Tracker"
+      },
+      "title": {
+        "tr": "CP ve Koleksiyon checklistleri kaldırıldı",
+        "en": "CP and Collection checklists removed"
+      },
+      "body": {
+        "tr": "Checklist soruları, cevapları, açık soru kuyruğu, tedarikçi checklist senkronu, ekler, parça takibi ve Koleksiyon'daki checklist maddeleri kaldırıldı. CP araç çubuğundaki düğmenin adı artık \"Kurallar\"; öncelik kuralları, öncelik etiketleri ve dikkat kartları aynen çalışır. Checklist türündeki kurallar ve koşulunda checklist cevabı kullanan öncelik kuralları (ve bunlara bağlı kurallar) silindi. Bu bilgisayardaki checklist verisi güncelleme onaylandıktan sonra kalıcı olarak silinir; arşiv tutulmaz. Hologram Excel dışa aktarımı çalışmaya devam eder.",
+        "en": "Checklist questions, answers, the open-questions queue, supplier checklist sync, attachments, part tracking and Collection checklist items were removed. The CP toolbar button is now called \"Rules\"; priority rules, priority tags and attention cards keep working. Checklist-type rules and priority rules whose conditions used a checklist answer (and rules depending on them) were deleted. Checklist data on this computer is permanently deleted after the update is confirmed; no archive is kept. Hologram Excel export keeps working."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "remove-test-report-layout-control",
+      "type": "improvement",
+      "module": {
+        "tr": "LCW AI",
+        "en": "LCW AI"
+      },
+      "title": {
+        "tr": "Test Raporu ve Layout Kontrol kaldırıldı",
+        "en": "Test Report and Layout Control removed"
+      },
+      "body": {
+        "tr": "Test raporu / yıkama talimatı okuma (Belge Operasyon Merkezi) ve Layout Kontrol (bakım etiketi, fiyat etiketi, iç barkod okuma) modülleri kaldırıldı. Bu modüllerin bu bilgisayardaki kayıtları güncelleme onaylandıktan sonra kalıcı olarak silinir.",
+        "en": "Test report / care instruction reading (Document Operations Center) and Layout Control (care label, price tag and inner barcode reading) were removed. Their records on this computer are permanently deleted after the update is confirmed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
