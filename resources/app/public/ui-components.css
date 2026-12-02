@@ -12122,6 +12122,8 @@ html[data-ui-system="manifest"] .kolBinTable tr.kolBinConflict td {background:co
 }
 html[data-ui-system="manifest"] .kolBinTable td small.kolBinWarn {color:var(--ui-accent) !important;font-weight:700 !important
 }
+html[data-ui-system="manifest"] .kolBinThumb {background:var(--ui-surface-soft) !important
+}
 html[data-ui-system="manifest"] .kolBinDays {font-family:var(--ui-font-mono) !important;font-weight:800 !important
 }
 html[data-ui-system="manifest"] .kolBinDays.isSoon {color:var(--ui-danger,var(--ui-accent)) !important

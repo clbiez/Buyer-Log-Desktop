@@ -41751,7 +41751,7 @@ async function kolArchiveDeletedRows(rows,reason){
   const entries=list.map(row=>({
     rowId:Number(row.id)||null,
     plmId:row.plmId||row['PLM ID']||'',
-    modelName:row.modelName||row['Model Name']||'',
+    modelName:row.modelKod||row.modelName||'',
     season:row.season||row['Season']||'',
     reason,
     row,
@@ -41809,6 +41809,7 @@ async function openKolRecycleBin(){
     kolRows.forEach(row=>{ const id=String(row&&row.plmId||'').trim(); if(id)livePlm.set(id,(livePlm.get(id)||0)+1); });
     body.innerHTML=`<table class="kolBinTable"><thead><tr>
         <th></th>
+        <th class="kolBinThumbCell" aria-label="${escapeHtml(en?'Image':'Görsel')}"></th>
         <th>${escapeHtml(en?'Model':'Model')}</th>
         <th>PLM ID</th>
         <th>${escapeHtml(en?'Season':'Sezon')}</th>
@@ -41819,6 +41820,7 @@ async function openKolRecycleBin(){
         const days=kolBinDaysLeft(entry);
         return `<tr${conflict?' class="kolBinConflict"':''}>
           <td><input type="checkbox" data-bin-id="${escapeHtml(entry.entryId)}" ${selected.has(entry.entryId)?'checked':''}></td>
+          <td class="kolBinThumbCell">${(()=>{const src=kolModelImageSource(entry.row);return src?`<img class="kolBinThumb" src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async">`:'<span class="kolBinThumb isEmpty"></span>';})()}</td>
           <td><b>${escapeHtml(entry.modelName||'—')}</b>${conflict?`<small class="kolBinWarn">${escapeHtml(en?'A model with this PLM ID already exists':'Bu PLM ID ile hâlâ bir model var')}</small>`:''}</td>
           <td>${escapeHtml(entry.plmId||'—')}</td>
           <td>${escapeHtml(entry.season||'—')}</td>
@@ -41826,6 +41828,9 @@ async function openKolRecycleBin(){
           <td class="kolBinDays${days<=3?' isSoon':''}">${days}</td>
         </tr>`;
       }).join('')}</tbody></table>`;
+    // Görsel dosyası artık yoksa (v8.0.35 öncesi silmelerde dosya da silinirdi)
+    // kırık resim yerine boş yer tutucu kalır.
+    body.querySelectorAll('img.kolBinThumb').forEach(img=>img.addEventListener('error',()=>{const empty=document.createElement('span');empty.className='kolBinThumb isEmpty';img.replaceWith(empty);},{once:true}));
     body.querySelectorAll('[data-bin-id]').forEach(box=>box.addEventListener('change',()=>{
       if(box.checked)selected.add(box.dataset.binId); else selected.delete(box.dataset.binId);
       syncRestoreBtn();
@@ -41892,7 +41897,6 @@ async function deleteKolSelectedRows(){
     const archived=await kolArchiveDeletedRows(removedRows,'manual');
     if(!archived)throw new Error(appLang==='en'?'A recoverable copy could not be created.':'Geri alınabilir kopya oluşturulamadı.');
     kolPushUndo();
-    const removedRefs=removedRows.map(r=>r.imgRef).filter(Boolean);
     const removedIds=new Set(removedRows.map(r=>r.id));
     if(kolTransientTopRowId!=null&&removedIds.has(Number(kolTransientTopRowId)))releaseKolTransientTopRow();
     kolRows=kolRows.filter(r=>!removedIds.has(r.id));
@@ -41906,7 +41910,8 @@ async function deleteKolSelectedRows(){
     let purged=null;
     try{purged=await kolPurgeStoredModelFiles(removedRows);}
     catch(fileErr){showToast((appLang==='en'?'Models were deleted safely, but stored files could not be cleaned: ':'Modeller güvenle silindi ancak kayıtlı dosyalar temizlenemedi: ')+(fileErr?.message||String(fileErr)));}
-    void kolDeleteUnusedImageRefs(removedRefs);
+    // Görsel dosyası BİLEREK silinmez: satır 30 gün geri dönüşüm kutusunda
+    // geri yüklenebilir ve Geri Al ile dönebilir; ikisi de aynı imgRef'i taşır.
     const fileCount=Number(purged?.deletedFiles)||0;
     showToast(appLang==='en'?`${removedRows.length} model(s) deleted${fileCount?` together with ${fileCount} stored file(s)`:''}.`:`${removedRows.length} model silindi${fileCount?`; ${fileCount} kayıtlı dosya da bilgisayardan kaldırıldı`:''}.`);
   }catch(err){

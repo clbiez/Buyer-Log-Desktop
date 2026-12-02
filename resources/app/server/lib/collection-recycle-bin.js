@@ -35,6 +35,13 @@ function cleanObject(value) { return value && typeof value === 'object' && !Arra
 function normalizeEntry(entry) {
   const item = cleanObject(entry);
   const deletedAt = typeof item.deletedAt === 'string' && item.deletedAt ? item.deletedAt : new Date().toISOString();
+  const row = cleanObject(item.row);
+  // Koleksiyon satırında model adı `modelKod` alanındadır. v8.0.35 öncesi
+  // istemci adı yanlış alandan (`modelName`) okuyup boş kaydediyordu; ad
+  // satırın tam kopyasından türetilir, böylece eski kayıtlar da okunurken düzelir.
+  const modelName = item.modelName != null && String(item.modelName).trim() !== ''
+    ? item.modelName
+    : (row.modelKod != null && String(row.modelKod).trim() !== '' ? row.modelKod : row.modelName);
   return {
     // Kayıt kimliği satır kimliğinden AYRIDIR: aynı satır silinip geri
     // yüklendikten sonra tekrar silinebilir; her silme ayrı bir kayıttır.
@@ -45,9 +52,9 @@ function normalizeEntry(entry) {
     reason: String(item.reason || 'manual').slice(0, 40),
     rowId: Number.isFinite(Number(item.rowId)) ? Number(item.rowId) : null,
     plmId: String(item.plmId == null ? '' : item.plmId).slice(0, 120),
-    modelName: String(item.modelName == null ? '' : item.modelName).slice(0, 200),
+    modelName: String(modelName == null ? '' : modelName).slice(0, 200),
     season: String(item.season == null ? '' : item.season).slice(0, 60),
-    row: cleanObject(item.row),
+    row,
   };
 }
 
