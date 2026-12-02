@@ -621,6 +621,10 @@
     base.target = isValidPriorityTarget(target, opts.priorityCatalog) ? target : 'ACTION_THIS_WEEK';
     base.reasonTr = text(item.reasonTr).slice(0, 200);
     base.reasonEn = text(item.reasonEn).slice(0, 200);
+    /* Listeden geçmeden tek başına normalize edilen eski checklist kuralı ya da
+       [@checklist:…] okuyan kural ASLA eşleşmez (matchesRule). Aksi hâlde eski
+       "sor" kapsamı önceliğe dönüşüp siparişleri toplu yükseltebilirdi. */
+    if (isRetiredChecklistRule(item)) Object.defineProperty(base, '_retiredChecklist', { value: true, enumerable: false, configurable: true });
     if (base.mode === 'formula' && base.formula) {
       try {
         Object.defineProperty(base, '_compiledFormula', { value: compileExpression(base.formula), enumerable: false, configurable: true });
@@ -713,7 +717,7 @@
   }
 
   function matchesRule(rule, facts) {
-    if (!rule.enabled) return false;
+    if (!rule.enabled || rule._retiredChecklist) return false;
     if (rule.mode === 'formula') {
       let compiled = rule._compiledFormula;
       if (rule._compiledFormulaSource !== rule.formula || rule._compiledFormulaVersion !== EXPRESSION_VERSION
