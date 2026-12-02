@@ -816,6 +816,44 @@
     const cached=window.BLPricingDesk?.ownerRows?.(owner);
     return Array.isArray(cached)?{rows:cached,idOf:row=>row.id}:null;
   }
+  /* SATIR KİMLİĞİ KOPUKLUĞU (v2026-12-02). Teklif satırı Koleksiyon satırına rowId ile bağlıdır. Koleksiyon
+     geri dönüşüm kutusundan geri yüklenen model eskiden YENİ kimlik alıyordu; satırın görseli, ürün tanımı ve
+     Koleksiyon'a yansıtması kopuyordu. Kimlik tutmazsa satır, TEKİL eşleşmeyle bulunur: sipariş kodu →
+     PLM ID + renk kodu → model kodu + renk. Birden çok aday varsa eşleşme yapılmaz (yanlış satıra bağlanmaz).
+     Kimlik tutsa da PLM ID ve model kodu birlikte çelişiyorsa (kimlik başka modele verilmiş) bağ kullanılmaz. */
+  // Kod karşılaştırması: büyük/küçük harf ve Türkçe noktalı/noktasız i farkı yok sayılır (YI = yı = Yİ).
+  function qIdentityPart(value){return qNorm(value).toUpperCase().replace(/İ/g,'I');}
+  function qIdentityKeys({order,plm,code,model,colour}){
+    const keys=[];
+    // Renk kodu ve renk adı ayrı anahtarlardır: teklif satırı yalnız renk adını taşıyabilir.
+    if(order)keys.push(`o|${order}`);
+    if(plm&&code)keys.push(`p|${plm}|c:${code}`);
+    if(plm&&colour)keys.push(`p|${plm}|n:${colour}`);
+    if(model&&code)keys.push(`m|${model}|c:${code}`);
+    if(model&&colour)keys.push(`m|${model}|n:${colour}`);
+    return keys;
+  }
+  function qRowIdentityKeys(row){
+    return qIdentityKeys({order:qIdentityPart(row?._sourceOrderCode),plm:qIdentityPart(row?.plmId||row?.['PLM ID']),code:qIdentityPart(row?.colourCode||row?.['C.Code']||row?.['Colour Code']),model:qIdentityPart(row?.modelKod||row?.['Model Name']),colour:qIdentityPart(row?.colour||row?.['Colour'])});
+  }
+  function qLineIdentityKeys(line){
+    return qIdentityKeys({order:qIdentityPart(line?.orderCode),plm:qIdentityPart(line?.plmId),code:qIdentityPart(line?.colourCode),model:qIdentityPart(line?.modelCode),colour:qIdentityPart(line?.colour)});
+  }
+  // anahtar → satır; aynı anahtarı iki satır taşıyorsa null (belirsiz, eşleşme yapılmaz).
+  function qIdentityIndex(rows){
+    const map=new Map();
+    (rows||[]).forEach(row=>qRowIdentityKeys(row).forEach(key=>map.set(key,map.has(key)&&map.get(key)!==row?null:row)));
+    return map;
+  }
+  function qMatchByIdentity(index,line){
+    for(const key of qLineIdentityKeys(line)){const hit=index.get(key);if(hit)return hit;}
+    return null;
+  }
+  function qRowContradicts(row,line){
+    const linePlm=qIdentityPart(line?.plmId),rowPlm=qIdentityPart(row?.plmId||row?.['PLM ID']);
+    const lineModel=qIdentityPart(line?.modelCode),rowModel=qIdentityPart(row?.modelKod||row?.['Model Name']);
+    return Boolean(linePlm&&rowPlm&&linePlm!==rowPlm&&lineModel&&rowModel&&lineModel!==rowModel);
+  }
   function qFindCollectionRow(line){
     const scope=qRowsForOwner(qLineOwnerId(line));
     if(!scope) return null;
@@ -831,13 +869,17 @@
         });
       }
       found=scope.byId.get(Number(line.rowId))||null;
+      if(found&&qRowContradicts(found,line))found=null;
       if(!found&&line.orderCode)found=scope.byOrder.get(line.orderCode.toLocaleLowerCase('tr-TR'))||null;
+      if(!found){if(!scope.byIdentity)scope.byIdentity=qIdentityIndex(rows);found=qMatchByIdentity(scope.byIdentity,line);}
     }else if(Number.isFinite(Number(line.rowId))){
       found=rows.find(r=>Number(idOf(r))===Number(line.rowId))||null;
+      if(found&&qRowContradicts(found,line))found=null;
     }
     if(!qCollectionRead&&!found&&line.orderCode){
       found=rows.find(r=>qNorm(r._sourceOrderCode).toLocaleLowerCase('tr-TR')===line.orderCode.toLocaleLowerCase('tr-TR'))||null;
     }
+    if(!qCollectionRead&&!found)found=qMatchByIdentity(qIdentityIndex(rows),line);
     if(found)qRowCollections.set(found,scope.all||rows);
     return found;
   }
@@ -856,11 +898,15 @@
         if(line.dropped||!qIsCurrentLine(req,line))return;
         const owner=qLineOwnerId(line);
         if(!scopes.has(owner)){
-          const scope=qRowsForOwner(owner),byId=new Map();
-          if(scope)scope.rows.forEach(row=>{if(loaded.has(row))byId.set(Number(scope.idOf(row)),row);});
-          scopes.set(owner,byId);
+          const scope=qRowsForOwner(owner),byId=new Map(),rows=[];
+          if(scope)scope.rows.forEach(row=>{if(loaded.has(row)){byId.set(Number(scope.idOf(row)),row);rows.push(row);}});
+          scopes.set(owner,{byId,rows,identity:null});
         }
-        const row=scopes.get(owner).get(Number(line.rowId));
+        // Kimlik kopuksa (ör. kutudan geri yüklenen model) satır tekil model kimliğiyle bulunur (qFindCollectionRow ile aynı kural).
+        const entryScope=scopes.get(owner);
+        let row=entryScope.byId.get(Number(line.rowId))||null;
+        if(row&&qRowContradicts(row,line))row=null;
+        if(!row){if(!entryScope.identity)entryScope.identity=qIdentityIndex(entryScope.rows);row=qMatchByIdentity(entryScope.identity,line);}
         if(!row)return;
         const entry=out.get(row)||{waiting:0,offers:0,approved:0,requestIds:new Set()};
         if(qValidPrice(line.price))entry.offers++;else entry.waiting++;

@@ -41669,11 +41669,17 @@ async function openKolRecycleBin(){
       const data=await kolBinApi('/restore',{method:'POST',body:JSON.stringify({entryIds:picked.map(entry=>entry.entryId)})});
       const restored=Array.isArray(data.restored)?data.restored:[];
       kolPushUndo();
-      // Satır kimliği çakışmasın diye her geri yüklenen satıra YENİ kimlik verilir;
-      // eski kimlik silindikten sonra başka bir satıra verilmiş olabilir.
+      // Eski kimlik boştaysa KORUNUR: Fiyat Masası satırları modele bu kimlikle bağlıdır (görsel, ürün tanımı,
+      // Koleksiyon'a fiyat yansıtma). Kimlik bu arada başka bir canlı satıra verildiyse çakışmasın diye yeni
+      // kimlik verilir; Fiyat Masası o satırı model kimliğiyle (PLM ID + renk / model + renk) bulur.
+      const takenIds=new Set(kolRows.map(row=>Number(row&&row.id)).filter(Number.isFinite));
       const added=restored.map(entry=>{
         const row=migrateKolRow({...(entry.row||{})});
-        row.id=kolNextId++;
+        const oldId=Number(entry.row&&entry.row.id!=null?entry.row.id:entry.rowId);
+        if(Number.isInteger(oldId)&&oldId>0&&!takenIds.has(oldId))row.id=oldId;
+        else row.id=kolNextId++;
+        takenIds.add(Number(row.id));
+        kolNextId=Math.max(kolNextId,Number(row.id)+1);
         return row;
       });
       if(added.length)kolRows=[...added,...kolRows];
