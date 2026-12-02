@@ -675,13 +675,25 @@ function replaceTableReportLayout(body,actor){
 }
 /* 2026-12 — CP Checklist kaldırıldı: normalizeManagedRules checklist
    kurallarını ve onlara bağlı kuralları düşürür, eski checklistStatuses
-   alanı yazılmaz. Düşen kimlikler (retiredRuleIds) yalnız okuma yanıtına
-   girer ki istemci bunlara bağlı KİŞİSEL kuralları da düşürebilsin
-   (cp-rules-engine effectiveRules); kalıcı şemaya yazılmaz. */
-function normalizeCpManagedRules(value, { withRetired = false } = {}) {
+   alanı yazılmaz. Düşen moderatör kural kimlikleri (retiredRuleIds) ortak
+   belgede KALICI tutulur: kullanıcıların kişisel kuralları [@rule:<id>] ile
+   bunlara bağlı olabilir ve kimlik kaybolursa o kişisel kural bulunmayan
+   kurala "eşleşmedi" diye bakıp tüm siparişlere uyardı (bağımsız inceleme,
+   8.0.36). effectiveRules bu kimliklere bağlı kişisel kuralları düşürür.
+   Liste yalnız büyür (birleşim) ve sınırlıdır. */
+const RETIRED_RULE_IDS_LIMIT = 1000;
+function mergeRetiredRuleIds(...lists) {
+  const out = [];
+  for (const list of lists) for (const id of Array.isArray(list) ? list : []) {
+    const clean = String(id == null ? '' : id).trim().slice(0, 120);
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out.slice(-RETIRED_RULE_IDS_LIMIT);
+}
+function normalizeCpManagedRules(value) {
   const Rules = require('../public/cp-rules-engine');
   const clean = Rules.normalizeManagedRules(value);
-  const retired = withRetired && Array.isArray(clean.retiredRuleIds) ? clean.retiredRuleIds : [];
+  const retired = mergeRetiredRuleIds(value && value.retiredRuleIds, clean.retiredRuleIds);
   return {
     version: 1,
     rules: clean.rules,
@@ -697,7 +709,9 @@ function replaceCpManagedRules(value, expectedRevision = null, actor = null) {
   const current = Number(ov._revisions.cpManagedRules) || 0;
   const wanted = expectedNumber(expectedRevision);
   if (wanted != null && wanted !== current) throw new RevisionConflictError('Moderatör kuralları', wanted, current, 'cpManagedRules');
-  const next = normalizeCpManagedRules({ ...(value || {}), updatedAt: new Date().toISOString(), updatedBy: String(actor && (actor.displayName || actor.id) || '').slice(0, 160) });
+  // Moderatörün gönderdiği yayın retiredRuleIds taşımaz; kalıcı liste korunur.
+  const retiredRuleIds = mergeRetiredRuleIds(ov.cpManagedRules && ov.cpManagedRules.retiredRuleIds, value && value.retiredRuleIds);
+  const next = normalizeCpManagedRules({ ...(value || {}), retiredRuleIds, updatedAt: new Date().toISOString(), updatedBy: String(actor && (actor.displayName || actor.id) || '').slice(0, 160) });
   ov.cpManagedRules = next;
   ov._revisions.cpManagedRules = current + 1;
   const saved = saveOverrides(ov, ov._revision);

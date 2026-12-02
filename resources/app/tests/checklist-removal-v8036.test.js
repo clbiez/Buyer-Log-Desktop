@@ -216,3 +216,38 @@ test('Collection custom column normalization drops retired checklist columns', (
   // Remote/baseline workspace structures are filtered the same way before merging.
   assert.ok((app.match(/columns:kolWithoutRetiredChecklistCols\(/g) || []).length >= 2, 'remote and baseline structures drop checklist columns');
 });
+
+/* Bağımsız inceleme (8.0.36): loadOverrides moderatör kurallarını zaten normalize ettiği için düşen
+   kimlikler ikinci normalizasyonda kayboluyordu; [@rule:M] = notMatched diyen kişisel kural, bulunmayan
+   M yüzünden tüm siparişlere uyuyordu. Düşen kimlikler artık ortak belgede kalıcıdır. */
+test('düşen moderatör kural kimlikleri yeniden normalizasyonda korunur ve bağlı kişisel kuralı düşürür', () => {
+  const { normalizeCpManagedRules } = require('../server/db');
+  const Rules = require('../public/cp-rules-engine');
+  const raw = { rules: [
+    { id: 'M', name: 'Kumaş açık', managed: true, mode: 'basic', conditions: [{ field: '@checklist:fabric', op: 'eq', right: { type: 'value', value: 'open' } }], target: 'ACTION_THIS_WEEK' },
+    { id: 'K', name: 'Geç', managed: true, mode: 'formula', formula: '[DelayDays] > 3', target: 'ACTION_THIS_WEEK' },
+  ] };
+  const loaded = normalizeCpManagedRules(raw);
+  assert.deepEqual(loaded.rules.map(rule => rule.id), ['K']);
+  assert.deepEqual(loaded.retiredRuleIds, ['M']);
+  const again = normalizeCpManagedRules(loaded);
+  assert.deepEqual(again.retiredRuleIds, ['M'], 'second normalization (route / decision context) keeps the retired ids');
+  const personal = [{ id: 'P', name: 'M yoksa', mode: 'formula', formula: '[@rule:M] = "notMatched"', target: 'ACTION_THIS_WEEK' },
+    { id: 'Q', name: 'Bağımsız', mode: 'formula', formula: '[DelayDays] > 10', target: 'ACTION_THIS_WEEK' }];
+  const effective = Rules.effectiveRules(personal, [], again).map(rule => rule.id);
+  assert.ok(!effective.includes('P'), 'personal rule depending on a retired moderator rule is dropped');
+  assert.ok(effective.includes('Q') && effective.includes('K'));
+});
+
+test('moderatör yayını kalıcı düşen kimlik listesini silmez', () => {
+  const db = fs.readFileSync(path.join(__dirname, '../server/db.js'), 'utf8');
+  const body = db.slice(db.indexOf('function replaceCpManagedRules('), db.indexOf('function replaceTransitAnalysis('));
+  assert.match(body, /mergeRetiredRuleIds\(ov\.cpManagedRules && ov\.cpManagedRules\.retiredRuleIds/);
+});
+
+test('tarayıcı deposu kaldırılan checklist anahtarlarını eşitlemez ve açılışta siler', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../public/user-storage.js'), 'utf8');
+  assert.match(src, /RETIRED_PREFIXES=\['lcw\.cp\.checklist\.','lcw\.cp\.rules\.checklist\.'\]/);
+  assert.match(src, /function synced\(key\)\{key=String\(key\);return !retired\(key\)&&/);
+  assert.match(src, /RETIRED_PREFIXES\.some\(function\(p\)\{return suffix\.indexOf\(p\)===0;\}\)\)\{native\.removeItem\(storedKey\)/);
+});

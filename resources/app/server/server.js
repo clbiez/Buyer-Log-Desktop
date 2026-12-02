@@ -6605,7 +6605,7 @@ function noteWorkspaceOpened(req, profile = req.currentUser) {
 // hesaplanmış sütunları (#1078) aynı kaynakları ve revizyonu kullanır.
 const cpDecisionContextSources = {
   preferences: userPreferences, roleEntries: profile => userAccess.roleWorkspaceEntries(profile),
-  managedRules: () => { const ov = loadOverrides(); return { ...require('./db').normalizeCpManagedRules(ov.cpManagedRules, { withRetired: true }), revision: Number(ov._revisions && ov._revisions.cpManagedRules) || 0 }; },
+  managedRules: () => { const ov = loadOverrides(); return { ...require('./db').normalizeCpManagedRules(ov.cpManagedRules), revision: Number(ov._revisions && ov._revisions.cpManagedRules) || 0 }; },
   transitRules: profile => effectiveOverridesForUser(profile.id).transitRules || [],
   // Karar girdileri anahtara içerikleriyle girer (createContextLoader); burada yalnız girdide
   // olmayan bağımlılıklar: iş takvimi ve yerel gün (#1077).
@@ -11821,7 +11821,7 @@ app.get('/api/cp-managed-rules', (_req, res) => {
     const ov = loadOverrides();
     const revision = Number(ov._revisions && ov._revisions.cpManagedRules) || 0;
     res.set('ETag', `"${revision}"`);
-    res.json({ ...require('./db').normalizeCpManagedRules(ov.cpManagedRules, { withRetired: true }), revision });
+    res.json({ ...require('./db').normalizeCpManagedRules(ov.cpManagedRules), revision });
   } catch (err) { apiError(res, err, 'Moderatör kuralları okunamadı.'); }
 });
 app.put('/api/cp-managed-rules', userAccess.requireModerator, express.json({ limit: '2mb' }), (req, res) => {

@@ -155,8 +155,10 @@ test('v9.48 kullanıcı tercihleri hesapla birlikte taşınır (iki listeye de k
     const count = (STORAGE.match(new RegExp(prefix, 'g')) || []).length;
     assert.equal(count, 2, `${prefix} hem scoped prefixes hem SYNCED listesinde olmalı`);
   }
-  // 2026-12: kaldırılan CP Checklist cevap deposu artık senkronlanmaz/okunmaz.
-  assert.doesNotMatch(STORAGE, /'lcw\.cp\.checklist\.'/);
+  // 2026-12: kaldırılan CP Checklist cevap deposu artık senkronlanmaz/okunmaz; yalnız açılışta silinir.
+  const synced = STORAGE.slice(STORAGE.indexOf('var SYNCED=['), STORAGE.indexOf('];', STORAGE.indexOf('var SYNCED=[')));
+  assert.doesNotMatch(synced, /'lcw\.cp\.checklist\.'/);
+  assert.match(STORAGE, /RETIRED_PREFIXES=\['lcw\.cp\.checklist\.'/);
   assert.match(VIEW, /PREF_KEY = 'lcw\.cp\.assistant\.v1'/);
   assert.doesNotMatch(VIEW, /ANSWER_KEY|lcw\.cp\.checklist\./);
 });

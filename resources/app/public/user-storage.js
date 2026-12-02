@@ -54,6 +54,9 @@
     'buyerlog.fx.pending.','buyerlog.syncGuide.','blPlmSyncColumnChoice','lcw.koleksiyon.plmPending.','lcw.koleksiyon.plmListOptions.','lcw.transitAnalysis.view.','bl.releaseNotes.'
   ];
   prefixes=prefixes.concat(formerlyDeviceWide);
+  // Kaldırılan modüllerin anahtarları (8.0.36): okunmaz, eşitlenmez, açılışta silinir.
+  var RETIRED_PREFIXES=['lcw.cp.checklist.','lcw.cp.rules.checklist.'];
+  function retired(key){key=String(key);return RETIRED_PREFIXES.some(function(p){return key.indexOf(p)===0})}
   function scoped(key){key=String(key);return prefixes.some(function(p){return key.indexOf(p)===0})}
   function actual(key){key=String(key);return scoped(key)?'bl.user.'+uid+'.'+key:key}
   // v4.73: Approvals page and its client-side preferences were removed.
@@ -66,6 +69,8 @@
     keys.forEach(function(storedKey){
       var suffix=storedKey.indexOf('bl.user.')===0?storedKey.split('.').slice(3).join('.'):storedKey;
       if(removedApprovalSuffixes.indexOf(suffix)>=0){native.removeItem(storedKey);return;}
+      // 8.0.36: CP Checklist kaldırıldı; cevaplar, kurallar ve ayarlar bu tarayıcıdan da silinir.
+      if(RETIRED_PREFIXES.some(function(p){return suffix.indexOf(p)===0;})){native.removeItem(storedKey);return;}
       if(jsonStateSuffixes.indexOf(suffix)<0)return;
       try{
         var parsed=JSON.parse(native.getItem(storedKey)||'null');
@@ -146,7 +151,7 @@
     'bl.presentationStudio.', // v2026-11-25 — kişisel sunumlar (yalnız düzen; Koleksiyon verisi değil) ve şablonlar
     'lcw.copyColumns.' // v2026-11-26 — kopyalama sütun profili ve hassas sütun tercihi (yalnız sütun anahtarları)
   ];
-  function synced(key){key=String(key);return SYNCED.some(function(p){return key.indexOf(p)===0})}
+  function synced(key){key=String(key);return !retired(key)&&SYNCED.some(function(p){return key.indexOf(p)===0})}
   var META_KEY='bl.user.'+uid+'.__syncMeta.v1';
   var ROLE_DEFAULTS_KEY='bl.user.'+uid+'.__roleWorkspaceDefaults.v1';
   var roleDefaults={};
