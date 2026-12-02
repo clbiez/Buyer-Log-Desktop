@@ -11,17 +11,11 @@
  * teslimat sonucu onun üzerinden public/backlog-delivery-engine.js'te. Burada
  * risk/ETA/öncelik YENİDEN HESAPLANMAZ, yalnız düz alana çevrilir.
  *
- * SUNUCUNUN GÖREMEDİĞİ TEK ŞEY: kontrol listesi cevapları.
- * "PPS işaretlendi mi?" cevabı kullanıcının kendi tarayıcısında, kişiye özel
- * saklanır (BLStorage). Sunucu onu okuyamaz — bu yüzden kontrol listesine
- * BAĞLI öncelik yükseltmeleri burada UYGULANMAZ ve bu alan `Öncelik Kaynağı`
- * ile açıkça "kontrol listesi hariç" olarak işaretlenir. Sessizce ekranla
- * farklı bir öncelik üretmek, bu zincirdeki en pahalı hata türüdür.
- *
  * v7.0.290 — Aksiyon Önceliği artık YALNIZ kullanıcının kurallarından gelir
- * (cp-readiness-engine.js). Çağıran sahibin etkin kurallarını ve checklist
- * cevaplarını (`rules`, `answers`) verirse aynı kural motoru (cp-rules-engine)
- * burada da uygulanır; ekran ile otomasyon aynı önceliği görür.
+ * (cp-readiness-engine.js). Çağıran sahibin etkin öncelik kurallarını
+ * (`rules`) verirse aynı kural motoru (cp-rules-engine) burada da uygulanır;
+ * ekran ile otomasyon aynı önceliği görür. `Öncelik Kaynağı` alanı kuralların
+ * uygulanıp uygulanmadığını açıkça söyler.
  *
  * Yetki: bu dosya yetki uygulamaz; çağıran (agentPlatformDataset →
  * agentVisibleRows) satırları zaten kullanıcının yetkili olduğu kümeye
@@ -129,8 +123,6 @@ function enrichRows(rows, options) {
         rules,
         preparedRules: prepared,
         priorityCatalog,
-        answers: opts.answers || {},
-        checklistEnabled: opts.checklistEnabled !== false,
         today: ctx.today,
       });
       analysis.priority = evaluated.priority;

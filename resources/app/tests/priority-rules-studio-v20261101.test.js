@@ -17,7 +17,6 @@ const APP_ROOT = path.join(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(APP_ROOT, rel), 'utf8');
 
 const OD = require('../public/order-decision-engine.js');
-const Checklist = require('../public/cp-checklist-engine.js');
 const Rules = require('../public/cp-rules-engine.js');
 const Engine = require('../public/cp-readiness-engine.js');
 const OverviewPremium = require('../public/overview-premium.js');
@@ -130,7 +129,7 @@ test('Rules, Readiness, Overview Pulse and Automations evaluate custom priority 
   }
 });
 
-test('Moderator Managed Rules & Preset Share carry Priority Catalog and Checklist Custom Statuses', () => {
+test('Moderator Managed Rules & Preset Share carry the Priority Catalog; retired checklist statuses are not stored', () => {
   const saved = db.replaceCpManagedRules({
     rules: [{ id: 'm1', kind: 'priority', target: 'prio:vip-onay', name: 'VIP Onay', conditions: [{ field: '@qty', operator: 'gt', value: 0 }] }],
     deletedRuleIds: [],
@@ -139,7 +138,8 @@ test('Moderator Managed Rules & Preset Share carry Priority Catalog and Checklis
   }, 0, { id: 'mod', displayName: 'Moderator' });
 
   assert.equal(saved.priorityCatalog.some(p => p.id === 'prio:vip-onay'), true);
-  assert.equal(saved.checklistStatuses.some(s => s.id === 'custom:lab-queue'), true);
+  // 2026-12: CP Checklist removed; a legacy checklistStatuses payload is no longer persisted.
+  assert.equal(saved.checklistStatuses, undefined);
 
   const personal = [{ id: 'prio:benim-etiketim', tr: 'Benim Etiketim', tone: 'copper', isRisk: true }];
   const effective = OD.effectivePriorityCatalog(personal, saved.priorityCatalog);
@@ -163,64 +163,7 @@ test('Moderator Managed Rules & Preset Share carry Priority Catalog and Checklis
   assert.ok(merged.priorityCatalog.some(p => p.id === 'prio:own'));
 });
 
-test('Checklist custom statuses support bilingual labels, tones, updates and managed merge without breaking legacy callers', () => {
-  const beforeStorage = globalThis.BLStorage;
-  const beforeContext = globalThis.BL_USER_CONTEXT;
-  const store = new Map();
-  globalThis.BL_USER_CONTEXT = { id: 'studio-status-test' };
-  globalThis.BLStorage = { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) };
-  try {
-    const id = Checklist.addCustomStatus({ tr: 'Tedarikçi Teyidi', en: 'Supplier Confirmation', tone: 'teal', resolved: false });
-    assert.equal(Checklist.statusLabel(id, 'tr'), 'Tedarikçi Teyidi');
-    assert.equal(Checklist.statusLabel(id, 'en'), 'Supplier Confirmation');
-    assert.equal(Checklist.statusTone(id), 'teal');
-    assert.equal(Checklist.isResolved(id), false);
-
-    assert.equal(Checklist.updateCustomStatus(id, { tr: 'Teyit Alındı', en: 'Confirmed', tone: 'green', resolved: true }), true);
-    assert.equal(Checklist.statusLabel(id, 'tr'), 'Teyit Alındı');
-    assert.equal(Checklist.statusLabel(id, 'en'), 'Confirmed');
-    assert.equal(Checklist.statusTone(id), 'green');
-    assert.equal(Checklist.isResolved(id), true);
-
-    Checklist.setManagedStatuses([{ id: 'custom:mod-hold', tr: 'Moderatör Bekletme', en: 'Moderator Hold', tone: 'orange', resolved: false }]);
-    assert.equal(Checklist.statusLabel('custom:mod-hold', 'en'), 'Moderator Hold');
-    assert.equal(Checklist.statusTone('custom:mod-hold'), 'orange');
-  } finally {
-    Checklist.setManagedStatuses([]);
-    globalThis.BLStorage = beforeStorage;
-    globalThis.BL_USER_CONTEXT = beforeContext;
-  }
-});
-
-test('Checklist scope presets and basic auto-status conditions round-trip cleanly without forcing raw formulas', () => {
-  assert.equal(typeof Rules.checklistScopePreset, 'function');
-  assert.equal(typeof Rules.applyChecklistScopePreset, 'function');
-
-  const item = Rules.normalizeRule({ id: 'chk_demo', kind: 'checklist', name: 'Demo Check' });
-  Rules.applyChecklistScopePreset(item, { preset: 'window', maxDaysToLoad: 35, minOrderAgeDays: 15 });
-  const detected = Rules.checklistScopePreset(item);
-  assert.equal(detected.preset, 'window');
-  assert.equal(detected.maxDaysToLoad, 35);
-  assert.equal(detected.minOrderAgeDays, 15);
-
-  const withBasicAuto = Rules.normalizeRule({
-    id: 'chk_auto',
-    kind: 'checklist',
-    name: 'Auto Check',
-    conditions: [{ field: '@qty', operator: 'gt', value: 0 }],
-    autoStatus: 'approved',
-    autoMode: 'basic',
-    autoMatch: 'all',
-    autoConditions: [{ field: '@stage', operator: 'eq', value: 'LOADING' }],
-  });
-  assert.equal(withBasicAuto.autoFormula, '=[@stage]="LOADING"');
-  const evaluated = Rules.evaluateOrder({
-    orderKey: 'PO-1', orderCode: 'PO-1', stage: 'LOADING', daysToLoad: 10, orderAgeDays: 20, qty: 50, sourceRow: {},
-  }, { rules: [withBasicAuto], answers: {} });
-  assert.equal(evaluated.checklistState.chk_auto, 'approved');
-});
-
-test('Web Worker and synchronous decision runtime match with custom Priority Catalog and managed statuses', async () => {
+test('Web Worker and synchronous decision runtime match with custom Priority Catalog', async () => {
   const storage = new Map();
   let revision = 1;
   function makeHarness(useWorker) {
@@ -229,7 +172,6 @@ test('Web Worker and synchronous decision runtime match with custom Priority Cat
       performance: { now: () => 1 },
       BLOrderDecisionEngine: require('../public/order-decision-engine.js'),
       BLCpReadinessEngine: Engine,
-      BLCpChecklistEngine: Checklist,
       BLCpRulesEngine: Rules,
       BLCpDecisionRuntime: require('../public/cp-decision-runtime.js'),
       BL_USER_CONTEXT: { id: 'worker-studio-user' },
@@ -276,15 +218,25 @@ test('Web Worker and synchronous decision runtime match with custom Priority Cat
   OD.setPriorityCatalog(null);
 });
 
-test('Rebuilt Studio UI exposes 3-tab hub, inline priority tags, bulk queue actions, optional reasons and CP shortcut', () => {
+test('Studio UI is a single priority view with inline priority tags, optional reasons and CP shortcut', () => {
   const view = read('public/cp-overview-assistant.js');
   const html = read('public/index.html');
-  assert.match(view, /data-cpa-studio-tab=/);
+  const app = read('public/app-main.js');
+  // 2026-12: checklist tabs and the bulk checklist queue were removed; one priority view remains.
+  assert.doesNotMatch(view, /data-cpa-studio-tab=/);
+  assert.doesNotMatch(view, /data-cpa-bulk-status/);
+  assert.match(view, /const activeTab = 'priority';/);
   assert.match(view, /data-cpa-priority-add/);
-  assert.match(view, /data-cpa-bulk-status/);
   assert.doesNotMatch(view, /validateNewPriorityReasons/, 'mandatory dual-language reason lockout must be removed');
   assert.doesNotMatch(view, /data-cpa-ai-download/, 'obsolete manual .md AI download clutter must be removed in favor of BuyerLogAI');
-  assert.match(html, /id="cpChecklistRulesBtn"/, 'CP toolbar exposes direct shortcut to Checklist & Rules Studio');
+  // The CP toolbar keeps its direct shortcut (label Kurallar / Rules) and opens the priority Studio.
+  const button = html.match(/<button[^>]*id="cpChecklistRulesBtn"[\s\S]*?<\/button>/);
+  assert.ok(button, 'CP toolbar exposes direct shortcut to the Rules Studio');
+  assert.match(button[0], /data-i18n-tr="Kurallar" data-i18n-en="Rules"/);
+  const start = app.indexOf("document.getElementById('cpChecklistRulesBtn')?.addEventListener('click'");
+  assert.ok(start > 0, 'the shortcut is bound');
+  const handler = app.slice(start, app.indexOf('\n});', start));
+  assert.match(handler, /window\.BLCpAssistant\?\.openStudio\?\.\('priority',\{rows\}\)/);
 });
 
 test('Priority tag IDs remain unique when labels collide after normalization', () => {
@@ -301,7 +253,7 @@ test('Full catalogs retain all built-ins and anchor On Track after custom tags',
   assert.equal(catalog.at(-1).id, 'ON_TRACK');
 });
 
-test('Moderator browser channel carries both catalogs alongside rules without dropping metadata', async () => {
+test('Moderator browser channel carries the priority catalog alongside rules without dropping metadata', async () => {
   let body;
   const context = { localStorage: { setItem() {} }, fetch: async (_url, options) => { body = JSON.parse(options.body); return { ok: true, json: async () => body }; } };
   context.window = context;
@@ -310,5 +262,6 @@ test('Moderator browser channel carries both catalogs alongside rules without dr
   const checklistStatuses = [{ id: 'custom:demo-published', tr: 'Demo', en: 'Demo', tone: 'teal', resolved: false }];
   await context.BLCpManagedRules.save({ rules: [], deletedRuleIds: [], priorityCatalog, checklistStatuses }, 0);
   assert.deepEqual(body.priorityCatalog, priorityCatalog);
-  assert.deepEqual(body.checklistStatuses, checklistStatuses);
+  // 2026-12: retired checklist statuses are not sent to the server any more.
+  assert.equal(body.checklistStatuses, undefined);
 });

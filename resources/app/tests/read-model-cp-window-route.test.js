@@ -14,11 +14,9 @@ const engine=require('../server/lib/read-model/query-engine');
 const task=require('../server/lib/read-model/cp-computed-task');
 const queryTask=require('../server/lib/read-model/cp-query-task');
 const cpQuery=require('../server/lib/read-model/cp-query');
-const {createCpComputedService,createTaskLoader}=require('../server/lib/read-model/cp-computed-service');
+const {createCpComputedService}=require('../server/lib/read-model/cp-computed-service');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
 const registerRoutes=require('../server/lib/read-model/cp-computed-routes');
-const Merge=require('../public/checklist-answer-merge-engine');
-const Readiness=require('../public/cp-readiness-engine');
 
 function source(){
   const rows=Array.from({length:60},(_,i)=>({ocode:9000+i,model:'Model '+i,ccode:'R'+(i%3),colour:'Red',buyer:i%2?'Buyer A':'Buyer B',merch:'M',ageGroup:'A',buyerGrup:i%3?'G1':'G2',
@@ -41,7 +39,7 @@ const users={
 };
 let harnessId=0;
 function harness({day='2026-11-20'}={}){
-  const state={generation:`g${++harnessId}-${process.pid}`,stale:0,revoked:new Set(),own:{},contextRevision:'c1',day,tasks:[],authorizedCalls:0};
+  const state={generation:`g${++harnessId}-${process.pid}`,stale:0,revoked:new Set(),contextRevision:'c1',day};
   const guard={capture(req,area){
     const profile=req.currentUser;
     if(!profile.areas.includes(area))throw Object.assign(Error('Bu alana erişim yetkiniz yok. / You do not have access to this area.'),{code:'AREA_FORBIDDEN',statusCode:403,errorEn:'You do not have access to this area.'});
@@ -55,23 +53,17 @@ function harness({day='2026-11-20'}={}){
     return {value:{buffer:built.buffer,uncompressedBytes:built.buffer.length*10},manifest:{activeGeneration:state.generation,modules:{cp:{checksum:built.checksum}}},assertResponse(){},release(){}};
   };
   const loadContext=createContextLoader({
-    preferences:{load:()=>({entries:{'lcw.cp.checklist.v1':{value:JSON.stringify(state.own)},
-      'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}}})},
-    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],plmPayload:()=>null,
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>state.contextRevision,merge:(own,shared)=>Merge.merge(own,shared)});
+    preferences:{load:()=>({entries:{'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}}})},
+    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],
+    revision:()=>state.contextRevision});
   const allOrders=new Map(source().asasOrders.map(row=>[row.ocode,row]));
-  const loadTasks=createTaskLoader({list:()=>state.tasks,authorizedOrders:async profile=>{
-    state.authorizedCalls++;
-    // Kullanıcının yetkili siparişleri (GET /api/test-reports/tasks ile aynı kaynak).
-    const rows=projection(profile).rows;return new Map(rows.map(row=>[Readiness.analyzeOrder(row).orderKey,{}]));
-  }});
   const calls=[];
   const runCompute=async(name,payload,options)=>{
     calls.push({name,kind:payload.kind,buffer:Boolean(payload.dataset&&payload.dataset.buffer),options});
     const run=name==='read-model-cp-query'?queryTask:task;
     return {value:await run.execute(structuredClone(payload),{cache:worker.cache,engine}),release(){}};
   };
-  const service=createCpComputedService({guard,loadProjection,runCompute,loadContext,loadTasks,today:()=>state.day});
+  const service=createCpComputedService({guard,loadProjection,runCompute,loadContext,today:()=>state.day});
   return {state,service,calls,allOrders};
 }
 const req=user=>({currentUser:user});
@@ -107,7 +99,7 @@ test('computed columns: window carries tuples, Priority filter/sort/KPI use them
   first.result.ids.forEach((id,i)=>assert.deepEqual(JSON.parse(first.result.computed[i]),byId.get(id),'pencere demeti = hesaplanmış sütun'));
   const projected=new Map(projection(users.moderator).rows.map(row=>[String(row._id),row]));
   assert.ok(first.result.rows.every(row=>row.Priority===projected.get(String(row._id)).Priority&&!('_priorityTags' in row)&&!('_actionPriorityReasons' in row)
-    &&!Object.keys(row).some(key=>key.startsWith('__checklist__'))),'paylaşılan satırlara yazılmadı');
+),'paylaşılan satırlara yazılmadı');
   // Hesap önbelleği: aynı bağlamda ikinci sorgu yeniden hesaplamaz.
   const again=await service.query(req(users.moderator),body({limit:5,offset:5}));
   assert.equal(again.timing.reused,true);
@@ -183,7 +175,7 @@ test('real compute-pool worker: cp-query task is registered and shares the compu
     const service=createCpComputedService({
       guard:{capture:r=>({profile:r.currentUser,key:'k-'+r.currentUser.id,assertResponse(){}})},
       loadProjection:async r=>{const built=projection(r.currentUser);return {value:{buffer:built.buffer,uncompressedBytes:built.buffer.length*10},manifest:{activeGeneration:state.generation,modules:{cp:{checksum:built.checksum}}},assertResponse(){},release(){}};},
-      loadContext:()=>({key:'c1',value:{userId:'moderator',entries:{},answers:{},managedRules:null,plm:null,transitRules:[]}}),
+      loadContext:()=>({key:'c1',value:{userId:'moderator',entries:{},managedRules:null,transitRules:[]}}),
       runCompute:(name,payload,options)=>{names.push(name+(payload.dataset.buffer?':buffer':''));return pool.run(name,payload,options);},
     });
     const first=await service.query(req(users.moderator),body({limit:10}));
@@ -215,25 +207,24 @@ test('decision host key ignores UI-only preferences the host never reads (a filt
   const fs=require('node:fs'),path=require('node:path');
   const {SCRIPTS}=require('../server/lib/read-model/overview-decision-host');
   // Bekçi: barındırıcıda çalışan hiçbir betik bu anahtarları okumaz.
-  for(const name of [...SCRIPTS,'checklist-supplier-sync.js']){
+  for(const name of SCRIPTS){
     const src=fs.readFileSync(path.join(__dirname,'..','public',name),'utf8');
     for(const m of src.matchAll(/['"`](lcw\.cp\.[A-Za-z0-9_.-]+)/g))assert.ok(!task.UI_ONLY_ENTRY.test(m[1]),`${name} okuyor: ${m[1]}`);
   }
-  const base={scopeKey:'s',lang:'tr',context:{userId:'u',entries:{'lcw.cp.rules.priority.v1':'{"rules":[]}','lcw.cp.assistant.v1':'{}'},managedRules:null,plm:null,transitRules:[]}};
+  const base={scopeKey:'s',lang:'tr',context:{userId:'u',entries:{'lcw.cp.rules.priority.v1':'{"rules":[]}','lcw.cp.assistant.v1':'{}'},managedRules:null,transitRules:[]}};
   const key=task.hostKeyOf(base);
   const withUi=structuredClone(base);
-  Object.assign(withUi.context.entries,{'lcw.cp.dimFilters.v1':'{"country":["TR"]}','lcw.cp.imageSize.v2':'{"col":60}','lcw.cp.bomControl.v1':'{}','lcw.cp.checklist.v1':'{"a::b":{}}'});
-  assert.equal(task.hostKeyOf(withUi),key,'arayüz durumu ve cevaplar barındırıcıyı değiştirmez');
+  Object.assign(withUi.context.entries,{'lcw.cp.dimFilters.v1':'{"country":["TR"]}','lcw.cp.imageSize.v2':'{"col":60}','lcw.cp.bomControl.v1':'{}'});
+  assert.equal(task.hostKeyOf(withUi),key,'arayüz durumu barındırıcıyı değiştirmez');
   const rules=structuredClone(base);rules.context.entries['lcw.cp.rules.priority.v1']='{"rules":[{"id":"x"}]}';
   assert.notEqual(task.hostKeyOf(rules),key,'kural değişikliği yeni barındırıcı');
-  const view=structuredClone(base);view.context.entries['lcw.cp.assistant.queue-view.v1']='{}';
+  const view=structuredClone(base);view.context.entries['lcw.cp.assistant.v1']='{"settings":{"targetType":"inStore"}}';
   assert.notEqual(task.hostKeyOf(view),key,'barındırıcının okuduğu anahtar dışarıda bırakılmaz');
 });
 
 test('decision context key (createContextLoader) also ignores UI-only preferences; host input omits them (Overview full model is not recomputed by a filter save)',()=>{
   const prefs={entries:{'lcw.cp.rules.priority.v1':{value:'{"rules":[]}'},'lcw.cp.assistant.v1':{value:'{}'}}};
-  const load=createContextLoader({preferences:{load:()=>prefs},roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[],plmPayload:()=>null,
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>'r1',merge:(own,shared)=>Merge.merge(own,shared)});
+  const load=createContextLoader({preferences:{load:()=>prefs},roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[],revision:()=>'r1'});
   const base=load({id:'u'});
   Object.assign(prefs.entries,{'lcw.cp.dimFilters.v1':{value:'{"country":["TR"]}'},'lcw.cp.imageSize.v2':{value:'{"col":60}'},'lcw.cp.bomControl.v1':{value:'{}'}});
   const withUi=load({id:'u'});

@@ -14,7 +14,7 @@ const MASTER_OVERRIDE_FIELDS = new Set([
   // Önem etiketi kataloğu + Line kuralları: Moderatör yayımıyla ekibe dağılır.
   'importanceSettings',
   'storeRevisionMeta',
-  // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP kural/checklist seti.
+  // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP öncelik kuralı seti.
   'cpManagedRules', 'tableReportLayouts',
 ]);
 const CP_OVERRIDE_FIELDS = new Set([

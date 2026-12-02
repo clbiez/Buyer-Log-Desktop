@@ -1,9 +1,10 @@
 'use strict';
-// A personal decision-context change (checklist answer, rule) is not CP row data.
+// A personal decision-context change (rule, priority tag) is not CP row data.
 // It must still invalidate the unified priority table revision used by app-main,
 // but must not bump BL_CP_DECISION_DATA_REVISION: that revision keys the base
 // decision cache and the personal-layer delta, and bumping it re-analysed all
-// 24,982 synthetic CP rows (~8 s) for every single checklist answer.
+// 24,982 synthetic CP rows (~8 s) for every single personal change (measured
+// with the since-removed CP Checklist answers).
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const SOURCE=fs.readFileSync(path.join(__dirname,'..','public','app-main.js'),'utf8');
@@ -26,7 +27,7 @@ test('personal decision context invalidates priorities but not the decision inpu
   const s=load(),before=s.decisionRevision(),table=s.api.table().cp;
   assert.ok(before>0,'decision input revision starts positive like the table revision');
   s.api.invalidate('personal-decision-context',['cp']);
-  assert.equal(s.decisionRevision(),before,'answers/rules are not CP row data');
+  assert.equal(s.decisionRevision(),before,'personal rules are not CP row data');
   assert.equal(s.api.table().cp,table+1,'unified priority consumers still see a new table revision');
   assert.equal(s.api.cache().cp,null,'the unified priority cache is still cleared');
   assert.deepEqual(s.events,['personal-decision-context'],'Global Flow is still notified');

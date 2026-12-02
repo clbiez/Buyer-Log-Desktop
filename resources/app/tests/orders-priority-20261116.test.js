@@ -1,5 +1,5 @@
 'use strict';
-/* Siparişler (Orders) önceliği: CP ile aynı kurallar, checklist HARİÇ, worker'da.
+/* Siparişler (Orders) önceliği: CP ile aynı kurallar, worker'da.
    Ölçüm gerekçesi: 50k satır + 20 kural ana iş parçacığında 4,6 sn tek uzun
    görev üretiyordu; hesap worker'a taşındı. */
 const test=require('node:test');
@@ -22,15 +22,25 @@ const custom=[
 ];
 test.after(()=>OD.setPriorityCatalog(null));
 
-test('checklist kuralları Siparişler’de tetiklenmez; CP’de tetiklenir',()=>{
+// 2026-12: checklist modülü kaldırıldı. Kalıntı checklist kuralları ve onlara
+// (@checklist: / geçişli @rule:) bağlı öncelik kuralları ne CP'de ne Siparişler'de tetiklenir.
+const RAW_CHECKLIST_RULES=[
+  {id:'confirm',kind:'checklist',name:'Teyit',conditions:[{field:'@daysToLoad',operator:'lte',value:30}]},
+  {id:'confirm-open',kind:'priority',target:'ACTION_THIS_WEEK',name:'Teyit yok',conditions:[{field:'@checklist:confirm',operator:'in',value:['open','rejected']}]},
+  {id:'confirm-chain',kind:'priority',target:'ACTION_TODAY',name:'Zincir',conditions:[{field:'@rule:confirm-open',operator:'eq',value:'matched'}]},
+];
+test('kalıntı checklist kuralları (ham kayıt) ne CP’de ne Siparişler’de tetiklenir',()=>{
   const r=row();
-  // 2026-11-21: yerleşik kural yok; checklist'e bağlı kural kullanıcı tarafından yazılır.
-  const checklistRules=[
-    Rules.normalizeRule({id:'confirm',kind:'checklist',name:'Teyit',conditions:[{field:'@daysToLoad',operator:'lte',value:30}]}),
-    Rules.normalizeRule({id:'confirm-open',kind:'priority',target:'ACTION_THIS_WEEK',name:'Teyit yok',conditions:[{field:'@checklist:confirm',operator:'in',value:['open','rejected']}]}),
-  ];
-  const cp=Rules.evaluateOrder(CP.analyzeOrder(r,{}),{rules:checklistRules,answers:{},checklistEnabled:true});
-  assert.equal(cp.priority,'ACTION_THIS_WEEK','CP: cevapsız checklist aksiyon üretir');
+  const cp=Rules.evaluateOrder(CP.analyzeOrder(r,{}),{rules:Rules.normalizeRules(RAW_CHECKLIST_RULES)});
+  assert.equal(cp.priority,'ON_TRACK','CP: checklist kalıntısı aksiyon üretmez');
+  assert.deepEqual(Engine.createSession({rules:RAW_CHECKLIST_RULES}).evaluateRow(r),{priority:'ON_TRACK',trackingTags:[],priorityTags:[]},'Siparişler: checklist yok');
+});
+
+test('tek tek normalize edilmiş kalıntı checklist kuralı da ne CP’de ne Siparişler’de tetiklenir',()=>{
+  const r=row();
+  const checklistRules=RAW_CHECKLIST_RULES.slice(0,2).map(rule=>Rules.normalizeRule(rule));
+  const cp=Rules.evaluateOrder(CP.analyzeOrder(r,{}),{rules:checklistRules});
+  assert.equal(cp.priority,'ON_TRACK','CP: checklist kalıntısı aksiyon üretmez');
   assert.deepEqual(Engine.createSession({rules:checklistRules}).evaluateRow(r),{priority:'ON_TRACK',trackingTags:[],priorityTags:[]},'Siparişler: checklist yok');
 });
 
@@ -59,7 +69,7 @@ test('worker yoksa aynı motor zaman dilimli çalışır ve iptal edilebilir',as
 
 test('worker motor zincirinin tamamını yükler ve tembel özellik listesinde yer alır',()=>{
   const worker=read('orders-priority-worker.js');
-  for(const file of ['canonical-fields.js','order-decision-engine.js','cp-readiness-engine.js','checklist-components-engine.js','cp-checklist-engine.js','cp-rules-engine.js','orders-priority-engine.js']){
+  for(const file of ['canonical-fields.js','order-decision-engine.js','cp-readiness-engine.js','cp-rules-engine.js','orders-priority-engine.js']){
     assert.match(worker,new RegExp(`'${file.replace('.','\\.')}'`),file);
     assert.ok(fs.existsSync(path.join(__dirname,'..','public',file)),file);
   }

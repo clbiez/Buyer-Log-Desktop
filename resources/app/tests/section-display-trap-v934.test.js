@@ -81,7 +81,6 @@ test('v9.34 <section>’a display veren kurallar biliniyor', () => {
     '.blBulkBody section',
     '.cpaPlainColumns>section',
     '.iamWizard>section',
-    '.trFocusCenter section',
     'section',
     'section.active',
   ], 'section’a display veren kural kümesi değişti — CLAUDE.md’deki notu güncelleyin');

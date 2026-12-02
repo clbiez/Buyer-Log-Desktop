@@ -41,7 +41,7 @@ const REAL = [
   'kolMergePendingWorkspace', 'kolRowChangedFromBase', 'kolCloneConflictValue', 'kolMergeLocalRowDelta', 'kolPersistPendingWorkspace',
   'kolWorkspaceLocalKey', 'kolWorkspacePendingKey', 'kolCaptureBaseline', 'kolStructureSignature', 'kolRowKey', 'kolRowEqual', 'kolValueEqual',
   'kolPersistableRow', 'kolCollectChanges', 'kolManufacturersForPersistence', 'kolNormalizeStatusCatalog', 'kolStatusEntries',
-  'kolNormalizeLflCountryExclusions', 'kolNormalizeModelGroups', 'kolNormalizeCustomCols', 'saveKolRows', 'kolQueueWorkspaceSave',
+  'kolNormalizeLflCountryExclusions', 'kolNormalizeModelGroups', 'kolNormalizeCustomCols', 'kolWithoutRetiredChecklistCols', 'saveKolRows', 'kolQueueWorkspaceSave',
   'syncKolPlmFromCp', 'sameOrderCode', 'kolSyncLicensorsFromRules', 'kolApplyLicensorFromLicense', 'kolSyncRulePricing', 'kolApplyRulePricing',
   'kolComputeFobFromConfirmed', 'kolSuppFob', 'kolLandedIsNonDtr', 'editableValuesEqual', 'norm', 'currentActiveTab',
   'kolStartupDeferEnabled', 'kolDeferHiddenRender',

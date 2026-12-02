@@ -47,18 +47,11 @@ async function main(){
   result=await measured(async()=>({report:await shared.publish(entries),opens,syncs,reads,writes}));
   for(const entry of entries)assert.deepEqual(await shared.readObject(await shared.lookup(entry.canonicalKey)),entry.buffer);
   result.verified=entries.length;
- }else if(scenario==='parser'||scenario==='parser-queue'){
+ }else if(scenario==='parser-queue'){
   const cp=require('node:child_process'),fork=cp.fork,children=[];
   cp.fork=function(file,args,options){const child=fork.call(this,file,args,{...options,env:{...options.env,NODE_OPTIONS:`${options.env.NODE_OPTIONS||''} --require ${JSON.stringify(path.join(__dirname,'phase7-parser-probe.cjs'))}`}});child.on('message',message=>{if(message.phase7PeakRssKiB)children.push(message.phase7PeakRssKiB);});return child;};
-  const files=Array.from({length:5},(_,i)=>({name:'report'+i+'.eml',buffer:Buffer.from('From: fixture@example.invalid\r\nTo: test@example.invalid\r\nSubject: Synthetic '+i+'\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSynthetic report body')}));
-  let staged=0;
-  if(scenario==='parser'){
-   result=await measured(async()=>{const out=await load('server/lib/test-reports/isolated-extract').processFiles(files,{stage:()=>String(++staged)});return {files:out.files.length,staged};});
-   assert.equal(result.files,5);
-  }else{
    const client=load('server/lib/parser-process-client').createParserClient({workerFile:path.join(app,'tests/helpers/parser-process-fixture.cjs')});
    result=await measured(async()=>{const jobs=Array.from({length:5},()=>client.run('spin',{ms:100},{priority:'background'}));const started=performance.now();const interactive=client.run('echo',{}, {priority:'interactive'}).then(()=>performance.now()-started);const queueMs=await interactive;await Promise.all(jobs);return {interactiveQueueAndExecutionMs:queueMs};});
-  }
   result.spawnCount=children.length;result.childPeakRssKiB=Math.max(...children);
  }else if(scenario.startsWith('upload')){
   const count=scenario==='upload-1'?1:5;
@@ -81,7 +74,7 @@ async function main(){
   result.verified=entries.length;result.tempPeakBytes=result.writtenBytes;await output.cleanup();
  }else throw Error('Unknown scenario');
  const resource=process.resourceUsage();
- const sources=['server/lib/local-db.js','server/lib/compute-service.js','server/workers/compute-worker.js','server/lib/model-image-distribution.js','server/lib/shared-image-store.js','server/lib/parser-process-client.js','server/workers/file-parser-process.js','server/lib/test-reports/isolated-extract.js','server/lib/backup-archive.js','server/lib/lcwai/lcwai-engine.js'];
+ const sources=['server/lib/local-db.js','server/lib/compute-service.js','server/workers/compute-worker.js','server/lib/model-image-distribution.js','server/lib/shared-image-store.js','server/lib/parser-process-client.js','server/workers/file-parser-process.js','server/lib/backup-archive.js','server/lib/lcwai/lcwai-engine.js'];
  return {scenario,base:require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{cwd:app,encoding:'utf8'}).trim(),sourceSha256:Object.fromEntries(sources.map(file=>[file,sha(fs.readFileSync(path.join(app,file)))])),node:process.version,platform:process.platform,cpus:os.availableParallelism(),...result,processPeakRssKiB:resource.maxRSS};
 }
 main().then(value=>{process.stdout.write(JSON.stringify(value)+'\n');}).catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{try{await load('server/lib/compute-runtime').closeComputeService();}finally{await fsp.rm(root,{recursive:true,force:true});}});

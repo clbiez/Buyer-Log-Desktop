@@ -42,7 +42,7 @@ test('tracking metadata reaches server automation filters without replacing the 
 });
 
 // 8.0.30: Genel Bakış'taki Kontrol Listesi ve Kurallar widget'ı ürün sahibi kararıyla kaldırıldı;
-// CP içindeki checklist sütunları ve kurallar değişmez.
+// eski kayıtlı yerleşimler onu geri getiremez. (2026-12: CP Checklist tamamen kaldırıldı.)
 test('the retired Overview checklist widget is not in the defaults and saved layouts cannot bring it back', () => {
  const Layout = require('../public/overview-layout');
  assert.equal(Layout.spec('checklistRules'), null);
@@ -58,35 +58,24 @@ test('Overview shows the full attention total beyond the displayed list limit', 
  const source = fs.readFileSync(path.join(__dirname, '../public/cp-overview-assistant.js'), 'utf8');
  // #1074: toplam overviewSummaryOf'ta hesaplanır (okuma modeli de aynı fonksiyonu kullanır), kart özetten çizer.
  const ctx = {
-  state: { priorityCatalog: null, checklistSettings: { enabled: false }, rules: [] },
+  state: { priorityCatalog: null, rules: [] },
   Engine: require('../public/cp-readiness-engine'), L: (tr, en) => en, esc: String, int: String,
-  defaultCatalog: () => [], priorityLabel: String, priorityToneOf: () => 'gray', ruleReasonCounts: () => [], itemLabel: String, questionOf: String,
-  sampleRequests: () => null, lang: () => 'en', window: {}, prioritiesOverviewBlock: () => '', checklistCard: () => '',
+  defaultCatalog: () => [], priorityLabel: String, priorityToneOf: () => 'gray', ruleReasonCounts: () => [],
+  lang: () => 'en', window: {}, prioritiesOverviewBlock: () => '',
  };
  const summarize = vm.runInNewContext(`(${extractFunction(source.slice(source.indexOf('function overviewSummaryOf')), 'overviewSummaryOf')})`, ctx);
  const widget = vm.runInNewContext(`(${extractFunction(source.slice(source.indexOf('function overviewWidgetHtml')), 'overviewWidgetHtml')})`, ctx);
- const summary = summarize({ orders: Array.from({ length: 6001 }, () => ({ priority: 'CRITICAL', qty: 1 })) }, null);
+ // 2026-12: overviewSummaryOf(model) takes the model only; the summary carries no checklist block.
+ const summary = summarize({ orders: Array.from({ length: 6001 }, () => ({ priority: 'CRITICAL', qty: 1 })) });
  assert.equal(summary.attention, 6001);
+ assert.ok(!Object.keys(summary).some(key => /checklist/i.test(key)));
  const render = () => widget(summary);
  assert.match(render(), /data-cpa-summary-attention><b>6001<\/b>/);
 });
 
-test('preview ignores checklist key order when a draft keeps the same effective states', () => {
- const a = Rules.normalizeRule({ id: 'first', kind: 'checklist', name: 'First', conditions: [{ field: '@qty', operator: 'gt', value: 0 }] });
- const b = Rules.normalizeRule({ id: 'second', kind: 'checklist', name: 'Second', conditions: [{ field: '@qty', operator: 'gt', value: 0 }] });
+test('preview of a rename-only draft reports matching orders but no effective change', () => {
+ const a = rule('first', 'WATCH', 10), b = rule('second', 'ACTION_TODAY', 10);
  const preview = Rules.previewRuleImpact([order], { ...a, name: 'Renamed only' }, { rules: [a, b] });
  assert.equal(preview.count, 1);
  assert.equal(preview.changed, 0);
-});
-
-test('preview reports automatic answer writes without changing any stored answer', () => {
- const answers = {};
- const auto = Rules.normalizeRule({ id: 'auto-demo', kind: 'checklist', name: 'Demo auto', conditions: [{ field: '@qty', operator: 'gt', value: 0 }],
-  autoStatus: 'approved', autoMode: 'basic', autoConditions: [{ field: '@stage', operator: 'eq', value: 'PRODUCTION' }] });
- const preview = Rules.previewRuleImpact([order], auto, { rules: [], answers });
- assert.equal(preview.automaticAnswers, 1);
- assert.deepEqual(answers, {});
- const key = require('../public/cp-checklist-engine').answerKey(order.orderKey, auto.id);
- const manual = { [key]: { state: 'rejected', source: 'manual' } };
- assert.equal(Rules.previewRuleImpact([order], auto, { rules: [], answers: manual }).automaticAnswers, 0);
 });

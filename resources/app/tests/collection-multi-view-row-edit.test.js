@@ -221,12 +221,11 @@ test('a conflict merge clears undo history so undo cannot write back the other u
   assert.equal(h.api.undo().length, 0);
 });
 
-test('review regressions are wired: note peers stay within owner, background derivations and checklist/buying-sample gates', () => {
+test('review regressions are wired: note peers stay within owner, background derivations and buying-sample gate', () => {
   assert.match(fn('commitKolEditor'), /if\(String\(peer\._collectionOwnerId\?\?''\)!==String\(row\._collectionOwnerId\?\?''\)\)return;/);
   assert.match(fn('openCollectionNoteEditor'), /if\(String\(peer\._collectionOwnerId\?\?''\)!==String\(row\._collectionOwnerId\?\?''\)\)return;/);
   for (const name of ['kolSyncLicensorsFromRules', 'kolSyncRulePricing', 'syncKolPlmFromCp', 'kolMigrateInlineImagesToServer'])
     assert.match(fn(name), /kolWorkspaceMode==='multi'/, name + ' must not mutate combined rows in the background');
-  assert.equal((fn('kolChecklistCellHtml').match(/\$\{kolCanEditRow\(row\)\?'':' disabled aria-disabled="true"'\}/g) || []).length, 2);
   assert.match(SRC, /row=kolRows\.find\(r=>r\.id===id\);if\(!row\|\|btn\.disabled\|\|!kolRequireRowEdit\(row\)\)return;/);
   assert.match(SRC, /async function kolFlushBeforeScopeChange\(\)/);
   assert.equal((SRC.match(/if\(!await kolFlushBeforeScopeChange\(\)\)return;/g) || []).length, 2, 'My records / All buttons honour a failed flush');

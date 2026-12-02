@@ -413,7 +413,7 @@ function annotatePriorities(list){
   if(list[0]&&list[0]._priorityStamp===stamp&&stamp===priorityStamp)return;
   const ready=!!(api&&api.ready&&api.ready());
   for(const item of list){
-    // 'cp' = CP (checklist dahil) · 'orders' = Siparişler (aynı kurallar, checklist hariç)
+    // 'cp' = CP · 'orders' = Siparişler (aynı kurallar)
     R().applyPriorityAnnotation(item,R().priorityAnnotation(ready?api.lookup(item.orderCode,item.modelName,item.colourCode):null,resolveTags));
     item._priorityStamp=stamp;
   }
@@ -433,13 +433,12 @@ function ensurePriorityIndex(){
     if(!ok){priorityEnsureFailed=true;if(visible())render();}
   }).catch(()=>{priorityEnsureFailed=true;if(visible())render();});
 }
-/* Kutucuk ipucu: adedin hangi kaynaktan geldiği. Siparişler kaynağı checklist'e
-   bağlı kuralları içermez; bu fark kullanıcıya açıkça söylenir. Etiket gruplaması
+/* Kutucuk ipucu: adedin hangi kaynaktan geldiği (CP / Siparişler). Etiket gruplaması
    (Yolunda hariç, katalog sırası) BLBacklogV3Report.panelModel'dedir. */
 function prioritySourceTitle(tag){
   const cp=tag.cpQty,orders=tag.ordersQty;
   const lines=[L(`CP: ${n(cp)} adet`,`CP: ${n(cp)} pcs`)];
-  if(orders)lines.push(L(`Siparişler (checklist hariç): ${n(orders)} adet`,`Orders (excluding checklist): ${n(orders)} pcs`));
+  if(orders)lines.push(L(`Siparişler: ${n(orders)} adet`,`Orders: ${n(orders)} pcs`));
   return lines.join('\n');
 }
 // Model öncelik taşımıyorsa: dizin hazırsa etiketler hazırlanıyor, değilse dizinin durumu.

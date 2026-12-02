@@ -8,7 +8,7 @@
     'bl.dataManagement.', // Veri Yönetimi panel aç/kapa tercihi kişiseldir (cihazda kalır, eşitlenmez).
     'bl.cpPlmSilentBom.', // CP/Orders sessiz PLM BOM tazelemesi aç/kapa tercihi kişiseldir.
     'lcw_theme','lcw.themeTransition.','lcw_rail','lcw_sidebar_collapsed','lcw.lang.','lcw.font.','lcw_font_step','lcw.startup.',
-    'lcw.corePageFilters.','lcw.table.columnState.','lcw.table.density.','lcw.tableViewFocus.','lcw.tableGroupOverrides.','lcw.freeze.','lcw.cp.assistant.','lcw.cp.checklist.','lcw.cp.rules.','lcw.cp.bomControl.','lcw.cp.dimFilters.','lcw.cp.imageSize.',
+    'lcw.corePageFilters.','lcw.table.columnState.','lcw.table.density.','lcw.tableViewFocus.','lcw.tableGroupOverrides.','lcw.freeze.','lcw.cp.assistant.','lcw.cp.rules.','lcw.cp.bomControl.','lcw.cp.dimFilters.','lcw.cp.imageSize.',
     'lcw.orders.dimFilters.','lcw.overview.dimFilters.','lcw.overview.bgDimFilters.','lcw.backlog.autoState.','lcw.backlog.dateRange.','lcw.backlog.columnWidths.','lcw.backlog.analysis.','lcw.backlog.planactual.','lcw.backlog.overview.',
     'lcw.koleksiyon.rows.','lcw.koleksiyon.manufacturers.','lcw.koleksiyon.pricingExcelColumns.','lcw.koleksiyon.colState.','lcw.koleksiyon.scope.','lcw.koleksiyon.analytics.','lcw.prodstatus.mails.','lcw.mailTemplates.',
     // v2026-10-22 — Koleksiyon fiyat görünümü, Fiyat Masası tercihleri ve kullanıcının
@@ -54,6 +54,9 @@
     'buyerlog.fx.pending.','buyerlog.syncGuide.','blPlmSyncColumnChoice','lcw.koleksiyon.plmPending.','lcw.koleksiyon.plmListOptions.','lcw.transitAnalysis.view.','bl.releaseNotes.'
   ];
   prefixes=prefixes.concat(formerlyDeviceWide);
+  // Kaldırılan modüllerin anahtarları (8.0.36): okunmaz, eşitlenmez, açılışta silinir.
+  var RETIRED_PREFIXES=['lcw.cp.checklist.','lcw.cp.rules.checklist.'];
+  function retired(key){key=String(key);return RETIRED_PREFIXES.some(function(p){return key.indexOf(p)===0})}
   function scoped(key){key=String(key);return prefixes.some(function(p){return key.indexOf(p)===0})}
   function actual(key){key=String(key);return scoped(key)?'bl.user.'+uid+'.'+key:key}
   // v4.73: Approvals page and its client-side preferences were removed.
@@ -66,6 +69,8 @@
     keys.forEach(function(storedKey){
       var suffix=storedKey.indexOf('bl.user.')===0?storedKey.split('.').slice(3).join('.'):storedKey;
       if(removedApprovalSuffixes.indexOf(suffix)>=0){native.removeItem(storedKey);return;}
+      // 8.0.36: CP Checklist kaldırıldı; cevaplar, kurallar ve ayarlar bu tarayıcıdan da silinir.
+      if(RETIRED_PREFIXES.some(function(p){return suffix.indexOf(p)===0;})){native.removeItem(storedKey);return;}
       if(jsonStateSuffixes.indexOf(suffix)<0)return;
       try{
         var parsed=JSON.parse(native.getItem(storedKey)||'null');
@@ -132,7 +137,7 @@
      Collection satırları/notları gibi ortak iş verileri bu listede değildir. */
   var SYNCED=[
     'bl.privateOrderNotes.v1.','lcw.personalOrderNotes.','bl.excelTemplates.','lcw.todo.','lcw.notifications.','lcw.mailTemplates.','lcw.prodstatus.mails.',
-    'lcw.corePageFilters.','lcw.table.columnState.','lcw.tableViewFocus.','lcw.tableGroupOverrides.','lcw.freeze.','lcw.cp.assistant.','lcw.cp.checklist.','lcw.cp.rules.','lcw.cp.bomControl.','lcw.cp.dimFilters.','lcw.orders.dimFilters.',
+    'lcw.corePageFilters.','lcw.table.columnState.','lcw.tableViewFocus.','lcw.tableGroupOverrides.','lcw.freeze.','lcw.cp.assistant.','lcw.cp.rules.','lcw.cp.bomControl.','lcw.cp.dimFilters.','lcw.orders.dimFilters.',
     'lcw.overview.dimFilters.','lcw.overview.bgDimFilters.','lcw.backlog.autoState.','lcw.backlog.columnWidths.','lcw.backlog.analysis.','lcw.backlog.planactual.','lcw.backlog.overview.',
     'lcw.lfl.filters.','lcw.lfl.readyFilters.','lcw.lfl.customCompare.','lcw.lfl.analysisSplit.',
     'lcw.koleksiyon.scope.','lcw.koleksiyon.analytics.','lcw.koleksiyon.colState.','lcw.koleksiyon.pricingExcelColumns.',
@@ -146,7 +151,7 @@
     'bl.presentationStudio.', // v2026-11-25 — kişisel sunumlar (yalnız düzen; Koleksiyon verisi değil) ve şablonlar
     'lcw.copyColumns.' // v2026-11-26 — kopyalama sütun profili ve hassas sütun tercihi (yalnız sütun anahtarları)
   ];
-  function synced(key){key=String(key);return SYNCED.some(function(p){return key.indexOf(p)===0})}
+  function synced(key){key=String(key);return !retired(key)&&SYNCED.some(function(p){return key.indexOf(p)===0})}
   var META_KEY='bl.user.'+uid+'.__syncMeta.v1';
   var ROLE_DEFAULTS_KEY='bl.user.'+uid+'.__roleWorkspaceDefaults.v1';
   var roleDefaults={};

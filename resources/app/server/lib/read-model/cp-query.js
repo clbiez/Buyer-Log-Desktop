@@ -238,7 +238,7 @@ function runCpQuery(dataset,rawQuery,helpers){
     rows:window.map(row=>{
       const out={_rowIndex:indexes.get(row)};
       if(query.fields){for(const key of query.fields)if(Object.prototype.hasOwnProperty.call(row,key))out[key]=row[key];return out;}
-      for(const key of Object.keys(row))if(!key.startsWith('__checklist__'))out[key]=row[key];
+      for(const key of Object.keys(row))out[key]=row[key];
       return out;
     }),
     ids:window.map(row=>String(row._id)),total:ordered.length,offset:query.offset,limit:query.limit,datasetRows:rows.length,

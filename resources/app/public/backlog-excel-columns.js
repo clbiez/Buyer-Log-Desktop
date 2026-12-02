@@ -86,7 +86,7 @@
     }).replace(/\{row\}/g,String(row)));
   }
   function editorIndex(columns){
-    const index={byKey:new Map(),base:new Map(),calculated:new Map(),model:new Map(),checklist:new Map()};
+    const index={byKey:new Map(),base:new Map(),calculated:new Map(),model:new Map()};
     const key=s=>String(s).trim().toLocaleLowerCase('tr-TR');
     columns.forEach(c=>{index.byKey.set(c.ref,{key:c.ref,name:c.label,kind:'base'});index.base.set(key(c.label),c.ref);index.base.set(key(c.ref),c.ref);});
     return index;

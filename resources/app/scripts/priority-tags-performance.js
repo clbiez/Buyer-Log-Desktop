@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bl-priority-performance-')),app=path.resolve(__dirname,'../public');
 const base=process.env.BUYER_LOG_PRIORITY_BASE || '08fefc06e6ac025c013fc2f89d69446b0dc395f5';
 const output=process.env.BUYER_LOG_PRIORITY_PERF_JSON || path.join(dir,'performance.json');
-const files=['chronological-values.js','business-rules.js','canonical-fields.js','order-decision-engine.js','backlog-delivery-engine.js','cp-readiness-engine.js','checklist-components-engine.js','cp-checklist-engine.js','cp-rules-engine.js','orders-priority-engine.js','orders-priority.js'];
+const files=['chronological-values.js','business-rules.js','canonical-fields.js','order-decision-engine.js','backlog-delivery-engine.js','cp-readiness-engine.js','cp-rules-engine.js','orders-priority-engine.js','orders-priority.js'];
 fs.mkdirSync(path.join(dir,'baseline'));
 for(const file of files)fs.writeFileSync(path.join(dir,'baseline',file),execFileSync('git',['show',base+':resources/app/public/'+file],{cwd:path.resolve(app,'../../..')}));
 const server=http.createServer((req,res)=>{const parts=req.url.split('/'),variant=parts[1],file=parts[2];if(!file){res.statusCode=204;res.end();return;}if(file==='blank.html'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Buyer Log isolated calculation acceptance</title>');return;}let location=path.join(variant==='baseline'?path.join(dir,'baseline'):app,path.basename(file||''));if(!fs.existsSync(location))location=path.join(app,path.basename(file||''));if(!fs.existsSync(location)){res.statusCode=404;res.end();return;}res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(fs.readFileSync(location));});

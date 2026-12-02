@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const Rules=require('../public/cp-rules-engine');
-test('batch preparation preserves default rule/checklist decisions and prepares conditions only once',()=>{
+test('batch preparation preserves default rule decisions and prepares conditions only once',()=>{
  const rules=Rules.mergeWithDefaults([]),preparedRules=Rules.prepareEvaluation(rules);
  for(const row of [{},{'License':'DEMO','Ex-Factory':'2026-10-12','Order Code':'00123'},{'License':'DISNEY','Loading Type':'Uçak','Order Code':'00345'}]){
   const analysis={sourceRow:row,orderKey:row['Order Code']||'empty',priority:'normal',signals:[],today:'2026-10-06'};

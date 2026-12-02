@@ -18,7 +18,7 @@
  * en fazla birkaç modül seçer; her modül bir karakter bütçesiyle kesilir.
  */
 
-const KNOWLEDGE_VERSION = '2026-11-09.1';
+const KNOWLEDGE_VERSION = '2026-12-02.1';
 const MODULE_BUDGET_CHARS = 9000;
 const MAX_MODULES = 2;
 
@@ -29,7 +29,7 @@ function lower(value) { return clean(value).toLocaleLowerCase('tr-TR'); }
 const GLOBAL_KNOWLEDGE = Object.freeze({
   tr: [
     'Buyer Log, LC Waikiki lisanslı triko siparişlerini tedarikçiden mağazaya kadar izleyen, yerel çalışan bir masaüstü uygulamasıdır (Node + Express sunucu, tarayıcı arayüzü).',
-    'Modüller: Overview (günün öncelikleri, CP kuralları ve checklist), CP Tracker (üretim/yükleme takibi), Siparişler, Backlog (teslimat riski ve plan-gerçekleşen), Nakliye Kıyaslama, Koleksiyon (ürün geliştirme, görseller, Kompakt fiyat görünümü ve Fiyat Çekmecesi), Fiyat Masası (fiyat talepleri, teklif matrisi, pazarlık turları, fiyat geçmişi ve klasman × üretici analizi), Fiyat & Üretici Analizi, Üreticiler, LFL Analizi, Ön Maliyet, Otomasyonlar, Veri Yönetimi.',
+    'Modüller: Overview (günün öncelikleri ve CP öncelik kuralları), CP Tracker (üretim/yükleme takibi), Siparişler, Backlog (teslimat riski ve plan-gerçekleşen), Nakliye Kıyaslama, Koleksiyon (ürün geliştirme, görseller, Kompakt fiyat görünümü ve Fiyat Çekmecesi), Fiyat Masası (fiyat talepleri, teklif matrisi, pazarlık turları, fiyat geçmişi ve klasman × üretici analizi), Fiyat & Üretici Analizi, Üreticiler, LFL Analizi, Ön Maliyet, Otomasyonlar, Veri Yönetimi.',
     'Veri kaynakları: ASAS (sipariş/model), CoreNectum PLM (stil, görsel, numune talepleri), PASS/OAB (bütçe raporu), IAS/Antrepo, kullanıcı Excel dosyaları. Ortak alanlar kanonik alan kimlikleriyle okunur.',
     'Kavramlar: MB = Model Bütçe = In-Store (Model Budget) tarihi, yani modelin mağaza giriş bütçe tarihi; "MB ayı" bu tarihin ayıdır. Ex-Factory = tedarikçinin yükleme tarihi. OPD = siparişin geçildiği (yerleştirildiği) tarih. MAG = Merch Alt Grup, MMYG = yaş grubu. Yol süresi kuralı = ülke + sevkiyat tipine göre yüklemeden depoya gün. Tahmini varış = yükleme + yol süresi. Hedef tarih = Retail Depo ya da In Store (mağaza giriş) tarihi. Öncelikler: CRITICAL (Kritik, kırmızı) > ACTION_TODAY > ACTION_THIS_WEEK > WATCH.',
     'Çalışma ilkeleri: AI yalnız öneri üretir; Buyer Log önerileri kendi deterministik motoruyla doğrular ve kullanıcı onaylamadan hiçbir şey kaydedilmez. AI veriyi değiştiremez, e-posta gönderemez, sisteme yazamaz.',
@@ -37,7 +37,7 @@ const GLOBAL_KNOWLEDGE = Object.freeze({
   ].join('\n'),
   en: [
     'Buyer Log is a locally running desktop app tracking LC Waikiki licensed knitwear orders from supplier to store (Node + Express server, browser UI).',
-    'Modules: Overview (today\'s priorities, CP rules and checklist), CP Tracker (production/loading follow-up), Orders, Backlog (delivery risk and plan vs actual), Shipping Comparison, Collection (product development, images, Compact price view and Price Drawer), Pricing Desk (pricing requests, quotation matrix, negotiation rounds, price history and classification × supplier analysis), Price & Supplier Analysis, Manufacturers, LFL Analysis, Open Costing, Automations, Data Management.',
+    'Modules: Overview (today\'s priorities and CP priority rules), CP Tracker (production/loading follow-up), Orders, Backlog (delivery risk and plan vs actual), Shipping Comparison, Collection (product development, images, Compact price view and Price Drawer), Pricing Desk (pricing requests, quotation matrix, negotiation rounds, price history and classification × supplier analysis), Price & Supplier Analysis, Manufacturers, LFL Analysis, Open Costing, Automations, Data Management.',
     'Data sources: ASAS (orders/models), CoreNectum PLM (styles, images, sample requests), PASS/OAB (budget report), IAS/bonded warehouse, user Excel files. Shared fields are read through canonical field ids.',
     'Concepts: MB = Model Budget = the In-Store (Model Budget) date, i.e. the model\'s store-entry budget date; "MB month" is the month of this date. Ex-Factory = supplier loading date. OPD = order placement date. MAG = merch sub-group, MMYG = age group. Transit-time rule = days from loading to warehouse by country + shipment type. Estimated arrival = loading + transit time. Target date = Retail warehouse or In Store (store entry) date. Priorities: CRITICAL (red) > ACTION_TODAY > ACTION_THIS_WEEK > WATCH.',
     'Principles: AI only suggests; Buyer Log validates suggestions with its own deterministic engines and nothing is saved without the user\'s approval. AI cannot change data, send e-mail or write to the system.',
@@ -57,7 +57,7 @@ function formulaKnowledge(lang) {
 }
 function rulesKnowledge(lang) {
   const Rules = require('../../../public/cp-rules-engine.js');
-  const guide = Rules.buildAiGuide({ lang, kind: 'priority', fields: { derived: Rules.DERIVED_FIELDS || [], checklist: [], rules: [], columns: [] }, request: '' });
+  const guide = Rules.buildAiGuide({ lang, fields: { derived: Rules.DERIVED_FIELDS || [], rules: [], columns: [] }, request: '' });
   const meanings = (Rules.DERIVED_FIELDS || []).filter(item => item.meaning).map(item => `- [${lang === 'en' ? item.en : item.tr}]: ${pick(lang, item.meaning)}`);
   return [guide.trim(), '', lang === 'en' ? 'FIELD MEANINGS' : 'ALAN ANLAMLARI', ...meanings].join('\n');
 }
@@ -92,12 +92,8 @@ function backlogKnowledge(lang) {
   ].join('\n');
 }
 
-function testReportKnowledge(lang) {
-  return require('../../../public/test-report-engine.js').aiKnowledge(lang);
-}
-
 const STATIC_MODULES = Object.freeze({
-  orders: { tr: 'Siparişler: ASAS sipariş satırları (PO, model, renk, tedarikçi, adet, FOB, tarihler). CP Tracker aynı siparişlerin üretim/yükleme takibidir; kontrol listesi (PPS, S/Off, test, artwork onayları) CP satırlarına bağlıdır.', en: 'Orders: ASAS order lines (PO, model, colour, supplier, quantity, FOB, dates). CP Tracker follows the production/loading of the same orders; the checklist (PPS, S/Off, test, artwork approvals) is attached to CP rows.' },
+  orders: { tr: 'Siparişler: ASAS sipariş satırları (PO, model, renk, tedarikçi, adet, FOB, tarihler). CP Tracker aynı siparişlerin üretim/yükleme takibidir.', en: 'Orders: ASAS order lines (PO, model, colour, supplier, quantity, FOB, dates). CP Tracker follows the production/loading of the same orders.' },
   collection: { tr: 'Koleksiyon: sezon geliştirme çalışma alanı; ürün/model satırları, PLM bağlantıları, görseller, durum kataloğu ve fiyat teklifleri. Fiyat Masası teklifleri Fiyat Defteri olaylarıyla (tarih, kişi, tur) saklar; onay ve fiyat Koleksiyon’a yansır.', en: 'Collection: season development workspace; product/model rows, PLM links, images, status catalogue and quotations. The Pricing Desk keeps offers as Price Ledger events (date, person, round); approvals and prices flow back to Collection.' },
 });
 
@@ -111,7 +107,7 @@ function fxLayoutKnowledge(lang) {
 const MODULES = Object.freeze({
   'fx-kur-layout': {title:{tr:'Döviz tablosu düzeni',en:'FX table layout'},keywords:['kur tahmin','fx layout','exchange rate'],build:fxLayoutKnowledge},
   'calculated-column': { title: { tr: 'Hesaplanan Sütun formül dili', en: 'Calculated Column formula language' }, keywords: ['formül', 'formul', 'formula', 'hesaplanan sütun', 'calculated column', 'kolon', 'sütun', 'column'], build: formulaKnowledge },
-  rules: { title: { tr: 'CP öncelik/checklist kural dili', en: 'CP priority/checklist rule language' }, keywords: ['kural', 'rule', 'öncelik', 'priority', 'kritik', 'critical', 'checklist', 'kontrol listesi'], build: rulesKnowledge },
+  rules: { title: { tr: 'CP öncelik kural dili', en: 'CP priority rule language' }, keywords: ['kural', 'rule', 'öncelik', 'priority', 'kritik', 'critical'], build: rulesKnowledge },
   automations: { title: { tr: 'Automation Code', en: 'Automation Code' }, keywords: ['otomasyon', 'automation', 'tetik', 'trigger', 'e-posta', 'email', 'mail at', 'bildirim'], build: automationKnowledge },
   backlog: { title: { tr: 'Backlog ve teslimat riski', en: 'Backlog and delivery risk' }, keywords: ['backlog', 'gecikme', 'delay', 'teslimat', 'delivery', 'yetiş', 'in store', 'retail'], build: backlogKnowledge },
   lfl: { title: { tr: 'LFL fiyat karşılaştırması', en: 'LFL price comparison' }, keywords: ['lfl', 'like for like', 'like-for-like'], build: lang => require('../../../public/lfl-calculation-engine').aiKnowledge(lang) },
@@ -122,7 +118,6 @@ const MODULES = Object.freeze({
       : 'En çok sipariş alan üretici, adet sorusunda üreticiye göre toplam adet azalan sıralamadır; PO sayısı farklı sipariş kodlarının sayısıdır. En uygun teklif veren üretici teklif gözlemlerinden bulunur; geçmiş sipariş FOB’u teklif değildir. Geçmiş en düşük FOB, aynı para birimi ve karşılaştırılabilir ürün/dönem filtrelerinde üretici bazında adet ağırlıklı FOB ile bulunur. En iyi üretici tek bir evrensel puan değildir; ölçüt belirtilmemişse fiyat, hacim veya teslimat önceliği sorulur. Kaynak, dönem, para birimi, örneklem ve ölçüt açıklanır; eksik kalite/teslimat verisiyle genel üstünlük iddia edilmez.');
   } },
   orders: { title: { tr: 'Siparişler ve CP', en: 'Orders and CP' }, keywords: ['sipariş', 'siparis', 'order', 'po ', 'cp ', 'cp tracker', 'tedarikçi', 'supplier'], build: lang => pick(lang, STATIC_MODULES.orders) },
-  'test-reports': { title: { tr: 'Test raporu aktarımı', en: 'Test report import' }, keywords: ['test raporu', 'test report', 'talep no', 'request no', 'labright', 'ticari onay', 'commercial approval', 'gold seal', 'tekrar test', 'retest'], build: testReportKnowledge },
   collection: { title: { tr: 'Koleksiyon', en: 'Collection' }, keywords: ['koleksiyon', 'collection', 'model geliştirme', 'quotation', 'teklif', 'fiyat masası', 'pricing desk', 'pazarlık', 'tur'], build: lang => pick(lang, STATIC_MODULES.collection) },
 });
 
@@ -150,7 +145,6 @@ function selectModules({ source = '', task = '', screens = [], exclude = [] } = 
   const chosen = [];
   const add = key => { if (MODULES[key] && !skip.has(key) && !chosen.includes(key) && chosen.length < MAX_MODULES) chosen.push(key); };
   if (MODULES[source]) add(source);
-  if (/^test-report-/.test(clean(source))) add('test-reports');
   if (clean(source) === 'plm-id-extract') add('collection');
   for (const screen of screens) add(SCREEN_MODULES[clean(screen)] || '');
   const text = ` ${lower(task)} `;

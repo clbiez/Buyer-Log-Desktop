@@ -9,7 +9,6 @@ function fixture(){
   BLCanAccessArea:()=>true,BL_USER_CONTEXT:{id:'buyer'},BLPerf:{ensureFeature:async()=>{}},
   ensureCpLoaded:async()=>true,ensureOrdersLoaded:async()=>true,lineKeyOfRow:r=>r.key,
   currentActiveTab:()=>'',switchTab:m=>opened.push(['module',m]),showToast:m=>messages.push(m),
-  BLChecklistSupplierSync:{openNotificationForRow:(r,id)=>{opened.push(['checklist',r._id,id]);return true;}},
   BLCpAssistant:{openOverviewRows:r=>opened.push(['detail',r[0]._id])}};
  ctx.window=ctx;vm.createContext(ctx);
  vm.runInContext(source.slice(source.indexOf('const NOTIFICATION_HISTORY_KEY='),source.indexOf('function notificationHistoryDate')),ctx);
@@ -24,9 +23,9 @@ test('target survives history persistence without row IDs, URLs or functions; le
  f.ctx.notificationHistoryAdd('old plain notification');assert.equal(f.ctx.notificationHistoryLoad().items[0].target,undefined);
  for(let i=0;i<260;i++)f.ctx.notificationHistoryAdd('bounded '+i);assert.equal(f.ctx.notificationHistoryLoad().items.length,250);
 });
-test('navigation uses current canonical line after IDs/order/filter change, including the exact part',async()=>{
+test('navigation uses current canonical line after IDs/order/filter change and opens that order',async()=>{
  const f=fixture();f.rows.reverse();f.rows[0]._id=901;
- assert.equal(await f.ctx.openNotificationTarget(target),true);assert.deepEqual(f.opened,[['module','cp'],['checklist',901,'tests~part~B']]);
+ assert.equal(await f.ctx.openNotificationTarget(target),true);assert.deepEqual(f.opened,[['module','cp'],['detail',901]]);
 });
 test('missing orders, revoked area, different user and session changes never open a record',async()=>{
  const f=fixture();assert.equal(await f.ctx.openNotificationTarget({...target,lineKey:'999|GONE|001'}),false);assert.match(f.messages.pop(),/no longer/);
@@ -34,9 +33,9 @@ test('missing orders, revoked area, different user and session changes never ope
  f.ctx.BLCanAccessArea=()=>true;assert.equal(await f.ctx.openNotificationTarget({...target,ownerId:'other'}),false);
  f.ctx.BLPerf.ensureFeature=async()=>{f.ctx.state.currentUser.id='other';};assert.equal(await f.ctx.openNotificationTarget(target),false);assert.equal(f.opened.length,0);
 });
-test('records replaced during lazy loading are re-resolved and read-only rows open details',async()=>{
+test('records replaced during lazy loading are re-resolved and open details',async()=>{
  const f=fixture();f.ctx.BLPerf.ensureFeature=async()=>{f.ctx.state.cp.rows=[{key:target.lineKey,_id:902,_canEdit:false}];};
- assert.equal(await f.ctx.openNotificationTarget(target),true);assert.deepEqual(f.opened,[['module','cp'],['detail',902]]);assert.match(f.messages[0],/read-only/);
+ assert.equal(await f.ctx.openNotificationTarget(target),true);assert.deepEqual(f.opened,[['module','cp'],['detail',902]]);assert.deepEqual(f.messages,[]);
 });
 test('target actions preserve unrelated callbacks and close only after successful navigation',async()=>{
  const f=fixture(),actions=[];const options=f.ctx.notificationOptions({target,actions:[{id:'other',label:'Other'}],onAction:id=>actions.push(id)});

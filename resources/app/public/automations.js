@@ -290,8 +290,7 @@
     {key:'fabric',tr:'Kumaş Detayları',en:'Fabric Details',test:/(fabric|kumaş|yarn|iplik|composition|karışım|fiber|fibre|elyaf|knit|weave|örme|dokuma)/i},
     {key:'logistics',tr:'Lojistik',en:'Logistics',test:/(logistic|lojistik|container|konteyner|warehouse|depo|customs|gümrük|transit|antrepo|shipping|nakliye|freight)/i},
     {key:'notes',tr:'Notlar',en:'Notes',test:/(note|notlar|not sütunu|comment|açıklama|description|remark)/i},
-    {key:'database',tr:'Veritabanı',en:'Database',test:/(database|veritabanı|source|kaynak|record id|created at|updated at|sync|mapping)/i},
-    {key:'checklist',tr:'Checklist',en:'Checklist',test:/(checklist|approved|rejected|pending|not required|test report|care label|price tag|ros|lab dip)/i}
+    {key:'database',tr:'Veritabanı',en:'Database',test:/(database|veritabanı|source|kaynak|record id|created at|updated at|sync|mapping)/i}
   ];
   function reportFieldGroups(fields){
     const groups=REPORT_GROUPS.map(g=>({...g,fields:[]}));

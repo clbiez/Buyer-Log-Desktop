@@ -74,7 +74,7 @@
         if (!result.selected) { location.assign('/select-user.html'); return; }
       }
       // 5 sn'lik denetim profili değişmediyse arayüzü yeniden çizmez: her
-      // turda erişim olayı Genel Bakış/rehber/checklist çizimini tetikliyordu.
+      // turda erişim olayı Genel Bakış/rehber çizimini tetikliyordu.
       const signature = JSON.stringify(result.user || null);
       if (signature === lastSessionSignature) return;
       /* v20261009 — yetki değişimi oturumu kapatmaz; menüler yeni yetkilere göre
