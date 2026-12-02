@@ -67,6 +67,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "table-row-hover-no-resize",
+      "type": "fix",
+      "module": {
+        "tr": "Nakliye Kıyaslama · Tablolar",
+        "en": "Shipping Comparison · Tables"
+      },
+      "title": {
+        "tr": "Fare satırın üzerine gelince tablo artık daralmıyor",
+        "en": "Tables no longer shrink when the pointer is over a row"
+      },
+      "body": {
+        "tr": "Satır vurgusu tablo düzenine fazladan bir sütun gibi giriyordu; Nakliye Kıyaslama tablosu fareyle üzerine gelindiğinde daralıp çıkınca genişliyordu. Vurgu artık tablo genişliğini ve sütun genişliklerini değiştirmeden çiziliyor; satır seçimi tablolarının hepsinde aynı düzeltme geçerli.",
+        "en": "The row highlight was laid out as an extra column, so the Shipping Comparison table shrank while the pointer was over it and widened again when it left. The highlight is now drawn without changing the table or column widths; the same fix applies to every table with row selection."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
