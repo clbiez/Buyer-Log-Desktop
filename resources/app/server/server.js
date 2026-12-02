@@ -8970,6 +8970,7 @@ async function computeSnapshotByteEstimate(id,metrics=null){
   }
   return 1024*1024;
 }
+const sourceInfoCache=require('./lib/source-info-cache');
 async function computeSourceFor(profile){
   const id=sourceUserId(profile),initial=cacheForUser(id);
   if(initial._computeSourcePreparing)await initial._computeSourcePreparing;
@@ -8989,9 +8990,18 @@ async function computeSourceFor(profile){
     if(computeSourceToken(id)!==expected)throw stale();
     publishedComputeSources.set(id,{key:base.key,guardToken:expected,descriptor});let lease;
     try{
-      lease=await serverCompute().run('source-info',descriptor,{});
+      // 8.0.36: aynı anlık görüntü dosyası (kimlik birebir aynı) için doğrulama sonucu yeniden
+      // kullanılır; 569 MiB kaynak her projeksiyon anahtarı değişiminde ana iş parçacığında açılmaz.
+      const infoCache=sourceInfoCache,fileIdentity=await infoCache.identity(id);
+      let info=await infoCache.get(id,fileIdentity);
+      if(!info){
+        lease=await serverCompute().run('source-info',descriptor,{});
+        info=lease.value;
+        // Okuma sırasında dosya değiştiyse sonuç önbelleğe yazılmaz.
+        if(fileIdentity&&await infoCache.identity(id)===fileIdentity)await infoCache.put(id,fileIdentity,info);
+      }
       if(computeSourceToken(id)!==expected||cacheForUser(id)!==base.active)throw stale();
-      const info=lease.value;acceptComputedMetadata(profile,info.runtimeMeta,info.sourceProjectionKeys);
+      acceptComputedMetadata(profile,info.runtimeMeta,info.sourceProjectionKeys);
       const verified=publishedComputeSources.get(id);if(verified?.descriptor.capability!==descriptor.capability)throw stale();
       // Already captured callers reject once on a recovered identity. Later
       // reads use its bound loadedAt and retain all normal generation checks.
