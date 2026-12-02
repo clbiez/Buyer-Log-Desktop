@@ -141,7 +141,8 @@ const UI_CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'ui-componen
 test('seçim CP gibi: satır seçici şerit, başlıkta tümünü seç, Shift aralığı, Ctrl+C, Delete onaylı, Esc temizler, Ctrl+Z geri alır', () => {
   assert.match(DESK, /<input type="checkbox" class="rowChk pdRowChk" data-pd-select="\$\{esc\(model\.modelKey\)\}" tabindex="-1"/);
   assert.match(DESK, /<span class="pdSelectAllWrap"><input type="checkbox" class="rowChk pdSelectAll" data-pd-select-all/, 'başlık kutusu sarmalayıcıda (ortak :has(>input) kuralı başlık dolgusunu sıfırlamaz)');
-  assert.match(DESK, /if\(event\.shiftKey&&Number\.isInteger\(anchor\)&&Number\.isInteger\(index\)&&anchor<models\.length\)/);
+  assert.match(DESK, /anchor=models\.findIndex\(model=>model\.modelKey===state\.selectAnchor\.get\(req\.id\)\);/, 'Shift çapası model anahtarı (sıralama/filtre sonrası yanlış aralık yok)');
+  assert.match(DESK, /state\.selectAnchor\.set\(req\.id,box\.dataset\.pdSelect\);/);
   assert.match(DESK, /if\(count&&mod&&key==='c'&&!textSelected\)\{event\.preventDefault\(\);event\.stopPropagation\(\);void copySelected\(view\);return;\}/);
   assert.match(DESK, /if\(count&&event\.key==='Delete'&&!mod\)\{event\.preventDefault\(\);deleteSelected\(view\);return;\}/);
   assert.doesNotMatch(DESK, /Backspace'\)&&!mod/, 'Backspace yanlışlıkla silmez');

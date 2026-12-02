@@ -529,7 +529,8 @@ function keepUsedManufacturers(current, incoming) {
   const listed = new Set(incoming.manufacturers.map(item => key(item.name)));
   const missing = (current.manufacturers || []).filter(item => { const k = key(item.name); return k && !listed.has(k); });
   if (!missing.length) return incoming.manufacturers;
-  const used = new Set([...new Set(incoming.items.map(item => item.manufacturer))].map(key));
+  // Silinmiş satır bir üreticiyi "kullanmaz": yeniden adlandırılan/çıkarılan üretici, yalnız silinmiş satırlarda kaldı diye hayalet sütun olarak geri gelmez.
+  const used = new Set([...new Set(incoming.items.filter(item => !item.removed).map(item => item.manufacturer))].map(key));
   const kept = missing.filter(item => { const k = key(item.name); if (listed.has(k) || !used.has(k)) return false; listed.add(k); return true; });
   return kept.length ? [...incoming.manufacturers, ...kept] : incoming.manufacturers;
 }
@@ -676,22 +677,37 @@ function setLinesRemoved(profile, id, lineIds, removed, options = {}) {
   const targets = new Set(ids);
   if (ids.some(lineId => !request.items.some(item => item.id === lineId))) throw invalid();
   options.assertAuthority?.();
-  const at = now(), flag = Boolean(removed);
-  const activeApproved = new Set(request.items.filter(item => !targets.has(item.id) && !item.removed && item.approved).map(item => item.modelKey));
+  const at = now(), flag = Boolean(removed), skipped = [];
+  const cellKey = item => `${item.modelKey}\u0000${clean(item.manufacturer, 240).toLocaleUpperCase('tr-TR')}`;
+  // Geri almada: model bu arada aynı üreticiyle yeniden eklendiyse hücre doludur → eski satır silinmiş kalır
+  // (hücrede iki etkin satır olmaz). Model başına tek onay: aynı sahip + kaynakta (bu ya da diğer talepler)
+  // etkin onaylı satır varsa geri gelen satır onaysız döner (patchLine'daki kuralla aynı kapsam).
+  const occupied = new Set(request.items.filter(item => !targets.has(item.id) && !item.removed).map(cellKey));
+  const approvedModels = new Set();
+  if (!flag) for (const other of store.requests) {
+    if (other.archived || other.source !== request.source || other.ownerId !== request.ownerId) continue;
+    for (const item of other.items || []) if (!item.removed && item.approved && !(other.id === request.id && targets.has(item.id))) approvedModels.add(item.modelKey);
+  }
   let changed = false;
   request.items = request.items.map(item => {
     if (!targets.has(item.id)) return item;
+    if (!flag && item.removed && occupied.has(cellKey(item))) { skipped.push(item.id); return item; }
     const patch = { removed: flag };
-    if (!flag && item.approved && activeApproved.has(item.modelKey)) patch.approved = false;
+    if (!flag && item.approved && approvedModels.has(item.modelKey)) patch.approved = false;
     const result = ledger.applyLineChange(item, patch, profile, { round: request.round || 1, source: options.source === 'undo' ? 'undo' : 'manual', at });
     if (!result.changed) return item;
     changed = true;
     return { ...item, ...result.line };
   });
-  if (!changed) return { request, changed: false };
+  // Geri gelen satırın üreticisi listede yoksa (ör. bu arada listeden çıkmışsa) sütunu yeniden açılır.
+  if (!flag && changed) {
+    const listed = new Set((request.manufacturers || []).map(item => clean(item.name, 240).toLocaleUpperCase('tr-TR')));
+    for (const item of request.items) if (targets.has(item.id) && !item.removed) { const name = clean(item.manufacturer, 240), k = name.toLocaleUpperCase('tr-TR'); if (name && !listed.has(k)) { listed.add(k); request.manufacturers = [...(request.manufacturers || []), normalizeManufacturer({ name, email: item.manufacturerEmail || '' })]; } }
+  }
+  if (!changed) return { request, changed: false, skipped };
   request.updatedAt = at;
   if (!options.batchStore) saveStore(store, options);
-  return { request, changed: true };
+  return { request, changed: true, skipped };
 }
 /* Yeni pazarlık turu: sonraki teklif olayları bu tur numarasını taşır. */
 function startRound(profile, id, note = '', options = {}) {
@@ -786,6 +802,10 @@ function mergeRequests(profile, sourceId, targetId) {
   [...target.items, ...source.items].forEach(raw => {
     const item = normalizeItem(raw), key = itemKey(item), current = items.get(key);
     if (!current) { items.set(key, item); return; }
+    // Silinmiş satır (removed) etkin satırla birleşmez: etkin satırın fiyatı/onayı silinmiş satıra gömülmez,
+    // silinmiş satırın onayı/fiyatı etkin satıra taşınmaz. Silinmiş satır geçmişi için ayrı anahtarla kalır.
+    if (item.removed && !current.removed) { items.set(`${key}\u0000removed:${item.id}`, item); return; }
+    if (current.removed && !item.removed) { items.set(`${key}\u0000removed:${current.id}`, current); items.set(key, item); return; }
     const merged = { ...current };
     for (const field of ['orderCode','plmId','modelCode','license','category','colour','fabric','season','picture','inStoreMonth','targetPrice','manufacturerEmail','price']) {
       if (!clean(merged[field], field === 'picture' ? 5000000 : 1000) && clean(item[field], field === 'picture' ? 5000000 : 1000)) merged[field] = item[field];

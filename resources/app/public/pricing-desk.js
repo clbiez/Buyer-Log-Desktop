@@ -896,11 +896,12 @@
       const all=event.target.closest('[data-pd-select-all]');
       if(all){const models=matrixCurrent(view).models,set=selectionSet(req),every=Boolean(set)&&set.size===models.length;setSelection(view,models.map(model=>model.modelKey),!every);return;}
       const box=event.target.closest('[data-pd-select]');if(!box)return;
-      const models=matrixCurrent(view).models,row=box.closest('tr[data-pd-row]'),index=Number(row?.dataset.pdRow),anchor=state.selectAnchor.get(req.id);
-      if(event.shiftKey&&Number.isInteger(anchor)&&Number.isInteger(index)&&anchor<models.length){
+      // Çapa model anahtarıdır: sıralama/filtre değişse de aralık o modelden başlar (eski satır sırasından değil).
+      const models=matrixCurrent(view).models,index=models.findIndex(model=>model.modelKey===box.dataset.pdSelect),anchor=models.findIndex(model=>model.modelKey===state.selectAnchor.get(req.id));
+      if(event.shiftKey&&anchor>=0&&index>=0){
         const [from,to]=anchor<index?[anchor,index]:[index,anchor];setSelection(view,models.slice(from,to+1).map(model=>model.modelKey),box.checked);
       }else setSelection(view,[box.dataset.pdSelect],box.checked);
-      if(Number.isInteger(index))state.selectAnchor.set(req.id,index);
+      state.selectAnchor.set(req.id,box.dataset.pdSelect);
     });
     scroll.addEventListener('keydown',event=>{
       if(event.target.closest('input:not(.pdRowChk),textarea,[contenteditable="true"]'))return;

@@ -580,7 +580,7 @@
     return qQueue(async()=>{
       const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/lines/removed`,{method:'POST',body:JSON.stringify({lineIds,removed,source:removed?'manual':'undo'})});
       if(data.request)qReplaceRequest(data.request);
-      return true;
+      return data;
     });
   }
   function qRemoveModels(req,modelKeys){
@@ -621,7 +621,10 @@
     qPersistLocal();
     const done=(async()=>{
       try{
-        if(lines.length)await qSendLinesRemoved(req,lines.map(({line})=>line.id),false);
+        const data=lines.length?await qSendLinesRemoved(req,lines.map(({line})=>line.id),false):null;
+        // Model bu arada aynı üreticiyle yeniden eklendiyse sunucu eski satırı geri getirmez (hücrede tek satır).
+        const skipped=Array.isArray(data?.skipped)?data.skipped.length:0;
+        if(skipped&&typeof showToast==='function')showToast(qLang(`${skipped} teklif satırı, model aynı üreticiyle yeniden eklendiği için geri getirilmedi.`,`${skipped} quote line(s) were not restored because the model was added again with the same manufacturer.`));
         if(models.length)qSave(req);
         return true;
       }catch(error){

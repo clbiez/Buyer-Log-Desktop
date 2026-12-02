@@ -3720,7 +3720,7 @@ app.post('/api/quotations/:id/lines/removed', userAccess.requireCapability('QUOT
       void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
       userAccess.appendAudit(req.currentUser, body.removed ? 'QUOTATION_MODELS_REMOVED' : 'QUOTATION_MODELS_RESTORED', result.request.id, { lines: Array.isArray(body.lineIds) ? body.lineIds.length : 0 });
     }
-    res.json({ ok: true, request: result.request, changed: result.changed });
+    res.json({ ok: true, request: result.request, changed: result.changed, skipped: result.skipped || [] });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_REMOVE_FAILED' });
   }
