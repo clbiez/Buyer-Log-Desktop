@@ -2,8 +2,10 @@
 
 /* GÜNCEL KAYIT KURALI + ÖNCEKİ TEKLİFİN TAŞINMASI (v2026-12-02).
 
-   Turlar kaldırıldı. Aynı model × üretici hücresi için GÜNCEL fiyat, o hücreyi
-   içeren en son AÇILAN (createdAt|id) Koleksiyon fiyat talebindeki satırdır.
+   Turlar kaldırıldı. Bir modelin GÜNCEL kaydı, o modeli içeren en son AÇILAN
+   (createdAt|id) Koleksiyon fiyat talebidir (model bazında; onay da kayıt içinde
+   tek olduğundan bir model için Koleksiyon'a yalnız tek kayıt fiyat+onay yazar).
+   Koleksiyon'dan elle giriş kovası (origin=manual-collection) karara katılmaz.
    - Yeni kayıt açılırken hücrenin güncel fiyatı yeni kayda taşınır (carriedFrom).
    - Yeni kayıttaki revizyon eski kaydı değiştirmez; eski kayıt fiyat geçmişidir.
    - Eski kayıttaki düzenleme Koleksiyon'u değiştirmez (qWritePriceToCollection).
@@ -37,7 +39,7 @@ function harness(requests) {
     'const qValidPrice=v=>Number.isFinite(Number(String(v).replace(",",".")))&&String(v).trim()!=="";',
     'const qState={requests};const qLoad=()=>qState;',
     'let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};',
-    ...['qCellKey', 'qRequestStamp', 'qCurrentLineIndex', 'qIsCurrentLine', 'qNewerRequestFor', 'qPreviousOffer', 'qNormalizeCarried'].map(name => functionSource(QUOTES, name)),
+    ...['qCurrentKey', 'qRequestStamp', 'qCurrentLineIndex', 'qIsCurrentLine', 'qNewerRequestFor', 'qPreviousOffer', 'qNormalizeCarried'].map(name => functionSource(QUOTES, name)),
     'return {qIsCurrentLine,qNewerRequestFor,qPreviousOffer,qNormalizeCarried,bump:()=>{qStateVersion++;}};',
   ].join('\n');
   // eslint-disable-next-line no-new-func
@@ -46,18 +48,38 @@ function harness(requests) {
 const line = (id, rowId, manufacturer, price, extra = {}) => ({ id, modelKey: `kol:${rowId}`, rowId, manufacturer, price, approved: false, dropped: false, ...extra });
 const request = (id, createdAt, items, extra = {}) => ({ id, ownerId: 'u1', source: 'collection', createdAt, items, ...extra });
 
-test('güncel satır: hücreyi içeren en son açılan kayıt; eski kayıt yalnız geçmiş', () => {
+test('güncel kayıt: modeli içeren en son açılan kayıt; eski kayıt yalnız geçmiş', () => {
   const oldReq = request('r1', '2026-11-01T10:00:00Z', [line('a', 1, 'ACME', '10'), line('b', 2, 'ACME', '7')]);
   const newReq = request('r2', '2026-12-01T10:00:00Z', [line('c', 1, 'acme', '9')]);
   const q = harness([oldReq, newReq]);
   assert.equal(q.qIsCurrentLine(oldReq, oldReq.items[0]), false, 'r1/ACME/1 artık geçmiş');
-  assert.equal(q.qIsCurrentLine(newReq, newReq.items[0]), true, 'üretici adı büyük/küçük harf duyarsız eşleşir');
-  assert.equal(q.qIsCurrentLine(oldReq, oldReq.items[1]), true, 'yeni kayıtta olmayan hücre eski kayıtta güncel kalır');
+  assert.equal(q.qIsCurrentLine(newReq, newReq.items[0]), true, 'yeni kayıt güncel');
+  assert.equal(q.qIsCurrentLine(oldReq, oldReq.items[1]), true, 'yeni kayıtta olmayan model eski kayıtta güncel kalır');
   assert.equal(q.qNewerRequestFor(oldReq, oldReq.items[0]).id, 'r2');
   assert.equal(q.qNewerRequestFor(newReq, newReq.items[0]), null);
   // Fiyat talebi dışı (CP) kayıtlar kurala girmez.
   const cp = { id: 'cp', source: 'cp', items: [line('x', 1, 'ACME', '1')] };
   assert.equal(q.qIsCurrentLine(cp, cp.items[0]), true);
+});
+
+test('model bazında karar: yeni kayıt modeli yalnız BETA ile içerse de eski kaydın ACME onayı Koleksiyon onayını geri almaz', () => {
+  const r1 = request('r1', '2026-11-01T10:00:00Z', [line('a', 5, 'ACME', '10', { approved: true })]);
+  const r2 = request('r2', '2026-12-01T10:00:00Z', [line('b', 5, 'BETA', '9', { approved: true })]);
+  const q = harness([r1, r2]);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), false, 'r1 bu model için geçmiş: tek model iki güncel onay taşıyamaz');
+  assert.equal(q.qIsCurrentLine(r2, r2.items[0]), true);
+  assert.equal(q.qPreviousOffer('u1', 5, 'ACME'), null, 'güncel kayıtta ACME yok: Koleksiyon değerine düşülür');
+  assert.equal(q.qPreviousOffer('u1', 5, 'beta').line.id, 'b', 'üretici adı büyük/küçük harf duyarsız eşleşir');
+});
+
+test('Koleksiyon elle giriş kovası güncel kayıt kararına katılmaz', () => {
+  const r1 = request('r1', '2026-11-01T10:00:00Z', [line('a', 1, 'ACME', '10')]);
+  const manual = request('m', '2026-12-01T10:00:00Z', [line('mm', 1, 'BETA', '12')], { origin: 'manual-collection' });
+  const q = harness([r1, manual]);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), true, 'elle giriş, quotation kaydını geçmişe düşürmez');
+  assert.equal(q.qIsCurrentLine(manual, manual.items[0]), false, 'kova satırı gerçek kayıt varken Koleksiyon yazmaz (Koleksiyon zaten doğrudan yazıldı)');
+  const only = request('m2', '2026-12-01T10:00:00Z', [line('x', 9, 'ACME', '3')], { origin: 'manual-collection' });
+  assert.equal(harness([only]).qIsCurrentLine(only, only.items[0]), true, 'modeli içeren gerçek kayıt yoksa kova satırı serbest');
 });
 
 test('aynı createdAt: id kararlı ikinci anahtardır; sonuç girdi sırasına bağlı değil', () => {
@@ -110,8 +132,18 @@ test('kaynak sözleşmesi: Koleksiyon yazımı, yansıtma, Koleksiyon indeksi ve
   assert.match(functionSource(QUOTES, 'qWritePriceToCollection'), /if\(!qIsCurrentLine\(req,line\)\)return false;/);
   assert.match(functionSource(QUOTES, 'qProjectForeignLineEdits'), /qIsCurrentLine\(req,item\)/);
   assert.match(functionSource(QUOTES, 'collectionQuoteIndex'), /qIsCurrentLine\(req,line\)/);
-  const record = QUOTES.slice(QUOTES.indexOf('const previous=src===\'collection\'?qPreviousOffer('), QUOTES.indexOf('const previous=src===\'collection\'?qPreviousOffer(') + 1200);
+  // Bağımsız inceleme bulguları: onay, Koleksiyon'dan elle giriş, silme uzlaştırması ve yeni üretici satırı.
+  assert.match(functionSource(QUOTES, 'qToggleApproval'), /qCanProjectToCollection\(req\)&&qIsCurrentLine\(req,line\)/);
+  assert.match(functionSource(QUOTES, 'findCollectionLine'), /if\(!qIsCurrentLine\(req,line\)\) return;/);
+  assert.match(functionSource(QUOTES, 'qLatestApprovedCollectionLine'), /!qIsCurrentLine\(request,item\)/);
+  assert.match(functionSource(QUOTES, 'qLatestCollectionLine'), /const stamp=qRequestStamp\(request\);/);
+  assert.match(functionSource(QUOTES, 'qAddManufacturerLines'), /delete line\.carriedFrom;/);
+  const at = QUOTES.indexOf('qPreviousOffer(req.ownerId,base.rowId,m.name)'); assert.ok(at > 0);
+  const record = QUOTES.slice(at - 120, at + 1200);
+  assert.match(record, /src==='collection'&&qCanProjectToCollection\(req\)\?qPreviousOffer/);
   assert.match(record, /carriedFrom/);
+  // Açılış sırası = güncellik sırası: aynı milisaniyede açılan kayıtlar rastgele id'ye kalmaz.
+  assert.match(functionSource(QUOTES, 'recordRequest'), /const created=qNextCreatedAt\(\)/);
   assert.match(QUOTES, /isCurrentLine:\(req,line\)=>qIsCurrentLine\(req,line\)/);
   assert.match(QUOTES, /newerRequestFor:\(req,line\)=>qNewerRequestFor\(req,line\)/);
 });

@@ -262,8 +262,11 @@
     const person=teamPerson(teamPaletteNow(),entry.by,entry.byName),d=new Date(entry.at),when=Number.isNaN(d.getTime())?'':enteredAtFormat().format(d);
     td.title=L(`Fiyatı giren: ${person.name}${when?` · ${when}`:''}`,`Price entered by: ${person.name}${when?` · ${when}`:''}`);
   }
+  // GEÇMİŞ işaretinin başlığı: biçimleyici dil başına bir kez kurulur (hücre başına toLocaleDateString pahalı).
+  let recordDateFormat={lang:'',fmt:null};
   function newerRecordName(req){
-    const d=new Date(req.createdAt),when=Number.isNaN(d.getTime())?'':d.toLocaleDateString(L('tr-TR','en-GB'));
+    const lang=L('tr-TR','en-GB');if(recordDateFormat.lang!==lang)recordDateFormat={lang,fmt:new Intl.DateTimeFormat(lang)};
+    const d=new Date(req.createdAt),when=Number.isNaN(d.getTime())?'':recordDateFormat.fmt.format(d);
     return [Q()?.requestTitle?.(req)||clean(req.id),when].filter(Boolean).join(' · ');
   }
   function cellHtml(req,model,name,stats,ctx){

@@ -12,7 +12,7 @@ const NORMALIZE = `const qCurrentUser=()=>({id:'u1'}),qNow=()=>'2026-12-02T00:00
     ${slice('  const Q_MODEL_FIELDS', '\n')}
     ${slice('  function qModelSeed(', '\n  function qNormalizeModels(')}
     ${slice('  function qNormalizeModels(', '\n  function qPruneModels(')}
-    ${slice('  function qNormalizeCarried(', '\n  function qCellKey(')}
+    ${slice('  function qNormalizeCarried(', '\n  /* Güncel kayıt kuralı')}
     ${slice('  function qNormalizeRequest(', '\n  /* Satır → talep sahibi.')}`;
 function fakeServer(initial) {
   const server = { down: false, requests: new Map(initial.map(req => [req.id, clone(req)])), calls: [] };

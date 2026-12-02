@@ -42,7 +42,7 @@ function projector(me) {
     'const qLoad=()=>({requests:ctx.requests});',
     // v2026-12-02 güncel kayıt kuralı: yalnız hücrenin en son AÇILAN kaydındaki satır yansır (gerçek fonksiyonlar).
     'const qState={get requests(){return ctx.requests;}};let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};',
-    functionSource(QUOTES, 'qCellKey'), functionSource(QUOTES, 'qRequestStamp'), functionSource(QUOTES, 'qCurrentLineIndex'), functionSource(QUOTES, 'qIsCurrentLine'),
+    functionSource(QUOTES, 'qCurrentKey'), functionSource(QUOTES, 'qRequestStamp'), functionSource(QUOTES, 'qCurrentLineIndex'), functionSource(QUOTES, 'qIsCurrentLine'),
     'const qCurrentUserId=()=>me;',
     'const qCanProjectToCollection=req=>req.ownerId===me;',
     'const qWritePriceToCollection=(req,item)=>{ctx.writes.push({requestId:req.id,lineId:item.id,rowId:item.rowId,manufacturer:item.manufacturer,price:item.price,approved:item.approved,at:item.updatedAt});return true;};',

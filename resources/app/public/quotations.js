@@ -208,34 +208,46 @@
     const requestId=qNorm(value.requestId).slice(0,160),lineId=qNorm(value.lineId).slice(0,160),price=qNorm(value.price).slice(0,120),at=qNorm(value.at).slice(0,80),source=value.source==='collection'?'collection':'quotation';
     return price?{requestId,lineId,price,at,source}:null;
   }
-  function qCellKey(req,line){return `${qNorm(req?.ownerId)}|${line?.rowId??qNorm(line?.modelKey)}|${qNorm(line?.manufacturer).toLocaleUpperCase('tr-TR')}`;}
+  /* Güncel kayıt kuralı (v2026-12-02): bir modelin GÜNCEL kaydı, o modeli içeren en son AÇILAN
+     (createdAt|id) Koleksiyon fiyat talebidir; eski kayıtlardaki satırları fiyat geçmişidir.
+     Model bazında karar verilir: onay da kayıt içinde tektir, böylece bir model için Koleksiyon'a
+     yalnız tek kayıt fiyat ve onay yazar. Koleksiyon'dan elle girilen fiyatların ortak kovası
+     (origin=manual-collection) karara katılmaz: Koleksiyon değeri o yolda zaten doğrudan yazılır. */
+  function qCurrentKey(req,line){return `${qNorm(req?.ownerId)}|${line?.rowId??qNorm(line?.modelKey)}`;}
   function qRequestStamp(req){return `${qNorm(req?.createdAt)}|${qNorm(req?.id)}`;}
   function qCurrentLineIndex(){
     if(qCurrentIndexCache.version===qStateVersion&&qCurrentIndexCache.map)return qCurrentIndexCache.map;
     const map=new Map();
     (qState?.requests||[]).forEach(req=>{
-      if(req?.source!=='collection')return;
+      if(req?.source!=='collection'||req.origin==='manual-collection')return;
       const stamp=qRequestStamp(req);
-      (req.items||[]).forEach(line=>{const key=qCellKey(req,line),prev=map.get(key);if(!prev||stamp>prev.stamp)map.set(key,{stamp,requestId:req.id,lineId:line.id});});
+      (req.items||[]).forEach(line=>{const key=qCurrentKey(req,line),prev=map.get(key);if(!prev||stamp>prev.stamp)map.set(key,{stamp,request:req});});
     });
     qCurrentIndexCache={version:qStateVersion,map};
     return map;
   }
   function qIsCurrentLine(req,line){
     if(!req||!line||req.source!=='collection')return true;
-    const hit=qCurrentLineIndex().get(qCellKey(req,line));
-    return !hit||hit.lineId===line.id;
+    const hit=qCurrentLineIndex().get(qCurrentKey(req,line));
+    return !hit||hit.request.id===req.id;
   }
   // Eski kayıttaki satır için güncel (daha yeni) kaydı döndürür; satır güncelse null.
   function qNewerRequestFor(req,line){
     if(qIsCurrentLine(req,line))return null;
-    const hit=qCurrentLineIndex().get(qCellKey(req,line));
-    return hit?qLoad().requests.find(item=>item.id===hit.requestId)||null:null;
+    return qCurrentLineIndex().get(qCurrentKey(req,line))?.request||null;
   }
-  // Yeni kayda taşınacak önceki teklif: hücrenin güncel satırı (geçerli fiyatlıysa).
+  // Yeni kayda taşınacak önceki teklif: modelin güncel kaydındaki bu üreticinin geçerli fiyatı.
+  // Yeni kaydın açılış zamanı mevcut kayıtlardan kesin büyüktür: aynı milisaniyede açılan iki kayıtta
+  // güncel kayıt rastgele id son ekine kalmaz (açılış sırası = güncellik sırası).
+  function qNextCreatedAt(){
+    let latest=0;(qState?.requests||[]).forEach(req=>{const t=Date.parse(req?.createdAt||'');if(Number.isFinite(t)&&t>latest)latest=t;});
+    const now=Date.parse(qNow());
+    return Number.isFinite(now)&&now>latest?qNow():new Date(latest+1).toISOString();
+  }
   function qPreviousOffer(ownerId,rowId,manufacturer){
-    const hit=qCurrentLineIndex().get(qCellKey({ownerId},{rowId,manufacturer}));if(!hit)return null;
-    const req=qLoad().requests.find(item=>item.id===hit.requestId),line=req?.items.find(item=>item.id===hit.lineId);
+    const req=qCurrentLineIndex().get(qCurrentKey({ownerId},{rowId}))?.request;if(!req)return null;
+    const name=qNorm(manufacturer).toLocaleLowerCase('tr-TR');
+    const line=(req.items||[]).find(item=>String(item.rowId)===String(rowId)&&qNorm(item.manufacturer).toLocaleLowerCase('tr-TR')===name);
     if(!line||line.dropped||!qValidPrice(line.price))return null;
     return {req,line};
   }
@@ -1364,7 +1376,7 @@
       (request.items||[]).forEach(item=>{
         if(item.dropped||qNorm(item.manufacturer)!==qNorm(manufacturer)||!qSameCollectionRow(row,item))return;
         if(approvedOnly&&(!item.approved||!qValidPrice(item.price)))return;
-        const stamp=String(request.updatedAt||request.createdAt||'');
+        const stamp=qRequestStamp(request);
         if(!hit||stamp>=hit.stamp)hit={request,item,stamp};
       });
     });
@@ -1375,8 +1387,8 @@
     qLoad().requests.forEach(request=>{
       if(request.source!=='collection'||request.ownerId!==qCurrentUserId())return;
       (request.items||[]).forEach(item=>{
-        if(item.dropped||!item.approved||!qValidPrice(item.price)||!qSameCollectionRow(row,item))return;
-        const stamp=String(request.updatedAt||request.createdAt||'');
+        if(item.dropped||!item.approved||!qValidPrice(item.price)||!qSameCollectionRow(row,item)||!qIsCurrentLine(request,item))return;
+        const stamp=qRequestStamp(request);
         if(!hit||stamp>=hit.stamp)hit={request,item,stamp};
       });
     });
@@ -1494,7 +1506,7 @@
     // üreticiler sonra Fiyat Masası'ndan elle eklenir.
     if(!safeRows.length)return null;
     if(src==='cp'&&safeRows.some(row=>row._canEdit===false)){qViewOnlyNotice();return null;}
-    const created=qNow(),user=qCurrentUser();
+    const created=qNextCreatedAt(),user=qCurrentUser();
     const req={id:qId('quotation'),source:src,createdAt:created,updatedAt:created,status:'active',closedAt:'',ownerId:qCurrentUserId(),ownerName:qNorm(user?.displayName||user?.username),editorIds:[],note:'',capacityConfirmed:false,manufacturers:safeMfrs,items:[],models:[],sortOrder:Date.now()};
     safeRows.forEach((row,ri)=>{
       const modelSeed=src==='collection'?`kol:${row.id}`:`cp:${qNorm(row._sourceOrderCode)||qNorm(row.plmId)||qNorm(row.modelKod)||ri}`;
@@ -1508,7 +1520,7 @@
       safeMfrs.forEach((m,mi)=>{
         // Önceki teklif yeni kayda taşınır (eski kayıt değişmez): önce hücrenin güncel fiyat talebi satırı,
         // yoksa Koleksiyon'daki fiyat. Taşınan fiyat "önceki" olarak işaretlenir; revize edilince işaret kalkar.
-        const previous=src==='collection'?qPreviousOffer(req.ownerId,base.rowId,m.name):null;
+        const previous=src==='collection'&&qCanProjectToCollection(req)?qPreviousOffer(req.ownerId,base.rowId,m.name):null;
         const collectionPrice=row.pricing&&row.pricing[m.name];
         const oldPrice=previous?previous.line.price:collectionPrice;
         const carriedFrom=previous?{requestId:previous.req.id,lineId:previous.line.id,price:qMoneyDisplay(previous.line.price),at:previous.req.createdAt||'',source:'quotation'}:(qValidPrice(collectionPrice)?{requestId:'',lineId:'',price:qMoneyDisplay(collectionPrice),at:'',source:'collection'}:null);
@@ -2362,6 +2374,7 @@
       if(wanted&&!wanted.has(modelKey))return;
       if(req.items.some(item=>item.modelKey===modelKey&&qMfrKey(item.manufacturer)===qMfrKey(m.name)))return;
       const line={...seed,id:qId('quote-add'),manufacturer:m.name,manufacturerEmail:m.email,price:'',approved:false,dropped:false,priceLabel:'',priceNote:'',options:[],rev:0,updatedAt:'',updatedBy:'',history:[]};
+      delete line.carriedFrom;
       req.items.push(line);added.push(line);
     });
     if(!added.length&&listed)return {manufacturer:m,added};
@@ -2441,7 +2454,8 @@
     if(!qCanEditLine(req,line)){qViewOnlyNotice(req);return;}
     if(!qValidPrice(line.price)){if(typeof showToast==='function')showToast(qLang('Onaylamak için önce geçerli bir teklif fiyatı gir.','Enter a valid quotation price before approval.'));return;}
     const affected=new Set(window.BLPricingWorkspaceEngine.approveQuotationLine(qLoad().requests,req,line,!line.approved,qCanEditRequest));affected.forEach(request=>request.updatedAt=qNow());
-    if(req.source==='collection'&&qCanProjectToCollection(req)){
+    // Eski (geçmiş) kayıttaki onay o kaydın içinde kalır; Koleksiyon onayı yalnız güncel kayıttan gelir.
+    if(req.source==='collection'&&qCanProjectToCollection(req)&&qIsCurrentLine(req,line)){
       const row=qFindCollectionRow(line);
       if(row){
         window.BLPricingWorkspaceEngine.applyApprovedPrice(row,line,qMoneyDisplay,qNorm);
@@ -2711,7 +2725,8 @@
         if(Number(line.rowId)!==id) return;
         if(qNorm(line.manufacturer)!==name) return;
         if(!qCanEditLine(req,line)) return;
-        // Koleksiyon'dan elle giriş güncel kayda (en son AÇILAN) yazılır; son düzenlenen eski kayda değil.
+        // Koleksiyon'dan elle giriş yalnız modelin güncel kaydına yazılır; geçmiş kayıt değişmez.
+        if(!qIsCurrentLine(req,line)) return;
         const stamp=qRequestStamp(req);
         if(!hit||stamp>hit.stamp) hit={stamp,requestId:req.id,lineId:line.id,price:line.price,approved:line.approved===true};
       });
