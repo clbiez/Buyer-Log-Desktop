@@ -2614,6 +2614,8 @@ td.qhEditable.qhEditing .qhCellDrop{display:none;}
 .kolBinTable td b{display:block;}
 .kolBinTable td small{display:block;}
 .kolBinDays{text-align:right;}
+.kolBinThumbCell{width:52px;}
+.kolBinThumb{display:block;width:40px;height:40px;object-fit:contain;}
 .kolBinFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:11px 18px;flex:none;}
 .kolBinFoot>span{margin-right:auto;}
 .endeksmatikSourceBar[data-em-update]{cursor:pointer;}
