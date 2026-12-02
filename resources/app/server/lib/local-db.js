@@ -831,13 +831,27 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     const previous = await readWalEntries(`${walFile()}.bak`);
     const current = await readWalEntries(walFile());
     const entries = previous.entries.concat(current.entries);
-    if (!entries.length) return state;
+    if (!entries.length) return retainOnLoad(state);
     const replayed = replayWal(state, entries);
     /* Birincil dosya bozulmuş ve yedekten dönülmüşse, o görüntü WAL'daki
        işlemleri içermiyor. Onarımı yarım bırakmamak için tam durumu hemen
        kalıcı yaz: bundan sonra birincil dosya tek başına eksiksizdir. */
     if (state.__restoredFromBackup) await writeSnapshot(replayed);
-    return replayed;
+    return retainOnLoad(replayed);
+  }
+  /* 8.0.34 saha: 2 GB DB'de yerleşmiş (yüklenmiş+onaylanmış) payload'lar okunduktan sonra 3,5 GB heap
+     tutuyor ve sunucu, açılış bakımı (güncelleme denemesi onayından sonra) bitmeden bellek taşmasıyla
+     çöküyordu. Yerleşmiş önek okuma anında BELLEKTE düşer; diske yazılmaz (deneme sırasında yazma yok).
+     Küçülmüş hal ilk anlık görüntü yazımında (bakım ya da WAL döndürme) kalıcı olur. Kurallar
+     otomatik saklamayla aynıdır: açık olay ve ilk açık olayın üstü korunur. */
+  function retainOnLoad(state) {
+    if (journalRetention === false || !state) return state;
+    const result = pruneSettledJournal(state, journalRetention || {});
+    if (result.pruned) {
+      Object.defineProperty(state, '__retentionPending', { value: result.pruned, enumerable: false, configurable: true, writable: true });
+      if (typeof trace === 'function') { try { trace('LOCAL_DB_JOURNAL_RETAINED_ON_LOAD', result); } catch (_) {} }
+    }
+    return state;
   }
 
   /* Anlık görüntüyü yazar, sonra WAL'ı bir kuşak geriye döndürür. Sıra
@@ -859,6 +873,8 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     try { await replaceFileWithRetry(`${target}.wal`, `${target}.wal.bak`); }
     catch (error) { if (error && error.code !== 'ENOENT') throw error; }
     walMetadata = null;
+    // Okuma anında bellekte budanan hal artık diskte.
+    if (state.__retentionPending) delete state.__retentionPending;
   }
 
   async function inspectWalForWrite(preserveTorn = false) {
@@ -1036,15 +1052,16 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
   async function pruneJournal() {
     if (journalRetention === false) return { pruned: 0, skipped: true };
     const quick = await loadState();
-    if (!settledJournalPlan(quick, journalRetention || {})) return { pruned: 0, skipped: true };
+    if (!settledJournalPlan(quick, journalRetention || {}) && !quick.__retentionPending) return { pruned: 0, skipped: true };
     return withDbLease(async () => {
       recoverPendingWrites();
       const state = await loadState();
-      if (!settledJournalPlan(state, journalRetention || {})) return { pruned: 0, skipped: true };
+      const pendingOnLoad = Number(state.__retentionPending) || 0;
+      if (!settledJournalPlan(state, journalRetention || {}) && !pendingOnLoad) return { pruned: 0, skipped: true };
       const before = state.journal.length;
       await writeSnapshot(state);
       cachedState = state; cachedTags = await currentTags();
-      return { pruned: before - state.journal.length, skipped: false, journal: state.journal.length };
+      return { pruned: before - state.journal.length + pendingOnLoad, skipped: false, journal: state.journal.length };
     });
   }
   async function ensure() {
