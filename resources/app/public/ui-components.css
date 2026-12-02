@@ -8645,6 +8645,26 @@ html[data-ui-system="manifest"] .kolColourDot::before {content:"";position:absol
 }
 html[data-ui-system="manifest"] .kolColourDot.isUnknown::before {background:var(--ui-surface)
 }
+/* Model Bloğu — renk opsiyonu hiyerarşisi (Koleksiyon). Ana renk satırı grup
+   başlığı bandı + üst ayraç taşır; grup gutter'da sol şeritle çevrelenir. Alt
+   opsiyonda modele bağlı (yalnız ana renkten düzenlenen) hücre soluk, renk
+   özelindeki düzenlenebilir hücre tam mürekkep; renk özeline çevrilmiş alan köşe
+   işaretiyle ayrışır. Bant yarı saydam inset gölge katmanıdır: hover, aralık
+   seçimi ve hücrenin kendi zemini (fiyat gradyanı, onay, readonly) altında kalır.
+   Grup sonu ayracı sonraki grubun üst çizgisidir; ebeveyn (has) seçicisi yok. */
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent>td,html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr[data-model-group-role="single"]>td{border-top:2px solid var(--ui-group-divider)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent>td{box-shadow:inset 0 0 0 100vmax color-mix(in srgb,var(--ui-accent) 7%,transparent)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent td[data-key="modelKod"] .editCell{font-weight:700!important;color:var(--ui-text)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td.kolSpreadsheetRowGutter{box-shadow:inset 3px 0 0 var(--ui-accent)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent>td.kolSpreadsheetRowGutter{box-shadow:inset 3px 0 0 var(--ui-accent),inset 0 0 0 100vmax color-mix(in srgb,var(--ui-accent) 7%,transparent)!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"],html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"] *{color:var(--ui-text-muted)!important;font-weight:400!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"][data-key="__priceStrip__"]>*{opacity:.5}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"] .editCell{padding-left:18px!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"]::before{content:"";position:absolute;left:8px;top:50%;width:6px;height:6px;border-left:1px solid var(--ui-text-muted);border-bottom:1px solid var(--ui-text-muted);transform:translateY(-70%);pointer-events:none}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td:not([data-kol-inherited="1"]):not(.kolSpreadsheetRowGutter):not(.kolPictureCell) .editCell{color:var(--ui-text)!important;font-weight:600!important}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td[data-kol-override="1"]:not(.kolArtworkManual)::after{content:""!important;position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent var(--ui-accent) transparent transparent;pointer-events:none}
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td[data-kol-override="1"] *{color:var(--ui-text)!important;font-weight:600!important}
+/* /Model Bloğu */
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody td[data-kol-group-summary="1"]:not(.kolSpreadsheetEditing):not(:focus-within) {
   color:transparent!important
 }
