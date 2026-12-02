@@ -3709,6 +3709,22 @@ app.patch('/api/quotations/:id/lines/:lineId', userAccess.requireCapability('QUO
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_LINE_FAILED' });
   }
 });
+// Modeli fiyat talebinden silme / geri alma: satırlar defter olayıyla `removed` olur (quotations-store setLinesRemoved).
+app.post('/api/quotations/:id/lines/removed', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '1mb' }), async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (typeof body.removed !== 'boolean') return res.status(400).json({ error: 'removed alanı gerekli. / The removed field is required.', code: 'QUOTATION_REMOVE_INVALID' });
+    const result = await withQuotationWriteRetry(() => quotationStore.setLinesRemoved(req.currentUser, req.params.id, body.lineIds, body.removed, { source: body.source }));
+    if (!result) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
+    if (result.changed) {
+      void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+      userAccess.appendAudit(req.currentUser, body.removed ? 'QUOTATION_MODELS_REMOVED' : 'QUOTATION_MODELS_RESTORED', result.request.id, { lines: Array.isArray(body.lineIds) ? body.lineIds.length : 0 });
+    }
+    res.json({ ok: true, request: result.request, changed: result.changed });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_REMOVE_FAILED' });
+  }
+});
 app.post('/api/quotations/:id/rounds', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '16kb' }), async (req, res) => {
   try {
     const request = await withQuotationWriteRetry(() => quotationStore.startRound(req.currentUser, req.params.id, req.body && req.body.note));

@@ -9068,6 +9068,8 @@ html[data-ui-system="manifest"] .pdMatrix {font-size:var(--ui-font-sm) !importan
 html[data-ui-system="manifest"] .pdMatrix thead th {z-index:var(--ui-z-sticky);background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;border-bottom:0 !important;font:600 var(--ui-font-xs)/1.2 var(--ui-font-body) !important
 }
 html[data-ui-system="manifest"] .pdMatrix .pdModelHead,html[data-ui-system="manifest"] .pdMatrix .pdModelCell {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
+/* Fiyat Masası model seçimi (v2026-12-02): seçili satır CP ile aynı --ui-selected tonunda; en iyi/onaylı hücre renkleri korunur. */
+html[data-ui-system="manifest"] body .pdMatrix tbody tr.pdRowSelected>th.pdModelCell,html[data-ui-system="manifest"] body .pdMatrix tbody tr.pdRowSelected>td:not(.isBest):not(.isApproved) {background-color:var(--ui-selected) !important}
 }
 html[data-ui-system="manifest"] .pdMatrix thead .pdModelHead {z-index:var(--ui-z-sticky-column);background:var(--ui-header-bg) !important
 }

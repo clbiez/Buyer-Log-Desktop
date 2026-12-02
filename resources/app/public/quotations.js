@@ -83,7 +83,9 @@
       note:qNorm(req?.note).slice(0,10000),
       capacityConfirmed:!!req?.capacityConfirmed,
       manufacturers:Array.isArray(req?.manufacturers)?req.manufacturers.map(m=>({name:qNorm(m?.name),email:qNorm(m?.email)})).filter(m=>m.name):[],
-      items:Array.isArray(req?.items)?req.items.filter(Boolean).map(item=>({
+      // Fiyat talebinden silinmiş model satırları (removed, v2026-12-02) istemcide hiç görünmez: Masa, Koleksiyon
+      // yansıması ve dışa aktarımlar onları okumaz. Sunucu ve Shared Hub işaretli satırı taşımaya devam eder.
+      items:Array.isArray(req?.items)?req.items.filter(item=>item&&!item.removed).map(item=>({
         id:qNorm(item.id)||qId('quote-line'),modelKey:qNorm(item.modelKey),rowId:(item.rowId!==null&&item.rowId!==''&&Number.isFinite(Number(item.rowId)))?Number(item.rowId):null,
         orderCode:qNorm(item.orderCode),plmId:qNorm(item.plmId),modelCode:qNorm(item.modelCode),license:qNorm(item.license),
         category:qNorm(item.category),colour:qNorm(item.colour),fabric:qNorm(item.fabric),season:qNorm(item.season),
@@ -562,6 +564,75 @@
     retry.timer=setTimeout(()=>qRetryStructuralNow(requestId),delay);
   }
 
+  /* MODEL SİLME / GERİ ALMA (v2026-12-02). Modelin satırları sunucuda defter olayıyla `removed` olur
+     (POST /lines/removed); istemci onları göstermez. Ekrandan hemen kalkar; sunucu reddeder ya da
+     ulaşılamazsa modeller geri gelir ve kullanıcı bilgilendirilir (sessiz yarım hâl yok). Talebin
+     gönderilmemiş yapı kaydı varken silme yapılmaz: yoldaki tam kayıt silinen satırı geri getirebilirdi.
+     Üreticisi olmayan bekleyen modeller (req.models) fiyat taşımaz; tam kayıtla listeden çıkar. */
+  function qRemovalBlocked(req,lines){
+    if(qStructuralSaves.has(req.id)||lines.some(line=>!qServerKnowsLine(req.id,line.id))){
+      if(typeof showToast==='function')showToast(qLang('Son değişiklikler hâlâ kaydediliyor; birkaç saniye sonra yeniden deneyin.','Recent changes are still being saved; try again in a few seconds.'));
+      return true;
+    }
+    return false;
+  }
+  function qSendLinesRemoved(req,lineIds,removed){
+    return qQueue(async()=>{
+      const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/lines/removed`,{method:'POST',body:JSON.stringify({lineIds,removed,source:removed?'manual':'undo'})});
+      if(data.request)qReplaceRequest(data.request);
+      return true;
+    });
+  }
+  function qRemoveModels(req,modelKeys){
+    if(!req||!qCanEditRequest(req)){qViewOnlyNotice(req);return null;}
+    const keys=new Set((Array.isArray(modelKeys)?modelKeys:[]).map(qNorm).filter(Boolean));if(!keys.size)return null;
+    const lines=(req.items||[]).filter(item=>keys.has(item.modelKey)),models=(req.models||[]).filter(model=>keys.has(model.modelKey));
+    if(!lines.length&&!models.length)return null;
+    if(qRemovalBlocked(req,lines))return null;
+    const record={requestId:req.id,modelKeys:[...keys],lines:lines.map(line=>({line,index:req.items.indexOf(line)})),models:models.map(model=>({model,index:req.models.indexOf(model)}))};
+    req.items=req.items.filter(item=>!keys.has(item.modelKey));
+    if(models.length)req.models=req.models.filter(model=>!keys.has(model.modelKey));
+    qPersistLocal();
+    const rollback=error=>{
+      record.lines.slice().sort((a,b)=>a.index-b.index).forEach(({line,index})=>{if(!req.items.some(item=>item.id===line.id))req.items.splice(Math.min(index,req.items.length),0,line);});
+      record.models.slice().sort((a,b)=>a.index-b.index).forEach(({model,index})=>{if(!(req.models||[]).some(item=>item.modelKey===model.modelKey)){req.models=req.models||[];req.models.splice(Math.min(index,req.models.length),0,model);}});
+      qPersistLocal();
+      if(typeof showToast==='function')showToast(qLang('Modeller silinemedi; tabloya geri yüklendi. ','The models could not be removed; they were restored to the table. ')+(error?.message||''));
+      if(typeof qRenderDetail==='function')qRenderDetail();
+      return false;
+    };
+    const done=(async()=>{
+      try{
+        if(lines.length)await qSendLinesRemoved(req,lines.map(line=>line.id),true);
+        if(models.length)qSave(req);
+        return true;
+      }catch(error){return rollback(error);}
+    })();
+    return {record,done};
+  }
+  function qRestoreModels(record){
+    const req=qLoad().requests.find(item=>item.id===record?.requestId);if(!req)return null;
+    if(!qCanEditRequest(req)){qViewOnlyNotice(req);return null;}
+    if(qStructuralSaves.has(req.id)){qRemovalBlocked(req,[]);return null;}
+    const lines=(record.lines||[]).filter(({line})=>!req.items.some(item=>item.id===line.id));
+    lines.slice().sort((a,b)=>a.index-b.index).forEach(({line,index})=>req.items.splice(Math.min(index,req.items.length),0,line));
+    const models=(record.models||[]).filter(({model})=>!(req.models||[]).some(item=>item.modelKey===model.modelKey)&&!req.items.some(item=>item.modelKey===model.modelKey));
+    models.forEach(({model,index})=>{req.models=req.models||[];req.models.splice(Math.min(index,req.models.length),0,model);});
+    qPersistLocal();
+    const done=(async()=>{
+      try{
+        if(lines.length)await qSendLinesRemoved(req,lines.map(({line})=>line.id),false);
+        if(models.length)qSave(req);
+        return true;
+      }catch(error){
+        const ids=new Set(lines.map(({line})=>line.id));req.items=req.items.filter(item=>!ids.has(item.id));
+        qPersistLocal();if(typeof showToast==='function')showToast(qLang('Geri alma kaydedilemedi. ','Undo could not be saved. ')+(error?.message||''));
+        if(typeof qRenderDetail==='function')qRenderDetail();
+        return false;
+      }
+    })();
+    return {done};
+  }
   // Quotation içeriği ile durum değişikliği iki farklı API çağrısıdır. Kullanıcı
   // fiyat hücresinden doğrudan "Kapandı" seçimine geçtiğinde durum PATCH'i, fiyat
   // PUT'undan önce sunucuya ulaşırsa kapalı kayıt eski içerikle dönebilir ve sıradaki
@@ -3752,7 +3823,7 @@
     refreshFabricSummary(){const host=document.getElementById('quotationDetail');if(!host||host.querySelector('[data-pd-columns-panel]:not([hidden])')||host.contains(document.activeElement)||!window.getSelection?.()?.isCollapsed)return;qRenderDetail();},
     renderDetail:()=>qRenderDetail(),renderAll:()=>qRenderWorkspaceAll(document.getElementById('quotationSearch')?.value||''),
     reminder:req=>qOpenReminder(req),applyBenchmark:record=>qApplyHistoryBenchmark(record),
-    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),hasUnsavedWork:()=>qHasUnsavedWork(),
+    commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),hasUnsavedWork:()=>qHasUnsavedWork(),removeModels:(req,modelKeys)=>qRemoveModels(req,modelKeys),restoreModels:record=>qRestoreModels(record),
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,
   };

@@ -48,6 +48,8 @@
     history:{view:'models',query:'',filters:{},selected:'',limit:48,...(store.get(HISTORY_KEY,{})||{})},
     hosts:new Set(),ownerRows:new Map(),ownerRowsLoading:null,ownerRowsFailed:new Set(),
     roundsSelected:'',lastBest:new Map(),flash:new Set(),focus:null,undo:[],drill:null,
+    // Model seçimi (CP tablosu gibi): talep başına seçili model anahtarları ve Shift aralığının çapası.
+    selection:new Map(),selectAnchor:new Map(),
   };
   function normalizeScope(raw){
     const src=raw&&typeof raw==='object'?raw:{};
@@ -180,6 +182,13 @@
   async function undoLast(){
     const api=Q(),group=state.undo[state.undo.length-1];if(!api||!group)return false;
     const req=api.requests().find(item=>item.id===group.requestId);if(!req)return false;
+    if(group.kind==='remove'){
+      const restored=api.restoreModels(group.record);if(!restored)return false;
+      state.undo.pop();api.renderDetail();
+      toast(L(`${group.record.modelKeys.length} model geri getirildi.`,`${group.record.modelKeys.length} model(s) restored.`));
+      const ok=await restored.done;if(!ok){state.undo.push(group);}
+      api.renderDetail();return ok;
+    }
     if(group.bulkGuard){
       const guard=group.bulkGuard;
       if(!api.canEdit(req)||api.currentUserId()!==guard.user||req.ownerId!==guard.owner||group.entries.some(entry=>Number(req.items.find(item=>item.id===entry.lineId)?.rev)!==guard.revisions[entry.lineId])){toast(L('Toplu geri alma güncelliğini yitirdi; fiyatları yeniden kontrol edin.','This bulk undo is stale; review the current prices.'));return false;}
@@ -621,8 +630,9 @@
       const cells=matrix.manufacturers.map((name,ci)=>cellHtml(req,model,name,stats,{mi,ci,canEdit:ctx.canEdit,palette,moved:moved&&bestId===model.cell(name)?.id}));
       if(ctx.other.length){const offers=ctx.other.map(s=>model.cell(s.name)).filter(line=>line&&!line.dropped&&E.price(line.price)!=null).sort((a,b)=>E.price(a.price)-E.price(b.price));const best=offers[0];cells.push(`<td class="pdCell pdOther"><button type="button" data-pd-expand aria-label="${esc(L('Diğer üreticileri aç','Expand other manufacturers'))}">${best?`<b>${esc(kmoney(E.price(best.price)))}</b><small>${esc(best.manufacturer)}</small>`:'—'}</button></td>`);}
       const meta=modelMeta(info),context=matrixContext();
-      return `<tr data-pd-model="${esc(model.modelKey)}" data-pd-row="${mi}" aria-rowindex="${mi+2}"${stats.approved?' class="pdRowApproved"':''}>
-        <th scope="row" class="pdModelCell"><div class="pdModel">${thumbHtml(req,model.first)}<div class="pdModelText"><b title="${esc(info.model)}">${esc(info.model)}</b><span title="${esc(meta)}">${esc(meta||'—')}</span>${context.selected.includes('fabric')?`<small title="${esc(info.fabric)}">${esc(info.fabric||'—')}</small>`:''}</div></div></th>
+      const picked=selectionHas(req,model.modelKey),rowClass=[stats.approved?'pdRowApproved':'',picked?'pdRowSelected':''].filter(Boolean).join(' ');
+      return `<tr data-pd-model="${esc(model.modelKey)}" data-pd-row="${mi}" aria-rowindex="${mi+2}"${rowClass?` class="${rowClass}"`:''}${picked?' aria-selected="true"':''}>
+        <th scope="row" class="pdModelCell"><div class="pdModel"><input type="checkbox" class="rowChk pdRowChk" data-pd-select="${esc(model.modelKey)}" tabindex="-1"${picked?' checked':''} aria-label="${esc(L(`${info.model} modelini seç`,`Select model ${info.model}`))}">${thumbHtml(req,model.first)}<div class="pdModelText"><b title="${esc(info.model)}">${esc(info.model)}</b><span title="${esc(meta)}">${esc(meta||'—')}</span>${context.selected.includes('fabric')?`<small title="${esc(info.fabric)}">${esc(info.fabric||'—')}</small>`:''}</div></div></th>
         ${context.summary.length?`<td class="pdSummary"><span title="${esc(matrixSummaryText(req,model.first,context))}">${context.summary.map(key=>`<b>${esc(api.fieldValue(req,model.first,key)||'—')}</b>`).join('')}</span></td>`:''}
         ${fixedShown('target')?targetCellHtml(req,model,info,ctx.canEdit):''}${fixedShown('quotes')?quotesCellHtml(model,info,stats):''}${fixedShown('refs')?refsCellHtml(model,info):''}
         ${matrixExtraCells(req,model.first,context)}${cells.join('')}${ctx.canEdit?'<td class="pdAddMfrCell" aria-hidden="true"></td>':''}
@@ -765,11 +775,11 @@
       }
       if(event.key!=='Tab'||!view.virtual)return;
       const row=event.target.closest('tr[data-pd-row]');if(!row)return;
-      const controls=[...row.querySelectorAll('input:not(:disabled),button:not(:disabled):not([tabindex="-1"])')],edge=event.shiftKey?controls[0]:controls.at(-1),next=matrixNextFocusRow(view,Number(row.dataset.pdRow),event.shiftKey?-1:1);
+      const controls=[...row.querySelectorAll('input:not(:disabled):not(.pdRowChk),button:not(:disabled):not([tabindex="-1"])')],edge=event.shiftKey?controls[0]:controls.at(-1),next=matrixNextFocusRow(view,Number(row.dataset.pdRow),event.shiftKey?-1:1);
       if(event.target!==edge||next<0||next>=matrix.models.length)return;
       const mounted=host.querySelector(`tr[data-pd-row="${next}"]`);if(mounted)return;
       event.preventDefault();if(editing?.classList.contains('pdCellInput'))commitInput(host,req,editing);
-      matrixEnsureRow(host,next);const targets=host.querySelector(`tr[data-pd-row="${next}"]`)?.querySelectorAll('input:not(:disabled),button:not(:disabled):not([tabindex="-1"])');
+      matrixEnsureRow(host,next);const targets=host.querySelector(`tr[data-pd-row="${next}"]`)?.querySelectorAll('input:not(:disabled):not(.pdRowChk),button:not(:disabled):not([tabindex="-1"])');
       (event.shiftKey?targets?.[targets.length-1]:targets?.[0])?.focus();
     });
     view.copy=event=>{
@@ -826,6 +836,85 @@
     const height=Number(typeof window!=='undefined'&&window.innerHeight)||900;return Math.max(12,Math.min(40,Math.ceil(height/44)+4));
   }
   function matrixAfterPaint(work){if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(work,0));else setTimeout(work,0);}
+  /* MODEL SEÇİMİ, KOPYALAMA VE SİLME (v2026-12-02; CP tablosu gibi). Seçim talep başına model
+     anahtarlarıyla tutulur; sanal pencere satırları yeniden çizse de kaybolmaz. Shift+tıklama mantıksal
+     sırada (view.matrix.models) aralık seçer; başlıktaki kutu görünen (filtreli) tüm modelleri seçer.
+     Filtreyle gizlenen model seçimden düşer: gizli satır kopyalanmaz ya da silinmez. Ortak seçim çubuğu
+     (selection-action-bar.js) "N model seçili · Kopyala · Sil" gösterir; Ctrl+C seçili modelleri, Delete
+     onay sorusuyla siler, Ctrl+Z / bildirimdeki Geri al geri getirir. Silme sunucuda geri alınabilir
+     satır durumudur (quotations.js qRemoveModels). */
+  function selectionSet(req,create=false){let set=state.selection.get(req.id);if(!set&&create){set=new Set();state.selection.set(req.id,set);}return set||null;}
+  function selectionHas(req,modelKey){return Boolean(state.selection.get(req.id)?.has(modelKey));}
+  function pruneSelection(req,models){const set=selectionSet(req);if(!set)return;const keep=new Set(models.map(model=>model.modelKey));[...set].forEach(key=>{if(!keep.has(key))set.delete(key);});if(!set.size)state.selection.delete(req.id);}
+  function selectedModels(view){const set=selectionSet(view.req);return set?.size?matrixCurrent(view).models.filter(model=>set.has(model.modelKey)):[];}
+  function activeMatrixView(){for(const host of document.querySelectorAll('[data-pd-matrix]')){const view=matrixViews.get(host);if(view&&host.isConnected&&host.getClientRects().length)return view;}return null;}
+  function syncSelection(view){
+    const {host,scroll,req}=view,set=selectionSet(req),models=matrixCurrent(view).models,count=set?.size||0;
+    scroll.querySelectorAll('tr[data-pd-model]').forEach(row=>{
+      const picked=Boolean(set?.has(row.dataset.pdModel));row.classList.toggle('pdRowSelected',picked);
+      if(picked)row.setAttribute('aria-selected','true');else row.removeAttribute('aria-selected');
+      const box=row.querySelector('[data-pd-select]');if(box&&box.checked!==picked)box.checked=picked;
+    });
+    const all=host.querySelector('[data-pd-select-all]');
+    if(all){all.checked=Boolean(count)&&count===models.length;all.indeterminate=Boolean(count)&&count<models.length;}
+    try{window.BLSelectionBar?.refresh?.();}catch(_){}
+  }
+  function setSelection(view,keys,picked){
+    const set=selectionSet(view.req,true);keys.forEach(key=>{if(picked)set.add(key);else set.delete(key);});
+    if(!set.size)state.selection.delete(view.req.id);
+    syncSelection(view);
+  }
+  function clearSelection(view){if(!view)return;state.selection.delete(view.req.id);state.selectAnchor.delete(view.req.id);syncSelection(view);}
+  async function copySelected(view){
+    const models=selectedModels(view);if(!models.length)return false;
+    const ctx={...view,matrix:{...matrixCurrent(view),models}};
+    const text=matrixClipboardText(view.req,ctx,{headers:true}),html=matrixClipboardHtml(ctx,0,models.length,true);
+    try{
+      if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined')await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);
+      else await navigator.clipboard.writeText(text);
+      toast(L(`${models.length} model kopyalandı.`,`${models.length} model(s) copied.`));return true;
+    }catch(_){toast(L('Seçili modeller kopyalanamadı.','Could not copy the selected models.'));return false;}
+  }
+  function deleteSelected(view){
+    const api=Q(),req=view.req;if(!api)return false;
+    if(!api.canEdit(req)){toast(L('Bu talepte model silme yetkiniz yok.','You cannot remove models from this request.'));return false;}
+    const models=selectedModels(view);if(!models.length)return false;
+    const active=document.activeElement;if(active?.classList?.contains('pdCellInput')&&view.host.contains(active))commitInput(view.host,req,active);
+    const names=models.slice(0,5).map(model=>lineInfo(req,model.first).model).join(', ')+(models.length>5?' …':'');
+    if(!window.confirm(L(`${models.length} model fiyat talebinden silinsin mi?\n${names}\n\nModelin tüm üretici teklifleri ve onayları tablodan kalkar; Geri al ile geri getirilebilir.`,`Remove ${models.length} model(s) from the quotation?\n${names}\n\nAll manufacturer quotes and approvals of these models leave the table; you can bring them back with Undo.`)))return false;
+    const result=api.removeModels(req,models.map(model=>model.modelKey));if(!result)return false;
+    const group={requestId:req.id,kind:'remove',record:result.record,entries:[],label:'remove'};
+    state.undo.push(group);if(state.undo.length>50)state.undo.shift();
+    clearSelection(view);api.renderDetail();
+    toast(L(`${models.length} model silindi.`,`${models.length} model(s) removed.`),{undo:true});
+    result.done.then(ok=>{if(!ok){const index=state.undo.indexOf(group);if(index>=0)state.undo.splice(index,1);}});
+    return true;
+  }
+  function bindMatrixSelection(view){
+    const {host,scroll,req}=view;
+    scroll.addEventListener('click',event=>{
+      const all=event.target.closest('[data-pd-select-all]');
+      if(all){const models=matrixCurrent(view).models,set=selectionSet(req),every=Boolean(set)&&set.size===models.length;setSelection(view,models.map(model=>model.modelKey),!every);return;}
+      const box=event.target.closest('[data-pd-select]');if(!box)return;
+      const models=matrixCurrent(view).models,row=box.closest('tr[data-pd-row]'),index=Number(row?.dataset.pdRow),anchor=state.selectAnchor.get(req.id);
+      if(event.shiftKey&&Number.isInteger(anchor)&&Number.isInteger(index)&&anchor<models.length){
+        const [from,to]=anchor<index?[anchor,index]:[index,anchor];setSelection(view,models.slice(from,to+1).map(model=>model.modelKey),box.checked);
+      }else setSelection(view,[box.dataset.pdSelect],box.checked);
+      if(Number.isInteger(index))state.selectAnchor.set(req.id,index);
+    });
+    scroll.addEventListener('keydown',event=>{
+      if(event.target.closest('input:not(.pdRowChk),textarea,[contenteditable="true"]'))return;
+      const count=selectionSet(req)?.size||0,key=event.key.toLowerCase(),mod=event.ctrlKey||event.metaKey;
+      const textSelected=!(window.getSelection?.()?.isCollapsed??true);
+      if(count&&mod&&key==='c'&&!textSelected){event.preventDefault();event.stopPropagation();void copySelected(view);return;}
+      if(count&&event.key==='Delete'&&!mod){event.preventDefault();deleteSelected(view);return;}
+      if(count&&event.key==='Escape'){event.preventDefault();clearSelection(view);return;}
+      if(mod&&!event.shiftKey&&key==='z'&&state.undo.some(group=>group.requestId===req.id)){event.preventDefault();void undoLast();}
+    },true);
+    host.querySelector('[data-pd-copy-selected]')?.addEventListener('click',()=>void copySelected(view));
+    host.querySelector('[data-pd-delete-selected]')?.addEventListener('click',()=>deleteSelected(view));
+    syncSelection(view);
+  }
   /* Kapanışta odaktaki matris hücresine yazılmış ama Enter/Tab ile onaylanmamış değer
      kaybolmaz: kayıt kuyruğuna alınır ve bekleyen kayıt varsa kapanış burada da durdurulur.
      Pencere düzeyindeki dinleyici sırası (capture/bubble) tarayıcıda güvenilir olmadığı için
@@ -859,7 +948,9 @@
     const hintsText=[['Enter',L('alt satır','next row')],['Tab',L('sonraki üretici','next manufacturer')],['A',L('onayla','approve')],['O',L('alternatif fiyat','alternative price')],['Ctrl+V',L('Excel’den blok yapıştır','paste a block from Excel')],['Ctrl+Z',L('geri al','undo')],['Esc',L('vazgeç','cancel')]].map(([key,text])=>`${key}: ${text}`).join('\n');
     const contextHeads=context.extra.map(key=>`<th scope="col"${filteredDim(['field:'+key])?' class="columnFilterActive"':''}${ariaSort(['field:'+key])}>${sortLabel('field:'+key,api.columnLabel(key))}${filterButton(['field:'+key],api.columnLabel(key),filteredDim(['field:'+key]))}${resizeHandle('ctx:'+key)}</th>`).join('');
     const modelDims=['model','classification','productMainDefinition','fabric'],summaryDims=context.summary.map(key=>'field:'+key);
+    pruneSelection(req,matrix.models);
     host.innerHTML=`<div class="pdMatrixBar">
+        <span class="pdSelectionTargets" hidden><button type="button" id="pdCopySelectedBtn" data-pd-copy-selected>${esc(L('Seçili modelleri kopyala','Copy selected models'))}</button>${canEdit?`<button type="button" id="pdDeleteSelectedBtn" data-pd-delete-selected>${esc(L('Seçili modelleri sil','Delete selected models'))}</button>`:''}</span>
         <span class="pdLegend" title="${esc(L('Yeşil dolu hücre onaylı fiyattır; açık yeşil, onay verilmemiş satırdaki en iyi tekliftir.','A solid green cell is the approved price; light green is the best offer in a row without approval.'))}"><i class="pdLegendAppr"></i>${esc(L('Onaylı','Approved'))}<i class="pdLegendBest"></i>${esc(L('En iyi','Best'))}<i class="pdLegendOut"></i>${esc(L('Olağan dışı','Unusual'))}</span>
         <span class="pdApprovalProgress${allModels.length&&approvedModels===allModels.length?' isComplete':''}" data-pd-approval-progress title="${esc(L('Onaylı fiyatı olan model sayısı','Models with an approved price'))}">${esc(L(`${approvedModels}/${allModels.length} model onaylı`,`${approvedModels}/${allModels.length} models approved`))}</span>
         <button type="button" class="tbtn pdFilterToggle${matrixLayout.unapprovedOnly?' isActive':''}" data-pd-unapproved aria-pressed="${matrixLayout.unapprovedOnly?'true':'false'}" title="${esc(matrixLayout.unapprovedOnly?L('Tüm modelleri göster','Show all models'):L('Yalnız onaylı fiyatı olmayan modelleri göster','Show only models without an approved price'))}">${esc(L(`Yalnız onaysız (${openModels})`,`Unapproved only (${openModels})`))}</button>
@@ -882,7 +973,7 @@
       <div class="pdOptionsPanel" data-pd-options-panel hidden></div>
       <div class="pdMatrixScroll" tabindex="0"><table class="pdMatrix" style="${matrixTableStyle(columnKeys)}" aria-rowcount="${matrix.models.length+1}" aria-colcount="${columnKeys.length}" aria-label="${esc(L('Model × üretici teklif matrisi','Model × manufacturer quotation matrix'))}">
         <colgroup>${columnKeys.map(key=>`<col data-pd-col="${esc(key)}" style="width:${colWidth(key)}px">`).join('')}</colgroup>
-        <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
+        <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}><span class="pdSelectAllWrap"><input type="checkbox" class="rowChk pdSelectAll" data-pd-select-all tabindex="-1" aria-label="${esc(L('Görünen tüm modelleri seç','Select all visible models'))}"></span>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
         <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd})+(hinted&&matrix.models.length>initialEnd?`<tr class="pdVirtualSpacer" aria-hidden="true"><td colspan="${columnKeys.length}" style="height:${(matrix.models.length-initialEnd)*matrixHints.rowHeight}px"></td></tr>`:''):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(!allModels.length?L('Bu talepte model yok.','There are no models in this request.'):activeFilters.length?L('Filtreyle eşleşen model yok. Sütun filtrelerini değiştirin ya da temizleyin.','No models match the filters. Change or clear the column filters.'):L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'))}</div></td></tr>`}</tbody>
       </table></div>`;
     host.querySelectorAll('[data-pd-supplier]').forEach(th=>{const body=th.querySelector('.pdMfrHeadBody');if(body&&headHtml.has(th.dataset.pdSupplier))body.__pdHtml=headHtml.get(th.dataset.pdSupplier);});
@@ -923,7 +1014,7 @@
       });observer.observe(scroll);}
     }
     state.flash.clear();
-    bindMatrix(host,req,matrix);view.ready=true;bindMatrixClipboard(view);bindMatrixHead(view);
+    bindMatrix(host,req,matrix);view.ready=true;bindMatrixClipboard(view);bindMatrixHead(view);bindMatrixSelection(view);
     bindThumbs(host);
     restoreFocus(host,req);
   }
@@ -1798,5 +1889,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:()=>{const view=activeMatrixView();return view?selectedModels(view).length:0;},clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
 })();

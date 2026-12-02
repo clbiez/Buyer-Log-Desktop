@@ -350,3 +350,7 @@ td.pdSummary>span{display:flex;flex-direction:column;align-items:flex-end;gap:2p
 /* Kayıt/senkron durumu (yalnız yerleşim; renk ui-components.css'te). */
 .pdSyncStatus{display:inline-flex;align-items:center;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdSyncStatus:empty{display:none}
+/* Model seçimi (CP tablosu gibi, v2026-12-02): ortak satır seçici şeridi (ui-components .rowChk, --ui-row-select-width)
+   model hücresinin solunda; içerik şerit kadar içeriden başlar (seçili satır tonu ui-components.css'te).
+   Başlık kutusu sarmalayıcıdadır: ortak :has(>input) kuralı başlığın dolgusunu sıfırlamaz. */
+html body .pdMatrix .pdModelHead,html body .pdMatrix tbody th.pdModelCell{padding-left:calc(var(--ui-row-select-width,8px) + 8px)!important}

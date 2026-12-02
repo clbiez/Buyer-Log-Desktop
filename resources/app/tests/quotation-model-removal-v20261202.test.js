@@ -1,0 +1,101 @@
+'use strict';
+/* Fiyat Masası — modeli fiyat talebinden silme (v2026-12-02).
+
+   Teklif satırları tasarım gereği yalnız eklenir: çok kullanıcılı birleşim (mergeRequestCopies),
+   Shared Hub çoğaltması ve tam kayıt (PUT, keepConcurrentLines) bir satırın kaybolmasını başka
+   cihazın eklemesi sayıp geri getirir. Bu yüzden silme, satırın defter olayıyla ilerleyen
+   `removed` durumudur (drop gibi): cihazlar arasında yakınsar, Geri Al ile geri alınır. Silme
+   işaretini yalnız özel uç nokta (setLinesRemoved) değiştirir; tam kayıt — eski sürüm istemcininki
+   dahil — silinmiş satırı geri getiremez. */
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const ROOT = path.join(__dirname, '..');
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'buyerlog-model-removal-'));
+process.env.BUYER_LOG_SERVER_DATA_ROOT = path.join(tmpRoot, 'server-data');
+test.after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
+const store = require(path.join(ROOT, 'server', 'lib', 'quotations-store.js'));
+const ledger = require(path.join(ROOT, 'server', 'lib', 'quotation-ledger.js'));
+
+const owner = { id: 'owner', role: 'user', displayName: 'Owner' }, stranger = { id: 'stranger', role: 'user', displayName: 'Stranger' };
+function create() {
+  const items = [];
+  for (const m of [1, 2]) for (const mfr of ['A', 'B']) items.push({ id: `l${m}${mfr}`, modelKey: `kol:${m}`, rowId: m, modelCode: `M-${m}`, manufacturer: mfr, price: mfr === 'A' ? '3,00' : '', approved: false, dropped: false });
+  return store.createRequest(owner, { source: 'collection', manufacturers: [{ name: 'A' }, { name: 'B' }], items });
+}
+const fresh = id => store.loadStore().requests.find(req => req.id === id);
+const line = (req, id) => req.items.find(item => item.id === id);
+
+test('modelin satırları silinir: removed işareti, defter olayı ve revizyon', () => {
+  const req = create();
+  const result = store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
+  assert.equal(result.changed, true);
+  const saved = fresh(req.id);
+  for (const id of ['l1A', 'l1B']) {
+    assert.equal(line(saved, id).removed, true);
+    assert.ok(line(saved, id).history.some(event => event.type === 'remove'), 'silme defterde iz bırakır');
+  }
+  assert.equal(line(saved, 'l1A').price, '3,00', 'fiyat defterde/satırda korunur (geri alınabilir)');
+  assert.equal(line(saved, 'l2A').removed, false, 'diğer model etkilenmez');
+  assert.equal(store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true).changed, false, 'tekrar silmek değişiklik değildir');
+});
+
+test('geri alma satırları geri getirir; olay defterde', () => {
+  const req = create();store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
+  store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], false);
+  const saved = fresh(req.id);
+  assert.equal(line(saved, 'l1A').removed, false);assert.ok(line(saved, 'l1A').history.some(event => event.type === 'restore'));
+  assert.equal(line(saved, 'l1A').price, '3,00');
+});
+
+test('yetkisiz kullanıcı silemez; bilinmeyen satır ya da boş liste reddedilir', () => {
+  const req = create();
+  assert.throws(() => store.setLinesRemoved(stranger, req.id, ['l1A'], true), error => error.statusCode === 403);
+  assert.throws(() => store.setLinesRemoved(owner, req.id, ['yok'], true), error => error.statusCode === 400);
+  assert.throws(() => store.setLinesRemoved(owner, req.id, [], true), error => error.statusCode === 400);
+  assert.equal(store.setLinesRemoved(owner, 'missing', ['l1A'], true), null);
+});
+
+test('tam kayıt (yeni istemci satırı göndermez, eski istemci removed alanını bilmez) silinmiş satırı geri getirmez', () => {
+  const req = create();store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
+  const current = fresh(req.id);
+  // Yeni istemci: silinmiş satırlar listede yok.
+  store.updateRequest(owner, req.id, { ...current, note: 'a', items: current.items.filter(item => !item.removed) });
+  assert.equal(line(fresh(req.id), 'l1A').removed, true);
+  // Eski istemci: satırı removed alanı olmadan (ve fiyat değiştirerek) gönderir.
+  const old = fresh(req.id);
+  store.updateRequest(owner, req.id, { ...old, note: 'b', items: old.items.map(({ removed, ...item }) => item.id === 'l1A' ? { ...item, price: '9,00' } : item) });
+  const saved = fresh(req.id);
+  assert.equal(line(saved, 'l1A').removed, true, 'eski istemcinin tam kaydı silme işaretini sıfırlamaz');
+});
+
+test('silinen modelin aynı üreticiyle yeniden eklenmesi kabul edilir (silinmiş hücre "dolu" sayılmaz)', () => {
+  const req = create();store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
+  const current = fresh(req.id);
+  const items = [...current.items.filter(item => !item.removed), { id: 'l1A-new', modelKey: 'kol:1', rowId: 1, modelCode: 'M-1', manufacturer: 'A', price: '', approved: false, dropped: false }];
+  store.updateRequest(owner, req.id, { ...current, items });
+  assert.ok(fresh(req.id).items.some(item => item.id === 'l1A-new' && !item.removed), 'yeni satır düşürülmez');
+});
+
+test('geri getirilen onaylı satır, bu arada onaylanmış başka satırla model başına iki onay bırakmaz', () => {
+  const req = create();
+  store.patchLine(owner, req.id, 'l1A', { approved: true });
+  store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], true);
+  const current = fresh(req.id);
+  store.updateRequest(owner, req.id, { ...current, items: [...current.items.filter(item => !item.removed), { id: 'l1C', modelKey: 'kol:1', rowId: 1, modelCode: 'M-1', manufacturer: 'A', price: '2,50', approved: false, dropped: false }] });
+  store.patchLine(owner, req.id, 'l1C', { approved: true });
+  store.setLinesRemoved(owner, req.id, ['l1A', 'l1B'], false);
+  const approved = fresh(req.id).items.filter(item => item.modelKey === 'kol:1' && item.approved && !item.removed);
+  assert.equal(approved.length, 1);assert.equal(approved[0].id, 'l1C', 'sonradan verilen onay korunur');
+});
+
+test('kopyalar birleşirken silme ve geri alma yakınsar; eşit damgada silme kazanır', () => {
+  const base = store.normalizeRequest({ id: 'q-merge', source: 'collection', ownerId: owner.id, updatedAt: '2026-12-02T08:00:00.000Z', manufacturers: [{ name: 'A' }],
+    items: [{ id: 'x', modelKey: 'kol:1', manufacturer: 'A', price: '3', rev: 1, updatedAt: '2026-12-02T08:00:00.000Z', history: [] }] });
+  const removed = ledger.applyLineChange(base.items[0], { removed: true }, owner, { at: '2026-12-02T09:00:00.000Z' }).line;
+  const a = { ...base, updatedAt: '2026-12-02T09:00:00.000Z', items: [removed] }, b = base;
+  assert.equal(ledger.mergeRequestCopies(a, b).items[0].removed, true);assert.equal(ledger.mergeRequestCopies(b, a).items[0].removed, true, 'sıradan bağımsız');
+  const restored = ledger.applyLineChange(removed, { removed: false }, owner, { at: '2026-12-02T10:00:00.000Z' }).line;
+  assert.equal(ledger.mergeRequestCopies({ ...a, items: [removed] }, { ...a, updatedAt: '2026-12-02T10:00:00.000Z', items: [restored] }).items[0].removed, false, 'sonraki geri alma kazanır');
+  // Eski sürüm sunucu alanı bilmez: aynı damgalı kopyada removed yoktur → silme korunur.
+  const oldCopy = { ...a, items: [{ ...removed, removed: undefined }] };
+  assert.equal(ledger.mergeRequestCopies(a, oldCopy).items[0].removed, true);assert.equal(ledger.mergeRequestCopies(oldCopy, a).items[0].removed, true);
+});

@@ -10,6 +10,8 @@
       if(key==='cp')return typeof state!=='undefined'&&state.cpSelected?state.cpSelected.size:0;
       if(key==='orders')return typeof state!=='undefined'&&state.ordersSelected?state.ordersSelected.size:0;
       if(key==='koleksiyon')return typeof kolSelected!=='undefined'&&kolSelected?kolSelected.size:0;
+      // Fiyat Masası matrisi (quotations sekmesi): seçili, görünen modeller.
+      if(key==='quotations')return Number(root.BLPricingDesk?.selectedCount?.())||0;
     }catch(_){}
     return 0;
   };
@@ -17,6 +19,7 @@
     cp:{unit:['satır seçili','rows selected'],actions:[['copy','navCopy'],['copySafe',''],['excel','cpExcelBtn'],['tools','cpToolsBtn']]},
     orders:{unit:['satır seçili','rows selected'],actions:[['copy','navCopy'],['copySafe',''],['excel','navExcelBtn'],['tools','ordersToolsBtn']]},
     koleksiyon:{unit:['model seçili','models selected'],actions:[['copy','kolCopySelectedBtn'],['copySafe',''],['excel','kolExcelBtn'],['tools','kolToolsBtn']]},
+    quotations:{unit:['model seçili','models selected'],actions:[['copy','pdCopySelectedBtn'],['delete','pdDeleteSelectedBtn']]},
   });
   const ACTIONS=Object.freeze({
     copy:{icon:'#i-copy',label:['Kopyala','Copy']},
@@ -24,6 +27,7 @@
     copySafe:{icon:'#i-eye-off',label:['Hassaslar gizli','Hide sensitive'],title:['Hassas sütunları gizleyerek kopyala','Copy without sensitive columns']},
     excel:{icon:'#i-file-export',label:['Excel','Excel']},
     tools:{icon:'#i-bl-tools',label:['Araçlar','Tools']},
+    delete:{icon:'#i-trash',label:['Sil','Delete']},
   });
   let panel=null,lastSignature='',lastInput='',host=null,bar=null,lastKey='',lastCount=0,lastLang='',queued=false,poll=0;
 
@@ -63,7 +67,7 @@
         schedule();return;
       }
       // × her sayfada seçimi temizler (geri alınabilir); çubuk seçim boşalınca kendiliğinden kapanır.
-      if(button.dataset.selectionDismiss!==undefined){root.BLManagedSelection?.clear(lastKey);schedule();return;}
+      if(button.dataset.selectionDismiss!==undefined){if(lastKey==='quotations')root.BLPricingDesk?.clearSelection?.();else root.BLManagedSelection?.clear(lastKey);schedule();return;}
       const target=doc.getElementById(button.dataset.selectionTarget||'');
       if(target&&!target.disabled)target.click();
       schedule();

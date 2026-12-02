@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası: modelleri seçme, kopyalama ve silme",
+    "en": "Pricing Desk: select, copy and remove models"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası tablosunda modeller CP tablosundaki gibi seçilir: satırın solundaki şeritle tek tek, Shift ile aralık, başlıktan görünenlerin tümü. Seçim çubuğundan ya da Ctrl+C ile seçili modeller kopyalanır; Sil ya da Delete tuşu onay sorusundan sonra modelleri fiyat talebinden kaldırır. Silme tüm kullanıcılara yansır, fiyat geçmişi korunur ve Geri al (Ctrl+Z) ile geri getirilebilir.",
+    "en": "Models in the Pricing Desk table can now be selected like in the CP table: one by one with the strip on the left of the row, a range with Shift, or all visible models from the header. Selected models are copied from the selection bar or with Ctrl+C; Delete (button or key) removes them from the quotation after a confirmation. The removal applies for all users, price history is kept, and Undo (Ctrl+Z) brings the models back."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-desk-select-copy-delete-models",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Modelleri seçme, kopyalama ve silme",
+        "en": "Select, copy and remove models"
+      },
+      "body": {
+        "tr": "Fiyat Masası tablosunda modeller CP tablosundaki gibi seçilir: satırın solundaki şeritle tek tek, Shift ile aralık, başlıktan görünenlerin tümü. Seçim çubuğundan ya da Ctrl+C ile seçili modeller kopyalanır; Sil ya da Delete tuşu onay sorusundan sonra modelleri fiyat talebinden kaldırır. Silme tüm kullanıcılara yansır, fiyat geçmişi korunur ve Geri al (Ctrl+Z) ile geri getirilebilir.",
+        "en": "Models in the Pricing Desk table can now be selected like in the CP table: one by one with the strip on the left of the row, a range with Shift, or all visible models from the header. Selected models are copied from the selection bar or with Ctrl+C; Delete (button or key) removes them from the quotation after a confirmation. The removal applies for all users, price history is kept, and Undo (Ctrl+Z) brings the models back."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
