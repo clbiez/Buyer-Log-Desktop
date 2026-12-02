@@ -87,3 +87,80 @@ test('Koleksiyon teklif göstergesi de aynı kuralı kullanır (kutudan dönen m
   assert.match(index, /if\(row&&qRowContradicts\(row,line\)\)row=null;/);
   assert.match(index, /row=qMatchByIdentity\(entryScope\.identity,line\)/);
 });
+
+/* Codex incelemesi (PR #1325): güncel kayıt kararı da çözümlenmiş Koleksiyon satırını kullanmalı. Eski kayıt
+   rowId 7 (kutudan yeni kimlikle dönmeden önceki), yeni kayıt rowId 99 tutuyorsa ikisi AYNI modeldir; yoksa
+   eski kayıt da "güncel" sayılıp Koleksiyon fiyatını/onayını ezer ve analiz iki kez sayar. Üreticisiz açılan
+   en yeni kayıt (req.models) da modeli içerir. */
+function currentHarness(rows, requests) {
+  const body = [
+    "const qNorm=v=>String(v==null?'':v).trim();",
+    'const qValidPrice=v=>String(v).trim()!==""&&Number.isFinite(Number(String(v).replace(",",".")));',
+    'const qRowCollections=new WeakMap();const qLineOwnerId=()=>"u1";',
+    'const scope={rows,idOf:row=>row.id};const qRowsForOwner=owner=>owner==="u1"?scope:null;',
+    'let qCollectionRead=null;',
+    'const qState={requests};const qLoad=()=>qState;',
+    'let qStateVersion=0,qCurrentIndexCache={version:-1,rows:null,rowCount:-1,map:null,keys:null};',
+    ...['qWithCollectionRead', 'qIdentityPart', 'qIdentityKeys', 'qRowIdentityKeys', 'qLineIdentityKeys', 'qIdentityIndex', 'qMatchByIdentity', 'qRowContradicts', 'qFindCollectionRow',
+      'qResolveCurrentKey', 'qCurrentKey', 'qRequestStamp', 'qCurrentLineIndex', 'qCurrentIndexShape', 'qSameIndexShape', 'qIsCurrentLine', 'qPreviousOffer'].map(name => functionSource(QUOTES, name)),
+    'return {qIsCurrentLine,qPreviousOffer,bump:()=>{qStateVersion++;}};',
+  ].join('\n');
+  // eslint-disable-next-line no-new-func
+  return new Function('rows', 'requests', body)(rows, requests);
+}
+const offer = (id, rowId, extra = {}) => ({ id, modelKey: `kol:${rowId}`, rowId, plmId: 'PLM-7', modelCode: 'BRAWLS-1-YD', colour: 'Black', manufacturer: 'ACME', price: '10', approved: false, dropped: false, ...extra });
+const quotation = (id, createdAt, items, extra = {}) => ({ id, ownerId: 'u1', source: 'collection', createdAt, items, models: [], ...extra });
+
+test('yeniden bağlanan model: eski kayıt (rowId 7) ile yeni kayıt (rowId 99) aynı modeldir; yalnız yeni kayıt güncel', () => {
+  const rows = [{ id: 99, plmId: 'PLM-7', modelKod: 'BRAWLS-1-YD', colourCode: '001', colour: 'Black' }];
+  const r1 = quotation('r1', '2026-11-01T10:00:00Z', [offer('a', 7, { price: '10', approved: true })]);
+  const r2 = quotation('r2', '2026-12-01T10:00:00Z', [offer('b', 99, { price: '8' })]);
+  const q = currentHarness(rows, [r1, r2]);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), false, 'eski kayıt Koleksiyon\'u ezemez');
+  assert.equal(q.qIsCurrentLine(r2, r2.items[0]), true);
+  assert.equal(q.qPreviousOffer('u1', { rowId: 99, plmId: 'PLM-7', modelCode: 'BRAWLS-1-YD', colour: 'Black' }, 'acme').line.id, 'b');
+});
+
+test('silinmiş modelin numarası başka canlı modelle karışmaz (x: ve r: ad alanları ayrı)', () => {
+  const rows = [{ id: 7, plmId: 'PLM-X', modelKod: 'OTHER', colourCode: '009', colour: 'Red' }];
+  const gone = quotation('r1', '2026-12-01T10:00:00Z', [offer('a', 7)]);
+  const live = quotation('r0', '2026-11-01T10:00:00Z', [offer('b', 7, { plmId: 'PLM-X', modelCode: 'OTHER', colour: 'Red' })]);
+  const q = currentHarness(rows, [live, gone]);
+  assert.equal(q.qIsCurrentLine(live, live.items[0]), true, 'canlı model, silinmiş başka modelin daha yeni kaydıyla geçmişe düşmez');
+  assert.equal(q.qIsCurrentLine(gone, gone.items[0]), true);
+});
+
+test('üreticisiz açılan en yeni kayıt (req.models) modeli içerir: eski kayıt geçmiş olur', () => {
+  const rows = [{ id: 99, plmId: 'PLM-7', modelKod: 'BRAWLS-1-YD', colourCode: '001', colour: 'Black' }];
+  const r1 = quotation('r1', '2026-11-01T10:00:00Z', [offer('a', 99, { approved: true })]);
+  const requests = [r1];
+  const q = currentHarness(rows, requests);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), true);
+  requests.push(quotation('r2', '2026-12-01T10:00:00Z', [], { models: [{ modelKey: 'kol:99', rowId: 99, plmId: 'PLM-7', modelCode: 'BRAWLS-1-YD', colour: 'Black' }] }));
+  q.bump();
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), false);
+  assert.equal(q.qPreviousOffer('u1', { rowId: 99 }, 'ACME'), null, 'güncel kayıtta teklif yok: Koleksiyon değerine düşülür');
+});
+
+test('Koleksiyon satırları değişince (ör. kutudan geri yükleme) güncel kayıt indeksi yeniden kurulur', () => {
+  const src = functionSource(QUOTES, 'qCurrentLineIndex');
+  assert.match(src, /cache\.rows===rows&&cache\.rowCount===rowCount/);
+  assert.match(src, /\[\.\.\.\(req\.items\|\|\[\]\),\.\.\.\(req\.models\|\|\[\]\)\]/);
+  assert.match(src, /qWithCollectionRead\(build\)/);
+});
+
+test('fiyat girişi (sürüm artışı) güncel kayıt indeksini yeniden kurmaz; yeni kayıt/satır kurar', () => {
+  const rows = [{ id: 99, plmId: 'PLM-7', modelKod: 'BRAWLS-1-YD', colourCode: '001', colour: 'Black' }];
+  const r1 = quotation('r1', '2026-11-01T10:00:00Z', [offer('a', 99)]);
+  const requests = [r1];
+  const q = currentHarness(rows, requests);
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), true);
+  r1.items[0].price = '9'; q.bump();
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), true);
+  requests.push(quotation('r2', '2026-12-01T10:00:00Z', [offer('b', 99)])); q.bump();
+  assert.equal(q.qIsCurrentLine(r1, r1.items[0]), false, 'yeni kayıt indeksi yeniden kurdu');
+  // Yapı aynıysa (talep, satır dizisi/sayısı, açılış zamanı, sahip) yeniden kurulum atlanır.
+  const src = functionSource(QUOTES, 'qCurrentLineIndex');
+  assert.match(src, /qSameIndexShape\(cache\.shape,shape\)\)\{cache\.version=qStateVersion;return cache\.map;\}/);
+  assert.match(functionSource(QUOTES, 'qCurrentIndexShape'), /out\.push\(req,req\.items,\(req\.items\|\|\[\]\)\.length,req\.models,\(req\.models\|\|\[\]\)\.length,req\.createdAt,req\.ownerId,req\.origin\)/);
+});

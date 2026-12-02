@@ -202,7 +202,7 @@
      (createdAt) kayıttaki satırdır; eski kayıtlar fiyat geçmişi olarak aynen kalır. Koleksiyon'a fiyat ve
      onaylı üretici yalnız güncel satırdan yansır; Koleksiyon'dan elle giriş güncel kayda yazılır; Koleksiyon
      sayaçları ve Analiz yalnız güncel satırları sayar. Eski kayıtta düzenleme güncel fiyatı değiştirmez. */
-  let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};
+  let qStateVersion=0,qCurrentIndexCache={version:-1,rows:null,rowCount:-1,map:null,keys:null};
   function qNormalizeCarried(value){
     if(!value||typeof value!=='object')return null;
     const requestId=qNorm(value.requestId).slice(0,160),lineId=qNorm(value.lineId).slice(0,160),price=qNorm(value.price).slice(0,120),at=qNorm(value.at).slice(0,80),source=value.source==='collection'?'collection':'quotation';
@@ -213,22 +213,57 @@
      Model bazında karar verilir: onay da kayıt içinde tektir, böylece bir model için Koleksiyon'a
      yalnız tek kayıt fiyat ve onay yazar. Koleksiyon'dan elle girilen fiyatların ortak kovası
      (origin=manual-collection) karara katılmaz: Koleksiyon değeri o yolda zaten doğrudan yazılır. */
-  function qCurrentKey(req,line){return `${qNorm(req?.ownerId)}|${line?.rowId??qNorm(line?.modelKey)}`;}
+  /* Model kimliği çözümlenmiş Koleksiyon satırıdır (qFindCollectionRow ile aynı yeniden bağlama kuralı): kutudan
+     yeni kimlikle dönmüş modelin eski kaydı (rowId 7) ile yeni kaydı (rowId 99) aynı modeldir. Satır bulunamazsa
+     ham rowId ayrı bir ad alanında kalır; böylece silinmiş modelin numarası başka canlı modelle karışmaz. */
+  function qResolveCurrentKey(req,line){
+    const owner=qNorm(req?.ownerId);let row=null;
+    try{row=qFindCollectionRow(line,owner);}catch(_){row=null;}
+    if(row){const scope=qRowsForOwner(owner),id=scope?scope.idOf(row):row.id;return `${owner}|r:${id}`;}
+    return `${owner}|x:${line?.rowId??qNorm(line?.modelKey)}`;
+  }
+  function qCurrentKey(req,line){
+    const keys=qCurrentLineIndex()&&qCurrentIndexCache.keys;
+    return (line&&typeof line==='object'&&keys?.get(line))||qResolveCurrentKey(req,line);
+  }
   function qRequestStamp(req){return `${qNorm(req?.createdAt)}|${qNorm(req?.id)}`;}
+  // Talepler (qStateVersion) veya yüklü Koleksiyon satırları değişince yeniden kurulur. Üreticisiz açılan kaydın
+  // modelleri (req.models) de modeli içerir: o kayıt en yeniyse eski kayıt geçmiş olur.
   function qCurrentLineIndex(){
-    if(qCurrentIndexCache.version===qStateVersion&&qCurrentIndexCache.map)return qCurrentIndexCache.map;
-    const map=new Map();
-    (qState?.requests||[]).forEach(req=>{
+    const rows=typeof kolRows!=='undefined'&&Array.isArray(kolRows)?kolRows:null,rowCount=rows?rows.length:-1;
+    const cache=qCurrentIndexCache;
+    if(cache.map&&cache.version===qStateVersion&&cache.rows===rows&&cache.rowCount===rowCount)return cache.map;
+    // Fiyat/onay/drop girişi de qPersistLocal ile sürümü artırır ama hangi kaydın güncel olduğunu değiştirmez:
+    // taleplerin yapısı (satır dizileri, sayıları, açılış zamanı, sahibi) aynıysa indeks yeniden kurulmaz.
+    const shape=qCurrentIndexShape();
+    if(cache.map&&cache.rows===rows&&cache.rowCount===rowCount&&qSameIndexShape(cache.shape,shape)){cache.version=qStateVersion;return cache.map;}
+    const map=new Map(),keys=new WeakMap();
+    const build=()=>(qState?.requests||[]).forEach(req=>{
       if(req?.source!=='collection'||req.origin==='manual-collection')return;
       const stamp=qRequestStamp(req);
-      (req.items||[]).forEach(line=>{const key=qCurrentKey(req,line),prev=map.get(key);if(!prev||stamp>prev.stamp)map.set(key,{stamp,request:req});});
+      [...(req.items||[]),...(req.models||[])].forEach(line=>{
+        if(!line||typeof line!=='object')return;
+        const key=qResolveCurrentKey(req,line),prev=map.get(key);keys.set(line,key);
+        if(!prev||stamp>prev.stamp)map.set(key,{stamp,request:req});
+      });
     });
-    qCurrentIndexCache={version:qStateVersion,map};
+    qWithCollectionRead(build);
+    qCurrentIndexCache={version:qStateVersion,rows,rowCount,map,keys,shape};
     return map;
+  }
+  function qCurrentIndexShape(){
+    const out=[];
+    (qState?.requests||[]).forEach(req=>{if(req?.source==='collection')out.push(req,req.items,(req.items||[]).length,req.models,(req.models||[]).length,req.createdAt,req.ownerId,req.origin);});
+    return out;
+  }
+  function qSameIndexShape(a,b){
+    if(!a||a.length!==b.length)return false;
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+    return true;
   }
   function qIsCurrentLine(req,line){
     if(!req||!line||req.source!=='collection')return true;
-    const hit=qCurrentLineIndex().get(qCurrentKey(req,line));
+    const map=qCurrentLineIndex(),key=qCurrentIndexCache.keys?.get(line)||qResolveCurrentKey(req,line),hit=map.get(key);
     return !hit||hit.request.id===req.id;
   }
   // Eski kayıttaki satır için güncel (daha yeni) kaydı döndürür; satır güncelse null.
@@ -244,10 +279,10 @@
     const now=Date.parse(qNow());
     return Number.isFinite(now)&&now>latest?qNow():new Date(latest+1).toISOString();
   }
-  function qPreviousOffer(ownerId,rowId,manufacturer){
-    const req=qCurrentLineIndex().get(qCurrentKey({ownerId},{rowId}))?.request;if(!req)return null;
+  function qPreviousOffer(ownerId,seed,manufacturer){
+    const key=qResolveCurrentKey({ownerId},seed),index=qCurrentLineIndex(),req=index.get(key)?.request;if(!req)return null;
     const name=qNorm(manufacturer).toLocaleLowerCase('tr-TR');
-    const line=(req.items||[]).find(item=>String(item.rowId)===String(rowId)&&qNorm(item.manufacturer).toLocaleLowerCase('tr-TR')===name);
+    const line=(req.items||[]).find(item=>qCurrentIndexCache.keys.get(item)===key&&qNorm(item.manufacturer).toLocaleLowerCase('tr-TR')===name);
     if(!line||line.dropped||!qValidPrice(line.price))return null;
     return {req,line};
   }
@@ -850,12 +885,15 @@
     return null;
   }
   function qRowContradicts(row,line){
-    const linePlm=qIdentityPart(line?.plmId),rowPlm=qIdentityPart(row?.plmId||row?.['PLM ID']);
+    // Hızlı yol (sıcak çizim): PLM ID eksik ya da birebir aynıysa çelişki yoktur; normalleştirme yalnız farkta.
+    const rawLine=line?.plmId,rawRow=row?.plmId||row?.['PLM ID'];
+    if(!rawLine||!rawRow||rawLine===rawRow)return false;
+    const linePlm=qIdentityPart(rawLine),rowPlm=qIdentityPart(rawRow);
     const lineModel=qIdentityPart(line?.modelCode),rowModel=qIdentityPart(row?.modelKod||row?.['Model Name']);
     return Boolean(linePlm&&rowPlm&&linePlm!==rowPlm&&lineModel&&rowModel&&lineModel!==rowModel);
   }
-  function qFindCollectionRow(line){
-    const scope=qRowsForOwner(qLineOwnerId(line));
+  function qFindCollectionRow(line,ownerId){
+    const scope=qRowsForOwner(ownerId!=null?ownerId:qLineOwnerId(line));
     if(!scope) return null;
     const rows=scope.rows,idOf=scope.idOf;
     let found=null;
@@ -1566,7 +1604,7 @@
       safeMfrs.forEach((m,mi)=>{
         // Önceki teklif yeni kayda taşınır (eski kayıt değişmez): önce hücrenin güncel fiyat talebi satırı,
         // yoksa Koleksiyon'daki fiyat. Taşınan fiyat "önceki" olarak işaretlenir; revize edilince işaret kalkar.
-        const previous=src==='collection'&&qCanProjectToCollection(req)?qPreviousOffer(req.ownerId,base.rowId,m.name):null;
+        const previous=src==='collection'&&qCanProjectToCollection(req)?qPreviousOffer(req.ownerId,base,m.name):null;
         const collectionPrice=row.pricing&&row.pricing[m.name];
         const oldPrice=previous?previous.line.price:collectionPrice;
         const carriedFrom=previous?{requestId:previous.req.id,lineId:previous.line.id,price:qMoneyDisplay(previous.line.price),at:previous.req.createdAt||'',source:'quotation'}:(qValidPrice(collectionPrice)?{requestId:'',lineId:'',price:qMoneyDisplay(collectionPrice),at:'',source:'collection'}:null);

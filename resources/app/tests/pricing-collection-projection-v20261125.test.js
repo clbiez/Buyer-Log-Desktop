@@ -41,8 +41,8 @@ function projector(me) {
     "const PROJECTED_KEY='lcw.quotations.projectedLineEdits.v1';",
     'const qLoad=()=>({requests:ctx.requests});',
     // v2026-12-02 güncel kayıt kuralı: yalnız hücrenin en son AÇILAN kaydındaki satır yansır (gerçek fonksiyonlar).
-    'const qState={get requests(){return ctx.requests;}};let qStateVersion=0,qCurrentIndexCache={version:-1,map:null};',
-    functionSource(QUOTES, 'qCurrentKey'), functionSource(QUOTES, 'qRequestStamp'), functionSource(QUOTES, 'qCurrentLineIndex'), functionSource(QUOTES, 'qIsCurrentLine'),
+    'const qState={get requests(){return ctx.requests;}};let qStateVersion=0,qCurrentIndexCache={version:-1,rows:null,rowCount:-1,map:null,keys:null};const qFindCollectionRow=()=>null;const qRowsForOwner=()=>null;const qWithCollectionRead=read=>read();',
+    functionSource(QUOTES, 'qResolveCurrentKey'), functionSource(QUOTES, 'qCurrentKey'), functionSource(QUOTES, 'qRequestStamp'), functionSource(QUOTES, 'qCurrentLineIndex'), functionSource(QUOTES, 'qCurrentIndexShape'), functionSource(QUOTES, 'qSameIndexShape'), functionSource(QUOTES, 'qIsCurrentLine'),
     'const qCurrentUserId=()=>me;',
     'const qCanProjectToCollection=req=>req.ownerId===me;',
     'const qWritePriceToCollection=(req,item)=>{ctx.writes.push({requestId:req.id,lineId:item.id,rowId:item.rowId,manufacturer:item.manufacturer,price:item.price,approved:item.approved,at:item.updatedAt});return true;};',
