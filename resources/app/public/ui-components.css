@@ -8389,10 +8389,11 @@ html[data-ui-system="manifest"] .kolColourDot.isUnknown::before {background:var(
    ana renkten düzenlenen) hücre soluk, renk özelindeki düzenlenebilir hücre tam
    mürekkep; renk özeline çevrilmiş alan köşe işaretiyle ayrışır. Manifest sözleşmesi:
    yeni kenarlık/gölge/gradyan yok (3px sol şerit seçili satır işaretidir); ebeveyn
-   (has) seçicisi yok. */
+   (has) seçicisi yok. Ana renk hover'ı id'siz (0,4,4): genel hover'ı geçer, satır
+   seçimi (0,4,5), aralık ve aktif/düzenlenen hücre zeminlerinin altında kalır. */
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent{background-color:color-mix(in srgb,var(--ui-accent) 7%,var(--ui-surface))}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent>td.kolSpreadsheetRowGutter{background-color:color-mix(in srgb,var(--ui-accent) 7%,var(--ui-surface))}
-html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace .tablewrap #kolTable tbody tr.kolModelGroupParent:hover>td{background-color:color-mix(in srgb,var(--ui-accent) 11%,var(--ui-surface))!important}
+html[data-ui-system="manifest"] .tablewrap tbody tr.kolModelGroupParent:hover>td{background-color:color-mix(in srgb,var(--ui-accent) 11%,var(--ui-surface))!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent td[data-key="modelKod"] .editCell{font-weight:700!important;color:var(--ui-text)!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"],html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"] *{color:var(--ui-text-muted)!important;font-weight:400!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"][data-key="__priceStrip__"]>*{opacity:.5}

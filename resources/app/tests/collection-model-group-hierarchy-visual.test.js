@@ -23,6 +23,11 @@ test('ana renk bandı satır zemininde; hover/seçim/aralık hücre zeminleri ü
   assert.match(rules, /tr\.kolModelGroupParent\{background-color:color-mix\(in srgb,var\(--ui-accent\) 7%,var\(--ui-surface\)\)\}/);
   assert.match(rules, /tr\.kolModelGroupParent>td\.kolSpreadsheetRowGutter\{background-color:color-mix\(in srgb,var\(--ui-accent\) 7%,var\(--ui-surface\)\)\}/, 'yapışkan gutter bandı kesmez');
   assert.match(rules, /tr\.kolModelGroupParent:hover>td\{background-color:color-mix\(in srgb,var\(--ui-accent\) 11%,var\(--ui-surface\)\)!important\}/, 'ana renk satırında hover geri bildirimi kaybolmaz');
+  // Özgüllük sırası: genel hover (0,3,4) < ana renk hover (0,4,4) < satır seçimi
+  // :has(:checked) (0,4,5) < aralık/aktif hücre (#kolTable id'li). Hover, seçim ve
+  // aktif/düzenlenen hücre zeminini ezmemeli: seçicide id olmamalı.
+  const hover = rules.split('\n').find(line => line.includes('tr.kolModelGroupParent:hover>td{')) || '';
+  assert.equal(hover.slice(0, hover.indexOf('{')), 'html[data-ui-system="manifest"] .tablewrap tbody tr.kolModelGroupParent:hover>td');
   assert.doesNotMatch(rules, /tr\.kolModelGroupParent>td\{/, 'bant hücre zeminini ezmez');
   assert.match(rules, /tr\.kolModelGroupParent td\[data-key="modelKod"\] \.editCell\{[^}]*font-weight:700/);
 });
