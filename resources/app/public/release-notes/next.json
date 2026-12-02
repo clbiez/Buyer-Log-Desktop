@@ -69,6 +69,25 @@
       }
     },
     {
+      "id": "collection-model-group-hierarchy",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · Renk opsiyonları",
+        "en": "Collection · Colour options"
+      },
+      "title": {
+        "tr": "Ana renk ve alt opsiyonlar model bazında net ayrışır",
+        "en": "Main colour and colour options are clearly grouped per model"
+      },
+      "body": {
+        "tr": "Ana renk satırı artık hafif bir bantla model başlığı gibi görünür ve bir sonraki modeli ayırır. Alt opsiyonlarda Model Adı önünde \"└\" işareti bulunur; modelden gelen ve yalnız ana renkten değiştirilebilen hücreler soluk yazılır, renk özelindeki düzenlenebilir alanlar (Renk, Renk Kodu, Adet, Durum) koyu görünür. Renk özeline çevrilmiş alanın köşesinde küçük bir işaret bulunur.",
+        "en": "The main colour row now looks like a model header with a light band that separates it from the next model. Colour options show a \"└\" mark before the model name; cells that come from the model and can only be changed on the main colour are shown dimmed, while editable colour-specific fields (Colour, Colour Code, Quantity, Status) stay dark. A field made colour-specific has a small corner mark."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "table-row-hover-no-resize",
       "type": "fix",
       "module": {
