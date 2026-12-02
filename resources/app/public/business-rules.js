@@ -592,6 +592,18 @@
     return status === 'ambiguous' || status === 'manufacturer-conflict';
   }
 
+  // Koleksiyon Final FOB kapısı (istemci ve sunucu tek tanım). Satırda Licensor
+  // yokken belirsizlik / üretici çelişkisi hesabı durdurur. License dolu ama
+  // License Royalty kuralı hiç yoksa da durur: boş Licensor DTR (royalty yok)
+  // sayılırsa Final FOB = Supp. FOB sessizce düşük çıkar ve PS / LFL / Sezon
+  // Etkisi bu değerle hesaplanırdı. Kaynak siparişten (CP) Licensor bağlamı
+  // gelen satır kuralı o Licensor ile aramaya devam eder.
+  function collectionLicensorBlocksFob(status, rowLicensor, contextLicensor) {
+    if (norm(rowLicensor)) return false;
+    if (isUnresolvedLicensorStatus(status)) return true;
+    return status === 'missing-rule' && !norm(contextLicensor);
+  }
+
   function transitRuleSeasonMatches(rule, season) {
     const values = normalizeList(rule && rule.seasons, turkNorm);
     if (!values.length) return true;
@@ -1258,6 +1270,7 @@
     manufacturerMatchesLicensor,
     licenseHasOnlyNonDtrContracts,
     isUnresolvedLicensorStatus,
+    collectionLicensorBlocksFob,
     transitRuleSeasonMatches,
     transitRuleCountryMatches,
     transitRuleSpecificity,
