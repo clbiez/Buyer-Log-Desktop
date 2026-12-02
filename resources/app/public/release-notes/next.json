@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-02",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "PLM senkronu her zaman güncel görseli ve Tech Pack'i getirir",
+    "en": "PLM sync always brings the current image and Tech Pack"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "\"Eksikleri tamamla\" dışındaki her PLM senkronu görselleri PLM'den yeniden kontrol eder; Tech Pack değiştirilirken eskisi yalnız yenisi güvenle kaydedildikten sonra silinir.",
+    "en": "Every PLM sync other than \"Complete missing\" rechecks images against PLM; when a Tech Pack is replaced, the old one is removed only after the new one is safely saved."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "plm-image-refresh-all-revalidates",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon · PLM Sync",
+        "en": "Collection · PLM Sync"
+      },
+      "title": {
+        "tr": "\"Tümü\" görsel senkronu PLM'deki güncel görseli getirir",
+        "en": "\"All\" image sync brings the current PLM image"
+      },
+      "body": {
+        "tr": "PLM revize görseli aynı adresle verebildiği için \"Tümü\" modu değişen görseli kaçırabiliyordu. Artık \"Eksikleri tamamla\" dışındaki her görsel senkronu görseli PLM'den indirip içerikle karşılaştırır; içerik aynıysa hiçbir şey yazılmaz. Elle seçtiğiniz görseller korunur. \"Tümü\" büyük koleksiyonlarda daha uzun sürer ve daha fazla veri indirir; hızlı tamamlama için \"Eksikleri tamamla\" kullanılabilir.",
+        "en": "Because PLM can serve a revised image at the same address, \"All\" mode could miss a changed image. Now every image sync other than \"Complete missing\" downloads the image from PLM and compares its content; nothing is written if the content is the same. Images you picked manually are kept. \"All\" takes longer and downloads more data on large collections; use \"Complete missing\" for a quick fill."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "plm-tech-pack-safe-replace",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon · Model Dosyaları",
+        "en": "Collection · Model Files"
+      },
+      "title": {
+        "tr": "Tech Pack değiştirilirken model föysüz kalmaz",
+        "en": "A model is never left without a Tech Pack during replacement"
+      },
+      "body": {
+        "tr": "Tech Pack yeniden indirildiğinde eski dosya, dosya listesi kaydedilmeden önce siliniyordu; kayıt o anda başarısız olursa model Tech Pack'siz kalabiliyordu. Artık eski Tech Pack yalnız yenisi listeye güvenle kaydedildikten sonra silinir; kayıt başarısız olursa eski Tech Pack yerinde kalır.",
+        "en": "When a Tech Pack was downloaded again, the old file was deleted before the file list was saved; if saving failed at that moment, the model could be left without a Tech Pack. Now the old Tech Pack is removed only after the new one is safely saved to the list; if saving fails, the old Tech Pack stays in place."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

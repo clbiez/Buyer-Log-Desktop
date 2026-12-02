@@ -279,6 +279,10 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
     const ownership = technicalSheetOwnership.resolveTechnicalSheetOwnership(index, items.map(item => item.plmId), { fileExists: modelStoredFileExists });
     const saved = [];
     const storeFailed = [];
+    // Eski föyün baytları yalnız yeni dizin diske yazıldıktan SONRA silinir;
+    // aksi hâlde dizin yazımı başarısız olursa model föysüz kalırdı.
+    const replacedStoredNames = [];
+    const writtenStoredNames = [];
     for (const file of collected.files) {
       const meta = byPlmId.get(file.plmId);
       if (!meta || !meta.modelKey) { storeFailed.push({ plmId: file.plmId, error: 'Model anahtarı yok.', code: 'MODEL_KEY_REQUIRED' }); continue; }
@@ -289,13 +293,14 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
         const id = `mf_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
         const storedName = `${id}_${filename}`;
         fs.writeFileSync(resolveStoredFile(MODEL_FILES_ROOT, storedName), buffer);
+        writtenStoredNames.push(storedName);
         // Aynı PLM ID için önceki canonical PLM föyünü değiştir; dil varyantı
         // ikinci bir source of truth yaratamaz. Kullanıcının kendi
         // yüklediği dosyalara (plmSource'u olmayanlara) DOKUNULMAZ.
         for (let i = index.length - 1; i >= 0; i -= 1) {
           const old = index[i];
           if (old && old.modelKey === meta.modelKey && old.plmSource === 'technical-sheet') {
-            try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, old.storedName)); } catch (err) { if (err && err.code !== 'ENOENT') throw err; }
+            if (old.storedName) replacedStoredNames.push(old.storedName);
             index.splice(i, 1);
           }
         }
@@ -311,7 +316,21 @@ async function downloadTechnicalSheets(profile, items, language, options = {}) {
         storeFailed.push({ plmId: file.plmId, error: String(err && err.message || err).slice(0, 300), code: 'MODEL_FILE_WRITE_FAILED' });
       }
     }
-    if (saved.length || ownership.migrated.length) writeModelFilesIndex(index);
+    if (saved.length || ownership.migrated.length) {
+      try {
+        writeModelFilesIndex(index);
+      } catch (err) {
+        for (const storedName of writtenStoredNames) {
+          try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, storedName)); } catch (_) { /* öksüz kalırsa bile eski kayıt bozulmaz */ }
+        }
+        throw err;
+      }
+      const stillReferenced = new Set(index.map(item => item && item.storedName).filter(Boolean));
+      for (const storedName of replacedStoredNames) {
+        if (stillReferenced.has(storedName)) continue;
+        try { fs.unlinkSync(resolveStoredFile(MODEL_FILES_ROOT, storedName)); } catch (err) { if (!err || err.code !== 'ENOENT') console.warn('Eski teknik föy dosyası silinemedi:', err && err.message); }
+      }
+    }
 
     const failed = [...collected.failed, ...storeFailed];
     userAccess.appendAudit(profile, 'PLM_SYNC_MODEL_FILES', 'corenectum', {
