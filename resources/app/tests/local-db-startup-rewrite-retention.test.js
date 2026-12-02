@@ -187,3 +187,31 @@ test('yerel DB tanı satırı journal\'ın yerleşmiş ve açık sayısını ay�
   assert.equal(counts.journalSettled, 1);
   assert.equal(counts.journalOpen, 2);
 });
+
+/* 8.0.34 saha (8.0.33 logu): journalSettled=1085, journalOpen=0, ama açılış bakımı (güncelleme denemesi
+   onayından sonra çalışır) bitmeden sunucu bellek taşmasıyla çöküyordu: 2 GB DB okunduktan sonra yerleşmiş
+   payload'lar 3,5 GB heap tutuyordu. Yerleşmiş önek artık okuma anında BELLEKTE düşer (diske yazılmaz —
+   deneme sırasında yazma yok); küçülmüş hal ilk bakımda tek anlık görüntüyle kalıcı olur. */
+test('okuma anında yerleşmiş journal bellekte budanır, dosya bakıma kadar değişmez, bakım bir kez yazar', async t => {
+  const { file, openIds } = await settledFixture(t, { total: 300, journalRetention: false });
+  const before = stamp(file);
+  const db = createLocalDb(file, { walMaxBytes: 64 * 1024 * 1024 });
+  const state = await db.read();
+  assert.equal(state.journal.length, 25 + openIds.length, 'settled prefix is dropped in memory at load');
+  assert.deepEqual(state.journal.slice(-openIds.length).map(item => item.eventId), openIds, 'open events stay');
+  assert.equal(stamp(file), before, 'reading must not write the snapshot (update trial safety)');
+  const hash = await db.businessHash();
+  const result = await db.pruneJournal();
+  assert.equal(result.skipped, false);
+  assert.ok(stamp(file) !== before, 'maintenance persists the smaller state once');
+  // Diskteki anlık görüntü artık budanmış journal'ı taşır (WAL olmadan da).
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).journal.length, 25 + openIds.length, 'persisted snapshot holds the pruned journal');
+  assert.deepEqual(await db.pruneJournal(), { pruned: 0, skipped: true }, 'nothing left to persist');
+  const reopened = createLocalDb(file);
+  assert.equal((await reopened.read()).journal.length, 25 + openIds.length);
+  assert.equal(await reopened.businessHash(), hash);
+  // Kapatılmış saklama okuma anında da budamaz.
+  const off = await settledFixture(t, { total: 200, journalRetention: false });
+  const offDb = createLocalDb(off.file, { journalRetention: false });
+  assert.equal((await offDb.read()).journal.length, 200 + off.openIds.length);
+});
