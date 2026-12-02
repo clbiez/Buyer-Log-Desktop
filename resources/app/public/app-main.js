@@ -21732,7 +21732,7 @@ function applyViewState(data){
     kolPictureHidden=!!v.pictureHidden;
     if(v.imgSize) kolImgSize=kolNormalizeImgSize(v.imgSize);
     kolColWidths={...(v.widthPx||{})};
-    kolSort={key:kolColDefs().some(c=>c.k===v.sorting?.key)?v.sorting.key:null,dir:Number(v.sorting?.dir)===-1?-1:1};
+    kolSort={key:kolColDefs().some(c=>c.k===v.sorting?.key)||kolIsPercentSortKey(v.sorting?.key)?v.sorting.key:null,dir:Number(v.sorting?.dir)===-1?-1:1};
     if(v.freeze&&typeof v.freeze==='object')state.freeze.koleksiyon={left:Number(v.freeze.left)||0,right:Number(v.freeze.right)||0,...(Number(v.freeze.pane)>0?{pane:Math.round(Number(v.freeze.pane))}:{})};
     else delete state.freeze.koleksiyon;
     saveKolColState();
@@ -31054,6 +31054,57 @@ const KOL_PRICE_DETAIL_FIELDS=Object.freeze([
   {k:'__ekPeriod__',anchor:'endeksmatik',tr:'Endeksmatik Dönem',en:'Endeksmatik Period',type:'text',value:v=>{const m=v.ek?.months;if(!m)return '';const f=x=>kolMonthDisplay(x)||x||'—';return `${f(m.previousOrderMonth)} → ${f(m.newOrderMonth)}`;}},
 ].map(field=>Object.freeze({...field,group:field.anchor==='endeksmatik'||field.anchor==='ydLanded'||field.anchor==='trLanded'?'Endeksmatik & Avantaj':'Fiyatlandırma'}))); // i18n-ignore — grup anahtarı
 const KOL_PRICE_DETAIL_BY_KEY=Object.freeze(Object.fromEntries(KOL_PRICE_DETAIL_FIELDS.map(field=>[field.k,field])));
+/* v2026-12-02 — % SIRALAMASI. Hücresinde % etiketi taşıyan türetilmiş sütunlar
+   başlığa tıklanınca ekrandaki % değerine göre sıralanır. Değer, hücreyi çizen
+   modelin kendisinden okunur (sıralama ile görünen % ayrışamaz); % yoksa satır
+   yöne bakmadan sona kalır. Birleşik "Previous Season / LFL / Sezon Etkisi"
+   hücresi, Detay görünümündeki ayrı sütunlarla aynı üç anahtarı kullanır. */
+const KOL_PERCENT_SORT_KEYS=Object.freeze(['__priceStrip__','__landedSummary__','__bestPrice__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__']);
+const KOL_LFL_PERCENT_SORT_KEYS=Object.freeze(['__previousSeason__','__lfl__','__seasonImpact__']);
+function kolIsPercentSortKey(key){return KOL_PERCENT_SORT_KEYS.includes(key)||KOL_PRICE_DETAIL_BY_KEY[key]?.type==='pct';}
+// Karşılaştırıcı sıcak yoldur: anahtar sınıflandırması karşılaştırma başına değil, anahtar değişince bir kez yapılır.
+let kolPercentSortKeyMemo={key:undefined,value:false};
+function kolActiveSortIsPercent(){
+  const key=kolSort.key;
+  if(kolPercentSortKeyMemo.key!==key)kolPercentSortKeyMemo={key,value:kolIsPercentSortKey(key)};
+  return kolPercentSortKeyMemo.value;
+}
+function kolPercentSortValue(row,key){
+  if(!row)return null;
+  let value=null;
+  try{
+    if(key==='__priceStrip__')value=kolPriceStripModel(row).delta?.percent;
+    else if(key==='__landedSummary__')value=kolLandedCalc(kolGroupSummaryEffectiveLandedRow(row)).profitPct;
+    else if(key==='__bestPrice__')value=kolBestPriceTargetDelta(row)?.percent;
+    else if(key==='__confirmedPrice__'){const shown=kolConfirmedDisplay(row);value=shown?kolPriceTargetDelta(row,shown.price)?.percent:null;}
+    else if(KOL_LFL_PERCENT_SORT_KEYS.includes(key))value=window.BLCollectionLfl?.percent?.(row,window.BLCollectionLfl.modeForKey(key));
+    else if(KOL_PRICE_DETAIL_BY_KEY[key]?.type==='pct')value=kolPriceDetailRaw(KOL_PRICE_DETAIL_BY_KEY[key],row);
+  }catch(_){value=null;}
+  const n=Number(value);
+  return value==null||value===''||!Number.isFinite(n)?null:n;
+}
+// Tek sıralama geçişinde satır başına bir kez hesaplanır (LFL/landed modeli karşılaştırma başına yeniden kurulmaz).
+let kolPercentSortCache=null;
+function kolPercentSortRead(row,key){
+  const cache=kolPercentSortCache;
+  if(cache&&cache.has(row))return cache.get(row);
+  const value=kolPercentSortValue(row,key);
+  if(cache)cache.set(row,value);
+  return value;
+}
+const kolSortArrow=key=>kolSort.key===key?(kolSort.dir===1?'▲':'▼'):'';
+function kolPercentSortButtonHtml(key,label){
+  const tip=appLang==='en'?`Sort by %: ${label}`:`%'ye göre sırala: ${label}`;
+  return `<button type="button" class="kolPctSortBtn${kolSort.key===key?' isActive':''}" data-kol-pct-sort="${escapeHtml(key)}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${escapeHtml(label)}<span class="arrow">${kolSortArrow(key)}</span></button>`;
+}
+// Başlık etiketi: % sıralanabilir sütunda buton; birleşik referans hücresinde üç ayrı alt başlık.
+function kolHeaderLabelHtml(d){
+  if(d.kind==='priceReferences'&&(d.folds||[]).length){
+    return `<span class="thLabel kolPctSortParts">${d.folds.map(key=>kolPercentSortButtonHtml(key,kolSyntheticColLabel(key))).join('<span class="kolPctSortSep" aria-hidden="true">/</span>')}</span>`;
+  }
+  if(kolIsPercentSortKey(d.k))return `<span class="thLabel">${kolPercentSortButtonHtml(d.k,d.label)}</span>`;
+  return `<span class="thLabel">${escapeHtml(d.label)}</span>`;
+}
 let kolPriceDetailCache=new WeakMap();
 function kolPriceDetailValues(row){
   if(!row)return null;
@@ -31988,6 +32039,11 @@ window.BLTableSearch.fieldTokenTexts=inputId=>{
 let kolCheckFilter = '';
 function kolCompareRowsForActiveSort(a,b,rowsForSchema){
   if(!kolSort.key)return 0;
+  if(kolActiveSortIsPercent()){
+    const x=kolPercentSortRead(a,kolSort.key),y=kolPercentSortRead(b,kolSort.key);
+    if((x==null)!==(y==null))return x==null?1:-1;
+    return x==null?0:(x-y)*kolSort.dir;
+  }
   const col=kolColDefs().find(c=>c.k===kolSort.key);
   let x=kolSort.key==='exToRetail'?kolExToRetailDays(a):kolEffectiveValue(a,kolSort.key);
   let y=kolSort.key==='exToRetail'?kolExToRetailDays(b):kolEffectiveValue(b,kolSort.key);
@@ -32036,6 +32092,8 @@ function kolGroupAwareOrder(rows,searchTerms=[]){
   });
   const parentOf=block=>block.rows.find(row=>row.modelGroupRole==='parent')||block.allMembers?.find?.(row=>row.modelGroupRole==='parent')||block.rows[0];
   if(kolSort.key){
+    kolPercentSortCache=kolIsPercentSortKey(kolSort.key)?new Map():null;
+    try{
     const colorSpecific=kolIsColorSpecific(kolSort.key);
     blocks.forEach(block=>{
       if(block.rows.length<2)return;
@@ -32049,6 +32107,7 @@ function kolGroupAwareOrder(rows,searchTerms=[]){
       const cmp=kolCompareRowsForActiveSort(parentOf(a),parentOf(b),source);
       return cmp||a.firstIndex-b.firstIndex;
     });
+    }finally{kolPercentSortCache=null;}
   }else{
     blocks.forEach(block=>{
       if(block.rows.length<2)return;
@@ -34739,6 +34798,8 @@ function renderKol(){
   renderKolQuickFilters();
   renderKolScopeFilters();
   updateKolSendBtnState();
+  // % sıralaması fiyat ayrıntılarını filteredKol içinde okur: önbellek sıralamadan önce tazelenir.
+  kolPriceDetailCache=new WeakMap();
   const logicalRows=filteredKol(),rows=kolPresentationRows(logicalRows);
   window.BLTableSearchFeedback?.render('kolSearch',logicalRows,kolSearchHaystack,appLang==='en');
   renderKolEmptyState(logicalRows);
@@ -34755,14 +34816,13 @@ function renderKol(){
   const visibleRows=renderTableRangeControls(table,'koleksiyon',rows,renderKol);
   const thead=table.querySelector('thead'),tbody=table.querySelector('tbody'),colgroup=table.querySelector('colgroup');
   const descriptors=kolDisplayDescriptors();
-  if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>['lfl','previousSeason','priceReferences','seasonImpact'].includes(d.kind)))void window.BLCollectionLfl?.ensure();
+  if(document.body.dataset.activeTab==='koleksiyon'&&(descriptors.some(d=>['lfl','previousSeason','priceReferences','seasonImpact'].includes(d.kind))||KOL_LFL_PERCENT_SORT_KEYS.includes(kolSort.key)))void window.BLCollectionLfl?.ensure();
   if(document.body.dataset.activeTab==='koleksiyon'&&descriptors.some(d=>d.kind==='modelClass'))void window.BLModelClassUI?.ensure();
   descriptors.forEach(descriptor=>{
     if(descriptor.kind==='base')descriptor.col._blSchema=columnSchemaFor(descriptor.col,logicalRows);
   });
   // Açık teklif durumu render başına BİR kez kurulur (Teklif & Onay şeridi + Veri Sağlığı).
   try{kolQuoteIndexCache=window.BL_QUOTATIONS?.collectionQuoteIndex?.()||null;}catch(_){kolQuoteIndexCache=null;}
-  kolPriceDetailCache=new WeakMap();
   syncKolPriceViewToggle();renderKolHealthBar();scheduleKolHealthCount();
   const pictureVisible=!kolPictureHidden;
   const fixedColCount=pictureVisible?2:1;
@@ -34785,22 +34845,22 @@ function renderKol(){
       const key=KOL_MODEL_CLASS_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
       return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="kolComputedHeader${isFiltered?' columnFilterActive':''}" title="${escapeHtml(window.BLModelClassUI?.headerTitle?.()||'')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span>${window.BLModelClassUI?.headerExtras?.()||''}<button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-mc-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter by attributes':'Özelliklere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
     }
-    if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
-    if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
-    if(d.kind==='best') return `<th data-kcol="${d.k}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
+    if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
+    if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
+    if(d.kind==='best') return `<th data-kcol="${d.k}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
     if(d.kind==='confirmedName'){
       const key=KOL_CONFIRMED_NAME_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
-      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="${isFiltered?'columnFilterActive':''}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span><button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
+      return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="${isFiltered?'columnFilterActive':''}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner">${kolHeaderLabelHtml(d)}<button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
     }
-    if(d.kind==='confirmedPrice') return `<th data-kcol="${d.k}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
+    if(d.kind==='confirmedPrice') return `<th data-kcol="${d.k}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
     if(d.kind==='priceDetail'){
       const tip=d.field.input?(appLang==='en'?'Editable input of the landed calculation':'Landed hesabının düzenlenebilir girdisi'):(appLang==='en'?'Calculated detail':'Hesaplanan ayrıntı');
-      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceDetailHeader${d.field.input?' isInput':''}" title="${escapeHtml(tip)}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
+      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceDetailHeader${d.field.input?' isInput':''}" title="${escapeHtml(tip)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
     }
     if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='priceReferences'){
       const foldLabels=(d.folds||[]).map(key=>key.startsWith('__')?L(KOL_SYNTHETIC_COL_META[key]?.label||key):kolColumnLabel(kolColDefs().find(c=>c.k===key)||{k:key,label:key})).join(' · ');
       const tip=(appLang==='en'?'Compact price view: ':'Kompakt fiyat görünümü: ')+foldLabels+(appLang==='en'?' · switch to Detail above to see separate columns':' · ayrı sütunlar için yukarıdan Detay görünümüne geç');
-      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceViewHeader" title="${escapeHtml(tip)}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
+      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceViewHeader" title="${escapeHtml(tip)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
     }
     return `<th data-kcol="${d.k}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
   }).join('');
@@ -34835,6 +34895,11 @@ function renderKol(){
         onShowAll:()=>{kolHiddenCols.clear();kolPictureHidden=false;saveKolColState();renderKol();},
       });
     });
+    th.querySelectorAll('[data-kol-pct-sort]').forEach(button=>button.addEventListener('click',event=>{
+      event.stopPropagation();
+      const sortKey=button.dataset.kolPctSort;
+      releaseKolTransientTopRow();kolSort={key:sortKey,dir:kolSort.key===sortKey?-kolSort.dir:1};renderKol();
+    }));
     if(descriptor?.kind==='base'&&!descriptor.col.noFilter){
       th.querySelector('.thLabel')?.addEventListener('click',()=>{releaseKolTransientTopRow();kolSort={key,dir:kolSort.key===key?-kolSort.dir:1};renderKol();});
       th.querySelector('.kolThFilterBtn')?.addEventListener('click',e=>{e.stopPropagation();openKolHeaderFilter(key,e.currentTarget);});
