@@ -847,7 +847,14 @@
   function selectionHas(req,modelKey){return Boolean(state.selection.get(req.id)?.has(modelKey));}
   function pruneSelection(req,models){const set=selectionSet(req);if(!set)return;const keep=new Set(models.map(model=>model.modelKey));[...set].forEach(key=>{if(!keep.has(key))set.delete(key);});if(!set.size)state.selection.delete(req.id);}
   function selectedModels(view){const set=selectionSet(view.req);return set?.size?matrixCurrent(view).models.filter(model=>set.has(model.modelKey)):[];}
-  function activeMatrixView(){for(const host of document.querySelectorAll('[data-pd-matrix]')){const view=matrixViews.get(host);if(view&&host.isConnected&&host.getClientRects().length)return view;}return null;}
+  // Ortak seçim çubuğu bunu her tıklama/tuş bırakmada sorar: yerleşim ölçümü ya da matris yeniden eşlemesi yapılmaz.
+  // Masa tek bir matris kabı çizer; başka alt sekmede kap DOM'dan çıkar.
+  function activeMatrixView(){for(const host of document.querySelectorAll('[data-pd-matrix]')){const view=matrixViews.get(host);if(view&&host.isConnected)return view;}return null;}
+  function selectedCountNow(){
+    if(!state.selection.size)return 0;
+    const view=activeMatrixView(),set=view&&state.selection.get(view.req.id);if(!set?.size)return 0;
+    let count=0;for(const model of view.matrix.models)if(set.has(model.modelKey))count++;return count;
+  }
   function syncSelection(view){
     const {host,scroll,req}=view,set=selectionSet(req),models=matrixCurrent(view).models,count=set?.size||0;
     scroll.querySelectorAll('tr[data-pd-model]').forEach(row=>{
@@ -1890,5 +1897,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:()=>{const view=activeMatrixView();return view?selectedModels(view).length:0;},clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,setHistoryContext,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
 })();

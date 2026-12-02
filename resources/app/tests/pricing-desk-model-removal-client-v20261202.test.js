@@ -159,3 +159,10 @@ test('ortak seçim çubuğu Fiyat Masası için "model seçili · Kopyala · Sil
   assert.match(BAR, /if\(lastKey==='quotations'\)root\.BLPricingDesk\?\.clearSelection\?\.\(\);else root\.BLManagedSelection\?\.clear\(lastKey\);/);
   assert.match(DESK, /id="pdCopySelectedBtn"/);assert.match(DESK, /\$\{canEdit\?`<button type="button" id="pdDeleteSelectedBtn"/, 'görüntüleme yetkisinde Sil yok');
 });
+test('seçim çubuğunun sayım sorgusu seçim yokken sıfır maliyetlidir (yerleşim ölçümü / matris eşlemesi yok)', () => {
+  const fn = DESK.slice(DESK.indexOf('  function selectedCountNow(){'), DESK.indexOf('\n  }', DESK.indexOf('  function selectedCountNow(){')));
+  assert.match(fn, /if\(!state\.selection\.size\)return 0;/);
+  assert.doesNotMatch(fn, /matrixCurrent|getClientRects|getBoundingClientRect|offsetParent/);
+  assert.doesNotMatch(DESK.slice(DESK.indexOf('  function activeMatrixView(){'), DESK.indexOf('\n', DESK.indexOf('  function activeMatrixView(){'))), /getClientRects|offsetParent/);
+  assert.match(DESK, /selectedCount:selectedCountNow,/);
+});
