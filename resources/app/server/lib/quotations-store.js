@@ -133,6 +133,8 @@ function normalizeItem(value) {
     picture: clean(src.picture, 5000000), inStoreMonth: clean(src.inStoreMonth, 120), quantity, targetPrice: clean(src.targetPrice, 120),
     manufacturer: clean(src.manufacturer, 240), manufacturerEmail: clean(src.manufacturerEmail, 320), price: clean(src.price, 120),
     approved: Boolean(src.approved), dropped: Boolean(src.dropped),
+    // v2026-12-02: model fiyat talebinden silindi (geri alınabilir satır durumu; yalnız setLinesRemoved değiştirir).
+    removed: Boolean(src.removed),
     priceLabel: clean(src.priceLabel, 120), priceNote: clean(src.priceNote, 500), options: normalizeOptions(src.options),
     // Fiyat Defteri: satır revizyonu, son değişiklik ve değişmez olay kaydı.
     rev: Number.isFinite(Number(src.rev)) && Number(src.rev) > 0 ? Math.floor(Number(src.rev)) : 0,
@@ -516,7 +518,8 @@ function keepConcurrentLines(current, items) {
   const kept = (current.items || []).filter(item => !sent.has(item.id));
   if (!kept.length) return items;
   const before = new Set((current.items || []).map(item => item.id));
-  const occupied = new Set(kept.map(qCellKey));
+  // Silinmiş satır hücreyi "dolu" tutmaz: aynı model × üretici yeniden eklendiğinde yeni satır düşmez.
+  const occupied = new Set(kept.filter(item => !item.removed).map(qCellKey));
   const fresh = items.filter(item => before.has(item.id) || !occupied.has(qCellKey(item)) || item.price || item.approved || item.dropped || (item.history || []).length || (item.options || []).length || item.priceLabel || item.priceNote);
   return [...fresh, ...kept];
 }
@@ -526,7 +529,8 @@ function keepUsedManufacturers(current, incoming) {
   const listed = new Set(incoming.manufacturers.map(item => key(item.name)));
   const missing = (current.manufacturers || []).filter(item => { const k = key(item.name); return k && !listed.has(k); });
   if (!missing.length) return incoming.manufacturers;
-  const used = new Set([...new Set(incoming.items.map(item => item.manufacturer))].map(key));
+  // Silinmiş satır bir üreticiyi "kullanmaz": yeniden adlandırılan/çıkarılan üretici, yalnız silinmiş satırlarda kaldı diye hayalet sütun olarak geri gelmez.
+  const used = new Set([...new Set(incoming.items.filter(item => !item.removed).map(item => item.manufacturer))].map(key));
   const kept = missing.filter(item => { const k = key(item.name); if (listed.has(k) || !used.has(k)) return false; listed.add(k); return true; });
   return kept.length ? [...incoming.manufacturers, ...kept] : incoming.manufacturers;
 }
@@ -540,6 +544,7 @@ function rawItems(payload) {
 }
 // Yeni bir satırın ilk durumu deftere yazılır (fiyat ve/veya onay).
 function seedLine(line, profile, request) {
+  line = { ...line, removed: false };
   const empty = { price: '', approved: false, dropped: false, history: [], rev: 0 };
   const result = ledger.applyLineChange(empty, { price: line.price, dropped: line.dropped, approved: line.approved }, profile, { round: request.round || 1, source: 'manual' });
   return result.changed ? { ...line, price: result.line.price, approved: result.line.approved, dropped: result.line.dropped, history: result.line.history, rev: result.line.rev, updatedAt: result.line.updatedAt, updatedBy: result.line.updatedBy } : { ...line, history: [], rev: 0 };
@@ -570,7 +575,9 @@ function reconcileLines(current, items, raws, profile) {
     const raw = raws.get(entry.id);
     const item = keepLineOptions(entry, prev, raw);
     const baseRev = raw && raw.rev != null && raw.rev !== '' && Number.isFinite(Number(raw.rev)) ? Number(raw.rev) : null;
-    const keep = { history: prev.history, rev: prev.rev, updatedAt: prev.updatedAt, updatedBy: prev.updatedBy };
+    // Silme işaretini tam kayıt değiştiremez (yalnız setLinesRemoved): alanı bilmeyen eski sürüm istemcinin
+    // kaydı silinmiş satırı geri getirmez, yeni istemci zaten silinmiş satırı göndermez.
+    const keep = { history: prev.history, rev: prev.rev, updatedAt: prev.updatedAt, updatedBy: prev.updatedBy, removed: Boolean(prev.removed) };
     // Ana fiyat ile alternatifler yer değiştirebildiği için eski revizyon fiyatla birlikte bunları da ezemez.
     if (baseRev != null && baseRev < (prev.rev || 0)) return { ...item, price: prev.price, approved: prev.approved, dropped: prev.dropped, priceLabel: prev.priceLabel || '', priceNote: prev.priceNote || '', options: prev.options || [], ...keep };
     const result = ledger.applyLineChange(prev, { price: item.price, dropped: item.dropped, approved: item.approved }, profile, { round: current.round || 1, source: 'manual' });
@@ -578,7 +585,7 @@ function reconcileLines(current, items, raws, profile) {
     // bunları görmemiş eski revizyonlu bir tam kayıt yukarıdaki kuralla onları ezemez.
     if (!result.changed && !sameLineOptions(item, prev)) return { ...item, price: prev.price, approved: prev.approved, dropped: prev.dropped, ...keep, rev: (prev.rev || 0) + 1 };
     if (!result.changed) return { ...item, price: prev.price, approved: prev.approved, dropped: prev.dropped, ...keep };
-    return { ...item, price: result.line.price, approved: result.line.approved, dropped: result.line.dropped, history: result.line.history, rev: result.line.rev, updatedAt: result.line.updatedAt, updatedBy: result.line.updatedBy };
+    return { ...item, price: result.line.price, approved: result.line.approved, dropped: result.line.dropped, history: result.line.history, rev: result.line.rev, updatedAt: result.line.updatedAt, updatedBy: result.line.updatedBy, removed: Boolean(prev.removed) };
   });
 }
 function editDenied(message) {
@@ -654,6 +661,53 @@ function patchLines(profile,id,changes,options={}){
   const changed=results.some(result=>result.changed);
   const saved=changed?saveStore(store,options):store;
   return {ok:true,request,affected:[],changed,revision:saved._revision,outcomes:changes.map(change=>({key:change.lineId,status:'accepted'}))};
+}
+/* MODEL SİLME / GERİ ALMA (POST /api/quotations/:id/lines/removed). Modelin satırları silinmez;
+   defter olayıyla `removed` durumuna geçer (drop gibi): cihazlar ve Shared Hub kopyaları arasında
+   yakınsar, fiyat ve geçmiş korunur, geri alınabilir. İstemci silinmiş satırları göstermez.
+   Geri alınan onaylı satır, bu arada aynı modelde onaylanmış etkin bir satır varsa onaysız döner
+   (model başına tek onay). Tek kayıtla yazılır. */
+function setLinesRemoved(profile, id, lineIds, removed, options = {}) {
+  const store = options.batchStore || loadStore(), request = findRequest(store, id);
+  if (!request) return null;
+  if (!canEdit(profile, request)) throw editDenied('Bu quotation kaydını düzenleme yetkiniz bulunmuyor.');
+  const invalid = () => Object.assign(new Error('Silinecek satır listesi geçersiz. / Invalid line list.'), { code: 'QUOTATION_REMOVE_INVALID', statusCode: 400 });
+  const ids = [...new Set((Array.isArray(lineIds) ? lineIds : []).map(cleanId).filter(Boolean))];
+  if (!ids.length || ids.length > MAX_ITEMS) throw invalid();
+  const targets = new Set(ids);
+  if (ids.some(lineId => !request.items.some(item => item.id === lineId))) throw invalid();
+  options.assertAuthority?.();
+  const at = now(), flag = Boolean(removed), skipped = [];
+  const cellKey = item => `${item.modelKey}\u0000${clean(item.manufacturer, 240).toLocaleUpperCase('tr-TR')}`;
+  // Geri almada: model bu arada aynı üreticiyle yeniden eklendiyse hücre doludur → eski satır silinmiş kalır
+  // (hücrede iki etkin satır olmaz). Model başına tek onay: aynı sahip + kaynakta (bu ya da diğer talepler)
+  // etkin onaylı satır varsa geri gelen satır onaysız döner (patchLine'daki kuralla aynı kapsam).
+  const occupied = new Set(request.items.filter(item => !targets.has(item.id) && !item.removed).map(cellKey));
+  const approvedModels = new Set();
+  if (!flag) for (const other of store.requests) {
+    if (other.archived || other.source !== request.source || other.ownerId !== request.ownerId) continue;
+    for (const item of other.items || []) if (!item.removed && item.approved && !(other.id === request.id && targets.has(item.id))) approvedModels.add(item.modelKey);
+  }
+  let changed = false;
+  request.items = request.items.map(item => {
+    if (!targets.has(item.id)) return item;
+    if (!flag && item.removed && occupied.has(cellKey(item))) { skipped.push(item.id); return item; }
+    const patch = { removed: flag };
+    if (!flag && item.approved && approvedModels.has(item.modelKey)) patch.approved = false;
+    const result = ledger.applyLineChange(item, patch, profile, { round: request.round || 1, source: options.source === 'undo' ? 'undo' : 'manual', at });
+    if (!result.changed) return item;
+    changed = true;
+    return { ...item, ...result.line };
+  });
+  // Geri gelen satırın üreticisi listede yoksa (ör. bu arada listeden çıkmışsa) sütunu yeniden açılır.
+  if (!flag && changed) {
+    const listed = new Set((request.manufacturers || []).map(item => clean(item.name, 240).toLocaleUpperCase('tr-TR')));
+    for (const item of request.items) if (targets.has(item.id) && !item.removed) { const name = clean(item.manufacturer, 240), k = name.toLocaleUpperCase('tr-TR'); if (name && !listed.has(k)) { listed.add(k); request.manufacturers = [...(request.manufacturers || []), normalizeManufacturer({ name, email: item.manufacturerEmail || '' })]; } }
+  }
+  if (!changed) return { request, changed: false, skipped };
+  request.updatedAt = at;
+  if (!options.batchStore) saveStore(store, options);
+  return { request, changed: true, skipped };
 }
 /* Yeni pazarlık turu: sonraki teklif olayları bu tur numarasını taşır. */
 function startRound(profile, id, note = '', options = {}) {
@@ -748,6 +802,10 @@ function mergeRequests(profile, sourceId, targetId) {
   [...target.items, ...source.items].forEach(raw => {
     const item = normalizeItem(raw), key = itemKey(item), current = items.get(key);
     if (!current) { items.set(key, item); return; }
+    // Silinmiş satır (removed) etkin satırla birleşmez: etkin satırın fiyatı/onayı silinmiş satıra gömülmez,
+    // silinmiş satırın onayı/fiyatı etkin satıra taşınmaz. Silinmiş satır geçmişi için ayrı anahtarla kalır.
+    if (item.removed && !current.removed) { items.set(`${key}\u0000removed:${item.id}`, item); return; }
+    if (current.removed && !item.removed) { items.set(`${key}\u0000removed:${current.id}`, current); items.set(key, item); return; }
     const merged = { ...current };
     for (const field of ['orderCode','plmId','modelCode','license','category','colour','fabric','season','picture','inStoreMonth','targetPrice','manufacturerEmail','price']) {
       if (!clean(merged[field], field === 'picture' ? 5000000 : 1000) && clean(item[field], field === 'picture' ? 5000000 : 1000)) merged[field] = item[field];
@@ -817,7 +875,7 @@ function approveLine(profile,id,lineId,approved,options={}){
 }
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
-  FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
+  FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
   loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

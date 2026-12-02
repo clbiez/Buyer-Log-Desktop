@@ -17,7 +17,8 @@
 
 const MAX_HISTORY = 200;
 const MAX_ROUNDS = 50;
-const EVENT_TYPES = new Set(['offer', 'approve', 'unapprove', 'drop', 'undrop']);
+// remove/restore (v2026-12-02): model fiyat talebinden silindi / geri alındı (satır durumu `removed`).
+const EVENT_TYPES = new Set(['offer', 'approve', 'unapprove', 'drop', 'undrop', 'remove', 'restore']);
 const EVENT_SOURCES = new Set(['manual', 'matrix', 'paste', 'import', 'bulk', 'exclusive', 'merge', 'legacy', 'ai', 'collection', 'undo']);
 
 function clean(value, max = 500) { return String(value == null ? '' : value).trim().slice(0, max); }
@@ -113,6 +114,7 @@ function lineEvents(before, after, profile, { round = 1, source = 'manual', at =
   // Fiyatın silinmesi de bir olaydır (boş teklif = geri çekildi); defterde iz kalır.
   if (!samePrice(prev.price, next.price) && (clean(next.price, 120) || clean(prev.price, 120))) events.push(makeEvent('offer', profile, { price: clean(next.price, 120), round, source, at }));
   if (Boolean(prev.dropped) !== Boolean(next.dropped)) events.push(makeEvent(next.dropped ? 'drop' : 'undrop', profile, { round, source, at }));
+  if (Boolean(prev.removed) !== Boolean(next.removed)) events.push(makeEvent(next.removed ? 'remove' : 'restore', profile, { round, source, at }));
   if (Boolean(prev.approved) !== Boolean(next.approved)) events.push(makeEvent(next.approved ? 'approve' : 'unapprove', profile, { round, source, at }));
   return events.filter(Boolean);
 }
@@ -125,6 +127,7 @@ function applyLineChange(line, patch, profile, options = {}) {
   if (Object.prototype.hasOwnProperty.call(patch, 'price')) next.price = clean(patch.price, 120);
   if (Object.prototype.hasOwnProperty.call(patch, 'dropped')) next.dropped = Boolean(patch.dropped);
   if (Object.prototype.hasOwnProperty.call(patch, 'approved')) next.approved = Boolean(patch.approved);
+  if (Object.prototype.hasOwnProperty.call(patch, 'removed')) next.removed = Boolean(patch.removed);
   // Geçerli fiyatı olmayan satır onaylı kalamaz (istemcideki qApplyPrice ile aynı kural).
   if (next.approved && priceNumber(next.price) == null) next.approved = false;
   const at = options.at || now();
@@ -170,13 +173,14 @@ function newerRequest(a, b) {
 const manufacturerKey = value => clean(value, 240).toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
 // Alternatif fiyat / etiket de durumdur (defterlenmez; düşerse kaybolur).
 function lineHasState(item) {
-  return Boolean(clean(item && item.price, 120) || (item && item.approved) || (item && item.dropped) || (Array.isArray(item && item.history) && item.history.length)
+  return Boolean(clean(item && item.price, 120) || (item && item.approved) || (item && item.dropped) || (item && item.removed) || (Array.isArray(item && item.history) && item.history.length)
     || (Array.isArray(item && item.options) && item.options.length) || clean(item && item.priceLabel, 120) || clean(item && item.priceNote, 500));
 }
-const sameLineState = (a, b) => a.updatedBy === b.updatedBy && a.price === b.price && Boolean(a.approved) === Boolean(b.approved) && Boolean(a.dropped) === Boolean(b.dropped) && a.priceLabel === b.priceLabel && a.priceNote === b.priceNote;
+const sameLineState = (a, b) => a.updatedBy === b.updatedBy && a.price === b.price && Boolean(a.approved) === Boolean(b.approved) && Boolean(a.dropped) === Boolean(b.dropped) && Boolean(a.removed) === Boolean(b.removed) && a.priceLabel === b.priceLabel && a.priceNote === b.priceNote;
 // Aynı zaman damgalı iki satır kopyasında seçim içerikten yapılır; hangi talep kopyasının "yeni" sayıldığından bağımsızdır.
 function lineStateKey(item) {
-  return JSON.stringify([clean(item.updatedAt, 80), clean(item.updatedBy, 160), clean(item.price, 120), Boolean(item.approved), Boolean(item.dropped), clean(item.priceLabel, 120), clean(item.priceNote, 500)]);
+  // removed son öğedir: diğer her şey eşitken (alanı bilmeyen eski sürüm kopyası) silme kazanır ("true" > "false").
+  return JSON.stringify([clean(item.updatedAt, 80), clean(item.updatedBy, 160), clean(item.price, 120), Boolean(item.approved), Boolean(item.dropped), clean(item.priceLabel, 120), clean(item.priceNote, 500), Boolean(item.removed)]);
 }
 /* Aynı model × üretici hücresinde birden çok satır yalnız iki cihazda aynı
    üreticinin eşzamanlı eklenmesinden doğar. Durumu (fiyat/onay/drop/defter)
@@ -195,6 +199,9 @@ function withoutRedundantLines(items, modelKeys) {
   for (const item of items) {
     if (!inScope(item)) continue;
     const cell = cellOf(item);
+    // Silinmiş satır (removed) geçmiş için her zaman kalır ama hücreyi "dolu" saymaz: model yeniden
+    // eklendiğinde yeni (henüz durumsuz) etkin satır fazlalık sayılıp düşmez.
+    if (item.removed) continue;
     if (lineHasState(item)) stateful.add(cell);
     else if (!keep.has(cell) || String(item.id) < keep.get(cell)) keep.set(cell, String(item.id));
   }
@@ -275,7 +282,7 @@ function mergeRequestContent(a, b) {
     const winner = twinAt !== itemAt ? (twinAt > itemAt ? twin : item) : (sameLineState(item, twin) || lineStateKey(twin) <= lineStateKey(item) ? item : twin);
     const history = unionHistory(item.history, twin.history);
     const rev = Math.max(positiveInt(item.rev, 0), positiveInt(twin.rev, 0));
-    const merged = { ...item, price: winner.price, approved: winner.approved, dropped: winner.dropped, updatedAt: winner.updatedAt, updatedBy: winner.updatedBy, history, rev };
+    const merged = { ...item, price: winner.price, approved: winner.approved, dropped: winner.dropped, removed: Boolean(winner.removed), updatedAt: winner.updatedAt, updatedBy: winner.updatedBy, history, rev };
     // Ana fiyatın etiketi/notu fiyatla birlikte taşınır (alternatifle yer değiştirme).
     if (winner !== item && winner.priceLabel !== undefined) { merged.priceLabel = winner.priceLabel; merged.priceNote = winner.priceNote; }
     if (winner !== item || history.length !== (Array.isArray(item.history) ? item.history.length : 0) || rev !== positiveInt(item.rev, 0)) changed = true;

@@ -69,7 +69,9 @@ test('model-level filters narrow the matrix, cascade value lists and keep the sh
 
 test('filter UI uses the shared column filter panel, header button and TR/EN text',()=>{
   assert.match(deskSource,/class="thFilterBtn pdFilterBtn/,'header uses the shared ▾ filter button');
-  assert.match(deskSource,/panel\.className='colFilterPanel quotationColFilterPanel pdMatrixFilterPanel'/,'panel reuses the shared filter panel styles');
+  // v2026-12-02: panel ortak yardımcıdan (openValueFilter) kurulur; matris sınıfı extraClass ile eklenir.
+  assert.match(deskSource,/panel\.className=`colFilterPanel quotationColFilterPanel\$\{extraClass\?' '\+extraClass:''\}`/,'panel reuses the shared filter panel styles');
+  assert.match(deskSource,/extraClass:'pdMatrixFilterPanel'/);
   assert.match(deskSource,/data-pd-clear-filters/);
   assert.match(deskSource,/L\('Klasman','Classification'\)/);assert.match(deskSource,/L\('Kumaş','Fabric'\)/);
   assert.match(deskSource,/L\('Filtreyle eşleşen model yok\./);

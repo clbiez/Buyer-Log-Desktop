@@ -181,6 +181,63 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-select-copy-delete-models",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Modelleri seçme, kopyalama ve silme",
+        "en": "Select, copy and remove models"
+      },
+      "body": {
+        "tr": "Fiyat Masası tablosunda modeller CP tablosundaki gibi seçilir: satırın solundaki şeritle tek tek, Shift ile aralık, başlıktan görünenlerin tümü. Seçim çubuğundan ya da Ctrl+C ile seçili modeller kopyalanır; Sil ya da Delete tuşu onay sorusundan sonra modelleri fiyat talebinden kaldırır. Silme tüm kullanıcılara yansır, fiyat geçmişi korunur ve Geri al (Ctrl+Z) ile geri getirilebilir.",
+        "en": "Models in the Pricing Desk table can now be selected like in the CP table: one by one with the strip on the left of the row, a range with Shift, or all visible models from the header. Selected models are copied from the selection bar or with Ctrl+C; Delete (button or key) removes them from the quotation after a confirmation. The removal applies for all users, price history is kept, and Undo (Ctrl+Z) brings the models back."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-analysis-filter-panels",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Analiz filtreleri BL'nin standart filtre paneliyle açılır",
+        "en": "Analysis filters open in the standard BL filter panel"
+      },
+      "body": {
+        "tr": "Analiz sekmesindeki filtre listeleri üst üste açılıyor ve dışarı tıklayınca kapanmıyordu. Filtreler artık CP ve Siparişler'deki gibi düğmeden açılan standart panelde: arama, Tümü/Temizle, Uygula · Geçerli Seçime Ekle · Filtreyi Kaldır. Aynı anda tek panel açılır; dışarı tıklama ya da Esc kapatır. Düğme seçili değerleri gösterir.",
+        "en": "The filter lists on the Analysis tab opened on top of each other and did not close when clicking outside. Filters now open in the standard panel from a button, as in CP and Orders: search, All/Clear, Apply · Add to Current · Remove Filter. Only one panel is open at a time; clicking outside or Esc closes it. The button shows the selected values."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-analysis-mb-month",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Analizde MB ay filtresi",
+        "en": "MB month filter in Analysis"
+      },
+      "body": {
+        "tr": "Fiyat Masası Analiz sekmesinde teklifler MB aya göre süzülebilir. Koleksiyon'da farklı yazılmış aynı ay (ör. 202706 ve HAZİRAN 2027) tek değerde birleşir; aylar takvim sırasıyla listelenir.",
+        "en": "Offers on the Pricing Desk Analysis tab can now be filtered by MB month. The same month written differently in the Collection (e.g. 202706 and HAZİRAN 2027) is combined into one value, and months are listed in calendar order."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
