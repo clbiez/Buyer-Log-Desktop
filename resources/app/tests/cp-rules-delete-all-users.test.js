@@ -6,7 +6,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const Rules = require('../public/cp-rules-engine');
 const source = fs.readFileSync(path.join(__dirname, '../public/cp-overview-assistant.js'), 'utf8');
-const check = id => Rules.normalizeRule({ id, kind: 'checklist', name: id, conditions: [{ field: '@qty', operator: 'gt', value: 0 }] });
+/* 2026-12: CP Checklist removed. The Moderator delete-for-all flow is kept for
+   priority rules; these fixtures were checklist questions before. */
+const check = id => Rules.normalizeRule({ id, kind: 'priority', target: 'WATCH', name: id, conditions: [{ field: '@qty', operator: 'gt', value: 0 }] });
 const copy = value => JSON.parse(JSON.stringify(value));
 
 // Execute the shipped manager's bindings and persistence functions without its DOM editor.
@@ -18,7 +20,7 @@ function manager({ managed = false, moderator = true, accepted = true, save } = 
   state.rules = Rules.effectiveRules(personal, [], state.managed);
   let button;
   const requests = [], prompts = [], toasts = [], timers = [];
-  const ctx = { Rules, state, lastRows: null, JSON, Set, CHECKLIST_RULE_STORE_VERSION: 2,
+  const ctx = { Rules, state, lastRows: null, JSON, Set,
     L: (_tr, en) => en, esc: value => value, ruleName: rule => rule.name,
     isModerator: () => moderator, notifyDecisionContextChanged: () => {},
     managedChannel: () => ({ load: async () => null, save: async (next, revision) => {
@@ -60,7 +62,7 @@ test('moderators have a visible delete-for-all button beside publication', () =>
   assert.equal(vm.runInContext(source.slice(start, end) + '\nmoderatorActions;', ctx), '');
 });
 
-for (const managed of [false, true]) test(`global deletion persists before hiding a ${managed ? 'published' : 'personal/shared'} checklist`, async () => {
+for (const managed of [false, true]) test(`global deletion persists before hiding a ${managed ? 'published' : 'personal/shared'} rule`, async () => {
   let finish;
   const m = manager({ managed, save: () => new Promise(resolve => { finish = resolve; }) });
   const pending = m.button.onclick();
@@ -73,12 +75,12 @@ for (const managed of [false, true]) test(`global deletion persists before hidin
   for (const user of [[m.target, m.own], [m.target, check('another-users-own')]]) {
     const restarted = Rules.effectiveRules(user, [], copy(m.state.managed));
     assert.ok(!restarted.some(rule => rule.id === m.target.id));
-    assert.ok(restarted.some(rule => rule.id === user[1].id), 'unrelated personal checklist survives');
+    assert.ok(restarted.some(rule => rule.id === user[1].id), 'unrelated personal rule survives');
   }
   assert.match(m.prompts[0], /shared-check.*all users/);
 });
 
-for (const status of [403, 409, 500]) test(`failed global save (${status}) leaves local and shared checklists intact`, async () => {
+for (const status of [403, 409, 500]) test(`failed global save (${status}) leaves local and shared rules intact`, async () => {
   const m = manager({ save: async () => { throw Object.assign(new Error('Save failed'), { status }); } });
   const before = copy(m.state);
   await m.button.onclick();
@@ -96,7 +98,7 @@ test('cancel and non-moderator actions never save', async () => {
   }
 });
 
-test('pending edit autosave cannot republish a checklist deleted for everyone', async () => {
+test('pending edit autosave cannot republish a rule deleted for everyone', async () => {
   const m = manager({ managed: true });
   m.state.rules.find(rule => rule.id === m.target.id).name = 'Edited';
   vm.runInContext('scheduleManagedSync()', m.ctx);
@@ -108,21 +110,22 @@ test('pending edit autosave cannot republish a checklist deleted for everyone', 
   assert.deepEqual(m.requests.at(-1).next.deletedRuleIds, [m.target.id]);
 });
 
-test('global deletion retains dependency warnings and undo restores original checklist copies', async () => {
+test('global deletion retains dependency warnings and undo restores original rule copies', async () => {
   const m = manager();
+  // Priority-only dependency: the dependent rule reads the deleted rule through [@rule:<id>].
   m.state.rules.push(Rules.normalizeRule({ id: 'dependent', kind: 'priority', name: 'Dependent rule',
-    conditions: [{ field: '@checklist:shared-check', operator: 'eq', value: 'open' }] }));
+    conditions: [{ field: '@rule:shared-check', operator: 'eq', value: 'matched' }] }));
   await m.button.onclick();
   assert.match(m.prompts[0], /Dependent rule/);
   assert.match(m.prompts[0], /those conditions will never match/);
-  const persisted = copy(vm.runInContext('ruleStorePayload("checklist")', m.ctx));
+  const persisted = copy(vm.runInContext('ruleStorePayload()', m.ctx));
   assert.ok(persisted.rules.some(rule => rule.id === m.target.id), 'hidden original survives a preference save');
   m.ctx.applyRuleLayers(persisted.rules);
   assert.ok(!m.state.rules.some(rule => rule.id === m.target.id), 'deletion still applies after preference reload');
   await vm.runInContext('restoreRuleForAll("shared-check")', m.ctx);
   assert.ok(m.state.rules.some(rule => rule.id === m.target.id), 'custom original returns in the same session');
-  // 2026-11-21: yerleşik checklist kuralı yoktur; geri getirilecek yerleşik kopya kalmaz.
-  assert.equal(Rules.DEFAULT_CHECKLIST_RULES.length, 0);
+  // 2026-11-21: yerleşik kural yoktur; geri getirilecek yerleşik kopya kalmaz.
+  assert.equal(Rules.DEFAULT_RULES.length, 0);
 });
 
 test('local trash action never writes a global deletion', () => {

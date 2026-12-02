@@ -12,7 +12,6 @@ const engine=require('../server/lib/read-model/query-engine');
 const task=require('../server/lib/read-model/overview-model-task');
 const {createOverviewModelService,createContextLoader,validateRequest}=require('../server/lib/read-model/overview-model-service');
 const registerRoutes=require('../server/lib/read-model/overview-model-routes');
-const Merge=require('../public/checklist-answer-merge-engine');
 
 function source(){
   const rows=Array.from({length:60},(_,i)=>({ocode:9000+i,model:'Model '+i,ccode:'R'+(i%3),colour:'Red',buyer:i%2?'Buyer A':'Buyer B',merch:'M',ageGroup:'A',buyerGrup:i%3?'G1':'G2',
@@ -52,8 +51,8 @@ function harness(){
   };
   const loadContext=createContextLoader({
     preferences:{load:()=>({entries:Object.fromEntries(Object.entries(state.prefs).map(([k,v])=>[k,{value:v}]))})},
-    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],plmPayload:()=>null,
-    checklistPayload:()=>({answers:{},tombstones:{}}),revision:()=>{state.contextLoads++;return state.contextRevision;},merge:(own,shared)=>Merge.merge(own,shared)});
+    roleEntries:()=>({}),managedRules:()=>null,transitRules:()=>[{id:'t',seasons:[],countries:[],delType:'',days:30}],
+    revision:()=>{state.contextLoads++;return state.contextRevision;}});
   const calls=[];
   const runCompute=async(name,payload,options)=>{
     calls.push({cpBuffer:Boolean(payload.cp&&payload.cp.buffer),overviewBuffer:Boolean(payload.overview&&payload.overview.buffer),context:Boolean(payload.context),options});

@@ -149,7 +149,7 @@
 .ovHome>#ovChecklistRules .cpaGrid{flex:1 1 auto;min-height:0;overflow:auto;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-content:start;}
 .ovHome>#ovChecklistRules .cpaGrid.is-single{grid-template-columns:minmax(0,1fr);}
 .ovHome>#ovChecklistRules>#cpAssistant>.cpaCard{flex:1 1 auto;}
-@container ovw (max-width:620px){.cpaBar{align-items:stretch;}.cpaBarActions{width:100%;}.cpaTitle small{display:none;}}
+@container ovw (max-width:620px){.cpaBar{align-items:stretch;}}
 
 /* Aksiyon Gerekenler / Veri Kapsamı: tek kart ızgara hücresini doldurur */
 .ovHome>.ovHomeHost:is(#ovAttention,#ovDataCoverage){padding:0;}
@@ -395,7 +395,6 @@
 .ovHome[data-density="compact"]>#ovPriorityReminder .ovPriorityMethod{display:none;}
 .ovHome[data-density="compact"]>#ovPriorityReminder .ovPriorityEmpty{padding:8px 0;min-height:0;}
 .ovHome[data-density="compact"]>#ovDataCoverage .cpaCardBody{padding:8px 12px;}
-.ovHome[data-density="compact"]>#ovChecklistRules .cpaTitle small{display:none;}
 .ovHome[data-density="compact"]>#ovChecklistRules .cpaBar{flex-wrap:wrap;gap:6px;}
 .ovHome[data-density="compact"]>#ovChecklistRules .cpaGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
 .ovHome[data-density="compact"]>#ovCollectionSummary{padding:10px 12px;}

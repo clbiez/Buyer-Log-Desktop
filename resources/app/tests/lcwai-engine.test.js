@@ -13,15 +13,8 @@ const files = require('../server/lib/lcwai/lcwai-files');
 const prompts = require('../server/lib/lcwai/lcwai-prompt');
 const { publicError, lcwAiError } = require('../server/lib/lcwai/lcwai-errors');
 
-test('test assessment uses the shared engine with high reasoning',async()=>{
-  let request;
-  const engine=createLcwAiEngine({auth:{},client:{sendMessage:async(_owner,input)=>{request=input;return {text:'{}',modelKey:config.DEFAULT_MODEL};}}});
-  await engine.ask('demo',{source:'test-report-assess',task:'Review complete sources',reasoningLevel:'Low'});
-  assert.equal(request.reasoningLevel,'High');
-  assert.equal(config.DEFAULT_MODEL,'gpt-6-sol');
-});
-
 test('varsayılan reasoning seviyesi High; seviye verilmeyen çağrı High gider',async()=>{
+  assert.equal(config.DEFAULT_MODEL,'gpt-6-sol');
   assert.equal(config.DEFAULT_REASONING_LEVEL,'High');
   assert.equal(config.DEFAULTS.reasoningLevel,'High');
   assert.equal(config.resolveReasoningLevel(undefined),'High');

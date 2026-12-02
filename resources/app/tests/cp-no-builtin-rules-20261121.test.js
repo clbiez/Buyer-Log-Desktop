@@ -22,10 +22,12 @@ const overdueRow = {
   [F.delType]: 'Gemi', [F.qty]: 100, [F.season]: '26W', [F.country]: 'India', // i18n-ignore
 };
 
-test('no built-in priority or checklist rules are defined', () => {
+test('no built-in priority rules are defined (checklist rules no longer exist)', () => {
   assert.equal(Rules.DEFAULT_RULES.length, 0);
   assert.equal(Rules.DEFAULT_PRIORITY_RULES.length, 0);
-  assert.equal(Rules.DEFAULT_CHECKLIST_RULES.length, 0);
+  // 2026-12: CP Checklist removed; no checklist defaults are exported.
+  assert.equal(Rules.DEFAULT_CHECKLIST_RULES, undefined);
+  assert.equal(Rules.DEFAULT_CHECKLIST_RULE_IDS, undefined);
   assert.deepEqual(Rules.mergeWithDefaults(null), []);
   assert.deepEqual(Rules.effectiveRules([], [], null), []);
 });
@@ -41,11 +43,11 @@ test('previously saved built-in copies are dropped; user rules stay', () => {
   assert.deepEqual(managed.rules.map(rule => rule.id), ['mod-1'], 'published built-in copies are dropped too');
 });
 
-test('built-in checklist questions are not asked any more', () => {
+test('evaluation without rules asks no questions and escalates nothing', () => {
   const analysis = CP.analyzeOrder(overdueRow, { today: TODAY, transitRules: [] });
-  const evaluated = Rules.evaluateOrder(analysis, { rules: Rules.effectiveRules([], [], null), answers: {} });
-  assert.deepEqual(evaluated.customItems, []);
-  for (const id of Rules.DEFAULT_CHECKLIST_RULE_IDS) assert.equal(evaluated.checklistState[id], 'notApplicable');
+  const evaluated = Rules.evaluateOrder(analysis, { rules: Rules.effectiveRules([], [], null) });
+  // 2026-12: the evaluation result carries priority data only (no checklist items/states).
+  assert.deepEqual(Object.keys(evaluated).sort(), ['matched', 'priority', 'priorityTags', 'ruleState', 'signals', 'trackingTags']);
   assert.equal(evaluated.priority, 'ON_TRACK');
 });
 

@@ -125,14 +125,14 @@ test('overview premium: pulse and horizon render from a summary identical to the
 });
 
 test('CP assistant overview card: one summary object feeds both paths; row-bound clicks materialize first',()=>{
-  assert.match(VIEW,/function overviewSummaryOf\(model, checklist\)/);
-  assert.match(VIEW,/const summary = fromModel \|\| \(state\.model \? overviewSummaryOf\(state\.model, state\.checklist\) : null\);/);
+  assert.match(VIEW,/function overviewSummaryOf\(model\)/);
+  assert.match(VIEW,/const summary = fromModel \|\| \(state\.model \? overviewSummaryOf\(state\.model\) : null\);/);
   const bindSummary=VIEW.slice(VIEW.indexOf('function bindSummary('),VIEW.indexOf('function showOverviewSummary('));
-  for(const hook of ['data-cpa-queue','data-cpa-summary-attention','data-cpa-priority','data-cpa-open-checklist','data-cpa-automate-priority'])assert.ok(bindSummary.includes(hook),hook);
+  for(const hook of ['data-cpa-summary-attention','data-cpa-priority','data-cpa-automate-priority'])assert.ok(bindSummary.includes(hook),hook);
   assert.match(bindSummary,/Promise\.resolve\(summaryMaterialize\(\)\)\.then\(ready =>/);
   // CP sayfasından açılan İş Listesi Genel Bakış kartını filtresiz modele çevirmez.
   assert.match(VIEW,/preferSummary = Boolean\(modelSummary\);/);
-  // supplier-sync de onOverviewRendered(tüm CP) çağırır: bu, model özetini bırakmaz.
+  // onOverviewRendered(tüm CP) çağrısı (ör. PLM numune değişimi) model özetini bırakmaz.
   assert.doesNotMatch(VIEW.slice(VIEW.indexOf('function onOverviewRendered('),VIEW.indexOf('loadPrefs();',VIEW.indexOf('function onOverviewRendered('))),/preferSummary = false/);
   assert.match(APP,/OVERVIEW_MODEL_MATERIALIZE'\);\n  \/\/[^\n]*\n  window\.BLCpAssistant\?\.showOverviewSummary\?\.\(null\);/);
 });

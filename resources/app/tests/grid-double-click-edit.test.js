@@ -162,7 +162,7 @@ test('menü/tarih tetikleyicisi ilk tıkta açılmaz; çift tıklamanın ikinci 
 
 test('CP/Orders grid kaydı çift tıkla düzenlemeyi açar ve tetikleyicileri tanımlar', () => {
   const app = read('public/app-main.js');
-  assert.match(app, /editOnDoubleClick:true,\s*\n\s*editTriggerSelector:'\.delTypeTrigger,\.impTrigger,\.clStatusTrigger,\.exfDisplay,\.noteCellTrigger'/);
+  assert.match(app, /editOnDoubleClick:true,\s*\n\s*editTriggerSelector:'\.delTypeTrigger,\.impTrigger,\.exfDisplay,\.noteCellTrigger'/);
 });
 
 test('açılır pencereler dışarı tıklamayı pointerdown yakalama aşamasında yakalar', () => {

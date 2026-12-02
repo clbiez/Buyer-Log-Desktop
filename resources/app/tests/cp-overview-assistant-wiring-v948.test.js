@@ -66,13 +66,15 @@ test('v9.48 kanca Genel Bakış çiziminin İÇİNDE; yükleme bir kez tetikleni
 test('v9.48 lazy yükleme listesi kanonik teslimat motorunu da içerir ve sıra doğru', () => {
   // order-decision-engine.js artık index.html'de eager. Aynı script'i lazy
   // listede yeniden beklemek geçmiş load event'inde deadlock oluşturuyordu.
-  // PLM numune talepleri (kontrol listesi kanıtı) görünümden önce yüklenir.
-  assert.match(PERF, /cpAssistant:\['backlog-delivery-engine\.js','cp-readiness-engine\.js','cp-checklist-engine\.js','cp-rules-engine\.js','plm-sample-requests-engine\.js','plm-sample-requests\.js','cp-decision-runtime\.js','orders-priority-engine\.js','orders-priority\.js','cp-managed-rules\.js(?:\?[^']*)?','cp-overview-assistant\.js(?:\?[^']*)?'\]/);
+  // PLM numune talepleri görünümden önce yüklenir. Kaldırılan CP Checklist
+  // motoru (cp-checklist-engine.js) listede olmamalı.
+  assert.match(PERF, /cpAssistant:\['backlog-delivery-engine\.js','cp-readiness-engine\.js','cp-rules-engine\.js','plm-sample-requests-engine\.js','plm-sample-requests\.js','cp-decision-runtime\.js','orders-priority-engine\.js','orders-priority\.js','cp-managed-rules\.js(?:\?[^']*)?','cp-overview-assistant\.js(?:\?[^']*)?'\]/);
   assert.doesNotMatch(PERF, /cpAssistant:\[[^\]]*'order-decision-engine\.js'/);
+  assert.doesNotMatch(PERF, /cp-checklist-engine\.js/);
   assert.match(PERF, /if\(name==='cpAssistant'&&global\.BLCpAssistant&&typeof global\.BLCpAssistant\.computeDecisionsForRows==='function'\)return true;/);
-  // Görünüm üç motoru da window'dan okur; biri eksikse hiç kurulmamalı
+  // Görünüm motorları window'dan okur; biri eksikse hiç kurulmamalı
   // (yarım kurulmuş panel sessiz yanlış sonuçtan iyidir).
-  assert.match(VIEW, /if \(!Engine \|\| !Checklist \|\| !Rules\) return;/);
+  assert.match(VIEW, /if \(!Engine \|\| !Rules\) return;/);
 });
 
 /* Kullanıcı talebi: "bu alandaki koşulları kullanıcı dilediği gibi ekle/çıkar
@@ -90,13 +92,13 @@ test('v9.49 kural düzenleyici arayüzü var ve yerleşik kurallar da düzenlene
   assert.match(VIEW, /list\.splice\(idx, 1\)/);
   // Yerleşik kurallar listeden GİZLENMEMELİ.
   assert.doesNotMatch(VIEW, /filter\(rule => !rule\.builtIn\)/, 'yerleşik kurallar gizlenmemeli');
-  // v7.221: kurallar kişiye özel, türüne göre AYRI hesap anahtarında saklanır
-  // (Ön Ayar Paylaşımı öncelik kurallarını ve checklist sorularını ayrı aktarır).
+  // v7.221: öncelik kuralları kişiye özel hesap anahtarında saklanır.
+  // 2026-12: kaldırılan checklist kural deposu artık okunmaz/yazılmaz.
   assert.match(VIEW, /priority: 'lcw\.cp\.rules\.priority\.v1'/);
-  assert.match(VIEW, /checklist: 'lcw\.cp\.rules\.checklist\.v1'/);
+  assert.doesNotMatch(VIEW, /lcw\.cp\.rules\.checklist\./);
   // v7.0.290: Moderatör yayını kişisel kayda yazılmaz; yerleşikler ve
   // kullanıcının silme kayıtları aynı birleştirmeden geçer.
-  assert.match(VIEW, /rules: personalRuleList\(\)\.filter\(rule => rule\.kind === kind\)/);
+  assert.match(VIEW, /rules: personalRuleList\(\)\.filter\(rule => rule\.kind === 'priority'\)/);
   assert.match(VIEW, /Rules\.effectiveRules\(personalRules, state\.deletedRuleIds, state\.managed\)/);
   // Eski PREF_KEY içindeki kurallar kaybolmadan yeni anahtarlara taşınır.
   assert.match(VIEW, /function loadRuleStores\(legacy\)/);
@@ -104,23 +106,22 @@ test('v9.49 kural düzenleyici arayüzü var ve yerleşik kurallar da düzenlene
   assert.match(VIEW, /try \{ savePrefs\(\); \} catch/);
 });
 
-test('v9.49 kural uygulaması sırası doğru: kontrol durumu → öncelik → yeniden sayım', () => {
+test('v9.49 kural uygulaması sırası doğru: kural değerlendirme → öncelik → yeniden sayım', () => {
   // v9.64+ kişisel decision katmanı reusable analyzeRowsWithPersonalRules içine
   // taşındı; recompute yalnız bu ortak katmanı commit=true ile çağırıyor.
   const start = VIEW.indexOf('function applyPersonalLayer');
   const end = VIEW.indexOf('function recompute()', start);
   const decisionPass = VIEW.slice(start, end);
-  // v7.221: checklist durumu ve öncelik kuralları birbirine koşul olarak
-  // bağlanabildiği için ikisi Rules.evaluateOrder içinde bağımlılık sırasıyla
-  // (tembel) çözülür; sonuç öncelik uygulamasından ÖNCE hazırdır.
+  // Öncelik kuralları birbirine [@rule:] koşuluyla bağlanabildiği için
+  // Rules.evaluateOrder içinde bağımlılık sırasıyla (tembel) çözülür; sonuç
+  // öncelik uygulamasından ÖNCE hazırdır.
   const evaluateIndex = decisionPass.indexOf('Rules.evaluateOrder(');
   const applyIndex = decisionPass.indexOf('const applied = evaluations.get(');
   const recountIndex = decisionPass.indexOf('Engine.recount');
-  assert.ok(start > 0 && evaluateIndex > 0 && applyIndex > evaluateIndex, 'kontrol durumu önceliklerden ÖNCE hesaplanmalı');
+  assert.ok(start > 0 && evaluateIndex > 0 && applyIndex > evaluateIndex, 'kurallar öncelik uygulamasından ÖNCE değerlendirilmeli');
   assert.ok(recountIndex > applyIndex, 'sayım kurallardan SONRA yeniden kurulmalı');
-  // Özel kontrollerin kapsamı kural motorundan gelmeli.
-  assert.match(decisionPass, /customItems\.set\(analysis\.orderKey, evaluated\.customItems\)/);
-  assert.match(decisionPass, /customItemsFor:/);
+  // Kaldırılan checklist kapsamı kişisel katmanda hesaplanmaz.
+  assert.doesNotMatch(decisionPass, /customItems|Checklist\./);
   assert.match(VIEW, /function recompute\(\)[\s\S]*analyzeRowsWithPersonalRules\(lastRows, \{ commit: true \}\)/);
 });
 
@@ -147,18 +148,18 @@ test('v9.48 panel kabuğu Genel Bakış içeriğinde ve stil sayfası kayıtlı'
 });
 
 test('v9.48 kullanıcı tercihleri hesapla birlikte taşınır (iki listeye de kayıtlı)', () => {
-  for (const prefix of ["'lcw\\.cp\\.assistant\\.'", "'lcw\\.cp\\.checklist\\.'"]) {
+  for (const prefix of ["'lcw\\.cp\\.assistant\\.'", "'lcw\\.cp\\.rules\\.'"]) {
     const count = (STORAGE.match(new RegExp(prefix, 'g')) || []).length;
     assert.equal(count, 2, `${prefix} hem scoped prefixes hem SYNCED listesinde olmalı`);
   }
+  // 2026-12: kaldırılan CP Checklist cevap deposu artık senkronlanmaz/okunmaz.
+  assert.doesNotMatch(STORAGE, /'lcw\.cp\.checklist\.'/);
   assert.match(VIEW, /PREF_KEY = 'lcw\.cp\.assistant\.v1'/);
-  assert.match(VIEW, /ANSWER_KEY = 'lcw\.cp\.checklist\.v1'/);
+  assert.doesNotMatch(VIEW, /ANSWER_KEY|lcw\.cp\.checklist\./);
 });
 
 test('v9.48 iş mantığı görünümde DEĞİL: eşik ve sınıflandırma motorda kalır', () => {
   assert.match(VIEW, /analyzeRow:\s*Engine\.analyzeOrder/);
-  assert.match(VIEW, /Checklist\.summarize\(/);
-  assert.match(VIEW, /Checklist\.normalizeSettings\(/);
   // Görünüm kendi öncelik/sonuç kuralını yazmamalı.
   assert.doesNotMatch(VIEW, /priority\s*=\s*'(CRITICAL|ACTION_TODAY|WATCH)'/, 'sınıflandırma görünümde üretilmemeli');
   // Queue's <=7 day filter is a display scope; priority classification stays in Rules.evaluateOrder.
@@ -173,18 +174,13 @@ test('v9.48 perspektif YETKİYİ değiştirmez, yalnız kart sırasını değiş
   assert.doesNotMatch(VIEW, /userAccess|hasArea|requireArea|profile\.role/, 'görünüm yetki kararı vermemeli');
 });
 
-/* CANLI ÖLÇÜMDE GÖRÜLEN GERÇEK HATA (v9.48): tercihler ve cevaplar HAM
-   localStorage'a yazılıyordu. BLStorage sarmalayıcısı kullanıcı önekini
-   uyguladığı için, onu atlamak aynı makinedeki iki kullanıcının aynı kontrol
-   ayarlarını ve aynı "tamamlandı" cevaplarını paylaşması demekti — kullanıcı
-   açıkça kişiye özel olmasını istemişti. */
-test('v9.48 kontrol cevabı sipariş verisine DEĞİL, kullanıcıya ÖZEL kayda yazılır', () => {
-  assert.match(VIEW, /const key = Checklist\.answerKey\(analysis\.orderKey, itemId\)/);
-  assert.match(VIEW, /state\.answers\[key\] = Checklist\.makeAnswer/);
-  // Set components now select a scoped target; the same personal answer writer remains mandatory.
-  assert.match(VIEW, /Checklist\.Components\.itemId\(itemId, part\.id\)/);
-  assert.match(VIEW, /if \(!setChecklistAnswer\(analysis, itemId, el\.value\)\) return;/);
-  assert.match(VIEW, /store\.set\(ANSWER_KEY/);
+/* CANLI ÖLÇÜMDE GÖRÜLEN GERÇEK HATA (v9.48): tercihler HAM localStorage'a
+   yazılıyordu. BLStorage sarmalayıcısı kullanıcı önekini uyguladığı için,
+   onu atlamak aynı makinedeki iki kullanıcının aynı ayarları ve kuralları
+   paylaşması demekti — kullanıcı açıkça kişiye özel olmasını istemişti.
+   (2026-12: CP Checklist cevapları kaldırıldı; tercih ve kural kayıtları kalır.) */
+test('v9.48 tercih ve kural kaydı sipariş verisine DEĞİL, kullanıcıya ÖZEL kayda yazılır', () => {
+  assert.match(VIEW, /store\.set\(RULE_KEYS\.priority/);
   assert.match(VIEW, /store\.set\(PREF_KEY/);
   assert.match(VIEW, /window\.BLStorage\.setItem\(key, value\)/);
   assert.match(VIEW, /window\.BLStorage\.getItem\(key\)/);
@@ -192,8 +188,8 @@ test('v9.48 kontrol cevabı sipariş verisine DEĞİL, kullanıcıya ÖZEL kayda
   // yazma yollarının dışında hiç kullanılmamalı.
   const rawUses = VIEW.match(/localStorage\.(get|set|remove)Item/g) || [];
   assert.equal(rawUses.length, 2, `BLStorage atlanıyor: ${rawUses.join(', ')}`);
-  // Cevap ham CP satırına yazılmamalı.
-  assert.doesNotMatch(VIEW, /sourceRow\[[^\]]*\]\s*=/, 'cevap kaynak satıra yazılmamalı');
+  // Görünüm ham CP satırına yazmamalı.
+  assert.doesNotMatch(VIEW, /sourceRow\[[^\]]*\]\s*=/, 'görünüm kaynak satıra yazmamalı');
 });
 
 test('v9.48 drill-down mevcut CP ekranını kullanır, ikinci bir liste kurmaz', () => {
@@ -245,7 +241,7 @@ test('v9.48 <section> tuzağı: panel kartları görünür bir kurala sahip', ()
 });
 
 test('v9.48 hesaplama motorlarında AI iş mantığı yok', () => {
-  for (const file of ['public/cp-readiness-engine.js', 'public/cp-checklist-engine.js']) {
+  for (const file of ['public/cp-readiness-engine.js', 'public/cp-rules-engine.js']) {
     assert.doesNotMatch(read(file), /\/api\/copilot|BLCopilot|octopus/i, `${file} AI çağrısı içermemeli`);
   }
 });
@@ -253,12 +249,13 @@ test('v9.48 hesaplama motorlarında AI iş mantığı yok', () => {
 /* KULLANICI BİLDİRİMİ (v9.50): kural editörü bütün kuralları açık kart olarak
    alt alta çizdiği için özellikle 1366×768 ekranda koşullar görünmüyordu.
    Güncel çözüm: geniş modal + tür sekmeleri + solda liste, sağda tek editör. İş mantığı aynı kalır. */
-test('Studio solda liste ve sağda tek seçili editör kullanır; kural türleri ayrı kalır', () => {
+test('Studio solda liste ve sağda tek seçili editör kullanır; yalnız öncelik görünümü vardır', () => {
   assert.match(VIEW, /class="cpaModal cpaRulesModal cpaStudioModal cpaFrame"/);
-  // Studio keeps rule types separate via three named tabs and type-specific shortcuts.
+  // 2026-12: Studio tek (öncelik) görünümdür; checklist sekmesi/kısayolu yok.
   assert.doesNotMatch(VIEW, /data-cpa-rules-tab=/);
-  assert.match(VIEW, /function openRules\(\) \{ openRuleManager\('priority'\); \}/);
-  assert.match(VIEW, /function openSettings\(\) \{ openRuleManager\('checklist'\); \}/);
+  assert.match(VIEW, /function openRules\(\) \{ openStudio\('priority'\); \}/);
+  assert.match(VIEW, /const activeTab = 'priority';/);
+  assert.doesNotMatch(VIEW, /function openSettings\(|function openRuleManager\(/);
   assert.match(VIEW, /let expandedRuleId = String\(opts\.ruleId \|\| ''\)/);
   assert.match(VIEW, /expandedRuleId = button\.dataset\.cpaRuleSelect/);
   assert.match(VIEW, /ruleBlock\(selectedRule, view\)/);
@@ -271,13 +268,6 @@ test('rules modal text selection drag ile backdrop kapanışını tetiklemez', (
   assert.match(VIEW, /let backdropPointerStarted = false/);
   assert.match(VIEW, /backdropPointerStarted = event\.target === modal/);
   assert.match(VIEW, /event\.target === modal && backdropPointerStarted/);
-});
-
-test('Checklist Settings ön tanımlı checklist rule kimliklerini kullanır ve checklist aç/kapat içerir', () => {
-  assert.match(VIEW, /managedItemIds: Rules\.DEFAULT_CHECKLIST_RULE_IDS/);
-  assert.match(VIEW, /'Checklist Questions & Statuses'/);
-  assert.match(VIEW, /data-cpa-checklist-enabled/);
-  assert.doesNotMatch(VIEW, /data-cpa-open-rules/, 'checklist soruları artık kendi penceresinde; Rules\'a yönlendirme yok');
 });
 
 test('kural penceresinde uzun liste bağımsız olarak dikey kaydırılır', () => {
@@ -322,11 +312,11 @@ test('Production Focus Loading Plan render etmez ve layout kullanıcıya özeldi
 test('Overview uses the unified Studio entry points and live priority distribution', () => {
   // #1074: kart, istemci modelinden ya da okuma modelinden gelen aynı özetten çizilir.
   assert.match(VIEW, /container\.innerHTML = overviewWidgetHtml\(summary\)/);
-  assert.match(VIEW, /const summary = fromModel \|\| \(state\.model \? overviewSummaryOf\(state\.model, state\.checklist\) : null\)/);
+  assert.match(VIEW, /const summary = fromModel \|\| \(state\.model \? overviewSummaryOf\(state\.model\) : null\)/);
   assert.match(VIEW, /<details class="cpaOverviewDetails"/);
-  for (const hook of ['data-cpa-queue', 'data-cpa-settings', 'data-cpa-rules']) {
-    assert.ok((VIEW.match(new RegExp(hook, 'g')) || []).length >= 2, `${hook} rendered and bound`);
-  }
+  assert.ok((VIEW.match(/data-cpa-rules\b(?!-)/g) || []).length >= 2, 'data-cpa-rules rendered and bound');
+  // 2026-12: checklist kuyruğu / ayarları girişleri kaldırıldı.
+  for (const hook of ['data-cpa-queue', 'data-cpa-settings']) assert.doesNotMatch(VIEW, new RegExp(hook));
   assert.match(VIEW, /function prioritiesOverviewBlock\(summary\)/);
 });
 

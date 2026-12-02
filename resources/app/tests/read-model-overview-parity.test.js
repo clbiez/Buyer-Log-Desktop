@@ -6,8 +6,8 @@
  *  - CP/özet projeksiyonu JSON'dan gelir, CP satırları app-main.js'in gerçek
  *    normalizeCPDates zinciriyle canlandırılır (kaynaktan çıkarılır, stub yok);
  *  - CP karar katmanı istemcinin yüklediği dosyalarla ayrı bir vm'de, istemci
- *    gibi beslenen BLStorage (kişisel kayıt > rol varsayılanı) ve supplier-sync
- *    birleştirmesiyle çalışır; özet onOverviewRendered (commit) sonrası okunur,
+ *    gibi beslenen BLStorage (kişisel kayıt > rol varsayılanı) ile çalışır;
+ *    özet onOverviewRendered (commit) sonrası okunur,
  *    satır öncelikleri tüm CP tablosunda (applyUnifiedPriorityAnalysis gibi);
  *  - boyut filtresi, grup sayımı, öncelik kodu app-main.js'in gerçek
  *    passesOvDimFilters / groupCount / actionPriorityCode fonksiyonlarıdır;
@@ -28,7 +28,6 @@ const worker=require('../server/lib/read-model/read-model-worker');
 const task=require('../server/lib/read-model/overview-model-task');
 const {createContextLoader}=require('../server/lib/read-model/overview-model-service');
 const {SCRIPTS}=require('../server/lib/read-model/overview-decision-host');
-const Merge=require('../public/checklist-answer-merge-engine');
 const OD=require('../public/order-decision-engine'),Rules=require('../public/cp-rules-engine');
 const ROOT=path.resolve(__dirname,'..'),PUBLIC=path.join(ROOT,'public');
 const SOURCE=fs.readFileSync(path.join(PUBLIC,'app-main.js'),'utf8');
@@ -50,11 +49,8 @@ function loadClientFunctions(browser){
   return browser.__client;
 }
 // İstemcinin cpAssistant özelliğinin yüklediği dosyalar, istemci gibi beslenmiş tarayıcı bağlamında.
-async function loadBrowser({userId,personal,roleDefaults,shared,managed,plm,transitRules}){
+async function loadBrowser({userId,personal,roleDefaults,managed,transitRules}){
   const local=new Map(Object.entries(personal||{}));
-  // supplier-sync paylaşılan cevapları asistanın cevaplarına birleştirir (bekleyen yerel cevap yok).
-  const own=JSON.parse(local.get('lcw.cp.checklist.v1')||'{}');
-  local.set('lcw.cp.checklist.v1',JSON.stringify(Merge.merge(own,shared,{})));
   // user-storage.js getItem: kişisel kayıt, yoksa rol varsayılanı.
   const BLStorage={getItem:k=>local.has(k)?local.get(k):(roleDefaults[k]&&roleDefaults[k].value!=null?String(roleDefaults[k].value):null),
     setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k),actualKey:k=>'bl.user.'+userId+'.'+k};
@@ -64,7 +60,7 @@ async function loadBrowser({userId,personal,roleDefaults,shared,managed,plm,tran
   const browser={console:{log:noop,warn:noop,error:noop,info:noop},Date,Map,Set,WeakMap,WeakSet,JSON,Promise,Intl,queueMicrotask,structuredClone,
     setTimeout:noop,clearTimeout:noop,localStorage,BLStorage,BL_USER_CONTEXT:{id:userId},appLang:'tr',state:{overrides:{transitRules}},
     document:{documentElement:{lang:'tr',dataset:{}},body:{dataset:{}},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:noop},
-    fetch:async url=>url==='/api/cp-managed-rules'?json(managed):url==='/api/plm-requests'?json(plm):{ok:false,status:404,json:async()=>({})},
+    fetch:async url=>url==='/api/cp-managed-rules'?json(managed):{ok:false,status:404,json:async()=>({})},
     CustomEvent:class{constructor(type,init){this.type=type;this.detail=init&&init.detail;}},addEventListener:noop,dispatchEvent:()=>true,showToast:noop};
   browser.window=browser;browser.globalThis=browser;vm.createContext(browser);
   for(const name of SCRIPTS){
@@ -84,7 +80,7 @@ async function legacyOverview(projection,ctx,filters){
   const cpRows=cpAll.filter(r=>client.passesOvDimFilters(r,true,'main'));
   // renderOverviewNow: önce özet (commit), sonra CP tablosunun öncelik işi.
   A.onOverviewRendered(cpRows,{dataRevision:1,filterRevision:'parity'});
-  const summary=A.overviewSummaryOf(A._state.model,A._state.checklist);
+  const summary=A.overviewSummaryOf(A._state.model);
   const decided=A.computeDecisionsForRows(cpAll);
   for(const row of cpAll)row.Priority=client.actionPriorityCode(decided.byRow.get(row)?.priority)||'ON_TRACK';
   // --- main 3cc606d renderOverviewNow (dondurulmuş) ---
@@ -133,8 +129,7 @@ async function candidateOverview(projection,ctx,filters){
   task.clearHosts();worker.cache.clear();
   const loader=createContextLoader({
     preferences:{load:()=>({entries:Object.fromEntries(Object.entries(ctx.personal||{}).map(([k,v])=>[k,{value:v}]))})},
-    roleEntries:()=>ctx.roleDefaults,managedRules:()=>ctx.managed,transitRules:()=>ctx.transitRules,plmPayload:()=>ctx.plm,
-    checklistPayload:()=>ctx.shared,revision:()=>'r1',merge:(own,shared)=>Merge.merge(own,shared)});
+    roleEntries:()=>ctx.roleDefaults,managedRules:()=>ctx.managed,transitRules:()=>ctx.transitRules,revision:()=>'r1'});
   const context=loader({id:ctx.userId});
   const deps={cache:worker.cache,engine};
   const spec=(module,json)=>({datasetKey:module+'-'+projection.id,scopeKey:module,buffer:Uint8Array.from(zlib.gzipSync(Buffer.from(json))).buffer});
@@ -173,12 +168,9 @@ function decisionContext(userId){
   return {
     userId,
     // 2026-11-21: yerleşik kural yok; eski tanımlar kullanıcı kuralı olarak kurulur.
-    personal:{...require('./fixtures/legacy-builtin-rules').storeEntries({extraPriority:[rule],priorityCatalog:catalog}),
-      'lcw.cp.checklist.v1':JSON.stringify({})},
-    roleDefaults:{'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'},checklistSettings:{enabled:true}})}},
-    shared:{answers:{},tombstones:{}},
-    managed:{rules:[],deletedRuleIds:[],priorityCatalog:[],checklistStatuses:[],revision:0},
-    plm:{models:{},updatedAt:null},
+    personal:require('./fixtures/legacy-builtin-rules').storeEntries({extraPriority:[rule],priorityCatalog:catalog}),
+    roleDefaults:{'lcw.cp.assistant.v1':{value:JSON.stringify({settings:{targetType:'retail'}})}},
+    managed:{rules:[],deletedRuleIds:[],priorityCatalog:[],revision:0},
     transitRules:[{id:'t-sea',seasons:[],countries:[],delType:'',days:35,exfStart:'',exfEnd:''}],
   };
 }
@@ -201,7 +193,8 @@ async function runParity(rows,users){
       const m=lastCandidate,vip=m.cp.season.rows.reduce((sum,row)=>sum+(row.priorities['prio:vip-acil']||0),0);
       assert.ok(vip>0,'kişisel öncelik kuralı (prio:vip-acil) satırlara uygulandı');
       assert.ok(m.cp.summary.priorities.find(item=>item.key==='prio:vip-acil').rows>0,'özet özel etiketi sayıyor');
-      assert.ok(m.cp.summary.checklist&&m.cp.summary.checklist.items.length>0,'checklist özeti dolu');
+      assert.equal(m.cp.summary.checklist,undefined,'checklist özeti yok (modül kaldırıldı)');
+      assert.ok(m.cp.summary.priorities.filter(item=>item.rows>0).length>2,'öncelik dağılımı birden çok koda yayılır');
       assert.ok(m.cp.notes.length>0&&m.exceptionInbox.total>0&&m.orders.kpi.total>0,'not, istisna ve KPI dolu');
       seen.add(`${user.id}|${scenario.name}|${m.cp.rows}|${m.orders.kpi.total}`);
     }

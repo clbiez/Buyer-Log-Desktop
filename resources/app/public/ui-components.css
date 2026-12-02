@@ -13070,10 +13070,6 @@ html[data-ui-system="manifest"] .blDetailDrawerSubbar {z-index:var(--ui-z-raised
 }
 html[data-ui-system="manifest"] .blDetailTableWrap {z-index:var(--ui-z-base)
 }
-html[data-ui-system="manifest"] .cpaTitle b {font-size:var(--ui-font-lg) !important
-}
-html[data-ui-system="manifest"] .cpaTitle small {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
-}
 html[data-ui-system="manifest"] .cpaSeg {background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .cpaSeg button {background:transparent !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important;font-weight:650 !important
@@ -13214,8 +13210,6 @@ html[data-ui-system="manifest"] .cpaModal .cpaTable a {color:var(--ui-accent) !i
 }
 html[data-ui-system="manifest"] .cpDocumentFlow {z-index:var(--ui-z-modal)
 }
-html[data-ui-system="manifest"] .cpaSettingRow {background:var(--ui-surface-soft) !important
-}
 html[data-ui-system="manifest"] .cpaCheck input {accent-color:var(--ui-accent)
 }
 html[data-ui-system="manifest"] .cpaCheck b {font-size:var(--ui-font-sm) !important
@@ -13287,12 +13281,6 @@ html[data-ui-system="manifest"] .cpaRuleBody {background:var(--ui-surface) !impo
 html[data-ui-system="manifest"] .cpaRuleTarget>span {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .cpaRuleTarget select,html[data-ui-system="manifest"] .cpaRuleTarget>input {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .cpaRuleEvidenceChecks {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .cpaRuleEvidenceChecks .cpaCheck input {accent-color:var(--ui-accent)
-}
-html[data-ui-system="manifest"] .cpaRuleEvidenceChecks .cpaCheck span {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-sm) !important;line-height:1.25
 }
 html[data-ui-system="manifest"] .cpaRuleName {font-weight:650 !important
 }
@@ -13422,16 +13410,6 @@ html[data-ui-system="manifest"] .cpaBtn.primary {background:var(--ui-accent) !im
 }
 html[data-ui-system="manifest"] .cpaBtn.primary:hover {background:var(--ui-accent-hover) !important
 }
-html[data-ui-system="manifest"] .cpaStatusBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:650 !important
-}
-html[data-ui-system="manifest"] .cpaStatusBtn.is-on.tone-blue {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaStatusBtn.is-on.tone-green {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .cpaStatusBtn.is-on.tone-red {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .cpaStatusBtn.is-on.tone-gray {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
-}
 html[data-ui-system="manifest"] .cpaFlag.tone-bad {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .cpaRulesEmpty {background:var(--ui-surface-soft) !important
@@ -13528,37 +13506,7 @@ html[data-ui-system="manifest"] .cpaMixSeg.tone-green {background:var(--ui-succe
 }
 html[data-ui-system="manifest"] .cpaMixSeg.tone-gray {background:var(--ui-group-divider) !important
 }
-html[data-ui-system="manifest"] .cpaCheckSummary {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .cpaCheckSummary b {font-size:var(--ui-font-md) !important
-}
-html[data-ui-system="manifest"] .cpaCheckSummary span {font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .cpaCheckSummary small {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .cpaCheckRing:before {background:var(--ui-surface) !important;z-index:var(--ui-z-below)
-}
-html[data-ui-system="manifest"] .cpaCheckRing b {font-size:var(--ui-font-xl) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .cpaCheckTile {background:var(--ui-surface) !important;color:var(--ui-text) !important;font:400 var(--ui-font-sm)/1.4 var(--ui-font-body) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast);animation:none !important;animation-delay:none !important
-}
-html[data-ui-system="manifest"] .cpaCheckTile:hover {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .cpaCheckTileHead>.ic {color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaCheckTile>small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .cpaCheckTileCounts {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .cpaCheckTileCounts>span {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .cpaCheckTileCounts .cpaCheckRejected {color:var(--ui-danger) !important;background:var(--ui-danger-bg) !important
-}
 @media (prefers-reduced-motion:reduce){
-html[data-ui-system="manifest"] .cpaCheckTile {animation:none !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
-}
-}
-html[data-ui-system="manifest"][data-overview-motion="paused"] .cpaCheckTile {animation:none !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .cpaManagedBadge {color:var(--ui-accent) !important
 }
@@ -13568,55 +13516,13 @@ html[data-ui-system="manifest"] .cpaManagedRemoved>b {font-size:var(--ui-font-xs
 }
 html[data-ui-system="manifest"] .cpaManagedRemovedItem {font-size:var(--ui-font-xs) !important
 }
-html[data-ui-system="manifest"] .cpaBtnBadge {background:var(--ui-surface) !important;color:var(--ui-selected-ink) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important
-}
-html[data-ui-system="manifest"] .cpaBtn.primary .cpaBtnBadge {background:color-mix(in srgb,var(--ui-on-accent) 20%,transparent) !important;color:var(--ui-on-accent) !important
-}
 html[data-ui-system="manifest"] .cpaOverviewPriorities {background:var(--ui-surface) !important
 }
 html[data-ui-system="manifest"] .cpaOverviewPrioHead b {font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .cpaStudioNavBar {background:var(--ui-surface-soft) !important
 }
-html[data-ui-system="manifest"] .cpaStudioTabs>button {font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important;background:transparent !important
-}
-html[data-ui-system="manifest"] .cpaStudioTabs>button .cpaStudioTabCount {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important
-}
-html[data-ui-system="manifest"] .cpaStudioTabs>button.is-on .cpaStudioTabCount {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaQueueSyncBar {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .cpaQuestionPill {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:600 !important
-}
-html[data-ui-system="manifest"] .cpaQuestionPill:hover {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .cpaQuestionPill.is-on {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaQueueFilterBar input,html[data-ui-system="manifest"] .cpaQueueFilterBar select {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .cpaBulkBar {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-size:var(--ui-font-xs) !important
-}
 html[data-ui-system="manifest"] .cpaBulkControls select,html[data-ui-system="manifest"] .cpaBulkControls input {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .cpaQueueTable th {z-index:var(--ui-z-data);background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .cpaQueueSelectCol input {accent-color:var(--ui-accent)
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:650 !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-red {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-copper {background:color-mix(in srgb,var(--ui-chart-4) 14%,var(--ui-surface)) !important;color:var(--ui-chart-4) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-orange,html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-yellow {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-blue {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-teal {background:color-mix(in srgb,var(--ui-chart-3) 14%,var(--ui-surface)) !important;color:var(--ui-chart-3) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-green {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .cpaQueueStatusSelect.tone-gray {background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .cpaCatalogCard {background:var(--ui-surface-soft) !important
 }
@@ -13657,16 +13563,6 @@ html[data-ui-system="manifest"] .cpaCatalogFormGrid input,html[data-ui-system="m
 html[data-ui-system="manifest"] .cpaToneSwatch {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-2xs) !important;font-weight:600 !important
 }
 html[data-ui-system="manifest"] .cpaToneSwatch.is-on {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaScopePresets {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .cpaScopePresetBtn,html[data-ui-system="manifest"] .cpaAutoModeSwitch button {background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:600 !important
-}
-html[data-ui-system="manifest"] .cpaScopePresetBtn.is-on,html[data-ui-system="manifest"] .cpaAutoModeSwitch button.is-on {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .cpaScopeInlineRow {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .cpaScopeInlineRow input {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .colPanel.viewportFloating {z-index:var(--ui-z-popover)
 }
@@ -14803,9 +14699,6 @@ html[data-ui-system="manifest"] #cpTable tbody td.groupBoundary,html[data-ui-sys
 
 html[data-ui-system="manifest"] [data-ui-migrated] table tfoot td{border:0!important;}
 
-html[data-ui-system="manifest"] .cpaCheckRing{height:auto;min-height:50px;background:var(--ui-surface-soft)!important;}
-html[data-ui-system="manifest"] .cpaCheckRing::before{content:none;}
-html[data-ui-system="manifest"] .cpaCheckRing::after{content:'';position:absolute;left:0;bottom:0;width:var(--check-progress);height:5px;background:var(--ui-success);}
 
 html[data-ui-system="manifest"] [data-ui-migrated] [data-bl-tabs]{background:var(--ui-surface-soft);}
 
@@ -15216,14 +15109,14 @@ html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-ba
 html[data-ui-system="manifest"] :is(.toolbar,.tableActionToolbar) {
   border-bottom:1px solid var(--ui-row-divider) !important;
 }
-html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.gsearch,.profileSelectTrigger,.lflButton,.ovHomePageTab,.ovBreakdownViewBtn,.ovHomeDrawerCard,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaScopePresetBtn,.cpaStatusBtn,.cpaQuestionPill,.cpaToneSwatch,.cpaCheckTile,.cpaOverviewMetric,.kolPermLevel),
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.gsearch,.profileSelectTrigger,.lflButton,.ovHomePageTab,.ovBreakdownViewBtn,.ovHomeDrawerCard,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaToneSwatch,.cpaOverviewMetric,.kolPermLevel),
 html[data-ui-system="manifest"] :is(.toolbar,.tableActionToolbar) :is(input,select),
 html[data-ui-system="manifest"] .vfBar select,
 /* Backlog actions and segments use the same boundary as shared buttons. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.bpaTile,.bdaKpi,.bpaTodayBtn,.bpaMore,.bpaChip,.blvQualityChip,.blWorkspaceIconBtn,.blvModuleToggle,.bpaModuleToggle,.bdaTitleToggle,.bdaFoldHead,.bdaLink,.bdaInsightBtn,.bdaChip,.bdaTab,.bpaDrawerMore,.blvFavChip,.blvFavSave,.blvFavForm button,.blvFavForm input,.blvFilterHeadActions button,.blvFilterEditorHead button,.blvFilterValueTools button,.blvFilterActive>button,.blvFilterSourceTabs button,.bpaSeg2>button,.backlogChartTypeSwitch>button) {
   border:1px solid var(--ui-group-divider) !important;
 }
-html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.ovHomePageTab,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaScopePresetBtn,.cpaStatusBtn,.cpaQuestionPill,.cpaToneSwatch,.cpaCheckTile,.cpaOverviewMetric):focus-visible,
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.ovHomePageTab,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaToneSwatch,.cpaOverviewMetric):focus-visible,
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) button:focus-visible {
   outline:2px solid var(--ui-accent) !important;
   outline-offset:1px;
@@ -15348,11 +15241,11 @@ html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreak
 }
 html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lflMethodSeg,.cpaSeg) > button:not(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]):hover:not(:disabled) {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button {position:relative;border:0 !important;box-shadow:none !important
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs) > button {position:relative;border:0 !important;box-shadow:none !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:transparent !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:transparent !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"])::after {content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ui-accent)
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"])::after {content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ui-accent)
 }
 html[data-ui-system="manifest"] .blSegmentGlide {position:fixed;height:2px;background:var(--ui-accent);transform-origin:left center;pointer-events:none;z-index:var(--ui-z-tooltip)
 }
@@ -15515,14 +15408,13 @@ html[data-ui-system="manifest"] .endeksmatikMonthControl>input[type="text"] {bor
 }
 
 /* Studio catalog hierarchy uses the common Manifest palette. */
-html[data-ui-system="manifest"] .cpaCatalogTagRow,html[data-ui-system="manifest"] .cpaStatusBadgeChip {background:var(--ui-surface);color:var(--ui-text)}
+html[data-ui-system="manifest"] .cpaCatalogTagRow {background:var(--ui-surface);color:var(--ui-text)}
 html[data-ui-system="manifest"] .cpaCatalogTagMain small,html[data-ui-system="manifest"] .cpaCatalogHead small,html[data-ui-system="manifest"] .cpaRulesTopBar small {color:var(--ui-text-muted);font-size:var(--ui-font-xs)}
 html[data-ui-system="manifest"] .cpaTemplatesPopover {background:var(--ui-surface);box-shadow:var(--ui-shadow-overlay);z-index:var(--ui-z-popover)}
 html[data-ui-system="manifest"] .cpaTemplateChoice {background:var(--ui-surface);color:var(--ui-text)}
 html[data-ui-system="manifest"] .cpaTemplateChoice:hover {background:var(--ui-row-hover)}
 
 /* Compact Rules Studio uses the shared Manifest surfaces and field contract. */
-html[data-ui-system="manifest"] [data-ui-migrated="cp-assistant"] .cpaQueueStatusSelect {border:1px solid var(--ui-field-border) !important}
 html[data-ui-system="manifest"] .cpaOverviewMetric {background:var(--ui-surface-soft);color:var(--ui-text);text-align:left}
 html[data-ui-system="manifest"] .cpaOverviewMetric>b {font:600 var(--ui-font-xl)/1.1 var(--ui-font-heading);font-variant-numeric:tabular-nums}
 html[data-ui-system="manifest"] .cpaOverviewMetric>span,html[data-ui-system="manifest"] .cpaOverviewDetails>summary {font-size:var(--ui-font-xs);color:var(--ui-text-secondary)}

@@ -6,7 +6,7 @@
  * oluşturma şekillerinde de çıksın."
  *
  * Send to Pricing, Prepare E-Mail (Koleksiyon / CP / Orders), Teklif
- * Hatırlatması ve Checklist aynı üretici seçim penceresini (renderKolMfrModal)
+ * Hatırlatması aynı üretici seçim penceresini (renderKolMfrModal)
  * kullanır; süzgeç orada tek yerde durur. Değerler üretici kartından
  * (İletişim rehberi; Üreticiler → Yenile ile siparişlerden yazılır) gelir.
  */
@@ -21,9 +21,8 @@ const EG = read('public/email-groups.js');
 const modal = APP.slice(APP.indexOf('function renderKolMfrModal(ctx){'), APP.indexOf('function renderKolMfrModal(ctx){') + 60000);
 
 test('every e-mail creation flow opens the one manufacturer picker that carries the filters', () => {
-  for (const marker of [/title:'Send to Pricing'\}\);/, /function prepareEmailOpenChecklist[\s\S]{0,80}renderKolMfrModal\(/, /function prepareEmailOpenQuotationReminder[\s\S]{0,2400}renderKolMfrModal\(/]) assert.match(APP, marker);
+  for (const marker of [/title:'Send to Pricing'\}\);/, /function prepareEmailOpenFromCp[\s\S]{0,1600}renderKolMfrModal\(/, /function prepareEmailOpenQuotationReminder[\s\S]{0,2400}renderKolMfrModal\(/]) assert.match(APP, marker);
   assert.match(read('public/quotations.js'), /renderKolMfrModal\(/);
-  assert.match(read('public/checklist-supplier-sync.js'), /root\.renderKolMfrModal\(/);
 });
 
 test('the e-mail directory answers a manufacturer country and production areas from its card', () => {

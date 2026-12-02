@@ -12,8 +12,7 @@ function summaries() {
     Rules, L: (tr, en) => en, fieldKind: () => 'number', enumValuesFor: () => [],
     fieldLabel: id => id, operatorLabel: id => id,
     ruleBadge: rule => rule.target, ruleTone: () => 'blue',
-    questionOf: rule => rule.questionEn, ruleName: rule => rule.name,
-    Checklist: { statusLabel: id => id }, lang: () => 'en',
+    ruleName: rule => rule.name, lang: () => 'en',
     esc: value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
   });
   vm.runInContext(source.slice(source.indexOf('  function conditionSummary('), source.indexOf('  function ruleSummary('))
@@ -37,14 +36,15 @@ test('plain formula summary describes the evaluated formula, never a stale basic
   assert.doesNotMatch(custom, /STALE_FIELD|stale/);
 });
 
-test('summary escapes user labels and explains empty rules and automatic answers', () => {
+test('summary escapes user labels and explains empty rules', () => {
   const view = summaries();
-  const html = view.rulePlainSummary({ kind: 'checklist', mode: 'basic', conditions: [],
-    questionEn: '<img src=x onerror=alert(1)>', autoStatus: 'approved' });
+  // Priority tag labels are user-defined; the plain summary must escape them.
+  const html = view.rulePlainSummary({ kind: 'priority', mode: 'basic', conditions: [],
+    target: '<img src=x onerror=alert(1)>' });
   assert.match(html, /No conditions; no orders will match/);
   assert.match(html, /&lt;img/);
   assert.doesNotMatch(html, /<img/);
-  assert.match(html, /Automatic status assignment enabled/);
+  assert.match(html, /The order receives this tag/);
 });
 
 test('plain conditions retain both operand offsets and today/field comparisons', () => {

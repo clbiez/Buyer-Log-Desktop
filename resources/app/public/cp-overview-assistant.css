@@ -4,8 +4,6 @@
 #cpAssistant:empty,#cpAssistantAttention:empty,#cpAssistantCoverage:empty{display:none}
 
 .cpaBar{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--ui-space-3);flex-wrap:wrap;margin-bottom:var(--ui-space-2)}
-.cpaTitle{display:grid;gap:2px;min-width:0}
-.cpaBarActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 .cpaSeg{display:inline-flex;overflow:hidden}
 .cpaSeg button{padding:0 12px;height:32px;cursor:pointer}
@@ -83,8 +81,6 @@
 .cpaModal>footer{display:flex;justify-content:flex-end;gap:var(--ui-space-2);padding:var(--ui-space-3) var(--ui-space-4)}
 .cpaPlm{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;white-space:nowrap}.cpDocumentFlow .cpaModal{width:min(700px,90vw);padding:24px}.cpDocumentFlow .cpaModalActions{display:flex;gap:10px;flex-wrap:wrap}
 
-.cpaSettingGroup{display:grid;gap:6px}
-.cpaSettingRow{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);padding:9px 11px}
 .cpaCheck{display:flex;align-items:center;gap:var(--ui-space-2);cursor:pointer;min-width:0}
 .cpaCheck input{width:16px;height:16px}
 .cpaCheck b{display:block}
