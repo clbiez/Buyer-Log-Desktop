@@ -70,6 +70,16 @@ function overlayAnswers(base,overlay){
 }
 
 const localDay=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;};
+/* Test raporu görevleri: GET /api/test-reports/tasks ile aynı süzme (kullanıcının
+   yetkili siparişleri). Görev yoksa yetki modeli kurulmaz. */
+function createTaskLoader({list,authorizedOrders}){
+  return async function loadTasks(profile){
+    const all=typeof list==='function'?list():[];
+    if(!Array.isArray(all)||!all.length)return [];
+    const allowed=await authorizedOrders(profile);
+    return all.filter(task=>task&&allowed&&typeof allowed.has==='function'&&allowed.has(task.orderKey));
+  };
+}
 /* İşçideki karar barındırıcısının kapsamı (#1078 alt PR 3): kullanıcı + yetki kapsamı + karar girdisinde
    olmayan bağımlılıklar (iş takvimi; createContextLoader revision). Veri sürümü (override/kaynak, guard
    contextHash/sourceToken) BURAYA GİRMEZ: veri değişimini işçi satır kaynak özetiyle bulur ve yalnız etkilenen
@@ -314,4 +324,4 @@ function createCpComputedService({guard,loadProjection,runCompute,loadContext,lo
   function stats(){return {...counters,entries:cache.size,bytes:cachedBytes,maxEntries,maxBytes,rowPatchBases:bases.size};}
   return {computed,query:(req,body,opts)=>read('query',req,body,opts),facets:(req,body,opts)=>read('facets',req,body,opts),clear,stats};
 }
-module.exports={createCpComputedService,validateRequest};
+module.exports={createCpComputedService,createTaskLoader,validateRequest};

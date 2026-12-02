@@ -27,12 +27,13 @@ module.exports=function registerCpComputedRoutes(app,deps){
   let service=deps.cpComputedService||null;
   const getService=()=>service||(service=(()=>{
     const {createContextLoader}=require('./overview-model-service');
-    const {createCpComputedService}=require('./cp-computed-service');
+    const {createCpComputedService,createTaskLoader}=require('./cp-computed-service');
     return createCpComputedService({
       guard:{capture:(req,area)=>getComputeReadGuard().capture(req,area)},
       loadProjection:(req,module)=>ensureComputedProjection(req,module),
       runCompute:(task,payload,options)=>(deps.runReadModelCompute||require('./read-model-pool').getReadModelPool().run)(task,payload,options),
       loadContext:deps.loadContext||createContextLoader(deps.contextSources),
+      loadTasks:deps.testTasks?createTaskLoader(deps.testTasks):async()=>[],
       // Bekleyen satır yaması zinciri (cp-row-patch-log.js); yoksa her okuma projeksiyon kirasıyla.
       rowPatchLog:deps.rowPatchLog||null,
       onRowPatchMismatch:typeof deps.onRowPatchMismatch==='function'?deps.onRowPatchMismatch:()=>{},

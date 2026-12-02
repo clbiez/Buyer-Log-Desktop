@@ -2682,15 +2682,15 @@ async function agentPlatformDataset(ownerId, profile, source) {
 
 function cpManagedRulesState(){try{return loadOverrides().cpManagedRules||null;}catch(_){return null;}}
 const cpAgentPreferences=require('./lib/cp-rule-preferences').createCpRulePreferences(userPreferences,userAccess,cpManagedRulesState);
-function cpAgentRevision(profile,{ignoreRefresh=false}={}){
+function cpAgentRevision(profile,{ignoreRefresh=false,qualityReview=false}={}){
   const stamp=file=>{try{const stat=fs.statSync(file);return [stat.mtimeMs,stat.size,stat.ino];}catch(err){if(err.code==='ENOENT')return null;throw err;}};
   const preferences=userPreferences.load(profile.id);
-  return crypto.createHash('sha256').update(JSON.stringify({loadedAt:ignoreRefresh?null:cacheForUser(profile.id).loadedAt,overrides:effectiveOverridesForUser(profile.id),preferences,roleEntries:userAccess.roleWorkspaceEntries(profile),calendar:require('./lib/merch-calendar-store').publicProjection(),managedRules:cpManagedRulesState(),actor:userAccess.profileById(profile.id),plmSamples:stamp(require('./lib/plm-sample-requests-store').DEFAULT_FILE),checklist:stamp(require('./lib/checklist-supplier-store').FILE)})).digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify({loadedAt:ignoreRefresh?null:cacheForUser(profile.id).loadedAt,overrides:effectiveOverridesForUser(profile.id),preferences:qualityReview?require('./lib/test-reports/revision').preferenceProjection(preferences):preferences,roleEntries:userAccess.roleWorkspaceEntries(profile),calendar:require('./lib/merch-calendar-store').publicProjection(),managedRules:cpManagedRulesState(),actor:userAccess.profileById(profile.id),plmSamples:stamp(require('./lib/plm-sample-requests-store').DEFAULT_FILE),checklist:stamp(require('./lib/checklist-supplier-store').FILE)})).digest('hex');
 }
 async function cpAgentData(profile,{loadCpRows=null}={}) {
   profile=userAccess.profileById(profile.id);
   if(!profile||profile.enabled===false||!userAccess.hasArea(profile,'cp'))throw Object.assign(new Error('CP access denied.'),{code:'AREA_FORBIDDEN',statusCode:403});
-  const sourceRevision=cpAgentRevision(profile);
+  const sourceRevision=cpAgentRevision(profile,{qualityReview:Boolean(loadCpRows)});
   const rows=loadCpRows?await loadCpRows(profile):await agentPlatformDataset(profile.id,profile,'cp');
   const CPSource=require('../public/cp-readiness-engine'),ChecklistSource=require('../public/cp-checklist-engine');
   const analysesSource=rows.map(row=>CPSource.analyzeOrder(row)),keysSource=new Set(analysesSource.map(order=>order.orderKey));
@@ -2700,7 +2700,7 @@ async function cpAgentData(profile,{loadCpRows=null}={}) {
   const data={cpRows:rows,cpAvailable:true,checklist:{...payload,answers:scopeEntries(payload.answers),tombstones:scopeEntries(payload.tombstones)}};
   if(!data.cpAvailable)throw Object.assign(new Error('OFFICE_CP_UNAVAILABLE'),{code:'OFFICE_CP_UNAVAILABLE',statusCode:409});
   const priority=cpAgentPreferences.ruleSnapshot(profile,'priority'),checklist=cpAgentPreferences.ruleSnapshot(profile,'checklist');
-  if(sourceRevision!==cpAgentRevision(profile))throw Object.assign(new Error('OFFICE_PREVIEW_CHANGED'),{code:'OFFICE_PREVIEW_CHANGED',statusCode:409});
+  if(sourceRevision!==cpAgentRevision(profile,{qualityReview:Boolean(loadCpRows)}))throw Object.assign(new Error('OFFICE_PREVIEW_CHANGED'),{code:'OFFICE_PREVIEW_CHANGED',statusCode:409});
   const {settings,checklistEnabled,answers,customStatuses}=cpAgentPreferences.context(profile),CP=require('../public/cp-readiness-engine'),Checklist=require('../public/cp-checklist-engine');
   const analyses=data.cpRows.map(row=>CP.analyzeOrder(row)),keys=new Set(analyses.map(order=>order.orderKey)),options=new Set(analyses.map(order=>Checklist.optionIdentity(order)).filter(Boolean).map(key=>'@option:'+key));
   const visible=entries=>Object.fromEntries(Object.entries(entries||{}).filter(([key])=>{const identity=key.slice(0,key.lastIndexOf('::'));return keys.has(identity)||options.has(identity);}));
@@ -5752,9 +5752,21 @@ require('./routes/checklist-supplier-routes')(app, {
   express,
   userAccess,
 });
+/* Test Raporu Aktarımı: sonuç mailleri / PDF'ler → önizleme → checklist. */
+const agentQualityService=require('./lib/test-reports/service').createService({
+  audit:userAccess.appendAudit,
+  authorizedOrders:agentQualityAuthorizedOrders,
+  authorizedOrdersNow:agentQualityAuthorizedOrdersNow,
+  sourceRevision:profile=>cpAgentRevision(profile,{qualityReview:true}),
+  reviewContext:agentQualityReviewContext,
+});
 /* Paydaş belgesi eşlemesi: sahibin GÖREBİLDİĞİ siparişler ve kanonik CP tarihleri
    (planlanan yükleme, hedefi kaçırmadan en geç yükleme). Yalnız okunur. */
 
+async function agentQualityOrderRows(profile,{source='cp',includeInactive=false}={}) {
+    await ensureDataLoaded(profile.id);
+    return agentQualityOrderRowsNow(profile,{source,includeInactive});
+}
 function agentQualityLiveProfile(profile,{write=false}={}) {
     const current=userAccess.profileById(profile&&profile.id);
     const areas=write?['cp','orders']:['cp','orders','overview'];
@@ -5812,6 +5824,44 @@ function checklistAuthorizedOrdersNow(profile,{write=false}={}) {
   }
   return allowed;
 }
+async function agentQualityAuthorizedOrders(profile,{write=false}={}) {
+    await ensureDataLoaded(profile.id);
+    return agentQualityAuthorizedOrdersNow(profile,{write});
+}
+function agentQualityAuthorizedOrdersNow(profile,{write=false}={}) {
+    profile=agentQualityLiveProfile(profile,{write});
+    const source=userAccess.hasArea(profile,'cp')?'cp':'orders';
+    // Kimlik satırı yeterli (#1079): değer haritası authorityHash'e girer; alanlar tam satırla aynıdır.
+    const manageAll=write&&userAccess.hasPermission(profile,'manageAllOrders');
+    const rows=agentQualityOrderRowsNow(profile,{source,includeInactive:true,identityOnly:true}).filter(row=>!write || canUserEditOrderCode(profile,canonicalFields.value(row,source,'orderCode'),{manageAll}));
+    const CP=require('../public/cp-readiness-engine');
+    return new Map(rows.map(row=>[CP.analyzeOrder(row).orderKey,{orderCode:String(canonicalFields.value(row,source,'orderCode') || ''),
+      plmId:String(canonicalFields.value(row,source,'plmId') || ''),modelName:String(canonicalFields.value(row,source,'modelName') || ''),colourCode:String(canonicalFields.value(row,source,'colourCode') || ''),colour:String(canonicalFields.value(row,source,'colour')||'')}]));
+}
+async function agentQualityReviewContext(profile) {
+  profile=agentQualityLiveProfile(profile);
+  const data=await cpAgentData(profile,{loadCpRows:agentQualityOrderRows}),CP=require('../public/cp-readiness-engine'),Checklist=require('../public/cp-checklist-engine');
+  // v7.0.290 — Yalnız kullanıcının çalışan checklist listesi (kişisel + yerleşik +
+  // Moderatör yayını). Eski ortak tanımlar eklenmez: kullanıcının sildiği adım
+  // Test Raporu Aktarımı listesinde yeniden görünüyordu.
+  const rules=data.personalRules.filter(rule=>rule.kind==='checklist'&&rule.enabled!==false);
+  const steps=new Map(rules.map(rule=>[rule.id,{id:rule.id,name:[rule.tr||rule.name||rule.id,rule.en||rule.nameEn||rule.id].join(' / ')}]));
+  const baseSteps=[...steps.values()];
+  for(const row of data.cpRows) {
+    for(const part of Checklist.componentsFor(CP.analyzeOrder(row),{answers:data.checklist.answers})) {
+      for(const step of baseSteps){const id=Checklist.Components.itemId(step.id,part.id);steps.set(id,{id,name:step.name+' · '+part.label});}
+    }
+  }
+  const cp=require('../public/test-report-assessment').cpSnapshot(data.cpRows,{
+    keyOf:row=>CP.analyzeOrder(row).orderKey,orderCodeOf:row=>canonicalFields.value(row,'cp','orderCode'),
+    checklistOf:row=>{const prefix=CP.analyzeOrder(row).orderKey+'::';return Object.entries(data.checklist.answers).filter(([key])=>key.startsWith(prefix)).map(([key,answer])=>({itemId:key.slice(prefix.length),answer}));},
+  });
+  const custom=data.customStatuses||[];
+  return {cp,checklistSteps:[...steps.values()],rules:{personalRules:data.personalRules,settings:data.settings,checklistEnabled:data.checklistEnabled},
+    checklistStatuses:['open','approved','rejected','notRequired'].map(id=>({id,name:Checklist.statusLabel(id,'tr')+' / '+Checklist.statusLabel(id,'en'),resolved:id==='approved'||id==='notRequired'})).concat(custom.map(status=>({id:status.id,name:status.name||status.tr||status.label||status.id,resolved:status.resolved===true}))),
+  };
+}
+require('./routes/test-report-routes')(app,{automationError,express,userAccess,service:agentQualityService,authorizedOrders:(...args)=>agentQualityAuthorizedOrders(...args)});
 
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.
@@ -6722,10 +6772,12 @@ require('./lib/read-model/overview-model-routes')(app, {
   overviewModelService: readModelPrewarm.overviewServiceProxy(),
   runReadModelCompute: readModelPrewarm.runCompute,
 });
-// CP hesaplanmış sütunlar (#1078): POST /api/read-model/cp/computed.
+// CP hesaplanmış sütunlar (#1078): POST /api/read-model/cp/computed. Test raporu görevleri
+// GET /api/test-reports/tasks ile aynı süzmeyle (yetkili siparişler) gelir.
 cpComputedServiceGetter = require('./lib/read-model/cp-computed-routes')(app, {
   userAccess, apiError, ensureComputedProjection, getComputeReadGuard: () => computeReadGuard,
   contextSources: cpDecisionContextSources,
+  testTasks: { list: () => require('./lib/test-reports/store').tasks(), authorizedOrders: profile => agentQualityAuthorizedOrders(profile) },
   // #1077: CP isteği kullanıcı işidir; spekülatif ön ısıtmayı keser (ölçüm: açılışta CP −10,7 sn).
   runReadModelCompute: readModelPrewarm.runCompute,
   rowPatchLog: { chain: (...args) => cpRowPatchLog().chain(...args) },
