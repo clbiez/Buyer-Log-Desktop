@@ -314,7 +314,6 @@
 <script src="canonical-fields.js?v=__BL_ASSET_VERSION__&rev=20261117-strict-detail-images" data-bl-canonical-fields="1"></script>
 <!-- Merch hiyerarşisi bağlamı: açılışta indirme yapmaz; ilk merch filtresinde /api/merch-hierarchy ister. -->
 <script src="merch-hierarchy.js?v=__BL_ASSET_VERSION__&rev=1"></script>
-<script src="checklist-components-engine.js?v=__BL_ASSET_VERSION__"></script>
 <script src="capacity-request-export.js?v=__BL_ASSET_VERSION__"></script>
 <script src="hologram-request-export.js?v=__BL_ASSET_VERSION__"></script>
 <script src="excel-template-engine.js?v=__BL_ASSET_VERSION__"></script>
@@ -746,7 +745,7 @@
     <section id="ovExceptionInbox" data-overview-widget="exceptionInbox" class="ovInbox" aria-label="İstisna kutusu" data-i18n-aria-label-tr="İstisna kutusu" data-i18n-aria-label-en="Exception inbox"></section>
     <section id="ovCollectionPreview" data-overview-widget="collectionPreview" class="ovPremiumHost" aria-label="Koleksiyon Vitrini" data-i18n-aria-label-tr="Koleksiyon Vitrini" data-i18n-aria-label-en="Collection Showcase"></section>
     <section id="ovLaunchpad" data-overview-widget="launchpad" class="ovLaunchpad" aria-label="Dünya Saatleri" data-i18n-aria-label-tr="Dünya Saatleri" data-i18n-aria-label-en="World Clocks"></section>
-    <section id="ovChecklistRules" data-overview-widget="checklistRules" class="ovHomeHost" aria-label="Kontrol Listesi ve Kurallar" data-i18n-aria-label-tr="Kontrol Listesi ve Kurallar" data-i18n-aria-label-en="Checklist &amp; Rules">
+    <section id="ovChecklistRules" data-overview-widget="checklistRules" class="ovHomeHost" aria-label="Kurallar" data-i18n-aria-label-tr="Kurallar" data-i18n-aria-label-en="Rules">
       <div id="cpAssistant"></div>
       <p class="ovHomeHostEmpty" data-i18n-tr="CP verisi yüklendiğinde burada görünür." data-i18n-en="Appears here once CP data is loaded.">CP verisi yüklendiğinde burada görünür.</p>
     </section>
@@ -1094,7 +1093,7 @@
           <!-- PLM Sync: model linki + model görseli. Koleksiyon'dan FARKLI olarak
                burada tablo alanlarına (line/category/fabric…) DOKUNULMAZ. -->
           <!-- "Excel": dışarı Excel üreten ve Excel alan işlemler tek çekmecede. Düğme kimlikleri ve işlevleri aynıdır. -->
-          <button type="button" id="cpChecklistRulesBtn" class="tbtn" data-tb-priority="utility" data-tb-compact="icon" title="Kontrol listesi, öncelik kuralları ve etiketleri yönet" data-i18n-title-tr="Kontrol listesi, öncelik kuralları ve etiketleri yönet" data-i18n-title-en="Manage checklist, priority rules and tags"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="Kontrol &amp; Kurallar" data-i18n-en="Checklist &amp; Rules">Kontrol &amp; Kurallar</span></button>
+          <button type="button" id="cpChecklistRulesBtn" class="tbtn" data-tb-priority="utility" data-tb-compact="icon" title="Öncelik kurallarını ve etiketleri yönet" data-i18n-title-tr="Öncelik kurallarını ve etiketleri yönet" data-i18n-title-en="Manage priority rules and tags"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="Kurallar" data-i18n-en="Rules">Kurallar</span></button>
           <div class="toolbarMoreWrap blExcelWrap" id="cpExcelWrap" data-tb-priority="utility" data-tb-overflow="never">
             <button type="button" class="tbtn blExcelExport" id="cpExcelExportBtn" title="Tabloyu Excel'e aktar" data-i18n-title-tr="Tabloyu Excel'e aktar" data-i18n-title-en="Export table to Excel"><svg class="ic" aria-hidden="true"><use href="#i-file-export"/></svg></button>
             <button type="button" class="tbtn blExcelTrigger gridClipboardMenuBtn" id="cpExcelBtn" title="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-tr="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-en="Create, import and template Excel workbooks" aria-haspopup="true" aria-expanded="false" aria-controls="cpExcelMenu">▾</button>
@@ -1795,11 +1794,9 @@
 <script src="app-main.js?v=__BL_ASSET_VERSION__&rev=20261128-floating-fob"></script>
 <script src="table-view-drawers.js?v=__BL_ASSET_VERSION__&rev=2"></script>
 <script src="collection-artwork-detail.js?v=__BL_ASSET_VERSION__&rev=2"></script>
-<script src="checklist-answer-merge-engine.js?v=__BL_ASSET_VERSION__"></script>
 <script src="cp-plm-details.js?v=__BL_ASSET_VERSION__&rev=2"></script>
 <script src="cp-plm-silent-bom.js?v=__BL_ASSET_VERSION__&rev=1"></script>
 <script src="plm-bom.js?v=__BL_ASSET_VERSION__&rev=2"></script>
-<script src="checklist-supplier-sync.js?v=__BL_ASSET_VERSION__&rev=5"></script>
 <script src="table-search-row-groups.js?v=__BL_ASSET_VERSION__&rev=20261116-search-input-order"></script>
 <script src="table-search-feedback.js?v=__BL_ASSET_VERSION__&rev=SEARCH-FEEDBACK-V2"></script>
 <script src="table-search-chips.js?v=__BL_ASSET_VERSION__&rev=SEARCH-CHIPS-V1"></script>

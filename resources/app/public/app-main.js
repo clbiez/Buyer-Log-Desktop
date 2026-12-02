@@ -1090,7 +1090,7 @@ const _unifiedPriorityCache={cp:null,orders:null};
 // geçersiz sayılmaz (Siparişler yüklenince CP ≈1 sn boşuna yeniden hesaplanıyordu).
 const _unifiedPriorityTableRevision={cp:1,orders:1};
 // Karar motoru girdisi olan CP SATIR verisinin revizyonu. Kişisel karar bağlamı
-// (checklist cevabı, kural) satır verisi değildir; tablo revizyonu artsa da bu artmaz.
+// (kural, tercih) satır verisi değildir; tablo revizyonu artsa da bu artmaz.
 let _cpDecisionInputRevision=1;
 window.BL_CP_DECISION_DATA_REVISION=()=>_cpDecisionInputRevision;
 function invalidateUnifiedPriorityDecisions(reason,tables=null){
@@ -1258,8 +1258,8 @@ function lookupPriorityIn(index,orderCode,model,colourCode){
       return only;
     })();
 }
-/* Önce CP (checklist dahil kişisel karar); CP'de olmayan sipariş Siparişler'den
-   (aynı kurallar, checklist hariç). Sonuç kaynağını taşır: 'cp' | 'orders'. */
+/* Önce CP (kişisel karar); CP'de olmayan sipariş Siparişler'den
+   (aynı kurallar). Sonuç kaynağını taşır: 'cp' | 'orders'. */
 function lookupCpPriority(orderCode,model,colourCode){
   if(!String(orderCode||'').trim())return null;
   let hit=lookupPriorityIn(buildCpPriorityIndex(),orderCode,model,colourCode),source='cp';
@@ -1268,11 +1268,11 @@ function lookupCpPriority(orderCode,model,colourCode){
 }
 
 /* ---- Siparişler (Orders) önceliği ----
-   CP ile aynı kurallar ve katalog; kontrol listesi YOK. 30–50 bin satırda ana
+   CP ile aynı kurallar ve katalog. 30–50 bin satırda ana
    iş parçacığını dondurmamak için hesap orders-priority.js üzerinden worker'da
    yapılır. Sonuç Siparişler satırının Priority alanına yazılır (CP ile aynı
    sütun ve gösterim). Önbellek: satır dizisi + Siparişler veri revizyonu +
-   gün + kural/katalog anahtarı (checklist cevapları anahtara girmez). */
+   gün + kural/katalog anahtarı. */
 const _ordersPriority={stamp:null,job:null};
 let _ordersPriorityIndex=null,_ordersPriorityContextKey=null;
 const _priorityIndexUnavailable={cp:false,orders:false};
@@ -1416,9 +1416,6 @@ function scheduleUnifiedPrioritiesForTable(tableKey,options={}){
   job.promise=assistant.computeDecisionsForRowsAsync(rows).then(result=>{
     if(!result||state.cp?.rows!==rows||revision!==_unifiedPriorityTableRevision.cp||contextRevision!==assistant.decisionContextRevision()||day!==new Date().toDateString())return false;
     syncUnifiedPrioritiesForTable('cp',result);
-    // Arka uç sütunlarından bu hesap için dönüldü (#1078): sağlayıcı etkin kalsa da checklist
-    // hücreleri aynı karar nesnesiyle yerelde yazılır (karar verilince sağlayıcı devreye girmez).
-    if(options.legacy)window.BLChecklistSupplierSync?.refreshColumns?.({render:false,decision:result,reuse:true});
     window.BLModulePreparation?.setStatus('cp','ready');
     window.BLPerf?.mark?.('CP_PRIORITY_READY',{rows:rows.length,mode:'background'});
     // Görünmüyorsa wrapper çizimi ilk dönüşe erteler; yükleme kartı takılı kalmaz.
@@ -1430,18 +1427,18 @@ function scheduleUnifiedPrioritiesForTable(tableKey,options={}){
 /* ---- CP hesaplanmış sütunlar (#1078, WS5 alt PR 1) ----
    Anahtar açıkken (window.BL_READ_MODEL_CP_COMPUTED===true) CP satırlarının
    öncelik/karar sütunları (Priority, nedenler, sinyaller, etiketler, hesap durumu,
-   revizyon temel önceliği) ve checklist hücreleri yerel arka uçta aynı motorlarla
-   hesaplanır (POST /api/read-model/cp/computed). İstemci 30k satır için karar
-   motoru ve checklist sütun geçişi çalıştırmaz; değerleri _id ile uygular.
-   - Kişisel bağlam (tercih, kural, checklist cevabı) önce sunucuya yazılır
-     (flushPending + checklist senkronu), sonra yalnız değişen satırlar istenir.
+   revizyon temel önceliği) yerel arka uçta aynı motorlarla hesaplanır
+   (POST /api/read-model/cp/computed). İstemci 30k satır için karar motorunu
+   çalıştırmaz; değerleri _id ile uygular.
+   - Kişisel bağlam (tercih, kural) önce sunucuya yazılır (flushPending), sonra
+     yalnız değişen satırlar istenir.
    - Kaydedilmemiş/yolda CP satır düzenlemesi varken sunucu bu değerleri bilmez:
      bugünkü istemci yolu kullanılır (satır bazlı düzenleme alt PR 3).
    - Herhangi bir hata oturumu eski yola döndürür.
    Anahtar: window.BL_READ_MODEL_CP_COMPUTED (boolean) ya da kullanıcı tercihi
    'bl.cpComputed.v1'; varsayılan AÇIK ('0' ile kapanır; #1078 alt PR 3). */
 const CP_COMPUTED_STORAGE_KEY='bl.cpComputed.v1';
-const cpComputed={disabled:false,applied:null,job:null,enabled:null,answersOnly:false,optimistic:null,pendingView:false,transient:0,readyOnce:false,slowRetry:false};
+const cpComputed={disabled:false,applied:null,job:null,enabled:null,contextSaved:false,pendingView:false,transient:0,readyOnce:false,slowRetry:false};
 function cpComputedEnabled(){
   if(cpComputed.disabled)return false;
   if(typeof window.BL_READ_MODEL_CP_COMPUTED==='boolean')return window.BL_READ_MODEL_CP_COMPUTED;
@@ -1457,10 +1454,10 @@ function cpComputedEligible(){
 }
 /* #1078 alt PR 3 (A): CP tablosu hesaplanmış sütunları BEKLEMEDEN çizilir — ama sessiz eksik sonuç yok.
    Bekleyen: arka uç sütunları bu satırlara henüz uygulanmadı (soğuk ilk açılış / yeni projeksiyon).
-   - Görünüm hesaplanmış değere bağlıysa (Priority/checklist/formül sütununa filtre ya da sıralama, Priority
+   - Görünüm hesaplanmış değere bağlıysa (Priority/formül sütununa filtre ya da sıralama, Priority
      seçimi, arama) bugünkü "hesaplanıyor" yükleme durumu kalır; sonuç gelince filtre/sıralama kendiliğinden
      uygulanır (CP_PRIORITY_READY → renderCP). Boş sonuç ya da yanıltıcı sayım gösterilmez.
-   - Bağlı değilse satırlar hemen çizilir; Priority/checklist/formül hücreleri ve bunlara dayalı hızlı filtre
+   - Bağlı değilse satırlar hemen çizilir; Priority/formül hücreleri ve bunlara dayalı hızlı filtre
      çipleri "Hesaplanıyor…" gösterir, tıklanınca açık bildirim verir. */
 function cpComputedPending(){
   if(!cpComputedEligible())return false;
@@ -1472,9 +1469,9 @@ function cpComputedPending(){
 function cpComputedDependentKey(key){
   if(!key)return false;
   const text=String(key);
-  if(text==='Priority'||text.startsWith('__checklist__')||/^_(?:calculationStatus|trackingTags|priorityTags|actionPriority|unifiedBasePriority|checklist)/.test(text))return true;
+  if(text==='Priority'||/^_(?:calculationStatus|trackingTags|priorityTags|actionPriority|unifiedBasePriority)/.test(text))return true;
   const col=(typeof COLS_BY_TABLE!=='undefined'&&COLS_BY_TABLE.cp||[]).find(c=>c&&c.k===text);
-  return Boolean(col&&(col.checklistSupplierColumn||col.formulaCustom));
+  return Boolean(col&&col.formulaCustom);
 }
 function cpViewNeedsComputed(){
   if(cpComputedDependentKey(state.cpSort&&state.cpSort.key))return true;
@@ -1484,8 +1481,8 @@ function cpViewNeedsComputed(){
 }
 const cpComputedPendingText=()=>appLang==='en'?'Calculating…':'Hesaplanıyor…';
 function cpComputedPendingNotice(){
-  showToast(appLang==='en'?'Priorities and checklist are still being calculated. They appear in a few seconds; filters and sorting on them apply automatically.'
-    :'Öncelik ve checklist hâlâ hesaplanıyor. Birkaç saniye içinde görünür; bunlara dayalı filtre ve sıralama kendiliğinden uygulanır.');
+  showToast(appLang==='en'?'Priorities are still being calculated. They appear in a few seconds; filters and sorting on them apply automatically.'
+    :'Öncelikler hâlâ hesaplanıyor. Birkaç saniye içinde görünür; bunlara dayalı filtre ve sıralama kendiliğinden uygulanır.');
 }
 // renderCPNow: hesaplanmış sütunlar beklenirken görünüm onlara bağlı değilse satırlar hemen çizilir (true);
 // bağlıysa bugünkü yükleme durumu (ensureUnifiedPrioritiesForTable) — sonuç gelince renderCP yeniden çağrılır.
@@ -1506,7 +1503,7 @@ function cpComputedPendingCell(c,tableKey){
   if(tableKey!=='cp'||!cpComputed.pendingView||!c||!cpComputedDependentKey(c.k))return '';
   return `<td class="cpComputedPending" title="${escapeHtml(cpComputedPendingText())}"><span class="muted">${escapeHtml(cpComputedPendingText())}</span></td>`;
 }
-const CP_COMPUTED_HIDDEN=['_checklistStatus','_checklistParts','_checklistElements','_checklistTasks'];
+// Sunucu satır demeti: [id, priority, calculationStatus, trackingTags, priorityTags, actionReasons, signals, basePriority].
 function applyCpComputedRow(row,tuple){
   row['Priority']=tuple[1];
   row._calculationStatus=tuple[2];
@@ -1520,95 +1517,36 @@ function applyCpComputedRow(row,tuple){
     if(base)base['Priority']=tuple[7];
     row._unifiedBasePriority=tuple[7];
   }else row._unifiedBasePriority=row['Priority'];
-  // Checklist cevap anahtarı → satır eşlemesi (iyimser yerel güncelleme); export'a girmez.
-  Object.defineProperty(row,'_cpOrderKey',{value:String(tuple[9]||''),enumerable:false,configurable:true,writable:true});
-  Object.defineProperty(row,'_cpOptionId',{value:String(tuple[10]||''),enumerable:false,configurable:true,writable:true});
-  const checklist=tuple[8];
-  if(!checklist)return;
-  for(const [key,value] of Object.entries(checklist.cells||{}))row[key]=value;
-  const hidden={_checklistStatus:checklist.status||{},_checklistParts:checklist.parts||{},_checklistElements:checklist.elements||{},_checklistTasks:checklist.tasks||{}};
-  for(const key of CP_COMPUTED_HIDDEN)Object.defineProperty(row,key,{value:hidden[key],enumerable:false,configurable:true,writable:true});
-  Object.defineProperty(row,'_checklistSingleSet',{value:checklist.single===true,enumerable:false,configurable:true});
-}
-// Ekranda görünen hesaplanmış değerlerin imzası (iyimser değer ile sunucu sonucu aynı mı?).
-function cpComputedSignature(row){
-  const cells=Object.keys(row).filter(key=>key.startsWith('__checklist__')).sort().map(key=>[key,row[key]]);
-  return JSON.stringify([row['Priority'],row._calculationStatus,row._trackingTags,row._priorityTags,row._actionPriorityReasons,row._unifiedBasePriority,
-    cells,row._checklistStatus||null,row._checklistParts||null,row._checklistElements||null,row._checklistTasks||null,row._checklistSingleSet===true]);
 }
 function applyCpComputedColumns(rows,columns,since){
   const delta=Boolean(since&&columns.delta);
   const byId=new Map();
   for(const row of rows){const id=row&&row._id!=null?String(row._id):'';if(id)byId.set(id,row);}
-  let applied=0,unchanged=0;
-  const optimistic=cpComputed.optimistic;
+  let applied=0;
   for(const tuple of Array.isArray(columns.rows)?columns.rows:[]){
     const row=byId.get(String(tuple&&tuple[0]));
     if(!row)continue;
     applyCpComputedRow(row,tuple);applied+=1;
-    if(optimistic&&optimistic.get(row)===cpComputedSignature(row))unchanged+=1;
   }
-  cpComputed.optimistic=null;
   // Tam yanıt bütün satırları kapsamalı: projeksiyonlar ayrıştıysa eski yol hesaplar.
   if(!delta&&applied!==byId.size)throw Object.assign(new Error('CP_COMPUTED_ROW_MISMATCH'),{code:'CP_COMPUTED_ROW_MISMATCH',fallback:'job'});
-  applyCpComputedColumns.lastUnchanged=unchanged;
   return applied;
 }
-/* Checklist cevabı değişince yalnız o sipariş/opsiyonun satırları aynı motorla hemen
-   (yerelde) hesaplanır; arka uç sonucu yetkili kaynaktır ve aynı değerleri üzerine yazar.
-   Opsiyon kapsamlı onayın diğer siparişlere yayılması gibi satırlar arası etkiler arka
-   uç sonucuyla gelir. */
-const CP_COMPUTED_OPTIMISTIC_MAX_ROWS=400;
-function cpComputedOptimisticAnswer(){
-  const sync=window.BLChecklistSupplierSync,assistant=window.BLCpAssistant;
-  if(!cpComputedEligible()||!cpComputed.applied||cpComputed.applied.rows!==state.cp?.rows)return false;
-  if(typeof sync?.refreshColumns!=='function'||typeof assistant?.computeDecisionsForRows!=='function')return false;
-  const heads=new Set();
-  for(const key of Object.keys(sync._state?.pendingAnswers||{})){const cut=key.lastIndexOf('::');if(cut>0)heads.add(key.slice(0,cut));}
-  if(!heads.size)return false;
-  const rows=state.cp.rows.filter(row=>heads.has(row._cpOrderKey)||(row._cpOptionId&&heads.has('@option:'+row._cpOptionId)));
-  if(!rows.length||rows.length>CP_COMPUTED_OPTIMISTIC_MAX_ROWS)return false;
-  const decision=assistant.computeDecisionsForRows(rows);
-  for(const row of rows)applyUnifiedPriorityAnalysis(row,decision&&decision.byRow?decision.byRow.get(row):null);
-  sync.refreshColumns({render:false,decision,rows});
-  cpComputed.optimistic=new Map(rows.map(row=>[row,cpComputedSignature(row)]));
-  if(currentActiveTab()==='cp')renderCP();
-  return true;
-}
-/* Sunucu kişisel bağlamı kendi kayıtlarından okur. Cevap dışı bağlam (kural, ayar,
-   tercih) değiştiyse bekleyen tercih yazımı önce gider. Henüz sunucuya ulaşmamış
-   checklist cevapları (supplier-sync kuyruğu) beklenmez: istekle birlikte geçici
-   katman olarak gider; böylece hücre senkron turunu beklemeden güncellenir. */
-const CP_COMPUTED_OVERLAY_MAX_BYTES=512*1024;
-function cpComputedAnswerOverlay(){
-  const sync=window.BLChecklistSupplierSync,answers=window.BLCpAssistant?._state?.answers||{};
-  const keys=Object.keys(sync?._state?.pendingAnswers||{});
-  if(!keys.length)return null;
-  const overlay={};
-  for(const key of keys)overlay[key]=Object.prototype.hasOwnProperty.call(answers,key)?answers[key]:null;
-  return overlay;
-}
+/* Sunucu kişisel bağlamı kendi kayıtlarından okur. Bağlam (kural, ayar, tercih)
+   değiştiyse bekleyen tercih yazımı önce gider. */
 async function prepareCpComputedContext(){
-  // Aynı olayın diğer dinleyicileri (supplier-sync cevap günlüğü) önce çalışır.
+  // Aynı olayın diğer dinleyicileri önce çalışır.
   await Promise.resolve();
-  const answersOnly=cpComputed.answersOnly;cpComputed.answersOnly=true;
-  if(!answersOnly){
+  const saved=cpComputed.contextSaved;cpComputed.contextSaved=true;
+  if(!saved){
     try{await window.BLStorage?.flushPending?.();}
     catch(error){
       // Tercih yazılamadı: sunucu eski kural/ayarla hesaplardı. Başarısız yazım kuyruğa geri
       // dönmediği için sonraki boş yazım da başarılı görünür; oturum eski (yerel) yola geçer.
-      cpComputed.answersOnly=false;
+      cpComputed.contextSaved=false;
       throw Object.assign(new Error('CP_COMPUTED_PREFERENCES_UNSAVED'),{code:'CP_COMPUTED_PREFERENCES_UNSAVED',cause:error});
     }
   }
-  let overlay=cpComputedAnswerOverlay();
-  if(overlay&&JSON.stringify(overlay).length>CP_COMPUTED_OVERLAY_MAX_BYTES){
-    // Toplu değişiklik: katman yerine senkron beklenir.
-    try{await window.BLChecklistSupplierSync?.syncAnswerChanges?.();}catch(_){}
-    overlay=cpComputedAnswerOverlay();
-    if(overlay&&JSON.stringify(overlay).length>CP_COMPUTED_OVERLAY_MAX_BYTES)throw Object.assign(new Error('CP_COMPUTED_ANSWERS_PENDING'),{code:'CP_COMPUTED_ANSWERS_PENDING',fallback:'job'});
-  }
-  return overlay;
 }
 function scheduleCpComputedColumns(rows,revision,contextRevision,day){
   const running=cpComputed.job,lang=appLang==='en'?'en':'tr';
@@ -1619,13 +1557,13 @@ function scheduleCpComputedColumns(rows,revision,contextRevision,day){
     &&contextRevision===assistant.decisionContextRevision()&&day===new Date().toDateString()&&lang===(appLang==='en'?'en':'tr')&&cpComputedEligible();
   const started=performance.now();
   job.promise=(async()=>{
-    const overlay=await prepareCpComputedContext();
+    await prepareCpComputedContext();
     const prepared=performance.now();
     if(!isCurrent())return false;
     const applied=cpComputed.applied;
     const since=applied&&applied.rows===rows&&applied.lang===lang?applied.token:null;
     // Okuma modeli sınırlayıcısından geçer; satır kaydı başlarken iptal edilir (kayıt bağlantı beklemez).
-    const {response,payload}=await cpRMLimitedFetch('/api/read-model/cp/computed',{version:1,lang,...(since?{since}:{}),...(overlay?{answers:overlay}:{})},
+    const {response,payload}=await cpRMLimitedFetch('/api/read-model/cp/computed',{version:1,lang,...(since?{since}:{})},
       async res=>({response:res,payload:await res.json().catch(()=>null)}));
     if(!response.ok||!payload||payload.ok!==true||!payload.columns)throw Object.assign(new Error(payload?.code||('HTTP '+response.status)),{code:payload?.code||'CP_COMPUTED_HTTP',status:response.status});
     if(!isCurrent()){window.BLPerf?.mark?.('CP_COMPUTED_STALE_RESULT',{ms:Math.round(performance.now()-started),server:payload.timing||null});return false;}
@@ -1640,8 +1578,8 @@ function scheduleCpComputedColumns(rows,revision,contextRevision,day){
     window.BLModulePreparation?.setStatus('cp','ready');
     window.BLPerf?.mark?.('CP_PRIORITY_READY',{rows:rows.length,mode:'read-model',delta:Boolean(payload.columns.delta),changed:count,ms:Math.round(performance.now()-started),
       phases:{prepareMs:Math.round(prepared-started),fetchMs:Math.round(fetched-prepared),applyMs:Math.round(performance.now()-fetched)},server:payload.timing||null});
-    // Değişmeyen delta (ör. senkron sonrası aynı bağlam) ya da iyimser değerle aynı sonuç tabloyu yeniden çizmez.
-    if(!(payload.columns.delta&&(count===0||applyCpComputedColumns.lastUnchanged===count))){renderCP();scheduleOverviewRender('cp-priority-ready');}
+    // Değişmeyen delta (ör. aynı bağlam) tabloyu yeniden çizmez.
+    if(!(payload.columns.delta&&count===0)){renderCP();scheduleOverviewRender('cp-priority-ready');}
     return true;
   })().catch(error=>{
     if(cpComputed.job!==job)return false;
@@ -1664,22 +1602,21 @@ function scheduleCpComputedColumns(rows,revision,contextRevision,day){
     }
     cpComputed.applied=null;
     if(transient)cpComputed.transient=0;
-    // Satır uyuşmazlığı, gönderilemeyen cevap ve geçici hata yalnız bu hesabı eski yola alır; diğer hatalar oturumu.
+    // Satır uyuşmazlığı ve geçici hata yalnız bu hesabı eski yola alır; diğer hatalar oturumu.
     if(error?.fallback!=='job'&&!transient){cpComputed.disabled=true;console.warn('CP hesaplanmış sütunları arka uçtan alınamadı; eski yol kullanılıyor:',error?.code||error);}
     cpComputed.job=null;
     return scheduleUnifiedPrioritiesForTable('cp',{legacy:true});
   }).finally(()=>{if(cpComputed.job===job)cpComputed.job=null;});
   return job.promise;
 }
-/* checklist-supplier-sync.js için sağlayıcı: anahtar açıkken checklist hücreleri
-   sunucudan gelir; modül yalnız sütun tanımlarını kurar ve yenilemeyi buraya iletir. */
+/* CP hesaplanmış sütun sağlayıcısı: anahtar açıkken öncelik/karar sütunları sunucudan gelir. */
 window.BLCpComputedColumns={
   active:()=>cpComputedEligible(),
   covers:rows=>cpComputedEligible()&&Boolean(cpComputed.applied)&&cpComputed.applied.rows===rows&&rows===state.cp?.rows,
   refresh:()=>{if(!cpComputedEligible())return Promise.resolve(false);_unifiedPriorityCache.cp=null;return scheduleUnifiedPrioritiesForTable('cp');},
   schedule:(rows,revision,contextRevision,day)=>scheduleCpComputedColumns(rows,revision,contextRevision,day),
   // Eski yol satırlara kendi sonucunu yazdı: sonraki arka uç isteği tam (token geçersiz) ve tercih yazımını bekler.
-  legacyApplied:()=>{cpComputed.applied=null;cpComputed.answersOnly=false;},
+  legacyApplied:()=>{cpComputed.applied=null;cpComputed.contextSaved=false;},
   isEnabled:()=>cpComputedEnabled(),
   setEnabled(value){
     try{(window.BLStorage||localStorage).setItem(CP_COMPUTED_STORAGE_KEY,value?'1':'0');}catch(_){}
@@ -1687,20 +1624,17 @@ window.BLCpComputedColumns={
     invalidateUnifiedPriorityDecisions('cp-computed-toggle',['cp']);if(state.cp)renderCP();return cpComputedEnabled();
   },
   status:()=>({enabled:cpComputedEnabled(),disabled:cpComputed.disabled,applied:Boolean(cpComputed.applied),token:cpComputed.applied?.token||null}),
-  /* Kişisel karar bağlamı değişti. Cevap dışı bağlamda sonraki istek tercih yazımını bekler.
-     Arka uç sütunları uygulanmışsa cevabı değişen satırlar yerelde hemen (supplier-sync cevap
-     günlüğünden sonra), bütünü arka uçtan gelince çizilir; true → çağıran çizmez. */
-  onDecisionContextChanged(event){
-    const reason=event?.detail?.reason;
-    if(reason!=='checklist-answer')cpComputed.answersOnly=false;
+  /* Kişisel karar bağlamı değişti: sonraki istek tercih yazımını bekler. Arka uç sütunları
+     uygulanmışsa sonuç arka uçtan gelince çizilir; true → çağıran çizmez. */
+  onDecisionContextChanged(){
+    cpComputed.contextSaved=false;
     if(!(cpComputedEligible()&&cpComputed.applied?.rows===state.cp?.rows))return false;
-    if(reason==='checklist-answer')queueMicrotask(()=>{try{cpComputedOptimisticAnswer();}catch(error){console.warn('CP iyimser checklist güncellemesi:',error);}});
     void scheduleUnifiedPrioritiesForTable('cp');
     return true;
   },
 };
 document.addEventListener('bl:language-changed',()=>{
-  // Checklist hücre etiketleri dile bağlıdır.
+  // Sunucu sonucu dile bağlıdır (istek dili taşır).
   if(cpComputed.applied&&cpComputedEligible()){_unifiedPriorityCache.cp=null;if(currentActiveTab()==='cp')renderCP();else void scheduleUnifiedPrioritiesForTable('cp');}
 });
 function renderCorePageLoadingState(tableKey,message){
@@ -1762,7 +1696,7 @@ window.addEventListener('bl:cp-decision-context-changed',event=>{
   const computed=window.BLCpComputedColumns?.onDecisionContextChanged?.(event),windowed=window.BLCpReadModel?.onDecisionContextChanged?.();
   if(!computed&&!windowed&&currentActiveTab()==='cp')renderCP();
   scheduleOverviewRender('personal-decision-context');
-  // Siparişler önceliği checklist cevabına değil kural/katalog anahtarına bağlıdır;
+  // Siparişler önceliği kural/katalog anahtarına bağlıdır;
   // anahtar bir sonraki okumada yeniden kurulur, yalnız gerçekten değiştiyse hesaplanır.
   _ordersPriorityContextKey=null;
   if(state.orders&&(currentActiveTab()==='orders'||_ordersPriority.stamp)&&!ordersPriorityReady())void scheduleOrdersPriorities();
@@ -2655,9 +2589,9 @@ function renderOverviewCpDependencyState(mode,errorMessage=''){
   if(coverage)coverage.innerHTML='';
   if(!host)return;
   const en=appLang==='en';
-  const title=en?'Checklist & Rules':'Kontrol Listesi ve Kurallar';
+  const title=en?'Rules':'Kurallar';
   if(mode==='error'){
-    const message=errorMessage||(en?'Checklist data could not be loaded.':'Kontrol listesi verileri yüklenemedi.');
+    const message=errorMessage||(en?'Rule data could not be loaded.':'Kural verileri yüklenemedi.');
     const retry=en?'Retry':'Tekrar dene';
     host.innerHTML=`<section class="cpaCard"><header><b>${escapeHtml(title)}</b></header><div class="cpaCardBody"><p class="cpaEmpty">${escapeHtml(message)}</p><div class="cpaRowBetween"><span></span><button type="button" class="cpaBtn sm" data-overview-cp-retry>${escapeHtml(retry)}</button></div></div></section>`;
     host.querySelector('[data-overview-cp-retry]')?.addEventListener('click',()=>{
@@ -3206,7 +3140,7 @@ document.getElementById('navFitColumnsBtn')?.addEventListener('click',fitActiveT
 document.getElementById('navFreezeBtn')?.addEventListener('click', freezeStart);
 loadFreezeState();
 /* Filtre çipi etiketi, tablo başlığıyla AYNI çözümleyiciyi kullanır (kişisel
-   ad, checklist/formül/özel sütun adı, EN/TR). Ham anahtar (__checklist__…)
+   ad, formül/özel sütun adı, EN/TR). Ham anahtar
    yalnız sütun tanımı hiç bulunamazsa son çaredir. */
 function activeFilterColumnLabel(tableKey,key){
   if(tableKey==='koleksiyon'){
@@ -3449,7 +3383,7 @@ function tableImageCopyManagedPending(tab,source){
   if(source!=='range'&&selected&&selected.size){
     return {count:selected.size,resolve:async()=>{
       if(!(tab==='orders'?await ordersPrepareAllRows():await cpPrepareAllRows()))return null;
-      // Pencereli CP'de tam satırlar yüklenince öncelik/checklist kısa süre yeniden
+      // Pencereli CP'de tam satırlar yüklenince öncelik kısa süre yeniden
       // hesaplanır ve hücreler "Hesaplanıyor…" çizilir; görsel o geçici anı taşımasın.
       if(tab==='cp')for(let i=0;i<200&&cpComputed.pendingView;i++)await new Promise(resolve=>setTimeout(resolve,100));
       const rows=managedSelectionSourceRows(tab,row=>selectionHasId(selected,row._id));
@@ -4778,7 +4712,7 @@ function cpCycleImageSize(){
 /* v7.0.229 — CP / Orders ana başlıkları ve varsayılan sütun sırası kullanıcı
    talebiyle yeniden düzenlendi: Öncelik · PLM Numune · Marka Detayları · Model
    Detayları · Sipariş Detayları · Lisans Detayları · Tarihler · Kumaş Detayları ·
-   Lojistik · Notlar · Checklist (dinamik). `group` değerleri kanonik başlık
+   Lojistik · Notlar. `group` değerleri kanonik başlık
    kimliğidir; görünen TR/EN ad TABLE_COLUMN_GROUP_LABELS'tan okunur. */
 const CP_COLS = [
   {k:'Priority', label:'Priority', type:'priority', weight:9, group:'Öncelik'},
@@ -4851,9 +4785,8 @@ const CP_COLS = [
 const ORDERS_STATUS_COL = {k:'Active/Inactive', label:'Order Status', type:'active', weight:8, group:'Sipariş Detayları'};
 // Orders, CP sütunlarının kopyasıdır; Sipariş Durumu Sipariş Detayları'nın başında durur.
 function ordersColumnsFromCp(cpCols){
-  /* Siparişler'de checklist çalışmaz: PLM numune (checklist kanıtı) sütunu yalnız
-     CP'dedir. Priority Siparişler'de de vardır; aynı kurallarla, checklist
-     HARİÇ ve worker'da hesaplanır (scheduleOrdersPriorities). */
+  /* PLM numune sütunu yalnız CP'dedir. Priority Siparişler'de de vardır; aynı
+     kurallarla worker'da hesaplanır (scheduleOrdersPriorities). */
   const copied=(Array.isArray(cpCols)?cpCols:[]).filter(c=>c.type!=='plmSample').map(c=>({...c}));
   const at=copied.findIndex(c=>c.k==='Season');
   copied.splice(at>=0?at:copied.length,0,ORDERS_STATUS_COL);
@@ -4921,7 +4854,7 @@ function cpPlmPatchRow({tableKey,tr,row,change,columns}){
 /* Grup bantları artık doygun renk + beyaz yazı yerine, tabloyla aynı sakin
    yüzey rengini kullanır; ayrım rengi ince bir ÜST ÇİZGİ ile verilir (yazı
    okunurluğu bozulmaz). Renkler CSS'te .groupRow th[data-grp] ile uygulanır. */
-const GROUP_ACCENTS = {'Öncelik':'var(--ui-danger,var(--ui-accent))','PLM Numune':'var(--ui-chart-3)','Marka Detayları':'var(--ui-accent)','Model Detayları':'var(--ui-accent)','Sipariş Detayları':'var(--ui-success)','Lisans Detayları':'var(--ui-chart-4)','Tarihler':'var(--ui-chart-3)','Tarihler & Sevkiyat':'var(--ui-chart-3)','Kumaş Detayları':'var(--ui-warning)','Lojistik':'var(--ui-chart-4)','Notlar':'var(--ui-text-secondary)','Checklist':'var(--ui-success)','Fiyatlandırma':'var(--ui-success)','Endeksmatik & Avantaj':'var(--ui-warning)','Hesaplanan':'var(--ui-chart-5)'}; // i18n-ignore — sütun grubu anahtarları (veri)
+const GROUP_ACCENTS = {'Öncelik':'var(--ui-danger,var(--ui-accent))','PLM Numune':'var(--ui-chart-3)','Marka Detayları':'var(--ui-accent)','Model Detayları':'var(--ui-accent)','Sipariş Detayları':'var(--ui-success)','Lisans Detayları':'var(--ui-chart-4)','Tarihler':'var(--ui-chart-3)','Tarihler & Sevkiyat':'var(--ui-chart-3)','Kumaş Detayları':'var(--ui-warning)','Lojistik':'var(--ui-chart-4)','Notlar':'var(--ui-text-secondary)','Fiyatlandırma':'var(--ui-success)','Endeksmatik & Avantaj':'var(--ui-warning)','Hesaplanan':'var(--ui-chart-5)'}; // i18n-ignore — sütun grubu anahtarları (veri)
 /* Tablo ana başlıklarının (sütun grubu) görünen TR/EN adları. `group` değeri
    kimliktir; ekranda daima aktif dile göre bu katalogdan okunur. */
 const TABLE_COLUMN_GROUP_LABELS = Object.freeze({
@@ -4936,7 +4869,6 @@ const TABLE_COLUMN_GROUP_LABELS = Object.freeze({
   'Kumaş Detayları':{tr:'Kumaş Detayları',en:'Fabric Details'},
   'Lojistik':{tr:'Lojistik',en:'Logistics'},
   'Notlar':{tr:'Notlar',en:'Notes'},
-  'Checklist':{tr:'Checklist',en:'Checklist'},
   'Fiyatlandırma':{tr:'Fiyatlandırma',en:'Pricing'}, // i18n-ignore — anahtar başlık kimliği; çift değer yanında
   'Endeksmatik & Avantaj':{tr:'Endeksmatik & Avantaj',en:'Endeksmatik & Advantage'},
 });
@@ -5427,7 +5359,7 @@ function migrateCpOrdersColumnLayout(saved){
 function regroupDynamicColumnsAfterLayoutReset(tableKey){
   if(!COLUMN_LAYOUT_REGROUP.has(tableKey))return;
   const cols=COLS_BY_TABLE[tableKey]||[];
-  const baseGroups=new Set(cols.filter(c=>!c.modelCustom&&!c.noteCustom&&!c.personalNote&&!c.formulaCustom&&!c.checklistSupplierColumn).map(c=>groupKey(tableColumnBaseGroup(c))));
+  const baseGroups=new Set(cols.filter(c=>!c.modelCustom&&!c.noteCustom&&!c.personalNote&&!c.formulaCustom).map(c=>groupKey(tableColumnBaseGroup(c))));
   cols.filter(c=>(c.modelCustom||c.noteCustom||c.personalNote)&&baseGroups.has(groupKey(tableColumnBaseGroup(c)))).forEach(c=>placeColumnInGroup(tableKey,c.k,tableColumnBaseGroup(c)));
 }
 function loadAutoTableColumnState(){
@@ -5636,8 +5568,7 @@ function tableViewColumnGroup(tableKey,key,orderKeys){
   if(tableKey==='koleksiyon')return kolColumnGroupFor(key,orderKeys);
   return canonicalColumnGroup((COLS_BY_TABLE[tableKey]||[]).find(column=>column.k===key)?.group)||'';
 }
-// Tablonun ana başlıkları, ekrandaki sütun sırasıyla. Boş başlık (ör. hiç
-// checklist maddesi yoksa Checklist) listede yer almaz.
+// Tablonun ana başlıkları, ekrandaki sütun sırasıyla. Boş başlık listede yer almaz.
 function tableViewGroupCatalog(tableKey){
   const all=tableViewAllKeys(tableKey),allSet=new Set(all);
   let ordered;
@@ -5836,12 +5767,12 @@ function tableFieldsColumn(tableKey,key){
     if(KOL_SYNTHETIC_COL_META[key])return {key,label:L(KOL_SYNTHETIC_COL_META[key].label),kind:'synthetic'};
     const col=kolColDefs().find(c=>c.k===key);if(!col)return {key,label:key,kind:'unknown'};
     const custom=kolIsCustomCol(key);
-    return {key,col,label:kolColumnLabel(col),kind:custom?(col.checklist?'checklist':'custom'):'system',canRename:custom?kolWorkspaceCanEdit:true,canDelete:custom&&kolWorkspaceCanEdit,userLabel:!custom&&kolColumnHasUserLabel(col)};
+    return {key,col,label:kolColumnLabel(col),kind:custom?'custom':'system',canRename:custom?kolWorkspaceCanEdit:true,canDelete:custom&&kolWorkspaceCanEdit,userLabel:!custom&&kolColumnHasUserLabel(col)};
   }
   const col=(COLS_BY_TABLE[tableKey]||[]).find(c=>c.k===key);if(!col)return {key,label:key,kind:'unknown'};
-  const kind=col.formulaCustom?'formula':col.modelCustom?'model':col.personalNote?'personalNote':col.noteCustom?'note':col.checklistSupplierColumn?'cpChecklist':'system';
+  const kind=col.formulaCustom?'formula':col.modelCustom?'model':col.personalNote?'personalNote':col.noteCustom?'note':'system';
   const labelEditable=!!window.BLColumnNames&&BLColumnNames.TABLES.includes(tableKey);
-  return {key,col,label:tableColumnLabel(tableKey,col),kind,fixed:col.type==='cpImage',canRename:kind==='system'?labelEditable:kind!=='cpChecklist',canDelete:['formula','model','note','personalNote'].includes(kind),userLabel:kind==='system'&&tableColumnHasUserLabel(tableKey,col)};
+  return {key,col,label:tableColumnLabel(tableKey,col),kind,fixed:col.type==='cpImage',canRename:kind==='system'?labelEditable:true,canDelete:['formula','model','note','personalNote'].includes(kind),userLabel:kind==='system'&&tableColumnHasUserLabel(tableKey,col)};
 }
 function tableFieldsRenameColumn(tableKey,key){
   const meta=tableFieldsColumn(tableKey,key),done=()=>tableFieldsRerender(tableKey);
@@ -5869,10 +5800,10 @@ function tableFieldsDeleteColumn(tableKey,key){
 // Sütun başka bir ana başlığa sürüklenebilir; başlık KİŞİSEL yerleşim tercihidir
 // (paylaşılan sütun tanımı değişmez). Koleksiyon serbest sütunu başlığını soldaki
 // komşusundan alır; sistem sütunu kolColGroupOverrides ile taşınır. Fiyat ve
-// Endeksmatik sütunlarının yerleşimi fiyat görünümüne bağlı, checklist maddeleri
-// ise kendi başlığına aittir: bunlar ve sabit görsel sütunu başlık değiştirmez.
-const TABLE_FIELDS_LOCKED_GROUPS=Object.freeze(['Checklist','Endeksmatik & Avantaj']); // i18n-ignore — başlık kimlikleri
-const KOL_FIELDS_LOCKED_SOURCE_GROUPS=Object.freeze(['Checklist','Endeksmatik & Avantaj','Fiyatlandırma']); // i18n-ignore — başlık kimlikleri
+// Endeksmatik sütunlarının yerleşimi fiyat görünümüne bağlıdır: bunlar ve sabit
+// görsel sütunu başlık değiştirmez.
+const TABLE_FIELDS_LOCKED_GROUPS=Object.freeze(['Endeksmatik & Avantaj']); // i18n-ignore — başlık kimlikleri
+const KOL_FIELDS_LOCKED_SOURCE_GROUPS=Object.freeze(['Endeksmatik & Avantaj','Fiyatlandırma']); // i18n-ignore — başlık kimlikleri
 function tableFieldsKolSystemMovable(key){
   if(!key||key==='__picture__'||tableFieldsColumn('koleksiyon',key).kind!=='system')return false;
   return !KOL_FIELDS_LOCKED_SOURCE_GROUPS.includes(kolColumnGroupFor(key,null,{base:true}));
@@ -5883,9 +5814,9 @@ function tableFieldsCanChangeGroup(tableKey,key){
     return kind==='custom'||tableFieldsKolSystemMovable(key);
   }
   const meta=tableFieldsColumn(tableKey,key);
-  return !!meta.col&&!meta.fixed&&meta.kind!=='cpChecklist'&&!TABLE_FIELDS_LOCKED_GROUPS.includes(canonicalColumnGroup(tableColumnBaseGroup(meta.col)));
+  return !!meta.col&&!meta.fixed&&!TABLE_FIELDS_LOCKED_GROUPS.includes(canonicalColumnGroup(tableColumnBaseGroup(meta.col)));
 }
-// Hedef başlık sütunu kabul eder mi? Checklist ve sona sabitlenen Endeksmatik
+// Hedef başlık sütunu kabul eder mi? Sona sabitlenen Endeksmatik
 // başlığına başka sütun taşınmaz.
 function tableFieldsGroupAccepts(group){
   return !!group&&!TABLE_FIELDS_LOCKED_GROUPS.includes(canonicalColumnGroup(group));
@@ -5988,7 +5919,6 @@ function renderTableFieldsMenu(menu,tableKey){
     addButtons.push(`<button type="button" class="tbtn" data-table-fields-add="personal-note">+ ${escapeHtml(en?'Personal Note Column':'Kişisel Not Sütunu')}</button>`);
   }else if(tableKey==='koleksiyon'&&kolWorkspaceCanEdit){
     addButtons.push(`<button type="button" class="tbtn" data-table-fields-add="column">+ ${escapeHtml(en?'Add Column':'Sütun Ekle')}</button>`);
-    addButtons.push(`<button type="button" class="tbtn" data-table-fields-checklist>+ ${escapeHtml(en?'Add checklist item':'Checklist maddesi ekle')}</button>`);
   }
   menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(en?'Fields':'Alanlar')}</b><span>${escapeHtml(en?'Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Drag a column onto another heading to move it there.':'Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bir sütunu başka bir başlığa sürükleyerek o başlığa taşıyın.')}</span></div><button type="button" class="tableFieldsClose" data-table-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks">${presetHead}</span></div><div class="tableFieldsList" role="group">${groupsHtml}</div><div class="tableFieldsFoot"><div class="tableFieldsAdd">${addButtons.join('')}</div><button type="button" class="tbtn" data-table-fields-reset ${Object.keys(overrides).length||tableColumnGroupOverrideKeys(tableKey).length?'':'disabled'}>${escapeHtml(en?'Reset fields':'Alanları sıfırla')}</button></div>`;
   menu.querySelectorAll('input[data-indeterminate]').forEach(input=>{input.indeterminate=true;});
@@ -6073,7 +6003,6 @@ function renderTableFieldsMenu(menu,tableKey){
       fc.open(tableKey,null,done);
     }
   }));
-  menu.querySelector('[data-table-fields-checklist]')?.addEventListener('click',()=>{void kolAddChecklistItem().then(()=>done());});
 }
 function closeTableFieldsMenu(){
   const menu=document.getElementById('_tableFieldsMenu');if(!menu)return;
@@ -6089,7 +6018,7 @@ function openTableFieldsMenu(button){
   document.body.appendChild(menu);renderTableFieldsMenu(menu,tableKey);
   button.setAttribute('aria-expanded','true');
   // Çekmeceden açılan ad / formül / sütun pencereleri çekmeceyi kapatmaz.
-  const insideOverlay=target=>target.closest?.('.warnOverlay,.modalCard,[aria-modal="true"],.fcOverlay,.kolChecklistMenu');
+  const insideOverlay=target=>target.closest?.('.warnOverlay,.modalCard,[aria-modal="true"],.fcOverlay');
   const outside=event=>{if(!menu.contains(event.target)&&!button.contains(event.target)&&!insideOverlay(event.target))closeTableFieldsMenu();};
   const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;closeTableFieldsMenu();button.focus();};
   setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
@@ -6362,7 +6291,7 @@ function defaultMinPx(c, tableKey){
   const byType = {
     priority:48, status:52, active:46, ordercode:58, money:46, moneyEdit:50, pct:36,
     int:42, plm:46, num:40, date:54, exfactory:56, retailEdit:56, instoreEdit:56, retail:56,
-    deltype:52, importance:62, submfr:60, licensor:58, text:70, checklistStatus:70,
+    deltype:52, importance:62, submfr:60, licensor:58, text:70,
     cpImage:tableImageSizeDimensions(tableKey,tableImageSizeBounds(tableKey).min).col
   };
   const label=tableColumnLabel(tableKey,c);
@@ -7728,25 +7657,6 @@ function cellHtml(c,r,cf,tableKey='cp'){
       return `<td class="${numeric?'num ':''}formulaCell" title="${escapeHtml(String(text))}">${escapeHtml(String(text))}</td>`;
     }
     case 'cpImage': return cpImageCellHtml(r);
-    /* v7.221 — Checklist sütunu SERBEST METİN DEĞİLDİR. Hücre yalnız dört
-       durumdan birini (Pending / Approved / Rejected / Not Required) seçtiren
-       bir düğmedir; seçim BLChecklistSupplierSync durum menüsünden yazılır.
-       Soru bu siparişe sorulmuyorsa hücre boş ve etkileşimsizdir. */
-    case 'checklistStatus': {
-      const componentCell=window.BLChecklistSupplierSync?.componentCellHtml(r,c.checklistItemId,canEdit);
-      if(componentCell)return componentCell;
-      const label=norm(v);
-      if(!label) return `<td class="clStatusNa" title="${escapeHtml(appLang==='en'?'This question is not asked for this order':'Bu soru bu siparişe sorulmuyor')}">—</td>`;
-      const status=(r._checklistStatus&&r._checklistStatus[c.checklistItemId])||'open';
-      /* Test raporu aktarımı: "Buyingden dönüş bekleniyor" kullanıcıdan beklenen
-         bir iştir; hücrede işaretlenir, açıklama başlıkta okunur. */
-      const clTasks=(r._checklistTasks&&r._checklistTasks[c.checklistItemId])||[];
-      const clTaskTitle=clTasks.map(t=>(appLang==='en'?'Awaiting buying feedback':'Buying dönüşü bekleniyor')+` · ${t.talepNo} · ${t.test||''}${t.aciklama?' — '+t.aciklama:''}`).join('\n');
-      const clTaskFlag=clTasks.length?`<span class="clTaskFlag" title="${escapeHtml(clTaskTitle)}">Buying ${clTasks.length}</span>`:'';
-      const clTone=window.BLCpChecklistEngine?.statusTone?.(status)||'gray';
-      if(!canEdit) return clTasks.length?`<td title="${escapeHtml(clTaskTitle)}">${escapeHtml(label)} ${clTaskFlag}</td>`:viewOnly(label);
-      return `<td class="editTd"><button type="button" class="clStatusTrigger is-${escapeHtml(status)} tone-${escapeHtml(clTone)}${clTasks.length?' has-task':''}" data-id="${id}"${editorIdentity} data-item="${escapeHtml(c.checklistItemId||'')}" data-status="${escapeHtml(status)}" aria-haspopup="listbox" aria-expanded="false" title="${escapeHtml(clTaskTitle||(appLang==='en'?'Choose a status':'Durum seçin'))}"><span class="clStatusDot" aria-hidden="true"></span><span class="clStatusText">${escapeHtml(label)}</span>${clTaskFlag}<span class="delTypeChevron" aria-hidden="true">▾</span></button>${r._checklistSingleSet?`<button type="button" class="clPartsConfigure" data-cl-config-parts data-id="${id}"${editorIdentity} aria-label="${escapeHtml(appLang==='en'?'Set components':'Set parçaları')}">⋯</button>`:''}</td>`;
-    }
     case 'plmSample': return plmSampleCellHtml(r,tableKey);
     case 'priority': {
       const tags=window.BLOrderDecisionEngine.resolvePriorityTags(actionPriorityCode(v),r._priorityTags,r._trackingTags);
@@ -11408,7 +11318,7 @@ function renderCpKpiBar({buckets,statusCounts,delCounts,seasonCounts,exfCounts,n
    Anahtar açıkken CP tablosu 30k satırı tarayıcıda süzmez, sıralamaz, saymaz ve karar
    motorunu çalıştırmaz. Filtre, arama, sıralama, hızlı filtre sayaçları ve sayım satırı
    yerel arka uçta değerlendirilir (POST /api/read-model/cp/query · /facets). Öncelik,
-   etiketler, nedenler ve checklist hücreleri (alt PR 1 hesaplanmış sütunları) pencere
+   etiketler ve nedenler (alt PR 1 hesaplanmış sütunları) pencere
    satırlarıyla birlikte gelir. Tablo yalnız görünen 200 satırlık pencereyi ve komşularını
    ister (Siparişler WS3 kalıbı: yer tutucu satır, ±2 pencere ön yükleme).
    Tam CP satırları bellekteyse pencere AYNI nesneleri kullanır (düzenleme bugünkü gibi);
@@ -11417,7 +11327,7 @@ function renderCpKpiBar({buckets,statusCounts,delCounts,seasonCounts,exfCounts,n
      - kaydedilmemiş CP düzenlemesi / yolda yazım (sunucu bu değerleri bilmez)
      - parsiyel görünüm, açık lojistik detay, "işaretsizler", eklenen hızlı filtre grupları
      - revizyon filtresi, kumaş kartı, istemcide türetilen sütunlar (formül, Ex→Retail, LT,
-       Supp. FOB, Licensor, PLM Numune, checklist sütunları, kişisel not) filtre/sıralaması
+       Supp. FOB, Licensor, PLM Numune, kişisel not) filtre/sıralaması
    Varsayılan AÇIK (#1078 satır yaması). Kapatma: BLCpReadModel.setEnabled(false) (kullanıcı başına BLStorage
    'bl.cpReadModel.v1'='0') ya da ölçüm/test için sayfa betiklerinden önce window.BL_CP_READ_MODEL=false;
    kapalıyken eski yol aynen çalışır. */
@@ -11523,12 +11433,10 @@ function cpRMLang(){return appLang==='en'?'en':'tr';}
 function cpRMSignature(spec){
   return JSON.stringify([cpRM.epoch,cpRMLang(),cpRMToday(),spec.columns,spec.base,spec.groups,spec.search,spec.sort]);
 }
-// Henüz sunucuya ulaşmamış kendi checklist cevapları istekle gider (alt PR 1 ile aynı katman).
+// Bekleyen tercih yazımı istekten önce gider (alt PR 1 ile aynı katman).
 async function cpRMEnvelope(field,body){
-  let answers=null;
-  try{answers=await prepareCpComputedContext();}
-  catch(error){if(error&&error.code==='CP_COMPUTED_PREFERENCES_UNSAVED')throw error;answers=null;}
-  return {version:1,lang:cpRMLang(),...(answers?{answers}:{}),[field]:body};
+  await prepareCpComputedContext();
+  return {version:1,lang:cpRMLang(),[field]:body};
 }
 /* #1078 alt PR 3: CP okuma modeli istekleri sekme başına en fazla CP_RM_MAX_ACTIVE eşzamanlı gider ve satır kaydı
    başlarken bekleyen/yoldaki okumalar iptal edilir (kayıt bittiğinde tablo yeniden ister). Tarayıcı aynı adrese
@@ -11701,7 +11609,7 @@ function cpRMPaintTable(){
   const rows=cpRM.rows||[];
   // Pencere satırları sunucunun hesaplanmış demetiyle gelir (cpRMDecorate): eski yolun ilk açılışta
   // kurduğu "Hesaplanıyor…" görünümü burada kapanır; aksi halde Redraw dahil hiçbir çizim güncel
-  // Priority/checklist/formül değerini göstermezdi.
+  // Priority/formül değerini göstermezdi.
   cpComputed.pendingView=false;
   applyFormulaColumns('cp');
   updateCpDimBtnLabels();
@@ -11790,7 +11698,7 @@ function renderCPFromReadModel(){
   const spec=cpReadModelSpec();
   const supersede=()=>{cpRM.seq++;cpRM.facetsSeq++;};
   /* Sunucu hesaplanmış sütunları bu oturumda henüz gelmedi (soğuk barındırıcı; 30k'da tam karar hesabı ~15 sn): pencereli
-     ilk pencere bu hesabı beklerdi (L2: CP açılışı 1,7 → 19 sn). İlk çizim eski yoldan, #1094 (A) ile aynı: öncelik/checklist
+     ilk pencere bu hesabı beklerdi (L2: CP açılışı 1,7 → 19 sn). İlk çizim eski yoldan, #1094 (A) ile aynı: öncelik
      hücreleri "Hesaplanıyor…", öncelik filtresi/sıralaması açıksa yükleniyor durumu; yanıltıcı sonuç yok. İlk sonuç uygulanınca
      (scheduleCpComputedColumns → renderCP) pencereli yol başlar; barındırıcı artık sıcaktır. */
   if(!cpComputed.readyOnce){supersede();cpRM.legacyReason='computed-warming';return false;}
@@ -11970,7 +11878,7 @@ function cpRMLoadRowsForSelection(){
     .finally(()=>{_cpRMSelectionLoad=null;});
   return _cpRMSelectionLoad;
 }
-// Kişisel karar bağlamı (tercih, kural, checklist cevabı): hesaplanmış sütunlar arka uçta yeniden.
+// Kişisel karar bağlamı (tercih, kural): hesaplanmış sütunlar arka uçta yeniden.
 function cpRMOnDecisionContextChanged(){
   if(!cpReadModelEnabled()||!cpRM.rows)return false;
   const active=cpRMWindowedActive();
@@ -11992,8 +11900,8 @@ window.BLCpReadModel={
   selectionNeedsRows:cpRMSelectionNeedsRows,
   loadRowsForSelection:cpRMLoadRowsForSelection,
 };
-/* CP çizim yönlendiricisi: renderCPNow (DEFERRED_TAB_RENDERERS, renderCP, checklist-supplier-sync
-   sarmalayıcısı aynı adı kullanır) önce pencereli yolu dener; anahtar kapalıyken ya da sorgu
+/* CP çizim yönlendiricisi: renderCPNow (DEFERRED_TAB_RENDERERS ve renderCP
+   aynı adı kullanır) önce pencereli yolu dener; anahtar kapalıyken ya da sorgu
    desteklenmiyorsa eski gövde (renderCPNowLegacy) aynen çalışır. Tam satırlar yoksa önce yüklenir. */
 const renderCPNowLegacy=renderCPNow;
 renderCPNow=function renderCPNowRoute(){
@@ -14626,7 +14534,7 @@ function renderOverviewSeasonTable(season){
 /* ================= GENEL BAKIŞ OKUMA MODELİ (#1074) =================
    Anahtar açıkken (window.BL_READ_MODEL_OVERVIEW!==false) Genel Bakış tam CP /
    Sipariş satır listesi indirmez: KPI, kırılımlar, Buying Group, İstisna Kutusu,
-   CP Kontrol Listesi ve Kurallar özeti ile not hatırlatıcısının satırları yerel
+   CP Kurallar özeti ile not hatırlatıcısının satırları yerel
    arka ucun işçisinde hesaplanır (POST /api/read-model/overview/model). Kişisel
    karar bağlamı sunucu tercihlerinden okunur; yerel değişiklik önce sunucuya
    yazılır, sonra model yenilenir. Tam satır isteyen bir tıklama (İş Listesi,
@@ -14706,7 +14614,7 @@ async function materializeOverview(){
 window.BLOverviewReadModel={enabled:overviewReadModelEnabled,current:overviewModelCurrent,request:requestOverviewModel,materialize:materializeOverview,
   // Arka plan CP hazırlığı Genel Bakış açıkken önce tam modeli bekler (aynı karar işi yerel sunucuda).
   beforeWarmup:()=>currentActiveTab()==='overview'&&overviewReadModelEnabled()?requestOverviewModelParts().catch(()=>null):null};
-// Kişisel karar bağlamı (checklist cevabı, kural, tercih) değişince sunucu kaydı
+// Kişisel karar bağlamı (kural, tercih) değişince sunucu kaydı
 // tamamlandıktan sonra model yeniden istenir.
 window.addEventListener('bl:cp-decision-context-changed',()=>{
   if(!overviewReadModelEnabled())return;
@@ -17504,7 +17412,7 @@ window.BLAIScreenData = {
       canonicalRow: collectionValue ? collectionRow : row => row,
       rowId: row => row && (info.tableKey === 'koleksiyon' ? row.id : row._id),
       columns: cols.filter(col => col && col.k && col.type !== 'cpImage' && col.k !== '__picture__' &&
-        (!String(col.k).startsWith('_') || col.formulaCustom || col.modelCustom || col.noteCustom || col.checklistSupplierColumn ||
+        (!String(col.k).startsWith('_') || col.formulaCustom || col.modelCustom || col.noteCustom ||
           (info.tableKey === 'koleksiyon' && KOL_SYNTHETIC_COL_KEYS.includes(col.k))))
         .map(col => ({
           key: col.k,
@@ -17516,7 +17424,6 @@ window.BLAIScreenData = {
           readValue: row => {
             if (info.tableKey === 'koleksiyon') {
               const effective = collectionRow(row);
-              if (col.col && col.col.checklist) return kolChecklistDisplay(kolEffectiveValue(effective, col.k),effective);
               const displayRow = col.col?.endeksmatik ? kolEffectiveEndeksmatikRow(effective) :
                 (col.col?.trLanded || col.col?.ydLanded) ? kolGroupSummaryEffectiveLandedRow(effective) : effective;
               return kolCollectionRawCellText(col, displayRow);
@@ -17909,10 +17816,10 @@ let _notificationHistoryState=null;
 function notificationTarget(value){
   if(!value||typeof value!=='object'||!['cp','orders','overview','source','koleksiyon','shipping'].includes(value.module))return null;
   const target={module:value.module};
-  for(const [key,max] of Object.entries({lineKey:1000,itemId:200,fieldTr:200,fieldEn:200,ownerId:200})){
+  // Eski checklist bildirimlerindeki itemId (checklist kaldırıldı) yok sayılır; hedef satır açılır.
+  for(const [key,max] of Object.entries({lineKey:1000,fieldTr:200,fieldEn:200,ownerId:200})){
     if(value[key]!=null){if(typeof value[key]!=='string'||value[key].length>max)return null;target[key]=value[key];}
   }
-  if(target.itemId&&(!target.lineKey||target.module!=='cp'))return null;
   if(target.lineKey&&!['cp','orders'].includes(target.module))return null;
   return target;
 }
@@ -17958,9 +17865,7 @@ async function openNotificationTarget(raw){
     }
     if(currentActiveTab()!==target.module&&switchTab(target.module)===false)return false;
     if(!row)return true;
-    if(target.itemId&&row._canEdit!==false&&await window.BLChecklistSupplierSync?.openNotificationForRow?.(row,target.itemId))return true;
     window.BLCpAssistant?.openOverviewRows?.([row],notificationTargetText(target));
-    if(target.itemId)showToast(en?'The checklist field is unavailable or read-only. Current order details are shown.':'Checklist alanı kullanılamıyor veya salt okunur. Güncel sipariş detayları gösteriliyor.');
     return true;
   }catch(error){showToast((en?'Notification destination could not be opened: ':'Bildirim hedefi açılamadı: ')+(error.message||error),{kind:'error'});return false;}
 }
@@ -18522,7 +18427,7 @@ function registerManagedGridClipboard(tableId,tableKey){
     // Koleksiyon ile aynı: tek tık seçer, çift tık düzenler; klavyeyle varılan
     // düzenlenebilir hücre doğrudan düzenleme modunda açılır.
     editOnDoubleClick:true,
-    editTriggerSelector:'.delTypeTrigger,.impTrigger,.clStatusTrigger,.exfDisplay,.noteCellTrigger',
+    editTriggerSelector:'.delTypeTrigger,.impTrigger,.exfDisplay,.noteCellTrigger',
     selectionChanged:size=>updateGridSelectionStatus(tableKey,size),
     // #1076: pencereli Siparişler'de kopyalanacak aralıktaki boş satırlar önce doldurulur.
     ...(tableKey==='orders'?{prepareRange:(range,rows)=>ordersRMPrepareRange(range,rows)}:{}),
@@ -21061,7 +20966,7 @@ document.querySelectorAll('[data-mb-ex-factory]').forEach(item=>{
   new MutationObserver(sync).observe(target,{attributes:true,attributeFilter:['disabled']});
   button.addEventListener('click',()=>{if(!target.disabled)target.click();});
 });
-// Excel çekmecesi bir işlem seçilince kapanır; alt menü tetikleyicisi (Checklist) açık bırakır.
+// Excel çekmecesi bir işlem seçilince kapanır; alt menü tetikleyicisi açık bırakır.
 [['cpExcelBtn','cpExcelMenu'],['kolExcelBtn','kolExcelMenu']].forEach(([btnId,menuId])=>{
   document.getElementById(menuId)?.addEventListener('click',e=>{
     const item=e.target.closest('button,label.tbtn');
@@ -28079,7 +27984,7 @@ async function kolRebaseOwnWorkspace(ownerId){
   const remote=data.workspace||{};
   const remoteRows=Array.isArray(remote.rows)?remote.rows.map(row=>migrateKolRow({...row})):[];
   const remoteStructure={
-    columns:Array.isArray(remote.customColumns)?remote.customColumns:[],
+    columns:kolWithoutRetiredChecklistCols(remote.customColumns),
     manufacturers:Array.isArray(remote.manufacturers)?remote.manufacturers:[],
     statusCatalog:Array.isArray(remote.statusCatalog)?remote.statusCatalog:[],
     order:remoteRows.map(kolRowKey).filter(Boolean),
@@ -28197,7 +28102,7 @@ async function kolSaveWorkspaceNow(saveOptions){
       }else{
         kolWorkspaceRevision=Number(data.workspace&&data.workspace._revision)||kolWorkspaceRevision;
         const serverRows=new Map();for(const row of Array.isArray(data.workspace&&data.workspace.rows)?data.workspace.rows:[]){const key=kolRowKey(row);if(key)serverRows.set(key,{...row});}
-        kolBaseline={ownerId:kolWorkspaceOwnerId,rows:serverRows,structure:JSON.stringify({columns:data.workspace&&data.workspace.customColumns||[],manufacturers:data.workspace&&data.workspace.manufacturers||[],statusCatalog:data.workspace&&data.workspace.statusCatalog||[],order:(data.workspace&&data.workspace.rows||[]).map(kolRowKey),lflCountryExclusions:kolNormalizeLflCountryExclusions(data.workspace&&data.workspace.lflCountryExclusions)})};
+        kolBaseline={ownerId:kolWorkspaceOwnerId,rows:serverRows,structure:JSON.stringify({columns:kolWithoutRetiredChecklistCols(data.workspace&&data.workspace.customColumns),manufacturers:data.workspace&&data.workspace.manufacturers||[],statusCatalog:data.workspace&&data.workspace.statusCatalog||[],order:(data.workspace&&data.workspace.rows||[]).map(kolRowKey),lflCountryExclusions:kolNormalizeLflCountryExclusions(data.workspace&&data.workspace.lflCountryExclusions)})};
       }
       const dirty=kolHasDirtyWorkspace();
       if(dirty)kolPersistPendingWorkspace(Array.isArray(data.conflicts)&&data.conflicts.length?'conflict':'pending');
@@ -29145,14 +29050,17 @@ function kolNewCustomColKey(){
   while(kolColDefs().some(c=>c.k===key));
   return key;
 }
+/* Koleksiyon checklist özelliği kaldırıldı: `checklist:true` bayraklı eski özel sütunlar
+   yüklenirken/normalize edilirken düşer; gösterilmez ve sonraki yapı kaydında geri
+   yazılmaz. Ortak çalışma alanına zorunlu yazım/göç yapılmaz; satırdaki eski değerler kalır. */
+function kolWithoutRetiredChecklistCols(list){return (Array.isArray(list)?list:[]).filter(entry=>!(entry&&entry.checklist===true));}
 function kolNormalizeCustomCols(list){
   const reserved=new Set(KOL_COLS.map(c=>c.k)), seen=new Set(), out=[];
-  (Array.isArray(list)?list:[]).forEach(entry=>{
+  kolWithoutRetiredChecklistCols(list).forEach(entry=>{
     const k=String(entry&&entry.k||'').trim(), label=String(entry&&entry.label||'').trim();
     if(!k||!label||reserved.has(k)||seen.has(k)) return;
     seen.add(k);
     out.push({k,label,w:Math.max(64,Math.min(600,Number(entry.w)||140)),custom:true,
-      ...(entry.checklist===true?{checklist:true}:{}),
       ...(entry.labelEn?{labelEn:String(entry.labelEn).trim().slice(0,80)}:{}),...(entry.labelTr?{labelTr:String(entry.labelTr).trim().slice(0,80)}:{}),
       dataType:entry.dataType||entry.data_type||'', percentageScale:entry.percentageScale||entry.scale||'',
       sourceMetadata:entry.sourceMetadata||entry.metadata||entry.dbMetadata||null});
@@ -31126,15 +31034,13 @@ function kolDefaultDisplayOrder(){
   // burada yer almaz. Yalnız varsayılan sıra belirlenir; kullanıcı sütunları
   // sürüklediğinde mevcut kolColOrder persistence akışı kendi düzenini korur.
   // v7.0.229 sırası: Marka Detayları · Model Detayları · Notlar · Lisans
-  // Detayları · Tarihler & Sevkiyat · Checklist · Fiyatlandırma · Endeksmatik & Avantaj.
-  const checklistKeys=kolCustomCols.filter(c=>c.checklist).map(c=>c.k);
+  // Detayları · Tarihler & Sevkiyat · Fiyatlandırma · Endeksmatik & Avantaj.
   const preferred=[
     'mag','mmyg','buyingGroup','buyer',
     'season','inStoreWeek','inStoreMonth','durum','productMainDefinition','urunTipi','plmId','modelKod','colourCode','colour','specialCode','line','artworkDetail','fabric','__modelClass__','assortment','fit','quantity',
     'not',
     'licensor','lisans','royalty','hologramCost',
     'country','delType','exFactory','retail','exToRetail','inStore',
-    ...checklistKeys,
     'targetPrice','__bestPrice__','__confirmedName__','__confirmedPrice__','__previousSeason__','__lfl__','__seasonImpact__','fob',
     'endeksmatik','ydLanded','trLanded'
   ];
@@ -31159,7 +31065,6 @@ function kolColumnGroupFor(key,orderKeys,options){
   if(KOL_PRICE_VIEW_COLS[key])return KOL_PRICE_VIEW_COLS[key].group;
   if(KOL_PRICE_DETAIL_BY_KEY[key])return KOL_PRICE_DETAIL_BY_KEY[key].group;
   const def=kolColDefs().find(c=>c.k===key);
-  if(def&&def.checklist)return 'Checklist';
   if(def&&def.group)return def.group;
   const order=Array.isArray(orderKeys)?orderKeys:kolNormalizeDisplayOrder(kolColOrder||kolDefaultDisplayOrder());
   for(let i=order.indexOf(key)-1;i>=0;i--){
@@ -31168,7 +31073,6 @@ function kolColumnGroupFor(key,orderKeys,options){
     if(leftOwn)return leftOwn;
     if(KOL_SYNTHETIC_COL_META[left])return KOL_SYNTHETIC_COL_META[left].group;
     const leftDef=kolColDefs().find(c=>c.k===left);
-    if(leftDef&&leftDef.checklist)return 'Checklist';
     if(leftDef&&leftDef.group)return leftDef.group;
   }
   return 'Model Detayları';
@@ -31279,152 +31183,6 @@ async function kolAddCustomColumn(panelEl){
   renderKol();
   return true;
 }
-/* v7.0.229 — Koleksiyon Checklist. Her checklist maddesi, çalışma alanının
-   özel sütunlarında `checklist:true` bayrağıyla tutulur (ortak, sunucuya
-   kaydedilir) ve tabloda "Checklist" ana başlığı altında görünür. Hücre serbest
-   metin değildir: yalnız dört durumdan biri seçilir ve satırın kendi alanına
-   (model grubu mirasıyla aynı yazma yolundan) kanonik kimlik olarak yazılır.
-   Hiç madde yoksa Checklist başlığı tabloda hiç açılmaz. */
-const KOL_CHECKLIST_STATUSES = Object.freeze(['open','approved','rejected','notRequired']);
-function kolChecklistStatus(value){
-  if(value&&typeof value==='object'&&value.singleState)return kolChecklistStatus(value.singleState);
-  if(value&&typeof value==='object'&&Array.isArray(value.parts))return window.BLChecklistComponents.aggregate(value.parts.map(part=>part.state));
-  const status=String(value==null?'':value).trim();
-  return KOL_CHECKLIST_STATUSES.includes(status)?status:'open';
-}
-function kolChecklistStatusLabel(status){
-  const en=appLang==='en';
-  if(status==='approved')return en?'Approved':'Onaylandı';
-  if(status==='rejected')return en?'Rejected':'Reddedildi';
-  if(status==='notRequired')return en?'Not Required':'Gerekmiyor';
-  return en?'Pending':'Bekliyor';
-}
-function kolChecklistColumns(){return kolCustomCols.filter(c=>c.checklist);}
-function kolChecklistParts(row,value){
-  const api=window.BLChecklistComponents;
-  if(Number(row.setPieceCount)===1)return [];
-  return api.valueParts(value,api.count(row,'collection'));
-}
-function kolChecklistDisplay(value,row){
-  const parts=kolChecklistParts(row||{},value);
-  return parts.length?parts.map(part=>part.label+': '+kolChecklistStatusLabel(part.state)).join(' / '):kolChecklistStatusLabel(kolChecklistStatus(value));
-}
-function kolConfigureChecklistParts(row,key){
-  if(!kolRequireRowEdit(row)||kolCellLinkedToModel(row,key))return;
-  const api=window.BLChecklistComponents,value=kolEffectiveValue(row,key),parts=kolChecklistParts(row,value);
-  window.BLChecklistSupplierSync.openComponentCountDialog(Number(row.setPieceCount)||parts.length,1,count=>{
-    kolPushUndo();
-    kolWriteGroupedStorageValue(row,'setPieceCount',count);
-    // Freeze every editable checklist cell's roster before the next source refresh.
-    for(const col of kolChecklistColumns()){
-      if(kolCellLinkedToModel(row,col.k))continue;
-      const previous=kolEffectiveValue(row,col.k),existing=api.valueParts(previous,count);
-      const all=api.labels(Math.max(count,existing.length)).map(id=>existing.find(part=>part.id===id)||{id,label:id,state:'open'});
-      kolWriteGroupedStorageValue(row,col.k,{schemaVersion:1,legacyStatus:previous&&typeof previous==='object'?previous.legacyStatus||'':String(previous||''),parts:all,...(count===1?{singleState:previous&&typeof previous==='object'?previous.singleState||previous.legacyStatus||'open':String(previous||'open')}:{})});
-    }
-    const saved=saveKolRows();void kolSaveWorkspaceNow();renderKol();return saved;
-  });
-}
-function kolChecklistCellHtml(row,c,value,rc){
-  const parts=kolChecklistParts(row,value),api=window.BLChecklistComponents;
-  if(parts.length||(Number(row.setPieceCount)!==1&&api.isSet(row,'collection'))){
-    const buttons=parts.map(part=>`<button type="button" class="kolChecklistStatusBtn is-${escapeHtml(part.state)}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" data-kol-checklist-part="${part.id}" title="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-label="${escapeHtml(part.label+' · '+kolChecklistStatusLabel(part.state))}" aria-haspopup="menu"${kolCanEditRow(row)?'':' disabled aria-disabled="true"'}><b class="clPartLabel">${part.label}</b><span class="kolChecklistDot" aria-hidden="true"></span><span class="clStatusText">${escapeHtml(kolChecklistStatusLabel(part.state))}</span></button>`).join('');
-    const configureLabel=appLang==='en'?'Parts':'Parçalar';
-    const summary=parts.length?`${parts.filter(part=>part.state==='approved').length}/${parts.length}`:(appLang==='en'?'Define the part count':'Parça sayısını belirleyin');
-    return `<td class="kolChecklistTd clPartsCell"${rc}><div class="clPartsStack">${buttons}<div class="clPartsFooter"><small>${escapeHtml(summary)}</small>${kolWorkspaceCanEdit?`<button type="button" class="clPartsConfigure" data-kol-config-parts="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" title="${escapeHtml(configureLabel)}" aria-label="${escapeHtml(configureLabel)}"><span aria-hidden="true">⋯</span></button>`:''}</div></div></td>`;
-  }
-  const status=kolChecklistStatus(value),label=kolChecklistStatusLabel(status);
-  const title=appLang==='en'?`${kolColumnLabel(c)}: ${label} · Click to change`:`${kolColumnLabel(c)}: ${label} · Değiştirmek için tıklayın`;
-  return `<td class="kolChecklistTd"${rc}><button type="button" class="kolChecklistStatusBtn is-${status}" data-kol-checklist-row="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" title="${escapeHtml(title)}" aria-haspopup="menu"${kolCanEditRow(row)?'':' disabled aria-disabled="true"'}><span class="kolChecklistDot" aria-hidden="true"></span><span>${escapeHtml(label)}</span></button>${kolWorkspaceCanEdit&&Number(row.setPieceCount)===1?`<button type="button" class="clPartsConfigure" data-kol-config-parts="${escapeHtml(String(row.id))}" data-kol-checklist-key="${escapeHtml(c.k)}" aria-label="${escapeHtml(appLang==='en'?'Set components':'Set parçaları')}">⋯</button>`:''}</td>`;
-}
-function kolSetChecklistStatus(rowId,key,status,partId){
-  const row=kolRows.find(item=>String(item.id)===String(rowId)),col=kolChecklistColumns().find(c=>c.k===key);
-  if(!kolRequireRowEdit(row))return false;
-  if(!row||!col||!KOL_CHECKLIST_STATUSES.includes(status))return false;
-  if(kolCellLinkedToModel(row,key)){
-    showToast(appLang==='en'?'This field is linked to the model. Use right-click › Make this field colour-specific first.':'Bu alan modele bağlı. Önce sağ tık › Bu alanı renk özelinde yap.');
-    return false;
-  }
-  const value=kolEffectiveValue(row,key);
-  let next=status==='open'?'':status;
-  if(partId){
-    const parts=kolChecklistParts(row,value);
-    if(!parts.some(part=>part.id===partId))return false;
-    if(parts.find(part=>part.id===partId).state===status&&value&&typeof value==='object')return true;
-    next=window.BLChecklistComponents.updateValue(value,parts.length,partId,status);
-  }else{
-    if(typeof window!=='undefined'&&window.BLChecklistComponents&&(kolChecklistParts(row,value).length||(Number(row.setPieceCount)!==1&&window.BLChecklistComponents.isSet(row,'collection'))))return false;
-    if(kolChecklistStatus(value)===status)return true;
-    if(value&&typeof value==='object')next={...value,singleState:status};
-  }
-  kolPushUndo();
-  kolWriteGroupedStorageValue(row,key,next);
-  const saved=saveKolRows();
-  void kolSaveWorkspaceNow();
-  renderKol();
-  return saved;
-}
-function openKolChecklistStatusMenu(button){
-  document.querySelector('.kolChecklistMenu')?.remove();
-  const rowId=button.dataset.kolChecklistRow,key=button.dataset.kolChecklistKey;
-  const row=kolRows.find(item=>String(item.id)===String(rowId));if(!row)return;
-  const partId=button.dataset.kolChecklistPart;
-  const current=partId?kolChecklistParts(row,kolEffectiveValue(row,key)).find(part=>part.id===partId)?.state||'open':kolChecklistStatus(kolEffectiveValue(row,key));
-  const menu=document.createElement('div');menu.className='kolChecklistMenu';menu.setAttribute('role','menu');
-  menu.innerHTML=KOL_CHECKLIST_STATUSES.map(status=>`<button type="button" role="menuitemradio" aria-checked="${status===current}" class="kolChecklistMenuItem is-${status}" data-status="${status}"><span class="kolChecklistDot" aria-hidden="true"></span><span>${escapeHtml(kolChecklistStatusLabel(status))}</span></button>`).join('');
-  document.body.appendChild(menu);
-  const rect=button.getBoundingClientRect(),box=menu.getBoundingClientRect();
-  menu.style.left=Math.max(4,Math.min(rect.left,innerWidth-box.width-4))+'px';
-  menu.style.top=(rect.bottom+box.height+4>innerHeight?Math.max(4,rect.top-box.height-4):rect.bottom+4)+'px';
-  const close=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',onKey,true);};
-  const outside=event=>{if(!menu.contains(event.target))close();};
-  const onKey=event=>{if(event.key==='Escape'){close();button.focus();}};
-  setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
-  document.addEventListener('keydown',onKey,true);
-  menu.querySelectorAll('[data-status]').forEach(item=>item.addEventListener('click',()=>{close();kolSetChecklistStatus(rowId,key,item.dataset.status,partId);}));
-  menu.querySelector('[aria-checked="true"]')?.focus();
-}
-async function kolAddChecklistItem(panelEl){
-  if(!kolRequireWorkspaceEdit())return false;
-  const pair=await promptBilingualColumnName({
-    title:appLang==='en'?'Add checklist item':'Checklist maddesi ekle',
-    confirmLabel:appLang==='en'?'Add':'Ekle',
-    validate:value=>kolCustomColumnNameClash(value,null)
-  });
-  if(!pair)return false;
-  const column=BLColumnNames.withDefinitionLabels({k:kolNewCustomColKey(),w:140,custom:true,checklist:true},pair);
-  kolCustomCols.push(column);
-  // Yeni madde Checklist başlığının sonuna (yoksa Tarihler & Sevkiyat'ın sağına) yerleşir.
-  if(Array.isArray(kolColOrder)){
-    const order=kolColOrder.filter(key=>key!==column.k),checklist=kolChecklistColumns().map(c=>c.k).filter(key=>key!==column.k);
-    const anchor=[...order].reverse().find(key=>checklist.includes(key))||'inStore';
-    const at=order.indexOf(anchor);
-    order.splice(at>=0?at+1:order.length,0,column.k);
-    kolColOrder=order;
-  }
-  kolHiddenCols.delete(column.k);
-  saveKolColState();saveKolRows();
-  void kolSaveWorkspaceNow();
-  if(panelEl&&panelEl.isConnected)renderKolColumnPanel(panelEl);
-  renderKol();
-  showToast(appLang==='en'?'Checklist item added.':'Checklist maddesi eklendi.');
-  return true;
-}
-document.addEventListener('click',event=>{
-  const configure=event.target.closest?.('[data-kol-config-parts]');
-  if(configure){event.preventDefault();event.stopPropagation();const row=kolRows.find(item=>String(item.id)===configure.dataset.kolConfigParts);if(row)kolConfigureChecklistParts(row,configure.dataset.kolChecklistKey);return;}
-});
-document.addEventListener('pointerdown',event=>{
-  const button=event.target.closest?.('.kolChecklistStatusBtn[data-kol-checklist-row]');
-  if(!button||button.disabled||event.button!==0)return;
-  event.preventDefault();event.stopPropagation();
-  openKolChecklistStatusMenu(button);
-},true);
-document.addEventListener('keydown',event=>{
-  const button=event.target.closest?.('.kolChecklistStatusBtn[data-kol-checklist-row]');
-  if(!button||button.disabled||(event.key!=='Enter'&&event.key!==' '))return;
-  event.preventDefault();openKolChecklistStatusMenu(button);
-});
 function renderKolColumnPanel(panelEl){
   const cols=kolAllOrderedCols(),canEdit=kolWorkspaceCanEdit;
   const addLabel = appLang==='en' ? 'Add column' : 'Sütun ekle';
@@ -31442,7 +31200,7 @@ function renderKolColumnPanel(panelEl){
         const userLabel = !KOL_SYNTHETIC_COL_META[c.k] && kolColumnHasUserLabel(c);
         return `<label class="colPanelItem${custom?' isCustomCol':''}${userLabel?' hasUserLabel':''}"${userLabel?' data-bl-user-label="1"':''}${personal?` title="${escapeHtml(columnSourceTooltip('koleksiyon',c))}"`:''}><input type="checkbox" data-key="${c.k}" ${kolHiddenCols.has(c.k)?'':'checked'}> <span class="colPanelName"${editableCustom?` data-rename="${escapeHtml(c.k)}" title="${escapeHtml(renameTitle)}"`:''}>${escapeHtml(label)}</span>${personal?`<button type="button" class="colPanelEdit" data-label-edit="${escapeHtml(c.k)}" title="${escapeHtml(labelTitle)}" aria-label="${escapeHtml(labelTitle)}"><svg class="ic"><use href="#i-pencil"/></svg></button>`:''}${editableCustom?`<button type="button" class="colPanelDrop" data-drop="${escapeHtml(c.k)}" title="${escapeHtml(deleteTitle)}">×</button>`:''}</label>`;
       }).join('')
-    + (canEdit?`<button type="button" class="colPanelAdd" id="kolAddColBtn">+ ${escapeHtml(addLabel)}</button><button type="button" class="colPanelAdd" id="kolAddChecklistBtn">+ ${escapeHtml(appLang==='en'?'Add checklist item':'Checklist maddesi ekle')}</button>`:'');
+    + (canEdit?`<button type="button" class="colPanelAdd" id="kolAddColBtn">+ ${escapeHtml(addLabel)}</button>`:'');
   panelEl.querySelectorAll('input[data-key]').forEach(inp=>inp.addEventListener('change',()=>{
     if(inp.dataset.key==='__picture') kolPictureHidden=!inp.checked;
     else if(inp.checked) kolHiddenCols.delete(inp.dataset.key); else kolHiddenCols.add(inp.dataset.key);
@@ -31450,9 +31208,6 @@ function renderKolColumnPanel(panelEl){
   }));
   panelEl.querySelector('#kolAddColBtn')?.addEventListener('click', e=>{
     e.preventDefault(); e.stopPropagation(); void kolAddCustomColumn(panelEl);
-  });
-  panelEl.querySelector('#kolAddChecklistBtn')?.addEventListener('click', e=>{
-    e.preventDefault(); e.stopPropagation(); void kolAddChecklistItem(panelEl);
   });
   panelEl.querySelectorAll('[data-rename]').forEach(el=>el.addEventListener('click', e=>{
     e.preventDefault(); e.stopPropagation();
@@ -31471,7 +31226,7 @@ function renderKolColumnPanel(panelEl){
     kolRemoveCustomColumn(btn.dataset.drop,()=>{ if(panelEl.isConnected) renderKolColumnPanel(panelEl); });
   }));
 }
-// Koleksiyon özel sütunu (checklist maddesi dahil) yeniden adlandırma / silme:
+// Koleksiyon özel sütunu yeniden adlandırma / silme:
 // Sütunlar paneli ve Alanlar çekmecesi aynı yolu kullanır.
 async function kolRenameCustomColumn(key,onDone){
   if(!kolRequireWorkspaceEdit())return false;
@@ -31663,7 +31418,6 @@ function kolFilterValue(row,key){
   }
   const col=kolColDefs().find(c=>c.k===key),schema=col&&(kolStatusSnapshotEnabled()?(col.custom?kolFilterSchemaFor(col):null):columnSchemaFor(col,kolRows));
   const effective=kolEffectiveValue(row,key);
-  if(col?.checklist)return kolChecklistDisplay(effective,row);
   if(col?.custom&&schema){ const value=schema.filterValue(effective); return value==null?'':String(value); }
   if(key==='fabric')return kolFabricDisplay(effective);
   if(key==='inStoreMonth')return kolMonthCode(effective)||norm(effective);
@@ -31984,7 +31738,6 @@ function kolCompareRowsForActiveSort(a,b,rowsForSchema){
   let x=kolSort.key==='exToRetail'?kolExToRetailDays(a):kolEffectiveValue(a,kolSort.key);
   let y=kolSort.key==='exToRetail'?kolExToRetailDays(b):kolEffectiveValue(b,kolSort.key);
   if(kolSort.key==='season'||kolSort.key==='inStoreMonth') return BLBusinessRules.compareChronologicalValues(x,y,kolSort.dir);
-  if(col?.checklist) return (KOL_CHECKLIST_STATUSES.indexOf(kolChecklistStatus(x))-KOL_CHECKLIST_STATUSES.indexOf(kolChecklistStatus(y)))*kolSort.dir;
   const schema=col?.date?null:columnSchemaFor(col,rowsForSchema||[]);
   // Tarih sütunları ekranda fmtDate/coerceDateLoose ile gösterilir; sıralama da
   // aynı ayrıştırıcıyı kullanır (gg.aa.yyyy, Excel seri no, ISO hepsi tarih).
@@ -32409,9 +32162,6 @@ function kolCollapsedGroupSummary(members,descriptors){
       if(distinct.length===1){put(key,distinct[0]);return;}
       const weighted=kolGroupSummaryWeighted(rows,valueOf);
       const fallback=valueOf(parent);put(key,weighted==null?(Number.isFinite(fallback)?`$${kolMoney2(fallback)}`:''):`$${kolMoney2(weighted)}`);return;
-    }
-    if(column.checklist){
-      put(key,kolGroupSummaryDistinct(rows.map(row=>kolChecklistDisplay(kolEffectiveValue(row,column.k),row))).join(KOL_GROUP_SUMMARY_SEPARATOR));return;
     }
     if(column.qty){
       let total=0;
@@ -35084,7 +34834,6 @@ function renderKol(){
       }else if(c.money){html+=`<td class="editTd money"${rc}><div style="display:flex;align-items:center;gap:3px;"><span style="color:var(--ui-text-muted);font-size:var(--ui-font-2xs);flex-shrink:0;">$</span><input type="text" inputmode="decimal" class="editCell kolMoneyCell" data-id="${r.id}" data-k="${c.k}" value="${escapeHtml(kolFormatMoneyDisplay(val))}" placeholder="0,00" style="flex:1;min-width:0;"></div></td>`;
       }else if(c.k==='not'){html+=`<td class="editTd"${rc}><button type="button" class="noteCellTrigger" data-kol-note="${r.id}"><svg class="ic"><use href="#i-pencil"/></svg><span class="noteCellText">${escapeHtml(String(val)||L('Not ekle…'))}</span></button></td>`;
       }else if(c.k==='inStoreMonth'){html+=`<td class="editTd"${rc}><input type="text" class="editCell kolMonthCell" data-id="${r.id}" data-k="${c.k}" value="${escapeHtml(kolMonthDisplay(val))}" placeholder=""></td>`;
-      }else if(c.checklist){html+=kolChecklistCellHtml(r,c,val,rc);
       }else if(c.custom){
         const schema=columnSchemaFor(c),display=schema?schema.format(val,{row:r}):String(val);
         html+=`<td class="editTd"${rc} data-copy-text="${escapeHtml(display)}"><textarea class="editCell kolTextCell kolCustomSchemaCell" data-id="${r.id}" data-k="${c.k}" data-raw-value="${escapeHtml(String(val))}" data-display-value="${escapeHtml(display)}">${escapeHtml(display)}</textarea></td>`;
@@ -35246,7 +34995,7 @@ function renderKol(){
     if(multiEdit)tbody.querySelectorAll('tr[data-id]').forEach(tr=>{const editable=kolCanEditRow(rowById.get(String(tr.dataset.id)));tr.dataset.kolRowReadonly=editable?'0':'1';if(!editable)tr.title=readonlyHint;});
     tbody.querySelectorAll('.editCell,select,button').forEach(el=>{
       if(el.classList.contains('rowChk')||el.classList.contains('kolModelGroupToggle')||el.classList.contains('kolPsOpenBtn'))return;
-      if(multiEdit&&el.matches('.editCell,select.editCell,.kolChecklistStatusBtn')&&el.closest('tr[data-id]')?.dataset.kolRowReadonly==='0')return;
+      if(multiEdit&&el.matches('.editCell,select.editCell')&&el.closest('tr[data-id]')?.dataset.kolRowReadonly==='0')return;
       el.disabled=true;
     });
   }
@@ -35334,8 +35083,6 @@ function kolSpreadsheetColumnMeta(key){
   if(d.kind==='priceDetail')return {key,label:d.label,type:d.field.type==='text'?'text':'number',access:'derived',editable:false,formula:'Calculated from canonical pricing, landed and Endeksmatik results'};
   if(d.kind!=='base')return {key,label:d.label,type:d.kind==='confirmedName'?'text':'money',access:'derived',editable:false,formula:kolSpreadsheetFormulaInfo(key)};
   const c=d.col;
-  // Checklist hücresi yalnız durum menüsünden yazılır; yapıştırma/yazma ile serbest metin girmez.
-  if(c.checklist)return {key,label:d.label,type:'select',access:'checklist',editable:false,calculated:false,inheritance:kolFieldMetadata(c.k).inheritance,overrideable:false,formula:'',options:KOL_CHECKLIST_STATUSES.map(kolChecklistStatusLabel),col:c};
   const calculated=Boolean(c.ruleReadonly||c.formulaReadonly||c.exToRetail||c.endeksmatik||c.ydLanded||c.trLanded);
   const type=c.date?'date':c.qty?'integer':c.money||c.hologram?'money':c.percent?'percent':c.select?'select':c.custom?'custom':'text';
   const sourceKeys=new Set(['plmId','modelKod','productMainDefinition','lisans','urunTipi','specialCode','line','colourCode','colour','fabric','fit']);
@@ -35369,7 +35116,6 @@ function kolSpreadsheetRawValue(row,key){
     if(c.inStorePeriod==='week'){const date=groups?.effectiveValue?groups.effectiveValue(row,'inStore',kolRows):row.inStore;return kolWeekCode(stored,date)||String(stored??'');}
     return kolMonthDisplay(stored)||String(stored??'');
   }
-  if(c.checklist)return kolChecklistDisplay(kolEffectiveValue(row,c.k),row);
   if(c.endeksmatik)return endeksmatikExcelText(kolEffectiveEndeksmatikRow(row));
   if(c.ydLanded)return kolCopyMoney(kolLandedCalc(kolGroupSummaryEffectiveLandedRow(row)).ydLanded);
   if(c.trLanded)return kolCopyMoney(kolLandedCalc(kolGroupSummaryEffectiveLandedRow(row)).trLanded);
@@ -42036,7 +41782,8 @@ function mailTplText(){
 
 const MAIL_TPL_KEY = 'lcw.mailTemplates.v1';
 const MAIL_QUOTATION_REMINDER_ID = 'general-quotation-reminder';
-const MAIL_CHECKLIST_ID = 'general-checklist';
+// Kaldırılan yerleşik konular: eski kayıtlardaki kopyaları yüklemede düşer (Supplier Checklist).
+const MAIL_RETIRED_TOPIC_IDS = new Set(['general-checklist']);
 const MAIL_TPL_DEFAULTS = {
   pricing: {
     name: { tr:'Send to Pricing', en:'Send to Pricing' },
@@ -42077,20 +41824,6 @@ If you need any additional information, please let us know.
 
 Thank you.`
 };
-const MAIL_CHECKLIST_DEFAULT = {
-  id: MAIL_CHECKLIST_ID,
-  name: { tr:'Supplier Checklist', en:'Supplier Checklist' },
-  subjectTitle: 'Supplier Checklist',
-  body: `Hi
-
-I hope you are doing well.
-
-Please find attached the Buyer Log checklist for the selected orders together with the related report and e-mail attachments.
-
-Please update the editable checklist fields in the Excel file and return the completed workbook.
-
-Thank you.`
-};
 let _mailTpl = null;
 function mailTplLoad(){
   if(_mailTpl) return _mailTpl;
@@ -42102,6 +41835,10 @@ function mailTplLoad(){
   if(Object.prototype.hasOwnProperty.call(st,'prodstatus')){delete st.prodstatus;changed=true;}
   Object.keys(MAIL_TPL_DEFAULTS).forEach(kind=>{
     const d=MAIL_TPL_DEFAULTS[kind];
+    if(st[kind]&&Array.isArray(st[kind].items)){
+      const kept=st[kind].items.filter(i=>!(i&&MAIL_RETIRED_TOPIC_IDS.has(i.id)));
+      if(kept.length!==st[kind].items.length){st[kind].items=kept;changed=true;}
+    }
     if(!st[kind]||!Array.isArray(st[kind].items)||!st[kind].items.length){
       st[kind]={items:[{id:kind+'-default',name:(appLang==='en'?d.name.en:d.name.tr),body:d.body}],activeId:kind+'-default'};changed=true;
     }
@@ -42113,20 +41850,6 @@ function mailTplLoad(){
         body:MAIL_QUOTATION_REMINDER_DEFAULT.body,
         contentOptions:{collection:{excel:false,table:true,tps:false},cp:{excel:false,table:true,tps:false}},
         subjectColumns:{collection:['season'],cp:['Season']},
-        subjectManufacturer:{collection:true,cp:true}
-      });
-      changed=true;
-    }
-    if(kind==='general'&&!st[kind].items.some(i=>i.id===MAIL_CHECKLIST_ID)){
-      st[kind].items.push({
-        id:MAIL_CHECKLIST_DEFAULT.id,
-        name:appLang==='en'?MAIL_CHECKLIST_DEFAULT.name.en:MAIL_CHECKLIST_DEFAULT.name.tr,
-        subjectTitle:MAIL_CHECKLIST_DEFAULT.subjectTitle,
-        body:MAIL_CHECKLIST_DEFAULT.body,
-        // Checklist Excel bu akışta zaten hazır dosya olarak eklenir. Burada
-        // ikinci bir genel Excel/tablo veya TP üretilmez.
-        contentOptions:{collection:{excel:false,table:false,tps:false},cp:{excel:false,table:false,tps:false}},
-        subjectColumns:{collection:[],cp:[]},
         subjectManufacturer:{collection:true,cp:true}
       });
       changed=true;
@@ -42307,7 +42030,7 @@ function mailTopicSubjectSeparator(kind,id,sourceKind){
   return typeof value==='string'&&value.length>0&&value.length<=12&&!/[\r\n]/.test(value)?value:' - ';
 }
 function mailTopicIsProtected(kind,id){
-  return id===`${kind}-default` || id===MAIL_QUOTATION_REMINDER_ID || id===MAIL_CHECKLIST_ID;
+  return id===`${kind}-default` || id===MAIL_QUOTATION_REMINDER_ID;
 }
 function mailTopicDelete(kind,id){
   if(mailTopicIsProtected(kind,id))return false;
@@ -42924,7 +42647,7 @@ async function pricingPrepareAttachmentPlans(body,fileEntries,rows,runCtx){
     }).filter(Boolean);
     const compressible=entries.filter(x=>x.isImage||x.isPdf);
     // Görsel/PDF olmayan dosyalar (AI, Office…) kayıpsız kalır. Tek e-postada, küçültüyorsa
-    // arşivlenebilenler tek Model_Files.zip olur; doğrudan ekler (ör. Checklist .xlsx) özgün kalır.
+    // arşivlenebilenler tek Model_Files.zip olur; doğrudan ekler (ör. .xlsx) özgün kalır.
     const fixedEntries=entries.filter(x=>!x.isImage&&!x.isPdf);
     const own=x=>({item:x,source:x.file,name:x.file.name,mimeType:x.file.type||'application/octet-stream',compressed:false,archive:false});
     let fixedSingle=fixedEntries.map(own);
@@ -43995,26 +43718,18 @@ for(const id of ['cpExcelTemplatesBtn','kolExcelTemplatesBtn'])document.getEleme
 async function createHologramRequestExcel(rows){
   if(!Array.isArray(rows)||!rows.length){showToast(appLang==='en'?'Select rows first.':'Önce satır seçin.');return null;}
   let result;try{result=window.BLHologramRequest.buildExport(rows);}catch(error){throw window.BLExcelTemplates.error(error.message);}
-  await window.BLPerf.ensureFeature('cpAssistant');
-  await window.BLChecklistSupplierSync?.loadShared?.();
-  // Resolve identities before creating the file; export never silently drops a row.
-  window.BLCpAssistant.validateHologramOrders(rows);
   const records=window.BLExcelTemplates.records(rows,'cp',result.rows);
   const buffer=await window.BLExcelTemplates.build('hologram',records),name=window.BLHologramRequest.fileName(result.today);
   kolDownloadBuffer(buffer,name,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  try{
-    window.BLCpAssistant.markHologramOrdered(rows);
-    await window.BLChecklistSupplierSync?.syncAnswerChanges?.();
-  }catch(error){throw new Error((appLang==='en'?'Excel created; checklist could not be saved: ':'Excel oluşturuldu; checklist kaydedilemedi: ')+error.message);}
-  showToast(appLang==='en'?'Hologram Excel created; Hologram Check is Ordered.':'Hologram Excel oluşturuldu; Hologram Check: Sipariş Geçildi.');
+  showToast(appLang==='en'?'Hologram Excel created.':'Hologram Excel oluşturuldu.');
   return name;
 }
+// CP araç çubuğundaki Kurallar düğmesi: öncelik kuralları stüdyosunu açar (CP'nin tek Kurallar girişi).
 document.getElementById('cpChecklistRulesBtn')?.addEventListener('click',async()=>{
   try{
     await window.BLPerf?.ensureFeature?.('cpAssistant');
-    await window.BLChecklistSupplierSync?.loadShared?.();
     const rows=Array.isArray(state.cp?.rows)&&state.cp.rows.length?state.cp.rows:ovFilteredCpRows();
-    window.BLCpAssistant?.openStudio?.('queue',{rows});
+    window.BLCpAssistant?.openStudio?.('priority',{rows});
   }catch(error){showToast(error.message);}
 });
 document.getElementById('cpHologramRequestBtn')?.addEventListener('click',async()=>{
@@ -45301,17 +45016,7 @@ function prepareEmailOpenQuotationReminder({rows,recipients,requestId='',count=0
   });
   return true;
 }
-function prepareEmailOpenChecklist(ctx={}){
-  renderKolMfrModal({
-    ...(ctx||{}),
-    persist:false,
-    defaultTopicKind:'general',
-    defaultTopicId:MAIL_CHECKLIST_ID,
-    title:ctx.title||(appLang==='en'?'Prepare Supplier Checklist':'Üreticiye Checklist Exceli Hazırla'),
-  });
-  return true;
-}
-window.BLPrepareEmail={...(window.BLPrepareEmail||{}),openQuotationReminder:prepareEmailOpenQuotationReminder,openChecklist:prepareEmailOpenChecklist,pricingDraftCount:prepareEmailPricingDraftCount,reopenPricingRequest:prepareEmailReopenPricingRequest};
+window.BLPrepareEmail={...(window.BLPrepareEmail||{}),openQuotationReminder:prepareEmailOpenQuotationReminder,pricingDraftCount:prepareEmailPricingDraftCount,reopenPricingRequest:prepareEmailReopenPricingRequest};
 
 document.getElementById('kolSendPricingBtn')?.addEventListener('click', async ()=>{
   if(!kolSelected.size){ showToast('Önce en az bir model seç.'); return; }

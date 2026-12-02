@@ -1,10 +1,12 @@
-/* Buyer Log v9.49 — CP KURAL MOTORU (öncelik + özel kontrol kuralları)
+/* Buyer Log v9.49 — CP KURAL MOTORU (öncelik kuralları)
  *
  * "Bu alandaki koşulları kullanıcı dilediği gibi ekle/çıkar yapabilsin."
  *
- * İki tür kural:
- *   · priority  → koşulu sağlayan siparişin ÖNCELİĞİNİ yükseltir
- *   · checklist → koşulu sağlayan siparişe kendi sorusunu sorar
+ * Tek tür kural: priority → koşulu sağlayan siparişin ÖNCELİĞİNİ yükseltir.
+ * CP Checklist özelliği 2026-12 itibarıyla kaldırıldı; eski kayıtlardaki
+ * checklist kuralları ve onlara bağlı öncelik kuralları dropChecklistRules()
+ * ile normalizasyonda (normalizeRules / normalizeManagedRules /
+ * effectiveRules) düşürülür.
  *
  * TASARIM KARARLARI:
  *
@@ -30,16 +32,14 @@
 (function (root, factory) {
   const isNode = typeof require === 'function' && typeof module === 'object';
   const api = factory(
-    isNode ? require('./order-decision-engine') : (root && root.BLOrderDecisionEngine),
-    isNode ? require('./cp-checklist-engine') : (root && root.BLCpChecklistEngine)
+    isNode ? require('./order-decision-engine') : (root && root.BLOrderDecisionEngine)
   );
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.BLCpRulesEngine = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (decisionEngine, checklistEngine) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (decisionEngine) {
   'use strict';
 
   const OD = decisionEngine || {};
-  const Checklist = checklistEngine || {};
   /* Compatibility list keeps UNKNOWN visible to legacy editors, but new rules
      can target only real Action Priority severities. Rank comes from the shared
      decision registry. */
@@ -107,33 +107,17 @@
   ]);
   const DERIVED_IDS = Object.freeze(new Set(DERIVED_FIELDS.map(item => item.id)));
 
-  /* Kontrol listesi durumu da koşulda kullanılabilir: "yükleme teyidi
-     işaretlenmemiş" gibi bir kural ancak böyle yazılabilir. */
-  const CHECKLIST_PREFIX = '@checklist:';
-  /* v7.221 — durumlar kullanıcının seçtiği dört değerle aynıdır:
-     open (Pending) · approved · rejected · notRequired, artı kapsam dışı. */
-  const CHECKLIST_STATES = Object.freeze(['open', 'approved', 'rejected', 'notRequired', 'notApplicable']);
-  const CHECKLIST_STATE_LABELS = Object.freeze({
-    tr: { open: 'Bekliyor', approved: 'Onaylandı', rejected: 'Reddedildi', notRequired: 'Gerekmiyor', notApplicable: 'Kapsam dışı' },
-    en: { open: 'Pending', approved: 'Approved', rejected: 'Rejected', notRequired: 'Not Required', notApplicable: 'Not applicable' },
-  });
-  /* Öncelik kuralları da koşulda kullanılabilir: "yalnız X kuralına takılan
-     siparişlere sor" gibi bir checklist sorusu böyle yazılır. */
+  /* Kaldırılan CP Checklist alanlarının öneki. Yalnız eski kayıt göçü
+     (dropChecklistRules) için tutulur; yeni koşulda seçilemez. */
+  const RETIRED_CHECKLIST_PREFIX = '@checklist:';
+  /* Öncelik kuralları koşulda kullanılabilir: "yalnız X kuralına takılan
+     siparişler" gibi bir koşul böyle yazılır. */
   const RULE_PREFIX = '@rule:';
   const RULE_STATES = Object.freeze(['matched', 'notMatched']);
   const RULE_STATE_LABELS = Object.freeze({
     tr: { matched: 'Eşleşiyor', notMatched: 'Eşleşmiyor' },
     en: { matched: 'Matches', notMatched: 'Does not match' },
   });
-  /* Eski (v1) kayıtlarda 'open' = cevapsız, 'answered' = işaretli demekti.
-     Reddedilen durum yoktu; reddedilen bir kontrol hâlâ "yapılmadı"dır. Bu
-     yüzden eski anlam yeni durumlara KAYIPSIZ taşınır. */
-  const LEGACY_CHECKLIST_VALUE_SETS = Object.freeze({
-    open: Object.freeze(['open', 'rejected']),
-    answered: Object.freeze(['approved', 'notRequired']),
-    done: Object.freeze(['approved']),
-  });
-
   const text = value => String(value == null ? '' : value).trim();
   // The same statuses and rule operands occur thousands of times. Cache only
   // immutable, short strings; arbitrary objects must still run toString each time.
@@ -387,7 +371,7 @@
       if (node.type === 'literal') return node.value;
       if (node.type === 'field') {
         diag.fields.add(node.value);
-        const value = readField(node.value, facts || { row: {}, derived: {}, checklist: {} });
+        const value = readField(node.value, facts || { row: {}, derived: {} });
         diag.values.push({ field: node.value, value });
         return value;
       }
@@ -605,44 +589,27 @@
   }
 
   const EXPRESSION_VERSION = 2;
-  function migrateLegacyChecklistCondition(condition) {
-    if (!condition || condition.field.indexOf(CHECKLIST_PREFIX) !== 0) return condition;
-    if (!condition.right || condition.right.type !== 'value') return condition;
-    if (!['eq', 'ne'].includes(condition.operator)) return condition;
-    const legacy = LEGACY_CHECKLIST_VALUE_SETS[text(condition.right.value)];
-    if (!legacy) return condition;
-    const values = legacy.slice();
-    const operator = condition.operator === 'eq' ? 'in' : 'notIn';
-    return { ...condition, operator, value: values, right: { ...condition.right, value: values } };
-  }
-  function migrateLegacyChecklistFormula(formula) {
-    if (!formula || formula.indexOf(CHECKLIST_PREFIX) < 0) return formula;
-    return formula.replace(/(\[@checklist:[^\]]+\])\s*(=|<>)\s*"(open|answered|done)"/g, (_all, field, operator, value) => {
-      const list = LEGACY_CHECKLIST_VALUE_SETS[value].map(item => `"${item}"`).join(',');
-      return operator === '=' ? `IN(${field},${list})` : `NOT(IN(${field},${list}))`;
-    });
-  }
-
+  /* Tek kural türü 'priority'dir. İkinci argüman eski çağıranlar için
+     string (tür) ya da { priorityCatalog } seçenek nesnesi olabilir; tür
+     bilgisi artık yok sayılır. Kaldırılan checklist kurallarını AYIKLAMAK
+     normalizeRule'un değil dropChecklistRules'un işidir: tek kural burada
+     önceliğe çevrilir, listeden çıkarılmaz. */
   function normalizeRule(raw, kindOrOptions) {
     const item = raw && typeof raw === 'object' ? raw : {};
     const opts = kindOrOptions && typeof kindOrOptions === 'object' ? kindOrOptions : {};
-    const explicitKind = typeof kindOrOptions === 'string' ? kindOrOptions : text(opts.kind);
-    const ruleKind = explicitKind || (['priority', 'checklist'].includes(text(item.kind)) ? text(item.kind) : 'priority');
-    const legacyExpression = (Number(item.expressionVersion) || 1) < EXPRESSION_VERSION;
     const conditions = (Array.isArray(item.conditions) ? item.conditions : []).slice(0, 12).map(normalizeCondition)
-      .filter(rule => rule.field)
-      .map(condition => (legacyExpression ? migrateLegacyChecklistCondition(condition) : condition));
+      .filter(rule => rule.field);
     const rawFormula = text(item.formula).slice(0, 4000);
     const base = {
       id: text(item.id) || `rule_${Math.random().toString(36).slice(2, 10)}`,
-      kind: ruleKind,
+      kind: 'priority',
       name: text(item.name).slice(0, 160),
       // İngilizce arayüz adı. Kullanıcı adı değiştirince ikisi birlikte yazılır.
       nameEn: text(item.nameEn).slice(0, 160),
       enabled: item.enabled !== false,
       builtIn: item.builtIn === true,
       mode: text(item.mode) === 'formula' ? 'formula' : 'basic',
-      formula: legacyExpression ? migrateLegacyChecklistFormula(rawFormula) : rawFormula,
+      formula: rawFormula,
       expressionVersion: EXPRESSION_VERSION,
       conditions,
       // Koşulların hepsi mi biri mi? Varsayılan "hepsi": daha dar, daha güvenli.
@@ -650,48 +617,10 @@
     };
     // Moderatörün tüm kullanıcılara yayımladığı kural. Yalnız true iken yazılır.
     if (item.managed === true) base.managed = true;
-    if (ruleKind === 'priority') {
-      const target = text(item.target);
-      base.target = isValidPriorityTarget(target, opts.priorityCatalog) ? target : 'ACTION_THIS_WEEK';
-      base.reasonTr = text(item.reasonTr).slice(0, 200);
-      base.reasonEn = text(item.reasonEn).slice(0, 200);
-    } else {
-      // Asking a checklist question and automatically assigning a status are
-      // independent conditions. Empty autoFormula intentionally never writes.
-      const requestedAutoStatus = text(item.autoStatus);
-      base.autoStatus = Checklist.normalizeStatus && Checklist.normalizeStatus(requestedAutoStatus) || '';
-      const autoMode = text(item.autoMode) === 'basic' ? 'basic' : 'formula';
-      const autoMatch = text(item.autoMatch) === 'any' ? 'any' : 'all';
-      const autoConditions = (Array.isArray(item.autoConditions) ? item.autoConditions : [])
-        .slice(0, 12).map(normalizeCondition).filter(cond => cond.field);
-      if (item.autoMode === 'basic' || Array.isArray(item.autoConditions)) {
-        base.autoMode = autoMode;
-        base.autoMatch = autoMatch;
-        base.autoConditions = autoConditions;
-      }
-      base.autoFormula = autoMode === 'basic'
-        ? (autoConditions.length ? conditionsToFormula(autoConditions, autoMatch) : '')
-        : text(item.autoFormula).slice(0, 4000);
-      base.questionTr = text(item.questionTr).slice(0, 300);
-      base.questionEn = text(item.questionEn).slice(0, 300);
-      base.tr = text(item.tr).slice(0, 160) || base.name;
-      base.en = text(item.en).slice(0, 160) || base.name;
-      // order: her PO kendi cevabını ister.
-      // option: Approved, PLM ID + Model Name + Colour Code eşleşen PO'larda
-      // yeniden kullanılır. Kullanıcının oluşturduğu checklistlerde varsayılan
-      // option'dır; yerleşik kontroller güvenli tarafta kalıp PO bazında başlar.
-      base.separateSetParts = item.separateSetParts !== false;
-      const approvalScope = text(item.approvalScope);
-      base.approvalScope = approvalScope === 'order' || approvalScope === 'option'
-        ? approvalScope
-        : (base.builtIn ? 'order' : 'option');
-      const evidence = item.evidenceFields && typeof item.evidenceFields === 'object' ? item.evidenceFields : {};
-      base.evidenceFields = {
-        reportNumber: evidence.reportNumber === true,
-        actualDate: evidence.actualDate === true,
-        attachments: evidence.attachments === true,
-      };
-    }
+    const target = text(item.target);
+    base.target = isValidPriorityTarget(target, opts.priorityCatalog) ? target : 'ACTION_THIS_WEEK';
+    base.reasonTr = text(item.reasonTr).slice(0, 200);
+    base.reasonEn = text(item.reasonEn).slice(0, 200);
     if (base.mode === 'formula' && base.formula) {
       try {
         Object.defineProperty(base, '_compiledFormula', { value: compileExpression(base.formula), enumerable: false, configurable: true });
@@ -705,118 +634,23 @@
     return base;
   }
 
-  /* ------------------------------------------------ BASİT CHECKLIST ŞABLONLARI
-     Kullanıcının ham formül görmeden "Tüm aktif siparişlere sor" veya
-     "Yüklemeye ≤ X gün kala sor" diyebilmesini sağlar. */
-  function checklistScopePreset(rule) {
-    if (!rule || rule.kind !== 'checklist') return { preset: 'custom', maxDaysToLoad: 28, minOrderAgeDays: null };
-    if (rule.mode === 'formula' && text(rule.formula)) {
-      const compact = text(rule.formula).replace(/\s+/g, '');
-      const winWithAge = compact.match(/^=AND\(IN\(\[@stage\],"PRODUCTION","LOADING","SHORTAGE"\),OR\(ISBLANK\(\[@daysToLoad\]\),\[@daysToLoad\]>=-?\d+\),OR\(\[@daysToLoad\]<=(-?\d+),\[@orderAgeDays\]>=(\d+)\)\)$/i);
-      if (winWithAge) {
-        return { preset: 'window', maxDaysToLoad: Number(winWithAge[1]), minOrderAgeDays: Number(winWithAge[2]) };
-      }
-      const winNoAge = compact.match(/^=AND\(IN\(\[@stage\],"PRODUCTION","LOADING","SHORTAGE"\),OR\(ISBLANK\(\[@daysToLoad\]\),\[@daysToLoad\]>=-?\d+\),\[@daysToLoad\]<=(-?\d+)\)$/i);
-      if (winNoAge) {
-        return { preset: 'window', maxDaysToLoad: Number(winNoAge[1]), minOrderAgeDays: null };
-      }
-      if (/^=IN\(\[@stage\],"PRODUCTION","LOADING","SHORTAGE"\)$/i.test(compact)) {
-        return { preset: 'all', maxDaysToLoad: 28, minOrderAgeDays: null };
-      }
-      return { preset: 'custom', maxDaysToLoad: 28, minOrderAgeDays: null };
-    }
-    const conds = Array.isArray(rule.conditions) ? rule.conditions : [];
-    if (rule.match !== 'any' && conds.length === 1) {
-      const only = conds[0];
-      if (only.field === '@stage' && only.operator === 'in') {
-        const vals = Array.isArray(only.value) ? only.value : [];
-        if (vals.length === 3 && vals.includes('PRODUCTION') && vals.includes('LOADING') && vals.includes('SHORTAGE')) {
-          return { preset: 'all', maxDaysToLoad: 28, minOrderAgeDays: null };
-        }
-      }
-      if (only.field === '@daysToLoad' && only.operator === 'lte' && Number.isFinite(Number(only.value))) {
-        return { preset: 'window', maxDaysToLoad: Number(only.value), minOrderAgeDays: null };
-      }
-    }
-    if (rule.match !== 'any' && conds.length >= 2 && conds.length <= 3) {
-      const allowed = conds.every(c =>
-        (c.field === '@stage' && c.operator === 'in')
-        || (c.field === '@daysToLoad' && (c.operator === 'lte' || c.operator === 'gte'))
-      );
-      const lte = conds.find(c => c.field === '@daysToLoad' && c.operator === 'lte');
-      if (allowed && lte && Number.isFinite(Number(lte.value))) {
-        return { preset: 'window', maxDaysToLoad: Number(lte.value), minOrderAgeDays: null };
-      }
-    }
-    return { preset: 'custom', maxDaysToLoad: 28, minOrderAgeDays: null };
-  }
-
-  function applyChecklistScopePreset(rule, spec = {}) {
-    if (!rule || rule.kind !== 'checklist') return rule;
-    const preset = text(spec.preset);
-    if (preset === 'all') {
-      rule.mode = 'basic';
-      rule.match = 'all';
-      rule.conditions = [normalizeCondition({ field: '@stage', operator: 'in', value: ['PRODUCTION', 'LOADING', 'SHORTAGE'] })];
-      rule.formula = conditionsToFormula(rule.conditions, 'all');
-      delete rule._compiledFormula;
-      delete rule._formulaError;
-      return rule;
-    }
-    if (preset === 'window') {
-      const maxDays = Number.isFinite(Number(spec.maxDaysToLoad)) ? Math.max(0, Math.min(365, Math.round(Number(spec.maxDaysToLoad)))) : 28;
-      const minAgeRaw = spec.minOrderAgeDays === '' || spec.minOrderAgeDays == null ? null : Number(spec.minOrderAgeDays);
-      const minAge = minAgeRaw != null && Number.isFinite(minAgeRaw) && minAgeRaw > 0 ? Math.min(365, Math.round(minAgeRaw)) : null;
-      if (minAge != null) {
-        rule.mode = 'formula';
-        rule.formula = `=AND(IN([@stage],"PRODUCTION","LOADING","SHORTAGE"),OR(ISBLANK([@daysToLoad]),[@daysToLoad]>=-30),OR([@daysToLoad]<=${maxDays},[@orderAgeDays]>=${minAge}))`;
-        rule.conditions = [
-          normalizeCondition({ field: '@stage', operator: 'in', value: ['PRODUCTION', 'LOADING', 'SHORTAGE'] }),
-          normalizeCondition({ field: '@daysToLoad', operator: 'lte', value: maxDays }),
-        ];
-        delete rule._compiledFormula;
-        delete rule._formulaError;
-      } else {
-        rule.mode = 'basic';
-        rule.match = 'all';
-        rule.conditions = [
-          normalizeCondition({ field: '@stage', operator: 'in', value: ['PRODUCTION', 'LOADING', 'SHORTAGE'] }),
-          normalizeCondition({ field: '@daysToLoad', operator: 'gte', value: -30 }),
-          normalizeCondition({ field: '@daysToLoad', operator: 'lte', value: maxDays }),
-        ];
-        rule.formula = conditionsToFormula(rule.conditions, 'all');
-        delete rule._compiledFormula;
-        delete rule._formulaError;
-      }
-      return rule;
-    }
-    return rule;
-  }
-
   /* ------------------------------------------------------------- YERLEŞİK
      2026-11-21 — "Built In Checklist / Priority olmasın, kaldıralım hepsini."
-     Yerleşik öncelik kuralı ve yerleşik checklist sorusu YOKTUR; öncelik ve
-     sorular yalnız kullanıcının (ve Moderatörün yayımladığı) kurallardan gelir.
-     Motorun türettiği hesaplamalar (@deliveryOutcome: EXPECTED_LATE /
-     ALREADY_LATE, @basePriority, @daysToLoad…) DERIVED_FIELDS'te kalır ve
-     kullanıcı kuralında seçilebilir.
-     DEFAULT_CHECKLIST_RULE_IDS korunur: Checklist.ITEMS'in eski sabit
-     sorularını CP'de susturan (managedItemIds) ve @checklist:<id> koşullarını
-     'notApplicable' yapan kimlik listesidir. */
-  const DEFAULT_CHECKLIST_RULE_IDS = Object.freeze(
-    (Array.isArray(Checklist.ITEMS) ? Checklist.ITEMS : []).map(item => item.id)
-  );
+     Yerleşik öncelik kuralı YOKTUR; öncelik yalnız kullanıcının (ve
+     Moderatörün yayımladığı) kurallardan gelir. Motorun türettiği
+     hesaplamalar (@deliveryOutcome: EXPECTED_LATE / ALREADY_LATE,
+     @basePriority, @daysToLoad…) DERIVED_FIELDS'te kalır ve kullanıcı
+     kuralında seçilebilir. */
   const DEFAULT_PRIORITY_RULES = Object.freeze([]);
-  const DEFAULT_CHECKLIST_RULES = Object.freeze([]);
   /* Eski sürümler yerleşikleri kişisel kayda ve Moderatör yayınına builtIn:true
      ile yazıyordu. Bu kopyalar geri gelmez. */
   const isLegacyBuiltIn = rule => Boolean(rule && rule.builtIn === true);
-  const DEFAULT_RULES = Object.freeze([...DEFAULT_PRIORITY_RULES, ...DEFAULT_CHECKLIST_RULES]);
+  const DEFAULT_RULES = DEFAULT_PRIORITY_RULES;
 
   /* --------------------------------------------------------------- gerçekler
      Bir sipariş için koşulların okuyacağı değerler. Ham satır alanları da
      dahildir; kullanıcının kendi hesaplamalı sütunu da böyle okunur. */
-  function factsFor(analysis, checklistState) {
+  function factsFor(analysis) {
     const row = analysis && analysis.sourceRow ? analysis.sourceRow : {};
     return {
       derived: {
@@ -834,19 +668,12 @@
         '@loadingType': row['Del. Type'],
       },
       row,
-      checklist: checklistState || {},
     };
   }
 
   function readField(field, facts) {
     const source = facts || {};
     if (DERIVED_IDS.has(field)) return source.derived ? source.derived[field] : undefined;
-    if (field.indexOf(CHECKLIST_PREFIX) === 0) {
-      const itemId = field.slice(CHECKLIST_PREFIX.length);
-      // Canlı değerlendirmede durum, bağımlılık sırasına göre tembel hesaplanır.
-      if (typeof source.resolveChecklist === 'function') return source.resolveChecklist(itemId);
-      return (source.checklist && source.checklist[itemId]) || 'notApplicable';
-    }
     if (field.indexOf(RULE_PREFIX) === 0) {
       const ruleId = field.slice(RULE_PREFIX.length);
       if (typeof source.resolveRule === 'function') return source.resolveRule(ruleId);
@@ -916,8 +743,8 @@
 
   /* Öncelik kuralları: YALNIZ yükseltir (§2). Eşleşen kuralların adları
      döner ki kullanıcı bir siparişin neden Kritik olduğunu görebilsin. */
-  function applyPriorityRules(analysis, rules, checklistState, preparedFacts) {
-    const stateOrOpts = checklistState && typeof checklistState === 'object' ? checklistState : {};
+  function applyPriorityRules(analysis, rules, options, preparedFacts) {
+    const stateOrOpts = options && typeof options === 'object' ? options : {};
     const catalog = (preparedFacts && preparedFacts.priorityCatalog) || stateOrOpts.priorityCatalog || undefined;
     const isTracking = target => OD.priorityMeta?.(target, catalog)?.usage === 'tracking';
     if (stateOrOpts.evaluated && Array.isArray(stateOrOpts.evaluated.matched)) {
@@ -940,8 +767,7 @@
       ?preparedFacts._rulePreparation.priorityRules
       :(Array.isArray(rules) ? rules : []).filter(rule => rule.kind === 'priority');
     if (!list.length) return { priority: analysis.priority, matched: [], signals: [], trackingTags: [], priorityTags: [] };
-    const cleanChecklistState = stateOrOpts.priorityCatalog || stateOrOpts.evaluated ? {} : checklistState;
-    const facts = preparedFacts || factsFor(analysis, cleanChecklistState);
+    const facts = preparedFacts || factsFor(analysis);
     let priority = analysis.priority;
     const matched = [];
     const signals = [];
@@ -965,21 +791,6 @@
       else if (severityRank(rule.target, catalog) < severityRank(priority, catalog)) priority = rule.target;
     }
     return { priority, matched, signals, trackingTags, priorityTags };
-  }
-
-  /* Özel kontrol kuralları: koşulu sağlayan siparişe kendi sorusunu ekler.
-     Kapsam koşulu buradadır — "yalnız şu lisanslar" gibi. */
-  function customChecklistItems(analysis, rules, checklistState) {
-    const list = (Array.isArray(rules) ? rules : []).filter(rule => rule.kind === 'checklist');
-    if (!list.length) return [];
-    const facts = factsFor(analysis, checklistState);
-    return list.filter(rule => matchesRule(rule, facts)).map(rule => ({
-      id: rule.id, group: 'custom', custom: true,
-      tr: rule.tr || rule.name, en: rule.en || rule.name,
-      questionTr: rule.questionTr || rule.name, questionEn: rule.questionEn || rule.name,
-      separateSetParts: rule.separateSetParts !== false,
-      approvalScope: rule.approvalScope === 'option' ? 'option' : 'order',
-    }));
   }
 
   /* Koşulda seçilebilecek alanların listesi. Sabit değil: örnek satırların
@@ -1055,73 +866,44 @@
     const columns = [...seen.values()]
       .map(item => ({ ...item, tr: cleanLabel(item.tr) || humanLabel(item.id) || item.id, en: cleanLabel(item.en) || cleanLabel(item.tr) || humanLabel(item.id) || item.id }))
       .sort((a, b) => String(a.tr).localeCompare(String(b.tr), 'tr-TR', { sensitivity: 'base' }));
-    /* Checklist ve öncelik başlıkları CANLI kural listesinden gelir: yeni
-       eklenen başlık anında seçilebilir, silinen başlık listede görünmez.
-       `excludeId` düzenlenen kuralın kendisini dışarıda bırakır (kendine
-       bağlı koşul yazılamaz). */
+    /* Öncelik kuralı başlıkları CANLI kural listesinden gelir: yeni eklenen
+       kural anında seçilebilir, silinen kural listede görünmez. `excludeId`
+       düzenlenen kuralın kendisini dışarıda bırakır (kendine bağlı koşul
+       yazılamaz). */
     const excludeId = text(opts.excludeId);
-    const checklist = (Array.isArray(opts.checklistItems) ? opts.checklistItems : [])
-      .filter(item => item && text(item.id) && text(item.id) !== excludeId)
-      .map(item => ({
-        id: `${CHECKLIST_PREFIX}${item.id}`, tr: `Kontrol: ${text(item.tr || item.name || item.id)}`, en: `Check: ${text(item.en || item.name || item.tr || item.id)}`,
-        source: 'checklist', ref: text(item.id), enabled: item.enabled !== false, values: [...(Checklist.statusIds ? Checklist.statusIds() : CHECKLIST_STATES.slice(0, 4)), 'notApplicable'],
-      }));
     const rules = (Array.isArray(opts.priorityRules) ? opts.priorityRules : [])
       .filter(rule => rule && text(rule.id) && text(rule.id) !== excludeId && (!rule.kind || rule.kind === 'priority'))
       .map(rule => ({
         id: `${RULE_PREFIX}${rule.id}`, tr: `Kural: ${text(rule.name || rule.reasonTr || rule.id)}`, en: `Rule: ${text(rule.nameEn || rule.name || rule.reasonEn || rule.id)}`,
         source: 'rule', ref: text(rule.id), enabled: rule.enabled !== false, values: RULE_STATES.slice(),
       }));
-    return { derived: DERIVED_FIELDS.slice(), checklist, rules, columns };
+    return { derived: DERIVED_FIELDS.slice(), rules, columns };
   }
 
   /* -------------------------------------------------------- canlı değerlendirme
-     Checklist soruları ve öncelik kuralları BİRBİRİNE koşul olarak bağlanabilir:
-       · öncelik kuralı  → [@checklist:<id>] durumunu okur
-       · checklist sorusu → [@rule:<id>] eşleşmesini ya da başka bir sorunun
-                            durumunu okur
-     Sabit bir "önce checklist, sonra öncelik" sırası bu zinciri doğru
-     çözemez. Bu yüzden her sipariş için değerler TEMBEL ve önbellekli
-     hesaplanır: bir koşul hangi değeri okursa o anda hesaplanır. Döngü
-     (A, B'ye; B, A'ya bağlı) güvenle kırılır: döngüdeki değer "bilinmiyor"
-     sayılır ve bilinmeyen değer hiçbir koşulu sağlamaz (§4). */
+     Öncelik kuralları BİRBİRİNE koşul olarak bağlanabilir ([@rule:<id>]).
+     Sabit bir sıra bu zinciri doğru çözemez; bu yüzden her sipariş için
+     kural eşleşmesi TEMBEL ve önbellekli hesaplanır. Döngü (A, B'ye; B, A'ya
+     bağlı) güvenle kırılır: döngüdeki değer "bilinmiyor" sayılır ve
+     bilinmeyen değer hiçbir koşulu sağlamaz (§4). */
   // One preparation per synchronous batch; never retain mutable rule objects
   // across batches. Single-order calls continue to normalize their current input.
   function prepareEvaluation(rules) {
     const list=Array.isArray(rules)?rules:[];
-    const checklistRules=list.filter(rule=>rule.kind==='checklist');
     const conditions=new Map();
     for(const rule of list)for(const condition of (rule.conditions||[]))conditions.set(condition,normalizeCondition(condition));
-    return {rules:list,byId:new Map(list.map(rule=>[rule.id,rule])),itemDefinitions:Object.fromEntries(list.map(rule=>[rule.id,rule])),checklistRules,
-      priorityRules:list.filter(rule=>rule.kind==='priority'),conditions,
-      itemScopes:Object.fromEntries(checklistRules.map(rule=>[rule.id,rule.approvalScope==='option'?'option':'order']))};
-  }
-
-  // One compiled auto-condition per rule object/formula, not per order.
-  const automaticProbeCache = new WeakMap();
-  function automaticProbe(rule) {
-    const cached = automaticProbeCache.get(rule);
-    if (cached && cached.source === rule.autoFormula) return cached.probe;
-    const probe = { ...rule, kind: 'checklist', mode: 'formula', formula: rule.autoFormula,
-      enabled: true, _compiledFormula: undefined, _compiledFormulaSource: '' };
-    automaticProbeCache.set(rule, { source: rule.autoFormula, probe });
-    return probe;
+    return {rules:list,byId:new Map(list.map(rule=>[rule.id,rule])),
+      priorityRules:list.filter(rule=>rule.kind==='priority'),conditions};
   }
 
   function evaluateOrder(analysis, options) {
     const opts = options || {};
     const rules = Array.isArray(opts.rules) ? opts.rules : [];
-    const checklistEnabled = opts.checklistEnabled !== false;
     const prepared=opts.preparedRules?.rules===rules?opts.preparedRules:null;
     const byId = prepared?prepared.byId:new Map(rules.map(rule => [rule.id, rule]));
-    const itemScopes = prepared?prepared.itemScopes:Object.fromEntries(
-      rules.filter(rule => rule && rule.kind === 'checklist')
-        .map(rule => [rule.id, rule.approvalScope === 'option' ? 'option' : 'order'])
-    );
-    const statusContext = { answers: opts.answers || {}, plmEvidence: opts.plmEvidence, itemScopes, itemDefinitions: prepared ? prepared.itemDefinitions : Object.fromEntries(byId) };
     const memo = new Map();
     const visiting = new Set();
-    const facts = factsFor(analysis, {});
+    const facts = factsFor(analysis);
     if(prepared)facts._rulePreparation=prepared;
     if (opts.today != null) facts.today = opts.today;
     if (Array.isArray(opts.priorityCatalog)) facts.priorityCatalog = opts.priorityCatalog;
@@ -1134,64 +916,15 @@
       memo.set(key, value);
       return value;
     };
-    const autoMatches = id => guarded(`auto:${id}`, () => {
-      const rule = byId.get(id);
-      return Boolean(checklistEnabled && rule && rule.kind === 'checklist'
-        && rule.enabled && rule.autoStatus && rule.autoFormula
-        && matchesRule(automaticProbe(rule), facts));
-    }, false);
-    const checklistApplies = id => guarded(`applies:${id}`, () => {
-      const rule = byId.get(id);
-      // An auto rule can finish a check after its original "ask" stage ends
-      // (e.g. ask during production, approve once loading begins).
-      return Boolean(checklistEnabled && rule && rule.kind === 'checklist'
-        && (matchesRule(rule, facts) || autoMatches(id)));
-    }, false);
-    const autoDecisions = [];
-    const componentTracking = Boolean(Checklist.componentsFor && (Checklist.componentsFor(analysis, statusContext).length
-      || Checklist.Components.isSet(analysis.sourceRow || analysis, 'cp')));
-    const statusOf = id => {
-      // A whole-set legacy decision or automatic formula is not evidence for
-      // individual pieces. Every consumer must use the same part aggregate.
-      if (componentTracking && Checklist.Components.tracksParts(analysis, opts.answers, byId.get(id))) return Checklist.statusOf(analysis, id, statusContext);
-      const rule = byId.get(id);
-      const directKey = Checklist.answerKey ? Checklist.answerKey(analysis.orderKey, id) : '';
-      const direct = directKey && opts.answers && opts.answers[directKey];
-      const directState = direct && Checklist.normalizeStatus && Checklist.normalizeStatus(direct.state);
-      // Explicit edits and imported evidence always win over automation,
-      // including a deliberate Pending selection.
-      if (directState && direct.source !== 'auto_rule') return directState;
-      const existing = typeof Checklist.statusOf === 'function'
-        ? Checklist.statusOf(analysis, id, statusContext) : 'open';
-      // Respect PLM evidence and manual approvals reused from another PO.
-      if (!directState && existing !== 'open') return existing;
-      if (rule && rule.kind === 'checklist' && autoMatches(id)) {
-        autoDecisions.push({ itemId: id, state: rule.autoStatus });
-        return rule.autoStatus;
-      }
-      return typeof Checklist.statusOf === 'function' ? Checklist.statusOf(analysis, id, statusContext) : 'open';
-    };
-    facts.resolveChecklist = id => guarded(`checklist:${id}`, () => (checklistApplies(id) ? statusOf(id) : 'notApplicable'), undefined);
     facts.resolveRule = id => guarded(`rule:${id}`, () => {
       const rule = byId.get(id);
       return rule && rule.kind === 'priority' && matchesRule(rule, facts) ? 'matched' : 'notMatched';
     }, undefined);
 
-    const checklistRules = prepared?prepared.checklistRules:rules.filter(rule => rule.kind === 'checklist');
-    const customItems = checklistRules.filter(rule => checklistApplies(rule.id)).map(rule => ({
-      id: rule.id, group: 'custom', custom: true,
-      tr: rule.tr || rule.name, en: rule.en || rule.name,
-      questionTr: rule.questionTr || rule.name, questionEn: rule.questionEn || rule.name,
-      separateSetParts: rule.separateSetParts !== false,
-      approvalScope: rule.approvalScope === 'option' ? 'option' : 'order',
-    }));
-    const checklistState = {};
-    for (const id of DEFAULT_CHECKLIST_RULE_IDS) checklistState[id] = 'notApplicable';
-    for (const rule of checklistRules) checklistState[rule.id] = facts.resolveChecklist(rule.id) || 'notApplicable';
-    const applied = applyPriorityRules(analysis, rules, checklistState, facts);
+    const applied = applyPriorityRules(analysis, rules, {}, facts);
     const ruleState = {};
     for (const rule of rules) if (rule.kind === 'priority') ruleState[rule.id] = applied.matched.includes(rule) ? 'matched' : 'notMatched';
-    return { ...applied, checklistState, customItems, ruleState, autoDecisions };
+    return { ...applied, ruleState };
   }
 
   // Pure, side-effect-free comparison of saved rules and the proposed rule set.
@@ -1200,39 +933,31 @@
     const baselineRules = Array.isArray(options.rules) ? options.rules : [];
     const nextRules = Array.isArray(options.proposedRules) ? options.proposedRules
       : [...baselineRules.filter(rule => rule.id !== candidate.id), candidate];
-    const shared = { answers: options.answers || {}, plmEvidence: options.plmEvidence,
-      checklistEnabled: options.checklistEnabled, priorityCatalog: options.priorityCatalog };
-    let count = 0, changed = 0, qty = 0, automaticAnswers = 0;
+    const shared = { priorityCatalog: options.priorityCatalog };
+    let count = 0, changed = 0, qty = 0;
     const sample = [];
     const resultKey = result => JSON.stringify([result.priority,
-      OD.resolvePriorityTags(result.priority, result.priorityTags, result.trackingTags, options.priorityCatalog).visible.slice().sort(),
-      Object.entries(result.checklistState || {}).sort(([a], [b]) => a.localeCompare(b))]);
+      OD.resolvePriorityTags(result.priority, result.priorityTags, result.trackingTags, options.priorityCatalog).visible.slice().sort()]);
     for (const original of rows) {
       const analysis = { ...original, sourceRow: original.sourceRow, priority: original.basePriority || 'ON_TRACK' };
       const before = evaluateOrder(analysis, { ...shared, rules: baselineRules });
       const after = evaluateOrder(analysis, { ...shared, rules: nextRules });
-      const hit = candidate.kind === 'checklist' ? after.customItems.some(item => item.id === candidate.id)
-        : after.ruleState[candidate.id] === 'matched';
+      const hit = after.ruleState[candidate.id] === 'matched';
       if (resultKey(before) !== resultKey(after)) changed++;
-      for (const auto of after.autoDecisions || []) {
-        if (auto.itemId !== candidate.id) continue;
-        const existing = (options.answers || {})[Checklist.answerKey(original.orderKey, auto.itemId)];
-        if ((!existing || existing.source === 'auto_rule') && existing?.state !== auto.state) automaticAnswers++;
-      }
       if (!hit) continue;
       count++; qty += Number(original.qty) || 0;
       if (sample.length < 4) sample.push(`${original.orderCode || ''} ${original.modelName || ''}`.trim());
     }
-    return { count, changed, qty, automaticAnswers, total: rows.length, sample };
+    return { count, changed, qty, total: rows.length, sample };
   }
 
   /* ---------------------------------------------------------- bağımlılıklar
-     Bir kural/checklist başka bir kuralın koşulunda kullanılıyorsa silmeden
-     önce kullanıcı uyarılmalı; silinmiş bir başlığa bağlı koşul sessizce
+     Bir kural başka bir kuralın koşulunda kullanılıyorsa silmeden önce
+     kullanıcı uyarılmalı; silinmiş bir kurala bağlı koşul sessizce
      "hiç eşleşmez" hâline gelir. */
   function referenceFieldOf(rule) {
     if (!rule || !text(rule.id)) return '';
-    return `${rule.kind === 'checklist' ? CHECKLIST_PREFIX : RULE_PREFIX}${rule.id}`;
+    return `${RULE_PREFIX}${rule.id}`;
   }
 
   function referencedFields(rule) {
@@ -1258,11 +983,56 @@
     return (Array.isArray(rules) ? rules : []).filter(rule => rule && rule.id !== targetId && referencedFields(rule).has(field));
   }
 
-  /* Kuralın, artık var olmayan bir checklist/kural başlığına bağlı koşulları. */
+  /* Kuralın, artık var olmayan bir kurala bağlı koşulları. */
   function danglingReferences(rule, rules) {
     const known = new Set((Array.isArray(rules) ? rules : []).map(referenceFieldOf).filter(Boolean));
-    return [...referencedFields(rule)].filter(field =>
-      (field.indexOf(CHECKLIST_PREFIX) === 0 || field.indexOf(RULE_PREFIX) === 0) && !known.has(field));
+    return [...referencedFields(rule)].filter(field => field.indexOf(RULE_PREFIX) === 0 && !known.has(field));
+  }
+
+  /* 2026-12 — CP Checklist kaldırıldı (ürün sahibi kararı, arşiv yok).
+     Eski kayıtlardan (kişisel tercih, rol şablonu, Moderatör yayını) gelen:
+       · kind:'checklist' kurallar,
+       · koşulu/işleneni/formülü [@checklist:…] okuyan öncelik kuralları,
+       · bunlardan birine [@rule:<id>] ile bağlı kurallar (geçişli)
+     SİLİNİR. Tek göç noktası budur: normalizeRules / normalizeManagedRules /
+     effectiveRules bunu çağırır, böylece her yükleme yolu temizlenir ve
+     kalıcı kopya bir sonraki kayıtta küçülür. `seedRemovedIds`, başka bir
+     listede (ör. Moderatör yayını) silinmiş kural kimlikleridir.
+     SAF: girdiyi değiştirmez; kalan kurallar normalize EDİLMEZ. */
+  function isRetiredChecklistRule(rule) {
+    if (!rule || typeof rule !== 'object') return false;
+    if (text(rule.kind) === 'checklist') return true;
+    for (const field of referencedFields(rule)) if (field.indexOf(RETIRED_CHECKLIST_PREFIX) === 0) return true;
+    return false;
+  }
+  function dropChecklistRules(rules, seedRemovedIds) {
+    const list = Array.isArray(rules) ? rules : [];
+    // Kendisine bağlı kuralların da silineceği kimlikler: tohumlar + silinenler.
+    const blocked = new Set([...(seedRemovedIds || [])].map(text).filter(Boolean));
+    const drop = new Set();
+    const pending = new Map();
+    for (const rule of list) {
+      if (!rule || typeof rule !== 'object') continue;
+      if (isRetiredChecklistRule(rule)) drop.add(rule);
+      else pending.set(rule, [...referencedFields(rule)].filter(field => field.indexOf(RULE_PREFIX) === 0));
+    }
+    for (const rule of drop) if (text(rule.id)) blocked.add(text(rule.id));
+    let changed = blocked.size > 0;
+    while (changed) {
+      changed = false;
+      for (const [rule, fields] of pending) {
+        if (!fields.some(field => blocked.has(field.slice(RULE_PREFIX.length)))) continue;
+        pending.delete(rule);
+        drop.add(rule);
+        if (text(rule.id)) blocked.add(text(rule.id));
+        changed = true;
+      }
+    }
+    if (!drop.size) return { rules: list, removedIds: [] };
+    return {
+      rules: list.filter(rule => !drop.has(rule)),
+      removedIds: [...new Set(list.filter(rule => drop.has(rule)).map(rule => text(rule.id)).filter(Boolean))],
+    };
   }
 
   /* Döngüsel bağımlılık: A → B → A. Değerlendirme döngüde güvenle durur ama
@@ -1326,7 +1096,7 @@
   function catalogEntries(catalog) {
     if (Array.isArray(catalog)) return catalog;
     const source = catalog || {};
-    return [...(source.derived || []), ...(source.checklist || []), ...(source.rules || []), ...(source.columns || [])];
+    return [...(source.derived || []), ...(source.rules || []), ...(source.columns || [])];
   }
 
   function formulaToDisplay(formula, catalog, lang) {
@@ -1367,13 +1137,11 @@
   function buildAiGuide(options) {
     const opts = options || {};
     const en = opts.lang === 'en';
-    const kind = opts.kind === 'checklist' ? 'checklist' : 'priority';
     const fields = catalogEntries(opts.fields || []).slice(0, 400);
     const label = item => text(en ? item.en : item.tr) || text(item.label) || text(item.id);
-    const typeOf = item => (item.numeric ? 'number' : item.date ? 'date' : item.source === 'checklist' || item.source === 'rule' ? 'status' : 'text');
+    const typeOf = item => (item.numeric ? 'number' : item.date ? 'date' : item.source === 'rule' ? 'status' : 'text');
     const valuesOf = item => {
       if (Array.isArray(item.values) && !item.source) return item.values.map(value => `"${value}"`).join(', ');
-      if (item.source === 'checklist') return (Checklist.statusIds ? [...Checklist.statusIds(), 'notApplicable'] : CHECKLIST_STATES).map(state => `"${state}"`).join(', ');
       if (item.source === 'rule') return RULE_STATES.map(state => `"${state}"`).join(', ');
       return '';
     };
@@ -1383,14 +1151,8 @@
       : '');
     const by = source => fields.filter(item => item.source === source);
     const derived = fields.filter(item => text(item.id).indexOf('@') === 0 && !item.source);
-    const purpose = kind === 'checklist'
-      ? (opts.autoStatus
-        ? (en ? 'The formula decides WHEN the checklist automatically saves status "' + opts.autoStatus + '" on a matching order. TRUE = assign that status; manual decisions always win. It is independent of the rule condition that chooses which orders are asked.'
-          : 'Formül, uygun sipariş için "' + opts.autoStatus + '" durumunun NE ZAMAN otomatik yazılacağını belirler. TRUE = bu durum kaydedilir; manuel kararlar korunur. Bu formül, sorunun hangi siparişlere sorulacağını belirleyen koşuldan BAĞIMSIZDIR.')
-        : (en ? 'The formula decides WHICH ORDERS are asked this checklist question. TRUE = the question is asked for that order.'
-          : 'Formül, bu checklist sorusunun HANGİ SİPARİŞLERE sorulacağını belirler. TRUE = soru o siparişe sorulur.'))
-      : (en ? 'The formula decides which orders are ESCALATED to the rule\'s priority. TRUE = the order is escalated. Rules can only raise priority, never lower it.'
-        : 'Formül, hangi siparişlerin kuralın önceliğine YÜKSELTİLECEĞİNİ belirler. TRUE = sipariş yükseltilir. Kurallar önceliği yalnız yükseltir, düşürmez.');
+    const purpose = en ? 'The formula decides which orders are ESCALATED to the rule\'s priority. TRUE = the order is escalated. Rules can only raise priority, never lower it.'
+      : 'Formül, hangi siparişlerin kuralın önceliğine YÜKSELTİLECEĞİNİ belirler. TRUE = sipariş yükseltilir. Kurallar önceliği yalnız yükseltir, düşürmez.';
     const request = text(opts.request);
     const lines = [
       en ? '# Buyer Log — Rule Formula Guide for AI' : '# Buyer Log — AI için Kural Formülü Rehberi',
@@ -1426,12 +1188,9 @@
       `| TODAY() | ${en ? 'today\'s date' : 'bugünün tarihi'} |`,
       `| DAYS_BETWEEN(date1, date2) | ${en ? 'date2 − date1 in days' : 'tarih2 − tarih1 (gün)'} |`,
       '',
-      `## ${en ? 'Checklist and rule statuses' : 'Checklist ve kural durumları'}`,
+      `## ${en ? 'Rule statuses' : 'Kural durumları'}`,
       '',
-      en ? '- A checklist field `[Check: …]` is one of: `"open"` (Pending, no answer yet), `"approved"`, `"rejected"`, `"notRequired"`, `"notApplicable"` (the question is not asked for that order).'
-        : '- Checklist alanı `[Kontrol: …]` şu değerlerden biridir: `"open"` (Bekliyor, henüz cevap yok), `"approved"`, `"rejected"`, `"notRequired"`, `"notApplicable"` (soru o siparişe sorulmuyor).',
       en ? '- A rule field `[Rule: …]` is `"matched"` or `"notMatched"`.' : '- Kural alanı `[Kural: …]` `"matched"` ya da `"notMatched"` değerini alır.',
-      en ? '- "Not done yet" usually means `IN([Check: X], "open", "rejected")`.' : '- "Henüz tamamlanmadı" genelde `IN([Kontrol: X], "open", "rejected")` demektir.',
       '',
       `## ${en ? 'Examples' : 'Örnekler'}`,
       '',
@@ -1439,16 +1198,11 @@
       en ? '=AND([Days to load]>=0,[Days to load]<=14,IN([Stage],"PRODUCTION","LOADING"))' : '=AND([Yüklemeye kalan gün]>=0,[Yüklemeye kalan gün]<=14,IN([Aşama],"PRODUCTION","LOADING"))',
       '```',
       '',
-      '```formula',
-      en ? '=AND([Days to load]<=21,IN([Check: PPS approval],"open","rejected"))' : '=AND([Yüklemeye kalan gün]<=21,IN([Kontrol: PPS onayı],"open","rejected"))',
-      '```',
-      '',
       `## ${en ? 'Available fields' : 'Kullanılabilir alanlar'}`,
       '',
       `${en ? 'Stage values' : 'Aşama değerleri'}: ${STAGE_VALUES.join(', ')}. ${en ? 'Delivery outcome values' : 'Teslimat sonucu değerleri'}: ${OUTCOME_VALUES.join(', ')}. ${en ? 'Priority values' : 'Öncelik değerleri'}: ${SEVERITY.join(', ')}.`,
       '',
       group(en ? 'Calculated' : 'Hesaplanan', derived),
-      group(en ? 'Checklist questions' : 'Checklist soruları', by('checklist')),
       group(en ? 'Priority rules' : 'Öncelik kuralları', by('rule')),
       group(en ? 'CP columns' : 'CP sütunları', fields.filter(item => item.source === 'column' || item.source === 'formula')),
       `## ${en ? 'Request' : 'İstek'}`,
@@ -1472,8 +1226,11 @@
     return raw.trim();
   }
 
-  function normalizeRules(raw) {
-    const list = (Array.isArray(raw) ? raw : []).slice(0, 100).map(item => normalizeRule(item));
+  /* Her yükleme yolu buradan geçer: kaldırılan checklist kuralları ve onlara
+     bağlı kurallar normalizasyondan ÖNCE düşürülür (dropChecklistRules). */
+  function normalizeRules(raw, seedRemovedIds) {
+    const kept = dropChecklistRules(Array.isArray(raw) ? raw : [], seedRemovedIds).rules;
+    const list = kept.slice(0, 100).map(item => normalizeRule(item));
     const seen = new Set();
     return list.filter(rule => {
       if (seen.has(rule.id)) return false;
@@ -1491,21 +1248,15 @@
       const result = validateExpression(item.formula, catalog);
       errors.push(...(result.errors || []));
     }
-    if (item.kind === 'checklist' && item.autoStatus && item.autoFormula) {
-      const result = validateExpression(item.autoFormula, catalog);
-      errors.push(...(result.errors || []).map(message => 'Auto status: ' + message));
-    }
-    if (item.kind === 'checklist' && item.autoStatus && !item.autoFormula)
-      errors.push('Automatic status requires a separate TRUE/FALSE formula.');
     return { valid: errors.length === 0, errors, rule: item };
   }
 
   /* Kaydedilmiş kurallar ile yerleşikleri birleştirir. Kullanıcı yerleşik bir
      kuralı kapatmış ya da eşiğini değiştirmişse KAYDI kazanır; hiç dokunmadığı
      yerleşikler güncel tanımıyla gelir (yeni sürümde eklenen kural kaybolmaz). */
-  function mergeWithDefaults(savedRules, deletedRuleIds) {
+  function mergeWithDefaults(savedRules, deletedRuleIds, retiredRuleIds) {
     const deleted = new Set((Array.isArray(deletedRuleIds) ? deletedRuleIds : []).map(text).filter(Boolean));
-    const saved = normalizeRules(savedRules).filter(rule => !deleted.has(rule.id) && !isLegacyBuiltIn(rule));
+    const saved = normalizeRules(savedRules, retiredRuleIds).filter(rule => !deleted.has(rule.id) && !isLegacyBuiltIn(rule));
     const byId = new Map(saved.map(rule => [rule.id, rule]));
     const merged = DEFAULT_RULES
       .filter(rule => !deleted.has(rule.id))
@@ -1523,7 +1274,7 @@
   }
 
   /* v7.0.290 — MODERATÖR YAYINI. Moderatörün "tüm kullanıcılara uygula"
-     dediği kurallar/checklistler ve "tüm kullanıcılardan sil" dediği kimlikler
+     dediği kurallar ve "tüm kullanıcılardan sil" dediği kimlikler
      tek bir kayıtta durur ve Master kural yayınıyla her cihaza gider.
      Kullanıcının KENDİ oluşturduğu kurallara dokunulmaz: silme listesi yalnız
      aynı kimliği taşıyan (yerleşik / yayımlanmış / paylaşılmış) kopyaları
@@ -1535,15 +1286,11 @@
       .map(entry => OD.normalizePriorityEntry ? OD.normalizePriorityEntry({ ...entry, managed: true }) : null)
       .filter(Boolean)
       .slice(0, 40);
-    const checklistStatuses = (Array.isArray(source.checklistStatuses) ? source.checklistStatuses : [])
-      .map(entry => Checklist.normalizeCustomStatusEntry ? Checklist.normalizeCustomStatusEntry({ ...entry, managed: true }) : null)
-      .filter(Boolean)
-      .slice(0, 24);
     const rules = normalizeRules(source.rules).filter(rule => !isLegacyBuiltIn(rule)).map(rule => ({ ...normalizeRule({ ...rule, managed: true }, { priorityCatalog }) }));
     const ids = new Set(rules.map(rule => rule.id));
     const deletedRuleIds = [...new Set((Array.isArray(source.deletedRuleIds) ? source.deletedRuleIds : []).map(text).filter(Boolean))]
       .filter(id => !ids.has(id)).slice(0, MAX_MANAGED_DELETED);
-    return {
+    const clean = {
       version: 1,
       revision: Math.max(0, Math.floor(Number(source.revision) || 0)),
       updatedAt: text(source.updatedAt).slice(0, 40),
@@ -1551,8 +1298,16 @@
       rules,
       deletedRuleIds,
       priorityCatalog,
-      checklistStatuses,
     };
+    /* Checklist göçünde yayından düşen kural kimlikleri. Kalıcı şemaya
+       girmez (enumerable değil); effectiveRules bu kimliklere bağlı kişisel
+       kuralları da düşürür. Zaten normalize edilmiş girdiden de taşınır. */
+    const retiredRuleIds = [...new Set([
+      ...dropChecklistRules(Array.isArray(source.rules) ? source.rules : []).removedIds,
+      ...(Array.isArray(source.retiredRuleIds) ? source.retiredRuleIds : []),
+    ])];
+    Object.defineProperty(clean, 'retiredRuleIds', { value: retiredRuleIds, enumerable: false, configurable: true });
+    return clean;
   }
   /* Kişisel kayıt + yerleşikler + Moderatör yayını → çalışan kural listesi.
      Aynı kimlikte Moderatör kopyası kazanır (Master kural sözleşmesi). */
@@ -1560,22 +1315,24 @@
     const shared = normalizeManagedRules(managed);
     const managedIds = new Set(shared.rules.map(rule => rule.id));
     const deleted = [...(Array.isArray(deletedRuleIds) ? deletedRuleIds : []), ...shared.deletedRuleIds];
-    const own = mergeWithDefaults((Array.isArray(personalRules) ? personalRules : []).filter(rule => !(rule && rule.managed === true)), deleted)
+    // Kişisel bir kural, Moderatör yayınında checklist nedeniyle silinen bir
+    // kurala [@rule:<id>] ile bağlıysa o da düşer (geçişli göç, §dropChecklistRules).
+    const own = mergeWithDefaults((Array.isArray(personalRules) ? personalRules : []).filter(rule => !(rule && rule.managed === true)), deleted, shared.retiredRuleIds)
       .filter(rule => !managedIds.has(rule.id));
     return [...own, ...shared.rules];
   }
 
   return {
-    SEVERITY, severityRank, isValidPriorityTarget, OPERATORS, OPERATOR_IDS, DERIVED_FIELDS, CHECKLIST_PREFIX, CHECKLIST_STATES,
-    CHECKLIST_STATE_LABELS, STAGE_VALUES, OUTCOME_VALUES, RULE_PREFIX, RULE_STATES, RULE_STATE_LABELS, EXPRESSION_VERSION,
+    SEVERITY, severityRank, isValidPriorityTarget, OPERATORS, OPERATOR_IDS, DERIVED_FIELDS,
+    STAGE_VALUES, OUTCOME_VALUES, RULE_PREFIX, RULE_STATES, RULE_STATE_LABELS, EXPRESSION_VERSION,
     evaluateOrder, previewRuleImpact, prepareEvaluation, referenceFieldOf, referencedFields, dependentsOf, danglingReferences, findCycle,
     mapFormulaFields, formulaToDisplay, formulaFromDisplay, buildAiGuide, extractFormula,
-    DEFAULT_RULES, DEFAULT_PRIORITY_RULES, DEFAULT_CHECKLIST_RULES, DEFAULT_CHECKLIST_RULE_IDS,
-    normalizeCondition, normalizeRule, normalizeRules, checklistScopePreset, applyChecklistScopePreset,
+    DEFAULT_RULES, DEFAULT_PRIORITY_RULES,
+    normalizeCondition, normalizeRule, normalizeRules, dropChecklistRules,
     conditionsToFormula, formulaToConditions, validateRule, mergeWithDefaults,
     normalizeManagedRules, effectiveRules,
     compileExpression, evaluateExpression, validateExpression,
     factsFor, readField, matchesCondition, matchesRule,
-    applyPriorityRules, customChecklistItems, fieldCatalog,
+    applyPriorityRules, fieldCatalog,
   };
 });

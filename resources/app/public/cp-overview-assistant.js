@@ -1,33 +1,27 @@
-/* Buyer Log — Kontrol & Kurallar Merkezi (Checklist & Rules Studio + Genel Bakış Kartı)
+/* Buyer Log — Kurallar Merkezi (Öncelik Kuralları & Etiketler + Genel Bakış Kartı)
  *
  * İş mantığı saf motorlardadır:
  *   · order-decision-engine.js  — Dinamik Öncelik Kataloğu ve aciliyet sıralaması
  *   · cp-readiness-engine.js    — Sipariş analizi ve özet sayımlar
- *   · cp-checklist-engine.js    — Checklist durumları, bileşenler ve özetleme
- *   · cp-rules-engine.js        — Öncelik kuralları, checklist kapsamı ve otomatik durum
+ *   · cp-rules-engine.js        — Öncelik kuralları
  *
- * Bu dosya görünüm katmanıdır: Genel Bakış özetini, 3 sekmeli Kontrol & Kurallar
- * Merkezi'ni (İş Listesi · Öncelik Kuralları & Etiketler · Kontrol Soruları & Durumlar)
- * ve kullanıcı tercihlerini (BLStorage + Moderatör yayını) bağlar.
+ * Bu dosya görünüm katmanıdır: Genel Bakış özetini, Kurallar Merkezi'ni
+ * (Öncelik Kuralları & Etiketler) ve kullanıcı tercihlerini (BLStorage +
+ * Moderatör yayını) bağlar.
  */
 (function () {
   'use strict';
   const OD = window.BLOrderDecisionEngine || null;
   const Engine = window.BLCpReadinessEngine;
-  const Checklist = window.BLCpChecklistEngine;
   const Rules = window.BLCpRulesEngine;
-  if (!Engine || !Checklist || !Rules) return;
+  if (!Engine || !Rules) return;
 
   const PREF_KEY = 'lcw.cp.assistant.v1';
-  const ANSWER_KEY = 'lcw.cp.checklist.v1';
-  const QUEUE_VIEW_KEY = 'lcw.cp.assistant.queue-view.v1';
-  /* Öncelik kuralları (+ öncelik etiketleri) ve checklist soruları (+ özel durumlar)
-     kendi anahtarlarında durur; Ön Ayar Paylaşımı bu iki alanı bağımsız aktarır. */
+  /* Öncelik kuralları (+ öncelik etiketleri) kendi anahtarında durur. Kaldırılan
+     kontrol listesi özelliğinin eski anahtarları artık okunmaz/yazılmaz. */
   const RULE_KEYS = Object.freeze({
     priority: 'lcw.cp.rules.priority.v1',
-    checklist: 'lcw.cp.rules.checklist.v1',
   });
-  const CHECKLIST_RULE_STORE_VERSION = 2;
   const ATTENTION_DEFAULT_COLUMNS = Object.freeze([
     'sys:priority', 'sys:order', 'sys:style', 'sys:supplier',
     'sys:age', 'sys:toLoad', 'sys:target', 'sys:reason',
@@ -91,12 +85,9 @@
 
   const state = {
     model: null,
-    checklist: null,
     rowsSignature: '',
     perspective: 'buyer',
     settings: { targetType: 'retail' },
-    checklistSettings: Checklist.normalizeSettings(null),
-    answers: {},
     hidden: {},
     deletedRuleIds: [],
     rules: Rules.mergeWithDefaults(null),
@@ -104,7 +95,6 @@
     priorityCatalog: defaultCatalog(),
     managed: Rules.normalizeManagedRules(null),
     shadowedPersonal: [],
-    sharedChecklistAdopted: false,
     fieldCatalog: null,
     attentionLimit: 25,
     attentionColumns: ATTENTION_DEFAULT_COLUMNS.slice(),
@@ -136,10 +126,6 @@
     const title = tags.hidden.length ? L('Gizlenen eşleşen etiketler: ', 'Hidden matching tags: ') + tags.hidden.map(priorityLabel).join(', ') : '';
     return `<span title="${esc(title)}">${tags.visible.map(id => `<span class="cpaPill tone-${esc(priorityToneOf(id))}">${esc(priorityLabel(id))}</span>`).join(' ')}</span>`;
   }
-  const statusToneOf = status => {
-    if (Checklist && typeof Checklist.statusTone === 'function') return Checklist.statusTone(status);
-    return ({ open: 'blue', approved: 'green', rejected: 'red', notRequired: 'gray' })[status] || 'blue';
-  };
   const toneLabel = tone => {
     if (OD && OD.TONE_LABELS && OD.TONE_LABELS[lang()] && OD.TONE_LABELS[lang()][tone]) return OD.TONE_LABELS[lang()][tone];
     const mapTr = { red: 'Kırmızı', copper: 'Bakır', orange: 'Turuncu', yellow: 'Kehribar', blue: 'Mavi', teal: 'Petrol', green: 'Yeşil', gray: 'Gri' };
@@ -147,8 +133,6 @@
     return (isEn() ? mapEn : mapTr)[tone] || tone;
   };
   const reasonLabel = key => Engine.RISK_REASON_LABELS[lang()][key] || key;
-  const itemLabel = item => (isEn() ? (item.en || item.nameEn || item.name || item.tr) : (item.tr || item.name || item.en));
-  const questionOf = item => (isEn() ? (item.questionEn || item.questionTr || '') : (item.questionTr || item.questionEn || ''));
 
   function dateText(ordinal) {
     if (ordinal == null) return '—';
@@ -169,24 +153,6 @@
     },
   };
 
-  function hydrateSharedCustomStatuses(list) {
-    if (!Array.isArray(list) || !list.length || typeof Checklist.addCustomStatus !== 'function') return;
-    const known = new Set((Checklist.personalCustomStatuses ? Checklist.personalCustomStatuses() : Checklist.customStatuses()).map(item => item.id));
-    for (const entry of list) {
-      if (!entry || !entry.id || known.has(entry.id)) continue;
-      try {
-        Checklist.addCustomStatus({
-          id: entry.id,
-          tr: entry.tr || entry.name || '',
-          en: entry.en || entry.tr || entry.name || '',
-          tone: entry.tone || 'blue',
-          resolved: Boolean(entry.resolved),
-        });
-        known.add(entry.id);
-      } catch (_) { /* kapasite veya geçersiz kayıt: mevcutlar korunur */ }
-    }
-  }
-
   let migrateRuleStores = false;
   function loadPrefs() {
     let parsed = null;
@@ -200,62 +166,22 @@
       {
         state.perspective = 'buyer';
         if (raw.settings && raw.settings.targetType === 'inStore') state.settings.targetType = 'inStore';
-        state.checklistSettings = Checklist.normalizeSettings(raw.checklistSettings);
-        state.hidden = raw.hidden && typeof raw.hidden === 'object' ? raw.hidden : {};
+        state.hidden = raw.hidden && typeof raw.hidden === 'object' && !Array.isArray(raw.hidden) ? { ...raw.hidden } : {};
+        // Kaldırılan kontrol listesi kartının katlama durumu bir sonraki kayıtta düşer.
+        delete state.hidden.checklist;
         const stored = loadRuleStores(raw);
         state.deletedRuleIds = stored.deletedRuleIds;
-        state.sharedChecklistAdopted = stored.sharedChecklistAdopted;
         if (stored.priorityCatalog && OD && typeof OD.normalizePriorityCatalog === 'function') {
           state.personalPriorityCatalog = OD.normalizePriorityCatalog(stored.priorityCatalog, state.managed.priorityCatalog);
         }
-        if (stored.customStatuses) hydrateSharedCustomStatuses(stored.customStatuses);
         applyRuleLayers(stored.rules);
         raw.rules = stored.rules;
         if (stored.needsMigration) migrateRuleStores = true;
-
-        const savedRuleIds = new Set((Array.isArray(raw.rules) ? raw.rules : [])
-          .map(rule => String(rule && rule.id || '')).filter(Boolean));
-        for (const id of (Rules.DEFAULT_CHECKLIST_RULE_IDS || [])) {
-          if (savedRuleIds.has(id) || state.deletedRuleIds.includes(id)) continue;
-          const rule = state.rules.find(item => item.id === id && item.kind === 'checklist');
-          const config = state.checklistSettings.items && state.checklistSettings.items[id];
-          if (!rule || !config) continue;
-          rule.enabled = config.enabled !== false;
-          const limit = Number(config.maxDaysToLoad);
-          const grace = Number(state.checklistSettings.overdueGraceDays);
-          if (Number.isFinite(limit)) {
-            const daysCondition = (rule.conditions || []).find(condition =>
-              condition.field === '@daysToLoad' && condition.operator === 'lte');
-            if (daysCondition) {
-              daysCondition.value = limit;
-              if (daysCondition.right) daysCondition.right.value = limit;
-            }
-            if (rule.mode === 'formula' && rule.formula) {
-              rule.formula = rule.formula.replace(/(\[@daysToLoad\]<=)-?\d+(?:\.\d+)?/, `$1${limit}`);
-            }
-          }
-          if (Number.isFinite(grace)) {
-            const overdueCondition = (rule.conditions || []).find(condition =>
-              condition.field === '@daysToLoad' && condition.operator === 'gte');
-            if (overdueCondition) {
-              overdueCondition.value = -grace;
-              if (overdueCondition.right) overdueCondition.right.value = -grace;
-            }
-            if (rule.mode === 'formula' && rule.formula) {
-              rule.formula = rule.formula.replace(/(\[@daysToLoad\]>=)-?\d+(?:\.\d+)?/, `$1${-grace}`);
-            }
-          }
-        }
         state.attentionColumns = normalizeAttentionColumns(raw.attentionColumns);
         state.attentionExclusions = normalizeAttentionExclusions(raw.attentionExclusions || raw.attentionExceptions);
         state.moduleLayout = normalizeModuleLayouts(raw.moduleLayout);
       }
-    } catch (_) { unreadablePreferenceStores.add(PREF_KEY); unreadablePreferenceStores.add(RULE_KEYS.priority); unreadablePreferenceStores.add(RULE_KEYS.checklist); }
-    try {
-      const raw = JSON.parse(store.get(ANSWER_KEY) || 'null');
-      if (raw && typeof raw === 'object' && !Array.isArray(raw)) state.answers = raw;
-      else if (raw != null) throw new Error('Invalid checklist answer store');
-    } catch (_) { state.answers = {}; state.answerStoreError = true; }
+    } catch (_) { unreadablePreferenceStores.add(PREF_KEY); unreadablePreferenceStores.add(RULE_KEYS.priority); }
   }
 
   function readRuleStore(kind) {
@@ -270,39 +196,17 @@
 
   function loadRuleStores(legacy) {
     const priority = readRuleStore('priority');
-    const checklist = readRuleStore('checklist');
     const legacyRules = legacy && Array.isArray(legacy.rules) ? legacy.rules : [];
     const legacyDeleted = legacy && Array.isArray(legacy.deletedRuleIds) ? legacy.deletedRuleIds : [];
-    const ofKind = (list, kind) => list.filter(rule => rule && (rule.kind === kind || (kind === 'priority' && !rule.kind)));
-    const withLegacy = (stored, kind) => {
-      const legacyOfKind = ofKind(legacyRules, kind);
-      if (!stored) return legacyOfKind;
-      const ids = new Set(stored.rules.map(rule => rule && rule.id));
-      return [...stored.rules, ...legacyOfKind.filter(rule => !ids.has(rule.id))];
-    };
-    const rawChecklistRules = withLegacy(checklist, 'checklist');
-    const checklistStoreVersion = checklist ? Math.max(1, Number(checklist.version) || 1) : 0;
-    const legacyHasCustomChecklist = !checklist && rawChecklistRules.some(rule => rule && rule.builtIn !== true);
-    const checklistScopeMigration = Boolean(
-      (checklist && checklistStoreVersion < CHECKLIST_RULE_STORE_VERSION) || legacyHasCustomChecklist
-    );
-    const checklistRules = rawChecklistRules.map(rule => {
-      if (!checklistScopeMigration || !rule || rule.builtIn === true || rule.approvalScope === 'option') return rule;
-      return { ...rule, approvalScope: 'option' };
-    });
-    const rules = [...withLegacy(priority, 'priority'), ...checklistRules];
-    const deleted = [
-      ...(priority ? priority.deletedRuleIds || [] : []),
-      ...(checklist ? checklist.deletedRuleIds || [] : []),
-      ...(legacyDeleted || []),
-    ];
+    const legacyPriority = legacyRules.filter(rule => rule && (rule.kind === 'priority' || !rule.kind));
+    const ids = new Set(priority ? priority.rules.map(rule => rule && rule.id) : []);
+    const rules = priority ? [...priority.rules, ...legacyPriority.filter(rule => !ids.has(rule.id))] : legacyPriority;
+    const deleted = [...(priority ? priority.deletedRuleIds || [] : []), ...legacyDeleted];
     return {
       rules,
       deletedRuleIds: [...new Set(deleted.map(String).filter(Boolean))],
-      sharedChecklistAdopted: Boolean(checklist && checklist.sharedChecklistAdopted),
       priorityCatalog: priority && Array.isArray(priority.priorityCatalog) ? priority.priorityCatalog : null,
-      customStatuses: checklist && Array.isArray(checklist.customStatuses) ? checklist.customStatuses : null,
-      needsMigration: legacyRules.length > 0 || legacyDeleted.length > 0 || checklistScopeMigration,
+      needsMigration: legacyRules.length > 0 || legacyDeleted.length > 0,
     };
   }
 
@@ -319,44 +223,30 @@
         try { window.fillPrioritySelect('cpFPriority'); } catch (_) { /* filtre hazır değilse ilk çizimde dolar */ }
       }
     }
-    if (typeof Checklist !== 'undefined' && Checklist && typeof Checklist.setManagedStatuses === 'function') {
-      Checklist.setManagedStatuses((state.managed && state.managed.checklistStatuses) || []);
-    }
     const managedIds = new Set([...state.managed.rules.map(rule => rule.id), ...state.managed.deletedRuleIds]);
     state.shadowedPersonal = (Array.isArray(personalRules) ? personalRules : [])
       .filter(rule => rule && rule.managed !== true && managedIds.has(rule.id));
-    state.rules = Rules.effectiveRules(personalRules, state.deletedRuleIds, state.managed);
+    // Yalnız öncelik kuralları desteklenir; başka türde kalmış kayıt değerlendirilmez.
+    state.rules = Rules.effectiveRules(personalRules, state.deletedRuleIds, state.managed)
+      .filter(rule => rule && rule.kind === 'priority');
   }
   const isModerator = () => Boolean(window.BLIsModerator && window.BLIsModerator());
-  function ruleStorePayload(kind) {
-    const defaults = new Set(Rules.DEFAULT_RULES.filter(rule => rule.kind === kind).map(rule => rule.id));
-    const extra = kind === 'priority'
-      ? (Array.isArray(state.personalPriorityCatalog) ? { priorityCatalog: state.personalPriorityCatalog } : {})
-      : {
-        sharedChecklistAdopted: state.sharedChecklistAdopted === true,
-        ...(typeof Checklist !== 'undefined' && Checklist && typeof Checklist.personalCustomStatuses === 'function'
-          ? { customStatuses: Checklist.personalCustomStatuses() } : {}),
-      };
+  function ruleStorePayload() {
+    const defaults = new Set(Rules.DEFAULT_RULES.filter(rule => rule.kind === 'priority').map(rule => rule.id));
     return {
-      version: kind === 'checklist' ? CHECKLIST_RULE_STORE_VERSION : 2,
-      rules: personalRuleList().filter(rule => rule.kind === kind),
+      version: 2,
+      rules: personalRuleList().filter(rule => rule.kind === 'priority'),
       deletedRuleIds: state.deletedRuleIds.filter(id => defaults.has(id)),
-      ...extra,
+      ...(Array.isArray(state.personalPriorityCatalog) ? { priorityCatalog: state.personalPriorityCatalog } : {}),
     };
   }
   function saveRules() {
-    store.set(RULE_KEYS.priority, JSON.stringify(ruleStorePayload('priority')));
-    store.set(RULE_KEYS.checklist, JSON.stringify(ruleStorePayload('checklist')));
+    store.set(RULE_KEYS.priority, JSON.stringify(ruleStorePayload()));
   }
 
   let decisionContextRevision = 0;
-  // Cevap dışındaki karar girdileri (kurallar, ayarlar, katalog…) için revizyon:
-  // kişisel katman deltası yalnız bu revizyon sabitken kullanılır.
-  let nonAnswerContextRevision = 0;
-  let answerNotifyBatchDepth = 0, answerNotifyPending = false;
   function notifyDecisionContextChanged(reason) {
     decisionContextRevision += 1;
-    if (reason !== 'checklist-answer') nonAnswerContextRevision += 1;
     try {
       window.dispatchEvent(new CustomEvent('bl:cp-decision-context-changed', {
         detail: { reason: reason || 'preferences', revision: decisionContextRevision },
@@ -369,182 +259,21 @@
       saveRules();
       store.set(PREF_KEY, JSON.stringify({
         perspective: state.perspective, settings: state.settings,
-        checklistSettings: state.checklistSettings, hidden: state.hidden,
+        hidden: state.hidden,
         attentionColumns: state.attentionColumns, attentionExclusions: state.attentionExclusions,
         moduleLayout: state.moduleLayout,
       }));
       notifyDecisionContextChanged('preferences');
     } catch (error) {
-      if (typeof showToast === 'function') showToast(L('Checklist ayarları kaydedilemedi: ', 'Checklist settings could not be saved: ') + error.message);
+      if (typeof showToast === 'function') showToast(L('Ayarlar kaydedilemedi: ', 'Settings could not be saved: ') + error.message);
       throw error;
     }
   }
-  function saveAnswers(options) {
-    let saved = true;
-    try {
-      if (state.answerStoreError && options && options.recovered === true) {
-        const storage = window.BLStorage;
-        const native = storage && storage.native || localStorage;
-        const recoveryKey = storage && storage.actualKey ? storage.actualKey('lcw.cp.checklist.recovery.v1') : 'lcw.cp.checklist.recovery.v1';
-        native.setItem(recoveryKey, store.get(ANSWER_KEY) || '');
-        state.answerStoreError = false;
-      }
-      if (state.answerStoreError) throw new Error(L('Önceki checklist kaydı okunamıyor; üzerine yazılmadı.', 'The previous checklist record cannot be read; it was not overwritten.'));
-      store.set(ANSWER_KEY, JSON.stringify(state.answers));
-    }
-    catch (error) {
-      saved = false;
-      if (typeof window.showToast === 'function') window.showToast(L('Checklist yerel kaydı başarısız; sunucu kaydı bekleniyor: ', 'Checklist local save failed; waiting for server save: ') + error.message);
-    }
-    if (!options || options.silent !== true) {
-      if (answerNotifyBatchDepth) answerNotifyPending = true;
-      else notifyDecisionContextChanged('checklist-answer');
-    }
-    return saved;
-  }
-  /* Toplu checklist güncellemesi: her cevap yerel depoya yine hemen yazılır ve
-     dönüş değeri korunur; yalnız karar bağlamı bildirimi sonda BİR KEZ yayılır.
-     Bildirim başına bütün CP kararları ve kontrol listesi sütunları yeniden
-     hesaplanıyordu (25 bin satırda cevap başına ~7,6 sn). Hata ortada kesse de
-     o ana kadar uygulanan cevaplar için bildirim yayılır. */
-  function batchChecklistAnswers(fn) {
-    answerNotifyBatchDepth += 1;
-    try { return fn(); }
-    finally {
-      answerNotifyBatchDepth -= 1;
-      if (!answerNotifyBatchDepth && answerNotifyPending) {
-        answerNotifyPending = false;
-        notifyDecisionContextChanged('checklist-answer');
-      }
-    }
-  }
-
-  function setChecklistAnswer(analysis, itemId, status, meta) {
-    if (!analysis || !analysis.orderKey || !itemId) return false;
-    const Components = Checklist.Components;
-    const scoped = Components.parseItem(itemId);
-    const rule = state.rules.find(item => item && item.kind === 'checklist' && item.id === (scoped ? scoped.baseId : itemId));
-    const parts = Checklist.componentsFor(analysis, { answers: state.answers, item: rule });
-    if (scoped && !parts.some(part => part.id === scoped.partId)) return false;
-    if (!scoped && itemId !== Components.CONFIG_ITEM && (parts.length || (Components.tracksParts(analysis, state.answers, rule) && Components.isSet(analysis.sourceRow || analysis, 'cp')))) return false;
-    const key = Checklist.answerKey(analysis.orderKey, itemId);
-    const next = Checklist.normalizeStatus(status) || 'open';
-    const reusable = Boolean(rule && rule.approvalScope === 'option' && typeof Checklist.optionAnswerKey === 'function');
-    const optionKey = reusable ? Checklist.optionAnswerKey(analysis, itemId) : '';
-    const by = (window.BL_USER_CONTEXT || {}).id || '';
-    const previous = state.answers[key] || (optionKey ? state.answers[optionKey] : null) || {};
-    const preserved = {};
-    ['note', 'reportNumber', 'actualDate', 'attachments', 'componentCount', 'elements'].forEach(field => {
-      if (Object.prototype.hasOwnProperty.call(previous, field)) preserved[field] = previous[field];
-    });
-    if (!(meta && Object.prototype.hasOwnProperty.call(meta, 'elements')) && Array.isArray(preserved.elements) && preserved.elements.length
-      && Checklist.Components.elementsState(preserved.elements, Checklist.isResolved) !== next) {
-      preserved.elements = preserved.elements.map(item => ({ ...item, state: next }));
-    }
-    const answerMeta = { ...preserved, ...(meta || {}), by };
-    const remoteAt = window.BLChecklistSupplierSync && typeof window.BLChecklistSupplierSync.latestAnswerAt === 'function'
-      ? Math.max(window.BLChecklistSupplierSync.latestAnswerAt(key), optionKey ? window.BLChecklistSupplierSync.latestAnswerAt(optionKey) : 0) : 0;
-    const lastAt = Math.max(Date.parse(previous.at || '') || 0, state.lastAnswerAt || 0, remoteAt);
-    answerMeta.at = new Date(Math.max(Date.now(), lastAt + 1)).toISOString();
-    state.lastAnswerAt = Date.parse(answerMeta.at);
-
-    if (next === 'open') {
-      state.answers[key] = Checklist.makeAnswer('open', analysis, answerMeta);
-      if (optionKey && state.answers[optionKey]) {
-        state.answers[optionKey] = Checklist.makeAnswer('open', analysis, { ...state.answers[optionKey], at: answerMeta.at, by, loadDate: null });
-      }
-    } else if (optionKey) {
-      // Model/renk kapsamı: seçilen durum aynı opsiyonun tüm PO'larına uygulanır.
-      state.answers[key] = Checklist.makeAnswer(next, analysis, answerMeta);
-      state.answers[optionKey] = Checklist.makeAnswer(next, analysis, { ...answerMeta, loadDate: null });
-    } else {
-      state.answers[key] = Checklist.makeAnswer(next, analysis, answerMeta);
-    }
-    if (scoped && !state.answers[Components.configKey(analysis)]) {
-      state.answers[Components.configKey(analysis)] = Checklist.makeAnswer('open', analysis, { componentCount: parts.length, at: answerMeta.at, by });
-    }
-    if (scoped && optionKey && state.answers[optionKey]) {
-      const rosterKey = Checklist.optionAnswerKey(analysis, Components.CONFIG_ITEM);
-      const count = Math.max(parts.length, state.answers[rosterKey]?.componentCount || 0);
-      if (count !== state.answers[rosterKey]?.componentCount) {
-        state.answers[rosterKey] = Checklist.makeAnswer('open', analysis, { componentCount: count, at: answerMeta.at, by, loadDate: null });
-      }
-    }
-    return saveAnswers();
-  }
-  function setChecklistComponents(analysis, count) {
-    const Components = Checklist.Components, n = Components.validCount(count);
-    if (!analysis || !analysis.orderKey || !n) return false;
-    const previous = state.answers[Components.configKey(analysis)];
-    if (n !== 1 && previous && previous.componentCount > n) return false;
-    return setChecklistAnswer(analysis, Components.CONFIG_ITEM, 'open', { componentCount: n });
-  }
-
-  function validateHologramOrders(rows) {
-    if (state.answerStoreError) throw new Error(L('Checklist kaydı okunamıyor.', 'Checklist record cannot be read.'));
-    const decision = computeDecisionsForRows(rows);
-    if (rows.some(row => !String(window.BLCanonicalFields.value(row, 'cp', 'orderCode') || '').trim() || !decision.byRow.get(row)?.orderKey)) throw new Error(L('Sipariş kimliği çözülemedi.', 'Order identity could not be resolved.'));
-    const token = value => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
-    const item = state.rules.find(rule => rule.kind === 'checklist' && [rule.id, rule.name, rule.nameEn, rule.tr, rule.en].some(value => ['hologramcheck', 'hologramkontrol', 'hologramkontrolu'].includes(token(value))));
-    if (rows.some(row => { const analysis = decision.byRow.get(row); return Checklist.Components.tracksParts(analysis, state.answers, item) && Checklist.Components.isSet(analysis.sourceRow || analysis, 'cp') && !Checklist.componentsFor(analysis, { answers: state.answers }).length; })) throw new Error(L('Önce CP hücresinden set parçalarını tanımlayın.', 'Define the set parts from the CP cell first.'));
-    return decision;
-  }
-  function markHologramOrdered(rows) {
-    const decision = validateHologramOrders(rows), token = value => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
-    let item = state.rules.find(rule => rule.kind === 'checklist' && [rule.id, rule.name, rule.nameEn, rule.tr, rule.en].some(value => ['hologramcheck', 'hologramkontrol', 'hologramkontrolu'].includes(token(value))));
-    if (!item) item = createChecklistItem({ tr: 'Hologram Check', en: 'Hologram Check' });
-    batchChecklistAnswers(() => {
-      for (const row of rows) {
-        const analysis = decision.byRow.get(row), parts = Checklist.componentsFor(analysis, { answers: state.answers, item });
-        const targets = parts.length ? parts.map(part => Checklist.Components.itemId(item.id, part.id)) : [item.id];
-        for (const target of targets) if (!setChecklistAnswer(analysis, target, 'custom:ordered')) throw new Error(L('Checklist kaydedilemedi.', 'Checklist could not be saved.'));
-      }
-    });
-    if (state.answerStoreError) throw new Error(L('Checklist kaydı okunamıyor.', 'Checklist record cannot be read.'));
-    return item.id;
-  }
-
-  function createChecklistItem(spec) {
-    const tr = String(spec && spec.tr || '').replace(/\s+/g, ' ').trim().slice(0, 160);
-    const en = String(spec && spec.en || '').replace(/\s+/g, ' ').trim().slice(0, 160) || tr;
-    if (!tr) return null;
-    const question = { tr: ' tamamlandı mı?', en: ' complete?' };
-    const rule = Rules.normalizeRule({
-      kind: 'checklist', name: tr, nameEn: en, tr, en,
-      questionTr: tr + question.tr, questionEn: 'Is ' + en + question.en,
-      conditions: [{ field: '@daysToLoad', operator: 'lte', value: 365 }],
-      expressionVersion: Rules.EXPRESSION_VERSION, approvalScope: 'order',
-      evidenceFields: { reportNumber: true, actualDate: false, attachments: true },
-    });
-    const previousRules = state.rules;
-    state.rules = [...state.rules, rule];
-    try { savePrefs(); }
-    catch (error) { state.rules = previousRules; throw error; }
-    recompute();
-    return rule;
-  }
-
-  function adoptSharedChecklistDefinitions(definitions) {
-    if (state.sharedChecklistAdopted) return false;
-    const known = new Set(state.rules.map(rule => rule.id));
-    const deleted = new Set(state.deletedRuleIds);
-    const incoming = (Array.isArray(definitions) ? definitions : [])
-      .map(item => Rules.normalizeRule(item, 'checklist'))
-      .filter(rule => rule && !rule.builtIn && !known.has(rule.id) && !deleted.has(rule.id));
-    const previousRules = state.rules;
-    state.rules = [...state.rules, ...incoming];
-    state.sharedChecklistAdopted = true;
-    try { savePrefs(); }
-    catch (error) { state.rules = previousRules; state.sharedChecklistAdopted = false; throw error; }
-    if (lastRows) { state.rowsSignature = ''; onOverviewRendered(lastRows, { dataRevision: window.BL_CP_DECISION_DATA_REVISION?.() || 0, filterRevision: 'adopted-checklist' }); }
-    return incoming.length > 0;
-  }
-
-  /* Moderatör yayını: kurallar + öncelik etiketleri + özel checklist durumları. */
+  /* Moderatör yayını: kurallar + öncelik etiketleri. */
   let managedRulesRedraw = null;
   function applyManagedRules(payload) {
     const next = Rules.normalizeManagedRules(payload);
-    const signature = value => JSON.stringify([value.rules, value.deletedRuleIds, value.priorityCatalog || [], value.checklistStatuses || []]);
+    const signature = value => JSON.stringify([value.rules, value.deletedRuleIds, value.priorityCatalog || []]);
     const changed = signature(next) !== signature(state.managed);
     const personal = personalRuleList();
     state.managed = next;
@@ -566,7 +295,6 @@
     if (!channel) throw new Error(L('Moderatör kural kanalı yüklenemedi.', 'The Moderator rule channel could not be loaded.'));
     const mergedPayload = {
       priorityCatalog: state.managed && Array.isArray(state.managed.priorityCatalog) ? state.managed.priorityCatalog : [],
-      checklistStatuses: state.managed && Array.isArray(state.managed.checklistStatuses) ? state.managed.checklistStatuses : [],
       ...(next || {}),
     };
     const clean = Rules.normalizeManagedRules(mergedPayload);
@@ -627,29 +355,14 @@
     return saveManagedRules({ rules: state.managed.rules, deletedRuleIds: state.managed.deletedRuleIds, priorityCatalog },
       L('Öncelik etiketi yayından kaldırıldı.', 'Priority tag unpublished.'));
   }
-  function publishChecklistStatusToAll(statusId) {
-    const entry = Checklist.customStatuses().find(item => item.id === statusId);
-    if (!entry) return Promise.resolve(null);
-    const checklistStatuses = (state.managed.checklistStatuses || []).filter(item => item.id !== statusId)
-      .concat([{ id: entry.id, name: entry.tr || entry.name, tr: entry.tr || entry.name, en: entry.en || entry.tr || entry.name, tone: entry.tone || 'blue', resolved: Boolean(entry.resolved), managed: true }]);
-    return saveManagedRules({ rules: state.managed.rules, deletedRuleIds: state.managed.deletedRuleIds, checklistStatuses },
-      L('Checklist durumu tüm kullanıcılara yayımlandı.', 'Checklist status published to all users.'));
-  }
-  function unpublishChecklistStatus(statusId) {
-    const checklistStatuses = (state.managed.checklistStatuses || []).filter(item => item.id !== statusId);
-    return saveManagedRules({ rules: state.managed.rules, deletedRuleIds: state.managed.deletedRuleIds, checklistStatuses },
-      L('Checklist durumu yayından kaldırıldı.', 'Checklist status unpublished.'));
-  }
-
   /* ------------------------------------------------------------- yerleşim */
   const CARD_ORDER = {
-    buyer: ['priorities', 'checklist'],
-    merchandiser: ['checklist', 'priorities'],
-    manager: ['priorities', 'dimensions', 'checklist'],
+    buyer: ['priorities'],
+    merchandiser: ['priorities'],
+    manager: ['priorities', 'dimensions'],
   };
   const MODULE_META = Object.freeze({
     priorities: { label: () => L('Öncelikler', 'Priorities') },
-    checklist: { label: () => L('Kontrol Listesi', 'Checklist') },
     dimensions: { label: () => L('Kırılımlar', 'Breakdowns') },
   });
 
@@ -690,49 +403,21 @@
   function attentionHost() { return document.getElementById('cpAssistantAttention'); }
   function coverageHost() { return document.getElementById('cpAssistantCoverage'); }
 
-  function openQueueCount() {
-    if (!state.checklistSettings.enabled || !state.checklist) return 0;
-    return state.checklist.items.reduce((sum, item) => sum + Math.max(0, Number(item.rows) || 0), 0);
-  }
-
-  function toolbarHtml() {
-    const queueTotal = openQueueCount();
-    return `<div class="cpaBar">
-      <div class="cpaTitle"><b>${esc(L('Kontrol Listesi ve Kurallar', 'Checklist & Rules'))}</b>
-        <small>${esc(L('Açık kontrolleri yönet, öncelik etiketleri ve kuralları düzenle.', 'Manage open checks, priority tags and rules.'))}</small></div>
-      <div class="cpaBarActions">
-        <div class="cpaSeg" role="group" aria-label="${esc(L('Hedef tarih', 'Target date'))}">
-          <button type="button" data-cpa-target="retail" class="${state.settings.targetType !== 'inStore' ? 'is-on' : ''}">${esc(L('Retail Depo', 'Retail'))}</button>
-          <button type="button" data-cpa-target="inStore" class="${state.settings.targetType === 'inStore' ? 'is-on' : ''}">${esc(L('In Store', 'In Store'))}</button>
-        </div>
-        <button type="button" class="cpaBtn primary" data-cpa-queue>${esc(L('İş Listesi', 'Work Queue'))}${queueTotal ? `<span class="cpaBtnBadge">${int(queueTotal)}</span>` : ''}</button>
-        <button type="button" class="cpaBtn" data-cpa-rules>${esc(L('Kurallar & Etiketler', 'Rules & Tags'))}</button>
-        <button type="button" class="cpaBtn" data-cpa-settings>${esc(L('Kontrol Soruları', 'Checklist Questions'))}</button>
-      </div>
-    </div>`;
-  }
-
   /* GENEL BAKIŞ ÖZETİ (#1074). Genel Bakış'ta gösterilen kısım tek bir düz
      nesnedir. Eski yolda istemci kendi kararlarından kurar; okuma modeli anahtarı
      açıkken AYNI fonksiyon yerel arka ucun işçisinde çalışır ve özet Genel Bakış
      modeliyle gelir. Ekran yalnız bu nesneden çizilir (aşağıdaki *Html). */
-  function overviewSummaryOf(model, checklist) {
+  function overviewSummaryOf(model) {
     if (!model) return null;
     const catalog = state.priorityCatalog || defaultCatalog();
     const catalogIds = catalog.map(entry => entry.id);
     const byKey = new Map((model.priorities || []).map(item => [item.name, item]));
-    const enabled = Boolean(state.checklistSettings.enabled);
-    const items = (checklist && checklist.items) || [];
     const orders = model.orders || [];
     const premium = window.BLOverviewPremium;
     const quality = model.dataQuality || { missing: {}, unavailableDimensions: [] };
-    const plm = sampleRequests();
     return {
       version: 1,
       lang: lang(),
-      checklistEnabled: enabled,
-      openQueue: enabled && checklist ? items.reduce((sum, item) => sum + Math.max(0, Number(item.rows) || 0), 0) : 0,
-      rejected: items.reduce((total, item) => total + (item.rejected || 0), 0),
       attention: Engine.needsAttention(model, { limit: 1, priorityCatalog: state.priorityCatalog }).total,
       catalogIds,
       priorities: [...catalogIds, 'UNKNOWN'].map(key => {
@@ -741,14 +426,6 @@
       }),
       customTagCount: (state.priorityCatalog || []).filter(item => !item.builtIn).length,
       reasons: ruleReasonCounts(model).slice(0, 5).map(item => ({ name: item.name, label: item.label, count: item.count })),
-      checklist: enabled && checklist ? {
-        items: items.map(item => ({ id: item.id, label: itemLabel(item), question: questionOf(item), rows: item.rows || 0, rejected: item.rejected || 0,
-          reopened: item.reopened || 0, plmOpen: item.plmOpen || 0, plmRejected: item.plmRejected || 0 })),
-        answeredTotal: checklist.answeredTotal || 0,
-        plmAnsweredTotal: checklist.plmAnsweredTotal || 0,
-        disabled: (checklist.disabled || []).map(item => itemLabel(item)),
-      } : null,
-      plm: plm ? { available: true, updatedAt: plm.updatedAt || null } : { available: false, updatedAt: null },
       coverage: {
         deliveryEngineMissing: Boolean(quality.deliveryEngineMissing),
         missing: { ...(quality.missing || {}) },
@@ -800,43 +477,11 @@
   function overviewWidgetHtml(summary) {
     return `<div class="cpaOverviewCompact">
       <div class="cpaOverviewMetrics" role="group" aria-label="${esc(L('Takip özeti', 'Follow-up summary'))}">
-        <button type="button" class="cpaOverviewMetric" data-cpa-queue-scope="openRejected"><b>${int(summary.openQueue)}</b><span>${esc(L('Açık kontrol', 'Open checks'))}</span></button>
-        <button type="button" class="cpaOverviewMetric" data-cpa-queue-scope="rejected"><b>${int(summary.rejected)}</b><span>${esc(L('Reddedilen', 'Rejected'))}</span></button>
         <button type="button" class="cpaOverviewMetric" data-cpa-summary-attention><b>${int(summary.attention)}</b><span>${esc(L('Aksiyon gereken sipariş', 'Orders needing action'))}</span></button>
       </div>
-      <div class="cpaOverviewActions"><button type="button" class="cpaBtn primary" data-cpa-queue>${esc(L('İş Listesini Aç', 'Open Work Queue'))}</button><button type="button" class="cpaBtn" data-cpa-rules>${esc(L('Kurallar ve Etiketler', 'Rules and Tags'))}</button></div>
-      <details class="cpaOverviewDetails"><summary>${esc(L('Dağılım ve kontrol ayrıntıları', 'Distribution and check details'))}</summary>${prioritiesOverviewBlock(summary)}<div class="cpaChecklistOverview">${checklistCard(summary)}</div></details>
+      <div class="cpaOverviewActions"><button type="button" class="cpaBtn primary" data-cpa-rules>${esc(L('Kurallar ve Etiketler', 'Rules and Tags'))}</button></div>
+      <details class="cpaOverviewDetails"><summary>${esc(L('Dağılım ayrıntıları', 'Distribution details'))}</summary>${prioritiesOverviewBlock(summary)}</details>
     </div>`;
-  }
-
-  function checklistCard(overview) {
-    const summary = overview.checklist;
-    if (!overview.checklistEnabled || !summary) {
-      return card('checklist', L('Kontrol Listesi', 'Checklist'),
-        `<p class="cpaNote">${esc(L('Kontrol listesi kapalı. Kontrol Soruları sekmesinden açabilirsiniz.', 'The checklist is off. You can turn it on from Checklist Questions.'))}</p>`);
-    }
-    const pending = summary.items.reduce((sum, item) => sum + Math.max(0, item.rows - (item.rejected || 0)), 0);
-    const rejected = summary.items.reduce((sum, item) => sum + (item.rejected || 0), 0);
-    const approved = summary.answeredTotal || 0, total = pending + rejected + approved;
-    const progress = total ? Math.round(100 * approved / total) : 100;
-    const overviewHtml = `<div class="cpaCheckSummary"><div class="cpaCheckRing" style="--check-progress:${progress}%" role="img" aria-label="${esc(L('Tamamlanan kontrol', 'Completed checks'))}: ${progress}%"><b>${progress}%</b></div><div><b>${esc(L('Kontrol durumun', 'Your check status'))}</b><span>${int(approved)} ${esc(L('tamamlandı', 'completed'))} · ${int(pending)} ${esc(L('bekliyor', 'pending'))} · ${int(rejected)} ${esc(L('reddedildi', 'rejected'))}</span><small>${esc(L('Toplu yanıt, not ve ekler için bir kontrol seçin ya da İş Listesi’ni açın.', 'Pick a check or open Work Queue for bulk status, notes and attachments.'))}</small></div></div>`;
-    const items = summary.items.map((item, index) => {
-      const waiting = Math.max(0, item.rows - (item.rejected || 0));
-      return `<button type="button" class="cpaCheckTile${item.rejected ? ' hasRejected' : ''}" data-cpa-open-checklist="${esc(item.id)}" style="--check-delay:${index * 30}ms">
-        <span class="cpaCheckTileHead"><svg class="ic" aria-hidden="true"><use href="#i-checklist"/></svg><b>${esc(item.label)}</b><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-        <small>${esc(item.question)}</small><span class="cpaCheckTileCounts"><span><b>${int(waiting)}</b> ${esc(L('Bekliyor', 'Pending'))}</span>${item.rejected ? `<span class="cpaCheckRejected"><b>${int(item.rejected)}</b> ${esc(L('Reddedildi', 'Rejected'))}</span>` : ''}${item.reopened ? `<span><b>${int(item.reopened)}</b> ${esc(L('Yeniden', 'Re-asked'))}</span>` : ''}</span>
-        ${item.plmOpen || item.plmRejected ? `<span class="cpaNote">PLM · ${int(item.plmOpen || 0)} ${esc(L('açık', 'open'))} · ${int(item.plmRejected || 0)} ${esc(L('reddedildi', 'rejected'))}</span>` : ''}
-      </button>`;
-    }).join('');
-    const disabled = summary.disabled.length
-      ? `<p class="cpaNote">${esc(L('Takip edilmeyen kontroller', 'Not tracked'))}: ${summary.disabled.map(label => esc(label)).join(', ')}</p>` : '';
-    return card('checklist', L('Kontrol Listesi', 'Checklist'), `
-      ${overviewHtml}
-      ${items ? `<div class="cpaCheckTiles">${items}</div>` : `<p class="cpaEmpty">${esc(L('Şu an açık kontrol yok.', 'No open checks right now.'))}</p>`}
-      ${summary.answeredTotal ? `<p class="cpaNote">${esc(L('Onaylanan / gerekmeyen kontrol', 'Approved / not required checks'))}: <b>${int(summary.answeredTotal)}</b>${summary.plmAnsweredTotal ? ` · ${esc(L('PLM onayı / üretim sonrası ile', 'via PLM approval / post-production'))}: <b>${int(summary.plmAnsweredTotal)}</b>` : ''}</p>` : ''}
-      ${overview.plm.available ? `<div class="cpaRowBetween"><span class="cpaNote">${esc(L('PLM numune senkronu', 'PLM sample sync'))}: ${esc(overview.plm.updatedAt ? new Date(overview.plm.updatedAt).toLocaleString(locale()) : L('henüz yapılmadı', 'not run yet'))}</span>
-        <button type="button" class="cpaBtn sm" data-cpa-plm-requests-sync>${esc(L('PLM numune durumunu güncelle', 'Update PLM sample status'))}</button></div>` : ''}
-      ${disabled}`);
   }
 
   function attentionCandidateRows() {
@@ -1096,12 +741,12 @@
       <details class="cpaCoverageDetails"><summary>${esc(L('Eksik alanlar ve kapsam', 'Missing fields and coverage'))}</summary>
       ${missing ? `<b class="cpaSub">${esc(L('Eksik veri', 'Missing data'))}</b><ul class="cpaMiniList">${missing}</ul>` : ''}
       <b class="cpaSub">${esc(L('Buyer Log\'da bu veri tutulmuyor', 'Not stored in Buyer Log'))}</b>
-      <p class="cpaNote">${esc(L('Aşağıdakiler sütun olarak yok; kontrol listesi soruları ve takip e-postaları üzerinden yürütülüyor. Bunlar için otomatik uyarı üretilmez.', 'The items below are not columns; they are handled through checklist questions and follow-up emails. No automatic warning is produced for them.'))}</p>
+      <p class="cpaNote">${esc(L('Aşağıdakiler sütun olarak yok; takip e-postaları üzerinden yürütülüyor. Bunlar için otomatik uyarı üretilmez.', 'The items below are not columns; they are handled through follow-up emails. No automatic warning is produced for them.'))}</p>
       <ul class="cpaMiniList is-plain">${unavailable}</ul></details>`);
   }
 
   function card(key, title, body) {
-    const collapsed = key !== 'checklist' && state.hidden[key] === true;
+    const collapsed = state.hidden[key] === true;
     return `<section class="cpaCard" data-cpa-card="${key}">
       <header><b>${esc(title)}</b><button type="button" class="cpaToggle" data-cpa-collapse="${key}" aria-expanded="${collapsed ? 'false' : 'true'}">${collapsed ? '+' : '−'}</button></header>
       <div class="cpaCardBody" ${collapsed ? 'hidden' : ''}>${body}</div>
@@ -1109,11 +754,11 @@
   }
 
   /* Okuma modeli özeti (#1074): anahtar açıkken Genel Bakış bu özetten çizilir;
-     tam CP satırı ve karar modeli yoktur. İş Listesi / drill gibi tam satır
-     isteyen tıklamalar önce materialize() ile eski yolu (CP + kararlar) hazırlar. */
+     tam CP satırı ve karar modeli yoktur. Drill gibi tam satır isteyen
+     tıklamalar önce materialize() ile eski yolu (CP + kararlar) hazırlar. */
   let modelSummary = null;
   let summaryMaterialize = null;
-  // Özet gösterilirken CP sayfasından açılan İş Listesi veya supplier-sync'in
+  // Özet gösterilirken CP sayfasından açılan Kurallar Merkezi veya başka bir
   // onOverviewRendered(tüm CP satırları) çağrısı state.model'i doldurabilir; Genel
   // Bakış kartı yine Genel Bakış özetini gösterir. Eski yola dönüş yalnız
   // showOverviewSummary(null) ile (materializeOverview) olur.
@@ -1124,7 +769,7 @@
     const coverage = coverageHost();
     if (!container) return;
     const fromModel = modelSummary && modelSummary.lang === lang() && (preferSummary || !state.model) ? modelSummary : null;
-    const summary = fromModel || (state.model ? overviewSummaryOf(state.model, state.checklist) : null);
+    const summary = fromModel || (state.model ? overviewSummaryOf(state.model) : null);
     if (!summary) {
       container.innerHTML = '';
       if (attention) attention.innerHTML = '';
@@ -1137,7 +782,6 @@
     if (coverage) coverage.innerHTML = coverageCard(summary);
     window.BLOverviewPremium?.update?.(!fromModel ? {
       model: state.model,
-      checklist: state.checklist,
       priorityRules: summary.priorityRules,
       priorityCatalog: state.priorityCatalog,
     } : {
@@ -1156,12 +800,11 @@
      pencereleri) yerinde çalışır; satır isteyenler eski yolu hazırlayıp aynı
      düğmeye yeniden tıklar. */
   function bindSummary(container) {
-    container.querySelectorAll('[data-cpa-settings]').forEach(el => el.onclick = openSettings);
     container.querySelectorAll('[data-cpa-rules]').forEach(el => el.onclick = openRules);
     container.querySelectorAll('[data-cpa-collapse]').forEach(el => el.onclick = () => {
       const key = el.dataset.cpaCollapse; state.hidden[key] = !state.hidden[key]; savePrefs(); render();
     });
-    const selector = '[data-cpa-queue],[data-cpa-queue-scope],[data-cpa-summary-attention],[data-cpa-priority],[data-cpa-reason],[data-cpa-open-checklist],[data-cpa-automate-reason],[data-cpa-automate-priority],[data-cpa-plm-requests-sync]';
+    const selector = '[data-cpa-summary-attention],[data-cpa-priority],[data-cpa-reason],[data-cpa-automate-reason],[data-cpa-automate-priority]';
     container.querySelectorAll(selector).forEach(el => el.onclick = event => {
       event.preventDefault();
       if (typeof summaryMaterialize !== 'function') return;
@@ -1220,13 +863,7 @@
       if (event.target.closest('button,input,select,textarea,a')) return;
       openAttentionDetail(el.dataset.cpaOrderKey);
     });
-    container.querySelectorAll('[data-cpa-open-checklist]').forEach(el => el.onclick = () => openChecklist(el.dataset.cpaOpenChecklist));
-    const plmSyncBtn = container.querySelector('[data-cpa-plm-requests-sync]');
-    if (plmSyncBtn) plmSyncBtn.onclick = () => syncPlmSampleRequests(plmSyncBtn);
-    container.querySelectorAll('[data-cpa-queue]').forEach(el => el.onclick = () => openStudio('queue'));
-    container.querySelectorAll('[data-cpa-queue-scope]').forEach(el => el.onclick = () => openStudio('queue', { scope: el.dataset.cpaQueueScope, itemId: 'ALL', supplier: 'ALL', search: '' }));
     container.querySelectorAll('[data-cpa-summary-attention]').forEach(el => el.onclick = () => openOverviewRows(Engine.needsAttention(state.model, { limit: 5000, priorityCatalog: state.priorityCatalog }).map(item => item.sourceRow).filter(Boolean), L('Aksiyon gereken siparişler', 'Orders needing action')));
-    container.querySelectorAll('[data-cpa-settings]').forEach(el => el.onclick = openSettings);
     container.querySelectorAll('[data-cpa-rules]').forEach(el => el.onclick = openRules);
     const attentionColumnsBtn = container.querySelector('[data-cpa-attention-columns]');
     if (attentionColumnsBtn) attentionColumnsBtn.onclick = openAttentionColumns;
@@ -1584,45 +1221,7 @@
     setTimeout(() => search.focus(), 0);
   }
 
-  /* --------------------------------------------------- PLM numune + otomasyon */
-  function plmCell(analysis, itemId) {
-    const api = sampleRequests();
-    if (!api) return '';
-    const plmId = api.plmIdOfRow(analysis.sourceRow, 'cp');
-    if (!plmId) return '';
-    const badge = api.evidenceBadge(api.evidenceForAnalysis(analysis, itemId));
-    return `<button type="button" class="cpaBtn sm ghost" data-cpa-plm-open="${esc(plmId)}" data-cpa-plm-title="${esc(analysis.modelName)}" title="${esc(L('PLM numune taleplerini göster', 'Show PLM sample requests'))}">${badge || esc(L('Talep yok', 'No request'))}</button>`;
-  }
-
-  const PLM_SAMPLE_ITEMS = ['pps', 'soff', 'criticalSample', 'artwork'];
-  async function syncPlmSampleRequests(button) {
-    const api = sampleRequests();
-    if (!api || !state.checklist) return;
-    const ids = new Set();
-    for (const bucket of state.checklist.items) {
-      if (!PLM_SAMPLE_ITEMS.includes(bucket.id)) continue;
-      for (const analysis of (bucket.allOrders || bucket.orders)) {
-        const plmId = api.plmIdOfRow(analysis.sourceRow, 'cp');
-        if (plmId) ids.add(plmId);
-      }
-    }
-    if (!ids.size) {
-      if (typeof showToast === 'function') showToast(L('PLM numune sorusu açık, PLM ID\'si olan sipariş yok.', 'No orders with a PLM ID have open sample questions.'), { icon: false });
-      return;
-    }
-    const old = button.textContent;
-    button.disabled = true;
-    button.textContent = L(`${ids.size} model PLM'den alınıyor…`, `Fetching ${ids.size} styles from PLM…`);
-    try {
-      const result = await api.sync([...ids], { scope: 'cp' });
-      if (result.ok && typeof showToast === 'function') showToast(api.summaryText(result), { icon: false, duration: 9000 });
-    } catch (err) {
-      if (typeof showToast === 'function') showToast(L('PLM numune talepleri alınamadı: ', 'PLM sample requests could not be retrieved: ') + (typeof plmSyncErrorMessage === 'function' ? plmSyncErrorMessage(err) : String(err && err.message || err)), { icon: false, duration: 12000 });
-    } finally {
-      if (button.isConnected) { button.disabled = false; button.textContent = old; }
-    }
-  }
-
+  /* -------------------------------------------------------------- otomasyon */
   const AUTOMATION_FIELDS = Object.freeze({
     priority: 'Aksiyon Önceliği Kodu',
     calculationStatus: 'Hesaplama Durumu Kodu',
@@ -1694,17 +1293,11 @@
     return String(item.id || '').replace(/^__f_/, '').replace(/[_-]+/g, ' ').trim() || L('Adsız alan', 'Unnamed field');
   }
 
-  function checklistRuleItems() {
-    return state.rules.filter(rule => rule.kind === 'checklist').map(rule => ({
-      id: rule.id, name: rule.name, tr: rule.tr || rule.name, en: rule.en || rule.name, enabled: rule.enabled,
-    }));
-  }
   function priorityRuleItems() { return state.rules.filter(rule => rule.kind === 'priority'); }
 
   function refreshFieldCatalog() {
     state.fieldCatalog = Rules.fieldCatalog(Array.isArray(lastRows) ? lastRows : [], {
       formulaColumns: (window.BLFormulaColumns && window.BLFormulaColumns.definitions) ? window.BLFormulaColumns.definitions('cp') : [],
-      checklistItems: checklistRuleItems(),
       priorityRules: priorityRuleItems(),
       columnCatalog: liveRuleColumnCatalog(),
     });
@@ -1716,7 +1309,6 @@
     const self = rule ? Rules.referenceFieldOf(rule) : '';
     return {
       derived: catalog.derived || [],
-      checklist: (catalog.checklist || []).filter(item => item.id !== self),
       rules: (catalog.rules || []).filter(item => item.id !== self),
       columns: catalog.columns || [],
     };
@@ -1724,7 +1316,7 @@
 
   function ruleFieldItems(rule) {
     const catalog = catalogFor(rule);
-    return [...catalog.derived, ...catalog.checklist, ...catalog.rules, ...catalog.columns];
+    return [...catalog.derived, ...catalog.rules, ...catalog.columns];
   }
 
   function fieldMeta(fieldId, rule) {
@@ -1735,7 +1327,7 @@
     const item = fieldMeta(fieldId, rule);
     if (item) return fieldDisplayLabel(item);
     if (!fieldId) return L('Alan seçin', 'Select a field');
-    if (String(fieldId).indexOf(Rules.CHECKLIST_PREFIX) === 0 || String(fieldId).indexOf(Rules.RULE_PREFIX) === 0) {
+    if (String(fieldId).indexOf(Rules.RULE_PREFIX) === 0) {
       return L('⚠ Silinmiş başlık', '⚠ Deleted item');
     }
     return fieldId;
@@ -1762,7 +1354,6 @@
   function fieldKind(fieldId, rule) {
     const meta = fieldMeta(fieldId, rule) || {};
     const id = String(fieldId || '');
-    if (id.indexOf(Rules.CHECKLIST_PREFIX) === 0) return 'checklist';
     if (id.indexOf(Rules.RULE_PREFIX) === 0) return 'rule';
     if (Array.isArray(meta.values) && meta.values.length) return 'enum';
     if (meta.numeric) return 'number';
@@ -1772,7 +1363,6 @@
   }
 
   const OPERATORS_BY_KIND = Object.freeze({
-    checklist: ['in', 'notIn', 'eq', 'ne'],
     rule: ['eq', 'ne'],
     enum: ['in', 'notIn', 'eq', 'ne'],
     number: ['lte', 'gte', 'lt', 'gt', 'eq', 'ne', 'empty', 'notEmpty'],
@@ -1783,12 +1373,6 @@
 
   function enumValuesFor(fieldId, rule) {
     const kind = fieldKind(fieldId, rule);
-    if (kind === 'checklist') {
-      const labels = Rules.CHECKLIST_STATE_LABELS[lang()];
-      return [...Checklist.statusIds(), 'notApplicable'].map(value => ({
-        value, label: labels[value] || Checklist.statusLabel(value, lang()) || value,
-      }));
-    }
     if (kind === 'rule') {
       const labels = Rules.RULE_STATE_LABELS[lang()];
       return Rules.RULE_STATES.map(value => ({ value, label: labels[value] || value }));
@@ -1881,7 +1465,6 @@
       }).join('')}`;
     };
     const html = group(L('Hesaplanan', 'Calculated'), catalog.derived)
-      + group(L('Checklist soruları', 'Checklist questions'), catalog.checklist)
       + group(L('Öncelik kuralları', 'Priority rules'), catalog.rules)
       + group(L('CP sütunları', 'CP columns'), catalog.columns);
     return html || `<p class="cpaValueEmpty">${esc(L('Eşleşen alan yok.', 'No matching field.'))}</p>`;
@@ -1919,7 +1502,7 @@
     if (!operator.value) return '<span class="cpaCondValueSpacer"></span>';
     if (right.type === 'today') return `<span class="cpaCondToday">TODAY()</span>`;
     if (right.type === 'field') return fieldPicker(rule, right.field, 'right', 'data-cpa-cond-right-field');
-    if (['checklist', 'rule', 'enum'].includes(kind)) return enumChoiceControl(condition, rule);
+    if (['rule', 'enum'].includes(kind)) return enumChoiceControl(condition, rule);
     const multi = ['in', 'notIn'].includes(condition.operator);
     if (operator.numeric || (kind === 'number' && !multi && condition.operator !== 'contains')) {
       return `<input type="number" step="any" data-cpa-cond-value value="${esc(value)}" placeholder="${esc(L('sayı', 'number'))}" aria-label="${esc(L('Koşul değeri', 'Condition value'))}">`;
@@ -1970,7 +1553,7 @@
       else if (operand.type === 'today') label = L('bugün', 'today');
       else {
         const list = Array.isArray(operand.value) ? operand.value : [operand.value];
-        label = ['checklist', 'rule', 'enum'].includes(kind) ? list.map(enumLabel).join(', ') : list.join(', ');
+        label = ['rule', 'enum'].includes(kind) ? list.map(enumLabel).join(', ') : list.join(', ');
       }
       const offset = Number(operand.offset?.value) || 0;
       if (offset) label += ` ${offset > 0 ? '+' : '−'} ${Math.abs(offset)} ${operand.offset.unit === 'weeks' ? L('hafta', 'weeks') : L('gün', 'days')}`;
@@ -1983,14 +1566,6 @@
   }
 
   function ruleSummary(rule) {
-    if (rule.kind === 'checklist' && typeof Rules.checklistScopePreset === 'function') {
-      const preset = Rules.checklistScopePreset(rule);
-      if (preset.preset === 'all') return L('Tüm aktif siparişlere sorulur', 'Asked for all active orders');
-      if (preset.preset === 'window') {
-        const ageText = preset.minOrderAgeDays != null ? ` · ${L(`sipariş yaşı ≥ ${preset.minOrderAgeDays}g`, `order age ≥ ${preset.minOrderAgeDays}d`)}` : '';
-        return L(`Yüklemeye ≤ ${preset.maxDaysToLoad} gün kala`, `≤ ${preset.maxDaysToLoad} days before loading`) + ageText;
-      }
-    }
     if (rule.mode === 'formula') {
       const display = Rules.formulaToDisplay(rule.formula || '', catalogFor(rule), lang());
       return display ? display.replace(/^=/, '') : L('Formül kuralı', 'Formula rule');
@@ -2002,17 +1577,16 @@
   }
 
   function ruleTone(rule) {
-    if (rule.kind !== 'priority') return 'blue';
     return priorityToneOf(rule.target);
   }
 
   function ruleBadge(rule) {
-    return rule.kind === 'priority' ? (OD?.priorityMeta?.(rule.target, state.priorityCatalog)?.usage === 'tracking' ? L('Takip: ', 'Tracking: ') : '') + priorityLabel(rule.target) : L('Checklist', 'Checklist');
+    return (OD?.priorityMeta?.(rule.target, state.priorityCatalog)?.usage === 'tracking' ? L('Takip: ', 'Tracking: ') : '') + priorityLabel(rule.target);
   }
 
   function ruleName(rule) {
     if (!rule) return '';
-    const value = isEn() ? (rule.nameEn || (rule.kind === 'checklist' ? rule.en : '') || rule.name) : rule.name;
+    const value = isEn() ? (rule.nameEn || rule.name) : rule.name;
     return String(value || '').trim() || L('Adsız kural', 'Unnamed rule');
   }
   function ruleNames(list) {
@@ -2022,8 +1596,7 @@
   function rulePreview(rule) {
     const orders = state.model && Array.isArray(state.model.orders) ? state.model.orders : null;
     if (!orders) return null;
-    return Rules.previewRuleImpact(orders, rule, { rules: state.rules, answers: state.answers,
-      plmEvidence, checklistEnabled: state.checklistSettings.enabled, priorityCatalog: state.priorityCatalog });
+    return Rules.previewRuleImpact(orders, rule, { rules: state.rules, priorityCatalog: state.priorityCatalog });
   }
 
   function previewHtml(rule) {
@@ -2031,12 +1604,11 @@
     if (!preview) return `<span class="cpaNote">${esc(L('Önizleme CP verisi yüklendiğinde görünür.', 'Preview appears when CP data is loaded.'))}</span>`;
     return `<b>${esc(L(`${int(preview.count)} sipariş eşleşiyor · ${int(preview.changed)} siparişin sonucu değişecek`, `${int(preview.count)} orders match · ${int(preview.changed)} order results will change`))}</b>
       <span>${esc(L(`${int(preview.total)} sipariş içinde · ${int(preview.qty)} adet`, `out of ${int(preview.total)} orders · ${int(preview.qty)} units`))}</span>
-      ${preview.automaticAnswers ? `<small>${esc(L(`${int(preview.automaticAnswers)} otomatik checklist yanıtı yazılacak. Geri alma yalnız kural tanımını geri getirir.`, `${int(preview.automaticAnswers)} automatic checklist answers will be written. Undo restores the rule definition only.`))}</small>` : ''}
       ${preview.sample.length ? `<small>${esc(L('Örnek', 'Example'))}: ${esc(preview.sample.join(' · '))}</small>` : ''}`;
   }
 
-  function conditionRow(rule, condition, index, advanced, attrPrefix) {
-    const prefix = attrPrefix || 'cond';
+  function conditionRow(rule, condition, index, advanced) {
+    const prefix = 'cond';
     const kind = fieldKind(condition.field, rule);
     const allowed = OPERATORS_BY_KIND[kind] || OPERATORS_BY_KIND.text;
     const operatorIds = allowed.includes(condition.operator) ? allowed : [condition.operator, ...allowed];
@@ -2044,14 +1616,14 @@
       `<option value="${item.id}"${item.id === condition.operator ? ' selected' : ''}>${esc(isEn() ? item.en : item.tr)}</option>`).join('');
     const left = condition.left || { type: 'field', field: condition.field };
     const right = condition.right || { type: 'value', value: condition.value };
-    const canCompare = prefix === 'cond' && !['checklist', 'rule', 'enum'].includes(kind);
+    const canCompare = prefix === 'cond' && !['rule', 'enum'].includes(kind);
     const rightTypeSelect = advanced && canCompare
       ? `<select class="cpaCondRightType" data-cpa-cond-right-type aria-label="${esc(L('Neyle karşılaştırılsın', 'Compare with'))}">${operandTypeOptions(right.type || 'value')}</select>`
       : '';
     const leftOffset = advanced && canCompare ? offsetControl(left, 'left', rule) : '';
     const rightOffset = advanced && canCompare && right.type !== 'value' ? offsetControl(right, 'right', rule) : '';
     return `<div class="cpaCondRow${advanced ? ' is-advanced' : ''}" data-cpa-${prefix}="${esc(rule.id)}:${index}">
-      <div class="cpaCondOperand" data-cpa-cond-left>${fieldPicker(rule, condition.field, prefix === 'auto-cond' ? 'auto-left' : 'left', 'data-cpa-cond-left-field')}${leftOffset}</div>
+      <div class="cpaCondOperand" data-cpa-cond-left>${fieldPicker(rule, condition.field, 'left', 'data-cpa-cond-left-field')}${leftOffset}</div>
       <select data-cpa-${prefix}-op aria-label="${esc(L('Koşul işlemi', 'Condition operator'))}">${operators}</select>
       <div class="cpaCondOperand">${rightTypeSelect}${valueControl(condition, rule)}${rightOffset}</div>
       ${canCompare ? `<button type="button" class="cpaIconBtn cpaCondAdvanced${advanced ? ' is-on' : ''}" data-cpa-cond-advanced aria-pressed="${advanced ? 'true' : 'false'}" title="${esc(L('Başka alanla veya bugünle karşılaştır, gün ekle', 'Compare with another field or today, add days'))}" aria-label="${esc(L('Gelişmiş karşılaştırma', 'Advanced comparison'))}">⇄</button>` : '<span></span>'}
@@ -2064,42 +1636,8 @@
     ['ISBLANK()', 'ISBLANK('], ['BETWEEN()', 'BETWEEN('], ['TODAY()', 'TODAY()'], ['IF()', 'IF('],
   ]);
 
-  function ruleTemplates(kind) {
-    const firstChecklistRule = state.rules.find(rule => rule.kind === 'checklist');
-    const firstPriorityRule = state.rules.find(rule => rule.kind === 'priority');
-    const firstChecklist = firstChecklistRule && { ...firstChecklistRule, name: ruleName(firstChecklistRule) };
-    const firstPriority = firstPriorityRule && { ...firstPriorityRule, name: ruleName(firstPriorityRule) };
-    if (kind === 'checklist') {
-      return [
-        { id: 'beforeLoad', title: L('Yüklemeden önce sor', 'Ask before loading'), hint: L('Üretimdeki siparişe, yüklemeye 28 gün kala sorulur.', 'Asked for orders in production, 28 days before loading.'),
-          rule: { name: L('Yeni kontrol', 'New check'), conditions: [
-            { field: '@stage', operator: 'in', value: ['PRODUCTION', 'LOADING', 'SHORTAGE'] },
-            { field: '@daysToLoad', operator: 'gte', value: -30 },
-            { field: '@daysToLoad', operator: 'lte', value: 28 }] } },
-        { id: 'allActive', title: L('Tüm aktif siparişler', 'All active orders'), hint: L('Üretimdeki ve hazırlıktaki her siparişe sorulur.', 'Asked for every order in preparation or production.'),
-          rule: { name: L('Genel kontrol', 'General check'), conditions: [
-            { field: '@stage', operator: 'in', value: ['PRE_PRODUCTION', 'PRODUCTION', 'SHORTAGE', 'LOADING'] }] } },
-        { id: 'license', title: L('Yalnız belirli lisanslar', 'Only certain licenses'), hint: L('Seçtiğiniz lisansların siparişlerine sorulur.', 'Asked only for orders of the licenses you pick.'),
-          rule: { name: L('Lisans kontrolü', 'License check'), conditions: [
-            { field: 'License', operator: 'in', value: [] },
-            { field: '@daysToLoad', operator: 'lte', value: 60 }] } },
-        ...(firstPriority ? [{ id: 'whenRule', title: L('Bir kural eşleşince sor', 'Ask when a rule matches'), hint: L(`"${firstPriority.name}" kuralına takılan siparişlere sorulur.`, `Asked for orders matched by "${firstPriority.name}".`),
-          rule: { name: L('Kural takibi', 'Rule follow-up'), conditions: [{ field: `${Rules.RULE_PREFIX}${firstPriority.id}`, operator: 'eq', value: 'matched' }] } }] : []),
-        { id: 'blank', title: L('Boş soru', 'Blank question'), hint: L('Koşulları kendiniz seçin.', 'Choose the conditions yourself.'),
-          rule: { name: L('Yeni kontrol', 'New check'), conditions: [{ field: '@daysToLoad', operator: 'lte', value: 60 }] } },
-      ];
-    }
+  function ruleTemplates() {
     return [
-      ...(firstChecklist ? [{ id: 'checkOpen', title: L('Yükleme yakın, kontrol onaysız', 'Loading soon, check not approved'), hint: L(`14 gün içinde yüklenecek ve "${firstChecklist.name}" onaylanmamış.`, `Loads within 14 days and "${firstChecklist.name}" is not approved.`),
-        rule: { name: L(`${firstChecklist.name} onaysız`, `${firstChecklist.name} not approved`), target: 'ACTION_THIS_WEEK',
-          reasonTr: `Yükleme yakın, ${firstChecklist.tr || firstChecklist.name} onaylanmadı`, reasonEn: `Loading soon, ${firstChecklist.en || firstChecklist.name} not approved`, conditions: [
-            { field: '@daysToLoad', operator: 'gte', value: 0 },
-            { field: '@daysToLoad', operator: 'lte', value: 14 },
-            { field: `${Rules.CHECKLIST_PREFIX}${firstChecklist.id}`, operator: 'in', value: ['open', 'rejected'] }] } }] : []),
-      ...(firstChecklist ? [{ id: 'checkRejected', title: L('Kontrol reddedildi', 'Check rejected'), hint: L(`"${firstChecklist.name}" reddedilen siparişi Bugün Aksiyon'a taşır.`, `Moves orders with a rejected "${firstChecklist.name}" to Action Today.`),
-        rule: { name: L(`${firstChecklist.name} reddedildi`, `${firstChecklist.name} rejected`), target: 'ACTION_TODAY',
-          reasonTr: `${firstChecklist.tr || firstChecklist.name} reddedildi`, reasonEn: `${firstChecklist.en || firstChecklist.name} rejected`, conditions: [
-            { field: `${Rules.CHECKLIST_PREFIX}${firstChecklist.id}`, operator: 'eq', value: 'rejected' }] } }] : []),
       { id: 'loadPassed', title: L('Yükleme tarihi geçti', 'Load date passed'), hint: L('Yükleme tarihi geçmiş ve hâlâ üretimdeki siparişler.', 'Load date has passed and the order is still in production.'),
         rule: { name: L('Yükleme tarihi geçti', 'Load date passed'), target: 'CRITICAL',
           reasonTr: 'Yükleme tarihi geçti, sipariş hâlâ üretimde', reasonEn: 'Load date passed, the order is still in production', conditions: [
@@ -2110,9 +1648,8 @@
     ];
   }
 
-  function aiGuideFor(kind, rule, request, autoStatus) {
-    return Rules.buildAiGuide({ lang: lang(), kind, fields: catalogFor(rule),
-      request: request || '', autoStatus: autoStatus || '' });
+  function aiGuideFor(rule, request) {
+    return Rules.buildAiGuide({ lang: lang(), kind: 'priority', fields: catalogFor(rule), request: request || '' });
   }
 
   function selectablePriorityTargets() {
@@ -2129,14 +1666,13 @@
       ? (conditions.length ? `<ul>${conditions.map(condition => `<li>${esc(conditionSummary(condition, rule).replace(/ · /g, ' '))}</li>`).join('')}</ul>`
         : `<p>${esc(L('Koşul yok; hiçbir siparişe uygulanmaz.', 'No conditions; no orders will match.'))}</p>`)
       : `<p>${esc(L('Özel bir formül kullanılıyor. Ayrıntıları elle düzenleme bölümünde inceleyebilirsiniz.', 'A custom formula is in use. Review it in the manual editing section.'))}</p>`;
-    const outcome = rule.kind === 'priority' ? ruleBadge(rule) : questionOf(rule) || ruleName(rule);
+    const outcome = ruleBadge(rule);
     return `<div class="cpaPlainSummary" data-cpa-plain-summary>
       <h3>${esc(L('Kuralın sade özeti', 'Your rule in plain language'))}</h3>
       <div class="cpaPlainColumns"><section><h4>${esc(L('01 / Ne zaman?', '01 / When?'))}</h4>${when}
         ${conditions?.length ? `<small>${esc(match === 'any' ? L('Koşullardan biri yeterli.', 'Any one condition is enough.') : L('Koşulların tümü sağlandığında çalışır.', 'Runs when all conditions match.'))}</small>` : ''}</section>
       <section><h4>${esc(L('02 / Ne olsun?', '02 / Then?'))}</h4><span class="cpaPill tone-${esc(ruleTone(rule))}">${esc(outcome)}</span>
-        <p>${esc(rule.kind === 'priority' ? L('Siparişe bu etiket verilir.', 'The order receives this tag.') : L('CP tablosunda ve İş Listesi’nde bu kontrol açılır.', 'This check opens in CP and the Work Queue.'))}</p>
-        ${rule.kind === 'checklist' && rule.autoStatus ? `<p>${esc(L('Otomatik durum ataması açık:', 'Automatic status assignment enabled:'))} ${esc(Checklist.statusLabel(rule.autoStatus, lang()))}</p>` : ''}</section></div></div>`;
+        <p>${esc(L('Siparişe bu etiket verilir.', 'The order receives this tag.'))}</p></section></div></div>`;
   }
 
   function ruleBlock(rule, view) {
@@ -2151,102 +1687,23 @@
     const dependents = Rules.dependentsOf(rule, state.rules);
     const cycle = isOpen ? Rules.findCycle(rule, state.rules) : [];
     const uiMode = view.modeOf(rule);
-    const editorFields = rule.kind === 'priority'
-      ? `<label class="cpaRuleTarget cpaRuleNameField"><span>${esc(L('Kural adı', 'Rule name'))}</span>
-          <input class="cpaRuleName" data-cpa-rule-name value="${esc(ruleName(rule))}" placeholder="${esc(L('Örn. Kumaş testi onaysız', 'e.g. Fabric test not approved'))}"></label>
+    const editorFields = `<label class="cpaRuleTarget cpaRuleNameField"><span>${esc(L('Kural adı', 'Rule name'))}</span>
+          <input class="cpaRuleName" data-cpa-rule-name value="${esc(ruleName(rule))}" placeholder="${esc(L('Örn. Yükleme tarihi geçti', 'e.g. Load date passed'))}"></label>
         <label class="cpaRuleTarget"><span>${esc(L('Eşleşen siparişi şu öncelik etiketine taşı', 'Escalate matching orders to tag'))}</span>
           <select data-cpa-rule-target>${targets.map(entry =>
         `<option value="${esc(entry.id)}"${rule.target === entry.id ? ' selected' : ''}>${esc(priorityLabel(entry.id))}</option>`).join('')}
             <option value="__new__">+ ${esc(L('Yeni Öncelik Etiketi Ekle…', 'Add New Priority Tag…'))}</option>
-          </select></label>`
-      : `<label class="cpaRuleTarget cpaRuleNameField"><span>${esc(L('Başlık (CP sütunu)', 'Heading (CP column)'))}</span>
-          <input class="cpaRuleName" data-cpa-rule-name value="${esc(ruleName(rule))}" placeholder="${esc(L('Örn. Fabric Test', 'e.g. Fabric Test'))}"></label>
-        <label class="cpaRuleTarget cpaRuleQuestionField"><span>${esc(L('Açıklayıcı soru (opsiyonel)', 'Helper question (optional)'))}</span>
-          <input data-cpa-rule-question value="${esc(isEn() ? rule.questionEn : rule.questionTr)}" placeholder="${esc(L('Hologram siparişi verildi mi?', 'Has the hologram been ordered?'))}"></label>
-        <label class="cpaRuleTarget cpaRuleApprovalScopeField"><span>${esc(L('Onay geçerliliği', 'Approval scope'))}</span>
-          <select data-cpa-rule-approval-scope>
-            <option value="order"${rule.approvalScope !== 'option' ? ' selected' : ''}>${esc(L('Her PO’da tekrar kontrol et', 'Repeat for every PO'))}</option>
-            <option value="option"${rule.approvalScope === 'option' ? ' selected' : ''}>${esc(L('Aynı model/renkte diğer PO’lara taşı', 'Carry to other POs of the same model/colour'))}</option>
-          </select>
-          <small>${esc(L('Seçilen durum (Onaylandı, Reddedildi, Gerekmiyor…) aynı PLM + Model + Renkteki diğer PO’lara taşınır; PO’da ayrıca seçilen durum o PO için geçerli kalır.', 'The chosen status (Approved, Rejected, Not Required…) carries to other POs of the same PLM + Model + Colour; a status set separately on a PO stays in effect for that PO.'))}</small>
-        </label>
-        <label class="cpaRuleTarget"><span>${esc(L('Set modellerin her parçası için ayrı durum', 'Separate status for each set part'))}</span>
-          <select data-cpa-rule-set-parts>
-            <option value="yes"${rule.separateSetParts !== false ? ' selected' : ''}>${esc(L('Evet, A/B/C ayrı takip edilsin', 'Yes, track A/B/C separately'))}</option>
-            <option value="no"${rule.separateSetParts === false ? ' selected' : ''}>${esc(L('Hayır, model için tek durum', 'No, one status for the model'))}</option>
-          </select>
-          <small>${esc(L('Önceki parça kayıtları saklanır; tek durum ayrıca girilir.', 'Previous part records are kept; enter the single status separately.'))}</small>
-        </label>
-        <div class="cpaRuleTarget cpaRuleEvidenceFields"><span>${esc(L('Ek bilgi alanları', 'Evidence fields'))}</span>
-          <div class="cpaRuleEvidenceChecks">
-            <label class="cpaCheck"><input type="checkbox" data-cpa-rule-evidence="reportNumber"${rule.evidenceFields?.reportNumber ? ' checked' : ''}><span>${esc(L('Rapor numarası', 'Report number'))}</span></label>
-            <label class="cpaCheck"><input type="checkbox" data-cpa-rule-evidence="actualDate"${rule.evidenceFields?.actualDate ? ' checked' : ''}><span>${esc(L('Gerçekleşme tarihi', 'Actual date'))}</span></label>
-            <label class="cpaCheck"><input type="checkbox" data-cpa-rule-evidence="attachments"${rule.evidenceFields?.attachments ? ' checked' : ''}><span>${esc(L('Rapor / e-mail eki', 'Report / e-mail attachment'))}</span></label>
-          </div>
-          <small>${esc(L('Seçilen alanlar İş Listesi’nde ve CP Checklist Detayları penceresinde açılır.', 'Selected fields open in Work Queue and CP Checklist Details.'))}</small>
-        </div>`;
+          </select></label>`;
 
-    const autoMode = rule.autoMode === 'basic' ? 'basic' : 'formula';
-    const autoConditions = Array.isArray(rule.autoConditions) ? rule.autoConditions : [];
-    const automaticStatusFields = rule.kind === 'checklist' ? `<div class="cpaRuleTarget cpaRuleAutoStatus">
-      <div class="cpaRowBetween"><b>${esc(L('Koşula bağlı otomatik durum', 'Automatic status when a condition matches'))}</b>
-        ${rule.autoStatus ? `<div class="cpaAutoModeSwitch" role="group" aria-label="${esc(L('Otomatik durum koşul tipi', 'Auto-status condition mode'))}">
-          <button type="button" class="${autoMode === 'basic' ? 'is-on' : ''}" data-cpa-auto-mode="basic">${esc(L('Basit Koşul', 'Simple Condition'))}</button>
-          <button type="button" class="${autoMode === 'formula' ? 'is-on' : ''}" data-cpa-auto-mode="formula">${esc(L('Formül', 'Formula'))}</button>
-        </div>` : ''}
-      </div>
-      <small>${esc(L('Manuel kararlar her zaman önceliklidir; koşul sağlandığında yalnız açık kalan siparişlere seçtiğiniz durum yazılır.', 'Manual decisions always win; when matched, the chosen status is written only to unanswered orders.'))}</small>
-      <label><span>${esc(L('Otomatik yazılacak durum', 'Status to assign'))}</span>
-        <select data-cpa-auto-status><option value="">${esc(L('Kapalı (otomatik yazma)', 'Disabled (do not auto-assign)'))}</option>
-          ${Checklist.statusIds().map(id => `<option value="${esc(id)}"${rule.autoStatus === id ? ' selected' : ''}>${esc(Checklist.statusLabel(id, lang()))}</option>`).join('')}
-        </select></label>
-      ${rule.autoStatus ? (autoMode === 'basic'
-        ? `<div class="cpaConditions">
-            <div class="cpaMatchLine"><span>${esc(L('Durumu yaz, eğer', 'Set status if'))}</span>
-              <select data-cpa-auto-match aria-label="${esc(L('Otomatik durum eşleşmesi', 'Auto-status match'))}">
-                <option value="all"${rule.autoMatch !== 'any' ? ' selected' : ''}>${esc(L('koşulların hepsi', 'all conditions'))}</option>
-                <option value="any"${rule.autoMatch === 'any' ? ' selected' : ''}>${esc(L('koşullardan biri', 'any condition'))}</option>
-              </select><span>${esc(L('sağlanıyorsa:', 'match:'))}</span></div>
-            ${autoConditions.map((condition, index) => conditionRow(rule, condition, index, false, 'auto-cond')).join('')
-              || `<p class="cpaNote cpaRuleEmptyNote">${esc(L('Henüz otomatik durum koşulu eklenmedi.', 'No auto-status conditions added yet.'))}</p>`}
-            <div class="cpaRuleBodyActions"><button type="button" class="cpaBtn sm" data-cpa-auto-cond-add>+ ${esc(L('Otomatik koşul ekle', 'Add auto condition'))}</button></div>
-          </div>`
-        : `<label><span>${esc(L('Otomatik atama formülü (TRUE / FALSE)', 'Auto-assignment formula (TRUE / FALSE)'))}</span>
-            <textarea rows="2" data-cpa-auto-formula spellcheck="false" placeholder="${esc(L('=IN([Aşama],"LOADING","IN_WAREHOUSE")', '=IN([Stage],"LOADING","IN_WAREHOUSE")'))}">${esc(Rules.formulaToDisplay(rule.autoFormula || '', catalogFor(rule), lang()))}</textarea></label>
-          <small data-cpa-auto-feedback aria-live="polite">${esc(L('Örnek: Üretim bittiyse Onaylandı yaz.', 'Example: Set Approved when production is finished.'))}</small>`) : ''}
-    </div>` : '';
-
-    const reasonFields = rule.kind === 'priority'
-      ? `<div class="cpaRuleReasons">
+    const reasonFields = `<div class="cpaRuleReasons">
           <label class="cpaRuleTarget cpaRuleReasonField"><span>${esc(L('Siparişte görünecek açıklama — TR (opsiyonel)', 'Order reason text — TR (optional)'))}</span>
             <input data-cpa-rule-reason-tr value="${esc(rule.reasonTr || '')}" placeholder="${esc(L('Boş bırakılırsa kural adı kullanılır', 'Uses rule name if left blank'))}">
           </label>
           <label class="cpaRuleTarget cpaRuleReasonField"><span>${esc(L('Siparişte görünecek açıklama — EN (opsiyonel)', 'Order reason text — EN (optional)'))}</span>
             <input data-cpa-rule-reason-en value="${esc(rule.reasonEn || '')}" placeholder="${esc(L('Boş bırakılırsa Türkçe açıklama / kural adı kullanılır', 'Falls back to TR text / rule name if blank'))}">
           </label>
-        </div>`
-      : '';
+        </div>`;
 
-    const scopeInfo = rule.kind === 'checklist' && typeof Rules.checklistScopePreset === 'function'
-      ? Rules.checklistScopePreset(rule)
-      : { preset: 'custom', maxDaysToLoad: 28, minOrderAgeDays: null };
-    const scopePresetSelect = rule.kind === 'checklist' ? `<div class="cpaScopePresets">
-      <b>${esc(L('Bu kontrol hangi siparişlere sorulsun?', 'Which orders should be asked?'))}</b>
-      <div class="cpaScopePresetTabs" role="group" aria-label="${esc(L('Soru kapsamı', 'Question scope'))}">
-        <button type="button" class="cpaScopePresetBtn${scopeInfo.preset === 'all' && uiMode === 'basic' ? ' is-on' : ''}" data-cpa-scope-preset="all">${esc(L('Tüm aktif siparişlere sor', 'Ask all active orders'))}</button>
-        <button type="button" class="cpaScopePresetBtn${scopeInfo.preset === 'window' && uiMode === 'basic' ? ' is-on' : ''}" data-cpa-scope-preset="window">${esc(L('Yüklemeye X gün kala sor', 'Ask X days before loading'))}</button>
-        <button type="button" class="cpaScopePresetBtn${scopeInfo.preset === 'custom' || uiMode !== 'basic' ? ' is-on' : ''}" data-cpa-scope-preset="custom">${esc(L('Özel koşul / Formül / LCW AI', 'Custom conditions / Formula / LCW AI'))}</button>
-      </div>
-      ${scopeInfo.preset === 'window' && uiMode === 'basic' ? `<div class="cpaScopeInlineRow">
-        <span>${esc(L('Yüklemeye en fazla', 'At most'))}</span>
-        <input type="number" step="1" data-cpa-scope-days value="${esc(scopeInfo.maxDaysToLoad ?? 28)}" aria-label="${esc(L('Yüklemeye kalan gün sınırı', 'Days to load limit'))}">
-        <span>${esc(L('gün varken sor · Sipariş yaşı en az (opsiyonel):', 'days before load · Min order age (optional):'))}</span>
-        <input type="number" step="1" min="0" data-cpa-scope-age value="${esc(scopeInfo.minOrderAgeDays ?? '')}" placeholder="—" aria-label="${esc(L('Minimum sipariş yaşı (gün)', 'Minimum order age (days)'))}">
-        <span>${esc(L('gün', 'days'))}</span>
-      </div>` : ''}
-    </div>` : '';
-
-    const showConditionBuilder = rule.kind !== 'checklist' || scopeInfo.preset === 'custom' || uiMode !== 'basic';
     const modeTab = (mode, label) => `<button type="button" id="cpa-rule-mode-${mode}-${esc(rule.id)}" role="tab" data-cpa-rule-mode="${mode}" aria-controls="cpa-rule-mode-panel-${esc(rule.id)}" aria-selected="${uiMode === mode ? 'true' : 'false'}" tabindex="${uiMode === mode ? '0' : '-1'}" class="${uiMode === mode ? 'is-on' : ''}">${esc(label)}</button>`;
     const modeEditor = `<div class="cpaRuleModeTabs" data-bl-tabs="segment" role="tablist" aria-label="${esc(L('Koşul yazma biçimi', 'How to write the condition'))}">
           ${modeTab('basic', L('Basit', 'Simple'))}${modeTab('formula', L('Formül', 'Formula'))}
@@ -2254,29 +1711,18 @@
     const displayFormula = Rules.formulaToDisplay(rule.formula || '', catalogFor(rule), lang());
     const formulaEditor = `<div class="cpaFormulaEditor">
           <label class="cpaRuleTarget"><span>${esc(L('Formül — sonuç TRUE ise kural uygulanır', 'Formula — the rule applies when the result is TRUE'))}</span>
-            <textarea data-cpa-rule-formula rows="4" spellcheck="false" placeholder="${esc(L('=AND([Yüklemeye kalan gün]<=14,IN([Kontrol: PPS onayı],"open","rejected"))', '=AND([Days to load]<=14,IN([Check: PPS approval],"open","rejected"))'))}">${esc(displayFormula)}</textarea>
+            <textarea data-cpa-rule-formula rows="4" spellcheck="false" placeholder="${esc(L('=AND([Yüklemeye kalan gün]<=14,IN([Aşama],"PRODUCTION","SHORTAGE"))', '=AND([Days to load]<=14,IN([Stage],"PRODUCTION","SHORTAGE"))'))}">${esc(displayFormula)}</textarea>
           </label>
           <div class="cpaFormulaActions"><button type="button" class="cpaBtn sm" data-cpa-formula-test>${esc(L('Formülü test et', 'Test formula'))}</button><span data-cpa-formula-status class="cpaFormulaStatus"></span></div>
           <div data-cpa-formula-error class="cpaRuleFieldError" hidden></div>
           <div data-cpa-formula-diagnostics class="cpaFormulaDiagnostics" hidden></div>
           <div class="cpaFormulaFields"><span>${esc(L('Ekle', 'Insert'))}</span>${fieldPicker(rule, '', 'formula', 'data-cpa-formula-insert')}
             ${FORMULA_FUNCTIONS.map(([labelText, snippet]) => `<button type="button" class="cpaFormulaField" data-cpa-formula-fn="${esc(snippet)}">${esc(labelText)}</button>`).join('')}</div>
-          <p class="cpaNote">${esc(L('Alan adlarını köşeli parantezle yazın: [Yüklemeye kalan gün]. Checklist alanı "open", "approved", "rejected", "notRequired" ya da özel durum kimliğini alır.', 'Write field names in square brackets: [Days to load]. A checklist field takes "open", "approved", "rejected", "notRequired" or a custom status ID.'))}</p>
+          <p class="cpaNote">${esc(L('Alan adlarını köşeli parantezle yazın: [Yüklemeye kalan gün].', 'Write field names in square brackets: [Days to load].'))}</p>
         </div>`;
-    const aiDraft = view.aiDraftOf(rule);
-    const aiPurposeEditor = rule.kind === 'checklist' ? `<div class="cpaRuleTarget cpaRuleAutoStatus">
-        <b>${esc(L('LCW AI önerisinin hedefi', 'Target for LCW AI suggestion'))}</b>
-        <select data-cpa-ai-purpose aria-label="${esc(L('LCW AI koşul hedefi', 'LCW AI condition target'))}">
-          <option value="question"${aiDraft.purpose !== 'auto' ? ' selected' : ''}>${esc(L('Sorunun hangi siparişlere sorulacağı', 'Which orders are asked'))}</option>
-          <option value="auto"${aiDraft.purpose === 'auto' ? ' selected' : ''}>${esc(L('Koşul gerçekleşince durum yaz', 'Assign a status when the condition matches'))}</option>
-        </select>
-        ${aiDraft.purpose === 'auto' ? `<label><span>${esc(L('Yazılacak durum', 'Status to write'))}</span><select data-cpa-ai-auto-status>
-          ${Checklist.statusIds().map(id => `<option value="${esc(id)}"${(aiDraft.autoStatus || rule.autoStatus || 'approved') === id ? ' selected' : ''}>${esc(Checklist.statusLabel(id, lang()))}</option>`).join('')}
-        </select></label>` : ''}
-      </div>` : '';
-    const aiEditor = `${aiPurposeEditor}<div class="cpaLcwAi" data-cpa-lcwai-host></div><div class="cpaAiResult" data-cpa-ai-result aria-live="polite"></div>`;
+    const aiEditor = `<div class="cpaLcwAi" data-cpa-lcwai-host></div><div class="cpaAiResult" data-cpa-ai-result aria-live="polite"></div>`;
     const basicEditor = `<div class="cpaConditions">
-          <div class="cpaMatchLine"><span>${esc(rule.kind === 'checklist' ? L('Siparişe sor, eğer', 'Ask the order if') : L('Siparişi yükselt, eğer', 'Escalate the order if'))}</span>
+          <div class="cpaMatchLine"><span>${esc(L('Siparişi yükselt, eğer', 'Escalate the order if'))}</span>
             <select data-cpa-rule-match aria-label="${esc(L('Koşul birleşimi', 'Condition match'))}">
               <option value="all"${rule.match !== 'any' ? ' selected' : ''}>${esc(L('koşulların hepsi', 'all conditions'))}</option>
               <option value="any"${rule.match === 'any' ? ' selected' : ''}>${esc(L('koşullardan biri', 'any condition'))}</option>
@@ -2305,10 +1751,8 @@
         <div class="cpaManualFields">
         <div class="cpaRuleHead">${editorFields}</div>
         ${reasonFields}
-        ${scopePresetSelect}
-        <p class="cpaRuleSentence">${esc((rule.conditions || []).map(condition => conditionSummary(condition, rule)).join(rule.match === 'any' ? L(' veya ', ' or ') : L(' ve ', ' and ')))} → ${esc(rule.kind === 'priority' ? ruleBadge(rule) : ruleName(rule))}</p>
-        ${showConditionBuilder ? `${modeEditor}<div class="cpaRuleModePanel" id="cpa-rule-mode-panel-${esc(rule.id)}" role="tabpanel" aria-labelledby="cpa-rule-mode-${uiMode}-${esc(rule.id)}" tabindex="0">${panel}</div>` : ''}
-        ${automaticStatusFields}
+        <p class="cpaRuleSentence">${esc((rule.conditions || []).map(condition => conditionSummary(condition, rule)).join(rule.match === 'any' ? L(' veya ', ' or ') : L(' ve ', ' and ')))} → ${esc(ruleBadge(rule))}</p>
+        ${modeEditor}<div class="cpaRuleModePanel" id="cpa-rule-mode-panel-${esc(rule.id)}" role="tabpanel" aria-labelledby="cpa-rule-mode-${uiMode}-${esc(rule.id)}" tabindex="0">${panel}</div>
         </div></details>
         </fieldset>
         <div class="cpaRulePreview" data-cpa-rule-preview aria-live="polite">${previewHtml(rule)}</div>
@@ -2350,14 +1794,8 @@
     </div>`;
   }
 
-  /* ------------------------------------- 3 sekmeli Kontrol & Kurallar Merkezi */
-  function openRules() { openRuleManager('priority'); }
-  function openSettings() { openRuleManager('checklist'); }
-  function openChecklist(itemId) { openStudio('queue', { itemId: String(itemId || '') }); }
-  function openRuleManager(kind, options) {
-    const tab = kind === 'checklist' ? 'checklist' : kind === 'queue' ? 'queue' : 'priority';
-    openStudio(tab, options);
-  }
+  /* ------------------------------------------------------ Kurallar Merkezi */
+  function openRules() { openStudio('priority'); }
 
   /* ------------------------------------ Öncelik Etiket Kataloğu CRUD (Kişisel + Yayın) */
   function addPriorityTag(spec) {
@@ -2480,6 +1918,8 @@
   }
 
   let closeActiveStudio = null;
+  /* Kurallar Merkezi tek görünümlüdür (Öncelik Kuralları & Etiketler); ilk
+     parametre eski çağrı imzası için korunur ve her değerde bu görünüm açılır. */
   function openStudio(initialTab, studioOptions) {
     if (closeActiveStudio && closeActiveStudio() === false) return;
     const opts = studioOptions && typeof studioOptions === 'object' ? studioOptions : {};
@@ -2490,30 +1930,18 @@
       recompute();
     }
     refreshFieldCatalog();
-    document.querySelectorAll('.cpaRulesOverlay,.cpaStudioOverlay,.cpaChecklistModalOverlay').forEach(el => el.remove());
+    document.querySelectorAll('.cpaRulesOverlay,.cpaStudioOverlay').forEach(el => el.remove());
 
-    let remembered = {};
-    try { remembered = JSON.parse(store.get(QUEUE_VIEW_KEY) || '{}') || {}; } catch (_) {}
-    let activeTab = ['queue', 'priority', 'checklist'].includes(initialTab) ? initialTab : 'queue';
-    let qItemId = String(opts.itemId ?? remembered.itemId ?? 'ALL') || 'ALL';
-    let qScope = ['openRejected', 'overdue', 'rejected', 'all'].includes(opts.scope ?? remembered.scope) ? (opts.scope ?? remembered.scope) : 'openRejected';
-    let qSupplier = String(opts.supplier ?? remembered.supplier ?? 'ALL').slice(0, 160);
-    let qSearch = String(opts.search ?? remembered.search ?? '').slice(0, 200);
-    let qLimit = 120;
-    const selectedQueueKeys = new Set();
-    let bulkStatus = 'approved';
-    let bulkNote = '';
-
+    const activeTab = 'priority';
     let prioEditor = opts.openPriorityCreator
       ? { mode: 'create', id: '', tr: '', en: '', tone: 'copper', isRisk: true, pendingRuleId: '' }
       : null;
-    let statusEditor = null;
     let catalogOpen = false;
 
     let expandedRuleId = String(opts.ruleId || '');
-    const ruleSearch = { priority: '', checklist: '' };
-    const ruleFilter = { priority: 'all', checklist: 'all' };
-    const selectedRules = { priority: '', checklist: '' };
+    const ruleSearch = { priority: '' };
+    const ruleFilter = { priority: 'all' };
+    const selectedRules = { priority: '' };
     const manualEditors = new Set();
     let ruleAssistant = null;
     let statusTimer = 0;
@@ -2661,10 +2089,6 @@
     const dirtyRules = () => [...ruleDrafts.values()].filter(isDirtyRule);
     const allDraftRules = () => [...state.rules.map(rule => ruleDrafts.get(rule.id) || rule), ...[...ruleDrafts.values()].filter(rule => !state.rules.some(item => item.id === rule.id))];
     const rulesFor = kind => allDraftRules().filter(rule => rule.kind === kind);
-    function rememberQueueView() {
-      try { const value = JSON.stringify({ itemId: qItemId, scope: qScope, supplier: qSupplier, search: qSearch }); if (store.get(QUEUE_VIEW_KEY) !== value) store.set(QUEUE_VIEW_KEY, value); }
-      catch (error) { setStatus(error.message, 'warn'); }
-    }
     function stageRuleChange(rule) {
       const dirty = dirtyRules().length;
       setStatus(dirty ? L(`${dirty} kural taslağı · Kaydetmeyi bekliyor`, `${dirty} rule drafts · Awaiting save`) : '', '');
@@ -2698,7 +2122,7 @@
         const previous = state.rules;
         const byId = new Map(changes.map(rule => [rule.id, rule]));
         state.rules = [...previous.map(rule => byId.get(rule.id) || rule), ...changes.filter(rule => !previous.some(item => item.id === rule.id))].map(rule => Rules.normalizeRule(rule, { kind: rule.kind, priorityCatalog: state.priorityCatalog }));
-        try { commit({ refreshColumns: changes.some(rule => rule.kind === 'checklist'), message: L('Kural değişiklikleri uygulandı', 'Rule changes applied') }); }
+        try { commit({ message: L('Kural değişiklikleri uygulandı', 'Rule changes applied') }); }
         catch (error) { state.rules = previous; throw error; }
         lastRuleApply = { before, after: new Map(changes.map(rule => [rule.id, ruleSignature(state.rules.find(item => item.id === rule.id))])) };
         for (const submitted of changes) {
@@ -2726,7 +2150,7 @@
         const previous = state.rules;
         const ids = new Set(undo.before.map(item => item.id));
         state.rules = [...state.rules.filter(rule => !ids.has(rule.id)), ...undo.before.map(item => item.rule).filter(Boolean)];
-        try { commit({ refreshColumns: true, message: L('Son kural değişikliği geri alındı', 'Last rule change undone') }); }
+        try { commit({ message: L('Son kural değişikliği geri alındı', 'Last rule change undone') }); }
         catch (error) { state.rules = previous; throw error; }
         lastRuleApply = null; ruleDrafts.clear(); draftBases.clear(); invalidRuleDrafts.clear();
       } catch (error) { failure = error; }
@@ -2740,11 +2164,7 @@
     }
     function aiDraftOf(rule) {
       if (!aiDrafts.has(rule.id)) {
-        aiDrafts.set(rule.id, {
-          request: '', answer: '', error: '', applied: '',
-          purpose: rule.kind === 'checklist' && rule.autoStatus ? 'auto' : 'question',
-          autoStatus: rule.autoStatus || 'approved',
-        });
+        aiDrafts.set(rule.id, { request: '', answer: '', error: '', applied: '' });
       }
       return aiDrafts.get(rule.id);
     }
@@ -2780,173 +2200,7 @@
       refreshFieldCatalog();
       recompute();
       render();
-      if (o.refreshColumns) {
-        try { window.BLChecklistSupplierSync?.refreshColumns?.({ render: true }); } catch (_) {}
-      }
       setStatus(o.message || L('Kaydedildi', 'Saved'), o.tone || 'ok');
-    }
-
-    function queueBuckets() {
-      if (!state.checklistSettings.enabled || !state.checklist) return [];
-      return state.checklist.items || [];
-    }
-
-    function buildQueueEntries() {
-      const buckets = queueBuckets();
-      if (qItemId !== 'ALL' && !buckets.some(b => b.id === qItemId)) qItemId = 'ALL';
-      const activeBuckets = qItemId === 'ALL' ? buckets : buckets.filter(b => b.id === qItemId);
-      const suppliers = new Set();
-      const entries = [];
-      const needle = qSearch.trim().toLocaleLowerCase(locale());
-      const answerContext = { answers: state.answers, plmEvidence, itemDefinitions: Object.fromEntries(state.rules.map(rule => [rule.id, rule])), itemScopes: Object.fromEntries(state.rules.filter(rule => rule.kind === 'checklist').map(rule => [rule.id, rule.approvalScope])) };
-      for (const bucket of activeBuckets) {
-        const pool = bucket.allOrders || bucket.orders || [];
-        const bLabel = itemLabel(bucket);
-        for (const analysis of pool) {
-          if (!analysis || !analysis.orderKey) continue;
-          const supplier = String(analysis.dims && analysis.dims.manufacturer || '—');
-          suppliers.add(supplier);
-          const parts = Checklist.componentsFor(analysis, { answers: state.answers, item: state.rules.find(rule => rule.id === bucket.id) });
-          const stateCode = analysis.checklistState?.[bucket.id] || Checklist.statusOf(analysis, bucket.id, answerContext);
-          const resolved = Checklist.isResolved(stateCode);
-          const overdue = !resolved && analysis.daysToLoad != null && Number(analysis.daysToLoad) <= 7;
-          if (qScope === 'openRejected' && resolved) continue;
-          if (qScope === 'overdue' && !overdue) continue;
-          if (qScope === 'rejected' && stateCode !== 'rejected') continue;
-          if (qSupplier !== 'ALL' && supplier !== qSupplier) continue;
-          if (needle) {
-            const hay = `${analysis.orderCode || ''} ${analysis.modelName || ''} ${analysis.colourCode || ''} ${supplier} ${bLabel}`.toLocaleLowerCase(locale());
-            if (!hay.includes(needle)) continue;
-          }
-          const rowKey = `${analysis.orderKey}::${bucket.id}`;
-          entries.push({ rowKey, analysis, bucket, itemId: bucket.id, bucketLabel: bLabel, supplier, parts, stateCode, resolved, overdue });
-        }
-      }
-      if (qSupplier !== 'ALL' && !suppliers.has(qSupplier)) { qSupplier = 'ALL'; return buildQueueEntries(); }
-      entries.sort((a, b) => {
-        if (a.stateCode === 'rejected' && b.stateCode !== 'rejected') return -1;
-        if (b.stateCode === 'rejected' && a.stateCode !== 'rejected') return 1;
-        const da = a.analysis.daysToLoad == null ? 9999 : Number(a.analysis.daysToLoad);
-        const db = b.analysis.daysToLoad == null ? 9999 : Number(b.analysis.daysToLoad);
-        if (da !== db) return da - db;
-        return String(a.analysis.orderCode || '').localeCompare(String(b.analysis.orderCode || ''), locale());
-      });
-      return { buckets, suppliers: [...suppliers].sort((a, b) => a.localeCompare(b, locale())), entries, answerContext };
-    }
-
-    function queueTabHtml() {
-      if (!state.checklistSettings.enabled) {
-        return `<div class="cpaStudioEmptyBox">
-          <b>${esc(L('Kontrol listesi şu an kapalı', 'Checklist is currently turned off'))}</b>
-          <p class="cpaNote">${esc(L('Sipariş kontrollerini ve tedarikçi takibini açmak için Kontrol Soruları sekmesinden etkinleştirin.', 'Enable it in Checklist Questions to track order checks and supplier responses.'))}</p>
-          <button type="button" class="cpaBtn primary" data-cpa-studio-tab="checklist">${esc(L('Kontrol Sorularına Git', 'Go to Checklist Questions'))}</button>
-        </div>`;
-      }
-      if (!state.model || !state.checklist) {
-        return `<div class="cpaStudioEmptyBox">
-          <b>${esc(L('Henüz CP sipariş verisi yüklenmedi', 'CP order data is not loaded yet'))}</b>
-          <p class="cpaNote">${esc(L('Kritik Yol (CP) veya Genel Bakış verisi yüklendiğinde açık kontroller burada listelenir. Öncelik etiketlerini ve kuralları şimdiden düzenleyebilirsiniz.', 'Open checks appear here once Critical Path (CP) or Overview data is loaded. You can configure priority tags and rules right away.'))}</p>
-        </div>`;
-      }
-      const { buckets, suppliers, entries, answerContext } = buildQueueEntries();
-      for (const key of [...selectedQueueKeys]) {
-        if (!entries.some(item => item.rowKey === key)) selectedQueueKeys.delete(key);
-      }
-      const shown = entries.slice(0, qLimit);
-      const allShownSelected = shown.length > 0 && shown.every(item => selectedQueueKeys.has(item.rowKey));
-      const statusOpts = Checklist.statusIds().map(id =>
-        `<option value="${esc(id)}"${bulkStatus === id ? ' selected' : ''}>${esc(Checklist.statusLabel(id, lang()))}</option>`).join('');
-      const questionPills = `<button type="button" class="cpaQuestionPill${qItemId === 'ALL' ? ' is-on' : ''}" data-cpa-q-item="ALL">${esc(L('Tümü', 'All'))} <b>${int(buckets.reduce((s, b) => s + (b.rows || 0), 0))}</b></button>`
-        + buckets.map(bucket => `<button type="button" class="cpaQuestionPill${qItemId === bucket.id ? ' is-on' : ''}" data-cpa-q-item="${esc(bucket.id)}">${esc(itemLabel(bucket))} <b>${int(bucket.rows || 0)}</b></button>`).join('');
-
-      const rowsHtml = shown.map(entry => {
-        const { analysis, itemId, bucketLabel, supplier, parts, stateCode } = entry;
-        const isSetUnconfigured = Checklist.Components.tracksParts(analysis, state.answers, state.rules.find(rule => rule.id === itemId)) && Checklist.Components.isSet(analysis.sourceRow || analysis, 'cp') && !parts.length;
-        let statusControl = '';
-        if (isSetUnconfigured) {
-          statusControl = `<div class="cpaSetPartsInline"><span>${esc(L('Set parça sayısı:', 'Set parts:'))}</span>${[1, 2, 3, 4].map(n =>
-            `<button type="button" class="cpaBtn sm" data-cpa-set-parts="${esc(analysis.orderKey)}:${n}">${n}</button>`).join('')}</div>`;
-        } else if (parts.length) {
-          statusControl = `<div class="cpaPartSelectList">${parts.map(part => {
-            const scopedId = Checklist.Components.itemId(itemId, part.id);
-            const partState = Checklist.statusOf(analysis, scopedId, answerContext);
-            return `<label class="cpaPartSelectItem"><span>${esc(isEn() ? part.en : part.tr)}</span>
-              <select class="cpaQueueStatusSelect tone-${esc(statusToneOf(partState))}" data-cpa-queue-status="${esc(entry.rowKey)}" data-cpa-order-key="${esc(analysis.orderKey)}" data-cpa-item-id="${esc(scopedId)}">
-                ${Checklist.statusIds().map(id => `<option value="${esc(id)}"${partState === id ? ' selected' : ''}>${esc(Checklist.statusLabel(id, lang()))}</option>`).join('')}
-              </select></label>`;
-          }).join('')}</div>`;
-        } else {
-          statusControl = `<select class="cpaQueueStatusSelect tone-${esc(statusToneOf(stateCode))}" data-cpa-queue-status="${esc(entry.rowKey)}" data-cpa-order-key="${esc(analysis.orderKey)}" data-cpa-item-id="${esc(itemId)}">
-            ${Checklist.statusIds().map(id => `<option value="${esc(id)}"${stateCode === id ? ' selected' : ''}>${esc(Checklist.statusLabel(id, lang()))}</option>`).join('')}
-          </select>`;
-        }
-        const ans = state.answers[Checklist.answerKey(analysis.orderKey, itemId)] || {};
-        const hasEvidence = Boolean(ans.note || ans.reportNumber || ans.actualDate || (Array.isArray(ans.attachments) && ans.attachments.length));
-        const days = analysis.daysToLoad;
-        return `<tr data-cpa-queue-row="${esc(entry.rowKey)}">
-          <td class="chk"><input type="checkbox" data-cpa-queue-check="${esc(entry.rowKey)}" ${selectedQueueKeys.has(entry.rowKey) ? 'checked' : ''} aria-label="${esc(analysis.orderCode || '')}"></td>
-          <td><b>${esc(analysis.orderCode || '—')}</b><small>${esc([analysis.modelName, analysis.colourCode].filter(Boolean).join(' · ') || '—')}</small></td>
-          <td>${esc(supplier)}</td>
-          <td><span class="cpaPill tone-blue">${esc(bucketLabel)}</span></td>
-          <td class="num${days != null && days <= 7 ? ' is-urgent' : ''}">${days == null ? '—' : int(days)}</td>
-          <td>${priorityPills(analysis)}</td>
-          <td>${plmCell(analysis, itemId) || '<span class="cpaNote">—</span>'}</td>
-          <td>${statusControl}</td>
-          <td class="act">
-            <button type="button" class="cpaBtn sm${hasEvidence ? '' : ' ghost'}" data-cpa-queue-evidence="${esc(entry.rowKey)}" title="${esc(ans.note || L('Not, rapor no ve ek dosya', 'Note, report no and attachments'))}">${hasEvidence ? '📎 ' : ''}${esc(L('Not / Ek', 'Note / File'))}</button>
-            <button type="button" class="cpaBtn sm ghost" data-cpa-queue-open-cp="${esc(analysis.orderCode || '')}">${esc(L('CP’de Aç', 'Open in CP'))}</button>
-          </td>
-        </tr>`;
-      }).join('');
-
-      return `<div class="cpaStudioQueue">
-        <div class="cpaQueueSyncBar">
-          <div class="cpaQueueSyncGroup">
-            <button type="button" class="cpaBtn sm" data-cpa-sync-excel-export>⇩ ${esc(L('Tedarikçi Excel İndir', 'Export Supplier Excel'))}</button>
-            <button type="button" class="cpaBtn sm" data-cpa-sync-excel-import>⇧ ${esc(L('Tedarikçi Excel İçe Aktar', 'Import Supplier Excel'))}</button>
-            <button type="button" class="cpaBtn sm" data-cpa-sync-test-report>${esc(L('Test Raporu İçe Aktar', 'Import Test Report'))}</button>
-            <button type="button" class="cpaBtn sm ghost" data-cpa-sync-email>✉ ${esc(L('Tedarikçi E-postası', 'Supplier Email'))}</button>
-            ${sampleRequests() ? `<button type="button" class="cpaBtn sm ghost" data-cpa-sync-plm>${esc(L('PLM Numune Güncelle', 'Sync PLM Samples'))}</button>` : ''}
-          </div>
-          <span class="cpaNote">${int(entries.length)} ${esc(L('kontrol satırı', 'check rows'))}</span>
-        </div>
-        <div class="cpaQuestionPills" role="group" aria-label="${esc(L('Kontrol sorusu filtresi', 'Checklist question filter'))}">${questionPills}</div>
-        <div class="cpaQueueFilterBar">
-          <input type="search" data-cpa-q-search value="${esc(qSearch)}" placeholder="${esc(L('Sipariş, model, renk veya üretici ara…', 'Search order, style, colour or supplier…'))}" autocomplete="off">
-          <select data-cpa-q-scope aria-label="${esc(L('Durum kapsamı', 'Status scope'))}">
-            <option value="openRejected"${qScope === 'openRejected' ? ' selected' : ''}>${esc(L('Açık ve Reddedilenler', 'Open & Rejected'))}</option>
-            <option value="overdue"${qScope === 'overdue' ? ' selected' : ''}>${esc(L('Geciken / ≤ 7 Gün Kalan', 'Overdue / ≤ 7 Days Left'))}</option>
-            <option value="rejected"${qScope === 'rejected' ? ' selected' : ''}>${esc(L('Yalnız Reddedilenler', 'Rejected Only'))}</option>
-            <option value="all"${qScope === 'all' ? ' selected' : ''}>${esc(L('Tüm Yanıtlar (Onaylılar dahil)', 'All Answers (incl. Approved)'))}</option>
-          </select>
-          <select data-cpa-q-supplier aria-label="${esc(L('Üretici filtresi', 'Supplier filter'))}">
-            <option value="ALL">${esc(L('Tüm üreticiler', 'All suppliers'))}</option>
-            ${suppliers.map(sup => `<option value="${esc(sup)}"${qSupplier === sup ? ' selected' : ''}>${esc(sup)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="cpaBulkBar${selectedQueueKeys.size ? ' is-active' : ''}">
-          <label class="cpaCheck"><input type="checkbox" data-cpa-queue-select-all ${allShownSelected ? 'checked' : ''}><span><b>${int(selectedQueueKeys.size)}</b> ${esc(L('seçili', 'selected'))}</span></label>
-          <select data-cpa-bulk-status aria-label="${esc(L('Toplu durum', 'Bulk status'))}">${statusOpts}</select>
-          <input type="text" data-cpa-bulk-note value="${esc(bulkNote)}" placeholder="${esc(L('Toplu not (opsiyonel)…', 'Bulk note (optional)…'))}">
-          <button type="button" class="cpaBtn sm primary" data-cpa-bulk-apply ${selectedQueueKeys.size ? '' : 'disabled'}>${esc(L('Seçililere Uygula', 'Apply to Selected'))}</button>
-          ${selectedQueueKeys.size ? `<button type="button" class="cpaBtn sm ghost" data-cpa-bulk-clear>${esc(L('Seçimi temizle', 'Clear'))}</button>` : ''}
-        </div>
-        ${shown.length ? `<div class="cpaScroll cpaQueueScroll"><table class="cpaTable cpaQueueTable">
-          <thead><tr>
-            <th class="chk"></th>
-            <th>${esc(L('Sipariş / Model', 'Order / Style'))}</th>
-            <th>${esc(L('Üretici', 'Supplier'))}</th>
-            <th>${esc(L('Kontrol', 'Check'))}</th>
-            <th class="num">${esc(L('Yüklemeye Gün', 'Days to Load'))}</th>
-            <th>${esc(L('Öncelik / Takip', 'Urgency / Tracking'))}</th>
-            <th>PLM</th>
-            <th>${esc(L('Durum', 'Status'))}</th>
-            <th></th>
-          </tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table></div>` : `<p class="cpaEmpty">${esc(L('Bu filtrede açık kontrol kaydı yok.', 'No check items match this filter.'))}</p>`}
-        ${entries.length > shown.length ? `<button type="button" class="cpaBtn" data-cpa-q-more>${esc(L(`Daha fazla göster (${int(entries.length - shown.length)} kaldı)`, `Show more (${int(entries.length - shown.length)} remaining)`))}</button>` : ''}
-      </div>`;
     }
 
     function toneSwatchPicker(selectedTone, attrName) {
@@ -3040,75 +2294,6 @@
       </section>`;
     }
 
-    function checklistStatusCatalogHtml() {
-      const builtInIds = Checklist.BUILTIN_STATUS_IDS || ['open', 'approved', 'rejected', 'notRequired'];
-      const customs = Checklist.customStatuses();
-      const moderator = isModerator();
-      const builtInChips = builtInIds.map(id => `<span class="cpaStatusBadgeChip">
-        <span class="cpaTagDot tone-${esc(statusToneOf(id))}" aria-hidden="true"></span>
-        <b>${esc(Checklist.statusLabel(id, lang()))}</b>
-        ${Checklist.isResolved(id) ? `<small>✓ ${esc(L('Kapatır', 'Resolves'))}</small>` : ''}
-      </span>`).join('');
-      const customRows = customs.map(entry => {
-        const isManaged = entry.managed === true || (state.managed.checklistStatuses || []).some(m => m.id === entry.id);
-        const modBtn = moderator
-          ? (isManaged
-            ? `<button type="button" class="cpaBtn sm ghost" data-cpa-status-unpublish="${esc(entry.id)}">${esc(L('Yayından kaldır', 'Unpublish'))}</button>`
-            : `<button type="button" class="cpaBtn sm ghost" data-cpa-status-publish="${esc(entry.id)}">${esc(L('Yayımla', 'Publish'))}</button>`)
-          : '';
-        return `<div class="cpaCatalogTagRow" data-cpa-custom-status="${esc(entry.id)}">
-          <span class="cpaTagDot tone-${esc(entry.tone || 'blue')}" aria-hidden="true"></span>
-          <span class="cpaCatalogTagMain" data-no-i18n>
-            <b>${esc(isEn() ? (entry.en || entry.tr || entry.name) : (entry.tr || entry.name))}</b>
-            ${entry.en && entry.en !== (entry.tr || entry.name) ? `<small>${esc(isEn() ? (entry.tr || entry.name) : entry.en)}</small>` : ''}
-          </span>
-          <span class="cpaCatalogTagBadges">
-            ${entry.resolved ? `<span class="cpaBuiltIn">✓ ${esc(L('Kontrolü kapatır', 'Resolves check'))}</span>` : `<span class="cpaBuiltIn">${esc(L('Açık tutar', 'Keeps open'))}</span>`}
-            ${isManaged ? `<span class="cpaBuiltIn cpaManagedBadge">${esc(L('Tüm kullanıcılar', 'All users'))}</span>` : ''}
-          </span>
-          <div class="cpaCatalogTagActions">
-            ${(!isManaged || moderator) ? `<button type="button" class="cpaIconBtn" data-cpa-status-edit="${esc(entry.id)}" title="${esc(L('Durumu düzenle', 'Edit status'))}" aria-label="${esc(L('Durumu düzenle', 'Edit status'))}"><svg class="ic"><use href="#i-pencil"/></svg></button>` : ''}
-            ${modBtn}
-            ${!isManaged ? `<button type="button" class="cpaIconBtn cpaDangerIcon" data-cpa-status-delete="${esc(entry.id)}" title="${esc(L('Durumu sil', 'Delete status'))}" aria-label="${esc(L('Durumu sil', 'Delete status'))}"><svg class="ic"><use href="#i-trash"/></svg></button>` : ''}
-          </div>
-        </div>`;
-      }).join('');
-
-      const form = statusEditor ? `<div class="cpaCatalogInlineForm cpaFrame" data-cpa-status-form>
-        <b>${esc(statusEditor.mode === 'edit' ? L('Özel Checklist Durumunu Düzenle', 'Edit Custom Checklist Status') : L('Yeni Özel Checklist Durumu', 'New Custom Checklist Status'))}</b>
-        <div class="cpaCatalogFormGrid">
-          <label><span>${esc(L('Durum adı (Türkçe)', 'Status label (Turkish)'))}</span>
-            <input data-cpa-status-tr value="${esc(statusEditor.tr)}" placeholder="${esc(L('Örn. Kargoda, Şartlı Onay, Revize İsteniyor', 'e.g. In Courier, Conditional Pass'))}" maxlength="48"></label>
-          <label><span>${esc(L('İngilizce ad (opsiyonel — boşsa Türkçe kullanılır)', 'English label (optional — falls back to Turkish)'))}</span>
-            <input data-cpa-status-en value="${esc(statusEditor.en)}" placeholder="${esc(L('Örn. In Courier', 'e.g. In Courier'))}" maxlength="48"></label>
-        </div>
-        <div class="cpaCatalogFormToneRow">
-          <span>${esc(L('Renk tonu', 'Color tone'))}</span>
-          ${toneSwatchPicker(statusEditor.tone, 'data-cpa-status-tone')}
-        </div>
-        <div class="cpaRowBetween">
-          <label class="cpaCheck"><input type="checkbox" data-cpa-status-resolved ${statusEditor.resolved ? 'checked' : ''}>
-            <span>${esc(L('Bu durum seçildiğinde kontrolü tamamlanmış say (İş Listesi’nden düşür)', 'Treat check as completed when this status is selected'))}</span></label>
-          <div class="cpaCatalogFormBtns">
-            <button type="button" class="cpaBtn sm ghost" data-cpa-status-cancel>${esc(L('Vazgeç', 'Cancel'))}</button>
-            <button type="button" class="cpaBtn sm primary" data-cpa-status-save>${esc(statusEditor.mode === 'edit' ? L('Güncelle', 'Update') : L('Durumu Ekle', 'Add Status'))}</button>
-          </div>
-        </div>
-      </div>` : '';
-
-      return `<section class="cpaCatalogCard cpaFrame" aria-label="${esc(L('Checklist Durum Seçenekleri', 'Checklist Status Options'))}">
-        <div class="cpaRowBetween cpaCatalogHead">
-          <label class="cpaSwitchRow"><input type="checkbox" data-cpa-checklist-enabled ${state.checklistSettings.enabled ? 'checked' : ''}>
-            <span><b>${esc(L('Kontrol Listesi Açık', 'Checklist Enabled'))}</b>
-              <small>${esc(L('CP tablosu sütunları, Tedarikçi Excel şablonu ve İş Listesi aktif çalışır.', 'CP table columns, Supplier Excel workbook and Work Queue stay active.'))}</small></span></label>
-          <button type="button" class="cpaBtn sm" data-cpa-status-add>+ ${esc(L('Yeni Durum Ekle', 'Add Custom Status'))}</button>
-        </div>
-        <div class="cpaBuiltInStatusesRow"><span class="cpaNote">${esc(L('Sabit durumlar:', 'Built-in:'))}</span>${builtInChips}</div>
-        ${form}
-        ${customRows ? `<div class="cpaCatalogList">${customRows}</div>` : `<p class="cpaNote">${esc(L('Henüz özel checklist durumu eklenmedi. Örneğin "Şartlı Onay" veya "Kargoda" ekleyebilirsiniz.', 'No custom checklist statuses yet. For example, add "Conditional Pass" or "In Courier".'))}</p>`}
-      </section>`;
-    }
-
     function matchingLibraryRules(kind) {
       const query = ruleSearch[kind].trim().toLocaleLowerCase(locale());
       return rulesFor(kind).filter(rule => (ruleFilter[kind] === 'all'
@@ -3155,14 +2340,13 @@
         || all.find(rule => rule.id === selectedRules[kind]) || all[0];
       expandedRuleId = selectedRule?.id || '';
       selectedRules[kind] = expandedRuleId;
-      const templates = ruleTemplates(kind);
+      const templates = ruleTemplates();
       const deletedBuiltIns = Rules.DEFAULT_RULES.filter(rule => rule.kind === kind && state.deletedRuleIds.includes(rule.id));
       const deletedGlobal = isModerator() ? (state.managed.deletedRuleIds || []).filter(Boolean) : [];
-      const topCatalog = kind === 'priority' ? priorityCatalogHtml() : checklistStatusCatalogHtml();
-      const addLabel = kind === 'priority' ? L('LCW AI ile Yeni Kural', 'New Rule with LCW AI') : L('LCW AI ile Yeni Soru', 'New Question with LCW AI');
+      const addLabel = L('LCW AI ile Yeni Kural', 'New Rule with LCW AI');
       return `<div class="cpaStudioRulesPane">
         <div class="cpaRulesTopBar">
-          <div><b>${esc(kind === 'priority' ? L('Kurallarınız, tek bir çalışma alanında', 'Your rules, in one workspace') : L('Doğru soruyu, doğru zamanda sorun', 'Ask the right question at the right time'))}</b>
+          <div><b>${esc(L('Kurallarınız, tek bir çalışma alanında', 'Your rules, in one workspace'))}</b>
             <small>${esc(L('Soldan bir kayıt seçin veya ne istediğinizi yazarak yeni bir taslak hazırlayın.', 'Select an item on the left or describe what you need to prepare a new draft.'))}</small></div>
           <div class="cpaRulesTopActions">
             <details class="cpaTemplatesMenu"><summary class="cpaBtn sm">${esc(L('Hazır örnekler', 'Ready-made examples'))} ▾</summary>
@@ -3170,10 +2354,10 @@
             <button type="button" class="cpaBtn primary" data-cpa-new-rule>+ ${esc(addLabel)}</button>
           </div>
         </div>
-        <details class="cpaCatalogDisclosure"${catalogOpen || prioEditor || statusEditor ? ' open' : ''}><summary class="cpaBtn cpaCatalogDisclosureSummary">${esc(kind === 'priority' ? L('Etiket ayarları', 'Tag settings') : L('Yanıt durumu ayarları', 'Response status settings'))}<span aria-hidden="true">▾</span></summary>${topCatalog}</details>
+        <details class="cpaCatalogDisclosure"${catalogOpen || prioEditor ? ' open' : ''}><summary class="cpaBtn cpaCatalogDisclosureSummary">${esc(L('Etiket ayarları', 'Tag settings'))}<span aria-hidden="true">▾</span></summary>${priorityCatalogHtml()}</details>
         <div class="cpaRuleWorkspace cpaFrame">
           <aside class="cpaRuleLibrary" aria-label="${esc(L('Kayıtlı kurallar', 'Saved rules'))}">
-            <div class="cpaLibraryHead"><div class="cpaRowBetween"><b>${esc(kind === 'priority' ? L('Kurallarım', 'My rules') : L('Kontrol sorularım', 'My checklist questions'))}</b><span data-cpa-rule-visible-count>${int(matchingLibraryRules(kind).length)}</span></div>
+            <div class="cpaLibraryHead"><div class="cpaRowBetween"><b>${esc(L('Kurallarım', 'My rules'))}</b><span data-cpa-rule-visible-count>${int(matchingLibraryRules(kind).length)}</span></div>
               <label class="cpaLibrarySearch"><span>${esc(L('Listede ara', 'Search the list'))}</span><input type="search" data-cpa-rule-search value="${esc(ruleSearch[kind])}" placeholder="${esc(L('Kural adı veya etiket…', 'Rule name or tag…'))}"></label>
               <div class="cpaLibraryFilters" role="group" aria-label="${esc(L('Kural durumu', 'Rule status'))}">${[['all', L('Tümü', 'All')], ['enabled', L('Etkin', 'Active')], ['disabled', L('Kapalı', 'Disabled')]].map(([id, label]) => `<button type="button" class="cpaBtn sm${ruleFilter[kind] === id ? ' is-on' : ''}" data-cpa-rule-filter="${id}" aria-pressed="${ruleFilter[kind] === id}">${esc(label)}</button>`).join('')}</div>
             </div>
@@ -3213,7 +2397,7 @@
       if (plain) plain.outerHTML = rulePlainSummary(rule);
       refreshRuleLibrary();
       const sentence = row.querySelector('.cpaRuleSentence');
-      if (sentence) sentence.textContent = (rule.conditions || []).map(condition => conditionSummary(condition, rule)).join(rule.match === 'any' ? L(' veya ', ' or ') : L(' ve ', ' and ')) + ' → ' + (rule.kind === 'priority' ? ruleBadge(rule) : ruleName(rule));
+      if (sentence) sentence.textContent = (rule.conditions || []).map(condition => conditionSummary(condition, rule)).join(rule.match === 'any' ? L(' veya ', ' or ') : L(' ve ', ' and ')) + ' → ' + ruleBadge(rule);
       const previewNode = row.querySelector('[data-cpa-rule-preview]');
       if (previewNode) previewNode.innerHTML = previewHtml(rule);
     }
@@ -3261,12 +2445,9 @@
       if (sampleOrder) {
         const sampleEval = Rules.evaluateOrder(sampleOrder, {
           rules: [...state.rules.filter(item => item.id !== rule.id), { ...rule, enabled: true, mode: 'formula', formula: internal }],
-          answers: state.answers, plmEvidence, checklistEnabled: state.checklistSettings.enabled,
           priorityCatalog: state.priorityCatalog,
         });
-        const sampleMatched = rule.kind === 'checklist'
-          ? sampleEval.customItems.some(item => item.id === rule.id)
-          : sampleEval.ruleState[rule.id] === 'matched';
+        const sampleMatched = sampleEval.ruleState[rule.id] === 'matched';
         if (diagEl) {
           diagEl.hidden = false;
           diagEl.textContent = L(`Örnek sipariş (${sampleOrder.orderCode || '—'}): ${sampleMatched ? 'EŞLEŞTİ (TRUE)' : 'Eşleşmedi (FALSE)'}`,
@@ -3304,14 +2485,6 @@
       };
     }
 
-    function applyAiFormula(rule, formula, draft) {
-      if (rule.kind === 'checklist' && draft.purpose === 'auto') {
-        rule.autoStatus = Checklist.normalizeStatus(draft.autoStatus || rule.autoStatus || 'approved') || 'approved';
-        rule.autoMode = 'formula';
-        rule.autoFormula = formula;
-      } else applyFormula(rule, formula);
-    }
-
     function renderAiResult(row, rule) {
       const box = row && row.querySelector('[data-cpa-ai-result]');
       if (!box || !rule) return;
@@ -3344,23 +2517,15 @@
         initialRequest: draft.request,
         onRequestChange: text => { draft.request = text; },
         title: L('LCW AI ile Kural Oluştur', 'Build Rule with LCW AI'),
-        placeholder: rule.kind === 'checklist'
-          ? L('Örn. Lisanslı modellerde yüklemeye 21 gün kala sorulsun…', 'e.g. Ask for licensed styles when 21 days remain before loading…')
-          : L('Örn. Yüklemeye 10 günden az kalan ve PPS onaylanmamış siparişler…', 'e.g. Orders with less than 10 days to load and PPS not approved…'),
+        placeholder: L('Örn. Yüklemeye 10 günden az kalan ve hâlâ üretimdeki siparişler…', 'e.g. Orders with less than 10 days to load that are still in production…'),
         applyLabel: L('Taslağa Ekle', 'Add to Draft'),
         // Shared panel contract: buildRequest(text) → { task, context, guide }.
         // A misnamed hook threw before any request and surfaced only as
         // "The LCW AI request could not be completed"; task is mandatory.
         buildRequest: text => ({
           task: text,
-          guide: aiGuideFor(rule.kind, rule, text, draft.purpose === 'auto' ? draft.autoStatus : ''),
-          context: {
-            ...lcwaiRuleContext(rule),
-            ...(rule.kind === 'checklist' ? {
-              taskPurpose: draft.purpose === 'auto' ? 'auto_status_assignment' : 'checklist_question',
-              autoStatus: draft.purpose === 'auto' ? (draft.autoStatus || rule.autoStatus || 'approved') : '',
-            } : {}),
-          },
+          guide: aiGuideFor(rule, text),
+          context: lcwaiRuleContext(rule),
         }),
         interpret: result => {
           const picked = AI.pickField(result, 'formula', Rules.extractFormula);
@@ -3375,11 +2540,8 @@
           const rawPriority = result && result.data && result.data.priority ? String(result.data.priority).trim() : '';
           const validPrio = selectablePriorityTargets().some(item => item.id === rawPriority) ? rawPriority : '';
           const probe = Object.assign(Object.create(Object.getPrototypeOf(rule)), rule, {
-            enabled: true,
-            ...(rule.kind === 'checklist' && draft.purpose === 'auto'
-              ? { autoStatus: draft.autoStatus || 'approved', autoMode: 'formula', autoFormula: formula }
-              : { mode: 'formula', formula }),
-            ...(validPrio && rule.kind === 'priority' ? { target: validPrio } : {}),
+            enabled: true, mode: 'formula', formula,
+            ...(validPrio ? { target: validPrio } : {}),
           });
           const preview = rulePreview(probe);
           const display = Rules.formulaToDisplay(formula, catalogFor(rule), lang());
@@ -3393,8 +2555,8 @@
           };
         },
         onApply: ({ formula, priority }) => {
-          applyAiFormula(rule, formula, draft);
-          if (priority && rule.kind === 'priority') rule.target = priority;
+          applyFormula(rule, formula);
+          if (priority) rule.target = priority;
           draft.applied = L('LCW AI önerisi taslağa eklendi. Önizlemeyi kontrol edip kaydedin.', 'LCW AI suggestion added to draft. Review the preview and save.');
           draft.error = '';
           stageRuleChange(rule);
@@ -3447,11 +2609,11 @@
         const rule = findRule(ruleIdOf(el));
         if (!rule) return;
         if (!confirmDelete(rule)) return;
-        ruleDrafts.delete(rule.id); draftBases.delete(rule.id); invalidRuleDrafts.delete(`${rule.id}:formula`); invalidRuleDrafts.delete(`${rule.id}:auto`);
+        ruleDrafts.delete(rule.id); draftBases.delete(rule.id); invalidRuleDrafts.delete(`${rule.id}:formula`);
         if (rule.builtIn && !state.deletedRuleIds.includes(rule.id)) state.deletedRuleIds.push(rule.id);
         state.rules = state.rules.filter(item => item.id !== rule.id);
         if (expandedRuleId === rule.id) expandedRuleId = '';
-        commit({ message: L('Kural silindi', 'Rule deleted'), refreshColumns: rule.kind === 'checklist' });
+        commit({ message: L('Kural silindi', 'Rule deleted') });
         draw();
       });
       modal.querySelectorAll('[data-cpa-cond-add]').forEach(el => el.onclick = () => {
@@ -3498,46 +2660,31 @@
       });
 
       modal.querySelectorAll('[data-cpa-new-rule]').forEach(el => el.onclick = () => {
-        const kind = activeTab === 'checklist' ? 'checklist' : 'priority';
+        const kind = 'priority';
         const fallbackTarget = (selectablePriorityTargets()[0] || { id: 'ACTION_THIS_WEEK' }).id;
-        const created = Rules.normalizeRule(kind === 'checklist'
-          ? {
-            kind: 'checklist',
-            name: L('Yeni kontrol sorusu', 'New check question'),
-            nameEn: 'New check question',
-            tr: L('Yeni kontrol sorusu', 'New check question'),
-            en: 'New check question',
-            conditions: [
-              { field: '@stage', operator: 'in', value: ['PRODUCTION', 'LOADING', 'SHORTAGE'] },
-              { field: '@daysToLoad', operator: 'gte', value: -30 },
-              { field: '@daysToLoad', operator: 'lte', value: 28 },
-            ],
-            approvalScope: 'option',
-            evidenceFields: { reportNumber: true, actualDate: false, attachments: true },
-          }
-          : {
-            kind: 'priority',
-            name: L('Yeni öncelik kuralı', 'New priority rule'),
-            nameEn: 'New priority rule',
-            target: fallbackTarget,
-            conditions: [{ field: '@daysToLoad', operator: 'lte', value: 14 }],
-          }, { kind, priorityCatalog: state.priorityCatalog });
+        const created = Rules.normalizeRule({
+          kind,
+          name: L('Yeni öncelik kuralı', 'New priority rule'),
+          nameEn: 'New priority rule',
+          target: fallbackTarget,
+          conditions: [{ field: '@daysToLoad', operator: 'lte', value: 14 }],
+        }, { kind, priorityCatalog: state.priorityCatalog });
         ruleDrafts.set(created.id, created); draftBases.set(created.id, '');
         expandedRuleId = created.id;
-        ruleSearch[kind] = ''; ruleFilter[kind] = 'all'; catalogOpen = false; prioEditor = null; statusEditor = null;
+        ruleSearch[kind] = ''; ruleFilter[kind] = 'all'; catalogOpen = false; prioEditor = null;
         stageRuleChange(created);
         draw();
         scrollToRule(created.id);
       });
 
       modal.querySelectorAll('[data-cpa-template]').forEach(el => el.onclick = () => {
-        const kind = activeTab === 'checklist' ? 'checklist' : 'priority';
-        const tpl = ruleTemplates(kind).find(item => item.id === el.dataset.cpaTemplate);
+        const kind = 'priority';
+        const tpl = ruleTemplates().find(item => item.id === el.dataset.cpaTemplate);
         if (!tpl) return;
         const created = Rules.normalizeRule({ ...tpl.rule, kind }, { kind, priorityCatalog: state.priorityCatalog });
         ruleDrafts.set(created.id, created); draftBases.set(created.id, '');
         expandedRuleId = created.id;
-        ruleSearch[kind] = ''; ruleFilter[kind] = 'all'; catalogOpen = false; prioEditor = null; statusEditor = null;
+        ruleSearch[kind] = ''; ruleFilter[kind] = 'all'; catalogOpen = false; prioEditor = null;
         stageRuleChange(created);
         draw();
         scrollToRule(created.id);
@@ -3547,7 +2694,7 @@
         const id = el.dataset.cpaRestoreBuiltin;
         state.deletedRuleIds = state.deletedRuleIds.filter(item => item !== id);
         applyRuleLayers(personalRuleList());
-        commit({ message: L('Yerleşik başlık geri yüklendi', 'Built-in item restored'), refreshColumns: activeTab === 'checklist' });
+        commit({ message: L('Yerleşik başlık geri yüklendi', 'Built-in item restored') });
         draw();
       });
 
@@ -3575,13 +2722,10 @@
         const val = el.value.slice(0, 160);
         if (isEn()) {
           rule.nameEn = val;
-          if (rule.kind === 'checklist') rule.en = val;
           if (!rule.name) rule.name = val;
         } else {
           rule.name = val;
-          if (rule.kind === 'checklist') rule.tr = val;
           if (!rule.nameEn) rule.nameEn = val;
-          if (rule.kind === 'checklist' && !rule.en) rule.en = val;
         }
         scheduleDebouncedSave(row, rule);
       });
@@ -3602,15 +2746,6 @@
         scheduleDebouncedSave(row, rule);
       });
 
-      modal.querySelectorAll('[data-cpa-rule-question]').forEach(el => el.oninput = () => {
-        const row = el.closest('[data-cpa-rule]');
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        if (isEn()) rule.questionEn = el.value.slice(0, 240);
-        else rule.questionTr = el.value.slice(0, 240);
-        scheduleDebouncedSave(row, rule);
-      });
-
       modal.querySelectorAll('[data-cpa-rule-target]').forEach(el => el.onchange = () => {
         const rule = findRule(ruleIdOf(el));
         if (!rule) return;
@@ -3624,63 +2759,6 @@
         rule.target = OD ? OD.normalizePriority(el.value, 'ACTION_THIS_WEEK', state.priorityCatalog) : el.value;
         stageRuleChange(rule);
         draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-rule-approval-scope]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        rule.approvalScope = el.value === 'option' ? 'option' : 'order';
-        stageRuleChange(rule);
-      });
-
-      modal.querySelectorAll('[data-cpa-rule-set-parts]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        rule.separateSetParts = el.value !== 'no';
-        stageRuleChange(rule);
-      });
-
-      modal.querySelectorAll('[data-cpa-rule-evidence]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        const field = el.dataset.cpaRuleEvidence;
-        rule.evidenceFields = { ...(rule.evidenceFields || {}), [field]: Boolean(el.checked) };
-        stageRuleChange(rule);
-      });
-
-      modal.querySelectorAll('[data-cpa-scope-preset]').forEach(el => el.onclick = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule || typeof Rules.applyChecklistScopePreset !== 'function') return;
-        const preset = el.dataset.cpaScopePreset;
-        if (preset === 'custom') {
-          if (Rules.checklistScopePreset(rule).preset !== 'custom') {
-            rule.conditions = [...rule.conditions, Rules.normalizeCondition({ field: 'License', operator: 'notEmpty', value: '' })];
-            applyBasicConditions(rule);
-            stageRuleChange(rule);
-          }
-          draw();
-          return;
-        }
-        Rules.applyChecklistScopePreset(rule, { preset, maxDaysToLoad: 28 });
-        uiModes.set(rule.id, 'basic');
-        stageRuleChange(rule);
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-scope-days],[data-cpa-scope-age]').forEach(el => el.onchange = () => {
-        const row = el.closest('[data-cpa-rule]');
-        const rule = findRule(ruleIdOf(el));
-        if (!rule || !row || typeof Rules.applyChecklistScopePreset !== 'function') return;
-        const daysInput = row.querySelector('[data-cpa-scope-days]');
-        const ageInput = row.querySelector('[data-cpa-scope-age]');
-        const maxDaysToLoad = Number(daysInput && daysInput.value);
-        const ageRaw = String(ageInput && ageInput.value || '').trim();
-        Rules.applyChecklistScopePreset(rule, { preset: 'window',
-          maxDaysToLoad: Number.isFinite(maxDaysToLoad) ? maxDaysToLoad : 28,
-          minOrderAgeDays: ageRaw === '' ? null : Number(ageRaw),
-        });
-        stageRuleChange(rule);
-        syncRuleSummaryDom(row, rule);
       });
 
       modal.querySelectorAll('[data-cpa-rule-mode]').forEach(el => el.onclick = () => {
@@ -3705,9 +2783,10 @@
       });
 
       const bindConditionCollection = (prefix, getList, onMutated) => {
+        const datasetKey = 'cpaCond';
         modal.querySelectorAll(`[data-cpa-${prefix}-op]`).forEach(el => el.onchange = () => {
           const holder = el.closest(`[data-cpa-${prefix}]`);
-          const [ruleId, idxStr] = String(holder?.dataset[`cpa${prefix === 'auto-cond' ? 'AutoCond' : 'Cond'}`] || '').split(':');
+          const [ruleId, idxStr] = String(holder?.dataset[datasetKey] || '').split(':');
           const rule = findRule(ruleId);
           const list = rule && getList(rule);
           const idx = Number(idxStr);
@@ -3718,7 +2797,7 @@
         });
         modal.querySelectorAll(`[data-cpa-${prefix}-remove]`).forEach(el => el.onclick = () => {
           const holder = el.closest(`[data-cpa-${prefix}]`);
-          const [ruleId, idxStr] = String(holder?.dataset[`cpa${prefix === 'auto-cond' ? 'AutoCond' : 'Cond'}`] || '').split(':');
+          const [ruleId, idxStr] = String(holder?.dataset[datasetKey] || '').split(':');
           const rule = findRule(ruleId);
           const list = rule && getList(rule);
           const idx = Number(idxStr);
@@ -3729,7 +2808,7 @@
         });
         modal.querySelectorAll(`[data-cpa-${prefix}] [data-cpa-cond-value]`).forEach(el => el.onchange = () => {
           const holder = el.closest(`[data-cpa-${prefix}]`);
-          const [ruleId, idxStr] = String(holder?.dataset[`cpa${prefix === 'auto-cond' ? 'AutoCond' : 'Cond'}`] || '').split(':');
+          const [ruleId, idxStr] = String(holder?.dataset[datasetKey] || '').split(':');
           const rule = findRule(ruleId);
           const list = rule && getList(rule);
           const idx = Number(idxStr);
@@ -3742,7 +2821,7 @@
         });
         modal.querySelectorAll(`[data-cpa-${prefix}] [data-cpa-cond-choice]`).forEach(el => el.onchange = () => {
           const holder = el.closest(`[data-cpa-${prefix}]`);
-          const [ruleId, idxStr] = String(holder?.dataset[`cpa${prefix === 'auto-cond' ? 'AutoCond' : 'Cond'}`] || '').split(':');
+          const [ruleId, idxStr] = String(holder?.dataset[datasetKey] || '').split(':');
           const rule = findRule(ruleId);
           const list = rule && getList(rule);
           const idx = Number(idxStr);
@@ -3757,14 +2836,6 @@
       bindConditionCollection('cond', r => r.conditions, r => {
         applyBasicConditions(r);
         stageRuleChange(r);
-      });
-      bindConditionCollection('auto-cond', r => {
-        if (!Array.isArray(r.autoConditions)) r.autoConditions = [];
-        return r.autoConditions;
-      }, r => {
-        r.autoMode = 'basic';
-        r.autoFormula = Rules.conditionsToFormula(r.autoConditions, r.autoMatch || 'all');
-        stageRuleChange(rule);
       });
 
       modal.querySelectorAll('[data-cpa-cond-advanced]').forEach(el => el.onclick = () => {
@@ -3811,80 +2882,6 @@
         syncRuleSummaryDom(el.closest('[data-cpa-rule]'), rule);
       });
 
-      modal.querySelectorAll('[data-cpa-auto-status]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        rule.autoStatus = Checklist.normalizeStatus(el.value) || '';
-        if (!rule.autoStatus) invalidRuleDrafts.delete(`${rule.id}:auto`);
-        if (rule.autoStatus && !rule.autoMode) rule.autoMode = 'basic';
-        if (rule.autoStatus && rule.autoMode === 'basic' && (!Array.isArray(rule.autoConditions) || !rule.autoConditions.length)) {
-          rule.autoConditions = [Rules.normalizeCondition({ field: '@stage', operator: 'in', value: ['LOADING', 'IN_WAREHOUSE'] })];
-          rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-        }
-        stageRuleChange(rule);
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-auto-mode]').forEach(el => el.onclick = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        const next = el.dataset.cpaAutoMode === 'formula' ? 'formula' : 'basic';
-        if (next === 'basic') invalidRuleDrafts.delete(`${rule.id}:auto`);
-        rule.autoMode = next;
-        if (next === 'formula' && !rule.autoFormula && Array.isArray(rule.autoConditions) && rule.autoConditions.length) {
-          rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-        } else if (next === 'basic' && (!Array.isArray(rule.autoConditions) || !rule.autoConditions.length) && rule.autoFormula) {
-          const synced = Rules.formulaToConditions(rule.autoFormula);
-          if (synced) { rule.autoConditions = synced.conditions; rule.autoMatch = synced.match; }
-        }
-        stageRuleChange(rule);
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-auto-match]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        rule.autoMatch = el.value === 'any' ? 'any' : 'all';
-        rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions || [], rule.autoMatch);
-        stageRuleChange(rule);
-      });
-
-      modal.querySelectorAll('[data-cpa-auto-cond-add]').forEach(el => el.onclick = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        if (!Array.isArray(rule.autoConditions)) rule.autoConditions = [];
-        rule.autoConditions.push(Rules.normalizeCondition({ field: '@stage', operator: 'in', value: ['LOADING', 'IN_WAREHOUSE'] }));
-        rule.autoMode = 'basic';
-        rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-        stageRuleChange(rule);
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-auto-formula]').forEach(el => el.onchange = () => {
-        const row = el.closest('[data-cpa-rule]');
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        const fb = row.querySelector('[data-cpa-auto-feedback]');
-        const raw = Rules.extractFormula(el.value);
-        const internal = Rules.formulaFromDisplay(raw, catalogFor(rule));
-        if (!internal) {
-          rule.autoFormula = '';
-          stageRuleChange(rule);
-          return;
-        }
-        const check = Rules.validateExpression(internal, { fields: formulaFieldIds(rule) });
-        if (!check.valid) {
-          invalidRuleDrafts.set(`${rule.id}:auto`, check.errors.join(' · ')); el.setAttribute('aria-invalid', 'true');
-          if (fb) fb.textContent = L('Geçersiz formül: ', 'Invalid formula: ') + check.errors.join(' · ');
-          return;
-        }
-        invalidRuleDrafts.delete(`${rule.id}:auto`); el.removeAttribute('aria-invalid');
-        rule.autoMode = 'formula';
-        rule.autoFormula = internal;
-        if (fb) fb.textContent = L('✓ Otomatik durum formülü kaydedildi.', '✓ Auto-status formula saved.');
-        stageRuleChange(rule);
-      });
-
       modal.querySelectorAll('[data-cpa-formula-test]').forEach(el => el.onclick = () => {
         const row = el.closest('[data-cpa-rule]');
         const rule = findRule(ruleIdOf(el));
@@ -3907,19 +2904,6 @@
         const prefix = !textarea.value.trim() ? '=' : '';
         textarea.value = prefix + textarea.value.slice(0, start) + snippet + textarea.value.slice(end);
         textarea.focus();
-      });
-
-      modal.querySelectorAll('[data-cpa-ai-purpose]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        aiDraftOf(rule).purpose = el.value === 'auto' ? 'auto' : 'question';
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-ai-auto-status]').forEach(el => el.onchange = () => {
-        const rule = findRule(ruleIdOf(el));
-        if (!rule) return;
-        aiDraftOf(rule).autoStatus = el.value;
       });
 
       modal.querySelectorAll('[data-cpa-field-picker]').forEach(picker => {
@@ -3957,21 +2941,6 @@
             }
             return;
           }
-          if (role === 'auto-left') {
-            const holder = picker.closest('[data-cpa-auto-cond]');
-            const [, idxStr] = String(holder?.dataset.cpaAutoCond || '').split(':');
-            const idx = Number(idxStr);
-            if (Array.isArray(rule.autoConditions) && rule.autoConditions[idx]) {
-              const kind = fieldKind(fieldId, rule);
-              const defOp = (OPERATORS_BY_KIND[kind] || OPERATORS_BY_KIND.text)[0];
-              rule.autoConditions[idx] = Rules.normalizeCondition({ field: fieldId, operator: defOp, value: '' });
-              rule.autoMode = 'basic';
-              rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-              stageRuleChange(rule);
-              draw();
-            }
-            return;
-          }
           const holder = picker.closest('[data-cpa-cond]');
           const [, idxStr] = String(holder?.dataset.cpaCond || '').split(':');
           const idx = Number(idxStr);
@@ -4000,12 +2969,10 @@
         const menu = picker.querySelector('[data-cpa-value-menu]');
         const search = picker.querySelector('[data-cpa-value-search]');
         const optionsBox = picker.querySelector('[data-cpa-value-options]');
-        const autoHolder = picker.closest('[data-cpa-auto-cond]');
-        const stdHolder = picker.closest('[data-cpa-cond]');
-        const rawKey = autoHolder ? autoHolder.dataset.cpaAutoCond : stdHolder?.dataset.cpaCond;
-        const [ruleId, idxStr] = String(rawKey || '').split(':');
+        const holder = picker.closest('[data-cpa-cond]');
+        const [ruleId, idxStr] = String(holder?.dataset.cpaCond || '').split(':');
         const rule = findRule(ruleId);
-        const list = rule ? (autoHolder ? rule.autoConditions : rule.conditions) : null;
+        const list = rule ? rule.conditions : null;
         const idx = Number(idxStr);
         if (!toggle || !menu || !optionsBox || !list || !list[idx]) return;
         const multi = picker.dataset.multi === '1';
@@ -4025,10 +2992,7 @@
           const val = btn.dataset.cpaValueOption;
           if (input) input.value = val;
           list[idx] = Rules.normalizeCondition({ ...list[idx], value: val, right: { type: 'value', value: val } });
-          if (autoHolder) {
-            rule.autoMode = 'basic';
-            rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-          } else applyBasicConditions(rule);
+          applyBasicConditions(rule);
           stageRuleChange(rule);
           closeValueMenu();
           syncRuleSummaryDom(picker.closest('[data-cpa-rule]'), rule);
@@ -4038,10 +3002,7 @@
           const vals = [...optionsBox.querySelectorAll('input[data-cpa-value-option]:checked')].map(c => c.value);
           if (input) input.value = vals.join(', ');
           list[idx] = Rules.normalizeCondition({ ...list[idx], value: vals, right: { type: 'value', value: vals } });
-          if (autoHolder) {
-            rule.autoMode = 'basic';
-            rule.autoFormula = Rules.conditionsToFormula(rule.autoConditions, rule.autoMatch || 'all');
-          } else applyBasicConditions(rule);
+          applyBasicConditions(rule);
           stageRuleChange(rule);
           syncRuleSummaryDom(picker.closest('[data-cpa-rule]'), rule);
         };
@@ -4164,280 +3125,11 @@
         catch (error) { if (typeof showToast === 'function') showToast(error.message); }
         finally { el.disabled = false; }
       });
-
-      const checklistSwitch = modal.querySelector('[data-cpa-checklist-enabled]');
-      if (checklistSwitch) checklistSwitch.onchange = () => {
-        state.checklistSettings.enabled = Boolean(checklistSwitch.checked);
-        commit({
-          message: state.checklistSettings.enabled ? L('Kontrol listesi açıldı', 'Checklist enabled') : L('Kontrol listesi kapatıldı', 'Checklist disabled'),
-          refreshColumns: true,
-        });
-        draw();
-      };
-
-      modal.querySelectorAll('[data-cpa-status-add]').forEach(el => el.onclick = () => {
-        statusEditor = statusEditor && statusEditor.mode === 'create'
-          ? null
-          : { mode: 'create', id: '', tr: '', en: '', tone: 'teal', resolved: false };
-        draw();
-        modal.querySelector('[data-cpa-status-tr]')?.focus();
-      });
-
-      modal.querySelectorAll('[data-cpa-status-edit]').forEach(el => el.onclick = () => {
-        const entry = Checklist.customStatuses().find(item => item.id === el.dataset.cpaStatusEdit);
-        if (!entry) return;
-        statusEditor = {
-          mode: 'edit', id: entry.id, tr: entry.tr || entry.name || '',
-          en: entry.en || entry.tr || entry.name || '', tone: entry.tone || 'teal', resolved: Boolean(entry.resolved),
-        };
-        draw();
-        modal.querySelector('[data-cpa-status-tr]')?.focus();
-      });
-
-      modal.querySelectorAll('[data-cpa-status-tone]').forEach(el => el.onclick = () => {
-        if (!statusEditor) return;
-        statusEditor.tr = modal.querySelector('[data-cpa-status-tr]')?.value || statusEditor.tr;
-        statusEditor.en = modal.querySelector('[data-cpa-status-en]')?.value || statusEditor.en;
-        statusEditor.resolved = Boolean(modal.querySelector('[data-cpa-status-resolved]')?.checked);
-        statusEditor.tone = el.dataset.cpaStatusTone || 'teal';
-        draw();
-      });
-
-      const statusCancel = modal.querySelector('[data-cpa-status-cancel]');
-      if (statusCancel) statusCancel.onclick = () => { statusEditor = null; draw(); };
-
-      const statusSave = modal.querySelector('[data-cpa-status-save]');
-      if (statusSave) statusSave.onclick = async () => {
-        if (!statusEditor) return;
-        const tr = String(modal.querySelector('[data-cpa-status-tr]')?.value || '').trim();
-        const en = String(modal.querySelector('[data-cpa-status-en]')?.value || '').trim();
-        const resolved = Boolean(modal.querySelector('[data-cpa-status-resolved]')?.checked);
-        if (!tr) {
-          setStatus(L('Durum adı boş olamaz.', 'Status label cannot be empty.'), 'warn');
-          modal.querySelector('[data-cpa-status-tr]')?.focus();
-          return;
-        }
-        try {
-          if (statusEditor.mode === 'edit' && statusEditor.id && typeof Checklist.updateCustomStatus === 'function') {
-            const id = statusEditor.id;
-            const patch = { tr, name: tr, en: en || tr, tone: statusEditor.tone, resolved };
-            Checklist.updateCustomStatus(id, patch);
-            if (isModerator() && state.managed.checklistStatuses.some(item => item.id === id)) {
-              await saveManagedRules({ checklistStatuses: state.managed.checklistStatuses.map(item => item.id === id ? { ...item, ...patch } : item) });
-            }
-            if (isModerator() && (state.managed.checklistStatuses || []).some(item => item.id === statusEditor.id)) {
-              void publishChecklistStatusToAll(statusEditor.id).catch(() => {});
-            }
-          } else {
-            Checklist.addCustomStatus({ tr, en: en || tr, tone: statusEditor.tone, resolved });
-          }
-          statusEditor = null;
-          commit({ message: L('Checklist durumu kaydedildi', 'Checklist status saved'), refreshColumns: true });
-          draw();
-        } catch (error) {
-          setStatus(error.message, 'warn');
-        }
-      };
-
-      modal.querySelectorAll('[data-cpa-status-delete]').forEach(el => el.onclick = () => {
-        const id = el.dataset.cpaStatusDelete;
-        const label = Checklist.statusLabel(id, lang());
-        if (typeof confirm === 'function' && !confirm(L(`"${label}" özel durumu silinsin mi?`, `Delete custom status "${label}"?`))) return;
-        Checklist.deleteCustomStatus(id);
-        commit({ message: L('Özel durum silindi', 'Custom status deleted'), refreshColumns: true });
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-status-publish]').forEach(el => el.onclick = async () => {
-        el.disabled = true;
-        try { await publishChecklistStatusToAll(el.dataset.cpaStatusPublish); draw(); }
-        catch (error) { if (typeof showToast === 'function') showToast(error.message); }
-        finally { el.disabled = false; }
-      });
-
-      modal.querySelectorAll('[data-cpa-status-unpublish]').forEach(el => el.onclick = async () => {
-        el.disabled = true;
-        try { await unpublishChecklistStatus(el.dataset.cpaStatusUnpublish); draw(); }
-        catch (error) { if (typeof showToast === 'function') showToast(error.message); }
-        finally { el.disabled = false; }
-      });
-    }
-
-    function bindQueue() {
-      modal.querySelectorAll('[data-cpa-q-item]').forEach(el => el.onclick = () => {
-        qItemId = el.dataset.cpaQItem || 'ALL';
-        qLimit = 120;
-        draw();
-      });
-
-      const qScopeSelect = modal.querySelector('[data-cpa-q-scope]');
-      if (qScopeSelect) qScopeSelect.onchange = () => { qScope = qScopeSelect.value; qLimit = 120; draw(); };
-
-      const qSupSelect = modal.querySelector('[data-cpa-q-supplier]');
-      if (qSupSelect) qSupSelect.onchange = () => { qSupplier = qSupSelect.value; qLimit = 120; draw(); };
-
-      const qSearchInput = modal.querySelector('[data-cpa-q-search]');
-      if (qSearchInput) qSearchInput.oninput = () => {
-        qSearch = qSearchInput.value;
-        const pos = qSearchInput.selectionStart || qSearch.length;
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          debounceTimer = 0;
-          draw();
-          const nextInput = modal.querySelector('[data-cpa-q-search]');
-          if (nextInput) { nextInput.focus(); try { nextInput.setSelectionRange(pos, pos); } catch (_) {} }
-        }, 160);
-      };
-
-      modal.querySelectorAll('[data-cpa-queue-check]').forEach(el => el.onchange = () => {
-        const key = el.dataset.cpaQueueCheck;
-        if (el.checked) selectedQueueKeys.add(key); else selectedQueueKeys.delete(key);
-        draw();
-      });
-
-      const selectAll = modal.querySelector('[data-cpa-queue-select-all]');
-      if (selectAll) selectAll.onchange = () => {
-        const { entries } = buildQueueEntries();
-        const shown = entries.slice(0, qLimit);
-        if (selectAll.checked) shown.forEach(item => selectedQueueKeys.add(item.rowKey));
-        else shown.forEach(item => selectedQueueKeys.delete(item.rowKey));
-        draw();
-      };
-
-      const bulkClear = modal.querySelector('[data-cpa-bulk-clear]');
-      if (bulkClear) bulkClear.onclick = () => { selectedQueueKeys.clear(); draw(); };
-
-      const bulkStatusEl = modal.querySelector('[data-cpa-bulk-status]');
-      if (bulkStatusEl) bulkStatusEl.onchange = () => { bulkStatus = bulkStatusEl.value; };
-
-      const bulkNoteEl = modal.querySelector('[data-cpa-bulk-note]');
-      if (bulkNoteEl) bulkNoteEl.oninput = () => { bulkNote = bulkNoteEl.value; };
-
-      const bulkApply = modal.querySelector('[data-cpa-bulk-apply]');
-      if (bulkApply) bulkApply.onclick = () => {
-        const { entries } = buildQueueEntries();
-        const targets = entries.filter(item => selectedQueueKeys.has(item.rowKey));
-        if (!targets.length) return;
-        const noteTrimmed = String(bulkNote || '').trim();
-        let appliedCount = 0;
-        batchChecklistAnswers(() => {
-          for (const entry of targets) {
-            const itemIds = entry.parts.length
-              ? entry.parts.map(part => Checklist.Components.itemId(entry.itemId, part.id))
-              : [entry.itemId];
-            for (const id of itemIds) {
-              if (setChecklistAnswer(entry.analysis, id, bulkStatus, noteTrimmed ? { note: noteTrimmed } : undefined)) {
-                appliedCount += 1;
-              }
-            }
-          }
-        });
-        selectedQueueKeys.clear();
-        bulkNote = '';
-        recompute();
-        render();
-        try {
-          window.BLChecklistSupplierSync?.syncAnswerChanges?.();
-          window.BLChecklistSupplierSync?.refreshColumns?.({ render: true });
-        } catch (_) {}
-        setStatus(L(`${int(appliedCount)} kontrol yanıtı güncellendi`, `${int(appliedCount)} check answers updated`), 'ok');
-        draw();
-      };
-
-      modal.querySelectorAll('[data-cpa-set-parts]').forEach(el => el.onclick = () => {
-        const value = String(el.dataset.cpaSetParts || '');
-        const separator = value.lastIndexOf(':');
-        const orderKey = value.slice(0, separator), countStr = value.slice(separator + 1);
-        const analysis = state.model && state.model.orders ? state.model.orders.find(o => o.orderKey === orderKey) : null;
-        if (analysis && setChecklistComponents(analysis, Number(countStr))) {
-          recompute(); render();
-          try { window.BLChecklistSupplierSync?.syncAnswerChanges?.(); window.BLChecklistSupplierSync?.refreshColumns?.({ render: true }); } catch (_) {}
-          draw();
-        }
-      });
-
-      modal.querySelectorAll('[data-cpa-queue-status]').forEach(el => el.onchange = () => {
-        const orderKey = el.dataset.cpaOrderKey;
-        const itemId = el.dataset.cpaItemId;
-        const analysis = state.model && state.model.orders ? state.model.orders.find(o => o.orderKey === orderKey) : null;
-        if (!analysis || !itemId) return;
-        if (!setChecklistAnswer(analysis, itemId, el.value)) return;
-        recompute();
-        render();
-        try {
-          window.BLChecklistSupplierSync?.syncAnswerChanges?.();
-          window.BLChecklistSupplierSync?.refreshColumns?.({ render: true });
-        } catch (_) {}
-        setStatus(L('Durum kaydedildi', 'Status saved'), 'ok');
-        draw();
-      });
-
-      modal.querySelectorAll('[data-cpa-queue-evidence]').forEach(el => el.onclick = () => {
-        const { entries } = buildQueueEntries();
-        const entry = entries.find(item => item.rowKey === el.dataset.cpaQueueEvidence);
-        if (!entry || !entry.analysis.sourceRow) return;
-        window.BLChecklistSupplierSync?.openEvidenceForRow?.(entry.analysis.sourceRow, entry.itemId, entry.stateCode);
-      });
-
-      modal.querySelectorAll('[data-cpa-queue-open-cp]').forEach(el => el.onclick = () => {
-        const code = el.dataset.cpaQueueOpenCp;
-        closeStudio();
-        openInCp(code);
-      });
-
-      const moreBtn = modal.querySelector('[data-cpa-q-more]');
-      if (moreBtn) moreBtn.onclick = () => { qLimit += 150; draw(); };
-
-      const exportBtn = modal.querySelector('[data-cpa-sync-excel-export]');
-      if (exportBtn) exportBtn.onclick = () => {
-        const { entries } = buildQueueEntries();
-        const chosenEntries = selectedQueueKeys.size
-          ? entries.filter(item => selectedQueueKeys.has(item.rowKey))
-          : entries;
-        const uniqueRows = [...new Set(chosenEntries.map(item => item.analysis && item.analysis.sourceRow).filter(Boolean))];
-        window.BLChecklistSupplierSync?.exportWorkbook?.(uniqueRows.length ? { rows: uniqueRows } : undefined);
-      };
-
-      const importBtn = modal.querySelector('[data-cpa-sync-excel-import]');
-      if (importBtn) importBtn.onclick = () => {
-        const picker = document.createElement('input');
-        picker.type = 'file';
-        picker.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-        picker.onchange = async () => {
-          const file = picker.files && picker.files[0];
-          if (!file) return;
-          const ok = await window.BLChecklistSupplierSync?.importWorkbook?.(file);
-          if (ok) { recompute(); render(); draw(); }
-        };
-        picker.click();
-      };
-
-      const testReportBtn = modal.querySelector('[data-cpa-sync-test-report]');
-      if (testReportBtn) testReportBtn.onclick = () => {
-        window.BLChecklistSupplierSync?.openTestReportImport?.();
-      };
-
-      const emailBtn = modal.querySelector('[data-cpa-sync-email]');
-      if (emailBtn) emailBtn.onclick = () => {
-        window.BLChecklistSupplierSync?.prepareSupplierChecklistEmail?.();
-      };
-
-      const plmBtn = modal.querySelector('[data-cpa-sync-plm]');
-      if (plmBtn) plmBtn.onclick = async () => {
-        await syncPlmSampleRequests(plmBtn);
-        recompute(); render(); draw();
-      };
-
-      modal.querySelectorAll('[data-cpa-plm-open]').forEach(el => el.onclick = () => {
-        const api = sampleRequests();
-        if (api && typeof api.openForPlmId === 'function') api.openForPlmId(el.dataset.cpaPlmOpen, el.dataset.cpaPlmTitle || '');
-      });
     }
 
     function closeStudio() {
       if (applyingRules) { setStatus(L('Kural kaydı sürüyor; tamamlanmasını bekleyin.', 'Saving rule changes; please wait.'), ''); return false; }
       if ((dirtyRules().length || invalidRuleDrafts.size) && typeof confirm === 'function' && !confirm(L('Kaydedilmemiş kural taslakları var. Kaydetmeden kapatılsın mı?', 'There are unsaved rule drafts. Close without saving them?'))) return false;
-      rememberQueueView();
       ruleAssistant?.destroy(); ruleAssistant = null;
       closeValueMenu({ remove: true });
       document.removeEventListener('pointerdown', onValueOutsidePointer, true);
@@ -4455,23 +3147,14 @@
     function draw() {
       ruleAssistant?.destroy(); ruleAssistant = null;
       for (const [id, draft] of ruleDrafts) if (ruleSignature(draft) === draftBases.get(id) && ruleSignature(state.rules.find(rule => rule.id === id)) !== draftBases.get(id)) { ruleDrafts.delete(id); draftBases.delete(id); }
-      rememberQueueView();
       closeValueMenu({ remove: true });
-      const queueTotal = openQueueCount();
-      const prioRuleCount = rulesFor('priority').filter(r => r.enabled).length;
-      const checkRuleCount = rulesFor('checklist').filter(r => r.enabled).length;
-      const studioTab = (id, label, count) => `<button type="button" id="cpa-studio-tab-${id}" role="tab" data-cpa-studio-tab="${id}" aria-controls="cpa-studio-panel" aria-selected="${activeTab === id ? 'true' : 'false'}" tabindex="${activeTab === id ? '0' : '-1'}" class="cpaStudioTab${activeTab === id ? ' is-on' : ''}"><span>${esc(label)}</span><b class="cpaStudioTabCount">${int(count)}</b></button>`;
-      const panelHtml = activeTab === 'queue'
-        ? queueTabHtml()
-        : activeTab === 'priority'
-          ? rulesTabHtml('priority')
-          : rulesTabHtml('checklist');
+      const panelHtml = rulesTabHtml(activeTab);
 
       modal.innerHTML = `<div class="cpaModal cpaRulesModal cpaStudioModal cpaFrame" role="dialog" aria-modal="true" aria-labelledby="cpaStudioTitle">
         <header>
           <div>
-            <b id="cpaStudioTitle">${esc(L('Kontrol & Kurallar Merkezi', 'Checklist & Rules Studio'))}</b>
-            <small>${esc(L('Açık tedarikçi kontrolleri, özel öncelik etiketleri ve dinamik kurallar tek merkezde.', 'Open supplier checks, custom priority tags and dynamic rules in one studio.'))}</small>
+            <b id="cpaStudioTitle">${esc(L('Öncelik Kuralları & Etiketler', 'Priority Rules & Tags'))}</b>
+            <small>${esc(L('Özel öncelik etiketleri ve dinamik kurallar tek merkezde.', 'Custom priority tags and dynamic rules in one studio.'))}</small>
           </div>
           <div class="cpaStudioHeaderRight">
             <div class="cpaSeg" role="group" aria-label="${esc(L('Hedef tarih', 'Target date'))}">
@@ -4482,22 +3165,17 @@
           </div>
         </header>
         <div class="cpaStudioNavBar">
-          <div class="cpaStudioTabs" data-bl-tabs="line" role="tablist" aria-label="${esc(L('Kontrol ve Kurallar sekmeleri', 'Checklist and Rules tabs'))}">
-            ${studioTab('queue', L('İş Listesi', 'Work Queue'), queueTotal)}
-            ${studioTab('priority', L('Öncelik Kuralları & Etiketler', 'Priority Rules & Tags'), prioRuleCount)}
-            ${studioTab('checklist', L('Kontrol Soruları & Durumlar', 'Checklist Questions & Statuses'), checkRuleCount)}
-          </div>
           <span class="cpaRulesStatus" data-cpa-rules-status aria-live="polite"></span>
         </div>
-        <div class="cpaModalBody cpaStudioBody" id="cpa-studio-panel" role="tabpanel" aria-labelledby="cpa-studio-tab-${activeTab}" ${applyingRules ? 'inert' : ''}>
+        <div class="cpaModalBody cpaStudioBody" id="cpa-studio-panel" ${applyingRules ? 'inert' : ''}>
           ${panelHtml}
         </div>
         <footer>
-          <span class="cpaNote">${esc(L('Kural taslakları siz kaydedene kadar uygulanmaz. Kontrol yanıtları anında kaydedilir.', 'Rule drafts take effect when you save. Checklist responses save immediately.'))}</span>
+          <span class="cpaNote">${esc(L('Kural taslakları siz kaydedene kadar uygulanmaz.', 'Rule drafts take effect when you save.'))}</span>
           <div class="cpaDraftActions">
-          ${lastRuleApply ? `<button type="button" class="cpaBtn" data-cpa-undo-rules ${dirtyRules().length || applyingRules ? 'disabled' : ''} title="${esc(L('Kural tanımını geri alır; kaydedilmiş checklist yanıtlarını değiştirmez.', 'Restores rule definitions; saved checklist answers are preserved.'))}">${esc(L('Son Kural Değişikliğini Geri Al', 'Undo Last Rule Change'))}</button>` : ''}
+          ${lastRuleApply ? `<button type="button" class="cpaBtn" data-cpa-undo-rules ${dirtyRules().length || applyingRules ? 'disabled' : ''} title="${esc(L('Kural tanımlarını son kayıttan önceki hâline döndürür.', 'Restores rule definitions to their state before the last save.'))}">${esc(L('Son Kural Değişikliğini Geri Al', 'Undo Last Rule Change'))}</button>` : ''}
           <button type="button" class="cpaBtn" data-cpa-discard-drafts ${dirtyRules().length && !applyingRules ? '' : 'disabled hidden'}>${esc(L('Taslakları İptal Et', 'Discard Drafts'))}</button>
-          <button type="button" class="cpaBtn primary" data-cpa-apply-drafts ${dirtyRules().length && !applyingRules ? '' : 'disabled'} ${activeTab === 'queue' && !dirtyRules().length ? 'hidden' : ''}>${esc(applyingRules ? L('Kaydediliyor…', 'Saving…') : L('Kontrol Ettim, Kaydet', 'Reviewed, Save'))}</button>
+          <button type="button" class="cpaBtn primary" data-cpa-apply-drafts ${dirtyRules().length && !applyingRules ? '' : 'disabled'}>${esc(applyingRules ? L('Kaydediliyor…', 'Saving…') : L('Kontrol Ettim, Kaydet', 'Reviewed, Save'))}</button>
           <button type="button" class="cpaBtn" data-cpa-studio-close>${esc(L('Kapat', 'Close'))}</button></div>
         </footer>
       </div>`;
@@ -4506,11 +3184,6 @@
       modal.querySelector('[data-cpa-undo-rules]')?.addEventListener('click', undoRuleApply);
       modal.querySelector('[data-cpa-discard-drafts]').onclick = () => { ruleDrafts.clear(); draftBases.clear(); invalidRuleDrafts.clear(); draw(); };
       modal.querySelectorAll('[data-cpa-studio-close]').forEach(btn => btn.onclick = closeStudio);
-      modal.querySelectorAll('[data-cpa-studio-tab]').forEach(btn => btn.onclick = () => {
-        activeTab = btn.dataset.cpaStudioTab || 'queue';
-        draw();
-        modal.querySelector(`[data-cpa-studio-tab="${activeTab}"]`)?.focus();
-      });
       modal.querySelectorAll('[data-cpa-studio-target]').forEach(btn => btn.onclick = () => {
         state.settings.targetType = btn.dataset.cpaStudioTarget === 'inStore' ? 'inStore' : 'retail';
         commit({ message: L('Hedef tarih güncellendi', 'Target date updated') });
@@ -4519,16 +3192,13 @@
 
       const catalog = modal.querySelector('.cpaCatalogDisclosure');
       if (catalog) catalog.ontoggle = () => { if (catalog.isConnected) catalogOpen = catalog.open; };
-      if (activeTab === 'queue') bindQueue();
-      else {
-        bindCatalogs();
-        bindRules();
-        if (expandedRuleId) {
-          const openRule = findRule(expandedRuleId);
-          const openRow = modal.querySelector(`[data-cpa-rule="${CSS.escape ? CSS.escape(expandedRuleId) : expandedRuleId}"]`);
-          if (openRow && openRule) {
-            renderAiResult(openRow, openRule); mountRuleLcwAi(openRow, openRule);
-          }
+      bindCatalogs();
+      bindRules();
+      if (expandedRuleId) {
+        const openRule = findRule(expandedRuleId);
+        const openRow = modal.querySelector(`[data-cpa-rule="${CSS.escape ? CSS.escape(expandedRuleId) : expandedRuleId}"]`);
+        if (openRow && openRule) {
+          renderAiResult(openRow, openRule); mountRuleLcwAi(openRow, openRule);
         }
       }
     }
@@ -4554,12 +3224,9 @@
   }
 
   /* -------------------------------------- karar çalışma zamanı ve yeniden hesap */
+  // PLM numune verisi CP satırındaki PLM numune sütununu besler; öncelik kuralları
+  // bu sütunu okuyabildiği için veri damgası karar anahtarına girer.
   function sampleRequests() { return window.BLPlmSampleRequests || null; }
-  function plmEvidence(analysis, itemId) {
-    const api = sampleRequests();
-    if (!api || typeof api.evidenceForAnalysis !== 'function') return null;
-    return api.evidenceForAnalysis(analysis, itemId);
-  }
 
   let lastRows = null;
   const personalDecisionCache = new WeakMap();
@@ -4583,10 +3250,8 @@
   function fullDecisionKey() {
     const api = sampleRequests();
     const plmStamp = api && api.updatedAt ? String(api.updatedAt) : '';
-    const rulesSig = state.rules.map(r => `${r.id}:${r.enabled ? 1 : 0}:${r.mode}:${r.target || ''}:${r.formula || ''}:${(r.conditions || []).length}:${r.autoStatus || ''}:${r.autoFormula || ''}`).join('|');
-    const statusesSig = Checklist.customStatuses().map(s => `${s.id}:${s.resolved ? 1 : 0}`).join(',');
-    const answersCount = Object.keys(state.answers || {}).length;
-    return `${baseDecisionKey()}|dc:${decisionContextRevision}|cl:${state.checklistSettings.enabled ? 1 : 0}|st:${statusesSig}|an:${answersCount}:${state.lastAnswerAt || 0}|plm:${plmStamp}|ru:${rulesSig}`;
+    const rulesSig = state.rules.map(r => `${r.id}:${r.enabled ? 1 : 0}:${r.mode}:${r.target || ''}:${r.formula || ''}:${(r.conditions || []).length}`).join('|');
+    return `${baseDecisionKey()}|dc:${decisionContextRevision}|plm:${plmStamp}|ru:${rulesSig}`;
   }
 
   function baseDecisionContext() {
@@ -4598,7 +3263,7 @@
   }
 
   /* Siparişler önceliği (orders-priority.js) için bağlam: CP ile aynı kurallar,
-     katalog, hedef tipi ve yol süresi kuralları; kontrol listesi YOK. Anahtar
+     katalog, hedef tipi ve yol süresi kuralları. Anahtar
      CP satır verisine bağlı değildir (Siparişler kendi veri revizyonunu ekler). */
   function ordersPriorityContext() {
     const rules = state.rules.filter(rule => rule && rule.kind === 'priority');
@@ -4635,152 +3300,51 @@
     return copy;
   }
 
-  let reusableAnswerPromotionPending = false;
-  function promoteReusableChecklistAnswers(orders) {
-    if (typeof Checklist.optionAnswerKey !== 'function') return false;
-    const reusableRules = state.rules.filter(rule =>
-      rule && rule.kind === 'checklist' && rule.approvalScope === 'option');
-    if (!reusableRules.length) return false;
-    let changed = false;
-    for (const analysis of (Array.isArray(orders) ? orders : [])) {
-      if (!analysis || !analysis.orderKey) continue;
-      for (const rule of reusableRules) {
-        const directKey = Checklist.answerKey(analysis.orderKey, rule.id);
-        const direct = state.answers[directKey];
-        if (!direct || direct.source === 'auto_rule' || Checklist.normalizeStatus(direct.state) !== 'approved') continue;
-        const optionKey = Checklist.optionAnswerKey(analysis, rule.id);
-        if (!optionKey) continue;
-        const reusable = state.answers[optionKey];
-        const directAt = Date.parse(String(direct.at || '')) || 0;
-        const reusableAt = reusable ? (Date.parse(String(reusable.at || '')) || 0) : 0;
-        if (!reusable || directAt > reusableAt) {
-          state.answers[optionKey] = Checklist.makeAnswer('approved', analysis, { ...direct, loadDate: null });
-          changed = true;
-        }
-        // Each PO keeps its own evidence. Only the reusable approval is copied;
-        // migrating multiple POs must never discard their different notes/files.
-      }
-    }
-    return changed;
-  }
-
-  /* KİŞİSEL KATMAN DELTASI (CPR-09). Tek bir kontrol listesi cevabı yalnız aynı
-     siparişin ve aynı ürün opsiyonunun kararlarını değiştirebilir: kurallar
-     checklist durumunu kendi siparişinden, opsiyon kapsamlı onayı opsiyon
-     anahtarından okur. Cevap dışındaki bütün girdiler aynıyken, değişen
-     cevapların siparişleri/opsiyonları yeniden değerlendirilir; diğerlerinin
-     önceki kopya + değerlendirmesi aynen kullanılır. Değişiklikler hesap
-     dönemiyle (epoch) izlenir: farklı satır listeleri (CP, Genel Bakış alt
-     kümesi) sırayla hesaplansa da bayat sonuç kullanılmaz. Anahtarı tanınmayan
-     bir cevap değişikliği veya cevap dışı girdi değişikliği tam hesaba döner. */
+  /* KİŞİSEL KATMAN ÖNBELLEĞİ (CPR-09). Karar girdileri (bağlam anahtarı, karar
+     bağlamı revizyonu, PLM numune damgası, katalog) ve kural listesi aynıyken
+     aynı temel analizin önceki kopyası ve kural değerlendirmesi yeniden
+     kullanılır: farklı satır listeleri (CP, Genel Bakış alt kümesi) sırayla
+     hesaplansa da her temel analiz bir kez değerlendirilir. Girdilerden biri
+     değişince önbellek tamamen sıfırlanır; bayat sonuç kullanılmaz. */
   let personalDelta = null;
   function personalDeltaSignature() {
     const api = sampleRequests();
     return JSON.stringify([
-      baseDecisionKey(), nonAnswerContextRevision,
-      Checklist.customStatuses().map(s => `${s.id}:${s.resolved ? 1 : 0}`).join(','),
+      baseDecisionKey(), decisionContextRevision,
       api && api.updatedAt ? String(api.updatedAt) : '',
-      state.checklistSettings, state.priorityCatalog || [],
+      state.priorityCatalog || [],
     ]);
   }
-  function resetPersonalDelta(signature) {
-    personalDelta = {
-      signature, rules: state.rules, epoch: 0, snapshot: null,
-      orderEpochs: new Map(), optionEpochs: new Map(), entries: new WeakMap(), contributions: new WeakMap(),
-    };
-  }
-  // Son hesaptan beri değişen cevap anahtarlarını sipariş/opsiyon dönemine işler.
-  // Kapsamı çözülemeyen bir anahtar false döner (tam hesap).
-  function recordAnswerChanges(delta) {
-    const answers = state.answers || {}, previous = delta.snapshot;
-    if (!previous) return false;
-    let known = true;
-    const mark = key => {
-      const cut = key.lastIndexOf('::');
-      if (cut <= 0) { known = false; return; }
-      const head = key.slice(0, cut);
-      if (head.startsWith('@option:')) delta.optionEpochs.set(head.slice(8), delta.epoch);
-      else delta.orderEpochs.set(head, delta.epoch);
-    };
-    for (const key of Object.keys(answers)) if (previous.get(key) !== answers[key]) mark(key);
-    for (const key of previous.keys()) if (!Object.prototype.hasOwnProperty.call(answers, key)) mark(key);
-    return known;
-  }
-  function reusablePersonalEntry(delta, base) {
-    const entry = delta.entries.get(base);
-    if (!entry || (delta.orderEpochs.get(base.orderKey) || 0) > entry.epoch) return null;
-    if (delta.optionEpochs.size) {
-      if (entry.optionId === undefined) entry.optionId = Checklist.optionIdentity(base) || '';
-      if (entry.optionId && (delta.optionEpochs.get(entry.optionId) || 0) > entry.epoch) return null;
-    }
-    return entry;
-  }
 
-  // Bir geçiş boyunca satır set kimliği bir kez okunur (checklist-components-engine).
   function applyPersonalLayer(baseModel, rows, options) {
-    return Checklist.Components.withRowCache(() => applyPersonalLayerNow(baseModel, rows, options));
-  }
-  function applyPersonalLayerNow(baseModel, rows, options) {
     const opts = options || {};
     if (OD && typeof OD.setPriorityCatalog === 'function') OD.setPriorityCatalog(state.priorityCatalog);
     const baseOrders = baseModel && Array.isArray(baseModel.orders) ? baseModel.orders : [];
     const signature = personalDeltaSignature();
-    if (!personalDelta || personalDelta.signature !== signature || personalDelta.rules !== state.rules) resetPersonalDelta(signature);
+    if (!personalDelta || personalDelta.signature !== signature || personalDelta.rules !== state.rules) {
+      personalDelta = { signature, rules: state.rules, entries: new WeakMap() };
+    }
     const delta = personalDelta;
-    // Yükseltme yalnız sipariş/opsiyon kimlik alanlarını okur; temel analizle aynı sonucu verir.
-    if (promoteReusableChecklistAnswers(baseOrders)) reusableAnswerPromotionPending = true;
-    if (opts.commit && reusableAnswerPromotionPending && saveAnswers({ silent: true })) reusableAnswerPromotionPending = false;
-    delta.epoch += 1;
-    const incremental = recordAnswerChanges(delta);
-    if (!incremental) { delta.entries = new WeakMap(); delta.contributions = new WeakMap(); delta.orderEpochs.clear(); delta.optionEpochs.clear(); }
-    delta.snapshot = new Map(Object.entries(state.answers || {}));
     const preparedRules = typeof Rules.prepareEvaluation === 'function' ? Rules.prepareEvaluation(state.rules) : null;
     const evaluations = new Map();
-    const customItems = new Map();
-    const autoUpdates = [];
     const orders = new Array(baseOrders.length);
     const evaluateFresh = base => {
       const analysis = cloneAnalysis(base);
       const evaluated = Rules.evaluateOrder(analysis, {
         rules: state.rules,
         preparedRules,
-        answers: state.answers,
-        plmEvidence,
-        checklistEnabled: state.checklistSettings.enabled,
         priorityCatalog: state.priorityCatalog,
       });
-      const entry = { clone: analysis, evaluated, epoch: delta.epoch, optionId: undefined };
+      const entry = { clone: analysis, evaluated };
       delta.entries.set(base, entry);
       return entry;
     };
 
     for (let index = 0; index < baseOrders.length; index += 1) {
       const base = baseOrders[index];
-      const entry = (incremental && reusablePersonalEntry(delta, base)) || evaluateFresh(base);
-      const analysis = entry.clone, evaluated = entry.evaluated;
-      orders[index] = analysis;
-      evaluations.set(analysis, evaluated);
-      customItems.set(analysis.orderKey, evaluated.customItems);
-      if (opts.commit && Array.isArray(evaluated.autoDecisions) && evaluated.autoDecisions.length) {
-        for (const auto of evaluated.autoDecisions) autoUpdates.push({ analysis, itemId: auto.itemId, state: auto.state });
-      }
-    }
-
-    if (autoUpdates.length) {
-      let dirty = false;
-      const nowIso = new Date().toISOString();
-      for (const item of autoUpdates) {
-        const key = Checklist.answerKey(item.analysis.orderKey, item.itemId);
-        const existing = state.answers[key];
-        if (existing && existing.source !== 'auto_rule') continue;
-        if (!existing || existing.state !== item.state) {
-          state.answers[key] = Checklist.makeAnswer(item.state, item.analysis, { source: 'auto_rule', at: nowIso });
-          // Özet bu analizi güncel cevapla yeniden saymalı.
-          delta.contributions.delete(item.analysis);
-          dirty = true;
-        }
-      }
-      if (dirty) saveAnswers({ silent: true });
+      const entry = delta.entries.get(base) || evaluateFresh(base);
+      orders[index] = entry.clone;
+      evaluations.set(entry.clone, entry.evaluated);
     }
 
     const byRow = new Map();
@@ -4792,7 +3356,6 @@
       analysis.priority = applied.priority;
       analysis.trackingTags = applied.trackingTags || [];
       analysis.priorityTags = applied.priorityTags || [];
-      analysis.checklistState = applied.checklistState;
       analysis.ruleState = applied.ruleState;
       analysis.matchedRules = (applied.matched || []).map(rule => ({
         id: rule.id,
@@ -4822,20 +3385,8 @@
     Object.defineProperty(rawModel, 'orders', { value: orders, enumerable: false, configurable: true });
     const model = Engine.recount(rawModel, undefined, { priorityCatalog: state.priorityCatalog });
 
-    const checklist = Checklist.summarize(orders, {
-      settings: state.checklistSettings,
-      answers: state.answers,
-      plmEvidence,
-      managedItemIds: Rules.DEFAULT_CHECKLIST_RULE_IDS,
-      customItemsFor: analysis => customItems.get(analysis.orderKey) || [],
-      contributionCache: delta.contributions,
-    });
-
-    if (opts.commit) {
-      state.model = model;
-      state.checklist = checklist;
-    }
-    return { model, checklist, byRow, byOrderKey };
+    if (opts.commit) state.model = model;
+    return { model, byRow, byOrderKey };
   }
 
   function analyzeRowsWithPersonalRules(rows, options) {
@@ -4889,7 +3440,7 @@
   }
 
   function recompute() {
-    if (!lastRows) { state.model = null; state.checklist = null; return; }
+    if (!lastRows) { state.model = null; return; }
     analyzeRowsWithPersonalRules(lastRows, { commit: true });
   }
 
@@ -4939,25 +3490,15 @@
     showOverviewSummary,
     openStudio,
     refreshLanguage: () => { render(); if (managedRulesRedraw) managedRulesRedraw(); },
-    openChecklist,
     openRules,
-    openSettings,
-    openRuleManager,
     openOverviewRows,
     selectPriority,
     addPriorityTag,
     updatePriorityTag,
     movePriorityTag,
     deletePriorityTag,
-    setChecklistAnswer,
-    setChecklistComponents,
-    persistChecklistAnswers: saveAnswers,
-    batchChecklistAnswers,
     // Test/kabul: bir sonraki kişisel katman hesabını tam hesaba zorlar.
     _resetDecisionDelta: () => { personalDelta = null; },
-    adoptSharedChecklistDefinitions,
-    validateHologramOrders,
-    markHologramOrdered,
     computeDecisionsForRows,
     computeDecisionsForRowsAsync,
     ordersPriorityContext,

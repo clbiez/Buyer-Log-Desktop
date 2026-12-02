@@ -96,11 +96,6 @@ const CONTRACTS = Object.freeze({
     }),
     example: { explanation: '…', code: 'AUTOMATION "…"\nSOURCE cp\n…', warnings: [] },
   }),
-  'cp-document-kind': Object.freeze({
-    label:{tr:'CP Belge Türü',en:'CP Document Type'},
-    fields:Object.freeze({documentType:{type:'string',required:true,max:20,hint:{tr:'TEST_REPORT, PRICE_TAG, CARE_LABEL, INNER_BARCODE, MIXED veya UNKNOWN',en:'TEST_REPORT, PRICE_TAG, CARE_LABEL, INNER_BARCODE, MIXED or UNKNOWN'}},explanation:{type:'string',required:true,max:500}}),
-    example:{documentType:'PRICE_TAG',explanation:'Visible size, order number and cash price blocks.'}
-  }),
   /* Koleksiyon › PLM ID Listesinden Ekle: serbest metinden (mail, not, PDF
      metni) PLM Code ayıklama. AI yalnız ADAY üretir; public/kol-plm-list-import.js
      validateAiIds her adayı normalize edip kaynak metinde geçtiğini

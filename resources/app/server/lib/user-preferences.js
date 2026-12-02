@@ -65,8 +65,8 @@ const WORKSPACE_CATEGORY_PREFIXES = Object.freeze({
     'lcw.tableGroupOverrides.',
   ]),
   views: Object.freeze(['lcw_view_favorite_']),
-  // v7.221 — kişisel CP öncelik kuralları ve checklist soruları. Kullanıcıya
-  // aittir; Ön Ayar Paylaşımı / Profil Kopyalama ile başkasına aktarılabilir.
+  // v7.221 — kişisel CP öncelik kuralları. Kullanıcıya aittir; Ön Ayar
+  // Paylaşımı / Profil Kopyalama ile başkasına aktarılabilir.
   rules: Object.freeze(['lcw.cp.rules.']),
   dashboard: Object.freeze(['buyerlog.dashboard.', 'lcw.dashboard.']),
   favorites: Object.freeze(['buyerlog.favorites.', 'lcw.favorites.']),
@@ -92,7 +92,6 @@ const SYNCED_PREFIXES = Object.freeze([
   // Already owner-scoped/synchronized by BLStorage; the server must retain
   // the same CP context used by the UI and deterministic agent previews.
   'lcw.cp.assistant.',
-  'lcw.cp.checklist.',
   // CP BOM Kontrol: kırılım seçimi ve kalem işaretleri (Ortak / Model bazlı).
   'lcw.cp.bomControl.',
   'lcw_view_favorite_',   // kayıtlı görünümler
@@ -109,14 +108,23 @@ function safeId(value) {
   return String(value || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100) || 'anonymous';
 }
 function prefsFile(userId) { return path.join(ROOT, `${safeId(userId)}.json`); }
+// 2026-12 — CP Checklist kaldırıldı (ürün sahibi kararı: arşivsiz kalıcı silme).
+// Bu anahtarlar (cevaplar, özel durumlar, checklist kural deposu) artık ne
+// kişisel kayıtta ne rol şablonunda okunur/yazılır: yüklemede düşer, kalıcı
+// kopya bir sonraki kayıtta küçülür. 'lcw.cp.rules.' öneki "rules"
+// kategorisinde kaldığı için checklist deposu burada AÇIKÇA dışlanır.
+const RETIRED_PREFIXES = Object.freeze(['lcw.cp.checklist.', 'lcw.cp.rules.checklist.']);
+function isRetiredKey(text) { return RETIRED_PREFIXES.some(prefix => text.indexOf(prefix) === 0); }
 function isSyncedKey(key) {
   const text = String(key || '');
+  if (isRetiredKey(text)) return false;
   return SYNCED_PREFIXES.some(prefix => text.indexOf(prefix) === 0);
 }
 
 function clone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
 function categoryForKey(key) {
   const text = String(key || '');
+  if (isRetiredKey(text)) return null;
   for (const [category, prefixes] of Object.entries(WORKSPACE_CATEGORY_PREFIXES)) {
     if (prefixes.some(prefix => text.indexOf(prefix) === 0)) return category;
   }

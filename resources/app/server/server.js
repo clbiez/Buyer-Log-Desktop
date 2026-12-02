@@ -2693,27 +2693,7 @@ const cpAgentPreferences=require('./lib/cp-rule-preferences').createCpRulePrefer
 function cpAgentRevision(profile,{ignoreRefresh=false}={}){
   const stamp=file=>{try{const stat=fs.statSync(file);return [stat.mtimeMs,stat.size,stat.ino];}catch(err){if(err.code==='ENOENT')return null;throw err;}};
   const preferences=userPreferences.load(profile.id);
-  return crypto.createHash('sha256').update(JSON.stringify({loadedAt:ignoreRefresh?null:cacheForUser(profile.id).loadedAt,overrides:effectiveOverridesForUser(profile.id),preferences,roleEntries:userAccess.roleWorkspaceEntries(profile),calendar:require('./lib/merch-calendar-store').publicProjection(),managedRules:cpManagedRulesState(),actor:userAccess.profileById(profile.id),plmSamples:stamp(require('./lib/plm-sample-requests-store').DEFAULT_FILE),checklist:stamp(require('./lib/checklist-supplier-store').FILE)})).digest('hex');
-}
-async function cpAgentData(profile,{loadCpRows=null}={}) {
-  profile=userAccess.profileById(profile.id);
-  if(!profile||profile.enabled===false||!userAccess.hasArea(profile,'cp'))throw Object.assign(new Error('CP access denied.'),{code:'AREA_FORBIDDEN',statusCode:403});
-  const sourceRevision=cpAgentRevision(profile);
-  const rows=loadCpRows?await loadCpRows(profile):await agentPlatformDataset(profile.id,profile,'cp');
-  const CPSource=require('../public/cp-readiness-engine'),ChecklistSource=require('../public/cp-checklist-engine');
-  const analysesSource=rows.map(row=>CPSource.analyzeOrder(row)),keysSource=new Set(analysesSource.map(order=>order.orderKey));
-  const optionKeysSource=new Set(analysesSource.map(order=>ChecklistSource.optionIdentity(order)).filter(Boolean).map(key=>'@option:'+key));
-  const payload=require('./lib/checklist-supplier-store').publicPayload();
-  const scopeEntries=entries=>Object.fromEntries(Object.entries(entries||{}).filter(([key])=>{const identity=key.slice(0,key.lastIndexOf('::'));return keysSource.has(identity)||optionKeysSource.has(identity);}));
-  const data={cpRows:rows,cpAvailable:true,checklist:{...payload,answers:scopeEntries(payload.answers),tombstones:scopeEntries(payload.tombstones)}};
-  if(!data.cpAvailable)throw Object.assign(new Error('OFFICE_CP_UNAVAILABLE'),{code:'OFFICE_CP_UNAVAILABLE',statusCode:409});
-  const priority=cpAgentPreferences.ruleSnapshot(profile,'priority'),checklist=cpAgentPreferences.ruleSnapshot(profile,'checklist');
-  if(sourceRevision!==cpAgentRevision(profile))throw Object.assign(new Error('OFFICE_PREVIEW_CHANGED'),{code:'OFFICE_PREVIEW_CHANGED',statusCode:409});
-  const {settings,checklistEnabled,answers,customStatuses}=cpAgentPreferences.context(profile),CP=require('../public/cp-readiness-engine'),Checklist=require('../public/cp-checklist-engine');
-  const analyses=data.cpRows.map(row=>CP.analyzeOrder(row)),keys=new Set(analyses.map(order=>order.orderKey)),options=new Set(analyses.map(order=>Checklist.optionIdentity(order)).filter(Boolean).map(key=>'@option:'+key));
-  const visible=entries=>Object.fromEntries(Object.entries(entries||{}).filter(([key])=>{const identity=key.slice(0,key.lastIndexOf('::'));return keys.has(identity)||options.has(identity);}));
-  const visibleAnswers=require('../public/checklist-answer-merge-engine').merge(visible(answers),{answers:visible(data.checklist.answers),tombstones:visible(data.checklist.tombstones)});
-  return {...data,sourceRevision,settings,checklistEnabled,customStatuses,checklist:{...data.checklist,answers:visibleAnswers,tombstones:visible(data.checklist.tombstones)},personalRules:[...priority.rules,...checklist.rules],deletedRuleIds:[...(priority.payload.deletedRuleIds||[]),...(checklist.payload.deletedRuleIds||[])]};
+  return crypto.createHash('sha256').update(JSON.stringify({loadedAt:ignoreRefresh?null:cacheForUser(profile.id).loadedAt,overrides:effectiveOverridesForUser(profile.id),preferences,roleEntries:userAccess.roleWorkspaceEntries(profile),calendar:require('./lib/merch-calendar-store').publicProjection(),managedRules:cpManagedRulesState(),actor:userAccess.profileById(profile.id),plmSamples:stamp(require('./lib/plm-sample-requests-store').DEFAULT_FILE)})).digest('hex');
 }
 
 // Order override adapter shared by app.order.update (legacy Runtime) and the
@@ -2996,25 +2976,20 @@ async function automationSourceRows(ownerId, profile, source, recipe, assertAuth
   profile=assertAuthority()||profile;
   const list = Array.isArray(rows) ? rows : [];
   /* v9.50 — CP otomasyonu da ekrandaki analizi görür. Aynı ilke: hesap
-     public/cp-readiness-engine.js'te, burada yalnız düz alana çevriliyor.
-     Kontrol listesi cevapları kullanıcının tarayıcısında kişiye özel durduğu
-     için sunucu onları göremez; alanlar bunu "Öncelik Kaynağı" ile açıkça
-     söyler (bkz. server/lib/cp-automation.js). */
+     public/cp-readiness-engine.js'te, burada yalnız düz alana çevriliyor
+     (bkz. server/lib/cp-automation.js). */
   if (source === 'cp') {
     const settings = (recipe && recipe.backlog) || {};
     const overrides = effectiveOverridesForUser(ownerId);
     // v7.0.290 — Aksiyon Önceliği yalnız kurallardan gelir; sahibin çalışan
-    // kuralları ve checklist cevaplarıyla ekrandaki önceliğin aynısı üretilir.
+    // öncelik kurallarıyla ekrandaki önceliğin aynısı üretilir.
     let ruleContext = null;
     try {
       const owner = userAccess.profileById(ownerId) || profile;
-      const priority = cpAgentPreferences.ruleSnapshot(owner, 'priority'), checklist = cpAgentPreferences.ruleSnapshot(owner, 'checklist');
-      const context = cpAgentPreferences.context(owner);
+      const priority = cpAgentPreferences.ruleSnapshot(owner);
       ruleContext = {
-        rules: [...priority.rules, ...checklist.rules],
+        rules: priority.rules,
         priorityCatalog: priority.priorityCatalog || [],
-        answers: context.answers || {},
-        checklistEnabled: context.checklistEnabled,
       };
     } catch (_) { ruleContext = null; }
     return cpAutomation.enrichRows(list, {
@@ -5751,76 +5726,6 @@ const plmRequestService=require('./routes/plm-request-routes')(app, {
   userAccess,
   withPlmJob,
 });
-/* Checklist ↔ CP ↔ Supplier Excel: shared checklist headings and answers. */
-require('./routes/checklist-supplier-routes')(app, {
-  automationError,
-  checklistSupplierStore: require('./lib/checklist-supplier-store'),
-  authorizedOrders: async (profile, options) => { await ensureDataLoaded(profile.id); return checklistAuthorizedOrdersNow(profile, options); },
-  authorizedOrdersNow: checklistAuthorizedOrdersNow,
-  express,
-  userAccess,
-});
-/* Paydaş belgesi eşlemesi: sahibin GÖREBİLDİĞİ siparişler ve kanonik CP tarihleri
-   (planlanan yükleme, hedefi kaçırmadan en geç yükleme). Yalnız okunur. */
-
-function agentQualityLiveProfile(profile,{write=false}={}) {
-    const current=userAccess.profileById(profile&&profile.id);
-    const areas=write?['cp','orders']:['cp','orders','overview'];
-    if(!current||current.enabled===false||current.status&&current.status!=='ACTIVE'||!areas.some(area=>userAccess.hasArea(current,area))) {
-      throw Object.assign(new Error('Güncel test raporu yetkisi gerekli. / Current test report permission is required.'),{code:'TEST_REPORT_FORBIDDEN',statusCode:403});
-    }
-    return current;
-}
-/* #1079 WS6: checklist ve test raporu yetki çözümü satırdan yalnız sipariş
-   kimliğini okur (orderKey, opsiyon kimliği, sipariş kodu/PLM/model/renk). Tam CP/Orders kurulumu (Antrepo,
-   formül, backlog operasyon satırları) 30k satırda çağrı başına ~2,7 sn sunucu
-   olay döngüsünü kilitliyordu. buildOrderRowsFromASAS her girdi için tek satır
-   üretir ve bu beş alanı ham satırdan override'sız aynı ifadeyle yazar; burada
-   aynı ifade kullanılır. Yetki süzgeci ve çağrı başına taze çözüm değişmez.
-   BUYER_LOG_CHECKLIST_AUTH_IDENTITY_ROWS=0 → eski tam kurulum. */
-function checklistIdentityRowsEnabled(){return process.env.BUYER_LOG_CHECKLIST_AUTH_IDENTITY_ROWS!=='0';}
-function orderIdentityRowsFromASAS(rows,{includeInactive=false}={}){
-    return rows.filter(o=>includeInactive||Number(o&&o.kalan)>0).map(o=>({
-      'PLM ID':(o.plm!=null&&!isNaN(Number(o.plm)))?Math.trunc(Number(o.plm)):'',
-      'Model Name':o.model,'C.Code':o.ccode,Colour:o.colour,'Order Code':o.ocode,
-    }));
-}
-function agentQualityOrderRowsNow(profile,{source='cp',includeInactive=false,identityOnly=false}={}) {
-    profile=agentQualityLiveProfile(profile);
-    const active=cacheForUser(profile.id), overrides=effectiveOverridesForUser(profile.id);
-    // Use the same source scope and Horizon as the page projection. Read-only
-    // visible rows belong in the review; write authority is checked separately.
-    const visible=userAccess.filterRowsByScope(profile, filterRowsByEffectiveHorizon(profile,source,ordersForTarget(active,source,overrides)));
-    // User-managed source rows are projection inputs, never ownership grants.
-    const businessRows=userAccess.hasPermission(profile,'manageAllOrders')?visible:visible.filter(row=>
-      userAccess.filterRowsByScope(profile,userAccess.authoritativeOrderRows(canonicalFields.value(row,source,'orderCode'))).length>0);
-    if(identityOnly&&checklistIdentityRowsEnabled())return orderIdentityRowsFromASAS(businessRows,{includeInactive});
-    const build=includeInactive?buildOrdersRowsFromASAS:buildCPRowsFromASAS;
-    return build(businessRows,antrepoForTarget(active,source),overrides);
-}
-function checklistAuthorizedOrdersNow(profile,{write=false}={}) {
-  const source=userAccess.hasArea(profile,'cp')?'cp':'orders';
-  const rows=agentQualityOrderRowsNow(profile,{source,includeInactive:true,identityOnly:true});
-  const CP=require('../public/cp-readiness-engine'), Checklist=require('../public/cp-checklist-engine'), allowed=new Map();
-  // One synchronous resolver invocation has one current permission graph.
-  // Keep the canonical ownership check per code; never cache this across requests.
-  const manageAllOrders=userAccess.hasPermission(profile,'manageAllOrders');
-  for(const row of rows) {
-    const code=canonicalFields.value(row,source,'orderCode');
-    // Source folders are user-managed. Visibility must also be supported by
-    // the Moderator's authoritative ownership snapshot, never a claimed buyer.
-    if(!manageAllOrders && !userAccess.filterRowsByScope(profile,userAccess.authoritativeOrderRows(code)).length)continue;
-    if(write && !canUserEditOrderCode(profile,canonicalFields.value(row,source,'orderCode'),{manageAll:manageAllOrders}))continue;
-    const analysis=CP.analyzeOrder(row), identity={orderCode:String(analysis.orderCode||canonicalFields.value(row,source,'orderCode')||''),modelName:String(analysis.modelName||''),colourCode:String(analysis.colourCode||'')};
-    allowed.set(analysis.orderKey,identity);
-    // Option approvals are deliberately reusable across POs for the same
-    // PLM/model/colour. An authorized matching PO grants that option scope.
-    const option=Checklist.optionIdentity(analysis);
-    if(option)allowed.set('@option:'+option,identity);
-  }
-  return allowed;
-}
-
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.
    PASS'e (LC Waikiki intranet raporlama sistemi) bağlanıp
@@ -6700,14 +6605,11 @@ function noteWorkspaceOpened(req, profile = req.currentUser) {
 // hesaplanmış sütunları (#1078) aynı kaynakları ve revizyonu kullanır.
 const cpDecisionContextSources = {
   preferences: userPreferences, roleEntries: profile => userAccess.roleWorkspaceEntries(profile),
-  managedRules: () => { const ov = loadOverrides(); return { ...require('./db').normalizeCpManagedRules(ov.cpManagedRules), revision: Number(ov._revisions && ov._revisions.cpManagedRules) || 0 }; },
+  managedRules: () => { const ov = loadOverrides(); return { ...require('./db').normalizeCpManagedRules(ov.cpManagedRules, { withRetired: true }), revision: Number(ov._revisions && ov._revisions.cpManagedRules) || 0 }; },
   transitRules: profile => effectiveOverridesForUser(profile.id).transitRules || [],
-  plmPayload: () => sampleRequestStore.publicPayload(),
-  checklistPayload: () => require('./lib/checklist-supplier-store').publicPayload(),
   // Karar girdileri anahtara içerikleriyle girer (createContextLoader); burada yalnız girdide
   // olmayan bağımlılıklar: iş takvimi ve yerel gün (#1077).
   revision: () => { const d = new Date(); return [require('./lib/merch-calendar-store').fingerprint(), d.getFullYear(), d.getMonth(), d.getDate()]; },
-  merge: (own, shared) => require('../public/checklist-answer-merge-engine').merge(own, shared),
 };
 // Ön ısıtma (#1077) ile rota aynı servis örneğini paylaşır: ön ısıtmanın sonucu rotanın
 // önbelleğine girer; aynı gövdeyi isteyen istemci süren ön ısıtmaya katılır.
@@ -11897,7 +11799,7 @@ app.put('/api/transit-analysis', userAccess.requireArea('source'), userAccess.re
   } catch (err) { apiError(res, err, 'Aşama modeli kaldırılamadı.'); }
 });
 
-/* v7.0.290 — Moderatörün tüm kullanıcılara uyguladığı CP kural / checklist
+/* v7.0.290 — Moderatörün tüm kullanıcılara uyguladığı CP öncelik kuralı
    yayını. Okuma herkese açıktır (her kullanıcı kendi ekranında uygular);
    yazma yalnız Moderatör. Değişiklik Master kural yayınıyla diğer cihazlara
    gider; kullanıcıların kendi kurallarına dokunulmaz. */
@@ -11919,7 +11821,7 @@ app.get('/api/cp-managed-rules', (_req, res) => {
     const ov = loadOverrides();
     const revision = Number(ov._revisions && ov._revisions.cpManagedRules) || 0;
     res.set('ETag', `"${revision}"`);
-    res.json({ ...require('./db').normalizeCpManagedRules(ov.cpManagedRules), revision });
+    res.json({ ...require('./db').normalizeCpManagedRules(ov.cpManagedRules, { withRetired: true }), revision });
   } catch (err) { apiError(res, err, 'Moderatör kuralları okunamadı.'); }
 });
 app.put('/api/cp-managed-rules', userAccess.requireModerator, express.json({ limit: '2mb' }), (req, res) => {
@@ -11929,7 +11831,6 @@ app.put('/api/cp-managed-rules', userAccess.requireModerator, express.json({ lim
       rules: body.rules,
       deletedRuleIds: body.deletedRuleIds,
       priorityCatalog: body.priorityCatalog,
-      checklistStatuses: body.checklistStatuses,
     }, requestRevision(req), req.currentUser);
     userAccess.appendAudit(req.currentUser, 'CP_MANAGED_RULES_UPDATE', 'rules', { rules: saved.rules.length, deleted: saved.deletedRuleIds.length, revision: saved.revision });
     publishSharedMasterChange('cpManagedRules', req);

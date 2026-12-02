@@ -3,7 +3,7 @@
  *
  * Yük (payload):
  *  { parts:'fast'|'full', cp:null|{datasetKey,scopeKey,buffer?}, overview:null|{datasetKey,scopeKey,buffer?},
- *    contextKey, context?:{userId,lang,entries,answers,managedRules,plm,transitRules},
+ *    contextKey, context?:{userId,lang,entries,managedRules,transitRules},
  *    filters:{main,bg}, lang }
  * Veri kümeleri WS1 işçisinin önbelleğinde tutulur. Genel Bakış özet satırları WS1
  * ile aynı anahtarı paylaşır; CP satırları tarayıcı biçimine getirildiği için

@@ -2149,7 +2149,7 @@ function computeFlags(row, transitRules, todayValue = new Date()) {
 function applyFormulas(row, transitRules, includePriority = true) {
   const cf = computeFlags(row, transitRules);
   // CP/Orders Priority artık legacy operational warning text değildir.
-  // Sunucu base/system Action Priority üretir; browser kişisel checklist/custom
+  // Sunucu base/system Action Priority üretir; browser kişisel öncelik kuralı
   // rule overlay'ini aynı cp-readiness motorunun üstünde uygular.
   const decision = includePriority ? BLCpReadinessEngine.analyzeOrder(row, {
     transitRules: Array.isArray(transitRules) ? transitRules : [],

@@ -7,8 +7,7 @@
  *  - Satırlar YALNIZ loadProjection(req,'cp') üzerinden gelir: istemcinin bugün
  *    indirdiği, compute-access ile kullanıcının görünüm kapsamına süzülmüş CP
  *    sayfa projeksiyonu. Kapsam dışı satır hesaplanmaz, yanıta girmez.
- *  - Kişisel karar bağlamı WS2a createContextLoader ile sunucu kayıtlarından,
- *    test raporu görevleri kullanıcının yetkili siparişlerine süzülmüş halde gelir.
+ *  - Kişisel karar bağlamı WS2a createContextLoader ile sunucu kayıtlarından gelir.
  *  - Yanıt öncesi captured.assertResponse() + lease.assertResponse(): okuma
  *    sırasında yetki/veri nesli değişirse 409 COMPUTE_STALE_GENERATION.
  * Önbellek: tam yanıtlar (yetki damgası, nesil, bağlam, dil) anahtarlı sınırlı
@@ -18,6 +17,9 @@
 const crypto=require('node:crypto');
 const {performance}=require('node:perf_hooks');
 const cpQuery=require('./cp-query');
+// Hesaplanmış sütun gövdesinin sürümü (tek tanım; cp-computed-task.js buradan okur). Satır demeti
+// sözleşmesi değişince artar. 2 (2026-12): CP Checklist kaldırıldı; demet 8 alan (checklist/orderKey/optionId yok).
+const COLUMNS_VERSION=2;
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const DECISION_FACTOR=3;
 const WARM_BASE_BYTES=96*1024*1024;
@@ -32,41 +34,15 @@ function incomplete(out){
   return failure('COMPUTE_WORKER_FAILED',500,'Hesaplama işçisi tamamlanamadı.','Compute worker failed.');
 }
 
-const MAX_OVERLAY=5000,MAX_KEY=512,MAX_ANSWER_BYTES=16*1024;
-/* Gövde: { version:1, lang:'tr'|'en', since?:<önceki yanıtın token'ı>,
-     answers?:{ "<sipariş|opsiyon>::<kalem>": cevap | null } }
-   answers: istemcinin henüz sunucuya ulaşmamış (checklist senkron kuyruğundaki)
-   KENDİ cevapları. Yalnız bu kullanıcının bu hesabında sunucu cevaplarının üstüne
-   konur; diske yazılmaz, başka kullanıcıya ya da önbellekteki başka anahtara geçmez.
-   Senkron tamamlanınca istemci göndermeyi bırakır (kuyruk boşalır). */
+/* Gövde: { version:1, lang:'tr'|'en', since?:<önceki yanıtın token'ı> }. */
 function validateRequest(raw,{extra=null}={}){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw invalid('body');
   if(raw.version!==1)throw invalid('version');
   const lang=raw.lang==='en'?'en':raw.lang==null||raw.lang==='tr'?'tr':null;
   if(!lang)throw invalid('lang');
   if(raw.since!=null&&(extra||typeof raw.since!=='string'||!TOKEN.test(raw.since)))throw invalid('since');
-  for(const key of Object.keys(raw))if(!['version','lang','since','answers'].includes(key)&&key!==extra)throw invalid(key);
-  let answers=null;
-  if(raw.answers!=null){
-    if(typeof raw.answers!=='object'||Array.isArray(raw.answers))throw invalid('answers');
-    const keys=Object.keys(raw.answers);
-    if(keys.length>MAX_OVERLAY)throw invalid('answers');
-    answers={};
-    for(const key of keys.sort()){
-      const value=raw.answers[key];
-      if(!key||key.length>MAX_KEY||key.lastIndexOf('::')<=0)throw invalid('answers.key');
-      if(value!==null&&(typeof value!=='object'||Array.isArray(value)||typeof value.state!=='string'||value.state.length>64||JSON.stringify(value).length>MAX_ANSWER_BYTES))throw invalid('answers.value');
-      answers[key]=value;
-    }
-    if(!keys.length)answers=null;
-  }
-  return {lang,since:raw.since||null,answers};
-}
-function overlayAnswers(base,overlay){
-  if(!overlay)return base;
-  const out={...(base||{})};
-  for(const [key,value] of Object.entries(overlay)){if(value===null)delete out[key];else out[key]=value;}
-  return out;
+  for(const key of Object.keys(raw))if(!['version','lang','since'].includes(key)&&key!==extra)throw invalid(key);
+  return {lang,since:raw.since||null};
 }
 
 const localDay=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;};
@@ -74,7 +50,7 @@ const localDay=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()
    olmayan bağımlılıklar (iş takvimi; createContextLoader revision). Veri sürümü (override/kaynak, guard
    contextHash/sourceToken) BURAYA GİRMEZ: veri değişimini işçi satır kaynak özetiyle bulur ve yalnız etkilenen
    satırları yeniden hesaplar; diğer karar girdileri (tercihler, kurallar, PLM, transit, dil) barındırıcı
-   anahtarında, cevaplar/görevler/gün barındırıcı içinde izlenir. Kimlik bilinmiyorsa eski (dar) kapsam. */
+   anahtarında, gün barındırıcı içinde izlenir. Kimlik bilinmiyorsa eski (dar) kapsam. */
 function hostScopeOf(captured,context){
   if(captured.userId==null||captured.accessHash==null||!context||!Object.hasOwn(context,'revision'))return hash(JSON.stringify([captured.key,'cp-computed']));
   return hash(JSON.stringify([String(captured.userId),String(captured.accessHash),context.revision,'cp-computed']));
@@ -111,9 +87,9 @@ function workerOptions(options){
    işçideki satırlarla karşılaştırılır. Uyuşmazlıkta ya da yeniden yazım başarısızsa temel düşer ve istek
    gerçek nesille (kira + artımlı plan; değişen satırlar yeniden hesaplanır) yeniden yürütülür. */
 const MAX_LINEAGE=64;
-function createCpComputedService({guard,loadProjection,runCompute,loadContext,loadTasks=async()=>[],today=localDay,maxEntries=8,maxBytes=96*1024*1024,
+function createCpComputedService({guard,loadProjection,runCompute,loadContext,today=localDay,maxEntries=8,maxBytes=96*1024*1024,
   rowPatchLog=null,onRowPatchMismatch=()=>{}}){
-  if(!guard||typeof loadProjection!=='function'||typeof runCompute!=='function'||typeof loadContext!=='function'||typeof loadTasks!=='function')
+  if(!guard||typeof loadProjection!=='function'||typeof runCompute!=='function'||typeof loadContext!=='function')
     throw TypeError('Invalid CP computed service dependencies');
   const cache=new Map(),latest=new Map(),bases=new Map(),building=new Map();let cachedBytes=0;
   const counters={requests:0,hits:0,misses:0,emptyDeltas:0,datasetLoads:0,rowPatchReads:0,rowPatchBuilds:0,rowPatchVerified:0,rowPatchMismatches:0,rowPatchFallbacks:0,coldRetries:0,rowPatchStaleAccepted:0};
@@ -250,27 +226,26 @@ function createCpComputedService({guard,loadProjection,runCompute,loadContext,lo
     const t1=performance.now();
     const profile=captured.profile||req.currentUser;
     const context=loadContext(profile);
-    const t2=performance.now();
-    const tasks=await loadTasks(profile);
-    const service={captureMs:Math.round(t1-t0),contextMs:Math.round(t2-t1),tasksMs:Math.round(performance.now()-t2)};
+    const service={captureMs:Math.round(t1-t0),contextMs:Math.round(performance.now()-t1)};
     assertFresh(req,captured);
-    const contextKey=hash(JSON.stringify([String(context.key),tasks,request.answers]));
+    const contextKey=hash(JSON.stringify([String(context.key)]));
     const scope=JSON.stringify([captured.key,'cp-computed']);
-    const contextValue=request.answers?{...context.value,answers:overlayAnswers(context.value&&context.value.answers,request.answers)}:context.value;
+    const contextValue=context.value;
     // Kararlar yerel güne bağlıdır (istemcide de önbellek gün değişince düşer).
-    const keyOf=generation=>JSON.stringify([captured.key,'cp-computed',generation,contextKey,request.lang,today()]);
+    // COLUMNS_VERSION anahtardadır: demet sözleşmesi değişince eski gövde yeniden kullanılmaz.
+    const keyOf=generation=>JSON.stringify([captured.key,'cp-computed',COLUMNS_VERSION,generation,contextKey,request.lang,today()]);
     const t3=performance.now();
     const loaded=await withDataset(req,captured,signal,async({dataset,extra,options,generation,verifying})=>{
       const key=keyOf(generation),last=latest.get(scope);
       if(!verifying&&!dataset.buffer&&request.since&&last&&last.token===request.since&&last.key===key){
         counters.emptyDeltas++;assertFresh(req,captured);
-        return {short:{generation,cached:true,body:`{"version":1,"lang":${JSON.stringify(request.lang)},"token":${JSON.stringify(last.token)},"delta":true,"total":${last.total},"fields":null,"rows":[],"removed":[]}`,timing:{cached:true,delta:true,changed:0,service}}};
+        return {short:{generation,cached:true,body:`{"version":${COLUMNS_VERSION},"lang":${JSON.stringify(request.lang)},"token":${JSON.stringify(last.token)},"delta":true,"total":${last.total},"fields":null,"rows":[],"removed":[]}`,timing:{cached:true,delta:true,changed:0,service}}};
       }
       if(!verifying&&!dataset.buffer&&!request.since){
         const cached=get(key);
         if(cached){counters.hits++;assertFresh(req,captured);latest.set(scope,{key,token:cached.token,total:cached.total});return {short:{generation,cached:true,body:cached.body,timing:{...cached.timing,cached:true}}};}
       }
-      return run('read-model-cp-computed',{dataset,scopeKey:hostScopeOf(captured,context),lang:request.lang,since:request.since,context:contextValue,tasks,...extra},options);
+      return run('read-model-cp-computed',{dataset,scopeKey:hostScopeOf(captured,context),lang:request.lang,since:request.since,context:contextValue,...extra},options);
     });
     if(loaded.short)return loaded.short;
     counters.misses++;
@@ -283,9 +258,9 @@ function createCpComputedService({guard,loadProjection,runCompute,loadContext,lo
     return {generation,cached:false,body:out.body,timing:{...out.timing,service:{...service,leaseMs:loaded.leaseMs,...(loaded.rowPatch?{rowPatch:loaded.rowPatch}:{}),computeMs:Math.round(performance.now()-t3)}}};
   }
   /* Alt PR 2 (pencereli okuma): POST /api/read-model/cp/query ve /facets.
-     Gövde: { version:1, lang?, answers?, query|facets:<cp-query.js sürüm 1> }.
-     Aynı yetki kapısı, satır kaynağı (bekleyen yama zinciri ya da projeksiyon kirası), kişisel bağlam ve
-     görev süzmesi; hesaplanmış değerler işçide ensureComputed önbelleğinden (bağlam/cevap/gün aynıysa yeniden hesap yok). */
+     Gövde: { version:1, lang?, query|facets:<cp-query.js sürüm 1> }.
+     Aynı yetki kapısı, satır kaynağı (bekleyen yama zinciri ya da projeksiyon kirası) ve kişisel bağlam;
+     hesaplanmış değerler işçide ensureComputed önbelleğinden (bağlam/gün aynıysa yeniden hesap yok). */
   async function read(kind,req,rawBody,{signal}={}){
     const t0=performance.now();
     const captured=guard.capture(req,'cp');
@@ -298,13 +273,12 @@ function createCpComputedService({guard,loadProjection,runCompute,loadContext,lo
     const t1=performance.now();
     const profile=captured.profile||req.currentUser;
     const context=loadContext(profile);
-    const tasks=await loadTasks(profile);
     const service={captureMs:Math.round(t1-t0),contextMs:Math.round(performance.now()-t1)};
     assertFresh(req,captured);
-    const contextValue=request.answers?{...context.value,answers:overlayAnswers(context.value&&context.value.answers,request.answers)}:context.value;
+    const contextValue=context.value;
     const t2=performance.now();
     const loaded=await withDataset(req,captured,signal,({dataset,extra,options})=>
-      run('read-model-cp-query',{dataset,scopeKey:hostScopeOf(captured,context),lang:request.lang,context:contextValue,tasks,kind,request:spec,...extra},options));
+      run('read-model-cp-query',{dataset,scopeKey:hostScopeOf(captured,context),lang:request.lang,context:contextValue,kind,request:spec,...extra},options));
     const {out,generation}=loaded;
     if(!out||!out.result)throw incomplete(out);
     assertFresh(req,captured);
@@ -314,4 +288,4 @@ function createCpComputedService({guard,loadProjection,runCompute,loadContext,lo
   function stats(){return {...counters,entries:cache.size,bytes:cachedBytes,maxEntries,maxBytes,rowPatchBases:bases.size};}
   return {computed,query:(req,body,opts)=>read('query',req,body,opts),facets:(req,body,opts)=>read('facets',req,body,opts),clear,stats};
 }
-module.exports={createCpComputedService,validateRequest};
+module.exports={createCpComputedService,validateRequest,COLUMNS_VERSION};

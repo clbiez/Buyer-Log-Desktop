@@ -1,10 +1,10 @@
 /* Siparişler öncelik worker'ı: yalnız kanonik saf motorlar; ağ, depolama,
-   kimlik bilgisi veya kullanıcı önbelleği yok. Kontrol listesi kapalıdır. */
+   kimlik bilgisi veya kullanıcı önbelleği yok. Yalnız öncelik kuralları. */
 'use strict';
 let ready=false,session=null;
 try{
   importScripts('chronological-values.js','business-rules.js','canonical-fields.js','order-decision-engine.js','backlog-delivery-engine.js',
-    'cp-readiness-engine.js','checklist-components-engine.js','cp-checklist-engine.js','cp-rules-engine.js','orders-priority-engine.js');
+    'cp-readiness-engine.js','cp-rules-engine.js','orders-priority-engine.js');
   ready=true;
 }catch(_){/* Ana iş parçacığı aynı motorla parça parça hesaba düşer. */}
 self.onmessage=function(event){

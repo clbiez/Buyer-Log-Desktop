@@ -2,11 +2,9 @@
  *
  * CoreNectum style-overview → Requests sekmesindeki numune talepleri
  * (Artwork / Fit Sample / Perfect Sign Off …) PLM Sync ile sunucuya alınır
- * (/api/plm-requests/sync) ve burada iki yerde kullanılır:
+ * (/api/plm-requests/sync) ve burada kullanılır:
  *
- *   1) CP KONTROL LİSTESİ — PPS / S-Off / Kritik numune / Artwork soruları
- *      PLM'de onaylı talep varsa kendiliğinden kapanır (cp-checklist-engine
- *      ctx.plmEvidence). Kanıt yoksa soru eskisi gibi sorulur.
+ *   1) CP / Siparişler "PLM Numune" sütunu.
  *   2) MODEL NUMUNE PENCERESİ — model adına sağ tık → "PLM numune talepleri":
  *      PLM'deki tablonun aynısı + kilometre taşı özeti.
  *
@@ -101,14 +99,6 @@
      bitmiş siparişte numuneler onaylı kabul edilir). */
   function orderMilestones(plmId, stage) {
     return Engine.applyOrderStage(plmId ? milestonesFor(plmId) : null, stage);
-  }
-
-  /* CP kontrol listesi kanıt sağlayıcısı (cp-checklist-engine ctx.plmEvidence). */
-  function evidenceForAnalysis(analysis, itemId) {
-    const row = analysis && analysis.sourceRow;
-    const plmId = plmIdOfRow(row, 'cp');
-    const stage = analysis && Engine.isPostProductionStage(analysis.stage) ? analysis.stage : rowStage(row);
-    return Engine.evidenceFor(orderMilestones(plmId, stage), itemId);
   }
 
   /* CP / Siparişler "PLM Numune" sütunu. Kalem sırası sabit; PLM'de talebi
@@ -239,11 +229,6 @@
     const label = text || Engine.STATUS_LABELS[isEn() ? 'en' : 'tr'][status] || status;
     return `<span class="cpaPlm tone-${tone}">${esc(label)}</span>`;
   }
-  function evidenceBadge(evidence) {
-    if (!evidence) return '';
-    const label = Engine.STATUS_LABELS[isEn() ? 'en' : 'tr'][evidence.state] || evidence.state;
-    return `<span class="cpaPlm tone-${evidence.state === 'approved' ? 'ok' : evidence.state === 'rejected' ? 'bad' : 'wait'}" title="${esc([inferenceText(evidence), evidence.requestCode ? `${evidence.subTypeName} · ${evidence.statusName} · ${evidence.requestCode}` : ''].filter(Boolean).join(' — '))}">${evidence.inferredFrom === 'stage' ? esc(L('Üretim sonrası', 'Post-production')) : 'PLM'} · ${esc(label)}</span>`;
-  }
 
   function openForPlm(plmId, title) {
     const id = Engine.numericId(plmId);
@@ -330,7 +315,7 @@
     }
   };
 
-  /* Saklı veri ilk yüklemede CP/Siparişler tablosuna ve kontrol listesine
+  /* Saklı veri ilk yüklemede CP/Siparişler tablosuna
      haber verilir (sütun ve Priority aynı olayla yeniden çizilir). */
   load().then(() => {
     if (!Object.keys(state.models).length) return;
@@ -339,8 +324,8 @@
 
   window.BLPlmSampleRequests = {
     load, sync, syncStep, syncStepSuffix, summaryText, staleProductionPlmIds,
-    entryFor, milestonesFor, orderMilestones, rowStage, evidenceForAnalysis, plmIdOfRow,
-    openForPlm, openForRow, evidenceBadge, columnParts, columnText,
+    entryFor, milestonesFor, orderMilestones, rowStage, plmIdOfRow,
+    openForPlm, openForRow, columnParts, columnText,
     get loaded() { return state.loaded; },
     get updatedAt() { return state.updatedAt; },
   };

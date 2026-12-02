@@ -12,7 +12,6 @@
 
 .cpaBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;cursor:pointer;white-space:nowrap}
 .cpaBtn.sm{height:27px;padding:0 10px}
-.cpaBtnBadge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 5px}
 
 .cpaGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--ui-space-3)}
 .cpaGrid.is-single{grid-template-columns:minmax(0,1fr)}
@@ -99,7 +98,7 @@
 /* PLM BOM detayı: tüm BOM kalemleri bölümü (plm-bom.js) */
 .plmBomFull{display:grid;gap:6px}
 
-/* ---- Kontrol & Kurallar Merkezi (3 Sekmeli Studio) ---- */
+/* ---- Kurallar Merkezi (Öncelik Kuralları & Etiketler) ---- */
 .cpaRulesModal{width:min(1500px,96vw);min-width:min(1000px,96vw);height:auto;max-height:calc(100vh - 2 * var(--ui-space-5));box-sizing:border-box}
 .cpaRulesModal>header{align-items:center;padding:10px var(--ui-space-4)}
 .cpaRulesModal>header>div{min-width:0}
@@ -107,37 +106,12 @@
 .cpaRulesModal>header button{display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .cpaRulesModal>header button .ic{width:15px;height:15px}
 .cpaStudioNavBar{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);padding:0 var(--ui-space-4);flex-wrap:wrap}
-.cpaStudioTabs{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;overflow-x:auto}
-.cpaStudioTabs>button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;cursor:pointer;white-space:nowrap}
-.cpaStudioTabs>button .cpaStudioTabCount{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:19px;padding:0 6px}
 .cpaStudioHeaderRight{display:flex;align-items:center;gap:6px;padding:4px 0}
 .cpaRulesBody{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:8px;padding:var(--ui-space-3) var(--ui-space-4);overflow:hidden}
 .cpaRulesModal>footer{align-items:center;justify-content:space-between;gap:var(--ui-space-3);padding:9px var(--ui-space-4)}
 .cpaRulesCount{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* ---- Sekme 1: İş Listesi (Hızlı Checklist Masası) ---- */
-.cpaQueueSyncBar{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);flex-wrap:wrap;padding:6px 10px}
-.cpaQueueSyncGroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.cpaQueueFilters{display:grid;gap:7px}
-.cpaQuestionPills{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.cpaQuestionPill{display:inline-flex;align-items:center;gap:6px;height:29px;padding:0 10px;cursor:pointer;white-space:nowrap}
-.cpaQueueFilterBar{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(170px,1fr) minmax(170px,1fr) auto;gap:8px;align-items:center}
-.cpaQueueFilterBar input,.cpaQueueFilterBar select{width:100%;height:34px;padding:0 9px;box-sizing:border-box}
-.cpaBulkBar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px}
-.cpaBulkControls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.cpaBulkControls select,.cpaBulkControls input{height:30px;padding:0 9px;box-sizing:border-box}
-.cpaBulkControls input{min-width:210px}
-.cpaQueueScroll{flex:1 1 auto;min-height:220px;max-height:none;overflow:auto;overscroll-behavior:contain}
-.cpaQueueTable th{position:sticky;top:0;padding:7px 8px;white-space:nowrap}
-.cpaQueueTable td{vertical-align:middle}
-.cpaQueueSelectCol{width:34px;min-width:34px;text-align:center}
-.cpaQueueSelectCol input{width:16px;height:16px;margin:0;cursor:pointer}
-.cpaQueueStatusSelect{height:29px;min-width:136px;max-width:210px;padding:0 8px;box-sizing:border-box;cursor:pointer}
-.cpaPartSelectList{display:grid;gap:4px}
-.cpaPartSelectItem{display:flex;align-items:center;justify-content:flex-end;gap:6px}
-.cpaQueueRowActions{display:inline-flex;align-items:center;gap:5px;justify-content:flex-end}
-
-/* ---- Etiket ve Durum Kataloğu (Öncelik Etiketleri & Checklist Durumları) ---- */
+/* ---- Öncelik Etiketi Kataloğu ---- */
 .cpaCatalogCard{display:grid;gap:8px;padding:9px 11px;flex:0 0 auto}
 .cpaCatalogHead{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);flex-wrap:wrap}
 .cpaCatalogHeadTitle{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
@@ -155,15 +129,6 @@
 .cpaToneSwatches{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:32px}
 .cpaToneSwatch{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;cursor:pointer}
 .cpaCatalogFormBtns{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-
-/* ---- Kapsam Hazır Seçimleri (Checklist Scope Presets) ---- */
-.cpaScopePresets{display:grid;gap:7px;padding:9px 10px}
-.cpaScopePresetTabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.cpaScopePresetBtn{height:30px;padding:0 11px;cursor:pointer}
-.cpaScopeInlineRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cpaScopeInlineRow input{width:76px;height:30px;padding:0 8px;text-align:right;box-sizing:border-box}
-.cpaAutoModeSwitch{display:inline-flex;align-items:center;gap:4px;margin-top:2px}
-.cpaAutoModeSwitch button{height:27px;padding:0 10px;cursor:pointer}
 
 .cpaRulesToolbar{position:sticky;top:calc(-1 * var(--ui-space-3));display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);padding:4px 0 6px}
 .cpaRulesTabs{display:inline-flex;align-items:center;overflow:hidden}
@@ -199,11 +164,6 @@
 .cpaRuleHead{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1.15fr) minmax(190px,.8fr);gap:8px;align-items:end}
 .cpaRuleTarget{display:grid;gap:3px;min-width:0}
 .cpaRuleTarget select,.cpaRuleTarget>input{width:100%;height:34px;min-width:0;padding:0 9px;box-sizing:border-box}
-.cpaRuleEvidenceFields{align-self:start}
-.cpaRuleEvidenceChecks{display:flex;align-items:center;gap:12px;min-height:34px;padding:6px 9px;box-sizing:border-box;flex-wrap:wrap}
-.cpaRuleEvidenceChecks .cpaCheck{flex:0 0 auto;gap:6px;min-height:20px}
-.cpaRuleEvidenceChecks .cpaCheck input{flex:0 0 16px;width:16px;height:16px;min-width:16px;margin:0;padding:0}
-.cpaRuleEvidenceChecks .cpaCheck span{min-width:0;white-space:nowrap}
 .cpaRuleReasons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .cpaRuleModeTabs{display:flex;align-items:center;gap:0;margin-top:2px}
 .cpaRuleModeTabs button{height:32px;padding:0 12px;cursor:pointer}
@@ -242,9 +202,6 @@
 
 .cpaRulesToolbarActions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .cpaRulesToolbar .cpaRulesNote{margin:0;min-width:0}
-.cpaChecklistSettingsStrip{display:flex;align-items:center;gap:var(--ui-space-3);flex-wrap:wrap;padding:8px 10px}
-.cpaSwitchLabeled{gap:8px}
-.cpaChecklistSettingsStrip .cpaNote{margin:0}
 .cpaTemplateStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;padding:8px}
 .cpaTemplateTitle{grid-column:1/-1}
 .cpaTemplate{display:grid;gap:3px;justify-items:start;padding:9px 10px;text-align:left;cursor:pointer}
@@ -268,9 +225,6 @@
 .cpaAiResult:empty{display:none}
 .cpaAiFound{display:grid;gap:3px;width:100%;padding:8px}
 .cpaAiFound code{white-space:pre-wrap;word-break:break-word}
-.cpaStatusGroup{display:inline-flex;flex-wrap:wrap;gap:3px}
-.cpaStatusBtn{height:26px;padding:0 8px;cursor:pointer;white-space:nowrap}
-.cpaChecklistAnswerModal{width:min(1100px,96vw)}
 
 .cpaRulesEmpty{display:grid;justify-items:start;gap:5px;padding:22px}
 .cpaRulesEmpty span{max-width:720px}
@@ -286,8 +240,6 @@
   .cpaRuleSummaryMeta{display:none}
   .cpaRuleHead{grid-template-columns:1fr 1fr}
   .cpaRuleNameField{grid-column:1/-1}
-  .cpaRuleQuestionField{grid-column:1/-1}
-  .cpaQueueFilterBar{grid-template-columns:1fr 1fr}
   .cpaCatalogFormGrid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:760px){
@@ -301,7 +253,7 @@
   .cpaRuleSummary{grid-template-columns:1fr;gap:3px}
   .cpaRuleSummary>.cpaPill{max-width:100%}
   .cpaRuleHead{grid-template-columns:1fr}
-  .cpaRuleNameField,.cpaRuleQuestionField{grid-column:auto}
+  .cpaRuleNameField{grid-column:auto}
   .cpaRuleReasons{grid-template-columns:1fr}
   .cpaCondLabels{display:none}
   .cpaCondRow{grid-template-columns:1fr 1fr 30px}
@@ -309,7 +261,7 @@
   .cpaCondValueSpacer,.cpaCondRow>[data-cpa-cond-value],.cpaCondRow .cpaValuePicker{grid-column:1/3}
   .cpaRulesCount{display:none}
   .cpaRulesModal>footer{justify-content:flex-end}
-  .cpaQueueFilterBar,.cpaCatalogFormGrid{grid-template-columns:1fr}
+  .cpaCatalogFormGrid{grid-template-columns:1fr}
 }
 
 /* ---- Orders Requiring Attention: özelleştirilebilir sütunlar ---- */
@@ -392,55 +344,6 @@
 .cpaMix{display:flex;gap:2px;height:12px;overflow:hidden}
 .cpaMixSeg{min-width:4px;padding:0;cursor:pointer}
 
-/* Test raporu aktarımı — önizleme penceresi (ortak cpaModal üzerine). */
-.trModal{width:min(1320px,100%)}
-.trBody{display:grid;gap:var(--ui-space-3);padding:var(--ui-space-3) var(--ui-space-4);overflow:auto}
-.trDrop{display:grid;gap:4px;padding:var(--ui-space-4);text-align:center;cursor:pointer}
-.trChips{display:flex;flex-wrap:wrap;gap:var(--ui-space-2)}
-.trTypes,.trIssues,.trDone{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-3)}
-.trTypeRow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2)}
-.trTypeRow>span:first-child{min-width:260px}
-.trNewItem{display:inline-flex;flex-wrap:wrap;gap:6px}
-.trTypeRow select,.trTypeRow input,.trTable select{height:28px;max-width:260px}
-.trTableWrap{overflow:auto}
-.trTable{width:100%;border-collapse:collapse;table-layout:fixed}
-.trTable th:nth-child(1){width:34px}.trTable th:nth-child(2){width:17%}.trTable th:nth-child(3),.trTable th:nth-child(4){width:11%}.trTable th:nth-child(5){width:15%}.trTable th:nth-child(6){width:13%}.trTable th:nth-child(7){width:15%}
-.trModal .trTable th,.trModal .trTable td{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;overflow-wrap:anywhere}
-.trModal .trBadge{white-space:normal}
-.trTable select{width:100%}
-.trFiles{margin-top:4px}
-.trTable th,.trTable td{padding:6px 8px;text-align:left;vertical-align:top}
-.trTable td small{display:block}
-.trBadge{display:inline-block;max-width:100%;padding:1px 6px}
-.trWarnings{margin:0;padding-left:16px;display:grid;gap:2px}
-.trFile{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trInline{display:flex;align-items:center;gap:4px;margin-top:4px}
-.trStatusPick{flex-direction:column;align-items:stretch;gap:2px}
-.trStatusPick select{width:100%;max-width:100%}
-.trAiBar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2) var(--ui-space-3);padding:var(--ui-space-3)}
-.trAiBar small{flex:1 1 320px}
-.trAi{display:grid;gap:3px;margin-top:6px;padding:6px 8px}
-.trAi p{margin:0}
-.trAi .cpaBtn{justify-self:start;height:auto;min-height:24px;white-space:normal;text-align:left}
-
-.cpaChecklistOverview{flex:1 1 auto;min-height:0;overflow:auto;}
-.cpaChecklistOverview>.cpaCard>header{display:none;}
-.cpaChecklistOverview .cpaCardBody{padding:0;}
-.cpaCheckSummary{display:flex;align-items:center;gap:16px;padding:14px 16px;}
-.cpaCheckSummary>div:last-child{display:grid;gap:4px;min-width:0;}
-.cpaCheckRing{display:grid;place-items:center;position:relative;isolation:isolate;flex:0 0 72px;width:72px;height:72px;}
-.cpaCheckRing:before{content:'';position:absolute;inset:6px;}
-.cpaCheckTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-.cpaCheckTile{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;padding:12px;text-align:left;cursor:pointer;}
-.cpaCheckTile:hover{transform:translateY(-2px);}
-.cpaCheckTileHead{display:flex;align-items:center;gap:8px;}
-.cpaCheckTileHead b{flex:1;min-width:0;}
-.cpaCheckTile>small{overflow-wrap:anywhere;}
-.cpaCheckTileCounts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;}
-.cpaCheckTileCounts>span{padding:3px 6px;}
-@container ovw (max-width:520px){.cpaCheckTiles{grid-template-columns:minmax(0,1fr);}.cpaCheckSummary{padding:10px;gap:10px;}}
-@media(prefers-reduced-motion:reduce){.cpaCheckTile:hover{transform:none;}}
-
 .cpaRuleFieldset{margin:0;padding:0;min-width:0;display:contents}
 .cpaRuleFieldset[disabled]{display:grid;gap:9px;opacity:.72}
 .cpaManagedStrip{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;padding:8px 12px}
@@ -448,19 +351,13 @@
 .cpaManagedRemoved>b{margin-right:4px}
 .cpaManagedRemovedItem{display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 8px}
 .cpaRuleManagedNote{margin:0 0 8px}
-.trParts{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}
-.trParts>small{flex:1 0 100%}
-.trElementPick{flex-wrap:wrap}
-.trElementPick>span{flex:1 0 100%}
-.trElementPick input{min-width:0;width:100%}
-.trVerify{align-items:flex-start}
 
-/* Studio geometry shared by queue, catalogs and rule editors. */
+/* Studio geometry shared by catalogs and rule editors. */
 .cpaStudioModal{height:min(900px,calc(100vh - 2 * var(--ui-space-5)))}
 .cpaStudioBody{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:var(--ui-space-3)}
 .cpaStudioHeaderRight{flex:0 0 auto}
 .cpaStudioHeaderRight .cpaSeg button{width:auto;padding:0 12px}
-.cpaStudioRulesPane,.cpaStudioQueue{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:var(--ui-space-3)}
+.cpaStudioRulesPane{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;gap:var(--ui-space-3)}
 .cpaStudioRulesPane .cpaCatalogCard{max-height:50vh;overflow:auto}
 .cpaStudioEmptyBox{display:grid;gap:var(--ui-space-2);padding:var(--ui-space-4);justify-items:start}
 .cpaCatalogHead>div{display:grid;gap:4px;flex:1 1 420px}
@@ -471,33 +368,21 @@
 .cpaCatalogTagActions{justify-content:flex-end}
 .cpaCatalogFormGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cpaCatalogFormToneRow{display:flex;align-items:center;gap:var(--ui-space-2);flex-wrap:wrap}
-.cpaBuiltInStatusesRow{display:flex;align-items:center;gap:var(--ui-space-2);flex-wrap:wrap}
-.cpaStatusBadgeChip{display:inline-flex;align-items:center;gap:5px;padding:4px 6px}
-.cpaSwitchRow{display:flex;align-items:center;gap:var(--ui-space-2)}
-.cpaSwitchRow>span{display:grid;gap:3px}
 .cpaRulesTopBar,.cpaRulesTopActions,.cpaRestoreBar{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);flex-wrap:wrap}
 .cpaRulesTopBar>div:first-child{display:grid;gap:3px}
 .cpaTemplatesMenu{position:relative}
 .cpaTemplatesPopover{position:absolute;right:0;display:grid;width:min(380px,70vw);max-height:260px;overflow:auto;padding:var(--ui-space-2)}
 .cpaTemplateChoice{display:grid;gap:4px;text-align:left;padding:var(--ui-space-2);cursor:pointer}
-.cpaQueueFilterBar{grid-template-columns:minmax(220px,1.5fr) minmax(170px,1fr) minmax(170px,1fr)}
-.cpaBulkBar>select,.cpaBulkBar>input{height:30px;padding:0 9px}
-.cpaBulkBar>input{flex:1 1 210px;min-width:140px}
-.cpaSetPartsInline{display:flex;align-items:center;gap:4px}
-.cpaQueueTable .chk{width:30px}
-.cpaQueueTable .chk input{width:16px;height:16px}
 @media(max-width:1100px){
  .cpaStudioHeaderRight{flex-wrap:wrap;justify-content:flex-end}
  .cpaCatalogTagRow{flex-wrap:wrap;gap:5px}
  .cpaCatalogTagBadges{margin-left:auto}
  .cpaCatalogTagActions{margin-left:auto}
- .cpaQueueFilterBar{grid-template-columns:1fr 1fr}
- .cpaQueueFilterBar input{grid-column:1/-1}
 }
 @media(max-width:760px){
  .cpaStudioModal>header{flex-wrap:wrap}
  .cpaStudioHeaderRight{width:100%;justify-content:space-between}
- .cpaCatalogFormGrid,.cpaQueueFilterBar{grid-template-columns:1fr}
+ .cpaCatalogFormGrid{grid-template-columns:1fr}
  .cpaStudioRulesPane .cpaCatalogCard{max-height:45vh}
  .cpaCatalogTagBadges{display:none}
  .cpaStudioModal>footer>.cpaNote{max-width:70%}
@@ -505,7 +390,7 @@
 
 /* Compact Overview summary and draft-oriented rule editing. */
 .cpaOverviewCompact{display:grid;gap:var(--ui-space-3);padding:var(--ui-space-3)}
-.cpaOverviewMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2)}
+.cpaOverviewMetrics{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2)}
 .cpaOverviewMetric{display:grid;gap:4px;min-width:0;padding:var(--ui-space-3);cursor:pointer}
 .cpaOverviewActions{display:flex;align-items:center;gap:var(--ui-space-2);flex-wrap:wrap}
 .cpaOverviewDetails>summary,.cpaAdvancedModes>summary{padding:var(--ui-space-2) 0;cursor:pointer}
@@ -560,122 +445,13 @@
 .cpaPlainColumns .cpaPill{justify-self:start;white-space:normal}
 .cpaManualFields{display:grid;gap:var(--ui-space-4);padding-top:var(--ui-space-4)}
 .cpaRuleDetail .cpaRuleHead{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.cpaRuleDetail .cpaRuleQuestionField,.cpaRuleDetail .cpaRuleEvidenceFields{grid-column:1/-1}
 .cpaRuleDetail .cpaAdvancedModes>summary{padding:var(--ui-space-3) 0}
 .cpaRuleDetail .cpaRulePreview{padding:var(--ui-space-4);gap:var(--ui-space-2)}
 .cpaRuleDetail .cpaCondRow{grid-template-columns:minmax(150px,1.2fr) minmax(110px,.8fr) minmax(120px,1fr) 28px 28px}
 .cpaRuleDetail .cpaCondLabels{display:none}
 @media(max-width:1100px){.cpaRuleWorkspace{grid-template-columns:240px minmax(0,1fr)}.cpaRuleDetail .cpaRuleBody{padding:var(--ui-space-4)}.cpaRuleDetail .cpaCondRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px 28px}.cpaRuleDetail .cpaCondRow>.cpaCondOperand:first-child{grid-column:1/-1}.cpaPlainColumns{grid-template-columns:1fr}}
-@media(max-width:760px){.cpaRuleWorkspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.cpaLibraryHead{padding:var(--ui-space-3);gap:var(--ui-space-2)}.cpaLibraryList{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:150px}.cpaLibraryItem{width:240px;padding:var(--ui-space-3)}.cpaLibraryFoot{display:none}.cpaLibrarySearch>span{display:none}.cpaRuleDetail .cpaRuleBar{padding:var(--ui-space-3)}.cpaRuleDetail .cpaRuleHead,.cpaRuleDetail .cpaRuleReasons{grid-template-columns:minmax(0,1fr)}.cpaRuleDetail .cpaRuleQuestionField,.cpaRuleDetail .cpaRuleEvidenceFields{grid-column:auto}.cpaAiFirst{padding:var(--ui-space-3)}.cpaRuleDetail .cpaRuleBody{gap:var(--ui-space-4)}.cpaRulesTopBar small{display:none}}
+@media(max-width:760px){.cpaRuleWorkspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.cpaLibraryHead{padding:var(--ui-space-3);gap:var(--ui-space-2)}.cpaLibraryList{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:150px}.cpaLibraryItem{width:240px;padding:var(--ui-space-3)}.cpaLibraryFoot{display:none}.cpaLibrarySearch>span{display:none}.cpaRuleDetail .cpaRuleBar{padding:var(--ui-space-3)}.cpaRuleDetail .cpaRuleHead,.cpaRuleDetail .cpaRuleReasons{grid-template-columns:minmax(0,1fr)}.cpaAiFirst{padding:var(--ui-space-3)}.cpaRuleDetail .cpaRuleBody{gap:var(--ui-space-4)}.cpaRulesTopBar small{display:none}}
 
 .cpaCatalogDisclosure{flex:0 0 auto;min-width:0}
 .cpaCatalogDisclosureSummary{display:flex;width:100%;justify-content:space-between;box-sizing:border-box}
 .cpaCatalogDisclosure[open]>.cpaCatalogCard{margin-top:var(--ui-space-2)}
-
-/* Focus View geometry. Appearance belongs to shared Manifest. */
-.trModal.trFocusCenter{width:min(1700px,calc(100vw - 32px));height:min(1050px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}
-.trFocusCenter>.trCenterHeader{padding:var(--ui-space-4) var(--ui-space-5);min-height:84px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-4)}
-.trCenterHeader>div:first-child{min-width:0}
-.trCenterHeader small{display:block;margin-top:5px}
-.trCenterActions{display:flex;align-items:center;gap:var(--ui-space-2)}
-.trFocusCenter>.trBody{display:block;position:relative;padding:0;flex:1;min-height:0;overflow:hidden}
-.trFocusWorkspace{display:flex;flex-direction:column;height:100%;min-height:0}
-.trFocusToolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-4);padding:14px var(--ui-space-5);flex-shrink:0}
-.trFocusSelection{display:flex;align-items:center;gap:var(--ui-space-3);min-width:0;flex:1}
-.trFocusSelection>label{flex-shrink:0}
-.trFocusSelection>select{width:min(680px,100%);min-width:180px;height:var(--ui-control-height)}
-.trFocusMeta{white-space:nowrap}
-.trFocusColumns{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);flex:1;min-height:0}
-.trFocusAnalysis,.trFocusReport{min-width:0;min-height:0;overflow:auto;scrollbar-width:thin}
-.trFocusModel{display:flex;gap:var(--ui-space-5);padding:var(--ui-space-5)}
-.trFocusPicture{width:180px;height:190px;flex-shrink:0;padding:0;display:grid;place-items:center;overflow:hidden}
-.trFocusPicture img{width:100%;height:100%;object-fit:contain}
-.trFocusPicture>span{padding:var(--ui-space-3)}
-.trFocusIdentity{min-width:0;align-self:center}
-.trFocusIdentity h2{margin:8px 0}
-.trFocusMono{overflow-wrap:anywhere;margin:0 0 10px}
-.trFocusMatch{margin-top:12px}
-.trFocusMatch summary{cursor:pointer}
-.trFocusMatch[open]>summary{margin-bottom:10px}
-.trFocusMatch input,.trFocusMatch select{width:100%;margin:5px 0}
-.trFocusMatch .cpaBtn{margin-top:7px}
-.trFocusAi{padding:var(--ui-space-5);display:grid;gap:var(--ui-space-4)}
-.trFocusAi>.trAi{margin:0;padding:0;gap:var(--ui-space-3)}
-.trFocusAi>.trAi>p{margin:0}
-.trFocusAi .trAi .trWarnings{gap:8px}
-.trFocusWarnings:empty{display:none}
-.trFocusWarnings p{margin:0 0 8px}
-.trFocusNotice{padding:var(--ui-space-3);margin:0}
-.trFocusDecision{display:grid;gap:var(--ui-space-3);padding:var(--ui-space-4)}
-.trFocusDecision h3{margin:0}
-.trFocusDecision>label{display:grid;gap:5px}
-.trFocusDecision select{max-width:100%;width:100%;height:var(--ui-control-height)}
-.trFocusDecision .trInline{align-items:flex-start}
-.trFocusDecision>.trFocusInclude{display:flex;align-items:flex-start}
-.trFocusInclude input{margin-top:5px;flex-shrink:0}
-.trFocusTabs{position:sticky;top:0;display:flex;gap:var(--ui-space-5);padding:0 var(--ui-space-5)}
-.trFocusTabs button{min-height:46px;white-space:nowrap;padding:10px 0}
-.trFocusSource{padding:var(--ui-space-5);overflow-wrap:anywhere}
-.trFocusSource h2{margin:8px 0 12px}
-.trFocusSource h3{margin:0 0 16px}
-.trFocusVerdict{display:flex;align-items:center;gap:var(--ui-space-3);margin:18px 0}
-.trFocusTests{width:100%;border-collapse:collapse;table-layout:auto;text-align:left}
-.trFocusTests th,.trFocusTests td{padding:11px 9px;vertical-align:top}
-.trFocusTests td small{display:block;margin-top:4px}
-.trFocusTests td p{margin:5px 0 0}
-.trFocusEvidence{margin:20px 0;padding:var(--ui-space-4)}
-.trFocusEvidence p{margin:8px 0 0}
-.trFocusTechnical{margin-top:18px}
-.trFocusTechnical summary{cursor:pointer;padding:12px 0}
-.trFocusFile{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);padding:14px 0;text-decoration:none;overflow-wrap:anywhere}
-.trFocusFile span{flex-shrink:0}
-.trFocusNote{display:grid;gap:var(--ui-space-2);margin:22px 0}
-.trFocusNote textarea{padding:var(--ui-space-3);min-height:170px;width:100%;resize:vertical}
-.trFocusSource>.trIssues{margin-top:18px}
-.trFocusActivity{padding-left:20px;display:grid;gap:18px}
-.trFocusCenter>.trCenterFooter{display:flex;align-items:center;gap:var(--ui-space-3);padding:12px var(--ui-space-5);min-height:60px;flex-shrink:0}
-.trCenterFooter>[data-tr-save-state]{margin-right:auto}
-.trFocusEmpty{margin:auto;max-width:730px;padding:var(--ui-space-6);text-align:left}
-.trFocusEmpty h2{margin:15px 0}
-.trFocusEmpty p{margin:0 0 22px}
-.trFocusEmptyActions{display:flex;gap:var(--ui-space-3);margin-bottom:18px}
-.trHistoryDrawer{position:absolute;left:0;top:0;bottom:0;width:min(390px,90%);display:flex;flex-direction:column}
-.trHistoryHead{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 10px;gap:12px}
-.trHistoryHead h2{margin:0}
-.trHistorySearch{display:block;padding:6px 18px 15px}
-.trHistorySearch input{width:100%;height:var(--ui-control-height);padding:8px 10px}
-.trHistoryList{flex:1;min-height:0;overflow:auto;padding:0 10px}
-.trHistoryItem{display:flex;gap:5px;align-items:center;padding:3px 0}
-.trHistoryOpen{padding:15px 10px;display:grid;gap:7px;flex:1;min-width:0;text-align:left}
-.trHistoryOpen b{overflow-wrap:anywhere}
-.trHistoryFoot{padding:15px 18px;margin:0}
-.trModelPreview{padding:var(--ui-space-4);max-width:90vw;max-height:90dvh}
-.trModelPreview>button{display:block;margin-left:auto}
-.trModelPreview>img{display:block;max-width:80vw;max-height:75dvh;object-fit:contain}
-@media(max-width:1050px){.trFocusModel{gap:var(--ui-space-4);padding:var(--ui-space-4)}
-.trFocusPicture{width:135px;height:150px}
-.trFocusAi,.trFocusSource{padding:var(--ui-space-4)}
-.trFocusToolbar{padding:12px var(--ui-space-4)}
-.trFocusMeta{display:none}
-.trFocusSelection{display:block}
-.trFocusSelection>label{display:block;margin-bottom:5px}
-.trFocusSelection>select{width:100%}
-.trFocusTabs{gap:var(--ui-space-3);padding:0 var(--ui-space-4)}
-}
-@media(max-width:760px){.trModal.trFocusCenter{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
-.trFocusCenter>.trCenterHeader{padding:12px;min-height:82px;gap:8px;flex-wrap:wrap}
-.trCenterActions{margin-left:auto}
-.trFocusColumns{display:block;overflow:auto}
-.trFocusAnalysis,.trFocusReport{overflow:visible}
-.trFocusTabs{position:static}
-.trFocusCenter>.trCenterFooter{padding:10px;gap:6px;flex-wrap:wrap}
-.trCenterFooter>[data-tr-save-state]{width:100%}
-.trFocusEmpty{padding:24px 18px}
-.trFocusEmptyActions{flex-wrap:wrap}
-.trFocusPicture{width:125px;height:140px}
-}
-.trFocusCenter>.trCenterHeader .cpaBtn{width:auto;padding:0 var(--ui-space-3);flex-shrink:0}
-.trFocusCenter section{display:block}
-.trFocusCenter .trAiBar{display:grid;gap:var(--ui-space-2)}
-.trFocusCenter .trFocusModel{display:flex}
-.trFocusCenter .trFocusAi,.trFocusCenter .trFocusDecision{display:grid}

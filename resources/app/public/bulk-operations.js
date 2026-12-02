@@ -70,7 +70,7 @@
       });
     }
     function counts(receipt){return ['accepted','rejected','unknown'].map(status=>`${receipt.outcomes.filter(item=>item.status===status).length} ${status==='accepted'?T('onaylandı','acknowledged'):status==='rejected'?T('reddedildi','rejected'):T('belirsiz','unconfirmed')}`).join(' · ');}
-    const moduleLabel=value=>value==='cp'?'CP Tracker':value==='collection'?T('Koleksiyon','Collection'):value==='supplier-prices'?T('Üretici fiyatları','Supplier prices'):value==='checklist'?'Checklist':value;
+    const moduleLabel=value=>value==='cp'?'CP Tracker':value==='collection'?T('Koleksiyon','Collection'):value==='supplier-prices'?T('Üretici fiyatları','Supplier prices'):value;
     function outcomeList(receipt){return receipt.outcomes.filter(item=>item.status!=='accepted').slice(0,100).map(item=>`<p><b>${esc(item.label||item.key)}</b> · ${esc(labels[item.status]?.()||item.status)}${item.code==='NEWER_ANSWER'?' · '+esc(T('Daha güncel yanıt korundu','Newer answer preserved')):''}</p>`).join('');}
     function relatedList(receipt){return (receipt.related||[]).map(item=>`<p>${esc(item.module==='quotations'?T('Fiyat talepleri','Quotation records'):T('Model görselleri','Model images'))}: ${esc(item.status==='accepted'?T('kayıt onaylandı','save acknowledged'):T('kontrol gerekiyor','review required'))}</p>`).join('');}
     async function result(receipt,spec){

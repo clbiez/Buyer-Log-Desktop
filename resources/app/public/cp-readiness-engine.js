@@ -363,7 +363,7 @@
     if (delivery && delivery.deliveryOutcome === 'UNKNOWN' && delivery.transitRuleMissing && stageFromStatus === 'PRODUCTION') {
       const partial = (Array.isArray(row && row._logisticSegments) ? row._logisticSegments : []).find(segment => segment && segment.kind === 'partial');
       if (partial) {
-        // Yalnız teslimat hesabı tekrarlanır (sinyaller zaten segment bazlı); karar/checklist yeniden kurulmaz.
+        // Yalnız teslimat hesabı tekrarlanır (sinyaller zaten segment bazlı); karar yeniden kurulmaz.
         const shippedRow = {
           ...row,
           [F.status]: partial.status,
@@ -424,8 +424,7 @@
       calculationStatus: deliveryOutcome === 'UNKNOWN' ? 'UNKNOWN' : 'KNOWN',
       reasons: reasons.map(code => ({ code })),
     };
-    /* v7.0.290 — "Sadece kullanıcının ayarladığı kural ve checklistler
-       çalışsın." Motorun tarih/sebep tabanlı önerisi (systemPriority) artık
+    /* v7.0.290 — "Sadece kullanıcının ayarladığı kurallar çalışsın." Motorun tarih/sebep tabanlı önerisi (systemPriority) artık
        Aksiyon Önceliğini KENDİLİĞİNDEN yükseltmez: silinen bir yerleşik kural
        gizli eşik olarak yaşamaya devam ediyordu. Başlangıç Yolunda'dır; öncelik
        yalnız kullanıcının (ve Moderatörün yayımladığı) kurallarla yükselir.

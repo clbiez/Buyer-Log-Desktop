@@ -325,7 +325,7 @@ function defaultOverrides() {
     // Matching Rule ekranından yeniden değiştirebilir.
     antrepoMatchConfigVersion: 3,
     // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP öncelik
-    // kuralları / checklist soruları ve "tüm kullanıcılardan sil" kimlikleri.
+    // kuralları ve "tüm kullanıcılardan sil" kimlikleri.
     // Master kural yayınıyla dağılır; kullanıcıların kendi kurallarına dokunmaz.
     tableReportLayouts: {version:1,slots:{}},
     cpManagedRules: { version: 1, rules: [], deletedRuleIds: [] },
@@ -673,17 +673,23 @@ function replaceTableReportLayout(body,actor){
   ov.tableReportLayouts=current;ov._revisions.tableReportLayouts=(Number(ov._revisions.tableReportLayouts)||0)+1;
   return schema.normalize(saveOverrides(ov,ov._revision).tableReportLayouts);
 }
-function normalizeCpManagedRules(value) {
+/* 2026-12 — CP Checklist kaldırıldı: normalizeManagedRules checklist
+   kurallarını ve onlara bağlı kuralları düşürür, eski checklistStatuses
+   alanı yazılmaz. Düşen kimlikler (retiredRuleIds) yalnız okuma yanıtına
+   girer ki istemci bunlara bağlı KİŞİSEL kuralları da düşürebilsin
+   (cp-rules-engine effectiveRules); kalıcı şemaya yazılmaz. */
+function normalizeCpManagedRules(value, { withRetired = false } = {}) {
   const Rules = require('../public/cp-rules-engine');
   const clean = Rules.normalizeManagedRules(value);
+  const retired = withRetired && Array.isArray(clean.retiredRuleIds) ? clean.retiredRuleIds : [];
   return {
     version: 1,
     rules: clean.rules,
     deletedRuleIds: clean.deletedRuleIds,
     priorityCatalog: clean.priorityCatalog || [],
-    checklistStatuses: clean.checklistStatuses || [],
     updatedAt: clean.updatedAt,
     updatedBy: clean.updatedBy,
+    ...(retired.length ? { retiredRuleIds: retired } : {}),
   };
 }
 function replaceCpManagedRules(value, expectedRevision = null, actor = null) {

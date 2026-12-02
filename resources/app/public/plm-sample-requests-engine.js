@@ -6,16 +6,15 @@
  *     filterCriterias:[{ filterColumnName:'styleId', filterOperator:0, filterValue:'<styleId>' }] }
  *   → data.coreNectumResultData.requestListResult[]
  *
- * Bu motor HAM kaydı Buyer Log'un okuduğu küçük şekle çevirir ve CP kontrol
- * listesinin "PPS / S-Off / Kritik numune / Artwork onayı alındı mı?"
- * sorularına PLM KANITI üretir.
+ * Bu motor HAM kaydı Buyer Log'un okuduğu küçük şekle çevirir ve
+ * "PPS / S-Off / Kritik numune / Artwork onayı alındı mı?" için PLM KANITI
+ * üretir.
  *
- * DÜRÜSTLÜK KURALI (cp-checklist-engine ile aynı): PLM'de talep YOKSA bu
- * "onay yok" demek DEĞİLDİR. Kanıt yalnız gerçekten var olan talepten üretilir;
- * talep yoksa kanıt da yoktur ve soru eskisi gibi kullanıcıya sorulur.
+ * DÜRÜSTLÜK KURALI: PLM'de talep YOKSA bu "onay yok" demek DEĞİLDİR. Kanıt
+ * yalnız gerçekten var olan talepten üretilir; talep yoksa kanıt da yoktur.
  *
  * SAF: DOM yok, fetch yok, AI yok. Sunucu (normalize/saklama) ve istemci
- * (CP kontrol listesi, numune penceresi) AYNI sınıflandırmayı kullanır.
+ * (numune penceresi) AYNI sınıflandırmayı kullanır.
  */
 (function (root, factory) {
   const api = factory();
@@ -30,8 +29,7 @@
      sınıflandırılır; ad da tanınmazsa "açık" sayılır (onaylı SAYILMAZ). */
   const STATUS_BY_ID = Object.freeze({ 14: STATUS.APPROVED, 9: STATUS.OPEN });
 
-  /* Kilometre taşları CP kontrol listesi kimlikleriyle BİREBİR aynıdır
-     (cp-checklist-engine ITEMS). Böylece eşleme tek yerde durur. */
+  /* PLM numune kilometre taşları. Eşleme tek yerde durur. */
   const MILESTONES = Object.freeze(['pps', 'soff', 'criticalSample', 'artwork']);
 
   /* Canlı veride görülen alt tip kimlikleri. Diğerleri addan eşlenir. */
