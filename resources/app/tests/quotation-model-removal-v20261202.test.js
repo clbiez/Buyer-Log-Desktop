@@ -141,3 +141,14 @@ test('model yeniden eklendikten sonra geri alma hücrede ikinci etkin satır aç
   store.setLinesRemoved(owner, a.id, ['l2A', 'l2B'], false);
   assert.equal(line(fresh(a.id), 'l2A').approved, false);assert.equal(line(fresh(b.id), 'l2A').approved, true);
 });
+
+test('çoğaltma birleşimi: silinmiş satır, yeniden eklenen boş etkin satırı fazlalık saydırıp düşürmez', () => {
+  const base = { id: 'q-r', source: 'collection', ownerId: owner.id, updatedAt: '2026-12-02T09:00:00.000Z', manufacturers: [{ name: 'A' }, { name: 'B' }],
+    items: [{ id: 'old', modelKey: 'kol:1', manufacturer: 'A', price: '3', removed: true, rev: 2, updatedAt: '2026-12-02T09:00:00.000Z', history: [{ id: 'e1', type: 'remove', at: '2026-12-02T09:00:00.000Z', by: 'owner' }] }] };
+  const a = { ...base, updatedAt: '2026-12-02T10:00:00.000Z', items: [...base.items, { id: 'newA', modelKey: 'kol:1', manufacturer: 'A', price: '', rev: 0, history: [] }] };
+  const b = { ...base, updatedAt: '2026-12-02T10:01:00.000Z', items: [...base.items, { id: 'b', modelKey: 'kol:1', manufacturer: 'B', price: '', rev: 0, history: [] }] };
+  for (const merged of [ledger.mergeRequestCopies(a, b), ledger.mergeRequestCopies(b, a)]) {
+    assert.ok(merged.items.some(item => item.id === 'newA'), 'yeniden eklenen etkin satır kalır');
+    assert.ok(merged.items.some(item => item.id === 'old' && item.removed), 'silinmiş satır geçmişiyle kalır');
+  }
+});

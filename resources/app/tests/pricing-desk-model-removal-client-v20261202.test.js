@@ -29,6 +29,8 @@ function fakeServer(initial) {
       const next = { ...current, ...body, items: body.items.map(item => { const prior = known.get(item.id);if (!prior) return { ...item, rev: item.price ? 1 : 0 };
         if (item.rev != null && Number(item.rev) < (prior.rev || 0)) return { ...item, price: prior.price, approved: prior.approved, dropped: prior.dropped, rev: prior.rev };
         const changed = prior.price !== item.price || !!prior.approved !== !!item.approved;return { ...item, rev: changed ? (prior.rev || 0) + 1 : prior.rev || 0 }; }) };
+      // Gerçek sunucu (keepConcurrentLines): kayıtta gönderilmeyen satırlar (ör. silinmiş satırlar) korunur.
+      const sent = new Set(body.items.map(item => item.id));next.items = [...next.items, ...current.items.filter(item => !sent.has(item.id))];
       server.requests.set(id, next);return { request: clone(next) };
     }
     m = url.match(/^\/api\/quotations\/([^/]+)\/lines\/removed$/);
@@ -192,4 +194,25 @@ test('MB Ay değeri dilden bağımsız YYYY-MM; panelde aktif dilde ay adı', ()
   assert.match(tr.mbMonthDisplay('2027-06'), /Haziran 2027/i);
   assert.match(make('en', () => '').mbMonthDisplay('2027-06'), /June 2027/);
   assert.equal(tr.mbMonthDisplay('—'), '—');
+});
+
+/* ---------- Codex incelemesi (PR #1324) ---------- */
+test('karışık seçim: satırlı ve bekleyen model birlikte silinir ve geri alınır (sunucu yanıtı bekleyen modeli geri getirmez)', async () => {
+  const { server, c, req } = await setup();
+  const result = c.api.qRemoveModels(req, ['kol:1', 'kol:9']);assert.equal(await result.done, true);await c.advance(5000);
+  assert.equal(server.requests.get('q1').models.some(model => model.modelKey === 'kol:9'), false, 'bekleyen model sunucuda da kalkar');
+  assert.equal(c.api.qLoad().requests[0].models.some(model => model.modelKey === 'kol:9'), false);
+  await c.api.qRestoreModels(result.record).done;await c.advance(5000);
+  assert.equal(server.requests.get('q1').models.some(model => model.modelKey === 'kol:9'), true);
+  assert.ok(c.api.qLoad().requests[0].items.some(item => item.id === 'l1A'));
+});
+test('yolda olan silme isteği bekleyen iştir (kapanış koruması uyarır)', async () => {
+  const { server, c, req } = await setup();
+  let release;const gate = new Promise(resolve => { release = resolve; });const handle = server.handle;
+  server.handle = async (url, options) => { if (/lines\/removed$/.test(url)) await gate; return handle(url, options); };
+  c.ctx.__server = async (url, options) => server.handle(url, options);
+  const result = c.api.qRemoveModels(req, ['kol:1']);await c.flush();
+  assert.equal(c.api.qHasUnsavedWork(), true);
+  release();await result.done;await c.flush();
+  assert.equal(c.api.qHasUnsavedWork(), false);
 });

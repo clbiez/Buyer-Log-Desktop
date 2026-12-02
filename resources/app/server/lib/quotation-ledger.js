@@ -199,6 +199,9 @@ function withoutRedundantLines(items, modelKeys) {
   for (const item of items) {
     if (!inScope(item)) continue;
     const cell = cellOf(item);
+    // Silinmiş satır (removed) geçmiş için her zaman kalır ama hücreyi "dolu" saymaz: model yeniden
+    // eklendiğinde yeni (henüz durumsuz) etkin satır fazlalık sayılıp düşmez.
+    if (item.removed) continue;
     if (lineHasState(item)) stateful.add(cell);
     else if (!keep.has(cell) || String(item.id) < keep.get(cell)) keep.set(cell, String(item.id));
   }

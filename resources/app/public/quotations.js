@@ -417,7 +417,7 @@
      yalnız bellekte). Diğer modüllerle aynı yoldan (beforeunload → Electron "Kaydedilmemiş
      değişiklikler var" sorusu) kullanıcı durdurulur. Açık matris hücresindeki yazılmış
      ama henüz onaylanmamış değer pricing-desk.js'te bu kontrolden önce kuyruğa alınır. */
-  function qHasUnsavedWork(){return qPendingLines.size>0||qSyncState.inflight>0||qSyncState.unsaved.size>0||qStructuralSaves.size>0;}
+  function qHasUnsavedWork(){return qPendingLines.size>0||qSyncState.inflight>0||qSyncState.unsaved.size>0||qStructuralSaves.size>0||(typeof qRemovalsPending==='number'&&qRemovalsPending>0);}
   if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('beforeunload',event=>{if(!qHasUnsavedWork())return;event.preventDefault();event.returnValue='';});
   // Kaynak etiketi (matris, yapıştırma, Excel dönüşü…) bir sonraki qSave'deki satır olaylarına geçer.
   let qNextLineSource='';
@@ -576,11 +576,16 @@
     }
     return false;
   }
+  // Kuyruktaki/yoldaki silme–geri alma isteği bekleyen iştir (kapanış koruması; kuyruğa girmeden sayılır).
+  let qRemovalsPending=0;
   function qSendLinesRemoved(req,lineIds,removed){
+    qRemovalsPending++;qSyncEmit();
     return qQueue(async()=>{
-      const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/lines/removed`,{method:'POST',body:JSON.stringify({lineIds,removed,source:removed?'manual':'undo'})});
-      if(data.request)qReplaceRequest(data.request);
-      return data;
+      try{
+        const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/lines/removed`,{method:'POST',body:JSON.stringify({lineIds,removed,source:removed?'manual':'undo'})});
+        if(data.request)qReplaceRequest(data.request);
+        return data;
+      }finally{qRemovalsPending=Math.max(0,qRemovalsPending-1);qSyncEmit();}
     });
   }
   function qRemoveModels(req,modelKeys){
@@ -604,7 +609,8 @@
     const done=(async()=>{
       try{
         if(lines.length)await qSendLinesRemoved(req,lines.map(line=>line.id),true);
-        if(models.length)qSave(req);
+        // Sunucu yanıtı talebi yerinde birleştirir ve bekleyen modelleri geri getirir: yerel çıkarma yanıttan sonra yeniden uygulanır.
+        if(models.length){req.models=(req.models||[]).filter(model=>!keys.has(model.modelKey));qPersistLocal();qSave(req);}
         return true;
       }catch(error){return rollback(error);}
     })();
@@ -617,7 +623,8 @@
     const lines=(record.lines||[]).filter(({line})=>!req.items.some(item=>item.id===line.id));
     lines.slice().sort((a,b)=>a.index-b.index).forEach(({line,index})=>req.items.splice(Math.min(index,req.items.length),0,line));
     const models=(record.models||[]).filter(({model})=>!(req.models||[]).some(item=>item.modelKey===model.modelKey)&&!req.items.some(item=>item.modelKey===model.modelKey));
-    models.forEach(({model,index})=>{req.models=req.models||[];req.models.splice(Math.min(index,req.models.length),0,model);});
+    const addModels=()=>{models.forEach(({model,index})=>{if((req.models||[]).some(item=>item.modelKey===model.modelKey))return;req.models=req.models||[];req.models.splice(Math.min(index,req.models.length),0,model);});};
+    addModels();
     qPersistLocal();
     const done=(async()=>{
       try{
@@ -625,7 +632,8 @@
         // Model bu arada aynı üreticiyle yeniden eklendiyse sunucu eski satırı geri getirmez (hücrede tek satır).
         const skipped=Array.isArray(data?.skipped)?data.skipped.length:0;
         if(skipped&&typeof showToast==='function')showToast(qLang(`${skipped} teklif satırı, model aynı üreticiyle yeniden eklendiği için geri getirilmedi.`,`${skipped} quote line(s) were not restored because the model was added again with the same manufacturer.`));
-        if(models.length)qSave(req);
+        // Yanıt bekleyen modelleri sunucu hâline döndürmüş olabilir: geri ekleme yanıttan sonra yeniden uygulanır.
+        if(models.length){addModels();qPersistLocal();qSave(req);}
         return true;
       }catch(error){
         const ids=new Set(lines.map(({line})=>line.id));req.items=req.items.filter(item=>!ids.has(item.id));
