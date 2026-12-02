@@ -2056,14 +2056,6 @@ document.querySelectorAll('[data-order-license-atlas]').forEach(button=>button.a
   }catch(_){showToast(appLang==='en'?'The license atlas module could not be loaded. Please retry.':'Lisans atlası modülü yüklenemedi. Yeniden deneyin.');}
   finally{delete button.dataset.atlasLoading;updateShippingBtnVisibility();}
 }));
-document.getElementById('cpDocumentReviewBtn')?.addEventListener('click',async event=>{
-  const button=event.currentTarget;button.disabled=true;
-  const menu=document.getElementById('cpToolsMenu');if(menu)menu.hidden=true;
-  document.getElementById('cpToolsBtn')?.setAttribute('aria-expanded','false');
-  try{await window.BLPerf.ensureFeature('testReportImport');await window.BLTestReportImport.open();}
-  catch(error){showToast((appLang==='en'?'Document center could not be opened: ':'Belge merkezi açılamadı: ')+(error.message||error));}
-  finally{button.disabled=false;}
-});
 /* CP BOM Kontrol: seçili satır varsa onlar, yoksa görünen (filtrelenmiş) CP
    satırları kapsamdır. Kırılım alanları tablonun sütunlarıdır; değer tablo
    hücresinin düz metniyle aynıdır (filtre ile aynı görünüm). */
@@ -47524,7 +47516,6 @@ function applyLanguage(lang){
   if(document.documentElement) document.documentElement.lang = appLang;
   window.BLLicenseFobCalculator?.refresh();
   window.BLOutputEditor?.refreshLanguage();
-  window.BLLayoutControl?.refreshLanguage();
   window.BLExcelImportWizard?.refreshLanguage();
   saveLang();
   applyStaticI18n();

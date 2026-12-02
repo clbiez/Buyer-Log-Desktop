@@ -60,7 +60,7 @@ const CONTRACTS = Object.freeze({
 
 
   'document-order-extract': Object.freeze({label:{tr:'Belgeden Sipariş Satırları',en:'Order Rows from a Document'},fields:Object.freeze({
-    kind:{type:'string',max:40,hint:{tr:'ex-factory-revision, order-list, status-update, test-report, price-update veya other',en:'ex-factory-revision, order-list, status-update, test-report, price-update or other'}},
+    kind:{type:'string',max:40,hint:{tr:'ex-factory-revision, order-list, status-update, price-update veya other',en:'ex-factory-revision, order-list, status-update, price-update or other'}},
     rowsJson:{type:'string',required:true,max:60000},
     request:{type:'string',max:600},
     sender:{type:'string',max:200},
@@ -457,12 +457,7 @@ function parseStructured(text, source) {
   for (const [name, spec] of Object.entries(contract.fields)) {
     const value = raw[name];
     if (spec.type === 'string[]') {
-      if(['layout-review','layout-control'].includes(normalizedSource)&&value!==undefined){
-        if(!Array.isArray(value)||value.length>spec.items||value.some(item=>!['string','number'].includes(typeof item)||String(item).length>spec.max))errors.push(`invalid-array:${name}`);
-        if(spec.required&&(!Array.isArray(value)||!value.length))errors.push(`missing:${name}`);
-      }
       const list = Array.isArray(value) ? value : (typeof value === 'string' && value.trim() ? [value] : []);
-      if (source === 'test-report-assess' && (!Array.isArray(value) || list.length > spec.items || list.some(item => (typeof item === 'object' ? JSON.stringify(item) : String(item)).length > spec.max * (spec.objects ? 4 : 1)))) errors.push(`shape-or-limit:${name}`);
       // objects: true olan alanda model nesne gönderirse JSON metni olarak korunur (ör. e-posta taslağı).
       // Nesne metni kesilmez (kesik JSON okunamaz): sınırı aşan nesne bütünüyle atılır, içeriği alanın kendi denetleyicisi sınırlar.
       const whole = spec.objects ? spec.max * 4 : 0;

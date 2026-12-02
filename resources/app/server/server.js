@@ -200,6 +200,12 @@ async function runLocalDbMaintenance() {
     const retained = await localDb.pruneJournal();
     if (retained.pruned) markStartup('LOCAL_DB_JOURNAL_RETAINED', retained);
   } catch (error) { logRuntimeFailure('localDbJournalRetention', error); }
+  try {
+    // 8.0.36: kaldırılan Checklist / Test Raporu / Layout Kontrol modüllerinin yerel verisi kalıcı silinir
+    // (ürün sahibi kararı). Bakım deneme onayından sonra çalıştığı için geri dönülen sürüm veriyi bulur.
+    const retired = require('./lib/retired-module-data').purgeRetiredModuleData({ root: SERVER_DATA_ROOT });
+    if (retired.removed.length) markStartup('RETIRED_MODULE_DATA_REMOVED', retired);
+  } catch (error) { logRuntimeFailure('retiredModuleData', error); }
   for (const folder of new Set([dbFolder, LOCAL_DATA_ROOT, path.join(dbFolder, '.buyerlog-db-recovery')])) {
     try {
       const swept = await sweepWriteDebris(folder);

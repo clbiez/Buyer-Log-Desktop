@@ -92,10 +92,6 @@ function backlogKnowledge(lang) {
   ].join('\n');
 }
 
-function testReportKnowledge(lang) {
-  return require('../../../public/test-report-engine.js').aiKnowledge(lang);
-}
-
 const STATIC_MODULES = Object.freeze({
   orders: { tr: 'Siparişler: ASAS sipariş satırları (PO, model, renk, tedarikçi, adet, FOB, tarihler). CP Tracker aynı siparişlerin üretim/yükleme takibidir; kontrol listesi (PPS, S/Off, test, artwork onayları) CP satırlarına bağlıdır.', en: 'Orders: ASAS order lines (PO, model, colour, supplier, quantity, FOB, dates). CP Tracker follows the production/loading of the same orders; the checklist (PPS, S/Off, test, artwork approvals) is attached to CP rows.' },
   collection: { tr: 'Koleksiyon: sezon geliştirme çalışma alanı; ürün/model satırları, PLM bağlantıları, görseller, durum kataloğu ve fiyat teklifleri. Fiyat Masası teklifleri Fiyat Defteri olaylarıyla (tarih, kişi, tur) saklar; onay ve fiyat Koleksiyon’a yansır.', en: 'Collection: season development workspace; product/model rows, PLM links, images, status catalogue and quotations. The Pricing Desk keeps offers as Price Ledger events (date, person, round); approvals and prices flow back to Collection.' },
@@ -122,7 +118,6 @@ const MODULES = Object.freeze({
       : 'En çok sipariş alan üretici, adet sorusunda üreticiye göre toplam adet azalan sıralamadır; PO sayısı farklı sipariş kodlarının sayısıdır. En uygun teklif veren üretici teklif gözlemlerinden bulunur; geçmiş sipariş FOB’u teklif değildir. Geçmiş en düşük FOB, aynı para birimi ve karşılaştırılabilir ürün/dönem filtrelerinde üretici bazında adet ağırlıklı FOB ile bulunur. En iyi üretici tek bir evrensel puan değildir; ölçüt belirtilmemişse fiyat, hacim veya teslimat önceliği sorulur. Kaynak, dönem, para birimi, örneklem ve ölçüt açıklanır; eksik kalite/teslimat verisiyle genel üstünlük iddia edilmez.');
   } },
   orders: { title: { tr: 'Siparişler ve CP', en: 'Orders and CP' }, keywords: ['sipariş', 'siparis', 'order', 'po ', 'cp ', 'cp tracker', 'tedarikçi', 'supplier'], build: lang => pick(lang, STATIC_MODULES.orders) },
-  'test-reports': { title: { tr: 'Test raporu aktarımı', en: 'Test report import' }, keywords: ['test raporu', 'test report', 'talep no', 'request no', 'labright', 'ticari onay', 'commercial approval', 'gold seal', 'tekrar test', 'retest'], build: testReportKnowledge },
   collection: { title: { tr: 'Koleksiyon', en: 'Collection' }, keywords: ['koleksiyon', 'collection', 'model geliştirme', 'quotation', 'teklif', 'fiyat masası', 'pricing desk', 'pazarlık', 'tur'], build: lang => pick(lang, STATIC_MODULES.collection) },
 });
 
@@ -150,7 +145,6 @@ function selectModules({ source = '', task = '', screens = [], exclude = [] } = 
   const chosen = [];
   const add = key => { if (MODULES[key] && !skip.has(key) && !chosen.includes(key) && chosen.length < MAX_MODULES) chosen.push(key); };
   if (MODULES[source]) add(source);
-  if (/^test-report-/.test(clean(source))) add('test-reports');
   if (clean(source) === 'plm-id-extract') add('collection');
   for (const screen of screens) add(SCREEN_MODULES[clean(screen)] || '');
   const text = ` ${lower(task)} `;
