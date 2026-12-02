@@ -365,8 +365,8 @@
 .cpaCoverageVisual>div{display:flex;flex-direction:column;gap:3px;}
 .cpaCoverageTrack{grid-column:1/-1;height:4px;overflow:hidden;}
 .cpaCoverageTrack i{display:block;height:100%;}
-.cpaCoverageDetails,.cpaChecklistGuide{margin-top:7px;}
-.cpaCoverageDetails>summary,.cpaChecklistGuide>summary{cursor:pointer;}
+.cpaCoverageDetails{margin-top:7px;}
+.cpaCoverageDetails>summary{cursor:pointer;}
 .ovMetricSummary{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:7px;overflow:auto;}
 .ovMetricSummary[hidden],.ovMetricBars[hidden]{display:none;}
 .ovMetricTools{display:flex;align-items:center;gap:6px;padding-top:8px;}
@@ -425,7 +425,7 @@
 /* v7.0.290 — öncelik kuralı yokken açıklayıcı kart */
 .ovPulseKpi.ovPulseHint em{white-space:normal;}
 
-/* The compact Checklist summary scrolls details within its saved widget size. */
+/* The compact Rules summary scrolls details within its saved widget size. */
 .ovHome>#ovChecklistRules>#cpAssistant{overflow:auto}
 /* v2026-11-15 — OAB / INTAKE pivot grafiği (Backlog grafik dili). */
 .pivotChartPanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:2px;}

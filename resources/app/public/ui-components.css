@@ -318,176 +318,6 @@ html[data-ui-system="manifest"] .excelTemplateCard .modalTitle {font-size:var(--
 }
 html[data-ui-system="manifest"] .excelTemplateQuantity strong {font-size:var(--ui-font-sm) !important
 }
-html[data-ui-system="manifest"] .layoutControlOverlay {z-index:var(--ui-z-modal);background:var(--ui-scrim) !important
-}
-html[data-ui-system="manifest"] .layoutControlModal {background:var(--ui-surface) !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .layoutControlHead {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .layoutControlHead h2 {font-size:var(--ui-font-lg) !important;letter-spacing:-.02em
-}
-html[data-ui-system="manifest"] .layoutControlHead p {color:var(--ui-text-muted) !important;font-size:var(--ui-font-sm) !important;line-height:1.5
-}
-html[data-ui-system="manifest"] .layoutEyebrow {font-size:var(--ui-font-2xs) !important;font-weight:750 !important;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .layoutIconBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font-size:var(--ui-font-xl) !important
-}
-html[data-ui-system="manifest"] .layoutUploadCard {background:var(--ui-surface-soft) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
-}
-html[data-ui-system="manifest"] .layoutUploadCard.is-drag {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .layoutDropIcon {background:var(--ui-surface) !important;font-size:var(--ui-font-xs) !important;font-weight:800 !important;color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .layoutUploadCard b {font-size:var(--ui-font-base) !important
-}
-html[data-ui-system="manifest"] .layoutUploadCard p {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important;line-height:1.4
-}
-html[data-ui-system="manifest"] .layoutStage {background:var(--ui-surface-soft) !important;font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutStage.is-busy {color:var(--ui-accent) !important;background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .layoutStage.is-error {color:var(--ui-danger) !important;background:var(--ui-danger-bg) !important
-}
-html[data-ui-system="manifest"] .layoutStage.is-review {color:var(--ui-warning) !important;background:var(--ui-warning-bg) !important
-}
-html[data-ui-system="manifest"] .layoutStage.is-ok {color:var(--ui-success) !important;background:var(--ui-success-bg) !important
-}
-html[data-ui-system="manifest"] .layoutReport {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .layoutReportTop h3 {font-size:var(--ui-font-md) !important
-}
-html[data-ui-system="manifest"] .layoutReportTop p {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutFinal {font-size:var(--ui-font-2xs) !important;font-weight:800 !important;letter-spacing:.03em;background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutFinal.is-ok {color:var(--ui-success) !important;background:var(--ui-success-bg) !important
-}
-html[data-ui-system="manifest"] .layoutFinal.is-review {color:var(--ui-warning) !important;background:var(--ui-warning-bg) !important
-}
-html[data-ui-system="manifest"] .layoutFinal.is-error {color:var(--ui-danger) !important;background:var(--ui-danger-bg) !important
-}
-html[data-ui-system="manifest"] .layoutMetric b {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .layoutMetric span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutMetric.is-ok b {color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .layoutMetric.is-review b {color:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .layoutMetric.is-error b {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .layoutMetric.is-na b {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutFilters {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutFilters button {background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutFilters button.is-active {color:var(--ui-accent) !important;background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .layoutCheck {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .layoutCheckHead b {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutStatus {font-size:var(--ui-font-2xs) !important;font-weight:800 !important;text-transform:uppercase;background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutCategory {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutCompare>div {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutCompare small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutValue {font-size:var(--ui-font-xs) !important;line-height:1.45
-}
-html[data-ui-system="manifest"] .layoutMuted {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutCheck p {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important;line-height:1.45
-}
-html[data-ui-system="manifest"] .layoutCheck footer {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutHistory {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryHead b {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryHead small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryItem {background:var(--ui-surface) !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryItem:hover {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryMain b {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutHistoryMain small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutEmpty {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutControlFoot {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutControlFoot span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutDocument {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutPageTools span {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutZoomTools output {font-size:var(--ui-font-xs) !important;font-variant-numeric:tabular-nums !important
-}
-html[data-ui-system="manifest"] .layoutZoomTools small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutPageViewport:focus-visible {outline:2px solid var(--ui-accent);outline-offset:2px
-}
-html[data-ui-system="manifest"] .layoutPage {line-height:0;background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .layoutMarker {background:color-mix(in srgb,var(--ui-warning) 10%,transparent) !important;color:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .layoutMarker span {line-height:1.2;background:var(--ui-surface) !important;font-size:var(--ui-font-2xs) !important;color:inherit !important
-}
-html[data-ui-system="manifest"] .layoutMarker.is-match {color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .layoutMarker.is-mismatch {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .layoutMarker.is-selected,html[data-ui-system="manifest"] .layoutCheck.is-selected {outline:0;outline-offset:2px;background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .layoutCritical {color:var(--ui-danger) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .layoutReviewActions label {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutReviewActions textarea {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font:inherit !important
-}
-html[data-ui-system="manifest"] .layoutTemplateGuide {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutTemplateGuide summary {font-weight:700 !important
-}
-html[data-ui-system="manifest"] .layoutTemplateGuide p {line-height:1.6
-}
-html[data-ui-system="manifest"] .layoutDecision {font-size:var(--ui-font-sm) !important;font-weight:700 !important
-}
-html[data-ui-system="manifest"] .layoutExtraction {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutExtraction p {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutExtraction th,html[data-ui-system="manifest"] .layoutExtraction td {border:0 !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .layoutExtraction thead {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutAiSummary {line-height:1.4
-}
-html[data-ui-system="manifest"] .layoutCheckColumns {background:var(--ui-header-bg) !important;color:var(--ui-header-ink) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important
-}
-html[data-ui-system="manifest"] .layoutCheckRow {font-size:var(--ui-font-xs) !important;line-height:1.4
-}
-html[data-ui-system="manifest"] .layoutCheckRow:hover,html[data-ui-system="manifest"] .layoutCheck[open]>.layoutCheckRow {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .layoutCheckRow:focus-visible {outline:2px solid var(--ui-accent);outline-offset:-2px
-}
-html[data-ui-system="manifest"] .layoutRowIdentity>small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .layoutRowIdentity>.layoutBuyerDecision {color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .layoutRowExpand {font-size:var(--ui-font-2xs) !important;color:var(--ui-accent) !important
-}
-@media (max-width:1200px){
-html[data-ui-system="manifest"] .layoutRowCell::before {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-}
 html[data-ui-system="manifest"] .globalFlowMapWidget {background:var(--ui-surface) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .globalFlowHead {background:var(--ui-surface-soft) !important
@@ -1066,9 +896,9 @@ html[data-ui-system="manifest"] .cpaCoverageTrack {background:var(--ui-row-divid
 }
 html[data-ui-system="manifest"] .cpaCoverageTrack i {background:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .cpaCoverageDetails,html[data-ui-system="manifest"] .cpaChecklistGuide {font-size:var(--ui-font-xs) !important
+html[data-ui-system="manifest"] .cpaCoverageDetails {font-size:var(--ui-font-xs) !important
 }
-html[data-ui-system="manifest"] .cpaCoverageDetails>summary,html[data-ui-system="manifest"] .cpaChecklistGuide>summary {color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .cpaCoverageDetails>summary {color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .ovMetricRow {background:transparent !important;color:var(--ui-text) !important
 }
@@ -1809,64 +1639,6 @@ html[data-ui-system="manifest"] .delTypeChevron {font-size:var(--ui-font-2xs) !i
 html[data-ui-system="manifest"] .delTypeMenu {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;animation:none !important
 }
 html[data-ui-system="manifest"] .delTypeMenu.openAbove {animation:none !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger {background:transparent !important;font-size:var(--ui-font-xs) !important;font-weight:650 !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger:hover {background:var(--ui-row-hover) !important
-}
-html[data-ui-system="manifest"] .clTaskFlag {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important;line-height:16px
-}
-html[data-ui-system="manifest"] .trDropOverlay {z-index:var(--ui-z-sticky);background:color-mix(in srgb,var(--ui-canvas) 82%,transparent) !important
-}
-html[data-ui-system="manifest"] .trDropOverlay>div {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .trDropOverlay b {font-size:var(--ui-font-lg) !important
-}
-html[data-ui-system="manifest"] .trDropOverlay small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .clStatusDot {background:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-approved {color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-approved .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.is-approved {background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-rejected {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-rejected .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.is-rejected {background:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-notRequired {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-notRequired .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.is-notRequired {background:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.is-open {color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-red {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-red .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-red {background:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-copper {color:var(--ui-chart-4) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-copper .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-copper {background:var(--ui-chart-4) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-orange,html[data-ui-system="manifest"] .clStatusTrigger.tone-yellow {color:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-orange .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-orange {background:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-yellow .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-yellow {background:color-mix(in srgb,var(--ui-warning) 62%,var(--ui-surface)) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-teal {color:var(--ui-chart-3) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-teal .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-teal {background:var(--ui-chart-3) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-green {color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-green .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-green {background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-gray {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .clStatusTrigger.tone-gray .clStatusDot,html[data-ui-system="manifest"] .clStatusDot.tone-gray {background:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .clStatusNa {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .delTypeOption {background:none !important;font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
 }
@@ -5078,16 +4850,6 @@ html[data-ui-system="manifest"] .ovCollectionMonthTip small {font-size:var(--ui-
 html[data-ui-system="manifest"] .ovCollectionMonthRow {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 }
-html[data-ui-system="manifest"] .trLabDipDetails summary { font-size: var(--ui-font-sm) !important; font-weight: 600 !important
-}
-html[data-ui-system="manifest"] .trLabDipRow p { font-size: var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .clRosStatusDetails { background: var(--ui-surface-soft, var(--ui-surface)) !important
-}
-html[data-ui-system="manifest"] .clRosStatusDetails b { font-size: var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .clRosStatusDetails p { font-size: var(--ui-font-xs) !important; line-height: 1.45
-}
 html[data-ui-system="manifest"] .mailTopicFieldSearch {background:var(--ui-surface) !important;color:var(--ui-text) !important;font:500 var(--ui-font-sm)/1.4 inherit !important
 }
 html[data-ui-system="manifest"] .mailTopicFieldSearch:focus-visible,html[data-ui-system="manifest"] .mailTopicSeparatorField select:focus-visible,html[data-ui-system="manifest"] .mailTopicSeparatorField input:focus-visible {outline:2px solid var(--ui-accent);outline-offset:2px
@@ -5159,30 +4921,6 @@ html[data-ui-system="manifest"] .mailTopicEditorCard .mailTopicSubjectLegend {fo
 html[data-ui-system="manifest"] button.ovNoteCount {font-family:var(--ui-font-body) !important
 }
 html[data-ui-system="manifest"] button.ovNoteCount:hover {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .clPartLabel {font-family:var(--ui-font-mono) !important;color:inherit !important
-}
-html[data-ui-system="manifest"] .clPartsFooter {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .clPartsConfigure {background:transparent !important;color:var(--ui-selected-ink) !important;font:inherit !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .clPartsConfigure:hover {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .clPartsConfigure:focus-visible {outline:2px solid var(--ui-accent);outline-offset:1px
-}
-html[data-ui-system="manifest"] .clElementChip {font-size:var(--ui-font-2xs) !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .clMenuElements {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .clElementsCell .clElementChip .clStatusDot.is-open,html[data-ui-system="manifest"] .clElementsCell .clElementChip .clStatusDot.is-custom {background:var(--ui-accent) !important
-}
-html[data-ui-system="manifest"] .clElementsCell .clElementChip .clStatusDot.is-approved {background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .clElementsCell .clElementChip .clStatusDot.is-rejected {background:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .clElementsCell .clElementChip .clStatusDot.is-notRequired {background:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .clElementMore {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .todoToolbar select {font:inherit !important;color:var(--ui-text) !important;background:var(--ui-surface) !important
 }
@@ -12236,32 +11974,6 @@ html[data-ui-system="manifest"] .kolStatusSwatch {background:var(--swatch) !impo
 }
 html[data-ui-system="manifest"] .kolStatusReplacement span {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .kolChecklistStatusBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font:inherit !important;font-size:var(--ui-font-2xs) !important;font-weight:600 !important
-}
-html[data-ui-system="manifest"] .kolChecklistStatusBtn:focus-visible,html[data-ui-system="manifest"] .kolChecklistMenuItem:focus-visible {outline:2px solid var(--ui-accent);outline-offset:1px
-}
-html[data-ui-system="manifest"] .kolChecklistDot {background:var(--ui-warning) !important
-}
-html[data-ui-system="manifest"] .is-approved>.kolChecklistDot {background:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .is-rejected>.kolChecklistDot {background:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .is-notRequired>.kolChecklistDot {background:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .kolChecklistStatusBtn.is-approved {color:var(--ui-success) !important
-}
-html[data-ui-system="manifest"] .kolChecklistStatusBtn.is-rejected {color:var(--ui-danger) !important
-}
-html[data-ui-system="manifest"] .kolChecklistStatusBtn.is-notRequired {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .kolChecklistMenu {z-index:var(--ui-z-modal-menu);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
-}
-html[data-ui-system="manifest"] .kolChecklistMenuItem {background:transparent !important;color:var(--ui-text) !important;font:inherit !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .kolChecklistMenuItem:hover,html[data-ui-system="manifest"] .kolChecklistMenuItem[aria-checked="true"] {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .kolChecklistMenuItem[aria-checked="true"] {font-weight:700 !important
-}
 html[data-ui-system="manifest"] .quotationNavTitle {
   font-family:var(--ui-font-heading) !important;font-weight:600 !important;letter-spacing:.01em
 }
@@ -13644,8 +13356,6 @@ html[data-ui-system="manifest"] .cpaDangerIcon:hover {color:var(--ui-danger) !im
 }
 html[data-ui-system="manifest"] .cpaRuleEmptyNote {background:var(--ui-surface-soft) !important
 }
-html[data-ui-system="manifest"] .cpaChecklistSettingsStrip {background:var(--ui-surface-soft) !important
-}
 html[data-ui-system="manifest"] .cpaSwitchLabeled b {font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .cpaTemplateStrip {background:var(--ui-surface-soft) !important
@@ -13818,54 +13528,6 @@ html[data-ui-system="manifest"] .cpaMixSeg.tone-green {background:var(--ui-succe
 }
 html[data-ui-system="manifest"] .cpaMixSeg.tone-gray {background:var(--ui-group-divider) !important
 }
-html[data-ui-system="manifest"] .trDrop {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .trDrop.is-over,html[data-ui-system="manifest"] .trDrop:hover {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .trDrop b {font-size:var(--ui-font-md) !important
-}
-html[data-ui-system="manifest"] .trDrop small,html[data-ui-system="manifest"] .trMuted {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .trTypes,html[data-ui-system="manifest"] .trIssues,html[data-ui-system="manifest"] .trDone {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .trTypeRow>span:first-child {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .trTypeRow select,html[data-ui-system="manifest"] .trTypeRow input,html[data-ui-system="manifest"] .trTable select {border:0 !important;background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .trTableWrap {border:0 !important
-}
-html[data-ui-system="manifest"] .trTable {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .trFiles {color:var(--ui-text-secondary) !important
-}
-html[data-ui-system="manifest"] .trTable th,html[data-ui-system="manifest"] .trTable td {border-bottom:0 !important
-}
-html[data-ui-system="manifest"] .trTable td small {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .trTable tr.is-blocked td {background:color-mix(in srgb,var(--ui-surface-soft) 70%,transparent) !important
-}
-html[data-ui-system="manifest"] .trBadge {font-weight:700 !important
-}
-html[data-ui-system="manifest"] .trBadge.tone-green {color:var(--ui-success) !important;background:var(--ui-success-bg) !important
-}
-html[data-ui-system="manifest"] .trBadge.tone-red {color:var(--ui-danger) !important;background:var(--ui-danger-bg) !important
-}
-html[data-ui-system="manifest"] .trBadge.tone-orange {color:var(--ui-warning) !important;background:var(--ui-warning-bg) !important
-}
-html[data-ui-system="manifest"] .trBadge.tone-blue {color:var(--ui-selected-ink) !important;background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .trInline {font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .trAiBar {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .trAiBar small {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .trAiBar.is-error {background:var(--ui-danger-bg) !important
-}
-html[data-ui-system="manifest"] .trAi {background:var(--ui-selected) !important
-}
-html[data-ui-system="manifest"] .cpaChecklistOverview>.cpaCard {background:transparent !important
-}
 html[data-ui-system="manifest"] .cpaCheckSummary {background:var(--ui-surface) !important
 }
 html[data-ui-system="manifest"] .cpaCheckSummary b {font-size:var(--ui-font-md) !important
@@ -14005,10 +13667,6 @@ html[data-ui-system="manifest"] .cpaScopePresetBtn.is-on,html[data-ui-system="ma
 html[data-ui-system="manifest"] .cpaScopeInlineRow {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .cpaScopeInlineRow input {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .trParts>small {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .trElementPick>span {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .colPanel.viewportFloating {z-index:var(--ui-z-popover)
 }
@@ -15690,11 +15348,11 @@ html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreak
 }
 html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lflMethodSeg,.cpaSeg) > button:not(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]):hover:not(:disabled) {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs,.trFocusTabs) > button {position:relative;border:0 !important;box-shadow:none !important
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button {position:relative;border:0 !important;box-shadow:none !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs,.trFocusTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:transparent !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:transparent !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
 }
-html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs,.trFocusTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"])::after {content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ui-accent)
+html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs,.cpaStudioTabs) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"])::after {content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ui-accent)
 }
 html[data-ui-system="manifest"] .blSegmentGlide {position:fixed;height:2px;background:var(--ui-accent);transform-origin:left center;pointer-events:none;z-index:var(--ui-z-tooltip)
 }
@@ -15863,7 +15521,7 @@ html[data-ui-system="manifest"] .cpaTemplatesPopover {background:var(--ui-surfac
 html[data-ui-system="manifest"] .cpaTemplateChoice {background:var(--ui-surface);color:var(--ui-text)}
 html[data-ui-system="manifest"] .cpaTemplateChoice:hover {background:var(--ui-row-hover)}
 
-/* Compact Checklist Studio uses the shared Manifest surfaces and field contract. */
+/* Compact Rules Studio uses the shared Manifest surfaces and field contract. */
 html[data-ui-system="manifest"] [data-ui-migrated="cp-assistant"] .cpaQueueStatusSelect {border:1px solid var(--ui-field-border) !important}
 html[data-ui-system="manifest"] .cpaOverviewMetric {background:var(--ui-surface-soft);color:var(--ui-text);text-align:left}
 html[data-ui-system="manifest"] .cpaOverviewMetric>b {font:600 var(--ui-font-xl)/1.1 var(--ui-font-heading);font-variant-numeric:tabular-nums}
@@ -15873,7 +15531,7 @@ html[data-ui-system="manifest"] .cpaAdvancedModes>summary {font-size:var(--ui-fo
 html[data-ui-system="manifest"] .cpaDraftBadge {background:var(--ui-warning-bg);color:var(--ui-warning)}
 html[data-ui-system="manifest"] .cpaRuleMenuItems {background:var(--ui-surface)}
 
-/* Checklist Studio uses Manifest surfaces for its library and selected editor. */
+/* Rules Studio uses Manifest surfaces for its library and selected editor. */
 html[data-ui-system="manifest"] .cpaRuleLibrary {background:var(--ui-surface-soft)}
 html[data-ui-system="manifest"] .cpaLibraryItem {background:transparent;color:var(--ui-text);font-family:var(--ui-font-body)}
 html[data-ui-system="manifest"] .cpaLibraryItem:hover {background:var(--ui-row-hover)}
@@ -15931,101 +15589,9 @@ html[data-ui-system="manifest"] .blSelectionPopoverRow {border-top:0;}
 html[data-ui-system="manifest"] .blSelectionPopoverRow small {display:block;color:var(--ui-text-secondary);margin-top:4px;}
 
 /* Manifest: document operations uses the same surfaces, borders and status tones. */
-html[data-ui-system="manifest"] .trFocusToolbar{}
-html[data-ui-system="manifest"] :is(.trFocusMeta,.trFocusSelection>label,.trFocusMono,.trFocusEyebrow,.trHistoryOpen small,.trHistoryOpen span,.trHistoryFoot,.trFocusEmpty p,.trFocusEmpty small,.trCenterFooter>[data-tr-save-state],.trFocusTechnical,.trFocusLead){color:var(--ui-text-muted)}
-html[data-ui-system="manifest"] .trFocusAnalysis{background:var(--ui-surface)}
-html[data-ui-system="manifest"] .trFocusModel{background:var(--ui-surface-soft)}
-html[data-ui-system="manifest"] .trFocusPicture{background:var(--ui-surface-strong);color:var(--ui-text-muted);}
-html[data-ui-system="manifest"] .trFocusPicture:disabled{opacity:1}
-html[data-ui-system="manifest"] .trFocusIdentity h2{color:var(--ui-text)}
-html[data-ui-system="manifest"] .trFocusAi>.trAi{background:transparent!important}
-html[data-ui-system="manifest"] .trFocusNotice{background:var(--ui-warning-bg);color:var(--ui-warning)}
 html[data-ui-system="manifest"] .plmSyncColourWarn{background:var(--ui-warning-bg);color:var(--ui-warning);font-weight:600}
-html[data-ui-system="manifest"] .trFocusDecision{background:var(--ui-surface-soft);}
-html[data-ui-system="manifest"] .trFocusTabs{background:var(--ui-surface);}
-html[data-ui-system="manifest"] .trFocusTabs button{background:none;color:var(--ui-text-muted)}
-html[data-ui-system="manifest"] .trFocusTabs button[aria-selected="true"]{color:var(--ui-selected-ink)}
-html[data-ui-system="manifest"] .trFocusReport{background:var(--ui-surface-soft)}
-html[data-ui-system="manifest"] .trFocusCenter.is-file-over>.trCenterHeader{background:var(--ui-selected)}
-html[data-ui-system="manifest"] .trFocusCenter>.trCenterHeader .cpaBtn{font-size:var(--ui-font-sm)!important}
-html[data-ui-system="manifest"] .trFocusCenter>.trCenterHeader b{font-size:var(--ui-font-xl)!important}
-html[data-ui-system="manifest"] .trFocusSource{background:var(--ui-surface)}
-html[data-ui-system="manifest"] .trFocusTests th{background:var(--ui-header-bg);color:var(--ui-header-ink)}
-html[data-ui-system="manifest"] .trFocusTests td{}
-html[data-ui-system="manifest"] .trFocusTests td small{color:var(--ui-text-muted)}
-html[data-ui-system="manifest"] .trFocusEvidence{background:var(--ui-surface-soft);}
-html[data-ui-system="manifest"] .trFocusEvidence>b{color:var(--ui-text-muted)}
-html[data-ui-system="manifest"] .trFocusTechnical{}
-html[data-ui-system="manifest"] .trFocusFile{color:var(--ui-text);}
-html[data-ui-system="manifest"] .trFocusFile span{color:var(--ui-accent)}
-html[data-ui-system="manifest"] :is(.trFocusSelection>select,.trFocusMatch input,.trFocusMatch select,.trFocusDecision select,.trFocusNote textarea,.trHistorySearch input){background:var(--ui-surface);color:var(--ui-text);font:inherit}
-html[data-ui-system="manifest"] .trHistoryDrawer{background:var(--ui-surface);box-shadow:var(--ui-shadow-overlay)}
-html[data-ui-system="manifest"] .trHistoryItem{}
-html[data-ui-system="manifest"] .trHistoryOpen{background:none;color:var(--ui-text)}
-html[data-ui-system="manifest"] .trHistoryItem:hover{background:var(--ui-row-hover)}
-html[data-ui-system="manifest"] .trHistoryItem.is-selected{background:var(--ui-selected)}
-html[data-ui-system="manifest"] .trHistoryFoot{}
-html[data-ui-system="manifest"] .trModelPreview{background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-overlay)}
-html[data-ui-system="manifest"] .trModelPreview::backdrop{background:color-mix(in srgb,var(--ui-canvas) 75%,transparent)}
 
 /* Focus View type and layer hierarchy use shared Manifest tokens. */
-html[data-ui-system="manifest"] .trCenterHeader #_blTestReportTitle{font-family:var(--ui-font-heading);font-size:var(--ui-font-2xl);font-weight:600;line-height:1.2}
-html[data-ui-system="manifest"] .trFocusSelection>label{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusMeta{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusPicture>span{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusIdentity h2{font-family:var(--ui-font-heading);font-size:var(--ui-font-2xl);line-height:1.2}
-html[data-ui-system="manifest"] .trFocusMono{font-family:var(--ui-font-mono);font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusEyebrow{font-size:var(--ui-font-2xs);font-weight:600;letter-spacing:1px}
-html[data-ui-system="manifest"] .trFocusMatch{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusAi>.trAi>b{font-family:var(--ui-font-heading);font-size:var(--ui-font-xl)}
-html[data-ui-system="manifest"] .trFocusAi>.trAi>p{font-size:var(--ui-font-lg);line-height:1.65}
-html[data-ui-system="manifest"] .trFocusAi .trAi>small{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trFocusAi .trAi .trWarnings{font-size:var(--ui-font-sm);line-height:1.6}
-html[data-ui-system="manifest"] .trFocusAi .trAi>details{font-size:var(--ui-font-xs);line-height:1.7}
-html[data-ui-system="manifest"] .trFocusLead{font-size:var(--ui-font-lg);line-height:1.65}
-html[data-ui-system="manifest"] .trFocusWarnings p{font-size:var(--ui-font-xs);line-height:1.7}
-html[data-ui-system="manifest"] .trFocusNotice{font-size:var(--ui-font-sm);line-height:1.7}
-html[data-ui-system="manifest"] .trFocusDecision h3{font-family:var(--ui-font-heading);font-size:var(--ui-font-xl)}
-html[data-ui-system="manifest"] .trFocusDecision>label{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusDecision .trInline{font-size:var(--ui-font-xs);line-height:1.6}
-html[data-ui-system="manifest"] .trFocusDecision>.trFocusInclude{font-size:var(--ui-font-sm);line-height:1.65}
-html[data-ui-system="manifest"] .trFocusTabs{z-index:var(--ui-z-raised)}
-html[data-ui-system="manifest"] .trFocusTabs button{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusSource h2{font-family:var(--ui-font-heading);font-size:var(--ui-font-2xl);line-height:1.2}
-html[data-ui-system="manifest"] .trFocusSource h3{font-family:var(--ui-font-heading);font-size:var(--ui-font-xl)}
-html[data-ui-system="manifest"] .trFocusVerdict{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusTests{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trFocusTests th{font-size:var(--ui-font-xs);font-weight:500}
-html[data-ui-system="manifest"] .trFocusTests td:first-child{font-weight:500}
-html[data-ui-system="manifest"] .trFocusTests td small{font-weight:400;font-size:var(--ui-font-2xs)}
-html[data-ui-system="manifest"] .trFocusTests td p{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusEvidence{font-size:var(--ui-font-sm);line-height:1.8}
-html[data-ui-system="manifest"] .trFocusEvidence>b{font-size:var(--ui-font-2xs);font-weight:500}
-html[data-ui-system="manifest"] .trFocusTechnical{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusFile{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trFocusFile span{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusNote{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trFocusSource>.trIssues{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusActivity{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trCenterFooter>[data-tr-save-state]{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trFocusEmpty h2{font-family:var(--ui-font-heading);font-size:var(--ui-font-3xl);line-height:1.2}
-html[data-ui-system="manifest"] .trFocusEmpty p{font-size:var(--ui-font-md);line-height:1.85}
-html[data-ui-system="manifest"] .trFocusEmpty small{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trHistoryDrawer{z-index:var(--ui-z-modal)}
-html[data-ui-system="manifest"] .trHistoryHead h2{font-family:var(--ui-font-heading);font-size:var(--ui-font-xl)}
-html[data-ui-system="manifest"] .trHistorySearch input{font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trHistoryOpen b{font-weight:500;font-size:var(--ui-font-sm)}
-html[data-ui-system="manifest"] .trHistoryOpen small,html[data-ui-system="manifest"] .trHistoryOpen span{font-size:var(--ui-font-xs)}
-html[data-ui-system="manifest"] .trHistoryFoot{font-size:var(--ui-font-xs);line-height:1.7}
-html[data-ui-system="manifest"] .trModelPreview{z-index:var(--ui-z-modal-menu)}
-@media(max-width:1050px){html[data-ui-system="manifest"] .trFocusIdentity h2{font-size:var(--ui-font-xl)}
-}
-@media(max-width:760px){html[data-ui-system="manifest"] .trCenterHeader #_blTestReportTitle{font-size:var(--ui-font-xl)}
-html[data-ui-system="manifest"] .trCenterFooter>[data-tr-save-state]{font-size:var(--ui-font-2xs)}
-html[data-ui-system="manifest"] .trFocusEmpty h2{font-size:var(--ui-font-2xl)}
-html[data-ui-system="manifest"] .trFocusAi>.trAi>p{font-size:var(--ui-font-md)}
-}
-html[data-ui-system="manifest"] .trFocusCenter>.trCenterHeader .cpaBtn{font-size:var(--ui-font-sm)!important}
 
 /* Unified license workspace: shared surfaces, typography and data layer. */
 html[data-ui-system="manifest"] .lcQuick,html[data-ui-system="manifest"] .lcCreate{background:var(--ui-surface-soft) !important}
