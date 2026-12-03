@@ -89,7 +89,7 @@ test('removing a shared offer preserves a different approval on a separately pri
   assert.equal(context.kolEffectivePricing(context.kolRows[1]).Other, '5,50');
 });
 
-test('drawer exposes a delete action for valid direct prices and keeps Pricing Desk offers on their existing path', () => {
+test('drawer exposes a delete action for every valid offer, including Pricing Desk offers; only model-linked prices stay on the model', () => {
   const row = {pricing: {Direct: '4,87', Desk: '5,10', Waiting: '3,00', Linked: '6,20'}};
   const ledger = [
     {line: {manufacturer: 'Desk', price: '5.10'}, valid: true},
@@ -106,11 +106,48 @@ test('drawer exposes a delete action for valid direct prices and keeps Pricing D
     canEdit: () => true, money: String, T: (_tr, en) => en, esc: String, norm: String, global: {},
   };
   vm.createContext(context);
-  vm.runInContext(slice(drawer, '  function hasLedgerOffer', '  function inputHtml'), context);
+  vm.runInContext(slice(drawer, '  function ledgerOffersFor', '  function inputHtml'), context);
   const html = context.offersHtml(row, ledger);
   assert.match(html, /data-cpd-remove="Direct"/);
   assert.match(html, /data-cpd-remove="Waiting"/);
-  assert.doesNotMatch(html, /data-cpd-remove="(?:Desk|Linked)"/);
+  assert.match(html, /data-cpd-remove="Desk"/);
+  assert.doesNotMatch(html, /data-cpd-remove="Linked"/);
   context.canEdit = () => false;
   assert.doesNotMatch(context.offersHtml(row, ledger), /data-cpd-remove/);
+  // Defter eşlemesi üretici anahtarına göredir; fiyatı farklı eski/cevapsız satırlar da kapsanır.
+  const all = context.ledgerOffersFor([...ledger, {line: {manufacturer: 'Desk', price: '9.00'}, valid: true}, {line: {manufacturer: 'Desk', price: '1', dropped: true}, valid: true}], 'Desk');
+  assert.equal(all.length, 2);
+});
+
+test('deleting a Pricing Desk offer drops its ledger lines before the Collection price is removed', () => {
+  const remove = slice(drawer, '  async function removeOffer', '  function onClick');
+  const drop = remove.indexOf('desk.dropLines('), local = remove.indexOf('kolApplyCollectionCellChange(');
+  assert.ok(drop > 0 && local > drop, 'defter Drop önce, Koleksiyon kalıntısı sonra');
+  assert.match(remove, /if\(dropped===false\)return;/, 'yetkisiz defter satırında Koleksiyon fiyatı tek başına silinmez');
+  assert.match(remove, /pushUndo:!lines\.length/, 'defterle bağlı silme yarım geri alınamaz');
+});
+
+test('desk dropLines is permission-gated, all-or-nothing and projects the drop to the Collection', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../public/quotations.js'), 'utf8');
+  const fn = src.slice(src.indexOf('  function qDropCollectionLines('), src.indexOf('\n  }\n', src.indexOf('  function qDropCollectionLines(')) + 4);
+  const effects = [];
+  const context = {
+    qCanEditLine: req => req.editable !== false,
+    qViewOnlyNotice: req => effects.push(`notice:${req.id}`),
+    qNow: () => 'NOW',
+    qSave: list => effects.push(`save:${list.map(req => req.id).join(',')}`),
+    qWritePriceToCollection: (req, line, options) => effects.push(`project:${line.id}:${options.save}`),
+    saveKolRows: () => effects.push('saveKol'),
+  };
+  vm.createContext(context);
+  vm.runInContext(fn, context);
+  const a = {id: 'A', source: 'collection', items: []}, b = {id: 'B', source: 'collection', editable: false, items: []};
+  const l1 = {id: 'l1'}, l2 = {id: 'l2'}, l3 = {id: 'l3'};
+  assert.equal(context.qDropCollectionLines([{req: a, line: l1}, {req: b, line: l3}]), false);
+  assert.equal(l1.dropped, undefined, 'yetkisiz satır varken hiçbiri düşmez');
+  assert.deepEqual(effects.splice(0), ['notice:B']);
+  assert.equal(context.qDropCollectionLines([{req: a, line: l1}, {req: a, line: l2}, {req: a, line: {id: 'old', dropped: true}}]), 2);
+  assert.equal(l1.dropped && l2.dropped, true);
+  assert.equal(a.updatedAt, 'NOW');
+  assert.deepEqual(effects, ['save:A', 'project:l1:false', 'project:l2:false', 'saveKol']);
 });
