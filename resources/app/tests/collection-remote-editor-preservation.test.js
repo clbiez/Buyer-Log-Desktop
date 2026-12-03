@@ -24,6 +24,7 @@ function fixture({ editor = true, rowEditor = true } = {}) {
       kolSyncLicensorsFromRules: () => 0,
       kolSyncRulePricing: () => 0,
       saveKolRows: () => {},
+      kolRebaseHistoryOnRemotePatches: () => {}, // 8.0.38 geçmiş günlüğü ayrı testte
       kolWorkspaceRevision: 1,
       kolBaseline: {
         ownerId: "owner",

@@ -16,8 +16,19 @@ function readJsonWithValidatedBackup(file, { fallback, normalize = value => valu
   const errors = [];
   for (const candidate of [file, backup]) {
     if (!fs.existsSync(candidate)) continue;
+    let bytes;
+    try { bytes = fs.readFileSync(candidate, 'utf8'); }
+    catch (error) {
+      errors.push({ file: candidate, error });
+      // 8.0.38: Ana dosya OKUNAMIYORSA (kilit, izin, antivirüs, OneDrive yer tutucu)
+      // bozuk değildir. .bak bir kayıt eskidir; ona dönmek son kaydı geri alır ve
+      // Koleksiyon replikasyonu bunu silme olarak yayıyordu. Yalnız ayrıştırılamayan
+      // ana dosyada yedeğe dönülür; G/Ç hatası çağırana bildirilir.
+      if (candidate === file && error && error.code !== 'ENOENT') throw integrityError(file, errors);
+      continue;
+    }
     try {
-      const value = normalize(JSON.parse(fs.readFileSync(candidate, 'utf8')));
+      const value = normalize(JSON.parse(bytes));
       if (candidate === backup && typeof restore === 'function') {
         if (fs.existsSync(file)) fs.renameSync(file, `${file}.corrupt-${Date.now()}`);
         restore(value);
@@ -36,7 +47,14 @@ async function readJsonWithValidatedBackupAsync(file, { fallback, normalize = va
   for (const candidate of [file, `${file}.bak`]) {
     let bytes;
     try { bytes = await fsp.readFile(candidate, 'utf8'); }
-    catch (error) { if (error.code !== 'ENOENT') { found = true; errors.push({ file: candidate, error }); } continue; }
+    catch (error) {
+      if (error.code !== 'ENOENT') {
+        found = true; errors.push({ file: candidate, error });
+        // Okunamayan ana dosya bozuk değildir: eski yedeğe dönülmez (yukarıdaki açıklama).
+        if (candidate === file) throw integrityError(file, errors);
+      }
+      continue;
+    }
     found = true;
     let value;
     try { value = normalize(JSON.parse(bytes)); }

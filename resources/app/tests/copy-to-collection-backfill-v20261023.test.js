@@ -26,6 +26,7 @@ function transferMapper(){
       ?{inStoreWeek:'2027-28',inStoreMonth:'202707',inStore:'2027-07-05'}:null,
     migrateKolRow:row=>row,
   };
+  scope.kolAllocRowId=()=>scope.kolNextId++; // 8.0.38: üretimde tek kimlik ayırıcı (ayrı testte)
   vm.runInNewContext(segment('function cpRowToKolRow(r,allocateId=true){','// ================= "Maliyet Oluştur"')+
     '\nthis.mapOrder=cpRowToKolRow;this.sourceIdentity=cpKolSourceIdentity;',scope);
   return scope;
@@ -155,6 +156,7 @@ async function transferAction(selected,existing=[],options={}){
     kolWriteGroupedStorageValue(row,key,value){row[key]=value;return row;},
     showToast:message=>toasts.push(message),
   };
+  scope.kolAllocRowId=()=>scope.kolNextId++; // 8.0.38: üretimde tek kimlik ayırıcı (ayrı testte)
   const engine=require('../public/collection-order-backfill');
   scope.cpKolBackfillPlan=rows=>engine.plan(rows.map(row=>({key:scope.cpKolSourceIdentity(row,true),row:{...row,id:null,_sourceOrderCode:row['Order Code'],plmId:row['PLM ID'],colourCode:row['C.Code']}})),scope.kolRows,scope.kolRows.map(row=>scope.cpKolSourceIdentity(row)));
   vm.runInNewContext(segment('function cpKolBackfillWriteField(','// ================= DİL SEÇİMİ'),scope);

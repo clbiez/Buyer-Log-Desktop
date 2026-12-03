@@ -407,8 +407,22 @@ function mergeKeyedList(base, local, remote) {
   for (const item of Array.isArray(local) ? local : []) { const key = keyOf(item); if (!seen.has(key)) { out.push(item); seen.add(key); } }
   return out;
 }
+/* 8.0.38 — Birleştirme silmeyi "tabanda var, bir tarafta yok" farkından çıkarır.
+   Bu yalnız taban İKİ tarafın da atasıysa doğrudur. Paylaşılan klasör eski bir
+   kopyaya döndüğünde (bulut eski yüklemeyi tuttu, klasör geri yüklendi) ya da
+   yerel dosya .bak'tan bir kayıt geri alındığında taban bir tarafın atası değildir;
+   eskiden son eklenen modeller "silinmiş" sayılıp her yere yayılıyordu (çakışma 0).
+   Her soy kopyası tabandan küçük olmayan _revision taşır (birleşim max+1, kayıt
+   +1; benimsenen kopya tabana eşittir). Tabandan KÜÇÜK revizyon geri dönüştür:
+   tabansız birleşilir, hiçbir satır silinmiş sayılmaz (en kötü ihtimalle silinmiş
+   satır geri gelir; sessiz kayıp olmaz). */
+function mergeBaseIsAncestor(base, side) {
+  if (!base || !side) return true;
+  return (Number(side._revision) || 0) >= (Number(base._revision) || 0);
+}
 function mergeCollectionWorkspaces(base, local, remote) {
   const conflicts = [];
+  if (base && !(mergeBaseIsAncestor(base, local) && mergeBaseIsAncestor(base, remote))) base = null;
   // Taban yoksa (eski sürümden kalan ayrışma) hiçbir satır silinmiş sayılmaz ve
   // aynı kimlik aynı model kabul edilir; farklı alanlar çakışma olarak döner.
   const hasBase = Boolean(base);
@@ -1166,4 +1180,4 @@ function createCollectionReplication({ workspaces, permissions, getSharedSyncRoo
   return { publishOwner, syncOwner, syncAuthorizedOwners, pollOwners, status, remoteWorkspaceFile, listMergeConflicts, resolveMergeConflict };
 }
 
-module.exports = { REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };
+module.exports = { mergeBaseIsAncestor, REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };
