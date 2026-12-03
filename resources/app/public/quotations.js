@@ -1915,7 +1915,7 @@
       host.innerHTML=`<div class="verHistEmpty">${qEsc(empty)}</div>`;return;
     }
     const palette=qTeamPalette();
-    host.innerHTML=list.map(req=>{
+    const itemHtml=(req,grouped)=>{
       const active=req.id===qActiveId,canEdit=qCanEditRequest(req),contentCanEdit=canEdit;
       /* v6.47 — Sürükleyip BİRLEŞTİRME artık kapalı kayıtlarda da mümkün
          (kullanıcı kararı: "kapalı kayıt hem kaynak hem hedef olabilsin, tam
@@ -1931,12 +1931,34 @@
          yalnız gün olarak yazılır; tam zaman title'da kalır. */
       return `<button type="button" draggable="${canDrag?'true':'false'}" aria-grabbed="false" data-team-color="${palette.get(qNorm(req.ownerId))||0}" class="blTeamColor verHistNavItem quotationNavItem${canDrag?' navSortableItem':''}${active?' isActive':''}${canEdit?'':' quotationViewOnly'}${req.status==='closed'?' isClosed':''}" data-quotation-id="${qEsc(req.id)}">
         <span class="verHistNavTop">${qWorkspaceMounted?'':`<span class="quotationSourceBadge">${qEsc(qSourceLabel(req.source))}</span>`}<span class="quotationStatusBadge ${req.status==='closed'?'isClosed':'isActive'}">${qEsc(qStatusLabel(req.status))}</span><span class="verHistNavDate" title="${qEsc(qDate(req.createdAt))}">${qEsc(qDate(req.createdAt,!qWorkspaceMounted))}</span>${canDrag?'<span class="navDragGrip" aria-hidden="true">⋮⋮</span>':''}</span>
-        ${qOwnerChipHtml(req,palette)}
+        ${grouped?'':qOwnerChipHtml(req,palette)}
         <span class="quotationNavTitle">${qEsc(qWorkspaceMounted?qWorkspaceRequestTitle(req):(mfr||qLang('Üretici belirtilmedi','No manufacturer')))}</span>
         <span class="quotationNavMeta">${qEsc(qLang(`${qModelCount(req)} model · ${req.manufacturers.length} üretici`,`${qModelCount(req)} models · ${req.manufacturers.length} manufacturers`))}${canEdit?'':` · 🔒 ${qEsc(qLang('Yalnız görüntüleme','View only'))}`}</span>
       </button>`;
+    };
+    /* SAHİBE GÖRE GRUPLAMA (v2026-12-03, ürün sahibi kararı: "gürültüyü önlemek için"). Fiyat Masası listesi
+       kayıtları açan kullanıcının adı altında aç/kapa gruplar. Kendi grubun ve açık kaydın grubu açık başlar;
+       kullanıcının aç/kapa tercihi hatırlanır; aramada eşleşen gruplar açılır. Tek sahip varsa başlık çizilmez. */
+    const groups=new Map();
+    list.forEach(req=>{const owner=qNorm(req.ownerId);if(!groups.has(owner))groups.set(owner,[]);groups.get(owner).push(req);});
+    if(!qWorkspaceMounted||groups.size<2){host.innerHTML=list.map(req=>itemHtml(req,false)).join('');return;}
+    const self=qCurrentUserId(),searching=parseTableSearchTerms(query).length>0,stored=qNavGroupState();
+    const ordered=[...groups].sort(([a,ra],[b,rb])=>(b===self)-(a===self)||qOwnerLabel(ra[0]).localeCompare(qOwnerLabel(rb[0]),'tr'));
+    host.innerHTML=ordered.map(([owner,requests])=>{
+      const holdsActive=requests.some(req=>req.id===qActiveId);
+      const open=searching||(Object.prototype.hasOwnProperty.call(stored,owner)?stored[owner]===true:(owner===self||holdsActive));
+      const name=qOwnerLabel(requests[0]),bodyId=`quotationNavGroup-${qNorm(owner).replace(/[^A-Za-z0-9_-]/g,'_')}`;
+      return `<div class="quotationNavGroup${open?' isOpen':''}" data-q-nav-group-wrap="${qEsc(owner)}">
+        <button type="button" class="quotationNavGroupHead" data-q-nav-group="${qEsc(owner)}" aria-expanded="${open?'true':'false'}" aria-controls="${qEsc(bodyId)}" title="${qEsc(open?qLang(`${name} kayıtlarını gizle`,`Hide ${name}'s records`):qLang(`${name} kayıtlarını göster`,`Show ${name}'s records`))}">
+          <svg class="ic quotationNavGroupChevron" aria-hidden="true"><use href="#i-chevron-${open?'down':'right'}"/></svg>${qOwnerChipHtml(requests[0],palette)}<span class="quotationNavGroupCount">${requests.length}</span>
+        </button>
+        <div class="quotationNavGroupBody" id="${qEsc(bodyId)}"${open?'':' hidden'}>${open?requests.map(req=>itemHtml(req,true)).join(''):''}</div>
+      </div>`;
     }).join('');
   }
+  const NAV_GROUPS_KEY='lcw.pricingDesk.navGroups.v1';
+  function qNavGroupState(){try{const value=JSON.parse(BLStorage.getItem(NAV_GROUPS_KEY)||'{}');return value&&typeof value==='object'?value:{};}catch(_){return {};}}
+  function qToggleNavGroup(owner,open){const state=qNavGroupState();state[qNorm(owner)]=Boolean(open);try{BLStorage.setItem(NAV_GROUPS_KEY,JSON.stringify(state));}catch(_){}}
 
   function qTableState(req){
     let tableState=qTableStates.get(req.id);
@@ -2965,6 +2987,8 @@
     });
     nav.addEventListener('dragend',()=>{qClearDragMarks(nav);qDragId=null;setTimeout(()=>{qDragMoved=false;},0);});
     nav.addEventListener('click',e=>{
+      const head=e.target.closest('[data-q-nav-group]');
+      if(head){e.preventDefault();qToggleNavGroup(head.dataset.qNavGroup,head.getAttribute('aria-expanded')!=='true');qRenderNav(search?.value||'');nav.querySelector(`[data-q-nav-group="${CSS.escape(head.dataset.qNavGroup)}"]`)?.focus();return;}
       if(qDragMoved){e.preventDefault();return;}const btn=e.target.closest('[data-quotation-id]');if(!btn)return;
       qCommitActivePriceInput(qActiveRequest(),root);qActiveId=btn.dataset.quotationId;qWorkspaceSelectedLineId='';
       // Seçim listedeki hiçbir içeriği değiştirmez (yalnız vurgu): liste ve durum sekmeleri baştan
@@ -3048,7 +3072,9 @@
     let searchDetailTimer=null,searchDetailKey='';
     // Liste her tuşta; açık tablo (Matris/Liste) yalnız yazma durunca ve eşleşen model kümesi değiştiyse bir kez
     // çizilir: kayıt düzeyine uyan aramada ya da aynı sonuçta açık tablo/editör yerinde kalır.
-    const searchDetailKeyOf=()=>{const match=qSearchMatch(qActiveRequest(),search.value);return match?[...match.modelKeys].sort().join('\u0000'):'';};
+    // Anahtar eşleşen SATIRLARI da kapsar: Liste görünümü satır bazında süzülür; aynı modelde farklı üretici
+    // satırına geçen arama (ACME → SILKEN) model kümesini değiştirmese de tablo yeniden çizilmeli.
+    const searchDetailKeyOf=()=>{const match=qSearchMatch(qActiveRequest(),search.value);return match?[...match.items].map(item=>`${qNorm(item.modelKey)}\u0001${qNorm(item.id)}`).sort().join('\u0000'):'';};
     search?.addEventListener('input',()=>qRenderNav(search.value));
     search?.addEventListener('input',()=>{
       if(searchDetailTimer)clearTimeout(searchDetailTimer);

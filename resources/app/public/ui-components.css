@@ -9200,6 +9200,16 @@ html[data-ui-system="manifest"] .pricingPaneTitle {z-index:var(--ui-z-data);back
 }
 html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem {background:var(--ui-surface,var(--ui-surface)) !important
 }
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavGroupHead {background:var(--ui-group-header-bg) !important;color:var(--ui-group-header-ink) !important;border-radius:var(--ui-radius) !important;font:700 var(--ui-font-sm)/1.2 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavGroupHead:hover {background:var(--ui-row-hover) !important
+}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavGroupHead:focus-visible {outline:2px solid var(--ui-accent) !important;outline-offset:1px
+}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavGroupCount {background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important;border-radius:var(--ui-radius);font:700 var(--ui-font-2xs)/1.4 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavGroupChevron {color:var(--ui-text-muted) !important
+}
 html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem.isActive {background:color-mix(in srgb,var(--ui-accent,var(--ui-accent)) 10%,var(--ui-surface,var(--ui-surface))) !important
 }
 html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavTitle {font-weight:700 !important

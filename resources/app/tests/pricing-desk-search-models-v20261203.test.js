@@ -67,5 +67,7 @@ test('kaynak sözleşmesi: Matris, Liste, kayıt listesi ve sayaç aynı kuralı
   assert.match(functionSource(QUOTES, 'qVisibleRequests'), /qItemSearchText\(req,item\)/);
   assert.match(QUOTES, /searchMatch:req=>qSearchMatch\(req\)/);
   assert.match(QUOTES, /if\(key===searchDetailKey\)return;searchDetailKey=key;qRenderDetail\(\);\},180\);/);
+  // Codex (PR #1327): Liste satır bazında süzülür; anahtar eşleşen satır kimliklerini kapsamalı (ACME → SILKEN aynı model).
+  assert.match(QUOTES, /return match\?\[\.\.\.match\.items\]\.map\(item=>`\$\{qNorm\(item\.modelKey\)\}\\u0001\$\{qNorm\(item\.id\)\}`\)\.sort\(\)\.join\('\\u0000'\):'';/);
   assert.match(QUOTES, /qLang\(`\$\{list\.length\} kayıt · \$\{match\.modelKeys\.size\}\/\$\{total\} model`,`\$\{list\.length\} records · \$\{match\.modelKeys\.size\}\/\$\{total\} models`\)/);
 });
