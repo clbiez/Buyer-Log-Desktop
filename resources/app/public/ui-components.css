@@ -8357,8 +8357,11 @@ html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTab
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant {
   background:transparent !important
 }
+/* Alt opsiyon hücresi opak yüzey alır (önemsiz özgüllük, !important yok): dondurulmuş
+   (sticky) hücreler yatay kaydırmada alttan kayan içeriği göstermez; satır üzeri,
+   seçim ve aralık zeminleri yine üste boyanır. */
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant>td {
-  background:transparent !important
+  background-color:var(--ui-surface)
 }
 html[data-ui-system="manifest"] .kolModelGroupToggle {background:color-mix(in srgb,var(--ui-accent) 8%,var(--ui-surface)) !important;color:var(--ui-accent) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
@@ -8397,6 +8400,9 @@ html[data-ui-system="manifest"] .tablewrap tbody tr.kolModelGroupParent:hover>td
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent td[data-key="modelKod"] .editCell{font-weight:700!important;color:var(--ui-text)!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"],html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"] *{color:var(--ui-text-muted)!important;font-weight:400!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"][data-key="__priceStrip__"]>*{opacity:.5}
+/* Modele bağlı hücrede placeholder yok: "Yaz veya seç" ipucu salt okunur hücrede yanıltıcıdır.
+   Kilitli zemin/imleç td.kolLinkedCell kuralındadır. */
+html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-kol-inherited="1"] .editCell::placeholder{color:transparent!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"] .editCell{padding-left:20px!important}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td[data-key="modelKod"]::before{content:"└";position:absolute;left:8px;top:50%;transform:translateY(-55%);color:var(--ui-text-muted);font:400 var(--ui-font-2xs)/1 var(--ui-font-mono);pointer-events:none}
 html[data-ui-system="manifest"] body #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupVariant td:not([data-kol-inherited="1"]):not(.kolSpreadsheetRowGutter):not(.kolPictureCell) .editCell{color:var(--ui-text)!important;font-weight:600!important}
@@ -11885,15 +11891,18 @@ html[data-ui-system="manifest"] .lflBreakdownGrip {font-size:var(--ui-font-sm) !
 }
 html[data-ui-system="manifest"] .lflBreakdownSlot.isDragOver {outline:0;outline-offset:2px;background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
+/* Modele bağlı (alt opsiyonda düzenlemeye kapalı) hücre: opak, ayrışan kilitli zemin.
+   Opaklık dondurulmuş sütunda alttan kayan içeriği de örter. */
 html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell {
-  background:transparent!important;
+  background:color-mix(in srgb,var(--ui-surface-strong) 75%,var(--ui-surface))!important;
+  cursor:not-allowed;
   color:color-mix(in srgb,var(--ui-text) 76%,var(--ui-text-muted) 24%)!important
 }
 html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell :is(input,select,textarea,.editCell) {
   background:transparent!important;
   color:color-mix(in srgb,var(--ui-text) 76%,var(--ui-text-muted) 24%)!important
 }
-html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell.kolSpreadsheetActiveCell,html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell.kolActiveGridCell {background:transparent!important
+html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell.kolSpreadsheetActiveCell,html[data-ui-system="manifest"] #kolTable tbody td.kolLinkedCell.kolActiveGridCell {background:color-mix(in srgb,var(--ui-surface-strong) 75%,var(--ui-surface))!important
 }
 html[data-ui-system="manifest"] .toolbarMoreMenu .toolbarOverflowItem.kolSelectedGroupLabel {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }

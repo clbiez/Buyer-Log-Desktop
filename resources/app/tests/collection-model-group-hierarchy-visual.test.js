@@ -47,3 +47,22 @@ test('Manifest sözleşmesi: yalnız token; kenarlık, gölge, gradyan ve :has()
   assert.doesNotMatch(rules, /(?:^|[;{])\s*(?:border(?:-[a-z]+)*|box-shadow|outline)\s*:/m, 'yeni kenarlık/gölge yok');
   assert.doesNotMatch(rules, /gradient\(|:has\(/);
 });
+
+/* Saha 2026-12-03: dondurulmuş sütunlar yatay kaydırıldığında alt opsiyon satırında
+   şeffaf sticky hücreler alttan kayan metni gösteriyor, metinler üst üste biniyordu;
+   modele bağlı (kapalı) hücre de düzenlenebilir hücreden yeterince ayrışmıyordu. */
+test('alt opsiyon hücreleri opak: dondurulmuş sütun alttan kayan metni göstermez', () => {
+  const variantTd = css.match(/tr\.kolModelGroupVariant>td \{([^}]*)\}/);
+  assert.ok(variantTd, 'alt opsiyon td zemin kuralı yok');
+  assert.match(variantTd[1], /background-color:var\(--ui-surface\)/);
+  assert.doesNotMatch(variantTd[1], /transparent|!important/, 'şeffaf/!important zemin sticky hücreyi ve hover/seçimi bozar');
+  const linked = css.match(/#kolTable tbody td\.kolLinkedCell \{([^}]*)\}/);
+  assert.ok(linked, 'kolLinkedCell kuralı yok');
+  assert.match(linked[1], /background:color-mix\(in srgb,var\(--ui-surface-strong\) \d+%,var\(--ui-surface\)\)!important/);
+  assert.match(linked[1], /cursor:not-allowed/);
+  assert.doesNotMatch(css, /td\.kolLinkedCell(?:\.[\w-]+)*\s*\{\s*background:transparent/, 'kilitli hücre şeffaf kalmamalı');
+});
+
+test('modele bağlı hücrede yanıltıcı "Yaz veya seç" placeholder gizli', () => {
+  assert.match(rules, /tr\.kolModelGroupVariant td\[data-kol-inherited="1"\] \.editCell::placeholder\{color:transparent!important\}/);
+});
