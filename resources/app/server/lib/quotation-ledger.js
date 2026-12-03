@@ -237,10 +237,14 @@ const REQUEST_FIELD_GROUPS = Object.freeze({
    kopya, kaydı her cihazda yeniden AÇIYORDU. Damga: statusUpdatedAt (yalnız setStatus yazar); damgasız
    kapalı kopyada kapanış zamanı. Damgasız açık kopya kapanışı geri alamaz. Seçim tam sıralı bir anahtarla
    yapılır: birleşme sırasından bağımsız (değişmeli, birleşmeli, eşgüçlü). */
+// Yalnız ISO-8601 UTC damga karşılaştırılır; bozuk/yerel biçimli değer ("25.11.2026") metin sırasıyla
+// her ISO damgasını geçip kaydı kalıcı kilitleyebilirdi. Bozuk kapanış damgası en düşük kapanış sayılır.
+const ISO_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
+function isoStamp(value) { const text = clean(value, 80); return ISO_STAMP.test(text) && Number.isFinite(Date.parse(text)) ? text : ''; }
 function statusStamp(copy) {
-  const explicit = clean(copy && copy.statusUpdatedAt, 80);
+  const explicit = isoStamp(copy && copy.statusUpdatedAt);
   if (explicit) return explicit;
-  return copy && copy.status === 'closed' ? clean(copy.closedAt, 80) : '';
+  return copy && copy.status === 'closed' ? (isoStamp(copy.closedAt) || '0') : '';
 }
 function statusKey(copy) {
   return `${statusStamp(copy)}\u0000${copy && copy.status === 'closed' ? 1 : 0}\u0000${clean(copy && copy.closedAt, 80)}\u0000${clean(copy && copy.statusUpdatedAt, 80)}`;
@@ -347,5 +351,5 @@ function mergeRequestContent(a, b) {
 module.exports = {
   MAX_HISTORY, MAX_ROUNDS, EVENT_TYPES,
   priceNumber, samePrice, normalizeEvent, normalizeHistory, unionHistory, normalizeRounds,
-  makeEvent, lineEvents, applyLineChange, effectiveHistory, mergeRequestCopies, newerRequest, statusStamp,
+  makeEvent, lineEvents, applyLineChange, effectiveHistory, mergeRequestCopies, newerRequest, statusStamp, isoStamp,
 };

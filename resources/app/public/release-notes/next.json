@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, Moderatör tüm kayıtları görür",
-    "en": "Pricing Desk: closed records stay closed, Moderator sees all records"
+    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, arama kayıt içini süzer",
+    "en": "Pricing Desk: closed records stay closed, search filters within the record"
   },
   "summary": {
-    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; Moderatör artık tüm kullanıcıların fiyat taleplerini görür.",
-    "en": "Closed quotations that reappeared as open on other users' screens were fixed; the Moderator now sees every user's quotations."
+    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; arama artık açık kaydın modellerini de süzer.",
+    "en": "Closed quotations that reappeared as open on other users' screens were fixed; search now also filters the open record's models."
   },
   "changes": [
     {
@@ -31,19 +31,19 @@
       }
     },
     {
-      "id": "pricing-desk-moderator-sees-all",
-      "type": "fix",
+      "id": "pricing-desk-search-filters-models",
+      "type": "improvement",
       "module": {
         "tr": "Fiyat Masası",
         "en": "Pricing Desk"
       },
       "title": {
-        "tr": "Moderatör tüm kullanıcıların fiyat taleplerini görür",
-        "en": "Moderator sees every user's quotations"
+        "tr": "Arama, açık kaydın modellerini de süzer",
+        "en": "Search also filters the models of the open record"
       },
       "body": {
-        "tr": "Moderatör cihazı artık tüm kullanıcıların fiyat taleplerini ortak klasörden alır; Koleksiyon izni ayrıca gerekmez. Diğer kullanıcılar için Koleksiyon izni yeterlidir: sahibin Koleksiyonunda görüntüleme izni olan kayıtları görür, düzenleme izni olan düzenler; kayıt başına yetki vermek gerekmez. Tümünü görmek için Fiyat Masası'nda Buyer seçiminden \"Tüm erişilebilir buyer'lar\"ı seçin.",
-        "en": "The Moderator's device now receives every user's quotations from the shared folder; no separate Collection permission is needed. For other users Collection permission is enough: view permission on the owner's Collection shows the records and edit permission allows editing; no per-record permission is needed. To see everything, choose \"All accessible buyers\" in the Pricing Desk Buyer selector."
+        "tr": "Fiyat Masası arama kutusu artık soldaki kayıt listesiyle birlikte açık kaydın Matris ve Liste görünümündeki modelleri de süzer (model, PLM ID, sipariş kodu, üretici, lisans, renk, sezon, klasman). Sayaçta eşleşen model sayısı görünür (ör. \"1 kayıt · 2/69 model\"). Arama yalnız kayıt bilgisine (sahip, tarih, durum) uyuyorsa tablo süzülmez.",
+        "en": "The Pricing Desk search box now filters the models in the open record's Matrix and List views as well as the record list (model, PLM ID, order code, manufacturer, license, colour, season, classification). The counter shows the matching model count (e.g. \"1 records · 2/69 models\"). If the search only matches record details (owner, date, status), the table is not filtered."
       },
       "visual": {
         "kind": "none"

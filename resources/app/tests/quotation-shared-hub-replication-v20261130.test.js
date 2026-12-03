@@ -131,7 +131,7 @@ test('kapanmadan önceki kopyada not düzenlemek kaydı yeniden açmaz; not yine
   assert.equal(await statusOf(friendPc, 'friend', request.id), 'active', 'açık yeniden açma her cihaza ulaşır');
 });
 
-test('gizli kayıt yetkisiz cihazlara inmez; kayda özel düzenleyici ve Moderatör alır', async t => {
+test('gizli kayıt yeni cihazlara inmez; kayda özel düzenleyici alır; Moderatör rolü tek başına kayıt çekmez', async t => {
   const { ownerPc, viewerPc, editorPc, modPc } = await devices(t, { ownerPc: ['owner'], viewerPc: ['viewer'], editorPc: ['editor'], modPc: ['moderator'] });
   const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:9')] } });
   await ownerPc.setEditors({ user: 'owner', id: request.id, editorIds: ['editor'] });
@@ -139,8 +139,7 @@ test('gizli kayıt yetkisiz cihazlara inmez; kayda özel düzenleyici ve Moderat
   await sync(ownerPc, viewerPc, editorPc, modPc);
   assert.deepEqual(ids((await viewerPc.all()).requests), [], 'view izinli kullanıcının cihazına gizli kayıt inmez');
   assert.deepEqual(ids(await editorPc.visible({ user: 'editor' })), [request.id]);
-  // v2026-12-03 ürün sahibi kararı: Moderatör tüm kullanıcıların kayıtlarını görür (gizli dahil); içe alma ekranla aynı kapsamda.
-  assert.deepEqual(ids(await modPc.visible({ user: 'moderator' })), [request.id], 'Moderatör, Koleksiyon izni olmadan da kaydı cihazına alır ve görür');
+  assert.deepEqual(ids((await modPc.all()).requests), [], 'Moderatör rolü başkalarının taleplerini cihaza toplu çekmez');
   await ownerPc.setPrivate({ user: 'owner', id: request.id, value: false });
   await sync(ownerPc, viewerPc);
   assert.deepEqual(ids(await viewerPc.visible({ user: 'viewer' })), [request.id], 'gizlilik kalkınca görünür olur');

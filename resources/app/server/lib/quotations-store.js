@@ -193,7 +193,7 @@ function normalizeRequest(value, defaults = {}) {
     accessUpdatedAt: clean(src.accessUpdatedAt, 80),
     metaUpdatedAt: clean(src.metaUpdatedAt, 80),
     // Açık durum değişikliği damgası (yalnız setStatus); bkz. quotation-ledger statusStamp.
-    statusUpdatedAt: clean(src.statusUpdatedAt, 80),
+    statusUpdatedAt: ledger.isoStamp(src.statusUpdatedAt),
     note: clean(src.note, 10000),
     capacityConfirmed: Boolean(src.capacityConfirmed),
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
@@ -465,6 +465,7 @@ function createRequest(profile, payload,options={}) {
   request.private = false;
   request.status = 'active';
   request.closedAt = '';
+  request.statusUpdatedAt = '';
   request.createdAt = clean(payload && payload.createdAt, 80) || now();
   request.updatedAt = request.createdAt;
   request.accessUpdatedAt = request.createdAt;
@@ -742,14 +743,13 @@ function setStatus(profile, id, status,options={}) {
     error.statusCode = 403; error.code = 'QUOTATION_EDIT_DENIED'; throw error;
   }
   // Nedensel damga: bu cihazın saati geride olsa da değişiklik, gördüğü son durumdan sonra sayılır.
-  const previous = ledger.statusStamp(request), at = now();
-  const stamp = previous && at <= previous ? new Date(Date.parse(previous) + 1).toISOString() : at;
+  const previous = ledger.statusStamp(request), previousMs = Date.parse(previous), at = now();
+  const stamp = Number.isFinite(previousMs) && at <= previous ? new Date(previousMs + 1).toISOString() : at;
   request.status = status === 'closed' ? 'closed' : 'active';
   request.closedAt = request.status === 'closed' ? stamp : '';
   request.statusUpdatedAt = stamp;
   request.updatedAt = stamp;
-  // Eski sürüm cihazlar durumu hâlâ metaUpdatedAt grubuyla birleştirir: onlar için de ilerletilir.
-  request.metaUpdatedAt = stamp;
+  // metaUpdatedAt (not/kapasite) ilerletilmez: eski kopyada kapatmak/açmak, başka cihazda o arada yazılmış notu ezmesin.
   saveStore(store,options);
   return request;
 }
@@ -873,6 +873,8 @@ function importLegacy(profile, requests) {
     request.editorIds = [];
     request.status = raw && raw.status === 'closed' ? 'closed' : 'active';
     request.closedAt = request.status === 'closed' ? (clean(raw.closedAt, 80) || now()) : '';
+    // İstemcinin getirdiği durum damgası kabul edilmez (kapanışı kalıcı kilitleyebilirdi).
+    request.statusUpdatedAt = '';
     // Defter sunucu tarafından yazılır: istemcinin getirdiği geçmiş/tur kabul edilmez.
     // Eski kayıt defterle gelmez; okuyan taraf talep tarihinde "legacy" teklif türetir.
     request.round = 1; request.rounds = [];

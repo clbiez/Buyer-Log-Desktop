@@ -961,7 +961,9 @@
     const virtual=matrix.models.length>MATRIX_VIRTUAL_MIN,hinted=virtual&&matrixHinted(),initialEnd=virtual?matrixInitialRows():matrix.models.length,context=matrixContext(),columnKeys=matrixColumnKeys(context,layout,canEdit);
     const allModels=matrix.models;
     const filterDims=new Set(matrixFilterDims(context)),activeFilters=matrixFilterEntries(req,filterDims),filteredDim=dims=>dims.some(dim=>activeFilters.some(([key])=>key===dim));
-    matrix.models=filterUnapproved(filterMatrixModels(req,sortModels(req,allModels,sortKeysFor(context,layout)),filterDims));
+    // Arama kutusu açık kaydın modellerini de süzer (eşleşme kuralı quotations.js qSearchMatch).
+    const search=api.searchMatch?.(req);
+    matrix.models=filterUnapproved(filterMatrixModels(req,sortModels(req,search?allModels.filter(model=>search.modelKeys.has(model.modelKey)):allModels,sortKeysFor(context,layout)),filterDims));
     if(req.source==='collection'&&matrix.models.length)ensureReferences();
     const approvedModels=allModels.filter(model=>E.rowStats(model.lines).approved).length,openModels=allModels.length-approvedModels;
     const hintsText=[['Enter',L('alt satır','next row')],['Tab',L('sonraki üretici','next manufacturer')],['A',L('onayla','approve')],['O',L('alternatif fiyat','alternative price')],['Ctrl+V',L('Excel’den blok yapıştır','paste a block from Excel')],['Ctrl+Z',L('geri al','undo')],['Esc',L('vazgeç','cancel')]].map(([key,text])=>`${key}: ${text}`).join('\n');
