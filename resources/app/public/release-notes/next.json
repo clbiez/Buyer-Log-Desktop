@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, Moderatör tüm kayıtları görür",
+    "en": "Pricing Desk: closed records stay closed, Moderator sees all records"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; Moderatör artık tüm kullanıcıların fiyat taleplerini görür.",
+    "en": "Closed quotations that reappeared as open on other users' screens were fixed; the Moderator now sees every user's quotations."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-desk-closed-stays-closed",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Kapatılan fiyat talepleri başka kullanıcılarda açık görünmez",
+        "en": "Closed quotations no longer show as open for other users"
+      },
+      "body": {
+        "tr": "Bir kaydı kapattığınızda, diğer cihazlardaki eski kopyalar (kapanıştan önce yapılmış not düzenlemesi ya da eski sürümle kapatılmış kayıtlar dahil) kaydı yeniden açamaz; kayıt yalnız açıkça \"Devam ediyor\" seçildiğinde yeniden açılır. Daha önce yanlışlıkla açık görünen kayıtlar güncellemeden sonraki ilk eşitlemede kendiliğinden kapalı görünür; veri silinmez.",
+        "en": "When you close a record, older copies on other devices (including a note edited before the close or records closed with an older version) can no longer reopen it; a record reopens only when \"In progress\" is chosen explicitly. Records that wrongly showed as open return to closed on the first sync after the update; no data is deleted."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-moderator-sees-all",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Moderatör tüm kullanıcıların fiyat taleplerini görür",
+        "en": "Moderator sees every user's quotations"
+      },
+      "body": {
+        "tr": "Moderatör cihazı artık tüm kullanıcıların fiyat taleplerini ortak klasörden alır; Koleksiyon izni ayrıca gerekmez. Diğer kullanıcılar için Koleksiyon izni yeterlidir: sahibin Koleksiyonunda görüntüleme izni olan kayıtları görür, düzenleme izni olan düzenler; kayıt başına yetki vermek gerekmez. Tümünü görmek için Fiyat Masası'nda Buyer seçiminden \"Tüm erişilebilir buyer'lar\"ı seçin.",
+        "en": "The Moderator's device now receives every user's quotations from the shared folder; no separate Collection permission is needed. For other users Collection permission is enough: view permission on the owner's Collection shows the records and edit permission allows editing; no per-record permission is needed. To see everything, choose \"All accessible buyers\" in the Pricing Desk Buyer selector."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

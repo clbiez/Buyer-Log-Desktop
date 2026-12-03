@@ -192,6 +192,8 @@ function normalizeRequest(value, defaults = {}) {
     // eski kopyanın gizlilik/düzenleyici ya da durum/not değerini geri almasını engeller.
     accessUpdatedAt: clean(src.accessUpdatedAt, 80),
     metaUpdatedAt: clean(src.metaUpdatedAt, 80),
+    // Açık durum değişikliği damgası (yalnız setStatus); bkz. quotation-ledger statusStamp.
+    statusUpdatedAt: clean(src.statusUpdatedAt, 80),
     note: clean(src.note, 10000),
     capacityConfirmed: Boolean(src.capacityConfirmed),
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
@@ -499,6 +501,7 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.createdAt = current.createdAt;
   incoming.status = current.status;
   incoming.closedAt = current.closedAt;
+  incoming.statusUpdatedAt = current.statusUpdatedAt;
   incoming.updatedAt = now();
   incoming.metaUpdatedAt = incoming.note !== current.note || incoming.capacityConfirmed !== current.capacityConfirmed ? incoming.updatedAt : current.metaUpdatedAt;
   incoming.sortOrder = Number.isFinite(Number(payload && payload.sortOrder)) ? Number(payload.sortOrder) : current.sortOrder;
@@ -738,10 +741,15 @@ function setStatus(profile, id, status,options={}) {
     const error = new Error('Bu quotation kaydının durumunu değiştirme yetkiniz bulunmuyor.');
     error.statusCode = 403; error.code = 'QUOTATION_EDIT_DENIED'; throw error;
   }
+  // Nedensel damga: bu cihazın saati geride olsa da değişiklik, gördüğü son durumdan sonra sayılır.
+  const previous = ledger.statusStamp(request), at = now();
+  const stamp = previous && at <= previous ? new Date(Date.parse(previous) + 1).toISOString() : at;
   request.status = status === 'closed' ? 'closed' : 'active';
-  request.closedAt = request.status === 'closed' ? now() : '';
-  request.updatedAt = now();
-  request.metaUpdatedAt = request.updatedAt;
+  request.closedAt = request.status === 'closed' ? stamp : '';
+  request.statusUpdatedAt = stamp;
+  request.updatedAt = stamp;
+  // Eski sürüm cihazlar durumu hâlâ metaUpdatedAt grubuyla birleştirir: onlar için de ilerletilir.
+  request.metaUpdatedAt = stamp;
   saveStore(store,options);
   return request;
 }

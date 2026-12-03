@@ -96,7 +96,42 @@ test('eşzamanlı düzenlemeler kaybolmaz; eski kopya gizliliği ve durumu geri 
   assert.equal((await viewerPc.visible({ user: 'viewer' })).some(item => item.id === request.id), false);
 });
 
-test('gizli kayıt yeni cihazlara inmez; kayda özel düzenleyici alır; Moderatör rolü tek başına kayıt çekmez', async t => {
+/* KAPANIŞ YAPIŞKANDIR (v2026-12-03). Kullanıcı: "arkadaşımın ekranında benim daha önce kapattığım onlarca kayıt
+   açık görünüyor". Kök neden (RED): durum notla aynı damgayı paylaşıyordu ve damgasız (30 Kasım öncesi) kapanışta
+   talebin updatedAt'i belirleyiciydi; eski kopya kaydı her cihazda yeniden açıyordu. */
+const statusOf = async (pc, user, id) => ((await pc.visible({ user })).find(item => item.id === id) || {}).status;
+test('damgasız eski kapanışı, updatedAt’i daha yeni eski açık kopya geri almaz', async t => {
+  const { ownerPc, friendPc } = await devices(t, { ownerPc: ['owner'], friendPc: ['friend'] });
+  const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:1')] } });
+  await sync(ownerPc, friendPc);
+  await ownerPc.patchRaw({ id: request.id, fields: { status: 'closed', closedAt: '2026-11-20T10:00:00.000Z', updatedAt: '2026-11-20T10:00:00.000Z', metaUpdatedAt: '' } });
+  await friendPc.patchRaw({ id: request.id, fields: { status: 'active', closedAt: '', updatedAt: '2026-11-25T10:00:00.000Z', metaUpdatedAt: '' } });
+  await sync(ownerPc, friendPc, ownerPc, friendPc);
+  assert.equal(await statusOf(ownerPc, 'owner', request.id), 'closed');
+  assert.equal(await statusOf(friendPc, 'friend', request.id), 'closed', 'arkadaşın cihazı da kapalı görür');
+});
+test('kapanmadan önceki kopyada not düzenlemek kaydı yeniden açmaz; not yine birleşir; açık "yeniden aç" kazanır', async t => {
+  const { ownerPc, friendPc } = await devices(t, { ownerPc: ['owner'], friendPc: ['friend'] });
+  const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:1')] } });
+  await sync(ownerPc, friendPc);
+  await ownerPc.setStatus({ user: 'owner', id: request.id, status: 'closed' });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await friendPc.update({ user: 'friend', id: request.id, patch: { note: 'arkadaş notu' } }); // i18n-ignore
+  await sync(ownerPc, friendPc, ownerPc, friendPc);
+  for (const [pc, user] of [[ownerPc, 'owner'], [friendPc, 'friend']]) {
+    const copy = (await pc.visible({ user })).find(item => item.id === request.id);
+    assert.equal(copy.status, 'closed', `${user}: not düzenlemesi kapanışı geri almaz`);
+    assert.equal(copy.note, 'arkadaş notu', `${user}: daha yeni not korunur`); // i18n-ignore
+  }
+  // Sahip bilinçli olarak yeniden açar; arkadaşın (yoklamamış) kapalı kopyası bunu geri almaz.
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await ownerPc.setStatus({ user: 'owner', id: request.id, status: 'active' });
+  await sync(friendPc, ownerPc, friendPc, ownerPc);
+  assert.equal(await statusOf(ownerPc, 'owner', request.id), 'active');
+  assert.equal(await statusOf(friendPc, 'friend', request.id), 'active', 'açık yeniden açma her cihaza ulaşır');
+});
+
+test('gizli kayıt yetkisiz cihazlara inmez; kayda özel düzenleyici ve Moderatör alır', async t => {
   const { ownerPc, viewerPc, editorPc, modPc } = await devices(t, { ownerPc: ['owner'], viewerPc: ['viewer'], editorPc: ['editor'], modPc: ['moderator'] });
   const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:9')] } });
   await ownerPc.setEditors({ user: 'owner', id: request.id, editorIds: ['editor'] });
@@ -104,7 +139,8 @@ test('gizli kayıt yeni cihazlara inmez; kayda özel düzenleyici alır; Moderat
   await sync(ownerPc, viewerPc, editorPc, modPc);
   assert.deepEqual(ids((await viewerPc.all()).requests), [], 'view izinli kullanıcının cihazına gizli kayıt inmez');
   assert.deepEqual(ids(await editorPc.visible({ user: 'editor' })), [request.id]);
-  assert.deepEqual(ids((await modPc.all()).requests), [], 'Moderatör rolü başkalarının taleplerini cihaza toplu çekmez');
+  // v2026-12-03 ürün sahibi kararı: Moderatör tüm kullanıcıların kayıtlarını görür (gizli dahil); içe alma ekranla aynı kapsamda.
+  assert.deepEqual(ids(await modPc.visible({ user: 'moderator' })), [request.id], 'Moderatör, Koleksiyon izni olmadan da kaydı cihazına alır ve görür');
   await ownerPc.setPrivate({ user: 'owner', id: request.id, value: false });
   await sync(ownerPc, viewerPc);
   assert.deepEqual(ids(await viewerPc.visible({ user: 'viewer' })), [request.id], 'gizlilik kalkınca görünür olur');

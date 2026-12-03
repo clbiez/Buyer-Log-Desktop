@@ -886,13 +886,13 @@ function quotationLiveProfiles() {
 function quotationRequestVisibleTo(profile, request) {
   return quotationStore.canEdit(profile, request) || quotationStore.teamCanView(profile, request) || quotationVisibility.visibleTo(profile, request);
 }
-const { replicaScopeProfile } = require('./lib/quotation-visibility');
 const quotationReplication = require('./lib/quotation-replication').createQuotationReplication({
   store: quotationStore,
   trialPolicy: trialWritePolicy,
   getSharedSyncRoot: async () => (await syncSettings.read()).sharedSyncRoot,
   stateFile: path.join(LOCAL_DATA_ROOT, 'quotation-replication-state.json'),
-  accept: request => quotationLiveProfiles().some(profile => quotationRequestVisibleTo(replicaScopeProfile(profile), request)),
+  // İçe alma kapsamı ekrandaki görünürlükle aynı: sahip, düzenleyici, Koleksiyon izni, ekip, sipariş kapsamı, Moderatör.
+  accept: request => quotationLiveProfiles().some(profile => quotationRequestVisibleTo(profile, request)),
   // Yerel kullanıcıların Koleksiyon izni, rolü ya da tüm sipariş yetkisi değişince uzak kopyalar yeniden okunur.
   accessSignature: () => JSON.stringify(quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()),
   onTrace: markStartup,
