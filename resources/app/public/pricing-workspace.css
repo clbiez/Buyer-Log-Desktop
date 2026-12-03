@@ -115,11 +115,9 @@
 
 /* Fiyat Masası listesi: sahibe göre aç/kapa gruplar (v2026-12-03). Yalnız yerleşim; görünüm ui-components manifest katmanında. */
 .quotationWorkspaceShell .quotationNavGroup{display:flex;flex-direction:column;min-width:0}
-.quotationWorkspaceShell .quotationNavGroupHead{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:7px 9px;text-align:left;cursor:pointer}
+.quotationWorkspaceShell .quotationNavGroupHead{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:7px 9px;text-align:left}
 .quotationWorkspaceShell .quotationNavGroupHead .quotationOwnerChip{flex:1 1 auto;min-width:0}
-.quotationWorkspaceShell .quotationNavGroupChevron{flex:none;transition:transform var(--ui-motion-fast,120ms)}
-.quotationWorkspaceShell .quotationNavGroup:not(.isOpen) .quotationNavGroupChevron{transform:rotate(-90deg)}
+.quotationWorkspaceShell .quotationNavGroupChevron{flex:none}
 .quotationWorkspaceShell .quotationNavGroupCount{flex:none;min-width:20px;padding:1px 6px;text-align:center}
 .quotationWorkspaceShell .quotationNavGroupBody{display:flex;flex-direction:column;gap:4px;padding:2px 0 6px 10px}
 .quotationWorkspaceShell .quotationNavGroupBody[hidden]{display:none}
-@media (prefers-reduced-motion:reduce){.quotationWorkspaceShell .quotationNavGroupChevron{transition:none}}

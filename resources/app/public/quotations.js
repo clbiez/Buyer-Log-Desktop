@@ -1950,7 +1950,7 @@
       const name=qOwnerLabel(requests[0]),bodyId=`quotationNavGroup-${qNorm(owner).replace(/[^A-Za-z0-9_-]/g,'_')}`;
       return `<div class="quotationNavGroup${open?' isOpen':''}" data-q-nav-group-wrap="${qEsc(owner)}">
         <button type="button" class="quotationNavGroupHead" data-q-nav-group="${qEsc(owner)}" aria-expanded="${open?'true':'false'}" aria-controls="${qEsc(bodyId)}" title="${qEsc(open?qLang(`${name} kayıtlarını gizle`,`Hide ${name}'s records`):qLang(`${name} kayıtlarını göster`,`Show ${name}'s records`))}">
-          <svg class="ic quotationNavGroupChevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>${qOwnerChipHtml(requests[0],palette)}<span class="quotationNavGroupCount">${requests.length}</span>
+          <svg class="ic quotationNavGroupChevron" aria-hidden="true"><use href="#i-chevron-${open?'down':'right'}"/></svg>${qOwnerChipHtml(requests[0],palette)}<span class="quotationNavGroupCount">${requests.length}</span>
         </button>
         <div class="quotationNavGroupBody" id="${qEsc(bodyId)}"${open?'':' hidden'}>${open?requests.map(req=>itemHtml(req,true)).join(''):''}</div>
       </div>`;

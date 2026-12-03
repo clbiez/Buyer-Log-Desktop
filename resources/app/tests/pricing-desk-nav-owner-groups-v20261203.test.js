@@ -45,9 +45,11 @@ test('başlık tıklaması yalnız listeyi çizer, odak başlıkta kalır; kayı
   assert.match(bind, /nav\.addEventListener\('dragstart',e=>\{\s*const item=e\.target\.closest\('\[data-quotation-id\]'\)/);
 });
 
-test('yerleşim modül CSS’inde, görünüm manifest katmanında ve tokenlarla; azaltılmış hareket korunur', () => {
+test('yerleşim modül CSS’inde, görünüm manifest katmanında ve tokenlarla; modül CSS’inde hareket yok', () => {
   assert.match(CSS, /\.quotationWorkspaceShell \.quotationNavGroupBody\[hidden\]\{display:none\}/);
-  assert.match(CSS, /@media \(prefers-reduced-motion:reduce\)\{\.quotationWorkspaceShell \.quotationNavGroupChevron\{transition:none\}\}/);
+  // Ok işareti CSS ile döndürülmez/canlandırılmaz (modül CSS'i yalnız yerleşim): durum ikonla çizilir.
+  assert.match(functionSource(QUOTES, 'qRenderNavContent'), /<use href="#i-chevron-\$\{open\?'down':'right'\}"\/>/);
+  assert.doesNotMatch(CSS.slice(CSS.indexOf('.quotationNavGroup{')), /transition|transform|cursor/);
   assert.doesNotMatch(CSS.slice(CSS.indexOf('.quotationNavGroup{')), /#[0-9a-f]{3,6}\b/i, 'modül CSS’inde renk yok');
   assert.match(UI, /html\[data-ui-system="manifest"\] \.quotationWorkspaceShell \.quotationNavGroupHead \{background:var\(--ui-group-header-bg\)/);
 });
