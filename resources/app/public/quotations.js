@@ -2586,6 +2586,24 @@
     return next;
   }
 
+  /* Koleksiyon fiyat çekmecesinden teklif silme: bir üreticinin bu modeldeki
+     defter satırları Fiyat Masası'nın kanonik silme biçimiyle (Drop) düşürülür.
+     Satır kayıttan çıkarılmaz (iz kalır), fakat Best Price, onay ve Koleksiyon
+     fiyatından çekilir. Hepsi-ya-hiçbiri: düzenleme yetkisi olmayan tek bir satır
+     varsa hiçbir satır düşürülmez; Koleksiyon'da yarım silme kalmaz. */
+  function qDropCollectionLines(entries){
+    const live=(Array.isArray(entries)?entries:[]).filter(entry=>entry&&entry.req&&entry.line&&entry.req.source==='collection'&&!entry.line.dropped);
+    const blocked=live.find(({req,line})=>!qCanEditLine(req,line));
+    if(blocked){qViewOnlyNotice(blocked.req);return false;}
+    if(!live.length)return 0;
+    const touched=new Set(),stamp=qNow();
+    live.forEach(({req,line})=>{line.dropped=true;req.updatedAt=stamp;touched.add(req);});
+    qSave([...touched]);
+    live.forEach(({req,line})=>qWritePriceToCollection(req,line,{save:false}));
+    if(typeof saveKolRows==='function')saveKolRows();
+    return live.length;
+  }
+
   function qBindColumnResize(host){
     const table=host.querySelector('.quotationTable'); if(!table) return;
     const applyTableWidth=()=>{
@@ -4009,6 +4027,7 @@
     refreshFabricSummary(){const host=document.getElementById('quotationDetail');if(!host||host.querySelector('[data-pd-columns-panel]:not([hidden])')||host.contains(document.activeElement)||!window.getSelection?.()?.isCollapsed)return;qRenderDetail();},
     renderDetail:()=>qRenderDetail(),renderAll:()=>qRenderWorkspaceAll(document.getElementById('quotationSearch')?.value||''),
     reminder:req=>qOpenReminder(req),applyBenchmark:record=>qApplyHistoryBenchmark(record),
+    dropLines:entries=>qDropCollectionLines(entries),
     commitActive:host=>qCommitActivePriceInput(qActiveRequest(),host),isCurrentLine:(req,line)=>qIsCurrentLine(req,line),newerRequestFor:(req,line)=>qNewerRequestFor(req,line),hasUnsavedWork:()=>qHasUnsavedWork(),removeModels:(req,modelKeys)=>qRemoveModels(req,modelKeys),restoreModels:record=>qRestoreModels(record),
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,

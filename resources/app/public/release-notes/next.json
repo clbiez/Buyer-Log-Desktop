@@ -3,14 +3,33 @@
   "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, arama kayıt içini süzer",
-    "en": "Pricing Desk: closed records stay closed, search filters within the record"
+    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, arama kayıt içini süzer, çekmeceden teklif silme",
+    "en": "Pricing Desk: closed records stay closed, search filters within the record, delete offers from the drawer"
   },
   "summary": {
-    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; arama artık açık kaydın modellerini de süzer.",
-    "en": "Closed quotations that reappeared as open on other users' screens were fixed; search now also filters the open record's models."
+    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; arama artık açık kaydın modellerini de süzer. Koleksiyon fiyat çekmecesinden Fiyat Masası teklifleri de silinebilir.",
+    "en": "Closed quotations that reappeared as open on other users' screens were fixed; search now also filters the open record's models. Pricing Desk quotations can also be deleted from the Collection price drawer."
   },
   "changes": [
+    {
+      "id": "collection-drawer-delete-desk-offer",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Fiyat Masası teklifi Koleksiyon'dan silinebilir",
+        "en": "Pricing Desk quotation can be deleted from the Collection"
+      },
+      "body": {
+        "tr": "Fiyat çekmecesindeki Teklifler listesinde Fiyat Masası'ndan gelen teklifler için de sil düğmesi görünür. Silme, onay istedikten sonra bu üreticinin bu modeldeki Fiyat Masası satırlarını Drop olarak düşürür, fiyatı ve onayı Koleksiyon'dan kaldırır; Best Price yeniden hesaplanır. Düzenleme yetkiniz olmayan bir quotation satırı varsa hiçbir şey silinmez. Modele bağlı renk fiyatları yine model satırından silinir.",
+        "en": "In the drawer's Quotations list, quotations coming from the Pricing Desk now also show a delete button. After confirmation, deleting marks this manufacturer's Pricing Desk lines for this model as Dropped and removes the price and approval from the Collection; Best Price is recalculated. If any of those quotation lines is one you cannot edit, nothing is deleted. Colour prices linked to the model are still deleted from the model row."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "pricing-desk-closed-stays-closed",
       "type": "fix",
