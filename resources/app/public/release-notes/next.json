@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: kapatılan kayıtlar kapalı kalır, arama kayıt içini süzer, çekmeceden teklif silme",
-    "en": "Pricing Desk: closed records stay closed, search filters within the record, delete offers from the drawer"
+    "tr": "Fiyat Masası: kullanıcıya göre gruplu liste, Moderatör tüm kayıtları görür",
+    "en": "Pricing Desk: list grouped by user, Moderator sees all records"
   },
   "summary": {
-    "tr": "Başka kullanıcıların ekranında yeniden açık görünen kapalı fiyat talepleri düzeltildi; arama artık açık kaydın modellerini de süzer. Koleksiyon fiyat çekmecesinden Fiyat Masası teklifleri de silinebilir.",
-    "en": "Closed quotations that reappeared as open on other users' screens were fixed; search now also filters the open record's models. Pricing Desk quotations can also be deleted from the Collection price drawer."
+    "tr": "Kapatılan kayıtlar başka kullanıcılarda açık görünmez, arama kayıt içini süzer, liste kullanıcıya göre gruplanır ve Moderatör tüm kayıtları görür.",
+    "en": "Closed records no longer show as open for others, search filters within the record, the list is grouped by user and the Moderator sees every record."
   },
   "changes": [
     {
@@ -63,6 +63,44 @@
       "body": {
         "tr": "Fiyat Masası arama kutusu artık soldaki kayıt listesiyle birlikte açık kaydın Matris ve Liste görünümündeki modelleri de süzer (model, PLM ID, sipariş kodu, üretici, lisans, renk, sezon, klasman). Sayaçta eşleşen model sayısı görünür (ör. \"1 kayıt · 2/69 model\"). Arama yalnız kayıt bilgisine (sahip, tarih, durum) uyuyorsa tablo süzülmez.",
         "en": "The Pricing Desk search box now filters the models in the open record's Matrix and List views as well as the record list (model, PLM ID, order code, manufacturer, license, colour, season, classification). The counter shows the matching model count (e.g. \"1 records · 2/69 models\"). If the search only matches record details (owner, date, status), the table is not filtered."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-moderator-sees-all",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Moderatör tüm kullanıcıların fiyat taleplerini görür",
+        "en": "Moderator sees every user's quotations"
+      },
+      "body": {
+        "tr": "Moderatör cihazı artık tüm kullanıcıların fiyat taleplerini ortak klasörden alır. Diğer kullanıcılar için Koleksiyon izni yeterlidir: sahibin Koleksiyonunda görüntüleme izni olan kayıtları görür, düzenleme izni olan düzenler; kayıt başına yetki gerekmez. Moderatör, Ekip Yetkisi → Koleksiyon sekmesinden kimin kimin Koleksiyonuna (ve fiyat taleplerine) erişeceğini düzenler. Başka sahibin kayıtlarındaki görsel ve ürün tanımı, o sahibin Koleksiyonuna görüntüleme izniyle gelir.",
+        "en": "The Moderator's device now receives every user's quotations from the shared folder. For other users Collection permission is enough: view permission on the owner's Collection shows the records and edit permission allows editing; no per-record permission is needed. The Moderator manages who can access whose Collection (and quotations) under Team Access → Collection. Images and product descriptions on another owner's records come with view permission on that owner's Collection."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-nav-owner-groups",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat talepleri kullanıcıya göre aç/kapa gruplanır",
+        "en": "Quotations are grouped by user in collapsible groups"
+      },
+      "body": {
+        "tr": "Fiyat Masası'ndaki kayıt listesi talebi açan kullanıcının adı altında gruplanır; ada tıklayınca o kullanıcının kayıtları açılır ya da kapanır. Kendi grubunuz ve açık kaydın grubu açık başlar, diğerleri kapalıdır; tercihiniz hatırlanır. Arama yapılırken eşleşen gruplar açılır.",
+        "en": "The Pricing Desk record list is grouped under the name of the user who opened each quotation; click a name to expand or collapse that user's records. Your own group and the open record's group start expanded, others collapsed; your choice is remembered. Matching groups expand while searching."
       },
       "visual": {
         "kind": "none"

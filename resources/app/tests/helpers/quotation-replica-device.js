@@ -6,7 +6,7 @@
    Ebeveyn süreç IPC ile komut gönderir. Veriler sentetiktir. */
 const path = require('node:path');
 const store = require('../../server/lib/quotations-store');
-const { createQuotationVisibility, replicaScopeProfile } = require('../../server/lib/quotation-visibility');
+const { createQuotationVisibility } = require('../../server/lib/quotation-visibility');
 const { createQuotationReplication } = require('../../server/lib/quotation-replication');
 
 const hub = process.env.QR_HUB, grants = JSON.parse(process.env.QR_GRANTS || '{}');
@@ -20,7 +20,7 @@ let applied = 0;
 const replication = createQuotationReplication({
   store, getSharedSyncRoot: async () => hub,
   stateFile: path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'replication-state.json'),
-  accept: request => liveUsers.some(id => visibleTo(replicaScopeProfile(users[id]), request)),
+  accept: request => liveUsers.some(id => visibleTo(users[id], request)),
   accessSignature: () => JSON.stringify([liveUsers, grants]),
   onApplied: () => { applied++; },
 });
