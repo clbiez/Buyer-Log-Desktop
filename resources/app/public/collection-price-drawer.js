@@ -51,9 +51,12 @@
     return out;
   }
 
-  function hasLedgerOffer(ledger,name,price){
+  /* Bu üreticinin bu modeldeki düşürülmemiş tüm defter satırları (eski
+     kayıtlar ve cevap bekleyenler dahil). Silme hepsini düşürür; aksi halde
+     güncel kayıt silinince eski bir satır Koleksiyon'a geri yansıyabilirdi. */
+  function ledgerOffersFor(ledger,name){
     const keyOf=global.BLPricingDeskEngine?.keyOf||norm,key=keyOf(name);
-    return ledger.some(({line,valid})=>valid&&keyOf(line.manufacturer)===key&&kolParseMoneyNum(line.price)===price);
+    return ledger.filter(({line})=>!line.dropped&&keyOf(line.manufacturer)===key);
   }
 
   function offersHtml(row,ledger){
@@ -68,7 +71,7 @@
       const trail=neg&&neg.rounds>1&&Number.isFinite(neg.first)&&neg.first!==neg.last?`<s>${esc(money(neg.first))}</s> → `:'';
       const roundText=neg&&neg.rounds>1?`<span class="cpdRound">${esc(T(`${neg.rounds}. tur`,`Round ${neg.rounds}`))}</span>`:'';
       const removeLabel=T(`${o.name} teklifini sil`,`Delete quotation from ${o.name}`);
-      const removable=editable&&!hasLedgerOffer(ledger,o.name,o.price)&&!kolCellLinkedToModel(row,`pricing:${o.name}`);
+      const removable=editable&&!kolCellLinkedToModel(row,`pricing:${o.name}`);
       return `<li class="cpdOffer${isConfirmed?' isConfirmed':''}${isBest?' isBest':''}">
         <button type="button" class="cpdApprove" data-cpd-approve="${esc(o.name)}" aria-pressed="${isConfirmed?'true':'false'}" title="${esc(isConfirmed?T('Üretici onayını kaldır','Remove manufacturer approval'):T('Bu üreticiyi ve fiyatı onayla','Approve this manufacturer and price'))}"${editable?'':' disabled'}>✓</button>
         <span class="cpdOfferName">${esc(o.name)}${isBest?`<em class="cpdBadge">${esc(T('En iyi','Best'))}</em>`:''}</span>
@@ -248,15 +251,31 @@
     button.disabled=true;
     try{
       await global.BLPerf?.ensureFeature?.('collectionTools');
-      await global.BL_QUOTATIONS?.desk?.ready?.();
+      const desk=global.BL_QUOTATIONS?.desk;
+      await desk?.ready?.();
       if(state?.binding!==binding||!canEdit())return;
-      const row=findRow(state.rowId),price=kolParseMoneyNum(kolEffectivePricing(row)[manufacturer]);
-      if(!(price>0)||hasLedgerOffer(ledgerLines(row),manufacturer,price))return;
-      if(!global.confirm(T(`${manufacturer} teklifi (${money(price)}) silinsin mi?`,`Delete the quotation from ${manufacturer} (${money(price)})?`)))return;
-      if(kolApplyCollectionCellChange({rowId:row.id,key:`pricing:${manufacturer}`,source:'drawer'},{removePrice:true})){
-        render();
-        state?.panel.querySelector('[data-cpd-manual]')?.focus({preventScroll:true});
+      let row=findRow(state.rowId);const price=kolParseMoneyNum(kolEffectivePricing(row)[manufacturer]);
+      if(!(price>0))return;
+      const lines=ledgerOffersFor(ledgerLines(row),manufacturer).map(({req,line})=>({req,line}));
+      const question=lines.length
+        ?T(`${manufacturer} teklifi (${money(price)}) silinsin mi? Fiyat Masası'ndaki ${lines.length} teklif satırı da Drop olarak düşürülecek.`,`Delete the quotation from ${manufacturer} (${money(price)})? ${lines.length} quotation line(s) in the Pricing Desk will also be marked as Dropped.`)
+        :T(`${manufacturer} teklifi (${money(price)}) silinsin mi?`,`Delete the quotation from ${manufacturer} (${money(price)})?`);
+      if(!global.confirm(question))return;
+      if(state?.binding!==binding||!canEdit())return;
+      /* Önce defter: Koleksiyon fiyatı tek başına silinirse Fiyat Masası satırı
+         kalır ve sonraki yansıtmada geri gelir. Yetkisiz satırda hiçbir şey silinmez. */
+      if(lines.length){
+        if(typeof desk?.dropLines!=='function')throw new Error('pricing desk unavailable');
+        const dropped=desk.dropLines(lines);
+        if(dropped===false)return;
+        row=findRow(state.rowId)||row;
       }
+      // Defter yansıtmasının dokunmadığı kalıntı (elle/eski kayıt) Koleksiyon'dan kaldırılır.
+      if(Object.prototype.hasOwnProperty.call(kolEffectivePricing(row)||{},manufacturer))
+        kolApplyCollectionCellChange({rowId:row.id,key:`pricing:${manufacturer}`,source:'drawer'},{removePrice:true,pushUndo:!lines.length});
+      else if(typeof renderKol==='function')renderKol();
+      render();
+      state?.panel.querySelector('[data-cpd-manual]')?.focus({preventScroll:true});
     }catch(_){
       showToast(T('Fiyat silinemedi.','The price could not be deleted.'));
     }finally{button.disabled=false;}

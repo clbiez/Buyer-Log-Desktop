@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Koleksiyon fiyat çekmecesinden Fiyat Masası teklifleri de silinebilir",
+    "en": "Pricing Desk quotations can be deleted from the Collection price drawer"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Koleksiyon'daki fiyat çekmecesinde artık Fiyat Masası'ndan veya elle girilen her teklif silinebilir; yanlış açılmış üretici kayıtları ekranda takılı kalmaz.",
+    "en": "In the Collection price drawer, every quotation from the Pricing Desk or entered manually can now be deleted; manufacturer records opened by mistake no longer get stuck."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "collection-drawer-delete-desk-offer",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Fiyat Masası teklifi Koleksiyon'dan silinebilir",
+        "en": "Pricing Desk quotation can be deleted from the Collection"
+      },
+      "body": {
+        "tr": "Fiyat çekmecesindeki Teklifler listesinde Fiyat Masası'ndan gelen teklifler için de sil düğmesi görünür. Silme, onay istedikten sonra bu üreticinin bu modeldeki Fiyat Masası satırlarını Drop olarak düşürür, fiyatı ve onayı Koleksiyon'dan kaldırır; Best Price yeniden hesaplanır. Düzenleme yetkiniz olmayan bir quotation satırı varsa hiçbir şey silinmez. Modele bağlı renk fiyatları yine model satırından silinir.",
+        "en": "In the drawer's Quotations list, quotations coming from the Pricing Desk now also show a delete button. After confirmation, deleting marks this manufacturer's Pricing Desk lines for this model as Dropped and removes the price and approval from the Collection; Best Price is recalculated. If any of those quotation lines is one you cannot edit, nothing is deleted. Colour prices linked to the model are still deleted from the model row."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
