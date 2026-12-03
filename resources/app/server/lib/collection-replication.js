@@ -407,12 +407,28 @@ function mergeKeyedList(base, local, remote) {
   for (const item of Array.isArray(local) ? local : []) { const key = keyOf(item); if (!seen.has(key)) { out.push(item); seen.add(key); } }
   return out;
 }
+/* 8.0.38 — Birleştirme silmeyi "tabanda var, bir tarafta yok" farkından çıkarır.
+   Bu yalnız taban İKİ tarafın da atasıysa doğrudur. Paylaşılan klasör eski bir
+   kopyaya döndüğünde (bulut eski yüklemeyi tuttu, klasör geri yüklendi) ya da
+   yerel dosya .bak'tan bir kayıt geri alındığında taban bir tarafın atası değildir;
+   eskiden son eklenen modeller "silinmiş" sayılıp her yere yayılıyordu (çakışma 0).
+   Her soy kopyası tabandan küçük olmayan _revision taşır (birleşim max+1, kayıt
+   +1; benimsenen kopya tabana eşittir). Tabandan KÜÇÜK revizyon geri dönüştür:
+   tabansız birleşilir, hiçbir satır silinmiş sayılmaz (en kötü ihtimalle silinmiş
+   satır geri gelir; sessiz kayıp olmaz). */
+function mergeBaseIsAncestor(base, side) {
+  if (!base || !side) return true;
+  return (Number(side._revision) || 0) >= (Number(base._revision) || 0);
+}
 function mergeCollectionWorkspaces(base, local, remote) {
   const conflicts = [];
+  // Atası olmayan taban silme çıkarımından düşer; kimlik çakışması ayrımı (aynı yeni
+  // kimliği iki cihazın farklı modellere vermesi) için yine de referanstır.
+  const identityBase = base;
+  if (base && !(mergeBaseIsAncestor(base, local) && mergeBaseIsAncestor(base, remote))) base = null;
   // Taban yoksa (eski sürümden kalan ayrışma) hiçbir satır silinmiş sayılmaz ve
   // aynı kimlik aynı model kabul edilir; farklı alanlar çakışma olarak döner.
-  const hasBase = Boolean(base);
-  const baseRows = rowsByKey(base && base.rows), localRows = rowsByKey(local && local.rows), remoteRows = rowsByKey(remote && remote.rows);
+  const baseRows = rowsByKey(base && base.rows), identityRows = identityBase === base ? baseRows : rowsByKey(identityBase && identityBase.rows), localRows = rowsByKey(local && local.rows), remoteRows = rowsByKey(remote && remote.rows);
   /* Tabanda olmayan aynı kimlik iki tarafta farklıysa iki durum vardır:
      (a) iki cihaz aynı YENİ kimliği farklı modellere verdi: ikisi de korunur;
      (b) silinip başka cihazlarda eşzamanlı düzenlenerek geri gelen AYNI satır:
@@ -421,20 +437,20 @@ function mergeCollectionWorkspaces(base, local, remote) {
      yoksa kimlik tabandan sonra ayrıldıysa (id >= base.nextId; yeni kimlik
      istemcide max(nextId, en büyük id + 1)'den ayrılır) ya da satır kimlik
      alanları (plmId, modelKod) iki tarafta farklıysa (a), aksi halde (b). */
-  const baseNextId = Number(base && base.nextId);
+  const baseNextId = Number(identityBase && identityBase.nextId);
   const newSinceBase = key => !Number.isFinite(baseNextId) || !Number.isFinite(Number(key)) || Number(key) >= baseNextId;
   const identityDiffers = (l, r) => ['plmId', 'modelKod'].some(field => clean(l && l[field]) && clean(r && r[field]) && clean(l[field]) !== clean(r[field]));
   const sameRecord = (l, r) => {
     const a = clean(l && (l.recordId || l._sharedRecordId)), b = clean(r && (r.recordId || r._sharedRecordId));
     return a && b ? a === b : null;
   };
-  const idCollision = (key, b, l, r) => {
-    if (!hasBase || b || sameValue(rowContent(l), rowContent(r))) return false;
+  const idCollision = (key, l, r) => {
+    if (!identityBase || identityRows.get(key) || sameValue(rowContent(l), rowContent(r))) return false;
     const record = sameRecord(l, r);
     if (record !== null) return !record;
     return newSinceBase(key) || identityDiffers(l, r);
   };
-  const numericIds = [...baseRows.keys(), ...localRows.keys(), ...remoteRows.keys()].map(Number).filter(Number.isFinite);
+  const numericIds = [...identityRows.keys(), ...localRows.keys(), ...remoteRows.keys()].map(Number).filter(Number.isFinite);
   let nextId = Math.max(Number(local && local.nextId) || 1, Number(remote && remote.nextId) || 1, (numericIds.length ? Math.max(...numericIds) : 0) + 1);
   const rows = [];
   for (const r of Array.isArray(remote && remote.rows) ? remote.rows : []) {
@@ -447,7 +463,7 @@ function mergeCollectionWorkspaces(base, local, remote) {
       } else if (!(l == null && b)) rows.push(r);
       continue;
     }
-    if (idCollision(key, b, l, r)) { rows.push(r); continue; } // kimlik çakışması: yerel satır aşağıda yeni kimlik alır
+    if (idCollision(key, l, r)) { rows.push(r); continue; } // kimlik çakışması: yerel satır aşağıda yeni kimlik alır
     const merged = mergeRowFields(b ? rowContent(b) : null, rowContent(l), rowContent(r), key, conflicts);
     merged._rev = sameValue(merged, rowContent(l)) ? mergeRowRevision(l) : Math.max(mergeRowRevision(l), mergeRowRevision(r)) + 1;
     rows.push(merged);
@@ -457,7 +473,7 @@ function mergeCollectionWorkspaces(base, local, remote) {
     if (!key) continue;
     const r = remoteRows.get(key), b = baseRows.get(key);
     if (r) {
-      if (idCollision(key, b, l, r)) rows.push({ ...l, id: nextId++, _rev: mergeRowRevision(l) + 1 });
+      if (idCollision(key, l, r)) rows.push({ ...l, id: nextId++, _rev: mergeRowRevision(l) + 1 });
       continue;
     }
     if (b) {
@@ -1166,4 +1182,4 @@ function createCollectionReplication({ workspaces, permissions, getSharedSyncRoo
   return { publishOwner, syncOwner, syncAuthorizedOwners, pollOwners, status, remoteWorkspaceFile, listMergeConflicts, resolveMergeConflict };
 }
 
-module.exports = { REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };
+module.exports = { mergeBaseIsAncestor, REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };

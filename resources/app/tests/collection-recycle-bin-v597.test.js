@@ -126,7 +126,7 @@ test('v5.97 çakışmada engelleme değil UYARI var', () => {
   // v2026-12-02: eski kimlik boştaysa KORUNUR (Fiyat Masası satırları modele bu kimlikle bağlı);
   // yalnız kimlik bu arada başka canlı satıra verildiyse YENİ kimlik alınır.
   assert.match(block, /if\(Number\.isInteger\(oldId\)&&oldId>0&&!takenIds\.has\(oldId\)\)row\.id=oldId;/);
-  assert.match(block, /else row\.id=kolNextId\+\+;/);
+  assert.match(block, /else row\.id=kolAllocRowId\(\);/); // 8.0.38: tek kimlik ayırıcı
   assert.match(block, /takenIds\.add\(Number\(row\.id\)\);/);
   assert.match(block, /kolNextId=Math\.max\(kolNextId,Number\(row\.id\)\+1\);/);
   // Geri alma zincirine girmeli ki kullanıcı vazgeçebilsin.

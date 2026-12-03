@@ -285,7 +285,7 @@
 
       kolPushUndo();
       let created = plan.creates.map(row => {
-        row.id = kolNextId++;
+        row.id = kolAllocRowId();
         row.img = '';
         row.imgRef = '';
         delete row._plmImportRow;

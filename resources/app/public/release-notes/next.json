@@ -3,14 +3,71 @@
   "publishedAt": "2026-12-03",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Fiyat Masası: kullanıcıya göre gruplu liste, Moderatör tüm kayıtları görür",
-    "en": "Pricing Desk: list grouped by user, Moderator sees all records"
+    "tr": "Koleksiyon: aynı anda eklenen modeller kaybolmuyor; Fiyat Masası kullanıcıya göre gruplu liste",
+    "en": "Collection: models added at the same time are no longer lost; Pricing Desk list grouped by user"
   },
   "summary": {
-    "tr": "Kapatılan kayıtlar başka kullanıcılarda açık görünmez, arama kayıt içini süzer, liste kullanıcıya göre gruplanır ve Moderatör tüm kayıtları görür.",
-    "en": "Closed records no longer show as open for others, search filters within the record, the list is grouped by user and the Moderator sees every record."
+    "tr": "İki pencereden, iki bilgisayardan veya ortak düzenleyiciden aynı anda eklenen modeller artık aynı satır kimliğini almıyor ve birbirinin üzerine yazılmıyor. Geri alma başkasının eklediği modelleri silmiyor; makineler arası eşitlemede eski bir kopya yeni eklenen modelleri geri götürmüyor ve okunamayan bir veri dosyası yedekle sessizce değiştirilmiyor. Kapatılan kayıtlar başka kullanıcılarda açık görünmez, arama kayıt içini süzer, liste kullanıcıya göre gruplanır ve Moderatör tüm kayıtları görür.",
+    "en": "Models added at the same time from two windows, two computers or a shared editor no longer get the same row ID and no longer overwrite each other. Undo no longer deletes models others added; in machine-to-machine sync an older copy no longer rolls back newly added models, and an unreadable data file is no longer silently replaced by its backup. Closed records no longer show as open for others, search filters within the record, the list is grouped by user and the Moderator sees every record."
   },
   "changes": [
+    {
+      "id": "collection-concurrent-add-row-id",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Aynı anda eklenen modeller ayrı kimlik alır",
+        "en": "Models added at the same time get separate IDs"
+      },
+      "body": {
+        "tr": "Aynı koleksiyona iki pencereden, iki bilgisayardan ya da ortak düzenleyiciyle aynı anda model eklendiğinde ikisi aynı satır kimliğini alabiliyor, kaydetme sırasında biri diğerinin yerine geçip kayboluyordu. Yeni satır kimliği artık görünen tüm kayıtların üzerinden verilir; çakışma olursa yerel model yeni kimlikle yeniden kaydedilir ve iki model de korunur. Aynı kimlikli satırlar kaydetmeden önce onarılır; ortak düzenleyicinin eşzamanlı değişikliği sahibin aynı satırdaki değerini ezmez.",
+        "en": "When models were added to the same collection at the same time from two windows, two computers or a shared editor, both could get the same row ID and one replaced the other on save. New row IDs are now issued above every known record; on a clash the local model is saved again under a new ID and both models are kept. Rows with a duplicate ID are repaired before saving, and a shared editor's concurrent change no longer overwrites the owner's value on the same row."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-undo-keeps-remote-rows",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Geri alma başkasının eklediği modelleri silmez",
+        "en": "Undo no longer deletes models added by others"
+      },
+      "body": {
+        "tr": "Geri al / yinele, canlı olarak gelen başka kullanıcı veya pencere değişikliklerini koruyarak yalnız kendi düzenlemenizi geri alır. Dokunulmadan kapatılan bir hücre düzenleyicisi artık kayıt tetiklemez.",
+        "en": "Undo / redo now reverts only your own edit while keeping changes that arrived live from other users or windows. A cell editor closed without changes no longer triggers a save."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-replication-rollback-guard",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Eşitlemede eski kopya yeni modelleri geri götürmez",
+        "en": "Sync no longer rolls back new models from an older copy"
+      },
+      "body": {
+        "tr": "Ortak klasör üzerinden makineler arası eşitlemede, karşı taraf daha eski bir koleksiyon kopyasına dönmüşse yeni eklenen modeller silinmiş sayılmaz; bilinçli silmeler eskisi gibi yayılır. Ana veri dosyası okunamıyorsa (bozuk JSON dışındaki okuma hataları) yedek dosya sessizce yerine konmaz; işlem hata verir ve veri korunur.",
+        "en": "In machine-to-machine sync through the shared folder, newly added models are no longer treated as deleted when the other side has fallen back to an older collection copy; intentional deletions still propagate as before. If the main data file cannot be read (read errors other than broken JSON), the backup is no longer silently put in its place; the operation reports an error and the data is kept."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "collection-drawer-delete-desk-offer",
       "type": "fix",
