@@ -162,6 +162,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-variant-frozen-overlap-linked-cells",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Alt renk opsiyonlarında metin çakışması giderildi; kilitli hücreler belirgin",
+        "en": "Overlapping text in colour sub-options fixed; locked cells stand out"
+      },
+      "body": {
+        "tr": "Sütun dondurulup tablo yana kaydırıldığında alt renk opsiyonu satırlarında arkadaki hücrelerin metni sabit sütunların içinden görünüyor, yazılar üst üste biniyordu; sabit sütunlar artık opak. Modele bağlı olduğu için alt opsiyonda düzenlenemeyen hücreler ayrı bir zemin ve kilit imleciyle gösterilir, yanıltıcı \"Yaz veya seç\" ipucu bu hücrelerde gizlenir.",
+        "en": "With frozen columns and the table scrolled sideways, colour sub-option rows showed the text of cells scrolling underneath through the frozen columns, so labels overlapped; frozen columns are now opaque. Cells that are linked to the model and cannot be edited on a sub-option get a distinct background and a not-allowed cursor, and the misleading \"Type or pick\" hint is hidden on them."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
