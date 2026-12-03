@@ -27915,6 +27915,7 @@ function kolReportConflicts(conflicts){
     if(item.reason==='row-exists'&&local&&kolBaseline&&kolBaseline.expectedNewIds?.has(key)){
       kolBaseline.expectedNewIds.delete(key);kolBaseline.expectedExistingIds?.delete(key);
       kolBaseline.rows.set(key,{...item.current});
+      kolResetLocalHistory();
       if(!kolRowChangedFromBase(remote,local)){kolRows[index]=remote;rebased=true;continue;}
       kolRows.splice(index+1,0,remote);
       kolRekeyLocalRow(local,kolAllocRowId());
@@ -28092,7 +28093,7 @@ async function kolRebaseOwnWorkspace(ownerId){
   kolBaseline={ownerId,rows:remoteBaselineRows,structure:JSON.stringify(remoteStructure),expectedExistingIds,expectedNewIds};
   kolNextId=Math.max(Number(remote.nextId)||1,kolNextId,1+kolRows.reduce((max,row)=>Math.max(max,Number(row&&row.id)||0),0));
   kolSelected=new Set([...kolSelected].filter(id=>kolRowIndexById(id)>=0));
-  kolUndoStack=[];kolUndoSummaryStack=[];kolRedoStack=[];kolRedoSummaryStack=[];kolRemotePatchLog.length=0;updateKolUndoRedoButtons();
+  kolResetLocalHistory();
   refreshSubmfrList();loadKolColState({preserveCustom:true});renderKol();scheduleOverviewCollectionSummaryRender();
   try{localStorage.setItem(kolWorkspaceLocalKey(ownerId),JSON.stringify({rows:kolRows.map(kolPersistableRow),manufacturers:kolManufacturersForPersistence(),customColumns:kolCustomCols,statusCatalog:kolStatusEntries(),nextId:kolNextId,_revision:kolWorkspaceRevision}));}catch(_){}
   kolPersistPendingWorkspace('rebased');
@@ -30819,9 +30820,22 @@ function kolRekeyLocalRow(row,newId){
   const oldId=row.id;
   row.id=newId;delete row._rev;delete row.variantId;
   if(String(row.modelGroupRole||'')==='single'||String(row.modelGroupId||'').startsWith('mg_single_')){delete row.modelGroupId;delete row.modelGroupRole;}
+  // Sipariş geri doldurma grubu kimlikten türer: yeni kimlikle uzak modelin grubuna bağlanmasın.
+  const backfillGroup='mg_order_backfill_'+oldId;
+  if(String(row.modelGroupId||'')===backfillGroup){
+    const nextGroup='mg_order_backfill_'+newId;
+    for(const peer of Array.isArray(kolRows)?kolRows:[])if(peer!==row&&peer&&peer._rev==null&&String(peer.modelGroupId||'')===backfillGroup)peer.modelGroupId=nextGroup;
+    row.modelGroupId=nextGroup;
+  }
   if(kolSelected.has(oldId)){kolSelected.delete(oldId);kolSelected.add(newId);}
   if(kolTransientTopRowId!=null&&Number(kolTransientTopRowId)===Number(oldId))kolTransientTopRowId=newId;
   return oldId;
+}
+/* Kimliği değişen satır geçmişteki anlık görüntülerde eski kimliğiyle durur; o
+   görüntüye dönmek yerel modeli uzak modelin kimliğine geri yazar (CAS geçer,
+   uzak model ezilir) ve yeni kimliği silerdi. Kimlik değiştiğinde geçmiş sıfırlanır. */
+function kolResetLocalHistory(){
+  kolUndoStack=[];kolUndoSummaryStack=[];kolRedoStack=[];kolRedoSummaryStack=[];kolRemotePatchLog.length=0;updateKolUndoRedoButtons();
 }
 /* Son savunma: tabloda aynı kimliği taşıyan iki satır asla kaydedilmez. Sunucuda
    o kimlikle kayıtlı satır (temeldeki revizyonu taşıyan) kimliğini korur; diğerleri
@@ -30839,6 +30853,7 @@ function kolRepairDuplicateRowIds(){
     const keeper=(base&&list.find(row=>row._rev!=null&&Number(row._rev)===Number(base._rev)))||list.find(row=>row._rev!=null)||list[0];
     for(const row of list)if(row!==keeper){kolRekeyLocalRow(row,kolAllocRowId());fixed++;}
   }
+  kolResetLocalHistory();
   console.warn('[Koleksiyon] Yinelenen satır kimliği onarıldı:',fixed); // i18n-ignore
   return fixed;
 }
@@ -32503,12 +32518,16 @@ function withKolBulkDraft(work){
   const saved={rows:kolRows,manufacturers:kolManufacturers,custom:kolCustomCols,nextId:kolNextId,undo:kolUndoStack,undoSummary:kolUndoSummaryStack,redo:kolRedoStack,redoSummary:kolRedoSummaryStack};
   const rows=structuredClone(kolRows),manufacturers=structuredClone(kolManufacturers),custom=structuredClone(kolCustomCols);
   kolRows=rows;kolManufacturers=manufacturers;kolCustomCols=custom;kolUndoStack=kolUndoStack.slice();kolUndoSummaryStack=kolUndoSummaryStack.slice();kolRedoStack=kolRedoStack.slice();kolRedoSummaryStack=kolRedoSummaryStack.slice();kolBulkPreparing=true;
-  try{const result=work(),change=kolCollectChanges();if(!change)throw Object.assign(new Error('COLLECTION_BULK_BASELINE'),{status:409});return {result,change:structuredClone(change),before:structuredClone(saved.rows),after:structuredClone(kolRows)};}
+  try{const result=work(),change=kolCollectChanges();if(!change)throw Object.assign(new Error('COLLECTION_BULK_BASELINE'),{status:409});const before=structuredClone(saved.rows);kolSnapshotSeq.set(before,kolRemotePatchSeq);return {result,change:structuredClone(change),before,after:structuredClone(kolRows)};}
   finally{kolBulkPreparing=false;kolRows=saved.rows;kolManufacturers=saved.manufacturers;kolCustomCols=saved.custom;kolNextId=saved.nextId;kolUndoStack=saved.undo;kolUndoSummaryStack=saved.undoSummary;kolRedoStack=saved.redo;kolRedoSummaryStack=saved.redoSummary;}
 }
 function kolRebaseBulkHistoryTail(start,prepared){
   const before=new Map(prepared.before.map(row=>[String(row.id),row])),after=new Map(prepared.after.map(row=>[String(row.id),row]));
-  for(let index=start;index<kolUndoStack.length;index++)kolUndoStack[index]=kolUndoStack[index].map(row=>before.has(String(row.id))&&after.has(String(row.id))?kolMergeLocalRowDelta(before.get(String(row.id)),row,after.get(String(row.id))):row);
+  for(let index=start;index<kolUndoStack.length;index++){
+    const previous=kolUndoStack[index],next=previous.map(row=>before.has(String(row.id))&&after.has(String(row.id))?kolMergeLocalRowDelta(before.get(String(row.id)),row,after.get(String(row.id))):row);
+    if(kolSnapshotSeq.has(previous))kolSnapshotSeq.set(next,kolSnapshotSeq.get(previous));
+    kolUndoStack[index]=next;
+  }
 }
 async function kolSyncAcknowledgedModelFields(prepared,owner){
   const api=window.BL_QUOTATIONS;
@@ -34546,6 +34565,9 @@ function commitKolEditor(el, options={}){
   if(rerender && !needsRerender && k==='artworkDetail')window.BLCollectionArtworkDetail?.refreshCell?.(row);
   if(rerender && needsRerender) renderKol();
   else if(rerender) refreshKolSummaryFooter();
+  // Yeniden çizilmeyen girdide kaydedilen değer "dokunulmamış" referansı olur
+  // (kolEditorUntouched); aksi halde ilk çizim değerine geri yazmak atlanırdı.
+  try{if(el.isConnected!==false&&'defaultValue' in el)el.defaultValue=el.value;}catch(_){}
   return true;
 }
 function commitKolPriceEditor(el, options={}){
@@ -45340,7 +45362,10 @@ function kolRebaseHistoryOnRemotePatches(items){
 }
 function kolApplyRemoteHistory(snapshot){
   if(!Array.isArray(snapshot)||!kolRemotePatchLog.length)return snapshot;
-  const since=kolSnapshotSeq.has(snapshot)?kolSnapshotSeq.get(snapshot):0,changes=new Map();
+  // Etiketsiz görüntünün alındığı an bilinmez: eski günlük kaydı yeniden oynatılırsa
+  // bu arada yerelde silinen satır geri gelirdi. Bilinmeyen görüntüye yama uygulanmaz.
+  if(!kolSnapshotSeq.has(snapshot))return snapshot;
+  const since=kolSnapshotSeq.get(snapshot),changes=new Map();
   for(const entry of kolRemotePatchLog)if(entry.seq>since)changes.set(entry.id,entry.row);
   if(!changes.size)return snapshot;
   const seen=new Set(),next=[];

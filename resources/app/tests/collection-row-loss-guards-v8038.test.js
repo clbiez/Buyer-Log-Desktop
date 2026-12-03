@@ -43,7 +43,7 @@ const APP_MAIN = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 
 const clone = value => JSON.parse(JSON.stringify(value));
 const NAMES = ['kolKnownMaxRowId', 'kolAllocRowId', 'kolRekeyLocalRow', 'kolRepairDuplicateRowIds', 'kolRowKey', 'kolRowEqual', 'kolValueEqual',
   'kolRowChangedFromBase', 'kolMergeLocalRowDelta', 'kolCollectChanges', 'kolStructureSignature', 'kolReportConflicts', 'kolRebaseOwnWorkspace',
-  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols'];
+  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols', 'kolResetLocalHistory'];
 
 function client({ rows, baseRows = rows, revision, own = true, nextId = 1, remote = null }) {
   const globals = {
@@ -186,4 +186,54 @@ test('ana dosya okunamazsa .bak geri yüklenmez (yalnız ayrıştırma hatasınd
   fs.writeFileSync(broken, '{bozuk');
   fs.writeFileSync(broken + '.bak', JSON.stringify({ ok: true }));
   assert.deepEqual(readJsonWithValidatedBackup(broken, {}), { ok: true });
+});
+
+/* Bağımsız inceleme bulguları (8.0.38 ikinci tur). */
+test('kimlik değiştiren çakışma geri alma geçmişini sıfırlar (eski kimlikli görüntü uzak modeli ezmez)', () => {
+  const api = client({ rows: [{ id: 3, modelKod: 'LOCAL' }, { id: 1, modelKod: 'M-1', _rev: 1 }], baseRows: [{ id: 1, modelKod: 'M-1', _rev: 1 }], revision: 2 });
+  api.context.kolBaseline.expectedNewIds = new Set(['3']);
+  api.context.kolUndoStack.push(api.kolSnapshot());
+  api.context.kolRedoStack.push(api.kolSnapshot());
+  api.kolReportConflicts([{ id: '3', reason: 'row-exists', current: { id: 3, modelKod: 'REMOTE', _rev: 2 } }]);
+  assert.equal(api.context.kolUndoStack.length, 0);
+  assert.equal(api.context.kolRedoStack.length, 0);
+  // Yinelenen kimlik onarımı da geçmişi sıfırlar.
+  const dup = client({ rows: [{ id: 2, modelKod: 'A', _rev: 1 }, { id: 2, modelKod: 'B' }], revision: 1 });
+  dup.context.kolUndoStack.push(dup.kolSnapshot());
+  assert.equal(dup.kolRepairDuplicateRowIds(), 1);
+  assert.equal(dup.context.kolUndoStack.length, 0);
+});
+
+test('etiketsiz (toplu geçmiş) görüntüye uzak günlük yeniden oynatılmaz; toplu yeniden temellendirme etiketi taşır', () => {
+  const api = client({ rows: [{ id: 1, modelKod: 'M-1', _rev: 1 }, { id: 7, modelKod: 'R-7', _rev: 1 }], revision: 1 });
+  api.context.kolUndoStack.push(api.kolSnapshot());
+  api.kolRebaseHistoryOnRemotePatches([{ key: 'id:7', kind: 'changed', row: { id: 7, modelKod: 'R-7b', _rev: 2 } }]);
+  const untagged = [{ id: 1, modelKod: 'M-1', _rev: 1 }]; // kullanıcı 7'yi sildikten sonraki görüntü (etiketsiz)
+  assert.equal(api.kolApplyRemoteHistory(untagged), untagged, 'silinen satır geri gelmez');
+  assert.match(APP_MAIN, /if\(kolSnapshotSeq\.has\(previous\)\)kolSnapshotSeq\.set\(next,kolSnapshotSeq\.get\(previous\)\);/);
+  assert.match(APP_MAIN, /const before=structuredClone\(saved\.rows\);kolSnapshotSeq\.set\(before,kolRemotePatchSeq\);/);
+});
+
+test('kaydedilen hücre değeri "dokunulmamış" referansı olur (ilk değere geri yazmak atlanmaz)', () => {
+  const body = APP_MAIN.slice(APP_MAIN.indexOf('function commitKolEditor('), APP_MAIN.indexOf('function commitKolPriceEditor('));
+  assert.match(body, /el\.defaultValue=el\.value;\}catch\(_\)\{\}\s*return true;\s*\}/);
+});
+
+test('replikasyon: taban düşse de aynı yeni kimliği alan iki farklı model ayrı korunur', () => {
+  const rows = n => Array.from({ length: n }, (_, i) => ({ id: i + 1, modelKod: 'M' + (i + 1), _rev: 1 }));
+  const base = { rows: rows(5), _revision: 10, nextId: 6 };
+  const local = { rows: [...rows(5), { id: 6, modelKod: 'LOCAL-X', _rev: 1 }], _revision: 11, nextId: 7 };
+  const remote = { rows: [...rows(5), { id: 6, modelKod: 'REMOTE-Z', _rev: 1 }], _revision: 9, nextId: 7 }; // eski kopyaya dönmüş klasör
+  const { workspace } = mergeCollectionWorkspaces(base, local, remote);
+  const codes = workspace.rows.map(row => row.modelKod).sort();
+  assert.deepEqual(codes, ['LOCAL-X', 'M1', 'M2', 'M3', 'M4', 'M5', 'REMOTE-Z']);
+  assert.equal(new Set(workspace.rows.map(row => row.id)).size, workspace.rows.length, 'kimlikler benzersiz');
+});
+
+test('yeniden kimliklenen satırın sipariş geri doldurma grubu uzak modelin grubuna bağlanmaz', () => {
+  const api = client({ rows: [{ id: 9, modelKod: 'X', modelGroupId: 'mg_order_backfill_9' }, { id: 10, modelKod: 'X-2', modelGroupId: 'mg_order_backfill_9' }], baseRows: [], revision: 1, nextId: 20 });
+  const row = api.context.kolRows[0];
+  api.kolRekeyLocalRow(row, 20);
+  assert.equal(row.modelGroupId, 'mg_order_backfill_20');
+  assert.equal(api.context.kolRows[1].modelGroupId, 'mg_order_backfill_20', 'aynı yerel gruptaki satır birlikte taşınır');
 });

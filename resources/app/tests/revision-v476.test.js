@@ -62,6 +62,7 @@ test('v4.76 Collection has Special Code and Line as persistent editable columns'
     kolQueueWorkspaceSave: () => {}, scheduleOverviewCollectionSummaryRender: () => {},
     showToast: message => assert.fail(message),
   };
+  context.kolAllocRowId = () => context.kolNextId++;
   vm.createContext(context);
   vm.runInContext(['migrateKolRow', 'cpRowToKolRow', 'kolWorkspaceLocalKey', 'saveKolRows'].map(productionFunction).join('\n'), context);
   const original = { 'Order Code': '4100001', 'Model Name': 'SYNTHETIC', 'Special Code': '  SC-123  ', Line: '  LINE-A  ' };
