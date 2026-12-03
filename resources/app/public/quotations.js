@@ -3072,7 +3072,9 @@
     let searchDetailTimer=null,searchDetailKey='';
     // Liste her tuşta; açık tablo (Matris/Liste) yalnız yazma durunca ve eşleşen model kümesi değiştiyse bir kez
     // çizilir: kayıt düzeyine uyan aramada ya da aynı sonuçta açık tablo/editör yerinde kalır.
-    const searchDetailKeyOf=()=>{const match=qSearchMatch(qActiveRequest(),search.value);return match?[...match.modelKeys].sort().join('\u0000'):'';};
+    // Anahtar eşleşen SATIRLARI da kapsar: Liste görünümü satır bazında süzülür; aynı modelde farklı üretici
+    // satırına geçen arama (ACME → SILKEN) model kümesini değiştirmese de tablo yeniden çizilmeli.
+    const searchDetailKeyOf=()=>{const match=qSearchMatch(qActiveRequest(),search.value);return match?[...match.items].map(item=>`${qNorm(item.modelKey)}\u0001${qNorm(item.id)}`).sort().join('\u0000'):'';};
     search?.addEventListener('input',()=>qRenderNav(search.value));
     search?.addEventListener('input',()=>{
       if(searchDetailTimer)clearTimeout(searchDetailTimer);
