@@ -24,6 +24,8 @@ test('CPR-06: scorecards read each price once, retaining tied wins and dropped/d
 });
 test('CPR-07: workspace search updates navigation without replacing active detail/editor',()=>{
  const src=source('quotations.js');assert.match(src,/search\?\.addEventListener\('input',\s*\(\)=>qRenderNav\(search\.value\)\)/);assert.doesNotMatch(src,/search\?\.addEventListener\('input',\(\)=>qRenderWorkspaceAll\(search\.value\)\)/);
+ // v2026-12-03: arama açık kaydın modellerini de süzer; tablo yalnız yazma durunca ve eşleşen model kümesi değiştiyse çizilir.
+ assert.match(src,/searchDetailTimer=setTimeout\(\(\)=>\{searchDetailTimer=null;const key=searchDetailKeyOf\(\);if\(key===searchDetailKey\)return;searchDetailKey=key;qRenderDetail\(\);\},180\);/);
 });
 test('CPR-07: precomputed status statistics avoid rescanning request items',()=>{
  const E=require('../public/pricing-workspace-engine');let reads=0;const req={status:'active',get items(){reads++;return [{modelKey:'m',price:'9',approved:true,manufacturer:'S'}];}};const stats=E.requestStats(req);reads=0;assert.equal(E.requestMatchesFilter(req,'approved',stats),true);assert.equal(E.requestMatchesFilter(req,'waiting-approval',stats),false);assert.equal(E.requestMatchesFilter(req,'active',stats),true);assert.equal(reads,0);

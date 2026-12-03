@@ -222,14 +222,40 @@ function mergeRounds(a, b) {
    bu yüzden eski kopyadaki gizlilik/düzenleyici listesi ya da durum/not, salt
    "daha yeni talep" kuralıyla sahibin değişikliğini geri alabilirdi.
      access → private, editorIds        (accessUpdatedAt)
-     meta   → status, closedAt, note, capacityConfirmed (metaUpdatedAt)
+     meta   → note, capacityConfirmed (metaUpdatedAt)
+     durum  → status, closedAt, statusUpdatedAt (aşağıda: kapanış yapışkandır)
    Damgası büyük kopya kazanır; eşitlikte talep kazananı korunur (eski kayıtlar
    damgasızdır: davranış değişmez). Arşiv (birleştirmeyle kapanan talep) geri
    alınamaz: kopyalardan biri arşivliyse sonuç arşivlidir. */
 const REQUEST_FIELD_GROUPS = Object.freeze({
   accessUpdatedAt: ['private', 'editorIds'],
-  metaUpdatedAt: ['status', 'closedAt', 'note', 'capacityConfirmed'],
+  metaUpdatedAt: ['note', 'capacityConfirmed'],
 });
+/* DURUM BİRLEŞİMİ (v2026-12-03). Kapanış, ancak ondan sonra yapılmış açık bir "yeniden aç" ile geri
+   alınır. Eskiden durum notla aynı damgayı (metaUpdatedAt) paylaşıyordu: kapanmadan önceki eski kopyada
+   not düzenlemek, ya da damgasız (30 Kasım öncesi) kapanışta talebin updatedAt'i daha yeni olan eski
+   kopya, kaydı her cihazda yeniden AÇIYORDU. Damga: statusUpdatedAt (yalnız setStatus yazar); damgasız
+   kapalı kopyada kapanış zamanı. Damgasız açık kopya kapanışı geri alamaz. Seçim tam sıralı bir anahtarla
+   yapılır: birleşme sırasından bağımsız (değişmeli, birleşmeli, eşgüçlü). */
+// Yalnız ISO-8601 UTC damga karşılaştırılır; bozuk/yerel biçimli değer ("25.11.2026") metin sırasıyla
+// her ISO damgasını geçip kaydı kalıcı kilitleyebilirdi. Bozuk kapanış damgası en düşük kapanış sayılır.
+const ISO_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
+function isoStamp(value) { const text = clean(value, 80); return ISO_STAMP.test(text) && Number.isFinite(Date.parse(text)) ? text : ''; }
+function statusStamp(copy) {
+  const explicit = isoStamp(copy && copy.statusUpdatedAt);
+  if (explicit) return explicit;
+  return copy && copy.status === 'closed' ? (isoStamp(copy.closedAt) || '0') : '';
+}
+function statusKey(copy) {
+  return `${statusStamp(copy)}\u0000${copy && copy.status === 'closed' ? 1 : 0}\u0000${clean(copy && copy.closedAt, 80)}\u0000${clean(copy && copy.statusUpdatedAt, 80)}`;
+}
+function applyStatus(out, a, b) {
+  if (!a || !b) return out;
+  const winner = statusKey(a) >= statusKey(b) ? a : b;
+  const status = winner.status === 'closed' ? 'closed' : 'active', closedAt = status === 'closed' ? clean(winner.closedAt, 80) : '', statusUpdatedAt = clean(winner.statusUpdatedAt, 80);
+  if (out.status === status && clean(out.closedAt, 80) === closedAt && clean(out.statusUpdatedAt, 80) === statusUpdatedAt) return out;
+  return { ...out, status, closedAt, statusUpdatedAt };
+}
 const ARCHIVE_FIELDS = ['archived', 'archiveReason', 'mergedIntoId', 'mergedAt'];
 function applyRequestFieldGroups(merged, a, b) {
   let out = merged;
@@ -259,7 +285,7 @@ function applyRequestFieldGroups(merged, a, b) {
 function mergeRequestCopies(a, b) {
   if (!a || typeof a !== 'object') return b;
   if (!b || typeof b !== 'object') return a;
-  return applyRequestFieldGroups(mergeRequestContent(a, b), a, b);
+  return applyStatus(applyRequestFieldGroups(mergeRequestContent(a, b), a, b), a, b);
 }
 function mergeRequestContent(a, b) {
   let newer = newerRequest(a, b);
@@ -325,5 +351,5 @@ function mergeRequestContent(a, b) {
 module.exports = {
   MAX_HISTORY, MAX_ROUNDS, EVENT_TYPES,
   priceNumber, samePrice, normalizeEvent, normalizeHistory, unionHistory, normalizeRounds,
-  makeEvent, lineEvents, applyLineChange, effectiveHistory, mergeRequestCopies, newerRequest,
+  makeEvent, lineEvents, applyLineChange, effectiveHistory, mergeRequestCopies, newerRequest, statusStamp, isoStamp,
 };

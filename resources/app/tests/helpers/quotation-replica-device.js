@@ -41,6 +41,8 @@ const handlers = {
   setGrant: ({ grantee, owner, value }) => { grants[grantee] = { ...(grants[grantee] || {}), [owner]: value }; if (!value) delete grants[grantee][owner]; return grants; },
   setLive: ({ ids }) => { liveUsers = ids; return liveUsers; },
   applied: () => applied,
+  // Eski sürümün yazdığı kaydı taklit etmek için ham alan yazımı (ör. damgasız kapanış).
+  patchRaw: ({ id, fields }) => { const s = store.loadStore(); const r = s.requests.find(x => x.id === id); Object.assign(r, fields); require('node:fs').writeFileSync(store.FILE, JSON.stringify({ ...s, _revision: s._revision + 1 })); return store.loadStore().requests.find(x => x.id === id); },
   // Yarış senaryosu: yayım hub'a yazdıktan sonra, sonucu yerele katmadan hemen önce yerel düzenleme.
   armEditDuringPublish: ({ user, id, patch }) => {
     const original = store.mergeReplica;

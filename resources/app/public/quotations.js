@@ -1850,13 +1850,26 @@
     return req.status!=='closed';
   }
 
+  /* ARAMA KAYIT İÇİNİ DE SÜZER (v2026-12-03). Kutu eskiden yalnız soldaki kayıt listesini süzüyordu: kayıttaki bir
+     model eşleşince kayıt listede kalıyor, ama açık kaydın tablosu (Matris/Liste) tüm modelleri gösteriyordu. Satır
+     metni tek yerde tanımlıdır; kayıt listesi ve tablo aynı alanlarla eşleşir. Arama yalnız kayıt düzeyindeki bir
+     alana uyuyorsa (sahip, tarih, durum…) tablo süzülmez: boş tablo yerine kaydın tamamı görünür. */
+  function qItemSearchText(req,item){return [item.modelCode,item.plmId,item.orderCode,item.manufacturer,item.license,item.colour,item.season,qItemCategory(req,item)].join(' ').toLocaleLowerCase('tr-TR');}
+  function qSearchQueryNow(){return typeof document!=='undefined'?qNorm(document.getElementById('quotationSearch')?.value):'';}
+  // Eşleşen satırlar ve model anahtarları; süzme yoksa null.
+  function qSearchMatch(req,query=qSearchQueryNow()){
+    const terms=parseTableSearchTerms(query);if(!req||!terms.length)return null;
+    const items=new Set(),modelKeys=new Set();
+    [...(req.items||[]),...(req.models||[])].forEach(item=>{if(item&&tableSearchMatches(qItemSearchText(req,item),terms,{plainMode:'contains'})){items.add(item);modelKeys.add(item.modelKey);}});
+    return items.size?{items,modelKeys,query}:null;
+  }
   function qVisibleRequests(source,query=''){
     const terms=parseTableSearchTerms(query);
     // Fiyat Masası buyer kapsamı (Ben / seçili buyer'lar / tümü). Masa yüklü değilse herkes görünür (eski davranış).
     const scope=window.BLPricingDesk?.scopeAllows;
     return qLoad().requests.filter(req=>req.source===source).filter(req=>qRequestMatchesStatus(req)).filter(req=>typeof scope!=='function'||scope(req)).filter(req=>{
       if(!terms.length)return true;
-      const hay=[qRequestTitle(req),qDate(req.createdAt),qOwnerLabel(req),qStatusLabel(req.status),...req.items.flatMap(i=>[i.modelCode,i.plmId,i.orderCode,i.manufacturer,i.license,qItemCategory(req,i)])].join(' ').toLocaleLowerCase('tr-TR');
+      const hay=[qRequestTitle(req),qDate(req.createdAt),qOwnerLabel(req),qStatusLabel(req.status)].join(' ').toLocaleLowerCase('tr-TR')+' '+[...req.items,...(req.models||[])].map(item=>qItemSearchText(req,item)).join(' ');
       return tableSearchMatches(hay,terms,{plainMode:'contains'});
     }).sort((a,b)=>(Number(b.sortOrder)||0)-(Number(a.sortOrder)||0)||String(b.createdAt).localeCompare(String(a.createdAt)));
   }
@@ -1891,7 +1904,11 @@
   function qRenderNavContent(query=''){
     const host=document.getElementById('quotationNav');if(!host)return;
     const list=qVisibleRequests(qActiveSource,query);
-    const count=document.getElementById('quotationCount');if(count)count.textContent=qLang(`${list.length} kayıt`,`${list.length} records`);
+    const count=document.getElementById('quotationCount');
+    if(count){
+      const active=list.find(req=>req.id===qActiveId),match=active?qSearchMatch(active,query):null,total=active?new Set([...(active.items||[]),...(active.models||[])].map(item=>item.modelKey)).size:0;
+      count.textContent=match?qLang(`${list.length} kayıt · ${match.modelKeys.size}/${total} model`,`${list.length} records · ${match.modelKeys.size}/${total} models`):qLang(`${list.length} kayıt`,`${list.length} records`);
+    }
     qRenderStatusTabs();
     if(!list.length){
       const empty=qStatusFilter==='closed'?qLang('Kapanmış quotation kaydı bulunmuyor.','No closed quotations.'):(qStatusFilter==='active'?qLang('Devam eden quotation kaydı bulunmuyor.','No quotations in progress.'):qLang('Henüz quotation kaydı yok.','No quotation records yet.'));
@@ -1981,7 +1998,8 @@
   }
   function qVisibleTableItems(req){
     const tableState=qTableState(req);
-    const rows=qRowsPassingFilters(req).map((item,index)=>({item,index}));
+    const search=qSearchMatch(req);
+    const rows=qRowsPassingFilters(req).filter(item=>!search||search.items.has(item)).map((item,index)=>({item,index}));
     const col=qTableCol(tableState.sort.key);
     if(col){
       rows.sort((a,b)=>{
@@ -3027,7 +3045,15 @@
     </div>`;
     const search=host.querySelector('#quotationSearch');
     host.addEventListener('pointerdown',event=>{const active=document.activeElement;if(active!==event.target&&active?.classList?.contains('quotationPriceInput'))qCommitActivePriceInput(qActiveRequest(),host);},true);
+    let searchDetailTimer=null,searchDetailKey='';
+    // Liste her tuşta; açık tablo (Matris/Liste) yalnız yazma durunca ve eşleşen model kümesi değiştiyse bir kez
+    // çizilir: kayıt düzeyine uyan aramada ya da aynı sonuçta açık tablo/editör yerinde kalır.
+    const searchDetailKeyOf=()=>{const match=qSearchMatch(qActiveRequest(),search.value);return match?[...match.modelKeys].sort().join('\u0000'):'';};
     search?.addEventListener('input',()=>qRenderNav(search.value));
+    search?.addEventListener('input',()=>{
+      if(searchDetailTimer)clearTimeout(searchDetailTimer);
+      searchDetailTimer=setTimeout(()=>{searchDetailTimer=null;const key=searchDetailKeyOf();if(key===searchDetailKey)return;searchDetailKey=key;qRenderDetail();},180);
+    });
     host.querySelector('#quotationStatusTabs')?.addEventListener('click',event=>{
       const button=event.target.closest('[data-quotation-status-filter]');if(!button)return;qCommitActivePriceInput(qActiveRequest(),host);
       qStatusFilter=button.dataset.quotationStatusFilter||'active';const list=qVisibleRequests(qActiveSource,search?.value||'');
@@ -3981,6 +4007,7 @@
      fiyat ve onay yazımı qApplyPrice ve qToggleApproval üzerinden Fiyat
      Defteri satır olaylarına dönüşür. */
   const qDeskApi={
+    searchMatch:req=>qSearchMatch(req),
     ready:()=>qReady,hydrate:(force=true)=>qHydrateShared(force),flush:()=>qFlushSaves(),
     requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,collectionAccess:()=>qCollectionAccess,syncStatus:qSyncStatus,lineUnsaved:qLineUnsaved,unsavedLines:qUnsavedLines,currentUserId:qCurrentUserId,isModerator:qIsModerator,
     canEdit:qCanEditRequest,canManage:qCanManageAccess,findRow:qFindCollectionRow,rowValue:qCollectionEffectiveValue,withCollectionRead:qWithCollectionRead,
