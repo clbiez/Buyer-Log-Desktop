@@ -140,7 +140,7 @@
         state.onClose?.();
         return;
       }
-      trapDialogTab(dialog,event);
+      trapDialogTab(state.dialog,event);
     };
     dialog.setAttribute('aria-modal','true');
     if(!dialog.hasAttribute('tabindex'))dialog.setAttribute('tabindex','-1');
@@ -149,6 +149,24 @@
     state.elevated=options.elevate!==false&&elevateOverlay(overlay);
     dialogState.set(overlay,state);openDialogs.add(overlay);syncBodyLock(doc);
     defer(()=>{if(dialogState.get(overlay)===state&&isTopDialog(overlay))resolveInitialFocus(dialog,options.initialFocus)?.focus?.();});
+    return dialog;
+  }
+
+  /* Aynı katmanın içeriği yeniden çizildiğinde (innerHTML) kaydı yeni diyalog
+     düğümüne bağlar. Kapat/aç yapılmaz: z-index ve yığın sırası korunur, böylece
+     arka plandaki bir pencerenin yeniden çizimi sonradan açılan pencerenin
+     (örn. PLM Operasyon Merkezi) önüne geçmez. Kayıtlı değilse null döner. */
+  function refreshDialog(overlay,options={}){
+    const state=overlay&&dialogState.get(overlay);if(!state)return null;
+    const dialog=overlay.matches?.('dialog,[role="dialog"]')?overlay:overlay.querySelector('dialog,[role="dialog"]');
+    if(!dialog)return null;
+    dialog.setAttribute('aria-modal','true');
+    if(!dialog.hasAttribute('tabindex'))dialog.setAttribute('tabindex','-1');
+    state.dialog=dialog;
+    if(typeof options.onClose==='function')state.onClose=options.onClose;
+    if(options.trigger?.focus)state.returnTarget=options.trigger;
+    // Yeniden çizimle odak kopan eski düğümde kaldıysa, yalnız en üst katmansa geri verilir.
+    defer(()=>{const doc=overlay.ownerDocument,focused=doc?.activeElement;if(dialogState.get(overlay)===state&&isTopDialog(overlay)&&!dialog.contains(focused))resolveInitialFocus(dialog,options.initialFocus)?.focus?.();});
     return dialog;
   }
 
@@ -204,5 +222,5 @@
     defer(()=>{if(shouldRestore&&state.returnTarget&&state.returnTarget.isConnected!==false)state.returnTarget.focus?.();});
   }
 
-  return {trapDialogTab,nextMenuIndex,focusableElements,menuItems,openDialog,closeDialog,openMenu,closeMenu,topDialogZIndex};
+  return {trapDialogTab,nextMenuIndex,focusableElements,menuItems,openDialog,refreshDialog,closeDialog,isTopDialog,openMenu,closeMenu,topDialogZIndex};
 });

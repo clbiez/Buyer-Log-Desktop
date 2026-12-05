@@ -346,6 +346,9 @@
         <button type="button" class="tbtn" data-plmops-close>${esc(t('Kapat', 'Close'))}</button>
       </div></div>`;
     document.body.appendChild(modal);
+    // Ortak katman yaşam döngüsü: açık bir detay raporu/çekmece varsa onun ÜSTÜNE
+    // çıkar (z-index), Escape ve Tab odağı bu pencerede kalır.
+    window.BLLayerSystem?.openDialog?.(modal, { onClose: closePanel, initialFocus: '[data-plmops-close]' });
     state.panelOpen = true;
     renderPanel();
     syncPolling();
@@ -353,7 +356,8 @@
   }
 
   function closePanel() {
-    document.getElementById('plmOpsPanel')?.remove();
+    const modal = document.getElementById('plmOpsPanel');
+    if (modal) { window.BLLayerSystem?.closeDialog?.(modal); modal.remove(); }
     state.panelOpen = false;
     syncPolling();
   }
