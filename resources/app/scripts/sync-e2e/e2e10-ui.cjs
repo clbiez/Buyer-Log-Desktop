@@ -92,6 +92,16 @@ async function openUser(i) {
   page.on('pageerror', e => session.errors.push(String(e && e.message || e).slice(0, 400)));
   page.on('console', m => { if (m.type() === 'error') session.consoleErrors.push(m.text().slice(0, 300)); });
   page.on('response', r => { if (r.status() >= 500 && r.url().includes('/api/')) session.http5xx.push({ url: r.url().replace(s.base, ''), status: r.status(), at: now() }); });
+  // Tanı: Koleksiyon kayıt istekleri (gövde özeti) ve yanıtları (durum, çakışmalar) — kabul edilen yazımın kanıtı.
+  session.puts = [];
+  page.on('requestfinished', async req => {
+    if (!['PUT', 'PATCH'].includes(req.method()) || !/\/api\/collection-workspaces\//.test(req.url())) return;
+    const method = req.method();
+    const entry = { at: now(), method, owner: decodeURIComponent(req.url().split('/').pop()).slice(0, 8) };
+    try { const body = JSON.parse(req.postData() || '{}'); const ups = body.upserts || body.rows || []; entry.upserts = ups.map(r => [r.id, r.modelKod, r.not, r._rev]); entry.deletes = body.deletes || body.deletedIds; entry.base = body.baseRevision ?? body.expectedRevision; } catch (_) { entry.body = 'unparsed'; }
+    try { const res = await req.response(); entry.status = res && res.status(); const data = res ? await res.json().catch(() => null) : null; if (data) { entry.revision = data.revision ?? (data.workspace && data.workspace._revision); entry.conflicts = (data.conflicts || []).map(c => [c.id, c.reason, c.field]); entry.replication = data.replication && (data.replication.status || data.replication.state || data.replication.code); } } catch (_) {}
+    session.puts.push(entry);
+  });
   await page.route('https://**', route => route.abort());
   page.setDefaultTimeout(90000);
   await bootPage(session);
@@ -306,6 +316,7 @@ async function phaseC1() {
   check('C1: 10 cihazda owner0 aynı içeriğe yakınsadı', conv.ok, { distinct: conv.distinct, ms: conv.ms });
   verifyIntents(0, conv.view, 'C1');
   report.phases.C1.ui = await uiShows(0, 'C1', sessions);
+  report.phases.C1.puts = Object.fromEntries(sessions.map(s => [s.i, s.puts.slice()]));
   save();
 }
 
@@ -633,6 +644,7 @@ async function phaseZ() {
     await run('P1', phaseP1); await run('P2', phaseP2); await run('F1', phaseF1); await run('Z', phaseZ);
 
     report.pageErrors = Object.fromEntries(sessions.map(s => [s.i, s.errors]));
+    report.collectionPuts = Object.fromEntries(sessions.map(s => [s.i, s.puts]));
     report.consoleErrors = Object.fromEntries(sessions.map(s => [s.i, s.consoleErrors.slice(0, 15)]));
     report.http5xx = Object.fromEntries(sessions.map(s => [s.i, s.http5xx]));
     check('Hiçbir sayfada pageerror yok', sessions.every(s => !s.errors.length), report.pageErrors);
