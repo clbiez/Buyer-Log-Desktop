@@ -18,6 +18,7 @@ cd resources/app
 npm test -- collection-sync collection-row-loss-guards        # temel durum: PASS, 10 dosya (80.6 s)
 node scripts/sync-e2e/collection-10-devices.cjs --root=/tmp/c10-run4 --seed=20261205 --epochs=4 --ops=12
 node scripts/sync-e2e/collection-10-devices.cjs --root=/tmp/c10-run5 --seed=31 --epochs=3 --ops=20 --phases=normal,faults
+node scripts/sync-e2e/collection-10-devices.cjs --root=/tmp/c10-c1a --seed=20261205 --phases=c1   # C1 (ana oturum bulgusu)
 ```
 
 run1–run3 sürücü düzeltmeleri sırasında koşuldu (aşağıda "sürücü düzeltmeleri"); sonuçları run4/run5 ile aynı yöndedir.
@@ -72,6 +73,19 @@ run1–run3 sürücü düzeltmeleri sırasında koşuldu (aşağıda "sürücü 
    }
   ```
   Sınama (mevcut → önerilen): uzak siler/yerel ekler `M1,M2,M3,MX → M1,M2,MX`; yerel siler/uzak ekler aynı; iki taraf farklı ekler `M1,M2,M3,B,A` (değişmez); iki taraf farklı siler `M1,M2,M3 → M1`; tabansız birleşim değişmez (taban `null` iken `baseKeys` boş → eski birleşim). Not: `mergeCollectionWorkspaces` ata olmayan tabanı zaten `null`'a çeviriyor; böylece geri dönmüş hub kopyasında silme çıkarımı yapılmaz. Bir tarafta değiştirilip (ör. üretici e-postası) diğer tarafta silinen öğe için silme kazanır; bunun çakışma kaydı olarak yüzeye çıkarılması ürün kararıdır. RED test önerisi: `tests/collection-sync-multi-device-v20261125.test.js` desenine "üretici silme × ekleme" senaryosu.
+
+### Bulgu 2 (ana oturum C1) — Birleşimde yeniden anahtarlanan yeni satır, istemcinin eski (id, _rev) ile yazımında BAŞKA BİR MODELİN üzerine yazılıyor · P1
+
+- **Yeniden üretim [Doğrulandı, deterministik 2/2]:** `node scripts/sync-e2e/collection-10-devices.cjs --root=<yeni> --seed=20261205 --phases=c1` (`c1-*.json`). 10 kullanıcı 10 cihazdan aynı anda aynı sahibe 2'şer yeni satır (istemci tahsisi → hepsi 13/14) + her biri farklı tohum satırının `not` alanı.
+  - `fresh` (istemci her yazımdan önce GET): PASS — 20/20 model, 10/10 tohum düzenlemesi, kopya/id çakışması 0, çakışma 0. İlk eşzamanlı ekleme birleşimde doğru işleniyor.
+  - `stale` (tarayıcı gibi: kendi yeni satırını PATCH yanıtındaki id/_rev ile tutar, 3 sn sonra o satırı düzenler; GET yok): FAIL (owner1 ve owner2'de aynı) — 10 takip düzenlemesinin **10'u da kabul** (`13:changed:r3`), 9'u başka cihazın modelinin üzerine yazdı; 1 model kayıp (accepted:true olduğu halde), 1 model çift (`ids [13,31]`), 9 cihazda `plmId/modelKod/not` alan çakışması (ana oturumun gördüğü desen).
+- **Kök neden zinciri [Doğrulandı — E2E + A/B]:**
+  1. `server/lib/collection-replication.js:476` birleşimde yerel yeni satırı yeni kimliğe taşır (`{ ...l, id: nextId++ }`), uzak satırı `:466` aynı kimlikte **kendi _rev'iyle** tutar. O cihazdaki tarayıcıya yeniden anahtarlama bildirilmez; istemci satırını hâlâ eski id'de tutar.
+  2. Yeni satır revizyonu sayfa revizyonu + 1'dir (`server/lib/collection-workspaces.js:751`); aynı revizyondan başlayan bütün cihazların yeni satırları aynı `_rev`'i alır. İstemcinin eski (id, _rev) çifti artık başka modeli taşıyan satırla eşleşir → satır CAS'ı (`collection-workspaces.js:772`) geçer → başka model yerelde sessizce ezilir ve yayımlanır. CAS yalnız (id, _rev) denetler, kayıt kimliğini değil.
+  3. Ezilmeden sonra birleşim tabanı (son uzak kopya) o id'de diğer modeli içerdiği için `idCollision` `:448` `identityRows.get(key)` koşulunda false döner → satırlar alan alan birleşir (plmId/modelKod/not çakışmaları, uzak kazanır) → bir model kaybolur, diğeri çiftlenir. Ana oturumun "identityRows o kimliği içeriyor" hipotezi kaçış koşulu olarak doğru; tetikleyen 1+2'dir. Taban yokluğu bu üretimde rol oynamadı.
+- **A/B (ürün koduna uygulanmadı; scratch kopyada):** `:466`'da kalan uzak satırın `_rev`'ini ayrıştırmak — `rows.push({ ...r, _rev: Math.max(mergeRowRevision(r), mergeRowRevision(l)) + 1 })` — sonuç: kayıp 0, çift 0, açık çakışma 0, iki tekrarda PASS (`/tmp/c10-c1b`). Ödünleşim: 10 takip düzenlemesinin 10'u `row-revision` çakışması aldı (modeli o id'de gerçekten duran kullanıcınınki dahil). Kaynağa göre [Güçlü Çıkarım, tarayıcıda koşulmadı]: paylaşılan sayfada istemci rebase yapmaz → kalıcı "kaydedilemedi" taslağı (ana oturumun 2. gözlemi; sessiz kayıp değil); kendi sayfasında `public/app-main.js:27930` `kolMergeLocalRowDelta` yerel farkı **o id'deki başka modelin** üstüne taşır → yanlış satıra yazım. Bu yüzden `_rev` ayrıştırma yalnız asgari koruma; tek başına yeterli değil.
+- **Önerilen düzeltme:** yeni satıra istemcide değişmez `recordId` (UUID) verilmesi; `applyRowChanges` upsert'te `stored.recordId` ile gelen `recordId` farklıysa `row-exists` (veya yeni `row-identity`) + güncel satırla reddetmesi → istemcinin mevcut `row-exists` yolu (`app-main.js:27915`: yerel satırı yeni kimliğe taşı, uzak satırı ekle) devreye girer; birleşim zaten `recordId`'yi tercih ediyor (`collection-replication.js:443` `sameRecord`). Ek olarak `:466` `_rev` ayrıştırması eski istemciler için savunma katmanı olarak kalabilir. Paylaşılan sayfada `row-revision` sonrası takılı taslak için ayrı UX kararı gerekir.
+- **Önem:** P1 — çok kullanıcılı eşzamanlı eklemede kabul edilmiş (HTTP 200) model sessizce kaybolabiliyor/çiftleniyor; tetik yaygın (aynı sahibe eşzamanlı ekleme + kendi yeni satırını hemen düzenleme).
 
 ### Gözlem A — Sonradan silinen satıra ait açık çakışmalar "bayat" kalıyor · P3
 

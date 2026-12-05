@@ -749,6 +749,68 @@ async function mfrRemoveVsAddScenario(epoch) {
   return { status: out.every((x) => !x.removeAccepted || x.removalSurvived) ? "PASS" : "FAIL", runs: out.map((x) => ({ removed: x.removed, removeAccepted: x.removeAccepted, addAccepted: x.addAccepted, removalSurvived: x.removalSurvived, addSurvived: x.addSurvived, finalList: x.finalList, structureConflictsRecorded: x.structureConflictsRecorded })) };
 }
 
+/* C1 (ana oturum bulgusu): 10 kullanıcı aynı anda AYNI sahibe 2'şer yeni satır (istemci
+   tahsisi → hepsi aynı id'leri alır) + her biri farklı bir tohum satırının `not` alanı.
+   "fresh": istemci yalnız bu tek PATCH'i yapar.
+   "stale": istemci (tarayıcı gibi) kendi yeni satırlarını yanıttaki id/_rev ile tutar ve
+   birkaç saniye sonra kendi yeni satırını düzenler; sunucu bu arada birleşimde satırı
+   yeniden anahtarlamış olabilir. */
+async function c1Scenario(epoch, ownerIdx, mode, followDelayMs = 3000) {
+  const owner = devices[ownerIdx].user.id;
+  refreshLive();
+  const seeds = [...live.get(owner)].sort();
+  const tag = `C1${mode === "stale" ? "S" : "F"}-o${ownerIdx}`;
+  const gate = barrierFor(N);
+  const adds = await Promise.all(devices.map(async (d) => {
+    const u = d.i;
+    const g = await getWs(u, owner);
+    const id = allocId(g.ws);
+    const seed = rowByPlm(g.ws, seeds[u % seeds.length]);
+    const mk = (k) => ({ id: id + k, plmId: `${tag}-U${u}-${k ? "B" : "A"}`, modelKod: `${tag}-U${u}-${k ? "B" : "A"}`, season: "W27", not: `new-U${u}`, pricing: {} });
+    const change = { upserts: [mk(0), mk(1), { ...seed, not: `${tag}-U${u}-not` }], deletes: [], nextId: id + 2, expectedExistingIds: [String(seed.id)], expectedNewIds: [String(id), String(id + 1)] };
+    await gate();
+    const r = await patch(u, owner, change);
+    const applied = (r.data && r.data.applied) || [];
+    log({ type: "c1-add", tag, u, id, status: r.status, applied, conflicts: (r.data.conflicts || []).map((c) => ({ id: c.id, reason: c.reason })), replication: r.data.replication && { merged: r.data.replication.merged, conflicts: r.data.replication.conflicts, code: r.data.replication.code } });
+    return { u, id, seedPlm: seed.plmId, seedId: seed.id, rows: [mk(0), mk(1)], applied, conflicts: r.data.conflicts || [], status: r.status };
+  }));
+  const follow = [];
+  if (mode === "stale") {
+    await R.delay(followDelayMs);
+    await Promise.all(adds.map(async (a) => {
+      const mine = a.applied.find((x) => String(x.id) === String(a.id));
+      if (!mine) { follow.push({ u: a.u, skipped: "own-row-not-applied" }); return; }
+      // Tarayıcının tuttuğu kendi satırı: yanıttaki id ve rev; GET yapılmaz.
+      const row = { ...a.rows[0], _rev: mine.rev, not: `${a.rows[0].plmId}-edit` };
+      const r = await patch(a.u, owner, { upserts: [row], deletes: [], nextId: a.id + 2, expectedExistingIds: [String(a.id)], expectedNewIds: [] });
+      const rec = { u: a.u, id: a.id, sentRev: mine.rev, status: r.status, applied: r.data.applied, conflicts: (r.data.conflicts || []).map((c) => ({ id: c.id, reason: c.reason, currentPlm: c.current && c.current.plmId, currentRev: c.current && c.current._rev })) };
+      follow.push(rec); log({ type: "c1-follow", tag, ...rec });
+    }));
+  }
+  const conv = await waitConverged(`c1-${tag}`);
+  const ws = hubEnvelope(owner).workspace;
+  const lost = [], dup = [], seedLost = [], overwritten = [];
+  for (const a of adds) {
+    for (const row of a.rows) {
+      const hits = ws.rows.filter((r) => r.plmId === row.plmId);
+      if (!hits.length) lost.push({ u: a.u, plm: row.plmId, accepted: a.applied.some((x) => String(x.id) === String(row.id)) });
+      if (hits.length > 1) dup.push({ plm: row.plmId, ids: hits.map((h) => h.id) });
+    }
+    const sr = rowByPlm(ws, a.seedPlm);
+    if (!sr || sr.not !== `${tag}-U${a.u}-not`) seedLost.push({ u: a.u, plm: a.seedPlm, actual: sr && sr.not, accepted: a.applied.some((x) => String(x.id) === String(a.seedId)) });
+  }
+  for (const f of follow.filter((x) => x.applied && x.applied.length)) {
+    const holder = ws.rows.find((r) => String(r.id) === String(f.id));
+    if (holder && !String(holder.plmId).includes(`-U${f.u}-`)) overwritten.push({ u: f.u, id: f.id, nowPlm: holder.plmId });
+  }
+  const conflicts = allConflicts().filter((c) => c.ownerId === owner && c.field && !c.resolved).map((c) => ({ device: c.device, rowId: c.rowId, field: c.field, current: c.current, incoming: c.incoming }));
+  const ids = new Map(); for (const r of ws.rows) ids.set(String(r.id), (ids.get(String(r.id)) || 0) + 1);
+  const dupIds = [...ids].filter(([, c]) => c > 1);
+  const res = { tag, mode, adds: adds.map((a) => ({ u: a.u, id: a.id, status: a.status, applied: a.applied.map((x) => x.id + ":" + x.kind + ":r" + x.rev), conflicts: a.conflicts.map((c) => c.id + ":" + c.reason) })), follow, converged: conv.converged, convergeMs: conv.ms, modelsExpected: adds.length * 2, modelsLost: lost, duplicateModels: dup, duplicateIds: dupIds, seedEditsLost: seedLost, followEditOverwroteOtherModel: overwritten, openConflicts: conflicts };
+  save(`c1-${tag}.json`, res);
+  return { status: conv.converged && !lost.length && !dup.length && !seedLost.length && !overwritten.length && !dupIds.length ? "PASS" : "FAIL", tag, modelsLost: lost.length, duplicateModels: dup.length, seedEditsLost: seedLost.length, followOverwrites: overwritten.length, followAccepted: follow.filter((x) => x.applied && x.applied.length).length, followConflicts: follow.filter((x) => x.conflicts && x.conflicts.length).length, openConflicts: conflicts.length, converged: conv.converged, convergeMs: conv.ms };
+}
+
 (async () => {
   const summary = {};
   try {
@@ -761,6 +823,11 @@ async function mfrRemoveVsAddScenario(epoch) {
     if (PHASES.includes("downgrade")) await scenario("permission-downgrade-while-offline", () => offlineDowngradeScenario(++epoch));
     if (PHASES.includes("restart")) await scenario("restart-cold-open", () => restartScenario());
     if (PHASES.includes("targeted")) await scenario("targeted-mfr-remove-vs-add", () => mfrRemoveVsAddScenario(++epoch));
+    if (PHASES.includes("c1")) {
+      await scenario("c1-fresh-owner0", () => c1Scenario(++epoch, 0, "fresh"));
+      await scenario("c1-stale-owner1", () => c1Scenario(++epoch, 1, "stale"));
+      await scenario("c1-stale-owner2-repeat", () => c1Scenario(++epoch, 2, "stale"));
+    }
     if (PHASES.includes("corrupt")) await scenario("hub-corrupt-head", () => corruptHeadScenario(++epoch));
   } catch (e) {
     console.error("DRIVER-FAILURE", e.stack);
