@@ -181,6 +181,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-operations-center-above-detail-report",
+      "type": "fix",
+      "module": {
+        "tr": "PLM Operasyon Merkezi",
+        "en": "PLM Operations Center"
+      },
+      "title": {
+        "tr": "Operasyon Merkezi açık detay raporunun önünde açılır",
+        "en": "Operations Center opens in front of an open detail report"
+      },
+      "body": {
+        "tr": "Alt detay raporu açıkken PLM SYNC başlatıldığında PLM Operasyon Merkezi raporun arkasında kalıyordu; rapor yeniden çizildikçe öne geçiyordu. Merkez artık her zaman önde kalır, Escape önce merkezi kapatır ve odak merkezde tutulur.",
+        "en": "When PLM SYNC was started with a detail report open, the PLM Operations Center stayed behind the report, which jumped in front whenever it redrew. The center now stays in front, Escape closes it first and focus stays inside it."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

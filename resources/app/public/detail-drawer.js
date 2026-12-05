@@ -886,7 +886,6 @@ async function exportExcel(mode='visible'){
 }
 function render(){
   const host=ensureHost();if(!active){host.classList.remove('is-open');host.setAttribute('aria-hidden','true');return;}
-  root.BLLayerSystem?.closeDialog?.(host,{restoreFocus:false});
   releaseVirtualBody(host.querySelector('[data-bl-detail-table]'));
   host.innerHTML='<div class="blDetailDrawerBackdrop" data-bl-detail-close></div><section class="blDetailDrawerPanel" role="dialog" aria-modal="true" aria-labelledby="blDetailDrawerTitle">'+
     '<div class="blDetailResizeHandle" data-bl-detail-resize title="'+escapeHtml(L('Genişliği değiştirmek için sürükleyin','Drag to resize'))+'"></div>'+
@@ -954,7 +953,10 @@ function render(){
     const id='blSharedDetailModelImages';plm.innerHTML=root.BLDetailImages.modelImagesButtonHtml(id);root.BLDetailImages.bindModelImagesButton(id);
   }else if(plm)plm.hidden=true;
   renderTable();
-  root.BLLayerSystem?.openDialog?.(host,{trigger:active.trigger,onClose:close,initialFocus:'[data-bl-detail-search]'});
+  // Açık çekmecenin yeniden çizimi katmanı kapatıp açmaz: kapat/aç z-index'i en
+  // üst pencerenin üstüne taşır ve sonradan açılan PLM Operasyon Merkezi'ni örter.
+  const layerOptions={trigger:active.trigger,onClose:close,initialFocus:'[data-bl-detail-search]'};
+  if(!root.BLLayerSystem?.refreshDialog?.(host,layerOptions))root.BLLayerSystem?.openDialog?.(host,layerOptions);
   if(active.exportOperation){host.querySelector('[data-bl-detail-excel]').disabled=true;if(active.exportProgress)root.BLUI.renderProgress(host.querySelector('[data-bl-detail-progress]'),{...active.exportProgress,language:isEn()?'en':'tr',cancellable:!active.exporter||active.exporter.cancellable===true,onCancel:()=>active?.exportOperation?.cancel()});}
 }
 function open(options){
@@ -1024,7 +1026,10 @@ function detailModuleFor(input,page){
 }
 function close(options={}){releaseVirtualBody(document.getElementById(CLIPBOARD_TABLE_ID));if(active&&active.searchTimer)clearTimeout(active.searchTimer);active?.exportOperation?.cancel();if(typeof root.closeHeaderFilter==='function')root.closeHeaderFilter();active=null;const host=document.getElementById('blSharedDetailDrawer');if(host){root.BLLayerSystem?.closeDialog?.(host,{restoreFocus:options.restoreFocus!==false});host.classList.remove('is-open');host.setAttribute('aria-hidden','true');}}
 document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!active)return;
+  if(event.key!=='Escape'||!active||event.defaultPrevented)return;
+  // Çekmecenin üstünde başka bir pencere (örn. PLM Operasyon Merkezi) varsa Escape onundur.
+  const host=document.getElementById('blSharedDetailDrawer');
+  if(host&&root.BLLayerSystem?.isTopDialog&&!root.BLLayerSystem.isTopDialog(host))return;
   // Açık sütun filtresi paneli önce kapanır; çekmece ikinci Escape ile kapanır.
   if(document.querySelector('.colFilterPanel')){if(typeof root.closeHeaderFilter==='function')root.closeHeaderFilter();return;}
   close();
