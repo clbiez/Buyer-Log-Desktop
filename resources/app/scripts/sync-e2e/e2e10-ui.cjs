@@ -219,15 +219,22 @@ async function convergeRequest(requestId, label, predicate) {
   }
   return { ok: false, ms: Date.now() - started, distinct: [...new Set(last.digests)].length, missingOn: last.digests.map((d, i) => d === 'MISSING' ? i : null).filter(x => x !== null), view: last.views.find(Boolean), digests: last.digests };
 }
-async function waitDeskRequest(session, requestId, ms = 120000) {
+// Fiyat Masası listesi sahibe göre gruplanır ve başka sahiplerin grupları kapalı gelir (#1328).
+// Kullanıcı gibi: sahip grubu görünene dek bekle, kapalıysa başlığına tıkla, sonra kaydı bekle.
+async function revealRequest(session, requestId, ms = 120000) {
+  const owner = (Object.values(requests).find(r => r.id === requestId) || {}).owner;
   const started = Date.now();
   while (Date.now() - started < ms) {
-    const found = await session.page.locator(`#quotationNav [data-quotation-id="${requestId}"]`).count().catch(() => 0);
-    if (found) return Date.now() - started;
-    await R.delay(1500);
+    if (await session.page.locator(`#quotationNav [data-quotation-id="${requestId}"]`).count().catch(() => 0)) return Date.now() - started;
+    if (owner) {
+      const head = session.page.locator(`#quotationNav [data-q-nav-group="${owner}"]`);
+      if (await head.count().catch(() => 0) && (await head.getAttribute('aria-expanded').catch(() => null)) === 'false') await head.click().catch(() => {});
+    }
+    await R.delay(1000);
   }
   return -1;
 }
+const waitDeskRequest = revealRequest;
 
 /* ---------------- Senaryolar ---------------- */
 const intents = {}; // ownerIndex -> { mustHave: Map(model -> {not}), mustNotHave: Set(model) }
@@ -405,7 +412,7 @@ async function phaseP1() {
     const data = await r.json().catch(() => ({})); if (!r.ok) return { error: r.status + ' ' + JSON.stringify(data).slice(0, 300) };
     return { id: data.request.id, lines: items.map(l => ({ id: l.id, rowId: l.rowId, model: l.modelCode, manufacturer: l.manufacturer })) };
   }, { mfrs: MFRS })));
-  created.forEach((c, i) => { if (!c.error) requests[i] = c; });
+  created.forEach((c, i) => { if (!c.error) requests[i] = { ...c, owner: ownerOf(i) }; });
   check('P1: 10 talep oluşturuldu', created.every(c => !c.error && c.lines.length === 4 * MFRS.length), created.map(c => c.error || c.lines.length));
   // Talepler ortak klasörden diğer 9 cihaza ulaşmalı.
   report.phases.P1 = { visibility: {} };
@@ -425,6 +432,7 @@ async function phaseP1() {
 
 async function enterPrice(session, requestId, lineId, value) {
   const { page } = session;
+  if (await revealRequest(session, requestId, 90000) < 0) return { error: 'request not visible in desk list' };
   await page.click(`#quotationNav [data-quotation-id="${requestId}"]`);
   await page.waitForSelector(`.pdCellInput[data-pd-input="${lineId}"]`, { timeout: 60000 });
   const input = page.locator(`.pdCellInput[data-pd-input="${lineId}"]`);
@@ -474,6 +482,7 @@ async function phaseP2() {
     const target = requests[(s.i + 1) % N]; if (!target) return null;
     const line = target.lines.find(l => l.manufacturer === MFRS[s.i % MFRS.length]);
     try {
+      if (await revealRequest(s, target.id, 60000) < 0) throw new Error('request not visible in desk list');
       await s.page.click(`#quotationNav [data-quotation-id="${target.id}"]`);
       await s.page.waitForSelector(`[data-pd-approve="${line.id}"]`, { timeout: 60000 });
       await s.page.locator(`[data-pd-approve="${line.id}"]`).dispatchEvent('click');
@@ -521,7 +530,7 @@ async function phaseP2() {
   // Canlı: owner0 talebi açık olan ekranlar diğer cihazlardan gelen fiyatları yenilemeden gösteriyor mu?
   const live = {};
   for (const s of sessions.slice(0, 4)) {
-    await s.page.click(`#quotationNav [data-quotation-id="${hot.id}"]`).catch(() => {});
+    await revealRequest(s, hot.id, 30000); await s.page.click(`#quotationNav [data-quotation-id="${hot.id}"]`).catch(() => {});
     await s.page.waitForTimeout(1000);
     live[s.i] = await s.page.evaluate(want => Object.entries(want).filter(([lid, v]) => (document.querySelector(`.pdCellInput[data-pd-input="${lid}"]`) || {}).value !== v).map(([lid, v]) => ({ lid, want: v, shown: (document.querySelector(`.pdCellInput[data-pd-input="${lid}"]`) || {}).value })), expected[hot.id] || {});
   }
