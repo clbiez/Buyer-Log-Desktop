@@ -110,3 +110,5 @@ post-failure paused stacks/screenshots. These transparent spies delegate real
 methods and never retry clicks or replace acceptance. Explicit application retry
 requests retain their parent operation ID. Driver timeouts are diagnostic bounds,
 not product SLOs. A terminated driver with no result remains interrupted.
+
+`collection-10-devices.cjs` is a separate HTTP-level Collection driver: ten real backends with separate data roots, one shared hub reached through per-device symlinks (a dangling link models an unreachable share), ten owners who all grant edit to everyone. It runs seeded epochs of concurrent row/field/price/structure writes plus deliberate contention groups, SIGKILL/restart, offline accumulation, hub `.tmp`/`-PC1`/truncated-head faults, permission downgrade (online and offline) and a cold restart, and checks convergence by reading files only. `node scripts/sync-e2e/collection-10-devices.cjs --root=/tmp/<new> --seed=20261205`; findings are in `REPORT-collection-10.md`.
