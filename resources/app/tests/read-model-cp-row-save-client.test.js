@@ -296,7 +296,8 @@ test('CP read-model requests: at most 2 in flight per tab; a row save drops queu
   assert.equal(started.length,2,'düşen kuyruk işi hiç başlamadı');
   assert.equal(ctx.api.net.active,2);
   assert.match(extractFunction(SOURCE,'cpRowSaveSend'),/if\(typeof cpRMAbortReads==='function'\)cpRMAbortReads\(\);\s*let data;/);
-  assert.match(SOURCE,/async function cpRMPost\(path,field,body\)\{return cpRMRequest\(path,await cpRMEnvelope\(field,body\)\);\}/);
+  // Bütün okuma modeli istekleri sınırlayıcıdan (cpRMRequest) ve bağlam zarfından (cpRMEnvelope) geçer (akış G: zarfa görsel kaydı bayrağı eklenebilir).
+  assert.match(extractFunction(SOURCE,'cpRMPost'),/^async function cpRMPost\(path,field,body\)\{\s*const envelope=await cpRMEnvelope\(field,body\);[^}]*\s*return cpRMRequest\(path,envelope\);\s*\}$/);
 });
 
 test('computed-columns request goes through the limiter; a save abort is not an error (no session-wide fallback to the 30k client path) and is rescheduled after the save',()=>{

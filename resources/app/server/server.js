@@ -6678,6 +6678,8 @@ cpComputedServiceGetter = require('./lib/read-model/cp-computed-routes')(app, {
   contextSources: cpDecisionContextSources,
   // #1077: CP isteği kullanıcı işidir; spekülatif ön ısıtmayı keser (ölçüm: açılışta CP −10,7 sn).
   runReadModelCompute: readModelPrewarm.runCompute,
+  // Erken pencere (akış G): pencere satırlarıyla sınırlı görsel kaydı; /api/model-images/registry/cp ile aynı kaynak.
+  loadCpImagemap: () => loadOverrides().imagemap || {},
   rowPatchLog: { chain: (...args) => cpRowPatchLog().chain(...args) },
   onRowPatchMismatch: info => logRuntimeFailure('cpRowPatchMismatch', Object.assign(new Error('CP satır yaması gerçek nesille uyuşmadı / CP row patch did not match the real generation'), { detail: info })),
 });

@@ -7676,7 +7676,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // kullanılır; normal view-only değerler önceki gibi escape edilir.
   const viewOnly = (value, renderedHtml, hover='') => {
     const text = value == null || value === '' ? '—' : String(value);
-    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? L('Bu sipariş için yalnız görüntüleme yetkiniz var.') : text;
+    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? (r._rmAwaitingRows && !state.cp ? (appLang==='en'?'Data is still loading; editing will be available shortly.':'Veriler yükleniyor; düzenleme birazdan açılacak.') : L('Bu sipariş için yalnız görüntüleme yetkiniz var.')) : text;
     const body = renderedHtml == null ? escapeHtml(text) : String(renderedHtml);
     return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
   };
@@ -11472,7 +11472,7 @@ const CP_RM_DATA_REASONS=new Set(['cp-projection-loaded','server-cp-deferred','c
 const cpRM={
   epoch:0,seq:0,signature:'',spec:null,rows:null,total:0,generation:'',
   windows:new Set(),pending:new Map(),wanted:new Set(),flushQueued:false,repaintFrame:0,
-  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,
+  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,earlyResult:null,flight:null,
 };
 let cpRMEnabledCache=null;
 function cpReadModelEnabled(){
@@ -11619,7 +11619,14 @@ function cpRMAbortReads(){
   for(const job of queued)job.reject(cpRMAbortError());
   return queued.length;
 }
-async function cpRMPost(path,field,body){return cpRMRequest(path,await cpRMEnvelope(field,body));}
+/* Tam CP satırları yokken pencere satırları projeksiyondaki (eski olabilen) _imageRef'i taşır. Çizimden önce
+   güncel görsel kaydı uygulanmalıdır (ensureCpLoaded ile aynı kural): yalnız bu durumda, satır penceresi
+   isteğine pencere satırlarıyla sınırlı kayıt eklenir (sunucu kayıt okuyamazsa isteği başarısız kılar). */
+async function cpRMPost(path,field,body){
+  const envelope=await cpRMEnvelope(field,body);
+  if(field==='query'&&!state.cp&&!(body&&body.fields))envelope.imageRegistry=true;
+  return cpRMRequest(path,envelope);
+}
 function cpRMQueryBody(spec,offset,limit,extra={}){
   return {version:1,columns:spec.columns,base:spec.base,groups:spec.groups,today:cpRMToday(),...(spec.search?{search:spec.search}:{}),...(spec.sort?{sort:spec.sort}:{}),offset,limit,...extra};
 }
@@ -11635,17 +11642,21 @@ function cpRMFullRow(raw){
   return row;
 }
 // Pencere satırları + hesaplanmış sütun kayıtları (cp-computed FIELDS sırası; ids ile hizalı).
-function cpRMDecorate(serverRows,computed){
+function cpRMDecorate(serverRows,computed,registry){
   const fresh=[],out=serverRows.map((raw,i)=>{
     const json=Array.isArray(computed)?computed[i]:null,tuple=json?JSON.parse(json):null;
     const known=cpRMFullRow(raw);
     if(known){if(tuple)applyCpComputedRow(known,tuple);return known;}
     const row={...raw,_canEdit:false};delete row._rowIndex;
+    // Tam satırlar yokken salt-okunurluğun nedeni yetki değil yüklemedir: kilit ipucu bunu söyler (cellHtml viewOnly).
+    if(!state.cp)row._rmAwaitingRows=true;
     fresh.push([row,tuple]);return row;
   });
   if(fresh.length){
     const rows=fresh.map(([row])=>row);
     reviveServerDates(rows);
+    // Tam satırlar yokken: görsel kaydı çizimden önce (cpRMPost isteğe ekler).
+    if(registry&&!state.cp)applyCpStartupImageRegistry(registry,rows);
     // ensureCpLoaded + applyPricingRulesToLoadedRows + renderCPNow formül sırası.
     try{applyLicensorRulesToLoadedRows([rows]);}catch(_){}
     rows.forEach(row=>{try{recalcSuppFobForRow(row);}catch(_){}});
@@ -11690,7 +11701,7 @@ function cpRMEnsureWindow(index,attempt=0){
   const signature=cpRM.signature;
   const job=cpRMFetchRange(index*CP_RM_WINDOW,CP_RM_WINDOW).then(result=>{
     if(!result||signature!==cpRM.signature)return false;
-    cpRMPlace(result.offset,cpRMDecorate(result.rows||[],result.computed));
+    cpRMPlace(result.offset,cpRMDecorate(result.rows||[],result.computed,result.imageRegistry));
     cpRM.windows.add(index);
     cpRMScheduleRepaint();
     return true;
@@ -11821,6 +11832,33 @@ function cpRecordRowsVisible(path,started,detail={}){
   window.BLPerf?.mark?.('CP_ROWS_VISIBLE',{path,ms:Math.round(ms*10)/10,...detail});
   try{window.dispatchEvent(new CustomEvent('bl:cp-rows-visible',{detail:{path,ms,...detail}}));}catch(_){}
 }
+/* Erken pencere (akış G, 2026-12-06): açılışta CP'ye tam satırlar yüklenmeden girilirse eski yolun da çizecek satırı
+   yoktur (projeksiyon + görsel kaydı + alan yetkisi beklenir; ölçüm: 5–7 sn). Sunucu oturum açılışında hesaplanmış
+   sütunları zaten ısıtır (prewarm-scheduler); ilk pencere bu yüzden eski yükleme ile PARALEL istenir:
+   - Yanıt, tam satırlardan önce gelirse barındırıcı sıcaktır (readyOnce) ve satırlar pencereden çizilir; öncelikler
+     gerçek değerleriyle gelir. Pencere satırlarının görsel kaydı yanıttadır ve çizimden önce uygulanır (cpRMDecorate).
+   - Tam satırlar önce gelirse (soğuk barındırıcı) bugünkü davranış aynen sürer: eski yol "Hesaplanıyor…" ile çizer,
+     geç gelen yanıt yok sayılır. İlk çizim hiçbir durumda soğuk hesabı beklemez; eski yükleme bu sorgudan etkilenmez.
+   Görünüm (imza) başına tek istek; hata, kayıtsız yanıt ya da veri değişimi (epoch) erken pencereyi sessizce düşürür. */
+function cpRMEarlyWindow(spec){
+  // Sunucu hesaplanmış sütunları kapalıysa (tercih/geri dönüş anahtarı) oturum bugünkü gibi eski yolda kalır.
+  // Açılış ekranı CP ise (ilk ekran henüz hazır değil) açılış kapısı bugünkü ilk çizimini bekler: erken pencere yalnız
+  // açılış ekranı hazır olduktan sonraki CP niyeti içindir.
+  if(state.cp||!cpComputedEnabled()||!primaryScreenReadySignaled)return;
+  const signature=cpRMSignature(spec);
+  if(signature===cpRM.unsupportedSignature||(cpRM.early&&cpRM.early.signature===signature&&cpRM.early.epoch===cpRM.epoch))return;
+  const job=cpRM.early={signature,epoch:cpRM.epoch,payload:null};
+  cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW)).then(payload=>{
+    const registry=payload&&payload.result&&payload.result.imageRegistry;
+    if(cpRM.early!==job||job.epoch!==cpRM.epoch||state.cp||cpComputed.readyOnce||!registry||registry.ok!==true)return;
+    job.payload=payload;cpComputed.readyOnce=true;
+    window.BLPerf?.mark?.('CP_EARLY_WINDOW_READY',{rows:payload.result.total});
+    if(currentActiveTab()==='cp')renderCP();else _deferredTabRenders.add('cp');
+  }).catch(error=>{
+    // Satır kaydı için iptal: sonraki çizim yeniden dener. Diğer hatalar gösterilmez; eski yol sürer.
+    if(cpRM.early===job&&error&&error.aborted)cpRM.early=null;
+  });
+}
 /* Pencereli çizim. false → eski yol (desteklenmeyen sorgu). */
 function renderCPFromReadModel(){
   if(window.BL_CP_SOURCE_FILTER_REQUIRED||window.BL_HAS_CACHED_MODEL_DATA===false)return false;
@@ -11831,7 +11869,7 @@ function renderCPFromReadModel(){
      ilk pencere bu hesabı beklerdi (L2: CP açılışı 1,7 → 19 sn). İlk çizim eski yoldan, #1094 (A) ile aynı: öncelik
      hücreleri "Hesaplanıyor…", öncelik filtresi/sıralaması açıksa yükleniyor durumu; yanıltıcı sonuç yok. İlk sonuç uygulanınca
      (scheduleCpComputedColumns → renderCP) pencereli yol başlar; barındırıcı artık sıcaktır. */
-  if(!cpComputed.readyOnce){supersede();cpRM.legacyReason='computed-warming';return false;}
+  if(!cpComputed.readyOnce){supersede();cpRM.legacyReason='computed-warming';if(spec.ok)cpRMEarlyWindow(spec);return false;}
   if(!spec.ok){supersede();cpRM.legacyReason=spec.reason;window.BLPerf?.mark?.('CP_READ_MODEL_LEGACY',{reason:spec.reason});return false;}
   cpRM.legacyReason='';
   const feedback=document.getElementById('cpSearchFeedback');if(feedback){feedback.hidden=true;feedback.replaceChildren();}
@@ -11843,22 +11881,47 @@ function renderCPFromReadModel(){
     cpRMRequestFacets(spec,signature);
     return true;
   }
+  // Erken pencere tam satırlara bağlanır: tam satırlar geldiğinde ekrandaki pencere, tazeleme sorgusu BEKLENMEDEN tam satır
+  // nesneleriyle (düzenlenebilir) hemen yeniden çizilir — eski yolun yükleme sonundaki çizimiyle aynı an. Sorgu ardından gider.
+  const bound=cpRM.earlyResult;
+  if(bound&&state.cp){
+    cpRM.earlyResult=null;
+    // İmzanın ilk öğesi veri sayacıdır (epoch; tam satır yüklemesi artırır): görünüm, kalan kısımla karşılaştırılır.
+    const viewOf=text=>text.slice(text.indexOf(','));
+    const same=viewOf(bound.signature)===viewOf(signature)&&Boolean(cpRM.rows);
+    if(same){cpRMPlace(0,cpRMDecorate(bound.result.rows||[],bound.result.computed,bound.result.imageRegistry));cpRMPaintTable();}
+    window.BLPerf?.mark?.('CP_EARLY_WINDOW_BOUND',{reason:same?'bound':'view-changed'});
+    // Eski yolun yükleme sonundaki çizimi PLM Artwork/Fabric ayrıntılarını da eşitlerdi (renderCPNow); aynı an, aynı çağrı.
+    cpPlmDetailsSync();
+  }
+  // Aynı görünümün ilk pencere sorgusu yoldayken art arda gelen çizim çağrıları yeni istek açmaz (aynı yanıtı bekler):
+  // her yinelenen istek ~0,6 MB pencere gövdesi + işçi işiydi. İmza veri sayacını içerir; veri değişimi yeni sorgu açar.
+  if(cpRM.flight&&cpRM.flight.signature===signature&&cpRM.flight.seq===cpRM.seq)return true;
   const seq=++cpRM.seq,started=performance.now();
   if(!cpRM.rows)renderCorePageLoadingState('cp');
+  const flight=cpRM.flight={signature,seq};
+  // Erken pencere yanıtı (cpRMEarlyWindow) aynı görünüm ve veri içinse bir kez yeniden kullanılır; ikinci sorgu açılmaz.
+  const early=cpRM.early;cpRM.early=null;
+  const reuse=early&&early.payload&&early.signature===signature&&early.epoch===cpRM.epoch&&!state.cp;
   // Önce ilk pencere (satırlar görünür), sayaçlar ardından: tek işçide sıraya girer.
-  cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW)).then(payload=>{
+  (reuse?Promise.resolve(early.payload):cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW))).then(payload=>{
+    if(cpRM.flight===flight)cpRM.flight=null;
     if(seq!==cpRM.seq)return;
     cpRM.generation=String(payload.generation||'');cpRM.transient=0;
     const result=payload.result||{};
     cpRMResetStore(signature,spec,result);
-    cpRMPlace(0,cpRMDecorate(result.rows||[],result.computed));
+    cpRM.earlyResult=reuse?{signature,result}:null;
+    cpRMPlace(0,cpRMDecorate(result.rows||[],result.computed,result.imageRegistry));
     cpRM.windows.add(0);
     window.BLModulePreparation?.setStatus('cp','ready');
     if(currentActiveTab()!=='cp'){_deferredTabRenders.add('cp');return;}
     cpRMPaintTable();
     cpRecordRowsVisible('readModel',started,{rows:cpRM.total,queryMs:payload.timing&&payload.timing.queryMs,computeMs:payload.timing&&payload.timing.computeMs,reused:payload.timing&&payload.timing.reused===true});
-    cpRMRequestFacets(spec,signature);
+    // Erken pencere sayaç istemez: tam satırlar gelince giden tazeleme sorgusu ister (açılıştaki harita/hazırlık işleri
+    // fazladan bir sayaç işinin arkasında beklemez).
+    if(!reuse)cpRMRequestFacets(spec,signature);
   }).catch(error=>{
+    if(cpRM.flight===flight)cpRM.flight=null;
     if(seq!==cpRM.seq)return;
     // Satır kaydı için iptal edildi: kayıt bitince tablo yeniden ister (cpRowSaveSettled).
     if(error&&error.aborted){cpRM.signature='';return;}
@@ -11899,7 +11962,7 @@ async function cpRMEnsureRange(start,end){
   for(const [from,to] of missing){
     const result=await cpRMFetchRange(from,to-from);
     if(!result||signature!==cpRM.signature)return false;
-    cpRMPlace(result.offset,cpRMDecorate(result.rows||[],result.computed));
+    cpRMPlace(result.offset,cpRMDecorate(result.rows||[],result.computed,result.imageRegistry));
   }
   cpRMScheduleRepaint();
   return signature===cpRM.signature;
