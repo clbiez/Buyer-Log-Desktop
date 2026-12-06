@@ -47,7 +47,29 @@ ara koşuda 143/1 — aşağıdaki K5 notu).
 | K6 | Düzeltildi | Çözüm sonucu gerçek durumu kaydeder; "Benimkini koru" hiçbir şey yazmaz. |
 | Yeni | Düzeltildi | Açılış yazım kurtarması worker thread'de de çalışıp ana iş parçacığının süren yazımını tamamlıyordu → `/api/user-preferences` 503. Artık yalnız ana iş parçacığında. |
 
-Fiyat Masası bulguları (F-B1…F-B8) ayrı dalda düzeltiliyor (`claude/e2e10-pricing-sync`).
+## Düzeltme durumu — Fiyat Masası (dal `claude/e2e10-pricing-sync` → `claude/ecstatic-bohr-v01tjf`, 2026-12-06)
+
+10 cihaz sürücüsü (`pricing-10-devices.cjs`, tohum 20261210, targeted+faults+auth) düzeltilmiş kodla:
+S2–S7, F1 (SIGKILL, 0 kayıp), F2, F3/F3b (otomatik onarım 10/10), A1, A2, A4 PASS; A3 bilgi; Z PASS
+(`_info.duplicateCells` bilinçli korunan ikiz hücre).
+
+| # | Durum | Not |
+|---|---|---|
+| F-B1 | Düzeltildi | Cihazlar arası birleşim satır olaylarının ardışık uygulanmasıyla türetiliyor; bayat kopya daha yeni fiyatı ezmiyor. |
+| F-B2 | Düzeltildi | Model başına tek onay türetilmiş (`qez-`) olaylarla cihazlar arası korunuyor. |
+| F-B3 | Düzeltildi | Damga kira altında alınır; `pricing-replica-stamp-race.cjs` repro'su geçiyor. |
+| F-B4 | Düzeltildi | Bozuk sahip dosyası kira altında karantinaya alınıp yerel kopyadan onarılıyor. |
+| F-B5 | Düzeltildi | Ekip hub'da (`BUYER_LOG_SYNC/quotations/team.json`, CAS); ilk karşılaşmada üye birleşimi, bozuk dosya karantinası, asenkron damgalı yoklama. |
+| F-B6 | Düzeltildi | Birleştirmenin seçimi defterde `merge` olayıyla durur; kaynağa geç gelen olay hedefe iletilir. |
+| F-B7 | Ürün kararı (açık) | İkinci model incelemesinde reddetme yaklaşımı veri silme riski taşıdığı için geri alındı; davranış main ile aynı (yayımlanır, kayıp yok). |
+| F-B8 | Ürün kararı (açık) | Emme yaklaşımı alternatif fiyatları düşürdüğü için geri alındı; durumlu satır hiç düşmez, ikiz hücre görünür kalır. |
+| Yeni (P0) | Düzeltildi | Hub modunda kabul edilmiş (HTTP 200) fiyat, süreç journal yazılmadan ölürse kayboluyordu (main'de de var). İlk okumada legacy dosya deltadan yeniyse legacy kazanır ve deltaya yansıtılır. |
+
+Açık ürün kararı: onaylayanın görmediği daha yeni fiyat onaylı kalır (`tests/quotation-hub-sync-v20261206.test.js`).
+[Muhtemel] Aynı “legacy eşzamanlı + delta ateşle-unut” penceresi Koleksiyon'un seyrek eşzamanlı
+`saveWorkspace` yollarında (ortak sayfa kurulumu, taşıma, görsel temizliği, kullanıcı geri yüklemesi)
+ve diğer delta destekli belgelerde olabilir; Koleksiyon hücre kaydı yolu journal'ı bekler [Doğrulandı].
+Ayrı iş olarak önerilir.
 
 ## Bulgular — Koleksiyon
 
