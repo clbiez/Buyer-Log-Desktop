@@ -178,6 +178,16 @@ function printSummary(summary) {
   for (const [key, row] of Object.entries(summary.medians)) console.log(key.padEnd(34), Object.entries(row).map(([name, value]) => name + ' ' + String(value).padStart(6)).join('  '), ' ham:', Object.entries(summary.samples[key]).map(([name, values]) => name + '=' + values.join('/')).join('  '));
   console.log('eşdeğerlik (tüm örnekler, tüm değişkenler aynı hash):', summary.equivalent, ' hata sayısı:', summary.errors);
 }
+// --compact <rapor> --out <dosya>: zaman çizelgesi ayrıntısı olmadan kanıt dosyası (özet + ham örnekler + hash'ler).
+if (arg('--compact', '')) {
+  const data = JSON.parse(fs.readFileSync(path.resolve(arg('--compact')), 'utf8'));
+  // Kanıt dosyası depo dışı geçici yolları taşımaz.
+  const variantInfo = Object.fromEntries(Object.entries(data.variants || {}).map(([name, v]) => [name, { git: v.git, dirtyPublicFiles: v.dirty, refreshColdMs: v.refreshColdMs }]));
+  const compact = { rows: data.rows, pairs: data.pairs, windowMs: data.windowMs, minGapMs: data.minGapMs, scenarios: data.scenarios, startedAt: data.startedAt, finishedAt: data.finishedAt, status: data.status, variants: variantInfo, summary: summarize(data),
+    samples: data.samples.map(s => ({ variant: s.variant, scenario: s.scenario, pair: s.pair, readyMs: s.readyMs, openMs: s.openMs, window: s.window && { ...s.window, events: undefined, byType: undefined }, intent: s.intent && { ...s.intent, fetches: undefined }, intents: s.intents && Object.fromEntries(Object.entries(s.intents).map(([k, v]) => [k, { ...v, fetches: undefined }])),
+      equivalence: s.equivalence && { ...s.equivalence, steps: undefined }, views: s.views, micro: s.micro, errors: s.errors })) };
+  fs.writeFileSync(out, JSON.stringify(compact, null, 1)); console.log('Compact:', out); process.exit(0);
+}
 if (arg('--summarize', '')) { printSummary(summarize(JSON.parse(fs.readFileSync(path.resolve(arg('--summarize')), 'utf8')))); process.exit(0); }
 
 async function startVariant(variant) {

@@ -1,0 +1,3162 @@
+{
+ "rows": 30000,
+ "pairs": 3,
+ "windowMs": 14000,
+ "minGapMs": 65000,
+ "scenarios": [
+  "early-cp",
+  "early-orders",
+  "early-koleksiyon",
+  "mid-cp"
+ ],
+ "startedAt": "2026-12-06T06:30:27.460Z",
+ "finishedAt": "2026-12-06T06:47:26.334Z",
+ "status": "passed",
+ "variants": {
+  "main": {
+   "git": "3ac00bc",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 24974
+  },
+  "cand": {
+   "git": "31b90a7",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 25319
+  }
+ },
+ "summary": {
+  "medians": {
+   "early-cp.readyMs": {
+    "main": 1239,
+    "cand": 1328
+   },
+   "early-cp.openMs": {
+    "main": 1459,
+    "cand": 1476
+   },
+   "early-cp.longTaskTotalMs": {
+    "main": 6211,
+    "cand": 6762
+   },
+   "early-cp.longTaskMaxMs": {
+    "main": 1217,
+    "cand": 980
+   },
+   "early-cp.longTaskCount": {
+    "main": 23,
+    "cand": 26
+   },
+   "early-cp.longTasksOver200": {
+    "main": 13,
+    "cand": 12
+   },
+   "early-cp.phaseCpuMs": {
+    "main": 1412,
+    "cand": 1224
+   },
+   "early-cp.reviveServerDatesMs": {
+    "main": 675,
+    "cand": 536
+   },
+   "early-cp.pricingRulesMs": {
+    "main": 335,
+    "cand": 283
+   },
+   "early-cp.imageRegistryMs": {
+    "main": 323,
+    "cand": 291
+   },
+   "early-cp.priorityIndexMs": {
+    "main": 7,
+    "cand": 7
+   },
+   "early-cp.jsonParseMs": {
+    "main": 2061,
+    "cand": 2377
+   },
+   "early-cp.warmupDoneMs": {
+    "cand": 14887
+   },
+   "early-cp.cpLoadMs": {
+    "main": 3086,
+    "cand": 2946
+   },
+   "early-cp.ordersLoadMs": {
+    "main": 1811,
+    "cand": 1854
+   },
+   "early-cp.requests": {
+    "main": 321,
+    "cand": 321
+   },
+   "early-cp.requestKb": {
+    "main": 23946,
+    "cand": 23947
+   },
+   "early-cp.peakHeapMiB": {
+    "main": 283,
+    "cand": 271
+   },
+   "early-cp.intentRowMs": {
+    "main": 6685,
+    "cand": 6344
+   },
+   "early-cp.intentSettledMs": {
+    "main": 12880,
+    "cand": 11850
+   },
+   "early-cp.intentLongTaskMaxMs": {
+    "main": 1217,
+    "cand": 980
+   },
+   "early-orders.readyMs": {
+    "main": 1442,
+    "cand": 1306
+   },
+   "early-orders.openMs": {
+    "main": 1624,
+    "cand": 1483
+   },
+   "early-orders.longTaskTotalMs": {
+    "main": 6536,
+    "cand": 6284
+   },
+   "early-orders.longTaskMaxMs": {
+    "main": 600,
+    "cand": 612
+   },
+   "early-orders.longTaskCount": {
+    "main": 27,
+    "cand": 28
+   },
+   "early-orders.longTasksOver200": {
+    "main": 13,
+    "cand": 14
+   },
+   "early-orders.phaseCpuMs": {
+    "main": 1358,
+    "cand": 1350
+   },
+   "early-orders.reviveServerDatesMs": {
+    "main": 643,
+    "cand": 584
+   },
+   "early-orders.pricingRulesMs": {
+    "main": 312,
+    "cand": 302
+   },
+   "early-orders.imageRegistryMs": {
+    "main": 282,
+    "cand": 246
+   },
+   "early-orders.priorityIndexMs": {
+    "main": 8,
+    "cand": 154
+   },
+   "early-orders.jsonParseMs": {
+    "main": 1568,
+    "cand": 1938
+   },
+   "early-orders.warmupDoneMs": {
+    "cand": 14557
+   },
+   "early-orders.cpLoadMs": {
+    "main": 3038,
+    "cand": 2322
+   },
+   "early-orders.ordersLoadMs": {
+    "main": 1407,
+    "cand": 1424
+   },
+   "early-orders.requests": {
+    "main": 325,
+    "cand": 326
+   },
+   "early-orders.requestKb": {
+    "main": 25005,
+    "cand": 25006
+   },
+   "early-orders.peakHeapMiB": {
+    "main": 303,
+    "cand": 322
+   },
+   "early-orders.intentRowMs": {
+    "main": 706,
+    "cand": 809
+   },
+   "early-orders.intentSettledMs": {
+    "main": 6807,
+    "cand": 11590
+   },
+   "early-orders.intentLongTaskMaxMs": {
+    "main": 438,
+    "cand": 612
+   },
+   "early-koleksiyon.readyMs": {
+    "main": 1241,
+    "cand": 1244
+   },
+   "early-koleksiyon.openMs": {
+    "main": 1338,
+    "cand": 1307
+   },
+   "early-koleksiyon.longTaskTotalMs": {
+    "main": 3686,
+    "cand": 4064
+   },
+   "early-koleksiyon.longTaskMaxMs": {
+    "main": 672,
+    "cand": 623
+   },
+   "early-koleksiyon.longTaskCount": {
+    "main": 18,
+    "cand": 17
+   },
+   "early-koleksiyon.longTasksOver200": {
+    "main": 9,
+    "cand": 7
+   },
+   "early-koleksiyon.phaseCpuMs": {
+    "main": 1342,
+    "cand": 1310
+   },
+   "early-koleksiyon.reviveServerDatesMs": {
+    "main": 629,
+    "cand": 614
+   },
+   "early-koleksiyon.pricingRulesMs": {
+    "main": 368,
+    "cand": 256
+   },
+   "early-koleksiyon.imageRegistryMs": {
+    "main": 282,
+    "cand": 249
+   },
+   "early-koleksiyon.priorityIndexMs": {
+    "main": 7,
+    "cand": 137
+   },
+   "early-koleksiyon.jsonParseMs": {
+    "main": 1435,
+    "cand": 1760
+   },
+   "early-koleksiyon.warmupDoneMs": {
+    "main": 14499,
+    "cand": 14322
+   },
+   "early-koleksiyon.cpLoadMs": {
+    "main": 2901,
+    "cand": 2338
+   },
+   "early-koleksiyon.ordersLoadMs": {
+    "main": 1450,
+    "cand": 1646
+   },
+   "early-koleksiyon.requests": {
+    "main": 309,
+    "cand": 310
+   },
+   "early-koleksiyon.requestKb": {
+    "main": 23321,
+    "cand": 23322
+   },
+   "early-koleksiyon.peakHeapMiB": {
+    "main": 256,
+    "cand": 275
+   },
+   "early-koleksiyon.intentRowMs": {
+    "main": 367,
+    "cand": 371
+   },
+   "early-koleksiyon.intentSettledMs": {
+    "main": 6391,
+    "cand": 8793
+   },
+   "early-koleksiyon.intentLongTaskMaxMs": {
+    "main": 416,
+    "cand": 623
+   },
+   "mid-cp.readyMs": {
+    "main": 1256,
+    "cand": 1400
+   },
+   "mid-cp.openMs": {
+    "main": 1383,
+    "cand": 1512
+   },
+   "mid-cp.longTaskTotalMs": {
+    "main": 6130,
+    "cand": 6340
+   },
+   "mid-cp.longTaskMaxMs": {
+    "main": 1074,
+    "cand": 1041
+   },
+   "mid-cp.longTaskCount": {
+    "main": 22,
+    "cand": 24
+   },
+   "mid-cp.longTasksOver200": {
+    "main": 12,
+    "cand": 13
+   },
+   "mid-cp.phaseCpuMs": {
+    "main": 1480,
+    "cand": 1390
+   },
+   "mid-cp.reviveServerDatesMs": {
+    "main": 723,
+    "cand": 648
+   },
+   "mid-cp.pricingRulesMs": {
+    "main": 359,
+    "cand": 272
+   },
+   "mid-cp.imageRegistryMs": {
+    "main": 314,
+    "cand": 289
+   },
+   "mid-cp.priorityIndexMs": {
+    "main": 9,
+    "cand": 7
+   },
+   "mid-cp.jsonParseMs": {
+    "main": 1670,
+    "cand": 1607
+   },
+   "mid-cp.warmupDoneMs": {
+    "cand": 14936
+   },
+   "mid-cp.cpLoadMs": {
+    "main": 3986,
+    "cand": 2269
+   },
+   "mid-cp.ordersLoadMs": {
+    "main": 1782,
+    "cand": 1389
+   },
+   "mid-cp.requests": {
+    "main": 318,
+    "cand": 318
+   },
+   "mid-cp.requestKb": {
+    "main": 23947,
+    "cand": 23947
+   },
+   "mid-cp.peakHeapMiB": {
+    "main": 291,
+    "cand": 286
+   },
+   "mid-cp.intentRowMs": {
+    "main": 4482,
+    "cand": 3685
+   },
+   "mid-cp.intentSettledMs": {
+    "main": 8105,
+    "cand": 7565
+   },
+   "mid-cp.intentLongTaskMaxMs": {
+    "main": 1074,
+    "cand": 1041
+   }
+  },
+  "samples": {
+   "early-cp.readyMs": {
+    "main": [
+     1569,
+     1239,
+     1225
+    ],
+    "cand": [
+     1866,
+     1315,
+     1328
+    ]
+   },
+   "early-cp.openMs": {
+    "main": [
+     1686,
+     1413,
+     1459
+    ],
+    "cand": [
+     1953,
+     1476,
+     1424
+    ]
+   },
+   "early-cp.longTaskTotalMs": {
+    "main": [
+     6204,
+     6495,
+     6211
+    ],
+    "cand": [
+     6792,
+     5867,
+     6762
+    ]
+   },
+   "early-cp.longTaskMaxMs": {
+    "main": [
+     990,
+     1217,
+     1267
+    ],
+    "cand": [
+     969,
+     980,
+     1018
+    ]
+   },
+   "early-cp.longTaskCount": {
+    "main": [
+     24,
+     23,
+     22
+    ],
+    "cand": [
+     26,
+     27,
+     26
+    ]
+   },
+   "early-cp.longTasksOver200": {
+    "main": [
+     13,
+     12,
+     13
+    ],
+    "cand": [
+     12,
+     12,
+     12
+    ]
+   },
+   "early-cp.phaseCpuMs": {
+    "main": [
+     1412,
+     1297,
+     1610
+    ],
+    "cand": [
+     1445,
+     1224,
+     1214
+    ]
+   },
+   "early-cp.reviveServerDatesMs": {
+    "main": [
+     682,
+     621,
+     675
+    ],
+    "cand": [
+     651,
+     533,
+     536
+    ]
+   },
+   "early-cp.pricingRulesMs": {
+    "main": [
+     335,
+     326,
+     384
+    ],
+    "cand": [
+     283,
+     271,
+     326
+    ]
+   },
+   "early-cp.imageRegistryMs": {
+    "main": [
+     323,
+     273,
+     436
+    ],
+    "cand": [
+     291,
+     316,
+     235
+    ]
+   },
+   "early-cp.priorityIndexMs": {
+    "main": [
+     8,
+     7,
+     6
+    ],
+    "cand": [
+     134,
+     6,
+     7
+    ]
+   },
+   "early-cp.jsonParseMs": {
+    "main": [
+     2061,
+     2256,
+     1765
+    ],
+    "cand": [
+     2377,
+     1755,
+     2441
+    ]
+   },
+   "early-cp.warmupDoneMs": {
+    "cand": [
+     14823,
+     14950
+    ]
+   },
+   "early-cp.cpLoadMs": {
+    "main": [
+     3086,
+     2874,
+     3568
+    ],
+    "cand": [
+     0,
+     2946,
+     3089
+    ]
+   },
+   "early-cp.ordersLoadMs": {
+    "main": [
+     1811,
+     2435,
+     1559
+    ],
+    "cand": [
+     1854,
+     1393,
+     2208
+    ]
+   },
+   "early-cp.requests": {
+    "main": [
+     321,
+     320,
+     321
+    ],
+    "cand": [
+     320,
+     321,
+     321
+    ]
+   },
+   "early-cp.requestKb": {
+    "main": [
+     23926,
+     23946,
+     23949
+    ],
+    "cand": [
+     23926,
+     23947,
+     23950
+    ]
+   },
+   "early-cp.peakHeapMiB": {
+    "main": [
+     283,
+     278,
+     295
+    ],
+    "cand": [
+     292,
+     270,
+     271
+    ]
+   },
+   "early-cp.intentRowMs": {
+    "main": [
+     6685,
+     6156,
+     7039
+    ],
+    "cand": [
+     4890,
+     6344,
+     6588
+    ]
+   },
+   "early-cp.intentSettledMs": {
+    "main": [
+     11005,
+     13400,
+     12880
+    ],
+    "cand": [
+     11360,
+     11850,
+     13475
+    ]
+   },
+   "early-cp.intentLongTaskMaxMs": {
+    "main": [
+     990,
+     1217,
+     1267
+    ],
+    "cand": [
+     969,
+     980,
+     1018
+    ]
+   },
+   "early-orders.readyMs": {
+    "main": [
+     1329,
+     1468,
+     1442
+    ],
+    "cand": [
+     1187,
+     1432,
+     1306
+    ]
+   },
+   "early-orders.openMs": {
+    "main": [
+     1414,
+     1681,
+     1624
+    ],
+    "cand": [
+     1337,
+     1532,
+     1483
+    ]
+   },
+   "early-orders.longTaskTotalMs": {
+    "main": [
+     5262,
+     6895,
+     6536
+    ],
+    "cand": [
+     6159,
+     7916,
+     6284
+    ]
+   },
+   "early-orders.longTaskMaxMs": {
+    "main": [
+     597,
+     819,
+     600
+    ],
+    "cand": [
+     612,
+     690,
+     572
+    ]
+   },
+   "early-orders.longTaskCount": {
+    "main": [
+     25,
+     30,
+     27
+    ],
+    "cand": [
+     27,
+     34,
+     28
+    ]
+   },
+   "early-orders.longTasksOver200": {
+    "main": [
+     12,
+     13,
+     15
+    ],
+    "cand": [
+     13,
+     16,
+     14
+    ]
+   },
+   "early-orders.phaseCpuMs": {
+    "main": [
+     1318,
+     1557,
+     1358
+    ],
+    "cand": [
+     1253,
+     1497,
+     1350
+    ]
+   },
+   "early-orders.reviveServerDatesMs": {
+    "main": [
+     643,
+     631,
+     673
+    ],
+    "cand": [
+     576,
+     595,
+     584
+    ]
+   },
+   "early-orders.pricingRulesMs": {
+    "main": [
+     311,
+     409,
+     312
+    ],
+    "cand": [
+     239,
+     317,
+     302
+    ]
+   },
+   "early-orders.imageRegistryMs": {
+    "main": [
+     282,
+     281,
+     311
+    ],
+    "cand": [
+     230,
+     333,
+     246
+    ]
+   },
+   "early-orders.priorityIndexMs": {
+    "main": [
+     7,
+     174,
+     8
+    ],
+    "cand": [
+     130,
+     187,
+     154
+    ]
+   },
+   "early-orders.jsonParseMs": {
+    "main": [
+     1493,
+     1768,
+     1568
+    ],
+    "cand": [
+     1938,
+     2413,
+     1555
+    ]
+   },
+   "early-orders.warmupDoneMs": {
+    "cand": [
+     14451,
+     14662
+    ]
+   },
+   "early-orders.cpLoadMs": {
+    "main": [
+     3038,
+     2631,
+     3064
+    ],
+    "cand": [
+     1998,
+     3001,
+     2322
+    ]
+   },
+   "early-orders.ordersLoadMs": {
+    "main": [
+     1373,
+     1901,
+     1407
+    ],
+    "cand": [
+     1232,
+     1634,
+     1424
+    ]
+   },
+   "early-orders.requests": {
+    "main": [
+     327,
+     325,
+     325
+    ],
+    "cand": [
+     328,
+     325,
+     326
+    ]
+   },
+   "early-orders.requestKb": {
+    "main": [
+     25534,
+     25004,
+     25005
+    ],
+    "cand": [
+     25535,
+     25004,
+     25006
+    ]
+   },
+   "early-orders.peakHeapMiB": {
+    "main": [
+     305,
+     303,
+     286
+    ],
+    "cand": [
+     307,
+     323,
+     322
+    ]
+   },
+   "early-orders.intentRowMs": {
+    "main": [
+     1828,
+     706,
+     560
+    ],
+    "cand": [
+     1746,
+     809,
+     645
+    ]
+   },
+   "early-orders.intentSettledMs": {
+    "main": [
+     6807,
+     12527,
+     6732
+    ],
+    "cand": [
+     11514,
+     13809,
+     11590
+    ]
+   },
+   "early-orders.intentLongTaskMaxMs": {
+    "main": [
+     387,
+     819,
+     438
+    ],
+    "cand": [
+     612,
+     690,
+     572
+    ]
+   },
+   "early-koleksiyon.readyMs": {
+    "main": [
+     1241,
+     1459,
+     1157
+    ],
+    "cand": [
+     1127,
+     1640,
+     1244
+    ]
+   },
+   "early-koleksiyon.openMs": {
+    "main": [
+     1338,
+     1567,
+     1316
+    ],
+    "cand": [
+     1225,
+     1869,
+     1307
+    ]
+   },
+   "early-koleksiyon.longTaskTotalMs": {
+    "main": [
+     3686,
+     4859,
+     3513
+    ],
+    "cand": [
+     4064,
+     4334,
+     3828
+    ]
+   },
+   "early-koleksiyon.longTaskMaxMs": {
+    "main": [
+     617,
+     724,
+     672
+    ],
+    "cand": [
+     751,
+     623,
+     579
+    ]
+   },
+   "early-koleksiyon.longTaskCount": {
+    "main": [
+     18,
+     21,
+     14
+    ],
+    "cand": [
+     17,
+     18,
+     16
+    ]
+   },
+   "early-koleksiyon.longTasksOver200": {
+    "main": [
+     9,
+     9,
+     9
+    ],
+    "cand": [
+     7,
+     9,
+     7
+    ]
+   },
+   "early-koleksiyon.phaseCpuMs": {
+    "main": [
+     1303,
+     1586,
+     1342
+    ],
+    "cand": [
+     1254,
+     1517,
+     1310
+    ]
+   },
+   "early-koleksiyon.reviveServerDatesMs": {
+    "main": [
+     582,
+     690,
+     629
+    ],
+    "cand": [
+     545,
+     677,
+     614
+    ]
+   },
+   "early-koleksiyon.pricingRulesMs": {
+    "main": [
+     368,
+     380,
+     364
+    ],
+    "cand": [
+     245,
+     277,
+     256
+    ]
+   },
+   "early-koleksiyon.imageRegistryMs": {
+    "main": [
+     282,
+     432,
+     272
+    ],
+    "cand": [
+     249,
+     316,
+     218
+    ]
+   },
+   "early-koleksiyon.priorityIndexMs": {
+    "main": [
+     6,
+     8,
+     7
+    ],
+    "cand": [
+     129,
+     149,
+     137
+    ]
+   },
+   "early-koleksiyon.jsonParseMs": {
+    "main": [
+     1435,
+     1964,
+     1399
+    ],
+    "cand": [
+     1962,
+     1588,
+     1760
+    ]
+   },
+   "early-koleksiyon.warmupDoneMs": {
+    "main": [
+     14546,
+     14451
+    ],
+    "cand": [
+     14237,
+     15154,
+     14322
+    ]
+   },
+   "early-koleksiyon.cpLoadMs": {
+    "main": [
+     2901,
+     3376,
+     2672
+    ],
+    "cand": [
+     2338,
+     2944,
+     2211
+    ]
+   },
+   "early-koleksiyon.ordersLoadMs": {
+    "main": [
+     1411,
+     1915,
+     1450
+    ],
+    "cand": [
+     1714,
+     1331,
+     1646
+    ]
+   },
+   "early-koleksiyon.requests": {
+    "main": [
+     309,
+     309,
+     309
+    ],
+    "cand": [
+     310,
+     310,
+     310
+    ]
+   },
+   "early-koleksiyon.requestKb": {
+    "main": [
+     23320,
+     23321,
+     23323
+    ],
+    "cand": [
+     23321,
+     23322,
+     23323
+    ]
+   },
+   "early-koleksiyon.peakHeapMiB": {
+    "main": [
+     262,
+     256,
+     256
+    ],
+    "cand": [
+     273,
+     286,
+     275
+    ]
+   },
+   "early-koleksiyon.intentRowMs": {
+    "main": [
+     391,
+     367,
+     290
+    ],
+    "cand": [
+     343,
+     375,
+     371
+    ]
+   },
+   "early-koleksiyon.intentSettledMs": {
+    "main": [
+     6391,
+     9769,
+     5985
+    ],
+    "cand": [
+     8793,
+     8779,
+     8827
+    ]
+   },
+   "early-koleksiyon.intentLongTaskMaxMs": {
+    "main": [
+     386,
+     724,
+     416
+    ],
+    "cand": [
+     751,
+     623,
+     579
+    ]
+   },
+   "mid-cp.readyMs": {
+    "main": [
+     1373,
+     1256,
+     1207
+    ],
+    "cand": [
+     1466,
+     1400,
+     1148
+    ]
+   },
+   "mid-cp.openMs": {
+    "main": [
+     1532,
+     1383,
+     1328
+    ],
+    "cand": [
+     1559,
+     1512,
+     1247
+    ]
+   },
+   "mid-cp.longTaskTotalMs": {
+    "main": [
+     5976,
+     6560,
+     6130
+    ],
+    "cand": [
+     6604,
+     6340,
+     5294
+    ]
+   },
+   "mid-cp.longTaskMaxMs": {
+    "main": [
+     1015,
+     1361,
+     1074
+    ],
+    "cand": [
+     1041,
+     1070,
+     916
+    ]
+   },
+   "mid-cp.longTaskCount": {
+    "main": [
+     22,
+     21,
+     25
+    ],
+    "cand": [
+     25,
+     24,
+     20
+    ]
+   },
+   "mid-cp.longTasksOver200": {
+    "main": [
+     13,
+     12,
+     11
+    ],
+    "cand": [
+     13,
+     13,
+     13
+    ]
+   },
+   "mid-cp.phaseCpuMs": {
+    "main": [
+     1480,
+     1671,
+     1425
+    ],
+    "cand": [
+     1391,
+     1390,
+     1235
+    ]
+   },
+   "mid-cp.reviveServerDatesMs": {
+    "main": [
+     723,
+     848,
+     716
+    ],
+    "cand": [
+     714,
+     648,
+     597
+    ]
+   },
+   "mid-cp.pricingRulesMs": {
+    "main": [
+     359,
+     380,
+     335
+    ],
+    "cand": [
+     273,
+     258,
+     272
+    ]
+   },
+   "mid-cp.imageRegistryMs": {
+    "main": [
+     314,
+     356,
+     303
+    ],
+    "cand": [
+     309,
+     275,
+     289
+    ]
+   },
+   "mid-cp.priorityIndexMs": {
+    "main": [
+     11,
+     9,
+     9
+    ],
+    "cand": [
+     7,
+     125,
+     5
+    ]
+   },
+   "mid-cp.jsonParseMs": {
+    "main": [
+     1573,
+     1709,
+     1670
+    ],
+    "cand": [
+     2456,
+     1607,
+     1539
+    ]
+   },
+   "mid-cp.warmupDoneMs": {
+    "cand": [
+     14936
+    ]
+   },
+   "mid-cp.cpLoadMs": {
+    "main": [
+     3986,
+     2841,
+     4036
+    ],
+    "cand": [
+     2202,
+     2269,
+     2835
+    ]
+   },
+   "mid-cp.ordersLoadMs": {
+    "main": [
+     1898,
+     1782,
+     1550
+    ],
+    "cand": [
+     2405,
+     1219,
+     1389
+    ]
+   },
+   "mid-cp.requests": {
+    "main": [
+     318,
+     318,
+     319
+    ],
+    "cand": [
+     318,
+     318,
+     320
+    ]
+   },
+   "mid-cp.requestKb": {
+    "main": [
+     23947,
+     23947,
+     23950
+    ],
+    "cand": [
+     23947,
+     23947,
+     23951
+    ]
+   },
+   "mid-cp.peakHeapMiB": {
+    "main": [
+     287,
+     298,
+     291
+    ],
+    "cand": [
+     286,
+     276,
+     301
+    ]
+   },
+   "mid-cp.intentRowMs": {
+    "main": [
+     3595,
+     4482,
+     4788
+    ],
+    "cand": [
+     3685,
+     3968,
+     3176
+    ]
+   },
+   "mid-cp.intentSettledMs": {
+    "main": [
+     6949,
+     11104,
+     8105
+    ],
+    "cand": [
+     7565,
+     7890,
+     6790
+    ]
+   },
+   "mid-cp.intentLongTaskMaxMs": {
+    "main": [
+     1015,
+     1361,
+     1074
+    ],
+    "cand": [
+     1041,
+     1070,
+     916
+    ]
+   }
+  },
+  "equivalence": {
+   "main": [],
+   "cand": []
+  },
+  "errors": 0,
+  "equivalent": false
+ },
+ "samples": [
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 1,
+   "readyMs": 1569,
+   "openMs": 1686,
+   "window": {
+    "longTaskCount": 24,
+    "longTaskTotalMs": 6204,
+    "longTaskMaxMs": 990,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 682,
+     "applyPricingRulesToLoadedRows": 335,
+     "applyCpStartupImageRegistry": 323,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 36,
+     "buildOrdersFilters": 28
+    },
+    "phaseCpuMs": 1412,
+    "jsonParseMs": 2061,
+    "fetchCount": 74,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 321,
+    "requestKb": 23926,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 283
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 6685,
+    "settledMs": 11005,
+    "longTaskCount": 19,
+    "longTaskTotalMs": 5837,
+    "longTaskMaxMs": 990,
+    "fetchCount": 43
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 1,
+   "readyMs": 1866,
+   "openMs": 1953,
+   "window": {
+    "longTaskCount": 26,
+    "longTaskTotalMs": 6792,
+    "longTaskMaxMs": 969,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 651,
+     "applyPricingRulesToLoadedRows": 283,
+     "applyCpStartupImageRegistry": 291,
+     "buildCpPriorityIndex": 134,
+     "buildCPFilters": 45,
+     "buildOrdersFilters": 41
+    },
+    "phaseCpuMs": 1445,
+    "jsonParseMs": 2377,
+    "fetchCount": 74,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14823,
+    "requests": 320,
+    "requestKb": 23926,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 292
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 4890,
+    "settledMs": 11360,
+    "longTaskCount": 20,
+    "longTaskTotalMs": 6382,
+    "longTaskMaxMs": 969,
+    "fetchCount": 43
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-orders",
+   "pair": 1,
+   "readyMs": 1329,
+   "openMs": 1414,
+   "window": {
+    "longTaskCount": 25,
+    "longTaskTotalMs": 5262,
+    "longTaskMaxMs": 597,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 643,
+     "applyPricingRulesToLoadedRows": 311,
+     "applyCpStartupImageRegistry": 282,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 36,
+     "buildOrdersFilters": 39
+    },
+    "phaseCpuMs": 1318,
+    "jsonParseMs": 1493,
+    "fetchCount": 71,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 327,
+    "requestKb": 25534,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 305
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 6,
+    "rowMs": 1828,
+    "settledMs": 6807,
+    "longTaskCount": 11,
+    "longTaskTotalMs": 2465,
+    "longTaskMaxMs": 387,
+    "fetchCount": 32
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-orders",
+   "pair": 1,
+   "readyMs": 1187,
+   "openMs": 1337,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 6159,
+    "longTaskMaxMs": 612,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 576,
+     "applyPricingRulesToLoadedRows": 239,
+     "applyCpStartupImageRegistry": 230,
+     "buildCpPriorityIndex": 130,
+     "buildCPFilters": 44,
+     "buildOrdersFilters": 34
+    },
+    "phaseCpuMs": 1253,
+    "jsonParseMs": 1938,
+    "fetchCount": 72,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14451,
+    "requests": 328,
+    "requestKb": 25535,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 307
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 7,
+    "rowMs": 1746,
+    "settledMs": 11514,
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5801,
+    "longTaskMaxMs": 612,
+    "fetchCount": 42
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-koleksiyon",
+   "pair": 1,
+   "readyMs": 1241,
+   "openMs": 1338,
+   "window": {
+    "longTaskCount": 18,
+    "longTaskTotalMs": 3686,
+    "longTaskMaxMs": 617,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 582,
+     "applyPricingRulesToLoadedRows": 368,
+     "applyCpStartupImageRegistry": 282,
+     "buildCpPriorityIndex": 6,
+     "buildCPFilters": 36,
+     "buildOrdersFilters": 29
+    },
+    "phaseCpuMs": 1303,
+    "jsonParseMs": 1435,
+    "fetchCount": 65,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14546,
+    "requests": 309,
+    "requestKb": 23320,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 262
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 25,
+    "rowMs": 391,
+    "settledMs": 6391,
+    "longTaskCount": 11,
+    "longTaskTotalMs": 2090,
+    "longTaskMaxMs": 386,
+    "fetchCount": 29
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-koleksiyon",
+   "pair": 1,
+   "readyMs": 1127,
+   "openMs": 1225,
+   "window": {
+    "longTaskCount": 17,
+    "longTaskTotalMs": 4064,
+    "longTaskMaxMs": 751,
+    "over200": 7,
+    "phases": {
+     "reviveServerDates": 545,
+     "applyPricingRulesToLoadedRows": 245,
+     "applyCpStartupImageRegistry": 249,
+     "buildCpPriorityIndex": 129,
+     "buildCPFilters": 41,
+     "buildOrdersFilters": 45
+    },
+    "phaseCpuMs": 1254,
+    "jsonParseMs": 1962,
+    "fetchCount": 65,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14237,
+    "requests": 310,
+    "requestKb": 23321,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 273
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 20,
+    "rowMs": 343,
+    "settledMs": 8793,
+    "longTaskCount": 12,
+    "longTaskTotalMs": 3720,
+    "longTaskMaxMs": 751,
+    "fetchCount": 34
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 1,
+   "readyMs": 1373,
+   "openMs": 1532,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5976,
+    "longTaskMaxMs": 1015,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 723,
+     "applyPricingRulesToLoadedRows": 359,
+     "applyCpStartupImageRegistry": 314,
+     "buildCpPriorityIndex": 11,
+     "buildCPFilters": 38,
+     "buildOrdersFilters": 35
+    },
+    "phaseCpuMs": 1480,
+    "jsonParseMs": 1573,
+    "fetchCount": 71,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 318,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 287
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 8,
+    "rowMs": 3595,
+    "settledMs": 6949,
+    "longTaskCount": 14,
+    "longTaskTotalMs": 4948,
+    "longTaskMaxMs": 1015,
+    "fetchCount": 21
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 1,
+   "readyMs": 1466,
+   "openMs": 1559,
+   "window": {
+    "longTaskCount": 25,
+    "longTaskTotalMs": 6604,
+    "longTaskMaxMs": 1041,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 714,
+     "applyPricingRulesToLoadedRows": 273,
+     "applyCpStartupImageRegistry": 309,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 42,
+     "buildOrdersFilters": 46
+    },
+    "phaseCpuMs": 1391,
+    "jsonParseMs": 2456,
+    "fetchCount": 71,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 318,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 286
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 9,
+    "rowMs": 3685,
+    "settledMs": 7565,
+    "longTaskCount": 18,
+    "longTaskTotalMs": 6125,
+    "longTaskMaxMs": 1041,
+    "fetchCount": 22
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 2,
+   "readyMs": 1315,
+   "openMs": 1476,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 5867,
+    "longTaskMaxMs": 980,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 533,
+     "applyPricingRulesToLoadedRows": 271,
+     "applyCpStartupImageRegistry": 316,
+     "buildCpPriorityIndex": 6,
+     "buildCPFilters": 52,
+     "buildOrdersFilters": 46
+    },
+    "phaseCpuMs": 1224,
+    "jsonParseMs": 1755,
+    "fetchCount": 74,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14950,
+    "requests": 321,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 270
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 6344,
+    "settledMs": 11850,
+    "longTaskCount": 19,
+    "longTaskTotalMs": 5370,
+    "longTaskMaxMs": 980,
+    "fetchCount": 42
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 2,
+   "readyMs": 1239,
+   "openMs": 1413,
+   "window": {
+    "longTaskCount": 23,
+    "longTaskTotalMs": 6495,
+    "longTaskMaxMs": 1217,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 621,
+     "applyPricingRulesToLoadedRows": 326,
+     "applyCpStartupImageRegistry": 273,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 36,
+     "buildOrdersFilters": 34
+    },
+    "phaseCpuMs": 1297,
+    "jsonParseMs": 2256,
+    "fetchCount": 73,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 320,
+    "requestKb": 23946,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 278
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 10,
+    "rowMs": 6156,
+    "settledMs": 13400,
+    "longTaskCount": 18,
+    "longTaskTotalMs": 6150,
+    "longTaskMaxMs": 1217,
+    "fetchCount": 43
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-orders",
+   "pair": 2,
+   "readyMs": 1432,
+   "openMs": 1532,
+   "window": {
+    "longTaskCount": 34,
+    "longTaskTotalMs": 7916,
+    "longTaskMaxMs": 690,
+    "over200": 16,
+    "phases": {
+     "reviveServerDates": 595,
+     "applyPricingRulesToLoadedRows": 317,
+     "applyCpStartupImageRegistry": 333,
+     "buildCpPriorityIndex": 187,
+     "buildCPFilters": 29,
+     "buildOrdersFilters": 36
+    },
+    "phaseCpuMs": 1497,
+    "jsonParseMs": 2413,
+    "fetchCount": 69,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 325,
+    "requestKb": 25004,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 323
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 6,
+    "rowMs": 809,
+    "settledMs": 13809,
+    "longTaskCount": 27,
+    "longTaskTotalMs": 7415,
+    "longTaskMaxMs": 690,
+    "fetchCount": 40
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-orders",
+   "pair": 2,
+   "readyMs": 1468,
+   "openMs": 1681,
+   "window": {
+    "longTaskCount": 30,
+    "longTaskTotalMs": 6895,
+    "longTaskMaxMs": 819,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 631,
+     "applyPricingRulesToLoadedRows": 409,
+     "applyCpStartupImageRegistry": 281,
+     "buildCpPriorityIndex": 174,
+     "buildCPFilters": 31,
+     "buildOrdersFilters": 31
+    },
+    "phaseCpuMs": 1557,
+    "jsonParseMs": 1768,
+    "fetchCount": 69,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 325,
+    "requestKb": 25004,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 303
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 8,
+    "rowMs": 706,
+    "settledMs": 12527,
+    "longTaskCount": 22,
+    "longTaskTotalMs": 6348,
+    "longTaskMaxMs": 819,
+    "fetchCount": 39
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-koleksiyon",
+   "pair": 2,
+   "readyMs": 1640,
+   "openMs": 1869,
+   "window": {
+    "longTaskCount": 18,
+    "longTaskTotalMs": 4334,
+    "longTaskMaxMs": 623,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 677,
+     "applyPricingRulesToLoadedRows": 277,
+     "applyCpStartupImageRegistry": 316,
+     "buildCpPriorityIndex": 149,
+     "buildCPFilters": 62,
+     "buildOrdersFilters": 36
+    },
+    "phaseCpuMs": 1517,
+    "jsonParseMs": 1588,
+    "fetchCount": 65,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15154,
+    "requests": 310,
+    "requestKb": 23322,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 286
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 19,
+    "rowMs": 375,
+    "settledMs": 8779,
+    "longTaskCount": 12,
+    "longTaskTotalMs": 3839,
+    "longTaskMaxMs": 623,
+    "fetchCount": 33
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-koleksiyon",
+   "pair": 2,
+   "readyMs": 1459,
+   "openMs": 1567,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 4859,
+    "longTaskMaxMs": 724,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 690,
+     "applyPricingRulesToLoadedRows": 380,
+     "applyCpStartupImageRegistry": 432,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 38,
+     "buildOrdersFilters": 38
+    },
+    "phaseCpuMs": 1586,
+    "jsonParseMs": 1964,
+    "fetchCount": 64,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 309,
+    "requestKb": 23321,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 256
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 13,
+    "rowMs": 367,
+    "settledMs": 9769,
+    "longTaskCount": 14,
+    "longTaskTotalMs": 4339,
+    "longTaskMaxMs": 724,
+    "fetchCount": 34
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 2,
+   "readyMs": 1400,
+   "openMs": 1512,
+   "window": {
+    "longTaskCount": 24,
+    "longTaskTotalMs": 6340,
+    "longTaskMaxMs": 1070,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 648,
+     "applyPricingRulesToLoadedRows": 258,
+     "applyCpStartupImageRegistry": 275,
+     "buildCpPriorityIndex": 125,
+     "buildCPFilters": 49,
+     "buildOrdersFilters": 35
+    },
+    "phaseCpuMs": 1390,
+    "jsonParseMs": 1607,
+    "fetchCount": 71,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 318,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 276
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 3968,
+    "settledMs": 7890,
+    "longTaskCount": 17,
+    "longTaskTotalMs": 5821,
+    "longTaskMaxMs": 1070,
+    "fetchCount": 22
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 2,
+   "readyMs": 1256,
+   "openMs": 1383,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 6560,
+    "longTaskMaxMs": 1361,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 848,
+     "applyPricingRulesToLoadedRows": 380,
+     "applyCpStartupImageRegistry": 356,
+     "buildCpPriorityIndex": 9,
+     "buildCPFilters": 41,
+     "buildOrdersFilters": 37
+    },
+    "phaseCpuMs": 1671,
+    "jsonParseMs": 1709,
+    "fetchCount": 71,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 318,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 298
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 4482,
+    "settledMs": 11104,
+    "longTaskCount": 17,
+    "longTaskTotalMs": 6246,
+    "longTaskMaxMs": 1361,
+    "fetchCount": 23
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 3,
+   "readyMs": 1225,
+   "openMs": 1459,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 6211,
+    "longTaskMaxMs": 1267,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 675,
+     "applyPricingRulesToLoadedRows": 384,
+     "applyCpStartupImageRegistry": 436,
+     "buildCpPriorityIndex": 6,
+     "buildCPFilters": 67,
+     "buildOrdersFilters": 42
+    },
+    "phaseCpuMs": 1610,
+    "jsonParseMs": 1765,
+    "fetchCount": 74,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 321,
+    "requestKb": 23949,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 295
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 9,
+    "rowMs": 7039,
+    "settledMs": 12880,
+    "longTaskCount": 18,
+    "longTaskTotalMs": 5916,
+    "longTaskMaxMs": 1267,
+    "fetchCount": 44
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 3,
+   "readyMs": 1328,
+   "openMs": 1424,
+   "window": {
+    "longTaskCount": 26,
+    "longTaskTotalMs": 6762,
+    "longTaskMaxMs": 1018,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 536,
+     "applyPricingRulesToLoadedRows": 326,
+     "applyCpStartupImageRegistry": 235,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 40,
+     "buildOrdersFilters": 70
+    },
+    "phaseCpuMs": 1214,
+    "jsonParseMs": 2441,
+    "fetchCount": 74,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 321,
+    "requestKb": 23950,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 271
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 6588,
+    "settledMs": 13475,
+    "longTaskCount": 19,
+    "longTaskTotalMs": 6301,
+    "longTaskMaxMs": 1018,
+    "fetchCount": 45
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-orders",
+   "pair": 3,
+   "readyMs": 1442,
+   "openMs": 1624,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 6536,
+    "longTaskMaxMs": 600,
+    "over200": 15,
+    "phases": {
+     "reviveServerDates": 673,
+     "applyPricingRulesToLoadedRows": 312,
+     "applyCpStartupImageRegistry": 311,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 22,
+     "buildOrdersFilters": 32
+    },
+    "phaseCpuMs": 1358,
+    "jsonParseMs": 1568,
+    "fetchCount": 69,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 325,
+    "requestKb": 25005,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 286
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 7,
+    "rowMs": 560,
+    "settledMs": 6732,
+    "longTaskCount": 13,
+    "longTaskTotalMs": 3423,
+    "longTaskMaxMs": 438,
+    "fetchCount": 28
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-orders",
+   "pair": 3,
+   "readyMs": 1306,
+   "openMs": 1483,
+   "window": {
+    "longTaskCount": 28,
+    "longTaskTotalMs": 6284,
+    "longTaskMaxMs": 572,
+    "over200": 14,
+    "phases": {
+     "reviveServerDates": 584,
+     "applyPricingRulesToLoadedRows": 302,
+     "applyCpStartupImageRegistry": 246,
+     "buildCpPriorityIndex": 154,
+     "buildCPFilters": 31,
+     "buildOrdersFilters": 33
+    },
+    "phaseCpuMs": 1350,
+    "jsonParseMs": 1555,
+    "fetchCount": 70,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14662,
+    "requests": 326,
+    "requestKb": 25006,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "kb": 527
+     }
+    ],
+    "peakHeapMiB": 322
+   },
+   "intent": {
+    "tab": "orders",
+    "syncMs": 11,
+    "rowMs": 645,
+    "settledMs": 11590,
+    "longTaskCount": 21,
+    "longTaskTotalMs": 5808,
+    "longTaskMaxMs": 572,
+    "fetchCount": 39
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "early-koleksiyon",
+   "pair": 3,
+   "readyMs": 1157,
+   "openMs": 1316,
+   "window": {
+    "longTaskCount": 14,
+    "longTaskTotalMs": 3513,
+    "longTaskMaxMs": 672,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 629,
+     "applyPricingRulesToLoadedRows": 364,
+     "applyCpStartupImageRegistry": 272,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 35,
+     "buildOrdersFilters": 35
+    },
+    "phaseCpuMs": 1342,
+    "jsonParseMs": 1399,
+    "fetchCount": 65,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14451,
+    "requests": 309,
+    "requestKb": 23323,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 256
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 18,
+    "rowMs": 290,
+    "settledMs": 5985,
+    "longTaskCount": 7,
+    "longTaskTotalMs": 1856,
+    "longTaskMaxMs": 416,
+    "fetchCount": 29
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-koleksiyon",
+   "pair": 3,
+   "readyMs": 1244,
+   "openMs": 1307,
+   "window": {
+    "longTaskCount": 16,
+    "longTaskTotalMs": 3828,
+    "longTaskMaxMs": 579,
+    "over200": 7,
+    "phases": {
+     "reviveServerDates": 614,
+     "applyPricingRulesToLoadedRows": 256,
+     "applyCpStartupImageRegistry": 218,
+     "buildCpPriorityIndex": 137,
+     "buildCPFilters": 39,
+     "buildOrdersFilters": 46
+    },
+    "phaseCpuMs": 1310,
+    "jsonParseMs": 1760,
+    "fetchCount": 65,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14322,
+    "requests": 310,
+    "requestKb": 23323,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 275
+   },
+   "intent": {
+    "tab": "koleksiyon",
+    "syncMs": 34,
+    "rowMs": 371,
+    "settledMs": 8827,
+    "longTaskCount": 14,
+    "longTaskTotalMs": 3642,
+    "longTaskMaxMs": 579,
+    "fetchCount": 37
+   },
+   "errors": []
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 3,
+   "readyMs": 1207,
+   "openMs": 1328,
+   "window": {
+    "longTaskCount": 25,
+    "longTaskTotalMs": 6130,
+    "longTaskMaxMs": 1074,
+    "over200": 11,
+    "phases": {
+     "reviveServerDates": 716,
+     "applyPricingRulesToLoadedRows": 335,
+     "applyCpStartupImageRegistry": 303,
+     "buildCpPriorityIndex": 9,
+     "buildCPFilters": 33,
+     "buildOrdersFilters": 29
+    },
+    "phaseCpuMs": 1425,
+    "jsonParseMs": 1670,
+    "fetchCount": 72,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": null,
+    "requests": 319,
+    "requestKb": 23950,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 291
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 4788,
+    "settledMs": 8105,
+    "longTaskCount": 21,
+    "longTaskTotalMs": 5823,
+    "longTaskMaxMs": 1074,
+    "fetchCount": 23
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 3,
+   "readyMs": 1148,
+   "openMs": 1247,
+   "window": {
+    "longTaskCount": 20,
+    "longTaskTotalMs": 5294,
+    "longTaskMaxMs": 916,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 597,
+     "applyPricingRulesToLoadedRows": 272,
+     "applyCpStartupImageRegistry": 289,
+     "buildCpPriorityIndex": 5,
+     "buildCPFilters": 43,
+     "buildOrdersFilters": 29
+    },
+    "phaseCpuMs": 1235,
+    "jsonParseMs": 1539,
+    "fetchCount": 73,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14936,
+    "requests": 320,
+    "requestKb": 23951,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 301
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 3176,
+    "settledMs": 6790,
+    "longTaskCount": 16,
+    "longTaskTotalMs": 5009,
+    "longTaskMaxMs": 916,
+    "fetchCount": 23
+   },
+   "errors": []
+  }
+ ]
+}
