@@ -1,10 +1,11 @@
 'use strict';
 
 const fs = require('fs');
+const fsp = require('fs/promises');
 const path = require('path');
 const { SERVER_DATA_ROOT, atomicWriteJson } = require('../user-data');
 const {guardedDocumentMutation,HELD_DOCUMENT_LEASE}=require('./guarded-document-mutation');
-const { withFileLeaseSync } = require('./shared-file-transaction');
+const { withFileLeaseSync, withFileLeaseAsync, replaceFileWithRetry } = require('./shared-file-transaction');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const ledger = require('./quotation-ledger');
 
@@ -13,7 +14,18 @@ const FILE = path.join(SERVER_DATA_ROOT, 'quotations.json');
 const DOCUMENT_ID = 'quotations.json';
 const { createDocumentApi } = require('./delta-store');
 let documents = createDocumentApi(null);
-function attachDeltaStore(store) { documents = createDocumentApi(store); return documents; }
+/* ÇÖKME PENCERESİ (v2026-12-06, 10 cihaz E2E F1): saveStore legacy dosyayı eşzamanlı (dayanıklı)
+   yazar, delta journal'ına yansıtma ateşle-unuttur; HTTP 200 journal kalıcı olmadan döner. Süreç bu
+   pencerede ölürse yeniden açılışta yetkili delta eski kaydı döndürüyor, kabul edilmiş son fiyatlar
+   her cihazdan kayboluyordu. Delta yetkiliyken ilk okumada legacy dosyanın revizyonu daha büyükse
+   (yalnız çökmede olur: bu belge eşler arası kanaldan gelmez, delta ancak aynı saveStore'dan ilerler)
+   legacy kazanır ve deltaya yeniden yansıtılır. Süreç başına bir kez; sıcak okuma yoluna maliyet yok. */
+let legacyReconciled = false;
+function attachDeltaStore(store) { documents = createDocumentApi(store); legacyReconciled = false; return documents; }
+function readLegacyForReconcile() {
+  try { return fs.existsSync(FILE) ? normalizeStore(JSON.parse(fs.readFileSync(FILE, 'utf8'))) : null; }
+  catch (_) { return null; }
+}
 const VISIBILITY_DIR = path.join(SERVER_DATA_ROOT, 'quotation-visibility');
 /* FİYAT MASASI EKİBİ (Moderatör yönetir, v2026-11-29).
    Üye kişiler ekipteki her sahibin fiyat taleplerini görür; "edit" seviyesindeki
@@ -39,7 +51,8 @@ function normalizeTeam(raw) {
     const userId = cleanId(id);
     if (userId && TEAM_LEVELS.has(level)) members[userId] = level;
   });
-  return { schemaVersion: 1, members, _revision: Math.max(0, Number(src._revision) || 0), updatedAt: clean(src.updatedAt, 80), updatedBy: cleanId(src.updatedBy) };
+  // hubBound: yerel ekip Shared Hub kopyasıyla en az bir kez eşitlendi (yalnız yerel önbellekte anlamlı).
+  return { schemaVersion: 1, members, _revision: Math.max(0, Number(src._revision) || 0), updatedAt: clean(src.updatedAt, 80), updatedBy: cleanId(src.updatedBy), ...(src.hubBound === true ? { hubBound: true } : {}) };
 }
 function readTeamPrimary() {
   if (!fs.existsSync(TEAM_FILE)) {
@@ -58,26 +71,141 @@ function loadTeam() {
   teamCache = { at, value };
   return value;
 }
-function setTeam(profile, members, validUserIds, expectedRevision) {
+/* EKİP SHARED HUB ÜZERİNDEN (v2026-12-06, 10 cihaz E2E B5). Ekip dosyası kurulumun kendi veri
+   kökündeydi ve paylaşım politikasında LOCAL_ONLY'ydi: Moderatörün kurduğu ekip yalnız kendi
+   cihazında geçerliydi, diğer 9 kurulumda ekip boştu. Koleksiyon izin deposuyla aynı desen:
+   ortak klasör ayarlıysa yetkili kopya <hub>/BUYER_LOG_SYNC/quotations/team.json'dur; Moderatör
+   onu kira altında revizyon denetimiyle (CAS) yazar, her cihaz yoklamada yerel önbelleğine alır
+   (syncTeamFromHub). Revizyon yalnız artar; büyük revizyon kazanır. */
+function teamHubFile(sharedRoot) { return path.join(path.resolve(sharedRoot), 'BUYER_LOG_SYNC', 'quotations', 'team.json'); }
+/* Ortak klasör yerel veri alanı değildir (atomicWriteJson onu bilinçli olarak reddeder): hub kopyası
+   kira altında geçici dosya + yeniden adlandırmayla yazılır (Windows'ta geçici kilitlere kısa yeniden deneme). */
+function writeHubJsonSync(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${require('crypto').randomUUID()}.tmp`;
+  try {
+    const fd = fs.openSync(temporary, 'wx', 0o600);
+    try { fs.writeFileSync(fd, JSON.stringify(value, null, 2), 'utf8'); try { fs.fsyncSync(fd); } catch (error) { if (!['EPERM', 'EINVAL', 'ENOTSUP', 'EISDIR', 'EBADF'].includes(error && error.code)) throw error; } }
+    finally { fs.closeSync(fd); }
+    for (let attempt = 0; ; attempt++) {
+      try { fs.renameSync(temporary, file); break; }
+      catch (error) { if (!['EACCES', 'EPERM', 'EBUSY'].includes(error && error.code) || attempt >= 5) throw error; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(120, 15 * (2 ** attempt))); }
+    }
+  } finally { try { fs.unlinkSync(temporary); } catch (_) {} }
+}
+function readTeamFile(file) { return fs.existsSync(file) ? normalizeTeam(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; }
+const hubTeamContent = team => { const { hubBound, ...rest } = team; return rest; };
+function teamHubError(message, code, statusCode = 503) { return Object.assign(new Error(message), { code, statusCode }); }
+// Bozuk hub ekip dosyası silinmez: kira altında yeniden adlandırılır (Fiyat talebi replikasıyla aynı kural).
+function quarantineTeamSync(file) { const target = `${file}.corrupt-${now().replace(/[:.]/g, '-')}-${process.pid}`; fs.renameSync(file, target); return target; }
+async function quarantineTeam(file) { const target = `${file}.corrupt-${now().replace(/[:.]/g, '-')}-${process.pid}`; await fsp.rename(file, target); return target; }
+function readLocalTeamForWrite() {
+  fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
+  // Kira içinde onarımlı okuma: bozuk asıl dosya doğrulanmış yedekle düzeltilir.
+  return readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+}
+function writeLocalTeam(value) {
+  withFileLeaseSync(TEAM_FILE, () => { fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true }); atomicWriteJson(TEAM_FILE, value); });
+  teamCache = { at: Date.now(), value }; teamLastGood = teamCache;
+  return value;
+}
+function setTeam(profile, members, validUserIds, expectedRevision, { sharedRoot = '' } = {}) {
   if (!profile || profile.role !== 'moderator') {
     throw Object.assign(new Error('Fiyat Masası ekibini yalnız Moderatör değiştirebilir. / Only a Moderator can change the Pricing Desk team.'), { code: 'QUOTATION_TEAM_DENIED', statusCode: 403 });
   }
   const valid = new Set(validUserIds || []);
   const requested = normalizeTeam({ members }).members;
   const next = Object.fromEntries(Object.entries(requested).filter(([id]) => valid.has(id)).sort(([a], [b]) => a.localeCompare(b)));
-  return withFileLeaseSync(TEAM_FILE, () => {
-    fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
-    // Kira içinde onarımlı okuma: bozuk asıl dosya doğrulanmış yedekle düzeltilir.
-    const current = readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+  const write = (readCurrent, persist) => {
+    const current = readCurrent();
     // Eşzamanlı iki kayıt birbirini sessizce ezmez: istemci gördüğü revizyonu gönderir.
     if (expectedRevision == null || Number(expectedRevision) !== current._revision) {
       throw Object.assign(new Error('Fiyat Masası ekibi bu arada değişti; pencereyi yeniden açın. / The Pricing Desk team changed meanwhile; reopen the window.'), { code: 'QUOTATION_TEAM_CONFLICT', statusCode: 409, currentRevision: current._revision });
     }
     const saved = { schemaVersion: 1, members: next, _revision: current._revision + 1, updatedAt: now(), updatedBy: cleanId(profile.id) };
-    atomicWriteJson(TEAM_FILE, saved);
-    teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache;
+    persist(saved);
     return saved;
+  };
+  if (!clean(sharedRoot, 4000)) {
+    return withFileLeaseSync(TEAM_FILE, () => write(readLocalTeamForWrite, saved => { atomicWriteJson(TEAM_FILE, saved); teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache; }));
+  }
+  const hubFile = teamHubFile(sharedRoot);
+  let saved;
+  try {
+    saved = withFileLeaseSync(hubFile, () => write(() => {
+      fs.mkdirSync(path.dirname(hubFile), { recursive: true });
+      let hub = null;
+      try { hub = readTeamFile(hubFile); }
+      catch (error) { if (!(error instanceof SyntaxError)) throw error; quarantineTeamSync(hubFile); hub = null; }
+      const local = readLocalTeamForWrite();
+      // Hub belgesi ilk kez oluşurken (ya da karantinadan sonra) yerel ekipten tohumlanır.
+      return hub && hub._revision >= local._revision ? hub : local;
+    }, value => writeHubJsonSync(hubFile, value)));
+  } catch (error) {
+    if (error && error.code === 'QUOTATION_TEAM_CONFLICT') throw error;
+    throw teamHubError(`Fiyat Masası ekibi ortak klasöre yazılamadı. / The Pricing Desk team could not be written to the shared folder. (${error && (error.code || error.message)})`, 'QUOTATION_TEAM_HUB_UNAVAILABLE');
+  }
+  lastTeamStamp = null;
+  return writeLocalTeam({ ...saved, hubBound: true });
+}
+/* Yoklamada (≈5 sn) çağrılır: ortak klasör asenkron okunur, dosya damgası (mtime:boyut) ve yerel
+   revizyon değişmediyse hiç okunmaz (yavaş SMB'de olay döngüsü bloklanmaz).
+   · Hub ile bağlı yerel ekip: hub yetkilidir (büyük ya da eşit revizyon kazanır).
+   · Hub ile hiç eşitlenmemiş yerel ekip (bağımsız kurulumun sayacı) ilk karşılaşmada hub ekibiyle
+     BİRLEŞİR (üye birleşimi; aynı üyede edit > view): bağımsız revizyonlar karşılaştırılamaz, büyük
+     revizyonlu ekip diğerini iz bırakmadan ezmez.
+   · Bozuk hub dosyası karantinaya alınır ve yerel ekipten yeniden tohumlanır. */
+let lastTeamStamp = null;
+async function writeHubJson(file, value) {
+  await fsp.mkdir(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${require('crypto').randomUUID()}.tmp`;
+  try { await fsp.writeFile(temporary, JSON.stringify(value, null, 2), { encoding: 'utf8', flag: 'wx', mode: 0o600 }); await replaceFileWithRetry(temporary, file, { attempts: 8, baseDelayMs: 20 }); }
+  finally { try { await fsp.unlink(temporary); } catch (_) {} }
+}
+async function readHubTeam(file) {
+  try { return { team: normalizeTeam(JSON.parse(await fsp.readFile(file, 'utf8'))) }; }
+  catch (error) { if (error && error.code === 'ENOENT') return { team: null }; if (error instanceof SyntaxError) return { corrupt: true }; throw error; }
+}
+async function hubTeamStamp(file) { try { const stat = await fsp.stat(file); return `${stat.mtimeMs}:${stat.size}`; } catch (error) { if (error && error.code === 'ENOENT') return 'missing'; throw error; } }
+const LEVEL_RANK = { view: 1, edit: 2 };
+function unionMembers(a, b) {
+  const out = { ...a };
+  for (const [id, level] of Object.entries(b)) if (!out[id] || LEVEL_RANK[level] > LEVEL_RANK[out[id]]) out[id] = level;
+  return Object.fromEntries(Object.entries(out).sort(([x], [y]) => x.localeCompare(y)));
+}
+async function syncTeamFromHub(sharedRoot) {
+  if (!clean(sharedRoot, 4000)) return { changed: false, reason: 'not-configured' };
+  const hubFile = teamHubFile(sharedRoot);
+  let local;
+  try { local = readTeamPrimary(); } catch (_) { return { changed: false, reason: 'local-transient' }; }
+  let stamp;
+  try { stamp = await hubTeamStamp(hubFile); } catch (error) { return { changed: false, reason: 'unreachable', error: error && error.code }; }
+  const key = `${stamp}\u0000${local._revision}\u0000${local.hubBound ? 1 : 0}`;
+  if (lastTeamStamp === key) return { changed: false, skipped: true };
+  const result = await withFileLeaseAsync(hubFile, async () => {
+    let read = await readHubTeam(hubFile), quarantined = null;
+    if (read.corrupt) { quarantined = path.basename(await quarantineTeam(hubFile)); read = { team: null }; }
+    const hub = read.team;
+    const same = (a, b) => a._revision === b._revision && JSON.stringify(a.members) === JSON.stringify(b.members);
+    if (!hub) {
+      if (local._revision > 0 || Object.keys(local.members).length) { await writeHubJson(hubFile, hubTeamContent(local)); return { adopt: { ...local, hubBound: true }, published: true, quarantined }; }
+      return { quarantined };
+    }
+    if (!local.hubBound && (local._revision > 0 || Object.keys(local.members).length)) {
+      const members = unionMembers(hub.members, local.members);
+      if (JSON.stringify(members) === JSON.stringify(hub.members)) return { adopt: { ...hub, hubBound: true }, quarantined };
+      const merged = { schemaVersion: 1, members, _revision: Math.max(hub._revision, local._revision) + 1, updatedAt: now(), updatedBy: 'team-merge' };
+      await writeHubJson(hubFile, merged);
+      return { adopt: { ...merged, hubBound: true }, published: true, merged: true, quarantined };
+    }
+    if (hub._revision >= local._revision) return same(hub, local) && local.hubBound ? { quarantined } : { adopt: { ...hub, hubBound: true }, quarantined };
+    // Bağlı yerel ekip hub'dan yeni: hub eski bir yedekten dönmüş; yerel yayımlanır.
+    await writeHubJson(hubFile, hubTeamContent(local));
+    return { published: true, quarantined };
   });
+  if (result.adopt) writeLocalTeam(result.adopt);
+  try { lastTeamStamp = `${await hubTeamStamp(hubFile)}\u0000${loadTeam()._revision}\u0000${loadTeam().hubBound ? 1 : 0}`; } catch (_) { lastTeamStamp = null; }
+  return { changed: Boolean(result.adopt && (!local.hubBound || result.adopt._revision !== local._revision || JSON.stringify(result.adopt.members) !== JSON.stringify(local.members))), ...(result.published ? { published: true } : {}), ...(result.merged ? { merged: true } : {}), ...(result.quarantined ? { quarantined: result.quarantined } : {}) };
 }
 const RETENTION_YEARS = 2;
 const MAX_IMPORT_REQUESTS = 10000;
@@ -224,7 +352,19 @@ function loadStore() {
   // Delta yetkiliyse kayıt oradan, değilse eski dosyadan; ikisi de aynı
   // normalizasyondan geçer, yani biçim özdeştir.
   const fromDelta = documents.read(DOCUMENT_ID);
-  if (fromDelta) return normalizeStore(fromDelta);
+  if (fromDelta) {
+    const delta = normalizeStore(fromDelta);
+    if (!legacyReconciled) {
+      legacyReconciled = true;
+      const legacy = documents.writesLegacy ? readLegacyForReconcile() : null;
+      if (legacy && legacy._revision > delta._revision) {
+        console.warn(`[QUOTATIONS] Delta kaydı legacy dosyadan eski (delta ${delta._revision} < legacy ${legacy._revision}); çökmede kaybolan journal legacy dosyadan onarıldı.`); // i18n-ignore
+        void documents.mirror(DOCUMENT_ID, legacy);
+        return legacy;
+      }
+    }
+    return delta;
+  }
   return readJsonWithValidatedBackup(FILE, {
     fallback: () => defaultStore(),
     normalize: normalizeStore,
@@ -281,7 +421,8 @@ function mergeReplicaCopies(ownerId, remote = {}, local = {}) {
     if (!byId.has(id) && !remoteDeleted[id]) continue;
     if (!deletedRequests[id] || String(deletedRequests[id]) < String(stamp)) deletedRequests[id] = stamp;
   }
-  const requests = withoutDeletedRequests([...byId.values()], deletedRequests).sort((a, b) => a.id.localeCompare(b.id));
+  const forwarded = ledger.forwardArchivedLines([...byId.values()]).map(request => normalizeRequest(request));
+  const requests = withoutDeletedRequests(forwarded, deletedRequests).sort((a, b) => a.id.localeCompare(b.id));
   return { requests, deletedRequests: Object.fromEntries(Object.entries(deletedRequests).sort(([a], [b]) => a.localeCompare(b))) };
 }
 /* Uzak sahip kopyalarını yerel depoya TEK okuma/yazımla katar (yoklama birçok
@@ -319,6 +460,17 @@ function mergeReplicas(list = [], { accept = () => true } = {}) {
       const next = normalizeRequest(ledger.mergeRequestCopies(local, incoming));
       if (JSON.stringify(next) !== JSON.stringify(local)) { store.requests[at] = next; changed = result.changed = true; result.merged++; }
     }
+  }
+  // Birleştirilmiş (arşiv) kaynağa gelen satır olayları hedefe iletilir (ledger.forwardArchivedLines).
+  const forwarded = ledger.forwardArchivedLines(store.requests);
+  if (forwarded !== store.requests) {
+    forwarded.forEach((request, at) => {
+      if (request === store.requests[at]) return;
+      const next = normalizeRequest(request);
+      if (JSON.stringify(next) === JSON.stringify(store.requests[at])) return;
+      store.requests[at] = next; changed = true;
+      const result = results.get(next.ownerId); if (result) { result.changed = true; result.merged++; }
+    });
   }
   if (!changed) return { changed: false, results: [...results.values()], store };
   store.deletedRequests = deleted;
@@ -813,7 +965,7 @@ function mergeRequests(profile, sourceId, targetId) {
     const current = manufacturers.get(key);
     manufacturers.set(key, current ? { ...current, email: current.email || normalized.email } : normalized);
   });
-  const items = new Map();
+  const items = new Map(), mergeAt = now();
   const itemKey = item => `${clean(item.modelKey, 300).toLocaleUpperCase('tr-TR')}\u0000${clean(item.manufacturer, 240).toLocaleUpperCase('tr-TR')}`;
   [...target.items, ...source.items].forEach(raw => {
     const item = normalizeItem(raw), key = itemKey(item), current = items.get(key);
@@ -834,7 +986,12 @@ function mergeRequests(profile, sourceId, targetId) {
     merged.dropped = Boolean(merged.dropped && item.dropped);
     merged.history = ledger.unionHistory(current.history, item.history);
     merged.rev = Math.max(current.rev || 0, item.rev || 0);
-    items.set(key, merged);
+    // Birleştirmenin seçimi (hedefteki dolu değer, onaylardan biri) defterde bir 'merge' olayıyla durur:
+    // satır durumu cihazlar arasında defterden türetildiği için (quotation-ledger mergeLinePair) olaysız
+    // seçim, başka cihazdaki kopyayla birleşince kaynağın daha geç teklifine dönebilirdi.
+    const derived = ledger.applyEventState({ ...merged }, ledger.realHistory(merged.history));
+    const choice = ledger.applyLineChange({ ...merged, price: derived.price, approved: derived.approved, dropped: derived.dropped }, { price: merged.price, approved: merged.approved, dropped: merged.dropped }, profile, { round: Math.max(target.round || 1, source.round || 1), source: 'merge', at: mergeAt });
+    items.set(key, choice.changed ? { ...merged, ...choice.line } : merged);
   });
   const notes = [clean(target.note, 10000), clean(source.note, 10000)].filter(Boolean);
   target.note = [...new Set(notes)].join('\n\n').slice(0, 10000);
@@ -894,6 +1051,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

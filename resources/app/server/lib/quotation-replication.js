@@ -55,19 +55,43 @@ function envelopeChecksum(envelope) { return sha(contentOf(envelope.ownerId, env
 function digest(copy) { return sha(copy.requests || []); }
 function replicaError(code, message) { return Object.assign(new Error(message), { code }); }
 
+/* Bozuk (yarım yazılmış, ayrıştırılamayan, sağlama toplamı tutmayan) dosya `corrupt` işaretlidir ve
+   yayım kirası altında karantinaya alınabilir. Daha yeni bir sürümün yazdığı dosya (bilinmeyen
+   version) bozuk sayılmaz: üzerine yazılmaz, karantinaya alınmaz (ileri uyumluluk). */
 async function readEnvelope(file, ownerId) {
   let raw;
   try { raw = JSON.parse(await fsp.readFile(file, 'utf8')); }
   catch (error) {
     if (error && error.code === 'ENOENT') return null;
-    if (error instanceof SyntaxError) throw replicaError('QUOTATION_REPLICA_INVALID', 'Fiyat talebi paylaşım dosyası okunamadı. / The quotation share file could not be read.');
+    if (error instanceof SyntaxError) throw Object.assign(replicaError('QUOTATION_REPLICA_INVALID', 'Fiyat talebi paylaşım dosyası okunamadı. / The quotation share file could not be read.'), { corrupt: true });
     throw error;
   }
-  if (!raw || raw.version !== REPLICATION_VERSION || clean(raw.ownerId) !== clean(ownerId) || !Array.isArray(raw.requests) || !raw.deletedRequests || typeof raw.deletedRequests !== 'object') {
-    throw replicaError('QUOTATION_REPLICA_INVALID', 'Fiyat talebi paylaşım dosyası geçersiz. / The quotation share file is invalid.');
+  if (raw && Number.isFinite(Number(raw.version)) && Number(raw.version) > REPLICATION_VERSION) {
+    throw replicaError('QUOTATION_REPLICA_UNSUPPORTED', 'Fiyat talebi paylaşım dosyası daha yeni bir sürümle yazılmış. / The quotation share file was written by a newer version.');
   }
-  if (raw.sha256 !== envelopeChecksum(raw)) throw replicaError('QUOTATION_REPLICA_CHECKSUM', 'Fiyat talebi paylaşım dosyası doğrulanamadı. / The quotation share file failed verification.');
+  if (!raw || raw.version !== REPLICATION_VERSION || clean(raw.ownerId) !== clean(ownerId) || !Array.isArray(raw.requests) || !raw.deletedRequests || typeof raw.deletedRequests !== 'object') {
+    throw Object.assign(replicaError('QUOTATION_REPLICA_INVALID', 'Fiyat talebi paylaşım dosyası geçersiz. / The quotation share file is invalid.'), { corrupt: true });
+  }
+  if (raw.sha256 !== envelopeChecksum(raw)) throw Object.assign(replicaError('QUOTATION_REPLICA_CHECKSUM', 'Fiyat talebi paylaşım dosyası doğrulanamadı. / The quotation share file failed verification.'), { corrupt: true });
   return raw;
+}
+/* Dosya damgası = mtime:boyut:zarf sağlaması (dosya sonundaki sha256). Ağ paylaşımlarında kaba mtime
+   çözünürlüğünde aynı boyutlu iki farklı yayım da ayrılır. Baş (sahip kimliği) ve son (sağlama) tek
+   açılışta okunur; tam ayrıştırma yalnız damga değiştiyse yapılır. */
+const HEAD_BYTES = 512, TAIL_BYTES = 200;
+async function fileStamp(file) {
+  const handle = await fsp.open(file, 'r');
+  try {
+    const stat = await handle.stat();
+    const head = await handle.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
+    const tailStart = Math.max(0, stat.size - TAIL_BYTES);
+    const tail = await handle.read(Buffer.alloc(TAIL_BYTES), 0, TAIL_BYTES, tailStart);
+    const headText = head.buffer.slice(0, head.bytesRead).toString('utf8'), tailText = tail.buffer.slice(0, tail.bytesRead).toString('utf8');
+    const owner = /"ownerId"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(headText), sha = /"sha256"\s*:\s*"([0-9a-f]{64})"/.exec(tailText);
+    let ownerId = '';
+    try { ownerId = owner ? clean(JSON.parse(owner[1])) : ''; } catch (_) { ownerId = ''; }
+    return { stamp: `${stat.mtimeMs}:${stat.size}:${sha ? sha[1] : ''}`, ownerId };
+  } finally { await handle.close(); }
 }
 async function writeEnvelope(file, envelope) {
   await fsp.mkdir(path.dirname(file), { recursive: true });
@@ -148,11 +172,34 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
   }
 
   /* Kira altında: uzak kopyayı oku → yerel sahip kopyasıyla birleştir → değiştiyse
-     yaz → birleşik sonucu yerele kat. Bozuk uzak dosyanın üzerine yazılmaz. */
+     yaz → birleşik sonucu yerele kat.
+     · Damga kira İÇİNDE alınır (v2026-12-06, B3): kira bırakıldıktan sonra alınan damga, arada
+       başka cihazın yaptığı yayımı okunmadan "görüldü" işaretliyor; o yayım dosya yeniden
+       değişene (ya da 30 dk'lık tam yenilemeye) kadar hiç içe alınmıyordu.
+     · Bozuk dosya (B4) kısa bir yeniden okumadan sonra `<ad>.corrupt-<zaman>-<pid>` adıyla
+       karantinaya alınır (içerik korunur) ve yerel birleşik kopya yazılır; diğer cihazlar kendi
+       yerel üst kümelerini birleştirerek tamamlar. Eskiden sahip dosyası süresiz bozuk kalıyor,
+       o sahibin hiçbir değişikliği hiçbir cihaza ulaşmıyordu.
+     · Yetkisi sonradan kaldırılan kullanıcının çevrimdışı yazımı (10 cihaz E2E B7) bilinçli olarak
+       reddedilmez: talep düzeyinde red, karantina onarımıyla birlikte meşru dönemde yayımlanmış
+       fiyatları da boşaltıyordu (ikinci model incelemesi). Ürün kararı açık; birleşim olay kaybetmez. */
+  async function quarantine(file, ownerId) {
+    const target = `${file}.corrupt-${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
+    await fsp.rename(file, target);
+    trace('QUOTATION_REPLICA_QUARANTINED', { ownerId, file: path.basename(target) });
+    return target;
+  }
   async function publishOwnerInternal(sharedRoot, owner) {
     const file = replicaFile(sharedRoot, owner);
     const outcome = await withFileLeaseAsync(file, async () => {
-      const remote = await readEnvelope(file, owner);
+      let remote, quarantined = null;
+      try { remote = await readEnvelope(file, owner); }
+      catch (error) {
+        if (!error || !error.corrupt) throw error;
+        await new Promise(resolve => setTimeout(resolve, 150));
+        try { remote = await readEnvelope(file, owner); }
+        catch (again) { if (!again || !again.corrupt) throw again; quarantined = await quarantine(file, owner); remote = null; }
+      }
       const combined = store.mergeReplicaCopies(owner, remote || { requests: [], deletedRequests: {} }, store.ownerReplica(owner));
       let written = false;
       if (!remote || digest(combined) !== digest(remote)) {
@@ -161,15 +208,17 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
         await writeEnvelope(file, envelope);
         written = true;
       }
-      return { combined, written };
+      let stamp = null;
+      try { stamp = (await fileStamp(file)).stamp; } catch (_) { stamp = null; }
+      return { combined, written, stamp, quarantined };
     });
     // Başka cihazların bu arada yazdığı birleşik sonuç yerele katılır. Yayım sürerken
     // kaydedilen yerel düzenleme hub'da yoksa sahip bekleyen kalır (eşitlendi sayılmaz).
     const applied = store.mergeReplica(owner, outcome.combined, { accept });
     reconcileSynced(owner, outcome.combined, applied.store);
-    try { const stat = await fsp.stat(file); remoteStamps.set(owner, `${stat.mtimeMs}:${stat.size}`); } catch (_) {}
+    if (outcome.stamp) remoteStamps.set(owner, outcome.stamp); else remoteStamps.delete(owner);
     if (outcome.written) trace('QUOTATION_REPLICA_PUBLISHED', { ownerId: owner, requests: outcome.combined.requests.length });
-    return { ownerId: owner, published: outcome.written, merged: applied.changed, revision: applied.revision };
+    return { ownerId: owner, published: outcome.written, merged: applied.changed, revision: applied.revision, ...(outcome.quarantined ? { quarantined: path.basename(outcome.quarantined) } : {}) };
   }
   function publishPending() {
     return serialize(async () => {
@@ -222,20 +271,25 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
         if (cleared) await saveState();
       }
       const batch = [];
-      let failed = false;
+      let failed = false, repair = false;
+      const localOwners = new Map([...ownersOf(store.loadStore())].map(ownerId => [fileName(ownerId), ownerId]));
       for (const name of names) {
         const file = path.join(dir, name);
-        let stat;
-        try { stat = await fsp.stat(file); } catch (_) { continue; }
-        const stamp = `${stat.mtimeMs}:${stat.size}`;
-        let ownerId;
-        try { ownerId = await readOwner(file); } catch (_) { ownerId = ''; }
+        let stamp, ownerId;
+        try { ({ stamp, ownerId } = await fileStamp(file)); } catch (_) { continue; }
+        // Başı okunamayan (yarım) dosya da yerelde sahibi bilinen adla eşleşir; onarım için.
+        if (!ownerId || fileName(ownerId) !== name) ownerId = localOwners.get(name) || '';
         if (!ownerId || fileName(ownerId) !== name || remoteStamps.get(ownerId) === stamp) continue;
         try {
           const remote = await readEnvelope(file, ownerId);
           if (remote) batch.push({ ownerId, remote, stamp });
-        } catch (error) { failed = true; trace('QUOTATION_REPLICA_PULL_FAILED', { ownerId, error: error && (error.code || error.message) }); }
+        } catch (error) {
+          failed = true; trace('QUOTATION_REPLICA_PULL_FAILED', { ownerId, error: error && (error.code || error.message) });
+          // Bozuk sahip dosyası: yerel kopyası olan cihaz yeniden yayımlayıp onarır (yayım kirası altında karantina).
+          if (error && error.corrupt && localOwners.has(name)) { clearSynced(ownerId); repair = true; }
+        }
       }
+      if (repair) await saveState();
       const changed = [];
       if (batch.length) {
         const outcome = store.mergeReplicas(batch.map(({ ownerId, remote }) => ({ ownerId, remote })), { accept });
@@ -251,21 +305,10 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
       }
       if (!failed) lastDirStamp = dirStamp;
       if (force) lastFullScanAt = at;
-      return { configured: true, changed };
+      return { configured: true, changed, repair };
     });
-  }
-  /* Sahip kimliği dosya başındaki alandan okunur; tam ayrıştırma readEnvelope'ta. */
-  async function readOwner(file) {
-    const handle = await fsp.open(file, 'r');
-    try {
-      const { buffer, bytesRead } = await handle.read(Buffer.alloc(512), 0, 512, 0);
-      const text = buffer.slice(0, bytesRead).toString('utf8');
-      const match = /"ownerId"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text);
-      if (!match) throw new Error('owner');
-      return clean(JSON.parse(match[1]));
-    } finally { await handle.close(); }
   }
   return { publishPending, pendingOwners: () => pendingOwners(), poll, replicaFile, replicaDir };
 }
 
-module.exports = { REPLICATION_VERSION, createQuotationReplication, replicaFile, replicaDir, fileName, envelopeChecksum, readEnvelope };
+module.exports = { REPLICATION_VERSION, createQuotationReplication, replicaFile, replicaDir, fileName, envelopeChecksum, readEnvelope, fileStamp };

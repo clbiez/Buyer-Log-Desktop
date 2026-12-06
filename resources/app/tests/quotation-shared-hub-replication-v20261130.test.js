@@ -163,20 +163,36 @@ test('yeni izin verilince dosya değişmese de kayıtlar gelir; birleştirilen (
   assert.deepEqual(ids(await ownerPc.visible({ user: 'owner' })), [b.id], 'eski kopya arşivi geri almaz');
 });
 
-test('bozuk ortak dosyanın üzerine yazılmaz; yerel kayıt korunur ve yayım beklemede kalır', async t => {
-  const { hub, ownerPc } = await devices(t, { ownerPc: ['owner'] });
+test('bozuk ortak dosya karantinaya alınır (içerik korunur) ve yerel kopyadan onarılır; yeni sürümün dosyasına dokunulmaz', async t => {
+  /* v2026-12-06 (10 cihaz E2E B4): eskiden bozuk dosyanın üzerine hiç yazılmıyordu; o sahibin
+     hiçbir değişikliği süresiz hiçbir cihaza ulaşmıyordu. Bozuk dosya artık `.corrupt-<zaman>`
+     adıyla korunur, yerine yerel birleşik kopya yazılır. Daha yeni sürümün (bilinmeyen version)
+     dosyası bozuk sayılmaz: üzerine yazılmaz, yayım beklemede kalır. */
+  const { hub, ownerPc, friendPc } = await devices(t, { ownerPc: ['owner'], friendPc: ['friend'] });
   const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:1')] } });
   const file = replicaFile(hub, 'owner');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '{"version":1,"ownerId":"owner","requests":[],"deletedRequests":{},"sha256":"bozuk"}'); // i18n-ignore
   const results = await ownerPc.publish();
-  assert.equal(results[0].error, 'QUOTATION_REPLICA_CHECKSUM');
-  assert.match(fs.readFileSync(file, 'utf8'), /"sha256":"bozuk"/, 'dosya değiştirilmedi'); // i18n-ignore
+  assert.ok(results[0].quarantined, 'bozuk dosya karantinaya alınır');
+  assert.match(fs.readFileSync(path.join(path.dirname(file), results[0].quarantined), 'utf8'), /"sha256":"bozuk"/, 'bozuk içerik silinmez'); // i18n-ignore
+  assert.deepEqual(ids((await readEnvelope(file, 'owner')).requests), [request.id], 'yerine geçerli yerel kopya yazılır');
+  assert.deepEqual(await ownerPc.pending(), []);
+  // Yarım yazılmış dosya: sahibin kopyası olan başka cihaz yoklamada görür ve onarır.
+  await friendPc.poll({ force: true });
+  const full = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, full.slice(0, Math.floor(full.length / 2)));
+  const polled = await friendPc.poll({ force: true });
+  assert.equal(polled.repair, true, 'yoklama bozuk dosyayı onarım için işaretler');
+  await friendPc.publish();
+  assert.deepEqual(ids((await readEnvelope(file, 'owner')).requests), [request.id], 'yarım dosya onarıldı');
+  // Daha yeni sürümün dosyası: bozuk değildir, üzerine yazılmaz.
+  fs.writeFileSync(file, '{"version":2,"ownerId":"owner","requests":[],"deletedRequests":{},"future":true}');
+  await ownerPc.update({ user: 'owner', id: request.id, patch: { note: 'yeni not' } }); // i18n-ignore
+  const blocked = await ownerPc.publish();
+  assert.equal(blocked[0].error, 'QUOTATION_REPLICA_UNSUPPORTED');
+  assert.match(fs.readFileSync(file, 'utf8'), /"future":true/, 'yeni sürüm dosyası değiştirilmedi');
   assert.deepEqual(await ownerPc.pending(), ['owner'], 'yayım beklemede kalır');
-  assert.deepEqual(ids((await ownerPc.all()).requests), [request.id]);
-  fs.unlinkSync(file);
-  await ownerPc.publish();
-  assert.deepEqual(await ownerPc.pending(), [], 'dosya düzelince yayımlanır');
 });
 
 test('yayım sürerken kaydedilen düzenleme eşitlendi sayılmaz, sonraki yayımla hub’a gider', async t => {

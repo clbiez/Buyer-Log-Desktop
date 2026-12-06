@@ -21,7 +21,7 @@ const replication = createQuotationReplication({
   store, getSharedSyncRoot: async () => hub,
   stateFile: path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'replication-state.json'),
   accept: request => liveUsers.some(id => visibleTo(users[id], request)),
-  accessSignature: () => JSON.stringify([liveUsers, grants]),
+  accessSignature: () => JSON.stringify([liveUsers, grants, store.loadTeam()._revision]),
   onApplied: () => { applied++; },
 });
 store.onSaved(() => {});
@@ -41,6 +41,10 @@ const handlers = {
   setGrant: ({ grantee, owner, value }) => { grants[grantee] = { ...(grants[grantee] || {}), [owner]: value }; if (!value) delete grants[grantee][owner]; return grants; },
   setLive: ({ ids }) => { liveUsers = ids; return liveUsers; },
   applied: () => applied,
+  setTeam: ({ user, members, revision, hub: useHub = true }) => store.setTeam(users[user], members, Object.keys(users), revision, { sharedRoot: useHub ? hub : '' }),
+  syncTeam: () => store.syncTeamFromHub(hub),
+  team: () => store.loadTeam(),
+  canEdit: ({ user, id }) => store.canEdit(users[user], store.loadStore().requests.find(r => r.id === id)),
   // Eski sürümün yazdığı kaydı taklit etmek için ham alan yazımı (ör. damgasız kapanış).
   patchRaw: ({ id, fields }) => { const s = store.loadStore(); const r = s.requests.find(x => x.id === id); Object.assign(r, fields); require('node:fs').writeFileSync(store.FILE, JSON.stringify({ ...s, _revision: s._revision + 1 })); return store.loadStore().requests.find(x => x.id === id); },
   // Yarış senaryosu: yayım hub'a yazdıktan sonra, sonucu yerele katmadan hemen önce yerel düzenleme.

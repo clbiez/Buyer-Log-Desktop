@@ -143,7 +143,11 @@ test('talep birleştirme iki defteri ve turları korur', () => {
   store.startRound(owner, source.id, '');
   const merged = store.mergeRequests(owner, source.id, target.id).request;
   const item = merged.items.find(entry => entry.modelKey === 'M8');
-  assert.equal(item.history.length, 2, 'iki kopyanın teklif olayı birleşir');
+  assert.deepEqual(item.history.filter(event => event.source !== 'merge').map(event => event.price).sort(), ['6,80', '7,00'], 'iki kopyanın teklif olayı birleşir');
+  // v2026-12-06: hedefin korunan dolu fiyatı (kaynağınki daha sonra girilmiş olsa da) 'merge' olayıyla
+  // defterde durur; cihazlar arası birleşim satır durumunu defterden türettiği için seçim geri dönmez.
+  assert.equal(item.price, '7,00');
+  assert.deepEqual(item.history.filter(event => event.type === 'offer').pop(), { ...item.history.filter(event => event.type === 'offer').pop(), source: 'merge', price: '7,00' });
   assert.equal(merged.round, 2);
 });
 
