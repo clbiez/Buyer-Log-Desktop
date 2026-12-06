@@ -1,5 +1,5 @@
 /* Buyer Log — License cards (list view).
-   One row per card (license × licensor; several licensors never merge). Royalty,
+   One row per license and licensor group. Royalty,
    commissions and hologram of the row's contract are edited in place; a compact
    dialog holds the selected contract, optional history, contact details and image. Rows are selected
    for the supplier atlas; the approval map opens in BLLicenseMapEditor.
@@ -20,7 +20,8 @@
   // and synchronizes it through /api/user-preferences, never the shared card store.
   const FAVORITES_KEY='buyerlog.favorites.licenseCards.v1';
   const S={host:null,data:null,pending:null,loading:false,stale:false,error:'',loadError:null,query:'',licensor:null,status:'all',sort:{key:'license',dir:'asc'},
-    selected:new Set(),favorites:new Set(),favoritesOnly:false,expanded:'',historyOpen:false,addLicensorOpen:false,drafts:new Map(),renderQueued:false,animate:true,flash:new Set(),exporting:false,stats:new Map(),writes:0,mapBase:null};
+    selected:new Set(),favorites:new Set(),favoritesOnly:false,expanded:'',historyOpen:false,addLicensorOpen:false,drafts:new Map(),renderQueued:false,animate:true,flash:new Set(),exporting:false,stats:new Map(),writes:0,mapBase:null,
+    manualSources:new Set(),manualTarget:''};
   const visible=()=>S.host&&S.host.getClientRects().length>0;
   const cardOf=id=>S.data?.cards?.find(c=>c.id===id)||null;
   const canEdit=()=>Boolean(S.data?.canEdit);
@@ -65,6 +66,8 @@
     if(error?.code==='LICENSE_LICENSOR_EXISTS')return T('Bu lisans için bu lisansörün satırı zaten var.','This license already has a row for this licensor.');
     if(error?.code==='LICENSE_LICENSOR_LOCKED')return T('Lisansörü olan satır değiştirilemez; diğer lisansör için yeni satır ekleyin.','A row that has a licensor cannot be renamed; add a row for the other licensor.');
     if(error?.code==='LICENSE_LICENSOR_INVALID')return T('Geçerli bir lisansör adı girin (en fazla 200 karakter).','Enter a valid licensor name (max 200 characters).');
+    if(error?.code==='LICENSE_MERGE_INVALID')return T('Farklı lisansör adları ve bir hedef seçip tekrar deneyin.','Select distinct licensor names and a target, then retry.');
+    if(error?.code==='LICENSE_MERGE_LIMIT')return T('Lisansör birleştirme sınırına ulaşıldı.','The licensor merge limit has been reached.');
     if(error?.code==='LICENSE_TEMPLATE_NAME')return T('Bu adla bir aşama taslağı zaten var.','A stage template with this name already exists.');
     if(error?.code==='LICENSE_TEMPLATE_LIMIT')return T('En fazla 60 aşama taslağı tutulabilir.','Up to 60 stage templates are kept.');
     if(error?.code==='LICENSE_TEMPLATE_INVALID')return T('Taslak geçersiz veya 2 MB sınırını aşıyor.','The template is invalid or exceeds 2 MB.');
@@ -262,7 +265,7 @@
         ${S.historyOpen?`<div id="lcContractHistory" class="lcHistory blMotionEnter">${others.map(r=>editorContract(card,d,r)).join('')}${(row.merged||[]).map(m=>(m.rules||[]).length?`<p class="lcMergedHead">${esc(T(`Birleşik ad “${m.licensor}” sözleşmeleri (yalnız görüntüleme; bu adla gelen siparişlerde önce bunlar uygulanır)`,`Contracts of merged name “${m.licensor}” (view only; orders with this name use these first)`))}</p><button type="button" class="lcBtn sm" data-lc-act="openContract" data-rule-id="${esc(m.rules[0].id)}">${esc(T('Bu kartı düzenle','Edit this card'))}</button>${[...m.rules].sort((a,b)=>String(b.opdStart||'').localeCompare(String(a.opdStart||''))).map(r=>editorContract(m,{conflict:true},r)).join('')}`:'').join('')}</div>`:''}${sorted.length?'':`<p class="lcMuted">${esc(card.licensor?T('Henüz sözleşme yok.','No contracts yet.'):T('Sözleşme eklemek için lisansör gerekli (CP’de seçin veya ASAS’tan yenileyin).','A licensor is required to add a contract (pick it in CP or refresh from ASAS).'))}</p>`}
       </section>
       <section class="lcPane"><header><b>${esc(T('Lisansör ve portal','Licensor and portal'))}</b>${canEdit()&&card.licensor?`<button type="button" class="lcBtn sm" data-lc-act="toggleLicensor" aria-expanded="${S.addLicensorOpen}" aria-controls="lcAddLicensor">${esc(T('Lisansör ekle','Add licensor'))}</button>`:''}</header>
-        ${(row.merged||[]).length?`<div class="lcMergedInfo"><span class="lcFieldLabel">${esc(T('Bu satırda birleşen lisansör adları','Licensor names merged in this row'))}</span><span class="lcMergeNames"><span class="lcMergeName">${esc(card.licensor)}</span>${row.merged.map(m=>`<i>≡</i><span class="lcMergeName">${esc(m.licensor)}</span>`).join('')}</span>${canEdit()?`<button type="button" class="lcBtn sm" data-lc-act="mergeSplit" data-key="${esc(row.mergeKey)}" ${S.merging?'disabled':''}>${esc(T('Ayır','Split'))}</button>`:''}</div>`:''}
+        ${(row.merged||[]).length?`<div class="lcMergedInfo"><span class="lcFieldLabel">${esc(T('Bu satırda birleşen lisansör adları','Licensor names merged in this row'))}</span><span class="lcMergeNames"><span class="lcMergeName">${esc(card.licensor)}</span>${row.merged.map(m=>`<i>≡</i><span class="lcMergeName">${esc(m.licensor)}</span>`).join('')}</span><button type="button" class="lcBtn sm" data-lc-act="reviewMerge" data-key="${esc(row.mergeKey)}">${esc(T('Birleştirmeleri göster','Show merges'))}</button></div>`:''}
         ${canEdit()&&card.licensor&&S.addLicensorOpen?`<div id="lcAddLicensor" class="lcAddLicensor blMotionEnter"><span class="lcFieldLabel">${esc(T('Başka lisansör için satır ekle','Add a row for another licensor'))}</span><div class="lcInline"><input data-lc-new-licensor="${esc(card.id)}" list="lcLicensorList" maxlength="200" placeholder="${esc(T('Lisansör adı','Licensor name'))}" aria-label="${esc(T('Yeni lisansör','New licensor'))}" ${S.assigning?'disabled':''}><button type="button" class="lcBtn sm" data-lc-act="addLicensor" data-id="${esc(card.id)}" ${S.assigning?'disabled':''}><svg class="ic"><use href="#i-plus"/></svg>${esc(T('Satır ekle','Add row'))}</button></div><label class="lcCopy"><input type="checkbox" data-lc-copy="${esc(card.id)}" checked>${esc(T('İletişim, görsel ve onay haritasını kopyala','Copy contact, image and approval map'))}</label></div>`:''}
         <div class="lcFields">
         ${input('contactName',T('İlgili kişi','Contact person'))}${input('contactEmail',T('E-posta','Email'),'email',320)}${input('portalUrl',T('Portal','Portal'),'url',2048)}${input('portalUsername',T('Portal kullanıcı adı','Portal username'))}${input('accessReference',T('Şifre yöneticisi kaydı','Password manager record'),'text',1000)}
@@ -570,6 +573,10 @@
       return;
     }
     const rows=currentRows(),editorRow=rows.find(r=>r.id===S.expanded),n=counts(),opts=E.licensorOptions(S.data.cards),selectedVisible=rows.filter(r=>S.selected.has(r.id)).length,favoriteCount=allRows().filter(isFavorite).length;
+    const merges=E.mergeSummary(S.data.cards,mergeOpts());
+    const previousMergePanel=S.host.querySelector('.lcMergePanel');
+    const openMergeLinks=new Set(Array.from(previousMergePanel?.querySelectorAll('details[open]')||[],el=>el.dataset.mergeGroup));
+    const mergeScroll=previousMergePanel?.querySelector('.lcMergeSources')?.scrollTop||0;
     const chip=(key,tr,en,count)=>`<button type="button" class="lcChip" data-lc-status="${key}" aria-pressed="${S.status===key}">${esc(T(tr,en))}<small>${count}</small></button>`;
     const head=(key,tr,en,cls='')=>`<button type="button" class="lcSort ${cls}" data-lc-sort="${key}" aria-sort="${S.sort.key===key?(S.sort.dir==='asc'?'ascending':'descending'):'none'}">${esc(T(tr,en))}${S.sort.key===key?`<svg class="ic"><use href="#i-chevron-${S.sort.dir==='asc'?'up':'down'}"/></svg>`:''}</button>`;
     S.host.innerHTML=`<div class="lcPage">
@@ -582,10 +589,10 @@
         <span class="lcSpacer"></span>
         ${canEdit()?`<button type="button" class="lcBtn primary" data-lc-act="newCard"><svg class="ic"><use href="#i-plus"/></svg>${esc(T('Yeni lisans kartı','New license card'))}</button><button type="button" class="lcBtn" data-lc-act="applyAll" ${S.applying?'disabled':''}>${esc(T('Tümüne uygula','Apply to all'))}</button>`:''}
         ${S.data.lastImportedAt?`<small class="lcMuted">${esc(T('ASAS:','ASAS:'))} ${esc(new Date(S.data.lastImportedAt).toLocaleDateString(locale()))}</small>`:''}
-        ${(()=>{const n=E.mergeSummary(S.data.cards,mergeOpts()).filter(m=>!m.split).length;return `<button type="button" class="lcBtn${S.mergesOpen?' isOn':''}" data-lc-act="merges" aria-expanded="${Boolean(S.mergesOpen)}"><svg class="ic"><use href="#i-hierarchy"/></svg>${esc(T('Lisansör birleştirmeleri','Licensor merges'))}<small class="lcCount">${n}</small></button>`;})()}
+        <button type="button" class="lcBtn${S.mergesOpen?' isOn':''}" data-lc-act="merges" aria-expanded="${Boolean(S.mergesOpen)}"><svg class="ic"><use href="#i-hierarchy"/></svg>${esc(T('Lisansör birleştirmeleri','Licensor merges'))}<small class="lcCount">${merges.filter(merge=>!merge.split).length}</small></button>
         <button type="button" class="lcBtn" data-lc-act="templates"><svg class="ic"><use href="#i-copy-plus"/></svg>${esc(T('Aşama taslakları','Stage templates'))}<small class="lcCount">${(S.data.stageTemplates||[]).length}</small></button>
         ${canEdit()?`<button type="button" class="lcBtn" data-lc-act="refresh" ${S.refreshing?'disabled aria-busy="true"':''}><svg class="ic${S.refreshing?' isSpinning':''}"><use href="#i-refresh"/></svg>${esc(S.refreshing?T('Yenileniyor…','Refreshing…'):T('ASAS’tan yenile','Refresh from ASAS'))}</button>`:''}
-      </div>${newCardHtml()}${quickHtml()}${licensorList()}${S.mergesOpen?mergePanel():''}
+      </div>${newCardHtml()}${quickHtml()}${licensorList()}${S.mergesOpen?mergePanel(merges,openMergeLinks):''}
       ${S.clip?`<div class="lcClipBar" role="status"><svg class="ic"><use href="#i-copy"/></svg><span>${esc(T(`Kopyalanan harita: ${S.clip.license} · ${S.clip.licensor||'—'} (${S.clip.steps} adım). Hedef satırda yapıştır simgesine basın veya satırları seçip toplu yapıştırın.`,`Copied map: ${S.clip.license} · ${S.clip.licensor||'—'} (${S.clip.steps} steps). Press the paste icon on a row, or select rows and paste to all.`))}</span><button type="button" class="lcBtn sm" data-lc-act="clearClip">${esc(T('Bırak','Clear'))}</button></div>`:''}
       ${S.loadError?`<div class="lcNotice" role="alert"><span>${esc(T('Önceki yüklenen kartlar gösteriliyor; güncelleme tamamlanamadı.','Showing previously loaded cards; the update did not complete.'))} ${esc(failMessage(S.loadError))}</span><button type="button" class="lcBtn sm" data-lc-act="retry">${esc(T('Yeniden dene','Retry'))}</button></div>`:''}
       ${S.error?`<div class="lcNotice" role="alert">${esc(S.error)}</div>`:''}${S.data.syncPending?`<div class="lcNotice" role="status">${esc(T('Kaydedildi; diğer kullanıcılara aktarım bekliyor ve otomatik yeniden denenir.','Saved; sharing with other users is pending and retried automatically.'))}</div>`:''}
@@ -607,6 +614,7 @@
     </div>`;
     const all=S.host.querySelector('[data-lc-select-all]');if(all)all.indeterminate=selectedVisible>0&&selectedVisible<rows.length;
     const table=S.host.querySelector('.lcTable');if(table){table.scrollTop=scrollTop;table.scrollLeft=scrollLeft;}
+    const mergeSources=S.host.querySelector('.lcMergeSources');if(mergeSources)mergeSources.scrollTop=mergeScroll;
     S.animate=false;S.flash.clear();
     runQuick();
     const editor=S.host.querySelector('.lcEditor');
@@ -746,35 +754,70 @@
     }catch(e){toast(failMessage(e),'warning');if(e.status===409&&e.code==='REVISION_CONFLICT')load();}
     finally{S.assigning='';render();}
   }
-  function mergePanel(){
-    const list=E.mergeSummary(S.data.cards,mergeOpts());
+  function manualMergeButton(link){
+    const action=link.manual?(link.split?'mergeManualJoin':'mergeManualSplit'):(link.split?'mergeJoin':'mergeSplit');
+    const pair=link.manual?`data-source="${esc(link.source)}" data-target="${esc(link.target)}"`:'';
+    return `<button type="button" class="lcBtn sm" data-lc-act="${action}" data-key="${esc(link.key)}" ${pair} ${S.merging?'disabled':''}>${esc(link.split?T('Yeniden birleştir','Merge again'):T('Ayır','Split'))}</button>`;
+  }
+  function mergePanel(list,openLinks){
     const options=E.licensorOptions(S.data.cards).filter(o=>o.value);
     // Non-DTR manufacturers are the licensors' TR accounts (ERMODA TEKSTİL ≡ ERMODA UK):
     // linking one lets orders take their Licensor from the manufacturer.
     const makers=E.manufacturerOptions(S.data.nonDtrManufacturers,options);
-    const opt=(o,selected)=>`<option value="${esc(o.label)}" ${selected===o.label?'selected':''}>${esc(o.label)}</option>`;
-    const picker=(id,selected,placeholder)=>`<select id="${id}" class="lcSelect" aria-label="${esc(placeholder)}"><option value="">${esc(placeholder)}</option>${makers.length?`<optgroup label="${esc(T('Lisansörler','Licensors'))}">${options.map(o=>opt(o,selected)).join('')}</optgroup><optgroup label="${esc(T('Non-DTR üreticiler','Non-DTR manufacturers'))}">${makers.map(o=>opt(o,selected)).join('')}</optgroup>`:options.map(o=>opt(o,selected)).join('')}</select>`;
-    return `<div class="lcMergePanel" role="region" aria-label="${esc(T('Lisansör birleştirmeleri','Licensor merges'))}">
-      <header><b>${esc(T('Lisansör birleştirmeleri','Licensor merges'))}</b><small>${esc(T('Benzer lisansör adları otomatik birleşir; farklı adları aşağıdan manuel eşleştirebilirsiniz. Her lisansörün sözleşmesi korunur ve royalty önce siparişteki adın sözleşmesini kullanır. Birleştirmeleri buradan geri alabilirsiniz.','Similar names merge automatically; you can also link different names below. Each licensor keeps its contracts and royalty uses the order’s own contract first. You can undo merges here.'))}</small></header>
-      ${canEdit()?`<div class="lcManualMerge"><label><span>${esc(T('Lisansör','Licensor'))}</span>${picker('lcMergeSource',S.manualSource||'',T('Lisansör seçin','Choose licensor'))}</label><span aria-hidden="true">→</span><label><span>${esc(T('Birleştirilecek lisansör','Merge with'))}</span>${picker('lcMergeTarget',S.manualTarget||'',T('Hedef lisansör','Target licensor'))}</label><button type="button" class="lcBtn primary sm" data-lc-act="mergeManualAdd" ${S.merging?'disabled':''}>${esc(T('Manuel birleştir','Merge manually'))}</button></div>`:''}
-      ${list.length?`<ul>${list.map(m=>`<li class="${m.split?'isSplit':''}${S.mergeFocus===m.key?' isFocus':''}"><span class="lcMergeNames">${m.names.map(n=>`<span class="lcMergeName">${esc(n)}</span>`).join('<i>≡</i>')}${m.manual?`<small>${esc(T('Manuel','Manual'))}</small>`:''}</span><small>${m.licenses.length} ${esc(T('lisans','licenses'))}: ${esc(m.licenses.slice(0,6).join(', '))}${m.licenses.length>6?'…':''}</small>${statusBadgeMerge(m.split)}${canEdit()?`<button type="button" class="lcBtn sm" data-lc-act="${m.manual?(m.split?'mergeManualJoin':'mergeManualSplit'):(m.split?'mergeJoin':'mergeSplit')}" data-key="${esc(m.key)}" ${m.manual?`data-source="${esc(m.source)}" data-target="${esc(m.target)}"`:''} ${S.merging?'disabled':''}>${esc(m.split?T('Yeniden birleştir','Merge again'):T('Ayır','Split'))}</button>`:''}</li>`).join('')}</ul>`:`<p class="lcMuted">${esc(T('Henüz birleştirilmiş lisansör yok.','No licensor merges yet.'))}</p>`}
+    const available=[...options,...makers],labels=new Set(available.map(o=>o.label));
+    for(const name of S.manualSources)if(!labels.has(name))S.manualSources.delete(name);
+    if(!labels.has(S.manualTarget))S.manualTarget='';
+    const opt=o=>`<option value="${esc(o.label)}" ${S.manualTarget===o.label?'selected':''}>${esc(o.label)}</option>`;
+    const names=items=>items.map(name=>`<span class="lcMergeName">${esc(name)}</span>`).join('<i aria-hidden="true">≡</i>');
+    const optionsHtml=options.map(opt).join('');
+    const targetOptions=makers.length?`<optgroup label="${esc(T('Lisansörler','Licensors'))}">${optionsHtml}</optgroup>
+      <optgroup label="${esc(T('Non-DTR üreticiler','Non-DTR manufacturers'))}">${makers.map(opt).join('')}</optgroup>`:optionsHtml;
+    const sourceOptions=available.map(({label})=>`<label><input type="checkbox" data-lc-merge-source value="${esc(label)}"
+      ${S.manualSources.has(label)?'checked':''} ${S.manualTarget===label?'disabled':''}><span>${esc(label)}</span></label>`).join('');
+    const controls=group=>{
+      if(!canEdit())return '';
+      if(group.links.length===1)return manualMergeButton(group.links[0]);
+      return `<details class="lcMergeLinks" data-merge-group="${esc(group.key)}" ${openLinks.has(group.key)?'open':''}>
+        <summary>${esc(T('Bağlantıları yönet','Manage links'))}</summary>
+        <ul>${group.links.map(link=>`<li><span class="lcMergeNames">${names(link.names)}</span>${manualMergeButton(link)}</li>`).join('')}</ul>
+      </details>`;
+    };
+    return `<div class="lcMergePanel" role="region" tabindex="-1" aria-label="${esc(T('Lisansör birleştirmeleri','Licensor merges'))}">
+      <header><b>${esc(T('Lisansör birleştirmeleri','Licensor merges'))}</b><small>${esc(T('Bir veya daha fazla adı seçip aynı hedef altında birleştirebilirsiniz. Her lisansörün sözleşmesi korunur ve royalty önce siparişteki adın sözleşmesini kullanır.','Select one or more names to merge with the same target. Each licensor keeps its contracts, and royalty uses the order’s own contract first.'))}</small></header>
+      ${canEdit()?`<fieldset class="lcManualMerge" ${S.merging?'disabled aria-busy="true"':''}>
+        <div class="lcMergeSourceField"><b id="lcMergeSourcesLabel">${esc(T('Birleştirilecek adlar','Names to merge'))}</b>
+          <div class="lcMergeSources" role="group" aria-labelledby="lcMergeSourcesLabel">${sourceOptions}</div>
+        </div>
+        <label class="lcMergeTargetField"><span>${esc(T('Hedef lisansör','Target licensor'))}</span>
+          <select id="lcMergeTarget" class="lcSelect"><option value="">${esc(T('Hedef seçin','Choose a target'))}</option>${targetOptions}</select>
+        </label>
+        <button type="button" class="lcBtn primary sm" data-lc-act="mergeManualAdd" ${!S.manualTarget||!S.manualSources.size?'disabled':''}>${esc(T('Seçilenleri birleştir','Merge selected'))}<small class="lcCount">${S.manualSources.size}</small></button>
+      </fieldset>`:''}
+      ${list.length?`<ul>${list.map(group=>`<li class="lcMergeGroup${group.split?' isSplit':''}${S.mergeFocus===group.key?' isFocus':''}" data-merge-group="${esc(group.key)}">
+        <span class="lcMergeNames">${names(group.names)}${group.manual?`<small>${esc(T('Manuel','Manual'))}</small>`:''}</span>
+        <small>${group.licenses.length} ${esc(T('lisans','licenses'))}${group.licenses.length?` · ${esc(group.licenses.slice(0,6).join(', '))}`:''}${group.licenses.length>6?'…':''}</small>
+        ${statusBadgeMerge(group.split)}${controls(group)}
+      </li>`).join('')}</ul>`:`<p class="lcMuted">${esc(T('Henüz birleştirilmiş lisansör yok.','No licensor merges yet.'))}</p>`}
     </div>`;
   }
   const statusBadgeMerge=split=>`<span class="lcBadge ${split?'isMuted':'isOk'}">${esc(split?T('Ayrı','Separate'):T('Birleşik','Merged'))}</span>`;
   async function setMerge(key,split,manual=null){
     if(S.merging||!canEdit()||(!manual&&!key))return;
-    if(manual&&(!manual.source||!manual.target||manual.source===manual.target)){
-      toast(T('İki farklı lisansör seçin.','Choose two different licensors.'),'warning');return;
-    }
     S.merging=true;render();
     try{
       const result=await api('/api/license-cards/licensor-merges',{method:'PUT',body:JSON.stringify(manual?{...manual,split}:{key,split})});
       accept(result);S.animate=true;
-      if(manual&&!split){S.manualSource='';S.manualTarget='';}
+      if(manual?.sources){
+        S.manualSources.clear();S.manualTarget='';
+        S.mergeFocus=window.BLBusinessRules.licensorGroupKey(manual.target,result.licensorMerges);
+      }
       toast(split?T('Lisansörler ayrıldı; özgün sözleşmeler korundu.','Licensors split; original contracts were retained.'):T('Lisansörler birleştirildi; özgün sözleşmeler korundu.','Licensors merged; original contracts were retained.'),'success');
       await window.BLLicenseDataBridge?.rulesChanged?.(result);
-    }catch(e){toast(e.code==='LICENSE_MERGE_INVALID'?T('Geçerli iki lisansör seçin ve tekrar deneyin.','Select two valid licensors and try again.'):failMessage(e),'warning');}
-    finally{S.merging=false;render();}
+    }catch(e){toast(failMessage(e),'warning');}
+    finally{
+      S.merging=false;render();
+      if(manual?.sources)S.host.querySelector(S.manualTarget?'[data-lc-act="mergeManualAdd"]':'#lcMergeTarget')?.focus({preventScroll:true});
+    }
   }
   async function pasteMaps(ids){
     const clip=S.clip;if(!clip||S.pasting||!canEdit())return;
@@ -838,10 +881,20 @@
     if(a==='toggleLicensor'){S.addLicensorOpen=!S.addLicensorOpen;S.editorFocus=S.addLicensorOpen?'[data-lc-new-licensor]':'[data-lc-act="toggleLicensor"]';return render();}
     if(a==='map'){if(S.expanded)closeEditor();return openMap(id);}
     if(a==='templates')return openTemplates();
-    if(a==='merges'){S.mergesOpen=!S.mergesOpen||Boolean(el.dataset.key&&!el.classList.contains('lcBtn'));S.mergeFocus=el.dataset.key||'';return render();}
+    if(a==='merges'||a==='reviewMerge'){
+      const wasOpen=S.mergesOpen;
+      S.mergesOpen=Boolean(el.dataset.key)||!S.mergesOpen;
+      S.mergeFocus=el.dataset.key||'';
+      if(a==='reviewMerge')closeEditor();else render();
+      const panel=S.host.querySelector('.lcMergePanel');
+      if(!wasOpen&&panel)window.BLMotionPlus?.play('overlay',panel);
+      if(S.mergeFocus&&panel)panel.focus({preventScroll:true});
+      else S.host.querySelector('[data-lc-act="merges"].lcBtn')?.focus({preventScroll:true});
+      return;
+    }
     if(a==='mergeSplit'||a==='mergeJoin')return setMerge(el.dataset.key,a==='mergeSplit');
     if(a==='mergeManualSplit'||a==='mergeManualJoin')return setMerge('',a==='mergeManualSplit',{source:el.dataset.source,target:el.dataset.target});
-    if(a==='mergeManualAdd')return setMerge('',false,{source:S.host.querySelector('#lcMergeSource')?.value||'',target:S.host.querySelector('#lcMergeTarget')?.value||''});
+    if(a==='mergeManualAdd'&&S.manualSources.size&&S.manualTarget)return setMerge('',false,{sources:[...S.manualSources],target:S.manualTarget});
     if(a==='copyMap'){const c=cardOf(id);if(!c?.processAtlas)return;S.clip={id,license:c.license,licensor:c.licensor,steps:(c.processAtlas.license?.stages||[]).length,atlas:copy(c.processAtlas)};toast(T(`${c.license} haritası kopyalandı.`,`${c.license} map copied.`),'info');return render();}
     if(a==='clearClip'){S.clip=null;return render();}
     if(a==='pasteMap')return pasteMaps([id]);
@@ -941,8 +994,21 @@
     S.host.addEventListener('change',e=>{
       const el=e.target;
       if(el.id==='lcLicensor'){S.licensor=el.value===''?null:el.value==='__none__'?'':el.value;S.animate=true;return render();}
-       if(el.id==='lcMergeSource'){S.manualSource=el.value;return;}
-       if(el.id==='lcMergeTarget'){S.manualTarget=el.value;return;}
+      if(el.hasAttribute('data-lc-merge-source')||el.id==='lcMergeTarget'){
+        if(el.id==='lcMergeTarget'){
+          S.manualTarget=el.value;
+          S.manualSources.delete(el.value);
+          for(const choice of S.host.querySelectorAll('[data-lc-merge-source]')){
+            choice.disabled=choice.value===el.value;
+            if(choice.disabled)choice.checked=false;
+          }
+        }else if(el.checked)S.manualSources.add(el.value);
+        else S.manualSources.delete(el.value);
+        const button=S.host.querySelector('[data-lc-act="mergeManualAdd"]');
+        button.disabled=!S.manualTarget||!S.manualSources.size;
+        button.querySelector('.lcCount').textContent=S.manualSources.size;
+        return;
+      }
       if(el.dataset.lcSelect!=null){if(el.checked)S.selected.add(el.dataset.lcSelect);else S.selected.delete(el.dataset.lcSelect);return render();}
       if(el.dataset.lcSelectAll!=null){const rows=currentRows();for(const r of rows){if(el.checked)S.selected.add(r.id);else S.selected.delete(r.id);}return render();}
       if(el.dataset.lcCover!=null)uploadCover(el);

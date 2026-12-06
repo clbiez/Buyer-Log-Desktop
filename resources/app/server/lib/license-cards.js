@@ -451,31 +451,63 @@ function licensorMergesOf(overrides) {
 function mergeManufacturersOf(overrides, manufacturers) {
   return businessRules.normalizeManufacturerList(Array.isArray(manufacturers) ? manufacturers : overrides && overrides.nonDtrManufacturers);
 }
+const MAX_LICENSOR_MERGES = 500;
+const manualMergeId = identity => 'm:' + crypto.createHash('sha256').update(identity).digest('hex').slice(0,24);
+
 function setLicensorMerge(overrides, body, now = new Date().toISOString(), { manufacturers } = {}) {
   const current = licensorMergesOf(overrides);
-  let key, entry;
-  if (body && Object.hasOwn(body, 'source')) {
-    // Stable source identity: a manual alias can be remapped or undone without
-    // modifying a card's licensor, price rule, contract, or supplier atlas.
-    const source=text(body.source),target=text(body.target);
-    if (!source || !target || source.length>200 || target.length>200 || typeof body.split!=='boolean'
-        || businessRules.turkNorm(source)===businessRules.turkNorm(target))
-      fail('LICENSE_MERGE_INVALID','İki farklı lisansör seçin. / Select two different licensors.');
-    const available=new Set([...catalogue(overrides).map(card=>card.licensor),...mergeManufacturersOf(overrides,manufacturers)].map(name=>businessRules.turkNorm(name)).filter(Boolean));
-    if (!available.has(businessRules.turkNorm(source)) || !available.has(businessRules.turkNorm(target)))
+  const changes = {};
+  const batch = body && Object.hasOwn(body, 'sources');
+  const single = body && Object.hasOwn(body, 'source');
+  if (batch || single) {
+    const sources = batch ? body.sources : [body.source];
+    const validName = name => typeof name === 'string' && name.trim().length <= 200 && businessRules.licensorMergeKey(name);
+    if (!Array.isArray(sources) || !sources.length || sources.length > MAX_LICENSOR_MERGES ||
+        !sources.every(validName) || !validName(body.target) || typeof body.split !== 'boolean' ||
+        (batch && (single || body.split)))
+      fail('LICENSE_MERGE_INVALID','Farklı lisansör adları ve bir hedef seçin. / Select distinct licensor names and a target.');
+
+    const target = body.target.trim(), targetName = businessRules.turkNorm(target);
+    const sourceNames = sources.map(name => businessRules.turkNorm(name));
+    if (sourceNames.includes(targetName) || new Set(sourceNames).size !== sourceNames.length)
+      fail('LICENSE_MERGE_INVALID','Farklı lisansör adları ve bir hedef seçin. / Select distinct licensor names and a target.');
+    // Validate names from the catalogue's sources without cloning card profiles or building virtual cards.
+    const available = new Set([
+      ...stateOf(overrides).items.map(card => card.licensor),
+      ...(overrides.pricingRules || []).filter(rule => text(rule.license)).map(rule => rule.licensor),
+      ...mergeManufacturersOf(overrides, manufacturers)
+    ].map(businessRules.turkNorm));
+    if (!available.has(targetName) || !sourceNames.every(name => available.has(name)))
       fail('LICENSE_MERGE_INVALID','Lisansörlerden biri bulunamadı. / One of the licensors was not found.');
-    key='m:'+crypto.createHash('sha256').update(businessRules.turkNorm(source)).digest('hex').slice(0,24);
-    if (body.split===true && (!current.entries[key] || businessRules.turkNorm(current.entries[key].target)!==businessRules.turkNorm(target)))
-      fail('LICENSE_MERGE_INVALID','Manuel birleştirme bulunamadı. / Manual merge was not found.');
-    entry={source,target,split:body.split,at:now};
+
+    const connected = batch ? new Set([businessRules.licensorGroupKey(target, current)]) : null;
+    sources.forEach((name, i) => {
+      const source = name.trim(), sourceName = sourceNames[i];
+      const legacyId = manualMergeId(sourceName);
+      const pairId = manualMergeId(JSON.stringify([sourceName, targetName].sort()));
+      const legacyMatches = businessRules.turkNorm(current.entries[legacyId]?.target) === targetName;
+      const existingId = legacyMatches ? legacyId : current.entries[pairId] ? pairId : '';
+      // Batch writes preserve existing links and use one stable ID per pair for peer sync.
+      if (body.split && !existingId)
+        fail('LICENSE_MERGE_INVALID','Manuel birleştirme bulunamadı. / Manual merge was not found.');
+      if (connected) {
+        const group = businessRules.licensorGroupKey(source, current);
+        if (connected.has(group)) return;
+        connected.add(group);
+      }
+      changes[existingId || (batch ? pairId : legacyId)] = {source,target,split:body.split,at:now};
+    });
   } else {
-    key=businessRules.licensorMergeKey(body && body.key);
+    const key=businessRules.licensorMergeKey(body && body.key);
     if (!key || key.length>200 || typeof body.split!=='boolean')
       fail('LICENSE_MERGE_INVALID','Geçerli bir lisansör birleştirmesi gerekli. / A valid licensor merge is required.');
-    entry={split:body.split,at:now};
+    changes[key]={split:body.split,at:now};
   }
-  const entries=Object.fromEntries(Object.entries({ ...current.entries, [key]:entry })
-    .sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at))).slice(0,500));
+  if (!Object.keys(changes).length) return {overrides,licensorMerges:current};
+  const decisions = Object.entries({...current.entries,...changes});
+  if (batch && decisions.length > MAX_LICENSOR_MERGES)
+    fail('LICENSE_MERGE_LIMIT','Lisansör birleştirme sınırına ulaşıldı. / The licensor merge limit has been reached.');
+  const entries=Object.fromEntries(decisions.sort((a,b)=>String(b[1].at).localeCompare(String(a[1].at))).slice(0,MAX_LICENSOR_MERGES));
   const revisions=overrides._revisions||{};
   // Royalty matching uses these aliases; trigger all pricing consumers to recalculate.
   const next={...overrides,licensorMerges:{entries,updatedAt:now},_revisions:{...revisions,

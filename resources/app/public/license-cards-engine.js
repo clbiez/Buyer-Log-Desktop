@@ -140,7 +140,6 @@
     for(const name of Array.isArray(manufacturers)?manufacturers:[]){const k=key(name);if(k&&!taken.has(k)&&!seen.has(k))seen.set(k,text(name));}
     return [...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1],'tr')).map(([value,label])=>({value,label}));
   }
-  // One row per card (license × licensor); several licensors are never merged.
   /* Licensor name nuances ("ERMODA" / "ERMODA UK LTD") of one license are shown as one row.
      mergeKey is BLBusinessRules.licensorMergeKey; split lists the keys the user separated.
      The row's card is the richest one (map, contracts); the others stay as `merged`. */
@@ -158,21 +157,53 @@
       return {card:sorted[0],merged:sorted.slice(1),mergeKey:g.mergeKey};
     });
   }
-  // Every licensor key that has several spellings: shown so a wrong merge can be split.
-  function mergeSummary(cards,{merges=null,mergeKey=null}={}){
-    if(!mergeKey)return [];
-    const split=new Set((merges&&Array.isArray(merges.split)?merges.split:[]).map(k=>mergeKey(k))),byKey=new Map();
-    for(const card of Array.isArray(cards)?cards:[]){
-      if(!text(card.licensor))continue;
-      const mk=mergeKey(card.licensor);if(!byKey.has(mk))byKey.set(mk,{key:mk,names:new Map(),licenses:new Set()});
-      const e=byKey.get(mk);e.names.set(key(card.licensor),text(card.licensor));e.licenses.add(text(card.license));
+  // One summary per connected group. Individual merge decisions stay available to undo.
+  function mergeSummary(cards,{merges=null,mergeKey=null,groupKey=null}={}){
+    if(!mergeKey||!groupKey)return [];
+    const automatic=new Map(),groups=new Map(),licensesByName=new Map(),separated=[];
+    const split=new Set((merges?.split||[]).map(mergeKey));
+    const getGroup=(index,id)=>{
+      if(!index.has(id))index.set(id,{key:id,names:new Map(),licenses:new Set(),links:[]});
+      return index.get(id);
+    };
+    const actualGroup=name=>getGroup(groups,groupKey(name,merges));
+    const sortText=(a,b)=>a.localeCompare(b,'tr');
+    const namesOf=group=>[...group.names.values()].sort((a,b)=>a.length-b.length||sortText(a,b));
+    for(const card of cards||[]){
+      const name=text(card.licensor),id=mergeKey(name);
+      if(!id)continue;
+      const nameKey=key(name),license=text(card.license);
+      for(const group of [getGroup(automatic,id),actualGroup(name)]){
+        group.names.set(nameKey,name);
+        group.licenses.add(license);
+      }
+      if(!licensesByName.has(nameKey))licensesByName.set(nameKey,new Set());
+      licensesByName.get(nameKey).add(license);
     }
-    const automatic=[...byKey.values()].filter(e=>e.names.size>1).map(e=>({key:e.key,names:[...e.names.values()].sort((a,b)=>a.length-b.length||a.localeCompare(b,'tr')),licenses:[...e.licenses].sort((a,b)=>a.localeCompare(b,'tr')),split:split.has(e.key)}));
-    const manual=Object.entries(merges?.entries||{}).filter(([id,e])=>id.startsWith('m:')&&e?.source&&e?.target).map(([id,e])=>({
-      key:id,source:e.source,target:e.target,manual:true,split:e.split===true,names:[e.source,e.target],
-      licenses:[...new Set((cards||[]).filter(c=>[key(e.source),key(e.target)].includes(key(c.licensor))).map(c=>text(c.license)))].sort((a,b)=>a.localeCompare(b,'tr'))
+    for(const group of automatic.values()){
+      if(group.names.size<2)continue;
+      const names=namesOf(group),link={key:group.key,names,split:split.has(group.key)};
+      if(link.split)separated.push({...link,licenses:[...group.licenses].sort(sortText),links:[link]});
+      else actualGroup(names[0]).links.push(link);
+    }
+    for(const [id,entry] of Object.entries(merges?.entries||{})){
+      if(!id.startsWith('m:')||!entry?.source||!entry.target)continue;
+      const {source,target}=entry,names=[source,target];
+      const link={key:id,source,target,names,manual:true,split:entry.split===true};
+      if(link.split){
+        const licenses=new Set(names.flatMap(name=>[...(licensesByName.get(key(name))||[])]));
+        separated.push({...link,licenses:[...licenses].sort(sortText),links:[link]});
+      }else{
+        const group=actualGroup(source);
+        for(const name of names)if(!group.names.has(key(name)))group.names.set(key(name),name);
+        group.links.push(link);
+      }
+    }
+    const active=[...groups.values()].filter(group=>group.links.length).map(group=>({
+      key:group.key,names:namesOf(group),licenses:[...group.licenses].sort(sortText),split:false,
+      manual:group.links.some(link=>link.manual),links:group.links
     }));
-    return [...automatic,...manual].sort((a,b)=>a.names[0].localeCompare(b.names[0],'tr'));
+    return [...active,...separated].sort((a,b)=>sortText(a.names[0],b.names[0]));
   }
   function rows(cards,{query='',licensor=null,status='all',sort={key:'license',dir:'asc'},day=today(),merges=null,mergeKey=null,groupKey=null}={}){
     const search=typeof globalThis!=='undefined'?globalThis.BLTableSearch:null,terms=search?.parseTerms(query),q=key(query);

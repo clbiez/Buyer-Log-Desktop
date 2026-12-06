@@ -12,6 +12,17 @@
   },
   "changes": [
     {
+      "id": "license-cards-batch-licensor-merge",
+      "type": "improvement",
+      "module": {"tr": "Lisans Kartları", "en": "License Cards"},
+      "title": {"tr": "Birden fazla lisansör adını tek seferde birleştirin", "en": "Merge multiple licensor names in one step"},
+      "body": {
+        "tr": "Lisansör birleştirmeleri panelinde bir veya daha fazla adı seçip aynı hedefe bağlayabilirsiniz. Bağlı adlar tek grupta görünür. Bağlantıları yönet menüsünden birleştirmeleri ayrı ayrı geri alabilirsiniz. Her ad kendi sözleşmelerini korur.",
+        "en": "In the Licensor merges panel, select one or more names and link them to the same target. Linked names appear in one group, and you can reverse individual merges under Manage links. Each name keeps its own contracts."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "sidebar-scroll-indicators",
       "type": "fix",
       "module": {"tr": "Gezinme", "en": "Navigation"},
