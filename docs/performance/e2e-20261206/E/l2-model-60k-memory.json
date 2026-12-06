@@ -1,0 +1,4442 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "equivalence": [],
+  "source": "model",
+  "rows": 60000,
+  "pairs": 3,
+  "warm": 1,
+  "machine": {
+    "cpus": 4,
+    "totalMemMiB": 16087,
+    "node": "v22.23.5",
+    "platform": "linux"
+  },
+  "summary": {
+    "main": {
+      "cold": {
+        "refreshMs": {
+          "median": 52107,
+          "samples": [
+            61454,
+            51326,
+            52107
+          ]
+        },
+        "captureMs": {
+          "median": 24999,
+          "samples": [
+            24731,
+            25653,
+            24999
+          ]
+        },
+        "windowMs": {
+          "median": 79109,
+          "samples": [
+            88192,
+            78981,
+            79109
+          ]
+        },
+        "projectionMs": {
+          "median": 921,
+          "samples": [
+            1000,
+            921,
+            796
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686260,
+          "samples": [
+            138686260,
+            138686260,
+            138686260
+          ]
+        },
+        "longestBlockMs": {
+          "median": 2428,
+          "samples": [
+            2648,
+            2272,
+            2428
+          ]
+        },
+        "blocksOver200": {
+          "median": 6,
+          "samples": [
+            5,
+            6,
+            6
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 6592,
+          "samples": [
+            7910,
+            6248,
+            6592
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 8484,
+          "samples": [
+            10309,
+            7956,
+            8484
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 232,
+          "samples": [
+            196,
+            232,
+            253
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 1,
+          "samples": [
+            0,
+            1,
+            1
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 232,
+          "samples": [
+            0,
+            232,
+            253
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 1681,
+          "samples": [
+            1693,
+            1516,
+            1681
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 4471,
+          "samples": [
+            4471,
+            4132,
+            4743
+          ]
+        },
+        "rssEndMiB": {
+          "median": 2666,
+          "samples": [
+            2594,
+            3168,
+            2666
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 3097,
+          "samples": [
+            3123,
+            2964,
+            3097
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 2992,
+          "samples": [
+            3006,
+            2858,
+            2992
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 1999,
+          "samples": [
+            2079,
+            1927,
+            1999
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 2,
+          "samples": [
+            2,
+            2,
+            2
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2268,
+          "samples": [
+            2203,
+            2315,
+            2268
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 2,
+            "samples": [
+              2,
+              3,
+              2
+            ]
+          },
+          "database": {
+            "median": 7216,
+            "samples": [
+              7478,
+              6575,
+              7216
+            ]
+          },
+          "source-processing": {
+            "median": 119,
+            "samples": [
+              119,
+              124,
+              94
+            ]
+          },
+          "comparing": {
+            "median": 2340,
+            "samples": [
+              2678,
+              2219,
+              2340
+            ]
+          },
+          "saving": {
+            "median": 16847,
+            "samples": [
+              23902,
+              16543,
+              16847
+            ]
+          },
+          "page-cache": {
+            "median": 24277,
+            "samples": [
+              25478,
+              24277,
+              24071
+            ]
+          },
+          "finalizing": {
+            "median": 36,
+            "samples": [
+              25,
+              47,
+              36
+            ]
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": 52267,
+          "samples": [
+            50667,
+            52274,
+            52267
+          ]
+        },
+        "captureMs": {
+          "median": 22280,
+          "samples": [
+            22478,
+            21658,
+            22280
+          ]
+        },
+        "windowMs": {
+          "median": 75941,
+          "samples": [
+            75157,
+            75941,
+            76558
+          ]
+        },
+        "projectionMs": {
+          "median": 818,
+          "samples": [
+            1405,
+            781,
+            818
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686260,
+          "samples": [
+            138686260,
+            138686260,
+            138686260
+          ]
+        },
+        "longestBlockMs": {
+          "median": 2696,
+          "samples": [
+            2408,
+            3160,
+            2696
+          ]
+        },
+        "blocksOver200": {
+          "median": 4,
+          "samples": [
+            5,
+            4,
+            4
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 6928,
+          "samples": [
+            6638,
+            7467,
+            6928
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 9014,
+          "samples": [
+            8420,
+            9896,
+            9014
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 127,
+          "samples": [
+            196,
+            127,
+            82
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 2203,
+          "samples": [
+            2203,
+            2161,
+            2216
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 5302,
+          "samples": [
+            5302,
+            5393,
+            5202
+          ]
+        },
+        "rssEndMiB": {
+          "median": 2618,
+          "samples": [
+            2618,
+            2561,
+            3045
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 4038,
+          "samples": [
+            4038,
+            3955,
+            4048
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 3918,
+          "samples": [
+            3918,
+            3833,
+            3923
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 2151,
+          "samples": [
+            2151,
+            2063,
+            2154
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 1,
+          "samples": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2131,
+          "samples": [
+            2120,
+            2131,
+            2610
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 2,
+            "samples": [
+              2,
+              3,
+              2
+            ]
+          },
+          "database": {
+            "median": 8268,
+            "samples": [
+              7554,
+              8598,
+              8268
+            ]
+          },
+          "source-processing": {
+            "median": 134,
+            "samples": [
+              134,
+              133,
+              135
+            ]
+          },
+          "comparing": {
+            "median": 2006,
+            "samples": [
+              1857,
+              2029,
+              2006
+            ]
+          },
+          "saving": {
+            "median": 15448,
+            "samples": [
+              14315,
+              15448,
+              15649
+            ]
+          },
+          "page-cache": {
+            "median": 25571,
+            "samples": [
+              26334,
+              24939,
+              25571
+            ]
+          },
+          "finalizing": {
+            "median": 15,
+            "samples": [
+              15,
+              14,
+              34
+            ]
+          }
+        }
+      },
+      "changed": {
+        "refreshMs": {
+          "median": 52174,
+          "samples": [
+            57382,
+            50554,
+            52174
+          ]
+        },
+        "captureMs": {
+          "median": 28376,
+          "samples": [
+            28376,
+            27523,
+            28423
+          ]
+        },
+        "windowMs": {
+          "median": 82608,
+          "samples": [
+            87768,
+            80087,
+            82608
+          ]
+        },
+        "projectionMs": {
+          "median": 1090,
+          "samples": [
+            1090,
+            1084,
+            1140
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686415,
+          "samples": [
+            138686415,
+            138686415,
+            138686415
+          ]
+        },
+        "longestBlockMs": {
+          "median": 3305,
+          "samples": [
+            3107,
+            3535,
+            3305
+          ]
+        },
+        "blocksOver200": {
+          "median": 4,
+          "samples": [
+            4,
+            4,
+            4
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 7478,
+          "samples": [
+            7346,
+            7478,
+            7555
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 10797,
+          "samples": [
+            10797,
+            10961,
+            9721
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 118,
+          "samples": [
+            118,
+            97,
+            143
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 2008,
+          "samples": [
+            2008,
+            2017,
+            1982
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 5496,
+          "samples": [
+            5477,
+            5496,
+            5637
+          ]
+        },
+        "rssEndMiB": {
+          "median": 3326,
+          "samples": [
+            3142,
+            3326,
+            3495
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 3864,
+          "samples": [
+            3781,
+            3864,
+            4002
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 3746,
+          "samples": [
+            3666,
+            3746,
+            3870
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 2015,
+          "samples": [
+            1932,
+            2015,
+            2150
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 4,
+          "samples": [
+            4,
+            4,
+            4
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2646,
+          "samples": [
+            2603,
+            2658,
+            2646
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 3,
+            "samples": [
+              3,
+              3,
+              4
+            ]
+          },
+          "database": {
+            "median": 9653,
+            "samples": [
+              9977,
+              9653,
+              8984
+            ]
+          },
+          "source-processing": {
+            "median": 139,
+            "samples": [
+              166,
+              108,
+              139
+            ]
+          },
+          "comparing": {
+            "median": 1989,
+            "samples": [
+              2019,
+              1989,
+              1956
+            ]
+          },
+          "saving": {
+            "median": 15280,
+            "samples": [
+              15341,
+              15280,
+              14783
+            ]
+          },
+          "page-cache": {
+            "median": 25273,
+            "samples": [
+              28960,
+              22501,
+              25273
+            ]
+          },
+          "finalizing": {
+            "median": 16,
+            "samples": [
+              33,
+              13,
+              16
+            ]
+          }
+        }
+      }
+    },
+    "candidate": {
+      "cold": {
+        "refreshMs": {
+          "median": 52620,
+          "samples": [
+            53374,
+            52620,
+            51399
+          ]
+        },
+        "captureMs": {
+          "median": 25140,
+          "samples": [
+            25181,
+            24943,
+            25140
+          ]
+        },
+        "windowMs": {
+          "median": 79573,
+          "samples": [
+            80557,
+            79573,
+            78542
+          ]
+        },
+        "projectionMs": {
+          "median": 846,
+          "samples": [
+            1058,
+            846,
+            796
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686260,
+          "samples": [
+            138686260,
+            138686260,
+            138686260
+          ]
+        },
+        "longestBlockMs": {
+          "median": 2426,
+          "samples": [
+            2313,
+            2426,
+            2474
+          ]
+        },
+        "blocksOver200": {
+          "median": 5,
+          "samples": [
+            5,
+            5,
+            6
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 6163,
+          "samples": [
+            6352,
+            6129,
+            6163
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 7858,
+          "samples": [
+            8220,
+            7589,
+            7858
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 198,
+          "samples": [
+            198,
+            174,
+            205
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            1
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            205
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 1683,
+          "samples": [
+            1682,
+            1702,
+            1683
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 4313,
+          "samples": [
+            4313,
+            4379,
+            4072
+          ]
+        },
+        "rssEndMiB": {
+          "median": 3171,
+          "samples": [
+            3183,
+            3171,
+            2668
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 3194,
+          "samples": [
+            3194,
+            3194,
+            3167
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 3092,
+          "samples": [
+            3092,
+            3095,
+            3050
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 2150,
+          "samples": [
+            2150,
+            2152,
+            2116
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 2,
+          "samples": [
+            2,
+            2,
+            2
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2279,
+          "samples": [
+            2285,
+            2279,
+            1900
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 2,
+            "samples": [
+              2,
+              4,
+              2
+            ]
+          },
+          "database": {
+            "median": 6580,
+            "samples": [
+              6580,
+              6579,
+              6710
+            ]
+          },
+          "source-processing": {
+            "median": 114,
+            "samples": [
+              122,
+              92,
+              114
+            ]
+          },
+          "comparing": {
+            "median": 2350,
+            "samples": [
+              2350,
+              2363,
+              2289
+            ]
+          },
+          "saving": {
+            "median": 16545,
+            "samples": [
+              17853,
+              16120,
+              16545
+            ]
+          },
+          "page-cache": {
+            "median": 24864,
+            "samples": [
+              24864,
+              25880,
+              24001
+            ]
+          },
+          "finalizing": {
+            "median": 37,
+            "samples": [
+              33,
+              37,
+              41
+            ]
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": 28086,
+          "samples": [
+            30956,
+            27296,
+            28086
+          ]
+        },
+        "captureMs": {
+          "median": 21653,
+          "samples": [
+            21265,
+            22523,
+            21653
+          ]
+        },
+        "windowMs": {
+          "median": 51828,
+          "samples": [
+            54230,
+            51828,
+            51747
+          ]
+        },
+        "projectionMs": {
+          "median": 892,
+          "samples": [
+            1043,
+            892,
+            826
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686260,
+          "samples": [
+            138686260,
+            138686260,
+            138686260
+          ]
+        },
+        "longestBlockMs": {
+          "median": 2929,
+          "samples": [
+            3262,
+            2929,
+            2683
+          ]
+        },
+        "blocksOver200": {
+          "median": 4,
+          "samples": [
+            4,
+            4,
+            4
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 6825,
+          "samples": [
+            7654,
+            6825,
+            6500
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 8325,
+          "samples": [
+            9421,
+            8128,
+            8325
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 88,
+          "samples": [
+            88,
+            143,
+            81
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 2227,
+          "samples": [
+            2227,
+            2245,
+            2150
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 4382,
+          "samples": [
+            4340,
+            4382,
+            4468
+          ]
+        },
+        "rssEndMiB": {
+          "median": 3582,
+          "samples": [
+            3598,
+            3582,
+            3553
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 3392,
+          "samples": [
+            3392,
+            3483,
+            2918
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 3279,
+          "samples": [
+            3279,
+            3364,
+            2810
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 1243,
+          "samples": [
+            1243,
+            1244,
+            1012
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 1,
+          "samples": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2608,
+          "samples": [
+            2608,
+            2602,
+            2655
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 3,
+            "samples": [
+              2,
+              3,
+              3
+            ]
+          },
+          "database": {
+            "median": 7666,
+            "samples": [
+              9013,
+              7666,
+              7546
+            ]
+          },
+          "source-processing": {
+            "median": 117,
+            "samples": [
+              117,
+              88,
+              138
+            ]
+          },
+          "comparing": {
+            "median": 1834,
+            "samples": [
+              2054,
+              1796,
+              1834
+            ]
+          },
+          "saving": {
+            "median": 14308,
+            "samples": [
+              15401,
+              13569,
+              14308
+            ]
+          },
+          "page-cache": {
+            "median": 3556,
+            "samples": [
+              3760,
+              3556,
+              3363
+            ]
+          },
+          "finalizing": {
+            "median": 13,
+            "samples": [
+              13,
+              11,
+              16
+            ]
+          }
+        }
+      },
+      "changed": {
+        "refreshMs": {
+          "median": 50368,
+          "samples": [
+            53236,
+            46102,
+            50368
+          ]
+        },
+        "captureMs": {
+          "median": 28169,
+          "samples": [
+            28169,
+            27668,
+            29079
+          ]
+        },
+        "windowMs": {
+          "median": 81459,
+          "samples": [
+            83418,
+            75782,
+            81459
+          ]
+        },
+        "projectionMs": {
+          "median": 992,
+          "samples": [
+            1040,
+            973,
+            992
+          ]
+        },
+        "projectionBytes": {
+          "median": 138686415,
+          "samples": [
+            138686415,
+            138686415,
+            138686415
+          ]
+        },
+        "longestBlockMs": {
+          "median": 2611,
+          "samples": [
+            2611,
+            2324,
+            2632
+          ]
+        },
+        "blocksOver200": {
+          "median": 4,
+          "samples": [
+            4,
+            4,
+            5
+          ]
+        },
+        "blockedOver200Ms": {
+          "median": 6737,
+          "samples": [
+            6797,
+            6031,
+            6737
+          ]
+        },
+        "blockedOver50Ms": {
+          "median": 8714,
+          "samples": [
+            9049,
+            7608,
+            8714
+          ]
+        },
+        "postLongestBlockMs": {
+          "median": 171,
+          "samples": [
+            159,
+            174,
+            171
+          ]
+        },
+        "postBlocksOver200": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "postBlockedOver200Ms": {
+          "median": 0,
+          "samples": [
+            0,
+            0,
+            0
+          ]
+        },
+        "heapPeakMiB": {
+          "median": 2707,
+          "samples": [
+            2741,
+            2643,
+            2707
+          ]
+        },
+        "rssPeakMiB": {
+          "median": 5824,
+          "samples": [
+            5824,
+            5648,
+            5837
+          ]
+        },
+        "rssEndMiB": {
+          "median": 3334,
+          "samples": [
+            3517,
+            3334,
+            3258
+          ]
+        },
+        "cagePeakCommittedMiB": {
+          "median": 3941,
+          "samples": [
+            3976,
+            3876,
+            3941
+          ]
+        },
+        "cagePeakUsedMiB": {
+          "median": 3732,
+          "samples": [
+            3769,
+            3689,
+            3732
+          ]
+        },
+        "workerPeakCommittedMiB": {
+          "median": 2003,
+          "samples": [
+            2047,
+            1947,
+            2003
+          ]
+        },
+        "maxLiveWorkers": {
+          "median": 4,
+          "samples": [
+            4,
+            4,
+            4
+          ]
+        },
+        "cageEndCommittedMiB": {
+          "median": 2712,
+          "samples": [
+            2684,
+            2795,
+            2712
+          ]
+        },
+        "phases": {
+          "source-setup": {
+            "median": 2,
+            "samples": [
+              2,
+              2,
+              6
+            ]
+          },
+          "database": {
+            "median": 7755,
+            "samples": [
+              7755,
+              6966,
+              8193
+            ]
+          },
+          "source-processing": {
+            "median": 87,
+            "samples": [
+              91,
+              85,
+              87
+            ]
+          },
+          "comparing": {
+            "median": 1877,
+            "samples": [
+              1947,
+              1834,
+              1877
+            ]
+          },
+          "saving": {
+            "median": 14501,
+            "samples": [
+              15165,
+              13011,
+              14501
+            ]
+          },
+          "page-cache": {
+            "median": 24600,
+            "samples": [
+              27260,
+              23362,
+              24600
+            ]
+          },
+          "finalizing": {
+            "median": 12,
+            "samples": [
+              13,
+              12,
+              11
+            ]
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-tn6HlS",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796556349155,
+          "ended": 1796556410609,
+          "windowEnd": 1796556437347,
+          "postStart": 1796556384101,
+          "refreshMs": 61454,
+          "statusElapsedMs": 60435,
+          "phases": {
+            "source-setup": 2,
+            "database": 7478,
+            "source-processing": 119,
+            "comparing": 2678,
+            "saving": 23902,
+            "page-cache": 25478,
+            "finalizing": 25
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 25478
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 19012
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2677
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 24731,
+          "windowMs": 88192,
+          "projectionMs": 1000,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7875,
+            "dashboard": null,
+            "totalMs": 60433
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +3082ms",
+            "[PERF] DELTA_STORE_SEEDED +14770ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +16065ms",
+            "[PERF] DELTA_STORE_HYDRATED +16067ms"
+          ],
+          "pageCache": {
+            "contextHash": "7b399b4f392d10a1",
+            "generation": "mxbrath5-6e374cdc537e",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "7da09aa439b0",
+              "overview": "7da09aa439b0",
+              "orders": "7da09aa439b0",
+              "order-summary": "7da09aa439b0",
+              "collection-catalog": "ddef78810461"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 21769,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2648,
+          "blocksOver200": 5,
+          "blockedOver200Ms": 7910,
+          "blockedOver50Ms": 10309,
+          "postLongestBlockMs": 196,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 1693,
+          "rssPeakMiB": 4471,
+          "rssEndMiB": 2594,
+          "rssStartMiB": 506,
+          "cagePeakUsedMiB": 3006,
+          "cagePeakCommittedMiB": 3123,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 2079,
+          "cageEndCommittedMiB": 2203,
+          "rssTimelineMiB": [
+            767,
+            1236,
+            1707,
+            1819,
+            1917,
+            1948,
+            2587,
+            3162,
+            3410,
+            3778,
+            3769,
+            3462,
+            3462,
+            3469,
+            3008,
+            3004,
+            3285,
+            2930,
+            3464,
+            3746,
+            3875,
+            4174,
+            4441,
+            4203,
+            4251,
+            4471,
+            4065,
+            4064,
+            4064,
+            4064,
+            4064,
+            3598,
+            3598,
+            3598,
+            2726,
+            3170,
+            2447,
+            2536,
+            2658,
+            2594
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796556438658,
+          "ended": 1796556489325,
+          "windowEnd": 1796556513815,
+          "postStart": 1796556462971,
+          "refreshMs": 50667,
+          "statusElapsedMs": 50649,
+          "phases": {
+            "source-setup": 2,
+            "database": 7554,
+            "source-processing": 134,
+            "comparing": 1857,
+            "saving": 14315,
+            "page-cache": 26334,
+            "finalizing": 15
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 26334
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 14033
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1857
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 22478,
+          "windowMs": 75157,
+          "projectionMs": 1405,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 4427,
+            "dashboard": null,
+            "totalMs": 50644
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "6fed5db10576ccd5",
+            "generation": "mxbrcizl-67a2745705c1",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "7cf40b9abd7d",
+              "overview": "7cf40b9abd7d",
+              "orders": "7cf40b9abd7d",
+              "order-summary": "7cf40b9abd7d",
+              "collection-catalog": "f3a7151b29e5"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 22459,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2408,
+          "blocksOver200": 5,
+          "blockedOver200Ms": 6638,
+          "blockedOver50Ms": 8420,
+          "postLongestBlockMs": 196,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2203,
+          "rssPeakMiB": 5302,
+          "rssEndMiB": 2618,
+          "rssStartMiB": 2968,
+          "cagePeakUsedMiB": 3918,
+          "cagePeakCommittedMiB": 4038,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 2151,
+          "cageEndCommittedMiB": 2120,
+          "rssTimelineMiB": [
+            3180,
+            3584,
+            3762,
+            3894,
+            3435,
+            3893,
+            4015,
+            4343,
+            4340,
+            3952,
+            3957,
+            3985,
+            4341,
+            4567,
+            5058,
+            4531,
+            4745,
+            4957,
+            5302,
+            5014,
+            5119,
+            5100,
+            4778,
+            3823,
+            3823,
+            3823,
+            3823,
+            3823,
+            3823,
+            3823,
+            2954,
+            3490,
+            3122,
+            2618
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796556519142,
+          "ended": 1796556576524,
+          "windowEnd": 1796556606910,
+          "postStart": 1796556547526,
+          "refreshMs": 57382,
+          "statusElapsedMs": 57344,
+          "phases": {
+            "source-setup": 3,
+            "database": 9977,
+            "source-processing": 166,
+            "comparing": 2019,
+            "saving": 15341,
+            "page-cache": 28960,
+            "finalizing": 33
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 28960
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15049
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2018
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 28376,
+          "windowMs": 87768,
+          "projectionMs": 1090,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5681,
+            "dashboard": null,
+            "totalMs": 57341
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "043582fc66bb4bbf",
+            "generation": "mxbree3v-04acc76b2352",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "6e6e421ce628",
+              "overview": "6e6e421ce628",
+              "orders": "6e6e421ce628",
+              "order-summary": "6e6e421ce628",
+              "collection-catalog": "5211db87cee1"
+            },
+            "moduleChecksums": {
+              "cp": "2b8b7e8cc0ef1b66",
+              "overview": "12faca016cb1dd77",
+              "orders": "cf6a8cae501b9ed2",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 25021,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 3107,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 7346,
+          "blockedOver50Ms": 10797,
+          "postLongestBlockMs": 118,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2008,
+          "rssPeakMiB": 5477,
+          "rssEndMiB": 3142,
+          "rssStartMiB": 4200,
+          "cagePeakUsedMiB": 3666,
+          "cagePeakCommittedMiB": 3781,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 1932,
+          "cageEndCommittedMiB": 2603,
+          "rssTimelineMiB": [
+            4208,
+            3044,
+            3213,
+            3291,
+            3420,
+            3402,
+            3702,
+            4071,
+            4627,
+            4550,
+            4215,
+            4176,
+            4263,
+            4697,
+            4750,
+            4738,
+            5143,
+            5320,
+            4776,
+            5274,
+            5477,
+            5248,
+            4951,
+            5337,
+            5282,
+            4504,
+            4504,
+            4504,
+            4504,
+            4504,
+            4504,
+            4504,
+            4504,
+            3780,
+            4131,
+            3632,
+            3713,
+            3200,
+            3143,
+            3142
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:30:22.354Z"
+      },
+      "idleRssMiB": 3143,
+      "idleHeapMiB": 920,
+      "idleMs": 15002,
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "0ee5e020d4aa2122d7558df0961b1ebba67e7a00",
+      "root": "/tmp/buyerlog-startup-refresh-phases-KIYcga",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796556625053,
+          "ended": 1796556678427,
+          "windowEnd": 1796556705610,
+          "postStart": 1796556652621,
+          "refreshMs": 53374,
+          "statusElapsedMs": 52455,
+          "phases": {
+            "source-setup": 2,
+            "database": 6580,
+            "source-processing": 122,
+            "comparing": 2350,
+            "saving": 17853,
+            "page-cache": 24864,
+            "finalizing": 33
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24864
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 17685
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2350
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 25181,
+          "windowMs": 80557,
+          "projectionMs": 1058,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7708,
+            "dashboard": null,
+            "totalMs": 52452
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] LOCAL_DB_ACTIVE_CONNECTION +4515ms",
+            "[PERF] LOCAL_DB_READY +4515ms",
+            "[PERF] LOCAL_STATE_READY +4515ms",
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +9064ms",
+            "[PERF] DELTA_STORE_SEEDED +14534ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +14968ms",
+            "[PERF] DELTA_STORE_HYDRATED +14969ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbrgk6y-a0a26fcad47e",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 21641,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2313,
+          "blocksOver200": 5,
+          "blockedOver200Ms": 6352,
+          "blockedOver50Ms": 8220,
+          "postLongestBlockMs": 198,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 1682,
+          "rssPeakMiB": 4313,
+          "rssEndMiB": 3183,
+          "rssStartMiB": 507,
+          "cagePeakUsedMiB": 3092,
+          "cagePeakCommittedMiB": 3194,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 2150,
+          "cageEndCommittedMiB": 2285,
+          "rssTimelineMiB": [
+            769,
+            1260,
+            1725,
+            1919,
+            1942,
+            1749,
+            2873,
+            3242,
+            3440,
+            3699,
+            3693,
+            2984,
+            2964,
+            3175,
+            3370,
+            3911,
+            3998,
+            3589,
+            4073,
+            4313,
+            4170,
+            4040,
+            3781,
+            3477,
+            3478,
+            3478,
+            3478,
+            3479,
+            3479,
+            3479,
+            3479,
+            2851,
+            2971,
+            3014,
+            3100,
+            3222,
+            3183
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796556707028,
+          "ended": 1796556737984,
+          "windowEnd": 1796556761258,
+          "postStart": 1796556734186,
+          "refreshMs": 30956,
+          "statusElapsedMs": 30909,
+          "phases": {
+            "source-setup": 2,
+            "database": 9013,
+            "source-processing": 117,
+            "comparing": 2054,
+            "saving": 15401,
+            "page-cache": 3760,
+            "finalizing": 13
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15089
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 3760
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2052
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 21265,
+          "windowMs": 54230,
+          "projectionMs": 1043,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5447,
+            "dashboard": null,
+            "totalMs": 30906
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbrgk6y-a0a26fcad47e",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 3262,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 7654,
+          "blockedOver50Ms": 9421,
+          "postLongestBlockMs": 88,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2227,
+          "rssPeakMiB": 4340,
+          "rssEndMiB": 3598,
+          "rssStartMiB": 3467,
+          "cagePeakUsedMiB": 3279,
+          "cagePeakCommittedMiB": 3392,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 1243,
+          "cageEndCommittedMiB": 2608,
+          "rssTimelineMiB": [
+            3680,
+            4071,
+            4283,
+            4289,
+            3298,
+            3423,
+            3863,
+            4137,
+            4340,
+            4338,
+            3962,
+            3967,
+            3957,
+            3957,
+            3957,
+            3957,
+            3957,
+            3957,
+            3957,
+            4013,
+            4306,
+            4132,
+            3598
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796556766460,
+          "ended": 1796556819696,
+          "windowEnd": 1796556849878,
+          "postStart": 1796556792382,
+          "refreshMs": 53236,
+          "statusElapsedMs": 53042,
+          "phases": {
+            "source-setup": 2,
+            "database": 7755,
+            "source-processing": 91,
+            "comparing": 1947,
+            "saving": 15165,
+            "page-cache": 27260,
+            "finalizing": 13
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 27260
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 14869
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1946
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 11
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 28169,
+          "windowMs": 83418,
+          "projectionMs": 1040,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5355,
+            "dashboard": null,
+            "totalMs": 53035
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "2339717b93535376",
+            "generation": "mxbrjlv7-953f1d36dfaf",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "f8ded46f7797",
+              "overview": "f8ded46f7797",
+              "orders": "f8ded46f7797",
+              "order-summary": "f8ded46f7797",
+              "collection-catalog": "d89a77fdb591"
+            },
+            "moduleChecksums": {
+              "cp": "0ad8c134bb8003c7",
+              "overview": "12faca016cb1dd77",
+              "orders": "02d9d00834d15f7a",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 23721,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2611,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 6797,
+          "blockedOver50Ms": 9049,
+          "postLongestBlockMs": 159,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2741,
+          "rssPeakMiB": 5824,
+          "rssEndMiB": 3517,
+          "rssStartMiB": 5258,
+          "cagePeakUsedMiB": 3769,
+          "cagePeakCommittedMiB": 3976,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 2047,
+          "cageEndCommittedMiB": 2684,
+          "rssTimelineMiB": [
+            5272,
+            5275,
+            4151,
+            4242,
+            4286,
+            4044,
+            4338,
+            4688,
+            4970,
+            4515,
+            4476,
+            4518,
+            4739,
+            4401,
+            4874,
+            5212,
+            5316,
+            5555,
+            5706,
+            5824,
+            5670,
+            5757,
+            5771,
+            5449,
+            5449,
+            5449,
+            5449,
+            4278,
+            4278,
+            4278,
+            4278,
+            3483,
+            3905,
+            3266,
+            3348,
+            3442,
+            3637,
+            3517
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:34:25.299Z"
+      },
+      "idleRssMiB": 3517,
+      "idleHeapMiB": 1277,
+      "idleMs": 15002,
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "0ee5e020d4aa2122d7558df0961b1ebba67e7a00",
+      "root": "/tmp/buyerlog-startup-refresh-phases-dNMdnD",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796556866040,
+          "ended": 1796556918660,
+          "windowEnd": 1796556945613,
+          "postStart": 1796556891869,
+          "refreshMs": 52620,
+          "statusElapsedMs": 51736,
+          "phases": {
+            "source-setup": 4,
+            "database": 6579,
+            "source-processing": 92,
+            "comparing": 2363,
+            "saving": 16120,
+            "page-cache": 25880,
+            "finalizing": 37
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 25880
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15846
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2363
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 24943,
+          "windowMs": 79573,
+          "projectionMs": 846,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7185,
+            "dashboard": null,
+            "totalMs": 51734
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +13855ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +14352ms",
+            "[PERF] DELTA_STORE_HYDRATED +14353ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbrlpl2-29b21ad25b19",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 22205,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2426,
+          "blocksOver200": 5,
+          "blockedOver200Ms": 6129,
+          "blockedOver50Ms": 7589,
+          "postLongestBlockMs": 174,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 1702,
+          "rssPeakMiB": 4379,
+          "rssEndMiB": 3171,
+          "rssStartMiB": 511,
+          "cagePeakUsedMiB": 3095,
+          "cagePeakCommittedMiB": 3194,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 2152,
+          "cageEndCommittedMiB": 2279,
+          "rssTimelineMiB": [
+            778,
+            1257,
+            1737,
+            1930,
+            1946,
+            1775,
+            3102,
+            3447,
+            3769,
+            3671,
+            2987,
+            2982,
+            3015,
+            3384,
+            3624,
+            4080,
+            3554,
+            3670,
+            3944,
+            4379,
+            4041,
+            3882,
+            3749,
+            3467,
+            3467,
+            3467,
+            3468,
+            3468,
+            3469,
+            3469,
+            3469,
+            2886,
+            3050,
+            3053,
+            3161,
+            3251,
+            3171
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796556947048,
+          "ended": 1796556974344,
+          "windowEnd": 1796556998876,
+          "postStart": 1796556970739,
+          "refreshMs": 27296,
+          "statusElapsedMs": 27237,
+          "phases": {
+            "source-setup": 3,
+            "database": 7666,
+            "source-processing": 88,
+            "comparing": 1796,
+            "saving": 13569,
+            "page-cache": 3556,
+            "finalizing": 11
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 13274
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 3555
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1795
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 22523,
+          "windowMs": 51828,
+          "projectionMs": 892,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 4431,
+            "dashboard": null,
+            "totalMs": 27235
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbrlpl2-29b21ad25b19",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2929,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 6825,
+          "blockedOver50Ms": 8128,
+          "postLongestBlockMs": 143,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2245,
+          "rssPeakMiB": 4382,
+          "rssEndMiB": 3582,
+          "rssStartMiB": 3472,
+          "cagePeakUsedMiB": 3364,
+          "cagePeakCommittedMiB": 3483,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 1244,
+          "cageEndCommittedMiB": 2602,
+          "rssTimelineMiB": [
+            3692,
+            4188,
+            4266,
+            4365,
+            3415,
+            3858,
+            4004,
+            4340,
+            4313,
+            3967,
+            3962,
+            3957,
+            3957,
+            3957,
+            3957,
+            3957,
+            3957,
+            3274,
+            3731,
+            4379,
+            4382,
+            3582,
+            3582
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796557004297,
+          "ended": 1796557050399,
+          "windowEnd": 1796557080079,
+          "postStart": 1796557026952,
+          "refreshMs": 46102,
+          "statusElapsedMs": 46015,
+          "phases": {
+            "source-setup": 2,
+            "database": 6966,
+            "source-processing": 85,
+            "comparing": 1834,
+            "saving": 13011,
+            "page-cache": 23362,
+            "finalizing": 12
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 23362
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 12739
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1833
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27668,
+          "windowMs": 75782,
+          "projectionMs": 973,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 4105,
+            "dashboard": null,
+            "totalMs": 46013
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "2339717b93535376",
+            "generation": "mxbroju4-1eacad9b1329",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "599c56162200",
+              "overview": "599c56162200",
+              "orders": "599c56162200",
+              "order-summary": "599c56162200",
+              "collection-catalog": "cbf20c079e7f"
+            },
+            "moduleChecksums": {
+              "cp": "075336a8edc0d294",
+              "overview": "12faca016cb1dd77",
+              "orders": "1d7745de366a96e3",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 20089,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2324,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 6031,
+          "blockedOver50Ms": 7608,
+          "postLongestBlockMs": 174,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2643,
+          "rssPeakMiB": 5648,
+          "rssEndMiB": 3334,
+          "rssStartMiB": 4418,
+          "cagePeakUsedMiB": 3689,
+          "cagePeakCommittedMiB": 3876,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 1947,
+          "cageEndCommittedMiB": 2795,
+          "rssTimelineMiB": [
+            4852,
+            5353,
+            5411,
+            4126,
+            3953,
+            4346,
+            4596,
+            4723,
+            4420,
+            4313,
+            4367,
+            4731,
+            5184,
+            5553,
+            5033,
+            5305,
+            5577,
+            5409,
+            5648,
+            5634,
+            5167,
+            5167,
+            5167,
+            3984,
+            3984,
+            3984,
+            3984,
+            3984,
+            3285,
+            3523,
+            3114,
+            3199,
+            3377,
+            3334,
+            3334
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:38:15.561Z"
+      },
+      "idleRssMiB": 3334,
+      "idleHeapMiB": 1287,
+      "idleMs": 15002,
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-WbrKcg",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796557096316,
+          "ended": 1796557147642,
+          "windowEnd": 1796557175297,
+          "postStart": 1796557122416,
+          "refreshMs": 51326,
+          "statusElapsedMs": 50413,
+          "phases": {
+            "source-setup": 3,
+            "database": 6575,
+            "source-processing": 124,
+            "comparing": 2219,
+            "saving": 16543,
+            "page-cache": 24277,
+            "finalizing": 47
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24277
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 16297
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2218
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 25653,
+          "windowMs": 78981,
+          "projectionMs": 921,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7434,
+            "dashboard": null,
+            "totalMs": 50410
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +13489ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +14305ms",
+            "[PERF] DELTA_STORE_HYDRATED +14307ms"
+          ],
+          "pageCache": {
+            "contextHash": "1e207733e0b6f341",
+            "generation": "mxbrqm8k-856edca584be",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "73c0e4aa52db",
+              "overview": "73c0e4aa52db",
+              "orders": "73c0e4aa52db",
+              "order-summary": "73c0e4aa52db",
+              "collection-catalog": "19fc2f146e40"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 20831,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2272,
+          "blocksOver200": 6,
+          "blockedOver200Ms": 6248,
+          "blockedOver50Ms": 7956,
+          "postLongestBlockMs": 232,
+          "postBlocksOver200": 1,
+          "postBlockedOver200Ms": 232,
+          "heapPeakMiB": 1516,
+          "rssPeakMiB": 4132,
+          "rssEndMiB": 3168,
+          "rssStartMiB": 1088,
+          "cagePeakUsedMiB": 2858,
+          "cagePeakCommittedMiB": 2964,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 1927,
+          "cageEndCommittedMiB": 2315,
+          "rssTimelineMiB": [
+            1144,
+            1116,
+            1577,
+            1739,
+            1809,
+            1616,
+            2895,
+            3142,
+            3737,
+            3631,
+            3326,
+            2848,
+            2895,
+            3210,
+            3416,
+            4072,
+            3536,
+            3992,
+            3919,
+            4107,
+            4097,
+            4132,
+            3498,
+            3498,
+            3498,
+            3499,
+            3499,
+            3499,
+            3499,
+            3499,
+            2506,
+            3105,
+            2993,
+            3074,
+            3247,
+            3168,
+            3168
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796557176704,
+          "ended": 1796557228978,
+          "windowEnd": 1796557252645,
+          "postStart": 1796557203920,
+          "refreshMs": 52274,
+          "statusElapsedMs": 52157,
+          "phases": {
+            "source-setup": 3,
+            "database": 8598,
+            "source-processing": 133,
+            "comparing": 2029,
+            "saving": 15448,
+            "page-cache": 24939,
+            "finalizing": 14
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24939
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15167
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2028
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 21658,
+          "windowMs": 75941,
+          "projectionMs": 781,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5544,
+            "dashboard": null,
+            "totalMs": 52154
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "dc70b072fbce6013",
+            "generation": "mxbrsdlt-fa4bcc95e0f5",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "7a3b88b89efe",
+              "overview": "7a3b88b89efe",
+              "orders": "7a3b88b89efe",
+              "order-summary": "7a3b88b89efe",
+              "collection-catalog": "7842ad641455"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 21440,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 3160,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 7467,
+          "blockedOver50Ms": 9896,
+          "postLongestBlockMs": 127,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2161,
+          "rssPeakMiB": 5393,
+          "rssEndMiB": 2561,
+          "rssStartMiB": 3396,
+          "cagePeakUsedMiB": 3833,
+          "cagePeakCommittedMiB": 3955,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 2063,
+          "cageEndCommittedMiB": 2131,
+          "rssTimelineMiB": [
+            3616,
+            3958,
+            4179,
+            4187,
+            3249,
+            3378,
+            3851,
+            3912,
+            4243,
+            4349,
+            3896,
+            3900,
+            4177,
+            3963,
+            4274,
+            4633,
+            4753,
+            5150,
+            5393,
+            5132,
+            5308,
+            5254,
+            4879,
+            4879,
+            4879,
+            4879,
+            4879,
+            3903,
+            3903,
+            3903,
+            3041,
+            3243,
+            2643,
+            2561
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796557258020,
+          "ended": 1796557308574,
+          "windowEnd": 1796557338107,
+          "postStart": 1796557286045,
+          "refreshMs": 50554,
+          "statusElapsedMs": 50527,
+          "phases": {
+            "source-setup": 3,
+            "database": 9653,
+            "source-processing": 108,
+            "comparing": 1989,
+            "saving": 15280,
+            "page-cache": 22501,
+            "finalizing": 13
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 22501
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15007
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1989
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 15
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 15
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 15
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 15
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 14
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 14
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27523,
+          "windowMs": 80087,
+          "projectionMs": 1084,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5608,
+            "dashboard": null,
+            "totalMs": 50525
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "9472fd574df551c3",
+            "generation": "mxbru349-bfb7a8f30080",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "ceebc0446bf4",
+              "overview": "ceebc0446bf4",
+              "orders": "ceebc0446bf4",
+              "order-summary": "ceebc0446bf4",
+              "collection-catalog": "1e58f5f71033"
+            },
+            "moduleChecksums": {
+              "cp": "cb624b0671c94dd8",
+              "overview": "12faca016cb1dd77",
+              "orders": "8a4262cb76f920f6",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 19275,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 3535,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 7478,
+          "blockedOver50Ms": 10961,
+          "postLongestBlockMs": 97,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2017,
+          "rssPeakMiB": 5496,
+          "rssEndMiB": 3326,
+          "rssStartMiB": 4157,
+          "cagePeakUsedMiB": 3746,
+          "cagePeakCommittedMiB": 3864,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 2015,
+          "cageEndCommittedMiB": 2658,
+          "rssTimelineMiB": [
+            4166,
+            4462,
+            4455,
+            3342,
+            3475,
+            3703,
+            3937,
+            4167,
+            4531,
+            4581,
+            4128,
+            4131,
+            4239,
+            4049,
+            4791,
+            4894,
+            5157,
+            5300,
+            5422,
+            5473,
+            5496,
+            5015,
+            5015,
+            5015,
+            5015,
+            4066,
+            4066,
+            4066,
+            4066,
+            3094,
+            3603,
+            3331,
+            3162,
+            3284,
+            3381,
+            3326
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:42:33.502Z"
+      },
+      "idleRssMiB": 3327,
+      "idleHeapMiB": 1277,
+      "idleMs": 15001,
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-Vlj6XU",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796557354255,
+          "ended": 1796557406362,
+          "windowEnd": 1796557433364,
+          "postStart": 1796557381481,
+          "refreshMs": 52107,
+          "statusElapsedMs": 51321,
+          "phases": {
+            "source-setup": 2,
+            "database": 7216,
+            "source-processing": 94,
+            "comparing": 2340,
+            "saving": 16847,
+            "page-cache": 24071,
+            "finalizing": 36
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24071
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 16654
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2340
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 24999,
+          "windowMs": 79109,
+          "projectionMs": 796,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7622,
+            "dashboard": null,
+            "totalMs": 51319
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +14236ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +15296ms",
+            "[PERF] DELTA_STORE_HYDRATED +15313ms"
+          ],
+          "pageCache": {
+            "contextHash": "c951dcafd153971a",
+            "generation": "mxbrw5z9-7ba489cddf0b",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "55f99a338551",
+              "overview": "55f99a338551",
+              "orders": "55f99a338551",
+              "order-summary": "55f99a338551",
+              "collection-catalog": "efe771fa1652"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 20805,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2428,
+          "blocksOver200": 6,
+          "blockedOver200Ms": 6592,
+          "blockedOver50Ms": 8484,
+          "postLongestBlockMs": 253,
+          "postBlocksOver200": 1,
+          "postBlockedOver200Ms": 253,
+          "heapPeakMiB": 1681,
+          "rssPeakMiB": 4743,
+          "rssEndMiB": 2666,
+          "rssStartMiB": 511,
+          "cagePeakUsedMiB": 2992,
+          "cagePeakCommittedMiB": 3097,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 1999,
+          "cageEndCommittedMiB": 2268,
+          "rssTimelineMiB": [
+            771,
+            1145,
+            1721,
+            1858,
+            1931,
+            1850,
+            2681,
+            3263,
+            3531,
+            3809,
+            3707,
+            3415,
+            3461,
+            3513,
+            3487,
+            4086,
+            4183,
+            4225,
+            4609,
+            4743,
+            4697,
+            3886,
+            3871,
+            3570,
+            3571,
+            3571,
+            3571,
+            3572,
+            3572,
+            3572,
+            2575,
+            3201,
+            2749,
+            2497,
+            2720,
+            2666,
+            2666
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796557434686,
+          "ended": 1796557486953,
+          "windowEnd": 1796557511244,
+          "postStart": 1796557461344,
+          "refreshMs": 52267,
+          "statusElapsedMs": 52244,
+          "phases": {
+            "source-setup": 2,
+            "database": 8268,
+            "source-processing": 135,
+            "comparing": 2006,
+            "saving": 15649,
+            "page-cache": 25571,
+            "finalizing": 34
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 25571
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15358
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2004
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 22280,
+          "windowMs": 76558,
+          "projectionMs": 818,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5501,
+            "dashboard": null,
+            "totalMs": 52237
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "eb5049007f2b410e",
+            "generation": "mxbrxwr5-f95fae22175f",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "3c84241b67f7",
+              "overview": "3c84241b67f7",
+              "orders": "3c84241b67f7",
+              "order-summary": "3c84241b67f7",
+              "collection-catalog": "7af8317c670b"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 22236,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2696,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 6928,
+          "blockedOver50Ms": 9014,
+          "postLongestBlockMs": 82,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2216,
+          "rssPeakMiB": 5202,
+          "rssEndMiB": 3045,
+          "rssStartMiB": 2963,
+          "cagePeakUsedMiB": 3923,
+          "cagePeakCommittedMiB": 4048,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 2154,
+          "cageEndCommittedMiB": 2610,
+          "rssTimelineMiB": [
+            3176,
+            3545,
+            3747,
+            3746,
+            3280,
+            3419,
+            3799,
+            4103,
+            4411,
+            4255,
+            3955,
+            3992,
+            4273,
+            4437,
+            5014,
+            5040,
+            4647,
+            5073,
+            5202,
+            5022,
+            5101,
+            5183,
+            4195,
+            4196,
+            4196,
+            4196,
+            4196,
+            4196,
+            4196,
+            4196,
+            3150,
+            3860,
+            3604,
+            3045,
+            3045
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796557517028,
+          "ended": 1796557569202,
+          "windowEnd": 1796557599636,
+          "postStart": 1796557543909,
+          "refreshMs": 52174,
+          "statusElapsedMs": 52158,
+          "phases": {
+            "source-setup": 4,
+            "database": 8984,
+            "source-processing": 139,
+            "comparing": 1956,
+            "saving": 14783,
+            "page-cache": 25273,
+            "finalizing": 16
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 25273
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 14509
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1954
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 28423,
+          "windowMs": 82608,
+          "projectionMs": 1140,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 4721,
+            "dashboard": null,
+            "totalMs": 52155
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "63bfa69fff20e2b8",
+            "generation": "mxbrzo7r-79d5efbe52af",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "f89e1871eeeb",
+              "overview": "f89e1871eeeb",
+              "orders": "f89e1871eeeb",
+              "order-summary": "f89e1871eeeb",
+              "collection-catalog": "1f231fedb0d0"
+            },
+            "moduleChecksums": {
+              "cp": "1a6f50257573cb10",
+              "overview": "12faca016cb1dd77",
+              "orders": "7f868b0f98b41fe3",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 21529,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 3305,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 7555,
+          "blockedOver50Ms": 9721,
+          "postLongestBlockMs": 143,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 1982,
+          "rssPeakMiB": 5637,
+          "rssEndMiB": 3495,
+          "rssStartMiB": 4180,
+          "cagePeakUsedMiB": 3870,
+          "cagePeakCommittedMiB": 4002,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 2150,
+          "cageEndCommittedMiB": 2646,
+          "rssTimelineMiB": [
+            4436,
+            4749,
+            4754,
+            3386,
+            3552,
+            3640,
+            4067,
+            4297,
+            4629,
+            4521,
+            4170,
+            4174,
+            4383,
+            4623,
+            4497,
+            4899,
+            5113,
+            5489,
+            5523,
+            5637,
+            5568,
+            5533,
+            5214,
+            4409,
+            4372,
+            4372,
+            4372,
+            4372,
+            4372,
+            4372,
+            3138,
+            3760,
+            3471,
+            3296,
+            3397,
+            3510,
+            3495,
+            3495
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:46:55.085Z"
+      },
+      "idleRssMiB": 3495,
+      "idleHeapMiB": 1277,
+      "idleMs": 15003,
+      "pair": 2
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "0ee5e020d4aa2122d7558df0961b1ebba67e7a00",
+      "root": "/tmp/buyerlog-startup-refresh-phases-zRFKoo",
+      "status": "ok",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796557615830,
+          "ended": 1796557667229,
+          "windowEnd": 1796557694372,
+          "postStart": 1796557642246,
+          "refreshMs": 51399,
+          "statusElapsedMs": 50447,
+          "phases": {
+            "source-setup": 2,
+            "database": 6710,
+            "source-processing": 114,
+            "comparing": 2289,
+            "saving": 16545,
+            "page-cache": 24001,
+            "finalizing": 41
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24001
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 16364
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2287
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 25140,
+          "windowMs": 78542,
+          "projectionMs": 796,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 7760,
+            "dashboard": null,
+            "totalMs": 50444
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +13946ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +14732ms",
+            "[PERF] DELTA_STORE_HYDRATED +14735ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbs1r4k-0b5ea2d028d5",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 20852,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2474,
+          "blocksOver200": 6,
+          "blockedOver200Ms": 6163,
+          "blockedOver50Ms": 7858,
+          "postLongestBlockMs": 205,
+          "postBlocksOver200": 1,
+          "postBlockedOver200Ms": 205,
+          "heapPeakMiB": 1683,
+          "rssPeakMiB": 4072,
+          "rssEndMiB": 2668,
+          "rssStartMiB": 512,
+          "cagePeakUsedMiB": 3050,
+          "cagePeakCommittedMiB": 3167,
+          "maxLiveWorkers": 2,
+          "workerPeakCommittedMiB": 2116,
+          "cageEndCommittedMiB": 1900,
+          "rssTimelineMiB": [
+            771,
+            1245,
+            1730,
+            1920,
+            1945,
+            1715,
+            2769,
+            3269,
+            3510,
+            3838,
+            3451,
+            3426,
+            3034,
+            3350,
+            3292,
+            3698,
+            3872,
+            3873,
+            3777,
+            4072,
+            4029,
+            4063,
+            3712,
+            3712,
+            3712,
+            3712,
+            3712,
+            3712,
+            3712,
+            3712,
+            2500,
+            3041,
+            3012,
+            3098,
+            3280,
+            2668,
+            2668
+          ]
+        },
+        {
+          "name": "warm1",
+          "started": 1796557695710,
+          "ended": 1796557723796,
+          "windowEnd": 1796557747457,
+          "postStart": 1796557720360,
+          "refreshMs": 28086,
+          "statusElapsedMs": 28017,
+          "phases": {
+            "source-setup": 3,
+            "database": 7546,
+            "source-processing": 138,
+            "comparing": 1834,
+            "saving": 14308,
+            "page-cache": 3363,
+            "finalizing": 16
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 14019
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 3363
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1833
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 21653,
+          "windowMs": 51747,
+          "projectionMs": 826,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 4704,
+            "dashboard": null,
+            "totalMs": 28015
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbs1r4k-0b5ea2d028d5",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2683,
+          "blocksOver200": 4,
+          "blockedOver200Ms": 6500,
+          "blockedOver50Ms": 8325,
+          "postLongestBlockMs": 81,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2150,
+          "rssPeakMiB": 4468,
+          "rssEndMiB": 3553,
+          "rssStartMiB": 2894,
+          "cagePeakUsedMiB": 2810,
+          "cagePeakCommittedMiB": 2918,
+          "maxLiveWorkers": 1,
+          "workerPeakCommittedMiB": 1012,
+          "cageEndCommittedMiB": 2655,
+          "rssTimelineMiB": [
+            3135,
+            3492,
+            3688,
+            3741,
+            3352,
+            3814,
+            3946,
+            4288,
+            4339,
+            3900,
+            3900,
+            3891,
+            3891,
+            3891,
+            3891,
+            3891,
+            3891,
+            3891,
+            3918,
+            4468,
+            4082,
+            3553,
+            3553
+          ]
+        },
+        {
+          "name": "changed",
+          "started": 1796557752907,
+          "ended": 1796557803275,
+          "windowEnd": 1796557834366,
+          "postStart": 1796557778577,
+          "refreshMs": 50368,
+          "statusElapsedMs": 50266,
+          "phases": {
+            "source-setup": 6,
+            "database": 8193,
+            "source-processing": 87,
+            "comparing": 1877,
+            "saving": 14501,
+            "page-cache": 24600,
+            "finalizing": 11
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 24600
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 14235
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1876
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 29079,
+          "windowMs": 81459,
+          "projectionMs": 992,
+          "projectionBytes": 138686415,
+          "projectionWireBytes": 10161031,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5036,
+            "dashboard": null,
+            "totalMs": 50264
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "2339717b93535376",
+            "generation": "mxbs4orq-dcd670c45217",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "f2fdd3ca4f02",
+              "overview": "f2fdd3ca4f02",
+              "orders": "f2fdd3ca4f02",
+              "order-summary": "f2fdd3ca4f02",
+              "collection-catalog": "2ebef1a46a23"
+            },
+            "moduleChecksums": {
+              "cp": "08befaf58ab30b99",
+              "overview": "12faca016cb1dd77",
+              "orders": "80550d382e8e99ba",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 21149,
+            "queueWaitMs": null
+          },
+          "longestBlockMs": 2632,
+          "blocksOver200": 5,
+          "blockedOver200Ms": 6737,
+          "blockedOver50Ms": 8714,
+          "postLongestBlockMs": 171,
+          "postBlocksOver200": 0,
+          "postBlockedOver200Ms": 0,
+          "heapPeakMiB": 2707,
+          "rssPeakMiB": 5837,
+          "rssEndMiB": 3258,
+          "rssStartMiB": 5148,
+          "cagePeakUsedMiB": 3732,
+          "cagePeakCommittedMiB": 3941,
+          "maxLiveWorkers": 4,
+          "workerPeakCommittedMiB": 2003,
+          "cageEndCommittedMiB": 2712,
+          "rssTimelineMiB": [
+            5160,
+            5163,
+            4101,
+            4159,
+            4206,
+            4000,
+            4225,
+            4409,
+            4787,
+            4709,
+            4335,
+            4351,
+            4488,
+            4358,
+            5059,
+            5130,
+            5326,
+            5486,
+            5837,
+            5456,
+            5562,
+            5696,
+            5256,
+            5256,
+            5256,
+            5256,
+            5256,
+            4017,
+            4014,
+            4014,
+            3096,
+            3490,
+            3229,
+            3069,
+            3160,
+            3300,
+            3258,
+            3258
+          ]
+        }
+      ],
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T11:50:49.815Z"
+      },
+      "idleRssMiB": 3258,
+      "idleHeapMiB": 1277,
+      "idleMs": 15004,
+      "pair": 2
+    }
+  ]
+}
