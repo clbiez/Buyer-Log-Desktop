@@ -25,6 +25,7 @@
  *   projectionMs / projectionBytes   yenileme sonrası istemcinin tam CP projeksiyonunu indirmesi
  *   outputs          eşdeğerlik özetleri (--hash): anlık görüntü, sayfa önbelleği modülleri (gzip açılmış),
  *                    HTTP projeksiyonları ve arşiv; zaman damgası/nesil alanları normalize edilir.
+ *   cagePeak*MiB     (yalnız --source model) ana + canlı bütün işçilerin JS heap toplamının tepe değeri (used / committed)
  *   idleRssMiB       son yenilemeden --idle-ms (30 sn) sonra boştaki RSS (kalıcı düzey; tepe değil)
  * Çiftler dönüşümlüdür (M,A / A,M / M,A). Seçenekler: --out FILE --keep-fixture --hash --cpu-profile DIR (yalnız teşhis)
  */
@@ -265,6 +266,15 @@ async function runOnce({ appRoot, label, source, opts, log }) {
       entry.heapPeakMiB = samples.length ? Math.max(...samples.map(s => s[1])) : null; entry.rssPeakMiB = samples.length ? Math.max(...samples.map(s => s[2])) : null;
       entry.rssEndMiB = samples.length ? samples[samples.length - 1][2] : null;
       entry.rssStartMiB = samples.length ? samples[0][2] : null;
+      // Data Model preload'u ana + işçi JS heap'lerini 100 ms'de bir örnekler (Electron işaretçi kafesi vekili,
+      // benchmark-post-refresh-window.js ile aynı tanım): aynı anda ana + canlı bütün işçilerin heap toplamı.
+      const cage = (loop.heap || []).filter(([at]) => at >= entry.started && at <= entry.windowEnd);
+      if (cage.length) {
+        const total = (sample, index) => sample[index] + sample[3].reduce((sum, worker) => sum + worker[index], 0);
+        entry.cagePeakUsedMiB = Math.max(...cage.map(sample => total(sample, 1))); entry.cagePeakCommittedMiB = Math.max(...cage.map(sample => total(sample, 2)));
+        entry.maxLiveWorkers = Math.max(...cage.map(sample => sample[3].length)); entry.workerPeakCommittedMiB = Math.max(0, ...cage.flatMap(sample => sample[3].map(worker => worker[2])));
+        entry.cageEndCommittedMiB = total(cage[cage.length - 1], 2);
+      }
       // 2 sn'lik dilimlerde en yüksek RSS (pencere boyunca seyir; tepe ve kalıcı düzey ayrımı için).
       entry.rssTimelineMiB = []; for (let i = 0; i < samples.length; i += 8) entry.rssTimelineMiB.push(Math.max(...samples.slice(i, i + 8).map(s => s[2])));
     }
@@ -291,7 +301,7 @@ async function main() {
       for (const [label, appRoot] of order) { const r = await runOnce({ appRoot, label, source, opts, log }); r.pair = pair; runs.push(r); if (r.status !== 'ok') log(r.error); }
     }
   } finally { if (!opts.keepFixture) removeTemp(source.holder); }
-  const metrics = ['refreshMs', 'captureMs', 'windowMs', 'projectionMs', 'projectionBytes', 'longestBlockMs', 'blocksOver200', 'blockedOver200Ms', 'blockedOver50Ms', 'postLongestBlockMs', 'postBlocksOver200', 'postBlockedOver200Ms', 'heapPeakMiB', 'rssPeakMiB', 'rssEndMiB'];
+  const metrics = ['refreshMs', 'captureMs', 'windowMs', 'projectionMs', 'projectionBytes', 'longestBlockMs', 'blocksOver200', 'blockedOver200Ms', 'blockedOver50Ms', 'postLongestBlockMs', 'postBlocksOver200', 'postBlockedOver200Ms', 'heapPeakMiB', 'rssPeakMiB', 'rssEndMiB', 'cagePeakCommittedMiB', 'cagePeakUsedMiB', 'workerPeakCommittedMiB', 'maxLiveWorkers', 'cageEndCommittedMiB'];
   const names = [...new Set(runs.flatMap(r => r.refreshes.map(e => e.name)))];
   const pick = (label, name, metric) => runs.filter(r => r.label === label && r.status === 'ok').map(r => (r.refreshes.find(e => e.name === name) || {})[metric]);
   const phaseNames = [...new Set(runs.flatMap(r => r.refreshes.flatMap(e => Object.keys(e.phases || {}))))];

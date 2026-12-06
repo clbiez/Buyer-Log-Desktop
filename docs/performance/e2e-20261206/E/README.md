@@ -150,23 +150,224 @@ toplam ~14 sn CPU. Bu çalışmada dokunulmadı (bkz. §6).
 ## 4 · L2 sonuçları
 
 <!-- L2-TABLES-BEGIN -->
-> **ARA DURUM (07:15 UTC):** Data Model ve xlsx serileri ölçüm betiğindeki bir soket hatası nedeniyle yeniden
-> koşuluyor ("girdi değişti" adımı ve blok/bellek ölçüleri ilk seride eksik kaldı). Aşağıdaki süreler ilk serinin
-> geçerli kısmıdır (3 dönüşümlü çift, yalnız süre); tam tablolar seri bitince bu bölümün yerini alacak.
+Hepsi aynı makinede, dönüşümlü sırayla (M,A / A,M / M,A), her koşu taze süreç ve taze veri kökü. Aday kodu `06b50aa`.
+Ham raporlar bu klasörde (`l2-*.json`).
 
-| Senaryo | Ölçü | Main medyan (ham) | Aday medyan (ham) |
-| --- | --- | --- | --- |
-| Data Model 60k · soğuk | yenileme (ms) | 68.538 (64.917 / 70.690 / 68.538) | 68.437 (65.336 / 68.437 / 71.485) |
-| Data Model 60k · kaynak değişmeden | yenileme (ms) | 64.586 (60.465 / 71.461 / 64.586) | **35.605** (35.605 / 34.611 / 36.457) |
-| Data Model 60k · kaynak değişmeden | sayfa önbelleği fazı (ms) | 32.758 (31.207 / 37.114 / 32.758) | **4.813** (4.813 / 4.411 / 4.859) |
-| xlsx 30k · soğuk | yenileme (ms) | 24.692 (23.920 / 25.864 / 24.692) | 24.577 (26.000 / 24.577 / 23.892) |
-| xlsx 30k · kaynak değişmeden | yenileme (ms) | 12.512 (12.512 / 13.226 / 12.172) | 12.304 (11.997 / 12.495 / 12.304) |
+### 4.1 · Data Model yolu, 60k — `l2-model-60k.json`
 
-Yenileme sonrası pencere (`benchmark-post-refresh-window.js`, 60k Data Model, 6000 not → tam yeniden üretim yolu,
-3 dönüşümlü çift — `l2-post-refresh-window-60k.json`): yenileme 66.847 → 65.782 ms · pencere 99.151 → 97.855 ms ·
-tepe RSS 5.961 → 5.971 MiB · tepe heap 2.277 → 2.276 MiB · yenileme sonrası en uzun blok 217 → 352 ms
-(ham: Main 129 / 293 / 217, aday 138 / 472 / 352; bu senaryoda iki kol aynı kod yolunu koşar, fark için ek 3 çift
-koşuluyor).
+Kaynak: model · 60000 satır · 3 dönüşümlü çift · Node v22.23.5 · 4 vCPU
+
+**Soğuk (`cold`)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 64463 | 62938 | -1525 (-2.4%) | 64463 / 64607 / 64119 | 60113 / 62938 / 65044 |
+| Pencere: POST → işaret + 2 sn (ms) | 92726 | 91022 | -1704 (-1.8%) | 92553 / 93598 / 92726 | 87970 / 91022 / 93201 |
+| Yenileme bitişi → işaret (ms) | 26595 | 26085 | -510 (-1.9%) | 26088 / 26978 / 26595 | 25856 / 26085 / 26156 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 932 | 1025 | +93 (10.0%) | 1225 / 932 / 908 | 935 / 1025 / 1043 |
+| En uzun olay döngüsü bloğu (ms) | 2830 | 2858 | +28 (1.0%) | 2830 / 2947 / 2711 | 2858 / 2898 / 2824 |
+| >200 ms blok sayısı | 7 | 7 | +0 (0.0%) | 7 / 7 / 8 | 6 / 7 / 7 |
+| >200 ms blok toplamı (ms) | 8345 | 8091 | -254 (-3.0%) | 7729 / 8345 / 8392 | 7296 / 8091 / 8149 |
+| Yenileme sonrası en uzun blok (ms) | 367 | 358 | -9 (-2.5%) | 307 / 367 / 561 | 255 / 432 / 358 |
+| Yenileme sonrası >200 ms blok sayısı | 2 | 2 | +0 (0.0%) | 2 / 2 / 2 | 1 / 2 / 2 |
+| Tepe heap (MiB) | 1688 | 1686 | -2 (-0.1%) | 1688 / 1701 / 1661 | 1700 / 1672 / 1686 |
+| Tepe RSS (MiB) | 4412 | 4782 | +370 (8.4%) | 4550 / 4412 / 4352 | 4923 / 4782 / 4239 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| database | 8800 | 8073 | 7383 / 9023 / 8800 | 8073 / 7793 / 8530 |
+| source-processing | 129 | 144 | 106 / 129 / 182 | 136 / 144 / 157 |
+| comparing | 3035 | 2885 | 2699 / 3217 / 3035 | 2561 / 2888 / 2885 |
+| saving | 20695 | 19973 | 21237 / 20427 / 20695 | 19153 / 19973 / 21013 |
+| page-cache | 29486 | 29704 | 30778 / 29486 / 29299 | 28353 / 29704 / 30135 |
+| finalizing | 354 | 356 | 309 / 369 / 354 | 65 / 430 / 356 |
+
+**Kaynak değişmeden (`warm1`)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 59924 | 31943 | -27981 (-46.7%) | 59924 / 60323 / 59633 | 31114 / 31943 / 32214 |
+| Pencere: POST → işaret + 2 sn (ms) | 84936 | 56800 | -28136 (-33.1%) | 84936 / 85514 / 84885 | 55634 / 57136 / 56800 |
+| Yenileme bitişi → işaret (ms) | 23180 | 22575 | -605 (-2.6%) | 23000 / 23180 / 23242 | 22491 / 23183 / 22575 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 1091 | 1003 | -88 (-8.1%) | 1316 / 1060 / 1091 | 960 / 1051 / 1003 |
+| En uzun olay döngüsü bloğu (ms) | 3224 | 2952 | -272 (-8.4%) | 3271 / 3224 / 3115 | 1875 / 2952 / 2972 |
+| >200 ms blok sayısı | 5 | 4 | -1 (-20.0%) | 5 / 5 / 4 | 3 / 4 / 4 |
+| >200 ms blok toplamı (ms) | 8014 | 7806 | -208 (-2.6%) | 8014 / 8047 / 7553 | 4225 / 7806 / 7810 |
+| Yenileme sonrası en uzun blok (ms) | 182 | 82 | -100 (-54.9%) | 166 / 205 / 182 | 82 / 79 / 83 |
+| Yenileme sonrası >200 ms blok sayısı | 0 | 0 | 0 | 0 / 1 / 0 | 0 / 0 / 0 |
+| Tepe heap (MiB) | 2232 | 2238 | +6 (0.3%) | 2209 / 2236 / 2232 | 2245 / 2229 / 2238 |
+| Tepe RSS (MiB) | 5334 | 4507 | -827 (-15.5%) | 5293 / 5345 / 5334 | 4524 / 4507 / 4386 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| database | 8832 | 8514 | 9015 / 8618 / 8832 | 8514 / 8158 / 8631 |
+| source-processing | 114 | 100 | 118 / 101 / 114 | 100 / 107 / 92 |
+| comparing | 2131 | 2255 | 1903 / 2146 / 2131 | 1870 / 2286 / 2255 |
+| saving | 17121 | 16716 | 17432 / 17121 / 16711 | 15742 / 16996 / 16716 |
+| page-cache | 31195 | 3899 | 30804 / 31690 / 31195 | 4239 / 3764 / 3899 |
+
+**Girdi değişti (`changed`: bir satıra not)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 59951 | 60020 | +69 (0.1%) | 59577 / 64111 / 59951 | 59195 / 60649 / 60020 |
+| Pencere: POST → işaret + 2 sn (ms) | 93621 | 92172 | -1449 (-1.5%) | 92474 / 97106 / 93621 | 91292 / 92212 / 92172 |
+| Yenileme bitişi → işaret (ms) | 30981 | 30084 | -897 (-2.9%) | 30886 / 30981 / 31652 | 30084 / 29546 / 30141 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 1275 | 1422 | +147 (11.5%) | 1275 / 1358 / 1256 | 1271 / 1525 / 1422 |
+| En uzun olay döngüsü bloğu (ms) | 3510 | 3414 | -96 (-2.7%) | 3510 / 4155 / 3236 | 3292 / 3481 / 3414 |
+| >200 ms blok sayısı | 5 | 4 | -1 (-20.0%) | 4 / 5 / 5 | 4 / 5 / 4 |
+| >200 ms blok toplamı (ms) | 8331 | 8219 | -112 (-1.3%) | 8331 / 9182 / 8179 | 7887 / 8219 / 8279 |
+| Yenileme sonrası en uzun blok (ms) | 204 | 197 | -7 (-3.4%) | 169 / 219 / 204 | 161 / 228 / 197 |
+| Yenileme sonrası >200 ms blok sayısı | 1 | 0 | -1 (-100.0%) | 0 / 1 / 1 | 0 / 1 / 0 |
+| Tepe heap (MiB) | 2034 | 2079 | +45 (2.2%) | 2034 / 2037 / 1964 | 2072 / 2081 / 2079 |
+| Tepe RSS (MiB) | 5398 | 5689 | +291 (5.4%) | 5541 / 5340 / 5398 | 5689 / 5860 / 5590 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| database | 9510 | 8922 | 9209 / 11218 / 9510 | 8699 / 8922 / 9183 |
+| source-processing | 117 | 123 | 117 / 115 / 151 | 119 / 123 / 147 |
+| comparing | 2206 | 2135 | 2206 / 2104 / 2214 | 2135 / 2040 / 2339 |
+| saving | 17343 | 16648 | 17343 / 17382 / 16323 | 16547 / 16648 / 17197 |
+| page-cache | 30687 | 30588 | 29370 / 31898 / 30687 | 30588 / 31616 / 29999 |
+
+Boşta RSS (son yenilemeden 15 sn sonra, MiB): Main 3000 (3115 / 2822 / 3000) · Aday 3308 (3091 / 3466 / 3308)
+
+| Çift | Yenileme | Projeksiyon | Sayfa önbelleği modülleri | Ham bayt | Anlık görüntü içerik anahtarı | P&G arşivi | Sonuç |
+| ---: | --- | --- | --- | --- | --- | --- | --- |
+| 1 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 1 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 1 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+| 2 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 2 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 2 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+| 3 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 3 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 3 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+
+Örnek özetler (çift 1, cold): CP projeksiyon sha256[0:16] `8bc3d34a51fc2afb` · anlık görüntü içerik anahtarı `605fdd442d5dd207` · arşiv (normalize) `d6c21e96224d6792`
+
+### 4.2 · xlsx yolu, 30k — `l2-xlsx-30k.json`
+
+Kaynak: xlsx · 30000 satır · 3 dönüşümlü çift · Node v22.23.5 · 4 vCPU
+
+**Soğuk (`cold`)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 24747 | 23829 | -918 (-3.7%) | 24311 / 24747 / 27786 | 23511 / 23829 / 27623 |
+| Pencere: POST → işaret + 2 sn (ms) | 46210 | 44731 | -1479 (-3.2%) | 45325 / 46210 / 48555 | 44560 / 44731 / 48876 |
+| Yenileme bitişi → işaret (ms) | 19007 | 19040 | +33 (0.2%) | 19007 / 19455 / 18763 | 19040 / 18894 / 19247 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 476 | 457 | -19 (-4.0%) | 501 / 460 / 476 | 429 / 483 / 457 |
+| En uzun olay döngüsü bloğu (ms) | 808 | 704 | -104 (-12.9%) | 808 / 714 / 817 | 704 / 616 / 830 |
+| >200 ms blok sayısı | 5 | 5 | +0 (0.0%) | 5 / 5 / 5 | 5 / 4 / 5 |
+| >200 ms blok toplamı (ms) | 2021 | 1957 | -64 (-3.2%) | 2021 / 2009 / 2165 | 1957 / 1606 / 2241 |
+| Yenileme sonrası en uzun blok (ms) | 113 | 98 | -15 (-13.3%) | 113 / 109 / 120 | 90 / 98 / 119 |
+| Yenileme sonrası >200 ms blok sayısı | 0 | 0 | 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tepe heap (MiB) | 408 | 418 | +10 (2.5%) | 400 / 408 / 431 | 428 / 418 / 413 |
+| Tepe RSS (MiB) | 1744 | 1748 | +4 (0.2%) | 1760 / 1744 / 1726 | 1768 / 1748 / 1747 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| asas-excel-parse | 5831 | 5306 | 5644 / 5831 / 7086 | 5306 / 5280 / 6574 |
+| antrepo-excel-parse | 1014 | 985 | 1010 / 1014 / 1015 | 985 / 964 / 1215 |
+| comparing | 701 | 693 | 700 / 701 / 842 | 666 / 693 / 817 |
+| saving | 5517 | 5386 | 5517 / 5317 / 6213 | 5386 / 5139 / 6066 |
+| page-cache | 11318 | 11161 | 10885 / 11318 / 12085 | 10717 / 11161 / 12422 |
+
+**Kaynak değişmeden (`warm1`)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 12365 | 11809 | -556 (-4.5%) | 12365 / 12619 / 12283 | 11809 / 11765 / 13270 |
+| Pencere: POST → işaret + 2 sn (ms) | 32612 | 31781 | -831 (-2.5%) | 32662 / 32612 / 31822 | 31781 / 31713 / 33334 |
+| Yenileme bitişi → işaret (ms) | 17985 | 17971 | -14 (-0.1%) | 18296 / 17985 / 17537 | 17971 / 17946 / 18050 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 485 | 481 | -4 (-0.8%) | 509 / 419 / 485 | 455 / 579 / 481 |
+| En uzun olay döngüsü bloğu (ms) | 1101 | 1070 | -31 (-2.8%) | 1101 / 1060 / 1176 | 1007 / 1070 / 1091 |
+| >200 ms blok sayısı | 3 | 4 | +1 (33.3%) | 4 / 3 / 3 | 4 / 3 / 4 |
+| >200 ms blok toplamı (ms) | 2272 | 2327 | +55 (2.4%) | 2483 / 2272 / 2217 | 2327 / 2142 / 2576 |
+| Yenileme sonrası en uzun blok (ms) | 82 | 84 | +2 (2.4%) | 87 / 80 / 82 | 80 / 84 / 87 |
+| Yenileme sonrası >200 ms blok sayısı | 0 | 0 | 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tepe heap (MiB) | 572 | 571 | -1 (-0.2%) | 532 / 572 / 584 | 530 / 588 / 571 |
+| Tepe RSS (MiB) | 1731 | 1682 | -49 (-2.8%) | 1731 / 1743 / 1731 | 1708 / 1681 / 1682 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| asas-excel-parse | 5927 | 5595 | 5927 / 5934 / 5831 | 5595 / 5005 / 6340 |
+| antrepo-excel-parse | 1032 | 914 | 1024 / 1032 / 1111 | 914 / 909 / 1074 |
+| comparing | 836 | 837 | 836 / 812 / 866 | 743 / 837 / 850 |
+| saving | 3447 | 3734 | 3447 / 3670 / 3376 | 3481 / 3734 / 3809 |
+| page-cache | 986 | 1041 | 986 / 1019 / 970 | 937 / 1186 / 1041 |
+
+**Girdi değişti (`changed`: bir satıra not)**
+
+| Ölçü | Main medyan | Aday medyan | Fark | Main ham | Aday ham |
+| --- | ---: | ---: | ---: | --- | --- |
+| Yenileme süresi (ms) | 23729 | 22548 | -1181 (-5.0%) | 22373 / 23729 / 26886 | 22548 / 21489 / 24529 |
+| Pencere: POST → işaret + 2 sn (ms) | 46528 | 44735 | -1793 (-3.9%) | 45003 / 46528 / 51258 | 44735 / 43757 / 47175 |
+| Yenileme bitişi → işaret (ms) | 20797 | 20266 | -531 (-2.6%) | 20618 / 20797 / 22370 | 20185 / 20266 / 20644 |
+| Yenileme sonrası CP projeksiyon indirme (ms) | 780 | 712 | -68 (-8.7%) | 818 / 780 / 735 | 555 / 855 / 712 |
+| En uzun olay döngüsü bloğu (ms) | 1135 | 1048 | -87 (-7.7%) | 1014 / 1471 / 1135 | 1236 / 847 / 1048 |
+| >200 ms blok sayısı | 3 | 4 | +1 (33.3%) | 3 / 3 / 4 | 4 / 4 / 3 |
+| >200 ms blok toplamı (ms) | 2711 | 2209 | -502 (-18.5%) | 2232 / 2790 / 2711 | 2532 / 2190 / 2209 |
+| Yenileme sonrası en uzun blok (ms) | 86 | 85 | -1 (-1.2%) | 86 / 82 / 87 | 85 / 86 / 80 |
+| Yenileme sonrası >200 ms blok sayısı | 0 | 0 | 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Tepe heap (MiB) | 537 | 531 | -6 (-1.1%) | 539 / 534 / 537 | 522 / 531 / 535 |
+| Tepe RSS (MiB) | 2215 | 2263 | +48 (2.2%) | 2249 / 2215 / 2179 | 2263 / 2209 / 2301 |
+
+| Faz (ms) | Main medyan | Aday medyan | Main ham | Aday ham |
+| --- | ---: | ---: | --- | --- |
+| asas-excel-parse | 6175 | 5407 | 5631 / 6175 / 6412 | 5237 / 5407 / 6243 |
+| antrepo-excel-parse | 1018 | 974 | 946 / 1018 / 1038 | 974 / 912 / 1059 |
+| comparing | 900 | 841 | 777 / 1228 / 900 | 1018 / 634 / 841 |
+| saving | 3889 | 3798 | 3763 / 3889 / 4376 | 3974 / 3798 / 3793 |
+| page-cache | 11293 | 11222 | 11149 / 11293 / 14080 | 11222 / 10682 / 12480 |
+
+Boşta RSS (son yenilemeden 15 sn sonra, MiB): Main 1006 (941 / 1006 / 1053) · Aday 932 (928 / 932 / 1008)
+
+| Çift | Yenileme | Projeksiyon | Sayfa önbelleği modülleri | Ham bayt | Anlık görüntü içerik anahtarı | P&G arşivi | Sonuç |
+| ---: | --- | --- | --- | --- | --- | --- | --- |
+| 1 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 1 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 1 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+| 2 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 2 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 2 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+| 3 | cold | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 3 | warm1 | eşit | eşit | eşit | eşit | eşit | EŞİT |
+| 3 | changed | eşit | eşit | farklı (not saati) | eşit | eşit | EŞİT |
+
+Örnek özetler (çift 1, cold): CP projeksiyon sha256[0:16] `9ef3c517d0066bed` · anlık görüntü içerik anahtarı `27301d3d04ca20bf` · arşiv (normalize) `0c3eaa3df18e3e4c`
+
+### 4.3 · Yenileme sonrası pencere (mevcut araç) — `l2-post-refresh-window-60k.json`, `-b.json`
+
+`benchmark-post-refresh-window.js`, Data Model 60k, ilk yenilemeden sonra 6000 satıra not (override büyür, bütün girdi
+anahtarları değişir → tam yeniden üretim yolu), ölçülen ikinci yenileme. Bu senaryoda iki kol **aynı kod yolunu**
+koşar (yeniden kullanım olamaz). İlk seride "yenileme sonrası en uzun blok" medyanı adayda yüksek çıktığı için
+3 çift daha koşuldu; toplam 6 dönüşümlü çift.
+
+| Ölçü | Main medyan A / B | Aday medyan A / B | Main ham (A · B) | Aday ham (A · B) |
+| --- | ---: | ---: | --- | --- |
+| Yenileme (ms) | 66.847 / 73.258 | 65.782 / 70.732 | 78.184, 66.847, 66.692 · 81.075, 73.258, 71.625 | 65.701, 69.189, 65.782 · 70.732, 69.734, 70.856 |
+| Sayfa önbelleği yazımı (ms) | 34.058 / 35.110 | 32.550 / 33.990 | 38.430, 34.058, 32.292 · 41.895, 35.110, 33.506 | 32.186, 35.134, 32.550 · 33.228, 33.990, 35.737 |
+| Pencere (ms) | 99.151 / 107.461 | 97.855 / 103.887 | 111.138, 98.992, 99.151 · 116.748, 107.461, 105.833 | 97.178, 100.522, 97.855 · 103.887, 102.907, 105.479 |
+| Yenileme sonrası en uzun blok (ms) | 217 / 149 | 352 / 153 | 129, 293, 217 · 195, 142, 149 | 138, 472, 352 · 153, 113, 305 |
+| Yenileme sonrası >200 ms blok sayısı | 1 / 0 | 1 / 0 | 0, 2, 1 · 0, 0, 0 | 0, 1, 1 · 0, 0, 1 |
+| En uzun blok, yenileme dahil (ms) | 4.624 / 5.117 | 4.669 / 4.435 | 5.326, 4.624, 4.435 · 3.642, 5.117, 5.215 | 5.031, 4.669, 4.483 · 4.435, 4.582, 3.984 |
+| >200 ms blok sayısı | 6 / 6 | 6 / 5 | 7, 6, 5 · 8, 6, 6 | 5, 6, 6 · 8, 5, 5 |
+| Tepe heap, ana iş parçacığı (MiB) | 2.277 / 2.265 | 2.276 / 2.262 | 2.283, 2.277, 2.245 · 2.125, 2.276, 2.265 | 2.276, 2.275, 2.280 · 2.281, 2.262, 2.259 |
+| Tepe RSS (MiB) | 5.961 / 6.443 | 5.971 / 5.932 | 5.936, 5.961, 6.036 · 6.515, 6.174, 6.443 | 5.913, 6.047, 5.971 · 6.994, 5.879, 5.932 |
+| Kafes vekili: ana + işçi heap, committed (MiB) | 4.249 / 4.063 | 4.254 / 4.251 | 4.042, 4.297, 4.249 · 4.063, 4.246, 4.005 | 4.254, 4.166, 4.261 · 4.251, 4.262, 4.215 |
+
+Okuma: süre ve blok ölçülerinde aday Main'den kötü değil. "Yenileme sonrası en uzun blok" 6 çiftte Main 129–293,
+aday 113–472 ms; >200 ms blok sayısı toplamı iki kolda da 3. Aynı kod yolunda bu fark **gürültüdür** [Muhtemel]:
+adayda bu pencereye iş ekleyen bir değişiklik yok. Kafes vekili Main'de iki kümeli (≈4,0 ve ≈4,25 GB), adayda hep üst
+kümede; fark ≤ ~250 MiB ve Main'in kendi dağılımının içinde.
+
+### 4.4 · Güncelleme sonrası ilk açılış — `upgrade-check-30k.json`
+
+Main'in yazdığı önbellek üzerinde aday: Genel Bakış / CP / Siparişler `X-Page-Cache: hit`, aynı nesil, aynı sha256;
+süreler Main'in aynı kökü yeniden açmasıyla aynı düzeyde (CP 426 ms / 416 ms, Siparişler 586 / 619 ms). **PASS.**
+
 <!-- L2-TABLES-END -->
 
 ## 5 · Sonuç
