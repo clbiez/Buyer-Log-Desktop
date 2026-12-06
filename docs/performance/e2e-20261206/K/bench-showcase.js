@@ -65,6 +65,6 @@ const delay = ms => new Promise(r => setTimeout(r, ms)); const report = { app, d
   };
   const seed = async () => { await page.evaluate(() => { const H = window.BLOverviewHome, L = window.BLOverviewLayout; let st = H.state(); st = L.addWidget(st, 'collectionPreview', 0); st = L.addWidget(st, 'collectionSummary', 0); (window.BLStorage || localStorage).setItem(H.STORAGE_KEY, JSON.stringify(st)); H.reload(); }); };
   if (shown) { await page.goto(base + '/?module=overview', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('[data-boot-continue]', { timeout: 300000 }); await page.click('[data-boot-continue]'); await page.waitForFunction(() => !document.getElementById('blBootGuard'), null, { timeout: 300000 }); await seed(); await delay(500); }
-  await run('load-1', false); await run('load-2', true);
+  await run('load-1', false); await run('load-2', true); if (process.argv.includes('--loads3')) await run('load-3', true);
   report.server = { port }; fs.writeFileSync(out, JSON.stringify(report, null, 2)); await ctx.close(); server.kill(); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

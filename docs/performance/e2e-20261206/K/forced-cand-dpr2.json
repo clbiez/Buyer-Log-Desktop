@@ -1,0 +1,217 @@
+{
+  "app": "/home/user/Buyer-Log-Desktop/resources/app",
+  "dpr": 2,
+  "shown": false,
+  "force": true,
+  "scenarios": [
+    {
+      "label": "load-1",
+      "bootMs": 1092,
+      "firstShowcaseMs": null,
+      "allShowcaseMs": null,
+      "imageRequests": 0,
+      "networkRequests": 0,
+      "bytes": 0,
+      "noStore": 0,
+      "boxes": [
+        "22x28/nat1x1",
+        "22x28/nat1x1",
+        "22x28/nat1x1",
+        "22x28/nat1x1"
+      ],
+      "showcaseOk": 0,
+      "showcaseTotal": 0,
+      "stripShown": 20,
+      "stripOk": 20,
+      "dpr": 2,
+      "urls": [],
+      "diag": {
+        "layout": [
+          [
+            "globalFlowMap@0,0,6x13",
+            "launchpad@6,0,6x1",
+            "notes@6,1,6x12"
+          ],
+          [
+            "oab@0,0,12x4",
+            "oabCube@0,4,12x4"
+          ],
+          [
+            "trydAdvantage@0,0,12x5",
+            "postFob@0,5,12x6",
+            "intake@0,11,12x8"
+          ]
+        ],
+        "widgetKeys": [
+          "pulse:0,0,0,0",
+          "deadline:0,0,0,0",
+          "exceptionInbox:0,0,0,0",
+          "collectionPreview:236,1088,760,200",
+          "launchpad:831,126,581,60",
+          "checklistRules:0,0,0,0",
+          "dataCoverage:0,0,0,0",
+          "breakdown:0,0,0,0",
+          "notes:831,200,581,874",
+          "globalFlowMap:236,126,581,948",
+          "collectionSummary:236,1162,760,200",
+          "oab:0,0,0,0",
+          "intake:0,0,0,0",
+          "postFob:0,0,0,0",
+          "trydAdvantage:0,0,0,0",
+          "oabCube:0,0,0,0"
+        ],
+        "showcaseWidget": null,
+        "sc": null,
+        "btn": null,
+        "kolRows": 0
+      },
+      "imageRequestsBeforeVisit": 0,
+      "bytesBeforeVisit": 0,
+      "visitPage": -1,
+      "visitAllShowcaseMs": null,
+      "visitRequests": 0,
+      "visitBytes": 0,
+      "visitBoxes": [],
+      "visitOk": 0,
+      "visitTotal": 0,
+      "totalRequests": 0,
+      "totalBytes": 0
+    },
+    {
+      "label": "load-2",
+      "bootMs": 1400,
+      "firstShowcaseMs": 40,
+      "allShowcaseMs": 40,
+      "imageRequests": 18,
+      "networkRequests": 18,
+      "bytes": 6908032,
+      "noStore": 8,
+      "boxes": [
+        "109.3x136.5/nat205x256",
+        "109.3x136.5/nat205x256",
+        "109.3x136.5/nat205x256",
+        "109.3x136.5/nat205x256",
+        "109.3x136.5/nat205x256",
+        "109.3x136.5/nat205x256",
+        "22x28/nat205x256",
+        "22x28/nat205x256",
+        "22x28/nat205x256",
+        "22x28/nat205x256"
+      ],
+      "showcaseOk": 6,
+      "showcaseTotal": 6,
+      "stripShown": 20,
+      "stripOk": 20,
+      "dpr": 2,
+      "urls": [
+        "/api/collection-images/ci_1796560604365_",
+        "/api/collection-images/ci_1796560604381_",
+        "/api/collection-images/ci_1796560604398_",
+        "/api/collection-images/ci_1796560604416_",
+        "/api/collection-images/ci_1796560604435_",
+        "/api/collection-images/ci_1796560604454_",
+        "/api/collection-images/ci_1796560604660_",
+        "/api/collection-images/ci_1796560604715_",
+        "/api/collection-images/ci_1796560604730_",
+        "/api/collection-images/ci_1796560604745_",
+        "/api/collection-images/ci_1796560604760_",
+        "/api/collection-images/ci_1796560604776_",
+        "/api/collection-images/ci_1796560604789_",
+        "/api/collection-images/ci_1796560604803_",
+        "/api/collection-images/ci_1796560604476_",
+        "/api/collection-images/ci_1796560604492_",
+        "/api/collection-images/ci_1796560604509_",
+        "/api/collection-images/ci_1796560604525_"
+      ],
+      "diag": {
+        "layout": [
+          [
+            "globalFlowMap@0,0,6x13",
+            "launchpad@6,0,6x1",
+            "notes@6,1,6x12"
+          ],
+          [
+            "oab@0,0,12x4",
+            "oabCube@0,4,12x4"
+          ],
+          [
+            "trydAdvantage@0,0,12x5",
+            "postFob@0,5,12x6",
+            "intake@0,11,12x8"
+          ]
+        ],
+        "widgetKeys": [
+          "pulse:0,0,0,0",
+          "deadline:0,0,0,0",
+          "exceptionInbox:0,0,0,0",
+          "collectionPreview:236,704,760,200",
+          "launchpad:831,-258,581,60",
+          "checklistRules:0,0,0,0",
+          "dataCoverage:0,0,0,0",
+          "breakdown:0,0,0,0",
+          "notes:831,-184,581,874",
+          "globalFlowMap:236,-258,581,948",
+          "collectionSummary:236,778,760,200",
+          "oab:0,0,0,0",
+          "intake:0,0,0,0",
+          "postFob:0,0,0,0",
+          "trydAdvantage:0,0,0,0",
+          "oabCube:0,0,0,0"
+        ],
+        "showcaseWidget": "collectionPreview",
+        "sc": [
+          237,
+          767,
+          758,
+          160
+        ],
+        "btn": [
+          249,
+          777,
+          117,
+          145
+        ],
+        "kolRows": 0
+      },
+      "imageRequestsBeforeVisit": 18,
+      "bytesBeforeVisit": 6908032,
+      "visitPage": -1,
+      "visitAllShowcaseMs": 36,
+      "visitRequests": 0,
+      "visitBytes": 0,
+      "visitBoxes": [
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35",
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35",
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35",
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35",
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35",
+        "109.3x136.5/nat205x256/blob:http://127.0.0.1:35"
+      ],
+      "visitOk": 6,
+      "visitTotal": 6,
+      "totalRequests": 18,
+      "totalBytes": 6908032
+    }
+  ],
+  "errors": [],
+  "fixture": {
+    "kol": 36,
+    "imageBytes": [
+      383502,
+      378549,
+      394131,
+      385686,
+      384144,
+      378771,
+      383337,
+      376695,
+      376545,
+      375837,
+      393129,
+      389841
+    ]
+  },
+  "server": {
+    "port": 35607
+  }
+}
