@@ -7663,7 +7663,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // kullanılır; normal view-only değerler önceki gibi escape edilir.
   const viewOnly = (value, renderedHtml, hover='') => {
     const text = value == null || value === '' ? '—' : String(value);
-    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? L('Bu sipariş için yalnız görüntüleme yetkiniz var.') : text;
+    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? (r._rmAwaitingRows && !state.cp ? (appLang==='en'?'Data is still loading; editing will be available shortly.':'Veriler yükleniyor; düzenleme birazdan açılacak.') : L('Bu sipariş için yalnız görüntüleme yetkiniz var.')) : text;
     const body = renderedHtml == null ? escapeHtml(text) : String(renderedHtml);
     return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
   };
@@ -11543,6 +11543,8 @@ function cpRMDecorate(serverRows,computed,registry){
     const known=cpRMFullRow(raw);
     if(known){if(tuple)applyCpComputedRow(known,tuple);return known;}
     const row={...raw,_canEdit:false};delete row._rowIndex;
+    // Tam satırlar yokken salt-okunurluğun nedeni yetki değil yüklemedir: kilit ipucu bunu söyler (cellHtml viewOnly).
+    if(!state.cp)row._rmAwaitingRows=true;
     fresh.push([row,tuple]);return row;
   });
   if(fresh.length){

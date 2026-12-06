@@ -170,3 +170,37 @@ test('window queries ask for the row-scoped image registry only while full rows 
   assert.equal(SOURCE.split('cpRMDecorate(result.rows||[],result.computed,result.imageRegistry)').length-1,3);
   assert.equal(SOURCE.split('cpRMDecorate(').length-1,5,'kayıtsız çağrı yok (3 çağrı + erken pencere yeniden bağlama + tanım)');
 });
+
+// ── Erken pencere satırlarında kilit ipucu (koordinatör ek işi, 2026-12-06) ───────────────────────
+/* Erken pencere satırları tam satırlar bağlanana kadar salt-okunurdur; neden yetki değil yüklemedir. Boş hücrenin
+   kilit ipucu bu yüzden "yalnız görüntüleme yetkiniz var" DEMEZ. Gerçekten yetkisiz satırın metni değişmez. */
+function lockTip({row,cp=null,lang='tr',text='—',sharedField=false}){
+  const cell=extractFunction(SOURCE,'cellHtml');
+  const line=cell.split('\n').find(candidate=>candidate.trim().startsWith('const tip = '));
+  assert.ok(line,'viewOnly ipucu satırı');
+  const ctx=vm.createContext({r:row,state:{cp},appLang:lang,text,sharedField,L:tr=>'DICT:'+tr});
+  return vm.runInContext(`${line.trim()};tip`,ctx);
+}
+test('lock tooltip: early-window rows say data is loading (TR/EN at render time); rows the user really cannot edit keep the permission text',()=>{
+  const early={_canEdit:false,_rmAwaitingRows:true},denied={_canEdit:false};
+  assert.equal(lockTip({row:early}),'Veriler yükleniyor; düzenleme birazdan açılacak.');
+  assert.equal(lockTip({row:early,lang:'en'}),'Data is still loading; editing will be available shortly.');
+  assert.equal(lockTip({row:denied}),'DICT:Bu sipariş için yalnız görüntüleme yetkiniz var.','yetkisiz satırın metni değişmez');
+  assert.equal(lockTip({row:early,cp:{rows:[]}}),'DICT:Bu sipariş için yalnız görüntüleme yetkiniz var.','tam satırlar geldikten sonra erken metin kalmaz: eski kural');
+  assert.equal(lockTip({row:early,text:'29.12.26'}),'29.12.26','dolu hücrede ipucu değerin kendisidir (değişmedi)');
+  assert.equal(lockTip({row:{...early,_canEditShared:false},sharedField:true,cp:{rows:[]}}),'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.','paylaşılan alan metni değişmedi');
+});
+test('only window rows painted without full rows are marked as awaiting them; rows bound to full rows never carry the mark',()=>{
+  const run=cp=>{
+    const full={_id:1};
+    const ctx=vm.createContext({cpRMFullRow:raw=>cp&&raw._id===1?full:null,applyCpComputedRow(){},reviveServerDates(){},applyCpStartupImageRegistry(){},applyLicensorRulesToLoadedRows(){},
+      recalcSuppFobForRow(){},applyFormulas(){},ensurePlmSampleAccessors(){},window:{}});
+    vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};${extractFunction(SOURCE,'cpRMDecorate')};globalThis.out=cpRMDecorate([{_id:1},{_id:2}],[null,null],null);`,ctx);
+    return ctx.out;
+  };
+  // vm bağlamının dizisi ana bağlam dizisine kopyalanır (deepEqual prototipi de karşılaştırır).
+  assert.deepEqual([...run(false)].map(row=>row._rmAwaitingRows===true),[true,true],'tam satırlar yokken pencere satırları işaretlenir');
+  const bound=run(true);
+  assert.equal('_rmAwaitingRows' in bound[0],false,'tam satır nesnesine işaret yazılmaz (iş verisi değişmez)');
+  assert.equal('_rmAwaitingRows' in bound[1],false,'tam satırlar yüklüyken bağlanamayan satır da işaretlenmez: eski kural');
+});
