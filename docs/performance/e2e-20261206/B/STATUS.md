@@ -14,7 +14,7 @@
 - **Ön sonuç (tek koşu, KABUL DEĞİL):** dönüş ~400 → ~190 ms; ilk CP uzun görev toplamı ~840 → ~605 ms.
 - **Eşdeğerlik (ön):** 80 adımın 75'i ham özet eşit; 4'ü görünmeyen grup etiketinin artık stili, 1'i Main'in kendi 30/31 px ölçüm yarışı.
 - **Testler:** etkilenen 60 dosya 529/529; 2 yeni test dosyası. Tam `npm test` koşulmadı (kural).
-- **Sürüyor:** L2 — 3 dönüşümlü Main/aday çifti (30k, tekrar=5). Sonuç `B/README.md` + ham JSON olarak eklenecek.
+- **L2 tamam (06:11–06:33 UTC):** 3 dönüşümlü çift, ham JSON + özet `l2-30k/`. Dönüş (değişiklik yok) uzun görev toplamı CP 451 → 173 ms, Siparişler 407 → 167 ms; yapısal eşdeğerlik 84/84.
 - **Kalan:** L2 özeti ve kabul/ret kararı; "Tümü" (sanal pencere) kipinde gerileme kontrolü; 300 satır kontrolü; final rapor.
 - **Not (F'nin sorusu) [Doğrulandı — kaynak]:** tbody'de 50 satır ölçüm ortamı sonucu değil; ürünün varsayılan sayfa boyutu
   (`renderTableRangeControls`, 50/100/200/Tümü). Sanal pencere yalnız "Tümü" + >300 satırda devreye girer; taban betikteki
