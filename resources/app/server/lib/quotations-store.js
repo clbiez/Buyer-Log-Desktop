@@ -281,7 +281,8 @@ function mergeReplicaCopies(ownerId, remote = {}, local = {}) {
     if (!byId.has(id) && !remoteDeleted[id]) continue;
     if (!deletedRequests[id] || String(deletedRequests[id]) < String(stamp)) deletedRequests[id] = stamp;
   }
-  const requests = withoutDeletedRequests([...byId.values()], deletedRequests).sort((a, b) => a.id.localeCompare(b.id));
+  const forwarded = ledger.forwardArchivedLines([...byId.values()]).map(request => normalizeRequest(request));
+  const requests = withoutDeletedRequests(forwarded, deletedRequests).sort((a, b) => a.id.localeCompare(b.id));
   return { requests, deletedRequests: Object.fromEntries(Object.entries(deletedRequests).sort(([a], [b]) => a.localeCompare(b))) };
 }
 /* Uzak sahip kopyalarını yerel depoya TEK okuma/yazımla katar (yoklama birçok
@@ -319,6 +320,17 @@ function mergeReplicas(list = [], { accept = () => true } = {}) {
       const next = normalizeRequest(ledger.mergeRequestCopies(local, incoming));
       if (JSON.stringify(next) !== JSON.stringify(local)) { store.requests[at] = next; changed = result.changed = true; result.merged++; }
     }
+  }
+  // Birleştirilmiş (arşiv) kaynağa gelen satır olayları hedefe iletilir (ledger.forwardArchivedLines).
+  const forwarded = ledger.forwardArchivedLines(store.requests);
+  if (forwarded !== store.requests) {
+    forwarded.forEach((request, at) => {
+      if (request === store.requests[at]) return;
+      const next = normalizeRequest(request);
+      if (JSON.stringify(next) === JSON.stringify(store.requests[at])) return;
+      store.requests[at] = next; changed = true;
+      const result = results.get(next.ownerId); if (result) { result.changed = true; result.merged++; }
+    });
   }
   if (!changed) return { changed: false, results: [...results.values()], store };
   store.deletedRequests = deleted;
@@ -813,7 +825,7 @@ function mergeRequests(profile, sourceId, targetId) {
     const current = manufacturers.get(key);
     manufacturers.set(key, current ? { ...current, email: current.email || normalized.email } : normalized);
   });
-  const items = new Map();
+  const items = new Map(), mergeAt = now();
   const itemKey = item => `${clean(item.modelKey, 300).toLocaleUpperCase('tr-TR')}\u0000${clean(item.manufacturer, 240).toLocaleUpperCase('tr-TR')}`;
   [...target.items, ...source.items].forEach(raw => {
     const item = normalizeItem(raw), key = itemKey(item), current = items.get(key);
@@ -834,7 +846,12 @@ function mergeRequests(profile, sourceId, targetId) {
     merged.dropped = Boolean(merged.dropped && item.dropped);
     merged.history = ledger.unionHistory(current.history, item.history);
     merged.rev = Math.max(current.rev || 0, item.rev || 0);
-    items.set(key, merged);
+    // Birleştirmenin seçimi (hedefteki dolu değer, onaylardan biri) defterde bir 'merge' olayıyla durur:
+    // satır durumu cihazlar arasında defterden türetildiği için (quotation-ledger mergeLinePair) olaysız
+    // seçim, başka cihazdaki kopyayla birleşince kaynağın daha geç teklifine dönebilirdi.
+    const derived = ledger.applyEventState({ ...merged }, ledger.realHistory(merged.history));
+    const choice = ledger.applyLineChange({ ...merged, price: derived.price, approved: derived.approved, dropped: derived.dropped }, { price: merged.price, approved: merged.approved, dropped: merged.dropped }, profile, { round: Math.max(target.round || 1, source.round || 1), source: 'merge', at: mergeAt });
+    items.set(key, choice.changed ? { ...merged, ...choice.line } : merged);
   });
   const notes = [clean(target.note, 10000), clean(source.note, 10000)].filter(Boolean);
   target.note = [...new Set(notes)].join('\n\n').slice(0, 10000);

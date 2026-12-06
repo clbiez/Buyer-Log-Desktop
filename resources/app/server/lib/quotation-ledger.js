@@ -182,36 +182,6 @@ function lineStateKey(item) {
   // removed son öğedir: diğer her şey eşitken (alanı bilmeyen eski sürüm kopyası) silme kazanır ("true" > "false").
   return JSON.stringify([clean(item.updatedAt, 80), clean(item.updatedBy, 160), clean(item.price, 120), Boolean(item.approved), Boolean(item.dropped), clean(item.priceLabel, 120), clean(item.priceNote, 500), Boolean(item.removed)]);
 }
-/* Aynı model × üretici hücresinde birden çok satır yalnız iki cihazda aynı
-   üreticinin eşzamanlı eklenmesinden doğar. Durumu (fiyat/onay/drop/defter)
-   olmayan kopya fazlalıktır: hücrede durumlu satır varsa yalnız durumlular,
-   yoksa en küçük kimlikli satır kalır; durumlu satır hiçbir zaman düşmez.
-   Yalnız birleşimin yeni getirdiği satırların modelleri incelenir (sıcak yolda
-   ek maliyet yok); seçim birleşik kümenin fonksiyonudur, sıradan bağımsızdır. */
-function withoutRedundantLines(items, modelKeys) {
-  const keyOf = new Map(), cellOf = item => {
-    const name = item.manufacturer;
-    if (!keyOf.has(name)) keyOf.set(name, manufacturerKey(name));
-    return `${item.modelKey}\u0000${keyOf.get(name)}`;
-  };
-  const inScope = item => item && modelKeys.has(item.modelKey) && clean(item.modelKey, 300) && clean(item.manufacturer, 240);
-  const stateful = new Set(), keep = new Map();
-  for (const item of items) {
-    if (!inScope(item)) continue;
-    const cell = cellOf(item);
-    // Silinmiş satır (removed) geçmiş için her zaman kalır ama hücreyi "dolu" saymaz: model yeniden
-    // eklendiğinde yeni (henüz durumsuz) etkin satır fazlalık sayılıp düşmez.
-    if (item.removed) continue;
-    if (lineHasState(item)) stateful.add(cell);
-    else if (!keep.has(cell) || String(item.id) < keep.get(cell)) keep.set(cell, String(item.id));
-  }
-  const out = items.filter(item => {
-    if (!inScope(item) || lineHasState(item)) return true;
-    const cell = cellOf(item);
-    return !stateful.has(cell) && keep.get(cell) === String(item.id);
-  });
-  return out.length === items.length ? items : out;
-}
 // Aynı tur numarası iki cihazda eşzamanlı açıldıysa ilk açılış kalır (sıradan bağımsız seçim).
 const roundKey = round => JSON.stringify([clean(round && round.at, 80), clean(round && round.by, 160), clean(round && round.byName, 240), clean(round && round.note, 1000)]);
 function mergeRounds(a, b) {
@@ -282,6 +252,188 @@ function applyRequestFieldGroups(merged, a, b) {
   }
   return out;
 }
+/* SATIR DURUMU = OLAYLARIN ARDIŞIK UYGULANMASI (v2026-12-06, 10 cihaz E2E bulguları B1/B2/B8).
+   Eskiden ortak satırın fiyat/onay/drop/silme alanlarının HEPSİ satır updatedAt'i daha yeni olan
+   kopyadan alınıyordu. Onay, onay kaldırma ya da model silme updatedAt'i ilerlettiği için fiyatı
+   görmemiş (bayat) kopya, başka cihazda daha sonra girilmiş fiyatı da "kazanıyordu": kabul edilmiş
+   fiyat 10 cihazda sessizce eski değere (ya da boşa) dönüyordu; yalnız defterde kalıyordu.
+   Kural: birleşim sonucu, birleşik defterdeki olayların (at, id) sırasıyla TEK cihazda ardışık
+   uygulanmasıyla aynıdır. Her alan grubu kendi son olayından gelir:
+     offer → price · approve/unapprove → approved · drop/undrop → dropped · remove/restore → removed
+   Olayı olmayan (eski) grup için önceki updatedAt kuralı geçerlidir. Tek cihazda olduğu gibi onaylı
+   satıra sonradan girilen geçerli fiyat onayı düşürmez; geçersiz (boş) fiyat düşürür.
+   Model başına tek onay (patchLine) da aynı kuralla: aynı talepte aynı modelin başka satırına daha
+   sonra verilen onay, önceki onayı kaldırır. Aynı model × üretici hücresinde iki durumlu satır
+   (iki cihazın eşzamanlı aynı üretici eklemesi) en küçük kimlikli satırda birleşir; defterler
+   birleşir, hiçbir olay kaybolmaz.
+   Birleşimin türettiği onay kaldırma olayları (kimlik öneki DERIVED_PREFIX) gerçek olay değildir:
+   her birleşimde atılır ve birleşik kümeden yeniden üretilir; böylece birleşim değişmeli,
+   birleşmeli ve eşgüçlü kalır (ara birleşim sırası farklı "kaldıran" seçemez). */
+const DERIVED_PREFIX = 'qez-';
+const LINE_GROUPS = [
+  { types: new Set(['offer']), apply: (line, event) => { line.price = clean(event.price, 120); } },
+  { types: new Set(['approve', 'unapprove']), apply: (line, event) => { line.approved = event.type === 'approve'; } },
+  { types: new Set(['drop', 'undrop']), apply: (line, event) => { line.dropped = event.type === 'drop'; } },
+  { types: new Set(['remove', 'restore']), apply: (line, event) => { line.removed = event.type === 'remove'; } },
+];
+const OFFER_GROUP = LINE_GROUPS[0];
+const eventKey = event => `${event.at}\u0000${event.id}`;
+const isDerived = event => String(event && event.id || '').startsWith(DERIVED_PREFIX);
+function realHistory(list) { return normalizeHistory(list).filter(event => !isDerived(event)); }
+function lastEventOf(history, types) {
+  for (let i = history.length - 1; i >= 0; i--) if (types.has(history[i].type)) return history[i];
+  return null;
+}
+/* Grup alanlarını defterden türetir (yerinde). Olayı olmayan grup dokunulmadan kalır. */
+function applyEventState(line, history) {
+  for (const group of LINE_GROUPS) { const event = lastEventOf(history, group.types); if (event) group.apply(line, event); }
+  line.removed = Boolean(line.removed); line.approved = Boolean(line.approved); line.dropped = Boolean(line.dropped);
+  return line;
+}
+function sameGroupState(a, b) {
+  return a.price === b.price && Boolean(a.approved) === Boolean(b.approved) && Boolean(a.dropped) === Boolean(b.dropped) && Boolean(a.removed) === Boolean(b.removed);
+}
+/* İki satır kopyası (aynı kimlik ya da aynı hücrede emilen satır). item'in kimliği/yapısı korunur. */
+function mergeLinePair(item, twin) {
+  const itemAt = String(item.updatedAt || ''), twinAt = String(twin.updatedAt || '');
+  const winner = twinAt !== itemAt ? (twinAt > itemAt ? twin : item) : (sameLineState(item, twin) || lineStateKey(twin) <= lineStateKey(item) ? item : twin);
+  const own = realHistory(item.history), theirs = realHistory(twin.history);
+  const history = normalizeHistory([...own, ...theirs]);
+  const rev = Math.max(positiveInt(item.rev, 0), positiveInt(twin.rev, 0));
+  const merged = { ...item, price: winner.price, approved: winner.approved, dropped: winner.dropped, removed: Boolean(winner.removed), updatedAt: winner.updatedAt, updatedBy: winner.updatedBy, history, rev };
+  // Ana fiyatın etiketi/notu fiyatla birlikte taşınır: son teklif olayını taşıyan kopyadan (yoksa satır kazananından).
+  const offer = lastEventOf(history, OFFER_GROUP.types);
+  const priceSource = offer ? (own.some(event => event.id === offer.id) ? item : twin) : winner;
+  if (priceSource !== item && priceSource.priceLabel !== undefined) { merged.priceLabel = priceSource.priceLabel; merged.priceNote = priceSource.priceNote; }
+  if (!(Array.isArray(merged.options) && merged.options.length) && Array.isArray(twin.options) && twin.options.length) merged.options = twin.options;
+  applyEventState(merged, history);
+  // Geçerli fiyatı olmayan satır onaylı kalamaz (applyLineChange ile aynı kural).
+  if (merged.approved && priceNumber(merged.price) == null) merged.approved = false;
+  const itemReal = Array.isArray(item.history) ? item.history.filter(event => !isDerived(event)).length : 0;
+  const unchanged = winner === item && sameGroupState(merged, item) && history.length === itemReal && rev === positiveInt(item.rev, 0)
+    && merged.priceLabel === item.priceLabel && merged.priceNote === item.priceNote && merged.options === item.options;
+  return unchanged ? item : merged;
+}
+/* Birleşik satır kümesinin normal biçimi (sıradan bağımsız; birleşik kümenin fonksiyonu):
+   1) aynı model × üretici hücresinde: durumlu satırlar en küçük kimlikli durumlu satırda birleşir,
+      durumsuz kopyalar düşer (durumlu yoksa en küçük kimlikli kalır); silinmiş satır hücre saymaz,
+   2) model başına tek onay: daha sonra başka satıra verilen onay önceki onayı kaldırır,
+   3) birleşimin türettiği olaylar yeniden üretilir. */
+function normalizeLines(items) {
+  const keyOf = new Map(), cellOf = item => {
+    const name = item.manufacturer;
+    if (!keyOf.has(name)) keyOf.set(name, manufacturerKey(name));
+    return `${item.modelKey}\u0000${keyOf.get(name)}`;
+  };
+  const cells = new Map();
+  for (const item of items) {
+    if (!item || item.removed || !clean(item.modelKey, 300) || !clean(item.manufacturer, 240)) continue;
+    const cell = cellOf(item);
+    if (!cells.has(cell)) cells.set(cell, []);
+    cells.get(cell).push(item);
+  }
+  const drop = new Set(), replace = new Map();
+  for (const lines of cells.values()) {
+    if (lines.length < 2) continue;
+    const stateful = lines.filter(lineHasState).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    if (stateful.length) {
+      lines.forEach(line => { if (!stateful.includes(line)) drop.add(line); });
+      if (stateful.length > 1) {
+        let survivor = stateful[0];
+        for (const other of stateful.slice(1)) { survivor = mergeLinePair(survivor, other); drop.add(other); }
+        replace.set(stateful[0], survivor);
+      }
+    } else {
+      const keep = lines.reduce((best, line) => (String(line.id) < String(best.id) ? line : best));
+      lines.forEach(line => { if (line !== keep) drop.add(line); });
+    }
+  }
+  let out = drop.size || replace.size ? items.filter(item => !drop.has(item)).map(item => replace.get(item) || item) : items.slice();
+  /* Taban onay: saklı işaret (birleşen satırda mergeLinePair onu defterden türetmiştir). Birleşimin
+     daha önce düşürdüğü satırda (türetilmiş olay taşır) işaret, gerçek defterden yeniden hesaplanır:
+     o kaldıran artık yoksa onay geri gelir. Eski (olaysız) satırın işaretine dokunulmaz. */
+  const histories = out.map(item => realHistory(item && item.history));
+  const lastApproval = histories.map(history => lastEventOf(history, LINE_GROUPS[1].types));
+  const base = out.map((item, index) => {
+    if (!item) return false;
+    const derivedBefore = Array.isArray(item.history) && item.history.some(isDerived);
+    const flag = derivedBefore && lastApproval[index] ? lastApproval[index].type === 'approve' : Boolean(item.approved);
+    return flag && priceNumber(item.price) != null;
+  });
+  // Model başına tek onay (talep içi; silinmiş satırlar da patchLine'daki gibi kapsamdadır).
+  const byModel = new Map();
+  out.forEach((item, index) => { if (item && item.modelKey) { if (!byModel.has(item.modelKey)) byModel.set(item.modelKey, []); byModel.get(item.modelKey).push(index); } });
+  const killedBy = new Map();
+  for (const indexes of byModel.values()) {
+    if (indexes.length < 2 || !indexes.some(index => base[index])) continue;
+    const approvals = indexes.map(index => histories[index].filter(event => event.type === 'approve'));
+    indexes.forEach((index, k) => {
+      if (!base[index]) return;
+      const mine = lastApproval[index] ? eventKey(lastApproval[index]) : null;
+      let killer = null;
+      approvals.forEach((list, j) => {
+        if (j === k) return;
+        const other = indexes[j];
+        for (const event of list) {
+          // Olaysız (eski) onay yalnız, hâlâ geçerli olaylı bir onay karşısında düşer.
+          if (mine == null ? !(base[other] && lastApproval[other] && eventKey(event) === eventKey(lastApproval[other])) : eventKey(event) <= mine) continue;
+          if (!killer || eventKey(event) < eventKey(killer)) killer = event;
+        }
+      });
+      if (killer) killedBy.set(index, killer);
+    });
+  }
+  out = out.map((item, index) => {
+    if (!item) return item;
+    const killer = killedBy.get(index), real = histories[index];
+    const hadDerived = Array.isArray(item.history) && item.history.some(isDerived);
+    const derived = [];
+    if (killer) derived.push({ id: cleanId(`${DERIVED_PREFIX}x-${item.id}-${killer.id}`), type: 'unapprove', at: killer.at, by: killer.by, byName: killer.byName, round: killer.round, source: 'exclusive' });
+    else if (lastApproval[index] && lastApproval[index].type === 'approve' && priceNumber(item.price) == null) {
+      const offer = lastEventOf(real, OFFER_GROUP.types);
+      if (offer && eventKey(offer) > eventKey(lastApproval[index])) derived.push({ id: cleanId(`${DERIVED_PREFIX}p-${item.id}-${offer.id}`), type: 'unapprove', at: offer.at, by: offer.by, byName: offer.byName, round: offer.round, source: 'merge' });
+    }
+    const approved = base[index] && !killer;
+    if (!derived.length && !hadDerived && approved === Boolean(item.approved)) return item;
+    return { ...item, approved, history: derived.length ? normalizeHistory([...real, ...derived]) : real };
+  });
+  return out;
+}
+/* BİRLEŞTİRİLMİŞ (ARŞİV) KAYNAĞA SONRADAN GELEN SATIR OLAYLARI (v2026-12-06, B6). Sahip iki talebi
+   birleştirirken başka cihazda kaynak talebe girilen fiyat, arşivli kaynakta kalıyor ve hedefe hiç
+   ulaşmıyordu. Kaynak satırın hedefte bilinmeyen gerçek olayları, hedefteki aynı kimlikli (yoksa aynı
+   model × üretici hücresindeki etkin) satıra mergeLinePair kuralıyla iletilir. Birleştirmenin hedefte
+   koruduğu değer kendi 'merge' olayıyla defterdedir (quotations-store.mergeRequests); bu yüzden yalnız
+   gerçekten sonra gelen olay onu geçer. Birleşik kümenin fonksiyonudur: eşgüçlü, sıradan bağımsız. */
+function forwardArchivedLines(requests) {
+  const list = Array.isArray(requests) ? requests : [];
+  if (!list.some(request => request && request.archived && request.mergedIntoId)) return list;
+  const index = new Map(list.map((request, at) => [request && request.id, at]));
+  let out = list;
+  for (const source of list) {
+    if (!source || !source.archived || !source.mergedIntoId || !index.has(source.mergedIntoId)) continue;
+    const at = index.get(source.mergedIntoId), target = out[at];
+    if (!target || target.archived || target.ownerId !== source.ownerId) continue;
+    let items = Array.isArray(target.items) ? target.items : [], touched = false;
+    for (const line of Array.isArray(source.items) ? source.items : []) {
+      const real = realHistory(line && line.history);
+      if (!real.length) continue;
+      let k = items.findIndex(item => item.id === line.id);
+      if (k < 0 && !line.removed) k = items.findIndex(item => !item.removed && item.modelKey === line.modelKey && manufacturerKey(item.manufacturer) === manufacturerKey(line.manufacturer));
+      if (k < 0) continue;
+      const known = new Set((items[k].history || []).map(event => event.id));
+      if (real.every(event => known.has(event.id))) continue;
+      const merged = mergeLinePair(items[k], { ...line, id: items[k].id });
+      if (merged === items[k]) continue;
+      if (!touched) { items = items.slice(); touched = true; }
+      items[k] = merged;
+    }
+    if (!touched) continue;
+    if (out === list) out = list.slice();
+    out[at] = { ...target, items: normalizeLines(items) };
+  }
+  return out;
+}
 function mergeRequestCopies(a, b) {
   if (!a || typeof a !== 'object') return b;
   if (!b || typeof b !== 'object') return a;
@@ -304,25 +456,19 @@ function mergeRequestContent(a, b) {
     const twin = item && otherItems.get(String(item.id));
     if (!twin) return item;
     twins++;
-    const itemAt = String(item.updatedAt || ''), twinAt = String(twin.updatedAt || '');
-    const winner = twinAt !== itemAt ? (twinAt > itemAt ? twin : item) : (sameLineState(item, twin) || lineStateKey(twin) <= lineStateKey(item) ? item : twin);
-    const history = unionHistory(item.history, twin.history);
-    const rev = Math.max(positiveInt(item.rev, 0), positiveInt(twin.rev, 0));
-    const merged = { ...item, price: winner.price, approved: winner.approved, dropped: winner.dropped, removed: Boolean(winner.removed), updatedAt: winner.updatedAt, updatedBy: winner.updatedBy, history, rev };
-    // Ana fiyatın etiketi/notu fiyatla birlikte taşınır (alternatifle yer değiştirme).
-    if (winner !== item && winner.priceLabel !== undefined) { merged.priceLabel = winner.priceLabel; merged.priceNote = winner.priceNote; }
-    if (winner !== item || history.length !== (Array.isArray(item.history) ? item.history.length : 0) || rev !== positiveInt(item.rev, 0)) changed = true;
+    const merged = mergeLinePair(item, twin);
+    if (merged !== item) changed = true;
     return merged;
   });
   // Yalnız diğer kopyada olan satır, başka cihazın eşzamanlı eklemesidir.
   if (twins < otherItems.size) {
     const known = new Set(newerItems.filter(item => item && item.id).map(item => String(item.id)));
-    const added = [];
-    for (const [id, item] of otherItems) if (!known.has(id)) added.push(item);
-    items = items.concat(added);
+    for (const [id, item] of otherItems) if (!known.has(id)) items.push(item);
     changed = true;
-    items = withoutRedundantLines(items, new Set(added.map(item => item.modelKey)));
   }
+  // Hücre ve onay normalizasyonu yalnız birleşim bir şey değiştirdiyse çalışır: aksi hâlde sonuç
+  // (zaten normalize edilmiş) yeni kopyadır. Seçim birleşik kümenin fonksiyonudur (bkz. normalizeLines).
+  if (changed) items = normalizeLines(items);
   // Diğer kopyadaki üretici yalnız bir satır onu hâlâ kullanıyorsa eklenir (yeniden adlandırılan eski ad geri gelmez).
   const listed = new Set((Array.isArray(newer.manufacturers) ? newer.manufacturers : []).map(item => manufacturerKey(item && item.name)));
   let extraManufacturers = (Array.isArray(other.manufacturers) ? other.manufacturers : []).filter(item => { const key = manufacturerKey(item && item.name); return key && !listed.has(key); });
@@ -352,4 +498,5 @@ module.exports = {
   MAX_HISTORY, MAX_ROUNDS, EVENT_TYPES,
   priceNumber, samePrice, normalizeEvent, normalizeHistory, unionHistory, normalizeRounds,
   makeEvent, lineEvents, applyLineChange, effectiveHistory, mergeRequestCopies, newerRequest, statusStamp, isoStamp,
+  mergeLinePair, applyEventState, realHistory, forwardArchivedLines, DERIVED_PREFIX,
 };

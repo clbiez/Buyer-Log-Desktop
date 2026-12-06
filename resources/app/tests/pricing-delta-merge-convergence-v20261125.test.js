@@ -17,7 +17,11 @@
       cihazdaki sonraki not düzenlemesi yeni turu siliyordu.
 
    Özellikler: değişme, idempotentlik, emilim (birebir); birleşme ve rastgele
-   sıralı/çift teslimli yakınsama (içerik; satır/üretici görüntü sırası hariç). */
+   sıralı/çift teslimli yakınsama (içerik; satır/üretici görüntü sırası hariç).
+
+   v2026-12-06 (10 cihaz E2E, B1/B2/B8): satır durumu artık "updatedAt'i yeni olan kopyanın bütün
+   alanları" değil, birleşik defterin ardışık uygulanmasıdır. Eski kâhin tam o hatalı kuralı
+   doğruluyordu (bayat kopyadaki onay/silme daha yeni fiyatı ezebiliyordu); kâhin yeniden yazıldı. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -160,27 +164,52 @@ for (const seed of sim.SEEDS) {
 
       // Hiçbir cihazın satırı/defter olayı/turu kaybolmaz.
       const finalLines = new Map(final.items.map(item => [item.id, item]));
+      const cellOf = item => `${item.modelKey}\u0000${sim.mfrKey(item.manufacturer)}`;
       const cells = new Map();
       for (const copy of replicas) for (const item of copy.items) {
-        const cell = `${item.modelKey}\u0000${sim.mfrKey(item.manufacturer)}`;
+        const cell = cellOf(item);
         if (!cells.has(cell)) cells.set(cell, []);
         cells.get(cell).push(item);
       }
+      const activeByCell = new Map(final.items.filter(entry => !entry.removed).map(entry => [cellOf(entry), entry]));
+      const survivorOf = item => finalLines.get(item.id) || (!item.removed && activeByCell.get(cellOf(item))) || null;
+      const sourcesByLine = new Map();
+      for (const copy of replicas) for (const entry of copy.items) { const survivor = survivorOf(entry); if (!survivor) continue; if (!sourcesByLine.has(survivor)) sourcesByLine.set(survivor, []); sourcesByLine.get(survivor).push(entry); }
       for (const [cell, lines] of cells) {
         const stateful = lines.filter(item => item.price || item.approved || item.dropped || item.history.length);
-        const survivors = final.items.filter(item => `${item.modelKey}\u0000${sim.mfrKey(item.manufacturer)}` === cell);
+        const survivors = final.items.filter(item => cellOf(item) === cell);
         assert.ok(survivors.length >= 1, `hücre kaybolmamalı: ${cell}`);
-        for (const item of stateful) assert.ok(finalLines.has(item.id), `fiyat/onay/drop taşıyan satır kaybolmamalı: ${item.id}`);
+        assert.ok(survivors.filter(item => !item.removed).length <= 1, `hücrede tek etkin satır kalır (eşzamanlı aynı üretici): ${cell}`);
+        // v2026-12-06: aynı hücredeki ikinci durumlu satır en küçük kimlikli satırda birleşir; olayları kaybolmaz.
+        for (const item of stateful) {
+          const survivor = survivorOf(item);
+          assert.ok(survivor, `fiyat/onay/drop taşıyan satır ya da emildiği satır kalmalı: ${item.id}`);
+          const kept = new Set(survivor.history.map(event => event.id));
+          for (const event of ledger.realHistory(item.history)) assert.ok(kept.has(event.id) || survivor.history.length >= ledger.MAX_HISTORY, `${item.id}: olay ${event.id} kaybolmaz`);
+        }
       }
+      /* Kâhin (v2026-12-06): birleşim = birleşik gerçek olayların (at, id) sırasıyla tek cihazda ardışık
+         uygulanması. Fiyat/drop/silme kendi son olayından; onay, son onay olayı "approve" ise ve aynı
+         modelin başka satırına daha sonra onay verilmediyse (model başına tek onay) ve fiyat geçerliyse. */
+      const key = event => `${event.at}\u0000${event.id}`;
+      const lastOf = (history, types) => history.filter(event => types.includes(event.type)).sort((a, b) => key(a).localeCompare(key(b))).pop() || null;
+      const sourceLines = item => sourcesByLine.get(item) || [];
+      const realOf = item => ledger.realHistory(item.history);
       for (const item of final.items) {
-        const copies = replicas.map(copy => copy.items.find(entry => entry.id === item.id)).filter(Boolean);
+        const copies = sourceLines(item);
+        const events = ledger.normalizeHistory(copies.flatMap(entry => realOf(entry)));
+        assert.deepEqual(realOf(item).map(event => event.id), events.map(event => event.id), `${item.id}: defter bütün cihazların (ve emilen satırların) olaylarını tutar (sınır: ${ledger.MAX_HISTORY})`);
         const latest = copies.reduce((best, entry) => (lineTime(entry) > lineTime(best) ? entry : best));
-        assert.equal(item.price, latest.price, `${item.id}: en yeni satır değişikliğinin fiyatı`);
-        assert.equal(item.approved, latest.approved, `${item.id}: en yeni satır değişikliğinin onayı`);
-        assert.equal(item.dropped, latest.dropped, `${item.id}: en yeni satır değişikliğinin drop durumu`);
-        const events = ledger.normalizeHistory(copies.flatMap(entry => entry.history)).map(event => event.id);
-        assert.deepEqual(item.history.map(event => event.id), events, `${item.id}: defter bütün cihazların olaylarını tutar (sınır: ${ledger.MAX_HISTORY})`);
+        const offer = lastOf(events, ['offer']), drop = lastOf(events, ['drop', 'undrop']);
+        assert.equal(item.price, offer ? offer.price : latest.price, `${item.id}: son teklif olayının fiyatı`);
+        assert.equal(item.dropped, drop ? drop.type === 'drop' : latest.dropped, `${item.id}: son drop olayı`);
+        const approval = lastOf(events, ['approve', 'unapprove']);
+        const later = final.items.some(other => other.id !== item.id && other.modelKey === item.modelKey && approval
+          && realOf(other).some(event => event.type === 'approve' && key(event) > key(approval)));
+        const expected = approval ? approval.type === 'approve' && !later && ledger.priceNumber(item.price) != null : latest.approved;
+        assert.equal(item.approved, expected, `${item.id}: onay = son onay olayı, model başına tek onay`);
       }
+      for (const [modelKey, count] of final.items.filter(item => item.approved).reduce((acc, item) => acc.set(item.modelKey, (acc.get(item.modelKey) || 0) + 1), new Map())) assert.ok(count <= 1, `model başına tek onay: ${modelKey}`);
       const maxRound = Math.max(...replicas.map(copy => copy.round || 1));
       assert.equal(final.round, maxRound, 'en yüksek pazarlık turu korunur');
       assert.deepEqual(final.rounds.map(round => round.n), ledger.normalizeRounds(replicas.flatMap(copy => copy.rounds)).map(round => round.n), `bütün turlar korunur (sınır: ${ledger.MAX_ROUNDS})`);
