@@ -1,0 +1,1012 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "source": "model",
+  "lfl": "cp-run",
+  "rows": 60000,
+  "notes": 6000,
+  "pairs": 3,
+  "summary": {
+    "main": {
+      "longestPostRefreshBlockMs": {
+        "median": 217,
+        "samples": [
+          129,
+          293,
+          217
+        ]
+      },
+      "postRefreshBlocksOver200": {
+        "median": 1,
+        "samples": [
+          0,
+          2,
+          1
+        ]
+      },
+      "postRefreshBlockedOver200Ms": {
+        "median": 217,
+        "samples": [
+          0,
+          551,
+          217
+        ]
+      },
+      "longestBlockMs": {
+        "median": 4624,
+        "samples": [
+          5326,
+          4624,
+          4435
+        ]
+      },
+      "blocksOver200": {
+        "median": 6,
+        "samples": [
+          7,
+          6,
+          5
+        ]
+      },
+      "blockedOver200Ms": {
+        "median": 9823,
+        "samples": [
+          11151,
+          9823,
+          9638
+        ]
+      },
+      "refreshMs": {
+        "median": 66847,
+        "samples": [
+          78184,
+          66847,
+          66692
+        ]
+      },
+      "pageCacheWriteMs": {
+        "median": 34058,
+        "samples": [
+          38430,
+          34058,
+          32292
+        ]
+      },
+      "captureMs": {
+        "median": 30445,
+        "samples": [
+          30942,
+          30135,
+          30445
+        ]
+      },
+      "windowMs": {
+        "median": 99151,
+        "samples": [
+          111138,
+          98992,
+          99151
+        ]
+      },
+      "heapPeakMiB": {
+        "median": 2277,
+        "samples": [
+          2283,
+          2277,
+          2245
+        ]
+      },
+      "rssPeakMiB": {
+        "median": 5961,
+        "samples": [
+          5936,
+          5961,
+          6036
+        ]
+      },
+      "cagePeakCommittedMiB": {
+        "median": 4249,
+        "samples": [
+          4042,
+          4297,
+          4249
+        ]
+      },
+      "cagePeakUsedMiB": {
+        "median": 4102,
+        "samples": [
+          3883,
+          4141,
+          4102
+        ]
+      }
+    },
+    "candidate": {
+      "longestPostRefreshBlockMs": {
+        "median": 352,
+        "samples": [
+          138,
+          472,
+          352
+        ]
+      },
+      "postRefreshBlocksOver200": {
+        "median": 1,
+        "samples": [
+          0,
+          1,
+          1
+        ]
+      },
+      "postRefreshBlockedOver200Ms": {
+        "median": 352,
+        "samples": [
+          0,
+          472,
+          352
+        ]
+      },
+      "longestBlockMs": {
+        "median": 4669,
+        "samples": [
+          5031,
+          4669,
+          4483
+        ]
+      },
+      "blocksOver200": {
+        "median": 6,
+        "samples": [
+          5,
+          6,
+          6
+        ]
+      },
+      "blockedOver200Ms": {
+        "median": 10084,
+        "samples": [
+          10114,
+          10084,
+          9856
+        ]
+      },
+      "refreshMs": {
+        "median": 65782,
+        "samples": [
+          65701,
+          69189,
+          65782
+        ]
+      },
+      "pageCacheWriteMs": {
+        "median": 32550,
+        "samples": [
+          32186,
+          35134,
+          32550
+        ]
+      },
+      "captureMs": {
+        "median": 29462,
+        "samples": [
+          29462,
+          29320,
+          30062
+        ]
+      },
+      "windowMs": {
+        "median": 97855,
+        "samples": [
+          97178,
+          100522,
+          97855
+        ]
+      },
+      "heapPeakMiB": {
+        "median": 2276,
+        "samples": [
+          2276,
+          2275,
+          2280
+        ]
+      },
+      "rssPeakMiB": {
+        "median": 5971,
+        "samples": [
+          5913,
+          6047,
+          5971
+        ]
+      },
+      "cagePeakCommittedMiB": {
+        "median": 4254,
+        "samples": [
+          4254,
+          4166,
+          4261
+        ]
+      },
+      "cagePeakUsedMiB": {
+        "median": 4098,
+        "samples": [
+          4098,
+          4010,
+          4108
+        ]
+      }
+    }
+  },
+  "runs": [
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 3883,
+        "postRefreshPeakCommittedMiB": 4042,
+        "atPeak": {
+          "mainUsedMiB": 1968,
+          "mainCommittedMiB": 2032,
+          "workers": [
+            [
+              7,
+              1808,
+              1919
+            ],
+            [
+              12,
+              58,
+              91
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 1937,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2786,
+            "mainCommittedMiB": 1999,
+            "workers": [
+              [
+                7,
+                694,
+                731
+              ],
+              [
+                8,
+                24,
+                56
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4042,
+            "mainCommittedMiB": 2032,
+            "workers": [
+              [
+                7,
+                1808,
+                1919
+              ],
+              [
+                12,
+                58,
+                91
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 4013,
+            "mainCommittedMiB": 2045,
+            "workers": [
+              [
+                7,
+                1787,
+                1867
+              ],
+              [
+                14,
+                69,
+                101
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3348,
+            "mainCommittedMiB": 1984,
+            "workers": [
+              [
+                15,
+                1321,
+                1364
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "06:51:01.472 compute-worker.js#7 access-authority-hash",
+          "06:51:05.705 compute-worker.js#7 projections",
+          "06:51:10.506 compute-worker.js#9 local-db-snapshot",
+          "06:51:15.800 compute-worker.js#10 local-db-snapshot",
+          "06:51:20.755 compute-worker.js#11 local-db-snapshot",
+          "06:51:25.626 compute-worker.js#12 local-db-snapshot",
+          "06:51:31.120 compute-worker.js#13 local-db-snapshot",
+          "06:51:36.489 compute-worker.js#14 local-db-snapshot",
+          "06:51:42.697 compute-worker.js#14 local-db-snapshot",
+          "06:51:54.612 compute-worker.js#15 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4042,
+      "cagePeakUsedMiB": 3883,
+      "refreshMs": 78184,
+      "pageCacheWriteMs": 38430,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 33467,
+        "reusedModules": []
+      },
+      "captureMs": 30942,
+      "windowMs": 111138,
+      "longestBlockMs": 5326,
+      "longestPostRefreshBlockMs": 129,
+      "postRefreshBlocksOver200": 0,
+      "postRefreshBlockedOver200Ms": 0,
+      "blocksOver200": 7,
+      "blockedOver200Ms": 11151,
+      "heapPeakMiB": 2283,
+      "rssPeakMiB": 5936,
+      "stalls": [
+        "event-loop-stall blockedMs=3226"
+      ],
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 4098,
+        "postRefreshPeakCommittedMiB": 4254,
+        "atPeak": {
+          "mainUsedMiB": 1959,
+          "mainCommittedMiB": 2020,
+          "workers": [
+            [
+              7,
+              2094,
+              2156
+            ],
+            [
+              10,
+              45,
+              78
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 2156,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2721,
+            "mainCommittedMiB": 1985,
+            "workers": [
+              [
+                7,
+                649,
+                685
+              ],
+              [
+                8,
+                25,
+                51
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4254,
+            "mainCommittedMiB": 2020,
+            "workers": [
+              [
+                7,
+                2094,
+                2156
+              ],
+              [
+                10,
+                45,
+                78
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 3986,
+            "mainCommittedMiB": 2029,
+            "workers": [
+              [
+                7,
+                1781,
+                1866
+              ],
+              [
+                12,
+                58,
+                91
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3074,
+            "mainCommittedMiB": 1708,
+            "workers": [
+              [
+                14,
+                1323,
+                1366
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "06:54:29.842 compute-worker.js#7 access-authority-hash",
+          "06:54:33.635 compute-worker.js#7 projections",
+          "06:54:37.686 compute-worker.js#8 local-db-snapshot",
+          "06:54:41.868 compute-worker.js#9 local-db-snapshot",
+          "06:54:46.803 compute-worker.js#10 local-db-snapshot",
+          "06:54:50.534 compute-worker.js#11 local-db-snapshot",
+          "06:54:54.824 compute-worker.js#12 local-db-snapshot",
+          "06:54:58.981 compute-worker.js#13 local-db-snapshot",
+          "06:55:04.225 compute-worker.js#13 local-db-snapshot",
+          "06:55:09.822 compute-worker.js#13 local-db-snapshot",
+          "06:55:16.923 compute-worker.js#14 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4254,
+      "cagePeakUsedMiB": 4098,
+      "refreshMs": 65701,
+      "pageCacheWriteMs": 32186,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 27816,
+        "reusedModules": []
+      },
+      "captureMs": 29462,
+      "windowMs": 97178,
+      "longestBlockMs": 5031,
+      "longestPostRefreshBlockMs": 138,
+      "postRefreshBlocksOver200": 0,
+      "postRefreshBlockedOver200Ms": 0,
+      "blocksOver200": 5,
+      "blockedOver200Ms": 10114,
+      "heapPeakMiB": 2276,
+      "rssPeakMiB": 5913,
+      "stalls": [],
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 4010,
+        "postRefreshPeakCommittedMiB": 4166,
+        "atPeak": {
+          "mainUsedMiB": 1929,
+          "mainCommittedMiB": 1988,
+          "workers": [
+            [
+              7,
+              2033,
+              2100
+            ],
+            [
+              10,
+              45,
+              78
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 2100,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2699,
+            "mainCommittedMiB": 1972,
+            "workers": [
+              [
+                7,
+                651,
+                686
+              ],
+              [
+                8,
+                29,
+                41
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4166,
+            "mainCommittedMiB": 1988,
+            "workers": [
+              [
+                7,
+                2033,
+                2100
+              ],
+              [
+                10,
+                45,
+                78
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 3992,
+            "mainCommittedMiB": 1986,
+            "workers": [
+              [
+                7,
+                1884,
+                1949
+              ],
+              [
+                10,
+                25,
+                57
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3104,
+            "mainCommittedMiB": 1717,
+            "workers": [
+              [
+                14,
+                1344,
+                1387
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "06:57:47.849 compute-worker.js#7 access-authority-hash",
+          "06:57:51.795 compute-worker.js#7 projections",
+          "06:57:54.501 compute-worker.js#8 local-db-snapshot",
+          "06:57:59.267 compute-worker.js#9 local-db-snapshot",
+          "06:58:04.438 compute-worker.js#10 local-db-snapshot",
+          "06:58:08.372 compute-worker.js#11 local-db-snapshot",
+          "06:58:13.173 compute-worker.js#12 local-db-snapshot",
+          "06:58:19.170 compute-worker.js#13 local-db-snapshot",
+          "06:58:24.563 compute-worker.js#13 local-db-snapshot",
+          "06:58:29.921 compute-worker.js#13 local-db-snapshot",
+          "06:58:37.887 compute-worker.js#14 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4166,
+      "cagePeakUsedMiB": 4010,
+      "refreshMs": 69189,
+      "pageCacheWriteMs": 35134,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 30605,
+        "reusedModules": []
+      },
+      "captureMs": 29320,
+      "windowMs": 100522,
+      "longestBlockMs": 4669,
+      "longestPostRefreshBlockMs": 472,
+      "postRefreshBlocksOver200": 1,
+      "postRefreshBlockedOver200Ms": 472,
+      "blocksOver200": 6,
+      "blockedOver200Ms": 10084,
+      "heapPeakMiB": 2275,
+      "rssPeakMiB": 6047,
+      "stalls": [
+        "event-loop-stall blockedMs=3424"
+      ],
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 4141,
+        "postRefreshPeakCommittedMiB": 4297,
+        "atPeak": {
+          "mainUsedMiB": 1955,
+          "mainCommittedMiB": 2022,
+          "workers": [
+            [
+              7,
+              2134,
+              2193
+            ],
+            [
+              11,
+              50,
+              82
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 2193,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2714,
+            "mainCommittedMiB": 1988,
+            "workers": [
+              [
+                7,
+                650,
+                685
+              ],
+              [
+                8,
+                28,
+                41
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4297,
+            "mainCommittedMiB": 2022,
+            "workers": [
+              [
+                7,
+                2134,
+                2193
+              ],
+              [
+                11,
+                50,
+                82
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 4097,
+            "mainCommittedMiB": 2023,
+            "workers": [
+              [
+                7,
+                1808,
+                1992
+              ],
+              [
+                11,
+                50,
+                82
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3108,
+            "mainCommittedMiB": 1736,
+            "workers": [
+              [
+                14,
+                1324,
+                1372
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "07:01:07.331 compute-worker.js#7 access-authority-hash",
+          "07:01:11.642 compute-worker.js#7 projections",
+          "07:01:14.357 compute-worker.js#8 local-db-snapshot",
+          "07:01:19.112 compute-worker.js#9 local-db-snapshot",
+          "07:01:24.285 compute-worker.js#10 local-db-snapshot",
+          "07:01:28.156 compute-worker.js#11 local-db-snapshot",
+          "07:01:32.725 compute-worker.js#12 local-db-snapshot",
+          "07:01:38.559 compute-worker.js#13 local-db-snapshot",
+          "07:01:43.946 compute-worker.js#13 local-db-snapshot",
+          "07:01:49.501 compute-worker.js#13 local-db-snapshot",
+          "07:01:56.158 compute-worker.js#14 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4297,
+      "cagePeakUsedMiB": 4141,
+      "refreshMs": 66847,
+      "pageCacheWriteMs": 34058,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 29090,
+        "reusedModules": []
+      },
+      "captureMs": 30135,
+      "windowMs": 98992,
+      "longestBlockMs": 4624,
+      "longestPostRefreshBlockMs": 293,
+      "postRefreshBlocksOver200": 2,
+      "postRefreshBlockedOver200Ms": 551,
+      "blocksOver200": 6,
+      "blockedOver200Ms": 9823,
+      "heapPeakMiB": 2277,
+      "rssPeakMiB": 5961,
+      "stalls": [
+        "event-loop-stall blockedMs=3393"
+      ],
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 4102,
+        "postRefreshPeakCommittedMiB": 4249,
+        "atPeak": {
+          "mainUsedMiB": 1918,
+          "mainCommittedMiB": 1987,
+          "workers": [
+            [
+              7,
+              2138,
+              2196
+            ],
+            [
+              11,
+              46,
+              66
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 2196,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2730,
+            "mainCommittedMiB": 1959,
+            "workers": [
+              [
+                7,
+                689,
+                730
+              ],
+              [
+                8,
+                28,
+                41
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4249,
+            "mainCommittedMiB": 1987,
+            "workers": [
+              [
+                7,
+                2138,
+                2196
+              ],
+              [
+                11,
+                46,
+                66
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 4240,
+            "mainCommittedMiB": 1987,
+            "workers": [
+              [
+                7,
+                2138,
+                2196
+              ],
+              [
+                11,
+                35,
+                57
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3079,
+            "mainCommittedMiB": 1714,
+            "workers": [
+              [
+                14,
+                1322,
+                1365
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "07:04:29.056 compute-worker.js#7 access-authority-hash",
+          "07:04:33.398 compute-worker.js#7 projections",
+          "07:04:36.398 compute-worker.js#8 local-db-snapshot",
+          "07:04:40.798 compute-worker.js#9 local-db-snapshot",
+          "07:04:46.146 compute-worker.js#10 local-db-snapshot",
+          "07:04:49.864 compute-worker.js#11 local-db-snapshot",
+          "07:04:54.609 compute-worker.js#12 local-db-snapshot",
+          "07:04:59.765 compute-worker.js#13 local-db-snapshot",
+          "07:05:05.314 compute-worker.js#13 local-db-snapshot",
+          "07:05:10.908 compute-worker.js#13 local-db-snapshot",
+          "07:05:16.232 compute-worker.js#14 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4249,
+      "cagePeakUsedMiB": 4102,
+      "refreshMs": 66692,
+      "pageCacheWriteMs": 32292,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 27435,
+        "reusedModules": []
+      },
+      "captureMs": 30445,
+      "windowMs": 99151,
+      "longestBlockMs": 4435,
+      "longestPostRefreshBlockMs": 217,
+      "postRefreshBlocksOver200": 1,
+      "postRefreshBlockedOver200Ms": 217,
+      "blocksOver200": 5,
+      "blockedOver200Ms": 9638,
+      "heapPeakMiB": 2245,
+      "rssPeakMiB": 6036,
+      "stalls": [
+        "event-loop-stall blockedMs=4134"
+      ],
+      "pair": 2
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "status": "ok",
+      "notes": 6000,
+      "cage": {
+        "postRefreshPeakUsedMiB": 4108,
+        "postRefreshPeakCommittedMiB": 4261,
+        "atPeak": {
+          "mainUsedMiB": 1922,
+          "mainCommittedMiB": 1989,
+          "workers": [
+            [
+              7,
+              2137,
+              2194
+            ],
+            [
+              10,
+              45,
+              78
+            ]
+          ],
+          "activeTasks": [
+            "compute-worker.js#7:projections"
+          ]
+        },
+        "maxLiveWorkers": 2,
+        "workerPeakCommittedMiB": 2194,
+        "byTask": {
+          "access-authority-hash": {
+            "peakCommittedMiB": 2760,
+            "mainCommittedMiB": 1980,
+            "workers": [
+              [
+                7,
+                696,
+                730
+              ],
+              [
+                8,
+                19,
+                50
+              ]
+            ]
+          },
+          "projections": {
+            "peakCommittedMiB": 4261,
+            "mainCommittedMiB": 1989,
+            "workers": [
+              [
+                7,
+                2137,
+                2194
+              ],
+              [
+                10,
+                45,
+                78
+              ]
+            ]
+          },
+          "local-db-snapshot": {
+            "peakCommittedMiB": 3982,
+            "mainCommittedMiB": 2000,
+            "workers": [
+              [
+                7,
+                1783,
+                1891
+              ],
+              [
+                12,
+                58,
+                91
+              ]
+            ]
+          },
+          "plan-actual-capture": {
+            "peakCommittedMiB": 3099,
+            "mainCommittedMiB": 1717,
+            "workers": [
+              [
+                14,
+                1332,
+                1382
+              ]
+            ]
+          }
+        },
+        "postRefreshTasks": [
+          "07:07:48.762 compute-worker.js#7 access-authority-hash",
+          "07:07:52.393 compute-worker.js#7 projections",
+          "07:07:56.038 compute-worker.js#8 local-db-snapshot",
+          "07:08:00.179 compute-worker.js#9 local-db-snapshot",
+          "07:08:04.972 compute-worker.js#10 local-db-snapshot",
+          "07:08:09.101 compute-worker.js#11 local-db-snapshot",
+          "07:08:13.267 compute-worker.js#12 local-db-snapshot",
+          "07:08:17.657 compute-worker.js#13 local-db-snapshot",
+          "07:08:23.444 compute-worker.js#13 local-db-snapshot",
+          "07:08:28.424 compute-worker.js#13 local-db-snapshot",
+          "07:08:36.241 compute-worker.js#14 plan-actual-capture"
+        ]
+      },
+      "cagePeakCommittedMiB": 4261,
+      "cagePeakUsedMiB": 4108,
+      "refreshMs": 65782,
+      "pageCacheWriteMs": 32550,
+      "pageCacheWorker": {
+        "queueWaitMs": 0,
+        "durationMs": 28384,
+        "reusedModules": []
+      },
+      "captureMs": 30062,
+      "windowMs": 97855,
+      "longestBlockMs": 4483,
+      "longestPostRefreshBlockMs": 352,
+      "postRefreshBlocksOver200": 1,
+      "postRefreshBlockedOver200Ms": 352,
+      "blocksOver200": 6,
+      "blockedOver200Ms": 9856,
+      "heapPeakMiB": 2280,
+      "rssPeakMiB": 5971,
+      "stalls": [
+        "event-loop-stall blockedMs=3458"
+      ],
+      "pair": 2
+    }
+  ]
+}

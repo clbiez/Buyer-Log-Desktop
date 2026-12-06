@@ -1,0 +1,3348 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "equivalence": [
+    {
+      "pair": 0,
+      "refresh": "cold",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "d6c21e96224d6792",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 0,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "73b3eb1ae3e5a7de",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 1,
+      "refresh": "cold",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "d6c21e96224d6792",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 1,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "73b3eb1ae3e5a7de",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 2,
+      "refresh": "cold",
+      "projections": false,
+      "pageCacheModules": true,
+      "rawBytesEqual": false,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "d6c21e96224d6792",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": false
+    },
+    {
+      "pair": 2,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "8bc3d34a51fc2afb",
+        "snapshotContentKey": "605fdd442d5dd207",
+        "archive": "73b3eb1ae3e5a7de",
+        "modules": {
+          "collection-catalog": "969f3de3c57eed81",
+          "cp": "8bc3d34a51fc2afb",
+          "order-summary": "c9d0a9cda0a32068",
+          "orders": "9697956be57407b4",
+          "overview": "7627fc3b7fa87eb6"
+        }
+      },
+      "equal": true
+    }
+  ],
+  "source": "model",
+  "rows": 60000,
+  "pairs": 3,
+  "warm": 1,
+  "machine": {
+    "cpus": 4,
+    "totalMemMiB": 16087,
+    "node": "v22.23.5",
+    "platform": "linux"
+  },
+  "summary": {
+    "main": {
+      "cold": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      }
+    },
+    "candidate": {
+      "cold": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-kTG2YX",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796537545415,
+          "ended": 1796537610332,
+          "windowEnd": 1796537639244,
+          "postStart": 1796537579286,
+          "refreshMs": 64917,
+          "statusElapsedMs": 63895,
+          "phases": {
+            "source-setup": 4,
+            "database": 9194,
+            "source-processing": 165,
+            "comparing": 3095,
+            "saving": 20511,
+            "page-cache": 29689,
+            "finalizing": 352
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 29689
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 20276
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 3095
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 26900,
+          "windowMs": 93829,
+          "projectionMs": 999,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 9890,
+            "dashboard": null,
+            "totalMs": 63892
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +16619ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +18775ms",
+            "[PERF] DELTA_STORE_HYDRATED +18971ms"
+          ],
+          "pageCache": {
+            "contextHash": "a2365aa90aad458b",
+            "generation": "mxbg3utz-d5f814ff79a7",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "09c180404b42",
+              "overview": "09c180404b42",
+              "orders": "09c180404b42",
+              "order-summary": "09c180404b42",
+              "collection-catalog": "6ee5c1776c46"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 25895,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "512cf351b1fff47d",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "5e79f1a130b29a1e",
+                "normalized": "90721208908b9352"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "0f08117a4603135f",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433739,
+                "sha": "06e0019e1b2a92e0",
+                "normalized": "df321d08da4cb2e6"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22398,
+                "sha": "378829e54b4e474f",
+                "normalized": "4fdf12ddb5cf0386"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "910a660e52186a30",
+                "normalized": "7b8f8390fea0b457"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "56164dd0937a6d6a",
+                "normalized": "c9766f4dd786c1dc"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149302
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796537670937,
+          "ended": 1796537731402,
+          "windowEnd": 1796537757587,
+          "postStart": 1796537700117,
+          "refreshMs": 60465,
+          "statusElapsedMs": 60390,
+          "phases": {
+            "source-setup": 3,
+            "database": 9675,
+            "source-processing": 122,
+            "comparing": 2389,
+            "saving": 16357,
+            "page-cache": 31207,
+            "finalizing": 22
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 31207
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 15961
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2388
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 14
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 13
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 13
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 13
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 13
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 12
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 24168,
+          "windowMs": 86650,
+          "projectionMs": 1033,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5698,
+            "dashboard": null,
+            "totalMs": 60387
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "8a742525c84bc830",
+            "generation": "mxbg6h7y-65ec90552a75",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "97b436d26bc5",
+              "overview": "97b436d26bc5",
+              "orders": "97b436d26bc5",
+              "order-summary": "97b436d26bc5",
+              "collection-catalog": "f07eae1bcd21"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 26995,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "b5f17acaa7aa5b8e",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "512cf351b1fff47d",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "5e79f1a130b29a1e",
+                "normalized": "90721208908b9352"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "0f08117a4603135f",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433739,
+                "sha": "06e0019e1b2a92e0",
+                "normalized": "df321d08da4cb2e6"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15053,
+                "sha": "fe42ebe96605759d",
+                "normalized": "db4caae367926de5"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20570,
+                "sha": "b13b1c45bb1a1e78",
+                "normalized": "56f6f7f684dce63d"
+              },
+              "page-cache/moderator/manifest.json.bak": {
+                "bytes": 22398,
+                "sha": "378829e54b4e474f",
+                "normalized": "4fdf12ddb5cf0386"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbg3utz-d5f814ff79a7/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "page-cache/moderator/mxbg6h7y-65ec90552a75/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbg6h7y-65ec90552a75/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbg6h7y-65ec90552a75/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbg6h7y-65ec90552a75/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbg6h7y-65ec90552a75/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "1e773109684592e9",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "3fdaa3012b158f90",
+                "normalized": "ff7ce69a172383ca"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149302
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "pen] END duration=0ms category=connection-open\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [server-query] START category=query\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:14:32.667Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:14:32.667Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:14:32.668Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[SYNC] mirror:single-flight instanceId=8ec0e53d-f7b5-4ae5-a943-544879a8f640 pid=2531 invocation=906969f2-94c2-4150-aef3-47f83c41a60e collection=store\n[2026-12-06T06:14:41.372Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:14:43.760Z] [Refresh] [comparison] END duration=2388ms category=wait\n[2026-12-06T06:14:43.760Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:14:59.721Z] [Local storage] [snapshot-save] END duration=15961ms category=save\n[2026-12-06T06:15:00.117Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:15:31.324Z] [Local storage] [page-cache-write] END duration=31207ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:16:38.665Z"
+      },
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-dd1BKF",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796537799478,
+          "ended": 1796537864814,
+          "windowEnd": 1796537894728,
+          "postStart": 1796537833260,
+          "refreshMs": 65336,
+          "statusElapsedMs": 64258,
+          "phases": {
+            "source-setup": 3,
+            "database": 8755,
+            "source-processing": 126,
+            "comparing": 2987,
+            "saving": 20975,
+            "page-cache": 30456,
+            "finalizing": 34
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 30456
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 20730
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2986
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 12
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27912,
+          "windowMs": 95250,
+          "projectionMs": 1052,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 9431,
+            "dashboard": null,
+            "totalMs": 64255
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +16432ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +18442ms",
+            "[PERF] DELTA_STORE_HYDRATED +18452ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbg9be9-e41cffac3e22",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 26754,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "c379c41c68a91b06",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "61e75d0c38a0215d",
+                "normalized": "78a437e63ad43b36"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "5de8be9261407af1",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "d8042aadd90508ec",
+                "normalized": "7c56ecd208943d76"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22408,
+                "sha": "d3bec68bc08bd833",
+                "normalized": "ddf75bfb58e8a6d7"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "e0d2ebe6b1ceeadf",
+                "normalized": "8eed4534398eb736"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "5b4273d4788eb618",
+                "normalized": "e236cbbbc8317f24"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796537927687,
+          "ended": 1796537963292,
+          "windowEnd": 1796537988317,
+          "postStart": 1796537958399,
+          "refreshMs": 35605,
+          "statusElapsedMs": 35524,
+          "phases": {
+            "source-setup": 3,
+            "database": 9450,
+            "source-processing": 148,
+            "comparing": 2597,
+            "saving": 17936,
+            "page-cache": 4813,
+            "finalizing": 21
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 17595
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 4813
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2596
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 23013,
+          "windowMs": 60630,
+          "projectionMs": 1108,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5806,
+            "dashboard": null,
+            "totalMs": 35522
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbg9be9-e41cffac3e22",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "3971b22073442e5d",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "c379c41c68a91b06",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "61e75d0c38a0215d",
+                "normalized": "78a437e63ad43b36"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "5de8be9261407af1",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "d8042aadd90508ec",
+                "normalized": "7c56ecd208943d76"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15049,
+                "sha": "16ee7871ed7a84c7",
+                "normalized": "433228bb23afb1b8"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20283,
+                "sha": "55f5d55f6cdb1b3e",
+                "normalized": "f7d6bd54feb5e919"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbg9be9-e41cffac3e22/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "e21ab45b15d419f0",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "7776f85ecf86a238",
+                "normalized": "e62650d6f927c6e6"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "open] END duration=0ms category=connection-open\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [server-query] START category=query\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:18:49.388Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:18:49.388Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:18:49.389Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[SYNC] mirror:single-flight instanceId=15e2a27b-d4d2-4f61-93e1-caae11fee5d6 pid=2684 invocation=cbd57147-feac-475f-a047-59eade748fc0 collection=store\n[2026-12-06T06:18:57.867Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:19:00.463Z] [Refresh] [comparison] END duration=2596ms category=wait\n[2026-12-06T06:19:00.463Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:19:18.058Z] [Local storage] [snapshot-save] END duration=17595ms category=save\n[2026-12-06T06:19:18.399Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:19:23.212Z] [Local storage] [page-cache-write] END duration=4813ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:20:21.510Z"
+      },
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-0iJT1v",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796538022357,
+          "ended": 1796538090794,
+          "windowEnd": 1796538120553,
+          "postStart": 1796538057724,
+          "refreshMs": 68437,
+          "statusElapsedMs": 67431,
+          "phases": {
+            "source-setup": 6,
+            "database": 8748,
+            "source-processing": 124,
+            "comparing": 3886,
+            "saving": 21628,
+            "page-cache": 31741,
+            "finalizing": 342
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 31741
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 21368
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 3885
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 12
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27757,
+          "windowMs": 98196,
+          "projectionMs": 1064,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 10013,
+            "dashboard": null,
+            "totalMs": 67427
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +8837ms",
+            "[PERF] DELTA_STORE_SEEDED +17453ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +19535ms",
+            "[PERF] DELTA_STORE_HYDRATED +19576ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbge5l3-e695c7c1bfe6",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 27406,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "0ff545ec1bea7170",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "a91e24f01affc99c",
+                "normalized": "95d603504a9bf678"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "091895dd1dadfbc4",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "bf4ca4fdf8fba702",
+                "normalized": "0c7f996bb71d1cf8"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22407,
+                "sha": "d2698a9a0be1ffa3",
+                "normalized": "79ac1342f3a993d3"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "fceb49a4267831b8",
+                "normalized": "3481cd7193524acb"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "a480e8f2b2ecb755",
+                "normalized": "580553d1d09b767a"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796538152975,
+          "ended": 1796538187586,
+          "windowEnd": 1796538213361,
+          "postStart": 1796538183151,
+          "refreshMs": 34611,
+          "statusElapsedMs": 34582,
+          "phases": {
+            "source-setup": 4,
+            "database": 9733,
+            "source-processing": 149,
+            "comparing": 2268,
+            "saving": 17385,
+            "page-cache": 4411,
+            "finalizing": 17
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 17045
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 4410
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2267
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 6
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 23764,
+          "windowMs": 60386,
+          "projectionMs": 1077,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5981,
+            "dashboard": null,
+            "totalMs": 34577
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbge5l3-e695c7c1bfe6",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "3cccd5d4666bea1a",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "0ff545ec1bea7170",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "a91e24f01affc99c",
+                "normalized": "95d603504a9bf678"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "091895dd1dadfbc4",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "bf4ca4fdf8fba702",
+                "normalized": "0c7f996bb71d1cf8"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15049,
+                "sha": "7bcd6b9e8e313f73",
+                "normalized": "de20ab4933bda2f1"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20283,
+                "sha": "4adf1b6493bbbdd7",
+                "normalized": "10780356c84cab2e"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbge5l3-e695c7c1bfe6/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "9ff7c5f0afaeaf13",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "6d9debec2cfa304c",
+                "normalized": "017fe7c325278409"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "open] END duration=0ms category=connection-open\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [server-query] START category=query\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:22:34.642Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:22:34.643Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[SYNC] mirror:single-flight instanceId=f3b7495c-f8f6-4f58-b813-668ca8967694 pid=2731 invocation=87b35f72-20ac-4542-9fae-17b257825fc8 collection=store\n[2026-12-06T06:22:43.499Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:22:45.766Z] [Refresh] [comparison] END duration=2267ms category=wait\n[2026-12-06T06:22:45.766Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:23:02.811Z] [Local storage] [snapshot-save] END duration=17045ms category=save\n[2026-12-06T06:23:03.151Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:23:07.561Z] [Local storage] [page-cache-write] END duration=4410ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:24:06.149Z"
+      },
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-1iqKTe",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796538246953,
+          "ended": 1796538317643,
+          "windowEnd": 1796538347133,
+          "postStart": 1796538283765,
+          "refreshMs": 70690,
+          "statusElapsedMs": 69688,
+          "phases": {
+            "source-setup": 3,
+            "database": 9141,
+            "source-processing": 115,
+            "comparing": 3204,
+            "saving": 23533,
+            "page-cache": 32663,
+            "finalizing": 228
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 32663
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 23258
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 3203
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 22
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 18
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 18
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 18
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 17
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 17
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27480,
+          "windowMs": 100180,
+          "projectionMs": 1210,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 10374,
+            "dashboard": null,
+            "totalMs": 69685
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +16689ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +18932ms",
+            "[PERF] DELTA_STORE_HYDRATED +19119ms"
+          ],
+          "pageCache": {
+            "contextHash": "da6dc09ca83481ec",
+            "generation": "mxbgj0pb-e72e880646ac",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "c2a5532f0845",
+              "overview": "c2a5532f0845",
+              "orders": "c2a5532f0845",
+              "order-summary": "c2a5532f0845",
+              "collection-catalog": "52708675005f"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 28019,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "41b6913da5b61370",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "26a9012d81a1a00c",
+                "normalized": "ff6d2512b898198d"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "88209a0a527e1f00",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "fe5d6338f6d0309f",
+                "normalized": "2c4d24311b1dbfbe"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22408,
+                "sha": "fd38bd0d7d67f477",
+                "normalized": "58b5112e49d290e7"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "71acbadd35c45c23",
+                "normalized": "7ea6c44f10e13497"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "d940a099cfa5c7e8",
+                "normalized": "ed28a12457bbd7de"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796538381603,
+          "ended": 1796538453064,
+          "windowEnd": 1796538478348,
+          "postStart": 1796538415905,
+          "refreshMs": 71461,
+          "statusElapsedMs": 71440,
+          "phases": {
+            "source-setup": 5,
+            "database": 11271,
+            "source-processing": 158,
+            "comparing": 3050,
+            "saving": 19256,
+            "page-cache": 37114,
+            "finalizing": 40
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 37114
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 18911
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 3049
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 15
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 14
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 14
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 14
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 13
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 13
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 23251,
+          "windowMs": 96745,
+          "projectionMs": 1247,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 6231,
+            "dashboard": null,
+            "totalMs": 71432
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "7ca06f1a96865615",
+            "generation": "mxbgly30-4fd6af6700f1",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "8a77d303966f",
+              "overview": "8a77d303966f",
+              "orders": "8a77d303966f",
+              "order-summary": "8a77d303966f",
+              "collection-catalog": "2de851785c5f"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 32298,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "02a63ee41131e357",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "41b6913da5b61370",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "26a9012d81a1a00c",
+                "normalized": "ff6d2512b898198d"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "88209a0a527e1f00",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "fe5d6338f6d0309f",
+                "normalized": "2c4d24311b1dbfbe"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15053,
+                "sha": "7dc387e6b8223bb7",
+                "normalized": "72d6d1dd9047d5ea"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20571,
+                "sha": "be0634e0c998d3e4",
+                "normalized": "048f5512e8fc509a"
+              },
+              "page-cache/moderator/manifest.json.bak": {
+                "bytes": 22408,
+                "sha": "fd38bd0d7d67f477",
+                "normalized": "58b5112e49d290e7"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgj0pb-e72e880646ac/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "page-cache/moderator/mxbgly30-4fd6af6700f1/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgly30-4fd6af6700f1/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgly30-4fd6af6700f1/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgly30-4fd6af6700f1/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgly30-4fd6af6700f1/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "0ba78a5c68394785",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "acbd9db3ded4b0f5",
+                "normalized": "6ab2f9e0b7f48678"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "pen] END duration=0ms category=connection-open\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [server-query] START category=query\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:26:23.454Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:26:23.455Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:26:23.456Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[SYNC] mirror:single-flight instanceId=727b3a7f-85dd-430f-8655-b9c22c69db24 pid=2774 invocation=38bb0124-fb96-495e-aee5-fd4346488c25 collection=store\n[2026-12-06T06:26:33.600Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:26:36.649Z] [Refresh] [comparison] END duration=3049ms category=wait\n[2026-12-06T06:26:36.649Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:26:55.560Z] [Local storage] [snapshot-save] END duration=18911ms category=save\n[2026-12-06T06:26:55.905Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:27:33.019Z] [Local storage] [page-cache-write] END duration=37114ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:28:42.814Z"
+      },
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-mTAB45",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796538523795,
+          "ended": 1796538592333,
+          "windowEnd": 1796538623769,
+          "postStart": 1796538558372,
+          "refreshMs": 68538,
+          "statusElapsedMs": 67276,
+          "phases": {
+            "source-setup": 3,
+            "database": 9142,
+            "source-processing": 157,
+            "comparing": 3566,
+            "saving": 20844,
+            "page-cache": 32392,
+            "finalizing": 327
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 32392
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 20626
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 3564
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 7
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 29433,
+          "windowMs": 99974,
+          "projectionMs": 1044,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 9883,
+            "dashboard": null,
+            "totalMs": 67273
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] DELTA_STORE_SEEDED +17059ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +19089ms",
+            "[PERF] DELTA_STORE_HYDRATED +19172ms"
+          ],
+          "pageCache": {
+            "contextHash": "8a1312e01386844a",
+            "generation": "mxbgowdu-9f98e1b46506",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "8243a9b33c03",
+              "overview": "8243a9b33c03",
+              "orders": "8243a9b33c03",
+              "order-summary": "8243a9b33c03",
+              "collection-catalog": "7de558ae5852"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 28136,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "378065bd50e1e461",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "b6dbbadea27c9c56",
+                "normalized": "8911b5e6f2664536"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "51cfeb2c9765e821",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433739,
+                "sha": "8e354ae59de591ef",
+                "normalized": "004d270c4433aef1"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22404,
+                "sha": "4b3956e6eae9bd6d",
+                "normalized": "46f42c502ec53fbd"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "d2eba8b6515c9966",
+                "normalized": "b8355ca9c53d8175"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "8bde43ea33561afd",
+                "normalized": "bf54abad072aeff0"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149302
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796538659600,
+          "ended": 1796538724186,
+          "windowEnd": 1796538750019,
+          "postStart": 1796538691389,
+          "refreshMs": 64586,
+          "statusElapsedMs": 64563,
+          "phases": {
+            "source-setup": 3,
+            "database": 10388,
+            "source-processing": 167,
+            "comparing": 2741,
+            "saving": 17827,
+            "page-cache": 32758,
+            "finalizing": 34
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 32758
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 17527
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2740
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 23805,
+          "windowMs": 90419,
+          "projectionMs": 1229,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 5952,
+            "dashboard": null,
+            "totalMs": 64561
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "062e30f7f298f779",
+            "generation": "mxbgrray-c7af4143bf84",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "3932518f08e3",
+              "overview": "3932518f08e3",
+              "orders": "3932518f08e3",
+              "order-summary": "3932518f08e3",
+              "collection-catalog": "336609c9f3a7"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 28228,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "8ec2dfd90285f5c0",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "378065bd50e1e461",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "b6dbbadea27c9c56",
+                "normalized": "8911b5e6f2664536"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "51cfeb2c9765e821",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433739,
+                "sha": "8e354ae59de591ef",
+                "normalized": "004d270c4433aef1"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15053,
+                "sha": "c7e8c2498f12dd2e",
+                "normalized": "bb962ad764c24c63"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20563,
+                "sha": "3330333417e2d05b",
+                "normalized": "5bf649b149a1fa86"
+              },
+              "page-cache/moderator/manifest.json.bak": {
+                "bytes": 22404,
+                "sha": "4b3956e6eae9bd6d",
+                "normalized": "46f42c502ec53fbd"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgowdu-9f98e1b46506/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "page-cache/moderator/mxbgrray-c7af4143bf84/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgrray-c7af4143bf84/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgrray-c7af4143bf84/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgrray-c7af4143bf84/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgrray-c7af4143bf84/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "b417d80b6a6a4616",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "6906528bf447c39d",
+                "normalized": "d732470f670d10af"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149302
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "pen] END duration=0ms category=connection-open\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [server-query] START category=query\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:31:01.518Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:31:01.518Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[SYNC] mirror:single-flight instanceId=cf6bd5ec-0c2b-4d1f-88ca-67015693b1fe pid=2836 invocation=7e05573c-2123-4f0f-9b1a-40624aa953fd collection=store\n[2026-12-06T06:31:10.822Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:31:13.562Z] [Refresh] [comparison] END duration=2740ms category=wait\n[2026-12-06T06:31:13.562Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:31:31.089Z] [Local storage] [snapshot-save] END duration=17527ms category=save\n[2026-12-06T06:31:31.389Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:32:04.147Z] [Local storage] [page-cache-write] END duration=32758ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:33:14.454Z"
+      },
+      "pair": 2
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-SyinMG",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796538795294,
+          "ended": 1796538866779,
+          "windowEnd": 1796538895820,
+          "postStart": 1796538830228,
+          "refreshMs": 71485,
+          "statusElapsedMs": 70421,
+          "phases": {
+            "source-setup": 3,
+            "database": 9228,
+            "source-processing": 117,
+            "comparing": 2776,
+            "saving": 22092,
+            "page-cache": 35221,
+            "finalizing": 285
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 35221
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 21838
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2776
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 11
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 8
+            },
+            {
+              "op": "ASAS (s / ASAS)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "ASAS (s / ASAS)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 27031,
+          "windowMs": 100526,
+          "projectionMs": 1076,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 9733,
+            "dashboard": null,
+            "totalMs": 70417
+          },
+          "excelWorkers": null,
+          "stalls": [],
+          "perfLines": [
+            "[PERF] LOCAL_DB_ACTIVE_CONNECTION +5078ms",
+            "[PERF] LOCAL_DB_READY +5079ms",
+            "[PERF] LOCAL_STATE_READY +5079ms",
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +11692ms",
+            "[PERF] DELTA_STORE_SEEDED +17614ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +18626ms",
+            "[PERF] DELTA_STORE_HYDRATED +18633ms"
+          ],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbgusbz-44143e8065b5",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": 31016,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "error": "fetch failed"
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456037,
+                "sha": "b094d799e4b2ccec",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "6f0f6aca38097e24",
+                "normalized": "66dd952dc603781d"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "80ad3e4917db0309",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "c7c6eae1a0d809b6",
+                "normalized": "3ab3efc805580145"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 22402,
+                "sha": "fc1fbf5845002bf0",
+                "normalized": "ab258666998eb2dd"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 508,
+                "sha": "e14fb38ef0b0da15",
+                "normalized": "83e9ffe4dc3f2986"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1413,
+                "sha": "c90f097ed3c3956c",
+                "normalized": "e7a408cd16316f1a"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796538929953,
+          "ended": 1796538966410,
+          "windowEnd": 1796538991695,
+          "postStart": 1796538961485,
+          "refreshMs": 36457,
+          "statusElapsedMs": 36391,
+          "phases": {
+            "source-setup": 3,
+            "database": 10459,
+            "source-processing": 153,
+            "comparing": 2182,
+            "saving": 18044,
+            "page-cache": 4859,
+            "finalizing": 18
+          },
+          "operations": [
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 17706
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 4859
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 2181
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/mapping-check",
+              "ms": 10
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "ASAS (s / ASAS)/schema-discovery",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/mapping-check",
+              "ms": 9
+            },
+            {
+              "op": "IAS (s / IASv2)/provider-setup",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/connection-open",
+              "ms": 0
+            },
+            {
+              "op": "IAS (s / IASv2)/server-query",
+              "ms": 0
+            }
+          ],
+          "captureMs": 23272,
+          "windowMs": 61742,
+          "projectionMs": 1071,
+          "projectionBytes": 138686260,
+          "projectionWireBytes": 10160912,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 6366,
+            "dashboard": null,
+            "totalMs": 36384
+          },
+          "excelWorkers": null,
+          "stalls": [
+            "event-loop-stall blockedMs=3059"
+          ],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "010506179ff70461",
+            "generation": "mxbgusbz-44143e8065b5",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "b9a093e311b1",
+              "overview": "b9a093e311b1",
+              "orders": "b9a093e311b1",
+              "order-summary": "b9a093e311b1",
+              "collection-catalog": "4dde98e21b0e"
+            },
+            "moduleChecksums": {
+              "cp": "ac636583a5cc8d82",
+              "overview": "12faca016cb1dd77",
+              "orders": "8f7cb2cac2459725",
+              "order-summary": "b4a5802928e82c24",
+              "collection-catalog": "76d7a4af7fd6ee53"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 44456152,
+                "sha": "7a8abf9bb0b82fbe",
+                "normalized": "73b3eb1ae3e5a7de"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 44456037,
+                "sha": "b094d799e4b2ccec",
+                "normalized": "d6c21e96224d6792"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "6f0f6aca38097e24",
+                "normalized": "66dd952dc603781d"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "80ad3e4917db0309",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 190433743,
+                "sha": "c7c6eae1a0d809b6",
+                "normalized": "3ab3efc805580145"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 15051,
+                "sha": "0a9cc265657c9bec",
+                "normalized": "fda320dc89a30f0d"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 20285,
+                "sha": "a01d8300bb94b5db",
+                "normalized": "300306bbfb26c1f7"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/collection-catalog.json.gz": {
+                "bytes": 1645,
+                "sha": "969f3de3c57eed81",
+                "normalized": "f511d22d628ad9d6"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/cp.json.gz": {
+                "bytes": 138686260,
+                "sha": "8bc3d34a51fc2afb",
+                "normalized": "a06622cd925b1f05"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/order-summary.json.gz": {
+                "bytes": 81066333,
+                "sha": "c9d0a9cda0a32068",
+                "normalized": "35f4207887018ef6"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/orders.json.gz": {
+                "bytes": 164641989,
+                "sha": "9697956be57407b4",
+                "normalized": "af89e3cc4539aee4"
+              },
+              "page-cache/moderator/mxbgusbz-44143e8065b5/overview.json.gz": {
+                "bytes": 24588675,
+                "sha": "7627fc3b7fa87eb6",
+                "normalized": "ca2ce1c27ec02b53"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 1016,
+                "sha": "a2c5d5cdc1844afc",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1786,
+                "sha": "fd0ab6800363d31d",
+                "normalized": "2fe1fac9fba9459d"
+              }
+            },
+            "snapshot": {
+              "contentKey": "605fdd442d5dd207de1352df2d470a446bad4db9d3da3f93a377314a5ff016f2",
+              "decodedBytes": 318149306
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "ver-query] START category=query\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [server-query] END duration=0ms category=query\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [retry] START category=retry\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [retry] END duration=0ms category=retry\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [result-write] START category=wait\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [provider-cleanup] START category=wait\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [node-parse] START category=wait\n[2026-12-06T06:35:31.637Z] [IAS (s / IASv2)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:35:31.637Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [provider-setup] START category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [provider-setup] END duration=0ms category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [connection-open] START category=connection-open\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [connection-open] END duration=0ms category=connection-open\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [server-query] START category=query\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [server-query] END duration=0ms category=query\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [retry] START category=retry\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [retry] END duration=0ms category=retry\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [result-write] START category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [result-write] END duration=0ms category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [provider-cleanup] START category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [provider-cleanup] END duration=0ms category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [node-parse] START category=wait\n[2026-12-06T06:35:31.638Z] [ASAS (s / ASAS)] [node-parse] END duration=0ms category=wait\n[RUNTIME] event-loop-stall blockedMs=3059 cpuMs=7986 heapUsedMb=1099 heapLimitMb=8240 rssMb=2595\n[SYNC] mirror:single-flight instanceId=150ed6b5-c1ee-48fa-8b5f-ae46af567ba8 pid=2890 invocation=8f3afc25-5597-4645-a0b8-5476ee3a1b57 collection=store\n[2026-12-06T06:35:41.259Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:35:43.440Z] [Refresh] [comparison] END duration=2181ms category=wait\n[2026-12-06T06:35:43.441Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:36:01.147Z] [Local storage] [snapshot-save] END duration=17706ms category=save\n[2026-12-06T06:36:01.485Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:36:06.344Z] [Local storage] [page-cache-write] END duration=4859ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:37:01.896Z"
+      },
+      "pair": 2
+    }
+  ]
+}

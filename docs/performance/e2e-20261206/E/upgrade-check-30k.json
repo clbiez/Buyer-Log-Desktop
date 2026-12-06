@@ -1,0 +1,101 @@
+{
+  "synthetic": true,
+  "rows": 30000,
+  "mainWrites": {
+    "manifestBefore": {
+      "contextHash": "74e98c72c7a6c022",
+      "generation": "mxbi4n8l-aa151079b777"
+    },
+    "initialDataMs": 28,
+    "overview": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 104,
+      "sha": "1c4857ad0accfbf8"
+    },
+    "cp": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 610,
+      "sha": "3ec2dcd53fae2b74"
+    },
+    "orders": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 832,
+      "sha": "21409b524270cafb"
+    },
+    "manifestAfter": {
+      "contextHash": "74e98c72c7a6c022",
+      "generation": "mxbi4n8l-aa151079b777"
+    }
+  },
+  "mainReopens": {
+    "manifestBefore": {
+      "contextHash": "74e98c72c7a6c022",
+      "generation": "mxbi4n8l-aa151079b777"
+    },
+    "initialDataMs": 336,
+    "overview": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 119,
+      "sha": "1c4857ad0accfbf8"
+    },
+    "cp": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 416,
+      "sha": "3ec2dcd53fae2b74"
+    },
+    "orders": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 619,
+      "sha": "21409b524270cafb"
+    },
+    "manifestAfter": {
+      "contextHash": "74e98c72c7a6c022",
+      "generation": "mxbi4n8l-aa151079b777"
+    }
+  },
+  "candidateOpensMainData": {
+    "manifestBefore": {
+      "contextHash": "74e98c72c7a6c022",
+      "generation": "mxbi4n8l-aa151079b777"
+    },
+    "initialDataMs": 357,
+    "overview": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 113,
+      "sha": "1c4857ad0accfbf8"
+    },
+    "cp": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 426,
+      "sha": "3ec2dcd53fae2b74"
+    },
+    "orders": {
+      "status": 200,
+      "cache": "hit",
+      "generation": "mxbi4n8l-aa151079b777",
+      "ms": 586,
+      "sha": "21409b524270cafb"
+    },
+    "manifestAfter": {
+      "contextHash": "420eca50c17a8cf6",
+      "generation": "mxbi4n8l-aa151079b777"
+    }
+  },
+  "verdict": "PASS"
+}

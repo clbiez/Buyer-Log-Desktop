@@ -167,9 +167,12 @@ async function runOnce({ appRoot, label, source, opts, log }) {
     throw Error('Plan-actual marker timed out');
   }
   async function projection(module) {
-    const started = Date.now();
-    const response = await fetch(base + '/api/page-projection/' + module, { headers: { cookie, 'Accept-Encoding': 'gzip' } });
-    const text = await response.text();
+    // Boşta kapanmış keep-alive soketi yüzünden düşen GET yeniden denenir (eşgüçlü okuma); süre başarılı denemenindir.
+    let started, response, text;
+    for (let attempt = 1; ; attempt++) {
+      try { started = Date.now(); response = await fetch(base + '/api/page-projection/' + module, { headers: { cookie, 'Accept-Encoding': 'gzip' } }); text = await response.text(); break; }
+      catch (error) { if (attempt >= 3) throw error; await delay(200); }
+    }
     return { status: response.status, ms: Date.now() - started, wireBytes: Number(response.headers.get('content-length')) || null, bytes: Buffer.byteLength(text), text };
   }
   async function refresh(name) {

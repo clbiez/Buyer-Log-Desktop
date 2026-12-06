@@ -1,0 +1,3402 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "equivalence": [
+    {
+      "pair": 0,
+      "refresh": "cold",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "0c3eaa3df18e3e4c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 0,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "f234a04c4d78bd5c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 1,
+      "refresh": "cold",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "0c3eaa3df18e3e4c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 1,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "f234a04c4d78bd5c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 2,
+      "refresh": "cold",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "0c3eaa3df18e3e4c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    },
+    {
+      "pair": 2,
+      "refresh": "warm1",
+      "projections": true,
+      "pageCacheModules": true,
+      "rawBytesEqual": true,
+      "snapshotContent": true,
+      "planActualArchive": true,
+      "hasChanges": true,
+      "details": {
+        "cpProjection": "9ef3c517d0066bed",
+        "snapshotContentKey": "27301d3d04ca20bf",
+        "archive": "f234a04c4d78bd5c",
+        "modules": {
+          "collection-catalog": "ed0bf417b4c5a7b8",
+          "cp": "9ef3c517d0066bed",
+          "order-summary": "0067524eaf39a122",
+          "orders": "cdaaa5d6fd5b97bc",
+          "overview": "e624fcb1fa9dad69"
+        }
+      },
+      "equal": true
+    }
+  ],
+  "source": "xlsx",
+  "rows": 30000,
+  "pairs": 3,
+  "warm": 1,
+  "machine": {
+    "cpus": 4,
+    "totalMemMiB": 16087,
+    "node": "v22.23.5",
+    "platform": "linux"
+  },
+  "summary": {
+    "main": {
+      "cold": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      }
+    },
+    "candidate": {
+      "cold": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      },
+      "warm1": {
+        "refreshMs": {
+          "median": null,
+          "samples": []
+        },
+        "captureMs": {
+          "median": null,
+          "samples": []
+        },
+        "windowMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionMs": {
+          "median": null,
+          "samples": []
+        },
+        "projectionBytes": {
+          "median": null,
+          "samples": []
+        },
+        "longestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "blocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "blockedOver50Ms": {
+          "median": null,
+          "samples": []
+        },
+        "postLongestBlockMs": {
+          "median": null,
+          "samples": []
+        },
+        "postBlocksOver200": {
+          "median": null,
+          "samples": []
+        },
+        "postBlockedOver200Ms": {
+          "median": null,
+          "samples": []
+        },
+        "heapPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssPeakMiB": {
+          "median": null,
+          "samples": []
+        },
+        "rssEndMiB": {
+          "median": null,
+          "samples": []
+        },
+        "phases": {
+          "source-setup": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "asas-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "database": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-refresh": {
+            "median": null,
+            "samples": []
+          },
+          "antrepo-excel-parse": {
+            "median": null,
+            "samples": []
+          },
+          "source-processing": {
+            "median": null,
+            "samples": []
+          },
+          "comparing": {
+            "median": null,
+            "samples": []
+          },
+          "saving": {
+            "median": null,
+            "samples": []
+          },
+          "page-cache": {
+            "median": null,
+            "samples": []
+          },
+          "finalizing": {
+            "median": null,
+            "samples": []
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-yUVKpC",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539043261,
+          "ended": 1796539067181,
+          "windowEnd": 1796539088496,
+          "postStart": 1796539055854,
+          "refreshMs": 23920,
+          "statusElapsedMs": 23444,
+          "phases": {
+            "source-setup": 1,
+            "asas-excel-refresh": 0,
+            "asas-excel-parse": 5488,
+            "database": 32,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 925,
+            "source-processing": 1,
+            "comparing": 693,
+            "saving": 5442,
+            "page-cache": 10835,
+            "finalizing": 23
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 10835
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5445
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5442
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 693
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 692
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 19307,
+          "windowMs": 45235,
+          "projectionMs": 485,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 2865,
+            "dashboard": null,
+            "totalMs": 23442
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.28917900000010377,
+              "durationMs": 5372.5926,
+              "executionMs": 4095.634723,
+              "overheadMs": 1276.9578769999998,
+              "heapUsedBytes": 424590432,
+              "mainReceiveMs": 842.5960369999993,
+              "workerPostMessageMs": 399.13507500000014,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.06355799999982992,
+              "durationMs": 683.62068,
+              "executionMs": 552.3889140000001,
+              "overheadMs": 131.23176599999988,
+              "heapUsedBytes": 62952944,
+              "mainReceiveMs": 55.82248900000013,
+              "workerPostMessageMs": 32.43088499999976,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4285ms",
+            "[PERF] DELTA_STORE_HYDRATED +4286ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbgz3ml-ce984a3f10a8",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 9673,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "c4519b1df237a352",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "f15d67539dd1a90b",
+                "normalized": "b6bd915acf74731a"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "41ba86aec8f27332",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "2ca5ea5d75ef9235",
+                "normalized": "4c078b5a8a625e99"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16125,
+                "sha": "c4fe6f79ffbdb694",
+                "normalized": "b5cbca95f58f3687"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "6b37817a9c317a39",
+                "normalized": "3106838d2a3999ba"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "0137a644c3a8d20b",
+                "normalized": "0361869766da5f76"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539103547,
+          "ended": 1796539116059,
+          "windowEnd": 1796539135934,
+          "postStart": 1796539114913,
+          "refreshMs": 12512,
+          "statusElapsedMs": 12464,
+          "phases": {
+            "source-setup": 5,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5455,
+            "database": 34,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1112,
+            "source-processing": 0,
+            "comparing": 797,
+            "saving": 3952,
+            "page-cache": 1102,
+            "finalizing": 5
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5411
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3952
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 1102
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 797
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 761
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 17865,
+          "windowMs": 32387,
+          "projectionMs": 485,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1050,
+            "dashboard": null,
+            "totalMs": 12463
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.4589209999976447,
+              "durationMs": 5323.975426999998,
+              "executionMs": 4127.926906000001,
+              "overheadMs": 1196.048520999997,
+              "heapUsedBytes": 425551040,
+              "mainReceiveMs": 809.6197430000029,
+              "workerPostMessageMs": 347.9986960000024,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.07485900000028778,
+              "durationMs": 748.730693000005,
+              "executionMs": 591.505805000008,
+              "overheadMs": 157.224887999997,
+              "heapUsedBytes": 54275728,
+              "mainReceiveMs": 87.13546599999245,
+              "workerPostMessageMs": 29.707177000003867,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbgz3ml-ce984a3f10a8",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "aa392e7073967f96",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "c4519b1df237a352",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "f15d67539dd1a90b",
+                "normalized": "b6bd915acf74731a"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "41ba86aec8f27332",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "2ca5ea5d75ef9235",
+                "normalized": "4c078b5a8a625e99"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "83f05ee4533a6fdd",
+                "normalized": "069988a6180eaa44"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "a710b521547f2413",
+                "normalized": "f1c0f4dc9da15494"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbgz3ml-ce984a3f10a8/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "48d49ef4293593a5",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "8b6f65d517fe68fa",
+                "normalized": "154e76db3218514a"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +0ms\n[PERF] LOCAL_CONFIG_READY +42ms\n[PERF] DELTA_STORE_MODE +68ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +119ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-yUVKpC/config.json · port=40751 · host=127.0.0.1\n[PERF] SERVER_READY +175ms\nBuyer Log sunucusu çalışıyor: http://localhost:40751\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=47 heapLimitMb=8240 rssMb=155\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +178ms\n[PERF] SHARED_SYNC_ROOT +178ms\n[PERF] SHARED_HUB_BOOTSTRAP +196ms\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +216ms\n[PERF] LOCAL_DB_READY +216ms\n[PERF] LOCAL_STATE_READY +216ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +241ms\n[2026-12-06T06:37:23.273Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:37:23.273Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:37:23.273Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4285ms\n[PERF] DELTA_STORE_HYDRATED +4286ms\n[2026-12-06T06:37:28.718Z] [ASAS Excel] [file-parse] END duration=5445ms category=wait\n[2026-12-06T06:37:28.793Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:37:28.793Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:37:28.793Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:37:29.485Z] [ANTREPO Excel] [file-parse] END duration=692ms category=wait\n[2026-12-06T06:37:29.719Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:37:30.412Z] [Refresh] [comparison] END duration=693ms category=wait\n[2026-12-06T06:37:30.412Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:37:35.854Z] [Local storage] [snapshot-save] END duration=5442ms category=save\n[2026-12-06T06:37:35.854Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:37:46.689Z] [Local storage] [page-cache-write] END duration=10835ms category=cache\n[2026-12-06T06:38:23.562Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:38:23.562Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:38:23.563Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:38:28.974Z] [ASAS Excel] [file-parse] END duration=5411ms category=wait\n[2026-12-06T06:38:29.052Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:38:29.052Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:38:29.052Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:38:29.813Z] [ANTREPO Excel] [file-parse] END duration=761ms category=wait\n[2026-12-06T06:38:30.164Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:38:30.961Z] [Refresh] [comparison] END duration=797ms category=wait\n[2026-12-06T06:38:30.961Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:38:34.913Z] [Local storage] [snapshot-save] END duration=3952ms category=save\n[2026-12-06T06:38:34.913Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:38:36.015Z] [Local storage] [page-cache-write] END duration=1102ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:39:11.309Z"
+      },
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-YRafxu",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539152057,
+          "ended": 1796539178057,
+          "windowEnd": 1796539199257,
+          "postStart": 1796539165983,
+          "refreshMs": 26000,
+          "statusElapsedMs": 25515,
+          "phases": {
+            "source-setup": 3,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 6394,
+            "database": 41,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1047,
+            "source-processing": 1,
+            "comparing": 783,
+            "saving": 5640,
+            "page-cache": 11573,
+            "finalizing": 27
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 11573
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 6342
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5640
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 782
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 706
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 19192,
+          "windowMs": 47200,
+          "projectionMs": 460,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 3012,
+            "dashboard": null,
+            "totalMs": 25512
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.6935379999999896,
+              "durationMs": 6269.656894,
+              "executionMs": 5084.647156999999,
+              "overheadMs": 1185.0097370000003,
+              "heapUsedBytes": 392226216,
+              "mainReceiveMs": 761.1893989999999,
+              "workerPostMessageMs": 378.2603599999993,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.06623700000000099,
+              "durationMs": 695.2973760000004,
+              "executionMs": 560.4646939999993,
+              "overheadMs": 134.8326820000011,
+              "heapUsedBytes": 60056344,
+              "mainReceiveMs": 61.236549999999625,
+              "workerPostMessageMs": 37.48788400000012,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] LOCAL_DB_ACTIVE_CONNECTION +381ms",
+            "[PERF] LOCAL_DB_READY +382ms",
+            "[PERF] LOCAL_STATE_READY +382ms",
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +416ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4453ms",
+            "[PERF] DELTA_STORE_HYDRATED +4454ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh1h6e-410e30dff700",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 10519,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "6b8de6e67eb58cfc",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "48aefbe7c5dc2401",
+                "normalized": "31294400af136cc1"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "b93b9377ce545c2c",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "2bc5a56b93ff0520",
+                "normalized": "a85619cc446abb12"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16132,
+                "sha": "680080dd9ba13f1c",
+                "normalized": "7fb649f2caacf61a"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "e15295d302c632f1",
+                "normalized": "0bebe12c3012d487"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "c2bdb4202658322e",
+                "normalized": "d2c33096105b0879"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539213871,
+          "ended": 1796539225868,
+          "windowEnd": 1796539245691,
+          "postStart": 1796539224811,
+          "refreshMs": 11997,
+          "statusElapsedMs": 11900,
+          "phases": {
+            "source-setup": 1,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5751,
+            "database": 26,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1014,
+            "source-processing": 1,
+            "comparing": 669,
+            "saving": 3466,
+            "page-cache": 964,
+            "finalizing": 6
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5716
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3466
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 964
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 777
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 669
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 17808,
+          "windowMs": 31820,
+          "projectionMs": 446,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1017,
+            "dashboard": null,
+            "totalMs": 11898
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.36962599999969825,
+              "durationMs": 5631.5444789999965,
+              "executionMs": 4441.572449999992,
+              "overheadMs": 1189.972029000004,
+              "heapUsedBytes": 426534016,
+              "mainReceiveMs": 732.4756759999873,
+              "workerPostMessageMs": 394.5838159999985,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.06022899999516085,
+              "durationMs": 762.9823170000018,
+              "executionMs": 600.5809450000088,
+              "overheadMs": 162.401371999993,
+              "heapUsedBytes": 54552224,
+              "mainReceiveMs": 72.40441499999724,
+              "workerPostMessageMs": 54.273331000003964,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh1h6e-410e30dff700",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "f00e2cc85b89bd05",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "6b8de6e67eb58cfc",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "48aefbe7c5dc2401",
+                "normalized": "31294400af136cc1"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "b93b9377ce545c2c",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "2bc5a56b93ff0520",
+                "normalized": "a85619cc446abb12"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "2275e25de6928361",
+                "normalized": "4ea79ad713d977e1"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "a3f5d913e2db69f3",
+                "normalized": "1571a50b7839a0c7"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh1h6e-410e30dff700/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "56b7bc8ae6a1a9af",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "eb36f9d8c1875327",
+                "normalized": "b86bc09d429ff7bc"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +0ms\n[PERF] LOCAL_CONFIG_READY +55ms\n[PERF] DELTA_STORE_MODE +77ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +129ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-YRafxu/config.json · port=40267 · host=127.0.0.1\n[PERF] SERVER_READY +183ms\nBuyer Log sunucusu çalışıyor: http://localhost:40267\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=43 heapLimitMb=8240 rssMb=158\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +186ms\n[PERF] SHARED_SYNC_ROOT +186ms\n[PERF] SHARED_HUB_BOOTSTRAP +202ms\n[2026-12-06T06:39:12.076Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:39:12.076Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:39:12.077Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +381ms\n[PERF] LOCAL_DB_READY +382ms\n[PERF] LOCAL_STATE_READY +382ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +416ms\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4453ms\n[PERF] DELTA_STORE_HYDRATED +4454ms\n[2026-12-06T06:39:18.419Z] [ASAS Excel] [file-parse] END duration=6342ms category=wait\n[2026-12-06T06:39:18.512Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:39:18.512Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:39:18.512Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:39:19.218Z] [ANTREPO Excel] [file-parse] END duration=706ms category=wait\n[2026-12-06T06:39:19.560Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:39:20.342Z] [Refresh] [comparison] END duration=782ms category=wait\n[2026-12-06T06:39:20.343Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:39:25.983Z] [Local storage] [snapshot-save] END duration=5640ms category=save\n[2026-12-06T06:39:25.983Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:39:37.556Z] [Local storage] [page-cache-write] END duration=11573ms category=cache\n[2026-12-06T06:40:13.883Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:40:13.884Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:40:13.884Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:40:19.600Z] [ASAS Excel] [file-parse] END duration=5716ms category=wait\n[2026-12-06T06:40:19.661Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:40:19.661Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:40:19.661Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:40:20.438Z] [ANTREPO Excel] [file-parse] END duration=777ms category=wait\n[2026-12-06T06:40:20.676Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:40:21.345Z] [Refresh] [comparison] END duration=669ms category=wait\n[2026-12-06T06:40:21.345Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:40:24.811Z] [Local storage] [snapshot-save] END duration=3466ms category=save\n[2026-12-06T06:40:24.811Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:40:25.775Z] [Local storage] [page-cache-write] END duration=964ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:41:01.137Z"
+      },
+      "pair": 0
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-5iFCwA",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539261897,
+          "ended": 1796539286474,
+          "windowEnd": 1796539308040,
+          "postStart": 1796539275505,
+          "refreshMs": 24577,
+          "statusElapsedMs": 24065,
+          "phases": {
+            "source-setup": 2,
+            "asas-excel-refresh": 0,
+            "asas-excel-parse": 6164,
+            "database": 29,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 980,
+            "source-processing": 0,
+            "comparing": 736,
+            "saving": 5683,
+            "page-cache": 10449,
+            "finalizing": 17
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 10449
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 6122
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5683
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 752
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 735
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 19553,
+          "windowMs": 46143,
+          "projectionMs": 475,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 3120,
+            "dashboard": null,
+            "totalMs": 24062
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.39552100000003065,
+              "durationMs": 6049.702056,
+              "executionMs": 4736.148069000001,
+              "overheadMs": 1313.5539869999993,
+              "heapUsedBytes": 425466080,
+              "mainReceiveMs": 795.1366050000006,
+              "workerPostMessageMs": 469.11682999999994,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.055606999999326945,
+              "durationMs": 742.1331880000007,
+              "executionMs": 614.5178980000001,
+              "overheadMs": 127.61529000000064,
+              "heapUsedBytes": 55855128,
+              "mainReceiveMs": 55.02316200000041,
+              "workerPostMessageMs": 34.581898000000365,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] LOCAL_DB_ACTIVE_CONNECTION +415ms",
+            "[PERF] LOCAL_DB_READY +415ms",
+            "[PERF] LOCAL_STATE_READY +415ms",
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +446ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4488ms",
+            "[PERF] DELTA_STORE_HYDRATED +4489ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh3stl-5fada20081e8",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 9449,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "fa08a83ce025c842",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "7b247c4f50ae7f19",
+                "normalized": "b27a313801b6d6e0"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "7ab5b97ee382dbd4",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "58207f1d5570e817",
+                "normalized": "3eac919df805fe21"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16128,
+                "sha": "9900492461963691",
+                "normalized": "d54f981eb022c762"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "9140c76921060094",
+                "normalized": "e84aebeaa3eb2ded"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "146fd1fbb321ad36",
+                "normalized": "f600240f4bc39ebb"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539322543,
+          "ended": 1796539335038,
+          "windowEnd": 1796539355388,
+          "postStart": 1796539334099,
+          "refreshMs": 12495,
+          "statusElapsedMs": 12393,
+          "phases": {
+            "source-setup": 1,
+            "asas-excel-refresh": 0,
+            "asas-excel-parse": 5824,
+            "database": 29,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 979,
+            "source-processing": 1,
+            "comparing": 1097,
+            "saving": 3613,
+            "page-cache": 842,
+            "finalizing": 5
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5787
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3613
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1097
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 842
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 676
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 18340,
+          "windowMs": 32845,
+          "projectionMs": 562,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1029,
+            "dashboard": null,
+            "totalMs": 12391
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.47889199999917764,
+              "durationMs": 5691.001004000005,
+              "executionMs": 4364.228722,
+              "overheadMs": 1326.7722820000054,
+              "heapUsedBytes": 421036024,
+              "mainReceiveMs": 834.0751889999956,
+              "workerPostMessageMs": 457.25072300000465,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.05233200000657234,
+              "durationMs": 659.1098700000002,
+              "executionMs": 513.9492860000028,
+              "overheadMs": 145.16058399999747,
+              "heapUsedBytes": 61825384,
+              "mainReceiveMs": 67.20905700000003,
+              "workerPostMessageMs": 37.50244500000554,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh3stl-5fada20081e8",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "6a63e8a8acd76757",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "fa08a83ce025c842",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "7b247c4f50ae7f19",
+                "normalized": "b27a313801b6d6e0"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "7ab5b97ee382dbd4",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "58207f1d5570e817",
+                "normalized": "3eac919df805fe21"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "aa27cd8fea9bc7f3",
+                "normalized": "6e56213ba7cd33a8"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "d1ced9d622c8936c",
+                "normalized": "6b6fb6e8b91aac82"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh3stl-5fada20081e8/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "ae2f3e4521b5ec00",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "fa9ac2bd5acc0d53",
+                "normalized": "13065f097f56b10a"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +1ms\n[PERF] LOCAL_CONFIG_READY +57ms\n[PERF] DELTA_STORE_MODE +85ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +156ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-5iFCwA/config.json · port=35273 · host=127.0.0.1\n[PERF] SERVER_READY +219ms\nBuyer Log sunucusu çalışıyor: http://localhost:35273\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=44 heapLimitMb=8240 rssMb=157\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +222ms\n[PERF] SHARED_SYNC_ROOT +222ms\n[PERF] SHARED_HUB_BOOTSTRAP +238ms\n[2026-12-06T06:41:01.913Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:41:01.913Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:41:01.913Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +415ms\n[PERF] LOCAL_DB_READY +415ms\n[PERF] LOCAL_STATE_READY +415ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +446ms\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4488ms\n[PERF] DELTA_STORE_HYDRATED +4489ms\n[2026-12-06T06:41:08.035Z] [ASAS Excel] [file-parse] END duration=6122ms category=wait\n[2026-12-06T06:41:08.106Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:41:08.106Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:41:08.106Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:41:08.858Z] [ANTREPO Excel] [file-parse] END duration=752ms category=wait\n[2026-12-06T06:41:09.086Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:41:09.821Z] [Refresh] [comparison] END duration=735ms category=wait\n[2026-12-06T06:41:09.822Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:41:15.505Z] [Local storage] [snapshot-save] END duration=5683ms category=save\n[2026-12-06T06:41:15.505Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:41:25.954Z] [Local storage] [page-cache-write] END duration=10449ms category=cache\n[2026-12-06T06:42:02.556Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:42:02.556Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:42:02.556Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:42:08.343Z] [ASAS Excel] [file-parse] END duration=5787ms category=wait\n[2026-12-06T06:42:08.409Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:42:08.409Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:42:08.409Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:42:09.085Z] [ANTREPO Excel] [file-parse] END duration=676ms category=wait\n[2026-12-06T06:42:09.389Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:42:10.486Z] [Refresh] [comparison] END duration=1097ms category=wait\n[2026-12-06T06:42:10.486Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:42:14.099Z] [Local storage] [snapshot-save] END duration=3613ms category=save\n[2026-12-06T06:42:14.099Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:42:14.941Z] [Local storage] [page-cache-write] END duration=842ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:42:50.472Z"
+      },
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-JCECdd",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539371199,
+          "ended": 1796539397063,
+          "windowEnd": 1796539418300,
+          "postStart": 1796539384471,
+          "refreshMs": 25864,
+          "statusElapsedMs": 25430,
+          "phases": {
+            "source-setup": 1,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5903,
+            "database": 34,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1020,
+            "source-processing": 1,
+            "comparing": 771,
+            "saving": 5526,
+            "page-cache": 12141,
+            "finalizing": 27
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 12140
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5832
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5526
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 770
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 718
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 19227,
+          "windowMs": 47101,
+          "projectionMs": 465,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 2951,
+            "dashboard": null,
+            "totalMs": 25428
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.2903840000000173,
+              "durationMs": 5763.373579,
+              "executionMs": 4562.640507,
+              "overheadMs": 1200.733072,
+              "heapUsedBytes": 429850760,
+              "mainReceiveMs": 760.7233000000006,
+              "workerPostMessageMs": 396.46771700000045,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.06645800000023883,
+              "durationMs": 710.7626770000006,
+              "executionMs": 582.0586059999996,
+              "overheadMs": 128.70407100000102,
+              "heapUsedBytes": 59448408,
+              "mainReceiveMs": 50.475970999999845,
+              "workerPostMessageMs": 32.06092200000057,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4291ms",
+            "[PERF] DELTA_STORE_HYDRATED +4292ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh667b-d72fdd813791",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 11039,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "0ebb8339775af6aa",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "ec906622e68af827",
+                "normalized": "1a70e9da0cd9e49f"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "0abc341b134110f7",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "24fae0a8ce4bc175",
+                "normalized": "9f8a8a179c5d1411"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16131,
+                "sha": "adc196b57d17ba89",
+                "normalized": "7750c9e02f1457eb"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "bced89004a0677e2",
+                "normalized": "6fa4b201da00e8f6"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "3f10e2deec793cfb",
+                "normalized": "7fc278f56714378e"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539433936,
+          "ended": 1796539447162,
+          "windowEnd": 1796539466785,
+          "postStart": 1796539446020,
+          "refreshMs": 13226,
+          "statusElapsedMs": 13113,
+          "phases": {
+            "source-setup": 1,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5962,
+            "database": 30,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1195,
+            "source-processing": 0,
+            "comparing": 1022,
+            "saving": 3847,
+            "page-cache": 1049,
+            "finalizing": 5
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5921
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3847
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 1049
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 1021
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 899
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 17621,
+          "windowMs": 32849,
+          "projectionMs": 442,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1048,
+            "dashboard": null,
+            "totalMs": 13112
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.3760949999996228,
+              "durationMs": 5830.006756999996,
+              "executionMs": 4445.368135999997,
+              "overheadMs": 1384.6386209999982,
+              "heapUsedBytes": 426922672,
+              "mainReceiveMs": 821.5757880000019,
+              "workerPostMessageMs": 519.7185029999964,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.059779000002890825,
+              "durationMs": 883.6655799999862,
+              "executionMs": 734.7602670000051,
+              "overheadMs": 148.9053129999811,
+              "heapUsedBytes": 55778928,
+              "mainReceiveMs": 76.45688399999926,
+              "workerPostMessageMs": 33.71235000000161,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh667b-d72fdd813791",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "45224c647044eb53",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "0ebb8339775af6aa",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "ec906622e68af827",
+                "normalized": "1a70e9da0cd9e49f"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "0abc341b134110f7",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "24fae0a8ce4bc175",
+                "normalized": "9f8a8a179c5d1411"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "c60b235561ea44bb",
+                "normalized": "f71d50997d3d4ae4"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "97f026fe5c6d5f24",
+                "normalized": "8f17dd8d11655168"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh667b-d72fdd813791/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "d07807286e007fbf",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "5a84d72a3a3407ff",
+                "normalized": "10f54a90990dc327"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +0ms\n[PERF] LOCAL_CONFIG_READY +50ms\n[PERF] DELTA_STORE_MODE +77ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +140ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-JCECdd/config.json · port=37833 · host=127.0.0.1\n[PERF] SERVER_READY +195ms\nBuyer Log sunucusu çalışıyor: http://localhost:37833\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=43 heapLimitMb=8240 rssMb=157\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +197ms\n[PERF] SHARED_SYNC_ROOT +198ms\n[PERF] SHARED_HUB_BOOTSTRAP +213ms\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +231ms\n[PERF] LOCAL_DB_READY +231ms\n[PERF] LOCAL_STATE_READY +231ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +257ms\n[2026-12-06T06:42:51.215Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:42:51.216Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:42:51.216Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4291ms\n[PERF] DELTA_STORE_HYDRATED +4292ms\n[2026-12-06T06:42:57.048Z] [ASAS Excel] [file-parse] END duration=5832ms category=wait\n[2026-12-06T06:42:57.153Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:42:57.153Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:42:57.153Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:42:57.871Z] [ANTREPO Excel] [file-parse] END duration=718ms category=wait\n[2026-12-06T06:42:58.174Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:42:58.944Z] [Refresh] [comparison] END duration=770ms category=wait\n[2026-12-06T06:42:58.945Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:43:04.471Z] [Local storage] [snapshot-save] END duration=5526ms category=save\n[2026-12-06T06:43:04.471Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:43:16.611Z] [Local storage] [page-cache-write] END duration=12140ms category=cache\n[2026-12-06T06:43:53.963Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:43:53.964Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:43:53.964Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:43:59.885Z] [ASAS Excel] [file-parse] END duration=5921ms category=wait\n[2026-12-06T06:43:59.956Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:43:59.956Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:43:59.956Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:44:00.855Z] [ANTREPO Excel] [file-parse] END duration=899ms category=wait\n[2026-12-06T06:44:01.152Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:44:02.173Z] [Refresh] [comparison] END duration=1021ms category=wait\n[2026-12-06T06:44:02.173Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:44:06.020Z] [Local storage] [snapshot-save] END duration=3847ms category=save\n[2026-12-06T06:44:06.020Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:44:07.069Z] [Local storage] [page-cache-write] END duration=1049ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:44:42.446Z"
+      },
+      "pair": 1
+    },
+    {
+      "label": "main",
+      "appRoot": "/home/user/bl-main/resources/app",
+      "revision": "3ac00bc2348df144ed4c1c1a10ced0d470df05a8",
+      "root": "/tmp/buyerlog-startup-refresh-phases-52l7tj",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539483241,
+          "ended": 1796539507933,
+          "windowEnd": 1796539529161,
+          "postStart": 1796539496050,
+          "refreshMs": 24692,
+          "statusElapsedMs": 24275,
+          "phases": {
+            "source-setup": 2,
+            "asas-excel-refresh": 0,
+            "asas-excel-parse": 5493,
+            "database": 43,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1019,
+            "source-processing": 0,
+            "comparing": 720,
+            "saving": 5520,
+            "page-cache": 11452,
+            "finalizing": 22
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 11452
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5520
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5437
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 770
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 719
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 0
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 19221,
+          "windowMs": 45920,
+          "projectionMs": 472,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 3008,
+            "dashboard": null,
+            "totalMs": 24273
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.3091670000000022,
+              "durationMs": 5384.709344999999,
+              "executionMs": 4339.858507,
+              "overheadMs": 1044.8508379999994,
+              "heapUsedBytes": 424904048,
+              "mainReceiveMs": 671.0185319999991,
+              "workerPostMessageMs": 338.377751,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.10751199999958772,
+              "durationMs": 758.6315750000003,
+              "executionMs": 633.2703000000001,
+              "overheadMs": 125.3612750000002,
+              "heapUsedBytes": 60466992,
+              "mainReceiveMs": 53.730045000000246,
+              "workerPostMessageMs": 36.67825900000025,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] LOCAL_DB_ACTIVE_CONNECTION +444ms",
+            "[PERF] LOCAL_DB_READY +444ms",
+            "[PERF] LOCAL_STATE_READY +444ms",
+            "[PERF] COLLECTION_PERMISSION_MIGRATION +469ms",
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4489ms",
+            "[PERF] DELTA_STORE_HYDRATED +4490ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh8jrm-c72a8ff03551",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 10562,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "30d2aec07b21c24f",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "0ca80a553ccce5a5",
+                "normalized": "78fc6e2a54dd59fa"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "ac9bb344783184e0",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "697851859c955233",
+                "normalized": "fd387fee7349e07f"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16133,
+                "sha": "4e54b9df3d188db3",
+                "normalized": "6411d62348472299"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "232487e0a7ed248c",
+                "normalized": "4e0ca5aaf4b6e261"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "130ff2795bcf89e1",
+                "normalized": "b7d90b7833cb512a"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539545130,
+          "ended": 1796539557302,
+          "windowEnd": 1796539577209,
+          "postStart": 1796539556248,
+          "refreshMs": 12172,
+          "statusElapsedMs": 12071,
+          "phases": {
+            "source-setup": 7,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5653,
+            "database": 26,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 965,
+            "source-processing": 0,
+            "comparing": 919,
+            "saving": 3533,
+            "page-cache": 961,
+            "finalizing": 5
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5612
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3533
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 961
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 918
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 714
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 17907,
+          "windowMs": 32079,
+          "projectionMs": 471,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1253,
+            "dashboard": null,
+            "totalMs": 12070
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.41935499999817694,
+              "durationMs": 5522.172482999995,
+              "executionMs": 4320.570078999997,
+              "overheadMs": 1201.6024039999975,
+              "heapUsedBytes": 422150936,
+              "mainReceiveMs": 826.327529000002,
+              "workerPostMessageMs": 317.2879499999981,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.042990999994799495,
+              "durationMs": 703.0036689999979,
+              "executionMs": 573.6546729999973,
+              "overheadMs": 129.34899600000062,
+              "heapUsedBytes": 59900008,
+              "mainReceiveMs": 58.18024999999034,
+              "workerPostMessageMs": 34.90410699999484,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbh8jrm-c72a8ff03551",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "eb8ad67c0738ca67",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "30d2aec07b21c24f",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "0ca80a553ccce5a5",
+                "normalized": "78fc6e2a54dd59fa"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "ac9bb344783184e0",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "697851859c955233",
+                "normalized": "fd387fee7349e07f"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "181c618dd39e5ee6",
+                "normalized": "46c552ea1b18c287"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "09647ed79e77fc54",
+                "normalized": "ac638475c9fa0ccd"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbh8jrm-c72a8ff03551/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "a2cf30eec66709fa",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "b21ac3e3ced60841",
+                "normalized": "494a4bd5fcc48842"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +0ms\n[PERF] LOCAL_CONFIG_READY +40ms\n[PERF] DELTA_STORE_MODE +65ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +132ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-52l7tj/config.json · port=39541 · host=127.0.0.1\n[PERF] SERVER_READY +201ms\nBuyer Log sunucusu çalışıyor: http://localhost:39541\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=48 heapLimitMb=8240 rssMb=154\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +205ms\n[PERF] SHARED_SYNC_ROOT +205ms\n[PERF] SHARED_HUB_BOOTSTRAP +224ms\n[2026-12-06T06:44:43.255Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:44:43.255Z] [ASAS Excel] [pivot-refresh] END duration=0ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:44:43.255Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +444ms\n[PERF] LOCAL_DB_READY +444ms\n[PERF] LOCAL_STATE_READY +444ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +469ms\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4489ms\n[PERF] DELTA_STORE_HYDRATED +4490ms\n[2026-12-06T06:44:48.692Z] [ASAS Excel] [file-parse] END duration=5437ms category=wait\n[2026-12-06T06:44:48.791Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:44:48.791Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:44:48.791Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:44:49.561Z] [ANTREPO Excel] [file-parse] END duration=770ms category=wait\n[2026-12-06T06:44:49.811Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:44:50.530Z] [Refresh] [comparison] END duration=719ms category=wait\n[2026-12-06T06:44:50.530Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:44:56.050Z] [Local storage] [snapshot-save] END duration=5520ms category=save\n[2026-12-06T06:44:56.050Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:45:07.502Z] [Local storage] [page-cache-write] END duration=11452ms category=cache\n[2026-12-06T06:45:45.151Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:45:45.152Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:45:45.152Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:45:50.764Z] [ASAS Excel] [file-parse] END duration=5612ms category=wait\n[2026-12-06T06:45:50.831Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:45:50.831Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:45:50.831Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:45:51.545Z] [ANTREPO Excel] [file-parse] END duration=714ms category=wait\n[2026-12-06T06:45:51.797Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:45:52.715Z] [Refresh] [comparison] END duration=918ms category=wait\n[2026-12-06T06:45:52.715Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:45:56.248Z] [Local storage] [snapshot-save] END duration=3533ms category=save\n[2026-12-06T06:45:56.248Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:45:57.209Z] [Local storage] [page-cache-write] END duration=961ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:46:33.074Z"
+      },
+      "pair": 2
+    },
+    {
+      "label": "candidate",
+      "appRoot": "/home/user/Buyer-Log-Desktop/resources/app",
+      "revision": "06b50aa10e6f80f428a001c3e64c2a044da6c8c0",
+      "root": "/tmp/buyerlog-startup-refresh-phases-2OgChP",
+      "status": "error",
+      "refreshes": [
+        {
+          "name": "cold",
+          "started": 1796539593798,
+          "ended": 1796539617690,
+          "windowEnd": 1796539638521,
+          "postStart": 1796539606402,
+          "refreshMs": 23892,
+          "statusElapsedMs": 23429,
+          "phases": {
+            "source-setup": 2,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5450,
+            "database": 32,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 937,
+            "source-processing": 1,
+            "comparing": 684,
+            "saving": 5483,
+            "page-cache": 10813,
+            "finalizing": 21
+          },
+          "operations": [
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 10813
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 5483
+            },
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5405
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 683
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 652
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 18823,
+          "windowMs": 44723,
+          "projectionMs": 434,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": true,
+          "reusedComparison": false,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 2926,
+            "dashboard": null,
+            "totalMs": 23426
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.38224300000001676,
+              "durationMs": 5340.735726999999,
+              "executionMs": 4189.326897,
+              "overheadMs": 1151.4088299999994,
+              "heapUsedBytes": 427079832,
+              "mainReceiveMs": 701.9187520000005,
+              "workerPostMessageMs": 406.67115900000044,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.057018999999854714,
+              "durationMs": 640.5666600000004,
+              "executionMs": 501.9981050000006,
+              "overheadMs": 138.56855499999983,
+              "heapUsedBytes": 61871160,
+              "mainReceiveMs": 71.30845700000009,
+              "workerPostMessageMs": 31.283833999999842,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [
+            "[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4307ms",
+            "[PERF] DELTA_STORE_HYDRATED +4309ms"
+          ],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbhawf3-829709e252ad",
+            "reusedModules": [],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": 9754,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22592904,
+                "sha": "0fb840ad41b2c4e2",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "a2e97025cb76ac2a",
+                "normalized": "77340b16e5a5b536"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "5bf842e2ca6a0709",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "eb8059d75ba44c38",
+                "normalized": "e6d925fce0a6b8ff"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 16137,
+                "sha": "1f76801e6c94a82f",
+                "normalized": "34d40dda6123d996"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 498,
+                "sha": "20caf52f33c25308",
+                "normalized": "d8fdf68f395c07d6"
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1375,
+                "sha": "d980ce8c2f1bd4bd",
+                "normalized": "87f27aff3e219453"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        },
+        {
+          "name": "warm1",
+          "started": 1796539653110,
+          "ended": 1796539665414,
+          "windowEnd": 1796539685350,
+          "postStart": 1796539664406,
+          "refreshMs": 12304,
+          "statusElapsedMs": 12211,
+          "phases": {
+            "source-setup": 2,
+            "asas-excel-refresh": 1,
+            "asas-excel-parse": 5676,
+            "database": 30,
+            "antrepo-excel-refresh": 0,
+            "antrepo-excel-parse": 1086,
+            "source-processing": 0,
+            "comparing": 816,
+            "saving": 3678,
+            "page-cache": 916,
+            "finalizing": 6
+          },
+          "operations": [
+            {
+              "op": "ASAS Excel/file-parse",
+              "ms": 5637
+            },
+            {
+              "op": "Local storage/snapshot-save",
+              "ms": 3678
+            },
+            {
+              "op": "Local storage/page-cache-write",
+              "ms": 916
+            },
+            {
+              "op": "ANTREPO Excel/file-parse",
+              "ms": 825
+            },
+            {
+              "op": "Refresh/comparison",
+              "ms": 815
+            },
+            {
+              "op": "ASAS Excel/pivot-refresh",
+              "ms": 1
+            },
+            {
+              "op": "ANTREPO Excel/pivot-refresh",
+              "ms": 0
+            }
+          ],
+          "captureMs": 17935,
+          "windowMs": 32240,
+          "projectionMs": 458,
+          "projectionBytes": 68221321,
+          "projectionWireBytes": 4973922,
+          "hasChanges": false,
+          "reusedComparison": true,
+          "metrics": {
+            "dbQueryMs": 0,
+            "connectionWaitMs": 0,
+            "retryMs": 0,
+            "dbResultWriteMs": 0,
+            "parseMs": 0,
+            "uiBlockingMs": 0,
+            "localDbWriteMs": 0,
+            "localSnapshotWriteMs": 1077,
+            "dashboard": null,
+            "totalMs": 12210
+          },
+          "excelWorkers": {
+            "asas": {
+              "queueWaitMs": 0.3269339999969816,
+              "durationMs": 5533.162676,
+              "executionMs": 4347.263630000001,
+              "overheadMs": 1185.8990459999986,
+              "heapUsedBytes": 425562944,
+              "mainReceiveMs": 786.8857739999949,
+              "workerPostMessageMs": 360.16191999999864,
+              "resultTransport": "message-port"
+            },
+            "antrepo": {
+              "queueWaitMs": 0.05991199999698438,
+              "durationMs": 809.6329879999976,
+              "executionMs": 653.7150759999931,
+              "overheadMs": 155.91791200000443,
+              "heapUsedBytes": 56056656,
+              "mainReceiveMs": 73.97590200000559,
+              "workerPostMessageMs": 41.618276000008336,
+              "resultTransport": "message-port"
+            }
+          },
+          "stalls": [],
+          "perfLines": [],
+          "pageCache": {
+            "contextHash": "298489c2bfa2f216",
+            "generation": "mxbhawf3-829709e252ad",
+            "reusedModules": [
+              "cp",
+              "overview",
+              "orders",
+              "order-summary",
+              "collection-catalog"
+            ],
+            "moduleInputKeys": {
+              "cp": "da7e44d2ca3b",
+              "overview": "da7e44d2ca3b",
+              "orders": "da7e44d2ca3b",
+              "order-summary": "da7e44d2ca3b",
+              "collection-catalog": "38450666b9f0"
+            },
+            "moduleChecksums": {
+              "cp": "d5e4f73e6c2e539f",
+              "overview": "7110b3001027317f",
+              "orders": "7c0de3d8f927d8ec",
+              "order-summary": "f2e386e376918b51",
+              "collection-catalog": "c46e17276cc9b3cd"
+            },
+            "workerMs": null,
+            "queueWaitMs": null
+          },
+          "outputs": {
+            "projections": {
+              "cp": {
+                "status": 200,
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "orders": {
+                "status": 200,
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "backlog": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              },
+              "lfl": {
+                "status": 404,
+                "bytes": 72,
+                "sha": "764ad3c27f0e6457",
+                "normalized": null
+              }
+            },
+            "files": {
+              "backlog-plan-actual/moderator.json.gz": {
+                "bytes": 22593019,
+                "sha": "30823f387f7bb706",
+                "normalized": "f234a04c4d78bd5c"
+              },
+              "backlog-plan-actual/moderator.json.gz.bak": {
+                "bytes": 22592904,
+                "sha": "0fb840ad41b2c4e2",
+                "normalized": "0c3eaa3df18e3e4c"
+              },
+              "collection-image-scope-migration-v1.json": {
+                "bytes": 84,
+                "sha": "a2e97025cb76ac2a",
+                "normalized": "77340b16e5a5b536"
+              },
+              "collection-permissions.json": {
+                "bytes": 252,
+                "sha": "5bf842e2ca6a0709",
+                "normalized": "02aee93c326914ad"
+              },
+              "collection-permissions.json.write-fence.json": {
+                "bytes": 34,
+                "sha": "c8b481f4a66449a6",
+                "normalized": "0e9561cfb83d5099"
+              },
+              "model-snapshots/moderator.json.gz": {
+                "bytes": 85081961,
+                "sha": "eb8059d75ba44c38",
+                "normalized": "e6d925fce0a6b8ff"
+              },
+              "model-snapshots/moderator.json.gz.meta.json": {
+                "bytes": 9446,
+                "sha": "fb9349bf28c79a3e",
+                "normalized": "1e9935998f9336d3"
+              },
+              "page-cache/moderator/manifest.json": {
+                "bytes": 14019,
+                "sha": "44200f096b664d25",
+                "normalized": "cefd5cc99896865b"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/collection-catalog.json.gz": {
+                "bytes": 1619,
+                "sha": "ed0bf417b4c5a7b8",
+                "normalized": "8a56a720694f5db6"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/cp.json.gz": {
+                "bytes": 68221321,
+                "sha": "9ef3c517d0066bed",
+                "normalized": "95b93c1f5e30b1b7"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/order-summary.json.gz": {
+                "bytes": 42287601,
+                "sha": "0067524eaf39a122",
+                "normalized": "825f9994fde5ab48"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/orders.json.gz": {
+                "bytes": 80724143,
+                "sha": "cdaaa5d6fd5b97bc",
+                "normalized": "208d74c179152dda"
+              },
+              "page-cache/moderator/mxbhawf3-829709e252ad/overview.json.gz": {
+                "bytes": 12516431,
+                "sha": "e624fcb1fa9dad69",
+                "normalized": "86fa3a59b57f4a58"
+              },
+              "refresh-performance/history/2026-12.jsonl": {
+                "bytes": 996,
+                "sha": "46f7245df727180a",
+                "normalized": null
+              },
+              "refresh-performance/summary-v1.json": {
+                "bytes": 1748,
+                "sha": "09e727b75dc0ecaa",
+                "normalized": "7d203c3b9082fac3"
+              }
+            },
+            "snapshot": {
+              "contentKey": "27301d3d04ca20bf9c1ca29f60341c93752d0f699092e1cffad029c7ca4ddf57",
+              "decodedBytes": 129379599
+            }
+          }
+        }
+      ],
+      "error": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:15456:13\n    at async projection (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:171:22)\n    at async runOnce (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:242:32)\n    at async main (/home/user/Buyer-Log-Desktop/resources/app/scripts/benchmark-refresh-phases.js:288:57)",
+      "logTail": "[PERF] APP_BOOT_START +0ms\n[PERF] LOCAL_CONFIG_READY +43ms\n[PERF] DELTA_STORE_MODE +68ms\n[PERF] COLLECTION_IMAGE_SCOPE_MIGRATION +120ms\nBuyer Log runtime config: /tmp/buyerlog-startup-refresh-phases-2OgChP/config.json · port=33709 · host=127.0.0.1\n[PERF] SERVER_READY +179ms\nBuyer Log sunucusu çalışıyor: http://localhost:33709\nDinleme adresi: 127.0.0.1 (yerel kullanım için varsayılan 127.0.0.1)\nModeratör kaynak klasörü: /tmp/buyerlog-startup-refresh-phases-src-r1RXFC/source\n[RUNTIME] heap-limit heapUsedMb=47 heapLimitMb=8240 rssMb=154\n[RUNTIME] stall-profiler enabled=0 optIn=BL_STALL_PROFILE=1\n[PERF] LOCAL_DB_CONFIG_PATH +182ms\n[PERF] SHARED_SYNC_ROOT +182ms\n[PERF] SHARED_HUB_BOOTSTRAP +200ms\n[PERF] LOCAL_DB_ACTIVE_CONNECTION +219ms\n[PERF] LOCAL_DB_READY +219ms\n[PERF] LOCAL_STATE_READY +219ms\n[LOCAL_DB] sections fileMiB=0 records=0 tombstones=0 events=0 appliedEvents=0 appliedPackages=0 journal=0 journalSettled=0 journalOpen=0 conflicts=0 ledgerEventIds=0 ackEventIds=0 assets=0 causalKnowledge=0 prunedOnLoad=0\n[PERF] COLLECTION_PERMISSION_MIGRATION +340ms\n[2026-12-06T06:46:33.814Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:46:33.815Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:46:33.815Z] [ASAS Excel] [file-parse] START category=wait\n[PERF] COLLECTION_LEGACY_DELTA_QUARANTINED +4307ms\n[PERF] DELTA_STORE_HYDRATED +4309ms\n[2026-12-06T06:46:39.220Z] [ASAS Excel] [file-parse] END duration=5405ms category=wait\n[2026-12-06T06:46:39.297Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:46:39.297Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:46:39.297Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:46:39.949Z] [ANTREPO Excel] [file-parse] END duration=652ms category=wait\n[2026-12-06T06:46:40.235Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:46:40.918Z] [Refresh] [comparison] END duration=683ms category=wait\n[2026-12-06T06:46:40.919Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:46:46.402Z] [Local storage] [snapshot-save] END duration=5483ms category=save\n[2026-12-06T06:46:46.402Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:46:57.215Z] [Local storage] [page-cache-write] END duration=10813ms category=cache\n[2026-12-06T06:47:33.119Z] [ASAS Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:47:33.120Z] [ASAS Excel] [pivot-refresh] END duration=1ms category=wait error=ASAS Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:47:33.120Z] [ASAS Excel] [file-parse] START category=wait\n[2026-12-06T06:47:38.757Z] [ASAS Excel] [file-parse] END duration=5637ms category=wait\n[2026-12-06T06:47:38.826Z] [ANTREPO Excel] [pivot-refresh] START category=wait\n[2026-12-06T06:47:38.826Z] [ANTREPO Excel] [pivot-refresh] END duration=0ms category=wait error=Antrepo Excel pivot tabloları yenilenmeden veri okunamaz. Bu işlem Windows ve Microsoft Excel gerektirir.\n[2026-12-06T06:47:38.826Z] [ANTREPO Excel] [file-parse] START category=wait\n[2026-12-06T06:47:39.651Z] [ANTREPO Excel] [file-parse] END duration=825ms category=wait\n[2026-12-06T06:47:39.913Z] [Refresh] [comparison] START category=wait\n[2026-12-06T06:47:40.728Z] [Refresh] [comparison] END duration=815ms category=wait\n[2026-12-06T06:47:40.728Z] [Local storage] [snapshot-save] START category=save\n[2026-12-06T06:47:44.406Z] [Local storage] [snapshot-save] END duration=3678ms category=save\n[2026-12-06T06:47:44.406Z] [Local storage] [page-cache-write] START category=cache\n[2026-12-06T06:47:45.322Z] [Local storage] [page-cache-write] END duration=916ms category=cache\n",
+      "serverExit": {
+        "code": 0,
+        "signal": null,
+        "at": "2026-12-06T06:48:20.134Z"
+      },
+      "pair": 2
+    }
+  ]
+}
