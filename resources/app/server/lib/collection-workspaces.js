@@ -760,15 +760,23 @@ function applyRowChanges(current, change) {
   // Yalnız yeni satır eklenirken kurulur: mevcut satır düzenlemesi (sıcak yol) tüm
   // sayfayı taramaz.
   const addedIds = new Set();
-  // Kayıt → satır dizini yalnız gerektiğinde bir kez kurulur (kayıt taşıyan yeni/taşınmış satır nadir).
-  let recordIndex = null;
+  // Kayıt araması: birkaç arama doğrusal taranır (30k satırda dizin kurmak tek aramadan
+  // pahalıdır — L2 ölçümü); çok aramalı partide dizin bir kez kurulur.
+  let recordIndex = null, recordLookups = 0;
   const rowByRecord = record => {
     if (!record) return null;
-    if (!recordIndex) {
-      recordIndex = new Map();
-      for (const row of rows) { const value = recordOf(row); if (value && !recordIndex.has(value)) recordIndex.set(value, row); }
+    let hit;
+    if (!recordIndex && ++recordLookups <= 4) {
+      hit = null;
+      for (let i = 0; i < rows.length; i++) { const row = rows[i]; if (row && (row.recordId === record || (!row.recordId && row._sharedRecordId === record))) { hit = row; break; } }
     }
-    const hit = recordIndex.get(record);
+    else {
+      if (!recordIndex) {
+        recordIndex = new Map();
+        for (const row of rows) { const value = recordOf(row); if (value && !recordIndex.has(value)) recordIndex.set(value, row); }
+      }
+      hit = recordIndex.get(record) || null;
+    }
     if (!hit) return null;
     const at = indexById.get(rowId(hit));
     return at == null ? hit : rows[at]; // aynı partide değiştirilen satırın güncel hâli

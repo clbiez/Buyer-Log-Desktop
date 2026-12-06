@@ -103,7 +103,7 @@ test('K1: kaydı göndermeyen düzenleme mevcut kaydı korur', () => {
 
 const NAMES = ['kolRowKey', 'kolRowEqual', 'kolValueEqual', 'kolRowChangedFromBase', 'kolMergeLocalRowDelta', 'kolCloneConflictValue', 'kolReportConflicts',
   'kolRowIndexById', 'kolResetLocalHistory', 'kolRekeyLocalRow', 'kolAllocRowId', 'kolKnownMaxRowId', 'kolDecorateRowChange', 'kolRecordOf', 'kolNewRecordId', 'kolRowBaseDelta', 'kolCollectChanges', 'kolStructureSignature',
-  'kolRetargetRowDom', 'kolSameRecordContent', 'kolAdoptRelocatedNewRow'];
+  'kolRetargetRowDom', 'kolSameRecordContent', 'kolAdoptRelocatedNewRow', 'kolVacateRowIdFor'];
 function client({ rows, baseRows = rows, own = false, nextId = 2000 }) {
   const globals = {
     kolRows: clone(rows), kolNextId: nextId, kolWorkspaceOwnerId: 'owner', kolWorkspaceMode: 'single', kolWorkspaceRevision: 3,
@@ -176,6 +176,18 @@ test('K1: kimliği başka kayda geçen yeni satır yalnız içerik aynıysa taş
   const mine = rows.find(row => row.modelKod === 'COPY-EDITED');
   assert.ok(mine && mine.id !== 1 && mine.id !== 1000 && mine.recordId !== 'rec-S', 'kopya kaynak modelin (1) üzerine yazılmaz');
   assert.equal(api.context.kolBaseline.rows.has('1'), false, 'kaynak satır bu istemcide düzenlenmiş sayılmaz');
+});
+
+test('K1: taşınan kayıt, yeni kimliğinde duran kaydedilmemiş yeni satırı silmez (açık düzenleyici o satırla gider)', () => {
+  const mineBase = { id: 1000, recordId: 'rec-A', modelKod: 'A', _rev: 3 };
+  const api = client({ rows: [{ id: 1001, recordId: 'rec-B', modelKod: '', not: 'B-token' }, { ...mineBase, not: 'edit' }], baseRows: [mineBase] });
+  api.context.kolBaseline.expectedNewIds.add('1001');
+  api.kolReportConflicts([{ id: '1000', reason: 'row-identity', current: { id: 1000, recordId: 'rec-X', modelKod: 'X', _rev: 4 }, relocated: { id: '1001', row: { id: 1001, recordId: 'rec-A', modelKod: 'A', _rev: 5 } } }]);
+  const rows = api.context.kolRows;
+  assert.deepEqual(rows.map(row => `${row.recordId}:${row.modelKod}:${row.not || ''}`).sort(), ['rec-A:A:edit', 'rec-B::B-token', 'rec-X:X:']);
+  const b = rows.find(row => row.recordId === 'rec-B');
+  assert.ok(b.id !== 1001 && b.id !== 1000, 'yeni satır taşınan kaydın kimliğinden çıkar');
+  assert.equal(api.context.kolBaseline.expectedNewIds.has(String(b.id)), true);
 });
 
 test('Geri al / korunan satır: sunucu satırı benimsenince geçmiş sıfırlanır, gönderimden sonra silinen birleşik satır geri gelmez', () => {
@@ -260,6 +272,12 @@ test('K6: çakışma çözümü gerçek sonucu kaydeder', async () => {
   assert.equal(keepMine.resolution, 'current');
   assert.match(SERVER, /if \(current && choice === 'incoming' && conflict\.incoming === 'yerelde silindi'\) change/);
   assert.match(SERVER, /\} else if \(!current\) \{\s*return 'row-deleted';/);
+});
+
+test('K5: ertelenen uzak değişiklik olay kaçırılsa da düzenleyici kapanınca uygulanır; kirli durumda düşürülmez', () => {
+  assert.match(APP_MAIN, /if\(kolHasActiveWorkspaceEditor\(\)\|\|kolWorkspaceSaving\|\|kolWorkspaceSaveTimer\)\{kolWatchDeferredRemoteChanges\(\);return;\}\s*kolResumeDeferredRemoteChanges\(\);/);
+  assert.match(APP_MAIN, /kolRemoteReloadPendingOwner=ownerId;\s*return;\s*\}\s*if\(kolHasActiveWorkspaceEditor\(\)\)\{kolRemoteReloadPendingOwner=ownerId;kolWatchDeferredRemoteChanges\(\);return;\}/);
+  assert.match(APP_MAIN, /kolDeferredPatches=deferred;\s*if\(deferred\.length\)kolWatchDeferredRemoteChanges\(\);/);
 });
 
 test('K5: klavyeyle tamamlanan kayıttan sonra ertelenen uzak değişiklik beklemez', () => {
