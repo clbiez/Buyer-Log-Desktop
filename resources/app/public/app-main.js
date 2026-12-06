@@ -2183,6 +2183,13 @@ function deferRenderForTab(tab){
   if(currentActiveTab()===tab)runDeferredRender(tab);
   else _deferredTabRenders.add(tab);
 }
+// switchTab'ın sekmeye dönüşte yaptığı çizim: tablo son çizimle aynı çıkacaksa DOM korunur (renderFullTable,
+// opts.paintPlanTab). Yalnız eşzamanlı çağrı süresince dolu; başka hiçbir çizim isteği bu işareti görmez.
+var _tabReturnPaint='';
+function renderForTabReturn(tab,render){
+  const previous=_tabReturnPaint;_tabReturnPaint=tab;
+  try{render();}finally{_tabReturnPaint=previous;}
+}
 function flushDeferredRenderForTab(tab){
   if(_deferredTabRenders.has(tab))runDeferredRender(tab);
 }
@@ -2937,7 +2944,7 @@ function switchTab(tab){
     void profileReady.then(()=>{
       if(currentActiveTab()!=='cp')return;
       if(profileFirstVisit)applyStoredProfilesForCurrentPage(true);
-      renderCP();
+      renderForTabReturn('cp',renderCP);
     });
   }
   else if(tab==='cp'&&(!state.cp||warmedUnrendered)){
@@ -2953,7 +2960,7 @@ function switchTab(tab){
     void profileReady.then(()=>{
       if(currentActiveTab()!=='orders')return;
       if(profileFirstVisit)applyStoredProfilesForCurrentPage(true);
-      renderOrders();
+      renderForTabReturn('orders',renderOrders);
     });
   }
   else if(tab==='orders'&&(!state.orders||warmedUnrendered)){
@@ -6320,13 +6327,16 @@ const MANAGED_CHECK_COLUMN_WIDTH=8;
 function tableTotalPx(tableKey, withChk){
   return (withChk?MANAGED_CHECK_COLUMN_WIDTH:0) + computeWidths(tableKey).reduce((s,w)=>s+w.px,0);
 }
-function buildColgroup(table, tableKey, withChk){
-  const cg = table.querySelector('colgroup');
+function colgroupPlan(tableKey, withChk){
   const widths = computeWidths(tableKey);
   let html = withChk ? `<col data-key="__chk" style="width:${MANAGED_CHECK_COLUMN_WIDTH}px">` : '';
   html += widths.map(w=>`<col data-key="${w.col.k}" style="width:${w.px}px">`).join('');
+  return {html,totalPx:tableTotalPx(tableKey, withChk)};
+}
+function buildColgroup(table, tableKey, withChk, plan){
+  const cg = table.querySelector('colgroup');
+  const {html,totalPx} = plan||colgroupPlan(tableKey, withChk);
   cg.innerHTML = html;
-  const totalPx = tableTotalPx(tableKey, withChk);
   table.style.minWidth = totalPx+'px';
   table.style.width = `max(100%, ${totalPx}px)`;
 }
@@ -9291,9 +9301,36 @@ function renderTableRangeControls(table,tableKey,rows,rerender){
 }
 
 // ---------- generic table renderer with grouped/colored header ----------
+/* Çizim planı özeti: aynı girdi → aynı dize. Satır HTML'i (CP'de satır başına ~16 KB) saklanmaz; uzunluk +
+   53 bit özet tutulur (tablo başına en çok VIRTUALIZE_ROW_THRESHOLD satır, birkaç KB). */
+function paintPlanHash(text){
+  let h1=0xdeadbeef^text.length,h2=0x41c6ce57^text.length;
+  for(let i=0;i<text.length;i++){const ch=text.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)+'.'+text.length;
+}
+function paintPlanKey(colPlan,theadHtml,plans,withChk){
+  // Ortam: korunan başlığın sticky üst sınırı son çizimde ölçülmüştür; ölçüyü değiştirebilecek genel
+  // durum (yakınlaştırma oranı, tema/arayüz sınıf ve nitelikleri) değiştiyse koruma yapılmaz.
+  const html=document.documentElement,environment=[window.devicePixelRatio,html.className,JSON.stringify(html.dataset),document.body.className].join('\u0001');
+  return [withChk?1:0,colPlan.totalPx,paintPlanHash(environment),paintPlanHash(colPlan.html),paintPlanHash(theadHtml),
+    ...plans.map(plan=>paintPlanHash(plan.id+'\u0001'+plan.classes.join(' ')+'\u0001'+plan.html+'\u0001'+(plan.detail||'')))].join('|');
+}
+// Plan dışı bir yol (yükleniyor/hata durumu, başka çizer) tabloyu değiştirdiyse koruma yapılmaz.
+function paintPlanDomIntact(thead,tbody,plans,cellCount){
+  const colRow=thead.querySelector('tr.colRow');
+  if(!colRow||colRow.cells.length!==cellCount)return false;
+  const trs=tbody.rows,expected=plans.reduce((count,plan)=>count+(plan.detail?2:1),0);
+  if(trs.length!==expected)return false;
+  for(let i=0;i<trs.length;i++)if(trs[i].classList.contains('virtualSpacerRow')||(trs[i].cells.length===1&&trs[i].cells[0].classList.contains('empty')))return false;
+  return true;
+}
 function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   opts = opts || {};
-  const pageOnly=opts.pageOnly===true;opts={...opts,pageOnly:false};
+  // opts.paintPlanTab (CP/Siparişler pencereli çizimi): çizim planı tutulur. Koruma yalnız switchTab'ın o sekme
+  // için yaptığı dönüş çizimi sürerken istenir; başlık dinleyicilerinin sonraki çizimleri her zaman tam çizer.
+  const pageOnly=opts.pageOnly===true,keepRequested=Boolean(opts.paintPlanTab)&&opts.paintPlanTab===_tabReturnPaint;opts={...opts,pageOnly:false};
   const withChk = opts.withChk !== false;
   const table = document.getElementById(tableId);
   if(!table)return;
@@ -9305,7 +9342,8 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   if(!table.querySelector('thead'))table.insertAdjacentHTML('beforeend','<thead></thead>');
   if(!table.querySelector('tbody'))table.insertAdjacentHTML('beforeend','<tbody></tbody>');
   const thead = table.querySelector('thead'), tbody = table.querySelector('tbody');
-  buildColgroup(table, tableKey, withChk);
+  const colPlan = opts.paintPlanTab ? colgroupPlan(tableKey, withChk) : null;
+  if(!keepRequested)buildColgroup(table, tableKey, withChk, colPlan);
   const cols = visibleCols(tableKey);
   // Clipboard selection resolves against the exact sorted/filtered arrays used
   // for this render; recalculating later can map data-r to a different record.
@@ -9347,14 +9385,39 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
       const filterButton=c.type==='cpImage'?'':`<button type="button" class="thFilterBtn${active}" data-fk="${c.k}" aria-label="${escapeHtml(filterLabel)}" title="${escapeHtml(filterLabel)}">▾</button>`;
       return `<th data-k="${c.k}" class="${c.type==='cpImage'?'cpPictureTh ':''}${isHeaderFiltered?'columnFilterActive ':''}${groupBoundaryKeys.has(c.k)?'groupBoundary':''}"${tableColumnHasUserLabel(tableKey,c)?' data-bl-user-label="1"':''}${imageTitle?` title="${escapeHtml(imageTitle)}"`:''}><div class="thInner"><span class="thLabel">${escapeHtml(columnLabel)}<span class="arrow">${arrow}</span></span>${filterButton}</div></th>`;
     }).join('') + '</tr>';
+  /* Çizim planı (yalnız opts.paintPlanTab veren CP/Siparişler): colgroup + başlık + satır HTML'inin özeti.
+     Sekmeye dönüşte üretilecek çıktı son çizimle birebir aynıysa colgroup, başlık ve gövde DOM'una
+     dokunulmaz; böylece iki tam tablo yerleşimi ve başlık dinleyicilerinin yeniden kurulumu yapılmaz.
+     Özet eşit değilse (veri, seçim, sütun, sıralama, dil, filtre işareti…) normal çizim sürer.
+     Plan yalnız pencerelenmeyen, tek geçişte çizilen gövde (sayfa boyutu 50/100/200) için tutulur. */
+  const planEligible = Boolean(colPlan) && rows.length>0 && rows.length<=VIRTUALIZE_ROW_THRESHOLD;
+  let prePlans=null, planKey=null, kept=false;
+  if(keepRequested){
+    if(planEligible){
+      prePlans=rows.map((r,i)=>rowPlan(r,i,true));
+      planKey=paintPlanKey(colPlan,theadHtml,prePlans,withChk);
+      const last=table._blPaintPlan;
+      kept=Boolean(last&&last.key===planKey&&last.fullRows===fullRows&&last.sortState===sortState&&last.onSort===onSort&&last.selSet===selSet
+        &&last.tbody===tbody&&last.token===tbody._renderToken&&paintPlanDomIntact(thead,tbody,prePlans,cols.length+(withChk?1:0)));
+    }
+    if(!kept)buildColgroup(table, tableKey, withChk, colPlan);
+  }
+  if(kept){
+    if(withChk)syncSelectAllState(document.getElementById(`${tableId}_selAll`));
+  }else{ // ↓ başlık yeniden kurulur (girinti korunur; blok "başlık sonu" yorumunda kapanır)
   thead.innerHTML = theadHtml;
   const groupRowEl = thead.querySelector('tr.groupRow');
   if(groupRowEl){
     requestAnimationFrame ? requestAnimationFrame(()=>{
-      const h = groupRowEl.offsetHeight || 26;
+      const measured = groupRowEl.offsetHeight;
+      if(measured)table._blGroupRowHeight=measured;
+      const h = measured || 26;
       thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h+'px');
     }) : null;
-    const h0 = groupRowEl.offsetHeight || 26;
+    // Burada eşzamanlı ölçmek, yeni başlık + henüz değişmemiş eski gövdeyle tam tablo yerleşimini zorlar
+    // (30k CP: arama çiziminde ~35 ms, sekmeye dönüşte 110–200 ms). Bu tablonun son ölçümü biliniyorsa
+    // o yazılır; yukarıdaki kare ölçümü farkı aynı karede düzeltir. İlk çizimde eskisi gibi ölçülür.
+    const h0 = table._blGroupRowHeight || groupRowEl.offsetHeight || 26;
     thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h0+'px');
   } else {
     thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = '0px');
@@ -9380,13 +9443,7 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   if(withChk){
     const selAll = document.getElementById(`${tableId}_selAll`);
     const rangeSelection=tableKey==='cp'||tableKey==='orders';
-    // Pencereli veri sağlayıcı (#1076): tüm eşleşen satırlar bellekte değilse
-    // opts.selectionRows() bilinen kümeyi (yoksa null) verir, opts.loadAllRows() kimlikleri akışla getirir.
-    const selectionRows=typeof opts.selectionRows==='function'?opts.selectionRows():fullRows;
-    if(!selectionRows){selAll.checked=false;selAll.indeterminate=Boolean(selSet&&selSet.size);}
-    else if(rangeSelection)syncTableSelectAll(selAll,selectionRows,selSet);
-    else selAll.checked=selectionRows.length>0&&selectionRows.every(r=>selectionHasId(selSet,r._id));
-    selAll.setAttribute('aria-label',appLang==='en'?'Select all matching rows':'Tüm eşleşen satırları seç');
+    syncSelectAllState(selAll);
     selAll.addEventListener('change', ()=>{
       const restoreFocus=rangeSelection&&document.activeElement===selAll,checked=selAll.checked;
       const apply=rowsToSelect=>{
@@ -9424,28 +9481,50 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
     };
     if(chkTh) chkTh.addEventListener('contextmenu', cycleFromEvent);
   }
+  } // ↑ başlık sonu (kept değilse)
+  // Tümünü seç kutusunun durumu HTML'de değil DOM özelliğindedir; başlık korunduğunda da güncellenir.
+  function syncSelectAllState(selAll){
+    if(!selAll)return;
+    // Pencereli veri sağlayıcı (#1076): tüm eşleşen satırlar bellekte değilse
+    // opts.selectionRows() bilinen kümeyi (yoksa null) verir, opts.loadAllRows() kimlikleri akışla getirir.
+    const selectionRows=typeof opts.selectionRows==='function'?opts.selectionRows():fullRows;
+    if(!selectionRows){selAll.checked=false;selAll.indeterminate=Boolean(selSet&&selSet.size);}
+    else if(tableKey==='cp'||tableKey==='orders')syncTableSelectAll(selAll,selectionRows,selSet);
+    else selAll.checked=selectionRows.length>0&&selectionRows.every(r=>selectionHasId(selSet,r._id));
+    selAll.setAttribute('aria-label',appLang==='en'?'Select all matching rows':'Tüm eşleşen satırları seç');
+  }
 
   // Büyük tabloları tek uzun görevde DOM'a basmak yerine ilk görünür bölümü hemen,
   // kalanını idle dilimlerinde ekler. Böylece filtre/sıralama sonrası arayüz donmaz.
-  const renderToken=(tbody._renderToken||0)+1; tbody._renderToken=renderToken;
+  const renderToken=kept?tbody._renderToken:(tbody._renderToken||0)+1; tbody._renderToken=renderToken;
   // Bu tbody için yarım kalmış bir çizim varsa artık geçersiz: token değişti.
-  _pendingTableRenders.delete(tbody);
-  const buildRow=(r,rowIdx)=>{
+  if(!kept)_pendingTableRenders.delete(tbody);
+  // Satırın HTML planı (saf dize üretimi) ile DOM'a dökülmesi ayrıdır: plan, çizim planı özetine de girer.
+  // withDetail=false iken detay HTML'i eski sırayla (rowPostBuildFn'den sonra) üretilir.
+  function rowPlan(r,rowIdx,withDetail){
     const cf = opts.computeFn ? opts.computeFn(r) : null;
-    const tr = document.createElement('tr');
+    const classes=[];
     const customRowClass=typeof opts.rowClassFn==='function'?opts.rowClassFn(r,rowIdx):'';
-    if(customRowClass)String(customRowClass).split(/\s+/).filter(Boolean).forEach(cls=>tr.classList.add(cls));
-    if(r._id!=null && opts.dirtySet && (typeof opts.isDirty==='function'?opts.isDirty(r):opts.dirtySet.has(r._id))) tr.classList.add('rowDirty');
-    if(r._canEdit===false) tr.classList.add('rowViewOnly');
-    if(r._id!=null) tr.dataset.id = r._id;
+    if(customRowClass)String(customRowClass).split(/\s+/).filter(Boolean).forEach(cls=>classes.push(cls));
+    if(r._id!=null && opts.dirtySet && (typeof opts.isDirty==='function'?opts.isDirty(r):opts.dirtySet.has(r._id))) classes.push('rowDirty');
+    if(r._canEdit===false) classes.push('rowViewOnly');
     let rowHtml = withChk?`<td class="chkCell"><input type="checkbox" class="rowChk" aria-label="${escapeHtml(appLang==='en'?'Select row':'Satırı seç')}" ${selectionHasId(selSet,r._id)?'checked':''} data-id="${r._id}"></td>`:'';
     rowHtml += cols.map(c=>typeof opts.cellHtmlFn==='function'?opts.cellHtmlFn(c,r,cf,tableKey):cellHtml(c,r,cf,tableKey)).join('');
-    tr.innerHTML = rowHtml;
+    const plan={id:r._id==null?'':'#'+r._id,classes,html:rowHtml};
+    if(withDetail)plan.detail=typeof opts.detailRowHtmlFn==='function'?(opts.detailRowHtmlFn(r,cols,withChk,rowIdx)||''):'';
+    return plan;
+  }
+  const buildRow=(r,rowIdx,plan)=>{
+    plan=plan||rowPlan(r,rowIdx,false);
+    const tr = document.createElement('tr');
+    plan.classes.forEach(cls=>tr.classList.add(cls));
+    if(r._id!=null) tr.dataset.id = r._id;
+    tr.innerHTML = plan.html;
     const tds=tr.children,offset=withChk?1:0;
     for(let ci=0;ci<cols.length;ci++){const td=tds[ci+offset];if(td){td.dataset.r=rowIdx;td.dataset.c=ci;td.dataset.key=cols[ci].k;if(groupBoundaryKeys.has(cols[ci].k))td.classList.add('groupBoundary');if((tableKey==='cp'||tableKey==='orders')&&cols[ci].k==='STATUS'){td.classList.add('backlogStatusDrilldownCell');const hint=appLang==='en'?'Double-click to view all partial shipments':'Tüm parsiyelleri görmek için çift tıklayın';td.title=[td.title,hint].filter(Boolean).join(' · ');}}}
     if(typeof opts.rowPostBuildFn==='function') opts.rowPostBuildFn(tr,r,rowIdx,cols);
     if(typeof opts.detailRowHtmlFn==='function'){
-      const detailHtml=opts.detailRowHtmlFn(r,cols,withChk,rowIdx);
+      const detailHtml=plan.detail!==undefined?plan.detail:opts.detailRowHtmlFn(r,cols,withChk,rowIdx);
       if(detailHtml){
         const frag=document.createDocumentFragment();frag.appendChild(tr);
         const detailTr=document.createElement('tr');detailTr.className=opts.detailRowClass||'tableDetailRow';
@@ -9458,14 +9537,19 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   // "Görsel olarak kopyala" ekranda olmayan seçili satırları da aynı çizimle üretir.
   table._blBuildRow=buildRow;
   const canVirtualize = opts.virtualize===true && !opts.hasExpandedRows && rows.length>VIRTUALIZE_ROW_THRESHOLD;
-  if(canVirtualize){
+  if(kept){
+    // Gövde son çizimle aynı: satırlar, yüklü görseller ve kaydırma konumu yerinde kalır.
+  } else if(canVirtualize){
     setupVirtualizedBody(tbody, table, rows, buildRow, cols.length+(withChk?1:0));
   } else {
     tbody._virtualState = null;
     if(!rows.length&&opts.emptyText){BLImageRuntime.release(tbody);tbody.innerHTML='';const tr=document.createElement('tr');tr.innerHTML=`<td colspan="${Math.max(1,cols.length+(withChk?1:0))}" class="empty">${escapeHtml(opts.emptyText)}</td>`;tbody.appendChild(tr);}
     else{
       const firstCount=Math.min(rows.length,400),first=document.createDocumentFragment();
-      for(let i=0;i<firstCount;i++)first.appendChild(buildRow(rows[i],i));
+      // Plan kaydı: ilk geçişin satır planları özet için saklanır (planEligible ⇒ tüm satırlar bu geçiştedir).
+      const plans=prePlans||(planEligible?rows.map((r,i)=>rowPlan(r,i,true)):null);
+      for(let i=0;i<firstCount;i++)first.appendChild(buildRow(rows[i],i,plans?plans[i]:null));
+      if(plans)planKey=planKey||paintPlanKey(colPlan,theadHtml,plans,withChk);
       // Değişmeyen satırın yüklü görseli yerinde kalır; tek adımda değiştirilir.
       BLImageRuntime.adoptLoaded(tbody,first);
       BLImageRuntime.release(tbody);
@@ -9499,6 +9583,8 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
       if(cursor<rows.length){ _pendingTableRenders.set(tbody, finishNow); schedule(appendChunk); }
     }
   }
+  // Başlık dinleyicileri bu çağrının fullRows/sortState/onSort/selSet değerlerini yakalar; koruma yalnız aynı nesnelerle yapılır.
+  if(!kept)table._blPaintPlan=planKey?{key:planKey,fullRows,sortState,onSort,selSet,tbody,token:renderToken}:null;
   // Satır checkbox'ları: her birine ayrı listener yerine tbody'de TEK delege listener —
   // N satırlık tabloda N listener oluşturma maliyetini ortadan kaldırır.
   if(withChk){
@@ -11623,7 +11709,8 @@ function cpRMPaintTable(){
     // Sayfalı görünümde rowIdx sayfaya göredir; pencere deponun indeksiyle (_rmIndex) istenir.
     rowClassFn:row=>{if(row&&row._rmPending)cpRMNeedRow(row._rmIndex);return '';},
     detailRowHtmlFn:(r,cols,withChk)=>r&&r._rmPending?'':cpLogisticDetailRowHtml(r,cols,withChk,'cp'),detailRowClass:'cpLogisticDetailRow',
-    virtualize:true,hasExpandedRows:false,loadAllRows:cpRMLoadAllIdRows,selectionRows:cpRMSelectionRows,footerTotals:cpRMFooterTotals});
+    virtualize:true,hasExpandedRows:false,loadAllRows:cpRMLoadAllIdRows,selectionRows:cpRMSelectionRows,footerTotals:cpRMFooterTotals,
+    paintPlanTab:'cp'});
   const table=document.getElementById('cpTable');if(table)table._blRenderedRowsSource=rows;
   bindCpImageCells();
   bindStatusBacklogDrilldown('cpTable','cp');
@@ -12480,7 +12567,8 @@ function ordersRMPaintTable(){
     // Sayfalı görünümde rowIdx sayfaya göredir; pencere deponun indeksiyle (_rmIndex) istenir.
     rowClassFn:row=>{if(row&&row._rmPending){ordersRMNeedRow(row._rmIndex);return '';}return norm(row['Active/Inactive'])==='Inactive'?'ordersPassiveRow':'';},
     detailRowHtmlFn:(r,cols,withChk)=>r&&r._rmPending?'':cpLogisticDetailRowHtml(r,cols,withChk,'orders'),detailRowClass:'cpLogisticDetailRow',
-    virtualize:true,hasExpandedRows:false,loadAllRows:ordersRMLoadAllIdRows,selectionRows:ordersRMSelectionRows,footerTotals:ordersRMFooterTotals});
+    virtualize:true,hasExpandedRows:false,loadAllRows:ordersRMLoadAllIdRows,selectionRows:ordersRMSelectionRows,footerTotals:ordersRMFooterTotals,
+    paintPlanTab:'orders'});
   const table=document.getElementById('ordersTable');if(table)table._blRenderedRowsSource=rows;
   bindOrdersImageHover();
   bindStatusBacklogDrilldown('ordersTable','orders');

@@ -59,9 +59,14 @@
   }
   function labelOf(column) { return column && (column.displayName || column.label || column.header || fieldOf(column)) || ''; }
   function nonEmpty(value) { return value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === ''); }
-  function valuesOf(column, rows) {
-    const field = fieldOf(column);
-    return (Array.isArray(rows) ? rows : []).map(row => row && row[field]).filter(nonEmpty);
+  // Sütunun boş olmayan değerlerinde ara dizi kurmadan gezinir. Eski yol her sütun için tüm satırlardan
+  // iki dizi (map + filter) kuruyordu: 25k satır × 55 sütunda ilk CP çiziminde ~240 ms.
+  function someValue(rows, field, test) {
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index], value = row && row[field];
+      if (nonEmpty(value) && test(value)) return true;
+    }
+    return false;
   }
   function typeFrom(value) {
     const normalized = keyOf(value);
@@ -136,27 +141,36 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
   function dateLike(value) { return strictDate(value) !== null; }
-  function inferType(column, values) {
-    if (!values.length) return 'text';
-    const field = fieldOf(column), label = labelOf(column), joined = `${field} ${label}`;
+  function inferType(column, rows) {
+    const list = Array.isArray(rows) ? rows : [], field = fieldOf(column);
+    const some = test => someValue(list, field, test);
+    // İlk iki boş olmayan değer: "hiç değer yok" ve "birden çok değer" kararları için yeterlidir.
+    let count = 0, first;
+    some(value => { if (!count) first = value; return ++count > 1; });
+    if (!count) return 'text';
+    const label = labelOf(column), joined = `${field} ${label}`;
     const normalizedField = keyOf(field);
-    if (CODE_HINT.test(joined) && values.some(value => /^0\d+$/.test(String(value).trim()))) return 'code/id';
+    if (CODE_HINT.test(joined) && some(value => /^0\d+$/.test(String(value).trim()))) return 'code/id';
     const dateHint = DATE_HINT.test(joined);
-    const dateEvidence = values.some(value => { const text = String(value).trim(); return /[-\/]/.test(text) || /^\d{8}$/.test(text); });
+    // Tarih kanıtı yalnız iki dalı etkiler: başlık ipucu varsa ya da TÜM değerler tarihse. İpucu yokken
+    // ilk değer tarih değilse sonuç kanıttan bağımsızdır; tüm sütunu taramaya gerek kalmaz.
+    const dateEvidence = (dateHint || Boolean(strictDate(first)))
+      && some(value => { const text = String(value).trim(); return /[-\/]/.test(text) || /^\d{8}$/.test(text); });
     // Tarih ayrıştırması yalnız tarih kanıtı olan sütunda (30k satırda pahalı).
-    if ((dateHint && dateEvidence || dateEvidence && values.length > 1) && values.every(value => Boolean(strictDate(value)))) {
-      return values.some(value => /T|\s\d{1,2}:\d{2}/.test(String(value))) ? 'datetime' : 'date';
+    if ((dateHint && dateEvidence || dateEvidence && count > 1) && !some(value => !strictDate(value))) {
+      return some(value => /T|\s\d{1,2}:\d{2}/.test(String(value))) ? 'datetime' : 'date';
     }
     // A date-looking column with an invalid sample must not silently fall
     // through to integer/decimal inference (for example 20261345).
     if (dateHint && dateEvidence) return 'text';
-    if (normalizedField && CODE_HINT.test(field) && values.some(value => /^[+-]?\d+$/.test(String(value).trim()))) return 'code/id';
+    if (normalizedField && CODE_HINT.test(field) && some(value => /^[+-]?\d+$/.test(String(value).trim()))) return 'code/id';
     let integer = true;
-    for (const value of values) {
+    if (some(value => {
       const number = numeric(value);
-      if (number === null) return 'text';
+      if (number === null) return true;
       if (!Number.isInteger(number)) integer = false;
-    }
+      return false;
+    })) return 'text';
     return integer ? 'integer' : 'decimal';
   }
   function percentageScale(column, nested, metadata) {
@@ -286,7 +300,7 @@
     const defined = explicitType(source);
     const fromMetadata = metadataType(metadata || source.sourceMetadata || source.metadata || source.dbMetadata);
     const alias = DATE_ALIASES.has(keyOf(fieldOf(source))) ? 'date' : QUANTITY_ALIASES.has(keyOf(fieldOf(source))) ? 'quantity' : CURRENCY_ALIASES.has(keyOf(fieldOf(source))) ? 'currency' : null;
-    const dataType = defined || fromMetadata || alias || inferType(source, valuesOf(source, rows));
+    const dataType = defined || fromMetadata || alias || inferType(source, rows);
     return buildSchema(source, dataType || 'text', metadata || source.metadata);
   }
   function resolveColumnSchemas(columns, rows, metadata) {
