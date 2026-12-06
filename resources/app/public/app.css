@@ -29,17 +29,14 @@ html.blThemeSwitching main section.active{content-visibility:hidden;contain:layo
 
 .railNav{position:relative;display:flex;flex:1;min-height:0;margin-right:-4px;}
 .railNav.hasModulesAbove::before,.railNav.hasModulesBelow::after{
-  content:'';position:absolute;left:calc(var(--rail-icon-track)/2 - 3px);width:6px;height:6px;
-  border-top:1px solid var(--ui-text-muted);border-right:1px solid var(--ui-text-muted);pointer-events:none;
+  content:'';position:absolute;left:calc(var(--rail-icon-track)/2 - 4px);width:8px;height:5px;pointer-events:none;
 }
-.railNav.hasModulesAbove::before{top:-6px;transform:rotate(-45deg);}
-.railNav.hasModulesBelow::after{bottom:-6px;transform:rotate(135deg);}
-nav.tabs{display:flex;flex:1;min-height:0;flex-direction:column;gap:2px;padding:0 0 8px;width:100%;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rail-scroll-thumb,transparent) transparent;}
-@media (hover:hover){.rail:hover nav.tabs{--rail-scroll-thumb:var(--ui-text-muted);}}
+.railNav.hasModulesAbove::before{top:-6px;}
+.railNav.hasModulesBelow::after{bottom:-6px;transform:rotate(180deg);}
+nav.tabs{display:flex;flex:1;min-height:0;flex-direction:column;gap:2px;padding:0 0 8px;width:100%;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;overscroll-behavior:contain;scrollbar-width:thin;}
 @supports selector(::-webkit-scrollbar){
-  nav.tabs{scrollbar-width:auto;scrollbar-color:auto;}
+  nav.tabs{scrollbar-width:auto;}
   nav.tabs::-webkit-scrollbar{width:4px;}
-  nav.tabs::-webkit-scrollbar-thumb{background:var(--rail-scroll-thumb,transparent);}
   nav.tabs::-webkit-scrollbar-button{display:none;}
 }
 nav.tabs>span{display:none;}
