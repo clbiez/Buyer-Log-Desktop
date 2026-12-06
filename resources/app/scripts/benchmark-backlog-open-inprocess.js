@@ -3,14 +3,15 @@
 // Girdi: gerçek sunucudan yakalanmış işçi girdileri (source-*.v8 + task-*-backlog-<tür>.v8; yakalama yaması
 // docs/performance/e2e-20261206/I/README.md içinde). Her çağrı YENİ süreçte koşulur (ilk açılış = soğuk JIT).
 //   node scripts/benchmark-backlog-open-inprocess.js --app-root <kök>/resources/app --cap <dizin> [--task v3-items]
-//     [--calls 1] [--fixed-now <ISO>] [--prof <dosya.cpuprofile>] [--dump <json>]
+//     [--calls 1] [--then delivery-items] [--fixed-now <ISO>] [--prof <dosya.cpuprofile>] [--dump <json>]
+// --then: ilk görevden sonra aynı süreçte (satır belleği isabetiyle, üretimdeki sıra) ikinci görevi koşar.
 // Çıktı (tek satır JSON): faz süreleri (ms), satır sayısı, serileştirilmiş çıktının SHA-256'sı, heap/RSS.
 // Saat açık girdidir: --fixed-now ile `new Date()` ve Date.now() sabitlenir (eşdeğerlik karşılaştırması için).
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), crypto = require('node:crypto');
 const { performance } = require('node:perf_hooks');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const app = path.resolve(arg('--app-root', path.join(__dirname, '..'))), cap = path.resolve(arg('--cap', '.'));
-const taskKind = arg('--task', 'v3-items'), calls = Number(arg('--calls', 1)), fixedNow = arg('--fixed-now', null), prof = arg('--prof', null), dump = arg('--dump', null);
+const taskKind = arg('--task', 'v3-items'), calls = Number(arg('--calls', 1)), fixedNow = arg('--fixed-now', null), prof = arg('--prof', null), dump = arg('--dump', null), thenKind = arg('--then', null);
 
 if (fixedNow) {
   const Native = Date, fixed = new Native(fixedNow).getTime();
@@ -56,6 +57,15 @@ wrap(items, 'buildDelivery', 'deliveryBuild');
     if (dump && i === 0) fs.writeFileSync(dump, json);
     const round = Object.fromEntries(Object.entries(phases).map(([key, value]) => [key, Math.round(value)]));
     out.calls.push({ buildMs: Math.round(buildMs), serializeMs: Math.round(serializeMs), phases: round, count: result.count ?? result.rows?.length ?? null, bytes: Buffer.byteLength(json), hash });
+  }
+  if (thenKind) {
+    const file = files.filter(name => name.endsWith('-backlog-' + thenKind + '.v8')).sort()[0];
+    if (!file) throw Error('Yakalama dosyası yok: ' + thenKind);
+    const next = v8.deserialize(fs.readFileSync(path.join(cap, file))).params;
+    for (const key of Object.keys(phases)) delete phases[key];
+    const s = performance.now(), result = tasks.buildBacklog(thenKind, source, next), buildMs = performance.now() - s;
+    const s2 = performance.now(), json = tasks.serialize(result, 'api'), serializeMs = performance.now() - s2;
+    out.then = { task: thenKind, buildMs: Math.round(buildMs), serializeMs: Math.round(serializeMs), phases: Object.fromEntries(Object.entries(phases).map(([key, value]) => [key, Math.round(value)])), count: result.count ?? null, bytes: Buffer.byteLength(json), hash: crypto.createHash('sha256').update(json).digest('hex') };
   }
   if (session) { const profile = await new Promise((resolve, reject) => session.post('Profiler.stop', (error, value) => error ? reject(error) : resolve(value.profile))); fs.writeFileSync(prof, JSON.stringify(profile)); }
   const memory = process.memoryUsage();

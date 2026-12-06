@@ -56,3 +56,27 @@ test('Takvim kovası belleği çağrıya özeldir: merch takvimi değişince esk
     assert.equal(merch[0]['Retail Depo Merch Yil Ay'],dimension.bucketKey('2026-12-28','month')); // i18n-ignore
   }finally{dimension.clearMerchCalendar();}
 });
+
+test('Satır belleği isabetinde sipariş kapsamı (tarih yaması, ufuk, yetki süzmesi) yeniden kurulmaz; sonuç aynı',()=>{
+  const tasks=require('../server/lib/compute-tasks');
+  const orders=Array.from({length:40},(_,index)=>order(index,{retail:new Date(2026,11,1+index%20)}));
+  const source={loadedAt:'r1',asasOrders:orders,asasOrdersByTarget:{backlog:orders},antrepoMap:{},antrepoMapByTarget:{backlog:{}}};
+  const data=()=>({overrides:ov(),horizons:{},headers:['Sipariş Kod'],sourceRevision:'rev-open-1',rowsRevision:'rows-1',calendar:{configured:false},options:{},sourceColumns:[],today:'2026-12-06'}); // i18n-ignore
+  const json=(kind,extra={})=>tasks.serialize(tasks.buildBacklog(kind,source,{...data(),...extra}),'api');
+  const kinds=[['delivery-items',{}],['rows',{rowIndices:[3,0]}],['export',{}],['v3-items',{}]];
+  // Beklenen: her tür belleksiz (soğuk) üretilir.
+  const expected=kinds.map(([kind,extra])=>{tasks._clearRowsMemo();return json(kind,extra);});
+  const original=parse.applyDateOverrides;let scoped=0;
+  parse.applyDateOverrides=function(){scoped++;return original.apply(this,arguments);};
+  try{
+    tasks._clearRowsMemo();
+    json('v3-items');
+    assert.equal(scoped,1,'ilk görev kapsamı bir kez kurar');
+    const warm=kinds.map(([kind,extra])=>json(kind,extra));
+    assert.equal(scoped,1,'bellek isabetli görevler kapsamı yeniden kurmaz');
+    assert.deepEqual(warm,expected);
+    // Bellekten yararlanmayan türler kapsamı kurmaya devam eder.
+    tasks.buildBacklog('grouped',source,{...data(),options:{groupBy:['season']}});
+    assert.equal(scoped,2);
+  }finally{parse.applyDateOverrides=original;tasks._clearRowsMemo();}
+});
