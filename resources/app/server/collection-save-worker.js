@@ -85,7 +85,10 @@ parentPort.on('message', async task => {
         rowPatches: result.rowPatches,
         // rev de döner: istemci kendi yazdığı satırın yeni revizyonunu
         // bilmezse bir sonraki kaydında onu çakışmış sanardı.
-        applied: result.applied.map(item => ({ id: item.id, kind: item.kind, rev: item.row ? item.row._rev : undefined })),
+        // 8.0.39: sunucunun atadığı kalıcı kayıt (recordId) ve alan bazında
+        // birleştirilen/korunan satırın güncel hâli de döner; istemci onu benimser.
+        applied: result.applied.map(item => ({ id: item.id, kind: item.kind, rev: item.row ? item.row._rev : undefined, ...(item.recordId ? { recordId: item.recordId } : {}), ...(item.kind === 'merged' || item.kind === 'kept' ? { row: item.row } : {}) })),
+        mergeConflicts: result.mergeConflicts,
         // Çakışan satırlar GÜNCEL HÂLLERİYLE döner: istemci kullanıcıya hangi
         // satırın kaydedilemediğini ve sunucudaki değerini gösterebilsin.
         conflicts: result.conflicts,

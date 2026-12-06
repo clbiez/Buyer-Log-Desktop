@@ -18,6 +18,7 @@ module.exports = function registerOabBatchRoutes(app, deps) {
     oabStore,
     publishCollectionReplica,
     publishCollectionWorkspaceImages,
+    recordCollectionMergeConflicts,
     refreshCollectionPermissionScope,
     requestClientId,
     sharedRevisionStore,
@@ -102,6 +103,16 @@ app.patch('/api/collection-workspaces/:ownerId', userAccess.requireArea('koleksi
         BL_DATA_DIR: process.env.BL_DATA_DIR,
       },
     });
+    const mergeConflicts = Array.isArray(result.mergeConflicts) ? result.mergeConflicts : [];
+    // Kaybeden değer çakışma deposuna yazılamazsa (bir kez yeniden denenir) yanıtta
+    // döner: kullanıcı değeri görür, sessizce kaybolmaz.
+    let unrecordedMergeConflicts = [];
+    if (mergeConflicts.length && typeof recordCollectionMergeConflicts === 'function') {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try { await recordCollectionMergeConflicts(ownerId, mergeConflicts); unrecordedMergeConflicts = []; break; }
+        catch (error) { logRuntimeFailure('collectionLocalMergeConflicts', error); unrecordedMergeConflicts = mergeConflicts; }
+      }
+    }
     if (result.changed) {
       // Yerel kayıt bitti: aynı bilgisayardaki diğer sekmeler/kullanıcılar paylaşım
       // yayınını (ağ klasörü) beklemeden hemen görür.
@@ -114,6 +125,8 @@ app.patch('/api/collection-workspaces/:ownerId', userAccess.requireArea('koleksi
       void sharedRevisionStore.update('collection',{actorId:req.currentUser.id,ownerId}).catch(error=>logRuntimeFailure('sharedRevision',error));
       userAccess.appendAudit(req.currentUser, 'COLLECTION_ROW_SAVE', ownerId, { applied: result.applied.length, conflicts: result.conflicts.length, revision: result.revision });
     }
+    // Alan bazında birleştirmede kaybeden değer yazıldıysa bekleyen çakışma sayısı yanıtta görünür.
+    if (mergeConflicts.length) result.replication = { ...(result.replication || {}), ...(await collectionReplicaStatus(ownerId)) };
     res.json({
       ok: true,
       revision: result.revision,
@@ -121,6 +134,7 @@ app.patch('/api/collection-workspaces/:ownerId', userAccess.requireArea('koleksi
       rowCount: result.rowCount,
       applied: result.applied,
       conflicts: result.conflicts,
+      ...(unrecordedMergeConflicts.length ? { unrecordedMergeConflicts } : {}),
       replication: result.replication || await collectionReplicaStatus(ownerId),
     });
   } catch (err) {

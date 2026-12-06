@@ -88,7 +88,11 @@ const durableFileRecovery = createDurableFileRecovery({
   recoveryRoot: WRITE_RECOVERY_ROOT,
   allowedRoots: durableRoots,
 });
-const startupWriteRecovery = durableFileRecovery.recoverSync();
+/* 8.0.39 — Açılış kurtarması yalnız ana iş parçacığında: worker thread'ler (Koleksiyon kayıt
+   worker'ı vb.) bu modülü yüklediğinde aynı kurtarma klasöründe ana iş parçacığının SÜREN
+   yazımını yarım kalmış sanıp tamamlıyor ve yükünü siliyordu; ana yazım 503 ile düşüyordu. */
+const IS_MAIN_THREAD = require('worker_threads').isMainThread;
+const startupWriteRecovery = IS_MAIN_THREAD ? durableFileRecovery.recoverSync() : { recovered: 0, committed: 0, conflicts: 0, errors: [] };
 if (startupWriteRecovery.conflicts || startupWriteRecovery.errors.length) {
   console.error('[DATA_INTEGRITY] Unfinished write recovery needs attention:', startupWriteRecovery);
 } else if (startupWriteRecovery.recovered) {
@@ -102,7 +106,8 @@ function durableWriterFor(file) {
   const folder = path.dirname(target);
   if (!temporaryRecoveryWriters.has(folder)) {
     const writer = createDurableFileRecovery({ recoveryRoot: path.join(folder, '.buyerlog-write-recovery'), allowedRoots: [folder] });
-    writer.recoverSync(); temporaryRecoveryWriters.set(folder, writer);
+    if (IS_MAIN_THREAD) writer.recoverSync();
+    temporaryRecoveryWriters.set(folder, writer);
   }
   return temporaryRecoveryWriters.get(folder);
 }

@@ -43,7 +43,8 @@ const APP_MAIN = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 
 const clone = value => JSON.parse(JSON.stringify(value));
 const NAMES = ['kolKnownMaxRowId', 'kolAllocRowId', 'kolRekeyLocalRow', 'kolRepairDuplicateRowIds', 'kolRowKey', 'kolRowEqual', 'kolValueEqual',
   'kolRowChangedFromBase', 'kolMergeLocalRowDelta', 'kolCollectChanges', 'kolStructureSignature', 'kolReportConflicts', 'kolRebaseOwnWorkspace',
-  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols', 'kolResetLocalHistory'];
+  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols', 'kolResetLocalHistory',
+  'kolRecordOf', 'kolRetargetRowDom', 'kolSameRecordContent', 'kolRowBaseDelta', 'kolAdoptRelocatedNewRow', 'kolNewRecordId', 'kolVacateRowIdFor', 'kolCloneConflictValue'];
 
 function client({ rows, baseRows = rows, revision, own = true, nextId = 1, remote = null }) {
   const globals = {
@@ -57,6 +58,7 @@ function client({ rows, baseRows = rows, revision, own = true, nextId = 1, remot
     kolNormalizeStatusCatalog: list => list || [], kolNormalizeLflCountryExclusions: list => list || [],
     kolIsOwnWorkspace: () => own, kolPersistPendingWorkspace: () => true, kolReportReplication: () => {}, kolWorkspaceLocalKey: () => 'k',
     refreshSubmfrList: () => {}, loadKolColState: () => {}, renderKol: () => {}, scheduleOverviewCollectionSummaryRender: () => {}, updateKolUndoRedoButtons: () => {},
+    kolHasActiveWorkspaceEditor: () => false, kolResumeDeferredRemoteChanges: () => {},
     showToast: () => {}, console: { warn: () => {} }, localStorage: { setItem: () => {} }, appLang: 'tr', JSON, Map, Set, Number, String, Math, Object, Array,
     window: {},
     fetch: async () => ({ ok: true, json: async () => ({ workspace: clone(remote) }) }),
@@ -124,6 +126,40 @@ test('Düzenleme izinli kullanıcı da yapı çakışmasından sonra yeniden uyg
   assert.ok(after.saved.rows.some(row => row.modelKod === 'EDITOR-NEW'), 'düzenleyicinin modeli kaydedilir');
   assert.equal(after.saved.rows.find(row => String(row.id) === '1').not, 'owner note', 'aynı satır CAS ile korunur');
   assert.deepEqual(after.conflicts.map(item => item.reason), ['row-revision']);
+});
+
+test('8.0.39: yeniden uygulama isteği sürerken yapılan düzenleme kaybolmaz', async () => {
+  const start = [{ id: 1, modelKod: 'M-1', not: 'initial', _rev: 1 }, { id: 2, modelKod: '', not: 'token', _rev: 1 }];
+  const server = { ownerId: 'owner', rows: [...clone(start), { id: 3, modelKod: 'OTHER', _rev: 2 }], _revision: 2, nextId: 4 };
+  const api = client({ rows: clone(start), revision: 1, remote: server });
+  api.context.fetch = async () => {
+    // İstek sürerken kullanıcı notu değiştirir ve açık hücredeki model kodunu tamamlar.
+    api.context.kolRows.find(row => row.id === 1).not = 'during-fetch';
+    api.context.kolRows.find(row => row.id === 2).modelKod = 'TYPED';
+    return { ok: true, json: async () => ({ workspace: clone(server) }) };
+  };
+  assert.equal(await api.kolRebaseOwnWorkspace('owner'), true);
+  const rows = api.context.kolRows;
+  assert.equal(rows.find(row => row.id === 1).not, 'during-fetch');
+  assert.equal(rows.find(row => row.id === 2).modelKod, 'TYPED');
+  const sent = api.kolCollectChanges().upserts.map(row => `${row.id}:${row.modelKod}:${row.not}`).sort();
+  assert.deepEqual(clone(sent), ['1:M-1:during-fetch', '2:TYPED:token']);
+});
+
+test('8.0.39: taşınan kayıt, yeni kimliğinde duran kaydedilmemiş yeni satırı ezmez', async () => {
+  const start = [{ id: 1, modelKod: 'M-1', _rev: 1 }, { id: 1000, recordId: 'rec-A', modelKod: 'A', _rev: 2 }];
+  // Sunucu: 1000 başka bilgisayarın modeli; bizim A kaydı 1001'e taşındı. Yerelde 1001 = henüz kaydedilmemiş B.
+  const server = { ownerId: 'owner', rows: [start[0], { id: 1000, recordId: 'rec-X', modelKod: 'X', _rev: 3 }, { id: 1001, recordId: 'rec-A', modelKod: 'A', _rev: 4 }], _revision: 5, nextId: 1002 };
+  const api = client({ own: false, rows: [{ id: 1001, recordId: 'rec-B', modelKod: 'B' }, { ...start[1], not: 'mine' }, start[0]], baseRows: start, revision: 2, remote: server });
+  api.context.kolBaseline.expectedNewIds = new Set(['1001']);
+  assert.equal(await api.kolRebaseOwnWorkspace('owner'), true);
+  const rows = api.context.kolRows;
+  assert.deepEqual(clone(rows.map(row => `${row.recordId || ''}:${row.modelKod}:${row.not || ''}`).sort()), [':M-1:', 'rec-A:A:mine', 'rec-B:B:', 'rec-X:X:']);
+  assert.equal(rows.find(row => row.recordId === 'rec-A').id, 1001, 'yerel fark taşınan kayda uygulanır');
+  assert.ok(rows.find(row => row.recordId === 'rec-B').id > 1001, 'yerinden edilen yeni satır yeni kimlik alır');
+  const after = store.applyRowChanges(clone(server), api.kolCollectChanges());
+  assert.deepEqual(clone(after.conflicts), []);
+  assert.deepEqual(after.saved.rows.map(row => `${row.recordId || ''}:${row.modelKod}:${row.not || ''}`).sort(), [':M-1:', 'rec-A:A:mine', 'rec-B:B:', 'rec-X:X:']);
 });
 
 test('"satır zaten var" yanıtı: yerel yeni model yeni kimlik alır, uzak model eklenir', () => {
