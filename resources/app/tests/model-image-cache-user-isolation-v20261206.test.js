@@ -7,14 +7,24 @@
  * önbelleği yoluyla (CacheStorage, bellek haritası, peekThumbnail, pano)
  * verilmez. Yetkinin tek kaynağı sunucudur; önbellek yalnız aynı hesabın
  * daha önce yetkiyle aldığı görseli hızlandırır.
+ *
+ * Sunucunun `no-store` dediği (özel sahipli) görselin küçük resmi diske hiç
+ * yazılmaz: hesap ayrımı sayfanın bildiği kimliğe dayanır, yanıtı yetkilendiren
+ * ise oturum çerezidir; ikisi başka sekmedeki hesap değişimiyle ayrışabilir.
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const { createModelImageCache } = require('../public/model-image-cache.js');
 
+const APP = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
 const PRIVATE_SOURCE = '/api/collection-images/ci_private_a';
+const PRIVATE_B_SOURCE = '/api/collection-images/ci_private_b';
+const SHARED_SOURCE = '/api/collection-images/ci_shared_1';
 const LEGACY_NAME = 'buyer-log-model-thumbnails-v2';
 
 // Tarayıcı profili: adlandırılmış önbellekleriyle tek CacheStorage.
@@ -42,9 +52,12 @@ function browserProfile() {
   };
 }
 
-/* Sunucu: özel görseli yalnız `allowed` kümesindeki oturuma verir. Oturum
-   çerezi (session.user) sayfanın bildiği kimlikten (BL_USER_CONTEXT) ayrıdır. */
-function page(profile, { user, session = user, allowed = ['buyer-a'], counters }) {
+/* Sunucu (server.js /api/collection-images/:id ile aynı kural): özel sahipli
+   görsel yalnız `access` içindeki oturuma ve `private, no-store` ile verilir;
+   diğer görseller her oturuma `immutable` gider. Oturum çerezi (session.user)
+   sayfanın bildiği kimlikten (BL_USER_CONTEXT) ayrıdır. */
+const defaultAccess = () => ({ [PRIVATE_SOURCE]: ['buyer-a'], [PRIVATE_B_SOURCE]: ['buyer-b'] });
+function page(profile, { user, session = user, access = defaultAccess(), counters }) {
   let objectId = 0;
   const env = {
     caches: profile.caches,
@@ -56,8 +69,9 @@ function page(profile, { user, session = user, allowed = ['buyer-a'], counters }
     fetch: async source => {
       counters.fetches++;
       if (!env.session.user) return new Response('', { status: 401 });
-      if (!allowed.includes(env.session.user)) return new Response('', { status: 403 });
-      return new Response(new Blob([`bytes:${source}`], { type: 'image/jpeg' }), { status: 200 });
+      const owners = access[source];
+      if (owners && !owners.includes(env.session.user)) return new Response('', { status: 403 });
+      return new Response(new Blob([`bytes:${source}`], { type: 'image/jpeg' }), { status: 200, headers: { 'Cache-Control': owners ? 'private, no-store' : 'private, max-age=31536000, immutable' } });
     },
     URL: {
       createObjectURL() { return `blob:${user || 'anon'}-${++objectId}`; },
@@ -77,6 +91,8 @@ function page(profile, { user, session = user, allowed = ['buyer-a'], counters }
 const newCounters = () => ({ fetches: 0, revoked: 0 });
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const request = { modelId: '2108736', colourCode: 'BLUE-01', source: PRIVATE_SOURCE };
+const sharedRequest = { modelId: '99', colourCode: 'RED', source: SHARED_SOURCE };
+const diskEntries = profile => [...profile.stores.values()].reduce((sum, entries) => sum + entries.size, 0);
 
 test('A hesabının özel küçük resmi aynı tarayıcı profilinde B hesabına diskten verilmez', async () => {
   const profile = browserProfile();
@@ -96,10 +112,11 @@ test('oturum kapandıktan sonra (kimlik yok, çerez yok) disk okunmaz ve yazılm
   const profile = browserProfile();
   const a = page(profile, { user: 'buyer-a', counters: newCounters() });
   await a.cache.getThumbnail(request);
+  await a.cache.getThumbnail(sharedRequest);
   await settle();
   profile.reads.length = 0;
-  const sizeBefore = [...profile.stores.values()].reduce((sum, entries) => sum + entries.size, 0);
-  assert.equal(sizeBefore, 1);
+  const sizeBefore = diskEntries(profile);
+  assert.equal(sizeBefore, 1, 'yalnız paylaşılan görselin küçük resmi diskte');
 
   const counters = newCounters();
   const loggedOut = page(profile, { user: '', session: '', counters });
@@ -110,20 +127,21 @@ test('oturum kapandıktan sonra (kimlik yok, çerez yok) disk okunmaz ve yazılm
   // Kimlik çözülememiş ama çerez geçerli bir sayfa da diske hiçbir şey bırakmaz.
   const unknown = page(profile, { user: '', session: 'buyer-a', counters: newCounters() });
   assert.match(await unknown.cache.getThumbnail(request), /^blob:/);
+  assert.match(await unknown.cache.getThumbnail({ modelId: '7', colourCode: 'X', source: '/api/collection-images/ci_shared_2' }), /^blob:/);
   await settle();
   assert.deepEqual(profile.reads, []);
-  assert.equal([...profile.stores.values()].reduce((sum, entries) => sum + entries.size, 0), sizeBefore, 'kimliksiz yazım yok');
+  assert.equal(diskEntries(profile), sizeBefore, 'kimliksiz yazım yok');
   assert.equal(unknown.cache.diskCacheName(), '');
 });
 
-test('aynı hesap yeniden açılışta küçük resmi ağa çıkmadan kendi disk önbelleğinden alır', async () => {
+test('aynı hesap yeniden açılışta paylaşılan küçük resmi ağa çıkmadan kendi disk önbelleğinden alır', async () => {
   const profile = browserProfile();
   const first = page(profile, { user: 'buyer-a', counters: newCounters() });
-  await first.cache.getThumbnail(request);
+  await first.cache.getThumbnail(sharedRequest);
 
   const counters = newCounters();
   const reopened = page(profile, { user: 'buyer-a', counters });
-  assert.match(await reopened.cache.getThumbnail(request), /^blob:buyer-a-/);
+  assert.match(await reopened.cache.getThumbnail(sharedRequest), /^blob:buyer-a-/);
   assert.equal(counters.fetches, 0, 'disk isabeti korunur');
   assert.deepEqual([...new Set(profile.reads)], [first.cache.diskCacheName()]);
   assert.notEqual(first.cache.diskCacheName(), page(profile, { user: 'buyer-b', counters: newCounters() }).cache.diskCacheName());
@@ -196,19 +214,100 @@ test('eski ayrımsız önbellek açılışta silinir ve hiçbir hesap için okun
 
 test('görsel düşürme ve tam sıfırlama cihazdaki bütün hesapların disk kopyasını kaldırır', async () => {
   const profile = browserProfile();
-  const everyone = ['buyer-a', 'buyer-b'];
-  const a = page(profile, { user: 'buyer-a', allowed: everyone, counters: newCounters() });
-  const b = page(profile, { user: 'buyer-b', allowed: everyone, counters: newCounters() });
-  const other = { modelId: '99', colourCode: 'RED', source: '/api/collection-images/ci_other' };
-  for (const item of [a, b]) { await item.cache.getThumbnail(request); await item.cache.getThumbnail(other); }
+  const a = page(profile, { user: 'buyer-a', counters: newCounters() });
+  const b = page(profile, { user: 'buyer-b', counters: newCounters() });
+  const other = { modelId: '98', colourCode: 'RED', source: '/api/collection-images/ci_other' };
+  for (const item of [a, b]) { await item.cache.getThumbnail(sharedRequest); await item.cache.getThumbnail(other); }
   const sizes = () => [a, b].map(item => profile.stores.get(item.cache.diskCacheName())?.size || 0);
   assert.deepEqual(sizes(), [2, 2]);
 
   // Silinen/değişen görsel başka profilin diskinden de geri gelemez.
-  await a.cache.invalidate([PRIVATE_SOURCE]);
+  await a.cache.invalidate([SHARED_SOURCE]);
   assert.deepEqual(sizes(), [1, 1]);
 
   await (await profile.caches.open(LEGACY_NAME)).put(new Request('http://localhost:4173/a'), new Response('a'));
   await b.cache.clearAll();
   assert.deepEqual([...profile.stores.keys()].filter(name => name.startsWith('buyer-log-model-thumbnails')), []);
+});
+
+test('özel (no-store) görselin küçük resmi diske yazılmaz; her oturumda sunucu yetkisinden geçer', async () => {
+  const profile = browserProfile(), access = defaultAccess();
+  const counters = newCounters();
+  const first = page(profile, { user: 'buyer-a', access, counters });
+  const url = await first.cache.getThumbnail(request);
+  await first.cache.getThumbnail(sharedRequest);
+  await settle();
+  assert.equal(profile.stores.get(first.cache.diskCacheName()).size, 1, 'diskte yalnız paylaşılan (immutable) görselin küçük resmi var');
+  assert.equal(first.cache.peekThumbnail(PRIVATE_SOURCE), url, 'aynı sayfada bellekten anında gelir');
+  assert.equal(await first.cache.getThumbnail(request), url);
+  assert.equal(counters.fetches, 2, 'aynı sayfada yeniden indirme yok');
+
+  // Yeniden açılış: özel görsel yeniden sorulur, paylaşılan diskten gelir.
+  const reopenedCounters = newCounters();
+  const reopened = page(profile, { user: 'buyer-a', access, counters: reopenedCounters });
+  assert.match(await reopened.cache.getThumbnail(request), /^blob:buyer-a-/);
+  assert.match(await reopened.cache.getThumbnail(sharedRequest), /^blob:buyer-a-/);
+  assert.equal(reopenedCounters.fetches, 1);
+
+  // Erişim geri alındı: aynı hesabın kendi cihazında da küçük resim kalmaz.
+  access[PRIVATE_SOURCE] = [];
+  const revoked = page(profile, { user: 'buyer-a', access, counters: newCounters() });
+  await assert.rejects(revoked.cache.getThumbnail(request), /could not be loaded/i);
+  assert.equal(revoked.cache.peekThumbnail(PRIVATE_SOURCE), '');
+});
+
+test('başka sekmede hesap değişince bayat sekme, yeni hesabın özel küçük resmini eski hesabın diskine bırakmaz', async () => {
+  const profile = browserProfile();
+  // Sekme A olarak açıldı; başka sekmede B'ye geçildi. Çerez ortak: istekler B olarak
+  // yetkilendirilir, bayat sekmenin bildiği kimlik ise hâlâ A'dır.
+  const stale = page(profile, { user: 'buyer-a', counters: newCounters() });
+  stale.env.session.user = 'buyer-b';
+  const bPrivate = { modelId: '55', colourCode: 'B1', source: PRIVATE_B_SOURCE };
+  assert.match(await stale.cache.getThumbnail(bPrivate), /^blob:/, 'sunucu B oturumuna verdi; bayat sekme gösterir');
+  await settle();
+  assert.equal(profile.stores.get(stale.cache.diskCacheName())?.size || 0, 0, 'A’nın disk önbelleğine yazılmaz');
+
+  // Gerçek A oturumu: B'nin özel görseli hiçbir önbellekten gelmez.
+  const counters = newCounters();
+  const genuineA = page(profile, { user: 'buyer-a', counters });
+  await assert.rejects(genuineA.cache.getThumbnail(bPrivate), /could not be loaded/i);
+  assert.equal(counters.fetches, 1, 'karar sunucuya sorulur');
+  assert.equal(genuineA.cache.peekThumbnail(PRIVATE_B_SOURCE), '');
+});
+
+test('hesap değişimiyle bırakılan indirme BLImageRuntime’da negatif önbelleğe girmez', async () => {
+  const start = APP.indexOf('const BLImageRuntime=(()=>{');
+  const end = APP.indexOf('window.BLImageRuntime=BLImageRuntime;', start);
+  assert.ok(start >= 0 && end > start);
+  class FakeImage {
+    set src(value) { this._src = value; if (value) queueMicrotask(() => this.onload && this.onload()); }
+    get src() { return this._src; }
+  }
+  let mode = 'cancel';
+  const window = {
+    requestIdleCallback: cb => cb({ timeRemaining: () => 50, didTimeout: false }),
+    localStorage: null,
+    BLModelImageCache: {
+      peekThumbnail: () => '',
+      getThumbnail: async () => {
+        if (mode === 'cancel') throw Object.assign(new Error('Model image state was reset.'), { code: 'BL_IMAGE_CANCELLED' });
+        if (mode === 'denied') throw new Error('Image could not be loaded.');
+        return 'blob:ok';
+      },
+    },
+  };
+  const runtime = new Function('window', 'Image', 'IntersectionObserver', 'modelImageUrl', 'kolShowImgPopup',
+    `${APP.slice(start, end)};return BLImageRuntime;`)(window, FakeImage, undefined, value => value, () => {});
+
+  await assert.rejects(runtime.load(PRIVATE_SOURCE), error => error.code === 'BL_IMAGE_CANCELLED');
+  assert.equal(runtime.failed.has(PRIVATE_SOURCE), false, 'bırakılan iş başarısızlık sayılmaz');
+  mode = 'ok';
+  await runtime.load(PRIVATE_SOURCE);
+  assert.equal(runtime.isLoaded(PRIVATE_SOURCE), true, 'yeni hesap yetkiliyse görsel beklemeden yüklenir');
+
+  // Gerçek hata (ör. 403) eskisi gibi kısa süreli negatif önbelleğe girer.
+  mode = 'denied';
+  await assert.rejects(runtime.load(PRIVATE_B_SOURCE), /could not be loaded/i);
+  assert.equal(runtime.failed.has(PRIVATE_B_SOURCE), true);
+  await assert.rejects(runtime.load(PRIVATE_B_SOURCE), /negatively cached/i);
 });

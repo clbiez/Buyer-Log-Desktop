@@ -12,7 +12,8 @@
      okunuyordu: aynı cihaz/tarayıcı profilindeki başka bir hesap, hatta
      oturumsuz bir sayfa, özel sahipli bir görselin küçük resmini alabiliyordu.
      Artık her hesap kendi önbelleğini kullanır; kimlik bilinmiyorsa diske ne
-     yazılır ne de diskten okunur (yetkinin tek kaynağı sunucudur). Eski ortak
+     yazılır ne de diskten okunur (yetkinin tek kaynağı sunucudur) ve özel
+     (`no-store`) görsellerin küçük resmi diske hiç girmez. Eski ortak
      önbellek içinde kimin görseli olduğu bilinemediği için açılışta silinir. */
   const CACHE_FAMILY='buyer-log-model-thumbnails',CACHE_PREFIX=`${CACHE_FAMILY}-v3:`;
   const LEGACY_CACHE_NAMES=[`${CACHE_FAMILY}-v1`,`${CACHE_FAMILY}-v2`];
@@ -310,9 +311,15 @@
       if(!blob){
         const response=await env.fetch(desc.source,{cache:'force-cache',credentials:'same-origin'});
         if(!response?.ok)throw new Error('Image could not be loaded.');
+        /* Sunucunun `no-store` dediği (özel sahipli) görselin küçük resmi diske
+           yazılmaz. Disk önbelleği sayfanın bildiği kimliğe göre ayrılır, yanıtı
+           ise oturum çerezi yetkilendirir; başka sekmede hesap değişince ikisi
+           ayrışabilir ve çıkıştan sonra da diskte kalan kopya sunucuya
+           sorulmadan okunurdu. Bellekteki kopya sayfayla birlikte biter. */
+        const persist=!/(?:^|[\s,])no-store(?:$|[\s,;=])/i.test(clean(response.headers?.get?.('cache-control')));
         blob=await thumbnailer(await response.blob());
         if(stale())throw cancelled();
-        try{if(disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
+        try{if(persist&&disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
       }
       if(stale()){try{if(disk&&request)await disk.delete(request);}catch(_){}throw cancelled();}
       const url=env.URL.createObjectURL(blob);

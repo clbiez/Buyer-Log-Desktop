@@ -4304,7 +4304,7 @@ const BLImageRuntime=(()=>{
     while(active<IMAGE_REQUEST_CONCURRENCY&&queue.length){
       const item=queue.shift();active++;
       const image=new Image();image.decoding='async';let settled=false;
-      const finish=(error)=>{if(settled)return;settled=true;active--;if(inFlight.get(item.src)!==item.promise){item.reject(cancelled());pump();return;}inFlight.delete(item.src);if(error){failed.set(item.src,Date.now()+NEGATIVE_CACHE_TTL);item.reject(error);}else{rememberLoaded(item.src,image);item.resolve(image);}pump();};
+      const finish=(error)=>{if(settled)return;settled=true;active--;if(inFlight.get(item.src)!==item.promise){item.reject(cancelled());pump();return;}inFlight.delete(item.src);if(error){/* Hesap değişimiyle bırakılan iş başarısızlık değildir. */if(error.code!=='BL_IMAGE_CANCELLED')failed.set(item.src,Date.now()+NEGATIVE_CACHE_TTL);item.reject(error);}else{rememberLoaded(item.src,image);item.resolve(image);}pump();};
       image.onload=()=>{const decode=image.decode?.();if(decode&&typeof decode.then==='function')decode.catch(()=>{}).then(()=>finish()).catch(()=>finish());else finish();};
       image.onerror=()=>finish(new Error('Image could not be loaded.'));
       if(window.BLModelImageCache)void window.BLModelImageCache.getThumbnail({source:item.src}).then(url=>{image.src=url;}).catch(finish);
