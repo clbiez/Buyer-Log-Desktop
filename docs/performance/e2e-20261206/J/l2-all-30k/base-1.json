@@ -1,0 +1,14 @@
+{
+  "app": "/home/user/bl-base/resources/app",
+  "rows": 30000,
+  "repeats": 3,
+  "mode": "all",
+  "trace": false,
+  "startedAt": "2026-12-06T12:26:05.526Z",
+  "server": {
+    "refreshColdMs": 22004
+  },
+  "steps": [],
+  "errors": [],
+  "root": "/tmp/bl-e2e-table-RvAWMf"
+}

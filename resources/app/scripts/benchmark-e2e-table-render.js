@@ -249,6 +249,12 @@ function summarizeTrace(events, startTs, endTs) {
       await interact(tab, 'all-size-50', setSize, [tableSel, '50']);
       await sw('overview', 'nav');
     }
+    // Akış J: bellek (çöp toplama zorlandıktan sonra), varsayılan kiple aynı tanım.
+    await cdp.send('HeapProfiler.enable'); for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage'); await delay(300);
+    await cdp.send('Performance.enable'); const { metrics } = await cdp.send('Performance.getMetrics');
+    report.rendererHeapMiB = Math.round(metrics.find(m => m.name === 'JSHeapUsedSize').value / 1048576);
+    report.domNodes = Math.round(metrics.find(m => m.name === 'Nodes').value);
+    report.jsListeners = Math.round(metrics.find(m => m.name === 'JSEventListeners').value);
     report.status = 'passed'; return;
   }
   // 2) Tekrar dönüşler: Genel Bakış → CP → Siparişler → Genel Bakış (taban betikteki sıra: cp, ardından orders)
