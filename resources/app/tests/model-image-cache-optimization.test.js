@@ -27,6 +27,8 @@ function fakeCacheStorage() {
 function fakeEnvironment(sharedCache, counters) {
   let objectId = 0;
   return {
+    // Disk önbelleği hesaba aittir: kimliksiz sayfa diske yazmaz/diskten okumaz.
+    BL_USER_CONTEXT: { id: 'buyer-a' },
     caches: sharedCache,
     location: { origin: 'http://localhost:4173' },
     Request,

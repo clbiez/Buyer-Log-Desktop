@@ -352,6 +352,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "model-image-previews-per-account",
+      "type": "fix",
+      "module": {
+        "tr": "Genel",
+        "en": "General"
+      },
+      "title": {
+        "tr": "Model görseli önizlemeleri bu bilgisayarda hesaba özel saklanır",
+        "en": "Model image previews are now stored per account on this computer"
+      },
+      "body": {
+        "tr": "Aynı bilgisayarda birden fazla Buyer Log hesabı kullanılıyorsa, tabloların hızlı açılması için saklanan küçük görsel önizlemeleri artık her hesap için ayrı tutulur ve oturum açılmadan kullanılmaz. Güncellemeden sonraki ilk açılışta önizlemeler bir kez yeniden hazırlanır; o açılışta görseller kısa süre daha geç gelebilir.",
+        "en": "If more than one Buyer Log account is used on the same computer, the small image previews kept to open tables quickly are now stored separately for each account and are not used without signing in. On the first start after the update the previews are prepared once again, so images may appear slightly later that one time."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
