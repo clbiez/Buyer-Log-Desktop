@@ -5785,6 +5785,46 @@ function resetTableGroupOverrides(tableKey){
    sütun ekleme komutları da buradadır. */
 const TABLE_FIELDS_PRESETS = Object.freeze(['focus','extended','all']);
 const tableFieldsExpanded=Object.create(null);
+// Alanlar çekmecesi genel araması: sorgu tablo başına tutulur, çekmece her açılışta boş başlar.
+const tableFieldsQuery=Object.create(null);
+function tableFieldsSearchFold(value){
+  return String(value==null?'':value).toLocaleLowerCase('tr-TR').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+}
+// Sütun adı eşleşirse yalnız eşleşen sütunlar görünür ve başlık açılır; başlık adı eşleşirse
+// tüm sütunları görünür, açık/kapalı durumu kullanıcıda kalır. Boş sorgu süzmez (null).
+function tableFieldsSearchPlan(entries,query){
+  const q=tableFieldsSearchFold(query);if(!q)return null;
+  const plan={};
+  (entries||[]).forEach(entry=>{
+    const columns=entry.columns||[],groupHit=tableFieldsSearchFold(entry.label).includes(q);
+    const hits=columns.filter(column=>tableFieldsSearchFold(column.label).includes(q)).map(column=>column.key);
+    plan[entry.group]={visible:groupHit||hits.length>0,open:hits.length>0,keys:groupHit?columns.map(column=>column.key):hits};
+  });
+  return plan;
+}
+// Yazarken çekmece yeniden çizilmez (odak/IME korunur); yalnız satırların görünürlüğü değişir.
+function applyTableFieldsSearch(menu,tableKey){
+  // Boş arama ve önceden süzülmemiş çekmece: yeni çizim zaten süzülmemiş durumdadır, iş yok.
+  if(!tableFieldsSearchFold(tableFieldsQuery[tableKey])&&menu.dataset.searchActive!=='1')return;
+  const groups=[...menu.querySelectorAll('.tableFieldsGroup[data-group]')];
+  const entries=groups.map(el=>({group:el.dataset.group,label:el.dataset.label||'',columns:[...el.querySelectorAll('.tableFieldsColumn')].map(row=>({key:row.dataset.tableFieldsCol,label:row.dataset.label||''}))}));
+  const plan=tableFieldsSearchPlan(entries,tableFieldsQuery[tableKey]);
+  const expanded=tableFieldsExpanded[tableKey]||new Set();
+  let visibleGroups=0;
+  groups.forEach(el=>{
+    const item=plan&&plan[el.dataset.group],keys=item&&new Set(item.keys);
+    const visible=!plan||item.visible;
+    el.hidden=!visible;if(visible)visibleGroups+=1;
+    el.querySelectorAll('.tableFieldsColumn').forEach(row=>{row.hidden=!!plan&&!keys.has(row.dataset.tableFieldsCol);});
+    const open=expanded.has(el.dataset.group)||!!(item&&item.open);
+    const body=el.querySelector('.tableFieldsColumns'),toggle=el.querySelector('[data-table-fields-toggle]');
+    if(body)body.hidden=!open;
+    el.classList.toggle('isOpen',open);
+    if(toggle){toggle.setAttribute('aria-expanded',String(open));toggle.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');}
+  });
+  const empty=menu.querySelector('.tableFieldsEmpty');if(empty)empty.hidden=!plan||visibleGroups>0;
+  if(plan)menu.dataset.searchActive='1';else delete menu.dataset.searchActive;
+}
 let tableFieldsDragKey=null;
 function tableFieldsRerender(tableKey){
   const info=activeTableInfo();
@@ -5920,6 +5960,8 @@ function renderTableFieldsMenu(menu,tableKey){
   const presetSets=Object.fromEntries(TABLE_FIELDS_PRESETS.map(preset=>[preset,new Set(tableViewPresetKeys(tableKey,preset))]));
   const presetHead=TABLE_FIELDS_PRESETS.map(preset=>`<span class="tableFieldsPresetHead${base===preset?' isActive':''}">${escapeHtml(tableViewPresetName(preset))}</span>`).join('');
   const listScroll=menu.querySelector('.tableFieldsList')?.scrollTop||0;
+  const searchEl=menu.querySelector('[data-table-fields-search]'),searchFocus=!!searchEl&&document.activeElement===searchEl;
+  const searchSel=searchFocus?[searchEl.selectionStart,searchEl.selectionEnd]:null;
   const groupsHtml=catalog.map(entry=>{
     const mode=tableGroupMode(tableKey,entry.group),shown=entry.keys.filter(key=>!hidden.has(key)).length,open=expanded.has(entry.group);
     const modeLabel=tableGroupModeLabel(tableKey,entry.group);
@@ -5941,9 +5983,9 @@ function renderTableFieldsMenu(menu,tableKey){
       const checks=TABLE_FIELDS_PRESETS.map(preset=>tableFieldsCheckbox(`data-table-fields-preset="${preset}" data-key="${escapeHtml(key)}"`,presetSets[preset].has(key)?'all':'none',`${meta.label} · ${tableViewPresetName(preset)}`)).join('');
       const crossGroup=tableFieldsCanChangeGroup(tableKey,key);
       const draggable=!meta.fixed&&(entry.keys.length>1||crossGroup);
-      return `<div class="tableFieldsColumn${hidden.has(key)?' isHiddenNow':''}${meta.userLabel?' hasUserLabel':''}" data-table-fields-col="${escapeHtml(key)}" data-group="${escapeHtml(entry.group)}"${draggable?' draggable="true"':''}${crossGroup?' data-cross-group="1"':''}${meta.fixed?' data-fixed="1"':''}><span class="tableFieldsDrag${draggable?'':' isDisabled'}" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="tableFieldsColumnName" title="${escapeHtml(meta.label)}">${meta.kind==='personalNote'?'🔒 ':''}${escapeHtml(meta.label)}</span><span class="tableFieldsActions">${actions}</span><span class="tableFieldsChecks">${checks}</span></div>`;
+      return `<div class="tableFieldsColumn${hidden.has(key)?' isHiddenNow':''}${meta.userLabel?' hasUserLabel':''}" data-table-fields-col="${escapeHtml(key)}" data-label="${escapeHtml(meta.label)}" data-group="${escapeHtml(entry.group)}"${draggable?' draggable="true"':''}${crossGroup?' data-cross-group="1"':''}${meta.fixed?' data-fixed="1"':''}><span class="tableFieldsDrag${draggable?'':' isDisabled'}" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="tableFieldsColumnName" title="${escapeHtml(meta.label)}">${meta.kind==='personalNote'?'🔒 ':''}${escapeHtml(meta.label)}</span><span class="tableFieldsActions">${actions}</span><span class="tableFieldsChecks">${checks}</span></div>`;
     }).join('');
-    return `<div class="tableFieldsGroup is-${mode}${open?' isOpen':''}" style="--grp-accent:${GROUP_ACCENTS[entry.group]||'var(--ui-accent)'}"><div class="tableFieldsGroupRow" data-table-fields-drop-group="${escapeHtml(entry.group)}"><button type="button" class="tableFieldsGroupToggle" data-table-fields-toggle="${escapeHtml(entry.group)}" aria-expanded="${open}"><svg class="ic" aria-hidden="true"><use href="#${open?'i-chevron-down':'i-chevron-right'}"/></svg><b>${escapeHtml(entry.label)}</b><span class="tableFieldsItemCount">${shown}/${entry.keys.length}</span></button><button type="button" class="tableFieldsModeBtn is-${mode}" data-table-fields-group="${escapeHtml(entry.group)}" title="${escapeHtml(modeTitle)}">${escapeHtml(modeLabel)}</button><span class="tableFieldsChecks">${groupChecks}</span></div>${columns?`<div class="tableFieldsColumns" ${open?'':'hidden'}>${columns}</div>`:''}</div>`;
+    return `<div class="tableFieldsGroup is-${mode}${open?' isOpen':''}" data-group="${escapeHtml(entry.group)}" data-label="${escapeHtml(entry.label)}" style="--grp-accent:${GROUP_ACCENTS[entry.group]||'var(--ui-accent)'}"><div class="tableFieldsGroupRow" data-table-fields-drop-group="${escapeHtml(entry.group)}"><button type="button" class="tableFieldsGroupToggle" data-table-fields-toggle="${escapeHtml(entry.group)}" aria-expanded="${open}"><svg class="ic" aria-hidden="true"><use href="#${open?'i-chevron-down':'i-chevron-right'}"/></svg><b>${escapeHtml(entry.label)}</b><span class="tableFieldsItemCount">${shown}/${entry.keys.length}</span></button><button type="button" class="tableFieldsModeBtn is-${mode}" data-table-fields-group="${escapeHtml(entry.group)}" title="${escapeHtml(modeTitle)}">${escapeHtml(modeLabel)}</button><span class="tableFieldsChecks">${groupChecks}</span></div>${columns?`<div class="tableFieldsColumns" ${open?'':'hidden'}>${columns}</div>`:''}</div>`;
   }).join('');
   const addButtons=[];
   if(tableKey==='cp'||tableKey==='orders'){
@@ -5954,14 +5996,20 @@ function renderTableFieldsMenu(menu,tableKey){
   }else if(tableKey==='koleksiyon'&&kolWorkspaceCanEdit){
     addButtons.push(`<button type="button" class="tbtn" data-table-fields-add="column">+ ${escapeHtml(en?'Add Column':'Sütun Ekle')}</button>`);
   }
-  menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(en?'Fields':'Alanlar')}</b><span>${escapeHtml(en?'Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Drag a column onto another heading to move it there.':'Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bir sütunu başka bir başlığa sürükleyerek o başlığa taşıyın.')}</span></div><button type="button" class="tableFieldsClose" data-table-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks">${presetHead}</span></div><div class="tableFieldsList" role="group">${groupsHtml}</div><div class="tableFieldsFoot"><div class="tableFieldsAdd">${addButtons.join('')}</div><button type="button" class="tbtn" data-table-fields-reset ${Object.keys(overrides).length||tableColumnGroupOverrideKeys(tableKey).length?'':'disabled'}>${escapeHtml(en?'Reset fields':'Alanları sıfırla')}</button></div>`;
+  menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(en?'Fields':'Alanlar')}</b><span>${escapeHtml(en?'Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Drag a column onto another heading to move it there.':'Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bir sütunu başka bir başlığa sürükleyerek o başlığa taşıyın.')}</span></div><button type="button" class="tableFieldsClose" data-table-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-table-fields-search autocomplete="off" spellcheck="false" value="${escapeHtml(tableFieldsQuery[tableKey]||'')}" placeholder="${escapeHtml(en?'Search columns or headings…':'Sütun veya başlık ara…')}" aria-label="${escapeHtml(en?'Search columns or headings':'Sütun veya başlık ara')}"></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks">${presetHead}</span></div><div class="tableFieldsList" role="group">${groupsHtml}<div class="tableFieldsEmpty" hidden>${escapeHtml(en?'No matching column or heading.':'Eşleşen sütun veya başlık yok.')}</div></div><div class="tableFieldsFoot"><div class="tableFieldsAdd">${addButtons.join('')}</div><button type="button" class="tbtn" data-table-fields-reset ${Object.keys(overrides).length||tableColumnGroupOverrideKeys(tableKey).length?'':'disabled'}>${escapeHtml(en?'Reset fields':'Alanları sıfırla')}</button></div>`;
   menu.querySelectorAll('input[data-indeterminate]').forEach(input=>{input.indeterminate=true;});
+  applyTableFieldsSearch(menu,tableKey);
   const list=menu.querySelector('.tableFieldsList');if(list)list.scrollTop=listScroll;
+  const search=menu.querySelector('[data-table-fields-search]');
+  if(search){
+    if(searchFocus){search.focus();try{search.setSelectionRange(searchSel[0],searchSel[1]);}catch(_){}}
+    search.addEventListener('input',()=>{tableFieldsQuery[tableKey]=search.value;applyTableFieldsSearch(menu,tableKey);if(list)list.scrollTop=0;});
+  }
   menu.querySelector('[data-table-fields-close]')?.addEventListener('click',()=>closeTableFieldsMenu());
   menu.querySelectorAll('[data-table-fields-toggle]').forEach(button=>button.addEventListener('click',()=>{
-    const group=button.dataset.tableFieldsToggle;
-    if(expanded.has(group))expanded.delete(group);else expanded.add(group);
-    const open=expanded.has(group),body=button.closest('.tableFieldsGroup')?.querySelector('.tableFieldsColumns');
+    const group=button.dataset.tableFieldsToggle,open=!button.closest('.tableFieldsGroup')?.classList.contains('isOpen');
+    if(open)expanded.add(group);else expanded.delete(group);
+    const body=button.closest('.tableFieldsGroup')?.querySelector('.tableFieldsColumns');
     button.setAttribute('aria-expanded',String(open));button.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');
     button.closest('.tableFieldsGroup')?.classList.toggle('isOpen',open);
     if(window.BLMotionPlus?.disclosure)window.BLMotionPlus.disclosure(body,open,{trigger:button});else if(body)body.hidden=!open;
@@ -6049,16 +6097,17 @@ function openTableFieldsMenu(button){
   closeTableFieldsMenu();
   const menu=document.createElement('aside');menu.id='_tableFieldsMenu';menu.className='tableFieldsMenu tableFieldsDrawer';menu.dataset.uiMigrated='table-fields';menu.dataset.tableKey=tableKey;
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label',appLang==='en'?'Fields':'Alanlar');
+  delete tableFieldsQuery[tableKey];
   document.body.appendChild(menu);renderTableFieldsMenu(menu,tableKey);
   button.setAttribute('aria-expanded','true');
   // Çekmeceden açılan ad / formül / sütun pencereleri çekmeceyi kapatmaz.
   const insideOverlay=target=>target.closest?.('.warnOverlay,.modalCard,[aria-modal="true"],.fcOverlay');
   const outside=event=>{if(!menu.contains(event.target)&&!button.contains(event.target)&&!insideOverlay(event.target))closeTableFieldsMenu();};
-  const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;closeTableFieldsMenu();button.focus();};
+  const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;if(active?.matches?.('[data-table-fields-search]')&&active.value){event.preventDefault();event.stopPropagation();active.value='';tableFieldsQuery[tableKey]='';applyTableFieldsSearch(menu,tableKey);return;}closeTableFieldsMenu();button.focus();};
   setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
   document.addEventListener('keydown',onKey,true);
   menu._cleanup=()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',onKey,true);};
-  menu.querySelector('[data-table-fields-toggle]')?.focus();
+  (menu.querySelector('[data-table-fields-search]')||menu.querySelector('[data-table-fields-toggle]'))?.focus();
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-table-fields]');if(!button)return;
@@ -8046,7 +8095,7 @@ function openValueFilterPanel(opts){
     panel.innerHTML = titleHtml + opts.granularities.map(g=>`
       <div class="cfpDrawer">
         <button type="button" class="cfpDrawerHead${g===currentGran?' open':''}" data-g="${g}"><span class="chev">▸</span>${GRAN_LABELS_FP[g]||g}</button>
-        <div class="cfpDrawerBody" data-g="${g}" style="display:${g===currentGran?'block':'none'}"></div>
+        <div class="cfpDrawerBody" data-g="${g}"${g===currentGran?'':' hidden'}></div>
       </div>`).join('');
     const openDrawer = g => {
       const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
@@ -8058,13 +8107,15 @@ function openValueFilterPanel(opts){
         const g = h.dataset.g;
         const alreadyOpen = h.classList.contains('open');
         panel.querySelectorAll('.cfpDrawerHead').forEach(x=>x.classList.remove('open'));
-        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.style.display='none'; b.innerHTML=''; });
-        if(alreadyOpen) return;
-        h.classList.add('open');
-        const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
-        body.style.display='block';
-        currentGran = g;
-        openDrawer(g);
+        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.hidden=true; b.innerHTML=''; });
+        if(!alreadyOpen){
+          h.classList.add('open');
+          const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
+          body.hidden=false;
+          currentGran = g;
+          openDrawer(g);
+        }
+        window.positionBuyerLogPopup?.(panel,opts.anchorEl);
       });
     });
     openDrawer(currentGran);
@@ -8455,10 +8506,7 @@ function openCheckFilter(tableKey, anchorEl, rerenderOuter){
   const selSet = selSetMap[tableKey];
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel';
-  const rect = anchorEl.getBoundingClientRect();
-  panel.style.left = rect.left+'px';
-  panel.style.top = (rect.bottom+4)+'px';
-  panel.style.minWidth = '190px';
+  panel.style.setProperty('--cfp-min-width','190px');
   document.body.appendChild(panel);
   _openFilterPanel = panel;
   const active = normalizeCheckFilterMode(state.checkFilter[tableKey]);
@@ -8476,6 +8524,7 @@ function openCheckFilter(tableKey, anchorEl, rerenderOuter){
     if(rerenderOuter) rerenderOuter();
     closeHeaderFilter();
   }));
+  window.positionBuyerLogPopup?.(panel,anchorEl);
 }
 /* -------------------------------------------------------------------
    v6.34 — ÜÇ DURUMLU İŞARET FİLTRESİ
@@ -8517,9 +8566,6 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
   let currentGran = isDate ? (existing && existing.granularity ? existing.granularity : 'day') : null;
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel';
-  const rect = anchorEl.getBoundingClientRect();
-  panel.style.left = Math.max(4, rect.left-170)+'px';
-  panel.style.top = (rect.bottom+4)+'px';
   document.body.appendChild(panel);
   _openFilterPanel = panel;
   const GRAN_LABELS = appLang==='en' ? {year:'Year', month:'Month', week:'Week', day:'Day'} : {year:'Yıl', month:'Ay', week:'Hafta', day:'Gün'};
@@ -8749,7 +8795,7 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
         <button type="button" class="cfpDrawerHead${g===currentGran?' open':''}${(state.colFilters[tableKey][key]&&state.colFilters[tableKey][key].granularity===g)?' filtered':''}" data-g="${g}">
           <span class="chev">▸</span>${GRAN_LABELS[g]}
         </button>
-        <div class="cfpDrawerBody" data-g="${g}" style="display:${g===currentGran?'block':'none'}"></div>
+        <div class="cfpDrawerBody" data-g="${g}"${g===currentGran?'':' hidden'}></div>
       </div>`).join('');
     if(tableKey!=='cp') wireSortBar();
     wireRevisionSection();
@@ -8758,14 +8804,15 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
         const g = h.dataset.g;
         const alreadyOpen = h.classList.contains('open');
         panel.querySelectorAll('.cfpDrawerHead').forEach(x=>x.classList.remove('open'));
-        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.style.display='none'; });
+        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.hidden=true; });
         if(!alreadyOpen){
           h.classList.add('open');
           const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
           body.innerHTML = checklistHtml(g);
           wireList(body, g);
-          body.style.display = 'block';
+          body.hidden = false;
         }
+        window.positionBuyerLogPopup?.(panel,anchorEl);
       });
     });
     // pre-render the initially-open drawer's body
@@ -8774,6 +8821,7 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
     wireList(openBody, currentGran);
   }
   if(isDate) renderDateAccordion(); else renderNonDate();
+  window.positionBuyerLogPopup?.(panel,anchorEl);
 }
 
 // ---------- filtered quantity subtotals ----------
@@ -29723,6 +29771,7 @@ function openKolPricingExcelColumnsModal(){
 // LFL Trial da ay bilgisini bu sütundan okur.
 const KOL_MONTHS_TR=['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
 const KOL_MONTHS_EN=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const KOL_MONTH_NUMBERS=new Map([...KOL_MONTHS_TR,...KOL_MONTHS_EN].map((name,index)=>[turknorm(name),String(index%12+1).padStart(2,'0')]));
 function kolMonthCode(value){
   const raw=norm(value);
   if(!raw) return '';
@@ -29733,12 +29782,12 @@ function kolMonthCode(value){
   m=/^([^\d]+)[ .]*(\d{4})$/.exec(raw);
   if(m){
     const name=turknorm(m[1]).replace(/[^A-ZÇĞİÖŞÜ]/g,'');
-    const idx=[...KOL_MONTHS_TR,...KOL_MONTHS_EN].findIndex(x=>turknorm(x)===name);
-    if(idx>=0) return `${m[2]}${String((idx%12)+1).padStart(2,'0')}`;
+    const month=KOL_MONTH_NUMBERS.get(name);
+    if(month) return `${m[2]}${month}`;
   }
   return '';
 }
-function kolMonthDisplay(value){
+function kolMonthDisplay(value,lang=appLang){
   const code=kolMonthCode(value);
   // Model Budget Month yalnız ay+yıl bilgisidir. Date nesnesi veya tam tarih metni
   // (örn. "Fri Apr 03 2026 00:00:00 GMT+0300") bu alana ait değildir ve
@@ -29746,15 +29795,7 @@ function kolMonthDisplay(value){
   // Geçersiz değerleri ekranda/suggestion listesinde taşımak yerine boş göster.
   if(!code) return '';
   const idx=Number(code.slice(4))-1;
-  return `${(appLang==='en'?KOL_MONTHS_EN:KOL_MONTHS_TR)[idx]} ${code.slice(0,4)}`;
-}
-// MB Listesi Excel'i için MB MONTH: kullanıcı dilinden bağımsız, tek kanonik
-// İngilizce biçim ("JUNE 2027"). Hücre 202706 · HAZİRAN 2027 · May 2027 gibi
-// karışık biçimde girilmiş olabilir; dosyaya ham değer yazılmaz. Geçersiz/tam
-// tarih değerleri ekrandaki kolMonthDisplay kuralıyla aynı şekilde boş kalır.
-function kolMbMonthExport(value){
-  const code=kolMonthCode(value);
-  return code?`${KOL_MONTHS_EN[Number(code.slice(4))-1]} ${code.slice(0,4)}`:'';
+  return `${(lang==='en'?KOL_MONTHS_EN:KOL_MONTHS_TR)[idx]} ${code.slice(0,4)}`;
 }
 
 // ===================== Collection In-Store period picker =====================
@@ -32282,12 +32323,6 @@ function fabricCardFacetSection(panel,{current={},detailsForKey,partLabels}){
     valueList.before(scroll);
     scroll.append(host,valueList);
   }else panel.appendChild(host);
-  requestAnimationFrame(()=>{
-    if(!panel.isConnected)return;
-    const margin=8,rect=panel.getBoundingClientRect();
-    panel.style.left=Math.max(margin,Math.min(parseFloat(panel.style.left)||margin,window.innerWidth-rect.width-margin))+'px';
-    panel.style.top=Math.max(margin,Math.min(parseFloat(panel.style.top)||margin,window.innerHeight-rect.height-margin))+'px';
-  });
   return (add)=>{
     const next={};
     scopes.forEach(scope=>{
@@ -34480,7 +34515,7 @@ function openKolCheckFilter(anchorEl){
   const existing = document.querySelector('.kolColFilterPanel'); if(existing) existing.remove();
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel kolColFilterPanel';
-  panel.style.minWidth = '190px';
+  panel.style.setProperty('--cfp-min-width','190px');
   document.body.appendChild(panel);
   // Ortak yerleştirici: içerik dolunca da panel pencere içinde kalır.
   window.BLFloatingPlacement?.place(panel, anchorEl);
@@ -43538,6 +43573,7 @@ function kolAddCellBoundExcelImage(ws,wb,preparedImage,rowNum,columnIndex=1,exis
   }catch(_){}
 }
 async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
+  const lang=appLang;
   if(window.BLPerf) await window.BLPerf.ensureLibrary('exceljs');
   if(typeof ExcelJS==='undefined') throw new Error('Excel kütüphanesi yüklenemedi.');
   const exportCols=kolPricingExcelCols();
@@ -43558,7 +43594,9 @@ async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
   for(let ri=0;ri<rows.length;ri++){
     const r=rows[ri],rowNum=ri+2,row=ws.getRow(rowNum); row.height=kolExcelImageMetrics().rowPt;
     exportCols.forEach((c,ci)=>{
-      const cell=row.getCell(ci+2), raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k), schema=columnSchemaFor(c,rows); cell.border=border;
+      const cell=row.getCell(ci+2);cell.border=border;
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(kolEffectiveValue(r,c.k),lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,rows);
       if(c.k==='plmId'||c.k==='colourCode'){ cell.value=raw==null?'':(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):String(raw)); cell.numFmt='@'; cell.alignment={horizontal:'left',vertical:'middle'}; }
       else if(c.exToRetail){ if(raw!==''){ cell.value=kolParseQuantityNum(raw); cell.numFmt='#,##0" g."'; cell.alignment={horizontal:'right',vertical:'middle'}; cell.font={size:10,color:{argb:'FF98A2B3'}}; } }
       else if(c.date&&raw){ const d=coerceDateLoose(raw); if(d){ cell.value=d; cell.numFmt='dd.mm.yy'; cell.alignment={horizontal:'right',vertical:'middle'}; } else { cell.value=String(raw); cell.alignment={vertical:'middle'}; } }
@@ -43719,6 +43757,7 @@ function prepareEmailTopicCell(row,column){
   if(sourceKind==='collection'){
     if(column.k==='plmId'){value=String(raw==null?'':raw).replace(/\.(?=\d{3}(?:\D|$))/g,'');numFmt='@';}
     else if(column.k==='colourCode'){value=String(raw==null?'':raw);numFmt='@';}
+    else if(column.k==='inStoreMonth'){value=kolMonthDisplay(raw);}
     else if(column.date&&raw){value=fmtDate(raw);date=true;}
     else if(column.exToRetail&&raw!==''){const n=kolParseQuantityNum(raw);value=Number.isFinite(n)?n:raw;numeric=Number.isFinite(n);numFmt='#,##0" g."';}
     else if(column.qty&&raw!==''&&Number.isFinite(kolParseQuantityNum(raw))){value=kolParseQuantityNum(raw);numeric=true;numFmt='#,##0';}
@@ -44094,15 +44133,17 @@ function kolAddQuotationWorksheet(wb,rows){
   return sheet;
 }
 async function kolExportWithImages(rows,fileBase){
+  // Grup özetleri aktarım başlamadan önce aktif dilde biçimlendirilir.
+  const lang=appLang;
   if(window.BLPerf) await window.BLPerf.ensureLibrary('exceljs');
   if(typeof ExcelJS==='undefined'){showToast('Görsel gömme kütüphanesi yüklenemedi — internet/dosya erişimini kontrol et.');return null;}
   kolSyncRulePricing({save:true});
-  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(appLang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(lang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
   if(descriptors.some(d=>d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'))await window.BLCollectionLfl?.ensure();
   if(descriptors.some(d=>d.kind==='modelClass'))await window.BLModelClassUI?.ensure();
   const statusValidationFormula=kolEnsureExcelStatusList(wb);
   const sourceRows=(rows||[]).map(kolCollectionProjectionSource);
-  const headers=[appLang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
+  const headers=[lang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
   ws.columns=headers.map((h,i)=>({header:h,width:i===0?kolExcelImageMetrics().colChars:Math.max(11,Math.round(kolDescriptorWidth(descriptors[i-1])/7))}));
   const preparedImages=await Promise.all((rows||[]).map(record=>kolPrepareModelExcelImage(kolCollectionProjectionSource(record))));
   const headerRow=ws.getRow(1);headerRow.height=22;
@@ -44155,15 +44196,17 @@ async function kolExportWithImages(rows,fileBase){
         cell.alignment={horizontal:numeric?'right':'left',vertical:'middle'};
         return;
       }
-      const c=d.col,raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,sourceRows);
+      const c=d.col;
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(kolEffectiveValue(r,c.k),lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,sourceRows);
       if(c.k==='fabric'){cell.value=kolExportSingleLineText(kolFabricDisplay(raw));cell.alignment={vertical:'middle',wrapText:true};return;}
       if(c.endeksmatik){
         const text=kolExportSingleLineText(endeksmatikExcelText(r));cell.value=text;cell.alignment={vertical:'middle',wrapText:true};
         if(text){const result=r&&r.endeksmatikData&&r.endeksmatikData.result,months=result&&result.months||{};cell.note=[
-          `${appLang==='en'?'Previous order':'Eski sipariş'}: ${kolMonthDisplay(months.previousOrderMonth)||months.previousOrderMonth||'—'}`,
-          `${appLang==='en'?'Previous In Store':'Eski In Store'}: ${kolMonthDisplay(months.previousInStoreMonth)||months.previousInStoreMonth||'—'}`,
-          `${appLang==='en'?'New order':'Yeni sipariş'}: ${kolMonthDisplay(months.newOrderMonth)||months.newOrderMonth||'—'}`,
-          `${appLang==='en'?'New In Store':'Yeni In Store'}: ${kolMonthDisplay(months.newInStoreMonth)||months.newInStoreMonth||'—'}`,
+          `${lang==='en'?'Previous order':'Eski sipariş'}: ${kolMonthDisplay(months.previousOrderMonth,lang)||months.previousOrderMonth||'—'}`,
+          `${lang==='en'?'Previous In Store':'Eski In Store'}: ${kolMonthDisplay(months.previousInStoreMonth,lang)||months.previousInStoreMonth||'—'}`,
+          `${lang==='en'?'New order':'Yeni sipariş'}: ${kolMonthDisplay(months.newOrderMonth,lang)||months.newOrderMonth||'—'}`,
+          `${lang==='en'?'New In Store':'Yeni In Store'}: ${kolMonthDisplay(months.newInStoreMonth,lang)||months.newInStoreMonth||'—'}`,
         ].join('\n');}
       }
       else if(c.ydLanded){if(landed&&Number.isFinite(landed.ydLanded)){cell.value=landed.ydLanded;cell.numFmt='"$"#,##0.00';cell.alignment={horizontal:'right',vertical:'middle'};const src=landed.supp?`${landed.supp.source}${landed.supp.name?' · '+landed.supp.name:''} · $${kolMoney2(landed.supp.price)}`:(appLang==='en'?'No source price':'Kaynak fiyat yok');
@@ -44357,7 +44400,7 @@ function mbValue(row,index,forExcel=false){
     case 12:return forExcel?(mbDate(row.exFactory)||''):row.exFactory||'';
     case 13:return forExcel?(mbDate(row.retail)||''):row.retail||'';
     case 14:return forExcel?(mbDate(row.inStore)||''):row.inStore||'';
-    case 15:return kolMbMonthExport(row.inStoreMonth);
+    case 15:return kolMonthDisplay(row.inStoreMonth);
     case 16:{const ex=mbDate(row.exFactory),ret=mbDate(row.retail);return ex&&ret?Math.round((ret-ex)/86400000):'';}
     case 17:{const n=kolParseQuantityNum(row.quantity);return Number.isFinite(n)?n:'';}
     case 18:return row.durum||'';
@@ -44394,7 +44437,10 @@ function mbBuildWorkbook(rows){
     const r=ws.getRow(idx+2);r.height=22;
     for(let ci=0;ci<MB_LIST_HEADERS.length;ci++){
       const cell=r.getCell(ci+1),value=mbValue(source,ci,true);cell.value=value==null?'':value;cell.alignment={vertical:'middle',wrapText:ci===19||ci===33||ci>=35&&ci<=39};
-      if([12,13,14].includes(ci))cell.numFmt='m/d/yy';
+      if([12,13,14].includes(ci)){
+        cell.numFmt='m/d/yy';
+        if(value instanceof Date)window.BLExcelDates?.writeExcelJsSerial(cell,value);
+      }
       if([20,21,22,26,29,31].includes(ci))cell.numFmt='$#,##0.00';
       if(ci===24)cell.numFmt='₺#,##0.00';
       if([23,27,32].includes(ci))cell.numFmt='0.00%';

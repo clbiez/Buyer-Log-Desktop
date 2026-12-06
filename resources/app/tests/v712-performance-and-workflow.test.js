@@ -156,6 +156,7 @@ test('v7.12 quotation Delete is user-scoped hide and UI no longer says irreversi
   assert.match(SERVER, /quotationStore\.hideRequest\(req\.currentUser, req\.params\.id\)/);
   assert.match(SERVER, /QUOTATION_HIDE/);
   assert.match(SERVER, /\/api\/quotations\/:id\/restore/);
-  assert.match(QUOT_UI, /yalnızca sizin görünümünüzden kaldırılacaktır/);
+  // v2026-12-06: silinen talep 90 gün Çöp Kutusu'ndan geri yüklenebilir; silme hâlâ yalnız kullanıcının görünümünü etkiler.
+  assert.match(QUOT_UI, /yalnızca sizin görünümünüzden kaldırılacak ve \$\{Q_TRASH_DAYS\} gün boyunca Çöp Kutusu'ndan eksiksiz geri yüklenebilecek\. Diğer kullanıcılar etkilenmez/);
   assert.doesNotMatch(QUOT_UI, /Bu işlem geri alınamaz/);
 });

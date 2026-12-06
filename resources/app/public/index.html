@@ -532,6 +532,7 @@
     <div class="brandName">Buyer Log<small id="appVersionBtn" class="appVersionBtn" role="button" tabindex="0" title="Sürüm geçmişini gör" data-i18n-title-tr="Sürüm geçmişini gör" data-i18n-title-en="View version history">Version __BL_DISPLAY_VERSION__</small></div>
     <button type="button" class="railCollapse" id="railCollapse" aria-controls="railModules" title="Menüyü daralt" data-i18n-title-tr="Menüyü daralt" data-i18n-title-en="Collapse menu"><svg class="ic" aria-hidden="true"><use href="#i-layout-sidebar-left-collapse"/></svg></button>
   </div>
+  <div class="railNav">
   <nav class="tabs" id="railModules" aria-label="Ana modüller" data-i18n-aria-label-tr="Ana modüller" data-i18n-aria-label-en="Main modules">
     <span class="railGroupLabel" data-i18n-tr="Ana Sayfa" data-i18n-en="Home">Ana Sayfa</span>
     <button data-tab="overview" class="active" title="Overview" aria-current="page"><svg class="ic"><use href="#i-bl-n01"/></svg><span data-i18n-tr="Overview" data-i18n-en="Overview">Overview</span></button>
@@ -558,6 +559,7 @@
     <span class="railGroupLabel" data-i18n-tr="Sistem" data-i18n-en="System">Sistem</span>
     <button data-tab="source" title="Veri Yönetimi" data-i18n-title-tr="Veri Yönetimi" data-i18n-title-en="Data Management"><svg class="ic"><use href="#i-bl-n25"/></svg><span data-i18n-tr="Veri Yönetimi" data-i18n-en="Data Management">Veri Yönetimi</span></button>
   </nav>
+  </div>
   <div class="railFoot">
     <!-- Dil, tema ve arayüz boyutu tek "Görünüm" menüsünde; düğme kimlikleri ve işlevleri aynıdır. -->
     <button type="button" id="railAppearanceBtn" aria-haspopup="true" aria-expanded="false" aria-controls="railAppearanceMenu" title="Görünüm: dil, tema ve arayüz boyutu" data-i18n-title-tr="Görünüm: dil, tema ve arayüz boyutu" data-i18n-title-en="Appearance: language, theme and interface size"><svg class="ic"><use href="#i-palette"/></svg><span data-i18n-tr="Görünüm" data-i18n-en="Appearance">Görünüm</span></button>
@@ -1898,8 +1900,26 @@
   document.addEventListener('pointerdown',()=>{keyboardRail=false;rail?.classList.remove('railKeyboardOpen');},true);
   rail?.addEventListener('focusin',()=>{if(keyboardRail)rail.classList.add('railKeyboardOpen');});
   rail?.addEventListener('focusout',event=>{if(!rail.contains(event.relatedTarget))rail.classList.remove('railKeyboardOpen');});
+  const railModules=document.getElementById('railModules');
+  if(railModules){
+    const indicators=railModules.parentElement;
+    const icons=[...railModules.querySelectorAll('button[data-tab] > .ic')];
+    const hasLayout=icon=>icon.getClientRects().length>0;
+    // Oklar ilk ve son modül simgesinin konumunu izler.
+    const updateScrollHints=()=>{
+      const viewport=railModules.getBoundingClientRect();
+      const first=icons.find(hasLayout);
+      const last=icons.findLast(hasLayout);
+      indicators.classList.toggle('hasModulesAbove',!!first&&first.getBoundingClientRect().top<viewport.top-.5);
+      indicators.classList.toggle('hasModulesBelow',!!last&&last.getBoundingClientRect().bottom>viewport.bottom+.5);
+    };
+    railModules.addEventListener('scroll',updateScrollHints,{passive:true});
+    const resizeObserver=new ResizeObserver(updateScrollHints);
+    resizeObserver.observe(railModules);
+    for(const row of railModules.children)resizeObserver.observe(row);
+  }
   // Shared focus navigation; selecting a module still requires Enter/Space.
-  document.getElementById('railModules')?.addEventListener('keydown',event=>{
+  railModules?.addEventListener('keydown',event=>{
     if(event.altKey||event.ctrlKey||event.metaKey||!event.target.matches('button[data-tab]'))return;
     const buttons=[...event.currentTarget.querySelectorAll('button[data-tab]')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);
     const index=window.BLTabSystem?.nextTabIndex(buttons.indexOf(event.target),buttons.length,event.key,'vertical');
@@ -2155,7 +2175,6 @@
     const base=(typeof rowsForFilterUniverse==='function')?rowsForFilterUniverse(tableKey,key):(state.cp?.rows||[]);
     const nums=base.map(r=>numericFilterValue(numericRawValue(col,r),col)).filter(n=>n!=null);const avg=nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:0;
     const panel=document.createElement('div');panel.className='colFilterPanel';document.body.appendChild(panel);_openFilterPanel=panel;
-    if(typeof window.positionBuyerLogPopup==='function')window.positionBuyerLogPopup(panel,anchorEl,{gap:5});
     const ex=state.colFilters[tableKey][key]?.numericRule||{};
     const en=appLang==='en',L=(tr,enText)=>en?enText:tr;
     panel.innerHTML=`<div class="filterSectionTitle">${escapeHtml(L('Sayı Filtreleri','Number Filters'))}</div><div class="excelFilterTop"><select class="numOp"><option value="eq">${escapeHtml(L('Eşittir','Equals'))}</option><option value="neq">${escapeHtml(L('Eşit değildir','Does not equal'))}</option><option value="gt">${escapeHtml(L('Büyüktür','Greater than'))}</option><option value="gte">${escapeHtml(L('Büyük veya eşittir','Greater than or equal'))}</option><option value="lt">${escapeHtml(L('Küçüktür','Less than'))}</option><option value="lte">${escapeHtml(L('Küçük veya eşittir','Less than or equal'))}</option><option value="between">${escapeHtml(L('Belirli aralık','Between'))}</option><option value="aboveAvg">${escapeHtml(L('Ortalamanın üstünde','Above average'))}</option><option value="belowAvg">${escapeHtml(L('Ortalamanın altında','Below average'))}</option></select><div class="numFilterRow"><input class="numA" type="number" step="any" placeholder="${escapeHtml(L('Değer','Value'))}"><input class="numB" type="number" step="any" placeholder="${escapeHtml(L('Üst sınır','Upper bound'))}"></div><button class="numFilterApply">${escapeHtml(L('Uygula','Apply'))}</button></div><div class="filterSectionTitle">${escapeHtml(L('Değer seçimi','Value Selection'))}</div><div class="numericValueList"></div>`;
@@ -2201,6 +2220,7 @@
     list.querySelector('.cfpApplySelection').onclick=()=>applySelection(false);
     list.querySelector('.cfpAddSelection').onclick=()=>applySelection(true);
     list.querySelector('.cfpRemoveSelection').onclick=()=>{delete state.colFilters[tableKey][key];rerenderOuter?.();closeHeaderFilter()};
+    window.positionBuyerLogPopup?.(panel,anchorEl);
   };
   const originalCheck=openCheckFilter;
   openCheckFilter=function(tableKey,anchorEl,rerenderOuter){if(_openFilterPanel&&activeAnchor===anchorEl){closeHeaderFilter();return;}closeHeaderFilter();activeAnchor=anchorEl;originalCheck(tableKey,anchorEl,rerenderOuter);activeAnchor=anchorEl;};
@@ -2288,9 +2308,13 @@
   function positionFloating(panel,anchor,{alignRight=false,gap=5}={}){
     if(!panel||!anchor||!anchor.isConnected) return;
     panel.style.visibility='hidden';
-    panel.style.display='block';
-    panel.style.maxWidth=`calc(100vw - ${PAD*2}px)`;
-    panel.style.maxHeight=`calc(100vh - ${PAD*2}px)`;
+    if(panel.classList.contains('colFilterPanel')){
+      if(panel===_openFilterPanel) lastFloatingAnchor=anchor;
+    } else {
+      panel.style.display='block';
+      panel.style.maxWidth=`calc(100vw - ${PAD*2}px)`;
+      panel.style.maxHeight=`calc(100vh - ${PAD*2}px)`;
+    }
     const ar=anchor.getBoundingClientRect();
     const pw=Math.min(panel.offsetWidth||220,window.innerWidth-PAD*2);
     const ph=Math.min(panel.offsetHeight||220,window.innerHeight-PAD*2);
@@ -2404,11 +2428,8 @@
       if(!lastFloatingAnchor&&_openFilterPanel){closeHeaderFilter();return;}
     }
     if(_openFilterPanel && isVisible(_openFilterPanel) && lastFloatingAnchor){
-      const rect=lastFloatingAnchor.getBoundingClientRect();
-      const tableRect=lastFloatingAnchor.closest('table')?.getBoundingClientRect?.();
-      const anchorVisible=rect.bottom>0&&rect.top<window.innerHeight&&rect.right>0&&rect.left<window.innerWidth;
-      const tableVisible=!tableRect||(tableRect.bottom>0&&tableRect.top<window.innerHeight&&tableRect.right>0&&tableRect.left<window.innerWidth);
-      if(!anchorVisible||!tableVisible){closeHeaderFilter();lastFloatingAnchor=null;}
+      // Pencere daralınca başlık ekran dışında kalsa da açık filtre kullanılabilir.
+      if(!lastFloatingAnchor.getClientRects().length){closeHeaderFilter();lastFloatingAnchor=null;}
       else positionFloating(_openFilterPanel,lastFloatingAnchor);
     }
   }

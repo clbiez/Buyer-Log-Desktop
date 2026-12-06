@@ -35,8 +35,8 @@
     const usableHeight = Math.max(0, vh - margin * 2);
     const width = Math.min(Math.max(0, finite(size.width, 0)), Math.max(0, vw - margin * 2));
     const natural = Math.max(0, finite(size.height, 0));
-    const below = Math.max(0, vh - anchor.bottom - gap - margin);
-    const above = Math.max(0, anchor.top - gap - margin);
+    const below = Math.min(usableHeight, Math.max(0, vh - anchor.bottom - gap - margin));
+    const above = Math.min(usableHeight, Math.max(0, anchor.top - gap - margin));
     const space = side => (side === 'above' ? above : below);
     const order = options.prefer === 'above' ? ['above', 'below'] : ['below', 'above'];
     let side = order.find(candidate => natural <= space(candidate));
@@ -56,7 +56,8 @@
     }
     const desiredLeft = finite(options.left, anchor.left);
     const left = Math.max(margin, Math.min(desiredLeft, vw - margin - width));
-    return { top: Math.max(margin, Math.round(top)), left: Math.round(left), maxHeight, side };
+    const bottomLimit = vh - margin - (maxHeight ?? natural);
+    return { top: Math.max(margin, Math.round(Math.min(top, bottomLimit))), left: Math.round(left), maxHeight, side };
   }
 
   const states = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -90,14 +91,21 @@
     if (typeof left === 'function') left = left(rect, size.width);
     else if (opts.align === 'end') left = rect.right - size.width;
     else if (left == null) left = rect.left + finite(opts.offsetX, 0);
-    const result = compute({
+    const placement = {
       anchor: rect, size, viewport: viewportSize(), left,
       prefer: state.side === 'overlap' ? undefined : state.side,
       margin: opts.margin, gap: opts.gap, minSpace: opts.minSpace
-    });
+    };
+    let result = compute(placement);
+    panel.style.maxHeight = result.maxHeight == null ? '' : `${result.maxHeight}px`;
+    // Liste daraldığı halde kontroller taşıyorsa pencerenin tamamını kullan.
+    if (result.side !== 'overlap' && result.maxHeight != null &&
+        panel.matches?.('.colFilterPanel,.intakeFilterPopover') && panel.scrollHeight > panel.clientHeight) {
+      result = compute({ ...placement, minSpace: placement.viewport.height });
+      panel.style.maxHeight = result.maxHeight == null ? '' : `${result.maxHeight}px`;
+    }
     panel.style.top = `${result.top}px`;
     panel.style.left = `${result.left}px`;
-    panel.style.maxHeight = result.maxHeight == null ? '' : `${result.maxHeight}px`;
     panel.dataset.placement = result.side;
     state.side = result.side;
     state.applying = false;

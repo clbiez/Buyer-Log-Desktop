@@ -12,6 +12,61 @@
   },
   "changes": [
     {
+      "id": "table-fields-search",
+      "type": "feature",
+      "module": {"tr": "Tablo Alanları", "en": "Table Fields"},
+      "title": {"tr": "Alanlar panelinde sütun ve başlık araması", "en": "Search columns and headings in the Fields panel"},
+      "body": {
+        "tr": "Alanlar panelinin üstündeki arama kutusu sütunları ve ana başlıkları süzer. Sütun adıyla aradığınızda eşleşen sütunlar kendi başlıklarının altında açılır. Başlık adıyla aradığınızda o başlığın tüm sütunları kalır. Arama büyük/küçük harfe ve Türkçe karakterlere duyarlı değildir; Esc aramayı temizler.",
+        "en": "A search box at the top of the Fields panel filters columns and headings. Searching by column name opens the matching columns under their headings. Searching by heading name keeps all of its columns. Search ignores letter case and Turkish characters; Esc clears it."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
+      "id": "pricing-desk-quotation-trash",
+      "type": "feature",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Silinen fiyat talepleri için 90 günlük Çöp Kutusu", "en": "90-day Trash for deleted quotation requests"},
+      "body": {
+        "tr": "Fiyat Masası'nda sildiğiniz fiyat talepleri artık Çöp Kutusu'na taşınır ve 90 gün boyunca geri yüklenebilir. Geri yüklenen talep tüm modelleri, üretici teklifleri, onayları ve fiyat geçmişiyle döner; silindikten sonra diğer kullanıcıların yaptığı değişiklikler de korunur. Koleksiyon'da silmeyle kalkan fiyatlar ve onaylı üretici de geri gelir. Silme yine yalnız sizin görünümünüzü etkiler. Çöp Kutusu'nu Fiyat Masası başlığındaki düğmeden açabilirsiniz.",
+        "en": "Quotation requests you delete on the Pricing Desk now move to the Trash and can be restored for 90 days. A restored request comes back with all its models, manufacturer quotes, approvals and price history, including changes other users made after you deleted it. Prices and the confirmed manufacturer removed from the Collection by the deletion are restored too. Deleting still affects only your own view. Open the Trash from the button in the Pricing Desk header."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
+      "id": "collection-excel-month-language",
+      "type": "fix",
+      "module": {"tr": "Koleksiyon", "en": "Collection"},
+      "title": {"tr": "Excel’de ay adları uygulama dilini izler", "en": "Excel month names follow the app language"},
+      "body": {
+        "tr": "Koleksiyon ve MB Excel çıktılarında Model Bütçe Ayı, eski kayıtlar Türkçe ve İngilizce karışık olsa bile seçili uygulama dilinde yazılır. Aynı kural Koleksiyon’dan hazırlanan fiyatlama ve e-posta ekleri ile özel Excel şablonları için de geçerlidir. MB Excel’indeki sevk, retail ve MB tarihleri doğru takvim gününde kalır.",
+        "en": "Collection and MB Excel exports write Model Budget Month in the selected app language, even when older records mix Turkish and English. The same rule applies to pricing and email attachments prepared from Collection and to custom Excel templates. Ex-factory, retail and MB dates in the MB workbook keep their calendar day."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
+      "id": "license-cards-batch-licensor-merge",
+      "type": "improvement",
+      "module": {"tr": "Lisans Kartları", "en": "License Cards"},
+      "title": {"tr": "Birden fazla lisansör adını tek seferde birleştirin", "en": "Merge multiple licensor names in one step"},
+      "body": {
+        "tr": "Lisansör birleştirmeleri panelinde bir veya daha fazla adı seçip aynı hedefe bağlayabilirsiniz. Bağlı adlar tek grupta görünür. Bağlantıları yönet menüsünden birleştirmeleri ayrı ayrı geri alabilirsiniz. Her ad kendi sözleşmelerini korur.",
+        "en": "In the Licensor merges panel, select one or more names and link them to the same target. Linked names appear in one group, and you can reverse individual merges under Manage links. Each name keeps its own contracts."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
+      "id": "sidebar-scroll-indicators",
+      "type": "fix",
+      "module": {"tr": "Gezinme", "en": "Navigation"},
+      "title": {"tr": "Sol menüde ince kaydırma çubuğu ve yön okları", "en": "Slim scrollbar and direction arrows in the sidebar"},
+      "body": {
+        "tr": "Sol menünün ince kaydırma çubuğu, fare menünün üzerindeyken sağ kenarda görünür. Küçük oklar, yukarıda veya aşağıda görünmeyen menü simgeleri olduğunu gösterir.",
+        "en": "The sidebar shows a slim scrollbar along its right edge when hovered. Small arrows indicate when menu icons are out of view above or below."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "collection-concurrent-add-row-id",
       "type": "fix",
       "module": {
@@ -348,6 +403,25 @@
       "body": {
         "tr": "Ortak klasöre bağlı bir bilgisayarda Buyer Log fiyat kaydedildikten hemen sonra aniden kapanırsa (çökme, görev yöneticisi, elektrik kesintisi) son kaydedilen fiyatlar yeniden açılışta eski değerlerine dönebiliyor ve diğer bilgisayarlara hiç ulaşmıyordu. Açılışta en son kaydedilen durum artık geri yüklenir.",
         "en": "On a computer connected to the shared folder, if Buyer Log closed suddenly right after a price was saved (crash, Task Manager, power cut), the last saved prices could revert to their old values on the next start and never reach the other computers. The last saved state is now restored on start."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "filter-controls-visible-in-small-windows",
+      "type": "fix",
+      "module": {
+        "tr": "Buyer Log",
+        "en": "Buyer Log"
+      },
+      "title": {
+        "tr": "Dar pencerelerde filtre düğmeleri görünür kalır",
+        "en": "Filter buttons stay visible in small windows"
+      },
+      "body": {
+        "tr": "Fiyat Masası ve diğer sütun filtrelerinde, pencere küçüldüğünde sekmeler, arama kutusu ve işlem düğmeleri panel içinde kalır. Uzun seçenek listeleri kendi içinde kaydırılır.",
+        "en": "In Pricing Desk and other column filters, tabs, search and action buttons stay inside the panel when the window shrinks. Long value lists scroll within the panel."
       },
       "visual": {
         "kind": "none"
