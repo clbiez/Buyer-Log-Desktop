@@ -22,11 +22,8 @@ const replication = createQuotationReplication({
   stateFile: path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'replication-state.json'),
   accept: request => liveUsers.some(id => visibleTo(users[id], request)),
   accessSignature: () => JSON.stringify([liveUsers, grants, store.loadTeam()._revision]),
-  // Sunucudaki gibi: uzak kopyada olmayan satır olayını yazan kişi birleşik erişimle düzenleyebilmeli.
-  authorize: (userId, request) => Boolean(users[userId] && store.canEdit(users[userId], request)),
   onApplied: () => { applied++; },
 });
-const stateFile = path.join(process.env.BUYER_LOG_SERVER_DATA_ROOT, 'replication-state.json');
 store.onSaved(() => {});
 const handlers = {
   create: ({ user, payload }) => store.createRequest(users[user], payload),
@@ -48,7 +45,6 @@ const handlers = {
   syncTeam: () => store.syncTeamFromHub(hub),
   team: () => store.loadTeam(),
   canEdit: ({ user, id }) => store.canEdit(users[user], store.loadStore().requests.find(r => r.id === id)),
-  preserved: () => { const fs = require('node:fs'), dir = `${stateFile}.readonly-preserved`; return fs.existsSync(dir) ? fs.readdirSync(dir).map(name => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))) : []; },
   // Eski sürümün yazdığı kaydı taklit etmek için ham alan yazımı (ör. damgasız kapanış).
   patchRaw: ({ id, fields }) => { const s = store.loadStore(); const r = s.requests.find(x => x.id === id); Object.assign(r, fields); require('node:fs').writeFileSync(store.FILE, JSON.stringify({ ...s, _revision: s._revision + 1 })); return store.loadStore().requests.find(x => x.id === id); },
   // Yarış senaryosu: yayım hub'a yazdıktan sonra, sonucu yerele katmadan hemen önce yerel düzenleme.

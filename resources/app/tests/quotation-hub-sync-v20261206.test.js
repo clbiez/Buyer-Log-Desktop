@@ -122,32 +122,77 @@ test('B5: hub ayarlanmadan önce yerelde kurulan ekip hub\'a tohumlanır', async
   assert.deepEqual((await memberPc.team()).members, { member: 'view' });
 });
 
-test('B7: düzenleyiciliği kaldırılan kullanıcının çevrimdışı yazımı yayımlanmaz; yerelde korunur', async t => {
-  const { hub, ownerPc, editorPc, friendPc } = await devices(t, { ownerPc: ['owner'], editorPc: ['editor'], friendPc: ['friend'] });
+test('karantina sonrası başka cihazın yerel olayları kaybolmaz; yetki değişikliği eski fiyatları silmez (inceleme #1/#2)', async t => {
+  /* İkinci model incelemesi (v2026-12-06): B7 reddi + B4 karantinası birlikte meşru dönemde yayımlanmış
+     düzenleyici ve sahip fiyatlarını her yerde boşaltıyordu. B7 reddi geri alındı (ürün kararı açık);
+     çevrimdışı-öncelikli birleşim olay kaybetmez. */
+  const { hub, ownerPc, editorPc } = await devices(t, { ownerPc: ['owner'], editorPc: ['editor', 'owner'] });
   const request = await ownerPc.create({ user: 'owner', payload: { source: 'collection', items: [line('kol:1'), line('kol:2')] } });
   await ownerPc.setEditors({ user: 'owner', id: request.id, editorIds: ['editor'] });
   await ownerPc.setPrivate({ user: 'owner', id: request.id, value: true });
   await sync(ownerPc, editorPc);
-  // Editör çevrimdışıyken sahip düzenleyiciliği kaldırır; editör yerel kopyasının yetkisiyle yazar.
+  const [k1, k2] = request.items.map(item => item.id);
+  await editorPc.patchLine({ user: 'editor', id: request.id, lineId: k1, patch: { price: '5,00' } });
+  await editorPc.patchLine({ user: 'owner', id: request.id, lineId: k2, patch: { price: '7,00' } });
+  await editorPc.publish();
+  const file = replication.replicaFile(hub, 'owner');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, 40));
   await ownerPc.setEditors({ user: 'owner', id: request.id, editorIds: [] });
-  await ownerPc.publish();
-  const [l1, l2] = request.items.map(item => item.id);
-  await editorPc.patchLine({ user: 'editor', id: request.id, lineId: l1, patch: { price: '13,13' } });
-  const results = await editorPc.publish();
-  assert.deepEqual(results[0].rejected, [request.id], 'yetkisiz yerel değişiklik yayımlanmaz');
-  const envelope = await replication.readEnvelope(replication.replicaFile(hub, 'owner'), 'owner');
-  assert.notEqual(envelope.requests[0].items.find(item => item.id === l1).price, '13,13', 'hub\'a gitmez');
-  const preserved = await editorPc.preserved();
-  assert.equal(preserved.length, 1);
-  assert.equal(preserved[0].reason, 'EDIT_ACCESS_REVOKED');
-  assert.equal(preserved[0].requests[0].items.find(item => item.id === l1).price, '13,13', 'reddedilen yerel değişiklik kurtarma dosyasında');
-  assert.deepEqual(await editorPc.pending(), [], 'reddedilen kopya beklemede takılı kalmaz');
-  // Meşru düzenleyici (Koleksiyon edit izni) etkilenmez.
-  await ownerPc.setPrivate({ user: 'owner', id: request.id, value: false });
-  await sync(ownerPc, friendPc);
-  await friendPc.patchLine({ user: 'friend', id: request.id, lineId: l2, patch: { price: '7,00' } });
-  const ok = await friendPc.publish();
-  assert.equal(ok[0].rejected, undefined);
-  const after = await replication.readEnvelope(replication.replicaFile(hub, 'owner'), 'owner');
-  assert.equal(after.requests[0].items.find(item => item.id === l2).price, '7,00');
+  await ownerPc.publish(); // karantina + sahibin (bayat) kopyası
+  // Düzenleyici cihazı yoklamada hub'ın eksik olduğunu görür (bekleyen olur), yayımlar; sahip yoklar.
+  await sync(editorPc, ownerPc, editorPc, ownerPc);
+  for (const [name, device] of [['owner', ownerPc], ['editorPc', editorPc]]) {
+    const copy = (await device.all()).requests.find(item => item.id === request.id);
+    assert.equal(copy.items.find(item => item.id === k1).price, '5,00', `${name}: meşru düzenleyici fiyatı kalır`);
+    assert.equal(copy.items.find(item => item.id === k2).price, '7,00', `${name}: sahibin fiyatı kalır`);
+  }
+  const envelope = await replication.readEnvelope(file, 'owner');
+  assert.deepEqual(envelope.requests[0].items.map(item => item.price).sort(), ['5,00', '7,00']);
+});
+
+test('ekip: hub ile hiç eşitlenmemiş iki kurulumun ekipleri ilk karşılaşmada birleşir (inceleme #7)', async t => {
+  const { aPc, bPc } = await devices(t, { aPc: ['moderator'], bPc: ['moderator'] });
+  await aPc.setTeam({ user: 'moderator', members: { owner: 'edit' }, revision: 0, hub: false });
+  await aPc.setTeam({ user: 'moderator', members: { owner: 'edit', friend: 'view' }, revision: 1, hub: false });
+  await bPc.setTeam({ user: 'moderator', members: { member: 'edit' }, revision: 0, hub: false });
+  await aPc.syncTeam();
+  await bPc.syncTeam();
+  await aPc.syncTeam();
+  const expected = { friend: 'view', member: 'edit', owner: 'edit' };
+  assert.deepEqual((await aPc.team()).members, expected, 'A kurulumu iki ekibi de görür');
+  assert.deepEqual((await bPc.team()).members, expected, 'B kurulumunun ekibi iz bırakmadan ezilmez');
+  // Bağlandıktan sonra hub yetkilidir: çıkarma da yayılır.
+  const current = await aPc.team();
+  await aPc.setTeam({ user: 'moderator', members: { owner: 'edit' }, revision: current._revision });
+  await bPc.syncTeam();
+  assert.deepEqual((await bPc.team()).members, { owner: 'edit' });
+});
+
+test('ekip: bozuk hub ekip dosyası karantinaya alınır, yerelden yeniden tohumlanır; kayıt kodlu hata verir (inceleme #7)', async t => {
+  const { hub, modPc, memberPc } = await devices(t, { modPc: ['moderator'], memberPc: ['member'] });
+  await modPc.setTeam({ user: 'moderator', members: { member: 'edit' }, revision: 0 });
+  const teamFile = path.join(hub, 'BUYER_LOG_SYNC', 'quotations', 'team.json');
+  fs.writeFileSync(teamFile, '{"members":');
+  const synced = await modPc.syncTeam();
+  assert.ok(synced.quarantined, 'bozuk dosya karantinaya alınır');
+  assert.ok(fs.readdirSync(path.dirname(teamFile)).some(name => name.startsWith('team.json.corrupt-')), 'bozuk içerik silinmez');
+  await memberPc.syncTeam();
+  assert.deepEqual((await memberPc.team()).members, { member: 'edit' }, 'yerelden yeniden tohumlanan ekip ulaşır');
+  fs.writeFileSync(teamFile, '{"members":');
+  const team = await modPc.team();
+  const saved = await modPc.setTeam({ user: 'moderator', members: { member: 'view' }, revision: team._revision });
+  assert.equal(saved.members.member, 'view', 'kayıt bozuk hub dosyasını onarır (kodsuz 500 yok)');
+});
+
+test('ekip eşitlemesi asenkron ve damgalıdır: hub dosyası değişmediyse yeniden okunmaz (inceleme #8)', async () => {
+  const hub = path.join(tmpRoot, 'team-stamp-hub');
+  fs.mkdirSync(hub, { recursive: true });
+  const moderator = { id: 'moderator', role: 'moderator' };
+  const first = store.syncTeamFromHub(hub);
+  assert.ok(first && typeof first.then === 'function', 'eşitleme Promise döndürür (olay döngüsünü bloklamaz)');
+  await first;
+  store.setTeam(moderator, { member: 'edit' }, ['member'], store.loadTeam()._revision, { sharedRoot: hub });
+  assert.equal((await store.syncTeamFromHub(hub)).skipped, undefined);
+  const again = await store.syncTeamFromHub(hub);
+  assert.equal(again.skipped, true, 'değişmeyen hub dosyası okunmaz');
 });

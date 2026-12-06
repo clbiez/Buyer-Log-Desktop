@@ -112,7 +112,7 @@ async function writeEnvelope(file, envelope) {
 /* store: quotations-store (ownerReplica, mergeReplicaCopies, mergeReplica, loadStore)
    accept(request): bu cihazdaki kullanıcılardan biri talebi görebilir mi
    accessSignature(): yerel kullanıcıların erişim özeti (değişince yeniden okuma) */
-function createQuotationReplication({ store, getSharedSyncRoot = async () => '', stateFile = '', accept = () => false, accessSignature = () => '', authorize = null, trialPolicy = { isConfirmed: () => true }, onTrace = null, onApplied = null, now = () => Date.now() } = {}) {
+function createQuotationReplication({ store, getSharedSyncRoot = async () => '', stateFile = '', accept = () => false, accessSignature = () => '', trialPolicy = { isConfirmed: () => true }, onTrace = null, onApplied = null, now = () => Date.now() } = {}) {
   if (!store) throw new Error('quotation-replication: store gerekli.');
   let state = null;
   const remoteStamps = new Map();
@@ -180,33 +180,14 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
        karantinaya alınır (içerik korunur) ve yerel birleşik kopya yazılır; diğer cihazlar kendi
        yerel üst kümelerini birleştirerek tamamlar. Eskiden sahip dosyası süresiz bozuk kalıyor,
        o sahibin hiçbir değişikliği hiçbir cihaza ulaşmıyordu.
-     · Yetkisi düşen yerel değişiklik yayımlanmaz (B7, Koleksiyon readonly-preserved emsali): uzak
-       kopyada olmayan satır olaylarını yazan kullanıcı, birleşik erişime göre (gizlilik/düzenleyici
-       listesi uzak kopyadan daha yeniyse onunla) talebi düzenleyemiyorsa yerel talep yerel kurtarma
-       dosyasına alınır, yerine uzak kopya benimsenir. Sessiz kayıp yok: dosya + iz. */
+     · Yetkisi sonradan kaldırılan kullanıcının çevrimdışı yazımı (10 cihaz E2E B7) bilinçli olarak
+       reddedilmez: talep düzeyinde red, karantina onarımıyla birlikte meşru dönemde yayımlanmış
+       fiyatları da boşaltıyordu (ikinci model incelemesi). Ürün kararı açık; birleşim olay kaybetmez. */
   async function quarantine(file, ownerId) {
     const target = `${file}.corrupt-${new Date(now()).toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
     await fsp.rename(file, target);
     trace('QUOTATION_REPLICA_QUARANTINED', { ownerId, file: path.basename(target) });
     return target;
-  }
-  function localAuthors(remoteRequest, localRequest) {
-    const known = new Set();
-    for (const item of remoteRequest.items || []) for (const event of item.history || []) known.add(event.id);
-    const authors = new Set();
-    for (const item of localRequest.items || []) for (const event of item.history || []) {
-      if (!known.has(event.id) && !String(event.id || '').startsWith('qez-') && clean(event.by)) authors.add(clean(event.by));
-    }
-    return authors;
-  }
-  async function preserveRejected(ownerId, requests) {
-    if (!stateFile || !requests.length) return null;
-    const dir = `${stateFile}.readonly-preserved`;
-    const file = path.join(dir, `${safeId(ownerId).replace(/[.:]/g, '_')}-${now()}-${crypto.randomUUID().slice(0, 8)}.json`);
-    await fsp.mkdir(dir, { recursive: true });
-    await fsp.writeFile(file, JSON.stringify({ version: 1, ownerId: clean(ownerId), preservedAt: new Date(now()).toISOString(), reason: 'EDIT_ACCESS_REVOKED', requests }), 'utf8');
-    trace('QUOTATION_REPLICA_LOCAL_PRESERVED', { ownerId, requests: requests.map(item => item.id), file: path.basename(file) });
-    return file;
   }
   async function publishOwnerInternal(sharedRoot, owner) {
     const file = replicaFile(sharedRoot, owner);
@@ -219,22 +200,7 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
         try { remote = await readEnvelope(file, owner); }
         catch (again) { if (!again || !again.corrupt) throw again; quarantined = await quarantine(file, owner); remote = null; }
       }
-      const local = store.ownerReplica(owner), rejected = [];
-      let publishable = local;
-      if (remote && typeof authorize === 'function') {
-        const remoteById = new Map(remote.requests.map(request => [request.id, request]));
-        const keep = [];
-        for (const request of local.requests) {
-          const remoteRequest = remoteById.get(request.id);
-          const authors = remoteRequest ? localAuthors(remoteRequest, request) : new Set();
-          if (!authors.size) { keep.push(request); continue; }
-          const combinedRequest = store.mergeReplicaCopies(owner, { requests: [remoteRequest], deletedRequests: {} }, { requests: [request], deletedRequests: {} }).requests[0];
-          if (!combinedRequest || [...authors].every(userId => authorize(userId, combinedRequest))) keep.push(request);
-          else rejected.push({ local: request, remote: remoteRequest });
-        }
-        if (rejected.length) publishable = { ...local, requests: keep };
-      }
-      const combined = store.mergeReplicaCopies(owner, remote || { requests: [], deletedRequests: {} }, publishable);
+      const combined = store.mergeReplicaCopies(owner, remote || { requests: [], deletedRequests: {} }, store.ownerReplica(owner));
       let written = false;
       if (!remote || digest(combined) !== digest(remote)) {
         const envelope = { ...contentOf(owner, combined), updatedAt: new Date(now()).toISOString() };
@@ -244,19 +210,15 @@ function createQuotationReplication({ store, getSharedSyncRoot = async () => '',
       }
       let stamp = null;
       try { stamp = (await fileStamp(file)).stamp; } catch (_) { stamp = null; }
-      return { combined, written, stamp, quarantined, rejected };
+      return { combined, written, stamp, quarantined };
     });
-    if (outcome.rejected.length) {
-      await preserveRejected(owner, outcome.rejected.map(item => item.local));
-      store.adoptReplicaRequests(owner, outcome.rejected.map(item => item.remote));
-    }
     // Başka cihazların bu arada yazdığı birleşik sonuç yerele katılır. Yayım sürerken
     // kaydedilen yerel düzenleme hub'da yoksa sahip bekleyen kalır (eşitlendi sayılmaz).
     const applied = store.mergeReplica(owner, outcome.combined, { accept });
     reconcileSynced(owner, outcome.combined, applied.store);
     if (outcome.stamp) remoteStamps.set(owner, outcome.stamp); else remoteStamps.delete(owner);
     if (outcome.written) trace('QUOTATION_REPLICA_PUBLISHED', { ownerId: owner, requests: outcome.combined.requests.length });
-    return { ownerId: owner, published: outcome.written, merged: applied.changed || outcome.rejected.length > 0, revision: applied.revision, ...(outcome.quarantined ? { quarantined: path.basename(outcome.quarantined) } : {}), ...(outcome.rejected.length ? { rejected: outcome.rejected.map(item => item.local.id) } : {}) };
+    return { ownerId: owner, published: outcome.written, merged: applied.changed, revision: applied.revision, ...(outcome.quarantined ? { quarantined: path.basename(outcome.quarantined) } : {}) };
   }
   function publishPending() {
     return serialize(async () => {

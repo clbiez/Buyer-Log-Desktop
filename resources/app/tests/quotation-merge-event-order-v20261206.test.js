@@ -133,20 +133,21 @@ test('B2: üçüncü cihazda daha sonra verilip geri alınan onay, önceki onay�
   assert.deepEqual(results[1], results[0]);
 });
 
-test('B8: aynı hücreye iki cihazın eşzamanlı eklediği durumlu satırlar tek satırda birleşir; olay kaybolmaz', () => {
+test('aynı hücreye iki cihazın eklediği durumlu satırlar korunur; alternatif fiyatlar düşmez (inceleme #3, B8 geri alındı)', () => {
+  /* B8 emilimi defterlenmeyen durumu (alternatif fiyat, miktar, taşınan teklif) düşürüyordu; main'deki
+     "durumlu satır hiçbir zaman düşmez" kuralına dönüldü. İkiz hücre ürün kararı olarak açık. */
   const base = request([['l1', 'kol:1', 'Atölye X']]);
-  const add = (copy, id, price, profile, at) => {
+  const add = (copy, id, price, option, profile, at) => {
     const out = clone(copy);
     out.manufacturers.push({ name: 'Atölye Z' });
-    out.items.push(store.normalizeRequest({ items: [{ id, modelKey: 'kol:1', manufacturer: 'Atölye Z', price: '', rev: 0, history: [] }] }).items[0]);
+    out.items.push(store.normalizeRequest({ items: [{ id, modelKey: 'kol:1', manufacturer: 'Atölye Z', price: '', rev: 0, history: [], options: [{ id: `o-${id}`, label: option[0], price: option[1] }] }] }).items[0]);
     return patch(out, id, { price }, profile, at);
   };
-  const a = add(base, 'z-a', '7,77', A, T(2)), b = add(base, 'z-b', '8,88', B, T(3));
+  const a = add(base, 'z-a', '5,00', ['Alt A', '4,50'], A, T(2)), b = add(base, 'z-b', '6,00', ['Alt B', '5,10'], B, T(3));
   both(a, b, merged => {
     const cell = merged.items.filter(item => item.modelKey === 'kol:1' && item.manufacturer === 'Atölye Z');
-    assert.deepEqual(cell.map(item => item.id), ['z-a'], 'en küçük kimlikli satır kalır');
-    assert.equal(cell[0].price, '8,88', 'son teklif kazanır');
-    assert.deepEqual(cell[0].history.filter(event => event.type === 'offer').map(event => event.price), ['7,77', '8,88'], 'iki cihazın teklifleri defterde');
+    assert.deepEqual(cell.map(item => item.id).sort(), ['z-a', 'z-b'], 'iki durumlu satır da kalır');
+    assert.deepEqual(cell.flatMap(item => item.options.map(option => option.label)).sort(), ['Alt A', 'Alt B']);
   });
 });
 

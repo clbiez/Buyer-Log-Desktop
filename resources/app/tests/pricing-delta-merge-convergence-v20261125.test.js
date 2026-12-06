@@ -19,7 +19,7 @@
    Özellikler: değişme, idempotentlik, emilim (birebir); birleşme ve rastgele
    sıralı/çift teslimli yakınsama (içerik; satır/üretici görüntü sırası hariç).
 
-   v2026-12-06 (10 cihaz E2E, B1/B2/B8): satır durumu artık "updatedAt'i yeni olan kopyanın bütün
+   v2026-12-06 (10 cihaz E2E, B1/B2): satır durumu artık "updatedAt'i yeni olan kopyanın bütün
    alanları" değil, birleşik defterin ardışık uygulanmasıdır. Eski kâhin tam o hatalı kuralı
    doğruluyordu (bayat kopyadaki onay/silme daha yeni fiyatı ezebiliyordu); kâhin yeniden yazıldı. */
 
@@ -171,19 +171,17 @@ for (const seed of sim.SEEDS) {
         if (!cells.has(cell)) cells.set(cell, []);
         cells.get(cell).push(item);
       }
-      const activeByCell = new Map(final.items.filter(entry => !entry.removed).map(entry => [cellOf(entry), entry]));
-      const survivorOf = item => finalLines.get(item.id) || (!item.removed && activeByCell.get(cellOf(item))) || null;
+      // Durumlu satır kimliğiyle kalır; yalnız durumsuz eşzamanlı kopya düşer (olayı yoktur).
+      const survivorOf = item => finalLines.get(item.id) || null;
       const sourcesByLine = new Map();
       for (const copy of replicas) for (const entry of copy.items) { const survivor = survivorOf(entry); if (!survivor) continue; if (!sourcesByLine.has(survivor)) sourcesByLine.set(survivor, []); sourcesByLine.get(survivor).push(entry); }
       for (const [cell, lines] of cells) {
         const stateful = lines.filter(item => item.price || item.approved || item.dropped || item.history.length);
         const survivors = final.items.filter(item => cellOf(item) === cell);
         assert.ok(survivors.length >= 1, `hücre kaybolmamalı: ${cell}`);
-        assert.ok(survivors.filter(item => !item.removed).length <= 1, `hücrede tek etkin satır kalır (eşzamanlı aynı üretici): ${cell}`);
-        // v2026-12-06: aynı hücredeki ikinci durumlu satır en küçük kimlikli satırda birleşir; olayları kaybolmaz.
         for (const item of stateful) {
           const survivor = survivorOf(item);
-          assert.ok(survivor, `fiyat/onay/drop taşıyan satır ya da emildiği satır kalmalı: ${item.id}`);
+          assert.ok(survivor, `fiyat/onay/drop taşıyan satır kaybolmamalı: ${item.id}`);
           const kept = new Set(survivor.history.map(event => event.id));
           for (const event of ledger.realHistory(item.history)) assert.ok(kept.has(event.id) || survivor.history.length >= ledger.MAX_HISTORY, `${item.id}: olay ${event.id} kaybolmaz`);
         }
@@ -198,7 +196,7 @@ for (const seed of sim.SEEDS) {
       for (const item of final.items) {
         const copies = sourceLines(item);
         const events = ledger.normalizeHistory(copies.flatMap(entry => realOf(entry)));
-        assert.deepEqual(realOf(item).map(event => event.id), events.map(event => event.id), `${item.id}: defter bütün cihazların (ve emilen satırların) olaylarını tutar (sınır: ${ledger.MAX_HISTORY})`);
+        assert.deepEqual(realOf(item).map(event => event.id), events.map(event => event.id), `${item.id}: defter bütün cihazların olaylarını tutar (sınır: ${ledger.MAX_HISTORY})`);
         const latest = copies.reduce((best, entry) => (lineTime(entry) > lineTime(best) ? entry : best));
         const offer = lastOf(events, ['offer']), drop = lastOf(events, ['drop', 'undrop']);
         assert.equal(item.price, offer ? offer.price : latest.price, `${item.id}: son teklif olayının fiyatı`);
