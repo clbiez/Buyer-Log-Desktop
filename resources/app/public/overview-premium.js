@@ -114,11 +114,23 @@
   const dateLabel=ordinal=>new Date(ordinal*DAY).toLocaleDateString(locale(),{day:'numeric',month:'short',timeZone:'UTC'});
   function head(title,actions=''){return `<header class="ovPremiumHead"><b>${esc(title)}</b><div>${actions}</div></header>`;}
   function empty(message){return `<div class="ovPremiumEmpty">${icon('chart-bar')}<span>${esc(message)}</span></div>`;}
+  /* Vitrin önizlemeleri tablo hücreleriyle AYNI küçük resim hattından geçer (BLImageRuntime → BLModelImageCache);
+     kendi önbelleği/yetki varsayımı yok. Yer tutucu + data-src basılır, görünür olunca observe() yükler.
+     Çalışma zamanı yoksa özgün adres doğrudan kullanılır. */
+  const THUMB_PLACEHOLDER='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function thumbRuntime(){const rt=root.BLImageRuntime;return rt&&typeof rt.observe==='function'?rt:null;}
+  function thumbSrcAttrs(src){
+    const rt=thumbRuntime(),source=String(src||'').trim();
+    if(!rt||!source||/^data:/i.test(source))return `src="${esc(source)}"`;
+    let preview='';try{preview=rt.loadState&&rt.loadState(source)==='loaded'&&rt.previewSource?String(rt.previewSource(source)||'').trim():'';}catch(_){preview='';}
+    return `src="${esc(preview||THUMB_PLACEHOLDER)}" data-src="${esc(source)}" data-bl-thumb="1"${preview?' data-bl-image-loaded="1"':''}`;
+  }
+  function observeThumbs(node){const rt=thumbRuntime();if(!rt||!node)return;node.querySelectorAll('img[data-src][data-bl-thumb]').forEach(img=>rt.observe(img));}
   function draw(node,html){
     if(!node||node._ovMarkup===html)return;
     const focused=node.contains(doc.activeElement)?doc.activeElement:null;
     const focusKey=focused?.dataset.ovFocus;
-    node.innerHTML=html;node._ovMarkup=html;
+    node.innerHTML=html;node._ovMarkup=html;observeThumbs(node);
     if(focusKey)node.querySelector(`[data-ov-focus="${CSS.escape(focusKey)}"]`)?.focus({preventScroll:true});
     return true;
   }
@@ -198,7 +210,7 @@
     const options=buckets.map(b=>`<option value="${esc(b.month)}"${b.month===selectedMonth?' selected':''}>${esc(monthLabel(b))}</option>`).join('');
     const total=bucket.optionCount||1;
     draw(node,head(L('Koleksiyon Vitrini','Collection Showcase'),`<select data-ov-month data-ov-focus="collection-month" aria-label="${esc(L('Koleksiyon ayı','Collection month'))}">${options}</select>`)+
-      `<div class="ovShowcaseProducts">${bucket.models.slice(0,6).map((m,i)=>`<button type="button" data-ov-model="${i}" data-ov-focus="model-${i}" title="${esc(m.label)}" aria-label="${esc(m.label)}">${m.image?`<img src="${esc(m.image)}" alt="${esc(m.label)}" loading="lazy" decoding="async">`:icon('hanger')}<span>${esc(m.label)}</span></button>`).join('')}</div>`+
+      `<div class="ovShowcaseProducts">${bucket.models.slice(0,6).map((m,i)=>`<button type="button" data-ov-model="${i}" data-ov-focus="model-${i}" title="${esc(m.label)}" aria-label="${esc(m.label)}">${m.image?`<img ${thumbSrcAttrs(m.image)} alt="${esc(m.label)}" loading="lazy" decoding="async">`:icon('hanger')}<span>${esc(m.label)}</span></button>`).join('')}</div>`+
       `<button type="button" class="ovShowcaseTotal" data-ov-collection data-ov-focus="collection-total"><b>${fmt(bucket.modelCount)}</b><span>${L('model','models')}</span><strong>${fmt(bucket.quantity)}</strong><span>${L('adet','units')}</span>${icon('chevron-right')}</button>`+
       `<div class="ovShowcaseStatus">${bucket.statuses.map((s,i)=>`<button type="button" data-ov-status="${i}" data-ov-focus="status-${i}" style="flex:${s.optionCount};--ui-series-color:${CATEGORIES[i%8]}" title="${esc(`${collection.statusLabel(s.status)} · ${Math.round(s.optionCount/total*100)}%`)}" aria-label="${esc(`${collection.statusLabel(s.status)} · ${s.optionCount} ${L('opsiyon','options')}`)}"></button>`).join('')}</div>`);
   }

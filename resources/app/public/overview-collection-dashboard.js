@@ -2,6 +2,22 @@
 (function(root,factory){root.BLOverviewCollectionDashboard=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
   function text(value){return String(value==null?'':value).trim();}
+  /* Önizleme görselleri tablo hücreleriyle AYNI küçük resim hattından geçer (BLImageRuntime → BLModelImageCache:
+     256 px WebP, bellek + hesaba ayrılmış disk önbelleği). Burada kendi önbelleği/yetki varsayımı yok: yer tutucu
+     + data-src basılır, BLImageRuntime.observe() yalnız görünür olunca yükler (gizli parçacık hiç indirmez).
+     Çalışma zamanı yoksa (test/izole yükleme) özgün adres doğrudan kullanılır. */
+  const THUMB_PLACEHOLDER='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function thumbRuntime(){const rt=typeof globalThis!=='undefined'?globalThis.BLImageRuntime:null;return rt&&typeof rt.observe==='function'?rt:null;}
+  function thumbSrcAttrs(src){
+    const rt=thumbRuntime(),source=text(src);
+    if(!rt||!source||/^data:/i.test(source))return 'src="'+esc(source)+'"';
+    let preview='';try{preview=rt.loadState&&rt.loadState(source)==='loaded'&&rt.previewSource?text(rt.previewSource(source)):'';}catch(_){preview='';}
+    return 'src="'+esc(preview||THUMB_PLACEHOLDER)+'" data-src="'+esc(source)+'" data-bl-thumb="1"'+(preview?' data-bl-image-loaded="1"':'');
+  }
+  function observeThumbs(container){
+    const rt=thumbRuntime();if(!rt||!container)return;
+    Array.from(container.querySelectorAll('img[data-src][data-bl-thumb]')).forEach(function(img){rt.observe(img);});
+  }
   function pct(value,total){return total>0?Math.round((Number(value)||0)*100/total):0;}
   function columnCatalog(ctx){
     const seen=new Set();
@@ -228,7 +244,7 @@
       }).join('');
       const thumbs=bucket.models.slice(0,MAX_THUMBS).map(function(model){
         return model.image
-          ?'<span class="ovCollectionMonthThumb" title="'+esc(model.label)+'"><img src="'+esc(model.image)+'" alt="'+esc(model.label)+'" loading="lazy" decoding="async" draggable="false"></span>'
+          ?'<span class="ovCollectionMonthThumb" title="'+esc(model.label)+'"><img '+thumbSrcAttrs(model.image)+' alt="'+esc(model.label)+'" loading="lazy" decoding="async" draggable="false"></span>'
           :'<span class="ovCollectionMonthThumb isEmpty" title="'+esc(model.label+' · '+(en?'No image':'Görsel yok'))+'">—</span>';
       }).join('');
       return '<div class="ovCollectionMonthRow" role="option" data-month-index="'+index+'" data-month="'+esc(bucket.month)+'" data-model-count="'+bucket.modelCount+'">'+
@@ -248,6 +264,7 @@
       });
     });
     mountRevolver(host,buckets);
+    observeThumbs(host);
   }
   /* Status dilimi hover kartı: model sayısı ve adet (tek, body'ye bağlı). */
   function segmentTipEl(){
@@ -403,5 +420,5 @@
       host.removeEventListener('keydown',onKey);
     });
   }
-  return {render:render,openColumnDrawer:openColumnDrawer,scopeState:scopeState,monthLabel:monthLabel,scopeColumnLabel:scopeColumnLabel};
+  return {render:render,openColumnDrawer:openColumnDrawer,scopeState:scopeState,monthLabel:monthLabel,scopeColumnLabel:scopeColumnLabel,thumbSrcAttrs:thumbSrcAttrs};
 });
