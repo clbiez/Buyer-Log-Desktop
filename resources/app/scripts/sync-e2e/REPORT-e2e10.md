@@ -35,7 +35,8 @@ kira zaman aşımı **test edilmedi** [Bilinmiyor].
 ## Düzeltme durumu — Koleksiyon (dal `claude/ecstatic-bohr-v01tjf`, 2026-12-06)
 
 Aynı E2E sürücüsü düzeltilmiş kodla yeniden koşuldu (`--phases C1,C2,C3,C4,Z`, 10 cihaz):
-**143 PASS / 1 FAIL** (önceki: C1'de 9 kayıp + 4 çift model, 5–7 kayıp tohum notu).
+son koşu **144 PASS / 0 FAIL** (önceki: C1'de 9 kayıp + 4 çift model, 5–7 kayıp tohum notu;
+ara koşuda 143/1 — aşağıdaki K5 notu).
 
 | # | Durum | Not |
 |---|---|---|
