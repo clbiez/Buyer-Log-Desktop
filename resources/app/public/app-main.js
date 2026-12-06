@@ -1221,9 +1221,12 @@ function priorityIndexFromRows(rows){
     if(!String(orderCode==null?'':orderCode).trim())continue;
     const model=row[modelKey],colour=row[colourKey];
     const entry={priority,priorityTags:Array.isArray(row._priorityTags)?row._priorityTags.filter(Boolean):[],trackingTags:Array.isArray(row._trackingTags)?row._trackingTags.filter(Boolean):[]};
-    merge(line,cpPriorityIdentity(orderCode,model,colour),entry);
-    merge(orderColour,cpPriorityIdentity(orderCode,colour),entry);
-    merge(order,cpPriorityIdentity(orderCode),{...entry,model:cpPriorityIdentityPart(model),colour:cpPriorityIdentityPart(colour)});
+    // Kimlik parçaları satır başına BİR kez normalleştirilir (önce sekiz kez); anahtarlar
+    // cpPriorityIdentity(...) ile birebir aynıdır (parçalar '\u001f' ile birleşir).
+    const orderPart=cpPriorityIdentityPart(orderCode),modelPart=cpPriorityIdentityPart(model),colourPart=cpPriorityIdentityPart(colour);
+    merge(line,orderPart+'\u001f'+modelPart+'\u001f'+colourPart,entry);
+    merge(orderColour,orderPart+'\u001f'+colourPart,entry);
+    merge(order,orderPart,{...entry,model:modelPart,colour:colourPart});
   }
   return {line,orderColour,order};
 }
@@ -1803,6 +1806,25 @@ function coerceDateLoose(v){
   // değiştirilebilir olduğundan paylaşılan örnek döndürmek satırlar arası
   // veri bozulmasına yol açardı.
   // Eşdeğerlik: tests/date-coercion-equivalence-v309.test.js
+  //
+  // Hazır sayfa projeksiyonu tarihleri 'YYYY-MM-DD' gönderir (ölçüm 2026-12-06, 30k:
+  // açılışta ~600.000 alan). Bu biçim aşağıdaki ilk iki kalıpla eşleşemez (ilki ayraçsız
+  // 8 hane, ikincisi 1–2 haneden sonra ayraç bekler) ve üçüncüsüyle ayrıştırılır; aynı
+  // sonuç aynı bellekten, iki boşa .match() ve doğrulama tekrarı olmadan verilir.
+  // Eşdeğerlik: tests/startup-row-pass-equivalence-v20261206.test.js
+  if(s.length===10 && s.charCodeAt(4)===45 && s.charCodeAt(7)===45){
+    let ms=_isoDayCache.get(s);
+    if(ms===undefined){
+      const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if(m){
+        const day=makeDateOnly(+m[1],+m[2],+m[3]);
+        ms=day?day.getTime():null;
+        if(_isoDayCache.size>=ISO_DAY_CACHE_MAX) _isoDayCache.clear();
+        _isoDayCache.set(s,ms);
+      }
+    }
+    if(ms!==undefined) return ms===null?null:new Date(ms);
+  }
   if(s.length>10 && s.charCodeAt(4)===45 && /^\d{4}-\d{1,2}-\d{1,2}T/.test(s)){
     let ms=_isoDayCache.get(s);
     if(ms===undefined){
@@ -2701,11 +2723,11 @@ async function applyCpSharedEditAccess(rows){
   if(!rows.length||rows.some(row=>row&&row._canEditShared!==undefined))return false;
   try{
     // Yalnız elimizdeki satırların kodları sorulur; sunucu kapsam dışı kod döndürmez.
-    const codes=[...new Set(rows.map(row=>row?lineKeyOfRow(row).split('|')[0]:'').filter(Boolean))];
+    const codes=[...new Set(rows.map(row=>row?lineCodeOfRow(row):'').filter(Boolean))];
     const response=await fetch('/api/cp-shared-edit',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({codes})});
     if(!response.ok)return false;
     const denied=new Set((await response.json()).denied||[]);
-    for(const row of rows)if(row)row._canEditShared=!denied.has(lineKeyOfRow(row).split('|')[0]);
+    for(const row of rows)if(row)row._canEditShared=!denied.has(lineCodeOfRow(row));
     return true;
   }catch(error){console.warn('CP shared edit access:',error);return false;}
 }
@@ -2830,7 +2852,9 @@ async function ensureOrdersLoaded(options={}){
       const rows=Array.isArray(data.rows)?data.rows:(Array.isArray(data.orders)?data.orders:[]);
       reviveServerDates(rows);
       const sourceName=data.sources&&data.sources.asas?data.sources.asas:(appLang==='en'?'Server':'Sunucu');
-      state.orders={fname:`Sunucu: ${sourceName}`,rows:rows.map(row=>({...row,_canEdit:false}))};
+      // Satırlar bu yanıtın taze JSON nesneleridir; 30 bin satırı kopyalamadan yerinde işaretlenir.
+      for(const row of rows)row._canEdit=false;
+      state.orders={fname:`Sunucu: ${sourceName}`,rows};
       void applyOrdersImportanceEditAccess(state.orders.rows);
       state.ordersLogisticExpanded.clear();
       backgroundWarmupUnrendered.add('orders');
@@ -14862,11 +14886,11 @@ function classifyDtrByManufacturer(manufacturer){
   return isNonDtrManufacturer(manufacturer)?'NON-DTR':'DTR';
 }
 window.classifyDtrByManufacturer=classifyDtrByManufacturer;
+// Açılışta satır başına birkaç kez çağrılır (satır anahtarı, görsel kimliği, lisansör).
+// Tek geçiş: önceki yedi split/join ile aynı sonuç (İŞÇÖÜĞ → ISCOUG; 'I'→'I' etkisizdi).
+// Eşdeğerlik: tests/startup-row-pass-equivalence-v20261206.test.js
 function turknorm(s){
-  let x = String(s==null?'':s).toUpperCase();
-  const pairs = [['İ','I'],['I','I'],['Ş','S'],['Ç','C'],['Ö','O'],['Ü','U'],['Ğ','G']];
-  pairs.forEach(([a,b])=>{ x = x.split(a).join(b); });
-  return x.replace(/\s+/g,' ').trim();
+  return String(s==null?'':s).toUpperCase().replace(/[İŞÇÖÜĞ]/g,c=>c==='İ'?'I':c==='Ş'?'S':c==='Ç'?'C':c==='Ö'?'O':c==='Ü'?'U':'G').replace(/\s+/g,' ').trim();
 }
 
 // SATIR ANAHTARI: Sipariş Kodu + Model Adı + Renk Kodu.
@@ -14879,6 +14903,13 @@ function lineKeyOfRow(row){
   const code=String(row['Order Code']==null?'':row['Order Code']).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
   if(!code) return '';
   return `${code}|${turknorm(row['Model Name'])}|${turknorm(row['C.Code'])}`;
+}
+// Satır anahtarının İLK parçası (sipariş kodu) = lineKeyOfRow(row).split('|')[0].
+// Yalnız kod gereken açılış yolu (paylaşılan alan yetkisi, ~25 bin satır × 2) model/renk
+// normalleştirmesini ödemez. Kayma bekçisi: tests/startup-row-pass-equivalence-v20261206.test.js
+function lineCodeOfRow(row){
+  if(!row) return '';
+  return String(row['Order Code']==null?'':row['Order Code']).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
 }
 // Sunucuya gönderilen her düzenlemeye satır kimliği eklenir; model veya renk kodu
 // yoksa sunucu eski sipariş bazlı anahtara düşer.

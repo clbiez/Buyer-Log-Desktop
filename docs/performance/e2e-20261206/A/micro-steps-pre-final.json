@@ -1,0 +1,519 @@
+{
+ "rows": 30000,
+ "pairs": 1,
+ "windowMs": 3000,
+ "scenarios": [
+  "micro"
+ ],
+ "startedAt": "2026-12-06T06:08:44.417Z",
+ "finishedAt": "2026-12-06T06:10:36.229Z",
+ "status": "passed",
+ "variants": {
+  "main": {
+   "git": "3ac00bc",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 24531
+  },
+  "cand": {
+   "git": "e83a734",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 25371
+  }
+ },
+ "summary": {
+  "medians": {
+   "micro.readyMs": {
+    "main": 1861,
+    "cand": 1718
+   },
+   "micro.openMs": {
+    "main": 2028,
+    "cand": 1866
+   },
+   "micro.longTaskTotalMs": {
+    "main": 581,
+    "cand": 552
+   },
+   "micro.longTaskMaxMs": {
+    "main": 135,
+    "cand": 105
+   },
+   "micro.longTaskCount": {
+    "main": 8,
+    "cand": 8
+   },
+   "micro.longTasksOver200": {
+    "main": 0,
+    "cand": 0
+   },
+   "micro.phaseCpuMs": {
+    "main": 25,
+    "cand": 19
+   },
+   "micro.reviveServerDatesMs": {
+    "main": 25,
+    "cand": 19
+   },
+   "micro.pricingRulesMs": {
+    "main": 0,
+    "cand": 0
+   },
+   "micro.imageRegistryMs": {
+    "main": 0,
+    "cand": 0
+   },
+   "micro.priorityIndexMs": {
+    "main": 0,
+    "cand": 0
+   },
+   "micro.jsonParseMs": {
+    "main": 0,
+    "cand": 0
+   },
+   "micro.requests": {
+    "main": 292,
+    "cand": 292
+   },
+   "micro.requestKb": {
+    "main": 6493,
+    "cand": 6494
+   },
+   "micro.peakHeapMiB": {
+    "main": 46,
+    "cand": 40
+   }
+  },
+  "samples": {
+   "micro.readyMs": {
+    "main": [
+     1861
+    ],
+    "cand": [
+     1718
+    ]
+   },
+   "micro.openMs": {
+    "main": [
+     2028
+    ],
+    "cand": [
+     1866
+    ]
+   },
+   "micro.longTaskTotalMs": {
+    "main": [
+     581
+    ],
+    "cand": [
+     552
+    ]
+   },
+   "micro.longTaskMaxMs": {
+    "main": [
+     135
+    ],
+    "cand": [
+     105
+    ]
+   },
+   "micro.longTaskCount": {
+    "main": [
+     8
+    ],
+    "cand": [
+     8
+    ]
+   },
+   "micro.longTasksOver200": {
+    "main": [
+     0
+    ],
+    "cand": [
+     0
+    ]
+   },
+   "micro.phaseCpuMs": {
+    "main": [
+     25
+    ],
+    "cand": [
+     19
+    ]
+   },
+   "micro.reviveServerDatesMs": {
+    "main": [
+     25
+    ],
+    "cand": [
+     19
+    ]
+   },
+   "micro.pricingRulesMs": {
+    "main": [
+     0
+    ],
+    "cand": [
+     0
+    ]
+   },
+   "micro.imageRegistryMs": {
+    "main": [
+     0
+    ],
+    "cand": [
+     0
+    ]
+   },
+   "micro.priorityIndexMs": {
+    "main": [
+     0
+    ],
+    "cand": [
+     0
+    ]
+   },
+   "micro.jsonParseMs": {
+    "main": [
+     0
+    ],
+    "cand": [
+     0
+    ]
+   },
+   "micro.requests": {
+    "main": [
+     292
+    ],
+    "cand": [
+     292
+    ]
+   },
+   "micro.requestKb": {
+    "main": [
+     6493
+    ],
+    "cand": [
+     6494
+    ]
+   },
+   "micro.peakHeapMiB": {
+    "main": [
+     46
+    ],
+    "cand": [
+     40
+    ]
+   }
+  },
+  "equivalence": {
+   "main": [],
+   "cand": []
+  },
+  "errors": 0,
+  "equivalent": false
+ },
+ "samples": [
+  {
+   "variant": "main",
+   "scenario": "micro",
+   "pair": 1,
+   "readyMs": 1861,
+   "openMs": 2028,
+   "window": {
+    "longTaskCount": 8,
+    "longTaskTotalMs": 581,
+    "longTaskMaxMs": 135,
+    "over200": 0,
+    "phases": {
+     "reviveServerDates": 25,
+     "applyPricingRulesToLoadedRows": 0,
+     "applyCpStartupImageRegistry": 0,
+     "buildCpPriorityIndex": 0,
+     "buildCPFilters": 0,
+     "buildOrdersFilters": 0
+    },
+    "phaseCpuMs": 25,
+    "jsonParseMs": 0,
+    "fetchCount": 48,
+    "stateCp": false,
+    "stateOrders": false,
+    "warmupDoneMs": null,
+    "requests": 292,
+    "requestKb": 6493,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/intake/state",
+      "kb": 12
+     },
+     {
+      "url": "/release-notes/index.json?v=8.0.37",
+      "kb": 10
+     },
+     {
+      "url": "/api/data?mode=initial",
+      "kb": 5
+     },
+     {
+      "url": "/api/user-preferences",
+      "kb": 4
+     },
+     {
+      "url": "/api/read-model/overview/model",
+      "kb": 2
+     },
+     {
+      "url": "/api/user-preferences",
+      "kb": 2
+     }
+    ],
+    "peakHeapMiB": 46
+   },
+   "micro": {
+    "cpJsonMb": 64,
+    "ordersJsonMb": 76,
+    "ms": {
+     "jsonParseCp": [
+      237,
+      201,
+      158
+     ],
+     "jsonParseOrders": [
+      263,
+      218,
+      255
+     ],
+     "dateFieldsOnly": [
+      508,
+      189,
+      214
+     ],
+     "lineKeyOfRow": [
+      91,
+      87,
+      71
+     ],
+     "sharedEditCodes": [
+      100,
+      103,
+      87
+     ],
+     "reviveServerDates": [
+      552,
+      460,
+      494
+     ],
+     "logisticCachesOnly": [
+      139,
+      139,
+      161
+     ],
+     "imageRegistry": [
+      276,
+      231,
+      248
+     ],
+     "priorityIndexFromRows": [
+      129,
+      81,
+      83
+     ],
+     "licensorRules": [
+      48,
+      36,
+      35
+     ],
+     "recalcSuppFob": [
+      135,
+      144,
+      151
+     ],
+     "ordersRowCopy": [
+      11,
+      13,
+      15
+     ],
+     "ordersRowInPlace": [
+      2,
+      1,
+      2
+     ]
+    },
+    "min": {
+     "jsonParseCp": 158,
+     "jsonParseOrders": 218,
+     "dateFieldsOnly": 189,
+     "lineKeyOfRow": 71,
+     "sharedEditCodes": 87,
+     "reviveServerDates": 460,
+     "logisticCachesOnly": 139,
+     "imageRegistry": 231,
+     "priorityIndexFromRows": 81,
+     "licensorRules": 35,
+     "recalcSuppFob": 135,
+     "ordersRowCopy": 11,
+     "ordersRowInPlace": 1
+    }
+   },
+   "errors": []
+  },
+  {
+   "variant": "cand",
+   "scenario": "micro",
+   "pair": 1,
+   "readyMs": 1718,
+   "openMs": 1866,
+   "window": {
+    "longTaskCount": 8,
+    "longTaskTotalMs": 552,
+    "longTaskMaxMs": 105,
+    "over200": 0,
+    "phases": {
+     "reviveServerDates": 19,
+     "applyPricingRulesToLoadedRows": 0,
+     "applyCpStartupImageRegistry": 0,
+     "buildCpPriorityIndex": 0,
+     "buildCPFilters": 0,
+     "buildOrdersFilters": 0
+    },
+    "phaseCpuMs": 19,
+    "jsonParseMs": 0,
+    "fetchCount": 48,
+    "stateCp": false,
+    "stateOrders": false,
+    "warmupDoneMs": null,
+    "requests": 292,
+    "requestKb": 6494,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/intake/state",
+      "kb": 12
+     },
+     {
+      "url": "/release-notes/index.json?v=8.0.37",
+      "kb": 10
+     },
+     {
+      "url": "/api/data?mode=initial",
+      "kb": 5
+     },
+     {
+      "url": "/api/user-preferences",
+      "kb": 4
+     },
+     {
+      "url": "/api/read-model/overview/model",
+      "kb": 2
+     },
+     {
+      "url": "/api/user-preferences",
+      "kb": 2
+     }
+    ],
+    "peakHeapMiB": 40
+   },
+   "micro": {
+    "cpJsonMb": 64,
+    "ordersJsonMb": 76,
+    "ms": {
+     "jsonParseCp": [
+      240,
+      167,
+      169
+     ],
+     "jsonParseOrders": [
+      215,
+      218,
+      223
+     ],
+     "dateFieldsOnly": [
+      139,
+      111,
+      131
+     ],
+     "lineKeyOfRow": [
+      77,
+      30,
+      38
+     ],
+     "sharedEditCodes": [
+      10,
+      10,
+      9
+     ],
+     "reviveServerDates": [
+      369,
+      321,
+      357
+     ],
+     "logisticCachesOnly": [
+      152,
+      143,
+      141
+     ],
+     "imageRegistry": [
+      204,
+      182,
+      180
+     ],
+     "priorityIndexFromRows": [
+      90,
+      75,
+      62
+     ],
+     "licensorRules": [
+      41,
+      37,
+      31
+     ],
+     "recalcSuppFob": [
+      108,
+      98,
+      103
+     ],
+     "ordersRowCopy": [
+      12,
+      10,
+      11
+     ],
+     "ordersRowInPlace": [
+      3,
+      1,
+      1
+     ]
+    },
+    "min": {
+     "jsonParseCp": 167,
+     "jsonParseOrders": 215,
+     "dateFieldsOnly": 111,
+     "lineKeyOfRow": 30,
+     "sharedEditCodes": 9,
+     "reviveServerDates": 321,
+     "logisticCachesOnly": 141,
+     "imageRegistry": 180,
+     "priorityIndexFromRows": 62,
+     "licensorRules": 31,
+     "recalcSuppFob": 98,
+     "ordersRowCopy": 10,
+     "ordersRowInPlace": 1
+    }
+   },
+   "errors": []
+  }
+ ]
+}
