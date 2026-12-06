@@ -25,7 +25,8 @@ const variants = String(arg('--variants', 'cand=' + path.join(__dirname, '..')))
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const report = { rows, pairs, windowMs, scenarios, startedAt: new Date().toISOString(), variants: {}, samples: [], errors: [] };
 const save = () => fs.writeFileSync(out, JSON.stringify(report, null, 1));
-const ROW_SELECTOR = { cp: '#cpTable tbody tr[data-id]', orders: '#ordersTable tbody tr[data-id]', koleksiyon: '#view-koleksiyon table tbody tr' };
+const ROW_SELECTOR = { cp: '#cpTable tbody tr[data-id]', orders: '#ordersTable tbody tr[data-id]', koleksiyon: '#kolTable tbody tr, #kolTable thead th, #kolEmptyState' };
+// Not: sentetik fixture'da Koleksiyon çalışma alanı boştur; Koleksiyon niyeti "tablo başlığı veya boş durum görünür" olarak ölçülür.
 
 function installPageProbe() {
   const P = window.__boot = { longTasks: [], inflight: 0, lastNetAt: 0, fetches: [], events: {} };
@@ -106,12 +107,73 @@ function installPageProbe() {
     result.cpFilterHtmlHash = await sha(['cpFilters', 'ordersFilters'].map(id => { const el = document.getElementById(id); return el ? el.textContent : ''; }).join('\u0001'));
     return result;
   };
+  // Aşama mikro ölçümü (senaryo 'micro'): gerçek projeksiyon satırları üzerinde açılış adımlarının
+  // profilleyici yanlılığı olmadan duvar saati maliyeti. Satırlar bu ölçüme özel taze kopyalardır.
+  P.micro = async function (reps = 3) {
+    const cpText = await (await fetch('/api/page-projection/cp', { cache: 'no-store' })).text(), ordersText = await (await fetch('/api/page-projection/orders', { cache: 'no-store' })).text();
+    const registry = await (await fetch('/api/model-images/registry/cp', { cache: 'no-store' })).json();
+    const out = { cpJsonMb: Math.round(cpText.length / 1048576), ordersJsonMb: Math.round(ordersText.length / 1048576) }, ms = {};
+    const time = (name, fn) => { const s = performance.now(); fn(); (ms[name] = ms[name] || []).push(Math.round(performance.now() - s)); };
+    for (let rep = 0; rep < reps; rep++) {
+      let cp, orders;
+      time('jsonParseCp', () => { cp = JSON.parse(cpText).rows; });
+      time('jsonParseOrders', () => { orders = JSON.parse(ordersText).rows; });
+      const all = cp.concat(orders);
+      time('dateFieldsOnly', () => { for (const r of all) for (const k of CP_DATE_KEYS) if (k in r) coerceDateLoose(r[k]); });
+      time('lineKeyOfRow', () => { for (const r of all) lineKeyOfRow(r); });
+      time('sharedEditCodes', typeof lineCodeOfRow === 'function'
+        ? () => { const codes = new Set(cp.map(row => row ? lineCodeOfRow(row) : '').filter(Boolean)); for (const row of cp) codes.has(lineCodeOfRow(row)); }
+        : () => { const codes = new Set(cp.map(row => row ? lineKeyOfRow(row).split('|')[0] : '').filter(Boolean)); for (const row of cp) codes.has(lineKeyOfRow(row).split('|')[0]); });
+      time('reviveServerDates', () => { reviveServerDates(cp); reviveServerDates(orders); });
+      time('logisticCachesOnly', () => { for (const r of all) if (cpLogisticHasDetails(r)) rebuildCpLogisticCaches(r); });
+      time('imageRegistry', () => { applyCpStartupImageRegistry(registry, cp); });
+      time('priorityIndexFromRows', () => { priorityIndexFromRows(state.cp.rows); });
+      time('licensorRules', () => { applyLicensorRulesToLoadedRows([cp, orders]); });
+      time('recalcSuppFob', () => { for (const r of all) recalcSuppFobForRow(r); });
+      time('ordersRowCopy', () => { orders.map(row => ({ ...row, _canEdit: false })); });
+      time('ordersRowInPlace', () => { for (const row of orders) row._canEdit = false; });
+      await new Promise(r => setTimeout(r, 300));
+    }
+    out.ms = ms; out.min = Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, Math.min(...v)]));
+    return out;
+  };
   P.visibleText = async function (selector) {
     const el = document.querySelector(selector); if (!el) return null;
     const text = el.innerText || '';
     return { length: text.length, hash: [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20) };
   };
 }
+
+// Medyan + ham örnek özeti (L2 kabulü): değişken × senaryo × ölçüt.
+function summarize(data) {
+  const median = list => { const v = list.filter(x => typeof x === 'number').sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2)) : null; };
+  // Arka plan hazırlık adımının duvar saati süresi (BLPerf işaretlerinden).
+  const span = (s, from, fromModule, to, toModule) => { const marks = s.detail && s.detail.marks || [], a = marks.find(m => m.n === from && m.d === fromModule), b = marks.find(m => m.n === to && m.d === toModule); return a && b ? b.at - a.at : null; };
+  const metrics = {
+    readyMs: s => s.readyMs, openMs: s => s.openMs, longTaskTotalMs: s => s.window && s.window.longTaskTotalMs, longTaskMaxMs: s => s.window && s.window.longTaskMaxMs, longTaskCount: s => s.window && s.window.longTaskCount,
+    longTasksOver200: s => s.window && s.window.over200, phaseCpuMs: s => s.window && s.window.phaseCpuMs, reviveServerDatesMs: s => s.window && s.window.phases && s.window.phases.reviveServerDates,
+    pricingRulesMs: s => s.window && s.window.phases && s.window.phases.applyPricingRulesToLoadedRows, imageRegistryMs: s => s.window && s.window.phases && s.window.phases.applyCpStartupImageRegistry,
+    priorityIndexMs: s => s.window && s.window.phases && s.window.phases.buildCpPriorityIndex, jsonParseMs: s => s.window && s.window.jsonParseMs, warmupDoneMs: s => s.window && s.window.warmupDoneMs,
+    cpLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'cp', 'BACKGROUND_WARMUP_READY', 'cp'), ordersLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'orders', 'BACKGROUND_WARMUP_READY', 'orders'),
+    requests: s => s.window && s.window.requests, requestKb: s => s.window && s.window.requestKb, peakHeapMiB: s => s.window && s.window.peakHeapMiB, heapAfterGcMiB: s => s.window && s.window.heapAfterGcMiB, heapFullyLoadedMiB: s => s.heapFullyLoadedMiB,
+    intentRowMs: s => s.intent && s.intent.rowMs, intentSettledMs: s => s.intent && s.intent.settledMs, intentLongTaskMaxMs: s => s.intent && s.intent.longTaskMaxMs,
+    cpRowMs: s => s.intents && s.intents.cp.rowMs, ordersRowMs: s => s.intents && s.intents.orders.rowMs, koleksiyonRowMs: s => s.intents && s.intents.koleksiyon.rowMs,
+  };
+  const names = [...new Set(data.samples.map(s => s.variant))], out = { medians: {}, samples: {}, equivalence: {}, errors: data.samples.reduce((a, s) => a + s.errors.length, 0) };
+  for (const scenario of [...new Set(data.samples.map(s => s.scenario))]) for (const [metric, read] of Object.entries(metrics)) {
+    const row = {}, raw = {};
+    for (const name of names) { const values = data.samples.filter(s => s.scenario === scenario && s.variant === name).map(read).filter(v => typeof v === 'number'); if (values.length) { row[name] = median(values); raw[name] = values; } }
+    if (Object.keys(row).length) { out.medians[scenario + '.' + metric] = row; out.samples[scenario + '.' + metric] = raw; }
+  }
+  for (const name of names) out.equivalence[name] = [...new Set(data.samples.filter(s => s.variant === name && s.equivalence).map(s => JSON.stringify({ ...s.equivalence, steps: undefined, views: s.views })))];
+  out.equivalent = names.every(name => out.equivalence[name].length === 1 && out.equivalence[name][0] === out.equivalence[names[0]][0]);
+  return out;
+}
+function printSummary(summary) {
+  for (const [key, row] of Object.entries(summary.medians)) console.log(key.padEnd(34), Object.entries(row).map(([name, value]) => name + ' ' + String(value).padStart(6)).join('  '), ' ham:', Object.entries(summary.samples[key]).map(([name, values]) => name + '=' + values.join('/')).join('  '));
+  console.log('eşdeğerlik (tüm örnekler, tüm değişkenler aynı hash):', summary.equivalent, ' hata sayısı:', summary.errors);
+}
+if (arg('--summarize', '')) { printSummary(summarize(JSON.parse(fs.readFileSync(path.resolve(arg('--summarize')), 'utf8')))); process.exit(0); }
 
 async function startVariant(variant) {
   const app = variant.app, { initializeBenchmarkState } = require(path.join(app, 'scripts/lib/startup-benchmark'));
@@ -201,6 +263,12 @@ async function runSample(variant, scenario, pair) {
       sample.equivalence = await page.evaluate(() => window.__boot.equivalence());
       await cdp.send('HeapProfiler.collectGarbage'); sample.heapFullyLoadedMiB = Math.round(await heap());
     }
+    if (mode === 'micro') {
+      await page.waitForFunction(() => window.__boot.events['bl:background-warmup-done'] != null, null, { timeout: 60000 });
+      await page.evaluate(() => Promise.all([ensureCpLoaded({ deferRender: true }), ensureOrdersLoaded({ deferRender: true })]));
+      sample.micro = await page.evaluate(() => window.__boot.micro());
+      console.log('micro', variant.name, JSON.stringify(sample.micro.min));
+    }
     sample.peakHeapMiB = Math.round(peakHeap);
     sampling = false; await sampler;
   } catch (error) { sample.errors.push(String(error && error.stack || error).slice(0, 600)); }
@@ -219,6 +287,7 @@ async function runSample(variant, scenario, pair) {
     const order = pair % 2 ? variants : [...variants].reverse();
     for (const scenario of scenarios) for (const variant of order) await runSample(variant, scenario, pair);
   }
+  report.summary = summarize(report); printSummary(report.summary);
   report.status = 'passed';
 })().catch(e => { report.status = 'failed'; report.error = String(e && e.stack || e); console.error(e); process.exitCode = 1; }).finally(() => {
   report.finishedAt = new Date().toISOString(); save();
