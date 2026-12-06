@@ -8,7 +8,1677 @@
   "server": {
     "refreshColdMs": 23068
   },
-  "steps": [],
+  "steps": [
+    {
+      "label": "first:cp",
+      "syncMs": 11,
+      "firstFrameMs": 34,
+      "settledMs": 1176,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 1000,
+      "longTaskMaxMs": 493,
+      "longTasks": [
+        [
+          84,
+          309
+        ],
+        [
+          394,
+          493
+        ],
+        [
+          978,
+          198
+        ]
+      ],
+      "mutations": 187,
+      "fetchCount": 4,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/fabric-cards",
+        "/api/read-model/cp/facets",
+        "/api/shared-revisions"
+      ],
+      "domNodes": 9761,
+      "activeTab": "cp",
+      "hash": "3d9a1493d8de1c94",
+      "visibleHash": "3d9a1493d8de1c94",
+      "colTop": "30px",
+      "structHash": "b57f6bf81faaab94",
+      "stateHash": "1afd47ecb9c82c89",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 852096,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "first:orders",
+      "syncMs": 10,
+      "firstFrameMs": 46,
+      "settledMs": 984,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 789,
+      "longTaskMaxMs": 323,
+      "longTasks": [
+        [
+          89,
+          263
+        ],
+        [
+          352,
+          323
+        ],
+        [
+          781,
+          203
+        ]
+      ],
+      "mutations": 184,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/facets"
+      ],
+      "domNodes": 15694,
+      "activeTab": "orders",
+      "hash": "ba6ebb8ba71436a3",
+      "visibleHash": "ba6ebb8ba71436a3",
+      "colTop": "30px",
+      "structHash": "ba089b3c7998d0df",
+      "stateHash": "8c1c3b397ba11742",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 774940,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "—KBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA880000DI"
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 22,
+      "firstFrameMs": 79,
+      "settledMs": 1797,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 497,
+      "longTaskMaxMs": 497,
+      "longTasks": [
+        [
+          444,
+          497
+        ]
+      ],
+      "mutations": 22,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/read-model/global-flow/model",
+        "/api/user-preferences"
+      ],
+      "domNodes": 15694,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-open:cp",
+      "syncMs": 31,
+      "firstFrameMs": 232,
+      "settledMs": 232,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 188,
+      "longTaskMaxMs": 188,
+      "longTasks": [
+        [
+          32,
+          188
+        ]
+      ],
+      "mutations": 78,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15694,
+      "activeTab": "cp",
+      "hash": "3d9a1493d8de1c94",
+      "visibleHash": "3d9a1493d8de1c94",
+      "colTop": "30px",
+      "structHash": "b57f6bf81faaab94",
+      "stateHash": "1afd47ecb9c82c89",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 852096,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-size-all",
+      "syncMs": 115,
+      "firstFrameMs": 369,
+      "settledMs": 369,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 351,
+      "longTaskMaxMs": 236,
+      "longTasks": [
+        [
+          -1,
+          115
+        ],
+        [
+          115,
+          236
+        ]
+      ],
+      "mutations": 91,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15461,
+      "activeTab": "cp",
+      "hash": "27d7e01bb6e42dfc",
+      "visibleHash": "27d7e01bb6e42dfc",
+      "colTop": "30px",
+      "structHash": "4c7796aad0e78fa0",
+      "stateHash": "76b0aea96eac30db",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 818758,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-dom",
+      "virtual": {
+        "tr": 49,
+        "spacers": 1,
+        "virtualState": true
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 6,
+      "firstFrameMs": 42,
+      "settledMs": 457,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/shared-revisions"
+      ],
+      "domNodes": 15461,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-repeat1:cp",
+      "syncMs": 262,
+      "firstFrameMs": 539,
+      "settledMs": 766,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 520,
+      "longTaskMaxMs": 271,
+      "longTasks": [
+        [
+          0,
+          271
+        ],
+        [
+          272,
+          249
+        ]
+      ],
+      "mutations": 166,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/user-preferences",
+        "/api/heartbeat"
+      ],
+      "domNodes": 15461,
+      "activeTab": "cp",
+      "hash": "27d7e01bb6e42dfc",
+      "visibleHash": "27d7e01bb6e42dfc",
+      "colTop": "30px",
+      "structHash": "4c7796aad0e78fa0",
+      "stateHash": "76b0aea96eac30db",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 818758,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-scroll-5000px",
+      "syncMs": 0,
+      "firstFrameMs": 228,
+      "settledMs": 228,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 218,
+      "longTaskMaxMs": 218,
+      "longTasks": [
+        [
+          1,
+          218
+        ]
+      ],
+      "mutations": 1,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15497,
+      "activeTab": "cp",
+      "paint": {
+        "count": 1,
+        "busyPaints": 0,
+        "blankVisibleMs": 0,
+        "blankAnyMs": 0,
+        "log": [
+          [
+            45,
+            48,
+            0,
+            0,
+            104
+          ]
+        ],
+        "windows": []
+      },
+      "hash": "30078eafcca9694e",
+      "visibleHash": "30078eafcca9694e",
+      "colTop": "30px",
+      "structHash": "a208c38d32bc98d1",
+      "stateHash": "d98501513cce5ace",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 533667,
+        "scrollTop": 5000,
+        "scrollLeft": 0,
+        "headerTop": -4860,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "cp:all-scroll-50000px",
+      "syncMs": 0,
+      "firstFrameMs": 89,
+      "settledMs": 524,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 325,
+      "longTaskMaxMs": 241,
+      "longTasks": [
+        [
+          1,
+          84
+        ],
+        [
+          150,
+          241
+        ]
+      ],
+      "mutations": 2,
+      "fetchCount": 5,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query"
+      ],
+      "domNodes": 15501,
+      "activeTab": "cp",
+      "paint": {
+        "count": 2,
+        "busyPaints": 1,
+        "blankVisibleMs": 217,
+        "blankAnyMs": 217,
+        "log": [
+          [
+            29,
+            48,
+            48,
+            18,
+            1294
+          ],
+          [
+            217,
+            48,
+            0,
+            0,
+            1294
+          ]
+        ],
+        "windows": [
+          [
+            1200,
+            29,
+            139
+          ],
+          [
+            1400,
+            30,
+            392
+          ],
+          [
+            1000,
+            146,
+            392
+          ],
+          [
+            1600,
+            456,
+            510
+          ],
+          [
+            800,
+            459,
+            524
+          ]
+        ]
+      },
+      "hash": "8268e38ebdce9ad9",
+      "visibleHash": "8268e38ebdce9ad9",
+      "colTop": "30px",
+      "structHash": "09e1b90f0c9405b8",
+      "stateHash": "8908df119ebd5aa7",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 536852,
+        "scrollTop": 55000,
+        "scrollLeft": 0,
+        "headerTop": -54860,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "cp:all-scroll-200000px",
+      "syncMs": 0,
+      "firstFrameMs": 78,
+      "settledMs": 450,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 268,
+      "longTaskMaxMs": 194,
+      "longTasks": [
+        [
+          1,
+          74
+        ],
+        [
+          147,
+          194
+        ]
+      ],
+      "mutations": 2,
+      "fetchCount": 5,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/query"
+      ],
+      "domNodes": 15484,
+      "activeTab": "cp",
+      "paint": {
+        "count": 2,
+        "busyPaints": 1,
+        "blankVisibleMs": 190,
+        "blankAnyMs": 190,
+        "log": [
+          [
+            27,
+            48,
+            48,
+            18,
+            6056
+          ],
+          [
+            190,
+            48,
+            0,
+            0,
+            6056
+          ]
+        ],
+        "windows": [
+          [
+            6000,
+            27,
+            138
+          ],
+          [
+            6200,
+            28,
+            343
+          ],
+          [
+            5800,
+            146,
+            344
+          ],
+          [
+            6400,
+            391,
+            439
+          ],
+          [
+            5600,
+            393,
+            450
+          ]
+        ]
+      },
+      "hash": "2791d257aa9dc0bc",
+      "visibleHash": "2791d257aa9dc0bc",
+      "colTop": "30px",
+      "structHash": "c7933e516d245e7b",
+      "stateHash": "e4ac110650c0e2cc",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 535978,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 10,
+      "firstFrameMs": 61,
+      "settledMs": 1764,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 10,
+      "fetchCount": 4,
+      "fetches": [
+        "/api/data-cleanup/reminder",
+        "/api/user-preferences",
+        "/api/shared-revisions",
+        "/api/backups/shared-personal"
+      ],
+      "domNodes": 15484,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-return-after-scroll:cp",
+      "syncMs": 186,
+      "firstFrameMs": 389,
+      "settledMs": 389,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 376,
+      "longTaskMaxMs": 192,
+      "longTasks": [
+        [
+          0,
+          192
+        ],
+        [
+          192,
+          184
+        ]
+      ],
+      "mutations": 166,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15484,
+      "activeTab": "cp",
+      "hash": "d4e3fd2c9bf7d6c5",
+      "visibleHash": "d4e3fd2c9bf7d6c5",
+      "colTop": "30px",
+      "structHash": "e9ae742c4c45e197",
+      "stateHash": "e4ac110650c0e2cc",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 833434,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 9,
+      "firstFrameMs": 52,
+      "settledMs": 292,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15484,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-return-after-scroll2:cp",
+      "syncMs": 265,
+      "firstFrameMs": 573,
+      "settledMs": 602,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 553,
+      "longTaskMaxMs": 279,
+      "longTasks": [
+        [
+          0,
+          274
+        ],
+        [
+          274,
+          279
+        ]
+      ],
+      "mutations": 166,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/user-preferences"
+      ],
+      "domNodes": 15484,
+      "activeTab": "cp",
+      "hash": "d4e3fd2c9bf7d6c5",
+      "visibleHash": "d4e3fd2c9bf7d6c5",
+      "colTop": "30px",
+      "structHash": "e9ae742c4c45e197",
+      "stateHash": "e4ac110650c0e2cc",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 833434,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "cp:all-scroll-top",
+      "syncMs": 0,
+      "firstFrameMs": 211,
+      "settledMs": 211,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 198,
+      "longTaskMaxMs": 198,
+      "longTasks": [
+        [
+          1,
+          198
+        ]
+      ],
+      "mutations": 1,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15461,
+      "activeTab": "cp",
+      "paint": {
+        "count": 1,
+        "busyPaints": 0,
+        "blankVisibleMs": 0,
+        "blankAnyMs": 0,
+        "log": [
+          [
+            52,
+            48,
+            0,
+            0,
+            0
+          ]
+        ],
+        "windows": []
+      },
+      "hash": "0221a74a9f8a8797",
+      "visibleHash": "0221a74a9f8a8797",
+      "colTop": "30px",
+      "structHash": "1ca9ce95988c2022",
+      "stateHash": "76b0aea96eac30db",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 526920,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-sort-header",
+      "syncMs": 1,
+      "firstFrameMs": 9,
+      "settledMs": 500,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 385,
+      "longTaskMaxMs": 284,
+      "longTasks": [
+        [
+          88,
+          101
+        ],
+        [
+          190,
+          284
+        ]
+      ],
+      "mutations": 144,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/facets"
+      ],
+      "domNodes": 15479,
+      "activeTab": "cp",
+      "hash": "57480990638b0ee9",
+      "visibleHash": "57480990638b0ee9",
+      "colTop": "30px",
+      "structHash": "94c4331837bae211",
+      "stateHash": "76b0aea96eac30db",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 822806,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-search-3char",
+      "syncMs": 4,
+      "firstFrameMs": 24,
+      "settledMs": 839,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 435,
+      "longTaskMaxMs": 277,
+      "longTasks": [
+        [
+          314,
+          90
+        ],
+        [
+          405,
+          277
+        ],
+        [
+          709,
+          68
+        ]
+      ],
+      "mutations": 144,
+      "fetchCount": 3,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/facets",
+        "/api/shared-revisions"
+      ],
+      "domNodes": 15475,
+      "activeTab": "cp",
+      "hash": "0f30cfcbe463ca92",
+      "visibleHash": "0f30cfcbe463ca92",
+      "colTop": "30px",
+      "structHash": "fd96b30c260aaae2",
+      "stateHash": "84055fd01a3b96e5",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 824364,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 182,
+        "countLine": "1634 Model · 3143 Opsiyon · 3877 Sipariş · 3877 / 24982 satır · Sipariş Qty: 12.",
+        "firstRow": "YolundaOnaylı · Üretim sonrasıKBA1KIDS BOYMert Y.Kids Boy Kn"
+      }
+    },
+    {
+      "label": "cp:all-search-clear",
+      "syncMs": 1,
+      "firstFrameMs": 17,
+      "settledMs": 624,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 300,
+      "longTaskMaxMs": 206,
+      "longTasks": [
+        [
+          259,
+          94
+        ],
+        [
+          353,
+          206
+        ]
+      ],
+      "mutations": 144,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/read-model/cp/query",
+        "/api/read-model/cp/facets"
+      ],
+      "domNodes": 15479,
+      "activeTab": "cp",
+      "hash": "57480990638b0ee9",
+      "visibleHash": "57480990638b0ee9",
+      "colTop": "30px",
+      "structHash": "94c4331837bae211",
+      "stateHash": "76b0aea96eac30db",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 822806,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "cp:all-size-50",
+      "syncMs": 52,
+      "firstFrameMs": 225,
+      "settledMs": 225,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 213,
+      "longTaskMaxMs": 161,
+      "longTasks": [
+        [
+          0,
+          52
+        ],
+        [
+          52,
+          161
+        ]
+      ],
+      "mutations": 91,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15708,
+      "activeTab": "cp",
+      "hash": "97a2395e29a84595",
+      "visibleHash": "97a2395e29a84595",
+      "colTop": "30px",
+      "structHash": "bd0a94434897c1f6",
+      "stateHash": "1afd47ecb9c82c89",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 855802,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 16479 Opsiyon · 24982 Sipariş · 24982 / 24982 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 5,
+      "firstFrameMs": 40,
+      "settledMs": 288,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15708,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-open:orders",
+      "syncMs": 54,
+      "firstFrameMs": 305,
+      "settledMs": 305,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 285,
+      "longTaskMaxMs": 225,
+      "longTasks": [
+        [
+          0,
+          60
+        ],
+        [
+          60,
+          225
+        ]
+      ],
+      "mutations": 162,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15751,
+      "activeTab": "orders",
+      "hash": "7362180fd7bdf1cd",
+      "visibleHash": "7362180fd7bdf1cd",
+      "colTop": "30px",
+      "structHash": "c2a7edfa017e8e1f",
+      "stateHash": "8c1c3b397ba11742",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 777391,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "orders:all-size-all",
+      "syncMs": 95,
+      "firstFrameMs": 282,
+      "settledMs": 577,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 271,
+      "longTaskMaxMs": 176,
+      "longTasks": [
+        [
+          0,
+          95
+        ],
+        [
+          95,
+          176
+        ]
+      ],
+      "mutations": 88,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/user-preferences"
+      ],
+      "domNodes": 15538,
+      "activeTab": "orders",
+      "hash": "da8ae33fe82f07fb",
+      "visibleHash": "da8ae33fe82f07fb",
+      "colTop": "30px",
+      "structHash": "c4e91c92399a93c0",
+      "stateHash": "504fd2fa487158f3",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 747466,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "orders:all-dom",
+      "virtual": {
+        "tr": 49,
+        "spacers": 1,
+        "virtualState": true
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 7,
+      "firstFrameMs": 41,
+      "settledMs": 181,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15538,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-repeat1:orders",
+      "syncMs": 194,
+      "firstFrameMs": 421,
+      "settledMs": 749,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 400,
+      "longTaskMaxMs": 202,
+      "longTasks": [
+        [
+          0,
+          202
+        ],
+        [
+          202,
+          198
+        ]
+      ],
+      "mutations": 162,
+      "fetchCount": 5,
+      "fetches": [
+        "/api/lcwai/status",
+        "/api/corenectum-api/status",
+        "/api/oab/auth/status",
+        "/api/shared-revisions",
+        "/api/heartbeat"
+      ],
+      "domNodes": 15538,
+      "activeTab": "orders",
+      "hash": "da8ae33fe82f07fb",
+      "visibleHash": "da8ae33fe82f07fb",
+      "colTop": "30px",
+      "structHash": "c4e91c92399a93c0",
+      "stateHash": "504fd2fa487158f3",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 747466,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "orders:all-scroll-5000px",
+      "syncMs": 0,
+      "firstFrameMs": 177,
+      "settledMs": 221,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 169,
+      "longTaskMaxMs": 169,
+      "longTasks": [
+        [
+          1,
+          169
+        ]
+      ],
+      "mutations": 1,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/user-preferences"
+      ],
+      "domNodes": 15559,
+      "activeTab": "orders",
+      "paint": {
+        "count": 1,
+        "busyPaints": 0,
+        "blankVisibleMs": 0,
+        "blankAnyMs": 0,
+        "log": [
+          [
+            56,
+            48,
+            0,
+            0,
+            104
+          ]
+        ],
+        "windows": []
+      },
+      "hash": "b4bfcbe5e7aa0631",
+      "visibleHash": "b4bfcbe5e7aa0631",
+      "colTop": "30px",
+      "structHash": "7caf8ac3b0048194",
+      "stateHash": "8f9c58936dd1bd92",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 449624,
+        "scrollTop": 5000,
+        "scrollLeft": 0,
+        "headerTop": -4860,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "orders:all-scroll-50000px",
+      "syncMs": 0,
+      "firstFrameMs": 73,
+      "settledMs": 293,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 205,
+      "longTaskMaxMs": 137,
+      "longTasks": [
+        [
+          1,
+          68
+        ],
+        [
+          153,
+          137
+        ]
+      ],
+      "mutations": 2,
+      "fetchCount": 5,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query"
+      ],
+      "domNodes": 15545,
+      "activeTab": "orders",
+      "paint": {
+        "count": 2,
+        "busyPaints": 1,
+        "blankVisibleMs": 179,
+        "blankAnyMs": 179,
+        "log": [
+          [
+            24,
+            48,
+            48,
+            18,
+            1294
+          ],
+          [
+            179,
+            48,
+            0,
+            0,
+            1294
+          ]
+        ],
+        "windows": [
+          [
+            1200,
+            20,
+            148
+          ],
+          [
+            1400,
+            20,
+            291
+          ],
+          [
+            1000,
+            21,
+            292
+          ],
+          [
+            1600,
+            21,
+            292
+          ],
+          [
+            800,
+            21,
+            293
+          ]
+        ]
+      },
+      "hash": "5cef0cd750dac2d3",
+      "visibleHash": "5cef0cd750dac2d3",
+      "colTop": "30px",
+      "structHash": "eead693a77d9045b",
+      "stateHash": "b59d84031a403615",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 452180,
+        "scrollTop": 55000,
+        "scrollLeft": 0,
+        "headerTop": -54860,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "orders:all-scroll-200000px",
+      "syncMs": 0,
+      "firstFrameMs": 75,
+      "settledMs": 440,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 322,
+      "longTaskMaxMs": 251,
+      "longTasks": [
+        [
+          1,
+          71
+        ],
+        [
+          181,
+          251
+        ]
+      ],
+      "mutations": 2,
+      "fetchCount": 5,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/query"
+      ],
+      "domNodes": 15552,
+      "activeTab": "orders",
+      "paint": {
+        "count": 2,
+        "busyPaints": 1,
+        "blankVisibleMs": 239,
+        "blankAnyMs": 239,
+        "log": [
+          [
+            20,
+            48,
+            48,
+            18,
+            6056
+          ],
+          [
+            239,
+            48,
+            0,
+            0,
+            6056
+          ]
+        ],
+        "windows": [
+          [
+            6000,
+            16,
+            166
+          ],
+          [
+            6200,
+            16,
+            179
+          ],
+          [
+            5800,
+            16,
+            440
+          ],
+          [
+            6400,
+            16,
+            440
+          ],
+          [
+            5600,
+            17,
+            440
+          ]
+        ]
+      },
+      "hash": "091b4650216b1244",
+      "visibleHash": "091b4650216b1244",
+      "colTop": "30px",
+      "structHash": "d085575d6b81b5df",
+      "stateHash": "a4c7ad3359f33bea",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 451948,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 10,
+      "firstFrameMs": 56,
+      "settledMs": 57,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15552,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-return-after-scroll:orders",
+      "syncMs": 188,
+      "firstFrameMs": 430,
+      "settledMs": 430,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 410,
+      "longTaskMaxMs": 215,
+      "longTasks": [
+        [
+          0,
+          195
+        ],
+        [
+          195,
+          215
+        ]
+      ],
+      "mutations": 162,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15552,
+      "activeTab": "orders",
+      "hash": "c5f1d92056132d33",
+      "visibleHash": "c5f1d92056132d33",
+      "colTop": "30px",
+      "structHash": "149d8a84f8db5fd1",
+      "stateHash": "a4c7ad3359f33bea",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 759820,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 8,
+      "firstFrameMs": 45,
+      "settledMs": 262,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15552,
+      "activeTab": "overview"
+    },
+    {
+      "label": "all-return-after-scroll2:orders",
+      "syncMs": 203,
+      "firstFrameMs": 407,
+      "settledMs": 427,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 392,
+      "longTaskMaxMs": 209,
+      "longTasks": [
+        [
+          0,
+          209
+        ],
+        [
+          209,
+          183
+        ]
+      ],
+      "mutations": 162,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/shared-revisions"
+      ],
+      "domNodes": 15552,
+      "activeTab": "orders",
+      "hash": "c5f1d92056132d33",
+      "visibleHash": "c5f1d92056132d33",
+      "colTop": "30px",
+      "structHash": "149d8a84f8db5fd1",
+      "stateHash": "a4c7ad3359f33bea",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 759820,
+        "scrollTop": 255000,
+        "scrollLeft": 0,
+        "headerTop": -254860,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": ""
+      }
+    },
+    {
+      "label": "orders:all-scroll-top",
+      "syncMs": 0,
+      "firstFrameMs": 194,
+      "settledMs": 523,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 182,
+      "longTaskMaxMs": 182,
+      "longTasks": [
+        [
+          1,
+          182
+        ]
+      ],
+      "mutations": 1,
+      "fetchCount": 1,
+      "fetches": [
+        "/api/user-preferences"
+      ],
+      "domNodes": 15538,
+      "activeTab": "orders",
+      "paint": {
+        "count": 1,
+        "busyPaints": 0,
+        "blankVisibleMs": 0,
+        "blankAnyMs": 0,
+        "log": [
+          [
+            47,
+            48,
+            0,
+            0,
+            0
+          ]
+        ],
+        "windows": []
+      },
+      "hash": "5a88f9bb1526d131",
+      "visibleHash": "5a88f9bb1526d131",
+      "colTop": "30px",
+      "structHash": "6503fa320cb90b35",
+      "stateHash": "504fd2fa487158f3",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 445212,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaKBD4KIDS BOYMert Y.Kids Boy KnitPIJAMA DISNEYPIJAMA88"
+      }
+    },
+    {
+      "label": "orders:all-sort-header",
+      "syncMs": 2,
+      "firstFrameMs": 14,
+      "settledMs": 477,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 307,
+      "longTaskMaxMs": 209,
+      "longTasks": [
+        [
+          115,
+          98
+        ],
+        [
+          213,
+          209
+        ]
+      ],
+      "mutations": 141,
+      "fetchCount": 2,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/facets"
+      ],
+      "domNodes": 15548,
+      "activeTab": "orders",
+      "hash": "b6170d0640367740",
+      "visibleHash": "b6170d0640367740",
+      "colTop": "30px",
+      "structHash": "2fa4ea492aa8b482",
+      "stateHash": "504fd2fa487158f3",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 749419,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaWMA1WOMENEce B.Women LicenceKAZAK HARRY POTTERKAZAK88"
+      }
+    },
+    {
+      "label": "orders:all-search-3char",
+      "syncMs": 3,
+      "firstFrameMs": 23,
+      "settledMs": 911,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 463,
+      "longTaskMaxMs": 251,
+      "longTasks": [
+        [
+          420,
+          135
+        ],
+        [
+          556,
+          251
+        ],
+        [
+          832,
+          77
+        ]
+      ],
+      "mutations": 141,
+      "fetchCount": 3,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/facets",
+        "/api/user-preferences"
+      ],
+      "domNodes": 15550,
+      "activeTab": "orders",
+      "hash": "5527d809ba3279f4",
+      "visibleHash": "5527d809ba3279f4",
+      "colTop": "30px",
+      "structHash": "3c602dbce7941fe5",
+      "stateHash": "673f0e6b2f15928b",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 750982,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 182,
+        "countLine": "1812 Model · 3669 Opsiyon · 4697 Sipariş · 4697 / 30000 satır · Sipariş Qty: 15.",
+        "firstRow": "YolundaMNA1MENCan D.Men LicenceKAZAK MARVELKAZAK880112MARVEL"
+      }
+    },
+    {
+      "label": "orders:all-search-clear",
+      "syncMs": 1,
+      "firstFrameMs": 14,
+      "settledMs": 561,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 277,
+      "longTaskMaxMs": 182,
+      "longTasks": [
+        [
+          175,
+          95
+        ],
+        [
+          270,
+          182
+        ]
+      ],
+      "mutations": 141,
+      "fetchCount": 3,
+      "fetches": [
+        "/api/read-model/orders/query",
+        "/api/read-model/orders/facets",
+        "/api/user-preferences"
+      ],
+      "domNodes": 15548,
+      "activeTab": "orders",
+      "hash": "b6170d0640367740",
+      "visibleHash": "b6170d0640367740",
+      "colTop": "30px",
+      "structHash": "2fa4ea492aa8b482",
+      "stateHash": "504fd2fa487158f3",
+      "snap": {
+        "tr": 49,
+        "th": 54,
+        "htmlBytes": 749419,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaWMA1WOMENEce B.Women LicenceKAZAK HARRY POTTERKAZAK88"
+      }
+    },
+    {
+      "label": "orders:all-size-50",
+      "syncMs": 53,
+      "firstFrameMs": 257,
+      "settledMs": 2079,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 244,
+      "longTaskMaxMs": 191,
+      "longTasks": [
+        [
+          0,
+          53
+        ],
+        [
+          53,
+          191
+        ]
+      ],
+      "mutations": 88,
+      "fetchCount": 3,
+      "fetches": [
+        "/api/user-preferences",
+        "/api/shared-revisions",
+        "/api/model-images/import-plm"
+      ],
+      "domNodes": 15762,
+      "activeTab": "orders",
+      "hash": "42ce1ec236e0ba44",
+      "visibleHash": "42ce1ec236e0ba44",
+      "colTop": "30px",
+      "structHash": "383346b8bb8d0c2d",
+      "stateHash": "8c1c3b397ba11742",
+      "snap": {
+        "tr": 50,
+        "th": 54,
+        "htmlBytes": 779484,
+        "scrollTop": 0,
+        "scrollLeft": 0,
+        "headerTop": 140,
+        "countLine": "3150 Model · 18423 Opsiyon · 30000 Sipariş · 30000 / 30000 satır · Sipariş Qty: ",
+        "firstRow": "YolundaWMA1WOMENEce B.Women LicenceKAZAK HARRY POTTERKAZAK88"
+      }
+    },
+    {
+      "label": "nav:overview",
+      "syncMs": 9,
+      "firstFrameMs": 39,
+      "settledMs": 293,
+      "timedOut": false,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "longTasks": [],
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetches": [],
+      "domNodes": 15762,
+      "activeTab": "overview"
+    }
+  ],
   "errors": [],
-  "root": "/tmp/bl-e2e-table-X6ATpL"
+  "root": "/tmp/bl-e2e-table-X6ATpL",
+  "rendererHeapMiB": 272,
+  "domNodes": 29117,
+  "jsListeners": 3082,
+  "status": "passed",
+  "finishedAt": "2026-12-06T17:50:46.639Z"
 }

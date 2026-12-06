@@ -1,12 +1,13 @@
-# Akış J · "Tümü" (sanal pencere) uzak kaydırma — durum
+# Akış J · "Tümü" (sanal pencere) uzak kaydırma — durum (2026-12-06, ~14:30 UTC)
 
-- **Durum: SÜRÜYOR** — kök neden trace ile doğrulandı, aday yazıldı (RED→GREEN), L2 bekliyor.
-- **Dal:** `claude/perf-e2e-j-virtual-scroll` · taban `e6b16c5` (`ccr-6d5d3840-os35h8`), worktree `../bl-base`.
-- **Kök neden [Doğrulandı, taban trace `probe/base-trace.json`]:** uzak kaydırma adımında gövde 3–4 kez boyanıyor:
-  1 yer tutucu (~80 ms) + 1 gerçek pencere (~190 ms) + 1–2 **aynı satırları** yeniden çizen boyama (~180–200 ms/ad.).
-  Sebep: `cpRMScheduleRepaint`/`ordersRMScheduleRepaint` her gelen pencerede (istenen ±2 ön-getirilen komşu) koşulsuz
-  `renderedStart=-1; paint()`; çizili aralık komşu pencereye hiç değmese de gövde yeniden kurulur.
-  Boyama başına döküm: yerleşim 110–125 ms, betik 60–66, paint 35, parse 10, stil 7.
-- **Aday:** `setupVirtualizedBody` çizili satır nesnelerini tutar; `repaintIfRowsChanged()` aralıktaki bir satır
-  değiştiyse yeniden kurar, aksi hâlde yalnız `paint()` (pencere değiştiyse çizer). İki zamanlayıcı bunu çağırır.
-- **Test:** `tests/virtual-body-repaint-changed-rows.test.js` tabanda 5/5 RED, adayda GREEN; ilgili 10 dosya 73/73.
+- **Durum: TAMAMLANDI.** Karar PASS (L2). Ayrıntı ve ham örnekler: `README.md`.
+- **Dal:** `claude/perf-e2e-j-virtual-scroll` · taban `e6b16c5`; kaynak değişikliği ilk commit, sonrası ölçüm + kanıt.
+- **Kök neden [Doğrulandı]:** gelen her okuma modeli penceresi (istenen + ±2 ön-getirilen komşu) sanal gövdeyi koşulsuz
+  yeniden kuruyordu; uzak kaydırma adımında 1–2 boyama aynı satırları baştan çiziyordu (~150–280 ms/ad.).
+- **Değişiklik:** `setupVirtualizedBody` çizili satır nesnelerini tutar; `repaintIfRowsChanged()` yalnız aralıkta satır
+  değiştiyse yeniden kurar. `cpRMScheduleRepaint` / `ordersRMScheduleRepaint` bunu çağırır.
+- **L2 (5 çift):** uzak kaydırma uzun görev toplamı 1967 → 1097 ms (−44%), boyama 14 → 8; ikinci seri 2522 → 1033.
+  Boş kalma: istemci payı 55 → 47 ms, toplam medyan farkı sunucu gecikmesi oynaması (§4). Bellek/DOM eşit.
+- **Eşdeğerlik:** durum 150/150; yapısal/ham 148/150 (tabanın `first:orders` A/A oynaması).
+- **Koruma (50 satır, 3 çift):** değişen kod bu kipte çalışmaz; eşdeğerlik 132/132.
+- **Yapılmayan:** tam `npm test`, PR, merge, TEST/STABLE.
