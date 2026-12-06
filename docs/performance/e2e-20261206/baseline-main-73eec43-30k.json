@@ -1,0 +1,1814 @@
+{
+ "app": "resources/app",
+ "rows": 30000,
+ "startedAt": "2026-12-06T03:12:17.927Z",
+ "server": {
+  "fixtureMs": 5003,
+  "sourceBytes": 73838308,
+  "startMs": 528,
+  "refreshColdMs": 21622,
+  "refreshWarmMs": 19085,
+  "rssMiB": 3137
+ },
+ "boot": {
+  "cold": {
+   "dclMs": 987,
+   "readyMs": 1461,
+   "openMs": 1588,
+   "postOpenSettleMs": 19823,
+   "longTasks": {
+    "count": 22,
+    "total": 3824,
+    "max": 579
+   },
+   "requests": 310,
+   "byType": {
+    "document": {
+     "count": 1,
+     "kb": 63
+    },
+    "stylesheet": {
+     "count": 33,
+     "kb": 1261
+    },
+    "script": {
+     "count": 208,
+     "kb": 3665
+    },
+    "font": {
+     "count": 4,
+     "kb": 299
+    },
+    "image": {
+     "count": 1,
+     "kb": 2
+    },
+    "fetch": {
+     "count": 63,
+     "kb": 17986
+    }
+   },
+   "topRequests": [
+    {
+     "url": "/api/page-projection/orders",
+     "kb": 5948
+    },
+    {
+     "url": "/api/page-projection/cp",
+     "kb": 4857
+    },
+    {
+     "url": "/api/read-model/cp/computed",
+     "kb": 3878
+    },
+    {
+     "url": "/api/read-model/global-flow/model",
+     "kb": 1939
+    },
+    {
+     "url": "/ui-components.css?v=8.0.37&h=84c3789d4c78027a&rev=20261129-pricing-desk-team",
+     "kb": 1122
+    },
+    {
+     "url": "/app-main.js?v=8.0.37&h=ac194d6421d8ba1c&rev=20261128-floating-fob",
+     "kb": 1111
+    },
+    {
+     "url": "/api/page-projection/overview",
+     "kb": 930
+    },
+    {
+     "url": "/i18n-dictionary.js?v=8.0.37&h=330d8dc8fffb3674",
+     "kb": 637
+    },
+    {
+     "url": "/vendor/world-atlas-countries-50m.json",
+     "kb": 227
+    },
+    {
+     "url": "/vendor/fonts/IBMPlexSans.woff2",
+     "kb": 225
+    },
+    {
+     "url": "/vendor/xlsx-style.js?v=8.0.37&h=1c7abf2993ff2cd6",
+     "kb": 140
+    },
+    {
+     "url": "/quotations.js?rev=7&v=8.0.37&h=0dd9be46842adba8",
+     "kb": 84
+    }
+   ]
+  },
+  "reload": {
+   "dclMs": 1059,
+   "readyMs": 1492,
+   "openMs": 1604,
+   "postOpenSettleMs": 19626,
+   "longTasks": {
+    "count": 20,
+    "total": 3763,
+    "max": 526
+   },
+   "requests": 310,
+   "byType": {
+    "ping": {
+     "count": 1,
+     "kb": 0
+    },
+    "document": {
+     "count": 1,
+     "kb": 63
+    },
+    "stylesheet": {
+     "count": 33,
+     "kb": 1261
+    },
+    "script": {
+     "count": 208,
+     "kb": 3665
+    },
+    "font": {
+     "count": 4,
+     "kb": 299
+    },
+    "image": {
+     "count": 1,
+     "kb": 2
+    },
+    "fetch": {
+     "count": 62,
+     "kb": 18024
+    }
+   },
+   "topRequests": [
+    {
+     "url": "/api/page-projection/orders",
+     "kb": 5948
+    },
+    {
+     "url": "/api/page-projection/cp",
+     "kb": 4857
+    },
+    {
+     "url": "/api/read-model/cp/computed",
+     "kb": 3878
+    },
+    {
+     "url": "/api/read-model/global-flow/model",
+     "kb": 1939
+    },
+    {
+     "url": "/ui-components.css?v=8.0.37&h=84c3789d4c78027a&rev=20261129-pricing-desk-team",
+     "kb": 1122
+    },
+    {
+     "url": "/app-main.js?v=8.0.37&h=ac194d6421d8ba1c&rev=20261128-floating-fob",
+     "kb": 1111
+    },
+    {
+     "url": "/api/page-projection/overview",
+     "kb": 930
+    },
+    {
+     "url": "/i18n-dictionary.js?v=8.0.37&h=330d8dc8fffb3674",
+     "kb": 637
+    },
+    {
+     "url": "/vendor/world-atlas-countries-50m.json",
+     "kb": 227
+    },
+    {
+     "url": "/vendor/fonts/IBMPlexSans.woff2",
+     "kb": 225
+    },
+    {
+     "url": "/vendor/xlsx-style.js?v=8.0.37&h=1c7abf2993ff2cd6",
+     "kb": 140
+    },
+    {
+     "url": "/quotations.js?rev=7&v=8.0.37&h=0dd9be46842adba8",
+     "kb": 84
+    }
+   ]
+  }
+ },
+ "transitions": [
+  {
+   "label": "first:cp",
+   "syncMs": 6,
+   "firstFrameMs": 18,
+   "settledMs": 943,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 3,
+   "longTaskTotalMs": 729,
+   "longTaskMaxMs": 333,
+   "mutations": 187,
+   "fetchCount": 3,
+   "fetchBytes": 624777,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/cp/facets",
+     "ms": 352,
+     "kb": 1
+    },
+    {
+     "url": "/api/fabric-cards",
+     "ms": 267,
+     "kb": 0
+    },
+    {
+     "url": "/api/read-model/cp/query",
+     "ms": 39,
+     "kb": 609
+    }
+   ],
+   "domNodes": 9761,
+   "activeTab": "cp"
+  },
+  {
+   "label": "first:orders",
+   "syncMs": 8,
+   "firstFrameMs": 35,
+   "settledMs": 1306,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 4,
+   "longTaskTotalMs": 611,
+   "longTaskMaxMs": 209,
+   "mutations": 234,
+   "fetchCount": 3,
+   "fetchBytes": 540963,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/orders/facets",
+     "ms": 320,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/orders/query",
+     "ms": 114,
+     "kb": 527
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526789751",
+     "ms": 7,
+     "kb": 0
+    }
+   ],
+   "domNodes": 15737,
+   "activeTab": "orders"
+  },
+  {
+   "label": "first:koleksiyon",
+   "syncMs": 63,
+   "firstFrameMs": 146,
+   "settledMs": 2425,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 110,
+   "longTaskMaxMs": 110,
+   "mutations": 229,
+   "fetchCount": 3,
+   "fetchBytes": 28850,
+   "fetchTop": [
+    {
+     "url": "/api/collection-lfl-reference",
+     "ms": 2317,
+     "kb": 23
+    },
+    {
+     "url": "/api/model-classes",
+     "ms": 84,
+     "kb": 0
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 38,
+     "kb": 5
+    }
+   ],
+   "domNodes": 16127,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "first:backlog",
+   "syncMs": 61,
+   "firstFrameMs": 102,
+   "settledMs": 5373,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 154,
+   "longTaskMaxMs": 92,
+   "mutations": 43,
+   "fetchCount": 7,
+   "fetchBytes": 271038,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/backlog/v3",
+     "ms": 3378,
+     "kb": 241
+    },
+    {
+     "url": "/api/read-model/backlog/delivery",
+     "ms": 1041,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/backlog/delivery",
+     "ms": 892,
+     "kb": 12
+    },
+    {
+     "url": "/api/read-model/backlog/v3",
+     "ms": 277,
+     "kb": 5
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 19,
+     "kb": 5
+    },
+    {
+     "url": "/api/lcwai/status",
+     "ms": 14,
+     "kb": 1
+    }
+   ],
+   "domNodes": 17452,
+   "activeTab": "backlog"
+  },
+  {
+   "label": "first:lfl",
+   "syncMs": 9,
+   "firstFrameMs": 41,
+   "settledMs": 2251,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 3,
+   "longTaskTotalMs": 979,
+   "longTaskMaxMs": 794,
+   "mutations": 191,
+   "fetchCount": 1,
+   "fetchBytes": 1898764,
+   "fetchTop": [
+    {
+     "url": "/api/lfl",
+     "ms": 1217,
+     "kb": 1854
+    }
+   ],
+   "domNodes": 18184,
+   "activeTab": "lfl"
+  },
+  {
+   "label": "first:quotations",
+   "syncMs": 5,
+   "firstFrameMs": 22,
+   "settledMs": 591,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 10,
+   "fetchCount": 3,
+   "fetchBytes": 7355,
+   "fetchTop": [
+    {
+     "url": "/api/user-preferences",
+     "ms": 28,
+     "kb": 7
+    },
+    {
+     "url": "/api/quotations",
+     "ms": 11,
+     "kb": 0
+    },
+    {
+     "url": "/api/quotations",
+     "ms": 4,
+     "kb": 0
+    }
+   ],
+   "domNodes": 18249,
+   "activeTab": "quotations"
+  },
+  {
+   "label": "first:priceanalysis",
+   "syncMs": 6,
+   "firstFrameMs": 28,
+   "settledMs": 681,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 448,
+   "longTaskMaxMs": 448,
+   "mutations": 28,
+   "fetchCount": 2,
+   "fetchBytes": 2094,
+   "fetchTop": [
+    {
+     "url": "/api/shared-revisions?_=1796526803772",
+     "ms": 468,
+     "kb": 0
+    },
+    {
+     "url": "/api/merch-hierarchy",
+     "ms": 28,
+     "kb": 2
+    }
+   ],
+   "domNodes": 18839,
+   "activeTab": "priceanalysis"
+  },
+  {
+   "label": "first:manufacturers",
+   "syncMs": 7,
+   "firstFrameMs": 26,
+   "settledMs": 260,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 226,
+   "longTaskMaxMs": 226,
+   "mutations": 26,
+   "fetchCount": 1,
+   "fetchBytes": 306,
+   "fetchTop": [
+    {
+     "url": "/api/email-groups",
+     "ms": 4,
+     "kb": 0
+    }
+   ],
+   "domNodes": 19158,
+   "activeTab": "manufacturers"
+  },
+  {
+   "label": "first:licensecards",
+   "syncMs": 13,
+   "firstFrameMs": 43,
+   "settledMs": 966,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 3,
+   "fetchCount": 2,
+   "fetchBytes": 1313,
+   "fetchTop": [
+    {
+     "url": "/api/license-cards",
+     "ms": 617,
+     "kb": 1
+    },
+    {
+     "url": "/api/heartbeat",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 19720,
+   "activeTab": "licensecards"
+  },
+  {
+   "label": "first:shipping",
+   "syncMs": 6,
+   "firstFrameMs": 27,
+   "settledMs": 40,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 11,
+   "fetchCount": 2,
+   "fetchBytes": 312,
+   "fetchTop": [
+    {
+     "url": "/api/views",
+     "ms": 17,
+     "kb": 0
+    },
+    {
+     "url": "/api/filter-profiles",
+     "ms": 11,
+     "kb": 0
+    }
+   ],
+   "domNodes": 19721,
+   "activeTab": "shipping"
+  },
+  {
+   "label": "first:opencosting",
+   "syncMs": 10,
+   "firstFrameMs": 50,
+   "settledMs": 178,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 105,
+   "longTaskMaxMs": 105,
+   "mutations": 20,
+   "fetchCount": 1,
+   "fetchBytes": 44,
+   "fetchTop": [
+    {
+     "url": "/api/open-costing",
+     "ms": 83,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20305,
+   "activeTab": "opencosting"
+  },
+  {
+   "label": "first:automations",
+   "syncMs": 9,
+   "firstFrameMs": 29,
+   "settledMs": 47,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 9,
+   "fetchCount": 2,
+   "fetchBytes": 371,
+   "fetchTop": [
+    {
+     "url": "/api/automations",
+     "ms": 7,
+     "kb": 0
+    },
+    {
+     "url": "/api/automations/pending-triggers",
+     "ms": 4,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20347,
+   "activeTab": "automations"
+  },
+  {
+   "label": "first:source",
+   "syncMs": 20,
+   "firstFrameMs": 41,
+   "settledMs": 130,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 38,
+   "fetchCount": 4,
+   "fetchBytes": 3582,
+   "fetchTop": [
+    {
+     "url": "/api/data-management/overview?language=tr",
+     "ms": 22,
+     "kb": 2
+    },
+    {
+     "url": "/api/data-management/integration-lab?language=tr",
+     "ms": 22,
+     "kb": 1
+    },
+    {
+     "url": "/api/merch-calendar",
+     "ms": 22,
+     "kb": 0
+    },
+    {
+     "url": "/api/fx",
+     "ms": 14,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "source"
+  },
+  {
+   "label": "first:overview",
+   "syncMs": 8,
+   "firstFrameMs": 40,
+   "settledMs": 5019,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 4,
+   "longTaskTotalMs": 632,
+   "longTaskMaxMs": 387,
+   "mutations": 42,
+   "fetchCount": 4,
+   "fetchBytes": 1986144,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/global-flow/model",
+     "ms": 4312,
+     "kb": 1939
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526811243",
+     "ms": 12,
+     "kb": 0
+    },
+    {
+     "url": "/api/data-cleanup/reminder",
+     "ms": 6,
+     "kb": 0
+    },
+    {
+     "url": "/api/backups/shared-personal",
+     "ms": 6,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "overview"
+  },
+  {
+   "label": "repeat:cp",
+   "syncMs": 193,
+   "firstFrameMs": 419,
+   "settledMs": 419,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 398,
+   "longTaskMaxMs": 199,
+   "mutations": 166,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "repeat:orders",
+   "syncMs": 200,
+   "firstFrameMs": 420,
+   "settledMs": 420,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 404,
+   "longTaskMaxMs": 210,
+   "mutations": 162,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "repeat:koleksiyon",
+   "syncMs": 6,
+   "firstFrameMs": 57,
+   "settledMs": 321,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 7,
+   "fetchCount": 1,
+   "fetchBytes": 279,
+   "fetchTop": [
+    {
+     "url": "/api/shared-revisions?_=1796526818256",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "repeat:backlog",
+   "syncMs": 8,
+   "firstFrameMs": 64,
+   "settledMs": 246,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 12,
+   "fetchCount": 1,
+   "fetchBytes": 6895,
+   "fetchTop": [
+    {
+     "url": "/api/user-preferences",
+     "ms": 19,
+     "kb": 7
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "backlog"
+  },
+  {
+   "label": "repeat:lfl",
+   "syncMs": 90,
+   "firstFrameMs": 118,
+   "settledMs": 118,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 92,
+   "longTaskMaxMs": 92,
+   "mutations": 144,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "lfl"
+  },
+  {
+   "label": "repeat:quotations",
+   "syncMs": 5,
+   "firstFrameMs": 27,
+   "settledMs": 577,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 10,
+   "fetchCount": 3,
+   "fetchBytes": 7355,
+   "fetchTop": [
+    {
+     "url": "/api/quotations",
+     "ms": 16,
+     "kb": 0
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 16,
+     "kb": 7
+    },
+    {
+     "url": "/api/quotations",
+     "ms": 8,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "quotations"
+  },
+  {
+   "label": "repeat:priceanalysis",
+   "syncMs": 56,
+   "firstFrameMs": 79,
+   "settledMs": 79,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 57,
+   "longTaskMaxMs": 57,
+   "mutations": 25,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "priceanalysis"
+  },
+  {
+   "label": "repeat:manufacturers",
+   "syncMs": 16,
+   "firstFrameMs": 37,
+   "settledMs": 37,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 1,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "manufacturers"
+  },
+  {
+   "label": "repeat:licensecards",
+   "syncMs": 34,
+   "firstFrameMs": 66,
+   "settledMs": 66,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 2,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "licensecards"
+  },
+  {
+   "label": "repeat:shipping",
+   "syncMs": 12,
+   "firstFrameMs": 36,
+   "settledMs": 497,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 9,
+   "fetchCount": 1,
+   "fetchBytes": 1973,
+   "fetchTop": [
+    {
+     "url": "/api/merch-hierarchy",
+     "ms": 5,
+     "kb": 2
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "shipping"
+  },
+  {
+   "label": "repeat:opencosting",
+   "syncMs": 49,
+   "firstFrameMs": 73,
+   "settledMs": 411,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 1,
+   "longTaskTotalMs": 53,
+   "longTaskMaxMs": 53,
+   "mutations": 12,
+   "fetchCount": 1,
+   "fetchBytes": 279,
+   "fetchTop": [
+    {
+     "url": "/api/shared-revisions?_=1796526825262",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "opencosting"
+  },
+  {
+   "label": "repeat:automations",
+   "syncMs": 7,
+   "firstFrameMs": 36,
+   "settledMs": 56,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 6,
+   "fetchCount": 3,
+   "fetchBytes": 1295,
+   "fetchTop": [
+    {
+     "url": "/api/oab/auth/status",
+     "ms": 8,
+     "kb": 0
+    },
+    {
+     "url": "/api/corenectum-api/status",
+     "ms": 7,
+     "kb": 0
+    },
+    {
+     "url": "/api/lcwai/status",
+     "ms": 5,
+     "kb": 1
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "automations"
+  },
+  {
+   "label": "repeat:source",
+   "syncMs": 25,
+   "firstFrameMs": 47,
+   "settledMs": 109,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 74,
+   "fetchCount": 6,
+   "fetchBytes": 3837,
+   "fetchTop": [
+    {
+     "url": "/api/data-management/overview?language=tr",
+     "ms": 26,
+     "kb": 2
+    },
+    {
+     "url": "/api/data-management/integration-lab?language=tr",
+     "ms": 26,
+     "kb": 1
+    },
+    {
+     "url": "/api/merch-calendar",
+     "ms": 25,
+     "kb": 0
+    },
+    {
+     "url": "/api/fx",
+     "ms": 24,
+     "kb": 0
+    },
+    {
+     "url": "/api/fx",
+     "ms": 12,
+     "kb": 0
+    },
+    {
+     "url": "/api/heartbeat",
+     "ms": 4,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "source"
+  },
+  {
+   "label": "repeat:overview",
+   "syncMs": 7,
+   "firstFrameMs": 41,
+   "settledMs": 41,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "overview"
+  },
+  {
+   "label": "repeat2:cp",
+   "syncMs": 183,
+   "firstFrameMs": 407,
+   "settledMs": 407,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 393,
+   "longTaskMaxMs": 204,
+   "mutations": 166,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "repeat2:orders",
+   "syncMs": 172,
+   "firstFrameMs": 372,
+   "settledMs": 372,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 357,
+   "longTaskMaxMs": 180,
+   "mutations": 162,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "repeat2:koleksiyon",
+   "syncMs": 6,
+   "firstFrameMs": 49,
+   "settledMs": 49,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 7,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "repeat2:overview",
+   "syncMs": 7,
+   "firstFrameMs": 32,
+   "settledMs": 561,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 5,
+   "fetchCount": 1,
+   "fetchBytes": 6895,
+   "fetchTop": [
+    {
+     "url": "/api/user-preferences",
+     "ms": 18,
+     "kb": 7
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "overview"
+  },
+  {
+   "label": "interact-open:cp",
+   "syncMs": 187,
+   "firstFrameMs": 446,
+   "settledMs": 463,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 428,
+   "longTaskMaxMs": 236,
+   "mutations": 166,
+   "fetchCount": 1,
+   "fetchBytes": 279,
+   "fetchTop": [
+    {
+     "url": "/api/shared-revisions?_=1796526832348",
+     "ms": 8,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "interact-open:orders",
+   "syncMs": 176,
+   "firstFrameMs": 429,
+   "settledMs": 429,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 411,
+   "longTaskMaxMs": 229,
+   "mutations": 162,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "interact-open:koleksiyon",
+   "syncMs": 8,
+   "firstFrameMs": 59,
+   "settledMs": 59,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 7,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "after-reload:cp",
+   "syncMs": 5,
+   "firstFrameMs": 26,
+   "settledMs": 958,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 3,
+   "longTaskTotalMs": 672,
+   "longTaskMaxMs": 296,
+   "mutations": 187,
+   "fetchCount": 3,
+   "fetchBytes": 624778,
+   "fetchTop": [
+    {
+     "url": "/api/fabric-cards",
+     "ms": 357,
+     "kb": 0
+    },
+    {
+     "url": "/api/read-model/cp/facets",
+     "ms": 300,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/cp/query",
+     "ms": 129,
+     "kb": 609
+    }
+   ],
+   "domNodes": 9763,
+   "activeTab": "cp"
+  },
+  {
+   "label": "after-reload:orders",
+   "syncMs": 7,
+   "firstFrameMs": 38,
+   "settledMs": 1300,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 5,
+   "longTaskTotalMs": 712,
+   "longTaskMaxMs": 246,
+   "mutations": 234,
+   "fetchCount": 3,
+   "fetchBytes": 541099,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/orders/facets",
+     "ms": 300,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/orders/query",
+     "ms": 26,
+     "kb": 527
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526882687",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 15739,
+   "activeTab": "orders"
+  }
+ ],
+ "interactions": [
+  {
+   "label": "cp:search-1char",
+   "syncMs": 3,
+   "firstFrameMs": 22,
+   "settledMs": 3612,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 3,
+   "longTaskTotalMs": 426,
+   "longTaskMaxMs": 246,
+   "mutations": 144,
+   "fetchCount": 3,
+   "fetchBytes": 624813,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/cp/query",
+     "ms": 2528,
+     "kb": 608
+    },
+    {
+     "url": "/api/read-model/cp/facets",
+     "ms": 769,
+     "kb": 1
+    },
+    {
+     "url": "/api/model-images/import-plm",
+     "ms": 432,
+     "kb": 1
+    }
+   ],
+   "domNodes": 20775,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:search-3char",
+   "syncMs": 1,
+   "firstFrameMs": 21,
+   "settledMs": 541,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 279,
+   "longTaskMaxMs": 196,
+   "mutations": 144,
+   "fetchCount": 2,
+   "fetchBytes": 624686,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/cp/facets",
+     "ms": 199,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/cp/query",
+     "ms": 56,
+     "kb": 609
+    }
+   ],
+   "domNodes": 20808,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:search-clear",
+   "syncMs": 1,
+   "firstFrameMs": 15,
+   "settledMs": 923,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 273,
+   "longTaskMaxMs": 194,
+   "mutations": 144,
+   "fetchCount": 3,
+   "fetchBytes": 624659,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/cp/facets",
+     "ms": 226,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/cp/query",
+     "ms": 30,
+     "kb": 609
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526839357",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:scroll-5000px",
+   "syncMs": 0,
+   "firstFrameMs": 22,
+   "settledMs": 22,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:scroll-50000px",
+   "syncMs": 0,
+   "firstFrameMs": 4,
+   "settledMs": 4,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:scroll-top",
+   "syncMs": 0,
+   "firstFrameMs": 21,
+   "settledMs": 21,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:sort-header",
+   "syncMs": 4,
+   "firstFrameMs": 11,
+   "settledMs": 11,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "cp"
+  },
+  {
+   "label": "cp:dom",
+   "rows": {
+    "tr": 50,
+    "nodes": 20770,
+    "img": 102
+   }
+  },
+  {
+   "label": "orders:search-1char",
+   "syncMs": 2,
+   "firstFrameMs": 18,
+   "settledMs": 1527,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 275,
+   "longTaskMaxMs": 198,
+   "mutations": 141,
+   "fetchCount": 3,
+   "fetchBytes": 547141,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/orders/query",
+     "ms": 1008,
+     "kb": 527
+    },
+    {
+     "url": "/api/read-model/orders/facets",
+     "ms": 251,
+     "kb": 1
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 15,
+     "kb": 7
+    }
+   ],
+   "domNodes": 20775,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:search-3char",
+   "syncMs": 1,
+   "firstFrameMs": 20,
+   "settledMs": 991,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 301,
+   "longTaskMaxMs": 215,
+   "mutations": 141,
+   "fetchCount": 5,
+   "fetchBytes": 545782,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/orders/facets",
+     "ms": 224,
+     "kb": 1
+    },
+    {
+     "url": "/api/read-model/orders/query",
+     "ms": 57,
+     "kb": 525
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 16,
+     "kb": 7
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526846362",
+     "ms": 6,
+     "kb": 0
+    },
+    {
+     "url": "/api/heartbeat",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20795,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:search-clear",
+   "syncMs": 1,
+   "firstFrameMs": 24,
+   "settledMs": 558,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 2,
+   "longTaskTotalMs": 313,
+   "longTaskMaxMs": 202,
+   "mutations": 141,
+   "fetchCount": 3,
+   "fetchBytes": 547400,
+   "fetchTop": [
+    {
+     "url": "/api/read-model/orders/facets",
+     "ms": 213,
+     "kb": 1
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 56,
+     "kb": 7
+    },
+    {
+     "url": "/api/read-model/orders/query",
+     "ms": 31,
+     "kb": 527
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:scroll-5000px",
+   "syncMs": 0,
+   "firstFrameMs": 22,
+   "settledMs": 638,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 1,
+   "fetchBytes": 6895,
+   "fetchTop": [
+    {
+     "url": "/api/user-preferences",
+     "ms": 18,
+     "kb": 7
+    }
+   ],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:scroll-50000px",
+   "syncMs": 0,
+   "firstFrameMs": 28,
+   "settledMs": 28,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:scroll-top",
+   "syncMs": 0,
+   "firstFrameMs": 19,
+   "settledMs": 19,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:sort-header",
+   "syncMs": 3,
+   "firstFrameMs": 10,
+   "settledMs": 10,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20770,
+   "activeTab": "orders"
+  },
+  {
+   "label": "orders:dom",
+   "rows": {
+    "tr": 50,
+    "nodes": 20770,
+    "img": 102
+   }
+  },
+  {
+   "label": "koleksiyon:search-1char",
+   "syncMs": 2,
+   "firstFrameMs": 9,
+   "settledMs": 1051,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 80,
+   "fetchCount": 3,
+   "fetchBytes": 7308,
+   "fetchTop": [
+    {
+     "url": "/api/model-classes",
+     "ms": 36,
+     "kb": 0
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 20,
+     "kb": 7
+    },
+    {
+     "url": "/api/shared-revisions?_=1796526853369",
+     "ms": 5,
+     "kb": 0
+    }
+   ],
+   "domNodes": 20778,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:search-3char",
+   "syncMs": 1,
+   "firstFrameMs": 16,
+   "settledMs": 225,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 79,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20778,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:search-clear",
+   "syncMs": 1,
+   "firstFrameMs": 16,
+   "settledMs": 244,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 79,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20771,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:scroll-5000px",
+   "syncMs": 0,
+   "firstFrameMs": 14,
+   "settledMs": 14,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": "no scroller",
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20771,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:scroll-50000px",
+   "syncMs": 0,
+   "firstFrameMs": 4,
+   "settledMs": 4,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": "no scroller",
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20771,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:scroll-top",
+   "syncMs": 0,
+   "firstFrameMs": 5,
+   "settledMs": 5,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": "no scroller",
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20771,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:sort-header",
+   "syncMs": 3,
+   "firstFrameMs": 10,
+   "settledMs": 10,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 0,
+   "fetchBytes": 0,
+   "fetchTop": [],
+   "domNodes": 20771,
+   "activeTab": "koleksiyon"
+  },
+  {
+   "label": "koleksiyon:dom",
+   "rows": {
+    "tr": 0,
+    "nodes": 20771,
+    "img": 102
+   }
+  },
+  {
+   "label": "data-refresh:page-settle",
+   "syncMs": 1500,
+   "firstFrameMs": 1504,
+   "settledMs": 1538,
+   "timedOut": false,
+   "busy": null,
+   "holds": 0,
+   "actionError": null,
+   "longTaskCount": 0,
+   "longTaskTotalMs": 0,
+   "longTaskMaxMs": 0,
+   "mutations": 0,
+   "fetchCount": 2,
+   "fetchBytes": 9415,
+   "fetchTop": [
+    {
+     "url": "/api/model-images/import-plm",
+     "ms": 438,
+     "kb": 1
+    },
+    {
+     "url": "/api/user-preferences",
+     "ms": 17,
+     "kb": 9
+    }
+   ],
+   "domNodes": 15739,
+   "activeTab": "orders"
+  }
+ ],
+ "errors": [],
+ "rendererHeapMiB": 438,
+ "status": "passed",
+ "finishedAt": "2026-12-06T03:15:02.765Z",
+ "mainSha": "73eec43",
+ "environment": "Linux cloud container, 4 vCPU, 15 GiB, Node 22.23.5, headless Chromium (Playwright), tek koşu"
+}
