@@ -32,6 +32,22 @@ kira zaman aşımı **test edilmedi** [Bilinmiyor].
 | Fiyat Masası: model başına tek onay, damga yarışı, bozuk hub dosyası, ekip yayılımı | FAIL — P1 (F-B2…F-B5) |
 | Yetki: gizli talep görünmez/yazılamaz; yetkisi düşürülenin çevrimiçi yazımı 403 | PASS |
 
+## Düzeltme durumu — Koleksiyon (dal `claude/ecstatic-bohr-v01tjf`, 2026-12-06)
+
+Aynı E2E sürücüsü düzeltilmiş kodla yeniden koşuldu (`--phases C1,C2,C3,C4,Z`, 10 cihaz):
+**143 PASS / 1 FAIL** (önceki: C1'de 9 kayıp + 4 çift model, 5–7 kayıp tohum notu).
+
+| # | Durum | Not |
+|---|---|---|
+| K1 | Düzeltildi | Kalıcı `recordId`; sunucu başka kaydın satırına yazımı `row-identity` ile reddeder, taşınan kimliği bildirir; sunucu rekey'i tekil grup/varyantı düşürür. Çoklu görünüm de aynı kuralla. |
+| K2/K3 | Düzeltildi | Paylaşılan sayfada satır çakışması alan bazında birleşir; aynı alanda kaybeden değer Senkron çakışmalarına yazılır. **Ek kök neden** (bu turda bulundu): yeniden temel alma (rebase) yerel tabloyu sunucu isteğinden ÖNCE kopyalıyordu; istek sürerken yazılan model kodu/not eziliyordu (main'de de var). |
+| K4 | Düzeltildi | Öğe bazında üç yönlü birleşim; bir tarafta silinip diğerinde düzenlenen öğede düzenleme kalır. |
+| K5 | Kısmen (P3, tasarım gereği) | Ertelenen uzak değişiklik, klavyeyle tamamlanan kayıttan ve düzenleyiciyi kaldıran yeniden temel almadan sonra olay tabanlı sürdürülür (mevcut "odaklı düzenleyicide zamanlayıcı yok" sözleşmesi korunur). Kalan tek FAIL: kullanıcının imleci hücre düzenleyicisinde açıkken güncelleme bilinçli olarak bekletiliyor; odaktan çıkınca 2 sn içinde geldi. |
+| K6 | Düzeltildi | Çözüm sonucu gerçek durumu kaydeder; "Benimkini koru" hiçbir şey yazmaz. |
+| Yeni | Düzeltildi | Açılış yazım kurtarması worker thread'de de çalışıp ana iş parçacığının süren yazımını tamamlıyordu → `/api/user-preferences` 503. Artık yalnız ana iş parçacığında. |
+
+Fiyat Masası bulguları (F-B1…F-B8) ayrı dalda düzeltiliyor (`claude/e2e10-pricing-sync`).
+
 ## Bulgular — Koleksiyon
 
 ### K1 · P0 — Farklı cihazlarda eşzamanlı eklenen yeni satırlar birbirine karışıyor / kayboluyor [Doğrulandı]

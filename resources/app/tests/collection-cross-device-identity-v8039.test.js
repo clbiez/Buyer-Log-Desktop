@@ -274,10 +274,10 @@ test('K6: çakışma çözümü gerçek sonucu kaydeder', async () => {
   assert.match(SERVER, /\} else if \(!current\) \{\s*return 'row-deleted';/);
 });
 
-test('K5: ertelenen uzak değişiklik olay kaçırılsa da düzenleyici kapanınca uygulanır; kirli durumda düşürülmez', () => {
-  assert.match(APP_MAIN, /if\(kolHasActiveWorkspaceEditor\(\)\|\|kolWorkspaceSaving\|\|kolWorkspaceSaveTimer\)\{kolWatchDeferredRemoteChanges\(\);return;\}\s*kolResumeDeferredRemoteChanges\(\);/);
-  assert.match(APP_MAIN, /kolRemoteReloadPendingOwner=ownerId;\s*return;\s*\}\s*if\(kolHasActiveWorkspaceEditor\(\)\)\{kolRemoteReloadPendingOwner=ownerId;kolWatchDeferredRemoteChanges\(\);return;\}/);
-  assert.match(APP_MAIN, /kolDeferredPatches=deferred;\s*if\(deferred\.length\)kolWatchDeferredRemoteChanges\(\);/);
+test('K5: rebase yeniden çizimi düzenleyiciyi kaldırırsa ertelenen değişiklik sürer; kirli durumda düşürülmez; yoklama yok', () => {
+  assert.match(APP_MAIN, /renderKol\(\);scheduleOverviewCollectionSummaryRender\(\);\s*\/\/[^\n]*\n[^\n]*\n\s*if\(!kolHasActiveWorkspaceEditor\(\)\)kolResumeDeferredRemoteChanges\(\);/);
+  assert.match(APP_MAIN, /kolRemoteReloadPendingOwner=ownerId;\s*return;\s*\}\s*if\(kolHasActiveWorkspaceEditor\(\)\)\{kolRemoteReloadPendingOwner=ownerId;return;\}/);
+  assert.doesNotMatch(APP_MAIN, /kolWatchDeferredRemoteChanges/);
 });
 
 test('K5: klavyeyle tamamlanan kayıttan sonra ertelenen uzak değişiklik beklemez', () => {

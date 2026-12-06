@@ -58,6 +58,7 @@ function client({ rows, baseRows = rows, revision, own = true, nextId = 1, remot
     kolNormalizeStatusCatalog: list => list || [], kolNormalizeLflCountryExclusions: list => list || [],
     kolIsOwnWorkspace: () => own, kolPersistPendingWorkspace: () => true, kolReportReplication: () => {}, kolWorkspaceLocalKey: () => 'k',
     refreshSubmfrList: () => {}, loadKolColState: () => {}, renderKol: () => {}, scheduleOverviewCollectionSummaryRender: () => {}, updateKolUndoRedoButtons: () => {},
+    kolHasActiveWorkspaceEditor: () => false, kolResumeDeferredRemoteChanges: () => {},
     showToast: () => {}, console: { warn: () => {} }, localStorage: { setItem: () => {} }, appLang: 'tr', JSON, Map, Set, Number, String, Math, Object, Array,
     window: {},
     fetch: async () => ({ ok: true, json: async () => ({ workspace: clone(remote) }) }),

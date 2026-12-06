@@ -28296,6 +28296,9 @@ async function kolRebaseOwnWorkspace(ownerId){
   for(const [from,to] of domMoves)kolRetargetRowDom(from,'__kolmv__'+to);
   for(const [,to] of domMoves)kolRetargetRowDom('__kolmv__'+to,to);
   refreshSubmfrList();loadKolColState({preserveCustom:true});renderKol();scheduleOverviewCollectionSummaryRender();
+  // Yeniden çizim açık düzenleyiciyi DOM'dan kaldırırsa focusout gelmez: ertelenen uzak
+  // değişiklik burada sürdürülür (zamanlayıcıyla yoklama yok).
+  if(!kolHasActiveWorkspaceEditor())kolResumeDeferredRemoteChanges();
   try{localStorage.setItem(kolWorkspaceLocalKey(ownerId),JSON.stringify({rows:kolRows.map(kolPersistableRow),manufacturers:kolManufacturersForPersistence(),customColumns:kolCustomCols,statusCatalog:kolStatusEntries(),nextId:kolNextId,_revision:kolWorkspaceRevision}));}catch(_){}
   kolPersistPendingWorkspace('rebased');
   return true;
@@ -45679,7 +45682,6 @@ function kolApplyRemotePatches(rowPatches){
   if(applied&&typeof window!=='undefined')window.BLCollectionModelGroups?.invalidateValueReader?.(kolRows);
   if(appliedItems.length)kolRebaseHistoryOnRemotePatches(appliedItems);
   kolDeferredPatches=deferred;
-  if(deferred.length)kolWatchDeferredRemoteChanges();
   if(appliedItems.length&&kolBaseline&&kolBaseline.ownerId===kolWorkspaceOwnerId){
     // Yalnız gerçekten uygulanan yamalar baseline'a geçer. Bekletilen satırı
     // baseline'a erken yazmak, yerel farkın kaydedilmeden "temiz" görünmesine yol açardı.
@@ -45707,7 +45709,7 @@ function kolApplyRemotePatches(rowPatches){
         const pricingChanged=kolSyncRulePricing({save:true});
         if(licensorChanged&&!pricingChanged)saveKolRows();
       }
-      kolRemoteRenderPendingOwner=kolWorkspaceOwnerId;kolWatchDeferredRemoteChanges();
+      kolRemoteRenderPendingOwner=kolWorkspaceOwnerId;
     }else {kolRemoteRenderPendingOwner='';renderKol();kolHighlightRemoteRows(touched);}
     scheduleOverviewCollectionSummaryRender();
     try{localStorage.setItem(kolWorkspaceLocalKey(kolWorkspaceOwnerId),JSON.stringify({rows:kolRows,manufacturers:kolManufacturersForPersistence(),customColumns:kolCustomCols,statusCatalog:kolStatusEntries(),nextId:kolNextId,_revision:kolWorkspaceRevision}));}catch(_){}
@@ -45728,20 +45730,6 @@ function kolHighlightRemoteRows(ids){
       });
     });
   });
-}
-/* 8.0.39 — Ertelenen değişiklik yalnız odak/işaretçi olayına bağlı kalmaz: düzenleyici
-   olay kaçırılarak kapandıysa (kayıt sürerken bırakılan odak gibi) değişiklik süresiz
-   beklerdi. Zamanlayıcı yalnız ertelenmiş değişiklik varken çalışır; düzenleyici
-   açıkken hiçbir şey yapmaz (kullanıcının girişi bölünmez). */
-let kolDeferredWatchTimer=0;
-function kolWatchDeferredRemoteChanges(){
-  if(kolDeferredWatchTimer)return;
-  kolDeferredWatchTimer=setTimeout(()=>{
-    kolDeferredWatchTimer=0;
-    if(!kolDeferredPatches.length&&!kolRemoteReloadPendingOwner&&!kolRemoteRenderPendingOwner)return;
-    if(kolHasActiveWorkspaceEditor()||kolWorkspaceSaving||kolWorkspaceSaveTimer){kolWatchDeferredRemoteChanges();return;}
-    kolResumeDeferredRemoteChanges();
-  },1500);
 }
 // Ertelenen yamalar, kullanıcı düzenlemeyi bitirir bitirmez uygulanır.
 function kolResumeDeferredRemoteChanges(){
@@ -45828,7 +45816,7 @@ async function kolHandleRemoteChange(ownerId,payload){
     kolRemoteReloadPendingOwner=ownerId;
     return;
   }
-  if(kolHasActiveWorkspaceEditor()){kolRemoteReloadPendingOwner=ownerId;kolWatchDeferredRemoteChanges();return;}
+  if(kolHasActiveWorkspaceEditor()){kolRemoteReloadPendingOwner=ownerId;return;}
   kolRemoteReloadPendingOwner='';
   // Temiz duruma dönüldü: bir sonraki kirli epizot yeniden uyarabilsin.
   kolRemoteChangeNoticeShown=false;
