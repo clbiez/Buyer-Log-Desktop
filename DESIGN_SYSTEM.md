@@ -125,14 +125,14 @@ diğer grafik işaretçilerine veya kart/kontrol köşelerine uygulanmaz.
    ve kılavuz vurguları çerçeve oluşturmaz.
 2. Yoğun tablonun gövdesi: hücre altında tek düşük kontrastlı yatay
    `--ui-row-divider`. Dikey gövde ızgarası yoktur. Satırda yerel
-   değişiklik (`rowDirty`) varsa, ilk hücrede `--ui-warning` renkli ince
-   sol gösterge; seçim varsa `--ui-accent` gösterge ve `--ui-selected` yüzeyi
-   bulunur. Seçim, düzenleme ve klavye davranışı JS'de değiştirilmez.
+   değişiklik (`rowDirty`) varsa ilk hücrede teyel (§10.2); seçim varsa
+   `--ui-accent` gösterge ve `--ui-selected` yüzeyi bulunur. Seçim, düzenleme
+   ve klavye davranışı JS'de değiştirilmez.
 3. Kullanıcının açık seçimi: CP, Siparişler ve Koleksiyon’da ana sütun grupları
    arasında **1px `--ui-group-divider`**, hem `.groupRow th.groupDivider` hem
    `.colRow th.groupBoundary` üzerinde. Satır gövdesine taşınmaz.
-4. CP, Siparişler ve Koleksiyon'da alt sütun başlıkları arasında 1px
-   `--ui-row-divider` bulunur. Grup adı yatay kaydırmada kendi sütunlarının
+4. CP, Siparişler ve Koleksiyon'da alt sütun başlıkları arasında sütun
+   ayracı dikişi (§10.2) bulunur. Grup adı yatay kaydırmada kendi sütunlarının
    **görünür bölümünde ortalanır**; frozen sütunları kapatmaz, veri hücrelerine
    dokunmaz.
 5. Grafik eksen/kılavuzları veri okumak içindir; `--ui-chart-grid` kullanır.
@@ -141,16 +141,16 @@ diğer grafik işaretçilerine veya kart/kontrol köşelerine uygulanmaz.
    boş durumlar ve menü öğeleri dahil; §2); giriş alanları `--ui-field-border` (§5). Checkbox'ta durum
    okunabilirliği, kullanıcı avatarında logo ile aynı kare biçim ve ince kenarlık uygulanır.
    Ürün sahibi kararıyla tablo içi istisna — ortak hücre kartları (`blCell*`;
-   Artwork Detayı ve Kumaş, Koleksiyon/CP/Siparişler): kart (`.blCellChip`) 1px
-   `--ui-group-divider` sınır ve sayı/değer bölmesinde aynı tokenla iç ayraç;
-   etiket (`.blCellTag[data-tone]`) kendi grafik tonunun (sürdürülebilirlikte
-   `--ui-success`) %45 karışımıyla 1px sınır. Koleksiyon Durum rozeti
+   Artwork Detayı ve Kumaş, Koleksiyon/CP/Siparişler): kart (`.blCellChip`)
+   `--ui-stitch-quiet` dikiş sınırı ve sayı/değer bölmesinde 1px `--ui-group-divider`
+   iç ayraç; etiket (`.blCellTag[data-tone]`) kendi grafik tonunda (sürdürülebilirlikte
+   `--ui-success`) `--ui-stitch-tone` dikiş sınırı. Koleksiyon Durum rozeti
    (`td.kolStatusTd select.kolStatusNoArrow`) hücreyi doldurmaz; durum renginin
-   %12 zemini ve %45 karışımlı 1px sınırıyla etiket kadar geniş rozettir.
+   %12 zemininde, etiket kadar geniş askı etiketidir (§10.2).
    Fiyat özetleri (Teklif & Onay, Previous Season/LFL/Sezon Etkisi, Endeksmatik,
    Landed Özeti) aynı bileşenle alt alta `.blCellStack` satırları kullanır; üretici
-   kutusu (`.blCellMfr`) 1px `--ui-group-divider`, onaylıda `--ui-success` %55
-   karışımlı sınır taşır; fark etiketleri `good`/`bad` tonudur. Kullanıcının yazdığı
+   kutusu (`.blCellMfr`) `--ui-stitch-quiet`, onaylıda `--ui-success` tonunda
+   `--ui-stitch-tone` dikiş taşır; fark etiketleri `good`/`bad` tonudur. Kullanıcının yazdığı
    alanlar (Hedef Fiyat, FOB girişi, TR fiyatı, kur) kart olmaz, düz sayı kalır.
    İstisnalar `tests/ui-manifest-contract.test.js` içinde tam selector/değerle
    sabitlenir; başka hücre bileşenine genişletilmez.
@@ -428,6 +428,10 @@ kullanıcı avatarı bu dilin dışındadır; dikiş, doku veya renk uygulanmaz.
 | `--ui-stitch-baste` | `2px dashed` | teyel: kaydedilmemiş değişiklik |
 | `--ui-stitch-run-x`, `-run-y` | koşu dikişi deseni | `background-image`; kenarlık kullanılamayan şekiller |
 | `--ui-stitch-bias`, `-bias-on-ink` | verev iplik deseni | overlok kenarı, kaydırma çubuğu |
+| `--ui-stitch-tone`, `--ui-stitch-run-tone` | `currentColor` tonunda dikiş / koşu deseni | tablo içi ton etiketi, durum askı etiketi |
+| `--ui-stitch-quiet` | `1px dashed` + grup çizgisi | tonsuz tablo içi kart (`.blCellChip`, `.blCellMfr`) |
+| `--ui-stitch-run-y-on-ink`, `--ui-stitch-baste-y`, `-baste-y-on-ink` | dikey koşu / teyel deseni | seçim şeridi dolgusu, satır teyeli |
+| `--ui-tag-hole` | `currentColor` delik | askı etiketi deliği (Koleksiyon durumu) |
 | `--ui-knit-mask` | ilmek maskesi | örülen sıra (yükleme / ilerleme) |
 
 `border*` ve `outline` yalnız `var(--ui-stitch…)` tam değeriyle dikiş çizer
@@ -470,8 +474,34 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
 - **Kaydırma çubuğu:** tutamak `--ui-scrollbar-thumb` + `--ui-scrollbar-stitch` (verev);
   koyu temada parlamaması için grup çizgisi zeminindedir. Global `scrollbar-color` /
   `scrollbar-width` kullanılmaz; Chromium'da bunlar `::-webkit-scrollbar` çizimini kapatır.
-- **Teyel:** tablo dışında alan düzeyinde kaydedilmemiş durum sınıfı yoktur. Bu nedenle henüz
-  uygulanmadı; rozet/uyarı adayları ürün kararını bekler.
+- **Teyel:** kaydedilmemiş tablo satırı (`tr.rowDirty`) ve lisans kartı satırı (`.lcRow.isDirty`)
+  sol kenarda tek ortak kuralla dikey teyel (`--ui-stitch-baste-y`) taşır; seçim şeridi olan
+  tablolarda teyel şeridin ortasına düşer, seçili satırda dolgunun üstünde ters iplik
+  (`:checked::after`, `-baste-y-on-ink`) olur. Fiyat Masası hücresi (`td.pdCell.isUnsaved`)
+  alan teyelidir: giriş kutusunda `outline:var(--ui-stitch-baste)`, odakta odak halkası.
+  Teyel uyarı değildir; uyarı/aykırı değer (`isOutlier`) zemin tonuyla ayrı kalır.
+
+Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve isabet alanları aynen):
+
+- **Çizgi başlık:** başlık bantları yüzey zeminindedir (`--ui-header-bg`, `--ui-group-header-bg`
+  her iki temada `--ui-surface`'e bağlı); sütun başlığı satırının altında `inset 0 -2px 0 --ui-text`,
+  grup satırının altında 1px `--ui-group-divider`, grup yazısı `--ui-text-muted`. Çizgi inset
+  gölgedir: yapışkan ofseti ve başlık yüksekliği değişmez.
+- **Sütun ayracı:** CP, Siparişler ve Koleksiyon'da alt başlıklar arasındaki çizgi, yeniden
+  boyutlandırma tutamağının (`.colResizer::after`) dikey koşu dikişidir; grup sınırında
+  (`th.groupBoundary`) grup çizgisi kalır. Diğer tablolarda düz ayraç sürer.
+- **Sütun filtresi:** `.thFilterBtn` `-strong` dikişli etikettir; etkin filtrede `--ui-text` zemin,
+  açık ok ve `-on-ink` dikiş.
+- **Seçim şeridi:** boşta ortada dikey koşu dikişi; seçili satırda `--ui-accent` dolgu üstünde
+  ters iplik, kısmi seçimde (başlık) dolgunun yüzeyle karışımı.
+- **Tablo içi etiketler:** ton etiketleri ve kartlar ton kutusunu korur, sınırı dikiştir;
+  koyu parça etiketi (`.blCellPart`) dokuma etikettir.
+- **Durum askı etiketi:** `.badge` (tüm `b-*` tonları) ve Koleksiyon durumu `clip-path` ile sivri
+  sol uçlu, üst/alt ton koşu dikişli etikettir; ton kuralları yalnız renk verir. Koleksiyon
+  durumu bir seçim kutusudur: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı
+  rengi (`--kol-status-color`) değişmez.
+- **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
+  `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
 
 Satır seçim şeridi 8px genişliğini ve davranışını korur; yalnız çizimi dikiştir.
 Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşlik eder.
@@ -481,8 +511,8 @@ Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşl
 Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davranışı değil.
 
 - [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
-- [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü (teyel: alan düzeyinde kirli durum olmadığından beklemede, §10.2).
-- [ ] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, toplu iğne.
+- [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü.
+- [x] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, teyel (toplu iğne: gösterge yok, ürün kararı bekler; §10.2).
 - [ ] Pencere ve yüzeyler: bildirim, onay, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı.
 - [x] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 

@@ -14,7 +14,10 @@ const token=(b,name)=>{const m=b.match(new RegExp(name+':#([0-9a-f]{6}|[0-9a-f]{
 test('field border token reaches 3:1 against every field and panel surface in both themes',()=>{
   const css=read('ui-tokens.css'),dark=css.slice(css.indexOf(':root[data-theme="dark"]{')),light=css.slice(0,css.indexOf(':root[data-theme="dark"]{'));
   for(const theme of [light,dark]){const border=token(theme,'--ui-field-border');
-    for(const bg of ['--ui-surface','--ui-surface-soft','--ui-canvas','--ui-header-bg','--ui-surface-strong'])assert.ok(ratio(border,token(theme,bg))>=3,`${border} vs ${bg}`);}
+    for(const bg of ['--ui-surface','--ui-surface-soft','--ui-canvas','--ui-surface-strong'])assert.ok(ratio(border,token(theme,bg))>=3,`${border} vs ${bg}`);}
+  // Çizgi başlık: başlık zemini yüzey tokenının takma adıdır; yukarıdaki yüzey denetimi onu kapsar.
+  assert.match(light,/--ui-header-bg:var\(--ui-surface\);/);
+  assert.doesNotMatch(dark,/--ui-header-bg:/);
 });
 
 test('shared field border rule covers text fields and comes after component border resets',()=>{

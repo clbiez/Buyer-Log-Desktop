@@ -76,9 +76,9 @@ const classicFrame = d => {
  return prefixes.some(prefix=>selector.startsWith(prefix));
 };
 const classicRowStripe = d => d.file==='ui-components.css'
- && /\.tablewrap tbody tr(?:\.rowDirty|:has\(|\[aria-selected=)/.test(d.selector)
+ && /\.tablewrap tbody tr(?::has\(|\[aria-selected=)/.test(d.selector)
  && d.prop==='box-shadow'
- && ['inset 3px 0 0 var(--ui-accent)','inset 3px 0 0 var(--ui-warning)'].includes(d.value);
+ && d.value==='inset 3px 0 0 var(--ui-accent)';
 const classicBorder = d => classicFrame(d) && ({
  border:['1px solid var(--ui-group-divider)'],
  'border-bottom':['1px solid var(--ui-group-divider)','1px solid var(--ui-row-divider)'],
@@ -115,18 +115,20 @@ const sharedAvatarBorder = d => d.file==='ui-components.css' && classicSelector(
 // Fiyat Masası matrisi (.pdMatrix) Koleksiyon'un Teklif & Onay / referans kartlarını
 // aynı değerlerle kullanır; kapsam genişler, izinli değerler değişmez.
 const CELL_CARD_SCOPE=':is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody ';
+// Dikişli kutu (DESIGN_SYSTEM.md §10.2): nötr kart/üretici kutusu --ui-stitch-quiet; tonlu etiket ve
+// onaylı üretici --ui-stitch-tone (dikiş tonu currentColor). Ton bağı korunur: aynı kural kendi ton
+// tokenını `color` olarak taşımalıdır. İç ayraçlar düz kalır.
 const CELL_TAG_TONES={'1':'--ui-chart-3','2':'--ui-chart-4','3':'--ui-chart-5','4':'--ui-chart-8','5':'--ui-accent','eco':'--ui-success','good':'--ui-success','bad':'--ui-danger'};
-const tonedBorder=token=>`1px solid color-mix(in srgb,var(${token}) 45%,var(--ui-surface))`;
+const hasColor=(selector,token)=>entries.some(e=>e.file==='ui-components.css'&&classicSelector(e.selector)===selector&&e.prop==='color'&&e.value===`var(${token})`);
 const cellCardBorder = d => {
  if(d.file!=='ui-components.css')return false;
  const selector=classicSelector(d.selector);
- if(selector===CELL_CARD_SCOPE+'.blCellChip')return d.prop==='border'&&d.value==='1px solid var(--ui-group-divider)';
+ if(selector===CELL_CARD_SCOPE+'.blCellChip'||selector===CELL_CARD_SCOPE+'.blCellMfr')return d.prop==='border'&&d.value==='var(--ui-stitch-quiet)';
  if(selector===CELL_CARD_SCOPE+'.blCellChip i')return d.prop==='border-inline-start'&&d.value==='1px solid var(--ui-group-divider)';
- if(selector===CELL_CARD_SCOPE+'.blCellMfr'||selector===CELL_CARD_SCOPE+'.blCellMfr em')return (d.prop==='border'||d.prop==='border-inline-end')&&d.value==='1px solid var(--ui-group-divider)';
- if(selector===CELL_CARD_SCOPE+'.blCellMfr.isConfirmed')return d.prop==='border'&&d.value==='1px solid color-mix(in srgb,var(--ui-success) 55%,var(--ui-surface))';
- if(selector==='#kolTable td.kolStatusTd select.kolStatusNoArrow')return d.prop==='border'&&d.value===tonedBorder('--kol-status-color');
+ if(selector===CELL_CARD_SCOPE+'.blCellMfr em')return d.prop==='border-inline-end'&&d.value==='1px solid var(--ui-group-divider)';
+ if(selector===CELL_CARD_SCOPE+'.blCellMfr.isConfirmed')return d.prop==='border'&&d.value==='var(--ui-stitch-tone)'&&hasColor(selector,'--ui-success');
  const tone=selector.startsWith(CELL_CARD_SCOPE+'.blCellTag[data-tone="')&&selector.match(/\[data-tone="(\w+)"\]$/);
- return Boolean(tone&&CELL_TAG_TONES[tone[1]]&&selector===CELL_CARD_SCOPE+`.blCellTag[data-tone="${tone[1]}"]`&&d.prop==='border'&&d.value===tonedBorder(CELL_TAG_TONES[tone[1]]));
+ return Boolean(tone&&CELL_TAG_TONES[tone[1]]&&selector===CELL_CARD_SCOPE+`.blCellTag[data-tone="${tone[1]}"]`&&d.prop==='border'&&d.value==='var(--ui-stitch-tone)'&&hasColor(selector,CELL_TAG_TONES[tone[1]]));
 };
 // Exact shared grid-range rectangle: no new module shadows or broad exemptions.
 const sharedGridRangePerimeter = d => d.file==='ui-components.css'
@@ -153,23 +155,27 @@ test('Manifest permits only shared classic frames and existing table/print borde
   if(/^border(?!-collapse|-spacing)/.test(d.prop)&&!/radius$/.test(d.prop)&&!/^0(?:\s|$)|^none$/.test(d.value)){
    const row=['#cpTable tbody td','[data-ui-migrated] table tbody td','.blTableReportTable tbody tr[data-id]>td'].includes(d.selector)&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-row-divider)';
    const group=['#cpTable','#ordersTable','#kolTable'].some(id=>d.selector===groupSeparator(id))&&d.prop==='border-inline-start'&&d.value==='1px solid var(--ui-group-divider)';
-   const headerColumns=d.selector===':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child)'&&d.prop==='border-inline-end'&&d.value==='1px solid var(--ui-row-divider)';
    const printRule=isPrint(d)&&d.selector==='.shipCompare tbody td'&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-print-rule)';
-   if(!row&&!group&&!headerColumns&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d)&&!sharedStitch(d))failures.push(d); // explicit shared-surface restoration
+   if(!row&&!group&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d)&&!sharedStitch(d))failures.push(d); // explicit shared-surface restoration
   }
   if(d.prop==='outline'&&!/^(?:none|0)$/.test(d.value)){
    const cursor=['.blDetailDrawer .blDetailTable td.blGridActiveCell','#cpTable td.blGridActiveCell,#ordersTable td.blGridActiveCell','[data-ui-migrated] .blDetailTable .blGridActiveCell','#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolActiveGridCell,#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolSpreadsheetActiveCell'].includes(d.selector);
    if(!/:focus/.test(d.selector)&&!cursor&&!classicFocus(d)&&!sharedStitch(d))failures.push(d);
   }
   if(d.prop==='z-index'&&!/^var\(--ui-z-(below|base|data|raised|sticky|sticky-column|chrome|popover|modal|modal-backdrop|rail-backdrop|modal-menu|tooltip|boot)\)$/.test(d.value))failures.push(d);
-  if(d.prop==='box-shadow'&&!/^(none|var\(--ui-shadow-overlay\))$/.test(d.value)&&!(d.file==='ui-components.css'&&d.selector==='html[data-ui-system="manifest"][data-rail="min"] .rail:is(:hover,.railKeyboardOpen)'&&d.value==='var(--ui-shadow-rail)')&&!classicRowStripe(d)&&!sharedGridRangePerimeter(d)&&!(d.file==='ui-components.css'&&((d.selector==='table thead tr.groupRow th'&&d.value==='inset 0 2px 0 var(--ui-accent)')||(d.selector==='table tbody tr.rowDirty>td:first-child'&&d.value==='inset 3px 0 0 var(--ui-warning)'))))failures.push(d);
+  if(d.prop==='box-shadow'&&!/^(none|var\(--ui-shadow-overlay\))$/.test(d.value)&&!(d.file==='ui-components.css'&&d.selector==='html[data-ui-system="manifest"][data-rail="min"] .rail:is(:hover,.railKeyboardOpen)'&&d.value==='var(--ui-shadow-rail)')&&!classicRowStripe(d)&&!sharedGridRangePerimeter(d)&&!(d.file==='ui-components.css'&&((d.selector==='table thead th'&&d.value==='inset 0 -2px 0 var(--ui-text)')||(d.selector==='table thead tr:is(.groupRow,.blDetailGroupRow) th'&&d.value==='inset 0 -1px 0 var(--ui-group-divider)'))))failures.push(d);
  }
  assert.deepEqual(failures,[]);
  assert.match(read('ui-tokens.css'),/--ui-radius:0;/);
 });
 test('Stitch language is drawn only from the shared thread tokens',()=>{
  const tokens=read('ui-tokens.css');
- for(const [name,value] of [['--ui-stitch','1px dashed var(--ui-thread)'],['--ui-stitch-strong','1px dashed var(--ui-thread-strong)'],['--ui-stitch-on-ink','1px dashed var(--ui-thread-on-ink)'],['--ui-stitch-baste','2px dashed var(--ui-thread-strong)']])
+ for(const [name,value] of [['--ui-stitch','1px dashed var(--ui-thread)'],['--ui-stitch-strong','1px dashed var(--ui-thread-strong)'],['--ui-stitch-on-ink','1px dashed var(--ui-thread-on-ink)'],['--ui-stitch-baste','2px dashed var(--ui-thread-strong)'],
+  // Tablolar: ton parametresi yalnız currentColor; nötr kutu grup çizgisi tonunda.
+  ['--ui-stitch-tone','1px dashed color-mix(in srgb,currentColor 45%,var(--ui-surface))'],['--ui-stitch-quiet','1px dashed var(--ui-group-divider)'],
+  ['--ui-stitch-run-tone','linear-gradient(90deg,color-mix(in srgb,currentColor 60%,transparent) 55%,transparent 0)'],['--ui-stitch-run-y-on-ink','linear-gradient(180deg,var(--ui-thread-on-ink) 55%,transparent 0)'],
+  ['--ui-stitch-baste-y','linear-gradient(180deg,var(--ui-thread-strong) 62%,transparent 0)'],['--ui-stitch-baste-y-on-ink','linear-gradient(180deg,var(--ui-thread-on-ink) 62%,transparent 0)'],
+  ['--ui-tag-hole','radial-gradient(circle,currentColor 0 2.5px,transparent 3px)']])
   assert.ok(tokens.includes(name+':'+value+';'),name+' token');
  for(const theme of [/:root\{[\s\S]*?--ui-thread:#[0-9a-f]{6};--ui-thread-strong:#[0-9a-f]{6};--ui-thread-on-ink:#[0-9a-f]{6};/,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-thread:#[0-9a-f]{6};--ui-thread-strong:#[0-9a-f]{6};--ui-thread-on-ink:#[0-9a-f]{6};/])assert.match(tokens,theme);
  // Ham kesik çizgi veya iplik renginin doğrudan kullanımı paralel bir dikiş sistemi olur.
@@ -206,6 +212,51 @@ test('Controls take their stitch from one shared rule each and yield to the focu
  assert.match(tokens,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-scrollbar-thumb:var\(--ui-group-divider\);--ui-scrollbar-stitch:var\(--ui-stitch-bias\);/);
  assert.ok(entries.some(d=>d.file==='ui-components.css'&&d.selector==='::-webkit-scrollbar-thumb'&&d.prop==='background-image'&&d.value==='var(--ui-scrollbar-stitch)'));
  assert.deepEqual(entries.filter(d=>d.selector==='*'&&/^scrollbar-(?:color|width)$/.test(d.prop)).map(d=>d.file),[]);
+});
+// Tablolar (DESIGN_SYSTEM.md §10.2): her tablo yüzeyi dikişini tek ortak kuraldan alır. Çizgi başlık
+// inset çizgidir (yükseklik/yapışkan ofset değişmez); seçim şeridinin 8px genişliği ve davranışı aynen kalır.
+test('Tables take header line, separator, filter, rail, baste and status tag from one shared rule each',()=>{
+ const tokens=read('ui-tokens.css'),css=read('ui-components.css'),ui=entries.filter(d=>d.file==='ui-components.css');
+ const one=(selector,prop)=>{const found=ui.filter(d=>d.selector===selector&&d.prop===prop);assert.equal(found.length,1,selector+' '+prop);return found[0].value;};
+ // Çizgi başlık: bantlar yüzey zemininde; dark blok başlık tokenlarını yeniden tanımlamaz.
+ assert.match(tokens,/:root\{[\s\S]*?--ui-header-bg:var\(--ui-surface\);--ui-header-ink:var\(--ui-text\);--ui-group-header-bg:var\(--ui-surface\);--ui-group-header-ink:var\(--ui-text-muted\);/);
+ assert.doesNotMatch(tokens.slice(tokens.indexOf(':root[data-theme="dark"]{')),/--ui-(?:group-)?header-(?:bg|ink):/);
+ assert.equal(one('table thead th','box-shadow'),'inset 0 -2px 0 var(--ui-text)');
+ assert.equal(one('table thead tr:is(.groupRow,.blDetailGroupRow) th','box-shadow'),'inset 0 -1px 0 var(--ui-group-divider)');
+ assert.equal(one('thead tr.groupRow th','background'),'var(--ui-group-header-bg)');
+ // Sütun ayracı: tutamağın ortasındaki koşu dikişi; başlık izleme katmanı kenarlık çizmez.
+ assert.doesNotMatch(read('table-header-tracking.css'),/border/);
+ const seam=':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child,:has(+th.groupBoundary))>.colResizer:not(:hover)::after';
+ assert.match(one(seam,'background'),/^var\(--ui-stitch-run-y\) /);
+ assert.equal(one(':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th','border-inline-end'),'0');
+ // Sütun filtresi: dikişli etiket; etkin filtre dokuma etiket. Dikiş odakta odak halkasına yer bırakır.
+ assert.equal(one('.thFilterBtn:not(:focus-visible)','outline'),'var(--ui-stitch-strong)');
+ const active=':is(.thFilterBtn.filterActive,thead th.columnFilterActive .thFilterBtn)';
+ assert.equal(one(active,'background'),'var(--ui-text)');assert.equal(one(active,'color'),'var(--ui-surface)');
+ assert.equal(one(active+':not(:focus-visible)','outline'),'var(--ui-stitch-on-ink)');
+ // Seçim şeridi: genişlik/isabet alanı ortak tokenla aynen; boşta koşu dikişi, dolguda ters iplik.
+ const strip=':is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])';
+ const rail='html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]'+strip;
+ assert.match(one(rail,'background'),/^var\(--ui-stitch-run-y\) /);
+ assert.match(one(rail+'::before','background'),/^var\(--ui-stitch-run-y-on-ink\) .* var\(--ui-accent\)$/);
+ assert.match(css,/table input\[type="checkbox"\]:is\(\.rowChk,[^{]*\)\{appearance:none!important;[^}]*width:var\(--ui-row-select-width\)!important/);
+ assert.match(tokens,/--ui-row-select-width:8px;/);
+ // Teyel: kaydedilmemiş satır uzun kesik dikiş; seçili satırda dolgunun üstünde ters iplik.
+ assert.equal(one('.lcRow.isDirty,table tbody tr.rowDirty>td:first-child','background-image'),'var(--ui-stitch-baste-y)');
+ // Fiyat Masası hücresi: alan teyeli giriş kutusunun içinde; odakta ortak odak halkası kalır.
+ assert.equal(one('.pdMatrix tbody td.pdCell.isUnsaved .pdCellInput:not(:focus)','outline'),'var(--ui-stitch-baste)');
+ assert.doesNotMatch(css,/isUnsaved[^{]*\{[^}]*wavy/);
+ const dirty='html:root[data-ui-system="manifest"] body[data-ui-migrated] table tr.rowDirty input[type="checkbox"]'+strip;
+ assert.match(one(dirty+':checked::after','background'),/^var\(--ui-stitch-baste-y-on-ink\) /);
+ // Durum = askı etiketi: ortak .badge kuralı; ton kuralları yalnız renk verir (dikişi sıfırlamaz).
+ assert.match(one('.badge','clip-path'),/^polygon\(/);
+ assert.equal(one('.badge','background-image'),'var(--ui-stitch-run-tone),var(--ui-stitch-run-tone)');
+ assert.deepEqual(ui.filter(d=>/(?:^|[\s,])\.b-(?:red|copper|orange|yellow|blue|teal|green|gray)\b/.test(d.selector)&&d.prop==='background').map(d=>d.selector),[]);
+ // Koleksiyon durumu (kullanıcı rengi): kesik uç yalnız odak dışında; odak halkası kesilmez.
+ assert.equal(one('#kolTable td.kolStatusTd select.kolStatusNoArrow','border'),'0');
+ assert.match(one('#kolTable td.kolStatusTd select.kolStatusNoArrow:not(:focus)','clip-path'),/^polygon\(/);
+ // Kesik uç yalnız küçük etiket öğesinde; satır/hücre bütününe uygulanmaz (büyük tablo boyama maliyeti).
+ assert.deepEqual(ui.filter(d=>d.prop==='clip-path'&&/polygon/.test(d.value)&&!d.selector.includes('::')&&/\b(?:td|tr|th)(?:[.:\[][^\s>]*)?$/.test(d.selector)).map(d=>d.selector),[]);
 });
 test('only the shared, four-token grid range perimeter uses a new inset shadow',()=>{
  const ranges=entries.filter(d=>sharedGridRangePerimeter(d));
@@ -376,10 +427,6 @@ test('Remaining module CSS owns layout only; nested output forms use the shared 
 test('every module and shell layout file is free of private appearance definitions',()=>{
  const owners=new Set(['ui-tokens.css','ui-components.css','ui-startup.css','giris.css','ui-motion.css','thinking-orbs.css']);const failures=[];
  for(const file of OWNERS.filter(f=>!owners.has(f)))for(const d of declarations(read(file))){
-  // Concurrent header-tracking change: permit only the approved header-only divider.
-  if(file==='table-header-tracking.css'&&d.prop==='border-inline-end'&&
-     d.selector===':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child)'&&
-     d.value==='1px solid var(--ui-row-divider)')continue;
   if(d.prop.startsWith('--')&&/var\(--ui-(?:text|accent|danger|surface|warning|success|chart|font-(?:body|mono|heading))/.test(d.value))failures.push({file,...d});
   if(/^(?:color|accent-color|color-scheme|background(?:-.*)?|border(?!-collapse|-spacing)(?:-.*)?|box-shadow|text-shadow|font(?:-.*)?|letter-spacing|line-height|text-transform|fill|stroke(?:-.*)?|outline(?:-.*)?|animation(?:-.*)?|transition(?:-.*)?|filter|(?:-webkit-)?backdrop-filter|z-index)$/.test(d.prop))failures.push({file,...d});
  }

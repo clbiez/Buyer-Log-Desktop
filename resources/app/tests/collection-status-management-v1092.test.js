@@ -73,10 +73,13 @@ test('status badge is theme-token based and uses status color only as a semantic
   const badgeStart=CSS.indexOf('#kolTable td.kolStatusTd select.kolStatusNoArrow{border:');
   assert.ok(badgeStart>=0,'status badge rule');
   const badge=CSS.slice(badgeStart,CSS.indexOf('}',badgeStart)+1);
-  assert.match(badge,/border:1px solid color-mix\(in srgb,var\(--kol-status-color\) 45%,var\(--ui-surface\)\)/);
+  // Dikiş dili (DESIGN_SYSTEM.md §10.2): çerçeve yerine askı etiketi — delik + üst/alt koşu dikişi
+  // ortak tokenlardan, yazı rengini (currentColor) izler. Kullanıcı rengi ve onun zemin/yazı tonu aynen kalır.
+  assert.match(badge,/border:0 !important/);
+  assert.match(badge,/background-image:var\(--ui-tag-hole\),var\(--ui-stitch-run-tone\),var\(--ui-stitch-run-tone\) !important/);
   assert.match(badge,/background-color:color-mix\(in srgb,var\(--kol-status-color\) 12%,var\(--ui-surface\)\)/);
   assert.match(badge,/color:color-mix\(in srgb,var\(--kol-status-color\) 72%,var\(--ui-text\)\)/);
-  assert.doesNotMatch(badge,/radial-gradient|background-image|box-shadow/);
+  assert.doesNotMatch(badge,/gradient\(|box-shadow/);
   assert.doesNotMatch(CSS,/#kolTable td\.kolStatusTd\{background-color/,'status cell must not flood the whole cell');
   const layout=fs.readFileSync(path.join(ROOT,'public','app.css'),'utf8');
   assert.match(layout,/#kolTable td\.kolStatusTd select\.kolStatusNoArrow\{padding:0 7px;width:auto;max-width:100%;[^}]*text-overflow:ellipsis/);

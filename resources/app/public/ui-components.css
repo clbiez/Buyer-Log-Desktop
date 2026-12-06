@@ -262,7 +262,7 @@ html[data-ui-system="manifest"] .ximTable { font-size:var(--ui-font-sm) !importa
 }
 html[data-ui-system="manifest"] .ximTable th,html[data-ui-system="manifest"] .ximTable td { border:0 !important
 }
-html[data-ui-system="manifest"] .ximTable thead th { background:var(--ui-surface-soft) !important; font-family:var(--ui-font-heading) !important; text-transform:uppercase; font-size:var(--ui-font-xs) !important; letter-spacing:.03em
+html[data-ui-system="manifest"] .ximTable thead th { background:var(--ui-header-bg) !important; font-family:var(--ui-font-heading) !important; text-transform:uppercase; font-size:var(--ui-font-xs) !important; letter-spacing:.03em
 }
 html[data-ui-system="manifest"] .ximTable tr.isBad td { background:var(--ui-danger-bg) !important
 }
@@ -1530,9 +1530,9 @@ html[data-ui-system="manifest"] .tablewrap>table {font-size:var(--ui-font-sm) !i
 }
 html[data-ui-system="manifest"] thead th .arrow {font-size:var(--ui-font-2xs) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] thead tr.groupRow th {background:var(--ui-surface-strong) !important;background-clip:padding-box !important;color:var(--ui-text-secondary) !important;border-bottom:0 !important;z-index:var(--ui-z-data);font-size:var(--ui-font-2xs) !important;font-weight:650 !important;letter-spacing:.4px
+html[data-ui-system="manifest"] thead tr.groupRow th {background:var(--ui-group-header-bg) !important;background-clip:padding-box !important;color:var(--ui-group-header-ink) !important;border-bottom:0 !important;z-index:var(--ui-z-data);font-size:var(--ui-font-2xs) !important;font-weight:650 !important;letter-spacing:.4px
 }
-html[data-ui-system="manifest"] thead tr.groupRow th.groupSpacer {background:var(--ui-surface-strong) !important
+html[data-ui-system="manifest"] thead tr.groupRow th.groupSpacer {background:var(--ui-group-header-bg) !important
 }
 html[data-ui-system="manifest"] thead tr.groupRow th.groupDivider {border-left:0 !important
 }
@@ -1616,23 +1616,28 @@ html[data-ui-system="manifest"] td.exf-next {background:var(--ui-selected) !impo
 }
 html[data-ui-system="manifest"] .badge {line-height:1.4
 }
-html[data-ui-system="manifest"] .badge::before {background:currentColor !important
+html[data-ui-system="manifest"] .badge::before {background:currentColor !important;clip-path:circle(50%)
 }
-html[data-ui-system="manifest"] .b-red {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+/* Durum = askı etiketi, dikişli (DESIGN_SYSTEM.md §10.2): sol ucu sivri etiket, ton noktası (delik) ve
+   üst-alt koşu dikişi. Dikiş tonu etiketin yazı rengidir (currentColor); ton kuralları (.b-*) yalnız
+   zemin ve yazı rengini verir. Durum metni korunur; biçim tek başına anlam taşımaz. */
+html[data-ui-system="manifest"] .badge {clip-path:polygon(6px 0,100% 0,100% 100%,6px 100%,0 50%);padding-inline-start:13px !important;background-image:var(--ui-stitch-run-tone),var(--ui-stitch-run-tone) !important;background-size:5px 1px !important;background-position:0 2px,0 calc(100% - 2px) !important;background-repeat:repeat-x !important
 }
-html[data-ui-system="manifest"] .b-copper {background:color-mix(in srgb,var(--ui-chart-4) 15%,var(--ui-surface)) !important;color:var(--ui-chart-4) !important
+html[data-ui-system="manifest"] .b-red {background-color:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
-html[data-ui-system="manifest"] .b-orange {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
+html[data-ui-system="manifest"] .b-copper {background-color:color-mix(in srgb,var(--ui-chart-4) 15%,var(--ui-surface)) !important;color:var(--ui-chart-4) !important
 }
-html[data-ui-system="manifest"] .b-yellow {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
+html[data-ui-system="manifest"] .b-orange {background-color:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .b-blue {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .b-yellow {background-color:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .b-teal {background:color-mix(in srgb,var(--ui-chart-3) 15%,var(--ui-surface)) !important;color:var(--ui-chart-3) !important
+html[data-ui-system="manifest"] .b-blue {background-color:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .b-green {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
+html[data-ui-system="manifest"] .b-teal {background-color:color-mix(in srgb,var(--ui-chart-3) 15%,var(--ui-surface)) !important;color:var(--ui-chart-3) !important
 }
-html[data-ui-system="manifest"] .b-gray {background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .b-green {background-color:var(--ui-success-bg) !important;color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .b-gray {background-color:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .apprJump {color:var(--ui-selected-ink) !important
 }
@@ -2969,7 +2974,7 @@ html[data-ui-system="manifest"] .iamMatrix {font-size:var(--ui-font-2xs) !import
 }
 html[data-ui-system="manifest"] .iamMatrix th,html[data-ui-system="manifest"] .iamMatrix td {border-right:0 !important;border-bottom:0 !important
 }
-html[data-ui-system="manifest"] .iamMatrix thead th {background:var(--ui-surface-soft) !important
+html[data-ui-system="manifest"] .iamMatrix thead th {background:var(--ui-header-bg) !important
 }
 html[data-ui-system="manifest"] .iamMatrix tbody th {background:var(--ui-surface-soft) !important
 }
@@ -3152,11 +3157,11 @@ html[data-ui-system="manifest"] .matchRuleGrid tr:last-child th,html[data-ui-sys
 }
 html[data-ui-system="manifest"] .matchRuleGrid th:last-child,html[data-ui-system="manifest"] .matchRuleGrid td:last-child {border-right:0 !important
 }
-html[data-ui-system="manifest"] .matchRuleGrid thead th {z-index:var(--ui-z-data);background:var(--ui-surface-soft) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important
+html[data-ui-system="manifest"] .matchRuleGrid thead th {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important
 }
 html[data-ui-system="manifest"] .matchRuleGrid thead th:first-child,html[data-ui-system="manifest"] .matchRuleSourceCell {z-index:var(--ui-z-data)
 }
-html[data-ui-system="manifest"] .matchRuleGrid thead th:first-child {background:var(--ui-surface-soft) !important
+html[data-ui-system="manifest"] .matchRuleGrid thead th:first-child {background:var(--ui-header-bg) !important
 }
 html[data-ui-system="manifest"] .matchRuleSourceCell {background:var(--ui-surface-soft)!important
 }
@@ -3755,7 +3760,7 @@ html[data-ui-system="manifest"] .oabDrillCount {color:var(--ui-text-muted) !impo
 }
 html[data-ui-system="manifest"] .oabDrillTableWrap {border:0 !important;border-radius:var(--ui-radius) !important
 }
-html[data-ui-system="manifest"] .oabDrillTableWrap .miniTable th {z-index:var(--ui-z-data);background:var(--ui-surface-soft) !important
+html[data-ui-system="manifest"] .oabDrillTableWrap .miniTable th {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important
 }
 html[data-ui-system="manifest"] .oabDrillTableWrap .miniTable th.columnFilterActive {background:color-mix(in srgb,var(--ui-accent) 9%,var(--ui-surface-soft)) !important
 }
@@ -4353,13 +4358,13 @@ html[data-ui-system="manifest"] .plmOpsActive {color:var(--ui-text-muted) !impor
 }
 html[data-ui-system="manifest"] .plmOpsLine {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important;font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .plmOpsBadge.isRun {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .plmOpsBadge.isRun {background-color:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .plmOpsBadge.isOk {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
+html[data-ui-system="manifest"] .plmOpsBadge.isOk {background-color:var(--ui-success-bg) !important;color:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .plmOpsBadge.isFail {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+html[data-ui-system="manifest"] .plmOpsBadge.isFail {background-color:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
-html[data-ui-system="manifest"] .plmOpsBadge.isCancel {background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .plmOpsBadge.isCancel {background-color:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] .plmOpsBar {background:var(--ui-surface-strong) !important
 }
@@ -5867,7 +5872,7 @@ html[data-ui-system="manifest"] .umMatrixWrap { background:var(--ui-surface) !im
 }
 html[data-ui-system="manifest"] .umMatrix { font-size:var(--ui-font-xs) !important
 }
-html[data-ui-system="manifest"] .umMatrix thead th { z-index:var(--ui-z-data); background:var(--ui-surface-soft) !important; color:var(--ui-text-secondary) !important;
+html[data-ui-system="manifest"] .umMatrix thead th { z-index:var(--ui-z-data); background:var(--ui-header-bg) !important; color:var(--ui-text-secondary) !important;
   font:700 var(--ui-font-2xs) var(--ui-font-body) !important;
   border-bottom:0 !important; border-right:0 !important
 }
@@ -7712,7 +7717,7 @@ html[data-ui-system="manifest"] .sourceRefreshTable tbody tr:last-child td {bord
 }
 html[data-ui-system="manifest"] .sourceRefreshTable thead th {z-index:var(--ui-z-data);background:var(--ui-accent) !important;color:var(--ui-accent) !important;font-weight:700 !important
 }
-html[data-ui-system="manifest"][data-theme="dark"] .sourceRefreshTable thead th {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important
+html[data-ui-system="manifest"][data-theme="dark"] .sourceRefreshTable thead th {background:var(--ui-header-bg) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .sourceRefreshTable tbody tr:hover td {background:var(--ui-row-hover) !important
 }
@@ -8459,11 +8464,12 @@ html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .ko
 }
 html[data-ui-system="manifest"] #kolTable tbody td.kolFabricTd:hover .kolFabricCell,html[data-ui-system="manifest"] #cpTable tbody td.kolFabricTd:hover .kolFabricCell,html[data-ui-system="manifest"] #ordersTable tbody td.kolFabricTd:hover .kolFabricCell {background:color-mix(in srgb,var(--ui-accent) 8%,transparent) !important
 }
-/* Ortak hücre kartları: Artwork, Kumaş (yerleşim: app.css). Bölge/parça kartı
-   nötr çerçeveli; teknik/etiket kendi tonunda çerçeveli. */
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellPart {font:600 var(--ui-font-2xs)/1 var(--ui-font-mono);background:var(--ui-text-secondary);color:var(--ui-surface)
+/* Ortak hücre kartları: Artwork, Kumaş (yerleşim: app.css). Dikişli kutu (DESIGN_SYSTEM.md §10.2):
+   bölge/parça kartı nötr dikişli (--ui-stitch-quiet); teknik/etiket kendi tonunda dikişli
+   (--ui-stitch-tone: tonu yazı rengi taşır). Parça harfi koyu zeminde ters iplik dikişlidir. */
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellPart {font:600 var(--ui-font-2xs)/1 var(--ui-font-mono);background:var(--ui-text-secondary);color:var(--ui-surface);outline:var(--ui-stitch-on-ink);outline-offset:-2px
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:1px solid var(--ui-group-divider)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip b {font-weight:500;color:var(--ui-text)
 }
@@ -8473,25 +8479,25 @@ html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) t
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag {font-size:var(--ui-font-2xs);line-height:14px
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="1"] {color:var(--ui-chart-3);background:color-mix(in srgb,var(--ui-chart-3) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-chart-3) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="1"] {color:var(--ui-chart-3);background:color-mix(in srgb,var(--ui-chart-3) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="2"] {color:var(--ui-chart-4);background:color-mix(in srgb,var(--ui-chart-4) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-chart-4) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="2"] {color:var(--ui-chart-4);background:color-mix(in srgb,var(--ui-chart-4) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="3"] {color:var(--ui-chart-5);background:color-mix(in srgb,var(--ui-chart-5) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-chart-5) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="3"] {color:var(--ui-chart-5);background:color-mix(in srgb,var(--ui-chart-5) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="4"] {color:var(--ui-chart-8);background:color-mix(in srgb,var(--ui-chart-8) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-chart-8) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="4"] {color:var(--ui-chart-8);background:color-mix(in srgb,var(--ui-chart-8) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="5"] {color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-accent) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="5"] {color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="eco"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-success) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="eco"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTotal {font:600 var(--ui-font-xs) var(--ui-font-mono);font-variant-numeric:tabular-nums;color:var(--ui-text)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellNone {font-size:var(--ui-font-2xs);color:var(--ui-text-muted)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="good"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-success) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="good"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="bad"] {color:var(--ui-danger);background:color-mix(in srgb,var(--ui-danger) 10%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-danger) 45%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="bad"] {color:var(--ui-danger);background:color-mix(in srgb,var(--ui-danger) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag {font-family:var(--ui-font-mono);font-variant-numeric:tabular-nums
 }
@@ -8505,13 +8511,13 @@ html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) t
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellValue.isEmpty {font-family:var(--ui-font-body);color:var(--ui-text-muted)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:1px solid var(--ui-group-divider)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr em {font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted);border-inline-end:1px solid var(--ui-group-divider)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr b {font-weight:500;color:var(--ui-text-secondary)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed {background:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));border:1px solid color-mix(in srgb,var(--ui-success) 55%,var(--ui-surface))
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
 html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed em {color:var(--ui-surface);background:var(--ui-success);border-inline-end:0
 }
@@ -8529,7 +8535,7 @@ html[data-ui-system="manifest"] .kolFabricBatchTable {font-size:var(--ui-font-sm
 }
 html[data-ui-system="manifest"] .kolFabricBatchTable th,html[data-ui-system="manifest"] .kolFabricBatchTable td {border-bottom:0 !important
 }
-html[data-ui-system="manifest"] .kolFabricBatchTable thead th {background:var(--ui-surface-soft,var(--ui-surface)) !important;z-index:var(--ui-z-data);font-weight:600 !important
+html[data-ui-system="manifest"] .kolFabricBatchTable thead th {background:var(--ui-header-bg) !important;z-index:var(--ui-z-data);font-weight:600 !important
 }
 html[data-ui-system="manifest"] .kolFabricBatchCode {font-weight:600 !important
 }
@@ -8701,7 +8707,7 @@ html[data-ui-system="manifest"] .collectionAnalyticsTableWrap table {font-size:v
 }
 html[data-ui-system="manifest"] .collectionAnalyticsTableWrap th,html[data-ui-system="manifest"] .collectionAnalyticsTableWrap td {border-bottom:0 !important
 }
-html[data-ui-system="manifest"] .collectionAnalyticsTableWrap thead th {background:var(--ui-surface-soft) !important;z-index:var(--ui-z-data)
+html[data-ui-system="manifest"] .collectionAnalyticsTableWrap thead th {background:var(--ui-header-bg) !important;z-index:var(--ui-z-data)
 }
 html[data-ui-system="manifest"] .collectionDrill {background:transparent !important;color:var(--ui-selected-ink) !important;font:inherit !important;font-weight:700 !important
 }
@@ -11136,13 +11142,13 @@ html[data-ui-system="manifest"] .ocCompareTable {font-size:var(--ui-font-xs) !im
 }
 html[data-ui-system="manifest"] .ocCompareTable th,html[data-ui-system="manifest"] .ocCompareTable td {border-bottom:0 !important
 }
-html[data-ui-system="manifest"] .ocCompareTable thead th {z-index:var(--ui-z-data);background:var(--ui-surface-strong) !important;background-clip:padding-box !important;color:var(--ui-text-secondary) !important;font-weight:650 !important;font-size:var(--ui-font-xs) !important
+html[data-ui-system="manifest"] .ocCompareTable thead th {z-index:var(--ui-z-data);background:var(--ui-header-bg) !important;background-clip:padding-box !important;color:var(--ui-text-secondary) !important;font-weight:650 !important;font-size:var(--ui-font-xs) !important
 }
 html[data-ui-system="manifest"] .ocCompareTable thead th.ocRowHeadCell {z-index:var(--ui-z-data)
 }
 html[data-ui-system="manifest"] .ocCompareTable th.ocRowHeadCell,html[data-ui-system="manifest"] .ocCompareTable td.ocRowHeadCell {z-index:var(--ui-z-data);background:var(--ui-surface) !important;background-clip:padding-box !important;font-weight:600 !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .ocCompareTable thead th.ocRowHeadCell {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
+html[data-ui-system="manifest"] .ocCompareTable thead th.ocRowHeadCell {background:var(--ui-header-bg) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .ocCompareTable td.ocNumCell {font-family:var(--ui-font-mono) !important;font-variant-numeric:tabular-nums !important;color:var(--ui-text) !important
 }
@@ -11542,14 +11548,24 @@ html[data-ui-system="manifest"] .quotationPriceDelta.isAtOrBelowTarget {color:va
 }
 html[data-ui-system="manifest"] .quotationPriceDelta.isAboveTarget {color:var(--ui-danger) !important
 }
+/* Koleksiyon durumu da askı etiketidir (§10.2). Renk kullanıcı tanımlıdır (--kol-status-color; veri,
+   dışa aktarım da kullanır): yalnız biçim ve dikiş uygulanır. Seçim kutusu bir form kontrolüdür;
+   odakta kesik uç kalkar, ortak odak halkası tam görünür. Delik ve dikiş yazı rengindendir. */
 html[data-ui-system="manifest"] #kolTable td.kolStatusTd select.kolStatusNoArrow {
-  border:1px solid color-mix(in srgb,var(--kol-status-color) 45%,var(--ui-surface)) !important;
+  border:0 !important;
+  padding-inline-start:17px !important;
+  background-image:var(--ui-tag-hole),var(--ui-stitch-run-tone),var(--ui-stitch-run-tone) !important;
+  background-size:6px 6px,5px 1px,5px 1px !important;
+  background-position:7px 50%,0 2px,0 calc(100% - 2px) !important;
+  background-repeat:no-repeat,repeat-x,repeat-x !important;
   border-radius:var(--ui-radius) !important;
   background-color:color-mix(in srgb,var(--kol-status-color) 12%,var(--ui-surface)) !important;
   color:color-mix(in srgb,var(--kol-status-color) 72%,var(--ui-text)) !important;
   font-size:var(--ui-font-xs) !important;
   line-height:18px !important;
   font-weight:650 !important
+}
+html[data-ui-system="manifest"] #kolTable td.kolStatusTd select.kolStatusNoArrow:not(:focus) {clip-path:polygon(6px 0,100% 0,100% 100%,6px 100%,0 50%)
 }
 html[data-ui-system="manifest"] #kolTable .kolBuyingSampleInput {background:transparent !important
 }
@@ -13002,7 +13018,7 @@ html[data-ui-system="manifest"] .blDetailViewPreset:hover {background:var(--ui-s
 }
 html[data-ui-system="manifest"] .blDetailViewPreset[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .blDetailTable .blDetailGroupRow th {z-index:var(--ui-z-data);background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important;font-weight:650 !important;letter-spacing:.4px;border-bottom:0 !important
+html[data-ui-system="manifest"] .blDetailTable .blDetailGroupRow th {z-index:var(--ui-z-data);background:var(--ui-group-header-bg) !important;color:var(--ui-group-header-ink) !important;font-size:var(--ui-font-2xs) !important;font-weight:650 !important;letter-spacing:.4px;border-bottom:0 !important
 }
 @media (max-width:760px){
 html[data-ui-system="manifest"] .blDetailViewLabel {background:var(--ui-surface) !important;z-index:var(--ui-z-data)
@@ -13030,7 +13046,7 @@ html[data-ui-system="manifest"] .blDetailDrawer .blDetailTable td.blGridRangeEdg
 }
 html[data-ui-system="manifest"] .blDetailDrawer .blDetailTable td.blGridActiveCell {outline:2px solid var(--ui-accent);outline-offset:-2px
 }
-html[data-ui-system="manifest"] :is(.blDetailDrawer,.blTableReportInline) .blDetailTable thead th {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important;line-height:1.35
+html[data-ui-system="manifest"] :is(.blDetailDrawer,.blTableReportInline) .blDetailTable thead th {background:var(--ui-header-bg) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important;line-height:1.35
 }
 html[data-ui-system="manifest"] .blTableReportInline .blDetailImageHead button[data-tr-image-size] {border:0 !important
 }
@@ -13684,9 +13700,14 @@ html[data-ui-system="manifest"] .thFilterBtn {background:none !important;color:v
 }
 html[data-ui-system="manifest"] .thFilterBtn:hover {color:var(--ui-selected-ink) !important;background:var(--ui-selected) !important
 }
-html[data-ui-system="manifest"] .thFilterBtn.filterActive {color:var(--ui-selected-ink) !important
+/* Sütun filtresi = dikişli etiket (DESIGN_SYSTEM.md §10.2). ▾ düğmesinin tek sınırı dikiştir (güçlü
+   iplik). Filtre etkinken dokuma etiket: --ui-text zemin, açık renk ok, ters iplik; ayrım hem renk hem
+   biçimle okunur. Klavye odağında dikiş yerini ortak odak halkasına bırakır. */
+html[data-ui-system="manifest"] .thFilterBtn:not(:focus-visible) {outline:var(--ui-stitch-strong);outline-offset:-1px
 }
-html[data-ui-system="manifest"] thead th.columnFilterActive .thFilterBtn {color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] :is(.thFilterBtn.filterActive,thead th.columnFilterActive .thFilterBtn) {color:var(--ui-surface) !important;background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] :is(.thFilterBtn.filterActive,thead th.columnFilterActive .thFilterBtn):not(:focus-visible) {outline:var(--ui-stitch-on-ink)
 }
 html[data-ui-system="manifest"] #backlogTreeTable tbody tr:hover {background:var(--ui-row-hover) !important
 }
@@ -14476,13 +14497,13 @@ html[data-ui-system="manifest"] #cpTable tbody tr:nth-child(even)>td{background-
 html[data-ui-system="manifest"] #cpTable tbody tr:hover>td{background-color:var(--ui-row-hover);}
 html[data-ui-system="manifest"] #cpTable tbody tr.selected>td{background-color:var(--ui-selected);}
 html[data-ui-system="manifest"] #cpTable .badge{border:0 !important;padding:4px 7px;border-radius:0 !important;}
-html[data-ui-system="manifest"] #cpTable .b-green{background:var(--ui-success-bg) !important;color:var(--ui-success) !important;}
-html[data-ui-system="manifest"] #cpTable .b-red{background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important;}
-html[data-ui-system="manifest"] #cpTable .b-copper{background:color-mix(in srgb,var(--ui-chart-4) 15%,var(--ui-surface)) !important;color:var(--ui-chart-4) !important;}
-html[data-ui-system="manifest"] #cpTable .b-orange,html[data-ui-system="manifest"] #cpTable .b-yellow{background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;}
-html[data-ui-system="manifest"] #cpTable .b-blue{background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;}
-html[data-ui-system="manifest"] #cpTable .b-teal{background:color-mix(in srgb,var(--ui-chart-3) 15%,var(--ui-surface)) !important;color:var(--ui-chart-3) !important;}
-html[data-ui-system="manifest"] #cpTable .b-gray{background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important;}
+html[data-ui-system="manifest"] #cpTable .b-green{background-color:var(--ui-success-bg) !important;color:var(--ui-success) !important;}
+html[data-ui-system="manifest"] #cpTable .b-red{background-color:var(--ui-danger-bg) !important;color:var(--ui-danger) !important;}
+html[data-ui-system="manifest"] #cpTable .b-copper{background-color:color-mix(in srgb,var(--ui-chart-4) 15%,var(--ui-surface)) !important;color:var(--ui-chart-4) !important;}
+html[data-ui-system="manifest"] #cpTable .b-orange,html[data-ui-system="manifest"] #cpTable .b-yellow{background-color:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;}
+html[data-ui-system="manifest"] #cpTable .b-blue{background-color:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;}
+html[data-ui-system="manifest"] #cpTable .b-teal{background-color:color-mix(in srgb,var(--ui-chart-3) 15%,var(--ui-surface)) !important;color:var(--ui-chart-3) !important;}
+html[data-ui-system="manifest"] #cpTable .b-gray{background-color:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important;}
 html[data-ui-system="manifest"] #view-cp .tableRangeBar,html[data-ui-system="manifest"] #view-cp .tableRangePager,html[data-ui-system="manifest"] #view-cp .tableFoot,html[data-ui-system="manifest"] #view-cp .tableFooter,html[data-ui-system="manifest"] #view-cp .chkFooter{border:0 !important;background:var(--ui-surface-soft);}
 html[data-ui-system="manifest"] #cpTableToolbar .tbtn:not(.primary):not(.toolbarMoreMenu *):has(>svg.ic),html[data-ui-system="manifest"] #cpTableToolbar .navActionBtn:not(.primary):not(.toolbarMoreMenu *):has(>svg.ic){font-size:0;gap:0;justify-content:center;}
 html[data-ui-system="manifest"] #view-cp #cpTable thead th{background:var(--ui-header-bg);color:var(--ui-header-ink);}
@@ -14687,6 +14708,12 @@ html[data-ui-system="manifest"] [data-ui-migrated] .horizonSummaryLinked{backgro
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#shipTable,.shipCompare,.blDetailTable,.backlogTreeTable) tbody td{border-top:0!important;border-inline:0!important;}
 html[data-ui-system="manifest"] [data-ui-migrated] .colResizer::after{background:transparent!important;}
 html[data-ui-system="manifest"] [data-ui-migrated] .colResizer:hover::after{background:var(--ui-accent)!important;}
+/* Sütun ayracı = dikiş (DESIGN_SYSTEM.md §10.2). CP, Siparişler ve Koleksiyon'da alt sütun başlıkları
+   arasındaki ayraç, boyutlandırma tutamağının ortasındaki çizginin dikişidir: kenarlık değil, başlık
+   yüksekliğinin ortasında kısa koşu dikişi. Tutamağın konumu, isabet alanı ve davranışı değişmez; hover'da
+   düz vurgu kalır. Grup sınırında (düz --ui-group-divider) ve son sütunda dikiş yoktur. */
+html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th{border-inline-end:0!important;}
+html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child,:has(+th.groupBoundary))>.colResizer:not(:hover)::after{top:18%;bottom:18%;opacity:1;background:var(--ui-stitch-run-y) 0 0/1px 5px repeat-y transparent!important;}
 html[data-ui-system="manifest"] #view-lfl input[type="radio"],html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]{appearance:none!important;width:14px!important;height:14px!important;min-width:14px;position:relative;background:var(--ui-check-idle)!important;cursor:pointer;}
 html[data-ui-system="manifest"] #view-lfl input[type="radio"]:checked,html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]:checked{background:var(--ui-accent)!important;}
 html[data-ui-system="manifest"] #view-lfl input[type="radio"]:checked::after,html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]:checked::after{content:'';position:absolute;inset:4px;background:var(--ui-on-accent);}
@@ -15119,15 +15146,12 @@ html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpa
   outline:var(--ui-stitch) !important;
   outline-offset:-4px !important;
 }
-/* Group bands and every subheader keep their own visible boundaries. */
-html[data-ui-system="manifest"] thead tr.groupRow th {
-  border-bottom:1px solid var(--ui-group-divider) !important;
-}
+/* Group bands and every subheader keep their own visible boundaries. Alt sınırları ortak çizgi
+   başlık kuralı (aşağıda, inset çizgi) verir; kenarlık başlık yüksekliğini değiştirmez. */
 html[data-ui-system="manifest"] :is(.tablewrap,.oabTableWrap,.intakeTableWrap) thead tr.colRow th,
 html[data-ui-system="manifest"] :is(.tablewrap,.oabTableWrap,.intakeTableWrap) thead th,
 html[data-ui-system="manifest"] .miniTable thead th {
   border-right:1px solid var(--ui-row-divider) !important;
-  border-bottom:1px solid var(--ui-group-divider) !important;
 }
 html[data-ui-system="manifest"] thead tr.groupRow th.groupDivider,
 html[data-ui-system="manifest"] thead tr.colRow th.groupBoundary {
@@ -15143,9 +15167,6 @@ html[data-ui-system="manifest"] .tablewrap tbody tr:has(input[type="checkbox"]:c
 html[data-ui-system="manifest"] .tablewrap tbody tr:has(input[type="checkbox"]:checked) td:first-child,
 html[data-ui-system="manifest"] .tablewrap tbody tr[aria-selected="true"] td:first-child {
   box-shadow:inset 3px 0 0 var(--ui-accent) !important;
-}
-html[data-ui-system="manifest"] .tablewrap tbody tr.rowDirty td:first-child {
-  box-shadow:inset 3px 0 0 var(--ui-warning) !important;
 }
 /* The account affordance has exactly the mark's geometry instead of a pill. */
 html[data-ui-system="manifest"] .rail .brandMark--image,
@@ -15166,12 +15187,17 @@ html[data-ui-system="manifest"] #currentUserBtn:hover {
   border-color:var(--ui-accent) !important;
 }
 
-/* 7.0.294 table semantics, shared by every table rather than one module. */
-html[data-ui-system="manifest"] table thead tr.groupRow th{
-  box-shadow:inset 0 2px 0 var(--ui-accent)!important;
-}
-html[data-ui-system="manifest"] table thead tr.groupRow th.groupSpacer{box-shadow:none!important;}
-html[data-ui-system="manifest"] table tbody tr.rowDirty>td:first-child{box-shadow:inset 3px 0 0 var(--ui-warning)!important;}
+/* 7.0.294 table semantics, shared by every table rather than one module.
+   Çizgi başlık (DESIGN_SYSTEM.md §10.2): sütun başlığı satırının altında 2px --ui-text, grup satırının
+   altında 1px --ui-group-divider. Çizgi inset gölgedir: tabloya özgü kenarlık sıfırlamalarından
+   etkilenmez, yapışkan başlıkla birlikte durur ve başlık yüksekliğini (yapışkan ofsetleri) değiştirmez. */
+html[data-ui-system="manifest"] table thead th{box-shadow:inset 0 -2px 0 var(--ui-text)!important;}
+html[data-ui-system="manifest"] table thead tr:is(.groupRow,.blDetailGroupRow) th{box-shadow:inset 0 -1px 0 var(--ui-group-divider)!important;}
+/* Teyel = kaydedilmemiş satır (§10.2): ilk hücrede uzun kesik geçici dikiş. Seçim şeridi olan tablolarda
+   aynı konumda şeridin ortasına düşer; seçili satırda dolgunun üstünde ters iplikle şerit çizer.
+   Lisans kartı satırı (.lcRow, ızgara) aynı kenar teyelini alır; Fiyat Masası hücresi (.pdCell.isUnsaved)
+   alan teyeli olarak giriş kutusunun içinde --ui-stitch-baste taşır. */
+html[data-ui-system="manifest"] .lcRow.isDirty,html[data-ui-system="manifest"] table tbody tr.rowDirty>td:first-child{background-image:var(--ui-stitch-baste-y)!important;background-size:2px 10px!important;background-position:3px 0!important;background-repeat:repeat-y!important;}
 /* The logo image carries its frame. The user button keeps a separate hit area. */
 html[data-ui-system="manifest"] .rail .brandMark--image,
 html[data-ui-system="manifest"] #currentUserBtn{
@@ -15577,7 +15603,7 @@ html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbo
 html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"])::before,html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"])::after{content:none!important;display:none!important}
 html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"]):focus-visible{outline:2px solid var(--ui-accent)!important;outline-offset:2px!important}
 html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"]):disabled{opacity:.4!important;cursor:not-allowed!important}
-html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"]):not(:checked):not(:disabled):hover{background:var(--ui-selected)!important}
+html[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],#kolSelAll,#shipChkAll,[id$="_selAll"]):not(:checked):not(:disabled):hover{background-color:var(--ui-selected)!important}
 html[data-ui-system="manifest"] body[data-ui-migrated] #kolTable :is(.kolSpreadsheetRowGutter,.chkTh){width:48px!important;min-width:48px!important;max-width:48px!important;padding-left:12px!important}
 /* Ortak şerit kuralı (#kolSelAll içeren :has) gutter dolgusunu sıfırlar; sayaç şeridin sağında kalsın. */
 html[data-ui-system="manifest"] body[data-ui-migrated] #kolTable td.kolSpreadsheetRowGutter>:is(.kolModelGroupToggle,.kolModelGroupGutterSpacer){margin-left:12px}
@@ -15622,18 +15648,20 @@ html[data-ui-system="manifest"] .tableSearchSuggestItem:is(:hover,[aria-selected
 html[data-ui-system="manifest"] .tableSearchSuggestItem:is(:hover,[aria-selected="true"]) span{color:inherit;}
 
 /* Akış: visible idle rail, native checkbox semantics, full-row light. */
-html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]){background:transparent!important;border:1px solid var(--ui-group-divider)!important}
+html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]){background:var(--ui-stitch-run-y) 3px 0/1px 5px repeat-y transparent!important;border:1px solid var(--ui-group-divider)!important}
 html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):is(:checked,:indeterminate){background:transparent!important}
-html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])::before{content:""!important;display:none!important;position:absolute;inset:0;background:var(--ui-accent);transform:scaleY(0);transform-origin:center;opacity:1;pointer-events:none}
+html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])::before{content:""!important;display:none!important;position:absolute;inset:0;background:var(--ui-stitch-run-y-on-ink) 3px 0/1px 5px repeat-y var(--ui-accent);transform:scaleY(0);transform-origin:center;opacity:1;pointer-events:none}
 html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):is(:checked,:indeterminate,.blFlowSelection)::before{display:block!important}
 html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):checked::before{transform:scaleY(1)}
-html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):indeterminate::before{transform:scaleY(1);opacity:.55}
+html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):indeterminate::before{transform:scaleY(1);background-color:color-mix(in srgb,var(--ui-accent) 45%,var(--ui-surface))}
 html[data-ui-system="manifest"] body[data-ui-migrated] table>tbody>tr.blSoftRowHover{position:relative;--ui-row-hover:var(--ui-surface)}
 /* Işık tr::after DEĞİL: Chromium onu sabit düzenli tabloda fazladan sütun sayar ve
    tablo hover'da daralır. motion-plus.js static bir hücre seçer; ::after'ı tr'ye göre tüm satırı kaplar. */
 html[data-ui-system="manifest"] body[data-ui-migrated] table>tbody>tr.blSoftRowHover>.blRowLightCell::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--ui-accent) 12%,transparent);opacity:0}
 html[data-ui-system="manifest"] body[data-ui-migrated] table>tbody>tr.blSoftRowHover.blRowHoverActive>.blRowLightCell::after{opacity:1}
-html:root[data-ui-system="manifest"] body[data-ui-migrated] table tr.rowDirty input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])::after{content:""!important;display:block!important;position:absolute;inset:0 auto 0 0;width:3px;background:var(--ui-warning);pointer-events:none}
+/* Teyel şeridin ortasında koşu dikişinin yerini alır (ilk hücrenin teyeli görünür); seçili satırda dolgunun üstünde ters iplik. */
+html:root[data-ui-system="manifest"] body[data-ui-migrated] table tr.rowDirty input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]){background-image:none!important}
+html:root[data-ui-system="manifest"] body[data-ui-migrated] table tr.rowDirty input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"]):checked::after{content:""!important;display:block!important;position:absolute;inset:0 auto 0 2px;width:2px;background:var(--ui-stitch-baste-y-on-ink) 0 -1px/2px 10px repeat-y;pointer-events:none}
 html:root[data-ui-system="manifest"] body[data-ui-migrated] :is(#cpTable,#ordersTable,#kolTable,.blTableReportTable) thead input[type="checkbox"]:is(#kolSelAll,[id$="_selAll"],[data-tr-check="all"]):indeterminate::after {
   content:""!important;display:block!important;position:absolute;inset:0;margin:auto;width:4px;height:2px;background:var(--ui-text);pointer-events:none;
 }
@@ -15865,5 +15893,5 @@ html[data-ui-system="manifest"] .pdSyncStatus[data-state="error"] {color:var(--u
 }
 html[data-ui-system="manifest"] .pdSyncStatus[data-state="warn"] {color:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput {color:var(--ui-danger) !important;text-decoration:underline wavy 2px var(--ui-danger) !important;text-underline-offset:3px
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput:not(:focus) {outline:var(--ui-stitch-baste);outline-offset:-3px
 }
