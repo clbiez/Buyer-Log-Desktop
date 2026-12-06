@@ -156,12 +156,16 @@ test('C · Koleksiyon satırlarının görsel alanları temizlenir, iş verisi k
 test('D · istemci görsel önbelleği tam sıfırlanabilir ve kayıt haritasını bırakır', async () => {
   const deleted = [];
   const fakeCaches = { delete: async name => { deleted.push(name); return true; } };
-  const cache = createModelImageCache({ caches: fakeCaches }, { thumbnailer: async blob => blob });
+  const cache = createModelImageCache({ caches: fakeCaches, BL_USER_CONTEXT: { id: 'buyer-a' } }, { thumbnailer: async blob => blob });
+  await cache.legacyDiskPurged;
+  deleted.length = 0;
   cache.setRegistryMap({ 'plm:1202929|colour:Q6K': 'ci_a' });
   assert.equal(cache.resolveRegistrySource('1202929', 'Q6K'), '/api/collection-images/ci_a');
 
   await cache.clearAll();
-  assert.deepEqual(deleted, [cache.CACHE_NAME], 'Buyer Log\'a ait disk önbelleği bütünüyle bırakılır');
+  assert.ok(cache.diskCacheName().endsWith(':buyer-a'));
+  assert.deepEqual([...deleted].sort(), ['buyer-log-model-thumbnails-v1', 'buyer-log-model-thumbnails-v2', cache.diskCacheName()].sort(),
+    'Buyer Log\'a ait disk önbellekleri (hesabınki ve eski ortak adlar) bütünüyle bırakılır');
   assert.equal(cache.resolveRegistrySource('1202929', 'Q6K'), '', 'sıfırlamadan sonra kayıt hiçbir görsel çözmez');
   assert.equal(cache.hasRegistryKey('1202929', 'Q6K'), false);
 });

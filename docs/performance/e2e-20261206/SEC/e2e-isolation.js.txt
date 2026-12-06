@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+'use strict';
+// İki hesaplı gerçek tarayıcı doğrulaması (yalnız ölçüm/doğrulama; repoya girmez).
+// Aynı sunucu verisi + aynı kalıcı Chromium profili üzerinde önce MAIN, sonra ADAY kodu çalışır.
+//   node e2e-isolation.js --main <main>/resources/app --cand <aday>/resources/app --out result.json
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), net = require('node:net');
+const { spawn, spawnSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback; };
+const mainApp = path.resolve(arg('--main')), candApp = path.resolve(arg('--cand')), midApp = arg('--mid') ? path.resolve(arg('--mid')) : '', out = path.resolve(arg('--out', 'e2e-isolation.json'));
+const PRIVATE = Number(arg('--private', 12)), SHARED = Number(arg('--shared', 6));
+const delay = ms => new Promise(r => setTimeout(r, ms));
+const report = { mainApp, candApp, startedAt: new Date().toISOString(), phases: {}, checks: [] };
+const save = () => fs.writeFileSync(out, JSON.stringify(report, null, 2));
+const check = (name, pass, detail) => { report.checks.push({ name, pass: Boolean(pass), detail }); console.log(pass ? 'PASS' : 'FAIL', name, detail === undefined ? '' : JSON.stringify(detail)); };
+let server, context;
+
+(async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-e2e-isolation-'));
+  const socket = net.createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r));
+  const port = socket.address().port; await new Promise(r => socket.close(r));
+  const base = 'http://127.0.0.1:' + port, source = path.join(root, 'source');
+  const generated = spawnSync(process.execPath, [path.join(mainApp, 'scripts/generate-demo-data.js'), source, '--rows', '2000', '--seed', '7'], { cwd: mainApp, encoding: 'utf8' });
+  assert.equal(generated.status, 0, generated.stderr);
+  require(path.join(mainApp, 'scripts/lib/startup-benchmark')).initializeBenchmarkState(root);
+  const env = { ...process.env, BUYER_LOG_CENTRAL_IAM_ENABLED: '0', BUYER_LOG_SERVER_DATA_ROOT: path.join(root, 'data'), BUYER_LOG_AUTH_DATA_ROOT: path.join(root, 'data'), BUYER_LOG_DATA_ROOT: path.join(root, 'app'), BUYER_LOG_LOCAL_DATA_ROOT: path.join(root, 'local'), BUYER_LOG_LOCAL_DB: path.join(root, 'local/BuyerLogLocal.db'), BUYER_LOG_CONFIG_PATH: path.join(root, 'config.json'), BUYER_LOG_TEMP_ROOT: path.join(root, 'tmp') };
+  fs.writeFileSync(env.BUYER_LOG_CONFIG_PATH, JSON.stringify({ port, host: '127.0.0.1', sourceFolder: source, updates: { enabled: false } }));
+  const call = async (cookie, url, body, method = 'POST') => fetch(base + url, { method: body === undefined ? 'GET' : method, signal: AbortSignal.timeout(120000), headers: { cookie, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const startServer = async app => {
+    const log = fs.openSync(path.join(root, 'server.log'), 'a');
+    server = spawn(process.execPath, ['server/server.js'], { cwd: app, env, stdio: ['ignore', log, log] }); fs.closeSync(log);
+    for (let i = 0; i < 240; i++) { try { if ((await call('', '/api/status')).status < 500) return; } catch (_) {} await delay(250); }
+    throw Error('server did not start');
+  };
+  const stopServer = async () => { const child = server; server = null; if (!child) return; await new Promise(r => { child.once('exit', r); child.kill('SIGTERM'); setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 8000); }); };
+  const login = async body => { const r = await call('', '/api/user-login', body); assert.equal(r.status, 200, 'login ' + r.status + ' ' + (await r.clone().text()).slice(0, 200)); return r.headers.get('set-cookie').split(';')[0]; };
+
+  await startServer(mainApp);
+  const PASS_A = 'synthetic-perf-only-123', PASS_B = 'synthetic-buyer-b-456';
+  let cookieA = await login({ userId: 'moderator', password: PASS_A, newPassword: PASS_A });
+  const api = async (url, body, method) => { const r = await call(cookieA, url, body, method); if (!r.ok) throw Error(url + ': ' + r.status + ' ' + (await r.text()).slice(0, 300)); return r; };
+  await api('/api/refresh', {});
+  for (const s = Date.now(); ;) { const st = await (await api('/api/refresh-status')).json(); if (!st.running) break; if (Date.now() - s > 600000) throw Error('refresh timeout'); await delay(250); }
+  const created = await (await api('/api/users', { username: 'buyer-b', displayName: 'Buyer B', title: 'Buyer', password: PASS_B, systemRole: 'buyer', managerId: 'moderator' })).json();
+  let cookieB = await login({ username: 'buyer-b', password: PASS_B });
+  const idB = (await (await call(cookieB, '/api/current-user')).json()).user.id;
+  report.users = { a: 'moderator', b: idB, created: Object.keys(created) };
+
+  const profileDir = path.join(root, 'chromium-profile');
+  const launch = async () => {
+    context = await chromium.launchPersistentContext(profileDir, { headless: true, args: ['--no-sandbox'], viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await context.route('https://**', route => route.abort());
+    return context.pages()[0] || await context.newPage();
+  };
+  const setCookie = async cookie => { await context.clearCookies(); if (cookie) { const split = cookie.indexOf('='); await context.addCookies([{ name: cookie.slice(0, split), value: cookie.slice(split + 1), url: base, httpOnly: true }]); } };
+  let page = await launch();
+
+  // Fixture: tarayıcıda üretilen sentetik JPEG'ler (1000×1250).
+  await page.goto('about:blank');
+  const images = await page.evaluate(async () => {
+    const list = [];
+    for (let i = 0; i < 6; i++) {
+      const c = new OffscreenCanvas(1000, 1250), g = c.getContext('2d'); let s = (i + 1) * 2654435761 >>> 0;
+      const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const grad = g.createLinearGradient(0, 0, 1000, 1250); grad.addColorStop(0, `hsl(${i * 40},60%,70%)`); grad.addColorStop(1, `hsl(${i * 40 + 120},50%,35%)`);
+      g.fillStyle = grad; g.fillRect(0, 0, 1000, 1250);
+      const d = g.getImageData(0, 0, 1000, 1250); for (let p = 0; p < d.data.length; p += 4) { const n = (rnd() - .5) * 40; d.data[p] += n; d.data[p + 1] += n; d.data[p + 2] += n; } g.putImageData(d, 0, 0);
+      const blob = await c.convertToBlob({ type: 'image/jpeg', quality: .82 });
+      list.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); }));
+    }
+    return list;
+  });
+  const upload = async (rowId, i) => (await (await api('/api/collection-images', { rowId, filename: `k${i}.jpg`, mimeType: 'image/jpeg', base64: images[i % images.length] })).json()).image.url;
+  const privateUrls = [], sharedUrls = [];
+  for (let i = 0; i < PRIVATE; i++) privateUrls.push(await upload(`collection-shared:moderator:k${i}`, i));
+  for (let i = 0; i < SHARED; i++) sharedUrls.push(await upload(`kol-${i}`, i + 100));
+  report.fixture = { private: privateUrls.length, shared: sharedUrls.length, imageBytes: images.map(b => Math.floor(b.length * 3 / 4)) };
+
+  const attachNet = async p => {
+    const cdp = await context.newCDPSession(p); await cdp.send('Network.enable');
+    const reqs = new Map(), log = [];
+    cdp.on('Network.requestWillBeSent', e => { if (/\/api\/(cp|collection)-images\//.test(e.request.url)) reqs.set(e.requestId, { url: e.request.url.replace(base, ''), t: e.timestamp }); });
+    cdp.on('Network.requestServedFromCache', e => { const r = reqs.get(e.requestId); if (r) r.memoryCache = true; });
+    // Yanıt anında kaydedilir: gövdesi okunmayan 403/401 için loadingFinished gelmeyebilir.
+    cdp.on('Network.responseReceived', e => { const r = reqs.get(e.requestId); if (r && r.status === undefined) { r.status = e.response.status; r.disk = Boolean(e.response.fromDiskCache); log.push(r); } });
+    cdp.on('Network.loadingFinished', e => { const r = reqs.get(e.requestId); if (r) { r.bytes = e.encodedDataLength; reqs.delete(e.requestId); } });
+    cdp.on('Network.loadingFailed', e => { const r = reqs.get(e.requestId); if (r) { if (r.status === undefined) { r.failed = e.errorText; log.push(r); } reqs.delete(e.requestId); } });
+    return log;
+  };
+  const netSummary = log => ({ requests: log.length, network: log.filter(r => !r.disk && !r.memoryCache && !r.failed).length, httpDiskCache: log.filter(r => r.disk).length, bytes: log.reduce((a, r) => a + (r.bytes || 0), 0), status: log.reduce((o, r) => { const k = r.failed ? 'failed' : String(r.status); o[k] = (o[k] || 0) + 1; return o; }, {}) });
+
+  // Sayfa içi sonda: küçük resim hattını gerçek BLModelImageCache üzerinden dener.
+  const probe = async (p, urls) => p.evaluate(async urls => {
+    const t0 = performance.now(), cache = window.BLModelImageCache, out = { user: window.BL_USER_CONTEXT && window.BL_USER_CONTEXT.id || '', served: 0, rejected: 0, bytesServed: 0, pageFetchStatus: {} };
+    // Sayfa içi kanıt: küçük resim hattının sunucudan aldığı durum kodları.
+    const nativeFetch = window.fetch;
+    window.fetch = function (input) { const url = String(typeof input === 'string' ? input : input && input.url || ''); const p = nativeFetch.apply(this, arguments); if (/\/api\/(cp|collection)-images\//.test(url)) p.then(r => { out.pageFetchStatus[r.status] = (out.pageFetchStatus[r.status] || 0) + 1; }, () => { out.pageFetchStatus.error = (out.pageFetchStatus.error || 0) + 1; }); return p; };
+    for (const url of urls) {
+      try {
+        const blobUrl = await cache.getThumbnail({ source: url });
+        const blob = await (await fetch(blobUrl)).blob();
+        if (blob.size > 0 && cache.peekThumbnail(url) === blobUrl) { out.served++; out.bytesServed += blob.size; } else out.rejected++;
+      } catch (_) { out.rejected++; }
+    }
+    window.fetch = nativeFetch;
+    out.ms = Math.round(performance.now() - t0);
+    out.peekAfter = urls.filter(url => cache.peekThumbnail(url)).length;
+    out.cacheNames = (await caches.keys()).filter(name => name.startsWith('buyer-log-model-thumbnails'));
+    out.cacheSizes = {}; for (const name of out.cacheNames) out.cacheSizes[name] = (await (await caches.open(name)).keys()).length;
+    return out;
+  }, urls);
+  const serverStatus = async (cookie, urls) => { const o = {}; for (const url of urls) { const s = (await call(cookie, url)).status; o[s] = (o[s] || 0) + 1; } return o; };
+  const open = async (cookie, { expectApp = true } = {}) => {
+    await setCookie(cookie);
+    await page.goto(base + '/?module=overview', { waitUntil: 'domcontentloaded', timeout: 180000 });
+    if (expectApp) await page.waitForFunction(() => window.BLModelImageCache && window.BL_USER_CONTEXT && window.BL_USER_CONTEXT.id, null, { timeout: 120000 });
+    await delay(500);
+  };
+  // Oturumsuz sayfa: uygulama açılmaz; aynı origin'de önbellek modülünü elle yükleyip dener.
+  const loggedOutProbe = async app => {
+    await open('', { expectApp: false });
+    const landed = page.url().replace(base, '');
+    await page.addScriptTag({ content: fs.readFileSync(path.join(app, 'public/model-image-cache.js'), 'utf8') });
+    return { landed, ...(await probe(page, privateUrls)) };
+  };
+
+  const runSide = async (label, app) => {
+    const side = report.phases[label] = {};
+    let log = await attachNet(page);
+    await open(cookieA);
+    side.aFirst = { ...(await probe(page, privateUrls.concat(sharedUrls))), net: netSummary(log) };
+    log.length = 0; await open(cookieA);
+    side.aReload = { ...(await probe(page, privateUrls.concat(sharedUrls))), net: netSummary(log) };
+    log.length = 0; await open(cookieB);
+    side.bServer = { private: await serverStatus(cookieB, privateUrls), shared: await serverStatus(cookieB, sharedUrls) };
+    side.bPrivate = { ...(await probe(page, privateUrls)), net: netSummary(log) };
+    side.bShared = await probe(page, sharedUrls);
+    side.loggedOutServer = await serverStatus('', privateUrls);
+    side.loggedOut = await loggedOutProbe(app);
+    save();
+    return side;
+  };
+
+  // ---- 1) MAIN: açık yeniden üretilir ----
+  const main = await runSide('main', mainApp);
+  check('main: A özel küçük resimleri alır', main.aFirst.served === PRIVATE + SHARED, main.aFirst.served);
+  check('main: sunucu B için özel görsellerin hepsini reddeder', main.bServer.private['403'] === PRIVATE, main.bServer.private);
+  check('main: [AÇIK] B, A’nın özel küçük resimlerini önbellekten alır', main.bPrivate.served > 0, { served: main.bPrivate.served, of: PRIVATE });
+  check('main: [AÇIK] oturumsuz sayfa özel küçük resimleri önbellekten alır', main.loggedOut.served > 0, { served: main.loggedOut.served, landed: main.loggedOut.landed, server: main.loggedOutServer });
+
+  // ---- 2) ADAY: aynı veri, aynı tarayıcı profili (içinde MAIN'in ortak önbelleği duruyor) ----
+  await context.close(); await stopServer(); await startServer(candApp);
+  cookieA = await login({ userId: 'moderator', password: PASS_A }); cookieB = await login({ username: 'buyer-b', password: PASS_B });
+  page = await launch();
+  const legacyBefore = await (async () => { await page.goto(base + '/select-user.html', { waitUntil: 'domcontentloaded' }).catch(() => {}); return page.evaluate(async () => { const o = {}; for (const n of await caches.keys()) o[n] = (await (await caches.open(n)).keys()).length; return o; }); })();
+  report.legacyBeforeCandidate = legacyBefore;
+
+  // Güncellemeden sonra ilk açan B olsun (en kötü durum).
+  let log = await attachNet(page);
+  await open(cookieB);
+  const bFirst = { ...(await probe(page, privateUrls)), net: netSummary(log) };
+  report.phases.candBFirstAfterUpdate = bFirst;
+  check('aday: eski ortak önbellek güncelleme sonrası ilk açılışta silinir', !bFirst.cacheNames.includes('buyer-log-model-thumbnails-v2'), { before: legacyBefore, after: bFirst.cacheNames });
+  check('aday: B, A’nın özel küçük resimlerini alamaz (eski önbellek dahil)', bFirst.served === 0 && bFirst.peekAfter === 0, { served: bFirst.served, rejected: bFirst.rejected, net: bFirst.net });
+
+  const cand = await runSide('cand', candApp);
+  check('aday: A özel + paylaşılan küçük resimleri alır', cand.aFirst.served === PRIVATE + SHARED, cand.aFirst.served);
+  check('aday: A yeniden yüklemede paylaşılanları diskten, özel görselleri sunucudan alır', cand.aReload.served === PRIVATE + SHARED && cand.aReload.net.requests === PRIVATE && cand.aReload.net.status['200'] === PRIVATE, cand.aReload.net);
+  check('aday: A’nın disk önbelleğinde yalnız paylaşılan görseller var (özel küçük resim diske yazılmaz)', cand.aReload.cacheSizes['buyer-log-model-thumbnails-v3:moderator'] === SHARED && !cand.aReload.cacheNames.some(n => /-v[12]$/.test(n)), cand.aReload.cacheSizes);
+  check('aday: sunucu B için özel görsellerin hepsini reddeder', cand.bServer.private['403'] === PRIVATE, cand.bServer.private);
+  check('aday: B oturumunda özel küçük resim hiçbir önbellekten gelmez', cand.bPrivate.served === 0 && cand.bPrivate.peekAfter === 0 && cand.bPrivate.pageFetchStatus['403'] === PRIVATE && cand.bPrivate.net.status['403'] === PRIVATE, { served: cand.bPrivate.served, pageFetchStatus: cand.bPrivate.pageFetchStatus, net: cand.bPrivate.net });
+  check('aday: B paylaşılan görselleri kendi önbelleğiyle alır', cand.bShared.served === SHARED && cand.bShared.cacheSizes['buyer-log-model-thumbnails-v3:' + encodeURIComponent(idB)] === SHARED, cand.bShared.cacheSizes);
+  check('aday: oturumsuz sayfada özel küçük resim önbellekten gelmez', cand.loggedOut.served === 0 && cand.loggedOut.peekAfter === 0, { served: cand.loggedOut.served, landed: cand.loggedOut.landed, server: cand.loggedOutServer });
+
+  // Sayfa yenilenmeden hesap değişimi (başka sekmede kullanıcı değişti): çerez B olur,
+  // sayfa /api/current-user yanıtını user-access-ui.js'in yaptığı gibi BL_USER_CONTEXT'e yazar.
+  log = await attachNet(page);
+  await open(cookieA);
+  const warm = await probe(page, privateUrls);
+  await setCookie(cookieB);
+  const switched = await page.evaluate(async urls => {
+    const result = await (await fetch('/api/current-user', { credentials: 'same-origin', cache: 'no-store' })).json();
+    window.BL_USER_CONTEXT = result.user;
+    const cache = window.BLModelImageCache, peek = urls.filter(url => cache.peekThumbnail(url)).length, stats = cache.stats();
+    let served = 0, rejected = 0; for (const url of urls) { try { await cache.getThumbnail({ source: url }); served++; } catch (_) { rejected++; } }
+    return { user: window.BL_USER_CONTEXT.id, peek, stats, served, rejected };
+  }, privateUrls);
+  report.phases.candInPageSwitch = { warmServed: warm.served, switched };
+  check('aday: sayfa yenilenmeden hesap değişince bellekteki küçük resimler verilmez', warm.served === PRIVATE && switched.user === idB && switched.peek === 0 && switched.served === 0 && switched.stats.thumbnailMemoryEntries === 0, switched);
+
+  // R1 · bayat sekme: sekme B olarak açık, başka sekmede A'ya geçildi (çerez A). Bayat sekme A'nın özel
+  // görsellerini ister (sunucu A çereziyle verir). Sonra gerçek B oturumu aynı adresleri ister.
+  const staleTab = async () => {
+    await open(cookieB);
+    await page.evaluate(async () => { for (const n of await caches.keys()) await caches.delete(n); });
+    await open(cookieB);
+    await setCookie(cookieA);
+    const stale = await probe(page, privateUrls);
+    await open(cookieB);
+    const genuine = await probe(page, privateUrls);
+    return { staleServed: stale.served, staleUser: stale.user, cacheSizesAfterStale: stale.cacheSizes, genuineServed: genuine.served, genuineStatus: genuine.pageFetchStatus };
+  };
+  const r1 = report.phases.candStaleTab = await staleTab();
+  check('aday: bayat sekme (çerez A, kimlik B) özel küçük resmi B’nin diskine bırakmaz; gerçek B alamaz', r1.staleUser === idB && r1.staleServed === PRIVATE && r1.genuineServed === 0 && r1.genuineStatus['403'] === PRIVATE && !(r1.cacheSizesAfterStale['buyer-log-model-thumbnails-v3:' + encodeURIComponent(idB)] > 0), r1);
+  if (midApp) {
+    // Karşılaştırma: yalnız hesap ayrımı olan ara sürüm (no-store kuralı yok) aynı senaryoda sızdırır mı?
+    await context.close(); await stopServer(); await startServer(midApp);
+    cookieA = await login({ userId: 'moderator', password: PASS_A }); cookieB = await login({ username: 'buyer-b', password: PASS_B });
+    page = await launch();
+    const mid = report.phases.midStaleTab = await staleTab();
+    check('ara sürüm (yalnız hesap ayrımı): [AÇIK] gerçek B, bayat sekmenin bıraktığı özel küçük resmi diskten alır', mid.genuineServed > 0, mid);
+    await context.close(); await stopServer(); await startServer(candApp);
+    cookieA = await login({ userId: 'moderator', password: PASS_A }); cookieB = await login({ username: 'buyer-b', password: PASS_B });
+    page = await launch();
+  }
+
+  // Kalan risk kanıtı: aynı tarayıcı profilinde geliştirici araçlarıyla başka hesabın önbellek adı görülebilir.
+  await open(cookieB);
+  report.deviceLevel = await page.evaluate(async () => { const names = (await caches.keys()).filter(n => n.startsWith('buyer-log-model-thumbnails')); const o = {}; for (const n of names) o[n] = (await (await caches.open(n)).keys()).length; return o; });
+
+  report.status = report.checks.every(c => c.pass) ? 'passed' : 'failed';
+})().catch(e => { report.status = 'error'; report.error = String(e && e.stack || e); console.error(e); process.exitCode = 1; }).finally(async () => {
+  report.finishedAt = new Date().toISOString(); save();
+  try { await context?.close(); } catch (_) {}
+  if (server) server.kill('SIGTERM');
+  console.log('status', report.status, 'report', out);
+});

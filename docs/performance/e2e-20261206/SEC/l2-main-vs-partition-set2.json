@@ -1,0 +1,660 @@
+{
+ "cp:first-open allVisibleMs": {
+  "main": [
+   7821,
+   7599,
+   8357
+  ],
+  "cand": [
+   7999,
+   8667,
+   7816
+  ],
+  "mainMedian": 7821,
+  "candMedian": 7999
+ },
+ "cp:first-open rowsMs": {
+  "main": [
+   5807,
+   5642,
+   5832
+  ],
+  "cand": [
+   5834,
+   6321,
+   5627
+  ],
+  "mainMedian": 5807,
+  "candMedian": 5834
+ },
+ "cp:first-open rows→allVis": {
+  "main": [
+   2014,
+   1957,
+   2525
+  ],
+  "cand": [
+   2165,
+   2346,
+   2189
+  ],
+  "mainMedian": 2014,
+  "candMedian": 2189
+ },
+ "cp:first-open imageRequests": {
+  "main": [
+   113,
+   135,
+   108
+  ],
+  "cand": [
+   114,
+   110,
+   109
+  ],
+  "mainMedian": 113,
+  "candMedian": 110
+ },
+ "cp:first-open longTaskTotalMs": {
+  "main": [
+   5649,
+   5384,
+   5179
+  ],
+  "cand": [
+   4814,
+   5288,
+   5201
+  ],
+  "mainMedian": 5384,
+  "candMedian": 5201
+ },
+ "orders:first-open allVisibleMs": {
+  "main": [
+   716,
+   594,
+   791
+  ],
+  "cand": [
+   788,
+   694,
+   650
+  ],
+  "mainMedian": 716,
+  "candMedian": 694
+ },
+ "orders:first-open rowsMs": {
+  "main": [
+   716,
+   594,
+   791
+  ],
+  "cand": [
+   788,
+   694,
+   650
+  ],
+  "mainMedian": 716,
+  "candMedian": 694
+ },
+ "orders:first-open rows→allVis": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "orders:first-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "orders:first-open longTaskTotalMs": {
+  "main": [
+   976,
+   1016,
+   1181
+  ],
+  "cand": [
+   1078,
+   968,
+   986
+  ],
+  "mainMedian": 1016,
+  "candMedian": 986
+ },
+ "koleksiyon:first-open allVisibleMs": {
+  "main": [
+   1699,
+   2122,
+   1684
+  ],
+  "cand": [
+   1671,
+   1781,
+   2183
+  ],
+  "mainMedian": 1699,
+  "candMedian": 1781
+ },
+ "koleksiyon:first-open rowsMs": {
+  "main": [
+   1193,
+   1591,
+   1189
+  ],
+  "cand": [
+   1227,
+   1321,
+   1654
+  ],
+  "mainMedian": 1193,
+  "candMedian": 1321
+ },
+ "koleksiyon:first-open rows→allVis": {
+  "main": [
+   506,
+   531,
+   495
+  ],
+  "cand": [
+   444,
+   460,
+   529
+  ],
+  "mainMedian": 506,
+  "candMedian": 460
+ },
+ "koleksiyon:first-open imageRequests": {
+  "main": [
+   14,
+   14,
+   14
+  ],
+  "cand": [
+   14,
+   14,
+   14
+  ],
+  "mainMedian": 14,
+  "candMedian": 14
+ },
+ "koleksiyon:first-open longTaskTotalMs": {
+  "main": [
+   1760,
+   2193,
+   1836
+  ],
+  "cand": [
+   1770,
+   2069,
+   2254
+  ],
+  "mainMedian": 1836,
+  "candMedian": 2069
+ },
+ "koleksiyon:scroll-fast-300rows allVisibleMs": {
+  "main": [
+   1258,
+   1632,
+   1550
+  ],
+  "cand": [
+   1638,
+   1404,
+   1484
+  ],
+  "mainMedian": 1550,
+  "candMedian": 1484
+ },
+ "koleksiyon:scroll-fast-300rows rowsMs": {
+  "main": [
+   1045,
+   1321,
+   1233
+  ],
+  "cand": [
+   1208,
+   1109,
+   1149
+  ],
+  "mainMedian": 1233,
+  "candMedian": 1149
+ },
+ "koleksiyon:scroll-fast-300rows rows→allVis": {
+  "main": [
+   213,
+   311,
+   317
+  ],
+  "cand": [
+   430,
+   295,
+   335
+  ],
+  "mainMedian": 311,
+  "candMedian": 335
+ },
+ "koleksiyon:scroll-fast-300rows imageRequests": {
+  "main": [
+   27,
+   27,
+   27
+  ],
+  "cand": [
+   27,
+   27,
+   27
+  ],
+  "mainMedian": 27,
+  "candMedian": 27
+ },
+ "koleksiyon:scroll-fast-300rows longTaskTotalMs": {
+  "main": [
+   696,
+   973,
+   910
+  ],
+  "cand": [
+   839,
+   761,
+   800
+  ],
+  "mainMedian": 910,
+  "candMedian": 800
+ },
+ "cp:repeat-open allVisibleMs": {
+  "main": [
+   761,
+   735,
+   1115
+  ],
+  "cand": [
+   719,
+   621,
+   670
+  ],
+  "mainMedian": 761,
+  "candMedian": 670
+ },
+ "cp:repeat-open rowsMs": {
+  "main": [
+   761,
+   735,
+   1115
+  ],
+  "cand": [
+   719,
+   621,
+   670
+  ],
+  "mainMedian": 761,
+  "candMedian": 670
+ },
+ "cp:repeat-open rows→allVis": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "cp:repeat-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "cp:repeat-open longTaskTotalMs": {
+  "main": [
+   758,
+   681,
+   1029
+  ],
+  "cand": [
+   712,
+   569,
+   623
+  ],
+  "mainMedian": 758,
+  "candMedian": 623
+ },
+ "koleksiyon:repeat-open allVisibleMs": {
+  "main": [
+   455,
+   396,
+   327
+  ],
+  "cand": [
+   335,
+   308,
+   426
+  ],
+  "mainMedian": 396,
+  "candMedian": 335
+ },
+ "koleksiyon:repeat-open rowsMs": {
+  "main": [
+   455,
+   396,
+   327
+  ],
+  "cand": [
+   335,
+   308,
+   426
+  ],
+  "mainMedian": 396,
+  "candMedian": 335
+ },
+ "koleksiyon:repeat-open rows→allVis": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "koleksiyon:repeat-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "koleksiyon:repeat-open longTaskTotalMs": {
+  "main": [
+   421,
+   361,
+   349
+  ],
+  "cand": [
+   357,
+   277,
+   386
+  ],
+  "mainMedian": 361,
+  "candMedian": 357
+ },
+ "cp:after-reload-open allVisibleMs": {
+  "main": [
+   4904,
+   6619,
+   5340
+  ],
+  "cand": [
+   5001,
+   5221,
+   6000
+  ],
+  "mainMedian": 5340,
+  "candMedian": 5221
+ },
+ "cp:after-reload-open rowsMs": {
+  "main": [
+   4057,
+   3994,
+   4308
+  ],
+  "cand": [
+   4057,
+   4199,
+   4937
+  ],
+  "mainMedian": 4057,
+  "candMedian": 4199
+ },
+ "cp:after-reload-open rows→allVis": {
+  "main": [
+   847,
+   2625,
+   1032
+  ],
+  "cand": [
+   944,
+   1022,
+   1063
+  ],
+  "mainMedian": 1032,
+  "candMedian": 1022
+ },
+ "cp:after-reload-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "cp:after-reload-open longTaskTotalMs": {
+  "main": [
+   4357,
+   5011,
+   5372
+  ],
+  "cand": [
+   5382,
+   5022,
+   5424
+  ],
+  "mainMedian": 5011,
+  "candMedian": 5382
+ },
+ "koleksiyon:after-reload-open allVisibleMs": {
+  "main": [
+   1772,
+   2195,
+   1767
+  ],
+  "cand": [
+   1738,
+   2053,
+   2290
+  ],
+  "mainMedian": 1772,
+  "candMedian": 2053
+ },
+ "koleksiyon:after-reload-open rowsMs": {
+  "main": [
+   1032,
+   1012,
+   1100
+  ],
+  "cand": [
+   1020,
+   1115,
+   1414
+  ],
+  "mainMedian": 1032,
+  "candMedian": 1115
+ },
+ "koleksiyon:after-reload-open rows→allVis": {
+  "main": [
+   740,
+   1183,
+   667
+  ],
+  "cand": [
+   718,
+   938,
+   876
+  ],
+  "mainMedian": 740,
+  "candMedian": 876
+ },
+ "koleksiyon:after-reload-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "koleksiyon:after-reload-open longTaskTotalMs": {
+  "main": [
+   1579,
+   1960,
+   1598
+  ],
+  "cand": [
+   1568,
+   1850,
+   2100
+  ],
+  "mainMedian": 1598,
+  "candMedian": 1850
+ },
+ "orders:after-reload-open allVisibleMs": {
+  "main": [
+   604,
+   552,
+   643
+  ],
+  "cand": [
+   573,
+   664,
+   778
+  ],
+  "mainMedian": 604,
+  "candMedian": 664
+ },
+ "orders:after-reload-open rowsMs": {
+  "main": [
+   604,
+   552,
+   643
+  ],
+  "cand": [
+   573,
+   664,
+   778
+  ],
+  "mainMedian": 604,
+  "candMedian": 664
+ },
+ "orders:after-reload-open rows→allVis": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "orders:after-reload-open imageRequests": {
+  "main": [
+   0,
+   0,
+   0
+  ],
+  "cand": [
+   0,
+   0,
+   0
+  ],
+  "mainMedian": 0,
+  "candMedian": 0
+ },
+ "orders:after-reload-open longTaskTotalMs": {
+  "main": [
+   811,
+   962,
+   888
+  ],
+  "cand": [
+   798,
+   996,
+   1136
+  ],
+  "mainMedian": 888,
+  "candMedian": 996
+ },
+ "reloadBootMs": {
+  "main": [
+   3111,
+   3388,
+   3744
+  ],
+  "cand": [
+   3281,
+   3987,
+   3213
+  ],
+  "mainMedian": 3388,
+  "candMedian": 3281
+ },
+ "heapMiB(end)": {
+  "main": [
+   632,
+   239,
+   649
+  ],
+  "cand": [
+   636,
+   629,
+   655
+  ],
+  "mainMedian": 632,
+  "candMedian": 636
+ }
+}
