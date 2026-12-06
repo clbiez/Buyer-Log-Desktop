@@ -8009,7 +8009,7 @@ function openValueFilterPanel(opts){
     panel.innerHTML = titleHtml + opts.granularities.map(g=>`
       <div class="cfpDrawer">
         <button type="button" class="cfpDrawerHead${g===currentGran?' open':''}" data-g="${g}"><span class="chev">▸</span>${GRAN_LABELS_FP[g]||g}</button>
-        <div class="cfpDrawerBody" data-g="${g}" style="display:${g===currentGran?'block':'none'}"></div>
+        <div class="cfpDrawerBody" data-g="${g}"${g===currentGran?'':' hidden'}></div>
       </div>`).join('');
     const openDrawer = g => {
       const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
@@ -8021,13 +8021,15 @@ function openValueFilterPanel(opts){
         const g = h.dataset.g;
         const alreadyOpen = h.classList.contains('open');
         panel.querySelectorAll('.cfpDrawerHead').forEach(x=>x.classList.remove('open'));
-        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.style.display='none'; b.innerHTML=''; });
-        if(alreadyOpen) return;
-        h.classList.add('open');
-        const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
-        body.style.display='block';
-        currentGran = g;
-        openDrawer(g);
+        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.hidden=true; b.innerHTML=''; });
+        if(!alreadyOpen){
+          h.classList.add('open');
+          const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
+          body.hidden=false;
+          currentGran = g;
+          openDrawer(g);
+        }
+        window.positionBuyerLogPopup?.(panel,opts.anchorEl);
       });
     });
     openDrawer(currentGran);
@@ -8418,10 +8420,7 @@ function openCheckFilter(tableKey, anchorEl, rerenderOuter){
   const selSet = selSetMap[tableKey];
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel';
-  const rect = anchorEl.getBoundingClientRect();
-  panel.style.left = rect.left+'px';
-  panel.style.top = (rect.bottom+4)+'px';
-  panel.style.minWidth = '190px';
+  panel.style.setProperty('--cfp-min-width','190px');
   document.body.appendChild(panel);
   _openFilterPanel = panel;
   const active = normalizeCheckFilterMode(state.checkFilter[tableKey]);
@@ -8439,6 +8438,7 @@ function openCheckFilter(tableKey, anchorEl, rerenderOuter){
     if(rerenderOuter) rerenderOuter();
     closeHeaderFilter();
   }));
+  window.positionBuyerLogPopup?.(panel,anchorEl);
 }
 /* -------------------------------------------------------------------
    v6.34 — ÜÇ DURUMLU İŞARET FİLTRESİ
@@ -8480,9 +8480,6 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
   let currentGran = isDate ? (existing && existing.granularity ? existing.granularity : 'day') : null;
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel';
-  const rect = anchorEl.getBoundingClientRect();
-  panel.style.left = Math.max(4, rect.left-170)+'px';
-  panel.style.top = (rect.bottom+4)+'px';
   document.body.appendChild(panel);
   _openFilterPanel = panel;
   const GRAN_LABELS = appLang==='en' ? {year:'Year', month:'Month', week:'Week', day:'Day'} : {year:'Yıl', month:'Ay', week:'Hafta', day:'Gün'};
@@ -8712,7 +8709,7 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
         <button type="button" class="cfpDrawerHead${g===currentGran?' open':''}${(state.colFilters[tableKey][key]&&state.colFilters[tableKey][key].granularity===g)?' filtered':''}" data-g="${g}">
           <span class="chev">▸</span>${GRAN_LABELS[g]}
         </button>
-        <div class="cfpDrawerBody" data-g="${g}" style="display:${g===currentGran?'block':'none'}"></div>
+        <div class="cfpDrawerBody" data-g="${g}"${g===currentGran?'':' hidden'}></div>
       </div>`).join('');
     if(tableKey!=='cp') wireSortBar();
     wireRevisionSection();
@@ -8721,14 +8718,15 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
         const g = h.dataset.g;
         const alreadyOpen = h.classList.contains('open');
         panel.querySelectorAll('.cfpDrawerHead').forEach(x=>x.classList.remove('open'));
-        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.style.display='none'; });
+        panel.querySelectorAll('.cfpDrawerBody').forEach(b=>{ b.hidden=true; });
         if(!alreadyOpen){
           h.classList.add('open');
           const body = panel.querySelector(`.cfpDrawerBody[data-g="${g}"]`);
           body.innerHTML = checklistHtml(g);
           wireList(body, g);
-          body.style.display = 'block';
+          body.hidden = false;
         }
+        window.positionBuyerLogPopup?.(panel,anchorEl);
       });
     });
     // pre-render the initially-open drawer's body
@@ -8737,6 +8735,7 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
     wireList(openBody, currentGran);
   }
   if(isDate) renderDateAccordion(); else renderNonDate();
+  window.positionBuyerLogPopup?.(panel,anchorEl);
 }
 
 // ---------- filtered quantity subtotals ----------
@@ -32081,12 +32080,6 @@ function fabricCardFacetSection(panel,{current={},detailsForKey,partLabels}){
     valueList.before(scroll);
     scroll.append(host,valueList);
   }else panel.appendChild(host);
-  requestAnimationFrame(()=>{
-    if(!panel.isConnected)return;
-    const margin=8,rect=panel.getBoundingClientRect();
-    panel.style.left=Math.max(margin,Math.min(parseFloat(panel.style.left)||margin,window.innerWidth-rect.width-margin))+'px';
-    panel.style.top=Math.max(margin,Math.min(parseFloat(panel.style.top)||margin,window.innerHeight-rect.height-margin))+'px';
-  });
   return (add)=>{
     const next={};
     scopes.forEach(scope=>{
@@ -34279,7 +34272,7 @@ function openKolCheckFilter(anchorEl){
   const existing = document.querySelector('.kolColFilterPanel'); if(existing) existing.remove();
   const panel = document.createElement('div');
   panel.className = 'colFilterPanel kolColFilterPanel';
-  panel.style.minWidth = '190px';
+  panel.style.setProperty('--cfp-min-width','190px');
   document.body.appendChild(panel);
   // Ortak yerleştirici: içerik dolunca da panel pencere içinde kalır.
   window.BLFloatingPlacement?.place(panel, anchorEl);
