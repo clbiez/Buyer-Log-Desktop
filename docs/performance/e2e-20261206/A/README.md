@@ -73,7 +73,36 @@ görülen bir yarıştır (bkz. §5.1); bu akışın değişikliğinden bağıms
 
 ### 2.2 · Açılış sonrası ilk niyet — 3 dönüşümlü çift (`ab-final-intents.json`)
 
-INTENTS_TABLE
+Koruma ölçütü: perde kalkar kalkmaz (early) ve 3 sn sonra (mid) ilk niyet → görünür satır. Pencere 14 sn.
+
+| Senaryo · ölçüt | Main medyan | Aday medyan | Ham örnekler (main ‖ aday) | Karar |
+|---|---:|---:|---|---|
+| early-cp · niyet → satır (ms) | 6195 | 6203 | 6582/6195/6075 ‖ 5015/6493/6203 | fark yok (+8; çiftler −1567/+298/+128) |
+| mid-cp · niyet → satır (ms) | 4258 | 3858 | 4351/3902/4258 ‖ 3999/3673/3858 | −400; 3/3 çiftte düşük |
+| early-orders · niyet → satır (ms) | 663 | 764 | 1892/556/663 ‖ 1750/764/657 | gürültü (çiftler −142/+208/−6) (²) |
+| early-koleksiyon · niyet → görünür (ms) | 397 | 309 | 429/334/397 ‖ 345/280/309 | −88; 3/3 çiftte düşük |
+| early-cp · uzun görev toplamı (ms) | 5787 | 5885 | 5787/5926/5662 ‖ 6383/5668/5885 | gürültü (+98) (²) |
+| early-orders · uzun görev toplamı (ms) | 6213 | 5583 | 5608/6213/6778 ‖ 5250/5583/6215 | −630 |
+| early-koleksiyon · uzun görev toplamı (ms) | 4327 | 4012 | 4384/3828/4327 ‖ 4350/3809/4012 | −315 |
+| mid-cp · uzun görev toplamı (ms) | 6600 | 5529 | 6600/5887/6723 ‖ 5970/5015/5529 | −1071; 3/3 |
+| mid-cp · en uzun görev (ms) | 1209 | 967 | 1014/1209/1547 ‖ 995/927/967 | −242; 3/3 |
+| early-cp · tepe heap (MiB) | 279 | 294 | 278/279/287 ‖ 296/270/294 | gürültü (250 ms örnekleme) (²) |
+| istek sayısı (early-koleksiyon) | 309 | 310 | 309/309/309 ‖ 310/310/310 | pencere kenarı (³) |
+| istek sayısı (early-orders) | 325 | 326 | 327/325/325 ‖ 328/326/325 | pencere kenarı (³) |
+| harita modeli tam gövde sayısı | 1 | 1 | tüm örnekler 1 | çift indirme yok |
+
+**Medyanı Main'den kötü görünen her satır (²)(³) ile işaretlidir; hiçbiri tekrarlanabilir gerileme değildir:**
+
+(²) `early-orders` satır süresi (+101 ms medyan), `early-cp` uzun görev toplamı (+98 ms) ve `early-cp` tepe heap (+15 MiB):
+üç çiftin işareti karışıktır ve fark örnek yayılımının içindedir (ör. early-orders ham aralığı 556–1892 ms). Aynı ölçütler 5 çiftlik
+yerleşmiş seride ters yöndedir (Siparişler niyeti 806 → 670, tepe heap 330 → 325; GC sonrası heap iki tarafta 242 MiB).
+
+(³) +1 istek, aynı işin 14 sn'lik sabit pencereye girip girmemesidir, ek istek değildir: aday arka plan hazırlığını ~0,4–1 sn erken
+bitirdiği için hazırlık sonundaki `read-model/orders/query` ısınma isteği adayda pencere içinde (örn. 15.259/14.509/15.294 ms), Main'de
+iki örnekte pencere dışında kalır. `fetch` listeleri early-koleksiyon'da birebir aynıdır (65 = 65). 22 sn'lik pencereli yerleşmiş seride
+iki taraf da 310 istektir.
+
+`early-cp`'nin iki tarafta da ~6,2 sn olması bu akışın değişikliğinden bağımsız bir bulgudur (§5.2).
 
 ### 2.3 · Adım mikro ölçümü (`micro-steps-pre-final.json`)
 
@@ -132,7 +161,7 @@ bellek sınırı ve "her çağrıda yeni `Date`", `priorityIndexFromRows` (3.000
 | Canlı senkron | `remoteRowLists`, `applyRemoteRowPatches`, `liveSyncResyncAfterGap`, `syncOrderLinePeersFromCpRow` | Uzak yamalar işlenecek satır bulamaz |
 | Diğer | kumaş kartları, hologram talebi, sevkiyat lisans dizini, PLM numune hedefleri, Üreticiler/Lisans/Fiyat köprüleri | İlgili ekranlar veri bulamaz |
 
-**Karar:** Tam CP/Siparişler projeksiyonunu ertelemek (en büyük kaldıraç: ~3,3 sn uzun görev, ~10,8 MB, ~140 MB JSON) bu
+**Karar:** Tam CP/Siparişler projeksiyonunu ertelemek (en büyük kaldıraç: ~3 sn uzun görev, ~10,8 MB aktarım, ~140 MB JSON) bu
 tüketiciler tek tek "gerekince yükle" biçimine çevrilmeden **kayıpsız değildir**; UYGULANMADI. Ürün sahibinin 2026-12-01 kararı
 Siparişler'in "açılınca" yüklenmesine izin veriyor, ama okuma modeli açıkken Siparişler sekmesi tam satırı hiç istemiyor;
 yani erteleme = "hiç yüklenmeme" olur ve yukarıdaki tüketiciler sessizce boş çalışır. Bu, ürün sahibi + mimari kararıdır (§6).
@@ -171,7 +200,18 @@ Bu iki yanıt açılışta yavaş, çünkü sunucu hesap havuzu aynı anda Genel
 Sahiplik: sunucu hesap sırası/önceliği (C1/C2/E) ve `cp-shared-edit`'in satır kodlarını beklemesi. Bu akışın yapabildiği
 (satır-başı CPU) uygulandı; kalan bekleme sunucu tarafındadır.
 
-### 5.3 · Bulgu — açılış ana iş parçacığının değiştirilemeyen kısmı
+### 5.3 · Değerlendirme — ilk CP çizimi registry yanıtını beklemek zorunda mı? (koordinatör sorusu, akış F bulgusu)
+
+[Doğrulandı — kaynak] `ensureCpLoaded`, registry ve paylaşılan alan yetkisini `Promise.allSettled` ile çizimden ÖNCE bekler; gerekçe
+kaynakta yazılıdır: hazır CP projeksiyonunun gzip önbelleği ESKİ `_imageRef` taşıyabilir ve registry "açık mezar taşını kesin uygular"
+(silinmiş görsel). Bu sıra `tests/cp-startup-image-registry-v20261012.test.js` ile sabitlenmiştir.
+[Muhtemel] Satırları önce çizip eşlemeyi sonradan yamalamak SON durumu birebir aynı bırakır, ama arada eski/silinmiş görselin
+kısa süre görünmesine ve görünür hücrelerin ikinci kez boyanmasına yol açar; yani geçiş anında görünen çıktı aynı değildir.
+Bu bir ürün kararıdır (bilinçli 2026-10-12 davranışını değiştirir) ve bu akışta UYGULANMADI.
+Beklemeyi kısaltmanın çıktıyı değiştirmeyen yolu isteği erken başlatmaktır (§5.1 yaması, −0,6 sn); o da C2 yarışına bağlıdır.
+Sunucu ucu (soğuk 1,1–1,6 sn: işçi 30k projeksiyonu gunzip + parse ediyor) değiştirilmedi.
+
+### 5.4 · Bulgu — açılış ana iş parçacığının değiştirilemeyen kısmı
 
 - `JSON.parse`: CP 64 MB + Siparişler 76 MB metin → ~380 ms saf ayrıştırma + çöp toplama (toplam GC ≈ 525–650 ms). Projeksiyon biçimi sunucu alanındadır.
 - Harita yeniden etiketlemesi (`hydrateReadModelRecords → applyRecordPriority`): öncelik dizini hazır olunca tek blokta ~500–700 ms (C2).
@@ -203,7 +243,20 @@ Sahiplik: sunucu hesap sırası/önceliği (C1/C2/E) ve `cp-shared-edit`'in sat�
 
 ## 8 · Testler
 
-TESTS_SECTION
+Yalnız filtreli koşular (tam `npm test` koşmadı):
+
+- `npm test -- startup-row-pass-equivalence` → yeni dosya, 7 test PASS. RED kanıtı: değişiklikten önce `lineCodeOfRow` bulunamadı +
+  kaynak sözleşmesi (kopyasız Siparişler, kod yardımcısı) başarısızdı; değişiklikten sonra GREEN.
+- Değişen fonksiyonlardan herhangi birine dokunan **97 test dosyası** (grep ile seçildi) → 886 test, 0 başarısız.
+- Geniş filtre (`startup cp-shared-edit persistent-page i18n-coverage priority orders- date royalty licens supp-fob line-key override
+  cp-grid-paste peer collection-sync excel-import plm- mb- read-model cp-row cp-pricing data-loss notification contextual image benchmark`)
+  → **383 dosya, 0 başarısız** (i18n kapsam bekçisi dahil; 3 bilinen `todo` bu akışla ilgisiz).
+
+Güncellenen mevcut testler (korudukları regresyon aynı kaldı):
+- `tests/cp-shared-edit-page-cache.test.js`: istemcinin sipariş kodu anahtarı artık `lineCodeOfRow(row)` ile sabitlenir; `lineKeyOfRow`
+  ile birebir eşdeğerlik yeni testte kanıtlanır.
+- `tests/read-model-royalty-apply-parity.test.js`: vm bağlamına üretimdeki `_isoDayCache` / `ISO_DAY_CACHE_MAX` eklendi
+  (`coerceDateLoose` artık `YYYY-MM-DD` için de bu belleği kullanır; diğer 7 test dosyası zaten sağlıyordu).
 
 ## 9 · Sürüm notu metni (koordinatör `next.json`'a ekler; bu dalda dokunulmadı)
 
