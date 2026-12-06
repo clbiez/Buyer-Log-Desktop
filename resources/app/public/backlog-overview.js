@@ -321,10 +321,7 @@ async function buildPriorityTable(keys,dataset,signal){
   return {dataset,stamp,table,index:index.join(','),codes:[...codes]};
 }
 /* Teslimat Riski paneli aynı Backlog satırlarını kullanır: hesap işçisi satırları bir kez
-   üretir (satır belleği). Genel Bakış isteği önce kuyruğa girer; panel yalnız bu isteğin
-   gönderilmesini bekler, yanıtını beklemez. Sunucu bir sahibin kaynak işlerini sırayla
-   koşturur (compute-service serializationKey): panelin kayıt işi V3 kayıtlarından sonra
-   satır belleğinden üretilir, V3'ün okuma modeli fazı ve aktarımıyla örtüşür. */
+   üretir (satır belleği). Genel Bakış isteği önce kuyruğa girer, panel ilk yanıtı bekler. */
 let modelGate=null;
 function openModelGate(){const gate={};gate.promise=new Promise(resolve=>{gate.resolve=resolve;});modelGate=gate;return gate;}
 function closeModelGate(gate){gate.resolve();if(modelGate===gate)modelGate=null;}
@@ -343,10 +340,7 @@ async function refreshRemote(force){
     if(window.BLPerf?.ensureFeature)void window.BLPerf.ensureFeature('backlogAnalysis').catch(()=>null);
     if(force)window.BLBacklogRows.invalidate();
     const body=()=>({version:1,query:params,view:viewState(),priority:priorityRequest()});
-    const first=postModel(body(),request.signal);
-    // İstek gönderildikten sonraki makro görevde kapı açılır (hata/iptal yolunda finally kapatır).
-    setTimeout(()=>closeModelGate(gate),0);
-    let data=await first;
+    let data=await postModel(body(),request.signal).finally(()=>closeModelGate(gate));
     if(generation!==refreshGeneration)return;
     remote={sig,viewKey,model:data.model,dataset:data.dataset};model=data.model;signature=sig;
     if(data.priority&&data.priority.needKeys&&Array.isArray(data.keys)){
