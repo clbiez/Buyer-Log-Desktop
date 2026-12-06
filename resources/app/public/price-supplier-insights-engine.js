@@ -145,10 +145,20 @@
     return [...map.values()].sort(businessRules.compareChronologicalValues);
   }
   function availableDimensions(dataset,list){return list.filter(dim=>dataset.labels&&dataset.labels[dim]&&dataset.labels[dim].size>0);}
+  /* Kayıtlar prepare() sonrası değişmez; her çizim alan × dönem başına tüm kayıtları
+     yeniden tarıyordu (30k satırda açılışta ~60 ms). Sonuç veri kümesine bağlı tutulur
+     (alan × sezon kadar; veri kümesi değişince kendiliğinden düşer); kopya döner. */
   function periodValues(dataset,dateField,season=''){
-    const field=PERIOD_FIELDS[dateField]?dateField:'inStore',wantedSeason=clean(season),set=new Set();
-    for(const rec of dataset.records||[]){if(wantedSeason&&rec.season!==wantedSeason)continue;const value=rec.periods&&rec.periods[field];if(value)set.add(value);}
-    return [...set].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
+    const field=PERIOD_FIELDS[dateField]?dateField:'inStore',wantedSeason=clean(season),cacheKey=`${field}\u0000${wantedSeason}`;
+    if(!dataset.periodValueCache)Object.defineProperty(dataset,'periodValueCache',{value:new Map(),configurable:true});
+    let list=dataset.periodValueCache.get(cacheKey);
+    if(!list){
+      const set=new Set();
+      for(const rec of dataset.records||[]){if(wantedSeason&&rec.season!==wantedSeason)continue;const value=rec.periods&&rec.periods[field];if(value)set.add(value);}
+      list=[...set].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
+      dataset.periodValueCache.set(cacheKey,list);
+    }
+    return list.slice();
   }
   function periodMatches(rec,config){
     if(!config||!config.month)return true;
@@ -382,7 +392,7 @@
   function canonicalObservation(row,moduleId,base,fields){
     base=base||{};const norm=text,toNum=toNumber;
     if(!fields)throw new Error('Canonical field registry is unavailable.');
-    const read=id=>fields.value(row,moduleId,id),country=norm(read('country')),inStore=norm(read('inStore')),manufacturer=norm(read('manufacturer')),subManufacturer=norm(read('subManufacturer'));
+    const read=fields.valueReader(row,moduleId),country=norm(read('country')),inStore=norm(read('inStore')),manufacturer=norm(read('manufacturer')),subManufacturer=norm(read('subManufacturer'));
     const plmId=norm(read('plmId')),orderCode=norm(read('orderCode')),colourCode=norm(read('colourCode')),model=norm(read('modelName')),classification=norm(read('category'))||'—',productMainDefinition=norm(read(moduleId==='collection'?'productMainDefinition':'productDescription'));
     const productDescription=moduleId==='collection'?norm(read('productDescription')):productMainDefinition;
     const quantity=base.quantity!=null?base.quantity:toNum(read(moduleId==='collection'?'collectionQuantity':'orderQuantity'));

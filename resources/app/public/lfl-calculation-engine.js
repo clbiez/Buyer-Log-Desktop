@@ -1,7 +1,16 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BLLflCalculationEngine=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const DEFAULT_BREAKDOWN=Object.freeze(['mag','mmyg','classification']);
-  const countryKey=value=>String(value==null?'':value).trim().toLocaleUpperCase('tr-TR').replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').replace(/\s+/g,' ');
+  const normalizeCountry=value=>String(value==null?'':value).trim().toLocaleUpperCase('tr-TR').replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').replace(/\s+/g,' ');
+  // Saf fonksiyon: aynı az sayıdaki ülke metni her satırda yeniden normalleştiriliyordu
+  // (currencyForRow; 30k satırda ~50 ms). Yalnız kısa metinler, sınırlı sayıda tutulur.
+  const COUNTRY_KEY_CACHE=new Map();
+  const countryKey=value=>{
+    if(typeof value!=='string'||value.length>160)return normalizeCountry(value);
+    let hit=COUNTRY_KEY_CACHE.get(value);
+    if(hit===undefined){if(COUNTRY_KEY_CACHE.size>=2048)COUNTRY_KEY_CACHE.clear();hit=normalizeCountry(value);COUNTRY_KEY_CACHE.set(value,hit);}
+    return hit;
+  };
   const isTurkeyCountry=value=>['TURKIYE','TURKEY','TR'].includes(countryKey(value));
   const currencyForRow=row=>isTurkeyCountry(row&&row.country)?'TRY':'USD';
   function summary(rows,helpers){

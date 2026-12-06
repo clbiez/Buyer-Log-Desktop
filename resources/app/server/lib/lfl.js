@@ -520,11 +520,11 @@ function detectRecordsSheet(matrix, sourceName) {
  * kalır. Bu yardımcı LFL satırını ASAS'ın gerçek Model + Renk Kodu kimliğiyle
  * zenginleştirir. Tahmin yapılmaz: çelişkili eşleşme varsa PLM ID yazılmaz.
  */
+// Büyük harfe çevrilmiş metinde Türkçe harfler tek geçişte ASCII karşılığına iner
+// (eski sıralı split/join zinciriyle aynı sonuç; hedef harfler kaynak kümede yok).
+const MODEL_IMAGE_TEXT_FOLD = { 'İ': 'I', 'Ş': 'S', 'Ç': 'C', 'Ö': 'O', 'Ü': 'U', 'Ğ': 'G' };
 function modelImageIdentityText(value) {
-  let text = norm(value).toUpperCase();
-  [['İ', 'I'], ['I', 'I'], ['Ş', 'S'], ['Ç', 'C'], ['Ö', 'O'], ['Ü', 'U'], ['Ğ', 'G']]
-    .forEach(([a, b]) => { text = text.split(a).join(b); });
-  return text.replace(/\s+/g, ' ').trim();
+  return norm(value).toUpperCase().replace(/[İŞÇÖÜĞ]/g, ch => MODEL_IMAGE_TEXT_FOLD[ch]).replace(/\s+/g, ' ').trim();
 }
 function modelImagePlmId(value) {
   let text = norm(value);

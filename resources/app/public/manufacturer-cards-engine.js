@@ -79,13 +79,27 @@
   });
 
   function clean(value) { return String(value == null ? '' : value).trim(); }
-  function nameKey(value) {
-    return clean(value)
+  function foldNameKey(raw) {
+    return raw
       .replace(/[ıiİIşŞğĞüÜöÖçÇ]/g, ch => TR_FOLD[ch])
       .normalize('NFKD').replace(/[̀-ͯ]/g, '')
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, ' ')
       .trim();
+  }
+  // Saf fonksiyon: aynı az sayıdaki üretici/lisansör/DTR metni her sipariş satırında
+  // yeniden katlanıyordu. Yalnız kısa metinler, sınırlı sayıda tutulur; sonuç aynıdır.
+  const NAME_KEY_CACHE = new Map();
+  function nameKey(value) {
+    const raw = clean(value);
+    if (raw.length > 160) return foldNameKey(raw);
+    let key = NAME_KEY_CACHE.get(raw);
+    if (key === undefined) {
+      if (NAME_KEY_CACHE.size >= 2048) NAME_KEY_CACHE.clear();
+      key = foldNameKey(raw);
+      NAME_KEY_CACHE.set(raw, key);
+    }
+    return key;
   }
   const AREA_BY_ALIAS = new Map();
   for (const [code, area] of Object.entries(PRODUCTION_AREAS)) for (const alias of [area.name, ...area.aliases]) AREA_BY_ALIAS.set(nameKey(alias), code);
@@ -120,7 +134,11 @@
     for (const key of keys) {
       if (Object.prototype.hasOwnProperty.call(row, key)) {
         const value = row[key];
-        if (value != null && clean(value) !== '') return value;
+        if (value == null) continue;
+        // Sayı, mantıksal değer ve Date metne çevrildiğinde hiçbir zaman boş olmaz;
+        // satır başına pahalı Date → metin dönüşümü yapılmaz (sonuç aynı).
+        if (typeof value === 'number' || typeof value === 'boolean' || value instanceof Date) return value;
+        if (clean(value) !== '') return value;
       }
     }
     return undefined;
