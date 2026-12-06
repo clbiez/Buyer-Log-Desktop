@@ -207,7 +207,10 @@ if (arg('--compact', '')) {
   const variantInfo = Object.fromEntries(Object.entries(data.variants || {}).map(([name, v]) => [name, { git: v.git, dirtyPublicFiles: v.dirty, refreshColdMs: v.refreshColdMs }]));
   const compact = { rows: data.rows, pairs: data.pairs, windowMs: data.windowMs, minGapMs: data.minGapMs, scenarios: data.scenarios, startedAt: data.startedAt, finishedAt: data.finishedAt, status: data.status, variants: variantInfo, summary: summarize(data),
     samples: data.samples.map(s => ({ variant: s.variant, scenario: s.scenario, pair: s.pair, readyMs: s.readyMs, openMs: s.openMs, window: s.window && { ...s.window, events: undefined, byType: undefined }, intent: s.intent && { ...s.intent, fetches: undefined }, intents: s.intents && Object.fromEntries(Object.entries(s.intents).map(([k, v]) => [k, { ...v, fetches: undefined }])),
-      equivalence: s.equivalence && { ...s.equivalence, steps: undefined }, views: s.views, micro: s.micro, errors: s.errors })) };
+      equivalence: s.equivalence && { ...s.equivalence, steps: undefined }, views: s.views, micro: s.micro, errors: s.errors,
+      // Akış G ekleri: sunucu RSS'i, ilk boyama ↔ son durum hash'leri, pencere sorgu/sayaç istek sayıları.
+      serverRssMiB: s.serverRssMiB, serverHwmMiB: s.serverHwmMiB, post: s.post && { ...s.post, equivalence: s.post.equivalence && { ...s.post.equivalence, steps: undefined } },
+      cpQueries: s.detail && s.detail.fetches.filter(f => /read-model\/cp\/query/.test(f[2])).length, cpFacets: s.detail && s.detail.fetches.filter(f => /read-model\/cp\/facets/.test(f[2])).length })) };
   fs.writeFileSync(out, JSON.stringify(compact, null, 1)); console.log('Compact:', out); process.exit(0);
 }
 if (arg('--summarize', '')) { printSummary(summarize(JSON.parse(fs.readFileSync(path.resolve(arg('--summarize')), 'utf8')))); process.exit(0); }

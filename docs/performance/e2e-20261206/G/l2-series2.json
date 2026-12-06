@@ -1,0 +1,6087 @@
+{
+ "rows": 30000,
+ "pairs": 3,
+ "windowMs": 22000,
+ "minGapMs": 65000,
+ "scenarios": [
+  "early-cp",
+  "mid-cp",
+  "settled"
+ ],
+ "startedAt": "2026-12-06T17:16:39.966Z",
+ "finishedAt": "2026-12-06T17:38:19.905Z",
+ "status": "passed",
+ "variants": {
+  "main": {
+   "git": "3ac00bc",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 28316
+  },
+  "base": {
+   "git": "feb1b05",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 30255
+  },
+  "cand": {
+   "git": "be7af91",
+   "dirtyPublicFiles": 0,
+   "refreshColdMs": 34201
+  }
+ },
+ "summary": {
+  "medians": {
+   "early-cp.readyMs": {
+    "main": 1261,
+    "base": 1344,
+    "cand": 1251
+   },
+   "early-cp.openMs": {
+    "main": 1383,
+    "base": 1575,
+    "cand": 1397
+   },
+   "early-cp.longTaskTotalMs": {
+    "main": 5948,
+    "base": 6076,
+    "cand": 6095
+   },
+   "early-cp.longTaskMaxMs": {
+    "main": 1236,
+    "base": 1227,
+    "cand": 683
+   },
+   "early-cp.longTaskCount": {
+    "main": 22,
+    "base": 25,
+    "cand": 27
+   },
+   "early-cp.longTasksOver200": {
+    "main": 11,
+    "base": 12,
+    "cand": 13
+   },
+   "early-cp.phaseCpuMs": {
+    "main": 1409,
+    "base": 1398,
+    "cand": 1070
+   },
+   "early-cp.reviveServerDatesMs": {
+    "main": 702,
+    "base": 737,
+    "cand": 534
+   },
+   "early-cp.pricingRulesMs": {
+    "main": 338,
+    "base": 263,
+    "cand": 241
+   },
+   "early-cp.imageRegistryMs": {
+    "main": 287,
+    "base": 262,
+    "cand": 244
+   },
+   "early-cp.priorityIndexMs": {
+    "main": 9,
+    "base": 8,
+    "cand": 9
+   },
+   "early-cp.jsonParseMs": {
+    "main": 1836,
+    "base": 1969,
+    "cand": 2593
+   },
+   "early-cp.warmupDoneMs": {
+    "main": 15643,
+    "base": 16524,
+    "cand": 14646
+   },
+   "early-cp.scriptMs": {
+    "main": 889,
+    "base": 1046,
+    "cand": 822
+   },
+   "early-cp.taskMs": {
+    "main": 8174,
+    "base": 8359,
+    "cand": 8073
+   },
+   "early-cp.globalFlowBodies": {
+    "main": 1,
+    "base": 1,
+    "cand": 1
+   },
+   "early-cp.cpLoadMs": {
+    "main": 3263,
+    "base": 2974,
+    "cand": 1572
+   },
+   "early-cp.ordersLoadMs": {
+    "main": 1973,
+    "base": 1773,
+    "cand": 1275
+   },
+   "early-cp.requests": {
+    "main": 323,
+    "base": 324,
+    "cand": 325
+   },
+   "early-cp.requestKb": {
+    "main": 23947,
+    "base": 23949,
+    "cand": 24543
+   },
+   "early-cp.peakHeapMiB": {
+    "main": 287,
+    "base": 273,
+    "cand": 263
+   },
+   "early-cp.intentRowMs": {
+    "main": 6779,
+    "base": 6499,
+    "cand": 1326
+   },
+   "early-cp.intentEditableMs": {
+    "main": 6784,
+    "base": 6505,
+    "cand": 6009
+   },
+   "early-cp.intentPriorityMs": {
+    "main": 8048,
+    "base": 7557,
+    "cand": 1331
+   },
+   "early-cp.intentSettledMs": {
+    "main": 12672,
+    "base": 12804,
+    "cand": 11391
+   },
+   "early-cp.intentLongTaskMaxMs": {
+    "main": 1236,
+    "base": 1227,
+    "cand": 683
+   },
+   "early-cp.serverRssMiB": {
+    "main": 2280,
+    "base": 2236,
+    "cand": 2021
+   },
+   "early-cp.serverHwmMiB": {
+    "main": 2994,
+    "base": 2878,
+    "cand": 2966
+   },
+   "early-cp.postWarmupDoneMs": {
+    "main": 15643,
+    "base": 16524,
+    "cand": 14646
+   },
+   "early-cp.overviewModelReadyAt": {
+    "main": 857,
+    "base": 897,
+    "cand": 799
+   },
+   "early-cp.overviewModelFetchMs": {
+    "main": 41,
+    "base": 50,
+    "cand": 44
+   },
+   "early-cp.globalFlowFetchMs": {
+    "main": 6820,
+    "base": 6664,
+    "cand": 6152
+   },
+   "early-cp.globalFlowEndAt": {
+    "main": 8123,
+    "base": 8059,
+    "cand": 7445
+   },
+   "early-cp.cpLoadReadyAt": {
+    "main": 7794,
+    "base": 7655,
+    "cand": 7025
+   },
+   "mid-cp.readyMs": {
+    "main": 1327,
+    "base": 1248,
+    "cand": 1290
+   },
+   "mid-cp.openMs": {
+    "main": 1498,
+    "base": 1409,
+    "cand": 1387
+   },
+   "mid-cp.longTaskTotalMs": {
+    "main": 5943,
+    "base": 5163,
+    "cand": 6165
+   },
+   "mid-cp.longTaskMaxMs": {
+    "main": 1171,
+    "base": 901,
+    "cand": 858
+   },
+   "mid-cp.longTaskCount": {
+    "main": 23,
+    "base": 22,
+    "cand": 27
+   },
+   "mid-cp.longTasksOver200": {
+    "main": 13,
+    "base": 13,
+    "cand": 14
+   },
+   "mid-cp.phaseCpuMs": {
+    "main": 1390,
+    "base": 1124,
+    "cand": 1297
+   },
+   "mid-cp.reviveServerDatesMs": {
+    "main": 623,
+    "base": 576,
+    "cand": 591
+   },
+   "mid-cp.pricingRulesMs": {
+    "main": 404,
+    "base": 250,
+    "cand": 283
+   },
+   "mid-cp.imageRegistryMs": {
+    "main": 272,
+    "base": 218,
+    "cand": 317
+   },
+   "mid-cp.priorityIndexMs": {
+    "main": 7,
+    "base": 7,
+    "cand": 159
+   },
+   "mid-cp.jsonParseMs": {
+    "main": 1631,
+    "base": 1933,
+    "cand": 1913
+   },
+   "mid-cp.warmupDoneMs": {
+    "main": 16207,
+    "base": 15573,
+    "cand": 16309
+   },
+   "mid-cp.scriptMs": {
+    "main": 849,
+    "base": 931,
+    "cand": 893
+   },
+   "mid-cp.taskMs": {
+    "main": 7729,
+    "base": 7227,
+    "cand": 8207
+   },
+   "mid-cp.globalFlowBodies": {
+    "main": 1,
+    "base": 1,
+    "cand": 1
+   },
+   "mid-cp.cpLoadMs": {
+    "main": 2805,
+    "base": 2467,
+    "cand": 1797
+   },
+   "mid-cp.ordersLoadMs": {
+    "main": 1898,
+    "base": 1752,
+    "cand": 1327
+   },
+   "mid-cp.requests": {
+    "main": 322,
+    "base": 321,
+    "cand": 322
+   },
+   "mid-cp.requestKb": {
+    "main": 23948,
+    "base": 23948,
+    "cand": 24563
+   },
+   "mid-cp.peakHeapMiB": {
+    "main": 292,
+    "base": 270,
+    "cand": 282
+   },
+   "mid-cp.intentRowMs": {
+    "main": 3920,
+    "base": 3627,
+    "cand": 743
+   },
+   "mid-cp.intentEditableMs": {
+    "main": 3924,
+    "base": 3630,
+    "cand": 3905
+   },
+   "mid-cp.intentPriorityMs": {
+    "main": 5085,
+    "base": 4849,
+    "cand": 748
+   },
+   "mid-cp.intentSettledMs": {
+    "main": 7925,
+    "base": 7248,
+    "cand": 7632
+   },
+   "mid-cp.intentLongTaskMaxMs": {
+    "main": 1171,
+    "base": 901,
+    "cand": 858
+   },
+   "mid-cp.serverRssMiB": {
+    "main": 2264,
+    "base": 2227,
+    "cand": 2167
+   },
+   "mid-cp.serverHwmMiB": {
+    "main": 2994,
+    "base": 2878,
+    "cand": 2966
+   },
+   "mid-cp.postWarmupDoneMs": {
+    "main": 16207,
+    "base": 15573,
+    "cand": 16309
+   },
+   "mid-cp.overviewModelReadyAt": {
+    "main": 888,
+    "base": 799,
+    "cand": 776
+   },
+   "mid-cp.overviewModelFetchMs": {
+    "main": 43,
+    "base": 47,
+    "cand": 42
+   },
+   "mid-cp.globalFlowFetchMs": {
+    "main": 7274,
+    "base": 6689,
+    "cand": 6020
+   },
+   "mid-cp.globalFlowEndAt": {
+    "main": 8648,
+    "base": 7940,
+    "cand": 7318
+   },
+   "mid-cp.cpLoadReadyAt": {
+    "main": 8230,
+    "base": 7633,
+    "cand": 7983
+   },
+   "settled.readyMs": {
+    "main": 1321,
+    "base": 1387,
+    "cand": 1306
+   },
+   "settled.openMs": {
+    "main": 1506,
+    "base": 1512,
+    "cand": 1408
+   },
+   "settled.longTaskTotalMs": {
+    "main": 4664,
+    "base": 4402,
+    "cand": 4133
+   },
+   "settled.longTaskMaxMs": {
+    "main": 654,
+    "base": 574,
+    "cand": 557
+   },
+   "settled.longTaskCount": {
+    "main": 22,
+    "base": 20,
+    "cand": 21
+   },
+   "settled.longTasksOver200": {
+    "main": 10,
+    "base": 9,
+    "cand": 9
+   },
+   "settled.phaseCpuMs": {
+    "main": 1572,
+    "base": 1439,
+    "cand": 1213
+   },
+   "settled.reviveServerDatesMs": {
+    "main": 717,
+    "base": 653,
+    "cand": 519
+   },
+   "settled.pricingRulesMs": {
+    "main": 334,
+    "base": 280,
+    "cand": 238
+   },
+   "settled.imageRegistryMs": {
+    "main": 302,
+    "base": 271,
+    "cand": 263
+   },
+   "settled.priorityIndexMs": {
+    "main": 190,
+    "base": 124,
+    "cand": 163
+   },
+   "settled.jsonParseMs": {
+    "main": 1410,
+    "base": 1659,
+    "cand": 1545
+   },
+   "settled.warmupDoneMs": {
+    "main": 15136,
+    "base": 14959,
+    "cand": 15073
+   },
+   "settled.scriptMs": {
+    "main": 985,
+    "base": 1009,
+    "cand": 888
+   },
+   "settled.taskMs": {
+    "main": 6405,
+    "base": 6347,
+    "cand": 5954
+   },
+   "settled.globalFlowBodies": {
+    "main": 1,
+    "base": 1,
+    "cand": 1
+   },
+   "settled.cpLoadMs": {
+    "main": 2742,
+    "base": 2851,
+    "cand": 2989
+   },
+   "settled.ordersLoadMs": {
+    "main": 1515,
+    "base": 1323,
+    "cand": 1251
+   },
+   "settled.requests": {
+    "main": 310,
+    "base": 310,
+    "cand": 310
+   },
+   "settled.requestKb": {
+    "main": 23303,
+    "base": 23302,
+    "cand": 23305
+   },
+   "settled.peakHeapMiB": {
+    "main": 307,
+    "base": 304,
+    "cand": 331
+   },
+   "settled.heapAfterGcMiB": {
+    "main": 242,
+    "base": 242,
+    "cand": 242
+   },
+   "settled.heapFullyLoadedMiB": {
+    "main": 269,
+    "base": 269,
+    "cand": 269
+   },
+   "settled.serverRssMiB": {
+    "main": 2380,
+    "base": 2231,
+    "cand": 2170
+   },
+   "settled.serverHwmMiB": {
+    "main": 2994,
+    "base": 2878,
+    "cand": 2966
+   },
+   "settled.overviewModelReadyAt": {
+    "main": 849,
+    "base": 925,
+    "cand": 794
+   },
+   "settled.overviewModelFetchMs": {
+    "main": 42,
+    "base": 45,
+    "cand": 38
+   },
+   "settled.globalFlowFetchMs": {
+    "main": 5903,
+    "base": 6039,
+    "cand": 5808
+   },
+   "settled.globalFlowEndAt": {
+    "main": 7263,
+    "base": 7437,
+    "cand": 6971
+   },
+   "settled.cpLoadReadyAt": {
+    "main": 7210,
+    "base": 7205,
+    "cand": 7451
+   },
+   "settled.cpRowMs": {
+    "main": 994,
+    "base": 1009,
+    "cand": 887
+   },
+   "settled.ordersRowMs": {
+    "main": 862,
+    "base": 774,
+    "cand": 878
+   },
+   "settled.koleksiyonRowMs": {
+    "main": 142,
+    "base": 187,
+    "cand": 202
+   }
+  },
+  "samples": {
+   "early-cp.readyMs": {
+    "main": [
+     1924,
+     1261,
+     1178
+    ],
+    "base": [
+     2467,
+     1344,
+     1129
+    ],
+    "cand": [
+     1815,
+     1251,
+     1245
+    ]
+   },
+   "early-cp.openMs": {
+    "main": [
+     2096,
+     1383,
+     1363
+    ],
+    "base": [
+     2638,
+     1575,
+     1257
+    ],
+    "cand": [
+     1945,
+     1397,
+     1347
+    ]
+   },
+   "early-cp.longTaskTotalMs": {
+    "main": [
+     7423,
+     5948,
+     5739
+    ],
+    "base": [
+     7043,
+     6076,
+     5022
+    ],
+    "cand": [
+     6212,
+     4814,
+     6095
+    ]
+   },
+   "early-cp.longTaskMaxMs": {
+    "main": [
+     1328,
+     1044,
+     1236
+    ],
+    "base": [
+     1357,
+     1227,
+     984
+    ],
+    "cand": [
+     757,
+     683,
+     536
+    ]
+   },
+   "early-cp.longTaskCount": {
+    "main": [
+     29,
+     22,
+     22
+    ],
+    "base": [
+     27,
+     25,
+     19
+    ],
+    "cand": [
+     27,
+     21,
+     29
+    ]
+   },
+   "early-cp.longTasksOver200": {
+    "main": [
+     11,
+     12,
+     11
+    ],
+    "base": [
+     12,
+     11,
+     12
+    ],
+    "cand": [
+     13,
+     11,
+     14
+    ]
+   },
+   "early-cp.phaseCpuMs": {
+    "main": [
+     1826,
+     1409,
+     1264
+    ],
+    "base": [
+     1441,
+     1398,
+     1147
+    ],
+    "cand": [
+     1387,
+     1049,
+     1070
+    ]
+   },
+   "early-cp.reviveServerDatesMs": {
+    "main": [
+     890,
+     702,
+     632
+    ],
+    "base": [
+     804,
+     737,
+     569
+    ],
+    "cand": [
+     607,
+     534,
+     509
+    ]
+   },
+   "early-cp.pricingRulesMs": {
+    "main": [
+     421,
+     303,
+     338
+    ],
+    "base": [
+     263,
+     310,
+     243
+    ],
+    "cand": [
+     257,
+     221,
+     241
+    ]
+   },
+   "early-cp.imageRegistryMs": {
+    "main": [
+     287,
+     326,
+     222
+    ],
+    "base": [
+     279,
+     262,
+     248
+    ],
+    "cand": [
+     246,
+     237,
+     244
+    ]
+   },
+   "early-cp.priorityIndexMs": {
+    "main": [
+     142,
+     8,
+     9
+    ],
+    "base": [
+     8,
+     9,
+     6
+    ],
+    "cand": [
+     205,
+     0,
+     9
+    ]
+   },
+   "early-cp.jsonParseMs": {
+    "main": [
+     1836,
+     1910,
+     1830
+    ],
+    "base": [
+     2448,
+     1969,
+     1492
+    ],
+    "cand": [
+     2013,
+     2609,
+     2593
+    ]
+   },
+   "early-cp.warmupDoneMs": {
+    "main": [
+     20914,
+     15643,
+     15086
+    ],
+    "base": [
+     20009,
+     16524,
+     14932
+    ],
+    "cand": [
+     18201,
+     14382,
+     14646
+    ]
+   },
+   "early-cp.scriptMs": {
+    "main": [
+     1030,
+     865,
+     889
+    ],
+    "base": [
+     1237,
+     1046,
+     801
+    ],
+    "cand": [
+     1000,
+     822,
+     804
+    ]
+   },
+   "early-cp.taskMs": {
+    "main": [
+     10235,
+     8174,
+     7863
+    ],
+    "base": [
+     10162,
+     8359,
+     7211
+    ],
+    "cand": [
+     8637,
+     7283,
+     8073
+    ]
+   },
+   "early-cp.globalFlowBodies": {
+    "main": [
+     1,
+     1,
+     1
+    ],
+    "base": [
+     1,
+     1,
+     1
+    ],
+    "cand": [
+     1,
+     0,
+     1
+    ]
+   },
+   "early-cp.cpLoadMs": {
+    "main": [
+     4593,
+     3263,
+     2478
+    ],
+    "base": [
+     4983,
+     2974,
+     2894
+    ],
+    "cand": [
+     2367,
+     1405,
+     1572
+    ]
+   },
+   "early-cp.ordersLoadMs": {
+    "main": [
+     2515,
+     1628,
+     1973
+    ],
+    "base": [
+     2414,
+     1773,
+     1355
+    ],
+    "cand": [
+     1474,
+     1275,
+     1202
+    ]
+   },
+   "early-cp.requests": {
+    "main": [
+     323,
+     323,
+     324
+    ],
+    "base": [
+     324,
+     324,
+     324
+    ],
+    "cand": [
+     324,
+     325,
+     326
+    ]
+   },
+   "early-cp.requestKb": {
+    "main": [
+     23925,
+     23947,
+     23950
+    ],
+    "base": [
+     23928,
+     23949,
+     23951
+    ],
+    "cand": [
+     24543,
+     22628,
+     24570
+    ]
+   },
+   "early-cp.peakHeapMiB": {
+    "main": [
+     303,
+     272,
+     287
+    ],
+    "base": [
+     274,
+     273,
+     257
+    ],
+    "cand": [
+     288,
+     211,
+     263
+    ]
+   },
+   "early-cp.intentRowMs": {
+    "main": [
+     8579,
+     6779,
+     5873
+    ],
+    "base": [
+     9019,
+     6499,
+     6217
+    ],
+    "cand": [
+     2957,
+     1222,
+     1326
+    ]
+   },
+   "early-cp.intentEditableMs": {
+    "main": [
+     8583,
+     6784,
+     5877
+    ],
+    "base": [
+     9024,
+     6505,
+     6223
+    ],
+    "cand": [
+     7289,
+     5955,
+     6009
+    ]
+   },
+   "early-cp.intentPriorityMs": {
+    "main": [
+     10538,
+     8048,
+     7019
+    ],
+    "base": [
+     10299,
+     7557,
+     7330
+    ],
+    "cand": [
+     2964,
+     1235,
+     1331
+    ]
+   },
+   "early-cp.intentSettledMs": {
+    "main": [
+     14032,
+     12672,
+     12120
+    ],
+    "base": [
+     12804,
+     13389,
+     9913
+    ],
+    "cand": [
+     10827,
+     11391,
+     11731
+    ]
+   },
+   "early-cp.intentLongTaskMaxMs": {
+    "main": [
+     1328,
+     1044,
+     1236
+    ],
+    "base": [
+     1357,
+     1227,
+     984
+    ],
+    "cand": [
+     757,
+     683,
+     536
+    ]
+   },
+   "early-cp.serverRssMiB": {
+    "main": [
+     2280,
+     2244,
+     2380
+    ],
+    "base": [
+     1994,
+     2343,
+     2236
+    ],
+    "cand": [
+     1998,
+     2021,
+     2184
+    ]
+   },
+   "early-cp.serverHwmMiB": {
+    "main": [
+     2281,
+     2994,
+     2994
+    ],
+    "base": [
+     2262,
+     2878,
+     2878
+    ],
+    "cand": [
+     2267,
+     2966,
+     2966
+    ]
+   },
+   "early-cp.postWarmupDoneMs": {
+    "main": [
+     20914,
+     15643,
+     15086
+    ],
+    "base": [
+     20009,
+     16524,
+     14932
+    ],
+    "cand": [
+     18201,
+     14382,
+     14646
+    ]
+   },
+   "early-cp.overviewModelReadyAt": {
+    "main": [
+     4445,
+     857,
+     750
+    ],
+    "base": [
+     5273,
+     897,
+     739
+    ],
+    "cand": [
+     4749,
+     799,
+     758
+    ]
+   },
+   "early-cp.overviewModelFetchMs": {
+    "main": [
+     3286,
+     41,
+     35
+    ],
+    "base": [
+     3566,
+     50,
+     29
+    ],
+    "cand": [
+     3475,
+     36,
+     44
+    ]
+   },
+   "early-cp.globalFlowFetchMs": {
+    "main": [
+     8542,
+     6820,
+     6058
+    ],
+    "base": [
+     9087,
+     6664,
+     6330
+    ],
+    "cand": [
+     7512,
+     6152,
+     6131
+    ]
+   },
+   "early-cp.globalFlowEndAt": {
+    "main": [
+     10537,
+     8123,
+     7285
+    ],
+    "base": [
+     11616,
+     8059,
+     7516
+    ],
+    "cand": [
+     9370,
+     7445,
+     7419
+    ]
+   },
+   "early-cp.cpLoadReadyAt": {
+    "main": [
+     10015,
+     7794,
+     6933
+    ],
+    "base": [
+     11023,
+     7655,
+     7154
+    ],
+    "cand": [
+     8732,
+     6961,
+     7025
+    ]
+   },
+   "mid-cp.readyMs": {
+    "main": [
+     1423,
+     1327,
+     1217
+    ],
+    "base": [
+     1433,
+     1248,
+     1193
+    ],
+    "cand": [
+     1371,
+     1290,
+     1253
+    ]
+   },
+   "mid-cp.openMs": {
+    "main": [
+     1544,
+     1498,
+     1310
+    ],
+    "base": [
+     1518,
+     1357,
+     1409
+    ],
+    "cand": [
+     1475,
+     1387,
+     1354
+    ]
+   },
+   "mid-cp.longTaskTotalMs": {
+    "main": [
+     6418,
+     5943,
+     5831
+    ],
+    "base": [
+     6042,
+     5128,
+     5163
+    ],
+    "cand": [
+     7240,
+     5967,
+     6165
+    ]
+   },
+   "mid-cp.longTaskMaxMs": {
+    "main": [
+     1293,
+     1171,
+     920
+    ],
+    "base": [
+     939,
+     901,
+     822
+    ],
+    "cand": [
+     913,
+     858,
+     724
+    ]
+   },
+   "mid-cp.longTaskCount": {
+    "main": [
+     22,
+     23,
+     26
+    ],
+    "base": [
+     25,
+     22,
+     21
+    ],
+    "cand": [
+     30,
+     27,
+     27
+    ]
+   },
+   "mid-cp.longTasksOver200": {
+    "main": [
+     13,
+     13,
+     13
+    ],
+    "base": [
+     13,
+     13,
+     13
+    ],
+    "cand": [
+     15,
+     13,
+     14
+    ]
+   },
+   "mid-cp.phaseCpuMs": {
+    "main": [
+     1585,
+     1390,
+     1293
+    ],
+    "base": [
+     1133,
+     1012,
+     1124
+    ],
+    "cand": [
+     1517,
+     1216,
+     1297
+    ]
+   },
+   "mid-cp.reviveServerDatesMs": {
+    "main": [
+     762,
+     596,
+     623
+    ],
+    "base": [
+     589,
+     465,
+     576
+    ],
+    "cand": [
+     671,
+     591,
+     546
+    ]
+   },
+   "mid-cp.pricingRulesMs": {
+    "main": [
+     460,
+     404,
+     320
+    ],
+    "base": [
+     250,
+     251,
+     235
+    ],
+    "cand": [
+     299,
+     227,
+     283
+    ]
+   },
+   "mid-cp.imageRegistryMs": {
+    "main": [
+     264,
+     315,
+     272
+    ],
+    "base": [
+     211,
+     218,
+     237
+    ],
+    "cand": [
+     317,
+     320,
+     232
+    ]
+   },
+   "mid-cp.priorityIndexMs": {
+    "main": [
+     7,
+     8,
+     7
+    ],
+    "base": [
+     6,
+     7,
+     7
+    ],
+    "cand": [
+     163,
+     8,
+     159
+    ]
+   },
+   "mid-cp.jsonParseMs": {
+    "main": [
+     1451,
+     1820,
+     1631
+    ],
+    "base": [
+     1933,
+     1955,
+     1861
+    ],
+    "cand": [
+     1834,
+     1913,
+     2095
+    ]
+   },
+   "mid-cp.warmupDoneMs": {
+    "main": [
+     16884,
+     16207,
+     15780
+    ],
+    "base": [
+     16053,
+     15362,
+     15573
+    ],
+    "cand": [
+     17060,
+     16036,
+     16309
+    ]
+   },
+   "mid-cp.scriptMs": {
+    "main": [
+     849,
+     840,
+     892
+    ],
+    "base": [
+     1003,
+     931,
+     767
+    ],
+    "cand": [
+     901,
+     793,
+     893
+    ]
+   },
+   "mid-cp.taskMs": {
+    "main": [
+     8419,
+     7729,
+     7682
+    ],
+    "base": [
+     8023,
+     7227,
+     7100
+    ],
+    "cand": [
+     9250,
+     7847,
+     8207
+    ]
+   },
+   "mid-cp.globalFlowBodies": {
+    "main": [
+     1,
+     1,
+     1
+    ],
+    "base": [
+     1,
+     1,
+     1
+    ],
+    "cand": [
+     1,
+     1,
+     1
+    ]
+   },
+   "mid-cp.cpLoadMs": {
+    "main": [
+     2805,
+     3844,
+     2462
+    ],
+    "base": [
+     2467,
+     2202,
+     3294
+    ],
+    "cand": [
+     1741,
+     2572,
+     1797
+    ]
+   },
+   "mid-cp.ordersLoadMs": {
+    "main": [
+     2077,
+     1822,
+     1898
+    ],
+    "base": [
+     1752,
+     1739,
+     1768
+    ],
+    "cand": [
+     1692,
+     1274,
+     1327
+    ]
+   },
+   "mid-cp.requests": {
+    "main": [
+     322,
+     321,
+     322
+    ],
+    "base": [
+     322,
+     321,
+     321
+    ],
+    "cand": [
+     322,
+     322,
+     322
+    ]
+   },
+   "mid-cp.requestKb": {
+    "main": [
+     23947,
+     23948,
+     23951
+    ],
+    "base": [
+     23948,
+     23948,
+     23950
+    ],
+    "cand": [
+     24561,
+     24563,
+     24564
+    ]
+   },
+   "mid-cp.peakHeapMiB": {
+    "main": [
+     294,
+     289,
+     292
+    ],
+    "base": [
+     270,
+     258,
+     295
+    ],
+    "cand": [
+     282,
+     266,
+     312
+    ]
+   },
+   "mid-cp.intentRowMs": {
+    "main": [
+     4247,
+     3486,
+     3920
+    ],
+    "base": [
+     3930,
+     3627,
+     3516
+    ],
+    "cand": [
+     1866,
+     743,
+     675
+    ]
+   },
+   "mid-cp.intentEditableMs": {
+    "main": [
+     4252,
+     3490,
+     3924
+    ],
+    "base": [
+     3934,
+     3630,
+     3519
+    ],
+    "cand": [
+     3905,
+     4368,
+     3770
+    ]
+   },
+   "mid-cp.intentPriorityMs": {
+    "main": [
+     5706,
+     4694,
+     5085
+    ],
+    "base": [
+     5125,
+     4775,
+     4849
+    ],
+    "cand": [
+     1875,
+     748,
+     682
+    ]
+   },
+   "mid-cp.intentSettledMs": {
+    "main": [
+     7925,
+     6616,
+     9963
+    ],
+    "base": [
+     10030,
+     7214,
+     7248
+    ],
+    "cand": [
+     8328,
+     7336,
+     7632
+    ]
+   },
+   "mid-cp.intentLongTaskMaxMs": {
+    "main": [
+     1293,
+     1171,
+     920
+    ],
+    "base": [
+     939,
+     901,
+     822
+    ],
+    "cand": [
+     913,
+     858,
+     724
+    ]
+   },
+   "mid-cp.serverRssMiB": {
+    "main": [
+     1984,
+     2371,
+     2264
+    ],
+    "base": [
+     1903,
+     2227,
+     2238
+    ],
+    "cand": [
+     1969,
+     2172,
+     2167
+    ]
+   },
+   "mid-cp.serverHwmMiB": {
+    "main": [
+     2281,
+     2994,
+     2994
+    ],
+    "base": [
+     2262,
+     2878,
+     2878
+    ],
+    "cand": [
+     2267,
+     2966,
+     2966
+    ]
+   },
+   "mid-cp.postWarmupDoneMs": {
+    "main": [
+     16884,
+     16207,
+     15780
+    ],
+    "base": [
+     16053,
+     15362,
+     15573
+    ],
+    "cand": [
+     17060,
+     16036,
+     16309
+    ]
+   },
+   "mid-cp.overviewModelReadyAt": {
+    "main": [
+     895,
+     888,
+     752
+    ],
+    "base": [
+     1027,
+     799,
+     794
+    ],
+    "cand": [
+     874,
+     776,
+     739
+    ]
+   },
+   "mid-cp.overviewModelFetchMs": {
+    "main": [
+     60,
+     43,
+     33
+    ],
+    "base": [
+     68,
+     47,
+     41
+    ],
+    "cand": [
+     49,
+     41,
+     42
+    ]
+   },
+   "mid-cp.globalFlowFetchMs": {
+    "main": [
+     7300,
+     7274,
+     6926
+    ],
+    "base": [
+     6923,
+     5414,
+     6689
+    ],
+    "cand": [
+     6966,
+     5719,
+     6020
+    ]
+   },
+   "mid-cp.globalFlowEndAt": {
+    "main": [
+     8773,
+     8648,
+     8178
+    ],
+    "base": [
+     8394,
+     6712,
+     7940
+    ],
+    "cand": [
+     8388,
+     7042,
+     7318
+    ]
+   },
+   "mid-cp.cpLoadReadyAt": {
+    "main": [
+     8398,
+     8230,
+     7832
+    ],
+    "base": [
+     8015,
+     7494,
+     7633
+    ],
+    "cand": [
+     7983,
+     8377,
+     7711
+    ]
+   },
+   "settled.readyMs": {
+    "main": [
+     1347,
+     1321,
+     1259
+    ],
+    "base": [
+     1529,
+     1218,
+     1387
+    ],
+    "cand": [
+     1384,
+     1121,
+     1306
+    ]
+   },
+   "settled.openMs": {
+    "main": [
+     1512,
+     1444,
+     1506
+    ],
+    "base": [
+     1662,
+     1347,
+     1512
+    ],
+    "cand": [
+     1544,
+     1274,
+     1408
+    ]
+   },
+   "settled.longTaskTotalMs": {
+    "main": [
+     4962,
+     4469,
+     4664
+    ],
+    "base": [
+     5448,
+     4048,
+     4402
+    ],
+    "cand": [
+     4696,
+     3732,
+     4133
+    ]
+   },
+   "settled.longTaskMaxMs": {
+    "main": [
+     589,
+     695,
+     654
+    ],
+    "base": [
+     848,
+     484,
+     574
+    ],
+    "cand": [
+     467,
+     600,
+     557
+    ]
+   },
+   "settled.longTaskCount": {
+    "main": [
+     22,
+     21,
+     23
+    ],
+    "base": [
+     24,
+     18,
+     20
+    ],
+    "cand": [
+     21,
+     17,
+     22
+    ]
+   },
+   "settled.longTasksOver200": {
+    "main": [
+     12,
+     9,
+     10
+    ],
+    "base": [
+     9,
+     9,
+     10
+    ],
+    "cand": [
+     9,
+     9,
+     8
+    ]
+   },
+   "settled.phaseCpuMs": {
+    "main": [
+     1526,
+     1684,
+     1572
+    ],
+    "base": [
+     1734,
+     1220,
+     1439
+    ],
+    "cand": [
+     1400,
+     1188,
+     1213
+    ]
+   },
+   "settled.reviveServerDatesMs": {
+    "main": [
+     660,
+     717,
+     723
+    ],
+    "base": [
+     963,
+     462,
+     653
+    ],
+    "cand": [
+     600,
+     519,
+     502
+    ]
+   },
+   "settled.pricingRulesMs": {
+    "main": [
+     310,
+     365,
+     334
+    ],
+    "base": [
+     312,
+     269,
+     280
+    ],
+    "cand": [
+     238,
+     245,
+     229
+    ]
+   },
+   "settled.imageRegistryMs": {
+    "main": [
+     302,
+     338,
+     281
+    ],
+    "base": [
+     271,
+     270,
+     275
+    ],
+    "cand": [
+     315,
+     200,
+     263
+    ]
+   },
+   "settled.priorityIndexMs": {
+    "main": [
+     196,
+     190,
+     154
+    ],
+    "base": [
+     105,
+     124,
+     164
+    ],
+    "cand": [
+     167,
+     159,
+     163
+    ]
+   },
+   "settled.jsonParseMs": {
+    "main": [
+     1403,
+     1410,
+     1495
+    ],
+    "base": [
+     2134,
+     1659,
+     1441
+    ],
+    "cand": [
+     1672,
+     1380,
+     1545
+    ]
+   },
+   "settled.warmupDoneMs": {
+    "main": [
+     15225,
+     14870,
+     15136
+    ],
+    "base": [
+     16290,
+     14711,
+     14959
+    ],
+    "cand": [
+     15430,
+     14170,
+     15073
+    ]
+   },
+   "settled.scriptMs": {
+    "main": [
+     931,
+     985,
+     1094
+    ],
+    "base": [
+     1189,
+     1009,
+     965
+    ],
+    "cand": [
+     942,
+     771,
+     888
+    ]
+   },
+   "settled.taskMs": {
+    "main": [
+     6695,
+     6405,
+     6404
+    ],
+    "base": [
+     7343,
+     6011,
+     6347
+    ],
+    "cand": [
+     6862,
+     5618,
+     5954
+    ]
+   },
+   "settled.globalFlowBodies": {
+    "main": [
+     2,
+     1,
+     1
+    ],
+    "base": [
+     1,
+     1,
+     1
+    ],
+    "cand": [
+     2,
+     1,
+     1
+    ]
+   },
+   "settled.cpLoadMs": {
+    "main": [
+     2742,
+     2640,
+     2900
+    ],
+    "base": [
+     3054,
+     2851,
+     2704
+    ],
+    "cand": [
+     2989,
+     2626,
+     3316
+    ]
+   },
+   "settled.ordersLoadMs": {
+    "main": [
+     1332,
+     1515,
+     1534
+    ],
+    "base": [
+     2083,
+     1323,
+     1277
+    ],
+    "cand": [
+     1251,
+     1208,
+     1276
+    ]
+   },
+   "settled.requests": {
+    "main": [
+     310,
+     310,
+     310
+    ],
+    "base": [
+     310,
+     310,
+     310
+    ],
+    "cand": [
+     310,
+     310,
+     310
+    ]
+   },
+   "settled.requestKb": {
+    "main": [
+     25239,
+     23301,
+     23303
+    ],
+    "base": [
+     23300,
+     23302,
+     23303
+    ],
+    "cand": [
+     25242,
+     23304,
+     23305
+    ]
+   },
+   "settled.peakHeapMiB": {
+    "main": [
+     378,
+     302,
+     307
+    ],
+    "base": [
+     307,
+     304,
+     285
+    ],
+    "cand": [
+     345,
+     312,
+     331
+    ]
+   },
+   "settled.heapAfterGcMiB": {
+    "main": [
+     242,
+     242,
+     242
+    ],
+    "base": [
+     242,
+     242,
+     242
+    ],
+    "cand": [
+     242,
+     242,
+     242
+    ]
+   },
+   "settled.heapFullyLoadedMiB": {
+    "main": [
+     269,
+     268,
+     269
+    ],
+    "base": [
+     269,
+     269,
+     268
+    ],
+    "cand": [
+     269,
+     269,
+     269
+    ]
+   },
+   "settled.serverRssMiB": {
+    "main": [
+     2594,
+     2257,
+     2380
+    ],
+    "base": [
+     2697,
+     2231,
+     2039
+    ],
+    "cand": [
+     2870,
+     1966,
+     2170
+    ]
+   },
+   "settled.serverHwmMiB": {
+    "main": [
+     2994,
+     2994,
+     2994
+    ],
+    "base": [
+     2878,
+     2878,
+     2878
+    ],
+    "cand": [
+     2966,
+     2966,
+     2966
+    ]
+   },
+   "settled.overviewModelReadyAt": {
+    "main": [
+     867,
+     849,
+     806
+    ],
+    "base": [
+     936,
+     784,
+     925
+    ],
+    "cand": [
+     794,
+     716,
+     873
+    ]
+   },
+   "settled.overviewModelFetchMs": {
+    "main": [
+     42,
+     42,
+     35
+    ],
+    "base": [
+     48,
+     43,
+     45
+    ],
+    "cand": [
+     51,
+     38,
+     32
+    ]
+   },
+   "settled.globalFlowFetchMs": {
+    "main": [
+     6340,
+     5903,
+     5839
+    ],
+    "base": [
+     6242,
+     6039,
+     6003
+    ],
+    "cand": [
+     6789,
+     5808,
+     5367
+    ]
+   },
+   "settled.globalFlowEndAt": {
+    "main": [
+     7740,
+     7263,
+     7153
+    ],
+    "base": [
+     7837,
+     7313,
+     7437
+    ],
+    "cand": [
+     8242,
+     6971,
+     6720
+    ]
+   },
+   "settled.cpLoadReadyAt": {
+    "main": [
+     7210,
+     7054,
+     7273
+    ],
+    "base": [
+     7620,
+     7194,
+     7205
+    ],
+    "cand": [
+     7451,
+     6848,
+     7705
+    ]
+   },
+   "settled.cpRowMs": {
+    "main": [
+     1189,
+     994,
+     910
+    ],
+    "base": [
+     1009,
+     1074,
+     948
+    ],
+    "cand": [
+     1011,
+     887,
+     869
+    ]
+   },
+   "settled.ordersRowMs": {
+    "main": [
+     2160,
+     862,
+     696
+    ],
+    "base": [
+     2008,
+     774,
+     740
+    ],
+    "cand": [
+     2052,
+     878,
+     554
+    ]
+   },
+   "settled.koleksiyonRowMs": {
+    "main": [
+     207,
+     142,
+     142
+    ],
+    "base": [
+     202,
+     164,
+     187
+    ],
+    "cand": [
+     149,
+     202,
+     209
+    ]
+   }
+  },
+  "equivalence": {
+   "main": [
+    "{\"cpRows\":24982,\"ordersRows\":30000,\"cpRowsHash\":\"4df91c1d97692c4ea6f9\",\"ordersRowsHash\":\"bd0ae9dd16f42bba2e29\",\"cpKeyOrderHash\":\"cc184050f66b40a9cc3e\",\"ordersKeyOrderHash\":\"2a1c007d260cfa54df93\",\"imagemapHash\":\"44136fa355b3678a1146\",\"overridesHash\":\"eeea7ecb4ba66709b58e\",\"priorityLookupHash\":\"2f8130ba67f2a616a017\",\"priorityReady\":true,\"cpDateTypes\":\"b23891b49335e31f2d38\",\"cpFilterHtmlHash\":\"4bf5122f344554c53bde\",\"views\":{\"cp\":{\"length\":22118,\"hash\":\"bdc6edbcf55a4d1854c0\"},\"orders\":{\"length\":21701,\"hash\":\"3f71c35a91357af61e3b\"}}}"
+   ],
+   "base": [
+    "{\"cpRows\":24982,\"ordersRows\":30000,\"cpRowsHash\":\"4df91c1d97692c4ea6f9\",\"ordersRowsHash\":\"bd0ae9dd16f42bba2e29\",\"cpKeyOrderHash\":\"cc184050f66b40a9cc3e\",\"ordersKeyOrderHash\":\"2a1c007d260cfa54df93\",\"imagemapHash\":\"44136fa355b3678a1146\",\"overridesHash\":\"eeea7ecb4ba66709b58e\",\"priorityLookupHash\":\"2f8130ba67f2a616a017\",\"priorityReady\":true,\"cpDateTypes\":\"b23891b49335e31f2d38\",\"cpFilterHtmlHash\":\"4bf5122f344554c53bde\",\"views\":{\"cp\":{\"length\":22118,\"hash\":\"bdc6edbcf55a4d1854c0\"},\"orders\":{\"length\":21701,\"hash\":\"3f71c35a91357af61e3b\"}}}"
+   ],
+   "cand": [
+    "{\"cpRows\":24982,\"ordersRows\":30000,\"cpRowsHash\":\"4df91c1d97692c4ea6f9\",\"ordersRowsHash\":\"bd0ae9dd16f42bba2e29\",\"cpKeyOrderHash\":\"cc184050f66b40a9cc3e\",\"ordersKeyOrderHash\":\"2a1c007d260cfa54df93\",\"imagemapHash\":\"44136fa355b3678a1146\",\"overridesHash\":\"eeea7ecb4ba66709b58e\",\"priorityLookupHash\":\"2f8130ba67f2a616a017\",\"priorityReady\":true,\"cpDateTypes\":\"b23891b49335e31f2d38\",\"cpFilterHtmlHash\":\"4bf5122f344554c53bde\",\"views\":{\"cp\":{\"length\":22118,\"hash\":\"bdc6edbcf55a4d1854c0\"},\"orders\":{\"length\":21701,\"hash\":\"3f71c35a91357af61e3b\"}}}"
+   ]
+  },
+  "errors": 0,
+  "equivalent": true
+ },
+ "samples": [
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 1,
+   "readyMs": 1924,
+   "openMs": 2096,
+   "window": {
+    "longTaskCount": 29,
+    "longTaskTotalMs": 7423,
+    "longTaskMaxMs": 1328,
+    "over200": 11,
+    "phases": {
+     "reviveServerDates": 890,
+     "applyPricingRulesToLoadedRows": 421,
+     "applyCpStartupImageRegistry": 287,
+     "buildCpPriorityIndex": 142,
+     "buildCPFilters": 49,
+     "buildOrdersFilters": 37
+    },
+    "phaseCpuMs": 1826,
+    "jsonParseMs": 1836,
+    "fetchCount": 77,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 20914,
+    "requests": 323,
+    "requestKb": 23925,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 303,
+    "scriptMs": 1030,
+    "taskMs": 10235,
+    "layoutMs": 937,
+    "styleMs": 877,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 14,
+    "rowMs": 8579,
+    "settledMs": 14032,
+    "editableMs": 8583,
+    "priorityMs": 10538,
+    "lockTrace": [
+     [
+      8583,
+      1
+     ]
+    ],
+    "longTaskCount": 21,
+    "longTaskTotalMs": 6753,
+    "longTaskMaxMs": 1328,
+    "fetchCount": 42
+   },
+   "errors": [],
+   "serverRssMiB": 2280,
+   "serverHwmMiB": 2281,
+   "post": {
+    "warmupDoneMs": 20914,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 1
+  },
+  {
+   "variant": "base",
+   "scenario": "early-cp",
+   "pair": 1,
+   "readyMs": 2467,
+   "openMs": 2638,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 7043,
+    "longTaskMaxMs": 1357,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 804,
+     "applyPricingRulesToLoadedRows": 263,
+     "applyCpStartupImageRegistry": 279,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 42,
+     "buildOrdersFilters": 45
+    },
+    "phaseCpuMs": 1441,
+    "jsonParseMs": 2448,
+    "fetchCount": 78,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 20009,
+    "requests": 324,
+    "requestKb": 23928,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 274,
+    "scriptMs": 1237,
+    "taskMs": 10162,
+    "layoutMs": 546,
+    "styleMs": 862,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 16,
+    "rowMs": 9019,
+    "settledMs": 12804,
+    "editableMs": 9024,
+    "priorityMs": 10299,
+    "lockTrace": [
+     [
+      9024,
+      1
+     ]
+    ],
+    "longTaskCount": 20,
+    "longTaskTotalMs": 6336,
+    "longTaskMaxMs": 1357,
+    "fetchCount": 42
+   },
+   "errors": [],
+   "serverRssMiB": 1994,
+   "serverHwmMiB": 2262,
+   "post": {
+    "warmupDoneMs": 20009,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 1,
+   "readyMs": 1815,
+   "openMs": 1945,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 6212,
+    "longTaskMaxMs": 757,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 607,
+     "applyPricingRulesToLoadedRows": 257,
+     "applyCpStartupImageRegistry": 246,
+     "buildCpPriorityIndex": 205,
+     "buildCPFilters": 38,
+     "buildOrdersFilters": 34
+    },
+    "phaseCpuMs": 1387,
+    "jsonParseMs": 2013,
+    "fetchCount": 78,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 18201,
+    "requests": 324,
+    "requestKb": 24543,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     }
+    ],
+    "peakHeapMiB": 288,
+    "scriptMs": 1000,
+    "taskMs": 8637,
+    "layoutMs": 469,
+    "styleMs": 752,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 13,
+    "rowMs": 2957,
+    "settledMs": 10827,
+    "editableMs": 7289,
+    "priorityMs": 2964,
+    "lockTrace": [
+     [
+      2963,
+      6
+     ],
+     [
+      7289,
+      1
+     ]
+    ],
+    "longTaskCount": 20,
+    "longTaskTotalMs": 5587,
+    "longTaskMaxMs": 757,
+    "fetchCount": 43
+   },
+   "errors": [],
+   "serverRssMiB": 1998,
+   "serverHwmMiB": 2267,
+   "post": {
+    "warmupDoneMs": 18201,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 1
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 1,
+   "readyMs": 1423,
+   "openMs": 1544,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 6418,
+    "longTaskMaxMs": 1293,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 762,
+     "applyPricingRulesToLoadedRows": 460,
+     "applyCpStartupImageRegistry": 264,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 39,
+     "buildOrdersFilters": 53
+    },
+    "phaseCpuMs": 1585,
+    "jsonParseMs": 1451,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16884,
+    "requests": 322,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 294,
+    "scriptMs": 849,
+    "taskMs": 8419,
+    "layoutMs": 437,
+    "styleMs": 664,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 4247,
+    "settledMs": 7925,
+    "editableMs": 4252,
+    "priorityMs": 5706,
+    "lockTrace": [
+     [
+      4252,
+      1
+     ]
+    ],
+    "longTaskCount": 17,
+    "longTaskTotalMs": 5978,
+    "longTaskMaxMs": 1293,
+    "fetchCount": 22
+   },
+   "errors": [],
+   "serverRssMiB": 1984,
+   "serverHwmMiB": 2281,
+   "post": {
+    "warmupDoneMs": 16884,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "base",
+   "scenario": "mid-cp",
+   "pair": 1,
+   "readyMs": 1433,
+   "openMs": 1518,
+   "window": {
+    "longTaskCount": 25,
+    "longTaskTotalMs": 6042,
+    "longTaskMaxMs": 939,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 589,
+     "applyPricingRulesToLoadedRows": 250,
+     "applyCpStartupImageRegistry": 211,
+     "buildCpPriorityIndex": 6,
+     "buildCPFilters": 43,
+     "buildOrdersFilters": 34
+    },
+    "phaseCpuMs": 1133,
+    "jsonParseMs": 1933,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16053,
+    "requests": 322,
+    "requestKb": 23948,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 270,
+    "scriptMs": 1003,
+    "taskMs": 8023,
+    "layoutMs": 451,
+    "styleMs": 748,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 3930,
+    "settledMs": 10030,
+    "editableMs": 3934,
+    "priorityMs": 5125,
+    "lockTrace": [
+     [
+      3934,
+      1
+     ]
+    ],
+    "longTaskCount": 17,
+    "longTaskTotalMs": 5465,
+    "longTaskMaxMs": 939,
+    "fetchCount": 24
+   },
+   "errors": [],
+   "serverRssMiB": 1903,
+   "serverHwmMiB": 2262,
+   "post": {
+    "warmupDoneMs": 16053,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 1,
+   "readyMs": 1371,
+   "openMs": 1475,
+   "window": {
+    "longTaskCount": 30,
+    "longTaskTotalMs": 7240,
+    "longTaskMaxMs": 913,
+    "over200": 15,
+    "phases": {
+     "reviveServerDates": 671,
+     "applyPricingRulesToLoadedRows": 299,
+     "applyCpStartupImageRegistry": 317,
+     "buildCpPriorityIndex": 163,
+     "buildCPFilters": 35,
+     "buildOrdersFilters": 32
+    },
+    "phaseCpuMs": 1517,
+    "jsonParseMs": 1834,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 17060,
+    "requests": 322,
+    "requestKb": 24561,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     }
+    ],
+    "peakHeapMiB": 282,
+    "scriptMs": 901,
+    "taskMs": 9250,
+    "layoutMs": 756,
+    "styleMs": 1087,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 8,
+    "rowMs": 1866,
+    "settledMs": 8328,
+    "editableMs": 3905,
+    "priorityMs": 1875,
+    "lockTrace": [
+     [
+      1875,
+      6
+     ],
+     [
+      3905,
+      1
+     ]
+    ],
+    "longTaskCount": 24,
+    "longTaskTotalMs": 6821,
+    "longTaskMaxMs": 913,
+    "fetchCount": 23
+   },
+   "errors": [],
+   "serverRssMiB": 1969,
+   "serverHwmMiB": 2267,
+   "post": {
+    "warmupDoneMs": 17060,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 2
+  },
+  {
+   "variant": "main",
+   "scenario": "settled",
+   "pair": 1,
+   "readyMs": 1347,
+   "openMs": 1512,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 4962,
+    "longTaskMaxMs": 589,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 660,
+     "applyPricingRulesToLoadedRows": 310,
+     "applyCpStartupImageRegistry": 302,
+     "buildCpPriorityIndex": 196,
+     "buildCPFilters": 30,
+     "buildOrdersFilters": 28
+    },
+    "phaseCpuMs": 1526,
+    "jsonParseMs": 1403,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15225,
+    "requests": 310,
+    "requestKb": 25239,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 378,
+    "scriptMs": 931,
+    "taskMs": 6695,
+    "layoutMs": 120,
+    "styleMs": 196,
+    "globalFlowBodies": 2,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 7,
+     "rowMs": 1189,
+     "settledMs": 1486,
+     "editableMs": 1193,
+     "priorityMs": 1193,
+     "lockTrace": [
+      [
+       1193,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 1281,
+     "longTaskMaxMs": 574,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 6,
+     "rowMs": 2160,
+     "settledMs": 4000,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 1201,
+     "longTaskMaxMs": 410,
+     "fetchCount": 6
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 9,
+     "rowMs": 207,
+     "settledMs": 2876,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 144,
+     "longTaskMaxMs": 144,
+     "fetchCount": 3
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2594,
+   "serverHwmMiB": 2994,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "base",
+   "scenario": "settled",
+   "pair": 1,
+   "readyMs": 1529,
+   "openMs": 1662,
+   "window": {
+    "longTaskCount": 24,
+    "longTaskTotalMs": 5448,
+    "longTaskMaxMs": 848,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 963,
+     "applyPricingRulesToLoadedRows": 312,
+     "applyCpStartupImageRegistry": 271,
+     "buildCpPriorityIndex": 105,
+     "buildCPFilters": 44,
+     "buildOrdersFilters": 39
+    },
+    "phaseCpuMs": 1734,
+    "jsonParseMs": 2134,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16290,
+    "requests": 310,
+    "requestKb": 23300,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 307,
+    "scriptMs": 1189,
+    "taskMs": 7343,
+    "layoutMs": 133,
+    "styleMs": 213,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 6,
+     "rowMs": 1009,
+     "settledMs": 1221,
+     "editableMs": 1014,
+     "priorityMs": 1014,
+     "lockTrace": [
+      [
+       1014,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 1047,
+     "longTaskMaxMs": 482,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 7,
+     "rowMs": 2008,
+     "settledMs": 3739,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 989,
+     "longTaskMaxMs": 446,
+     "fetchCount": 5
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 19,
+     "rowMs": 202,
+     "settledMs": 3177,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 150,
+     "longTaskMaxMs": 150,
+     "fetchCount": 4
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2697,
+   "serverHwmMiB": 2878,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "cand",
+   "scenario": "settled",
+   "pair": 1,
+   "readyMs": 1384,
+   "openMs": 1544,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 4696,
+    "longTaskMaxMs": 467,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 600,
+     "applyPricingRulesToLoadedRows": 238,
+     "applyCpStartupImageRegistry": 315,
+     "buildCpPriorityIndex": 167,
+     "buildCPFilters": 42,
+     "buildOrdersFilters": 38
+    },
+    "phaseCpuMs": 1400,
+    "jsonParseMs": 1672,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15430,
+    "requests": 310,
+    "requestKb": 25242,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 345,
+    "scriptMs": 942,
+    "taskMs": 6862,
+    "layoutMs": 110,
+    "styleMs": 194,
+    "globalFlowBodies": 2,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 5,
+     "rowMs": 1011,
+     "settledMs": 1228,
+     "editableMs": 1014,
+     "priorityMs": 1014,
+     "lockTrace": [
+      [
+       1014,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 1083,
+     "longTaskMaxMs": 470,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 7,
+     "rowMs": 2052,
+     "settledMs": 3713,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 1020,
+     "longTaskMaxMs": 427,
+     "fetchCount": 5
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 7,
+     "rowMs": 149,
+     "settledMs": 3094,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 98,
+     "longTaskMaxMs": 98,
+     "fetchCount": 4
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2870,
+   "serverHwmMiB": 2966,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 2,
+   "readyMs": 1251,
+   "openMs": 1397,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 4814,
+    "longTaskMaxMs": 683,
+    "over200": 11,
+    "phases": {
+     "reviveServerDates": 534,
+     "applyPricingRulesToLoadedRows": 221,
+     "applyCpStartupImageRegistry": 237,
+     "buildCpPriorityIndex": 0,
+     "buildCPFilters": 30,
+     "buildOrdersFilters": 27
+    },
+    "phaseCpuMs": 1049,
+    "jsonParseMs": 2609,
+    "fetchCount": 79,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14382,
+    "requests": 325,
+    "requestKb": 22628,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 211,
+    "scriptMs": 822,
+    "taskMs": 7283,
+    "layoutMs": 572,
+    "styleMs": 808,
+    "globalFlowBodies": 0
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 10,
+    "rowMs": 1222,
+    "settledMs": 11391,
+    "editableMs": 5955,
+    "priorityMs": 1235,
+    "lockTrace": [
+     [
+      1234,
+      6
+     ],
+     [
+      5955,
+      1
+     ]
+    ],
+    "longTaskCount": 17,
+    "longTaskTotalMs": 4477,
+    "longTaskMaxMs": 683,
+    "fetchCount": 47
+   },
+   "errors": [],
+   "serverRssMiB": 2021,
+   "serverHwmMiB": 2966,
+   "post": {
+    "warmupDoneMs": 14382,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 2
+  },
+  {
+   "variant": "base",
+   "scenario": "early-cp",
+   "pair": 2,
+   "readyMs": 1344,
+   "openMs": 1575,
+   "window": {
+    "longTaskCount": 25,
+    "longTaskTotalMs": 6076,
+    "longTaskMaxMs": 1227,
+    "over200": 11,
+    "phases": {
+     "reviveServerDates": 737,
+     "applyPricingRulesToLoadedRows": 310,
+     "applyCpStartupImageRegistry": 262,
+     "buildCpPriorityIndex": 9,
+     "buildCPFilters": 47,
+     "buildOrdersFilters": 33
+    },
+    "phaseCpuMs": 1398,
+    "jsonParseMs": 1969,
+    "fetchCount": 78,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16524,
+    "requests": 324,
+    "requestKb": 23949,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 273,
+    "scriptMs": 1046,
+    "taskMs": 8359,
+    "layoutMs": 375,
+    "styleMs": 692,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 7,
+    "rowMs": 6499,
+    "settledMs": 13389,
+    "editableMs": 6505,
+    "priorityMs": 7557,
+    "lockTrace": [
+     [
+      6505,
+      1
+     ]
+    ],
+    "longTaskCount": 18,
+    "longTaskTotalMs": 5519,
+    "longTaskMaxMs": 1227,
+    "fetchCount": 43
+   },
+   "errors": [],
+   "serverRssMiB": 2343,
+   "serverHwmMiB": 2878,
+   "post": {
+    "warmupDoneMs": 16524,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 2,
+   "readyMs": 1261,
+   "openMs": 1383,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5948,
+    "longTaskMaxMs": 1044,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 702,
+     "applyPricingRulesToLoadedRows": 303,
+     "applyCpStartupImageRegistry": 326,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 34,
+     "buildOrdersFilters": 36
+    },
+    "phaseCpuMs": 1409,
+    "jsonParseMs": 1910,
+    "fetchCount": 77,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15643,
+    "requests": 323,
+    "requestKb": 23947,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 272,
+    "scriptMs": 865,
+    "taskMs": 8174,
+    "layoutMs": 393,
+    "styleMs": 735,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 12,
+    "rowMs": 6779,
+    "settledMs": 12672,
+    "editableMs": 6784,
+    "priorityMs": 8048,
+    "lockTrace": [
+     [
+      6784,
+      1
+     ]
+    ],
+    "longTaskCount": 18,
+    "longTaskTotalMs": 5627,
+    "longTaskMaxMs": 1044,
+    "fetchCount": 44
+   },
+   "errors": [],
+   "serverRssMiB": 2244,
+   "serverHwmMiB": 2994,
+   "post": {
+    "warmupDoneMs": 15643,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 1
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 2,
+   "readyMs": 1290,
+   "openMs": 1387,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 5967,
+    "longTaskMaxMs": 858,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 591,
+     "applyPricingRulesToLoadedRows": 227,
+     "applyCpStartupImageRegistry": 320,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 42,
+     "buildOrdersFilters": 28
+    },
+    "phaseCpuMs": 1216,
+    "jsonParseMs": 1913,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16036,
+    "requests": 322,
+    "requestKb": 24563,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     }
+    ],
+    "peakHeapMiB": 266,
+    "scriptMs": 793,
+    "taskMs": 7847,
+    "layoutMs": 716,
+    "styleMs": 911,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 743,
+    "settledMs": 7336,
+    "editableMs": 4368,
+    "priorityMs": 748,
+    "lockTrace": [
+     [
+      748,
+      6
+     ],
+     [
+      4368,
+      1
+     ]
+    ],
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5595,
+    "longTaskMaxMs": 858,
+    "fetchCount": 22
+   },
+   "errors": [],
+   "serverRssMiB": 2172,
+   "serverHwmMiB": 2966,
+   "post": {
+    "warmupDoneMs": 16036,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 2
+  },
+  {
+   "variant": "base",
+   "scenario": "mid-cp",
+   "pair": 2,
+   "readyMs": 1248,
+   "openMs": 1357,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5128,
+    "longTaskMaxMs": 901,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 465,
+     "applyPricingRulesToLoadedRows": 251,
+     "applyCpStartupImageRegistry": 218,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 36,
+     "buildOrdersFilters": 35
+    },
+    "phaseCpuMs": 1012,
+    "jsonParseMs": 1955,
+    "fetchCount": 75,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15362,
+    "requests": 321,
+    "requestKb": 23948,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 258,
+    "scriptMs": 931,
+    "taskMs": 7227,
+    "layoutMs": 411,
+    "styleMs": 740,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 5,
+    "rowMs": 3627,
+    "settledMs": 7214,
+    "editableMs": 3630,
+    "priorityMs": 4775,
+    "lockTrace": [
+     [
+      3630,
+      1
+     ]
+    ],
+    "longTaskCount": 17,
+    "longTaskTotalMs": 4746,
+    "longTaskMaxMs": 901,
+    "fetchCount": 22
+   },
+   "errors": [],
+   "serverRssMiB": 2227,
+   "serverHwmMiB": 2878,
+   "post": {
+    "warmupDoneMs": 15362,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 1
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 2,
+   "readyMs": 1327,
+   "openMs": 1498,
+   "window": {
+    "longTaskCount": 23,
+    "longTaskTotalMs": 5943,
+    "longTaskMaxMs": 1171,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 596,
+     "applyPricingRulesToLoadedRows": 404,
+     "applyCpStartupImageRegistry": 315,
+     "buildCpPriorityIndex": 8,
+     "buildCPFilters": 35,
+     "buildOrdersFilters": 32
+    },
+    "phaseCpuMs": 1390,
+    "jsonParseMs": 1820,
+    "fetchCount": 75,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16207,
+    "requests": 321,
+    "requestKb": 23948,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 289,
+    "scriptMs": 840,
+    "taskMs": 7729,
+    "layoutMs": 407,
+    "styleMs": 726,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 12,
+    "rowMs": 3486,
+    "settledMs": 6616,
+    "editableMs": 3490,
+    "priorityMs": 4694,
+    "lockTrace": [
+     [
+      3490,
+      1
+     ]
+    ],
+    "longTaskCount": 14,
+    "longTaskTotalMs": 4856,
+    "longTaskMaxMs": 1171,
+    "fetchCount": 20
+   },
+   "errors": [],
+   "serverRssMiB": 2371,
+   "serverHwmMiB": 2994,
+   "post": {
+    "warmupDoneMs": 16207,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 1
+  },
+  {
+   "variant": "cand",
+   "scenario": "settled",
+   "pair": 2,
+   "readyMs": 1121,
+   "openMs": 1274,
+   "window": {
+    "longTaskCount": 17,
+    "longTaskTotalMs": 3732,
+    "longTaskMaxMs": 600,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 519,
+     "applyPricingRulesToLoadedRows": 245,
+     "applyCpStartupImageRegistry": 200,
+     "buildCpPriorityIndex": 159,
+     "buildCPFilters": 38,
+     "buildOrdersFilters": 27
+    },
+    "phaseCpuMs": 1188,
+    "jsonParseMs": 1380,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14170,
+    "requests": 310,
+    "requestKb": 23304,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 312,
+    "scriptMs": 771,
+    "taskMs": 5618,
+    "layoutMs": 128,
+    "styleMs": 145,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 5,
+     "rowMs": 887,
+     "settledMs": 1211,
+     "editableMs": 901,
+     "priorityMs": 901,
+     "lockTrace": [
+      [
+       901,
+       1
+      ]
+     ],
+     "longTaskCount": 4,
+     "longTaskTotalMs": 1039,
+     "longTaskMaxMs": 365,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 10,
+     "rowMs": 878,
+     "settledMs": 3913,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 4,
+     "longTaskTotalMs": 1049,
+     "longTaskMaxMs": 422,
+     "fetchCount": 5
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 9,
+     "rowMs": 202,
+     "settledMs": 202,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 139,
+     "longTaskMaxMs": 139,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 1966,
+   "serverHwmMiB": 2966,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "base",
+   "scenario": "settled",
+   "pair": 2,
+   "readyMs": 1218,
+   "openMs": 1347,
+   "window": {
+    "longTaskCount": 18,
+    "longTaskTotalMs": 4048,
+    "longTaskMaxMs": 484,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 462,
+     "applyPricingRulesToLoadedRows": 269,
+     "applyCpStartupImageRegistry": 270,
+     "buildCpPriorityIndex": 124,
+     "buildCPFilters": 51,
+     "buildOrdersFilters": 44
+    },
+    "phaseCpuMs": 1220,
+    "jsonParseMs": 1659,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14711,
+    "requests": 310,
+    "requestKb": 23302,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 304,
+    "scriptMs": 1009,
+    "taskMs": 6011,
+    "layoutMs": 109,
+    "styleMs": 169,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 3,
+     "rowMs": 1074,
+     "settledMs": 1265,
+     "editableMs": 1078,
+     "priorityMs": 1078,
+     "lockTrace": [
+      [
+       1078,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 1040,
+     "longTaskMaxMs": 440,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 7,
+     "rowMs": 774,
+     "settledMs": 3960,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 1060,
+     "longTaskMaxMs": 359,
+     "fetchCount": 5
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 8,
+     "rowMs": 164,
+     "settledMs": 164,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 109,
+     "longTaskMaxMs": 109,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2231,
+   "serverHwmMiB": 2878,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "main",
+   "scenario": "settled",
+   "pair": 2,
+   "readyMs": 1321,
+   "openMs": 1444,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 4469,
+    "longTaskMaxMs": 695,
+    "over200": 9,
+    "phases": {
+     "reviveServerDates": 717,
+     "applyPricingRulesToLoadedRows": 365,
+     "applyCpStartupImageRegistry": 338,
+     "buildCpPriorityIndex": 190,
+     "buildCPFilters": 39,
+     "buildOrdersFilters": 35
+    },
+    "phaseCpuMs": 1684,
+    "jsonParseMs": 1410,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14870,
+    "requests": 310,
+    "requestKb": 23301,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 302,
+    "scriptMs": 985,
+    "taskMs": 6405,
+    "layoutMs": 90,
+    "styleMs": 220,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 5,
+     "rowMs": 994,
+     "settledMs": 1217,
+     "editableMs": 999,
+     "priorityMs": 999,
+     "lockTrace": [
+      [
+       999,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 1021,
+     "longTaskMaxMs": 431,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 6,
+     "rowMs": 862,
+     "settledMs": 2139,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 929,
+     "longTaskMaxMs": 360,
+     "fetchCount": 3
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 6,
+     "rowMs": 142,
+     "settledMs": 142,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 89,
+     "longTaskMaxMs": 89,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2257,
+   "serverHwmMiB": 2994,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "main",
+   "scenario": "early-cp",
+   "pair": 3,
+   "readyMs": 1178,
+   "openMs": 1363,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5739,
+    "longTaskMaxMs": 1236,
+    "over200": 11,
+    "phases": {
+     "reviveServerDates": 632,
+     "applyPricingRulesToLoadedRows": 338,
+     "applyCpStartupImageRegistry": 222,
+     "buildCpPriorityIndex": 9,
+     "buildCPFilters": 31,
+     "buildOrdersFilters": 32
+    },
+    "phaseCpuMs": 1264,
+    "jsonParseMs": 1830,
+    "fetchCount": 78,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15086,
+    "requests": 324,
+    "requestKb": 23950,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 287,
+    "scriptMs": 889,
+    "taskMs": 7863,
+    "layoutMs": 426,
+    "styleMs": 673,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 5,
+    "rowMs": 5873,
+    "settledMs": 12120,
+    "editableMs": 5877,
+    "priorityMs": 7019,
+    "lockTrace": [
+     [
+      5877,
+      1
+     ]
+    ],
+    "longTaskCount": 18,
+    "longTaskTotalMs": 5410,
+    "longTaskMaxMs": 1236,
+    "fetchCount": 45
+   },
+   "errors": [],
+   "serverRssMiB": 2380,
+   "serverHwmMiB": 2994,
+   "post": {
+    "warmupDoneMs": 15086,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "base",
+   "scenario": "early-cp",
+   "pair": 3,
+   "readyMs": 1129,
+   "openMs": 1257,
+   "window": {
+    "longTaskCount": 19,
+    "longTaskTotalMs": 5022,
+    "longTaskMaxMs": 984,
+    "over200": 12,
+    "phases": {
+     "reviveServerDates": 569,
+     "applyPricingRulesToLoadedRows": 243,
+     "applyCpStartupImageRegistry": 248,
+     "buildCpPriorityIndex": 6,
+     "buildCPFilters": 47,
+     "buildOrdersFilters": 34
+    },
+    "phaseCpuMs": 1147,
+    "jsonParseMs": 1492,
+    "fetchCount": 78,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14932,
+    "requests": 324,
+    "requestKb": 23951,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 257,
+    "scriptMs": 801,
+    "taskMs": 7211,
+    "layoutMs": 428,
+    "styleMs": 671,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 8,
+    "rowMs": 6217,
+    "settledMs": 9913,
+    "editableMs": 6223,
+    "priorityMs": 7330,
+    "lockTrace": [
+     [
+      6223,
+      1
+     ]
+    ],
+    "longTaskCount": 18,
+    "longTaskTotalMs": 4921,
+    "longTaskMaxMs": 984,
+    "fetchCount": 45
+   },
+   "errors": [],
+   "serverRssMiB": 2236,
+   "serverHwmMiB": 2878,
+   "post": {
+    "warmupDoneMs": 14932,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "cand",
+   "scenario": "early-cp",
+   "pair": 3,
+   "readyMs": 1245,
+   "openMs": 1347,
+   "window": {
+    "longTaskCount": 29,
+    "longTaskTotalMs": 6095,
+    "longTaskMaxMs": 536,
+    "over200": 14,
+    "phases": {
+     "reviveServerDates": 509,
+     "applyPricingRulesToLoadedRows": 241,
+     "applyCpStartupImageRegistry": 244,
+     "buildCpPriorityIndex": 9,
+     "buildCPFilters": 28,
+     "buildOrdersFilters": 39
+    },
+    "phaseCpuMs": 1070,
+    "jsonParseMs": 2593,
+    "fetchCount": 80,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14646,
+    "requests": 326,
+    "requestKb": 24570,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     }
+    ],
+    "peakHeapMiB": 263,
+    "scriptMs": 804,
+    "taskMs": 8073,
+    "layoutMs": 724,
+    "styleMs": 1027,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 8,
+    "rowMs": 1326,
+    "settledMs": 11731,
+    "editableMs": 6009,
+    "priorityMs": 1331,
+    "lockTrace": [
+     [
+      1331,
+      6
+     ],
+     [
+      6009,
+      1
+     ]
+    ],
+    "longTaskCount": 25,
+    "longTaskTotalMs": 5791,
+    "longTaskMaxMs": 536,
+    "fetchCount": 47
+   },
+   "errors": [],
+   "serverRssMiB": 2184,
+   "serverHwmMiB": 2966,
+   "post": {
+    "warmupDoneMs": 14646,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 3
+  },
+  {
+   "variant": "main",
+   "scenario": "mid-cp",
+   "pair": 3,
+   "readyMs": 1217,
+   "openMs": 1310,
+   "window": {
+    "longTaskCount": 26,
+    "longTaskTotalMs": 5831,
+    "longTaskMaxMs": 920,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 623,
+     "applyPricingRulesToLoadedRows": 320,
+     "applyCpStartupImageRegistry": 272,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 33,
+     "buildOrdersFilters": 38
+    },
+    "phaseCpuMs": 1293,
+    "jsonParseMs": 1631,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15780,
+    "requests": 322,
+    "requestKb": 23951,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 292,
+    "scriptMs": 892,
+    "taskMs": 7682,
+    "layoutMs": 391,
+    "styleMs": 700,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 8,
+    "rowMs": 3920,
+    "settledMs": 9963,
+    "editableMs": 3924,
+    "priorityMs": 5085,
+    "lockTrace": [
+     [
+      3924,
+      1
+     ]
+    ],
+    "longTaskCount": 20,
+    "longTaskTotalMs": 5396,
+    "longTaskMaxMs": 920,
+    "fetchCount": 24
+   },
+   "errors": [],
+   "serverRssMiB": 2264,
+   "serverHwmMiB": 2994,
+   "post": {
+    "warmupDoneMs": 15780,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3timj-69aafe3b80d8:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 2
+  },
+  {
+   "variant": "base",
+   "scenario": "mid-cp",
+   "pair": 3,
+   "readyMs": 1193,
+   "openMs": 1409,
+   "window": {
+    "longTaskCount": 21,
+    "longTaskTotalMs": 5163,
+    "longTaskMaxMs": 822,
+    "over200": 13,
+    "phases": {
+     "reviveServerDates": 576,
+     "applyPricingRulesToLoadedRows": 235,
+     "applyCpStartupImageRegistry": 237,
+     "buildCpPriorityIndex": 7,
+     "buildCPFilters": 40,
+     "buildOrdersFilters": 29
+    },
+    "phaseCpuMs": 1124,
+    "jsonParseMs": 1861,
+    "fetchCount": 75,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15573,
+    "requests": 321,
+    "requestKb": 23950,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     }
+    ],
+    "peakHeapMiB": 295,
+    "scriptMs": 767,
+    "taskMs": 7100,
+    "layoutMs": 412,
+    "styleMs": 690,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 3516,
+    "settledMs": 7248,
+    "editableMs": 3519,
+    "priorityMs": 4849,
+    "lockTrace": [
+     [
+      3519,
+      1
+     ]
+    ],
+    "longTaskCount": 16,
+    "longTaskTotalMs": 4806,
+    "longTaskMaxMs": 822,
+    "fetchCount": 21
+   },
+   "errors": [],
+   "serverRssMiB": 2238,
+   "serverHwmMiB": 2878,
+   "post": {
+    "warmupDoneMs": 15573,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22418,
+     "hash": "e536dd988831bb8749ce",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 50,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3udnf-41549cdef573:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 1,
+   "cpFacets": 1
+  },
+  {
+   "variant": "cand",
+   "scenario": "mid-cp",
+   "pair": 3,
+   "readyMs": 1253,
+   "openMs": 1354,
+   "window": {
+    "longTaskCount": 27,
+    "longTaskTotalMs": 6165,
+    "longTaskMaxMs": 724,
+    "over200": 14,
+    "phases": {
+     "reviveServerDates": 546,
+     "applyPricingRulesToLoadedRows": 283,
+     "applyCpStartupImageRegistry": 232,
+     "buildCpPriorityIndex": 159,
+     "buildCPFilters": 40,
+     "buildOrdersFilters": 37
+    },
+    "phaseCpuMs": 1297,
+    "jsonParseMs": 2095,
+    "fetchCount": 76,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 16309,
+    "requests": 322,
+    "requestKb": 24564,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 616
+     },
+     {
+      "url": "/api/read-model/cp/query",
+      "kb": 609
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     }
+    ],
+    "peakHeapMiB": 312,
+    "scriptMs": 893,
+    "taskMs": 8207,
+    "layoutMs": 648,
+    "styleMs": 923,
+    "globalFlowBodies": 1
+   },
+   "intent": {
+    "tab": "cp",
+    "syncMs": 6,
+    "rowMs": 675,
+    "settledMs": 7632,
+    "editableMs": 3770,
+    "priorityMs": 682,
+    "lockTrace": [
+     [
+      682,
+      6
+     ],
+     [
+      3770,
+      1
+     ]
+    ],
+    "longTaskCount": 22,
+    "longTaskTotalMs": 5812,
+    "longTaskMaxMs": 724,
+    "fetchCount": 22
+   },
+   "errors": [],
+   "serverRssMiB": 2167,
+   "serverHwmMiB": 2966,
+   "post": {
+    "warmupDoneMs": 16309,
+    "firstPaint": {
+     "rows": 50,
+     "length": 22143,
+     "hash": "1abef2d81d8a19a28f6a",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "equivalence": {
+     "cpRows": 24982,
+     "ordersRows": 30000,
+     "cpRowsHash": "a7acf269e9672862fc15",
+     "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+     "cpKeyOrderHash": "a0485b5ce7675ece0b3a",
+     "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+     "imagemapHash": "44136fa355b3678a1146",
+     "overridesHash": "eeea7ecb4ba66709b58e",
+     "priorityLookupHash": "2f8130ba67f2a616a017",
+     "priorityReady": true,
+     "cpDateTypes": "b23891b49335e31f2d38",
+     "cpFilterHtmlHash": "4bf5122f344554c53bde"
+    },
+    "finalView": {
+     "rows": 50,
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0",
+     "images": 50,
+     "imageHash": "7827c2fe730d94a95737",
+     "pendingCells": 0,
+     "ids": "b47c4f3c11a491ec4e4f",
+     "sampleImage": "<img src=\"data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2080%20100%22%3E%3Crect%20width%3D%2280%22%20height%3D%22100%22%20fill%3D%22%23EEF0F3%22%2F%3E%3Cpath%20d%3D%22M20%2030h40M20%2044h40M20%2058h24%"
+    },
+    "cpStatus": {
+     "enabled": true,
+     "windowed": true,
+     "legacyReason": "",
+     "total": 24982,
+     "loadedWindows": 1,
+     "generation": "mxc3vazq-f3c8ed982bc3:d5e4f73e6c2e539f",
+     "fullRows": true
+    }
+   },
+   "cpQueries": 2,
+   "cpFacets": 2
+  },
+  {
+   "variant": "main",
+   "scenario": "settled",
+   "pair": 3,
+   "readyMs": 1259,
+   "openMs": 1506,
+   "window": {
+    "longTaskCount": 23,
+    "longTaskTotalMs": 4664,
+    "longTaskMaxMs": 654,
+    "over200": 10,
+    "phases": {
+     "reviveServerDates": 723,
+     "applyPricingRulesToLoadedRows": 334,
+     "applyCpStartupImageRegistry": 281,
+     "buildCpPriorityIndex": 154,
+     "buildCPFilters": 30,
+     "buildOrdersFilters": 50
+    },
+    "phaseCpuMs": 1572,
+    "jsonParseMs": 1495,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15136,
+    "requests": 310,
+    "requestKb": 23303,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 307,
+    "scriptMs": 1094,
+    "taskMs": 6404,
+    "layoutMs": 97,
+    "styleMs": 175,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 4,
+     "rowMs": 910,
+     "settledMs": 1108,
+     "editableMs": 916,
+     "priorityMs": 916,
+     "lockTrace": [
+      [
+       916,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 922,
+     "longTaskMaxMs": 396,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 12,
+     "rowMs": 696,
+     "settledMs": 2139,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 5,
+     "longTaskTotalMs": 893,
+     "longTaskMaxMs": 358,
+     "fetchCount": 3
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 7,
+     "rowMs": 142,
+     "settledMs": 210,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 2,
+     "longTaskTotalMs": 153,
+     "longTaskMaxMs": 91,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2380,
+   "serverHwmMiB": 2994,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "base",
+   "scenario": "settled",
+   "pair": 3,
+   "readyMs": 1387,
+   "openMs": 1512,
+   "window": {
+    "longTaskCount": 20,
+    "longTaskTotalMs": 4402,
+    "longTaskMaxMs": 574,
+    "over200": 10,
+    "phases": {
+     "reviveServerDates": 653,
+     "applyPricingRulesToLoadedRows": 280,
+     "applyCpStartupImageRegistry": 275,
+     "buildCpPriorityIndex": 164,
+     "buildCPFilters": 37,
+     "buildOrdersFilters": 30
+    },
+    "phaseCpuMs": 1439,
+    "jsonParseMs": 1441,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 14959,
+    "requests": 310,
+    "requestKb": 23303,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 285,
+    "scriptMs": 965,
+    "taskMs": 6347,
+    "layoutMs": 146,
+    "styleMs": 185,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 4,
+     "rowMs": 948,
+     "settledMs": 1181,
+     "editableMs": 951,
+     "priorityMs": 951,
+     "lockTrace": [
+      [
+       951,
+       1
+      ]
+     ],
+     "longTaskCount": 4,
+     "longTaskTotalMs": 1042,
+     "longTaskMaxMs": 449,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 9,
+     "rowMs": 740,
+     "settledMs": 918,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 795,
+     "longTaskMaxMs": 412,
+     "fetchCount": 2
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 7,
+     "rowMs": 187,
+     "settledMs": 187,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 134,
+     "longTaskMaxMs": 134,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2039,
+   "serverHwmMiB": 2878,
+   "cpQueries": 0,
+   "cpFacets": 0
+  },
+  {
+   "variant": "cand",
+   "scenario": "settled",
+   "pair": 3,
+   "readyMs": 1306,
+   "openMs": 1408,
+   "window": {
+    "longTaskCount": 22,
+    "longTaskTotalMs": 4133,
+    "longTaskMaxMs": 557,
+    "over200": 8,
+    "phases": {
+     "reviveServerDates": 502,
+     "applyPricingRulesToLoadedRows": 229,
+     "applyCpStartupImageRegistry": 263,
+     "buildCpPriorityIndex": 163,
+     "buildCPFilters": 31,
+     "buildOrdersFilters": 25
+    },
+    "phaseCpuMs": 1213,
+    "jsonParseMs": 1545,
+    "fetchCount": 66,
+    "stateCp": true,
+    "stateOrders": true,
+    "warmupDoneMs": 15073,
+    "requests": 310,
+    "requestKb": 23305,
+    "topFetch": [
+     {
+      "url": "/api/page-projection/orders",
+      "kb": 5948
+     },
+     {
+      "url": "/api/page-projection/cp",
+      "kb": 4857
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "kb": 3878
+     },
+     {
+      "url": "/api/read-model/global-flow/model",
+      "kb": 1939
+     },
+     {
+      "url": "/api/page-projection/overview",
+      "kb": 930
+     },
+     {
+      "url": "/vendor/world-atlas-countries-50m.json",
+      "kb": 227
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "kb": 78
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "kb": 66
+     }
+    ],
+    "peakHeapMiB": 331,
+    "scriptMs": 888,
+    "taskMs": 5954,
+    "layoutMs": 97,
+    "styleMs": 197,
+    "globalFlowBodies": 1,
+    "heapAfterGcMiB": 242
+   },
+   "intents": {
+    "cp": {
+     "tab": "cp",
+     "syncMs": 4,
+     "rowMs": 869,
+     "settledMs": 1056,
+     "editableMs": 873,
+     "priorityMs": 873,
+     "lockTrace": [
+      [
+       873,
+       1
+      ]
+     ],
+     "longTaskCount": 3,
+     "longTaskTotalMs": 900,
+     "longTaskMaxMs": 380,
+     "fetchCount": 3
+    },
+    "orders": {
+     "tab": "orders",
+     "syncMs": 7,
+     "rowMs": 554,
+     "settledMs": 1987,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 4,
+     "longTaskTotalMs": 719,
+     "longTaskMaxMs": 282,
+     "fetchCount": 3
+    },
+    "koleksiyon": {
+     "tab": "koleksiyon",
+     "syncMs": 7,
+     "rowMs": 209,
+     "settledMs": 209,
+     "editableMs": null,
+     "priorityMs": null,
+     "lockTrace": [],
+     "longTaskCount": 1,
+     "longTaskTotalMs": 102,
+     "longTaskMaxMs": 102,
+     "fetchCount": 2
+    }
+   },
+   "equivalence": {
+    "cpRows": 24982,
+    "ordersRows": 30000,
+    "cpRowsHash": "4df91c1d97692c4ea6f9",
+    "ordersRowsHash": "bd0ae9dd16f42bba2e29",
+    "cpKeyOrderHash": "cc184050f66b40a9cc3e",
+    "ordersKeyOrderHash": "2a1c007d260cfa54df93",
+    "imagemapHash": "44136fa355b3678a1146",
+    "overridesHash": "eeea7ecb4ba66709b58e",
+    "priorityLookupHash": "2f8130ba67f2a616a017",
+    "priorityReady": true,
+    "cpDateTypes": "b23891b49335e31f2d38",
+    "cpFilterHtmlHash": "4bf5122f344554c53bde"
+   },
+   "views": {
+    "cp": {
+     "length": 22118,
+     "hash": "bdc6edbcf55a4d1854c0"
+    },
+    "orders": {
+     "length": 21701,
+     "hash": "3f71c35a91357af61e3b"
+    }
+   },
+   "errors": [],
+   "serverRssMiB": 2170,
+   "serverHwmMiB": 2966,
+   "cpQueries": 0,
+   "cpFacets": 0
+  }
+ ]
+}
