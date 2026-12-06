@@ -1,5 +1,6 @@
 /* Real-app sidebar acceptance. Isolated demo data; requires Playwright + Chromium.
    Run: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node scripts/sidebar-ui-acceptance.js
+   Add --scroll to check the scroll affordances without taking screenshots.
    BUYER_LOG_SIDEBAR_ARTIFACT_ROOT selects the screenshot/report directory. */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
@@ -19,6 +20,53 @@ const log=fs.openSync(path.join(root,'server.log'),'a');
 const server=spawn(process.execPath,['server/server.js'],{cwd:app,env,stdio:['ignore',log,log]});
 let browser;
 const results=[];
+async function checkScroll(page){
+  await page.setViewportSize({width:1100,height:480});
+  await page.mouse.move(900,80);
+  await page.evaluate(()=>{document.documentElement.dataset.rail='min';});
+  const nav=page.locator('#railModules');
+  const thumb=()=>nav.evaluate(element=>getComputedStyle(element,'::-webkit-scrollbar-thumb').backgroundColor);
+  const hints=(above,below)=>page.waitForFunction(([above,below])=>{
+    const viewport=document.querySelector('.railNav');
+    return viewport&&(getComputedStyle(viewport,'::before').content!=='none')===above
+      &&(getComputedStyle(viewport,'::after').content!=='none')===below;
+  },[above,below],{timeout:2500});
+
+  // Measure a wheel input through the first frame after the list moves.
+  await page.mouse.move(28,265);
+  await nav.evaluate(element=>{
+    window.sidebarWheelFrame=new Promise(resolve=>{
+      element.addEventListener('wheel',event=>{
+        element.addEventListener('scroll',()=>requestAnimationFrame(()=>resolve(performance.now()-event.timeStamp)),{once:true});
+      },{once:true,passive:true});
+    });
+  });
+  await page.mouse.wheel(0,145);
+  console.log(`Sidebar wheel → frame: ${(await page.evaluate(()=>window.sidebarWheelFrame)).toFixed(2)} ms`);
+  await hints(true,true);
+  assert.notEqual(await thumb(),'rgba(0, 0, 0, 0)','hover reveals thumb');
+  assert.equal(await nav.evaluate(element=>getComputedStyle(element,'::-webkit-scrollbar').width),'4px','thin scrollbar');
+  await page.mouse.move(900,80);
+  assert.equal(await thumb(),'rgba(0, 0, 0, 0)','thumb is hidden outside rail');
+  await hints(true,true);
+
+  await page.evaluate(()=>{document.documentElement.dataset.rail='max';});
+  const width=await nav.evaluate(element=>element.clientWidth);
+  await page.mouse.move(28,265);
+  assert.notEqual(await thumb(),'rgba(0, 0, 0, 0)','hover reveals thumb with expanded rail');
+  assert.equal(await nav.evaluate(element=>element.clientWidth),width,'hover preserves expanded menu width');
+  await page.mouse.move(900,80);
+  await nav.locator('button[data-tab]').first().focus();
+  await page.keyboard.press('End');
+  await hints(true,false);
+  assert.equal(await thumb(),'rgba(0, 0, 0, 0)','keyboard scrolling leaves the thumb hidden');
+  await page.keyboard.press('Home');
+  await hints(false,true);
+  await page.setViewportSize({width:1100,height:1250});
+  await hints(false,false);
+  console.log('PASS sidebar scrollbar hover, directional hints, wheel, keyboard and resize.');
+}
+
 function geometry(){
   const rail=document.querySelector('.rail'),r=rail.getBoundingClientRect();
   const buttons=[...document.querySelectorAll('nav.tabs>button,.railFoot>button')];
@@ -48,6 +96,10 @@ function geometry(){
   await page.waitForFunction(()=>window.BLPerf&&typeof window.switchTab==='function',null,{timeout:60000});
   await page.getByText(/Buyer Log'a devam et|Continue to Buyer Log/).click({timeout:4000}).catch(()=>{});
   await page.waitForFunction(()=>!document.getElementById('blBootGuard'),null,{timeout:60000});
+  if(process.argv.includes('--scroll')){
+    await checkScroll(page);
+    return;
+  }
   for(const theme of ['light','dark'])for(const scale of ['compact','standard','large','xl'])for(const lang of ['tr','en']){
     const label=`${theme}/${scale}/${lang}`;
     await page.mouse.move(900,80);
