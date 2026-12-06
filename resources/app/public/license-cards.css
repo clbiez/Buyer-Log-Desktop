@@ -180,19 +180,31 @@
 .lcMergePanel{margin:0 0 var(--ui-space-2)}
 .lcMergePanel>header{display:flex;flex-direction:column;gap:2px;padding:6px 10px}
 .lcMergePanel ul{list-style:none;margin:0;padding:0}
-.lcMergePanel li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 72px auto;gap:10px;align-items:center;padding:5px 10px}.lcMergePanel li.isSplit .lcMergeName{opacity:.7}
+.lcMergeGroup{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:var(--ui-space-2);align-items:start;padding:var(--ui-space-1) var(--ui-space-3)}
+.lcMergeGroup.isSplit .lcMergeName{opacity:.7}
 .lcMergePanel li small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lcMergePanel .lcMuted{padding:8px 10px;margin:0}
 .lcMergeNames{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.lcMergeName{padding:0 5px;white-space:nowrap}
+.lcMergeName{min-width:0;padding:0 5px;overflow-wrap:anywhere}
+.lcMergeLinks{grid-column:1/-1;justify-self:start;max-width:100%}
+.lcMergeLinks summary{cursor:pointer}
+.lcMergeLinks li{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);padding:var(--ui-space-1) 0}
 .lcMergedInfo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px}
 .lcMergedHead{margin:6px 0 2px}
-.lcManualMerge{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding:9px 10px}
-.lcManualMerge label{display:flex;flex:1 1 170px;flex-direction:column;min-width:145px;gap:4px}
-.lcManualMerge select.lcSelect{width:100%;min-width:0;max-width:none}
-.lcManualMerge>span{align-self:center}
-.lcManualMerge button{flex:none}
-@media(max-width:680px){.lcManualMerge>span{display:none}.lcManualMerge button{width:100%;justify-content:center}}
+.lcManualMerge{display:flex;align-items:start;flex-wrap:wrap;gap:var(--ui-space-3);min-inline-size:0;margin:0;border:0;padding:var(--ui-space-3)}
+.lcMergeSourceField{flex:1 1 270px;min-width:0}
+.lcMergeSources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--ui-space-1) var(--ui-space-2);max-height:112px;margin-top:var(--ui-space-1);padding:var(--ui-space-1);overflow:auto;border:1px solid var(--ui-row-divider)}
+.lcMergeSources label{display:flex;align-items:center;gap:var(--ui-space-1);min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.lcMergeSources input{flex:none}
+.lcMergeSources label:has(input:disabled){opacity:.55;cursor:default}
+.lcMergeTargetField{display:flex;flex:1 1 155px;flex-direction:column;min-width:0;gap:var(--ui-space-1)}
+.lcMergeTargetField select.lcSelect{width:100%;min-width:0;max-width:none}
+.lcManualMerge>button{align-self:start;margin-top:calc(var(--ui-font-xs) + var(--ui-space-2))}
+@media(max-width:680px){
+  .lcManualMerge>button{width:100%;margin-top:0;justify-content:center}
+  .lcMergeGroup{grid-template-columns:minmax(0,1fr) auto}
+  .lcMergeGroup>.lcMergeNames{grid-column:1/-1}
+}
 /* Map copy / paste in the list */
 .lcMapWrap{display:flex;align-items:center;gap:2px;min-width:0}.lcMapWrap .lcMapCell{flex:1}
 .lcClip{display:flex;gap:1px;flex:none}.lcClip .lcIconBtn{width:var(--ui-control-height);height:var(--ui-control-height)}
