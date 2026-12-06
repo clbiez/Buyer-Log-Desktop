@@ -140,7 +140,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea {background:var(--u
 }
 input::placeholder,textarea::placeholder {color:var(--ui-text-muted)
 }
-thead th {font-family:var(--ui-font-body);letter-spacing:.045em;font-weight:700
+thead th {--ui-font-body:var(--ui-font-table-head);font-family:var(--ui-font-table-head);letter-spacing:.045em;font-weight:700
 }
 :where(button,input,select,textarea,optgroup) {font-family:inherit
 }

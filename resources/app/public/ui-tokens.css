@@ -1,20 +1,38 @@
 /* Manifest — canonical UI source for app, sign-in and boot. Export is independent. */
+/* Ekran yazısı: Sofia Sans ailesi + Martian Mono (OFL, paketli, değişken). Yeni ailelerde olmayan glifler
+   (₺ U+20BA, → U+2192) aynı yığındaki Plex yedeğine düşer; Plex dosyaları bu yüzden kalır.
+   Martian Mono'nun dar genişliği (wdth 75) ve optik boyutu (%96) yalnız burada bağlanır: tek değerli
+   font-stretch tanımı her isteği wdth 75'e kıstırır, bileşenler font-stretch yazmaz.
+   Başlık ailesi 700–800 aralığında tanımlıdır (taslak: 700); daha ince istek 700'e kıstırılır. */
 @font-face{font-family:"BL Plex Sans";src:url("vendor/fonts/IBMPlexSans.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;}
 @font-face{font-family:"BL Plex Mono";src:url("vendor/fonts/IBMPlexMono.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:400;font-display:swap;
-  src:url("vendor/fonts/barlow-condensed-400-latin-ext.woff2") format("woff2");
+@font-face{font-family:"BL Sofia Sans";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-latin-ext.woff2") format("woff2");
   unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:400;font-display:swap;
-  src:url("vendor/fonts/barlow-condensed-400-latin.woff2") format("woff2");
+@font-face{font-family:"BL Sofia Sans";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-latin.woff2") format("woff2");
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;
-  src:url("vendor/fonts/barlow-condensed-600-latin-ext.woff2") format("woff2");
+@font-face{font-family:"BL Sofia Sans Extra Condensed";font-style:normal;font-weight:700 800;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-extra-condensed-latin-ext.woff2") format("woff2");
   unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;
-  src:url("vendor/fonts/barlow-condensed-600-latin.woff2") format("woff2");
+@font-face{font-family:"BL Sofia Sans Extra Condensed";font-style:normal;font-weight:700 800;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-extra-condensed-latin.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"BL Sofia Sans Semi Condensed";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-semi-condensed-latin-ext.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face{font-family:"BL Sofia Sans Semi Condensed";font-style:normal;font-weight:1 1000;font-display:swap;
+  src:url("vendor/fonts/sofia-sans-semi-condensed-latin.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"BL Martian Mono";font-style:normal;font-weight:100 800;font-stretch:75%;size-adjust:96%;font-display:swap;
+  src:url("vendor/fonts/martian-mono-latin-ext.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face{font-family:"BL Martian Mono";font-style:normal;font-weight:100 800;font-stretch:75%;size-adjust:96%;font-display:swap;
+  src:url("vendor/fonts/martian-mono-latin.woff2") format("woff2");
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 :root{
- --ui-font-body:"BL Plex Sans",sans-serif;--ui-font-heading:"Barlow Condensed",sans-serif;--ui-font-mono:"BL Plex Mono",monospace;
+ --ui-font-body:"BL Sofia Sans","BL Plex Sans",sans-serif;--ui-font-heading:"BL Sofia Sans Extra Condensed","BL Plex Sans",sans-serif;
+ --ui-font-table-head:"BL Sofia Sans Semi Condensed","BL Plex Sans",sans-serif;--ui-font-mono:"BL Martian Mono","BL Plex Mono",monospace;
  --ui-row-select-width:8px;--ui-font-add:0px;--ui-topbar-height:52px;--ui-scale:1;--ui-control-height:34px;
  --ui-font-2xs:calc(11px + var(--ui-font-add));
  --ui-font-xs:calc(12px + var(--ui-font-add));

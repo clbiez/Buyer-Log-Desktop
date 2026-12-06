@@ -2,7 +2,7 @@
 
 /* Tasarım dili bekçisi (DESIGN_SYSTEM.md).
    Buyer Log'un görsel bütünlüğü üç ortak ölçeğe dayanır: yazı boyutu (--ui-font-*),
-   köşe yarıçapı (--ui-radius) ve yazı ailesi (--ui-font-body / --ui-font-heading / --ui-font-mono). Sabit px yazı
+   köşe yarıçapı (--ui-radius) ve yazı ailesi (--ui-font-body / --ui-font-heading / --ui-font-table-head / --ui-font-mono). Sabit px yazı
    boyutu "Arayüz boyutu" ayarını sessizce yok sayar; sabit yarıçap ve aile
    listesi her modülün kendi görsel dilini üretmesine yol açar. Bu test yeni
    sızıntıları engeller. Ham renk kodları için dosya başına dondurulmuş bir tavan
@@ -90,7 +90,7 @@ test('Yazı ailesi yalnız --sans, --head veya --mono token\'ından gelir', () =
       else if (decl.prop === 'font') { const m = decl.value.match(/var\(--(?:fs|ui-font)-[\w-]+\)(?:\/\S+)?\s+([\s\S]+)$/); family = m ? m[1] : ''; }
       family = family.replace(/\s*!important\s*$/, '').trim();
       if (!family || /^(inherit|initial|unset)\b/.test(family)) continue;
-      if (/^var\(--(sans|head|mono|login-font|login-heading|ui-font-body|ui-font-heading|ui-font-mono)[,)]/.test(family)) continue;
+      if (/^var\(--(sans|head|mono|login-font|login-heading|ui-font-body|ui-font-heading|ui-font-table-head|ui-font-mono)[,)]/.test(family)) continue;
       if (/yu gothic|meiryo|cjk/i.test(family)) continue; // CJK yedek listesi bilinçli
       leaks.push(`${file} ${decl.selector} → ${family}`);
     }

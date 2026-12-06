@@ -304,6 +304,13 @@ test('Unauthenticated asset serving is a fixed UI-only list before auth gates',(
  assert.match(block,/\['giris\.css', 'ui-tokens\.css', 'ui-components\.css', 'ui-appearance\.js', 'motion-plus-theme\.js', 'motion-plus\.js'\]/);
  assert.doesNotMatch(block,/express\.static|req\.path|\*|\.json|\.xlsx/);
  assert.match(block,/IBMPlexSans\.woff2/);
+ // Giriş ekranı gövde + başlık ailesini çizer; tablo başlığı ve mono aileleri oturum ister.
+ assert.match(block,/\['sofia-sans-latin\.woff2', 'sofia-sans-latin-ext\.woff2', 'sofia-sans-extra-condensed-latin\.woff2', 'sofia-sans-extra-condensed-latin-ext\.woff2', 'IBMPlexSans\.woff2', 'IBMPlexMono\.woff2'\]/);
+ assert.doesNotMatch(block,/semi-condensed|martian-mono|barlow/);
+ // Giriş ekranının önceden yüklediği her font oturumsuz listede olmalı (yoksa ön yükleme 401 alır).
+ const preloads=[...read('select-user.html').matchAll(/<link rel="preload" href="\/vendor\/fonts\/([\w.-]+\.woff2)" as="font" type="font\/woff2" crossorigin>/g)].map(m=>m[1]);
+ assert.equal(preloads.length,4);
+ for(const file of preloads)assert.ok(block.includes(`'${file}'`),file);
 });
 test('Migrated Plan and Execute module styles contain only layout and data geometry',()=>{
  const modules=['backlog-date-range.css','backlog-overview.css','backlog-plan-actual.css','backlog-delivery-analysis.css','backlog-presentation.css','detail-drawer.css','cp-overview-assistant.css'];

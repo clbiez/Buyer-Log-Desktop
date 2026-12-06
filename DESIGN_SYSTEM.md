@@ -66,9 +66,29 @@ Durumlar renk yanında metin, simge veya sayıyla açıklanır.
 
 ## 3. Tipografi ve dört boyut
 
-Yerel/paketli OFL fontlar: **IBM Plex Sans** gövde, **Barlow Condensed** başlık,
-**IBM Plex Mono** referans/kod. Latin-ext ve Türkçe karakterler paketlidir.
-Ağ fontu veya varsayılan Inter/system-ui görünümü kullanılmaz.
+Yerel/paketli OFL değişken fontlar (`public/vendor/fonts/`, latin + latin-ext,
+Türkçe karakterler dahil). Ağ fontu veya varsayılan Inter/system-ui görünümü kullanılmaz.
+
+| Token | Aile | Yer |
+| --- | --- | --- |
+| `--ui-font-body` | **Sofia Sans** | gövde, kontroller, ray |
+| `--ui-font-heading` | **Sofia Sans Extra Condensed** (700–800) | ekran/kart başlığı, KPI |
+| `--ui-font-table-head` | **Sofia Sans Semi Condensed** | `thead th` (tablo başlığı) |
+| `--ui-font-mono` | **Martian Mono** (dar genişlik) | kod, PLM ID, sipariş no, rakam |
+
+Her yığında yeni ailenin arkasında **Plex** yedeği durur (`"BL Plex Sans"` /
+`"BL Plex Mono"`): Sofia ve Martian'da olmayan ₺ (U+20BA) ve → (U+2192) gibi
+glifler sistem fontuna değil Plex'e düşer; Plex dosyaları bu yüzden silinmez.
+Martian Mono'nun dar genişliği (wdth 75) ve optik boyutu (%96) yalnız
+`ui-tokens.css` `@font-face` tanımında bağlıdır; bileşenler `font-stretch`
+yazmaz. Bu ayarla mono sütun genişliği Plex Mono ile aynı ya da biraz dardır.
+Başlık ailesi 700–800 aralığında tanımlıdır; daha ince ağırlık isteği 700'e
+kıstırılır. Sofia'da l/I ve 0/O ayrımı zayıftır: kimlik ve kodlar mono tokenında
+kalır. `thead th` gövde tokenını tablo başlığı ailesine yönlendirir; tablo
+başlığı kuralları `--ui-font-body` yazsa da Semi Condensed çizilir. Giriş ekranı
+yalnız gövde ve başlık ailesini oturumsuz indirir ve bu dört dosyayı
+`select-user.html` içinde önceden yükler (ilk boyama fonta takılmaz). Barlow yalnız ekran dışı
+çıktılarda (sunum, atlas, LCW AI çıktısı) kalır.
 
 `--ui-font-{2xs,xs,sm,base,md,lg,xl,2xl,3xl,4xl}` sırasıyla
 11/12/13/14/15/18/24/30/36/44 px tabana `--ui-font-add` ekler. Bileşenler
@@ -464,7 +484,7 @@ Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davran�
 - [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü (teyel: alan düzeyinde kirli durum olmadığından beklemede, §10.2).
 - [ ] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, toplu iğne.
 - [ ] Pencere ve yüzeyler: bildirim, onay, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı.
-- [ ] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
+- [x] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 
 ## Kullanıcı işareti ve güncel iş akışları
 

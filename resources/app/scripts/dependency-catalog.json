@@ -193,6 +193,36 @@
       "patterns": [
         "public/vendor/fonts/IBMPlex"
       ]
+    },
+    {
+      "id": "sofia-sans-fonts",
+      "name": "Sofia Sans, Sofia Sans Extra Condensed and Sofia Sans Semi Condensed variable WOFF2 subsets",
+      "version": "@fontsource-variable 5.3.1 (wght axis, latin and latin-ext)",
+      "type": "library",
+      "license": "OFL-1.1",
+      "owner": "Buyer Log UI maintainers",
+      "updateMethod": "Replace the three families together from the same @fontsource-variable release with their OFL notices; verify Turkish coverage, the Plex fallback for missing glyphs (U+20BA, U+2192), offline loading and all four UI scales.",
+      "source": "https://github.com/lettersoup/Sofia-Sans",
+      "versionEvidence": "Copied unmodified from npm @fontsource-variable/sofia-sans, -extra-condensed and -semi-condensed 5.3.1 files/*-{latin,latin-ext}-wght-normal.woff2; per-file SHA-256 identifies the exact bytes.",
+      "patterns": [
+        "public/vendor/fonts/sofia-sans-",
+        "public/vendor/fonts/SofiaSans"
+      ]
+    },
+    {
+      "id": "martian-mono-font",
+      "name": "Martian Mono variable WOFF2 subsets",
+      "version": "@fontsource-variable/martian-mono 5.3.1 (wght and wdth axes, latin and latin-ext)",
+      "type": "library",
+      "license": "OFL-1.1",
+      "owner": "Buyer Log UI maintainers",
+      "updateMethod": "Replace both subsets from one @fontsource-variable release with the OFL notice; keep the wdth axis (ui-tokens.css binds wdth 75), verify code-column widths, Turkish coverage, the Plex Mono fallback and all four UI scales.",
+      "source": "https://github.com/evilmartians/mono",
+      "versionEvidence": "Copied unmodified from npm @fontsource-variable/martian-mono 5.3.1 files/martian-mono-{latin,latin-ext}-standard-normal.woff2; per-file SHA-256 identifies the exact bytes.",
+      "patterns": [
+        "public/vendor/fonts/martian-mono-",
+        "public/vendor/fonts/MartianMono"
+      ]
     }
   ]
 }

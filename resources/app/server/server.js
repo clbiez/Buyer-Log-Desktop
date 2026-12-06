@@ -575,7 +575,9 @@ for (const file of ['giris.css', 'ui-tokens.css', 'ui-components.css', 'ui-appea
     res.type(file.endsWith('.css') ? 'text/css' : 'application/javascript').sendFile(full);
   });
 }
-for (const file of ['IBMPlexSans.woff2', 'IBMPlexMono.woff2', 'barlow-condensed-400-latin.woff2', 'barlow-condensed-400-latin-ext.woff2', 'barlow-condensed-600-latin.woff2', 'barlow-condensed-600-latin-ext.woff2']) {
+// Giriş ekranı yalnız gövde (Sofia Sans) ve başlık (Sofia Sans Extra Condensed) ailesini çizer;
+// Plex, yeni ailelerde olmayan glifler (₺, →) için yığındaki yedektir.
+for (const file of ['sofia-sans-latin.woff2', 'sofia-sans-latin-ext.woff2', 'sofia-sans-extra-condensed-latin.woff2', 'sofia-sans-extra-condensed-latin-ext.woff2', 'IBMPlexSans.woff2', 'IBMPlexMono.woff2']) {
   app.get('/vendor/fonts/' + file, (_req, res) => {
     res.set('Cache-Control', 'no-cache');
     res.type('font/woff2').sendFile(path.join(__dirname, '..', 'public', 'vendor', 'fonts', file));
