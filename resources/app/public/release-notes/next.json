@@ -200,6 +200,101 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-cross-device-record-identity",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Farklı bilgisayarlardan aynı anda eklenen modeller karışmaz",
+        "en": "Models added at the same time on different computers no longer mix"
+      },
+      "body": {
+        "tr": "Ortak ağ klasörünü kullanan farklı bilgisayarlarda aynı anda eklenen modeller aynı satır kimliğini alabiliyor; eşitlemede biri yeni kimliğe taşınırken aynı model grubuna bağlanıyor, sonraki düzenleme başka kullanıcının modelinin üzerine yazılabiliyordu. Her yeni model artık kalıcı bir kayıt kimliği taşır: taşınan model kendi grubunu alır ve başka kaydın üzerine yazım reddedilip düzenleme modelin yeni kimliğine aktarılır.",
+        "en": "On different computers sharing the network folder, models added at the same time could get the same row ID; during sync one was moved to a new ID but stayed linked to the same model group, and a later edit could overwrite another user's model. Every new model now carries a permanent record ID: the moved model gets its own group, a write onto another record is rejected and the edit is carried over to the model's new ID."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-shared-row-field-merge",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Ortak düzenlemede çakışan satır kaydı takılı kalmaz",
+        "en": "Shared editing no longer gets stuck on a conflicting row"
+      },
+      "body": {
+        "tr": "Düzenleme izniyle başkasının Koleksiyonunda çalışırken aynı satır başka biri tarafından değiştirildiyse kayıt sürekli \"kaydedilemedi\" uyarısında kalabiliyor ya da girilen değer kaybolabiliyordu. Artık farklı alanlardaki değişiklikler birlikte kaydedilir; aynı alanda önce kaydedilen değer kalır ve sizin değeriniz Senkron çakışmalarında bekler. Başka birinin düzenlediği satırı silmek ya da silinen satırı düzenlemek de aynı kuralla çakışma olarak gösterilir.",
+        "en": "When working in another user's Collection with edit permission, if someone else changed the same row the save could stay stuck on \"could not be saved\" or the entered value could be lost. Changes to different fields are now saved together; on the same field the value saved first is kept and yours waits in Sync Conflicts. Deleting a row someone edited, or editing a row someone deleted, is shown as a conflict by the same rule."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-structure-delete-and-conflict-outcome",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Silinen üretici ve sütunlar eşitlemede geri gelmez",
+        "en": "Deleted manufacturers and columns no longer come back during sync"
+      },
+      "body": {
+        "tr": "Bir bilgisayarda silinen üretici veya sütun, başka bir bilgisayarda aynı anda yapılan yapı değişikliğiyle eşitlemede geri gelebiliyordu; silme artık korunur. Bir tarafta silinen öğe diğer tarafta düzenlendiyse düzenleme kalır. Senkron çakışmalarında silinmiş satır için seçilen değer uygulanmış gibi gösterilmez. Başka kullanıcıların değişiklikleri, düzenlemeniz bittikten sonra bir sonraki tıklamayı beklemeden gelir.",
+        "en": "A manufacturer or column deleted on one computer could come back during sync when another computer changed the structure at the same time; the deletion is now kept. If an item is deleted on one side and edited on the other, the edit is kept. In Sync conflicts, a value chosen for a deleted row is no longer shown as applied. Other users' changes arrive as soon as you finish editing, without waiting for your next click."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-rebase-keeps-inflight-edits",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Eşitleme sırasında yazılan değerler kaybolmaz",
+        "en": "Values typed during sync are no longer lost"
+      },
+      "body": {
+        "tr": "Başka bir kullanıcının değişikliği nedeniyle sayfa sunucudaki güncel sürüme göre yeniden uygulanırken o sırada yazılan model kodu veya not kayboluyordu. Ayrıca başka bilgisayardan taşınan bir model, henüz kaydedilmemiş yeni satırınızın yerine geçip onu silebiliyordu. İkisi de düzeltildi.",
+        "en": "While the page was being reapplied on top of the latest server version because of another user's change, a model code or note typed at that moment was lost. A model moved from another computer could also take the place of your not-yet-saved new row and remove it. Both are fixed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "durable-write-worker-recovery",
+      "type": "fix",
+      "module": {
+        "tr": "Genel",
+        "en": "General"
+      },
+      "title": {
+        "tr": "Açılışta ara sıra görülen \"Kurtarma yükü okunamadı\" hatası giderildi",
+        "en": "Fixed the occasional \"Recovery payload cannot be read\" error after startup"
+      },
+      "body": {
+        "tr": "Arka plan kayıt işlemi başladığında, o sırada süren bir kişisel ayar kaydını yarım kalmış sanıp tamamlıyordu; asıl kayıt hata veriyordu. Yarım kalmış yazımların kurtarılması artık yalnız uygulama açılışında yapılır.",
+        "en": "When a background save process started, it could mistake a personal settings save in progress for an unfinished write and complete it, making the original save fail. Unfinished writes are now recovered only at application startup."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

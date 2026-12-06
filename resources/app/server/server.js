@@ -3866,14 +3866,20 @@ async function collectionMergeConflictsFor(profile) {
   await collectionPermissionsReady;
   return collectionReplication.listMergeConflicts(collectionPermissions.effectiveOwners(profile.id).map(item => item.ownerId));
 }
-async function applyCollectionConflictChoice(profile, conflict) {
+/* 8.0.39 — Çözüm sonucu doğru kaydedilir:
+   · Satır bu arada silindiyse "benim değerim" yazılamaz; çakışma 'row-deleted'
+     olarak kapanır (eskiden yazmadan 'incoming' kapanıyor, kullanıcı uygulandı sanıyordu).
+   · 'current' ("Benimkini koru") hiçbir şey yazmaz; korunan satır kalır. */
+async function applyCollectionConflictChoice(profile, conflict, choice = 'incoming') {
   const ownerId = String(conflict.ownerId || '');
   if (!collectionWorkspaceEditAllowed(profile, ownerId)) throw Object.assign(new Error('Bu Koleksiyon sayfasını düzenleme yetkiniz bulunmuyor.'), { code:'COLLECTION_EDIT_DENIED', statusCode:403 });
   const current = (collectionWorkspaces.loadWorkspace(ownerId).rows || []).find(row => String(row && row.id) === String(conflict.rowId));
   let change = null;
   if (conflict.field === '_deleted') {
-    if (current && conflict.incoming === 'yerelde silindi') change = { deletes:[{ id:current.id, _rev:current._rev }] };
-  } else if (current) {
+    if (current && choice === 'incoming' && conflict.incoming === 'yerelde silindi') change = { deletes:[{ id:current.id, _rev:current._rev }] };
+  } else if (!current) {
+    return 'row-deleted';
+  } else if (choice === 'incoming') {
     // Fiyat haritası çakışması yalnız kaybeden üretici anahtarlarını güncel satıra uygular.
     change = { upserts:[applyCollectionConflictIncoming(current, conflict)] };
   }
@@ -5998,6 +6004,7 @@ require('./routes/oab-batch-routes')(app, {
   afterSharedCollectionSave,
   automationError,
   canonicalCollectionOwner,
+  recordCollectionMergeConflicts: (ownerId, conflicts) => collectionReplication.recordLocalMergeConflicts(ownerId, conflicts),
   collectionReplicaStatus,
   collectionSaveWorker,
   collectionWorkspaceEditAllowed,
@@ -10198,7 +10205,7 @@ app.post('/api/sync-conflicts/:id/resolve', userAccess.requireArea('source'), ex
       await refreshCollectionPermissionScope(); // çözüm yazar: izin önce tazelenir
       const visible = (await collectionMergeConflictsFor(req.currentUser)).some(item => item.conflictId === req.params.id);
       if (!visible) return res.status(404).json({ error:'Koleksiyon çakışması bulunamadı.', code:'COLLECTION_CONFLICT_NOT_FOUND' });
-      conflict = await collectionReplication.resolveMergeConflict(req.params.id, choice, item => applyCollectionConflictChoice(req.currentUser, item));
+      conflict = await collectionReplication.resolveMergeConflict(req.params.id, choice, (item, picked) => applyCollectionConflictChoice(req.currentUser, item, picked));
     } else conflict = await localDb.resolveConflict(req.params.id, choice, req.body && req.body.value);
     res.json({ ok: true, conflict: summarizeConflict(conflict), conflicts: await allSyncConflicts(req.currentUser) });
   } catch (err) {
