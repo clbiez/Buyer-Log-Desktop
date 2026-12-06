@@ -3701,6 +3701,23 @@ function backlogYearWeek(d){
   const key=BLDateDimension.bucketKey(d,'week');
   return key ? key.replace('-W','-') : '';
 }
+/* Şablon satırları ay/hafta kovasını satır başına 5 kez ister (30k'da ~190 bin çağrı), oysa
+   değerler birkaç yüz farklı takvim günüdür. Kova, çağrı boyunca sabit olan merch takvimi ile
+   Date'in anının saf işlevidir; aynı an için sonuç yeniden kullanılır. Bellek yalnız tek
+   backlogTemplateRowsFromSegments çağrısı kadar yaşar (takvim işler arasında değişebilir).
+   Date olmayan/geçersiz değer doğrudan hesaplanır. */
+function backlogDateBucketReader(){
+  const months=new Map(),weeks=new Map();
+  const read=(memo,compute,value)=>{
+    if(!(value instanceof Date))return compute(value);
+    const time=value.getTime();
+    if(time!==time)return compute(value);
+    let key=memo.get(time);
+    if(key===undefined){key=compute(value);memo.set(time,key);}
+    return key;
+  };
+  return {yearMonth:value=>read(months,backlogYearMonth,value),yearWeek:value=>read(weeks,backlogYearWeek,value)};
+}
 // Önem ayarları satır başına değil, ayar nesnesi başına bir kez normalize edilir.
 // Satır üretimi (CP/Orders, Backlog) her satırda çağırır; kural/etiket sayısı
 // arttıkça satır × kural maliyeti Backlog analizini yavaşlatıyordu. Ayarlar
@@ -3976,6 +3993,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
     ? overrides.transitAnalysis : null;
   const stageToday = localIsoDate(new Date());
   const imageNamedIndex = plmImageLazyNamedIndex(overrides && overrides.imagemap);
+  const dateBucket = backlogDateBucketReader();
   return (Array.isArray(sourceSegments) ? sourceSegments : []).map(segment => {
     const order = sourceOrderRef(segment) || segment;
     const ias = segment._iasRow || null;
@@ -4113,14 +4131,14 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       'Model Adı': order.model,
       'Renk Kod': order.ccode,
       'Renk': order.colour,
-      'Orijinal Exfactory Merch Ay': backlogYearMonth(asasExDate),
+      'Orijinal Exfactory Merch Ay': dateBucket.yearMonth(asasExDate),
       'Orijinal Exfactory Merch Tarih': asasExDate,
-      'Retail Depo Merch Yil Ay': backlogYearMonth(order.retail),
+      'Retail Depo Merch Yil Ay': dateBucket.yearMonth(order.retail),
       'Retail Depo Tarih Yıl Ay Gün': order.retail,
-      'Model Bütçe Merch Yil Ay': backlogYearMonth(order.mb),
+      'Model Bütçe Merch Yil Ay': dateBucket.yearMonth(order.mb),
       'Model Bütçe Tarih Yıl Ay Gün': order.mb,
-      'Model Bütçe Yil Hafta': backlogYearWeek(order.mb),
-      'Retail Depo Merch Yil Hafta': backlogYearWeek(order.retail),
+      'Model Bütçe Yil Hafta': dateBucket.yearWeek(order.mb),
+      'Retail Depo Merch Yil Hafta': dateBucket.yearWeek(order.retail),
       // Net sipariş miktarı her satırda ASAS'tan gelen toplam sipariş miktarıdır.
       // Satırın kendi operasyon miktarı yeni Adet sütununda gösterilir: IAS
       // parsiyelinde Yükleme Toplam Adet, sentetik Üretimde/Eksik Yükleme
