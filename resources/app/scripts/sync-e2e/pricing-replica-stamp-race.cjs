@@ -18,19 +18,23 @@ const replication = require(path.join(app, "server/lib/quotation-replication"));
 const hub = path.join(root, "hub"), owner = "owner-7";
 const file = replication.replicaFile(hub, owner);
 
-let injectOnce = false;
+let injectOnce = false, injected = false;
 const realStat = fsp.stat;
-fsp.stat = async function (p, ...rest) {
-  if (injectOnce && path.resolve(String(p)) === path.resolve(file)) {
-    injectOnce = false;
+function writeDeviceB() {
     // Cihaz B: kira altında oku → kendi talebini ekle → yaz (gerçek zarf biçimi).
     const remote = JSON.parse(fs.readFileSync(file, "utf8"));
     const bRequest = store.normalizeRequest({ id: "quotation-from-device-B", ownerId: owner, ownerName: "Owner 7", source: "collection", note: "written by device B", items: [] });
     const content = { version: 1, ownerId: owner, requests: [...remote.requests, bRequest].sort((a, b) => a.id.localeCompare(b.id)), deletedRequests: remote.deletedRequests || {} };
     const envelope = { ...content, updatedAt: new Date().toISOString() };
     envelope.sha256 = replication.envelopeChecksum(envelope);
-    await new Promise((r) => setTimeout(r, 15)); // farklı mtime
     fs.writeFileSync(file + ".b.tmp", JSON.stringify(envelope)); fs.renameSync(file + ".b.tmp", file);
+}
+// Eski kod damgayı kira DIŞINDA fsp.stat ile alıyordu: B'nin yayımı tam o ana yerleştirilir.
+fsp.stat = async function (p, ...rest) {
+  if (injectOnce && path.resolve(String(p)) === path.resolve(file)) {
+    injectOnce = false; injected = true;
+    await new Promise((r) => setTimeout(r, 15)); // farklı mtime
+    writeDeviceB();
   }
   return realStat.call(this, p, ...rest);
 };
@@ -42,13 +46,16 @@ fsp.stat = async function (p, ...rest) {
   await rep.poll({ force: true }); // ilk tarama (dizin yok)
   injectOnce = true;
   const published = await rep.publishPending();
+  injectOnce = false;
+  // Düzeltilmiş kodda kira dışında stat yoktur: B'nin yayımı A'nın yayımından hemen sonra gelir.
+  if (!injected) { await new Promise((r) => setTimeout(r, 15)); writeDeviceB(); }
   const afterPublish = JSON.parse(fs.readFileSync(file, "utf8")).requests.map((r) => r.id);
   // Sessiz bekleme + birkaç normal yoklama (zorlamasız ve zorlamalı FULL_SCAN eşdeğeri).
   await new Promise((r) => setTimeout(r, 50));
   await rep.poll(); await rep.poll({ force: true });
   const local = store.loadStore().requests.map((r) => r.id);
   const imported = local.includes("quotation-from-device-B");
-  const out = { root, published, hubRequests: afterPublish, localRequests: local, importedDeviceB: imported, verdict: imported ? "PASS" : "FAIL — B'nin yayımı A'da hiç içe alınmadı (damga okunmadan 'görüldü' işaretlendi)" };
+  const out = { root, injectedBetweenLeaseAndStat: injected, published, hubRequests: afterPublish, localRequests: local, importedDeviceB: imported, verdict: imported ? "PASS" : "FAIL — B'nin yayımı A'da hiç içe alınmadı (damga okunmadan 'görüldü' işaretlendi)" };
   console.log(JSON.stringify(out, null, 2));
   process.exitCode = imported ? 0 : 1;
 })();

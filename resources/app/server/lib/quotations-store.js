@@ -58,26 +58,77 @@ function loadTeam() {
   teamCache = { at, value };
   return value;
 }
-function setTeam(profile, members, validUserIds, expectedRevision) {
+/* EKİP SHARED HUB ÜZERİNDEN (v2026-12-06, 10 cihaz E2E B5). Ekip dosyası kurulumun kendi veri
+   kökündeydi ve paylaşım politikasında LOCAL_ONLY'ydi: Moderatörün kurduğu ekip yalnız kendi
+   cihazında geçerliydi, diğer 9 kurulumda ekip boştu. Koleksiyon izin deposuyla aynı desen:
+   ortak klasör ayarlıysa yetkili kopya <hub>/BUYER_LOG_SYNC/quotations/team.json'dur; Moderatör
+   onu kira altında revizyon denetimiyle (CAS) yazar, her cihaz yoklamada yerel önbelleğine alır
+   (syncTeamFromHub). Revizyon yalnız artar; büyük revizyon kazanır. */
+function teamHubFile(sharedRoot) { return path.join(path.resolve(sharedRoot), 'BUYER_LOG_SYNC', 'quotations', 'team.json'); }
+function readTeamFile(file) { return fs.existsSync(file) ? normalizeTeam(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; }
+function readLocalTeamForWrite() {
+  fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
+  // Kira içinde onarımlı okuma: bozuk asıl dosya doğrulanmış yedekle düzeltilir.
+  return readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+}
+function writeLocalTeam(value) {
+  withFileLeaseSync(TEAM_FILE, () => { fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true }); atomicWriteJson(TEAM_FILE, value); });
+  teamCache = { at: Date.now(), value }; teamLastGood = teamCache;
+  return value;
+}
+function setTeam(profile, members, validUserIds, expectedRevision, { sharedRoot = '' } = {}) {
   if (!profile || profile.role !== 'moderator') {
     throw Object.assign(new Error('Fiyat Masası ekibini yalnız Moderatör değiştirebilir. / Only a Moderator can change the Pricing Desk team.'), { code: 'QUOTATION_TEAM_DENIED', statusCode: 403 });
   }
   const valid = new Set(validUserIds || []);
   const requested = normalizeTeam({ members }).members;
   const next = Object.fromEntries(Object.entries(requested).filter(([id]) => valid.has(id)).sort(([a], [b]) => a.localeCompare(b)));
-  return withFileLeaseSync(TEAM_FILE, () => {
-    fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
-    // Kira içinde onarımlı okuma: bozuk asıl dosya doğrulanmış yedekle düzeltilir.
-    const current = readJsonWithValidatedBackup(TEAM_FILE, { fallback: emptyTeam, normalize: normalizeTeam, restore: value => atomicWriteJson(TEAM_FILE, value) });
+  const write = (readCurrent, persist) => {
+    const current = readCurrent();
     // Eşzamanlı iki kayıt birbirini sessizce ezmez: istemci gördüğü revizyonu gönderir.
     if (expectedRevision == null || Number(expectedRevision) !== current._revision) {
       throw Object.assign(new Error('Fiyat Masası ekibi bu arada değişti; pencereyi yeniden açın. / The Pricing Desk team changed meanwhile; reopen the window.'), { code: 'QUOTATION_TEAM_CONFLICT', statusCode: 409, currentRevision: current._revision });
     }
     const saved = { schemaVersion: 1, members: next, _revision: current._revision + 1, updatedAt: now(), updatedBy: cleanId(profile.id) };
-    atomicWriteJson(TEAM_FILE, saved);
-    teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache;
+    persist(saved);
     return saved;
-  });
+  };
+  if (!clean(sharedRoot, 4000)) {
+    return withFileLeaseSync(TEAM_FILE, () => write(readLocalTeamForWrite, saved => { atomicWriteJson(TEAM_FILE, saved); teamCache = { at: Date.now(), value: saved }; teamLastGood = teamCache; }));
+  }
+  const hubFile = teamHubFile(sharedRoot);
+  const saved = withFileLeaseSync(hubFile, () => write(() => {
+    fs.mkdirSync(path.dirname(hubFile), { recursive: true });
+    // Hub belgesi ilk kez oluşurken yerel ekipten tohumlanır (yükseltme öncesi kurulan ekip kaybolmaz).
+    const hub = readTeamFile(hubFile), local = readLocalTeamForWrite();
+    return hub && hub._revision >= local._revision ? hub : local;
+  }, value => atomicWriteJson(hubFile, value)));
+  return writeLocalTeam(saved);
+}
+function syncTeamFromHub(sharedRoot) {
+  if (!clean(sharedRoot, 4000)) return { changed: false, reason: 'not-configured' };
+  const hubFile = teamHubFile(sharedRoot);
+  let hub;
+  try { hub = readTeamFile(hubFile); } catch (_) { return { changed: false, reason: 'invalid' }; }
+  let local;
+  try { local = readTeamPrimary(); } catch (_) { return { changed: false, reason: 'local-transient' }; }
+  const same = (a, b) => a._revision === b._revision && JSON.stringify(a.members) === JSON.stringify(b.members);
+  if (hub && hub._revision >= local._revision) {
+    if (same(hub, local)) return { changed: false };
+    writeLocalTeam(hub);
+    return { changed: true, revision: hub._revision };
+  }
+  if (local._revision > 0) {
+    // Hub'da yok ya da daha eski: Moderatörün yerelde (hub ayarlanmadan) kurduğu ekip yayımlanır.
+    withFileLeaseSync(hubFile, () => {
+      const current = readTeamFile(hubFile);
+      if (current && current._revision >= local._revision) return;
+      fs.mkdirSync(path.dirname(hubFile), { recursive: true });
+      atomicWriteJson(hubFile, local);
+    });
+    return { changed: false, published: true, revision: local._revision };
+  }
+  return { changed: false };
 }
 const RETENTION_YEARS = 2;
 const MAX_IMPORT_REQUESTS = 10000;
@@ -337,6 +388,22 @@ function mergeReplicas(list = [], { accept = () => true } = {}) {
   store.requests = withoutDeletedRequests(store.requests, deleted);
   const saved = saveStore(store);
   return { changed: true, results: [...results.values()], store: saved, revision: saved._revision };
+}
+/* Yetkisi düşen yerel değişiklik (quotation-replication, B7): yerel talep, kurtarma dosyasına
+   alındıktan sonra uzak kopyayla DEĞİŞTİRİLİR (birleşmez; birleşim yerel olayları geri getirirdi). */
+function adoptReplicaRequests(ownerId, requests = []) {
+  const owner = cleanId(ownerId), incoming = new Map((Array.isArray(requests) ? requests : []).filter(item => item && cleanId(item.ownerId) === owner).map(item => [cleanId(item.id), normalizeRequest(item)]));
+  if (!incoming.size) return { changed: false };
+  const store = loadStore();
+  let changed = false;
+  store.requests = store.requests.map(request => {
+    const next = request.ownerId === owner ? incoming.get(request.id) : null;
+    if (!next || JSON.stringify(next) === JSON.stringify(request)) return request;
+    changed = true; return next;
+  });
+  if (!changed) return { changed: false };
+  const saved = saveStore(store);
+  return { changed: true, revision: saved._revision };
 }
 function mergeReplica(ownerId, remote = {}, options = {}) {
   const outcome = mergeReplicas([{ ownerId, remote }], options), result = outcome.results[0];
@@ -911,6 +978,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, adoptReplicaRequests, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

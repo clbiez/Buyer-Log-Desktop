@@ -894,7 +894,10 @@ const quotationReplication = require('./lib/quotation-replication').createQuotat
   // İçe alma kapsamı ekrandaki görünürlükle aynı: sahip, düzenleyici, Koleksiyon izni, ekip, sipariş kapsamı, Moderatör.
   accept: request => quotationLiveProfiles().some(profile => quotationRequestVisibleTo(profile, request)),
   // Yerel kullanıcıların Koleksiyon izni, rolü ya da tüm sipariş yetkisi değişince uzak kopyalar yeniden okunur.
-  accessSignature: () => JSON.stringify(quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()),
+  // Fiyat Masası ekibi değişince de (hub'dan gelen yeni revizyon) uzak kopyalar yeniden okunur.
+  accessSignature: () => JSON.stringify([quotationStore.loadTeam()._revision, ...quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()]),
+  // Yetkisi düşen yerel değişiklik yayımlanmaz (Koleksiyon readonly-preserved emsali): olayı yazan kişi birleşik erişimle düzenleyebilmeli.
+  authorize: (userId, request) => { const profile = userAccess.profileById(userId); return Boolean(profile && profile.enabled !== false && quotationStore.canEdit(profile, request)); },
   onTrace: markStartup,
   onApplied: () => { void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error)); },
 });
@@ -912,10 +915,24 @@ async function pollQuotationReplicas() {
   if (quotationPollBusy) return null;
   quotationPollBusy = true; quotationLastPollAt = Date.now();
   try {
+    await syncQuotationTeam();
     await quotationReplication.publishPending();
     if (!quotationLiveProfiles().length) return null;
-    return await quotationReplication.poll();
+    const result = await quotationReplication.poll();
+    // Bozuk sahip dosyası görüldü: yerel kopyadan hemen onarılır (yayım kirası altında karantina).
+    if (result && result.repair) await quotationReplication.publishPending();
+    return result;
   } finally { quotationPollBusy = false; }
+}
+// Fiyat Masası ekibi hub'daki yetkili kopyadan alınır (quotations-store.syncTeamFromHub).
+async function syncQuotationTeam() {
+  if (!trialWritePolicy.isConfirmed()) return null;
+  try {
+    const root = (await syncSettings.read()).sharedSyncRoot;
+    const result = quotationStore.syncTeamFromHub(root);
+    if (result.changed) void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error));
+    return result;
+  } catch (error) { logRuntimeFailure('quotationTeamSync', error); return null; }
 }
 function touchQuotationLiveUser(userId) {
   if (!userId) return;
@@ -3623,10 +3640,12 @@ app.post('/api/quotations', userAccess.requireCapability('QUOTATIONS.CREATE'), e
    Yetki dinamik hesaplanır; kayıtlara toplu yazım yoktur. İstemciler paylaşılan
    'quotation' revizyonuyla listeyi ve ekibi yeniden okur. Bu rota '/api/quotations/:id'
    PUT rotasından ÖNCE kayıtlı olmalıdır; aksi hâlde 'team' kayıt kimliği sayılır. */
-app.put('/api/quotations/team', userAccess.requireCapability('QUOTATIONS.VIEW'), express.json({ limit: '64kb' }), (req, res) => {
+app.put('/api/quotations/team', userAccess.requireCapability('QUOTATIONS.VIEW'), express.json({ limit: '64kb' }), async (req, res) => {
   try {
     const validUserIds = userAccess.allPublicProfiles().filter(profile => profile.enabled !== false).map(profile => profile.id);
-    const team = quotationStore.setTeam(req.currentUser, req.body && req.body.members, validUserIds, req.body && req.body.revision);
+    // Ortak klasör ayarlıysa ekip hub'daki yetkili kopyaya yazılır; diğer kurulumlar yoklamada alır.
+    const sharedRoot = trialWritePolicy.isConfirmed() ? (await syncSettings.read()).sharedSyncRoot : '';
+    const team = quotationStore.setTeam(req.currentUser, req.body && req.body.members, validUserIds, req.body && req.body.revision, { sharedRoot });
     void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
     userAccess.appendAudit(req.currentUser, 'QUOTATION_TEAM', 'quotations', { members: team.members, revision: team._revision });
     res.json({ ok: true, team: { members: team.members, _revision: team._revision } });
