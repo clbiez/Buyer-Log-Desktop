@@ -485,6 +485,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "overview-unplaced-widgets-not-rendered",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Genel Bakış: görünmeyen parçacıklar çizilmiyor",
+        "en": "Overview: widgets that are not shown are no longer rendered"
+      },
+      "body": {
+        "tr": "Düzende yer almayan Genel Bakış parçacıkları (Koleksiyon Vitrini dahil) artık arka planda çizilmiyor; açılışta kimsenin görmediği tam boy görseller indirilmiyor.",
+        "en": "Overview widgets that are not part of the layout (including the Collection Showcase) are no longer rendered in the background, so full-size images nobody sees are not downloaded at startup."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
