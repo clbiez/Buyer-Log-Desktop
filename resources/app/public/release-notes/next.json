@@ -523,6 +523,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-orders-all-view-far-scroll-smoother",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "\"Tümü\" görünümünde uzak kaydırma daha akıcı",
+        "en": "Smoother long-distance scrolling in \"All\" view"
+      },
+      "body": {
+        "tr": "CP ve Siparişler'de sayfa boyutu \"Tümü\" iken tablonun uzak bir bölümüne kaydırıldığında, sunucudan sonradan gelen komşu satır blokları artık ekrandaki satırları gereksiz yere yeniden çizmiyor. Kaydırma başına arayüz donma süresi yaklaşık %40 kısaldı; görünen satırlar ve davranış aynı.",
+        "en": "In CP and Orders with page size \"All\", jumping far down the table no longer redraws the visible rows when neighbouring row blocks arrive from the server. The interface freezes about 40% less per scroll; visible rows and behaviour are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
