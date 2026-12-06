@@ -1,0 +1,146 @@
+'use strict';
+/* Akış G (2026-12-06): açılışta erken CP tıklaması — "erken pencere".
+   Tam CP satırları henüz yüklenmemişken (eski yolun da çizecek bir şeyi yokken) pencereli sorgu eski
+   yükleme ile PARALEL istenir; sunucu hesaplanmış sütunları sıcaksa (oturum açılışı ön ısıtması) yanıt
+   yüklemeden önce gelir ve ilk satırlar pencereden çizilir. Korunan sözleşmeler:
+   - İlk çizim soğuk hesabı BEKLEMEZ: eski yol aynen sürer; önce hangisi hazırsa o çizer (#1078 satır yaması).
+   - Görsel kaydı çizimden ÖNCE uygulanır (2026-10-12): pencere satırlarının kapsamlı kaydı yanıtla gelir;
+     kayıt yoksa erken pencere çizilmez (eski yol).
+   - Tam satırlar yüklüyse davranış bugünküyle aynıdır (sorgu yok, eski yol). */
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http=require('node:http');
+const express=require('express');
+const {extractFunction}=require('./helpers/app-main-functions');
+const registerRoutes=require('../server/lib/read-model/cp-computed-routes');
+const SOURCE=fs.readFileSync(path.join(__dirname,'..','public','app-main.js'),'utf8');
+
+// ── Sunucu: pencere yanıtına kapsamlı görsel kaydı ────────────────────────────────────────────
+async function withServer(deps,run){
+  const app=express();
+  registerRoutes(app,{userAccess:{sessionProfile:()=>({id:'u1',enabled:true,status:'ACTIVE'}),hasArea:()=>true},apiError:(res,err)=>res.status(500).json({ok:false,error:String(err&&err.message||err)}),...deps});
+  const server=http.createServer(app);await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const post=async(url,body)=>{const response=await fetch(`http://127.0.0.1:${server.address().port}${url}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:response.status,body:await response.json()};};
+  try{return await run(post);}finally{await new Promise(resolve=>server.close(resolve));}
+}
+const ROWS=[{_id:1,'PLM ID':'1001','C.Code':'R1','Order Code':'A'},{_id:2,'PLM ID':'1002','C.Code':'B2','Order Code':'B'}];
+const fakeService=seen=>({
+  query:async(req,body)=>{seen.push(body);return {generation:'g1',timing:{},result:{total:2,offset:0,ids:[1,2],rows:ROWS.map(row=>({...row})),computed:[null,null]}};},
+  facets:async(req,body)=>{seen.push(body);return {generation:'g1',timing:{},result:{total:2}};},
+});
+
+test('window response carries the image registry scoped to its own rows only when asked; the flag never reaches the strict query validator',async()=>{
+  const seen=[];
+  const parse=require('../server/lib/parse');
+  const inScope=parse.plmColourImageKey(parse.normalizePlmImageId('1001'),parse.normalizeCpImageColourCode('R1'));
+  const outOfScope=parse.plmColourImageKey(parse.normalizePlmImageId('9999'),parse.normalizeCpImageColourCode('R1'));
+  assert.ok(inScope&&outOfScope&&inScope!==outOfScope);
+  const imagemap={[inScope]:'ref-in-scope',[`${inScope}|name:kirmizi`]:'ref-named',[outOfScope]:'ref-other-user'};
+  await withServer({cpComputedService:fakeService(seen),loadCpImagemap:()=>imagemap},async post=>{
+    const asked=await post('/api/read-model/cp/query',{version:1,lang:'tr',imageRegistry:true,query:{version:1}});
+    assert.equal(asked.status,200);
+    const registry=asked.body.result.imageRegistry;
+    assert.equal(registry.ok,true);
+    assert.deepEqual(registry.imagemap,{[inScope]:'ref-in-scope',[`${inScope}|name:kirmizi`]:'ref-named'},'yalnız dönen satırların kayıtları; başka kapsamın görseli sızmaz');
+    assert.ok(registry.scopeKeys.includes(inScope)&&!registry.scopeKeys.includes(outOfScope));
+    assert.deepEqual(seen[0],{version:1,lang:'tr',query:{version:1}},'bayrak servis doğrulayıcısına gitmez');
+    const plain=await post('/api/read-model/cp/query',{version:1,lang:'tr',query:{version:1}});
+    assert.equal(plain.status,200);assert.equal('imageRegistry' in plain.body.result,false,'istenmeden eklenmez');
+    const facets=await post('/api/read-model/cp/facets',{version:1,lang:'tr',imageRegistry:true,facets:{version:1}});
+    assert.equal(facets.status,200);assert.deepEqual(seen[2],{version:1,lang:'tr',imageRegistry:true,facets:{version:1}},'sayaç isteğinde bayrak ayıklanmaz: katı doğrulayıcı reddeder');
+  });
+});
+
+test('window image registry fails closed: a registry that cannot be read fails the request instead of returning rows without it',async()=>{
+  await withServer({cpComputedService:fakeService([]),loadCpImagemap:()=>{throw new Error('overrides unreadable');}},async post=>{
+    const out=await post('/api/read-model/cp/query',{version:1,lang:'tr',imageRegistry:true,query:{version:1}});
+    assert.notEqual(out.status,200);assert.equal(out.body.ok,false);
+  });
+  await withServer({cpComputedService:fakeService([])},async post=>{
+    const out=await post('/api/read-model/cp/query',{version:1,lang:'tr',imageRegistry:true,query:{version:1}});
+    assert.notEqual(out.status,200,'kayıt kaynağı bağlı değilse satır dönmez');
+  });
+});
+
+// ── İstemci: erken pencere ────────────────────────────────────────────────────────────────────
+function client({cp=null}={}){
+  const calls={posts:[],renders:0,deferred:[],order:[],marks:[]};
+  let settle=null;
+  const ctx=vm.createContext({window:{BLPerf:{mark:(name,detail)=>calls.marks.push([name,detail]),record(){}},BLModulePreparation:{setStatus(){}},dispatchEvent(){}},CustomEvent:function(){},
+    document:{getElementById:()=>null},performance:{now:()=>0},console,Promise,
+    applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true,columns:[]}),cpRMSignature:()=>'sig',renderCorePageLoadingState(){},cpRMQueryBody:()=>({}),
+    currentActiveTab:()=>'cp',renderCP(){calls.renders++;},_deferredTabRenders:{add:tab=>calls.deferred.push(tab)},
+    cpRMPost(url,field,body){calls.posts.push([url,field]);return new Promise((resolve,reject)=>{settle={resolve,reject};});},
+    cpRMResetStore(){ctx.cpRM.rows=[];ctx.cpRM.signature='sig';},cpRMPlace(){},cpRMRequestFacets(){},cpRecordRowsVisible(){},
+    cpRMDecorate(rows,computed,registry){calls.order.push(registry?'decorate+registry':'decorate');return rows;},
+    cpRMPaintTable(){calls.order.push('paint');}});
+  vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,windows:new Set()};
+    var cpComputed={readyOnce:false};const CP_RM_WINDOW=200;
+    ${extractFunction(SOURCE,'cpRMEarlyWindow')};${extractFunction(SOURCE,'renderCPFromReadModel')};
+    globalThis.render=renderCPFromReadModel;globalThis.s={state,cpRM,cpComputed};`,ctx);
+  return {ctx,calls,resolve:value=>settle.resolve(value),reject:error=>settle.reject(error),tick:()=>new Promise(resolve=>setImmediate(resolve))};
+}
+const payload=(extra={})=>({generation:'g1',timing:{},result:{total:1,offset:0,rows:[{_id:1}],computed:[null],imageRegistry:{ok:true,imagemap:{},scopeKeys:[]},...extra}});
+
+test('full rows already loaded: unchanged — legacy path, no query waits on the cold computed host',()=>{
+  const {ctx,calls}=client({cp:true});
+  assert.equal(ctx.render(),false);assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');assert.equal(calls.posts.length,0);
+});
+
+test('early window: the legacy load is not blocked; one parallel window query; a warm server paints from the window with the registry applied before paint',async()=>{
+  const {ctx,calls,resolve,tick}=client();
+  assert.equal(ctx.render(),false,'eski yol aynen sürer: ilk çizim soğuk hesabı beklemez');
+  assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');
+  assert.equal(ctx.render(),false);
+  assert.equal(calls.posts.length,1,'aynı görünüm için tek erken sorgu (yinelenen renderCP yeni istek açmaz)');
+  resolve(payload());await tick();
+  assert.equal(ctx.s.cpComputed.readyOnce,true,'yanıt geldi: sunucu barındırıcısı sıcak');
+  assert.equal(calls.renders,1,'tablo yeniden çizilir');
+  assert.equal(ctx.render(),true,'pencereli yol');await tick();
+  assert.equal(calls.posts.length,1,'erken yanıt yeniden kullanılır; ikinci sorgu yok');
+  assert.deepEqual(calls.order,['decorate+registry','paint'],'görsel kaydı çizimden önce uygulanır');
+  assert.equal(ctx.s.cpRM.early,null,'erken yanıt bir kez tüketilir');
+});
+
+test('early window loses the race: full rows arrive first → response is ignored and the legacy table opens as before',async()=>{
+  const {ctx,calls,resolve,tick}=client();
+  ctx.render();
+  vm.runInContext('state.cp={rows:[]};',ctx);
+  resolve(payload());await tick();
+  assert.equal(ctx.s.cpComputed.readyOnce,false);assert.equal(calls.renders,0);
+  assert.equal(ctx.render(),false);assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');assert.equal(calls.order.length,0);
+});
+
+test('early window fails closed: no registry in the response, a stale epoch or an error leaves the legacy path untouched',async()=>{
+  let harness=client();
+  harness.ctx.render();harness.resolve(payload({imageRegistry:undefined}));await harness.tick();
+  assert.equal(harness.ctx.s.cpComputed.readyOnce,false,'kayıtsız yanıtla çizilmez');assert.equal(harness.calls.renders,0);
+  harness.ctx.render();assert.equal(harness.calls.posts.length,1,'aynı görünüm için yeniden denenmez');
+
+  harness=client();
+  harness.ctx.render();harness.ctx.s.cpRM.epoch++;harness.resolve(payload());await harness.tick();
+  assert.equal(harness.ctx.s.cpComputed.readyOnce,false,'veri değişti: bayat erken yanıt kullanılmaz');assert.equal(harness.calls.renders,0);
+
+  harness=client();
+  harness.ctx.render();harness.reject(Object.assign(new Error('busy'),{status:503}));await harness.tick();
+  assert.equal(harness.ctx.s.cpComputed.readyOnce,false);assert.equal(harness.calls.renders,0);
+  assert.equal(harness.ctx.render(),false,'hata kullanıcıya gösterilmez; eski yol sürer');
+});
+
+test('window queries ask for the row-scoped image registry only while full rows are missing; fresh rows get it before they are placed',async()=>{
+  const sent=[];
+  const ctx=vm.createContext({cpRMEnvelope:async(field,body)=>({version:1,lang:'tr',[field]:body}),cpRMRequest:(url,envelope)=>{sent.push(envelope);return Promise.resolve({});}});
+  vm.runInContext(`var state={cp:null};${extractFunction(SOURCE,'cpRMPost')};globalThis.post=cpRMPost;globalThis.state=state;`,ctx);
+  await ctx.post('/q','query',{offset:0});
+  await ctx.post('/q','query',{offset:0,fields:['_id']});
+  await ctx.post('/f','facets',{});
+  vm.runInContext('state.cp={rows:[]};',ctx);
+  await ctx.post('/q','query',{offset:0});
+  assert.deepEqual(sent.map(envelope=>envelope.imageRegistry===true),[true,false,false,false],'yalnız tam satırlar yokken, satır pencere isteğinde');
+
+  const decorate=extractFunction(SOURCE,'cpRMDecorate');
+  assert.match(decorate,/function cpRMDecorate\(serverRows,computed,registry\)/);
+  assert.match(decorate,/if\(registry&&!state\.cp\)applyCpStartupImageRegistry\(registry,rows\);/,'yalnız tam satırlar yokken, yalnız yeni (tam satıra bağlanmamış) pencere satırlarına');
+  // Pencere satırlarını yerleştiren her çağrı (ilk pencere, kaydırma penceresi, toplu doldurma) kaydı iletir.
+  assert.equal(SOURCE.split('cpRMDecorate(result.rows||[],result.computed,result.imageRegistry)').length-1,3);
+  assert.equal(SOURCE.split('cpRMDecorate(').length-1,4,'kayıtsız çağrı yok (3 çağrı + tanım)');
+});

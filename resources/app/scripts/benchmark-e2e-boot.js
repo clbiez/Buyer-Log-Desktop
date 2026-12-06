@@ -23,6 +23,9 @@ const out = path.resolve(arg('--out', 'boot-ab.json'));
 // art arda iki açılışı arasında bu süre geçmezse görsel registry yanıtı önbellekten döner ve CP
 // yükleme süresi iki modlu olur. Her örnek, değişkenin önceki örneği bittikten en az bu kadar sonra başlar.
 const minGapMs = Number(arg('--min-gap', 65000));
+// Akış G eki (ölçüt tanımları değişmez; yalnız ek alanlar): early-/mid- senaryolarında ilk boyamanın ve hazırlık
+// bittikten sonraki son durumun görünür tablo hash'i + tam eşdeğerlik hash'leri. Sunucu RSS'i her örnekte yazılır.
+const postEquivalence = process.argv.includes('--post-equivalence');
 const profileOut = arg('--profile', ''); // settled senaryosunda açılış penceresinin ham CPU profili (yalnız atıf içindir)
 const scenarios = String(arg('--scenarios', 'settled,early-cp,early-orders,early-koleksiyon')).split(',').filter(Boolean);
 const variants = String(arg('--variants', 'cand=' + path.join(__dirname, '..'))).split(',').map(item => { const at = item.indexOf('='); return { name: item.slice(0, at), app: path.resolve(item.slice(at + 1)) }; });
@@ -65,7 +68,7 @@ function installPageProbe() {
     while (performance.now() - t0 < timeoutMs) {
       clickHolds(clicked);
       const el = document.querySelector(selector);
-      if (el && el.getClientRects().length) { await frame(); await frame(); rowMs = performance.now() - t0; break; }
+      if (el && el.getClientRects().length) { await frame(); await frame(); rowMs = performance.now() - t0; if (window.__bootFirstPaint && P.firstPaint == null) P.firstPaint = await P.visibleDetail('#' + tab + 'Table tbody'); break; }
       await frame();
     }
     let settledAt = null;
@@ -141,6 +144,13 @@ function installPageProbe() {
     out.ms = ms; out.min = Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, Math.min(...v)]));
     return out;
   };
+  // Görünür tablo ayrıntısı: metin + görsel kimlikleri (yükleme durumundan bağımsız nitelikler) + öncelik hücresi durumu.
+  P.visibleDetail = async function (selector) {
+    const el = document.querySelector(selector); if (!el) return null;
+    const sha = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+    const text = el.innerText || '', imgs = [...el.querySelectorAll('img,[data-img],[data-image-ref],[data-src]')].map(n => [n.getAttribute('data-image-ref'), n.getAttribute('data-img'), n.getAttribute('data-src'), n.tagName === 'IMG' ? (n.getAttribute('src') || '').replace(/[?&](v|t|rev)=[^&]*/g, '') : ''].join('|'));
+    return { rows: el.querySelectorAll('tr[data-id]').length, length: text.length, hash: await sha(text), images: imgs.length, imageHash: await sha(imgs.join('\n')), pendingCells: el.querySelectorAll('td.cpComputedPending').length, ids: await sha([...el.querySelectorAll('tr[data-id]')].map(r => r.dataset.id).join(',')), sampleImage: (el.querySelector('img') || { outerHTML: '' }).outerHTML.slice(0, 260) };
+  };
   P.visibleText = async function (selector) {
     const el = document.querySelector(selector); if (!el) return null;
     const text = el.innerText || '';
@@ -162,6 +172,12 @@ function summarize(data) {
     cpLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'cp', 'BACKGROUND_WARMUP_READY', 'cp'), ordersLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'orders', 'BACKGROUND_WARMUP_READY', 'orders'),
     requests: s => s.window && s.window.requests, requestKb: s => s.window && s.window.requestKb, peakHeapMiB: s => s.window && s.window.peakHeapMiB, heapAfterGcMiB: s => s.window && s.window.heapAfterGcMiB, heapFullyLoadedMiB: s => s.heapFullyLoadedMiB,
     intentRowMs: s => s.intent && s.intent.rowMs, intentSettledMs: s => s.intent && s.intent.settledMs, intentLongTaskMaxMs: s => s.intent && s.intent.longTaskMaxMs,
+    serverRssMiB: s => s.serverRssMiB, serverHwmMiB: s => s.serverHwmMiB, postWarmupDoneMs: s => s.post && s.post.warmupDoneMs,
+    overviewModelReadyAt: s => { const m = s.detail && s.detail.marks.find(m => m.n === 'OVERVIEW_MODEL_READY'); return m ? m.at : null; },
+    overviewModelFetchMs: s => { const f = s.detail && s.detail.fetches.find(f => /read-model\/overview\/model/.test(f[2]) && f[1] != null); return f ? f[1] - f[0] : null; },
+    globalFlowFetchMs: s => { const f = s.detail && s.detail.fetches.find(f => /read-model\/global-flow\/model/.test(f[2]) && f[1] != null); return f ? f[1] - f[0] : null; },
+    globalFlowEndAt: s => { const f = s.detail && s.detail.fetches.find(f => /read-model\/global-flow\/model/.test(f[2]) && f[1] != null); return f ? f[1] : null; },
+    cpLoadReadyAt: s => { const m = s.detail && s.detail.marks.find(m => m.n === 'CP_LOAD_READY'); return m ? m.at : null; },
     cpRowMs: s => s.intents && s.intents.cp.rowMs, ordersRowMs: s => s.intents && s.intents.orders.rowMs, koleksiyonRowMs: s => s.intents && s.intents.koleksiyon.rowMs,
   };
   const names = [...new Set(data.samples.map(s => s.variant))], out = { medians: {}, samples: {}, equivalence: {}, errors: data.samples.reduce((a, s) => a + s.errors.length, 0) };
@@ -228,6 +244,7 @@ async function runSample(variant, scenario, pair) {
     const split = variant.cookie.indexOf('='); await context.addCookies([{ name: variant.cookie.slice(0, split), value: variant.cookie.slice(split + 1), url: variant.base, httpOnly: true }]);
     await context.addInitScript(() => { localStorage.setItem('bl.user.moderator.lcw.lang.v1', 'tr'); localStorage.setItem('bl.user.moderator.lcw_theme', 'light'); for (const key of ['bl.releaseNotes.lastSeenStable.v1', 'bl.user.moderator.bl.releaseNotes.lastSeenStable.v1']) localStorage.setItem(key, '99.0.0'); });
     await context.addInitScript(installPageProbe);
+    if (postEquivalence) await context.addInitScript(() => { window.__bootFirstPaint = true; });
     const page = await context.newPage();
     page.on('pageerror', e => sample.errors.push(String(e.message).slice(0, 300)));
     await page.route('https://**', route => route.abort());
@@ -286,6 +303,16 @@ async function runSample(variant, scenario, pair) {
       for (const tab of ['cp', 'orders']) { await intent(tab); await delay(1500); sample.views[tab] = await page.evaluate(id => window.__boot.visibleText('#' + id + 'Table tbody'), tab); }
       await cdp.send('HeapProfiler.collectGarbage'); sample.heapFullyLoadedMiB = Math.round(await heap());
     }
+    if (postEquivalence && (mode === 'early' || mode === 'mid')) {
+      // İlk boyama (niyet anında yakalandı) ↔ hazırlık bittikten sonraki son durum; ikisi de değişkenler arasında karşılaştırılır.
+      await page.waitForFunction(() => window.__boot.events['bl:background-warmup-done'] != null, null, { timeout: 60000 }).catch(() => sample.errors.push('warmup-done timeout'));
+      await delay(1500);
+      sample.post = { warmupDoneMs: await page.evaluate(() => window.__boot.events['bl:background-warmup-done'] ?? null), firstPaint: await page.evaluate(() => window.__boot.firstPaint || null) };
+      sample.post.equivalence = await page.evaluate(() => window.__boot.equivalence());
+      await intent(tab); await delay(1500);
+      sample.post.finalView = await page.evaluate(id => window.__boot.visibleDetail('#' + id + 'Table tbody'), tab);
+      sample.post.cpStatus = await page.evaluate(() => window.BLCpReadModel && window.BLCpReadModel.status ? window.BLCpReadModel.status() : null).catch(() => null);
+    }
     if (mode === 'micro') {
       await page.waitForFunction(() => window.__boot.events['bl:background-warmup-done'] != null, null, { timeout: 60000 });
       await page.evaluate(() => Promise.all([ensureCpLoaded({ deferRender: true }), ensureOrdersLoaded({ deferRender: true })]));
@@ -296,6 +323,8 @@ async function runSample(variant, scenario, pair) {
     sampling = false; await sampler;
   } catch (error) { sample.errors.push(String(error && error.stack || error).slice(0, 600)); }
   finally { await browser.close().catch(() => {}); variant.lastEndAt = Date.now(); }
+  // Sunucu süreci RSS'i (işçi iş parçacıkları aynı süreçtedir): anlık + süreç ömrü tepe değeri (VmHWM).
+  try { const status = fs.readFileSync('/proc/' + variant.server.pid + '/status', 'utf8'), read = key => Math.round(Number((status.match(new RegExp(key + ':\\s+(\\d+) kB')) || [])[1] || 0) / 1024); sample.serverRssMiB = read('VmRSS'); sample.serverHwmMiB = read('VmHWM'); } catch (_) {}
   report.samples.push(sample); save();
   const w = sample.window || {}, i = sample.intent || (sample.intents && sample.intents.cp) || {};
   console.log([pair, variant.name, scenario].join(' '), 'ready', sample.readyMs, 'open', sample.openMs, 'LT', w.longTaskCount, w.longTaskTotalMs, w.longTaskMaxMs, 'req', w.requests, w.requestKb + 'kb', 'peak', w.peakHeapMiB, 'warm', w.warmupDoneMs, 'phase', w.phaseCpuMs, JSON.stringify(w.phases),
