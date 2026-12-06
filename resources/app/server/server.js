@@ -8563,7 +8563,6 @@ function stableHashValue(value) {
   };
   return crypto.createHash('sha256').update(JSON.stringify(normalize(value))).digest('hex');
 }
-const legacyContextAdoptionTried = new Set();
 function pageProjectionContext(currentUser = null) {
   // Bağlam yalnız revizyonları/kaynak modlarını okur: her damgada overrides'ın
   // derin kopyası alınmaz (compute-read guard bunu istek başına birkaç kez çağırır).
@@ -8613,12 +8612,9 @@ function pageProjectionContext(currentUser = null) {
   });
   // Bağlantının lastRun telemetrisi (her yenilemede değişir) bağlam değildir: page-projection-cache.contextConnections.
   const contextHash = fingerprint(pageProjectionCache.contextConnections(effectiveConnections));
-  // Geçiş: önceki sürümün lastRun'lı özetiyle damgalanmış manifest bir kez yeni özete taşınır (adoptContextHash).
-  if (currentUser && !legacyContextAdoptionTried.has(id)) {
-    legacyContextAdoptionTried.add(id);
-    try { pageProjectionCache.adoptContextHash(id, fingerprint(effectiveConnections), contextHash); }
-    catch (error) { logRuntimeFailure('pageCacheContextAdoption', error); }
-  }
+  // Geçiş: önceki sürümün lastRun'lı özetiyle damgalanmış manifest, gerçek profil bağlamında kullanıcı başına
+  // bir kez yeni özete taşınır (page-projection-cache.adoptLegacyContextHash; eski özet yalnız o zaman hesaplanır).
+  if (currentUser) pageProjectionCache.adoptLegacyContextHash(id, () => fingerprint(effectiveConnections), contextHash);
   return { id, contextHash, filterStatus };
 }
 function projectionSourceRevision(runtime){

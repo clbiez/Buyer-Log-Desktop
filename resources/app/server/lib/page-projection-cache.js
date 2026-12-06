@@ -145,6 +145,16 @@ function adoptContextHash(userId, fromHash, toHash) {
   }
   return adopted;
 }
+// Süreç ömründe kullanıcı başına bir kez dener; eski özet (legacyHash) yalnız o denemede hesaplanır.
+// Hata taşımayı atlar: manifest eski damgasıyla kalır ve eski davranış (ıskalama → yeniden üretim) geçerlidir.
+const legacyContextAdoptionTried = new Set();
+function adoptLegacyContextHash(userId, legacyHash, contextHash) {
+  const key = safeUserId(userId);
+  if (legacyContextAdoptionTried.has(key)) return 0;
+  legacyContextAdoptionTried.add(key);
+  try { return adoptContextHash(userId, typeof legacyHash === 'function' ? legacyHash() : legacyHash, contextHash); }
+  catch (_) { return 0; }
+}
 async function saveManifest(userId, manifest) {
   const file = manifestPath(userId);
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -572,7 +582,7 @@ function listSnapshotUserIds(snapshotRoot) {
 }
 
 module.exports = {
-  ROOT, CACHE_SCHEMA_VERSION, BACKLOG_MAX_VARIANTS, safeUserId, manifestPath, loadManifest, contextConnections, adoptContextHash,
+  ROOT, CACHE_SCHEMA_VERSION, BACKLOG_MAX_VARIANTS, safeUserId, manifestPath, loadManifest, contextConnections, adoptContextHash, adoptLegacyContextHash,
   MEMORY_MAX_ENTRIES, MEMORY_MAX_BYTES,
   readProjection, readProjectionCompressed, decodeProjection, readReusableProjections, reuseGeneration, writeProjection, writeGeneration, writeCompressedGeneration, rewriteGeneration, rewriteRowPatches, setRowRewriteRunnerForTests, splitRewriteModules, readBacklog, writeBacklog, invalidate, invalidateAll, listCachedUserIds, listSnapshotUserIds,
 };

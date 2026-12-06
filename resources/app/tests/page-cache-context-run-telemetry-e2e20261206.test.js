@@ -74,10 +74,27 @@ test('yedek manifest de taşınır; farklı bağlamdaki (gerçekten bayat) manif
 test('sunucu: bağlam özeti telemetrisiz bağlantıları kullanır ve eski damgayı kullanıcı başına bir kez taşır', () => {
   const body=SERVER.slice(SERVER.indexOf('function pageProjectionContext(currentUser = null) {'),SERVER.indexOf('function projectionSourceRevision(runtime){'));
   assert.match(body,/const contextHash = fingerprint\(pageProjectionCache\.contextConnections\(effectiveConnections\)\);/);
-  // Taşıma yalnız gerçek profil bağlamında, kullanıcı başına bir kez denenir ve eski formülle (ham bağlantılar) karşılaştırır.
-  assert.match(body,/if \(currentUser && !legacyContextAdoptionTried\.has\(id\)\) \{\s*legacyContextAdoptionTried\.add\(id\);/);
-  assert.match(body,/pageProjectionCache\.adoptContextHash\(id, fingerprint\(effectiveConnections\), contextHash\)/);
+  // Taşıma yalnız gerçek profil bağlamında denenir ve eski formülle (ham bağlantılar) karşılaştırır.
+  assert.match(body,/if \(currentUser\) pageProjectionCache\.adoptLegacyContextHash\(id, \(\) => fingerprint\(effectiveConnections\), contextHash\);/);
   assert.doesNotMatch(body,/\n\s*effectiveConnections,\n/);
+  // İşlev, kaynak dilimiyle çalıştırılan testlerde de (vm) kendi kendine yeter: modül düzeyi durum taşımaz.
+  assert.doesNotMatch(body,/legacyContextAdoptionTried/);
+});
+
+test('eski damga taşıması kullanıcı başına bir kez denenir; eski özet yalnız o denemede hesaplanır', async () => {
+  await cache.writeCompressedGeneration('once-user',{contextHash:'legacy-ctx',sourceLoadedAt:'r1',projections:{cp:entry({rows:[1]})}});
+  let computed=0;const legacy=()=>{computed++;return 'legacy-ctx';};
+  assert.equal(cache.adoptLegacyContextHash('once-user',legacy,'current-ctx'),1);
+  assert.equal(cache.loadManifest('once-user').contextHash,'current-ctx');
+  // Sonraki çağrılar (istek başına bağlam hesabı) dosyaya da eski özete de dokunmaz.
+  await cache.writeCompressedGeneration('once-user',{contextHash:'legacy-ctx',sourceLoadedAt:'r2',projections:{cp:entry({rows:[2]})}});
+  assert.equal(cache.adoptLegacyContextHash('once-user',legacy,'current-ctx'),0);
+  assert.equal(computed,1);
+  assert.equal(cache.loadManifest('once-user').contextHash,'legacy-ctx');
+  // Eski özet hesabı hata verirse taşıma atlanır, çağıran etkilenmez.
+  await cache.writeCompressedGeneration('throw-user',{contextHash:'legacy-ctx',sourceLoadedAt:'r1',projections:{cp:entry({rows:[1]})}});
+  assert.equal(cache.adoptLegacyContextHash('throw-user',()=>{throw new Error('synthetic');},'current-ctx'),0);
+  assert.equal(cache.loadManifest('throw-user').contextHash,'legacy-ctx');
 });
 
 /* Aynı kök nedenin ikinci kolu: "onarıldı" işaretli bir run kalıcı bağlantı kaydını değiştirmiyorsa
