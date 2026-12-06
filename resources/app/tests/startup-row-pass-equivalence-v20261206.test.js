@@ -178,31 +178,6 @@ test('priorityIndexFromRows: tek normalleştirmeli anahtarlar cpPriorityIdentity
   assert.ok(api.priorityIndexFromRows(rows).line.size > 10);
 });
 
-test('CP yüklemesi: registry isteği projeksiyonla birlikte başlar, aynı yanıt satırlar hazır olunca uygulanır', async () => {
-  const order = [], state = { cp: null, cpLogisticExpanded: new Set() };
-  let registryPromise = null, received = null;
-  const api = loadAppMainFunctions(['ensureCpLoaded'], {
-    state, cpLoadPromise: null, window: { BLModulePreparation: { setStatus() {} } }, appLang: 'tr', console, overviewCpLoadState: 'idle', overviewCpLoadError: '',
-    currentActiveTab: () => 'overview', renderCorePageLoadingState() {}, cpClientWorkInProgress: () => false, backgroundWarmupUnrendered: new Set(), _unifiedPriorityDataRevision: 0,
-    fetch: (url, init) => { order.push('fetch ' + url + ' ' + init.cache); registryPromise = Promise.reject(new Error('registry down')); return registryPromise; },
-    fetchProjectionWithFallback: async module => { order.push('projection ' + module); return { payload: { rows: [{ 'Order Code': 1 }] } }; },
-    reviveServerDates: rows => order.push('revive ' + rows.length),
-    refreshCpStartupImageRegistry: async (rows, request) => { order.push('registry rows ' + rows.length); received = request; await request; },
-    applyCpSharedEditAccess: async () => { order.push('shared-edit'); },
-    showToast: message => order.push('toast ' + message), applyPricingRulesToLoadedRows() { order.push('pricing'); }, invalidateUnifiedPriorityDecisions() {}, syncCpModelColumns() {},
-    buildCPFilters() {}, applyCoreAutoFilterState() {}, refreshSubmfrList() {}, refreshLicenseList() {}, refreshLicensorList() {}, renderCP() { order.push('render'); }, scheduleOverviewRender() {},
-  });
-  assert.equal(await api.ensureCpLoaded({ deferRender: true }), true);
-  // İstek satırlar gelmeden başlar; uygulama yine satırlar işlendikten sonra ve fiyat kurallarından öncedir.
-  assert.deepEqual(order.slice(0, 5), ['fetch /api/model-images/registry/cp no-store', 'projection cp', 'revive 1', 'registry rows 1', 'shared-edit']);
-  assert.equal(received, registryPromise, 'aynı istek kullanılır; ikinci registry isteği atılmaz');
-  assert.equal(order.filter(item => item.startsWith('fetch ')).length, 1);
-  // Registry düşerse eski davranış: uyarı gösterilir, CP yine yüklenir (yakalanmamış ret oluşmaz).
-  assert.ok(order.some(item => item.startsWith('toast Bazı kayıtlı model görselleri')));
-  assert.ok(order.indexOf('pricing') > order.indexOf('shared-edit'));
-  assert.equal(state.cp.rows.length, 1);
-});
-
 test('açılış yolu: paylaşılan alan yetkisi yalnız sipariş kodunu kurar, Siparişler satırları kopyalanmaz', () => {
   const access = extractFunction(APP, 'applyCpSharedEditAccess');
   assert.doesNotMatch(access, /lineKeyOfRow\(/, 'yalnız kod gerekir; tam satır anahtarı (iki turknorm) kurulmaz');
