@@ -1,5 +1,5 @@
 {
- "startedAt": "2026-12-06T11:29:21.726Z",
+ "startedAt": "2026-12-06T11:50:42.051Z",
  "phases": {
   "main": {
    "aFirst": {
@@ -10,7 +10,7 @@
     "pageFetchStatus": {
      "200": 18
     },
-    "ms": 613,
+    "ms": 539,
     "peekAfter": 18,
     "cacheNames": [
      "buyer-log-model-thumbnails-v2"
@@ -34,7 +34,7 @@
     "rejected": 0,
     "bytesServed": 253026,
     "pageFetchStatus": {},
-    "ms": 37,
+    "ms": 44,
     "peekAfter": 18,
     "cacheNames": [
      "buyer-log-model-thumbnails-v2"
@@ -59,12 +59,12 @@
     }
    },
    "bPrivate": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "served": 12,
     "rejected": 0,
     "bytesServed": 168684,
     "pageFetchStatus": {},
-    "ms": 25,
+    "ms": 26,
     "peekAfter": 12,
     "cacheNames": [
      "buyer-log-model-thumbnails-v2"
@@ -81,12 +81,12 @@
     }
    },
    "bShared": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "served": 6,
     "rejected": 0,
     "bytesServed": 84342,
     "pageFetchStatus": {},
-    "ms": 11,
+    "ms": 12,
     "peekAfter": 6,
     "cacheNames": [
      "buyer-log-model-thumbnails-v2"
@@ -105,7 +105,7 @@
     "rejected": 0,
     "bytesServed": 168684,
     "pageFetchStatus": {},
-    "ms": 31,
+    "ms": 27,
     "peekAfter": 12,
     "cacheNames": [
      "buyer-log-model-thumbnails-v2"
@@ -116,20 +116,20 @@
    }
   },
   "candBFirstAfterUpdate": {
-   "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
    "served": 0,
    "rejected": 12,
    "bytesServed": 0,
    "pageFetchStatus": {
     "403": 12
    },
-   "ms": 55,
+   "ms": 67,
    "peekAfter": 0,
    "cacheNames": [
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c"
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c"
    ],
    "cacheSizes": {
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0
    },
    "net": {
     "requests": 12,
@@ -150,14 +150,14 @@
     "pageFetchStatus": {
      "200": 18
     },
-    "ms": 493,
+    "ms": 494,
     "peekAfter": 18,
     "cacheNames": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c",
      "buyer-log-model-thumbnails-v3:moderator"
     ],
     "cacheSizes": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0,
      "buyer-log-model-thumbnails-v3:moderator": 6
     },
     "net": {
@@ -178,14 +178,14 @@
     "pageFetchStatus": {
      "200": 12
     },
-    "ms": 420,
+    "ms": 343,
     "peekAfter": 18,
     "cacheNames": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c",
      "buyer-log-model-thumbnails-v3:moderator"
     ],
     "cacheSizes": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0,
      "buyer-log-model-thumbnails-v3:moderator": 6
     },
     "net": {
@@ -207,21 +207,21 @@
     }
    },
    "bPrivate": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "served": 0,
     "rejected": 12,
     "bytesServed": 0,
     "pageFetchStatus": {
      "403": 12
     },
-    "ms": 55,
+    "ms": 48,
     "peekAfter": 0,
     "cacheNames": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c",
      "buyer-log-model-thumbnails-v3:moderator"
     ],
     "cacheSizes": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0,
      "buyer-log-model-thumbnails-v3:moderator": 6
     },
     "net": {
@@ -235,21 +235,21 @@
     }
    },
    "bShared": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "served": 6,
     "rejected": 0,
     "bytesServed": 84342,
     "pageFetchStatus": {
      "200": 6
     },
-    "ms": 384,
+    "ms": 144,
     "peekAfter": 6,
     "cacheNames": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c",
      "buyer-log-model-thumbnails-v3:moderator"
     ],
     "cacheSizes": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 6,
      "buyer-log-model-thumbnails-v3:moderator": 6
     }
    },
@@ -265,14 +265,14 @@
     "pageFetchStatus": {
      "401": 12
     },
-    "ms": 53,
+    "ms": 40,
     "peekAfter": 0,
     "cacheNames": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c",
      "buyer-log-model-thumbnails-v3:moderator"
     ],
     "cacheSizes": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 6,
      "buyer-log-model-thumbnails-v3:moderator": 6
     }
    }
@@ -280,7 +280,7 @@
   "candInPageSwitch": {
    "warmServed": 12,
    "switched": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "peek": 0,
     "stats": {
      "thumbnailMemoryEntries": 0,
@@ -294,9 +294,9 @@
   },
   "candStaleTab": {
    "staleServed": 12,
-   "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "staleUser": "097190a7-e8e9-4936-8379-64e468f5ad3c",
    "cacheSizesAfterStale": {
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0
    },
    "genuineServed": 0,
    "genuineStatus": {
@@ -305,9 +305,9 @@
   },
   "midStaleTab": {
    "staleServed": 12,
-   "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "staleUser": "097190a7-e8e9-4936-8379-64e468f5ad3c",
    "cacheSizesAfterStale": {
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 12
    },
    "genuineServed": 12,
    "genuineStatus": {}
@@ -353,7 +353,7 @@
      "buyer-log-model-thumbnails-v2": 18
     },
     "after": [
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c"
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c"
     ]
    }
   },
@@ -396,7 +396,7 @@
    "name": "aday: A’nın disk önbelleğinde yalnız paylaşılan görseller var (özel küçük resim diske yazılmaz)",
    "pass": true,
    "detail": {
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0,
     "buyer-log-model-thumbnails-v3:moderator": 6
    }
   },
@@ -430,7 +430,7 @@
    "name": "aday: B paylaşılan görselleri kendi önbelleğiyle alır",
    "pass": true,
    "detail": {
-    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+    "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 6,
     "buyer-log-model-thumbnails-v3:moderator": 6
    }
   },
@@ -449,7 +449,7 @@
    "name": "aday: sayfa yenilenmeden hesap değişince bellekteki küçük resimler verilmez",
    "pass": true,
    "detail": {
-    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "user": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "peek": 0,
     "stats": {
      "thumbnailMemoryEntries": 0,
@@ -466,9 +466,9 @@
    "pass": true,
    "detail": {
     "staleServed": 12,
-    "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "staleUser": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "cacheSizesAfterStale": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 0
     },
     "genuineServed": 0,
     "genuineStatus": {
@@ -481,9 +481,9 @@
    "pass": true,
    "detail": {
     "staleServed": 12,
-    "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "staleUser": "097190a7-e8e9-4936-8379-64e468f5ad3c",
     "cacheSizesAfterStale": {
-     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+     "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 12
     },
     "genuineServed": 12,
     "genuineStatus": {}
@@ -492,7 +492,7 @@
  ],
  "users": {
   "a": "moderator",
-  "b": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+  "b": "097190a7-e8e9-4936-8379-64e468f5ad3c",
   "created": [
    "ok",
    "revision",
@@ -515,13 +515,13 @@
   "buyer-log-model-thumbnails-v2": 18
  },
  "deviceLevel": {
-  "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+  "buyer-log-model-thumbnails-v3:097190a7-e8e9-4936-8379-64e468f5ad3c": 12
  },
  "status": "passed",
- "finishedAt": "2026-12-06T11:29:56.780Z",
+ "finishedAt": "2026-12-06T11:51:15.500Z",
  "sides": {
   "main": "origin/main 73eec43",
   "mid": "faf0b62 (yalnız hesap ayrımı)",
-  "cand": "3cf25e2"
+  "cand": "61a77ed"
  }
 }
