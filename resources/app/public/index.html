@@ -532,6 +532,7 @@
     <div class="brandName">Buyer Log<small id="appVersionBtn" class="appVersionBtn" role="button" tabindex="0" title="Sürüm geçmişini gör" data-i18n-title-tr="Sürüm geçmişini gör" data-i18n-title-en="View version history">Version __BL_DISPLAY_VERSION__</small></div>
     <button type="button" class="railCollapse" id="railCollapse" aria-controls="railModules" title="Menüyü daralt" data-i18n-title-tr="Menüyü daralt" data-i18n-title-en="Collapse menu"><svg class="ic" aria-hidden="true"><use href="#i-layout-sidebar-left-collapse"/></svg></button>
   </div>
+  <div class="railNav">
   <nav class="tabs" id="railModules" aria-label="Ana modüller" data-i18n-aria-label-tr="Ana modüller" data-i18n-aria-label-en="Main modules">
     <span class="railGroupLabel" data-i18n-tr="Ana Sayfa" data-i18n-en="Home">Ana Sayfa</span>
     <button data-tab="overview" class="active" title="Overview" aria-current="page"><svg class="ic"><use href="#i-bl-n01"/></svg><span data-i18n-tr="Overview" data-i18n-en="Overview">Overview</span></button>
@@ -558,6 +559,7 @@
     <span class="railGroupLabel" data-i18n-tr="Sistem" data-i18n-en="System">Sistem</span>
     <button data-tab="source" title="Veri Yönetimi" data-i18n-title-tr="Veri Yönetimi" data-i18n-title-en="Data Management"><svg class="ic"><use href="#i-bl-n25"/></svg><span data-i18n-tr="Veri Yönetimi" data-i18n-en="Data Management">Veri Yönetimi</span></button>
   </nav>
+  </div>
   <div class="railFoot">
     <!-- Dil, tema ve arayüz boyutu tek "Görünüm" menüsünde; düğme kimlikleri ve işlevleri aynıdır. -->
     <button type="button" id="railAppearanceBtn" aria-haspopup="true" aria-expanded="false" aria-controls="railAppearanceMenu" title="Görünüm: dil, tema ve arayüz boyutu" data-i18n-title-tr="Görünüm: dil, tema ve arayüz boyutu" data-i18n-title-en="Appearance: language, theme and interface size"><svg class="ic"><use href="#i-palette"/></svg><span data-i18n-tr="Görünüm" data-i18n-en="Appearance">Görünüm</span></button>
@@ -1898,8 +1900,26 @@
   document.addEventListener('pointerdown',()=>{keyboardRail=false;rail?.classList.remove('railKeyboardOpen');},true);
   rail?.addEventListener('focusin',()=>{if(keyboardRail)rail.classList.add('railKeyboardOpen');});
   rail?.addEventListener('focusout',event=>{if(!rail.contains(event.relatedTarget))rail.classList.remove('railKeyboardOpen');});
+  const railModules=document.getElementById('railModules');
+  if(railModules){
+    const indicators=railModules.parentElement;
+    const icons=[...railModules.querySelectorAll('button[data-tab] > .ic')];
+    const hasLayout=icon=>icon.getClientRects().length>0;
+    // Oklar ilk ve son modül simgesinin konumunu izler.
+    const updateScrollHints=()=>{
+      const viewport=railModules.getBoundingClientRect();
+      const first=icons.find(hasLayout);
+      const last=icons.findLast(hasLayout);
+      indicators.classList.toggle('hasModulesAbove',!!first&&first.getBoundingClientRect().top<viewport.top-.5);
+      indicators.classList.toggle('hasModulesBelow',!!last&&last.getBoundingClientRect().bottom>viewport.bottom+.5);
+    };
+    railModules.addEventListener('scroll',updateScrollHints,{passive:true});
+    const resizeObserver=new ResizeObserver(updateScrollHints);
+    resizeObserver.observe(railModules);
+    for(const row of railModules.children)resizeObserver.observe(row);
+  }
   // Shared focus navigation; selecting a module still requires Enter/Space.
-  document.getElementById('railModules')?.addEventListener('keydown',event=>{
+  railModules?.addEventListener('keydown',event=>{
     if(event.altKey||event.ctrlKey||event.metaKey||!event.target.matches('button[data-tab]'))return;
     const buttons=[...event.currentTarget.querySelectorAll('button[data-tab]')].filter(b=>!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&b.getClientRects().length);
     const index=window.BLTabSystem?.nextTabIndex(buttons.indexOf(event.target),buttons.length,event.key,'vertical');

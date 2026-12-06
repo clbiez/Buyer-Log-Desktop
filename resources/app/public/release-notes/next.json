@@ -12,6 +12,17 @@
   },
   "changes": [
     {
+      "id": "sidebar-scroll-indicators",
+      "type": "fix",
+      "module": {"tr": "Gezinme", "en": "Navigation"},
+      "title": {"tr": "Sol menüde ince kaydırma çubuğu ve yön okları", "en": "Slim scrollbar and direction arrows in the sidebar"},
+      "body": {
+        "tr": "Sol menünün ince kaydırma çubuğu, fare menünün üzerindeyken sağ kenarda görünür. Küçük oklar, yukarıda veya aşağıda görünmeyen menü simgeleri olduğunu gösterir.",
+        "en": "The sidebar shows a slim scrollbar along its right edge when hovered. Small arrows indicate when menu icons are out of view above or below."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "collection-concurrent-add-row-id",
       "type": "fix",
       "module": {
