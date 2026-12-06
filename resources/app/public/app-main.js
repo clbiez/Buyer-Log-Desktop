@@ -5770,6 +5770,8 @@ function tableFieldsSearchPlan(entries,query){
 }
 // Yazarken çekmece yeniden çizilmez (odak/IME korunur); yalnız satırların görünürlüğü değişir.
 function applyTableFieldsSearch(menu,tableKey){
+  // Boş arama ve önceden süzülmemiş çekmece: yeni çizim zaten süzülmemiş durumdadır, iş yok.
+  if(!tableFieldsSearchFold(tableFieldsQuery[tableKey])&&menu.dataset.searchActive!=='1')return;
   const groups=[...menu.querySelectorAll('.tableFieldsGroup[data-group]')];
   const entries=groups.map(el=>({group:el.dataset.group,label:el.dataset.label||'',columns:[...el.querySelectorAll('.tableFieldsColumn')].map(row=>({key:row.dataset.tableFieldsCol,label:row.dataset.label||''}))}));
   const plan=tableFieldsSearchPlan(entries,tableFieldsQuery[tableKey]);
@@ -5787,6 +5789,7 @@ function applyTableFieldsSearch(menu,tableKey){
     if(toggle){toggle.setAttribute('aria-expanded',String(open));toggle.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');}
   });
   const empty=menu.querySelector('.tableFieldsEmpty');if(empty)empty.hidden=!plan||visibleGroups>0;
+  if(plan)menu.dataset.searchActive='1';else delete menu.dataset.searchActive;
 }
 let tableFieldsDragKey=null;
 function tableFieldsRerender(tableKey){

@@ -81,6 +81,8 @@ test('çekmece arama kutusunu ana başlıkların üstünde, TR/EN ve yeniden çi
   assert.match(render, /en\?'Search columns or headings…':'Sütun veya başlık ara…'/);
   assert.match(render, /addEventListener\('input',[^]*?tableFieldsQuery\[tableKey\][^]*?applyTableFieldsSearch\(menu,tableKey\)/);
   assert.match(render, /applyTableFieldsSearch\(menu,tableKey\);/);
+  const apply = extractFunction(APP, 'applyTableFieldsSearch');
+  assert.match(apply, /if\(!tableFieldsSearchFold\(tableFieldsQuery\[tableKey\]\)&&menu\.dataset\.searchActive!=='1'\)return;/, 'boş aramada DOM geçişi yapılmamalı');
   const open = extractFunction(APP, 'openTableFieldsMenu');
   assert.match(open, /delete tableFieldsQuery\[tableKey\]/);
 });
