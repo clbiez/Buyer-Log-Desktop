@@ -1,0 +1,14 @@
+{
+  "app": "/home/user/Buyer-Log-Desktop/resources/app",
+  "rows": 30000,
+  "repeats": 3,
+  "mode": "all",
+  "trace": false,
+  "startedAt": "2026-12-06T12:29:44.184Z",
+  "server": {
+    "refreshColdMs": 20671
+  },
+  "steps": [],
+  "errors": [],
+  "root": "/tmp/bl-e2e-table-fV9wkt"
+}
