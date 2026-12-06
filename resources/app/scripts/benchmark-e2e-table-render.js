@@ -28,7 +28,7 @@ function installPageProbe() {
   window.fetch = function (input) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     const rec = { url: String(url).replace(location.origin, '').slice(0, 120), s: performance.now(), e: null };
-    try { const body = arguments[1] && arguments[1].body; if (typeof body === 'string' && body.length < 100000) { const o = JSON.parse(body).offset; if (o !== undefined) rec.off = o; } } catch (_) {}
+    try { const body = arguments[1] && arguments[1].body; if (typeof body === 'string' && body.length < 100000) { const b = JSON.parse(body), o = b.offset !== undefined ? b.offset : b.query && b.query.offset; if (o !== undefined) rec.off = o; } } catch (_) {}
     P.fetches.push(rec); P.inflight++;
     const done = () => { rec.e = performance.now(); P.inflight--; P.lastNetAt = rec.e; };
     return nativeFetch.apply(this, arguments).then(r => { done(); return r; }, e => { done(); throw e; });
