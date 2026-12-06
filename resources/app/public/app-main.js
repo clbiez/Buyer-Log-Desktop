@@ -11733,7 +11733,10 @@ function cpRecordRowsVisible(path,started,detail={}){
      geç gelen yanıt yok sayılır. İlk çizim hiçbir durumda soğuk hesabı beklemez; eski yükleme bu sorgudan etkilenmez.
    Görünüm (imza) başına tek istek; hata, kayıtsız yanıt ya da veri değişimi (epoch) erken pencereyi sessizce düşürür. */
 function cpRMEarlyWindow(spec){
-  if(state.cp)return;
+  // Sunucu hesaplanmış sütunları kapalıysa (tercih/geri dönüş anahtarı) oturum bugünkü gibi eski yolda kalır.
+  // Açılış ekranı CP ise (ilk ekran henüz hazır değil) açılış kapısı bugünkü ilk çizimini bekler: erken pencere yalnız
+  // açılış ekranı hazır olduktan sonraki CP niyeti içindir.
+  if(state.cp||!cpComputedEnabled()||!primaryScreenReadySignaled)return;
   const signature=cpRMSignature(spec);
   if(signature===cpRM.unsupportedSignature||(cpRM.early&&cpRM.early.signature===signature&&cpRM.early.epoch===cpRM.epoch))return;
   const job=cpRM.early={signature,epoch:cpRM.epoch,payload:null};

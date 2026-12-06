@@ -62,19 +62,19 @@ test('window image registry fails closed: a registry that cannot be read fails t
 });
 
 // ── İstemci: erken pencere ────────────────────────────────────────────────────────────────────
-function client({cp=null}={}){
+function client({cp=null,computedEnabled=true,startupReady=true}={}){
   const calls={posts:[],renders:0,deferred:[],order:[],marks:[]};
   let settle=null;
   const ctx=vm.createContext({window:{BLPerf:{mark:(name,detail)=>calls.marks.push([name,detail]),record(){}},BLModulePreparation:{setStatus(){}},dispatchEvent(){}},CustomEvent:function(){},
     document:{getElementById:()=>null},performance:{now:()=>0},console,Promise,
     applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true,columns:[]}),cpRMSignature:()=>JSON.stringify([ctx.cpRM.epoch,'tr','view']),renderCorePageLoadingState(){},cpRMQueryBody:()=>({}),cpPlmDetailsSync(){calls.plmSync=(calls.plmSync||0)+1;},
-    currentActiveTab:()=>'cp',renderCP(){calls.renders++;},_deferredTabRenders:{add:tab=>calls.deferred.push(tab)},
+    currentActiveTab:()=>'cp',renderCP(){calls.renders++;},cpComputedEnabled:()=>computedEnabled,_deferredTabRenders:{add:tab=>calls.deferred.push(tab)},
     cpRMPost(url,field,body){calls.posts.push([url,field]);return new Promise((resolve,reject)=>{settle={resolve,reject};});},
     cpRMResetStore(signature){ctx.cpRM.rows=[];ctx.cpRM.signature=signature;},cpRMPlace(){},cpRMRequestFacets(){},cpRecordRowsVisible(){},
     cpRMDecorate(rows,computed,registry){calls.order.push(registry?'decorate+registry':'decorate');return rows;},
     cpRMPaintTable(){calls.order.push('paint');}});
   vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,earlyResult:null,windows:new Set()};
-    var cpComputed={readyOnce:false};const CP_RM_WINDOW=200;
+    var cpComputed={readyOnce:false};var primaryScreenReadySignaled=${startupReady};const CP_RM_WINDOW=200;
     ${extractFunction(SOURCE,'cpRMEarlyWindow')};${extractFunction(SOURCE,'renderCPFromReadModel')};
     globalThis.render=renderCPFromReadModel;globalThis.s={state,cpRM,cpComputed};`,ctx);
   return {ctx,calls,resolve:value=>settle.resolve(value),reject:error=>settle.reject(error),tick:()=>new Promise(resolve=>setImmediate(resolve))};
@@ -84,6 +84,18 @@ const payload=(extra={})=>({generation:'g1',timing:{},result:{total:1,offset:0,r
 test('full rows already loaded: unchanged — legacy path, no query waits on the cold computed host',()=>{
   const {ctx,calls}=client({cp:true});
   assert.equal(ctx.render(),false);assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');assert.equal(calls.posts.length,0);
+});
+
+test('computed columns switched off (preference or fallback flag): no early window — the session stays on the legacy path exactly as before',()=>{
+  const {ctx,calls}=client({computedEnabled:false});
+  assert.equal(ctx.render(),false);assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');
+  assert.equal(calls.posts.length,0,'sunucu hesaplanmış sütunları kapalıyken pencereli yola geçilmez');
+});
+
+test('startup with CP as the opening screen: no early window before the primary screen is ready — the startup gate keeps its legacy first paint',()=>{
+  const {ctx,calls}=client({startupReady:false});
+  assert.equal(ctx.render(),false);assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');
+  assert.equal(calls.posts.length,0,'açılış kapısı (waitForStartupPrimaryScreen) bugünkü yolu izler');
 });
 
 test('early window: the legacy load is not blocked; one parallel window query; a warm server paints from the window with the registry applied before paint',async()=>{
