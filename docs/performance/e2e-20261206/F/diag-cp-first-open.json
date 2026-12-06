@@ -1,0 +1,184 @@
+{
+ "cpView": {
+  "renderedRowsSource": 24982,
+  "tbodyRows": 50,
+  "scrollHeight": 2255,
+  "clientHeight": 728,
+  "stateRows": 24982,
+  "runtime": {
+   "loaded": 134,
+   "warm": 134,
+   "warmBytes": 3516160,
+   "known": 134,
+   "queued": 7,
+   "active": 4
+  }
+ },
+ "cpFirstOpenApiTimeline": [
+  {
+   "url": "/api/page-projection/cp",
+   "s": 3,
+   "e": 27
+  },
+  {
+   "url": "/api/model-images/registry/cp",
+   "s": 1049,
+   "e": 3306
+  },
+  {
+   "url": "/api/cp-shared-edit",
+   "s": 1124,
+   "e": 2374
+  },
+  {
+   "url": "/api/email-groups",
+   "s": 1144,
+   "e": 1186
+  },
+  {
+   "url": "/api/sync-status",
+   "s": 1670,
+   "e": 1688
+  },
+  {
+   "url": "/api/plm-translations",
+   "s": 2450,
+   "e": 2466
+  },
+  {
+   "url": "/api/collection-master-catalog",
+   "s": 2450,
+   "e": 2466
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 3784,
+   "e": 4688
+  },
+  {
+   "url": "/api/fabric-cards",
+   "s": 4335,
+   "e": 4689
+  },
+  {
+   "url": "/api/user-preferences",
+   "s": 4450,
+   "e": 4726
+  },
+  {
+   "url": "/api/read-model/cp/computed",
+   "s": 4726,
+   "e": 7810
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 4750,
+   "e": 4802
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 4818,
+   "e": 5010
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 5312,
+   "e": 5358
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 5360,
+   "e": 5387
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 5389,
+   "e": 5419
+  },
+  {
+   "url": "/api/plm-sync/bom/batch",
+   "s": 5448,
+   "e": 5461
+  },
+  {
+   "url": "/api/fx",
+   "s": 6203,
+   "e": 6218
+  },
+  {
+   "url": "/api/shared-revisions?_=1796536556204",
+   "s": 6697,
+   "e": 6702
+  },
+  {
+   "url": "/api/page-projection/orders",
+   "s": 6877,
+   "e": null
+  },
+  {
+   "url": "/api/user-preferences",
+   "s": 7300,
+   "e": 7349
+  },
+  {
+   "url": "/api/read-model/cp/query",
+   "s": 7914,
+   "e": 7993
+  },
+  {
+   "url": "/api/read-model/cp/facets",
+   "s": 8193,
+   "e": 8595
+  }
+ ],
+ "reloadBootNetUrls": [
+  [
+   "/api/collection-images/ci_1796536535584_f815e9699e79",
+   "Image",
+   200,
+   "private, no-store",
+   false,
+   null
+  ],
+  [
+   "/api/collection-images/ci_1796536535619_8c549dafded8",
+   "Image",
+   200,
+   "private, max-age=31536000, immutable",
+   false,
+   null
+  ],
+  [
+   "/api/collection-images/ci_1796536535649_f1b7c56f9d7a",
+   "Image",
+   200,
+   "private, no-store",
+   false,
+   null
+  ],
+  [
+   "/api/collection-images/ci_1796536535599_1458f7d140d9",
+   "Image",
+   200,
+   "private, max-age=31536000, immutable",
+   false,
+   null
+  ],
+  [
+   "/api/collection-images/ci_1796536535665_b5a9fdd12b5a",
+   "Image",
+   200,
+   "private, max-age=31536000, immutable",
+   false,
+   null
+  ],
+  [
+   "/api/collection-images/ci_1796536535679_ab930b848e08",
+   "Image",
+   200,
+   "private, max-age=31536000, immutable",
+   false,
+   null
+  ]
+ ]
+}
