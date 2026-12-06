@@ -34,6 +34,17 @@
       "visual": {"kind": "none"}
     },
     {
+      "id": "collection-excel-month-language",
+      "type": "fix",
+      "module": {"tr": "Koleksiyon", "en": "Collection"},
+      "title": {"tr": "Excel’de ay adları uygulama dilini izler", "en": "Excel month names follow the app language"},
+      "body": {
+        "tr": "Koleksiyon ve MB Excel çıktılarında Model Bütçe Ayı, eski kayıtlar Türkçe ve İngilizce karışık olsa bile seçili uygulama dilinde yazılır. Aynı kural Koleksiyon’dan hazırlanan fiyatlama ve e-posta ekleri ile özel Excel şablonları için de geçerlidir. MB Excel’indeki sevk, retail ve MB tarihleri doğru takvim gününde kalır.",
+        "en": "Collection and MB Excel exports write Model Budget Month in the selected app language, even when older records mix Turkish and English. The same rule applies to pricing and email attachments prepared from Collection and to custom Excel templates. Ex-factory, retail and MB dates in the MB workbook keep their calendar day."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "license-cards-batch-licensor-merge",
       "type": "improvement",
       "module": {"tr": "Lisans Kartları", "en": "License Cards"},
