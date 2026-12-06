@@ -57,7 +57,7 @@ Toplam: aday 0/14, Main 0/14 çift indirme (A ölçümünde yama + yarış: 4/7)
 Tekrarlanabilir gerileme görülmedi.
 
 ## 6 · Doğrulanmamış
-- Bu koşularda yarış **Main'de de tetiklenmedi** (0/14; A'nın serisinde 2/19). Bu yüzden düzeltmenin yarış anındaki 304 yolu çalışma zamanında gözlenmedi; davranış birim testle kanıtlı ([Doğrulandı · test], [Muhtemel · runtime]). "Yama + düzeltme" adayında 0/14, A'nın "yama, düzeltmesiz" adayında 4/7 (Fisher p≈0,001).
+- Bu koşularda yarış **Main'de de tetiklenmedi** (0/14; A'nın serisinde 2/19). Bu yüzden düzeltmenin yarış anındaki 304 yolu çalışma zamanında gözlenmedi; davranış birim testle kanıtlı ([Doğrulandı · test], [Muhtemel · runtime]). "Yama + düzeltme" adayında 0/14, A'nın "yama, düzeltmesiz" adayında 4/7 (Fisher p≈0,006; farklı günlerin serileri olduğundan [Muhtemel]).
 - C2 sunucusu (içerik ETag'i) ile birlikte canlı koşulmadı; uyum source okumasına dayanır.
 - Windows/Electron ölçülmedi.
 
