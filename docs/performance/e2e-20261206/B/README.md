@@ -144,7 +144,8 @@ kaydırma konumu, sayaç satırı, başlık konumu) alır. L2: 84 adım × 9 Mai
     kez çizer (ertelenmiş çizim + koşulsuz dönüş çizimi); ikinci ölçüm grup etiketi sarıldıktan sonra yapıldığı için 31
     okur. Aday, Main'in diğer 81 adımındaki değeri (30 px) verir.
 - **Gizliyken değişen durum** (çizim istenmeden sütun gizleme, genişlik, seçim, başka sayfada seçim, satır değeri, kirli
-  satır, dondurma, sıralama, dil): 17 senaryo × 2 tablo, uygulandı ve geri alındı; hepsi Main ile eşit.
+  satır, dondurma, sıralama, dil): CP'de 9, Siparişler'de 8 senaryo; her biri uygulandı ve geri alındı (34 dönüş).
+  Hepsi yapısal ve durum olarak Main ile eşit; ham fark yalnız yukarıdaki `inval-open:orders` adımı.
 - Korunan başlık/gövde üzerindeki dinleyiciler aynı serilerde sınandı: korunan dönüşten sonra sıralama tıklaması, satır
   seçimi ve hücre tıklaması Main ile eşit sonuç verir.
 
