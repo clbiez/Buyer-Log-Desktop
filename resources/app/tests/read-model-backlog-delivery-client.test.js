@@ -80,3 +80,12 @@ test('anahtar kapalı: eski yol (satır listesi + tarayıcı işçisi) aynen kal
   assert.match(refresh, /const rows=await fetchRows\(\);/);
   assert.match(SOURCE, /function openDrill\(title, spec, local\) \{\n    if \(!backendModelEnabled\(\)\) \{ openOrders\(title, local\(\)\); return; \}/);
 });
+
+test('Genel Bakış kapısı V3 isteği gönderilince açılır; yanıtı (okuma modeli fazı + aktarım) beklenmez', () => {
+  const OVERVIEW = fs.readFileSync(path.join(__dirname, '../public/backlog-overview.js'), 'utf8');
+  const remote = OVERVIEW.slice(OVERVIEW.indexOf('async function refreshRemote(force){'), OVERVIEW.indexOf('// Görünüm seçimi değişti'));
+  const post = remote.indexOf('const first=postModel(body(),request.signal);'), open = remote.indexOf('setTimeout(()=>closeModelGate(gate),0);'), wait = remote.indexOf('let data=await first;');
+  assert.ok(post > 0 && open > post && wait > open, 'istek gönderilir → kapı bir makro görev sonra açılır → yanıt beklenir');
+  assert.doesNotMatch(remote, /await postModel\(body\(\),request\.signal\)\.finally\(\(\)=>closeModelGate\(gate\)\)/);
+  assert.match(remote, /finally\{closeModelGate\(gate\);/, 'hata/iptal yolunda kapı yine kapanır');
+});

@@ -4,7 +4,10 @@
 // ek olarak /api/read-model/* ve LFL referansı yanıtlarının X-Read-Model-Timing başlığı, gövde hash'i
 // (sürüme bağlı alanlar çıkarılmış) ve sunucu süreci RSS tepe örneklemesi (250 ms) kaydedilir.
 //   node scripts/benchmark-e2e-c2.js --app-root <kök>/resources/app --rows 30000 --out /tmp/c2.json
-// Sıra: soğuk açılış (?module=overview) → baseline ile aynı 14 sekmelik "first" geçişi → backlog/overview tekrar.
+// Sıra: soğuk açılış (?module=overview) → baseline ile aynı "first" geçişi, Lisans Kartları HARİÇ (ilk açılışı
+// ortak override'a yazar ve compute okuma bağlamını geçersiz kılar; ayrı bulgudur) → son Genel Bakış model
+// yanıtından ≥70 sn sonra (compute okuma önbelleği TTL'i 60 sn) "first:overview" → "repeat" backlog/overview.
+// Her yanıtın ETag'i kaydedilir (içerik özeti/kimlik değişimi tanısı).
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), net = require('node:net'), crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -114,7 +117,7 @@ function installPageProbe() {
   page.on('response', async response => {
     const url = response.url().replace(base, '');
     if (!/^\/api\/(read-model\/(backlog|global-flow)|collection-lfl-reference)/.test(url)) return;
-    const rec = { phase, url: url.slice(0, 60), status: response.status(), timing: null, kb: null, hash: null };
+    const rec = { phase, url: url.slice(0, 60), status: response.status(), timing: null, kb: null, hash: null, etag: response.headers()['etag'] || null, at: Date.now() };
     report.responses.push(rec);
     try { const h = response.headers()['x-read-model-timing']; rec.timing = h ? JSON.parse(h) : null; } catch (_) {}
     try { if (response.status() === 200) { const buf = await response.body(); rec.kb = Math.round(buf.length / 1024); rec.hash = crypto.createHash('sha256').update(JSON.stringify(canon(JSON.parse(buf.toString('utf8'))))).digest('hex').slice(0, 16); } } catch (_) {}
@@ -139,7 +142,10 @@ function installPageProbe() {
     report.transitions.push(r); save();
     console.log(r.label, 'first', r.firstFrameMs, 'settled', r.settledMs, 'LT', r.longTaskTotalMs, 'fetch', r.fetchCount, JSON.stringify((r.fetchTop || []).slice(0, 3)), r.timedOut ? 'TIMEOUT' : '', r.actionError || r.crash || '');
   };
-  for (const tab of tabs) await sw(tab, 'first');
+  for (const tab of tabs.filter(tab => tab !== 'overview' && tab !== 'licensecards')) await sw(tab, 'first');
+  const lastOverview = Math.max(0, ...report.responses.filter(r => /global-flow/.test(r.url)).map(r => r.at));
+  phase = 'idle'; await delay(Math.max(0, lastOverview + 70000 - Date.now()));
+  await sw('overview', 'first');
   for (const tab of ['backlog', 'overview', 'koleksiyon']) await sw(tab, 'repeat');
   phase = 'end';
   await delay(500);
