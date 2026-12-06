@@ -19,3 +19,7 @@
 - **Not (F'nin sorusu) [Doğrulandı — kaynak]:** tbody'de 50 satır ölçüm ortamı sonucu değil; ürünün varsayılan sayfa boyutu
   (`renderTableRangeControls`, 50/100/200/Tümü). Sanal pencere yalnız "Tümü" + >300 satırda devreye girer; taban betikteki
   kaydırma sayıları sanal pencere değişimini ölçmüyor.
+- **Ek ölçüm (06:35–06:46 UTC), ilk açılış 5 dönüşümlü çift (`first-open-30k/`):** sütun şeması çözümleme CP 243 → 138 ms,
+  Siparişler 271 → 103 ms (örnekler örtüşmüyor); ilk CP uzun görev toplamı 736 → 672 ms, ilk Siparişler 751 → 596 ms.
+- **"Tümü" (sanal pencere) kipi:** 2 çiftte dönüş düz (~410 ms; plan bu kipte tutulmuyor), uzak kaydırmada fark gürültüden
+  ayrışmadı → 3 çift daha koşuyor (06:55 UTC'den itibaren). Sonuç gelmeden bu kip için karar YOK.
