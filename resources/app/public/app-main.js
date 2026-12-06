@@ -9173,7 +9173,7 @@ function seedVirtualRowHeight(table){
 }
 function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
   const scrollHost = table.closest('.tablewrap') || table.parentElement;
-  const state = { rows, buildRow, colCount, rowHeight: seedVirtualRowHeight(table), renderedStart: -1, renderedEnd: -1 };
+  const state = { rows, buildRow, colCount, rowHeight: seedVirtualRowHeight(table), renderedStart: -1, renderedEnd: -1, paintedRows: null };
 
   // Excel dışa aktarma / hücre kopyalama canlı DOM'dan okur; pencereli çizimde
   // DOM'da her an yalnız görünen satırlar bulunur. flushPendingTableRenders()
@@ -9194,7 +9194,7 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
   function paint(coverOnly=false){
     if(tbody._virtualState !== state) return; // bu tbody daha yeni bir render'a ait
     const total = state.rows.length;
-    if(!total){ BLImageRuntime.release(tbody);tbody.innerHTML=''; state.renderedStart=-1; state.renderedEnd=-1; return; }
+    if(!total){ BLImageRuntime.release(tbody);tbody.innerHTML=''; state.renderedStart=-1; state.renderedEnd=-1; state.paintedRows=null; return; }
     const rowH = state.rowHeight || 26;
     /* Sayfa gizliyken (display:none) kaplayıcı scrollTop/clientHeight'i 0
        okur. Ertelenmiş çizim gizli sayfada yapılır (görünürde yapmak her
@@ -9224,6 +9224,9 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
       if(state.renderedStart<=firstVisible && state.renderedEnd>=lastVisible) return;
     }
     state.renderedStart=start; state.renderedEnd=end;
+    // Çizilen satır nesneleri: gelen okuma modeli penceresi bu aralıktaki bir satırı değiştirmediyse
+    // yeniden boyama aynı DOM'u üretir (bkz. repaintIfRowsChanged).
+    state.paintedRows=state.rows.slice(start,end);
     const frag=document.createDocumentFragment();
     if(start>0){
       const topSpacer=document.createElement('tr'); topSpacer.className='virtualSpacerRow';
@@ -9259,6 +9262,19 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
     }, {passive:true});
   }
   state.paint = paint;
+  /* Okuma modeli penceresi geldiğinde çağrılır (cpRM/ordersRM). Pencere satırları
+     depoya yeni nesne olarak yazılır; çizili aralıktaki satırların hiçbiri
+     değişmediyse (ör. ön-getirilen komşu pencere) gövde yeniden kurulmaz — eski
+     yol aynı satırları baştan çizip her pencere için ~150–200 ms yerleşim
+     ödüyordu. Kaydırma pencereyi değiştirdiyse paint() bunu kendisi çizer. */
+  state.repaintIfRowsChanged = function(){
+    if(tbody._virtualState !== state) return;
+    const painted=state.paintedRows,start=state.renderedStart;
+    let changed=!painted||start<0||state.renderedEnd-start!==painted.length;
+    for(let i=0;!changed&&i<painted.length;i++) if(state.rows[start+i]!==painted[i]) changed=true;
+    if(changed){ state.renderedStart=-1; state.renderedEnd=-1; }
+    paint();
+  };
   paint();
 }
 
@@ -11710,7 +11726,7 @@ function cpRMScheduleRepaint(){
     const table=document.getElementById('cpTable'),tbody=table&&table.tBodies&&table.tBodies[0];
     if(!table||table._blRenderedRowsSource!==cpRM.rows)return;
     const virtual=tbody&&tbody._virtualState;
-    if(virtual&&virtual.rows===cpRM.rows&&typeof virtual.paint==='function'){virtual.renderedStart=-1;virtual.renderedEnd=-1;virtual.paint();return;}
+    if(virtual&&virtual.rows===cpRM.rows&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
     _tableRangeViews.get(table)?.rerender?.();
   });
 }
@@ -12575,7 +12591,7 @@ function ordersRMScheduleRepaint(){
     const table=document.getElementById('ordersTable'),tbody=table&&table.tBodies&&table.tBodies[0];
     if(!table||table._blRenderedRowsSource!==ordersRM.rows)return;
     const virtual=tbody&&tbody._virtualState;
-    if(virtual&&virtual.rows===ordersRM.rows&&typeof virtual.paint==='function'){virtual.renderedStart=-1;virtual.renderedEnd=-1;virtual.paint();return;}
+    if(virtual&&virtual.rows===ordersRM.rows&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
     _tableRangeViews.get(table)?.rerender?.();
   });
 }
