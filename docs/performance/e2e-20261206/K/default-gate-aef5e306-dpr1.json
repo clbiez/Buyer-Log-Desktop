@@ -1,0 +1,165 @@
+{
+  "app": "/home/user/Buyer-Log-Desktop/resources/app",
+  "dpr": 1,
+  "shown": false,
+  "force": false,
+  "scenarios": [
+    {
+      "label": "load-1",
+      "bootMs": 1230,
+      "firstShowcaseMs": null,
+      "allShowcaseMs": null,
+      "imageRequests": 0,
+      "networkRequests": 0,
+      "bytes": 0,
+      "noStore": 0,
+      "boxes": [],
+      "showcaseOk": 0,
+      "showcaseTotal": 0,
+      "stripShown": 0,
+      "stripOk": 0,
+      "dpr": 1,
+      "urls": [],
+      "diag": {
+        "layout": [
+          [
+            "globalFlowMap@0,0,6x13",
+            "launchpad@6,0,6x1",
+            "notes@6,1,6x12"
+          ],
+          [
+            "oab@0,0,12x4",
+            "oabCube@0,4,12x4"
+          ],
+          [
+            "trydAdvantage@0,0,12x5",
+            "postFob@0,5,12x6",
+            "intake@0,11,12x8"
+          ]
+        ],
+        "widgetKeys": [
+          "pulse:0,0,0,0",
+          "deadline:0,0,0,0",
+          "exceptionInbox:0,0,0,0",
+          "collectionPreview:0,0,0,0",
+          "launchpad:831,126,581,60",
+          "checklistRules:0,0,0,0",
+          "dataCoverage:0,0,0,0",
+          "breakdown:0,0,0,0",
+          "notes:831,200,581,874",
+          "globalFlowMap:236,126,581,948",
+          "collectionSummary:0,0,0,0",
+          "oab:0,0,0,0",
+          "intake:0,0,0,0",
+          "postFob:0,0,0,0",
+          "trydAdvantage:0,0,0,0",
+          "oabCube:0,0,0,0"
+        ],
+        "showcaseWidget": null,
+        "sc": null,
+        "btn": null,
+        "kolRows": 0
+      },
+      "imageRequestsBeforeVisit": 0,
+      "bytesBeforeVisit": 0,
+      "visitPage": -1,
+      "visitAllShowcaseMs": null,
+      "visitRequests": 0,
+      "visitBytes": 0,
+      "visitBoxes": [],
+      "visitOk": 0,
+      "visitTotal": 0,
+      "totalRequests": 0,
+      "totalBytes": 0
+    },
+    {
+      "label": "load-2",
+      "bootMs": 1173,
+      "firstShowcaseMs": null,
+      "allShowcaseMs": null,
+      "imageRequests": 0,
+      "networkRequests": 0,
+      "bytes": 0,
+      "noStore": 0,
+      "boxes": [],
+      "showcaseOk": 0,
+      "showcaseTotal": 0,
+      "stripShown": 0,
+      "stripOk": 0,
+      "dpr": 1,
+      "urls": [],
+      "diag": {
+        "layout": [
+          [
+            "globalFlowMap@0,0,6x13",
+            "launchpad@6,0,6x1",
+            "notes@6,1,6x12"
+          ],
+          [
+            "oab@0,0,12x4",
+            "oabCube@0,4,12x4"
+          ],
+          [
+            "trydAdvantage@0,0,12x5",
+            "postFob@0,5,12x6",
+            "intake@0,11,12x8"
+          ]
+        ],
+        "widgetKeys": [
+          "pulse:0,0,0,0",
+          "deadline:0,0,0,0",
+          "exceptionInbox:0,0,0,0",
+          "collectionPreview:0,0,0,0",
+          "launchpad:831,126,581,60",
+          "checklistRules:0,0,0,0",
+          "dataCoverage:0,0,0,0",
+          "breakdown:0,0,0,0",
+          "notes:831,200,581,874",
+          "globalFlowMap:236,126,581,948",
+          "collectionSummary:0,0,0,0",
+          "oab:0,0,0,0",
+          "intake:0,0,0,0",
+          "postFob:0,0,0,0",
+          "trydAdvantage:0,0,0,0",
+          "oabCube:0,0,0,0"
+        ],
+        "showcaseWidget": null,
+        "sc": null,
+        "btn": null,
+        "kolRows": 0
+      },
+      "imageRequestsBeforeVisit": 0,
+      "bytesBeforeVisit": 0,
+      "visitPage": -1,
+      "visitAllShowcaseMs": null,
+      "visitRequests": 0,
+      "visitBytes": 0,
+      "visitBoxes": [],
+      "visitOk": 0,
+      "visitTotal": 0,
+      "totalRequests": 0,
+      "totalBytes": 0
+    }
+  ],
+  "errors": [],
+  "fixture": {
+    "kol": 36,
+    "imageBytes": [
+      383502,
+      378549,
+      394131,
+      385686,
+      384144,
+      378771,
+      383337,
+      376695,
+      376545,
+      375837,
+      393129,
+      389841
+    ]
+  },
+  "server": {
+    "port": 46413
+  }
+}

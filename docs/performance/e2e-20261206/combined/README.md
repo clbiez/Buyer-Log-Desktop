@@ -12,4 +12,7 @@ Windows/Electron ölçülmedi.
   aday koşuların hepsinde 600 ms sessizlik penceresine ilgisiz periyodik istek (`/api/shared-revisions`) düşüyor (aday hızlı olduğu için
   betiğin zaman çizelgesi kayıyor); ilk kare, uzun görev, DOM ve uygulama istekleri Main ile aynı. Periyodik istek düşmeyen aday koşu
   (`cand-1` cp:search-3char 512 ms) Main'den hızlı.
-- **Açık:** `repeat:opencosting` senkron iş Main 51–64 ms, aday 52–84 ms (5 koşunun 3'ü Main üstünde). Hedefli ölçümle ayrıca incelenir.
+- **`repeat:opencosting` gürültü [Doğrulandı]:** 5 çiftte senkron iş Main 51–64 ms, aday 52–84 ms görünmüştü. Hedefli ölçüm
+  (`opencosting-focus/`, 3 dönüşümlü çift, koşu başına 12 dönüş = taraf başına 36 örnek, aynı betiğin `--focus-tab` türevi):
+  senkron iş medyan Main 76 / aday 69 ms (aralık 56–113 / 53–108), ilk kare 113 / 98 ms, uzun görev 81 / 75 ms. Dağılımlar
+  tümüyle örtüşüyor, aday kötü değil; tek koşu içi yayılım (55–113 ms) 5 örneklik farktan büyük.

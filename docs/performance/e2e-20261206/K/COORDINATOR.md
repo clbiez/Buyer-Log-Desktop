@@ -9,4 +9,10 @@ Yerine boşa işi tümden kaldıran daha küçük değişiklik uygulandı: kayı
 Vitrin ileride kayda geri alınırsa K'nın küçük resim yaklaşımı (yüksek DPR'de ~%7 yumuşama → ürün kararı) K dalında duruyor.
 
 Bu klasörde K'nın yalnız kök neden kanıtı tutuldu (`default-*.json`, `bench-showcase.js`); zorla-görünür kip çıktıları K dalındadır.
-Tarayıcı doğrulaması (varsayılan düzende görsel isteği sayısı) ayrıca eklenecek.
+## Tarayıcı doğrulaması [Doğrulandı] (L1, `bench-showcase.js`, varsayılan düzen, DPR 1, Linux headless Chromium)
+| | taban e6b16c5 (`default-base-e6b16c5-rerun-dpr1.json`) | kapı aef5e306 (`default-gate-aef5e306-dpr1.json`) |
+|---|---|---|
+| yeniden yükleme: görsel isteği / bayt | 6 / 2 307 069 | **0 / 0** |
+| DOM'daki vitrin görseli | 6 | 0 (parçacık çizilmiyor) |
+| sayfa hatası | 0 | 0 |
+İlk (temiz profil) yüklemede iki tarafta da 0 istek; fark yeniden yüklemede. Süre iddiası yok (tek koşu). Windows/Electron ölçülmedi.
