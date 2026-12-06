@@ -1,0 +1,59 @@
+durum passed:0 passed:0 passed:0 passed:0 passed:0 passed:0 passed:0 passed:0 passed:0 passed:0
+## Dönüş (Tümü) · CP
+  longTaskTotalMs  main   392 [526,374,378,399,392] aday   419 [369,419,649,369,443] fark 27
+  longTaskMaxMs    main   199 [272,188,194,200,199] aday   233 [189,233,332,191,248] fark 34
+  firstFrameMs     main   407 [542,386,391,412,407] aday   431 [382,431,670,383,457] fark 24
+## Dönüş (Tümü) · Siparişler
+  longTaskTotalMs  main   374 [417,350,354,374,382] aday   326 [389,326,368,326,276] fark -48
+  longTaskMaxMs    main   208 [237,185,183,208,213] aday   179 [211,163,188,179,141] fark -29
+  firstFrameMs     main   385 [429,361,366,385,395] aday   338 [402,338,381,338,287] fark -47
+## Dönüş · kaydırılmışken (CP+Sip.)
+  longTaskTotalMs  main   385 [418,495,384,385,356] aday   375 [433,332,548,375,355] fark -10
+  longTaskMaxMs    main   209 [230,271,207,209,186] aday   203 [241,171,322,203,189] fark -6
+  firstFrameMs     main   400 [431,515,400,398,371] aday   391 [446,345,564,391,367] fark -9
+## Kaydırma 5000 px (CP+Sip.)
+  longTaskTotalMs  main   193 [241,178,221,159,193] aday   180 [169,180,203,191,173] fark -13
+  longTaskMaxMs    main   193 [241,178,221,159,193] aday   180 [169,180,203,191,173] fark -13
+  firstFrameMs     main   206 [258,188,231,169,206] aday   191 [179,191,217,202,181] fark -15
+## Kaydırma 50000 px · CP
+  longTaskTotalMs  main   635 [635,601,605,960,661] aday   605 [752,854,605,588,602] fark -30
+  longTaskMaxMs    main   193 [193,193,205,196,193] aday   179 [251,297,179,170,175] fark -14
+  firstFrameMs     main    82 [81,69,82,101,110] aday   107 [110,136,83,87,107] fark 25
+## Kaydırma 200000 px · CP
+  longTaskTotalMs  main   683 [715,683,531,624,690] aday   621 [621,614,672,752,572] fark -62
+  longTaskMaxMs    main   206 [232,206,167,204,227] aday   182 [179,182,194,267,176] fark -24
+  firstFrameMs     main    93 [118,93,66,70,101] aday   106 [106,88,120,139,67] fark 13
+## Kaydırma 50000 px · Siparişler
+  longTaskTotalMs  main   365 [347,453,365,385,333] aday   406 [566,406,436,396,339] fark 41
+  longTaskMaxMs    main   152 [144,217,152,159,137] aday   186 [218,157,202,186,144] fark 34
+  firstFrameMs     main    73 [69,106,73,91,71] aday    77 [77,106,77,72,64] fark 4
+## Kaydırma 200000 px · Siparişler
+  longTaskTotalMs  main   351 [351,341,382,415,350] aday   375 [485,452,375,347,311] fark 24
+  longTaskMaxMs    main   151 [146,142,162,211,151] aday   151 [220,188,151,148,126] fark 0
+  firstFrameMs     main    68 [72,67,71,67,68] aday    70 [70,86,82,67,65] fark 2
+## Uzak kaydırma toplamı (4 adım)
+  longTaskTotalMs  main  2048 [2048,2078,1883,2384,2034] aday  2088 [2424,2326,2088,2083,1824] fark 40
+  longTaskMaxMs    main   217 [232,217,205,211,227] aday   251 [251,297,202,267,176] fark 34
+  firstFrameMs     main   106 [118,106,82,101,110] aday   120 [110,136,120,139,107] fark 14
+## Tüm kaydırma toplamı (8 adım)
+  longTaskTotalMs  main  2923 [2923,2977,2650,3023,2736] aday  2821 [3082,3053,2821,2801,2526] fark -102
+  longTaskMaxMs    main   242 [242,314,247,211,227] aday   251 [251,297,234,267,214] fark 9
+  firstFrameMs     main   257 [259,330,257,187,207] aday   221 [206,221,245,202,223] fark -36
+## Başa kaydırma (CP+Sip.)
+  longTaskTotalMs  main   163 [197,272,163,161,159] aday   168 [160,184,164,168,179] fark 5
+  longTaskMaxMs    main   163 [197,272,163,161,159] aday   168 [160,184,164,168,179] fark 5
+  firstFrameMs     main   173 [207,285,173,170,168] aday   178 [170,194,174,178,189] fark 5
+## Sıralama (CP+Sip.)
+  longTaskTotalMs  main   319 [423,319,396,305,273] aday   306 [271,323,308,306,229] fark -13
+  longTaskMaxMs    main   203 [261,184,272,203,186] aday   183 [180,183,190,211,155] fark -20
+  firstFrameMs     main    10 [12,9,14,9,10] aday     9 [9,9,12,10,8] fark -1
+## Arama 3 karakter + temizle (CP+Sip.)
+  longTaskTotalMs  main   305 [362,293,308,305,268] aday   253 [291,259,237,248,253] fark -52
+  longTaskMaxMs    main   202 [239,194,202,208,187] aday   170 [181,176,160,167,170] fark -32
+  firstFrameMs     main    20 [24,20,21,18,18] aday    19 [23,19,23,17,18] fark -1
+## Sayfa boyutu Tümü↔50 (CP+Sip.)
+  longTaskTotalMs  main   276 [292,257,310,276,272] aday   230 [261,203,230,210,236] fark -46
+  longTaskMaxMs    main   192 [192,182,214,185,194] aday   171 [182,159,167,174,171] fark -21
+  firstFrameMs     main   288 [306,272,326,288,285] aday   245 [275,239,245,245,252] fark -43
+eşdeğerlik (etiketle hizalı): adım 26 · 10 koşunun tümünde yapısal+durum eşit 26
+uzak kaydırma boyama görevleri (>=120 ms): main n 52 medyan 170 ort 171 maks 232 · aday n 53 medyan 173 ort 175 maks 297

@@ -1,0 +1,132 @@
+Koşular: main=2 aday=2 · satır=300 · tekrar=3
+Durum: passed,passed,passed,passed · sayfa hatası: 0
+
+## İlk açılış · CP
+  uzun görev toplamı   main   499 ms [477, 521]  aday   431 ms [410, 452]  fark -68 ms (-14%)
+  en uzun görev        main   246 ms [254, 238]  aday   209 ms [209, 209]  fark -37 ms (-15%)
+  ilk kare             main    24 ms [21, 26]  aday    22 ms [21, 22]  fark -2 ms (-8%)
+  yerleşme             main   633 ms [614, 651]  aday   562 ms [540, 583]  fark -71 ms (-11%)
+  ham (uzun görev toplamı) main: 477 | 521
+  ham (uzun görev toplamı) aday: 410 | 452
+
+## İlk açılış · Siparişler
+  uzun görev toplamı   main   438 ms [452, 423]  aday   431 ms [387, 475]  fark -7 ms (-2%)
+  en uzun görev        main   172 ms [173, 171]  aday   156 ms [151, 161]  fark -16 ms (-9%)
+  ilk kare             main    36 ms [35, 37]  aday    35 ms [33, 36]  fark -1 ms (-3%)
+  yerleşme             main   557 ms [578, 536]  aday   545 ms [484, 605]  fark -12 ms (-2%)
+  ham (uzun görev toplamı) main: 452 | 423
+  ham (uzun görev toplamı) aday: 387 | 475
+
+## Tekrar dönüş · CP (değişiklik yok)
+  uzun görev toplamı   main   439 ms [427, 450]  aday   186 ms [194, 177]  fark -253 ms (-58%)
+  en uzun görev        main   223 ms [216, 230]  aday   186 ms [194, 177]  fark -37 ms (-17%)
+  ilk kare             main   454 ms [440, 467]  aday   233 ms [244, 222]  fark -221 ms (-49%)
+  yerleşme             main   496 ms [474, 517]  aday   352 ms [283, 421]  fark -144 ms (-29%)
+  ham (uzun görev toplamı) main: 404/427/443 | 458/450/420
+  ham (uzun görev toplamı) aday: 193/194/243 | 165/177/215
+
+## Tekrar dönüş · Siparişler (değişiklik yok)
+  uzun görev toplamı   main   434 ms [441, 427]  aday   171 ms [149, 193]  fark -263 ms (-61%)
+  en uzun görev        main   240 ms [245, 234]  aday   167 ms [149, 185]  fark -73 ms (-30%)
+  ilk kare             main   448 ms [454, 441]  aday   209 ms [184, 233]  fark -239 ms (-53%)
+  yerleşme             main   451 ms [460, 441]  aday   235 ms [206, 264]  fark -216 ms (-48%)
+  ham (uzun görev toplamı) main: 373/441/461 | 344/479/427
+  ham (uzun görev toplamı) aday: 195/149/145 | 249/166/193
+
+## Dönüş · arama/sıralama/kaydırma sonrası (CP+Sip.)
+  uzun görev toplamı   main   424 ms [397, 450]  aday   188 ms [201, 174]  fark -236 ms (-56%)
+  en uzun görev        main   227 ms [207, 246]  aday   188 ms [201, 174]  fark -39 ms (-17%)
+  ilk kare             main   437 ms [409, 465]  aday   228 ms [245, 211]  fark -209 ms (-48%)
+  yerleşme             main   474 ms [438, 510]  aday   271 ms [265, 277]  fark -203 ms (-43%)
+  ham (uzun görev toplamı) main: 409/448/391/395/409/398/372/359 | 484/352/415/490/576/379/554/357
+  ham (uzun görev toplamı) aday: 172/198/228/195/204/148/214/227 | 191/174/189/174/149/160/198/171
+
+## Dönüş · seçim varken (CP+Sip.)
+  uzun görev toplamı   main   441 ms [414, 468]  aday   284 ms [308, 259]  fark -157 ms (-36%)
+  en uzun görev        main   236 ms [245, 226]  aday   231 ms [230, 232]  fark -5 ms (-2%)
+  ilk kare             main   422 ms [428, 416]  aday   308 ms [321, 294]  fark -114 ms (-27%)
+  yerleşme             main   509 ms [489, 529]  aday   358 ms [358, 357]  fark -151 ms (-30%)
+  ham (uzun görev toplamı) main: 432/395 | 488/448
+  ham (uzun görev toplamı) aday: 274/342 | 288/229
+
+## Dönüş · gizliyken durum değişti (tam çizim; CP+Sip.)
+  ham (uzun görev toplamı) main:  | 
+  ham (uzun görev toplamı) aday:  | 
+
+## Dönüş · gizliyken dil değişti
+  ham (uzun görev toplamı) main:  | 
+  ham (uzun görev toplamı) aday:  | 
+
+## Dönüş · gizliyken dondurma değişti
+  ham (uzun görev toplamı) main:  | 
+  ham (uzun görev toplamı) aday:  | 
+
+## Arama · CP (1/3 karakter, temizle)
+  uzun görev toplamı   main   346 ms [357, 335]  aday   209 ms [159, 259]  fark -137 ms (-40%)
+  en uzun görev        main   221 ms [228, 214]  aday   175 ms [159, 191]  fark -46 ms (-21%)
+  ilk kare             main    22 ms [19, 24]  aday    16 ms [14, 17]  fark -6 ms (-27%)
+  yerleşme             main   606 ms [572, 640]  aday   531 ms [545, 517]  fark -75 ms (-12%)
+  ham (uzun görev toplamı) main: 475/249/357 | 335/228/429
+  ham (uzun görev toplamı) aday: 159/151/311 | 259/233/277
+
+## Arama · Siparişler (1/3 karakter, temizle)
+  uzun görev toplamı   main   279 ms [246, 312]  aday   214 ms [156, 272]  fark -65 ms (-23%)
+  en uzun görev        main   194 ms [172, 216]  aday   188 ms [156, 220]  fark -6 ms (-3%)
+  ilk kare             main    19 ms [16, 21]  aday    18 ms [15, 21]  fark -1 ms (-5%)
+  yerleşme             main   527 ms [467, 586]  aday   494 ms [428, 560]  fark -33 ms (-6%)
+  ham (uzun görev toplamı) main: 237/246/253 | 244/402/312
+  ham (uzun görev toplamı) aday: 156/237/150 | 272/289/184
+
+## Sıralama · CP (3 tık)
+  uzun görev toplamı   main   310 ms [289, 330]  aday   218 ms [247, 189]  fark -92 ms (-30%)
+  en uzun görev        main   222 ms [192, 251]  aday   193 ms [197, 189]  fark -29 ms (-13%)
+  ilk kare             main    10 ms [13, 7]  aday    17 ms [16, 17]  fark +7 ms (70%)
+  yerleşme             main   459 ms [393, 525]  aday   462 ms [369, 554]  fark +3 ms (1%)
+  ham (uzun görev toplamı) main: 274/320/289 | 255/330/466
+  ham (uzun görev toplamı) aday: 283/169/247 | 189/468/163
+
+## Sıralama · Siparişler (3 tık)
+  uzun görev toplamı   main   266 ms [262, 270]  aday   221 ms [192, 250]  fark -45 ms (-17%)
+  en uzun görev        main   182 ms [164, 199]  aday   175 ms [159, 190]  fark -7 ms (-4%)
+  ilk kare             main    13 ms [10, 16]  aday    11 ms [8, 13]  fark -2 ms (-15%)
+  yerleşme             main   457 ms [336, 577]  aday   327 ms [332, 321]  fark -130 ms (-28%)
+  ham (uzun görev toplamı) main: 262/263/230 | 506/270/269
+  ham (uzun görev toplamı) aday: 159/208/192 | 276/216/250
+
+## Satır seçimi · CP
+  uzun görev toplamı   main     0 ms [0, 0]  aday    33 ms [65, 0]  fark +33 ms (0%)
+  en uzun görev        main     0 ms [0, 0]  aday    33 ms [65, 0]  fark +33 ms (0%)
+  ilk kare             main    52 ms [53, 50]  aday    64 ms [80, 48]  fark +12 ms (23%)
+  yerleşme             main    52 ms [53, 50]  aday   493 ms [460, 526]  fark +441 ms (848%)
+  ham (uzun görev toplamı) main: 0 | 0
+  ham (uzun görev toplamı) aday: 65 | 0
+
+## Satır seçimi · Siparişler
+  uzun görev toplamı   main    39 ms [0, 77]  aday    70 ms [87, 52]  fark +31 ms (79%)
+  en uzun görev        main    39 ms [0, 77]  aday    70 ms [87, 52]  fark +31 ms (79%)
+  ilk kare             main    68 ms [48, 88]  aday    81 ms [99, 62]  fark +13 ms (19%)
+  yerleşme             main   468 ms [655, 280]  aday   580 ms [559, 600]  fark +112 ms (24%)
+  ham (uzun görev toplamı) main: 0 | 77
+  ham (uzun görev toplamı) aday: 87 | 52
+
+## Kaydırma · CP+Sip. (dikey 5000 px)
+  uzun görev toplamı   main     0 ms [0, 0]  aday     0 ms [0, 0]  fark 0 ms (0%)
+  en uzun görev        main     0 ms [0, 0]  aday     0 ms [0, 0]  fark 0 ms (0%)
+  ilk kare             main    33 ms [24, 41]  aday    25 ms [24, 26]  fark -8 ms (-24%)
+  yerleşme             main   449 ms [454, 444]  aday   307 ms [307, 306]  fark -142 ms (-32%)
+  ham (uzun görev toplamı) main: 0/0 | 0/0
+  ham (uzun görev toplamı) aday: 0/0 | 0/0
+
+## Bellek (çöp toplama sonrası)
+  JS heap MiB    main [24, 24] medyan 24 · aday [24, 24] medyan 24
+  DOM düğümü     main [29301, 29208] medyan 29255 · aday [29128, 29122] medyan 29125
+  JS dinleyici   main [3175, 3175] medyan 3175 · aday [3080, 3080] medyan 3080
+
+## Eşdeğerlik (adım adım tablo DOM özeti)
+  main-1 ↔ aday-1: adım 44 · ham eşit 40 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  main-1 ↔ aday-2: adım 44 · ham eşit 40 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  main-2 ↔ aday-1: adım 44 · ham eşit 40 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  main-2 ↔ aday-2: adım 44 · ham eşit 40 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  main-1 ↔ main-2 (A/A): adım 44 · ham eşit 44 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  aday-1 ↔ aday-2 (A/A): adım 44 · ham eşit 44 · görünür eşit 44 · yapısal eşit 44 · durum (seçim/kaydırma/sayaç) eşit 44
+  sütun başlığı sticky üst sınırı dağılımı · main: {"30px":44} {"30px":44} · aday: {"30px":44} {"30px":44}
