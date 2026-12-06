@@ -36,7 +36,8 @@ function fakeEnvironment(sharedCache, counters) {
     Blob,
     fetch: async source => {
       counters.fetches++;
-      return new Response(new Blob([String(source)], { type: 'image/jpeg' }), { status: 200 });
+      // Paylaşılan görsel yanıtı (server.js /api/collection-images/:id): diske yazılabilir.
+      return new Response(new Blob([String(source)], { type: 'image/jpeg' }), { status: 200, headers: { 'Cache-Control': 'private, max-age=31536000, immutable' } });
     },
     URL: {
       createObjectURL() { counters.created++; return `blob:test-${++objectId}`; },

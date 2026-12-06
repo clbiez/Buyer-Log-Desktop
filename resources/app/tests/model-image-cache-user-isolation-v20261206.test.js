@@ -311,3 +311,39 @@ test('hesap değişimiyle bırakılan indirme BLImageRuntime’da negatif önbel
   assert.equal(runtime.failed.has(PRIVATE_B_SOURCE), true);
   await assert.rejects(runtime.load(PRIVATE_B_SOURCE), /negatively cached/i);
 });
+
+test('disk önbelleği kapalı-varsayılandır: yalnız sunucunun açıkça kalıcı dediği yanıt diske yazılır', async () => {
+  const cases = [
+    ['private, max-age=31536000, immutable', true],
+    ['public, max-age=600', true],
+    [null, false],
+    ['', false],
+    ['private', false],
+    ['max-age=0', false],
+    ['private, max-age=31536000, no-cache', false],
+    ['private, max-age=31536000, immutable, no-store', false],
+    ['NO-STORE', false],
+  ];
+  for (const [header, persisted] of cases) {
+    const profile = browserProfile(), counters = newCounters();
+    const first = page(profile, { user: 'buyer-a', counters });
+    first.env.fetch = async () => { counters.fetches++; return new Response(new Blob(['bytes'], { type: 'image/jpeg' }), { status: 200, headers: header === null ? {} : { 'Cache-Control': header } }); };
+    assert.match(await first.cache.getThumbnail(sharedRequest), /^blob:/);
+    await settle();
+    assert.equal(diskEntries(profile), persisted ? 1 : 0, `Cache-Control: ${header}`);
+  }
+
+  // Paylaşılan görsel yeniden açılışta ağa çıkmaz (kalıcı yanıtın disk isabeti korunur).
+  const profile = browserProfile();
+  await page(profile, { user: 'buyer-a', counters: newCounters() }).cache.getThumbnail(sharedRequest);
+  const reloaded = newCounters();
+  assert.match(await page(profile, { user: 'buyer-a', counters: reloaded }).cache.getThumbnail(sharedRequest), /^blob:/);
+  assert.equal(reloaded.fetches, 0);
+
+  // `data:` kaynağı içeriğin kendisidir; başlık taşımaz ve eskisi gibi diske yazılır.
+  const inline = browserProfile(), inlinePage = page(inline, { user: 'buyer-a', counters: newCounters() });
+  inlinePage.env.fetch = async () => new Response(new Blob(['inline'], { type: 'image/png' }));
+  await inlinePage.cache.getThumbnail({ modelId: '1', colourCode: 'A', source: 'data:image/png;base64,AAAA' });
+  await settle();
+  assert.equal(diskEntries(inline), 1);
+});

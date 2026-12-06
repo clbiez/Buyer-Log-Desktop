@@ -7,7 +7,7 @@ function setup(shared=new Map(),options={}){
   const disk={match:async r=>shared.get(r.url)?.clone(),put:async(r,v)=>shared.set(r.url,v.clone()),keys:async()=>[...shared.keys()].map(url=>new Request(url)),delete:async r=>shared.delete(r.url)};
   // Disk önbelleği hesaba aittir: kimliksiz sayfa diske yazmaz/diskten okumaz.
   const env={BL_USER_CONTEXT:{id:'buyer-a'},Request,Response,location:{origin:'http://localhost'},caches:{open:async()=>disk},
-    fetch:async()=>{calls.fetch++;return new Response(new Blob(['original'],{type:'image/png'}));},
+    fetch:async()=>{calls.fetch++;return new Response(new Blob(['original'],{type:'image/png'}),{headers:{'Cache-Control':'private, max-age=31536000, immutable'}});},
     URL:{createObjectURL:()=>`blob:preview-${++next}`,revokeObjectURL:url=>calls.revoked.push(url)},
     createImageBitmap:async()=>({width:3000,height:4000,close(){}}),
     OffscreenCanvas:class{constructor(w,h){calls.sizes.push([w,h]);}getContext(){return{fillRect(){},drawImage(){}};}async convertToBlob(options){calls.convert++;assert.equal(options.quality,.85);return new Blob(['preview'],{type:'image/webp'});}},

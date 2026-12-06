@@ -266,6 +266,11 @@
   let memoryOwner=ownerId();
   const currentOwner=()=>{const owner=ownerId();if(owner!==memoryOwner){memoryOwner=owner;dropMemory();}return owner;};
   const cancelled=()=>Object.assign(new Error('Model image state was reset.'),{code:'BL_IMAGE_CANCELLED'});
+  const cacheControlAllowsDisk=value=>{
+    const directives=clean(value).toLowerCase();
+    if(!directives||/(?:^|[\s,])no-(?:store|cache)(?:$|[\s,;=])/.test(directives))return false;
+    return /(?:^|[\s,])immutable(?:$|[\s,;])/.test(directives)||/(?:^|[\s,])max-age=0*[1-9]/.test(directives);
+  };
 
   async function browserThumbnailer(blob){
     if(typeof env.createImageBitmap==='function'&&typeof env.OffscreenCanvas==='function'){
@@ -311,12 +316,15 @@
       if(!blob){
         const response=await env.fetch(desc.source,{cache:'force-cache',credentials:'same-origin'});
         if(!response?.ok)throw new Error('Image could not be loaded.');
-        /* Sunucunun `no-store` dediği (özel sahipli) görselin küçük resmi diske
-           yazılmaz. Disk önbelleği sayfanın bildiği kimliğe göre ayrılır, yanıtı
-           ise oturum çerezi yetkilendirir; başka sekmede hesap değişince ikisi
-           ayrışabilir ve çıkıştan sonra da diskte kalan kopya sunucuya
-           sorulmadan okunurdu. Bellekteki kopya sayfayla birlikte biter. */
-        const persist=!/(?:^|[\s,])no-store(?:$|[\s,;=])/i.test(clean(response.headers?.get?.('cache-control')));
+        /* Küçük resim diske yalnız sunucu yanıtı açıkça kalıcı dediğinde
+           (`immutable` / `max-age`) yazılır; `no-store`/`no-cache` diyen (özel
+           sahipli görsel) ya da hiçbir şey demeyen yanıt yazılmaz. Disk önbelleği
+           sayfanın bildiği kimliğe göre ayrılır, yanıtı ise oturum çerezi
+           yetkilendirir; başka sekmede hesap değişince ikisi ayrışabilir ve
+           çıkıştan sonra da diskte kalan kopya sunucuya sorulmadan okunurdu.
+           Bellekteki kopya sayfayla birlikte biter. `data:` kaynağı içeriğin
+           kendisidir (anahtar = içerik), sunucu yetkisi taşımaz. */
+        const persist=/^data:/i.test(desc.source)||cacheControlAllowsDisk(response.headers?.get?.('cache-control'));
         blob=await thumbnailer(await response.blob());
         if(stale())throw cancelled();
         try{if(persist&&disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
