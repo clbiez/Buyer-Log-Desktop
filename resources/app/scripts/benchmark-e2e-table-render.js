@@ -68,6 +68,30 @@ function installPageProbe() {
       longTasks: tasks.map(t => [Math.round(t.s - t0), Math.round(t.d)]), mutations, fetchCount: fetches.length, fetches: fetches.map(f => f.url.replace(/\?.*$/, '')),
       domNodes: document.getElementsByTagName('*').length, activeTab: document.body.dataset.activeTab };
   };
+  // Akış J: sanal gövde boyama sayacı (yalnız --mode all kaydırma adımları). Gövdeye satır ekleyen her mutasyon
+  // geri çağrısı bir boyamadır; görünür alandaki bekleyen (aria-busy) satır sayısı yerleşim okumadan, boyamanın kendi
+  // yazdığı kaydırma konumu (_blScrollTop) ve satır yüksekliğiyle hesaplanır (ölçüm ürün koduna yerleşim yükü eklemez).
+  P.watchPaints = function (sel) {
+    const table = document.querySelector(sel), host = table.closest('.tablewrap') || table.parentElement, viewportH = host.clientHeight;
+    const log = P.paintLog = [];
+    if (P.paintObserver) P.paintObserver.disconnect();
+    P.paintObserver = new MutationObserver(records => {
+      if (!records.some(r => r.target.tagName === 'TBODY' && r.addedNodes.length)) return;
+      const tb = table.tBodies[0], vs = tb && tb._virtualState, rowH = (vs && vs.rowHeight) || 26, top = host._blScrollTop || 0;
+      const first = Math.floor(top / rowH), last = Math.ceil((top + viewportH) / rowH);
+      let idx = vs ? vs.renderedStart : 0, rows = 0, busyAny = 0, busyVisible = 0;
+      for (const tr of tb.rows) { if (tr.classList.contains('virtualSpacerRow')) continue; rows++; if (tr.querySelector('td[aria-busy]')) { busyAny++; if (idx >= first && idx < last) busyVisible++; } idx++; }
+      log.push({ t: performance.now(), rows, busyAny, busyVisible, start: vs ? vs.renderedStart : -1 });
+    });
+    P.paintObserver.observe(table, { childList: true, subtree: true });
+  };
+  P.stopPaints = function (t0) {
+    if (P.paintObserver) P.paintObserver.disconnect(); P.paintObserver = null;
+    const log = P.paintLog || [];
+    const clearAt = key => { if (!log.length || !log[0][key]) return 0; const hit = log.find(e => !e[key]); return hit ? Math.round(hit.t - t0) : null; };
+    return { count: log.length, busyPaints: log.filter(e => e.busyAny).length, blankVisibleMs: clearAt('busyVisible'), blankAnyMs: clearAt('busyAny'),
+      log: log.map(e => [Math.round(e.t - t0), e.rows, e.busyAny, e.busyVisible, e.start]) };
+  };
   // Tablo durumunun eşdeğerlik görüntüsü: tablo HTML'i + kaydırma konumu + sayaç satırı + işaretli kutular.
   P.snapshot = function (tableId) {
     const table = document.getElementById(tableId);
@@ -188,11 +212,13 @@ function summarizeTrace(events, startTs, endTs) {
       if (dumpDir) { fs.mkdirSync(dumpDir, { recursive: true }); fs.writeFileSync(path.join(dumpDir, label.replace(/[^\w.-]+/g, '_') + '.html', ), snap.html); }
     }
     report.steps.push(r); save();
-    console.log(label, 'sync', r.syncMs, 'first', r.firstFrameMs, 'settled', r.settledMs, 'LT', r.longTaskTotalMs, '/', r.longTaskMaxMs, JSON.stringify(r.longTasks), 'fetch', r.fetchCount, r.hash || '', r.visibleHash || '', r.stateHash || '', r.trace ? JSON.stringify(r.trace) : '', r.timedOut ? 'TIMEOUT' : '', r.actionError || '');
+    console.log(label, 'sync', r.syncMs, 'first', r.firstFrameMs, 'settled', r.settledMs, 'LT', r.longTaskTotalMs, '/', r.longTaskMaxMs, JSON.stringify(r.longTasks), 'fetch', r.fetchCount, r.hash || '', r.visibleHash || '', r.stateHash || '', r.trace ? JSON.stringify(r.trace) : '', r.paint ? 'paint ' + JSON.stringify({ n: r.paint.count, busy: r.paint.busyPaints, blankVis: r.paint.blankVisibleMs, blankAny: r.paint.blankAnyMs, log: r.paint.log }) : '', r.timedOut ? 'TIMEOUT' : '', r.actionError || '');
     return r;
   };
   const sw = (tab, label) => record(label + ':' + tab, tableOf[tab] ? tab : null, () => page.evaluate(([tab, label]) => window.__e2e.measure(label + ':' + tab, () => { switchTab(tab); }, { rootSelector: '#view-' + tab, timeoutMs: 90000 }), [tab, label]));
   const interact = (tab, label, fn, fnArg) => record(tab + ':' + label, tab, () => page.evaluate(([label, src, fnArg]) => window.__e2e.measure(label, () => (0, eval)('(' + src + ')')(fnArg), { rootSelector: 'main' }), [tab + ':' + label, fn.toString(), fnArg]));
+  // interact ile aynı ölçüm; ek olarak gövde boyama sayısı ve bekleyen satır (boş kalma) süresi (akış J).
+  const interactPaint = (tab, label, fn, fnArg, tableSel) => record(tab + ':' + label, tab, () => page.evaluate(([label, src, fnArg, sel]) => { const P = window.__e2e; P.watchPaints(sel); const t0 = performance.now(); return P.measure(label, () => (0, eval)('(' + src + ')')(fnArg), { rootSelector: 'main' }).then(r => { r.paint = P.stopPaints(t0); return r; }); }, [tab + ':' + label, fn.toString(), fnArg, tableSel]));
   const typeSearch = ([id, value]) => { const el = document.getElementById(id); el.focus(); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); };
   const scrollTable = ([sel, px]) => { const table = document.querySelector(sel); let el = table; while (el && !(el.scrollHeight > el.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement; if (!el) throw Error('no scroller'); el.scrollTop += px; };
   const scrollTableX = ([sel, px]) => { const table = document.querySelector(sel); let el = table; while (el && !(el.scrollWidth > el.clientWidth + 50 && /auto|scroll/.test(getComputedStyle(el).overflowX))) el = el.parentElement; if (!el) throw Error('no x scroller'); el.scrollLeft += px; };
@@ -212,11 +238,11 @@ function summarizeTrace(events, startTs, endTs) {
       await interact(tab, 'all-size-all', setSize, [tableSel, 'all']);
       report.steps.push({ label: tab + ':all-dom', virtual: await page.evaluate(sel => { const t = document.querySelector(sel), b = t.tBodies[0]; return { tr: b.rows.length, spacers: b.querySelectorAll('tr.virtualSpacerRow').length, virtualState: Boolean(b._virtualState) }; }, tableSel) });
       for (let i = 1; i <= repeats; i++) { await sw('overview', 'nav'); await sw(tab, 'all-repeat' + i); }
-      await interact(tab, 'all-scroll-5000px', scrollTable, [tableSel, 5000]);
-      await interact(tab, 'all-scroll-50000px', scrollTable, [tableSel, 50000]);
-      await interact(tab, 'all-scroll-200000px', scrollTable, [tableSel, 200000]);
+      await interactPaint(tab, 'all-scroll-5000px', scrollTable, [tableSel, 5000], tableSel);
+      await interactPaint(tab, 'all-scroll-50000px', scrollTable, [tableSel, 50000], tableSel);
+      await interactPaint(tab, 'all-scroll-200000px', scrollTable, [tableSel, 200000], tableSel);
       await sw('overview', 'nav'); await sw(tab, 'all-return-after-scroll');
-      await interact(tab, 'all-scroll-top', scrollTable, [tableSel, -100000000]);
+      await interactPaint(tab, 'all-scroll-top', scrollTable, [tableSel, -100000000], tableSel);
       await interact(tab, 'all-sort-header', clickHeader, [tableSel + ' thead tr.colRow th[data-k]:nth-of-type(4)']);
       await interact(tab, 'all-search-3char', typeSearch, [tab === 'cp' ? 'cpSearch' : 'ordersSearch', 'tri']);
       await interact(tab, 'all-search-clear', typeSearch, [tab === 'cp' ? 'cpSearch' : 'ordersSearch', '']);
