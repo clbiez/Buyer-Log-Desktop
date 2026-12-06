@@ -103,3 +103,48 @@ test('onarım kalıcı kaydı değiştirmiyorsa bağlantı ayarı yeniden yazıl
   // Değişen onarım eskisi gibi kalıcı kayda yazılır.
   assert.match(SERVER,/applyRunMappingRepairs\(store\.items, result\.runs \|\| \[\]\);\n    try \{ replaceModelConnections\(store\.items, store\.revision\); \}/);
 });
+
+/* Yeniden kullanım anahtarının kapsamı. Sayfa önbelleği modülleri (cp, overview, orders, order-summary,
+   collection-catalog) şu girdilerle üretilir ve hepsi bağlam özetinde ya da modül girdi anahtarındadır:
+   kaynak satırları + antrepo eşlemesi (içerik özeti), effective override'lar (içerik özeti), yetki/profil,
+   bağlantı yapılandırması, uygulanan ufuk, yerel gün, uygulama sürümü. Merch takvimi anahtarda YOKTUR; bu
+   yalnız takvime duyarlı tarih boyutu bu modüllerin üreticilerine ulaşmadığı sürece güvenlidir. Bu test o
+   varsayımı sabitler: üreticilerden biri takvime bağlanırsa takvim parmak izi anahtara eklenmelidir. */
+test('sayfa önbelleği modül üreticileri takvime duyarlı tarih boyutunu kullanmaz', () => {
+  const lines=fs.readFileSync(path.join(__dirname,'..','server','lib','parse.js'),'utf8').split('\n'),starts=[];
+  lines.forEach((line,index)=>{const match=/^(?:async )?function\*? ([A-Za-z0-9_$]+)\(/.exec(line);if(match)starts.push([index,match[1]]);});
+  const bodies=new Map(starts.map(([index,name],position)=>[name,lines.slice(index+1,(starts[position+1]||[lines.length])[0]).join('\n')]));
+  const calls=(body,name)=>new RegExp('\\b'+name.replace(/\$/g,'\\$')+'\\(').test(body);
+  // Takvime duyarlı: BLDateDimension'ı doğrudan kullananlar ve onları (dolaylı) çağıranlar.
+  const sensitive=new Set([...bodies].filter(([,body])=>/BLDateDimension\./.test(body)).map(([name])=>name));
+  for(let grew=true;grew;){grew=false;for(const [name,body] of bodies)if(!sensitive.has(name)&&[...sensitive].some(user=>calls(body,user))){sensitive.add(name);grew=true;}}
+  assert.ok(sensitive.has('buildBacklogTemplateRows'),'analiz Backlog üreticisini takvime duyarlı bulmalı (kendi kendini doğrulama)');
+  const tasks=fs.readFileSync(path.join(__dirname,'..','server','lib','compute-tasks.js'),'utf8');
+  const builders=[...new Set((tasks.slice(tasks.indexOf('function buildProjections('),tasks.indexOf('function buildBacklog(')).match(/parse\.[A-Za-z0-9_$]+/g)||[]).map(name=>name.slice(6)))];
+  assert.ok(builders.includes('buildCPRowsFromASAS')&&builders.includes('buildOrdersRowsFromASAS'),'buildProjections üreticileri bulunamadı: '+builders.join(','));
+  for(const name of builders)assert.equal(sensitive.has(name),false,`${name} takvime duyarlı hale gelmiş: takvim parmak izi modül girdi anahtarına eklenmeli`);
+  // Projeksiyon görevinin diğer yardımcıları da tarih boyutunu yüklemez.
+  assert.doesNotMatch(tasks,/date-dimension|BLDateDimension/);
+});
+
+test('modül girdi anahtarı: kaynak, antrepo, override, yerel gün, sürüm, bağlam ve uygulanan ufuk değişince değişir', () => {
+  const {keys}=require('../server/lib/derived-input-keys');
+  const runtime=(extra={})=>({asasOrders:[{ocode:1,qty:10}],antrepoMap:{1:[{statu:'Depoda'}]},cpupdateOverrides:{submap:{}},modelRefresh:{appliedHorizons:{cp:{seasons:['6W26']}}},...extra});
+  const opts={version:'8.0.37',day:new Date(2026,11,6)},overrides={notes:{1:'a'},pricingRules:[{id:1}],fx:{USD:40}};
+  const base=keys(runtime(),'ctx',overrides,opts);
+  // Saat/zaman damgası kimlik değildir: aynı girdi → aynı anahtar (loadedAt ve lastRefreshResult dahil değil).
+  assert.deepEqual(keys(runtime({loadedAt:'2026-12-06T10:00:00Z',lastRefreshResult:{at:'x'}}),'ctx',JSON.parse(JSON.stringify(overrides)),{...opts,day:new Date(2026,11,6,23,59)}),base);
+  const changed={
+    kaynak:keys(runtime({asasOrders:[{ocode:1,qty:11}]}),'ctx',overrides,opts),
+    antrepo:keys(runtime({antrepoMap:{1:[{statu:'Yolda'}]}}),'ctx',overrides,opts),
+    not:keys(runtime(),'ctx',{...overrides,notes:{1:'b'}},opts),
+    kural:keys(runtime(),'ctx',{...overrides,pricingRules:[{id:2}]},opts),
+    kur:keys(runtime(),'ctx',{...overrides,fx:{USD:41}},opts),
+    cpupdate:keys(runtime({cpupdateOverrides:{submap:{1:'X'}}}),'ctx',overrides,opts),
+    gun:keys(runtime(),'ctx',overrides,{...opts,day:new Date(2026,11,7)}),
+    surum:keys(runtime(),'ctx',overrides,{...opts,version:'8.0.38'}),
+    baglam:keys(runtime(),'ctx-2',overrides,opts),
+    ufuk:keys(runtime({modelRefresh:{appliedHorizons:{cp:{seasons:['6S27']}}}}),'ctx',overrides,opts),
+  };
+  for(const [name,value] of Object.entries(changed))assert.notEqual(value.cp,base.cp,name);
+});
