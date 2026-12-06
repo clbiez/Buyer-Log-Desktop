@@ -25,6 +25,7 @@
  *   projectionMs / projectionBytes   yenileme sonrası istemcinin tam CP projeksiyonunu indirmesi
  *   outputs          eşdeğerlik özetleri (--hash): anlık görüntü, sayfa önbelleği modülleri (gzip açılmış),
  *                    HTTP projeksiyonları ve arşiv; zaman damgası/nesil alanları normalize edilir.
+ *   idleRssMiB       son yenilemeden --idle-ms (30 sn) sonra boştaki RSS (kalıcı düzey; tepe değil)
  * Çiftler dönüşümlüdür (M,A / A,M / M,A). Seçenekler: --out FILE --keep-fixture --hash --cpu-profile DIR (yalnız teşhis)
  */
 
@@ -43,7 +44,7 @@ function parseArgs(argv) {
   const value = (name, fallback) => { const i = argv.indexOf(name); return i < 0 ? fallback : argv[i + 1]; };
   const int = (name, fallback, min) => { const n = Number(value(name, fallback)); if (!Number.isSafeInteger(n) || n < min) throw Error(`Invalid ${name}`); return n; };
   const candidate = value('--candidate-root', '');
-  const opts = { rows: int('--rows', 30000, 100), pairs: int('--pairs', 3, 1), warm: int('--warm', 2, 0), source: value('--source', 'xlsx'),
+  const opts = { rows: int('--rows', 30000, 100), pairs: int('--pairs', 3, 1), warm: int('--warm', 2, 0), source: value('--source', 'xlsx'), idleMs: int('--idle-ms', 30000, 0),
     appRoot: path.resolve(value('--app-root', path.resolve(__dirname, '..'))), candidateRoot: candidate ? path.resolve(candidate) : null,
     out: value('--out', ''), cpuProfile: value('--cpu-profile', ''), keepFixture: argv.includes('--keep-fixture'), hash: argv.includes('--hash'), changed: argv.includes('--changed') };
   if (!['xlsx', 'model'].includes(opts.source)) throw Error('Invalid --source');
@@ -98,8 +99,9 @@ function readMarkers(file) {
   try { const a = JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString('utf8')); return a.base ? 1 + (a.deltas || []).length : 0; } catch (_) { return 0; }
 }
 
-// Eşdeğerlik: saat/nesil/kimlik alanları koşudan koşuya değişir; iş içeriği değişmez.
-const VOLATILE = /^(at|loadedAt|lflLoadedAt|savedAt|createdAt|updatedAt|capturedAt|refreshedAt|generatedAt|builtAt|startedAt|finishedAt|timestamp|durationMs|elapsedMs|queueWaitMs|performance|timings|excelRefresh|generation|sourceGeneration|contextHash|sourceRevision|rowsRevision|revision|_revision|id|jobId|historyItemId|serverInstanceId|mtimeMs|mtime|modifiedAt|fullPath|path|file|dir|antrepoLiveAt|ms)$/;
+// Eşdeğerlik: saat/nesil/kimlik alanları koşudan koşuya değişir; iş içeriği değişmez. _notesAt ve arşiv inputKey'i
+// yalnız --changed senaryosunda ölçüm betiğinin not yazdığı anın saatini taşır (kollar farklı saatte yazar).
+const VOLATILE = /^(at|loadedAt|lflLoadedAt|savedAt|createdAt|updatedAt|capturedAt|refreshedAt|generatedAt|builtAt|startedAt|finishedAt|timestamp|durationMs|elapsedMs|queueWaitMs|performance|timings|excelRefresh|generation|sourceGeneration|sourceGenerationId|contextHash|sourceRevision|rowsRevision|revision|_revision|id|jobId|historyItemId|serverInstanceId|mtimeMs|mtime|modifiedAt|fullPath|path|file|dir|antrepoLiveAt|ms|_notesAt|inputKey)$/;
 function normalize(value) {
   if (Array.isArray(value)) return value.map(normalize);
   if (value && typeof value === 'object') { const out = {}; for (const key of Object.keys(value).sort()) if (!VOLATILE.test(key)) out[key] = normalize(value[key]); return out; }
@@ -214,6 +216,9 @@ async function runOnce({ appRoot, label, source, opts, log }) {
       const modules = {};
       for (const module of ['cp', 'orders', 'backlog', 'lfl']) { try { const p = module === 'cp' ? cp : await projection(module); modules[module] = { status: p.status, bytes: p.bytes, sha: sha(p.text), normalized: p.status === 200 ? sha(JSON.stringify(normalize(JSON.parse(p.text)))) : null }; } catch (error) { modules[module] = { error: String(error.message || error) }; } }
       entry.outputs = { projections: modules, files: digestTree(path.join(root, 'local')) };
+      // Anlık görüntü içerik anahtarı (dosya başlığı): metadata/saat içermez, yalnız iş içeriğinin özeti.
+      try { const head = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root, 'local', 'model-snapshots', 'moderator.json.gz'))).toString('utf8')); entry.outputs.snapshot = { contentKey: head.contentKey || null, decodedBytes: head.decodedBytes || null }; }
+      catch (_) { entry.outputs.snapshot = null; }
       for (const key of Object.keys(entry.outputs.files)) if (/BuyerLogLocal\.db|\.log$|write-recovery|data-cleanup-state|loop/.test(key)) delete entry.outputs.files[key];
     }
     result.refreshes.push(entry);
@@ -242,8 +247,11 @@ async function runOnce({ appRoot, label, source, opts, log }) {
       await delay(3000);
       await refresh('changed');
     }
+    // Son yenilemeden sonra boşta bekleme: kalıcı (tepe olmayan) bellek düzeyi.
+    const idleFrom = Date.now(); await delay(opts.idleMs); const idleTo = Date.now();
     await stop();
     const loop = JSON.parse(fs.readFileSync(loopFile, 'utf8'));
+    { const idle = loop.samples.filter(([at]) => at >= idleTo - 5000 && at <= idleTo); result.idleRssMiB = idle.length ? Math.min(...idle.map(s => s[2])) : null; result.idleHeapMiB = idle.length ? Math.min(...idle.map(s => s[1])) : null; result.idleMs = idleTo - idleFrom; }
     for (const entry of result.refreshes) {
       const within = (from, to) => loop.blocks.filter(([at]) => at >= from && at <= to).map(([, ms]) => ms);
       const stat = list => ({ longestBlockMs: list.length ? Math.max(...list) : 0, blocksOver200: list.filter(ms => ms > 200).length, blockedOver200Ms: list.filter(ms => ms > 200).reduce((a, b) => a + b, 0), blockedOver50Ms: list.reduce((a, b) => a + b, 0) });
@@ -253,6 +261,9 @@ async function runOnce({ appRoot, label, source, opts, log }) {
       const samples = loop.samples.filter(([at]) => at >= entry.started && at <= entry.windowEnd);
       entry.heapPeakMiB = samples.length ? Math.max(...samples.map(s => s[1])) : null; entry.rssPeakMiB = samples.length ? Math.max(...samples.map(s => s[2])) : null;
       entry.rssEndMiB = samples.length ? samples[samples.length - 1][2] : null;
+      entry.rssStartMiB = samples.length ? samples[0][2] : null;
+      // 2 sn'lik dilimlerde en yüksek RSS (pencere boyunca seyir; tepe ve kalıcı düzey ayrımı için).
+      entry.rssTimelineMiB = []; for (let i = 0; i < samples.length; i += 8) entry.rssTimelineMiB.push(Math.max(...samples.slice(i, i + 8).map(s => s[2])));
     }
     result.status = 'ok';
   } catch (error) {
@@ -285,9 +296,32 @@ async function main() {
     ...Object.fromEntries(metrics.map(m => [m, { median: median(pick(label, name, m)), samples: pick(label, name, m) }])),
     phases: Object.fromEntries(phaseNames.map(p => { const samples = runs.filter(r => r.label === label && r.status === 'ok').map(r => ((r.refreshes.find(e => e.name === name) || {}).phases || {})[p]); return [p, { median: median(samples), samples }]; })),
   }]))]));
-  const report = { schemaVersion: 1, synthetic: true, source: opts.source, rows: opts.rows, pairs: opts.pairs, warm: opts.warm, machine: { cpus: os.cpus().length, totalMemMiB: Math.round(os.totalmem() / 1048576), node: process.version, platform: process.platform }, summary, runs };
+  // Eşdeğerlik (--hash): aynı çiftte aday çıktıları Main ile karşılaştırılır. Modül dosyaları nesil klasöründen
+  // bağımsız, ad bazında ve ham bayt özetiyle; arşiv saat alanları normalize edilerek; anlık görüntü içerik anahtarıyla.
+  const equivalence = [];
+  if (opts.hash && opts.candidateRoot) for (const pairIndex of [...new Set(runs.map(r => r.pair))]) {
+    const main = runs.find(r => r.pair === pairIndex && r.label === 'main'), candidate = runs.find(r => r.pair === pairIndex && r.label === 'candidate');
+    if (!main || !candidate) continue;
+    const moduleDigests = (entry, field) => { const out = {}; const active = entry.pageCache && entry.pageCache.generation; for (const [file, digest] of Object.entries(entry.outputs.files)) { const m = /^page-cache\/moderator\/([^/]+)\/([^/]+)\.json\.gz$/.exec(file); if (m && m[1] === active) out[m[2]] = digest[field]; } return out; };
+    for (const name of names) {
+      const a = main.refreshes.find(e => e.name === name), b = candidate.refreshes.find(e => e.name === name);
+      if (!a || !b || !a.outputs || !b.outputs) continue;
+      const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+      const archive = entry => (entry.outputs.files['backlog-plan-actual/moderator.json.gz'] || {}).normalized || null;
+      const projections = (entry, field) => Object.fromEntries(Object.entries(entry.outputs.projections).map(([k, v]) => [k, v.status + ':' + (v.status === 200 ? v[field] : v.sha)]));
+      // rawBytesEqual: ham baytlar da aynı (saat taşıyan girdi yoksa beklenen). equal kararı normalize özetle verilir.
+      const row = { pair: pairIndex, refresh: name, projections: same(projections(a, 'normalized'), projections(b, 'normalized')),
+        pageCacheModules: same(moduleDigests(a, 'normalized'), moduleDigests(b, 'normalized')) && Object.keys(moduleDigests(a, 'normalized')).length > 0,
+        rawBytesEqual: same(projections(a, 'sha'), projections(b, 'sha')) && same(moduleDigests(a, 'sha'), moduleDigests(b, 'sha')),
+        snapshotContent: Boolean(a.outputs.snapshot && b.outputs.snapshot && a.outputs.snapshot.contentKey && a.outputs.snapshot.contentKey === b.outputs.snapshot.contentKey), planActualArchive: Boolean(archive(a)) && archive(a) === archive(b),
+        hasChanges: a.hasChanges === b.hasChanges, details: { cpProjection: a.outputs.projections.cp && a.outputs.projections.cp.sha, snapshotContentKey: a.outputs.snapshot && String(a.outputs.snapshot.contentKey).slice(0, 16), archive: archive(a), modules: moduleDigests(a, 'sha') } };
+      row.equal = row.projections && row.pageCacheModules && row.snapshotContent && row.planActualArchive && row.hasChanges; equivalence.push(row);
+    }
+  }
+  const report = { schemaVersion: 1, synthetic: true, equivalence, source: opts.source, rows: opts.rows, pairs: opts.pairs, warm: opts.warm, machine: { cpus: os.cpus().length, totalMemMiB: Math.round(os.totalmem() / 1048576), node: process.version, platform: process.platform }, summary, runs };
   if (opts.out) fs.writeFileSync(opts.out, JSON.stringify(report, null, 2) + '\n');
   process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
-  if (runs.some(r => r.status !== 'ok')) process.exitCode = 1;
+  if (equivalence.length) log('equivalence ' + (equivalence.every(row => row.equal) ? 'EQUAL' : 'DIFFERENT') + ' ' + JSON.stringify(equivalence.map(({ details, ...row }) => row)));
+  if (runs.some(r => r.status !== 'ok') || equivalence.some(row => !row.equal)) process.exitCode = 1;
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
