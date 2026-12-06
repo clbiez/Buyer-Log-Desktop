@@ -28,6 +28,7 @@ function installPageProbe() {
   window.fetch = function (input) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     const rec = { url: String(url).replace(location.origin, '').slice(0, 120), s: performance.now(), e: null };
+    try { const body = arguments[1] && arguments[1].body; if (typeof body === 'string' && body.length < 100000) { const o = JSON.parse(body).offset; if (o !== undefined) rec.off = o; } } catch (_) {}
     P.fetches.push(rec); P.inflight++;
     const done = () => { rec.e = performance.now(); P.inflight--; P.lastNetAt = rec.e; };
     return nativeFetch.apply(this, arguments).then(r => { done(); return r; }, e => { done(); throw e; });
@@ -90,7 +91,9 @@ function installPageProbe() {
     const log = P.paintLog || [];
     const clearAt = key => { if (!log.length || !log[0][key]) return 0; const hit = log.find(e => !e[key]); return hit ? Math.round(hit.t - t0) : null; };
     return { count: log.length, busyPaints: log.filter(e => e.busyAny).length, blankVisibleMs: clearAt('busyVisible'), blankAnyMs: clearAt('busyAny'),
-      log: log.map(e => [Math.round(e.t - t0), e.rows, e.busyAny, e.busyVisible, e.start]) };
+      log: log.map(e => [Math.round(e.t - t0), e.rows, e.busyAny, e.busyVisible, e.start]),
+      // Okuma modeli pencere istekleri: [offset, başlangıç, bitiş] (t0'a göre ms).
+      windows: P.fetches.filter(f => f.s >= t0 && f.off !== undefined).map(f => [f.off, Math.round(f.s - t0), f.e == null ? null : Math.round(f.e - t0)]) };
   };
   // Tablo durumunun eşdeğerlik görüntüsü: tablo HTML'i + kaydırma konumu + sayaç satırı + işaretli kutular.
   P.snapshot = function (tableId) {
