@@ -194,7 +194,11 @@ function summarizeTrace(events, startTs, endTs) {
     return { result, events };
   };
   const tableOf = { cp: 'cpTable', orders: 'ordersTable' };
+  // --gc-between (akış J tanısı): her adımdan önce, ölçüm penceresi DIŞINDA çöp toplama zorlanır; önceki adımdan
+  // taşınan yığın durumunun sonraki adımlara etkisini ayırmak için. Kabul ölçümünde kullanılmaz.
+  const gcBetween = flag('--gc-between'); if (gcBetween) await cdp.send('HeapProfiler.enable');
   const record = async (label, tab, run) => {
+    if (gcBetween) { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage'); await delay(200); }
     const { result, events } = await traced(run);
     const r = result || { label, crash: true };
     // İz, adımın tamamını (eylem + yerleşme beklemesi) kapsar; öz süreler sınıf bazında toplanır.

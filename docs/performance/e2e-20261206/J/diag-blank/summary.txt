@@ -1,0 +1,2 @@
+base boş kalma n 20 medyan 187 · gerekli pencere gelişi n 18 medyan 150 · geliş→boyama medyan 55 [48,43,63,53,49,68,58,70,39,132,56,60,42,40,67,57,49,51]
+cand boş kalma n 20 medyan 180 · gerekli pencere gelişi n 16 medyan 139 · geliş→boyama medyan 47 [39,35,42,39,52,44,61,57,47,47,40,47,56,51,38,59]
