@@ -13,6 +13,8 @@ eşdeğerlik hash'leri üç değişkende, tüm örneklerde aynı.
 **Kötüleşen (tekrarlanabilir):** mid-cp pencere içi ana iş parçacığı toplamı +0,6 sn (7/7 çift) · early/mid'de aktarım +0,6 MB.
 **Görünür fark:** geçişte ≈3–5 sn salt-okunur (🔒) satırlar.
 
+**Ek iş (koordinatör):** erken pencere satırlarında kilit ipucu artık yükleme metni (TR/EN); yetkisiz satır metni aynı. Filtreli testler PASS; L2 yeniden koşulmadı (yalnız metin).
+
 **Karar:** kendi yetkimle PASS yok → ürün sahibi / koordinatör kararı (README §6; önerim kabul).
 
 **Kalan:** yok. PR açılmadı, merge/TEST/STABLE yok, `next.json`/sürüm/rev damgasına dokunulmadı, tam `npm test` koşulmadı.
