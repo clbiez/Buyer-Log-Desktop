@@ -424,7 +424,7 @@ bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontro
 | Dikiş | Çizim | Anlam / yer |
 | --- | --- | --- |
 | Düz dikiş | `--ui-stitch*` çerçeve | dikili etiket: birincil buton, durum etiketi, küçük etiketler, sütun filtresi, seçim kutusu, tablo içi etiketler |
-| İç dikiş | düz çerçeve + içeride `outline` dikiş | giriş alanları, ikincil buton |
+| İç dikiş | düz çerçeve + içeride `outline` dikiş | giriş alanları (tarih alanında kabı), ikincil buton |
 | Teyel | uzun kesik çizgi | kaydedilmemiş değişiklik (geçici dikiş) |
 | Çift iğne | iki paralel dikiş | kenar bitişi: KPI şeridi ve kart altı |
 | Yama | dikişli iç çerçeve, yumuşak zemin | boş durum |
@@ -435,6 +435,24 @@ bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontro
 | Örülen sıra | ilmek maskesi | yükleme ve ilerleme |
 | Jakar bordürü | baklava deseni | gezinme rayı bordürü |
 
+Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş odakta
+`:focus-visible` / `:focus` / `:focus-within` ile odak halkasına yer bırakır):
+
+- **Butonlar:** birincil dolu zeminde `-on-ink` iç dikiş taşır. İkincil iç dikiş
+  yalnız ortak çerçeveli düğmelerdedir (`.navActionBtn`, `.tbtn`, `.upl-btn`,
+  `.lflButton`, `.cpaBtn`); sessiz/simge düğmeler ve tablo araç çubuğu düğmeleri dikişsizdir.
+- **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
+- **Seçim kutusu:** boş kutu `--ui-surface` + `-strong` dikiş (tek sınır), işaretli/kısmi kutu
+  `--ui-text` zemin + `-on-ink` dikiş. Tablo içindeki 14px kutular dahil tek bloktur; satır
+  seçim şeridi bu bloğun dışındadır.
+- **İpucu:** düz metin ipuçları dokuma etikettir. Seri/durum rengi taşıyan grafik ipuçları
+  okunurluk için yüzey zeminde, tek ortak çerçeve kuralıyla kalır.
+- **Kaydırma çubuğu:** tutamak `--ui-scrollbar-thumb` + `--ui-scrollbar-stitch` (verev);
+  koyu temada parlamaması için grup çizgisi zeminindedir. Global `scrollbar-color` /
+  `scrollbar-width` kullanılmaz; Chromium'da bunlar `::-webkit-scrollbar` çizimini kapatır.
+- **Teyel:** tablo dışında alan düzeyinde kaydedilmemiş durum sınıfı yoktur. Bu nedenle henüz
+  uygulanmadı; rozet/uyarı adayları ürün kararını bekler.
+
 Satır seçim şeridi 8px genişliğini ve davranışını korur; yalnız çizimi dikiştir.
 Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşlik eder.
 
@@ -443,7 +461,7 @@ Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşl
 Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davranışı değil.
 
 - [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
-- [ ] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, teyel, seçili menü.
+- [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü (teyel: alan düzeyinde kirli durum olmadığından beklemede, §10.2).
 - [ ] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, toplu iğne.
 - [ ] Pencere ve yüzeyler: bildirim, onay, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı.
 - [ ] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.

@@ -41,7 +41,7 @@ tbody tr:hover {background:var(--ui-row-hover)
 *,*::before,*::after {animation:none;transition:none
 }
 }
-::-webkit-scrollbar-corner {background:transparent
+::-webkit-scrollbar-corner {background:var(--ui-surface-soft)
 }
 tfoot tr {z-index:var(--ui-z-raised)
 }
@@ -71,11 +71,14 @@ tbody tr:hover td {background:var(--ui-row-hover)
 }
 :focus-visible {outline:2px solid var(--ui-accent)
 }
-::-webkit-scrollbar-thumb {background:var(--ui-group-divider);background-clip:content-box
+/* Kaydırma çubuğu = verev dikiş (DESIGN_SYSTEM.md §10.2). Tutamak zemini ve iplik deseni temaya göre
+   ui-tokens.css'ten gelir; standart scrollbar-color/width bu kuralları Chromium'da kapattığı için
+   genel `*` kurallarında tanımlanmaz. */
+::-webkit-scrollbar-thumb {background-color:var(--ui-scrollbar-thumb);background-image:var(--ui-scrollbar-stitch)
 }
-::-webkit-scrollbar-thumb:hover {background:var(--ui-text-muted);background-clip:content-box
+::-webkit-scrollbar-thumb:hover {background-color:var(--ui-accent)
 }
-::-webkit-scrollbar-track {background:transparent
+::-webkit-scrollbar-track {background:var(--ui-surface-soft)
 }
 h1,h2,h3,h4 {
   font-family:var(--ui-font-heading);letter-spacing:.01em
@@ -575,13 +578,16 @@ html[data-ui-system="manifest"] .ovLayoutEditPanel .tbtn.primary:hover {backgrou
 }
 html[data-ui-system="manifest"] .ovHomePageTab {background:transparent !important;color:var(--ui-text-muted) !important;font:600 var(--ui-font-sm)/1 var(--ui-font-body) !important
 }
-html[data-ui-system="manifest"] .ovHomePageTab small {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important;font:700 var(--ui-font-2xs)/1 var(--ui-font-mono) !important
+html[data-ui-system="manifest"] .ovHomePageTab small {font:700 var(--ui-font-2xs)/1 var(--ui-font-mono) !important
+}
+/* Sekme sayacı = beden etiketi (DESIGN_SYSTEM.md §10.2): koyu dokuma zemin, açık rakam, içte ters
+   iplik dikişi. Seçili sekmede de aynı kalır; seçimi sekmenin alt çizgisi/zemini gösterir. Sayaç
+   zemini ve rengi yalnız bu ortak kuraldan gelir. */
+html[data-ui-system="manifest"] :is(.ovHomePageTab small,.quotationStatusTabs button b,.bpaTabCount,.blvFilterSourceTabs button b) {background:var(--ui-text) !important;color:var(--ui-surface) !important;outline:var(--ui-stitch-on-ink);outline-offset:-2px;opacity:1 !important;letter-spacing:.04em
 }
 html[data-ui-system="manifest"] .ovHomePageTab:hover {color:var(--ui-text) !important;background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .ovHomePageTab.isActive {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
-}
-html[data-ui-system="manifest"] .ovHomePageTab.isActive small {background:var(--ui-surface) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .ovHomeDot {background:var(--ui-group-divider) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
@@ -2726,13 +2732,17 @@ html[data-ui-system="manifest"] .topRefreshMenu button {background:var(--ui-surf
 html[data-ui-system="manifest"] .topRefreshMenu button:hover,html[data-ui-system="manifest"] .topRefreshMenu button:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;}
 html[data-ui-system="manifest"] .topRefreshMenu [data-refresh-scope="linked"] {position:relative;}
 html[data-ui-system="manifest"] .topRefreshMenu [data-refresh-scope="linked"]::after {content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--ui-accent);}
-html[data-ui-system="manifest"] .topRefreshDetail {background:var(--ui-surface);color:var(--ui-text-secondary);font-size:var(--ui-font-xs);}
-/* Hover ipuçları geçici, üstte duran yüzeydir: hepsi aynı 1px sınırı ve overlay
-   gölgesini yalnız bu ortak kuraldan alır. Sınırsız beyaz ipucu beyaz tablo
-   zemininde kayboluyordu. .psTip ters renkli (koyu) çiptir; kendi zemini ayırır. */
-html[data-ui-system="manifest"] :is(.topRefreshDetail,.blTip,.kolTextPreviewPopup,.bpaTip,.ovBdTip,.ovCollectionMonthTip,.globalFlowTooltip,.backlogChartTooltip),
-html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable td.kolSpreadsheetReadonly:hover::after {border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important;}
-html[data-ui-system="manifest"] .topRefreshWhen {font-size:var(--ui-font-2xs);color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .topRefreshDetail {font-size:var(--ui-font-xs);}
+/* İpucu balonu = dokuma etiket (DESIGN_SYSTEM.md §10.2): metin ipuçları (araç ipucu, yenileme
+   ayrıntısı, hücre önizleme, salt okunur notu) --ui-text zemin, açık yazı ve içte ters iplik dikişi
+   taşır. Zemin, yazı, dikiş ve overlay gölgesi yalnız bu ortak kuraldan gelir. */
+html[data-ui-system="manifest"] :is(.blTip,.topRefreshDetail,.kolTextPreviewPopup),
+html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable td.kolSpreadsheetReadonly:hover::after {background:var(--ui-text) !important;color:var(--ui-surface) !important;outline:var(--ui-stitch-on-ink) !important;outline-offset:-3px !important;box-shadow:var(--ui-shadow-overlay) !important;}
+/* Grafik ipuçları seri/durum tonlu veri taşır; bu tonlar koyu dokuma zeminde okunmaz. Yüzey
+   rengini korurlar ve 1px sınır + overlay gölgesini yalnız bu ortak kuraldan alırlar (sınırsız beyaz
+   ipucu beyaz zeminde kayboluyordu). .psTip sürükleme çipidir; kendi ters zeminini taşır. */
+html[data-ui-system="manifest"] :is(.bpaTip,.ovBdTip,.ovCollectionMonthTip,.globalFlowTooltip,.backlogChartTooltip) {border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important;}
+html[data-ui-system="manifest"] .topRefreshWhen {font-size:var(--ui-font-2xs);color:color-mix(in srgb,var(--ui-surface) 74%,var(--ui-text));}
 html[data-ui-system="manifest"] .modelConnScopeLimit {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .modelConnFieldPick {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
@@ -5190,6 +5200,10 @@ html[data-ui-system="manifest"] nav.tabs button span {font-size:var(--ui-font-sm
 }
 html[data-ui-system="manifest"] nav.tabs button.active {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
+/* Seçili menü = dikiş (DESIGN_SYSTEM.md §10.2): seçili zeminin içinde süs dikişi; dar ray ve hover
+   genişlemesinde aynı öğe kutusunu izler. Klavye odağında yerini odak halkasına bırakır. */
+html[data-ui-system="manifest"] nav.tabs button.active:not(:focus-visible) {outline:var(--ui-stitch) !important;outline-offset:-3px !important
+}
 html[data-ui-system="manifest"] nav.tabs button.active span {font-weight:700 !important
 }
 html[data-ui-system="manifest"] nav.tabs button:hover:not(.active),html[data-ui-system="manifest"] .railFoot button:hover {background:var(--ui-surface-strong) !important
@@ -5349,7 +5363,7 @@ html[data-ui-system="manifest"] .tableActionToolbar .tbtn:not(.primary):not(.tab
 html[data-ui-system="manifest"] .tableActionToolbar .toolbarMoreWrap>.tbtn:has(>svg.ic)::after,html[data-ui-system="manifest"] .tableActionToolbar .toolbarMoreWrap>.navActionBtn:has(>svg.ic)::after {
   border-right:0 !important;border-bottom:0 !important
 }
-html[data-ui-system="manifest"] .blTip {z-index:var(--ui-z-tooltip);background:var(--ui-surface) !important;color:var(--ui-text) !important;
+html[data-ui-system="manifest"] .blTip {z-index:var(--ui-z-tooltip);
   font-size:var(--ui-font-xs) !important;line-height:1.35;
   transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
@@ -8301,7 +8315,7 @@ html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTab
 }
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable td.kolSpreadsheetReadonly {background-image:none !important
 }
-html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable td.kolSpreadsheetReadonly:hover::after {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
+html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable td.kolSpreadsheetReadonly:hover::after {z-index:var(--ui-z-sticky);font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .kolSpreadsheetHelper {background:var(--ui-surface-soft) !important
 }
@@ -11647,9 +11661,7 @@ html[data-ui-system="manifest"] .quotationStatusTabs button:hover {color:var(--u
 }
 html[data-ui-system="manifest"] .quotationStatusTabs button.isActive {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .quotationStatusTabs button b {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .quotationStatusTabs button.isActive b {background:var(--ui-accent) !important;color:var(--ui-on-accent,var(--ui-surface)) !important
+html[data-ui-system="manifest"] .quotationStatusTabs button b {font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .quotationStatusBadge {font-size:var(--ui-font-2xs) !important;font-weight:800 !important
 }
@@ -11785,7 +11797,7 @@ html[data-ui-system="manifest"] #kolTable tbody td:not(.endeksmatikTd) span,html
 }
 html[data-ui-system="manifest"] #kolTable tbody td:not(.endeksmatikTd) .kolLandedMeta,html[data-ui-system="manifest"] #kolTable tbody td:not(.endeksmatikTd) .kolLandedMeta *,html[data-ui-system="manifest"] #kolTable tbody td:not(.endeksmatikTd) input.kolLandedInput {font-size:var(--ui-font-2xs)!important
 }
-html[data-ui-system="manifest"] .kolTextPreviewPopup {z-index:var(--ui-z-tooltip);background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;line-height:1.4
+html[data-ui-system="manifest"] .kolTextPreviewPopup {z-index:var(--ui-z-tooltip);font-size:var(--ui-font-sm) !important;line-height:1.4
 }
 html[data-ui-system="manifest"] tfoot .collectionWeightedAverage .collectionAverageLine {line-height:1.15
 }
@@ -12541,9 +12553,7 @@ html[data-ui-system="manifest"] .bpaTab:hover {color:var(--ui-text) !important;b
 }
 html[data-ui-system="manifest"] .bpaTab.is-active {color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .bpaTabCount {background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .bpaTab.is-active .bpaTabCount {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] .bpaTabCount {font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .bpaCardBox,html[data-ui-system="manifest"] .bpaSection {background:var(--ui-surface) !important
 }
@@ -14425,9 +14435,6 @@ html[data-ui-system="manifest"] #view-overview button:hover:not(:disabled),html[
 html[data-ui-system="manifest"] #view-overview button:disabled,html[data-ui-system="manifest"] #view-overview input:disabled,html[data-ui-system="manifest"] #view-overview select:disabled,html[data-ui-system="manifest"] #view-cp button:disabled,html[data-ui-system="manifest"] #view-cp input:disabled,html[data-ui-system="manifest"] #view-cp select:disabled{opacity:.5;cursor:default;}
 html[data-ui-system="manifest"] :is(#view-overview,#view-cp,.vfBar) :is(input:not([type="checkbox"]),select,textarea){background:var(--ui-surface-soft);color:var(--ui-text);font-family:var(--ui-font-body);}
 html[data-ui-system="manifest"] #view-overview input::placeholder,html[data-ui-system="manifest"] #view-cp input::placeholder{color:var(--ui-text-muted);opacity:1;}
-html[data-ui-system="manifest"] #cpTable input[type="checkbox"]{appearance:none;border:0 !important;border-radius:0 !important;position:relative;width:13px;height:13px;background:var(--ui-check-idle);cursor:pointer;}
-html[data-ui-system="manifest"] #cpTable input[type="checkbox"]:checked{background:var(--ui-accent);}
-html[data-ui-system="manifest"] #cpTable input[type="checkbox"]:checked::after{content:'';position:absolute;inset:3px 2px;background:var(--ui-on-accent);clip-path:polygon(0 45%,18% 25%,40% 55%,85% 0,100% 18%,40% 100%);}
 html[data-ui-system="manifest"] .ovDashboardToolbar{margin:8px 0 16px;}
 html[data-ui-system="manifest"] #ovMotionBtn{display:none;}
 html[data-ui-system="manifest"] .ovHome>[data-overview-widget]{border-radius:0 !important;background:transparent;}
@@ -14439,7 +14446,6 @@ html[data-ui-system="manifest"] .ovPremiumHead,html[data-ui-system="manifest"] .
 html[data-ui-system="manifest"] :is(.ovPremiumHead b,.ovBreakdownTitle,.globalFlowTitle,.ovPriorityTitle):where(b),html[data-ui-system="manifest"] :is(.ovPremiumHead b,.ovBreakdownTitle,.globalFlowTitle,.ovPriorityTitle):where(.ovBreakdownTitle),html[data-ui-system="manifest"] :is(.ovPremiumHead b,.ovBreakdownTitle,.globalFlowTitle,.ovPriorityTitle):where(.globalFlowTitle),html[data-ui-system="manifest"] :is(.ovPremiumHead b,.ovBreakdownTitle,.globalFlowTitle,.ovPriorityTitle):where(.ovPriorityTitle){font-family:var(--ui-font-heading);}
 html[data-ui-system="manifest"] .ovHomePageTab{padding:0 16px;height:var(--ui-control-height);background:transparent;}
 html[data-ui-system="manifest"] .ovHomePageTab.isActive{background:var(--ui-text) !important;color:var(--ui-canvas) !important;}
-html[data-ui-system="manifest"] .ovHomePageTab.isActive small{background:transparent !important;color:inherit !important;}
 html[data-ui-system="manifest"] .ovHomePageTab::after{content:none;}
 html[data-ui-system="manifest"] .ovPulseKpi>span{font-size:var(--ui-font-xs);font-weight:500;letter-spacing:.035em;}
 html[data-ui-system="manifest"] .ovPulseKpi>strong{font:500 var(--ui-font-4xl)/1.15 var(--ui-font-heading);margin:6px 0;}
@@ -14681,9 +14687,8 @@ html[data-ui-system="manifest"] [data-ui-migrated] .horizonSummaryLinked{backgro
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#shipTable,.shipCompare,.blDetailTable,.backlogTreeTable) tbody td{border-top:0!important;border-inline:0!important;}
 html[data-ui-system="manifest"] [data-ui-migrated] .colResizer::after{background:transparent!important;}
 html[data-ui-system="manifest"] [data-ui-migrated] .colResizer:hover::after{background:var(--ui-accent)!important;}
-html[data-ui-system="manifest"] #view-lfl input[type="checkbox"],html[data-ui-system="manifest"] #view-lfl input[type="radio"],html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"],html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]{appearance:none!important;width:14px!important;height:14px!important;min-width:14px;position:relative;background:var(--ui-check-idle)!important;cursor:pointer;}
-html[data-ui-system="manifest"] #view-lfl input[type="checkbox"]:checked,html[data-ui-system="manifest"] #view-lfl input[type="radio"]:checked,html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:checked,html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]:checked{background:var(--ui-accent)!important;}
-html[data-ui-system="manifest"] #view-lfl input[type="checkbox"]:checked::after,html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:checked::after{content:'';position:absolute;inset:3px 2px;background:var(--ui-on-accent);clip-path:polygon(0 45%,18% 25%,40% 55%,85% 0,100% 18%,40% 100%);}
+html[data-ui-system="manifest"] #view-lfl input[type="radio"],html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]{appearance:none!important;width:14px!important;height:14px!important;min-width:14px;position:relative;background:var(--ui-check-idle)!important;cursor:pointer;}
+html[data-ui-system="manifest"] #view-lfl input[type="radio"]:checked,html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]:checked{background:var(--ui-accent)!important;}
 html[data-ui-system="manifest"] #view-lfl input[type="radio"]:checked::after,html[data-ui-system="manifest"] [data-ui-migrated] input[type="radio"]:checked::after{content:'';position:absolute;inset:4px;background:var(--ui-on-accent);}
 html[data-ui-system="manifest"] [data-ui-migrated="table-fields"]{border:0!important;border-radius:var(--ui-radius)!important;background:var(--ui-surface)!important;color:var(--ui-text);box-shadow:var(--ui-shadow-overlay)!important;}
 
@@ -14947,55 +14952,47 @@ html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTab
 /* LCW AI çıktı düzenleyicisi · Önizle ve oluştur başlığı (Manifest yüzey/tipografi). */
 html[data-ui-system="manifest"] .lcwaiReview h2{font:600 var(--ui-font-xl)/1.2 var(--ui-font-heading);color:var(--ui-text)}
 
-/* Theme-aware selection controls for the leading column of tables. */
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"],
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]{
+/* Seçim kutusu = dikişli kutu (DESIGN_SYSTEM.md §10.2). Uygulamadaki tüm kare onay kutuları
+   (tablo içindekiler dahil) bu tek bloktan çizilir: boş kutunun tek sınırı güçlü iplik dikişidir;
+   işaretli/kısmi kutu --ui-text zemin, ters iplik ve yüzey renkli tik/çizgi taşır. Tablo satır
+   seçim şeridi (8px, --ui-row-select-width) ayrı sözleşmededir ve burada hariç tutulur. */
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])){
   appearance:none!important;
   box-sizing:border-box;
   position:relative;
   width:14px!important;
   height:14px!important;
   min-width:14px;
-  margin:0;
-  vertical-align:middle;
   border:0!important;
   border-radius:var(--ui-radius)!important;
-  background:var(--ui-check-idle)!important;
+  background:var(--ui-surface)!important;
+  outline:var(--ui-stitch-strong);
+  outline-offset:-1px;
   cursor:pointer;
 }
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:not(:checked):not(:indeterminate)::before,
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:not(:checked):not(:indeterminate)::before{
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])):is(:checked,:indeterminate){
+  background:var(--ui-text)!important;
+  outline:var(--ui-stitch-on-ink);
+}
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])):checked::after{
   content:'';
   position:absolute;
-  inset:2px;
+  inset:3px 2px;
   background:var(--ui-surface);
+  clip-path:polygon(0 45%,18% 25%,40% 55%,85% 0,100% 18%,40% 100%);
 }
-html[data-ui-system="manifest"] [data-ui-migrated] table thead th:first-child input[type="checkbox"]:not(:checked):not(:indeterminate)::before{
-  background:var(--ui-header-bg);
-}
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:is(:checked,:indeterminate),
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:is(:checked,:indeterminate){
-  background:var(--ui-accent)!important;
-}
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:is(:checked,:indeterminate)::before,
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:is(:checked,:indeterminate)::before{
-  content:none;
-}
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:indeterminate::after,
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:indeterminate::after{
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])):indeterminate::after{
   content:'';
   position:absolute;
   inset:6px 3px;
-  background:var(--ui-on-accent);
+  background:var(--ui-surface);
   clip-path:none;
 }
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:focus-visible,
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:focus-visible{
-  outline:2px solid var(--ui-accent);
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])):focus-visible{
+  outline:2px solid var(--ui-accent)!important;
   outline-offset:2px;
 }
-html[data-ui-system="manifest"] [data-ui-migrated] table :is(th:first-child,td:first-child) input[type="checkbox"]:disabled,
-html[data-ui-system="manifest"] [data-ui-migrated] .lcCheck input[type="checkbox"]:disabled{
+html[data-ui-system="manifest"] [data-ui-migrated] input[type="checkbox"]:not(table :is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])):disabled{
   opacity:.45;
   cursor:default;
 }
@@ -15110,6 +15107,18 @@ html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-ba
   outline:2px solid var(--ui-accent) !important;
   outline-offset:1px;
 }
+/* Dikiş dili (DESIGN_SYSTEM.md §10.2) · eylemler. Birincil eylem dikişli etikettir: vurgu zemininin
+   içinde ters iplik. İkincil eylem iç dikiştir: ortak düz çerçeve kalır, içeride süs dikişi. Simge
+   araç çubukları (simge ve açılır ok düğmeleri), menü öğeleri ve sessiz (quiet) eylemler dikişsizdir. Dikiş odak göstergesi değildir:
+   klavye odağında yerini ortak odak halkasına bırakır. */
+html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],[data-action-role="primary"],.lcwaiBtn.is-primary,.lflButton--primary,.lflButtonPrimary,.ocButton--primary,.psaBtn.isPrimary,.upl-btn.accent,.savebar button,.numFilterApply,.cfpApply,.cfpApplySelection,.awPlanBtn,.accessSaveBtn,.uaPrimaryBtn,.iamPrimary,.fcPrimary,.egPrimary,.trxBtnPrimary,.ovHomeDrawerAction,#mailTopicColsSave,#mailTopicEditorSave):not(:focus-visible) {
+  outline:var(--ui-stitch-on-ink) !important;
+  outline-offset:-3px !important;
+}
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn):not(.primary,[data-ui-variant],[data-action-role="primary"],.upl-btn.accent,:focus-visible):not(:is(.tableActionToolbar,.vfBar,#shipSecondaryToolbar,.toolbarMoreMenu) *) {
+  outline:var(--ui-stitch) !important;
+  outline-offset:-4px !important;
+}
 /* Group bands and every subheader keep their own visible boundaries. */
 html[data-ui-system="manifest"] thead tr.groupRow th {
   border-bottom:1px solid var(--ui-group-divider) !important;
@@ -15127,20 +15136,6 @@ html[data-ui-system="manifest"] thead tr.colRow th.groupBoundary {
 html[data-ui-system="manifest"] .miniTable tbody td,
 html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,#shipTable,#backlogTreeTable) tbody td {
   border-bottom:1px solid var(--ui-row-divider) !important;
-}
-/* Native checkbox behavior, keyboard focus and bulk selection remain intact. */
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,#shipTable) :is(thead,tbody) input[type="checkbox"] {
-  appearance:auto;
-  accent-color:var(--ui-accent);
-  width:14px;
-  height:14px;
-  vertical-align:middle;
-  outline:1px solid var(--ui-group-divider);
-  outline-offset:-1px;
-}
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,#shipTable) input[type="checkbox"]:focus-visible {
-  outline:2px solid var(--ui-accent) !important;
-  outline-offset:2px;
 }
 html[data-ui-system="manifest"] .tablewrap tbody tr:has(input[type="checkbox"]:checked) td {
   background:var(--ui-selected) !important;
@@ -15176,19 +15171,6 @@ html[data-ui-system="manifest"] table thead tr.groupRow th{
   box-shadow:inset 0 2px 0 var(--ui-accent)!important;
 }
 html[data-ui-system="manifest"] table thead tr.groupRow th.groupSpacer{box-shadow:none!important;}
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"],
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]:checked{
-  appearance:auto!important;
-  accent-color:var(--ui-accent);
-  background:transparent!important;
-  border:0!important;
-  border-radius:0!important;
-  width:14px!important;
-  height:14px!important;
-  cursor:pointer;
-}
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]::after,
-html[data-ui-system="manifest"] :is(#cpTable,#ordersTable,#kolTable,table) input[type="checkbox"]:checked::after{content:none!important;}
 html[data-ui-system="manifest"] table tbody tr.rowDirty>td:first-child{box-shadow:inset 3px 0 0 var(--ui-warning)!important;}
 /* The logo image carries its frame. The user button keeps a separate hit area. */
 html[data-ui-system="manifest"] .rail .brandMark--image,
@@ -15365,6 +15347,18 @@ html[data-ui-system="manifest"] .globalFlowTooltip .gfTipAlarm {display:none
 }
 html:root[data-ui-system="manifest"] .globalFlowLegend .critical i {background:var(--ui-danger) !important;width:7px;height:7px
 }
+/* İç dikiş (DESIGN_SYSTEM.md §10.2): düzenlenebilir alanın düz sınırı (aşağıdaki ortak alan bloğu)
+   kalır, içeride süs dikişi çizilir. Kapsam alan sınırıyla aynıdır; sınırı kabına devreden iç
+   girişler, pasif/salt okunur alanlar ve ızgara hücresi editörleri (td) dikişsizdir; tarih alanında
+   dikiş metin + takvim düğmesini birlikte saran kaba (.dateFieldWrap) çizilir. Odakta dikiş
+   yerini odak halkasına bırakır. */
+html[data-ui-system="manifest"] :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select,textarea,.pricingRuleSeasonBtn):not(td *,:disabled,[readonly],:focus,.loginForm .inputWrap>input,.endeksmatikMonthControl>input,.dateFieldWrap>.dateKeyboardInput,.pdMfrFields .pdField input),
+html[data-ui-system="manifest"] :is(.psaMultiTrigger:not([aria-disabled="true"]),.lflDimBtn,.lflBreakdownBtn,.oabMultiTrigger,.cpaFieldPickerBtn):not(td *,:disabled,:focus-visible),
+html[data-ui-system="manifest"] .endeksmatikMonthControl:not(td *,:focus-within),
+html[data-ui-system="manifest"] .dateFieldWrap:has(>.dateKeyboardInput:not(:disabled,[readonly])):not(td *,:focus-within) {
+  outline:var(--ui-stitch) !important;
+  outline-offset:-4px !important;
+}
 /* Giriş alanları: düzenlenebilir her alan 1px --ui-field-border sınırıyla (≥3:1) tanınır.
    Yüzey tonu tek başına ayırt edici değildi. Izgara hücresi editörleri (td) tablo sözleşmesinde kalır. */
 html[data-ui-system="manifest"] :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select,textarea,.pricingRuleSeasonBtn):not(td *) {border:1px solid var(--ui-field-border) !important
@@ -15394,6 +15388,13 @@ html[data-ui-system="manifest"] :is(.psaMultiTrigger[aria-disabled="true"],.lflD
 html[data-ui-system="manifest"] .endeksmatikMonthControl:not(td *) {border:1px solid var(--ui-field-border) !important
 }
 html[data-ui-system="manifest"] .endeksmatikMonthControl>input[type="text"] {border:0 !important
+}
+/* Küçük etiketler = dikişli etiket (DESIGN_SYSTEM.md §10.2): tablo dışındaki dolgulu küçük etiket,
+   çip ve sayaçların kenarı dikiştir. Kenarlık yerine içe oturan outline kullanılır; ölçü değişmez.
+   Durum rozetleri (.b-*), Koleksiyon durumu ve tablo içi etiketler tablo sözleşmesindedir. */
+html[data-ui-system="manifest"] :is(.activeFilterToken,.warnChip,.accessModeBadge,.mfpBadge,.mfpChip,.psaPill,.psaStatus,.cpaPill,.umPill,.umChip,.lcBadge,.verHistTag,.sourceRefreshChip,.kolPermMe,.lflScenarioScopeChips span,.lflScenarioFilterChip,.oabDrillChip,.ocComparePickChip,.egRecipientChip,.sendPricingRecipientChip,.dmfChip,.fcChip,.lcwaiChip,.ovNoteCount):not(td *,:focus-visible) {
+  outline:var(--ui-stitch) !important;
+  outline-offset:-1px !important;
 }
 
 /* Studio catalog hierarchy uses the common Manifest palette. */

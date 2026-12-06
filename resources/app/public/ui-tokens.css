@@ -70,6 +70,8 @@
  --ui-stitch-run-y:linear-gradient(180deg,var(--ui-thread-strong) 55%,transparent 0);
  --ui-stitch-bias:repeating-linear-gradient(135deg,var(--ui-thread) 0 1.5px,transparent 1.5px 6px);
  --ui-stitch-bias-on-ink:repeating-linear-gradient(135deg,var(--ui-thread-on-ink) 0 1.5px,transparent 1.5px 6px);
+ /* Kaydırma tutamağı: açık temada koyu dokuma zemin + ters iplik; koyu temada parlamasın diye grup çizgisi + iplik. */
+ --ui-scrollbar-thumb:var(--ui-text);--ui-scrollbar-stitch:var(--ui-stitch-bias-on-ink);
  --ui-knit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M1.2 1.5 4 8.5 6.8 1.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 :root[data-theme="dark"]{
@@ -82,6 +84,7 @@
  --ui-header-bg:#232728;--ui-header-ink:#c9cfcf;--ui-group-header-bg:#2f3434;--ui-group-header-ink:#c9cfcf;
  --ui-check-idle:#474b4c;--ui-row-divider:#2d3131;--ui-group-divider:#474b4c;--ui-field-border:#828787;
  --ui-thread:#e0b85a;--ui-thread-strong:#e0b85a;--ui-thread-on-ink:#a47718;
+ --ui-scrollbar-thumb:var(--ui-group-divider);--ui-scrollbar-stitch:var(--ui-stitch-bias);
  --ui-chart-3:#8fbfe8;--ui-chart-4:#d5b493;--ui-chart-5:#c9c39a;--ui-chart-8:#b2c0d2;
 }
 :root[data-ui-scale="compact"]{--ui-topbar-height:48px;--ui-scale:.9;--ui-font-add:-1px;--ui-control-height:30px;--ui-table-row-height:28px;--ui-table-group-height:25px;--ui-table-head-padding:6px;--ui-table-cell-padding:5px;}

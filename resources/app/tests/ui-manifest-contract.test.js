@@ -63,14 +63,13 @@ const classicFrame = d => {
    ':is(.navActionBtn,.tbtn,.iconbtn,',
    ':is(.tablewrap,.oabTableWrap,.intakeTableWrap) thead',
    ':is(#cpTable,#ordersTable,#kolTable,#shipTable,#backlogTreeTable) tbody',
-   ':is(#cpTable,#ordersTable,#kolTable,#shipTable) :is(thead,tbody) input[type="checkbox"]',
    '.miniTable thead th',
    '.miniTable tbody td',
    '.rail .brandMark--image',
    '#currentUserBtn',
    '.topRefreshMenu button',
    ':is(.toolbarMoreMenu,.railAppearanceMenu,#corporateConnections) :is(',
-   ':is(.topRefreshDetail,.blTip,',
+   ':is(.bpaTip,.ovBdTip,',
    'thead tr.groupRow th',
    'thead tr.colRow th.groupBoundary'
  ];
@@ -177,6 +176,37 @@ test('Stitch language is drawn only from the shared thread tokens',()=>{
  const raw=entries.filter(d=>!d.prop.startsWith('--')&&d.file!=='ui-tokens.css'&&(/\bdashed\b/.test(d.value)||/var\(--ui-thread(?:-strong|-on-ink)?\)/.test(d.value)&&/^(?:border|outline)/.test(d.prop)));
  assert.deepEqual(raw.map(d=>d.file+' '+d.selector+' '+d.prop+':'+d.value),[]);
 });
+// Kontroller (DESIGN_SYSTEM.md §10.2): her kontrol türü dikişini tek ortak kuraldan alır ve
+// dikiş odak göstergesi değildir; etkileşimli kontrolde odakta yerini odak halkasına bırakır.
+test('Controls take their stitch from one shared rule each and yield to the focus ring',()=>{
+ const stitch=entries.filter(d=>d.file==='ui-components.css'&&d.prop==='outline'&&sharedStitch(d));
+ const rule=(start,value)=>{const found=stitch.filter(d=>d.selector.startsWith(start));assert.equal(found.length,1,start);assert.equal(found[0].value,value,start);return found[0].selector;};
+ const strip=':is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])';
+ const guarded=[
+  [':is(.primary,[data-ui-variant="primary"],','var(--ui-stitch-on-ink)',':not(:focus-visible)'],
+  [':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn):not(','var(--ui-stitch)',':focus-visible'],
+  [':is(input:not([type="checkbox"],','var(--ui-stitch)',':focus'],
+  ['nav.tabs button.active','var(--ui-stitch)',':not(:focus-visible)'],
+  [':is(.activeFilterToken,','var(--ui-stitch)',':focus-visible']
+ ];
+ for(const [start,value,focus] of guarded)assert.ok(rule(start,value).includes(focus),start+' focus guard');
+ // İkincil eylemde sessiz (quiet) ve birincil varyant dikişsiz kalır; alanlarda td editörü hariçtir.
+ assert.match(rule(':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn):not(','var(--ui-stitch)'),/:not\(\.primary,\[data-ui-variant\],/);
+ assert.match(rule(':is(input:not([type="checkbox"],','var(--ui-stitch)'),/:not\(td \*,:disabled,\[readonly\],:focus,/);
+ // Seçim kutusu: boş kutunun tek sınırı güçlü iplik; işaretli kutu ters iplik. Satır seçim şeridi hariç.
+ const box='[data-ui-migrated] input[type="checkbox"]:not(table '+strip+')';
+ assert.deepEqual(stitch.filter(d=>d.selector.startsWith(box)).map(d=>[d.selector.slice(box.length),d.value]),[['','var(--ui-stitch-strong)'],[':is(:checked,:indeterminate)','var(--ui-stitch-on-ink)']]);
+ assert.ok(entries.some(d=>d.selector===box+':focus-visible'&&d.prop==='outline'&&d.value==='2px solid var(--ui-accent)'),'checkbox focus ring');
+ assert.ok(read('ui-components.css').includes('table input[type="checkbox"]'+strip),'checkbox exclusion matches the row-selection rail list');
+ // Sekme sayacı ve ipucu dokuma etikettir (koyu zemin + ters iplik).
+ rule(':is(.ovHomePageTab small,','var(--ui-stitch-on-ink)');
+ // Kaydırma çubuğu verev dikiştir; standart scrollbar-color/width genel kuralı onu Chromium'da kapatırdı.
+ const tokens=read('ui-tokens.css');
+ assert.match(tokens,/:root\{[\s\S]*?--ui-scrollbar-thumb:var\(--ui-text\);--ui-scrollbar-stitch:var\(--ui-stitch-bias-on-ink\);/);
+ assert.match(tokens,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-scrollbar-thumb:var\(--ui-group-divider\);--ui-scrollbar-stitch:var\(--ui-stitch-bias\);/);
+ assert.ok(entries.some(d=>d.file==='ui-components.css'&&d.selector==='::-webkit-scrollbar-thumb'&&d.prop==='background-image'&&d.value==='var(--ui-scrollbar-stitch)'));
+ assert.deepEqual(entries.filter(d=>d.selector==='*'&&/^scrollbar-(?:color|width)$/.test(d.prop)).map(d=>d.file),[]);
+});
 test('only the shared, four-token grid range perimeter uses a new inset shadow',()=>{
  const ranges=entries.filter(d=>sharedGridRangePerimeter(d));
  assert.equal(ranges.length,1, 'Shared range border must be defined once in Manifest');
@@ -214,17 +244,29 @@ test('Module containers, KPI cards, empty states and menu items carry the shared
  for(const cls of ['.mfpCard','.mfpTile','.psaCard','.psaKpi','.pricingMetric','.ocWorkspace','.dmPanel','.autoWorkspace','.lcwaiChatMain','.lcTable','.uiState','.kpiGroup','.gfKpi'])assert.ok(frame.includes(cls),cls);
  assert.match(css,/:is\(\.toolbarMoreMenu,\.railAppearanceMenu,#corporateConnections\) :is\([^)]*\) \{border:1px solid var\(--ui-group-divider\) !important;box-shadow:none !important/);
 });
-// Hover ipuçları (hücre önizleme, araç ipucu, grafik ipuçları) tek ortak kuraldan
-// 1px sınır + overlay gölgesi alır; sınırsız beyaz ipucu tablo zemininde kayboluyordu.
-test('Every surface-coloured hover tooltip carries the shared frame from one rule',()=>{
+// Hover ipuçları iki türdür ve her tür görünümünü tek ortak kuraldan alır. Metin ipuçları
+// (araç ipucu, yenileme ayrıntısı, hücre önizleme, salt okunur notu) dokuma etikettir:
+// --ui-text zemin, açık yazı, ters iplik iç dikişi (DESIGN_SYSTEM.md §10.2). Grafik ipuçları
+// seri/durum tonlu veri taşır; yüzey rengini korur ve 1px sınır + overlay gölgesi alır
+// (sınırsız beyaz ipucu tablo zemininde kayboluyordu).
+test('Every hover tooltip takes its frame from one shared rule per kind',()=>{
  const css=read('ui-components.css');
- const m=css.match(/:is\((\.topRefreshDetail,\.blTip,[^)]*)\),\s*html\[data-ui-system="manifest"\] #view-koleksiyon\.kolSpreadsheetWorkspace #kolTable td\.kolSpreadsheetReadonly:hover::after \{border:1px solid var\(--ui-group-divider\) !important;box-shadow:var\(--ui-shadow-overlay\) !important;\}/);
- assert.ok(m,'shared tooltip frame rule');
- const listed=m[1].split(',');
- for(const cls of ['.topRefreshDetail','.blTip','.kolTextPreviewPopup','.bpaTip','.ovBdTip','.ovCollectionMonthTip','.globalFlowTooltip','.backlogChartTooltip'])assert.ok(listed.includes(cls),cls);
- // Hiçbir ipucu kuralı ortak sınırı/gölgeyi geri almaz veya ayrıca tanımlamaz.
- const tipNames=listed.map(c=>c.slice(1)).concat(['kolSpreadsheetReadonly:hover::after']);
- const own=entries.filter(d=>d.file==='ui-components.css'&&/^(border|box-shadow)$/.test(d.prop)&&tipNames.some(n=>d.selector.includes(n))&&!d.selector.startsWith(':is(.topRefreshDetail,.blTip,'));
+ const woven=css.match(/:is\((\.blTip,[^)]*)\),\s*html\[data-ui-system="manifest"\] #view-koleksiyon\.kolSpreadsheetWorkspace #kolTable td\.kolSpreadsheetReadonly:hover::after \{background:var\(--ui-text\) !important;color:var\(--ui-surface\) !important;outline:var\(--ui-stitch-on-ink\) !important;outline-offset:-3px !important;box-shadow:var\(--ui-shadow-overlay\) !important;\}/);
+ assert.ok(woven,'shared woven tooltip rule');
+ const chart=css.match(/:is\((\.bpaTip,[^)]*)\) \{border:1px solid var\(--ui-group-divider\) !important;box-shadow:var\(--ui-shadow-overlay\) !important;\}/);
+ assert.ok(chart,'shared chart tooltip frame rule');
+ const wovenList=woven[1].split(','),chartList=chart[1].split(',');
+ for(const cls of ['.blTip','.topRefreshDetail','.kolTextPreviewPopup'])assert.ok(wovenList.includes(cls),cls);
+ for(const cls of ['.bpaTip','.ovBdTip','.ovCollectionMonthTip','.globalFlowTooltip','.backlogChartTooltip'])assert.ok(chartList.includes(cls),cls);
+ // Hiçbir ipucu kuralı ortak sınırı/gölgeyi/dikişi geri almaz veya ayrıca tanımlamaz;
+ // dokuma ipuçları zemin ve yazı rengini de yalnız ortak kuraldan alır.
+ const shared=d=>d.selector.startsWith(':is(.blTip,')||d.selector.startsWith(':is(.bpaTip,');
+ const wovenNames=wovenList.map(c=>c.slice(1)).concat(['kolSpreadsheetReadonly:hover::after']);
+ const tipNames=wovenNames.concat(chartList.map(c=>c.slice(1)));
+ const targets=(d,names)=>d.selector.split(',').map(s=>s.trim().split(/[\s>+~]+/).pop()).some(tail=>names.some(n=>tail.endsWith('.'+n)||tail.includes('.'+n+':')||tail.includes('.'+n+'.')));
+ const own=entries.filter(d=>d.file==='ui-components.css'&&!shared(d)&&(
+  /^(border|box-shadow|outline)$/.test(d.prop)&&tipNames.some(n=>d.selector.includes(n))||
+  /^(background|background-color|color)$/.test(d.prop)&&targets(d,wovenNames)));
  assert.deepEqual(own.map(d=>`${d.selector} ${d.prop}`),[]);
 });
 test('Main column separators cover both header tiers; classic frames do not add a body grid',()=>{

@@ -712,7 +712,6 @@ input[type=file]{display:none !important;}
 body[data-active-tab="overview"] .vfBar,body[data-active-tab="backlog"] .vfBar,body[data-active-tab="opencosting"] .vfBar{display:none;}
 body[data-active-tab="koleksiyon"] #undoBtn,body[data-active-tab="koleksiyon"] #redoBtn,body[data-active-tab="koleksiyon"] #navCopy,body[data-active-tab="koleksiyon"] #navExcelBtn,body[data-active-tab="koleksiyon"] #navToShipping{display:none !important;}
 body[data-active-tab="koleksiyon"] #cpSuppFobRulesBtn,body[data-active-tab="koleksiyon"] #cpSendPricingBtn,body[data-active-tab="koleksiyon"] #cpDimFilterGroup{display:none !important;}
-*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb, var(--ui-text-muted) 55%, transparent) transparent;}
 ::-webkit-scrollbar{width:10px;height:10px;}
 input[type=date]{height:var(--ui-control-height);}
 .navActionBtn,.vfMenuTrigger,.vfBar select,.toolbar select,.toolbar :is(button,label).tbtn{height:var(--ui-control-height);}
