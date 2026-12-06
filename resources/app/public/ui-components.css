@@ -13574,6 +13574,10 @@ html[data-ui-system="manifest"] .tableFieldsClose {border:0 !important;border-ra
 }
 html[data-ui-system="manifest"] .tableFieldsClose:hover {background:var(--ui-surface-soft) !important
 }
+html[data-ui-system="manifest"] .tableFieldsSearch .ic {color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .tableFieldsEmpty {color:var(--ui-text-muted) !important;font:500 var(--ui-font-xs)/1.35 var(--ui-font-body) !important
+}
 html[data-ui-system="manifest"] .tableFieldsGridHead {border-bottom:0 !important;background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important;font:700 var(--ui-font-2xs)/1 var(--ui-font-heading) !important;letter-spacing:.06em;text-transform:uppercase
 }
 html[data-ui-system="manifest"] .tableFieldsPresetHead {border-radius:var(--ui-radius) !important
