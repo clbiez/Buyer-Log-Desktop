@@ -896,8 +896,6 @@ const quotationReplication = require('./lib/quotation-replication').createQuotat
   // Yerel kullanıcıların Koleksiyon izni, rolü ya da tüm sipariş yetkisi değişince uzak kopyalar yeniden okunur.
   // Fiyat Masası ekibi değişince de (hub'dan gelen yeni revizyon) uzak kopyalar yeniden okunur.
   accessSignature: () => JSON.stringify([quotationStore.loadTeam()._revision, ...quotationLiveProfiles().map(profile => [profile.id, profile.role, userAccess.hasPermission(profile, 'manageAllOrders'), userAccess.effectiveCollectionAccess(profile)]).sort()]),
-  // Yetkisi düşen yerel değişiklik yayımlanmaz (Koleksiyon readonly-preserved emsali): olayı yazan kişi birleşik erişimle düzenleyebilmeli.
-  authorize: (userId, request) => { const profile = userAccess.profileById(userId); return Boolean(profile && profile.enabled !== false && quotationStore.canEdit(profile, request)); },
   onTrace: markStartup,
   onApplied: () => { void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error)); },
 });
@@ -929,7 +927,7 @@ async function syncQuotationTeam() {
   if (!trialWritePolicy.isConfirmed()) return null;
   try {
     const root = (await syncSettings.read()).sharedSyncRoot;
-    const result = quotationStore.syncTeamFromHub(root);
+    const result = await quotationStore.syncTeamFromHub(root);
     if (result.changed) void sharedRevisionStore.update('quotation', { actorId: 'shared-hub' }).catch(error => logRuntimeFailure('sharedRevision', error));
     return result;
   } catch (error) { logRuntimeFailure('quotationTeamSync', error); return null; }

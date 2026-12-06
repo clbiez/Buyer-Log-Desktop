@@ -252,7 +252,7 @@ function applyRequestFieldGroups(merged, a, b) {
   }
   return out;
 }
-/* SATIR DURUMU = OLAYLARIN ARDIŞIK UYGULANMASI (v2026-12-06, 10 cihaz E2E bulguları B1/B2/B8).
+/* SATIR DURUMU = OLAYLARIN ARDIŞIK UYGULANMASI (v2026-12-06, 10 cihaz E2E bulguları B1/B2).
    Eskiden ortak satırın fiyat/onay/drop/silme alanlarının HEPSİ satır updatedAt'i daha yeni olan
    kopyadan alınıyordu. Onay, onay kaldırma ya da model silme updatedAt'i ilerlettiği için fiyatı
    görmemiş (bayat) kopya, başka cihazda daha sonra girilmiş fiyatı da "kazanıyordu": kabul edilmiş
@@ -263,9 +263,8 @@ function applyRequestFieldGroups(merged, a, b) {
    Olayı olmayan (eski) grup için önceki updatedAt kuralı geçerlidir. Tek cihazda olduğu gibi onaylı
    satıra sonradan girilen geçerli fiyat onayı düşürmez; geçersiz (boş) fiyat düşürür.
    Model başına tek onay (patchLine) da aynı kuralla: aynı talepte aynı modelin başka satırına daha
-   sonra verilen onay, önceki onayı kaldırır. Aynı model × üretici hücresinde iki durumlu satır
-   (iki cihazın eşzamanlı aynı üretici eklemesi) en küçük kimlikli satırda birleşir; defterler
-   birleşir, hiçbir olay kaybolmaz.
+   sonra verilen onay, önceki onayı kaldırır. Aynı model × üretici hücresindeki iki durumlu satır
+   (iki cihazın eşzamanlı aynı üretici eklemesi) korunur (ürün kararı açık, bkz. normalizeLines).
    Birleşimin türettiği onay kaldırma olayları (kimlik öneki DERIVED_PREFIX) gerçek olay değildir:
    her birleşimde atılır ve birleşik kümeden yeniden üretilir; böylece birleşim değişmeli,
    birleşmeli ve eşgüçlü kalır (ara birleşim sırası farklı "kaldıran" seçemez). */
@@ -310,7 +309,7 @@ function applyEventState(line, history) {
 function sameGroupState(a, b) {
   return a.price === b.price && Boolean(a.approved) === Boolean(b.approved) && Boolean(a.dropped) === Boolean(b.dropped) && Boolean(a.removed) === Boolean(b.removed);
 }
-/* İki satır kopyası (aynı kimlik ya da aynı hücrede emilen satır). item'in kimliği/yapısı korunur. */
+/* Aynı kimlikli iki satır kopyası (ya da arşiv kaynağın hedefe iletilen satırı). item kimliği/yapısı korunur. */
 const rawHistory = line => (Array.isArray(line && line.history) ? line.history : []);
 const sameOptions = (a, b) => { const x = Array.isArray(a.options) ? a.options : [], y = Array.isArray(b.options) ? b.options : []; return x.length === y.length && (!x.length || JSON.stringify(x) === JSON.stringify(y)); };
 // Saklı defterler sıralıdır (normalizeHistory): aynı olay kümesi aynı kimlik dizisidir. Yalnız son olaya
@@ -339,8 +338,8 @@ function mergeLinePair(item, twin) {
   return unchanged ? item : merged;
 }
 /* Birleşik satır kümesinin normal biçimi (sıradan bağımsız; birleşik kümenin fonksiyonu):
-   1) aynı model × üretici hücresinde: durumlu satırlar en küçük kimlikli durumlu satırda birleşir,
-      durumsuz kopyalar düşer (durumlu yoksa en küçük kimlikli kalır); silinmiş satır hücre saymaz,
+   1) aynı model × üretici hücresinde durumsuz eşzamanlı kopyalar düşer (durumlu yoksa en küçük kimlikli
+      kalır); durumlu satır düşmez; silinmiş satır hücre saymaz,
    2) model başına tek onay: daha sonra başka satıra verilen onay önceki onayı kaldırır,
    3) birleşimin türettiği olaylar yeniden üretilir. */
 function normalizeLines(items) {
@@ -356,23 +355,20 @@ function normalizeLines(items) {
     if (!cells.has(cell)) cells.set(cell, []);
     cells.get(cell).push(item);
   }
-  const drop = new Set(), replace = new Map();
+  const drop = new Set();
   for (const lines of cells.values()) {
     if (lines.length < 2) continue;
-    const stateful = lines.filter(lineHasState).sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    if (stateful.length) {
-      lines.forEach(line => { if (!stateful.includes(line)) drop.add(line); });
-      if (stateful.length > 1) {
-        let survivor = stateful[0];
-        for (const other of stateful.slice(1)) { survivor = mergeLinePair(survivor, other); drop.add(other); }
-        replace.set(stateful[0], survivor);
-      }
-    } else {
+    // Durumlu satır hiçbir zaman düşmez (alternatif fiyat, miktar, taşınan teklif defterlenmez; ikinci model
+    // incelemesi: emme bunları düşürüyordu). Durumsuz eşzamanlı kopya fazlalıktır: hücrede durumlu satır varsa
+    // düşer, yoksa en küçük kimlikli kalır.
+    const stateful = lines.filter(lineHasState);
+    if (stateful.length) lines.forEach(line => { if (!lineHasState(line)) drop.add(line); });
+    else {
       const keep = lines.reduce((best, line) => (String(line.id) < String(best.id) ? line : best));
       lines.forEach(line => { if (line !== keep) drop.add(line); });
     }
   }
-  let out = drop.size || replace.size ? items.filter(item => !drop.has(item)).map(item => replace.get(item) || item) : items.slice();
+  let out = drop.size ? items.filter(item => !drop.has(item)) : items.slice();
   /* Yalnız gereken satırlar incelenir (sıcak yolda bütün defterler sıralanmaz): aynı modelde en az iki
      satırı ve onaylı satırı olan modeller, birleşimin daha önce türettiği olayı taşıyan satırlar ve
      geçerli fiyatı olmadan onaylı görünen satırlar. Diğer satırlar aynen kalır.
