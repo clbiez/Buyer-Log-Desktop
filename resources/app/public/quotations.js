@@ -1484,10 +1484,15 @@
      request'in model+üretici hücrelerini kalan quotation kayıtlarından yeniden
      kurmak gerekir. Yalnız silinen request'in dokunduğu üreticiler uzlaştırılır;
      böylece quotation dışı legacy/manual fiyatlara dokunulmaz. */
-  function qReconcileCollectionAfterRequestRemoval(removedRequest){
-    if(!removedRequest||removedRequest.source!=='collection'||removedRequest.ownerId!==qCurrentUserId())return 0;
+  function qReconcileCollectionAfterRequestRemoval(removedRequest){return qReconcileCollectionForRequest(removedRequest,false);}
+  /* Çöp Kutusu'ndan geri yükleme silmenin tersidir: talep yerel duruma geri
+     eklendikten sonra aynı hücreler yeniden kurulur, böylece silmede Koleksiyon'dan
+     kalkan fiyatlar ve onaylı üretici de geri gelir. */
+  function qReconcileCollectionAfterRequestRestore(restoredRequest){return qReconcileCollectionForRequest(restoredRequest,true);}
+  function qReconcileCollectionForRequest(request,restored){
+    if(!request||request.source!=='collection'||request.ownerId!==qCurrentUserId())return 0;
     const affected=new Map();
-    (removedRequest.items||[]).forEach(item=>{
+    (request.items||[]).forEach(item=>{
       const row=qFindCollectionRow(item),manufacturer=qNorm(item.manufacturer);
       if(!row||!manufacturer)return;
       const key=String(row.id);
@@ -1506,7 +1511,16 @@
       row=qWriteCollectionGroupedValue(row,'pricing',pricing);
 
       const currentConfirmed=qNorm(qCollectionEffectiveValue(row,'confirmedManufacturer')||row.confirmedManufacturer);
-      if(currentConfirmed&&manufacturers.has(currentConfirmed)){
+      if(restored){
+        // Onaylı üretici yalnız en güncel onaylı satır geri yüklenen talepteyse ve
+        // hücre boşsa ya da bu talebin üreticilerinden birini gösteriyorsa geri
+        // yazılır; arada elle seçilmiş başka bir üretici ezilmez.
+        const latestApproved=qLatestApprovedCollectionLine(row);
+        if(latestApproved&&latestApproved.request.id===request.id&&(!currentConfirmed||manufacturers.has(currentConfirmed))){
+          const next=qNorm(latestApproved.item.manufacturer);
+          if(next!==currentConfirmed)row=qWriteCollectionGroupedValue(row,'confirmedManufacturer',next);
+        }
+      }else if(currentConfirmed&&manufacturers.has(currentConfirmed)){
         const remainingApproved=qLatestApprovedCollectionLine(row);
         row=qWriteCollectionGroupedValue(row,'confirmedManufacturer',remainingApproved?qNorm(remainingApproved.item.manufacturer):'');
       }
@@ -1819,10 +1833,10 @@
   async function qDeleteRequest(req){
     if(!req)return false;
     if(!qCanDeleteRequest(req)){qViewOnlyNotice(req);return false;}
-    const msg=qLang('Bu fiyat çalışması yalnızca sizin görünümünüzden kaldırılacaktır. Diğer kullanıcıların kayıtları etkilenmez. Devam edilsin mi?','This quotation request will only be hidden from your view. Other users are not affected. Continue?');
+    const msg=qLang(`Bu fiyat çalışması yalnızca sizin görünümünüzden kaldırılacak ve ${Q_TRASH_DAYS} gün boyunca Çöp Kutusu'ndan eksiksiz geri yüklenebilecek. Diğer kullanıcılar etkilenmez. Devam edilsin mi?`,`This quotation request will only be removed from your view and can be fully restored from the Trash for ${Q_TRASH_DAYS} days. Other users are not affected. Continue?`);
     if(!confirm(msg))return false;
     try{await qApi(`/api/quotations/${encodeURIComponent(req.id)}`,{method:'DELETE'});}
-    catch(err){if(typeof showToast==='function')showToast(err?.message||qLang('Quotation görünümden kaldırılamadı.','Quotation could not be hidden from your view.'));return false;}
+    catch(err){if(typeof showToast==='function')showToast(err?.message||qLang('Fiyat çalışması Çöp Kutusu\'na taşınamadı.','Quotation request could not be moved to the Trash.'));return false;}
     const st=qLoad();st.requests=st.requests.filter(item=>item.id!==req.id);qTableStates.delete(req.id);qPersistLocal();
     // Pricing History qState'ten türediği için request silinince kendiliğinden
     // temizlenir. Collection ise fiyat projection'ını ayrıca tuttuğundan aynı
@@ -1832,8 +1846,81 @@
     const search=document.getElementById('quotationSearch');
     qActiveId=qVisibleRequests(qActiveSource,search?.value||'')[0]?.id||qVisibleRequests(qActiveSource,'')[0]?.id||null;
     if(qWorkspaceMounted)qRenderWorkspaceAll(search?.value||'');else{qRenderNav(search?.value||'');qRenderDetail();}
-    if(typeof showToast==='function')showToast(qLang('Fiyat çalışması görünümünüzden kaldırıldı.','Quotation request hidden from your view.'));
+    if(typeof showToast==='function')showToast(qLang(`Fiyat çalışması Çöp Kutusu'na taşındı; ${Q_TRASH_DAYS} gün içinde geri yükleyebilirsiniz.`,`Quotation request moved to the Trash; you can restore it within ${Q_TRASH_DAYS} days.`));
     return true;
+  }
+
+  /* ÇÖP KUTUSU (v2026-12-06). Silinen fiyat talepleri Q_TRASH_DAYS gün listelenir
+     ve geri yüklenebilir. Kayıt sunucuda hiç silinmediği için geri yüklenen talep,
+     silindiği andan sonraki diğer kullanıcı değişiklikleri dahil eksiksiz döner.
+     Liste yalnız pencere açılınca okunur; sıcak yola yük bindirmez. */
+  const Q_TRASH_DAYS=90;
+  // Çöp Kutusu ucu silme yetkisini ister; yetkisiz kullanıcıya işe yaramayan düğme gösterilmez.
+  function qCanUseTrash(){return typeof window.BLHasCapability!=='function'||window.BLHasCapability('QUOTATIONS.DELETE');}
+  function qTrashDaysLeft(entry){
+    const time=Date.parse(entry?.expiresAt||'');
+    return Number.isFinite(time)?Math.max(0,Math.ceil((time-Date.now())/86400000)):null;
+  }
+  function qTrashRowHtml(entry){
+    const labels=(entry.modelLabels||[]).map(qNorm).filter(Boolean);
+    const extra=Math.max(0,(Number(entry.modelCount)||0)-labels.length);
+    const title=labels.length?`${labels.join(', ')}${extra?` +${extra}`:''}`:qLang('Modelsiz fiyat talebi','Quotation request without models');
+    const left=qTrashDaysLeft(entry);
+    const meta=[
+      `${qSourceLabel(entry.source)} · ${qStatusLabel(entry.status)}`,
+      qNorm(entry.ownerName)||'',
+      qLang(`${Number(entry.modelCount)||0} model · ${Number(entry.manufacturerCount)||0} üretici`,`${Number(entry.modelCount)||0} models · ${Number(entry.manufacturerCount)||0} manufacturers`),
+      entry.deletedAt?qLang(`Silindi: ${qDate(entry.deletedAt)}`,`Deleted: ${qDate(entry.deletedAt)}`):qLang('Silinme tarihi bilinmiyor','Deletion date unknown'),
+      left==null?'':qLang(`${left} gün kaldı`,`${left} days left`),
+    ].filter(Boolean).join(' · ');
+    return `<div class="quotationAccessUser quotationTrashRow" data-trash-row="${qEsc(entry.id)}"><span class="quotationTrashInfo"><strong title="${qEsc(title)}">${qEsc(title)}</strong><small>${qEsc(meta)}</small></span><button type="button" class="tbtn" data-trash-restore="${qEsc(entry.id)}"><svg class="ic"><use href="#i-refresh"/></svg>${qEsc(qLang('Geri Yükle','Restore'))}</button></div>`;
+  }
+  async function qRestoreFromTrash(id){
+    const data=await qApi(`/api/quotations/${encodeURIComponent(id)}/restore`,{method:'POST'});
+    if(!data.request)throw new Error(qLang('Geri yüklenen kayıt alınamadı.','The restored record was not returned.'));
+    const restored=qReplaceRequest(data.request);
+    // Silmede Koleksiyon'dan kaldırılan fiyat ve onaylı üretici geri kurulur.
+    qReconcileCollectionAfterRequestRestore(restored);
+    qRefreshCollection();
+    qActiveId=restored.id;
+    const search=document.getElementById('quotationSearch');
+    if(qWorkspaceMounted)qRenderWorkspaceAll(search?.value||'');else{qRenderNav(search?.value||'');qRenderDetail();}
+    return restored;
+  }
+  function qOpenQuotationTrash(){
+    document.getElementById('quotationTrashModal')?.remove();
+    const overlay=document.createElement('div');overlay.id='quotationTrashModal';overlay.className='warnOverlay quotationAccessOverlay';overlay.dataset.uiMigrated='commercial';
+    overlay.innerHTML=`<div class="modalCard quotationAccessCard" role="dialog" aria-modal="true" aria-labelledby="quotationTrashTitle">
+      <div class="verHistTop"><div><h2 id="quotationTrashTitle">${qEsc(qLang('Çöp Kutusu','Trash'))}</h2></div><button type="button" class="verHistClose" data-trash-close aria-label="${qEsc(qLang('Kapat','Close'))}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <p class="verHistSub quotationTrashSub">${qEsc(qLang(`Sildiğiniz fiyat talepleri ${Q_TRASH_DAYS} gün burada kalır ve tüm modelleri, üretici teklifleri, onayları ve fiyat geçmişiyle geri yüklenebilir. Süre dolunca kayıt listeden düşer. Silme yalnız sizin görünümünüzü etkiler.`,`Quotation requests you delete stay here for ${Q_TRASH_DAYS} days and can be restored with all their models, manufacturer quotes, approvals and price history. After that they leave this list. Deleting only affects your own view.`))}</p>
+      <div class="quotationAccessList" data-trash-list><div class="verHistEmpty">${qEsc(qLang('Yükleniyor…','Loading…'))}</div></div>
+      <div class="verHistFoot"><span style="flex:1"></span><button type="button" class="tbtn" data-trash-close>${qEsc(qLang('Kapat','Close'))}</button></div>
+    </div>`;
+    document.body.appendChild(overlay);
+    let releaseKeyboard=()=>{};
+    const close=()=>{releaseKeyboard();overlay.remove();};
+    releaseKeyboard=window.BLUI?.bindDialogKeyboard(overlay,{onEscape:close})||(()=>{});
+    overlay.querySelectorAll('[data-trash-close]').forEach(button=>button.addEventListener('click',close));
+    overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+    const list=overlay.querySelector('[data-trash-list]');
+    let entries=[];
+    const render=()=>{if(list)list.innerHTML=entries.map(qTrashRowHtml).join('')||`<div class="verHistEmpty">${qEsc(qLang('Çöp Kutusu boş.','The Trash is empty.'))}</div>`;};
+    qApi('/api/quotations/trash').then(data=>{entries=Array.isArray(data.entries)?data.entries:[];render();})
+      .catch(err=>{if(list)list.innerHTML=`<div class="verHistEmpty">${qEsc(err?.message||qLang('Çöp Kutusu okunamadı.','The Trash could not be loaded.'))}</div>`;});
+    list?.addEventListener('click',async event=>{
+      const button=event.target.closest?.('[data-trash-restore]');if(!button)return;
+      const id=button.dataset.trashRestore;
+      button.disabled=true;
+      try{
+        await qRestoreFromTrash(id);
+        entries=entries.filter(entry=>entry.id!==id);render();
+        if(typeof showToast==='function')showToast(qLang('Fiyat talebi geri yüklendi.','Quotation request restored.'));
+      }catch(err){
+        button.disabled=false;
+        if(err?.status===410||err?.status===404){entries=entries.filter(entry=>entry.id!==id);render();}
+        if(typeof showToast==='function')showToast(err?.message||qLang('Fiyat talebi geri yüklenemedi.','Quotation request could not be restored.'));
+      }
+    });
   }
 
   function qPricingEngine(){ return window.BLPricingWorkspaceEngine||null; }
@@ -3064,7 +3151,7 @@
         <button type="button" data-quotation-status-filter="all"><span>${qEsc(qLang('Tümü','All'))}</span><b data-status-count>0</b></button>
       </div>
       <div class="pricingWorkspaceSearch"><input type="search" id="quotationSearch" placeholder="${qEsc(qLang('Model, üretici veya kayıt sahibi ara…','Search model, manufacturer or owner…'))}" autocomplete="off"><span id="quotationCount"></span></div>
-      <div class="pricingWorkspaceHeaderActions"><button type="button" class="tbtn primary" data-q-new-pricing><svg class="ic"><use href="#i-copy-plus"/></svg>${qEsc(qLang('Yeni Fiyat Talebi','New Quotation'))}</button><button type="button" class="tbtn" data-q-open-collection-main><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonu Aç','Open Collection'))}</button><button type="button" class="tbtn" data-q-team title="${qEsc(qLang('Fiyat Masası ekibi: kimin kimin taleplerini görüp düzenleyebileceği (Moderatör yönetir).','Pricing Desk team: who can view and edit whose quotations (managed by the Moderator).'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Ekip Yetkisi','Team Access'))}</button></div></div>
+      <div class="pricingWorkspaceHeaderActions"><button type="button" class="tbtn primary" data-q-new-pricing><svg class="ic"><use href="#i-copy-plus"/></svg>${qEsc(qLang('Yeni Fiyat Talebi','New Quotation'))}</button><button type="button" class="tbtn" data-q-open-collection-main><svg class="ic"><use href="#i-hanger"/></svg>${qEsc(qLang('Koleksiyonu Aç','Open Collection'))}</button><button type="button" class="tbtn" data-q-team title="${qEsc(qLang('Fiyat Masası ekibi: kimin kimin taleplerini görüp düzenleyebileceği (Moderatör yönetir).','Pricing Desk team: who can view and edit whose quotations (managed by the Moderator).'))}"><svg class="ic"><use href="#i-users-group"/></svg>${qEsc(qLang('Ekip Yetkisi','Team Access'))}</button>${qCanUseTrash()?`<button type="button" class="tbtn" data-q-trash title="${qEsc(qLang(`Silinen fiyat talepleri ${Q_TRASH_DAYS} gün burada kalır ve geri yüklenebilir.`,`Deleted quotation requests stay here for ${Q_TRASH_DAYS} days and can be restored.`))}"><svg class="ic"><use href="#i-trash"/></svg>${qEsc(qLang('Çöp Kutusu','Trash'))}</button>`:''}</div></div>
       <div class="pricingWorkspaceGrid"><aside class="pricingWorkspaceNav"><div class="pricingPaneTitle">${qEsc(qLang('Fiyat Talebi Grupları','Quotation Groups'))}</div><div class="verHistNav" id="quotationNav"></div></aside><main class="quotationDetail pricingWorkspaceMain" id="quotationDetail"></main></div>
     </div>`;
     const search=host.querySelector('#quotationSearch');
@@ -3089,6 +3176,7 @@
     host.querySelector('[data-q-new-pricing]')?.addEventListener('click',()=>openSendToPricing({rows:null,count:window.BLCollection?.selectedIds?.().length||0}));
     host.querySelector('[data-q-open-collection-main]')?.addEventListener('click',()=>{if(typeof switchTab==='function')switchTab('koleksiyon');});
     host.querySelector('[data-q-team]')?.addEventListener('click',()=>qOpenTeamAccessModal());
+    host.querySelector('[data-q-trash]')?.addEventListener('click',()=>qOpenQuotationTrash());
     qRenderWorkspaceAll('');return true;
   }
 

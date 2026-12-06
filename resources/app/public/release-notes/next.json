@@ -12,6 +12,17 @@
   },
   "changes": [
     {
+      "id": "pricing-desk-quotation-trash",
+      "type": "feature",
+      "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
+      "title": {"tr": "Silinen fiyat talepleri için 90 günlük Çöp Kutusu", "en": "90-day Trash for deleted quotation requests"},
+      "body": {
+        "tr": "Fiyat Masası'nda sildiğiniz fiyat talepleri artık Çöp Kutusu'na taşınır ve 90 gün boyunca geri yüklenebilir. Geri yüklenen talep tüm modelleri, üretici teklifleri, onayları ve fiyat geçmişiyle döner; silindikten sonra diğer kullanıcıların yaptığı değişiklikler de korunur. Koleksiyon'da silmeyle kalkan fiyatlar ve onaylı üretici de geri gelir. Silme yine yalnız sizin görünümünüzü etkiler. Çöp Kutusu'nu Fiyat Masası başlığındaki düğmeden açabilirsiniz.",
+        "en": "Quotation requests you delete on the Pricing Desk now move to the Trash and can be restored for 90 days. A restored request comes back with all its models, manufacturer quotes, approvals and price history, including changes other users made after you deleted it. Prices and the confirmed manufacturer removed from the Collection by the deletion are restored too. Deleting still affects only your own view. Open the Trash from the button in the Pricing Desk header."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "license-cards-batch-licensor-merge",
       "type": "improvement",
       "module": {"tr": "Lisans Kartları", "en": "License Cards"},
