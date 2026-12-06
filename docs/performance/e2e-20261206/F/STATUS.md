@@ -6,4 +6,5 @@
 - Hipotez (a)–(e): hiçbiri ölçülebilir kök neden değil (README §2).
 - C1 (thumbnail disk kırpması keys() kaldırma): SKIPPED — L2'de CP ilk açılış satırdan tüm görünüre 1623→1832 ms (+13%) ve uzun görev 3826→4506 ms (+18%) KÖTÜLEŞTİ; Koleksiyon −16% gürültüden ayrılamadı. Geri alındı.
 - Güvenlik bulgusu (Main): no-store küçük resimleri hesap ayrımsız CacheStorage'da; oturumsuz 13/200 okunabildi. Uygulanmadı, ürün/güvenlik kararı.
-- Kalan iş: model-image-identity-resolver textKey tek geçiş adayı (koordinatör önerisi, akış D bulgusu) — ölçülüyor.
+- C2 KABUL: model-image-identity-resolver textKey tek geçiş — 30k satır ordersFromRuntime+buildIdentityIndex 210→139 ms (−34%, 7 çift, çakışma yok), çıktı sha256 eşit. Kötüleşen ölçüt yok.
+- Kalan iş: yok (uçtan uca import-plm/lfl istek süresi ölçülmedi).

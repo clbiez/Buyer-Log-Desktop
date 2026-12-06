@@ -3,11 +3,13 @@
 const parse = require('./parse');
 
 function clean(value) { return String(value == null ? '' : value).trim(); }
+/* Tek geçişli Türkçe katlama (eski 7× split/join ile birebir aynı çıktı:
+   hedef harfler kaynak kümede yer almaz, sıra sonucu değiştirmez). CP/Orders
+   kimlik taraması 30k satırda her istekte bu fonksiyonu on binlerce kez çağırır. */
+const TEXT_KEY_FOLD = { 'İ': 'I', 'Ş': 'S', 'Ç': 'C', 'Ö': 'O', 'Ü': 'U', 'Ğ': 'G' }; // i18n-ignore
+const TEXT_KEY_FOLD_RE = /[İŞÇÖÜĞ]/g; // i18n-ignore
 function textKey(value) {
-  let text = clean(value).toUpperCase();
-  [['İ', 'I'], ['I', 'I'], ['Ş', 'S'], ['Ç', 'C'], ['Ö', 'O'], ['Ü', 'U'], ['Ğ', 'G']]
-    .forEach(([a, b]) => { text = text.split(a).join(b); });
-  return text.replace(/\s+/g, ' ').trim();
+  return clean(value).toUpperCase().replace(TEXT_KEY_FOLD_RE, ch => TEXT_KEY_FOLD[ch]).replace(/\s+/g, ' ').trim();
 }
 function orderCodeKey(value) {
   let text = clean(value);

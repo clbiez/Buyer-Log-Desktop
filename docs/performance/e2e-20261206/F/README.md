@@ -4,8 +4,9 @@ Dal: `claude/perf-e2e-f-images` (taban `ccf7201` = main 73eec43 + ölçüm arac�
 konteyneri, 4 vCPU, headless Chromium (kalıcı profil: HTTP disk önbelleği + CacheStorage gerçek).
 Windows/Electron ölçülmedi.
 
-**Ürün kodu değişikliği: YOK.** Tek aday (C1) L2'de gürültüyü aşmadı ve CP ilk açılışta denge
-(trade-off) üretti → geri alındı (SKIPPED). Eklenen: ölçüm betiği `resources/app/scripts/benchmark-e2e-images.js`.
+**Ürün kodu değişikliği: yalnız C2** (`server/lib/model-image-identity-resolver.js` `textKey` tek geçiş,
+çıktı birebir; §3b). C1 L2'de gürültüyü aşmadı ve CP ilk açılışta denge üretti → geri alındı (SKIPPED).
+Eklenen ölçüm betikleri: `scripts/benchmark-e2e-images.js`, `scripts/benchmark-model-image-identity-textkey.js`.
 
 ## 1 · Ölçüm düzeni
 
@@ -84,6 +85,21 @@ Karar: Koleksiyon iyileşmesi görselle ilgisiz `rowsMs`'te de aynı oranda (−
 sıra etkisinden ayrılamıyor; CP ilk açılışta aday ısıtmayı hızlandırıp aynı pencerede daha çok iş yaptığı
 için (150'ye karşı 126 istek) görünür gecikme ve uzun görev medyanı kötüleşiyor (aralıklar çakışıyor).
 Kayıpsız kazanç kanıtlanamadı → geri alındı.
+
+## 3b · Aday C2 — KABUL (koordinatör önerisi, akış D bulgusu)
+
+`textKey` her çağrıda 7× `split/join` (biri no-op `I→I`) yapıyordu; `ordersFromRuntime` (her
+`/api/model-images/import-plm` — sessiz tamamlama dahil — ve `/api/lfl` soğuk kurulumu) ve
+`buildIdentityIndex` 30k satırda on binlerce kez çağırır. Tek geçişli eşleme tablosuna çevrildi.
+Hedef harfler (I,S,C,O,U,G) kaynak kümede olmadığı için sıra sonucu değiştirmez.
+
+`node scripts/benchmark-model-image-identity-textkey.js HEAD` (30k sentetik satır, 7 dönüşümlü çift,
+`c2-textkey-ab.json`): ordersFromRuntime + buildIdentityIndex medyan **210 → 139 ms (−34%)**;
+Main [210, 237, 201.1, 184.1, 214.4, 201.6, 215.1] · aday [139.1, 132.5, 153, 147.6, 133.3, 129.7, 171.7]
+(aralıklar çakışmıyor). Çıktı sha256 eşit (`d17dd6a0ccf3f889`); `textKey`/`orderCodeKey` uç durum
+derleminde (İ/ı/i, birleşik İ̇, ß, ﬁ, boşluklar, null) birebir. Test:
+`tests/model-image-identity-textkey-v20261206.test.js` (eski zincir referans). Yeni bellek yapısı yok.
+Uçtan uca istek süresi (import-plm / lfl) ayrıca ölçülmedi: kademe fonksiyon düzeyi L2.
 
 ## 4 · Kapsam dışı / başka akışa raporlanan bulgular
 

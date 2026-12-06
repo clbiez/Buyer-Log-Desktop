@@ -1,0 +1,34 @@
+{
+ "ref": "HEAD",
+ "rows": 30000,
+ "outputHash": {
+  "before": "d17dd6a0ccf3f889",
+  "after": "d17dd6a0ccf3f889"
+ },
+ "outputsEqual": true,
+ "textKeyEqual": true,
+ "medianMs": {
+  "before": 219.9,
+  "after": 131.9
+ },
+ "samplesMs": {
+  "before": [
+   216.2,
+   243.4,
+   219.9,
+   206.3,
+   236,
+   230.2,
+   219.9
+  ],
+  "after": [
+   122.4,
+   115.6,
+   129.6,
+   145.1,
+   131.9,
+   165.9,
+   135.3
+  ]
+ }
+}
