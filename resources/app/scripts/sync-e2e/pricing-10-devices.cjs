@@ -298,7 +298,7 @@ function invariants(snaps, label) {
     }
   });
   // Kabul edilen her fiyat, defterde (yazanı ve zamanıyla) bulunmalı.
-  for (const a of accepted.filter((x) => x.kind === "price")) {
+  for (const a of accepted.filter((x) => x.kind === "price" && !x.expectedRejected)) {
     snaps.forEach((map, dev) => {
       const req = map.get(a.requestId); if (!req) return;
       const it = lineFrom(req, a.lineId); if (!it) return;
@@ -307,7 +307,7 @@ function invariants(snaps, label) {
   }
   // Son fiyat = aynı satırdaki en geç kabul edilen fiyat (tüm yazımlar aynı makine saatinde).
   const lastPrice = new Map();
-  for (const a of accepted.filter((x) => x.kind === "price")) { const k = a.requestId + "|" + a.lineId; if (!lastPrice.has(k) || lastPrice.get(k).updatedAt < a.updatedAt) lastPrice.set(k, a); }
+  for (const a of accepted.filter((x) => x.kind === "price" && !x.expectedRejected)) { const k = a.requestId + "|" + a.lineId; if (!lastPrice.has(k) || lastPrice.get(k).updatedAt < a.updatedAt) lastPrice.set(k, a); }
   for (const [k, a] of lastPrice) snaps.forEach((map, dev) => {
     const req = map.get(a.requestId); if (!req) return; const it = lineFrom(req, a.lineId); if (!it) return;
     const later = (it.history || []).some((e) => e.type === "offer" && e.at > a.updatedAt);
@@ -427,7 +427,7 @@ async function scenarioConcurrentSameManufacturer() {
   const c = await converge("samemfr-post", () => [...Array(N).keys()]);
   const finalReq = c.snaps[0].get(req.id);
   const cell = (finalReq.items || []).filter((it) => it.manufacturer === mfr && !it.removed);
-  record("S3 aynı üretici iki cihazda eşzamanlı eklenir, ikisi de fiyat girer", c.diffs.length ? "FAIL" : (cell.length > 1 ? "WARN" : "PASS"), { summary: `${out.map((o) => "u" + o.u + ":" + o.status).join(" ")}; hücrede ${cell.length} etkin satır: ${cell.map((it) => it.price).join(" / ")}`, cell: cell.map((it) => ({ id: it.id, price: it.price, rev: it.rev })) });
+  record("S3 aynı üretici iki cihazda eşzamanlı eklenir, ikisi de fiyat girer (tek satırda birleşir, iki teklif defterde)", c.diffs.length || cell.length !== 1 || (cell[0].history || []).filter((e) => e.type === "offer" && ["7,77", "8,88"].includes(e.price)).length !== 2 ? "FAIL" : "PASS", { summary: `${out.map((o) => "u" + o.u + ":" + o.status).join(" ")}; hücrede ${cell.length} etkin satır: ${cell.map((it) => it.price).join(" / ")}`, cell: cell.map((it) => ({ id: it.id, price: it.price, rev: it.rev, offers: (it.history || []).filter((e) => e.type === "offer").map((e) => e.price) })) });
 }
 
 // Hedefli: sahibin birleştirmesi sırasında başka cihazda kaynak talebe fiyat girilmesi.
@@ -559,12 +559,17 @@ async function scenarioAuth() {
   const ve = (await quotations(editor)).requests.find((r) => r.id === req.id);
   const line = (ve.items || []).find((it) => !it.removed);
   const we = await opPrice(editor, ve, line.id, "13,13", { scenario: "revoked-offline" });
+  // Beklenen: yetkisiz yerel değişiklik yayımlanmaz, editör cihazında kurtarma dosyasına alınır (B7).
+  accepted.filter((a) => a.kind === "price" && a.lineId === line.id && a.price === "13,13").forEach((a) => { a.expectedRejected = true; });
   setOffline(editor, false);
   c = await converge("revoke-post", (id) => (id === req.id ? [owner] : [...Array(N).keys()]), { ms: 60000 });
   const ownerLine = lineFrom(c.snaps[owner].get(req.id), line.id);
   const published = ownerLine && ownerLine.price === "13,13";
   const editorStill = c.snaps[editor].has(req.id);
-  record("A3 editörlükten çıkarılan kullanıcının çevrimdışı yazımı yayımlanmaz", published ? "FAIL" : "PASS", { summary: `editör yerel yazım HTTP ${we && we.status}; sahibin cihazında fiyat=${ownerLine && ownerLine.price} (yayımlandı=${published}); eski editör hâlâ listeliyor=${editorStill}` });
+  const preservedDir = path.join(ROOT, "device-" + editor, "local", "quotation-replication-state.json.readonly-preserved");
+  const preserved = fs.existsSync(preservedDir) ? fs.readdirSync(preservedDir).map((name) => JSON.parse(fs.readFileSync(path.join(preservedDir, name), "utf8"))) : [];
+  const kept = preserved.some((entry) => (entry.requests || []).some((r) => r.id === req.id && (r.items || []).some((it) => it.id === line.id && it.price === "13,13")));
+  record("A3 editörlükten çıkarılan kullanıcının çevrimdışı yazımı yayımlanmaz; yerelde kurtarma dosyasında korunur", published || !kept ? "FAIL" : "PASS", { summary: `editör yerel yazım HTTP ${we && we.status}; sahibin cihazında fiyat=${ownerLine && ownerLine.price} (yayımlandı=${published}); editör cihazında kurtarma dosyası=${kept}; eski editör hâlâ listeliyor=${editorStill}` });
   // Fiyat Masası ekibi (Moderatör, cihaz 0) — diğer cihazlara ulaşıyor mu?
   const team = R.check(await R.api(servers[0], "/api/quotations", { cookie: modCookie })).team;
   const t = R.check(await R.api(servers[0], "/api/quotations/team", { method: "PUT", cookie: modCookie, body: { members: { [accountOf(1).id]: "edit", [accountOf(7).id]: "view" }, revision: team._revision } }));

@@ -279,7 +279,24 @@ const LINE_GROUPS = [
 const OFFER_GROUP = LINE_GROUPS[0];
 const eventKey = event => `${event.at}\u0000${event.id}`;
 const isDerived = event => String(event && event.id || '').startsWith(DERIVED_PREFIX);
-function realHistory(list) { return normalizeHistory(list).filter(event => !isDerived(event)); }
+/* Saklı defter normalizeHistory çıktısıdır (sıralı, tekil, geçerli). Tek geçişte bu doğrulanırsa yeniden
+   normalize/sıralama yapılmaz (birleşimin sıcak yolu); aksi hâlde tam normalizasyon. Sonuç aynıdır. */
+function sortedValidHistory(list) {
+  if (!Array.isArray(list) || list.length > MAX_HISTORY) return false;
+  const ids = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const event = list[i];
+    if (!event || typeof event.id !== 'string' || !event.id || typeof event.at !== 'string' || !EVENT_TYPES.has(event.type) || ids.has(event.id)) return false;
+    if (event.id !== cleanId(event.id) || !Number.isFinite(Date.parse(event.at))) return false;
+    if (i && (list[i - 1].at > event.at || (list[i - 1].at === event.at && list[i - 1].id >= event.id))) return false;
+    ids.add(event.id);
+  }
+  return true;
+}
+function realHistory(list) {
+  if (sortedValidHistory(list)) return list.some(isDerived) ? list.filter(event => !isDerived(event)) : list;
+  return normalizeHistory(list).filter(event => !isDerived(event));
+}
 function lastEventOf(history, types) {
   for (let i = history.length - 1; i >= 0; i--) if (types.has(history[i].type)) return history[i];
   return null;
@@ -294,22 +311,29 @@ function sameGroupState(a, b) {
   return a.price === b.price && Boolean(a.approved) === Boolean(b.approved) && Boolean(a.dropped) === Boolean(b.dropped) && Boolean(a.removed) === Boolean(b.removed);
 }
 /* İki satır kopyası (aynı kimlik ya da aynı hücrede emilen satır). item'in kimliği/yapısı korunur. */
+const rawHistory = line => (Array.isArray(line && line.history) ? line.history : []);
+const sameOptions = (a, b) => { const x = Array.isArray(a.options) ? a.options : [], y = Array.isArray(b.options) ? b.options : []; return x.length === y.length && (!x.length || JSON.stringify(x) === JSON.stringify(y)); };
+// Saklı defterler sıralıdır (normalizeHistory): aynı olay kümesi aynı kimlik dizisidir. Yalnız son olaya
+// bakmak yetmez: birleşimin türettiği olay en sona sıralanır ve farklı iki kümeyi eşit gösterebilir.
+const sameEventIds = (a, b) => { const x = rawHistory(a), y = rawHistory(b); if (x.length !== y.length) return false; for (let i = 0; i < x.length; i++) if (!x[i] || !y[i] || x[i].id !== y[i].id) return false; return true; };
 function mergeLinePair(item, twin) {
   const itemAt = String(item.updatedAt || ''), twinAt = String(twin.updatedAt || '');
+  // Sıcak yol: değişmemiş ikiz (aynı damga, revizyon, defter boyu ve son olay) aynen kalır.
+  if (item === twin || (itemAt === twinAt && positiveInt(item.rev, 0) === positiveInt(twin.rev, 0) && sameLineState(item, twin) && sameEventIds(item, twin) && sameOptions(item, twin))) return item;
   const winner = twinAt !== itemAt ? (twinAt > itemAt ? twin : item) : (sameLineState(item, twin) || lineStateKey(twin) <= lineStateKey(item) ? item : twin);
-  const own = realHistory(item.history), theirs = realHistory(twin.history);
-  const history = normalizeHistory([...own, ...theirs]);
+  const ownIds = new Set(rawHistory(item).map(event => event && event.id));
+  const history = normalizeHistory([...rawHistory(item), ...rawHistory(twin)].filter(event => !isDerived(event)));
   const rev = Math.max(positiveInt(item.rev, 0), positiveInt(twin.rev, 0));
   const merged = { ...item, price: winner.price, approved: winner.approved, dropped: winner.dropped, removed: Boolean(winner.removed), updatedAt: winner.updatedAt, updatedBy: winner.updatedBy, history, rev };
   // Ana fiyatın etiketi/notu fiyatla birlikte taşınır: son teklif olayını taşıyan kopyadan (yoksa satır kazananından).
   const offer = lastEventOf(history, OFFER_GROUP.types);
-  const priceSource = offer ? (own.some(event => event.id === offer.id) ? item : twin) : winner;
+  const priceSource = offer ? (ownIds.has(offer.id) ? item : twin) : winner;
   if (priceSource !== item && priceSource.priceLabel !== undefined) { merged.priceLabel = priceSource.priceLabel; merged.priceNote = priceSource.priceNote; }
   if (!(Array.isArray(merged.options) && merged.options.length) && Array.isArray(twin.options) && twin.options.length) merged.options = twin.options;
   applyEventState(merged, history);
   // Geçerli fiyatı olmayan satır onaylı kalamaz (applyLineChange ile aynı kural).
   if (merged.approved && priceNumber(merged.price) == null) merged.approved = false;
-  const itemReal = Array.isArray(item.history) ? item.history.filter(event => !isDerived(event)).length : 0;
+  const itemRaw = rawHistory(item), itemReal = itemRaw.some(isDerived) ? -1 : itemRaw.length;
   const unchanged = winner === item && sameGroupState(merged, item) && history.length === itemReal && rev === positiveInt(item.rev, 0)
     && merged.priceLabel === item.priceLabel && merged.priceNote === item.priceNote && merged.options === item.options;
   return unchanged ? item : merged;
@@ -349,52 +373,61 @@ function normalizeLines(items) {
     }
   }
   let out = drop.size || replace.size ? items.filter(item => !drop.has(item)).map(item => replace.get(item) || item) : items.slice();
-  /* Taban onay: saklı işaret (birleşen satırda mergeLinePair onu defterden türetmiştir). Birleşimin
-     daha önce düşürdüğü satırda (türetilmiş olay taşır) işaret, gerçek defterden yeniden hesaplanır:
+  /* Yalnız gereken satırlar incelenir (sıcak yolda bütün defterler sıralanmaz): aynı modelde en az iki
+     satırı ve onaylı satırı olan modeller, birleşimin daha önce türettiği olayı taşıyan satırlar ve
+     geçerli fiyatı olmadan onaylı görünen satırlar. Diğer satırlar aynen kalır.
+     Taban onay: saklı işaret (birleşen satırda mergeLinePair onu defterden türetmiştir). Birleşimin
+     daha önce düşürdüğü satırda (türetilmiş olay taşır) işaret gerçek defterden yeniden hesaplanır:
      o kaldıran artık yoksa onay geri gelir. Eski (olaysız) satırın işaretine dokunulmaz. */
-  const histories = out.map(item => realHistory(item && item.history));
-  const lastApproval = histories.map(history => lastEventOf(history, LINE_GROUPS[1].types));
-  const base = out.map((item, index) => {
-    if (!item) return false;
-    const derivedBefore = Array.isArray(item.history) && item.history.some(isDerived);
-    const flag = derivedBefore && lastApproval[index] ? lastApproval[index].type === 'approve' : Boolean(item.approved);
-    return flag && priceNumber(item.price) != null;
-  });
-  // Model başına tek onay (talep içi; silinmiş satırlar da patchLine'daki gibi kapsamdadır).
+  const hasDerived = item => rawHistory(item).some(isDerived);
   const byModel = new Map();
   out.forEach((item, index) => { if (item && item.modelKey) { if (!byModel.has(item.modelKey)) byModel.set(item.modelKey, []); byModel.get(item.modelKey).push(index); } });
-  const killedBy = new Map();
+  const histories = new Map(), lastApproval = new Map(), base = new Map();
+  const inspect = index => {
+    if (histories.has(index)) return;
+    const item = out[index], history = realHistory(item.history), last = lastEventOf(history, LINE_GROUPS[1].types);
+    histories.set(index, history); lastApproval.set(index, last);
+    const flag = hasDerived(item) && last ? last.type === 'approve' : Boolean(item.approved);
+    base.set(index, flag && priceNumber(item.price) != null);
+  };
+  const killedBy = new Map(), touched = new Set();
   for (const indexes of byModel.values()) {
-    if (indexes.length < 2 || !indexes.some(index => base[index])) continue;
-    const approvals = indexes.map(index => histories[index].filter(event => event.type === 'approve'));
+    // Fiyatı silindiği için onayı düşen satır da türetilmiş olayını almak üzere incelenir.
+    const special = indexes.filter(index => hasDerived(out[index]) || (priceNumber(out[index].price) == null && (out[index].approved || rawHistory(out[index]).some(event => event && event.type === 'approve'))));
+    special.forEach(index => { inspect(index); touched.add(index); });
+    if (indexes.length < 2) continue;
+    if (!indexes.some(index => out[index].approved || special.includes(index))) continue;
+    indexes.forEach(index => { inspect(index); touched.add(index); });
+    if (!indexes.some(index => base.get(index))) continue;
+    const approvals = indexes.map(index => histories.get(index).filter(event => event.type === 'approve'));
     indexes.forEach((index, k) => {
-      if (!base[index]) return;
-      const mine = lastApproval[index] ? eventKey(lastApproval[index]) : null;
+      if (!base.get(index)) return;
+      const mineEvent = lastApproval.get(index), mine = mineEvent ? eventKey(mineEvent) : null;
       let killer = null;
       approvals.forEach((list, j) => {
         if (j === k) return;
-        const other = indexes[j];
+        const other = indexes[j], otherLast = lastApproval.get(other);
         for (const event of list) {
           // Olaysız (eski) onay yalnız, hâlâ geçerli olaylı bir onay karşısında düşer.
-          if (mine == null ? !(base[other] && lastApproval[other] && eventKey(event) === eventKey(lastApproval[other])) : eventKey(event) <= mine) continue;
+          if (mine == null ? !(base.get(other) && otherLast && eventKey(event) === eventKey(otherLast)) : eventKey(event) <= mine) continue;
           if (!killer || eventKey(event) < eventKey(killer)) killer = event;
         }
       });
       if (killer) killedBy.set(index, killer);
     });
   }
+  if (!touched.size) return out;
   out = out.map((item, index) => {
-    if (!item) return item;
-    const killer = killedBy.get(index), real = histories[index];
-    const hadDerived = Array.isArray(item.history) && item.history.some(isDerived);
+    if (!touched.has(index)) return item;
+    const killer = killedBy.get(index), real = histories.get(index), last = lastApproval.get(index);
     const derived = [];
     if (killer) derived.push({ id: cleanId(`${DERIVED_PREFIX}x-${item.id}-${killer.id}`), type: 'unapprove', at: killer.at, by: killer.by, byName: killer.byName, round: killer.round, source: 'exclusive' });
-    else if (lastApproval[index] && lastApproval[index].type === 'approve' && priceNumber(item.price) == null) {
+    else if (last && last.type === 'approve' && priceNumber(item.price) == null) {
       const offer = lastEventOf(real, OFFER_GROUP.types);
-      if (offer && eventKey(offer) > eventKey(lastApproval[index])) derived.push({ id: cleanId(`${DERIVED_PREFIX}p-${item.id}-${offer.id}`), type: 'unapprove', at: offer.at, by: offer.by, byName: offer.byName, round: offer.round, source: 'merge' });
+      if (offer && eventKey(offer) > eventKey(last)) derived.push({ id: cleanId(`${DERIVED_PREFIX}p-${item.id}-${offer.id}`), type: 'unapprove', at: offer.at, by: offer.by, byName: offer.byName, round: offer.round, source: 'merge' });
     }
-    const approved = base[index] && !killer;
-    if (!derived.length && !hadDerived && approved === Boolean(item.approved)) return item;
+    const approved = base.get(index) && !killer;
+    if (!derived.length && !hasDerived(item) && approved === Boolean(item.approved)) return item;
     return { ...item, approved, history: derived.length ? normalizeHistory([...real, ...derived]) : real };
   });
   return out;

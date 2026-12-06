@@ -65,6 +65,21 @@ function loadTeam() {
    onu kira altında revizyon denetimiyle (CAS) yazar, her cihaz yoklamada yerel önbelleğine alır
    (syncTeamFromHub). Revizyon yalnız artar; büyük revizyon kazanır. */
 function teamHubFile(sharedRoot) { return path.join(path.resolve(sharedRoot), 'BUYER_LOG_SYNC', 'quotations', 'team.json'); }
+/* Ortak klasör yerel veri alanı değildir (atomicWriteJson onu bilinçli olarak reddeder): hub kopyası
+   kira altında geçici dosya + yeniden adlandırmayla yazılır (Windows'ta geçici kilitlere kısa yeniden deneme). */
+function writeHubJsonSync(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${require('crypto').randomUUID()}.tmp`;
+  try {
+    const fd = fs.openSync(temporary, 'wx', 0o600);
+    try { fs.writeFileSync(fd, JSON.stringify(value, null, 2), 'utf8'); try { fs.fsyncSync(fd); } catch (error) { if (!['EPERM', 'EINVAL', 'ENOTSUP', 'EISDIR', 'EBADF'].includes(error && error.code)) throw error; } }
+    finally { fs.closeSync(fd); }
+    for (let attempt = 0; ; attempt++) {
+      try { fs.renameSync(temporary, file); break; }
+      catch (error) { if (!['EACCES', 'EPERM', 'EBUSY'].includes(error && error.code) || attempt >= 5) throw error; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(120, 15 * (2 ** attempt))); }
+    }
+  } finally { try { fs.unlinkSync(temporary); } catch (_) {} }
+}
 function readTeamFile(file) { return fs.existsSync(file) ? normalizeTeam(JSON.parse(fs.readFileSync(file, 'utf8'))) : null; }
 function readLocalTeamForWrite() {
   fs.mkdirSync(path.dirname(TEAM_FILE), { recursive: true });
@@ -102,7 +117,7 @@ function setTeam(profile, members, validUserIds, expectedRevision, { sharedRoot 
     // Hub belgesi ilk kez oluşurken yerel ekipten tohumlanır (yükseltme öncesi kurulan ekip kaybolmaz).
     const hub = readTeamFile(hubFile), local = readLocalTeamForWrite();
     return hub && hub._revision >= local._revision ? hub : local;
-  }, value => atomicWriteJson(hubFile, value)));
+  }, value => writeHubJsonSync(hubFile, value)));
   return writeLocalTeam(saved);
 }
 function syncTeamFromHub(sharedRoot) {
@@ -123,8 +138,7 @@ function syncTeamFromHub(sharedRoot) {
     withFileLeaseSync(hubFile, () => {
       const current = readTeamFile(hubFile);
       if (current && current._revision >= local._revision) return;
-      fs.mkdirSync(path.dirname(hubFile), { recursive: true });
-      atomicWriteJson(hubFile, local);
+      writeHubJsonSync(hubFile, local);
     });
     return { changed: false, published: true, revision: local._revision };
   }
