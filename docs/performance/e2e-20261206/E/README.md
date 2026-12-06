@@ -1,7 +1,7 @@
 # Akış E · Veri yenileme (sunucu refresh hattı) — kanıt
 
 Tarih 2026-12-06 · dal `claude/perf-e2e-e-refresh` · Main referansı `3ac00bc` (= main `73eec43` + ölçüm aracı) ·
-risk P1 · performans kademesi L2 · karar: aşağıda **Sonuç**.
+risk P1 · performans kademesi L2 · karar: süre/eşdeğerlik **PASS**, bellek dengesi için **ürün sahibi kararı gerekir** (§5).
 
 Ortam: Linux bulut konteyneri, 4 vCPU, 16 GB, Node v22.23.5. **Windows/Electron ölçülmedi.** Yalnız sentetik veri
 (`generate-demo-data` seed 7); gerçek iş verisi ve kimlik bilgisi yok.
@@ -368,12 +368,111 @@ kümede; fark ≤ ~250 MiB ve Main'in kendi dağılımının içinde.
 Main'in yazdığı önbellek üzerinde aday: Genel Bakış / CP / Siparişler `X-Page-Cache: hit`, aynı nesil, aynı sha256;
 süreler Main'in aynı kökü yeniden açmasıyla aynı düzeyde (CP 426 ms / 416 ms, Siparişler 586 / 619 ms). **PASS.**
 
+### 4.5 · Bellek odaklı ek seri (Data Model 60k, 3 çift, `--hash` yok) — `l2-model-60k-memory.json`
+
+4.1'de "girdi değişti" yenilemesinin tepe RSS'i adayda yüksek çıktığı için işçi heap'lerini de örnekleyen 3 çift daha
+koşuldu ("kafes vekili" = aynı anda ana + canlı bütün işçilerin JS heap toplamı; `benchmark-post-refresh-window.js`
+ile aynı tanım).
+
+| Senaryo | Ölçü (MiB; süre ms) | Main medyan (ham) | Aday medyan (ham) |
+| --- | --- | --- | --- |
+| Soğuk | yenileme | 52.107 (61.454 / 51.326 / 52.107) | 52.620 (53.374 / 52.620 / 51.399) |
+| Soğuk | tepe RSS | 4.471 (4.471 / 4.132 / 4.743) | 4.313 (4.313 / 4.379 / 4.072) |
+| Soğuk | kafes tepe, committed | 3.097 (3.123 / 2.964 / 3.097) | 3.194 (3.194 / 3.194 / 3.167) |
+| Kaynak değişmeden | yenileme | 52.267 (50.667 / 52.274 / 52.267) | **28.086** (30.956 / 27.296 / 28.086) |
+| Kaynak değişmeden | tepe RSS | 5.302 (5.302 / 5.393 / 5.202) | **4.382** (4.340 / 4.382 / 4.468) |
+| Kaynak değişmeden | kafes tepe, committed | 4.038 (4.038 / 3.955 / 4.048) | **3.392** (3.392 / 3.483 / 2.918) |
+| Kaynak değişmeden | en büyük işçi heap, committed | 2.151 (2.151 / 2.063 / 2.154) | **1.243** (1.243 / 1.244 / 1.012) |
+| Kaynak değişmeden | pencere sonu RSS | 2.618 (2.618 / 2.561 / 3.045) | 3.582 (3.598 / 3.582 / 3.553) ▲ |
+| Kaynak değişmeden | pencere sonu kafes, committed | 2.131 (2.120 / 2.131 / 2.610) | 2.608 (2.608 / 2.602 / 2.655) ▲ |
+| Girdi değişti (değişmeyen yenilemeden sonra) | yenileme | 52.174 (57.382 / 50.554 / 52.174) | 50.368 (53.236 / 46.102 / 50.368) |
+| Girdi değişti | tepe RSS | 5.496 (5.477 / 5.496 / 5.637) | 5.824 (5.824 / 5.648 / 5.837) ▲ |
+| Girdi değişti | tepe heap, ana iş parçacığı | 2.008 (2.008 / 2.017 / 1.982) | 2.707 (2.741 / 2.643 / 2.707) ▲ |
+| Girdi değişti | kafes tepe, committed | 3.864 (3.781 / 3.864 / 4.002) | 3.941 (3.976 / 3.876 / 3.941) |
+| Girdi değişti | kafes tepe, used | 3.746 (3.666 / 3.746 / 3.870) | 3.732 (3.769 / 3.689 / 3.732) |
+| Son yenilemeden 15 sn sonra | boşta RSS | 3.327 (3.143 / 3.327 / 3.495) | 3.334 (3.517 / 3.334 / 3.258) |
+
+**Neden [Doğrulandı — tek tanı çifti, iş parçacığı başına heap zaman serisi]:** fark işçilerde değil, **ana iş
+parçacığında henüz toplanmamış çöptedir**; canlı veri iki kolda aynıdır.
+
+| An (tanı çifti) | Main: ana heap used · işçiler | Aday: ana heap used · işçiler |
+| --- | --- | --- |
+| Değişmeyen yenileme, pencere sonu | 1.286 MiB · 1 işçi 714 MiB | **1.825 MiB** · 1 işçi 712 MiB |
+| Sonraki yenilemenin başı (birkaç sn sonra) | 1.287 MiB | **898 MiB** |
+| Sonraki (değişen) yenileme, ana heap tepe (+13–14 sn) | 2.035 MiB | 2.751 MiB |
+| Sonraki yenileme, kafes tepe (projeksiyon işi sırasında) | 3.788 MiB | 3.870 MiB |
+
+Okuma: Main'de 25 sn'lik projeksiyon yazımı sırasında büyük GC'ler eski çalışma zamanı kopyasını toplar; adayda
+yenileme o iş olmadan bittiği için eski kopya (~0,5 GB) pencere sonunda henüz toplanmamıştır ve birkaç saniye sonra,
+başka hiçbir eylem olmadan 1.825 → 898 MiB'a düşer (yani tutulmuyor). İşçilerin tuttuğu kaynak kopyası iki kolda aynıdır
+(tek işçi, ~712 MiB). Sonraki değişen yenilemede ana iş parçacığı heap tepesi GC zamanlaması nedeniyle daha yüksek
+örneklenir; ana + işçi toplamının tepe değeri (kafes: used 3.746 → 3.732, committed 3.864 → 3.941) aynı düzeydedir.
+Süreç RSS'i ise bu sırada **gerçekten ~%5–6 (≈ +300 MiB) daha yüksek** görülür: iki bağımsız seride 6 örneğin 6'sında
+aynı yön (Main 5.340–5.637, aday 5.590–5.860).
+
 <!-- L2-TABLES-END -->
 
 ## 5 · Sonuç
 
 <!-- VERDICT-BEGIN -->
-L2 serileri tamamlanınca yazılacak.
+### Kazanç (kanıtlı)
+
+- **Geçerli olduğu yol:** yalnız **Data Model (veritabanı)** yolu ve yalnız kaynak + override'lar + bağlam
+  değişmediğinde. Sahanın kullandığı yol budur.
+- Kaynak değişmeden yenileme, 60k: **59,9 → 31,9 sn (−%47)** (4.1) ve **52,3 → 28,1 sn (−%46)** (4.5); ilk serinin
+  süre örnekleriyle birlikte 9 dönüşümlü çiftin 9'unda aynı yön, kollar arası örtüşme yok.
+- Aynı yenilemede: pencere (POST → P&G işareti) 84,9 → 56,8 sn; tepe RSS 5.334 → 4.507 MiB; ana + işçi heap tepe
+  4.038 → 3.392 MiB; yenileme sonrası en uzun blok 182 → 82 ms; yeni nesil yazımı (30 MB+ gzip) yok.
+- Aynı mekanizmanın ölçülmeyen ama kaynakta doğrulanan yan etkileri: yalnız LFL / kısmi hedef yenilemesi ve
+  "bağlantıyı sına" artık CP/Siparişler önbelleğini geçersiz kılmaz; önbellek nesli sabit kaldığı için Backlog
+  varyantları ve okuma modeli veri kümeleri geçerli kalır.
+
+### Değişmeyen satırlar
+
+- **xlsx yolu:** kazanç yok (soğuk 24,7 → 23,8 sn, sıcak 12,4 → 11,8 sn, değişen 23,7 → 22,5 sn; hepsi örtüşen
+  aralıklar). Bu yol Main'de zaten yeniden kullanıyordu. Bellek ve bloklar aynı düzeyde.
+- **Data Model soğuk ve girdi değişti:** süre aynı (64,5 → 62,9 sn; 60,0 → 60,0 sn).
+- **Yenileme sonrası pencere (mevcut araç, 6 çift):** süre, blok sayısı, ana heap aynı düzeyde.
+- **Çıktı eşdeğerliği:** iki seride 18/18 satır eşit — HTTP projeksiyonları, etkin nesildeki modül dosyaları (sha256),
+  anlık görüntü içerik anahtarı, P&G arşivi. `changed` senaryosunda tek ham bayt farkı ölçüm betiğinin not yazdığı
+  anın saatidir (`_notesAt`). Kısmi yenileme, senkron/yayın ve hata yolu kodu değişmedi.
+
+### Kötüleşen satırlar (ölçüldü)
+
+| Satır | Main | Aday | Değerlendirme |
+| --- | ---: | ---: | --- |
+| Değişmeyen yenilemeden sonra pencere sonu RSS (60k) | 2.618 MiB | 3.582 MiB | Ana iş parçacığında henüz toplanmamış eski kopya (~0,5 GB heap). Birkaç sn içinde düşer; son yenilemeden 15 sn sonraki boşta RSS eşit (3.327 / 3.334). Canlı veri artmıyor. |
+| Değişmeyen yenilemeyi izleyen **değişen** yenilemede tepe RSS (60k) | 5.398 · 5.496 MiB | 5.689 · 5.824 MiB | **+%5–6, tekrarlanabilir** (6/6). Ana + işçi JS heap tepesi aynı (used 3.746 → 3.732). GC zamanlaması; kaçak değil. Üç yenilemelik dizinin süreç-ömrü tepe RSS'i ≈ 5,5 → 5,8 GB. |
+| Soğuk yenilemede kafes tepe, committed (60k) | 3.097 MiB | 3.194 MiB | +%3 (3/3), neden **[Bilinmiyor]**: iki kol bu senaryoda aynı işi yapar. Aynı ölçünün diğer serideki tepe RSS'i ters yönde (4.471 → 4.313). Gürültü olarak sınıflandıramadım. |
+| "Yenileme sonrası en uzun blok" (mevcut araç) | 217 · 149 ms | 352 · 153 ms | 6 çiftte >200 ms blok sayısı iki kolda da 3; aynı kod yolu. Gürültü [Muhtemel]. |
+| Güncellemeden sonraki ilk yenileme | — | — | Kazanç yok (girdi anahtarları eski özetle üretilmiş); Main ile aynı maliyet. Kötüleşme değil. |
+
+### Karar
+
+- Süre kazancı ve eşdeğerlik: **PASS** (L2).
+- Bellek: değişmeyen yenilemenin kendi tepe değeri **düşüyor**; ancak onu izleyen değişen yenilemede süreç tepe
+  RSS'i **≈ +300 MiB (+%5–6)** ölçülüyor. Ortak kural 1 ("bir metrik iyileşirken başka bir metrik kötüleşiyorsa
+  ürün sahibi kararı gerekir") gereği bu çalışma **PASS olarak işaretlenmedi: süre ↔ tepe RSS dengesi için ürün
+  sahibi kararı gerekir.**
+- Önerim: **kabul.** Gerekçe: (1) kazanç sahanın her "değişiklik yok" yenilemesinde ~%47; (2) artan şey canlı veri
+  değil, sonraki büyük GC'de toplanan çöp — ana + işçi JS heap tepesi aynı; (3) en kötü tepe değeri belirleyen
+  projeksiyon işi sırasındaki işçi heap'i değişmedi; (4) değişmeyen yenilemede tepe RSS ~0,8–0,9 GB düşüyor.
+  Karşı gerekçe: 8.0.29–8.0.35 OOM geçmişi ve bu ölçümün Node'da yapılması — Electron'da (4 GB işaretçi kafesi,
+  farklı GC baskısı) aynı dizinin tepe değeri **ölçülmedi**.
+- Değişiklik dalda duruyor; PR açılmadı, merge edilmedi. Reddedilirse `7236f4b` ve `06b50aa` geri alınır
+  (ölçüm aracı ve kanıt bağımsızdır).
+
+### Doğrulanmamış
+
+- Windows / Electron (süre, bellek, GC davranışı). Saha verisi (~569 MiB kaynak) ile ölçüm yok.
+- Gerçek Data Model sorgu süresi (sentetik vekil JSON dosyası okur); sahada kazanç yüzdesi sorgu süresi kadar seyrelir.
+- Çok kullanıcılı senkron altında davranış: kod yolu değişmedi ama 10 cihaz simülasyonu ve tam `npm test` koşulmadı
+  (koordinatör entegrasyonda koşacak). Koşulan: değişen işlevlere dokunan 50 test dosyası + i18n bekçisi, hepsi geçti.
+- Sahada "kalıcı kaydı değiştirmeyen eşleme onarımı"nın görülüp görülmediği.
+- Koordinatör tabanındaki tarayıcılı 19,1 sn'lik xlsx sıcak yenileme ile tarayıcısız 11–12 sn arasındaki fark.
+- Kullanıcıya görünen metin yok; sürüm notu gerekirse öneri — TR: "Veri yenileme: Data Model kaynağında veri
+  değişmediyse sayfa önbelleği yeniden üretilmez; yenileme belirgin biçimde kısalır." · EN: "Data refresh: when
+  Data Model data is unchanged, the page cache is no longer rebuilt, so the refresh finishes noticeably faster."
 <!-- VERDICT-END -->
 
 ## 6 · Atlanan adaylar ve öneriler
