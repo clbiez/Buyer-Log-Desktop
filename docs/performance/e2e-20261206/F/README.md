@@ -94,9 +94,11 @@ Kayıpsız kazanç kanıtlanamadı → geri alındı.
 Hedef harfler (I,S,C,O,U,G) kaynak kümede olmadığı için sıra sonucu değiştirmez.
 
 `node scripts/benchmark-model-image-identity-textkey.js HEAD` (30k sentetik satır, 7 dönüşümlü çift,
-`c2-textkey-ab.json`): ordersFromRuntime + buildIdentityIndex medyan **210 → 139 ms (−34%)**;
-Main [210, 237, 201.1, 184.1, 214.4, 201.6, 215.1] · aday [139.1, 132.5, 153, 147.6, 133.3, 129.7, 171.7]
-(aralıklar çakışmıyor). Çıktı sha256 eşit (`d17dd6a0ccf3f889`); `textKey`/`orderCodeKey` uç durum
+iki bağımsız koşu): ordersFromRuntime + buildIdentityIndex medyan **210 → 139 ms (−34%)** ve
+**219.9 → 131.9 ms (−40%, `c2-textkey-ab.json`)**.
+Koşu 1: Main [210, 237, 201.1, 184.1, 214.4, 201.6, 215.1] · aday [139.1, 132.5, 153, 147.6, 133.3, 129.7, 171.7].
+Koşu 2: Main [216.2, 243.4, 219.9, 206.3, 236, 230.2, 219.9] · aday [122.4, 115.6, 129.6, 145.1, 131.9, 165.9, 135.3].
+Her iki koşuda aralıklar çakışmıyor. Çıktı sha256 eşit (`d17dd6a0ccf3f889`); `textKey`/`orderCodeKey` uç durum
 derleminde (İ/ı/i, birleşik İ̇, ß, ﬁ, boşluklar, null) birebir. Test:
 `tests/model-image-identity-textkey-v20261206.test.js` (eski zincir referans). Yeni bellek yapısı yok.
 Uçtan uca istek süresi (import-plm / lfl) ayrıca ölçülmedi: kademe fonksiyon düzeyi L2.
