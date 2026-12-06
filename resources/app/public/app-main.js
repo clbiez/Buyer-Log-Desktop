@@ -11367,7 +11367,7 @@ const CP_RM_DATA_REASONS=new Set(['cp-projection-loaded','server-cp-deferred','c
 const cpRM={
   epoch:0,seq:0,signature:'',spec:null,rows:null,total:0,generation:'',
   windows:new Set(),pending:new Map(),wanted:new Set(),flushQueued:false,repaintFrame:0,
-  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,earlyResult:null,
+  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,earlyResult:null,flight:null,
 };
 let cpRMEnabledCache=null;
 function cpReadModelEnabled(){
@@ -11773,8 +11773,6 @@ function renderCPFromReadModel(){
     cpRMRequestFacets(spec,signature);
     return true;
   }
-  const seq=++cpRM.seq,started=performance.now();
-  if(!cpRM.rows)renderCorePageLoadingState('cp');
   // Erken pencere tam satırlara bağlanır: tam satırlar geldiğinde ekrandaki pencere, tazeleme sorgusu BEKLENMEDEN tam satır
   // nesneleriyle (düzenlenebilir) hemen yeniden çizilir — eski yolun yükleme sonundaki çizimiyle aynı an. Sorgu ardından gider.
   const bound=cpRM.earlyResult;
@@ -11788,11 +11786,18 @@ function renderCPFromReadModel(){
     // Eski yolun yükleme sonundaki çizimi PLM Artwork/Fabric ayrıntılarını da eşitlerdi (renderCPNow); aynı an, aynı çağrı.
     cpPlmDetailsSync();
   }
+  // Aynı görünümün ilk pencere sorgusu yoldayken art arda gelen çizim çağrıları yeni istek açmaz (aynı yanıtı bekler):
+  // her yinelenen istek ~0,6 MB pencere gövdesi + işçi işiydi. İmza veri sayacını içerir; veri değişimi yeni sorgu açar.
+  if(cpRM.flight&&cpRM.flight.signature===signature&&cpRM.flight.seq===cpRM.seq)return true;
+  const seq=++cpRM.seq,started=performance.now();
+  if(!cpRM.rows)renderCorePageLoadingState('cp');
+  const flight=cpRM.flight={signature,seq};
   // Erken pencere yanıtı (cpRMEarlyWindow) aynı görünüm ve veri içinse bir kez yeniden kullanılır; ikinci sorgu açılmaz.
   const early=cpRM.early;cpRM.early=null;
   const reuse=early&&early.payload&&early.signature===signature&&early.epoch===cpRM.epoch&&!state.cp;
   // Önce ilk pencere (satırlar görünür), sayaçlar ardından: tek işçide sıraya girer.
   (reuse?Promise.resolve(early.payload):cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW))).then(payload=>{
+    if(cpRM.flight===flight)cpRM.flight=null;
     if(seq!==cpRM.seq)return;
     cpRM.generation=String(payload.generation||'');cpRM.transient=0;
     const result=payload.result||{};
@@ -11804,8 +11809,11 @@ function renderCPFromReadModel(){
     if(currentActiveTab()!=='cp'){_deferredTabRenders.add('cp');return;}
     cpRMPaintTable();
     cpRecordRowsVisible('readModel',started,{rows:cpRM.total,queryMs:payload.timing&&payload.timing.queryMs,computeMs:payload.timing&&payload.timing.computeMs,reused:payload.timing&&payload.timing.reused===true});
-    cpRMRequestFacets(spec,signature);
+    // Erken pencere sayaç istemez: tam satırlar gelince giden tazeleme sorgusu ister (açılıştaki harita/hazırlık işleri
+    // fazladan bir sayaç işinin arkasında beklemez).
+    if(!reuse)cpRMRequestFacets(spec,signature);
   }).catch(error=>{
+    if(cpRM.flight===flight)cpRM.flight=null;
     if(seq!==cpRM.seq)return;
     // Satır kaydı için iptal edildi: kayıt bitince tablo yeniden ister (cpRowSaveSettled).
     if(error&&error.aborted){cpRM.signature='';return;}

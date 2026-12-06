@@ -70,10 +70,10 @@ function client({cp=null,computedEnabled=true,startupReady=true}={}){
     applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true,columns:[]}),cpRMSignature:()=>JSON.stringify([ctx.cpRM.epoch,'tr','view']),renderCorePageLoadingState(){},cpRMQueryBody:()=>({}),cpPlmDetailsSync(){calls.plmSync=(calls.plmSync||0)+1;},
     currentActiveTab:()=>'cp',renderCP(){calls.renders++;},cpComputedEnabled:()=>computedEnabled,_deferredTabRenders:{add:tab=>calls.deferred.push(tab)},
     cpRMPost(url,field,body){calls.posts.push([url,field]);return new Promise((resolve,reject)=>{settle={resolve,reject};});},
-    cpRMResetStore(signature){ctx.cpRM.rows=[];ctx.cpRM.signature=signature;},cpRMPlace(){},cpRMRequestFacets(){},cpRecordRowsVisible(){},
+    cpRMResetStore(signature){ctx.cpRM.rows=[];ctx.cpRM.signature=signature;},cpRMPlace(){},cpRMRequestFacets(){calls.facets=(calls.facets||0)+1;},cpRecordRowsVisible(){},
     cpRMDecorate(rows,computed,registry){calls.order.push(registry?'decorate+registry':'decorate');return rows;},
     cpRMPaintTable(){calls.order.push('paint');}});
-  vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,earlyResult:null,windows:new Set()};
+  vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,earlyResult:null,flight:null,windows:new Set()};
     var cpComputed={readyOnce:false};var primaryScreenReadySignaled=${startupReady};const CP_RM_WINDOW=200;
     ${extractFunction(SOURCE,'cpRMEarlyWindow')};${extractFunction(SOURCE,'renderCPFromReadModel')};
     globalThis.render=renderCPFromReadModel;globalThis.s={state,cpRM,cpComputed};`,ctx);
@@ -111,16 +111,20 @@ test('early window: the legacy load is not blocked; one parallel window query; a
   assert.equal(calls.posts.length,1,'erken yanıt yeniden kullanılır; ikinci sorgu yok');
   assert.deepEqual(calls.order,['decorate+registry','paint'],'görsel kaydı çizimden önce uygulanır');
   assert.equal(ctx.s.cpRM.early,null,'erken yanıt bir kez tüketilir');
+  assert.equal(calls.facets||0,0,'erken pencere sayaç istemez: sayaçlar tam satırlar gelince tazeleme sorgusuyla istenir (harita/hazırlık işleri gecikmez)');
   // Tam satırlar geldi (veri olayı imzayı geçersiz kılar): aynı pencere yeni sorgu BEKLENMEDEN tam satır nesneleriyle
   // (düzenlenebilir) hemen yeniden çizilir; tazeleme sorgusu her zamanki gibi ardından gider.
   vm.runInContext("state.cp={rows:[]};cpRM.signature='';cpRM.epoch++;",ctx);
   assert.equal(ctx.render(),true);
   assert.deepEqual(calls.order,['decorate+registry','paint','decorate+registry','paint'],'yeniden bağlama eşzamanlı (sorgu yanıtı beklenmez)');
   assert.equal(calls.posts.length,2,'tazeleme sorgusu yine gider');
+  assert.equal(ctx.render(),true);assert.equal(calls.posts.length,2,'aynı görünümün sorgusu yoldayken yinelenen çizim çağrısı yeni istek açmaz');
+  assert.equal(calls.order.length,4,'yoldaki sorgu beklenirken yeniden bağlama/çizim de yinelenmez');
   assert.equal(ctx.s.cpRM.earlyResult,null,'yeniden bağlama bir kez');
   assert.equal(calls.plmSync,1,'eski yolun yükleme sonu çizimindeki PLM ayrıntı eşitlemesi aynı anda çalışır');
-  ctx.s.cpRM.signature='';assert.equal(ctx.render(),true);
-  assert.equal(calls.order.length,4,'sonraki çizimler yeniden bağlamaz');
+  resolve(payload());await tick();
+  assert.equal(calls.facets,1,'tazeleme yanıtı sayaçları ister');
+  assert.equal(ctx.s.cpRM.flight,null,'yanıt gelince yoldaki sorgu kaydı kalkar');
 });
 
 test('early window loses the race: full rows arrive first → response is ignored and the legacy table opens as before',async()=>{
