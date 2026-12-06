@@ -249,6 +249,8 @@ function summarizeTrace(events, startTs, endTs) {
       await interactPaint(tab, 'all-scroll-50000px', scrollTable, [tableSel, 50000], tableSel);
       await interactPaint(tab, 'all-scroll-200000px', scrollTable, [tableSel, 200000], tableSel);
       await sw('overview', 'nav'); await sw(tab, 'all-return-after-scroll');
+      // --return-twice (akış J tanısı): aynı kaydırma konumuna, arada kaydırma olmadan ikinci dönüş.
+      if (flag('--return-twice')) { await sw('overview', 'nav'); await sw(tab, 'all-return-after-scroll2'); }
       await interactPaint(tab, 'all-scroll-top', scrollTable, [tableSel, -100000000], tableSel);
       await interact(tab, 'all-sort-header', clickHeader, [tableSel + ' thead tr.colRow th[data-k]:nth-of-type(4)']);
       await interact(tab, 'all-search-3char', typeSearch, [tab === 'cp' ? 'cpSearch' : 'ordersSearch', 'tri']);

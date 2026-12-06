@@ -1,0 +1,33 @@
+taban n 3 aday n 3
+Uzak kaydırma · uzun görev toplamı (4 adım)    taban  3269 [2954,3844,3269]                 aday  1361 [1361,1759,1147]                 fark -1908
+Uzak kaydırma · boyama adedi (4 adım)          taban    15 [14,15,15]                       aday     8 [8,8,8]                          fark -7
+Uzak kaydırma · en uzun görev                  taban   364 [364,383,343]                    aday   281 [281,373,236]                    fark -83
+Uzak kaydırma · uzun görev adedi (4 adım)      taban    16 [16,18,16]                       aday     8 [8,10,8]                         fark -8
+Uzak kaydırma · boş kalma (görünür, ort. ms)   taban   249 [244,272,249]                    aday   232 [232,254,210]                    fark -17
+Uzak kaydırma · DOM düğümü (adım sonu, ort.)   taban 15542 [15542,15542,15542]              aday 15542 [15542,15542,15542]              fark 0
+Uzak kaydırma · yerleşme (ort. ms)             taban  1001 [928,1299,1001]                  aday   544 [544,617,533]                    fark -457
+  CP 50000 · uzun görev toplamı                taban   820 [1105,820,752]                   aday   359 [359,534,298]                    fark -461
+  CP 50000 · boyama adedi                      taban     4 [4,4,4]                          aday     2 [2,2,2]                          fark -2
+  CP 50000 · boş kalma (görünür ms)            taban   224 [204,243,224]                    aday   242 [213,285,242]                    fark +18
+  CP 50000 · en uzun görev                     taban   277 [364,277,221]                    aday   281 [281,349,219]                    fark +4
+  CP 200000 · uzun görev toplamı               taban   869 [842,1251,869]                   aday   321 [321,452,292]                    fark -548
+  CP 200000 · boyama adedi                     taban     4 [4,4,4]                          aday     2 [2,2,2]                          fark -2
+  CP 200000 · boş kalma (görünür ms)           taban   317 [319,317,276]                    aday   227 [227,232,207]                    fark -90
+  CP 200000 · en uzun görev                    taban   336 [336,383,271]                    aday   243 [243,373,192]                    fark -93
+  Sip. 50000 · uzun görev toplamı              taban  1030 [460,1030,1142]                  aday   329 [329,447,254]                    fark -701
+  Sip. 50000 · boyama adedi                    taban     4 [3,4,4]                          aday     2 [2,2,2]                          fark -2
+  Sip. 50000 · boş kalma (görünür ms)          taban   232 [187,232,281]                    aday   214 [214,250,189]                    fark -18
+  Sip. 50000 · en uzun görev                   taban   341 [204,341,343]                    aday   240 [240,299,177]                    fark -101
+  Sip. 200000 · uzun görev toplamı             taban   547 [547,743,506]                    aday   326 [352,326,303]                    fark -221
+  Sip. 200000 · boyama adedi                   taban     3 [3,3,3]                          aday     2 [2,2,2]                          fark -1
+  Sip. 200000 · boş kalma (görünür ms)         taban   267 [267,296,216]                    aday   250 [272,250,201]                    fark -17
+  Sip. 200000 · en uzun görev                  taban   263 [263,295,217]                    aday   241 [242,241,236]                    fark -22
+Kaydırma 5000 px + başa (4 adım) · UG toplamı  taban   971 [1011,971,949]                   aday   906 [987,906,806]                    fark -65
+Dönüş (Tümü) · UG toplamı (tüm tekrarlar)      taban  1077 [1136,1077,1013]                 aday  1075 [1079,1075,974]                  fark -2
+Dönüş kaydırılmışken · UG toplamı              taban  1089 [912,1089,1128]                  aday  1078 [964,1403,1078]                  fark -11
+Sıralama · UG toplamı                          taban   813 [813,689,1097]                   aday   756 [732,972,756]                    fark -57
+Arama + temizle · UG toplamı                   taban  1876 [1876,2078,1810]                 aday  1970 [1989,1970,1708]                 fark +94
+Sayfa boyutu Tümü↔50 · UG toplamı              taban  1413 [1269,1413,1504]                 aday  1314 [1314,1520,1270]                 fark -99
+Uzak kaydırma boyama görevleri (>=120 ms): taban n 35 medyan 263 · aday n 12 medyan 242
+Eşdeğerlik: yapısal 77/78 durum 78/78 ham 77/78 farklar: 3:first:orders yapısal
+Bellek (GC sonrası): taban 272 MiB/29116 düğüm | 272 MiB/29142 düğüm | 272 MiB/29223 düğüm · aday 272 MiB/29111 düğüm | 272 MiB/29106 düğüm | 272 MiB/29142 düğüm
