@@ -59,15 +59,41 @@ function jsonValue(value,dateFn,key){
 
 /* Şema başına derlenmiş klon: aynı anahtar listesi tek nesne literal'iyle kurulur (V8 hızlı
    nesne şekli; normalizeRows JSON.parse çıktısındaki hızda çalışır). Değer düşmesi gereken
-   (undefined/işlev/simge) satır ya da '__proto__' anahtarı genel yola (jsonValue) düşer. */
+   (undefined/işlev/simge) satır ya da '__proto__' anahtarı genel yola (jsonValue) düşer.
+   İç içe düz nesneler (_partial, _backlogExcel …) de aynı derlenmiş yoldan geçer: satır başına
+   ~40 anahtarlık genel jsonValue gezintisi yerine şema başına bir literal. Dizi, toJSON'lu değer
+   (Date dahil) ve sarmalayıcı nesne genel yolda kalır. İç nesnede derlenen şema sayısı ve anahtar
+   sayısı sınırlıdır: veri anahtarlı sözlük gibi sınırsız biçim üreten nesne genel yola düşer. */
+const MAX_NESTED_SHAPES=64,MAX_NESTED_KEYS=96;
+function compileShape(keys){
+  // Anahtarlar JSON dizgesi olarak gömülür (enjeksiyon yok); '__proto__' literal'de prototip atar.
+  return keys.includes('__proto__')?null:new Function('r','c','return {'+keys.map(key=>{const k=JSON.stringify(key);return k+':c(r['+k+'],'+k+')';}).join(',')+'};');
+}
 function createRowCloner(dateFn){
-  const compiled=new Map();let dropped=false;
+  const compiled=new Map(),nested=new Map();let dropped=false;
+  const nestedBuilder=keys=>{
+    if(keys.length>MAX_NESTED_KEYS)return null;
+    const signature=keys.join('\u0001');
+    let build=nested.get(signature);
+    if(build===undefined){
+      if(nested.size>=MAX_NESTED_SHAPES)return null;
+      build=compileShape(keys);nested.set(signature,build);
+    }
+    return build;
+  };
   const convert=(value,key)=>{
     if(value===null)return null;
     switch(typeof value){
       case 'string':case 'boolean':return value;
       case 'number':return Number.isFinite(value)?value:null;
-      case 'object':{const out=jsonValue(value,dateFn,key);if(out===undefined)dropped=true;return out;}
+      case 'object':{
+        if(!Array.isArray(value)&&typeof value.toJSON!=='function'&&!(value instanceof Number||value instanceof String||value instanceof Boolean)){
+          const build=nestedBuilder(Object.keys(value));
+          // İç değer düşerse `dropped` işaretlenir; satırın tamamı genel yoldan yeniden kurulur.
+          if(build)return build(value,convert);
+        }
+        const out=jsonValue(value,dateFn,key);if(out===undefined)dropped=true;return out;
+      }
       default:dropped=true;return undefined;
     }
   };
@@ -75,11 +101,7 @@ function createRowCloner(dateFn){
     if(row===null||typeof row!=='object'||Array.isArray(row)||typeof row.toJSON==='function')return jsonValue(row,dateFn,'');
     const keys=Object.keys(row),signature=keys.join('\u0001');
     let build=compiled.get(signature);
-    if(build===undefined){
-      // Anahtarlar JSON dizgesi olarak gömülür (enjeksiyon yok); '__proto__' literal'de prototip atar.
-      build=keys.includes('__proto__')?null:new Function('r','c','return {'+keys.map(key=>{const k=JSON.stringify(key);return k+':c(r['+k+'],'+k+')';}).join(',')+'};');
-      compiled.set(signature,build);
-    }
+    if(build===undefined){build=compileShape(keys);compiled.set(signature,build);}
     if(!build)return jsonValue(row,dateFn,'');
     dropped=false;
     const out=build(row,convert);

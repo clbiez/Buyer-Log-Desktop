@@ -4,6 +4,8 @@
 // docs/performance/e2e-20261206/I/README.md içinde). Her çağrı YENİ süreçte koşulur (ilk açılış = soğuk JIT).
 //   node scripts/benchmark-backlog-open-inprocess.js --app-root <kök>/resources/app --cap <dizin> [--task v3-items]
 //     [--calls 1] [--then delivery-items] [--fixed-now <ISO>] [--prof <dosya.cpuprofile>] [--dump <json>]
+// --delivery-model: Teslimat Riski okuma modelini (okuma modeli işçisi payı) varsayılan ayarlarla iki adımda koşar
+//   (tarih anahtarları → analiz) ve yanıt gövdesinin SHA-256'sını verir; gövdede generatedAt vardır, eşdeğerlik için --fixed-now gerekir.
 // --then: ilk görevden sonra aynı süreçte (satır belleği isabetiyle, üretimdeki sıra) ikinci görevi koşar.
 // Çıktı (tek satır JSON): faz süreleri (ms), satır sayısı, serileştirilmiş çıktının SHA-256'sı, heap/RSS.
 // Saat açık girdidir: --fixed-now ile `new Date()` ve Date.now() sabitlenir (eşdeğerlik karşılaştırması için).
@@ -11,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v
 const { performance } = require('node:perf_hooks');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const app = path.resolve(arg('--app-root', path.join(__dirname, '..'))), cap = path.resolve(arg('--cap', '.'));
-const taskKind = arg('--task', 'v3-items'), calls = Number(arg('--calls', 1)), fixedNow = arg('--fixed-now', null), prof = arg('--prof', null), dump = arg('--dump', null), thenKind = arg('--then', null);
+const taskKind = arg('--task', 'v3-items'), calls = Number(arg('--calls', 1)), fixedNow = arg('--fixed-now', null), prof = arg('--prof', null), dump = arg('--dump', null), thenKind = arg('--then', null), deliveryModel = process.argv.includes('--delivery-model');
 
 if (fixedNow) {
   const Native = Date, fixed = new Native(fixedNow).getTime();
@@ -66,6 +68,20 @@ wrap(items, 'buildDelivery', 'deliveryBuild');
     const s = performance.now(), result = tasks.buildBacklog(thenKind, source, next), buildMs = performance.now() - s;
     const s2 = performance.now(), json = tasks.serialize(result, 'api'), serializeMs = performance.now() - s2;
     out.then = { task: thenKind, buildMs: Math.round(buildMs), serializeMs: Math.round(serializeMs), phases: Object.fromEntries(Object.entries(phases).map(([key, value]) => [key, Math.round(value)])), count: result.count ?? null, bytes: Buffer.byteLength(json), hash: crypto.createHash('sha256').update(json).digest('hex') };
+  }
+  if (deliveryModel) {
+    const zlib = require('node:zlib'), model = require(path.join(app, 'server/lib/read-model/backlog-v3-model'));
+    const Engine = require(path.join(app, 'public/backlog-delivery-engine.js')), Insights = require(path.join(app, 'public/backlog-delivery-insights.js'));
+    const file = files.filter(name => name.endsWith('-backlog-delivery-items.v8')).sort()[0];
+    const buffer = zlib.gzipSync(Buffer.from(tasks.serialize(tasks.buildBacklog('delivery-items', source, v8.deserialize(fs.readFileSync(path.join(cap, file))).params), 'api')), { level: 4 });
+    const run = (payload, request) => { const result = model.execute({ datasetKey: 'bench', buffer: payload, request }); return { body: JSON.parse(zlib.gunzipSync(Buffer.from(result.buffer)).toString('utf8')), timing: result.timing }; };
+    const request = { panel: 'delivery', delivery: { settings: { ...Engine.DEFAULT_SETTINGS }, bounds: null, today: Engine.defaultOrdinal(new Date()), lang: 'tr', preferences: Insights.defaultPreferences(), customRules: [], catalog: null, ordinals: null } };
+    const first = run(buffer, request);
+    request.delivery.ordinals = { token: 'bench', values: first.body.dateKeys.map(key => { const value = Engine.defaultOrdinal(Engine.valueOfDateKey(key)); return Number.isFinite(value) ? value : null; }) };
+    const second = run(null, request);
+    out.deliveryModel = { decodeMs: Math.round(first.timing.decodeMs), datesMs: Math.round(first.timing.computeMs), analysisMs: Math.round(second.timing.computeMs), orders: second.body.model?.orderCount ?? null,
+      hash: crypto.createHash('sha256').update(JSON.stringify(second.body)).digest('hex') };
+    model._releaseAll();
   }
   if (session) { const profile = await new Promise((resolve, reject) => session.post('Profiler.stop', (error, value) => error ? reject(error) : resolve(value.profile))); fs.writeFileSync(prof, JSON.stringify(profile)); }
   const memory = process.memoryUsage();

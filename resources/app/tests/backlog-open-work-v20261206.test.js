@@ -80,3 +80,48 @@ test('Satır belleği isabetinde sipariş kapsamı (tarih yaması, ufuk, yetki s
     assert.equal(scoped,2);
   }finally{parse.applyDateOverrides=original;tasks._clearRowsMemo();}
 });
+
+test('V3 kayıt klonu: iç içe düz nesneler derlenmiş yoldan geçer, sonuç JSON gidiş-dönüşüyle aynı',()=>{
+  const tasks=require('../server/lib/compute-tasks'),items=require('../server/lib/read-model/backlog-v3-items');
+  const apiDate=value=>JSON.parse(tasks.serialize({v:value})).v;
+  const roundTrip=row=>JSON.parse(tasks.serialize(row));
+  const clone=items.createRowCloner(apiDate);
+  // Gerçek şablon satırları (_partial, _backlogExcel: dizi, tarih, null ve iç nesne taşır).
+  const orders=Array.from({length:30},(_,index)=>order(index,{retail:new Date(2026,11,1+index%9)}));
+  const rows=parse.buildBacklogTemplateRows(orders,{},ov(),{});
+  assert.ok(rows.length>0&&rows.every(row=>row._backlogExcel&&typeof row._backlogExcel==='object'&&row._partial));
+  assert.deepStrictEqual(rows.map(clone),rows.map(roundTrip));
+  // Çekişmeli iç değerler: düşen değer, sarmalayıcı, toJSON, dizi, '__proto__', sınıf örneği, null prototip.
+  const proto=Object.defineProperty({ok:2},'__proto__',{value:{polluted:true},enumerable:true});
+  const hostile=[
+    {n:{a:1,b:undefined,c:'x'}},{n:{a:1,f:()=>1}},{n:{s:Symbol('s'),d:new Date(2026,0,2)}},
+    {n:{num:new Number(3),str:new String('s'),bool:new Boolean(false),nan:NaN,inf:-Infinity}},
+    {n:{t:{toJSON:()=>({z:1})},arr:[1,undefined,{d:new Date('2026-03-09T21:00:00.000Z'),u:undefined}],bad:new Date('x')}},
+    {n:{deep:{deeper:{deepest:{d:new Date(2026,5,30),u:undefined,k:null}}}}},
+    {n:proto},{n:Object.assign(Object.create(null),{a:1,inner:{b:2}})},{n:new Map([[1,2]])},{n:{'a"b':1,"c'd":{'e\n(F)':2,'`${process.exit(1)}`':3}}},
+    {n:{1:'bir',b:'iki',0:'sıfır'}},{n:new Number(5)},{n:[{a:{b:new Date(2026,0,2)}}]},
+  ];
+  assert.deepStrictEqual(hostile.map(clone),hostile.map(roundTrip));
+  assert.deepStrictEqual(hostile.map(clone).map(row=>JSON.stringify(row)),hostile.map(roundTrip).map(row=>JSON.stringify(row)),'anahtar sırası da aynı');
+  assert.equal(({}).polluted,undefined,'prototip kirlenmez');
+  // Sınırsız biçim (veri anahtarlı sözlük) ve çok anahtarlı iç nesne genel yola düşer; sonuç yine aynı.
+  const dictionaries=Array.from({length:150},(_,index)=>({n:{['kod-'+index]:{d:new Date(2026,0,1+index%20),u:index%2?undefined:1}}}));
+  const wide={n:Object.fromEntries(Array.from({length:200},(_,index)=>['k'+index,index%3?new Date(2026,0,1+index%20):{x:index}]))};
+  assert.deepStrictEqual([...dictionaries,wide].map(clone),[...dictionaries,wide].map(roundTrip));
+  // Sınır dolduktan sonra da bilinen satır biçimi doğru klonlanır.
+  assert.deepStrictEqual(rows.map(clone),rows.map(roundTrip));
+});
+
+test('V3 kayıt klonu: iç nesne biçimi bir kez derlenir, derlenen iç biçim sayısı sınırlıdır',()=>{
+  const items=require('../server/lib/read-model/backlog-v3-items');
+  const Native=Function;let compiled=0;
+  globalThis.Function=new Proxy(Native,{construct(target,args){compiled++;return Reflect.construct(target,args);},apply(target,self,args){compiled++;return Reflect.apply(target,self,args);}});
+  try{
+    const clone=items.createRowCloner(value=>value.toISOString());
+    for(let index=0;index<50;index++)clone({a:index,n:{b:index,m:{c:index}}});
+    assert.equal(compiled,3,'satır + iki iç biçim birer kez derlenir (iç nesne genel jsonValue gezintisine düşmez)');
+    compiled=0;
+    for(let index=0;index<500;index++)clone({a:index,n:{['kod-'+index]:1}});
+    assert.ok(compiled<=64,'sınırsız iç biçim derlenmez: '+compiled);
+  }finally{globalThis.Function=Native;}
+});
