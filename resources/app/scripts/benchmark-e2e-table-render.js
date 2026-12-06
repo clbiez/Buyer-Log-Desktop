@@ -5,6 +5,8 @@
 // DOM'unun SHA-256 özeti alınır (Main/aday eşdeğerliği). --trace ile adım başına ana iş parçacığı dökümü
 // (betik / stil / layout / paint / GC) yazılır; iz açıkken süreler şişer, kabul ölçümünde KULLANILMAZ.
 //   node scripts/benchmark-e2e-table-render.js --app-root <kök>/resources/app --rows 30000 --repeats 5 --out /tmp/a.json
+// --mode first : yalnız ilk CP/Siparişler açılışı + sütun şeması çözümleme süresi (kısa koşu; çok örnek için).
+// --mode all   : sayfa boyutu "Tümü" (sanal pencere): dönüş, pencere değiştiren kaydırma, sıralama.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), net = require('node:net'), crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -12,10 +14,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const flag = name => process.argv.includes(name);
 const app = path.resolve(arg('--app-root', path.join(__dirname, '..'))), rows = Number(arg('--rows', 30000)), out = path.resolve(arg('--out', 'table-render.json'));
-const repeats = Number(arg('--repeats', 5)), traceOn = flag('--trace'), dumpDir = arg('--dump-html', '');
+const repeats = Number(arg('--repeats', 5)), traceOn = flag('--trace'), dumpDir = arg('--dump-html', ''), mode = arg('--mode', 'default');
 const { initializeBenchmarkState } = require(path.join(app, 'scripts/lib/startup-benchmark'));
 const delay = ms => new Promise(r => setTimeout(r, ms));
-const report = { app, rows, repeats, trace: traceOn, startedAt: new Date().toISOString(), server: {}, steps: [], errors: [] };
+const report = { app, rows, repeats, mode, trace: traceOn, startedAt: new Date().toISOString(), server: {}, steps: [], errors: [] };
 const save = () => fs.writeFileSync(out, JSON.stringify(report, null, 2));
 let server, browser;
 
@@ -198,8 +200,31 @@ function summarizeTrace(events, startTs, endTs) {
   const clickRowCheck = ([sel, n]) => { const boxes = document.querySelectorAll(sel + ' tbody input.rowChk'); if (!boxes[n]) throw Error('no row checkbox'); boxes[n].click(); };
   const clickCell = ([sel, r, c]) => { const td = document.querySelector(sel + ' tbody td[data-r="' + r + '"][data-c="' + c + '"]'); if (!td) throw Error('no cell'); td.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); td.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); td.click(); };
 
+  // Sütun şeması çözümleme süresi (yalnız --mode first): küresel işlev sarılır, ürün kodu değişmez.
+  if (mode === 'first') await page.evaluate(() => { window.__schemaMs = {}; const original = window.resolveTableColumnSchemas; window.resolveTableColumnSchemas = function (tableKey) { const t = performance.now(); try { return original.apply(this, arguments); } finally { window.__schemaMs[tableKey] = Math.round(((window.__schemaMs[tableKey] || 0) + performance.now() - t) * 10) / 10; } }; });
   // 1) İlk açılışlar
   await sw('cp', 'first'); await sw('orders', 'first'); await sw('overview', 'nav');
+  if (mode === 'first') { report.schemaResolveMs = await page.evaluate(() => window.__schemaMs); report.status = 'passed'; return; }
+  if (mode === 'all') {
+    const setSize = ([sel, value]) => { const table = document.querySelector(sel), bar = document.getElementById(table.id.replace('Table', 'TableToolbar')), select = bar && bar.querySelector('[data-range-size]'); if (!select) throw Error('no range select'); select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); };
+    for (const [tab, tableSel] of [['cp', '#cpTable'], ['orders', '#ordersTable']]) {
+      await sw(tab, 'all-open');
+      await interact(tab, 'all-size-all', setSize, [tableSel, 'all']);
+      report.steps.push({ label: tab + ':all-dom', virtual: await page.evaluate(sel => { const t = document.querySelector(sel), b = t.tBodies[0]; return { tr: b.rows.length, spacers: b.querySelectorAll('tr.virtualSpacerRow').length, virtualState: Boolean(b._virtualState) }; }, tableSel) });
+      for (let i = 1; i <= repeats; i++) { await sw('overview', 'nav'); await sw(tab, 'all-repeat' + i); }
+      await interact(tab, 'all-scroll-5000px', scrollTable, [tableSel, 5000]);
+      await interact(tab, 'all-scroll-50000px', scrollTable, [tableSel, 50000]);
+      await interact(tab, 'all-scroll-200000px', scrollTable, [tableSel, 200000]);
+      await sw('overview', 'nav'); await sw(tab, 'all-return-after-scroll');
+      await interact(tab, 'all-scroll-top', scrollTable, [tableSel, -100000000]);
+      await interact(tab, 'all-sort-header', clickHeader, [tableSel + ' thead tr.colRow th[data-k]:nth-of-type(4)']);
+      await interact(tab, 'all-search-3char', typeSearch, [tab === 'cp' ? 'cpSearch' : 'ordersSearch', 'tri']);
+      await interact(tab, 'all-search-clear', typeSearch, [tab === 'cp' ? 'cpSearch' : 'ordersSearch', '']);
+      await interact(tab, 'all-size-50', setSize, [tableSel, '50']);
+      await sw('overview', 'nav');
+    }
+    report.status = 'passed'; return;
+  }
   // 2) Tekrar dönüşler: Genel Bakış → CP → Siparişler → Genel Bakış (taban betikteki sıra: cp, ardından orders)
   for (let i = 1; i <= repeats; i++) { await sw('cp', 'repeat' + i); await sw('orders', 'repeat' + i); await sw('overview', 'nav'); }
   // 3) Etkileşimler + eşdeğerlik
