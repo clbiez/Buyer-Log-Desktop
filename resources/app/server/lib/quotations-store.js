@@ -536,6 +536,51 @@ function requestsForUser(profile, options = {}) {
     hiddenIds: includeHidden ? Object.keys(hidden) : [],
   };
 }
+/* ÇÖP KUTUSU (v2026-12-06). "Sil" fiyat talebini yalnız silen kullanıcının
+   görünümünden kaldırır (diğer kullanıcılar etkilenmez); kayıt depoda BÜTÜN kalır
+   ve başka cihaz/kullanıcı değişiklikleri ona işlemeye devam eder. Çöp Kutusu bu
+   gizleme damgasından türetilir: ayrı bir kopya tutulmaz, bu yüzden geri yükleme
+   yapısı gereği eksiksizdir (kopya ile asıl kayıt ayrışamaz, alan seçimi yoktur).
+   TRASH_RETENTION_DAYS dolunca kayıt kutudan düşer ve gizleme kalıcı olur; asıl
+   kayıt yine silinmez (diğer kullanıcıların verisidir, ömrünü RETENTION_YEARS belirler). */
+const TRASH_RETENTION_DAYS = 90;
+const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+function trashExpiresAt(deletedAt) {
+  const time = Date.parse(deletedAt || '');
+  return Number.isFinite(time) ? new Date(time + TRASH_RETENTION_MS).toISOString() : '';
+}
+// Okunamayan damga süresi dolmuş sayılmaz: bilinmeyen tarih, kaydı geri yüklenemez yapmaz.
+function isTrashExpired(deletedAt, at = Date.now()) {
+  const time = Date.parse(deletedAt || '');
+  return Number.isFinite(time) && at - time > TRASH_RETENTION_MS;
+}
+function trashEntry(request, deletedAt) {
+  const models = new Map();
+  for (const item of [...(request.items || []).filter(line => !line.removed), ...(request.models || [])]) {
+    if (item.modelKey && !models.has(item.modelKey)) models.set(item.modelKey, item.modelCode || item.modelKey);
+  }
+  const manufacturers = new Set((request.items || []).filter(line => !line.removed).map(line => line.manufacturer.toLocaleUpperCase('tr-TR')));
+  return {
+    id: request.id, source: request.source, status: request.status, private: request.private,
+    ownerId: request.ownerId, ownerName: request.ownerName,
+    createdAt: request.createdAt, updatedAt: request.updatedAt,
+    deletedAt, expiresAt: trashExpiresAt(deletedAt),
+    modelCount: models.size, manufacturerCount: manufacturers.size,
+    modelLabels: [...models.values()].slice(0, 3),
+  };
+}
+function trashForUser(profile, options = {}) {
+  const at = Number.isFinite(options.at) ? options.at : Date.now();
+  const store = loadStore();
+  const hidden = loadVisibility(profile).hidden;
+  const canView = typeof options.canView === 'function' ? options.canView : null;
+  const entries = store.requests
+    .filter(request => hidden[request.id] && !request.archived && !isTrashExpired(hidden[request.id], at)
+      && (!canView || canEdit(profile, request) || teamCanView(profile, request) || canView(request)))
+    .map(request => trashEntry(request, hidden[request.id]))
+    .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)) || a.id.localeCompare(b.id));
+  return { retentionDays: TRASH_RETENTION_DAYS, entries };
+}
 function hideRequest(profile, id) {
   const store = loadStore();
   const request = findRequest(store, id);
@@ -545,11 +590,17 @@ function hideRequest(profile, id) {
   saveVisibility(profile, visibility);
   return request;
 }
-function restoreRequest(profile, id) {
+function restoreRequest(profile, id, options = {}) {
+  const at = Number.isFinite(options.at) ? options.at : Date.now();
   const store = loadStore();
   const request = findRequest(store, id);
   if (!request || request.archived) return null;
   const visibility = loadVisibility(profile);
+  const deletedAt = visibility.hidden[request.id];
+  if (!deletedAt) return request;
+  if (isTrashExpired(deletedAt, at)) {
+    throw Object.assign(new Error(`Bu fiyat talebi ${TRASH_RETENTION_DAYS} günlük Çöp Kutusu süresini doldurdu. / This quotation request is past the ${TRASH_RETENTION_DAYS}-day Trash period.`), { code: 'QUOTATION_TRASH_EXPIRED', statusCode: 410 });
+  }
   delete visibility.hidden[request.id];
   saveVisibility(profile, visibility);
   return request;
@@ -1051,6 +1102,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
