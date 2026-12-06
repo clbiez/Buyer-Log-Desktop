@@ -13,7 +13,18 @@ const FILE = path.join(SERVER_DATA_ROOT, 'quotations.json');
 const DOCUMENT_ID = 'quotations.json';
 const { createDocumentApi } = require('./delta-store');
 let documents = createDocumentApi(null);
-function attachDeltaStore(store) { documents = createDocumentApi(store); return documents; }
+/* ÇÖKME PENCERESİ (v2026-12-06, 10 cihaz E2E F1): saveStore legacy dosyayı eşzamanlı (dayanıklı)
+   yazar, delta journal'ına yansıtma ateşle-unuttur; HTTP 200 journal kalıcı olmadan döner. Süreç bu
+   pencerede ölürse yeniden açılışta yetkili delta eski kaydı döndürüyor, kabul edilmiş son fiyatlar
+   her cihazdan kayboluyordu. Delta yetkiliyken ilk okumada legacy dosyanın revizyonu daha büyükse
+   (yalnız çökmede olur: bu belge eşler arası kanaldan gelmez, delta ancak aynı saveStore'dan ilerler)
+   legacy kazanır ve deltaya yeniden yansıtılır. Süreç başına bir kez; sıcak okuma yoluna maliyet yok. */
+let legacyReconciled = false;
+function attachDeltaStore(store) { documents = createDocumentApi(store); legacyReconciled = false; return documents; }
+function readLegacyForReconcile() {
+  try { return fs.existsSync(FILE) ? normalizeStore(JSON.parse(fs.readFileSync(FILE, 'utf8'))) : null; }
+  catch (_) { return null; }
+}
 const VISIBILITY_DIR = path.join(SERVER_DATA_ROOT, 'quotation-visibility');
 /* FİYAT MASASI EKİBİ (Moderatör yönetir, v2026-11-29).
    Üye kişiler ekipteki her sahibin fiyat taleplerini görür; "edit" seviyesindeki
@@ -289,7 +300,19 @@ function loadStore() {
   // Delta yetkiliyse kayıt oradan, değilse eski dosyadan; ikisi de aynı
   // normalizasyondan geçer, yani biçim özdeştir.
   const fromDelta = documents.read(DOCUMENT_ID);
-  if (fromDelta) return normalizeStore(fromDelta);
+  if (fromDelta) {
+    const delta = normalizeStore(fromDelta);
+    if (!legacyReconciled) {
+      legacyReconciled = true;
+      const legacy = documents.writesLegacy ? readLegacyForReconcile() : null;
+      if (legacy && legacy._revision > delta._revision) {
+        console.warn(`[QUOTATIONS] Delta kaydı legacy dosyadan eski (delta ${delta._revision} < legacy ${legacy._revision}); çökmede kaybolan journal legacy dosyadan onarıldı.`); // i18n-ignore
+        void documents.mirror(DOCUMENT_ID, legacy);
+        return legacy;
+      }
+    }
+    return delta;
+  }
   return readJsonWithValidatedBackup(FILE, {
     fallback: () => defaultStore(),
     normalize: normalizeStore,

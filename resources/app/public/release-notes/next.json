@@ -333,6 +333,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-crash-keeps-saved-prices",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Kaydedilen fiyatlar program aniden kapansa da kaybolmaz",
+        "en": "Saved prices are no longer lost if the app closes suddenly"
+      },
+      "body": {
+        "tr": "Ortak klasöre bağlı bir bilgisayarda Buyer Log fiyat kaydedildikten hemen sonra aniden kapanırsa (çökme, görev yöneticisi, elektrik kesintisi) son kaydedilen fiyatlar yeniden açılışta eski değerlerine dönebiliyor ve diğer bilgisayarlara hiç ulaşmıyordu. Açılışta en son kaydedilen durum artık geri yüklenir.",
+        "en": "On a computer connected to the shared folder, if Buyer Log closed suddenly right after a price was saved (crash, Task Manager, power cut), the last saved prices could revert to their old values on the next start and never reach the other computers. The last saved state is now restored on start."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
