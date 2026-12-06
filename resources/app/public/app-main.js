@@ -29585,7 +29585,7 @@ function kolMonthCode(value){
   }
   return '';
 }
-function kolMonthDisplay(value){
+function kolMonthDisplay(value,lang=appLang){
   const code=kolMonthCode(value);
   // Model Budget Month yalnız ay+yıl bilgisidir. Date nesnesi veya tam tarih metni
   // (örn. "Fri Apr 03 2026 00:00:00 GMT+0300") bu alana ait değildir ve
@@ -29593,15 +29593,7 @@ function kolMonthDisplay(value){
   // Geçersiz değerleri ekranda/suggestion listesinde taşımak yerine boş göster.
   if(!code) return '';
   const idx=Number(code.slice(4))-1;
-  return `${(appLang==='en'?KOL_MONTHS_EN:KOL_MONTHS_TR)[idx]} ${code.slice(0,4)}`;
-}
-// MB Listesi Excel'i için MB MONTH: kullanıcı dilinden bağımsız, tek kanonik
-// İngilizce biçim ("JUNE 2027"). Hücre 202706 · HAZİRAN 2027 · May 2027 gibi
-// karışık biçimde girilmiş olabilir; dosyaya ham değer yazılmaz. Geçersiz/tam
-// tarih değerleri ekrandaki kolMonthDisplay kuralıyla aynı şekilde boş kalır.
-function kolMbMonthExport(value){
-  const code=kolMonthCode(value);
-  return code?`${KOL_MONTHS_EN[Number(code.slice(4))-1]} ${code.slice(0,4)}`:'';
+  return `${(lang==='en'?KOL_MONTHS_EN:KOL_MONTHS_TR)[idx]} ${code.slice(0,4)}`;
 }
 
 // ===================== Collection In-Store period picker =====================
@@ -43379,6 +43371,7 @@ function kolAddCellBoundExcelImage(ws,wb,preparedImage,rowNum,columnIndex=1,exis
   }catch(_){}
 }
 async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
+  const lang=appLang;
   if(window.BLPerf) await window.BLPerf.ensureLibrary('exceljs');
   if(typeof ExcelJS==='undefined') throw new Error('Excel kütüphanesi yüklenemedi.');
   const exportCols=kolPricingExcelCols();
@@ -43400,6 +43393,7 @@ async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
     const r=rows[ri],rowNum=ri+2,row=ws.getRow(rowNum); row.height=kolExcelImageMetrics().rowPt;
     exportCols.forEach((c,ci)=>{
       const cell=row.getCell(ci+2), raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k), schema=columnSchemaFor(c,rows); cell.border=border;
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(raw,lang);cell.alignment={vertical:'middle',wrapText:true};return;}
       if(c.k==='plmId'||c.k==='colourCode'){ cell.value=raw==null?'':(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):String(raw)); cell.numFmt='@'; cell.alignment={horizontal:'left',vertical:'middle'}; }
       else if(c.exToRetail){ if(raw!==''){ cell.value=kolParseQuantityNum(raw); cell.numFmt='#,##0" g."'; cell.alignment={horizontal:'right',vertical:'middle'}; cell.font={size:10,color:{argb:'FF98A2B3'}}; } }
       else if(c.date&&raw){ const d=coerceDateLoose(raw); if(d){ cell.value=d; cell.numFmt='dd.mm.yy'; cell.alignment={horizontal:'right',vertical:'middle'}; } else { cell.value=String(raw); cell.alignment={vertical:'middle'}; } }
@@ -43560,6 +43554,7 @@ function prepareEmailTopicCell(row,column){
   if(sourceKind==='collection'){
     if(column.k==='plmId'){value=String(raw==null?'':raw).replace(/\.(?=\d{3}(?:\D|$))/g,'');numFmt='@';}
     else if(column.k==='colourCode'){value=String(raw==null?'':raw);numFmt='@';}
+    else if(column.k==='inStoreMonth'){value=kolMonthDisplay(raw);}
     else if(column.date&&raw){value=fmtDate(raw);date=true;}
     else if(column.exToRetail&&raw!==''){const n=kolParseQuantityNum(raw);value=Number.isFinite(n)?n:raw;numeric=Number.isFinite(n);numFmt='#,##0" g."';}
     else if(column.qty&&raw!==''&&Number.isFinite(kolParseQuantityNum(raw))){value=kolParseQuantityNum(raw);numeric=true;numFmt='#,##0';}
@@ -43935,15 +43930,17 @@ function kolAddQuotationWorksheet(wb,rows){
   return sheet;
 }
 async function kolExportWithImages(rows,fileBase){
+  // Grup özetleri aktarım başlamadan önce aktif dilde biçimlendirilir.
+  const lang=appLang;
   if(window.BLPerf) await window.BLPerf.ensureLibrary('exceljs');
   if(typeof ExcelJS==='undefined'){showToast('Görsel gömme kütüphanesi yüklenemedi — internet/dosya erişimini kontrol et.');return null;}
   kolSyncRulePricing({save:true});
-  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(appLang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(lang==='en'?'Collection':'Koleksiyon'),descriptors=kolExportDescriptors();
   if(descriptors.some(d=>d.kind==='lfl'||d.kind==='previousSeason'||d.kind==='seasonImpact'))await window.BLCollectionLfl?.ensure();
   if(descriptors.some(d=>d.kind==='modelClass'))await window.BLModelClassUI?.ensure();
   const statusValidationFormula=kolEnsureExcelStatusList(wb);
   const sourceRows=(rows||[]).map(kolCollectionProjectionSource);
-  const headers=[appLang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
+  const headers=[lang==='en'?'Picture':'Görsel',...descriptors.map(d=>d.label)];
   ws.columns=headers.map((h,i)=>({header:h,width:i===0?kolExcelImageMetrics().colChars:Math.max(11,Math.round(kolDescriptorWidth(descriptors[i-1])/7))}));
   const preparedImages=await Promise.all((rows||[]).map(record=>kolPrepareModelExcelImage(kolCollectionProjectionSource(record))));
   const headerRow=ws.getRow(1);headerRow.height=22;
@@ -43997,14 +43994,15 @@ async function kolExportWithImages(rows,fileBase){
         return;
       }
       const c=d.col,raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,sourceRows);
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(raw,lang);cell.alignment={vertical:'middle',wrapText:true};return;}
       if(c.k==='fabric'){cell.value=kolExportSingleLineText(kolFabricDisplay(raw));cell.alignment={vertical:'middle',wrapText:true};return;}
       if(c.endeksmatik){
         const text=kolExportSingleLineText(endeksmatikExcelText(r));cell.value=text;cell.alignment={vertical:'middle',wrapText:true};
         if(text){const result=r&&r.endeksmatikData&&r.endeksmatikData.result,months=result&&result.months||{};cell.note=[
-          `${appLang==='en'?'Previous order':'Eski sipariş'}: ${kolMonthDisplay(months.previousOrderMonth)||months.previousOrderMonth||'—'}`,
-          `${appLang==='en'?'Previous In Store':'Eski In Store'}: ${kolMonthDisplay(months.previousInStoreMonth)||months.previousInStoreMonth||'—'}`,
-          `${appLang==='en'?'New order':'Yeni sipariş'}: ${kolMonthDisplay(months.newOrderMonth)||months.newOrderMonth||'—'}`,
-          `${appLang==='en'?'New In Store':'Yeni In Store'}: ${kolMonthDisplay(months.newInStoreMonth)||months.newInStoreMonth||'—'}`,
+          `${lang==='en'?'Previous order':'Eski sipariş'}: ${kolMonthDisplay(months.previousOrderMonth,lang)||months.previousOrderMonth||'—'}`,
+          `${lang==='en'?'Previous In Store':'Eski In Store'}: ${kolMonthDisplay(months.previousInStoreMonth,lang)||months.previousInStoreMonth||'—'}`,
+          `${lang==='en'?'New order':'Yeni sipariş'}: ${kolMonthDisplay(months.newOrderMonth,lang)||months.newOrderMonth||'—'}`,
+          `${lang==='en'?'New In Store':'Yeni In Store'}: ${kolMonthDisplay(months.newInStoreMonth,lang)||months.newInStoreMonth||'—'}`,
         ].join('\n');}
       }
       else if(c.ydLanded){if(landed&&Number.isFinite(landed.ydLanded)){cell.value=landed.ydLanded;cell.numFmt='"$"#,##0.00';cell.alignment={horizontal:'right',vertical:'middle'};const src=landed.supp?`${landed.supp.source}${landed.supp.name?' · '+landed.supp.name:''} · $${kolMoney2(landed.supp.price)}`:(appLang==='en'?'No source price':'Kaynak fiyat yok');
@@ -44198,7 +44196,7 @@ function mbValue(row,index,forExcel=false){
     case 12:return forExcel?(mbDate(row.exFactory)||''):row.exFactory||'';
     case 13:return forExcel?(mbDate(row.retail)||''):row.retail||'';
     case 14:return forExcel?(mbDate(row.inStore)||''):row.inStore||'';
-    case 15:return kolMbMonthExport(row.inStoreMonth);
+    case 15:return kolMonthDisplay(row.inStoreMonth);
     case 16:{const ex=mbDate(row.exFactory),ret=mbDate(row.retail);return ex&&ret?Math.round((ret-ex)/86400000):'';}
     case 17:{const n=kolParseQuantityNum(row.quantity);return Number.isFinite(n)?n:'';}
     case 18:return row.durum||'';
@@ -44235,7 +44233,10 @@ function mbBuildWorkbook(rows){
     const r=ws.getRow(idx+2);r.height=22;
     for(let ci=0;ci<MB_LIST_HEADERS.length;ci++){
       const cell=r.getCell(ci+1),value=mbValue(source,ci,true);cell.value=value==null?'':value;cell.alignment={vertical:'middle',wrapText:ci===19||ci===33||ci>=35&&ci<=39};
-      if([12,13,14].includes(ci))cell.numFmt='m/d/yy';
+      if([12,13,14].includes(ci)){
+        cell.numFmt='m/d/yy';
+        if(value instanceof Date)window.BLExcelDates?.writeExcelJsSerial(cell,value);
+      }
       if([20,21,22,26,29,31].includes(ci))cell.numFmt='$#,##0.00';
       if(ci===24)cell.numFmt='₺#,##0.00';
       if([23,27,32].includes(ci))cell.numFmt='0.00%';
