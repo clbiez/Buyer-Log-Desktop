@@ -36,7 +36,7 @@ ile bağlantı revizyonunu her yenilemede artırıyor, bağlam özeti yine deği
 | `server/lib/page-projection-cache.js` | `contextConnections`: bağlam özetine giren bağlantı kaydında `lastRun` null yapılır (diğer her alan aynen kalır). `adoptContextHash` / `adoptLegacyContextHash`: önceki sürümün özetiyle damgalı manifest (yedeği dahil) kullanıcı başına bir kez yeni özete taşınır. |
 | `server/server.js` | `pageProjectionContext` özeti `contextConnections` ile hesaplar ve gerçek profil bağlamında taşımayı dener. `loadFromModels`: onarım kalıcı kaydı değiştirmiyorsa bağlantı ayarı yeniden yazılmaz. |
 | `server/lib/model-refresh.js` | `runMappingRepairsChangeStore`: onarımların kalıcı kaydı gerçekten değiştirip değiştirmediğini kopya üzerinde dener. |
-| `tests/` | `page-cache-context-run-telemetry-e2e20261206.test.js` (9 test), `refresh-unchanged-model-page-cache-e2e20261206.test.js` (gerçek sunucu), `compute-page-context.test.js` (yalnız vekil nesneye iki üye). |
+| `tests/` | `page-cache-context-run-telemetry-e2e20261206.test.js` (8 test), `refresh-unchanged-model-page-cache-e2e20261206.test.js` (gerçek sunucu), `compute-page-context.test.js` (yalnız vekil nesneye iki üye). |
 | `scripts/` | `benchmark-refresh-phases.js` (yeni ölçüm aracı), `benchmark-post-refresh-window.js` (yalnız dışa aktarım; ölçüt tanımı aynı). |
 
 Yeni cache, worker, havuz, timer, polling veya prefetch **eklenmedi**. Kaldırılan iş: değişmeyen girdide projeksiyon
@@ -443,7 +443,7 @@ aynı yön (Main 5.340–5.637, aday 5.590–5.860).
 | --- | ---: | ---: | --- |
 | Değişmeyen yenilemeden sonra pencere sonu RSS (60k) | 2.618 MiB | 3.582 MiB | Ana iş parçacığında henüz toplanmamış eski kopya (~0,5 GB heap). Birkaç sn içinde düşer; son yenilemeden 15 sn sonraki boşta RSS eşit (3.327 / 3.334). Canlı veri artmıyor. |
 | Değişmeyen yenilemeyi izleyen **değişen** yenilemede tepe RSS (60k) | 5.398 · 5.496 MiB | 5.689 · 5.824 MiB | **+%5–6, tekrarlanabilir** (6/6). Ana + işçi JS heap tepesi aynı (used 3.746 → 3.732). GC zamanlaması; kaçak değil. Üç yenilemelik dizinin süreç-ömrü tepe RSS'i ≈ 5,5 → 5,8 GB. |
-| Soğuk yenilemede kafes tepe, committed (60k) | 3.097 MiB | 3.194 MiB | +%3 (3/3), neden **[Bilinmiyor]**: iki kol bu senaryoda aynı işi yapar. Aynı ölçünün diğer serideki tepe RSS'i ters yönde (4.471 → 4.313). Gürültü olarak sınıflandıramadım. |
+| Soğuk yenilemede kafes tepe, committed (60k) | 3.097 MiB | 3.194 MiB | +%3 (3/3), neden **[Bilinmiyor]**: iki kol bu senaryoda aynı işi yapar. Aynı serinin tepe RSS'i ters yönde (4.471 → 4.313), 4.1'de ise +%8 (4.412 → 4.782). Gürültü olarak sınıflandıramadım. |
 | "Yenileme sonrası en uzun blok" (mevcut araç) | 217 · 149 ms | 352 · 153 ms | 6 çiftte >200 ms blok sayısı iki kolda da 3; aynı kod yolu. Gürültü [Muhtemel]. |
 | Güncellemeden sonraki ilk yenileme | — | — | Kazanç yok (girdi anahtarları eski özetle üretilmiş); Main ile aynı maliyet. Kötüleşme değil. |
 
