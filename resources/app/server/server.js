@@ -6694,6 +6694,7 @@ require('./routes/read-model-routes')(app, {
 require('./lib/read-model/global-flow-routes')(app, {
   userAccess, assertSourceFilters, prepareComputeBacklog, backlogReadConsumer, apiError, sendComputedResponse,
   getComputeReads: () => computeReads,
+  getComputeReadGuard: () => computeReadGuard,
   runReadModelCompute: readModelPrewarm.runCompute,
 });
 // Backlog Genel Bakış (V3) okuma modeli (#1079 WS6c): POST /api/read-model/backlog/v3.
