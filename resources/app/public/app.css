@@ -39,7 +39,7 @@ nav.tabs{display:flex;flex:1;min-height:0;flex-direction:column;gap:2px;padding:
 @supports selector(::-webkit-scrollbar){
   nav.tabs{scrollbar-width:auto;scrollbar-color:auto;}
   nav.tabs::-webkit-scrollbar{width:4px;}
-  nav.tabs::-webkit-scrollbar-thumb{background:var(--rail-scroll-thumb,transparent);border-radius:4px;}
+  nav.tabs::-webkit-scrollbar-thumb{background:var(--rail-scroll-thumb,transparent);}
   nav.tabs::-webkit-scrollbar-button{display:none;}
 }
 nav.tabs>span{display:none;}
