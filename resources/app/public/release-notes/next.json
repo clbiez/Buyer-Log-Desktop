@@ -504,6 +504,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "backlog-first-open-server-work-shorter",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Backlog daha hızlı açılıyor",
+        "en": "Backlog opens faster"
+      },
+      "body": {
+        "tr": "Backlog sekmesinin ilk açılışındaki sunucu hesabı kısaltıldı; Genel Bakış ve Teslimat Riski panelleri büyük veride yaklaşık 1 saniye daha erken geliyor. Gösterilen değerler değişmedi.",
+        "en": "The server-side calculation behind the first Backlog open is shorter; the Overview and Delivery Risk panels arrive about 1 second sooner on large data. Displayed values are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
