@@ -179,7 +179,8 @@ function lockTip({row,cp=null,lang='tr',text='—',sharedField=false}){
   const line=cell.split('\n').find(candidate=>candidate.trim().startsWith('const tip = '));
   assert.ok(line,'viewOnly ipucu satırı');
   const ctx=vm.createContext({r:row,state:{cp},appLang:lang,text,sharedField,L:tr=>'DICT:'+tr});
-  return vm.runInContext(`${line.trim()};tip`,ctx);
+  // İpucu metnini seçen kural cellHtml dışındaki cpRowLockTip'tedir; gerçek kaynak aynı bağlamda çalışır.
+  return vm.runInContext(`${extractFunction(SOURCE,'cpRowLockTip')};${line.trim()};tip`,ctx);
 }
 test('lock tooltip: early-window rows say data is loading (TR/EN at render time); rows the user really cannot edit keep the permission text',()=>{
   const early={_canEdit:false,_rmAwaitingRows:true},denied={_canEdit:false};

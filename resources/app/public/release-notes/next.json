@@ -616,6 +616,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-early-open-first-rows-faster",
+      "type": "improvement",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "CP açılışta daha hızlı geliyor",
+        "en": "CP opens faster at startup"
+      },
+      "body": {
+        "tr": "Uygulama açılır açılmaz CP'ye geçtiğinizde ilk satırlar artık altı-yedi saniye yerine bir-iki saniyede, öncelikleri hesaplanmış olarak görünür. Satırlar, tam veri yüklenene kadar kısa bir süre salt-okunur kalır; ardından düzenleme kendiliğinden açılır.",
+        "en": "When you switch to CP right after the app opens, the first rows now appear within a couple of seconds instead of six or seven, with their priorities already calculated. Rows stay read-only for a few seconds until the full data has loaded; editing then becomes available automatically."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

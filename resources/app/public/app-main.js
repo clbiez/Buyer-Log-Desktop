@@ -7686,6 +7686,11 @@ function cpSubManufacturerValue(r){
 }
 /* tableKey: hücreyi çizen tablonun kimliği. Lojistik STATUS hücresi açılır
    satır durumunu tablo bazında okur; diğer dallar bu parametreden etkilenmez. */
+/* Boş salt-okunur hücrenin kilit ipucu. Erken pencere satırı (tam satırlar henüz yok) yetkisiz değil,
+   yükleniyor: metin bunu söyler. Tam satırlar gelince ve gerçekten yetkisiz satırda yetki metni geçerlidir. */
+function cpRowLockTip(r){
+  return r._rmAwaitingRows && !state.cp ? (appLang==='en'?'Data is still loading; editing will be available shortly.':'Veriler yükleniyor; düzenleme birazdan açılacak.') : L('Bu sipariş için yalnız görüntüleme yetkiniz var.');
+}
 function cellHtml(c,r,cf,tableKey='cp'){
   if(c.type==='privateNote')return window.BLPrivateOrderNotes.cellHtml(r,lineKeyOfRow(r),appLang);
   const pendingCell=typeof cpComputedPendingCell==='function'?cpComputedPendingCell(c,tableKey):'';if(pendingCell)return pendingCell;
@@ -7725,7 +7730,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // kullanılır; normal view-only değerler önceki gibi escape edilir.
   const viewOnly = (value, renderedHtml, hover='') => {
     const text = value == null || value === '' ? '—' : String(value);
-    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? (r._rmAwaitingRows && !state.cp ? (appLang==='en'?'Data is still loading; editing will be available shortly.':'Veriler yükleniyor; düzenleme birazdan açılacak.') : L('Bu sipariş için yalnız görüntüleme yetkiniz var.')) : text;
+    const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? cpRowLockTip(r) : text;
     const body = renderedHtml == null ? escapeHtml(text) : String(renderedHtml);
     return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
   };
