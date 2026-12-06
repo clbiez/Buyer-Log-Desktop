@@ -466,6 +466,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "startup-cp-images-parallel-map-single-download",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış / CP",
+        "en": "Overview / CP"
+      },
+      "title": {
+        "tr": "Açılışta CP verisi daha erken hazır olur",
+        "en": "CP data is ready earlier at startup"
+      },
+      "body": {
+        "tr": "CP görsel eşlemesi verilerle eş zamanlı hazırlanır ve Genel Bakış haritası verisi açılışta iki kez indirilmez; açılıştan kısa süre sonra CP'ye geçiş daha hızlıdır.",
+        "en": "The CP image mapping is prepared alongside the data, and the Overview map data is no longer downloaded twice at startup; switching to CP shortly after startup is faster."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
