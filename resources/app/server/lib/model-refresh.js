@@ -1945,8 +1945,18 @@ function applyRunMappingRepairs(items, runs) {
   return changed;
 }
 
+/* "Onarıldı" işaretli run'lar kalıcı bağlantı kaydını GERÇEKTEN değiştiriyor mu? Kopya üzerinde dener.
+   İşaret, çözülemeyen bir onarım her yenilemede yeniden denendiğinde de gelir (ör. şemada "Ürün Ana Tanım"
+   yokken eski "Ürün Tanım" eşlemesi). İçerik aynıyken yazmak yalnız bağlantı revizyonunu artırır: sayfa
+   önbelleği bağlam özeti her yenilemede değişir ve açık Veri Yönetimi ekranı bayatlar. */
+function runMappingRepairsChangeStore(items, runs) {
+  const before = JSON.stringify(Array.isArray(items) ? items : []), copy = JSON.parse(before);
+  applyRunMappingRepairs(copy, runs);
+  return JSON.stringify(copy) !== before;
+}
+
 module.exports = {
-  applyRunMappingRepairs,
+  applyRunMappingRepairs, runMappingRepairsChangeStore,
   ModelRefreshError,
   DEFAULT_REFRESH_TIMEOUT_MS,
   connectionLabel,

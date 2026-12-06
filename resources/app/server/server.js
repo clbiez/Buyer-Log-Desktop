@@ -394,7 +394,7 @@ const merchHierarchy = require('./lib/merch-hierarchy');
 const merchMaster = require('./lib/merch-master');
 const plmFabricInfo = require('./lib/plm-fabric-info');
 const filterValueTypes = require('./lib/filter-value-types');
-const { loadFromModelConnections, ensureConnectionMapping, alignHorizonWithMapping, validateAntrepoIntegrity, resolveColumnTypes, effectiveScopes, buildConnectionQuery, isRelatedLookupError, applyRunMappingRepairs } = require('./lib/model-refresh');
+const { loadFromModelConnections, ensureConnectionMapping, alignHorizonWithMapping, validateAntrepoIntegrity, resolveColumnTypes, effectiveScopes, buildConnectionQuery, isRelatedLookupError, applyRunMappingRepairs, runMappingRepairsChangeStore } = require('./lib/model-refresh');
 const refreshErrorDiagnostics = require('./lib/refresh-error-diagnostics');
 const {
   POWER_BI_IMPORT_DASHBOARD_URL, PowerBiImportDashboardConnector,
@@ -8249,7 +8249,9 @@ async function loadFromModels(value, targets = null, options = {}) {
 
   // Refresh sırasında eski/bozuk eşlemeler model şemasından otomatik onarıldıysa
   // aynı düzeltmeyi kalıcı bağlantı ayarına da yaz.
-  if (result.mappingRepairs > 0) {
+  // Kalıcı kaydı değiştirmeyen onarım işareti yazılmaz: boş yazım bağlantı revizyonunu artırıp sayfa
+  // önbelleği bağlamını her yenilemede geçersiz kılıyordu (runMappingRepairsChangeStore).
+  if (result.mappingRepairs > 0 && runMappingRepairsChangeStore(store.items, result.runs || [])) {
     /* Yenileme bağlantıların KLONLARIYLA çalışır (kişisel ufuk uygulanmış kopya,
        kapsam başına sığ kopya). Onarılan eşleme ve tarama işaretleri kalıcı
        kayda kimlikle geri yazılır; aksi halde kaydedilen store.items değişmemiş
@@ -8561,6 +8563,7 @@ function stableHashValue(value) {
   };
   return crypto.createHash('sha256').update(JSON.stringify(normalize(value))).digest('hex');
 }
+const legacyContextAdoptionTried = new Set();
 function pageProjectionContext(currentUser = null) {
   // Bağlam yalnız revizyonları/kaynak modlarını okur: her damgada overrides'ın
   // derin kopyası alınmaz (compute-read guard bunu istek başına birkaç kez çağırır).
@@ -8569,7 +8572,7 @@ function pageProjectionContext(currentUser = null) {
   const effectiveConnections = userPreferences.applyHorizonOverrides(connections.items, id, null, roleEntries);
   const profile = currentUser ? userAccess.publicProfile(currentUser) : null;
   const filterStatus = sourceFilterReadiness(['cp','orders','backlog'], currentUser || id);
-  const contextHash = stableHashValue({
+  const fingerprint = contextConnections => stableHashValue({
     schema: pageProjectionCache.CACHE_SCHEMA_VERSION,
     exFactoryApprovalVersion: 2,
     // CP satırları satır kaydı base'i için kayıtlı değerleri (`_cpStored`) taşır; eski önbellek taşımaz.
@@ -8582,7 +8585,7 @@ function pageProjectionContext(currentUser = null) {
       capabilities: profile.capabilities, mags: profile.mags, mmygs: profile.mmygs, buyingGroups: profile.buyingGroups,
     } : null,
     modelConnectionRevision: Number(connections.revision) || 0,
-    effectiveConnections,
+    effectiveConnections: contextConnections,
     // Görsel/link metadata değişikliği büyük CP/Orders projection'ını geçersiz
     // kılmamalı. Yalnız projection satırlarını gerçekten etkileyen alt
     // revizyonlar context'e girer; güvenlik ve horizon hash'leri ayrı korunur.
@@ -8608,6 +8611,14 @@ function pageProjectionContext(currentUser = null) {
     sourceFolder: sourceFolderForUser(id) || '',
     filterStatus,
   });
+  // Bağlantının lastRun telemetrisi (her yenilemede değişir) bağlam değildir: page-projection-cache.contextConnections.
+  const contextHash = fingerprint(pageProjectionCache.contextConnections(effectiveConnections));
+  // Geçiş: önceki sürümün lastRun'lı özetiyle damgalanmış manifest bir kez yeni özete taşınır (adoptContextHash).
+  if (currentUser && !legacyContextAdoptionTried.has(id)) {
+    legacyContextAdoptionTried.add(id);
+    try { pageProjectionCache.adoptContextHash(id, fingerprint(effectiveConnections), contextHash); }
+    catch (error) { logRuntimeFailure('pageCacheContextAdoption', error); }
+  }
   return { id, contextHash, filterStatus };
 }
 function projectionSourceRevision(runtime){

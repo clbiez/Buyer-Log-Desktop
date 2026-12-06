@@ -116,6 +116,35 @@ function loadManifestCandidates(userId) {
   return out;
 }
 function loadManifest(userId) { return loadManifestCandidates(userId)[0] || null; }
+/* Bağlam özetine giren bağlantı kaydı YAPILANDIRMADIR. lastRun (son çalıştırma zamanı, süresi, satır sayısı)
+   çalışma telemetrisidir; her yenilemede ve her "bağlantıyı sına"da değişir ama projeksiyon satırlarını
+   etkilemez (aynı kural: data-domain/legacy-adapter configRevision). Özetteyken Data Model yolunda her
+   yenileme bağlamı değiştiriyor, kaynak aynı kalsa bile bütün modüller bayt bayt aynı çıktıyla yeniden
+   üretiliyordu (60k: ~27 sn). Veri değişimi bağlamla değil modül girdi anahtarlarıyla (kaynak içerik özeti)
+   yakalanır. Anahtar silinmez, null yapılır: lastRun'ı hiç dolmamış kurulumların özeti aynen kalır. */
+function contextConnections(items) {
+  return (Array.isArray(items) ? items : []).map(item => (item && typeof item === 'object' && item.lastRun != null ? { ...item, lastRun: null } : item));
+}
+/* GEÇİŞ (e2e-20261206): yukarıdaki kuraldan önceki sürüm manifesti lastRun'lı özetle damgaladı. Bağlam aynı,
+   yalnız özet formülü farklıdır; manifest (yedeği dahil) yeni özete taşınmazsa güncellemeden sonraki ilk
+   açılış bütün projeksiyonları bir kez yeniden üretirdi. Modül dosyaları ve girdi anahtarları aynen kalır
+   (ilk yenileme anahtarları eski sürümdeki gibi yeniler). Eşzamanlıdır: araya başka manifest yazımı giremez.
+   Bütün kurulumlar bu sürümü geçtikten sonra çağıranıyla birlikte kaldırılabilir. */
+function adoptContextHash(userId, fromHash, toHash) {
+  const from = String(fromHash || ''), to = String(toHash || '');
+  if (!from || !to || from === to) return 0;
+  let adopted = 0;
+  for (const file of [manifestPath(userId), manifestPath(userId) + '.bak']) {
+    const manifest = loadManifestFile(file);
+    if (!manifest || String(manifest.contextHash || '') !== from) continue;
+    const tmp = `${file}.${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify({ ...manifest, contextHash: to }, null, 2), { flag: 'wx' });
+      fs.renameSync(tmp, file); adopted += 1;
+    } catch (_) { try { fs.unlinkSync(tmp); } catch (__) {} /* taşınamayan manifest eski davranışla (ıskalama → yeniden üretim) kalır */ }
+  }
+  return adopted;
+}
 async function saveManifest(userId, manifest) {
   const file = manifestPath(userId);
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -543,7 +572,7 @@ function listSnapshotUserIds(snapshotRoot) {
 }
 
 module.exports = {
-  ROOT, CACHE_SCHEMA_VERSION, BACKLOG_MAX_VARIANTS, safeUserId, manifestPath, loadManifest,
+  ROOT, CACHE_SCHEMA_VERSION, BACKLOG_MAX_VARIANTS, safeUserId, manifestPath, loadManifest, contextConnections, adoptContextHash,
   MEMORY_MAX_ENTRIES, MEMORY_MAX_BYTES,
   readProjection, readProjectionCompressed, decodeProjection, readReusableProjections, reuseGeneration, writeProjection, writeGeneration, writeCompressedGeneration, rewriteGeneration, rewriteRowPatches, setRowRewriteRunnerForTests, splitRewriteModules, readBacklog, writeBacklog, invalidate, invalidateAll, listCachedUserIds, listSnapshotUserIds,
 };
