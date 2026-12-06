@@ -29570,6 +29570,7 @@ function openKolPricingExcelColumnsModal(){
 // LFL Trial da ay bilgisini bu sütundan okur.
 const KOL_MONTHS_TR=['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
 const KOL_MONTHS_EN=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const KOL_MONTH_NUMBERS=new Map([...KOL_MONTHS_TR,...KOL_MONTHS_EN].map((name,index)=>[turknorm(name),String(index%12+1).padStart(2,'0')]));
 function kolMonthCode(value){
   const raw=norm(value);
   if(!raw) return '';
@@ -29580,8 +29581,8 @@ function kolMonthCode(value){
   m=/^([^\d]+)[ .]*(\d{4})$/.exec(raw);
   if(m){
     const name=turknorm(m[1]).replace(/[^A-ZÇĞİÖŞÜ]/g,'');
-    const idx=[...KOL_MONTHS_TR,...KOL_MONTHS_EN].findIndex(x=>turknorm(x)===name);
-    if(idx>=0) return `${m[2]}${String((idx%12)+1).padStart(2,'0')}`;
+    const month=KOL_MONTH_NUMBERS.get(name);
+    if(month) return `${m[2]}${month}`;
   }
   return '';
 }
@@ -43392,8 +43393,9 @@ async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
   for(let ri=0;ri<rows.length;ri++){
     const r=rows[ri],rowNum=ri+2,row=ws.getRow(rowNum); row.height=kolExcelImageMetrics().rowPt;
     exportCols.forEach((c,ci)=>{
-      const cell=row.getCell(ci+2), raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k), schema=columnSchemaFor(c,rows); cell.border=border;
-      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(raw,lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const cell=row.getCell(ci+2);cell.border=border;
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(kolEffectiveValue(r,c.k),lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,rows);
       if(c.k==='plmId'||c.k==='colourCode'){ cell.value=raw==null?'':(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):String(raw)); cell.numFmt='@'; cell.alignment={horizontal:'left',vertical:'middle'}; }
       else if(c.exToRetail){ if(raw!==''){ cell.value=kolParseQuantityNum(raw); cell.numFmt='#,##0" g."'; cell.alignment={horizontal:'right',vertical:'middle'}; cell.font={size:10,color:{argb:'FF98A2B3'}}; } }
       else if(c.date&&raw){ const d=coerceDateLoose(raw); if(d){ cell.value=d; cell.numFmt='dd.mm.yy'; cell.alignment={horizontal:'right',vertical:'middle'}; } else { cell.value=String(raw); cell.alignment={vertical:'middle'}; } }
@@ -43993,8 +43995,9 @@ async function kolExportWithImages(rows,fileBase){
         cell.alignment={horizontal:numeric?'right':'left',vertical:'middle'};
         return;
       }
-      const c=d.col,raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,sourceRows);
-      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(raw,lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const c=d.col;
+      if(c.k==='inStoreMonth'){cell.value=kolMonthDisplay(kolEffectiveValue(r,c.k),lang);cell.alignment={vertical:'middle',wrapText:true};return;}
+      const raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,sourceRows);
       if(c.k==='fabric'){cell.value=kolExportSingleLineText(kolFabricDisplay(raw));cell.alignment={vertical:'middle',wrapText:true};return;}
       if(c.endeksmatik){
         const text=kolExportSingleLineText(endeksmatikExcelText(r));cell.value=text;cell.alignment={vertical:'middle',wrapText:true};
