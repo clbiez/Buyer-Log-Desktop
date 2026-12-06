@@ -747,35 +747,143 @@ function applyRowChanges(current, change) {
   const indexById = new Map();
   rows.forEach((row, index) => { const id = rowId(row); if (id) indexById.set(id, index); });
 
-  const applied = [], conflicts = [];
+  const applied = [], conflicts = [], mergeConflicts = [];
   const nextRev = rowRev({ _rev: current._revision }) + 1; // yeni satır revizyonu sayfa revizyonuyla ilerler
+  /* 8.0.39 — Satırın kalıcı kaydı (recordId). Kimlik (id) cihaz başına ayrılır;
+     farklı bilgisayarlar aynı anda aynı yeni kimliği farklı modellere verebilir ve
+     replikasyon birini yeni kimliğe taşır. Yeni satırın revizyonu da cihazlar arası
+     aynı olabildiğinden (sayfa revizyonu + 1) yalnız (id, _rev) denetimi başka
+     kullanıcının modelinin üzerine yazmayı engellemez. Her yeni satır benzersiz
+     recordId alır; farklı kayıt taşıyan yazım "row-identity" olarak reddedilir ve
+     istemciye kaydın taşındığı kimlik bildirilir. */
+  const recordOf = row => String(row && (row.recordId || row._sharedRecordId) || '').trim();
+  // Yalnız yeni satır eklenirken kurulur: mevcut satır düzenlemesi (sıcak yol) tüm
+  // sayfayı taramaz.
+  const addedIds = new Set();
+  // Kayıt → satır dizini yalnız gerektiğinde bir kez kurulur (kayıt taşıyan yeni/taşınmış satır nadir).
+  let recordIndex = null;
+  const rowByRecord = record => {
+    if (!record) return null;
+    if (!recordIndex) {
+      recordIndex = new Map();
+      for (const row of rows) { const value = recordOf(row); if (value && !recordIndex.has(value)) recordIndex.set(value, row); }
+    }
+    const hit = recordIndex.get(record);
+    if (!hit) return null;
+    const at = indexById.get(rowId(hit));
+    return at == null ? hit : rows[at]; // aynı partide değiştirilen satırın güncel hâli
+  };
+  const noteRecord = row => { const value = recordOf(row); if (recordIndex && value && !recordIndex.has(value)) recordIndex.set(value, row); };
+  /* 8.0.39 — Paylaşılan (Düzenleme izinli) sayfada satır revizyonu çakışması
+     artık istemciyi kalıcı "kaydedilemedi" durumuna sokmaz: istemci düzenlediği
+     alanların taban değerlerini gönderir, sunucu replikasyonla AYNI kuralla alan
+     bazında birleştirir (farklı alanlar ikisi de kalır; aynı alanda önce kaydedilen
+     değer kalır ve kaybeden değer Senkron çakışmalarına yazılır). */
+  const mergeOnConflict = change && change.mergeOnRevisionConflict === true;
+  const rowBases = change && change.rowBases && typeof change.rowBases === 'object' && !Array.isArray(change.rowBases) ? change.rowBases : null;
+  const baseFor = id => {
+    const entry = rowBases && Object.prototype.hasOwnProperty.call(rowBases, id) ? rowBases[id] : null;
+    if (!entry || typeof entry !== 'object') return null;
+    const fields = entry.fields && typeof entry.fields === 'object' && !Array.isArray(entry.fields) ? entry.fields : {};
+    const absent = Array.isArray(entry.absent) ? entry.absent.map(String) : [];
+    return { fields, absent };
+  };
+  const META_KEYS = new Set(['id', '_rev', 'recordId', '_sharedRecordId']);
+  function mergeWithBase(id, stored, incoming, delta) {
+    const replication = require('./collection-replication');
+    const storedContent = replication.rowContent(stored);
+    const base = { ...storedContent }, local = { ...storedContent };
+    const keys = new Set([...Object.keys(delta.fields), ...delta.absent].filter(key => !META_KEYS.has(key)));
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(delta.fields, key)) base[key] = delta.fields[key]; else delete base[key];
+      if (Object.prototype.hasOwnProperty.call(incoming, key) && incoming[key] !== undefined) local[key] = incoming[key]; else delete local[key];
+    }
+    const found = [];
+    const merged = replication.mergeRowFields(base, local, storedContent, id, found);
+    for (const item of found) mergeConflicts.push(item);
+    return merged;
+  }
 
   for (const incoming of upserts) {
     const id = rowId(incoming);
     if (!id) { conflicts.push({ id: null, reason: 'missing-id', current: null }); continue; }
     const index = indexById.get(id);
     if (index == null) {
+      if ((expectedExistingIds.has(id) || (!hasExistenceExpectations && rowRev(incoming) > 0)) && mergeOnConflict && baseFor(id)) {
+        /* Paylaşılan sayfada başka kullanıcının sildiği satır bu arada düzenlendi:
+           replikasyonla aynı kural — düzenlenen satır kalır, silme ile çakışma
+           Senkron çakışmalarına yazılır (sessiz kayıp yok). */
+        let recordId = recordOf(incoming);
+        const moved = recordId && !addedIds.has(recordId) ? rowByRecord(recordId) : null;
+        if (moved) {
+          // Satır silinmedi, kaydı başka kimliğe taşındı: geri getirilip çoğaltılmaz.
+          conflicts.push({ id, reason: 'row-identity', current: null, relocated: { id: rowId(moved), row: moved } });
+          continue;
+        }
+        if (recordId && addedIds.has(recordId)) recordId = crypto.randomUUID();
+        if (recordId) addedIds.add(recordId);
+        const row = { ...incoming, ...(recordId ? { recordId } : {}), _rev: nextRev };
+        rows.push(row);
+        noteRecord(row);
+        indexById.set(id, rows.length - 1);
+        mergeConflicts.push({ rowId: id, field: '_deleted', current: 'uzakta silindi', incoming: 'yerelde değiştirildi' });
+        applied.push({ id, kind: 'merged', row, restored: true });
+        continue;
+      }
       if (expectedExistingIds.has(id) || (!hasExistenceExpectations && rowRev(incoming) > 0)) {
         conflicts.push({ id, reason: 'row-missing', current: null, expectedRev: rowRev(incoming) });
         continue;
       }
       // Yeni satır. Aynı id sunucuda YOKSA ekleme kabul edilir.
-      const row = { ...incoming, _rev: nextRev };
+      // recordId istemcide ayrılır (kolDecorateRowChange). Aynı kayıt bu sayfada başka
+      // kimlikte zaten varsa (replikasyon onu taşıdı, istemci hâlâ eski kimlikle yeni
+      // satır sanıyor) ikinci kopya üretilmez: kaydın kimliği bildirilir.
+      let recordId = recordOf(incoming);
+      const existingRecord = recordId && !addedIds.has(recordId) ? rowByRecord(recordId) : null;
+      if (existingRecord) {
+        conflicts.push({ id, reason: 'row-identity', current: null, relocated: { id: rowId(existingRecord), row: existingRecord } });
+        continue;
+      }
+      const assigned = Boolean(recordId) && addedIds.has(recordId); // aynı partide kopya
+      if (assigned) recordId = crypto.randomUUID();
+      if (recordId) addedIds.add(recordId);
+      const row = { ...incoming, ...(recordId ? { recordId } : {}), _rev: nextRev };
       rows.push(row);
+      noteRecord(row);
       indexById.set(id, rows.length - 1);
-      applied.push({ id, kind: 'added', row });
+      applied.push({ id, kind: 'added', row, ...(assigned ? { recordId } : {}) });
       continue;
     }
     const stored = rows[index];
+    const incomingRecord = recordOf(incoming), storedRecord = recordOf(stored);
+    // Saklı satırın kaydı yoksa (eski sürüm/tam kayıt) gelen kayıt başka satırda duruyorsa da aynı kural.
+    const movedRecord = incomingRecord && incomingRecord !== storedRecord ? rowByRecord(incomingRecord) : null;
+    const movedElsewhere = movedRecord && rowId(movedRecord) !== id ? movedRecord : null;
+    if (incomingRecord && incomingRecord !== storedRecord && (storedRecord || movedElsewhere)) {
+      // Bu kimlikteki satır başka bir kayıt: ezilmez. Kayıt başka kimliğe taşındıysa bildirilir.
+      const moved = movedElsewhere;
+      conflicts.push({ id, reason: 'row-identity', current: stored, ...(moved ? { relocated: { id: rowId(moved), row: moved } } : {}) });
+      continue;
+    }
     if (expectedNewIds.has(id)) { conflicts.push({ id, reason: 'row-exists', current: stored }); continue; }
     const expected = rowRev(incoming);
     if (rowRev(stored) !== expected) {
+      const delta = mergeOnConflict ? baseFor(id) : null;
+      if (delta) {
+        const merged = mergeWithBase(id, stored, incoming, delta);
+        const row = { ...merged, ...(storedRecord || incomingRecord ? { recordId: storedRecord || incomingRecord } : {}), _rev: rowRev(stored) + 1 };
+        const unchanged = JSON.stringify(require('./collection-replication').rowContent(row)) === JSON.stringify(require('./collection-replication').rowContent(stored));
+        if (unchanged) { applied.push({ id, kind: 'merged', row: stored, unchanged: true }); continue; }
+        rows[index] = row;
+        applied.push({ id, kind: 'merged', row });
+        continue;
+      }
       // GERÇEK çakışma: aynı satır, bu istemci okuduğundan beri değişmiş.
       // Ezme yok, sessiz atma yok — güncel hâliyle birlikte bildirilir.
       conflicts.push({ id, reason: 'row-revision', current: stored, expectedRev: expected, currentRev: rowRev(stored) });
       continue;
     }
-    const row = { ...incoming, _rev: rowRev(stored) + 1 };
+    const row = { ...incoming, ...(!incomingRecord && storedRecord ? { recordId: storedRecord } : {}), _rev: rowRev(stored) + 1 };
     rows[index] = row;
     applied.push({ id, kind: 'changed', row });
   }
@@ -796,6 +904,13 @@ function applyRowChanges(current, change) {
        "0 ise kontrol etme" demek, tam da o eski satırlarda silmeyi denetimsiz
        bırakmak olurdu. Bu yüzden alanın VARLIĞINA bakılır. */
     const hasExpected = item && Object.prototype.hasOwnProperty.call(item, '_rev') && item._rev != null;
+    if (hasExpected && rowRev(stored) !== expected && mergeOnConflict) {
+      /* Paylaşılan sayfada silme ile eşzamanlı düzenleme: replikasyonla aynı kural —
+         düzenlenen satır kalır, silme isteği Senkron çakışmalarına yazılır. */
+      mergeConflicts.push({ rowId: id, field: '_deleted', current: 'uzakta değiştirildi', incoming: 'yerelde silindi' });
+      applied.push({ id, kind: 'kept', row: stored });
+      continue;
+    }
     if (hasExpected && rowRev(stored) !== expected) {
       conflicts.push({ id, reason: 'row-revision-delete', current: stored, expectedRev: expected, currentRev: rowRev(stored) });
       continue;
@@ -865,7 +980,7 @@ function applyRowChanges(current, change) {
       || (Array.isArray(structure.order) && saved.rows.map(rowId).join(' ') !== survivors.map(rowId).join(' '));
   }
 
-  const changed = applied.length > 0 || structureChanged;
+  const changed = applied.some(item => !item.unchanged && item.kind !== 'kept') || structureChanged;
   if (changed) {
     saved._revision = Number(current._revision || 0) + 1;
     saved._updatedAt = new Date().toISOString();
@@ -876,13 +991,13 @@ function applyRowChanges(current, change) {
 
   // Canlı yayın için yama: uygulanan satırlar. Yapısal değişiklikte yama
   // yetmez (karşı ekranın sütunları/sırası ayrışırdı) → yeniden yükleme.
-  const rowPatches = structureChanged ? null : applied.map(item => (
+  const rowPatches = structureChanged ? null : applied.filter(item => !item.unchanged && item.kind !== 'kept').map(item => (
     item.kind === 'removed'
       ? { key: `id:${item.id}`, kind: 'removed', row: null }
-      : { key: `id:${item.id}`, kind: item.kind, row: item.row }
+      : { key: `id:${item.id}`, kind: item.kind === 'merged' ? (item.restored ? 'added' : 'changed') : item.kind, row: item.row }
   ));
 
-  return { saved, applied, conflicts, rowPatches, changed };
+  return { saved, applied, conflicts, mergeConflicts, rowPatches, changed };
 }
 
 async function applyRowChangesAsync(ownerId, change, options={}) {

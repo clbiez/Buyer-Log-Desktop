@@ -43,7 +43,8 @@ const APP_MAIN = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 
 const clone = value => JSON.parse(JSON.stringify(value));
 const NAMES = ['kolKnownMaxRowId', 'kolAllocRowId', 'kolRekeyLocalRow', 'kolRepairDuplicateRowIds', 'kolRowKey', 'kolRowEqual', 'kolValueEqual',
   'kolRowChangedFromBase', 'kolMergeLocalRowDelta', 'kolCollectChanges', 'kolStructureSignature', 'kolReportConflicts', 'kolRebaseOwnWorkspace',
-  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols', 'kolResetLocalHistory'];
+  'kolRebaseHistoryOnRemotePatches', 'kolApplyRemoteHistory', 'kolSnapshot', 'kolEditorUntouched', 'kolRowIndexById', 'kolWithoutRetiredChecklistCols', 'kolResetLocalHistory',
+  'kolRecordOf', 'kolRetargetRowDom', 'kolSameRecordContent', 'kolRowBaseDelta', 'kolAdoptRelocatedNewRow', 'kolNewRecordId'];
 
 function client({ rows, baseRows = rows, revision, own = true, nextId = 1, remote = null }) {
   const globals = {
