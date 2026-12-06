@@ -352,6 +352,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "filter-controls-visible-in-small-windows",
+      "type": "fix",
+      "module": {
+        "tr": "Buyer Log",
+        "en": "Buyer Log"
+      },
+      "title": {
+        "tr": "Dar pencerelerde filtre düğmeleri görünür kalır",
+        "en": "Filter buttons stay visible in small windows"
+      },
+      "body": {
+        "tr": "Fiyat Masası ve diğer sütun filtrelerinde, pencere küçüldüğünde sekmeler, arama kutusu ve işlem düğmeleri panel içinde kalır. Uzun seçenek listeleri kendi içinde kaydırılır.",
+        "en": "In Pricing Desk and other column filters, tabs, search and action buttons stay inside the panel when the window shrinks. Long value lists scroll within the panel."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

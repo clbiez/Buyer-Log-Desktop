@@ -2155,7 +2155,6 @@
     const base=(typeof rowsForFilterUniverse==='function')?rowsForFilterUniverse(tableKey,key):(state.cp?.rows||[]);
     const nums=base.map(r=>numericFilterValue(numericRawValue(col,r),col)).filter(n=>n!=null);const avg=nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:0;
     const panel=document.createElement('div');panel.className='colFilterPanel';document.body.appendChild(panel);_openFilterPanel=panel;
-    if(typeof window.positionBuyerLogPopup==='function')window.positionBuyerLogPopup(panel,anchorEl,{gap:5});
     const ex=state.colFilters[tableKey][key]?.numericRule||{};
     const en=appLang==='en',L=(tr,enText)=>en?enText:tr;
     panel.innerHTML=`<div class="filterSectionTitle">${escapeHtml(L('Sayı Filtreleri','Number Filters'))}</div><div class="excelFilterTop"><select class="numOp"><option value="eq">${escapeHtml(L('Eşittir','Equals'))}</option><option value="neq">${escapeHtml(L('Eşit değildir','Does not equal'))}</option><option value="gt">${escapeHtml(L('Büyüktür','Greater than'))}</option><option value="gte">${escapeHtml(L('Büyük veya eşittir','Greater than or equal'))}</option><option value="lt">${escapeHtml(L('Küçüktür','Less than'))}</option><option value="lte">${escapeHtml(L('Küçük veya eşittir','Less than or equal'))}</option><option value="between">${escapeHtml(L('Belirli aralık','Between'))}</option><option value="aboveAvg">${escapeHtml(L('Ortalamanın üstünde','Above average'))}</option><option value="belowAvg">${escapeHtml(L('Ortalamanın altında','Below average'))}</option></select><div class="numFilterRow"><input class="numA" type="number" step="any" placeholder="${escapeHtml(L('Değer','Value'))}"><input class="numB" type="number" step="any" placeholder="${escapeHtml(L('Üst sınır','Upper bound'))}"></div><button class="numFilterApply">${escapeHtml(L('Uygula','Apply'))}</button></div><div class="filterSectionTitle">${escapeHtml(L('Değer seçimi','Value Selection'))}</div><div class="numericValueList"></div>`;
@@ -2201,6 +2200,7 @@
     list.querySelector('.cfpApplySelection').onclick=()=>applySelection(false);
     list.querySelector('.cfpAddSelection').onclick=()=>applySelection(true);
     list.querySelector('.cfpRemoveSelection').onclick=()=>{delete state.colFilters[tableKey][key];rerenderOuter?.();closeHeaderFilter()};
+    window.positionBuyerLogPopup?.(panel,anchorEl);
   };
   const originalCheck=openCheckFilter;
   openCheckFilter=function(tableKey,anchorEl,rerenderOuter){if(_openFilterPanel&&activeAnchor===anchorEl){closeHeaderFilter();return;}closeHeaderFilter();activeAnchor=anchorEl;originalCheck(tableKey,anchorEl,rerenderOuter);activeAnchor=anchorEl;};
@@ -2288,9 +2288,13 @@
   function positionFloating(panel,anchor,{alignRight=false,gap=5}={}){
     if(!panel||!anchor||!anchor.isConnected) return;
     panel.style.visibility='hidden';
-    panel.style.display='block';
-    panel.style.maxWidth=`calc(100vw - ${PAD*2}px)`;
-    panel.style.maxHeight=`calc(100vh - ${PAD*2}px)`;
+    if(panel.classList.contains('colFilterPanel')){
+      if(panel===_openFilterPanel) lastFloatingAnchor=anchor;
+    } else {
+      panel.style.display='block';
+      panel.style.maxWidth=`calc(100vw - ${PAD*2}px)`;
+      panel.style.maxHeight=`calc(100vh - ${PAD*2}px)`;
+    }
     const ar=anchor.getBoundingClientRect();
     const pw=Math.min(panel.offsetWidth||220,window.innerWidth-PAD*2);
     const ph=Math.min(panel.offsetHeight||220,window.innerHeight-PAD*2);
@@ -2404,11 +2408,8 @@
       if(!lastFloatingAnchor&&_openFilterPanel){closeHeaderFilter();return;}
     }
     if(_openFilterPanel && isVisible(_openFilterPanel) && lastFloatingAnchor){
-      const rect=lastFloatingAnchor.getBoundingClientRect();
-      const tableRect=lastFloatingAnchor.closest('table')?.getBoundingClientRect?.();
-      const anchorVisible=rect.bottom>0&&rect.top<window.innerHeight&&rect.right>0&&rect.left<window.innerWidth;
-      const tableVisible=!tableRect||(tableRect.bottom>0&&tableRect.top<window.innerHeight&&tableRect.right>0&&tableRect.left<window.innerWidth);
-      if(!anchorVisible||!tableVisible){closeHeaderFilter();lastFloatingAnchor=null;}
+      // Pencere daralınca başlık ekran dışında kalsa da açık filtre kullanılabilir.
+      if(!lastFloatingAnchor.getClientRects().length){closeHeaderFilter();lastFloatingAnchor=null;}
       else positionFloating(_openFilterPanel,lastFloatingAnchor);
     }
   }

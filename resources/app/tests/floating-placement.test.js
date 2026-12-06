@@ -56,6 +56,14 @@ test('açık panel arama ile küçülünce taraf değiştirmez; yatayda pencere 
   assert.equal(result.left, viewport.width - placement.MARGIN - 300);
 });
 
+test('pencere daralınca tetikleyici dışarıda kalsa da açık panel içeride kalır', () => {
+  const small = { width: 360, height: 400 };
+  const result = placement.compute({ anchor: rectAt(500), size: { width: 320, height: 500 }, viewport: small });
+  assert.equal(result.top, placement.MARGIN);
+  assert.equal(result.maxHeight, small.height - 2 * placement.MARGIN);
+  assert.equal(result.left + 320, small.width - placement.MARGIN);
+});
+
 function harness() {
   const observers = [];
   const listeners = {};
@@ -88,6 +96,21 @@ test('değerler yüklenip panel büyüyünce yeniden konumlanır (kök neden: il
   observers[0].fn();
   assert.equal(observers[0].active, false, 'kapanan panelin gözlemcisi bırakılır');
   assert.equal((listeners.resize || []).length, 0, 'resize dinleyicisi sızmaz');
+});
+
+test('sütun filtresi, yan boşluğa kontrolleri sığmadığında pencere alanını kullanır', () => {
+  const { api, panel, anchor } = harness();
+  anchor.getBoundingClientRect = () => rectAt(550);
+  panel.naturalHeight = 800;
+  panel.matches = selector => selector.includes('.colFilterPanel');
+  Object.defineProperties(panel, {
+    clientHeight: { get: () => parseInt(panel.style.maxHeight, 10) || panel.naturalHeight },
+    scrollHeight: { get: () => Math.max(panel.clientHeight, 580) }
+  });
+  api.place(panel, anchor);
+  assert.equal(panel.dataset.placement, 'overlap');
+  assert.equal(panel.style.maxHeight, '');
+  assert.ok(parseInt(panel.style.top, 10) + panel.clientHeight <= viewport.height - placement.MARGIN);
 });
 
 test('filtre popover ve sütun filtre panelleri ortak yerleştiriciyi kullanır', () => {
