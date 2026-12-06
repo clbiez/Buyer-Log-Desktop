@@ -39,7 +39,8 @@
 const shared=require('../../../public/read-model-query');
 const rules=require('../../../public/business-rules');
 const dates=require('../../../public/date-dimension');
-const optionStats=require('../../../public/model-option-stats');
+// Sayım satırı (model · opsiyon · sipariş): veri kümesi başına kimlik dizini (C1).
+const modelOptionIndex=require('./model-option-index');
 const {exfBounds}=require('./orders-facets');
 const {kolParseMoneyNum}=require('../../../public/collection-model-groups');
 
@@ -301,7 +302,7 @@ function runCpFacets(dataset,rawRequest,helpers){
     none++;
     if(failed>1)return;
     if(!failed){
-      all.push(row);
+      all.push(i);
       for(const key of spec.sums)sums[key]+=shared.internals.toNum(row[key])||0;
       if(footer)footer.add(row);
     }
@@ -318,9 +319,8 @@ function runCpFacets(dataset,rawRequest,helpers){
     if(scope('season'))bump(kpi.season,norm(row.Season)||'—');
     if(scope('exf'))for(const period of EXF_PERIODS)if(exfMatches(row,period,bounds))kpi.exf[period]++;
   });
-  const stats=optionStats.getModelOptionStats(all,{optionMode:'unique'});
-  const out={datasetRows:rows.length,total:all.length,none,sums,
-    stats:{rowCount:stats.rowCount,modelCount:stats.modelCount,optionCount:stats.optionCount,orderCount:optionStats.getOrderCount(all)}};
+  // all: eşleşen satırların veri kümesindeki sıra numaraları (getModelOptionStats + getOrderCount eşdeğeri).
+  const out={datasetRows:rows.length,total:all.length,none,sums,stats:modelOptionIndex.modelOptionStats(rows,all)};
   if(kpi)out.kpi=kpi;
   if(footer)out.footer=footer.result();
   if(distinct.length)out.distinct=Object.fromEntries(distinct.map(([key,set])=>[key,[...set].sort(rules.compareChronologicalValues)]));

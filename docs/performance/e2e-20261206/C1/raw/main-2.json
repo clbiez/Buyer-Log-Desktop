@@ -1,0 +1,1068 @@
+{
+  "app": "/home/user/bl-main/resources/app",
+  "rows": 30000,
+  "startedAt": "2026-12-06T03:53:11.764Z",
+  "server": {
+    "refreshMs": 21713,
+    "afterRefresh": {
+      "rssMiB": 1673,
+      "hwmMiB": 1831
+    },
+    "afterInteractions": {
+      "rssMiB": 2821,
+      "hwmMiB": 2825
+    },
+    "final": {
+      "rssMiB": 2921,
+      "hwmMiB": 2922
+    }
+  },
+  "interactions": [
+    {
+      "label": "cp:open-ready",
+      "ms": 9002
+    },
+    {
+      "label": "cp:search-1char-cold",
+      "otherModule": [],
+      "settledMs": 940,
+      "longTaskMs": 366,
+      "longTaskMaxMs": 170,
+      "netSettledMs": 939,
+      "requests": [
+        {
+          "url": "/api/read-model/cp/query",
+          "startMs": 153,
+          "ms": 212,
+          "netMs": 211,
+          "ttfbMs": 210,
+          "kb": 608,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.20864799999981187,
+            "queryMs": 173.7851340000052,
+            "totalMs": 174.0241010000027,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 3,
+              "contextMs": 1,
+              "leaseMs": 5,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 193
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 198,
+              "attempt": 1
+            }
+          }
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "startMs": 441,
+          "ms": 498,
+          "netMs": 497,
+          "ttfbMs": 496,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.13002099999721395,
+            "queryMs": 465.44332399999985,
+            "totalMs": 465.60125400000106,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 3,
+              "contextMs": 1,
+              "leaseMs": 6,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 485
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 492,
+              "attempt": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "cp:search-3char",
+      "otherModule": [],
+      "settledMs": 515,
+      "longTaskMs": 289,
+      "longTaskMaxMs": 194,
+      "netSettledMs": 404,
+      "requests": [
+        {
+          "url": "/api/read-model/cp/query",
+          "startMs": 153,
+          "ms": 65,
+          "netMs": 64,
+          "ttfbMs": 62,
+          "kb": 609,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "tri",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.0518649999939953,
+            "queryMs": 29.119039999997767,
+            "totalMs": 29.192613999999594,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 4,
+              "contextMs": 1,
+              "leaseMs": 5,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 48
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 55,
+              "attempt": 1
+            }
+          }
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "startMs": 318,
+          "ms": 197,
+          "netMs": 86,
+          "ttfbMs": 85,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "tri",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.15868599999521393,
+            "queryMs": 64.52670399999624,
+            "totalMs": 64.70850100000098,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 2,
+              "contextMs": 0,
+              "leaseMs": 6,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 77
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 81,
+              "attempt": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "cp:search-clear",
+      "otherModule": [
+        {
+          "url": "/api/read-model/orders/query",
+          "ms": null
+        }
+      ],
+      "settledMs": 501,
+      "longTaskMs": 263,
+      "longTaskMaxMs": 181,
+      "netSettledMs": 500,
+      "requests": [
+        {
+          "url": "/api/read-model/cp/query",
+          "startMs": 152,
+          "ms": 29,
+          "netMs": 28,
+          "ttfbMs": 26,
+          "kb": 609,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.06718099999852711,
+            "queryMs": 6.027122999999847,
+            "totalMs": 6.114780999996583,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 1,
+              "contextMs": 0,
+              "leaseMs": 3,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 16
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 18,
+              "attempt": 1
+            }
+          }
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "startMs": 270,
+          "ms": 231,
+          "netMs": 230,
+          "ttfbMs": 229,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.06754699999873992,
+            "queryMs": 210.09644399999524,
+            "totalMs": 210.19890999999916,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 1,
+              "contextMs": 0,
+              "leaseMs": 3,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 219
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 222,
+              "attempt": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "cp:search-1char-warm",
+      "otherModule": [],
+      "settledMs": 694,
+      "longTaskMs": 395,
+      "longTaskMaxMs": 287,
+      "netSettledMs": 693,
+      "requests": [
+        {
+          "url": "/api/read-model/cp/query",
+          "startMs": 153,
+          "ms": 81,
+          "netMs": 80,
+          "ttfbMs": 77,
+          "kb": 608,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.04801299999962794,
+            "queryMs": 36.476009999998496,
+            "totalMs": 36.54482300000382,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 1,
+              "contextMs": 0,
+              "leaseMs": 3,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 49
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 52,
+              "attempt": 1
+            }
+          }
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "startMs": 351,
+          "ms": 343,
+          "netMs": 342,
+          "ttfbMs": 341,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.08329100000264589,
+            "queryMs": 321.8495150000017,
+            "totalMs": 321.9545090000029,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 1,
+              "contextMs": 2,
+              "leaseMs": 3,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 332
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 337,
+              "attempt": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "cp:search-clear-2",
+      "otherModule": [],
+      "settledMs": 541,
+      "longTaskMs": 263,
+      "longTaskMaxMs": 186,
+      "netSettledMs": 539,
+      "requests": [
+        {
+          "url": "/api/read-model/cp/query",
+          "startMs": 154,
+          "ms": 34,
+          "netMs": 33,
+          "ttfbMs": 31,
+          "kb": 609,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.05224399999860907,
+            "queryMs": 6.2763469999990775,
+            "totalMs": 6.342862999998033,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 1,
+              "contextMs": 0,
+              "leaseMs": 4,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 19
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 23,
+              "attempt": 1
+            }
+          }
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "startMs": 270,
+          "ms": 270,
+          "netMs": 268,
+          "ttfbMs": 267,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "timing": {
+            "loadMs": 0,
+            "computeMs": 0.0877360000013141,
+            "queryMs": 249.43054300000222,
+            "totalMs": 249.53560799999832,
+            "rows": 24982,
+            "reused": true,
+            "phases": {
+              "hostMs": 0
+            },
+            "datasetReloaded": false,
+            "rowPatch": null,
+            "service": {
+              "captureMs": 2,
+              "contextMs": 0,
+              "leaseMs": 3,
+              "rowPatch": {
+                "miss": "current"
+              },
+              "computeMs": 260
+            },
+            "route": {
+              "prepareMs": 0,
+              "totalMs": 264,
+              "attempt": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "orders:open-ready",
+      "ms": 2052
+    },
+    {
+      "label": "orders:search-1char-cold",
+      "otherModule": [],
+      "settledMs": 720,
+      "longTaskMs": 473,
+      "longTaskMaxMs": 278,
+      "netSettledMs": 684,
+      "requests": [
+        {
+          "url": "/api/read-model/orders/query",
+          "startMs": 154,
+          "ms": 153,
+          "netMs": 152,
+          "ttfbMs": 150,
+          "kb": 527,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 128.35393000000477,
+            "totalMs": 128.38369899999816,
+            "rows": 30000
+          }
+        },
+        {
+          "url": "/api/read-model/orders/facets",
+          "startMs": 428,
+          "ms": 292,
+          "netMs": 255,
+          "ttfbMs": 254,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 223.51141199999984,
+            "totalMs": 223.55974499999866,
+            "rows": 30000
+          }
+        }
+      ]
+    },
+    {
+      "label": "orders:search-3char",
+      "otherModule": [],
+      "settledMs": 543,
+      "longTaskMs": 320,
+      "longTaskMaxMs": 175,
+      "netSettledMs": 464,
+      "requests": [
+        {
+          "url": "/api/read-model/orders/query",
+          "startMs": 154,
+          "ms": 57,
+          "netMs": 55,
+          "ttfbMs": 54,
+          "kb": 525,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "tri",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 35.089812999998685,
+            "totalMs": 35.11326299999928,
+            "rows": 30000
+          }
+        },
+        {
+          "url": "/api/read-model/orders/facets",
+          "startMs": 354,
+          "ms": 189,
+          "netMs": 110,
+          "ttfbMs": 109,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "tri",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 80.05111600000237,
+            "totalMs": 80.06992699999682,
+            "rows": 30000
+          }
+        }
+      ]
+    },
+    {
+      "label": "orders:search-clear",
+      "otherModule": [],
+      "settledMs": 541,
+      "longTaskMs": 329,
+      "longTaskMaxMs": 208,
+      "netSettledMs": 540,
+      "requests": [
+        {
+          "url": "/api/read-model/orders/query",
+          "startMs": 152,
+          "ms": 15,
+          "netMs": 14,
+          "ttfbMs": 13,
+          "kb": 527,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 8.629454000001715,
+            "totalMs": 8.649735999999393,
+            "rows": 30000,
+            "cached": true
+          }
+        },
+        {
+          "url": "/api/read-model/orders/facets",
+          "startMs": 285,
+          "ms": 256,
+          "netMs": 255,
+          "ttfbMs": 255,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 226.41617399999814,
+            "totalMs": 226.43893099999696,
+            "rows": 30000
+          }
+        }
+      ]
+    },
+    {
+      "label": "orders:search-1char-warm",
+      "otherModule": [],
+      "settledMs": 413,
+      "longTaskMs": 230,
+      "longTaskMaxMs": 161,
+      "netSettledMs": 261,
+      "requests": [
+        {
+          "url": "/api/read-model/orders/query",
+          "startMs": 155,
+          "ms": 14,
+          "netMs": 13,
+          "ttfbMs": 12,
+          "kb": 527,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 128.35393000000477,
+            "totalMs": 128.38369899999816,
+            "rows": 30000,
+            "cached": true
+          }
+        },
+        {
+          "url": "/api/read-model/orders/facets",
+          "startMs": 244,
+          "ms": 169,
+          "netMs": 16,
+          "ttfbMs": 16,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": {
+            "text": "a",
+            "plainMode": "contains"
+          },
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 223.51141199999984,
+            "totalMs": 223.55974499999866,
+            "rows": 30000,
+            "cached": true
+          }
+        }
+      ]
+    },
+    {
+      "label": "orders:search-clear-2",
+      "otherModule": [],
+      "settledMs": 411,
+      "longTaskMs": 286,
+      "longTaskMaxMs": 166,
+      "netSettledMs": 251,
+      "requests": [
+        {
+          "url": "/api/read-model/orders/query",
+          "startMs": 152,
+          "ms": 13,
+          "netMs": 12,
+          "ttfbMs": 11,
+          "kb": 527,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "offset": 0,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 8.629454000001715,
+            "totalMs": 8.649735999999393,
+            "rows": 30000,
+            "cached": true
+          }
+        },
+        {
+          "url": "/api/read-model/orders/facets",
+          "startMs": 235,
+          "ms": 175,
+          "netMs": 15,
+          "ttfbMs": 15,
+          "kb": 1,
+          "status": 200,
+          "error": null,
+          "search": null,
+          "timing": {
+            "loadMs": 0,
+            "queryMs": 226.41617399999814,
+            "totalMs": 226.43893099999696,
+            "rows": 30000,
+            "cached": true
+          }
+        }
+      ]
+    }
+  ],
+  "equivalence": {
+    "cp:plain:query@0": {
+      "hash": "89d4bd7f53fe0850",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:plain:query@200": {
+      "hash": "3c78c798232851a0",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:plain:ids": {
+      "hash": "f37bfb4b809339cb",
+      "total": 24982,
+      "rows": 1000
+    },
+    "cp:plain:facets": {
+      "hash": "1825c1fe76a2fe54",
+      "total": 24982
+    },
+    "cp:search-a:query@0": {
+      "hash": "e5b983278506c6e1",
+      "total": 24915,
+      "rows": 200
+    },
+    "cp:search-a:query@200": {
+      "hash": "8a4bf3feb089091d",
+      "total": 24915,
+      "rows": 200
+    },
+    "cp:search-a:ids": {
+      "hash": "50554651b20d188e",
+      "total": 24915,
+      "rows": 1000
+    },
+    "cp:search-a:facets": {
+      "hash": "37247af4c6e687f4",
+      "total": 24915
+    },
+    "cp:search-tri:query@0": {
+      "hash": "554f945b4d9652a0",
+      "total": 3877,
+      "rows": 200
+    },
+    "cp:search-tri:query@200": {
+      "hash": "a29ebdcc2db4cd5e",
+      "total": 3877,
+      "rows": 200
+    },
+    "cp:search-tri:ids": {
+      "hash": "f98a29b484b0e03d",
+      "total": 3877,
+      "rows": 1000
+    },
+    "cp:search-tri:facets": {
+      "hash": "f95410afb48aab6f",
+      "total": 3877
+    },
+    "cp:search-multi:query@0": {
+      "hash": "ddf646ba01c71d47",
+      "total": 24922,
+      "rows": 200
+    },
+    "cp:search-multi:query@200": {
+      "hash": "b7ca56f92782d90e",
+      "total": 24922,
+      "rows": 200
+    },
+    "cp:search-multi:ids": {
+      "hash": "1f001ea1ac5e870d",
+      "total": 24922,
+      "rows": 1000
+    },
+    "cp:search-multi:facets": {
+      "hash": "497b9fc0282401d6",
+      "total": 24922
+    },
+    "cp:search-not:query@0": {
+      "hash": "cbaab021b7679cbe",
+      "total": 67,
+      "rows": 67
+    },
+    "cp:search-not:query@200": {
+      "hash": "611e5d6b637783fa",
+      "total": 67,
+      "rows": 0
+    },
+    "cp:search-not:ids": {
+      "hash": "0d7386d414e777ed",
+      "total": 67,
+      "rows": 67
+    },
+    "cp:search-not:facets": {
+      "hash": "989dbf5fa98fe770",
+      "total": 67
+    },
+    "cp:search-exact-word:query@0": {
+      "hash": "1a77c0ae30e93f9b",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:search-exact-word:query@200": {
+      "hash": "71b5fac7aac230c3",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:search-exact-word:ids": {
+      "hash": "7610594dfe22b589",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:search-exact-word:facets": {
+      "hash": "508ed0dae02c5ea1",
+      "total": 0
+    },
+    "cp:sort-qty:query@0": {
+      "hash": "049562b63d2e960e",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:sort-qty:query@200": {
+      "hash": "49e3dd8894fabb70",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:sort-qty:ids": {
+      "hash": "22ea09a98d998bca",
+      "total": 24982,
+      "rows": 1000
+    },
+    "cp:sort-qty:facets": {
+      "hash": "1825c1fe76a2fe54",
+      "total": 24982
+    },
+    "cp:sort-priority:query@0": {
+      "hash": "89d4bd7f53fe0850",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:sort-priority:query@200": {
+      "hash": "3c78c798232851a0",
+      "total": 24982,
+      "rows": 200
+    },
+    "cp:sort-priority:ids": {
+      "hash": "f37bfb4b809339cb",
+      "total": 24982,
+      "rows": 1000
+    },
+    "cp:sort-priority:facets": {
+      "hash": "1825c1fe76a2fe54",
+      "total": 24982
+    },
+    "cp:search-a-sort-season:query@0": {
+      "hash": "6dac8804d266df38",
+      "total": 24915,
+      "rows": 200
+    },
+    "cp:search-a-sort-season:query@200": {
+      "hash": "c715bb4b9b6e4930",
+      "total": 24915,
+      "rows": 200
+    },
+    "cp:search-a-sort-season:ids": {
+      "hash": "b7960b51b8dff276",
+      "total": 24915,
+      "rows": 1000
+    },
+    "cp:search-a-sort-season:facets": {
+      "hash": "37247af4c6e687f4",
+      "total": 24915
+    },
+    "cp:country+search:query@0": {
+      "hash": "1a77c0ae30e93f9b",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:country+search:query@200": {
+      "hash": "71b5fac7aac230c3",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:country+search:ids": {
+      "hash": "7610594dfe22b589",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:country+search:facets": {
+      "hash": "508ed0dae02c5ea1",
+      "total": 0
+    },
+    "cp:status-group:query@0": {
+      "hash": "1a77c0ae30e93f9b",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:status-group:query@200": {
+      "hash": "71b5fac7aac230c3",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:status-group:ids": {
+      "hash": "7610594dfe22b589",
+      "total": 0,
+      "rows": 0
+    },
+    "cp:status-group:facets": {
+      "hash": "f0f88ca65ba38682",
+      "total": 0
+    },
+    "cp:exf-group+search:query@0": {
+      "hash": "f9a401dcffa9ce46",
+      "total": 5556,
+      "rows": 200
+    },
+    "cp:exf-group+search:query@200": {
+      "hash": "d9c4dde10fa6f492",
+      "total": 5556,
+      "rows": 200
+    },
+    "cp:exf-group+search:ids": {
+      "hash": "3d8788b7eb9e999e",
+      "total": 5556,
+      "rows": 1000
+    },
+    "cp:exf-group+search:facets": {
+      "hash": "13dab1b9c0bfafab",
+      "total": 5556
+    },
+    "orders:plain:query@0": {
+      "hash": "a276154b7178a6ba",
+      "total": 30000,
+      "rows": 200
+    },
+    "orders:plain:query@200": {
+      "hash": "57cb236bb9a2f5c5",
+      "total": 30000,
+      "rows": 200
+    },
+    "orders:plain:facets": {
+      "hash": "3b37956abcb1ef85",
+      "total": 30000
+    },
+    "orders:search-a:query@0": {
+      "hash": "13ca6ae5e84d5763",
+      "total": 29916,
+      "rows": 200
+    },
+    "orders:search-a:query@200": {
+      "hash": "8553cb9fde5d07ed",
+      "total": 29916,
+      "rows": 200
+    },
+    "orders:search-a:facets": {
+      "hash": "8c85134cfaaef8d6",
+      "total": 29916
+    },
+    "orders:search-tri:query@0": {
+      "hash": "ce093db401d6638e",
+      "total": 4697,
+      "rows": 200
+    },
+    "orders:search-tri:query@200": {
+      "hash": "f59f3b6423a7a915",
+      "total": 4697,
+      "rows": 200
+    },
+    "orders:search-tri:facets": {
+      "hash": "9e0200791c5459e3",
+      "total": 4697
+    },
+    "orders:search-multi:query@0": {
+      "hash": "f244937a7bf61823",
+      "total": 29924,
+      "rows": 200
+    },
+    "orders:search-multi:query@200": {
+      "hash": "9528e5ebd9f47d40",
+      "total": 29924,
+      "rows": 200
+    },
+    "orders:search-multi:facets": {
+      "hash": "83c9e31ed8acc3f0",
+      "total": 29924
+    },
+    "orders:search-not:query@0": {
+      "hash": "9ea4746ce85bbddf",
+      "total": 84,
+      "rows": 84
+    },
+    "orders:search-not:query@200": {
+      "hash": "cb303932acdc91c5",
+      "total": 84,
+      "rows": 0
+    },
+    "orders:search-not:facets": {
+      "hash": "fed8b4cb4e5fce86",
+      "total": 84
+    },
+    "orders:sort-qty+search:query@0": {
+      "hash": "5a82605bafeaba93",
+      "total": 30000,
+      "rows": 200
+    },
+    "orders:sort-qty+search:query@200": {
+      "hash": "100270056c690c3c",
+      "total": 30000,
+      "rows": 200
+    },
+    "orders:sort-qty+search:facets": {
+      "hash": "3b37956abcb1ef85",
+      "total": 30000
+    },
+    "orders:country+search:query@0": {
+      "hash": "9ce1a3354062f158",
+      "total": 0,
+      "rows": 0
+    },
+    "orders:country+search:query@200": {
+      "hash": "f146393c38daf0b3",
+      "total": 0,
+      "rows": 0
+    },
+    "orders:country+search:facets": {
+      "hash": "239c53665d8ad12f",
+      "total": 0
+    }
+  },
+  "errors": [],
+  "root": "/tmp/bl-e2e-c1-Tgz0ts",
+  "equivalenceMs": 6520,
+  "finishedAt": "2026-12-06T03:54:13.573Z"
+}
