@@ -1,0 +1,527 @@
+{
+ "startedAt": "2026-12-06T11:29:21.726Z",
+ "phases": {
+  "main": {
+   "aFirst": {
+    "user": "moderator",
+    "served": 18,
+    "rejected": 0,
+    "bytesServed": 253026,
+    "pageFetchStatus": {
+     "200": 18
+    },
+    "ms": 613,
+    "peekAfter": 18,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v2"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v2": 18
+    },
+    "net": {
+     "requests": 18,
+     "network": 18,
+     "httpDiskCache": 0,
+     "bytes": 5888487,
+     "status": {
+      "200": 18
+     }
+    }
+   },
+   "aReload": {
+    "user": "moderator",
+    "served": 18,
+    "rejected": 0,
+    "bytesServed": 253026,
+    "pageFetchStatus": {},
+    "ms": 37,
+    "peekAfter": 18,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v2"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v2": 18
+    },
+    "net": {
+     "requests": 0,
+     "network": 0,
+     "httpDiskCache": 0,
+     "bytes": 0,
+     "status": {}
+    }
+   },
+   "bServer": {
+    "private": {
+     "403": 12
+    },
+    "shared": {
+     "200": 6
+    }
+   },
+   "bPrivate": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "served": 12,
+    "rejected": 0,
+    "bytesServed": 168684,
+    "pageFetchStatus": {},
+    "ms": 25,
+    "peekAfter": 12,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v2"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v2": 18
+    },
+    "net": {
+     "requests": 0,
+     "network": 0,
+     "httpDiskCache": 0,
+     "bytes": 0,
+     "status": {}
+    }
+   },
+   "bShared": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "served": 6,
+    "rejected": 0,
+    "bytesServed": 84342,
+    "pageFetchStatus": {},
+    "ms": 11,
+    "peekAfter": 6,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v2"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v2": 18
+    }
+   },
+   "loggedOutServer": {
+    "401": 12
+   },
+   "loggedOut": {
+    "landed": "/select-user.html",
+    "user": "",
+    "served": 12,
+    "rejected": 0,
+    "bytesServed": 168684,
+    "pageFetchStatus": {},
+    "ms": 31,
+    "peekAfter": 12,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v2"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v2": 18
+    }
+   }
+  },
+  "candBFirstAfterUpdate": {
+   "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "served": 0,
+   "rejected": 12,
+   "bytesServed": 0,
+   "pageFetchStatus": {
+    "403": 12
+   },
+   "ms": 55,
+   "peekAfter": 0,
+   "cacheNames": [
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c"
+   ],
+   "cacheSizes": {
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+   },
+   "net": {
+    "requests": 12,
+    "network": 12,
+    "httpDiskCache": 0,
+    "bytes": 0,
+    "status": {
+     "403": 12
+    }
+   }
+  },
+  "cand": {
+   "aFirst": {
+    "user": "moderator",
+    "served": 18,
+    "rejected": 0,
+    "bytesServed": 253026,
+    "pageFetchStatus": {
+     "200": 18
+    },
+    "ms": 493,
+    "peekAfter": 18,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:moderator"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:moderator": 6
+    },
+    "net": {
+     "requests": 18,
+     "network": 18,
+     "httpDiskCache": 0,
+     "bytes": 5888487,
+     "status": {
+      "200": 18
+     }
+    }
+   },
+   "aReload": {
+    "user": "moderator",
+    "served": 18,
+    "rejected": 0,
+    "bytesServed": 253026,
+    "pageFetchStatus": {
+     "200": 12
+    },
+    "ms": 420,
+    "peekAfter": 18,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:moderator"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:moderator": 6
+    },
+    "net": {
+     "requests": 12,
+     "network": 12,
+     "httpDiskCache": 0,
+     "bytes": 3925582,
+     "status": {
+      "200": 12
+     }
+    }
+   },
+   "bServer": {
+    "private": {
+     "403": 12
+    },
+    "shared": {
+     "200": 6
+    }
+   },
+   "bPrivate": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "served": 0,
+    "rejected": 12,
+    "bytesServed": 0,
+    "pageFetchStatus": {
+     "403": 12
+    },
+    "ms": 55,
+    "peekAfter": 0,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:moderator"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+     "buyer-log-model-thumbnails-v3:moderator": 6
+    },
+    "net": {
+     "requests": 12,
+     "network": 12,
+     "httpDiskCache": 0,
+     "bytes": 0,
+     "status": {
+      "403": 12
+     }
+    }
+   },
+   "bShared": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "served": 6,
+    "rejected": 0,
+    "bytesServed": 84342,
+    "pageFetchStatus": {
+     "200": 6
+    },
+    "ms": 384,
+    "peekAfter": 6,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:moderator"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+     "buyer-log-model-thumbnails-v3:moderator": 6
+    }
+   },
+   "loggedOutServer": {
+    "401": 12
+   },
+   "loggedOut": {
+    "landed": "/select-user.html",
+    "user": "",
+    "served": 0,
+    "rejected": 12,
+    "bytesServed": 0,
+    "pageFetchStatus": {
+     "401": 12
+    },
+    "ms": 53,
+    "peekAfter": 0,
+    "cacheNames": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+     "buyer-log-model-thumbnails-v3:moderator"
+    ],
+    "cacheSizes": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+     "buyer-log-model-thumbnails-v3:moderator": 6
+    }
+   }
+  },
+  "candInPageSwitch": {
+   "warmServed": 12,
+   "switched": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "peek": 0,
+    "stats": {
+     "thumbnailMemoryEntries": 0,
+     "originalMemoryEntries": 0,
+     "thumbnailInFlight": 0,
+     "originalInFlight": 0
+    },
+    "served": 0,
+    "rejected": 12
+   }
+  },
+  "candStaleTab": {
+   "staleServed": 12,
+   "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "cacheSizesAfterStale": {
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+   },
+   "genuineServed": 0,
+   "genuineStatus": {
+    "403": 12
+   }
+  },
+  "midStaleTab": {
+   "staleServed": 12,
+   "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+   "cacheSizesAfterStale": {
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+   },
+   "genuineServed": 12,
+   "genuineStatus": {}
+  }
+ },
+ "checks": [
+  {
+   "name": "main: A özel küçük resimleri alır",
+   "pass": true,
+   "detail": 18
+  },
+  {
+   "name": "main: sunucu B için özel görsellerin hepsini reddeder",
+   "pass": true,
+   "detail": {
+    "403": 12
+   }
+  },
+  {
+   "name": "main: [AÇIK] B, A’nın özel küçük resimlerini önbellekten alır",
+   "pass": true,
+   "detail": {
+    "served": 12,
+    "of": 12
+   }
+  },
+  {
+   "name": "main: [AÇIK] oturumsuz sayfa özel küçük resimleri önbellekten alır",
+   "pass": true,
+   "detail": {
+    "served": 12,
+    "landed": "/select-user.html",
+    "server": {
+     "401": 12
+    }
+   }
+  },
+  {
+   "name": "aday: eski ortak önbellek güncelleme sonrası ilk açılışta silinir",
+   "pass": true,
+   "detail": {
+    "before": {
+     "buyer-log-model-thumbnails-v2": 18
+    },
+    "after": [
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c"
+    ]
+   }
+  },
+  {
+   "name": "aday: B, A’nın özel küçük resimlerini alamaz (eski önbellek dahil)",
+   "pass": true,
+   "detail": {
+    "served": 0,
+    "rejected": 12,
+    "net": {
+     "requests": 12,
+     "network": 12,
+     "httpDiskCache": 0,
+     "bytes": 0,
+     "status": {
+      "403": 12
+     }
+    }
+   }
+  },
+  {
+   "name": "aday: A özel + paylaşılan küçük resimleri alır",
+   "pass": true,
+   "detail": 18
+  },
+  {
+   "name": "aday: A yeniden yüklemede paylaşılanları diskten, özel görselleri sunucudan alır",
+   "pass": true,
+   "detail": {
+    "requests": 12,
+    "network": 12,
+    "httpDiskCache": 0,
+    "bytes": 3925582,
+    "status": {
+     "200": 12
+    }
+   }
+  },
+  {
+   "name": "aday: A’nın disk önbelleğinde yalnız paylaşılan görseller var (özel küçük resim diske yazılmaz)",
+   "pass": true,
+   "detail": {
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0,
+    "buyer-log-model-thumbnails-v3:moderator": 6
+   }
+  },
+  {
+   "name": "aday: sunucu B için özel görsellerin hepsini reddeder",
+   "pass": true,
+   "detail": {
+    "403": 12
+   }
+  },
+  {
+   "name": "aday: B oturumunda özel küçük resim hiçbir önbellekten gelmez",
+   "pass": true,
+   "detail": {
+    "served": 0,
+    "pageFetchStatus": {
+     "403": 12
+    },
+    "net": {
+     "requests": 12,
+     "network": 12,
+     "httpDiskCache": 0,
+     "bytes": 0,
+     "status": {
+      "403": 12
+     }
+    }
+   }
+  },
+  {
+   "name": "aday: B paylaşılan görselleri kendi önbelleğiyle alır",
+   "pass": true,
+   "detail": {
+    "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 6,
+    "buyer-log-model-thumbnails-v3:moderator": 6
+   }
+  },
+  {
+   "name": "aday: oturumsuz sayfada özel küçük resim önbellekten gelmez",
+   "pass": true,
+   "detail": {
+    "served": 0,
+    "landed": "/select-user.html",
+    "server": {
+     "401": 12
+    }
+   }
+  },
+  {
+   "name": "aday: sayfa yenilenmeden hesap değişince bellekteki küçük resimler verilmez",
+   "pass": true,
+   "detail": {
+    "user": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "peek": 0,
+    "stats": {
+     "thumbnailMemoryEntries": 0,
+     "originalMemoryEntries": 0,
+     "thumbnailInFlight": 0,
+     "originalInFlight": 0
+    },
+    "served": 0,
+    "rejected": 12
+   }
+  },
+  {
+   "name": "aday: bayat sekme (çerez A, kimlik B) özel küçük resmi B’nin diskine bırakmaz; gerçek B alamaz",
+   "pass": true,
+   "detail": {
+    "staleServed": 12,
+    "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "cacheSizesAfterStale": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 0
+    },
+    "genuineServed": 0,
+    "genuineStatus": {
+     "403": 12
+    }
+   }
+  },
+  {
+   "name": "ara sürüm (yalnız hesap ayrımı): [AÇIK] gerçek B, bayat sekmenin bıraktığı özel küçük resmi diskten alır",
+   "pass": true,
+   "detail": {
+    "staleServed": 12,
+    "staleUser": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+    "cacheSizesAfterStale": {
+     "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+    },
+    "genuineServed": 12,
+    "genuineStatus": {}
+   }
+  }
+ ],
+ "users": {
+  "a": "moderator",
+  "b": "a7ca2729-cafc-4a34-b7a7-787d60929f7c",
+  "created": [
+   "ok",
+   "revision",
+   "user"
+  ]
+ },
+ "fixture": {
+  "private": 12,
+  "shared": 6,
+  "imageBytes": [
+   326472,
+   326751,
+   326889,
+   326970,
+   327063,
+   326433
+  ]
+ },
+ "legacyBeforeCandidate": {
+  "buyer-log-model-thumbnails-v2": 18
+ },
+ "deviceLevel": {
+  "buyer-log-model-thumbnails-v3:a7ca2729-cafc-4a34-b7a7-787d60929f7c": 12
+ },
+ "status": "passed",
+ "finishedAt": "2026-12-06T11:29:56.780Z",
+ "sides": {
+  "main": "origin/main 73eec43",
+  "mid": "faf0b62 (yalnız hesap ayrımı)",
+  "cand": "3cf25e2"
+ }
+}
