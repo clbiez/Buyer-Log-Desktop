@@ -296,6 +296,11 @@ footer{padding:10px var(--ui-space-5) 26px;}
 .tableFieldsHead{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ui-space-2);padding:var(--ui-space-3);}
 .tableFieldsHead>div{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .tableFieldsClose{flex:0 0 auto;width:28px;height:28px;cursor:pointer;}
+.tableFieldsSearch{position:relative;flex:0 0 auto;padding:0 var(--ui-space-3) var(--ui-space-2);}
+.tableFieldsSearch .ic{position:absolute;left:calc(var(--ui-space-3) + 9px);top:calc(50% - var(--ui-space-1));width:14px;height:14px;transform:translateY(-50%);pointer-events:none;}
+.tableFieldsSearch input{width:100%;box-sizing:border-box;height:32px;padding:0 var(--ui-space-2) 0 30px;}
+.tableFieldsGroup[hidden],.tableFieldsColumn[hidden],.tableFieldsEmpty[hidden]{display:none!important;}
+.tableFieldsEmpty{padding:var(--ui-space-3);text-align:center;}
 .tableFieldsGridHead{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);padding:6px var(--ui-space-3) 6px calc(var(--ui-space-3) + 6px);}
 .tableFieldsChecks{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,78px);align-items:center;justify-items:center;}
 .tableFieldsPresetHead{padding:3px 6px;text-align:center;}

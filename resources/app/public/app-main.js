@@ -5751,6 +5751,46 @@ function resetTableGroupOverrides(tableKey){
    sütun ekleme komutları da buradadır. */
 const TABLE_FIELDS_PRESETS = Object.freeze(['focus','extended','all']);
 const tableFieldsExpanded=Object.create(null);
+// Alanlar çekmecesi genel araması: sorgu tablo başına tutulur, çekmece her açılışta boş başlar.
+const tableFieldsQuery=Object.create(null);
+function tableFieldsSearchFold(value){
+  return String(value==null?'':value).toLocaleLowerCase('tr-TR').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+}
+// Sütun adı eşleşirse yalnız eşleşen sütunlar görünür ve başlık açılır; başlık adı eşleşirse
+// tüm sütunları görünür, açık/kapalı durumu kullanıcıda kalır. Boş sorgu süzmez (null).
+function tableFieldsSearchPlan(entries,query){
+  const q=tableFieldsSearchFold(query);if(!q)return null;
+  const plan={};
+  (entries||[]).forEach(entry=>{
+    const columns=entry.columns||[],groupHit=tableFieldsSearchFold(entry.label).includes(q);
+    const hits=columns.filter(column=>tableFieldsSearchFold(column.label).includes(q)).map(column=>column.key);
+    plan[entry.group]={visible:groupHit||hits.length>0,open:hits.length>0,keys:groupHit?columns.map(column=>column.key):hits};
+  });
+  return plan;
+}
+// Yazarken çekmece yeniden çizilmez (odak/IME korunur); yalnız satırların görünürlüğü değişir.
+function applyTableFieldsSearch(menu,tableKey){
+  // Boş arama ve önceden süzülmemiş çekmece: yeni çizim zaten süzülmemiş durumdadır, iş yok.
+  if(!tableFieldsSearchFold(tableFieldsQuery[tableKey])&&menu.dataset.searchActive!=='1')return;
+  const groups=[...menu.querySelectorAll('.tableFieldsGroup[data-group]')];
+  const entries=groups.map(el=>({group:el.dataset.group,label:el.dataset.label||'',columns:[...el.querySelectorAll('.tableFieldsColumn')].map(row=>({key:row.dataset.tableFieldsCol,label:row.dataset.label||''}))}));
+  const plan=tableFieldsSearchPlan(entries,tableFieldsQuery[tableKey]);
+  const expanded=tableFieldsExpanded[tableKey]||new Set();
+  let visibleGroups=0;
+  groups.forEach(el=>{
+    const item=plan&&plan[el.dataset.group],keys=item&&new Set(item.keys);
+    const visible=!plan||item.visible;
+    el.hidden=!visible;if(visible)visibleGroups+=1;
+    el.querySelectorAll('.tableFieldsColumn').forEach(row=>{row.hidden=!!plan&&!keys.has(row.dataset.tableFieldsCol);});
+    const open=expanded.has(el.dataset.group)||!!(item&&item.open);
+    const body=el.querySelector('.tableFieldsColumns'),toggle=el.querySelector('[data-table-fields-toggle]');
+    if(body)body.hidden=!open;
+    el.classList.toggle('isOpen',open);
+    if(toggle){toggle.setAttribute('aria-expanded',String(open));toggle.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');}
+  });
+  const empty=menu.querySelector('.tableFieldsEmpty');if(empty)empty.hidden=!plan||visibleGroups>0;
+  if(plan)menu.dataset.searchActive='1';else delete menu.dataset.searchActive;
+}
 let tableFieldsDragKey=null;
 function tableFieldsRerender(tableKey){
   const info=activeTableInfo();
@@ -5886,6 +5926,8 @@ function renderTableFieldsMenu(menu,tableKey){
   const presetSets=Object.fromEntries(TABLE_FIELDS_PRESETS.map(preset=>[preset,new Set(tableViewPresetKeys(tableKey,preset))]));
   const presetHead=TABLE_FIELDS_PRESETS.map(preset=>`<span class="tableFieldsPresetHead${base===preset?' isActive':''}">${escapeHtml(tableViewPresetName(preset))}</span>`).join('');
   const listScroll=menu.querySelector('.tableFieldsList')?.scrollTop||0;
+  const searchEl=menu.querySelector('[data-table-fields-search]'),searchFocus=!!searchEl&&document.activeElement===searchEl;
+  const searchSel=searchFocus?[searchEl.selectionStart,searchEl.selectionEnd]:null;
   const groupsHtml=catalog.map(entry=>{
     const mode=tableGroupMode(tableKey,entry.group),shown=entry.keys.filter(key=>!hidden.has(key)).length,open=expanded.has(entry.group);
     const modeLabel=tableGroupModeLabel(tableKey,entry.group);
@@ -5907,9 +5949,9 @@ function renderTableFieldsMenu(menu,tableKey){
       const checks=TABLE_FIELDS_PRESETS.map(preset=>tableFieldsCheckbox(`data-table-fields-preset="${preset}" data-key="${escapeHtml(key)}"`,presetSets[preset].has(key)?'all':'none',`${meta.label} · ${tableViewPresetName(preset)}`)).join('');
       const crossGroup=tableFieldsCanChangeGroup(tableKey,key);
       const draggable=!meta.fixed&&(entry.keys.length>1||crossGroup);
-      return `<div class="tableFieldsColumn${hidden.has(key)?' isHiddenNow':''}${meta.userLabel?' hasUserLabel':''}" data-table-fields-col="${escapeHtml(key)}" data-group="${escapeHtml(entry.group)}"${draggable?' draggable="true"':''}${crossGroup?' data-cross-group="1"':''}${meta.fixed?' data-fixed="1"':''}><span class="tableFieldsDrag${draggable?'':' isDisabled'}" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="tableFieldsColumnName" title="${escapeHtml(meta.label)}">${meta.kind==='personalNote'?'🔒 ':''}${escapeHtml(meta.label)}</span><span class="tableFieldsActions">${actions}</span><span class="tableFieldsChecks">${checks}</span></div>`;
+      return `<div class="tableFieldsColumn${hidden.has(key)?' isHiddenNow':''}${meta.userLabel?' hasUserLabel':''}" data-table-fields-col="${escapeHtml(key)}" data-label="${escapeHtml(meta.label)}" data-group="${escapeHtml(entry.group)}"${draggable?' draggable="true"':''}${crossGroup?' data-cross-group="1"':''}${meta.fixed?' data-fixed="1"':''}><span class="tableFieldsDrag${draggable?'':' isDisabled'}" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="tableFieldsColumnName" title="${escapeHtml(meta.label)}">${meta.kind==='personalNote'?'🔒 ':''}${escapeHtml(meta.label)}</span><span class="tableFieldsActions">${actions}</span><span class="tableFieldsChecks">${checks}</span></div>`;
     }).join('');
-    return `<div class="tableFieldsGroup is-${mode}${open?' isOpen':''}" style="--grp-accent:${GROUP_ACCENTS[entry.group]||'var(--ui-accent)'}"><div class="tableFieldsGroupRow" data-table-fields-drop-group="${escapeHtml(entry.group)}"><button type="button" class="tableFieldsGroupToggle" data-table-fields-toggle="${escapeHtml(entry.group)}" aria-expanded="${open}"><svg class="ic" aria-hidden="true"><use href="#${open?'i-chevron-down':'i-chevron-right'}"/></svg><b>${escapeHtml(entry.label)}</b><span class="tableFieldsItemCount">${shown}/${entry.keys.length}</span></button><button type="button" class="tableFieldsModeBtn is-${mode}" data-table-fields-group="${escapeHtml(entry.group)}" title="${escapeHtml(modeTitle)}">${escapeHtml(modeLabel)}</button><span class="tableFieldsChecks">${groupChecks}</span></div>${columns?`<div class="tableFieldsColumns" ${open?'':'hidden'}>${columns}</div>`:''}</div>`;
+    return `<div class="tableFieldsGroup is-${mode}${open?' isOpen':''}" data-group="${escapeHtml(entry.group)}" data-label="${escapeHtml(entry.label)}" style="--grp-accent:${GROUP_ACCENTS[entry.group]||'var(--ui-accent)'}"><div class="tableFieldsGroupRow" data-table-fields-drop-group="${escapeHtml(entry.group)}"><button type="button" class="tableFieldsGroupToggle" data-table-fields-toggle="${escapeHtml(entry.group)}" aria-expanded="${open}"><svg class="ic" aria-hidden="true"><use href="#${open?'i-chevron-down':'i-chevron-right'}"/></svg><b>${escapeHtml(entry.label)}</b><span class="tableFieldsItemCount">${shown}/${entry.keys.length}</span></button><button type="button" class="tableFieldsModeBtn is-${mode}" data-table-fields-group="${escapeHtml(entry.group)}" title="${escapeHtml(modeTitle)}">${escapeHtml(modeLabel)}</button><span class="tableFieldsChecks">${groupChecks}</span></div>${columns?`<div class="tableFieldsColumns" ${open?'':'hidden'}>${columns}</div>`:''}</div>`;
   }).join('');
   const addButtons=[];
   if(tableKey==='cp'||tableKey==='orders'){
@@ -5920,14 +5962,20 @@ function renderTableFieldsMenu(menu,tableKey){
   }else if(tableKey==='koleksiyon'&&kolWorkspaceCanEdit){
     addButtons.push(`<button type="button" class="tbtn" data-table-fields-add="column">+ ${escapeHtml(en?'Add Column':'Sütun Ekle')}</button>`);
   }
-  menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(en?'Fields':'Alanlar')}</b><span>${escapeHtml(en?'Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Drag a column onto another heading to move it there.':'Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bir sütunu başka bir başlığa sürükleyerek o başlığa taşıyın.')}</span></div><button type="button" class="tableFieldsClose" data-table-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks">${presetHead}</span></div><div class="tableFieldsList" role="group">${groupsHtml}</div><div class="tableFieldsFoot"><div class="tableFieldsAdd">${addButtons.join('')}</div><button type="button" class="tbtn" data-table-fields-reset ${Object.keys(overrides).length||tableColumnGroupOverrideKeys(tableKey).length?'':'disabled'}>${escapeHtml(en?'Reset fields':'Alanları sıfırla')}</button></div>`;
+  menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(en?'Fields':'Alanlar')}</b><span>${escapeHtml(en?'Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Drag a column onto another heading to move it there.':'Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bir sütunu başka bir başlığa sürükleyerek o başlığa taşıyın.')}</span></div><button type="button" class="tableFieldsClose" data-table-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-table-fields-search autocomplete="off" spellcheck="false" value="${escapeHtml(tableFieldsQuery[tableKey]||'')}" placeholder="${escapeHtml(en?'Search columns or headings…':'Sütun veya başlık ara…')}" aria-label="${escapeHtml(en?'Search columns or headings':'Sütun veya başlık ara')}"></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks">${presetHead}</span></div><div class="tableFieldsList" role="group">${groupsHtml}<div class="tableFieldsEmpty" hidden>${escapeHtml(en?'No matching column or heading.':'Eşleşen sütun veya başlık yok.')}</div></div><div class="tableFieldsFoot"><div class="tableFieldsAdd">${addButtons.join('')}</div><button type="button" class="tbtn" data-table-fields-reset ${Object.keys(overrides).length||tableColumnGroupOverrideKeys(tableKey).length?'':'disabled'}>${escapeHtml(en?'Reset fields':'Alanları sıfırla')}</button></div>`;
   menu.querySelectorAll('input[data-indeterminate]').forEach(input=>{input.indeterminate=true;});
+  applyTableFieldsSearch(menu,tableKey);
   const list=menu.querySelector('.tableFieldsList');if(list)list.scrollTop=listScroll;
+  const search=menu.querySelector('[data-table-fields-search]');
+  if(search){
+    if(searchFocus){search.focus();try{search.setSelectionRange(searchSel[0],searchSel[1]);}catch(_){}}
+    search.addEventListener('input',()=>{tableFieldsQuery[tableKey]=search.value;applyTableFieldsSearch(menu,tableKey);if(list)list.scrollTop=0;});
+  }
   menu.querySelector('[data-table-fields-close]')?.addEventListener('click',()=>closeTableFieldsMenu());
   menu.querySelectorAll('[data-table-fields-toggle]').forEach(button=>button.addEventListener('click',()=>{
-    const group=button.dataset.tableFieldsToggle;
-    if(expanded.has(group))expanded.delete(group);else expanded.add(group);
-    const open=expanded.has(group),body=button.closest('.tableFieldsGroup')?.querySelector('.tableFieldsColumns');
+    const group=button.dataset.tableFieldsToggle,open=!button.closest('.tableFieldsGroup')?.classList.contains('isOpen');
+    if(open)expanded.add(group);else expanded.delete(group);
+    const body=button.closest('.tableFieldsGroup')?.querySelector('.tableFieldsColumns');
     button.setAttribute('aria-expanded',String(open));button.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');
     button.closest('.tableFieldsGroup')?.classList.toggle('isOpen',open);
     if(window.BLMotionPlus?.disclosure)window.BLMotionPlus.disclosure(body,open,{trigger:button});else if(body)body.hidden=!open;
@@ -6015,16 +6063,17 @@ function openTableFieldsMenu(button){
   closeTableFieldsMenu();
   const menu=document.createElement('aside');menu.id='_tableFieldsMenu';menu.className='tableFieldsMenu tableFieldsDrawer';menu.dataset.uiMigrated='table-fields';menu.dataset.tableKey=tableKey;
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label',appLang==='en'?'Fields':'Alanlar');
+  delete tableFieldsQuery[tableKey];
   document.body.appendChild(menu);renderTableFieldsMenu(menu,tableKey);
   button.setAttribute('aria-expanded','true');
   // Çekmeceden açılan ad / formül / sütun pencereleri çekmeceyi kapatmaz.
   const insideOverlay=target=>target.closest?.('.warnOverlay,.modalCard,[aria-modal="true"],.fcOverlay');
   const outside=event=>{if(!menu.contains(event.target)&&!button.contains(event.target)&&!insideOverlay(event.target))closeTableFieldsMenu();};
-  const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;closeTableFieldsMenu();button.focus();};
+  const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;if(active?.matches?.('[data-table-fields-search]')&&active.value){event.preventDefault();event.stopPropagation();active.value='';tableFieldsQuery[tableKey]='';applyTableFieldsSearch(menu,tableKey);return;}closeTableFieldsMenu();button.focus();};
   setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
   document.addEventListener('keydown',onKey,true);
   menu._cleanup=()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',onKey,true);};
-  menu.querySelector('[data-table-fields-toggle]')?.focus();
+  (menu.querySelector('[data-table-fields-search]')||menu.querySelector('[data-table-fields-toggle]'))?.focus();
 }
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-table-fields]');if(!button)return;

@@ -12,6 +12,17 @@
   },
   "changes": [
     {
+      "id": "table-fields-search",
+      "type": "feature",
+      "module": {"tr": "Tablo Alanları", "en": "Table Fields"},
+      "title": {"tr": "Alanlar panelinde sütun ve başlık araması", "en": "Search columns and headings in the Fields panel"},
+      "body": {
+        "tr": "Alanlar panelinin üstündeki arama kutusu sütunları ve ana başlıkları süzer. Sütun adıyla aradığınızda eşleşen sütunlar kendi başlıklarının altında açılır. Başlık adıyla aradığınızda o başlığın tüm sütunları kalır. Arama büyük/küçük harfe ve Türkçe karakterlere duyarlı değildir; Esc aramayı temizler.",
+        "en": "A search box at the top of the Fields panel filters columns and headings. Searching by column name opens the matching columns under their headings. Searching by heading name keeps all of its columns. Search ignores letter case and Turkish characters; Esc clears it."
+      },
+      "visual": {"kind": "none"}
+    },
+    {
       "id": "pricing-desk-quotation-trash",
       "type": "feature",
       "module": {"tr": "Fiyat Masası", "en": "Pricing Desk"},
