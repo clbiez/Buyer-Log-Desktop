@@ -4374,6 +4374,20 @@ html[data-ui-system="manifest"] .plmOpsBar.isDone>span {background:var(--ui-succ
 }
 html[data-ui-system="manifest"] .plmOpsBar.isFail>span {background:var(--ui-danger) !important
 }
+/* Örülen sıra (DESIGN_SYSTEM.md §6, §10.2): belirsiz süreli bekleme göstergesi. İlmek maskesi kapta,
+   örülen kısım çocukta durur; yalnız transform hareket eder ve sıra bitince baştan örülür. Hareket
+   kapalıyken, görünmez sekmede, yazılım çiziminde ve azaltılmış harekette sıra durağandır.
+   Belirli (yüzdeli) ilerleme (aria-valuenow) düz çubuk kalır. */
+html[data-ui-system="manifest"] .plmOpsBar[aria-valuetext] {height:10px;background:var(--ui-group-divider) !important;mask:var(--ui-knit-mask) left center/8px 10px repeat-x
+}
+html[data-ui-system="manifest"] .plmOpsBar[aria-valuetext]>span {opacity:.45 !important;transform-origin:left center
+}
+@keyframes blKnitRow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:no-preference){
+  html[data-ui-system="manifest"]:not([data-bl-motion="off"]):not([data-bl-motion-visibility="hidden"]):not([data-bl-render="software"]) .plmOpsBar[aria-valuetext]>span,
+  html[data-ui-system="manifest"]:not([data-bl-motion="off"]):not([data-bl-motion-visibility="hidden"]):not([data-bl-render="software"]) .uiFeedbackSpinner::after {opacity:1 !important;animation:blKnitRow var(--ui-motion-knit) steps(12,end) infinite !important
+  }
+}
 html[data-ui-system="manifest"] .plmOpsStat span {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
 }
 html[data-ui-system="manifest"] .plmOpsStat strong {font-size:var(--ui-font-sm) !important;font-variant-numeric:tabular-nums !important
@@ -5210,6 +5224,13 @@ html[data-ui-system="manifest"] nav.tabs button.active {background:var(--ui-sele
 html[data-ui-system="manifest"] nav.tabs button.active:not(:focus-visible) {outline:var(--ui-stitch) !important;outline-offset:-3px !important
 }
 html[data-ui-system="manifest"] nav.tabs button.active span {font-weight:700 !important
+}
+/* Jakar bordürü (DESIGN_SYSTEM.md §10.2): rayın altında, Görünüm düğmesinin üstünde baklava bordür.
+   Veri taşımaz; iki renk aynı alana iki maskeyle (vurgu zemin + iplik) çizilir. Yer ayağın üst
+   boşluğundadır (app.css); daraltılmış ve hover ile genişleyen rayda genişliği izler. */
+html[data-ui-system="manifest"] .railFoot::before,html[data-ui-system="manifest"] .railFoot::after {content:"";position:absolute;left:0;right:0;top:9px;height:33px;pointer-events:none;background:var(--ui-accent);mask:var(--ui-jacquard-baklava) center top/24px 33px repeat-x
+}
+html[data-ui-system="manifest"] .railFoot::after {background:var(--ui-thread);mask-image:var(--ui-jacquard-baklava-thread)
 }
 html[data-ui-system="manifest"] nav.tabs button:hover:not(.active),html[data-ui-system="manifest"] .railFoot button:hover {background:var(--ui-surface-strong) !important
 }
@@ -7745,6 +7766,10 @@ html[data-ui-system="manifest"] .uiState--error {background:color-mix(in srgb,va
 }
 html[data-ui-system="manifest"] .uiState--success {background:color-mix(in srgb,var(--ui-success-bg) 58%,var(--ui-surface)) !important
 }
+/* Boş durum = yama (DESIGN_SYSTEM.md §10.2): yumuşak zemin; düz çerçeve yerine içeride dikiş. Dikiş tek
+   sınır olduğundan güçlü ipliktir. Boş durum bu nedenle ortak çerçeve listesinin dışındadır. */
+html[data-ui-system="manifest"] .uiState--empty {background:var(--ui-surface-soft) !important;outline:var(--ui-stitch-strong);outline-offset:-5px
+}
 html[data-ui-system="manifest"] .uiStateSpinner {animation:none !important
 }
 html[data-ui-system="manifest"] .sourceTarget:hover {background:var(--ui-surface-soft) !important
@@ -8167,7 +8192,18 @@ html[data-ui-system="manifest"] .sourceToggle {background:transparent !important
 }
 html[data-ui-system="manifest"] :is(.uiFeedbackDock,.uiFeedbackRegion--center) {z-index:var(--ui-z-tooltip)
 }
-html[data-ui-system="manifest"] .uiFeedbackSurface {background:var(--ui-feedback-surface,var(--ui-surface)) !important;color:var(--ui-text) !important;border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important
+/* Bildirim pencereleri (DESIGN_SYSTEM.md §10.2). İşlem/ilerleme penceresi düz yüzey + iç dikiştir.
+   Kısa bildirim askı etiketidir: kesik sol köşeler, sol ortada delik ve iplik, üstte/altta koşu dikişi.
+   Kesik biçim kutu gölgesini kırptığından gölge, bildirim bölgesinden etiket biçimini izleyerek gelir. */
+html[data-ui-system="manifest"] .uiFeedbackSurface:not(.uiFeedback) {background:var(--ui-feedback-surface,var(--ui-surface)) !important;color:var(--ui-text) !important;border:1px solid var(--ui-group-divider) !important;box-shadow:var(--ui-shadow-overlay) !important;outline:var(--ui-stitch);outline-offset:-5px
+}
+html[data-ui-system="manifest"] .uiFeedback.uiFeedbackSurface {position:relative;color:var(--ui-text) !important;border:0 !important;box-shadow:none !important;background:var(--ui-stitch-run-x) 0 5px/6px 1px repeat-x,var(--ui-stitch-run-x) 0 calc(100% - 5px)/6px 1px repeat-x,var(--ui-feedback-surface,var(--ui-surface)) !important;clip-path:polygon(14px 0,100% 0,100% 100%,14px 100%,0 calc(100% - 14px),0 14px)
+}
+html[data-ui-system="manifest"] .uiFeedback.uiFeedbackSurface::before {content:"";position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-5px;background-image:var(--ui-tag-eyelet);pointer-events:none
+}
+html[data-ui-system="manifest"] .uiFeedback.uiFeedbackSurface::after {content:"";position:absolute;left:0;top:50%;width:17px;height:2px;margin-top:-1px;background:var(--ui-thread);pointer-events:none
+}
+html[data-ui-system="manifest"] :is(.uiFeedbackRegion--edge,.uiFeedbackRegion--center) {filter:var(--ui-tag-shadow)
 }
 html[data-ui-system="manifest"] .uiFeedback {--ui-feedback-tone:var(--ui-accent);transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
@@ -8183,13 +8219,24 @@ html[data-ui-system="manifest"] .uiFeedback--error {--ui-feedback-tone:var(--ui-
 }
 html[data-ui-system="manifest"] .uiFeedbackIcon,html[data-ui-system="manifest"] .uiFeedbackSpinner {color:var(--ui-feedback-tone) !important
 }
-html[data-ui-system="manifest"] .uiFeedbackSpinner {animation:none !important
+/* Yükleme bildiriminin simgesi örülen sıradır (iki ilmek): boş ilmekler grup çizgisi tonunda, örülen
+   ilmekler bildirim tonunda. Hareket ortak örülen sıra kuralındadır (.plmOpsBar yanında). */
+html[data-ui-system="manifest"] .uiFeedbackSpinner {position:relative;overflow:hidden;background:var(--ui-group-divider);mask:var(--ui-knit-mask) center/8px 10px space no-repeat;animation:none !important
 }
-html[data-ui-system="manifest"] .uiFeedbackKind {color:var(--ui-feedback-tone) !important;font-family:var(--ui-font-heading) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important;letter-spacing:.06em;line-height:1.2;text-transform:uppercase
+html[data-ui-system="manifest"] .uiFeedbackSpinner::after {content:"";position:absolute;inset:0;background:var(--ui-feedback-tone);transform-origin:left center
+}
+/* Bildirim türü = dokuma etiket (DESIGN_SYSTEM.md §10.2): koyu zemin, açık yazı, ters iplik iç dikişi.
+   Başarı, uyarı ve hata etiketi zeminini bildirim tonundan alır; simge ve metin tonu tekrarlar. */
+html[data-ui-system="manifest"] .uiFeedbackKind {align-self:flex-start;padding:3px 8px;background:var(--ui-text) !important;color:var(--ui-surface) !important;outline:var(--ui-stitch-on-ink);outline-offset:-3px;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-2xs) !important;font-weight:600 !important;letter-spacing:.09em;line-height:1.3;text-transform:uppercase
+}
+html[data-ui-system="manifest"] :is(.uiFeedback--success,.uiFeedback--warning,.uiFeedback--error) .uiFeedbackKind {background:var(--ui-feedback-tone) !important
 }
 html[data-ui-system="manifest"] .uiFeedbackMessage {color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;line-height:1.45
 }
 html[data-ui-system="manifest"] .uiFeedbackClose {background:transparent !important;color:var(--ui-text-muted) !important
+}
+/* Kapatma düğmesi dikişli küçük karedir; dikiş tek sınır olduğundan güçlü ipliktir ve odakta halkaya yer bırakır. */
+html[data-ui-system="manifest"] .uiFeedbackClose:not(:focus-visible) {outline:var(--ui-stitch-strong);outline-offset:-7px
 }
 html[data-ui-system="manifest"] .uiFeedbackClose:hover {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important
 }
@@ -14459,7 +14506,11 @@ html[data-ui-system="manifest"] #view-overview input::placeholder,html[data-ui-s
 html[data-ui-system="manifest"] .ovDashboardToolbar{margin:8px 0 16px;}
 html[data-ui-system="manifest"] #ovMotionBtn{display:none;}
 html[data-ui-system="manifest"] .ovHome>[data-overview-widget]{border-radius:0 !important;background:transparent;}
-html[data-ui-system="manifest"] .ovHome>[data-overview-widget]::before,html[data-ui-system="manifest"] .ovHome>[data-overview-widget]::after{content:none;}
+html[data-ui-system="manifest"] .ovHome>[data-overview-widget]::before{content:none;}
+/* Çift iğne = kenar bitişi (DESIGN_SYSTEM.md §10.2): KPI şeridinin ve ana sayfa içerik bloklarının altında
+   iki paralel dikiş. Her karta değil, yalnız bu ortak listeye; çizgi veri taşımaz, tıklamayı engellemez. */
+html[data-ui-system="manifest"] :is(.bpaHero,.lflKpiGrid){position:relative;padding-bottom:11px;}
+html[data-ui-system="manifest"] :is(.bpaHero,.lflKpiGrid,.ovHome>[data-overview-widget])::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:4px;border-top:var(--ui-stitch);border-bottom:var(--ui-stitch);pointer-events:none;z-index:var(--ui-z-raised);}
 html[data-ui-system="manifest"] #ovLaunchpad{padding:0;background:transparent;}
 html[data-ui-system="manifest"] .ovClockGrid{gap:18px;}
 html[data-ui-system="manifest"] .ovClockCard,html[data-ui-system="manifest"] .ovClockMicro,html[data-ui-system="manifest"] .ovClockCompact{background:transparent;}
@@ -14699,6 +14750,11 @@ html[data-ui-system="manifest"] [data-ui-migrated] .bpaRingSub{grid-area:auto;}
 html[data-ui-system="manifest"] [data-ui-migrated] .uiMeasure{width:100%;height:8px;align-self:end;background:var(--ui-surface-strong);order:3;}
 html[data-ui-system="manifest"] [data-ui-migrated] .uiMeasure>i{display:block;height:100%;width:100%;background:var(--ui-success);transform-origin:left;}
 html[data-ui-system="manifest"] [data-ui-migrated] .blvFilterDrawer,html[data-ui-system="manifest"] [data-ui-migrated] .bpaDrawer,html[data-ui-system="manifest"] [data-ui-migrated] .blDetailDrawerPanel,html[data-ui-system="manifest"] [data-ui-migrated] .blpDialog{background:var(--ui-surface)!important;}
+/* Overlok = panel kenarı (DESIGN_SYSTEM.md §10.2): sağdan açılan çekmecelerin serbest (sol) kenarı verev iplik
+   şeridi + ince ayraçla biter (ayraç = son katmanın içerik kutusuna kırpılmış rengi; kenarlık/gradyan eklenmez). İçerik şeridin yanından başlar; şerit tıklamayı (yeniden boyutlandırma) engellemez.
+   Ortadaki pencereler ve sabit paneller düz kenarlı kalır. */
+html[data-ui-system="manifest"] :is(.blDetailDrawerPanel,.bpaDrawer,.blvFilterDrawer){padding-left:10px;}
+html[data-ui-system="manifest"] :is(.blDetailDrawerPanel,.bpaDrawer,.blvFilterDrawer)::before{content:"";position:absolute;top:0;bottom:0;left:0;box-sizing:border-box;width:10px;padding-left:9px;background:var(--ui-stitch-bias) 0 0/9px 100% no-repeat border-box,var(--ui-group-divider) content-box;pointer-events:none;z-index:var(--ui-z-chrome);}
 html[data-ui-system="manifest"] [data-ui-migrated] .blDetailTable .blGridActiveCell{outline:2px solid var(--ui-accent);outline-offset:-2px;}
 html[data-ui-system="manifest"] .warnOverlay[data-ui-migrated]{background:var(--ui-scrim);font-family:var(--ui-font-body);color:var(--ui-text);}
 html[data-ui-system="manifest"] .warnOverlay[data-ui-migrated] .modalCard,html[data-ui-system="manifest"] .warnOverlay[data-ui-migrated] .cardBox,html[data-ui-system="manifest"] .warnOverlay[data-ui-migrated] .panel{background:var(--ui-surface)!important;box-shadow:var(--ui-shadow-overlay);}
@@ -15114,8 +15170,8 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,/* Ürün sahibi kararı: modül kapsayıcıları,KPI kartları ve boş durumlar da çerçevelidir. */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState,.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }
@@ -15138,7 +15194,7 @@ html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-ba
    içinde ters iplik. İkincil eylem iç dikiştir: ortak düz çerçeve kalır, içeride süs dikişi. Simge
    araç çubukları (simge ve açılır ok düğmeleri), menü öğeleri ve sessiz (quiet) eylemler dikişsizdir. Dikiş odak göstergesi değildir:
    klavye odağında yerini ortak odak halkasına bırakır. */
-html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],[data-action-role="primary"],.lcwaiBtn.is-primary,.lflButton--primary,.lflButtonPrimary,.ocButton--primary,.psaBtn.isPrimary,.upl-btn.accent,.savebar button,.numFilterApply,.cfpApply,.cfpApplySelection,.awPlanBtn,.accessSaveBtn,.uaPrimaryBtn,.iamPrimary,.fcPrimary,.egPrimary,.trxBtnPrimary,.ovHomeDrawerAction,#mailTopicColsSave,#mailTopicEditorSave):not(:focus-visible) {
+html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],[data-action-role="primary"],.lcwaiBtn.is-primary,.lflButton--primary,.lflButtonPrimary,.ocButton--primary,.psaBtn.isPrimary,.upl-btn.accent,.savebar button,.numFilterApply,.cfpApply,.cfpApplySelection,.awPlanBtn,.accessSaveBtn,.uaPrimaryBtn,.iamPrimary,.fcPrimary,.egPrimary,.trxBtnPrimary,.ovHomeDrawerAction,#mailTopicColsSave,#mailTopicEditorSave,.loginForm .loginBtn):not(:focus-visible) {
   outline:var(--ui-stitch-on-ink) !important;
   outline-offset:-3px !important;
 }
@@ -15376,11 +15432,13 @@ html:root[data-ui-system="manifest"] .globalFlowLegend .critical i {background:v
 /* İç dikiş (DESIGN_SYSTEM.md §10.2): düzenlenebilir alanın düz sınırı (aşağıdaki ortak alan bloğu)
    kalır, içeride süs dikişi çizilir. Kapsam alan sınırıyla aynıdır; sınırı kabına devreden iç
    girişler, pasif/salt okunur alanlar ve ızgara hücresi editörleri (td) dikişsizdir; tarih alanında
-   dikiş metin + takvim düğmesini birlikte saran kaba (.dateFieldWrap) çizilir. Odakta dikiş
+   dikiş metin + takvim düğmesini birlikte saran kaba (.dateFieldWrap), giriş ekranında simge + metin +
+   düğmeyi saran kaba (.loginForm .inputWrap) çizilir. Odakta dikiş
    yerini odak halkasına bırakır. */
 html[data-ui-system="manifest"] :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="hidden"],[type="button"],[type="submit"],[type="reset"],[type="image"]),select,textarea,.pricingRuleSeasonBtn):not(td *,:disabled,[readonly],:focus,.loginForm .inputWrap>input,.endeksmatikMonthControl>input,.dateFieldWrap>.dateKeyboardInput,.pdMfrFields .pdField input),
 html[data-ui-system="manifest"] :is(.psaMultiTrigger:not([aria-disabled="true"]),.lflDimBtn,.lflBreakdownBtn,.oabMultiTrigger,.cpaFieldPickerBtn):not(td *,:disabled,:focus-visible),
 html[data-ui-system="manifest"] .endeksmatikMonthControl:not(td *,:focus-within),
+html[data-ui-system="manifest"] .loginForm .inputWrap:not(:focus-within),
 html[data-ui-system="manifest"] .dateFieldWrap:has(>.dateKeyboardInput:not(:disabled,[readonly])):not(td *,:focus-within) {
   outline:var(--ui-stitch) !important;
   outline-offset:-4px !important;

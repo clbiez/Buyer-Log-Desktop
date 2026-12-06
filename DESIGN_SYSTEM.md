@@ -54,7 +54,8 @@ boştur; UI CSS dosyalarında ham renk borcu yoktur.
 ortak paneller, kartlar, modüller ve düğmeler `--ui-group-divider` ile ince 1px
 sınıra sahiptir. **Ürün sahibi kararı: modüller varsayılan olarak kenarlıklıdır.**
 Modülün kapsayıcıları (panel, kenar listesi, çalışma alanı, bölüm), KPI kartları,
-boş durum kutuları ve menü öğeleri aynı 1px `--ui-group-divider` sınırını taşır;
+durum kutuları ve menü öğeleri aynı 1px `--ui-group-divider` sınırını taşır (boş durum
+bu listenin dışındadır: yama, §10.2);
 kenarlıksız modül yüzeyi tasarım hedefi değildir. Sınır yalnız `ui-components.css`
 içindeki ortak çerçeve listesinden gelir; yeni modül yüzeyi o listeye eklenir. Araç çubuğu ve tablo satırı ayraçları `--ui-row-divider`
 kullanır. Gölge yalnız geçici, üstte duran yüzey için
@@ -218,9 +219,11 @@ seçim, düzenleme ve kayıt değişmez. Tercih tablo ve kullanıcı başına sa
   eklenir. Gerçek uygulama kabulü: `scripts/form-field-border-ui-acceptance.js`. Görünür label, placeholder, disabled ve hata durumu.
   `aria-invalid` yalnız renk dışında hata açıklamasıyla birlikte kullanılır.
 - KPI: küçük açıklama, tabular sayısal değer ve alt bağlam. Her KPI 1px
-  `--ui-group-divider` sınırlı karttır; KPI'ya gölge verilmez.
+  `--ui-group-divider` sınırlı karttır; KPI'ya gölge verilmez. KPI şeridinin
+  altı çift iğneyle biter (§10.2); tek tek kartlara dikiş eklenmez.
 - Boş/hata/bekleme: kısa başlık, neyin eksik olduğunu anlatan metin, uygun
-  eylem. Yükleme için sabit kare durum işareti; emoji ve dekoratif spinner yok.
+  eylem. Boş durum yamadır (§10.2). Belirsiz bekleme örülen sıradır, belirli
+  ilerleme düz çubuktur; emoji ve dekoratif spinner yok.
 - Modal/çekmece: adlandırılmış dialog, ilk odak, Tab/Shift+Tab sınırı, Escape
   ve tetikleyiciye odak dönüşü. İç içe pencerede yalnız üst katman kapanır.
 - Yenileme kapsam menüsü: kullanıcı tercihiyle üst çubuktan aşağı ince hatlarla dallanan, kısa kodlu ayrı karelerdir. Kareler ve odak ipucu ortak yüzey, sınır ve gölge tokenlarını kullanır; arka planda kapsayıcı panel yoktur. Hat Motion+ `branch`, kareler `overlay` ile açılır.
@@ -262,6 +265,11 @@ aynı tokenları kullanır. Modül CSS’i bu durumlara ayrı renk/çerçeve ica
 arayüzü önce `motion-plus.js` içindeki ortak `BLMotionPlus.play('card'|'overlay', element)`
 API'sini veya `blMotionEnter` / `blMotionOverlay` sınıfını kullanır; modül başına
 ayrı keyframe, tema rengi, animasyon motoru veya sonsuz döngü eklenmez.
+**Örülen sıra istisnası:** belirsiz bekleme göstergesi (`.plmOpsBar[aria-valuetext]`,
+yükleme bildirimi işareti) tek ortak `blKnitRow` döngüsünü kullanır: yalnız
+`transform`, `--ui-motion-knit` süresi, `steps()` ile ilmek ilmek. Yalnız
+`prefers-reduced-motion:no-preference` altında ve `data-bl-motion='off'`,
+görünmez sekme, yazılım çizimi dışında çalışır; aksi hâlde düz örgü sırası kalır.
 Hareket paleti yalnız `ui-tokens.css` üzerinden gelir: 100/140 ms temel kontrol,
 240 ms overlay, 340 ms sayfa, 360 ms kart, 390 ms tablo, 440 ms grafik,
 560 ms tema (`--ui-motion-theme`).
@@ -433,6 +441,9 @@ kullanıcı avatarı bu dilin dışındadır; dikiş, doku veya renk uygulanmaz.
 | `--ui-stitch-run-y-on-ink`, `--ui-stitch-baste-y`, `-baste-y-on-ink` | dikey koşu / teyel deseni | seçim şeridi dolgusu, satır teyeli |
 | `--ui-tag-hole` | `currentColor` delik | askı etiketi deliği (Koleksiyon durumu) |
 | `--ui-knit-mask` | ilmek maskesi | örülen sıra (yükleme / ilerleme) |
+| `--ui-motion-knit` | süre | örülen sıranın tek döngüsü |
+| `--ui-tag-eyelet`, `--ui-tag-shadow` | halkalı delik deseni, etiket gölgesi | bildirim askı etiketi (gölge `--ui-shadow-color` ile, etiket biçimini izler) |
+| `--ui-jacquard-baklava`, `-yildiz`, `-zikzak` (+ `-thread`) | birim hücreli SVG maske | jakar bordürü (zemin = vurgu, `-thread` = iplik; renk bileşende `background`) |
 
 `border*` ve `outline` yalnız `var(--ui-stitch…)` tam değeriyle dikiş çizer
 (`ui-manifest-contract` → `sharedStitch`). Ham `dashed`, tokensız iplik rengi,
@@ -503,6 +514,30 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
 - **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
   `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
 
+Pencere ve yüzey ayrıntıları:
+
+- **Bildirim (askı etiketi):** kısa bildirim `.uiFeedback` kesik sol köşeli etikettir; üst ve alt
+  kenarda koşu dikişi, sol ortada gölgesiz delik + iplik. Gölge bölgeden (`--ui-tag-shadow`)
+  gelir, kutu gölgesi yoktur. Ton renk + simge + tür etiketiyle ayrılır; tür etiketi
+  (`.uiFeedbackKind`) dokuma etikettir, başarı/uyarı/hatada zemini tondur. Kapatma düğmesi
+  dikişli küçük karedir. İşlem/ilerleme penceresi (`.uiFeedbackSurface:not(.uiFeedback)`)
+  düz çerçeve + overlay gölgesi + iç dikiştir.
+- **Boş durum (yama):** `.uiState--empty` ortak çerçeve listesinin dışındadır;
+  `--ui-surface-soft` zemin + `-strong` iç dikiş.
+- **Çift iğne:** yalnız KPI şeridi (`.bpaHero`, `.lflKpiGrid`) ve ana sayfa içerik
+  bloklarının altında; tek tek kartlarda yoktur.
+- **Overlok:** yalnız sağdan açılan çekmecelerin serbest kenarında (`.blDetailDrawerPanel`,
+  `.bpaDrawer`, `.blvFilterDrawer`): 9px verev şerit + 1px grup çizgisi. Ortadaki
+  pencereler ve sabit paneller düz kenarlıdır.
+- **Örülen sıra:** belirsiz bekleme (`.plmOpsBar[aria-valuetext]`, yükleme bildirimi
+  işareti); belirli ilerleme (`aria-valuenow`) ve native `progress` düzdür. Açılış ve
+  durum kutusundaki Thinking Orb onaylı istisna olarak kalır (§6).
+- **Jakar bordürü:** rayın ayağında, Görünüm düğmesinin üstünde tek baklava sırası
+  (`.railFoot` iki maskeli pseudo); `data-rail="min"` ve hover genişlemede aynı kural.
+  Giriş ekranı marka paneli roba: üstte zikzak/yıldız/baklava, altta zikzak (yalnız
+  `giris.css` + mevcut tokenlar; yeni varlık yok). Giriş alanları iç dikiş, giriş
+  düğmesi dikişli birincil.
+
 Satır seçim şeridi 8px genişliğini ve davranışını korur; yalnız çizimi dikiştir.
 Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşlik eder.
 
@@ -513,7 +548,7 @@ Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davran�
 - [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
 - [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü.
 - [x] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, teyel (toplu iğne: gösterge yok, ürün kararı bekler; §10.2).
-- [ ] Pencere ve yüzeyler: bildirim, onay, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı.
+- [x] Pencere ve yüzeyler: bildirim, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı (onay: ortak onay penceresi yok, pencere başlıkları tam başlıktır; KPI şeridi bitişik şerit düzeni modül düzeni gerektirdiğinden beklemede).
 - [x] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 
 ## Kullanıcı işareti ve güncel iş akışları

@@ -103,6 +103,19 @@
  /* Kaydırma tutamağı: açık temada koyu dokuma zemin + ters iplik; koyu temada parlamasın diye grup çizgisi + iplik. */
  --ui-scrollbar-thumb:var(--ui-text);--ui-scrollbar-stitch:var(--ui-stitch-bias-on-ink);
  --ui-knit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M1.2 1.5 4 8.5 6.8 1.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ /* Pencere ve yüzeyler (DESIGN_SYSTEM.md §10.2). Örülen sıra hızı; askı etiketinin deliği (delik zemini
+    + ince halka, gölgesiz) ve etiket biçimine uyan gölgesi. */
+ --ui-motion-knit:2400ms;
+ --ui-tag-eyelet:radial-gradient(circle,var(--ui-canvas) 0 3.3px,var(--ui-field-border) 3.6px 4.7px,transparent 5px);
+ --ui-tag-shadow:drop-shadow(0 10px 22px var(--ui-shadow-color));
+ /* Jakar bordürü: birim hücreli maskeler (zemin = vurgu, -thread = iplik). Renk bileşende background ile verilir;
+    hücre boyu mask-size ile seçilir (8×11 baklava/zikzak, 12×13 yıldız). */
+ --ui-jacquard-baklava:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11' width='8' height='11' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h8v1h-8zM3 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM5 6h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM3 8h1v1h-1zM0 10h8v1h-8z'/%3E%3C/svg%3E");
+ --ui-jacquard-baklava-thread:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11' width='8' height='11' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M3 4h1v1h-1zM2 5h3v1h-3zM3 6h1v1h-1z'/%3E%3C/svg%3E");
+ --ui-jacquard-yildiz:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 13' width='12' height='13' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h12v1h-12zM1 3h1v1h-1zM7 3h1v1h-1zM2 4h1v1h-1zM6 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM10 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM1 9h1v1h-1zM7 9h1v1h-1zM0 12h12v1h-12z'/%3E%3C/svg%3E");
+ --ui-jacquard-yildiz-thread:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 13' width='12' height='13' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M4 2h1v1h-1zM4 3h1v1h-1zM4 4h1v1h-1zM4 5h1v1h-1zM0 6h4v1h-4zM5 6h4v1h-4zM4 7h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM4 10h1v1h-1z'/%3E%3C/svg%3E");
+ --ui-jacquard-zikzak:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11' width='8' height='11' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h8v1h-8zM0 2h1v1h-1zM1 3h1v1h-1zM7 3h1v1h-1zM2 4h1v1h-1zM6 4h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1zM0 10h8v1h-8z'/%3E%3C/svg%3E");
+ --ui-jacquard-zikzak-thread:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11' width='8' height='11' preserveAspectRatio='none' shape-rendering='crispEdges'%3E%3Cpath d='M0 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1z'/%3E%3C/svg%3E");
 }
 :root[data-theme="dark"]{
  color-scheme:dark;

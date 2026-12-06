@@ -107,7 +107,9 @@ const sharedFieldBorder = d => d.file==='ui-components.css' && SHARED_FIELD_SELE
 }[d.prop]||[]).includes(d.value);
 // User-chosen subtle selector boundary; exact shared selector/token only.
 const sharedRowSelectionBorder = d => d.file==='ui-components.css' && d.selector==='html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]:is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
-const sharedNotificationBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)==='.uiFeedbackSurface' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
+// Bildirim yüzeyleri (DESIGN_SYSTEM.md §10.2): düz çerçeve yalnız işlem/ilerleme penceresindedir;
+// kısa bildirim (askı etiketi) kesik biçimlidir ve çerçeve taşımaz.
+const sharedNotificationBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)==='.uiFeedbackSurface:not(.uiFeedback)' && d.prop==='border' && d.value==='1px solid var(--ui-group-divider)';
 const sharedAvatarBorder = d => d.file==='ui-components.css' && classicSelector(d.selector)===':is(#currentUserInitials,.userMenuAvatar .blSteelInitials,.suggestionAvatar)' && d.prop==='border' && d.value==='1px solid var(--ui-mark-edge)';
 // Ürün sahibi kararı (ortak hücre kartları: Artwork, Kumaş; Koleksiyon Durum rozeti):
 // kart/etiket/rozet kenarlığı yalnız bu tam selector'larda ve tasarım tokenlarıyla.
@@ -287,13 +289,50 @@ test('Manifest fonts scale and only transform/opacity may animate',()=>{
  for(const file of ['ui-components.css','ui-startup.css','giris.css'])assert.match(read(file),/prefers-reduced-motion:reduce/);
  for(const file of ['overview-global-flow.js','overview-global-flow-earth.js'])assert.match(read(file),/function (?:wantsAnimation|animationWanted)\(\)\{return document.documentElement.dataset.uiSystem!=='manifest'/);
 });
-// Ürün sahibi kararı: modül kapsayıcıları, KPI kartları, boş durumlar ve menü
+// Ürün sahibi kararı: modül kapsayıcıları, KPI kartları, durum kutuları ve menü
 // öğeleri ortak 1px --ui-group-divider sınırı taşır; yalnız ortak çerçeve kuralından.
+// Boş durum yamadır (DESIGN_SYSTEM.md §10.2): çerçeve listesinden çıkar, tek ortak kuralda
+// yumuşak zemin + iç dikiş (dikiş tek sınır → güçlü iplik) taşır.
 test('Module containers, KPI cards, empty states and menu items carry the shared frame',()=>{
  const css=read('ui-components.css');
  const frame=css.slice(css.indexOf(':is(.panel,.cardBox,.modalCard,'),css.indexOf('border:1px solid var(--ui-group-divider) !important;',css.indexOf(':is(.panel,.cardBox,.modalCard,')));
- for(const cls of ['.mfpCard','.mfpTile','.psaCard','.psaKpi','.pricingMetric','.ocWorkspace','.dmPanel','.autoWorkspace','.lcwaiChatMain','.lcTable','.uiState','.kpiGroup','.gfKpi'])assert.ok(frame.includes(cls),cls);
+ for(const cls of ['.mfpCard','.mfpTile','.psaCard','.psaKpi','.pricingMetric','.ocWorkspace','.dmPanel','.autoWorkspace','.lcwaiChatMain','.lcTable','.uiState:not(.uiState--empty)','.kpiGroup','.gfKpi'])assert.ok(frame.includes(cls),cls);
+ assert.ok(!/\.uiState[,)]/.test(frame),'empty states are a patch, not a framed box');
+ const patch=entries.filter(d=>d.file==='ui-components.css'&&/uiState--empty/.test(d.selector.replace(/:not\(\.uiState--empty\)/g,''))&&/^(?:background|outline|border)$/.test(d.prop));
+ assert.deepEqual(patch.map(d=>[d.selector,d.prop,d.value]),[['.uiState--empty','background','var(--ui-surface-soft)'],['.uiState--empty','outline','var(--ui-stitch-strong)']]);
  assert.match(css,/:is\(\.toolbarMoreMenu,\.railAppearanceMenu,#corporateConnections\) :is\([^)]*\) \{border:1px solid var\(--ui-group-divider\) !important;box-shadow:none !important/);
+});
+// Pencere ve yüzeyler (DESIGN_SYSTEM.md §10.2): her dikiş türü tek ortak kuraldan gelir; desenler
+// ui-tokens.css'tedir. Askı etiketi, dokuma etiket, çift iğne, overlok, jakar ve örülen sıra.
+test('Window and surface stitches come from one shared rule each',()=>{
+ const css=read('ui-components.css'),tokens=read('ui-tokens.css');
+ const one=(selector,prop,value)=>{const found=entries.filter(d=>d.file==='ui-components.css'&&d.selector===selector&&d.prop===prop);assert.equal(found.length,1,selector+' '+prop);assert.equal(found[0].value,value,selector+' '+prop);};
+ // Askı etiketi: kesik sol köşe, koşu dikişi, gölgesiz delik ve iplik; kapatma dikişli kare.
+ one('.uiFeedback.uiFeedbackSurface','clip-path','polygon(14px 0,100% 0,100% 100%,14px 100%,0 calc(100% - 14px),0 14px)');
+ one('.uiFeedback.uiFeedbackSurface','border','0');
+ one('.uiFeedback.uiFeedbackSurface::before','background-image','var(--ui-tag-eyelet)');
+ one('.uiFeedbackClose:not(:focus-visible)','outline','var(--ui-stitch-strong)');
+ assert.ok(entries.some(d=>d.selector==='.uiFeedbackClose:focus-visible'),'close keeps its focus state');
+ assert.match(tokens,/--ui-tag-eyelet:radial-gradient\(circle,var\(--ui-canvas\)[^;]*var\(--ui-field-border\)[^;]*\);/);
+ // Dokuma etiket: bildirim türü koyu zemin + ters iplik; ton yalnız başarı/uyarı/hatada zemine geçer.
+ one('.uiFeedbackKind','outline','var(--ui-stitch-on-ink)');
+ one(':is(.uiFeedback--success,.uiFeedback--warning,.uiFeedback--error) .uiFeedbackKind','background','var(--ui-feedback-tone)');
+ // Çift iğne yalnız KPI şeridi ve ana sayfa içerik bloklarındadır.
+ const hem=':is(.bpaHero,.lflKpiGrid,.ovHome>[data-overview-widget])::after';
+ one(hem,'border-top','var(--ui-stitch)');one(hem,'border-bottom','var(--ui-stitch)');
+ // Overlok yalnız sağdan açılan çekmecelerin serbest kenarındadır.
+ one(':is(.blDetailDrawerPanel,.bpaDrawer,.blvFilterDrawer)::before','background','var(--ui-stitch-bias) 0 0/9px 100% no-repeat border-box,var(--ui-group-divider) content-box');
+ // Jakar bordürü: rayın ayağında iki maskeli baklava; desen yalnız token.
+ one('.railFoot::before,.railFoot::after','mask','var(--ui-jacquard-baklava) center top/24px 33px repeat-x');
+ one('.railFoot::after','mask-image','var(--ui-jacquard-baklava-thread)');
+ for(const name of ['baklava','yildiz','zikzak'])for(const suffix of ['','-thread'])assert.match(tokens,new RegExp('--ui-jacquard-'+name+suffix+':url\\("data:image/svg\\+xml,'));
+ // Örülen sıra yalnız belirsiz beklemede hareket eder; belirli ilerleme (aria-valuenow) düz kalır.
+ one('.plmOpsBar[aria-valuetext]','mask','var(--ui-knit-mask) left center/8px 10px repeat-x');
+ const knit=entries.filter(d=>d.prop==='animation'&&/blKnitRow/.test(d.value));
+ assert.equal(knit.length,1);
+ assert.ok(knit[0].ancestors.includes('@media (prefers-reduced-motion:no-preference)'));
+ for(const guard of [':not([data-bl-motion="off"])',':not([data-bl-motion-visibility="hidden"])',':not([data-bl-render="software"])'])assert.ok(knit[0].ancestors.at(-1).split(',').every(s=>s.includes(guard)),guard);
+ assert.doesNotMatch(css,/\.plmOpsBar\[aria-valuenow\]/);
 });
 // Hover ipuçları iki türdür ve her tür görünümünü tek ortak kuraldan alır. Metin ipuçları
 // (araç ipucu, yenileme ayrıntısı, hücre önizleme, salt okunur notu) dokuma etikettir:
