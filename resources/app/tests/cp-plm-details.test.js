@@ -20,8 +20,9 @@ test('Artwork and Fabric are real CP columns and available in Orders through sha
   assert.match(app,/\{k:'Artwork Detail', label:'Artwork Detail', type:'ro'/);
   assert.match(app,/\{k:'Fabric \(PLM\)', label:'Fabric \(PLM\)', type:'ro'/);
   assert.match(app,/function ordersColumnsFromCp\(cpCols\)/);
-  assert.match(app,/function renderCPNow\(\)\{\s*if\(!state.cp\) return;\s*cpPlmDetailsSync\(\)/);
-  assert.match(app,/function renderOrdersNow\(\)\{\s*if\(!state.orders\)return;\s*cpPlmDetailsSync\(\)/);
+  // Eşitleme çizim yolundan bağımsızdır: iki yönlendirici yol seçmeden önce çağırır (cp-plm-details-flow-parity.test.js).
+  assert.match(app,/renderCPNow=function renderCPNowRoute\(\)\{\s*cpPlmDetailsSync\(\);/);
+  assert.match(app,/function renderOrdersRoute\(\)\{\s*cpPlmDetailsSync\(\);/);
   assert.match(html,/src="cp-plm-details.js/);
   assert.match(html,/src="plm-bom.js/);
 });

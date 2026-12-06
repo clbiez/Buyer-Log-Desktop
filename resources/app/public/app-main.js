@@ -4798,16 +4798,26 @@ const CP_FABRIC_PLM_KEY='Fabric (PLM)';
 // PLM BOM baskı özeti; hücre Koleksiyon Artwork Detayı ile aynı bölge kartlarını çizer.
 const CP_ARTWORK_PLM_KEY='Artwork Detail';
 /* CP/Orders PLM detayları sadece yerel BOM yan deposundan okunur. ASAS satırları
-   kalıcı olarak değiştirilmez; aynı modelin siparişleri aynı veriyi görür. */
-function cpPlmDetailsSync(){
+   kalıcı olarak değiştirilmez; aynı modelin siparişleri aynı veriyi görür.
+   Eşitleme çizim yolundan bağımsızdır (eski gövde / pencereli okuma modeli aynı sonuca varır):
+   tek işlev, satırların belleğe girdiği yerlerden çağrılır — tam satır yüklemesi/yenilemesi
+   (bl:global-flow-data-changed), pencere satırlarının depoya yerleşmesi (cpRMPlace / ordersRMPlace)
+   ve iki çizim yönlendiricisi (yol seçilmeden önce; 60 sn'lik tazelik denetimi). Girdiler aynıysa
+   çağrı satır taramaz (cp-plm-details.js). Tam satırlar bellekte değilken kaynak pencere deposudur. */
+let cpPlmDetailsActive=false; // CP/Siparişler bir kez gösterilmeden PLM özeti okunmaz (görünmeyen modül hazırlık başlatmaz)
+function cpPlmDetailsSync(placedRows){
   const details=window.BLCPPlmDetails;
-  if(!details)return;
-  void details.sync({
-    cpRows:state.cp?.rows||[],ordersRows:state.orders?.rows||[],
-    repaint:()=>{if(state.cp)renderCP();if(state.orders)renderOrders();},
-    patch:cpPlmPatchCells
-  });
+  if(!details)return Promise.resolve(0);
+  cpPlmDetailsActive=true;
+  // Dönen söz, bilinen tüm modellerin özetleri satırlara yansıyınca çözülür (toplu Excel/kopya yüklemesi bekler).
+  return details.sync({
+    cpRows:state.cp?.rows||cpRM.rows||[],ordersRows:state.orders?.rows||ordersRM.rows||[],
+    repaint:()=>{if(state.cp||cpRM.rows)renderCP();if(state.orders||ordersRM.rows)renderOrders();},
+    patch:cpPlmPatchCells,
+    ...(placedRows?{rows:placedRows}:{})
+  }).catch(()=>0);
 }
+window.addEventListener('bl:global-flow-data-changed',()=>{if(cpPlmDetailsActive)cpPlmDetailsSync();});
 /* Sessiz arka plan BOM tazelemesi (cp-plm-silent-bom.js) yalnız değişen
    Artwork/Fabric hücrelerini yerinde günceller: tablo yeniden çizilmez,
    kaydırma, satır/hücre seçimi, odak ve Motion+ satır animasyonu korunur.
@@ -11215,7 +11225,6 @@ function renderTableEmptyHint(tableKey,visibleCount,totalCount){
 }
 function renderCPNow(){
   if(!state.cp) return;
-  cpPlmDetailsSync();
   const legacyStarted=performance.now();
   if(!cpPrioritiesReadyForRender())return;
   applyFormulaColumns('cp'); // sıralama ve sayfa filtreleri hesaplanan değeri görsün
@@ -11383,7 +11392,8 @@ const CP_RM_STORAGE_KEY='bl.cpReadModel.v1';
 const CP_RM_WINDOW=200;
 const CP_RM_PREFETCH=2;
 const CP_RM_BULK_PAGE=1000;
-const CP_RM_CLIENT_DERIVED_KEYS=new Set(['Supp. FOB','Licensor','Ex→Retail','LT','PLM Numune','Fabric (PLM)']);
+// PLM BOM özetleri (Artwork Detail / Fabric (PLM)) istemcide satıra yansıtılır (cpPlmDetailsSync); sunucu projeksiyonunda yoktur.
+const CP_RM_CLIENT_DERIVED_KEYS=new Set(['Supp. FOB','Licensor','Ex→Retail','LT','PLM Numune','Artwork Detail','Fabric (PLM)']);
 const CP_RM_CLIENT_TYPES=new Set(['formula','cpImage','privateNote','stageRun']);
 const CP_RM_OPTION_SELECTS=[['cpFCountry','Country'],['cpFLicense','License'],['cpFDelType','Del. Type'],['cpFStatus','STATUS'],['cpFSeason','Season']];
 const CP_RM_DATA_REASONS=new Set(['cp-projection-loaded','server-cp-deferred','cp-peer-sync','remote-cp-decision-patch','cp-generated-from-asas',
@@ -11586,6 +11596,7 @@ function cpRMResetStore(signature,spec,result){
 function cpRMPlace(offset,rows){
   const store=cpRM.rows;if(!store)return;
   for(let i=0;i<rows.length&&offset+i<store.length;i++)store[offset+i]=rows[i];
+  cpPlmDetailsSync(rows);
 }
 function cpRMCheckGeneration(payload){
   const generation=String(payload&&payload.generation||'');
@@ -11819,6 +11830,7 @@ async function cpRMEnsureRange(start,end){
     if(!result||signature!==cpRM.signature)return false;
     cpRMPlace(result.offset,cpRMDecorate(result.rows||[],result.computed));
   }
+  if(missing.length)await cpPlmDetailsSync(); // kopya / Excel yeni yüklenen satırları PLM özetleriyle okur
   cpRMScheduleRepaint();
   return signature===cpRM.signature;
 }
@@ -11953,6 +11965,7 @@ window.BLCpReadModel={
    desteklenmiyorsa eski gövde (renderCPNowLegacy) aynen çalışır. Tam satırlar yoksa önce yüklenir. */
 const renderCPNowLegacy=renderCPNow;
 renderCPNow=function renderCPNowRoute(){
+  cpPlmDetailsSync();
   if(cpReadModelEnabled()){
     if(renderCPFromReadModel())return;
     if(!state.cp){void ensureCpLoaded();return;}
@@ -12146,7 +12159,6 @@ function ordersCycleImageSize(){
 }
 function renderOrdersNow(){
   if(!state.orders)return;
-  cpPlmDetailsSync();
   const legacyStarted=performance.now();
   applyFormulaColumns('orders');
   migrateLegacyOrdersQuickFilters();updateOrdersDimBtnLabels();
@@ -12252,6 +12264,7 @@ function renderOrdersKpiBar(model){
 /* Siparişler çizim yönlendiricisi (#1076): anahtar açıkken ve sorgu sunucuda
    değerlendirilebiliyorsa pencereli yol; değilse eski renderOrdersNow (tam satır gerekir). */
 function renderOrdersRoute(){
+  cpPlmDetailsSync();
   if(!ordersReadModelEnabled())return renderOrdersNow();
   if(renderOrdersFromReadModel())return;
   if(!state.orders){void ensureOrdersLoaded();return;}
@@ -12302,9 +12315,10 @@ const ORDERS_RM_PREFETCH=2;
 const ORDERS_RM_BULK_PAGE=1000;
 // applyPricingRulesToLoadedRows / applyFormulas istemcide yeniden hesaplar; sunucu
 // projeksiyonundaki değer ekrandakinden farklı olabilir (filtre/sıralama eski yola).
-const ORDERS_RM_CLIENT_DERIVED_KEYS=new Set(['Priority','Supp. FOB','Licensor','Ex→Retail','LT']);
+// PLM BOM özetleri de istemcide yansıtılır (cpPlmDetailsSync): filtre, sıralama ve sütun paneli değerleri eski yoldan.
+const ORDERS_RM_CLIENT_DERIVED_KEYS=new Set(['Priority','Supp. FOB','Licensor','Ex→Retail','LT','Artwork Detail','Fabric (PLM)']);
 const ORDERS_RM_CLIENT_TYPES=new Set(['formula','cpImage','privateNote','priority','stageRun']);
-const ORDERS_RM_LOGISTIC_KEYS=new Set(['STATUS','Del. Type','Ant. Arrival','Fabric (PLM)']);
+const ORDERS_RM_LOGISTIC_KEYS=new Set(['STATUS','Del. Type','Ant. Arrival']);
 const ORDERS_RM_OPTION_SELECTS=[['ordersFCountry','Country'],['ordersFLicense','License'],['ordersFDelType','Del. Type'],['ordersFStatus','STATUS'],['ordersFSeason','Season']];
 const ordersRM={
   epoch:0,seq:0,signature:'',spec:null,rows:null,total:0,generation:'',
@@ -12451,6 +12465,7 @@ function ordersRMResetStore(signature,spec,result){
 function ordersRMPlace(offset,rows){
   const store=ordersRM.rows;if(!store)return;
   for(let i=0;i<rows.length&&offset+i<store.length;i++)store[offset+i]=rows[i];
+  cpPlmDetailsSync(rows);
 }
 // Yanıt nesli değiştiyse (veri yenilendi) eski pencereler atılır ve sorgu baştan kurulur.
 function ordersRMCheckGeneration(payload){
@@ -12675,6 +12690,7 @@ async function ordersRMEnsureRange(start,end){
     }
     ordersRMPlace(result.offset,ordersRMDecorate(rows));
   }
+  if(missing.length)await cpPlmDetailsSync(); // kopya / Excel yeni yüklenen satırları PLM özetleriyle okur
   ordersRMScheduleRepaint();
   return signature===ordersRM.signature;
 }
@@ -12764,7 +12780,7 @@ function ordersRMOpenHeaderFilter(key,anchorEl,rerenderOuter){
     void ensureOrdersLoaded({deferRender:true}).then(ok=>{if(ok)reopen();});
     return true;
   };
-  if(!spec.ok||ordersRMClientOnlyKey(key)||key==='Ant. Arrival'||key==='Fabric (PLM)')return legacy();
+  if(!spec.ok||ordersRMClientOnlyKey(key)||key==='Ant. Arrival')return legacy();
   const col=ORDERS_COLS.find(c=>c.k===key)||{k:key,type:'ro'};
   const isDate=isDateColumnDefinition(col,ordersRMLoadedRows());
   const signature=ordersRM.signature;

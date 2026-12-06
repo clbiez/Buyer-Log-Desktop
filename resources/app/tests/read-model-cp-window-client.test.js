@@ -28,8 +28,8 @@ test('flag ON by default (#1078 satır yaması); preference "0" or window flag f
   assert.equal(on.f(),true);
   // Yönlendirici renderCPNow adını devralır (eski gövde renderCPNowLegacy olarak aynen kalır).
   const route=slice('const renderCPNowLegacy=renderCPNow;','return renderCPNowLegacy.apply(this,arguments);');
-  assert.match(route,/renderCPNow=function renderCPNowRoute\(\)\{\s*if\(cpReadModelEnabled\(\)\)\{\s*if\(renderCPFromReadModel\(\)\)return;\s*if\(!state\.cp\)\{void ensureCpLoaded\(\);return;\}/);
-  assert.match(SOURCE,/function renderCPNow\(\)\{\s*if\(!state\.cp\) return;\s*cpPlmDetailsSync\(\);/,'eski gövde değişmedi');
+  assert.match(route,/renderCPNow=function renderCPNowRoute\(\)\{\s*cpPlmDetailsSync\(\);\s*if\(cpReadModelEnabled\(\)\)\{\s*if\(renderCPFromReadModel\(\)\)return;\s*if\(!state\.cp\)\{void ensureCpLoaded\(\);return;\}/);
+  assert.match(SOURCE,/function renderCPNow\(\)\{\s*if\(!state\.cp\) return;\s*const legacyStarted=performance\.now\(\);\s*if\(!cpPrioritiesReadyForRender\(\)\)return;/,'eski gövde değişmedi (PLM eşitlemesi yönlendiricide: çizim yolundan bağımsız)');
   // Eski yola düşüş yönlendiriciye geri girmez.
   assert.match(slice('function renderCPFromReadModel(){','/* Tümünü seç'),/else renderCPNowLegacy\(\);/);
   // Kullanıcı başına tercih (user-storage kapsamlı önek).

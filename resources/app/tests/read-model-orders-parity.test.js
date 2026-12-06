@@ -226,6 +226,11 @@ test('sunucunun değerlendiremediği durumlar eski yola düşer (sessiz yanlış
     [{colFilters:{'Ex-factory':{values:['past'],quickExf:true}}},'filter:Ex-factory'],
     [{colFilters:{'Ex-factory':{revision:'revised'}}},'filter:Ex-factory'],
     [{colFilters:{'Supp. FOB':{values:['1,00']}}},'filter:Supp. FOB'],
+    // PLM BOM özetleri istemcide satıra yansıtılır; sunucu projeksiyonunda yoktur (filtre boş, sıralama düzensiz dönerdi).
+    [{colFilters:{'Artwork Detail':{values:['x']}}},'filter:Artwork Detail'],
+    [{colFilters:{'Fabric (PLM)':{values:['x']}}},'filter:Fabric (PLM)'],
+    [{sort:{key:'Artwork Detail',dir:1}},'sort:Artwork Detail'],
+    [{sort:{key:'Fabric (PLM)',dir:1}},'sort:Fabric (PLM)'],
     [{sort:{key:'Priority',dir:1}},'sort:Priority'],
     [{sort:{key:'Licensor',dir:1}},'sort:Licensor'],
     [{check:'unchecked'},'unchecked-filter'],

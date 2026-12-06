@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "cp-orders-plm-details-any-open-order",
+      "type": "fix",
+      "module": {
+        "tr": "CP · Siparişler",
+        "en": "CP · Orders"
+      },
+      "title": {
+        "tr": "Artwork Detayı ve Fabric (PLM) sütunları sayfa ne zaman açılırsa açılsın dolu",
+        "en": "Artwork Detail and Fabric (PLM) columns are filled no matter when the page is opened"
+      },
+      "body": {
+        "tr": "CP, açılış hazırlığı bittikten sonra açıldığında Artwork Detayı ve Fabric (PLM) sütunları boş kalıyordu; Siparişler'de bu sütunlar çoğu zaman hiç dolmuyordu. Artık PLM BOM bilgisi sayfayı ne zaman açarsanız açın hücrelerde, sütun filtresi listesinde, kopyalamada ve Excel'de aynı şekilde yer alır. Bu iki sütunda filtre ve sıralama da doğru sonucu verir. Büyük tablolarda bu sütunların her çizimde yeniden hesaplanması kaldırıldı.",
+        "en": "When CP was opened after startup preparation had finished, the Artwork Detail and Fabric (PLM) columns stayed empty; in Orders they were usually never filled. PLM BOM information now appears the same way in cells, the column filter list, copy and Excel no matter when you open the page. Filtering and sorting on these two columns also return the correct result. On large tables these columns are no longer recalculated on every redraw."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "table-fields-search",
       "type": "feature",
       "module": {"tr": "Tablo Alanları", "en": "Table Fields"},
