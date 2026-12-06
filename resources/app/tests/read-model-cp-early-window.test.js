@@ -67,13 +67,13 @@ function client({cp=null}={}){
   let settle=null;
   const ctx=vm.createContext({window:{BLPerf:{mark:(name,detail)=>calls.marks.push([name,detail]),record(){}},BLModulePreparation:{setStatus(){}},dispatchEvent(){}},CustomEvent:function(){},
     document:{getElementById:()=>null},performance:{now:()=>0},console,Promise,
-    applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true,columns:[]}),cpRMSignature:()=>'sig',renderCorePageLoadingState(){},cpRMQueryBody:()=>({}),
+    applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true,columns:[]}),cpRMSignature:()=>JSON.stringify([ctx.cpRM.epoch,'tr','view']),renderCorePageLoadingState(){},cpRMQueryBody:()=>({}),cpPlmDetailsSync(){calls.plmSync=(calls.plmSync||0)+1;},
     currentActiveTab:()=>'cp',renderCP(){calls.renders++;},_deferredTabRenders:{add:tab=>calls.deferred.push(tab)},
     cpRMPost(url,field,body){calls.posts.push([url,field]);return new Promise((resolve,reject)=>{settle={resolve,reject};});},
-    cpRMResetStore(){ctx.cpRM.rows=[];ctx.cpRM.signature='sig';},cpRMPlace(){},cpRMRequestFacets(){},cpRecordRowsVisible(){},
+    cpRMResetStore(signature){ctx.cpRM.rows=[];ctx.cpRM.signature=signature;},cpRMPlace(){},cpRMRequestFacets(){},cpRecordRowsVisible(){},
     cpRMDecorate(rows,computed,registry){calls.order.push(registry?'decorate+registry':'decorate');return rows;},
     cpRMPaintTable(){calls.order.push('paint');}});
-  vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,windows:new Set()};
+  vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,earlyResult:null,windows:new Set()};
     var cpComputed={readyOnce:false};const CP_RM_WINDOW=200;
     ${extractFunction(SOURCE,'cpRMEarlyWindow')};${extractFunction(SOURCE,'renderCPFromReadModel')};
     globalThis.render=renderCPFromReadModel;globalThis.s={state,cpRM,cpComputed};`,ctx);
@@ -99,6 +99,16 @@ test('early window: the legacy load is not blocked; one parallel window query; a
   assert.equal(calls.posts.length,1,'erken yanıt yeniden kullanılır; ikinci sorgu yok');
   assert.deepEqual(calls.order,['decorate+registry','paint'],'görsel kaydı çizimden önce uygulanır');
   assert.equal(ctx.s.cpRM.early,null,'erken yanıt bir kez tüketilir');
+  // Tam satırlar geldi (veri olayı imzayı geçersiz kılar): aynı pencere yeni sorgu BEKLENMEDEN tam satır nesneleriyle
+  // (düzenlenebilir) hemen yeniden çizilir; tazeleme sorgusu her zamanki gibi ardından gider.
+  vm.runInContext("state.cp={rows:[]};cpRM.signature='';cpRM.epoch++;",ctx);
+  assert.equal(ctx.render(),true);
+  assert.deepEqual(calls.order,['decorate+registry','paint','decorate+registry','paint'],'yeniden bağlama eşzamanlı (sorgu yanıtı beklenmez)');
+  assert.equal(calls.posts.length,2,'tazeleme sorgusu yine gider');
+  assert.equal(ctx.s.cpRM.earlyResult,null,'yeniden bağlama bir kez');
+  assert.equal(calls.plmSync,1,'eski yolun yükleme sonu çizimindeki PLM ayrıntı eşitlemesi aynı anda çalışır');
+  ctx.s.cpRM.signature='';assert.equal(ctx.render(),true);
+  assert.equal(calls.order.length,4,'sonraki çizimler yeniden bağlamaz');
 });
 
 test('early window loses the race: full rows arrive first → response is ignored and the legacy table opens as before',async()=>{
@@ -142,5 +152,5 @@ test('window queries ask for the row-scoped image registry only while full rows 
   assert.match(decorate,/if\(registry&&!state\.cp\)applyCpStartupImageRegistry\(registry,rows\);/,'yalnız tam satırlar yokken, yalnız yeni (tam satıra bağlanmamış) pencere satırlarına');
   // Pencere satırlarını yerleştiren her çağrı (ilk pencere, kaydırma penceresi, toplu doldurma) kaydı iletir.
   assert.equal(SOURCE.split('cpRMDecorate(result.rows||[],result.computed,result.imageRegistry)').length-1,3);
-  assert.equal(SOURCE.split('cpRMDecorate(').length-1,4,'kayıtsız çağrı yok (3 çağrı + tanım)');
+  assert.equal(SOURCE.split('cpRMDecorate(').length-1,5,'kayıtsız çağrı yok (3 çağrı + erken pencere yeniden bağlama + tanım)');
 });

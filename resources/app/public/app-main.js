@@ -11367,7 +11367,7 @@ const CP_RM_DATA_REASONS=new Set(['cp-projection-loaded','server-cp-deferred','c
 const cpRM={
   epoch:0,seq:0,signature:'',spec:null,rows:null,total:0,generation:'',
   windows:new Set(),pending:new Map(),wanted:new Set(),flushQueued:false,repaintFrame:0,
-  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,
+  facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,earlyResult:null,
 };
 let cpRMEnabledCache=null;
 function cpReadModelEnabled(){
@@ -11772,6 +11772,19 @@ function renderCPFromReadModel(){
   }
   const seq=++cpRM.seq,started=performance.now();
   if(!cpRM.rows)renderCorePageLoadingState('cp');
+  // Erken pencere tam satırlara bağlanır: tam satırlar geldiğinde ekrandaki pencere, tazeleme sorgusu BEKLENMEDEN tam satır
+  // nesneleriyle (düzenlenebilir) hemen yeniden çizilir — eski yolun yükleme sonundaki çizimiyle aynı an. Sorgu ardından gider.
+  const bound=cpRM.earlyResult;
+  if(bound&&state.cp){
+    cpRM.earlyResult=null;
+    // İmzanın ilk öğesi veri sayacıdır (epoch; tam satır yüklemesi artırır): görünüm, kalan kısımla karşılaştırılır.
+    const viewOf=text=>text.slice(text.indexOf(','));
+    const same=viewOf(bound.signature)===viewOf(signature)&&Boolean(cpRM.rows);
+    if(same){cpRMPlace(0,cpRMDecorate(bound.result.rows||[],bound.result.computed,bound.result.imageRegistry));cpRMPaintTable();}
+    window.BLPerf?.mark?.('CP_EARLY_WINDOW_BOUND',{reason:same?'bound':'view-changed'});
+    // Eski yolun yükleme sonundaki çizimi PLM Artwork/Fabric ayrıntılarını da eşitlerdi (renderCPNow); aynı an, aynı çağrı.
+    cpPlmDetailsSync();
+  }
   // Erken pencere yanıtı (cpRMEarlyWindow) aynı görünüm ve veri içinse bir kez yeniden kullanılır; ikinci sorgu açılmaz.
   const early=cpRM.early;cpRM.early=null;
   const reuse=early&&early.payload&&early.signature===signature&&early.epoch===cpRM.epoch&&!state.cp;
@@ -11781,6 +11794,7 @@ function renderCPFromReadModel(){
     cpRM.generation=String(payload.generation||'');cpRM.transient=0;
     const result=payload.result||{};
     cpRMResetStore(signature,spec,result);
+    cpRM.earlyResult=reuse?{signature,result}:null;
     cpRMPlace(0,cpRMDecorate(result.rows||[],result.computed,result.imageRegistry));
     cpRM.windows.add(0);
     window.BLModulePreparation?.setStatus('cp','ready');

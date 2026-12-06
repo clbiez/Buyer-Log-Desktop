@@ -71,16 +71,22 @@ function installPageProbe() {
       if (el && el.getClientRects().length) { await frame(); await frame(); rowMs = performance.now() - t0; if (window.__bootFirstPaint && P.firstPaint == null) P.firstPaint = await P.visibleDetail('#' + tab + 'Table tbody'); break; }
       await frame();
     }
-    let settledAt = null;
+    let settledAt = null, editableMs = null, priorityMs = null; const lockTrace = [];
+    // Akış G eki: ilk satırdan sonra önceliklerin gerçek değerle ("Hesaplanıyor…" hücresi yok) göründüğü ilk an ve ilk
+    // veri satırındaki salt-okunur (kilitli) hücre sayısının son değerine indiği an (= satırlar düzenlenebilir); 50 ms
+    // yoklama. rowMs/settledMs tanımı değişmez.
+    const probeBody = tab === 'cp' ? () => document.querySelector('#cpTable tbody') : null;
     while (performance.now() - t0 < timeoutMs) {
       clickHolds(clicked);
+      if (probeBody && rowMs != null) { const body = probeBody(); if (body && body.querySelector('tr[data-id]')) { const locks = body.querySelector('tr[data-id]').querySelectorAll('td.viewOnlyCell').length; if (!lockTrace.length || lockTrace[lockTrace.length - 1][1] !== locks) lockTrace.push([Math.round(performance.now() - t0), locks]); if (priorityMs == null && !body.querySelector('td.cpComputedPending')) priorityMs = performance.now() - t0; } }
       const tasks = P.longTasks.slice(ltStart), lastLong = tasks.length ? Math.max(...tasks.map(t => t.s + t.d)) : 0;
       const last = Math.max(t0 + (rowMs || 0), P.lastNetAt > t0 ? P.lastNetAt : 0, lastLong), now = performance.now();
       if (P.inflight === 0 && now - last >= 800) { settledAt = last; break; }
       await new Promise(r => setTimeout(r, 50));
     }
+    if (lockTrace.length) editableMs = lockTrace[lockTrace.length - 1][0];
     const tasks = P.longTasks.slice(ltStart).filter(t => t.s + t.d >= t0), fetches = P.fetches.slice(fStart);
-    return { tab, syncMs: Math.round(syncMs), rowMs: rowMs == null ? null : Math.round(rowMs), settledMs: settledAt == null ? null : Math.round(settledAt - t0),
+    return { tab, syncMs: Math.round(syncMs), rowMs: rowMs == null ? null : Math.round(rowMs), settledMs: settledAt == null ? null : Math.round(settledAt - t0), editableMs: editableMs == null ? null : Math.round(editableMs), priorityMs: priorityMs == null ? null : Math.round(priorityMs), lockTrace,
       longTaskCount: tasks.length, longTaskTotalMs: tasks.reduce((a, t) => a + t.d, 0), longTaskMaxMs: tasks.reduce((a, t) => Math.max(a, t.d), 0),
       fetchCount: fetches.length, fetches: fetches.map(f => f.url.split('?')[0]) };
   };
@@ -171,7 +177,7 @@ function summarize(data) {
     scriptMs: s => s.window && s.window.scriptMs, taskMs: s => s.window && s.window.taskMs, globalFlowBodies: s => s.window && s.window.globalFlowBodies,
     cpLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'cp', 'BACKGROUND_WARMUP_READY', 'cp'), ordersLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'orders', 'BACKGROUND_WARMUP_READY', 'orders'),
     requests: s => s.window && s.window.requests, requestKb: s => s.window && s.window.requestKb, peakHeapMiB: s => s.window && s.window.peakHeapMiB, heapAfterGcMiB: s => s.window && s.window.heapAfterGcMiB, heapFullyLoadedMiB: s => s.heapFullyLoadedMiB,
-    intentRowMs: s => s.intent && s.intent.rowMs, intentSettledMs: s => s.intent && s.intent.settledMs, intentLongTaskMaxMs: s => s.intent && s.intent.longTaskMaxMs,
+    intentRowMs: s => s.intent && s.intent.rowMs, intentEditableMs: s => s.intent && s.intent.editableMs, intentPriorityMs: s => s.intent && s.intent.priorityMs, intentSettledMs: s => s.intent && s.intent.settledMs, intentLongTaskMaxMs: s => s.intent && s.intent.longTaskMaxMs,
     serverRssMiB: s => s.serverRssMiB, serverHwmMiB: s => s.serverHwmMiB, postWarmupDoneMs: s => s.post && s.post.warmupDoneMs,
     overviewModelReadyAt: s => { const m = s.detail && s.detail.marks.find(m => m.n === 'OVERVIEW_MODEL_READY'); return m ? m.at : null; },
     overviewModelFetchMs: s => { const f = s.detail && s.detail.fetches.find(f => /read-model\/overview\/model/.test(f[2]) && f[1] != null); return f ? f[1] - f[0] : null; },
