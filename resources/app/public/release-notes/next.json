@@ -371,6 +371,101 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "startup-background-preparation-lighter",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel",
+        "en": "General"
+      },
+      "title": {
+        "tr": "Açılış sonrası arka plan hazırlığı hafifledi",
+        "en": "Lighter background preparation after startup"
+      },
+      "body": {
+        "tr": "CP ve Siparişler verisi arka planda hazırlanırken uygulama daha az takılır. Tarih, satır anahtarı ve öncelik dizini işlemleri aynı sonucu daha az işlemle üretir; ekranlar ve hesaplar değişmedi.",
+        "en": "The app stutters less while CP and Orders data is prepared in the background. Date, row-key and priority-index processing now produce the same results with less work; screens and calculations are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-orders-faster-return",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "CP ve Siparişler'e dönüş hızlandı",
+        "en": "Faster return to CP and Orders"
+      },
+      "body": {
+        "tr": "Başka bir sayfadan CP veya Siparişler'e döndüğünüzde tablo değişmediyse yeniden kurulmaz; arama ve sıralama sonrası çizim ile ilk açılış da kısaldı.",
+        "en": "When you come back to CP or Orders from another page, the table is no longer rebuilt if nothing changed; drawing after search and sort and the first opening are shorter too."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-orders-filter-options-faster",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Arama sırasında filtre seçenekleri daha hızlı güncellenir",
+        "en": "Filter options update faster while searching"
+      },
+      "body": {
+        "tr": "CP ve Siparişler'de arama yaparken ya da aramayı temizlerken sütun filtrelerinin seçenek listeleri daha kısa sürede hazırlanır. Listelenen seçenekler ve sonuçlar değişmedi.",
+        "en": "While searching or clearing a search in CP and Orders, the option lists of the column filters are prepared in less time. The listed options and the results are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "overview-map-faster-return",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Genel Bakış'a dönüşte harita daha hızlı gelir",
+        "en": "The Overview map comes back faster"
+      },
+      "body": {
+        "tr": "Veri değişmediyse Genel Bakış haritasının modeli yeniden hesaplanmaz ve yeniden indirilmez; başka bir sayfadan Genel Bakış'a dönüş belirgin biçimde kısalır.",
+        "en": "When the data has not changed, the Overview map model is no longer recalculated or downloaded again, so returning to Overview from another page is noticeably shorter."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-price-supplier-faster-open",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL / Fiyat ve Üretici",
+        "en": "LFL / Price and Supplier"
+      },
+      "title": {
+        "tr": "LFL, Fiyat Analizi ve Üreticiler daha hızlı açılır",
+        "en": "LFL, Price Analysis and Manufacturers open faster"
+      },
+      "body": {
+        "tr": "LFL, Fiyat Analizi ve Üreticiler ekranlarının ilk açılışındaki hesaplar aynı sonucu daha az işlemle üretir; ekranlardaki değerler değişmedi.",
+        "en": "The calculations behind the first opening of LFL, Price Analysis and Manufacturers now produce the same results with less work; the values on the screens are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
