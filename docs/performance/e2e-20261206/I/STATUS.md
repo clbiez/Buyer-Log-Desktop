@@ -1,22 +1,11 @@
-# I · Backlog ilk açılış — durum (canlı)
+# I · Backlog ilk açılış — durum
 
-Dal: `claude/perf-e2e-i-backlog-open` (taban `claude/perf-e2e-c2-module-models`). Ortam: Linux konteyner, 4 vCPU, Node 22.
+**Bitti (2026-12-06).** Ayrıntı ve ham örnekler: [README.md](README.md), `raw/`.
 
-## Ölçülen (süreç içi, gerçek işçi girdisi yakalanarak; `scripts/benchmark-backlog-open-inprocess.js`)
-
-Main (3ac00bc) `backlog-v3-items`, yeni süreç, 3 koşu: build 3768 / 4034 / 3905 ms
-(prepareQuery 537–717 · şablon satırları 1850–1959 · v3 kayıt kurulumu 1016–1396 · kapsam 121–184).
-CPU profili: şablon satırlarında `BLDateDimension.bucketKey` (ay/hafta kovası) satır başına 5 çağrı = ~190 bin çağrı,
-kapsayıcı ~670 ms + ürettiği çöp (GC toplam ~600 ms).
-
-## Kabul adayları
-
-- **A · takvim kovası gün başına bir kez** (`parse.js backlogDateBucketReader`): şablon satırları 1850–1959 → 747–1048 ms;
-  build 2376 / 2988 / 2659 ms. Sabit saatle (`--fixed-now`) v3-items ve delivery-items çıktı SHA-256'sı Main ile aynı.
-  RED→GREEN: `tests/backlog-open-work-v20261206.test.js` (Main'de 300 çağrı, adayda 5).
-
-## Kalan
-
-- Sıradaki profil: v3 kayıt kurulumu, buildDelivery, operasyon satırları.
-- L2 uçtan uca A/B (3 dönüşümlü çift, `benchmark-e2e-c2.js`), RSS, eşdeğerlik hash'leri.
-- README.md (kanıt) + koordinatöre final rapor.
+- Kabul: A (takvim kovası gün başına bir kez, ad2caea) · B (bellek isabeti kapsamdan önce, 28a8614) · C (iç içe derlenmiş klon, b79e298).
+- L2 final seri (4 tur, Main / taban C2 / aday): Backlog yerleşme 7564 / 7424 / **6249** ms; v3 isteği 4785 / 4602 / **3740**; v3 itemsMs 3847 / 3828 / **2870**;
+  işçide v3-items build 3643 / 3644 / **2650**. Koşu tepe RSS 3547 / 3285 / 3283 MiB. Performans kapısı: **L2 PASS**.
+- Eşdeğerlik: sabit saatle v3-items, delivery-items, export, grouped ve Teslimat analiz gövdesi SHA-256 Main = aday; uçtan uca gövde hash'leri 12/12 eşit.
+- Reddedilen: Teslimat kayıt klonu varyantları, analiz ölçülerinde tamsayı anahtar (gürültüden ayrışmadı, geri alındı).
+- Yapılmayan: PR, merge, TEST/STABLE, tam `npm test`, `next.json`.
+- Kalan: yok (koordinatör entegrasyonu).
