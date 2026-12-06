@@ -148,6 +148,7 @@ test('Pricing workbook keeps image aspect ratio and appends approved quotation c
     console,
     window: {},
     ExcelJS,
+    appLang: 'tr',
     fetch: async () => { throw new Error('not expected'); },
     kolPricingExcelCols: () => [
       { k: 'modelKod', label: 'Model Name', w: 160 },
