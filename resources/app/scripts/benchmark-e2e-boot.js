@@ -19,11 +19,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const rows = Number(arg('--rows', 30000)), pairs = Number(arg('--pairs', 3)), windowMs = Number(arg('--window', 22000));
 const out = path.resolve(arg('--out', 'boot-ab.json'));
+// Sunucu hesap okuma önbelleği 60 sn TTL'lidir (server/lib/compute-read-service.js): aynı değişkenin
+// art arda iki açılışı arasında bu süre geçmezse görsel registry yanıtı önbellekten döner ve CP
+// yükleme süresi iki modlu olur. Her örnek, değişkenin önceki örneği bittikten en az bu kadar sonra başlar.
+const minGapMs = Number(arg('--min-gap', 65000));
 const profileOut = arg('--profile', ''); // settled senaryosunda açılış penceresinin ham CPU profili (yalnız atıf içindir)
 const scenarios = String(arg('--scenarios', 'settled,early-cp,early-orders,early-koleksiyon')).split(',').filter(Boolean);
 const variants = String(arg('--variants', 'cand=' + path.join(__dirname, '..'))).split(',').map(item => { const at = item.indexOf('='); return { name: item.slice(0, at), app: path.resolve(item.slice(at + 1)) }; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
-const report = { rows, pairs, windowMs, scenarios, startedAt: new Date().toISOString(), variants: {}, samples: [], errors: [] };
+const report = { rows, pairs, windowMs, minGapMs, scenarios, startedAt: new Date().toISOString(), variants: {}, samples: [], errors: [] };
 const save = () => fs.writeFileSync(out, JSON.stringify(report, null, 1));
 const ROW_SELECTOR = { cp: '#cpTable tbody tr[data-id]', orders: '#ordersTable tbody tr[data-id]', koleksiyon: '#kolTable tbody tr, #kolTable thead th, #kolEmptyState' };
 // Not: sentetik fixture'da Koleksiyon çalışma alanı boştur; Koleksiyon niyeti "tablo başlığı veya boş durum görünür" olarak ölçülür.
@@ -154,6 +158,7 @@ function summarize(data) {
     longTasksOver200: s => s.window && s.window.over200, phaseCpuMs: s => s.window && s.window.phaseCpuMs, reviveServerDatesMs: s => s.window && s.window.phases && s.window.phases.reviveServerDates,
     pricingRulesMs: s => s.window && s.window.phases && s.window.phases.applyPricingRulesToLoadedRows, imageRegistryMs: s => s.window && s.window.phases && s.window.phases.applyCpStartupImageRegistry,
     priorityIndexMs: s => s.window && s.window.phases && s.window.phases.buildCpPriorityIndex, jsonParseMs: s => s.window && s.window.jsonParseMs, warmupDoneMs: s => s.window && s.window.warmupDoneMs,
+    scriptMs: s => s.window && s.window.scriptMs, taskMs: s => s.window && s.window.taskMs, globalFlowBodies: s => s.window && s.window.globalFlowBodies,
     cpLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'cp', 'BACKGROUND_WARMUP_READY', 'cp'), ordersLoadMs: s => span(s, 'BACKGROUND_WARMUP_START', 'orders', 'BACKGROUND_WARMUP_READY', 'orders'),
     requests: s => s.window && s.window.requests, requestKb: s => s.window && s.window.requestKb, peakHeapMiB: s => s.window && s.window.peakHeapMiB, heapAfterGcMiB: s => s.window && s.window.heapAfterGcMiB, heapFullyLoadedMiB: s => s.heapFullyLoadedMiB,
     intentRowMs: s => s.intent && s.intent.rowMs, intentSettledMs: s => s.intent && s.intent.settledMs, intentLongTaskMaxMs: s => s.intent && s.intent.longTaskMaxMs,
@@ -205,6 +210,7 @@ async function startVariant(variant) {
 }
 
 async function runSample(variant, scenario, pair) {
+  if (variant.lastEndAt) await delay(Math.max(0, minGapMs - (Date.now() - variant.lastEndAt)));
   const sample = { variant: variant.name, scenario, pair, at: new Date().toISOString(), errors: [] };
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
   try {
@@ -218,6 +224,8 @@ async function runSample(variant, scenario, pair) {
     const netLog = []; page.on('requestfinished', async req => { const at = Date.now(); try { const sz = await req.sizes(); netLog.push({ at, url: req.url().replace(variant.base, ''), type: req.resourceType(), bytes: sz.responseBodySize }); } catch (_) {} });
     const cdp = await context.newCDPSession(page); await cdp.send('Performance.enable');
     const heap = async () => { const { metrics } = await cdp.send('Performance.getMetrics'); return metrics.find(m => m.name === 'JSHeapUsedSize').value / 1048576; };
+    // Ana iş parçacığı birikimli süreleri (CDP): uzun görev eşiğinden bağımsız, daha az gürültülü toplam.
+    const threadTimes = async () => { const { metrics } = await cdp.send('Performance.getMetrics'), read = name => Math.round(((metrics.find(m => m.name === name) || {}).value || 0) * 1000); return { scriptMs: read('ScriptDuration'), taskMs: read('TaskDuration'), layoutMs: read('LayoutDuration'), styleMs: read('RecalcStyleDuration') }; };
     let peakHeap = 0, sampling = true;
     const sampler = (async () => { while (sampling) { try { peakHeap = Math.max(peakHeap, await heap()); } catch (_) {} await delay(250); } })();
 
@@ -239,7 +247,7 @@ async function runSample(variant, scenario, pair) {
     else if (mode === 'mid') { await delay(3000); sample.intent = await intent(tab); }
     // Sabit gözlem penceresi: perde kalkışından itibaren windowMs.
     await delay(Math.max(0, windowMs - (Date.now() - openAt)));
-    const windowEnd = Date.now();
+    const windowEnd = Date.now(), thread = await threadTimes();
     if (profiling) { const { profile } = await cdp.send('Profiler.stop'); fs.writeFileSync(path.resolve(profileOut).replace(/(\.[a-z]+)?$/, '-' + variant.name + '-' + pair + '.cpuprofile'), JSON.stringify(profile)); }
     const snap = await page.evaluate(() => ({ now: Math.round(performance.now()), longTasks: window.__boot.longTasks.slice(), fetches: window.__boot.fetches.slice(), events: { ...window.__boot.events }, phases: Object.fromEntries(Object.entries(window.__boot.phases).map(([k, v]) => [k, Math.round(v.ms)])), perf: Object.fromEntries(Object.entries(window.BLPerf.snapshot()).map(([k, v]) => [k, [v.count, Math.round(v.totalMs), Math.round(v.maxMs)]])), marks: window.BLPerf.timeline().map(m => ({ n: m.name, at: Math.round(m.atMs), d: m.detail && m.detail.module || m.detail && m.detail.reason || undefined })), cp: Boolean(state.cp), orders: Boolean(state.orders), activeTab: document.body.dataset.activeTab }));
     const tasks = snap.longTasks;
@@ -250,7 +258,9 @@ async function runSample(variant, scenario, pair) {
     for (const n of inWindow) { const k = n.type; byType[k] = byType[k] || { count: 0, kb: 0 }; byType[k].count++; byType[k].kb += Math.round((n.bytes || 0) / 1024); }
     sample.window.requests = inWindow.length; sample.window.requestKb = Math.round(inWindow.reduce((a, n) => a + (n.bytes || 0), 0) / 1024); sample.window.byType = byType;
     sample.window.topFetch = inWindow.filter(n => n.type === 'fetch').sort((a, b) => b.bytes - a.bytes).slice(0, 8).map(n => ({ url: n.url.slice(0, 70), kb: Math.round(n.bytes / 1024) }));
-    sample.window.peakHeapMiB = Math.round(peakHeap);
+    sample.window.peakHeapMiB = Math.round(peakHeap); Object.assign(sample.window, thread);
+    // Genel Bakış haritası modelinin pencere içinde tam gövdeyle kaç kez indiği (C2 alanındaki yarışın göstergesi).
+    sample.window.globalFlowBodies = inWindow.filter(n => /read-model\/global-flow\/model/.test(n.url) && n.bytes > 100000).length;
     sample.detail = { perf: snap.perf, longTasks: tasks, marks: snap.marks, fetches: snap.fetches.map(f => [f.s, f.e, f.url.split('?')[0]]) };
     if (mode === 'settled') {
       // Hazırlık bitmeden niyet ölçülmez (en çok 60 sn); pencere uzunluğu bundan bağımsızdır.
@@ -259,8 +269,11 @@ async function runSample(variant, scenario, pair) {
       await cdp.send('HeapProfiler.collectGarbage'); sample.window.heapAfterGcMiB = Math.round(await heap());
       sample.intents = {};
       for (const tab of ['cp', 'orders', 'koleksiyon']) sample.intents[tab] = await intent(tab);
-      sample.views = { cp: await page.evaluate(() => window.__boot.visibleText('#cpTable tbody')), orders: await page.evaluate(() => window.__boot.visibleText('#ordersTable tbody')) };
       sample.equivalence = await page.evaluate(() => window.__boot.equivalence());
+      // Görünür tablo metni, öncelikler hazır olduktan (equivalence bunu bekler) ve tablo yeniden
+      // görünür olup yerleştikten sonra alınır; aksi halde "Hesaplanıyor…" anı rastgele yakalanır.
+      sample.views = {};
+      for (const tab of ['cp', 'orders']) { await intent(tab); await delay(1500); sample.views[tab] = await page.evaluate(id => window.__boot.visibleText('#' + id + 'Table tbody'), tab); }
       await cdp.send('HeapProfiler.collectGarbage'); sample.heapFullyLoadedMiB = Math.round(await heap());
     }
     if (mode === 'micro') {
@@ -272,7 +285,7 @@ async function runSample(variant, scenario, pair) {
     sample.peakHeapMiB = Math.round(peakHeap);
     sampling = false; await sampler;
   } catch (error) { sample.errors.push(String(error && error.stack || error).slice(0, 600)); }
-  finally { await browser.close().catch(() => {}); }
+  finally { await browser.close().catch(() => {}); variant.lastEndAt = Date.now(); }
   report.samples.push(sample); save();
   const w = sample.window || {}, i = sample.intent || (sample.intents && sample.intents.cp) || {};
   console.log([pair, variant.name, scenario].join(' '), 'ready', sample.readyMs, 'open', sample.openMs, 'LT', w.longTaskCount, w.longTaskTotalMs, w.longTaskMaxMs, 'req', w.requests, w.requestKb + 'kb', 'peak', w.peakHeapMiB, 'warm', w.warmupDoneMs, 'phase', w.phaseCpuMs, JSON.stringify(w.phases),
