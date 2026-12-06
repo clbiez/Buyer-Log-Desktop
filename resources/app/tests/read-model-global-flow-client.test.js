@@ -93,3 +93,42 @@ test('refresh: girdiler aynıysa harita modeli yeniden kurulmaz; gün değişimi
   // Görünmeyen/daraltılmış harita veri çekmez (lazy davranış korunur).
   assert.match(refresh,/if\(!force&&!isLive\(\)\)\{state\.dirty=true;return;\}/);
 });
+
+test('yarış (akış H, 2026-12-06): ilk model isteği yoldayken öncelik dizini değişirse ikinci TAM istek atılmaz; yoldaki yanıt beklenir, sonra koşullu (ETag) doğrulanır',async()=>{
+  const h=harness(),gates=[],realFetch=h.context.fetch;
+  // Sunucu yanıtını elle bırak: ilk istek yolda kalsın.
+  h.context.fetch=(url,options)=>new Promise(resolve=>gates.push(()=>resolve(realFetch(url,options))));
+  const first=h.run(false);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(h.calls.fetch.length+gates.length,1,'ilk istek yolda');
+  h.setPriority('r2');
+  const second=h.run(false);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(gates.length,1,'yoldaki istek paylaşılır; ETag\'siz ikinci tam istek atılmaz');
+  gates.shift()();
+  await first;
+  for(let i=0;i<5&&!gates.length;i++)await new Promise(r=>setImmediate(r));
+  assert.equal(gates.length,1,'ilk yanıttan sonra öncelik değişimi eski yol gibi koşullu doğrulanır');
+  gates.shift()();
+  const records=await second;
+  assert.equal(h.calls.fetch.length,2);
+  assert.equal(h.calls.fetch[0].options.headers['If-None-Match'],undefined);
+  assert.equal(h.calls.fetch[1].options.headers['If-None-Match'],'"gf-1"','ikinci istek koşullu → aynı veride gövdesiz 304');
+  assert.equal(records[0].priority,'r2','son durum yeni öncelik diziniyle etiketlenir');
+  assert.deepEqual(records.map(r=>r.row),[[1],[2]]);
+});
+
+test('yarış: farklı sorgu veya elle yenileme yoldaki isteği paylaşmaz (bayat model riski yok)',async()=>{
+  const h=harness(),gates=[],realFetch=h.context.fetch;let groupBy='season';
+  h.context.backlogExportQueryParams=()=>({format:'json',groupBy});
+  h.context.fetch=(url,options)=>new Promise(resolve=>gates.push(()=>resolve(realFetch(url,options))));
+  const first=h.run(false);await new Promise(r=>setImmediate(r));
+  groupBy='brand';const other=h.run(false);await new Promise(r=>setImmediate(r));
+  assert.equal(gates.length,2,'farklı sorgu anahtarı kendi isteğini atar');
+  const forced=h.run(true);await new Promise(r=>setImmediate(r));
+  assert.equal(gates.length,3,'elle yenileme yoldaki isteği beklemez, koşulsuz ister');
+  while(gates.length)gates.shift()();
+  await Promise.all([first,other,forced]);
+  assert.equal(h.calls.fetch[2].options.headers['If-None-Match'],undefined);
+  assert.equal(h.calls.fetch[1].body.query.groupBy,'brand');
+});

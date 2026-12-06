@@ -2738,8 +2738,8 @@ async function applyCpSharedEditAccess(rows){
     return true;
   }catch(error){console.warn('CP shared edit access:',error);return false;}
 }
-async function refreshCpStartupImageRegistry(rows){
-  const response=await fetch('/api/model-images/registry/cp',{cache:'no-store'});
+async function refreshCpStartupImageRegistry(rows,request){
+  const response=await (request||fetch('/api/model-images/registry/cp',{cache:'no-store'}));
   if(!response.ok)throw new Error(`CP model image registry HTTP ${response.status}`);
   return applyCpStartupImageRegistry(await response.json(),rows);
 }
@@ -2755,12 +2755,15 @@ async function ensureCpLoaded(options={}){
   if(options.reason==='overview'){overviewCpLoadState='loading';overviewCpLoadError='';}
   cpLoadPromise=(async()=>{
     try{
+      // Görsel registry isteği satırlara bağlı değildir; sunucu onu projeksiyon indirilip
+      // işlenirken hazırlar (ölçüm 2026-12-06: yanıt 1,1–1,6 sn, istemci o sırada boşta bekliyordu).
+      const registryRequest=fetch('/api/model-images/registry/cp',{cache:'no-store'});registryRequest.catch(()=>{});
       const result=await fetchProjectionWithFallback('cp','/api/data/cp');if(result.cancelled){window.BLModulePreparation?.setStatus('cp','pending');return false;}
       const data=result.payload||{},rows=Array.isArray(data.rows)?data.rows:[];
       reviveServerDates(rows);
       // Görünür CP satırları çizilmeden güncel yerel görsel registry'sini ve (hazır
       // önbellekten geldiyse) paylaşılan alan yetkisini paralel eşle.
-      const [registry]=await Promise.allSettled([refreshCpStartupImageRegistry(rows),applyCpSharedEditAccess(rows)]);
+      const [registry]=await Promise.allSettled([refreshCpStartupImageRegistry(rows,registryRequest),applyCpSharedEditAccess(rows)]);
       if(registry.status==='rejected'){console.warn('CP model image registry:',registry.reason);showToast(appLang==='en'?'Some saved model images could not be restored. Try reloading CP.':'Bazı kayıtlı model görselleri yüklenemedi. CP ekranını yeniden açmayı deneyin.');}
       // Yanıt beklenirken başlayan yerel düzenlemeyi arka plan yenilemesi ezmez.
       if(options.reason==='reload'&&cpClientWorkInProgress()){
