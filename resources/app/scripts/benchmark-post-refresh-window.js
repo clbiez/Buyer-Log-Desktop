@@ -300,4 +300,5 @@ async function main() {
   process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
   if (runs.some(r => r.status !== 'ok')) process.exitCode = 1;
 }
-main().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
+else module.exports = { buildFixture, PRELOAD }; // benchmark-refresh-phases.js aynı sentetik Data Model kaynağını kullanır
