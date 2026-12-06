@@ -26,19 +26,25 @@ ortak bileşene bağlanır; ayrı palet veya görünüm override dosyası oluşt
 
 ## 2. Tema ve yüzey
 
-İki tema vardır: `light`, `dark`. Açık ve karanlık temanın eski nötr
-ailesi ile tablo başlığı renkleri korunur. Tema rengi yalnız `data-theme`
+İki tema vardır: `light`, `dark`. Nötr aile **melanj**dır (soğuk gri, ton 200,
+düşük kroma); vurgu **petrol**dür. Bu palet Buyer Log'un kendi tasarım dilidir
+(ürün sahibi kararı 2026-12-06, bkz. §10). Tema rengi yalnız `data-theme`
 üzerinden değişir. Kurşun (`grey`) teması kaldırıldı; kayıtlı `grey` seçimi
 aydınlık tarafta olduğu için `light` olarak açılır (`RETIRED_THEMES`).
 
 | Token | Light | Dark | Kullanım |
 | --- | --- | --- | --- |
-| `--ui-canvas` | `#f5f7f9` | `#171c22` | çalışma zemini |
-| `--ui-surface` | `#ffffff` | `#20262e` | veri yüzeyi |
-| `--ui-surface-soft` | `#fafbfc` | `#252d36` | ikincil yüzey |
-| `--ui-text` | `#16212d` | `#f0f3f6` | ana metin |
-| `--ui-text-muted` | `#5f6f80` | `#a0adba` | açıklama |
-| `--ui-accent` | `#356a96` | `#8fbfe8` | eylem ve odak |
+| `--ui-canvas` | `#e8edee` | `#131717` | çalışma zemini |
+| `--ui-surface` | `#fcfefe` | `#1d2122` | veri yüzeyi |
+| `--ui-surface-soft` | `#f1f7f7` | `#232728` | ikincil yüzey, gezinme rayı |
+| `--ui-text` | `#172425` | `#eaf0f0` | ana metin, dokuma etiket zemini |
+| `--ui-text-muted` | `#586768` | `#a0a6a6` | açıklama |
+| `--ui-accent` | `#0e6165` | `#74c7c5` | eylem ve odak |
+| `--ui-thread` | `#c2912a` | `#e0b85a` | dikiş ipliği (hardal), §10 |
+
+Vurgu petrol olduğu için kategorik `--ui-chart-3` eski mavi vurguya
+(`#356a96` / `#8fbfe8`) taşındı; `--ui-chart-1` (vurgu) ile ayrışması korunur.
+Durum renkleri (`success`, `warning`, `danger`) değişmedi.
 
 Karanlık değerlerin ve durum renklerinin kanonik kaynağı `ui-tokens.css`’tir.
 Renk literal’leri yalnız bu kaynakta tanımlanır; custom property ve var fallback değerleri de guard kapsamındadır. `design-color-baseline.json`
@@ -383,6 +389,64 @@ kürenin şekli, veri geometrisidir. Kamera ve rota hesapları değiştirilmez.
 Eski modal çağrıları da ortak `trapDialogTab` davranışını kullanır. Escape
 pencerenin kendi kapatma yoluna bağlanır; kaydetme/iptal iş kuralını değiştirmez.
 Nonmodal filtreler Tab sırasını hapsetmez.
+
+## 10. Dikiş dili
+
+Buyer Log'un ayırt edici çizgisi triko atölyesinden gelir: **düz çerçeve yapıyı,
+dikiş anlamı taşır.** Dikiş keyfi süs değildir; her dikiş türünün tek bir anlamı
+vardır ve yalnız ortak tokenlarla çizilir. BL işareti (`icons/icon-mark.png`) ve
+kullanıcı avatarı bu dilin dışındadır; dikiş, doku veya renk uygulanmaz.
+
+### 10.1 Tokenlar ve guard
+
+| Token | Değer | Ne zaman |
+| --- | --- | --- |
+| `--ui-thread` | hardal | süs dikişi: yanında düz çerçeve veya dolu zemin vardır |
+| `--ui-thread-strong` | koyu hardal (açık temada yüzeyde ≥3:1) | dikiş bir kontrolün **tek** sınırıysa |
+| `--ui-thread-on-ink` | ters iplik | zemini `--ui-text` olan dokuma etiket üstünde |
+| `--ui-stitch`, `-strong`, `-on-ink` | `1px dashed` + iplik | `border*` / `outline` değeri |
+| `--ui-stitch-baste` | `2px dashed` | teyel: kaydedilmemiş değişiklik |
+| `--ui-stitch-run-x`, `-run-y` | koşu dikişi deseni | `background-image`; kenarlık kullanılamayan şekiller |
+| `--ui-stitch-bias`, `-bias-on-ink` | verev iplik deseni | overlok kenarı, kaydırma çubuğu |
+| `--ui-knit-mask` | ilmek maskesi | örülen sıra (yükleme / ilerleme) |
+
+`border*` ve `outline` yalnız `var(--ui-stitch…)` tam değeriyle dikiş çizer
+(`ui-manifest-contract` → `sharedStitch`). Ham `dashed`, tokensız iplik rengi,
+modül CSS'inde dikiş ve bileşen CSS'inde `gradient(` yasaktır; desen gerekiyorsa
+`ui-tokens.css` custom property'si olarak tanımlanır. Bileşik tokenlar `:root`'ta
+çözülür: bir bileşende iplik rengini değiştirmek için `--ui-thread`'i değil,
+bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontrol
+`-strong` iplik kullanır (WCAG 1.4.11); odak halkası her zaman
+`2px solid var(--ui-accent)` kalır, dikiş odak göstergesi değildir.
+
+### 10.2 Dikiş sözlüğü
+
+| Dikiş | Çizim | Anlam / yer |
+| --- | --- | --- |
+| Düz dikiş | `--ui-stitch*` çerçeve | dikili etiket: birincil buton, durum etiketi, küçük etiketler, sütun filtresi, seçim kutusu, tablo içi etiketler |
+| İç dikiş | düz çerçeve + içeride `outline` dikiş | giriş alanları, ikincil buton |
+| Teyel | uzun kesik çizgi | kaydedilmemiş değişiklik (geçici dikiş) |
+| Çift iğne | iki paralel dikiş | kenar bitişi: KPI şeridi ve kart altı |
+| Yama | dikişli iç çerçeve, yumuşak zemin | boş durum |
+| Overlok / verev | çapraz iplik deseni | panel kenarı, kaydırma çubuğu tutamağı |
+| Dokuma etiket | `--ui-text` zemin, açık yazı, `-on-ink` dikiş | onay/bildirim başlığı, ipucu balonu, sekme sayacı (beden etiketi) |
+| Askı etiketi | kesik köşeli etiket + delik + iplik | durum gösterimi, bildirim pencereleri |
+| Toplu iğne | iplik renkli iğne başı | sabitlenmiş satır/sütun |
+| Örülen sıra | ilmek maskesi | yükleme ve ilerleme |
+| Jakar bordürü | baklava deseni | gezinme rayı bordürü |
+
+Satır seçim şeridi 8px genişliğini ve davranışını korur; yalnız çizimi dikiştir.
+Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşlik eder.
+
+### 10.3 Uygulama durumu
+
+Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davranışı değil.
+
+- [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
+- [ ] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, teyel, seçili menü.
+- [ ] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, toplu iğne.
+- [ ] Pencere ve yüzeyler: bildirim, onay, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı.
+- [ ] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 
 ## Kullanıcı işareti ve güncel iş akışları
 

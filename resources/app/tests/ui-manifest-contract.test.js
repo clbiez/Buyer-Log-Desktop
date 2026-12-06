@@ -138,6 +138,11 @@ const sharedGridRangePerimeter = d => d.file==='ui-components.css'
 const classicFocus = d => classicFrame(d)&&d.prop==='outline'
  && ['1px solid var(--ui-group-divider)','2px solid var(--ui-accent)'].includes(d.value);
 
+// Dikiş dili (DESIGN_SYSTEM.md §10): dikiş, ortak stylesheet'te ve yalnız ortak
+// --ui-stitch* tokenının tam değeriyle çizilir. Modül CSS'i, ham `dashed` değeri veya
+// tokensız iplik rengi bu izne girmez; desenler ui-tokens.css custom property'sidir.
+const sharedStitch = d => d.file==='ui-components.css' && /^var\(--ui-stitch(?:-strong|-on-ink|-baste)?\)$/.test(d.value);
+
 // Exact semantically identical prefiltered header selectors; no broader border exception.
 const groupSeparator=id=>['.groupDivider','.groupBoundary'].map(key=>id+' thead :is(.groupRow th.groupDivider,.colRow th.groupBoundary):where('+key+')').join(',');
 test('Manifest permits only shared classic frames and existing table/print borders',()=>{
@@ -151,17 +156,26 @@ test('Manifest permits only shared classic frames and existing table/print borde
    const group=['#cpTable','#ordersTable','#kolTable'].some(id=>d.selector===groupSeparator(id))&&d.prop==='border-inline-start'&&d.value==='1px solid var(--ui-group-divider)';
    const headerColumns=d.selector===':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child)'&&d.prop==='border-inline-end'&&d.value==='1px solid var(--ui-row-divider)';
    const printRule=isPrint(d)&&d.selector==='.shipCompare tbody td'&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-print-rule)';
-   if(!row&&!group&&!headerColumns&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d))failures.push(d); // explicit shared-surface restoration
+   if(!row&&!group&&!headerColumns&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d)&&!sharedStitch(d))failures.push(d); // explicit shared-surface restoration
   }
   if(d.prop==='outline'&&!/^(?:none|0)$/.test(d.value)){
    const cursor=['.blDetailDrawer .blDetailTable td.blGridActiveCell','#cpTable td.blGridActiveCell,#ordersTable td.blGridActiveCell','[data-ui-migrated] .blDetailTable .blGridActiveCell','#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolActiveGridCell,#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolSpreadsheetActiveCell'].includes(d.selector);
-   if(!/:focus/.test(d.selector)&&!cursor&&!classicFocus(d))failures.push(d);
+   if(!/:focus/.test(d.selector)&&!cursor&&!classicFocus(d)&&!sharedStitch(d))failures.push(d);
   }
   if(d.prop==='z-index'&&!/^var\(--ui-z-(below|base|data|raised|sticky|sticky-column|chrome|popover|modal|modal-backdrop|rail-backdrop|modal-menu|tooltip|boot)\)$/.test(d.value))failures.push(d);
   if(d.prop==='box-shadow'&&!/^(none|var\(--ui-shadow-overlay\))$/.test(d.value)&&!(d.file==='ui-components.css'&&d.selector==='html[data-ui-system="manifest"][data-rail="min"] .rail:is(:hover,.railKeyboardOpen)'&&d.value==='var(--ui-shadow-rail)')&&!classicRowStripe(d)&&!sharedGridRangePerimeter(d)&&!(d.file==='ui-components.css'&&((d.selector==='table thead tr.groupRow th'&&d.value==='inset 0 2px 0 var(--ui-accent)')||(d.selector==='table tbody tr.rowDirty>td:first-child'&&d.value==='inset 3px 0 0 var(--ui-warning)'))))failures.push(d);
  }
  assert.deepEqual(failures,[]);
  assert.match(read('ui-tokens.css'),/--ui-radius:0;/);
+});
+test('Stitch language is drawn only from the shared thread tokens',()=>{
+ const tokens=read('ui-tokens.css');
+ for(const [name,value] of [['--ui-stitch','1px dashed var(--ui-thread)'],['--ui-stitch-strong','1px dashed var(--ui-thread-strong)'],['--ui-stitch-on-ink','1px dashed var(--ui-thread-on-ink)'],['--ui-stitch-baste','2px dashed var(--ui-thread-strong)']])
+  assert.ok(tokens.includes(name+':'+value+';'),name+' token');
+ for(const theme of [/:root\{[\s\S]*?--ui-thread:#[0-9a-f]{6};--ui-thread-strong:#[0-9a-f]{6};--ui-thread-on-ink:#[0-9a-f]{6};/,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-thread:#[0-9a-f]{6};--ui-thread-strong:#[0-9a-f]{6};--ui-thread-on-ink:#[0-9a-f]{6};/])assert.match(tokens,theme);
+ // Ham kesik çizgi veya iplik renginin doğrudan kullanımı paralel bir dikiş sistemi olur.
+ const raw=entries.filter(d=>!d.prop.startsWith('--')&&d.file!=='ui-tokens.css'&&(/\bdashed\b/.test(d.value)||/var\(--ui-thread(?:-strong|-on-ink)?\)/.test(d.value)&&/^(?:border|outline)/.test(d.prop)));
+ assert.deepEqual(raw.map(d=>d.file+' '+d.selector+' '+d.prop+':'+d.value),[]);
 });
 test('only the shared, four-token grid range perimeter uses a new inset shadow',()=>{
  const ranges=entries.filter(d=>sharedGridRangePerimeter(d));
