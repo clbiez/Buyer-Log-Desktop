@@ -402,9 +402,20 @@ function mergeKeyedList(base, local, remote) {
   if (sameValue(local, remote) || sameValue(local, base)) return remote;
   if (sameValue(remote, base)) return local;
   const keyOf = item => (item && typeof item === 'object' ? clean(item.k || item.id || item.name) : '') || stableJson(item);
-  const out = Array.isArray(remote) ? [...remote] : [];
+  /* 8.0.39 — Öğe bazında üç yönlü: tabanda olup bir tarafta olmayan öğe o tarafta
+     SİLİNMİŞTİR; diğer taraftan geri eklenmez. Eskiden union yapılıyor, eşzamanlı
+     bir yapı değişikliği (başka cihazın üretici/sütun eklemesi) kabul edilmiş
+     silmeyi sessizce geri getiriyordu. Taban yoksa union korunur (kayıp yok). */
+  const list = value => (Array.isArray(value) ? value : []);
+  const baseKeys = new Set(list(base).map(keyOf)), localKeys = new Set(list(local).map(keyOf)), remoteKeys = new Set(list(remote).map(keyOf));
+  // Satırlardaki kuralla aynı: bir tarafta silinen öğe diğer tarafta değiştirildiyse düzenleme kazanır.
+  const baseByKey = new Map(list(base).map(item => [keyOf(item), item]));
+  const editedFromBase = (key, item) => !sameValue(baseByKey.get(key), item);
+  const deletedLocally = (key, item) => baseKeys.has(key) && !localKeys.has(key) && !editedFromBase(key, item);
+  const deletedRemotely = (key, item) => baseKeys.has(key) && !remoteKeys.has(key) && !editedFromBase(key, item);
+  const out = list(remote).filter(item => !deletedLocally(keyOf(item), item));
   const seen = new Set(out.map(keyOf));
-  for (const item of Array.isArray(local) ? local : []) { const key = keyOf(item); if (!seen.has(key)) { out.push(item); seen.add(key); } }
+  for (const item of list(local)) { const key = keyOf(item); if (seen.has(key) || deletedRemotely(key, item)) continue; out.push(item); seen.add(key); }
   return out;
 }
 /* 8.0.38 — Birleştirme silmeyi "tabanda var, bir tarafta yok" farkından çıkarır.
@@ -419,6 +430,19 @@ function mergeKeyedList(base, local, remote) {
 function mergeBaseIsAncestor(base, side) {
   if (!base || !side) return true;
   return (Number(side._revision) || 0) >= (Number(base._revision) || 0);
+}
+/* 8.0.39 — Kimlik çakışmasında yeni kimliğe taşınan satır, eski kimlikten TÜREYEN
+   tekil model grubu ve varyant kimliklerini taşımaz (istemcideki kolRekeyLocalRow
+   ile aynı kural). Eskiden taşıyordu: iki kullanıcının farklı modeli aynı
+   `mg_single_<eski kimlik>` grubunun ana/varyantı oluyor, model adı düzenlemesi
+   gruba yayılıyor, modeller kayboluyor/çiftleniyordu. Grup kimlikleri istemcide
+   yeni kimlikten yeniden üretilir. */
+function rekeyCollidingRow(row, newId) {
+  const next = { ...row, id: newId, _rev: mergeRowRevision(row) + 1 };
+  delete next.variantId;
+  if (clean(next.modelGroupRole) === 'single' || clean(next.modelGroupId).startsWith('mg_single_')) { delete next.modelGroupId; delete next.modelGroupRole; }
+  if (clean(next.modelGroupId) === 'mg_order_backfill_' + clean(row && row.id)) next.modelGroupId = 'mg_order_backfill_' + newId;
+  return next;
 }
 function mergeCollectionWorkspaces(base, local, remote) {
   const conflicts = [];
@@ -473,7 +497,7 @@ function mergeCollectionWorkspaces(base, local, remote) {
     if (!key) continue;
     const r = remoteRows.get(key), b = baseRows.get(key);
     if (r) {
-      if (idCollision(key, l, r)) rows.push({ ...l, id: nextId++, _rev: mergeRowRevision(l) + 1 });
+      if (idCollision(key, l, r)) rows.push(rekeyCollidingRow(l, nextId++));
       continue;
     }
     if (b) {
@@ -800,13 +824,15 @@ function createCollectionReplication({ workspaces, permissions, getSharedSyncRoo
     const entry = Object.values(state.owners).find(value => openMergeConflicts(value).some(item => item.conflictId === id));
     if (!entry) throw Object.assign(new Error('Koleksiyon çakışması bulunamadı.'), { code: 'COLLECTION_CONFLICT_NOT_FOUND', statusCode: 404 });
     const conflict = openMergeConflicts(entry).find(item => item.conflictId === id);
-    if (choice === 'incoming' && typeof apply === 'function') await apply(conflict);
+    // 'current' ("Benimkini koru") hiçbir şey yazmaz: korunan satır olduğu gibi kalır.
+    const outcome = choice === 'incoming' && typeof apply === 'function' ? await apply(conflict, 'incoming') : null;
+    const resolution = outcome === 'row-deleted' ? 'row-deleted' : choice === 'incoming' ? 'incoming' : 'current';
     await updateOwnerState(entry.ownerId, current => ({
       mergeConflicts: (Array.isArray(current.mergeConflicts) ? current.mergeConflicts : []).map(item => item.conflictId === id
-        ? { ...item, resolved: true, resolvedAt: new Date().toISOString(), resolution: choice === 'incoming' ? 'incoming' : 'current' }
+        ? { ...item, resolved: true, resolvedAt: new Date().toISOString(), resolution }
         : item).filter(item => !item.resolved || item.conflictId === id).slice(-200),
     }));
-    return { ...conflict, resolved: true, resolution: choice === 'incoming' ? 'incoming' : 'current' };
+    return { ...conflict, resolved: true, resolution };
   }
   /* Ayrışan kopyayı son ortak tabanla birleştirir, yerel olarak yazar (yerel
      kopya bu arada değiştiyse yazmaz) ve birleşik kopyayı yayımlar. Taban
@@ -1179,7 +1205,10 @@ function createCollectionReplication({ workspaces, permissions, getSharedSyncRoo
     }
     return { ownerIds: owners, results };
   }
-  return { publishOwner, syncOwner, syncAuthorizedOwners, pollOwners, status, remoteWorkspaceFile, listMergeConflicts, resolveMergeConflict };
+  // 8.0.39: yerel kayıtta alan bazında birleştirilen paylaşılan satırın kaybeden
+  // değerleri replikasyon çakışmalarıyla aynı listeye yazılır.
+  async function recordLocalMergeConflicts(ownerId, conflicts) { await recordMergeConflicts(clean(ownerId), Array.isArray(conflicts) ? conflicts : []); }
+  return { publishOwner, syncOwner, syncAuthorizedOwners, pollOwners, status, remoteWorkspaceFile, listMergeConflicts, resolveMergeConflict, recordLocalMergeConflicts };
 }
 
-module.exports = { mergeBaseIsAncestor, REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };
+module.exports = { mergeRowFields, rowContent, mergeBaseIsAncestor, REPLICATION_VERSION, REPLICATION_STATE_VERSION, LEGACY_DELTA_QUARANTINE_MARKER, collectionWorkspaceOwnerFromDelta, filterCollectionWorkspaceDeltas, quarantineLegacyCollectionDeltas, createCollectionReplication, mergeCollectionWorkspaces, applyConflictIncoming };
