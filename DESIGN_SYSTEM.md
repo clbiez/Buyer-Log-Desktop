@@ -466,7 +466,7 @@ bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontro
 | Yama | dikişli iç çerçeve, yumuşak zemin | boş durum |
 | Overlok / verev | çapraz iplik deseni | panel kenarı, kaydırma çubuğu tutamağı |
 | Dokuma etiket | `--ui-text` zemin, açık yazı, `-on-ink` dikiş | onay/bildirim başlığı, ipucu balonu, sekme sayacı (beden etiketi) |
-| Askı etiketi | sivri uçlu etiket + delik + iplik (tablo satırında ipliksiz) | durum gösterimi, bildirim pencereleri |
+| Askı etiketi | sivri uçlu etiket + delik + iplik (tablo satırında kare delik) | durum gösterimi, bildirim pencereleri |
 | Toplu iğne | iplik renkli iğne başı | sabitlenmiş satır/sütun |
 | Örülen sıra | ilmek maskesi | yükleme ve ilerleme |
 | Jakar bordürü | baklava deseni | gezinme rayı bordürü |
@@ -475,8 +475,12 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
 `:focus-visible` / `:focus` / `:focus-within` ile odak halkasına yer bırakır):
 
 - **Butonlar:** birincil dolu zeminde `-on-ink` iç dikiş taşır. İkincil iç dikiş
-  yalnız ortak çerçeveli düğmelerdedir (`.navActionBtn`, `.tbtn`, `.upl-btn`,
-  `.lflButton`, `.cpaBtn`); sessiz/simge düğmeler ve tablo araç çubuğu düğmeleri dikişsizdir.
+  tek ortak kuraldadır: ortak çerçeveli düğmeler (`.navActionBtn`, `.tbtn`, `.upl-btn`,
+  `.lflButton`, `.cpaBtn`), tablo araç çubuğu, hızlı filtreler (`.kpiGroupLabel`, `.workspaceQuickRow .kpi`,
+  `.gfKpi`, `.mfpStat`), görünüm ön ayarı ve modül düğmeleri. Simge düğmeleri (üst çubuk, tablo
+  araç çubuğu, sayfalama) aynı dikişi -3px payla taşır; bölümlü seçicilerde seçili parça dikişlidir.
+  Hariç: menü öğeleri, bağlantı görünümlü düğmeler, liste satırları, tablo satırı içindeki düğmeler,
+  pasif düğmeler ve kullanıcı avatarı. (Ürün sahibi kararı 2026-12-07: ekranda dikişsiz düğme kalmaz.)
 - **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
 - **Seçim kutusu:** boş kutu `--ui-surface` + `-strong` dikiş (tek sınır), işaretli/kısmi kutu
   `--ui-text` zemin + `-on-ink` dikiş. Tablo içindeki 14px kutular dahil tek bloktur; satır
@@ -508,8 +512,9 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
 - **Sütun ayracı:** CP, Siparişler ve Koleksiyon'da alt başlıklar arasındaki çizgi, yeniden
   boyutlandırma tutamağının (`.colResizer::after`) dikey koşu dikişidir; grup sınırında
   (`th.groupBoundary`) grup çizgisi kalır. Diğer tablolarda düz ayraç sürer.
-- **Sütun filtresi:** `.thFilterBtn` `-strong` dikişli etikettir; etkin filtrede `--ui-text` zemin,
-  açık ok ve `-on-ink` dikiş.
+- **Sütun filtresi:** `.thFilterBtn` çerçevesizdir; ▾ doğrudan `--ui-thread-strong` iplik
+  rengindedir. Etkin filtrede ok metin yüksekliğine büyür: içi beyaz, kenarı dikişli üçgen
+  (`--ui-filter-mark-active`, açık/koyu tema için iplik rengiyle iki SVG token).
 - **Seçim şeridi:** boşta ortada dikey koşu dikişi; seçili satırda `--ui-accent` dolgu üstünde
   ters iplik, kısmi seçimde (başlık) dolgunun yüzeyle karışımı.
 - **Tablo içi etiketler:** ton etiketleri ve kartlar ton kutusunu korur, sınırı dikiştir;
@@ -520,13 +525,14 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   maske çizdirir; döndürülmüş kare tek dolgudur. Bu yüzden ton zeminleri **opak** olmalıdır
   (koyu temada `--ui-success-bg` / `-danger-bg` / `-warning-bg` yüzeyle karışımdır); yarı saydam
   zemin uçla gövdenin üst üste bindiği üçgende çift karışım izi bırakır.
-  **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez ve delik kare kalır** (yuvarlak
-  delik de etiket başına bir kırpma maskesidir); sivri uç aynıdır. Gerekçe ölçümdür (30k satır,
-  CP/Siparişler kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e göre
-  ≈ +%22; dikişsiz, kırpmasız, döndürülmüş uçlu etiket Main'e yakındır (≈ +%2–6, örnekler
-  örtüşür). Yeni bir satır içi süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2).
-  **Başlık süsleri ölçülmüş bir maliyettir:** kesikli filtre kutusu, dikişli sütun ayracı ve
-  mürekkep alt çizgi başlık etiket katmanlarının rasterini artırır (aynı ölçümde toplam kaydırma
+  **Tablo satırında (`table tbody .badge`) delik kare kalır** (yuvarlak delik etiket başına bir
+  kırpma maskesidir); koşu dikişi ve sivri uç Koleksiyon durumuyla aynıdır (ürün sahibi kararı
+  2026-12-07). Ölçüm (30k satır, kaydırma rasteri): dikişli + kırpmalı etiket Main'e göre ≈ +%22;
+  kırpmasız döndürülmüş uç Main'e yakın; satır içi koşu dikişinin ek maliyeti PR'da ölçülür. Yeni
+  bir satır içi süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2). Lojistik özet hücresi
+  (`.cpLogisticSummaryItem .badge`) taşmayı `overflow:clip` + 8px kırpma payıyla keser; uç kesilmez.
+  **Başlık süsleri ölçülmüş bir maliyettir:** dikişli sütun ayracı ve mürekkep alt çizgi (8.0.38'de
+  ayrıca kesikli filtre kutusu) başlık etiket katmanlarının rasterini artırır (aynı ölçümde toplam kaydırma
   rasteri CP ≈ +%15, Siparişler ≈ +%10; kare süresi ve ana iş parçacığı değişmez). Kesikli
   kenarlık, düz çizgi ve bit eşlem karo denendi, Main'e eşitlenmedi. Ürün sahibi bu sınırı
   2026-12-07'de açıkça kabul etti; kabul yalnız bu sınır içindir, başlığa yeni süs eklemek

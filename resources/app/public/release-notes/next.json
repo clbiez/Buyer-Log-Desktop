@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "stitch-controls-everywhere",
+      "type": "improvement",
+      "module": {
+        "tr": "Buyer Log",
+        "en": "Buyer Log"
+      },
+      "title": {
+        "tr": "Düğmeler, filtreler ve durum etiketleri dikişli",
+        "en": "Stitched buttons, filters and status tags"
+      },
+      "body": {
+        "tr": "Hızlı filtreler, tablo araç çubuğu, görünüm seçimi, üst çubuk düğmeleri ve sayfalama alanı dikişli çizilir. Tablo durum ve lojistik etiketleri Koleksiyon durumu gibi dikişli askı etiketidir. Sütun filtresi oku sarı iplik rengindedir; filtre etkinken içi beyaz, kenarı dikişli büyük bir üçgene dönüşür.",
+        "en": "Quick filters, the table toolbar, the view picker, top bar buttons and the pager are stitched. Table status and logistics tags are stitched hang tags like Collection statuses. The column filter arrow uses the yellow thread colour; when a filter is active it grows into a larger white triangle with a stitched edge."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
