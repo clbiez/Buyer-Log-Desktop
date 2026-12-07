@@ -100,7 +100,14 @@
       horizon:{7:horizonSummary(buildHorizon(orders,{days:7})),14:horizonSummary(buildHorizon(orders,{days:14}))},
     };
   }
-  const api={buildHorizon,buildCoverage,metricSeries,pulseScopes,priorityBand,summarize};
+  /* Düzen kaydında (BLOverviewLayout REGISTRY) olmayan parçacık hiçbir düzene yerleştirilemez; çizimi boşa iştir
+     (düzen `ovHomeOff` basmadan önce çizilen Koleksiyon Vitrini kimsenin görmediği tam boy görselleri indiriyordu).
+     Parçacık anahtarı olmayan kapsayıcı ve düzen modülü yüklü olmayan izole kullanım eski davranışta kalır. */
+  function widgetPlaceable(node,layout){
+    const key=node&&node.dataset?node.dataset.overviewWidget:'';
+    return !key||!layout||typeof layout.spec!=='function'||Boolean(layout.spec(key));
+  }
+  const api={buildHorizon,buildCoverage,metricSeries,pulseScopes,priorityBand,summarize,widgetPlaceable};
   if(!root.document)return api;
   const doc=root.document;
   const L=(tr,en)=>String(doc.documentElement.lang||'tr').startsWith('en')?en:tr;
@@ -108,7 +115,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const fmt=value=>number(value).toLocaleString(locale(),{maximumFractionDigits:1});
   const icon=name=>`<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const visible=node=>node&&!node.classList.contains('ovHomeOff')&&doc.body.dataset.activeTab==='overview';
+  const visible=node=>node&&!node.classList.contains('ovHomeOff')&&widgetPlaceable(node,root.BLOverviewLayout)&&doc.body.dataset.activeTab==='overview';
   let model=null,collection=null,context={},horizonDays=7,selectedMonth='',frame=0;
   const metricViews=new Map(),metricPrefs=new Map();
   const dateLabel=ordinal=>new Date(ordinal*DAY).toLocaleDateString(locale(),{day:'numeric',month:'short',timeZone:'UTC'});

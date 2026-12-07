@@ -72,7 +72,7 @@ test('CP edits begun while a background replacement is in flight keep their orig
   const old={rows:[{'Order Code':'DEMO-1',Note:'local'}]},state={cp:old};let edited=false,reply;
   const api=loadAppMainFunctions(['ensureCpLoaded'],{
     state,cpLoadPromise:null,window:{BLModulePreparation:{setStatus(){}}},
-    currentActiveTab:()=> 'koleksiyon',fetchProjectionWithFallback:()=>new Promise(r=>{reply=r;}),
+    currentActiveTab:()=> 'koleksiyon',fetchProjectionWithFallback:()=>new Promise(r=>{reply=r;}),fetch:()=>new Promise(()=>{}),
     reviveServerDates(){},refreshCpStartupImageRegistry:async()=>{},applyCpSharedEditAccess:async()=>{},
     cpClientWorkInProgress:()=>edited,overviewCpLoadState:'ready',overviewCpLoadError:'',console,
     showToast(){throw Error('unexpected error');},

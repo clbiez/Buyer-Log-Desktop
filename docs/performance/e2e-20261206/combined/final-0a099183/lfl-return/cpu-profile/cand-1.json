@@ -1,0 +1,1264 @@
+{
+  "app": "/tmp/claude-0/s/125654798049/scratchpad/wt-cand/resources/app",
+  "rows": 30000,
+  "startedAt": "2026-12-07T01:17:45.416Z",
+  "server": {
+    "fixtureMs": 6119,
+    "sourceBytes": 73838308,
+    "startMs": 540,
+    "refreshColdMs": 25454
+  },
+  "boot": {
+    "cold": {
+      "dclMs": 1114,
+      "readyMs": 1601,
+      "openMs": 1718,
+      "postOpenSettleMs": 19828,
+      "longTasks": {
+        "count": 23,
+        "total": 4224,
+        "max": 504
+      },
+      "requests": 310,
+      "byType": {
+        "document": {
+          "count": 1,
+          "kb": 63
+        },
+        "stylesheet": {
+          "count": 33,
+          "kb": 1262
+        },
+        "script": {
+          "count": 208,
+          "kb": 3677
+        },
+        "font": {
+          "count": 4,
+          "kb": 299
+        },
+        "image": {
+          "count": 1,
+          "kb": 2
+        },
+        "fetch": {
+          "count": 63,
+          "kb": 17986
+        }
+      },
+      "topRequests": [
+        {
+          "url": "/api/page-projection/orders",
+          "kb": 5948
+        },
+        {
+          "url": "/api/page-projection/cp",
+          "kb": 4857
+        },
+        {
+          "url": "/api/read-model/cp/computed",
+          "kb": 3878
+        },
+        {
+          "url": "/api/read-model/global-flow/model",
+          "kb": 1939
+        },
+        {
+          "url": "/ui-components.css?v=8.0.37&h=2e0900dd59beb807&rev=20261129-pricing-desk-team",
+          "kb": 1123
+        },
+        {
+          "url": "/app-main.js?v=8.0.37&h=0ab4b1f742d85e36&rev=20261128-floating-fob",
+          "kb": 1117
+        },
+        {
+          "url": "/api/page-projection/overview",
+          "kb": 930
+        },
+        {
+          "url": "/i18n-dictionary.js?v=8.0.37&h=330d8dc8fffb3674",
+          "kb": 637
+        },
+        {
+          "url": "/vendor/world-atlas-countries-50m.json",
+          "kb": 227
+        },
+        {
+          "url": "/vendor/fonts/IBMPlexSans.woff2",
+          "kb": 225
+        },
+        {
+          "url": "/vendor/xlsx-style.js?v=8.0.37&h=1c7abf2993ff2cd6",
+          "kb": 140
+        },
+        {
+          "url": "/quotations.js?rev=7&v=8.0.37&h=4059ac252630fa54",
+          "kb": 86
+        }
+      ]
+    }
+  },
+  "transitions": [
+    {
+      "label": "first:cp",
+      "syncMs": 9,
+      "firstFrameMs": 28,
+      "settledMs": 898,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 742,
+      "longTaskMaxMs": 314,
+      "mutations": 187,
+      "fetchCount": 3,
+      "fetchBytes": 624777,
+      "fetchTop": [
+        {
+          "url": "/api/fabric-cards",
+          "ms": 396,
+          "kb": 0
+        },
+        {
+          "url": "/api/read-model/cp/facets",
+          "ms": 388,
+          "kb": 1
+        },
+        {
+          "url": "/api/read-model/cp/query",
+          "ms": 53,
+          "kb": 609
+        }
+      ],
+      "domNodes": 9741,
+      "activeTab": "cp"
+    },
+    {
+      "label": "first:orders",
+      "syncMs": 9,
+      "firstFrameMs": 50,
+      "settledMs": 2041,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 4,
+      "longTaskTotalMs": 579,
+      "longTaskMaxMs": 188,
+      "mutations": 234,
+      "fetchCount": 4,
+      "fetchBytes": 545738,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/orders/facets",
+          "ms": 320,
+          "kb": 1
+        },
+        {
+          "url": "/api/read-model/orders/query",
+          "ms": 128,
+          "kb": 527
+        },
+        {
+          "url": "/api/user-preferences",
+          "ms": 26,
+          "kb": 5
+        },
+        {
+          "url": "/api/shared-revisions?_=1796606322330",
+          "ms": 6,
+          "kb": 0
+        }
+      ],
+      "domNodes": 15717,
+      "activeTab": "orders"
+    },
+    {
+      "label": "first:koleksiyon",
+      "syncMs": 68,
+      "firstFrameMs": 166,
+      "settledMs": 3052,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 119,
+      "longTaskMaxMs": 119,
+      "mutations": 229,
+      "fetchCount": 3,
+      "fetchBytes": 28690,
+      "fetchTop": [
+        {
+          "url": "/api/collection-lfl-reference",
+          "ms": 2945,
+          "kb": 23
+        },
+        {
+          "url": "/api/model-classes",
+          "ms": 94,
+          "kb": 0
+        },
+        {
+          "url": "/api/user-preferences",
+          "ms": 20,
+          "kb": 5
+        }
+      ],
+      "domNodes": 16107,
+      "activeTab": "koleksiyon"
+    },
+    {
+      "label": "first:backlog",
+      "syncMs": 58,
+      "firstFrameMs": 91,
+      "settledMs": 5718,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 2,
+      "longTaskTotalMs": 155,
+      "longTaskMaxMs": 96,
+      "mutations": 43,
+      "fetchCount": 7,
+      "fetchBytes": 271007,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/backlog/v3",
+          "ms": 3546,
+          "kb": 241
+        },
+        {
+          "url": "/api/read-model/backlog/delivery",
+          "ms": 1115,
+          "kb": 12
+        },
+        {
+          "url": "/api/read-model/backlog/delivery",
+          "ms": 997,
+          "kb": 1
+        },
+        {
+          "url": "/api/read-model/backlog/v3",
+          "ms": 333,
+          "kb": 5
+        },
+        {
+          "url": "/api/user-preferences",
+          "ms": 29,
+          "kb": 5
+        },
+        {
+          "url": "/api/shared-revisions?_=1796606329337",
+          "ms": 7,
+          "kb": 0
+        }
+      ],
+      "domNodes": 17433,
+      "activeTab": "backlog"
+    },
+    {
+      "label": "first:lfl",
+      "syncMs": 14,
+      "firstFrameMs": 84,
+      "settledMs": 2644,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 925,
+      "longTaskMaxMs": 618,
+      "mutations": 191,
+      "fetchCount": 2,
+      "fetchBytes": 1899316,
+      "fetchTop": [
+        {
+          "url": "/api/lfl",
+          "ms": 1278,
+          "kb": 1855
+        },
+        {
+          "url": "/api/shared-revisions?_=1796606336346",
+          "ms": 7,
+          "kb": 0
+        }
+      ],
+      "domNodes": 18165,
+      "activeTab": "lfl"
+    },
+    {
+      "label": "first:quotations",
+      "syncMs": 7,
+      "firstFrameMs": 40,
+      "settledMs": 261,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 10,
+      "fetchCount": 3,
+      "fetchBytes": 7355,
+      "fetchTop": [
+        {
+          "url": "/api/user-preferences",
+          "ms": 22,
+          "kb": 7
+        },
+        {
+          "url": "/api/quotations",
+          "ms": 21,
+          "kb": 0
+        },
+        {
+          "url": "/api/quotations",
+          "ms": 14,
+          "kb": 0
+        }
+      ],
+      "domNodes": 18233,
+      "activeTab": "quotations"
+    },
+    {
+      "label": "first:priceanalysis",
+      "syncMs": 7,
+      "firstFrameMs": 38,
+      "settledMs": 659,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 455,
+      "longTaskMaxMs": 455,
+      "mutations": 28,
+      "fetchCount": 1,
+      "fetchBytes": 1938,
+      "fetchTop": [
+        {
+          "url": "/api/merch-hierarchy",
+          "ms": 41,
+          "kb": 2
+        }
+      ],
+      "domNodes": 18823,
+      "activeTab": "priceanalysis"
+    },
+    {
+      "label": "first:manufacturers",
+      "syncMs": 10,
+      "firstFrameMs": 44,
+      "settledMs": 231,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 135,
+      "longTaskMaxMs": 135,
+      "mutations": 26,
+      "fetchCount": 2,
+      "fetchBytes": 334,
+      "fetchTop": [
+        {
+          "url": "/api/email-groups",
+          "ms": 15,
+          "kb": 0
+        },
+        {
+          "url": "/api/heartbeat",
+          "ms": 8,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19142,
+      "activeTab": "manufacturers"
+    },
+    {
+      "label": "first:licensecards",
+      "syncMs": 14,
+      "firstFrameMs": 46,
+      "settledMs": 968,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 3,
+      "fetchCount": 1,
+      "fetchBytes": 1285,
+      "fetchTop": [
+        {
+          "url": "/api/license-cards",
+          "ms": 880,
+          "kb": 1
+        }
+      ],
+      "domNodes": 19704,
+      "activeTab": "licensecards"
+    },
+    {
+      "label": "first:shipping",
+      "syncMs": 7,
+      "firstFrameMs": 41,
+      "settledMs": 67,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 11,
+      "fetchCount": 2,
+      "fetchBytes": 312,
+      "fetchTop": [
+        {
+          "url": "/api/views",
+          "ms": 24,
+          "kb": 0
+        },
+        {
+          "url": "/api/filter-profiles",
+          "ms": 13,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19704,
+      "activeTab": "shipping"
+    },
+    {
+      "label": "first:opencosting",
+      "syncMs": 13,
+      "firstFrameMs": 68,
+      "settledMs": 199,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 93,
+      "longTaskMaxMs": 93,
+      "mutations": 20,
+      "fetchCount": 1,
+      "fetchBytes": 44,
+      "fetchTop": [
+        {
+          "url": "/api/open-costing",
+          "ms": 84,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20289,
+      "activeTab": "opencosting"
+    },
+    {
+      "label": "first:automations",
+      "syncMs": 13,
+      "firstFrameMs": 51,
+      "settledMs": 513,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 9,
+      "fetchCount": 4,
+      "fetchBytes": 820,
+      "fetchTop": [
+        {
+          "url": "/api/automations",
+          "ms": 15,
+          "kb": 0
+        },
+        {
+          "url": "/api/data-cleanup/reminder",
+          "ms": 10,
+          "kb": 0
+        },
+        {
+          "url": "/api/automations/pending-triggers",
+          "ms": 6,
+          "kb": 0
+        },
+        {
+          "url": "/api/shared-revisions?_=1796606343354",
+          "ms": 6,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20331,
+      "activeTab": "automations"
+    },
+    {
+      "label": "first:source",
+      "syncMs": 23,
+      "firstFrameMs": 62,
+      "settledMs": 553,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 38,
+      "fetchCount": 5,
+      "fetchBytes": 3653,
+      "fetchTop": [
+        {
+          "url": "/api/data-management/overview?language=tr",
+          "ms": 31,
+          "kb": 2
+        },
+        {
+          "url": "/api/data-management/integration-lab?language=tr",
+          "ms": 31,
+          "kb": 1
+        },
+        {
+          "url": "/api/merch-calendar",
+          "ms": 29,
+          "kb": 0
+        },
+        {
+          "url": "/api/fx",
+          "ms": 19,
+          "kb": 0
+        },
+        {
+          "url": "/api/backups/shared-personal",
+          "ms": 19,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20754,
+      "activeTab": "source"
+    },
+    {
+      "label": "first:overview",
+      "syncMs": 8,
+      "firstFrameMs": 52,
+      "settledMs": 5643,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 6,
+      "longTaskTotalMs": 954,
+      "longTaskMaxMs": 542,
+      "mutations": 42,
+      "fetchCount": 2,
+      "fetchBytes": 1985685,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/global-flow/model",
+          "ms": 4706,
+          "kb": 1939
+        },
+        {
+          "url": "/api/shared-revisions?_=1796606350492",
+          "ms": 626,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20754,
+      "activeTab": "overview"
+    },
+    {
+      "label": "warm0:shipping",
+      "syncMs": 9,
+      "firstFrameMs": 53,
+      "settledMs": 53,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 9,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20754,
+      "activeTab": "shipping"
+    },
+    {
+      "label": "warm0:lfl",
+      "syncMs": 113,
+      "firstFrameMs": 158,
+      "settledMs": 158,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 116,
+      "longTaskMaxMs": 116,
+      "mutations": 144,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20754,
+      "activeTab": "lfl"
+    },
+    {
+      "label": "warm1:shipping",
+      "syncMs": 7,
+      "firstFrameMs": 44,
+      "settledMs": 562,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 9,
+      "fetchCount": 1,
+      "fetchBytes": 6895,
+      "fetchTop": [
+        {
+          "url": "/api/user-preferences",
+          "ms": 25,
+          "kb": 7
+        }
+      ],
+      "domNodes": 20754,
+      "activeTab": "shipping"
+    },
+    {
+      "label": "warm1:lfl",
+      "syncMs": 98,
+      "firstFrameMs": 141,
+      "settledMs": 141,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 101,
+      "longTaskMaxMs": 101,
+      "mutations": 144,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20754,
+      "activeTab": "lfl"
+    },
+    {
+      "label": "warm2:shipping",
+      "syncMs": 6,
+      "firstFrameMs": 40,
+      "settledMs": 566,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 9,
+      "fetchCount": 1,
+      "fetchBytes": 6895,
+      "fetchTop": [
+        {
+          "url": "/api/user-preferences",
+          "ms": 27,
+          "kb": 7
+        }
+      ],
+      "domNodes": 20754,
+      "activeTab": "shipping"
+    },
+    {
+      "label": "warm2:lfl",
+      "syncMs": 96,
+      "firstFrameMs": 133,
+      "settledMs": 133,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 98,
+      "longTaskMaxMs": 98,
+      "mutations": 144,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20754,
+      "activeTab": "lfl"
+    }
+  ],
+  "interactions": [],
+  "errors": [],
+  "root": "/tmp/bl-e2e-baseline-8oOrCW",
+  "profileSelf": {
+    "(program) :-1": 26303.091,
+    "check /buyerlog-trivia.js:254": 2.2159999999999997,
+    "fetch :-1": 4.319,
+    "evaluate :304": 0.5940000000000001,
+    "token /canonical-fields.js:26": 0.44999999999999996,
+    "querySelectorAll :-1": 1175.3540000000103,
+    "switchTab /app-main.js:2924": 11.180000000000003,
+    "updateShippingBtnVisibility /app-main.js:25018": 2.8120000000000003,
+    "querySelector :-1": 51.3439999999999,
+    "(anon) :0": 4.350999999999999,
+    "(anon) /thinking-orb-breathing.js:188": 8.773,
+    "applyTree /i18n-runtime.js:260": 17.745999999999995,
+    "onMutations /i18n-runtime.js:277": 9.368999999999998,
+    "(anon) /app-main.js:33246": 2.275,
+    "(anon) /:2511": 4.722999999999999,
+    "requestAnimationFrame :-1": 2.359,
+    "(anon) /table-toolbar-action-cleanup.js:146": 0.78,
+    "toggle :-1": 2.6260000000000003,
+    "normalizeDateField /lfl.js:267": 4.973999999999999,
+    "updateFilterButton /lfl.js:689": 7.332999999999998,
+    "render /lfl.js:2336": 2.8129999999999997,
+    "initAnalysisHeightResizers /lfl.js:474": 0.8829999999999999,
+    "(anon) /lfl.js:848": 12.434999999999999,
+    "pct /lfl.js:215": 35.77299999999998,
+    "integer /lfl.js:214": 73.699,
+    "(anon) /lfl.js:1335": 0.17,
+    "renderTableRangeControls /app-main.js:9351": 20.633999999999997,
+    "tableHeaderTextWidth /app-main.js:6358": 3.267,
+    "signature /column-schema.js:314": 7.163000000000001,
+    "renderFullTable /app-main.js:9424": 35.13699999999997,
+    "addEventListener :-1": 8.879,
+    "moneySummary /lfl.js:846": 3.426,
+    "rowPlan /app-main.js:9599": 3.099,
+    "buildRow /app-main.js:9612": 62.73699999999997,
+    "detailBridgeColumnRole /app-main.js:202": 12.011999999999995,
+    "label /lfl.js:1363": 0.17,
+    "render /app-main.js:9728": 2.568,
+    "measureText :-1": 7.100999999999998,
+    "computeWidths /table-column-resize.js:150": 2033.3630000000646,
+    "(anon) /lfl.js:1328": 9.912999999999997,
+    "renderManufacturerVolumes /lfl.js:1401": 2.649,
+    "(anon) /app-main.js:6399": 0.514,
+    "buildColgroup /app-main.js:6411": 13.528,
+    "keyOf /column-schema.js:48": 11.626999999999997,
+    "replaceChildren :-1": 19.418000000000003,
+    "apply /table-column-resize.js:116": 6.188000000000001,
+    "(anon) /table-column-resize.js:175": 3.772,
+    "(anon) /lfl.js:881": 1.537,
+    "(anon) /lfl.js:904": 305.63399999999973,
+    "reconcileComparisonScenario /lfl.js:898": 1233.1450000000061,
+    "rowPeriodMonth /lfl.js:270": 166.50000000000043,
+    "norm /lfl.js:211": 303.8529999999996,
+    "normalizeScenarioMonth /lfl.js:877": 87.10900000000004,
+    "serializeComparisonScenario /lfl.js:893": 2.236,
+    "(garbage collector) :-1": 427.00599999999883,
+    "get /analysis-cache.js:19": 0.866,
+    "(anon) /lfl.js:2127": 0.518,
+    "renderComparisonScenarioCards /lfl.js:2125": 21.215,
+    "(anon) /lfl.js:2135": 0.202,
+    "setAttribute :-1": 3.3639999999999994,
+    "colgroupPlan /app-main.js:6405": 0.693,
+    "(anon) /app-main.js:4944": 0.358,
+    "(anon) /app-main.js:9526": 4.646000000000001,
+    "display /lfl.js:2265": 0.347,
+    "(anon) /lfl.js:1082": 1.2229999999999999,
+    "(anon) /lfl.js:1314": 1.23,
+    "renderCustomCompare /lfl.js:2252": 5.3340000000000005,
+    "setItem :-1": 8.344999999999999,
+    "translate /i18n-runtime.js:183": 16.320999999999994,
+    "nextNode :-1": 21.887000000000004,
+    "acceptNode /i18n-runtime.js:254": 2.137,
+    "hasAttribute :-1": 12.914999999999997,
+    "skipElement /i18n-runtime.js:213": 30.019000000000005,
+    "applyAttr /i18n-runtime.js:239": 2.0669999999999997,
+    "applyText /i18n-runtime.js:228": 7.491999999999999,
+    "isDataCell /i18n-runtime.js:207": 9.332,
+    "MutationObserver.observe.subtree /app-main.js:306": 0.6990000000000001,
+    "enhanceAllDateInputs /app-main.js:947": 1.38,
+    "matches :-1": 7.959999999999999,
+    "(anon) /buyerlog-trivia.js:321": 2.0980000000000003,
+    "(anon) /app-main.js:33596": 0.8980000000000001,
+    "innerWidthOf /toolbar-responsive.js:332": 1.704,
+    "closest :-1": 22.276,
+    "canonicalize /canonical-column-labels.js:57": 48.13899999999997,
+    "rewriteHeader /canonical-column-labels.js:82": 15.534,
+    "createTreeWalker :-1": 11.399999999999997,
+    "collectionLabelForKey /canonical-column-labels.js:63": 0.509,
+    "apply /canonical-column-labels.js:91": 6.164999999999999,
+    "enhanceModelNameCells /app-main.js:250": 0.693,
+    "(anon) /app-main.js:261": 0.7090000000000001,
+    "(idle) :-1": 19309.706000003567,
+    "(anon) /app-main.js:17754": 7.797,
+    "getJson /corporate-connections-toolbar.js:48": 0.173,
+    "isVisible /:2302": 17.638000000000005,
+    "json :-1": 0.193,
+    "isCurrent /app-main.js:46373": 0.402,
+    "paint /corporate-connections-toolbar.js:25": 0.562,
+    "isLoading /buyerlog-trivia.js:240": 0.32799999999999996,
+    "(anon) :-1": 5.669999999999999,
+    "getBoundingClientRect :-1": 17.797,
+    "clone /view-context.js:3": 3.6849999999999987,
+    "closeAllColumnPanels /app-main.js:3739": 0.8790000000000001,
+    "hasArea /user-access-ui.js:29": 0.342,
+    "removeAttribute :-1": 0.735,
+    "before :-1": 22.433999999999997,
+    "(anon) /app-main.js:2959": 1.049,
+    "esc /lfl.js:209": 2.5869999999999997,
+    "breakdownDimLabel /lfl.js:714": 0.137,
+    "resolveColumnSchema /column-schema.js:296": 2.4560000000000004,
+    "(anon) /user-storage.js:59": 3.0369999999999995,
+    "frameworkCellHtml /lfl.js:1081": 9.182,
+    "createElement :-1": 3.0829999999999997,
+    "(anon) /app-main.js:5011": 0.178,
+    "visibleCols /app-main.js:5430": 2.9149999999999996,
+    "clearHeaderMarks /table-freeze.js:94": 0.492,
+    "add :-1": 8.258999999999999,
+    "ensureComparisonScenarios /lfl.js:913": 4.949,
+    "(anon) /app-main.js:5320": 0.178,
+    "read /column-display-names.js:61": 0.8270000000000001,
+    "release /app-main.js:4415": 0.197,
+    "headerTextPx /table-column-resize.js:34": 2.082,
+    "reconcile /thinking-orb-breathing.js:172": 0.925,
+    "actual /user-storage.js:60": 3.609999999999999,
+    "getItem /user-storage.js:201": 0.346,
+    "collectionKeyForHeader /canonical-column-labels.js:69": 0.8340000000000001,
+    "PerformanceObserver.observe.type :3": 0.349,
+    "innerSerialize :185": 1.1600000000000001,
+    "collectViewLayout /app-main.js:21802": 0.552,
+    "(anon) /app-main.js:3740": 0.514,
+    "(anon) /app-main.js:2050": 0.358,
+    "remove :-1": 5.682999999999999,
+    "placeCpDimensionFilters /app-main.js:2082": 0.492,
+    "syncActivePageTitle /app-main.js:2175": 0.523,
+    "getAttribute :-1": 2.8609999999999998,
+    "tablesForMutations /app-main.js:283": 3.8059999999999996,
+    "suppressSavedInfo /:2493": 1.5780000000000003,
+    "scan /buyerlog-trivia.js:313": 1.55,
+    "trialUpdateButton /lfl.js:1628": 0.686,
+    "(anon) /lfl.js:969": 0.177,
+    "getElementById :-1": 5.760999999999999,
+    "money /lfl.js:292": 120.28200000000044,
+    "renderKpis /lfl.js:1009": 7.689999999999999,
+    "renderInsights /lfl.js:1038": 4.523000000000001,
+    "computeWidths /app-main.js:6397": 0.521,
+    "cellHtmlFn /lfl.js:1345": 3.0639999999999996,
+    "cellClass /lfl.js:1364": 0.361,
+    "totalFooterByKey /lfl.js:1355": 0.893,
+    "registerGenericTable /app-main.js:5234": 1.9409999999999996,
+    "schedule /table-report-inline.js:380": 0.156,
+    "layout /table-column-resize.js:172": 4.177,
+    "normalizeComparisonScenario /lfl.js:880": 2.2619999999999996,
+    "(anon) /lfl.js:915": 2.308,
+    "cachedScenarioComparisonResult /lfl.js:2103": 0.511,
+    "scenarioScopeParts /lfl.js:938": 0.8950000000000001,
+    "(anon) /lfl.js:1074": 0.732,
+    "(anon) /app-main.js:9471": 1.131,
+    "(anon) /lfl.js:938": 0.34299999999999997,
+    "lflResizeColumnType /lfl.js:1303": 0.174,
+    "loadAnalysisHeights /lfl.js:440": 0.335,
+    "(anon) /i18n-runtime.js:281": 1.17,
+    "blockedByAncestor /i18n-runtime.js:221": 5.5809999999999995,
+    "(anon) /:2467": 2.275,
+    "getItem :-1": 2.256,
+    "enforce /table-toolbar-action-cleanup.js:108": 0.524,
+    "(anon) /app-main.js:255": 2.1060000000000003,
+    "fitTableHeights /app-main.js:17753": 2.395,
+    "tick /model-image-silent-complete.js:145": 0.45899999999999996,
+    "collectViewState /app-main.js:21832": 1.176,
+    "pack /view-context.js:5": 1.1949999999999998,
+    "(anon) /app-main.js:3731": 1.035,
+    "(anon) /app-main.js:2180": 0.7060000000000001,
+    "(anon) /table-toolbar-action-cleanup.js:144": 0.653,
+    "lflAnalysisCacheKey /lfl.js:962": 1.014,
+    "frameworkRows /lfl.js:1075": 0.514,
+    "renderCpTable /lfl.js:1331": 3.3110000000000004,
+    "tableColumnLabel /app-main.js:6771": 0.33499999999999996,
+    "(anon) /app-main.js:9518": 2.073,
+    "deactivate /table-freeze.js:376": 0.6849999999999998,
+    "bindLflDrillDown /lfl.js:1324": 4.850999999999998,
+    "ensureCpTableTools /lfl.js:1271": 2.691,
+    "resolveTableColumnSchemas /app-main.js:4939": 0.517,
+    "resolve /column-schema.js:321": 1.719,
+    "attachDrag /app-main.js:6569": 1.3940000000000001,
+    "tablePriceClass /lfl.js:990": 0.501,
+    "appendChild :-1": 5.5779999999999985,
+    "setProperty :-1": 3.9230000000000005,
+    "readMeta /user-storage.js:158": 0.682,
+    "(anon) /canonical-column-labels.js:109": 1.026,
+    "ensureButtons /table-search-help.js:238": 0.591,
+    "(anon) /table-search-help.js:241": 0.03,
+    "createButton /table-search-help.js:196": 2.545,
+    "(anon) /workspace-blur.js:8": 0.17,
+    "normalizePlmModelName /app-main.js:177": 2.385,
+    "sync /workspace-blur.js:6": 1.709,
+    "matchMedia :-1": 0.712,
+    "updateAllFilterButtons /lfl.js:717": 0.40700000000000003,
+    "renderTrialImpact /lfl.js:1616": 0.6599999999999999,
+    "renderSource /lfl.js:1050": 2.343,
+    "buildSchema /column-schema.js:201": 0.8570000000000001,
+    "hoverAttributes /price-lineage.js:75": 1.8389999999999997,
+    "restoreLateManagedColumnState /app-main.js:5318": 1.2279999999999998,
+    "hoverField /price-lineage.js:67": 2.273,
+    "scenarioResultCacheKey /lfl.js:2093": 1.1800000000000002,
+    "update /table-range.js:13": 0.495,
+    "numeric /column-schema.js:130": 0.6829999999999999,
+    "adoptLoaded /app-main.js:4445": 0.30000000000000004,
+    "setTimeout :-1": 3.9090000000000003,
+    "setItem /user-storage.js:202": 0.506,
+    "contains :-1": 0.85,
+    "schedulePlmModelLinkEnhancement /app-main.js:296": 0.171,
+    "currentLanguage /canonical-column-labels.js:52": 0.34099999999999997,
+    "(anon) /app-main.js:263": 0.501,
+    "jsonValue :321": 0.177,
+    "now /model-image-silent-complete.js:66": 0.21,
+    "saveWorkspaceResume /app-main.js:21861": 0.9350000000000002,
+    "insertBefore :-1": 3.307,
+    "updateFabricDetailsButton /lfl.js:2325": 0.531,
+    "key /analysis-cache.js:15": 0.164,
+    "dateTimeShort /lfl.js:218": 0.897,
+    "(anon) /lfl.js:1075": 1.07,
+    "colWidthPx /app-main.js:6389": 0.177,
+    "attachLflColumnResize /lfl.js:1310": 1.199,
+    "saveFilters /lfl.js:298": 1.3760000000000001,
+    "(anon) /app-main.js:953": 1.788,
+    "serialize :174": 0.847,
+    "collectFilterState /app-main.js:21946": 0.654,
+    "closeColumnPanel /app-main.js:3733": 0.36,
+    "restoreSharedTableActions /app-main.js:2044": 0.34,
+    "syncNavExcelButtonLabel /app-main.js:1970": 0.829,
+    "schedule /overview-premium.js:213": 0.172,
+    "(anon) /lfl.js:1079": 0.18,
+    "getFreeze /app-main.js:9039": 0.174,
+    "defaultMinPx /app-main.js:6372": 0.702,
+    "inferType /column-schema.js:143": 2.572,
+    "tableColumnHasUserLabel /app-main.js:6778": 0.214,
+    "escapeHtml /app-main.js:7928": 1.826,
+    "chronologyParts /chronological-values.js:36": 0.525,
+    "defaultPxOf /table-column-resize.js:57": 0.6940000000000001,
+    "(anon) /app-main.js:254": 0.298,
+    "URL :-1": 0.172,
+    "refresh /toolbar-responsive.js:487": 0.205,
+    "tableImageSizeBounds /app-main.js:3860": 0.18,
+    "isEn /lfl.js:219": 0.344,
+    "run /toolbar-responsive.js:442": 0.191,
+    "update /selection-action-bar.js:121": 0.177,
+    "tick /overview-launchpad.js:349": 0.394,
+    "updateFilterButton /backlog-overview.js:123": 1.2320000000000002,
+    "(anon) /lfl.js:476": 0.178,
+    "normalize /analysis-cache.js:6": 1.18,
+    "removeProperty :-1": 1.901,
+    "passesColFilters /:2109": 0.356,
+    "tableImageSizeDimensions /app-main.js:3864": 0.54,
+    "minPxOf /table-column-resize.js:53": 0.168,
+    "eligible /buyerlog-trivia.js:241": 0.41100000000000003,
+    "scan /thinking-orb-breathing.js:178": 1.207,
+    "missingAsasHeaders /lfl.js:120": 0.176,
+    "sortFrameworkRows /lfl.js:1076": 1.2660000000000002,
+    "display /lfl.js:1366": 0.177,
+    "localStore /table-column-resize.js:80": 0.5449999999999999,
+    "frameworkColumns /lfl.js:1074": 0.519,
+    "tableColumnDefaultLabel /app-main.js:6759": 0.374,
+    "footerHtmlFn /lfl.js:1347": 0.548,
+    "(anon) /table-column-resize.js:189": 0.514,
+    "normalizeLflMethod /lfl.js:856": 0.171,
+    "MutationObserver.observe.subtree /workspace-blur.js:24": 0.78,
+    "closePanel /selection-action-bar.js:75": 0.508,
+    "activeTableInfo /app-main.js:3126": 0.524,
+    "now :-1": 0.174,
+    "readEnabled /model-image-silent-complete.js:57": 0.526,
+    "value /lfl.js:1362": 1.752,
+    "normalizeCheckFilterMode /app-main.js:8540": 0.316,
+    "get /table-column-resize.js:94": 0.6960000000000001,
+    "normalizedColumnOrder /app-main.js:5276": 0.658,
+    "T /app-main.js:9353": 0.8730000000000001,
+    "compareChronologicalValues /chronological-values.js:57": 1.2389999999999999,
+    "(anon) /table-column-resize.js:135": 0.33299999999999996,
+    "syncAnalysisHeights /lfl.js:465": 0.29700000000000004,
+    "replaceCore /canonical-column-labels.js:38": 0.168,
+    "syncAll /kpi-groups.js:122": 0.367,
+    "comparisonPeriod /lfl.js:273": 0.509,
+    "footer /lfl.js:1369": 0.52,
+    "applyFreeze /app-main.js:9066": 0.6930000000000001,
+    "repositionVisiblePanels /:2412": 1.088,
+    "(anon) /toolbar-responsive.js:497": 0.415,
+    "scenarioPeriodLabel /lfl.js:937": 0.497,
+    "relevant /workspace-blur.js:23": 0.17,
+    "isURL :49": 0.187,
+    "applyColumnGroupOverrides /app-main.js:5008": 0.336,
+    "unique /lfl.js:563": 0.188,
+    "schedule /canonical-column-labels.js:99": 0.9039999999999999,
+    "schedule /workspace-blur.js:20": 0.189,
+    "(anon) /kpi-groups.js:153": 0.7070000000000001,
+    "_promiseAwareJsonValueNoThrow :326": 0.182,
+    "closeFilterPanel /backlog-overview.js:792": 0.193,
+    "breakdownLabel /lfl.js:715": 0.172,
+    "(anon) /app-main.js:5235": 0.172,
+    "attachResize /app-main.js:6460": 0.703,
+    "(anon) /lfl.js:300": 0.346,
+    "pollSharedRevisions /app-main.js:19802": 0.427,
+    "snapshot /startup-module-preparation.js:18": 0.364,
+    "syncTableToolbarActions /app-main.js:2106": 0.166,
+    "titleAttribute /price-lineage.js:66": 0.168,
+    "cellClass /lfl.js:2268": 0.17,
+    "applyAnalysisHeight /lfl.js:444": 0.9039999999999999,
+    "bindDetailModelThumbs /app-main.js:33240": 0.8680000000000001,
+    "(anon) /kpi-groups.js:129": 0.679,
+    "allowed /app-main.js:21855": 0.188,
+    "updateBreakdownButton /lfl.js:716": 0.172,
+    "isAsasBreakdownDim /lfl.js:92": 0.35,
+    "detailReportCellHtml /app-main.js:225": 0.687,
+    "dimensions /table-density.js:10": 0.169,
+    "(anon) /app-main.js:2953": 0.182,
+    "explicitType /column-schema.js:74": 0.511,
+    "run /canonical-column-labels.js:103": 0.515,
+    "tableInfoForTab /app-main.js:3137": 0.432,
+    "(anon) /lfl.js:964": 0.173,
+    "typeFrom /column-schema.js:70": 0.6759999999999999,
+    "(anon) /:2413": 14.625999999999998,
+    "(anon) /model-image-silent-complete.js:121": 0.156,
+    "(anon) /app-main.js:2047": 0.7609999999999999,
+    "compute /lfl.js:967": 0.502,
+    "(anon) /lfl.js:1313": 0.171,
+    "$ /lfl.js:208": 0.5249999999999999,
+    "(anon) /app-main.js:5279": 0.178,
+    "window.initLFL /lfl.js:2474": 0.338,
+    "window.fetch :5": 0.42,
+    "scan /toolbar-responsive.js:481": 0.354,
+    "autoTableSavedEntry /app-main.js:5267": 0.169,
+    "resolve /column-display-names.js:100": 0.31499999999999995,
+    "isCollectionLabelNode /canonical-column-labels.js:75": 0.187,
+    "getComputedStyle :-1": 0.581,
+    "contextKey /app-main.js:46305": 0.438,
+    "filterButtonText /lfl.js:680": 0.385,
+    "nonEmpty /column-schema.js:60": 0.359,
+    "L /app-main.js:47642": 1.5459999999999998,
+    "value /lfl.js:1412": 0.178,
+    "writeMeta /user-storage.js:159": 0.347,
+    "isOnline /app-main.js:41304": 0.317,
+    "viewContextColumns /app-main.js:21821": 0.165,
+    "initAnalysisSplitter /lfl.js:369": 0.178,
+    "value /lfl.js:1363": 0.21,
+    "isActive /table-report-inline.js:35": 0.34299999999999997,
+    "layout /toolbar-responsive.js:414": 0.397,
+    "save /view-context.js:29": 0.5680000000000001,
+    "label /lfl.js:1365": 0.171,
+    "comparisonColumnHeader /lfl.js:992": 0.339,
+    "apply /table-freeze.js:386": 0.184,
+    "display /lfl.js:1407": 0.155,
+    "isTypedArray :64": 0.176,
+    "createResume /view-context.js:27": 0.381,
+    "(anon) /app-main.js:3119": 0.177,
+    "get /column-display-names.js:80": 0.35,
+    "rowClassFn /lfl.js:1345": 0.181,
+    "display /lfl.js:1413": 0.174,
+    "(anon) /lfl.js:1356": 0.17,
+    "clearPaneStyles /table-freeze.js:273": 0.171,
+    "render /overview-premium.js:212": 0.357,
+    "cpReadModelEnabled /app-main.js:11530": 0.331,
+    "value /lfl.js:1361": 0.183,
+    "flushDeferredRenderForTab /app-main.js:2214": 0.272,
+    "MutationObserver.observe.childList /:2466": 0.336,
+    "isBusy /app-main.js:41306": 0.197,
+    "window.fetch /plm-sync-guide.js:295": 0.205,
+    "priceDeltaClass /lfl.js:989": 0.168,
+    "makeIconOnly /table-toolbar-action-cleanup.js:23": 0.168,
+    "postMessage :-1": 0.625,
+    "some /column-schema.js:145": 0.168,
+    "MutationObserver.observe.childList /:2511": 0.176,
+    "normalize /canonical-column-labels.js:35": 10.683,
+    "(anon) /corporate-connections-toolbar.js:187": 0.171,
+    "readConnected /corporate-connections-toolbar.js:55": 0.185,
+    "turknorm /app-main.js:15114": 2.9270000000000005,
+    "invalidateColumnIndex /app-main.js:8250": 0.354,
+    "getEntries :-1": 0.17,
+    "renderGroupTable /lfl.js:1359": 0.169,
+    "compareTableValues /lfl.js:1056": 0.17,
+    "MutationObserver.observe.childList /app-main.js:33245": 0.169,
+    "serializeAsCallArgument :171": 0.172,
+    "register /app-main.js:9725": 0.349,
+    "isEnabled /model-image-silent-complete.js:73": 0.196,
+    "synced /user-storage.js:153": 0.053,
+    "bindExpandableInput /table-search-help.js:125": 0.203,
+    "(anon) /user-storage.js:58": 0.134,
+    "(anon) /app-main.js:952": 0.174,
+    "isUsableValue /lfl.js:293": 0.349,
+    "someValue /column-schema.js:63": 0.182,
+    "touch /app-main.js:41323": 0.17,
+    "analysisHeightWrap /lfl.js:429": 0.172,
+    "onOver /merch-hierarchy.js:318": 0.176,
+    "reset /toolbar-responsive.js:503": 0.173
+  },
+  "profileSync": [
+    [
+      6.7000000001862645,
+      668.8999999994412
+    ],
+    [
+      17.90000000037253,
+      720.9000000003725
+    ],
+    [
+      10.099999999627471,
+      702.8999999994412
+    ],
+    [
+      7.599999999627471,
+      683.7999999998137
+    ],
+    [
+      7.099999999627471,
+      676
+    ],
+    [
+      6.099999999627471,
+      666.7000000001863
+    ],
+    [
+      8.200000000186265,
+      704
+    ],
+    [
+      8.799999999813735,
+      638.2000000001863
+    ],
+    [
+      7.7000000001862645,
+      658
+    ],
+    [
+      7.8999999994412065,
+      682.2000000001863
+    ],
+    [
+      7.300000000745058,
+      713.9000000003725
+    ],
+    [
+      6,
+      633.2999999998137
+    ],
+    [
+      6.800000000745058,
+      670.2000000001863
+    ],
+    [
+      8.900000000372529,
+      692.7999999998137
+    ],
+    [
+      8.600000000558794,
+      677.1000000005588
+    ],
+    [
+      7.5,
+      659.7999999998137
+    ],
+    [
+      7.599999999627471,
+      665.0999999996275
+    ],
+    [
+      6,
+      696.8999999994412
+    ],
+    [
+      6,
+      650.6999999992549
+    ],
+    [
+      5.800000000745058,
+      656.2000000001863
+    ],
+    [
+      6.2999999998137355,
+      691.0999999996275
+    ],
+    [
+      6.7999999998137355,
+      658.5999999996275
+    ],
+    [
+      8.899999999441206,
+      660.7999999998137
+    ],
+    [
+      8.200000000186265,
+      687
+    ],
+    [
+      7.5,
+      775.0999999996275
+    ],
+    [
+      6.8999999994412065,
+      685
+    ],
+    [
+      7,
+      646.7000000001863
+    ],
+    [
+      6.5,
+      637.5999999996275
+    ],
+    [
+      7.2000000001862645,
+      674
+    ],
+    [
+      6.3999999994412065,
+      644
+    ],
+    [
+      6.7999999998137355,
+      663
+    ],
+    [
+      6.800000000745058,
+      650.8000000007451
+    ],
+    [
+      7.2999999998137355,
+      647.2000000001863
+    ],
+    [
+      7,
+      661.4000000003725
+    ],
+    [
+      10.5,
+      699.6000000005588
+    ],
+    [
+      6.2999999998137355,
+      644.2000000001863
+    ],
+    [
+      6.5,
+      639.9000000003725
+    ],
+    [
+      6.6000000005587935,
+      646.1000000005588
+    ],
+    [
+      6.7000000001862645,
+      631
+    ],
+    [
+      8.899999999441206,
+      639.0999999996275
+    ]
+  ],
+  "profileN": 40,
+  "status": "passed",
+  "finishedAt": "2026-12-07T01:20:38.835Z"
+}

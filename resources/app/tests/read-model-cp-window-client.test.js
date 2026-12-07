@@ -188,9 +188,11 @@ test('windowed path waits for the first server computed result of the session; u
   const ctx=vm.createContext({window:{BLPerf:{mark:(n,d)=>marks.push([n,d])}},
     applyCoreAutoFilterState(){},cpReadModelSpec:()=>({ok:true}),cpRMSignature:()=>'sig',
     document:{getElementById:()=>null},performance:{now:()=>0},__posts:0});
-  vm.runInContext(`var cpRM={seq:0,facetsSeq:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:''};var cpComputed={readyOnce:false};
-    function cpRMPost(){__posts++;return new Promise(()=>{});}function renderCorePageLoadingState(){}function cpRMQueryBody(){return {};}const CP_RM_WINDOW=200;
-    ${fn};globalThis.r=renderCPFromReadModel;globalThis.s={cpRM,cpComputed};`,ctx);
+  // Tam satırlar yüklü: eski yol satırları hemen çizebilir; soğuk hesabı bekleyen sorgu açılmaz. (Tam satırlar yokken
+  // eski yükleme ile paralel "erken pencere": read-model-cp-early-window.test.js.)
+  vm.runInContext(`var state={cp:{rows:[]}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null};var cpComputed={readyOnce:false};
+    function cpRMPost(){__posts++;return new Promise(()=>{});}function renderCorePageLoadingState(){}function cpRMQueryBody(){return {};}function cpComputedEnabled(){return true;}var primaryScreenReadySignaled=true;const CP_RM_WINDOW=200;
+    ${extractFunction(SOURCE,'cpRMEarlyWindow')};${fn};globalThis.r=renderCPFromReadModel;globalThis.s={cpRM,cpComputed};`,ctx);
   assert.equal(ctx.r(),false,'eski yol');
   assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');assert.equal(ctx.__posts,0,'soğuk hesabı bekleyen sorgu yok');
   ctx.s.cpComputed.readyOnce=true;

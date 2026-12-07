@@ -1,0 +1,19 @@
+taban n 3 aday n 3
+Dönüş · CP (repeat) · UG toplamı               taban   600 [600,652,565]                    aday   591 [517,591,601]                    fark -9
+Dönüş · CP (repeat) · ilk kare toplamı         taban   743 [743,797,706]                    aday   746 [644,755,746]                    fark +3
+Dönüş · Siparişler (repeat) · UG toplamı       taban   689 [811,689,653]                    aday   686 [686,543,836]                    fark -3
+Dönüş · Siparişler (repeat) · ilk kare toplamı taban   801 [929,801,771]                    aday   763 [763,644,914]                    fark -38
+Dönüş sonrası (arama/kaydırma/sıralama/seçim) · UG toplamı taban  1742 [2094,1742,1625]                 aday  2069 [1639,2127,2069]                 fark +327
+Dönüş sonrası (arama/kaydırma/sıralama/seçim) · ilk kare toplamı taban  2015 [2280,2015,1951]                 aday  2223 [2000,2288,2223]                 fark +208
+Arama (1+3 karakter + temizle) · UG toplamı    taban  1343 [2219,1343,1326]                 aday  1327 [1327,1257,2338]                 fark -16
+Arama (1+3 karakter + temizle) · ilk kare toplamı taban   102 [133,102,93]                     aday   108 [98,108,130]                     fark +6
+Sıralama (3 tık) · UG toplamı                  taban  1415 [2195,1415,1273]                 aday  1494 [1227,1494,1633]                 fark +79
+Sıralama (3 tık) · ilk kare toplamı            taban    80 [89,80,65]                       aday    66 [58,66,69]                       fark -14
+Kaydırma 5000 px + yatay · UG toplamı          taban     0 [0,52,0]                         aday     0 [0,0,0]                          fark 0
+Kaydırma 5000 px + yatay · ilk kare toplamı    taban   228 [253,228,213]                    aday   200 [200,174,204]                    fark -28
+Seçim + hücre · UG toplamı                     taban   292 [418,292,287]                    aday   402 [275,455,402]                    fark +110
+Seçim + hücre · ilk kare toplamı               taban   430 [541,423,430]                    aday   522 [406,572,522]                    fark +92
+İlk açılış · UG toplamı                        taban  1359 [1271,1359,1363]                 aday  1471 [1309,1637,1471]                 fark +112
+İlk açılış · ilk kare toplamı                  taban    63 [63,80,61]                       aday    64 [67,64,61]                       fark +1
+Eşdeğerlik: yapısal 132/132 durum 132/132 ham 132/132 
+Bellek (GC sonrası): taban 336 MiB/29190 düğüm | 336 MiB/29165 düğüm | 336 MiB/29282 düğüm · aday 336 MiB/29170 düğüm | 335 MiB/29277 düğüm | 336 MiB/29176 düğüm

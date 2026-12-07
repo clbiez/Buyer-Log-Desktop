@@ -1,0 +1,83 @@
+diff --git a/resources/app/public/model-image-cache.js b/resources/app/public/model-image-cache.js
+index 111d3ad..d8132bb 100644
+--- a/resources/app/public/model-image-cache.js
++++ b/resources/app/public/model-image-cache.js
+@@ -231,7 +231,14 @@
+     const digest=crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${THUMB_MAX_DIMENSION}:${desc.source}`))),byte=>byte.toString(16).padStart(2,'0')).join(''):encodeURIComponent(desc.source);
+     return new RequestCtor(`${origin}/.buyer-log-cache/model-thumb/${digest}/${desc.version}.webp`,{credentials:'same-origin'});
+   };
+-  const openDisk=async()=>env.caches&&typeof env.caches.open==='function'?env.caches.open(CACHE_NAME):null;
++  /* Disk önbelleği bir kez açılır (her küçük resimde caches.open turu yok);
++     tam sıfırlama (clearAll) açık tanıtıcıyı bırakır. */
++  let diskHandle=null;
++  const openDisk=()=>{
++    if(!env.caches||typeof env.caches.open!=='function')return Promise.resolve(null);
++    if(!diskHandle){const opening=env.caches.open(CACHE_NAME);diskHandle=opening;opening.catch(()=>{if(diskHandle===opening)diskHandle=null;});}
++    return diskHandle;
++  };
+   const cancelled=()=>Object.assign(new Error('Model image state was reset.'),{code:'BL_IMAGE_CANCELLED'});
+ 
+   async function browserThumbnailer(blob){
+@@ -260,10 +267,25 @@
+   }
+   const thumbnailer=typeof options.thumbnailer==='function'?options.thumbnailer:browserThumbnailer;
+ 
+-  async function trimDisk(cache){
++  /* Disk sınırı (DISK_LIMIT) her yazımdan sonra birebir uygulanır; en eski
++     yazılan önce silinir. Eskiden her put'tan sonra cache.keys() TÜM girdileri
++     (600'e kadar Request nesnesi) listeliyordu; ısıtmada yüzlerce kez ana iş
++     parçacığında. Artık yazım sırası bellekte sınırlı bir listede (≤ DISK_LIMIT
++     adres) izlenir; diskten yeniden okuma yalnız liste bilinmiyorken (ilk yazım,
++     geçersiz kılma/sıfırlama sonrası) ve başka bir pencerenin yazımlarına karşı
++     her DISK_RECOUNT_EVERY yazımda bir yapılır. */
++  const DISK_RECOUNT_EVERY=64;
++  let diskOrder=null,diskWritesSinceCount=0;
++  async function trimDisk(cache,url){
+     if(!cache||typeof cache.keys!=='function')return;
+-    const keys=await cache.keys();
+-    for(let i=0;i<Math.max(0,keys.length-DISK_LIMIT);i++)await cache.delete(keys[i]);
++    if(!diskOrder||++diskWritesSinceCount>=DISK_RECOUNT_EVERY){
++      const keys=await cache.keys();
++      diskOrder=new Set(keys.map(request=>clean(request&&request.url)));diskWritesSinceCount=0;
++    }else if(url){diskOrder.delete(url);diskOrder.add(url);}
++    while(diskOrder.size>DISK_LIMIT){
++      const oldest=diskOrder.values().next().value;diskOrder.delete(oldest);
++      await cache.delete(RequestCtor?new RequestCtor(oldest):oldest);
++    }
+   }
+   async function getThumbnail(input){
+     const desc=descriptor({...input,source:imageUrl(input&&input.source)});if(!isSource(desc.source))return '';
+@@ -277,9 +299,9 @@
+         if(!response?.ok)throw new Error('Image could not be loaded.');
+         blob=await thumbnailer(await response.blob());
+         if(thumbnailInFlight.get(desc.source)!==pending)throw cancelled();
+-        try{if(disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
++        try{if(disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk,clean(request.url));}}catch(_){}
+       }
+-      if(thumbnailInFlight.get(desc.source)!==pending){try{if(disk&&request)await disk.delete(request);}catch(_){}throw cancelled();}
++      if(thumbnailInFlight.get(desc.source)!==pending){try{if(disk&&request){diskOrder?.delete(clean(request.url));await disk.delete(request);}}catch(_){}throw cancelled();}
+       const url=env.URL.createObjectURL(blob);
+       remember(thumbnailMemory,desc.source,{url,source:desc.source,identity:desc.identity},THUMB_MEMORY_LIMIT,revoke);
+       return url;
+@@ -363,10 +385,13 @@
+     for(const [key,entry] of [...thumbnailMemory])if(sources.has(entry.source)||identities.has(entry.identity)){thumbnailMemory.delete(key);revoke(entry);}
+     for(const [key,entry] of [...originalMemory])if(sources.has(entry.source)||identities.has(entry.identity))originalMemory.delete(key);
+     const cache=await openDisk();if(!cache||typeof cache.keys!=='function')return;
++    diskOrder=null;
+     for(const request of await cache.keys()){
+       const url=clean(request&&request.url);
+       if([...identities].some(value=>url.includes(`/model-thumb/${encodeURIComponent(value)}/`))||[...sources].some(value=>value&&url.endsWith(`/${sourceHash(value)}.webp`)))await cache.delete(request);
+     }
++    // Silme sürerken başlayan bir yazım listeyi eski içerikle kurmuş olabilir.
++    diskOrder=null;
+   }
+   /* v10.90 — TAM SIFIRLAMA. invalidate() belirli kaynak/kimlikleri düşürür;
+      "Tüm Görselleri Sil" ise hangi kimliklerin var olduğunu artık bilmediğimiz
+@@ -379,6 +404,7 @@
+     for(const [,entry] of thumbnailMemory)revoke(entry);
+     thumbnailMemory.clear();originalMemory.clear();thumbnailInFlight.clear();originalInFlight.clear();
+     registryMap={};registryNamed.clear();
++    diskHandle=null;diskOrder=null;diskWritesSinceCount=0;
+     try{
+       if(env.caches&&typeof env.caches.delete==='function')await env.caches.delete(CACHE_NAME);
+       else{const cache=await openDisk();if(cache&&typeof cache.keys==='function')for(const request of await cache.keys())await cache.delete(request);}

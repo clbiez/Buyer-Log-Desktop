@@ -1,0 +1,694 @@
+{
+  "app": "<kök>/bl-cand/resources/app",
+  "rows": 30000,
+  "startedAt": "2026-12-06T17:23:38.892Z",
+  "server": {
+    "fixtureMs": 6246,
+    "refreshColdMs": 29193
+  },
+  "boot": {
+    "openMs": 1954,
+    "postOpenSettleMs": 19789,
+    "fetchTop": [
+      {
+        "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+        "ms": 2150,
+        "kb": 9
+      },
+      {
+        "url": "/api/read-model/orders/query",
+        "ms": 1525,
+        "kb": 0
+      },
+      {
+        "url": "/api/model-images/registry/cp",
+        "ms": 1437,
+        "kb": 78
+      },
+      {
+        "url": "/api/orders-importance-edit",
+        "ms": 385,
+        "kb": 66
+      },
+      {
+        "url": "/api/read-model/overview/model",
+        "ms": 342,
+        "kb": 2
+      },
+      {
+        "url": "/api/read-model/cp/computed",
+        "ms": 298,
+        "kb": 3878
+      }
+    ]
+  },
+  "transitions": [
+    {
+      "label": "first:cp",
+      "syncMs": 10,
+      "firstFrameMs": 32,
+      "settledMs": 1529,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 1260,
+      "longTaskMaxMs": 582,
+      "mutations": 187,
+      "fetchCount": 3,
+      "fetchBytes": 624774,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/cp/facets",
+          "ms": 613,
+          "kb": 1
+        },
+        {
+          "url": "/api/fabric-cards",
+          "ms": 572,
+          "kb": 0
+        },
+        {
+          "url": "/api/read-model/cp/query",
+          "ms": 73,
+          "kb": 609
+        }
+      ],
+      "domNodes": 9761,
+      "activeTab": "cp"
+    },
+    {
+      "label": "first:orders",
+      "syncMs": 13,
+      "firstFrameMs": 61,
+      "settledMs": 1355,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 1166,
+      "longTaskMaxMs": 472,
+      "mutations": 184,
+      "fetchCount": 3,
+      "fetchBytes": 540965,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/orders/facets",
+          "ms": 495,
+          "kb": 1
+        },
+        {
+          "url": "/api/read-model/orders/query",
+          "ms": 67,
+          "kb": 527
+        },
+        {
+          "url": "/api/shared-revisions?_=1796577880587",
+          "ms": 23,
+          "kb": 0
+        }
+      ],
+      "domNodes": 15694,
+      "activeTab": "orders"
+    },
+    {
+      "label": "first:koleksiyon",
+      "syncMs": 107,
+      "firstFrameMs": 242,
+      "settledMs": 4609,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 170,
+      "longTaskMaxMs": 170,
+      "mutations": 229,
+      "fetchCount": 3,
+      "fetchBytes": 28850,
+      "fetchTop": [
+        {
+          "url": "/api/collection-lfl-reference",
+          "ms": 4448,
+          "kb": 23
+        },
+        {
+          "url": "/api/model-classes",
+          "ms": 129,
+          "kb": 0
+        },
+        {
+          "url": "/api/user-preferences",
+          "ms": 33,
+          "kb": 5
+        }
+      ],
+      "domNodes": 16084,
+      "activeTab": "koleksiyon"
+    },
+    {
+      "label": "first:backlog",
+      "syncMs": 65,
+      "firstFrameMs": 115,
+      "settledMs": 6270,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 270,
+      "longTaskMaxMs": 136,
+      "mutations": 43,
+      "fetchCount": 7,
+      "fetchBytes": 271038,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/backlog/v3",
+          "ms": 3757,
+          "kb": 241
+        },
+        {
+          "url": "/api/read-model/backlog/delivery",
+          "ms": 1278,
+          "kb": 1
+        },
+        {
+          "url": "/api/read-model/backlog/delivery",
+          "ms": 1162,
+          "kb": 12
+        },
+        {
+          "url": "/api/read-model/backlog/v3",
+          "ms": 459,
+          "kb": 5
+        },
+        {
+          "url": "/api/user-preferences",
+          "ms": 36,
+          "kb": 5
+        },
+        {
+          "url": "/api/shared-revisions?_=1796577887611",
+          "ms": 7,
+          "kb": 0
+        }
+      ],
+      "domNodes": 17409,
+      "activeTab": "backlog"
+    },
+    {
+      "label": "first:lfl",
+      "syncMs": 12,
+      "firstFrameMs": 78,
+      "settledMs": 3776,
+      "timedOut": false,
+      "busy": null,
+      "holds": 1,
+      "actionError": null,
+      "longTaskCount": 3,
+      "longTaskTotalMs": 1607,
+      "longTaskMaxMs": 1273,
+      "mutations": 191,
+      "fetchCount": 3,
+      "fetchBytes": 1898950,
+      "fetchTop": [
+        {
+          "url": "/api/lfl",
+          "ms": 2030,
+          "kb": 1854
+        },
+        {
+          "url": "/api/shared-revisions?_=1796577894620",
+          "ms": 958,
+          "kb": 0
+        },
+        {
+          "url": "/api/heartbeat",
+          "ms": 9,
+          "kb": 0
+        }
+      ],
+      "domNodes": 18141,
+      "activeTab": "lfl"
+    },
+    {
+      "label": "first:quotations",
+      "syncMs": 6,
+      "firstFrameMs": 31,
+      "settledMs": 543,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 10,
+      "fetchCount": 3,
+      "fetchBytes": 7355,
+      "fetchTop": [
+        {
+          "url": "/api/user-preferences",
+          "ms": 25,
+          "kb": 7
+        },
+        {
+          "url": "/api/quotations",
+          "ms": 17,
+          "kb": 0
+        },
+        {
+          "url": "/api/quotations",
+          "ms": 11,
+          "kb": 0
+        }
+      ],
+      "domNodes": 18206,
+      "activeTab": "quotations"
+    },
+    {
+      "label": "first:priceanalysis",
+      "syncMs": 7,
+      "firstFrameMs": 46,
+      "settledMs": 1179,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 846,
+      "longTaskMaxMs": 846,
+      "mutations": 28,
+      "fetchCount": 1,
+      "fetchBytes": 1938,
+      "fetchTop": [
+        {
+          "url": "/api/merch-hierarchy",
+          "ms": 45,
+          "kb": 2
+        }
+      ],
+      "domNodes": 18796,
+      "activeTab": "priceanalysis"
+    },
+    {
+      "label": "first:manufacturers",
+      "syncMs": 9,
+      "firstFrameMs": 36,
+      "settledMs": 430,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 340,
+      "longTaskMaxMs": 340,
+      "mutations": 26,
+      "fetchCount": 2,
+      "fetchBytes": 475,
+      "fetchTop": [
+        {
+          "url": "/api/email-groups",
+          "ms": 17,
+          "kb": 0
+        },
+        {
+          "url": "/api/data-cleanup/reminder",
+          "ms": 8,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19115,
+      "activeTab": "manufacturers"
+    },
+    {
+      "label": "first:shipping",
+      "syncMs": 10,
+      "firstFrameMs": 40,
+      "settledMs": 686,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 11,
+      "fetchCount": 4,
+      "fetchBytes": 538,
+      "fetchTop": [
+        {
+          "url": "/api/views",
+          "ms": 24,
+          "kb": 0
+        },
+        {
+          "url": "/api/filter-profiles",
+          "ms": 14,
+          "kb": 0
+        },
+        {
+          "url": "/api/backups/shared-personal",
+          "ms": 12,
+          "kb": 0
+        },
+        {
+          "url": "/api/shared-revisions?_=1796577902579",
+          "ms": 6,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19115,
+      "activeTab": "shipping"
+    },
+    {
+      "label": "first:opencosting",
+      "syncMs": 12,
+      "firstFrameMs": 50,
+      "settledMs": 187,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 101,
+      "longTaskMaxMs": 101,
+      "mutations": 20,
+      "fetchCount": 1,
+      "fetchBytes": 44,
+      "fetchTop": [
+        {
+          "url": "/api/open-costing",
+          "ms": 92,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19699,
+      "activeTab": "opencosting"
+    },
+    {
+      "label": "first:automations",
+      "syncMs": 14,
+      "firstFrameMs": 53,
+      "settledMs": 90,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 9,
+      "fetchCount": 2,
+      "fetchBytes": 371,
+      "fetchTop": [
+        {
+          "url": "/api/automations",
+          "ms": 19,
+          "kb": 0
+        },
+        {
+          "url": "/api/automations/pending-triggers",
+          "ms": 7,
+          "kb": 0
+        }
+      ],
+      "domNodes": 19741,
+      "activeTab": "automations"
+    },
+    {
+      "label": "first:source",
+      "syncMs": 19,
+      "firstFrameMs": 42,
+      "settledMs": 163,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 38,
+      "fetchCount": 4,
+      "fetchBytes": 3582,
+      "fetchTop": [
+        {
+          "url": "/api/data-management/overview?language=tr",
+          "ms": 38,
+          "kb": 2
+        },
+        {
+          "url": "/api/data-management/integration-lab?language=tr",
+          "ms": 38,
+          "kb": 1
+        },
+        {
+          "url": "/api/merch-calendar",
+          "ms": 37,
+          "kb": 0
+        },
+        {
+          "url": "/api/fx",
+          "ms": 17,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20164,
+      "activeTab": "source"
+    },
+    {
+      "label": "first:overview",
+      "syncMs": 12,
+      "firstFrameMs": 57,
+      "settledMs": 1373,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 4,
+      "longTaskTotalMs": 891,
+      "longTaskMaxMs": 652,
+      "mutations": 22,
+      "fetchCount": 3,
+      "fetchBytes": 184,
+      "fetchTop": [
+        {
+          "url": "/api/read-model/global-flow/model",
+          "ms": 106,
+          "kb": null
+        },
+        {
+          "url": "/api/heartbeat",
+          "ms": 54,
+          "kb": 0
+        },
+        {
+          "url": "/api/shared-revisions?_=1796577937638",
+          "ms": 7,
+          "kb": 0
+        }
+      ],
+      "domNodes": 20164,
+      "activeTab": "overview"
+    },
+    {
+      "label": "repeat:backlog",
+      "syncMs": 9,
+      "firstFrameMs": 96,
+      "settledMs": 96,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 72,
+      "longTaskMaxMs": 72,
+      "mutations": 12,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20164,
+      "activeTab": "backlog"
+    },
+    {
+      "label": "repeat:overview",
+      "syncMs": 7,
+      "firstFrameMs": 60,
+      "settledMs": 618,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskMaxMs": 0,
+      "mutations": 5,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20164,
+      "activeTab": "overview"
+    },
+    {
+      "label": "repeat:koleksiyon",
+      "syncMs": 8,
+      "firstFrameMs": 86,
+      "settledMs": 86,
+      "timedOut": false,
+      "busy": null,
+      "holds": 0,
+      "actionError": null,
+      "longTaskCount": 1,
+      "longTaskTotalMs": 58,
+      "longTaskMaxMs": 58,
+      "mutations": 7,
+      "fetchCount": 0,
+      "fetchBytes": 0,
+      "fetchTop": [],
+      "domNodes": 20164,
+      "activeTab": "koleksiyon"
+    }
+  ],
+  "responses": [
+    {
+      "phase": "boot",
+      "url": "/api/read-model/global-flow/model",
+      "status": 200,
+      "timing": {
+        "count": 37708,
+        "parseMs": 869.6401889999979,
+        "normalizeMs": 1309.0883910000048,
+        "totalMs": 2513.835687999999,
+        "rows": 37708
+      },
+      "kb": null,
+      "hash": null,
+      "etag": "\"gf-a8417bb7476e695ef714ec94d3cfb59c\"",
+      "at": 1796577864091
+    },
+    {
+      "phase": "boot",
+      "url": "/api/read-model/global-flow/model",
+      "status": 304,
+      "timing": null,
+      "kb": null,
+      "hash": null,
+      "etag": "\"gf-a8417bb7476e695ef714ec94d3cfb59c\"",
+      "at": 1796577866270
+    },
+    {
+      "phase": "first:koleksiyon",
+      "url": "/api/collection-lfl-reference",
+      "status": 200,
+      "timing": null,
+      "kb": 219,
+      "hash": "08dd90253571d817",
+      "etag": "W/\"5d85-0hqDEilnbYlpxvx00/aTXhW2Dyg\"",
+      "at": 1796577886128
+    },
+    {
+      "phase": "first:backlog",
+      "url": "/api/read-model/backlog/v3",
+      "status": 200,
+      "timing": {
+        "itemsMs": 2956,
+        "decodeMs": 380.8861109999998,
+        "computeMs": 322.23564500000066,
+        "totalMs": 715.5369550000032,
+        "rows": 37708
+      },
+      "kb": 1321,
+      "hash": "26bbaa7a6b5097e3",
+      "etag": null,
+      "at": 1796577890618
+    },
+    {
+      "phase": "first:backlog",
+      "url": "/api/read-model/backlog/v3",
+      "status": 200,
+      "timing": {
+        "itemsMs": 7,
+        "decodeMs": 0,
+        "computeMs": 404.2588759999926,
+        "totalMs": 405.1179489999922,
+        "rows": 37708
+      },
+      "kb": 30,
+      "hash": "96e6c4f3b0276af9",
+      "etag": null,
+      "at": 1796577891546
+    },
+    {
+      "phase": "first:backlog",
+      "url": "/api/read-model/backlog/delivery",
+      "status": 200,
+      "timing": {
+        "itemsMs": 891,
+        "decodeMs": 170.0117820000014,
+        "computeMs": 67.5776840000035,
+        "totalMs": 238.06788000000233,
+        "rows": 37708
+      },
+      "kb": 5,
+      "hash": "bc661f0037b92c31",
+      "etag": null,
+      "at": 1796577891916
+    },
+    {
+      "phase": "first:backlog",
+      "url": "/api/read-model/backlog/delivery",
+      "status": 200,
+      "timing": {
+        "itemsMs": 3,
+        "decodeMs": 0,
+        "computeMs": 1142.8412830000016,
+        "totalMs": 1143.9273640000029,
+        "rows": 37708
+      },
+      "kb": 57,
+      "hash": "616ae60d2bc31f69",
+      "etag": null,
+      "at": 1796577893080
+    },
+    {
+      "phase": "first:overview",
+      "url": "/api/read-model/global-flow/model",
+      "status": 304,
+      "timing": null,
+      "kb": null,
+      "hash": null,
+      "etag": "\"gf-a8417bb7476e695ef714ec94d3cfb59c\"",
+      "at": 1796577937099
+    }
+  ],
+  "rss": {
+    "start": 180,
+    "peak": 3507,
+    "refresh": 1697,
+    "boot": 2706,
+    "first:cp": 2652,
+    "first:orders": 2666,
+    "first:koleksiyon": 3153,
+    "first:backlog": 3428,
+    "first:lfl": 3507,
+    "first:quotations": 3247,
+    "first:priceanalysis": 3237,
+    "first:manufacturers": 3237,
+    "first:shipping": 3237,
+    "first:opencosting": 3237,
+    "first:automations": 3237,
+    "first:source": 3237,
+    "idle": 3237,
+    "first:overview": 1956,
+    "repeat:backlog": 1956,
+    "repeat:overview": 1956,
+    "repeat:koleksiyon": 1956,
+    "end": 1833
+  },
+  "errors": [],
+  "root": "<geçici-kök>",
+  "status": "passed",
+  "finishedAt": "2026-12-06T17:25:41.453Z"
+}

@@ -73,6 +73,8 @@ function makeContext(flags, data) {
     console, Date, Math, JSON, Number, String, Object, Array, Map, Set, RegExp, Promise, Error, Intl,
     BL_READ_MODEL_ROYALTY: enabled, BL_READ_MODEL_ROYALTY_RECOMPUTE: recompute, SERVER_BACKED: true, appLang: 'tr', L: value => value, // etiket çevirisi: iki kolda aynı
     localStorage: { getItem: () => null }, BLBusinessRules: BUSINESS, BLCanonicalFields: CANONICAL,
+    // coerceDateLoose'un üretimdeki sınırlı gün belleği ('YYYY-MM-DD' hızlı yolu da kullanır, 2026-12-06).
+    _isoDayCache: new Map(), ISO_DAY_CACHE_MAX: 20000,
     state: { cp: { rows: data.cp }, orderSummary: { rows: data.orderSummary }, overrides: { pricingRules: [], suppfobmap: {}, suppfobmetamap: {} }, licensorMerges: { split: [] } },
     commitActiveTableEditor() {}, saveLocalPricingRules() {}, showToast() {}, renderCP() {}, renderOverview() {}, markDirty() {},
     enqueueOverrideMutation: async (kind, url, init) => { posted.push([kind, url, JSON.parse(init.body)]); },

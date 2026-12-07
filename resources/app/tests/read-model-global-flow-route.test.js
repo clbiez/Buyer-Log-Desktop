@@ -57,20 +57,31 @@ test('kayıt server.js içinde global 100 MB JSON ayrıştırıcısından önce 
   assert.ok(/getComputeReads: \(\) => computeReads/.test(source.slice(at,parser)),'compute okuma servisi tembel alınmalı (TDZ)');
 });
 
-function exportBuffer(){
-  const rows=[
+function exportBuffer(override){
+  const rows=override||[
     {'Sipariş Kod':101,'Model Adı':'Demo A','Renk Kod':'01','Ülke':'Bangladesh','Güncel Durum':'Yol Operasyonları','Yükleme Tipi':'Gemi','Adet':60,_backlogExcel:{handoverDate:'2026-01-02',transitDays:70},_flowThin:1},
     {'Sipariş Kod':102,'Model Adı':'Demo B','Renk Kod':'02','Ülke':'China','Güncel Durum':'Üretimde','Yükleme Tipi':'Uçak','Adet':40,_flowThin:1},
   ];
   return zlib.gzipSync(JSON.stringify({rows,sourceRevision:'src-1'}));
 }
-async function serve(t,{stale=0,acquireStale=0}={}){
-  const app=express(),buffer=exportBuffer(),state={runs:0,computes:0,releases:0,leases:0,stale,acquireStale};
+// guard: compute okuma koruyucusunun (compute-read-guard) eşdeğeri; anahtar = kimlik damgası.
+function guardStub(state){
+  return {capture(){
+    const key=JSON.stringify({userId:'a',source:state.sourceToken,access:state.accessHash}),check=()=>{
+      if(state.responseStale>0){state.responseStale--;throw Object.assign(new Error('stale'),{code:'COMPUTE_STALE_GENERATION',statusCode:409});}
+      if(JSON.stringify({userId:'a',source:state.sourceToken,access:state.accessHash})!==key)throw Object.assign(new Error('stale'),{code:'COMPUTE_STALE_GENERATION',statusCode:409});};
+    return {key,userId:'a',assertBuild:check,assertResponse:check};
+  }};
+}
+async function serve(t,{stale=0,acquireStale=0,guard=true,rows=null,limits=null}={}){
+  // Her compute okuması YENİ bir Buffer döner (compute okuma önbelleği 60 sn TTL ile düşmüş gibi).
+  const app=express(),state={runs:0,computes:0,releases:0,leases:0,stale,acquireStale,sourceToken:'s1',accessHash:'h1',rows};
   const routes=register(app,{userAccess:{requireArea:area=>(req,res,next)=>{assert.equal(area,'backlog');return req.headers['x-deny']?res.status(403).json({code:'ACCESS_AREA_REQUIRED'}):next();}},
     assertSourceFilters(){},prepareComputeBacklog:async()=>{},backlogReadConsumer:()=>({signal:new AbortController().signal,dispose(){}}),
     apiError:(res,error)=>res.status(error.statusCode||500).json({code:error.code}),sendComputedResponse,
+    ...(guard?{getComputeReadGuard:()=>guardStub(state)}:{}),...(limits?{resultCacheLimits:limits}:{}),
     getComputeReads:()=>({run:async()=>{state.runs++;if(state.acquireStale>0){state.acquireStale--;throw Object.assign(new Error('stale build'),{code:'COMPUTE_STALE_GENERATION',statusCode:409});}state.leases++;let staleNow=state.stale>0;if(staleNow)state.stale--;
-      return {value:{buffer,uncompressedBytes:1},release(){state.releases++;},assertResponse(){if(staleNow)throw Object.assign(new Error('stale'),{code:'COMPUTE_STALE_GENERATION',statusCode:409});}};}}),
+      return {value:{buffer:exportBuffer(state.rows),uncompressedBytes:1},release(){state.releases++;},assertResponse(){if(staleNow)throw Object.assign(new Error('stale'),{code:'COMPUTE_STALE_GENERATION',statusCode:409});}};}}),
     runReadModelCompute:async(task,payload)=>{assert.equal(task,'global-flow-records');state.computes++;return {value:model.execute(payload),release(){}};}});
   const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
   t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -89,7 +100,8 @@ test('gerçek HTTP: gzip kayıt yükü, aynı projeksiyon baytlarında yeniden h
   assert.deepEqual(records.map(rec=>[rec.orderCode,rec.state,rec.origin&&rec.origin.name,rec.raw._flowThin,rec.raw._flowSourceRevision]),
     [['101','transit','Bangladesh',1,'src-1'],['102','production','China',1,'src-1']]);
   const second=await post(body);assert.equal(second.status,200);await second.arrayBuffer();
-  assert.equal(state.computes,1,'aynı projeksiyon Buffer + gün için işçi yeniden çalışmaz');
+  assert.equal(state.computes,1,'aynı kimlik + gün için işçi yeniden çalışmaz');
+  assert.equal(state.runs,1,'aynı kimlik için Backlog projeksiyonu da yeniden istenmez (compute okuma TTL\'i dolmuş olsa bile)');
   assert.deepEqual(routes.stats(),{requests:2,computed:1,reused:1});
   await new Promise(resolve=>setTimeout(resolve,20));assert.equal(state.releases,state.leases);
 });
@@ -120,11 +132,67 @@ test('gerçek HTTP: aynı projeksiyon için If-None-Match → gövdesiz 304; far
   const {post,state}=await serve(t);
   const body={version:1,source:'backlog',query:{format:'json'}};
   const first=await post(body),etag=first.headers.get('etag');await first.arrayBuffer();
-  assert.match(etag,/^"gf-[0-9a-f-]{36}"$/);
+  assert.match(etag,/^"gf-[0-9a-f]{32}"$/,'ETag yanıt baytlarının özeti');
   const same=await post(body,{'If-None-Match':etag});
   assert.equal(same.status,304);assert.equal(same.headers.get('etag'),etag);assert.equal((await same.text()).length,0);
   const other=await post(body,{'If-None-Match':'"gf-eski"'});
   assert.equal(other.status,200);assert.equal(other.headers.get('etag'),etag);await other.arrayBuffer();
   assert.equal(state.computes,1);
   await new Promise(resolve=>setTimeout(resolve,20));assert.equal(state.releases,state.leases,'304 yolunda da kira bırakılır');
+});
+
+test('kimlik önbelleği: kaynak/yetki kimliği değişince yeniden hesaplanır; içerik aynıysa ETag de aynı (304)',async t=>{
+  const {post,state}=await serve(t);
+  const body={version:1,source:'backlog',query:{format:'json'}};
+  const first=await post(body),etag=first.headers.get('etag');const firstBytes=Buffer.from(await first.arrayBuffer());
+  // Kaynak yenilendi (yeni kaynak damgası) ama satırlar aynı: yeniden hesaplanır, gövde aynı → aynı ETag.
+  state.sourceToken='s2';
+  const same=await post(body,{'If-None-Match':etag});
+  assert.equal(same.status,304,'aynı içerik yeniden hesaplansa da gövdesiz 304');
+  assert.equal(state.runs,2);assert.equal(state.computes,2);
+  // Yetki damgası değişti ve satırlar farklı: yeni gövde, yeni ETag; eski önbellek kaydı kullanılmaz.
+  state.accessHash='h2';state.rows=[{'Sipariş Kod':103,'Model Adı':'Demo C','Renk Kod':'03','Ülke':'Türkiye','Güncel Durum':'Üretimde','Yükleme Tipi':'Kara','Adet':5,_flowThin:1}];
+  const changed=await post(body,{'If-None-Match':etag});
+  assert.equal(changed.status,200);assert.notEqual(changed.headers.get('etag'),etag);
+  const records=flow.hydrateReadModelRecords(await changed.json());
+  assert.deepEqual(records.map(rec=>rec.orderCode),['103']);
+  assert.equal(state.runs,3);assert.equal(state.computes,3);
+  // Önceki kimliğe dönüş: o kapsamın eski kaydı yenisiyle değiştirildiği için yeniden hesaplanır (bayat sonuç yok).
+  state.sourceToken='s1';state.accessHash='h1';state.rows=null;
+  const back=await post(body);assert.equal(back.status,200);assert.deepEqual(Buffer.from(await back.arrayBuffer()),firstBytes);
+  assert.equal(state.computes,4);
+  await new Promise(resolve=>setTimeout(resolve,20));assert.equal(state.releases,state.leases);
+});
+
+test('kimlik önbelleği: farklı sorgu ayrı anahtardır; yanıt anında nesil değişirse önbellekten de sunulmaz',async t=>{
+  const {post,state}=await serve(t);
+  const a={version:1,source:'backlog',query:{format:'json'}},b={version:1,source:'backlog',query:{format:'json',buyerGrup:'G1'}};
+  await (await post(a)).arrayBuffer();await (await post(b)).arrayBuffer();
+  assert.equal(state.computes,2,'farklı sorgu parametreleri ayrı hesaplanır');
+  await (await post(a)).arrayBuffer();await (await post(b)).arrayBuffer();
+  assert.equal(state.computes,2,'iki sorgu da önbellekten');
+  // Önbellek isabeti yanıt öncesi kimliği yeniden doğrular: koruyucu bayat derse yeniden denenir, 3 denemede 409.
+  state.responseStale=1;
+  const retried=await post(a);assert.equal(retried.status,200);await retried.arrayBuffer();
+  state.responseStale=3;
+  const stale=await post(a);assert.equal(stale.status,409);assert.equal((await stale.json()).code,'COMPUTE_STALE_GENERATION');
+  assert.equal(state.computes,2,'isabet yolunda işçi çalışmaz');
+});
+
+test('kimlik önbelleği bayt ve kayıt sınırlıdır; koruyucu yoksa önbellek kapalıdır',async t=>{
+  const {post,state}=await serve(t,{limits:{maxEntries:2,maxBytes:64*1024*1024}});
+  for(const buyerGrup of ['G1','G2','G3'])await (await post({version:1,query:{buyerGrup}})).arrayBuffer();
+  await (await post({version:1,query:{buyerGrup:'G1'}})).arrayBuffer();
+  assert.equal(state.computes,4,'en eski kayıt (G1) düştü');
+  const tiny=await serve(t,{limits:{maxEntries:8,maxBytes:16}});
+  await (await tiny.post({version:1,query:{}})).arrayBuffer();await (await tiny.post({version:1,query:{}})).arrayBuffer();
+  assert.equal(tiny.state.computes,2,'bayt sınırını aşan sonuç tutulmaz');
+  const none=await serve(t,{guard:false});
+  await (await none.post({version:1,query:{}})).arrayBuffer();await (await none.post({version:1,query:{}})).arrayBuffer();
+  assert.equal(none.state.computes,2,'kimlik damgası olmadan sonuç yeniden kullanılmaz');
+});
+
+test('server.js global-flow rotasına compute okuma koruyucusunu verir (kimlik önbelleği)',()=>{
+  const at=source.indexOf("require('./lib/read-model/global-flow-routes')"),end=source.indexOf('});',at);
+  assert.ok(/getComputeReadGuard: \(\) => computeReadGuard/.test(source.slice(at,end)));
 });

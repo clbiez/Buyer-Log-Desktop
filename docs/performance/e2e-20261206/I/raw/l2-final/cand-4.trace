@@ -1,0 +1,4 @@
+{"task":"backlog-export","threadId":1,"at":1796578970637,"buildMs":2330,"compressMs":1230,"ph":{"scope":287,"custom":71,"prepare":690,"template":983},"heapMiB":240}
+{"task":"backlog-grouped","threadId":1,"at":1796578979844,"buildMs":1641,"compressMs":1,"ph":{"scope":115,"custom":38,"prepare":483},"heapMiB":561}
+{"task":"backlog-v3-items","threadId":1,"at":1796578998134,"buildMs":2416,"compressMs":170,"ph":{"scope":145,"custom":34,"prepare":436,"template":966,"v3Build":833},"heapMiB":490}
+{"task":"backlog-delivery-items","threadId":1,"at":1796578999774,"buildMs":610,"compressMs":106,"ph":{"deliveryBuild":609},"heapMiB":571}
