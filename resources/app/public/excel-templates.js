@@ -40,7 +40,8 @@
     const out={today:root.BLCapacityRequest.startOfDay()};
     root.BLCanonicalFields.moduleFields(module).forEach(id=>{
       const value=root.BLCanonicalFields.value(row,module,id),definition=root.BLCanonicalFields.field(id);
-      out[id]=definition.type==='date'?root.BLCapacityRequest.toDate(value)||'':definition.type==='number'?root.BLCapacityRequest.toNumber(value):value;
+      if(id==='inStoreMonth')out[id]=kolMonthDisplay(value);
+      else out[id]=definition.type==='date'?root.BLCapacityRequest.toDate(value)||'':definition.type==='number'?root.BLCapacityRequest.toNumber(value):value;
     });return Object.assign(out,extras&&extras[index]);
   });}
   // Saved Capacity templates may rearrange columns. Resolve all formula

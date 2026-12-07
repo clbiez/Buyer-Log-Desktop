@@ -111,6 +111,12 @@
 .quotationAccessCard>.quotationTeamPane{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .quotationAccessCard>.quotationTeamPane[hidden]{display:none}
 .quotationTeamPane>.verHistSub{padding:0 14px 6px}
+/* Çöp Kutusu (v2026-12-06): yalnız yerleşim; satır rengi/yazısı .quotationAccessUser temasından gelir. */
+.quotationTrashSub{padding:0 16px 6px}
+.quotationTrashRow{cursor:default}
+.quotationTrashInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.quotationTrashInfo small{white-space:normal;overflow-wrap:anywhere}
+.quotationTrashRow>.tbtn{flex:none}
 .quotationTeamTabs{padding:0 14px}
 
 /* Fiyat Masası listesi: sahibe göre aç/kapa gruplar (v2026-12-03). Yalnız yerleşim; görünüm ui-components manifest katmanında. */

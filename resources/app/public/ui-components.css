@@ -10267,7 +10267,7 @@ html[data-ui-system="manifest"] .lcMergedInfo {background:var(--ui-selected) !im
 }
 html[data-ui-system="manifest"] .lcMergedHead {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
 }
-html[data-ui-system="manifest"] .lcManualMerge {background:var(--ui-surface-soft) !important
+html[data-ui-system="manifest"] .lcManualMerge {background:var(--ui-surface-soft) !important;border:0 !important
 }
 html[data-ui-system="manifest"] .lcManualMerge label {font:600 var(--ui-font-2xs) var(--ui-font-body) !important;color:var(--ui-text-muted) !important
 }
@@ -13659,6 +13659,10 @@ html[data-ui-system="manifest"] .tableFieldsClose {border:0 !important;border-ra
 }
 html[data-ui-system="manifest"] .tableFieldsClose:hover {background:var(--ui-surface-soft) !important
 }
+html[data-ui-system="manifest"] .tableFieldsSearch .ic {color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .tableFieldsEmpty {color:var(--ui-text-muted) !important;font:500 var(--ui-font-xs)/1.35 var(--ui-font-body) !important
+}
 html[data-ui-system="manifest"] .tableFieldsGridHead {border-bottom:0 !important;background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important;font:700 var(--ui-font-2xs)/1 var(--ui-font-heading) !important;letter-spacing:.06em;text-transform:uppercase
 }
 html[data-ui-system="manifest"] .tableFieldsPresetHead {border-radius:var(--ui-radius) !important
@@ -14500,6 +14504,18 @@ html[data-ui-system="manifest"] .brandName{font-family:var(--ui-font-heading);fo
 html[data-ui-system="manifest"] .brandMark--image{background:var(--ui-text);width:30px;height:34px;display:grid;place-items:center;}
 html[data-ui-system="manifest"] .brandMarkImage{opacity:1;object-fit:contain;}
 html[data-ui-system="manifest"] .railGroupLabel{font-size:var(--ui-font-2xs);font-weight:500;letter-spacing:.08em;color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .railNav.hasModulesAbove::before,html[data-ui-system="manifest"] .railNav.hasModulesBelow::after{
+  background:var(--ui-text-muted);clip-path:polygon(0 80%,50% 0,100% 80%,87.5% 100%,50% 40%,12.5% 100%);
+}
+@supports not selector(::-webkit-scrollbar){
+  html[data-ui-system="manifest"] nav.tabs{scrollbar-color:transparent transparent;}
+  @media (hover:hover){html[data-ui-system="manifest"] .rail:hover nav.tabs{scrollbar-color:var(--ui-text-muted) transparent;}}
+}
+@supports selector(::-webkit-scrollbar){
+  html[data-ui-system="manifest"] nav.tabs{scrollbar-color:auto;}
+  html[data-ui-system="manifest"] nav.tabs::-webkit-scrollbar-thumb{background:transparent;}
+  @media (hover:hover){html[data-ui-system="manifest"] .rail:hover nav.tabs::-webkit-scrollbar-thumb{background:var(--ui-text-muted);}}
+}
 html[data-ui-system="manifest"] :is(nav.tabs button,.railFoot button):where(button){color:var(--ui-text-secondary);background:transparent;transition:none !important;}
 html[data-ui-system="manifest"] nav.tabs button.active{color:var(--ui-selected-ink);background:var(--ui-selected);font-weight:700;}
 html[data-ui-system="manifest"] nav.tabs button::after{content:none;}

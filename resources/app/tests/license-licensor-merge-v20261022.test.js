@@ -61,11 +61,15 @@ test('client: imported Supp. FOB is recalculated from the current rule in every 
 
 test('license list: merged spellings show as one row with the richest card; split shows both', () => {
   const list=[{id:'a',license:'Real Madrid',licensor:'ERMODA UK LTD',rules:[]},{id:'b',license:'Real Madrid',licensor:'ERMODA',rules:[{id:'r',royalty:15,trCommission:5,opdStart:'2026-03-13'}],processAtlas:{license:{stages:[{id:'s'}]}}},{id:'c',license:'Other',licensor:'ERMODA UK LTD',rules:[]}];
-  const opts={mergeKey:B.licensorMergeKey,merges:{split:[]}},rows=E.rows(list,opts);
+  const opts={mergeKey:B.licensorMergeKey,groupKey:B.licensorGroupKey,merges:{split:[]}},rows=E.rows(list,opts);
   assert.deepEqual(rows.map(r=>[r.license,r.licensor,r.merged.map(m=>m.id)]),[['Other','ERMODA UK LTD',[]],['Real Madrid','ERMODA',['a']]]);
   assert.equal(E.rows(list,{...opts,licensor:'ERMODA UK LTD'}).length,2,'filtering by the merged spelling still finds the row');
   assert.equal(E.rows(list,{...opts,merges:{split:['ERMODA']}}).length,3);
-  assert.deepEqual(E.mergeSummary(list,opts),[{key:'ERMODA',names:['ERMODA','ERMODA UK LTD'],licenses:['Other','Real Madrid'],split:false}]);
+  const [group]=E.mergeSummary(list,opts);
+  assert.equal(group.key,rows[1].mergeKey);
+  assert.deepEqual(group.names,['ERMODA','ERMODA UK LTD']);
+  assert.deepEqual(group.licenses,['Other','Real Madrid']);
+  assert.deepEqual(group.links.map(link=>link.key),['ERMODA']);
 });
 
 test('merge decisions: stored per key, bump pricing revision, sync newest-wins over the peer policy', () => {
@@ -125,6 +129,51 @@ test('manual alias operations: validate, persist, replicate, split and rejoin wi
   const rejoined=cards.setLicensorMerge(split.overrides,{source,target,split:false},'2026-10-22T12:00:00Z');
   assert.equal(B.licensorsMerged(source,target,rejoined.overrides.licensorMerges),true);
   assert.equal(B.licensorsMerged('ERMODA','ERMODA UK LTD',{entries:{ERMODA:{split:true},...rejoined.licensorMerges.entries}}),false,'unrelated automatic split stays in force');
+});
+
+test('batch licensor merge keeps older links, joins all valid names in one revision, and replicates', () => {
+  const [first,second,target,legacy,maker]=['Demo Studio','Orbit Agency','North Licensing','Old Account','Local Demo Textile'];
+  const rules=[{id:'own',license:'Nebula',licensor:first,royalty:12},{id:'target',license:'Nebula',licensor:target,royalty:15}];
+  const base=cards.appendDiscovered({pricingRules:rules},[first,second,target,legacy].map(licensor=>({license:'Nebula',licensor}))).overrides;
+  const prior=cards.setLicensorMerge(base,{source:first,target:legacy,split:false},'2026-10-22T09:00:00Z').overrides;
+  const input={sources:[first,second,maker],target,split:false};
+  const options={manufacturers:[maker]};
+  const now='2026-10-22T10:00:00Z';
+  for(const sources of [[],[first,target],[first,'Unknown'],[first,first.toUpperCase()]]){
+    assert.throws(()=>cards.setLicensorMerge(prior,{...input,sources},now,options),{code:'LICENSE_MERGE_INVALID'});
+    assert.equal(Object.keys(prior.licensorMerges.entries).length,1);
+  }
+  const joined=cards.setLicensorMerge(prior,input,now,options);
+  assert.equal(joined.overrides._revisions.licenseCards,prior._revisions.licenseCards+1);
+  assert.equal(joined.overrides._revisions.pricingRules,prior._revisions.pricingRules+1);
+  assert.deepEqual(joined.overrides.pricingRules,rules);
+  const staged=sync.stageChange(joined.overrides,{cards:[],licensorMerges:joined.licensorMerges});
+  const peer=sync.applyRecords(base,{[sync.MERGES_ID]:staged.licenseCardOutbox[sync.MERGES_ID].fields},{}).overrides;
+  assert.ok([first,second,legacy,maker].every(name=>B.licensorsMerged(name,target,peer.licensorMerges)));
+  const summary=E.mergeSummary(cards.responseOf(peer,true).cards,{merges:peer.licensorMerges,mergeKey:B.licensorMergeKey,groupKey:B.licensorGroupKey});
+  assert.equal(summary.length,1);
+  assert.deepEqual(new Set(summary[0].names),new Set([first,second,legacy,maker,target]));
+  assert.deepEqual(summary[0].licenses,['Nebula']);
+  assert.equal(summary[0].links.length,4);
+  assert.equal(B.findRuleByLicensor(rules,first,()=>true,peer.licensorMerges).id,'own');
+  const retried=cards.setLicensorMerge(joined.overrides,input,now,options);
+  assert.equal(retried.overrides,joined.overrides);
+  const split=cards.setLicensorMerge(joined.overrides,{source:first,target,split:true},'2026-10-22T11:00:00Z',options);
+  assert.equal(B.licensorsMerged(first,target,split.licensorMerges),false);
+  assert.equal(B.licensorsMerged(first,legacy,split.licensorMerges),true);
+  const rejoined=cards.setLicensorMerge(split.overrides,{source:first,target,split:false},'2026-10-22T12:00:00Z',options);
+  assert.equal(B.licensorsMerged(first,target,rejoined.licensorMerges),true);
+  assert.equal(Object.keys(rejoined.licensorMerges.entries).length,4);
+});
+
+test('independent batch links for the same alias survive peer replication', () => {
+  const [source,left,right]=['Local Studio','Polar Agency','Orbit Licensing'];
+  const base=cards.appendDiscovered({},[source,left,right].map(licensor=>({license:'Nebula',licensor}))).overrides;
+  const link=target=>cards.setLicensorMerge(base,{sources:[source],target,split:false},'2026-10-22T10:00:00Z');
+  const first=link(left),second=link(right);
+  const peer=sync.applyRecords(first.overrides,{[sync.MERGES_ID]:{merges:second.licensorMerges}},{}).overrides;
+  assert.equal(Object.keys(peer.licensorMerges.entries).length,2);
+  assert.equal(B.licensorsMerged(left,right,peer.licensorMerges),true);
 });
 
 test('map paste from the list: steps travel, the target keeps its identity, image, portal and notes', () => {

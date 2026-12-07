@@ -3771,6 +3771,15 @@ app.post('/api/quotations/merge', userAccess.requireCapability('QUOTATIONS.EDIT'
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_MERGE_FAILED' });
   }
 });
+// Çöp Kutusu: kullanıcının son TRASH_RETENTION_DAYS gün içinde sildiği (görünümünden kaldırdığı) talepler.
+app.get('/api/quotations/trash', userAccess.requireCapability('QUOTATIONS.DELETE'), (req, res) => {
+  try {
+    const trash = quotationStore.trashForUser(req.currentUser, { canView: request => quotationVisibility.visibleTo(req.currentUser, request) });
+    res.set('Cache-Control', 'no-store').json(trash);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_TRASH_FAILED' });
+  }
+});
 app.delete('/api/quotations/:id', userAccess.requireCapability('QUOTATIONS.DELETE'), (req, res) => {
   try {
     if (!quotationVisibleById(req.currentUser, req.params.id)) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });

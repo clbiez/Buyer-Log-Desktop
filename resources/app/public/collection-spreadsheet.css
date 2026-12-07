@@ -238,17 +238,15 @@
 
 /* Fabric Card: structured facets inside the existing Fabric column filter.
    Uses Buyer Log's shared theme tokens in both light and dark modes. */
-.kolColFilterPanel:has(.kolFabricFacetPanel),.colFilterPanel:has(.kolFabricFacetPanel){
-  box-sizing:border-box;display:flex;flex-direction:column;gap:0;
+.colFilterPanel:has(.kolFabricFacetPanel){
   width:min(760px,calc(100vw - 16px));max-width:calc(100vw - 16px);
-  max-height:min(82dvh,760px);overflow:hidden;overscroll-behavior:contain
+  max-height:min(760px,calc(100dvh - 16px));
 }
-.kolFabricFilterScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
+.kolFabricFilterScroll{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
 .colFilterPanel:has(.kolFabricFacetPanel)>.cfpApplyRow{
-  position:relative;flex:0 0 auto;
+  position:relative;
   margin-top:6px;padding-top:9px
 }
-.colFilterPanel:has(.kolFabricFacetPanel)>.kolSpreadsheetFilterSort,.colFilterPanel:has(.kolFabricFacetPanel)>.cfpSearch,.colFilterPanel:has(.kolFabricFacetPanel)>.cfpHeader{flex:0 0 auto}
 .kolFabricFacetPanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:7px 10px;margin:9px 0;padding:10px 2px}
 .kolFabricFacetPanel>strong{grid-column:1/-1;padding:0 3px}
 .kolFabricFacetField{min-width:0}

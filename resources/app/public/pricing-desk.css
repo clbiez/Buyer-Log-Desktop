@@ -82,7 +82,7 @@
 /* Sütun değer filtresi: ortak ▾ düğmesi (thFilterBtn) ve paylaşılan colFilterPanel. */
 .pdMatrix thead .pdFilterBtn{margin-left:4px;vertical-align:baseline}
 .pdMatrixFilterPanel .pdFilterDims{display:flex;flex-wrap:wrap;margin-bottom:6px}
-.pdMatrixFilterPanel .pdFilterDims>button{flex:1 1 auto;white-space:nowrap}
+.pdMatrixFilterPanel .pdFilterDims>button{flex:1 1 auto;height:auto;min-height:var(--ui-control-height);white-space:normal;overflow-wrap:anywhere}
 .pdMatrixFilterPanel .pdFilterDims>button.filterActive:not(.isActive){text-decoration:underline;text-underline-offset:3px}
 .pdColResize{position:absolute;top:0;right:-3px;bottom:0;width:8px;cursor:col-resize;touch-action:none}
 /* Sütun gizleme: başlıkta yalnız üzerine gelince / odakta görünür. */

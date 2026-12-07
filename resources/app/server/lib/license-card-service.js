@@ -92,10 +92,12 @@ function createLicenseCardService(deps){
    let change;
    const saved=await mutate(async lease=>{
      const guard=()=>{assertAuthority?.();};guard();const current=load(),result=compute(current);
+     if(result.overrides===current)return current;
      change={cards:result.cards,rulesChanged:Boolean(result.rulesChanged),...(result.licensorMerges?{licensorMerges:result.licensorMerges}:{}),initialized:cards.stateOf(result.overrides).initialized,lastImportedAt:cards.stateOf(result.overrides).lastImportedAt,actorId:profile.id,...(result.stageTemplates?{stageTemplates:result.stageTemplates}:{})};
      const staged=deps.publish?sync.stageChange(result.overrides,change):result.overrides,actual=deps.saveOverrides(staged,Number(current._revision)||0,{...lease,assertAuthority:guard});await lease.commit();
      if(sectionSnapshot(load()).fingerprint!==sectionSnapshot(actual).fingerprint)throw error('OFFICE_RESOURCE_VERIFY_FAILED',409);return actual;
    });
+   if(!change)return {saved,syncPending:Object.keys(saved.licenseCardOutbox||{}).length>0,cards:[]};
    const syncPending=await published(profile,change);await notify(profile,change,saved,{originClientId});return {saved,syncPending,cards:change.cards};
  }
  const create=(profile,body,opts)=>writeCards(profile,current=>{const r=cards.createCard(current,body);return {overrides:r.overrides,cards:[r.card]};},opts);
