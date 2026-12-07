@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.38",
+      "publishedAt": "2026-12-03",
+      "title": {
+        "tr": "Koleksiyon: aynı anda eklenen modeller kaybolmuyor; Fiyat Masası kullanıcıya göre gruplu liste",
+        "en": "Collection: models added at the same time are no longer lost; Pricing Desk list grouped by user"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 15,
+        "fixes": 19
+      },
+      "file": "release-notes/8.0.38/release.json"
+    },
+    {
       "version": "8.0.37",
       "publishedAt": "2026-12-02",
       "title": {
