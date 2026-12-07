@@ -741,6 +741,37 @@
     })();
     return {done};
   }
+  /* KOLEKSİYON SİLME ↔ FİYAT MASASI (v2026-12-07). Koleksiyon'da silinen modellerin teklif satırları Fiyat
+     Masası'ndan da kalkar; Koleksiyon kutusundan (ya da Geri Al ile) geri gelince yeniden görünür. Eşleme ve
+     kural sunucuda tektir (quotations-store setCollectionRowsRemoved); burada yalnız satır kimliği ve model
+     kimlik alanları gönderilir. groups: [{ownerId, anyOwner, rows}] — çoklu sahip görünümünde sahip başına. */
+  const Q_COLLECTION_ROW_FIELDS=['id','plmId','PLM ID','modelKod','modelCode','Model Name','orderCode','Order Code','_sourceOrderCode'];
+  function qCollectionRowRef(row,id){const out={};Q_COLLECTION_ROW_FIELDS.forEach(key=>{if(row?.[key]!=null&&row[key]!=='')out[key]=row[key];});out.id=id;return out;}
+  async function qSyncCollectionRows(groups,removed){
+    const payload=(Array.isArray(groups)?groups:[]).map(group=>({ownerId:qNorm(group?.ownerId),anyOwner:group?.anyOwner===true,rows:(group?.rows||[]).filter(Boolean).map(row=>qCollectionRowRef(row,row?.id))})).filter(group=>(group.ownerId||group.anyOwner)&&group.rows.length);
+    if(!payload.length)return null;
+    // Kuyruktaki tam kayıtlar önce sunucuya ulaşır: silmeden sonra eski kopya ekrana dönmez.
+    await qFlushSaves();
+    try{
+      const data=await qApi('/api/quotations/collection-rows',{method:'POST',body:JSON.stringify({groups:payload,removed:removed===true})});
+      (Array.isArray(data.requests)?data.requests:[]).forEach(request=>qReplaceRequest(request));
+      if(data.changed){
+        const search=typeof document!=='undefined'?document.getElementById('quotationSearch'):null;
+        if(qWorkspaceMounted)qRenderWorkspaceAll(search?.value||'');
+        if(typeof showToast==='function')showToast(removed===true
+          ?qLang(`Silinen modeller Fiyat Masası'ndan da kaldırıldı (${data.changed} fiyat talebi).`,`The deleted models were also removed from the Pricing Desk (${data.changed} quotation request(s)).`)
+          :qLang(`Geri yüklenen modeller Fiyat Masası'nda yeniden görünüyor (${data.changed} fiyat talebi).`,`The restored models are visible again on the Pricing Desk (${data.changed} quotation request(s)).`));
+      }
+      if(data.denied&&typeof showToast==='function')showToast(qLang(`${data.denied} fiyat talebini düzenleme yetkiniz olmadığı için Fiyat Masası'nda değiştirilmedi.`,`${data.denied} quotation request(s) were not changed on the Pricing Desk because you cannot edit them.`));
+      if(data.skipped&&typeof showToast==='function')showToast(qLang(`${data.skipped} teklif satırı, model aynı üreticiyle yeniden eklendiği için geri getirilmedi.`,`${data.skipped} quote line(s) were not restored because the model was added again with the same manufacturer.`));
+      return data;
+    }catch(err){
+      if(typeof showToast==='function')showToast((removed===true
+        ?qLang('Modeller Koleksiyon\'da silindi ancak Fiyat Masası güncellenemedi: ','The models were deleted in Collection, but the Pricing Desk could not be updated: ')
+        :qLang('Modeller Koleksiyon\'a geri yüklendi ancak Fiyat Masası güncellenemedi: ','The models were restored to Collection, but the Pricing Desk could not be updated: '))+(err?.message||''));
+      return null;
+    }
+  }
   // Quotation içeriği ile durum değişikliği iki farklı API çağrısıdır. Kullanıcı
   // fiyat hücresinden doğrudan "Kapandı" seçimine geçtiğinde durum PATCH'i, fiyat
   // PUT'undan önce sunucuya ulaşırsa kapalı kayıt eski içerikle dönebilir ve sıradaki
@@ -4214,5 +4245,5 @@
     mountWorkspace:(host,options)=>mountWorkspace(host,options),mountHistoryTable:(host,options)=>mountPricingHistory(host,options),
     isWorkspaceMounted:()=>qWorkspaceMounted,
   };
-  window.BL_QUOTATIONS={collectionQuoteIndex,openTeamAccess:qOpenTeamAccessModal,openPriceHistory,openPricingHistoryWorkspace,mountPricingHistory,mountWorkspace,openWorkspaceFromCollection,openSendToPricing,openPrepareEmail:qOpenPrepareEmail,attachManufacturers:qAttachManufacturersToRequest,syncCollectionPricingUI,recordRequest,recordManualCollectionPrice,open:openModal,save:qSave,refresh:()=>{const before=qOpenWorkspaceSignature();return qHydrateShared(true).then(result=>{qRefreshOpenWorkspace(before);return result;});},renameManufacturer,syncModelFields,setPrice,toggleApproval,findCollectionLine,updateCollectionLine,sendReminder(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qOpenReminder(req):false;},toggleDrop(requestId,lineId){const req=qLoad().requests.find(r=>r.id===requestId),line=req?.items.find(x=>x.id===lineId);return req&&line?qToggleDrop(req,line):false;},syncModelFieldsDurable,desk:qDeskApi,exportRequest(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qExportRequest(req):false;},moveRequest:qMoveRequest,deleteRequest:qDeleteRequest};
+  window.BL_QUOTATIONS={collectionQuoteIndex,openTeamAccess:qOpenTeamAccessModal,openPriceHistory,openPricingHistoryWorkspace,mountPricingHistory,mountWorkspace,openWorkspaceFromCollection,openSendToPricing,openPrepareEmail:qOpenPrepareEmail,attachManufacturers:qAttachManufacturersToRequest,syncCollectionPricingUI,recordRequest,recordManualCollectionPrice,open:openModal,save:qSave,refresh:()=>{const before=qOpenWorkspaceSignature();return qHydrateShared(true).then(result=>{qRefreshOpenWorkspace(before);return result;});},renameManufacturer,syncModelFields,setPrice,toggleApproval,findCollectionLine,updateCollectionLine,sendReminder(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qOpenReminder(req):false;},toggleDrop(requestId,lineId){const req=qLoad().requests.find(r=>r.id===requestId),line=req?.items.find(x=>x.id===lineId);return req&&line?qToggleDrop(req,line):false;},syncModelFieldsDurable,desk:qDeskApi,exportRequest(requestId){const req=qLoad().requests.find(r=>r.id===requestId);return req?qExportRequest(req):false;},moveRequest:qMoveRequest,deleteRequest:qDeleteRequest,syncCollectionRows:qSyncCollectionRows};
 })();

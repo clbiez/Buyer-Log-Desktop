@@ -3724,6 +3724,21 @@ app.patch('/api/quotations/:id/lines/:lineId', userAccess.requireCapability('QUO
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_LINE_FAILED' });
   }
 });
+// Koleksiyon'da silinen / kutudan geri yüklenen modeller Fiyat Masası'na yansır (quotations-store setCollectionRowsRemoved).
+app.post('/api/quotations/collection-rows', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '4mb' }), async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const result = await withQuotationWriteRetry(() => quotationStore.setCollectionRowsRemoved(req.currentUser, body.groups, body.removed === true));
+    const visible = result.requests.filter(request => quotationVisibility.visibleTo(req.currentUser, request));
+    if (result.changed) {
+      void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+      userAccess.appendAudit(req.currentUser, body.removed === true ? 'QUOTATION_COLLECTION_ROWS_REMOVED' : 'QUOTATION_COLLECTION_ROWS_RESTORED', 'quotations', { requests: result.changed, lines: result.lines, models: result.models });
+    }
+    res.json({ ok: true, requests: visible, changed: result.changed, lines: result.lines, models: result.models, denied: result.denied, skipped: result.skipped });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_COLLECTION_ROWS_FAILED' });
+  }
+});
 // Modeli fiyat talebinden silme / geri alma: satırlar defter olayıyla `removed` olur (quotations-store setLinesRemoved).
 app.post('/api/quotations/:id/lines/removed', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '1mb' }), async (req, res) => {
   try {

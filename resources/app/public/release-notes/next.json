@@ -124,6 +124,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-delete-syncs-pricing-desk",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / Fiyat Masası",
+        "en": "Collection / Pricing Desk"
+      },
+      "title": {
+        "tr": "Koleksiyonda silinen model Fiyat Masası'ndan da kalkar",
+        "en": "Models deleted in Collection leave the Pricing Desk too"
+      },
+      "body": {
+        "tr": "Koleksiyonda sildiğiniz model, Koleksiyon'dan açılmış fiyat taleplerinden de otomatik kaldırılır; Fiyat Masası'nda ayrıca silmeniz gerekmez. Modeli çöp kutusundan geri yüklediğinizde (veya silmeyi geri aldığınızda) Fiyat Masası'nda da geri gelir. Fiyat Masası'nda elle kaldırdığınız satırlar bu geri yüklemeyle geri gelmez.",
+        "en": "A model you delete in Collection is removed automatically from pricing requests opened from Collection, so you no longer delete it separately on the Pricing Desk. When you restore the model from the recycle bin (or undo the delete) it comes back on the Pricing Desk too. Lines you removed by hand on the Pricing Desk are not brought back by this restore."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
