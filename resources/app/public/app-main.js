@@ -33087,9 +33087,11 @@ function kolUndoLocal(silent=false){
   kolRedoStack.push(kolSnapshot());
   const summary=kolUndoSummaryStack.pop()||null;
   kolRedoSummaryStack.push(summary);
+  const rowsBeforeUndo=kolRows;
   kolRows = kolApplyRemoteHistory(kolUndoStack.pop());
   kolNextId = 1 + kolRows.reduce((m,r)=>Math.max(m, r.id||0), 0);
   saveKolRows(); if(!kolBulkPreparing)renderKol(); updateKolUndoRedoButtons();
+  kolSyncPricingDeskDiff(rowsBeforeUndo);
   if(!silent)showToast(summary?.kind==='paste'
     ? (appLang==='en'?`Paste undone: ${summary.changed} cells across ${summary.updatedRows} rows.`:`Yapıştırma geri alındı: ${summary.updatedRows} satırdaki ${summary.changed} hücre.`)
     : (appLang==='en'?'Undone.':'Geri alındı.'));
@@ -33099,9 +33101,11 @@ function kolRedoLocal(silent=false){
   if(!kolRedoStack.length) return;
   kolUndoStack.push(kolSnapshot());
   kolUndoSummaryStack.push(kolRedoSummaryStack.pop()||null);
+  const rowsBeforeRedo=kolRows;
   kolRows = kolApplyRemoteHistory(kolRedoStack.pop());
   kolNextId = 1 + kolRows.reduce((m,r)=>Math.max(m, r.id||0), 0);
   saveKolRows(); if(!kolBulkPreparing)renderKol(); updateKolUndoRedoButtons();
+  kolSyncPricingDeskDiff(rowsBeforeRedo);
   if(!silent)showToast(appLang==='en'?'Redone.':'İleri alındı.');
 }
 function updateKolUndoRedoButtons(){
@@ -42351,6 +42355,8 @@ async function openKolRecycleBin(){
       if(added.length)kolRows=[...added,...kolRows];
       kolSelected=new Set(added.map(row=>row.id));
       saveKolRows(); renderKol();
+      // Fiyat Masası satırları silinme anındaki kimliği taşır: eşleme kutudaki özgün satırla yapılır.
+      kolSyncPricingDeskRows(restored.map(entry=>({...(entry.row||{}),id:entry.row&&entry.row.id!=null?entry.row.id:entry.rowId})),false);
       entries=Array.isArray(data.bin&&data.bin.entries)?data.bin.entries:[];
       selected.clear(); render();
       status.textContent='';
@@ -42364,6 +42370,37 @@ document.getElementById('kolRecycleBinBtn')?.addEventListener('click',openKolRec
 
 document.getElementById('kolDropSelectedBtn')?.addEventListener('click',dropKolSelectedRows);
 document.getElementById('kolDelRowBtn')?.addEventListener('click',deleteKolSelectedRows);
+/* Koleksiyon ↔ Fiyat Masası (v2026-12-07): silinen modeller Fiyat Masası'ndan da kalkar, kutudan / Geri Al ile
+   dönen modeller orada da geri gelir (quotations.js syncCollectionRows; kural sunucuda). Satır kimlikleri talep
+   sahibinin Koleksiyonuna aittir: çoklu sahip görünümünde satır kendi sahibi ve kaynak kimliğiyle gider,
+   ortak çalışma alanında kimlikler herkes için ortaktır. Koleksiyon işlemini beklemez/engellemez. */
+function kolPricingDeskRowGroups(rows){
+  const list=(Array.isArray(rows)?rows:[]).filter(Boolean);
+  if(!list.length)return [];
+  if(kolWorkspaceMode==='multi'){
+    const byOwner=new Map();
+    list.forEach(row=>{const owner=String(row._collectionOwnerId||'').trim();if(!owner)return;if(!byOwner.has(owner))byOwner.set(owner,[]);byOwner.get(owner).push({...row,id:row._collectionSourceId??row.id});});
+    return [...byOwner].map(([ownerId,ownerRows])=>({ownerId,rows:ownerRows}));
+  }
+  if(typeof kolWorkspaceSharedMode!=='undefined'&&kolWorkspaceSharedMode)return [{anyOwner:true,rows:list}];
+  const owner=String(kolWorkspaceOwnerId||(typeof currentUser!=='undefined'&&currentUser?.id)||'').trim();
+  return owner?[{ownerId:owner,rows:list}]:[];
+}
+function kolSyncPricingDeskRows(rows,removed){
+  const sync=window.BL_QUOTATIONS?.syncCollectionRows;
+  const groups=kolPricingDeskRowGroups(rows);
+  if(typeof sync!=='function'||!groups.length)return;
+  void Promise.resolve(sync(groups,removed===true)).catch(()=>{});
+}
+// Geri Al / İleri Al: önceki ve sonraki satır kümesinin farkı silme ya da geri gelme sayılır.
+function kolSyncPricingDeskDiff(beforeRows){
+  const before=new Map((beforeRows||[]).filter(Boolean).map(row=>[String(row.id),row]));
+  const after=new Map((kolRows||[]).filter(Boolean).map(row=>[String(row.id),row]));
+  const gone=[...before].filter(([id])=>!after.has(id)).map(([,row])=>row);
+  const back=[...after].filter(([id])=>!before.has(id)).map(([,row])=>row);
+  if(gone.length)kolSyncPricingDeskRows(gone,true);
+  if(back.length)kolSyncPricingDeskRows(back,false);
+}
 async function deleteKolSelectedRows(){
   if(!kolRequireWorkspaceEdit()||kolSelectedActionState!=='idle')return;
   const snapshot=kolSelectedRowsSnapshot();
@@ -42385,6 +42422,7 @@ async function deleteKolSelectedRows(){
     // silinen ID'leri seçim kaynağından çıkar.
     kolSelected.forEach(id=>{if(removedIds.has(Number(id))||removedIds.has(id))kolSelected.delete(id);});
     saveKolRows(); renderKol();
+    kolSyncPricingDeskRows(removedRows,true);
     // Yardımcı model dosyalarını ancak satırın tam kopyası geri dönüşüm
     // deposuna ve silinmiş durum yerel kalıcı kuyruğa yazıldıktan sonra temizle.
     // Bu temizlik başarısız olsa bile iş kaydı geri alınabilir durumdadır.

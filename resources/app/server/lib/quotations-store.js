@@ -333,6 +333,8 @@ function normalizeRequest(value, defaults = {}) {
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
     items: (Array.isArray(src.items) ? src.items : []).slice(0, MAX_ITEMS).map(normalizeItem).filter(item => item.modelKey && item.manufacturer),
     models: normalizeModels(src.models),
+    // Koleksiyon'da silinen modelin üreticisiz bekleyen kaydı (Koleksiyon kutusundan geri yüklenince geri döner).
+    collectionRemovedModels: normalizeModels(src.collectionRemovedModels),
     sortOrder: Number.isFinite(Number(src.sortOrder)) ? Number(src.sortOrder) : 0,
     archived: Boolean(src.archived),
     archiveReason: clean(src.archiveReason, 120),
@@ -779,7 +781,7 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.closedAt = current.closedAt;
   incoming.statusUpdatedAt = current.statusUpdatedAt;
   // Ad ve renk yalnız setLabel ile değişir: tam kayıt kaydı (eski istemci dahil) onları ezmez.
-  for (const field of ['name', 'color', 'nameUpdatedAt', 'colorUpdatedAt']) incoming[field] = current[field];
+  for (const field of ['name', 'color', 'nameUpdatedAt', 'colorUpdatedAt', 'collectionRemovedModels']) incoming[field] = current[field];
   incoming.updatedAt = now();
   incoming.metaUpdatedAt = incoming.note !== current.note || incoming.capacityConfirmed !== current.capacityConfirmed ? incoming.updatedAt : current.metaUpdatedAt;
   incoming.sortOrder = Number.isFinite(Number(payload && payload.sortOrder)) ? Number(payload.sortOrder) : current.sortOrder;
@@ -983,7 +985,7 @@ function setLinesRemoved(profile, id, lineIds, removed, options = {}) {
     if (!flag && item.removed && occupied.has(cellKey(item))) { skipped.push(item.id); return item; }
     const patch = { removed: flag };
     if (!flag && item.approved && approvedModels.has(item.modelKey)) patch.approved = false;
-    const result = ledger.applyLineChange(item, patch, profile, { round: request.round || 1, source: options.source === 'undo' ? 'undo' : 'manual', at });
+    const result = ledger.applyLineChange(item, patch, profile, { round: request.round || 1, source: ['undo', 'collection'].includes(options.source) ? options.source : 'manual', at });
     if (!result.changed) return item;
     changed = true;
     return { ...item, ...result.line };
@@ -997,6 +999,85 @@ function setLinesRemoved(profile, id, lineIds, removed, options = {}) {
   request.updatedAt = at;
   if (!options.batchStore) saveStore(store, options);
   return { request, changed: true, skipped };
+}
+/* KOLEKSİYON SİLME ↔ FİYAT MASASI (v2026-12-07, ürün sahibi kararı: "Koleksiyonda sildiğim model Fiyat
+   Masası'nda da silinsin; çöp kutusundan geri taşıdığımda orada da geri gelsin").
+   Koleksiyon satırı silinince o satıra bağlı teklif satırları defter olayıyla `removed` olur (kaynak:
+   'collection'); üreticisiz bekleyen model collectionRemovedModels'e alınır. Geri yüklemede YALNIZ son
+   silme olayı 'collection' olan satırlar geri gelir: Fiyat Masası'nda elle silinen satır Koleksiyon
+   geri yüklemesiyle dirilmez. Eşleme: satırın rowId'si (talep sahibinin Koleksiyonu; çelişen PLM+model
+   bağı kullanılmaz); rowId taşımayan eski satırda sipariş kodu / PLM+model (pricing-workspace-engine).
+   Aynı modelin kopya satırı silinirse, diğer kopyaya rowId ile bağlı teklif etkilenmez. */
+const identityPart = value => clean(value, 300).toLocaleUpperCase('tr-TR').replace(/\s+/g, '');
+function rowContradicts(row, item) {
+  const rowPlm = identityPart(row.plmId || row['PLM ID']), linePlm = identityPart(item.plmId);
+  const rowModel = identityPart(row.modelKod || row.modelCode || row['Model Name']), lineModel = identityPart(item.modelCode);
+  return Boolean(rowPlm && linePlm && rowPlm !== linePlm && rowModel && lineModel && rowModel !== lineModel);
+}
+function collectionRowMatcher(rows) {
+  const byId = new Map();
+  for (const row of rows) { const id = Number(row.id); if (row.id != null && row.id !== '' && Number.isFinite(id)) byId.set(id, row); }
+  return item => {
+    if (!item) return false;
+    if (item.rowId != null && item.rowId !== '' && Number.isFinite(Number(item.rowId))) {
+      const row = byId.get(Number(item.rowId));
+      return Boolean(row) && !rowContradicts(row, item);
+    }
+    return rows.some(row => workspaceEngine.lineMatchesRow({ ...item, rowId: undefined }, row));
+  };
+}
+function lastRemovalSource(item) {
+  const history = Array.isArray(item && item.history) ? item.history : [];
+  for (let at = history.length - 1; at >= 0; at--) {
+    const event = history[at];
+    if (event && (event.type === 'remove' || event.type === 'restore')) return event.type === 'remove' ? clean(event.source, 20) : '';
+  }
+  return '';
+}
+const MAX_COLLECTION_ROWS = 5000;
+function setCollectionRowsRemoved(profile, groups, removed, options = {}) {
+  const invalid = () => Object.assign(new Error('Koleksiyon satır listesi geçersiz. / Invalid Collection row list.'), { code: 'QUOTATION_COLLECTION_ROWS_INVALID', statusCode: 400 });
+  const list = (Array.isArray(groups) ? groups : []).map(group => ({
+    ownerId: cleanId(group && group.ownerId), anyOwner: Boolean(group && group.anyOwner),
+    rows: (Array.isArray(group && group.rows) ? group.rows : []).filter(row => row && typeof row === 'object'),
+  })).filter(group => (group.ownerId || group.anyOwner) && group.rows.length);
+  const total = list.reduce((sum, group) => sum + group.rows.length, 0);
+  if (!list.length || total > MAX_COLLECTION_ROWS) throw invalid();
+  options.assertAuthority?.();
+  const flag = Boolean(removed), store = loadStore(), changed = new Map();
+  let lines = 0, models = 0, denied = 0, skipped = 0;
+  for (const group of list) {
+    const matches = collectionRowMatcher(group.rows);
+    for (const request of store.requests) {
+      if (request.archived || request.source !== 'collection' || (!group.anyOwner && request.ownerId !== group.ownerId)) continue;
+      const lineIds = request.items.filter(item => (flag ? !item.removed : item.removed && lastRemovalSource(item) === 'collection') && matches(item)).map(item => item.id);
+      const pending = flag ? (request.models || []).filter(matches) : (request.collectionRemovedModels || []).filter(matches);
+      if (!lineIds.length && !pending.length) continue;
+      if (!canEdit(profile, request)) { denied++; continue; }
+      if (lineIds.length) {
+        const result = setLinesRemoved(profile, request.id, lineIds, flag, { batchStore: store, source: 'collection' });
+        if (result && result.changed) { lines += lineIds.length - result.skipped.length; skipped += result.skipped.length; changed.set(request.id, request); }
+      }
+      if (pending.length) {
+        const keys = new Set(pending.map(model => model.modelKey));
+        if (flag) {
+          request.models = (request.models || []).filter(model => !keys.has(model.modelKey));
+          const kept = (request.collectionRemovedModels || []).filter(model => !keys.has(model.modelKey));
+          request.collectionRemovedModels = [...kept, ...pending];
+        } else {
+          // Model bu arada yeniden eklendiyse (satır ya da bekleyen model) ikinci kopya açılmaz.
+          const live = new Set([...request.items.filter(item => !item.removed).map(item => item.modelKey), ...(request.models || []).map(model => model.modelKey)]);
+          request.collectionRemovedModels = (request.collectionRemovedModels || []).filter(model => !keys.has(model.modelKey));
+          request.models = [...(request.models || []), ...pending.filter(model => !live.has(model.modelKey))];
+        }
+        models += pending.length;
+        request.updatedAt = now();
+        changed.set(request.id, request);
+      }
+    }
+  }
+  if (changed.size) saveStore(store, options);
+  return { changed: changed.size, requests: [...changed.values()], lines, models, denied, skipped };
 }
 /* Yeni pazarlık turu: sonraki teklif olayları bu tur numarasını taşır. */
 function startRound(profile, id, note = '', options = {}) {
@@ -1197,6 +1278,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setLabel, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setLabel, setCollectionRowsRemoved, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
