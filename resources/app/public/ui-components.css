@@ -14513,7 +14513,8 @@ html[data-ui-system="manifest"] .railNav.hasModulesAbove::before,html[data-ui-sy
 }
 @supports selector(::-webkit-scrollbar){
   html[data-ui-system="manifest"] nav.tabs{scrollbar-color:auto;}
-  html[data-ui-system="manifest"] nav.tabs::-webkit-scrollbar-thumb{background:transparent;}
+  /* Ray çubuğu 4px'tir: 10px oluğa göre hesaplanan ortak tutamak boşluğu burada tutamağı tümüyle örterdi. */
+  html[data-ui-system="manifest"] nav.tabs::-webkit-scrollbar-thumb{background:transparent;border:0;}
   @media (hover:hover){html[data-ui-system="manifest"] .rail:hover nav.tabs::-webkit-scrollbar-thumb{background:var(--ui-text-muted);}}
 }
 html[data-ui-system="manifest"] :is(nav.tabs button,.railFoot button):where(button){color:var(--ui-text-secondary);background:transparent;transition:none !important;}

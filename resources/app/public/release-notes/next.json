@@ -426,6 +426,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "stitch-design-language",
+      "type": "improvement",
+      "module": {
+        "tr": "Buyer Log",
+        "en": "Buyer Log"
+      },
+      "title": {
+        "tr": "Buyer Log'un kendi tasarım dili: dikiş ayrıntıları, yeni renkler ve yazı",
+        "en": "Buyer Log's own design language: stitch details, new colours and type"
+      },
+      "body": {
+        "tr": "Arayüz triko atölyesinden esinlenen kendi çizgisine geçti. Zemin melanj gri, vurgu petrol yeşili oldu; açık ve koyu tema birlikte yenilendi. Düğmeler, alanlar, rozetler, tablo başlıkları ve pencereler hardal iplikli dikiş ayrıntılarıyla çizilir: durumlar askı etiketi, bildirimler ve ipuçları dokuma etiket, kaydedilmemiş satırlar teyel, boş ekranlar yama olarak görünür. Yazı ailesi Sofia Sans, rakamlar Martian Mono oldu. Kaydırma çubukları inceldi ve temaya göre yumuşadı; fare yaklaşınca yaklaştığı kenarda genişleyerek tutması kolaylaşır. Verilerin, sütunların ve kısayolların yeri değişmedi.",
+        "en": "The interface moves to its own line, inspired by the knitwear workshop. The canvas is now melange grey and the accent petrol green; light and dark themes were renewed together. Buttons, fields, badges, table headers and windows are drawn with mustard-thread stitch details: statuses appear as hang tags, notifications and tooltips as woven labels, unsaved rows as basting stitches and empty screens as patches. The typeface is now Sofia Sans, with Martian Mono for numbers. Scrollbars are thinner and softer for each theme; when the mouse approaches, the bar widens on that edge so it is easy to grab. The location of data, columns and shortcuts is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
