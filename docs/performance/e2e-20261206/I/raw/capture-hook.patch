@@ -1,0 +1,10 @@
+# Geçici yakalama yaması (commit EDİLMEDİ; yalnız süreç içi ölçüm girdisini üretmek için bir kez uygulandı).
+# server/workers/compute-worker.js içinde `if(task.startsWith('backlog-'))return compress(...)` satırından hemen önce:
+#
+#   if(process.env.BL_CAPTURE_DIR&&task.startsWith('backlog-')){try{const n=(globalThis.__capSeq=(globalThis.__capSeq||0)+1),dir=process.env.BL_CAPTURE_DIR;
+#     if(!globalThis.__capSrc){globalThis.__capSrc=true;fs.writeFileSync(dir+'/source-'+threadId+'.v8',v8.serialize(source));}
+#     fs.writeFileSync(dir+'/task-'+Date.now()+'-'+threadId+'-'+n+'-'+task+'.v8',v8.serialize({task,params,ownerId:data.ownerId}));}catch(e){}}
+#
+# Kullanım: BL_CAPTURE_DIR=<dizin> node scripts/benchmark-e2e-c2.js --app-root <kök>/resources/app --rows 30000 --out <json>
+# Çıktı: source-1.v8 (30k sentetik kaynak, ~138 MB) + backlog-export / grouped / v3-items / delivery-items görev girdileri.
+# Yakalanan veri sentetiktir (generate-demo-data --seed 7); depoya eklenmedi.

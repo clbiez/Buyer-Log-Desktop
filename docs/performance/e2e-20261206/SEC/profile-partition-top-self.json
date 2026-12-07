@@ -1,0 +1,320 @@
+{
+ "koleksiyon:first-open": {
+  "rowsMs": 1188,
+  "allVisibleMs": 1608,
+  "topSelfMs": [
+   [
+    "(idle) :0",
+    2546
+   ],
+   [
+    "(program) :0",
+    1192
+   ],
+   [
+    "querySelectorAll :0",
+    300
+   ],
+   [
+    "(anon) /app-main.js:29019",
+    265
+   ],
+   [
+    "(anon) /user-storage.js:60",
+    101
+   ],
+   [
+    "buildKolRow /app-main.js:35123",
+    85
+   ],
+   [
+    "(anon) /app-main.js:34668",
+    84
+   ],
+   [
+    "getBoundingClientRect :0",
+    57
+   ],
+   [
+    "getItem :0",
+    39
+   ],
+   [
+    "(anon) /collection-spreadsheet.js:236",
+    32
+   ],
+   [
+    "renderKol /app-main.js:34952",
+    29
+   ],
+   [
+    "kolAllOrderedCols /app-main.js:31580",
+    26
+   ],
+   [
+    "kolDescriptorCatalog /app-main.js:33992",
+    22
+   ],
+   [
+    "(garbage collector) :0",
+    22
+   ],
+   [
+    "(anon) /app-main.js:33995",
+    22
+   ],
+   [
+    "L /app-main.js:47391",
+    19
+   ],
+   [
+    "setAttribute :0",
+    18
+   ],
+   [
+    "(anon) /collection-spreadsheet.js:42",
+    16
+   ],
+   [
+    "keyText /model-option-stats.js:20",
+    15
+   ],
+   [
+    "createObjectURL :0",
+    14
+   ],
+   [
+    "kolDefaultDisplayOrder /app-main.js:31478",
+    12
+   ],
+   [
+    "state :17",
+    11
+   ],
+   [
+    "(anon) /app-main.js:31495",
+    11
+   ],
+   [
+    "querySelector :0",
+    11
+   ],
+   [
+    "token /canonical-fields.js:27",
+    10
+   ]
+  ]
+ },
+ "cp:after-reload-open": {
+  "rowsMs": 3828,
+  "allVisibleMs": 4776,
+  "topSelfMs": [
+   [
+    "(program) :0",
+    3677
+   ],
+   [
+    "(idle) :0",
+    959
+   ],
+   [
+    "get offsetHeight :0",
+    323
+   ],
+   [
+    "(anon) /app-main.js:14868",
+    290
+   ],
+   [
+    "(garbage collector) :0",
+    283
+   ],
+   [
+    "coerceDateLoose /app-main.js:1783",
+    249
+   ],
+   [
+    "querySelectorAll :0",
+    249
+   ],
+   [
+    "makeDateOnly /app-main.js:1758",
+    169
+   ],
+   [
+    "turknorm /app-main.js:14865",
+    147
+   ],
+   [
+    "getBoundingClientRect :0",
+    116
+   ],
+   [
+    "keyText /model-option-stats.js:20",
+    96
+   ],
+   [
+    "(anon) /app-main.js:1830",
+    93
+   ],
+   [
+    "createObjectURL :0",
+    92
+   ],
+   [
+    "buildRow /app-main.js:9433",
+    73
+   ],
+   [
+    "norm /app-main.js:352",
+    72
+   ],
+   [
+    "rebuildCpLogisticCaches /app-main.js:7505",
+    69
+   ],
+   [
+    "normalizeTransitDelType /business-rules.js:287",
+    64
+   ],
+   [
+    "dateOnlyFromDateObject /app-main.js:1764",
+    63
+   ],
+   [
+    "selectionHasId /app-main.js:361",
+    59
+   ],
+   [
+    "suppFobMetaForRow /app-main.js:15031",
+    57
+   ],
+   [
+    "valuesOf /column-schema.js:62",
+    50
+   ],
+   [
+    "turkNorm /business-rules.js:25",
+    44
+   ],
+   [
+    "applyCpStartupImageRegistry /app-main.js:2669",
+    41
+   ],
+   [
+    "cpImageRefFromOverride /app-main.js:4097",
+    40
+   ],
+   [
+    "first /model-option-stats.js:34",
+    38
+   ]
+  ]
+ },
+ "koleksiyon:after-reload-open": {
+  "rowsMs": 1126,
+  "allVisibleMs": 2038,
+  "topSelfMs": [
+   [
+    "(idle) :0",
+    2808
+   ],
+   [
+    "(program) :0",
+    1963
+   ],
+   [
+    "(anon) /app-main.js:29019",
+    275
+   ],
+   [
+    "querySelectorAll :0",
+    264
+   ],
+   [
+    "getBoundingClientRect :0",
+    144
+   ],
+   [
+    "buildKolRow /app-main.js:35123",
+    86
+   ],
+   [
+    "(anon) /user-storage.js:60",
+    83
+   ],
+   [
+    "(garbage collector) :0",
+    42
+   ],
+   [
+    "getItem :0",
+    40
+   ],
+   [
+    "createObjectURL :0",
+    31
+   ],
+   [
+    "(anon) /collection-spreadsheet.js:236",
+    30
+   ],
+   [
+    "(anon) /app-main.js:34668",
+    29
+   ],
+   [
+    "kolAllOrderedCols /app-main.js:31580",
+    26
+   ],
+   [
+    "renderKol /app-main.js:34952",
+    26
+   ],
+   [
+    "state :17",
+    23
+   ],
+   [
+    "(anon) /app-main.js:33995",
+    22
+   ],
+   [
+    "L /app-main.js:47391",
+    20
+   ],
+   [
+    "getModelOptionStats /model-option-stats.js:66",
+    18
+   ],
+   [
+    "(anon) /collection-spreadsheet.js:42",
+    15
+   ],
+   [
+    "setAttribute :0",
+    13
+   ],
+   [
+    "kolDescriptorCatalog /app-main.js:33992",
+    13
+   ],
+   [
+    "update /table-header-tracking.js:13",
+    11
+   ],
+   [
+    "kolDefaultDisplayOrder /app-main.js:31478",
+    11
+   ],
+   [
+    "(anon) /app-main.js:31495",
+    10
+   ],
+   [
+    "rowLookup /canonical-fields.js:205",
+    10
+   ]
+  ]
+ }
+}

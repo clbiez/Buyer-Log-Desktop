@@ -1,0 +1,100 @@
+diff --git b/resources/app/public/app-main.js a/resources/app/public/app-main.js
+index c7b339d..52a68f7 100644
+--- b/resources/app/public/app-main.js
++++ a/resources/app/public/app-main.js
+@@ -2731,8 +2731,8 @@ async function applyCpSharedEditAccess(rows){
+     return true;
+   }catch(error){console.warn('CP shared edit access:',error);return false;}
+ }
+-async function refreshCpStartupImageRegistry(rows){
+-  const response=await fetch('/api/model-images/registry/cp',{cache:'no-store'});
++async function refreshCpStartupImageRegistry(rows,request){
++  const response=await (request||fetch('/api/model-images/registry/cp',{cache:'no-store'}));
+   if(!response.ok)throw new Error(`CP model image registry HTTP ${response.status}`);
+   return applyCpStartupImageRegistry(await response.json(),rows);
+ }
+@@ -2748,12 +2748,15 @@ async function ensureCpLoaded(options={}){
+   if(options.reason==='overview'){overviewCpLoadState='loading';overviewCpLoadError='';}
+   cpLoadPromise=(async()=>{
+     try{
++      // Görsel registry isteği satırlara bağlı değildir; sunucu onu projeksiyon indirilip
++      // işlenirken hazırlar (ölçüm 2026-12-06: yanıt 1,1–1,6 sn, istemci o sırada boşta bekliyordu).
++      const registryRequest=fetch('/api/model-images/registry/cp',{cache:'no-store'});registryRequest.catch(()=>{});
+       const result=await fetchProjectionWithFallback('cp','/api/data/cp');if(result.cancelled){window.BLModulePreparation?.setStatus('cp','pending');return false;}
+       const data=result.payload||{},rows=Array.isArray(data.rows)?data.rows:[];
+       reviveServerDates(rows);
+       // Görünür CP satırları çizilmeden güncel yerel görsel registry'sini ve (hazır
+       // önbellekten geldiyse) paylaşılan alan yetkisini paralel eşle.
+-      const [registry]=await Promise.allSettled([refreshCpStartupImageRegistry(rows),applyCpSharedEditAccess(rows)]);
++      const [registry]=await Promise.allSettled([refreshCpStartupImageRegistry(rows,registryRequest),applyCpSharedEditAccess(rows)]);
+       if(registry.status==='rejected'){console.warn('CP model image registry:',registry.reason);showToast(appLang==='en'?'Some saved model images could not be restored. Try reloading CP.':'Bazı kayıtlı model görselleri yüklenemedi. CP ekranını yeniden açmayı deneyin.');}
+       // Yanıt beklenirken başlayan yerel düzenlemeyi arka plan yenilemesi ezmez.
+       if(options.reason==='reload'&&cpClientWorkInProgress()){
+diff --git b/resources/app/tests/cp-startup-image-registry-v20261012.test.js a/resources/app/tests/cp-startup-image-registry-v20261012.test.js
+index bca904e..71eeaf8 100644
+--- b/resources/app/tests/cp-startup-image-registry-v20261012.test.js
++++ a/resources/app/tests/cp-startup-image-registry-v20261012.test.js
+@@ -35,8 +35,12 @@ test('CP startup registry only returns current projection identities, including
+ test('CP registry applies after projection fetch but before render, without querying PLM', () => {
+   const section = APP.slice(APP.indexOf('async function ensureCpLoaded('), APP.indexOf('async function ensureCollectionCatalogLoaded('));
+   // Registry (and, for page-cache rows, shared-edit access) are awaited together before any render.
+-  assert.match(section, /await Promise\.allSettled\(\[refreshCpStartupImageRegistry\(rows\),applyCpSharedEditAccess\(rows\)\]\)/);
+-  assert.ok(section.indexOf('await Promise.allSettled([refreshCpStartupImageRegistry(rows)') < section.indexOf('renderCP()'));
++  assert.match(section, /await Promise\.allSettled\(\[refreshCpStartupImageRegistry\(rows,registryRequest\),applyCpSharedEditAccess\(rows\)\]\)/);
++  assert.ok(section.indexOf('await Promise.allSettled([refreshCpStartupImageRegistry(rows,registryRequest)') < section.indexOf('renderCP()'));
++  // 2026-12-06: registry isteği projeksiyonla birlikte başlar (satırlara bağlı değildir), ama yine
++  // yalnız projeksiyon satırları işlendikten sonra ve çizimden önce uygulanır.
++  assert.ok(section.indexOf("const registryRequest=fetch('/api/model-images/registry/cp',{cache:'no-store'});registryRequest.catch(()=>{});") < section.indexOf("await fetchProjectionWithFallback('cp','/api/data/cp')"));
++  assert.ok(section.indexOf("await fetchProjectionWithFallback('cp','/api/data/cp')") < section.indexOf('refreshCpStartupImageRegistry(rows,registryRequest)'));
+   assert.doesNotMatch(section, /import-plm|shared\/hydrate/);
+   const route = SERVER.slice(SERVER.indexOf("app.get('/api/model-images/registry/cp'"),SERVER.indexOf("app.get('/api/data/collection-catalog'"));
+   assert.match(route, /userAccess\.requireArea\('cp'\)/);
+diff --git b/resources/app/tests/persistent-page-navigation.test.js a/resources/app/tests/persistent-page-navigation.test.js
+index 68a6abb..ca51ef7 100644
+--- b/resources/app/tests/persistent-page-navigation.test.js
++++ a/resources/app/tests/persistent-page-navigation.test.js
+@@ -72,7 +72,7 @@ test('CP edits begun while a background replacement is in flight keep their orig
+   const old={rows:[{'Order Code':'DEMO-1',Note:'local'}]},state={cp:old};let edited=false,reply;
+   const api=loadAppMainFunctions(['ensureCpLoaded'],{
+     state,cpLoadPromise:null,window:{BLModulePreparation:{setStatus(){}}},
+-    currentActiveTab:()=> 'koleksiyon',fetchProjectionWithFallback:()=>new Promise(r=>{reply=r;}),
++    currentActiveTab:()=> 'koleksiyon',fetchProjectionWithFallback:()=>new Promise(r=>{reply=r;}),fetch:()=>new Promise(()=>{}),
+     reviveServerDates(){},refreshCpStartupImageRegistry:async()=>{},applyCpSharedEditAccess:async()=>{},
+     cpClientWorkInProgress:()=>edited,overviewCpLoadState:'ready',overviewCpLoadError:'',console,
+     showToast(){throw Error('unexpected error');},
+diff --git b/resources/app/tests/startup-row-pass-equivalence-v20261206.test.js a/resources/app/tests/startup-row-pass-equivalence-v20261206.test.js
+index 01bacef..6426264 100644
+--- b/resources/app/tests/startup-row-pass-equivalence-v20261206.test.js
++++ a/resources/app/tests/startup-row-pass-equivalence-v20261206.test.js
+@@ -178,6 +178,31 @@ test('priorityIndexFromRows: tek normalleştirmeli anahtarlar cpPriorityIdentity
+   assert.ok(api.priorityIndexFromRows(rows).line.size > 10);
+ });
+ 
++test('CP yüklemesi: registry isteği projeksiyonla birlikte başlar, aynı yanıt satırlar hazır olunca uygulanır', async () => {
++  const order = [], state = { cp: null, cpLogisticExpanded: new Set() };
++  let registryPromise = null, received = null;
++  const api = loadAppMainFunctions(['ensureCpLoaded'], {
++    state, cpLoadPromise: null, window: { BLModulePreparation: { setStatus() {} } }, appLang: 'tr', console, overviewCpLoadState: 'idle', overviewCpLoadError: '',
++    currentActiveTab: () => 'overview', renderCorePageLoadingState() {}, cpClientWorkInProgress: () => false, backgroundWarmupUnrendered: new Set(), _unifiedPriorityDataRevision: 0,
++    fetch: (url, init) => { order.push('fetch ' + url + ' ' + init.cache); registryPromise = Promise.reject(new Error('registry down')); return registryPromise; },
++    fetchProjectionWithFallback: async module => { order.push('projection ' + module); return { payload: { rows: [{ 'Order Code': 1 }] } }; },
++    reviveServerDates: rows => order.push('revive ' + rows.length),
++    refreshCpStartupImageRegistry: async (rows, request) => { order.push('registry rows ' + rows.length); received = request; await request; },
++    applyCpSharedEditAccess: async () => { order.push('shared-edit'); },
++    showToast: message => order.push('toast ' + message), applyPricingRulesToLoadedRows() { order.push('pricing'); }, invalidateUnifiedPriorityDecisions() {}, syncCpModelColumns() {},
++    buildCPFilters() {}, applyCoreAutoFilterState() {}, refreshSubmfrList() {}, refreshLicenseList() {}, refreshLicensorList() {}, renderCP() { order.push('render'); }, scheduleOverviewRender() {},
++  });
++  assert.equal(await api.ensureCpLoaded({ deferRender: true }), true);
++  // İstek satırlar gelmeden başlar; uygulama yine satırlar işlendikten sonra ve fiyat kurallarından öncedir.
++  assert.deepEqual(order.slice(0, 5), ['fetch /api/model-images/registry/cp no-store', 'projection cp', 'revive 1', 'registry rows 1', 'shared-edit']);
++  assert.equal(received, registryPromise, 'aynı istek kullanılır; ikinci registry isteği atılmaz');
++  assert.equal(order.filter(item => item.startsWith('fetch ')).length, 1);
++  // Registry düşerse eski davranış: uyarı gösterilir, CP yine yüklenir (yakalanmamış ret oluşmaz).
++  assert.ok(order.some(item => item.startsWith('toast Bazı kayıtlı model görselleri')));
++  assert.ok(order.indexOf('pricing') > order.indexOf('shared-edit'));
++  assert.equal(state.cp.rows.length, 1);
++});
++
+ test('açılış yolu: paylaşılan alan yetkisi yalnız sipariş kodunu kurar, Siparişler satırları kopyalanmaz', () => {
+   const access = extractFunction(APP, 'applyCpSharedEditAccess');
+   assert.doesNotMatch(access, /lineKeyOfRow\(/, 'yalnız kod gerekir; tam satır anahtarı (iki turknorm) kurulmaz');

@@ -1,0 +1,3074 @@
+{
+ "ab-A2": {
+  "cand-1": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1626,
+    "postOpenSettleMs": 19840,
+    "fetchTop": [
+     {
+      "url": "/api/read-model/global-flow/model",
+      "ms": 1892,
+      "kb": 1939
+     },
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1831,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1273,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1157,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 538,
+      "kb": 66
+     },
+     {
+      "url": "/api/sync-status",
+      "ms": 430,
+      "kb": 2
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3328,
+    "boot": 2884,
+    "first:backlog": 3283,
+    "first:overview": 2049,
+    "end": 1910
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2350,
+     "firstFrameMs": 151,
+     "longTaskTotalMs": 97,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2240,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 88,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 29,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 5925,
+     "firstFrameMs": 132,
+     "longTaskTotalMs": 320,
+     "fetchCount": 7,
+     "fetchBytes": 271044,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3690,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1186,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 978,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 304,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 19,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536631595",
+       "ms": 7,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 2219,
+     "firstFrameMs": 53,
+     "longTaskTotalMs": 624,
+     "fetchCount": 3,
+     "fetchBytes": 184,
+     "mutations": 27,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 85,
+       "kb": null
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 7,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536680878",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 72,
+     "firstFrameMs": 72,
+     "longTaskTotalMs": 52,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 39,
+     "firstFrameMs": 39,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 0,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 919.7858180000039,
+      "normalizeMs": 847.933769999996,
+      "totalMs": 1976.9187610000008,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-a7f9cf3919189e9665096c722e4f6399\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 639.2339700000011,
+      "normalizeMs": 803.9238659999974,
+      "totalMs": 1643.8613560000013,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-a7f9cf3919189e9665096c722e4f6399\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-3WfCqs5nnN9HMQnGe5099fnkBp0\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3016,
+      "decodeMs": 231.33912099999725,
+      "computeMs": 335.5767030000061,
+      "totalMs": 587.6937089999992,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 282.4106210000027,
+      "totalMs": 283.3127389999936,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 811,
+      "decodeMs": 147.44631200000003,
+      "computeMs": 56.55875299999752,
+      "totalMs": 204.3703869999954,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 963.2875080000013,
+      "totalMs": 964.1255979999987,
+      "rows": 37708
+     },
+     "hash": "e6d777f12a1a733d",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-a7f9cf3919189e9665096c722e4f6399\""
+    }
+   ]
+  },
+  "cand-2": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1675,
+    "postOpenSettleMs": 19787,
+    "fetchTop": [
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1557,
+      "kb": 0
+     },
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1461,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1328,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1078,
+      "kb": 0
+     },
+     {
+      "url": "/api/fx",
+      "ms": 617,
+      "kb": 0
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 490,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3717,
+    "boot": 2747,
+    "first:backlog": 3658,
+    "first:overview": 2061,
+    "end": 2061
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2904,
+     "firstFrameMs": 194,
+     "longTaskTotalMs": 131,
+     "fetchCount": 3,
+     "fetchBytes": 28850,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2798,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 117,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 30,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 7620,
+     "firstFrameMs": 96,
+     "longTaskTotalMs": 234,
+     "fetchCount": 7,
+     "fetchBytes": 271049,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 4667,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1472,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1409,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 468,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 22,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536865224",
+       "ms": 9,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 846,
+     "firstFrameMs": 46,
+     "longTaskTotalMs": 790,
+     "fetchCount": 1,
+     "fetchBytes": 0,
+     "mutations": 17,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 105,
+       "kb": null
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 593,
+     "firstFrameMs": 84,
+     "longTaskTotalMs": 0,
+     "fetchCount": 1,
+     "fetchBytes": 28,
+     "mutations": 12,
+     "fetchTop": [
+      {
+       "url": "/api/heartbeat",
+       "ms": 8,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:overview": {
+     "settledMs": 50,
+     "firstFrameMs": 50,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 0,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 849.9584880000002,
+      "normalizeMs": 841.3299609999995,
+      "totalMs": 1901.320373999999,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-aa40f6871c3d81da31a451d3b18277f2\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-aa40f6871c3d81da31a451d3b18277f2\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d85-hoJx8SSEMwJjfcqla+qZvtaGJRw\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3800,
+      "decodeMs": 355.75115599999845,
+      "computeMs": 431.55189899999823,
+      "totalMs": 797.4832769999994,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 432.3451620000051,
+      "totalMs": 433.24294300000474,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 1094,
+      "decodeMs": 177.29706799999985,
+      "computeMs": 70.4053750000021,
+      "totalMs": 248.36980400000175,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 1388.7159279999978,
+      "totalMs": 1389.980595000001,
+      "rows": 37708
+     },
+     "hash": "67dd50175ca57e17",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-aa40f6871c3d81da31a451d3b18277f2\""
+    }
+   ]
+  },
+  "cand-3": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1592,
+    "postOpenSettleMs": 19829,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1563,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1202,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1085,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 365,
+      "kb": 66
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "ms": 351,
+      "kb": 3878
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 194,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3250,
+    "boot": 2768,
+    "first:backlog": 3189,
+    "first:overview": 2124,
+    "end": 2124
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2989,
+     "firstFrameMs": 136,
+     "longTaskTotalMs": 94,
+     "fetchCount": 3,
+     "fetchBytes": 28849,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2900,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 79,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 41,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 6108,
+     "firstFrameMs": 140,
+     "longTaskTotalMs": 208,
+     "fetchCount": 7,
+     "fetchBytes": 271043,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3887,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1164,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 980,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 348,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 18,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796537101390",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 1167,
+     "firstFrameMs": 44,
+     "longTaskTotalMs": 792,
+     "fetchCount": 1,
+     "fetchBytes": 0,
+     "mutations": 22,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 115,
+       "kb": null
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 170,
+     "firstFrameMs": 109,
+     "longTaskTotalMs": 79,
+     "fetchCount": 1,
+     "fetchBytes": 156,
+     "mutations": 12,
+     "fetchTop": [
+      {
+       "url": "/api/shared-revisions?_=1796537150442",
+       "ms": 8,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:overview": {
+     "settledMs": 616,
+     "firstFrameMs": 34,
+     "longTaskTotalMs": 0,
+     "fetchCount": 1,
+     "fetchBytes": 28,
+     "mutations": 5,
+     "fetchTop": [
+      {
+       "url": "/api/heartbeat",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 942.9103099999993,
+      "normalizeMs": 1036.468718,
+      "totalMs": 2165.7196409999997,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-1f0dc048cef07de612e62db9ed2c3514\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-1f0dc048cef07de612e62db9ed2c3514\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d84-5yxUOjWk0DvExGsfCTrCYC9dA2E\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3112,
+      "decodeMs": 326.73253300000215,
+      "computeMs": 341.03155799999513,
+      "totalMs": 678.2676360000041,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 322.1262379999971,
+      "totalMs": 323.6546860000017,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 802,
+      "decodeMs": 163.37479599999642,
+      "computeMs": 60.332077999999456,
+      "totalMs": 224.2075909999985,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 964.815840999996,
+      "totalMs": 965.7171460000027,
+      "rows": 37708
+     },
+     "hash": "5ada465f8e2f6384",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-1f0dc048cef07de612e62db9ed2c3514\""
+    }
+   ]
+  },
+  "main-1": {
+   "status": "passed",
+   "boot": {
+    "openMs": 2134,
+    "postOpenSettleMs": 19832,
+    "fetchTop": [
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1454,
+      "kb": 78
+     },
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1409,
+      "kb": 9
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1078,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 327,
+      "kb": 66
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "ms": 190,
+      "kb": 3878
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 180,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3716,
+    "boot": 2791,
+    "first:backlog": 3653,
+    "first:overview": 2609,
+    "end": 2487
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2999,
+     "firstFrameMs": 333,
+     "longTaskTotalMs": 270,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2791,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 163,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 23,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 7875,
+     "firstFrameMs": 105,
+     "longTaskTotalMs": 260,
+     "fetchCount": 7,
+     "fetchBytes": 271044,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 4944,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1454,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1407,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 487,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 27,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536509446",
+       "ms": 8,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 5519,
+     "firstFrameMs": 38,
+     "longTaskTotalMs": 731,
+     "fetchCount": 3,
+     "fetchBytes": 1985810,
+     "mutations": 42,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 4565,
+       "kb": 1939
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536558656",
+       "ms": 9,
+       "kb": 0
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 59,
+     "firstFrameMs": 59,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 40,
+     "firstFrameMs": 40,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 0,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 912.1827669999984,
+      "normalizeMs": 1132.1033560000033,
+      "totalMs": 2328.9365999999973,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-6343e71f-4d3d-43fc-a64f-296fe86e4cc0\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-6343e71f-4d3d-43fc-a64f-296fe86e4cc0\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-UdCJ0LmLjXJy9qh6gyVA9QCbP0M\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3966,
+      "decodeMs": 357.2205910000048,
+      "computeMs": 518.9193290000039,
+      "totalMs": 889.679118,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 1,
+      "decodeMs": 0,
+      "computeMs": 464.2316939999946,
+      "totalMs": 465.5789969999969,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 986,
+      "decodeMs": 213.99411900000268,
+      "computeMs": 102.37126300000091,
+      "totalMs": 317.0911400000041,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 1384.018501999999,
+      "totalMs": 1385.3046059999979,
+      "rows": 37708
+     },
+     "hash": "3d295f77f02fd9c1",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 601.9676319999999,
+      "normalizeMs": 786.0713650000107,
+      "totalMs": 1583.9883340000088,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-8e3c0418-205a-4251-be4c-696fded2a7a3\""
+    }
+   ]
+  },
+  "main-2": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1527,
+    "postOpenSettleMs": 19840,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1294,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1257,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1087,
+      "kb": 0
+     },
+     {
+      "url": "/api/sync-status",
+      "ms": 389,
+      "kb": 2
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 267,
+      "kb": 66
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 203,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3202,
+    "boot": 2722,
+    "first:backlog": 3162,
+    "first:overview": 2617,
+    "end": 2495
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2934,
+     "firstFrameMs": 176,
+     "longTaskTotalMs": 116,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2795,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 99,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 32,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 7296,
+     "firstFrameMs": 126,
+     "longTaskTotalMs": 485,
+     "fetchCount": 8,
+     "fetchBytes": 271187,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3970,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1771,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1477,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 488,
+       "kb": 5
+      },
+      {
+       "url": "/api/lcwai/status",
+       "ms": 24,
+       "kb": 1
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 21,
+       "kb": 5
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 6125,
+     "firstFrameMs": 55,
+     "longTaskTotalMs": 892,
+     "fetchCount": 3,
+     "fetchBytes": 1985809,
+     "mutations": 47,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 5155,
+       "kb": 1939
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 13,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796536794997",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 65,
+     "firstFrameMs": 65,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 653,
+     "firstFrameMs": 54,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 5,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 900.0092910000021,
+      "normalizeMs": 849.9877419999975,
+      "totalMs": 1944.6663399999998,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-f4d9bea7-d72c-45cf-a8f0-2fc689582afd\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-f4d9bea7-d72c-45cf-a8f0-2fc689582afd\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-eStG1pxFAPHfHb8tL2999djHGB4\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3145,
+      "decodeMs": 356.3651009999958,
+      "computeMs": 368.06953899999644,
+      "totalMs": 734.5440610000005,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 458.8979130000007,
+      "totalMs": 459.94827700000315,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 1067,
+      "decodeMs": 190.55286299999716,
+      "computeMs": 77.16934400000173,
+      "totalMs": 268.3657049999965,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 1459.725612999995,
+      "totalMs": 1460.6480479999955,
+      "rows": 37708
+     },
+     "hash": "2e5b35c8491a4538",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 663.1224910000019,
+      "normalizeMs": 923.3606519999885,
+      "totalMs": 1783.4116240000003,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-829ac803-81a6-45e7-8d54-c6b5084282c5\""
+    }
+   ]
+  },
+  "main-3": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1491,
+    "postOpenSettleMs": 19836,
+    "fetchTop": [
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1644,
+      "kb": 0
+     },
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1482,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1421,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1057,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 427,
+      "kb": 66
+     },
+     {
+      "url": "/api/read-model/overview/model",
+      "ms": 226,
+      "kb": 2
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3349,
+    "boot": 2787,
+    "first:backlog": 3293,
+    "first:overview": 2595,
+    "end": 2495
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2676,
+     "firstFrameMs": 158,
+     "longTaskTotalMs": 99,
+     "fetchCount": 3,
+     "fetchBytes": 28849,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2582,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 93,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 37,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 7232,
+     "firstFrameMs": 79,
+     "longTaskTotalMs": 365,
+     "fetchCount": 7,
+     "fetchBytes": 271037,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 4242,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1471,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1456,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 513,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 22,
+       "kb": 5
+      },
+      {
+       "url": "/api/lcwai/status",
+       "ms": 20,
+       "kb": 1
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 6470,
+     "firstFrameMs": 36,
+     "longTaskTotalMs": 1063,
+     "fetchCount": 3,
+     "fetchBytes": 1985809,
+     "mutations": 47,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 5285,
+       "kb": 1939
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 9,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796537032355",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 90,
+     "firstFrameMs": 90,
+     "longTaskTotalMs": 66,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 637,
+     "firstFrameMs": 36,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 5,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 896.7418550000002,
+      "normalizeMs": 1102.9080079999985,
+      "totalMs": 2272.068551999997,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-11e8845f-8b63-44d8-9dbc-009c17a94eda\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-11e8845f-8b63-44d8-9dbc-009c17a94eda\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d84-XRD4NCPXb7SdK/CmNlffttfZrkE\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3525,
+      "decodeMs": 283.79772900000535,
+      "computeMs": 359.7637229999964,
+      "totalMs": 653.364370000003,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 470.4021470000007,
+      "totalMs": 471.6287900000025,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 1026,
+      "decodeMs": 172.29725999999937,
+      "computeMs": 67.37267100000463,
+      "totalMs": 240.23276800000167,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 1437.1981110000052,
+      "totalMs": 1438.1382739999972,
+      "rows": 37708
+     },
+     "hash": "80092b9c8f6dd309",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 739.6729439999908,
+      "normalizeMs": 960.0939040000085,
+      "totalMs": 1899.3501350000006,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-b3821d91-551d-4559-aff1-8b498bceafd7\""
+    }
+   ]
+  }
+ },
+ "ab-AB": {
+  "cand-1": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1473,
+    "postOpenSettleMs": 19791,
+    "fetchTop": [
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1490,
+      "kb": 0
+     },
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1219,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1192,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1064,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 269,
+      "kb": 66
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 177,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3257,
+    "boot": 2897,
+    "first:backlog": 3146,
+    "first:overview": 2019,
+    "end": 2019
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2926,
+     "firstFrameMs": 161,
+     "longTaskTotalMs": 94,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2831,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 93,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 40,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 5540,
+     "firstFrameMs": 108,
+     "longTaskTotalMs": 291,
+     "fetchCount": 7,
+     "fetchBytes": 271035,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 4248,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3855,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 1055,
+       "kb": 5
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 902,
+       "kb": 12
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 19,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796528859496",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 1041,
+     "firstFrameMs": 33,
+     "longTaskTotalMs": 602,
+     "fetchCount": 1,
+     "fetchBytes": 0,
+     "mutations": 22,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 87,
+       "kb": null
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 118,
+     "firstFrameMs": 60,
+     "longTaskTotalMs": 0,
+     "fetchCount": 1,
+     "fetchBytes": 156,
+     "mutations": 12,
+     "fetchTop": [
+      {
+       "url": "/api/shared-revisions?_=1796528908545",
+       "ms": 5,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:overview": {
+     "settledMs": 633,
+     "firstFrameMs": 34,
+     "longTaskTotalMs": 0,
+     "fetchCount": 1,
+     "fetchBytes": 28,
+     "mutations": 5,
+     "fetchTop": [
+      {
+       "url": "/api/heartbeat",
+       "ms": 13,
+       "kb": 0
+      }
+     ]
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 753.8754410000001,
+      "normalizeMs": 905.7418130000005,
+      "totalMs": 1873.9040739999982,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-65a493c6dd1b03d550d731681899392b\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-65a493c6dd1b03d550d731681899392b\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-aqVSza4rrAmXrOn+/lzZED2gzJ8\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3158,
+      "decodeMs": 230.59916800000065,
+      "computeMs": 384.22550399999454,
+      "totalMs": 625.3146889999989,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3942,
+      "decodeMs": 223.20526800000516,
+      "computeMs": 51.59372599999915,
+      "totalMs": 275.40663300000597,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 883.6771270000027,
+      "totalMs": 884.5216509999955,
+      "rows": 37708
+     },
+     "hash": "edd0f5f61633519a",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 5,
+      "decodeMs": 0,
+      "computeMs": 253.15211599999748,
+      "totalMs": 253.76190900000074,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-65a493c6dd1b03d550d731681899392b\""
+    }
+   ]
+  },
+  "cand-2": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1527,
+    "postOpenSettleMs": 19773,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1559,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1495,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1318,
+      "kb": 0
+     },
+     {
+      "url": "/api/read-model/cp/computed",
+      "ms": 336,
+      "kb": 3878
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 323,
+      "kb": 66
+     },
+     {
+      "url": "/api/user-preferences",
+      "ms": 238,
+      "kb": 4
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3309,
+    "boot": 2770,
+    "first:backlog": 3223,
+    "first:overview": 1949,
+    "end": 1949
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2768,
+     "firstFrameMs": 327,
+     "longTaskTotalMs": 297,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2602,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 202,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 44,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 5703,
+     "firstFrameMs": 93,
+     "longTaskTotalMs": 184,
+     "fetchCount": 7,
+     "fetchBytes": 271037,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 4046,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3834,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 1449,
+       "kb": 5
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1208,
+       "kb": 12
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 20,
+       "kb": 5
+      },
+      {
+       "url": "/api/lcwai/status",
+       "ms": 12,
+       "kb": 1
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 688,
+     "firstFrameMs": 35,
+     "longTaskTotalMs": 602,
+     "fetchCount": 1,
+     "fetchBytes": 0,
+     "mutations": 17,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 90,
+       "kb": null
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 747,
+     "firstFrameMs": 67,
+     "longTaskTotalMs": 0,
+     "fetchCount": 2,
+     "fetchBytes": 184,
+     "mutations": 12,
+     "fetchTop": [
+      {
+       "url": "/api/heartbeat",
+       "ms": 6,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796529138198",
+       "ms": 5,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:overview": {
+     "settledMs": 37,
+     "firstFrameMs": 37,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 0,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 914.8831339999997,
+      "normalizeMs": 1033.1312560000006,
+      "totalMs": 2150.298451999999,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-b84949bf7bd5de405ad5e396035d7792\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-b84949bf7bd5de405ad5e396035d7792\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-fTbVKYblg4ge1599S7U8Ciw2bbM\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3001,
+      "decodeMs": 282.25505699999485,
+      "computeMs": 469.6191590000017,
+      "totalMs": 762.854643000006,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3759,
+      "decodeMs": 181.6698949999991,
+      "computeMs": 59.61278699999821,
+      "totalMs": 241.82555799999682,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 1182.5799019999977,
+      "totalMs": 1183.5245369999975,
+      "rows": 37708
+     },
+     "hash": "b3cc7a509cfee0c2",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 1,
+      "decodeMs": 0,
+      "computeMs": 311.834431999996,
+      "totalMs": 312.4871080000012,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-b84949bf7bd5de405ad5e396035d7792\""
+    }
+   ]
+  },
+  "cand-3": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1751,
+    "postOpenSettleMs": 19828,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1602,
+      "kb": 9
+     },
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1378,
+      "kb": 0
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1206,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 867,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 432,
+      "kb": 66
+     },
+     {
+      "url": "/api/read-model/overview/model",
+      "ms": 223,
+      "kb": 2
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3079,
+    "boot": 2705,
+    "first:backlog": 3041,
+    "first:overview": 2118,
+    "end": 2118
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2466,
+     "firstFrameMs": 161,
+     "longTaskTotalMs": 116,
+     "fetchCount": 3,
+     "fetchBytes": 28850,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2354,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 88,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 26,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 6316,
+     "firstFrameMs": 109,
+     "longTaskTotalMs": 221,
+     "fetchCount": 7,
+     "fetchBytes": 271047,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 4846,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 4572,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 1292,
+       "kb": 5
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1033,
+       "kb": 12
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 41,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796529318735",
+       "ms": 14,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 626,
+     "firstFrameMs": 50,
+     "longTaskTotalMs": 568,
+     "fetchCount": 1,
+     "fetchBytes": 0,
+     "mutations": 17,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 81,
+       "kb": null
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 736,
+     "firstFrameMs": 97,
+     "longTaskTotalMs": 70,
+     "fetchCount": 2,
+     "fetchBytes": 184,
+     "mutations": 12,
+     "fetchTop": [
+      {
+       "url": "/api/shared-revisions?_=1796529367804",
+       "ms": 7,
+       "kb": 0
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:overview": {
+     "settledMs": 56,
+     "firstFrameMs": 56,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 0,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 776.1565639999972,
+      "normalizeMs": 1149.8422040000005,
+      "totalMs": 2174.201885999999,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-296652b4be94d26f80d07d03236e31ba\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-296652b4be94d26f80d07d03236e31ba\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d85-nfPvdr2Xa8rp46Dclm8UR7ZJa8A\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3808,
+      "decodeMs": 308.85601200000383,
+      "computeMs": 374.8645580000011,
+      "totalMs": 693.5279159999991,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 4571,
+      "decodeMs": 178.5960849999974,
+      "computeMs": 57.57354899999336,
+      "totalMs": 241.56795099999727,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 1013.6629959999991,
+      "totalMs": 1014.6251879999982,
+      "rows": 37708
+     },
+     "hash": "426c8713580ddb41",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 311.06232699999964,
+      "totalMs": 311.66399600000295,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-296652b4be94d26f80d07d03236e31ba\""
+    }
+   ]
+  },
+  "main-1": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1324,
+    "postOpenSettleMs": 19849,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1401,
+      "kb": 9
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1196,
+      "kb": 0
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1102,
+      "kb": 78
+     },
+     {
+      "url": "/api/views",
+      "ms": 326,
+      "kb": 0
+     },
+     {
+      "url": "/api/filter-profiles",
+      "ms": 326,
+      "kb": 0
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 284,
+      "kb": 66
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3731,
+    "boot": 2805,
+    "first:backlog": 3620,
+    "first:overview": 2606,
+    "end": 2482
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2347,
+     "firstFrameMs": 142,
+     "longTaskTotalMs": 102,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2241,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 81,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 33,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 6095,
+     "firstFrameMs": 79,
+     "longTaskTotalMs": 290,
+     "fetchCount": 7,
+     "fetchBytes": 271030,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3748,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1300,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 982,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 341,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 17,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796528741400",
+       "ms": 11,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 5898,
+     "firstFrameMs": 72,
+     "longTaskTotalMs": 932,
+     "fetchCount": 3,
+     "fetchBytes": 1985806,
+     "mutations": 42,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 4687,
+       "kb": 1939
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 14,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796528790466",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 70,
+     "firstFrameMs": 70,
+     "longTaskTotalMs": 50,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 663,
+     "firstFrameMs": 49,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 5,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 718.3465849999993,
+      "normalizeMs": 756.8452060000018,
+      "totalMs": 1698.7863929999985,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-67f21981-23a4-4b7f-a8b5-118e55260d20\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-67f21981-23a4-4b7f-a8b5-118e55260d20\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-phlxUYHdyD3GAW3GjNYPwQkHjgw\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3041,
+      "decodeMs": 342.4415780000054,
+      "computeMs": 286.5919649999996,
+      "totalMs": 639.5871990000014,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 301.2649930000043,
+      "totalMs": 302.05139300000155,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 825,
+      "decodeMs": 199.21901100000105,
+      "computeMs": 102.21164200000203,
+      "totalMs": 301.97399900000164,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 952.030743000003,
+      "totalMs": 953.218068000002,
+      "rows": 37708
+     },
+     "hash": "9e2122006eb2800a",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 656.0863609999942,
+      "normalizeMs": 768.2313819999981,
+      "totalMs": 1621.0142720000003,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-4fcaa5a1-44b3-45a6-a517-ecf4a845ae5b\""
+    }
+   ]
+  },
+  "main-2": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1297,
+    "postOpenSettleMs": 19818,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1400,
+      "kb": 9
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1324,
+      "kb": 78
+     },
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1266,
+      "kb": 0
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 1093,
+      "kb": 0
+     },
+     {
+      "url": "/api/sync-status",
+      "ms": 396,
+      "kb": 2
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 298,
+      "kb": 66
+     }
+    ]
+   },
+   "rss": {
+    "peak": 3255,
+    "boot": 2776,
+    "first:backlog": 3216,
+    "first:overview": 2638,
+    "end": 2490
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2316,
+     "firstFrameMs": 170,
+     "longTaskTotalMs": 112,
+     "fetchCount": 3,
+     "fetchBytes": 28851,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2219,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 105,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 42,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 6013,
+     "firstFrameMs": 102,
+     "longTaskTotalMs": 340,
+     "fetchCount": 7,
+     "fetchBytes": 271039,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3621,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1220,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1104,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 357,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 31,
+       "kb": 5
+      },
+      {
+       "url": "/api/lcwai/status",
+       "ms": 6,
+       "kb": 1
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 5917,
+     "firstFrameMs": 59,
+     "longTaskTotalMs": 917,
+     "fetchCount": 3,
+     "fetchBytes": 1985810,
+     "mutations": 42,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 5020,
+       "kb": 1939
+      },
+      {
+       "url": "/api/shared-revisions?_=1796529020401",
+       "ms": 8,
+       "kb": 0
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 7,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 65,
+     "firstFrameMs": 65,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 361,
+     "firstFrameMs": 29,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 5,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 710.8806860000004,
+      "normalizeMs": 804.0027530000007,
+      "totalMs": 1706.4501899999996,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-f91fb629-5027-4f2d-be51-f0c72b07af0a\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-f91fb629-5027-4f2d-be51-f0c72b07af0a\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d86-qoolr5dFK93ZJzbloe4BVIwVQxM\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2956,
+      "decodeMs": 252.4020759999985,
+      "computeMs": 334.31883400000515,
+      "totalMs": 597.0105949999997,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 4,
+      "decodeMs": 0,
+      "computeMs": 318.3216429999957,
+      "totalMs": 319.4370499999932,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 826,
+      "decodeMs": 170.32233200000337,
+      "computeMs": 77.36844800000108,
+      "totalMs": 248.38685899999837,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 2,
+      "decodeMs": 0,
+      "computeMs": 1086.632454999999,
+      "totalMs": 1087.541717,
+      "rows": 37708
+     },
+     "hash": "0e2d85d3462b833f",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 673.7939269999915,
+      "normalizeMs": 809.0518180000072,
+      "totalMs": 1673.7489889999997,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-f2ec1ee8-2a00-4a83-aaa5-6bce91d5edff\""
+    }
+   ]
+  },
+  "main-3": {
+   "status": "passed",
+   "boot": {
+    "openMs": 1518,
+    "postOpenSettleMs": 19759,
+    "fetchTop": [
+     {
+      "url": "/api/backlog?lazyDimensions=1&retailFrom=undefined&retailTo=undefined&inStoreFrom=undefined&inStoreTo=undefined&exFactor",
+      "ms": 1458,
+      "kb": 9
+     },
+     {
+      "url": "/api/cp-shared-edit",
+      "ms": 1213,
+      "kb": 0
+     },
+     {
+      "url": "/api/model-images/registry/cp",
+      "ms": 1051,
+      "kb": 78
+     },
+     {
+      "url": "/api/read-model/orders/query",
+      "ms": 904,
+      "kb": 0
+     },
+     {
+      "url": "/api/sync-status",
+      "ms": 373,
+      "kb": 2
+     },
+     {
+      "url": "/api/orders-importance-edit",
+      "ms": 347,
+      "kb": 66
+     }
+    ]
+   },
+   "rss": {
+    "peak": 2936,
+    "boot": 2764,
+    "first:backlog": 2834,
+    "first:overview": 2517,
+    "end": 2394
+   },
+   "transitions": {
+    "first:koleksiyon": {
+     "settledMs": 2510,
+     "firstFrameMs": 120,
+     "longTaskTotalMs": 82,
+     "fetchCount": 3,
+     "fetchBytes": 28850,
+     "mutations": 229,
+     "fetchTop": [
+      {
+       "url": "/api/collection-lfl-reference",
+       "ms": 2419,
+       "kb": 23
+      },
+      {
+       "url": "/api/model-classes",
+       "ms": 72,
+       "kb": 0
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 32,
+       "kb": 5
+      }
+     ]
+    },
+    "first:backlog": {
+     "settledMs": 6458,
+     "firstFrameMs": 87,
+     "longTaskTotalMs": 354,
+     "fetchCount": 7,
+     "fetchBytes": 271032,
+     "mutations": 43,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 3998,
+       "kb": 241
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1292,
+       "kb": 1
+      },
+      {
+       "url": "/api/read-model/backlog/delivery",
+       "ms": 1101,
+       "kb": 12
+      },
+      {
+       "url": "/api/read-model/backlog/v3",
+       "ms": 398,
+       "kb": 5
+      },
+      {
+       "url": "/api/user-preferences",
+       "ms": 22,
+       "kb": 5
+      },
+      {
+       "url": "/api/shared-revisions?_=1796529199023",
+       "ms": 10,
+       "kb": 0
+      }
+     ]
+    },
+    "first:overview": {
+     "settledMs": 5383,
+     "firstFrameMs": 36,
+     "longTaskTotalMs": 803,
+     "fetchCount": 3,
+     "fetchBytes": 1985809,
+     "mutations": 42,
+     "fetchTop": [
+      {
+       "url": "/api/read-model/global-flow/model",
+       "ms": 4562,
+       "kb": 1939
+      },
+      {
+       "url": "/api/heartbeat",
+       "ms": 14,
+       "kb": 0
+      },
+      {
+       "url": "/api/shared-revisions?_=1796529248460",
+       "ms": 6,
+       "kb": 0
+      }
+     ]
+    },
+    "repeat:backlog": {
+     "settledMs": 67,
+     "firstFrameMs": 67,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 12,
+     "fetchTop": []
+    },
+    "repeat:overview": {
+     "settledMs": 643,
+     "firstFrameMs": 48,
+     "longTaskTotalMs": 0,
+     "fetchCount": 0,
+     "fetchBytes": 0,
+     "mutations": 5,
+     "fetchTop": []
+    }
+   },
+   "responses": [
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 633.9683159999986,
+      "normalizeMs": 1023.7651110000006,
+      "totalMs": 1869.6515789999976,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-f7befc8b-4b98-4974-9275-d62c11908fe0\""
+    },
+    {
+     "phase": "boot",
+     "url": "/api/read-model/global-flow/model",
+     "status": 304,
+     "timing": null,
+     "hash": null,
+     "etag": "\"gf-f7befc8b-4b98-4974-9275-d62c11908fe0\""
+    },
+    {
+     "phase": "first:koleksiyon",
+     "url": "/api/collection-lfl-reference",
+     "status": 200,
+     "timing": null,
+     "hash": "08dd90253571d817",
+     "etag": "W/\"5d85-o4eNAaMH4dCL3o+HEU5z3NGChvc\""
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3173,
+      "decodeMs": 352.8516529999979,
+      "computeMs": 386.5208549999952,
+      "totalMs": 750.585106999999,
+      "rows": 37708
+     },
+     "hash": "26bbaa7a6b5097e3",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/v3",
+     "status": 200,
+     "timing": {
+      "itemsMs": 6,
+      "decodeMs": 0,
+      "computeMs": 355.28503400000045,
+      "totalMs": 356.21471899999597,
+      "rows": 37708
+     },
+     "hash": "96e6c4f3b0276af9",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 882,
+      "decodeMs": 169.64416300000448,
+      "computeMs": 55.17135500000586,
+      "totalMs": 225.3292969999966,
+      "rows": 37708
+     },
+     "hash": "bc661f0037b92c31",
+     "etag": null
+    },
+    {
+     "phase": "first:backlog",
+     "url": "/api/read-model/backlog/delivery",
+     "status": 200,
+     "timing": {
+      "itemsMs": 3,
+      "decodeMs": 0,
+      "computeMs": 1083.7635140000057,
+      "totalMs": 1084.6836059999987,
+      "rows": 37708
+     },
+     "hash": "e6a1db756b5da45e",
+     "etag": null
+    },
+    {
+     "phase": "first:overview",
+     "url": "/api/read-model/global-flow/model",
+     "status": 200,
+     "timing": {
+      "count": 37708,
+      "parseMs": 619.9072719999967,
+      "normalizeMs": 785.6534249999968,
+      "totalMs": 1597.1734330000036,
+      "rows": 37708
+     },
+     "hash": null,
+     "etag": "\"gf-5ce875c5-c549-4915-9b71-89638b7e5a45\""
+    }
+   ]
+  }
+ }
+}

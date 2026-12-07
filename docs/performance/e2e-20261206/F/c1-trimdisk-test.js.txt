@@ -1,0 +1,88 @@
+'use strict';
+
+/* E2E hızlandırma 2026-12-06 (akış F): küçük resim disk önbelleği (CacheStorage)
+   her yeni yazımdan sonra TÜM anahtarları listelemez. Eskiden her put'tan sonra
+   cache.keys() çağrılıyordu (600'e kadar Request nesnesi; ısıtma 300 satırda
+   yüzlerce kez). Sınır ve "en eski önce silinir" sırası birebir korunur; silme,
+   tam sıfırlama ve geçersiz kılma sonrası sayım yeniden diskten kurulur. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createModelImageCache } = require('../public/model-image-cache.js');
+
+function fakeCacheStorage(counters) {
+  const stores = new Map();
+  const makeCache = () => {
+    const entries = new Map();
+    return {
+      entries,
+      async match(request) { return entries.get(request.url)?.clone(); },
+      async put(request, response) { entries.delete(request.url); entries.set(request.url, response.clone()); },
+      async delete(request) { return entries.delete(typeof request === 'string' ? request : request.url); },
+      async keys() { counters.keys++; return [...entries.keys()].map(url => new Request(url)); },
+    };
+  };
+  return {
+    stores,
+    async open(name) { counters.opens++; if (!stores.has(name)) stores.set(name, makeCache()); return stores.get(name); },
+    async delete(name) { return stores.delete(name); },
+  };
+}
+function env(caches, counters) {
+  let id = 0;
+  return {
+    caches, location: { origin: 'http://localhost:4173' }, Request, Response, Blob,
+    fetch: async source => { counters.fetches++; return new Response(new Blob([String(source)], { type: 'image/jpeg' }), { status: 200 }); },
+    URL: { createObjectURL() { return `blob:t-${++id}`; }, revokeObjectURL() {} },
+  };
+}
+const thumbnailer = async blob => new Blob(['thumb:' + await blob.text()], { type: 'image/webp' });
+const src = i => `/api/collection-images/ci_${i}`;
+
+test('yeni küçük resim yazımları disk sınırını birebir korur ve her yazımda tüm anahtarları listelemez', async () => {
+  const counters = { keys: 0, opens: 0, fetches: 0 };
+  const caches = fakeCacheStorage(counters);
+  const cache = createModelImageCache(env(caches, counters), { thumbnailer, diskLimit: 20 });
+  for (let i = 0; i < 50; i++) await cache.getThumbnail({ source: src(i) });
+  const disk = caches.stores.get(cache.CACHE_NAME);
+  assert.equal(disk.entries.size, 20, 'disk sınırı aşılmaz');
+  // En eski 30 silinmiş, son 20 kalmıştır (eski trimDisk sırasıyla aynı).
+  const kept = await Promise.all([...disk.entries.values()].map(response => response.clone().text()));
+  assert.deepEqual(kept, Array.from({ length: 20 }, (_, k) => 'thumb:' + src(30 + k)));
+  assert.ok(counters.keys <= 2, `cache.keys() her yazımda çağrılmamalı (çağrı: ${counters.keys})`);
+  assert.ok(counters.opens <= 2, `caches.open her çağrıda tekrarlanmamalı (çağrı: ${counters.opens})`);
+});
+
+test('paralel yazımlarda da sınır korunur; yeniden açılan çalışma zamanı diskten devam eder', async () => {
+  const counters = { keys: 0, opens: 0, fetches: 0 };
+  const caches = fakeCacheStorage(counters);
+  const first = createModelImageCache(env(caches, counters), { thumbnailer, diskLimit: 20 });
+  await Promise.all(Array.from({ length: 35 }, (_, i) => first.getThumbnail({ source: src(i) })));
+  const disk = caches.stores.get(first.CACHE_NAME);
+  assert.equal(disk.entries.size, 20);
+  // Başka bir pencere/oturum aynı diske yazmaya devam eder: sınır yine korunur.
+  const second = createModelImageCache(env(caches, counters), { thumbnailer, diskLimit: 20 });
+  for (let i = 100; i < 130; i++) await second.getThumbnail({ source: src(i) });
+  assert.equal(disk.entries.size, 20);
+  const before = counters.fetches;
+  assert.match(await second.getThumbnail({ source: src(129) }), /^blob:/);
+  assert.equal(counters.fetches, before, 'son yazılan küçük resim diskten/bellekten gelir');
+});
+
+test('geçersiz kılma ve tam sıfırlamadan sonra silinen küçük resim geri gelmez, sayım diskten yeniden kurulur', async () => {
+  const counters = { keys: 0, opens: 0, fetches: 0 };
+  const caches = fakeCacheStorage(counters);
+  const cache = createModelImageCache(env(caches, counters), { thumbnailer, diskLimit: 20 });
+  for (let i = 0; i < 10; i++) await cache.getThumbnail({ source: src(i) });
+  await cache.invalidate([src(3)]);
+  let disk = caches.stores.get(cache.CACHE_NAME);
+  assert.equal(disk.entries.size, 9);
+  for (let i = 10; i < 30; i++) await cache.getThumbnail({ source: src(i) });
+  assert.equal(disk.entries.size, 20, 'geçersiz kılma sonrası sayım kaymaz');
+  await cache.clearAll();
+  assert.equal(caches.stores.has(cache.CACHE_NAME), false, 'tam sıfırlama diski bırakır');
+  const before = counters.fetches;
+  await cache.getThumbnail({ source: src(29) });
+  assert.equal(counters.fetches, before + 1, 'silinmiş küçük resim eski diskten geri gelmez');
+  disk = caches.stores.get(cache.CACHE_NAME);
+  assert.equal(disk.entries.size, 1, 'sıfırlama sonrası yazım yeni diske gider');
+});

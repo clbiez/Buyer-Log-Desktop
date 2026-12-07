@@ -208,11 +208,33 @@
     var wanted=token(key),keys=Object.keys(row);for(var i=0;i<keys.length;i++)if(token(keys[i])===wanted)return row[keys[i]];
     return undefined;
   }
+  function bindingOf(moduleId,idOrRef){
+    var id=field(idOrRef)?idOrRef:canonicalId(moduleId,idOrRef);return id?bindingFor(moduleId,id):null;
+  }
   function value(row,moduleId,idOrRef){
-    var id=field(idOrRef)?idOrRef:canonicalId(moduleId,idOrRef);if(!id)return undefined;
-    var b=bindingFor(moduleId,id);if(!b)return undefined;
+    var b=bindingOf(moduleId,idOrRef);if(!b)return undefined;
     for(var i=0;i<b.keys.length;i++){var v=rowLookup(row,b.keys[i]);if(v!==undefined&&v!==null&&v!=='')return v;}
     return undefined;
+  }
+  /* value() ile birebir aynı sonuç; aynı satırdan çok alan okunurken (ör. fiyat
+     gözlemi ~20 alan) satırda bulunmayan her anahtar için sütunlar yeniden
+     taranmaz: belirteç → ilk sütun dizini satır başına en çok bir kez, ilk
+     ıskada kurulur (rowLookup ile aynı ilk eşleşme kuralı). Okuyucu yalnız
+     çağıranın elinde yaşar; kalıcı önbellek tutulmaz. Satır okuma sırasında
+     değiştirilmemelidir. */
+  function valueReader(row,moduleId){
+    var index=null;
+    function lookup(key){
+      if(!row||typeof row!=='object')return undefined;
+      if(Object.prototype.hasOwnProperty.call(row,key))return row[key];
+      if(!index){index=new Map();var keys=Object.keys(row);for(var i=0;i<keys.length;i++){var t=token(keys[i]);if(!index.has(t))index.set(t,keys[i]);}}
+      var hit=index.get(token(key));return hit===undefined?undefined:row[hit];
+    }
+    return function(idOrRef){
+      var b=bindingOf(moduleId,idOrRef);if(!b)return undefined;
+      for(var i=0;i<b.keys.length;i++){var v=lookup(b.keys[i]);if(v!==undefined&&v!==null&&v!=='')return v;}
+      return undefined;
+    };
   }
   function normalizedValue(row,moduleId,idOrRef){var id=field(idOrRef)?idOrRef:canonicalId(moduleId,idOrRef),v=value(row,moduleId,id);return id?normalizeByType(field(id).type,v):'';}
   function project(row,moduleId,fieldIds){
@@ -281,7 +303,7 @@
   function profile(name){var p=JOIN_PROFILES[name];return p?{fields:p.fields.slice(),note:p.note}:null;}
 
   return Object.freeze({
-    version:VERSION,fields:FIELDS,joinProfiles:JOIN_PROFILES,token:token,label:label,field:field,canonicalId:canonicalId,bindingFor:bindingFor,
+    version:VERSION,fields:FIELDS,joinProfiles:JOIN_PROFILES,token:token,label:label,field:field,canonicalId:canonicalId,bindingFor:bindingFor,valueReader:valueReader,
     value:value,canonicalValue:canonicalValue,normalizedValue:normalizedValue,project:project,canJoin:canJoin,compatibility:compatibility,
     requireJoinFields:requireJoinFields,keyFor:keyFor,joinRows:joinRows,enrichRow:enrichRow,registerModule:registerModule,registerField:registerField,moduleFields:moduleFields,profile:profile
   });

@@ -43,7 +43,8 @@
 const shared=require('../../../public/read-model-query');
 const rules=require('../../../public/business-rules');
 const dates=require('../../../public/date-dimension');
-const optionStats=require('../../../public/model-option-stats');
+// Sayım satırı (model · opsiyon · sipariş): veri kümesi başına kimlik dizini (C1).
+const modelOptionIndex=require('./model-option-index');
 // Alt toplam satırının FOB ortalaması istemcideki kolParseMoneyNum ile aynı ayrıştırıcıyı kullanır.
 const {kolParseMoneyNum}=require('../../../public/collection-model-groups');
 
@@ -243,7 +244,7 @@ function runOrdersFacets(dataset,rawRequest){
     if(failedIds.length>1)continue;
     const failed=failedIds[0]||null;
     if(!failed){
-      all.push(row);
+      all.push(i);
       for(const key of spec.sums)sums[key]+=shared.internals.toNum(row[key])||0;
       if(values)for(const value of columnValues(row,spec.column))values.add(value);
       if(footer)footer.add(row);
@@ -254,9 +255,8 @@ function runOrdersFacets(dataset,rawRequest){
     if(!failed||failed==='del')bump(kpi.del,delValue(row['Del. Type'])||'—');
     if(!failed||failed==='exf')exfPeriodHits(row,bounds,kpi.exf);
   }
-  const stats=optionStats.getModelOptionStats(all,{optionMode:'unique'});
-  const out={datasetRows:rows.length,total:all.length,none,sums,
-    stats:{rowCount:stats.rowCount,modelCount:stats.modelCount,optionCount:stats.optionCount,orderCount:optionStats.getOrderCount(all)}};
+  // all: eşleşen satırların veri kümesindeki sıra numaraları (getModelOptionStats + getOrderCount eşdeğeri).
+  const out={datasetRows:rows.length,total:all.length,none,sums,stats:modelOptionIndex.modelOptionStats(rows,all)};
   if(kpi)out.kpi=kpi;
   if(footer)out.footer=footer.result();
   if(distinct.length)out.distinct=Object.fromEntries(distinct.map(([key,set])=>[key,[...set].sort(rules.compareChronologicalValues)]));

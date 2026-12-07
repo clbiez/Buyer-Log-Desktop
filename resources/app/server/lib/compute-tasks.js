@@ -100,6 +100,10 @@ function backlogRowsResult(kind,data,rows,columns,customDimensions,mapDetails){
 function buildBacklog(kind,source,data){
   data=withSourceOverrides(source,data);
   const options=data.options||{},overrides=data.overrides||{},target=data.target||'backlog';
+  // Satır belleği isabeti siparişleri okumaz: kapsam (tarih yaması + ufuk + yetki süzmesi) isabetten sonra kurulur.
+  const memoKey=['export','v3-items','delivery-items','rows'].includes(kind)?rowsMemoKey(source,data):null;
+  const memo=memoKey?takeRowsMemo(memoKey):null;
+  if(memo)return backlogRowsResult(kind,data,memo.rows,memo.columns,memo.customDimensions,false);
   let orders=kind==='source-columns'?(data.access?access.filterRows(data.access,parse.applyDateOverrides(rawOrders(source,target),overrides)):parse.applyDateOverrides(rawOrders(source,target),overrides)):scopedOrders(source,target,data);
   const antrepo=antrepoFor(source,target),mapDetails=kind==='map-details';
   if(mapDetails){
@@ -108,9 +112,6 @@ function buildBacklog(kind,source,data){
     orders=orders.filter(row=>wanted.has(parse.orderLineKeyOf(row)));kind='export';
   }
   if(kind==='detail')return {headers:data.headers,rows:parse.buildBacklogDetailRows(orders,antrepo,overrides,data.selector,{includeInternalMeta:true})};
-  const memoKey=!mapDetails&&['export','v3-items','delivery-items','rows'].includes(kind)?rowsMemoKey(source,data):null;
-  const memo=memoKey?takeRowsMemo(memoKey):null;
-  if(memo)return backlogRowsResult(kind,data,memo.rows,memo.columns,memo.customDimensions,false);
   const custom=parse.backlogCustomDimensionContext(orders,antrepo);
   if(kind==='source-columns')return {columns:custom.customDimensions,defaultHeaders:data.headers};
   const query=parse.prepareBacklogQuery(orders,antrepo,overrides,options,custom,kind==='grouped'&&(!options.lazyDimensions||options.valueDimensions?.length>0));

@@ -6689,6 +6689,8 @@ cpComputedServiceGetter = require('./lib/read-model/cp-computed-routes')(app, {
   contextSources: cpDecisionContextSources,
   // #1077: CP isteği kullanıcı işidir; spekülatif ön ısıtmayı keser (ölçüm: açılışta CP −10,7 sn).
   runReadModelCompute: readModelPrewarm.runCompute,
+  // Erken pencere (akış G): pencere satırlarıyla sınırlı görsel kaydı; /api/model-images/registry/cp ile aynı kaynak.
+  loadCpImagemap: () => loadOverrides().imagemap || {},
   rowPatchLog: { chain: (...args) => cpRowPatchLog().chain(...args) },
   onRowPatchMismatch: info => logRuntimeFailure('cpRowPatchMismatch', Object.assign(new Error('CP satır yaması gerçek nesille uyuşmadı / CP row patch did not match the real generation'), { detail: info })),
 });
@@ -6705,6 +6707,7 @@ require('./routes/read-model-routes')(app, {
 require('./lib/read-model/global-flow-routes')(app, {
   userAccess, assertSourceFilters, prepareComputeBacklog, backlogReadConsumer, apiError, sendComputedResponse,
   getComputeReads: () => computeReads,
+  getComputeReadGuard: () => computeReadGuard,
   runReadModelCompute: readModelPrewarm.runCompute,
 });
 // Backlog Genel Bakış (V3) okuma modeli (#1079 WS6c): POST /api/read-model/backlog/v3.

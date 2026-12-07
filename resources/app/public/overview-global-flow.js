@@ -1041,7 +1041,7 @@ const state={
   frame:0,lastFrame:0,observers:[],inView:true,dirty:false,refreshTimer:0,savePrefsTimer:0,searchTimer:0,
   worldPolygons:[],worldLoading:true,worldError:'',worldRevision:0,transitRules:[],transitRulesLoaded:false,
   expandedNodeKey:'',lastDragMoved:false,orbHandle:null,paletteCache:null,paletteRevision:0,
-  base:null,scene:null,sourceCache:new Map(),sourceIncomplete:false,lastBacklogRows:null,lastBacklogSignature:'',refreshSeq:0,readModelBase:null,modelRules:null,modelDay:'',
+  base:null,scene:null,sourceCache:new Map(),sourceIncomplete:false,lastBacklogRows:null,lastBacklogSignature:'',refreshSeq:0,readModelBase:null,readModelPending:null,modelRules:null,modelDay:'',
   engine:'buyerlog',earth:normalizeEarthPrefs(),selection:'',earthCtl:null,earthStarting:null,earthLoading:false,earthError:'',earthIdleTimer:0,earthPendingViewport:null,earthVisibilityKnown:false,
   workspaceActive:true
 };
@@ -1134,13 +1134,23 @@ async function fetchReadModelRecords(query,etag){
    arka uç aynı projeksiyonu tutuyorsa gövdesiz 304 gelir ve yalnız hidrasyon
    tekrarlanır. */
 async function readModelBacklogPartials(query,force){
-  const key=JSON.stringify(query),api=cpPriorityIndexApi(),priority=api&&typeof api.revision==='function'?String(api.revision()):'';
+  const key=JSON.stringify(query);
+  /* Aynı sorgunun yoldaki isteği beklenir (akış H, 2026-12-06): ilk yanıt gelmeden
+     öncelik dizini değişirse ETag'siz ikinci tam istek atılmaz; yanıt gelince karar
+     aşağıda olağan yoldan verilir (öncelik değiştiyse koşullu istek → aynı veride 304).
+     Elle yenileme ve farklı sorgu paylaşmaz. */
+  const pending=state.readModelPending;
+  if(!force&&pending&&pending.key===key)await pending.promise.catch(()=>{});
+  const api=cpPriorityIndexApi(),priority=api&&typeof api.revision==='function'?String(api.revision()):'';
   let base=state.readModelBase;
   if(force||!base||base.key!==key||base.priority!==priority){
     const etag=!force&&base&&base.key===key?base.etag:'';
-    const [result]=await Promise.all([fetchReadModelRecords(query,etag),ensureDecisionEngine()]);
-    if(!result.notModified)base={key,payload:result.payload,etag:result.etag,priority:null,records:null};
-    state.readModelBase=base;
+    const request=Promise.all([fetchReadModelRecords(query,etag),ensureDecisionEngine()]).then(([result])=>{
+      if(!result.notModified)base={key,payload:result.payload,etag:result.etag,priority:null,records:null};
+      state.readModelBase=base;
+    });
+    const entry={key,promise:request};state.readModelPending=entry;
+    try{await request;}finally{if(state.readModelPending===entry)state.readModelPending=null;}
   }else await ensureDecisionEngine();
   if(!base.records||base.priority!==priority){base.records=hydrateReadModelRecords(base.payload);base.priority=priority;}
   return base.records;

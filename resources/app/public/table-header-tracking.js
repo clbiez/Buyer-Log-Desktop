@@ -20,6 +20,10 @@
     const paneRight=pane?viewport.left+wrap.clientLeft+pane:Infinity;
     const freezeRight=frozenEdge?Math.min(frozenEdge.getBoundingClientRect().right,paneRight):viewport.left;
     const frozenView={left:viewport.left,right:Math.min(viewport.right,paneRight)};
+    // Üç geçiş: etiketleri kur (yaz) → tüm başlık ölçülerini oku → stilleri yaz. Sabit yerleşimli
+    // tabloda grup başlığının yatay geometrisi etikete bağlı değildir; başlık başına oku-yaz-oku her
+    // grupta ayrı bir zorunlu yerleşim üretiyordu (CP: çizim başına 7 yerleşim, 30–45 ms).
+    const tracked=[];
     thead.querySelectorAll('tr.groupRow th[data-grp]').forEach(th=>{
       let label=th.querySelector(':scope > .blGroupFollowLabel');
       if(!label){
@@ -30,8 +34,12 @@
         th.insertBefore(label,nodes[0]);
         nodes.forEach(node=>label.appendChild(node));
       }
+      tracked.push({th,label});
+    });
+    tracked.forEach(item=>{item.rect=item.th.getBoundingClientRect();});
+    tracked.forEach(({th,label,rect})=>{
       const frozen=th.classList.contains('frzL');
-      const result=computeTrack(th.getBoundingClientRect(),frozen?frozenView:viewport,freezeRight,frozen);
+      const result=computeTrack(rect,frozen?frozenView:viewport,freezeRight,frozen);
       // 'visible' yazılmaz: gizli bir ata (ör. modül yüklenirken bölüm) etiketi de gizlemeli.
       label.style.visibility=result.visible?'':'hidden';
       if(result.visible){

@@ -12,9 +12,14 @@
  *   SOURCE_FILTER_REQUIRED · 413 READ_MODEL_BODY_TOO_LARGE · 503 COMPUTE_QUEUE_BUSY
  * POST /api/read-model/cp/query · /api/read-model/cp/facets (alt PR 2) — pencereli okuma:
  *   gövde { version:1, lang?, query|facets:<cp-query.js> } · yanıt { ok, version, generation, timing, result }.
+ *   Yalnız query: gövdede `imageRegistry:true` → result.imageRegistry = { ok, imagemap, scopeKeys }: YALNIZ dönen
+ *   pencere satırlarının PLM+renk anahtarlarıyla sınırlı güncel görsel kaydı (/api/model-images/registry/cp ile aynı
+ *   sözleşme ve alan yetkisi; tüm imagemap sızmaz). İstemci tam satırlar yokken pencereyi çizmeden önce uygular.
+ *   Kayıt okunamazsa istek başarısız olur (kayıtsız satır dönmez).
  * Global 100 MB JSON ayrıştırıcısından ÖNCE kaydolur; kendi 1 MB sınırını uygular.
  */
 const express=require('express');
+const {scopedCpImageRegistry}=require('../cp-image-startup-registry');
 const STALE_ATTEMPTS=3;
 
 function sendError(res,status,code,tr,en,detail){
@@ -63,7 +68,15 @@ module.exports=function registerCpComputedRoutes(app,deps){
       try{
         for(let attempt=1;;attempt++){
           try{
-            const out=await getService()[kind](req,req.body,{signal:controller.signal});
+            // Görsel kaydı bayrağı servis doğrulayıcısına gitmez (gövde sözleşmesi katı).
+            const wantsImages=kind==='query'&&req.body&&req.body.imageRegistry===true;
+            let body=req.body;
+            if(wantsImages){body={...req.body};delete body.imageRegistry;}
+            const out=await getService()[kind](req,body,{signal:controller.signal});
+            if(wantsImages){
+              if(typeof deps.loadCpImagemap!=='function')throw Object.assign(new Error('CP görsel kaydı okunamıyor. / CP image registry is unavailable.'),{code:'CP_IMAGE_REGISTRY_UNAVAILABLE',statusCode:503,errorEn:'CP image registry is unavailable.'});
+              out.result.imageRegistry={ok:true,...scopedCpImageRegistry(out.result.rows,deps.loadCpImagemap())};
+            }
             // Tanı: rota girişinden yanıta (gövde ayrıştırma + erişim hazırlığı + servis), deneme sayısı.
             out.timing={...(out.timing||{}),route:{prepareMs,totalMs:Date.now()-received,attempt}};
             return send(res,out,kind);

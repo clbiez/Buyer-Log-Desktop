@@ -87,12 +87,24 @@ function asasVersion(req,runtime,rowCount){
   const identity=JSON.stringify([sourceUserId(req),profile.id||user.id||'',profile.dataScope||null,profile.scopes||null,profile.delegatedUserIds||null,String(runtime&&runtime.lflLoadedAt||''),rowCount]);
   return createHash('sha256').update(identity).digest('hex').slice(0,24);
 }
+/* PLM BOM dosyası yokken plmBomStore.load() her çağrıda YENİ boş depo döndürür;
+   nesne kimliğiyle karşılaştırma her istekte zenginleştirmeyi baştan kuruyordu
+   (30k satırda istek başına ~0,9 sn eşzamanlı iş). Model içermeyen her depo aynı
+   çıktıyı üretir (attachToRows/detailsForRows yalnız store.models okur); bu yüzden
+   tek kimlikte birleşir. Dolu depo ve okunamayan depo (null) kendi kimliğini korur. */
+const EMPTY_PLM_STORE_IDENTITY=Object.freeze({emptyPlmStore:true});
+function plmStoreIdentity(store){
+  if(!store)return store;
+  const models=store.models;
+  if(models&&typeof models==='object')for(const key in models)if(hasOwn(models,key))return store;
+  return EMPTY_PLM_STORE_IDENTITY;
+}
 function lflResponse(runtime,scopedRows){
   const rows=Array.isArray(runtime&&runtime.lflRows)?runtime.lflRows:[];
   let store=null;
   try{store=plmBomStore.load();}catch(err){console.warn('[LFL] PLM BOM deposu okunamadı:',err&&err.message);}
-  const hit=lflResponseCache.get(rows);
-  let entry=hit&&hit.store===store&&hit.asasOrders===runtime.asasOrders&&hit.asasOrdersByTarget===runtime.asasOrdersByTarget&&hit.lflMeta===runtime.lflMeta?hit:null;
+  const hit=lflResponseCache.get(rows),storeIdentity=plmStoreIdentity(store);
+  let entry=hit&&hit.storeIdentity===storeIdentity&&hit.asasOrders===runtime.asasOrders&&hit.asasOrdersByTarget===runtime.asasOrdersByTarget&&hit.lflMeta===runtime.lflMeta?hit:null;
   if(!entry){
     const imageAware=attachModelImageIdentities(rows,modelImageIdentityOrders(runtime));
     let enriched=withLflSupplierPrices(imageAware);
@@ -101,7 +113,7 @@ function lflResponse(runtime,scopedRows){
     const byRow=new Map();rows.forEach((row,index)=>byRow.set(row,withoutAsasBag(enriched[index])));
     // PLM Kumaş / Artwork metinleri model başına bir kez taşınır; istemci PLM ID ile eşler (lfl.js).
     const base=withFabricDimensions(runtime.lflMeta||{},enriched);
-    entry={store,asasOrders:runtime.asasOrders,asasOrdersByTarget:runtime.asasOrdersByTarget,lflMeta:runtime.lflMeta,byRow,
+    entry={storeIdentity,asasOrders:runtime.asasOrders,asasOrdersByTarget:runtime.asasOrdersByTarget,lflMeta:runtime.lflMeta,byRow,
       meta:{...base,asasHeaders:asasHeadersOf(rows),dimensions:{...(base.dimensions||{}),plmFabrics:[...new Set(Object.values(plmDetails).map(item=>item.plmFabric).filter(Boolean))].sort(),plmArtworks:[...new Set(Object.values(plmDetails).map(item=>item.plmArtwork).filter(Boolean))].sort()},plmDetails}};
     lflResponseCache.set(rows,entry);
   }

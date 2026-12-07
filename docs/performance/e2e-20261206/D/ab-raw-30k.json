@@ -1,0 +1,1615 @@
+{
+ "run1-M.json": {
+  "server": {
+   "refreshColdMs": 20624,
+   "apiLflWarm1Ms": 1728,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 1470,
+   "apiLflWarm3Ms": 1342
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 33,
+    "settledMs": 2957,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 1175,
+    "longTaskMaxMs": 962,
+    "longTasks": [
+     125,
+     88,
+     962
+    ],
+    "fetchCount": 2,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1256,
+      "kb": 1854
+     },
+     {
+      "url": "/api/shared-revisions?_=1796529088372",
+      "ms": 6,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 26,
+    "settledMs": 746,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 528,
+    "longTaskMaxMs": 528,
+    "longTasks": [
+     528
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 26,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 21,
+    "settledMs": 223,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 190,
+    "longTaskMaxMs": 190,
+    "longTasks": [
+     190
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 4,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 95,
+    "settledMs": 95,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 82,
+    "longTaskMaxMs": 82,
+    "longTasks": [
+     82
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 73,
+    "settledMs": 73,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 64,
+    "longTaskMaxMs": 64,
+    "longTasks": [
+     64
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run2-C.json": {
+  "server": {
+   "refreshColdMs": 21047,
+   "apiLflWarm1Ms": 576,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 529,
+   "apiLflWarm3Ms": 533
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 18,
+    "settledMs": 1802,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 741,
+    "longTaskMaxMs": 578,
+    "longTasks": [
+     92,
+     71,
+     578
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1017,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 20,
+    "settledMs": 506,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 342,
+    "longTaskMaxMs": 342,
+    "longTasks": [
+     342
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 22,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 30,
+    "settledMs": 134,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 92,
+    "longTaskMaxMs": 92,
+    "longTasks": [
+     92
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 5,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 96,
+    "settledMs": 96,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 83,
+    "longTaskMaxMs": 83,
+    "longTasks": [
+     83
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 45,
+    "settledMs": 45,
+    "longTaskCount": 0,
+    "longTaskTotalMs": 0,
+    "longTaskMaxMs": 0,
+    "longTasks": [],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run3-C.json": {
+  "server": {
+   "refreshColdMs": 19797,
+   "apiLflWarm1Ms": 546,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 484,
+   "apiLflWarm3Ms": 461
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 40,
+    "settledMs": 2166,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 886,
+    "longTaskMaxMs": 665,
+    "longTasks": [
+     130,
+     91,
+     665
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1223,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 31,
+    "settledMs": 589,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 411,
+    "longTaskMaxMs": 411,
+    "longTasks": [
+     411
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 25,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 19,
+    "settledMs": 141,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 99,
+    "longTaskMaxMs": 99,
+    "longTasks": [
+     99
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 5,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 153,
+    "settledMs": 153,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 137,
+    "longTaskMaxMs": 137,
+    "longTasks": [
+     137
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 48,
+    "settledMs": 48,
+    "longTaskCount": 0,
+    "longTaskTotalMs": 0,
+    "longTaskMaxMs": 0,
+    "longTasks": [],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run4-M.json": {
+  "server": {
+   "refreshColdMs": 19956,
+   "apiLflWarm1Ms": 1682,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 1283,
+   "apiLflWarm3Ms": 1383
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 80,
+    "settledMs": 2321,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 981,
+    "longTaskMaxMs": 835,
+    "longTasks": [
+     85,
+     61,
+     835
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1237,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 36,
+    "settledMs": 687,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 460,
+    "longTaskMaxMs": 460,
+    "longTasks": [
+     460
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 23,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 31,
+    "settledMs": 255,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 210,
+    "longTaskMaxMs": 210,
+    "longTasks": [
+     210
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 10,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 163,
+    "settledMs": 355,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 140,
+    "longTaskMaxMs": 140,
+    "longTasks": [
+     140
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/shared-revisions?_=1796529424697",
+      "ms": 6,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 78,
+    "settledMs": 78,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 69,
+    "longTaskMaxMs": 69,
+    "longTasks": [
+     69
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run5-M.json": {
+  "server": {
+   "refreshColdMs": 21115,
+   "apiLflWarm1Ms": 1495,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 1486,
+   "apiLflWarm3Ms": 1324
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 25,
+    "settledMs": 2219,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 920,
+    "longTaskMaxMs": 765,
+    "longTasks": [
+     86,
+     69,
+     765
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1262,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 37,
+    "settledMs": 791,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 546,
+    "longTaskMaxMs": 546,
+    "longTasks": [
+     546
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 27,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 16,
+    "settledMs": 253,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 218,
+    "longTaskMaxMs": 218,
+    "longTasks": [
+     218
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 9,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 111,
+    "settledMs": 490,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 96,
+    "longTaskMaxMs": 96,
+    "longTasks": [
+     96
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/shared-revisions?_=1796529537966",
+      "ms": 6,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 121,
+    "settledMs": 121,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 106,
+    "longTaskMaxMs": 106,
+    "longTasks": [
+     106
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run6-C.json": {
+  "server": {
+   "refreshColdMs": 20377,
+   "apiLflWarm1Ms": 661,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 472,
+   "apiLflWarm3Ms": 622
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 32,
+    "settledMs": 2156,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 919,
+    "longTaskMaxMs": 728,
+    "longTasks": [
+     115,
+     76,
+     728
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1189,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 23,
+    "settledMs": 710,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 532,
+    "longTaskMaxMs": 532,
+    "longTasks": [
+     532
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 30,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 15,
+    "settledMs": 190,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 155,
+    "longTaskMaxMs": 155,
+    "longTasks": [
+     155
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 4,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 105,
+    "settledMs": 515,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 90,
+    "longTaskMaxMs": 90,
+    "longTasks": [
+     90
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/shared-revisions?_=1796529651167",
+      "ms": 11,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 54,
+    "settledMs": 54,
+    "longTaskCount": 0,
+    "longTaskTotalMs": 0,
+    "longTaskMaxMs": 0,
+    "longTasks": [],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run7-C.json": {
+  "server": {
+   "refreshColdMs": 20396,
+   "apiLflWarm1Ms": 672,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 538,
+   "apiLflWarm3Ms": 525
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 26,
+    "settledMs": 1744,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 687,
+    "longTaskMaxMs": 528,
+    "longTasks": [
+     88,
+     71,
+     528
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1018,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 21,
+    "settledMs": 525,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 355,
+    "longTaskMaxMs": 355,
+    "longTasks": [
+     355
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 24,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 13,
+    "settledMs": 130,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 102,
+    "longTaskMaxMs": 102,
+    "longTasks": [
+     102
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 4,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 94,
+    "settledMs": 94,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 81,
+    "longTaskMaxMs": 81,
+    "longTasks": [
+     81
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 43,
+    "settledMs": 43,
+    "longTaskCount": 0,
+    "longTaskTotalMs": 0,
+    "longTaskMaxMs": 0,
+    "longTasks": [],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ },
+ "run8-M.json": {
+  "server": {
+   "refreshColdMs": 19752,
+   "apiLflWarm1Ms": 1337,
+   "apiLflBytes": 25989525,
+   "apiLflWarm2Ms": 1354,
+   "apiLflWarm3Ms": 1107
+  },
+  "transitions": [
+   {
+    "label": "first:lfl",
+    "firstFrameMs": 31,
+    "settledMs": 2341,
+    "longTaskCount": 3,
+    "longTaskTotalMs": 943,
+    "longTaskMaxMs": 823,
+    "longTasks": [
+     50,
+     70,
+     823
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/lfl",
+      "ms": 1297,
+      "kb": 1854
+     }
+    ]
+   },
+   {
+    "label": "first:priceanalysis",
+    "firstFrameMs": 22,
+    "settledMs": 661,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 454,
+    "longTaskMaxMs": 454,
+    "longTasks": [
+     454
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/merch-hierarchy",
+      "ms": 22,
+      "kb": 2
+     }
+    ]
+   },
+   {
+    "label": "first:manufacturers",
+    "firstFrameMs": 23,
+    "settledMs": 207,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 176,
+    "longTaskMaxMs": 176,
+    "longTasks": [
+     176
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/email-groups",
+      "ms": 4,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:lfl",
+    "firstFrameMs": 100,
+    "settledMs": 424,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 87,
+    "longTaskMaxMs": 87,
+    "longTasks": [
+     87
+    ],
+    "fetchCount": 1,
+    "fetchTop": [
+     {
+      "url": "/api/shared-revisions?_=1796529866519",
+      "ms": 5,
+      "kb": 0
+     }
+    ]
+   },
+   {
+    "label": "repeat:priceanalysis",
+    "firstFrameMs": 93,
+    "settledMs": 93,
+    "longTaskCount": 1,
+    "longTaskTotalMs": 85,
+    "longTaskMaxMs": 85,
+    "longTasks": [
+     85
+    ],
+    "fetchCount": 0,
+    "fetchTop": []
+   }
+  ],
+  "hashes": {
+   "apiLfl": "36e883ba3ec85c26",
+   "lfl:tr-fisher": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "lfl:tr-weighted": {
+    "workbook": "5cdf08d11fda360d",
+    "text": "d4ddc39c2a10d9c5",
+    "workbookBytes": 4814908,
+    "textBytes": 6926
+   },
+   "lfl:tr-country2": {
+    "workbook": "12d738989833fd89",
+    "text": "98628687ef48e28a",
+    "workbookBytes": 1456765,
+    "textBytes": 5768
+   },
+   "lfl:tr-country2-class3": {
+    "workbook": "eec3a7990cfe745a",
+    "text": "91b46eb836069b68",
+    "workbookBytes": 856222,
+    "textBytes": 5255
+   },
+   "lfl:en-country2-class3": {
+    "workbook": "9a53b3369234e785",
+    "text": "cf29b4f3edef6894",
+    "workbookBytes": 856232,
+    "textBytes": 5354
+   },
+   "lfl:en-weighted-country2-class3": {
+    "workbook": "27d85f6a8c6515aa",
+    "text": "ddf8c313f00faf14",
+    "workbookBytes": 856240,
+    "textBytes": 5356
+   },
+   "lfl:en-reset": {
+    "workbook": "cc8fad6345bfe356",
+    "text": "36459ec322af0314",
+    "workbookBytes": 4814907,
+    "textBytes": 7026
+   },
+   "lfl:tr-reset": {
+    "workbook": "d2a29304852ff946",
+    "text": "b295b29f4da14722",
+    "workbookBytes": 4814897,
+    "textBytes": 6923
+   },
+   "psa:tr": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-overview": {
+    "model": "0f322066baa291a7",
+    "text": "bfbf2baaba51f995",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-advantage": {
+    "model": "0f322066baa291a7",
+    "text": "2d17b4dcf93a3b7a",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-scorecard": {
+    "model": "0f322066baa291a7",
+    "text": "18e569e572eb0b36",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-movement": {
+    "model": "0f322066baa291a7",
+    "text": "1fb804558e8b6ae1",
+    "modelBytes": 47850952
+   },
+   "psa:tr-tab-relations": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-USD": {
+    "model": "0f322066baa291a7",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47850952
+   },
+   "psa:tr-cur-TRY": {
+    "model": "af91fca21000445d",
+    "text": "9d58d9a024c7bf6d",
+    "modelBytes": 47849212
+   },
+   "psa:en": {
+    "model": "af91fca21000445d",
+    "text": "903d47081a0ef2a0",
+    "modelBytes": 47849212
+   },
+   "manufacturers:tr": {
+    "text": "b4c04551347174e6",
+    "textBytes": 2743
+   }
+  },
+  "rendererHeapMiB": 326,
+  "status": "passed",
+  "errors": []
+ }
+}

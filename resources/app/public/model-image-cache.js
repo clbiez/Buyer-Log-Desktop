@@ -7,7 +7,16 @@
 
   options=options||{};
 
-  const CACHE_NAME='buyer-log-model-thumbnails-v2';
+  /* DİSK ÖNBELLEĞİ HESABA AİTTİR. Küçük resimler eskiden origin genelinde tek
+     bir CacheStorage'a ('…-v2') yazılıyor ve sunucu yetkisinden ÖNCE
+     okunuyordu: aynı cihaz/tarayıcı profilindeki başka bir hesap, hatta
+     oturumsuz bir sayfa, özel sahipli bir görselin küçük resmini alabiliyordu.
+     Artık her hesap kendi önbelleğini kullanır; kimlik bilinmiyorsa diske ne
+     yazılır ne de diskten okunur (yetkinin tek kaynağı sunucudur) ve özel
+     (`no-store`) görsellerin küçük resmi diske hiç girmez. Eski ortak
+     önbellek içinde kimin görseli olduğu bilinemediği için açılışta silinir. */
+  const CACHE_FAMILY='buyer-log-model-thumbnails',CACHE_PREFIX=`${CACHE_FAMILY}-v3:`;
+  const LEGACY_CACHE_NAMES=[`${CACHE_FAMILY}-v1`,`${CACHE_FAMILY}-v2`];
   const THUMB_MAX_DIMENSION=Math.min(256,Math.max(32,Number(options.thumbnailMaxDimension)||256));
   const THUMB_MEMORY_LIMIT=Math.max(1,Number(options.thumbnailMemoryLimit)||256);
   const ORIGINAL_MEMORY_LIMIT=Math.max(1,Number(options.originalMemoryLimit)||24);
@@ -16,6 +25,11 @@
   const RequestCtor=env.Request||globalThis.Request,ResponseCtor=env.Response||globalThis.Response;
 
   const clean=value=>String(value==null?'':value).trim();
+  // Kimlik sunucudan gelir (/user-context.js, /api/current-user) ve her
+  // kullanımda yeniden okunur: başka sekmedeki hesap değişimi sayfa
+  // yenilenmeden de buraya yansır.
+  const ownerId=()=>clean(env.BL_USER_CONTEXT&&env.BL_USER_CONTEXT.id);
+  const diskCacheName=(owner=ownerId())=>owner?`${CACHE_PREFIX}${encodeURIComponent(owner)}`:'';
   // Registry anahtarları server/lib/parse.js içindeki turknorm ile üretilir.
   // Locale upper-case (özellikle i/İ) kullanmak istemci ile sunucunun farklı
   // anahtar üretmesine yol açar; model görseli diskte olduğu halde görünmez.
@@ -231,8 +245,32 @@
     const digest=crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`${THUMB_MAX_DIMENSION}:${desc.source}`))),byte=>byte.toString(16).padStart(2,'0')).join(''):encodeURIComponent(desc.source);
     return new RequestCtor(`${origin}/.buyer-log-cache/model-thumb/${digest}/${desc.version}.webp`,{credentials:'same-origin'});
   };
-  const openDisk=async()=>env.caches&&typeof env.caches.open==='function'?env.caches.open(CACHE_NAME):null;
+  const openDisk=async owner=>{const name=diskCacheName(owner);return name&&env.caches&&typeof env.caches.open==='function'?env.caches.open(name):null;};
+  // Bu cihazdaki bütün Buyer Log küçük resim önbellekleri (eski ortak adlar dahil).
+  const diskCacheNames=async()=>{
+    const names=new Set([...LEGACY_CACHE_NAMES,diskCacheName()]);
+    try{if(env.caches&&typeof env.caches.keys==='function')for(const name of await env.caches.keys())if(clean(name).startsWith(CACHE_FAMILY))names.add(clean(name));}catch(_){}
+    names.delete('');return [...names];
+  };
+  const isOwnedDiskName=name=>name.startsWith(CACHE_PREFIX);
+  // Silme hiçbir veriyi açığa çıkarmaz; kimlikten bağımsız çalışır.
+  const legacyDiskPurged=(async()=>{
+    if(!env.caches||typeof env.caches.delete!=='function')return;
+    for(const name of await diskCacheNames())if(!isOwnedDiskName(name))try{await env.caches.delete(name);}catch(_){}
+  })().catch(()=>{});
+  const dropMemory=()=>{
+    for(const [,entry] of thumbnailMemory)revoke(entry);
+    thumbnailMemory.clear();originalMemory.clear();thumbnailInFlight.clear();originalInFlight.clear();
+  };
+  // Bellekteki küçük resimler onları yükleyen hesaba aittir; hesap değişince bırakılır.
+  let memoryOwner=ownerId();
+  const currentOwner=()=>{const owner=ownerId();if(owner!==memoryOwner){memoryOwner=owner;dropMemory();}return owner;};
   const cancelled=()=>Object.assign(new Error('Model image state was reset.'),{code:'BL_IMAGE_CANCELLED'});
+  const cacheControlAllowsDisk=value=>{
+    const directives=clean(value).toLowerCase();
+    if(!directives||/(?:^|[\s,])no-(?:store|cache)(?:$|[\s,;=])/.test(directives))return false;
+    return /(?:^|[\s,])immutable(?:$|[\s,;])/.test(directives)||/(?:^|[\s,])max-age=0*[1-9]/.test(directives);
+  };
 
   async function browserThumbnailer(blob){
     if(typeof env.createImageBitmap==='function'&&typeof env.OffscreenCanvas==='function'){
@@ -267,33 +305,46 @@
   }
   async function getThumbnail(input){
     const desc=descriptor({...input,source:imageUrl(input&&input.source)});if(!isSource(desc.source))return '';
+    const owner=currentOwner();
     const hit=touch(thumbnailMemory,desc.source);if(hit)return hit.url;
     if(thumbnailInFlight.has(desc.source))return thumbnailInFlight.get(desc.source);
     const pending=(async()=>{
-      let disk=null,blob=null;const request=await cacheRequest(desc);
-      try{disk=await openDisk();const response=request&&await disk?.match(request);if(response)blob=await response.blob();}catch(_){}
+      // Sıfırlanan ya da hesabı değişen iş ne belleğe ne diske teslim edilir.
+      const stale=()=>thumbnailInFlight.get(desc.source)!==pending||ownerId()!==owner;
+      let disk=null,blob=null;const request=owner?await cacheRequest(desc):null;
+      try{disk=request?await openDisk(owner):null;const response=disk&&await disk.match(request);if(response)blob=await response.blob();}catch(_){}
       if(!blob){
         const response=await env.fetch(desc.source,{cache:'force-cache',credentials:'same-origin'});
         if(!response?.ok)throw new Error('Image could not be loaded.');
+        /* Küçük resim diske yalnız sunucu yanıtı açıkça kalıcı dediğinde
+           (`immutable` / `max-age`) yazılır; `no-store`/`no-cache` diyen (özel
+           sahipli görsel) ya da hiçbir şey demeyen yanıt yazılmaz. Disk önbelleği
+           sayfanın bildiği kimliğe göre ayrılır, yanıtı ise oturum çerezi
+           yetkilendirir; başka sekmede hesap değişince ikisi ayrışabilir ve
+           çıkıştan sonra da diskte kalan kopya sunucuya sorulmadan okunurdu.
+           Bellekteki kopya sayfayla birlikte biter. `data:` kaynağı içeriğin
+           kendisidir (anahtar = içerik), sunucu yetkisi taşımaz. */
+        const persist=/^data:/i.test(desc.source)||cacheControlAllowsDisk(response.headers?.get?.('cache-control'));
         blob=await thumbnailer(await response.blob());
-        if(thumbnailInFlight.get(desc.source)!==pending)throw cancelled();
-        try{if(disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
+        if(stale())throw cancelled();
+        try{if(persist&&disk&&request&&ResponseCtor){await disk.put(request,new ResponseCtor(blob));await trimDisk(disk);}}catch(_){}
       }
-      if(thumbnailInFlight.get(desc.source)!==pending){try{if(disk&&request)await disk.delete(request);}catch(_){}throw cancelled();}
+      if(stale()){try{if(disk&&request)await disk.delete(request);}catch(_){}throw cancelled();}
       const url=env.URL.createObjectURL(blob);
       remember(thumbnailMemory,desc.source,{url,source:desc.source,identity:desc.identity},THUMB_MEMORY_LIMIT,revoke);
       return url;
     })().finally(()=>{if(thumbnailInFlight.get(desc.source)===pending)thumbnailInFlight.delete(desc.source);});
     thumbnailInFlight.set(desc.source,pending);return pending;
   }
-  const peekThumbnail=source=>touch(thumbnailMemory,imageUrl(source))?.url||'';
+  const peekThumbnail=source=>{currentOwner();return touch(thumbnailMemory,imageUrl(source))?.url||'';};
   async function preloadOriginal(input){
     const desc=descriptor(input);if(!isSource(desc.source))return '';
+    const owner=currentOwner();
     if(touch(originalMemory,desc.key))return desc.source;
     if(originalInFlight.has(desc.key))return originalInFlight.get(desc.key);
     const pending=new Promise((resolve,reject)=>{
       const image=new env.Image();image.decoding='async';
-      image.onload=()=>{Promise.resolve(image.decode?.()).catch(()=>{}).finally(()=>{remember(originalMemory,desc.key,{image,source:desc.source,identity:desc.identity},ORIGINAL_MEMORY_LIMIT);resolve(desc.source);});};
+      image.onload=()=>{Promise.resolve(image.decode?.()).catch(()=>{}).finally(()=>{if(ownerId()===owner)remember(originalMemory,desc.key,{image,source:desc.source,identity:desc.identity},ORIGINAL_MEMORY_LIMIT);resolve(desc.source);});};
       image.onerror=()=>reject(new Error('Image could not be loaded.'));
       image.src=desc.source;
     }).finally(()=>originalInFlight.delete(desc.key));
@@ -362,29 +413,33 @@
     for(const source of sources)thumbnailInFlight.delete(source);
     for(const [key,entry] of [...thumbnailMemory])if(sources.has(entry.source)||identities.has(entry.identity)){thumbnailMemory.delete(key);revoke(entry);}
     for(const [key,entry] of [...originalMemory])if(sources.has(entry.source)||identities.has(entry.identity))originalMemory.delete(key);
-    const cache=await openDisk();if(!cache||typeof cache.keys!=='function')return;
-    for(const request of await cache.keys()){
-      const url=clean(request&&request.url);
-      if([...identities].some(value=>url.includes(`/model-thumb/${encodeURIComponent(value)}/`))||[...sources].some(value=>value&&url.endsWith(`/${sourceHash(value)}.webp`)))await cache.delete(request);
+    // Düşürülen görsel bu cihazdaki başka hesabın diskinden de geri gelmemelidir.
+    if(!env.caches||typeof env.caches.open!=='function')return;
+    for(const name of await diskCacheNames()){
+      if(!isOwnedDiskName(name))continue;
+      const cache=await env.caches.open(name);if(!cache||typeof cache.keys!=='function')continue;
+      for(const request of await cache.keys()){
+        const url=clean(request&&request.url);
+        if([...identities].some(value=>url.includes(`/model-thumb/${encodeURIComponent(value)}/`))||[...sources].some(value=>value&&url.endsWith(`/${sourceHash(value)}.webp`)))await cache.delete(request);
+      }
     }
   }
   /* v10.90 — TAM SIFIRLAMA. invalidate() belirli kaynak/kimlikleri düşürür;
      "Tüm Görselleri Sil" ise hangi kimliklerin var olduğunu artık bilmediğimiz
      bir durumdur (kayıt zaten boşaltıldı). Bu yüzden bellek haritaları, object
-     URL'leri ve Buyer Log'a AİT disk önbelleği (CacheStorage) bütünüyle
-     bırakılır. Aksi hâlde silinen bir görsel önbellekten geri gelebilir ya da
+     URL'leri ve Buyer Log'a AİT disk önbellekleri (CacheStorage; bu cihazdaki
+     bütün hesaplarınki) bütünüyle bırakılır. Aksi hâlde silinen bir görsel önbellekten geri gelebilir ya da
      aynı model/renk kimliğine yeni yüklenen görsel eski kopyanın altında
      kalabilirdi. */
   async function clearAll(){
-    for(const [,entry] of thumbnailMemory)revoke(entry);
-    thumbnailMemory.clear();originalMemory.clear();thumbnailInFlight.clear();originalInFlight.clear();
+    dropMemory();
     registryMap={};registryNamed.clear();
     try{
-      if(env.caches&&typeof env.caches.delete==='function')await env.caches.delete(CACHE_NAME);
-      else{const cache=await openDisk();if(cache&&typeof cache.keys==='function')for(const request of await cache.keys())await cache.delete(request);}
+      if(env.caches&&typeof env.caches.delete==='function'){for(const name of await diskCacheNames())await env.caches.delete(name);}
+      else{const cache=await openDisk(ownerId());if(cache&&typeof cache.keys==='function')for(const request of await cache.keys())await cache.delete(request);}
     }catch(_){}
     return true;
   }
   const stats=()=>({thumbnailMemoryEntries:thumbnailMemory.size,originalMemoryEntries:originalMemory.size,thumbnailInFlight:thumbnailInFlight.size,originalInFlight:originalInFlight.size});
-  return {buildDetailIndex,resolveDetailIdentity,resolveDetailImage,resolveDetailSource,identity,normalizeModelId,normalizeColourCode,canonicalImageKey,hasImageKey,resolveImageRef,setRegistryMap,patchRegistryMap,hasRegistryKey,resolveRegistrySource,imageUrl,imageUrlForRef,getThumbnail,peekThumbnail,preloadOriginal,getClipboardDataUrl,bind,fromImage,invalidate,clearAll,stats,CACHE_NAME};
+  return {buildDetailIndex,resolveDetailIdentity,resolveDetailImage,resolveDetailSource,identity,normalizeModelId,normalizeColourCode,canonicalImageKey,hasImageKey,resolveImageRef,setRegistryMap,patchRegistryMap,hasRegistryKey,resolveRegistrySource,imageUrl,imageUrlForRef,getThumbnail,peekThumbnail,preloadOriginal,getClipboardDataUrl,bind,fromImage,invalidate,clearAll,stats,diskCacheName:()=>diskCacheName(),legacyDiskPurged};
 });

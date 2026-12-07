@@ -1,0 +1,46 @@
+{
+ "cacheNamesBeforeMigration": {
+  "buyer-log-model-thumbnails-v2": 240
+ },
+ "cacheNamesAtEnd": {
+  "buyer-log-model-thumbnails-v3:moderator": 199
+ },
+ "reloadBootMs": 3619,
+ "scenarios": [
+  {
+   "label": "cp:after-reload-open",
+   "rowsMs": 4712,
+   "firstVisibleMs": 5466,
+   "allVisibleMs": 8260,
+   "imageRequests": 157,
+   "imageBytes": 33654292,
+   "byUrlType": {
+    "col:Fetch:immutable": 157
+   },
+   "longTaskTotalMs": 5932
+  },
+  {
+   "label": "koleksiyon:after-reload-open",
+   "rowsMs": 1033,
+   "firstVisibleMs": 1812,
+   "allVisibleMs": 2035,
+   "imageRequests": 42,
+   "imageBytes": 8981042,
+   "byUrlType": {
+    "col:Fetch:immutable": 29,
+    "col:Fetch:nostore": 13
+   },
+   "longTaskTotalMs": 1589
+  },
+  {
+   "label": "orders:after-reload-open",
+   "rowsMs": 635,
+   "firstVisibleMs": 635,
+   "allVisibleMs": 635,
+   "imageRequests": 0,
+   "imageBytes": 0,
+   "byUrlType": {},
+   "longTaskTotalMs": 832
+  }
+ ]
+}

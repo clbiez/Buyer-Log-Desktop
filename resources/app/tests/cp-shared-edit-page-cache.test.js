@@ -79,7 +79,10 @@ test('only order codes the caller already holds are evaluated (no out-of-scope d
 
 test('the CP client applies the list by the same order-code key as lineKeyOfRow', () => {
   const app = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
-  assert.match(app, /row\._canEditShared=!denied\.has\(lineKeyOfRow\(row\)\.split\('\|'\)\[0\]\)/);
+  // 2026-12-06: anahtarın ilk parçası lineCodeOfRow ile kurulur (aynı kod, model/renk normalleştirmesi yok);
+  // lineKeyOfRow ile birebir eşdeğerlik tests/startup-row-pass-equivalence-v20261206.test.js içinde sabitlenir.
+  assert.match(app, /row\._canEditShared=!denied\.has\(lineCodeOfRow\(row\)\)/);
+  assert.match(app, /function lineCodeOfRow\(row\)\{\n  if\(!row\) return '';\n  return String\(row\['Order Code'\]==null\?'':row\['Order Code'\]\)\.replace\(\/\\D\/g,''\)\.replace\(\/\^0\+\(\?=\\d\)\/,''\);\n\}/);
   assert.match(app, /if\(!rows\.length\|\|rows\.some\(row=>row&&row\._canEditShared!==undefined\)\)return false;/);
   const server = fs.readFileSync(path.join(__dirname, '../server/server.js'), 'utf8');
   assert.match(server, /app\.post\('\/api\/cp-shared-edit', userAccess\.requireArea\('cp'\), express\.json\(\{ limit: '8mb' \}\)/);
@@ -87,5 +90,5 @@ test('the CP client applies the list by the same order-code key as lineKeyOfRow'
   const worker=fs.readFileSync(path.join(__dirname,'../server/workers/compute-worker.js'),'utf8');
   assert.match(worker,/denied:access\.sharedEditDeniedCodes\(data\.params\.access,data\.params\.codes\)/);
   assert.match(fs.readFileSync(path.join(__dirname,'../server/lib/compute-access.js'),'utf8'),/ownership\.deniedOrderCodes/);
-  assert.match(app, /const codes=\[\.\.\.new Set\(rows\.map\(row=>row\?lineKeyOfRow\(row\)\.split\('\|'\)\[0\]:''\)\.filter\(Boolean\)\)\];/);
+  assert.match(app, /const codes=\[\.\.\.new Set\(rows\.map\(row=>row\?lineCodeOfRow\(row\):''\)\.filter\(Boolean\)\)\];/);
 });

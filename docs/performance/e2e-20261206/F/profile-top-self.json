@@ -1,0 +1,206 @@
+{
+ "cp:first-open": [
+  [
+   "(program) :0",
+   3809
+  ],
+  [
+   "(idle) :0",
+   2676
+  ],
+  [
+   "(garbage collector) :0",
+   466
+  ],
+  [
+   "querySelectorAll :0",
+   345
+  ],
+  [
+   "renderFullTable /app-main.js:9294",
+   251
+  ],
+  [
+   "(anon) /app-main.js:14868",
+   183
+  ],
+  [
+   "coerceDateLoose /app-main.js:1783",
+   166
+  ],
+  [
+   "getBoundingClientRect :0",
+   158
+  ],
+  [
+   "keyText /model-option-stats.js:20",
+   155
+  ],
+  [
+   "makeDateOnly /app-main.js:1758",
+   122
+  ],
+  [
+   "turknorm /app-main.js:14865",
+   105
+  ],
+  [
+   "norm /app-main.js:352",
+   102
+  ],
+  [
+   "(anon) /app-main.js:1830",
+   82
+  ],
+  [
+   "createObjectURL :0",
+   80
+  ],
+  [
+   "convertToBlob :0",
+   79
+  ],
+  [
+   "buildRow /app-main.js:9433",
+   79
+  ],
+  [
+   "(anon) /overview-global-flow.js:458",
+   75
+  ],
+  [
+   "valuesOf /column-schema.js:62",
+   68
+  ],
+  [
+   "suppFobMetaForRow /app-main.js:15031",
+   66
+  ],
+  [
+   "applyOrdersImportanceEditAccess /app-main.js:2807",
+   63
+  ],
+  [
+   "(anon) /column-schema.js:64",
+   59
+  ],
+  [
+   "dateOnlyFromDateObject /app-main.js:1764",
+   54
+  ],
+  [
+   "(anon) /app-main.js:10780",
+   50
+  ],
+  [
+   "(anon) /column-schema.js:145",
+   50
+  ],
+  [
+   "text /model-option-stats.js:13",
+   48
+  ]
+ ],
+ "cp:after-reload-open": [
+  [
+   "(program) :0",
+   3374
+  ],
+  [
+   "(idle) :0",
+   2492
+  ],
+  [
+   "(garbage collector) :0",
+   313
+  ],
+  [
+   "querySelectorAll :0",
+   227
+  ],
+  [
+   "get offsetHeight :0",
+   191
+  ],
+  [
+   "(anon) /app-main.js:14868",
+   183
+  ],
+  [
+   "getBoundingClientRect :0",
+   144
+  ],
+  [
+   "coerceDateLoose /app-main.js:1783",
+   138
+  ],
+  [
+   "createObjectURL :0",
+   121
+  ],
+  [
+   "turknorm /app-main.js:14865",
+   104
+  ],
+  [
+   "norm /app-main.js:352",
+   97
+  ],
+  [
+   "makeDateOnly /app-main.js:1758",
+   95
+  ],
+  [
+   "keyText /model-option-stats.js:20",
+   79
+  ],
+  [
+   "buildRow /app-main.js:9433",
+   68
+  ],
+  [
+   "suppFobMetaForRow /app-main.js:15031",
+   66
+  ],
+  [
+   "valuesOf /column-schema.js:62",
+   61
+  ],
+  [
+   "(anon) /app-main.js:1830",
+   56
+  ],
+  [
+   "applyCpStartupImageRegistry /app-main.js:2669",
+   50
+  ],
+  [
+   "cpImageRefFromOverride /app-main.js:4097",
+   48
+  ],
+  [
+   "(anon) /column-schema.js:145",
+   45
+  ],
+  [
+   "dateOnlyFromDateObject /app-main.js:1764",
+   43
+  ],
+  [
+   "selectionHasId /app-main.js:361",
+   41
+  ],
+  [
+   "applyCpSharedEditAccess /app-main.js:2700",
+   37
+  ],
+  [
+   "nonEmpty /column-schema.js:61",
+   36
+  ],
+  [
+   "(anon) /column-schema.js:64",
+   35
+  ]
+ ]
+}
