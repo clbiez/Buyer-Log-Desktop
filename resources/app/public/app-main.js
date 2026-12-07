@@ -386,7 +386,7 @@ function selectionSetId(selection,value,checked){
 // yalnızca önceden hazırlanmış terimler üzerinden yapılır.
 function parseTableSearchTerms(value){
   const normalize=value=>String(value==null?'':value).trim().toLocaleUpperCase('tr-TR')
-    .replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').toLowerCase();
+    .replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').toLowerCase().normalize('NFD').replace(/[\u0306-\u0308\u0327]/g,'');
   const parseCriterion=part=>{
     const raw=norm(part); if(!raw)return null;
     const marker=raw[0];
@@ -422,11 +422,13 @@ function tableSearchMatches(haystack,terms,options){
   // ve Türkçe harflerden oluşuyorsa aynı sonuç yerel ayar dönüşümü olmadan
   // üretilir (her satırın tüm arama metnine uygulanan sıcak yol); diğer
   // karakterlerde birebir eski dönüşüm çalışır.
+  // Yavaş yol en sonda Türkçe harflerin birleşik işaretlerini (U+0306–0308, U+0327) siler: ön-küçültülmüş
+  // "İ".toLowerCase() → "i"+U+0307 ve NFD gelen Ş/Ç/Ü aynı sade harfe katlanır.
   const normalize=value=>{
     const text=String(value==null?'':value).trim();
     if(/^[\x00-\x7FçğıöşüÇĞİÖŞÜ]*$/.test(text))return text.replace(/İ/g,'I').toLowerCase().replace(/[çğıöşü]/g,ch=>'cgiosu'['çğıöşü'.indexOf(ch)]); // i18n-ignore
     return text.toLocaleUpperCase('tr-TR')
-      .replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').toLowerCase();
+      .replace(/İ/g,'I').replace(/Ş/g,'S').replace(/Ç/g,'C').replace(/Ö/g,'O').replace(/Ü/g,'U').replace(/Ğ/g,'G').toLowerCase().normalize('NFD').replace(/[\u0306-\u0308\u0327]/g,'');
   };
   const text=normalize(haystack);
   const exactMatch=(source,needle)=>{
