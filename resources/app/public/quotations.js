@@ -1833,7 +1833,11 @@
   async function qDeleteRequest(req){
     if(!req)return false;
     if(!qCanDeleteRequest(req)){qViewOnlyNotice(req);return false;}
-    const msg=qLang(`Bu fiyat çalışması yalnızca sizin görünümünüzden kaldırılacak ve ${Q_TRASH_DAYS} gün boyunca Çöp Kutusu'ndan eksiksiz geri yüklenebilecek. Diğer kullanıcılar etkilenmez. Devam edilsin mi?`,`This quotation request will only be removed from your view and can be fully restored from the Trash for ${Q_TRASH_DAYS} days. Other users are not affected. Continue?`);
+    // Sahibin kendi açık talebini silmesi onu ekip için de kapatır (sunucu: hideRequest); başkasının talebini silmek kişiseldir.
+    const closesForTeam=qNorm(req.ownerId)===qCurrentUserId()&&req.status!=='closed';
+    const msg=closesForTeam
+      ?qLang(`Bu fiyat çalışması sizin görünümünüzden kaldırılacak ve diğer kullanıcılar için Kapanmış olarak işaretlenecek (Devam Eden listesinde görünmez). ${Q_TRASH_DAYS} gün boyunca Çöp Kutusu'ndan geri yükleyebilirsiniz; geri yüklenince yeniden açılır. Devam edilsin mi?`,`This quotation request will be removed from your view and marked as Closed for other users (it will not appear under In Progress). You can restore it from the Trash for ${Q_TRASH_DAYS} days; restoring reopens it. Continue?`)
+      :qLang(`Bu fiyat çalışması yalnızca sizin görünümünüzden kaldırılacak ve ${Q_TRASH_DAYS} gün boyunca Çöp Kutusu'ndan eksiksiz geri yüklenebilecek. Diğer kullanıcılar etkilenmez. Devam edilsin mi?`,`This quotation request will only be removed from your view and can be fully restored from the Trash for ${Q_TRASH_DAYS} days. Other users are not affected. Continue?`);
     if(!confirm(msg))return false;
     try{await qApi(`/api/quotations/${encodeURIComponent(req.id)}`,{method:'DELETE'});}
     catch(err){if(typeof showToast==='function')showToast(err?.message||qLang('Fiyat çalışması Çöp Kutusu\'na taşınamadı.','Quotation request could not be moved to the Trash.'));return false;}
