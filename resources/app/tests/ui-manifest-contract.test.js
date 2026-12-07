@@ -279,6 +279,7 @@ test('Tables take header line, separator, filter, rail, baste and status tag fro
  assert.equal(one('.badge::after','transform'),'translate(-50%,-50%) scaleX(.6) rotate(45deg)');
  assert.equal(one('.badge::after','background-color'),'inherit');
  assert.equal(one('table tbody .badge','background-image'),'none');
+ assert.equal(one('table tbody .badge::before','clip-path'),'none');
  assert.equal(one('.badge','background-image'),'var(--ui-stitch-run-tone),var(--ui-stitch-run-tone)');
  assert.deepEqual(ui.filter(d=>/(?:^|[\s,])\.b-(?:red|copper|orange|yellow|blue|teal|green|gray)\b/.test(d.selector)&&d.prop==='background').map(d=>d.selector),[]);
  // Koleksiyon durumu (kullanıcı rengi): kesik uç yalnız odak dışında; odak halkası kesilmez.

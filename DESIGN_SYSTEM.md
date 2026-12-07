@@ -520,10 +520,11 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   maske çizdirir; döndürülmüş kare tek dolgudur. Bu yüzden ton zeminleri **opak** olmalıdır
   (koyu temada `--ui-success-bg` / `-danger-bg` / `-warning-bg` yüzeyle karışımdır); yarı saydam
   zemin uçla gövdenin üst üste bindiği üçgende çift karışım izi bırakır.
-  **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez**; biçim ve delik aynıdır. Gerekçe
-  ölçümdür (30k satır CP kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e
-  göre ≈ +%22, dikişsiz + döndürülmüş uçlu etiket Main ile eşit. Yeni bir satır içi süs eklenirken
-  aynı ölçüm tekrarlanır (§3.2 L2).
+  **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez ve delik kare kalır** (yuvarlak
+  delik de etiket başına bir kırpma maskesidir); sivri uç aynıdır. Gerekçe ölçümdür (30k satır,
+  CP/Siparişler kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e göre
+  ≈ +%22; dikişsiz, kırpmasız, döndürülmüş uçlu etiket Main'den yüksek değil. Yeni bir satır içi
+  süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2).
   Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
   kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
   değişmez.

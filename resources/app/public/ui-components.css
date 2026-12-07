@@ -1636,7 +1636,7 @@ html[data-ui-system="manifest"] .badge::before {background:currentColor !importa
    Sivri uç kırpma (clip-path) değil, etiketin zemin rengini miras alan döndürülmüş karedir: kırpma her
    satırda ayrı bir maske çizdirir, döndürülmüş kare tek dolgu işlemidir. Tablo satırında koşu dikişi
    çizilmez (satır başına iki desen dolgusu büyük tabloda kaydırma rasterini ölçülür biçimde artırır);
-   etiket biçimi ve deliği orada da aynıdır. Uç karesinin gövdeye taşan yarısı 6px'tir; içerik 7px'ten
+   delik de orada kırpılmaz, kare kalır (yuvarlak delik etiket başına bir kırpma maskesidir). Uç karesinin gövdeye taşan yarısı 6px'tir; içerik 7px'ten
    başladığı için ne deliği ne metni örter, bu yüzden katman sırası (z-index) gerekmez. */
 :where(html[data-ui-system="manifest"]) .badge {position:relative
 }
@@ -1645,6 +1645,8 @@ html[data-ui-system="manifest"] .badge {margin-inline-start:6px;padding-inline-s
 html[data-ui-system="manifest"] .badge::after {content:"";position:absolute;left:0;top:50%;height:70.71%;aspect-ratio:1;background-color:inherit;transform:translate(-50%,-50%) scaleX(.6) rotate(45deg)
 }
 html[data-ui-system="manifest"] table tbody .badge {background-image:none !important
+}
+html[data-ui-system="manifest"] table tbody .badge::before {clip-path:none
 }
 html[data-ui-system="manifest"] .b-red {background-color:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
