@@ -466,7 +466,7 @@ bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontro
 | Yama | dikişli iç çerçeve, yumuşak zemin | boş durum |
 | Overlok / verev | çapraz iplik deseni | panel kenarı, kaydırma çubuğu tutamağı |
 | Dokuma etiket | `--ui-text` zemin, açık yazı, `-on-ink` dikiş | onay/bildirim başlığı, ipucu balonu, sekme sayacı (beden etiketi) |
-| Askı etiketi | kesik köşeli etiket + delik + iplik | durum gösterimi, bildirim pencereleri |
+| Askı etiketi | sivri uçlu etiket + delik + iplik (tablo satırında ipliksiz) | durum gösterimi, bildirim pencereleri |
 | Toplu iğne | iplik renkli iğne başı | sabitlenmiş satır/sütun |
 | Örülen sıra | ilmek maskesi | yükleme ve ilerleme |
 | Jakar bordürü | baklava deseni | gezinme rayı bordürü |
@@ -514,10 +514,19 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   ters iplik, kısmi seçimde (başlık) dolgunun yüzeyle karışımı.
 - **Tablo içi etiketler:** ton etiketleri ve kartlar ton kutusunu korur, sınırı dikiştir;
   koyu parça etiketi (`.blCellPart`) dokuma etikettir.
-- **Durum askı etiketi:** `.badge` (tüm `b-*` tonları) ve Koleksiyon durumu `clip-path` ile sivri
-  sol uçlu, üst/alt ton koşu dikişli etikettir; ton kuralları yalnız renk verir. Koleksiyon
-  durumu bir seçim kutusudur: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı
-  rengi (`--kol-status-color`) değişmez.
+- **Durum askı etiketi:** `.badge` (tüm `b-*` tonları) sivri sol uçlu, delikli, üst/alt ton koşu
+  dikişli etikettir; ton kuralları yalnız renk verir. Sivri uç `clip-path` **değildir**: etiketin
+  zemin rengini miras alan, 45° döndürülmüş karedir (`.badge::after`). Kırpma her etikette ayrı bir
+  maske çizdirir; döndürülmüş kare tek dolgudur. Bu yüzden ton zeminleri **opak** olmalıdır
+  (koyu temada `--ui-success-bg` / `-danger-bg` / `-warning-bg` yüzeyle karışımdır); yarı saydam
+  zemin uçla gövdenin üst üste bindiği üçgende çift karışım izi bırakır.
+  **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez**; biçim ve delik aynıdır. Gerekçe
+  ölçümdür (30k satır CP kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e
+  göre ≈ +%22, dikişsiz + döndürülmüş uçlu etiket Main ile eşit. Yeni bir satır içi süs eklenirken
+  aynı ölçüm tekrarlanır (§3.2 L2).
+  Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
+  kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
+  değişmez.
 - **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
   `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
 

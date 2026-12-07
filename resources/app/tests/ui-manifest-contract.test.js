@@ -273,7 +273,12 @@ test('Tables take header line, separator, filter, rail, baste and status tag fro
  const dirty='html:root[data-ui-system="manifest"] body[data-ui-migrated] table tr.rowDirty input[type="checkbox"]'+strip;
  assert.match(one(dirty+':checked::after','background'),/^var\(--ui-stitch-baste-y-on-ink\) /);
  // Durum = askı etiketi: ortak .badge kuralı; ton kuralları yalnız renk verir (dikişi sıfırlamaz).
- assert.match(one('.badge','clip-path'),/^polygon\(/);
+ // Sivri uç kırpma değil, zemin rengini miras alan döndürülmüş karedir (satır başına maske çizdirmez);
+ // tablo satırında koşu dikişi çizilmez (büyük tabloda kaydırma rasteri, L2 ölçümü).
+ assert.equal(ui.filter(d=>d.selector==='.badge'&&d.prop==='clip-path').length,0,'badge tip must not clip');
+ assert.equal(one('.badge::after','transform'),'translate(-50%,-50%) scaleX(.6) rotate(45deg)');
+ assert.equal(one('.badge::after','background-color'),'inherit');
+ assert.equal(one('table tbody .badge','background-image'),'none');
  assert.equal(one('.badge','background-image'),'var(--ui-stitch-run-tone),var(--ui-stitch-run-tone)');
  assert.deepEqual(ui.filter(d=>/(?:^|[\s,])\.b-(?:red|copper|orange|yellow|blue|teal|green|gray)\b/.test(d.selector)&&d.prop==='background').map(d=>d.selector),[]);
  // Koleksiyon durumu (kullanıcı rengi): kesik uç yalnız odak dışında; odak halkası kesilmez.

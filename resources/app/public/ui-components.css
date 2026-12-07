@@ -1632,8 +1632,19 @@ html[data-ui-system="manifest"] .badge::before {background:currentColor !importa
 }
 /* Durum = askı etiketi, dikişli (DESIGN_SYSTEM.md §10.2): sol ucu sivri etiket, ton noktası (delik) ve
    üst-alt koşu dikişi. Dikiş tonu etiketin yazı rengidir (currentColor); ton kuralları (.b-*) yalnız
-   zemin ve yazı rengini verir. Durum metni korunur; biçim tek başına anlam taşımaz. */
-html[data-ui-system="manifest"] .badge {clip-path:polygon(6px 0,100% 0,100% 100%,6px 100%,0 50%);padding-inline-start:13px !important;background-image:var(--ui-stitch-run-tone),var(--ui-stitch-run-tone) !important;background-size:5px 1px !important;background-position:0 2px,0 calc(100% - 2px) !important;background-repeat:repeat-x !important
+   zemin ve yazı rengini verir. Durum metni korunur; biçim tek başına anlam taşımaz.
+   Sivri uç kırpma (clip-path) değil, etiketin zemin rengini miras alan döndürülmüş karedir: kırpma her
+   satırda ayrı bir maske çizdirir, döndürülmüş kare tek dolgu işlemidir. Tablo satırında koşu dikişi
+   çizilmez (satır başına iki desen dolgusu büyük tabloda kaydırma rasterini ölçülür biçimde artırır);
+   etiket biçimi ve deliği orada da aynıdır. Uç karesinin gövdeye taşan yarısı 6px'tir; içerik 7px'ten
+   başladığı için ne deliği ne metni örter, bu yüzden katman sırası (z-index) gerekmez. */
+:where(html[data-ui-system="manifest"]) .badge {position:relative
+}
+html[data-ui-system="manifest"] .badge {margin-inline-start:6px;padding-inline-start:7px !important;background-image:var(--ui-stitch-run-tone),var(--ui-stitch-run-tone) !important;background-size:5px 1px !important;background-position:0 2px,0 calc(100% - 2px) !important;background-repeat:repeat-x !important
+}
+html[data-ui-system="manifest"] .badge::after {content:"";position:absolute;left:0;top:50%;height:70.71%;aspect-ratio:1;background-color:inherit;transform:translate(-50%,-50%) scaleX(.6) rotate(45deg)
+}
+html[data-ui-system="manifest"] table tbody .badge {background-image:none !important
 }
 html[data-ui-system="manifest"] .b-red {background-color:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
