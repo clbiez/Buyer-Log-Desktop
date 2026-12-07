@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-07",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Fiyat Masası: sildiğiniz talepler ekipte açık görünmez",
+    "en": "Pricing Desk: requests you delete no longer show as open for your team"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Kendi açık fiyat talebinizi sildiğinizde talep ekip için Kapanmış olur; Devam Eden listesi herkeste aynı açık talepleri gösterir.",
+    "en": "Deleting your own open quotation request closes it for the team; the In Progress list shows the same open requests for everyone."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "pricing-desk-owner-delete-closes-for-team",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Sildiğiniz fiyat talebi ekipte Devam Eden olarak kalmaz",
+        "en": "A quotation you delete no longer stays In Progress for your team"
+      },
+      "body": {
+        "tr": "Kendi açık fiyat talebinizi sildiğinizde talep artık diğer kullanıcılar için Kapanmış olur; ekip arkadaşlarınız Devam Eden listesinde yalnız sizin gördüğünüz açık talepleri görür, geçmişi Kapanmış altında bulur. Çöp Kutusu'ndan geri yüklediğinizde talep yeniden açılır. Önceki sürümlerde sildiğiniz açık talepler güncellemeden sonra ilk açılışta otomatik kapatılır.",
+        "en": "When you delete your own open quotation request, it is now Closed for other users; teammates see only the open requests you see under In Progress and find the history under Closed. Restoring it from the Trash reopens it. Open requests you deleted in earlier versions are closed automatically on the first launch after the update."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

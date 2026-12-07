@@ -3780,22 +3780,23 @@ app.get('/api/quotations/trash', userAccess.requireCapability('QUOTATIONS.DELETE
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_TRASH_FAILED' });
   }
 });
-app.delete('/api/quotations/:id', userAccess.requireCapability('QUOTATIONS.DELETE'), (req, res) => {
+app.delete('/api/quotations/:id', userAccess.requireCapability('QUOTATIONS.DELETE'), async (req, res) => {
   try {
     if (!quotationVisibleById(req.currentUser, req.params.id)) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
-    const request = quotationStore.hideRequest(req.currentUser, req.params.id);
+    // Sahibin kendi açık talebini silmesi onu herkes için kapatır (depoya yazar); bu yüzden yazma yeniden denemesiyle.
+    const request = await withQuotationWriteRetry(() => quotationStore.hideRequest(req.currentUser, req.params.id));
     if (!request) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
     void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
-    userAccess.appendAudit(req.currentUser, 'QUOTATION_HIDE', request.id, { source: request.source });
-    res.json({ ok: true });
+    userAccess.appendAudit(req.currentUser, 'QUOTATION_HIDE', request.id, { source: request.source, status: request.status });
+    res.json({ ok: true, status: request.status });
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_HIDE_FAILED' });
   }
 });
-app.post('/api/quotations/:id/restore', userAccess.requireCapability('QUOTATIONS.DELETE'), (req, res) => {
+app.post('/api/quotations/:id/restore', userAccess.requireCapability('QUOTATIONS.DELETE'), async (req, res) => {
   try {
     if (!quotationVisibleById(req.currentUser, req.params.id)) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
-    const request = quotationStore.restoreRequest(req.currentUser, req.params.id);
+    const request = await withQuotationWriteRetry(() => quotationStore.restoreRequest(req.currentUser, req.params.id));
     if (!request) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
     void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
     userAccess.appendAudit(req.currentUser, 'QUOTATION_RESTORE_VISIBILITY', request.id, { source: request.source });
@@ -13662,6 +13663,8 @@ const httpServer = app.listen(PORT, HOST, () => {
   // generation'ı üretir. Scheduled automation veya başka ham-veri tüketicileri
   // kendi çalışma anında ensureDataLoaded(ownerId) çağırır.
   try { quotationStore.cleanupExpired(); } catch (err) { logRuntimeFailure('quotationRetentionCleanup', err); }
+  // 8.0.28–8.0.38 arasında sahibinin silip ekipte açık kalan talepleri bir kez kapatır (Shared Hub ile yayılır).
+  try { const repaired = quotationStore.closeOwnerHiddenRequests(); if (repaired.closed) console.log(`[quotations] sahibinin sildiği ${repaired.closed} açık talep kapatıldı`); } catch (err) { logRuntimeFailure('quotationOwnerHiddenClose', err); }
   setInterval(()=>{ try { quotationStore.cleanupExpired(); } catch (err) { logRuntimeFailure('quotationRetentionCleanup', err); } },24*60*60*1000).unref?.();
   // v5.57 — deterministic scheduled automations. The timer is lightweight and
   // only evaluates stored e-mail/mixed recipes while Buyer Log server is running.
