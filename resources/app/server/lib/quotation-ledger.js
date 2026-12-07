@@ -193,6 +193,7 @@ function mergeRounds(a, b) {
    "daha yeni talep" kuralıyla sahibin değişikliğini geri alabilirdi.
      access → private, editorIds        (accessUpdatedAt)
      meta   → note, capacityConfirmed (metaUpdatedAt)
+     ad     → name (nameUpdatedAt) · renk → color (colorUpdatedAt)
      durum  → status, closedAt, statusUpdatedAt (aşağıda: kapanış yapışkandır)
    Damgası büyük kopya kazanır; eşitlikte talep kazananı korunur (eski kayıtlar
    damgasızdır: davranış değişmez). Arşiv (birleştirmeyle kapanan talep) geri
@@ -200,6 +201,9 @@ function mergeRounds(a, b) {
 const REQUEST_FIELD_GROUPS = Object.freeze({
   accessUpdatedAt: ['private', 'editorIds'],
   metaUpdatedAt: ['note', 'capacityConfirmed'],
+  // Ad ve renk ayrı damgalıdır: biri adı, diğeri rengi aynı anda değiştirirse ikisi de korunur.
+  nameUpdatedAt: ['name'],
+  colorUpdatedAt: ['color'],
 });
 /* DURUM BİRLEŞİMİ (v2026-12-03). Kapanış, ancak ondan sonra yapılmış açık bir "yeniden aç" ile geri
    alınır. Eskiden durum notla aynı damgayı (metaUpdatedAt) paylaşıyordu: kapanmadan önceki eski kopyada

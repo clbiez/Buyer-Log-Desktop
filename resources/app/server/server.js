@@ -3675,6 +3675,21 @@ app.patch('/api/quotations/:id/status', userAccess.requireCapability('QUOTATIONS
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_STATUS_FAILED' });
   }
 });
+app.patch('/api/quotations/:id/label', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '16kb' }), async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const patch = {};
+    if (Object.prototype.hasOwnProperty.call(body, 'name')) patch.name = body.name;
+    if (Object.prototype.hasOwnProperty.call(body, 'color')) patch.color = body.color;
+    const request = await withQuotationWriteRetry(() => quotationStore.setLabel(req.currentUser, req.params.id, patch));
+    if (!request) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
+    void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+    userAccess.appendAudit(req.currentUser, 'QUOTATION_LABEL', request.id, { name: request.name, color: request.color });
+    res.json({ ok: true, request });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_LABEL_FAILED' });
+  }
+});
 /* Fiyat Defteri — tek satır olayı. Fiyat/onay/drop bütün talebi yeniden
    göndermez; yalnız bu satırın değişikliği deftere yazılır (bkz.
    quotation-ledger.js). Onayın kaldırdığı diğer satırlar `affected` ile döner. */

@@ -138,5 +138,25 @@
   function approveQuotationLine(requests,request,line,approved,canEdit){
     const affected=new Set();(requests||[]).forEach(otherRequest=>{/* v2026-12-02: model başına tek onay yalnız aynı kayıt içinde; eski kayıtlar geçmiş olarak kalır. */if(otherRequest!==request&&otherRequest.id!==request.id||!canEdit(otherRequest))return;otherRequest.items.forEach(other=>{if(other.modelKey===line.modelKey&&other.approved){other.approved=false;affected.add(otherRequest);}});});line.approved=approved===true;affected.add(request);return [...affected];
   }
-  return {applyApprovedPrice,approveQuotationLine,price,modelCount,manufacturerCount,requestStats,requestMatchesFilter,workspaceKpis,lineMatchesRow,selectionSummary,historySummary};
+  /* FİYAT TALEBİ ADI VE RENGİ (v2026-12-07, ürün sahibi kararı). Ad elle düzeltilir; ilk değer
+     sezon + oluşturma günüdür ("SS27 · 07.12.2026"). Gün, kaydı açan cihazın yerel saatine göre bir
+     kez yazılır (sunucu createRequest); adı olmayan eski kayıtlarda aynı kural yalnız gösterim için
+     uygulanır. Renk serbest değil, tasarım tokenına bağlı sabit bir anahtardır. */
+  const REQUEST_COLORS=Object.freeze(['red','amber','green','blue','brown','slate']);
+  const REQUEST_NAME_MAX=120;
+  function requestColor(value){const key=clean(value).toLowerCase();return REQUEST_COLORS.includes(key)?key:'';}
+  function requestName(value){return clean(value).replace(/\s+/g,' ').slice(0,REQUEST_NAME_MAX);}
+  function requestDay(value){
+    const d=new Date(value||'');if(!Number.isFinite(d.getTime()))return '';
+    const pad=n=>String(n).padStart(2,'0');
+    return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`;
+  }
+  function defaultRequestName(req){
+    const counts=new Map();
+    [...(req?.items||[]).filter(item=>item&&!item.removed),...(req?.models||[])].forEach(item=>{const season=clean(item?.season);if(season)counts.set(season,(counts.get(season)||0)+1);});
+    const seasons=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([season])=>season);
+    const seasonText=seasons.length>2?`${seasons.slice(0,2).join(', ')} +${seasons.length-2}`:seasons.join(', ');
+    return requestName([seasonText,requestDay(req?.createdAt)].filter(Boolean).join(' · '));
+  }
+  return {REQUEST_COLORS,REQUEST_NAME_MAX,requestColor,requestName,defaultRequestName,applyApprovedPrice,approveQuotationLine,price,modelCount,manufacturerCount,requestStats,requestMatchesFilter,workspaceKpis,lineMatchesRow,selectionSummary,historySummary};
 });

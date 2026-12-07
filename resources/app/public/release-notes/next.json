@@ -67,6 +67,63 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-record-name",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat taleplerini adlandırın",
+        "en": "Name your quotation requests"
+      },
+      "body": {
+        "tr": "Yeni fiyat talebi ilk adını sezon ve tarihten alır (ör. SS27 · 07.12.2026). Adı, kaydın başlığına tıklayıp düzeltebilirsiniz: Enter kaydeder, Esc geri alır; boş bırakırsanız sezon ve tarih yeniden gösterilir. Ad ekip arkadaşlarınıza da görünür. Listede model adları gösterilmez; kaydın altında yalnız model ve üretici sayısı yer alır.",
+        "en": "A new quotation request takes its first name from the season and date (e.g. SS27 · 07.12.2026). Click the record title to edit it: Enter saves, Esc reverts; leaving it empty shows the season and date again. Teammates see the name too. Model names are no longer shown in the list; only the model and manufacturer counts appear under the record."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-record-color",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Dikkat gerektiren kayıtları renkle işaretleyin",
+        "en": "Mark records that need attention with a color"
+      },
+      "body": {
+        "tr": "Kaydın Diğer menüsündeki Kayıt rengi bölümünden altı renkten birini seçin veya rengi kaldırın. Renkli kayıt listede o renkle tonlanır ve solunda kalın bir şerit taşır; başlığın yanında renk işareti görünür. Renk ekip arkadaşlarınızla paylaşılır.",
+        "en": "Pick one of six colors, or clear it, from the Record color section of the record's More menu. A colored record is tinted in the list and carries a thick stripe on its left; a color mark appears next to the title. The color is shared with your teammates."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "send-to-pricing-optional-record",
+      "type": "improvement",
+      "module": {
+        "tr": "Send to Pricing",
+        "en": "Send to Pricing"
+      },
+      "title": {
+        "tr": "E-posta için Fiyat Masası kaydı isteğe bağlı",
+        "en": "Pricing Desk record is optional for e-mails"
+      },
+      "body": {
+        "tr": "Send to Pricing ile e-posta taslağı hazırlarken artık her seferinde Fiyat Masası kaydı açılmaz. Kayıt istiyorsanız penceredeki \"Fiyat Masası'nda kayıt oluştur\" kutusunu işaretleyin. \"Yalnız Fiyat Masası'na Gönder\" eskisi gibi kayıt açar.",
+        "en": "Preparing an e-mail draft with Send to Pricing no longer opens a Pricing Desk record every time. Check \"Create Pricing Desk record\" in the window if you want one. \"Send to Pricing Desk Only\" still opens a record as before."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
