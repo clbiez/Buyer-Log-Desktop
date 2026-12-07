@@ -523,8 +523,14 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez ve delik kare kalır** (yuvarlak
   delik de etiket başına bir kırpma maskesidir); sivri uç aynıdır. Gerekçe ölçümdür (30k satır,
   CP/Siparişler kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e göre
-  ≈ +%22; dikişsiz, kırpmasız, döndürülmüş uçlu etiket Main'den yüksek değil. Yeni bir satır içi
-  süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2).
+  ≈ +%22; dikişsiz, kırpmasız, döndürülmüş uçlu etiket Main'e yakındır (≈ +%2–6, örnekler
+  örtüşür). Yeni bir satır içi süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2).
+  **Başlık süsleri ölçülmüş bir maliyettir:** kesikli filtre kutusu, dikişli sütun ayracı ve
+  mürekkep alt çizgi başlık etiket katmanlarının rasterini artırır (aynı ölçümde toplam kaydırma
+  rasteri CP ≈ +%15, Siparişler ≈ +%10; kare süresi ve ana iş parçacığı değişmez). Kesikli
+  kenarlık, düz çizgi ve bit eşlem karo denendi, Main'e eşitlenmedi. Ürün sahibi bu sınırı
+  2026-12-07'de açıkça kabul etti; kabul yalnız bu sınır içindir, başlığa yeni süs eklemek
+  yeniden ölçüm ve yeni karar ister.
   Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
   kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
   değişmez.
