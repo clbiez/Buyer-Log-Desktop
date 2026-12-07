@@ -181,8 +181,12 @@ test('pano matrisinden üretilen terimler OR olarak eşleşir', () => {
 
 test('arama katlamasının hızlı yolu eski tr-TR dönüşümüyle birebir aynı sonucu verir', () => {
   const matches = helper('tableSearchMatches', 'haystack,terms,options');
+  // Tam (yavaş yol) katlama: tr-TR büyük harf + Türkçe harf sadeleştirme + küçük harf,
+  // ardından Türkçe harflerin birleşik işaretleri (U+0306–0308, U+0327) silinir; böylece
+  // ön-küçültülmüş "İ" ("i"+U+0307) "i"ye katlanır (saha 2026-12-07: "HİL" araması).
   const legacy = value => String(value == null ? '' : value).trim().toLocaleUpperCase('tr-TR')
-    .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ö/g, 'O').replace(/Ü/g, 'U').replace(/Ğ/g, 'G').toLowerCase();
+    .replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ö/g, 'O').replace(/Ü/g, 'U').replace(/Ğ/g, 'G').toLowerCase()
+    .normalize('NFD').replace(/[\u0306-\u0308\u0327]/g, '');
   // contains modunda haystack ⊇ needle; katlanmış metni tek karakterlik iğnelerle
   // sınayarak her karakterin katlamasını eski dönüşümle karşılaştırır.
   const chars = [];

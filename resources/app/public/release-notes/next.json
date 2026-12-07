@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "column-filter-search-dotted-i",
+      "type": "fix",
+      "module": {
+        "tr": "Sütun filtreleri",
+        "en": "Column filters"
+      },
+      "title": {
+        "tr": "Filtre aramasında İ harfli değerler bulunur",
+        "en": "Filter search finds values containing İ"
+      },
+      "body": {
+        "tr": "Sütun filtresi aramasında İ harfi içeren değerler (ör. HİLAL SERİN) artık HİL, hil veya HIL yazıldığında da listelenir; önceden yalnız ilk iki harf yazıldığında görünüyordu. Aynı düzeltme pencereli Siparişler ve CP aramasında da geçerlidir.",
+        "en": "In column filter search, values containing the Turkish letter İ (e.g. HİLAL SERİN) are now listed when you type HİL, hil or HIL; previously they only appeared while the first two letters were typed. The same fix applies to windowed Orders and CP search."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
