@@ -505,7 +505,7 @@ function visibilityFile(profileOrId) {
 }
 function loadVisibility(profileOrId) {
   const file = visibilityFile(profileOrId);
-  if (!file || !fs.existsSync(file)) return { schemaVersion: 1, hidden: {} };
+  if (!file || !fs.existsSync(file)) return { schemaVersion: 1, hidden: {}, closedOnHide: {} };
   try {
     const raw = cleanObject(JSON.parse(fs.readFileSync(file, 'utf8')));
     const hidden = {};
@@ -513,14 +513,20 @@ function loadVisibility(profileOrId) {
       const key = cleanId(id), value = clean(stamp, 80);
       if (key && value) hidden[key] = value;
     }
-    return { schemaVersion: 1, hidden };
-  } catch (_) { return { schemaVersion: 1, hidden: {} }; }
+    // closedOnHide: sahibin silerken kapattığı talepler (id → kapanış damgası); geri yükleme yalnız bunları yeniden açar.
+    const closedOnHide = {};
+    for (const [id, stamp] of Object.entries(cleanObject(raw.closedOnHide))) {
+      const key = cleanId(id), value = clean(stamp, 80);
+      if (key && value) closedOnHide[key] = value;
+    }
+    return { schemaVersion: 1, hidden, closedOnHide };
+  } catch (_) { return { schemaVersion: 1, hidden: {}, closedOnHide: {} }; }
 }
 function saveVisibility(profileOrId, value) {
   const file = visibilityFile(profileOrId);
   if (!file) return;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  atomicWriteJson(file, { schemaVersion: 1, hidden: cleanObject(value && value.hidden), _updatedAt: now() });
+  atomicWriteJson(file, { schemaVersion: 1, hidden: cleanObject(value && value.hidden), closedOnHide: cleanObject(value && value.closedOnHide), _updatedAt: now() });
 }
 function requestsForUser(profile, options = {}) {
   const store = loadStore();
@@ -581,14 +587,64 @@ function trashForUser(profile, options = {}) {
     .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)) || a.id.localeCompare(b.id));
   return { retentionDays: TRASH_RETENTION_DAYS, entries };
 }
-function hideRequest(profile, id) {
+/* SAHİBİN SİLMESİ = HERKES İÇİN KAPANIŞ (v2026-12-07, ürün sahibi kararı: "Aktiflerde arkadaşlarım
+   sadece ben ne görüyorsam onu görmeli; kapanmışlarda geçmişi görebilirler").
+   Gizleme kişiseldir; sahip kendi talebini sildiğinde talep diğer kullanıcılarda "Devam Eden" kalıyordu
+   (sahipte 1, ekip arkadaşlarında 40 açık talep). Sahip kendi açık talebini sildiğinde talep artık
+   kapatılır (setStatus ile aynı nedensel damga; Shared Hub üzerinden yayılır): ekip onu yalnız
+   "Kapanmış" altında görür. Başkasının talebini silmek (Moderatör) kişisel gizleme olarak kalır.
+   Kapanış damgası görünürlük dosyasına yazılır; geri yükleme yalnız o kapanış hâlâ geçerliyse
+   talebi yeniden açar (arada biri yeniden açıp kapattıysa dokunmaz). */
+function closeStamp(request, at = now()) {
+  const previous = ledger.statusStamp(request), previousMs = Date.parse(previous);
+  return Number.isFinite(previousMs) && at <= previous ? new Date(previousMs + 1).toISOString() : at;
+}
+function applyStatus(request, status, stamp) {
+  request.status = status === 'closed' ? 'closed' : 'active';
+  request.closedAt = request.status === 'closed' ? stamp : '';
+  request.statusUpdatedAt = stamp;
+  request.updatedAt = stamp;
+  return request;
+}
+const ownerClosesOnHide = (profile, request) => Boolean(profile && request && !request.archived && request.ownerId === cleanId(profile.id) && request.status !== 'closed');
+function hideRequest(profile, id, options = {}) {
   const store = loadStore();
   const request = findRequest(store, id);
   if (!request || request.archived) return null;
   const visibility = loadVisibility(profile);
+  if (ownerClosesOnHide(profile, request)) {
+    const stamp = closeStamp(request);
+    applyStatus(request, 'closed', stamp);
+    saveStore(store, options);
+    visibility.closedOnHide[request.id] = stamp;
+  }
   visibility.hidden[request.id] = now();
   saveVisibility(profile, visibility);
   return request;
+}
+/* Tek seferlik onarım (8.0.28–8.0.38 arası silinen kayıtlar): sahibin kendi görünümünden sildiği ama
+   hâlâ açık olan talepleri kapatır. closedOnHide'a yazılan kayıt bir daha ele alınmaz; böylece
+   biri sonradan bilerek yeniden açarsa her açılışta tekrar kapatılmaz. */
+function closeOwnerHiddenRequests() {
+  if (!fs.existsSync(VISIBILITY_DIR)) return { closed: 0 };
+  const store = loadStore();
+  const byId = new Map(store.requests.map(request => [request.id, request]));
+  const pending = [];
+  for (const name of fs.readdirSync(VISIBILITY_DIR)) {
+    if (!name.endsWith('.json')) continue;
+    const profileId = cleanId(name.slice(0, -5)), visibility = loadVisibility(profileId);
+    const ids = Object.keys(visibility.hidden).filter(id => !visibility.closedOnHide[id] && ownerClosesOnHide({ id: profileId }, byId.get(id)));
+    if (ids.length) pending.push({ profileId, visibility, ids });
+  }
+  if (!pending.length) return { closed: 0 };
+  let closed = 0;
+  for (const entry of pending) {
+    entry.stamps = {};
+    for (const id of entry.ids) { const request = byId.get(id), stamp = closeStamp(request); applyStatus(request, 'closed', stamp); entry.stamps[id] = stamp; closed++; }
+  }
+  saveStore(store);
+  for (const { profileId, visibility, stamps } of pending) { Object.assign(visibility.closedOnHide, stamps); saveVisibility(profileId, visibility); }
+  return { closed };
 }
 function restoreRequest(profile, id, options = {}) {
   const at = Number.isFinite(options.at) ? options.at : Date.now();
@@ -601,7 +657,13 @@ function restoreRequest(profile, id, options = {}) {
   if (isTrashExpired(deletedAt, at)) {
     throw Object.assign(new Error(`Bu fiyat talebi ${TRASH_RETENTION_DAYS} günlük Çöp Kutusu süresini doldurdu. / This quotation request is past the ${TRASH_RETENTION_DAYS}-day Trash period.`), { code: 'QUOTATION_TRASH_EXPIRED', statusCode: 410 });
   }
+  const closedStamp = visibility.closedOnHide[request.id];
+  if (closedStamp && request.ownerId === cleanId(profile && profile.id) && request.status === 'closed' && request.closedAt === closedStamp) {
+    applyStatus(request, 'active', closeStamp(request));
+    saveStore(store);
+  }
   delete visibility.hidden[request.id];
+  delete visibility.closedOnHide[request.id];
   saveVisibility(profile, visibility);
   return request;
 }
@@ -620,10 +682,10 @@ function cleanupExpired(at = Date.now()) {
       const file = path.join(VISIBILITY_DIR, name);
       try {
         const raw = cleanObject(JSON.parse(fs.readFileSync(file, 'utf8')));
-        const hidden = cleanObject(raw.hidden);
+        const hidden = cleanObject(raw.hidden), closedOnHide = cleanObject(raw.closedOnHide);
         let changed = false;
-        for (const id of expired) if (Object.prototype.hasOwnProperty.call(hidden, id)) { delete hidden[id]; changed = true; }
-        if (changed) atomicWriteJson(file, { ...raw, hidden, _updatedAt: now() });
+        for (const id of expired) for (const map of [hidden, closedOnHide]) if (Object.prototype.hasOwnProperty.call(map, id)) { delete map[id]; changed = true; }
+        if (changed) atomicWriteJson(file, { ...raw, hidden, closedOnHide, _updatedAt: now() });
       } catch (_) {}
     }
   }
@@ -946,12 +1008,7 @@ function setStatus(profile, id, status,options={}) {
     error.statusCode = 403; error.code = 'QUOTATION_EDIT_DENIED'; throw error;
   }
   // Nedensel damga: bu cihazın saati geride olsa da değişiklik, gördüğü son durumdan sonra sayılır.
-  const previous = ledger.statusStamp(request), previousMs = Date.parse(previous), at = now();
-  const stamp = Number.isFinite(previousMs) && at <= previous ? new Date(previousMs + 1).toISOString() : at;
-  request.status = status === 'closed' ? 'closed' : 'active';
-  request.closedAt = request.status === 'closed' ? stamp : '';
-  request.statusUpdatedAt = stamp;
-  request.updatedAt = stamp;
+  applyStatus(request, status, closeStamp(request));
   // metaUpdatedAt (not/kapasite) ilerletilmez: eski kopyada kapatmak/açmak, başka cihazda o arada yazılmış notu ezmesin.
   saveStore(store,options);
   return request;
@@ -1102,6 +1159,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
