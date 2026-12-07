@@ -25,6 +25,8 @@ function declarations(source){
 const entries=OWNERS.flatMap(file=>declarations(read(file)).map(d=>({...d,file})));
 test('Manifest has one token source; migrated owners never consume legacy appearance aliases',()=>{
  const tokens=new Set(declarations(read('ui-tokens.css')).filter(d=>d.prop.startsWith('--')).map(d=>d.prop));
+ // Kayıtlı (@property) tokenlar da aynı tek kaynakta tanımlıdır.
+ for(const m of read('ui-tokens.css').matchAll(/@property\s+(--ui-[\w-]+)\s*\{/g))tokens.add(m[1]);
  const failures=[];
  for(const d of entries)for(const m of d.value.matchAll(/var\((--[\w-]+)/g)){
   if(/^--ov-(level|risk)$/.test(m[1])||m[1]==='--check-progress')continue; // data-generated chart dimensions, not appearance
@@ -146,6 +148,12 @@ const classicFocus = d => classicFrame(d)&&d.prop==='outline'
 // tokensız iplik rengi bu izne girmez; desenler ui-tokens.css custom property'sidir.
 const sharedStitch = d => d.file==='ui-components.css' && /^var\(--ui-stitch(?:-strong|-on-ink|-baste)?\)$/.test(d.value);
 
+// Kaydırma tutamağı oluğun içinde incelir: saydam kenarlık görünür çizgi değil, tutamağın
+// kalınlığını belirleyen boşluktur. Yalnız bu iki tam seçici + tam değer.
+const scrollbarThumbInset = d => d.file==='ui-components.css' && (
+ d.selector==='::-webkit-scrollbar-thumb:vertical'&&d.prop==='border-left'&&d.value==='calc(var(--ui-scrollbar-gutter) - var(--ui-scrollbar-size-y)) solid transparent'||
+ d.selector==='::-webkit-scrollbar-thumb:horizontal'&&d.prop==='border-top'&&d.value==='calc(var(--ui-scrollbar-gutter) - var(--ui-scrollbar-size-x)) solid transparent');
+
 // Exact semantically identical prefiltered header selectors; no broader border exception.
 const groupSeparator=id=>['.groupDivider','.groupBoundary'].map(key=>id+' thead :is(.groupRow th.groupDivider,.colRow th.groupBoundary):where('+key+')').join(',');
 test('Manifest permits only shared classic frames and existing table/print borders',()=>{
@@ -158,7 +166,7 @@ test('Manifest permits only shared classic frames and existing table/print borde
    const row=['#cpTable tbody td','[data-ui-migrated] table tbody td','.blTableReportTable tbody tr[data-id]>td'].includes(d.selector)&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-row-divider)';
    const group=['#cpTable','#ordersTable','#kolTable'].some(id=>d.selector===groupSeparator(id))&&d.prop==='border-inline-start'&&d.value==='1px solid var(--ui-group-divider)';
    const printRule=isPrint(d)&&d.selector==='.shipCompare tbody td'&&d.prop==='border-bottom'&&d.value==='1px solid var(--ui-print-rule)';
-   if(!row&&!group&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d)&&!sharedStitch(d))failures.push(d); // explicit shared-surface restoration
+   if(!row&&!group&&!printRule&&!classicBorder(d)&&!sharedFieldBorder(d)&&!sharedRowSelectionBorder(d)&&!sharedNotificationBorder(d)&&!cellCardBorder(d)&&!sharedAvatarBorder(d)&&!sharedStitch(d)&&!scrollbarThumbInset(d))failures.push(d); // explicit shared-surface restoration
   }
   if(d.prop==='outline'&&!/^(?:none|0)$/.test(d.value)){
    const cursor=['.blDetailDrawer .blDetailTable td.blGridActiveCell','#cpTable td.blGridActiveCell,#ordersTable td.blGridActiveCell','[data-ui-migrated] .blDetailTable .blGridActiveCell','#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolActiveGridCell,#view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody .kolSpreadsheetActiveCell'].includes(d.selector);
@@ -208,11 +216,25 @@ test('Controls take their stitch from one shared rule each and yield to the focu
  assert.ok(read('ui-components.css').includes('table input[type="checkbox"]'+strip),'checkbox exclusion matches the row-selection rail list');
  // Sekme sayacı ve ipucu dokuma etikettir (koyu zemin + ters iplik).
  rule(':is(.ovHomePageTab small,','var(--ui-stitch-on-ink)');
- // Kaydırma çubuğu verev dikiştir; standart scrollbar-color/width genel kuralı onu Chromium'da kapatırdı.
+ // Kaydırma çubuğu: olukta ince, yumuşak tutamak; fare yaklaşınca o eksende şişer ve verev dikişi
+ // gösterir. Standart scrollbar-color/width genel kuralı bu çizimi Chromium'da kapatırdı.
  const tokens=read('ui-tokens.css');
- assert.match(tokens,/:root\{[\s\S]*?--ui-scrollbar-thumb:var\(--ui-text\);--ui-scrollbar-stitch:var\(--ui-stitch-bias-on-ink\);/);
- assert.match(tokens,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-scrollbar-thumb:var\(--ui-group-divider\);--ui-scrollbar-stitch:var\(--ui-stitch-bias\);/);
- assert.ok(entries.some(d=>d.file==='ui-components.css'&&d.selector==='::-webkit-scrollbar-thumb'&&d.prop==='background-image'&&d.value==='var(--ui-scrollbar-stitch)'));
+ assert.match(tokens,/:root\{[\s\S]*?--ui-scrollbar-gutter:10px;--ui-scrollbar-reach-distance:28px;\n --ui-scrollbar-thumb:color-mix\(in srgb,var\(--ui-text-muted\) 45%,var\(--ui-canvas\)\);--ui-scrollbar-thumb-reach:color-mix\(in srgb,var\(--ui-text-muted\) 75%,var\(--ui-canvas\)\);--ui-scrollbar-stitch:var\(--ui-stitch-bias-quiet\);/);
+ assert.match(tokens,/:root\[data-theme="dark"\]\{[\s\S]*?--ui-scrollbar-thumb:color-mix\(in srgb,var\(--ui-text-muted\) 30%,var\(--ui-surface\)\);--ui-scrollbar-thumb-reach:color-mix\(in srgb,var\(--ui-text-muted\) 55%,var\(--ui-surface\)\);/);
+ // Kalınlık miras alınmayan kayıtlı özelliktir: miras alınsaydı her karede bütün alt ağaç yeniden stillenirdi.
+ for(const axis of ['x','y'])assert.ok(tokens.includes('@property --ui-scrollbar-size-'+axis+'{syntax:"<length>";inherits:false;initial-value:4px}'),'registered non-inherited size '+axis);
+ const thumb=entries.filter(d=>d.file==='ui-components.css'&&d.selector==='::-webkit-scrollbar-thumb');
+ for(const [prop,value] of [['--ui-scrollbar-size-x','inherit'],['--ui-scrollbar-size-y','inherit'],['background-color','var(--ui-scrollbar-thumb)'],['background-clip','padding-box']])assert.ok(thumb.some(d=>d.prop===prop&&d.value===value),'thumb '+prop);
+ assert.ok(!thumb.some(d=>d.prop==='background-image'),'resting thumb is plain; stitch shows only when reached');
+ assert.equal(entries.filter(d=>scrollbarThumbInset(d)).length,2);
+ for(const axis of ['x','y'])assert.ok(entries.some(d=>d.file==='ui-components.css'&&d.selector==='[data-bl-scroll-reach~="'+axis+'"]'&&d.prop==='--ui-scrollbar-size-'+axis&&d.value==='var(--ui-scrollbar-gutter)'));
+ const reached='[data-bl-scroll-reach~="x"]::-webkit-scrollbar-thumb:horizontal,[data-bl-scroll-reach~="y"]::-webkit-scrollbar-thumb:vertical,::-webkit-scrollbar-thumb:hover';
+ assert.ok(entries.some(d=>d.selector===reached&&d.prop==='background-image'&&d.value==='var(--ui-scrollbar-stitch)')&&entries.some(d=>d.selector===reached&&d.prop==='background-color'&&d.value==='var(--ui-scrollbar-thumb-reach)'));
+ // Yaklaşmayı tek ortak hareket katmanı izler: kare başına tek ölçüm, yalnız nitelik yazar.
+ const motion=read('motion-plus.js');
+ assert.match(motion,/doc\.addEventListener\('pointermove',event=>\{if\(event\.pointerType!=='mouse'\)return;reachEvent=event;if\(!reachFrame\)reachFrame=root\.requestAnimationFrame\(scrollReach\);\},\{passive:true\}\)/);
+ assert.equal((motion.match(/setAttribute\(REACH_ATTR/g)||[]).length,2);
+ assert.doesNotMatch(motion.slice(motion.indexOf('function scrollReach('),motion.indexOf('function setEnabled(')),/\.style\b|classList|querySelector/);
  assert.deepEqual(entries.filter(d=>d.selector==='*'&&/^scrollbar-(?:color|width)$/.test(d.prop)).map(d=>d.file),[]);
 });
 // Tablolar (DESIGN_SYSTEM.md §10.2): her tablo yüzeyi dikişini tek ortak kuraldan alır. Çizgi başlık
@@ -282,6 +304,9 @@ test('Manifest fonts scale and only transform/opacity may animate',()=>{
    // details pseudo-element, with canonical timing and motion guards.
    if(d.file==='ui-motion.css'&&d.selector===':root:not([data-bl-motion="off"]):not([data-bl-motion-visibility="hidden"]) details:not([data-bl-disclosure="overlay"])::details-content'&&
      d.value==='block-size var(--ui-motion-disclosure) var(--ui-ease),content-visibility var(--ui-motion-disclosure) allow-discrete')continue;
+   // Kaydırma tutamağının kalınlığı: yalnız kapsayıcıdaki kayıtlı, miras alınmayan iki özellik.
+   if(d.file==='ui-motion.css'&&d.selector===':where(:root:not([data-bl-motion="off"]):not([data-bl-motion-visibility="hidden"])) :where([data-bl-scroll-reach])'&&
+     d.value==='--ui-scrollbar-size-x var(--ui-motion-enter) var(--ui-ease),--ui-scrollbar-size-y var(--ui-motion-enter) var(--ui-ease)')continue;
    for(const part of d.value.split(','))if(!/^(transform|opacity)\b/.test(part.trim())&&!(d.file==='ui-motion.css'&&((d.selector==='.blWorkspaceBlur'&&part.trim().startsWith('backdrop-filter var(--ui-motion-overlay)'))||(d.selector===':root:not([data-bl-motion="off"]) .rail'&&part.trim().startsWith('width var(--ui-motion-overlay)')))))failures.push(d);
   }
  }
@@ -323,7 +348,7 @@ test('Window and surface stitches come from one shared rule each',()=>{
  // Overlok yalnız sağdan açılan çekmecelerin serbest kenarındadır.
  one(':is(.blDetailDrawerPanel,.bpaDrawer,.blvFilterDrawer)::before','background','var(--ui-stitch-bias) 0 0/9px 100% no-repeat border-box,var(--ui-group-divider) content-box');
  // Jakar bordürü: rayın ayağında iki maskeli baklava; desen yalnız token.
- one('.railFoot::before,.railFoot::after','mask','var(--ui-jacquard-baklava) center top/24px 33px repeat-x');
+ one('.railFoot::before,.railFoot::after','mask','var(--ui-jacquard-baklava) center top/16px 22px repeat-x');
  one('.railFoot::after','mask-image','var(--ui-jacquard-baklava-thread)');
  for(const name of ['baklava','yildiz','zikzak'])for(const suffix of ['','-thread'])assert.match(tokens,new RegExp('--ui-jacquard-'+name+suffix+':url\\("data:image/svg\\+xml,'));
  // Örülen sıra yalnız belirsiz beklemede hareket eder; belirli ilerleme (aria-valuenow) düz kalır.

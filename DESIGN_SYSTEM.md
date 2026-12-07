@@ -435,7 +435,8 @@ kullanıcı avatarı bu dilin dışındadır; dikiş, doku veya renk uygulanmaz.
 | `--ui-stitch`, `-strong`, `-on-ink` | `1px dashed` + iplik | `border*` / `outline` değeri |
 | `--ui-stitch-baste` | `2px dashed` | teyel: kaydedilmemiş değişiklik |
 | `--ui-stitch-run-x`, `-run-y` | koşu dikişi deseni | `background-image`; kenarlık kullanılamayan şekiller |
-| `--ui-stitch-bias`, `-bias-on-ink` | verev iplik deseni | overlok kenarı, kaydırma çubuğu |
+| `--ui-stitch-bias`, `-bias-on-ink` | verev iplik deseni | overlok kenarı |
+| `--ui-stitch-bias-quiet` | ton-üstü-ton verev (yüzey rengi iplik) | kaydırma çubuğu |
 | `--ui-stitch-tone`, `--ui-stitch-run-tone` | `currentColor` tonunda dikiş / koşu deseni | tablo içi ton etiketi, durum askı etiketi |
 | `--ui-stitch-quiet` | `1px dashed` + grup çizgisi | tonsuz tablo içi kart (`.blCellChip`, `.blCellMfr`) |
 | `--ui-stitch-run-y-on-ink`, `--ui-stitch-baste-y`, `-baste-y-on-ink` | dikey koşu / teyel deseni | seçim şeridi dolgusu, satır teyeli |
@@ -482,9 +483,15 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
   seçim şeridi bu bloğun dışındadır.
 - **İpucu:** düz metin ipuçları dokuma etikettir. Seri/durum rengi taşıyan grafik ipuçları
   okunurluk için yüzey zeminde, tek ortak çerçeve kuralıyla kalır.
-- **Kaydırma çubuğu:** tutamak `--ui-scrollbar-thumb` + `--ui-scrollbar-stitch` (verev);
-  koyu temada parlamaması için grup çizgisi zeminindedir. Global `scrollbar-color` /
-  `scrollbar-width` kullanılmaz; Chromium'da bunlar `::-webkit-scrollbar` çizimini kapatır.
+- **Kaydırma çubuğu:** 10px olukta ince (4px), temaya göre yumuşak tutamak (`--ui-scrollbar-thumb`).
+  Fare çubuğun kenarına `--ui-scrollbar-reach-distance` (28px) kadar yaklaşınca Motion+ en içteki
+  kapsayıcıya `data-bl-scroll-reach` eksenini yazar; tutamak yalnız o eksende içeri (fareye) doğru
+  şişip oluğu doldurur, `--ui-scrollbar-thumb-reach` tonuna geçer ve ton-üstü-ton verev dikişini
+  (`--ui-scrollbar-stitch` → `--ui-stitch-bias-quiet`; hardal iplik burada kullanılmaz) gösterir; sürüklenirken vurgu rengindedir. Kalınlık kapsayıcıdaki
+  kayıtlı ve **miras alınmayan** `--ui-scrollbar-size-x/-y` özelliğinde canlanır, tutamak onu
+  `inherit` ile okur (miras alınsaydı her karede bütün alt ağaç yeniden stillenirdi). Hareket
+  kapalıyken şişme anlıktır. Global `scrollbar-color` / `scrollbar-width` kullanılmaz; Chromium'da
+  bunlar `::-webkit-scrollbar` çizimini kapatır.
 - **Teyel:** kaydedilmemiş tablo satırı (`tr.rowDirty`) ve lisans kartı satırı (`.lcRow.isDirty`)
   sol kenarda tek ortak kuralla dikey teyel (`--ui-stitch-baste-y`) taşır; seçim şeridi olan
   tablolarda teyel şeridin ortasına düşer, seçili satırda dolgunun üstünde ters iplik

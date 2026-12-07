@@ -498,6 +498,33 @@
       if(control)updateActivity(control,state,kind);
     }
   }
+  // Kaydırma tutamağı: fare bir kaydırma çubuğunun kenarına yaklaşınca en içteki o kapsayıcıya ekseni
+  // yazar; çizim ve geçiş CSS'tedir (ui-components.css, ui-motion.css). Kare başına tek ölçüm; hareket
+  // kapalıyken de çalışır (şişme işlevseldir, yalnız geçiş kalkar). Nitelik boş değerle kalır ki
+  // küçülme de canlansın.
+  const REACH_ATTR='data-bl-scroll-reach';
+  let reachEvent=null,reachFrame=0,reachElement=null,reachAxis='',reachDistance=0;
+  function setScrollReach(element,axis){
+    if(element===reachElement&&axis===reachAxis)return;
+    if(reachElement&&reachElement!==element&&reachElement.isConnected)reachElement.setAttribute(REACH_ATTR,'');
+    reachElement=element;reachAxis=axis;
+    if(element)element.setAttribute(REACH_ATTR,axis);
+  }
+  function scrollReach(){
+    reachFrame=0;const event=reachEvent;reachEvent=null;
+    if(!event||!event.target||event.target.nodeType!==1)return;
+    const reach=reachDistance||(reachDistance=parseFloat(root.getComputedStyle(html).getPropertyValue('--ui-scrollbar-reach-distance'))||28),x=event.clientX,y=event.clientY;
+    for(let el=event.target;el&&el!==html;el=el.parentElement){
+      const barY=el.offsetWidth-el.clientWidth>=6,barX=el.offsetHeight-el.clientHeight>=6;
+      if(!barY&&!barX)continue;
+      const rect=el.getBoundingClientRect();
+      const nearY=barY&&rect.right-x<=reach&&x<=rect.right,nearX=barX&&rect.bottom-y<=reach&&y<=rect.bottom;
+      if(nearY||nearX)return setScrollReach(el,nearX&&nearY?'x y':nearX?'x':'y');
+    }
+    const barY=root.innerWidth-html.clientWidth>=6,barX=root.innerHeight-html.clientHeight>=6;
+    const nearY=barY&&root.innerWidth-x<=reach,nearX=barX&&root.innerHeight-y<=reach;
+    setScrollReach(nearX||nearY?html:null,nearX&&nearY?'x y':nearX?'x':nearY?'y':'');
+  }
   function setEnabled(value){
     html.dataset.blMotion=value?'on':'off';
     if(!value){cancelPending();root.BLMotionPlusTheme?.finish?.();}
@@ -549,6 +576,8 @@
     bindActivityControls();
     doc.addEventListener('pointerover',event=>{const row=hoverRow(event);if(row)rowLight(row,true);});
     doc.addEventListener('pointerout',event=>{const row=hoverRow(event);if(row)rowLight(row,false);});
+    doc.addEventListener('pointermove',event=>{if(event.pointerType!=='mouse')return;reachEvent=event;if(!reachFrame)reachFrame=root.requestAnimationFrame(scrollReach);},{passive:true});
+    html.addEventListener?.('pointerleave',()=>setScrollReach(null,''));
     doc.addEventListener('change',event=>{
       const input=event.target;
       if(!event.isTrusted||!input?.matches?.(ROW_SELECTION_CONTROL))return;

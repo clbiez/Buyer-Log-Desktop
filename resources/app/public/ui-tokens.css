@@ -30,6 +30,11 @@
 @font-face{font-family:"BL Martian Mono";font-style:normal;font-weight:100 800;font-stretch:75%;size-adjust:96%;font-display:swap;
   src:url("vendor/fonts/martian-mono-latin.woff2") format("woff2");
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+/* Tutamak kalınlığı kayıtlı ve MİRAS ALINMAYAN özelliktir: kapsayıcıda canlandırılır, tutamak onu
+   `inherit` ile okur. Miras alınsaydı her karede bütün alt ağaç (büyük tabloda on binlerce öğe)
+   yeniden stillenirdi. */
+@property --ui-scrollbar-size-x{syntax:"<length>";inherits:false;initial-value:4px}
+@property --ui-scrollbar-size-y{syntax:"<length>";inherits:false;initial-value:4px}
 :root{
  --ui-font-body:"BL Sofia Sans","BL Plex Sans",sans-serif;--ui-font-heading:"BL Sofia Sans Extra Condensed","BL Plex Sans",sans-serif;
  --ui-font-table-head:"BL Sofia Sans Semi Condensed","BL Plex Sans",sans-serif;--ui-font-mono:"BL Martian Mono","BL Plex Mono",monospace;
@@ -90,7 +95,7 @@
  --ui-stitch-run-x:linear-gradient(90deg,var(--ui-thread-strong) 55%,transparent 0);
  --ui-stitch-run-y:linear-gradient(180deg,var(--ui-thread-strong) 55%,transparent 0);
  --ui-stitch-bias:repeating-linear-gradient(135deg,var(--ui-thread) 0 1.5px,transparent 1.5px 6px);
- --ui-stitch-bias-on-ink:repeating-linear-gradient(135deg,var(--ui-thread-on-ink) 0 1.5px,transparent 1.5px 6px);
+ --ui-stitch-bias-on-ink:repeating-linear-gradient(135deg,var(--ui-thread-on-ink) 0 1.5px,transparent 1.5px 6px);--ui-stitch-bias-quiet:repeating-linear-gradient(135deg,var(--ui-surface) 0 1.5px,transparent 1.5px 6px);
  /* Tablolar (§10.2). Ton parametresi currentColor'dır: bileşik token :root'ta çözülse de currentColor
     kullanıldığı öğede çözülür; etiketin yazı rengi (ton) dikişini de belirler. */
  --ui-stitch-tone:1px dashed color-mix(in srgb,currentColor 45%,var(--ui-surface));
@@ -101,7 +106,10 @@
  --ui-stitch-baste-y-on-ink:linear-gradient(180deg,var(--ui-thread-on-ink) 62%,transparent 0);
  --ui-tag-hole:radial-gradient(circle,currentColor 0 2.5px,transparent 3px);
  /* Kaydırma tutamağı: açık temada koyu dokuma zemin + ters iplik; koyu temada parlamasın diye grup çizgisi + iplik. */
- --ui-scrollbar-thumb:var(--ui-text);--ui-scrollbar-stitch:var(--ui-stitch-bias-on-ink);
+ /* Kaydırma çubuğu: 10px oluk içinde ince (4px, @property başlangıç değeri), yumuşak tutamak; fare
+    kenara 28px yaklaşınca o eksende oluğu doldurur. */
+ --ui-scrollbar-gutter:10px;--ui-scrollbar-reach-distance:28px;
+ --ui-scrollbar-thumb:color-mix(in srgb,var(--ui-text-muted) 45%,var(--ui-canvas));--ui-scrollbar-thumb-reach:color-mix(in srgb,var(--ui-text-muted) 75%,var(--ui-canvas));--ui-scrollbar-stitch:var(--ui-stitch-bias-quiet);
  --ui-knit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M1.2 1.5 4 8.5 6.8 1.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
  /* Pencere ve yüzeyler (DESIGN_SYSTEM.md §10.2). Örülen sıra hızı; askı etiketinin deliği (delik zemini
     + ince halka, gölgesiz) ve etiket biçimine uyan gölgesi. */
@@ -126,7 +134,7 @@
  --ui-success:#93c7a8;--ui-success-bg:rgba(147,199,168,.12);--ui-danger:#e39b94;--ui-danger-bg:rgba(227,155,148,.12);--ui-warning:#d9ba7e;--ui-warning-bg:rgba(217,186,126,.12);
  --ui-check-idle:#474b4c;--ui-row-divider:#2d3131;--ui-group-divider:#474b4c;--ui-field-border:#828787;
  --ui-thread:#e0b85a;--ui-thread-strong:#e0b85a;--ui-thread-on-ink:#a47718;
- --ui-scrollbar-thumb:var(--ui-group-divider);--ui-scrollbar-stitch:var(--ui-stitch-bias);
+ --ui-scrollbar-thumb:color-mix(in srgb,var(--ui-text-muted) 30%,var(--ui-surface));--ui-scrollbar-thumb-reach:color-mix(in srgb,var(--ui-text-muted) 55%,var(--ui-surface));
  --ui-chart-3:#8fbfe8;--ui-chart-4:#d5b493;--ui-chart-5:#c9c39a;--ui-chart-8:#b2c0d2;
 }
 :root[data-ui-scale="compact"]{--ui-topbar-height:48px;--ui-scale:.9;--ui-font-add:-1px;--ui-control-height:30px;--ui-table-row-height:28px;--ui-table-group-height:25px;--ui-table-head-padding:6px;--ui-table-cell-padding:5px;}

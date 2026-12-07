@@ -41,7 +41,7 @@ tbody tr:hover {background:var(--ui-row-hover)
 *,*::before,*::after {animation:none;transition:none
 }
 }
-::-webkit-scrollbar-corner {background:var(--ui-surface-soft)
+::-webkit-scrollbar-corner {background:transparent
 }
 tfoot tr {z-index:var(--ui-z-raised)
 }
@@ -71,14 +71,26 @@ tbody tr:hover td {background:var(--ui-row-hover)
 }
 :focus-visible {outline:2px solid var(--ui-accent)
 }
-/* Kaydırma çubuğu = verev dikiş (DESIGN_SYSTEM.md §10.2). Tutamak zemini ve iplik deseni temaya göre
-   ui-tokens.css'ten gelir; standart scrollbar-color/width bu kuralları Chromium'da kapattığı için
-   genel `*` kurallarında tanımlanmaz. */
-::-webkit-scrollbar-thumb {background-color:var(--ui-scrollbar-thumb);background-image:var(--ui-scrollbar-stitch)
+/* Kaydırma çubuğu (DESIGN_SYSTEM.md §10.2): olukta ince, yumuşak tutamak. Fare çubuğun kenarına
+   yaklaşınca Motion+ kapsayıcıya `data-bl-scroll-reach` ekseni yazar; tutamak o eksende içeri
+   (fareye) doğru şişip oluğu doldurur ve verev dikişini gösterir. Kalınlık kapsayıcıdaki kayıtlı,
+   miras alınmayan özellikten `inherit` ile okunur. Standart scrollbar-color/width bu kuralları
+   Chromium'da kapattığı için genel `*` kurallarında tanımlanmaz. */
+::-webkit-scrollbar-thumb {--ui-scrollbar-size-x:inherit;--ui-scrollbar-size-y:inherit;background-color:var(--ui-scrollbar-thumb);background-clip:padding-box
 }
-::-webkit-scrollbar-thumb:hover {background-color:var(--ui-accent)
+::-webkit-scrollbar-thumb:vertical {border-left:calc(var(--ui-scrollbar-gutter) - var(--ui-scrollbar-size-y)) solid transparent
 }
-::-webkit-scrollbar-track {background:var(--ui-surface-soft)
+::-webkit-scrollbar-thumb:horizontal {border-top:calc(var(--ui-scrollbar-gutter) - var(--ui-scrollbar-size-x)) solid transparent
+}
+[data-bl-scroll-reach~="x"] {--ui-scrollbar-size-x:var(--ui-scrollbar-gutter)
+}
+[data-bl-scroll-reach~="y"] {--ui-scrollbar-size-y:var(--ui-scrollbar-gutter)
+}
+[data-bl-scroll-reach~="x"]::-webkit-scrollbar-thumb:horizontal,[data-bl-scroll-reach~="y"]::-webkit-scrollbar-thumb:vertical,::-webkit-scrollbar-thumb:hover {background-color:var(--ui-scrollbar-thumb-reach);background-image:var(--ui-scrollbar-stitch)
+}
+::-webkit-scrollbar-thumb:active {background-color:var(--ui-accent)
+}
+::-webkit-scrollbar-track {background:transparent
 }
 h1,h2,h3,h4 {
   font-family:var(--ui-font-heading);letter-spacing:.01em
@@ -5228,7 +5240,7 @@ html[data-ui-system="manifest"] nav.tabs button.active span {font-weight:700 !im
 /* Jakar bordürü (DESIGN_SYSTEM.md §10.2): rayın altında, Görünüm düğmesinin üstünde baklava bordür.
    Veri taşımaz; iki renk aynı alana iki maskeyle (vurgu zemin + iplik) çizilir. Yer ayağın üst
    boşluğundadır (app.css); daraltılmış ve hover ile genişleyen rayda genişliği izler. */
-html[data-ui-system="manifest"] .railFoot::before,html[data-ui-system="manifest"] .railFoot::after {content:"";position:absolute;left:0;right:0;top:9px;height:33px;pointer-events:none;background:var(--ui-accent);mask:var(--ui-jacquard-baklava) center top/24px 33px repeat-x
+html[data-ui-system="manifest"] .railFoot::before,html[data-ui-system="manifest"] .railFoot::after {content:"";position:absolute;left:0;right:0;top:5px;height:22px;pointer-events:none;background:var(--ui-accent);mask:var(--ui-jacquard-baklava) center top/16px 22px repeat-x
 }
 html[data-ui-system="manifest"] .railFoot::after {background:var(--ui-thread);mask-image:var(--ui-jacquard-baklava-thread)
 }
