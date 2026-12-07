@@ -45247,6 +45247,7 @@ function renderKolMfrModal(ctx){
     </div>
     ${pricingTaskV2?`<div class="verHistBody prepareEmailBody sendPricingTwoPanel"><div class="verHistNav sendPricingRecipientPanel" id="kolMfrList">${listHtml()}</div><div class="sendPricingRequestPanel"><div class="sendPricingTemplateHost" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div></div>`:`<div class="verHistBody prepareEmailBody"><div class="verHistNav" id="kolMfrList">${listHtml()}</div><div class="verHistNav mailTopicNav" id="kolTopicList">${topicHtml()}</div><div class="todoDetail mfrDetail" id="kolMfrDetail">${detailHtml()}</div></div>`}
     <div class="verHistFoot">
+      ${pricingTaskV2&&!existingRequestId?`<label class="sendPricingRecordOpt" title="${escapeHtml(appLang==='en'?'When checked, the e-mail draft also opens a record on the Pricing Desk. Leave it unchecked to only prepare the e-mail.':'İşaretlenirse e-posta taslağı Fiyat Masası’nda da bir kayıt açar. Yalnız e-posta hazırlamak için boş bırakın.')}"><input type="checkbox" id="kolMfrCreateRecord"><span>${escapeHtml(appLang==='en'?'Create Pricing Desk record':'Fiyat Masası’nda kayıt oluştur')}</span></label>`:''}
       <span style="flex:1;"></span>
       <button type="button" class="tbtn" id="kolMfrCancel">${escapeHtml(L('Vazgeç'))}</button>
       ${pricingTaskV2&&!existingRequestId?`<button type="button" class="tbtn" id="kolMfrDeskOnly" title="${escapeHtml(appLang==='en'?'Creates only a Pricing Desk request for the selected models; no e-mail draft is prepared. Manufacturers are optional and can be added later on the Pricing Desk.':'Seçili modeller için yalnız Fiyat Masası kaydı açar; e-posta taslağı hazırlanmaz. Üretici seçimi isteğe bağlıdır; üreticiler sonra Fiyat Masası’ndan eklenebilir.')}"><svg class="ic"><use href="#i-bl-quotes"/></svg><span>${escapeHtml(appLang==='en'?'Send to Pricing Desk Only':'Yalnız Fiyat Masası’na Gönder')}</span></button>`:''}
@@ -45599,6 +45600,8 @@ function renderKolMfrModal(ctx){
       attachedRequest=window.BL_QUOTATIONS?.attachManufacturers?await window.BL_QUOTATIONS.attachManufacturers(existingRequestId,checked):null;
       if(!attachedRequest){showToast(appLang==='en'?'The quotation record could not be updated; no e-mail draft was prepared.':'Quotation kaydı güncellenemedi; e-posta taslağı hazırlanmadı.');return;}
     }
+    // Kayıt seçimi pencere kapanmadan okunur (aşağıda Send to Pricing kaydı yalnız işaretliyse açılır).
+    const createDeskRecord=!existingRequestId&&modal.querySelector('#kolMfrCreateRecord')?.checked===true;
     close(); if(SRC.persist) renderKol();
     const btn=document.getElementById(SRC.btnId);
     if(btn){btn.disabled=true;window.BLTableToolbarActionCleanup?.begin?.(btn);}
@@ -45670,10 +45673,10 @@ function renderKolMfrModal(ctx){
     }
     mailTopicSelect(topicForDraft.kind,topicForDraft.id);
     const mailDate=kolPricingMailDate();
-    // Her Send to Pricing onayı, e-posta istemcisi sonucu ne olursa olsun tek bir
-    // tarihsel Fiyat Çalışması kaydı oluşturur. Böylece başarısız taslak denemeleri
-    // dahi takip ekranında ve Not Defteri'nde görünür kalır.
-    const quotationRequest=existingRequestId?attachedRequest:(window.BL_QUOTATIONS?.recordRequest?await window.BL_QUOTATIONS.recordRequest(SRC.persist?'collection':'cp',selRows,checked):null);
+    // Fiyat Masası kaydı yalnız kullanıcı pencerede "Fiyat Masası'nda kayıt oluştur"u işaretlediyse açılır
+    // (ürün sahibi kararı 2026-12-07: her e-posta için kayıt açılmaz). Mevcut kayda üretici eklerken
+    // (existingRequestId) kayıt zaten vardır. Kayıt açılmazsa taslaklar kayda bağlanmaz.
+    const quotationRequest=existingRequestId?attachedRequest:(createDeskRecord&&window.BL_QUOTATIONS?.recordRequest?await window.BL_QUOTATIONS.recordRequest(SRC.persist?'collection':'cp',selRows,checked):null);
     const quotationRequestId=String(quotationRequest?.id||'');
     const results=[]; let changed=false;
     let downloadDelay=0; // v6.43 — art arda indirmeler arasına gecikme

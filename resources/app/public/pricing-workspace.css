@@ -127,3 +127,11 @@
 .quotationWorkspaceShell .quotationNavGroupCount{flex:none;min-width:20px;padding:1px 6px;text-align:center}
 .quotationWorkspaceShell .quotationNavGroupBody{display:flex;flex-direction:column;gap:4px;padding:2px 0 6px 10px}
 .quotationWorkspaceShell .quotationNavGroupBody[hidden]{display:none}
+/* Kayıt rengi ve adı (v2026-12-07): yalnız yerleşim; renk/görünüm ui-components.css Manifest katmanında. */
+.quotationNavItem[data-q-color]{position:relative}
+.quotationNavItem[data-q-color]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;pointer-events:none}
+.quotationColorDot{display:inline-block;flex:none;width:12px;height:12px}
+.quotationNameInput{flex:1 1 auto;width:0;max-width:340px;min-width:150px;text-overflow:ellipsis}
+.quotationColorMenuItem .quotationColorMenuCheck{margin-left:auto}
+.sendPricingRecordOpt{display:inline-flex;align-items:center;gap:7px}
+.sendPricingRecordOpt input{margin:0}

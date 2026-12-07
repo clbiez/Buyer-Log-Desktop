@@ -27,7 +27,8 @@ test('audience choice preselects active manufacturers or none, then opens Send t
 test('confirm attaches manufacturers to the existing request instead of creating a duplicate quotation',()=>{
   const modal=slice(app,'function renderKolMfrModal(','function prepareEmailOpenQuotationReminder(');
   assert.match(modal,/const existingRequestId=pricingTaskV2\?String\(SRC\.existingRequestId\|\|''\):'';/);
-  assert.match(modal,/const quotationRequest=existingRequestId\?attachedRequest:\(window\.BL_QUOTATIONS\?\.recordRequest\?/);
+  // v2026-12-07: yeni kayıt yalnız "Fiyat Masası'nda kayıt oluştur" işaretliyse açılır; mevcut kayda ekleme aynı kalır.
+  assert.match(modal,/const quotationRequest=existingRequestId\?attachedRequest:\(createDeskRecord&&window\.BL_QUOTATIONS\?\.recordRequest\?/);
   const attach=modal.indexOf('BL_QUOTATIONS.attachManufacturers(existingRequestId,checked)'),close=modal.indexOf('close(); if(SRC.persist) renderKol();');
   assert.ok(attach>0&&attach<close,'request is updated before the dialog closes; failure keeps it open and prepares no draft');
   assert.match(modal,/if\(!attachedRequest\)\{showToast\([^)]*\);return;\}/);

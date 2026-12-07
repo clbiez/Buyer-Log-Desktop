@@ -8,6 +8,7 @@ const {guardedDocumentMutation,HELD_DOCUMENT_LEASE}=require('./guarded-document-
 const { withFileLeaseSync, withFileLeaseAsync, replaceFileWithRetry } = require('./shared-file-transaction');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const ledger = require('./quotation-ledger');
+const workspaceEngine = require('../../public/pricing-workspace-engine');
 
 const FILE = path.join(SERVER_DATA_ROOT, 'quotations.json');
 /* Delta motoruna taşınmış belge; kimlik veri köküne göreli yol. */
@@ -324,6 +325,11 @@ function normalizeRequest(value, defaults = {}) {
     statusUpdatedAt: ledger.isoStamp(src.statusUpdatedAt),
     note: clean(src.note, 10000),
     capacityConfirmed: Boolean(src.capacityConfirmed),
+    // Elle verilen ad ve dikkat rengi (yalnız setLabel yazar; bkz. pricing-workspace-engine).
+    name: workspaceEngine.requestName(src.name),
+    color: workspaceEngine.requestColor(src.color),
+    nameUpdatedAt: clean(src.nameUpdatedAt, 80),
+    colorUpdatedAt: clean(src.colorUpdatedAt, 80),
     manufacturers: (Array.isArray(src.manufacturers) ? src.manufacturers : []).slice(0, MAX_MANUFACTURERS).map(normalizeManufacturer).filter(item => item.name),
     items: (Array.isArray(src.items) ? src.items : []).slice(0, MAX_ITEMS).map(normalizeItem).filter(item => item.modelKey && item.manufacturer),
     models: normalizeModels(src.models),
@@ -740,6 +746,10 @@ function createRequest(profile, payload,options={}) {
   // İlk fiyatlar (ör. Koleksiyon'dan elle girilen fiyat) deftere ilk olay olarak yazılır.
   request.items = request.items.map(item => seedLine({ ...item, history: [], rev: 0, updatedAt: '', updatedBy: '' }, profile, request));
   pruneModels(request);
+  // İlk ad: sezon + gün; kullanıcı sonra düzeltir. Elle girilen fiyat kaydı sistem kaydıdır, adı sabit etikettir.
+  if (!request.name && request.origin !== 'manual-collection') request.name = workspaceEngine.defaultRequestName(request);
+  request.nameUpdatedAt = request.name ? request.createdAt : '';
+  request.colorUpdatedAt = request.color ? request.createdAt : '';
   store.requests.unshift(request);
   saveStore(store,options);
   return request;
@@ -768,6 +778,8 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.status = current.status;
   incoming.closedAt = current.closedAt;
   incoming.statusUpdatedAt = current.statusUpdatedAt;
+  // Ad ve renk yalnız setLabel ile değişir: tam kayıt kaydı (eski istemci dahil) onları ezmez.
+  for (const field of ['name', 'color', 'nameUpdatedAt', 'colorUpdatedAt']) incoming[field] = current[field];
   incoming.updatedAt = now();
   incoming.metaUpdatedAt = incoming.note !== current.note || incoming.capacityConfirmed !== current.capacityConfirmed ? incoming.updatedAt : current.metaUpdatedAt;
   incoming.sortOrder = Number.isFinite(Number(payload && payload.sortOrder)) ? Number(payload.sortOrder) : current.sortOrder;
@@ -1013,6 +1025,32 @@ function setStatus(profile, id, status,options={}) {
   saveStore(store,options);
   return request;
 }
+/* Ad / renk değişikliği: satırlara dokunmayan dar yazım. Her alan kendi nedensel damgasını ilerletir
+   (bkz. quotation-ledger REQUEST_FIELD_GROUPS); boş ad kaydı varsayılan (sezon + gün) gösterime döndürür. */
+function setLabel(profile, id, patch = {}, options = {}) {
+  const store = loadStore();
+  const request = findRequest(store, id);
+  if (!request) return null;
+  if (!canEdit(profile, request)) {
+    throw Object.assign(new Error('Bu fiyat talebini düzenleme yetkiniz bulunmuyor. / You do not have permission to edit this quotation request.'), { statusCode: 403, code: 'QUOTATION_EDIT_DENIED' });
+  }
+  const src = cleanObject(patch), at = now();
+  const causal = previous => { const ms = Date.parse(previous || ''); return Number.isFinite(ms) && at <= previous ? new Date(ms + 1).toISOString() : at; };
+  let changed = false;
+  if (Object.prototype.hasOwnProperty.call(src, 'name')) {
+    const name = workspaceEngine.requestName(src.name);
+    if (name !== request.name) { request.name = name; request.nameUpdatedAt = causal(request.nameUpdatedAt); changed = true; }
+  }
+  if (Object.prototype.hasOwnProperty.call(src, 'color')) {
+    const color = workspaceEngine.requestColor(src.color);
+    if (clean(src.color, 40) && !color) throw Object.assign(new Error('Geçersiz renk. / Invalid color.'), { statusCode: 400, code: 'QUOTATION_COLOR_INVALID' });
+    if (color !== request.color) { request.color = color; request.colorUpdatedAt = causal(request.colorUpdatedAt); changed = true; }
+  }
+  if (!changed) return request;
+  request.updatedAt = [request.updatedAt, request.nameUpdatedAt, request.colorUpdatedAt].reduce((a, b) => (String(b || '') > String(a || '') ? b : a), at);
+  saveStore(store, options);
+  return request;
+}
 function setEditors(profile, id, editorIds, validUserIds) {
   const store = loadStore();
   const request = findRequest(store, id);
@@ -1159,6 +1197,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setLabel, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };

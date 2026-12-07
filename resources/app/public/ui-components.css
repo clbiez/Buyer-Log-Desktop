@@ -11764,6 +11764,29 @@ html[data-ui-system="manifest"] .quotationOwnership {font-size:var(--ui-font-2xs
 }
 html[data-ui-system="manifest"] .quotationPrivateBadge {color:var(--ui-warning) !important;font-weight:700 !important
 }
+/* Fiyat talebi rengi ve adı (v2026-12-07): kullanıcının dikkat işareti → tasarım tokenı. Renk tek başına
+   anlam taşımaz; renk adı seçim kutusunda ve aria-label/title ile yazılır. */
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="red"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="red"] {background:var(--ui-danger)}
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="amber"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="amber"] {background:var(--ui-warning)}
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="green"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="green"] {background:var(--ui-success)}
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="blue"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="blue"] {background:var(--ui-chart-3)}
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="brown"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="brown"] {background:var(--ui-chart-4)}
+html[data-ui-system="manifest"] .quotationNavItem[data-q-color="slate"]::before,html[data-ui-system="manifest"] .quotationColorDot[data-q-color="slate"] {background:var(--ui-chart-8)}
+/* Dikkat çekici: renkli kayıt kartın tamamını tonlar (seçili kayıtta daha koyu), soldaki kare şerit tam ton. */
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="red"] {background:color-mix(in srgb,var(--ui-danger) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="red"].isActive {background:color-mix(in srgb,var(--ui-danger) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="amber"] {background:color-mix(in srgb,var(--ui-warning) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="amber"].isActive {background:color-mix(in srgb,var(--ui-warning) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="green"] {background:color-mix(in srgb,var(--ui-success) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="green"].isActive {background:color-mix(in srgb,var(--ui-success) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="blue"] {background:color-mix(in srgb,var(--ui-chart-3) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="blue"].isActive {background:color-mix(in srgb,var(--ui-chart-3) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="brown"] {background:color-mix(in srgb,var(--ui-chart-4) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="brown"].isActive {background:color-mix(in srgb,var(--ui-chart-4) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="slate"] {background:color-mix(in srgb,var(--ui-chart-8) 18%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationWorkspaceShell .quotationNavItem[data-q-color="slate"].isActive {background:color-mix(in srgb,var(--ui-chart-8) 30%,var(--ui-surface)) !important}
+html[data-ui-system="manifest"] .quotationNameInput {font:700 var(--ui-font-md) var(--ui-font-body);color:var(--ui-text)}
+html[data-ui-system="manifest"] .sendPricingRecordOpt {font:600 var(--ui-font-sm) var(--ui-font-body);color:var(--ui-text)}
 html[data-ui-system="manifest"] .quotationStatusControl {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;font-weight:700 !important
 }
 html[data-ui-system="manifest"] .quotationStatusControl select {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font:700 var(--ui-font-2xs) inherit !important;outline:0
