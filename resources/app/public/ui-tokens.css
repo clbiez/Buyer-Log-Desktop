@@ -105,6 +105,8 @@
  --ui-stitch-baste-y:linear-gradient(180deg,var(--ui-thread-strong) 62%,transparent 0);
  --ui-stitch-baste-y-on-ink:linear-gradient(180deg,var(--ui-thread-on-ink) 62%,transparent 0);
  --ui-tag-hole:radial-gradient(circle,currentColor 0 2.5px,transparent 3px);
+ /* Etkin sütun filtresi: içi beyaz, kenarı dikişli üçgen (iplik rengi temaya göre). */
+ --ui-filter-mark-active:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' width='12' height='10'%3E%3Cpath d='M1 1h10L6 9z' fill='%23fff' stroke='%23a47718' stroke-width='1' stroke-dasharray='2 1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
  /* Kaydırma tutamağı: açık temada koyu dokuma zemin + ters iplik; koyu temada parlamasın diye grup çizgisi + iplik. */
  /* Kaydırma çubuğu: 10px oluk içinde ince (4px, @property başlangıç değeri), yumuşak tutamak; fare
     kenara 28px yaklaşınca o eksende oluğu doldurur. */
@@ -134,6 +136,7 @@
  --ui-success:#93c7a8;--ui-success-bg:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));--ui-danger:#e39b94;--ui-danger-bg:color-mix(in srgb,var(--ui-danger) 12%,var(--ui-surface));--ui-warning:#d9ba7e;--ui-warning-bg:color-mix(in srgb,var(--ui-warning) 12%,var(--ui-surface));
  --ui-check-idle:#474b4c;--ui-row-divider:#2d3131;--ui-group-divider:#474b4c;--ui-field-border:#828787;
  --ui-thread:#e0b85a;--ui-thread-strong:#e0b85a;--ui-thread-on-ink:#a47718;
+ --ui-filter-mark-active:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' width='12' height='10'%3E%3Cpath d='M1 1h10L6 9z' fill='%23fff' stroke='%23e0b85a' stroke-width='1' stroke-dasharray='2 1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
  --ui-scrollbar-thumb:color-mix(in srgb,var(--ui-text-muted) 30%,var(--ui-surface));--ui-scrollbar-thumb-reach:color-mix(in srgb,var(--ui-text-muted) 55%,var(--ui-surface));
  --ui-chart-3:#8fbfe8;--ui-chart-4:#d5b493;--ui-chart-5:#c9c39a;--ui-chart-8:#b2c0d2;
 }

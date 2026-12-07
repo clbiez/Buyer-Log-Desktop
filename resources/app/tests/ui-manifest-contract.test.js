@@ -200,14 +200,18 @@ test('Controls take their stitch from one shared rule each and yield to the focu
  const strip=':is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])';
  const guarded=[
   [':is(.primary,[data-ui-variant="primary"],','var(--ui-stitch-on-ink)',':not(:focus-visible)'],
-  [':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn):not(','var(--ui-stitch)',':focus-visible'],
+  [':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,','var(--ui-stitch)',':focus-visible'],
+  [':is(.appTop .iconbtn,','var(--ui-stitch)',':focus-visible'],
+  [':is(.bpaSeg2,.gfSegment,','var(--ui-stitch)',':not(:focus-visible)'],
   [':is(input:not([type="checkbox"],','var(--ui-stitch)',':focus'],
   ['nav.tabs button.active','var(--ui-stitch)',':not(:focus-visible)'],
   [':is(.activeFilterToken,','var(--ui-stitch)',':focus-visible']
  ];
  for(const [start,value,focus] of guarded)assert.ok(rule(start,value).includes(focus),start+' focus guard');
  // İkincil eylemde sessiz (quiet) ve birincil varyant dikişsiz kalır; alanlarda td editörü hariçtir.
- assert.match(rule(':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn):not(','var(--ui-stitch)'),/:not\(\.primary,\[data-ui-variant\],/);
+ const secondary=rule(':is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,','var(--ui-stitch)');assert.match(secondary,/\):not\(\.primary,\[data-ui-variant\],/);
+ // Tablo araç çubuğu, hızlı filtre ve görünüm düğmeleri de dikişlidir; yalnız menü öğeleri hariç.
+ assert.match(secondary,/\.kpiGroup>\.kpiGroupLabel,\.workspaceQuickRow \.kpi,\.gfKpi,\.mfpStat,\.tableViewPreset,/);assert.ok(secondary.endsWith(':not(.toolbarMoreMenu *)'));
  assert.match(rule(':is(input:not([type="checkbox"],','var(--ui-stitch)'),/:not\(td \*,:disabled,\[readonly\],:focus,/);
  // Seçim kutusu: boş kutunun tek sınırı güçlü iplik; işaretli kutu ters iplik. Satır seçim şeridi hariç.
  const box='[data-ui-migrated] input[type="checkbox"]:not(table '+strip+')';
@@ -253,11 +257,12 @@ test('Tables take header line, separator, filter, rail, baste and status tag fro
  const seam=':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child,:has(+th.groupBoundary))>.colResizer:not(:hover)::after';
  assert.match(one(seam,'background'),/^var\(--ui-stitch-run-y\) /);
  assert.equal(one(':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th','border-inline-end'),'0');
- // Sütun filtresi: dikişli etiket; etkin filtre dokuma etiket. Dikiş odakta odak halkasına yer bırakır.
- assert.equal(one('.thFilterBtn:not(:focus-visible)','outline'),'var(--ui-stitch-strong)');
+ // Sütun filtresi: çerçevesiz, iplik rengi ▾; etkin filtre metin yüksekliğinde içi beyaz dikişli üçgen.
+ assert.equal(ui.filter(d=>d.selector.includes('thFilterBtn')&&d.prop==='outline').length,0,'filter button has no stitched frame');
+ assert.match(one('.thFilterBtn','color'),/^var\(--ui-thread-strong\)/);
  const active=':is(.thFilterBtn.filterActive,thead th.columnFilterActive .thFilterBtn)';
- assert.equal(one(active,'background'),'var(--ui-text)');assert.equal(one(active,'color'),'var(--ui-surface)');
- assert.equal(one(active+':not(:focus-visible)','outline'),'var(--ui-stitch-on-ink)');
+ assert.equal(one(active,'color'),'transparent');assert.match(one(active,'background'),/^var\(--ui-filter-mark-active\) .*var\(--ui-font-xs\) no-repeat$/);
+ assert.equal((tokens.match(/--ui-filter-mark-active:url\("data:image\/svg\+xml,[^"]*fill='%23fff'[^"]*stroke-dasharray/g)||[]).length,2,'light and dark active filter mark');
  // Seçim şeridi: genişlik/isabet alanı ortak tokenla aynen; boşta koşu dikişi, dolguda ters iplik.
  const strip=':is(.rowChk,.shipCompareChk,.shipRowChk,[data-tr-check],[data-ship-chk-all],[data-fabric-pick],[data-bin-id],[data-cpa-queue-check],[data-dc-item],[data-dc-toggle-all],[data-ta-pick],[data-ta-all],[data-act="selectRow"],[data-act="selectAll"],[data-xim="include"],#kolSelAll,#shipChkAll,[id$="_selAll"])';
  const rail='html:root[data-ui-system="manifest"] body[data-ui-migrated] table input[type="checkbox"]'+strip;
@@ -278,7 +283,7 @@ test('Tables take header line, separator, filter, rail, baste and status tag fro
  assert.equal(ui.filter(d=>d.selector==='.badge'&&d.prop==='clip-path').length,0,'badge tip must not clip');
  assert.equal(one('.badge::after','transform'),'translate(-50%,-50%) scaleX(.6) rotate(45deg)');
  assert.equal(one('.badge::after','background-color'),'inherit');
- assert.equal(one('table tbody .badge','background-image'),'none');
+ assert.equal(ui.filter(d=>d.selector==='table tbody .badge'&&d.prop==='background-image').length,0,'table-row tags keep the shared running stitch');
  assert.equal(one('table tbody .badge::before','clip-path'),'none');
  assert.equal(one('.badge','background-image'),'var(--ui-stitch-run-tone),var(--ui-stitch-run-tone)');
  assert.deepEqual(ui.filter(d=>/(?:^|[\s,])\.b-(?:red|copper|orange|yellow|blue|teal|green|gray)\b/.test(d.selector)&&d.prop==='background').map(d=>d.selector),[]);
