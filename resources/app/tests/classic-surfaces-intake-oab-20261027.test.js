@@ -29,11 +29,14 @@ test('classic controls, widgets and table headings retain shared token borders',
 
 test('row checkboxes and selection/edited state stay visible without replacing JS selection', () => {
   assert.match(classic, /input\[type="checkbox"\]/);
-  assert.match(classic, /accent-color:var\(--ui-accent\)/);
+  // Kare onay kutusu dikiş dilinde tek ortak bloktan görünür kalır (DESIGN_SYSTEM.md §10.2):
+  // boş kutu güçlü iplik dikişi, işaretli kutu --ui-text zemin + ters iplik.
+  assert.match(css, /\[data-ui-migrated\] input\[type="checkbox"\]:not\(table :is\(\.rowChk,[^{]*\)\)\{[^}]*outline:var\(--ui-stitch-strong\)/);
+  assert.match(css, /\[data-ui-migrated\] input\[type="checkbox"\]:not\(table :is\(\.rowChk,[^{]*\)\):is\(:checked,:indeterminate\)\{\s*background:var\(--ui-text\)!important;\s*outline:var\(--ui-stitch-on-ink\);/);
   assert.match(classic, /:has\(input\[type="checkbox"\]:checked\) td/);
-  assert.match(classic, /rowDirty td:first-child/);
+  // Kaydedilmemiş satır = teyel (DESIGN_SYSTEM.md §10.2): ilk hücrede uzun kesik geçici dikiş.
+  assert.match(classic, /rowDirty>td:first-child\{background-image:var\(--ui-stitch-baste-y\)!important/);
   assert.match(classic, /inset 3px 0 0 var\(--ui-accent\)/);
-  assert.match(classic, /inset 3px 0 0 var\(--ui-warning\)/);
 });
 
 test('profile control and Buyer Log brand mark use exactly the same corner geometry', () => {

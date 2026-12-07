@@ -163,7 +163,7 @@ test('Premium ritim katmanı araç çubuğu dışı .tbtn için sıfır özgüll
   const css = require('./helpers/manifest-css')(['ui-tokens.css','app.css','design.css','experience.css','ui-components.css'] );
   assert.match(css, /:where\(button,input,select,textarea,optgroup\)\{font-family:inherit;?\}/);
   assert.match(css, /:where\(button\.tbtn,label\.tbtn,a\.tbtn\)\{[\s\S]*?min-height:var\(--ui-control-height\);/);
-  assert.match(css,/--ui-font-body:"BL Plex Sans"/); assert.match(css,/--ui-font-heading:"Barlow Condensed"/);
+  assert.match(css,/--ui-font-body:"BL Sofia Sans","BL Plex Sans"/); assert.match(css,/--ui-font-heading:"BL Sofia Sans Extra Condensed","BL Plex Sans"/);
   assert.match(css, /\.ovLaunchBody\{display:grid;/);
   assert.match(css, /\.ovLaunchpad\{\s*display:block;/, 'global section{display:none} kuralı modülü gizlememeli');
 });

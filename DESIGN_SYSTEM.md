@@ -26,19 +26,25 @@ ortak bileşene bağlanır; ayrı palet veya görünüm override dosyası oluşt
 
 ## 2. Tema ve yüzey
 
-İki tema vardır: `light`, `dark`. Açık ve karanlık temanın eski nötr
-ailesi ile tablo başlığı renkleri korunur. Tema rengi yalnız `data-theme`
+İki tema vardır: `light`, `dark`. Nötr aile **melanj**dır (soğuk gri, ton 200,
+düşük kroma); vurgu **petrol**dür. Bu palet Buyer Log'un kendi tasarım dilidir
+(ürün sahibi kararı 2026-12-06, bkz. §10). Tema rengi yalnız `data-theme`
 üzerinden değişir. Kurşun (`grey`) teması kaldırıldı; kayıtlı `grey` seçimi
 aydınlık tarafta olduğu için `light` olarak açılır (`RETIRED_THEMES`).
 
 | Token | Light | Dark | Kullanım |
 | --- | --- | --- | --- |
-| `--ui-canvas` | `#f5f7f9` | `#171c22` | çalışma zemini |
-| `--ui-surface` | `#ffffff` | `#20262e` | veri yüzeyi |
-| `--ui-surface-soft` | `#fafbfc` | `#252d36` | ikincil yüzey |
-| `--ui-text` | `#16212d` | `#f0f3f6` | ana metin |
-| `--ui-text-muted` | `#5f6f80` | `#a0adba` | açıklama |
-| `--ui-accent` | `#356a96` | `#8fbfe8` | eylem ve odak |
+| `--ui-canvas` | `#e8edee` | `#131717` | çalışma zemini |
+| `--ui-surface` | `#fcfefe` | `#1d2122` | veri yüzeyi |
+| `--ui-surface-soft` | `#f1f7f7` | `#232728` | ikincil yüzey, gezinme rayı |
+| `--ui-text` | `#172425` | `#eaf0f0` | ana metin, dokuma etiket zemini |
+| `--ui-text-muted` | `#586768` | `#a0a6a6` | açıklama |
+| `--ui-accent` | `#0e6165` | `#74c7c5` | eylem ve odak |
+| `--ui-thread` | `#c2912a` | `#e0b85a` | dikiş ipliği (hardal), §10 |
+
+Vurgu petrol olduğu için kategorik `--ui-chart-3` eski mavi vurguya
+(`#356a96` / `#8fbfe8`) taşındı; `--ui-chart-1` (vurgu) ile ayrışması korunur.
+Durum renkleri (`success`, `warning`, `danger`) değişmedi.
 
 Karanlık değerlerin ve durum renklerinin kanonik kaynağı `ui-tokens.css`’tir.
 Renk literal’leri yalnız bu kaynakta tanımlanır; custom property ve var fallback değerleri de guard kapsamındadır. `design-color-baseline.json`
@@ -48,7 +54,8 @@ boştur; UI CSS dosyalarında ham renk borcu yoktur.
 ortak paneller, kartlar, modüller ve düğmeler `--ui-group-divider` ile ince 1px
 sınıra sahiptir. **Ürün sahibi kararı: modüller varsayılan olarak kenarlıklıdır.**
 Modülün kapsayıcıları (panel, kenar listesi, çalışma alanı, bölüm), KPI kartları,
-boş durum kutuları ve menü öğeleri aynı 1px `--ui-group-divider` sınırını taşır;
+durum kutuları ve menü öğeleri aynı 1px `--ui-group-divider` sınırını taşır (boş durum
+bu listenin dışındadır: yama, §10.2);
 kenarlıksız modül yüzeyi tasarım hedefi değildir. Sınır yalnız `ui-components.css`
 içindeki ortak çerçeve listesinden gelir; yeni modül yüzeyi o listeye eklenir. Araç çubuğu ve tablo satırı ayraçları `--ui-row-divider`
 kullanır. Gölge yalnız geçici, üstte duran yüzey için
@@ -60,9 +67,29 @@ Durumlar renk yanında metin, simge veya sayıyla açıklanır.
 
 ## 3. Tipografi ve dört boyut
 
-Yerel/paketli OFL fontlar: **IBM Plex Sans** gövde, **Barlow Condensed** başlık,
-**IBM Plex Mono** referans/kod. Latin-ext ve Türkçe karakterler paketlidir.
-Ağ fontu veya varsayılan Inter/system-ui görünümü kullanılmaz.
+Yerel/paketli OFL değişken fontlar (`public/vendor/fonts/`, latin + latin-ext,
+Türkçe karakterler dahil). Ağ fontu veya varsayılan Inter/system-ui görünümü kullanılmaz.
+
+| Token | Aile | Yer |
+| --- | --- | --- |
+| `--ui-font-body` | **Sofia Sans** | gövde, kontroller, ray |
+| `--ui-font-heading` | **Sofia Sans Extra Condensed** (700–800) | ekran/kart başlığı, KPI |
+| `--ui-font-table-head` | **Sofia Sans Semi Condensed** | `thead th` (tablo başlığı) |
+| `--ui-font-mono` | **Martian Mono** (dar genişlik) | kod, PLM ID, sipariş no, rakam |
+
+Her yığında yeni ailenin arkasında **Plex** yedeği durur (`"BL Plex Sans"` /
+`"BL Plex Mono"`): Sofia ve Martian'da olmayan ₺ (U+20BA) ve → (U+2192) gibi
+glifler sistem fontuna değil Plex'e düşer; Plex dosyaları bu yüzden silinmez.
+Martian Mono'nun dar genişliği (wdth 75) ve optik boyutu (%96) yalnız
+`ui-tokens.css` `@font-face` tanımında bağlıdır; bileşenler `font-stretch`
+yazmaz. Bu ayarla mono sütun genişliği Plex Mono ile aynı ya da biraz dardır.
+Başlık ailesi 700–800 aralığında tanımlıdır; daha ince ağırlık isteği 700'e
+kıstırılır. Sofia'da l/I ve 0/O ayrımı zayıftır: kimlik ve kodlar mono tokenında
+kalır. `thead th` gövde tokenını tablo başlığı ailesine yönlendirir; tablo
+başlığı kuralları `--ui-font-body` yazsa da Semi Condensed çizilir. Giriş ekranı
+yalnız gövde ve başlık ailesini oturumsuz indirir ve bu dört dosyayı
+`select-user.html` içinde önceden yükler (ilk boyama fonta takılmaz). Barlow yalnız ekran dışı
+çıktılarda (sunum, atlas, LCW AI çıktısı) kalır.
 
 `--ui-font-{2xs,xs,sm,base,md,lg,xl,2xl,3xl,4xl}` sırasıyla
 11/12/13/14/15/18/24/30/36/44 px tabana `--ui-font-add` ekler. Bileşenler
@@ -99,14 +126,14 @@ diğer grafik işaretçilerine veya kart/kontrol köşelerine uygulanmaz.
    ve kılavuz vurguları çerçeve oluşturmaz.
 2. Yoğun tablonun gövdesi: hücre altında tek düşük kontrastlı yatay
    `--ui-row-divider`. Dikey gövde ızgarası yoktur. Satırda yerel
-   değişiklik (`rowDirty`) varsa, ilk hücrede `--ui-warning` renkli ince
-   sol gösterge; seçim varsa `--ui-accent` gösterge ve `--ui-selected` yüzeyi
-   bulunur. Seçim, düzenleme ve klavye davranışı JS'de değiştirilmez.
+   değişiklik (`rowDirty`) varsa ilk hücrede teyel (§10.2); seçim varsa
+   `--ui-accent` gösterge ve `--ui-selected` yüzeyi bulunur. Seçim, düzenleme
+   ve klavye davranışı JS'de değiştirilmez.
 3. Kullanıcının açık seçimi: CP, Siparişler ve Koleksiyon’da ana sütun grupları
    arasında **1px `--ui-group-divider`**, hem `.groupRow th.groupDivider` hem
    `.colRow th.groupBoundary` üzerinde. Satır gövdesine taşınmaz.
-4. CP, Siparişler ve Koleksiyon'da alt sütun başlıkları arasında 1px
-   `--ui-row-divider` bulunur. Grup adı yatay kaydırmada kendi sütunlarının
+4. CP, Siparişler ve Koleksiyon'da alt sütun başlıkları arasında sütun
+   ayracı dikişi (§10.2) bulunur. Grup adı yatay kaydırmada kendi sütunlarının
    **görünür bölümünde ortalanır**; frozen sütunları kapatmaz, veri hücrelerine
    dokunmaz.
 5. Grafik eksen/kılavuzları veri okumak içindir; `--ui-chart-grid` kullanır.
@@ -115,16 +142,16 @@ diğer grafik işaretçilerine veya kart/kontrol köşelerine uygulanmaz.
    boş durumlar ve menü öğeleri dahil; §2); giriş alanları `--ui-field-border` (§5). Checkbox'ta durum
    okunabilirliği, kullanıcı avatarında logo ile aynı kare biçim ve ince kenarlık uygulanır.
    Ürün sahibi kararıyla tablo içi istisna — ortak hücre kartları (`blCell*`;
-   Artwork Detayı ve Kumaş, Koleksiyon/CP/Siparişler): kart (`.blCellChip`) 1px
-   `--ui-group-divider` sınır ve sayı/değer bölmesinde aynı tokenla iç ayraç;
-   etiket (`.blCellTag[data-tone]`) kendi grafik tonunun (sürdürülebilirlikte
-   `--ui-success`) %45 karışımıyla 1px sınır. Koleksiyon Durum rozeti
+   Artwork Detayı ve Kumaş, Koleksiyon/CP/Siparişler): kart (`.blCellChip`)
+   `--ui-stitch-quiet` dikiş sınırı ve sayı/değer bölmesinde 1px `--ui-group-divider`
+   iç ayraç; etiket (`.blCellTag[data-tone]`) kendi grafik tonunda (sürdürülebilirlikte
+   `--ui-success`) `--ui-stitch-tone` dikiş sınırı. Koleksiyon Durum rozeti
    (`td.kolStatusTd select.kolStatusNoArrow`) hücreyi doldurmaz; durum renginin
-   %12 zemini ve %45 karışımlı 1px sınırıyla etiket kadar geniş rozettir.
+   %12 zemininde, etiket kadar geniş askı etiketidir (§10.2).
    Fiyat özetleri (Teklif & Onay, Previous Season/LFL/Sezon Etkisi, Endeksmatik,
    Landed Özeti) aynı bileşenle alt alta `.blCellStack` satırları kullanır; üretici
-   kutusu (`.blCellMfr`) 1px `--ui-group-divider`, onaylıda `--ui-success` %55
-   karışımlı sınır taşır; fark etiketleri `good`/`bad` tonudur. Kullanıcının yazdığı
+   kutusu (`.blCellMfr`) `--ui-stitch-quiet`, onaylıda `--ui-success` tonunda
+   `--ui-stitch-tone` dikiş taşır; fark etiketleri `good`/`bad` tonudur. Kullanıcının yazdığı
    alanlar (Hedef Fiyat, FOB girişi, TR fiyatı, kur) kart olmaz, düz sayı kalır.
    İstisnalar `tests/ui-manifest-contract.test.js` içinde tam selector/değerle
    sabitlenir; başka hücre bileşenine genişletilmez.
@@ -192,9 +219,11 @@ seçim, düzenleme ve kayıt değişmez. Tercih tablo ve kullanıcı başına sa
   eklenir. Gerçek uygulama kabulü: `scripts/form-field-border-ui-acceptance.js`. Görünür label, placeholder, disabled ve hata durumu.
   `aria-invalid` yalnız renk dışında hata açıklamasıyla birlikte kullanılır.
 - KPI: küçük açıklama, tabular sayısal değer ve alt bağlam. Her KPI 1px
-  `--ui-group-divider` sınırlı karttır; KPI'ya gölge verilmez.
+  `--ui-group-divider` sınırlı karttır; KPI'ya gölge verilmez. KPI şeridinin
+  altı çift iğneyle biter (§10.2); tek tek kartlara dikiş eklenmez.
 - Boş/hata/bekleme: kısa başlık, neyin eksik olduğunu anlatan metin, uygun
-  eylem. Yükleme için sabit kare durum işareti; emoji ve dekoratif spinner yok.
+  eylem. Boş durum yamadır (§10.2). Belirsiz bekleme örülen sıradır, belirli
+  ilerleme düz çubuktur; emoji ve dekoratif spinner yok.
 - Modal/çekmece: adlandırılmış dialog, ilk odak, Tab/Shift+Tab sınırı, Escape
   ve tetikleyiciye odak dönüşü. İç içe pencerede yalnız üst katman kapanır.
 - Yenileme kapsam menüsü: kullanıcı tercihiyle üst çubuktan aşağı ince hatlarla dallanan, kısa kodlu ayrı karelerdir. Kareler ve odak ipucu ortak yüzey, sınır ve gölge tokenlarını kullanır; arka planda kapsayıcı panel yoktur. Hat Motion+ `branch`, kareler `overlay` ile açılır.
@@ -236,6 +265,11 @@ aynı tokenları kullanır. Modül CSS’i bu durumlara ayrı renk/çerçeve ica
 arayüzü önce `motion-plus.js` içindeki ortak `BLMotionPlus.play('card'|'overlay', element)`
 API'sini veya `blMotionEnter` / `blMotionOverlay` sınıfını kullanır; modül başına
 ayrı keyframe, tema rengi, animasyon motoru veya sonsuz döngü eklenmez.
+**Örülen sıra istisnası:** belirsiz bekleme göstergesi (`.plmOpsBar[aria-valuetext]`,
+yükleme bildirimi işareti) tek ortak `blKnitRow` döngüsünü kullanır: yalnız
+`transform`, `--ui-motion-knit` süresi, `steps()` ile ilmek ilmek. Yalnız
+`prefers-reduced-motion:no-preference` altında ve `data-bl-motion='off'`,
+görünmez sekme, yazılım çizimi dışında çalışır; aksi hâlde düz örgü sırası kalır.
 Hareket paleti yalnız `ui-tokens.css` üzerinden gelir: 100/140 ms temel kontrol,
 240 ms overlay, 340 ms sayfa, 360 ms kart, 390 ms tablo, 440 ms grafik,
 560 ms tema (`--ui-motion-theme`).
@@ -383,6 +417,162 @@ kürenin şekli, veri geometrisidir. Kamera ve rota hesapları değiştirilmez.
 Eski modal çağrıları da ortak `trapDialogTab` davranışını kullanır. Escape
 pencerenin kendi kapatma yoluna bağlanır; kaydetme/iptal iş kuralını değiştirmez.
 Nonmodal filtreler Tab sırasını hapsetmez.
+
+## 10. Dikiş dili
+
+Buyer Log'un ayırt edici çizgisi triko atölyesinden gelir: **düz çerçeve yapıyı,
+dikiş anlamı taşır.** Dikiş keyfi süs değildir; her dikiş türünün tek bir anlamı
+vardır ve yalnız ortak tokenlarla çizilir. BL işareti (`icons/icon-mark.png`) ve
+kullanıcı avatarı bu dilin dışındadır; dikiş, doku veya renk uygulanmaz.
+
+### 10.1 Tokenlar ve guard
+
+| Token | Değer | Ne zaman |
+| --- | --- | --- |
+| `--ui-thread` | hardal | süs dikişi: yanında düz çerçeve veya dolu zemin vardır |
+| `--ui-thread-strong` | koyu hardal (açık temada yüzeyde ≥3:1) | dikiş bir kontrolün **tek** sınırıysa |
+| `--ui-thread-on-ink` | ters iplik | zemini `--ui-text` olan dokuma etiket üstünde |
+| `--ui-stitch`, `-strong`, `-on-ink` | `1px dashed` + iplik | `border*` / `outline` değeri |
+| `--ui-stitch-baste` | `2px dashed` | teyel: kaydedilmemiş değişiklik |
+| `--ui-stitch-run-x`, `-run-y` | koşu dikişi deseni | `background-image`; kenarlık kullanılamayan şekiller |
+| `--ui-stitch-bias`, `-bias-on-ink` | verev iplik deseni | overlok kenarı |
+| `--ui-stitch-bias-quiet` | ton-üstü-ton verev (yüzey rengi iplik) | kaydırma çubuğu |
+| `--ui-stitch-tone`, `--ui-stitch-run-tone` | `currentColor` tonunda dikiş / koşu deseni | tablo içi ton etiketi, durum askı etiketi |
+| `--ui-stitch-quiet` | `1px dashed` + grup çizgisi | tonsuz tablo içi kart (`.blCellChip`, `.blCellMfr`) |
+| `--ui-stitch-run-y-on-ink`, `--ui-stitch-baste-y`, `-baste-y-on-ink` | dikey koşu / teyel deseni | seçim şeridi dolgusu, satır teyeli |
+| `--ui-tag-hole` | `currentColor` delik | askı etiketi deliği (Koleksiyon durumu) |
+| `--ui-knit-mask` | ilmek maskesi | örülen sıra (yükleme / ilerleme) |
+| `--ui-motion-knit` | süre | örülen sıranın tek döngüsü |
+| `--ui-tag-eyelet`, `--ui-tag-shadow` | halkalı delik deseni, etiket gölgesi | bildirim askı etiketi (gölge `--ui-shadow-color` ile, etiket biçimini izler) |
+| `--ui-jacquard-baklava`, `-yildiz`, `-zikzak` (+ `-thread`) | birim hücreli SVG maske | jakar bordürü (zemin = vurgu, `-thread` = iplik; renk bileşende `background`) |
+
+`border*` ve `outline` yalnız `var(--ui-stitch…)` tam değeriyle dikiş çizer
+(`ui-manifest-contract` → `sharedStitch`). Ham `dashed`, tokensız iplik rengi,
+modül CSS'inde dikiş ve bileşen CSS'inde `gradient(` yasaktır; desen gerekiyorsa
+`ui-tokens.css` custom property'si olarak tanımlanır. Bileşik tokenlar `:root`'ta
+çözülür: bir bileşende iplik rengini değiştirmek için `--ui-thread`'i değil,
+bileşik tokenı o bileşende yeniden tanımla. Tek sınırı dikiş olan kontrol
+`-strong` iplik kullanır (WCAG 1.4.11); odak halkası her zaman
+`2px solid var(--ui-accent)` kalır, dikiş odak göstergesi değildir.
+
+### 10.2 Dikiş sözlüğü
+
+| Dikiş | Çizim | Anlam / yer |
+| --- | --- | --- |
+| Düz dikiş | `--ui-stitch*` çerçeve | dikili etiket: birincil buton, durum etiketi, küçük etiketler, sütun filtresi, seçim kutusu, tablo içi etiketler |
+| İç dikiş | düz çerçeve + içeride `outline` dikiş | giriş alanları (tarih alanında kabı), ikincil buton |
+| Teyel | uzun kesik çizgi | kaydedilmemiş değişiklik (geçici dikiş) |
+| Çift iğne | iki paralel dikiş | kenar bitişi: KPI şeridi ve kart altı |
+| Yama | dikişli iç çerçeve, yumuşak zemin | boş durum |
+| Overlok / verev | çapraz iplik deseni | panel kenarı, kaydırma çubuğu tutamağı |
+| Dokuma etiket | `--ui-text` zemin, açık yazı, `-on-ink` dikiş | onay/bildirim başlığı, ipucu balonu, sekme sayacı (beden etiketi) |
+| Askı etiketi | sivri uçlu etiket + delik + iplik (tablo satırında ipliksiz) | durum gösterimi, bildirim pencereleri |
+| Toplu iğne | iplik renkli iğne başı | sabitlenmiş satır/sütun |
+| Örülen sıra | ilmek maskesi | yükleme ve ilerleme |
+| Jakar bordürü | baklava deseni | gezinme rayı bordürü |
+
+Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş odakta
+`:focus-visible` / `:focus` / `:focus-within` ile odak halkasına yer bırakır):
+
+- **Butonlar:** birincil dolu zeminde `-on-ink` iç dikiş taşır. İkincil iç dikiş
+  yalnız ortak çerçeveli düğmelerdedir (`.navActionBtn`, `.tbtn`, `.upl-btn`,
+  `.lflButton`, `.cpaBtn`); sessiz/simge düğmeler ve tablo araç çubuğu düğmeleri dikişsizdir.
+- **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
+- **Seçim kutusu:** boş kutu `--ui-surface` + `-strong` dikiş (tek sınır), işaretli/kısmi kutu
+  `--ui-text` zemin + `-on-ink` dikiş. Tablo içindeki 14px kutular dahil tek bloktur; satır
+  seçim şeridi bu bloğun dışındadır.
+- **İpucu:** düz metin ipuçları dokuma etikettir. Seri/durum rengi taşıyan grafik ipuçları
+  okunurluk için yüzey zeminde, tek ortak çerçeve kuralıyla kalır.
+- **Kaydırma çubuğu:** 10px olukta ince (4px), temaya göre yumuşak tutamak (`--ui-scrollbar-thumb`).
+  Fare çubuğun kenarına `--ui-scrollbar-reach-distance` (28px) kadar yaklaşınca Motion+ en içteki
+  kapsayıcıya `data-bl-scroll-reach` eksenini yazar; tutamak yalnız o eksende içeri (fareye) doğru
+  şişip oluğu doldurur, `--ui-scrollbar-thumb-reach` tonuna geçer ve ton-üstü-ton verev dikişini
+  (`--ui-scrollbar-stitch` → `--ui-stitch-bias-quiet`; hardal iplik burada kullanılmaz) gösterir; sürüklenirken vurgu rengindedir. Kalınlık kapsayıcıdaki
+  kayıtlı ve **miras alınmayan** `--ui-scrollbar-size-x/-y` özelliğinde canlanır, tutamak onu
+  `inherit` ile okur (miras alınsaydı her karede bütün alt ağaç yeniden stillenirdi). Hareket
+  kapalıyken şişme anlıktır. Global `scrollbar-color` / `scrollbar-width` kullanılmaz; Chromium'da
+  bunlar `::-webkit-scrollbar` çizimini kapatır.
+- **Teyel:** kaydedilmemiş tablo satırı (`tr.rowDirty`) ve lisans kartı satırı (`.lcRow.isDirty`)
+  sol kenarda tek ortak kuralla dikey teyel (`--ui-stitch-baste-y`) taşır; seçim şeridi olan
+  tablolarda teyel şeridin ortasına düşer, seçili satırda dolgunun üstünde ters iplik
+  (`:checked::after`, `-baste-y-on-ink`) olur. Fiyat Masası hücresi (`td.pdCell.isUnsaved`)
+  alan teyelidir: giriş kutusunda `outline:var(--ui-stitch-baste)`, odakta odak halkası.
+  Teyel uyarı değildir; uyarı/aykırı değer (`isOutlier`) zemin tonuyla ayrı kalır.
+
+Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve isabet alanları aynen):
+
+- **Çizgi başlık:** başlık bantları yüzey zeminindedir (`--ui-header-bg`, `--ui-group-header-bg`
+  her iki temada `--ui-surface`'e bağlı); sütun başlığı satırının altında `inset 0 -2px 0 --ui-text`,
+  grup satırının altında 1px `--ui-group-divider`, grup yazısı `--ui-text-muted`. Çizgi inset
+  gölgedir: yapışkan ofseti ve başlık yüksekliği değişmez.
+- **Sütun ayracı:** CP, Siparişler ve Koleksiyon'da alt başlıklar arasındaki çizgi, yeniden
+  boyutlandırma tutamağının (`.colResizer::after`) dikey koşu dikişidir; grup sınırında
+  (`th.groupBoundary`) grup çizgisi kalır. Diğer tablolarda düz ayraç sürer.
+- **Sütun filtresi:** `.thFilterBtn` `-strong` dikişli etikettir; etkin filtrede `--ui-text` zemin,
+  açık ok ve `-on-ink` dikiş.
+- **Seçim şeridi:** boşta ortada dikey koşu dikişi; seçili satırda `--ui-accent` dolgu üstünde
+  ters iplik, kısmi seçimde (başlık) dolgunun yüzeyle karışımı.
+- **Tablo içi etiketler:** ton etiketleri ve kartlar ton kutusunu korur, sınırı dikiştir;
+  koyu parça etiketi (`.blCellPart`) dokuma etikettir.
+- **Durum askı etiketi:** `.badge` (tüm `b-*` tonları) sivri sol uçlu, delikli, üst/alt ton koşu
+  dikişli etikettir; ton kuralları yalnız renk verir. Sivri uç `clip-path` **değildir**: etiketin
+  zemin rengini miras alan, 45° döndürülmüş karedir (`.badge::after`). Kırpma her etikette ayrı bir
+  maske çizdirir; döndürülmüş kare tek dolgudur. Bu yüzden ton zeminleri **opak** olmalıdır
+  (koyu temada `--ui-success-bg` / `-danger-bg` / `-warning-bg` yüzeyle karışımdır); yarı saydam
+  zemin uçla gövdenin üst üste bindiği üçgende çift karışım izi bırakır.
+  **Tablo satırında (`table tbody .badge`) koşu dikişi çizilmez ve delik kare kalır** (yuvarlak
+  delik de etiket başına bir kırpma maskesidir); sivri uç aynıdır. Gerekçe ölçümdür (30k satır,
+  CP/Siparişler kaydırması, tablo katmanı raster süresi): dikişli + kırpmalı etiket Main'e göre
+  ≈ +%22; dikişsiz, kırpmasız, döndürülmüş uçlu etiket Main'e yakındır (≈ +%2–6, örnekler
+  örtüşür). Yeni bir satır içi süs eklenirken aynı ölçüm tekrarlanır (§3.2 L2).
+  **Başlık süsleri ölçülmüş bir maliyettir:** kesikli filtre kutusu, dikişli sütun ayracı ve
+  mürekkep alt çizgi başlık etiket katmanlarının rasterini artırır (aynı ölçümde toplam kaydırma
+  rasteri CP ≈ +%15, Siparişler ≈ +%10; kare süresi ve ana iş parçacığı değişmez). Kesikli
+  kenarlık, düz çizgi ve bit eşlem karo denendi, Main'e eşitlenmedi. Ürün sahibi bu sınırı
+  2026-12-07'de açıkça kabul etti; kabul yalnız bu sınır içindir, başlığa yeni süs eklemek
+  yeniden ölçüm ve yeni karar ister.
+  Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
+  kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
+  değişmez.
+- **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
+  `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
+
+Pencere ve yüzey ayrıntıları:
+
+- **Bildirim (askı etiketi):** kısa bildirim `.uiFeedback` kesik sol köşeli etikettir; üst ve alt
+  kenarda koşu dikişi, sol ortada gölgesiz delik + iplik. Gölge bölgeden (`--ui-tag-shadow`)
+  gelir, kutu gölgesi yoktur. Ton renk + simge + tür etiketiyle ayrılır; tür etiketi
+  (`.uiFeedbackKind`) dokuma etikettir, başarı/uyarı/hatada zemini tondur. Kapatma düğmesi
+  dikişli küçük karedir. İşlem/ilerleme penceresi (`.uiFeedbackSurface:not(.uiFeedback)`)
+  düz çerçeve + overlay gölgesi + iç dikiştir.
+- **Boş durum (yama):** `.uiState--empty` ortak çerçeve listesinin dışındadır;
+  `--ui-surface-soft` zemin + `-strong` iç dikiş.
+- **Çift iğne:** yalnız KPI şeridi (`.bpaHero`, `.lflKpiGrid`) ve ana sayfa içerik
+  bloklarının altında; tek tek kartlarda yoktur.
+- **Overlok:** yalnız sağdan açılan çekmecelerin serbest kenarında (`.blDetailDrawerPanel`,
+  `.bpaDrawer`, `.blvFilterDrawer`): 9px verev şerit + 1px grup çizgisi. Ortadaki
+  pencereler ve sabit paneller düz kenarlıdır.
+- **Örülen sıra:** belirsiz bekleme (`.plmOpsBar[aria-valuetext]`, yükleme bildirimi
+  işareti); belirli ilerleme (`aria-valuenow`) ve native `progress` düzdür. Açılış ve
+  durum kutusundaki Thinking Orb onaylı istisna olarak kalır (§6).
+- **Jakar bordürü:** rayın ayağında, Görünüm düğmesinin üstünde tek baklava sırası
+  (`.railFoot` iki maskeli pseudo); `data-rail="min"` ve hover genişlemede aynı kural.
+  Giriş ekranı marka paneli roba: üstte zikzak/yıldız/baklava, altta zikzak (yalnız
+  `giris.css` + mevcut tokenlar; yeni varlık yok). Giriş alanları iç dikiş, giriş
+  düğmesi dikişli birincil.
+
+Satır seçim şeridi 8px genişliğini ve davranışını korur; yalnız çizimi dikiştir.
+Durum, dikiş veya renkle tek başına anlatılmaz: metin, simge veya sayı eşlik eder.
+
+### 10.3 Uygulama durumu
+
+Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davranışı değil.
+
+- [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
+- [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü.
+- [x] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, teyel (toplu iğne: gösterge yok, ürün kararı bekler; §10.2).
+- [x] Pencere ve yüzeyler: bildirim, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı (onay: ortak onay penceresi yok, pencere başlıkları tam başlıktır; KPI şeridi bitişik şerit düzeni modül düzeni gerektirdiğinden beklemede).
+- [x] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 
 ## Kullanıcı işareti ve güncel iş akışları
 

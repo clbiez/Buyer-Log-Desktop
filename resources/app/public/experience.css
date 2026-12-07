@@ -155,7 +155,7 @@ button:disabled .ic{--ic-tint-o:.08;}
 .uiState--loading .uiStateOrb{--orb-size:28px;margin-top:1px;}
 .ovLaunchHeading{position:relative;}
 .ovLaunchPulse{display:inline-flex;align-items:center;gap:8px;margin-top:10px;}
-.uiFeedback{padding:10px 12px;gap:10px;}
+.uiFeedback{padding:13px 12px 13px 32px;gap:10px;}
 :is(.tbtn,.navActionBtn).copied .ic{--ic-tint-o:.4;}
 :is(.tbtn,.navActionBtn).isActionWorking{position:relative;}
 :is(.tbtn,.navActionBtn).isActionWorking::after{

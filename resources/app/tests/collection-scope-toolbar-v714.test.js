@@ -11,7 +11,9 @@ test('v7.14 Collection View/Scope bar is a compact single-row ERP toolbar',()=>{
   assert.match(CSS,/\.kolScopeBar\{[\s\S]*align-items:center[\s\S]*flex-wrap:nowrap[\s\S]*padding:4px 7px[\s\S]*min-height:32px/);
   assert.match(CSS,/\.kolScopeBar\{[^}]*background:var\(--ui-surface\)/);
   require('./helpers/manifest-css').assertReset();
-  assert.doesNotMatch(CSS.slice(0,CSS.indexOf('.collectionAnalytics{')),/linear-gradient/);
+  // Dikiş deseni tokenları (--ui-stitch-*, DESIGN_SYSTEM.md §10) tek izinli desen kaynağıdır;
+  // yüzeylerde süs gradyanı yasağı aynen sürer.
+  assert.doesNotMatch(CSS.slice(0,CSS.indexOf('.collectionAnalytics{')).replace(/--ui-stitch-[\w-]+:(?:repeating-)?linear-gradient\([^;]*;/g,''),/linear-gradient/);
 });
 
 test('v7.14 Collection preset buttons use the same compact square control language as quick filters',()=>{

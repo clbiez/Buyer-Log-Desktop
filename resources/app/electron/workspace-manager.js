@@ -22,8 +22,8 @@ const ZOOM_REFERENCE_WIDTH = 1600;
 const ZOOM_REFERENCE_HEIGHT = 900;
 const MIN_AUTO_ZOOM = 0.75;
 const WINDOW_THEME = Object.freeze({
-  light: { background:'#F6F7F9', overlay:'#FBFBFC', symbol:'#101828' },
-  dark: { background:'#131417', overlay:'#212429', symbol:'#E8EAED' },
+  light: { background:'#e8edee', overlay:'#f1f7f7', symbol:'#172425' },
+  dark: { background:'#131717', overlay:'#232728', symbol:'#eaf0f0' },
 });
 
 function normalizeWorkspaceTheme(value, fallback = 'light') {

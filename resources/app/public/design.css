@@ -22,7 +22,6 @@
 .badge{padding:1.5px 7px;gap:5px;
 }
 .badge::before{width:5px;height:5px;}
-*{scrollbar-width:thin;scrollbar-color:var(--ui-group-divider) transparent;}
 ::-webkit-scrollbar{width:10px;height:10px;}
 .backupRestorePanel{display:grid;gap:10px;padding:12px;}
 .backupRestorePanel[hidden]{display:none!important;}
@@ -197,7 +196,6 @@ body.blDialogOpen{overflow:hidden;}
 hr{display:none;}
 .hr{display:none;}
 .kpiSep{width:1px;}
-*{scrollbar-width:thin;scrollbar-color:var(--ui-group-divider) transparent;}
 #blBootGuard .blBootCard{padding:26px 30px;
 }
 #blBootGuard button{

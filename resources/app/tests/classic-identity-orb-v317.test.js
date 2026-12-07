@@ -1,10 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'../public',file),'utf8');
-test('all tables override obsolete custom checkboxes with native checks and suppress pseudo checkmarks',()=>{
- const css=read('ui-components.css').slice(read('ui-components.css').indexOf('7.0.294 table semantics'));
- assert.match(css,/:is\(#cpTable,#ordersTable,#kolTable,table\) input\[type="checkbox"\]/);
- assert.match(css,/appearance:auto!important/);assert.match(css,/::after\{content:none!important/);
+// Dikiş dili (DESIGN_SYSTEM.md §10.2): tablolar artık yerel/doğal onay kutusu katmanı taşımaz;
+// tablo içindeki kare kutular uygulamanın tek ortak dikişli seçim kutusunu kullanır.
+test('tables carry no table-local checkbox skin; table boxes use the one shared stitched selection box',()=>{
+ const all=read('ui-components.css'),css=all.slice(all.indexOf('7.0.294 table semantics'));
+ assert.doesNotMatch(all,/:is\(#cpTable,#ordersTable,#kolTable,(?:#shipTable|table)\)(?: :is\(thead,tbody\))? input\[type="checkbox"\]/);
+ assert.doesNotMatch(all,/#cpTable input\[type="checkbox"\]\{/);
+ assert.match(all,/\[data-ui-migrated\] input\[type="checkbox"\]:not\(table :is\(\.rowChk,[^{]*\)\)\{\s*appearance:none!important;/);
  assert.match(css,/rowDirty>td:first-child/);
 });
 test('logo artwork keeps its frame while all user plaques get a square one-pixel frame',()=>{

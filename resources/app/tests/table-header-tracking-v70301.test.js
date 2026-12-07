@@ -29,7 +29,10 @@ test('scroll, rerender and geometry changes repaint the shared header',()=>{
 test('the header-only theme layer is mounted for all three main grids',()=>{
   assert.match(index,/href="table-header-tracking\.css\?v=__BL_ASSET_VERSION__/);
   assert.match(index,/src="table-header-tracking\.js\?v=__BL_ASSET_VERSION__/);
-  assert.match(css,/:is\(#cpTable,#ordersTable,#kolTable\) thead tr\.colRow th:not\(:last-child\)/);
-  assert.match(css,/border-inline-end:1px solid var\(--ui-row-divider\)!important/);
+  // Sütun ayracı artık ortak görünüm sahibinde (ui-components.css) tutamağın dikişidir
+  // (DESIGN_SYSTEM.md §10.2); bu yerleşim katmanı kenarlık çizmez ve gövdeye taşmaz.
+  assert.doesNotMatch(css,/border/);
   assert.doesNotMatch(css,/tbody|tfoot/);
+  const ui=fs.readFileSync(path.join(root,'ui-components.css'),'utf8');
+  assert.ok(ui.includes(':is(#cpTable,#ordersTable,#kolTable) thead tr.colRow th:not(:last-child,:has(+th.groupBoundary))>.colResizer:not(:hover)::after{'));
 });

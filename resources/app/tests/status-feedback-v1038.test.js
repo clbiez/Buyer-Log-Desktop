@@ -117,11 +117,21 @@ test('v10.38 geri bildirim yüzeyi token tabanlı, erişilebilir ve küçük ekr
 
 test('v10.38 bildirim kartı tüm durumlarda ortak tema sınırı ve overlay gölgesini korur', () => {
   const components = read('public/ui-components.css');
-  const surface = components.match(/html\[data-ui-system="manifest"\] \.uiFeedbackSurface \{([^}]+)\}/)?.[1];
+  // İşlem/ilerleme penceresi: düz çerçeve + overlay gölgesi + iç dikiş (DESIGN_SYSTEM.md §10.2).
+  const surface = components.match(/html\[data-ui-system="manifest"\] \.uiFeedbackSurface:not\(\.uiFeedback\) \{([^}]+)\}/)?.[1];
   assert.ok(surface, 'ortak uiFeedback görünümü bulunamadı');
   assert.match(surface, /border:1px solid var\(--ui-group-divider\) !important/);
   assert.match(surface, /box-shadow:var\(--ui-shadow-overlay\) !important/);
   assert.match(surface, /background:var\(--ui-feedback-surface,var\(--ui-surface\)\) !important/);
+  assert.match(surface, /outline:var\(--ui-stitch\);outline-offset:-5px/);
+  // Kısa bildirim = askı etiketi: ton zemini korunur; kesik biçim kutu gölgesini kırptığı için
+  // gölge bölgeden, aynı gölge rengiyle etiket biçimini izleyen ortak tokendan gelir.
+  const tag = components.match(/html\[data-ui-system="manifest"\] \.uiFeedback\.uiFeedbackSurface \{([^}]+)\}/)?.[1];
+  assert.ok(tag, 'askı etiketi bildirimi bulunamadı');
+  assert.match(tag, /var\(--ui-feedback-surface,var\(--ui-surface\)\) !important/);
+  assert.match(tag, /clip-path:polygon\(/);
+  assert.match(components, /:is\(\.uiFeedbackRegion--edge,\.uiFeedbackRegion--center\) \{filter:var\(--ui-tag-shadow\)/);
+  assert.match(read('public/ui-tokens.css'), /--ui-tag-shadow:drop-shadow\([^;]*var\(--ui-shadow-color\)\);/);
   for (const kind of ['loading', 'empty', 'info', 'success', 'warning', 'error']) {
     assert.match(components, new RegExp('\\.uiFeedback--' + kind + '\\b'), kind + ' durumu ortak yüzeyden türetilmeli');
   }

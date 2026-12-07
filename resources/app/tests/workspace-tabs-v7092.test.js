@@ -447,22 +447,22 @@ test('Buyer Log app theme overrides OS theme and updates every open window live'
 
   manager.setTheme('dark');
   for(const state of [first,second]){
-    assert.equal(state.window.titleBarOverlay.color,'#212429');
-    assert.equal(state.window.titleBarOverlay.symbolColor,'#E8EAED');
-    assert.equal(state.window.backgroundColor,'#131417');
+    assert.equal(state.window.titleBarOverlay.color,'#232728');
+    assert.equal(state.window.titleBarOverlay.symbolColor,'#eaf0f0');
+    assert.equal(state.window.backgroundColor,'#131717');
     assert.equal(manager.snapshot(state).theme,'dark');
   }
 
   // OS remains light; it must not overwrite the explicit Buyer Log theme.
   manager.__nativeTheme.shouldUseDarkColors=false;
   manager.__nativeTheme.emit('updated');
-  assert.equal(first.window.titleBarOverlay.color,'#212429');
+  assert.equal(first.window.titleBarOverlay.color,'#232728');
 
   manager.setTheme('light');
   for(const state of [first,second]){
-    assert.equal(state.window.titleBarOverlay.color,'#FBFBFC');
-    assert.equal(state.window.titleBarOverlay.symbolColor,'#101828');
-    assert.equal(state.window.backgroundColor,'#F6F7F9');
+    assert.equal(state.window.titleBarOverlay.color,'#f1f7f7');
+    assert.equal(state.window.titleBarOverlay.symbolColor,'#172425');
+    assert.equal(state.window.backgroundColor,'#e8edee');
     assert.equal(manager.snapshot(state).theme,'light');
   }
 });
