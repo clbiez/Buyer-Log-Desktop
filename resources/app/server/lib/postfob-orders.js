@@ -100,20 +100,29 @@ function num(value) { return typeof value === 'number' && Number.isFinite(value)
    Σ(değer×ağırlık)/Σ(ağırlık) ile hesaplanır; oran için ağırlık paydanın adet
    ağırlıklı toplamı olunca sonuç oranların ortalaması değil, Genel Bakış'taki
    Σ(adet×pay)/Σ(adet×payda) oranının kendisi olur. */
-const WEIGHT_KEYS = Object.freeze(['wQty', 'wFob', 'wForecast', 'wIntegral', 'wPostFob']);
+/* Birim metriklerin ağırlığı küp adedidir (`qty`); ayrı alan yazılmaz. */
+const WEIGHT_KEYS = Object.freeze(['wFob', 'wForecast', 'wIntegral', 'wPostFob']);
 function lineWeights(list) {
-  const out = { wQty: 0, wFob: 0, wForecast: 0, wIntegral: 0, wPostFob: 0 };
+  const out = { wFob: 0, wForecast: 0, wIntegral: 0, wPostFob: 0 };
   for (const row of list) {
     const q = num(row.qty);
     if (!(q > 0)) continue;
-    out.wQty += q;
     const fob = num(row.fob), landed = num(row.landedActual), predicted = num(row.landedForecast), integral = num(row.integralLast);
     if (fob != null && fob > 0 && landed != null) { out.wFob += q * fob; out.wPostFob += q; }
     if (predicted != null && predicted > 0 && landed != null) out.wForecast += q * predicted;
     if (fob != null && fob > 0 && integral != null) out.wIntegral += q * fob;
   }
-  return out;
+  return { wFob: round(out.wFob, 2), wForecast: round(out.wForecast, 2), wIntegral: round(out.wIntegral, 2), wPostFob: round(out.wPostFob, 3) };
 }
+
+/* Saklama hassasiyeti: ekranda gösterilenin iki basamak fazlası (USD 2 → 4,
+   oran 3 → 5, sapma %0,1 → kesir 5 ondalık). Ham kayan nokta kuyruğu bilgi
+   taşımaz ama sıkışmaz; 30k satırda ekran önbelleğini ~%50 büyütüyordu. */
+const PRECISION = Object.freeze({
+  qty: 3, fob: 4, landedActual: 4, landedForecast: 4, postFob: 4, landedToFob: 5, forecastGap: 5,
+  integralFirst: 4, integralLast: 4, integralToFob: 5, financeCost: 4, advanceCost: 4,
+  customsRate: 5, freightRate: 5, extraRate: 5, tpMultiplier: 5,
+});
 
 /* Küp satırlarını sipariş+renk anahtarına indirger. Çıktı kompakttır: yalnız
    metrikler, ağırlıklar, katkı veren model listesi ve satır sayısı (hover). */
@@ -133,7 +142,7 @@ function summarizeLines(rows) {
     const entry = { lines: list.length, models: [...new Set(list.map(row => clean(row.model)).filter(Boolean))].slice(0, 8).join(', ') };
     for (const name of LINE_METRICS) {
       const value = metrics[name];
-      entry[name] = name === 'qty' ? (Number(value) || 0) : round(value, 8);
+      entry[name] = name === 'qty' ? round(Number(value) || 0, PRECISION.qty) : round(value, PRECISION[name]);
     }
     Object.assign(entry, lineWeights(list));
     out.set(key, entry);
@@ -145,7 +154,8 @@ function summarizeLines(rows) {
    nesne haritası yerine düz dizi ~10 kat daha az bellek tutar. `revision`
    içerik kimliğidir; Siparişler projeksiyon anahtarı bunu okur (bütün diziyi
    her anahtar hesabında hash'lemek gerekmez). */
-const PACK_VERSION = 1;
+// 2: yuvarlanmış değerler, wQty yok (adet = qty). Eski paket geçersiz sayılır; sonraki yenileme doldurur.
+const PACK_VERSION = 2;
 const PACKED_FIELDS = Object.freeze([...LINE_METRICS, ...WEIGHT_KEYS]);
 function pack(lines, meta = {}) {
   const map = lines instanceof Map ? lines : new Map();
@@ -180,12 +190,13 @@ function isPacked(value) {
    aynı ölçekte çalışır. */
 const COLUMN_PREFIX = 'PF ';
 const PERCENT_METRICS = new Set(['forecastGap']);
-const ROW_WEIGHT_FIELDS = Object.freeze({ wQty: '_pfWQty', wFob: '_pfWFob', wForecast: '_pfWForecast', wIntegral: '_pfWIntegral', wPostFob: '_pfWPostFob' });
+const ROW_WEIGHT_FIELDS = Object.freeze({ wFob: '_pfWFob', wForecast: '_pfWForecast', wIntegral: '_pfWIntegral', wPostFob: '_pfWPostFob' });
 function columnKey(metric) { return COLUMN_PREFIX + metric; }
 
 /* Satırları yerinde zenginleştirir (projeksiyon işçisinde, satırlar o görev için
    yeni üretilmiştir). Eşleşmeyen satıra yalnız `_pfState:'missing'` yazılır:
-   "küpte yok" ile "küpte var ama gerçekleşen henüz yok" ayrı kalır. */
+   "küpte yok", "küpte var ama gerçekleşen henüz yok" (`PF landedActual` yok) ve
+   "veri hiç gelmedi" (hiçbir alan yok) ayrı kalır. */
 function attachToOrders(rows, packed) {
   if (!Array.isArray(rows) || !rows.length || !isPacked(packed)) return { matched: 0, total: Array.isArray(rows) ? rows.length : 0 };
   const index = new Map(packed.keys.map((key, i) => [key, i]));
@@ -198,19 +209,19 @@ function attachToOrders(rows, packed) {
     if (i === undefined) { if (row) row._pfState = 'missing'; continue; }
     matched += 1;
     const base = i * width;
+    // Boş değer ve sıfır ağırlık yazılmaz (satırlar her projeksiyonda yeniden üretilir).
+    // Eşleşen satırın durumu türetilir: `PF qty` var → küpte; `PF landedActual` yok → bekliyor.
     for (const metric of LINE_METRICS) {
       if (at[metric] === undefined) continue;
       const value = packed.values[base + at[metric]];
-      row[columnKey(metric)] = value == null ? null : (PERCENT_METRICS.has(metric) ? round(value * 100, 6) : value);
+      if (value != null) row[columnKey(metric)] = PERCENT_METRICS.has(metric) ? round(value * 100, PRECISION[metric] - 2) : value;
     }
     for (const [name, field] of Object.entries(ROW_WEIGHT_FIELDS)) {
       if (at[name] === undefined) continue;
       const value = packed.values[base + at[name]];
-      row[field] = value == null ? 0 : value;
+      if (value > 0) row[field] = value;
     }
-    row._pfState = row[columnKey('landedActual')] == null ? 'pending' : 'matched';
-    row._pfLines = packed.counts[i] || 0;
-    row._pfModels = packed.models[i] || '';
+    if (packed.models[i]) row._pfModels = packed.models[i];
   }
   return { matched, total: rows.length };
 }

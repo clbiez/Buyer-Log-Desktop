@@ -68,11 +68,13 @@ test('indirgeme Genel Bakış ile aynı hesap: birim adet ağırlıklı, oran or
   const expected = analysis.summarize(cube.filter(row => row.order === '1289816'));
   assert.equal(hjy.lines, 2);
   assert.equal(hjy.models, 'W6D790Z4, W6D790Z5');
-  assert.ok(Math.abs(hjy.landedActual - expected.landedActual) < 1e-6);
-  assert.ok(Math.abs(hjy.forecastGap - expected.forecastGap) < 1e-6);
-  assert.ok(Math.abs(hjy.landedToFob - expected.landedToFob) < 1e-6);
-  assert.equal(hjy.wQty, 10000);
-  assert.ok(Math.abs(hjy.wForecast - (7913 * 1.68 + 2087 * 1.70)) < 1e-6);
+  // Saklama hassasiyeti: USD 4, oran/sapma kesri 5 ondalık (ekranın iki basamak fazlası).
+  assert.ok(Math.abs(hjy.landedActual - expected.landedActual) <= 0.5e-4);
+  assert.ok(Math.abs(hjy.forecastGap - expected.forecastGap) <= 0.5e-5);
+  assert.ok(Math.abs(hjy.landedToFob - expected.landedToFob) <= 0.5e-5);
+  assert.equal(hjy.qty, 10000);
+  assert.equal(hjy.wQty, undefined, 'adet ağırlığı qty alanıdır; ayrı yazılmaz');
+  assert.ok(Math.abs(hjy.wForecast - (7913 * 1.68 + 2087 * 1.70)) <= 0.005);
   const pending = lines.get('1341707|R2F');
   assert.equal(pending.qty, 0);
   assert.equal(pending.landedActual, null);
@@ -91,16 +93,20 @@ test('paket + satır birleştirme: eşleşen, bekleyen ve küpte olmayan ayrı; 
   ];
   const result = pf.attachToOrders(rows, packed);
   assert.deepEqual(result, { matched: 2, total: 4 });
-  assert.equal(rows[0]._pfState, 'matched');
+  const view = require('../public/postfob-orders-view');
+  assert.equal(view.lineState(rows[0]), 'matched');
+  assert.equal(rows[0]._pfState, undefined, 'eşleşen satırın durumu türetilir, yazılmaz');
   assert.equal(rows[0]['PF landedActual'], 3.9468);
   assert.ok(Math.abs(rows[0]['PF forecastGap'] - (3.9468 - 4.05) / 4.05 * 100) < 1e-3);
-  assert.equal(rows[0]._pfWForecast, 6061 * 4.05);
+  assert.ok(Math.abs(rows[0]._pfWForecast - 6061 * 4.05) <= 0.005);
   assert.equal(rows[0]._pfModels, 'W6DU21Z4');
-  assert.equal(rows[1]._pfState, 'pending');
-  assert.equal(rows[1]['PF landedActual'], null);
-  assert.equal(rows[2]._pfState, 'missing');
+  assert.equal(view.lineState(rows[1]), 'pending');
+  assert.equal('PF landedActual' in rows[1], false, 'boş değer yazılmaz');
+  assert.equal(rows[1]['PF qty'], 0);
+  assert.equal(view.lineState(rows[2]), 'missing');
   assert.equal(rows[2]['PF landedActual'], undefined);
-  assert.equal(rows[3]._pfState, 'missing');
+  assert.equal(view.lineState(rows[3]), 'missing');
+  assert.equal(view.lineState({ 'Order Code': '1' }), '', 'veri hiç gelmedi');
 });
 
 test('ağırlıklı alt ortalama: payda ağırlığıyla oran = Genel Bakış toplam oranı', () => {
@@ -110,7 +116,8 @@ test('ağırlıklı alt ortalama: payda ağırlığıyla oran = Genel Bakış to
   let num = 0, den = 0;
   for (const row of rows) { const g = row['PF forecastGap'], w = row._pfWForecast; if (Number.isFinite(g) && w > 0) { num += g * w; den += w; } }
   const total = analysis.summarize(cube).forecastGap * 100;
-  assert.ok(Math.abs(num / den - total) < 1e-6, `${num / den} vs ${total}`); // saklama 8 ondalık
+  // Saklama sapmayı 0,001 puan adımında tutar; ekran 0,1 puan gösterir.
+  assert.ok(Math.abs(num / den - total) <= 0.5e-3, `${num / den} vs ${total}`);
 });
 
 test('projeksiyon: yalnız postfobAllowed=true iken Siparişler satırına yazılır, CP satırına asla', () => {
@@ -180,8 +187,8 @@ test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; dört s�
     assert.equal(c.type, 'num'); assert.equal(c.group, view.GROUP); assert.equal(c.postfob, true);
     assert.ok(c.labelTr && c.labelEn && c.labelTr !== '' && c.labelEn !== '', c.k);
   }
-  // Ağırlık alanları sunucunun yazdığı alanlardır.
-  const weightFields = new Set(Object.values(pf.ROW_WEIGHT_FIELDS));
+  // Ağırlık alanları sunucunun yazdığı alanlardır (birim metriklerde küp adedi).
+  const weightFields = new Set([...Object.values(pf.ROW_WEIGHT_FIELDS), pf.columnKey('qty')]);
   for (const item of view.METRICS.filter(m => m.weight)) assert.ok(weightFields.has(item.weight), item.k);
 });
 
@@ -241,9 +248,11 @@ test('görünüm: alt satır tanımı sütunun kendi ağırlığını kullanır;
   pf.attachToOrders(rows, pf.pack(pf.summarizeLines(cube), {}));
   const weighted = (key, spec) => { let num = 0, den = 0; for (const row of rows) { const v = row[key], q = spec.getQty(row); if (typeof v === 'number' && q > 0) { num += v * q; den += q; } } return num / den; };
   const total = analysis.summarize(cube);
-  assert.ok(Math.abs(weighted('PF forecastGap', gap) - total.forecastGap * 100) < 1e-6);
-  assert.ok(Math.abs(weighted('PF landedToFob', entries.get('PF landedToFob')) - total.landedToFob) < 1e-6);
-  assert.ok(Math.abs(weighted('PF postFob', entries.get('PF postFob')) - total.postFob) < 1e-6);
+  // Ekran hassasiyetinin (0,1 puan / 0,001× / $0,01) en az 100 kat altında.
+  assert.ok(Math.abs(weighted('PF forecastGap', gap) - total.forecastGap * 100) <= 0.5e-3);
+  assert.ok(Math.abs(weighted('PF landedToFob', entries.get('PF landedToFob')) - total.landedToFob) <= 1e-5);
+  assert.ok(Math.abs(weighted('PF postFob', entries.get('PF postFob')) - total.postFob) <= 1e-4);
+  assert.ok(Math.abs(weighted('PF landedActual', entries.get('PF landedActual')) - total.landedActual) <= 1e-4);
   assert.equal(gap.format(-2.04), '−2,0%');
 });
 

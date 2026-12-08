@@ -44,22 +44,22 @@
      satırdaki ağırlık alanı. visible: ilk açılışta görünen dört sütun; diğerleri
      Alanlar listesinden eklenir. Sıra Alanlar listesindeki sıradır. */
   const METRICS=Object.freeze([
-    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'_pfWQty',visible:true},
+    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'PF qty',visible:true},
     {metric:'postFob',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',kind:'usd',weight:'_pfWPostFob',signed:true,visible:true},
     {metric:'landedToFob',tr:'Landed / FOB',en:'Landed / FOB',kind:'ratio',weight:'_pfWFob',visible:true},
     {metric:'forecastGap',tr:'Öngörü Sapması',en:'Forecast Variance',kind:'pct',weight:'_pfWForecast',signed:true,visible:true},
-    {metric:'landedForecast',tr:'Landed Öngörü',en:'Landed Forecast',kind:'usd',weight:'_pfWQty'},
-    {metric:'fob',tr:'FOB (Küp)',en:'FOB (Cube)',kind:'usd',weight:'_pfWQty'},
+    {metric:'landedForecast',tr:'Landed Öngörü',en:'Landed Forecast',kind:'usd',weight:'PF qty'},
+    {metric:'fob',tr:'FOB (Küp)',en:'FOB (Cube)',kind:'usd',weight:'PF qty'},
     {metric:'qty',tr:'Küp Adedi',en:'Cube Quantity',kind:'qty'},
-    {metric:'integralFirst',tr:'Integral İlk Maliyet',en:'Integral Initial Cost',kind:'usd',weight:'_pfWQty'},
-    {metric:'integralLast',tr:'Integral Son Maliyet',en:'Integral Final Cost',kind:'usd',weight:'_pfWQty'},
+    {metric:'integralFirst',tr:'Integral İlk Maliyet',en:'Integral Initial Cost',kind:'usd',weight:'PF qty'},
+    {metric:'integralLast',tr:'Integral Son Maliyet',en:'Integral Final Cost',kind:'usd',weight:'PF qty'},
     {metric:'integralToFob',tr:'Integral / FOB',en:'Integral / FOB',kind:'ratio',weight:'_pfWIntegral'},
-    {metric:'financeCost',tr:'Finans Maliyeti',en:'Finance Cost',kind:'usd',weight:'_pfWQty',signed:true},
-    {metric:'advanceCost',tr:'Avans Maliyeti',en:'Advance Cost',kind:'usd',weight:'_pfWQty',signed:true},
-    {metric:'customsRate',tr:'Gümrük Oranı',en:'Customs Rate',kind:'rate',weight:'_pfWQty',signed:true},
-    {metric:'freightRate',tr:'Navlun Oranı',en:'Freight Rate',kind:'rate',weight:'_pfWQty',signed:true},
-    {metric:'extraRate',tr:'Ek Maliyet Oranı',en:'Extra Cost Rate',kind:'rate',weight:'_pfWQty',signed:true},
-    {metric:'tpMultiplier',tr:'TP Çarpanı',en:'TP Multiplier',kind:'rate',weight:'_pfWQty'},
+    {metric:'financeCost',tr:'Finans Maliyeti',en:'Finance Cost',kind:'usd',weight:'PF qty',signed:true},
+    {metric:'advanceCost',tr:'Avans Maliyeti',en:'Advance Cost',kind:'usd',weight:'PF qty',signed:true},
+    {metric:'customsRate',tr:'Gümrük Oranı',en:'Customs Rate',kind:'rate',weight:'PF qty',signed:true},
+    {metric:'freightRate',tr:'Navlun Oranı',en:'Freight Rate',kind:'rate',weight:'PF qty',signed:true},
+    {metric:'extraRate',tr:'Ek Maliyet Oranı',en:'Extra Cost Rate',kind:'rate',weight:'PF qty',signed:true},
+    {metric:'tpMultiplier',tr:'TP Çarpanı',en:'TP Multiplier',kind:'rate',weight:'PF qty'},
   ].map(item=>Object.freeze({...item,k:PREFIX+item.metric})));
   const BY_KEY=new Map(METRICS.map(item=>[item.k,item]));
   const BY_METRIC=new Map(METRICS.map(item=>[item.metric,item]));
@@ -115,8 +115,15 @@
     return '#,##0';
   }
 
+  // Satır durumu sunucuda yalnız "küpte yok" için yazılır; diğerleri alanlardan türetilir.
+  function lineState(row){
+    if(!row)return '';
+    if(row._pfState==='missing')return 'missing';
+    if(!finite(row[PREFIX+'qty']))return '';
+    return finite(row[PREFIX+'landedActual'])?'matched':'pending';
+  }
   function emptyReason(row,lang){
-    const stateValue=row&&row._pfState;
+    const stateValue=lineState(row);
     if(stateValue==='missing')return T(lang,'Küpte bu sipariş + renk için satır yok.','The cube has no line for this order + colour.');
     if(stateValue==='pending')return T(lang,'Landed gerçekleşen henüz oluşmadı (ithalat maliyeti kesinleşmedi).','Actual landed is not available yet (import cost not finalised).');
     if(!stateValue)return T(lang,'FOB sonrası verisi yok: Buyer Log yenilemesinden sonra gelir.','No post-FOB data: it arrives with the Buyer Log refresh.');
@@ -144,7 +151,7 @@
   }
   function keyLine(row,lang){
     const order=String(row&&row['Order Code']||'').trim(),colour=String(row&&row['C.Code']||'').trim();
-    const lines=Number(row&&row._pfLines)||0,models=String(row&&row._pfModels||'');
+    const models=String(row&&row._pfModels||''),lines=models?models.split(', ').length:0;
     const base=T(lang,`Eşleşme: sipariş ${order} + renk ${colour}`,`Match: order ${order} + colour ${colour}`);
     if(!lines)return base;
     return base+T(lang,` · ${lines} model satırı`,` · ${lines} model line${lines===1?'':'s'}`)+(models?` (${models})`:'');
@@ -227,5 +234,5 @@
     return T(lang,'küp adedi ağırlıklı','weighted by cube quantity');
   }
 
-  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta});
+  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,lineState});
 });
