@@ -268,6 +268,8 @@
     const plannedTransitDays = transitRuleMissing ? null : rawTransitDays;
 
     const isProduction = stage === 'PRODUCTION';
+    // Yükleme onayı verilmiş bakiye: ürün onay tarihinde çıkmıştır; ETA bugüne kaydırılmaz, üretim gecikmesi sayılmaz.
+    const loadingApproved = isProduction && Boolean(BR.isLoadingApprovalGivenStatus && BR.isLoadingApprovalGivenStatus(status));
     const isLoading = stage === 'LOADING';
     const isShortage = stage === 'SHORTAGE';
     const preLoad = PRE_LOAD_STAGES.has(stage);
@@ -288,7 +290,7 @@
     else if (isLoading && actualLoadDate != null && plannedTransitDays != null) {
       eta = actualLoadDate + plannedTransitDays; etaSource = 'calculated';
     } else if ((isProduction || isLoading || isShortage) && revisedLoadDate != null && plannedTransitDays != null) {
-      const movePastLoadToToday = (isProduction || isLoading) && today != null && revisedLoadDate < today;
+      const movePastLoadToToday = ((isProduction && !loadingApproved) || isLoading) && today != null && revisedLoadDate < today;
       const base = movePastLoadToToday ? today : revisedLoadDate;
       eta = base + plannedTransitDays; etaSource = 'calculated';
     } else if (rowAntrepoDate != null && !transitRuleMissing) {
@@ -403,7 +405,7 @@
       if (stageOverrun && stageGroup === 'loading') riskReasons.push(STAGE_LOADING_CAUSE[stageProjection.currentStage] || 'LATE_LOADING');
       if (postProductionTransitOverdue || (!stageProjection && transitVarianceDays != null && transitVarianceDays > num(settings.transitToleranceDays))) riskReasons.push('TRANSIT_DELAY');
       if (loadingPerformance === 'LOADED_LATE' && !riskReasons.includes('LATE_LOADING')) riskReasons.push('LATE_LOADING');
-      if (isProduction && plannedLoadDate != null && today != null && today - plannedLoadDate > num(settings.productionOverdueDays)) riskReasons.push('PRODUCTION_DELAY');
+      if (isProduction && !loadingApproved && plannedLoadDate != null && today != null && today - plannedLoadDate > num(settings.productionOverdueDays)) riskReasons.push('PRODUCTION_DELAY');
       if (preLoad && actualLoadDate == null) {
         riskReasons.push(latestSafeLoadDate != null && today != null && today > latestSafeLoadDate ? 'INSUFFICIENT_TRANSIT_BUFFER' : 'NOT_YET_LOADED');
       }

@@ -6481,7 +6481,7 @@ function rejectUnauthorizedOrders(req, res, orderCodes) {
 }
 
 function rejectSharedOwnerWrites(req, res, items) {
-  const fields = ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance'];
+  const fields = ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status'];
   const denied = (items || []).filter(item => {
     const patch = item.patch || item;
     if (!fields.some(field => Object.hasOwn(patch, field))) return false;
@@ -8438,7 +8438,7 @@ async function computeRefreshSummary(oldOrders, oldAntrepoMap, newOrders, newAnt
   const matchRule = (overrides && overrides.antrepoMatchConfig) || undefined;
   const statusOf = (o, map) => {
     const hit = findAntrepoHit(map, o, { rule: matchRule });
-    return deriveOperationalStatus(hit ? (hit.statu || '') : (o.kalan > 0 ? 'Üretimde' : 'Depoda'), o);
+    return deriveOperationalStatus(hit ? (hit.statu || '') : (o.kalan > 0 ? BLBusinessRules.loadingApprovalBalanceStatus('Üretimde', o.shipConf, false) : 'Depoda'), o);
   };
   const oldMap = new Map((oldOrders || []).map(o => [`${o.ocode}|${o.colour}`.toUpperCase(), o]));
   const newMap = new Map((newOrders || []).map(o => [`${o.ocode}|${o.colour}`.toUpperCase(), o]));

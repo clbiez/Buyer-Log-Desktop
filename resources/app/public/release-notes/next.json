@@ -1,14 +1,72 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-08",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yükleme onayı, manuel statü ve IAS kaydı yok istisnası",
+    "en": "Loading approval, manual status and the no-IAS-record exception"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Onayı verilmiş ama IAS'a yansımamış siparişler doğru statü ve ETA ile görünür; istisnalar için statü elle düzeltilebilir ve ekip içinde paylaşılır.",
+    "en": "Orders approved but not yet in IAS show the right status and ETA; status can be corrected manually for exceptions and is shared with the team."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "loading-approval-without-ias-status",
+      "type": "fix",
+      "module": {
+        "tr": "Siparişler / CP",
+        "en": "Orders / CP"
+      },
+      "title": {
+        "tr": "Yükleme onayı verilmiş ama IAS kaydı olmayan sipariş artık Üretimde görünmez",
+        "en": "Orders with a loading approval but no IAS record no longer show as In Production"
+      },
+      "body": {
+        "tr": "ASAS'ta Buying Son Onay Tarihi dolu olduğu hâlde IAS'ta bu onaya ait kayıt bulunmayan bakiye Yükleme Onayı Verildi olarak gösterilir; Lojistik akışında Yükleme Onay Tarihi de dolu gelir. ETA ve gecikme hesabı onaylanan Ex-Factory tarihine dayanır, tarih bugüne kaydırılmaz ve bu siparişler için yanlış indirim uyarısı verilmez. Parsiyeli siparişlerde onay tarihi mevcut parsiyellerden daha yeniyse kalan bakiye onaylı sayılır; değilse onay o parsiyele ait kabul edilir ve bakiye Üretimde kalır.",
+        "en": "When the Buying final approval date is filled in ASAS but IAS has no record for that approval, the balance shows Loading Approval Given and the Logistics flow shows the loading approval date. ETA and delay use the approved Ex-Factory date instead of rolling it to today, and no false discount warning is raised for these orders. For orders with partial shipments, the remaining balance counts as approved only when the approval date is newer than the existing partials; otherwise the approval is treated as belonging to that partial and the balance stays In Production."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "manual-order-status-override",
+      "type": "feature",
+      "module": {
+        "tr": "Siparişler / CP",
+        "en": "Orders / CP"
+      },
+      "title": {
+        "tr": "IAS kaydı olmayan bakiye için statü elle düzeltilebilir",
+        "en": "Status can be corrected manually for balances without an IAS record"
+      },
+      "body": {
+        "tr": "Lojistik akışındaki Statüyü düzelt düğmesiyle sabit listeden statü ve isteğe bağlı not girilir; değer ETA, öncelik ve Backlog raporuna yansır, ekip içinde paylaşılır ve STATUS hücresinde Manuel olarak işaretlenir. Gerçek IAS kaydı gelince veya kaynak aynı statüye ulaşınca manuel değer kendiliğinden düşer. Yenilemeden sonra ASAS/IAS kaynağı farklı bir statüye geçmişse mevcut → güncel değer gösterilir ve güncel kaynakla düzeltmek ya da manueli korumak sorulur.",
+        "en": "The Correct status button in the Logistics flow sets a status from a fixed list with an optional note; the value feeds ETA, priority and the Backlog report, is shared with the team and is marked Manual in the STATUS cell. It drops automatically when a real IAS record arrives or the source reaches the same status. After a refresh, if ASAS/IAS moved to a different status, the current → updated values are shown and you can correct with the source or keep the manual value."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "ias-record-missing-exception",
+      "type": "feature",
+      "module": {
+        "tr": "İstisna Kutusu",
+        "en": "Exception Inbox"
+      },
+      "title": {
+        "tr": "Yeni istisna: IAS kaydı yok",
+        "en": "New exception: No IAS record"
+      },
+      "body": {
+        "tr": "Yükleme onayı üç günden eski olduğu hâlde IAS kaydı oluşmamış ya da statüsü elle düzeltilmiş siparişler İstisna Kutusu'nda IAS kaydı yok başlığıyla listelenir.",
+        "en": "Orders whose loading approval is more than three days old without an IAS record, or whose status was corrected manually, are listed in the Exception Inbox under No IAS record."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

@@ -4,7 +4,7 @@
  const gate=API.createGate();let request=null,timer=0,dirty=true,loading=false,error='',selected='',shown=20,lastScope='';
  const root=()=>document.getElementById('ovExceptionInbox'),user=()=>String(window.BL_USER_CONTEXT?.id||''),scope=()=>bridge.scope(),en=()=>typeof appLang!=='undefined'&&appLang==='en',T=(tr,enText)=>en()?enText:tr;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const title=type=>type==='EX_FACTORY_OVERDUE'?T('Ex-Factory geçmiş','Ex-Factory overdue'):T('ASAS tarih farkı','ASAS date difference');
+ const title=type=>type==='EX_FACTORY_OVERDUE'?T('Ex-Factory geçmiş','Ex-Factory overdue'):type==='IAS_RECORD_MISSING'?T('IAS kaydı yok','No IAS record'):T('ASAS tarih farkı','ASAS date difference');
  function visible(){const el=root();return Boolean(el&&document.body.dataset.activeTab==='overview'&&!el.classList.contains('ovHomeOff'));}
  function cancel(){clearTimeout(timer);timer=0;request?.abort();request=null;gate.invalidate();loading=false;}
  function render(){

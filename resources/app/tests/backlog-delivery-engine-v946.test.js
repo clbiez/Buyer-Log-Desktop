@@ -146,6 +146,7 @@ test('v9.46 KANONİK TUTARLILIK — motorun ETA\'sı computePriorityFlags ile bi
     { status: 'Üretimde', revisedLoad: '2026-08-01', retail: '2026-10-01' },   // geçmiş Ex-Factory → bugüne taşınır
     { status: 'Üretimde', revisedLoad: '2026-10-20', retail: '2027-02-01' },   // gelecek Ex-Factory
     { status: 'Eksik Yükleme', revisedLoad: '2026-08-01', retail: '2026-11-01' }, // shortage → taşınmaz
+    { status: 'Yükleme Onayı Verildi', revisedLoad: '2026-08-01', retail: '2026-11-01' }, // onaylı bakiye → taşınmaz (onay + transit)
     { status: 'Yolda', handover: '2026-06-01', actualAntrepo: '2026-08-10', retail: '2026-09-30' }, // gerçek varış
   ];
   for (const spec of cases) {

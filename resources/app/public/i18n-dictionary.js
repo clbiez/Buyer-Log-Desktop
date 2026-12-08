@@ -2696,6 +2696,7 @@ pairs:[
 ["Yükleniyor…","Loading…"],
 ["Üretimde","In Production"],
 ["Yükleme Operasyonları","Loading Operations"],
+["Yükleme Onayı Verildi","Loading Approval Given"],
 ["Çoğalt","Duplicate"],
 ["Ara","Search"],
 ["Adet","Count"],

@@ -19,7 +19,7 @@ const MASTER_OVERRIDE_FIELDS = new Set([
 ]);
 const CP_OVERRIDE_FIELDS = new Set([
   'notesmap', 'submap', 'suppfobmap', 'suppfobmetamap', 'delmap', 'licensormap',
-  'noteColumnValues', 'datemap', 'shortagemap', 'importancemap',
+  'noteColumnValues', 'datemap', 'shortagemap', 'statusmap', 'importancemap',
 ]);
 const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
 
@@ -38,7 +38,8 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
    talep üzerine paylaşımla taşınır. Çalışma kuralları (bağlantılar, kur,
    endeksmatik, yol süreleri, DTR/Non-DTR, fiyat kuralları) bu kanaldan HİÇ
    geçmez: yalnız Moderatörün yayımladığı Master checkpoint'ten alınır. */
-const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance']);
+// 'status': manuel statü (statusmap) ekipçe paylaşılır; yazma yetkisi diğer paylaşılan alanlar gibi sipariş sahibindedir.
+const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status']);
 const PEER_DOCUMENTS = new Set(['store:email-groups.json']);
 const META_FIELD = /^_/;
 const SECRET_KEY = /(password|passphrase|secret|token|authorization|cookie|credential|private.?key|client.?secret|api.?key)/i;
