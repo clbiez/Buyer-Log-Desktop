@@ -3647,6 +3647,8 @@ html[data-ui-system="manifest"] .refreshCompactStep.is-failed .refreshCompactSte
 }
 html[data-ui-system="manifest"] .refreshCompactStep.is-failed .refreshCompactStepStatus {color:var(--ui-danger) !important
 }
+html[data-ui-system="manifest"] .refreshCompactStep.is-active .refreshCompactStepText>small.refreshCompactStepLive {color:var(--ui-text) !important;font-variant-numeric:tabular-nums
+}
 html[data-ui-system="manifest"] .refreshCompactDetails>summary {font-size:var(--ui-font-2xs) !important;font-weight:600 !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .refreshCompactDetails>summary:before {font:700 var(--ui-font-2xs) var(--ui-font-mono) !important
