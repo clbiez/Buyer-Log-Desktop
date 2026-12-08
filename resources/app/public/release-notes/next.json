@@ -143,6 +143,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-comparison-field",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de kıyas alanı seçilebilir: FOB varsayılan, Özel kıyaslamalar eklendi",
+        "en": "LFL comparison field can be chosen: FOB by default, plus Custom comparisons"
+      },
+      "body": {
+        "tr": "Analiz Koşulları'ndaki Kıyas Alanı ile LFL artık FOB dışında Supp FOB, Landed USD, Landed öngörü USD, FOB sonrası USD (Landed − FOB) ve Integral son USD'yi de aynı Fisher / ağırlıklı yöntemle kıyaslar. Gümrük, navlun ve ek maliyet oranları yüzde değişim yerine aynı birimde fark (Δ) olarak gösterilir. Landed, Integral ve oranlar Genel Bakış › FOB Sonrası Maliyet'te sorgulanan veriden sipariş × renk ile eşlenir ve USD'dir; değeri olmayan satırlar kıyas dışında kalır, adet kapsamı seçicinin altında yazılır. KPI'lar, grup ve üretici tabloları, karşılaştırma senaryoları ve Excel çıktısı seçili alanı kullanır; varsayılan FOB kıyası değişmedi.",
+        "en": "With Comparison Field in Analysis Conditions, LFL now compares Supp FOB, Landed USD, Forecast landed USD, Post-FOB USD (Landed − FOB) and Integral final USD besides FOB, with the same Fisher / weighted method. Customs, freight and extra cost rates are shown as a difference in the same unit (Δ) instead of a percentage change. Landed, Integral and rates are matched by order × colour from the data queried in Overview › Post-FOB Cost and are in USD; rows without a value are left out and the quantity coverage is shown under the selector. KPIs, group and manufacturer tables, comparison scenarios and the Excel export use the selected field; the default FOB comparison is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
