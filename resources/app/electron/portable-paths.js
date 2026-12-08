@@ -162,6 +162,8 @@ function backendEnv(paths, hostEnv = process.env, extra = {}) {
   env.BUYER_LOG_AUTH_DATA_ROOT = paths.authDataRoot;
   env.BUYER_LOG_CONFIG_PATH = paths.configPath;
   env.BUYER_LOG_PORTABLE_DATA_ROOT = paths.dataRoot;
+  // backend.log/desktop.log Electron'un logs klasöründedir; tanı paylaşımı bunları okur.
+  env.BUYER_LOG_DESKTOP_LOGS_ROOT = paths.logsRoot;
   env.BUYER_LOG_TEMP_ROOT = paths.tempRoot;
   env.BUYER_LOG_EXCEL_PID_FILE = path.join(paths.localDataRoot, 'runtime', 'excel.pid');
   env.BUYER_LOG_EXCEL_PIVOT_PID_FILE = path.join(paths.localDataRoot, 'runtime', 'excel-pivot.pid');

@@ -98,6 +98,8 @@ test('yetki deposu taşınan APPDATA ağacının İÇİNDE yaşar (v7.78 giriş 
   const env = paths.backendEnv(layout, {});
   assert.equal(env.BUYER_LOG_AUTH_DATA_ROOT, layout.authDataRoot);
   assert.equal(env.BUYER_LOG_DATA_ROOT, layout.appDataRoot);
+  // Tanı paylaşımı backend.log/desktop.log'u Electron logs klasöründen okur.
+  assert.equal(env.BUYER_LOG_DESKTOP_LOGS_ROOT, layout.logsRoot);
 });
 
 /* --------------------------------------------------------- backend ortamı */
