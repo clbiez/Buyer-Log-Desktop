@@ -62,5 +62,7 @@ test('v7.81 Kaynak Veri şeridinin TAMAMI Veri Yönetimi’ne taşındı', () =>
   }
   const dmUi = read('public/data-management.js');
   assert.match(dmUi, /id="autoRefreshSelect"/);
-  assert.match(dmUi, /const SOURCE_MODES = \[/);
+  // v20261208: kaynak modu seçicileri tamamen kaldırıldı; yalnız kumaş anahtarı kaldı.
+  assert.doesNotMatch(dmUi, /const SOURCE_MODES = \[/);
+  assert.match(dmUi, /id="asasFabricControl"/);
 });

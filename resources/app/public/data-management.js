@@ -187,6 +187,13 @@
     const connMeta = customDb
       ? `${connectorKindText(source)} · ${source.connection.server}${source.connection.catalog ? ` / ${source.connection.catalog}` : ''}`
       : `${source.connection.server} / ${source.connection.catalog}`;
+    /* v2026-12-08 — Kart, kaynağın beslediği modülleri ADIYLA yazar. Yalnız
+       "1 modül" sayısı, FiyatMaliyetKontrolRapor'un TR/YD Landed Avantaj'ı da
+       beslediğini gizliyordu: kullanıcı o widget'ın veritabanını bulamıyordu.
+       Kaynak, sourceDetail'in "Beslediği modüller" satırıyla aynı (etkin besleme). */
+    const fedNames = customDb ? '' : (model.modules || [])
+      .filter(module => (module.feeds || []).some(feed => feed.sourceId === source.id && feed.enabled !== false))
+      .map(module => module.label).join(' · ');
     return `<button type="button" class="dmSourceCard${expanded ? ' isOpen' : ''}" data-source="${esc(source.id)}" aria-expanded="${expanded}">
       <span class="dmSourceTop">
         <span class="dmDot dmDot--${status.tone}" aria-hidden="true"></span>
@@ -194,6 +201,7 @@
       </span>
       <span class="dmSourceMeta">${esc(status[en() ? 'en' : 'tr'])} · ${esc(customDb ? connectorKindText(source) : source.profileLabel)}</span>
       <span class="dmSourceMeta dmSourceMeta--quiet">${esc(connMeta)}</span>
+      ${fedNames ? `<span class="dmSourceMeta dmSourceFeeds" title="${esc(fedNames)}">${esc(fedNames)}</span>` : ''}
       <span class="dmSourceFoot">
         <span>${customDb ? esc(T('Bağımsız database', 'Standalone database')) : `${source.moduleCount} ${esc(T('modül', 'modules'))}`}</span>
         <span>${esc(shortTime(source.lastRun && source.lastRun.at))}</span>
@@ -614,95 +622,47 @@
      yenileme zaten ayrı bir ayar ve onu buraya kopyalamak aynı yapılandırmanın
      iki yerde yaşaması demek olurdu. */
   /* =================================================================
-     KAYNAK MODU (§7 — "Kaynak Veri" şeridinden taşındı)
+     ASAS KUMAŞ BİLGİLERİ (v20261208 — "Kaynak modu" paneli kaldırıldı)
 
-     "Bu sayfa ailesi Excel'den mi, Database'den mi besleniyor?" Bu soru
-     aşağıdaki bağlantı kartlarından ÖNCE gelir: Excel seçiliyse o kartlardaki
-     model bağlantısı hiç sorgulanmaz. Şeritte dururken kullanıcı bağlantıyı
-     kurup neden çalışmadığını anlamıyordu; karar artık sonucunu göreceği
-     yerde, kartların hemen üstünde.
+     Kullanıcı kararı 2026-12-08: veri her zaman Database'den çekilir;
+     Excel/Database/Dashboard seçicisi ve onu taşıyan panel ekrandan kaldırıldı.
+     Sunucudaki mod alanı ve Excel okuma yolu BİLEREK duruyor: ekip ayarı
+     Shared Master ile Database olarak dağıtılıyor, demo/test/benchmark
+     altyapısı ise (veri modeli sorguları yalnız Windows'ta) Excel kaynağıyla
+     çalışıyor. Panelde anlamlı kalan tek ayar kumaş açık/kapalı idi; o da
+     yalnız Database yenilemesini etkilediği için yenileme ayarlarına taşındı.
 
-     MARKUP BİREBİR TAŞINDI. Kimlikler (#asasSourceControl…) ve veri
-     öznitelikleri (data-asas-source-mode…) korunuyor; app-main.js'teki
-     renderAsasSourceControl / renderAntrepoSourceControl / renderLflSourceControl
-     seçiciyle çalıştığı için değiştirilmeden çalışmaya devam ediyor. İkinci bir
-     durum yönetimi yazmak, iki ayrı doğruluk kaynağı demek olurdu (§9).
-
-     TIKLAMA BAĞLAMASI DEĞİŞTİ. Eskiden düğmelere açılışta TEK SEFER
-     bağlanıyordu; bu ekran her çizimde DOM'u yeniden kurduğu için o bağlama
-     kaybolurdu. Ekranın kendi olay delegasyonu kullanılıyor. */
-  const SOURCE_MODES = [
-    {
-      id: 'asasSourceControl', attr: 'data-asas-source-mode', fileId: 'asasSourceFile',
-      label: { tr: 'ASAS Kaynağı', en: 'ASAS Source' },
-      hint: {
-        tr: 'CP, Siparişler, Backlog ve LFL sipariş satırlarını nereden alır.',
-        en: 'Where CP, Orders, Backlog and LFL read their order lines from.',
-      },
-      modes: [['excel', 'Excel'], ['database', 'Database']],
-      set: mode => setAsasSourceMode(mode),
-    },
-    {
-      id: 'asasFabricControl', attr: 'data-asas-fabric-mode', fileId: 'asasFabricState',
-      label: { tr: 'ASAS Kumaş Bilgileri', en: 'ASAS Fabric Details' },
-      hint: {
-        tr: 'Açıkken kumaş, ana ASAS sorgusundan ayrı ve yalnız ana kumaş satırlarıyla çekilir. Kapalıyken kumaş alanları boş kalır. Veritabanı yenilemesine uygulanır.',
-        en: 'When on, fabric is fetched separately from the main ASAS query, main-fabric rows only. When off, fabric fields stay empty. Applies to Database refresh.',
-      },
-      modes: [['separate', { tr: 'Açık', en: 'On' }], ['off', { tr: 'Kapalı', en: 'Off' }]],
-      set: mode => setAsasFabricMode(mode),
-    },
-    {
-      id: 'antrepoSourceControl', attr: 'data-source-mode', fileId: 'antrepoSourceFile',
-      label: { tr: 'Antrepo Kaynağı', en: 'Bonded Warehouse Source' },
-      hint: {
-        tr: 'Antrepo/parsiyel satırlarının geldiği yer.',
-        en: 'Where bonded warehouse / partial shipment rows come from.',
-      },
-      modes: [['excel', 'Excel'], ['database', 'Database'], ['dashboard', 'Dashboard']],
-      set: mode => setAntrepoSourceMode(mode),
-    },
-    {
-      id: 'lflSourceControl', attr: 'data-lfl-source-mode', fileId: 'lflSourceFile',
-      label: { tr: 'LFL Kaynağı', en: 'LFL Source' },
-      hint: {
-        tr: 'LFL karşılaştırma satırları; ASAS ile aynı kitaptan beslenir ama seçimi bağımsızdır.',
-        en: 'LFL comparison rows; fed from the same workbook as ASAS but selected independently.',
-      },
-      modes: [['excel', 'Excel'], ['database', 'Database']],
-      set: mode => setLflSourceMode(mode),
-    },
+     Kimlikler (#asasFabricControl / #asasFabricState) ve data-asas-fabric-mode
+     özniteliği korunur: app-main.js'teki renderAsasFabricControl seçiciyle
+     çalışır; ikinci bir durum kopyası tutulmaz. */
+  const FABRIC_MODES = [
+    ['separate', { tr: 'Açık', en: 'On' }],
+    ['off', { tr: 'Kapalı', en: 'Off' }],
   ];
 
-  function sourceModePanel() {
+  function fabricSetting() {
     if (!model.canManage) return '';
-    return `<div class="dmPanel dmModes" data-dm-panel="modes">
-      <div class="dmPanelHead">
-        <span class="dmPanelTitle">${esc(T('Kaynak modu', 'Source mode'))}</span>
-        <span class="dmsHint">${esc(T(
-          'Excel seçiliyse model bağlantısı hiç sorgulanmaz.',
-          'When Excel is selected, the model connection is never queried.'))}</span>
-      </div>
-      ${SOURCE_MODES.map(group => `<div class="dmModeRow">
+    const label = T('ASAS kumaş bilgileri', 'ASAS fabric details');
+    return `<div class="dmModeRow dmFabricMode">
         <span class="dmModeText">
-          <span class="dmToolName">${esc(group.label[en() ? 'en' : 'tr'])}</span>
-          <span class="dmToolHint">${esc(group.hint[en() ? 'en' : 'tr'])}</span>
+          <span class="dmToolName">${esc(label)}</span>
+          <span class="dmToolHint">${esc(T(
+            'Açıkken kumaş, ana ASAS sorgusundan ayrı ve yalnız ana kumaş satırlarıyla çekilir. Kapalıyken kumaş alanları boş kalır. Bir sonraki yenilemede uygulanır.',
+            'When on, fabric is fetched separately from the main ASAS query, main-fabric rows only. When off, fabric fields stay empty. Applies from the next refresh.'))}</span>
         </span>
-        <span class="sourceModeGroup" id="${esc(group.id)}" aria-label="${esc(group.label[en() ? 'en' : 'tr'])}">
-          ${group.modes.map(([value, text]) =>
-            `<button type="button" class="sourceModeBtn" ${group.attr}="${esc(value)}">${esc(text && typeof text === 'object' ? text[en() ? 'en' : 'tr'] : text)}</button>`).join('')}
-          <span class="sourceModeFile" id="${esc(group.fileId)}">—</span>
+        <span class="sourceModeGroup" id="asasFabricControl" aria-label="${esc(label)}">
+          ${FABRIC_MODES.map(([value, text]) =>
+            `<button type="button" class="sourceModeBtn" data-asas-fabric-mode="${esc(value)}">${esc(text[en() ? 'en' : 'tr'])}</button>`).join('')}
+          <span class="sourceModeFile" id="asasFabricState">—</span>
         </span>
-      </div>`).join('')}
-    </div>`;
+      </div>`;
   }
 
   /* Ekran her çizimde DOM'u baştan kurduğu için aktif durum yeniden
      uygulanmalı. Durumun kendisi app-main.js'te yaşıyor; buradan yalnız
      "yeniden çiz" deniyor, ikinci bir kopya tutulmuyor. */
   function syncSourceModes() {
-    for (const fn of ['renderAsasSourceControl', 'renderAsasFabricControl', 'renderAntrepoSourceControl',
-      'renderLflSourceControl', 'renderAutoRefreshState']) {
+    for (const fn of ['renderAsasFabricControl', 'renderAutoRefreshState']) {
       try { if (typeof window[fn] === 'function') window[fn](); } catch (_) { /* ekranı düşürme */ }
     }
   }
@@ -961,6 +921,8 @@
           <option value="240">${esc(T('4 sa', '4 h'))}</option>
         </select>
       </div>` : ''}
+
+      ${fabricSetting()}
 
       <div class="dmModeRow dmSourceWatch">
         <span class="dmModeText">
@@ -1379,8 +1341,6 @@
         </div>
       </div>
 
-      ${sourceModePanel()}
-
       ${horizonPanel()}
 
       ${toolsPanel()}
@@ -1396,7 +1356,7 @@
       ${model.canManage ? '' : `<p class="dmReadOnly">${esc(T('Bu ekranı görüntüleyebilirsiniz; yapılandırmayı değiştirmek için Kaynak Veri yönetim yetkisi gerekir.', 'You can view this screen; changing the configuration requires Source Data management permission.'))}</p>`}
     `;
 
-    /* DOM baştan kuruldu: kaynak modu ve otomatik yenileme durumunu yeniden
+    /* DOM baştan kuruldu: kumaş ayarı ve otomatik yenileme durumunu yeniden
        uygula. Bu çağrı olmadan düğmeler doğru yerde ama HEPSİ pasif görünürdü —
        kullanıcı hangi modun seçili olduğunu göremezdi. */
     void feature('fx').then(()=>window.BLFX.load(true)).then(()=>window.BLFX.renderFolderSync(root.querySelector('[data-fx-folder-sync]'))).catch(()=>{});
@@ -1410,7 +1370,7 @@
      hatırlanır. İçerik DOM'da kalır, yalnız gizlenir: durum ve olaylar bozulmaz. */
   // Yeni bölüm düzeni ilk kullanımda kapalıdır; eski açık tercihler taşınmaz.
   const COLLAPSED_PANELS_KEY = 'bl.dataManagement.collapsedPanels.v2';
-  const DEFAULT_COLLAPSED_PANELS = ['connections', 'modes', 'refresh', 'tools'];
+  const DEFAULT_COLLAPSED_PANELS = ['connections', 'refresh', 'tools'];
   let collapsedPanels = null;
   function readCollapsedPanels() {
     if (collapsedPanels) return new Set(collapsedPanels);
@@ -1667,13 +1627,11 @@
     const connBtn = event.target.closest('[data-open-connection]');
     if (connBtn) { openConnectionEditor(connBtn.dataset.openConnection); return; }
 
-    /* Kaynak modu düğmeleri. Setter'lar app-main.js'te; burada yalnız hangi
-       grubun tıklandığı çözülüp o gruba ait setter çağrılıyor. */
-    for (const group of SOURCE_MODES) {
-      const btn = event.target.closest(`#${group.id} [${group.attr}]`);
-      if (!btn) continue;
-      if (!model.canManage || btn.disabled) return;
-      try { void group.set(btn.getAttribute(group.attr)); }
+    /* Kumaş açık/kapalı. Setter app-main.js'te; burada yalnız tıklama iletilir. */
+    const fabricBtn = event.target.closest('#asasFabricControl [data-asas-fabric-mode]');
+    if (fabricBtn) {
+      if (!model.canManage || fabricBtn.disabled || typeof setAsasFabricMode !== 'function') return;
+      try { void setAsasFabricMode(fabricBtn.getAttribute('data-asas-fabric-mode')); }
       catch (error) { if (typeof showToast === 'function') showToast(String(error && error.message || error)); }
       return;
     }

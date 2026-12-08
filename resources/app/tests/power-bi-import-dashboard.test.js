@@ -257,7 +257,7 @@ test('Dashboard query filter is added to the semantic query by field name, not c
   assert.equal(query.Where[0].Condition.In.Values[0][0].Literal.Value, "'1001'");
 });
 
-test('Dashboard is a persisted third Antrepo source in the existing source flow', () => {
+test('Dashboard Antrepo kaynağı sunucu akışında kalır; seçici v20261208 ekrandan kalktı', () => {
   const root = path.join(__dirname, '..');
   const db = fs.readFileSync(path.join(root, 'server', 'db.js'), 'utf8');
   const server = fs.readFileSync(path.join(root, 'server', 'server.js'), 'utf8');
@@ -265,11 +265,8 @@ test('Dashboard is a persisted third Antrepo source in the existing source flow'
   assert.match(db, /\['database', 'dashboard'\]/);
   assert.match(server, /antrepoMode === 'dashboard'/);
   assert.match(server, /browserIntegrationManager\.ensureDashboardSession/);
-  /* v7.81: Antrepo kaynak modu anahtarları Veri Yönetimi ekranına taşındı;
-     üçüncü seçenek (Dashboard) orada üretiliyor. */
   const dmUi = fs.readFileSync(path.join(root, 'public', 'data-management.js'), 'utf8');
-  assert.match(dmUi, /\['dashboard', 'Dashboard'\]/);
-  assert.match(dmUi, /id: 'antrepoSourceControl', attr: 'data-source-mode'/);
+  assert.doesNotMatch(dmUi, /antrepoSourceControl|\['dashboard', 'Dashboard'\]/);
   void ui;
 });
 

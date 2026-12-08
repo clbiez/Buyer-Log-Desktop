@@ -17831,17 +17831,9 @@ function updSourceHint(msg){ const hint=document.getElementById('sourceHint'); i
 /* v7.81 — Kaynak Veri şeridi kaldırıldı; KORUMASIZ olan bu bağlama da
    kaldırıldı. Element yokken .addEventListener TypeError fırlatıyor ve
    app-main.js'in geri kalanı hiç çalışmıyordu. */
-// "ASAS Yükle" düğmesi kaldırıldığı için #fileASAS girdisi ve ona bağlı okuma
-// akışı da kaldırıldı; ASAS Excel yüklemesi artık ASAS Kaynağı satırındaki
-// "ASAS Excel Yükle" bağlantısı (uploadAsasExcel) üzerinden yapılır.
-document.getElementById('fileAntrepo')?.addEventListener('change', e=>{
-  const f=e.target.files[0];if(!f)return;
-  if(window.SERVER_BACKED)return uploadAntrepoExcel(f);
-  readFile(f,(wb,name)=>{
-    state.antrepoMap=parseAntrepoWorkbook(wb);
-    updSourceHint(`Antrepo okundu (${name}): ${Object.keys(state.antrepoMap).length} eşleşme anahtarı.`);
-  });
-});
+// v20261208 — Kaynak modu paneliyle birlikte istemcideki ASAS/Antrepo Excel
+// yükleme akışları da kaldırıldı (tetikleyen düğmeleri zaten yoktu). Sunucu
+// uçları demo/test altyapısı için yerinde duruyor.
 // ASAS verisinden CP ve Genel Bakış sipariş özetini üretir.
 // v2.19: Eskiden "CP yükle" (genBtn) butonunun tıklama işleyicisiydi. Buton arayüzden
 // kaldırıldı; mantık adlandırılmış fonksiyona taşındı ve sürükle-bırak akışı ile
@@ -20131,40 +20123,14 @@ const SOURCE_TARGETS=[
   {key:'lfl',     tr:'LFL',                 en:'LFL'},
 ];
 const sourceStatus={}; // hedef → {at, rows}
+/* v20261208 — Kaynak modu seçicisi ekrandan kaldırıldı (kullanıcı kararı
+   2026-12-08: veri her zaman Database'den çekilir; ekip ayarı Shared Master
+   ile dağıtılır). Bu fonksiyonlar yalnız sunucudan gelen durumu izler;
+   çizecekleri bir denetim kalmadı. */
 let asasSourceMode='excel';
-let asasSourceRevision=0;
-let asasSourceFile='';
 function renderAsasSourceControl(data){
-  if(data){
-    asasSourceMode=data.asasSourceMode==='database'?'database':'excel';
-    asasSourceRevision=Number(data.storeRevisions&&data.storeRevisions.asasSourceMode)||asasSourceRevision||0;
-    const raw=data.sources&&data.sources.asas||'';
-    asasSourceFile=String(raw).replace(/^Excel:\s*/i,'')||asasSourceFile;
-  }
-  document.querySelectorAll('#asasSourceControl [data-asas-source-mode]').forEach(btn=>{
-    btn.classList.toggle('isActive',btn.dataset.asasSourceMode===asasSourceMode);
-    btn.setAttribute('aria-pressed',btn.dataset.asasSourceMode===asasSourceMode?'true':'false');
-  });
-  const file=document.getElementById('asasSourceFile');
-  if(file)file.textContent=asasSourceMode==='database'?'ASAS Data Model':(asasSourceFile||'ASAS Excel seçilmedi');
-  const upload=document.getElementById('asasQuickUpload');
-  if(upload)upload.hidden=asasSourceMode!=='excel';
+  if(data)asasSourceMode=data.asasSourceMode==='database'?'database':'excel';
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
-}
-async function setAsasSourceMode(mode){
-  if(!['excel','database'].includes(mode)||mode===asasSourceMode)return;
-  const buttons=[...document.querySelectorAll('#asasSourceControl [data-asas-source-mode]')];buttons.forEach(btn=>btn.disabled=true);
-  try{
-    const saved=await fetchJSON('/api/asas-source',{method:'PUT',headers:{'Content-Type':'application/json'},expectedRevision:asasSourceRevision,body:JSON.stringify({mode})});
-    asasSourceMode=saved.mode;asasSourceRevision=Number(saved.revision)||0;asasSourceFile=saved.sourceFile||asasSourceFile;
-    renderAsasSourceControl();
-    const msg=mode==='excel'
-      ?(appLang==='en'?'ASAS source changed to Excel. CP, Orders, Backlog and LFL will use the latest ASAS workbook.':'ASAS kaynağı Excel olarak değiştirildi. CP, Siparişler, Backlog ve LFL en güncel ASAS Excel dosyasını kullanacak.')
-      :(appLang==='en'?'ASAS source changed to Database. The ASAS model connection will be queried.':'ASAS kaynağı Database olarak değiştirildi. ASAS model bağlantısı sorgulanacak.');
-    showToast(msg);updSourceHint(msg);
-    await loadFromServer(true,['cp','orders','backlog','lfl']);
-  }catch(err){showToast(err.message||String(err));}
-  finally{buttons.forEach(btn=>btn.disabled=false);}
 }
 /* ASAS kumaş bilgileri (v20261118). Açık: kumaş, ana ASAS sorgusundan AYRI ve
    yalnız ana kumaş satırlarıyla çekilir (satır çoğaltmaz, kumaş kaydı olmayan
@@ -20200,116 +20166,13 @@ async function setAsasFabricMode(mode){
   }catch(err){showToast(err.message||String(err));}
   finally{buttons.forEach(btn=>btn.disabled=false);}
 }
-// LFL kaynağı: ASAS ile aynı çalışma kitabından beslenir ama seçimi bağımsızdır.
-let lflSourceMode='excel';
-let lflSourceRevision=0;
-let lflSourceFile='';
-function renderLflSourceControl(data){
-  if(data){
-    lflSourceMode=data.lflSourceMode==='database'?'database':'excel';
-    lflSourceRevision=Number(data.storeRevisions&&data.storeRevisions.lflSourceMode)||lflSourceRevision||0;
-    const raw=data.sources&&data.sources.lfl||'';
-    lflSourceFile=String(raw).replace(/^Excel:\s*/i,'')||lflSourceFile;
-  }
-  document.querySelectorAll('#lflSourceControl [data-lfl-source-mode]').forEach(btn=>{
-    btn.classList.toggle('isActive',btn.dataset.lflSourceMode===lflSourceMode);
-    btn.setAttribute('aria-pressed',btn.dataset.lflSourceMode===lflSourceMode?'true':'false');
-  });
-  const file=document.getElementById('lflSourceFile');
-  if(file)file.textContent=lflSourceMode==='database'?'LFL Data Model':(lflSourceFile||asasSourceFile||'ASAS Excel seçilmedi');
+function renderLflSourceControl(){
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
-}
-async function setLflSourceMode(mode){
-  if(!['excel','database'].includes(mode)||mode===lflSourceMode)return;
-  const buttons=[...document.querySelectorAll('#lflSourceControl [data-lfl-source-mode]')];buttons.forEach(btn=>btn.disabled=true);
-  try{
-    const saved=await fetchJSON('/api/lfl-source',{method:'PUT',headers:{'Content-Type':'application/json'},expectedRevision:lflSourceRevision,body:JSON.stringify({mode})});
-    lflSourceMode=saved.mode;lflSourceRevision=Number(saved.revision)||0;lflSourceFile=saved.sourceFile||lflSourceFile;
-    renderLflSourceControl();
-    const msg=mode==='excel'
-      ?(appLang==='en'?'LFL source changed to Excel. LFL rows will be read from the latest ASAS workbook.':'LFL kaynağı Excel olarak değiştirildi. LFL satırları en güncel ASAS Excel dosyasından okunacak.')
-      :(appLang==='en'?'LFL source changed to Database. The ASAS model connection will be queried for LFL.':'LFL kaynağı Database olarak değiştirildi. LFL için ASAS model bağlantısı sorgulanacak.');
-    showToast(msg);updSourceHint(msg);
-    await loadFromServer(true,['lfl']);
-  }catch(err){showToast(err.message||String(err));}
-  finally{buttons.forEach(btn=>btn.disabled=false);}
-}
-async function uploadAsasExcel(file){
-  if(!file)return;
-  const btn=document.getElementById('asasQuickUpload');
-  const previous=btn&&btn.textContent;
-  if(btn)btn.textContent=appLang==='en'?'Uploading…':'Yükleniyor…';
-  try{
-    const dataBase64=arrayBufferToBase64(await file.arrayBuffer());
-    const result=await fetchJSON('/api/asas-source/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,dataBase64})});
-    asasSourceMode='excel';asasSourceRevision=Number(result.revision)||asasSourceRevision;asasSourceFile=result.sourceFile||file.name;
-    renderAsasSourceControl();
-    const msg=(appLang==='en'?`${Number(result.rowCount)||0} ASAS rows loaded from Excel.`:`Excel'den ${Number(result.rowCount||0).toLocaleString('tr-TR')} ASAS satırı yüklendi.`);
-    showToast(msg);updSourceHint(msg);
-    await loadFromServer(false);
-  }catch(err){showToast((appLang==='en'?'ASAS Excel could not be loaded: ':'ASAS Excel yüklenemedi: ')+(err.message||err));}
-  finally{
-    if(btn)btn.textContent=previous||(appLang==='en'?'Upload ASAS Excel':'ASAS Excel Yükle');
-    const input=document.getElementById('fileAsasSourceUpload');if(input)input.value='';
-  }
 }
 let antrepoSourceMode='excel';
-let antrepoSourceRevision=0;
-let antrepoSourceFile='';
 function renderAntrepoSourceControl(data){
-  if(data){
-    antrepoSourceMode=['database','dashboard'].includes(data.antrepoSourceMode)?data.antrepoSourceMode:'excel';
-    antrepoSourceRevision=Number(data.storeRevisions&&data.storeRevisions.antrepoSourceMode)||antrepoSourceRevision||0;
-    const raw=data.sources&&data.sources.antrepo||'';
-    antrepoSourceFile=String(raw).replace(/^Excel:\s*/i,'')||antrepoSourceFile;
-  }
-  document.querySelectorAll('[data-source-mode]').forEach(btn=>{
-    btn.classList.toggle('isActive',btn.dataset.sourceMode===antrepoSourceMode);
-    btn.setAttribute('aria-pressed',btn.dataset.sourceMode===antrepoSourceMode?'true':'false');
-  });
-  const file=document.getElementById('antrepoSourceFile');
-  if(file)file.textContent=antrepoSourceMode==='database'?'IAS Data Model':antrepoSourceMode==='dashboard'?'Power BI İthalat Dashboard':(antrepoSourceFile||'Antrepo Excel seçilmedi');
+  if(data)antrepoSourceMode=['database','dashboard'].includes(data.antrepoSourceMode)?data.antrepoSourceMode:'excel';
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
-}
-async function setAntrepoSourceMode(mode){
-  if(!['excel','database','dashboard'].includes(mode)||mode===antrepoSourceMode)return;
-  const buttons=[...document.querySelectorAll('[data-source-mode]')];buttons.forEach(btn=>btn.disabled=true);
-  try{
-    const saved=await fetchJSON('/api/antrepo-source',{method:'PUT',headers:{'Content-Type':'application/json'},expectedRevision:antrepoSourceRevision,body:JSON.stringify({mode})});
-    antrepoSourceMode=saved.mode;antrepoSourceRevision=Number(saved.revision)||0;antrepoSourceFile=saved.sourceFile||antrepoSourceFile;
-    renderAntrepoSourceControl();
-    const msg=mode==='excel'
-      ?(appLang==='en'?'Antrepo source changed to Excel. CP, Orders and Backlog will use the latest Antrepo workbook.':'Antrepo kaynağı Excel olarak değiştirildi. CP, Siparişler ve Backlog en güncel Antrepo Excel dosyasını kullanacak.')
-      :mode==='database'
-        ?(appLang==='en'?'Antrepo source changed to Database. The IAS model connection will be queried.':'Antrepo kaynağı Database olarak değiştirildi. IAS model bağlantısı sorgulanacak.')
-        :(appLang==='en'?'Antrepo source changed to Dashboard. Power BI Import Dashboard will be queried on refresh.':'Antrepo kaynağı Dashboard olarak değiştirildi. Yenilemede Power BI İthalat Dashboard sorgulanacak.');
-    showToast(msg);updSourceHint(msg);
-    await loadFromServer(true,['cp','orders','backlog']);
-  }catch(err){showToast(err.message||String(err));}
-  finally{buttons.forEach(btn=>btn.disabled=false);}
-}
-function arrayBufferToBase64(buffer){
-  const bytes=new Uint8Array(buffer);let binary='';const chunk=0x8000;
-  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(bytes.length,i+chunk)));
-  return btoa(binary);
-}
-async function uploadAntrepoExcel(file){
-  if(!file)return;
-  // Durum bildirimi artık Antrepo Kaynağı satırındaki dosya etiketinden okunur;
-  // eski "Antrepo Yükle" düğmesi ve etiketi kaldırıldı.
-  const label=document.getElementById('antrepoSourceFile');
-  const previous=label&&label.textContent;
-  if(label)label.textContent=appLang==='en'?'Uploading…':'Yükleniyor…';
-  try{
-    const dataBase64=arrayBufferToBase64(await file.arrayBuffer());
-    const result=await fetchJSON('/api/antrepo-source/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,dataBase64})});
-    antrepoSourceMode='excel';antrepoSourceRevision=Number(result.revision)||antrepoSourceRevision;antrepoSourceFile=result.sourceFile||file.name;
-    renderAntrepoSourceControl();
-    const msg=(appLang==='en'?`${Number(result.rowCount)||0} Antrepo rows loaded from Excel.`:`Excel'den ${Number(result.rowCount||0).toLocaleString('tr-TR')} Antrepo satırı yüklendi.`);
-    showToast(msg);updSourceHint(msg);
-    await loadFromServer(false);
-  }catch(err){if(label)label.textContent=previous||'—';showToast((appLang==='en'?'Antrepo Excel could not be loaded: ':'Antrepo Excel yüklenemedi: ')+(err.message||err));}
-  finally{const input=document.getElementById('fileAntrepo');if(input)input.value='';}
 }
 
 // Her kaynak yenilemesinin kullanıcı tarafından hissedilen toplam süresini izler.
@@ -20710,9 +20573,9 @@ function renderAutoRefreshState(){
 /* v7.81 — Kaynak modu ve otomatik yenileme denetimleri Veri Yönetimi
    ekranında. Tıklama/değişim bağlaması oraya taşındı: bu ekran her çizimde
    DOM'u yeniden kurduğu için açılışta TEK SEFER yapılan bağlama kaybolurdu.
-   Durumu çizen renderAsasSourceControl / renderAntrepoSourceControl /
-   renderLflSourceControl / renderAutoRefreshState BURADA KALIR — seçiciyle
-   çalışıyorlar ve element yoksa sessizce hiçbir şey yapmıyorlar. */
+   Durumu çizen renderAsasFabricControl / renderAutoRefreshState BURADA KALIR
+   — seçiciyle çalışıyorlar ve element yoksa sessizce hiçbir şey yapmıyorlar.
+   v20261208: kaynak modu seçicileri ekrandan kaldırıldı. */
 // Yenileme bitince sıradaki tur baştan sayılsın: elle yenileyen kullanıcı
 // hemen ardından otomatik bir tur daha görmemeli.
 window.addEventListener('bl-refresh-finished',()=>scheduleAutoRefresh());
@@ -20819,8 +20682,6 @@ document.getElementById('serverRefreshBtn')?.addEventListener('click', ()=>{
   loadFromServer(true,['cp','orders','backlog','lfl']);
 });
 renderAntrepoSourceControl();
-document.getElementById('asasQuickUpload')?.addEventListener('click',()=>document.getElementById('fileAsasSourceUpload')?.click());
-document.getElementById('fileAsasSourceUpload')?.addEventListener('change', e=>{ uploadAsasExcel(e.target.files && e.target.files[0]); });
 renderAsasSourceControl();
 renderAsasFabricControl();
 renderLflSourceControl();

@@ -31,7 +31,9 @@
 .lflSectionHead p{margin:3px 0 0;}
 
 /* ---- Filtre alanları — tek ölçü ---- */
-.lflFilterGrid{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:10px;}
+.lflFilterGrid{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:10px;}
+/* Kıyas alanının kaynak/kapsam notu ızgaranın altında. */
+.lflMetricHint{margin:8px 0 0;}
 .lflField{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .lflField input,.lflField select{width:100%;padding:0 9px;}
 .lflField--wide{grid-column:span 2;}

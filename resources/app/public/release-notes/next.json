@@ -145,6 +145,63 @@
       }
     },
     {
+      "id": "lfl-comparison-field",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de kıyas alanı seçilebilir: FOB varsayılan, Özel kıyaslamalar eklendi",
+        "en": "LFL comparison field can be chosen: FOB by default, plus Custom comparisons"
+      },
+      "body": {
+        "tr": "Analiz Koşulları'ndaki Kıyas Alanı ile LFL artık FOB dışında Supp FOB, Landed USD, Landed öngörü USD, FOB sonrası USD (Landed − FOB) ve Integral son USD'yi de aynı Fisher / ağırlıklı yöntemle kıyaslar. Gümrük, navlun ve ek maliyet oranları yüzde değişim yerine aynı birimde fark (Δ) olarak gösterilir. Landed, Integral ve oranlar Genel Bakış › FOB Sonrası Maliyet'te sorgulanan veriden sipariş × renk ile eşlenir ve USD'dir; değeri olmayan satırlar kıyas dışında kalır, adet kapsamı seçicinin altında yazılır. KPI'lar, grup ve üretici tabloları, karşılaştırma senaryoları ve Excel çıktısı seçili alanı kullanır; varsayılan FOB kıyası değişmedi.",
+        "en": "With Comparison Field in Analysis Conditions, LFL now compares Supp FOB, Landed USD, Forecast landed USD, Post-FOB USD (Landed − FOB) and Integral final USD besides FOB, with the same Fisher / weighted method. Customs, freight and extra cost rates are shown as a difference in the same unit (Δ) instead of a percentage change. Landed, Integral and rates are matched by order × colour from the data queried in Overview › Post-FOB Cost and are in USD; rows without a value are left out and the quantity coverage is shown under the selector. KPIs, group and manufacturer tables, comparison scenarios and the Excel export use the selected field; the default FOB comparison is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "data-management-source-card-feeds",
+      "type": "fix",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "TR/YD Landed Avantaj'ın veritabanı Veri Yönetimi'nde görünür",
+        "en": "The TR/YD Landed Advantage database is visible in Data Management"
+      },
+      "body": {
+        "tr": "Kaynak kartları artık beslediği modülleri adıyla listeler. FiyatMaliyetKontrolRapor kartında FOB Sonrası Maliyet ile birlikte TR/YD Landed Avantaj da yazar; önceki kart yalnız kayıt adını ve modül sayısını gösterdiği için TR/YD'nin veritabanı bulunamıyordu. Bağlantı ve filtre ayarları değişmez.",
+        "en": "Source cards now list the modules they feed by name. The FiyatMaliyetKontrolRapor card names TR/YD Landed Advantage alongside Post-FOB Cost; the card previously showed only the record name and a module count, so the TR/YD database could not be found. Connection and filter settings are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "source-mode-panel-removed",
+      "type": "improvement",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "Kaynak modu paneli kaldırıldı",
+        "en": "Source mode panel removed"
+      },
+      "body": {
+        "tr": "Veri her zaman Veritabanı'ndan çekildiği için Veri Yönetimi'ndeki Excel / Veritabanı / Gösterge Paneli seçimi kaldırıldı. ASAS kumaş bilgileri Açık / Kapalı ayarı Veri Yönetimi › Horizon ve yenileme bölümüne taşındı; davranışı değişmedi.",
+        "en": "Because data is always fetched from the Database, the Excel / Database / Dashboard choice was removed from Data Management. The ASAS fabric details On / Off setting moved to Data Management › Horizon and refresh; its behavior is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "orders-postfob-actuals",
       "type": "feature",
       "module": {

@@ -577,69 +577,47 @@ test('v7.81 araç satırı açılır menü DEĞİL — kırpılacak bir kapsayı
 
 /* ------------------------------------------------------------------ */
 /* v7.81 — KAYNAK MODU VE OTOMATİK YENİLEME: "Kaynak Veri" şeridinden taşındı.
+ * v20261208 — Kaynak modu seçimi KALDIRILDI (veri her zaman Database); kalan
+ * tek mod denetimi ASAS kumaş açık/kapalı, yenileme ayarlarının yanında.
  *
- * Korunan kusur: "Excel mi, Database mi?" kararı şeritte, bağlantı
- * kartlarından UZAKTA duruyordu. Kullanıcı model bağlantısını kurup neden
- * sorgulanmadığını anlamıyordu — çünkü mod Excel'de kalmıştı.
- *
- * İkinci ve daha sinsi risk: markup taşınırken bir öznitelik değişirse
- * app-main.js'teki renderer hiçbir düğme bulamaz; düğmeler ekranda durur ama
- * HEPSİ pasif görünür ve hangi modun seçili olduğu okunamaz.
+ * Korunan risk: markup taşınırken bir öznitelik değişirse app-main.js'teki
+ * renderer hiçbir düğme bulamaz; düğmeler ekranda durur ama HEPSİ pasif
+ * görünür ve hangi modun seçili olduğu okunamaz.
  */
 
-function loadSourceModes() {
-  const block = UI.match(/const SOURCE_MODES = \[[\s\S]*?\n  \];/);
-  assert.ok(block, 'SOURCE_MODES bulunamadı');
-  const stubs = { setAsasSourceMode() {}, setAntrepoSourceMode() {}, setLflSourceMode() {} };
-  return new Function(...Object.keys(stubs), `${block[0]}; return SOURCE_MODES;`)(...Object.values(stubs));
-}
-
-test('v7.81 taşınan mod denetimleri renderer’ın ARADIĞI seçicilerle örtüşür', () => {
+test('v20261208 kumaş denetimi renderer’ın ARADIĞI seçicilerle örtüşür', () => {
   /* İki taraf da gerçek kaynaktan okunur: elle yazılmış bir seçici listesi
      dosya değişince sessizce eskir (CLAUDE.md §5). */
   const APP_SRC = read('public/app-main.js');
-  const produced = new Set();
-  for (const group of loadSourceModes()) {
-    produced.add(`#${group.id} [${group.attr}]`);
-    produced.add(`[${group.attr}]`);
-    produced.add(`#${group.fileId}`);
-  }
-
-  const queried = [...APP_SRC.matchAll(/querySelectorAll\('(#?[A-Za-z0-9_-]*\s*\[data-[a-z-]+\])'\)/g)]
-    .map(match => match[1]).filter(selector => /source-mode/.test(selector));
-  assert.ok(queried.length >= 3, 'renderer seçicileri bulunamadı — test kendini kandırmasın');
-  for (const selector of new Set(queried)) {
-    assert.ok(produced.has(selector), `renderer "${selector}" arıyor ama ekran üretmiyor`);
-  }
-
-  const byId = [...APP_SRC.matchAll(/getElementById\('((?:asas|antrepo|lfl)SourceFile)'\)/g)].map(m => m[1]);
-  for (const id of new Set(byId)) {
-    assert.ok(produced.has(`#${id}`), `renderer #${id} arıyor ama ekran üretmiyor`);
-  }
+  assert.match(UI, /<span class="sourceModeGroup" id="asasFabricControl"/);
+  assert.match(UI, /data-asas-fabric-mode="\$\{esc\(value\)\}"/);
+  assert.match(UI, /id="asasFabricState"/);
+  assert.match(APP_SRC, /querySelectorAll\('#asasFabricControl \[data-asas-fabric-mode\]'\)/);
+  assert.match(APP_SRC, /getElementById\('asasFabricState'\)/);
+  // Kaynak modu seçicileri ne üretilir ne aranır.
+  assert.doesNotMatch(UI, /SOURCE_MODES|asasSourceControl|antrepoSourceControl|lflSourceControl|sourceModePanel/);
+  assert.doesNotMatch(APP_SRC, /#(?:asas|lfl)SourceControl|\[data-source-mode\]|function set(?:Asas|Lfl|Antrepo)SourceMode\(/);
 });
 
-test('v7.81 mod düğmeleri her çizimde yeniden bağlanır', () => {
+test('v20261208 kumaş düğmesi her çizimde yeniden bağlanır', () => {
   /* Eski bağlama açılışta TEK SEFER yapılıyordu; bu ekran her çizimde DOM'u
      baştan kurduğu için o bağlama kaybolurdu ve düğmeler ölü kalırdı. */
   assert.doesNotMatch(read('public/app-main.js'),
-    /querySelectorAll\('#asasSourceControl \[data-asas-source-mode\]'\)\.forEach\(btn=>btn\.addEventListener/);
-  const click = UI.match(/for \(const group of SOURCE_MODES\) \{[\s\S]*?\n    \}/);
+    /querySelectorAll\('#asasFabricControl \[data-asas-fabric-mode\]'\)\.forEach\(btn=>btn\.addEventListener/);
+  const click = UI.match(/const fabricBtn = event\.target\.closest\('#asasFabricControl \[data-asas-fabric-mode\]'\);[\s\S]*?\n    \}/);
   assert.ok(click, 'olay delegasyonu bulunamadı');
-  assert.match(click[0], /group\.set\(btn\.getAttribute\(group\.attr\)\)/);
-  assert.match(click[0], /if \(!model\.canManage \|\| btn\.disabled\) return;/);
+  assert.match(click[0], /if \(!model\.canManage \|\| fabricBtn\.disabled/);
+  assert.match(click[0], /setAsasFabricMode\(fabricBtn\.getAttribute\('data-asas-fabric-mode'\)\)/);
 });
 
 test('v7.81 çizimden sonra aktif mod yeniden uygulanır', () => {
-  /* Bu çağrı olmadan düğmeler doğru yerde ama hepsi pasif görünür:
-     kullanıcı hangi modun seçili olduğunu göremez. */
   /* render() SONUNDA çağrılmalı: DOM baştan kurulduğu için aktif durum
      yeniden uygulanmazsa tüm düğmeler pasif görünür. */
   const renderFn = UI.match(/syncSourceModes\(\);\r?\n\s*\}/);
   assert.ok(renderFn, 'render sonunda syncSourceModes çağrılmalı');
   const sync = UI.match(/function syncSourceModes\(\) \{[\s\S]*?\n  \}/);
   assert.ok(sync);
-  for (const fn of ['renderAsasSourceControl', 'renderAntrepoSourceControl',
-    'renderLflSourceControl', 'renderAutoRefreshState']) {
+  for (const fn of ['renderAsasFabricControl', 'renderAutoRefreshState']) {
     assert.match(sync[0], new RegExp(fn), `${fn} yeniden uygulanmalı`);
     // Fonksiyonun kendisi app-main.js'te KALMALI: ikinci bir kopya yazılmadı.
     assert.ok(read('public/app-main.js').includes(`function ${fn}(`),
@@ -721,9 +699,9 @@ test('v7.81 şeridin taşıdığı canlı bilgi KAYBOLMADI', () => {
 });
 
 test('v7.81 gizli dosya girdileri KALIR', () => {
-  // Araçlar bölümü bunları tetikliyor; şeritle birlikte silinselerdi
-  // "Kur Excel'i" ve Antrepo yükleme sessizce ölürdü.
+  // Araçlar bölümü bunu tetikliyor; şeritle birlikte silinseydi "Kur Excel'i"
+  // sessizce ölürdü. (#fileAntrepo v20261208'de Excel yüklemesiyle kaldırıldı.)
   assert.match(INDEX, /id="sourceFxFile"/);
-  assert.match(INDEX, /id="fileAntrepo"/);
+  assert.doesNotMatch(INDEX, /id="fileAntrepo"/);
   assert.match(UI, /getElementById\('sourceFxFile'\)/);
 });
