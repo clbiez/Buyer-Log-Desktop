@@ -160,7 +160,9 @@ test('durum iyileşmesi: statik kurala göre gecikecek sipariş aşama ETA\'sıy
 
 test('Buyer Log üretimi parsiyel (üretimde/eksik) önceki parsiyelin yükleme onayını göstermez', () => {
   const src = read('public/app-main.js');
-  assert.match(src, /\$\{segment\.synthetic\?'—':\(fmtDate\(loadingApproval\)\|\|'—'\)\}/);
+  // v20261208 istisnası: "Yükleme Onayı Verildi" bakiyesi yalnız IAS kaydı HİÇ olmayan siparişte oluşur
+  // (devralınacak önceki parsiyel yok); onay bu bakiyenin kendisine aittir (loading-approval-balance-status testi).
+  assert.match(src, /\$\{segment\.synthetic&&!BLBusinessRules\.isLoadingApprovalGivenStatus\(segment\.status\)\?'—':\(fmtDate\(loadingApproval\)\|\|'—'\)\}/);
   assert.match(read('server/lib/parse.js'), /synthetic: syntheticSegmentKind\(segment\)/);
 });
 

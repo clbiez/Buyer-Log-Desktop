@@ -510,6 +510,7 @@ const STATUS_EN = {
   'Yol Operasyonları':'In Transit',
   'Yükleme Operasyonları':'Loading Operations',
   'Gümrük-Liman Operasyonları':'Customs & Port Operations',
+  'Yükleme Onayı Verildi':'Loading Approval Given',
 };
 // Kaynak bazı satırlarda İngilizce statü gönderebiliyor; Türkçe kipte geri çevrilir.
 const STATUS_TR = {
@@ -521,6 +522,7 @@ const STATUS_TR = {
   'In Transit':'Yol Operasyonları',
   'Loading Operations':'Yükleme Operasyonları',
   'Customs & Port Operations':'Gümrük-Liman Operasyonları',
+  'Loading Approval Given':'Yükleme Onayı Verildi',
 };
 // Kaynak statüleri farklı büyük/küçük harfle gelebilir; normalize edilmiş yedek arama.
 const STATUS_EN_TN={},STATUS_TR_TN={};
@@ -7543,6 +7545,8 @@ function cpLogisticStageHtml(segment,row){
   return `<div class="cpLogisticStage${st.over>0?' cpStageOver':''}"><strong>${fmtDate(coerceDateLoose(st.eta))||'—'}</strong>${run?`<small data-no-i18n title="${escapeHtml(cpStageRunTitle(st))}">${escapeHtml(run)}</small>`:''}${shift?`<small class="cpStageShift ${n>0?'is-early':n<0?'is-late':''}" title="${escapeHtml(cpStageWhyText(n,st.why))}" data-no-i18n>${escapeHtml(shift)}</small>`:''}</div>`;
 }
 function cpLogisticSegmentTitle(segment){
+  // ASAS onayı verilmiş, IAS kaydı henüz yok: bakiye üretimde değildir (BLBusinessRules.loadingApprovalBalanceStatus).
+  if(segment.kind==='production'&&BLBusinessRules.isLoadingApprovalGivenStatus(segment.status)) return appLang==='en'?'Loading approved · no IAS record yet':'Yükleme onayı verildi · IAS kaydı yok';
   if(segment.kind==='production') return appLang==='en'?'Remaining in production':'Üretimde kalan';
   if(segment.kind==='shortage'&&segment.userShortage) return appLang==='en'?'Shortage (marked by user)':'Eksik adet (kullanıcı işareti)';
   if(segment.kind==='shortage') return appLang==='en'?'Loading shortage':'Eksik yükleme';
@@ -7562,7 +7566,8 @@ function cpLogisticDetailRowHtml(row,cols,withChk,tableKey='cp'){
   // Ex-Factory ve Yükleme Onayı sipariş seviyesindedir; her parsiyelde aynı
   // sipariş tarihlerini gösterir. Handover ve Antrepo tarihi parsiyel bazında kalır.
   // Buyer Log'un ürettiği (IAS kaydı olmayan) üretimde/eksik/kapanmış bakiye
-  // parsiyelleri önceki parsiyelin yükleme onayını devralmaz.
+  // parsiyelleri önceki parsiyelin yükleme onayını devralmaz. İstisna: "Yükleme
+  // Onayı Verildi" bakiyesi (IAS kaydı hiç yok) onayın kendisine aittir.
   const exFactory=coerceDateLoose(row&&row['Ex-factory']);
   const loadingApproval=coerceDateLoose(row&&row['Buying Son Onay Tarihi']);
   // Aşama sütunu yalnız en az bir parsiyelde aşama tahmini varsa eklenir.
@@ -7578,7 +7583,7 @@ function cpLogisticDetailRowHtml(row,cols,withChk,tableKey='cp'){
       <div>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}</div>
       <div>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</div>
       <div>${BLRevision.isAutomaticExFactory(row)?revisionHtml('Ex-factory',revisionInfo(row,'Ex-factory')):(fmtDate(exFactory)||'—')}</div>
-      <div>${segment.synthetic?'—':(fmtDate(loadingApproval)||'—')}</div>
+      <div>${segment.synthetic&&!BLBusinessRules.isLoadingApprovalGivenStatus(segment.status)?'—':(fmtDate(loadingApproval)||'—')}</div>
       <div>${fmtDate(handover)||'—'}</div>
       <div class="cpLogisticDateValue"><strong>${fmtDate(arrival)||'—'}</strong>${arrivalNote?`<small>${escapeHtml(arrivalNote)}</small>`:''}</div>${hasStage?cpLogisticStageHtml(segment,row):''}
     </div>`;
@@ -16721,11 +16726,11 @@ function buildCPRowsFromASAS(){
     const licensor = o.license && hasLicensorOverride ? norm(ov.licensormap[o.ocode]) : derivedLicensor;
     const key = `${o.ocode}|${turknorm(o.colour)}`;
     const hit = state.antrepoMap[key];
-    let status = deriveOperationalStatus(hit ? (hit.statu||'Üretimde') : 'Üretimde', o);
+    let status = deriveOperationalStatus(hit ? (hit.statu||'Üretimde') : BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal), o);
     let ant = hit ? hit.arr : null;
     const handover = hit ? (hit.handover||null) : null;
     let delType = hit ? (hit.vasita||'') : '';
-    if(status==='Üretimde' && !delType) delType='Gemi';
+    if((status==='Üretimde'||BLBusinessRules.isLoadingApprovalGivenStatus(status)) && !delType) delType='Gemi';
     if(ov.delmap[o.ocode]) delType = ov.delmap[o.ocode];
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');
     const hasSuppfobOverride = Object.prototype.hasOwnProperty.call(ov.suppfobmap, o.ocode);
@@ -16773,7 +16778,7 @@ function buildOrderSummaryRowsFromASAS(){
     const key = `${o.ocode}|${turknorm(o.colour)}`;
     const hit = state.antrepoMap[key];
     const isActive = o.kalan>0;
-    let status = deriveOperationalStatus(hit ? (hit.statu||'') : (isActive?'Üretimde':''), o);
+    let status = deriveOperationalStatus(hit ? (hit.statu||'') : (isActive?BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal):''), o);
     let ant = hit ? hit.arr : null;
     let delType = hit ? (hit.vasita||'') : '';
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');

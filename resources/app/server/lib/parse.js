@@ -2649,14 +2649,14 @@ function buildOrderSummaryRowsFromASAS(asasOrders, antrepoMap, overrides) {
     const licensor = o.license && hasLicensorOverride ? norm(overrideGet(ov.licensormap, o)) : derivedLicensor;
     const hit = findAntrepoHit(antrepoMap, o, { rule: matchRule });
     const isActive = o.kalan > 0;
-    let status = deriveOperationalStatus((hit && hit.statu) ? hit.statu : (isActive ? 'Üretimde' : ''), o);
+    let status = deriveOperationalStatus((hit && hit.statu) ? hit.statu : (isActive ? BLBusinessRules.loadingApprovalBalanceStatus('Üretimde', o.shipConf, Boolean(hit)) : ''), o);
     let ant = hit ? hit.arr : null;
     let delType = hit ? (hit.vasita || '') : '';
     // Sipariş özetinde kullanıcı tarafından kaydedilen Del. Type değeri her zaman önceliklidir.
     if (ov.delmap && overrideHas(ov.delmap, o)) {
       delType = overrideGet(ov.delmap, o) || '';
     }
-    if (!delType && status === 'Üretimde') delType = 'Gemi';
+    if (!delType && (status === 'Üretimde' || BLBusinessRules.isLoadingApprovalGivenStatus(status))) delType = 'Gemi';
     const sub = licensor === 'DTR' ? norm(o.manufacturer) : norm(overrideGet(ov.submap, o));
     const fobRounded = isFinite(o.fob) ? roundHalfUp(o.fob, 2) : null;
     const hasSuppfobOverride = overrideHas(ov.suppfobmap, o);
@@ -2875,8 +2875,9 @@ function backlogSegment(order, values) {
   const iasRow = values && values.iasRow ? values.iasRow : null;
   const result = {
     ...order,
-    // IAS kaydı olmayan bakiye, siparişin önceki yükleme onayını devralmaz.
-    shipConf: kind === 'ias' ? (order.shipConf || null) : null,
+    // IAS kaydı olmayan bakiye, siparişin önceki yükleme onayını devralmaz. İstisna: onay bu bakiyenin
+    // kendisine aittir (IAS kaydı hiç yok, durum "Yükleme Onayı Verildi").
+    shipConf: (kind === 'ias' || BLBusinessRules.isLoadingApprovalGivenStatus(status)) ? (order.shipConf || null) : null,
     qty: quantity,
     kalan: kind === 'production' ? quantity : 0,
     antrepo: (antrepoStatusKey(status) === 'DEPODA' || antrepoStatusKey(status) === 'RETAILE AKTARIM BEKLENIYOR') ? quantity : 0,
@@ -3108,6 +3109,12 @@ function buildBacklogOperationalRows(asasOrders, antrepoMap, overrides) {
           rules: overrides && overrides.transitRules,
           forceRules: true,
         });
+        // ASAS yükleme onayı verilmiş ama IAS'ta hiç kaydı olmayan siparişin bakiyesi "Üretimde" değil
+        // "Yükleme Onayı Verildi" görünür (tek kural: BLBusinessRules.loadingApprovalBalanceStatus).
+        // Segment türü Buyer Log bakiyesi ('production') kalır; antrepo tahmini Ex-Factory'den hesaplanmıştır.
+        if (segmentKind === 'production') {
+          remainderStatus = BLBusinessRules.loadingApprovalBalanceStatus(remainderStatus, order && order.shipConf, hits.length > 0);
+        }
         out.push(backlogSegment(order, {
           kind: segmentKind,
           index: 0,

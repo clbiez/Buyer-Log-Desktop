@@ -8438,7 +8438,7 @@ async function computeRefreshSummary(oldOrders, oldAntrepoMap, newOrders, newAnt
   const matchRule = (overrides && overrides.antrepoMatchConfig) || undefined;
   const statusOf = (o, map) => {
     const hit = findAntrepoHit(map, o, { rule: matchRule });
-    return deriveOperationalStatus(hit ? (hit.statu || '') : (o.kalan > 0 ? 'Üretimde' : 'Depoda'), o);
+    return deriveOperationalStatus(hit ? (hit.statu || '') : (o.kalan > 0 ? BLBusinessRules.loadingApprovalBalanceStatus('Üretimde', o.shipConf, false) : 'Depoda'), o);
   };
   const oldMap = new Map((oldOrders || []).map(o => [`${o.ocode}|${o.colour}`.toUpperCase(), o]));
   const newMap = new Map((newOrders || []).map(o => [`${o.ocode}|${o.colour}`.toUpperCase(), o]));

@@ -121,7 +121,10 @@
      miktarlarından etkilenmemeli; bütün tüketiciler aynı canonical stage'i
      görmelidir. */
   const OPERATIONAL_STAGE_ALIASES = Object.freeze({
-    PRODUCTION: Object.freeze(['URETIMDE', 'URETIM', 'PRODUCTION', 'IN PRODUCTION']),
+    // 'Yükleme Onayı Verildi': ASAS onayı verilmiş, IAS kaydı henüz oluşmamış Buyer Log bakiyesi
+    // (loadingApprovalBalanceStatus). Yalnız GÖSTERİM etiketidir: hesaplamalarda (transit kuralı, gecikme/ETA,
+    // Action Priority, Backlog riski, aşama raporları) bugünkü gibi üretim bakiyesi sayılır; yeni aşama açılmaz.
+    PRODUCTION: Object.freeze(['URETIMDE', 'URETIM', 'PRODUCTION', 'IN PRODUCTION', 'YUKLEME ONAYI VERILDI', 'LOADING APPROVAL GIVEN']),
     LOADING: Object.freeze(['YUKLEME OPERASYONLARI', 'LOADING OPERATIONS']),
     IN_TRANSIT: Object.freeze(['YOL OPERASYONLARI', 'YOLDA', 'IN TRANSIT']),
     // Kaynak İngilizce "Customs & Port Operations" ve boşluklu tire de gönderebiliyor;
@@ -243,6 +246,24 @@
     const objects = list.filter(segment => segment && typeof segment === 'object');
     const pickFirst = items => items.reduce((winner, segment) => (winner == null || comparePrimarySegmentTies(segment, winner) < 0 ? segment : winner), null);
     return pickFirst(objects.filter(segment => segment.kind !== 'shortage')) || pickFirst(objects);
+  }
+
+  /* ASAS'ta yükleme onayı (Buying Son Onay Tarihi) dolu, ama siparişin IAS'ta HİÇ kaydı yokken Buyer Log'un
+     açtığı bakiye "Üretimde" görünmez: ürün onaylanmış ve yükleme/yol sürecindedir, IAS geride kalmıştır.
+     TEK KURAL: sunucu (parse.js bakiye segmenti, sipariş özeti, yenileme özeti) ve istemci aynı fonksiyonu kullanır.
+     Yalnız IAS kaydı olmayan siparişte uygulanır: parsiyeli olan siparişte ASAS'ın tek "son onay" tarihi
+     önceki parsiyele ait olabilir, kalan bakiyeye devredilmez. Eksik Yükleme / Depoda gibi üretim dışı
+     durumlara dokunmaz. Bugünün tarihine bakılmaz (aynı girdi → aynı sonuç): onay tarihinin varlığı yeterlidir. */
+  const LOADING_APPROVAL_GIVEN_STATUS = 'Yükleme Onayı Verildi'; // i18n-ignore
+  function loadingApprovalBalanceStatus(status, shipConfirmationDate, hasIasRecord, dateOrdinal = defaultDateOrdinal) {
+    if (hasIasRecord) return status;
+    if (operationalStageOf(status) !== 'PRODUCTION') return status;
+    if ((typeof dateOrdinal === 'function' ? dateOrdinal : defaultDateOrdinal)(shipConfirmationDate) == null) return status;
+    return LOADING_APPROVAL_GIVEN_STATUS;
+  }
+  function isLoadingApprovalGivenStatus(value) {
+    const key = turkNorm(value);
+    return key === 'YUKLEME ONAYI VERILDI' || key === 'LOADING APPROVAL GIVEN';
   }
 
   function isProductionStatus(value) {
@@ -1251,6 +1272,9 @@
     operationalStageOf,
     selectPrimaryLogisticSegment,
     isProductionStatus,
+    LOADING_APPROVAL_GIVEN_STATUS,
+    loadingApprovalBalanceStatus,
+    isLoadingApprovalGivenStatus,
     isShortageStatus,
     isWarehouseShortageStatus,
     manufacturerKey,
