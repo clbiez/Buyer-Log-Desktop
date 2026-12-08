@@ -38680,6 +38680,8 @@ async function kolPlmListAiExtract(text){
 // tekrar sorulmaz. AI önerisi BLFabricCards.validateAiCards'tan geçer ve
 // yalnız kullanıcı önizleyip onayladıktan sonra kaydedilir.
 let kolFabricCards=new Map(),kolFabricCardsState='idle',kolFabricBatchRunning=false;
+// Alt detay raporu kart hücresi (BLCellChips.cardHtml); kumaş kartları değişince temizlenir.
+const detailCardCellCache=new Map();
 let kolFabricCardsConflicts=[],kolFabricCardsSharingPending=false;
 // Otomatik akışta "Şimdi değil" denen kodlar bu oturumda tekrar sorulmaz.
 const kolFabricDismissed=new Set();
@@ -38707,7 +38709,7 @@ function kolFabricCardsSet(data){
   kolFabricCards=next;
   kolFabricCardsConflicts=Array.isArray(data?.conflicts)?data.conflicts:[];
   kolFabricCardsSharingPending=Boolean(data?.sharingPending||data?.sync?.pending);
-  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();kolFabricMemoryCache=null;
+  kolFabricDetailCache.clear();kolFabricDisplayCache.clear();kolFabricMemoryCache=null;detailCardCellCache.clear();
 }
 /* Translation memory learned from user-edited cards (derived; rebuilt when the
    shared card list changes, never stored). */
@@ -38725,6 +38727,7 @@ function fabricCardsRepaintTables(){
   if(state.cp)renderCP();
   if(state.orders)renderOrders();
   if(['quotations','pricinghistory'].includes(currentActiveTab()))window.BL_QUOTATIONS?.desk?.refreshFabricSummary?.();
+  window.BLDetailDrawer?.repaintCells?.();
 }
 function kolFabricCardsEnsureLoaded(){
   if(kolFabricCardsState!=='idle'||!kolFabricApi())return;
@@ -38855,7 +38858,7 @@ function fabricCardCellParts(val){
   const hint=allCards
     ?(en?'Double-click to see the PLM fabric information and edit the card.':'PLM kumaş bilgisini görmek ve kartı düzenlemek için çift tıklayın.')
     :(en?'Double-click to create the missing fabric card.':'Eksik kumaş kartını oluşturmak için çift tıklayın.');
-  return {cls:`kolFabricTd${allCards?' hasCard':''}${list.length>1?' isMulti':''}`,title:`${tip}\n${hint}`,inner:`<div class="kolFabricCell" aria-hidden="true">${lines.map(line=>line.html).join('')}</div>`};
+  return {cls:`kolFabricTd${allCards?' hasCard':''}${list.length>1?' isMulti':''}`,tip,title:`${tip}\n${hint}`,inner:`<div class="kolFabricCell" aria-hidden="true">${lines.map(line=>line.html).join('')}</div>`};
 }
 function kolFabricCellHtml(row,val,rc){
   const cell=fabricCardCellParts(val);
@@ -38899,6 +38902,34 @@ window.BLCellChips=Object.freeze({
     if(kind==='artwork')return window.BLCollectionArtworkDetail?.cellModel?.(row,row[key])||null;
     if(kind==='modelClass')return window.BLModelClassUI?.chipModel?.(row)||null;
     return null;
+  },
+  /* Alt detay raporları (ortak detay çekmecesi): ham PLM kumaş / artwork metninin
+     tablolardaki kart hücresi içeriği {cls,title,inner}. Kumaş kodu ya da artwork
+     özet biçimi yoksa null (çağıran düz metne düşer). Metin değişmez. */
+  cardHtml(kind,raw){
+    const text=String(raw??'');
+    if(!text.trim()||(kind!=='fabric'&&kind!=='artwork'))return null;
+    if(kind==='fabric')kolFabricCardsEnsureLoaded();
+    // Aynı kumaş/artwork metni raporun birçok satırında tekrarlar: hücre bir kez kurulur.
+    const key=kind+'\u0001'+(appLang==='en'?'en':'tr')+'\u0001'+text;
+    if(detailCardCellCache.has(key))return detailCardCellCache.get(key);
+    let out=null;
+    if(kind==='fabric'){
+      if(!kolFabricApi())return null;
+      if(kolFabricParts(text).length){
+        // Çekmecede çift tık kart penceresi açmaz: ipucu kart özetini, kartsızda tam PLM metnini taşır.
+        const cell=fabricCardCellParts(text);
+        out={cls:cell.cls,title:/\bhasCard\b/.test(cell.cls)?cell.tip:text,inner:cell.inner};
+      }
+    }else{
+      const api=window.BLCollectionArtworkDetail;
+      if(!api?.cellCards)return null; // modül henüz yüklenmediyse sonuç önbelleğe yazılmaz
+      const art=api.cellCards(null,text);
+      out=art?{cls:art.cls,title:text,inner:art.inner}:null;
+    }
+    if(detailCardCellCache.size>=5000)detailCardCellCache.clear();
+    detailCardCellCache.set(key,out);
+    return out;
   },
   // Hücre değeri satırda saklanmayan (türetilmiş) sütunlar için önbellek/varlık anahtarı.
   raw(kind,row,key){

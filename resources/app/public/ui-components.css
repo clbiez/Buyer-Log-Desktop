@@ -8525,76 +8525,76 @@ html[data-ui-system="manifest"] #kolAddRowBtn:hover:not(:disabled) {background:c
 }
 html[data-ui-system="manifest"] .kolAllVariantsToggle[aria-pressed="true"] {background:color-mix(in srgb,var(--ui-accent) 11%,var(--ui-surface)) !important;color:var(--ui-accent) !important
 }
-html[data-ui-system="manifest"] #kolTable tbody .kolFabricLabel,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLabel,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLabel {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] #kolTable tbody .kolFabricLabel,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLabel,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLabel,html[data-ui-system="manifest"] #blDetailTable tbody .kolFabricLabel {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] #kolTable tbody .kolFabricCode,html[data-ui-system="manifest"] #cpTable tbody .kolFabricCode,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricCode {font-size:var(--ui-font-2xs) !important;font-weight:600 !important;line-height:16px;border-radius:var(--ui-radius) !important;background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+html[data-ui-system="manifest"] #kolTable tbody .kolFabricCode,html[data-ui-system="manifest"] #cpTable tbody .kolFabricCode,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricCode,html[data-ui-system="manifest"] #blDetailTable tbody .kolFabricCode {font-size:var(--ui-font-2xs) !important;font-weight:600 !important;line-height:16px;border-radius:var(--ui-radius) !important;background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] #kolTable tbody .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricText {line-height:15px
+html[data-ui-system="manifest"] #kolTable tbody .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricText,html[data-ui-system="manifest"] #blDetailTable tbody .kolFabricText {line-height:15px
 }
-html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode {background:var(--ui-surface-strong,var(--ui-row-divider)) !important;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode,html[data-ui-system="manifest"] #blDetailTable tbody .kolFabricLine:not(.hasCard) .kolFabricCode {background:var(--ui-surface-strong,var(--ui-row-divider)) !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricText {color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] #kolTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #cpTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #ordersTable tbody .kolFabricLine:not(.hasCard) .kolFabricText,html[data-ui-system="manifest"] #blDetailTable tbody .kolFabricLine:not(.hasCard) .kolFabricText {color:var(--ui-text-secondary) !important
 }
 html[data-ui-system="manifest"] #kolTable tbody td.kolFabricTd:hover .kolFabricCell,html[data-ui-system="manifest"] #cpTable tbody td.kolFabricTd:hover .kolFabricCell,html[data-ui-system="manifest"] #ordersTable tbody td.kolFabricTd:hover .kolFabricCell {background:color-mix(in srgb,var(--ui-accent) 8%,transparent) !important
 }
 /* Ortak hücre kartları: Artwork, Kumaş (yerleşim: app.css). Dikişli kutu (DESIGN_SYSTEM.md §10.2):
    bölge/parça kartı nötr dikişli (--ui-stitch-quiet); teknik/etiket kendi tonunda dikişli
    (--ui-stitch-tone: tonu yazı rengi taşır). Parça harfi koyu zeminde ters iplik dikişlidir. */
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellPart {font:600 var(--ui-font-2xs)/1 var(--ui-font-mono);background:var(--ui-text-secondary);color:var(--ui-surface);outline:var(--ui-stitch-on-ink);outline-offset:-2px
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellPart {font:600 var(--ui-font-2xs)/1 var(--ui-font-mono);background:var(--ui-text-secondary);color:var(--ui-surface);outline:var(--ui-stitch-on-ink);outline-offset:-2px
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip b {font-weight:500;color:var(--ui-text)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip b {font-weight:500;color:var(--ui-text)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip i {font-style:normal;font-family:var(--ui-font-mono);color:var(--ui-selected-ink);background:var(--ui-selected);border-inline-start:1px solid var(--ui-group-divider)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip i {font-style:normal;font-family:var(--ui-font-mono);color:var(--ui-selected-ink);background:var(--ui-selected);border-inline-start:1px solid var(--ui-group-divider)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellChip.isCode b {font-family:var(--ui-font-mono);font-weight:600;color:var(--ui-selected-ink);background:var(--ui-selected)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellChip.isCode b {font-family:var(--ui-font-mono);font-weight:600;color:var(--ui-selected-ink);background:var(--ui-selected)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag {font-size:var(--ui-font-2xs);line-height:14px
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag {font-size:var(--ui-font-2xs);line-height:14px
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="1"] {color:var(--ui-chart-3);background:color-mix(in srgb,var(--ui-chart-3) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="1"] {color:var(--ui-chart-3);background:color-mix(in srgb,var(--ui-chart-3) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="2"] {color:var(--ui-chart-4);background:color-mix(in srgb,var(--ui-chart-4) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="2"] {color:var(--ui-chart-4);background:color-mix(in srgb,var(--ui-chart-4) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="3"] {color:var(--ui-chart-5);background:color-mix(in srgb,var(--ui-chart-5) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="3"] {color:var(--ui-chart-5);background:color-mix(in srgb,var(--ui-chart-5) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="4"] {color:var(--ui-chart-8);background:color-mix(in srgb,var(--ui-chart-8) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="4"] {color:var(--ui-chart-8);background:color-mix(in srgb,var(--ui-chart-8) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="5"] {color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="5"] {color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="eco"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="eco"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTotal {font:600 var(--ui-font-xs) var(--ui-font-mono);font-variant-numeric:tabular-nums;color:var(--ui-text)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTotal {font:600 var(--ui-font-xs) var(--ui-font-mono);font-variant-numeric:tabular-nums;color:var(--ui-text)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellNone {font-size:var(--ui-font-2xs);color:var(--ui-text-muted)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellNone {font-size:var(--ui-font-2xs);color:var(--ui-text-muted)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="good"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="good"] {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag[data-tone="bad"] {color:var(--ui-danger);background:color-mix(in srgb,var(--ui-danger) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag[data-tone="bad"] {color:var(--ui-danger);background:color-mix(in srgb,var(--ui-danger) 10%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellTag {font-family:var(--ui-font-mono);font-variant-numeric:tabular-nums
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellTag {font-family:var(--ui-font-mono);font-variant-numeric:tabular-nums
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellStackLabel {font-size:var(--ui-font-2xs);color:var(--ui-text-muted)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellStackLabel {font-size:var(--ui-font-2xs);color:var(--ui-text-muted)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellValue {font:500 var(--ui-font-xs) var(--ui-font-mono);font-variant-numeric:tabular-nums;color:var(--ui-text)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellValue {font:500 var(--ui-font-xs) var(--ui-font-mono);font-variant-numeric:tabular-nums;color:var(--ui-text)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellValue.isStrong {font-weight:700;color:var(--ui-text)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellValue.isStrong {font-weight:700;color:var(--ui-text)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellValue.isSoft {font-weight:400;color:var(--ui-text-secondary)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellValue.isSoft {font-weight:400;color:var(--ui-text-secondary)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellValue.isEmpty {font-family:var(--ui-font-body);color:var(--ui-text-muted)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellValue.isEmpty {font-family:var(--ui-font-body);color:var(--ui-text-muted)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr {font-size:var(--ui-font-2xs);line-height:14px;background:var(--ui-surface);border:var(--ui-stitch-quiet)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr em {font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted);border-inline-end:1px solid var(--ui-group-divider)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr em {font-style:normal;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted);border-inline-end:1px solid var(--ui-group-divider)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr b {font-weight:500;color:var(--ui-text-secondary)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr b {font-weight:500;color:var(--ui-text-secondary)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));border:var(--ui-stitch-tone)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr.isConfirmed {color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));border:var(--ui-stitch-tone)
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed em {color:var(--ui-surface);background:var(--ui-success);border-inline-end:0
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr.isConfirmed em {color:var(--ui-surface);background:var(--ui-success);border-inline-end:0
 }
-html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody .blCellMfr.isConfirmed b {font-weight:600;color:var(--ui-success)
+html[data-ui-system="manifest"] :is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody .blCellMfr.isConfirmed b {font-weight:600;color:var(--ui-success)
 }
 html[data-ui-system="manifest"] #kolTable tbody td.kolArtworkManual::after {font-size:var(--ui-font-2xs);line-height:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-warning);background:var(--ui-warning-bg)
 }

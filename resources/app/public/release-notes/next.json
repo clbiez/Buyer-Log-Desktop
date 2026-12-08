@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "detail-report-fabric-artwork-cards-images",
+      "type": "improvement",
+      "module": {
+        "tr": "Alt detay raporları",
+        "en": "Detail reports"
+      },
+      "title": {
+        "tr": "Alt detay raporlarında kumaş/artwork kart özeti ve büyük model görseli",
+        "en": "Fabric/artwork card summaries and larger model images in detail reports"
+      },
+      "body": {
+        "tr": "Alt detay raporlarında PLM kumaş ve artwork hücreleri artık uzun PLM metni yerine tablolardaki kumaş ve artwork kartlarının özetiyle görünür (kumaş kodu · tip | gramaj · karışım; bölge | adet · teknik). Kartı olmayan kumaşta PLM metni iki satırla kısaltılır, tam metin üzerine gelince görünür. Arama, filtre, kopyalama ve Excel aynı tam metni kullanmaya devam eder. Model görseli de satır yüksekliğini dolduracak kadar büyür.",
+        "en": "In detail reports, PLM fabric and artwork cells now show the same fabric and artwork card summaries as the tables instead of the long PLM text (fabric code · type | weight · composition; area | count · technique). For fabrics without a card the PLM text is shortened to two lines and the full text appears on hover. Search, filters, copy and Excel still use the same full text. The model image also grows to fill the row height."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

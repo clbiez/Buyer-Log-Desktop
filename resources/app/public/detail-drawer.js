@@ -17,6 +17,9 @@ const PRESET_PREFIX='buyerlog.detailDrawer.report.preset.v1.';
 const COL_MIN=56,COL_MAX=640,COL_FIT_MAX=360,COL_DEFAULT_MAX=240;
 // Büyük detay kümelerinde tablo parça parça çizilir; Excel ve arama bütün satırlarla çalışır.
 const RENDER_CHUNK=300;
+// Görsel sütunu: görsel satır yüksekliğini doldurur (detail-drawer.css), genişlik burada tek yerde.
+const IMAGE_COL_WIDTH=96;
+const CARD_COL_MIN=200;
 const clean=value=>String(value==null?'':value).replace(/\s+/g,' ').trim();
 const safeFilePart=value=>clean(value).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,90)||'BuyerLog_Detail';
 const escapeHtml=value=>clean(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -121,7 +124,24 @@ function includePlmDetailColumns(rows,columns,options={}){
   return [...columns,...(needFabric?[make('fabric')]:[]),...(needArtwork?[make('artwork')]:[])];
 }
 
-if(!root||!root.document)return {inferColumns,normalizeColumns,safeFilePart,includeMagColumn,includePlmDetailColumns,plmIdOfRow};
+/* Kalabalık PLM kumaş / artwork hücresi tablolardaki kart özetiyle çizilir
+   (BLCellChips.cardHtml). Yalnız görünüm: arama, filtre, kopyala ve Excel aynı
+   ham metni kullanır. Koleksiyon "fabric" alanı da PLM kumaş metnidir; kumaş
+   kodu taşımayan serbest metin düz metin kalır. */
+const CARD_FABRIC_KEYS=new Set(PLM_FABRIC_ALIASES.concat('fabric').map(value=>value.toLowerCase())); // i18n-ignore — kaynak alan adı
+const CARD_ARTWORK_KEYS=new Set(PLM_ARTWORK_ALIASES.map(value=>value.toLowerCase()));
+function cardKindOf(field){
+  if(!field)return '';
+  if(field.plmDetail==='fabric'||field.plmDetail==='artwork')return field.plmDetail;
+  for(const value of [field.key,field.field]){
+    const key=clean(value).toLowerCase();
+    if(CARD_FABRIC_KEYS.has(key))return 'fabric';
+    if(CARD_ARTWORK_KEYS.has(key))return 'artwork';
+  }
+  return '';
+}
+
+if(!root||!root.document)return {inferColumns,normalizeColumns,safeFilePart,includeMagColumn,includePlmDetailColumns,plmIdOfRow,cardKindOf};
 
 const document=root.document;
 const isEn=()=>String(document.documentElement.lang||'tr').toLowerCase().startsWith('en');
@@ -501,11 +521,13 @@ function columnWidth(col){
   if(!active.autoWidths)active.autoWidths={};
   if(active.autoWidths[col.key])return active.autoWidths[col.key];
   const inherited=Number(col.widthPx)||0;
-  const px=inherited?Math.max(COL_MIN,Math.min(COL_MAX,Math.round(inherited))):fitWidthOf(col,COL_DEFAULT_MAX,2);
+  let px=inherited?Math.max(COL_MIN,Math.min(COL_MAX,Math.round(inherited))):fitWidthOf(col,COL_DEFAULT_MAX,2);
+  // Kart özeti (kod · tip | gramaj · karışım) dar sütunda parçalanmasın; elle daraltma korunur.
+  if((col.fields||[col]).some(field=>cardKindOf(field)))px=Math.max(px,CARD_COL_MIN);
   active.autoWidths[col.key]=px;return px;
 }
 function applyTableWidth(table,columns,showImages){
-  const total=columns.reduce((sum,col)=>sum+columnWidth(col),(showImages?74:0)+(active?.rowActions?.length?120:0));
+  const total=columns.reduce((sum,col)=>sum+columnWidth(col),(showImages?IMAGE_COL_WIDTH:0)+(active?.rowActions?.length?120:0));
   table.style.width=total+'px';
 }
 function fitAllColumns(){
@@ -616,7 +638,10 @@ function reportColumns(){
 }
 function reportCell(col,row){
   const parts=col.fields.map(field=>{
-    const text=clean(textValue(field,row));if(!text||text==='—')return null;
+    const raw=textValue(field,row),text=clean(raw);if(!text||text==='—')return null;
+    const kind=cardKindOf(field);
+    const card=kind?root.BLCellChips?.cardHtml?.(kind,raw):null;
+    if(card)return {field,text,card:true,html:'<div class="blDetailCardCell '+escapeHtml(card.cls)+'" data-card-kind="'+kind+'" title="'+escapeHtml(card.title)+'">'+card.inner+'<span class="blDetailSrText">'+escapeHtml(text)+'</span></div>'};
     let html=escapeHtml(text);
     if(typeof field.html==='function'){try{html=field.html(row)||html;}catch(_){} }
     else{
@@ -629,6 +654,7 @@ function reportCell(col,row){
   const primary=parts[0],secondary=parts.slice(1);
   const {reportModule:moduleId,priceFields}=active;
   const span=part=>{
+    if(part.card)return part.html;
     const priceField=part.field.priceField?root.BLPriceLineage?.hoverField(moduleId,part.field,row):priceFields.get(part.field);
     const hover=priceField?' data-bl-price-field="'+priceField+'"':'';
     return '<span'+hover+' title="'+escapeHtml(part.field.label+': '+part.text)+'">'+
@@ -720,7 +746,7 @@ function renderTable(){
     const row=active?.renderedRows[Number(element.closest('td[data-r]')?.dataset.r)];
     return row?root.BLPriceLineage?.hoverDetails(row,moduleId,field):null;
   };
-  table.querySelector('colgroup').innerHTML=(hasRowActions?'<col style="width:120px">':'')+(showImages?'<col class="blDetailImageCol" style="width:74px">':'')+columns.map(col=>'<col style="width:'+columnWidth(col)+'px">').join('');
+  table.querySelector('colgroup').innerHTML=(hasRowActions?'<col style="width:120px">':'')+(showImages?'<col class="blDetailImageCol" style="width:'+IMAGE_COL_WIDTH+'px">':'')+columns.map(col=>'<col style="width:'+columnWidth(col)+'px">').join('');
   applyTableWidth(table,columns,showImages);
   table.querySelector('thead').innerHTML=(active.flatColumns&&!hasRowActions?groupHeaderHtml(columns,showImages):'')+'<tr class="blDetailColumnRow">'+(hasRowActions?'<th>'+escapeHtml(L('İşlem','Action'))+'</th>':'')+(showImages?'<th class="blDetailImageHead">'+escapeHtml(L('Görsel','Image'))+'</th>':'')+columns.map(col=>{
     const filtered=col.fields.some(field=>active.filters.has(field.key));
@@ -1038,5 +1064,7 @@ document.addEventListener('copy',event=>{
   if(!event.defaultPrevented&&!root.BLGridClipboard?.nativeEditingTarget(event.target))document.getElementById(CLIPBOARD_TABLE_ID)?._blFinishNative?.();
 },true);
 if(typeof root.MutationObserver==='function')new root.MutationObserver(()=>{if(active)render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-return {open,close,inferColumns,normalizeColumns,safeFilePart,isOpen:()=>Boolean(active)};
+// Kumaş kartları yüklenince/değişince açık raporun hücreleri yeniden çizilir (filtre ve kaydırma korunur).
+function repaintCells(){if(active&&document.getElementById(CLIPBOARD_TABLE_ID))renderTable();}
+return {open,close,inferColumns,normalizeColumns,safeFilePart,repaintCells,isOpen:()=>Boolean(active)};
 });
