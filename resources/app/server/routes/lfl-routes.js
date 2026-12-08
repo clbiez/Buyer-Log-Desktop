@@ -30,6 +30,7 @@ module.exports = function registerLflRoutes(app, deps) {
     collectionLflCache,
     computedCollectionReferenceSource,
     adoptSavedRuntime,
+    effectiveOverridesForUser,
   } = deps;
 
 /* PLM Kumaş / PLM Artwork ve PLM tabanlı kumaş özellikleri yanıt anında
@@ -245,6 +246,26 @@ app.get('/api/lfl/asas-columns', userAccess.requireArea('lfl'), async (req, res)
     if(payload.version!==version)return res.status(409).json({error:'LFL verisi değişti. / LFL data changed.',code:'LFL_ASAS_STALE'});
     sendDateSafeJson(res,{version:payload.version,rowCount:enriched.rows.length,columns:payload.columns});
   }catch(err){apiError(res,err,'LFL ASAS sütunu okunamadı.');}
+});
+/* Kıyas Alanı "Supp FOB" seçilince istenir. LFL Excel'inde Supp FOB sütunu
+   yoktur; değer CP/Backlog ile aynı iş kuralından (siparişe uygulanmış değer >
+   License Royalty kuralı > DTR'de FOB) kullanıcının etkin override'larıyla
+   hesaplanır. Değerler /api/lfl satır sırasıyla hizalıdır; erişim, kaynak
+   filtresi ve version denetimi /api/lfl/asas-columns ile aynıdır. */
+app.get('/api/lfl/supplier-fob', userAccess.requireArea('lfl'), async (req, res) => {
+  try{
+    res.set('Cache-Control','no-store');
+    const version=req.query&&req.query.version;
+    if(typeof version!=='string'||!version||version.length>64)return res.status(400).json({error:'Geçersiz Supp FOB isteği. / Invalid Supp FOB request.',code:'VALIDATION_ERROR'});
+    const id=sourceUserId(req);
+    if(!sourceFilterReadiness(['lfl'],req).ready)return res.status(409).json({error:'LFL kaynak filtresi gerekli. / The LFL source filter is required.',code:'SOURCE_FILTER_REQUIRED'});
+    await ensureDataLoaded(id);
+    const runtime=cacheForUser(id);
+    const scopedRows=userAccess.filterRowsByScope(req.currentUser,runtime.lflRows||[]);
+    if(asasVersion(req,runtime,scopedRows.length)!==version)return res.status(409).json({error:'LFL verisi değişti. / LFL data changed.',code:'LFL_ASAS_STALE'});
+    const supplierFob=require('../lib/parse').createLflSupplierFobResolver(effectiveOverridesForUser(id));
+    sendDateSafeJson(res,{version,rowCount:scopedRows.length,values:scopedRows.map(supplierFob)});
+  }catch(err){apiError(res,err,'LFL Supp FOB değerleri okunamadı.');}
 });
 const lflRefreshInFlight=new Set();
 app.post('/api/lfl/refresh', userAccess.requireArea('lfl'), async (req, res) => {

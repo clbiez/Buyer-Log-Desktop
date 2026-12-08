@@ -71,7 +71,9 @@
   function metricValue(row,key,costIndex){
     const metric=metricDef(key);if(!row||typeof row!=='object')return null;
     if(metric.key==='fob')return finite(row.fob);
-    if(metric.key==='supplierFob')return row.fobIsSupplier?finite(row.fob):finite(row.supplierFob);
+    // İş kuralı Supp FOB'u (CP/Backlog ile aynı: override > kural > DTR'de FOB; /api/lfl/supplier-fob)
+    // önce gelir; yoksa kaynakta Supp FOB sütunu varsa o değer kullanılır.
+    if(metric.key==='supplierFob'){const system=finite(row.systemSupplierFob);if(system!=null&&system>0)return system;return row.fobIsSupplier?finite(row.fob):finite(row.supplierFob);}
     if(metric.source==='cost'){const found=costIndex&&typeof costIndex.lookup==='function'?costIndex.lookup(row):null;return found?finite(found[metric.key]):null;}
     return null;
   }
