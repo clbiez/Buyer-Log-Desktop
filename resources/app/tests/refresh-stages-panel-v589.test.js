@@ -93,7 +93,7 @@ test('v5.89 panel iş sürerken canlı güncelleniyor', () => {
   assert.match(block, /clearInterval\(modal\._timer\)/);
   assert.match(block, /if\(!modal\.isConnected\)\{ clearInterval\(modal\._timer\); return; \}/);
   // Yoklama her turda paneli tazelemeli.
-  assert.match(APP, /window\.BL_REFRESH_JOB_STATE=jobState;/);
+  assert.match(APP, /setRefreshJobState\(jobState\);/);
   assert.match(APP, /refreshStagesModalOpen\(\)\)renderRefreshStagesBody\(\)/);
 });
 
@@ -108,7 +108,7 @@ test('v5.89 bağlantı dökümü henüz yokken sebebi yazılıyor', () => {
 
 test('v5.89 aşama adları iki dilde', () => {
   const map = new Function(`${APP.slice(APP.indexOf('const REFRESH_PHASE_LABELS'), APP.indexOf('function refreshPhaseLabel'))}; return REFRESH_PHASE_LABELS;`)();
-  assert.deepEqual(Object.keys(map).sort(), ['antrepo-excel-parse','antrepo-excel-refresh','asas-excel-parse','asas-excel-refresh','comparing','database','dispatch-overhead','done','finalizing','page-cache','postfob','saving','source-processing','source-setup']);
+  assert.deepEqual(Object.keys(map).sort(), ['antrepo-excel-parse','antrepo-excel-refresh','asas-excel-parse','asas-excel-refresh','comparing','dashboard-browser-waiting','dashboard-import','dashboard-preflight','database','dispatch-overhead','done','finalizing','page-cache','postfob','saving','source-processing','source-setup']);
   Object.values(map).forEach(item => {
     assert.ok(item.tr && item.en, 'her aşamanın iki dilde adı olmalı');
   });

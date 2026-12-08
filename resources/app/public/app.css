@@ -2602,7 +2602,7 @@ tfoot .collectionWeightedAverage strong{display:inline-block;min-width:0;max-wid
 .refreshCompactStepText{display:grid;gap:1px;min-width:0;}
 .refreshCompactStepText>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .refreshCompactStepStatus{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:44px;white-space:nowrap;}
-.refreshCompactStep.is-pending{opacity:.6;}
+.refreshCompactStep.is-pending,.refreshCompactStep.is-skipped{opacity:.6;}
 .refreshCompactStep.is-active:before{content:"";position:absolute;inset:0 auto 0 -40%;width:36%;pointer-events:none;}
 .refreshCompactStep.is-active .refreshCompactStepStatus i{width:4px;height:4px;}
 .refreshCompactDetails{padding-top:6px;}
