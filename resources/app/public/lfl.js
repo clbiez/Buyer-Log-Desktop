@@ -99,7 +99,7 @@
      sourceRows: /api/lfl rows dizisi (süzülmeden önce); sütun değerleri bu sırayla hizalıdır. */
   function asasColumnsState(payload=null,headers=[],sourceRows=[]){
     return {version:payload&&payload.version?String(payload.version):'',legacy:!payload,headers:(Array.isArray(headers)?headers:[]).map(h=>String(h||'').trim()).filter(Boolean),
-      loaded:new Set(),failed:new Set(),sourceRows:Array.isArray(sourceRows)?sourceRows:[],pending:null};
+      loaded:new Set(),failed:new Set(),sourceRows:Array.isArray(sourceRows)?sourceRows:[],pending:null,supplierFob:{status:'idle',error:''}};
   }
   function asasHeadersForDims(dims){return [...new Set((Array.isArray(dims)?dims:[]).filter(isAsasBreakdownDim).map(asasHeaderFromDim))];}
   // İlk istekte hem güncel hem kayıtlı kırılımın ASAS sütunları istenir; kayıtlı kırılım fillControls'ta geri yüklenir.
@@ -2387,10 +2387,35 @@
     state.cost=next;invalidateMetricCaches();
     if(state.initialized)render();
   }
+  /* Supp FOB, LFL Excel'inde yoktur; seçilince sunucu iş kuralıyla (CP/Backlog
+     ile aynı) satır sırasına hizalı hesaplar. Durum ASAS yükleme nesnesinde
+     tutulur: LFL yeniden okununca kendiliğinden sıfırlanır. */
+  async function loadSupplierFob(){
+    const asas=state.asas,supp=asas&&asas.supplierFob;if(!supp||supp.status!=='idle')return;
+    if(asas.legacy||!asas.version){supp.status='unavailable';renderMetricControl();return;}
+    supp.status='loading';renderMetricControl();
+    try{
+      const res=await fetch(`/api/lfl/supplier-fob?version=${encodeURIComponent(asas.version)}`,{cache:'no-store',headers:{Accept:'application/json'}});
+      const data=await res.json().catch(()=>({}));
+      if(state.asas!==asas)return;
+      if(res.status===409&&data&&data.code==='LFL_ASAS_STALE'){
+        // Veri/kapsam değişti: LFL baştan okunur, yeni yükleme Supp FOB'u yeniden ister. Okuma başarısızsa eski veri hata ile kalır.
+        supp.status='stale';await load(false,{preserveOnError:true,silent:true});
+        if(state.asas===asas){supp.status='error';supp.error=isEn()?'LFL data changed; refresh LFL.':'LFL verisi değişti; LFL\'yi yenileyin.';renderMetricControl();}
+        return;
+      }
+      if(!res.ok||!data||!Array.isArray(data.values)||Number(data.rowCount)!==asas.sourceRows.length)throw new Error((data&&data.error)||`HTTP ${res.status}`);
+      asas.sourceRows.forEach((row,index)=>{if(!row||typeof row!=='object')return;const value=Number(data.values[index]);row.systemSupplierFob=Number.isFinite(value)&&value>0?value:null;});
+      supp.status='ready';
+    }catch(err){if(state.asas!==asas)return;supp.status='error';supp.error=norm(err&&err.message);}
+    invalidateMetricCaches();
+    if(state.initialized)render();
+  }
   function setMetric(value){
     const next=lflEngine.normalizeMetric(value);if(next===state.metric)return;
     // Boş/hatalı maliyet okuması kalıcı değildir: maliyet alanı yeniden seçilince tekrar denenir.
     if(lflEngine.metricDef(next).source==='cost'&&(state.cost.status==='empty'||state.cost.status==='error'))state.cost=EMPTY_COST();
+    if(next==='supplierFob'&&state.asas&&state.asas.supplierFob&&state.asas.supplierFob.status==='error')state.asas.supplierFob={status:'idle',error:''};
     state.metric=next;invalidateMetricCaches();saveFilters();render();
   }
   function metricCoverage(rows){
@@ -2408,6 +2433,13 @@
       ?`Source: Post-FOB Cost snapshot · ${integer(cost.rows)} rows · seasons ${seasons} · ${dateTimeShort(cost.fetchedAt)}. Matched by order × colour; values are USD.${cost.truncated?' The snapshot hit its row limit, some orders may be missing.':''}`
       :`Kaynak: FOB Sonrası Maliyet anlık görüntüsü · ${integer(cost.rows)} satır · sezonlar ${seasons} · ${dateTimeShort(cost.fetchedAt)}. Sipariş × renk ile eşlenir; değerler USD'dir.${cost.truncated?' Anlık görüntü satır sınırına ulaştı, bazı siparişler eksik olabilir.':''}`;
   }
+  function supplierFobStatusText(){
+    const supp=state.asas&&state.asas.supplierFob||{status:'idle'},en=isEn();
+    if(supp.status==='idle'||supp.status==='loading'||supp.status==='stale')return en?'Calculating Supp FOB with the order pricing rules…':'Supp FOB sipariş fiyat kurallarıyla hesaplanıyor…';
+    if(supp.status==='error')return (en?'Supp FOB could not be calculated: ':'Supp FOB hesaplanamadı: ')+(supp.error||'—');
+    if(supp.status==='unavailable')return en?'Supp FOB cannot be calculated for this LFL data; refresh LFL and try again.':'Bu LFL verisi için Supp FOB hesaplanamıyor; LFL\'yi yenileyip tekrar deneyin.';
+    return en?'Supp FOB as in CP/Backlog: value applied to the order > License Royalty rule > FOB for DTR. Rows without a matching rule are left out of the comparison.':'Supp FOB, CP/Backlog ile aynı kuralla: siparişe uygulanmış değer > License Royalty kuralı > DTR\'de FOB. Kuralı olmayan satırlar kıyas dışında kalır.';
+  }
   function renderMetricControl(a=null){
     const select=$('lflMetricSelect'),hint=$('lflMetricHint');
     if(select){
@@ -2419,7 +2451,7 @@
     if(!hint)return;
     const metric=activeMetric(),parts=[];
     if(metric.source==='cost')parts.push(costStatusText());
-    else if(metric.key==='supplierFob')parts.push(isEn()?'Supplier FOB from the ASAS order data; rows without it are left out of the comparison.':'ASAS sipariş verisindeki tedarikçi FOB\'u; değeri olmayan satırlar kıyas dışında kalır.');
+    else if(metric.key==='supplierFob')parts.push(supplierFobStatusText());
     if(metric.mode==='difference')parts.push(isEn()?'Rates are compared as a difference in the same unit (Δ), not as a percentage change.':'Oranlar yüzde değişim olarak değil, aynı birimde fark (Δ) olarak kıyaslanır.');
     if(a&&metric.key!==lflEngine.DEFAULT_METRIC){
       const fmt=v=>v==null?'—':isEn()?`${Math.round(v)}%`:`%${Math.round(v)}`,current=fmt(metricCoverage(a.currentRows)),compare=fmt(metricCoverage(a.compareRows));
@@ -2439,6 +2471,7 @@
     updateFabricDetailsButton();
     updateAllFilterButtons();
     if(activeMetric().source==='cost'&&state.cost.status==='idle')void loadCostIndex();
+    if(state.metric==='supplierFob'&&state.serverRows.length&&state.asas&&state.asas.supplierFob&&state.asas.supplierFob.status==='idle')void loadSupplierFob();
     renderMetricControl();
     if(!state.rows.length){$('lflContent').hidden=true;$('lflEmpty').hidden=false;updatePortfolioAccessButtons(null);renderSource();return;}
     $('lflContent').hidden=false;$('lflEmpty').hidden=true;

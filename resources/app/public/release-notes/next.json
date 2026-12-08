@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-supplier-fob-comparison",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de Supp FOB kıyası artık veri getiriyor",
+        "en": "LFL Supp FOB comparison now returns data"
+      },
+      "body": {
+        "tr": "Kıyas Alanı'nda Supp FOB seçildiğinde bütün göstergeler boş kalıyordu; LFL verisinde Supp FOB sütunu olmadığı için hiçbir satırın değeri yoktu. Supp FOB artık CP ve Backlog ile aynı kuralla hesaplanır: siparişe uygulanmış değer, yoksa License Royalty kuralı, DTR siparişlerinde FOB. Kuralı olmayan satırlar kıyas dışında kalır ve kapsam oranı altta gösterilir.",
+        "en": "Selecting Supp FOB as the Comparison Field left every indicator empty, because LFL data has no Supp FOB column and no row had a value. Supp FOB is now calculated with the same rule as CP and Backlog: the value applied to the order, otherwise the License Royalty rule, and FOB for DTR orders. Rows without a rule are left out of the comparison and the coverage is shown below."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

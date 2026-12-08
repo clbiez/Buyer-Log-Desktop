@@ -3662,6 +3662,60 @@ function backlogLicensor(order, overrides) {
   return order.license && hasLicensorOverride ? norm(overrideGet(overrides.licensormap, order)) : derivedLicensor;
 }
 
+/* LFL satırının Supp FOB'u CP/Backlog ile aynı iş kuralından gelir:
+   siparişe uygulanmış değer > License Royalty kuralı > DTR'de FOB. LFL satırı
+   aynı ASAS sütunlarını taşır; yalnız alan adları farklıdır. Değer yoksa null.
+   Kural araması satır başına pahalıdır (60k satırda ~30 sn); override'ı olmayan
+   satırda sonuç yalnız (OPD günü, ülke, sezon, licensor, license, klasman)
+   anahtarına bağlıdır, bu yüzden çözücü kuralı istek boyunca bir kez arar.
+   Override'lı satır resolveOrderFob ile birebir hesaplanır. */
+function lflRowOrder(row) {
+  return { ocode: row.orderCode, model: row.modelName, ccode: row.colourCode,
+    fob: typeof row.fob === 'number' && Number.isFinite(row.fob) ? row.fob : NaN, opd: row.opd,
+    countryRaw: row.country, season: row.season, license: row.license, licensor: row.licensor,
+    manufacturer: row.manufacturer, category: row.classification };
+}
+function createLflSupplierFobResolver(overrides) {
+  const ov = overrides || {}, licensors = new Map(), rules = new Map(), rulesByLicense = new Map();
+  /* Kural yalnız aynı license'lı kurallar arasından seçilir (findSuppFobRule
+     koşulu ve licensorHasOwnRules ikisi de license eşitliği ister); listeyi
+     license başına bir kez daraltmak sonucu değiştirmez, sıralama kararlıdır.
+     OPD kural seçimini yalnız "hangi kuralın OPD aralığı bu günü kapsıyor"
+     üzerinden etkiler; önbellek anahtarı gün yerine bu imzayı kullanır. */
+  const licenseRules = license => {
+    const key = pricingKeyPart(license);
+    let entry = rulesByLicense.get(key);
+    if (!entry) {
+      const strict = BLBusinessRules.turkNorm(license);
+      const list = (Array.isArray(ov.pricingRules) ? ov.pricingRules : []).filter(rule => pricingKeyPart(rule && rule.license) === key || BLBusinessRules.turkNorm(rule && rule.license) === strict);
+      entry = { list, bounds: list.map(rule => ({ start: dateOrdinal(rule && rule.opdStart), end: dateOrdinal(rule && rule.opdEnd) })) };
+      rulesByLicense.set(key, entry);
+    }
+    return entry;
+  };
+  const opdSignature = (bounds, day) => {
+    let out = '';
+    for (const { start, end } of bounds) out += (start == null && end == null) || (day != null && (start == null || day >= start) && (end == null || day <= end)) ? '1' : '0';
+    return out;
+  };
+  const positive = value => { const n = value == null ? NaN : Number(value); return Number.isFinite(n) && n > 0 ? n : null; };
+  return row => {
+    if (!row || typeof row !== 'object') return null;
+    const order = lflRowOrder(row);
+    if (overrideHas(ov.suppfobmap, order) || overrideHas(ov.licensormap, order)) return positive(resolveOrderFob(order, ov, backlogLicensor(order, ov)).suppfob);
+    const licensorKey = JSON.stringify([order.licensor, order.license, order.manufacturer]);
+    let licensor = licensors.get(licensorKey);
+    if (licensor === undefined) { licensor = backlogLicensor(order, ov); licensors.set(licensorKey, licensor); }
+    const candidates = licenseRules(order.license);
+    const ruleKey = JSON.stringify([opdSignature(candidates.bounds, dateOrdinal(order.opd)), order.countryRaw, order.season, licensor, order.license, order.category]);
+    let rule = rules.get(ruleKey);
+    if (rule === undefined) { rule = findSuppFobRule(candidates.list, order.opd, order.countryRaw, order.season, licensor, order.license, ov.licensorMerges, order.category) || null; rules.set(ruleKey, rule); }
+    const fobRounded = isFinite(order.fob) ? roundHalfUp(order.fob, 2) : null;
+    return positive(rule ? calculateSuppFobWithRule(fobRounded, rule, order.countryRaw) : (licensor === 'DTR' ? fobRounded : null));
+  };
+}
+function lflRowSupplierFob(row, overrides) { return createLflSupplierFobResolver(overrides)(row); }
+
 function backlogSubManufacturer(order, overrides) {
   if (!order) return '';
   const licensor = backlogLicensor(order, overrides);
@@ -4318,7 +4372,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
 module.exports = {
   refreshCpLogisticRow, compareCpLogisticSegments, productionDelTypeValue, effectiveRowDelTypeOverride, effectiveRowDelTypeOverrideHas,
   prepareBacklogQuery, buildBacklogFilterValues,
-  calculateSuppFobByRule, findSuppFobRule, pricingLicensorForLicense, automaticRuleMeta,
+  calculateSuppFobByRule, findSuppFobRule, pricingLicensorForLicense, automaticRuleMeta, lflRowSupplierFob, createLflSupplierFobResolver,
   countryEN,
   parseASASWorkbook, parseASASRows, parseASASRowsAsync, parseFabricWorkbook, applyFabricEntries, applyFabricEntriesToLflRows, parseAntrepoWorkbook, parseAntrepoRows, parseAntrepoRowsAsync, warmAntrepoLookup, parseCPUpdateWorkbook,
   buildCPRowsFromASAS, buildOrdersRowsFromASAS, buildSharedOrderProjectionRowsFromASAS, buildOverviewSummaryRowsFromASAS, buildOrderSummaryRowsFromASAS, buildBacklogOperationalRows, buildBacklogGrouped, buildBacklogDetailRows, buildBacklogTemplateRows, backlogCustomDimensionContext, computeFlags, applyFormulas, deriveOperationalStatus, shouldWaitForRetail, isShortageStatus, isWarehouseShortageStatus, backlogRemainderStatus, findAntrepoHit, findAntrepoHits, backlogOrderQuantityFromAntrepo, backlogProductionRemainder, PRODUCTION_REMAINDER_TOLERANCE_RATE, SHORTAGE_REMAINDER_RATE, SHORTAGE_STATUS, WAREHOUSE_STATUS, WAREHOUSE_SHORTAGE_STATUS, BACKLOG_DIM_LABELS,
