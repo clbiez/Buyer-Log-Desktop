@@ -82,7 +82,7 @@ test('exception inbox: model result is used without rows; opening a record still
   assert.match(bridge,/const rows=await bridge\.readRows\(\);/);
   const result={items:[{id:'x',key:'k',type:'EX_FACTORY_OVERDUE',orderCode:'1',modelName:'M',colourCode:'C'}],counts:{EX_FACTORY_OVERDUE:1},total:1};
   const out=await Inbox.project(Inbox.precomputed(result),{fields:null,analyze:()=>{throw new Error('analiz çalışmamalı');}});
-  assert.deepEqual(out,{items:result.items,counts:{EX_FACTORY_OVERDUE:1,DATE_SYNC_MISMATCH:0},total:1});
+  assert.deepEqual(out,{items:result.items,counts:{EX_FACTORY_OVERDUE:1,DATE_SYNC_MISMATCH:0,IAS_RECORD_MISSING:0},total:1});
   // Yetki kapısı önceden hesaplanmış sonuçta da uygulanır.
   assert.equal((await Inbox.project(Inbox.precomputed(result),{allowed:()=>false})).cancelled,true);
 });

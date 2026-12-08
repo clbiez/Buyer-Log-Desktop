@@ -2249,7 +2249,8 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
   return source.map(segment => {
     const ias = segment && segment._iasRow ? segment._iasRow : null;
     return {
-      id: `${segment && segment._segmentKind === 'production' ? 'production' : (segment && segment._segmentKind === 'shortage' ? 'shortage' : 'partial')}-${Number(segment && segment._segmentIndex) || 0}`,
+      // 'manual' bakiye parsiyel gibi davranır ama kimliği IAS parsiyelinin 'partial-0' kimliğiyle çakışmamalıdır.
+      id: `${segment && segment._segmentKind === 'production' ? 'production' : (segment && segment._segmentKind === 'shortage' ? 'shortage' : (segment && segment._segmentKind === 'manual' ? 'manual' : 'partial'))}-${Number(segment && segment._segmentIndex) || 0}`,
       kind: segment && segment._segmentKind === 'production' ? 'production' : (segment && segment._segmentKind === 'shortage' ? 'shortage' : 'partial'),
       partialNo: segment && segment._segmentKind === 'ias' ? (Number(segment._segmentIndex) || 0) + 1 : null,
       // Buyer Log'un IAS kaydı olmadan açtığı bakiye satırı. 'warehouse' (ASAS'ta
@@ -2257,6 +2258,10 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
       // 'partial' kalır; ama bir IAS parsiyeli DEĞİLDİR ve öyle etiketlenmemelidir.
       synthetic: syntheticSegmentKind(segment),
       userShortage: Boolean(segment && segment._userShortage),
+      // Bu Buyer Log bakiyesinin statüsü kullanıcı tarafından elle verildi (statusmap; çözüm: resolveManualStatus).
+      manualStatus: Boolean(segment && (segment._segmentKind === 'production' || segment._segmentKind === 'manual')
+        && segment._statusMeta && segment._statusMeta.override
+        && (segment._statusMeta.override.state === 'active' || segment._statusMeta.override.state === 'conflict')),
       priority: cpLogisticPriority(segment),
       quantity: Math.max(0, Number(segment && segment.qty) || 0),
       status: norm(segment && segment._status) || 'Durum Belirsiz',
@@ -2435,6 +2440,8 @@ function buildOrderRowsFromASAS(asasOrders, antrepoMap, overrides, options = {})
     // Pasif bir siparişte IAS kaydı bulunmasa bile sentetik bir Üretimde satırı
     // oluşturulmaz. Mevcut gerçek parsiyeller korunur; aksi halde durum Pasif'tir.
     const rawLogisticSegments = logisticByOrder.get(o) || [];
+    // Manuel statü bağlamı: düzenleyicinin kaydedeceği kaynak taban değeri ve kaydın durumu (yalnız aktif sipariş).
+    const statusMeta = isActive && rawLogisticSegments[0] ? rawLogisticSegments[0]._statusMeta : null;
     const orderLogisticSegments = isActive
       ? rawLogisticSegments
       : rawLogisticSegments.filter(segment => segment && segment._segmentKind === 'ias');
@@ -2551,6 +2558,9 @@ function buildOrderRowsFromASAS(asasOrders, antrepoMap, overrides, options = {})
       const noteColumnRec = overrideGet(ov.noteColumnValues || {}, o) || {};
       noteColumnDefs.forEach(def => { row[def.id] = noteColumnRec[def.id] || ''; });
     }
+    row._statusSource = statusMeta ? statusMeta.sourceStatus : '';
+    row._iasLoadedQty = statusMeta ? statusMeta.iasLoadedQty : 0;
+    row._statusOverride = statusMeta ? statusMeta.override : null;
     const importance = resolveOrderImportance(o, ov);
     row[BLOrderImportance.ROW_KEY] = importance.label;
     row._importanceId = importance.id;
@@ -2650,6 +2660,11 @@ function buildOrderSummaryRowsFromASAS(asasOrders, antrepoMap, overrides) {
     const hit = findAntrepoHit(antrepoMap, o, { rule: matchRule });
     const isActive = o.kalan > 0;
     let status = deriveOperationalStatus((hit && hit.statu) ? hit.statu : (isActive ? BLBusinessRules.loadingApprovalBalanceStatus('Üretimde', o.shipConf, Boolean(hit)) : ''), o);
+    // Manuel statü (IAS kaydı olmayan aktif sipariş): operasyon satırlarıyla aynı çözüm (resolveManualStatus).
+    if (!hit && isActive) {
+      const manual = resolveManualStatus(manualStatusRecord(o, ov), status, 0);
+      if (manual.apply) status = manual.info.status;
+    }
     let ant = hit ? hit.arr : null;
     let delType = hit ? (hit.vasita || '') : '';
     // Sipariş özetinde kullanıcı tarafından kaydedilen Del. Type değeri her zaman önceliklidir.
@@ -2857,7 +2872,7 @@ function backlogPartialStatus(entry, order) {
 // IAS kaydı olmayan, Buyer Log'un ASAS bakiyesi için açtığı satır türü ('' = gerçek IAS parsiyeli).
 function syntheticSegmentKind(segment) {
   const kind = segment && segment._segmentKind;
-  return kind === 'production' || kind === 'shortage' || kind === 'warehouse' ? kind : '';
+  return kind === 'production' || kind === 'shortage' || kind === 'warehouse' || kind === 'manual' ? kind : '';
 }
 
 function backlogSegment(order, values) {
@@ -2866,9 +2881,11 @@ function backlogSegment(order, values) {
   // 'warehouse': pasif siparişin (ASAS kalan = 0) sentetik bakiye satırı. Üretim
   // aşamasında DEĞİLDİR; miktarı depo tarafında sayılır, kalan üretim miktarına
   // eklenmez. Gerçek IAS parsiyelleri her zaman 'ias' olarak kalır.
+  // 'manual': kullanıcının üretim sonrası manuel statü verdiği Buyer Log bakiyesi (IAS kaydı yok). Parsiyel gibi
+  // yüklenmiş sayılır; IAS satırı taşımaz.
   const kind = requestedKind === 'ias' ? 'ias'
     : (requestedKind === 'shortage' ? 'shortage'
-      : (requestedKind === 'warehouse' ? 'warehouse' : 'production'));
+      : (requestedKind === 'warehouse' ? 'warehouse' : (requestedKind === 'manual' ? 'manual' : 'production')));
   const status = norm(values && values.status) || (kind === 'production' ? 'Üretimde' : (kind === 'shortage' ? SHORTAGE_STATUS : (kind === 'warehouse' ? WAREHOUSE_STATUS : 'Durum Belirsiz')));
   const arrival = toDateOnly(values && values.arrival) || null;
   const delType = norm(values && values.delType);
@@ -2876,7 +2893,7 @@ function backlogSegment(order, values) {
   const result = {
     ...order,
     // IAS kaydı olmayan bakiye, siparişin önceki yükleme onayını devralmaz. İstisna: onay bu bakiyenin
-    // kendisine aittir (IAS kaydı hiç yok, durum "Yükleme Onayı Verildi").
+    // kendisine aittir (durum "Yükleme Onayı Verildi"; loadingApprovalBalanceStatus).
     shipConf: (kind === 'ias' || BLBusinessRules.isLoadingApprovalGivenStatus(status)) ? (order.shipConf || null) : null,
     qty: quantity,
     kalan: kind === 'production' ? quantity : 0,
@@ -3055,6 +3072,9 @@ function buildBacklogOperationalRows(asasOrders, antrepoMap, overrides) {
     const isPassiveOrder = !(Number(order && order.kalan) > 0);
 
     const balance = backlogProductionRemainder(orderQty, hits);
+    // Manuel statü bağlamı (statusMeta): kaynak bakiye statüsü + IAS yüklenen adet; kayıt varsa durumu.
+    const manualRecord = manualStatusRecord(order, overrides);
+    const statusMeta = { sourceStatus: '', iasLoadedQty: hits.reduce((sum, entry) => sum + Math.max(0, Number(entry && entry.loadedQty) || 0), 0), override: null };
     const preparedHits = hits.map((entry, index) => ({
       entry,
       index,
@@ -3109,14 +3129,26 @@ function buildBacklogOperationalRows(asasOrders, antrepoMap, overrides) {
           rules: overrides && overrides.transitRules,
           forceRules: true,
         });
-        // ASAS yükleme onayı verilmiş ama IAS'ta hiç kaydı olmayan siparişin bakiyesi "Üretimde" değil
-        // "Yükleme Onayı Verildi" görünür (tek kural: BLBusinessRules.loadingApprovalBalanceStatus).
+        // ASAS yükleme onayı bu bakiyeye aitse (IAS kaydı yok ya da onay tüm parsiyellerden sonra) bakiye "Üretimde"
+        // değil "Yükleme Onayı Verildi" görünür (tek kural: BLBusinessRules.loadingApprovalBalanceStatus).
         // Segment türü Buyer Log bakiyesi ('production') kalır; antrepo tahmini Ex-Factory'den hesaplanmıştır.
+        let finalKind = segmentKind;
         if (segmentKind === 'production') {
-          remainderStatus = BLBusinessRules.loadingApprovalBalanceStatus(remainderStatus, order && order.shipConf, hits.length > 0);
+          remainderStatus = BLBusinessRules.loadingApprovalBalanceStatus(remainderStatus, order && order.shipConf,
+            hits.map(entry => ({ handover: entry && entry.handover, loadingRequest: entry ? (iasMilestoneIso(entry, 'loadingRequest') || null) : null })));
+          statusMeta.sourceStatus = remainderStatus;
+          const manual = resolveManualStatus(manualRecord, remainderStatus, statusMeta.iasLoadedQty);
+          statusMeta.override = manual.info;
+          if (manual.apply) {
+            remainderStatus = manual.info.status;
+            // Üretim aşamasındaki manuel statü (Üretimde / Yükleme Onayı Verildi) bakiye olarak kalır; üretim sonrası
+            // statü (Yükleme/Yol/Gümrük/Depo) bakiyeyi IAS'sız 'manual' parsiyele çevirir: yüklenmiş sayılır, ETA ve
+            // risk o aşamanın kuralıyla hesaplanır (kullanıcı kararı: hesaplara ve Backlog raporlarına yansır).
+            if (!isProductionStatus(remainderStatus)) finalKind = 'manual';
+          }
         }
         out.push(backlogSegment(order, {
-          kind: segmentKind,
+          kind: finalKind,
           index: 0,
           quantity: remainderQty,
           status: remainderStatus,
@@ -3141,9 +3173,44 @@ function buildBacklogOperationalRows(asasOrders, antrepoMap, overrides) {
         orderQty,
       }));
     });
-    allocateAsasOrderQuantities(out.slice(orderStart), order);
+    // Bakiye kalmadıysa (IAS tamamını karşıladı ya da ASAS kapattı) manuel kayıt düşmüştür.
+    if (manualRecord && !statusMeta.override) statusMeta.override = manualStatusInfo(manualRecord, '', 'expired');
+    const orderSegments = out.slice(orderStart);
+    orderSegments.forEach(segment => { segment._statusMeta = statusMeta; });
+    allocateAsasOrderQuantities(orderSegments, order);
   }
   return out;
+}
+
+/* Manuel statü (statusmap) — kaydı okuma ve durumunu çözme. Kayıt kaynağı EZMEZ, üzerine gösterilir:
+     expired  → IAS yüklenen adet kayıt anından beri arttı (gerçek IAS kaydı geldi) ya da bakiye kalmadı: uygulanmaz,
+                istemci kaydı siler (kullanıcı kararı: IAS gelince değer otomatik düşer).
+     caughtUp → kaynak bakiye statüsü manuel değere ulaştı: uygulamaya gerek yok, istemci sessizce siler.
+     conflict → kaynak bakiye statüsü kayıt anından beri değişti: manuel değer uygulanmaya devam eder, yenileme
+                sonrası kullanıcıya "mevcut → güncel kaynak" sorulur.
+     active   → uygulanır. */
+function manualStatusRecord(order, overrides) {
+  const map = overrides && overrides.statusmap;
+  if (!map || typeof map !== 'object') return null;
+  const record = overrideGet(map, order);
+  if (!record || typeof record !== 'object') return null;
+  const status = BLBusinessRules.manualStatusOption(record.status);
+  return status ? { ...record, status } : null;
+}
+function manualStatusInfo(record, sourceStatusNow, state) {
+  return {
+    status: record.status, note: norm(record.note), by: norm(record.by), byName: norm(record.byName), setAt: norm(record.setAt),
+    sourceStatusAtSet: norm(record.sourceStatus), sourceLoadedQtyAtSet: Math.max(0, Number(record.sourceLoadedQty) || 0),
+    sourceStatusNow: norm(sourceStatusNow), state,
+  };
+}
+function resolveManualStatus(record, sourceStatusNow, iasLoadedQty) {
+  if (!record) return { apply: false, info: null };
+  const loadedAtSet = Math.max(0, Number(record.sourceLoadedQty) || 0);
+  if (Math.max(0, Number(iasLoadedQty) || 0) > loadedAtSet) return { apply: false, info: manualStatusInfo(record, sourceStatusNow, 'expired') };
+  if (BLBusinessRules.sameOperationalStatus(record.status, sourceStatusNow)) return { apply: false, info: manualStatusInfo(record, sourceStatusNow, 'caughtUp') };
+  const changed = norm(record.sourceStatus) && !BLBusinessRules.sameOperationalStatus(record.sourceStatus, sourceStatusNow);
+  return { apply: true, info: manualStatusInfo(record, sourceStatusNow, changed ? 'conflict' : 'active') };
 }
 
 function sumQty(list){ return list.reduce((s,o)=>s+(Number(o && o.qty)||0),0); }

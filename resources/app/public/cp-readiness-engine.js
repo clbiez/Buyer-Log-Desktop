@@ -150,7 +150,7 @@
     'ALREADY_LATE_FOR_TARGET', 'EXPECTED_LATE_FOR_TARGET',
     'EX_FACTORY_OVERDUE', 'HANDOVER_PENDING',
     'STALE_ORDER_NOT_LOADED', 'LOADING_WINDOW_IMMINENT',
-    'MISSING_TRANSIT_RULE', 'MISSING_DATE', 'DATE_SYNC_MISMATCH',
+    'MISSING_TRANSIT_RULE', 'MISSING_DATE', 'DATE_SYNC_MISMATCH', 'IAS_RECORD_MISSING',
   ]);
   const RISK_REASON_LABELS = Object.freeze({
     tr: {
@@ -163,6 +163,7 @@
       MISSING_TRANSIT_RULE: 'Yol süresi kuralı tanımsız',
       MISSING_DATE: 'Zorunlu tarih eksik',
       DATE_SYNC_MISMATCH: 'Buyer Log ve ASAS tarihi farklı',
+      IAS_RECORD_MISSING: 'Yükleme onayı / manuel statü var, IAS kaydı yok',
     },
     en: {
       ALREADY_LATE_FOR_TARGET: 'Already late for the target date',
@@ -174,6 +175,7 @@
       MISSING_TRANSIT_RULE: 'Transit time rule is not defined',
       MISSING_DATE: 'A required date is missing',
       DATE_SYNC_MISMATCH: 'Buyer Log and ASAS dates differ',
+      IAS_RECORD_MISSING: 'Loading approval / manual status without an IAS record',
     },
   });
 
@@ -264,6 +266,19 @@
         mmyg: row && row[F.mmyg],
       },
     };
+  }
+
+  /* "IAS kaydı yok" istisnası (İstisna Kutusu · bilgi amaçlı, öncelik tabanı yok): Buyer Log bakiyesi ürünün
+     çıktığını söylüyor ama IAS'ta karşılığı yok. (a) ASAS yükleme onayı bakiyeye ait (Yükleme Onayı Verildi) ve
+     onayın üzerinden Handover toleransından (3 gün) fazla geçmiş; (b) bakiyeye üretim sonrası manuel statü verilmiş. */
+  function iasRecordMissing(row, today, ord) {
+    const segments = Array.isArray(row && row._logisticSegments) ? row._logisticSegments : [];
+    if (segments.some(segment => segment && segment.synthetic === 'manual')) return true;
+    const approved = segments.some(segment => segment && segment.kind === 'production' && BR.isLoadingApprovalGivenStatus && BR.isLoadingApprovalGivenStatus(segment.status));
+    if (!approved) return false;
+    const approval = ord(row && row[F.shipConfirmation]);
+    const grace = Number.isFinite(Number(BR.BACKLOG_HANDOVER_GRACE_DAYS)) ? Number(BR.BACKLOG_HANDOVER_GRACE_DAYS) : 3;
+    return approval != null && today != null && today - approval > grace;
   }
 
   function analyzeOrder(row, ctx) {
@@ -396,7 +411,9 @@
     const reasons = [];
     if (deliveryOutcome === 'ALREADY_LATE') reasons.push('ALREADY_LATE_FOR_TARGET');
     else if (deliveryOutcome === 'EXPECTED_LATE') reasons.push('EXPECTED_LATE_FOR_TARGET');
-    if (preLoad && daysToLoad != null && daysToLoad < 0) reasons.push('EX_FACTORY_OVERDUE');
+    // "Ex-Factory geçmiş, hâlâ üretimde" onaylı bakiyede doğru değildir: ürün onayla yüklemeye çıkmıştır.
+    const loadingApproved = Boolean(BR && BR.isLoadingApprovalGivenStatus && BR.isLoadingApprovalGivenStatus(status));
+    if (preLoad && !loadingApproved && daysToLoad != null && daysToLoad < 0) reasons.push('EX_FACTORY_OVERDUE');
     if (handoverWarning) reasons.push('HANDOVER_PENDING');
     if (preLoad && orderAgeDays != null && orderAgeDays >= settings.staleOrderAgeDays && (daysToLoad == null || daysToLoad <= settings.imminentLoadDays)) reasons.push('STALE_ORDER_NOT_LOADED');
     if (preLoad && daysToLoad != null && daysToLoad >= 0 && daysToLoad <= settings.imminentLoadDays) reasons.push('LOADING_WINDOW_IMMINENT');
@@ -408,6 +425,7 @@
        floor üretir; AT_RISK tek başına escalation yapmaz. */
     const dateSync = dateSyncOf(row, ord);
     if (dateSync.status === 'REVISED_IN_BUYER_LOG') reasons.push('DATE_SYNC_MISMATCH');
+    if (iasRecordMissing(row, today, ord)) reasons.push('IAS_RECORD_MISSING');
 
     const canonicalSignals = Array.isArray(cpOperationalFlags && cpOperationalFlags.signals)
       ? cpOperationalFlags.signals

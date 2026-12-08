@@ -248,18 +248,45 @@
     return pickFirst(objects.filter(segment => segment.kind !== 'shortage')) || pickFirst(objects);
   }
 
-  /* ASAS'ta yükleme onayı (Buying Son Onay Tarihi) dolu, ama siparişin IAS'ta HİÇ kaydı yokken Buyer Log'un
-     açtığı bakiye "Üretimde" görünmez: ürün onaylanmış ve yükleme/yol sürecindedir, IAS geride kalmıştır.
-     TEK KURAL: sunucu (parse.js bakiye segmenti, sipariş özeti, yenileme özeti) ve istemci aynı fonksiyonu kullanır.
-     Yalnız IAS kaydı olmayan siparişte uygulanır: parsiyeli olan siparişte ASAS'ın tek "son onay" tarihi
-     önceki parsiyele ait olabilir, kalan bakiyeye devredilmez. Eksik Yükleme / Depoda gibi üretim dışı
-     durumlara dokunmaz. Bugünün tarihine bakılmaz (aynı girdi → aynı sonuç): onay tarihinin varlığı yeterlidir. */
+  /* ASAS'ta yükleme onayı (Buying Son Onay Tarihi) dolu, IAS'ta karşılığı olmayan Buyer Log bakiyesi "Üretimde" görünmez:
+     ürün onaylanmış ve yükleme/yol sürecindedir, IAS geride kalmıştır. TEK KURAL: sunucu (parse.js bakiye segmenti,
+     sipariş özeti, yenileme özeti) ve istemci aynı fonksiyonu kullanır.
+     iasPartials:
+       false / boş        → siparişin IAS kaydı yok: onay bakiyeye aittir.
+       true               → IAS kaydı var ama tarihleri bilinmiyor: onay bakiyeye DEVREDİLMEZ (güvenli taraf).
+       [{handover, loadingRequest}] → ASAS tek bir "son onay" tutar; onay yalnız TÜM parsiyellerin Handover / Yükleme
+                            Talep tarihlerinden kesin SONRAYSA kalan bakiyeye aittir (onay → talep → handover sırası;
+                            bu parsiyeller onaydan önce teslim edilmiştir). Tarihsiz parsiyel varsa belirsizdir →
+                            Üretimde kalır (yanlış "onaylı" göstermemek için).
+     Eksik Yükleme / Depoda gibi üretim dışı durumlara dokunmaz. Bugünün tarihine bakılmaz (aynı girdi → aynı sonuç). */
   const LOADING_APPROVAL_GIVEN_STATUS = 'Yükleme Onayı Verildi'; // i18n-ignore
-  function loadingApprovalBalanceStatus(status, shipConfirmationDate, hasIasRecord, dateOrdinal = defaultDateOrdinal) {
-    if (hasIasRecord) return status;
-    if (operationalStageOf(status) !== 'PRODUCTION') return status;
-    if ((typeof dateOrdinal === 'function' ? dateOrdinal : defaultDateOrdinal)(shipConfirmationDate) == null) return status;
+  function loadingApprovalBalanceStatus(status, shipConfirmationDate, iasPartials, dateOrdinal = defaultDateOrdinal) {
+    const ordinal = typeof dateOrdinal === 'function' ? dateOrdinal : defaultDateOrdinal;
+    if (operationalStageOf(status) !== 'PRODUCTION' || isLoadingApprovalGivenStatus(status)) return status;
+    const approval = ordinal(shipConfirmationDate);
+    if (approval == null) return status;
+    if (iasPartials === true) return status;
+    if (Array.isArray(iasPartials) && iasPartials.length) {
+      for (const partial of iasPartials) {
+        const dates = [partial && partial.handover, partial && partial.loadingRequest].map(value => ordinal(value)).filter(value => value != null);
+        if (!dates.length || Math.max(...dates) >= approval) return status;
+      }
+    }
     return LOADING_APPROVAL_GIVEN_STATUS;
+  }
+  /* Manuel statü (CP/Siparişler · statusmap): kullanıcının Buyer Log bakiyesine verebileceği SABİT liste.
+     Değerler kaynak statü metinleriyle birebir aynıdır; böylece hesaplamalar (aşama, ETA, öncelik, Backlog
+     raporları) ayrı bir eşleme olmadan aynı kuralla çalışır. Eksik Yükleme ayrı "Eksik adet" işaretidir. */
+  const MANUAL_STATUS_OPTIONS = Object.freeze([
+    'Üretimde', 'Yükleme Onayı Verildi', 'Yükleme Operasyonları', 'Yol Operasyonları', // i18n-ignore
+    'Gümrük-Liman Operasyonları', 'Depoda', 'Retaile Aktarım Bekleniyor', // i18n-ignore
+  ]);
+  function manualStatusOption(value) {
+    const key = turkNorm(value);
+    return key ? (MANUAL_STATUS_OPTIONS.find(option => turkNorm(option) === key) || null) : null;
+  }
+  function sameOperationalStatus(a, b) {
+    return turkNorm(a) === turkNorm(b);
   }
   function isLoadingApprovalGivenStatus(value) {
     const key = turkNorm(value);
@@ -792,6 +819,9 @@
     const status = norm(values.status);
     const operationalStage = operationalStageOf(status);
     const production = operationalStage === 'PRODUCTION';
+    // Yükleme onayı verilmiş bakiye (Yükleme Onayı Verildi): ürün onay tarihinde (= etkin Ex-Factory) yüklemeye
+    // çıkmıştır. ETA bugüne kaydırılmaz (onay tarihi + transit) ve indirim (üretim gecikmesi) uyarısı üretilmez.
+    const loadingApproved = production && isLoadingApprovalGivenStatus(status);
     // Shortage'ın operasyonel hesaplamalara etkisi ile structured SHORTAGE
     // sinyalinin üretilmesi ayrı kararlardır. Eksik miktar transit/ETA hesabını
     // etkilemeye devam edebilir; sinyal yalnız çağıran katman shortageNote=true
@@ -818,15 +848,15 @@
     const exr = exFactory != null && retailDate != null ? retailDate - exFactory : null;
 
     let delayBase = null;
-    if (production) delayBase = exFactory != null && today != null && exFactory < today ? today : exFactory;
-    else if (shortage) delayBase = exFactory;
+    if (production && !loadingApproved) delayBase = exFactory != null && today != null && exFactory < today ? today : exFactory;
+    else if (shortage || loadingApproved) delayBase = exFactory;
     const delayEstimatedAntrepo = delayBase != null && transitDays != null ? delayBase + Number(transitDays) : null;
     const isDelay = delayEstimatedAntrepo != null && retailDate != null && delayEstimatedAntrepo > retailDate;
 
     let mbAntrepo = null;
     if (production || shortage) {
       if (exFactory != null && transitDays != null) {
-        const effectiveExFactory = production && today != null && exFactory < today ? today : exFactory;
+        const effectiveExFactory = production && !loadingApproved && today != null && exFactory < today ? today : exFactory;
         mbAntrepo = effectiveExFactory + Number(transitDays);
       }
     } else {
@@ -856,7 +886,7 @@
           && operationalStage !== 'IN_WAREHOUSE' && operationalStage !== 'AWAITING_RETAIL_TRANSFER');
     }
     const discountDelayDays = exFactory != null && today != null ? today - exFactory : null;
-    const discountWarning = production && discountDelayDays != null && discountDelayDays > 9;
+    const discountWarning = production && !loadingApproved && discountDelayDays != null && discountDelayDays > 9;
 
     /* Operasyonel gerçekler burada yalnız boolean/sayısal alanlar ve structured
        signals olarak üretilir. Eski CP warning-as-Priority metni
@@ -929,11 +959,13 @@
     const retailWaiting = values.retailWaiting === true;
     const stage = operationalStageOf(values.status);
     const preLoad = kind === 'production' || stage === 'PRODUCTION' || stage === 'LOADING';
+    // Onaylı bakiye: ETA onay tarihi (= etkin Ex-Factory) + transit; bugüne kaydırılmaz (computePriorityFlags ile aynı).
+    const loadingApproved = isLoadingApprovalGivenStatus(values.status);
 
     let estimatedAntrepo = null;
     if (!inWarehouse) {
       if (kind === 'production') {
-        if (exFactory != null && hasTransit) estimatedAntrepo = (today != null && exFactory < today ? today : exFactory) + days;
+        if (exFactory != null && hasTransit) estimatedAntrepo = (!loadingApproved && today != null && exFactory < today ? today : exFactory) + days;
       } else if (kind === 'shortage') {
         if (exFactory != null && hasTransit) estimatedAntrepo = exFactory + days;
       } else {
@@ -1275,6 +1307,9 @@
     LOADING_APPROVAL_GIVEN_STATUS,
     loadingApprovalBalanceStatus,
     isLoadingApprovalGivenStatus,
+    MANUAL_STATUS_OPTIONS,
+    manualStatusOption,
+    sameOperationalStatus,
     isShortageStatus,
     isWarehouseShortageStatus,
     manufacturerKey,

@@ -191,6 +191,8 @@ test('CP yüklemesi: registry isteği projeksiyonla birlikte başlar, aynı yan�
     applyCpSharedEditAccess: async () => { order.push('shared-edit'); },
     showToast: message => order.push('toast ' + message), applyPricingRulesToLoadedRows() { order.push('pricing'); }, invalidateUnifiedPriorityDecisions() {}, syncCpModelColumns() {},
     buildCPFilters() {}, applyCoreAutoFilterState() {}, refreshSubmfrList() {}, refreshLicenseList() {}, refreshLicensorList() {}, renderCP() { order.push('render'); }, scheduleOverviewRender() {},
+    // Manuel statü gözden geçirmesi yükleme bittikten sonra ayrı görevde çalışır; bu sözleşmenin dışında.
+    setTimeout() {}, reviewCpManualStatuses: async () => {},
   });
   assert.equal(await api.ensureCpLoaded({ deferRender: true }), true);
   // İstek satırlar gelmeden başlar; uygulama yine satırlar işlendikten sonra ve fiyat kurallarından öncedir.

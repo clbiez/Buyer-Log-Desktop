@@ -2784,6 +2784,8 @@ async function ensureCpLoaded(options={}){
       // CP hangi sekme tarafından yüklenmiş olursa olsun Overview artık dirty'dir.
       // Görünürse aynı frame'de bir kez, görünmüyorsa ilk girişte çizilir.
       scheduleOverviewRender('cp-ready');
+      // Manuel statü: düşen kayıtları temizle, kaynağı değişenleri sor (yalnız sipariş sahibi; ayrı görevde).
+      setTimeout(()=>{void reviewCpManualStatuses();},0);
       if(options.reason==='reload')void Promise.resolve(window.BLPerf?.ensureFeature?.('cpAssistant')).then(()=>scheduleUnifiedPrioritiesForTable('cp')).catch(error=>console.warn('CP arka plan kararları:',error));
       return true;
     }catch(err){
@@ -7328,6 +7330,11 @@ function cpLogisticStatusCellHtml(row,tableKey='cp'){
     summary+=`<span class="cpLogisticSummaryItem">${badge(escapeHtml(label),statusTone(group.status))}<b>${quantity}</b></span>`;
     titles.push(`${label}: ${quantity}`);
   }
+  if(cpManualStatusLive(row)){
+    const info=row._statusOverride,en=appLang==='en';
+    titles.push(`${en?'Manual status':'Manuel statü'}: ${statusDisplay(info.status)}${info.byName?` (${info.byName})`:''} · ${en?'Source':'Kaynak'}: ${statusDisplay(info.sourceStatusNow)||'—'}`);
+    summary+=`<span class="cpManualStatusMark">${badge(escapeHtml(en?'Manual':'Manuel'),'blue')}</span>`;
+  }
   return `<td class="cpLogisticStatusTd" title="${escapeHtml(titles.join(' · '))}"><div class="cpLogisticMainCell"><button type="button" class="cpLogisticToggle" data-id="${row._id}" aria-expanded="${expanded?'true':'false'}" title="${escapeHtml(appLang==='en'?(expanded?'Hide logistics details':'Show logistics details'):(expanded?'Lojistik detaylarını kapat':'Lojistik detaylarını göster'))}"><span aria-hidden="true">${expanded?'▾':'▸'}</span></button><div class="cpLogisticSummaryStack">${summary}</div></div></td>`;
 }
 function cpLogisticDelTypeCellHtml(row,canEdit){
@@ -7382,6 +7389,182 @@ async function cpSetShortageMark(row,marked,qty){
   }catch(err){
     showToast((en?'Could not save: ':'Kaydedilemedi: ')+(err&&err.message||err));
   }
+}
+/* MANUEL STATÜ (statusmap) — Buyer Log bakiyesine (IAS kaydı olmayan kısım) sabit listeden statü verilir.
+   Kural sunucudadır (parse.js resolveManualStatus): değer ETA, öncelik ve Backlog raporlarına yansır; ekipçe
+   paylaşılır (yazma: sipariş sahibi); gerçek IAS kaydı gelince düşer (expired); kaynak manuel değere ulaşınca
+   gereksizleşir (caughtUp); kaynak kayıttan sonra değişirse (conflict) yenileme sonrası kullanıcıya sorulur. */
+function cpManualStatusEditable(row){
+  return Boolean(window.SERVER_BACKED&&row&&row._canEdit!==false&&row._canEditShared!==false&&norm(row['Model Name'])&&norm(row['C.Code']));
+}
+function cpManualStatusLive(row){
+  const phase=row&&row._statusOverride&&row._statusOverride.state;
+  return phase==='active'||phase==='conflict';
+}
+function cpManualStatusActionHtml(row,segment){
+  if(!row||!segment||!(segment.kind==='production'||segment.synthetic==='manual'))return '';
+  const en=appLang==='en',info=row._statusOverride;
+  let html='';
+  if(segment.manualStatus&&info){
+    const by=info.byName?` · ${info.byName}`:'',note=info.note?` · ${info.note}`:'';
+    html+=`<small class="cpShortageNote" title="${escapeHtml(`${en?'Source (ASAS/IAS)':'Kaynak (ASAS/IAS)'}: ${statusDisplay(info.sourceStatusNow)||'—'}`)}">${escapeHtml((en?'Manual status':'Manuel statü')+by+note)}</small>`;
+  }
+  if(cpManualStatusEditable(row)&&norm(row._statusSource)){
+    html+=`<button type="button" class="cpShortageAction" data-status-action="edit" data-id="${row._id}">${escapeHtml(en?'Edit status':'Statüyü düzelt')}</button>`;
+    if(segment.manualStatus)html+=`<button type="button" class="cpShortageAction is-undo" data-status-action="clear" data-id="${row._id}">${escapeHtml(en?'Back to source':'Kaynağa dön')}</button>`;
+  }
+  return html;
+}
+function cpManualStatusPatch(row,value){
+  return {...lineIdentity(row),status:value?{status:value.status,note:value.note||'',sourceStatus:norm(row._statusSource),sourceLoadedQty:Math.max(0,toNum(row._iasLoadedQty)||0)}:null};
+}
+function cpManualStatusApplyLocal(row,value){
+  state.overrides.statusmap=state.overrides.statusmap||{};
+  const key=lineKeyOfRow(row);
+  if(value)state.overrides.statusmap[key]={status:value.status,note:value.note||'',sourceStatus:norm(row._statusSource),sourceLoadedQty:Math.max(0,toNum(row._iasLoadedQty)||0),setAt:new Date().toISOString()};
+  else delete state.overrides.statusmap[key];
+}
+async function cpReloadAfterManualStatus(){
+  // Statü sunucuda hesaplanır (ETA/öncelik/Backlog dahil): CP yeniden yüklenir, Backlog bir sonraki çizimde günceldir.
+  await ensureCpLoaded({force:true});
+  if(state.orders)await ensureOrdersLoaded({force:true});
+  if(typeof lastBacklogData!=='undefined'&&lastBacklogData)void fetchBacklog(buildBacklogParams());
+}
+async function cpSaveManualStatus(row,value){
+  const en=appLang==='en';
+  if(!cpManualStatusEditable(row)){showToast(en?'Only the order owner can change the status of this order.':'Bu siparişin statüsünü yalnız sipariş sahibi değiştirebilir.');return false;}
+  try{
+    await enqueueOverrideMutation('orders',`/api/overrides/${encodeURIComponent(row['Order Code'])}`,{
+      method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(cpManualStatusPatch(row,value)),
+    });
+    cpManualStatusApplyLocal(row,value);
+    await cpReloadAfterManualStatus();
+    showToast(value?(en?'Manual status saved.':'Manuel statü kaydedildi.'):(en?'Status returned to the ASAS/IAS source.':'Statü ASAS/IAS kaynağına döndü.'));
+    return true;
+  }catch(err){
+    showToast((en?'Could not save: ':'Kaydedilemedi: ')+(err&&err.message||err));
+    return false;
+  }
+}
+function cpManualStatusDialogShell(id,title,subtitle,body,foot,onClosed=null){
+  const modal=document.createElement('div');
+  modal.id=id;modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
+  modal.innerHTML=`<div class="modalCard kolManualCard cpManualStatusCard" role="dialog" aria-modal="true" aria-labelledby="${id}Title">
+    <div class="kolManualHead"><div><div class="modalTitle" id="${id}Title">${escapeHtml(title)}</div><p>${escapeHtml(subtitle)}</p></div>
+      <button type="button" class="pricingRuleIconBtn" data-overlay-close aria-label="${escapeHtml(appLang==='en'?'Close':'Kapat')}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="kolManualBody">${body}</div><div class="kolManualFoot">${foot}</div></div>`;
+  document.body.appendChild(modal);
+  let closed=false;
+  const close=()=>{if(closed)return;closed=true;window.BLLayerSystem?.closeDialog?.(modal);modal.remove();if(typeof onClosed==='function')onClosed();};
+  modal.querySelectorAll('[data-overlay-close]').forEach(button=>button.addEventListener('click',close));
+  modal.addEventListener('click',event=>{if(event.target===modal)close();});
+  modal.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}});
+  return {modal,close};
+}
+function cpOpenManualStatusDialog(row){
+  if(!row)return;
+  const en=appLang==='en',info=cpManualStatusLive(row)?row._statusOverride:null;
+  const current=info?info.status:norm(row._statusSource);
+  const options=(BLBusinessRules.MANUAL_STATUS_OPTIONS||[]).map(value=>`<option value="${escapeHtml(value)}"${BLBusinessRules.sameOperationalStatus(value,current)?' selected':''}>${escapeHtml(statusDisplay(value))}</option>`).join('');
+  const body=`<label class="kolManualField"><span>${escapeHtml(en?'Status':'Statü')}</span><select id="_cpManualStatusValue">${options}</select></label>
+    <label class="kolManualField"><span>${escapeHtml(en?'Note (optional)':'Not (isteğe bağlı)')}</span><input id="_cpManualStatusNote" maxlength="500" autocomplete="off" value="${escapeHtml(info?info.note:'')}"></label>
+    <div class="kolManualNote">${escapeHtml(en
+      ?`Source (ASAS/IAS): ${statusDisplay(row._statusSource)||'—'}. The manual status is shared with your team and used in ETA, priority and Backlog reports. It is removed automatically when a real IAS record arrives; if the source changes, you will be asked after the next refresh.`
+      :`Kaynak (ASAS/IAS): ${statusDisplay(row._statusSource)||'—'}. Manuel statü ekibinizle paylaşılır; ETA, öncelik ve Backlog raporları bu statüyle hesaplanır. Gerçek IAS kaydı gelince otomatik kalkar; kaynak değişirse sonraki yenilemeden sonra size sorulur.`)}</div>`;
+  const foot=`<span id="_cpManualStatusMsg"></span><button type="button" class="tbtn" data-overlay-close>${escapeHtml(en?'Cancel':'Vazgeç')}</button><button type="button" class="navActionBtn" id="_cpManualStatusSave">${escapeHtml(en?'Save':'Kaydet')}</button>`;
+  const {modal,close}=cpManualStatusDialogShell('_cpManualStatus',en?'Edit status':'Statüyü düzelt',[row['Order Code'],row['Model Name'],row['C.Code']].filter(Boolean).join(' · '),body,foot);
+  if(window.BLLayerSystem?.openDialog)window.BLLayerSystem.openDialog(modal,{onClose:close,initialFocus:'#_cpManualStatusValue'});
+  else modal.querySelector('#_cpManualStatusValue')?.focus();
+  modal.querySelector('#_cpManualStatusSave').addEventListener('click',async event=>{
+    const status=BLBusinessRules.manualStatusOption(modal.querySelector('#_cpManualStatusValue').value);
+    const note=norm(modal.querySelector('#_cpManualStatusNote').value);
+    if(!status){modal.querySelector('#_cpManualStatusMsg').textContent=en?'Choose a status.':'Statü seçin.';return;}
+    // Kaynakla aynı statü ayrı kayıt gerektirmez: varsa manuel kayıt kaldırılır.
+    const value=BLBusinessRules.sameOperationalStatus(status,row._statusSource)?null:{status,note};
+    if(!value&&!info){close();return;}
+    event.currentTarget.disabled=true;
+    if(await cpSaveManualStatus(row,value))close();else event.currentTarget.disabled=false;
+  });
+}
+// Lojistik akışındaki "Statüyü düzelt" / "Kaynağa dön" eylemleri (CP ve Siparişler aynı delegasyonu kullanır).
+function cpManualStatusClick(event,table,tableKey){
+  const action=event.target.closest('[data-status-action]');
+  if(!action||!table.contains(action))return false;
+  const sourceRows=tableKey==='orders'?(state.orders&&state.orders.rows||[]):(state.cp&&state.cp.rows||[]);
+  const row=sourceRows.find(item=>item&&item._id===Number(action.dataset.id));
+  if(action.dataset.statusAction==='edit')cpOpenManualStatusDialog(row);
+  else if(row&&confirm(appLang==='en'?`Remove the manual status of ${row['Order Code']} and return to the ASAS/IAS source?`:`${row['Order Code']} siparişinin manuel statüsü kaldırılıp ASAS/IAS kaynağına dönülsün mü?`))void cpSaveManualStatus(row,null);
+  return true;
+}
+/* Yenileme/yükleme sonrası gözden geçirme: düşmüş kayıtlar (IAS geldi / kaynak yetişti) sessizce silinir;
+   kaynağı değişmiş kayıtlar "mevcut → güncel kaynak" penceresiyle sorulur. Yalnız yazma yetkisi olan
+   (sipariş sahibi) istemci siler/sorar; diğerleri sunucunun uyguladığı sonucu görür. Aynı çakışma bu oturumda
+   bir kez sorulur (kaynak yeniden değişirse tekrar). */
+const cpManualStatusAsked=new Set();
+let cpManualStatusReviewRunning=false;
+function cpManualStatusConflictKey(row){return `${lineKeyOfRow(row)}\u0000${norm(row._statusOverride&&row._statusOverride.sourceStatusNow)}`;}
+async function reviewCpManualStatuses(){
+  if(cpManualStatusReviewRunning||!window.SERVER_BACKED||!state.cp||!Array.isArray(state.cp.rows))return;
+  const rows=state.cp.rows.filter(row=>row&&row._statusOverride&&cpManualStatusEditable(row));
+  if(!rows.length)return;
+  cpManualStatusReviewRunning=true;
+  const en=appLang==='en';
+  try{
+    const stale=rows.filter(row=>['expired','caughtUp'].includes(row._statusOverride.state)&&!cpManualStatusAsked.has(cpManualStatusConflictKey(row)));
+    if(stale.length){
+      stale.forEach(row=>cpManualStatusAsked.add(cpManualStatusConflictKey(row)));
+      try{
+        await enqueueOverrideMutation('orders','/api/overrides/batch',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({items:stale.map(row=>({orderCode:Number(row['Order Code']),patch:cpManualStatusPatch(row,null)}))})});
+        stale.forEach(row=>cpManualStatusApplyLocal(row,null));
+        const arrived=stale.filter(row=>row._statusOverride.state==='expired').length;
+        showToast(en
+          ?`${fmtInt(stale.length)} manual status record(s) removed${arrived?` (${fmtInt(arrived)} now have a real IAS record)`:' (the source now shows the same status)'}.`
+          :`${fmtInt(stale.length)} manuel statü kaydı kaldırıldı${arrived?` (${fmtInt(arrived)} siparişin gerçek IAS kaydı geldi)`:' (kaynak artık aynı statüyü gösteriyor)'}.`);
+        await ensureCpLoaded({force:true,reason:'reload'});
+      }catch(err){console.warn('Manuel statü temizliği:',err);}
+    }
+    const conflicts=(state.cp&&state.cp.rows||[]).filter(row=>row&&row._statusOverride&&row._statusOverride.state==='conflict'&&cpManualStatusEditable(row)&&!cpManualStatusAsked.has(cpManualStatusConflictKey(row)));
+    if(conflicts.length)cpOpenManualStatusConflictDialog(conflicts);
+  }finally{cpManualStatusReviewRunning=false;}
+}
+function cpOpenManualStatusConflictDialog(rows){
+  const en=appLang==='en';
+  rows.forEach(row=>cpManualStatusAsked.add(cpManualStatusConflictKey(row)));
+  const line=row=>{
+    const info=row._statusOverride;
+    return `<div class="cpManualStatusConflict" data-line="${escapeHtml(lineKeyOfRow(row))}">
+      <div><strong>${escapeHtml([row['Order Code'],row['Model Name'],row['C.Code']].filter(Boolean).join(' · '))}</strong>
+        <small>${escapeHtml(en?'Current (manual)':'Mevcut (manuel)')}: <b>${escapeHtml(statusDisplay(info.status))}</b>${info.byName?` · ${escapeHtml(info.byName)}`:''}</small>
+        <small>${escapeHtml(en?'Source':'Kaynak')}: ${escapeHtml(statusDisplay(info.sourceStatusAtSet)||'—')} → <b>${escapeHtml(statusDisplay(info.sourceStatusNow)||'—')}</b></small></div>
+      <div class="cpManualStatusConflictActions"><button type="button" class="navActionBtn" data-conflict-choice="source">${escapeHtml(en?'Use updated source':'Güncel kaynakla düzelt')}</button>
+        <button type="button" class="tbtn" data-conflict-choice="keep">${escapeHtml(en?'Keep manual':'Manueli koru')}</button></div></div>`;
+  };
+  const body=`<div class="kolManualNote">${escapeHtml(en
+    ?'After the refresh, the ASAS/IAS source of these orders differs from when the manual status was entered. Should they be corrected with the updated source data?'
+    :'Yenileme sonrası bu siparişlerin ASAS/IAS kaynağı, manuel statü girildiği andan farklı. Güncel kaynak verisiyle düzeltilsin mi?')}</div>${rows.map(line).join('')}`;
+  const foot=`<span id="_cpManualConflictMsg"></span><button type="button" class="tbtn" data-overlay-close>${escapeHtml(en?'Decide later':'Sonra karar ver')}</button>`;
+  let pending=rows.length,changed=false;
+  // Pencere hangi yoldan kapanırsa kapansın (düğme, Escape, dış tık), verilen kararlar ekrana bir kez yansır.
+  const {modal,close}=cpManualStatusDialogShell('_cpManualConflict',en?'Source data changed':'Kaynak veri değişti',en?`${fmtInt(rows.length)} order line(s) with a manual status`:`Manuel statülü ${fmtInt(rows.length)} sipariş satırı`,body,foot,()=>{if(changed)void cpReloadAfterManualStatus();});
+  if(window.BLLayerSystem?.openDialog)window.BLLayerSystem.openDialog(modal,{onClose:close,initialFocus:'[data-conflict-choice]'});
+  modal.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-conflict-choice]');if(!button)return;
+    const item=button.closest('.cpManualStatusConflict'),row=rows.find(entry=>lineKeyOfRow(entry)===item.dataset.line);if(!row)return;
+    item.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+    const info=row._statusOverride,keep=button.dataset.conflictChoice==='keep';
+    try{
+      // Koru: aynı manuel statü güncel kaynak tabanıyla yeniden kaydedilir (aynı çakışma bir daha sorulmaz).
+      await enqueueOverrideMutation('orders',`/api/overrides/${encodeURIComponent(row['Order Code'])}`,{method:'PATCH',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(cpManualStatusPatch(row,keep?{status:info.status,note:info.note}:null))});
+      cpManualStatusApplyLocal(row,keep?{status:info.status,note:info.note}:null);
+      changed=true;item.remove();pending-=1;
+      if(!pending)close();
+    }catch(err){
+      item.querySelectorAll('button').forEach(b=>{b.disabled=false;});
+      modal.querySelector('#_cpManualConflictMsg').textContent=(en?'Could not save: ':'Kaydedilemedi: ')+(err&&err.message||err);
+    }
+  });
 }
 /* Aşama tahmini metinleri (transit-stage-model.js STAGES kodları; kısa etiket). */
 const CP_STAGE_SHORT_LABELS={
@@ -7551,6 +7734,7 @@ function cpLogisticSegmentTitle(segment){
   if(segment.kind==='shortage'&&segment.userShortage) return appLang==='en'?'Shortage (marked by user)':'Eksik adet (kullanıcı işareti)';
   if(segment.kind==='shortage') return appLang==='en'?'Loading shortage':'Eksik yükleme';
   // ASAS siparişi kapatmış ama IAS'ta karşılığı olmayan bakiye: Buyer Log'un açtığı satırdır, parsiyel değildir.
+  if(segment.synthetic==='manual') return appLang==='en'?'Manual status · no IAS record':'Manuel statü · IAS kaydı yok';
   if(segment.synthetic==='warehouse') return appLang==='en'?'Closed in ASAS · no IAS record':'ASAS\'ta kapanmış bakiye · IAS kaydı yok';
   return `${appLang==='en'?'Partial':'Parsiyel'} ${segment.partialNo||''}`.trim();
 }
@@ -7578,7 +7762,7 @@ function cpLogisticDetailRowHtml(row,cols,withChk,tableKey='cp'){
     const arrivalNote=(segment.kind==='production'||segment.kind==='shortage')?(appLang==='en'?'Calculated from Ex-Factory':'Ex-Factory üzerinden hesaplandı'):'';
     return `<div class="cpLogisticDetailLine priority-${priority}${hasStage?' hasStage':''}">
       <div class="cpLogisticPriority"><b>${priority}</b><span>${escapeHtml(cpLogisticPriorityText(priority))}</span></div>
-      <div class="cpLogisticDetailName"><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}${cpShortageActionHtml(row,segment,segments)}</div>
+      <div class="cpLogisticDetailName"><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}</div>
       <div class="cpLogisticQty">${fmtInt(segment.quantity)} <small>${appLang==='en'?'units':'adet'}</small></div>
       <div>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}</div>
       <div>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</div>
@@ -13868,6 +14052,7 @@ function bindCpLogisticToggle(tableId,tableKey,rerender){
   if(!el||el.dataset.logisticToggleBound==='1')return;
   el.dataset.logisticToggleBound='1';
   el.addEventListener('click', e=>{
+    if(cpManualStatusClick(e,el,tableKey))return;
     const shortage=e.target.closest('.cpShortageAction');
     if(shortage&&el.contains(shortage)){
       const sourceRows=tableKey==='orders'?(state.orders&&state.orders.rows||[]):(state.cp&&state.cp.rows||[]);
@@ -17177,7 +17362,7 @@ function cpRowPending(key,dates){
 function cpRowSaveEligible(row,body){
   if(!cpRowSaveEnabled()||window.isCapturingOverrideBatch?.())return false;
   const identity=lineIdentity(row);if(!identity.model||!identity.ccode)return false;
-  return !['suppFob','suppFobMeta','pricingRestore','imageRef','importance','shortage'].some(field=>Object.hasOwn(body,field));
+  return !['suppFob','suppFobMeta','pricingRestore','imageRef','importance','shortage','status'].some(field=>Object.hasOwn(body,field));
 }
 /* syncOverrideToServer planı: null → bugünkü yol; {skip:true} → gönderilecek dokunulmuş alan yok;
    {patch,units} → satır kaydı. Dokunulan sütunu bilinmeyen düzenleme (ör. otomatik işaretleme) bugünkü yolda. */

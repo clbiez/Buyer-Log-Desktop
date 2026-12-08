@@ -1,6 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.BLExceptionInbox=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const TYPES=Object.freeze(['EX_FACTORY_OVERDUE','DATE_SYNC_MISMATCH']),IDENTITY=Object.freeze(['orderCode','modelName','colourCode']);
+ const TYPES=Object.freeze(['EX_FACTORY_OVERDUE','DATE_SYNC_MISMATCH','IAS_RECORD_MISSING']),IDENTITY=Object.freeze(['orderCode','modelName','colourCode']);
  const empty=()=>({items:[],counts:Object.fromEntries(TYPES.map(type=>[type,0])),total:0});
  /* Okuma modeli (#1074): öğeler yerel arka uçta aynı project ile hesaplanır.
     Önceden hesaplanmış sonuç project'e satır yerine verilir; yetki/kapsam

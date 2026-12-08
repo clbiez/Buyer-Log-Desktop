@@ -292,6 +292,11 @@ function defaultOverrides() {
     // Adet" olarak işaretleyebilir (bakiye yüklenmeyecek). { [satırAnahtarı]:
     // { markedAt, by, byName, qty } }. Kayıt yoksa normal kural uygulanır.
     shortagemap: {},
+    // Manuel statü: Buyer Log bakiyesinin statüsü (BLBusinessRules.MANUAL_STATUS_OPTIONS). { [satırAnahtarı]:
+    // { status, note, sourceStatus, sourceLoadedQty, setAt, by, byName } }. sourceStatus/sourceLoadedQty, kaydın
+    // girildiği andaki kaynak durumu ve IAS yüklenen adedidir: kaynak değişince kullanıcıya sorulur, IAS kaydı
+    // gelince kayıt düşer (parse.js resolveManualStatus). Ekipçe paylaşılır (cp-order 'status' alanı).
+    statusmap: {},
     // Sipariş önem etiketi (BTS, Bayram …). { [satırAnahtarı]: etiketKimliği | 'regular' }.
     // Kayıt yoksa Line/Sezon kuralı, o da yoksa Regular uygulanır.
     importancemap: {},
@@ -862,6 +867,13 @@ function validatePricingRestore(patch) {
 function applyOrderPatch(ov, orderCode, patch, options = null) {
   const pricingRestore = validatePricingRestore(patch);
   const oc = overrideWriteKey(orderCode, patch);
+  // Manuel statü satır bazlıdır ve sabit listeden olmalıdır: haritalara dokunmadan önce doğrulanır (yarım yazım yok).
+  if (Object.prototype.hasOwnProperty.call(patch, 'status')) {
+    if (oc === orderCode) throw Object.assign(new Error('Manuel statü için model ve renk kodu zorunlu. / Model and colour code are required for a manual status.'), { code: 'VALIDATION_ERROR', statusCode: 400 });
+    const raw = patch.status && typeof patch.status === 'object' ? patch.status.status : null;
+    if (raw != null && String(raw).trim() && !BLBusinessRules.manualStatusOption(raw)) throw Object.assign(new Error('Geçersiz statü. / Invalid status.'), { code: 'VALIDATION_ERROR', statusCode: 400 });
+    if (patch.status != null && typeof patch.status !== 'object') throw Object.assign(new Error('Geçersiz statü. / Invalid status.'), { code: 'VALIDATION_ERROR', statusCode: 400 });
+  }
   /* BL-028 "Kaynağa dön": delType:null satırın manuel override'ını siler (değer kaynak önceliğiyle yeniden hesaplanır;
      boş ya da "Gemi" yazılmaz). Yalnız satır kimliğiyle: sipariş anahtarını silmek o siparişin diğer renklerini etkiler. */
   const clearDelType = Object.prototype.hasOwnProperty.call(patch, 'delType') && patch.delType === null;
@@ -962,6 +974,26 @@ function applyOrderPatch(ov, orderCode, patch, options = null) {
   }
   if (patch.dates && typeof patch.dates === 'object') applyDatePatch(ov, oc, patch.dates, orderCode);
   if (Object.prototype.hasOwnProperty.call(patch, 'shortage')) applyShortagePatch(ov, oc, patch.shortage, options);
+  if (Object.prototype.hasOwnProperty.call(patch, 'status')) applyStatusPatch(ov, oc, patch.status, options);
+}
+
+// Manuel statü: sabit listedeki değer kaydedilir (yazar oturumdan), null/boş kaldırır. Liste dışı değer doğrulama hatasıdır.
+function applyStatusPatch(ov, oc, value, options) {
+  ov.statusmap = ov.statusmap && typeof ov.statusmap === 'object' ? ov.statusmap : {};
+  if (value == null || value === false || (typeof value === 'object' && !String(value.status == null ? '' : value.status).trim())) { delete ov.statusmap[oc]; return; }
+  const status = BLBusinessRules.manualStatusOption(value && value.status);
+  if (!status) throw Object.assign(new Error('Geçersiz statü. / Invalid status.'), { code: 'VALIDATION_ERROR', statusCode: 400 });
+  const actor = options && options.actor && typeof options.actor === 'object' ? options.actor : null;
+  const qty = Number(value.sourceLoadedQty);
+  ov.statusmap[oc] = {
+    status,
+    note: String(value.note == null ? '' : value.note).trim().slice(0, 500),
+    sourceStatus: String(value.sourceStatus == null ? '' : value.sourceStatus).trim().slice(0, 120),
+    sourceLoadedQty: Number.isFinite(qty) && qty >= 0 ? qty : 0,
+    setAt: new Date().toISOString(),
+    by: actor && actor.id != null ? String(actor.id) : '',
+    byName: actor && actor.name != null ? String(actor.name) : '',
+  };
 }
 
 // Önem etiketi: katalogdaki kimlik veya 'regular' (açık Regular seçimi) kaydedilir;

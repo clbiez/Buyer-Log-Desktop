@@ -269,6 +269,8 @@
     MISSING_TRANSIT_RULE: Object.freeze({ actionFloor: 'WATCH', tr: 'Yol süresi kuralı tanımsız', en: 'Transit time rule is not defined' }),
     MISSING_DATE: Object.freeze({ actionFloor: 'WATCH', tr: 'Zorunlu tarih eksik', en: 'A required date is missing' }),
     DATE_SYNC_MISMATCH: Object.freeze({ actionFloor: 'WATCH', tr: 'Buyer Log ve ASAS tarihi farklı', en: 'Buyer Log and ASAS dates differ' }),
+    // Veri kalitesi istisnası (IAS geride): öncelik tabanı üretmez, İstisna Kutusu'nda listelenir.
+    IAS_RECORD_MISSING: Object.freeze({ actionFloor: null, tr: 'Yükleme onayı / manuel statü var, IAS kaydı yok', en: 'Loading approval / manual status without an IAS record' }),
 
     // Backlog delivery/root-cause signals. These are operational causes, not
     // separate priority engines; they contribute floors to the same resolver.
