@@ -1,7 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'../public',file),'utf8'),source=read('table-report-inline.js');
-function helpers(){const c={Map,Set,clean:v=>String(v??'').trim()};vm.createContext(c);vm.runInContext(source.slice(source.indexOf('function groupProjection('),source.indexOf('function cellText('))+source.slice(source.indexOf('function orderedLines('),source.indexOf('function layoutFor(')),c);return c;}
+// Hücre içi düzen motoru Rapor görünümü ve alt detay raporlarında ortaktır.
+function helpers(){return require('../public/detail-report-layout.js');}
 const keys=lines=>JSON.parse(JSON.stringify(lines.map(fields=>fields.map(field=>field.key))));
 test('report field identity survives locale changes and source columns stay intact',()=>{
  const h=helpers(),fields=['model','plm','colour'].map(key=>({key,label:key,group:'Model Details',groupId:'model'})),before=JSON.stringify(fields),col=h.groupProjection(fields)[0],tr=h.groupProjection(fields.map(c=>({...c,group:'Model Detayları'})))[0];
@@ -42,7 +43,7 @@ test('report row actions reuse shared menu, canonical bridges and existing BOM s
 });
 
 test('new Moderator publication replaces older personal layouts, then personal saves may build on it',()=>{
- const code=source.slice(source.indexOf('function effectiveLayout('),source.indexOf('function orderedLines('));
+ const code=source.slice(source.indexOf('function effectiveLayout('),source.indexOf('function layoutFor('));
  const effective=new Function(code+';return effectiveLayout;')(),shared={id:'publication-2',layout:{group:[['a'],['b'],[]]}};
  assert.equal(effective({group:[['b'],['a'],[]]},shared),shared.layout);
  assert.equal(effective({version:2,sharedId:'publication-1',layout:{old:true}},shared),shared.layout);

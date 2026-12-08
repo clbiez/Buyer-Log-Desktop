@@ -124,6 +124,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "detail-report-view-layout-fields",
+      "type": "feature",
+      "module": {
+        "tr": "Alt detay raporları",
+        "en": "Detail reports"
+      },
+      "title": {
+        "tr": "Alt detay raporları Rapor görünümü ve Alanlar ekranıyla çalışır",
+        "en": "Detail reports use the Report view and the Fields screen"
+      },
+      "body": {
+        "tr": "Tüm alt detay raporları CP/Orders Rapor görünümüyle aynı başlıkları ve hücre içi düzeni kullanır. Düzeni özelleştir ile her sütundaki alanların sırası ve ana bilgi / 2. / 3. satır yerleşimi sürükleyerek ya da Alt + ok tuşlarıyla değiştirilir. Sütunlar düğmesinin yerine CP/Orders'taki Alanlar ekranı gelir: başlık grupları, arama, Odak / Genişletilmiş / Tümü tikleri ve sürükleyerek sıralama. Alt detay düzeni size ve rapora özeldir; CP/Orders tablolarının düzenini değiştirmez.",
+        "en": "Every detail report now uses the same headings and in-cell layout as the CP/Orders Report view. Customize layout changes the field order and the primary / line 2 / line 3 placement in each column by dragging or with Alt + arrow keys. The Columns button is replaced by the CP/Orders Fields screen: heading groups, search, Focus / Extended / All ticks and drag-to-reorder. The detail layout is saved for you and for that report only; it does not change the CP/Orders table layouts."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

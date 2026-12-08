@@ -38,7 +38,7 @@ test('ortak drawer kesin başlangıç seti, zorunlu metrik ve flat kolon modunu 
   assert.match(DRAWER,/input\.exactDefaultVisible===true/);
   assert.match(DRAWER,/requiredVisible:new Set\(requiredVisible\)/);
   assert.match(DRAWER,/flatColumns:input\.flatColumns===true/);
-  assert.match(DRAWER,/if\(active\.flatColumns\)return current\.map/);
+  assert.match(DRAWER,/if\(active\.flatColumns\)projected=current\.map/);
   assert.match(DRAWER,/groupHeaderHtml\(columns,showImages\)/);
 });
 

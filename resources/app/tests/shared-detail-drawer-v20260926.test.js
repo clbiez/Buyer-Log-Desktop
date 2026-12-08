@@ -42,7 +42,9 @@ test('Ortak drawer sütun tercihlerini aktif sayfa ile scope eder',()=>{
   const DRAWER=fs.readFileSync(path.join(ROOT,'public','detail-drawer.js'),'utf8');
   assert.ok(DRAWER.includes('document.body.dataset.activeTab'));
   assert.ok(DRAWER.includes('prefKey(scope,page)'));
-  assert.ok(DRAWER.includes('saveVisible(active.scope,active.pageScope,keys)'));
+  // Alanlar ekranındaki görünüm listeleri ve sıra da aynı sayfa/kapsam anahtarıyla saklanır.
+  assert.ok(DRAWER.includes('scopedKey(PRESET_KEYS_PREFIX,active.scope,active.pageScope)'));
+  assert.ok(DRAWER.includes('scopedKey(ORDER_PREFIX,active.scope,active.pageScope)'));
 });
 test('Ortak drawer boş hücrelerde canonical ve nested kaynak fallback uygular',()=>{
   const DRAWER=fs.readFileSync(path.join(ROOT,'public','detail-drawer.js'),'utf8');
