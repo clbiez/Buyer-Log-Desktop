@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "postfob-refresh-background",
+      "type": "improvement",
+      "module": {
+        "tr": "Siparişler / Veri yenileme",
+        "en": "Orders / Data refresh"
+      },
+      "title": {
+        "tr": "Yenileme FOB sonrası verisini beklemiyor",
+        "en": "Refresh no longer waits for post-FOB data"
+      },
+      "body": {
+        "tr": "ASAS ve IAS yenilemesi eskisi gibi tamamlanır; FOB sonrası gerçekleşen verisi hemen ardından arka planda alınır (sahada yaklaşık 1,5 dakika). Bu sırada FOB sonrası sütunlarında önceki veri görünür ve hücre ipucu \"arka planda güncelleniyor\" der; veri gelince Siparişler tablosu kendiliğinden güncellenir. Küpe ulaşılamazsa önceki veri korunur ve bildirim gösterilir.",
+        "en": "The ASAS and IAS refresh finishes as before; post-FOB actuals are fetched right after it in the background (about 1.5 minutes in the field). Meanwhile the post-FOB columns show the previous data and the cell tooltip says \"updating in the background\"; the Orders table updates itself when the data arrives. If the cube is unreachable, the previous data is kept and a notice is shown."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

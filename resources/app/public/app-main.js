@@ -12549,7 +12549,7 @@ function bindOrdersPostFobHover(table){
    sütunu görünürken ya da sıralama/filtre ona dokunurken paket bir kez istenir
    ve bu satır dizisine sunucudaki okuma modeliyle AYNI fonksiyonla eklenir
    (BLPostFobOrders.attach). Pencereli yol değerleri sunucudan alır. */
-const ordersPostfob={rows:null,promise:null};
+const ordersPostfob={rows:null,promise:null,stale:false};
 function ordersPostfobNeeded(){
   const postfob=window.BLPostFobOrders;
   if(!postfob||!postfob.allowed())return false;
@@ -12559,7 +12559,9 @@ function ordersPostfobNeeded(){
 }
 function ordersPostfobSync(){
   const rows=state.orders&&state.orders.rows;
-  if(!Array.isArray(rows)||ordersPostfob.rows===rows||ordersPostfob.promise||!ordersPostfobNeeded())return;
+  if(!Array.isArray(rows)||(ordersPostfob.rows===rows&&!ordersPostfob.stale)||ordersPostfob.promise||!ordersPostfobNeeded())return;
+  // Paket arka planda yenilendiyse aynı satırlardaki eski değerler önce silinir.
+  const reattach=ordersPostfob.rows===rows;ordersPostfob.stale=false;
   ordersPostfob.promise=(async()=>{
     try{
       const res=await fetch('/api/orders-postfob',{cache:'no-store'});
@@ -12567,16 +12569,26 @@ function ordersPostfobSync(){
       const pack=res.status===204?null:await res.json();
       // Bu arada yeni projeksiyon geldiyse sonraki çizim yeniden ister.
       if(!state.orders||state.orders.rows!==rows)return;
+      if(reattach)BLPostFobOrders.detach(rows);
       if(pack)BLPostFobOrders.attach(rows,pack);
       BLPostFobOrders.notePack(pack);
       ordersPostfob.rows=rows;
-      if(pack&&currentActiveTab()==='orders')renderOrders();
+      if((pack||reattach)&&currentActiveTab()==='orders')renderOrders();
     }catch(err){
       // Tekrar denemez (döngü yok); hücreler "veri yok" kalır, sonraki yüklemede yeniden istenir.
       ordersPostfob.rows=rows;
       showToast((appLang==='en'?'Post-FOB actuals could not be loaded: ':'FOB sonrası gerçekleşen yüklenemedi: ')+(err&&err.message||err));
-    }finally{ordersPostfob.promise=null;}
+    }finally{ordersPostfob.promise=null;if(ordersPostfob.stale&&currentActiveTab()==='orders')renderOrders();}
   })();
+}
+/* FOB sonrası paketi arka planda yenilendi: tam satır yolu paketi yeniden ister,
+   pencereli yol sorguyu yeniden kurar (sunucu nesli de değişti). Sütun açık
+   değilse hiçbir şey yüklenmez; sonraki açılış yeni paketi okur. */
+function ordersPostfobChanged(){
+  ordersPostfob.stale=true;
+  if(!ordersPostfobNeeded())return;
+  ordersRMInvalidate('postfob');
+  if(currentActiveTab()==='orders')renderOrders();
 }
 async function ordersPostfobReady(){ordersPostfobSync();if(ordersPostfob.promise)await ordersPostfob.promise;}
 function bindOrdersImageNode(img){
@@ -19066,7 +19078,6 @@ const REFRESH_PHASE_LABELS = {
   'antrepo-excel-refresh': { tr:'Antrepo Excel yenileme', en:'Antrepo Excel refresh' },
   'antrepo-excel-parse': { tr:'Antrepo Excel okuma', en:'Antrepo Excel parse' },
   'source-processing': { tr:'Kaynak veriyi hazırlama', en:'Source data processing' },
-  postfob: { tr:'FOB sonrası gerçekleşen', en:'Post-FOB actuals' },
   'page-cache': { tr:'Hazır ekran önbelleği', en:'Page cache' },
   comparing: { tr:'Karşılaştırma',    en:'Comparison' },
   saving:    { tr:'Kaydetme',         en:'Saving' },
@@ -19976,7 +19987,7 @@ async function waitForRefreshJob(expectedJob=null){
       notifyCpCoverage(data.lastRefreshResult);
       notifySkippedRefreshTargets(data.lastRefreshResult);
     }
-    if(userVisibleRefresh)notifyPostFobRefresh(data.lastRefreshResult);
+    watchPostFobRefresh(data.lastRefreshResult,{notify:userVisibleRefresh});
     if(data.hasCachedData&&data.loadedAt){
       const t = new Date(data.loadedAt).toLocaleString(appLang==='en'?'en-GB':'tr-TR');
       const sourceStatus=appLang==='en'
@@ -20341,12 +20352,39 @@ function notifySkippedRefreshTargets(result){
     :'CP yenilenmedi: CP filtresi eksik ya da sınırsız. Diğer modüller yenilendi. Veri Yönetimi\'nde CP için filtre tanımlayın.');
 }
 // FOB sonrası küpü yenilemeyi düşürmez; ulaşılamazsa önceki veri kalır ve kullanıcı bilgilendirilir.
-function notifyPostFobRefresh(result){
-  const postfob=result&&result.postfob;
+function notifyPostFobRefresh(postfob){
   if(!postfob||postfob.state!=='error')return;
   const en=appLang==='en';
   const kept=postfob.kept?(en?' The previous post-FOB data is still shown.':' Önceki FOB sonrası verisi gösterilmeye devam ediyor.'):'';
   showToast((en?'Post-FOB actuals could not be refreshed; ASAS and IAS were refreshed.':'FOB sonrası gerçekleşen yenilenemedi; ASAS ve IAS yenilendi.')+kept);
+}
+/* FOB sonrası küp sorgusu yenilemeyi bekletmez (sahada ~90 sn): yenileme
+   'pending' döndüyse durum seyrek sorulur; bitince Siparişler yeniden okunur.
+   Tek izleyici; sayfa yeniden yüklense de sunucudaki durumdan devam eder. */
+let postfobWatch=null;
+function watchPostFobRefresh(result,{notify=false}={}){
+  const postfob=result&&result.postfob;
+  if(!postfob)return;
+  if(postfob.state!=='pending'){if(notify)notifyPostFobRefresh(postfob);return;}
+  if(postfobWatch){postfobWatch.notify=postfobWatch.notify||notify;return;}
+  const watch=postfobWatch={notify,started:Date.now(),failures:0};
+  const tick=async()=>{
+    let status=null;
+    try{
+      const res=await fetch('/api/orders-postfob/status',{cache:'no-store'});
+      if(!res.ok)throw new Error(String(res.status));
+      status=await res.json();watch.failures=0;
+    }catch(_){watch.failures++;}
+    const running=!status||status.state==='running';
+    // Sunucu ulaşılamıyor ya da iş çok uzun sürdü: izleme bırakılır; sonraki açılış paketi zaten okur.
+    if(running&&watch.failures<5&&Date.now()-watch.started<20*60*1000){setTimeout(tick,4000);return;}
+    postfobWatch=null;
+    if(!status||status.state==='running')return;
+    window.BLPostFobOrders?.setRefreshMeta(status);
+    if(watch.notify)notifyPostFobRefresh(status);
+    if(status.state==='done')ordersPostfobChanged();
+  };
+  setTimeout(tick,4000);
 }
 function notifyCpCoverage(result){
   const coverage=result&&result.cpCoverage;

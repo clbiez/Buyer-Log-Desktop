@@ -131,6 +131,12 @@ test('ekran önbelleği: FOB sonrası Siparişler projeksiyonuna, girdi anahtar�
   }
   const server = fs.readFileSync(path.join(__dirname, '../server/server.js'), 'utf8');
   assert.doesNotMatch(server, /attachToOrders|postfobAllowed|runtime\.postfobOrders|snapshot\.postfobOrders/);
+  // Saha: küp sorgusu ~90 sn → yenileme beklemez. Plan anlık; sorgu yayından SONRA arka planda.
+  const refreshBody = server.slice(server.indexOf('const postfobPlan = planPostFobOrders('), server.indexOf("markPhase('page-cache');"));
+  assert.doesNotMatch(refreshBody, /await[^;\n]*(fetchPostFobOrders|startPostFobOrdersBackground)|runRefreshTelemetry\(telemetry, 'Post-FOB'/);
+  assert.ok(refreshBody.indexOf("publishRefreshedRuntime(id, staged)") < refreshBody.indexOf('await applyPostFobOrdersPlan(id, postfobPlan);'), 'arka plan işi veri yayınlandıktan sonra başlar');
+  assert.match(server, /postfobResult = postfobPlan\.orderCodes \? \{ state: 'pending' \} : postfobPlan\.result;/);
+  assert.doesNotMatch(server, /postfobOrdersStore\.read\(/, 'ana süreç önceki paketi ayrıştırmaz (tarih özet dosyasından)');
 });
 
 test('ayrı depo: yaz → oku (sıkıştırılmış + ayrıştırılmış), kimlik içerikten, sil; bozuk dosya yok sayılır', async () => {
@@ -178,15 +184,47 @@ test('okuma modeli: paket kimliği nesle girer, baytlar yalnız veri kümesi yü
   assert.equal(sent.at(-1).buffer, false, 'aynı nesil: veri kümesi yeniden gönderilmez');
   const sorted = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ sort: { key: 'PF landedActual', dir: -1 } }))).body);
   assert.equal(sorted.rows[0]['Order Code'], '1337453');
-  // Paket değişince nesil değişir; veri kümesi yeni paketle yeniden yüklenir.
+  // Paket arka planda değişince yanıt nesli değişir; veri kümesi YENİDEN GÖNDERİLMEZ, yalnız paket değişir.
   sidecar = { buffer: zlib.gzipSync(Buffer.from(JSON.stringify(pf.pack(pf.summarizeLines(cube.map(row => ({ ...row, landedActual: row.landedActual == null ? null : row.landedActual + 1 }))), {})))), revision: 'rev2' };
-  const after = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ columns: [{ k: 'PF landedActual', type: 'num' }] }))).body);
+  const sentBefore = sent.length;
+  const afterResponse = await service.query({ currentUser: user }, 'orders', query({ columns: [{ k: 'PF landedActual', type: 'num' }] }));
+  assert.match(afterResponse.generation, /:srev2$/);
+  const after = JSON.parse(afterResponse.body);
   assert.equal(after.rows[0]['PF landedActual'], 4.9468);
+  assert.deepEqual(sent.slice(sentBefore).map(item => [item.buffer, item.sidecar]), [[false, false], [false, true]], 'önce paketsiz sorgu, sonra yalnız paket; projeksiyon yeniden çözülmez');
+  // Paket kaldırıldı (yetki/sipariş yok): eski değerler satırda kalmaz.
+  sidecar = null;
+  const removed = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ columns: [{ k: 'PF landedActual', type: 'num' }] }))).body);
+  assert.equal(removed.rows[0]['PF landedActual'], undefined);
+  assert.equal(removed.rows[1]._pfState, undefined);
+  assert.equal(sent.at(-1).buffer, false);
   assert.equal(view.queryNeeds({ footer: { averages: [{ key: 'FOB ($)', qtyKey: '_pfWFob' }] } }), true);
   assert.equal(view.queryNeeds({ columns: [{ k: 'FOB ($)' }], filters: [{ key: 'Season', op: 'eq', value: 'PF 1' }] }), false, 'filtre değeri sayılmaz');
   assert.equal(view.queryNeeds({ base: [{ key: 'PF forecastGap', op: 'range', min: 1 }] }), true, 'yüzey (facets) filtresi');
   assert.equal(view.queryNeeds({ groups: { status: [{ key: 'PF qty', op: 'not-blank' }] } }), true);
   assert.equal(view.queryNeeds({ column: { key: 'PF landedToFob' } }), true);
+});
+
+test('detach: attach\'ın yazdığı tüm alanları siler; yeniden attach yalnız yeni paketi gösterir', () => {
+  const rows = [{ 'Order Code': '1337453', 'C.Code': 'R2H', Other: 1 }, { 'Order Code': '1999999', 'C.Code': 'R2H' }];
+  view.attach(rows, pf.pack(pf.summarizeLines(cube), {}));
+  assert.ok(rows[0]['PF landedActual'] > 0 && rows[0]._pfModels && rows[1]._pfState === 'missing');
+  view.detach(rows);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)), [{ 'Order Code': '1337453', 'C.Code': 'R2H', Other: 1 }, { 'Order Code': '1999999', 'C.Code': 'R2H' }]);
+  assert.equal(view.lineState(rows[0]), '');
+});
+
+test('durum özeti: yalnız bilinen alanlar, kaldırma özeti de siler, bozuk dosya null', async () => {
+  assert.equal(await store.readStatus('pf-status'), null);
+  await store.write('pf-status', pf.pack(pf.summarizeLines(cube), {}));
+  const saved = await store.writeStatus('pf-status', { state: 'error', code: 'X', kept: true, keptAt: '2026-12-08T20:00:00.000Z', fetchedAt: 'bozuk', extra: 'gizli' });
+  assert.deepEqual(await store.readStatus('pf-status'), saved);
+  assert.equal(saved.fetchedAt, null); assert.equal('extra' in saved, false);
+  await assert.rejects(store.writeStatus('pf-status', { state: 'running' }), TypeError);
+  fs.writeFileSync(store.statusPath('pf-status'), '{bozuk');
+  assert.equal(await store.readStatus('pf-status'), null);
+  await store.remove('pf-status');
+  assert.equal(fs.existsSync(store.statusPath('pf-status')), false);
 });
 
 test('pencere satırı bellekteki tam satırın yerine geçerken FOB sonrası alanları taşınır, eski değerler silinir', () => {
@@ -295,7 +333,12 @@ test('Siparişler kaynak sözleşmesi: sütunlar yalnız Siparişler\'e ve yetki
   assert.match(fnOf('ordersCellHtml'), /if\(column\.postfob\)return BLPostFobOrders\.cellHtml\(column,row,appLang\);/);
   assert.match(fnOf('bindOrdersPostFobHover'), /postfob\.hoverLines\(field,row,appLang\)/);
   assert.match(fnOf('ordersRMFooterSpec'), /qtyKey:spec\.qtyKey\|\|'Order Quantity',\.\.\.\(spec\.signed\?\{signed:true\}:\{\}\)/);
-  assert.match(APP, /postfob: \{ tr:'FOB sonrası gerçekleşen', en:'Post-FOB actuals' \}/);
+  // Yenileme FOB sonrası küpünü beklemez: ayrı aşama yok; bitince durum izlenir ve Siparişler yeniden okunur.
+  assert.doesNotMatch(APP.slice(APP.indexOf('const REFRESH_PHASE_LABELS'), APP.indexOf('function refreshPhaseLabel')), /postfob/);
+  assert.match(fnOf('watchPostFobRefresh'), /fetch\('\/api\/orders-postfob\/status'/);
+  assert.match(fnOf('watchPostFobRefresh'), /if\(status\.state==='done'\)ordersPostfobChanged\(\);/);
+  assert.match(fnOf('ordersPostfobChanged'), /if\(!ordersPostfobNeeded\(\)\)return;\n  ordersRMInvalidate\('postfob'\);/);
+  assert.match(fnOf('ordersPostfobSync'), /if\(reattach\)BLPostFobOrders\.detach\(rows\);/);
   // Tam satır yolu: paket yalnız gerekince istenir ve aynı attach ile eklenir; pencere satırı alanları taşır.
   assert.match(fnOf('renderOrdersNow'), /^function renderOrdersNow\(\)\{\n  if\(!state\.orders\)return;\n  cpPlmDetailsSync\(\);\n  ordersPostfobSync\(\);/);
   assert.match(fnOf('ordersPostfobSync'), /!ordersPostfobNeeded\(\)\)return;/);

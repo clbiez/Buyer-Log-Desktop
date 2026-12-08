@@ -73,11 +73,19 @@ function createReadModelService({guard,loadProjection,loadSidecar=null,runComput
       const cached=get(key);
       if(cached){counters.hits++;captured.assertResponse();return {module,generation,cached:true,body:cached.body,timing:{...cached.timing,cached:true}};}
       counters.misses++;
-      const datasetKey=hash(JSON.stringify([captured.key,module,generation])),scopeKey=hash(scope);
-      const base={datasetKey,scopeKey,query:rawQuery,calendar:calendar()};
+      /* Veri kümesi anahtarı yalnız projeksiyon neslidir: ek paket (FOB sonrası)
+         değişince işçi veri kümesini yeniden çözmez, yalnız paketi değiştirir. */
+      const sidecarRevision=sidecar&&sidecar.revision?String(sidecar.revision):'';
+      const datasetKey=hash(JSON.stringify([captured.key,module,generationOf(lease,module)])),scopeKey=hash(scope);
+      const base={datasetKey,scopeKey,query:rawQuery,calendar:calendar(),sidecarRevision};
       // module: yalnız yönlendirme ipucu (kısa sorgu şeridi, #1071 WS7); havuz bu alanı okumaz.
       const options={signal,estimatedBytes:64*1024*1024,ownerKey:'read-model',generation:'1',module};
       let value=await compute(base,options,task);
+      if(value&&value.missing&&value.sidecarOnly){
+        const side=sidecar&&sidecar.buffer?Uint8Array.from(sidecar.buffer):null,sideBytes=side?side.byteLength:0;
+        value=await compute({...base,sidecarSwap:true,...(side?{sidecar:side.buffer}:{})},
+          {...options,estimatedBytes:64*1024*1024+sideBytes*12,inputBytes:sideBytes,...(side?{transferList:[side.buffer]}:{})},task);
+      }
       if(value&&value.missing){
         counters.datasetLoads++;
         // Sayfa önbelleğinin LRU Buffer'ı paylaşılır: aktarım için kopyalanır.

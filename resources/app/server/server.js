@@ -8184,15 +8184,18 @@ async function adoptSavedRuntime(id, runtime, next) {
    ekran önbelleğindeki Siparişler satırlarına girmez; okuma anında yalnız FOB
    sonrası sütunu görünürken eklenir (public/postfob-orders-view.js attach).
    Erişim Genel Bakış FOB Sonrası widget'ıyla aynıdır: Genel Bakış alanı +
-   OAB.VIEW. Küpe ulaşılamazsa yenileme başarısız sayılmaz; önceki başarılı
-   paket korunur ve sonuç `status` ile bildirilir.
-   Dönen `write`: yayından SONRA uygulanacak paket değişikliği
-   ({action:'put',pack} | {action:'remove'} | null); iptal edilen yenileme
-   paketi değiştirmez. */
+   OAB.VIEW.
+   Küp sorgusu sahada ~90 sn sürüyor (86k sipariş, 58 sorgu): yenileme bunu
+   BEKLEMEZ. planPostFobOrders yenileme içinde anlık karar verir; sorgu ASAS/IAS
+   yayınlandıktan sonra arka planda çalışır (startPostFobOrdersBackground).
+   Küpe ulaşılamazsa önceki başarılı paket korunur; sonuç durum özetine yazılır. */
 function postfobOrdersAllowed(profile) {
   return Boolean(profile && typeof profile === 'object' && userAccess.hasArea(profile, 'overview') && userAccess.hasCapability(profile, 'OAB.VIEW'));
 }
-async function refreshPostFobOrders(id, staged, { currentUser, requestedTargets, signal, markPhase } = {}) {
+/* Yenileme içinde, ağ beklemeden: { result, write } (hemen uygulanacak
+   paket değişikliği: {action:'remove'} | null) ya da { orderCodes } (arka
+   plan sorgusu gerekiyor). */
+function planPostFobOrders(staged, { currentUser, requestedTargets } = {}) {
   if (!requestedTargets.includes('orders')) return { result: { state: 'skipped', reason: 'target' }, write: null };
   // Otomasyon/sistem yenilemesinde profil yoksa kişisel küp sorgusu atılmaz; önceki veri kalır.
   if (!currentUser || typeof currentUser !== 'object') return { result: { state: 'skipped', reason: 'profile' }, write: null };
@@ -8200,7 +8203,11 @@ async function refreshPostFobOrders(id, staged, { currentUser, requestedTargets,
   const orders = staged.asasOrdersByTarget && Array.isArray(staged.asasOrdersByTarget.orders) ? staged.asasOrdersByTarget.orders : (staged.asasOrders || []);
   const orderCodes = [...new Set(orders.map(order => order && order.ocode).filter(code => code != null && String(code).trim()))];
   if (!orderCodes.length) return { result: { state: 'done', lines: 0, orderCount: 0 }, write: { action: 'remove' } };
-  if (typeof markPhase === 'function') markPhase('postfob');
+  return { orderCodes };
+}
+/* Küp sorgusu + paket. Dönen { status, pack|null }: status durum özetidir
+   (postfob-orders-store cleanStatus). İptal (yerine yenisi geçti) fırlatır. */
+async function fetchPostFobOrders(id, orderCodes, { signal } = {}) {
   const started = Date.now();
   try {
     const items = loadModelConnections().items;
@@ -8214,19 +8221,69 @@ async function refreshPostFobOrders(id, staged, { currentUser, requestedTargets,
     const lines = postfobOrders.summarizeLines(fetched.rows);
     const pack = postfobOrders.pack(lines, { orderCount: plan.orderCount, cubeRows: fetched.rows.length, truncated: fetched.truncated, skippedOrders: plan.skippedOrders, missing: plan.missing });
     console.log(`[${new Date().toISOString()}] [POSTFOB] orders refresh lines=${lines.size} cubeRows=${fetched.rows.length} orders=${plan.orderCount} queries=${fetched.queryCount} truncated=${fetched.truncated} ms=${Date.now() - started}`);
-    return { result: { state: 'done', lines: lines.size, orderCount: plan.orderCount, truncated: fetched.truncated, ms: Date.now() - started, fetchedAt: pack.fetchedAt }, write: { action: 'put', pack } };
+    return { status: { state: 'done', lines: lines.size, orderCount: plan.orderCount, truncated: fetched.truncated, fetchedAt: pack.fetchedAt }, pack };
   } catch (error) {
-    if (error && error.code === 'REFRESH_CANCELLED') throw error;
-    if (signal && signal.aborted) { const cancelled = new Error('Yenileme kullanıcı tarafından durduruldu.'); cancelled.code = 'REFRESH_CANCELLED'; throw cancelled; }
-    // Önceki paket korunur; ekran ne zamanki veriyi gösterdiğini söyler.
-    let prior = null;
-    try { prior = await postfobOrdersStore.read(id); } catch (_) { prior = null; }
-    const kept = { kept: Boolean(prior), keptAt: prior ? prior.fetchedAt : null };
+    if ((error && error.code === 'REFRESH_CANCELLED') || (signal && signal.aborted)) { const cancelled = new Error('FOB sonrası arka plan sorgusu yerini yenisine bıraktı.'); cancelled.code = 'REFRESH_CANCELLED'; throw cancelled; }
+    // Önceki paket korunur; ekran ne zamanki veriyi gösterdiğini söyler (özet dosyasından, paketi ayrıştırmadan).
+    const [prior, priorStatus] = await Promise.all([
+      postfobOrdersStore.readCompressed(id).catch(() => null),
+      postfobOrdersStore.readStatus(id),
+    ]);
+    const keptAt = prior ? (priorStatus && (priorStatus.fetchedAt || priorStatus.keptAt)) || null : null;
+    const kept = { kept: Boolean(prior), keptAt };
     // Windows dışı (SSPI/PowerShell yok): küp bu makineden sorgulanamaz; uyarı değil, atlama.
-    if (error && error.code === 'MODEL_QUERY_UNSUPPORTED') return { result: { state: 'skipped', reason: 'unsupported', ...kept }, write: null };
+    if (error && error.code === 'MODEL_QUERY_UNSUPPORTED') return { status: { state: 'skipped', reason: 'unsupported', ...kept }, pack: null };
     logRuntimeFailure('postfobOrdersRefresh', error);
-    return { result: { state: 'error', code: String(error && error.code || 'POSTFOB_ORDERS_FAILED'), ...kept, ms: Date.now() - started }, write: null };
+    return { status: { state: 'error', code: String(error && error.code || 'POSTFOB_ORDERS_FAILED'), ...kept }, pack: null };
   }
+}
+/* Kullanıcı başına tek arka plan işi. Yeni yenileme bir öncekini iptal eder
+   (eski sipariş listesinin paketi yenisinin üzerine yazılmaz). Durum
+   bellekte; bitince özet dosyaya yazılır (yeniden başlatmadan sonra okunur). */
+const postfobJobs = new Map();
+function cancelPostFobOrdersBackground(id) {
+  const job = postfobJobs.get(id);
+  if (job && job.running) { job.running = false; job.controller.abort(); }
+}
+function startPostFobOrdersBackground(id, orderCodes) {
+  cancelPostFobOrdersBackground(id);
+  const job = { jobId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, running: true, startedAt: new Date().toISOString(), controller: new AbortController(), status: null };
+  postfobJobs.set(id, job);
+  console.log(`[${job.startedAt}] [Post-FOB] [postfob-orders] BACKGROUND START orders=${orderCodes.length}`);
+  const started = Date.now();
+  job.promise = (async () => {
+    let outcome;
+    try { outcome = await fetchPostFobOrders(id, orderCodes, { signal: job.controller.signal }); }
+    catch (error) { if (error && error.code === 'REFRESH_CANCELLED') return; throw error; }
+    if (postfobJobs.get(id) !== job || !job.running) return; // yerine yenisi geçti
+    const status = { ...outcome.status, finishedAt: new Date().toISOString() };
+    if (outcome.pack) await postfobOrdersStore.write(id, outcome.pack);
+    job.status = await postfobOrdersStore.writeStatus(id, status);
+    console.log(`[${status.finishedAt}] [Post-FOB] [postfob-orders] BACKGROUND END state=${status.state} duration=${Date.now() - started}ms`);
+  })().catch(error => {
+    // Paket türetilebilir veridir: yazım hatası ASAS/IAS verisini etkilemez; önceki paket yerinde kalır.
+    logRuntimeFailure('postfobOrdersBackground', error);
+    if (postfobJobs.get(id) === job) job.status = { state: 'error', code: String(error && error.code || 'POSTFOB_ORDERS_FAILED'), reason: '', lines: 0, orderCount: 0, truncated: false, kept: false, keptAt: null, fetchedAt: null, finishedAt: new Date().toISOString() };
+  }).finally(() => { if (postfobJobs.get(id) === job) job.running = false; });
+  return job;
+}
+/* Yenileme yayınlandıktan SONRA: anlık karar uygulanır ya da arka plan işi
+   başlar. Önceki arka plan işi her durumda iptal edilir. */
+async function applyPostFobOrdersPlan(id, plan) {
+  if (!plan) return;
+  if (Array.isArray(plan.orderCodes)) { startPostFobOrdersBackground(id, plan.orderCodes); return; }
+  if (!plan.write) return;
+  cancelPostFobOrdersBackground(id);
+  try { if (plan.write.action === 'remove') await postfobOrdersStore.remove(id); }
+  catch (error) { logRuntimeFailure('postfobOrdersWrite', error); }
+}
+/* Ekran durumu: çalışan iş → running; değilse son özet (bellek ya da dosya). */
+async function postfobOrdersStatusFor(currentUser) {
+  if (!postfobOrdersAllowed(currentUser)) return { state: 'none' };
+  const id = sourceUserId(currentUser), job = postfobJobs.get(id);
+  if (job && job.running) return { state: 'running', jobId: job.jobId, startedAt: job.startedAt };
+  const status = (job && job.status) || await postfobOrdersStore.readStatus(id);
+  return status ? { ...status, jobId: job ? job.jobId : '' } : { state: 'none' };
 }
 /* Okuma yolu: yetkili kullanıcıya YALNIZ kendi paketi (sıkıştırılmış baytlar,
    ayrıştırılmaz). Paket o kullanıcının kendi Windows kimliğiyle küpten alınmıştır;
@@ -8236,16 +8293,6 @@ async function postfobOrdersPackFor(currentUser) {
   if (!postfobOrdersAllowed(currentUser)) return null;
   return postfobOrdersStore.readCompressed(sourceUserId(currentUser));
 }
-/* Yayından sonra paketi uygular. Paket türetilebilir veridir: yazım hatası
-   başarılı ASAS/IAS yenilemesini geri almaz; önceki paket yerinde kalır. */
-async function applyPostFobOrdersWrite(id, write) {
-  if (!write) return;
-  try {
-    if (write.action === 'put') await postfobOrdersStore.write(id, write.pack);
-    else if (write.action === 'remove') await postfobOrdersStore.remove(id);
-  } catch (error) { logRuntimeFailure('postfobOrdersWrite', error); }
-}
-
 async function publishRefreshedRuntime(id, next) {
   const snapshotMetrics = await saveRuntimeModelSnapshot(id, next);
   replaceUserCache(id, next);
@@ -9365,6 +9412,13 @@ app.get('/api/orders-postfob', userAccess.requireArea('orders'), async (req, res
     return res.end(packed.buffer);
   } catch (err) { apiError(res, err, 'FOB sonrası verisi okunamadı. / Post-FOB data could not be read.'); }
 });
+/* FOB sonrası arka plan yenilemesinin durumu (küçük; veri içermez). Ekran
+   yenileme bittikten sonra 'running' bitene kadar seyrek sorar, bitince
+   Siparişler'i yeniden okur. */
+app.get('/api/orders-postfob/status', userAccess.requireArea('orders'), async (req, res) => {
+  try { res.set('Cache-Control', 'no-store').json(await postfobOrdersStatusFor(req.currentUser)); }
+  catch (err) { apiError(res, err, 'FOB sonrası durumu okunamadı. / Post-FOB status could not be read.'); }
+});
 app.get('/api/page-projection/:module', async (req, res) => {
   try {
     const module = String(req.params.module || ''), area = PAGE_PROJECTION_AREAS[module];
@@ -10104,10 +10158,9 @@ async function performRefresh(id, currentUser, targets = null, options = {}) {
       if (current) current.dashboard = progress;
     },
   });
-  // FOB sonrası gerçekleşen: ASAS/IAS'tan sonra; paket yayından sonra ayrı dosyaya yazılır.
-  const postfob = await runRefreshTelemetry(telemetry, 'Post-FOB', 'postfob-orders', 'wait',
-    () => refreshPostFobOrders(id, staged, { currentUser, requestedTargets, signal, markPhase }));
-  const postfobResult = postfob && postfob.result;
+  // FOB sonrası gerçekleşen: yenileme küp sorgusunu beklemez; yayından sonra arka planda (applyPostFobOrdersPlan).
+  const postfobPlan = planPostFobOrders(staged, { currentUser, requestedTargets });
+  const postfobResult = postfobPlan.orderCodes ? { state: 'pending' } : postfobPlan.result;
   // Model görselleri normal veri yenilemesinden tamamen ayrıdır. ASAS/PLM
   // görsel aktarımı yalnız Tools > Model Görsellerini Güncelle komutlarıyla çalışır.
   markPhase('comparing');
@@ -10156,7 +10209,7 @@ async function performRefresh(id, currentUser, targets = null, options = {}) {
   markPhase('saving');
   if (job) job.commitStarted = true;
   await runRefreshTelemetry(telemetry, 'Local storage', 'snapshot-save', 'save', () => publishRefreshedRuntime(id, staged));
-  await applyPostFobOrdersWrite(id, postfob && postfob.write);
+  await applyPostFobOrdersPlan(id, postfobPlan);
   // Veri yayınlandı: başta okunan damga bu sayfaların temel çizgisi olur (beklemeden).
   if (watchProbe) {
     watchProbe.then(probed => {

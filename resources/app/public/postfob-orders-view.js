@@ -210,6 +210,13 @@
     return keys.some(ownKey);
   }
 
+  /* attach'ın yazdığı tüm alanlar. detach bunları siler (yerine undefined
+     yazar: işçideki 100k satırın nesne şekli bozulmaz, JSON'a girmez). */
+  const ROW_FIELDS=Object.freeze([...METRICS.map(item=>item.k),...Object.values(ROW_WEIGHT_FIELDS),'_pfModels','_pfState']);
+  function detach(rows){
+    if(!Array.isArray(rows))return;
+    for(const row of rows){if(!row)continue;for(const field of ROW_FIELDS)if(row[field]!==undefined)row[field]=undefined;}
+  }
   function setRefreshMeta(meta){refreshMeta=meta&&typeof meta==='object'?{...meta}:null;}
   // Tam satır yolunda eklenen paketin alınma zamanı: ipucu gösterilen verinin tarihini söyler.
   function notePack(pack){packFetchedAt=pack&&typeof pack.fetchedAt==='string'?pack.fetchedAt:null;}
@@ -227,7 +234,8 @@
     const at=packFetchedAt||refreshMeta&&(refreshMeta.fetchedAt||refreshMeta.keptAt);
     const when=at&&!Number.isNaN(Date.parse(at))?new Date(at).toLocaleString(isEn(lang)?'en-GB':'tr-TR',{dateStyle:'short',timeStyle:'short'}):'';
     const kept=refreshMeta&&refreshMeta.kept?T(lang,' · son yenilemede küpe ulaşılamadı, önceki veri gösteriliyor',' · the cube was unreachable on the last refresh; previous data is shown'):'';
-    return T(lang,'Kaynak: ','Source: ')+CATALOG+(when?T(lang,' · alındı ',' · fetched ')+when:'')+kept;
+    const pending=refreshMeta&&refreshMeta.state==='pending'?T(lang,' · arka planda güncelleniyor',' · updating in the background'):'';
+    return T(lang,'Kaynak: ','Source: ')+CATALOG+(when?T(lang,' · alındı ',' · fetched ')+when:'')+kept+pending;
   }
   function keyLine(row,lang){
     const order=String(row&&row['Order Code']||'').trim(),colour=String(row&&row['C.Code']||'').trim();
@@ -315,5 +323,5 @@
   }
 
   return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
-    orderKey,colourKey,lineKey,isPack,attach,queryNeeds});
+    orderKey,colourKey,lineKey,isPack,attach,detach,queryNeeds});
 });

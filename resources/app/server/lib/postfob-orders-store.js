@@ -15,6 +15,12 @@
  *    görünürken ister.
  * Ana süreç paketi ayrıştırmaz; içerik kimliği sıkıştırılmış baytların
  * özetidir (aynı paket → aynı bayt → aynı kimlik).
+ *
+ * Paket yenilemeyi beklemeden arka planda alınır (server.js
+ * startPostFobOrdersBackground). Son arka plan sonucunun küçük özeti
+ * (<id>.status.json) ayrı durur: sunucu yeniden başlasa da ekran verinin ne
+ * zaman alındığını / son denemenin başarısız olup olmadığını söyleyebilir ve
+ * hata yolunda önceki paketi ayrıştırmak gerekmez.
  */
 
 const fs = require('fs');
@@ -35,6 +41,7 @@ function safeUserId(value) {
   return String(value || 'moderator').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100) || 'moderator';
 }
 function filePath(userId) { return path.join(ROOT, `${safeUserId(userId)}.json.gz`); }
+function statusPath(userId) { return path.join(ROOT, `${safeUserId(userId)}.status.json`); }
 function revisionOf(buffer) { return crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 24); }
 
 /* { buffer, revision, bytes } | null. Dosya yoksa null (veri hiç gelmedi). */
@@ -70,9 +77,39 @@ async function write(userId, pack) {
   return { revision: revisionOf(buffer), bytes: buffer.length };
 }
 
+async function unlinkIfPresent(file) {
+  try { await fs.promises.unlink(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
 async function remove(userId) {
   memo.delete(filePath(userId));
-  try { await fs.promises.unlink(filePath(userId)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  await unlinkIfPresent(filePath(userId));
+  await unlinkIfPresent(statusPath(userId));
 }
 
-module.exports = { ROOT, filePath, readCompressed, read, write, remove };
+const STATUS_STATES = new Set(['done', 'error', 'skipped']);
+/* Son arka plan sonucunun özeti. Yalnız bilinen alanlar yazılır/okunur;
+   bozuk/eksik dosya → null (durum bilinmiyor, paket varsa yine okunur). */
+function cleanStatus(value) {
+  if (!value || typeof value !== 'object' || !STATUS_STATES.has(value.state)) return null;
+  const text = item => (typeof item === 'string' ? item.slice(0, 80) : '');
+  const at = item => (typeof item === 'string' && !Number.isNaN(Date.parse(item)) ? item : null);
+  return {
+    state: value.state, reason: text(value.reason), code: text(value.code),
+    lines: Math.max(0, Number(value.lines) || 0), orderCount: Math.max(0, Number(value.orderCount) || 0),
+    truncated: Boolean(value.truncated), kept: Boolean(value.kept), keptAt: at(value.keptAt),
+    fetchedAt: at(value.fetchedAt), finishedAt: at(value.finishedAt),
+  };
+}
+async function readStatus(userId) {
+  try { return cleanStatus(JSON.parse(await fs.promises.readFile(statusPath(userId), 'utf8'))); }
+  catch (_) { return null; }
+}
+async function writeStatus(userId, status) {
+  const clean = cleanStatus(status);
+  if (!clean) throw new TypeError('Geçersiz FOB sonrası durum özeti.');
+  await fs.promises.mkdir(ROOT, { recursive: true });
+  await atomicWriteBufferAsync(statusPath(userId), Buffer.from(JSON.stringify(clean)));
+  return clean;
+}
+
+module.exports = { ROOT, filePath, statusPath, readCompressed, read, write, remove, readStatus, writeStatus, cleanStatus };
