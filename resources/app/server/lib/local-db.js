@@ -1373,7 +1373,9 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
      not paylaşılır. Okuma ile yazma arasında not değişmişse (kullanıcı düzenledi, eş notu geldi) o parti
      yazılmaz: eski değer yeni notu ezemez; sonraki çağrı yeniden dener. Eşte farklı eski not varsa orada
      alan çakışması açılır (sessiz ezme yok). */
-  async function publishPreShareNotes({ userId = null, allow = () => true, chunk = 500 } = {}) {
+  /* Parti büyük tutulur: her parti WAL'ı büyütür ve eşik aşımı bütün anlık görüntüyü yeniden yazar (olay döngüsünü
+     duraklatır). Ölçüm (30k satır / 10k not): 500'lük partiler 4 duraklama ~9.5 sn, tek parti 1 duraklama ~2.6 sn. */
+  async function publishPreShareNotes({ userId = null, allow = () => true, chunk = 10000 } = {}) {
     const state = await read();
     const ids = [];
     let denied = 0;

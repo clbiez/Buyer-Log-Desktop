@@ -2511,27 +2511,6 @@ app.post('/api/user-login', express.json({ limit: '64kb' }), (req, res, next) =>
 app.post('/api/user-logout', userAccess.logoutHandler);
 app.get('/api/current-user', userAccess.currentHandler);
 app.use(userAccess.requireSelection);
-/* Paylaşım öncesi notların toplu yayımı: oturumdaki kullanıcının DÜZENLEYEBİLDİĞİ siparişlerin eski notları
-   ilk istekten sonra arka planda bir kez yayımlanır (yetki: Moderatör ASAS sahiplik anlık görüntüsü).
-   Shared Hub çalışma zamanı hazır değilse ya da iş yarıda kalırsa sonraki istekte yeniden denenir. */
-function schedulePreShareNotesPublish(profile) {
-  const userId = profile && profile.id != null ? String(profile.id) : '';
-  if (!userId || !cpSeedSettled || preShareNotesRun || !cpSharedStore.authoritative()) return;
-  if (preShareNotesPublished.has(userId) && Date.now() < preShareNotesPublished.get(userId)) return;
-  preShareNotesRun = (async () => {
-    const manageAll = Boolean(userAccess.hasPermission(profile, 'manageAllOrders'));
-    const allow = id => {
-      const code = overrideScope.orderCodeOfKey(String(id).slice('cp-order:'.length));
-      return code != null && canUserEditOrderCode(profile, code, { manageAll });
-    };
-    const result = await localDb.publishPreShareNotes({ userId, allow });
-    // Yarışta atlanan parti bir sonraki istekte, yetkisiz satırlar seyrek aralıkla yeniden denenir.
-    if (!result.skipped) preShareNotesPublished.set(userId, result.denied ? Date.now() + PRE_SHARE_NOTES_RETRY_MS : Infinity);
-    // Değer aynen yeniden yazılır: bu cihazın ekranı/önbelleği değişmez, yenileme gerekmez.
-    if (result.published || result.skipped) markStartup('CP_PRE_SHARE_NOTES_PUBLISHED', { userId, candidates:result.candidates, published:result.published, skipped:result.skipped });
-  })().catch(error => logRuntimeFailure('preShareNotesPublish', error)).finally(() => { preShareNotesRun = null; });
-}
-app.use((req, res, next) => { if (req.currentUser) setImmediate(() => schedulePreShareNotesPublish(req.currentUser)); next(); });
 app.use(require('./lib/compute-access-middleware').createComputeAccessMiddleware({
   prepare:()=>userAccess.prepareComputeAccessContext(),profileFor:req=>userAccess.sessionProfile(req),
 }));
@@ -2554,6 +2533,27 @@ app.use((req, res, next) => {
   };
   next();
 });
+/* Paylaşım öncesi notların toplu yayımı: oturumdaki kullanıcının DÜZENLEYEBİLDİĞİ siparişlerin eski notları
+   ilk istekten sonra arka planda bir kez yayımlanır (yetki: Moderatör ASAS sahiplik anlık görüntüsü).
+   Shared Hub çalışma zamanı hazır değilse ya da iş yarıda kalırsa sonraki istekte yeniden denenir. */
+function schedulePreShareNotesPublish(profile) {
+  const userId = profile && profile.id != null ? String(profile.id) : '';
+  if (!userId || !cpSeedSettled || preShareNotesRun || !cpSharedStore.authoritative()) return;
+  if (preShareNotesPublished.has(userId) && Date.now() < preShareNotesPublished.get(userId)) return;
+  preShareNotesRun = (async () => {
+    const manageAll = Boolean(userAccess.hasPermission(profile, 'manageAllOrders'));
+    const allow = id => {
+      const code = overrideScope.orderCodeOfKey(String(id).slice('cp-order:'.length));
+      return code != null && canUserEditOrderCode(profile, code, { manageAll });
+    };
+    const result = await localDb.publishPreShareNotes({ userId, allow });
+    // Yarışta atlanan parti bir sonraki istekte, yetkisiz satırlar seyrek aralıkla yeniden denenir.
+    if (!result.skipped) preShareNotesPublished.set(userId, result.denied ? Date.now() + PRE_SHARE_NOTES_RETRY_MS : Infinity);
+    // Değer aynen yeniden yazılır: bu cihazın ekranı/önbelleği değişmez, yenileme gerekmez.
+    if (result.published || result.skipped) markStartup('CP_PRE_SHARE_NOTES_PUBLISHED', { userId, candidates:result.candidates, published:result.published, skipped:result.skipped });
+  })().catch(error => logRuntimeFailure('preShareNotesPublish', error)).finally(() => { preShareNotesRun = null; });
+}
+app.use((req, res, next) => { if (req.currentUser) setImmediate(() => schedulePreShareNotesPublish(req.currentUser)); next(); });
 app.post('/api/shared-hub/user-bootstrap', express.json({ limit:'8kb' }), async (req, res) => {
   const userId = String(req.currentUser.id);
   // Credentials have already been verified by requireSelection. From this point
