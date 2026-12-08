@@ -118,7 +118,7 @@ const sharedAvatarBorder = d => d.file==='ui-components.css' && classicSelector(
 // Genel bir modül istisnası değildir.
 // Fiyat Masası matrisi (.pdMatrix) Koleksiyon'un Teklif & Onay / referans kartlarını
 // aynı değerlerle kullanır; kapsam genişler, izinli değerler değişmez.
-const CELL_CARD_SCOPE=':is(#kolTable,#cpTable,#ordersTable,.pdMatrix) tbody ';
+const CELL_CARD_SCOPE=':is(#kolTable,#cpTable,#ordersTable,.pdMatrix,#blDetailTable) tbody ';
 // Dikişli kutu (DESIGN_SYSTEM.md §10.2): nötr kart/üretici kutusu --ui-stitch-quiet; tonlu etiket ve
 // onaylı üretici --ui-stitch-tone (dikiş tonu currentColor). Ton bağı korunur: aynı kural kendi ton
 // tokenını `color` olarak taşımalıdır. İç ayraçlar düz kalır.

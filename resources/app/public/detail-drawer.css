@@ -106,3 +106,27 @@
 .blTableReportInline .blDetailImageCell img.isPlaceholder{max-width:22px;max-height:22px}
 .blTableReportInline .blDetailImageHead button{max-width:100%;padding-left:0;padding-right:0;white-space:normal}
 .blTableReportTable:has(.blDetailImageCell) tbody tr[data-id]{height:max(var(--ui-table-row-height),var(--bl-report-image-row),calc(var(--bl-report-image-height) + 7px))}
+
+/* Alt detay raporu görseli: satır yüksekliğini doldurur (en az --bl-detail-image-row),
+   satır içinde küçük kalmaz. Sütun genişliği detail-drawer.js IMAGE_COL_WIDTH ile aynı. */
+.blDetailDrawer{--bl-detail-image-col:96px;--bl-detail-image-row:76px}
+.blDetailDrawer .blDetailImageHead,.blDetailDrawer .blDetailImageCell{width:var(--bl-detail-image-col);min-width:var(--bl-detail-image-col)}
+.blDetailDrawer .blDetailImageCell{position:relative;height:var(--bl-detail-image-row);padding:4px!important}
+.blDetailDrawer .blDetailImageCell img:not(.isPlaceholder){position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);max-width:none;max-height:none;object-fit:contain}
+.blDetailDrawer .blDetailImageCell img.isPlaceholder{max-width:22px;max-height:22px}
+
+/* Kalabalık PLM kumaş / artwork hücresi tablolardaki kart özetiyle (yerleşim app.css
+   .blCell*, görünüm ui-components.css). Çekmece satırı esnek: kartlar dar sütunda sarılır. */
+/* Ekran dışındaki kart hücrelerinin stil/yerleşimi atlanır (300 satırlık parça açılışı Main ile aynı kalır). */
+.blDetailCardCell{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 48px}
+.blDetailCardCell .kolFabricCell,.blDetailCardCell .kolArtworkCards{display:flex;flex-direction:column;gap:3px;min-width:0}
+#blDetailTable .blDetailCardCell .blCellLine{align-items:flex-start;white-space:normal;overflow:visible}
+#blDetailTable .blDetailCardCell .blCellBody{flex-wrap:wrap;overflow:visible;row-gap:3px}
+#blDetailTable .blDetailCardCell .blCellChip{flex:0 1 auto;min-width:0;max-width:100%}
+#blDetailTable .blDetailCardCell .blCellChip b{white-space:normal;overflow-wrap:anywhere}
+.blDetailCardCell .kolFabricLine{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.blDetailCardCell .kolFabricLabel{flex:none;min-width:10px}
+.blDetailCardCell .kolFabricCode{flex:none;padding:0 5px}
+.blDetailCardCell .kolFabricText{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+.blDetailCardCell.isMulti .kolFabricText{-webkit-line-clamp:1;line-clamp:1}
+.blDetailCardCell .blDetailSrText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
