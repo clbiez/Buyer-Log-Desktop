@@ -13,6 +13,12 @@ const PREF_PREFIX='buyerlog.detailDrawer.report.columns.v1.';
 const WIDTH_PREFIX='buyerlog.detailDrawer.report.width.v1.';
 const COL_WIDTH_PREFIX='buyerlog.detailDrawer.report.colWidths.v1.';
 const PRESET_PREFIX='buyerlog.detailDrawer.report.preset.v1.';
+// Alt detay raporunun kendi düzeni (CP/Orders Rapor görünümünden bağımsız, kullanıcıya özel):
+// hücre içi alan satırları, Odak/Genişletilmiş/Tümü sütun listeleri ve Alanlar sırası.
+const LAYOUT_PREFIX='buyerlog.detailDrawer.report.layout.v1.';
+const PRESET_KEYS_PREFIX='buyerlog.detailDrawer.report.presetKeys.v1.';
+const ORDER_PREFIX='buyerlog.detailDrawer.report.order.v1.';
+const VIEW_PRESETS=['focus','extended','all'];
 // Sütun genişliği sınırları: uzun başlık sarılır, sütunu genişletmez.
 const COL_MIN=56,COL_MAX=640,COL_FIT_MAX=360,COL_DEFAULT_MAX=240;
 // Büyük detay kümelerinde tablo parça parça çizilir; Excel ve arama bütün satırlarla çalışır.
@@ -141,7 +147,7 @@ function cardKindOf(field){
   return '';
 }
 
-if(!root||!root.document)return {inferColumns,normalizeColumns,safeFilePart,includeMagColumn,includePlmDetailColumns,plmIdOfRow,cardKindOf};
+if(!root||!root.document)return {inferColumns,normalizeColumns,safeFilePart,includeMagColumn,includePlmDetailColumns,plmIdOfRow,cardKindOf,orderColumns,applyPresetOverrides};
 
 const document=root.document;
 const isEn=()=>String(document.documentElement.lang||'tr').toLowerCase().startsWith('en');
@@ -203,7 +209,6 @@ function loadVisible(scope,page,columns,defaults){
   const preferred=Array.isArray(defaults)?defaults.filter(key=>allowed.has(key)):[];
   return preferred.length?preferred:columns.map(c=>c.key);
 }
-function saveVisible(scope,page,keys){try{store().setItem(prefKey(scope,page),JSON.stringify(keys));}catch(_){}}
 function colWidthKey(scope,page){return COL_WIDTH_PREFIX+storagePart(page)+'.'+storagePart(scope);}
 function loadColWidths(scope,page){
   try{
@@ -215,6 +220,34 @@ function saveColWidths(){if(!active)return;try{store().setItem(colWidthKey(activ
 function presetKey(scope,page){return PRESET_PREFIX+storagePart(page)+'.'+storagePart(scope);}
 function loadPreset(scope,page){try{const v=clean(store().getItem(presetKey(scope,page))).toLowerCase();return ['focus','extended','all','custom'].includes(v)?v:'';}catch(_){return '';}}
 function savePreset(){if(!active||active.tableSetup||!active.viewPresets)return;try{store().setItem(presetKey(active.scope,active.pageScope),active.preset);}catch(_){}}
+function scopedKey(prefix,scope,page){return prefix+storagePart(page)+'.'+storagePart(scope);}
+function readJson(key){try{return JSON.parse(store().getItem(key)||'null');}catch(_){return null;}}
+function writeJson(key,value){try{store().setItem(key,JSON.stringify(value));return true;}catch(_){return false;}}
+function loadLayoutPrefs(scope,page){const value=readJson(scopedKey(LAYOUT_PREFIX,scope,page));return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
+/* Alanlar sırası: kayıtlı sıra önce, kayıtta olmayan (yeni) sütunlar kaynak sırasında sonra. */
+function orderColumns(columns,saved){
+  if(!Array.isArray(saved)||!saved.length)return columns;
+  const byKey=new Map(columns.map(col=>[col.key,col])),out=[];
+  saved.forEach(key=>{if(byKey.has(key)){out.push(byKey.get(key));byKey.delete(key);}});
+  return out.concat(columns.filter(col=>byKey.has(col.key)));
+}
+/* Kullanıcının Alanlar'da düzenlediği görünüm listeleri. Kayıt anında bilinmeyen (yeni)
+   sütunlar varsayılan listelerine göre eklenir; kaybolan sütunlar düşer. */
+function applyPresetOverrides(defaults,columns,saved){
+  if(!saved||typeof saved!=='object'||!saved.presets)return defaults;
+  const allowed=columns.map(col=>col.key),known=new Set(Array.isArray(saved.known)?saved.known:[]),out={};
+  VIEW_PRESETS.forEach(preset=>{
+    const own=Array.isArray(saved.presets[preset])?new Set(saved.presets[preset]):null;
+    const base=new Set(defaults[preset]||[]);
+    const keys=own?allowed.filter(key=>own.has(key)||(!known.has(key)&&base.has(key))):allowed.filter(key=>base.has(key));
+    out[preset]=keys.length?keys:(defaults[preset]||[]).slice();
+  });
+  return out;
+}
+function savePresetOverrides(){
+  if(!active)return false;
+  return writeJson(scopedKey(PRESET_KEYS_PREFIX,active.scope,active.pageScope),{presets:active.viewPresets,known:active.columns.map(col=>col.key)});
+}
 // Bağlama özel (tableSetup olmayan) Odak/Genişletilmiş görünüm listeleri.
 // Tümü her zaman bütün sütunlardır.
 function normalizeViewPresets(input,columns){
@@ -232,7 +265,7 @@ function normalizeViewPresets(input,columns){
 }
 function viewPresetVisible(preset){
   if(!active)return[];
-  if(preset==='all')return active.columns.map(col=>col.key);
+  if(preset==='all')return (active.viewPresets?.all||active.columns.map(col=>col.key)).slice();
   if(active.tableSetup)return setupVisibleKeys(active.tableSetup,preset,active.contextKeys);
   return active.viewPresets&&active.viewPresets[preset]?active.viewPresets[preset].slice():[];
 }
@@ -614,30 +647,24 @@ function registerAssetScope(panel,rows,imageIndex){
     });
   }catch(err){console.warn('Detay çekmecesi model varlık kapsamı kaydedilemedi:',err);}
 }
-function renderColumnsPanel(){
-  const host=document.querySelector('#blSharedDetailDrawer [data-bl-detail-column-panel]');
-  if(!host||!active)return;
-  const selected=new Set(active.visible);if(active.requiredVisible)active.requiredVisible.forEach(key=>selected.add(key));
-  host.innerHTML='<div class="blDetailColumnPanelHead"><b>'+escapeHtml(L('Görünen sütunlar','Visible columns'))+'</b><button type="button" data-bl-detail-column-all>'+escapeHtml(L('Tümü','All'))+'</button></div>'+
-    '<div class="blDetailColumnList">'+active.columns.map(col=>{const required=Boolean(active.requiredVisible&&active.requiredVisible.has(col.key));return '<label><input type="checkbox" value="'+escapeHtml(col.key)+'"'+(selected.has(col.key)?' checked':'')+(required?' disabled title="'+escapeHtml(L('Bu sütun seçili alt detay metriğidir ve her zaman görünür.','This is the selected drill-down metric and is always visible.'))+'"':'')+'><span>'+escapeHtml(col.label)+'</span></label>';}).join('')+'</div>';
-  host.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',()=>{
-    const keys=[...host.querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value);
-    if(!keys.length){input.checked=true;return;}
-    active.visible=keys;active.preset='custom';saveVisible(active.scope,active.pageScope,keys);savePreset();renderTable();syncViewPresetButtons();
-  }));
-  host.querySelector('[data-bl-detail-column-all]')?.addEventListener('click',()=>{
-    active.visible=active.columns.map(c=>c.key);active.preset=active.tableSetup||active.viewPresets?'all':'custom';saveVisible(active.scope,active.pageScope,active.visible);savePreset();renderTable();renderColumnsPanel();syncViewPresetButtons();
-  });
-}
+function roleLabels(){return {identity:L('Sipariş / Model','Order / Model'),buyer:L('Buyer / Grup','Buyer / Group'),supplier:L('Üretici / Sezon','Manufacturer / Season'),status:L('Durum / Portföy','Status / Portfolio'),context:L('Sevkiyat / Rota','Shipment / Route')};}
+/* Rapor görünümüyle aynı projeksiyon: sütun ana başlıkları (group) raporun sütunlarıdır;
+   başlığı olmayan raporda ortak rol grupları kullanılır. Hücre içi satır düzeni
+   (ana bilgi / 2. / 3. satır) alt detay raporunun kendi tercihinden gelir. */
 function reportColumns(){
   if(!active)return[];
-  const current=currentColumns();
-  if(active.flatColumns)return current.map(col=>{const schema=columnSchema(col,active.rows);const numeric=col.type==='number'||Boolean(schema&&['integer','quantity','decimal','currency'].includes(schema.dataType));return {...col,fields:[col],reportRole:numeric?'number':'field'};});
-  const labels={identity:L('Sipariş / Model','Order / Model'),buyer:L('Buyer / Grup','Buyer / Group'),supplier:L('Üretici / Sezon','Manufacturer / Season'),status:L('Durum / Portföy','Status / Portfolio'),context:L('Sevkiyat / Rota','Shipment / Route')};
-  return root.BLDetailReportLayout.project(current,detailModule(),root.BLCanonicalFields,labels);
+  const current=currentColumns(),layout=root.BLDetailReportLayout,prefs=active.layoutDraft||active.layoutPrefs||{};
+  let projected;
+  if(active.flatColumns)projected=current.map(col=>{const schema=columnSchema(col,active.rows);const numeric=col.type==='number'||Boolean(schema&&['integer','quantity','decimal','currency'].includes(schema.dataType));return {...col,fields:[col],reportRole:numeric?'number':'field'};});
+  else if(current.some(col=>!col.plmDetail&&clean(col.group)))projected=layout.groupProjection(current);
+  else{
+    projected=layout.project(current,detailModule(),root.BLCanonicalFields,roleLabels());
+  }
+  projected.forEach(col=>{col.lines=layout.orderedLines(col,prefs);});
+  return projected;
 }
 function reportCell(col,row){
-  const parts=col.fields.map(field=>{
+  const part=field=>{
     const raw=textValue(field,row),text=clean(raw);if(!text||text==='—')return null;
     const kind=cardKindOf(field);
     const card=kind?root.BLCellChips?.cardHtml?.(kind,raw):null;
@@ -649,9 +676,7 @@ function reportCell(col,row){
       if(linked!=null)html=linked;
     }
     return {field,text,html};
-  }).filter(Boolean);
-  if(!parts.length)return '—';
-  const primary=parts[0],secondary=parts.slice(1);
+  };
   const {reportModule:moduleId,priceFields}=active;
   const span=part=>{
     if(part.card)return part.html;
@@ -660,8 +685,13 @@ function reportCell(col,row){
     return '<span'+hover+' title="'+escapeHtml(part.field.label+': '+part.text)+'">'+
       (col.reportRole==='buyer'&&root.BLDetailReportLayout?.fieldId(part.field,moduleId,root.BLCanonicalFields)==='mag'?'MAG: ':'')+part.html+'</span>';
   };
-  return '<div class="blDetailReportPrimary">'+(col.reportRole==='status'?'<span class="blDetailReportBadge">'+primary.html+'</span>':span(primary))+'</div>'+
-    (secondary.length?'<div class="blDetailReportSub">'+secondary.map(span).join(' · ')+'</div>':'');
+  const lines=col.lines||[col.fields.slice(0,1),col.fields.slice(1),[]];
+  const html=lines.map((fields,index)=>{
+    const parts=fields.map(part).filter(Boolean);if(!parts.length)return '';
+    const body=parts.map((item,i)=>index===0&&i===0&&col.reportRole==='status'&&!item.card?'<span class="blDetailReportBadge">'+item.html+'</span>':span(item)).join(' · ');
+    return '<div class="'+(index===0?'blDetailReportPrimary':'blDetailReportSub')+'">'+body+'</div>';
+  }).join('');
+  return html||'—';
 }
 function renderReportStats(rows){
   const stats=document.querySelector('#blSharedDetailDrawer [data-bl-detail-stats]');if(!stats||!active)return;
@@ -693,7 +723,7 @@ function rowKey(row){
 }
 function reportCellText(col,row){
   if(!col||!row)return '';
-  return (col.fields||[col]).map(field=>clean(textValue(field,row))).filter(text=>text&&text!=='—').join(' · ');
+  return (col.lines?col.lines.flat():col.fields||[col]).map(field=>clean(textValue(field,row))).filter(text=>text&&text!=='—').join(' · ');
 }
 async function writeClipboard(html,plain){
   if(typeof root.BLCopyRichToClipboard==='function')return root.BLCopyRichToClipboard(html,plain);
@@ -706,7 +736,7 @@ function registerClipboard(){
   grid.register(CLIPBOARD_TABLE_ID,{
     priority:10,
     label:()=>L('Detay raporu veri tablosu','Detail report data grid'),
-    isActive:()=>Boolean(active&&document.getElementById(CLIPBOARD_TABLE_ID)),
+    isActive:()=>Boolean(active&&!active.layoutDraft&&document.getElementById(CLIPBOARD_TABLE_ID)),
     rows:()=>active&&active.renderedRows||[],
     columns:()=>active&&active.renderedColumns||[],
     rowId:row=>rowKey(row),
@@ -727,6 +757,168 @@ function releaseVirtualBody(table){
   const body=table?.tBodies?.[0];
   if(body){body._virtualState=null;if(typeof _pendingTableRenders!=='undefined')_pendingTableRenders.delete(body);}
   if(table){table._blFinishNative=null;table._blEnsureVisible=null;table._blAfterVirtualPaint=null;}
+}
+/* ---- Alanlar: CP/Orders "Alanlar" ekranının aynısı (başlık grupları, Odak/Genişletilmiş/Tümü
+   tikleri, arama, sürükleyerek sıralama). Alt detay raporunun kendi listelerini düzenler. ---- */
+function fieldsCatalog(){
+  const layout=root.BLDetailReportLayout,moduleId=detailModule(),canonical=root.BLCanonicalFields,labels=roleLabels(),groups=new Map();
+  active.columns.forEach(col=>{
+    const role=active.flatColumns?'field':layout.roleOf(col,moduleId,canonical);
+    const label=clean(col.group)||(role!=='field'?labels[role]:'')||L('Diğer alanlar','Other fields');
+    if(!groups.has(label))groups.set(label,{group:label,label,keys:[]});
+    groups.get(label).keys.push(col.key);
+  });
+  return [...groups.values()];
+}
+function presetName(preset){return preset==='focus'?L('Odak','Focus'):preset==='extended'?L('Genişletilmiş','Extended'):L('Tümü','All');}
+function fieldsCheckbox(attrs,state,label,disabled){
+  return '<span class="tableFieldsCheck"><input type="checkbox" '+attrs+(state==='all'?' checked':'')+(state==='some'?' data-indeterminate="1"':'')+(disabled?' disabled':'')+' aria-label="'+escapeHtml(label)+'"></span>';
+}
+function foldText(value){return clean(value).toLocaleLowerCase(isEn()?'en-GB':'tr-TR');}
+function applyFieldsSearch(menu){
+  const query=foldText(active.fieldsQuery);let shown=0;
+  menu.querySelectorAll('.tableFieldsGroup').forEach(group=>{
+    const groupHit=!query||foldText(group.dataset.label).includes(query);let hits=0;
+    group.querySelectorAll('.tableFieldsColumn').forEach(row=>{const hit=groupHit||foldText(row.dataset.label).includes(query);row.hidden=!hit;if(hit)hits++;});
+    group.hidden=!hits;if(hits)shown++;
+    const body=group.querySelector('.tableFieldsColumns');
+    if(body&&query)body.hidden=false;else if(body)body.hidden=!group.classList.contains('isOpen');
+  });
+  const empty=menu.querySelector('.tableFieldsEmpty');if(empty)empty.hidden=shown>0;
+}
+function setFieldsPresetKeys(preset,keys,checked){
+  if(!active||!active.viewPresets||!VIEW_PRESETS.includes(preset))return;
+  const set=new Set(active.viewPresets[preset]);keys.forEach(key=>{if(checked)set.add(key);else set.delete(key);});
+  const next=active.columns.map(col=>col.key).filter(key=>set.has(key));
+  if(!next.length){root.showToast?.(L('Her görünümde en az bir sütun kalmalı.','Each view needs at least one column.'));renderFieldsMenu();return;}
+  active.viewPresets={...active.viewPresets,[preset]:next};savePresetOverrides();
+  if(active.preset===preset){active.visible=next.slice();renderTable();}
+  renderFieldsMenu();
+}
+function moveFieldsColumn(key,target,after){
+  if(!active||key===target)return;
+  const keys=active.columns.map(col=>col.key).filter(item=>item!==key);
+  const index=keys.indexOf(target);if(index<0)return;
+  keys.splice(index+(after?1:0),0,key);
+  const byKey=new Map(active.columns.map(col=>[col.key,col]));
+  active.columns=keys.map(item=>byKey.get(item));
+  VIEW_PRESETS.forEach(preset=>{const set=new Set(active.viewPresets[preset]);active.viewPresets[preset]=keys.filter(item=>set.has(item));});
+  active.visible=keys.filter(item=>active.visible.includes(item));
+  writeJson(scopedKey(ORDER_PREFIX,active.scope,active.pageScope),keys);
+  active.autoWidths=null;renderTable();renderFieldsMenu();
+}
+function renderFieldsMenu(){
+  const host=document.getElementById('blSharedDetailDrawer');if(!host||!active)return;
+  let menu=host.querySelector('[data-bl-detail-fields-menu]');
+  const button=host.querySelector('[data-bl-detail-fields]');
+  if(!active.fieldsOpen){menu?.remove();button?.setAttribute('aria-expanded','false');return;}
+  if(!menu){
+    menu=document.createElement('aside');menu.className='tableFieldsMenu tableFieldsDrawer blDetailFieldsMenu';
+    menu.dataset.uiMigrated='table-fields';menu.setAttribute('data-bl-detail-fields-menu','');menu.setAttribute('role','dialog');
+    // Panelin içinde: çekmecenin odak tuzağı ve Escape sırası Alanlar ekranını da kapsar.
+    (host.querySelector('.blDetailDrawerPanel')||host).appendChild(menu);
+  }
+  menu.setAttribute('aria-label',L('Alanlar','Fields'));button?.setAttribute('aria-expanded','true');
+  const listScroll=menu.querySelector('.tableFieldsList')?.scrollTop||0;
+  const searchEl=menu.querySelector('[data-bl-detail-fields-search]'),searchFocus=Boolean(searchEl)&&document.activeElement===searchEl;
+  const catalog=fieldsCatalog(),sets=Object.fromEntries(VIEW_PRESETS.map(preset=>[preset,new Set(active.viewPresets[preset])]));
+  const shownKeys=new Set(currentColumns().map(col=>col.key)),labels=new Map(active.columns.map(col=>[col.key,col.label])),required=active.requiredVisible||new Set();
+  const groupsHtml=catalog.map(entry=>{
+    const open=active.fieldsExpanded.has(entry.group),shown=entry.keys.filter(key=>shownKeys.has(key)).length,draggable=entry.keys.length>1;
+    const groupChecks=VIEW_PRESETS.map(preset=>{
+      const n=entry.keys.filter(key=>sets[preset].has(key)).length;
+      return fieldsCheckbox('data-bl-detail-group-preset="'+preset+'" data-group="'+escapeHtml(entry.group)+'"',n===0?'none':n===entry.keys.length?'all':'some',entry.label+' · '+presetName(preset));
+    }).join('');
+    const columns=entry.keys.map(key=>{
+      const label=labels.get(key)||key,fixed=required.has(key);
+      const checks=VIEW_PRESETS.map(preset=>fieldsCheckbox('data-bl-detail-preset="'+preset+'" data-key="'+escapeHtml(key)+'"',fixed||sets[preset].has(key)?'all':'none',label+' · '+presetName(preset),fixed)).join('');
+      return '<div class="tableFieldsColumn'+(shownKeys.has(key)?'':' isHiddenNow')+'" data-bl-detail-field="'+escapeHtml(key)+'" data-label="'+escapeHtml(label)+'" data-group="'+escapeHtml(entry.group)+'"'+(draggable?' draggable="true"':'')+(fixed?' title="'+escapeHtml(L('Bu sütun seçili alt detay metriğidir ve her zaman görünür.','This is the selected drill-down metric and is always visible.'))+'"':'')+'>'+
+        '<span class="tableFieldsDrag'+(draggable?'':' isDisabled')+'" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="tableFieldsColumnName" title="'+escapeHtml(label)+'">'+escapeHtml(label)+'</span><span class="tableFieldsActions"></span><span class="tableFieldsChecks">'+checks+'</span></div>';
+    }).join('');
+    return '<div class="tableFieldsGroup is-'+(shown?'focus':'hidden')+(open?' isOpen':'')+'" data-group="'+escapeHtml(entry.group)+'" data-label="'+escapeHtml(entry.label)+'"><div class="tableFieldsGroupRow"><button type="button" class="tableFieldsGroupToggle" data-bl-detail-fields-toggle="'+escapeHtml(entry.group)+'" aria-expanded="'+open+'"><svg class="ic" aria-hidden="true"><use href="#'+(open?'i-chevron-down':'i-chevron-right')+'"/></svg><b>'+escapeHtml(entry.label)+'</b><span class="tableFieldsItemCount">'+shown+'/'+entry.keys.length+'</span></button><span class="tableFieldsChecks">'+groupChecks+'</span></div><div class="tableFieldsColumns"'+(open?'':' hidden')+'>'+columns+'</div></div>';
+  }).join('');
+  const presetHead=VIEW_PRESETS.map(preset=>'<span class="tableFieldsPresetHead'+(active.preset===preset?' isActive':'')+'">'+escapeHtml(presetName(preset))+'</span>').join('');
+  const customized=Boolean(readJson(scopedKey(PRESET_KEYS_PREFIX,active.scope,active.pageScope))||readJson(scopedKey(ORDER_PREFIX,active.scope,active.pageScope)));
+  menu.innerHTML='<div class="tableFieldsHead"><div><b>'+escapeHtml(L('Alanlar','Fields'))+'</b><span>'+escapeHtml(L('Başlığı açıp sütunları görün. Tikler sütunun hangi görünümde yer alacağını belirler; sürükleyerek sıralayın. Bu alt detay raporu için kendi listeniz kaydedilir; CP/Orders tablolarını değiştirmez.','Open a heading to see its columns. Ticks choose the views a column appears in; drag to reorder. Your own list is saved for this detail report; CP/Orders tables are not changed.'))+'</span></div><button type="button" class="tableFieldsClose" data-bl-detail-fields-close aria-label="'+escapeHtml(L('Kapat','Close'))+'">×</button></div>'+
+    '<div class="tableFieldsSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-bl-detail-fields-search autocomplete="off" spellcheck="false" value="'+escapeHtml(active.fieldsQuery)+'" placeholder="'+escapeHtml(L('Sütun veya başlık ara…','Search columns or headings…'))+'" aria-label="'+escapeHtml(L('Sütun veya başlık ara','Search columns or headings'))+'"></div>'+
+    '<div class="tableFieldsGridHead"><span>'+escapeHtml(L('Başlık / sütun','Heading / column'))+'</span><span class="tableFieldsChecks">'+presetHead+'</span></div>'+
+    '<div class="tableFieldsList" role="group">'+groupsHtml+'<div class="tableFieldsEmpty" hidden>'+escapeHtml(L('Eşleşen sütun veya başlık yok.','No matching column or heading.'))+'</div></div>'+
+    '<div class="tableFieldsFoot"><div class="tableFieldsAdd"></div><button type="button" class="tbtn" data-bl-detail-fields-reset'+(customized?'':' disabled')+'>'+escapeHtml(L('Alanları sıfırla','Reset fields'))+'</button></div>';
+  menu.querySelectorAll('input[data-indeterminate]').forEach(input=>{input.indeterminate=true;});
+  applyFieldsSearch(menu);
+  const list=menu.querySelector('.tableFieldsList');if(list)list.scrollTop=listScroll;
+  const search=menu.querySelector('[data-bl-detail-fields-search]');
+  if(search){
+    if(searchFocus){search.focus();const end=search.value.length;try{search.setSelectionRange(end,end);}catch(_){}}
+    search.addEventListener('input',()=>{active.fieldsQuery=search.value;applyFieldsSearch(menu);if(list)list.scrollTop=0;});
+  }
+  menu.querySelector('[data-bl-detail-fields-close]')?.addEventListener('click',()=>{active.fieldsOpen=false;renderFieldsMenu();host.querySelector('[data-bl-detail-fields]')?.focus();});
+  menu.querySelectorAll('[data-bl-detail-fields-toggle]').forEach(toggle=>toggle.addEventListener('click',()=>{
+    const group=toggle.dataset.blDetailFieldsToggle,box=toggle.closest('.tableFieldsGroup'),open=!box.classList.contains('isOpen');
+    if(open)active.fieldsExpanded.add(group);else active.fieldsExpanded.delete(group);
+    const body=box.querySelector('.tableFieldsColumns');
+    toggle.setAttribute('aria-expanded',String(open));toggle.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');box.classList.toggle('isOpen',open);
+    if(root.BLMotionPlus?.disclosure)root.BLMotionPlus.disclosure(body,open,{trigger:toggle});else if(body)body.hidden=!open;
+  }));
+  menu.querySelectorAll('[data-bl-detail-preset]').forEach(input=>input.addEventListener('change',()=>setFieldsPresetKeys(input.dataset.blDetailPreset,[input.dataset.key],input.checked)));
+  menu.querySelectorAll('[data-bl-detail-group-preset]').forEach(input=>input.addEventListener('change',()=>{
+    const entry=catalog.find(item=>item.group===input.dataset.group);if(entry)setFieldsPresetKeys(input.dataset.blDetailGroupPreset,entry.keys.filter(key=>!required.has(key)),input.checked);
+  }));
+  menu.querySelector('[data-bl-detail-fields-reset]')?.addEventListener('click',()=>{
+    try{store().removeItem(scopedKey(PRESET_KEYS_PREFIX,active.scope,active.pageScope));store().removeItem(scopedKey(ORDER_PREFIX,active.scope,active.pageScope));}catch(_){}
+    const reopen=active.openInput;if(reopen){open({...reopen,trigger:active.trigger});active.fieldsOpen=true;renderFieldsMenu();}
+  });
+  let dragKey=null;
+  const clearDrop=()=>menu.querySelectorAll('.isDragging,.dropBefore,.dropAfter').forEach(el=>el.classList.remove('isDragging','dropBefore','dropAfter'));
+  menu.querySelectorAll('.tableFieldsColumn[draggable="true"]').forEach(row=>{
+    row.addEventListener('dragstart',event=>{dragKey=row.dataset.blDetailField;row.classList.add('isDragging');if(event.dataTransfer){event.dataTransfer.effectAllowed='move';try{event.dataTransfer.setData('text/plain',dragKey);}catch(_){}}});
+    row.addEventListener('dragend',()=>{dragKey=null;clearDrop();});
+    row.addEventListener('dragover',event=>{
+      const dragged=dragKey&&menu.querySelector('[data-bl-detail-field="'+CSS.escape(dragKey)+'"]');
+      if(!dragged||dragged===row||dragged.dataset.group!==row.dataset.group)return;
+      event.preventDefault();const rect=row.getBoundingClientRect(),after=event.clientY>rect.top+rect.height/2;
+      row.classList.toggle('dropAfter',after);row.classList.toggle('dropBefore',!after);
+    });
+    row.addEventListener('dragleave',()=>row.classList.remove('dropBefore','dropAfter'));
+    row.addEventListener('drop',event=>{
+      if(!dragKey||!row.classList.contains('dropBefore')&&!row.classList.contains('dropAfter'))return;
+      event.preventDefault();const key=dragKey,after=row.classList.contains('dropAfter');dragKey=null;clearDrop();
+      moveFieldsColumn(key,row.dataset.blDetailField,after);
+    });
+  });
+}
+/* ---- Rapor görünümü düzen çubuğu: CP/Orders Rapor görünümündeki "Düzeni özelleştir" akışı.
+   Düzen yalnız bu alt detay raporu için kullanıcıya özel kaydedilir. ---- */
+function renderLayoutBar(columns){
+  const host=document.getElementById('blSharedDetailDrawer');if(!host||!active)return;
+  const bar=host.querySelector('[data-bl-detail-layout-bar]'),hint=host.querySelector('[data-bl-detail-layout-hint]');if(!bar)return;
+  const editing=Boolean(active.layoutDraft),editable=columns.some(col=>col.fields.length>1),fields=columns.reduce((sum,col)=>sum+col.fields.length,0);
+  const controls=editing?[['save',L('Kaydet','Save')],['cancel',L('Vazgeç','Cancel')],['reset',L('Varsayılana dön','Reset layout')]]:editable?[['edit',L('Düzeni özelleştir','Customize layout')]]:[];
+  bar.innerHTML='<b>'+escapeHtml(L('Rapor görünümü','Report view'))+'</b><span data-tr-count>'+escapeHtml(columns.length+' '+L('rapor sütunu','report columns')+' · '+fields+' '+L('alan','fields'))+'</span><span data-tr-actions>'+
+    controls.map(([action,label])=>'<button type="button" class="tbtn" data-bl-detail-layout="'+action+'">'+escapeHtml(label)+'</button>').join('')+'</span>';
+  if(hint){hint.hidden=!editing;if(editing&&!hint.dataset.error)hint.textContent=root.BLDetailReportLayout.editorHint(L);}
+}
+function layoutAction(action){
+  const host=document.getElementById('blSharedDetailDrawer');if(!host||!active)return;
+  const hint=host.querySelector('[data-bl-detail-layout-hint]');if(hint)delete hint.dataset.error;
+  if(action==='edit'){active.layoutDraft=JSON.parse(JSON.stringify(active.layoutPrefs||{}));root.BLGridClipboard?.clear?.(CLIPBOARD_TABLE_ID);}
+  else if(action==='cancel')active.layoutDraft=null;
+  else if(action==='reset'&&active.layoutDraft)active.layoutDraft={};
+  else if(action==='save'&&active.layoutDraft){
+    if(!writeJson(scopedKey(LAYOUT_PREFIX,active.scope,active.pageScope),active.layoutDraft)){
+      if(hint){hint.dataset.error='1';hint.textContent=L('Düzen kaydedilemedi. Yeniden deneyin.','Layout could not be saved. Try again.');}return;
+    }
+    active.layoutPrefs=active.layoutDraft;active.layoutDraft=null;root.showToast?.(L('Alt detay rapor düzeni kaydedildi.','Detail report layout saved.'));
+  }else return;
+  renderTable();
+  if(action==='edit')root.BLMotionPlus?.play?.('card',host.querySelector('.blReportLayoutRow'));
+  host.querySelector('[data-bl-detail-layout]')?.focus({preventScroll:true});
+}
+function moveLayoutField(group,field,line,before){
+  const col=active?.layoutDraft&&active.renderedColumns[group];if(!col)return;
+  const lines=root.BLDetailReportLayout.moveFieldLines(col,active.layoutDraft,field,line,before);if(!lines)return;
+  active.layoutDraft={...active.layoutDraft,[col.layoutId||col.key]:lines};renderTable();
+  [...document.querySelectorAll('#'+CLIPBOARD_TABLE_ID+' [data-tr-field]')].find(button=>button.dataset.trField===field&&Number(button.closest('[data-tr-group]').dataset.trGroup)===group)?.focus({preventScroll:true});
 }
 function renderTable(){
   const host=document.getElementById('blSharedDetailDrawer');if(!host||!active)return;
@@ -761,7 +953,8 @@ function renderTable(){
   const more=rest>0?{}:null,viewRows=more?shown.concat(more):shown;
   const html=()=>shown.map(rowHtml).join('')+(more?'<tr data-bl-virtual-index="'+shown.length+'">'+moreCells+'</tr>':'');
   const tbody=table.querySelector('tbody');
-  if(active.source==='backlog'&&rows.length>RENDER_CHUNK&&typeof root.setupVirtualizedBody==='function'&&root.BLGridClipboard?.withNativeSelection){
+  renderLayoutBar(columns);
+  if(!active.layoutDraft&&active.source==='backlog'&&rows.length>RENDER_CHUNK&&typeof root.setupVirtualizedBody==='function'&&root.BLGridClipboard?.withNativeSelection){
     const cache=new Map();
     root.setupVirtualizedBody(tbody,table,viewRows,(row,index)=>{
       if(cache.has(index))return cache.get(index);
@@ -803,7 +996,8 @@ function renderTable(){
       if(rowRect&&rowRect.top>=hostRect.top+table.tHead.getBoundingClientRect().height&&rowRect.bottom<=hostRect.bottom)return;
       scrollHost.scrollTop=index*virtual.rowHeight;virtual.paint();
     };
-  }else tbody.innerHTML=shown.length?html():'<tr><td class="blDetailEmpty" colspan="'+colspan+'">'+escapeHtml(L('Gösterilecek satır yok.','No rows to display.'))+'</td></tr>';
+  }else tbody.innerHTML=(active.layoutDraft?'<tr class="blReportLayoutRow">'+(hasRowActions?'<td></td>':'')+(showImages?'<td></td>':'')+columns.map((col,index)=>root.BLDetailReportLayout.editorHtml(col,index,L,escapeHtml)).join('')+'</tr>':'')+
+    (shown.length?html():'<tr><td class="blDetailEmpty" colspan="'+colspan+'">'+escapeHtml(L('Gösterilecek satır yok.','No rows to display.'))+'</td></tr>');
   if(summary)summary.textContent=(active.subtitle?active.subtitle+' · ':'')+rows.length.toLocaleString(isEn()?'en-GB':'tr-TR')+' '+L('satır','rows');
   renderReportStats(rows);syncFilterTools();registerAssetScope(host.querySelector('.blDetailDrawerPanel'),rows,imageIndex);
   registerClipboard();root.BLGridClipboard?.afterRender?.(CLIPBOARD_TABLE_ID);
@@ -917,16 +1111,17 @@ function render(){
     '<div class="blDetailResizeHandle" data-bl-detail-resize title="'+escapeHtml(L('Genişliği değiştirmek için sürükleyin','Drag to resize'))+'"></div>'+
     '<header class="blDetailDrawerHead"><div class="blDetailDrawerTitle"><b id="blDetailDrawerTitle">'+escapeHtml(active.title)+'</b><span data-bl-detail-summary></span></div>'+
     '<div class="blDetailDrawerActions"><button type="button" class="blDetailTool" data-bl-detail-images aria-pressed="'+(active.images?'true':'false')+'">▧ '+escapeHtml(L('Görseller','Images'))+'</button>'+
-    '<span data-bl-detail-plm></span><button type="button" class="blDetailTool" data-bl-detail-columns>☷ '+escapeHtml(L('Sütunlar','Columns'))+'</button>'+
+    '<span data-bl-detail-plm></span><button type="button" class="blDetailTool" data-bl-detail-fields aria-haspopup="dialog" aria-expanded="false">☷ '+escapeHtml(L('Alanlar','Fields'))+'</button>'+
     '<button type="button" class="blDetailTool" data-bl-detail-excel>⇩ Excel</button>'+
     '<div class="blDetailExportMenu" data-bl-detail-export-menu hidden><button type="button" data-bl-export-mode="all">'+escapeHtml(L('Tüm Sütunlarla','All Columns'))+'</button><button type="button" data-bl-export-mode="visible">'+escapeHtml(L('Görünen Sütunlarla','Visible Columns'))+'</button></div>'+
     '<button type="button" class="blDetailClose" data-bl-detail-close aria-label="'+escapeHtml(L('Kapat','Close'))+'">×</button></div></header>'+
     '<div class="blDetailDrawerSubbar">'+viewPresetHtml()+'<input type="search" data-bl-detail-search value="'+escapeHtml(active.search)+'" placeholder="'+escapeHtml(L('Detaylarda ara…','Search details…'))+'">'+
     '<button type="button" class="blDetailTool" data-bl-detail-fit title="'+escapeHtml(L('Tüm sütunları en dar okunabilir genişliğe getir','Fit all columns to the narrowest readable width'))+'">⇔ '+escapeHtml(L('Sütunları Sığdır','Fit Column Width'))+'</button>'+
     '<button type="button" class="blDetailTool" data-bl-detail-clear-filters hidden></button>'+
-    '<div class="blDetailExtraActions" data-bl-detail-extra></div><div class="blDetailColumnPanel" data-bl-detail-column-panel hidden></div></div>'+
+    '<div class="blDetailExtraActions" data-bl-detail-extra></div></div>'+
     '<div class="blDetailReportStats" data-bl-detail-stats></div><div class="blDetailReportAccent"></div>'+
     (active.note?'<div class="blDetailDrawerNote">'+escapeHtml(active.note)+'</div>':'')+
+    '<div class="blTableReportBar blDetailLayoutBar" data-bl-detail-layout-bar></div><div class="blReportLayoutHint" data-bl-detail-layout-hint hidden></div>'+
     '<div class="uiProgressRegion" data-bl-detail-progress hidden></div><div class="blDetailTableWrap"><table class="blDetailTable" id="blDetailTable" data-bl-detail-table><colgroup></colgroup><thead></thead><tbody></tbody></table></div></section>';
   host.classList.add('is-open');host.setAttribute('aria-hidden','false');
   const panel=host.querySelector('.blDetailDrawerPanel');applyPanelWidth(panel);bindResize(panel);
@@ -958,9 +1153,10 @@ function render(){
   host.querySelector('[data-bl-detail-fit]')?.addEventListener('click',fitAllColumns);
   host.querySelector('[data-bl-detail-clear-filters]')?.addEventListener('click',clearColumnFilters);
   host.querySelector('[data-bl-detail-images]')?.addEventListener('click',()=>{active.images=!active.images;render();});
-  host.querySelector('[data-bl-detail-columns]')?.addEventListener('click',()=>{
-    const panel=host.querySelector('[data-bl-detail-column-panel]');panel.hidden=!panel.hidden;if(!panel.hidden)renderColumnsPanel();
-  });
+  host.querySelector('[data-bl-detail-fields]')?.addEventListener('click',()=>{if(!active)return;active.fieldsOpen=!active.fieldsOpen;renderFieldsMenu();if(active.fieldsOpen)host.querySelector('[data-bl-detail-fields-search]')?.focus();});
+  host.querySelector('[data-bl-detail-layout-bar]')?.addEventListener('click',event=>{const button=event.target.closest('[data-bl-detail-layout]');if(button)layoutAction(button.dataset.blDetailLayout);});
+  const table=host.querySelector('[data-bl-detail-table]');
+  if(table)root.BLDetailReportLayout.bindEditor(table,{editing:()=>Boolean(active?.layoutDraft),column:group=>active?.renderedColumns[group],prefs:()=>active?.layoutDraft||{},move:moveLayoutField});
   host.querySelectorAll('[data-bl-detail-view-preset]').forEach(button=>button.addEventListener('click',()=>{
     if(applyViewPreset(button.dataset.blDetailViewPreset)){render();syncViewPresetButtons();}
   }));
@@ -978,10 +1174,10 @@ function render(){
   if(root.BLDetailImages?.modelImagesButtonHtml&&root.BLDetailImages?.bindModelImagesButton){
     const id='blSharedDetailModelImages';plm.innerHTML=root.BLDetailImages.modelImagesButtonHtml(id);root.BLDetailImages.bindModelImagesButton(id);
   }else if(plm)plm.hidden=true;
-  renderTable();
+  renderTable();renderFieldsMenu();
   // Açık çekmecenin yeniden çizimi katmanı kapatıp açmaz: kapat/aç z-index'i en
   // üst pencerenin üstüne taşır ve sonradan açılan PLM Operasyon Merkezi'ni örter.
-  const layerOptions={trigger:active.trigger,onClose:close,initialFocus:'[data-bl-detail-search]'};
+  const layerOptions={trigger:active.trigger,onClose:dismiss,initialFocus:'[data-bl-detail-search]'};
   if(!root.BLLayerSystem?.refreshDialog?.(host,layerOptions))root.BLLayerSystem?.openDialog?.(host,layerOptions);
   if(active.exportOperation){host.querySelector('[data-bl-detail-excel]').disabled=true;if(active.exportProgress)root.BLUI.renderProgress(host.querySelector('[data-bl-detail-progress]'),{...active.exportProgress,language:isEn()?'en':'tr',cancellable:!active.exporter||active.exporter.cancellable===true,onCancel:()=>active?.exportOperation?.cancel()});}
 }
@@ -998,20 +1194,20 @@ function open(options){
   const suppliedColumns=setup?normalizeColumns([...setupColumns,...contextColumns.filter(col=>!setupColumns.some(base=>base.key===col.key))],rows):contextColumns;
   const canonical=root.BLCanonicalFields,moduleId=input.moduleId||input.source||page;
   const baseColumns=input.flatColumns===true?suppliedColumns:includeMagColumn(rows,suppliedColumns,moduleId,canonical);
-  const columns=input.flatColumns===true||input.plmDetails===false?baseColumns:includePlmDetailColumns(rows,baseColumns,{moduleId:detailModuleFor(input,page),canonical,isEn,lookup:id=>plmDetails.map.get(id)||null});
+  const columns=orderColumns(input.flatColumns===true||input.plmDetails===false?baseColumns:includePlmDetailColumns(rows,baseColumns,{moduleId:detailModuleFor(input,page),canonical,isEn,lookup:id=>plmDetails.map.get(id)||null}),readJson(scopedKey(ORDER_PREFIX,scope,page)));
   const plmKeys=columns.filter(col=>col.plmDetail&&!baseColumns.includes(col)).map(col=>col.key);
   const requestedDefaults=Array.isArray(input.defaultVisible||input.initialVisible)?(input.defaultVisible||input.initialVisible):[];
   const exactDefault=input.exactDefaultVisible===true?requestedDefaults.filter(key=>columns.some(col=>col.key===key)):[];
   const focus=[...new Set((exactDefault.length?exactDefault:root.BLDetailReportLayout.focusKeys(columns,moduleId,canonical,requestedDefaults)).concat(contextKeys).concat(plmKeys))];
   const supplied=setup?{focus:setupPresetKeys(setup,'focus'),extended:setupPresetKeys(setup,'extended')}:normalizeViewPresets(input,columns);
   const extended=[...new Set(focus.concat(supplied?.extended||columns.slice(0,24).map(col=>col.key),contextKeys,plmKeys))];
-  const viewPresets={focus,extended};
+  const viewPresets=applyPresetOverrides({focus,extended,all:columns.map(col=>col.key)},columns,readJson(scopedKey(PRESET_KEYS_PREFIX,scope,page)));
   let preset='focus';
   if(viewPresets){
     const saved=loadPreset(scope,page),fallback=['focus','extended','all'].includes(input.defaultPreset)?input.defaultPreset:'focus';
     preset=saved||fallback;
   }
-  const initialVisible=viewPresets&&preset!=='custom'?(preset==='all'?columns.map(col=>col.key):viewPresets[preset])
+  const initialVisible=viewPresets&&preset!=='custom'?viewPresets[preset]
     :loadVisible(scope,page,columns,input.defaultVisible||input.initialVisible);
   const allowed=new Set(columns.map(col=>col.key));
   const requiredVisible=[...new Set((Array.isArray(input.requiredVisible)?input.requiredVisible:[]).filter(key=>allowed.has(key)))];
@@ -1023,11 +1219,12 @@ function open(options){
     subtitle:clean(input.subtitle),note:clean(input.note),fileName:input.fileName||input.title,
     rows,columns,visible,width:loadWidth(page)||Math.min(1600,root.innerWidth*0.96),
     tableSetup:null,viewPresets,contextKeys,preset,flatColumns:input.flatColumns===true,requiredVisible:new Set(requiredVisible),
+    layoutPrefs:loadLayoutPrefs(scope,page),layoutDraft:null,fieldsOpen:false,fieldsQuery:'',fieldsExpanded:new Set(),
     colWidths:loadColWidths(scope,page),autoWidths:null,filters:new Map(),filterVersion:0,
     rowIds:new WeakMap(),rowSeq:0,renderedColumns:[],
     images:input.images!==false,search:'',limit:RENDER_CHUNK,searchIndex:null,filterCache:null,searchTimer:0,actions:Array.isArray(input.actions)?input.actions:[],
     rowActions:Array.isArray(input.rowActions)?input.rowActions:[],
-    exporter:typeof input.exporter==='function'?input.exporter:null
+    exporter:typeof input.exporter==='function'?input.exporter:null,openInput:input
   };
   // Yeni rapor eski raporun hücre seçimini devralmaz (satır kimlikleri raporla sıfırlanır).
   root.BLGridClipboard?.clear?.(CLIPBOARD_TABLE_ID);
@@ -1051,6 +1248,11 @@ function detailModuleFor(input,page){
   try{return detailModule();}finally{active=previous;}
 }
 function close(options={}){releaseVirtualBody(document.getElementById(CLIPBOARD_TABLE_ID));if(active&&active.searchTimer)clearTimeout(active.searchTimer);active?.exportOperation?.cancel();if(typeof root.closeHeaderFilter==='function')root.closeHeaderFilter();active=null;const host=document.getElementById('blSharedDetailDrawer');if(host){root.BLLayerSystem?.closeDialog?.(host,{restoreFocus:options.restoreFocus!==false});host.classList.remove('is-open');host.setAttribute('aria-hidden','true');}}
+/* Escape / katman kapatma: açık Alanlar ekranı önce kapanır, çekmece ikinci Escape ile. */
+function dismiss(){
+  if(active?.fieldsOpen){active.fieldsOpen=false;renderFieldsMenu();document.querySelector('#blSharedDetailDrawer [data-bl-detail-fields]')?.focus();return;}
+  close();
+}
 document.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!active||event.defaultPrevented)return;
   // Çekmecenin üstünde başka bir pencere (örn. PLM Operasyon Merkezi) varsa Escape onundur.
@@ -1058,8 +1260,12 @@ document.addEventListener('keydown',event=>{
   if(host&&root.BLLayerSystem?.isTopDialog&&!root.BLLayerSystem.isTopDialog(host))return;
   // Açık sütun filtresi paneli önce kapanır; çekmece ikinci Escape ile kapanır.
   if(document.querySelector('.colFilterPanel')){if(typeof root.closeHeaderFilter==='function')root.closeHeaderFilter();return;}
-  close();
+  dismiss();
 });
+document.addEventListener('pointerdown',event=>{
+  if(!active?.fieldsOpen||event.target.closest?.('[data-bl-detail-fields-menu],[data-bl-detail-fields]'))return;
+  active.fieldsOpen=false;renderFieldsMenu();
+},true);
 document.addEventListener('copy',event=>{
   if(!event.defaultPrevented&&!root.BLGridClipboard?.nativeEditingTarget(event.target))document.getElementById(CLIPBOARD_TABLE_ID)?._blFinishNative?.();
 },true);

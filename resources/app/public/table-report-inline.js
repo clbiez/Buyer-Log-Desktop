@@ -12,7 +12,10 @@ const STORE_PREFIX='buyerlog.tableReportMode.v1.';
 const CHUNK=300;
 const adapters=new Map(),dirty=new Set(),limits=new Map(),drafts=new Map(),contexts=new Map();
 const pendingImageFits=new Set();
-let drag=null;
+// Hücre içi düzen motoru alt detay raporlarıyla ortaktır (detail-report-layout.js).
+const engine=()=>root.BLDetailReportLayout;
+const groupProjection=columns=>engine().groupProjection(columns),orderedLines=(col,prefs)=>engine().orderedLines(col,prefs);
+function editorHtml(col,index){return engine().editorHtml(col,index,L,esc);}
 let frame=0,sharedLayouts=readLayout(STORE_PREFIX+'shared.v1'),sharedRequest=null,sharedLoaded=false,sharedGeneration=0,sharedAgain=false;
 function sharedSlot(key,adapter){return key+'.'+(adapter.view?.()||'custom');}
 function sharedEntry(key,adapter){return sharedLayouts?.slots?.[sharedSlot(key,adapter)]||null;}
@@ -68,22 +71,6 @@ function host(key,adapter,create){
 function assignHtml(node,html){if(node._blReportHtml===html)return false;node.innerHTML=html;node._blReportHtml=html;return true;}
 function assignText(node,text){if(node.textContent!==text)node.textContent=text;}
 function labels(){return {identity:L('Sipariş / Model','Order / Model'),buyer:L('Buyer / Grup','Buyer / Group'),supplier:L('Üretici / Sezon','Manufacturer / Season'),status:L('Durum / Portföy','Status / Portfolio'),context:L('Sevkiyat / Rota','Shipment / Route')};}
-/* Sütun ana başlıkları (tablonun grup satırı) raporun sütunlarıdır: başlık satırındaki her ardışık
-   grup tek rapor sütunu olur, alanları tablodaki sırayla alt alta durur (ilk alan birincil satır).
-   Ana başlığı olmayan sütun tek başına kalır. Sayısal tek alanlı sütun sağa hizalanır. */
-const NUMERIC_TYPES=new Set(['integer','quantity','decimal','currency','percentage','number']);
-function groupProjection(columns){
-  const out=[];
-  for(const col of columns){
-    const group=clean(col.group),last=out[out.length-1];
-    if(group&&last&&last.group===group){last.fields.push(col);continue;}
-    out.push({key:'__report_group_'+out.length+'_'+(group||col.key),layoutId:JSON.stringify([col.groupId||group||col.key,out.filter(item=>(item.groupId||item.group)===(col.groupId||group)).length]),groupId:col.groupId,label:group||col.label,group,fields:[col]});
-  }
-  return out.map(col=>{
-    const numeric=col.fields.length===1&&NUMERIC_TYPES.has(String(col.fields[0].dataType||col.fields[0].type||''));
-    return {...col,reportRole:numeric?'number':'field',widthPx:col.fields.length>1?Math.min(320,150+col.fields.length*14):(numeric?110:140)};
-  });
-}
 function cellText(field,row){try{const text=clean(field.text(row));return text==='—'?'':text;}catch(_){return '';}}
 function preferenceKey(key,adapter){return STORE_PREFIX+'layout.'+key+'.'+(adapter.view?.()||'custom');}
 function readLayout(id){try{const value=JSON.parse(store().getItem(id)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch(_){return {};}}
@@ -92,17 +79,6 @@ function effectiveLayout(personal,shared){
   if(personal.version!==2)return shared?common:personal;
   const own=personal.layout;
   return personal.sharedId===(shared?.id||'')&&own&&typeof own==='object'&&!Array.isArray(own)?own:common;
-}
-function orderedLines(col,prefs){
-  const fields=new Map(col.fields.map(field=>[field.key,field])),seen=new Set();
-  const saved=prefs[col.layoutId||col.key];
-  if(!Array.isArray(saved))return [[col.fields[0]].filter(Boolean),col.fields.slice(1),[]];
-  const lines=[0,1,2].map(i=>(Array.isArray(saved[i])?saved[i]:[]).flatMap(key=>{
-    if(seen.has(key)||!fields.has(key))return [];seen.add(key);return [fields.get(key)];
-  }));
-  // Hidden or late-loaded fields keep saved positions; genuinely new fields append below.
-  col.fields.forEach(field=>{if(!seen.has(field.key))lines[1].push(field);});
-  return lines;
 }
 function layoutFor(key){const context=contexts.get(key);return drafts.get(key)?.value||context?.saved||{};}
 function cellHtml(col,row,moduleId){
@@ -118,18 +94,10 @@ function cellHtml(col,row,moduleId){
   }).join('');
   return html||'—';
 }
-function editorHtml(col,index){
-  return '<td><div class="blReportCellEditor" data-tr-group="'+index+'">'+col.lines.map((fields,line)=>
-    '<div class="blReportDropLine" data-tr-line="'+line+'"><small>'+esc(line===0?L('Ana bilgi','Primary'):line===1?L('2. satır','Line 2'):L('3. satır','Line 3'))+'</small>'+fields.map(field=>
-      '<button type="button" class="tbtn blReportField" draggable="true" data-tr-field="'+esc(field.key)+'" title="'+esc(L('Sürükleyin veya Alt + ok tuşlarıyla taşıyın','Drag or move with Alt + arrow keys'))+'">⠿ '+esc(field.label)+'</button>').join('')+'</div>').join('')+'</div></td>';
-}
 function moveField(key,group,field,line,before){
   const context=contexts.get(key),draft=drafts.get(key),col=context?.projected[group];
-  if(!draft||draft.saving||!col||!col.fields.some(item=>item.key===field)||line<0||line>2)return;
-  const lines=orderedLines(col,draft.value).map(items=>items.map(item=>item.key).filter(k=>k!==field));
-  const index=before?lines[line].indexOf(before):-1;lines[line].splice(index<0?lines[line].length:index,0,field);
-  const previous=draft.value[col.layoutId||col.key];
-  if(Array.isArray(previous)){const visible=new Set(col.fields.map(item=>item.key));previous.slice(0,3).forEach((items,i)=>{if(Array.isArray(items))items.forEach((item,j)=>{if(!visible.has(item)&&typeof item==='string')lines[i].splice(Math.min(j,lines[i].length),0,item);});});}
+  if(!draft||draft.saving||!col)return;
+  const lines=engine().moveFieldLines(col,draft.value,field,line,before);if(!lines)return;
   draft.error='';draft.value={...draft.value,[col.layoutId||col.key]:lines};render(key);
   const el=host(key,adapters.get(key),false);
   [...(el?.querySelectorAll('[data-tr-field]')||[])].find(button=>button.dataset.trField===field&&Number(button.closest('[data-tr-group]').dataset.trGroup)===group)?.focus({preventScroll:true});
@@ -166,35 +134,11 @@ function bindLayoutEvents(el,key,adapter){
     }
     render(key);if(action==='edit')root.BLMotionPlus?.play('card',el.querySelector('.blReportLayoutRow'));
   });
-  el.addEventListener('dragstart',event=>{
-    const field=event.target.closest('[data-tr-field]');if(!field)return;
-    drag={key,group:Number(field.closest('[data-tr-group]').dataset.trGroup),field:field.dataset.trField};
-    event.dataTransfer?.setData('text/plain',drag.field);if(event.dataTransfer)event.dataTransfer.effectAllowed='move';
-  });
-  el.addEventListener('dragover',event=>{
-    const zone=event.target.closest('[data-tr-line]');
-    if(!zone||drag?.key!==key||Number(zone.closest('[data-tr-group]').dataset.trGroup)!==drag.group)return;
-    event.preventDefault();el.querySelectorAll('.isDropTarget').forEach(node=>node.classList.remove('isDropTarget'));zone.classList.add('isDropTarget');
-  });
-  el.addEventListener('dragleave',event=>{const zone=event.target.closest('[data-tr-line]');if(zone&&!zone.contains(event.relatedTarget))zone.classList.remove('isDropTarget');});
-  el.addEventListener('drop',event=>{
-    const zone=event.target.closest('[data-tr-line]');
-    if(!zone||drag?.key!==key||Number(zone.closest('[data-tr-group]').dataset.trGroup)!==drag.group)return;
-    event.preventDefault();const target=event.target.closest('[data-tr-field]');
-    let before=target?.dataset.trField;
-    if(target&&event.clientY>target.getBoundingClientRect().top+target.offsetHeight/2)before=target.nextElementSibling?.dataset.trField;
-    if(before!==drag.field)moveField(key,drag.group,drag.field,Number(zone.dataset.trLine),before);
-    drag=null;
-  });
-  el.addEventListener('dragend',()=>{drag=null;el.querySelectorAll('.isDropTarget').forEach(node=>node.classList.remove('isDropTarget'));});
-  el.addEventListener('keydown',event=>{
-    const button=event.target.closest('[data-tr-field]');if(!button||!event.altKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
-    event.preventDefault();event.stopPropagation();
-    const group=Number(button.closest('[data-tr-group]').dataset.trGroup),line=Number(button.closest('[data-tr-line]').dataset.trLine);
-    const col=contexts.get(key).projected[group],lines=orderedLines(col,layoutFor(key)),fields=lines[line],index=fields.findIndex(field=>field.key===button.dataset.trField);
-    if(event.key==='ArrowLeft'||event.key==='ArrowRight')moveField(key,group,button.dataset.trField,Math.max(0,Math.min(2,line+(event.key==='ArrowLeft'?-1:1))));
-    else if(event.key==='ArrowUp'&&index>0)moveField(key,group,button.dataset.trField,line,fields[index-1].key);
-    else if(event.key==='ArrowDown'&&index<fields.length-1)moveField(key,group,button.dataset.trField,line,fields[index+2]?.key);
+  engine().bindEditor(el,{
+    editing:()=>drafts.has(key),
+    column:group=>contexts.get(key)?.projected[group],
+    prefs:()=>layoutFor(key),
+    move:(group,field,line,before)=>moveField(key,group,field,line,before)
   });
   el.addEventListener('change',event=>{
     const checkbox=event.target.closest('[data-tr-check]');if(!checkbox)return;
@@ -359,7 +303,7 @@ function render(key){
   let hint=el.querySelector('[data-tr-hint]');
   if(!hint){hint=doc.createElement('div');hint.dataset.trHint='';hint.className='blReportLayoutHint';el.querySelector('.blTableReportBar').after(hint);}
   if(hint.hidden===editing)hint.hidden=!editing;
-  assignText(hint,drafts.get(key)?.error||L('Alanları hücre içinde sürükleyin. İlk satır ana bilgidir; düzen tüm kayıtlara uygulanır. Klavye: Alt + yukarı/aşağı ile sırala, Alt + sol/sağ ile satır değiştir.','Drag fields inside each cell. The first line is primary; the layout applies to every record. Keyboard: Alt + up/down to reorder, Alt + left/right to change lines.'));
+  assignText(hint,drafts.get(key)?.error||engine().editorHint(L));
   syncRowSelection(table,context,adapter);
   if(bodyChanged&&root.BLGridClipboard?.state('blTableReport-'+key))root.BLGridClipboard.afterRender('blTableReport-'+key);
   assignText(el.querySelector('[data-tr-title]'),L('Rapor görünümü','Report view'));

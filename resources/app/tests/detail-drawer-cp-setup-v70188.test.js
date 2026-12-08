@@ -41,7 +41,9 @@ test('shared detail drawer keeps the CP catalog but applies its own report layou
   assert.ok(DRAWER.includes('tableSetup:null,viewPresets'));
   assert.ok(DRAWER.includes("setupPresetKeys(setup,'extended')"));
   assert.ok(DRAWER.includes('...setupColumns,...contextColumns')); 
-  assert.ok(DRAWER.includes('BLDetailReportLayout.project'));
+  // Rapor görünümüyle aynı projeksiyon: başlık grupları varsa onlar, yoksa ortak rol grupları.
+  assert.ok(DRAWER.includes('layout.groupProjection(current)'));
+  assert.ok(DRAWER.includes('layout.project(current,detailModule()'));
   assert.ok(DRAWER.includes('data-bl-detail-stats'));
   assert.ok(VISUAL.includes('.blDetailViewPreset[aria-pressed="true"]'));
   assert.ok((CSS+VISUAL).includes('.blDetailGroupRow'));

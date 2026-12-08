@@ -59,7 +59,8 @@ test('inline report stacks fields by the table column main headers, stays read-o
   // Column main headers decide what stacks: each consecutive header group is one report column;
   // the shared role projection is only the fallback for tables without header groups.
   assert.match(src, /const projected=columns\.some\(col=>clean\(col\.group\)\)\?groupProjection\(columns\):\n    layout\?layout\.project\(columns,moduleId,canonical,labels\(\)\)/);
-  assert.match(src, /if\(group&&last&&last\.group===group\)\{last\.fields\.push\(col\);continue;\}/);
+  // Gruplama motoru alt detay raporlarıyla ortaktır.
+  assert.match(read('detail-report-layout.js'), /if\(group&&last&&last\.group===group\)\{last\.fields\.push\(col\);continue;\}/);
   const app = read('app-main.js');
   assert.match(app, /map\(col=>\(\{key:col\.key,label:col\.label,group:col\.group,groupId:col\.groupId,/);
   assert.match(app, /group:tableColumnGroupLabel\(kolColumnGroupFor\(d\.k,order\)\)/);

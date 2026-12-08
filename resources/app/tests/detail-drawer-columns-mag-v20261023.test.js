@@ -51,5 +51,6 @@ test('header and Columns popovers outrank sticky table headers across all shared
   assert.ok(z('.blDetailDrawerHead')>z('.blDetailDrawerSubbar'));
   assert.ok(z('.blDetailDrawerSubbar')>z('.blDetailTable thead th'));
   assert.equal(z('.blDetailTableWrap'),0);
-  assert.match(CSS,/\.blDetailColumnPanel\{[^}]*overflow:auto/);
+  // Sütun seçimi CP/Orders Alanlar ekranının kaydırılabilir listesini kullanır.
+  assert.match(fs.readFileSync(path.join(__dirname,'..','public','app.css'),'utf8'),/\.tableFieldsList\{[^}]*overflow:auto/);
 });
