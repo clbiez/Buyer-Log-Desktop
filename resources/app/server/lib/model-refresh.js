@@ -1196,6 +1196,16 @@ async function queryConnectionRows(item, options = {}) {
   const fabricPromise = fabricBuilt
     ? runBuilt(fabricBuilt).then(value => ({ value, ms: Date.now() - fabricStartedMs }), error => ({ error, ms: Date.now() - fabricStartedMs }))
     : null;
+  // Canlı ilerleme: model sorgusu dakikalar sürebilir; ayrıntılı bileşen
+  // süreleri ancak sorgu bittiğinde ölçülür. Bu başlangıç/bitiş çifti yenileme
+  // panelinin "şu an ne çalışıyor" bilgisini sorgu sürerken gösterebilmesi için.
+  let liveQueryEnded = false;
+  const endLiveQuery = error => {
+    if (liveQueryEnded || !telemetry) return;
+    liveQueryEnded = true;
+    telemetry({ type:'end', category:'query', connection:label, source:normalizedRole(item), operation:'model-query', timestampMs:Date.now(), durationMs:Date.now() - queryStartedMs, ...(error ? { error:String(error && error.message || error) } : {}) });
+  };
+  if (telemetry) telemetry({ type:'start', category:'query', connection:label, source:normalizedRole(item), operation:'model-query', timestampMs:queryStartedMs });
   let result;
   try {
     try {
@@ -1237,6 +1247,7 @@ async function queryConnectionRows(item, options = {}) {
       }
     }
     if (error) {
+    endLiveQuery(error);
     if (telemetry) telemetry({ type:'measure', category:'query', connection:label, operation:'model-query-failed', timestampMs:queryStartedMs, durationMs:Date.now() - queryStartedMs, error:String(error && error.message || error) });
     const repairAction = fieldMappingRepairFromError(item, error);
     if (repairAction && repairAction.sourceId && repairAction.header) {
@@ -1253,6 +1264,7 @@ async function queryConnectionRows(item, options = {}) {
     throw error;
     }
   }
+  endLiveQuery(null);
   const providerMs = Number(result.elapsedMs) || 0;
   const parseMs = Number(result.parseMs) || 0;
   const connectionOpenMs = Number(result.connectionOpenMs) || 0;

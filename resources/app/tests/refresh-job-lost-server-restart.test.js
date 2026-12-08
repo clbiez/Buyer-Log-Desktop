@@ -24,6 +24,7 @@ function watcher(responses, lang = 'tr') {
     document: { getElementById: () => null }, window: {},
     fmtDurationSn: ms => `${ms}`, refreshEtaRangeText: () => '', updateSourceRefreshTimerDisplays() {},
     refreshStagesModalOpen: () => false, renderRefreshStagesBody() {},
+    setRefreshJobState(job) { context.window.BL_REFRESH_JOB_STATE = job; },
     setTimeout: fn => { fn(); return 0; },
     fetch: async () => {
       const next = responses[Math.min(calls.fetch++, responses.length - 1)];

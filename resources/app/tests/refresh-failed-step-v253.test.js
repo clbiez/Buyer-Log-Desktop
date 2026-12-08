@@ -21,8 +21,8 @@ const ROOT = path.join(__dirname, '..');
 const APP = fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8');
 const CSS = require('./helpers/manifest-css')(['ui-tokens.css','app.css','design.css','experience.css','ui-components.css'] );
 const source = APP.slice(APP.indexOf('function refreshCompactConnectionKind'), APP.indexOf('function refreshCompactStepHtml'));
-const ctx = {};
-vm.runInNewContext(`${source};this.stageIndex=refreshCompactStageIndex;`, ctx);
+const ctx = { WeakMap, Date, Math, Number, String, Array, window: {} };
+vm.runInNewContext(`${source};this.steps=job=>refreshCompactStepStates(job).map(step=>step.state);`, ctx);
 
 const asasFailedJob = {
   running: false, phase: 'error', error: 'There\'s not enough memory to complete this operation.',
@@ -34,11 +34,11 @@ const asasFailedJob = {
 };
 
 test('v7.0.253 ASAS sorgusunda düşen yenileme 1. adımda kalır, 3. adıma atlamaz', () => {
-  assert.equal(ctx.stageIndex(asasFailedJob), 1);
+  assert.deepEqual([...ctx.steps(asasFailedJob)], ['failed', 'pending', 'pending']);
 });
 
 test('v7.0.253 kaydetme sırasında düşen yenileme 3. adımda gösterilir', () => {
-  assert.equal(ctx.stageIndex({ ...asasFailedJob, phases: [{ phase: 'database' }, { phase: 'comparing' }, { phase: 'saving' }] }), 3);
+  assert.deepEqual([...ctx.steps({ ...asasFailedJob, operations: [], phases: [{ phase: 'database' }, { phase: 'comparing' }, { phase: 'saving' }] })].slice(2), ['failed']);
 });
 
 test('v7.0.253 başarısız adım dönen nokta yerine başarısız durumla çizilir', () => {

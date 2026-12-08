@@ -9961,13 +9961,14 @@ function recordRefreshTelemetry(id, event = {}) {
   const category = String(event.category || 'wait');
   const durationMs = Math.max(0, Number(event.durationMs) || 0);
   const error = event.error ? String(event.error).replace(/\s+/g, ' ').slice(0, 500) : '';
+  const source = ['asas', 'antrepo'].includes(event.source) ? event.source : null;
   if (type === 'start') console.log(`[${timestamp}] [${connection}] [${operation}] START category=${category}`);
   else console.log(`[${timestamp}] [${connection}] [${operation}] END duration=${durationMs}ms category=${category}${error ? ` error=${error}` : ''}`);
 
   const job = refreshJobs.get(id);
   if (!job) return;
   if (!Array.isArray(job.operations)) job.operations = [];
-  job.operations.push({ type, timestamp, timestampMs, connection, operation, category, durationMs:type === 'end' ? durationMs : null, error:error || null });
+  job.operations.push({ type, timestamp, timestampMs, connection, operation, category, ...(source ? { source } : {}), durationMs:type === 'end' ? durationMs : null, error:error || null });
   if (job.operations.length > 400) job.operations.splice(0, job.operations.length - 400);
 }
 
@@ -10000,6 +10001,27 @@ async function runRefreshTelemetry(telemetry, connection, operation, category, t
   }
 }
 
+// Hâlâ açık (start'ı gelmiş, end'i gelmemiş) işlemler. Süre sunucu saatiyle
+// hesaplanır; istemci saati farklı olsa bile panel doğru süreyi gösterir.
+function refreshActiveOperations(job, nowMs = Date.now()) {
+  if (!job || !job.running || !Array.isArray(job.operations)) return [];
+  const open = new Map();
+  for (const item of job.operations) {
+    if (!item) continue;
+    const key = `${item.connection}\u0000${item.operation}`;
+    if (item.type === 'start') open.set(key, item);
+    else if (item.type === 'end') open.delete(key);
+  }
+  return Array.from(open.values()).map(item => ({
+    connection: item.connection,
+    operation: item.operation,
+    category: item.category,
+    source: item.source || null,
+    startedAt: item.timestamp,
+    elapsedMs: Math.max(0, nowMs - (Number(item.timestampMs) || nowMs)),
+  }));
+}
+
 function refreshJobState(id) {
   const job = refreshJobs.get(id);
   if (!job) return { running: false, phase: 'idle', jobId: null, serverInstanceId: SERVER_INSTANCE_ID };
@@ -10024,6 +10046,7 @@ function refreshJobState(id) {
     sourceRequest:job.sourceRequest||null,
     connections: job.connections || null,
     operations: Array.isArray(job.operations) ? job.operations.slice(-400) : [],
+    activeOperations: refreshActiveOperations(job),
     excelWorkers: job.excelWorkers || null,
     // Aşama dökümü: sayaç panelinde adım adım gösterilir.
     phases: Array.isArray(job.phases) ? job.phases.map(item => ({

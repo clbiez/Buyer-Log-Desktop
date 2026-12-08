@@ -12,7 +12,7 @@ test('refresh progress is compact and groups the workflow into three user-facing
   assert.match(body,/IAS Verisi Çekiliyor/);
   assert.match(body,/Denetleme ve Kaydetme/);
   assert.match(body,/Karşılaştırma · kaydetme · önbellek · tamamlama/);
-  assert.match(body,/refreshCompactStageIndex/);
+  assert.match(body,/refreshCompactStepStates/);
   assert.doesNotMatch(body,/refreshStageTable/);
 });
 test('technical timing remains available behind details and keeps the user open state across live rerenders',()=>{
