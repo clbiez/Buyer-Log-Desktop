@@ -30,8 +30,8 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
    çalışır; yalnız kullanıcılar arası aktarılması GEREKEN iş verisi buradan
    geçer:
      - cp-order:*            → Ex-Factory revizeleri (dates), Sub-Manufacturer,
-                               Supp. FOB (+ meta), Importance. Notlar, teslim tipi,
-                               shortage vb. yereldir.
+                               Supp. FOB (+ meta), Importance, manuel statü,
+                               eksik adet işareti. Notlar, teslim tipi vb. yereldir.
      - store:email-groups    → Manufacturers e-posta rehberi (kimlikle
                                birleşir, aynı alan yarışı çakışma üretmez).
    Koleksiyon kendi sahip-bazlı replikasyonuyla, görünüm/filtre ön ayarları
@@ -39,7 +39,10 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
    endeksmatik, yol süreleri, DTR/Non-DTR, fiyat kuralları) bu kanaldan HİÇ
    geçmez: yalnız Moderatörün yayımladığı Master checkpoint'ten alınır. */
 // 'status': manuel statü (statusmap) ekipçe paylaşılır; yazma yetkisi diğer paylaşılan alanlar gibi sipariş sahibindedir.
-const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status']);
+// 'shortage': eksik adet işareti (shortagemap) bakiyenin Backlog/CP/rapor statüsünü belirler; yerel kalınca diğer
+// kullanıcılar aynı siparişi "Üretimde" görüyordu. Ekipçe paylaşılır, yazma sipariş sahibindedir.
+// Tek kaynak: local-db SHARED_CP_FIELDS ve server.js rejectSharedOwnerWrites bu kümeyi okur.
+const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage']);
 const PEER_DOCUMENTS = new Set(['store:email-groups.json']);
 const META_FIELD = /^_/;
 const SECRET_KEY = /(password|passphrase|secret|token|authorization|cookie|credential|private.?key|client.?secret|api.?key)/i;

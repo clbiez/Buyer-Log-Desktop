@@ -6481,10 +6481,10 @@ function rejectUnauthorizedOrders(req, res, orderCodes) {
 }
 
 function rejectSharedOwnerWrites(req, res, items) {
-  const fields = ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status'];
+  const fields = sharedSyncPolicy.PEER_CP_FIELDS;
   const denied = (items || []).filter(item => {
     const patch = item.patch || item;
-    if (!fields.some(field => Object.hasOwn(patch, field))) return false;
+    if (![...fields].some(field => Object.hasOwn(patch, field))) return false;
     const code = item.orderCode;
     // Same key rule as db.overrideWriteKey: a line needs model AND colour.
     const recordId = `cp-order:${patch.model && patch.ccode ? parseLib.orderLineKey(code, patch.model, patch.ccode) : code}`;
