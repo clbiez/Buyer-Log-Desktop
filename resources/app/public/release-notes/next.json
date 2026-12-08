@@ -86,6 +86,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-order-notes-team-shared",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker / Backlog",
+        "en": "CP Tracker / Backlog"
+      },
+      "title": {
+        "tr": "Sipariş notları ekiple paylaşılır",
+        "en": "Order notes are shared with the team"
+      },
+      "body": {
+        "tr": "CP'deki Notes ve Ek Notlar sütunlarına yazdığınız not artık ekip arkadaşlarınıza da ulaşır ve Backlog raporunun buying note sütununda görünür. Siparişi düzenleme yetkisi olan herkes notu yazabilir; iki kişi aynı notu aynı anda değiştirirse hangisinin kalacağı sorulur. Bu sürümden önce yazılmış notlar kendiliğinden paylaşılmaz, çünkü yalnız size görünür diye yazılmış olabilirler: paylaşmak istediğiniz notu bir kez açıp kaydedin. Kişisel not sütunu ve kullanıcı tanımlı not sütunları yerel kalır.",
+        "en": "Notes you write in the Notes and Notes 2 columns in CP now reach your teammates and appear in the buying note column of the Backlog report. Anyone allowed to edit the order can write the note; if two people change the same note at the same time, you are asked which one to keep. Notes written before this version are not shared automatically, because they may have been written as private: open and save a note once to share it. The personal note column and user-defined note columns stay local."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

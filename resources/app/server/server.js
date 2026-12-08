@@ -95,7 +95,7 @@ if (backendCompileCacheState.status !== 'disabled') markStartup('COMPILE_CACHE_'
 const localDb = createLocalDb(LOCAL_DB_FILE, { trace:markStartup, cooperativeLoad:true, encodeSnapshot:(state,options)=>require('./lib/compute-runtime').getComputeService().encodeLocalDbSnapshot(state,options) });
 let rejectedOwnerDeltas = 0;
 function sharedHubDeltaFilter(direction) {
-  return deltas => sharedSyncPolicy.filterDeltas(filterCollectionWorkspaceDeltas(deltas), direction).filter(delta => {
+  return deltas => { const stripped = new Map(); return sharedSyncPolicy.filterDeltas(filterCollectionWorkspaceDeltas(deltas), direction).filter(delta => {
     if(String(delta.id||'').startsWith('license-card:')){
       const profile=userAccess.profileById(delta.userId);
       if(profile&&userAccess.hasPermission(profile,'manageBusinessRules'))return true;
@@ -107,9 +107,14 @@ function sharedHubDeltaFilter(direction) {
     if (!String(delta.id || '').startsWith('cp-order:')) return true;
     const decision = userAccess.sharedOwnerOf(delta.id, delta.userId);
     if (!decision.known || decision.allowed) return true;
-    if (direction === 'incoming') { rejectedOwnerDeltas++; markStartup('SYNC_OWNER_PATCH_REJECTED', { deviceId:delta.deviceId, userId:delta.userId, orderCode:decision.orderCode }); }
+    // Sahip olmayanın paketinde sahibe bağlı alanlar düşer; ortak alan (not) taşınır.
+    const shared = sharedSyncPolicy.withoutOwnerCpFields(delta);
+    const payload = delta.patch || delta.value || {};
+    const ownerFieldDropped = Object.keys(payload).some(key => sharedSyncPolicy.OWNER_CP_FIELDS.has(key));
+    if (direction === 'incoming' && ownerFieldDropped) { rejectedOwnerDeltas++; markStartup('SYNC_OWNER_PATCH_REJECTED', { deviceId:delta.deviceId, userId:delta.userId, orderCode:decision.orderCode }); }
+    if (shared) { stripped.set(delta, shared); return true; }
     return false;
-  });
+  }).map(delta => stripped.get(delta) || delta); };
 }
 // Ortak klasöre hiç gitmeyecek yerel yazım "bekleyen değişiklik" sayılmaz;
 // yazıldığı anda yerel olarak kapanır (bkz. shared-sync-policy izin listesi).
@@ -1136,10 +1141,22 @@ async function applyMissingCheckpointRecords(area, root, hub, state, remote) {
     for (const id of recoverIds) {
       // Ortak ayar kopyası yalnız ortak alanları taşır: yerel kayda birleşir
       // (cihaz/iş alanları korunur). CP satırı da yalnız paylaşılan alanlarını
-      // taşır; yerel notlar korunur. Diğer iş kaydı checkpoint'in tam kopyasıdır.
+      // taşır. Diğer iş kaydı checkpoint'in tam kopyasıdır.
+      const notesHold = area !== 'master' && /^cp-order:/.test(id) ? sharedSyncPolicy.preShareNotesHold(next.records[id], remoteRecords[id]) : null;
       next.records[id] = area === 'master' || /^cp-order:/.test(id)
         ? sharedSyncPolicy.mergeCheckpointRecord(next.records[id], remoteRecords[id])
         : JSON.parse(JSON.stringify(remoteRecords[id]));
+      if (notesHold) {
+        // Paylaşım öncesi yerel not checkpoint'teki farklı notla sessizce ezilmez: yerel değer kalır,
+        // kullanıcı alan çakışmasından hangisinin kalacağını seçer.
+        next.records[id].notes = notesHold.current;
+        next.records[id]._fieldWriters = { ...(next.records[id]._fieldWriters || {}), notes:notesHold.writer };
+        next.conflicts = Array.isArray(next.conflicts) ? next.conflicts : [];
+        if (!next.conflicts.some(item => !item.resolved && item.id === id && item.field === 'notes')) {
+          next.conflicts.push({ conflictId:crypto.randomUUID(), eventId:`checkpoint:${id}`, id, type:'field', field:'notes', current:notesHold.current, incoming:notesHold.incoming,
+            currentRevision:Number(next.records[id]._fieldRevisions && next.records[id]._fieldRevisions.notes) || 0, baseRevision:0, at:new Date().toISOString(), resolved:false });
+        }
+      }
       next.revision = Math.max(Number(next.revision) || 0, sharedSyncPolicy.checkpointRecordRevision(remoteRecords[id]));
       delete next.tombstones[id];
       // Checkpoint'ten geri gelen CP satırı da sayfa projeksiyonu anahtarını değiştirir.
@@ -6481,7 +6498,8 @@ function rejectUnauthorizedOrders(req, res, orderCodes) {
 }
 
 function rejectSharedOwnerWrites(req, res, items) {
-  const fields = sharedSyncPolicy.PEER_CP_FIELDS;
+  // Yalnız sahibe bağlı paylaşılan alanlar; ortak not (notes) sahip kuralına girmez.
+  const fields = sharedSyncPolicy.OWNER_CP_FIELDS;
   const denied = (items || []).filter(item => {
     const patch = item.patch || item;
     if (![...fields].some(field => Object.hasOwn(patch, field))) return false;

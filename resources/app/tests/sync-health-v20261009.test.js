@@ -20,13 +20,14 @@ function report(overrides = {}) {
 
 test('digest ignores device metadata, local CP fields, rules and non-peer documents', () => {
   const first = digest({
-    'cp-order:1': { dates: { ex: '2026-11-01' }, suppFob: 12, notes: 'private', _revision: 4, _fieldWriters: { suppFob: { d: 'a', s: 3 } } },
+    // Yerel CP alanı temsilcisi: teslim tipi (sipariş notu 2026-12-08'den beri paylaşılır).
+    'cp-order:1': { dates: { ex: '2026-11-01' }, suppFob: 12, delivery: 'private', _revision: 4, _fieldWriters: { suppFob: { d: 'a', s: 3 } } },
     'store:settings.json': { modelConnections: ['a'] },
     'store:collection-workspaces/shared-collection.json': { rows: [1] },
-    'cp-order:notes-only': { notes: 'local' },
+    'cp-order:local-only': { delivery: 'local' },
   });
   const second = digest({
-    'cp-order:1': { suppFob: 12, _revision: 99, dates: { ex: '2026-11-01' }, notes: 'different', _fieldWriters: { suppFob: { d: 'b', s: 8 } } },
+    'cp-order:1': { suppFob: 12, _revision: 99, dates: { ex: '2026-11-01' }, delivery: 'different', _fieldWriters: { suppFob: { d: 'b', s: 8 } } },
     'store:settings.json': { modelConnections: ['b'] },
   });
   assert.equal(first.sharedHash, second.sharedHash);
@@ -36,7 +37,7 @@ test('digest ignores device metadata, local CP fields, rules and non-peer docume
 });
 
 test('each allowed CP field contributes to the digest and exact record diff', () => {
-  for (const field of ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta']) {
+  for (const field of ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'notes']) {
     const value = field === 'dates' ? { ex: '2026-11-02' } : field === 'suppFobMeta' ? { source: 'cpupdate' } : 'changed';
     const local = digest({ 'cp-order:1': { suppFob: 1 }, 'cp-order:2': { suppFob: 2 } });
     const remote = digest({ 'cp-order:1': { suppFob: 1, [field]: value }, 'cp-order:2': { suppFob: 2 } });

@@ -84,14 +84,15 @@ test('protocol regression: delayed capability head must not invalidate scoped le
   const [a, b] = simulation.devices;
   // OneDrive copied the peer directory, but its capability head has not arrived.
   await fsp.mkdir(path.join(a.mirror, 'BUYER_LOG_SYNC', 'changes', encodeURIComponent(b.id)), { recursive: true });
-  await a.db.queuePatch({ id: 'cp-order:CAPABILITY-DELAY', patch: { notes: { Notes: 'local only' } } });
+  // Yerel kalan CP alanı: teslim tipi (sipariş notu 2026-12-08'den beri paylaşılır).
+  await a.db.queuePatch({ id: 'cp-order:CAPABILITY-DELAY', patch: { delivery: 'local only' } });
   await a.db.queuePatch({ id: 'cp-order:CAPABILITY-DELAY', patch: { suppFob: 12 } });
   const publication = await a.sync.syncOnce();
   assert.equal(publication.online, true); assert.equal(publication.legacyCompatibilityMode, true);
   await simulation.settle();
   const received = await b.db.read();
   assert.equal(received.records['cp-order:CAPABILITY-DELAY']?.suppFob, 12, 'seed=4404: a legitimately scoped legacy event must be received');
-  assert.equal(received.records['cp-order:CAPABILITY-DELAY'].notes, undefined);
+  assert.equal(received.records['cp-order:CAPABILITY-DELAY'].delivery, undefined);
   const head = JSON.parse(await fsp.readFile(path.join(a.mirror, 'BUYER_LOG_SYNC', 'changes', encodeURIComponent(a.id), '_head.json'), 'utf8'));
   assert.equal(head.latestSequence, 2);
   assert.equal(Number(received.syncCheckpoints[a.id] || 0), head.latestSequence);
@@ -102,7 +103,7 @@ test('protocol regression: valid legacy event after a local-only event cannot cl
   t.after(() => simulation.close());
   const [a, b] = simulation.devices;
   await fsp.mkdir(path.join(a.mirror, 'BUYER_LOG_SYNC', 'changes', encodeURIComponent(b.id)), { recursive: true });
-  await a.db.queuePatch({ id: 'cp-order:LEGACY-GAP', patch: { notes: { Notes: 'private sequence 1' } } });
+  await a.db.queuePatch({ id: 'cp-order:LEGACY-GAP', patch: { delivery: 'private sequence 1' } });
   await a.db.queuePatch({ id: 'cp-order:LEGACY-GAP', patch: { suppFob: 13 } });
   const publication = await a.sync.syncOnce();
   assert.equal(publication.legacyCompatibilityMode, true);

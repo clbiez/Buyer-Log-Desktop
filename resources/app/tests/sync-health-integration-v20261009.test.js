@@ -19,12 +19,12 @@ test('two real devices publish equal settled health outside receiver package dir
     await sync.save(shared);return {db,sync};
   }
   const a=await device('a'),b=await device('b');
-  await a.db.queuePatch({id:'cp-order:123',patch:{suppFob:7,notes:'local'}});
+  await a.db.queuePatch({id:'cp-order:123',patch:{suppFob:7,delivery:'local'}});
   for(const d of [a,b,a,b]){const status=await d.sync.syncOnce();assert.equal(status.online,true,status.lastError);assert.equal(status.corruptPackages,0);}
   const files=await fs.readdir(path.join(shared,'BUYER_LOG_SYNC','health'));assert.equal(files.length,2);
   const reports=await Promise.all(files.map(f=>fs.readFile(path.join(shared,'BUYER_LOG_SYNC','health',f),'utf8').then(JSON.parse)));
   assert.equal(reports[0].sharedHash,reports[1].sharedHash);assert.ok(reports.every(x=>x.settled));
-  const state=await b.db.read();assert.equal(state.records['cp-order:123'].notes,undefined);
+  const state=await b.db.read();assert.equal(state.records['cp-order:123'].delivery,undefined);
 });
 test('optional health I/O failure cannot fail successful sync or its receipt',async t=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'sync-health-failure-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
