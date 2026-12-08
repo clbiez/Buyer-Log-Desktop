@@ -189,3 +189,63 @@ test('iki cihaz: A\'nın notu, B\'nin düzeltmesi ve silme her iki cihaza ulaş�
     }
   } finally { await sim.close(); }
 });
+
+/* TOPLU YAYIM (2026-12-08, ürün sahibi kararı): eski notlar, oturumdaki kullanıcının düzenleyebildiği
+   siparişlerde bir kez yayımlanır. Eşte farklı eski not varsa sessiz ezme yok, alan çakışması açılır. */
+test('toplu yayım: yalnız izin verilen satır yayımlanır, değer aynen kalır, iz gerçek yazara döner', async t => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'buyerlog-notes-publish-'));
+  t.after(() => fsp.rm(root, { recursive: true, force: true }));
+  const db = createLocalDb(path.join(root, 'BuyerLogLocal.db'));
+  const other = 'cp-order:4400001|M|C';
+  await db.queuePatches([
+    { id: ID, patch: { notes: NOTE }, preShareNotes: true },
+    { id: other, patch: { notes: { ...NOTE, Notes: 'başka sipariş' } }, preShareNotes: true },
+    { id: 'cp-order:4400002', patch: { notes: { Notes: '', EkNot: '' } }, preShareNotes: true },
+  ]);
+  const pendingBefore = await db.pendingCount();
+  const result = await db.publishPreShareNotes({ userId: 'u1', allow: id => id === ID });
+  assert.deepStrictEqual(result, { candidates: 1, published: 1, skipped: 0, denied: 1 }, 'boş not aday değildir; yetkisiz satır sayılır');
+  const state = await db.read();
+  assert.deepStrictEqual(state.records[ID].notes, NOTE);
+  assert.equal(state.records[ID]._fieldWriters.notes.d, state.deviceId);
+  assert.ok(policy.isPreShareNotesWriter(state.records[other]._fieldWriters.notes), 'yetkisiz satır yerel kalır');
+  const item = state.journal.at(-1);
+  assert.equal(item.notesShared, true);
+  assert.deepStrictEqual(policy.sanitizeDelta(item, 'outgoing').patch, { notes: NOTE });
+  assert.equal(await db.pendingCount(), pendingBefore + 1, 'tek yayım yazımı kuyruğa girer');
+  assert.deepStrictEqual(await db.publishPreShareNotes({ userId: 'u1', allow: id => id === ID }), { candidates: 0, published: 0, skipped: 0, denied: 1 }, 'tekrar çalışmaz');
+});
+
+test('toplu yayım sunucuda: kullanıcının düzenleme yetkisi, tohumlama sonrası, yarışta eski değer yazılmaz', () => {
+  const server = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
+  const start = server.indexOf('function schedulePreShareNotesPublish');
+  const body = server.slice(start, server.indexOf('\n}\n', start));
+  assert.match(body, /canUserEditOrderCode\(profile, code, \{ manageAll \}\)/);
+  assert.match(body, /!cpSeedSettled/);
+  assert.match(server, /cpSeedSettled = true; preShareNotesPublished\.clear\(\);/);
+  // Yetki görüntüsü ilk istekte boşsa kullanıcı "bitti" sayılmaz; reddedilen satır seyrek yeniden taranır.
+  assert.match(body, /result\.denied \? Date\.now\(\) \+ PRE_SHARE_NOTES_RETRY_MS : Infinity/);
+  const localDb = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'local-db.js'), 'utf8');
+  const fn = localDb.slice(localDb.indexOf('async function publishPreShareNotes'));
+  assert.match(fn.slice(0, fn.indexOf('\n  }\n')), /queuePatches\(items, \{ assertCurrent \}\)/);
+});
+
+test('iki cihaz: A\'nın eski notu yayımlanınca B\'ye ulaşır; B\'nin farklı eski notu ezilmez, çakışma açılır', { timeout: 60000 }, async () => {
+  const sim = await createSimulation({ seed: 81210, devices: 2 });
+  try {
+    await sim.syncRound(); await sim.replicator.flush();
+    const [a, b] = sim.devices;
+    const only = 'cp-order:5500001|M|C';
+    await a.db.queuePatches([{ id: ID, patch: { notes: NOTE }, preShareNotes: true }, { id: only, patch: { notes: { ...NOTE, Notes: 'yalnız A' } }, preShareNotes: true }]);
+    await b.db.queuePatch({ id: ID, patch: { notes: { ...NOTE, Notes: 'B eski notu', NotesBy: 'u2' } }, preShareNotes: true });
+    await sim.settle();
+    assert.equal((await b.db.read()).records[only], undefined, 'yayımdan önce eski not gitmez');
+    await a.db.publishPreShareNotes({ userId: 'user-0' });
+    await sim.settle();
+    const stateB = await b.db.read();
+    assert.equal(stateB.records[only].notes.Notes, 'yalnız A');
+    assert.equal(stateB.records[ID].notes.Notes, 'B eski notu', 'B\'nin notu korunur');
+    const open = stateB.conflicts.filter(item => !item.resolved);
+    assert.equal(open.length, 1); assert.equal(open[0].field, 'notes'); assert.equal(open[0].incoming.Notes, NOTE.Notes);
+  } finally { await sim.close(); }
+});

@@ -2068,13 +2068,22 @@ async function applyMasterCheckpoint(root, hub, localState) {
   if (Object.prototype.hasOwnProperty.call(records, 'merch-calendar:current')) applySharedMerchCalendar();
   return { applied:applied.applied, conflicts:applied.conflicts.length, head:result.head };
 }
+// Paylaşım öncesi notların toplu yayım durumu (bkz. schedulePreShareNotesPublish).
+// Kullanıcı → sonraki tarama zamanı. Yetkisiz kalan satır varsa (ASAS yetki görüntüsü henüz yüklenmemiş
+// olabilir) seyrek yeniden taranır; hepsi yayımlandıysa yeniden tohumlamaya kadar taranmaz.
+const preShareNotesPublished = new Map();
+const PRE_SHARE_NOTES_RETRY_MS = 15 * 60 * 1000;
+let preShareNotesRun = null, cpSeedSettled = false;
 async function activateSharedHubRuntime({ migrateCollection = true, actorId = '' } = {}) {
+  cpSeedSettled = false;
   deltaStore.setMode('delta');
   await deltaStore.hydrate();
   // Existing CP maps are split once into row-level shared records. The legacy
   // overrides projection remains in place for renderer/business compatibility.
   const cpSeed = await cpSharedStore.seedFromOverrides(loadOverrides(), { actor: { id: actorId } });
   if (cpSeed && cpSeed.seeded) markStartup('CP_SHARED_SEEDED', { rows: cpSeed.seeded });
+  // Tohumlanan eski notlar da toplu yayıma girsin: yayım bu noktadan sonra (yeniden) taranır.
+  cpSeedSettled = true; preShareNotesPublished.clear();
   if (migrateCollection) {
     // Shared Hub is a TRANSPORT for Collection owner workspaces, not a new
     // owner. Permissions/replication remain owner-scoped; the historical
@@ -2524,6 +2533,27 @@ app.use((req, res, next) => {
   };
   next();
 });
+/* Paylaşım öncesi notların toplu yayımı: oturumdaki kullanıcının DÜZENLEYEBİLDİĞİ siparişlerin eski notları
+   ilk istekten sonra arka planda bir kez yayımlanır (yetki: Moderatör ASAS sahiplik anlık görüntüsü).
+   Shared Hub çalışma zamanı hazır değilse ya da iş yarıda kalırsa sonraki istekte yeniden denenir. */
+function schedulePreShareNotesPublish(profile) {
+  const userId = profile && profile.id != null ? String(profile.id) : '';
+  if (!userId || !cpSeedSettled || preShareNotesRun || !cpSharedStore.authoritative()) return;
+  if (preShareNotesPublished.has(userId) && Date.now() < preShareNotesPublished.get(userId)) return;
+  preShareNotesRun = (async () => {
+    const manageAll = Boolean(userAccess.hasPermission(profile, 'manageAllOrders'));
+    const allow = id => {
+      const code = overrideScope.orderCodeOfKey(String(id).slice('cp-order:'.length));
+      return code != null && canUserEditOrderCode(profile, code, { manageAll });
+    };
+    const result = await localDb.publishPreShareNotes({ userId, allow });
+    // Yarışta atlanan parti bir sonraki istekte, yetkisiz satırlar seyrek aralıkla yeniden denenir.
+    if (!result.skipped) preShareNotesPublished.set(userId, result.denied ? Date.now() + PRE_SHARE_NOTES_RETRY_MS : Infinity);
+    // Değer aynen yeniden yazılır: bu cihazın ekranı/önbelleği değişmez, yenileme gerekmez.
+    if (result.published || result.skipped) markStartup('CP_PRE_SHARE_NOTES_PUBLISHED', { userId, candidates:result.candidates, published:result.published, skipped:result.skipped });
+  })().catch(error => logRuntimeFailure('preShareNotesPublish', error)).finally(() => { preShareNotesRun = null; });
+}
+app.use((req, res, next) => { if (req.currentUser) setImmediate(() => schedulePreShareNotesPublish(req.currentUser)); next(); });
 app.post('/api/shared-hub/user-bootstrap', express.json({ limit:'8kb' }), async (req, res) => {
   const userId = String(req.currentUser.id);
   // Credentials have already been verified by requireSelection. From this point
