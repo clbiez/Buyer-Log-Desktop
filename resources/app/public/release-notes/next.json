@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "diagnostics-share-report-problem",
+      "type": "feature",
+      "module": {
+        "tr": "Kullanıcı menüsü / Sync",
+        "en": "User menu / Sync"
+      },
+      "title": {
+        "tr": "Sorun Bildir ve ortak klasörde tanı logları",
+        "en": "Report a Problem and diagnostic logs in the shared folder"
+      },
+      "body": {
+        "tr": "Kullanıcı menüsündeki Sorun Bildir ile kısa bir not yazabilirsiniz; not zaman damgasıyla loga işlenir. Her cihaz performans ve hata loglarını maskelenmiş olarak (kullanıcı adı, klasör yolları, bilgisayar adı, e-posta, IP ve şifreler gizlenir) ortak sync klasörüne açılışta ve saatte bir, yalnız değişiklik varsa yazar. Paylaşım varsayılan olarak açıktır ve aynı pencereden kapatılabilir; kapatınca o cihazın paylaşılmış logları silinir. Moderatör, Sync durumu › Cihazlar bölümünde cihazların çökme, donma ve bildirim özetini görür ve tüm cihazların loglarını tek ZIP olarak indirebilir.",
+        "en": "Use Report a Problem in the user menu to write a short note; it is stamped into the log. Each device writes masked performance and error logs (user name, folder paths, computer name, e-mail, IP and passwords are hidden) to the shared sync folder at startup and once an hour, only when something changed. Sharing is on by default and can be turned off in the same window; turning it off deletes that device’s shared logs. In Sync Status › Devices, the Moderator sees each device’s crash, stall and report summary and can download every device’s logs as one ZIP."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
