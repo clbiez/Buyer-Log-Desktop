@@ -76,6 +76,17 @@ test('kolWeightedAverage: CP/Orders getQty ile "Order Quantity" alanını okuyab
   assert.ok(Math.abs(weighted - 13.3333) < 0.001);
 });
 
+test('signed: işaretli sütunda negatif/sıfır değer sayılır, boş değer hariç; varsayılan davranış değişmez', () => {
+  const { kolWeightedAverage, kolArithmeticAverage } = loadAverages();
+  const rows = [{ q: 100, v: 4 }, { q: 300, v: -2 }, { q: 50, v: 0 }, { q: 80, v: null }, { q: 70, v: '' }];
+  const getQty = row => row.q;
+  // (4*100 + -2*300 + 0*50) / 450 = -200/450
+  assert.ok(Math.abs(kolWeightedAverage(rows, r => r.v, getQty, { signed: true }) - (-200 / 450)) < 1e-12);
+  assert.ok(Math.abs(kolArithmeticAverage(rows, r => r.v, { signed: true }) - (2 / 3)) < 1e-12);
+  assert.equal(kolWeightedAverage(rows, r => r.v, getQty), 4);
+  assert.equal(kolArithmeticAverage(rows, r => r.v), 4);
+});
+
 test('kolArithmeticAverage: adetten bağımsız, blank/0 fiyat hariç tutulur', () => {
   const { kolArithmeticAverage } = loadAverages();
   const rows = [{ p: 10 }, { p: 20 }, { p: 0 }, { p: '' }, { p: null }];
@@ -88,16 +99,18 @@ test('cpOrdersAverageFooterCols: yalnız cp/orders için FOB + Supp. FOB tanıml
   const fn = extractFunction(APP, 'cpOrdersAverageFooterCols');
   assert.match(fn, /if\(tableKey!=='cp'&&tableKey!=='orders'\)return null;/);
   assert.match(fn, /const getQty=row=>row&&row\['Order Quantity'\];/);
-  assert.match(fn, /\['FOB \(\$\)',\{label:'FOB',getQty\}\]/);
-  assert.match(fn, /\['Supp\. FOB',\{label:L\('Supp\. FOB'\),getQty\}\]/);
+  assert.match(fn, /\['FOB \(\$\)',\{label:'FOB',getQty,qtyKey:'Order Quantity'\}\]/);
+  assert.match(fn, /\['Supp\. FOB',\{label:L\('Supp\. FOB'\),getQty,qtyKey:'Order Quantity'\}\]/);
+  // FOB sonrası gerçekleşen ortalamaları yalnız Siparişler'e eklenir; CP'ye girmez.
+  assert.match(fn, /if\(tableKey==='orders'&&window\.BLPostFobOrders\)for\(const \[key,spec\] of BLPostFobOrders\.footerEntries\(appLang\)\)out\.set\(key,spec\);/);
 });
 
 test('renderQuantityTotalsFooter: averageCols verilen sütunda kolAverageFooter üretir, toplamı EZMEZ', () => {
   const fn = extractFunction(APP, 'renderQuantityTotalsFooter');
   assert.match(fn, /options\.averageCols instanceof Map/);
-  assert.match(fn, /kolWeightedAverage\(rows,price,averageSpec\.getQty\)/);
-  assert.match(fn, /kolArithmeticAverage\(rows,price\)/);
-  assert.match(fn, /cells\.push\(kolAverageFooter\(weighted,arithmetic,averageSpec\.label\)\);/);
+  assert.match(fn, /kolWeightedAverage\(rows,price,averageSpec\.getQty,signed\)/);
+  assert.match(fn, /kolArithmeticAverage\(rows,price,signed\)/);
+  assert.match(fn, /cells\.push\(kolAverageFooter\(weighted,arithmetic,averageSpec\.label,averageOptions\)\);/);
   // averageCols yoksa (ship, backlog, vb.) eski davranış birebir korunur.
   assert.match(fn, /const averageSpec=averageCols&&averageCols\.get\(c\.k\);/);
 });

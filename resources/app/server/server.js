@@ -332,6 +332,9 @@ const { refreshExcelFile } = require('./lib/refreshExcel');
 const { refreshSourceWorkbooks, computeParseTimeoutMs, computeRefreshTimeoutMs } = require('./lib/source-refresh');
 const { chooseFolderDialog } = require('./lib/chooseFolder');
 const modelQuery = require('./lib/modelQuery');
+const postfobReport = require('./lib/postfob-report');
+const postfobOrders = require('./lib/postfob-orders');
+const postfobOrdersStore = require('./lib/postfob-orders-store');
 const collectionMasterCatalogLib = require('./lib/collection-master-catalog');
 const modelHorizon = require('./lib/modelHorizon');
 const { inspectSourceFilterReadiness, readinessMessage: sourceFilterReadinessMessage } = require('./lib/source-filter-readiness');
@@ -6796,6 +6799,8 @@ require('./routes/read-model-routes')(app, {
   userAccess,
   apiError,
   ensureComputedProjection,
+  // Siparişler: FOB sonrası paketi işçiye ayrı gider; satırlar yalnız sorgu dokununca eklenir.
+  loadSidecar: (req, module) => module === 'orders' ? postfobOrdersPackFor(req.currentUser) : null,
   getComputeReadGuard: () => computeReadGuard,
   runReadModelCompute: readModelPrewarm.runCompute,
 });
@@ -8172,6 +8177,75 @@ async function adoptSavedRuntime(id, runtime, next) {
   return runtime;
 }
 
+/* FOB SONRASI GERÇEKLEŞEN — Buyer Log yenilemesinin üçüncü kaynağı (ASAS, IAS,
+   FOB sonrası). Kullanıcının yüklü sipariş kodları için FiyatMaliyetKontrolRapor
+   küpü kendi Windows kimliğiyle sorgulanır; sonuç sipariş+renk düzeyinde ayrı
+   bir pakete yazılır (lib/postfob-orders-store.js). Paket model snapshot'ına ve
+   ekran önbelleğindeki Siparişler satırlarına girmez; okuma anında yalnız FOB
+   sonrası sütunu görünürken eklenir (public/postfob-orders-view.js attach).
+   Erişim Genel Bakış FOB Sonrası widget'ıyla aynıdır: Genel Bakış alanı +
+   OAB.VIEW. Küpe ulaşılamazsa yenileme başarısız sayılmaz; önceki başarılı
+   paket korunur ve sonuç `status` ile bildirilir.
+   Dönen `write`: yayından SONRA uygulanacak paket değişikliği
+   ({action:'put',pack} | {action:'remove'} | null); iptal edilen yenileme
+   paketi değiştirmez. */
+function postfobOrdersAllowed(profile) {
+  return Boolean(profile && typeof profile === 'object' && userAccess.hasArea(profile, 'overview') && userAccess.hasCapability(profile, 'OAB.VIEW'));
+}
+async function refreshPostFobOrders(id, staged, { currentUser, requestedTargets, signal, markPhase } = {}) {
+  if (!requestedTargets.includes('orders')) return { result: { state: 'skipped', reason: 'target' }, write: null };
+  // Otomasyon/sistem yenilemesinde profil yoksa kişisel küp sorgusu atılmaz; önceki veri kalır.
+  if (!currentUser || typeof currentUser !== 'object') return { result: { state: 'skipped', reason: 'profile' }, write: null };
+  if (!postfobOrdersAllowed(currentUser)) return { result: { state: 'skipped', reason: 'access' }, write: { action: 'remove' } };
+  const orders = staged.asasOrdersByTarget && Array.isArray(staged.asasOrdersByTarget.orders) ? staged.asasOrdersByTarget.orders : (staged.asasOrders || []);
+  const orderCodes = [...new Set(orders.map(order => order && order.ocode).filter(code => code != null && String(code).trim()))];
+  if (!orderCodes.length) return { result: { state: 'done', lines: 0, orderCount: 0 }, write: { action: 'remove' } };
+  if (typeof markPhase === 'function') markPhase('postfob');
+  const started = Date.now();
+  try {
+    const items = loadModelConnections().items;
+    const target = postfobReport.resolveConnection(items);
+    const schema = await modelQuery.discoverSchema({ server: target.server, catalog: target.catalog });
+    const plan = postfobOrders.buildQueries({ liveFields: intakeReport.allowedSchema(schema), orderCodes, horizon: postfobReport.resolveHorizon(items) });
+    const fetched = await postfobOrders.fetchLines({
+      plan, signal, concurrency: 2,
+      runRows: query => modelQuery.runModelRows({ server: target.server, catalog: target.catalog, query: query.query, headerMap: query.headerMap, generated: true, maxRows: query.maxRows, timeoutMs: 180000 }, { signal }),
+    });
+    const lines = postfobOrders.summarizeLines(fetched.rows);
+    const pack = postfobOrders.pack(lines, { orderCount: plan.orderCount, cubeRows: fetched.rows.length, truncated: fetched.truncated, skippedOrders: plan.skippedOrders, missing: plan.missing });
+    console.log(`[${new Date().toISOString()}] [POSTFOB] orders refresh lines=${lines.size} cubeRows=${fetched.rows.length} orders=${plan.orderCount} queries=${fetched.queryCount} truncated=${fetched.truncated} ms=${Date.now() - started}`);
+    return { result: { state: 'done', lines: lines.size, orderCount: plan.orderCount, truncated: fetched.truncated, ms: Date.now() - started, fetchedAt: pack.fetchedAt }, write: { action: 'put', pack } };
+  } catch (error) {
+    if (error && error.code === 'REFRESH_CANCELLED') throw error;
+    if (signal && signal.aborted) { const cancelled = new Error('Yenileme kullanıcı tarafından durduruldu.'); cancelled.code = 'REFRESH_CANCELLED'; throw cancelled; }
+    // Önceki paket korunur; ekran ne zamanki veriyi gösterdiğini söyler.
+    let prior = null;
+    try { prior = await postfobOrdersStore.read(id); } catch (_) { prior = null; }
+    const kept = { kept: Boolean(prior), keptAt: prior ? prior.fetchedAt : null };
+    // Windows dışı (SSPI/PowerShell yok): küp bu makineden sorgulanamaz; uyarı değil, atlama.
+    if (error && error.code === 'MODEL_QUERY_UNSUPPORTED') return { result: { state: 'skipped', reason: 'unsupported', ...kept }, write: null };
+    logRuntimeFailure('postfobOrdersRefresh', error);
+    return { result: { state: 'error', code: String(error && error.code || 'POSTFOB_ORDERS_FAILED'), ...kept, ms: Date.now() - started }, write: null };
+  }
+}
+/* Okuma yolu: yetkili kullanıcıya YALNIZ kendi paketi (sıkıştırılmış baytlar,
+   ayrıştırılmaz). Paket o kullanıcının kendi Windows kimliğiyle küpten alınmıştır;
+   içeriği Genel Bakış FOB Sonrası widget'ında aynı yetkiyle zaten görebildiğidir.
+   Yetkisiz veya paketi olmayan → null. */
+async function postfobOrdersPackFor(currentUser) {
+  if (!postfobOrdersAllowed(currentUser)) return null;
+  return postfobOrdersStore.readCompressed(sourceUserId(currentUser));
+}
+/* Yayından sonra paketi uygular. Paket türetilebilir veridir: yazım hatası
+   başarılı ASAS/IAS yenilemesini geri almaz; önceki paket yerinde kalır. */
+async function applyPostFobOrdersWrite(id, write) {
+  if (!write) return;
+  try {
+    if (write.action === 'put') await postfobOrdersStore.write(id, write.pack);
+    else if (write.action === 'remove') await postfobOrdersStore.remove(id);
+  } catch (error) { logRuntimeFailure('postfobOrdersWrite', error); }
+}
+
 async function publishRefreshedRuntime(id, next) {
   const snapshotMetrics = await saveRuntimeModelSnapshot(id, next);
   replaceUserCache(id, next);
@@ -9273,6 +9347,24 @@ function sendCompressedPageProjection(res, cached) {
   }
   return res.end(cached.buffer);
 }
+/* FOB sonrası gerçekleşen paketi (Siparişler). Tarayıcı yalnız bir FOB sonrası
+   sütunu görünürken ister ve satırlarına public/postfob-orders-view.js attach ile
+   ekler. 204: yetki yok ya da henüz veri yok (ikisi de "boş" demektir; yetkisiz
+   kullanıcı veri olup olmadığını öğrenmez). */
+app.get('/api/orders-postfob', userAccess.requireArea('orders'), async (req, res) => {
+  try {
+    const packed = await postfobOrdersPackFor(req.currentUser);
+    res.set('Cache-Control', 'no-store');
+    if (!packed) return res.status(204).end();
+    res.status(200);
+    res.set('Content-Type', 'application/json; charset=utf-8');
+    res.set('Content-Encoding', 'gzip');
+    res.set('Vary', 'Accept-Encoding');
+    res.set('Content-Length', String(packed.buffer.length));
+    res.set('X-Postfob-Revision', packed.revision);
+    return res.end(packed.buffer);
+  } catch (err) { apiError(res, err, 'FOB sonrası verisi okunamadı. / Post-FOB data could not be read.'); }
+});
 app.get('/api/page-projection/:module', async (req, res) => {
   try {
     const module = String(req.params.module || ''), area = PAGE_PROJECTION_AREAS[module];
@@ -10012,6 +10104,10 @@ async function performRefresh(id, currentUser, targets = null, options = {}) {
       if (current) current.dashboard = progress;
     },
   });
+  // FOB sonrası gerçekleşen: ASAS/IAS'tan sonra; paket yayından sonra ayrı dosyaya yazılır.
+  const postfob = await runRefreshTelemetry(telemetry, 'Post-FOB', 'postfob-orders', 'wait',
+    () => refreshPostFobOrders(id, staged, { currentUser, requestedTargets, signal, markPhase }));
+  const postfobResult = postfob && postfob.result;
   // Model görselleri normal veri yenilemesinden tamamen ayrıdır. ASAS/PLM
   // görsel aktarımı yalnız Tools > Model Görsellerini Güncelle komutlarıyla çalışır.
   markPhase('comparing');
@@ -10034,6 +10130,13 @@ async function performRefresh(id, currentUser, targets = null, options = {}) {
       sampleOrderCodes: (staged.cpCoverage.sampleOrderCodes || []).slice(0, 8),
       generalTarget: staged.cpCoverage.generalTarget || '',
     } : null,
+    // FOB sonrası gerçekleşen sonucu: ekran hata/korunan veri uyarısını buradan okur.
+    postfob: postfobResult ? {
+      state: String(postfobResult.state || ''), reason: String(postfobResult.reason || ''), code: String(postfobResult.code || ''),
+      lines: Number(postfobResult.lines) || 0, orderCount: Number(postfobResult.orderCount) || 0, truncated: Boolean(postfobResult.truncated),
+      kept: Boolean(postfobResult.kept), keptAt: postfobResult.keptAt || null,
+      fetchedAt: postfobResult.fetchedAt || null,
+    } : null,
     hasChanges: Boolean(summary.hasChanges),
     totalChanges: Number(summary.details && summary.details.length) || 0,
     asasChangeCount: Number(summary.asasChangeCount) || 0,
@@ -10053,6 +10156,7 @@ async function performRefresh(id, currentUser, targets = null, options = {}) {
   markPhase('saving');
   if (job) job.commitStarted = true;
   await runRefreshTelemetry(telemetry, 'Local storage', 'snapshot-save', 'save', () => publishRefreshedRuntime(id, staged));
+  await applyPostFobOrdersWrite(id, postfob && postfob.write);
   // Veri yayınlandı: başta okunan damga bu sayfaların temel çizgisi olur (beklemeden).
   if (watchProbe) {
     watchProbe.then(probed => {

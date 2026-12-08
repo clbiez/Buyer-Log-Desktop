@@ -270,3 +270,20 @@ test('alt toplam: uç değerlerde (0/negatif adet, TR biçimli metin, boş) sunu
     footer:{sums:sumKeys,averages:avgKeys.map(key=>({key,qtyKey:'Order Quantity'})),selected:[...selected]}});
   await parity.assertParity({name:'orders footer uç değerler',rows,context:null,decimals:9,legacy:()=>legacy,candidate:()=>out.footer});
 });
+test('alt toplam: FOB sonrası işaretli ortalama (negatif/sıfır sayılır, boş hariç, sütuna özel ağırlık) sunucu ile istemci aynı',async()=>{
+  const client=loadClient(),{api}=client;
+  const rows=[
+    {_id:1,'PF forecastGap':-2.5,_pfWForecast:4000,'PF postFob':0.4,_pfWPostFob:1000},
+    {_id:2,'PF forecastGap':3.1,_pfWForecast:1500,'PF postFob':-0.12,_pfWPostFob:300},
+    {_id:3,'PF forecastGap':0,_pfWForecast:800,'PF postFob':0,_pfWPostFob:800},
+    {_id:4,'PF forecastGap':null,_pfWForecast:0,'PF postFob':null,_pfWPostFob:0},
+    {_id:5,'PF forecastGap':'',_pfWForecast:900},
+  ];
+  const specs=[{key:'PF forecastGap',qtyKey:'_pfWForecast',signed:true},{key:'PF postFob',qtyKey:'_pfWPostFob',signed:true}];
+  const legacy=plain({sums:{},averages:Object.fromEntries(specs.map(s=>[s.key,{weighted:api.kolWeightedAverage(rows,row=>row[s.key],row=>row[s.qtyKey],{signed:true}),arithmetic:api.kolArithmeticAverage(rows,row=>row[s.key],{signed:true})}])),selectedCount:null});
+  const out=facets.runOrdersFacets(engine.prepareDataset(rows),{version:1,today:TODAY,footer:{averages:specs}});
+  await parity.assertParity({name:'orders footer FOB sonrası',rows,context:null,decimals:9,legacy:()=>legacy,candidate:()=>out.footer});
+  // (-2,5×4000 + 3,1×1500 + 0×800) / 6300
+  assert.ok(Math.abs(out.footer.averages['PF forecastGap'].weighted-(-10000+4650)/6300)<1e-12);
+  assert.throws(()=>facets.validateFacetsRequest({version:1,today:TODAY,footer:{averages:[{key:'PF qty',qtyKey:'_pfWQty',signed:'yes'}]}}),error=>error.detail==='footer.averages[0].signed');
+});

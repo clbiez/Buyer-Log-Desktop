@@ -30,7 +30,7 @@
  *   sums?: string[],
  *   column?: {key, granularity?: 'year'|'month'|'week'|'day'},  // 'all' kapsamında değer listesi
  *   distinct?: string[],                // filtresiz veri kümesinde dolu değerler (uniqueVals; seçim kutuları)
- *   footer?: {sums?: string[], averages?: [{key, qtyKey}], selected?: (string|number)[]}
+ *   footer?: {sums?: string[], averages?: [{key, qtyKey, signed?}], selected?: (string|number)[]}
  *                                       // tablo alt toplam satırı (renderQuantityTotalsFooter): 'all' kapsamı
  * }
  * filter: read-model-query.js şemasındaki filtre nesnesi.
@@ -111,9 +111,13 @@ function validateFacetsRequest(raw){
     const keyOf=(key,where)=>{if(typeof key!=='string'||!key||key.length>shared.LIMITS.maxKeyLength||key==='__proto__')throw invalid(where);return key;};
     const list=(value,where,max)=>{if(value==null)return [];if(!Array.isArray(value)||value.length>max)throw invalid(where);return value;};
     const sums=[...new Set(list(raw.footer.sums,'footer.sums',shared.LIMITS.maxSums).map((key,i)=>keyOf(key,`footer.sums[${i}]`)))];
-    const averages=list(raw.footer.averages,'footer.averages',8).map((item,i)=>{
+    /* signed: işaretli oran/fark sütunları (FOB sonrası öngörü sapması gibi)
+       sıfır ve negatif değerleri de ortalamaya katar; fiyat sütunlarında ≤0
+       değer "fiyat yok" demektir ve atlanır (varsayılan). */
+    const averages=list(raw.footer.averages,'footer.averages',MAX_FOOTER_AVERAGES).map((item,i)=>{
       if(!isPlainObject(item))throw invalid(`footer.averages[${i}]`);
-      return {key:keyOf(item.key,`footer.averages[${i}].key`),qtyKey:keyOf(item.qtyKey,`footer.averages[${i}].qtyKey`)};
+      if(item.signed!=null&&typeof item.signed!=='boolean')throw invalid(`footer.averages[${i}].signed`);
+      return {key:keyOf(item.key,`footer.averages[${i}].key`),qtyKey:keyOf(item.qtyKey,`footer.averages[${i}].qtyKey`),signed:item.signed===true};
     });
     let selected=null;
     if(raw.footer.selected!=null){
@@ -167,6 +171,8 @@ function columnValues(row,column){
 const bump=(map,key)=>{map[key]=(map[key]||0)+1;};
 /* app-main.js tableNumericValue eşdeğeri (alt toplam satırı; parite testi gerçek fonksiyonla
    karşılaştırır). normalizeDecimalText read-model-query.js'teki ortak kopyadır. */
+// FOB/Supp. FOB + FOB sonrası gerçekleşen sütunlarının (en çok 16) ortalamaları.
+const MAX_FOOTER_AVERAGES=24;
 function tableNumericValue(value){
   if(typeof value==='number')return Number.isFinite(value)?value:0;
   let text=String(value==null?'':value).trim().replace(/\s/g,'');
@@ -192,8 +198,10 @@ function createFooterAccumulator(spec){
     add(row){
       for(const key of spec.sums)sums[key]+=tableNumericValue(row[key]);
       for(const a of avg){
-        const price=kolParseMoneyNum(row[a.key]);
-        if(!Number.isFinite(price)||price<=0)continue;
+        const raw=row[a.key];
+        if(a.signed&&(raw==null||raw===''))continue;
+        const price=a.signed&&typeof raw==='number'?raw:kolParseMoneyNum(raw);
+        if(!Number.isFinite(price)||(!a.signed&&price<=0))continue;
         a.total+=price;a.count++;
         const qty=tableNumericValue(row[a.qtyKey]);
         if(qty>0){a.weighted+=price*qty;a.qty+=qty;}

@@ -31,7 +31,12 @@ const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function failure(code,statusCode,tr,en,extra={}){return Object.assign(new Error(`${tr} / ${en}`),{code,statusCode,error:tr,errorEn:en,...extra});}
 const unknownModule=()=>failure('READ_MODEL_MODULE_UNKNOWN',404,'Bilinmeyen okuma modeli modülü.','Unknown read model module.');
 
-function createReadModelService({guard,loadProjection,runCompute,calendar=()=>({configured:false}),maxEntries=64,maxBytes=32*1024*1024}){
+/* loadSidecar(req,module) → {buffer,revision}|null (isteğe bağlı): projeksiyona
+   gömülmeyen, satırlara işçide eklenen ek veri (Siparişler: FOB sonrası
+   gerçekleşen paketi, postfob-orders-store.js). Kimliği nesle girer: paket
+   değişince veri kümesi yeniden yüklenir. Baytlar yalnız veri kümesi yüklenirken
+   gider; işçi yalnız sorgu ilgili alanlara dokununca açar. */
+function createReadModelService({guard,loadProjection,loadSidecar=null,runCompute,calendar=()=>({configured:false}),maxEntries=64,maxBytes=32*1024*1024}){
   if(!guard||typeof loadProjection!=='function'||typeof runCompute!=='function')throw TypeError('Invalid read model service dependencies');
   const cache=new Map();let cachedBytes=0;
   const counters={queries:0,hits:0,misses:0,datasetLoads:0};
@@ -60,8 +65,9 @@ function createReadModelService({guard,loadProjection,runCompute,calendar=()=>({
     counters.queries++;
     const lease=await loadProjection(req,module);
     try{
+      const sidecar=typeof loadSidecar==='function'?await loadSidecar(req,module):null;
       captured.assertResponse();lease.assertResponse?.();
-      const generation=generationOf(lease,module),scope=JSON.stringify([captured.key,module]);
+      const generation=generationOf(lease,module)+(sidecar&&sidecar.revision?`:s${sidecar.revision}`:''),scope=JSON.stringify([captured.key,module]);
       // Görev adı yalnız varsayılan dışı görevlerde anahtara girer (mevcut anahtarlar değişmez).
       const key=JSON.stringify([captured.key,module,generation,taskSpec.signature(rawQuery),...(task==='read-model-query'?[]:[task])]);
       const cached=get(key);
@@ -77,7 +83,9 @@ function createReadModelService({guard,loadProjection,runCompute,calendar=()=>({
         // Sayfa önbelleğinin LRU Buffer'ı paylaşılır: aktarım için kopyalanır.
         const source=lease.value&&lease.value.buffer,bytes=Uint8Array.from(Buffer.isBuffer(source)?source:Buffer.from(source||[]));
         const uncompressed=Number(lease.value&&lease.value.uncompressedBytes)||bytes.byteLength*8;
-        value=await compute({...base,buffer:bytes.buffer},{...options,estimatedBytes:64*1024*1024+uncompressed*6+bytes.byteLength,inputBytes:bytes.byteLength,transferList:[bytes.buffer]},task);
+        const side=sidecar&&sidecar.buffer?Uint8Array.from(sidecar.buffer):null,sideBytes=side?side.byteLength:0;
+        value=await compute({...base,buffer:bytes.buffer,...(side?{sidecar:side.buffer}:{})},
+          {...options,estimatedBytes:64*1024*1024+uncompressed*6+bytes.byteLength+sideBytes*12,inputBytes:bytes.byteLength+sideBytes,transferList:side?[bytes.buffer,side.buffer]:[bytes.buffer]},task);
       }
       if(value&&value.error)throw failure(value.error.code||'READ_MODEL_QUERY_INVALID',400,'Geçersiz okuma modeli sorgusu.','Invalid read model query.',{detail:value.error.detail||null});
       if(!value||typeof value.body!=='string')throw failure('COMPUTE_WORKER_FAILED',500,'Hesaplama işçisi tamamlanamadı.','Compute worker failed.');

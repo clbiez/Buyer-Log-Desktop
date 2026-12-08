@@ -4830,6 +4830,15 @@ function ordersColumnsFromCp(cpCols){
   const copied=(Array.isArray(cpCols)?cpCols:[]).filter(c=>c.type!=='plmSample').map(c=>({...c}));
   const at=copied.findIndex(c=>c.k==='Season');
   copied.splice(at>=0?at:copied.length,0,ORDERS_STATUS_COL);
+  /* FOB Sonrası · Gerçekleşen yalnız Siparişler'dedir ve yalnız verisi gelen
+     (Genel Bakış + OAB.VIEW) kullanıcıya görünür; Sipariş Detayları bloğunun
+     (FOB, adetler) hemen arkasına yerleşir. Sütunlar Alanlar'dan açılır. */
+  const postfob=globalThis.BLPostFobOrders;
+  if(postfob&&postfob.allowed()){
+    let end=copied.findIndex(c=>c.k==='FOB ($)');
+    if(end>=0){const group=copied[end].group;while(end+1<copied.length&&copied[end+1].group===group)end++;end++;}
+    copied.splice(end>=0?end:copied.length,0,...postfob.columns());
+  }
   return copied;
 }
 const ORDERS_COLS = ordersColumnsFromCp(CP_COLS);
@@ -4894,7 +4903,7 @@ function cpPlmPatchRow({tableKey,tr,row,change,columns}){
 /* Grup bantları artık doygun renk + beyaz yazı yerine, tabloyla aynı sakin
    yüzey rengini kullanır; ayrım rengi ince bir ÜST ÇİZGİ ile verilir (yazı
    okunurluğu bozulmaz). Renkler CSS'te .groupRow th[data-grp] ile uygulanır. */
-const GROUP_ACCENTS = {'Öncelik':'var(--ui-danger,var(--ui-accent))','PLM Numune':'var(--ui-chart-3)','Marka Detayları':'var(--ui-accent)','Model Detayları':'var(--ui-accent)','Sipariş Detayları':'var(--ui-success)','Lisans Detayları':'var(--ui-chart-4)','Tarihler':'var(--ui-chart-3)','Tarihler & Sevkiyat':'var(--ui-chart-3)','Kumaş Detayları':'var(--ui-warning)','Lojistik':'var(--ui-chart-4)','Notlar':'var(--ui-text-secondary)','Fiyatlandırma':'var(--ui-success)','Endeksmatik & Avantaj':'var(--ui-warning)','Hesaplanan':'var(--ui-chart-5)'}; // i18n-ignore — sütun grubu anahtarları (veri)
+const GROUP_ACCENTS = {'Öncelik':'var(--ui-danger,var(--ui-accent))','PLM Numune':'var(--ui-chart-3)','Marka Detayları':'var(--ui-accent)','Model Detayları':'var(--ui-accent)','Sipariş Detayları':'var(--ui-success)','Lisans Detayları':'var(--ui-chart-4)','Tarihler':'var(--ui-chart-3)','Tarihler & Sevkiyat':'var(--ui-chart-3)','Kumaş Detayları':'var(--ui-warning)','Lojistik':'var(--ui-chart-4)','Notlar':'var(--ui-text-secondary)','Fiyatlandırma':'var(--ui-success)','Endeksmatik & Avantaj':'var(--ui-warning)','Hesaplanan':'var(--ui-chart-5)','FOB Sonrası · Gerçekleşen':'var(--ui-chart-2)'}; // i18n-ignore — sütun grubu anahtarları (veri)
 /* Tablo ana başlıklarının (sütun grubu) görünen TR/EN adları. `group` değeri
    kimliktir; ekranda daima aktif dile göre bu katalogdan okunur. */
 const TABLE_COLUMN_GROUP_LABELS = Object.freeze({
@@ -4911,6 +4920,7 @@ const TABLE_COLUMN_GROUP_LABELS = Object.freeze({
   'Notlar':{tr:'Notlar',en:'Notes'},
   'Fiyatlandırma':{tr:'Fiyatlandırma',en:'Pricing'}, // i18n-ignore — anahtar başlık kimliği; çift değer yanında
   'Endeksmatik & Avantaj':{tr:'Endeksmatik & Avantaj',en:'Endeksmatik & Advantage'},
+  'FOB Sonrası · Gerçekleşen':{tr:'FOB Sonrası · Gerçekleşen',en:'Post-FOB · Actual'}, // i18n-ignore — anahtar başlık kimliği; çift değer yanında
 });
 /* v7.0.229 öncesi başlık adları. Kullanıcının daha önce bu başlıklara bağladığı
    veritabanı / not / hesaplanan sütunları yeni karşılık gelen başlığa katılır;
@@ -5229,6 +5239,17 @@ function syncOrdersColumnsFromCp(){
   Object.keys(state.colFilters.orders||{}).forEach(k=>{if(!valid.includes(k))delete state.colFilters.orders[k];});
   window.BLFormulaColumns?.syncColumns('orders');
 }
+/* FOB sonrası sütunları kullanıcının OAB.VIEW yetkisine bağlıdır; oturum profili
+   değişirse Siparişler sütunları yeniden kurulur (veri zaten sunucuda kapılıdır). */
+let ordersPostFobColumnsAllowed=Boolean(window.BLPostFobOrders?.allowed());
+window.addEventListener('bl:user-access-applied',()=>{
+  const allowed=Boolean(window.BLPostFobOrders?.allowed());
+  if(allowed===ordersPostFobColumnsAllowed)return;
+  ordersPostFobColumnsAllowed=allowed;
+  syncOrdersColumnsFromCp();
+  hideUnseenDefaultHiddenColumns('orders',autoTableSavedEntry('orders')?.order);
+  if(document.body?.dataset.activeTab==='orders'&&state.orders)renderOrders();
+});
 function cpModelColumnDefinitionsFromConnections(items){
   return (Array.isArray(items)?items:[]).flatMap(item=>(Array.isArray(item.cpColumns)?item.cpColumns:[]).map(col=>({...col,role:item.role,connectionId:item.id,connectionName:item.name||item.catalog||item.server})));
 }
@@ -6769,6 +6790,7 @@ function tableColumnDefaultLabel(tableKey,c){
       const def=c.formulaCustom?(c.formulaDef||c):c;
       return window.BLColumnNames?BLColumnNames.definitionLabel(def,appLang)||c.k:(c.label||c.k);
     }
+    if(c.postfob)return appLang==='en'?c.labelEn:c.labelTr;
     const labels=appLang==='en'?CP_EN_HEADER_LABELS:CP_TR_HEADER_LABELS;
     return labels[c.k] || L(c.label||c.k);
   }
@@ -6786,7 +6808,7 @@ function tableColumnHasUserLabel(tableKey,c){
   if(!c||!window.BLColumnNames)return false;
   if(BLColumnNames.has(tableKey,c.k))return true;
   const def=c.formulaCustom?(c.formulaDef||c):c;
-  return !!((c.modelCustom||c.noteCustom||c.personalNote||c.formulaCustom||c.custom)&&(def.labelEn||def.labelTr));
+  return !!((c.modelCustom||c.noteCustom||c.personalNote||c.formulaCustom||c.custom||c.postfob)&&(def.labelEn||def.labelTr));
 }
 /* Aynı etiket fonksiyonunu diğer dil için çalıştırır (diyalogdaki EN/TR
    varsayılanları). appLang yalnız senkron çağrı süresince değişir. */
@@ -9178,16 +9200,17 @@ function renderQuantityTotalsFooter(table,rows,cols,options={}){
       return;
     }
     const averageSpec=averageCols&&averageCols.get(c.k);
+    const averageOptions=averageSpec?{format:averageSpec.format,weightTitle:averageSpec.weightTitle}:null;
     if(averageSpec&&hasPrecomputed){
       const average=pre&&pre.averages&&pre.averages[c.k];
-      cells.push(average?kolAverageFooter(average.weighted,average.arithmetic,averageSpec.label):pendingCell());
+      cells.push(average?kolAverageFooter(average.weighted,average.arithmetic,averageSpec.label,averageOptions):pendingCell());
       return;
     }
     if(averageSpec){
-      const price=row=>getValue(row,c);
-      const weighted=kolWeightedAverage(rows,price,averageSpec.getQty);
-      const arithmetic=kolArithmeticAverage(rows,price);
-      cells.push(kolAverageFooter(weighted,arithmetic,averageSpec.label));
+      const price=row=>getValue(row,c),signed={signed:averageSpec.signed===true};
+      const weighted=kolWeightedAverage(rows,price,averageSpec.getQty,signed);
+      const arithmetic=kolArithmeticAverage(rows,price,signed);
+      cells.push(kolAverageFooter(weighted,arithmetic,averageSpec.label,averageOptions));
       return;
     }
     if(quantityCols.includes(i)&&hasPrecomputed){
@@ -9207,10 +9230,15 @@ function renderQuantityTotalsFooter(table,rows,cols,options={}){
 function cpOrdersAverageFooterCols(tableKey){
   if(tableKey!=='cp'&&tableKey!=='orders')return null;
   const getQty=row=>row&&row['Order Quantity'];
-  return new Map([
-    ['FOB ($)',{label:'FOB',getQty}],
-    ['Supp. FOB',{label:L('Supp. FOB'),getQty}],
+  const out=new Map([
+    ['FOB ($)',{label:'FOB',getQty,qtyKey:'Order Quantity'}],
+    ['Supp. FOB',{label:L('Supp. FOB'),getQty,qtyKey:'Order Quantity'}],
   ]);
+  /* FOB sonrası gerçekleşen: her sütun kendi ağırlık alanıyla (ör. öngörü
+     sapması Σ adet×öngörü) ortalanır; işaretli sütunlarda negatif/sıfır değer
+     de sayılır. Sonuç Genel Bakış FOB Sonrası widget'ının toplam oranıdır. */
+  if(tableKey==='orders'&&window.BLPostFobOrders)for(const [key,spec] of BLPostFobOrders.footerEntries(appLang))out.set(key,spec);
+  return out;
 }
 /* ===================================================================
    SÜTUN DONDURMA (Freeze Columns)
@@ -10056,7 +10084,9 @@ function cellStyleFor(c,r,cf){
   const formulaNumeric = c.type==='formula' && typeof r[c.k]==='number';
   const align = (formulaNumeric||c.type==='num'||c.type==='money'||c.type==='moneyEdit'||c.type==='int'||c.type==='pct') ? 'text-align:right;' : '';
   let numFmt = '';
-  if(c.type==='money'||c.type==='moneyEdit') numFmt = isTurkeyCountry(r.Country) ? "mso-number-format:'#,##0.00\\ ₺';" : "mso-number-format:'\\$#,##0.00';";
+  const postfob=c.postfob&&window.BLPostFobOrders?BLPostFobOrders.def(c.k):null;
+  if(postfob) numFmt = postfob.kind==='usd'?"mso-number-format:'\\$#,##0.00';":postfob.kind==='qty'?"mso-number-format:'#,##0';":postfob.kind==='pct'?"mso-number-format:'0.0';":"mso-number-format:'0.000';";
+  else if(c.type==='money'||c.type==='moneyEdit') numFmt = isTurkeyCountry(r.Country) ? "mso-number-format:'#,##0.00\\ ₺';" : "mso-number-format:'\\$#,##0.00';";
   else if(c.type==='pct') numFmt = "mso-number-format:'0%';";
   else if(c.type==='int'||c.type==='plm'||c.type==='ordercode'||c.type==='num') numFmt = "mso-number-format:'0';";
   else if(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit') numFmt = "mso-number-format:'dd.mm.yy';";
@@ -12494,9 +12524,61 @@ function ordersCellHtml(column,row,flags,tableKey='orders'){
     const active=norm(row['Active/Inactive'])==='Active';
     return `<td>${badge(active?(appLang==='en'?'Active':'Aktif'):(appLang==='en'?'Inactive':'Pasif'),active?'green':'gray')}</td>`;
   }
+  if(column.postfob)return BLPostFobOrders.cellHtml(column,row,appLang);
   if(column.type==='cpImage')return ordersImageCellHtml(row);
   return cellHtml(column,row,flags,tableKey);
 }
+/* FOB sonrası hücre ipucu (ui-tooltip.js data-bl-price-field). Açıklama hücreye
+   yazılmaz; üzerine gelinen satır o an çizilen kaynaktan bulunur ve hangi küp
+   ölçüsünün hangi formül/ağırlıkla kullanıldığı BLPostFobOrders.hoverLines ile
+   üretilir. Pencereli yolda henüz gelmemiş satırda ipucu yoktur. */
+function bindOrdersPostFobHover(table){
+  if(!table||table._blPostFobHoverBound)return;
+  table._blPostFobHoverBound=true;
+  table._blPriceHoverFor=(element,field)=>{
+    const postfob=window.BLPostFobOrders;
+    if(!postfob||!postfob.isColumn(field))return null;
+    const id=element.closest('tr')?.dataset.id,rows=table._blRenderedRowsSource;
+    if(id==null||!Array.isArray(rows))return null;
+    const row=rows.find(item=>item&&!item._rmPending&&String(item._id)===id);
+    return row?postfob.hoverLines(field,row,appLang):null;
+  };
+}
+/* FOB sonrası gerçekleşen — tam satır (eski) yolu. Veri ekran önbelleğindeki
+   satırlara gömülmez (yenileme ve açılış maliyeti); yalnız bir FOB sonrası
+   sütunu görünürken ya da sıralama/filtre ona dokunurken paket bir kez istenir
+   ve bu satır dizisine sunucudaki okuma modeliyle AYNI fonksiyonla eklenir
+   (BLPostFobOrders.attach). Pencereli yol değerleri sunucudan alır. */
+const ordersPostfob={rows:null,promise:null};
+function ordersPostfobNeeded(){
+  const postfob=window.BLPostFobOrders;
+  if(!postfob||!postfob.allowed())return false;
+  if(postfob.isColumn(state.ordersSort&&state.ordersSort.key))return true;
+  if(Object.keys(state.colFilters.orders||{}).some(key=>postfob.isColumn(key)))return true;
+  return visibleCols('orders').some(c=>postfob.isColumn(c.k));
+}
+function ordersPostfobSync(){
+  const rows=state.orders&&state.orders.rows;
+  if(!Array.isArray(rows)||ordersPostfob.rows===rows||ordersPostfob.promise||!ordersPostfobNeeded())return;
+  ordersPostfob.promise=(async()=>{
+    try{
+      const res=await fetch('/api/orders-postfob',{cache:'no-store'});
+      if(!res.ok)throw new Error(res.statusText||String(res.status));
+      const pack=res.status===204?null:await res.json();
+      // Bu arada yeni projeksiyon geldiyse sonraki çizim yeniden ister.
+      if(!state.orders||state.orders.rows!==rows)return;
+      if(pack)BLPostFobOrders.attach(rows,pack);
+      BLPostFobOrders.notePack(pack);
+      ordersPostfob.rows=rows;
+      if(pack&&currentActiveTab()==='orders')renderOrders();
+    }catch(err){
+      // Tekrar denemez (döngü yok); hücreler "veri yok" kalır, sonraki yüklemede yeniden istenir.
+      ordersPostfob.rows=rows;
+      showToast((appLang==='en'?'Post-FOB actuals could not be loaded: ':'FOB sonrası gerçekleşen yüklenemedi: ')+(err&&err.message||err));
+    }finally{ordersPostfob.promise=null;}
+  })();
+}
+async function ordersPostfobReady(){ordersPostfobSync();if(ordersPostfob.promise)await ordersPostfob.promise;}
 function bindOrdersImageNode(img){
     if(!img||img.dataset.ordersImageBound==='1')return;
     img.dataset.ordersImageBound='1';
@@ -12541,6 +12623,7 @@ function ordersCycleImageSize(){
 function renderOrdersNow(){
   if(!state.orders)return;
   cpPlmDetailsSync();
+  ordersPostfobSync();
   const legacyStarted=performance.now();
   applyFormulaColumns('orders');
   migrateLegacyOrdersQuickFilters();updateOrdersDimBtnLabels();
@@ -12572,6 +12655,7 @@ function renderOrdersNow(){
   bindOrdersImageHover();
   bindStatusBacklogDrilldown('ordersTable','orders');
   const ordersTableEl=document.getElementById('ordersTable');if(ordersTableEl)ordersTableEl._blRenderedRowsSource=rows;
+  bindOrdersPostFobHover(ordersTableEl);
   ordersRecordRowsVisible('legacy',legacyStarted,{rows:rows.length,reason:ordersRM.legacyReason});
 }
 // Siparişler hızlı filtre çipleri. Eski yol sayaçları satırlardan, pencereli yol (#1076)
@@ -12818,7 +12902,7 @@ function ordersRMFullRow(raw){
 function ordersRMDecorate(serverRows){
   const fresh=[];
   const out=serverRows.map(raw=>{
-    const known=ordersRMFullRow(raw);if(known)return known;
+    const known=ordersRMFullRow(raw);if(known){window.BLPostFobOrders?.copyFields(raw,known);return known;}
     const row={...raw,_canEdit:false};delete row._rowIndex;
     fresh.push(row);return row;
   });
@@ -12925,6 +13009,7 @@ function ordersRMPaintTable(){
     virtualize:true,hasExpandedRows:false,loadAllRows:ordersRMLoadAllIdRows,selectionRows:ordersRMSelectionRows,footerTotals:ordersRMFooterTotals,
     paintPlanTab:'orders'});
   const table=document.getElementById('ordersTable');if(table)table._blRenderedRowsSource=rows;
+  bindOrdersPostFobHover(table);
   bindOrdersImageHover();
   bindStatusBacklogDrilldown('ordersTable','orders');
   ordersNotifyPainted();
@@ -12940,7 +13025,10 @@ function ordersRMFacetsBody(spec,extra={}){
 // Alt toplam satırının arka uç karşılığı: görünür adet sütunları, FOB ortalamaları, seçili sayısı.
 function ordersRMFooterSpec(){
   const sums=visibleCols('orders').filter(isQuantityLikeColumn).map(c=>c.k);
-  const averages=[...(cpOrdersAverageFooterCols('orders')||new Map()).keys()].map(key=>({key,qtyKey:'Order Quantity'}));
+  // Yalnız görünen FOB sonrası sütunları sorulur (FOB / Supp. FOB her zaman; mevcut davranış).
+  const visible=new Set(visibleCols('orders').map(c=>c.k));
+  const averages=[...(cpOrdersAverageFooterCols('orders')||new Map())].filter(([key])=>!window.BLPostFobOrders?.isColumn(key)||visible.has(key))
+    .map(([key,spec])=>({key,qtyKey:spec.qtyKey||'Order Quantity',...(spec.signed?{signed:true}:{})}));
   const selected=state.ordersSelected&&state.ordersSelected.size<=20000?[...state.ordersSelected].map(String):null;
   return {sums,averages,...(selected?{selected}:{})};
 }
@@ -13059,6 +13147,8 @@ async function ordersRMEnsureRange(start,end){
     }
   }
   const idsOnly=Boolean(state.orders&&Array.isArray(state.orders.rows));
+  // Bellekteki tam satırlar kullanılacaksa FOB sonrası alanları önce onlara eklenir (kopya/Excel).
+  if(idsOnly&&missing.length)await ordersPostfobReady();
   for(const [from,to] of missing){
     const result=await ordersRMFetchRange(from,to-from,idsOnly?{fields:['_id','_matchOcode','Order Code','C.Code']}:{});
     if(!result||signature!==ordersRM.signature)return false;
@@ -18976,6 +19066,7 @@ const REFRESH_PHASE_LABELS = {
   'antrepo-excel-refresh': { tr:'Antrepo Excel yenileme', en:'Antrepo Excel refresh' },
   'antrepo-excel-parse': { tr:'Antrepo Excel okuma', en:'Antrepo Excel parse' },
   'source-processing': { tr:'Kaynak veriyi hazırlama', en:'Source data processing' },
+  postfob: { tr:'FOB sonrası gerçekleşen', en:'Post-FOB actuals' },
   'page-cache': { tr:'Hazır ekran önbelleği', en:'Page cache' },
   comparing: { tr:'Karşılaştırma',    en:'Comparison' },
   saving:    { tr:'Kaydetme',         en:'Saving' },
@@ -19691,6 +19782,7 @@ async function waitForRefreshJob(expectedJob=null){
     if(sync&&sync.applied){ _todoState=null; }
     if(sync&&sync.applied){ _notificationHistoryState=null;notificationHistoryUpdateBadge(); }
     if(data.lastRefreshResult)_overviewRefreshResult=normalizeOverviewRefreshResult(data.lastRefreshResult);
+    window.BLPostFobOrders?.setRefreshMeta(data.lastRefreshResult&&data.lastRefreshResult.postfob);
     // Son başarılı yenilemenin kapsadığı sayfalar: "son yenileme" saati sekme
     // yeniden açıldığında da görünsün (önceden yalnız oturum içinde tutuluyordu).
     try{seedSourceStatusFromServer(data.lastRefreshResult);}catch(_){}
@@ -19884,6 +19976,7 @@ async function waitForRefreshJob(expectedJob=null){
       notifyCpCoverage(data.lastRefreshResult);
       notifySkippedRefreshTargets(data.lastRefreshResult);
     }
+    if(userVisibleRefresh)notifyPostFobRefresh(data.lastRefreshResult);
     if(data.hasCachedData&&data.loadedAt){
       const t = new Date(data.loadedAt).toLocaleString(appLang==='en'?'en-GB':'tr-TR');
       const sourceStatus=appLang==='en'
@@ -20246,6 +20339,14 @@ function notifySkippedRefreshTargets(result){
   showToast(appLang==='en'
     ?'CP was not refreshed: its filter is missing or unbounded. The other modules were refreshed. Add a CP filter in Data Management.'
     :'CP yenilenmedi: CP filtresi eksik ya da sınırsız. Diğer modüller yenilendi. Veri Yönetimi\'nde CP için filtre tanımlayın.');
+}
+// FOB sonrası küpü yenilemeyi düşürmez; ulaşılamazsa önceki veri kalır ve kullanıcı bilgilendirilir.
+function notifyPostFobRefresh(result){
+  const postfob=result&&result.postfob;
+  if(!postfob||postfob.state!=='error')return;
+  const en=appLang==='en';
+  const kept=postfob.kept?(en?' The previous post-FOB data is still shown.':' Önceki FOB sonrası verisi gösterilmeye devam ediyor.'):'';
+  showToast((en?'Post-FOB actuals could not be refreshed; ASAS and IAS were refreshed.':'FOB sonrası gerçekleşen yenilenemedi; ASAS ve IAS yenilendi.')+kept);
 }
 function notifyCpCoverage(result){
   const coverage=result&&result.cpCoverage;
@@ -34358,7 +34459,9 @@ function kolFieldDescriptorByKey(key){
   const base=kolAllOrderedCols().find(c=>c.k===key);
   return base?{kind:'base',k:base.k,label:kolColumnLabel(base),col:base}:kolDescriptorByKey(key);
 }
+// 4. bağımsız değişken {signed}: işaretli oran/fark (sıfır ve negatif değer de sayılır); yalnız boş değer atlanır.
 function kolWeightedAverage(rows,getPrice,getQty){
+  const options=arguments[3]||{};
   // getQty isteğe bağlı: verilmezse Koleksiyon'un kendi adet alanı (row.quantity)
   // kullanılır — mevcut çağıranların davranışı DEĞİŞMEZ. CP/Orders 'Order
   // Quantity' alanını kullanır (bkz. cpOrdersAverageFooterCols).
@@ -34367,31 +34470,39 @@ function kolWeightedAverage(rows,getPrice,getQty){
   (rows||[]).forEach(row=>{
     const qty=tableNumericValue(qtyOf(row));
     const raw=typeof getPrice==='function'?getPrice(row):'';
-    const price=kolParseMoneyNum(raw);
-    if(!(qty>0)||!Number.isFinite(price)||price<=0)return;
+    const signed=options&&options.signed===true;
+    if(signed&&(raw==null||raw===''))return;
+    const price=signed&&typeof raw==='number'?raw:kolParseMoneyNum(raw);
+    if(!(qty>0)||!Number.isFinite(price)||(!signed&&price<=0))return;
     weighted+=price*qty;totalQty+=qty;
   });
   return totalQty>0?weighted/totalQty:null;
 }
-function kolArithmeticAverage(rows,getPrice){
+function kolArithmeticAverage(rows,getPrice,options={}){
   let total=0,count=0;
   (rows||[]).forEach(row=>{
     const raw=typeof getPrice==='function'?getPrice(row):'';
-    const price=kolParseMoneyNum(raw);
-    if(!Number.isFinite(price)||price<=0)return;
+    const signed=options&&options.signed===true;
+    if(signed&&(raw==null||raw===''))return;
+    const price=signed&&typeof raw==='number'?raw:kolParseMoneyNum(raw);
+    if(!Number.isFinite(price)||(!signed&&price<=0))return;
     total+=price;count++;
   });
   return count?total/count:null;
 }
 function kolAverageFooter(weightedValue,arithmeticValue,label){
-  const {weightedChangePct=null}=arguments[3]||{};
-  const weightedTitle=appLang==='en'?`${label} quantity-weighted average`:`${label} adet ağırlıklı ortalama`;
+  const {weightedChangePct=null,format=null,weightTitle=''}=arguments[3]||{};
+  const weightedTitle=weightTitle
+    ?(appLang==='en'?`${label} weighted average: ${weightTitle}`:`${label} ağırlıklı ortalama: ${weightTitle}`)
+    :(appLang==='en'?`${label} quantity-weighted average`:`${label} adet ağırlıklı ortalama`);
   const arithmeticTitle=appLang==='en'?`${label} arithmetic average`:`${label} aritmetik ortalama`;
   const hasWeightedChange=Number.isFinite(weightedChangePct);
   const changeTitle=appLang==='en'
     ? 'Quantity-weighted Overseas Landed change versus TR Landed: (TR weighted average − Overseas weighted average) / TR weighted average'
     : 'Adet ağırlıklı Overseas Landed değişimi: (TR ağırlıklı ortalama − Overseas ağırlıklı ortalama) / TR ağırlıklı ortalama';
-  const money=value=>Number.isFinite(value)?`$${escapeHtml(kolFormatMoneyDisplay(String(value)))}`:'—';
+  const money=typeof format==='function'
+    ?value=>Number.isFinite(value)?escapeHtml(format(value)):'—'
+    :value=>Number.isFinite(value)?`$${escapeHtml(kolFormatMoneyDisplay(String(value)))}`:'—';
   const change=hasWeightedChange
     ? `<span class="collectionAverageLine collectionWeightedChangeLine" title="${escapeHtml(changeTitle)}"><span class="collectionFooterCaption">${appLang==='en'?'W.% Δ':'Ağ.% Δ'}</span><strong class="${weightedChangePct>=0?'isPositive':'isNegative'}">${weightedChangePct>0?'+':''}${escapeHtml(weightedChangePct.toLocaleString(appLang==='en'?'en-GB':'tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1}))}%</strong></span>`
     : '';
@@ -43900,6 +44011,7 @@ function prepareEmailTopicCell(row,column){
     const type=String(column.type||'');
     if(['C.Code','Colour Code','Color Code','Renk Kod','Renk Kodu'].includes(column.k)){value=String(raw==null?'':raw);numFmt='@';}
     else if((type.includes('date')||['OPD','Ex-factory','HANDOVER Tarihi','Retail Date','Buying Son Onay Tarihi','In-Store (Model Budget)','Ant. Arrival'].includes(column.k))&&raw){value=fmtDate(raw);date=true;}
+    else if(column.postfob&&window.BLPostFobOrders?.def(column.k)){const n=toNum(raw);if(n!=null){value=n;numeric=true;numFmt=BLPostFobOrders.excelFormat(BLPostFobOrders.def(column.k));}}
     else if(type==='int'||type==='num'){const n=toNum(raw);if(n!=null){value=n;numeric=true;numFmt='#,##0';}}
     else if(type==='pct'){const n=toNum(raw);if(n!=null){value=n;numeric=true;numFmt='0%';}}
     else if(type==='money'||type==='moneyEdit'){const n=toNum(raw);if(n!=null){value=n;numeric=true;numFmt='"$"#,##0.00';}}
