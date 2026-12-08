@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.39",
+  "channel": "stable",
+  "publishedAt": "2026-12-07",
+  "title": {
+    "tr": "Fiyat Masası: sildiğiniz talepler ekipte açık görünmez",
+    "en": "Pricing Desk: requests you delete no longer show as open for your team"
+  },
+  "summary": {
+    "tr": "Kendi açık fiyat talebinizi sildiğinizde talep ekip için Kapanmış olur; Devam Eden listesi herkeste aynı açık talepleri gösterir.",
+    "en": "Deleting your own open quotation request closes it for the team; the In Progress list shows the same open requests for everyone."
+  },
+  "stats": {
+    "features": 2,
+    "improvements": 3,
+    "fixes": 2
+  },
+  "changes": [
+    {
+      "id": "pricing-desk-owner-delete-closes-for-team",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Sildiğiniz fiyat talebi ekipte Devam Eden olarak kalmaz",
+        "en": "A quotation you delete no longer stays In Progress for your team"
+      },
+      "body": {
+        "tr": "Kendi açık fiyat talebinizi sildiğinizde talep artık diğer kullanıcılar için Kapanmış olur; ekip arkadaşlarınız Devam Eden listesinde yalnız sizin gördüğünüz açık talepleri görür, geçmişi Kapanmış altında bulur. Çöp Kutusu'ndan geri yüklediğinizde talep yeniden açılır. Önceki sürümlerde sildiğiniz açık talepler güncellemeden sonra ilk açılışta otomatik kapatılır.",
+        "en": "When you delete your own open quotation request, it is now Closed for other users; teammates see only the open requests you see under In Progress and find the history under Closed. Restoring it from the Trash reopens it. Open requests you deleted in earlier versions are closed automatically on the first launch after the update."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "stitch-controls-everywhere",
+      "type": "improvement",
+      "module": {
+        "tr": "Buyer Log",
+        "en": "Buyer Log"
+      },
+      "title": {
+        "tr": "Düğmeler, filtreler ve durum etiketleri dikişli",
+        "en": "Stitched buttons, filters and status tags"
+      },
+      "body": {
+        "tr": "Hızlı filtreler, tablo araç çubuğu, görünüm seçimi, üst çubuk düğmeleri ve sayfalama alanı dikişli çizilir. Tablo durum ve lojistik etiketleri Koleksiyon durumu gibi dikişli askı etiketidir. Sütun filtresi oku sarı iplik rengindedir; filtre etkinken içi beyaz, kenarı dikişli büyük bir üçgene dönüşür.",
+        "en": "Quick filters, the table toolbar, the view picker, top bar buttons and the pager are stitched. Table status and logistics tags are stitched hang tags like Collection statuses. The column filter arrow uses the yellow thread colour; when a filter is active it grows into a larger white triangle with a stitched edge."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "column-filter-search-dotted-i",
+      "type": "fix",
+      "module": {
+        "tr": "Sütun filtreleri",
+        "en": "Column filters"
+      },
+      "title": {
+        "tr": "Filtre aramasında İ harfli değerler bulunur",
+        "en": "Filter search finds values containing İ"
+      },
+      "body": {
+        "tr": "Sütun filtresi aramasında İ harfi içeren değerler (ör. HİLAL SERİN) artık HİL, hil veya HIL yazıldığında da listelenir; önceden yalnız ilk iki harf yazıldığında görünüyordu. Aynı düzeltme pencereli Siparişler ve CP aramasında da geçerlidir.",
+        "en": "In column filter search, values containing the Turkish letter İ (e.g. HİLAL SERİN) are now listed when you type HİL, hil or HIL; previously they only appeared while the first two letters were typed. The same fix applies to windowed Orders and CP search."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-record-name",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat taleplerini adlandırın",
+        "en": "Name your quotation requests"
+      },
+      "body": {
+        "tr": "Yeni fiyat talebi ilk adını sezon ve tarihten alır (ör. SS27 · 07.12.2026). Adı, kaydın başlığına tıklayıp düzeltebilirsiniz: Enter kaydeder, Esc geri alır; boş bırakırsanız sezon ve tarih yeniden gösterilir. Ad ekip arkadaşlarınıza da görünür. Listede model adları gösterilmez; kaydın altında yalnız model ve üretici sayısı yer alır.",
+        "en": "A new quotation request takes its first name from the season and date (e.g. SS27 · 07.12.2026). Click the record title to edit it: Enter saves, Esc reverts; leaving it empty shows the season and date again. Teammates see the name too. Model names are no longer shown in the list; only the model and manufacturer counts appear under the record."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-record-color",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Dikkat gerektiren kayıtları renkle işaretleyin",
+        "en": "Mark records that need attention with a color"
+      },
+      "body": {
+        "tr": "Kaydın Diğer menüsündeki Kayıt rengi bölümünden altı renkten birini seçin veya rengi kaldırın. Renkli kayıt listede o renkle tonlanır ve solunda kalın bir şerit taşır; başlığın yanında renk işareti görünür. Renk ekip arkadaşlarınızla paylaşılır.",
+        "en": "Pick one of six colors, or clear it, from the Record color section of the record's More menu. A colored record is tinted in the list and carries a thick stripe on its left; a color mark appears next to the title. The color is shared with your teammates."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "send-to-pricing-optional-record",
+      "type": "improvement",
+      "module": {
+        "tr": "Send to Pricing",
+        "en": "Send to Pricing"
+      },
+      "title": {
+        "tr": "E-posta için Fiyat Masası kaydı isteğe bağlı",
+        "en": "Pricing Desk record is optional for e-mails"
+      },
+      "body": {
+        "tr": "Send to Pricing ile e-posta taslağı hazırlarken artık her seferinde Fiyat Masası kaydı açılmaz. Kayıt istiyorsanız penceredeki \"Fiyat Masası'nda kayıt oluştur\" kutusunu işaretleyin. \"Yalnız Fiyat Masası'na Gönder\" eskisi gibi kayıt açar.",
+        "en": "Preparing an e-mail draft with Send to Pricing no longer opens a Pricing Desk record every time. Check \"Create Pricing Desk record\" in the window if you want one. \"Send to Pricing Desk Only\" still opens a record as before."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-delete-syncs-pricing-desk",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / Fiyat Masası",
+        "en": "Collection / Pricing Desk"
+      },
+      "title": {
+        "tr": "Koleksiyonda silinen model Fiyat Masası'ndan da kalkar",
+        "en": "Models deleted in Collection leave the Pricing Desk too"
+      },
+      "body": {
+        "tr": "Koleksiyonda sildiğiniz model, Koleksiyon'dan açılmış fiyat taleplerinden de otomatik kaldırılır; Fiyat Masası'nda ayrıca silmeniz gerekmez. Modeli çöp kutusundan geri yüklediğinizde (veya silmeyi geri aldığınızda) Fiyat Masası'nda da geri gelir. Fiyat Masası'nda elle kaldırdığınız satırlar bu geri yüklemeyle geri gelmez.",
+        "en": "A model you delete in Collection is removed automatically from pricing requests opened from Collection, so you no longer delete it separately on the Pricing Desk. When you restore the model from the recycle bin (or undo the delete) it comes back on the Pricing Desk too. Lines you removed by hand on the Pricing Desk are not brought back by this restore."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}

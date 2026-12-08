@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.39",
+      "publishedAt": "2026-12-07",
+      "title": {
+        "tr": "Fiyat Masası: sildiğiniz talepler ekipte açık görünmez",
+        "en": "Pricing Desk: requests you delete no longer show as open for your team"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 3,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.39/release.json"
+    },
+    {
       "version": "8.0.38",
       "publishedAt": "2026-12-03",
       "title": {
