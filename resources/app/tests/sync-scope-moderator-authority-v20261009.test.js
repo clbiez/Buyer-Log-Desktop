@@ -40,7 +40,8 @@ test('eşler arası kanal yalnız izin listesini taşır; çalışma kuralları 
   assert.equal(policy.classifyRecordId('store:open-costing.json'), 'LOCAL_ONLY');
 
   const cp = policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'özel' }, subManufacturer: 'SUB', suppFob: 4.2, suppFobMeta: { at: 'x' }, dates: { ex: '2026-11-01' }, shortage: true, licensor: 'L' } });
-  assert.deepEqual(Object.keys(cp.patch).sort(), ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta']);
+  // Eksik adet işareti (shortage) 2026-12-08'den beri ekipçe paylaşılır; not ve lisansör yerel kalır.
+  assert.deepEqual(Object.keys(cp.patch).sort(), ['dates', 'shortage', 'subManufacturer', 'suppFob', 'suppFobMeta']);
   assert.equal(policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'yalnız not' } } }), null, 'yalnız yerel alan taşıyan CP olayı paket üretmez');
   assert.equal(policy.sanitizeDelta({ id: 'cp-order:1001', delete: true }), null, 'CP kaydının tamamı eşten silinmez');
 
