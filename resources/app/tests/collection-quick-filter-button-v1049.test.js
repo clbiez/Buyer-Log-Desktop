@@ -55,12 +55,12 @@ test('Collection quick filter colors follow CP selection and the collection stat
 });
 
 
-test('Collection quick-filter selection uses CP palette without overriding status tones', () => {
+test('Collection quick-filter selection uses the shared CP selection without overriding status tones', () => {
   // manifest-css yardımcısı manifest önekini ve süslü parantez boşluklarını normalize eder.
-  const selectedRule = DESIGN.match(/#kolQuickFilters \.kpi\[aria-pressed="true"\]\{([^}]+)\}/);
-  assert.ok(selectedRule, 'Collection selection must override the generic pressed-button accent');
-  assert.match(selectedRule[1], /background:var\(--ui-selected\)!important/);
-  assert.match(selectedRule[1], /color:var\(--ui-selected-ink\)!important/);
+  // 2026-12-08: seçili değer CP/Siparişler/Koleksiyon'da tek ortak kuraldır
+  // (tests/quick-filter-selection-visibility.test.js); Koleksiyon'a özel palet yok.
+  assert.doesNotMatch(DESIGN, /#kolQuickFilters \.kpi\[aria-pressed="true"\]\{/);
+  assert.match(DESIGN, /\.kpiGroup>\.kpi\.active\{[^}]*background:var\(--ui-accent\)!important/);
   assert.match(APP, /class="kpi tone-\$\{tone\}\$\{active\?' active':''\}"\$\{statusStyle\} aria-pressed="\$\{active\?'true':'false'\}"/);
   assert.match(DESIGN, /(?:^|[}\n])\.kpi\.active\{background:var\(--ui-selected\) !important/m);
 });

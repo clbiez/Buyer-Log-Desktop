@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-08",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Hızlı filtre seçimleri daha net",
+    "en": "Clearer quick-filter selections"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Hızlı filtre şeridinde seçili değerler tek bakışta ayırt edilir.",
+    "en": "Selected values in the quick-filter strip are easy to spot at a glance."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "quick-filter-selection-visibility",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / CP / Siparişler",
+        "en": "Collection / CP / Orders"
+      },
+      "title": {
+        "tr": "Hızlı filtrelerde seçili değerler artık açıkça görünür",
+        "en": "Selected quick-filter values now stand out clearly"
+      },
+      "body": {
+        "tr": "Hızlı filtre şeridinde seçtiğiniz değerler dolu vurgu renginde, filtre başlığıyla aynı yükseklikte ve normal yazıyla gösterilir; seçilmemiş başlıklarla karışmaz. Değere yeniden tıklayınca seçim kalkar; filtre davranışı değişmedi.",
+        "en": "Values you select in the quick-filter strip are shown in the solid accent color, at the same height as the filter heading and in regular text, so they no longer blend in with unselected headings. Click a value again to clear it; filter behavior is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

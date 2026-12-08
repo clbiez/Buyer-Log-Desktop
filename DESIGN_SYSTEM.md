@@ -479,6 +479,9 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
   `.lflButton`, `.cpaBtn`), tablo araç çubuğu, hızlı filtreler (`.kpiGroupLabel`, `.workspaceQuickRow .kpi`,
   `.gfKpi`, `.mfpStat`), görünüm ön ayarı ve modül düğmeleri. Simge düğmeleri (üst çubuk, tablo
   araç çubuğu, sayfalama) aynı dikişi -3px payla taşır; bölümlü seçicilerde seçili parça dikişlidir.
+  Hızlı filtrede başlığın yanında kalan seçili değer (`.kpiGroup>.kpi.active`) ikincil süs dikişi
+  değil, birincil gibi dikişli etikettir: vurgu zemini + `-on-ink` iç dikiş, başlıkla aynı 28px
+  yükseklik ve başlıkla aynı okunur metin (büyük harf yok); CP, Siparişler ve Koleksiyon tek kuraldır.
   Hariç: menü öğeleri, bağlantı görünümlü düğmeler, liste satırları, tablo satırı içindeki düğmeler,
   pasif düğmeler ve kullanıcı avatarı. (Ürün sahibi kararı 2026-12-07: ekranda dikişsiz düğme kalmaz.)
 - **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
