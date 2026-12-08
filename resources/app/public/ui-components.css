@@ -14669,13 +14669,14 @@ html[data-ui-system="manifest"] :is(.muted,small,.sub){color:var(--ui-text-muted
 html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):where(.tbtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):where(.navActionBtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):where(.cpaBtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):where(button),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):where(.tableViewPreset){height:var(--ui-control-height);padding:0 12px;background:var(--ui-surface-soft);color:var(--ui-text-secondary);font-size:var(--ui-font-xs);font-weight:500;}
 html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):hover:not(:disabled):where(.tbtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):hover:not(:disabled):where(.navActionBtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):hover:not(:disabled):where(.cpaBtn),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):hover:not(:disabled):where(button),html[data-ui-system="manifest"] :is(.tbtn,.navActionBtn,.cpaBtn,.ovPremiumSegment>button,.gfSegment>button,.tableViewPreset):hover:not(:disabled):where(.tableViewPreset){background:var(--ui-selected);color:var(--ui-selected-ink);}
 html[data-ui-system="manifest"] :is(.pri,.primary,[aria-pressed="true"],.gfSegment>.is-active){background:var(--ui-accent) !important;color:var(--ui-on-accent) !important;font-weight:600;}
-/* Collection quick-filter buttons expose aria-pressed, unlike CP's div chips.
-   Preserve CP's soft selected palette instead of the global pressed accent tone.
-   Scope to Collection so unrelated pressed controls retain their appearance. */
-html[data-ui-system="manifest"] #kolQuickFilters .kpi[aria-pressed="true"]{
-  background:var(--ui-selected)!important;
-  color:var(--ui-selected-ink)!important;
-}
+/* Hızlı filtre seçimi (CP, Siparişler, Koleksiyon tek kural). Başlığın yanında kalan seçili değer
+   dikişli etikettir (DESIGN_SYSTEM.md §10.2): vurgu zemini + ters iplik, başlıkla aynı 28px yükseklik,
+   başlıkla aynı okunur metin (büyük harf ve sıkışık yazı yok). Açılır menüdeki seçenekler dışarıdadır. */
+html[data-ui-system="manifest"] .kpiGroup>.kpi.active{min-height:28px;align-items:center;padding:0 10px;gap:6px;background:var(--ui-accent)!important;color:var(--ui-on-accent)!important;font-weight:600;}
+html[data-ui-system="manifest"] .kpiGroup>.kpi.active:hover{background:var(--ui-accent-hover)!important;}
+html[data-ui-system="manifest"] .kpiGroup>.kpi.active :is(.n,.l),html[data-ui-system="manifest"] .kpiGroup>.kpi.active::after{color:var(--ui-on-accent)!important;}
+html[data-ui-system="manifest"] .kpiGroup>.kpi.active .n{font-size:var(--ui-font-xs)!important;letter-spacing:0;opacity:.82;}
+html[data-ui-system="manifest"] .kpiGroup>.kpi.active .l{font-family:var(--ui-font-body)!important;font-size:var(--ui-font-xs)!important;font-weight:600;letter-spacing:.01em;text-transform:none;max-width:180px;line-height:1.2;}
 /* Collection status chips display catalog-provided colors only when unselected. */
 html[data-ui-system="manifest"] #kolQuickFilters .kpi[data-kolq-key="durum"]:not(.active) .n{color:var(--kol-quick-status,var(--ui-text-secondary))!important;}
 html[data-ui-system="manifest"] button:active:not(:disabled){transform:translateY(1px);}
@@ -15250,11 +15251,11 @@ html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-ba
    içinde ters iplik. İkincil eylem iç dikiştir: ortak düz çerçeve kalır, içeride süs dikişi. Simge
    araç çubukları (simge ve açılır ok düğmeleri), menü öğeleri ve sessiz (quiet) eylemler dikişsizdir. Dikiş odak göstergesi değildir:
    klavye odağında yerini ortak odak halkasına bırakır. */
-html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],[data-action-role="primary"],.lcwaiBtn.is-primary,.lflButton--primary,.lflButtonPrimary,.ocButton--primary,.psaBtn.isPrimary,.upl-btn.accent,.savebar button,.numFilterApply,.cfpApply,.cfpApplySelection,.awPlanBtn,.accessSaveBtn,.uaPrimaryBtn,.iamPrimary,.fcPrimary,.egPrimary,.trxBtnPrimary,.ovHomeDrawerAction,#mailTopicColsSave,#mailTopicEditorSave,.loginForm .loginBtn,.mfpBtn.isPrimary,.ocButton--primary):not(:focus-visible) {
+html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],.kpiGroup>.kpi.active,[data-action-role="primary"],.lcwaiBtn.is-primary,.lflButton--primary,.lflButtonPrimary,.ocButton--primary,.psaBtn.isPrimary,.upl-btn.accent,.savebar button,.numFilterApply,.cfpApply,.cfpApplySelection,.awPlanBtn,.accessSaveBtn,.uaPrimaryBtn,.iamPrimary,.fcPrimary,.egPrimary,.trxBtnPrimary,.ovHomeDrawerAction,#mailTopicColsSave,#mailTopicEditorSave,.loginForm .loginBtn,.mfpBtn.isPrimary,.ocButton--primary):not(:focus-visible) {
   outline:var(--ui-stitch-on-ink) !important;
   outline-offset:-3px !important;
 }
-html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,.kpiGroup>.kpiGroupLabel,.workspaceQuickRow .kpi,.gfKpi,.mfpStat,.tableViewPreset,.lcBtn,.lcwaiBtn:not(.is-link),.mfpBtn,.psaGhostBtn,.ocButton,.lflCpTableTool,.vfMenuTrigger,.ovNotesSortBtn):not(.primary,[data-ui-variant],[data-action-role="primary"],.upl-btn.accent,.mfpBtn.isPrimary,.ocButton--primary,:focus-visible):not(.toolbarMoreMenu *) {
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,.kpiGroup>.kpiGroupLabel,.workspaceQuickRow .kpi,.gfKpi,.mfpStat,.tableViewPreset,.lcBtn,.lcwaiBtn:not(.is-link),.mfpBtn,.psaGhostBtn,.ocButton,.lflCpTableTool,.vfMenuTrigger,.ovNotesSortBtn):not(.primary,[data-ui-variant],.kpiGroup>.kpi.active,[data-action-role="primary"],.upl-btn.accent,.mfpBtn.isPrimary,.ocButton--primary,:focus-visible):not(.toolbarMoreMenu *) {
   outline:var(--ui-stitch) !important;
   outline-offset:-4px !important;
 }
