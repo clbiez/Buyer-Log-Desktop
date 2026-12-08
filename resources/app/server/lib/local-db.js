@@ -1368,6 +1368,47 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     return { count: results.filter(result => !result.duplicate).length, results };
   }
 
+  /* Paylaşım öncesi notların toplu yayımı (2026-12-08, ürün sahibi kararı). Yalnız `allow(id)` onaylı
+     (kullanıcının düzenleyebildiği) satırlar; değer AYNEN yeniden yazılır, iz gerçek yazara döner ve
+     not paylaşılır. Okuma ile yazma arasında not değişmişse (kullanıcı düzenledi, eş notu geldi) o parti
+     yazılmaz: eski değer yeni notu ezemez; sonraki çağrı yeniden dener. Eşte farklı eski not varsa orada
+     alan çakışması açılır (sessiz ezme yok). */
+  async function publishPreShareNotes({ userId = null, allow = () => true, chunk = 500 } = {}) {
+    const state = await read();
+    const ids = [];
+    let denied = 0;
+    for (const [id, record] of Object.entries(state.records || {})) {
+      if (!id.startsWith('cp-order:') || !record || record._deleted) continue;
+      if (!sharedSyncPolicy.isPreShareNotesWriter(record._fieldWriters && record._fieldWriters.notes)) continue;
+      let allowed = false;
+      try { allowed = allow(id) === true; } catch (_) { allowed = false; }
+      if (allowed) ids.push(id); else denied += 1;
+    }
+    let published = 0, skipped = 0;
+    for (let index = 0; index < ids.length; index += Math.max(1, chunk)) {
+      const current = await read();
+      const batch = ids.slice(index, index + Math.max(1, chunk)).filter(id => {
+        const record = current.records[id];
+        return record && !record._deleted && sharedSyncPolicy.isPreShareNotesWriter(record._fieldWriters && record._fieldWriters.notes);
+      });
+      if (!batch.length) continue;
+      const expected = Object.fromEntries(batch.map(id => [id, JSON.stringify(current.records[id].notes)]));
+      const items = batch.map(id => ({ id, patch: { notes: clone(current.records[id].notes) }, userId, origin: 'pre-share-notes-publish' }));
+      const assertCurrent = live => {
+        for (const id of batch) {
+          const record = live.records && live.records[id];
+          if (!record || JSON.stringify(record.notes) !== expected[id] || !sharedSyncPolicy.isPreShareNotesWriter(record._fieldWriters && record._fieldWriters.notes)) {
+            throw Object.assign(new Error('Note changed before pre-share publish.'), { code: 'PRE_SHARE_NOTES_CHANGED' });
+          }
+        }
+      };
+      try { published += (await queuePatches(items, { assertCurrent })).count; }
+      catch (error) { if (error && error.code === 'PRE_SHARE_NOTES_CHANGED') { skipped += batch.length; continue; } throw error; }
+    }
+    // denied: yetki (henüz) vermeyen işaretli satırlar; yetki görüntüsü sonradan yüklenirse çağıran yeniden dener.
+    return { candidates: ids.length, published, skipped, denied };
+  }
+
   async function tombstone(item = {}) {
     const payload = resolvePatch(item);
     const [result] = await appendOperations([{ op: 'tombstone', payload, apply: state => applyLocalTombstone(state, payload) }]);
@@ -1868,7 +1909,7 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
       return { status, deviceId: current.deviceId };
     });
   }
-  return { get file() { return dbFile; }, getFile: () => dbFile, getDeviceId: () => loadDeviceId(), setTransportFilter, setSharedOwnerResolver, retireOwnerConflicts, rotateDeviceId, ensureDeviceBinding, setFolder, moveTo, ensure, read, transaction, privateRecordTransaction, mergeCheckpointClockState, queuePatch, queuePatches, tombstone, applyDelta, applyDeltas, applyPackage, pending, pendingForSync, pendingCount, unacknowledged, unacknowledgedCount, markSynced, markAcknowledged, markAcknowledgedThrough, stats, businessHash, compact, pruneJournal, listConflicts, listConflictSummaries, resolveConflict, putAsset, putAssets };
+  return { get file() { return dbFile; }, getFile: () => dbFile, getDeviceId: () => loadDeviceId(), setTransportFilter, setSharedOwnerResolver, retireOwnerConflicts, publishPreShareNotes, rotateDeviceId, ensureDeviceBinding, setFolder, moveTo, ensure, read, transaction, privateRecordTransaction, mergeCheckpointClockState, queuePatch, queuePatches, tombstone, applyDelta, applyDeltas, applyPackage, pending, pendingForSync, pendingCount, unacknowledged, unacknowledgedCount, markSynced, markAcknowledged, markAcknowledgedThrough, stats, businessHash, compact, pruneJournal, listConflicts, listConflictSummaries, resolveConflict, putAsset, putAssets };
 }
 
 /* ===================================================================
