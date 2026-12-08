@@ -2558,9 +2558,13 @@ function buildOrderRowsFromASAS(asasOrders, antrepoMap, overrides, options = {})
       const noteColumnRec = overrideGet(ov.noteColumnValues || {}, o) || {};
       noteColumnDefs.forEach(def => { row[def.id] = noteColumnRec[def.id] || ''; });
     }
-    row._statusSource = statusMeta ? statusMeta.sourceStatus : '';
-    row._iasLoadedQty = statusMeta ? statusMeta.iasLoadedQty : 0;
-    row._statusOverride = statusMeta ? statusMeta.override : null;
+    // Yalnız varsayılandan farklıysa yazılır (30k satırda yanıt baytı): istemci eksik
+    // _statusSource'u satırın STATUS'u, eksik adedi 0, eksik kaydı "yok" okur (cpManualStatusSource).
+    if (statusMeta) {
+      if (statusMeta.sourceStatus !== row.STATUS) row._statusSource = statusMeta.sourceStatus;
+      if (statusMeta.iasLoadedQty > 0) row._iasLoadedQty = statusMeta.iasLoadedQty;
+      if (statusMeta.override) row._statusOverride = statusMeta.override;
+    }
     const importance = resolveOrderImportance(o, ov);
     row[BLOrderImportance.ROW_KEY] = importance.label;
     row._importanceId = importance.id;

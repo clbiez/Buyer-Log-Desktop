@@ -1,0 +1,11 @@
+{
+  "base": "715790721c779fa8313d951fb609f3ddb57f3682",
+  "candidate": "8748e08",
+  "tier": "L2",
+  "why": "server/lib/parse.js backlog/CP row building (30k data path) and client compute engines (cp-readiness, priority flags, backlog delivery) changed",
+  "fixture": "15,000 orders = 30,000 ASAS rows: half with two older IAS partials (approval older than partials), half with approval and no IAS record; 30,000 antrepo rows; seed 7",
+  "samples": "3 alternating main/candidate pairs, fresh process each; 5 repeated requests per process",
+  "budgets": "No reproducible regression in: process start through refresh completion, first and repeated CP page projection, first and repeated backlog JSON export, sampled server RSS, server CPU ticks, client engine compute time over all CP rows (cp-readiness analyzeOrder + computePriorityFlags + backlog-delivery analyzeOrder). Output row counts equal. No percentage tolerance; noise resolved with same-Main A/A if needed, else BLOCKED.",
+  "scope_na": "No new request/poller/SSE/worker/cache/timer on server. Client: one deferred post-load review per CP load (filters rows in memory; network only when manual records exist) - empty statusmap in the common case. Electron/native and Windows/SMB not measured.",
+  "statusmap": "empty (common case); per-row cost is one Map lookup"
+}

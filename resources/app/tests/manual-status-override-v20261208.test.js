@@ -66,9 +66,17 @@ test('sabit liste: kaynak statü metinleri, Eksik Yükleme hariç', () => {
 
 test('kaynak bağlamı: her aktif satır kaynak statüyü ve IAS yüklenen adedi taşır (düzenleyici tabanı)', () => {
   const { cp } = build([asas()], [ias()], {});
-  assert.strictEqual(cp._statusSource, 'Üretimde');
+  const source = row => (Object.hasOwn(row, '_statusSource') ? row._statusSource : row.STATUS); // istemci cpManualStatusSource ile aynı
+  assert.strictEqual(source(cp), 'Üretimde');
   assert.strictEqual(cp._iasLoadedQty, 3000);
-  assert.strictEqual(cp._statusOverride, null);
+  assert.ok(!Object.hasOwn(cp, '_statusOverride'), 'kayıt yoksa alan gönderilmez');
+  // Varsayılan değerler yanıta yazılmaz (30k satırda bayt): kaynak STATUS'a eşit, adet 0.
+  const plain = build([asas()], [], {}).cp;
+  assert.strictEqual(plain.STATUS, 'Üretimde');
+  assert.ok(!Object.hasOwn(plain, '_statusSource') && !Object.hasOwn(plain, '_iasLoadedQty') && !Object.hasOwn(plain, '_statusOverride'));
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8');
+  assert.match(js, /function cpManualStatusSource\(row\)\{\n  return row&&Object\.prototype\.hasOwnProperty\.call\(row,'_statusSource'\)\?norm\(row\._statusSource\):norm\(row&&row\.STATUS\);/);
+  assert.doesNotMatch(js.replace(/function cpManualStatusSource[\s\S]*?\n\}/, ''), /row\._statusSource/, 'kaynak statü yalnız yardımcıdan okunur');
 });
 
 test('üretim sonrası manuel statü hesaplara ve Backlog raporuna yansır', () => {
@@ -129,7 +137,7 @@ test('kaynak değişti → conflict (uygulanmaya devam eder); kaynak manuel değ
 test('liste dışı kayıt yok sayılır', () => {
   const { cp } = build([asas()], [], record('Uydurma'));
   assert.strictEqual(cp.STATUS, 'Üretimde');
-  assert.strictEqual(cp._statusOverride, null);
+  assert.ok(!Object.hasOwn(cp, '_statusOverride'));
 });
 
 test('ekip paylaşımı: cp-order status alanı eşler arası kanalda, sahip yazar; kapsam kırpması', () => {
