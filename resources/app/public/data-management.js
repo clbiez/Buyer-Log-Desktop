@@ -187,6 +187,13 @@
     const connMeta = customDb
       ? `${connectorKindText(source)} · ${source.connection.server}${source.connection.catalog ? ` / ${source.connection.catalog}` : ''}`
       : `${source.connection.server} / ${source.connection.catalog}`;
+    /* v2026-12-08 — Kart, kaynağın beslediği modülleri ADIYLA yazar. Yalnız
+       "1 modül" sayısı, FiyatMaliyetKontrolRapor'un TR/YD Landed Avantaj'ı da
+       beslediğini gizliyordu: kullanıcı o widget'ın veritabanını bulamıyordu.
+       Kaynak, sourceDetail'in "Beslediği modüller" satırıyla aynı (etkin besleme). */
+    const fedNames = customDb ? '' : (model.modules || [])
+      .filter(module => (module.feeds || []).some(feed => feed.sourceId === source.id && feed.enabled !== false))
+      .map(module => module.label).join(' · ');
     return `<button type="button" class="dmSourceCard${expanded ? ' isOpen' : ''}" data-source="${esc(source.id)}" aria-expanded="${expanded}">
       <span class="dmSourceTop">
         <span class="dmDot dmDot--${status.tone}" aria-hidden="true"></span>
@@ -194,6 +201,7 @@
       </span>
       <span class="dmSourceMeta">${esc(status[en() ? 'en' : 'tr'])} · ${esc(customDb ? connectorKindText(source) : source.profileLabel)}</span>
       <span class="dmSourceMeta dmSourceMeta--quiet">${esc(connMeta)}</span>
+      ${fedNames ? `<span class="dmSourceMeta dmSourceFeeds" title="${esc(fedNames)}">${esc(fedNames)}</span>` : ''}
       <span class="dmSourceFoot">
         <span>${customDb ? esc(T('Bağımsız database', 'Standalone database')) : `${source.moduleCount} ${esc(T('modül', 'modules'))}`}</span>
         <span>${esc(shortTime(source.lastRun && source.lastRun.at))}</span>
