@@ -706,6 +706,7 @@ const { buildUserAccess, ACCESS_FILE } = require('./lib/user-access');
 const { initials: userInitials } = require('../public/user-initials.js');
 const collectionWorkspaces = require('./lib/collection-workspaces');
 const cpSharedStore = require('./lib/cp-shared-store');
+const cpShortageBackfill = require('./lib/cp-shortage-backfill');
 const { loadWorkspace, saveWorkspace, saveWorkspaceAsync } = collectionWorkspaces;
 const collectionSaveWorker = require('./lib/collection-save-worker-client');
 const collectionRecycleBin = require('./lib/collection-recycle-bin');
@@ -1753,11 +1754,27 @@ async function updateSyncTransport(status, head) {
   }
   liveEvents.notifySyncStatus(await currentSyncStatus(), canSeeSyncStatus);
 }
+/* Eş son 30 günde başarılı sync yaptı mı (sağlık raporu, her sync'te yazılır)? Okunamayan rapor etkin
+   sayılır (temkinli: geri doldurma bekler); rapor yoksa eş hiç sağlık yazmamış eski/emekli kurulumdur. */
+const SHARED_PEER_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000;
+function sharedPeerRecentlyActive(status) {
+  return async deviceId => {
+    const file = path.join(status.sharedSyncRoot, 'BUYER_LOG_SYNC', 'health', `${encodeURIComponent(deviceId)}.json`);
+    try { const stat = await syncNetworkTimeout(() => fs.promises.stat(file), 15000, 'Peer health'); return Date.now() - stat.mtimeMs < SHARED_PEER_ACTIVE_MS; }
+    catch (error) { return !(error && error.code === 'ENOENT'); }
+  };
+}
 async function publishSyncHealth(status) {
   if (!status.sharedSyncRoot) return;
   // The existing completion listener starts this same single-flight task.
   // Hash after master application and conflict retirement have completed.
   await afterSharedSyncCompleted();
+  // Paylaşım öncesi eksik adet işaretleri: tüm etkin eşler alanı ilan edince bir kez yeniden yayımlanır
+  // (cp-shortage-backfill.js); olaylar bir sonraki sync'te yüklenir. Hatası sağlık raporunu düşürmez.
+  try {
+    const backfill = await cpShortageBackfill.runShortageBackfill({ localDb, status, ownerOf:(id, userId) => userAccess.sharedOwnerOf(id, userId), isActive:sharedPeerRecentlyActive(status) });
+    if (backfill.ran) markStartup('CP_SHORTAGE_BACKFILL', { republished:backfill.republished, ownerSkipped:backfill.ownerSkipped });
+  } catch (error) { if (error && error.code !== 'SHORTAGE_BACKFILL_STALE') logRuntimeFailure('cpShortageBackfill', error); }
   const headFile = path.join(status.sharedSyncRoot, 'BUYER_LOG_SYNC', 'changes', encodeURIComponent(localDb.getDeviceId()), '_head.json');
   const head = await fs.promises.readFile(headFile, 'utf8').then(JSON.parse).catch(() => null);
   if (head) status = { ...status, latestPublishedSeq:Number(head.latestSequence) || 0 };
