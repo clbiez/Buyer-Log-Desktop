@@ -175,6 +175,8 @@ function sanitizeDelta(delta, direction = 'outgoing') {
   }
   if (patch && typeof patch === 'object') {
     next.patch = cpOrder ? pickPeerCpFields(scrubSecrets(patch), { keepMeta: false }) : scrubSecrets(patch);
+    // Giden yerel yazım paylaşım işareti taşımıyorsa (eski sürüm / tohumlama) notu yerel kalır.
+    if (cpOrder && direction === 'outgoing' && delta.notesShared !== true) delete next.patch.notes;
     if (cpOrder && !Object.keys(next.patch).length) return null;
     if ('value' in next) delete next.value;
   } else if (cpOrder) return null;
@@ -220,6 +222,15 @@ function markPreShareNotes(state) {
   }
   state.migrations.notesPeerShare = { version: 1, marked };
   return marked;
+}
+/* Paylaşım işareti taşımayan yerel yazımın notu (eski sürüm işlemi / tohumlama) paylaşım öncesi sayılır. */
+function markPreShareNotesWrite(id, patch, record, deviceId) {
+  if (!isCpOrderId(id) || !patch || typeof patch !== 'object' || !Object.hasOwn(patch, 'notes')) return false;
+  if (!record || typeof record !== 'object' || !hasNoteText(record.notes)) return false;
+  const writers = record._fieldWriters && typeof record._fieldWriters === 'object' ? record._fieldWriters : {};
+  const previous = writers.notes || {};
+  record._fieldWriters = { ...writers, notes: { d: `${String(previous.d || deviceId || 'local').replace(PRE_SHARE_NOTES_WRITER_SUFFIX, '')}${PRE_SHARE_NOTES_WRITER_SUFFIX}`, s: Number(previous.s) || 0 } };
+  return true;
 }
 /* Checkpoint onarımı paylaşım öncesi yerel notu ezmez: yerel not dolu, işaretli ve uzak nottan farklıysa
    yerel değer (ve yazar izi) korunur; çağıran bunu alan çakışması olarak açar. */
@@ -403,7 +414,7 @@ function ruleValueContent(payload) {
 
 module.exports = {
   PEER_CP_FIELDS, OWNER_CP_FIELDS, COLLABORATIVE_CP_FIELDS, PRE_SHARE_NOTES_WRITER_SUFFIX,
-  withoutOwnerCpFields, markPreShareNotes, preShareNotesHold, isPreShareNotesWriter,
+  withoutOwnerCpFields, markPreShareNotes, markPreShareNotesWrite, preShareNotesHold, isPreShareNotesWriter,
   PEER_DOCUMENTS, peerChannelAllows, conflictInPeerScope, scopeCheckpointRecords,
   checkpointWriterKnowledge, mergeKnowledge,
   MASTER_OVERRIDE_FIELDS, CP_OVERRIDE_FIELDS, classifyRecordId, scrubSecrets,

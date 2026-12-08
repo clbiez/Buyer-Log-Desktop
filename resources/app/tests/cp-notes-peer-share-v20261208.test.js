@@ -36,12 +36,17 @@ test('notes eşler arası kanalda; sahip kuralına girmez; not sütunları ve te
   for (const field of ['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage']) assert.ok(policy.OWNER_CP_FIELDS.has(field), field);
   assert.strictEqual(cpStore.FIELDS.notes, 'notesmap');
   for (const direction of ['outgoing', 'incoming']) {
-    const delta = policy.sanitizeDelta({ id: ID, patch: { notes: NOTE, noteColumns: { c1: 'x' }, delivery: 'Gemi' } }, direction);
+    const delta = policy.sanitizeDelta({ id: ID, notesShared: true, patch: { notes: NOTE, noteColumns: { c1: 'x' }, delivery: 'Gemi' } }, direction);
     assert.deepStrictEqual(delta.patch, { notes: NOTE }, direction);
     // Notun silinmesi (alan tombstone'u) da taşınır.
-    const cleared = policy.sanitizeDelta({ id: ID, patch: { notes: null } }, direction);
+    const cleared = policy.sanitizeDelta({ id: ID, notesShared: true, patch: { notes: null } }, direction);
     assert.ok(cleared && cleared.patch.notes === null, direction);
   }
+  // Paylaşım işareti taşımayan giden yerel yazım (eski sürüm journal'ı, overrides tohumlaması) notu yayımlamaz;
+  // gelen eş paketinde işaret aranmaz.
+  assert.equal(policy.sanitizeDelta({ id: ID, patch: { notes: NOTE } }, 'outgoing'), null);
+  assert.deepStrictEqual(policy.sanitizeDelta({ id: ID, patch: { notes: NOTE, suppFob: 3 } }, 'outgoing').patch, { suppFob: 3 });
+  assert.deepStrictEqual(policy.sanitizeDelta({ id: ID, patch: { notes: NOTE } }, 'incoming').patch, { notes: NOTE });
   assert.equal(policy.conflictInPeerScope({ id: ID, type: 'field', field: 'notes' }), true);
   const business = policy.businessRecordsFromState({ records: { [ID]: { notes: NOTE, delivery: 'Gemi', _revision: 2 } } });
   assert.deepStrictEqual(business[ID].notes, NOTE, 'iş checkpoint\'i notu taşır');
@@ -123,20 +128,44 @@ test('eski yerel not: eşin farklı notu (yerel sırayı görmüş olsa da) sess
   assert.equal(conflicts[0].field, 'notes');
 });
 
-test('eski yerel not: yerel cihaz notu yeniden yazınca iz gerçek yazara döner; notu yazan cihazın kendi güncellemesi çakışma açmaz', async t => {
+test('eski yerel not: yerel cihaz notu yeniden yazınca iz gerçek yazara döner ve not paylaşılır', async t => {
   const { file, deviceId } = await legacyDb(t);
   const db = createLocalDb(file);
   await db.queuePatch({ id: ID, patch: { notes: { ...NOTE, Notes: 'güncel' } }, userId: 'u1' });
-  const writer = (await db.read()).records[ID]._fieldWriters.notes;
-  assert.equal(writer.d, deviceId);
+  const state = await db.read();
+  assert.equal(state.records[ID]._fieldWriters.notes.d, deviceId);
+  const item = state.journal.at(-1);
+  assert.equal(item.notesShared, true);
+  assert.deepStrictEqual(policy.sanitizeDelta(item, 'outgoing').patch.notes.Notes, 'güncel');
+});
 
-  // Checkpoint ile başka cihazın işaretli notunu almış eş: notu yazan cihazın yeni yazımı uygulanır.
-  const peer = await legacyDb(t, raw => { raw.records[ID]._fieldWriters.notes = { d: `peer-a${policy.PRE_SHARE_NOTES_WRITER_SUFFIX}`, s: 3 }; raw.migrations.notesPeerShare = { version: 1, marked: 0 }; });
-  const peerDb = createLocalDb(peer.file);
-  const result = await peerDb.applyDelta({ id: ID, patch: { notes: { ...NOTE, Notes: 'A yeni' } }, deviceId: 'peer-a', localSequence: 7, sourceLastSeq: 7,
-    seen: {}, revision: 60, baseRevision: 0, eventId: 'peer-a-7', userId: 'u1', at: '2026-12-08T11:00:00.000Z' });
-  assert.equal(result.conflicts.length, 0);
-  assert.equal((await peerDb.read()).records[ID].notes.Notes, 'A yeni');
+test('eski sürümün WAL işlemi (paylaşım işaretsiz) oynatılınca not yerel kalır ve işaretlenir; her açılışta aynı', async t => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'buyerlog-notes-wal-'));
+  t.after(() => fsp.rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'BuyerLogLocal.db');
+  const db = createLocalDb(file);
+  await db.queuePatch({ id: 'cp-order:9', patch: { suppFob: 1 } });
+  await db.compact();
+  // Paylaşım öncesi sürümün WAL kaydı: notesShared alanı yok; anlık görüntüde geçiş işareti yok.
+  const raw = JSON.parse(await fsp.readFile(file, 'utf8'));
+  delete raw.migrations.notesPeerShare;
+  await fsp.writeFile(file, JSON.stringify(raw));
+  const old = createLocalDb(file);
+  await old.queuePatch({ id: ID, patch: { notes: NOTE }, preShareNotes: true });
+  for (let round = 0; round < 2; round++) {
+    const state = await createLocalDb(file).read();
+    assert.ok(policy.isPreShareNotesWriter(state.records[ID]._fieldWriters.notes), `açılış ${round}`);
+    const item = state.journal.find(entry => entry.id === ID);
+    assert.equal(item.notesShared, undefined);
+    assert.equal(policy.sanitizeDelta(item, 'outgoing'), null, 'eski not yayımlanmaz');
+  }
+});
+
+test('overrides tohumlaması paylaşım öncesi not olarak yazılır', () => {
+  const store = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'cp-shared-store.js'), 'utf8');
+  assert.match(store, /seedMissing\(COLLECTION, entries, \{ userId: actorIdOf\(actor\), preShareNotes: true \}\)/);
+  const delta = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'delta-store.js'), 'utf8');
+  assert.match(delta, /mirror\(collection, missing, preShareNotes \? \{ preShareNotes: true \} : \{\}\)/);
 });
 
 test('iki cihaz: A\'nın notu, B\'nin düzeltmesi ve silme her iki cihaza ulaşır', { timeout: 60000 }, async () => {

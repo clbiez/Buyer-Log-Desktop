@@ -39,7 +39,7 @@ test('eşler arası kanal yalnız izin listesini taşır; çalışma kuralları 
   }
   assert.equal(policy.classifyRecordId('store:open-costing.json'), 'LOCAL_ONLY');
 
-  const cp = policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'ekip notu' }, noteColumns: { c1: 'özel' }, delivery: 'FOB', subManufacturer: 'SUB', suppFob: 4.2, suppFobMeta: { at: 'x' }, dates: { ex: '2026-11-01' }, shortage: true, licensor: 'L' } });
+  const cp = policy.sanitizeDelta({ id: 'cp-order:1001', notesShared: true, patch: { notes: { Notes: 'ekip notu' }, noteColumns: { c1: 'özel' }, delivery: 'FOB', subManufacturer: 'SUB', suppFob: 4.2, suppFobMeta: { at: 'x' }, dates: { ex: '2026-11-01' }, shortage: true, licensor: 'L' } });
   // Eksik adet işareti (shortage) ve sipariş notu (notes) 2026-12-08'den beri ekipçe paylaşılır;
   // kullanıcı tanımlı not sütunları, teslim tipi ve lisansör yerel kalır.
   assert.deepEqual(Object.keys(cp.patch).sort(), ['dates', 'notes', 'shortage', 'subManufacturer', 'suppFob', 'suppFobMeta']);

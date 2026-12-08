@@ -415,9 +415,7 @@ function fieldMerge(current, incoming, revision, baseRevision = null, recordKey 
       if (writer) writers[key] = writer;
       continue;
     }
-    let lastWriter = seen && writers[key] && writers[key].d ? writers[key] : null;
-    // Paylaşım öncesi yerel notu yazan cihazın kendisi yeniden yazıyorsa o notu görmüştür.
-    if (lastWriter && sharedSyncPolicy.isPreShareNotesWriter(lastWriter) && lastWriter.d === `${writer.d}${sharedSyncPolicy.PRE_SHARE_NOTES_WRITER_SUFFIX}`) lastWriter = { d: writer.d, s: 0 };
+    const lastWriter = seen && writers[key] && writers[key].d ? writers[key] : null;
     const concurrent = lastWriter
       ? lastWriter.d !== writer.d && !(Number(seen[lastWriter.d]) >= (Number(lastWriter.s) || 0))
       : baseRevision != null && previousRevision > Number(baseRevision || 0);
@@ -1176,7 +1174,7 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
   /* Tek bir patch'i AÇIK bir transaction state'i üzerine uygular. queuePatch ile
      queuePatches aynı gövdeyi paylaşır; böylece toplu yol tek kayıtlık yoldan
      ayrışıp farklı journal/merge davranışına kayamaz. */
-  function applyLocalPatch(state, { id, patch, eventId: eid, at, origin = 'local', baseRevision = null, entityType = 'record', userId = null, owner = { allowed:true, known:false }, hlc = null, listClocks = null, subfields: rawSubfields = null }) {
+  function applyLocalPatch(state, { id, patch, eventId: eid, at, origin = 'local', baseRevision = null, entityType = 'record', userId = null, owner = { allowed:true, known:false }, hlc = null, listClocks = null, subfields: rawSubfields = null, notesShared = false }) {
     const key = recordId(id);
     const subfields = normalizeSubfields(patch, rawSubfields);
     if (state.events[eid] || state.syncLedger?.eventIds?.[eid]) return { duplicate: true, record: clone(state.records[key]), revision: state.revision, eventId: eid };
@@ -1197,12 +1195,16 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     state.localSequence = Number(state.localSequence) + 1;
     state.records[key] = { ...merged.value, _deleted: false };
     delete state.tombstones[key];
+    /* Paylaşım öncesi not: işareti taşımayan yazım (eski sürümün WAL/journal işlemi ya da overrides
+       tohumlaması) notu yerel bırakır; yazar izi işaretlenir, giden pakette not düşer. Karar yalnız işlemin
+       içeriğine bağlıdır, WAL oynatması her açılışta aynı sonucu verir. */
+    const preShareNotes = !notesShared && sharedSyncPolicy.markPreShareNotesWrite(key, patch, state.records[key], state.deviceId);
     // Sürüm vektörü: bu yazım anında her kaynak cihazdan kesintisiz alınmış son sıra.
     const seenVector = {};
     for (const source of [state.syncCheckpoints || {}, state.causalKnowledge || {}]) {
       for (const [device, seq] of Object.entries(source)) if (Number(seq) > (seenVector[device] || 0)) seenVector[device] = Number(seq);
     }
-    const journalItem = { schemaVersion: SCHEMA_VERSION, eventId: eid, id: key, entityType: String(entityType || 'record'), userId: userId == null ? null : String(userId), deviceId: state.deviceId, operation, patch: clone(patch || {}), revision, baseRevision: effectiveBaseRevision, seen: seenVector, localSequence: state.localSequence, at, origin, ...(hlc ? {hlc} : {}), ...(listClocks ? {listClocks} : {}), ...(subfields ? {subfields} : {}), uploaded: false, acknowledged: false, synced: false };
+    const journalItem = { schemaVersion: SCHEMA_VERSION, eventId: eid, id: key, entityType: String(entityType || 'record'), userId: userId == null ? null : String(userId), deviceId: state.deviceId, operation, patch: clone(patch || {}), revision, baseRevision: effectiveBaseRevision, seen: seenVector, localSequence: state.localSequence, at, origin, ...(hlc ? {hlc} : {}), ...(listClocks ? {listClocks} : {}), ...(subfields ? {subfields} : {}), ...(notesShared ? {notesShared:true} : {}), ...(preShareNotes ? {preShareNotes:true} : {}), uploaded: false, acknowledged: false, synced: false };
     closeIfLocalOnly(journalItem);
     journalItem.sha256 = sha256(Buffer.from(JSON.stringify({ ...journalItem, sha256: undefined }), 'utf8'));
     state.events[eid] = { eventId: eid, revision, at, origin, deviceId: state.deviceId, localSequence: state.localSequence };
@@ -1321,7 +1323,10 @@ function createLocalDb(file, { clock = Date.now, trace = null, walMaxBytes = nul
     if (!key) throw new Error('Local record id is required.');
     const owner = sharedOwnerOf(key, item.userId);
     if (owner.known && !owner.allowed && Object.keys(item.patch || {}).some(field => SHARED_CP_FIELDS.has(field))) throw Object.assign(new Error('Only the order owner can edit shared fields.'), { code:'ORDER_SHARED_OWNER_ONLY', statusCode:403 });
-    return { ...item, id: key, eventId: eventId(item.eventId) || crypto.randomUUID(), at: item.at || now(), owner };
+    // Bu sürümün yazımı notu paylaşır; yalnız açıkça paylaşım öncesi sayılan tohumlama (preShareNotes) yerel kalır.
+    const notesShared = item.preShareNotes !== true;
+    const { preShareNotes: _preShare, ...rest } = item;
+    return { ...rest, id: key, eventId: eventId(item.eventId) || crypto.randomUUID(), at: item.at || now(), owner, notesShared };
   }
 
   async function retireOwnerConflicts() {

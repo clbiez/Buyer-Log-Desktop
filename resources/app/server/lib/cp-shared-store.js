@@ -147,7 +147,8 @@ async function seedFromOverrides(overrides, { actor = null } = {}) {
     if (Object.keys(record).length) entries[id] = record;
   }
   if (!Object.keys(entries).length) return { seeded: 0, ids: [] };
-  const result = await deltaStore.seedMissing(COLLECTION, entries, { userId: actorIdOf(actor) });
+  // overrides.json'daki not bu cihazın paylaşım öncesi notudur: yerel kalır, eşin notunu ezmez.
+  const result = await deltaStore.seedMissing(COLLECTION, entries, { userId: actorIdOf(actor), preShareNotes: true });
   return result || { seeded: 0, ids: [] };
 }
 
