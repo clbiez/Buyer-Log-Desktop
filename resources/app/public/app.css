@@ -169,9 +169,9 @@ footer{padding:10px var(--ui-space-5) 26px;}
 .diagShareCard>.modalTitle{padding:var(--ui-space-4) var(--ui-space-5) 0;}
 .diagShareHelp{padding:var(--ui-space-1) var(--ui-space-5) var(--ui-space-3);}
 .diagShareField{display:flex;flex-direction:column;gap:var(--ui-space-1);padding:0 var(--ui-space-5) var(--ui-space-3);}
-.diagShareField textarea{width:100%;min-height:96px;resize:vertical;font:inherit;}
+.diagShareField textarea{width:100%;min-height:96px;resize:vertical;}
 .diagShareToggle{display:flex;gap:var(--ui-space-2);align-items:flex-start;padding:0 var(--ui-space-5) var(--ui-space-2);cursor:pointer;}
-.diagShareToggle small{display:block;margin-top:2px;color:var(--ui-text-muted);font-size:var(--ui-font-sm);}
+.diagShareToggle small{display:block;margin-top:2px;}
 .diagShareStatus{padding:0 var(--ui-space-5) var(--ui-space-2);min-height:1.2em;}
 .diagShareCard .modalFoot{display:flex;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4) var(--ui-space-3);}.diagShareCard .modalFoot>span{flex:1 1 auto;}
 .modelImageUpdateCard{width:min(92vw,430px);padding:0;}
