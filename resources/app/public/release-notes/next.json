@@ -162,6 +162,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "data-management-source-card-feeds",
+      "type": "fix",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "TR/YD Landed Avantaj'ın veritabanı Veri Yönetimi'nde görünür",
+        "en": "The TR/YD Landed Advantage database is visible in Data Management"
+      },
+      "body": {
+        "tr": "Kaynak kartları artık beslediği modülleri adıyla listeler. FiyatMaliyetKontrolRapor kartında FOB Sonrası Maliyet ile birlikte TR/YD Landed Avantaj da yazar; önceki kart yalnız kayıt adını ve modül sayısını gösterdiği için TR/YD'nin veritabanı bulunamıyordu. Bağlantı ve filtre ayarları değişmez.",
+        "en": "Source cards now list the modules they feed by name. The FiyatMaliyetKontrolRapor card names TR/YD Landed Advantage alongside Post-FOB Cost; the card previously showed only the record name and a module count, so the TR/YD database could not be found. Connection and filter settings are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
