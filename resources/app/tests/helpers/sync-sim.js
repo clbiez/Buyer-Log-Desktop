@@ -146,7 +146,7 @@ async function createSimulation({ seed = 1, devices: count = 10, clock = null } 
           const order = forced ? Math.floor(ordinal / 3) : Math.floor(random() * devices.length * 8);
           const fieldIndex = forced ? 0 : Math.floor(random() * fields.length), field = fields[fieldIndex];
           const device = (order + fieldIndex) % devices.length, id = `cp-order:SIM-${order}`;
-          const value = field === 'suppFob' ? ordinal / 100 : field === 'dates' ? { ex: `2026-11-${String(ordinal % 28 + 1).padStart(2, '0')}` } : field === 'suppFobMeta' ? { source: `sim-${ordinal}`, at: new Date(Date.UTC(2026, 9, 9) + ordinal).toISOString() } : `SUB-${ordinal}`;
+          const value = field === 'suppFob' ? ordinal / 100 : field === 'dates' ? { ex: `2026-11-${String(ordinal % 28 + 1).padStart(2, '0')}` } : field === 'suppFobMeta' ? { source: `sim-${ordinal}`, at: new Date(Date.UTC(2026, 9, 9) + ordinal).toISOString() } : field === 'notes' ? { Notes: `NOTE-${ordinal}` } : `SUB-${ordinal}`;
           enqueue(device, 'cp', id, { [field]: value }, ordinal); expected.set(`${id}\0${field}`, value);
         } else if ((forced && ordinal % 3 === 1) || (!forced && roll < 0.66)) {
           const device = forced ? Math.floor(ordinal / 3) : chosen, patch = { modelConnections: [{ id: `private-${device}`, lastRun: { at: `run-${ordinal}` } }] };
@@ -155,8 +155,9 @@ async function createSimulation({ seed = 1, devices: count = 10, clock = null } 
           const device = forced ? Math.floor(ordinal / 3) : chosen, id = `store:user/sim-private-${device}.json`, patch = { rows: [`private-${ordinal}`] };
           enqueue(device, 'personal', id, patch, ordinal); localExpected[device].set(id, patch);
         } else if (roll < 0.85) {
-          const id = `cp-order:LOCAL-${chosen}`, patch = { notes: { Notes: `local-${ordinal}` } };
-          enqueue(chosen, 'notes', id, patch, ordinal); localExpected[chosen].set(id, patch);
+          // Yerel kalan CP alanı: teslim tipi (sipariş notu 2026-12-08'den beri paylaşılır).
+          const id = `cp-order:LOCAL-${chosen}`, patch = { delivery: `local-${ordinal}` };
+          enqueue(chosen, 'local-cp', id, patch, ordinal); localExpected[chosen].set(id, patch);
         } else {
           const id = `email-${chosen}-${Math.floor(random() * 6)}`, at = new Date(Date.UTC(2026, 9, 9) + ordinal).toISOString();
           const deleting = emailItems[chosen].has(id) && random() < 0.4;

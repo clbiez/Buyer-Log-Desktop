@@ -144,12 +144,14 @@ test('ekip paylaşımı: cp-order status alanı eşler arası kanalda, sahip yaz
   assert.ok(policy.PEER_CP_FIELDS.has('status'));
   assert.strictEqual(cpStore.FIELDS.status, 'statusmap');
   assert.ok(scope.ORDER_SCOPED_MAPS.includes('statusmap'));
-  const delta = policy.sanitizeDelta({ id: 'cp-order:1', patch: { status: { status: TRANSIT }, notes: { Notes: 'x' } } }, 'outgoing');
+  const delta = policy.sanitizeDelta({ id: 'cp-order:1', patch: { status: { status: TRANSIT }, delivery: 'x' } }, 'outgoing');
   assert.deepStrictEqual(Object.keys(delta.patch), ['status']);
+  // Sahip yazar kuralı: paylaşılan alanlardan sahibe bağlı olanlar (OWNER_CP_FIELDS, tek kaynak).
+  assert.ok(policy.OWNER_CP_FIELDS.has('status'));
   const server = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
-  assert.match(server, /const fields = sharedSyncPolicy\.PEER_CP_FIELDS;/);
+  assert.match(server, /const fields = sharedSyncPolicy\.OWNER_CP_FIELDS;/);
   const localDb = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'local-db.js'), 'utf8');
-  assert.match(localDb, /SHARED_CP_FIELDS = require\('\.\/shared-sync-policy'\)\.PEER_CP_FIELDS/);
+  assert.match(localDb, /SHARED_CP_FIELDS = sharedSyncPolicy\.OWNER_CP_FIELDS/);
 });
 
 test('"IAS kaydı yok" istisnası: onaylı bakiye (3 günden eski) ve manuel statülü bakiye İstisna Kutusu\'nda, öncelik tabanı yok', async () => {

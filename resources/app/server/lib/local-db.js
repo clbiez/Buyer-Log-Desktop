@@ -23,8 +23,10 @@ const quotationLedger = require('./quotation-ledger');
 
 const SCHEMA_VERSION = 3;
 const DEFAULT_DB_NAME = 'BuyerLogLocal.db';
-// Sahip-yazar kuralı eşler arası paylaşılan alanlarla aynı kümedir (tek kaynak).
-const SHARED_CP_FIELDS = require('./shared-sync-policy').PEER_CP_FIELDS;
+// Sahip-yazar kuralı: paylaşılan alanlardan yazması sipariş sahibine ait olanlar (tek kaynak).
+// Not (notes) paylaşılır ama ortak alandır; sahip kuralına girmez.
+const sharedSyncPolicy = require('./shared-sync-policy');
+const SHARED_CP_FIELDS = sharedSyncPolicy.OWNER_CP_FIELDS;
 function compareEventOrder(a, b) {
   if (a && a.hlc && b && b.hlc) return hybridClock.compare(a.hlc, b.hlc);
   const time = String(a && a.at || '').localeCompare(String(b && b.at || ''));
@@ -202,6 +204,8 @@ function normalizeState(raw, deviceId) {
   state.migrations = state.migrations && typeof state.migrations === 'object' ? state.migrations : {};
   // Olay dışı yoldan (checkpoint onarımı) edinilmiş bilgi: kaynak cihaz → sıra.
   state.causalKnowledge = state.causalKnowledge && typeof state.causalKnowledge === 'object' ? state.causalKnowledge : {};
+  // Notlar ekipçe paylaşılmadan önce yazılmış yerel notlar eşin farklı notuyla sessizce ezilmez (tek seferlik).
+  sharedSyncPolicy.markPreShareNotes(state);
   return state;
 }
 /* Kapanmış çakışmanın iki tarafının TAM değeri artık hiçbir yolda okunmaz
@@ -411,7 +415,9 @@ function fieldMerge(current, incoming, revision, baseRevision = null, recordKey 
       if (writer) writers[key] = writer;
       continue;
     }
-    const lastWriter = seen && writers[key] && writers[key].d ? writers[key] : null;
+    let lastWriter = seen && writers[key] && writers[key].d ? writers[key] : null;
+    // Paylaşım öncesi yerel notu yazan cihazın kendisi yeniden yazıyorsa o notu görmüştür.
+    if (lastWriter && sharedSyncPolicy.isPreShareNotesWriter(lastWriter) && lastWriter.d === `${writer.d}${sharedSyncPolicy.PRE_SHARE_NOTES_WRITER_SUFFIX}`) lastWriter = { d: writer.d, s: 0 };
     const concurrent = lastWriter
       ? lastWriter.d !== writer.d && !(Number(seen[lastWriter.d]) >= (Number(lastWriter.s) || 0))
       : baseRevision != null && previousRevision > Number(baseRevision || 0);

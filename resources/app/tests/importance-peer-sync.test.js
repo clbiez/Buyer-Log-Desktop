@@ -43,27 +43,28 @@ async function exchange(a,b) {
 
 test('Importance survives both delta directions, Regular and null without sharing private fields', () => {
   for (const direction of ['incoming','outgoing']) for (const importance of ['bts','regular',null]) {
-    // Eksik adet işareti (shortage) 2026-12-08'den beri paylaşılır; notlar ve teslim tipi yerel kalır.
-    const delta = { id:ID, patch:{ importance, notes:{ Notes:'private' }, delivery:'Gemi' } };
+    // Eksik adet işareti (shortage) ve sipariş notu 2026-12-08'den beri paylaşılır; not sütunları ve teslim tipi yerel kalır.
+    const delta = { id:ID, patch:{ importance, noteColumns:{ c1:'private' }, delivery:'Gemi' } };
     assert.deepEqual(policy.sanitizeDelta(delta,direction).patch, { importance });
-    assert.equal(delta.patch.notes.Notes, 'private', 'input is not mutated');
+    assert.equal(delta.patch.noteColumns.c1, 'private', 'input is not mutated');
   }
   assert.equal(policy.sanitizeDelta({id:ID,delete:true}), null);
   assert.equal(policy.conflictInPeerScope({id:ID,type:'field',field:'importance'}), true);
   assert.ok(policy.MASTER_OVERRIDE_FIELDS.has('importanceSettings'), 'catalog remains moderator master data');
 });
 
-test('business checkpoints preserve Importance and field clocks, repair keeps private notes', () => {
-  const record = { importance:'bts', notes:{Notes:'private'}, _revision:3,
-    _fieldRevisions:{ importance:3, notes:2 }, _fieldWriters:{ importance:{d:'a',s:3}, notes:{d:'a',s:2} } };
+test('business checkpoints preserve Importance and field clocks, repair keeps private fields', () => {
+  // Yerel kalan temsilci alan: teslim tipi (delivery). Sipariş notu 2026-12-08'den beri paylaşılır.
+  const record = { importance:'bts', delivery:'private', _revision:3,
+    _fieldRevisions:{ importance:3, delivery:2 }, _fieldWriters:{ importance:{d:'a',s:3}, delivery:{d:'a',s:2} } };
   for (const scoped of [policy.businessRecordsFromState({records:{[ID]:record}}), policy.scopeCheckpointRecords('business',{[ID]:record})]) {
     assert.equal(scoped[ID].importance, 'bts');
     assert.deepEqual(scoped[ID]._fieldRevisions, {importance:3});
     assert.deepEqual(scoped[ID]._fieldWriters, {importance:{d:'a',s:3}});
-    assert.equal(scoped[ID].notes, undefined);
-    const repaired = policy.mergeCheckpointRecord({ notes:{Notes:'keep'}, _revision:1 },scoped[ID]);
+    assert.equal(scoped[ID].delivery, undefined);
+    const repaired = policy.mergeCheckpointRecord({ delivery:'keep', _revision:1 },scoped[ID]);
     assert.equal(repaired.importance, 'bts');
-    assert.deepEqual(repaired.notes, {Notes:'keep'});
+    assert.deepEqual(repaired.delivery, 'keep');
   }
 });
 

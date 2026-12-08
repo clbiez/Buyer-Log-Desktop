@@ -39,10 +39,11 @@ test('eşler arası kanal yalnız izin listesini taşır; çalışma kuralları 
   }
   assert.equal(policy.classifyRecordId('store:open-costing.json'), 'LOCAL_ONLY');
 
-  const cp = policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'özel' }, subManufacturer: 'SUB', suppFob: 4.2, suppFobMeta: { at: 'x' }, dates: { ex: '2026-11-01' }, shortage: true, licensor: 'L' } });
-  // Eksik adet işareti (shortage) 2026-12-08'den beri ekipçe paylaşılır; not ve lisansör yerel kalır.
-  assert.deepEqual(Object.keys(cp.patch).sort(), ['dates', 'shortage', 'subManufacturer', 'suppFob', 'suppFobMeta']);
-  assert.equal(policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'yalnız not' } } }), null, 'yalnız yerel alan taşıyan CP olayı paket üretmez');
+  const cp = policy.sanitizeDelta({ id: 'cp-order:1001', patch: { notes: { Notes: 'ekip notu' }, noteColumns: { c1: 'özel' }, delivery: 'FOB', subManufacturer: 'SUB', suppFob: 4.2, suppFobMeta: { at: 'x' }, dates: { ex: '2026-11-01' }, shortage: true, licensor: 'L' } });
+  // Eksik adet işareti (shortage) ve sipariş notu (notes) 2026-12-08'den beri ekipçe paylaşılır;
+  // kullanıcı tanımlı not sütunları, teslim tipi ve lisansör yerel kalır.
+  assert.deepEqual(Object.keys(cp.patch).sort(), ['dates', 'notes', 'shortage', 'subManufacturer', 'suppFob', 'suppFobMeta']);
+  assert.equal(policy.sanitizeDelta({ id: 'cp-order:1001', patch: { delivery: 'FOB', noteColumns: { c1: 'x' } } }), null, 'yalnız yerel alan taşıyan CP olayı paket üretmez');
   assert.equal(policy.sanitizeDelta({ id: 'cp-order:1001', delete: true }), null, 'CP kaydının tamamı eşten silinmez');
 
   const email = policy.sanitizeDelta({ id: 'store:email-groups.json', patch: { records: [{ id: 'r1', email: 'a@b.c' }], apiToken: 'x' } });
@@ -52,28 +53,30 @@ test('eşler arası kanal yalnız izin listesini taşır; çalışma kuralları 
 
 test('kapsam dışı çakışmalar kapanabilir; paylaşılan CP alanı çakışması açık kalır', () => {
   assert.equal(policy.conflictInPeerScope({ id: 'store:settings.json', type: 'field', field: 'modelConnections' }), false);
-  assert.equal(policy.conflictInPeerScope({ id: 'cp-order:1', type: 'field', field: 'notes' }), false);
+  assert.equal(policy.conflictInPeerScope({ id: 'cp-order:1', type: 'field', field: 'delivery' }), false);
+  assert.equal(policy.conflictInPeerScope({ id: 'cp-order:1', type: 'field', field: 'notes' }), true, 'paylaşılan not çakışması açık kalır');
   assert.equal(policy.conflictInPeerScope({ id: 'cp-order:1', type: 'delete' }), false);
   assert.equal(policy.conflictInPeerScope({ id: 'cp-order:1', type: 'field', field: 'suppFob' }), true);
   assert.equal(policy.conflictInPeerScope({ id: 'store:email-groups.json', type: 'field', field: 'countries' }), true);
 });
 
-test('iş checkpoint\'i CP notlarını taşımaz; eski checkpoint kapsamla okunur ve onarım yerel notu korur', () => {
+test('iş checkpoint\'i yerel CP alanlarını taşımaz; eski checkpoint kapsamla okunur ve onarım yerel alanı korur', () => {
+  // 2026-12-08: sipariş notu (notes) paylaşılır; yerel kalan temsilci alan teslim tipi (delivery).
   const state = { records: {
-    'cp-order:1': { notes: { Notes: 'yerel' }, suppFob: 3, _revision: 4, _fieldRevisions: { notes: 4, suppFob: 2 } },
-    'cp-order:2': { notes: { Notes: 'yalnız not' }, _revision: 1 },
+    'cp-order:1': { delivery: 'yerel', suppFob: 3, _revision: 4, _fieldRevisions: { delivery: 4, suppFob: 2 } },
+    'cp-order:2': { delivery: 'yalnız yerel', _revision: 1 },
     'store:quotations.json': { requests: [] },
   } };
   const business = policy.businessRecordsFromState(state);
   assert.deepEqual(Object.keys(business), ['cp-order:1']);
-  assert.equal(business['cp-order:1'].notes, undefined);
+  assert.equal(business['cp-order:1'].delivery, undefined);
   assert.deepEqual(business['cp-order:1']._fieldRevisions, { suppFob: 2 });
 
-  const legacyRemote = { 'cp-order:1': { notes: { Notes: 'uzak' }, suppFob: 5, _revision: 9 }, 'store:quotations.json': { requests: [{ id: 'q' }] } };
+  const legacyRemote = { 'cp-order:1': { delivery: 'uzak', suppFob: 5, _revision: 9 }, 'store:quotations.json': { requests: [{ id: 'q' }] } };
   const scoped = policy.scopeCheckpointRecords('business', legacyRemote);
   assert.deepEqual(Object.keys(scoped), ['cp-order:1']);
   const merged = policy.mergeCheckpointRecord(state.records['cp-order:1'], scoped['cp-order:1']);
-  assert.deepEqual(merged.notes, { Notes: 'yerel' }, 'onarım yerel notu ezmez');
+  assert.deepEqual(merged.delivery, 'yerel', 'onarım yerel alanı ezmez');
   assert.equal(merged.suppFob, 5);
 });
 
@@ -108,7 +111,7 @@ test('yerel kalan yazım bekleyen değişiklik sayılmaz', async t => {
   const db = createLocalDb(path.join(root, 'BuyerLogLocal.db'));
   db.setTransportFilter(transportable);
   await db.queuePatch({ id: 'store:settings.json', patch: { modelConnections: [{ id: 'c1', lastRun: { at: 'x' } }] } });
-  await db.queuePatch({ id: 'cp-order:1', patch: { notes: { Notes: 'yerel' } } });
+  await db.queuePatch({ id: 'cp-order:1', patch: { delivery: 'yerel' } });
   assert.equal(await db.pendingCount(), 0);
   assert.equal(await db.unacknowledgedCount(), 0);
   await db.queuePatch({ id: 'cp-order:1', patch: { suppFob: 7 } });
@@ -125,8 +128,8 @@ test('iki cihaz: bağlantı listesi yenilemeleri çakışma üretmez, CP paylaş
   // İki kullanıcı aynı anda veri yeniler: ikisi de bağlantı listesine lastRun yazar.
   await a.db.queuePatch({ id: 'store:settings.json', patch: { modelConnections: [{ id: 'c1', lastRun: { at: 'A' } }] } });
   await b.db.queuePatch({ id: 'store:settings.json', patch: { modelConnections: [{ id: 'c1', lastRun: { at: 'B' } }] } });
-  // A: yerel not + paylaşılan Sub-Manufacturer / Ex-Factory.
-  await a.db.queuePatch({ id: 'cp-order:1001', patch: { notes: { Notes: 'A notu' } } });
+  // A: yerel teslim tipi + paylaşılan Sub-Manufacturer / Ex-Factory.
+  await a.db.queuePatch({ id: 'cp-order:1001', patch: { delivery: 'A yerel' } });
   await a.db.queuePatch({ id: 'cp-order:1001', patch: { subManufacturer: 'SUB-A', dates: { ex: '2026-11-01' } } });
   await a.db.queuePatch({ id: 'store:shipping-comparison.json', patch: { rows: [1] } });
 
@@ -139,7 +142,7 @@ test('iki cihaz: bağlantı listesi yenilemeleri çakışma üretmez, CP paylaş
   assert.equal(stateB.conflicts.filter(item => !item.resolved).length, 0, 'çakışma oluşmamalı');
   assert.equal(stateB.records['cp-order:1001'].subManufacturer, 'SUB-A');
   assert.deepEqual(stateB.records['cp-order:1001'].dates, { ex: '2026-11-01' });
-  assert.equal(stateB.records['cp-order:1001'].notes, undefined, 'not yerel kalır');
+  assert.equal(stateB.records['cp-order:1001'].delivery, undefined, 'teslim tipi yerel kalır');
   assert.equal(stateB.records['store:shipping-comparison.json'], undefined, 'kişisel dosya yayılmaz');
   assert.deepEqual(stateB.records['store:settings.json'].modelConnections[0].lastRun, { at: 'B' }, 'B kendi lastRun değerini korur');
 

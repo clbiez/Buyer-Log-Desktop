@@ -4,15 +4,15 @@
  *
  * sync-simulation-v20261009 rastgele üreticisinde her (sipariş, alan) çiftini tek cihaz yazar;
  * yazarın cihaz değiştirdiği nedensel zincir yalnız 2 cihazlı tek örnekle sınanıyordu. Burada
- * PEER_CP_FIELDS'in (dates, subManufacturer, suppFob, suppFobMeta, importance) her biri için
+ * PEER_CP_FIELDS'in (dates, subManufacturer, suppFob, suppFobMeta, importance, …, notes) her biri için
  * yazar her turda başka cihaza geçer. Yazar önceki değeri gördükten sonra yazar (nedensel), ama:
  *  · aynı cihazın iki paketi (ara + son değer) ayrı yayımlanır ve aktarımda sırasız/yinelenen/
  *    yarım teslim edilir (MirrorReplicator: gecikme 1–5 tik, %12 yinelenen, %10 yarım .tmp);
  *  · bir turda OneDrive -PC çakışma kopyası ile bozuk nihai paket enjekte edilir;
  *  · cihaz saatleri ±1 saat kaymıştır (mevcut HLC testi ±10 dk).
  * Beklenen (mevcut politika, değiştirilmez): her cihazda her alanın nedensel son değeri, açık
- * çakışma yok, paylaşılan özet tek, notlar cihazda yerel kalır. Not ve Del. Type politikası
- * bu testin konusu değildir.
+ * çakışma yok, paylaşılan özet tek, yerel alan (Del. Type) cihazda yerel kalır. Sipariş notu
+ * 2026-12-08'den beri paylaşılan alanlardandır.
  */
 
 const test = require('node:test');
@@ -35,6 +35,7 @@ function valueFor(field, round, order, step) {
   if (field === 'dates') return { ex: `2026-12-${String((n % 28) + 1).padStart(2, '0')}` };
   if (field === 'suppFobMeta') return { source: `handoff-${n}`, at: new Date(Date.UTC(2026, 10, 28) + n).toISOString() };
   if (field === 'importance') return n % 2 ? 'high' : 'normal';
+  if (field === 'notes') return { Notes: `HO-${n}`, NotesBy: `user-${order}` };
   return `SUB-HO-${n}`;
 }
 
@@ -67,7 +68,8 @@ async function runHandoff(seed) {
         await sim.syncRound(); await sim.replicator.capture();
       }
       const noteDevice = round % DEVICES, noteId = `cp-order:HANDOFF-NOTE-${noteDevice}`;
-      await sim.devices[noteDevice].db.queuePatch({ id: noteId, patch: { notes: { Notes: `yerel-${round}` } } });
+      // Yerel kalan temsilci alan: teslim tipi (sipariş notu 2026-12-08'den beri paylaşılır).
+      await sim.devices[noteDevice].db.queuePatch({ id: noteId, patch: { delivery: `yerel-${round}` } });
       localNotes.set(noteDevice, { id: noteId, value: `yerel-${round}` });
       await sim.replicator.step(); await sim.syncRound();
       if (round === 2) { await sim.replicator.flush(); await sim.injectProviderArtifacts(); }
@@ -86,9 +88,9 @@ async function runHandoff(seed) {
         if (JSON.stringify(got) !== JSON.stringify(value)) failures.push(`cihaz ${index}: ${id}.${field} = ${JSON.stringify(got)}, beklenen ${JSON.stringify(value)}`);
       }
       for (const [owner, note] of localNotes) {
-        const got = state.records[note.id] && state.records[note.id].notes;
-        if (owner === index && (!got || got.Notes !== note.value)) failures.push(`cihaz ${index}: yerel not kayboldu`);
-        if (owner !== index && got !== undefined) failures.push(`cihaz ${index}: cihaz ${owner} notu sızdı`);
+        const got = state.records[note.id] && state.records[note.id].delivery;
+        if (owner === index && got !== note.value) failures.push(`cihaz ${index}: yerel alan kayboldu`);
+        if (owner !== index && got !== undefined) failures.push(`cihaz ${index}: cihaz ${owner} yerel alanı sızdı`);
       }
     }
     return { failures, metrics: { ...sim.replicator.metrics }, digest: digests[0].sharedHash };
@@ -96,7 +98,7 @@ async function runHandoff(seed) {
 }
 
 for (const seed of [28101, 28102, 28103]) {
-  test(`CP paylaşılan alanlar el değiştiren yazar (seed ${seed}): son değer her cihazda, çakışma yok, not yerel`, { timeout: TIMEOUT_MS }, async t => {
+  test(`CP paylaşılan alanlar el değiştiren yazar (seed ${seed}): son değer her cihazda, çakışma yok, yerel alan yerel`, { timeout: TIMEOUT_MS }, async t => {
     const { failures, metrics } = await runHandoff(seed);
     t.diagnostic(JSON.stringify(metrics));
     assert.deepEqual(failures, []);

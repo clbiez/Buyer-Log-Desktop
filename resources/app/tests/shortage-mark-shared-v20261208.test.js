@@ -22,11 +22,11 @@ const { createSimulation } = require('./helpers/sync-sim');
 
 const MARK = { markedAt: '2026-12-08T09:00:00.000Z', by: 'u1', byName: 'Owner', qty: 257 };
 
-test('shortage eşler arası kanalda: giden ve gelen paket alanı korur, yerel not yine elenir', () => {
+test('shortage eşler arası kanalda: giden ve gelen paket alanı korur, yerel alan yine elenir', () => {
   assert.ok(policy.PEER_CP_FIELDS.has('shortage'));
   assert.strictEqual(cpStore.FIELDS.shortage, 'shortagemap');
   for (const direction of ['outgoing', 'incoming']) {
-    const delta = policy.sanitizeDelta({ id: 'cp-order:1|M|C', patch: { shortage: MARK, notes: { Notes: 'x' } } }, direction);
+    const delta = policy.sanitizeDelta({ id: 'cp-order:1|M|C', patch: { shortage: MARK, delivery: 'x' } }, direction);
     assert.ok(delta, direction);
     assert.deepStrictEqual(Object.keys(delta.patch), ['shortage'], direction);
     // İşaretin kaldırılması (alan tombstone'u) da taşınır.
@@ -35,13 +35,14 @@ test('shortage eşler arası kanalda: giden ve gelen paket alanı korur, yerel n
   }
 });
 
-test('paylaşılan alan listesi tek kaynaktan: yerel DB sahip kuralı ve sunucu sahip kontrolü PEER_CP_FIELDS okur', () => {
+test('sahip alan listesi tek kaynaktan: yerel DB sahip kuralı ve sunucu sahip kontrolü OWNER_CP_FIELDS okur', () => {
+  assert.ok(policy.OWNER_CP_FIELDS.has('shortage'));
   const localDb = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'local-db.js'), 'utf8');
-  assert.match(localDb, /SHARED_CP_FIELDS = require\('\.\/shared-sync-policy'\)\.PEER_CP_FIELDS/);
+  assert.match(localDb, /SHARED_CP_FIELDS = sharedSyncPolicy\.OWNER_CP_FIELDS/);
   const server = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
   const start = server.indexOf('function rejectSharedOwnerWrites');
   const body = server.slice(start, server.indexOf('\n}\n', start));
-  assert.match(body, /sharedSyncPolicy\.PEER_CP_FIELDS/);
+  assert.match(body, /sharedSyncPolicy\.OWNER_CP_FIELDS/);
   assert.doesNotMatch(body, /\['dates', 'subManufacturer'/);
 });
 

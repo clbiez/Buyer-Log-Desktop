@@ -31,7 +31,8 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
    geçer:
      - cp-order:*            → Ex-Factory revizeleri (dates), Sub-Manufacturer,
                                Supp. FOB (+ meta), Importance, manuel statü,
-                               eksik adet işareti. Notlar, teslim tipi vb. yereldir.
+                               eksik adet işareti, sipariş notları (Notes / Ek Not).
+                               Kullanıcı tanımlı not sütunları, teslim tipi vb. yereldir.
      - store:email-groups    → Manufacturers e-posta rehberi (kimlikle
                                birleşir, aynı alan yarışı çakışma üretmez).
    Koleksiyon kendi sahip-bazlı replikasyonuyla, görünüm/filtre ön ayarları
@@ -41,8 +42,19 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
 // 'status': manuel statü (statusmap) ekipçe paylaşılır; yazma yetkisi diğer paylaşılan alanlar gibi sipariş sahibindedir.
 // 'shortage': eksik adet işareti (shortagemap) bakiyenin Backlog/CP/rapor statüsünü belirler; yerel kalınca diğer
 // kullanıcılar aynı siparişi "Üretimde" görüyordu. Ekipçe paylaşılır, yazma sipariş sahibindedir.
-// Tek kaynak: local-db SHARED_CP_FIELDS ve server.js rejectSharedOwnerWrites bu kümeyi okur.
-const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage']);
+// 'notes': sipariş notu (notesmap: Notes + Ek Not, yazar/tarih damgalı). Yerel kalınca ekip arkadaşının notu
+// CP'de ve Backlog 'buying note' sütununda görünmüyordu (2026-12-08). Ekipçe paylaşılır.
+const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage', 'notes']);
+/* Paylaşılan ama sahibe bağlı OLMAYAN alanlar: not, siparişi düzenleme kapsamı olan herkesin yazabildiği
+   ortak alandır (istemci de notu _canEditShared ile kilitlemez). Eşzamanlı yazım alan çakışması üretir. */
+const COLLABORATIVE_CP_FIELDS = new Set(['notes']);
+/* Yazması sipariş sahibine ait paylaşılan alanlar. Tek kaynak: local-db SHARED_CP_FIELDS,
+   server.js rejectSharedOwnerWrites ve Shared Hub sahip filtresi bu kümeyi okur. */
+const OWNER_CP_FIELDS = new Set([...PEER_CP_FIELDS].filter(field => !COLLABORATIVE_CP_FIELDS.has(field)));
+/* Paylaşıma açılmadan önce yazılmış (hiç taşınmamış) yerel notların yazar izi bu ekle işaretlenir.
+   Hiçbir eş bu yazarı "görmüş" olamaz; böylece aynı satıra eşin farklı notu gelirse yerel not sessizce
+   ezilmez, alan çakışması açılır. Yerel cihaz notu yeniden yazınca iz gerçek yazara döner. */
+const PRE_SHARE_NOTES_WRITER_SUFFIX = '#pre-share-notes';
 const PEER_DOCUMENTS = new Set(['store:email-groups.json']);
 const META_FIELD = /^_/;
 const SECRET_KEY = /(password|passphrase|secret|token|authorization|cookie|credential|private.?key|client.?secret|api.?key)/i;
@@ -169,6 +181,68 @@ function sanitizeDelta(delta, direction = 'outgoing') {
   next.syncClass = 'SHARED_BUSINESS';
   return next;
 }
+/* Sahip olmayan kullanıcının cp-order paketi: sahibe bağlı alanlar düşer, ortak alanlar (not) kalır.
+   Geriye ortak alan kalmazsa null. Alan bazlı meta da aynı kapsama indirilir. */
+function withoutOwnerCpFields(delta) {
+  if (!delta || typeof delta !== 'object' || !isCpOrderId(delta.id)) return null;
+  const payload = delta.patch || delta.value;
+  if (!payload || typeof payload !== 'object') return null;
+  const kept = {};
+  for (const [key, value] of Object.entries(payload)) if (COLLABORATIVE_CP_FIELDS.has(key)) kept[key] = value;
+  if (!Object.keys(kept).length) return null;
+  const next = clone(delta);
+  next.patch = kept; delete next.value;
+  if (next.subfields && typeof next.subfields === 'object') {
+    for (const key of Object.keys(next.subfields)) if (!COLLABORATIVE_CP_FIELDS.has(key)) delete next.subfields[key];
+    if (!Object.keys(next.subfields).length) delete next.subfields;
+  }
+  return next;
+}
+function noteText(notes) {
+  if (!notes || typeof notes !== 'object') return '';
+  return ['Notes', 'NotesHtml', 'EkNot', 'EkNotHtml'].map(key => String(notes[key] == null ? '' : notes[key]).trim()).join('\u0000');
+}
+function hasNoteText(notes) { return noteText(notes).replace(/\u0000/g, '') !== ''; }
+function isPreShareNotesWriter(writer) { return Boolean(writer && String(writer.d || '').endsWith(PRE_SHARE_NOTES_WRITER_SUFFIX)); }
+/* Tek seferlik geçiş: paylaşıma açılmadan önce yazılmış dolu notların yazar izini işaretler. */
+function markPreShareNotes(state) {
+  if (!state || typeof state !== 'object') return 0;
+  state.migrations = state.migrations && typeof state.migrations === 'object' ? state.migrations : {};
+  if (state.migrations.notesPeerShare) return 0;
+  let marked = 0;
+  const device = String(state.deviceId || 'local');
+  for (const [id, record] of Object.entries(state.records && typeof state.records === 'object' ? state.records : {})) {
+    if (!isCpOrderId(id) || !record || typeof record !== 'object' || !hasNoteText(record.notes)) continue;
+    const writers = record._fieldWriters && typeof record._fieldWriters === 'object' ? record._fieldWriters : {};
+    const previous = writers.notes || {};
+    record._fieldWriters = { ...writers, notes: { d: `${String(previous.d || device)}${PRE_SHARE_NOTES_WRITER_SUFFIX}`, s: Number(previous.s) || 0 } };
+    marked++;
+  }
+  state.migrations.notesPeerShare = { version: 1, marked };
+  return marked;
+}
+/* Checkpoint onarımı paylaşım öncesi yerel notu ezmez: yerel not dolu, işaretli ve uzak nottan farklıysa
+   yerel değer (ve yazar izi) korunur; çağıran bunu alan çakışması olarak açar. */
+function preShareNotesHold(local, remote) {
+  if (!local || typeof local !== 'object' || !remote || typeof remote !== 'object' || !Object.hasOwn(remote, 'notes')) return null;
+  const writer = local._fieldWriters && local._fieldWriters.notes;
+  if (!isPreShareNotesWriter(writer) || !hasNoteText(local.notes)) return null;
+  if (noteText(local.notes) === noteText(remote.notes)) return null;
+  return { field: 'notes', current: clone(local.notes), incoming: clone(remote.notes), writer: clone(writer) };
+}
+/* Paylaşım öncesi yazılmış not, yazarı yerel sandığı için kendiliğinden yayımlanmaz (iş checkpoint'i ve
+   paylaşılan özet dışında): yalnız yeniden kaydedilen not ekibe gider. Yerinde çalışır; yalnız
+   pickPeerCpFields'in yeni ürettiği nesnede çağrılır (paylaşılan meta haritası kopyalanarak değiştirilir). */
+function dropPreShareNotes(scoped) {
+  if (!scoped || !Object.hasOwn(scoped, 'notes') || !isPreShareNotesWriter(scoped._fieldWriters && scoped._fieldWriters.notes)) return false;
+  delete scoped.notes;
+  delete scoped._fieldWriters.notes;
+  if (scoped._fieldRevisions && typeof scoped._fieldRevisions === 'object') delete scoped._fieldRevisions.notes;
+  if (scoped._fieldOrders && typeof scoped._fieldOrders === 'object' && Object.hasOwn(scoped._fieldOrders, 'notes')) {
+    scoped._fieldOrders = { ...scoped._fieldOrders }; delete scoped._fieldOrders.notes;
+  }
+  return true;
+}
 function filterDeltas(deltas, direction = 'outgoing') {
   const out = [];
   for (const delta of Array.isArray(deltas) ? deltas : []) {
@@ -183,8 +257,10 @@ function businessRecordsFromState(state) {
   for (const [id, value] of Object.entries(state && state.records || {})) {
     if (classifyRecordId(id) !== 'SHARED_BUSINESS') continue;
     if (isCpOrderId(id)) {
-      const scoped = pickPeerCpFields(scrubSecrets(value));
-      if (Object.keys(scoped).some(key => PEER_CP_FIELDS.has(key))) records[id] = scoped;
+      const scoped = pickPeerCpFields(scrubSecrets(value)), dropped = dropPreShareNotes(scoped);
+      // Yalnız paylaşım öncesi notu olan satır değersiz (yalnız meta) kalır: checkpoint karşılaştırması onu
+      // "yerelde eksik" saymaz, alıcı kapsamı (scopeCheckpointRecords) ve paylaşılan özet onu yok sayar.
+      if (dropped || Object.keys(scoped).some(key => PEER_CP_FIELDS.has(key))) records[id] = scoped;
       continue;
     }
     records[id] = scrubSecrets(value);
@@ -326,7 +402,9 @@ function ruleValueContent(payload) {
 }
 
 module.exports = {
-  PEER_CP_FIELDS, PEER_DOCUMENTS, peerChannelAllows, conflictInPeerScope, scopeCheckpointRecords,
+  PEER_CP_FIELDS, OWNER_CP_FIELDS, COLLABORATIVE_CP_FIELDS, PRE_SHARE_NOTES_WRITER_SUFFIX,
+  withoutOwnerCpFields, markPreShareNotes, preShareNotesHold, isPreShareNotesWriter,
+  PEER_DOCUMENTS, peerChannelAllows, conflictInPeerScope, scopeCheckpointRecords,
   checkpointWriterKnowledge, mergeKnowledge,
   MASTER_OVERRIDE_FIELDS, CP_OVERRIDE_FIELDS, classifyRecordId, scrubSecrets,
   sanitizeSettings, sanitizeOverridesMaster, sanitizeOverridesBusiness,
