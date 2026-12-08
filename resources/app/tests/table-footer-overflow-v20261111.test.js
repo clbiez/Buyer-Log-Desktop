@@ -42,5 +42,6 @@ test('numeric totals and their captions can wrap when a user narrows a column', 
   assert.match(rule('tfoot .quantityTotalLabel'), /white-space:normal/);
   assert.match(rule('tfoot .quantityTotalValue'), /white-space:normal/);
   assert.match(rule('tfoot .quantityTotalValue'), /overflow-wrap:anywhere/);
-  assert.match(app, /cells\.push\(kolAverageFooter\(weighted,arithmetic,averageSpec\.label\)\)/);
+  // FOB sonrası sütunları biçim/ağırlık açıklamasını 4. bağımsız değişkenle verir; hücre yine kolAverageFooter'dan.
+  assert.match(app, /cells\.push\(kolAverageFooter\(weighted,arithmetic,averageSpec\.label(?:,averageOptions)?\)\)/);
 });

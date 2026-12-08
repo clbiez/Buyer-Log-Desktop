@@ -297,7 +297,7 @@ test('Siparişler kaynak sözleşmesi: sütunlar yalnız Siparişler\'e ve yetki
   assert.match(fnOf('ordersRMFooterSpec'), /qtyKey:spec\.qtyKey\|\|'Order Quantity',\.\.\.\(spec\.signed\?\{signed:true\}:\{\}\)/);
   assert.match(APP, /postfob: \{ tr:'FOB sonrası gerçekleşen', en:'Post-FOB actuals' \}/);
   // Tam satır yolu: paket yalnız gerekince istenir ve aynı attach ile eklenir; pencere satırı alanları taşır.
-  assert.match(fnOf('renderOrdersNow'), /^function renderOrdersNow\(\)\{\n  if\(!state\.orders\)return;\n  ordersPostfobSync\(\);/);
+  assert.match(fnOf('renderOrdersNow'), /^function renderOrdersNow\(\)\{\n  if\(!state\.orders\)return;\n  cpPlmDetailsSync\(\);\n  ordersPostfobSync\(\);/);
   assert.match(fnOf('ordersPostfobSync'), /!ordersPostfobNeeded\(\)\)return;/);
   assert.match(fnOf('ordersPostfobSync'), /fetch\('\/api\/orders-postfob'/);
   assert.match(fnOf('ordersPostfobSync'), /BLPostFobOrders\.attach\(rows,pack\)/);

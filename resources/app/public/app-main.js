@@ -4833,7 +4833,7 @@ function ordersColumnsFromCp(cpCols){
   /* FOB Sonrası · Gerçekleşen yalnız Siparişler'dedir ve yalnız verisi gelen
      (Genel Bakış + OAB.VIEW) kullanıcıya görünür; Sipariş Detayları bloğunun
      (FOB, adetler) hemen arkasına yerleşir. Sütunlar Alanlar'dan açılır. */
-  const postfob=window.BLPostFobOrders;
+  const postfob=globalThis.BLPostFobOrders;
   if(postfob&&postfob.allowed()){
     let end=copied.findIndex(c=>c.k==='FOB ($)');
     if(end>=0){const group=copied[end].group;while(end+1<copied.length&&copied[end+1].group===group)end++;end++;}
@@ -12524,8 +12524,8 @@ function ordersCellHtml(column,row,flags,tableKey='orders'){
     const active=norm(row['Active/Inactive'])==='Active';
     return `<td>${badge(active?(appLang==='en'?'Active':'Aktif'):(appLang==='en'?'Inactive':'Pasif'),active?'green':'gray')}</td>`;
   }
-  if(column.type==='cpImage')return ordersImageCellHtml(row);
   if(column.postfob)return BLPostFobOrders.cellHtml(column,row,appLang);
+  if(column.type==='cpImage')return ordersImageCellHtml(row);
   return cellHtml(column,row,flags,tableKey);
 }
 /* FOB sonrası hücre ipucu (ui-tooltip.js data-bl-price-field). Açıklama hücreye
@@ -12622,8 +12622,8 @@ function ordersCycleImageSize(){
 }
 function renderOrdersNow(){
   if(!state.orders)return;
-  ordersPostfobSync();
   cpPlmDetailsSync();
+  ordersPostfobSync();
   const legacyStarted=performance.now();
   applyFormulaColumns('orders');
   migrateLegacyOrdersQuickFilters();updateOrdersDimBtnLabels();
@@ -19983,8 +19983,8 @@ async function waitForRefreshJob(expectedJob=null){
       scheduleRefreshPrewarm(targets);
       notifyCpCoverage(data.lastRefreshResult);
       notifySkippedRefreshTargets(data.lastRefreshResult);
-      notifyPostFobRefresh(data.lastRefreshResult);
     }
+    if(userVisibleRefresh)notifyPostFobRefresh(data.lastRefreshResult);
     if(data.hasCachedData&&data.loadedAt){
       const t = new Date(data.loadedAt).toLocaleString(appLang==='en'?'en-GB':'tr-TR');
       const sourceStatus=appLang==='en'
@@ -34598,8 +34598,9 @@ function kolFieldDescriptorByKey(key){
   const base=kolAllOrderedCols().find(c=>c.k===key);
   return base?{kind:'base',k:base.k,label:kolColumnLabel(base),col:base}:kolDescriptorByKey(key);
 }
-// options.signed: işaretli oran/fark (sıfır ve negatif değer de sayılır); yalnız boş değer atlanır.
-function kolWeightedAverage(rows,getPrice,getQty,options={}){
+// 4. bağımsız değişken {signed}: işaretli oran/fark (sıfır ve negatif değer de sayılır); yalnız boş değer atlanır.
+function kolWeightedAverage(rows,getPrice,getQty){
+  const options=arguments[3]||{};
   // getQty isteğe bağlı: verilmezse Koleksiyon'un kendi adet alanı (row.quantity)
   // kullanılır — mevcut çağıranların davranışı DEĞİŞMEZ. CP/Orders 'Order
   // Quantity' alanını kullanır (bkz. cpOrdersAverageFooterCols).
