@@ -32,9 +32,8 @@
 
 /* ---- Filtre alanları — tek ölçü ---- */
 .lflFilterGrid{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:10px;}
-/* Özel kıyas alanı seçiliyken seçici vurgulanır; kaynak/kapsam notu ızgaranın altında. */
-.lflMetricSelect.isCustom{border-color:var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent);}
-.lflMetricHint{margin:8px 0 0;font-size:var(--ui-font-xs);line-height:1.45;color:var(--ui-text-muted);}
+/* Kıyas alanının kaynak/kapsam notu ızgaranın altında. */
+.lflMetricHint{margin:8px 0 0;}
 .lflField{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .lflField input,.lflField select{width:100%;padding:0 9px;}
 .lflField--wide{grid-column:span 2;}

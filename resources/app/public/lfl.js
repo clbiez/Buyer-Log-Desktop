@@ -2414,7 +2414,7 @@
       const option=metric=>`<option value="${esc(metric.key)}">${esc(isEn()?metric.en:metric.tr)}</option>`,metrics=lflEngine.METRICS;
       const html=`<optgroup label="${esc(isEn()?'Standard':'Standart')}">${metrics.filter(m=>m.group==='standard').map(option).join('')}</optgroup><optgroup label="${esc(isEn()?'Custom comparisons':'Özel kıyaslamalar')}">${metrics.filter(m=>m.group!=='standard').map(option).join('')}</optgroup>`;
       if(select.dataset.lang!==(isEn()?'en':'tr')){select.innerHTML=html;select.dataset.lang=isEn()?'en':'tr';}
-      select.value=state.metric;select.classList.toggle('isCustom',state.metric!==lflEngine.DEFAULT_METRIC);
+      select.value=state.metric;
     }
     if(!hint)return;
     const metric=activeMetric(),parts=[];
