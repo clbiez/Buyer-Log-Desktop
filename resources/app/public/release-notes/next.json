@@ -86,6 +86,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "refresh-progress-live-activity",
+      "type": "fix",
+      "module": {
+        "tr": "Veri Yenileme",
+        "en": "Data Refresh"
+      },
+      "title": {
+        "tr": "Yenileme penceresi o an yapılan işi gösteriyor",
+        "en": "Refresh progress now shows what is running right now"
+      },
+      "body": {
+        "tr": "ASAS ve IAS verisi aynı anda çekildiği hâlde pencere IAS'ı \"Sırada\" gösteriyordu ve uzun sorgu boyunca hangi işin sürdüğü görünmüyordu. Artık iki kaynak kendi gerçek durumuyla gösterilir; sürmekte olan adımın altında o anki işlem (ör. \"Sorgu sunucuda çalışıyor\") ve süresi canlı akar. Bu yenilemede kullanılmayan kaynak \"Kullanılmadı\" olarak işaretlenir.",
+        "en": "Although ASAS and IAS data are fetched at the same time, the window showed IAS as \"Queued\" and did not show what was running during long queries. Both sources now show their real state, and the running step shows the current operation (e.g. \"Query running on the server\") with a live timer. A source not used in this refresh is marked \"Not used\"."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

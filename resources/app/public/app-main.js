@@ -19086,6 +19086,9 @@ const REFRESH_PHASE_LABELS = {
   'antrepo-excel-refresh': { tr:'Antrepo Excel yenileme', en:'Antrepo Excel refresh' },
   'antrepo-excel-parse': { tr:'Antrepo Excel okuma', en:'Antrepo Excel parse' },
   'source-processing': { tr:'Kaynak veriyi hazırlama', en:'Source data processing' },
+  'dashboard-preflight': { tr:'Dashboard hazırlığı', en:'Dashboard preparation' },
+  'dashboard-browser-waiting': { tr:'Dashboard oturumu bekleniyor', en:'Waiting for dashboard sign-in' },
+  'dashboard-import': { tr:'Dashboard verisi aktarılıyor', en:'Importing dashboard data' },
   'page-cache': { tr:'Hazır ekran önbelleği', en:'Page cache' },
   comparing: { tr:'Karşılaştırma',    en:'Comparison' },
   saving:    { tr:'Kaydetme',         en:'Saving' },
@@ -19114,42 +19117,116 @@ function refreshCompactConnectionKind(value){
   if(/(^|[^A-Z])ASAS([^A-Z]|$)/.test(text))return'asas';
   return'';
 }
-function refreshCompactStageIndex(job){
-  let phase=String(job&&job.phase||'').toLowerCase();
-  if(!job)return 1;
-  if(!job.running&&phase==='done')return 4;
+const REFRESH_OPERATION_LABELS={
+  'mapping-check':{tr:'Alan eşlemesi denetleniyor',en:'Checking field mapping'},
+  'schema-discovery':{tr:'Model şeması okunuyor',en:'Reading model schema'},
+  'model-query':{tr:'Sorgu sunucuda çalışıyor',en:'Query running on the server'},
+  'pivot-refresh':{tr:'Excel pivotu yenileniyor',en:'Refreshing Excel pivot'},
+  'file-parse':{tr:'Excel dosyası okunuyor',en:'Reading Excel file'},
+  'postfob-orders':{tr:'FOB sonrası siparişler çekiliyor',en:'Fetching post-FOB orders'},
+  comparison:{tr:'Değişiklikler karşılaştırılıyor',en:'Comparing changes'},
+  'snapshot-save':{tr:'Snapshot kaydediliyor',en:'Saving snapshot'},
+  'page-cache-write':{tr:'Ekran önbelleği yazılıyor',en:'Writing page cache'},
+};
+function refreshOperationLabel(operation,en){
+  const item=REFRESH_OPERATION_LABELS[String(operation||'')];
+  return item?(en?item.en:item.tr):String(operation||'');
+}
+// Son durum ne zaman alındı: paneldeki süreler iki yoklama arasında da akar.
+const refreshJobReceivedAt=new WeakMap();
+function setRefreshJobState(job){
+  window.BL_REFRESH_JOB_STATE=job||null;
+  if(job&&typeof job==='object')refreshJobReceivedAt.set(job,Date.now());
+}
+function refreshJobDriftMs(job){
+  if(!job||!job.running)return 0;
+  const at=refreshJobReceivedAt.get(job);
+  // Yoklama takılırsa süreyi uydurma: en fazla 3 sn ileri taşı.
+  return at?Math.min(3000,Math.max(0,Date.now()-at)):0;
+}
+function refreshOperationKind(item){
+  if(item&&item.source==='antrepo')return'ias';
+  if(item&&item.source==='asas')return'asas';
+  return refreshCompactConnectionKind(item&&item.connection);
+}
+const REFRESH_REVIEW_PHASES=['source-processing','comparing','saving','page-cache','finalizing','done'];
+/* ASAS ve IAS sorguları sunucuda PARALEL çalışır (model-refresh: asasPromise +
+   antrepoPromise). Eskiden adımlar sıralı tek bir indeksle çiziliyordu; IAS
+   sorgusu sürerken "Sırada" görünüyordu. Her adımın durumu artık kendi
+   kaynağının işlemlerinden ayrı ayrı türetilir. */
+function refreshCompactStepStates(job){
+  if(!job)return[{state:'pending'},{state:'pending'},{state:'pending'}];
+  const running=Boolean(job.running);
+  let phase=String(job.phase||'').toLowerCase();
+  const failed=!running&&(phase==='error'||Boolean(job.error));
   // Başarısız iş hatanın düştüğü adımda kalır: "error" son gerçek faza çözülür.
-  // Eskiden doğrudan 3. adıma atanıyordu; ASAS sorgusunda düşen yenileme
-  // "Denetleme ve Kaydetme" sürüyormuş gibi görünüyordu.
   if(phase==='error'){
     const history=Array.isArray(job.phases)?job.phases:[];
-    const last=history.map(item=>String(item&&item.phase||'').toLowerCase()).filter(item=>item&&item!=='error').pop();
-    phase=last||'';
+    phase=history.map(item=>String(item&&item.phase||'').toLowerCase()).filter(item=>item&&item!=='error').pop()||'';
   }
-  if(['comparing','saving','page-cache','finalizing','done'].includes(phase))return 3;
+  const finished=!running&&phase==='done';
+  const reviewing=REFRESH_REVIEW_PHASES.includes(phase);
   const operations=Array.isArray(job.operations)?job.operations:[];
-  let asasSeen=false,iasSeen=false,asasQueryDone=false,iasQueryDone=false;
+  const active=Array.isArray(job.activeOperations)?job.activeOperations:[];
+  const phaseKind=/^asas-excel/.test(phase)?'asas':/^(antrepo-excel|dashboard)/.test(phase)?'ias':'';
+  let lastErrorKind='';
+  const seen={asas:false,ias:false},ended={asas:false,ias:false};
   for(const item of operations){
-    const kind=refreshCompactConnectionKind(item&&item.connection);
-    if(kind==='asas')asasSeen=true;
-    if(kind==='ias')iasSeen=true;
-    if(item&&item.type==='end'&&['server-query','model-query-failed'].includes(String(item.operation||''))){
-      if(kind==='asas')asasQueryDone=true;
-      if(kind==='ias')iasQueryDone=true;
-    }
+    const kind=refreshOperationKind(item);
+    if(!kind)continue;
+    seen[kind]=true;
+    if(item.type==='end'&&['model-query','server-query','model-query-failed','file-parse'].includes(String(item.operation||'')))ended[kind]=true;
+    // Kurtarılan RELATED geri düşüşü hata sayılmaz; yenileme o sorguyla sürer.
+    if(item.error&&item.operation!=='model-query-related-fallback')lastErrorKind=kind;
   }
-  if((asasQueryDone&&iasSeen)||(!asasSeen&&iasSeen)||iasQueryDone)return 2;
-  return 1;
+  if(phaseKind)seen[phaseKind]=true;
+  const sourceState=kind=>{
+    const open=active.some(item=>refreshOperationKind(item)===kind)||phaseKind===kind;
+    if(failed&&!reviewing){
+      const isFailed=lastErrorKind?lastErrorKind===kind:(open||(seen[kind]&&!ended[kind]));
+      return isFailed?'failed':ended[kind]?'done':'pending';
+    }
+    if(running&&open)return'active';
+    if(finished||reviewing)return seen[kind]?'done':'skipped';
+    if(ended[kind])return'done';
+    return seen[kind]&&running?'active':'pending';
+  };
+  const review=finished?'done':reviewing?(failed?'failed':'active'):'pending';
+  return[{state:sourceState('asas')},{state:sourceState('ias')},{state:review}];
 }
-function refreshCompactStepHtml(index,activeIndex,title,subtitle,en,failed=false){
-  const done=activeIndex===4||index<activeIndex;
-  const active=activeIndex===index;
-  const state=done?'done':active?(failed?'failed':'active'):'pending';
-  const status=done?(en?'Done':'Tamamlandı'):active?(failed?(en?'Failed':'Başarısız'):(en?'In progress':'Sürüyor')):(en?'Queued':'Sırada');
+// Adımın altında gösterilecek canlı iş: o kaynağın şu an açık işlemi ve süresi.
+function refreshCompactLiveDetail(job,index,en){
+  if(!job||!job.running)return'';
+  const drift=refreshJobDriftMs(job);
+  if(index===3){
+    const phases=Array.isArray(job.phases)?job.phases:[];
+    const current=phases[phases.length-1];
+    if(!current||!REFRESH_REVIEW_PHASES.includes(String(current.phase||'')))return'';
+    const open=(Array.isArray(job.activeOperations)?job.activeOperations:[]).filter(item=>!refreshOperationKind(item)).pop();
+    const label=open?refreshOperationLabel(open.operation,en):refreshPhaseLabel(current.phase);
+    return `${label} · ${refreshSeconds((Number(open?open.elapsedMs:current.ms)||0)+drift)}`;
+  }
+  const kind=index===1?'asas':'ias';
+  const open=(Array.isArray(job.activeOperations)?job.activeOperations:[]).filter(item=>refreshOperationKind(item)===kind).pop();
+  if(open)return `${refreshOperationLabel(open.operation,en)} · ${refreshSeconds((Number(open.elapsedMs)||0)+drift)}`;
+  const phases=Array.isArray(job.phases)?job.phases:[];
+  const current=phases[phases.length-1];
+  const phaseKind=current&&(/^asas-excel/.test(current.phase)?'asas':/^(antrepo-excel|dashboard)/.test(current.phase)?'ias':'');
+  return phaseKind===kind?`${refreshPhaseLabel(current.phase)} · ${refreshSeconds((Number(current.ms)||0)+drift)}`:'';
+}
+function refreshCompactStepHtml(index,state,title,subtitle,en,detail=''){
+  const done=state==='done';
+  const statusText={
+    done:en?'Done':'Tamamlandı',
+    failed:en?'Failed':'Başarısız',
+    skipped:en?'Not used':'Kullanılmadı',
+    pending:en?'Queued':'Sırada',
+  }[state]||'';
+  const mark=done?'✓':state==='failed'?'!':state==='skipped'?'–':index;
   return `<div class="refreshCompactStep is-${state}" data-refresh-step="${index}">
-    <span class="refreshCompactStepMark" aria-hidden="true">${done?'✓':state==='failed'?'!':index}</span>
-    <div class="refreshCompactStepText"><b>${escapeHtml(title)}</b><small>${escapeHtml(subtitle)}</small></div>
-    <span class="refreshCompactStepStatus">${state==='active'?'<i></i><i></i><i></i>':escapeHtml(status)}</span>
+    <span class="refreshCompactStepMark" aria-hidden="true">${mark}</span>
+    <div class="refreshCompactStepText"><b>${escapeHtml(title)}</b><small${detail?' class="refreshCompactStepLive" aria-live="polite"':''}>${escapeHtml(detail||subtitle)}</small></div>
+    <span class="refreshCompactStepStatus">${state==='active'?'<i></i><i></i><i></i>':escapeHtml(statusText)}</span>
   </div>`;
 }
 function renderRefreshStagesBody(){
@@ -19168,13 +19245,16 @@ function renderRefreshStagesBody(){
     statusBadge.innerHTML=running?`<span class="blOrb blOrb--sm" data-state="thinking" aria-hidden="true"></span>${escapeHtml(en?'Running':'Çalışıyor')}`
       :escapeHtml(failed?(en?'Failed':'Başarısız'):(en?'Completed':'Tamamlandı'));
   }
-  const activeIndex=refreshCompactStageIndex(job);
-  const elapsedMs=job?Number(job.elapsedMs)||0:0;
+  const steps=refreshCompactStepStates(job);
+  const allDone=steps.every(step=>step.state==='done'||step.state==='skipped');
+  const drift=refreshJobDriftMs(job);
+  const elapsedMs=job?(Number(job.elapsedMs)||0)+drift:0;
   const eta=job&&job.eta||null;
-  const etaText=eta&&eta.available
-    ?(eta.exceeded?(en?'Estimate exceeded':'Tahmin aşıldı'):`~${refreshSeconds(Math.max(0,Number(eta.remainingMs)||0))} ${en?'left':'kaldı'}`)
+  const etaText=!running?''
+    :eta&&eta.available
+    ?(eta.exceeded?(en?'Estimate exceeded':'Tahmin aşıldı'):`~${refreshSeconds(Math.max(0,(Number(eta.remainingMs)||0)-drift))} ${en?'left':'kaldı'}`)
     :(en?'Learning estimate':'Tahmin öğreniliyor');
-  const stepCount=activeIndex===4?3:Math.min(3,Math.max(1,activeIndex));
+  const doneCount=steps.filter(step=>step.state==='done'||step.state==='skipped').length;
   const metrics=job&&job.metrics||null;
   const conns=(job&&Array.isArray(job.connections)&&job.connections.length?job.connections:window.BL_LAST_REFRESH_CONNECTIONS)||[];
   const diagnosticRows=conns.filter(item=>item&&item.timings).slice(0,6).map(item=>{
@@ -19200,12 +19280,12 @@ function renderRefreshStagesBody(){
     <div class="refreshCompactSummary">
       <div><span>${escapeHtml(en?'Elapsed':'Geçen süre')}</span><b>${escapeHtml(refreshSeconds(elapsedMs))}</b></div>
       <span class="refreshCompactEta">${escapeHtml(etaText)}</span>
-      <span class="refreshCompactCount">${escapeHtml(activeIndex===4?(en?'Completed':'Tamamlandı'):`${stepCount}/3 ${en?'steps':'adım'}`)}</span>
+      <span class="refreshCompactCount">${escapeHtml(allDone&&!running&&!failed?(en?'Completed':'Tamamlandı'):`${doneCount}/3 ${en?'done':'tamam'}`)}</span>
     </div>
     <div class="refreshCompactFlow">
-      ${refreshCompactStepHtml(1,activeIndex,en?'Fetching ASAS data…':'ASAS Verisi Çekiliyor…',en?'Order and model data':'Sipariş ve model verileri',en,failed)}
-      ${refreshCompactStepHtml(2,activeIndex,en?'Fetching IAS data…':'IAS Verisi Çekiliyor…',en?'Bonded warehouse / shipment data':'Antrepo ve sevkiyat verileri',en,failed)}
-      ${refreshCompactStepHtml(3,activeIndex,en?'Reviewing & saving':'Denetleme ve Kaydetme',en?'Compare · save · cache · finalize':'Karşılaştırma · kaydetme · önbellek · tamamlama',en,failed)}
+      ${refreshCompactStepHtml(1,steps[0].state,en?'Fetching ASAS data…':'ASAS Verisi Çekiliyor…',en?'Order and model data':'Sipariş ve model verileri',en,steps[0].state==='active'?refreshCompactLiveDetail(job,1,en):'')}
+      ${refreshCompactStepHtml(2,steps[1].state,en?'Fetching IAS data…':'IAS Verisi Çekiliyor…',en?'Bonded warehouse / shipment data':'Antrepo ve sevkiyat verileri',en,steps[1].state==='active'?refreshCompactLiveDetail(job,2,en):'')}
+      ${refreshCompactStepHtml(3,steps[2].state,en?'Reviewing & saving':'Denetleme ve Kaydetme',en?'Compare · save · cache · finalize':'Karşılaştırma · kaydetme · önbellek · tamamlama',en,steps[2].state==='active'?refreshCompactLiveDetail(job,3,en):'')}
     </div>
     <details class="refreshCompactDetails">
       <summary>${escapeHtml(en?'View technical details':'Teknik Detayları Gör')}</summary>
@@ -19674,7 +19754,7 @@ async function waitForRefreshJob(expectedJob=null){
       continue;
     }
     // Panel canlı okusun diye son iş durumu saklanır (v5.89).
-    window.BL_REFRESH_JOB_STATE=jobState;
+    setRefreshJobState(jobState);
     if(refreshTimerKey&&sourceRefreshTimers[refreshTimerKey]){
       sourceRefreshTimers[refreshTimerKey].eta=jobState.eta||sourceRefreshTimers[refreshTimerKey].eta||null;updateSourceRefreshTimerDisplays();
     }
@@ -19692,7 +19772,7 @@ async function waitForRefreshJob(expectedJob=null){
       continue;
     }
     if(Array.isArray(jobState.connections))window.BL_LAST_REFRESH_CONNECTIONS=jobState.connections;
-    window.BL_REFRESH_JOB_STATE=jobState;
+    setRefreshJobState(jobState);
     if(typeof refreshStagesModalOpen==='function'&&refreshStagesModalOpen())renderRefreshStagesBody();
     return jobState;
   }
@@ -19738,7 +19818,7 @@ async function waitForRefreshJob(expectedJob=null){
     // Yenileme artık arka planda çalışıyor: sunucu hemen 202 döner, uygulama
     // ekrandaki veriyle kullanılmaya devam eder ve iş bitince veri sessizce yenilenir.
     if(force && data && data.started){
-      const startedJob=data.job||null;window.BL_REFRESH_JOB_STATE=startedJob;
+      const startedJob=data.job||null;setRefreshJobState(startedJob);
       if(refreshTimerKey&&sourceRefreshTimers[refreshTimerKey]){sourceRefreshTimers[refreshTimerKey].eta=startedJob&&startedJob.eta||null;updateSourceRefreshTimerDisplays();}
       if(topBtn&&startedJob&&startedJob.eta&&startedJob.eta.available)topBtn.title=(appLang==='en'?'Refresh in progress · Estimated ':'Yenileme sürüyor · Tahmini ')+refreshEtaRangeText(startedJob.eta);
       completedJob=await waitForRefreshJob(startedJob);
