@@ -3,7 +3,7 @@
    dışında çalıştırır. Çözülmüş veri kümesi (kullanıcı+bağlam+modül+nesil)
    anahtarıyla işçide sınırlı LRU'da tutulur; ana iş parçacığı yalnız ilk
    sorguda sıkıştırılmış projeksiyonu gönderir. */
-const {parentPort,threadId}=require('node:worker_threads');
+const {parentPort,threadId}=require('../worker-port');
 const {performance}=require('node:perf_hooks');
 const zlib=require('node:zlib');
 globalThis.BLCanonicalFields=require('../canonical-fields');
