@@ -48,6 +48,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "postfob-default-view-anomaly",
+      "type": "improvement",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "FOB sonrası sütunlarında yeni varsayılan görünüm ve anomali vurgusu",
+        "en": "New default view and anomaly highlight for post-FOB columns"
+      },
+      "body": {
+        "tr": "FOB Sonrası · Gerçekleşen sütunları Odak ve Genişletilmiş görünümlerde varsayılan olarak yer almaz; Tümü'de yalnız Landed Gerçekleşen, Landed / FOB, Öngörü Sapması, Integral Son Maliyet ve Integral / FOB gelir. Diğerleri Alanlar'dan eklenebilir ve seçiminiz korunur. Öngörü Sapması yalnız aykırı (normal aralık dışı) olduğunda kırmızı görünür; normal aralık eldeki tüm sipariş+renk satırlarından Tukey kuralıyla (Q1/Q3 ± 1,5×IQR) hesaplanır ve hücre ipucunda yazar. Genel Bakış'taki aykırı sayısı aynı kuralı kullanır.",
+        "en": "Post-FOB · Actual columns are no longer in the Focus and Extended views by default; All shows only Landed Actual, Landed / FOB, Forecast Variance, Integral Final Cost and Integral / FOB. The others can be added from Fields and your choice is kept. Forecast Variance turns red only when it is an outlier (outside the normal range); the normal range is computed from all order+colour lines with the Tukey rule (Q1/Q3 ± 1.5×IQR) and shown in the cell tooltip. The outlier count in Overview uses the same rule."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "orders-read-model-process-isolation",
+      "type": "fix",
+      "module": {
+        "tr": "Siparişler / Kararlılık",
+        "en": "Orders / Stability"
+      },
+      "title": {
+        "tr": "Tablo hesapları ayrı süreçte: bellek taşması uygulamayı kapatmaz",
+        "en": "Table computations in a separate process: running out of memory no longer closes the app"
+      },
+      "body": {
+        "tr": "Büyük veride Siparişler ve CP tablolarının sıralama, filtre ve arama hesapları artık uygulamadan ayrı bir süreçte çalışır. Bu süreçte bellek tükenirse yalnız o süreç kapanır ve işlem uygulama içinde yeniden yapılır; uygulamanın tamamı kapanmaz. Sorgu başına ek gecikme yaklaşık yarım milisaniyedir.",
+        "en": "With large data, sorting, filtering and search for the Orders and CP tables now run in a process separate from the app. If that process runs out of memory, only that process closes and the operation is redone inside the app; the whole app does not close. The added delay is about half a millisecond per query."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

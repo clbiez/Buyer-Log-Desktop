@@ -1,9 +1,11 @@
 (function (root, factory) {
   'use strict';
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  // Aykırı değer kuralı Siparişler FOB Sonrası görünümüyle tek yerde (tukeyBounds).
+  const api = factory(node ? require('./postfob-orders-view') : root.BLPostFobOrders);
+  if (node) module.exports = api;
   else root.BLPostFobAnalysis = api;
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function (view) {
   'use strict';
 
   /* FOB SONRASI MALİYET ANALİZİ — saf hesap katmanı (tarayıcı + Node testi).
@@ -18,7 +20,7 @@
 
   const UNIT_KEYS = Object.freeze(['fob', 'landedActual', 'landedForecast', 'integralFirst', 'integralLast', 'financeCost', 'advanceCost', 'customsRate', 'freightRate', 'extraRate', 'tpMultiplier']);
   const DOMESTIC_TOKENS = new Set(['TURKIYE', 'TURKEY', 'TR']);
-  const MIN_OUTLIER_SAMPLE = 8;
+  const MIN_OUTLIER_SAMPLE = view.MIN_TUKEY_SAMPLE;
 
   function clean(value) { return String(value == null ? '' : value).trim(); }
   function token(value) {
@@ -131,19 +133,11 @@
     return metrics;
   }
 
-  function quantile(sorted, p) {
-    if (!sorted.length) return null;
-    const index = (sorted.length - 1) * p, low = Math.floor(index), high = Math.ceil(index);
-    return sorted[low] + (sorted[high] - sorted[low]) * (index - low);
-  }
-
-  /* Tukey sınırı (Q3 + 1,5×IQR): eşik veriden gelir, elle seçilmiş bir sabit
-     kullanıcıya "aykırı" diye yanlış alarm üretmez. Küçük örnekte üretilmez. */
+  /* Tukey sınırı (Q1 − 1,5×IQR … Q3 + 1,5×IQR): eşik veriden gelir, elle
+     seçilmiş bir sabit kullanıcıya "aykırı" diye yanlış alarm üretmez. Küçük
+     örnekte üretilmez. Kural Siparişler anomali rengiyle aynı fonksiyondur. */
   function outlierBounds(rows) {
-    const ratios = (Array.isArray(rows) ? rows : []).map(rowRatio).filter(value => value != null).sort((a, b) => a - b);
-    if (ratios.length < MIN_OUTLIER_SAMPLE) return null;
-    const q1 = quantile(ratios, 0.25), q3 = quantile(ratios, 0.75), median = quantile(ratios, 0.5), iqr = q3 - q1;
-    return { q1, q3, median, upper: q3 + 1.5 * iqr, lower: q1 - 1.5 * iqr, sample: ratios.length };
+    return view.tukeyBounds((Array.isArray(rows) ? rows : []).map(rowRatio));
   }
 
   function isOutlier(row, bounds) {

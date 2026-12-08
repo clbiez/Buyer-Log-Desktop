@@ -5535,7 +5535,8 @@ function tableViewDefaultExtendedKeys(tableKey){
     }
     // Dinamik Database / Notes / Formula sütunları kullanıcı isterse editörden eklenir;
     // yeni veya kaldırılmış özel sütunlar default Extended'ı kendiliğinden değiştirmez.
-    return !meta.modelCustom&&!meta.noteCustom&&!meta.personalNote&&!meta.formulaCustom&&meta.tableViewSystem!==true;
+    // FOB sonrası sütunları varsayılan Extended'a girmez (yalnız Tümü'nde; bkz. defaultAllHidden).
+    return !meta.modelCustom&&!meta.noteCustom&&!meta.personalNote&&!meta.formulaCustom&&!meta.postfob&&meta.tableViewSystem!==true;
   };
   const candidates=all.filter(key=>!focusSet.has(key)&&eligible(key));
   if(!candidates.length)return focus.slice();
@@ -5569,9 +5570,13 @@ function tableViewDefaultExtendedKeys(tableKey){
 }
 // Tümü artık da düzenlenebilir: hariç tutulan sütunlar ayrı tutulur ki sonradan
 // eklenen sütunlar Tümü'ye kendiliğinden girsin.
+// defaultAllHidden sütunlar (ör. FOB sonrası ayrıntıları) Tümü'ye kendiliğinden girmez;
+// kullanıcı Tümü'ye eklediyse allShown'da tutulur.
 function tableViewAllHiddenKeys(tableKey){
-  const page=tableViewPresetStored()[tableKey];
-  return new Set(page&&typeof page==='object'&&!Array.isArray(page)&&Array.isArray(page.allHidden)?page.allHidden:[]);
+  const page=tableViewPresetStored()[tableKey],stored=page&&typeof page==='object'&&!Array.isArray(page)?page:{};
+  const hidden=new Set(Array.isArray(stored.allHidden)?stored.allHidden:[]),shown=new Set(Array.isArray(stored.allShown)?stored.allShown:[]);
+  (COLS_BY_TABLE[tableKey]||[]).forEach(column=>{if(column.defaultAllHidden&&!shown.has(column.k))hidden.add(column.k);});
+  return hidden;
 }
 function tableViewPresetKeys(tableKey,preset){
   const all=tableViewAllKeys(tableKey);
@@ -5591,7 +5596,10 @@ function saveTableViewPreset(tableKey,preset,keys){
   if(!valid.length)return false;
   const stored=tableViewPresetStored(),current=stored[tableKey];
   const page=Array.isArray(current)?{focus:[...new Set(current)].filter(key=>all.includes(key))}:current&&typeof current==='object'?{...current}:{};
-  if(preset==='all'){const chosen=new Set(valid);page.allHidden=all.filter(key=>!chosen.has(key));if(!page.allHidden.length)delete page.allHidden;}
+  if(preset==='all'){
+    const chosen=new Set(valid);page.allHidden=all.filter(key=>!chosen.has(key));if(!page.allHidden.length)delete page.allHidden;
+    page.allShown=(COLS_BY_TABLE[tableKey]||[]).filter(column=>column.defaultAllHidden&&chosen.has(column.k)).map(column=>column.k);if(!page.allShown.length)delete page.allShown;
+  }
   else page[preset]=valid;
   stored[tableKey]=page;
   try{BLStorage.setItem(TABLE_VIEW_FOCUS_KEY,JSON.stringify(stored));return true;}catch(_){return false;}
@@ -21638,7 +21646,7 @@ function ensureOverviewPostFobModule(){
   if(typeof loader!=='function'||!document.getElementById('postFobSection'))return Promise.resolve(null);
   window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_START',{module:'postfob',mode:'after-ui'});
   ensurePivotConfigReorder();
-  overviewPostFobLoadPromise=loader('postfob-analysis.js?rev=20261122')
+  overviewPostFobLoadPromise=loader('postfob-analysis.js?rev=20261208')
     .then(()=>loader('pivot-calculated-values.js?rev=20261122'))
     .then(()=>loader('postfob.js?rev=20261122'))
     .then(()=>{window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_READY',{module:'postfob',mode:'after-ui'});return window.BLPostFob||null;})

@@ -248,11 +248,13 @@ test('partili yürütücü: kesme sınırına ulaşan parti eksik işaretlenir, 
 /* ---------------------------------------------- Siparişler görünüm katmanı */
 const APP = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
 
-test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; dört sütun görünür, diğerleri Alanlar\'dan', () => {
+test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; varsayılan Tümü beş sütun, diğerleri Tümü\'de de gizli', () => {
   assert.deepEqual(view.METRICS.map(item => item.metric).sort(), [...pf.LINE_METRICS].sort());
   for (const item of view.METRICS) assert.equal(item.k, view.PREFIX + item.metric);
   const columns = view.columns();
-  assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF postFob', 'PF landedToFob', 'PF forecastGap']);
+  // Ürün sahibi varsayılanı (2026-12-08): Odak/Genişletilmiş'te yok; Tümü'de yalnız bu beşi.
+  assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF landedToFob', 'PF forecastGap', 'PF integralLast', 'PF integralToFob']);
+  for (const c of columns) assert.equal(Boolean(c.defaultAllHidden), Boolean(c.defaultHidden), c.k);
   for (const c of columns) {
     assert.equal(c.type, 'num'); assert.equal(c.group, view.GROUP); assert.equal(c.postfob, true);
     assert.ok(c.labelTr && c.labelEn && c.labelTr !== '' && c.labelEn !== '', c.k);
@@ -280,9 +282,50 @@ test('görünüm: biçim USD (₺ yok), oran ×, sapma işaretli yüzde; hücre 
   assert.equal(view.format(def('PF forecastGap'), null, 'en'), '');
   const html = view.cellHtml({ k: 'PF forecastGap' }, { Country: 'TURKEY', 'PF forecastGap': 3.04 }, 'tr');
   assert.match(html, /data-bl-price-field="PF forecastGap"/);
-  assert.match(html, /pfOver/);
+  assert.doesNotMatch(html, /pfAnomaly|pfOver|pfUnder/, 'sınır yoksa büyük sapma da nötr');
   assert.doesNotMatch(html, /title=|₺/);
   assert.match(view.cellHtml({ k: 'PF landedActual' }, { _pfState: 'missing' }, 'tr'), /pfEmpty/);
+});
+
+test('anomali: Tukey sınırı (Q1/Q3 ± 1,5×IQR, doğrusal çeyrek), küçük örnekte üretilmez; Genel Bakış aynı fonksiyonu kullanır', () => {
+  assert.equal(view.tukeyBounds([1, 2, 3, 4, 5, 6, 7]), null, '8 değerden az');
+  const b = view.tukeyBounds([1, 2, 3, 4, 5, 6, 7, 8, null, NaN]);
+  assert.deepEqual({ q1: b.q1, q3: b.q3, median: b.median, lower: b.lower, upper: b.upper, sample: b.sample }, { q1: 2.75, q3: 6.25, median: 4.5, lower: -2.5, upper: 11.5, sample: 8 });
+  assert.equal(analysis.MIN_OUTLIER_SAMPLE, view.MIN_TUKEY_SAMPLE);
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8].map(r => ({ qty: 1, fob: 1, landedActual: r }));
+  assert.deepEqual(analysis.outlierBounds(rows), view.tukeyBounds(rows.map(analysis.rowRatio)));
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../public/postfob-analysis.js'), 'utf8'), /function quantile/, 'kural tek yerde');
+});
+
+test('anomali: sınır paketteki tüm satırlardan; yalnız sınır dışı yüzde kırmızı, ipucu aralığı söyler; detach sınırı siler', () => {
+  // 9 sipariş: sapmalar −2…+2 % civarı, biri +40 % (aykırı), biri −35 % (aykırı).
+  const gaps = [-2, -1, 0, 1, 2, 1.5, -1.5, 40, -35];
+  const lines = gaps.map((gap, i) => ({ order: String(2000000 + i), model: 'M' + i, colour: 'AAA', qty: 100, fob: 1, landedForecast: 2, landedActual: 2 * (1 + gap / 100) }));
+  const packed = pf.pack(pf.summarizeLines(lines), {});
+  const rows = gaps.map((_, i) => ({ 'Order Code': String(2000000 + i), 'C.Code': 'AAA' }));
+  rows.push({ 'Order Code': '2999999', 'C.Code': 'AAA' });
+  view.attach(rows, packed);
+  const item = view.def('PF forecastGap');
+  const flagged = rows.filter(row => view.isAnomaly(item, row)).map(row => row['Order Code']);
+  assert.deepEqual(flagged, ['2000007', '2000008']);
+  assert.match(view.cellHtml(item, rows[7], 'tr'), /pfCell pfAnomaly/);
+  assert.doesNotMatch(view.cellHtml(item, rows[0], 'tr'), /pfAnomaly/);
+  assert.equal(rows[9]._pfBand_forecastGap, undefined, 'küpte olmayan satıra sınır yazılmaz');
+  assert.equal(rows[0]._pfBand_forecastGap, rows[1]._pfBand_forecastGap, 'tek paylaşılan metin');
+  assert.equal(view.isAnomaly(view.def('PF landedToFob'), rows[7]), false, 'yalnız yüzde sütunları');
+  const tip = view.hoverLines('PF forecastGap', rows[7], 'tr').join('\n');
+  assert.match(tip, /Anomali: normal aralık .+ dışında \(Tukey: Q1 .+, Q3 .+ ± 1,5×IQR; 9 sipariş\+renk satırı\)/);
+  assert.match(view.hoverLines('PF forecastGap', rows[0], 'en').join('\n'), /Normal range: .+ \(Tukey: .+ ± 1\.5×IQR; 9 order\+colour lines\)/);
+  view.detach(rows);
+  assert.equal(JSON.stringify(rows[7]), JSON.stringify({ 'Order Code': '2000007', 'C.Code': 'AAA' }));
+});
+
+test('varsayılan görünüm: FOB sonrası Genişletilmiş\'e girmez; Tümü defaultAllHidden\'ı gizler, kullanıcı seçimi allShown\'da kalır', () => {
+  const fnOf = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\n}', start) + 2); };
+  assert.match(fnOf('tableViewDefaultExtendedKeys'), /&&!meta\.postfob&&/);
+  assert.match(fnOf('tableViewAllHiddenKeys'), /if\(column\.defaultAllHidden&&!shown\.has\(column\.k\)\)hidden\.add\(column\.k\)/);
+  assert.match(fnOf('saveTableViewPreset'), /page\.allShown=\(COLS_BY_TABLE\[tableKey\]\|\|\[\]\)\.filter\(column=>column\.defaultAllHidden&&chosen\.has\(column\.k\)\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/ui-components.css'), 'utf8'), /#ordersTable td\.pfCell\.pfAnomaly\s*\{color:var\(--ui-danger\)/);
 });
 
 test('görünüm: öngörü sapması ipucu hangi ölçüyü, formülü, ağırlığı ve eşleşmeyi kullandığını gösterir', () => {
