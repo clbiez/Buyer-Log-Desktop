@@ -80,8 +80,8 @@
         "en": "Shortage mark is shared with the team"
       },
       "body": {
-        "tr": "Bakiyeyi eksik adet olarak işaretlediğinizde veya işareti geri aldığınızda değişiklik diğer kullanıcılara da ulaşır; sipariş onlarda artık Üretimde görünmez. İşareti sipariş sahibi değiştirebilir. Bu sürümden önce konmuş bir işaret paylaşılmadıysa Geri al ile kaldırıp yeniden işaretleyin.",
-        "en": "When you mark a balance as a shortage or undo the mark, the change now reaches other users too; the order no longer shows as In Production for them. The order owner can change the mark. If a mark set before this version was not shared, undo it and mark it again."
+        "tr": "Bakiyeyi eksik adet olarak işaretlediğinizde veya işareti geri aldığınızda değişiklik diğer kullanıcılara da ulaşır; sipariş onlarda artık Üretimde görünmez. İşareti sipariş sahibi değiştirebilir. Bu sürümden önce konmuş işaretler, ekipteki uygulamalar güncellendikten sonra kendiliğinden paylaşılır; yeniden işaretlemeniz gerekmez.",
+        "en": "When you mark a balance as a shortage or undo the mark, the change now reaches other users too; the order no longer shows as In Production for them. The order owner can change the mark. Marks set before this version are shared automatically once the team's apps are updated; you do not need to mark them again."
       },
       "visual": {
         "kind": "none"

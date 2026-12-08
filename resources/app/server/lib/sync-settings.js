@@ -13,6 +13,9 @@ const { isNetworkPath } = require('./local-path-policy');
 const { hubDirectories, hubFiles } = require('./hub-dirent');
 const { installationFingerprint: defaultInstallationFingerprint } = require('./installation-fingerprint');
 const { createTrialWritePolicy } = require('./update-trial-backend');
+// Eşler arası paylaşılan cp-order alanları; head'de yetenek olarak ilan edilir (shortage geri doldurma kapısı).
+const { PEER_CP_FIELDS } = require('./shared-sync-policy');
+const CP_PEER_FIELDS = Object.freeze([...PEER_CP_FIELDS].sort());
 const {
   SYNC_PACKAGE_VERSION, SYNC_PACKAGE_MAX_EVENTS, SYNC_PACKAGE_MAX_BYTES, SYNC_PACKAGE_DIR,
   buildSyncPackages, validateSyncPackage, bundleFileName, gzipBundleFileName, sequenceFromBundleFile, packageIdFromBundleFile, receiptFirstSeq, isBundleFile, SYNC_GZIP_SUFFIX,
@@ -378,7 +381,7 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
     return legacy;
   }
 
-  async function detectGzipUnsupportedPeers(changesRoot, deviceId, retentionDays) {
+  async function detectGzipUnsupportedPeers(changesRoot, deviceId, retentionDays, cpFieldUnsupported = []) {
     let entries = [];
     try { entries = await net(() => fsp.readdir(changesRoot, { withFileTypes: true }), 'Sync peer capability listesi okuma'); }
     catch (error) { if (error.code === 'ENOENT') return []; throw error; }
@@ -388,6 +391,12 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
       const sourceRoot = path.join(changesRoot, entry.name), sourceId = decode(entry.name);
       const head = await readPeerHead(sourceRoot, 'Peer gzip capability okuma');
       if (!head || !(head.supportsBundleV2 === true || Number(head.packageFormatVersion) >= 2)) continue;
+      // Aynı head okumasıyla: bu sürümün paylaştığı cp-order alanlarını ilan etmeyen eş (eski sürüm) gelen
+      // pakette o alanı siler. Head yaşına bakılmaz: eski sürüm head'i yalnız yükleme yapınca yazar; eşin
+      // etkin olup olmadığına çağıran (sağlık raporuyla) karar verir. Ek ağ okuması yoktur.
+      const advertised = new Set(Array.isArray(head.cpPeerFields) ? head.cpPeerFields.map(String) : []);
+      const missing = CP_PEER_FIELDS.filter(field => !advertised.has(field));
+      if (missing.length) cpFieldUnsupported.push({ deviceId: sourceId, missing });
       if (cutoff) {
         try { const stat = await net(() => fsp.stat(path.join(sourceRoot, NETWORK_HEAD_FILE)), 'Peer gzip yaş kontrolü'); if (stat.mtimeMs < cutoff) continue; } catch (_) {}
       }
@@ -400,6 +409,7 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
     return net(() => writeValidatedJson(path.join(deviceRoot, NETWORK_HEAD_FILE), {
       deviceId, latestSequence: Number(latestSequence) || 0, updatedAt: new Date().toISOString(), installation: resolveInstallation() || undefined,
       supportsBundleV2: true, supportsGzipBundles: true, checkpointAckSupport: true, protocolVersion: 2, packageFormatVersion: Number(packageFormatVersion) || SYNC_PACKAGE_VERSION,
+      cpPeerFields: CP_PEER_FIELDS,
     }), 'Checkpoint head yazma');
   }
 
@@ -407,7 +417,8 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
     let head = null;
     try { head = await net(() => readJson(path.join(deviceRoot, NETWORK_HEAD_FILE)), 'Capability head okuma'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
     const installation = resolveInstallation();
-    if (head && head.supportsBundleV2 === true && head.supportsGzipBundles === true && head.checkpointAckSupport === true && (!installation || head.installation === installation)) return 0;
+    const advertisesFields = head && Array.isArray(head.cpPeerFields) && CP_PEER_FIELDS.every(field => head.cpPeerFields.includes(field));
+    if (head && head.supportsBundleV2 === true && head.supportsGzipBundles === true && head.checkpointAckSupport === true && advertisesFields && (!installation || head.installation === installation)) return 0;
     return writeHead(deviceRoot, deviceId, Number(head && head.latestSequence) || 0, Number(head && head.packageFormatVersion) || 1);
   }
 
@@ -537,7 +548,10 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
          both formats; once every active peer advertises v2, writes bundle only. */
       const legacyPeerDevices = await detectLegacyPeers(changesRoot, deviceId, current.packageRetentionDays);
       const legacyCompatibilityMode = legacyPeerDevices.length > 0;
-      const gzipUnsupportedPeerDevices = legacyCompatibilityMode ? [] : await detectGzipUnsupportedPeers(changesRoot, deviceId, current.packageRetentionDays);
+      const cpFieldUnsupportedPeers = [];
+      const gzipUnsupportedPeerDevices = legacyCompatibilityMode ? [] : await detectGzipUnsupportedPeers(changesRoot, deviceId, current.packageRetentionDays, cpFieldUnsupportedPeers);
+      // Eski (v1) eş varken alan yeteneği bilinmez: alanı siler sayılır.
+      const cpPeerCapabilityKnown = !legacyCompatibilityMode;
       const gzipBundleMode = !legacyCompatibilityMode && gzipUnsupportedPeerDevices.length === 0;
       const packageBuildStartedAt = Date.now();
       /* Bu cihazın şimdiye kadar yayımladığı en yüksek sıra: ortak klasördeki
@@ -748,7 +762,7 @@ function createSyncSettings({ localDataRoot, localDb, trace = null, onStateChang
       let localSnapshotDate = null;
       try { localSnapshotDate = (await fsp.stat(localDb.getFile ? localDb.getFile() : localDb.file)).mtime.toISOString(); } catch (_) {}
       const pendingAck = typeof localDb.unacknowledgedCount === 'function' ? await localDb.unacknowledgedCount() : (await localDb.unacknowledged(10000)).length;
-      const result = await write({ ...current, online: true, lastSync: warning ? current.lastSync : new Date().toISOString(), nextSync: current.syncPeriodMinutes === 'manual' ? null : new Date(Date.now() + Number(current.syncPeriodMinutes || 5) * 60000).toISOString(), pendingUpload: (await localDb.pendingCount()), pendingAck, pendingDownload: 0, conflict: Math.max(finalConflicts, conflicts), corruptPackages, uploadFailures, checkpoint: finalState.syncCheckpoints || checkpoints, retries: 0, progress: null, lastError: warning, downloadedEvents, uploadedEvents, downloadedPackages, uploadedPackages, lastDurationMs: Date.now() - startedAt, networkBytesRead, networkBytesWritten, localSnapshotDate, scannedPackages, skippedDeviceFolders, legacyScanComplete: true, prunedPackages, lastPruneAt: prunedPackages ? new Date().toISOString() : current.lastPruneAt, legacyCompatibilityMode, legacyPeerDevices, gzipBundleMode, gzipUnsupportedPeerDevices, protocolVersion: 2, checkpointAckSupport: true });
+      const result = await write({ ...current, online: true, lastSync: warning ? current.lastSync : new Date().toISOString(), nextSync: current.syncPeriodMinutes === 'manual' ? null : new Date(Date.now() + Number(current.syncPeriodMinutes || 5) * 60000).toISOString(), pendingUpload: (await localDb.pendingCount()), pendingAck, pendingDownload: 0, conflict: Math.max(finalConflicts, conflicts), corruptPackages, uploadFailures, checkpoint: finalState.syncCheckpoints || checkpoints, retries: 0, progress: null, lastError: warning, downloadedEvents, uploadedEvents, downloadedPackages, uploadedPackages, lastDurationMs: Date.now() - startedAt, networkBytesRead, networkBytesWritten, localSnapshotDate, scannedPackages, skippedDeviceFolders, legacyScanComplete: true, prunedPackages, lastPruneAt: prunedPackages ? new Date().toISOString() : current.lastPruneAt, legacyCompatibilityMode, legacyPeerDevices, gzipBundleMode, gzipUnsupportedPeerDevices, cpPeerCapabilityKnown, cpFieldUnsupportedPeers, protocolVersion: 2, checkpointAckSupport: true });
       notifyState(result, true); clearRuntimeState();
       emit('SYNC_COMPLETE', { online: true, durationMs: result.lastDurationMs, downloadedEvents, uploadedEvents, downloadedPackages, uploadedPackages, legacyCompatibilityMode, gzipBundleMode });
       // Diagnostics are optional: a missing/slow health mirror must never turn
