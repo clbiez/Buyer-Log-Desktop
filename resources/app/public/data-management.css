@@ -415,11 +415,10 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 
-/* --- Kaynak modu ve otomatik yenileme (§7 — şeritten taşındı) ---
+/* --- Yenileme ayarları ve ASAS kumaş anahtarı ---
    Araç satırlarıyla aynı okuma düzeni: solda ad + ne olduğu, sağda denetim.
-   Mod düğmeleri MEVCUT .sourceModeGroup bileşenini kullanır — ikinci bir
+   Kumaş düğmeleri MEVCUT .sourceModeGroup bileşenini kullanır — ikinci bir
    anahtar stili üretmek §9'a aykırı olurdu. */
-.dmModes { display: grid; gap: 8px; }
 .dmModeRow {
   display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
   padding: 8px 10px;

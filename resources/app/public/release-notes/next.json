@@ -181,6 +181,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "source-mode-panel-removed",
+      "type": "improvement",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "Kaynak modu paneli kaldırıldı",
+        "en": "Source mode panel removed"
+      },
+      "body": {
+        "tr": "Veri her zaman Veritabanı'ndan çekildiği için Veri Yönetimi'ndeki Excel / Veritabanı / Gösterge Paneli seçimi kaldırıldı. ASAS kumaş bilgileri Açık / Kapalı ayarı Veri Yönetimi › Horizon ve yenileme bölümüne taşındı; davranışı değişmedi.",
+        "en": "Because data is always fetched from the Database, the Excel / Database / Dashboard choice was removed from Data Management. The ASAS fabric details On / Off setting moved to Data Management › Horizon and refresh; its behavior is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
