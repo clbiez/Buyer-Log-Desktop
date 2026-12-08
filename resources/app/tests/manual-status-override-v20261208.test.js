@@ -147,9 +147,9 @@ test('ekip paylaşımı: cp-order status alanı eşler arası kanalda, sahip yaz
   const delta = policy.sanitizeDelta({ id: 'cp-order:1', patch: { status: { status: TRANSIT }, notes: { Notes: 'x' } } }, 'outgoing');
   assert.deepStrictEqual(Object.keys(delta.patch), ['status']);
   const server = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
-  assert.match(server, /const fields = \['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status'\];/);
+  assert.match(server, /const fields = sharedSyncPolicy\.PEER_CP_FIELDS;/);
   const localDb = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'local-db.js'), 'utf8');
-  assert.match(localDb, /SHARED_CP_FIELDS = new Set\(\['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status'\]\)/);
+  assert.match(localDb, /SHARED_CP_FIELDS = require\('\.\/shared-sync-policy'\)\.PEER_CP_FIELDS/);
 });
 
 test('"IAS kaydı yok" istisnası: onaylı bakiye (3 günden eski) ve manuel statülü bakiye İstisna Kutusu\'nda, öncelik tabanı yok', async () => {

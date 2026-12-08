@@ -43,7 +43,8 @@ async function exchange(a,b) {
 
 test('Importance survives both delta directions, Regular and null without sharing private fields', () => {
   for (const direction of ['incoming','outgoing']) for (const importance of ['bts','regular',null]) {
-    const delta = { id:ID, patch:{ importance, notes:{ Notes:'private' }, delivery:'Gemi', shortage:true } };
+    // Eksik adet işareti (shortage) 2026-12-08'den beri paylaşılır; notlar ve teslim tipi yerel kalır.
+    const delta = { id:ID, patch:{ importance, notes:{ Notes:'private' }, delivery:'Gemi' } };
     assert.deepEqual(policy.sanitizeDelta(delta,direction).patch, { importance });
     assert.equal(delta.patch.notes.Notes, 'private', 'input is not mutated');
   }
@@ -126,7 +127,7 @@ test('Importance UI renders a shared view-only row without editing and refuses p
 test('API ownership guard includes Importance without changing other write scopes', () => {
   const server=fs.readFileSync(path.join(__dirname,'../server/server.js'),'utf8');
   const start=server.indexOf('function rejectSharedOwnerWrites('),end=server.indexOf('\nfunction sharedAccessRows',start);
-  const context={userAccess:{sharedOwnerOf:()=>({known:true,allowed:false}),authoritativeOrderRows:()=>[],appendAudit(){}},parseLib:{orderLineKey:()=> '1001|DEMO MODEL|BLUE'}};
+  const context={sharedSyncPolicy:policy,userAccess:{sharedOwnerOf:()=>({known:true,allowed:false}),authoritativeOrderRows:()=>[],appendAudit(){}},parseLib:{orderLineKey:()=> '1001|DEMO MODEL|BLUE'}};
   vm.runInNewContext(server.slice(start,end),context);
   let status,body;
   const res={status(value){status=value;return this;},json(value){body=value;}};

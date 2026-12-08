@@ -7358,7 +7358,8 @@ function cpLogisticPriorityText(priority){
    yapabilir (overrides.shortagemap); Backlog, CP ve raporlar aynı kaydı okur.
    Yalnız en az bir gerçek IAS parsiyeli olan siparişte sunulur. */
 function cpShortageActionHtml(row,segment,segments){
-  if(!window.SERVER_BACKED||row._canEdit===false)return '';
+  // İşaret ekipçe paylaşılır (cp-order 'shortage'): yazma, diğer paylaşılan alanlar gibi sipariş sahibindedir.
+  if(!window.SERVER_BACKED||row._canEdit===false||row._canEditShared===false)return '';
   const hasPartial=(segments||[]).some(s=>s&&s.kind==='partial'&&!s.synthetic);
   if(!hasPartial)return '';
   const en=appLang==='en';
@@ -7368,7 +7369,7 @@ function cpShortageActionHtml(row,segment,segments){
 }
 async function cpSetShortageMark(row,marked,qty){
   const en=appLang==='en';
-  if(!row||row._canEdit===false){showToast(en?'You only have view access to this order.':'Bu sipariş için yalnız görüntüleme yetkiniz var.');return;}
+  if(!row||row._canEdit===false||row._canEditShared===false){showToast(en?'You only have view access to this order.':'Bu sipariş için yalnız görüntüleme yetkiniz var.');return;}
   const question=marked
     ?(en?`Mark the remaining ${fmtInt(qty)} units of ${row['Order Code']} as a shortage? Backlog and reports will show them as "Shortage" instead of "In Production" until you undo it.`:`${row['Order Code']} siparişinin kalan ${fmtInt(qty)} adedi eksik adet olarak işaretlensin mi? Siz geri alana kadar Backlog ve raporlar bu bakiyeyi "Üretimde" yerine "Eksik Yükleme" gösterir.`)
     :(en?`Remove the shortage mark from ${row['Order Code']}? The balance returns to the standard rule.`:`${row['Order Code']} siparişindeki eksik adet işareti kaldırılsın mı? Bakiye standart kurala döner.`);
