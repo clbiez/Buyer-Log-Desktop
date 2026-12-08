@@ -11,20 +11,13 @@ function hasher(){
     if(value&&typeof value==='object')seen.set(value,key);return key;
   };
 }
-/* FOB sonrası gerçekleşen yalnız Siparişler satırlarına girer (compute-tasks.js).
-   Paket kendi içerik kimliğini (revision) taşır; dizi her anahtarda yeniden
-   hash'lenmez. Veri yoksa anahtar eskisiyle aynı kalır. */
-function postfobPart(active,target){
-  const revision=target==='orders'&&active.postfobOrders&&active.postfobOrders.revision;
-  return revision?[{postfob:String(revision)}]:[];
-}
 function context(runtime,contextHash,overrides,{version='',day=new Date()}={},hash=hasher()){
   const active=runtime||{};
   const date=day instanceof Date?`${day.getFullYear()}-${day.getMonth()+1}-${day.getDate()}`:String(day);
   const common=hash({engine:1,version,day:date,contextHash,overrides,cpupdateOverrides:active.cpupdateOverrides||null});
   const source=target=>Array.isArray(active.asasOrdersByTarget?.[target])?active.asasOrdersByTarget[target]:(active.asasOrders||[]);
   const warehouse=target=>active.antrepoMapByTarget?.[target]&&typeof active.antrepoMapByTarget[target]==='object'?active.antrepoMapByTarget[target]:(active.antrepoMap||{});
-  return target=>hash([common,hash(source(target)),hash(warehouse(target)),active.modelRefresh?.appliedHorizons?.[target]??null,...postfobPart(active,target)]);
+  return target=>hash([common,hash(source(target)),hash(warehouse(target)),active.modelRefresh?.appliedHorizons?.[target]??null]);
 }
 function keys(runtime,contextHash,overrides,options={}){
   const hash=hasher(),input=context(runtime,contextHash,overrides,options,hash);
@@ -97,7 +90,7 @@ function* keysSteps(runtime,contextHash,overrides,{version='',day=new Date()}={}
   const warehouse=target=>active.antrepoMapByTarget?.[target]&&typeof active.antrepoMapByTarget[target]==='object'?active.antrepoMapByTarget[target]:(active.antrepoMap||{});
   const input=function*(target){
     const rows=yield* hash(source(target)),map=yield* hash(warehouse(target));
-    return yield* hash([common,rows,map,active.modelRefresh?.appliedHorizons?.[target]??null,...postfobPart(active,target)]);
+    return yield* hash([common,rows,map,active.modelRefresh?.appliedHorizons?.[target]??null]);
   };
   const cp=yield* input('cp'),orders=yield* input('orders'),backlog=yield* input('backlog');
   return {cp,overview:cp,orders,'order-summary':cp,'collection-catalog':yield* hash([orders,cp]),backlog};

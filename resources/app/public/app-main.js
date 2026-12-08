@@ -12544,6 +12544,41 @@ function bindOrdersPostFobHover(table){
     return row?postfob.hoverLines(field,row,appLang):null;
   };
 }
+/* FOB sonrası gerçekleşen — tam satır (eski) yolu. Veri ekran önbelleğindeki
+   satırlara gömülmez (yenileme ve açılış maliyeti); yalnız bir FOB sonrası
+   sütunu görünürken ya da sıralama/filtre ona dokunurken paket bir kez istenir
+   ve bu satır dizisine sunucudaki okuma modeliyle AYNI fonksiyonla eklenir
+   (BLPostFobOrders.attach). Pencereli yol değerleri sunucudan alır. */
+const ordersPostfob={rows:null,promise:null};
+function ordersPostfobNeeded(){
+  const postfob=window.BLPostFobOrders;
+  if(!postfob||!postfob.allowed())return false;
+  if(postfob.isColumn(state.ordersSort&&state.ordersSort.key))return true;
+  if(Object.keys(state.colFilters.orders||{}).some(key=>postfob.isColumn(key)))return true;
+  return visibleCols('orders').some(c=>postfob.isColumn(c.k));
+}
+function ordersPostfobSync(){
+  const rows=state.orders&&state.orders.rows;
+  if(!Array.isArray(rows)||ordersPostfob.rows===rows||ordersPostfob.promise||!ordersPostfobNeeded())return;
+  ordersPostfob.promise=(async()=>{
+    try{
+      const res=await fetch('/api/orders-postfob',{cache:'no-store'});
+      if(!res.ok)throw new Error(res.statusText||String(res.status));
+      const pack=res.status===204?null:await res.json();
+      // Bu arada yeni projeksiyon geldiyse sonraki çizim yeniden ister.
+      if(!state.orders||state.orders.rows!==rows)return;
+      if(pack)BLPostFobOrders.attach(rows,pack);
+      BLPostFobOrders.notePack(pack);
+      ordersPostfob.rows=rows;
+      if(pack&&currentActiveTab()==='orders')renderOrders();
+    }catch(err){
+      // Tekrar denemez (döngü yok); hücreler "veri yok" kalır, sonraki yüklemede yeniden istenir.
+      ordersPostfob.rows=rows;
+      showToast((appLang==='en'?'Post-FOB actuals could not be loaded: ':'FOB sonrası gerçekleşen yüklenemedi: ')+(err&&err.message||err));
+    }finally{ordersPostfob.promise=null;}
+  })();
+}
+async function ordersPostfobReady(){ordersPostfobSync();if(ordersPostfob.promise)await ordersPostfob.promise;}
 function bindOrdersImageNode(img){
     if(!img||img.dataset.ordersImageBound==='1')return;
     img.dataset.ordersImageBound='1';
@@ -12587,6 +12622,7 @@ function ordersCycleImageSize(){
 }
 function renderOrdersNow(){
   if(!state.orders)return;
+  ordersPostfobSync();
   cpPlmDetailsSync();
   const legacyStarted=performance.now();
   applyFormulaColumns('orders');
@@ -12866,7 +12902,7 @@ function ordersRMFullRow(raw){
 function ordersRMDecorate(serverRows){
   const fresh=[];
   const out=serverRows.map(raw=>{
-    const known=ordersRMFullRow(raw);if(known)return known;
+    const known=ordersRMFullRow(raw);if(known){window.BLPostFobOrders?.copyFields(raw,known);return known;}
     const row={...raw,_canEdit:false};delete row._rowIndex;
     fresh.push(row);return row;
   });
@@ -13111,6 +13147,8 @@ async function ordersRMEnsureRange(start,end){
     }
   }
   const idsOnly=Boolean(state.orders&&Array.isArray(state.orders.rows));
+  // Bellekteki tam satırlar kullanılacaksa FOB sonrası alanları önce onlara eklenir (kopya/Excel).
+  if(idsOnly&&missing.length)await ordersPostfobReady();
   for(const [from,to] of missing){
     const result=await ordersRMFetchRange(from,to-from,idsOnly?{fields:['_id','_matchOcode','Order Code','C.Code']}:{});
     if(!result||signature!==ordersRM.signature)return false;

@@ -3,7 +3,6 @@ const parse=require('./parse'),access=require('./compute-access'),horizon=requir
 const {buildCollectionCatalogs,COLLECTION_CATALOG_SCHEMA_VERSION}=require('./collection-catalog');
 const {stringifyWithDates}=require('./json-dates');
 const cpRowStored=require('./cp-row-stored');
-const postfobOrders=require('./postfob-orders');
 function apiDate(d){
   if(!(d instanceof Date)||isNaN(d))return null;
   const local=d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0&&d.getMilliseconds()===0;
@@ -43,9 +42,6 @@ function buildProjections(source,data){
   pair.cp.forEach(row=>{row._canEdit=canEdit(row);});pair.orders.forEach(row=>{row._canEdit=false;});
   cpRowStored.attachCpRowStored(pair.cp,sharedOverrides);
   if(needCp)out.cp={rows:data.sharedHints&&data.access?access.sharedRows(data.access,pair.cp):pair.cp,cpModelColumns:data.cpModelColumns||[]};
-  // FOB sonrası gerçekleşen yalnız Siparişler satırına ve yalnız yetkili kullanıcıya
-  // (Genel Bakış + OAB.VIEW; computeParamsFor) eklenir. CP satırları ayrı kopyadır.
-  if(wanted.has('orders')&&data.postfobAllowed===true&&source.postfobOrders)postfobOrders.attachToOrders(pair.orders,source.postfobOrders);
   if(wanted.has('orders'))out.orders={rows:pair.orders};
   let overview=[];
   if(summaryAllowed&&(wanted.has('overview')||(wanted.has('collection-catalog')&&(catalogFromCp||!(data.catalogRows||pair.orders).length))))overview=parse.buildOverviewSummaryRowsFromASAS(cpSource,overrides);

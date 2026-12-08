@@ -5,6 +5,7 @@
    sorguda sıkıştırılmış projeksiyonu gönderir. */
 const {parentPort,threadId}=require('node:worker_threads');
 const {performance}=require('node:perf_hooks');
+const zlib=require('node:zlib');
 globalThis.BLCanonicalFields=require('../canonical-fields');
 const dates=require('../../../public/date-dimension');
 const engine=require('./query-engine');
@@ -33,6 +34,20 @@ function createDatasetCache({maxEntries=4,maxBytes=768*MiB}={}){
 }
 const cache=createDatasetCache();
 
+/* FOB sonrası paketini veri kümesinin satırlarına ilk ihtiyaçta bir kez ekler
+   (görünen sütun, filtre, sıralama, alt ortalama ağırlığı). Sütunu açmayan
+   kullanıcı açma/ekleme maliyeti ödemez. Ekleme tarayıcıyla aynı fonksiyondur. */
+function attachSidecar(dataset,query){
+  if(!dataset.sidecar||dataset.sidecarAttached)return 0;
+  const postfob=require('../../../public/postfob-orders-view');
+  if(!postfob.queryNeeds(query))return 0;
+  const started=performance.now();
+  // Bozuk paket sorguyu düşürmez: FOB sonrası hücreleri "veri yok" kalır (sonraki yenileme yazar).
+  try{postfob.attach(dataset.rows,JSON.parse(zlib.gunzipSync(dataset.sidecar).toString('utf8')));}
+  catch(_){}
+  dataset.sidecarAttached=true;dataset.sidecar=null;
+  return performance.now()-started;
+}
 function execute(task,payload){
   if(task==='health')return {ok:true};
   // Akış Haritası kayıt modeli (#1075): tembel yüklenir, sorgu yolunu etkilemez.
@@ -46,9 +61,12 @@ function execute(task,payload){
     if(!payload.buffer)return {missing:true};
     const load=performance.now();
     dataset=engine.decodeDataset(payload.buffer);payload.buffer=null;
+    // Ek veri (Siparişler: FOB sonrası paketi) sıkıştırılmış tutulur; açılması aşağıda, gerekince.
+    if(payload.sidecar){dataset.sidecar=Buffer.from(payload.sidecar);payload.sidecar=null;dataset.bytes+=dataset.sidecar.length*10;}
     loadMs=performance.now()-load;
     cache.set(payload.datasetKey,payload.scopeKey,dataset);
   }
+  loadMs+=attachSidecar(dataset,payload.query);
   // Tarih kovaları iş takvimine bağlıdır; her iş kendi takvimini kurar.
   if(payload.calendar&&payload.calendar.configured)dates.setMerchCalendar(payload.calendar.calendar);else dates.clearMerchCalendar();
   const queryStarted=performance.now();

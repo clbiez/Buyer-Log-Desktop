@@ -9,11 +9,14 @@
   /*
    * SİPARİŞLER · FOB SONRASI GERÇEKLEŞEN — görünüm katmanı
    * ------------------------------------------------------
-   * Veri sunucuda Buyer Log yenilemesiyle (ASAS → IAS → FOB sonrası küp) gelir
-   * ve projeksiyonda satıra `PF <metrik>` alanları olarak yazılır
-   * (server/lib/postfob-orders.js attachToOrders). Bu dosya yalnız sütun
-   * tanımı, biçim, hücre ipucu ve alt satır ortalama tanımını taşır; hesap
-   * kuralı tek yerdedir: public/postfob-analysis.js summarize.
+   * Veri Buyer Log yenilemesiyle (ASAS → IAS → FOB sonrası küp) gelir ve
+   * kullanıcı başına ayrı, sütunsal bir pakette durur
+   * (server/lib/postfob-orders-store.js). Ekran önbelleğindeki Siparişler
+   * satırlarına GÖMÜLMEZ: paket yalnız bir FOB sonrası sütunu görünürken
+   * okunur ve `attach` ile satıra `PF <metrik>` alanları olarak eklenir —
+   * okuma modeli işçisinde (filtre/sıralama/alt ortalama) ve tarayıcıda (tam
+   * satırlar) AYNI fonksiyonla. Hesap kuralı tek yerdedir:
+   * public/postfob-analysis.js summarize.
    *
    *  · Değerler küpte daima USD'dir; Türkiye satırında da ₺ gösterilmez.
    *  · Öngörü sapması yüzde puan olarak saklanır (+3,2 = %3,2).
@@ -65,7 +68,7 @@
   const BY_METRIC=new Map(METRICS.map(item=>[item.metric,item]));
   const WIDTH={usd:9,ratio:8,pct:9,rate:8,qty:8};
 
-  let refreshMeta=null;
+  let refreshMeta=null,packFetchedAt=null;
 
   const isEn=lang=>lang==='en';
   const T=(lang,tr,en)=>isEn(lang)?en:tr;
@@ -142,9 +145,86 @@
     return `<td class="num pfCell${tone}${empty}" data-bl-price-field="${escapeHtml(item.k)}">${text?escapeHtml(text):'<span class="pfDash" aria-hidden="true">—</span>'}</td>`;
   }
 
+  /* ── Eşleme (sunucu + tarayıcı tek kopya) ──────────────────────────────
+     Anahtar: sipariş kodu (yalnız rakamlar, baştaki sıfırsız) + renk kodu. */
+  const clean=value=>String(value==null?'':value).trim();
+  function orderKey(value){return clean(value).replace(/\D+/g,'').replace(/^0+(?=\d)/,'');}
+  function colourKey(value){return clean(value).toLocaleUpperCase('tr-TR').replace(/\s+/g,'');}
+  function lineKey(order,colour){const o=orderKey(order),c=colourKey(colour);return o&&c?`${o}|${c}`:'';}
+  // Öngörü sapması pakette kesirdir (0,14); satıra yüzde puanı yazılır (14), 3 ondalık.
+  const PERCENT_DIGITS=Object.freeze({forecastGap:3});
+  const ROW_WEIGHT_FIELDS=Object.freeze({wFob:'_pfWFob',wForecast:'_pfWForecast',wIntegral:'_pfWIntegral',wPostFob:'_pfWPostFob'});
+  const round=(value,digits)=>{const f=10**digits;return Math.round(value*f)/f;};
+  function isPack(pack){return Boolean(pack&&Array.isArray(pack.keys)&&Array.isArray(pack.values)&&Array.isArray(pack.fields));}
+  /* Satırları yerinde zenginleştirir. Boş değer ve sıfır ağırlık yazılmaz;
+     eşleşmeyen satıra yalnız `_pfState:'missing'` yazılır. Böylece "küpte yok",
+     "küpte var ama gerçekleşen yok" (`PF landedActual` yok) ve "paket hiç yok"
+     (hiçbir alan yok) ayrı kalır (lineState). Aynı satırlara ikinci kez
+     uygulanırsa sonuç değişmez (aynı paket). */
+  function attach(rows,pack){
+    if(!Array.isArray(rows)||!rows.length||!isPack(pack))return {matched:0,total:Array.isArray(rows)?rows.length:0};
+    const index=new Map();pack.keys.forEach((key,i)=>index.set(key,i));
+    const width=pack.fields.length,models=Array.isArray(pack.models)?pack.models:[];
+    const metrics=[],weights=[];
+    pack.fields.forEach((name,j)=>{
+      if(BY_METRIC.has(name))metrics.push([j,PREFIX+name,Object.hasOwn(PERCENT_DIGITS,name)?PERCENT_DIGITS[name]:null]);
+      else if(Object.hasOwn(ROW_WEIGHT_FIELDS,name))weights.push([j,ROW_WEIGHT_FIELDS[name]]);
+    });
+    let matched=0;
+    for(const row of rows){
+      if(!row)continue;
+      const key=lineKey(row['Order Code'],row['C.Code']);
+      const i=key?index.get(key):undefined;
+      if(i===undefined){row._pfState='missing';continue;}
+      matched+=1;
+      const base=i*width;
+      for(const [j,field,percent] of metrics){const value=pack.values[base+j];if(value!=null)row[field]=percent==null?value:round(value*100,percent);}
+      for(const [j,field] of weights){const value=pack.values[base+j];if(value>0)row[field]=value;}
+      if(models[i])row._pfModels=models[i];
+    }
+    return {matched,total:rows.length};
+  }
+  /* Okuma modeli sorgusu (read-model-query.js / orders-facets.js şeması) FOB
+     sonrası alanına dokunuyor mu: görünen sütun, dönen alan, filtre, sıralama,
+     toplam/gruplama, değer listesi, alt toplam ve alt ortalama (ağırlık dahil)?
+     Dokunmuyorsa paket hiç açılmaz. Yalnız anahtarlar okunur; filtre DEĞERİ
+     "PF …" olsa da sayılmaz. */
+  const ownKey=key=>typeof key==='string'&&(key.startsWith(PREFIX)||key.startsWith('_pf'));
+  function queryNeeds(query){
+    if(!query||typeof query!=='object')return false;
+    const list=value=>Array.isArray(value)?value:[];
+    const keys=[
+      ...list(query.columns).map(item=>item&&item.k),
+      ...list(query.fields),
+      ...[query.filters,query.base,query.active,...Object.values(query.groups&&typeof query.groups==='object'?query.groups:{})]
+        .flatMap(filters=>list(filters).map(item=>item&&item.key)),
+      query.sort&&query.sort.key,
+      ...list(query.aggregates&&query.aggregates.sums),
+      ...list(query.aggregates&&query.aggregates.groupBy).flatMap(item=>item?[item.key,...list(item.sums)]:[]),
+      ...list(query.sums),
+      query.column&&query.column.key,
+      ...list(query.distinct),
+      ...list(query.footer&&query.footer.sums),
+      ...list(query.footer&&query.footer.averages).flatMap(item=>item?[item.key,item.qtyKey]:[]),
+    ];
+    return keys.some(ownKey);
+  }
+
   function setRefreshMeta(meta){refreshMeta=meta&&typeof meta==='object'?{...meta}:null;}
+  // Tam satır yolunda eklenen paketin alınma zamanı: ipucu gösterilen verinin tarihini söyler.
+  function notePack(pack){packFetchedAt=pack&&typeof pack.fetchedAt==='string'?pack.fetchedAt:null;}
+  /* Okuma modeli penceresi satırı, bellekteki tam satırın yerine geçtiğinde
+     (app-main ordersRMDecorate) sunucunun eklediği FOB sonrası alanları taşır. */
+  const ownField=key=>key.startsWith(PREFIX)||key.startsWith('_pf');
+  function copyFields(from,to){
+    if(!from||!to)return;
+    const keys=Object.keys(from).filter(ownField);
+    if(!keys.length)return; // sorgu FOB sonrası alanına dokunmadı: bellekteki satır olduğu gibi kalır
+    for(const key of Object.keys(to))if(ownField(key))delete to[key];
+    for(const key of keys)to[key]=from[key];
+  }
   function sourceLine(lang){
-    const at=refreshMeta&&(refreshMeta.fetchedAt||refreshMeta.keptAt);
+    const at=packFetchedAt||refreshMeta&&(refreshMeta.fetchedAt||refreshMeta.keptAt);
     const when=at&&!Number.isNaN(Date.parse(at))?new Date(at).toLocaleString(isEn(lang)?'en-GB':'tr-TR',{dateStyle:'short',timeStyle:'short'}):'';
     const kept=refreshMeta&&refreshMeta.kept?T(lang,' · son yenilemede küpe ulaşılamadı, önceki veri gösteriliyor',' · the cube was unreachable on the last refresh; previous data is shown'):'';
     return T(lang,'Kaynak: ','Source: ')+CATALOG+(when?T(lang,' · alındı ',' · fetched ')+when:'')+kept;
@@ -234,5 +314,6 @@
     return T(lang,'küp adedi ağırlıklı','weighted by cube quantity');
   }
 
-  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,lineState});
+  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
+    orderKey,colourKey,lineKey,isPack,attach,queryNeeds});
 });

@@ -1,7 +1,8 @@
 'use strict';
 
-/* FOB sonrası gerçekleşen → Siparişler: sorgu, indirgeme, paket, satır
-   birleştirme, snapshot gidiş-dönüşü, projeksiyon anahtarı ve yetki. */
+/* FOB sonrası gerçekleşen → Siparişler: sorgu, indirgeme, paket, ayrı depo,
+   okuma anında satıra ekleme (okuma modeli işçisi + tarayıcı tek fonksiyon),
+   ekran önbelleğine gömülmeme ve yetki. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,9 +18,9 @@ const report = require('../server/lib/postfob-report');
 const pf = require('../server/lib/postfob-orders');
 const analysis = require('../public/postfob-analysis');
 const intakeReport = require('../server/lib/intake-report');
-const tasks = require('../server/lib/compute-tasks');
-const derivedKeys = require('../server/lib/derived-input-keys');
-const snapshot = require('../server/lib/model-snapshot');
+const zlib = require('node:zlib');
+const store = require('../server/lib/postfob-orders-store');
+const view = require('../public/postfob-orders-view');
 
 const liveSchema = (orderType = 'WChar') => intakeReport.allowedSchema({
   columns: report.DIMENSIONS.map(item => { const p = intakeReport.sourceParts(item.source); return { table: p.table, name: p.name, kind: 'column', dataType: item.key === 'order' ? orderType : 'WChar' }; }),
@@ -91,9 +92,8 @@ test('paket + satır birleştirme: eşleşen, bekleyen ve küpte olmayan ayrı; 
     { 'Order Code': '1999999', 'C.Code': 'R2H' },
     { 'Order Code': '1337453', 'C.Code': 'XXX' },
   ];
-  const result = pf.attachToOrders(rows, packed);
+  const result = view.attach(rows, packed);
   assert.deepEqual(result, { matched: 2, total: 4 });
-  const view = require('../public/postfob-orders-view');
   assert.equal(view.lineState(rows[0]), 'matched');
   assert.equal(rows[0]._pfState, undefined, 'eşleşen satırın durumu türetilir, yazılmaz');
   assert.equal(rows[0]['PF landedActual'], 3.9468);
@@ -107,12 +107,16 @@ test('paket + satır birleştirme: eşleşen, bekleyen ve küpte olmayan ayrı; 
   assert.equal(rows[2]['PF landedActual'], undefined);
   assert.equal(view.lineState(rows[3]), 'missing');
   assert.equal(view.lineState({ 'Order Code': '1' }), '', 'veri hiç gelmedi');
+  // Aynı paketle ikinci ekleme sonucu değiştirmez.
+  const again = JSON.stringify(rows);
+  view.attach(rows, packed);
+  assert.equal(JSON.stringify(rows), again);
 });
 
 test('ağırlıklı alt ortalama: payda ağırlığıyla oran = Genel Bakış toplam oranı', () => {
   const packed = pf.pack(pf.summarizeLines(cube), {});
   const rows = [{ 'Order Code': '1337453', 'C.Code': 'R2H' }, { 'Order Code': '1289816', 'C.Code': 'HJY' }, { 'Order Code': '1341707', 'C.Code': 'R2F' }];
-  pf.attachToOrders(rows, packed);
+  view.attach(rows, packed);
   let num = 0, den = 0;
   for (const row of rows) { const g = row['PF forecastGap'], w = row._pfWForecast; if (Number.isFinite(g) && w > 0) { num += g * w; den += w; } }
   const total = analysis.summarize(cube).forecastGap * 100;
@@ -120,48 +124,77 @@ test('ağırlıklı alt ortalama: payda ağırlığıyla oran = Genel Bakış to
   assert.ok(Math.abs(num / den - total) <= 0.5e-3, `${num / den} vs ${total}`);
 });
 
-test('projeksiyon: yalnız postfobAllowed=true iken Siparişler satırına yazılır, CP satırına asla', () => {
-  const asas = [{ ocode: '1337453', ccode: 'R2H' }];
-  const packed = pf.pack(pf.summarizeLines(cube), {});
-  const source = { asasOrders: asas, asasOrdersByTarget: null, antrepoMap: {}, postfobOrders: packed };
-  const original = require('../server/lib/parse');
-  const saved = { cp: original.buildCPRowsFromASAS, orders: original.buildOrdersRowsFromASAS, shared: original.buildSharedOrderProjectionRowsFromASAS };
-  original.buildSharedOrderProjectionRowsFromASAS = () => ({ cp: [{ 'Order Code': '1337453', 'C.Code': 'R2H' }], orders: [{ 'Order Code': '1337453', 'C.Code': 'R2H' }] });
-  original.buildCPRowsFromASAS = () => [{ 'Order Code': '1337453', 'C.Code': 'R2H' }];
-  original.buildOrdersRowsFromASAS = () => [{ 'Order Code': '1337453', 'C.Code': 'R2H' }];
-  try {
-    const denied = tasks.buildProjections(source, { modules: ['orders', 'cp'], overrides: {} });
-    assert.equal(denied.orders.rows[0]['PF landedActual'], undefined);
-    const allowed = tasks.buildProjections(source, { modules: ['orders', 'cp'], overrides: {}, postfobAllowed: true });
-    assert.equal(allowed.orders.rows[0]['PF landedActual'], 3.9468);
-    assert.equal(allowed.cp.rows[0]['PF landedActual'], undefined);
-  } finally {
-    original.buildCPRowsFromASAS = saved.cp; original.buildOrdersRowsFromASAS = saved.orders; original.buildSharedOrderProjectionRowsFromASAS = saved.shared;
+test('ekran önbelleği: FOB sonrası Siparişler projeksiyonuna, girdi anahtarına ve model snapshot\'ına girmez', () => {
+  // Satıra gömmek 30k satırda yenilemeyi ~1,8 sn uzatıyordu; paket ayrı depodadır.
+  for (const file of ['../server/lib/compute-tasks.js', '../server/lib/derived-input-keys.js', '../server/lib/model-snapshot.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, file), 'utf8'), /postfob/i, file);
   }
+  const server = fs.readFileSync(path.join(__dirname, '../server/server.js'), 'utf8');
+  assert.doesNotMatch(server, /attachToOrders|postfobAllowed|runtime\.postfobOrders|snapshot\.postfobOrders/);
 });
 
-test('Siparişler projeksiyon anahtarı yalnız FOB sonrası revizyonu değişince değişir; CP anahtarı değişmez', async () => {
-  const base = { asasOrders: [{ ocode: '1' }], antrepoMap: {} };
-  const a = derivedKeys.keys(base, 'ctx', {}, { version: '1', day: 'd' });
-  const withPf = { ...base, postfobOrders: { revision: 'r1' } };
-  const b = derivedKeys.keys(withPf, 'ctx', {}, { version: '1', day: 'd' });
-  const c = derivedKeys.keys({ ...base, postfobOrders: { revision: 'r2' } }, 'ctx', {}, { version: '1', day: 'd' });
-  assert.equal(a.cp, b.cp);
-  assert.notEqual(a.orders, b.orders);
-  assert.notEqual(b.orders, c.orders);
-  const asyncKeys = await derivedKeys.keysAsync(withPf, 'ctx', {}, { version: '1', day: 'd' });
-  assert.deepEqual(asyncKeys, b, 'eşzamanlı ve kooperatif anahtar aynı');
-});
-
-test('model snapshot v3 gidiş-dönüşü FOB sonrası paketini korur', async () => {
+test('ayrı depo: yaz → oku (sıkıştırılmış + ayrıştırılmış), kimlik içerikten, sil; bozuk dosya yok sayılır', async () => {
   const packed = pf.pack(pf.summarizeLines(cube), { fetchedAt: '2026-12-08T11:05:00.000Z' });
-  const payload = { loadedAt: '2026-12-08T11:05:00.000Z', sources: {}, asasOrders: [{ ocode: '1337453' }], asasOrdersByTarget: null, antrepoMap: {}, lflRows: [], postfobOrders: packed };
-  await snapshot.saveModelSnapshotAsync('postfob-roundtrip', payload);
-  const decoded = await snapshot.loadModelSnapshotAsync('postfob-roundtrip');
-  assert.ok(pf.isPacked(decoded.postfobOrders));
-  assert.deepEqual(decoded.postfobOrders.keys, packed.keys);
-  assert.deepEqual(decoded.postfobOrders.values, packed.values);
-  assert.equal(decoded.postfobOrders.revision, packed.revision);
+  assert.equal(await store.readCompressed('pf-user'), null);
+  const written = await store.write('pf-user', packed);
+  const compressed = await store.readCompressed('pf-user');
+  assert.equal(compressed.revision, written.revision);
+  assert.deepEqual(JSON.parse(zlib.gunzipSync(compressed.buffer)), packed);
+  assert.deepEqual((await store.read('pf-user')).keys, packed.keys);
+  await store.write('pf-user', packed);
+  assert.equal((await store.readCompressed('pf-user')).revision, written.revision, 'aynı paket → aynı kimlik');
+  await store.write('pf-user', pf.pack(pf.summarizeLines(cube.slice(1)), { fetchedAt: '2026-12-08T11:05:00.000Z' }));
+  assert.notEqual((await store.readCompressed('pf-user')).revision, written.revision);
+  await assert.rejects(store.write('pf-user', { keys: [] }), TypeError);
+  fs.writeFileSync(store.filePath('pf-broken'), 'bozuk');
+  assert.equal(await store.read('pf-broken'), null);
+  await store.remove('pf-user');
+  await store.remove('pf-user');
+  assert.equal(await store.readCompressed('pf-user'), null);
+});
+
+test('okuma modeli: paket kimliği nesle girer, baytlar yalnız veri kümesi yüklenirken gider, işçi yalnız sorgu dokununca ekler', async () => {
+  const worker = require('../server/lib/read-model/read-model-worker');
+  const { createReadModelService } = require('../server/lib/read-model/read-model-service');
+  const tasksLib = require('../server/lib/compute-tasks');
+  const rows = [{ _id: 1, 'Order Code': '1337453', 'C.Code': 'R2H', 'Order Quantity': 10 }, { _id: 2, 'Order Code': '1999999', 'C.Code': 'R2H', 'Order Quantity': 5 }];
+  const buffer = zlib.gzipSync(Buffer.from(tasksLib.serialize({ rows }, 'projection')));
+  let sidecar = { buffer: zlib.gzipSync(Buffer.from(JSON.stringify(pf.pack(pf.summarizeLines(cube), {})))), revision: 'rev1' };
+  const sent = [];
+  const user = { id: 'pf-rm', status: 'ACTIVE' };
+  const service = createReadModelService({
+    guard: { capture: () => ({ key: 'k', assertBuild() {}, assertResponse() {} }) },
+    loadProjection: async () => ({ value: { buffer, uncompressedBytes: buffer.length * 10 }, manifest: { activeGeneration: 'g-pf-' + process.pid, modules: { orders: { checksum: 'c1' } } }, assertResponse() {}, release() {} }),
+    loadSidecar: async (_req, module) => (module === 'orders' ? sidecar : null),
+    runCompute: async (task, payload) => { sent.push({ buffer: Boolean(payload.buffer), sidecar: Boolean(payload.sidecar) }); return { value: worker.execute(task, { ...payload }), release() {} }; },
+  });
+  const query = extra => ({ version: 1, columns: [{ k: 'Order Code' }], offset: 0, limit: 10, ...extra });
+  const plain = JSON.parse((await service.query({ currentUser: user }, 'orders', query())).body);
+  assert.equal(plain.rows[0]['PF landedActual'], undefined, 'FOB sonrası sütunu yokken satıra eklenmez');
+  assert.deepEqual(sent.map(item => item.sidecar), [false, true], 'paket yalnız veri kümesi yüklenirken gönderilir');
+  const withPf = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ columns: [{ k: 'Order Code' }, { k: 'PF landedActual', type: 'num' }] }))).body);
+  assert.equal(withPf.rows[0]['PF landedActual'], 3.9468);
+  assert.equal(withPf.rows[1]._pfState, 'missing');
+  assert.equal(sent.at(-1).buffer, false, 'aynı nesil: veri kümesi yeniden gönderilmez');
+  const sorted = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ sort: { key: 'PF landedActual', dir: -1 } }))).body);
+  assert.equal(sorted.rows[0]['Order Code'], '1337453');
+  // Paket değişince nesil değişir; veri kümesi yeni paketle yeniden yüklenir.
+  sidecar = { buffer: zlib.gzipSync(Buffer.from(JSON.stringify(pf.pack(pf.summarizeLines(cube.map(row => ({ ...row, landedActual: row.landedActual == null ? null : row.landedActual + 1 }))), {})))), revision: 'rev2' };
+  const after = JSON.parse((await service.query({ currentUser: user }, 'orders', query({ columns: [{ k: 'PF landedActual', type: 'num' }] }))).body);
+  assert.equal(after.rows[0]['PF landedActual'], 4.9468);
+  assert.equal(view.queryNeeds({ footer: { averages: [{ key: 'FOB ($)', qtyKey: '_pfWFob' }] } }), true);
+  assert.equal(view.queryNeeds({ columns: [{ k: 'FOB ($)' }], filters: [{ key: 'Season', op: 'eq', value: 'PF 1' }] }), false, 'filtre değeri sayılmaz');
+  assert.equal(view.queryNeeds({ base: [{ key: 'PF forecastGap', op: 'range', min: 1 }] }), true, 'yüzey (facets) filtresi');
+  assert.equal(view.queryNeeds({ groups: { status: [{ key: 'PF qty', op: 'not-blank' }] } }), true);
+  assert.equal(view.queryNeeds({ column: { key: 'PF landedToFob' } }), true);
+});
+
+test('pencere satırı bellekteki tam satırın yerine geçerken FOB sonrası alanları taşınır, eski değerler silinir', () => {
+  const known = { 'Order Code': '1', 'PF landedActual': 1, _pfState: 'missing', Other: 'x' };
+  view.copyFields({ 'Order Code': '1', 'Order Quantity': 3 }, known);
+  assert.equal(known['PF landedActual'], 1, 'sorgu FOB sonrası alanına dokunmadıysa satır değişmez');
+  view.copyFields({ 'PF landedActual': 2, 'PF qty': 5, _pfModels: 'M' }, known);
+  assert.deepEqual(known, { 'Order Code': '1', Other: 'x', 'PF landedActual': 2, 'PF qty': 5, _pfModels: 'M' });
 });
 
 test('partili yürütücü: kesme sınırına ulaşan parti eksik işaretlenir, iptal hatası yayılır', async () => {
@@ -175,12 +208,11 @@ test('partili yürütücü: kesme sınırına ulaşan parti eksik işaretlenir, 
 });
 
 /* ---------------------------------------------- Siparişler görünüm katmanı */
-const view = require('../public/postfob-orders-view');
 const APP = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
 
 test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; dört sütun görünür, diğerleri Alanlar\'dan', () => {
   assert.deepEqual(view.METRICS.map(item => item.metric).sort(), [...pf.LINE_METRICS].sort());
-  for (const item of view.METRICS) assert.equal(item.k, pf.columnKey(item.metric));
+  for (const item of view.METRICS) assert.equal(item.k, view.PREFIX + item.metric);
   const columns = view.columns();
   assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF postFob', 'PF landedToFob', 'PF forecastGap']);
   for (const c of columns) {
@@ -188,7 +220,8 @@ test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; dört s�
     assert.ok(c.labelTr && c.labelEn && c.labelTr !== '' && c.labelEn !== '', c.k);
   }
   // Ağırlık alanları sunucunun yazdığı alanlardır (birim metriklerde küp adedi).
-  const weightFields = new Set([...Object.values(pf.ROW_WEIGHT_FIELDS), pf.columnKey('qty')]);
+  assert.deepEqual(Object.keys(view.ROW_WEIGHT_FIELDS).sort(), [...pf.WEIGHT_KEYS].sort());
+  const weightFields = new Set([...Object.values(view.ROW_WEIGHT_FIELDS), view.PREFIX + 'qty']);
   for (const item of view.METRICS.filter(m => m.weight)) assert.ok(weightFields.has(item.weight), item.k);
 });
 
@@ -217,7 +250,7 @@ test('görünüm: biçim USD (₺ yok), oran ×, sapma işaretli yüzde; hücre 
 test('görünüm: öngörü sapması ipucu hangi ölçüyü, formülü, ağırlığı ve eşleşmeyi kullandığını gösterir', () => {
   const packed = pf.pack(pf.summarizeLines(cube), { fetchedAt: '2026-12-08T11:05:00.000Z' });
   const rows = [{ 'Order Code': '1337453', 'C.Code': 'R2H' }, { 'Order Code': '1289816', 'C.Code': 'HJY' }, { 'Order Code': '1341707', 'C.Code': 'R2F' }, { 'Order Code': '1999999', 'C.Code': 'R2H' }];
-  pf.attachToOrders(rows, packed);
+  view.attach(rows, packed);
   view.setRefreshMeta({ fetchedAt: '2026-12-08T11:05:00.000Z' });
   const lines = view.hoverLines('PF forecastGap', rows[0], 'tr');
   const text = lines.join('\n');
@@ -245,7 +278,7 @@ test('görünüm: alt satır tanımı sütunun kendi ağırlığını kullanır;
   assert.equal(entries.get('PF landedToFob').qtyKey, '_pfWFob');
   assert.equal(entries.get('PF postFob').qtyKey, '_pfWPostFob');
   const rows = [{ 'Order Code': '1337453', 'C.Code': 'R2H' }, { 'Order Code': '1289816', 'C.Code': 'HJY' }, { 'Order Code': '1341707', 'C.Code': 'R2F' }];
-  pf.attachToOrders(rows, pf.pack(pf.summarizeLines(cube), {}));
+  view.attach(rows, pf.pack(pf.summarizeLines(cube), {}));
   const weighted = (key, spec) => { let num = 0, den = 0; for (const row of rows) { const v = row[key], q = spec.getQty(row); if (typeof v === 'number' && q > 0) { num += v * q; den += q; } } return num / den; };
   const total = analysis.summarize(cube);
   // Ekran hassasiyetinin (0,1 puan / 0,001× / $0,01) en az 100 kat altında.
@@ -263,6 +296,13 @@ test('Siparişler kaynak sözleşmesi: sütunlar yalnız Siparişler\'e ve yetki
   assert.match(fnOf('bindOrdersPostFobHover'), /postfob\.hoverLines\(field,row,appLang\)/);
   assert.match(fnOf('ordersRMFooterSpec'), /qtyKey:spec\.qtyKey\|\|'Order Quantity',\.\.\.\(spec\.signed\?\{signed:true\}:\{\}\)/);
   assert.match(APP, /postfob: \{ tr:'FOB sonrası gerçekleşen', en:'Post-FOB actuals' \}/);
+  // Tam satır yolu: paket yalnız gerekince istenir ve aynı attach ile eklenir; pencere satırı alanları taşır.
+  assert.match(fnOf('renderOrdersNow'), /^function renderOrdersNow\(\)\{\n  if\(!state\.orders\)return;\n  ordersPostfobSync\(\);/);
+  assert.match(fnOf('ordersPostfobSync'), /!ordersPostfobNeeded\(\)\)return;/);
+  assert.match(fnOf('ordersPostfobSync'), /fetch\('\/api\/orders-postfob'/);
+  assert.match(fnOf('ordersPostfobSync'), /BLPostFobOrders\.attach\(rows,pack\)/);
+  assert.match(fnOf('ordersRMDecorate'), /BLPostFobOrders\?\.copyFields\(raw,known\)/);
+  assert.match(fnOf('ordersRMEnsureRange'), /if\(idsOnly&&missing\.length\)await ordersPostfobReady\(\);/);
   // CP sütunları FOB sonrası grubunu içermez.
   assert.doesNotMatch(APP.slice(APP.indexOf('const CP_COLS'), APP.indexOf('const ORDERS_STATUS_COL')), /PF |FOB Sonrası/);
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');

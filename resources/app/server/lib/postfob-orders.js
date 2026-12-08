@@ -20,6 +20,8 @@ const report = require('./postfob-report');
 const intakeReport = require('./intake-report');
 const filterValueTypes = require('./filter-value-types');
 const Analysis = require('../../public/postfob-analysis');
+// Eşleme anahtarı ve satıra ekleme tarayıcıyla ortak tek kopyadır.
+const View = require('../../public/postfob-orders-view');
 
 const ORDER_BATCH_SIZE = 1500;
 // Bir sipariş partisi × model × renk satırı. Sınır yalnız güvenlik ağıdır; aşılırsa
@@ -35,12 +37,7 @@ const LINE_METRICS = Object.freeze([
 ]);
 
 function clean(value) { return String(value == null ? '' : value).trim(); }
-function orderKey(value) { return clean(value).replace(/\D+/g, '').replace(/^0+(?=\d)/, ''); }
-function colourKey(value) { return clean(value).toLocaleUpperCase('tr-TR').replace(/\s+/g, ''); }
-function lineKey(order, colour) {
-  const o = orderKey(order), c = colourKey(colour);
-  return o && c ? `${o}|${c}` : '';
-}
+const { orderKey, colourKey, lineKey } = View;
 
 /* Kullanıcının sipariş kodlarından partili sorgular. Kod küpteki sipariş
    kodunun tipine çevrilir; çevrilemeyen kod (ör. sayısal alanda harf) sorguya
@@ -150,10 +147,9 @@ function summarizeLines(rows) {
   return out;
 }
 
-/* Kalıcı biçim (model snapshot'ı): sütunsal, JSON'a dönüşebilir. 100k satırda
-   nesne haritası yerine düz dizi ~10 kat daha az bellek tutar. `revision`
-   içerik kimliğidir; Siparişler projeksiyon anahtarı bunu okur (bütün diziyi
-   her anahtar hesabında hash'lemek gerekmez). */
+/* Kalıcı biçim (postfob-orders-store.js): sütunsal, JSON'a dönüşebilir. 100k
+   satırda nesne haritası yerine düz dizi ~10 kat daha az bellek tutar.
+   `revision` içerik kimliğidir. */
 // 2: yuvarlanmış değerler, wQty yok (adet = qty). Eski paket geçersiz sayılır; sonraki yenileme doldurur.
 const PACK_VERSION = 2;
 const PACKED_FIELDS = Object.freeze([...LINE_METRICS, ...WEIGHT_KEYS]);
@@ -184,48 +180,6 @@ function isPacked(value) {
   return Boolean(value && value.version === PACK_VERSION && Array.isArray(value.keys) && Array.isArray(value.values) && Array.isArray(value.fields));
 }
 
-/* Siparişler projeksiyon satırına yazılan alanlar. Görünen sütun anahtarı
-   `PF <metrik>`; `_pf…` alanları gizli (hover/ağırlık). Öngörü sapması yüzde
-   puanı olarak yazılır (0,14 değil 14): filtre ve sıralama ekrandaki sayıyla
-   aynı ölçekte çalışır. */
-const COLUMN_PREFIX = 'PF ';
-const PERCENT_METRICS = new Set(['forecastGap']);
-const ROW_WEIGHT_FIELDS = Object.freeze({ wFob: '_pfWFob', wForecast: '_pfWForecast', wIntegral: '_pfWIntegral', wPostFob: '_pfWPostFob' });
-function columnKey(metric) { return COLUMN_PREFIX + metric; }
-
-/* Satırları yerinde zenginleştirir (projeksiyon işçisinde, satırlar o görev için
-   yeni üretilmiştir). Eşleşmeyen satıra yalnız `_pfState:'missing'` yazılır:
-   "küpte yok", "küpte var ama gerçekleşen henüz yok" (`PF landedActual` yok) ve
-   "veri hiç gelmedi" (hiçbir alan yok) ayrı kalır. */
-function attachToOrders(rows, packed) {
-  if (!Array.isArray(rows) || !rows.length || !isPacked(packed)) return { matched: 0, total: Array.isArray(rows) ? rows.length : 0 };
-  const index = new Map(packed.keys.map((key, i) => [key, i]));
-  const width = packed.fields.length;
-  const at = Object.fromEntries(packed.fields.map((name, i) => [name, i]));
-  let matched = 0;
-  for (const row of rows) {
-    const key = lineKey(row && row['Order Code'], row && row['C.Code']);
-    const i = key ? index.get(key) : undefined;
-    if (i === undefined) { if (row) row._pfState = 'missing'; continue; }
-    matched += 1;
-    const base = i * width;
-    // Boş değer ve sıfır ağırlık yazılmaz (satırlar her projeksiyonda yeniden üretilir).
-    // Eşleşen satırın durumu türetilir: `PF qty` var → küpte; `PF landedActual` yok → bekliyor.
-    for (const metric of LINE_METRICS) {
-      if (at[metric] === undefined) continue;
-      const value = packed.values[base + at[metric]];
-      if (value != null) row[columnKey(metric)] = PERCENT_METRICS.has(metric) ? round(value * 100, PRECISION[metric] - 2) : value;
-    }
-    for (const [name, field] of Object.entries(ROW_WEIGHT_FIELDS)) {
-      if (at[name] === undefined) continue;
-      const value = packed.values[base + at[name]];
-      if (value > 0) row[field] = value;
-    }
-    if (packed.models[i]) row._pfModels = packed.models[i];
-  }
-  return { matched, total: rows.length };
-}
-
 /* Partili sorgu yürütücüsü. runRows(plan) → { rows }. Hata ilk partide atılır;
    çağıran taraf önceki başarılı sonucu korur (kısmi veri yayınlanmaz). */
 async function fetchLines({ plan, runRows, concurrency = 2, signal = null, onProgress = null } = {}) {
@@ -249,6 +203,6 @@ async function fetchLines({ plan, runRows, concurrency = 2, signal = null, onPro
 }
 
 module.exports = {
-  ORDER_BATCH_SIZE, MAX_ROWS_PER_QUERY, GRAIN, LINE_METRICS, WEIGHT_KEYS, PACKED_FIELDS, ROW_WEIGHT_FIELDS, COLUMN_PREFIX,
-  orderKey, colourKey, lineKey, buildQueries, summarizeLines, fetchLines, pack, isPacked, columnKey, attachToOrders,
+  ORDER_BATCH_SIZE, MAX_ROWS_PER_QUERY, GRAIN, LINE_METRICS, WEIGHT_KEYS, PACKED_FIELDS, PACK_VERSION,
+  orderKey, colourKey, lineKey, buildQueries, summarizeLines, fetchLines, pack, isPacked,
 };

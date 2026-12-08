@@ -44,6 +44,7 @@ module.exports = function registerReadModelRoutes(app, deps) {
   const getService=()=>service||(service=require('../lib/read-model/read-model-service').createReadModelService({
     guard:{capture:(req,area)=>getComputeReadGuard().capture(req,area)},
     loadProjection:(req,module)=>ensureComputedProjection(req,module),
+    ...(typeof deps.loadSidecar==='function'?{loadSidecar:deps.loadSidecar}:{}),
     runCompute:(task,payload,options)=>route(task,options)(task,payload,options),
     calendar:()=>require('../lib/merch-calendar-store').publicProjection(),
   }));
