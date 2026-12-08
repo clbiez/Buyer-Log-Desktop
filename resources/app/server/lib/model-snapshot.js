@@ -30,7 +30,7 @@ const TARGET_GROUPS = Object.freeze([
 ]);
 const snapshotWriteTails = new Map();
 const verifiedSnapshots = new Map();
-const CONTENT_KEYS = Object.freeze(['asasOrders','asasOrdersByTarget','antrepoMap','antrepoMapByTarget','lflRows','targetAliases']);
+const CONTENT_KEYS = Object.freeze(['asasOrders','asasOrdersByTarget','antrepoMap','antrepoMapByTarget','lflRows','targetAliases','postfobOrders']);
 
 function splitCompactedPayload(compacted) {
   const content = {}, metadata = {};

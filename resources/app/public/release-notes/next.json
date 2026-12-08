@@ -143,6 +143,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "orders-postfob-actuals",
+      "type": "feature",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "FOB sonrası gerçekleşen maliyet Siparişler tablosunda",
+        "en": "Post-FOB actual cost in the Orders table"
+      },
+      "body": {
+        "tr": "Buyer Log yenilemesi ASAS ve IAS'tan sonra FOB sonrası maliyet küpünü de yeniler; gerçekleşen değerler sipariş kodu + renk koduyla eşleşerek Siparişler'deki FOB Sonrası · Gerçekleşen başlığına gelir. Landed Gerçekleşen, FOB Sonrası Maliyet, Landed / FOB ve Öngörü Sapması görünür gelir; Landed Öngörü, Integral, finans/avans maliyeti ve oranlar Alanlar'dan eklenir. Hücrenin üzerine gelince hangi küp ölçüsünün hangi formül ve adet ağırlığıyla kullanıldığı, eşleşen model satırları ve verinin alındığı zaman görünür. Tablonun altında her sütun için Genel Bakış widget'ıyla aynı ağırlıklı ortalama yer alır. Küpe ulaşılamazsa yenileme durmaz, önceki veri korunur ve uyarı verilir. Sütunlar yalnız Genel Bakış FOB Sonrası yetkisi olan kullanıcılara görünür.",
+        "en": "The Buyer Log refresh now also refreshes the post-FOB cost cube after ASAS and IAS; actuals are matched by order code + colour code and appear under the Post-FOB · Actual heading in Orders. Landed Actual, Post-FOB Cost, Landed / FOB and Forecast Variance are shown by default; Landed Forecast, Integral, finance/advance cost and rates can be added from Fields. Hovering a cell shows which cube measure is used with which formula and quantity weight, the matched model lines and when the data was fetched. Below the table each column has the same weighted average as the Overview widget. If the cube cannot be reached the refresh continues, the previous data is kept and a warning is shown. The columns are visible only to users with Overview post-FOB access."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
