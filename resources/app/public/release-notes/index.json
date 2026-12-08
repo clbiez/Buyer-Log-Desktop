@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.40",
+      "publishedAt": "2026-12-08",
+      "title": {
+        "tr": "Yükleme onayı, manuel statü ve IAS kaydı yok istisnası",
+        "en": "Loading approval, manual status and the no-IAS-record exception"
+      },
+      "stats": {
+        "features": 5,
+        "improvements": 2,
+        "fixes": 4
+      },
+      "file": "release-notes/8.0.40/release.json"
+    },
+    {
       "version": "8.0.39",
       "publishedAt": "2026-12-07",
       "title": {

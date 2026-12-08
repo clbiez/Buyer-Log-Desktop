@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.40",
+  "channel": "stable",
+  "publishedAt": "2026-12-08",
+  "title": {
+    "tr": "Yükleme onayı, manuel statü ve IAS kaydı yok istisnası",
+    "en": "Loading approval, manual status and the no-IAS-record exception"
+  },
+  "summary": {
+    "tr": "Onayı verilmiş ama IAS'a yansımamış siparişler doğru statü ve ETA ile görünür; istisnalar için statü elle düzeltilebilir ve ekip içinde paylaşılır.",
+    "en": "Orders approved but not yet in IAS show the right status and ETA; status can be corrected manually for exceptions and is shared with the team."
+  },
+  "stats": {
+    "features": 5,
+    "improvements": 2,
+    "fixes": 4
+  },
+  "changes": [
+    {
+      "id": "loading-approval-without-ias-status",
+      "type": "fix",
+      "module": {
+        "tr": "Siparişler / CP",
+        "en": "Orders / CP"
+      },
+      "title": {
+        "tr": "Yükleme onayı verilmiş ama IAS kaydı olmayan sipariş artık Üretimde görünmez",
+        "en": "Orders with a loading approval but no IAS record no longer show as In Production"
+      },
+      "body": {
+        "tr": "ASAS'ta Buying Son Onay Tarihi dolu olduğu hâlde IAS'ta bu onaya ait kayıt bulunmayan bakiye Yükleme Onayı Verildi olarak gösterilir; Lojistik akışında Yükleme Onay Tarihi de dolu gelir. ETA ve gecikme hesabı onaylanan Ex-Factory tarihine dayanır, tarih bugüne kaydırılmaz ve bu siparişler için yanlış indirim uyarısı verilmez. Parsiyeli siparişlerde onay tarihi mevcut parsiyellerden daha yeniyse kalan bakiye onaylı sayılır; değilse onay o parsiyele ait kabul edilir ve bakiye Üretimde kalır.",
+        "en": "When the Buying final approval date is filled in ASAS but IAS has no record for that approval, the balance shows Loading Approval Given and the Logistics flow shows the loading approval date. ETA and delay use the approved Ex-Factory date instead of rolling it to today, and no false discount warning is raised for these orders. For orders with partial shipments, the remaining balance counts as approved only when the approval date is newer than the existing partials; otherwise the approval is treated as belonging to that partial and the balance stays In Production."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "manual-order-status-override",
+      "type": "feature",
+      "module": {
+        "tr": "Siparişler / CP",
+        "en": "Orders / CP"
+      },
+      "title": {
+        "tr": "IAS kaydı olmayan bakiye için statü elle düzeltilebilir",
+        "en": "Status can be corrected manually for balances without an IAS record"
+      },
+      "body": {
+        "tr": "Lojistik akışındaki Statüyü düzelt düğmesiyle sabit listeden statü ve isteğe bağlı not girilir; değer ETA, öncelik ve Backlog raporuna yansır, ekip içinde paylaşılır ve STATUS hücresinde Manuel olarak işaretlenir. Gerçek IAS kaydı gelince veya kaynak aynı statüye ulaşınca manuel değer kendiliğinden düşer. Yenilemeden sonra ASAS/IAS kaynağı farklı bir statüye geçmişse mevcut → güncel değer gösterilir ve güncel kaynakla düzeltmek ya da manueli korumak sorulur.",
+        "en": "The Correct status button in the Logistics flow sets a status from a fixed list with an optional note; the value feeds ETA, priority and the Backlog report, is shared with the team and is marked Manual in the STATUS cell. It drops automatically when a real IAS record arrives or the source reaches the same status. After a refresh, if ASAS/IAS moved to a different status, the current → updated values are shown and you can correct with the source or keep the manual value."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "ias-record-missing-exception",
+      "type": "feature",
+      "module": {
+        "tr": "İstisna Kutusu",
+        "en": "Exception Inbox"
+      },
+      "title": {
+        "tr": "Yeni istisna: IAS kaydı yok",
+        "en": "New exception: No IAS record"
+      },
+      "body": {
+        "tr": "Yükleme onayı üç günden eski olduğu hâlde IAS kaydı oluşmamış ya da statüsü elle düzeltilmiş siparişler İstisna Kutusu'nda IAS kaydı yok başlığıyla listelenir.",
+        "en": "Orders whose loading approval is more than three days old without an IAS record, or whose status was corrected manually, are listed in the Exception Inbox under No IAS record."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "shortage-mark-team-shared",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker",
+        "en": "CP Tracker"
+      },
+      "title": {
+        "tr": "Eksik adet işareti ekiple paylaşılır",
+        "en": "Shortage mark is shared with the team"
+      },
+      "body": {
+        "tr": "Bakiyeyi eksik adet olarak işaretlediğinizde veya işareti geri aldığınızda değişiklik diğer kullanıcılara da ulaşır; sipariş onlarda artık Üretimde görünmez. İşareti sipariş sahibi değiştirebilir. Bu sürümden önce konmuş işaretler, ekipteki uygulamalar güncellendikten sonra kendiliğinden paylaşılır; yeniden işaretlemeniz gerekmez.",
+        "en": "When you mark a balance as a shortage or undo the mark, the change now reaches other users too; the order no longer shows as In Production for them. The order owner can change the mark. Marks set before this version are shared automatically once the team's apps are updated; you do not need to mark them again."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-order-notes-team-shared",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker / Backlog",
+        "en": "CP Tracker / Backlog"
+      },
+      "title": {
+        "tr": "Sipariş notları ekiple paylaşılır",
+        "en": "Order notes are shared with the team"
+      },
+      "body": {
+        "tr": "CP'deki Notes ve Ek Notlar sütunlarına yazdığınız not artık ekip arkadaşlarınıza da ulaşır ve Backlog raporunun buying note sütununda görünür. Siparişi düzenleme yetkisi olan herkes notu yazabilir; iki kişi aynı notu aynı anda değiştirirse hangisinin kalacağı sorulur. Bu sürümden önce yazılmış notlar, oturum açtıktan sonra düzenleme yetkiniz olan siparişlerde bir kez toplu olarak paylaşılır; aynı siparişte ekip arkadaşınızın farklı bir eski notu varsa üzerine yazılmaz, hangisinin kalacağı sorulur. Kişisel not sütunu ve kullanıcı tanımlı not sütunları yerel kalır.",
+        "en": "Notes you write in the Notes and Notes 2 columns in CP now reach your teammates and appear in the buying note column of the Backlog report. Anyone allowed to edit the order can write the note; if two people change the same note at the same time, you are asked which one to keep. Notes written before this version are shared once, in bulk, after you sign in, for the orders you are allowed to edit; if a teammate has a different older note on the same order, it is not overwritten and you are asked which one to keep. The personal note column and user-defined note columns stay local."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "detail-report-fabric-artwork-cards-images",
+      "type": "improvement",
+      "module": {
+        "tr": "Alt detay raporları",
+        "en": "Detail reports"
+      },
+      "title": {
+        "tr": "Alt detay raporlarında kumaş/artwork kart özeti ve büyük model görseli",
+        "en": "Fabric/artwork card summaries and larger model images in detail reports"
+      },
+      "body": {
+        "tr": "Alt detay raporlarında PLM kumaş ve artwork hücreleri artık uzun PLM metni yerine tablolardaki kumaş ve artwork kartlarının özetiyle görünür (kumaş kodu · tip | gramaj · karışım; bölge | adet · teknik). Kartı olmayan kumaşta PLM metni iki satırla kısaltılır, tam metin üzerine gelince görünür. Arama, filtre, kopyalama ve Excel aynı tam metni kullanmaya devam eder. Model görseli de satır yüksekliğini dolduracak kadar büyür.",
+        "en": "In detail reports, PLM fabric and artwork cells now show the same fabric and artwork card summaries as the tables instead of the long PLM text (fabric code · type | weight · composition; area | count · technique). For fabrics without a card the PLM text is shortened to two lines and the full text appears on hover. Search, filters, copy and Excel still use the same full text. The model image also grows to fill the row height."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "detail-report-view-layout-fields",
+      "type": "feature",
+      "module": {
+        "tr": "Alt detay raporları",
+        "en": "Detail reports"
+      },
+      "title": {
+        "tr": "Alt detay raporları Rapor görünümü ve Alanlar ekranıyla çalışır",
+        "en": "Detail reports use the Report view and the Fields screen"
+      },
+      "body": {
+        "tr": "Tüm alt detay raporları CP/Orders Rapor görünümüyle aynı başlıkları ve hücre içi düzeni kullanır. Düzeni özelleştir ile her sütundaki alanların sırası ve ana bilgi / 2. / 3. satır yerleşimi sürükleyerek ya da Alt + ok tuşlarıyla değiştirilir. Sütunlar düğmesinin yerine CP/Orders'taki Alanlar ekranı gelir: başlık grupları, arama, Odak / Genişletilmiş / Tümü tikleri ve sürükleyerek sıralama. Alt detay düzeni size ve rapora özeldir; CP/Orders tablolarının düzenini değiştirmez.",
+        "en": "Every detail report now uses the same headings and in-cell layout as the CP/Orders Report view. Customize layout changes the field order and the primary / line 2 / line 3 placement in each column by dragging or with Alt + arrow keys. The Columns button is replaced by the CP/Orders Fields screen: heading groups, search, Focus / Extended / All ticks and drag-to-reorder. The detail layout is saved for you and for that report only; it does not change the CP/Orders table layouts."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-comparison-field",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de kıyas alanı seçilebilir: FOB varsayılan, Özel kıyaslamalar eklendi",
+        "en": "LFL comparison field can be chosen: FOB by default, plus Custom comparisons"
+      },
+      "body": {
+        "tr": "Analiz Koşulları'ndaki Kıyas Alanı ile LFL artık FOB dışında Supp FOB, Landed USD, Landed öngörü USD, FOB sonrası USD (Landed − FOB) ve Integral son USD'yi de aynı Fisher / ağırlıklı yöntemle kıyaslar. Gümrük, navlun ve ek maliyet oranları yüzde değişim yerine aynı birimde fark (Δ) olarak gösterilir. Landed, Integral ve oranlar Genel Bakış › FOB Sonrası Maliyet'te sorgulanan veriden sipariş × renk ile eşlenir ve USD'dir; değeri olmayan satırlar kıyas dışında kalır, adet kapsamı seçicinin altında yazılır. KPI'lar, grup ve üretici tabloları, karşılaştırma senaryoları ve Excel çıktısı seçili alanı kullanır; varsayılan FOB kıyası değişmedi.",
+        "en": "With Comparison Field in Analysis Conditions, LFL now compares Supp FOB, Landed USD, Forecast landed USD, Post-FOB USD (Landed − FOB) and Integral final USD besides FOB, with the same Fisher / weighted method. Customs, freight and extra cost rates are shown as a difference in the same unit (Δ) instead of a percentage change. Landed, Integral and rates are matched by order × colour from the data queried in Overview › Post-FOB Cost and are in USD; rows without a value are left out and the quantity coverage is shown under the selector. KPIs, group and manufacturer tables, comparison scenarios and the Excel export use the selected field; the default FOB comparison is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "data-management-source-card-feeds",
+      "type": "fix",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "TR/YD Landed Avantaj'ın veritabanı Veri Yönetimi'nde görünür",
+        "en": "The TR/YD Landed Advantage database is visible in Data Management"
+      },
+      "body": {
+        "tr": "Kaynak kartları artık beslediği modülleri adıyla listeler. FiyatMaliyetKontrolRapor kartında FOB Sonrası Maliyet ile birlikte TR/YD Landed Avantaj da yazar; önceki kart yalnız kayıt adını ve modül sayısını gösterdiği için TR/YD'nin veritabanı bulunamıyordu. Bağlantı ve filtre ayarları değişmez.",
+        "en": "Source cards now list the modules they feed by name. The FiyatMaliyetKontrolRapor card names TR/YD Landed Advantage alongside Post-FOB Cost; the card previously showed only the record name and a module count, so the TR/YD database could not be found. Connection and filter settings are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "source-mode-panel-removed",
+      "type": "improvement",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "Kaynak modu paneli kaldırıldı",
+        "en": "Source mode panel removed"
+      },
+      "body": {
+        "tr": "Veri her zaman Veritabanı'ndan çekildiği için Veri Yönetimi'ndeki Excel / Veritabanı / Gösterge Paneli seçimi kaldırıldı. ASAS kumaş bilgileri Açık / Kapalı ayarı Veri Yönetimi › Horizon ve yenileme bölümüne taşındı; davranışı değişmedi.",
+        "en": "Because data is always fetched from the Database, the Excel / Database / Dashboard choice was removed from Data Management. The ASAS fabric details On / Off setting moved to Data Management › Horizon and refresh; its behavior is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "orders-postfob-actuals",
+      "type": "feature",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "FOB sonrası gerçekleşen maliyet Siparişler tablosunda",
+        "en": "Post-FOB actual cost in the Orders table"
+      },
+      "body": {
+        "tr": "Buyer Log yenilemesi ASAS ve IAS'tan sonra FOB sonrası maliyet küpünü de yeniler; gerçekleşen değerler sipariş kodu + renk koduyla eşleşerek Siparişler'deki FOB Sonrası · Gerçekleşen başlığına gelir. Landed Gerçekleşen, FOB Sonrası Maliyet, Landed / FOB ve Öngörü Sapması görünür gelir; Landed Öngörü, Integral, finans/avans maliyeti ve oranlar Alanlar'dan eklenir. Hücrenin üzerine gelince hangi küp ölçüsünün hangi formül ve adet ağırlığıyla kullanıldığı, eşleşen model satırları ve verinin alındığı zaman görünür. Tablonun altında her sütun için Genel Bakış widget'ıyla aynı ağırlıklı ortalama yer alır. Küpe ulaşılamazsa yenileme durmaz, önceki veri korunur ve uyarı verilir. Veri yalnız bu sütunlardan biri açıkken okunur; açmayan kullanıcıda Siparişler'in açılışı değişmez. Sütunlar yalnız Genel Bakış FOB Sonrası yetkisi olan kullanıcılara görünür.",
+        "en": "The Buyer Log refresh now also refreshes the post-FOB cost cube after ASAS and IAS; actuals are matched by order code + colour code and appear under the Post-FOB · Actual heading in Orders. Landed Actual, Post-FOB Cost, Landed / FOB and Forecast Variance are shown by default; Landed Forecast, Integral, finance/advance cost and rates can be added from Fields. Hovering a cell shows which cube measure is used with which formula and quantity weight, the matched model lines and when the data was fetched. Below the table each column has the same weighted average as the Overview widget. If the cube cannot be reached the refresh continues, the previous data is kept and a warning is shown. The data is read only while one of these columns is shown, so Orders opens as before for users who do not use them. The columns are visible only to users with Overview post-FOB access."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
