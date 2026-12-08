@@ -1,5 +1,14 @@
 # Tasarım önerileri (demo mock-up)
 
+> **Kanonik değil / Not canonical.** Bu klasör tarihsel tasarım çalışmalarıdır;
+> renk, font, tema sayısı ve yön adları (ör. Industry Lite, çelik mavisi, Barlow,
+> üç tema) güncel arayüzü tanımlamaz. Arayüzün tek tasarım dili **Manifest**'tir:
+> [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) ve `resources/app/public/ui-tokens.css`.
+> Buradaki bir öneriyi uygularken yalnız fikri al; görünümü Manifest tokenlarıyla kur.
+> / These are historical design studies; their colours, fonts, theme count and
+> direction names do not describe the current UI. The only UI design language is
+> Manifest (`DESIGN_SYSTEM.md`, `ui-tokens.css`).
+
 Tarayıcıda doğrudan açılan, bağımsız HTML demo dosyaları. Tüm sipariş, üretici ve
 sevkiyat bilgileri deterministik **demo veridir**; uygulama koduna bağlı değildir.
 

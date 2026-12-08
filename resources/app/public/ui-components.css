@@ -15363,7 +15363,7 @@ html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTab
 }
 html[data-ui-system="manifest"] .blSegmentGlide {position:fixed;height:2px;background:var(--ui-accent);transform-origin:left center;pointer-events:none;z-index:var(--ui-z-tooltip)
 }
-/* Bölüm başlıkları tek kalıpta: Barlow, büyük harf (bkz. .cardTitle). */
+/* Bölüm başlıkları tek kalıpta: --ui-font-heading, büyük harf (bkz. .cardTitle). */
 html[data-ui-system="manifest"] :is(.dmTitle,.autoHeader h2,.ovInboxHead > b) {font:600 var(--ui-font-xl)/1.15 var(--ui-font-heading) !important;letter-spacing:.6px !important;text-transform:uppercase !important;color:var(--ui-text-secondary) !important
 }
 /* Genel Bakış KPI birimi okunur boyutta. */
