@@ -624,11 +624,13 @@
   /* =================================================================
      ASAS KUMAŞ BİLGİLERİ (v20261208 — "Kaynak modu" paneli kaldırıldı)
 
-     Kullanıcı kararı 2026-12-08: ASAS, LFL ve Antrepo verisi her zaman
-     Database'den çekilir; Excel/Database/Dashboard seçimi ve onu taşıyan panel
-     kaldırıldı. Sunucu modu zaten 'database'e sabitler (server/db.js).
-     Panelde anlamlı kalan tek ayar kumaş açık/kapalı idi; o da yalnız Database
-     yenilemesini etkilediği için yenileme ayarlarının yanına taşındı.
+     Kullanıcı kararı 2026-12-08: veri her zaman Database'den çekilir;
+     Excel/Database/Dashboard seçicisi ve onu taşıyan panel ekrandan kaldırıldı.
+     Sunucudaki mod alanı ve Excel okuma yolu BİLEREK duruyor: ekip ayarı
+     Shared Master ile Database olarak dağıtılıyor, demo/test/benchmark
+     altyapısı ise (veri modeli sorguları yalnız Windows'ta) Excel kaynağıyla
+     çalışıyor. Panelde anlamlı kalan tek ayar kumaş açık/kapalı idi; o da
+     yalnız Database yenilemesini etkilediği için yenileme ayarlarına taşındı.
 
      Kimlikler (#asasFabricControl / #asasFabricState) ve data-asas-fabric-mode
      özniteliği korunur: app-main.js'teki renderAsasFabricControl seçiciyle

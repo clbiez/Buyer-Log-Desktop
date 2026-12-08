@@ -257,13 +257,12 @@ test('Dashboard query filter is added to the semantic query by field name, not c
   assert.equal(query.Where[0].Condition.In.Values[0][0].Literal.Value, "'1001'");
 });
 
-test('Dashboard Antrepo okuma yolu sunucuda kalır; v20261208 sonrası seçilemez', () => {
+test('Dashboard Antrepo kaynağı sunucu akışında kalır; seçici v20261208 ekrandan kalktı', () => {
   const root = path.join(__dirname, '..');
   const db = fs.readFileSync(path.join(root, 'server', 'db.js'), 'utf8');
   const server = fs.readFileSync(path.join(root, 'server', 'server.js'), 'utf8');
   const ui = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8') + fs.readFileSync(path.join(root, 'public', 'app-main.js'), 'utf8');
-  // v20261208: kaynak modu Database'e sabit; Dashboard seçeneği ekrandan kalktı.
-  assert.match(db, /antrepoSourceMode: FIXED_SOURCE_MODE/);
+  assert.match(db, /\['database', 'dashboard'\]/);
   assert.match(server, /antrepoMode === 'dashboard'/);
   assert.match(server, /browserIntegrationManager\.ensureDashboardSession/);
   const dmUi = fs.readFileSync(path.join(root, 'public', 'data-management.js'), 'utf8');

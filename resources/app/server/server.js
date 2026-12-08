@@ -454,7 +454,7 @@ const planActualCapture = require('./lib/backlog-plan-actual-capture');
 const modelImageRegistry = require('./lib/model-image-registry');
 const { scopedCpImageRegistry } = require('./lib/cp-image-startup-registry');
 const {
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAsasFabricMode, replaceNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
   loadViews, addView, updateView, deleteView, setFavoriteView, markUsedView,
   loadFilterProfiles, addFilterProfile, updateFilterProfile, deleteFilterProfile, setFavoriteFilterProfile, markUsedFilterProfile,
   loadShipping, addShippingRows, patchShippingRow, deleteShippingRows,
@@ -11076,16 +11076,146 @@ app.post('/api/overrides/batch-suppfob', async (req, res) => {
   } catch (err) { apiError(res, err, 'Supp. FOB düzenlemeleri kaydedilemedi.'); }
 });
 
-// ---- ASAS kumaş bilgileri route'ları → server/routes/asas-source-routes.js ----
-// v20261208: ASAS/LFL/Antrepo kaynak modu seçimi (PUT) ve Excel yükleme
-// route'ları kaldırıldı; veri her zaman Database'den çekilir (server/db.js).
+// ---- ASAS / LFL veri kaynağı modu ve yükleme route'ları → server/routes/asas-source-routes.js ----
 require('./routes/asas-source-routes')(app, {
   apiError,
+  cacheForUser,
+  excelParseTimeoutMs,
+  findLatestSourceFiles,
+  fs,
   loadOverrides,
+  path,
   publishSharedMasterChange,
+  refreshAsasExcelBeforeRead,
+  replaceAsasSourceMode,
   replaceAsasFabricMode,
+  replaceLflSourceMode,
   requestRevision,
+  runExcelTask,
+  saveRuntimeModelSnapshot,
+  sourceFolderForUser,
+  sourceUserId,
   userAccess,
+  withFabricDimensions,
+
+});
+// ---- Antrepo veri kaynağı: Excel (varsayılan) / Database (isteğe bağlı) ----
+function currentAntrepoExcelFile(value) {
+  const folder = sourceFolderForUser(value);
+  if (!folder) return null;
+  try { return findLatestSourceFiles(folder).antrepo || null; } catch (_) { return null; }
+}
+function safeAntrepoUploadName(value) {
+  const original = path.basename(String(value || 'Antrepo.xlsx')).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim();
+  const stem = original.replace(/\.xlsx$/i, '') || 'Antrepo';
+  const prefixed = /^antrepo/i.test(stem) ? stem : `Antrepo - ${stem}`;
+  return `${prefixed.slice(0, 160)}.xlsx`;
+}
+app.get('/api/antrepo-source', userAccess.requireArea('source'), (req, res) => {
+  const ov = loadOverrides();
+  const file = currentAntrepoExcelFile(req);
+  const revision = Number(ov._revisions && ov._revisions.antrepoSourceMode) || 0;
+  res.set('ETag', `"${revision}"`);
+  res.json({
+    mode: ['database', 'dashboard'].includes(ov.antrepoSourceMode) ? ov.antrepoSourceMode : 'excel',
+    revision,
+    sourceFolder: sourceFolderForUser(req),
+    sourceFile: file ? file.name : null,
+  });
+});
+app.put('/api/antrepo-source', userAccess.requireArea('source'), userAccess.requirePermission('manageModelConnections'), (req, res) => {
+  try {
+    const mode = String(req.body && req.body.mode || '').toLowerCase();
+    if (!['excel', 'database', 'dashboard'].includes(mode)) return res.status(400).json({ error: 'mode yalnız excel, database veya dashboard olabilir.', code: 'VALIDATION_ERROR' });
+    const saved = replaceAntrepoSourceMode(mode, requestRevision(req));
+    userAccess.appendAudit(req.currentUser, 'ANTREPO_SOURCE_CHANGE', 'settings', { mode: saved.mode });
+    publishSharedMasterChange('antrepoSourceMode', req);
+    const file = currentAntrepoExcelFile(req);
+    res.set('ETag', `"${saved.revision}"`);
+    res.json({ ...saved, sourceFolder: sourceFolderForUser(req), sourceFile: file ? file.name : null });
+  } catch (err) { apiError(res, err, 'Antrepo veri kaynağı değiştirilemedi.'); }
+});
+app.post('/api/antrepo-source/upload', userAccess.requireArea('source'), userAccess.requirePermission('manageModelConnections'), async (req, res) => {
+  let temp = '';
+  try {
+    const id = sourceUserId(req);
+    const folder = sourceFolderForUser(id);
+    if (!folder) {
+      const error = new Error('Antrepo Excel yüklemek için önce Kaynak Klasör seçin.');
+      error.statusCode = 400; error.code = 'SOURCE_FOLDER_MISSING'; throw error;
+    }
+    const dataBase64 = String(req.body && req.body.dataBase64 || '');
+    if (!dataBase64) return res.status(400).json({ error: 'dataBase64 alanı zorunlu.', code: 'VALIDATION_ERROR' });
+    const buffer = Buffer.from(dataBase64, 'base64');
+    if (!buffer.length || buffer.length > 100 * 1024 * 1024) return res.status(400).json({ error: 'Antrepo Excel dosyası boş veya çok büyük.', code: 'VALIDATION_ERROR' });
+    fs.mkdirSync(folder, { recursive: true });
+    const filename = safeAntrepoUploadName(req.body && req.body.name);
+    const target = path.join(folder, filename);
+    temp = target.replace(/\.xlsx$/i, `.upload-${process.pid}-${Date.now()}.xlsx`);
+    await fs.promises.writeFile(temp, buffer);
+
+    // Yüklenen çalışma kitabı önce gerçek Excel'de açılıp pivot/veri bağlantıları
+    // yenilenmeye çalışılır. Bu adım başarısız olursa (ör. Excel/COM erişilemiyor)
+    // yüklemeyi tamamen reddetmek yerine dosyanın kendi son kaydedilmiş (yenilenmemiş)
+    // hâliyle devam edilir; kullanıcı açık bir uyarıyla bilgilendirilir.
+    let excelRefresh = null;
+    let refreshFailureWarning = null;
+    try {
+      excelRefresh = await refreshAntrepoExcelBeforeRead({ name: filename, full: temp });
+    } catch (err) {
+      excelRefresh = { ok: false, source: 'ANTREPO', name: filename, error: (err && (err.publicMessage || err.message)) || String(err) };
+      refreshFailureWarning = `Antrepo Excel pivot tabloları yenilenemedi; veri sunucudan güncellenmedi, "${filename}" dosyasının yüklenen son kaydedilmiş hali kullanıldı. ${excelRefresh.error}`;
+    }
+    const stat = fs.statSync(temp);
+    const parsedResult = await runExcelTask('parseAntrepoFile', {
+      fullPath: temp,
+      matchRule: loadOverrides().antrepoMatchConfig,
+    }, { timeoutMs: excelParseTimeoutMs(stat.size), serializationKey: `source:${id}` });
+    const parsedMap = parsedResult && parsedResult.map && typeof parsedResult.map === 'object' ? parsedResult.map : {};
+    const parsedMeta = parsedResult && parsedResult.meta ? parsedResult.meta : parseLib.antrepoParseMeta(parsedMap);
+    if (parsedMeta && parsedMap && typeof parsedMap === 'object') {
+      Object.defineProperty(parsedMap, '__antrepoMeta', { value: parsedMeta, enumerable: false, configurable: true });
+    }
+    if (parsedMeta && parsedMeta.ok === false) {
+      const error = new Error(parsedMeta.reason || 'Antrepo Excel eşleştirme alanları çözülemedi.');
+      error.statusCode = 422; error.code = 'ANTREPO_EXCEL_MAPPING_INVALID'; error.details = parsedMeta; throw error;
+    }
+    validateAntrepoIntegrity('EXCEL', parsedMap, [], loadOverrides().antrepoMatchConfig);
+
+    try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch (_) { /* rename gerçek hatayı versin */ }
+    fs.renameSync(temp, target);
+    temp = '';
+
+    const modeSaved = replaceAntrepoSourceMode('excel');
+    const parsed = { map: parsedMap, meta: parsedMeta, file: filename };
+    const runtime = cacheForUser(id);
+    runtime.antrepoMap = parsed.map;
+    runtime.antrepoMapByTarget = { ...(runtime.antrepoMapByTarget || {}), cp: parsed.map, orders: parsed.map, backlog: parsed.map };
+    runtime.antrepoHeaderInfo = parsed.meta;
+    runtime.sources = { ...(runtime.sources || {}), antrepo: `Excel: ${parsed.file}` };
+    const quantityInfo = antrepoQuantityWarningInfo(parsed.file, parsed.meta || {});
+    runtime.refreshWarnings = [
+      ...(refreshFailureWarning ? [refreshFailureWarning] : []),
+      ...quantityInfo.warnings,
+    ];
+    runtime.refreshWarningDetails = [...quantityInfo.details];
+    await saveRuntimeModelSnapshot(id, runtime);
+    userAccess.appendAudit(req.currentUser, 'ANTREPO_EXCEL_UPLOAD', filename, { rows: Number(parsed.meta && parsed.meta.dataRows) || Object.keys(parsed.map).length });
+    publishSharedMasterChange('antrepoSourceMode', req);
+    res.json({
+      ok: true, mode: 'excel', revision: modeSaved.revision,
+      sourceFolder: folder, sourceFile: parsed.file,
+      rowCount: Number(parsed.meta && parsed.meta.dataRows) || Object.keys(parsed.map).length,
+      matchableRows: Number(parsed.meta && parsed.meta.matchableRows) || 0,
+      meta: parsed.meta || null,
+      pivotRefreshed: !refreshFailureWarning,
+      excelRefresh,
+      warning: refreshFailureWarning || null,
+    });
+  } catch (err) {
+    if (temp) { try { fs.unlinkSync(temp); } catch (_) {} }
+    apiError(res, err, 'Antrepo Excel dosyası yüklenemedi.');
+  }
 });
 
 // ---- OPD + sezon + Licensor + License bazlı Royalty ve TR/YD komisyon hesapları ----

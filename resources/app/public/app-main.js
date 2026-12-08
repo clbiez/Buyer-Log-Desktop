@@ -17741,8 +17741,9 @@ function updSourceHint(msg){ const hint=document.getElementById('sourceHint'); i
 /* v7.81 — Kaynak Veri şeridi kaldırıldı; KORUMASIZ olan bu bağlama da
    kaldırıldı. Element yokken .addEventListener TypeError fırlatıyor ve
    app-main.js'in geri kalanı hiç çalışmıyordu. */
-// v20261208 — Veri her zaman Database'den çekilir: ASAS/Antrepo Excel yükleme
-// akışları (#fileASAS, #fileAntrepo, ASAS Excel Yükle) kaldırıldı.
+// v20261208 — Kaynak modu paneliyle birlikte istemcideki ASAS/Antrepo Excel
+// yükleme akışları da kaldırıldı (tetikleyen düğmeleri zaten yoktu). Sunucu
+// uçları demo/test altyapısı için yerinde duruyor.
 // ASAS verisinden CP ve Genel Bakış sipariş özetini üretir.
 // v2.19: Eskiden "CP yükle" (genBtn) butonunun tıklama işleyicisiydi. Buton arayüzden
 // kaldırıldı; mantık adlandırılmış fonksiyona taşındı ve sürükle-bırak akışı ile
@@ -20029,11 +20030,11 @@ const SOURCE_TARGETS=[
   {key:'lfl',     tr:'LFL',                 en:'LFL'},
 ];
 const sourceStatus={}; // hedef → {at, rows}
-/* v20261208 — Kaynak modu seçimi kaldırıldı (kullanıcı kararı 2026-12-08: veri
-   her zaman Database'den çekilir). Sunucu üç modu da 'database'e sabitler
-   (server/db.js). Bu fonksiyonlar yalnız sunucudan gelen durumu izler;
+/* v20261208 — Kaynak modu seçicisi ekrandan kaldırıldı (kullanıcı kararı
+   2026-12-08: veri her zaman Database'den çekilir; ekip ayarı Shared Master
+   ile dağıtılır). Bu fonksiyonlar yalnız sunucudan gelen durumu izler;
    çizecekleri bir denetim kalmadı. */
-let asasSourceMode='database';
+let asasSourceMode='excel';
 function renderAsasSourceControl(data){
   if(data)asasSourceMode=data.asasSourceMode==='database'?'database':'excel';
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
@@ -20075,7 +20076,7 @@ async function setAsasFabricMode(mode){
 function renderLflSourceControl(){
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
 }
-let antrepoSourceMode='database';
+let antrepoSourceMode='excel';
 function renderAntrepoSourceControl(data){
   if(data)antrepoSourceMode=['database','dashboard'].includes(data.antrepoSourceMode)?data.antrepoSourceMode:'excel';
   try{if(typeof refreshFieldMappingReadinessUI==='function')void refreshFieldMappingReadinessUI();}catch(_){}
@@ -20473,7 +20474,7 @@ function renderAutoRefreshState(){
    DOM'u yeniden kurduğu için açılışta TEK SEFER yapılan bağlama kaybolurdu.
    Durumu çizen renderAsasFabricControl / renderAutoRefreshState BURADA KALIR
    — seçiciyle çalışıyorlar ve element yoksa sessizce hiçbir şey yapmıyorlar.
-   v20261208: kaynak modu seçicileri kaldırıldı (veri her zaman Database). */
+   v20261208: kaynak modu seçicileri ekrandan kaldırıldı. */
 // Yenileme bitince sıradaki tur baştan sayılsın: elle yenileyen kullanıcı
 // hemen ardından otomatik bir tur daha görmemeli.
 window.addEventListener('bl-refresh-finished',()=>scheduleAutoRefresh());
