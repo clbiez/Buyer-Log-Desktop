@@ -13890,9 +13890,9 @@ if (process.env.NODE_ENV !== 'test') {
 let runtimePressureMonitor=null;
 const httpServer = app.listen(PORT, HOST, () => {
   markStartup('SERVER_READY', { host: HOST, port: PORT });
+  if (backendCompileCacheState.status !== 'disabled') backendCompileCache.scheduleCompileCacheFlush();
   // İlk yayın gecikmeli ve tekil; çökme döngüsünde bile önceki oturumun kuyruğu paylaşılır.
   if (process.env.NODE_ENV !== 'test') diagnosticsShare.start();
-  if (backendCompileCacheState.status !== 'disabled') backendCompileCache.scheduleCompileCacheFlush();
   // İçerik özetleri ilk GET / beklemesin diye arka planda hesaplanır (lib/static-asset-hash).
   setImmediate(() => {
     try {
