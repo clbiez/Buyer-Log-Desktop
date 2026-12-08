@@ -76,14 +76,17 @@ test('v7.81 taşınan hiçbir YETENEK kaybolmadı', () => {
 test('v7.81 kaynak modu ve otomatik yenileme de Veri Yönetimi’nde', () => {
   /* Şerit artık yalnız durum gösteriyor (yenileme süre sayacı); karar veren
      her denetim tek ekranda toplandı. */
-  for (const id of ['autoRefreshSelect', 'asasSourceControl', 'antrepoSourceControl', 'lflSourceControl']) {
+  for (const id of ['autoRefreshSelect', 'asasFabricControl']) {
     assert.doesNotMatch(INDEX, new RegExp(`id="${id}"`));
     assert.match(DM, new RegExp(id), `${id} Veri Yönetimi'nde üretilmeli`);
   }
+  // v20261208: kaynak modu seçicileri hiçbir yerde üretilmez (veri her zaman Database).
+  for (const id of ['asasSourceControl', 'antrepoSourceControl', 'lflSourceControl']) {
+    assert.doesNotMatch(INDEX + DM, new RegExp(id), `${id} kaldırılmış olmalı`);
+  }
   /* Durumu çizen fonksiyonlar app-main.js'te KALIR: ikinci bir kopya iki ayrı
      doğruluk kaynağı demek olurdu (§9). */
-  for (const fn of ['renderAsasSourceControl', 'renderAntrepoSourceControl',
-    'renderLflSourceControl', 'renderAutoRefreshState']) {
+  for (const fn of ['renderAsasFabricControl', 'renderAutoRefreshState']) {
     assert.ok(APP.includes(`function ${fn}(`), `${fn} app-main.js'te kalmalı`);
     assert.ok(DM.includes(fn), `${fn} ekrandan yeniden uygulanmalı`);
   }

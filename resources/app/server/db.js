@@ -278,6 +278,11 @@ function landedMultipliersOf(ov) {
   return normalizeLandedMultipliers({ tr: base.tr, overseas: base.overseas, byVehicle: landedVehicleStandardsOf(ov) });
 }
 
+/* v20261208 — Kaynak modu seçimi kaldırıldı: ASAS, LFL ve Antrepo verisi her
+   zaman Database'den çekilir (kullanıcı kararı 2026-12-08). Okuyucular alanı
+   okumaya devam eder; tek geçerli değer budur. */
+const FIXED_SOURCE_MODE = 'database';
+
 function defaultOverrides() {
   return {
     notesmap: {}, submap: {}, suppfobmap: {}, suppfobmetamap: {}, delmap: {}, licensormap: {}, imagemap: {},
@@ -317,14 +322,12 @@ function defaultOverrides() {
     // Eski metin alanı geriye dönük uyumluluk için tutulur; üretim config'i kullanır.
     antrepoMatchRule: DEFAULT_ANTREPO_MATCH_RULE,
     antrepoMatchConfig: defaultAntrepoMatchConfig(),
-    // Antrepo ana kaynağı varsayılan olarak Excel'dir. Database yalnız kullanıcı
-    // özellikle seçtiğinde devreye girer.
-    antrepoSourceMode: 'excel',
-    // ASAS ana kaynağı da Antrepo ile aynı mantıkla Excel/Database arasında
-    // seçilebilir; varsayılan Excel'dir.
-    asasSourceMode: 'excel',
-    // LFL kaynağı da aynı mantıkla seçilir; varsayılan Excel'dir.
-    lflSourceMode: 'excel',
+    // v20261208: ASAS, LFL ve Antrepo verisi her zaman Database'den çekilir
+    // (kullanıcı kararı 2026-12-08). Alanlar okuyucular için tutulur; değerleri
+    // FIXED_SOURCE_MODE dışında bir şey olamaz.
+    antrepoSourceMode: FIXED_SOURCE_MODE,
+    asasSourceMode: FIXED_SOURCE_MODE,
+    lflSourceMode: FIXED_SOURCE_MODE,
     // v4.50: mevcut kurulumlarda kalmış özel/eski koşulları bir kez güvenli
     // varsayılan üçlüye döndürmek için şema sürümü. Kullanıcı daha sonra
     // Matching Rule ekranından yeniden değiştirebilir.
@@ -410,16 +413,15 @@ function loadOverridesStamp() {
   const parsed = readOverridesRecordReadOnly();
   const source = parsed && typeof parsed === 'object' ? parsed : {};
   const baseRevisions = defaultOverrides()._revisions;
-  const antrepoSourceMode = String(source.antrepoSourceMode || 'excel').toLowerCase();
   const directory = require('./lib/email-groups-store');
   const legacyNonDtr = Object.hasOwn(source, 'nonDtrManufacturers') ? source.nonDtrManufacturers : [];
   const cards = directory.migrateNonDtrManufacturers(legacyNonDtr);
   return {
     _revision: revisionOf(parsed),
     _revisions: { ...baseRevisions, ...(source._revisions || {}) },
-    asasSourceMode: String(source.asasSourceMode || 'excel').toLowerCase() === 'database' ? 'database' : 'excel',
-    antrepoSourceMode: ['database', 'dashboard'].includes(antrepoSourceMode) ? antrepoSourceMode : 'excel',
-    lflSourceMode: String(source.lflSourceMode || 'excel').toLowerCase() === 'database' ? 'database' : 'excel',
+    asasSourceMode: FIXED_SOURCE_MODE,
+    antrepoSourceMode: FIXED_SOURCE_MODE,
+    lflSourceMode: FIXED_SOURCE_MODE,
     nonDtrManufacturers: directory.nonDtrManufacturers(legacyNonDtr, cards),
   };
 }
@@ -458,12 +460,12 @@ function loadOverrides({ projectManufacturers = true } = {}) {
   merged.antrepoMatchConfig = matchConfigVersion >= 3
     ? normalizeAntrepoMatchConfig(parsed && parsed.antrepoMatchConfig ? parsed.antrepoMatchConfig : null)
     : defaultAntrepoMatchConfig();
-  const antrepoSourceMode = String(parsed && parsed.antrepoSourceMode || 'excel').toLowerCase();
-  merged.antrepoSourceMode = ['database', 'dashboard'].includes(antrepoSourceMode) ? antrepoSourceMode : 'excel';
-  merged.asasSourceMode = String(parsed && parsed.asasSourceMode || 'excel').toLowerCase() === 'database'
-    ? 'database' : 'excel';
-  merged.lflSourceMode = String(parsed && parsed.lflSourceMode || 'excel').toLowerCase() === 'database'
-    ? 'database' : 'excel';
+  // v20261208: kayıtta (yerel ya da eski sürümün ortak klasöre yazdığı)
+  // 'excel' / 'dashboard' kalmış olsa bile kaynak her zaman Database'dir.
+  // Seçici kaldırıldığı için eski değer kullanıcıyı geri dönüşsüz kilitlerdi.
+  merged.antrepoSourceMode = FIXED_SOURCE_MODE;
+  merged.asasSourceMode = FIXED_SOURCE_MODE;
+  merged.lflSourceMode = FIXED_SOURCE_MODE;
   // ASAS kumaş bilgileri: 'separate' (açık; kumaş ayrı sorgudan) | 'off' (kapalı).
   // Kayıt yoksa KAPALI (kullanıcı kararı 2026-11-18: kumaş PLM SYNC'e
   // bırakılabilir; açmak Moderatör kararıdır). Eski tek sorgu (inline) bilerek
@@ -607,27 +609,6 @@ function replaceAntrepoMatchRule(config, expectedRevision = null) {
   return { config: saved.antrepoMatchConfig, rule: saved.antrepoMatchRule, revision: saved._revisions.antrepoMatchRule };
 }
 
-function replaceAntrepoSourceMode(mode, expectedRevision = null) {
-  const ov = loadOverrides();
-  const current = Number(ov._revisions.antrepoSourceMode) || 0;
-  const wanted = expectedNumber(expectedRevision);
-  if (wanted != null && wanted !== current) throw new RevisionConflictError('Antrepo veri kaynağı', wanted, current, 'antrepoSourceMode');
-  const normalizedMode = String(mode || '').toLowerCase();
-  ov.antrepoSourceMode = ['database', 'dashboard'].includes(normalizedMode) ? normalizedMode : 'excel';
-  ov._revisions.antrepoSourceMode = current + 1;
-  const saved = saveOverrides(ov);
-  return { mode: saved.antrepoSourceMode, revision: saved._revisions.antrepoSourceMode };
-}
-function replaceAsasSourceMode(mode, expectedRevision = null) {
-  const ov = loadOverrides();
-  const current = Number(ov._revisions.asasSourceMode) || 0;
-  const wanted = expectedNumber(expectedRevision);
-  if (wanted != null && wanted !== current) throw new RevisionConflictError('ASAS veri kaynağı', wanted, current, 'asasSourceMode');
-  ov.asasSourceMode = String(mode || '').toLowerCase() === 'database' ? 'database' : 'excel';
-  ov._revisions.asasSourceMode = current + 1;
-  const saved = saveOverrides(ov);
-  return { mode: saved.asasSourceMode, revision: saved._revisions.asasSourceMode };
-}
 function replaceAsasFabricMode(mode, expectedRevision = null) {
   const ov = loadOverrides();
   const current = Number(ov._revisions.asasFabricMode) || 0;
@@ -637,16 +618,6 @@ function replaceAsasFabricMode(mode, expectedRevision = null) {
   ov._revisions.asasFabricMode = current + 1;
   const saved = saveOverrides(ov);
   return { mode: saved.asasFabricMode, revision: saved._revisions.asasFabricMode };
-}
-function replaceLflSourceMode(mode, expectedRevision = null) {
-  const ov = loadOverrides();
-  const current = Number(ov._revisions.lflSourceMode) || 0;
-  const wanted = expectedNumber(expectedRevision);
-  if (wanted != null && wanted !== current) throw new RevisionConflictError('LFL veri kaynağı', wanted, current, 'lflSourceMode');
-  ov.lflSourceMode = String(mode || '').toLowerCase() === 'database' ? 'database' : 'excel';
-  ov._revisions.lflSourceMode = current + 1;
-  const saved = saveOverrides(ov);
-  return { mode: saved.lflSourceMode, revision: saved._revisions.lflSourceMode };
 }
 function replaceNonDtrManufacturers(manufacturers, expectedRevision = null) {
   const ov = loadOverrides();
@@ -2355,7 +2326,7 @@ module.exports = {
   mutateSharedResource,mutateSettings,mutateModelConnections,attachDeltaStore, DELTA_STORE_COLLECTION, deltaStoreId, deltaSeedPayload, userBackupStoreSnapshot, restoreUserBackupStores, cpExFactoryRevisionSnapshot, restoreCpExFactoryRevisions,
   RevisionConflictError, revisionOf, expectedNumber, applyDatePatch, overrideWriteKey, normalizeLandedMultipliers, landedMultipliersOf, landedVehicleStandardsOf,
   NOTE_AUTHOR_FIELDS, LEGACY_NOTE_AUTHOR_ID, LEGACY_NOTE_AUTHOR_NAME, backfillLegacyNoteAuthors,
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAsasFabricMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
   normalizeMapping, normalizeCustomFields, normalizeCpModelColumns, normalizeModelConnection, normalizeModelConnections, loadModelConnections, replaceModelConnections, recordModelConnectionRun, MODEL_CONNECTION_LIMIT, MODEL_CONNECTION_DEFAULT_SEASONS,
   loadRefreshGroups, replaceRefreshGroups,
   loadHorizonFieldPairs, upsertHorizonFieldPairs,

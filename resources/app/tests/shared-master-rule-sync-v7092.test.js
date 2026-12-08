@@ -46,7 +46,8 @@ test('program-wide business rules are classified as Shared Hub Master data', () 
 test('every central rule editor immediately schedules Shared Master publication', () => {
   for (const entity of [
     'pricingRules','transitRules','emailGroups','landedMultipliers','freightRates',
-    'fx','endeksmatik','antrepoMatchRule','antrepoSourceMode','asasSourceMode','lflSourceMode',
+    // v20261208: kaynak modları yazılamaz (Database'e sabit).
+    'fx','endeksmatik','antrepoMatchRule',
     'noteColumnDefs','modelConnections',
   ]) {
     assert.match(SERVER, new RegExp(`publishSharedMasterChange\\('${entity}'`), `${entity} must publish to Shared Master`);

@@ -28,13 +28,9 @@ test('v5.10 Excel Antrepo refreshes workbook before parsing and fails closed on 
   assert.match(SERVER, /Güncel pivot verisi doğrulanmadan dosya okunmadı/);
 });
 
-test('v5.10 uploaded Antrepo workbook is refreshed in Excel before application data is parsed', () => {
-  const upload = between(SERVER, "app.post('/api/antrepo-source/upload'", '// ---- OPD + sezon + Licensor + License bazlı Royalty');
-  const refreshAt = upload.indexOf('await refreshAntrepoExcelBeforeRead');
-  const parseAt = upload.indexOf("runExcelTask('parseAntrepoFile'");
-  assert.ok(refreshAt >= 0 && parseAt > refreshAt, 'pivot refresh parse işleminden önce olmalı');
-  assert.match(upload, /\.upload-\$\{process\.pid\}-\$\{Date\.now\(\)\}\.xlsx/);
-});
+/* v20261208: Antrepo Excel yükleme route'u (POST /api/antrepo-source/upload)
+   kaldırıldı — veri her zaman Database'den çekilir. Yokluğu
+   tests/source-mode-database-only-v20261208.test.js içinde korunur. */
 
 test('Excel automation refreshes workbook once without repeating every PivotTable query', () => {
   assert.match(PS1, /\$workbook\.RefreshAll\(\)/);

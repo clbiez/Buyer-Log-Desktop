@@ -169,8 +169,9 @@ test('all central master rule writes publish immediately to Shared Hub', () => {
   assert.match(server, /MANUFACTURER_CARD_REQUIRED/);
   for (const entity of [
     'fx', 'endeksmatik', 'pricingRules', 'transitRules',
-    'landedMultipliers', 'freightRates', 'emailGroups', 'antrepoSourceMode',
-    'asasSourceMode', 'lflSourceMode', 'antrepoMatchRule', 'modelConnections',
+    // v20261208: kaynak modları yazılamaz (Database'e sabit); yayınlanacak yazım yok.
+    'landedMultipliers', 'freightRates', 'emailGroups',
+    'antrepoMatchRule', 'modelConnections', 'asasFabricMode',
     'noteColumnDefs',
   ]) {
     assert.match(server, new RegExp(`publishSharedMasterChange\\('${entity}'`), `${entity} should publish a shared-master update`);

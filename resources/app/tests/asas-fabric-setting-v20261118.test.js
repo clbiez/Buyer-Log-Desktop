@@ -47,13 +47,19 @@ test('ekip ayarı Moderatör yayımıyla dağılır ve istemci yeniden okur', ()
   assert.equal((app.match(/'asasSourceMode','asasFabricMode','lflSourceMode'/g) || []).length, 3);
 });
 
-test('Kaynak modu paneli: Açık / Kapalı düğmeleri, TR/EN etiket ve ipucu, durum metni', () => {
+test('Horizon ve yenileme paneli: kumaş Açık / Kapalı düğmeleri, TR/EN etiket ve ipucu, durum metni', () => {
+  /* v20261208: "Kaynak modu" paneli kaldırıldı; kumaş anahtarı yalnız Database
+     yenilemesini etkilediği için yenileme ayarlarının yanına taşındı. */
   const dm = read('public/data-management.js');
-  assert.match(dm, /id: 'asasFabricControl', attr: 'data-asas-fabric-mode', fileId: 'asasFabricState'/);
-  assert.match(dm, /label: \{ tr: 'ASAS Kumaş Bilgileri', en: 'ASAS Fabric Details' \}/);
-  assert.match(dm, /modes: \[\['separate', \{ tr: 'Açık', en: 'On' \}\], \['off', \{ tr: 'Kapalı', en: 'Off' \}\]\]/);
-  assert.match(dm, /set: mode => setAsasFabricMode\(mode\)/);
-  assert.match(dm, /'renderAsasSourceControl', 'renderAsasFabricControl'/);
+  assert.match(dm, /id="asasFabricControl"/);
+  assert.match(dm, /data-asas-fabric-mode="\$\{esc\(value\)\}"/);
+  assert.match(dm, /id="asasFabricState"/);
+  assert.match(dm, /T\('ASAS kumaş bilgileri', 'ASAS fabric details'\)/);
+  assert.match(dm, /\['separate', \{ tr: 'Açık', en: 'On' \}\],\s*\['off', \{ tr: 'Kapalı', en: 'Off' \}\]/);
+  assert.match(dm, /void setAsasFabricMode\(fabricBtn\.getAttribute\('data-asas-fabric-mode'\)\)/);
+  const refresh = dm.slice(dm.indexOf('function refreshSettings()'), dm.indexOf('const LAB_STATUS'));
+  assert.match(refresh, /\$\{fabricSetting\(\)\}/, 'kumaş satırı yenileme ayarlarında çizilmeli');
+  assert.match(dm, /for \(const fn of \['renderAsasFabricControl', 'renderAutoRefreshState'\]\)/);
   const app = read('public/app-main.js');
   assert.match(app, /fetchJSON\('\/api\/asas-fabric',\{method:'PUT'/);
   assert.match(app, /'Kumaş çekilmez'/);

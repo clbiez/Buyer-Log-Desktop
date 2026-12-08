@@ -25,7 +25,7 @@ test('Ortak ayarların her yazma ucu yönetim iznini ister', () => {
     ['put', '/api/email-groups/records/:id'], ['delete', '/api/email-groups/records/:id'], ['post', '/api/email-groups/records/:id/lock'],
   ];
   for (const [method, route] of business) assert.match(routeLine(method, route), /requirePermission\('manageBusinessRules'\)/, `${method} ${route}`);
-  for (const [method, route] of [['put', '/api/model-connections'], ['post', '/api/endeksmatik/upload'], ['put', '/api/asas-source'], ['delete', '/api/model-images/all']]) {
+  for (const [method, route] of [['put', '/api/model-connections'], ['post', '/api/endeksmatik/upload'], ['delete', '/api/model-images/all']]) {
     assert.match(routeLine(method, route), /requirePermission\('manageModelConnections'\)/, `${method} ${route}`);
   }
 });

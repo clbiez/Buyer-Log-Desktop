@@ -181,6 +181,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "source-mode-panel-removed",
+      "type": "improvement",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "Kaynak modu paneli kaldırıldı; veri her zaman Veritabanı'ndan gelir",
+        "en": "Source mode panel removed; data always comes from the Database"
+      },
+      "body": {
+        "tr": "ASAS, LFL ve Antrepo verisi artık her zaman Veritabanı'ndan çekilir; Excel / Veritabanı / Gösterge Paneli seçimi ve Excel yükleme akışı kaldırıldı. Daha önce Excel seçili kalmış kurulumlar da otomatik olarak Veritabanı'na geçer. ASAS kumaş bilgileri Açık / Kapalı ayarı Veri Yönetimi › Horizon ve yenileme bölümüne taşındı.",
+        "en": "ASAS, LFL and bonded warehouse data are now always fetched from the Database; the Excel / Database / Dashboard choice and the Excel upload flow were removed. Installations that still had Excel selected switch to the Database automatically. The ASAS fabric details On / Off setting moved to Data Management › Horizon and refresh."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

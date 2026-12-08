@@ -51,11 +51,12 @@ test('v4.45 Antrepo Excel satırları parsiyel bazında korunur', () => {
   assert.deepStrictEqual(hits.map(item => [item.loadedQty, item.vasita]), [[100, 'Gemi'], [200, 'Tır']]);
 });
 
-test('v4.45 Antrepo ana kaynağı Excel, Database ise açıkça seçilen opsiyondur', () => {
+test('v4.45 Antrepo Database yolu; v20261208 sonrası kaynak modu Database\'e sabit', () => {
   const dbText = fs.readFileSync(path.join(ROOT, 'server', 'db.js'), 'utf8');
   const serverText = fs.readFileSync(path.join(ROOT, 'server', 'server.js'), 'utf8');
   const refreshText = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'model-refresh.js'), 'utf8');
-  assert.match(dbText, /antrepoSourceMode:\s*'excel'/);
+  // v20261208: Excel/Dashboard seçimi kaldırıldı; mod her zaman Database.
+  assert.match(dbText, /antrepoSourceMode:\s*FIXED_SOURCE_MODE/);
   assert.match(serverText, /includeAntrepo:\s*antrepoMode === 'database'/);
   assert.match(serverText, /loadAntrepoFromExcel\(id, matchRule, \{[\s\S]{0,260}?refreshBeforeRead: true/);
   assert.match(refreshText, /options\.includeAntrepo !== false/);
