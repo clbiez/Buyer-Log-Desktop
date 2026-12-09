@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.42",
+      "publishedAt": "2026-12-09",
+      "title": {
+        "tr": "Excel'e aktarımda temiz değerler",
+        "en": "Clean values in Excel export"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 2,
+        "fixes": 3
+      },
+      "file": "release-notes/8.0.42/release.json"
+    },
+    {
       "version": "8.0.41",
       "publishedAt": "2026-12-08",
       "title": {

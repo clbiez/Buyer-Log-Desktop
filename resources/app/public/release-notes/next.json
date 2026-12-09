@@ -1,129 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-09",
+  "publishedAt": "",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Excel'e aktarımda temiz değerler",
-    "en": "Clean values in Excel export"
+    "tr": "",
+    "en": ""
   },
   "summary": {
-    "tr": "Aktarılan tablolarda yalnız güncel değer ve filtrelenebilir tarihler bulunur.",
-    "en": "Exported tables contain only current values and filterable dates."
+    "tr": "",
+    "en": ""
   },
-  "changes": [
-    {
-      "id": "table-excel-export-current-values",
-      "type": "fix",
-      "module": {
-        "tr": "CP / Siparişler / Nakliye",
-        "en": "CP / Orders / Shipping"
-      },
-      "title": {
-        "tr": "Excel'e aktarımda hücreler yalnız güncel değeri taşır",
-        "en": "Excel export cells now hold only the current value"
-      },
-      "body": {
-        "tr": "Excel'e aktarılan tabloda kilit simgesi ve revizyonun eski değeri (ör. \"48·42\", \"06.06.26·12.06.26\") artık yazılmaz; hücrede yalnız son geçerli değer bulunur. Tarih sütunları GG/AA/YY biçiminde gerçek Excel tarihi olarak gelir, Ex→Retail ve Ür. Sür. gibi hesaplanan sütunlar sayı olarak gelir; böylece Excel filtresi ve sıralama doğru çalışır. Ekrandaki gösterim değişmedi.",
-        "en": "Exported tables no longer include the lock icon or the previous revision value (e.g. \"48·42\", \"06.06.26·12.06.26\"); each cell holds only the latest valid value. Date columns arrive as real Excel dates in DD/MM/YY format, and calculated columns such as Ex→Retail and LT arrive as numbers, so Excel filtering and sorting work correctly. The on-screen display is unchanged."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "overview-widget-filter-shared-panel",
-      "type": "improvement",
-      "module": {
-        "tr": "Genel Bakış / Ticari widget'lar",
-        "en": "Overview / Commercial widgets"
-      },
-      "title": {
-        "tr": "Widget filtreleri CP sütun filtresiyle aynı pencereyi kullanıyor",
-        "en": "Widget filters now use the same window as the CP column filter"
-      },
-      "body": {
-        "tr": "OAB (Küp), FOB Sonrası Maliyet, TR/YD Landed Avantaj ve INTAKE değer filtreleri artık CP tablosundaki filtre penceresiyle açılır: Ara, Tümü / Temizle, Uygula, Geçerli Seçime Ekle ve Filtreyi Kaldır. Değerler yüklenirken seçiminiz korunur; yazdığınız arama kaynakta da aranır. Liste ilk değerlerle sınırlıysa not görünür ve mevcut filtreniz kaldırılmaz. Kaydedilebilecek değer sayısını aşan seçim uygulanmaz, uyarı gösterilir; değerler artık sessizce kesilmez.",
-        "en": "The OAB (Cube), Post-FOB Cost, TR/YD Landed Advantage and INTAKE value filters now open in the same window as the CP table filter: Search, All / Clear, Apply, Add to Current and Remove Filter. Your selection is kept while values load, and your search also runs against the source. If the list is limited to the first values, a note appears and your current filter is not removed. A selection above the number of values that can be saved is not applied and a warning is shown; values are no longer cut off silently."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "orders-read-model-process-budget",
-      "type": "fix",
-      "module": {
-        "tr": "Siparişler",
-        "en": "Orders"
-      },
-      "title": {
-        "tr": "Siparişler büyük veride \"bellek bütçesine sığmıyor\" hatası vermiyor",
-        "en": "Orders no longer fails with \"exceeds the memory budget\" on large data"
-      },
-      "body": {
-        "tr": "Sipariş verisi büyük olan bilgisayarlarda Siparişler ekranı \"İşlem bellek bütçesine sığmıyor\" diyerek açılmıyordu. Hesaplama ayrı süreçte yapıldığından bellek sınırı makine belleğine göre yükseltildi (en fazla 3 GB). Ayrı süreç yine de belleği aşarsa iş artık Buyer Log sunucusuna aktarılmaz; sunucu çökme riski olmadan hata gösterilir ve Tekrar dene ile yeniden denenebilir.",
-        "en": "On computers with large order data the Orders screen failed to open with \"Operation exceeds the memory budget\". Because the calculation runs in a separate process, its memory limit now follows the computer's memory (up to 3 GB). If the separate process still runs out of memory, the work is no longer moved into the Buyer Log server: an error is shown without risking a server crash, and Retry tries again."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "lfl-trial-collection-image",
-      "type": "fix",
-      "module": {
-        "tr": "LFL",
-        "en": "LFL"
-      },
-      "title": {
-        "tr": "PLM ID'siz LFL Trial modellerinde görsel",
-        "en": "Images for LFL Trial models without a PLM ID"
-      },
-      "body": {
-        "tr": "PLM ID'si olmayan Trial modelleri detay raporunda görselsiz kalıyordu. Bu modeller artık Koleksiyon'da gördüğünüz görselle (yüklenen veya paylaşılan görsel) gösterilir.",
-        "en": "Trial models without a PLM ID had no image in the detail report. They now show the same image you see in Collection (uploaded or shared image)."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "troy-links-removed",
-      "type": "improvement",
-      "module": {
-        "tr": "CP / Siparişler / Koleksiyon / Detay tabloları",
-        "en": "CP / Orders / Collection / Detail tables"
-      },
-      "title": {
-        "tr": "Kapanan TROY sitesine giden bağlantılar kaldırıldı",
-        "en": "Links to the retired TROY site removed"
-      },
-      "body": {
-        "tr": "TROY sitesi kapandığı için Sipariş Kodu, Retail ve Ex→Retail hücrelerindeki çift tıklama köprüleri, satır sağ tık menüsündeki \"TROY Order\" ve \"TROY Shipment Request\" seçenekleri, detay tablolarındaki sipariş bağlantıları ve kopyalanan tablodaki sipariş linkleri kaldırıldı. Değerler düz metin olarak görünmeye, kopyalanmaya ve dışa aktarılmaya devam eder; PLM bağlantıları değişmedi.",
-        "en": "Because the TROY site has been retired, the double-click links on Order Code, Retail and Ex→Retail cells, the \"TROY Order\" and \"TROY Shipment Request\" row context-menu options, order links in detail tables and order links in copied tables have been removed. Values are still shown, copied and exported as plain text; PLM links are unchanged."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "lfl-cost-comparison-fields",
-      "type": "feature",
-      "module": {
-        "tr": "LFL",
-        "en": "LFL"
-      },
-      "title": {
-        "tr": "LFL Kıyas Alanı'na FOB sonrası maliyet alanları eklendi",
-        "en": "Post-FOB cost fields added to the LFL Comparison Field"
-      },
-      "body": {
-        "tr": "FOB ve Supp FOB'un yanında Landed USD, Landed öngörü USD, FOB sonrası USD (Landed − FOB), Integral son USD ile gümrük, navlun ve ek maliyet oranları da aynı Fisher / ağırlıklı LFL yöntemiyle kıyaslanabilir. Değerler Genel Bakış › FOB Sonrası Maliyet anlık görüntüsünden sipariş × renk ile, yalnız alan seçilince ve mevcut yetkiyle okunur; oranlar yüzde değil fark (Δ) olarak gösterilir, değeri olmayan satırlar kıyas dışında kalır. NON-DTR hariç tutma ve yan yana portföy detayı aynen çalışır.",
-        "en": "Besides FOB and Supp FOB, Landed USD, Forecast landed USD, Post-FOB USD (Landed − FOB), Integral final USD and the customs, freight and extra cost rates can now be compared with the same Fisher / weighted LFL method. Values come from the Overview › Post-FOB Cost snapshot, matched by order × colour, read only when the field is selected and under existing permissions; rates are shown as a difference (Δ), not a percentage, and rows without a value are left out of the comparison. NON-DTR exclusion and the side-by-side portfolio detail work as before."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    }
-  ]
+  "changes": []
 }
