@@ -1551,6 +1551,8 @@
     if(!isUsableValue(dimensions.manufacturer))dimensions.manufacturer='Trial';
     return {
       id:trialModelId(model),modelName:norm(model&&model.modelKod)||norm(model&&model.plmId),plmId:norm(model&&model.plmId),
+      // Görsel ve PLM detayı ASAS satırlarıyla aynı kimlikten (PLM ID + renk) çözülür.
+      colourCode:norm(model&&model.colourCode),colour:norm(model&&model.colour),
       season:scope.season,inStoreMonth:month,quantity:previousQuantity??modelQuantity,
       // Fiyat kullanıcı düzeltmesi / eski Trial snapshot'ı değil, canlı Collection FOB'dur.
       fob:derivedFob,priceSource:priced.source||'fob',
@@ -1612,7 +1614,37 @@
       dtrType:norm(draft.licensor).toLocaleUpperCase('tr-TR')==='DTR'?'DTR':(norm(draft.licensor)?'NON-DTR':''),line:'',
       currency:isTurkeyCountry(dimensions.country||draft.country)?'TRY':'USD',isTrial:true,trialSource:draft.priceSource||'manual',trialModelId:draft.id,
       collectionSeason:norm(draft.collectionSeason),collectionMonth:norm(draft.collectionMonth),
+      plmId:norm(draft.plmId),colourCode:norm(draft.colourCode),colour:norm(draft.colour),
+      ...trialPlmDetailFields(draft.plmId,dimensions),
     }};
+  }
+  /* Trial modelleri ASAS'ta olmadığı için sunucunun LFL yanıtındaki PLM Kumaş /
+     Artwork özetinde yer almaz. Aynı salt okunur kaynak (kalıcı PLM BOM deposu)
+     PLM ID ile bir kez okunur; bulunamayan ID de hatırlanır, tekrar istenmez. */
+  const trialPlmDetails=new Map(),trialPlmPending=new Set();
+  const plmCoreId=value=>String(value==null?'':value).trim().replace(/^_+/,'').replace(/\.0+$/,'').replace(/^0+(?=\d)/,'');
+  function trialPlmDetailFields(plmId,dimensions={}){
+    const item=trialPlmDetails.get(plmCoreId(plmId));if(!item)return {};
+    const out={plmFabric:item.plmFabric||'',plmArtwork:item.plmArtwork||'',plmArtworkEn:item.plmArtworkEn||''};
+    // Koleksiyondan gelen kumaş özelliği önceliklidir; boşsa PLM değeri kullanılır.
+    PLM_FABRIC_FIELDS.forEach(key=>{if(!isUsableValue(dimensions[key])&&isUsableValue(item[key]))out[key]=item[key];});
+    out.fabricInfoSource=out.plmFabric?'PLM':'';
+    return out;
+  }
+  async function loadTrialPlmDetails(rows){
+    if(typeof fetch!=='function')return;
+    const ids=[...new Set((rows||[]).map(row=>plmCoreId(row&&row.plmId)).filter(id=>/^\d+$/.test(id)&&!trialPlmDetails.has(id)&&!trialPlmPending.has(id)))];
+    if(!ids.length)return;
+    ids.forEach(id=>trialPlmPending.add(id));
+    try{
+      const res=await fetch('/api/plm-model-details/batch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({plmIds:ids.slice(0,1000)})});
+      if(!res.ok)return;
+      const entries=(await res.json())?.entries||{};
+      ids.forEach(id=>trialPlmDetails.set(id,entries[id]||null));
+      // Trial satırları yeni detayla yeniden kurulur; analiz önbelleği revizyonla tazelenir.
+      if(state.trial.enabled&&state.trial.items.size){applyTrialRows();render();}
+    }catch(err){console.warn('[LFL] Trial PLM detayları okunamadı:',err&&err.message);}
+    finally{ids.forEach(id=>trialPlmPending.delete(id));}
   }
   function trialCandidates(scope=trialScope()){
     const bridge=window.BLCollection;if(!bridge)return {available:[],ordered:[]};
@@ -1643,6 +1675,7 @@
     // alanlarını da temizle ki Collection FOB kuralı hiçbir yoldan bypass edilmesin.
     state.trial.pendingCorrections.forEach((fields,id)=>{if(fields&&typeof fields.delete==='function')fields.delete('fob');if(!fields||!fields.size)state.trial.pendingCorrections.delete(id);});
     state.trial.rows=rows;state.rows=rows.length?[...base,...rows]:base;
+    void loadTrialPlmDetails(rows);
   }
   function trialConfiguredCount(){return state.trial.items.size;}
   function trialActiveCount(){return state.trial.enabled?(state.trial.rows||[]).length:0;}
@@ -2620,5 +2653,5 @@
   window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
     metricLabel,metricChangeLabel,moneySummary,comparablePct,metricCoverage,lflAnalysisCacheKey,
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
-    applyMetricForTest(key){state.metric=lflEngine.normalizeMetric(key);invalidateMetricCaches();},setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();}};
+    applyMetricForTest(key){state.metric=lflEngine.normalizeMetric(key);invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();}};
 })();
