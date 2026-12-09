@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-trial-collection-image",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "PLM ID'siz LFL Trial modellerinde görsel",
+        "en": "Images for LFL Trial models without a PLM ID"
+      },
+      "body": {
+        "tr": "PLM ID'si olmayan Trial modelleri detay raporunda görselsiz kalıyordu. Bu modeller artık Koleksiyon'da gördüğünüz görselle (yüklenen veya paylaşılan görsel) gösterilir.",
+        "en": "Trial models without a PLM ID had no image in the detail report. They now show the same image you see in Collection (uploaded or shared image)."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

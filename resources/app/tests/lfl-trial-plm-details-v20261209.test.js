@@ -22,6 +22,7 @@ function loadApi(fetchImpl) {
     BLCollection: {
       fobFor() { return { fob: 4, source: 'fob', base: 4, royalty: 0, hologram: 0 }; },
       monthCodeFor() { return '2027-04'; }, quantityFor() { return 500; },
+      imageFor(row) { return row.plmId ? '' : `/api/collection-images/${row.imgRef}`; },
     },
   };
   const context = {
@@ -67,4 +68,15 @@ test('Trial PLM Kumaş / Artwork kalıcı PLM deposundan bir kez okunur ve satı
   assert.equal(after.fabricInfoSource, 'PLM');
   await api.loadTrialPlmDetails([after]);
   assert.equal(calls.length, 1, 'aynı PLM ID tekrar istenmez');
+});
+
+test('PLM ID\'siz Trial modeli görseli Koleksiyon hücresindeki kaynaktan alır', () => {
+  const api = loadApi();
+  const noPlm = { ...model, id: 'trial-2', plmId: '', imgRef: 'kol-77.jpg' };
+  const row = api.trialRowFrom(api.trialDraftFromModel(noPlm, scope, null), scope).row;
+  assert.equal(row.trialImage, '/api/collection-images/kol-77.jpg');
+  // Görsel hücresi: kanonik eşleşme yoksa Trial satırı Koleksiyon görselini kullanır.
+  assert.match(LFL, /if\(!match\?\.source&&row&&row\.isTrial&&row\.trialImage\)match=\{\.\.\.match,source:row\.trialImage\};/);
+  const APP = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
+  assert.match(APP, /imageFor\(row\)\{ const source=kolCollectionProjectionSource\(row\); return overviewCollectionSummaryImage\(source\); \},/);
 });
