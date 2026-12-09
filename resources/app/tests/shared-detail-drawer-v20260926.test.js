@@ -18,9 +18,12 @@ test('ortak detay çekmecesi index üzerinde CSS ve JS ile yüklenir',()=>{
   assert.match(INDEX,/detail-drawer\.css/);
   assert.match(INDEX,/detail-drawer\.js/);
 });
-test('LFL ve Supplier drilldown ortak sağ detay çekmecesini kullanır',()=>{
-  assert.match(LFL,/BLDetailDrawer\.open\(\{storageKey:'lfl\./);
-  assert.match(LFL,/storageKey:'lfl\.portfolio\.detail'/);
+test('LFL portföy detayı tek tablolu çekmece yerine yan yana kıyas modalını kullanır',()=>{
+  // Ürün sahibi kararı (2026-12-09): seçili ve kıyaslanan portföy yan yana
+  // açılır; ortak çekmece tek tablolu olduğu için LFL bu yolu kullanmaz.
+  assert.doesNotMatch(LFL,/BLDetailDrawer\.open/);
+  assert.match(LFL,/function openLflPortfolioModal\(/);
+  assert.match(LFL,/lflSplitCurrentTable[\s\S]*lflSplitCompareTable/);
 });
 test('Backlog analiz drilldown ortak sağ detay çekmecesini kullanır',()=>{
   assert.match(BACKLOG,/storageKey:'backlog\.analysis\.detail'/);
