@@ -162,8 +162,7 @@ function applyCoreAutoFilterState(){
 }
 window.addEventListener('beforeunload',saveCoreAutoFilterState);
 
-const ORDER_URL = c => `https://troy.lcwaikiki.com/order-management/orders/${c}`;
-const SHIP_URL  = c => `https://troy.lcwaikiki.com/cps-management/shipment-request/${c}`;
+// TROY sitesi kapandı: sipariş/sevkiyat köprüleri kaldırıldı; sipariş kodu düz veri kalır.
 const PLM_STYLE_URL = 'https://corenectum.lcwaikiki.com/models-options/style-overview';
 let plmStyleLinks = new Map();
 let plmStyleLinksByModel = new Map();
@@ -207,27 +206,15 @@ function detailBridgeColumnRole(column){
   if(['PLM','PLMID','PLMCODE','PLMKOD','PLMKODU'].includes(key))return 'plm';
   return '';
 }
-function detailOrderLinkHtml(orderCode,displayValue=orderCode){
-  const code=String(orderCode==null?'':orderCode).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
-  const display=String(displayValue==null?'':displayValue).trim();
-  if(!code)return escapeHtml(display);
-  const title=appLang==='en'?'Double-click to open this order in Troy':'Bu siparişi Troy’da açmak için çift tıklayın';
-  return `<a class="lnk" title="${escapeHtml(title)}" target="_blank" rel="noopener noreferrer" href="${escapeHtml(ORDER_URL(code))}">${escapeHtml(display||fmtOC(code))}</a>`;
-}
 function detailReportLinkUrl(column,value,row={},plmId=''){
   const role=detailBridgeColumnRole(column);
-  if(role==='order'){
-    const code=String(value==null?'':value).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
-    return code?ORDER_URL(code):'';
-  }
   if(role==='model')return plmModelLinkUrl(value,plmId||row.plmId||row['PLM ID']||row['PLM Code']||'');
   return '';
 }
 function detailReportCellHtml({column,label='',value,displayValue=value,row={},plmId=''}){
   const role=detailBridgeColumnRole(column)||detailBridgeColumnRole(label),display=displayValue==null?'':String(displayValue);
-  if(role==='order')return detailOrderLinkHtml(value,display);
   if(role==='model')return plmModelLinkHtml(value,{plmId:plmId||row.plmId||row['PLM ID']||row['PLM Code']||''})||escapeHtml(display);
-  if(role==='plm')return escapeHtml(display);
+  if(role==='order'||role==='plm')return escapeHtml(display);
   return null;
 }
 window.BLDetailLinks={roleFor:detailBridgeColumnRole,urlFor:detailReportLinkUrl,cellHtml:detailReportCellHtml};
@@ -250,30 +237,24 @@ function applyPlmStyleLinksPayload(data){
 let plmEnhanceScheduled=false;
 function enhanceModelNameCells(root=document,onlyTables=null){
   const modelAliases=new Set(['MODEL NAME','MODEL ADI','STYLE NAME','MODEL']);
-  const orderAliases=new Set(['ORDER CODE','ORDER','ORDER NO','ORDER NUMBER','SIPARIS KOD','SIPARIS KODU']);
   const plmAliases=new Set(['PLM ID','PLM CODE','PLM KOD','PLM KODU']);
   const tables=onlyTables?[...onlyTables].filter(table=>table&&table.isConnected!==false):(root.querySelectorAll?root.querySelectorAll('table'):[]);
   tables.forEach(table=>{
-    // Backlog raporları salt veri tablosudur. Bu ekranlarda sipariş/model
+    // Backlog raporları salt veri tablosudur. Bu ekranlarda model
     // hücrelerini sonradan köprüye dönüştürme.
     if(table.matches('.backlogDetailTable'))return;
     const headerRows=[...table.querySelectorAll('thead tr')];if(!headerRows.length)return;
     const header=headerRows[headerRows.length-1],headers=[...header.children];
     const labels=headers.map(th=>normalizePlmModelName(th.querySelector?.('.thLabel')?.textContent||th.textContent).replace(/[▲▼▾]+/g,'').trim());
-    const modelIndexes=[],orderIndexes=[];let plmIndex=-1;
-    labels.forEach((label,index)=>{if(modelAliases.has(label))modelIndexes.push(index);if(orderAliases.has(label))orderIndexes.push(index);if(plmAliases.has(label))plmIndex=index;});
-    if(!modelIndexes.length&&!orderIndexes.length)return;
+    const modelIndexes=[];let plmIndex=-1;
+    labels.forEach((label,index)=>{if(modelAliases.has(label))modelIndexes.push(index);if(plmAliases.has(label))plmIndex=index;});
+    if(!modelIndexes.length)return;
     table.querySelectorAll('tbody tr').forEach(row=>{
       const plmId=plmIndex>=0?norm(row.children[plmIndex]?.textContent):'';
       modelIndexes.forEach(index=>{
         const cell=row.children[index];if(!cell||cell.querySelector('.plmBridgeLink,input,textarea,select,button'))return;
         const modelName=norm(cell.textContent),html=plmModelLinkHtml(modelName,{plmId});if(!html||!html.includes('plmBridgeLink'))return;
         cell.innerHTML=html;cell.classList.add('plmModelLinkCell');
-      });
-      orderIndexes.forEach(index=>{
-        const cell=row.children[index];if(!cell||cell.querySelector('a,input,textarea,select,button'))return;
-        const orderCode=norm(cell.textContent),html=detailOrderLinkHtml(orderCode,orderCode);if(!html||!html.includes('class="lnk"'))return;
-        cell.innerHTML=html;cell.classList.add('orderBridgeLinkCell');
       });
     });
   });
@@ -318,28 +299,6 @@ async function loadPlmStyleLinks({rerender=true}={}){
     return data;
   }catch(err){console.warn('PLM bağlantıları yüklenemedi:',err);return null;}
 }
-const BRIDGE_LINK_SELECTOR = 'a.lnk[href]';
-
-// Program içindeki Troy / CPS köprüleri yanlışlıkla tek tıkla açılmasın.
-// Fareyle aktivasyon yalnız çift tıkta yapılır; klavye ile Enter erişilebilirliği
-// tarayıcının sentetik (detail=0) click davranışı üzerinden korunur.
-document.addEventListener('click',event=>{
-  const link=event.target?.closest?.(BRIDGE_LINK_SELECTOR);
-  if(!link || event.detail===0) return;
-  event.preventDefault();
-});
-document.addEventListener('auxclick',event=>{
-  const link=event.target?.closest?.(BRIDGE_LINK_SELECTOR);
-  if(link) event.preventDefault();
-});
-document.addEventListener('dblclick',event=>{
-  const link=event.target?.closest?.(BRIDGE_LINK_SELECTOR);
-  if(!link || event.button!==0) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const opened=window.open(link.href,link.target||'_blank','noopener,noreferrer');
-  if(opened) opened.opener=null;
-});
 const DELTYPE_OPTS = ['Gemi','Uçak','Gemi+Uçak','Gemi+Tır'];
 // v6.34 — kaydedilmemiş satırların yanı sıra, sunucuya henüz ULAŞMAMIŞ yazmalar
 // da uyarı sebebidir. beforeunload'da başlatılan bir fetch tamamlanmayabilir;
@@ -6286,11 +6245,6 @@ function tableReportInteraction(key){
       const plm=canonical?.value(source,module,'plmId'),model=canonical?.value(source,module,'modelName');
       const url=window.BLPlmModelLinks?.url(model,plm,{allowNameMatch:false}),links=[];
       if(url)links.push({label:appLang==='en'?'Open in PLM':'PLM’de aç',url});
-      const order=String(canonical?.value(source,module,'orderCode')||'').trim();
-      if(/^\d+$/.test(order)){
-        links.push({label:appLang==='en'?'Open TROY Order':'TROY Order sayfasını aç',url:ORDER_URL(order)});
-        links.push({label:appLang==='en'?'Open TROY Shipment Request':'TROY Shipment Request sayfasını aç',url:SHIP_URL(order)});
-      }
       window.BLRowMenu?.openReport({module,table:cell.closest('table'),cell,row:source,links,event,refresh:()=>collection?renderKol():key==='orders'?renderOrders():renderCP()});
     },
     copy:async (rows,fieldKeys,options)=>{
@@ -8040,8 +7994,8 @@ function cellHtml(c,r,cf,tableKey='cp'){
     }
     case 'status': return r&&r._partialViewActive ? partialViewStatusCellHtml(r) : cpLogisticHasDetails(r) ? cpLogisticStatusCellHtml(r,tableKey) : `<td>${badge(escapeHtml(statusDisplay(v)||'—'), statusTone(v))}</td>`;
     case 'active': { const t = norm(v)==='Active'?'green':'gray'; return `<td>${badge(norm(v), t)}</td>`; }
-    case 'ordercode': return `<td class="num"${oc?' data-ordercode-cell="1"':''} data-copy-text="${escapeHtml(oc||'')}">${oc?`<a class="lnk" title="${escapeHtml(appLang==='en'?'Double-click to open':'Açmak için çift tıklayın')}" target="_blank" rel="noopener" href="${ORDER_URL(oc)}">${fmtOC(oc)}</a>`:''}</td>`;
-    case 'retail': return `<td>${(v&&oc)?`<a class="lnk" title="${escapeHtml(appLang==='en'?'Double-click to open':'Açmak için çift tıklayın')}" target="_blank" rel="noopener" href="${SHIP_URL(oc)}">${fmtDate(v)}</a>`:fmtDate(v)}</td>`;
+    case 'ordercode': return `<td class="num"${oc?' data-ordercode-cell="1"':''} data-copy-text="${escapeHtml(oc||'')}">${oc?fmtOC(oc):''}</td>`;
+    case 'retail': return `<td>${fmtDate(v)}</td>`;
     case 'date': return `<td>${fmtDate(v)}</td>`;
     case 'exfactory': {
       const body = rev ? revisionHtml(c.k, rev) : (fmtDate(v)||'—');
@@ -8095,18 +8049,13 @@ function cellHtml(c,r,cf,tableKey='cp'){
     case 'num': {
       if(c.k==='Ex→Retail'){
         const val = cf ? cf.exr : v;
-        // Köprü, revize hücrede de korunur: yalnız YENİ değer bağlantılıdır,
-        // eski değer düz metin kalır. (v4.15'te revizyon gösterimi bağlantıyı
-        // tamamen siliyordu.)
-        const link = value => (oc && value!=null && value!=='')
-          ? `<a class="lnk" title="${escapeHtml(appLang==='en'?'Double-click to open':'Açmak için çift tıklayın')}" target="_blank" rel="noopener" href="${SHIP_URL(oc)}">${escapeHtml(String(value))}</a>`
-          : escapeHtml(value==null||value===''?'—':String(value));
+        const plain = value => escapeHtml(value==null||value===''?'—':String(value));
         // Aşama tahmini planlanan ETA'dan ayrıştıysa hücrede ikinci satır (Ex→Retail
         // değeri, filtresi, sıralaması ve Excel çıktısı değişmez).
         const shift=cpStageShiftHtml(r);
-        if(rev) return `<td class="num">${revisionHtml(c.k, rev, value=>(value===rev.to?link(value):escapeHtml(value==null||value===''?'—':String(value))))}${shift}</td>`;
+        if(rev) return `<td class="num">${revisionHtml(c.k, rev, plain)}${shift}</td>`;
         if(val==null || val==='') return `<td class="num">${shift}</td>`;
-        return `<td class="num">${oc?`<a class="lnk" title="${escapeHtml(appLang==='en'?'Double-click to open':'Açmak için çift tıklayın')}" target="_blank" rel="noopener" href="${SHIP_URL(oc)}">${val}</a>`:val}${shift}</td>`;
+        return `<td class="num">${val}${shift}</td>`;
       }
       if(c.k==='LT'){
         // Üretim süresi: Ex-Factory - OPD (gün). Rakam biçiminde gösterilir.
@@ -10170,9 +10119,7 @@ function buildHTMLTable(tableKey, rows, computeFn){
       const c=cols[colIndex], r=rows[rowIndex];
       const cf = computeFn ? computeFn(r) : null;
       const style = cellStyleFor(c,r,cf) + `border:${_COPY_BORDER};`;
-      const html = (c.type==='ordercode' && r['Order Code']!=null)
-        ? `<a href="${ORDER_URL(r['Order Code'])}">${escapeHtml(text)}</a>` : '';
-      return {style,html};
+      return {style};
     },
   });
 }
@@ -10793,9 +10740,7 @@ async function buildManagedTableStyledCopy(tableKey, rows, selSet, options){
         return picked||{style:`border:${_COPY_BORDER};padding:3px 6px;vertical-align:middle;text-align:left;color:#98A2B3;font-style:italic;`};
       }
       const style=cellStyleFor(c,r,flags[rowIndex])+`border:${_COPY_BORDER};vertical-align:middle;`;
-      const html=(c&&c.type==='ordercode'&&r&&r['Order Code']!=null)
-        ? `<a href="${ORDER_URL(r['Order Code'])}">${escapeHtml(text)}</a>` : '';
-      return {style,html};
+      return {style};
     },
   });
   return {html, plain:BLTableExport.toTSV(matrix), count:records.length};

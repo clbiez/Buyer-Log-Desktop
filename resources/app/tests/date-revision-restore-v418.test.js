@@ -97,12 +97,11 @@ test('temel tarih alanları istemcide canlandırma listesinde', () => {
   }
 });
 
-test('Ex→Retail revizyon gösterimi köprüyü koruyor', () => {
+test('Ex→Retail revizyon gösterimi TROY köprüsü olmadan düz değer çizer', () => {
   const html = (fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf-8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf-8'));
   const branch = html.slice(html.indexOf("if(c.k==='Ex→Retail'){"), html.indexOf("if(c.k==='LT'){"));
-  assert.ok(branch.includes('SHIP_URL(oc)'), 'köprü üretimi kalmalı');
-  assert.ok(/revisionHtml\(c\.k, rev, /.test(branch),
-    'revize hâlde de bir çizici verilmeli; aksi halde bağlantı düz metne dönüyor');
+  assert.ok(!/SHIP_URL|troy\.lcwaikiki|class="lnk"/.test(branch), 'kapanan TROY köprüsü üretilmemeli');
+  assert.ok(/revisionHtml\(c\.k, rev, plain\)/.test(branch), 'revize hâl düz değer çizicisiyle gösterilmeli');
 });
 
 test('hücre boşaltılınca geri konan değer gün bazlı tarihe çevriliyor', () => {

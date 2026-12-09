@@ -453,15 +453,16 @@ const log=fs.openSync(path.join(root,'server.log'),'a'),server=spawn(process.exe
  // Same shared row menu, exact canonical links, and the real BOM dialog.
  await cell.click({button:'right'});
  await page.locator('.rowCtxMenu').waitFor();
- for(const label of ['Open in PLM','Open TROY Order','Open TROY Shipment Request','PLM BOM / Print Details'])assert.ok(await page.locator('.rowCtxMenu').getByText(label,{exact:true}).isVisible(),label);
+ for(const label of ['Open TROY Order','Open TROY Shipment Request'])assert.equal(await page.locator('.rowCtxMenu').getByText(label,{exact:true}).count(),0,label);
+ for(const label of ['Open in PLM','PLM BOM / Print Details'])assert.ok(await page.locator('.rowCtxMenu').getByText(label,{exact:true}).isVisible(),label);
  await page.screenshot({path:path.join(assets,'report-row-actions.png')});await page.keyboard.press('Escape');
  const urls=[];await page.exposeFunction('captureReportLink',url=>urls.push(url));await page.evaluate(()=>{window.open=(url)=>{window.captureReportLink(url);return null;};});
- for(const label of ['Open in PLM','Open TROY Order','Open TROY Shipment Request']){await cell.click({button:'right'});await page.locator('.rowCtxMenu').getByText(label,{exact:true}).click();}
- assert.deepEqual(urls,['https://corenectum.lcwaikiki.com/models-options/style-overview?styleId=990101&m=2','https://troy.lcwaikiki.com/order-management/orders/880001','https://troy.lcwaikiki.com/cps-management/shipment-request/880001']);
+ for(const label of ['Open in PLM']){await cell.click({button:'right'});await page.locator('.rowCtxMenu').getByText(label,{exact:true}).click();}
+ assert.deepEqual(urls,['https://corenectum.lcwaikiki.com/models-options/style-overview?styleId=990101&m=2']);
  await cell.click({button:'right'});await page.locator('.rowCtxMenu').getByText('PLM BOM / Print Details',{exact:true}).click();
  await page.locator('[data-bom-close]').first().waitFor();await page.locator('[data-bom-close]').first().click();
  assert.deepEqual(await page.evaluate(()=>[...state.cpSelected]),[],'opening row actions does not replace cell or row selection');
- console.log('PASS canonical PLM / TROY links and real BOM dialog');
+ console.log('PASS canonical PLM link, no TROY links and real BOM dialog');
  // Shared CSS covers row selectors and excludes boolean data/permission fields.
  const railMatrix=await page.evaluate(()=>{
    const attrs=['class="rowChk"','class="shipCompareChk"','class="shipRowChk"','data-tr-check="0"','data-ship-chk-all','data-fabric-pick="0"','data-bin-id="demo"','data-cpa-queue-check="demo"','data-dc-item="demo"','data-dc-toggle-all','data-ta-pick="demo"','data-ta-all','data-act="selectRow"','data-act="selectAll"','id="shipChkAll"'];
