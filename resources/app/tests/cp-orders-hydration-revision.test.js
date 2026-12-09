@@ -183,7 +183,9 @@ function fullLoader() {
     'renderLflSourceControl', 'applyLicensorMerges', 'applyIncomingPricingRules',
     'saveLocalTransitRules', 'saveLocalNonDtrManufacturers', 'renderHorizonBadges',
     'setWarnings', 'buildCPFilters', 'refreshSubmfrList', 'refreshLicenseList',
-    'refreshLicensorList', 'applyCachedProfilesForCurrentPage', 'updateUndoRedoButtons']) c[key] = noop;
+    'refreshLicensorList', 'applyCachedProfilesForCurrentPage', 'updateUndoRedoButtons',
+    // FOB sonrası arka plan işi izleyicisi (kendi testi: postfob-orders.test.js).
+    'watchPostFobRefresh']) c[key] = noop;
   Object.assign(c, {
     document: {getElementById: () => null},
     console: {warn: (...args) => assert.fail('unexpected loader error: ' + args.join(' '))},

@@ -3,7 +3,7 @@
    dışında çalıştırır. Çözülmüş veri kümesi (kullanıcı+bağlam+modül+nesil)
    anahtarıyla işçide sınırlı LRU'da tutulur; ana iş parçacığı yalnız ilk
    sorguda sıkıştırılmış projeksiyonu gönderir. */
-const {parentPort,threadId}=require('node:worker_threads');
+const {parentPort,threadId}=require('../worker-port');
 const {performance}=require('node:perf_hooks');
 const zlib=require('node:zlib');
 globalThis.BLCanonicalFields=require('../canonical-fields');
@@ -48,6 +48,16 @@ function attachSidecar(dataset,query){
   dataset.sidecarAttached=true;dataset.sidecar=null;
   return performance.now()-started;
 }
+/* Paket yenilendi (arka plan FOB sonrası sorgusu): veri kümesi yeniden
+   çözülmez; eski alanlar silinir, yeni paket yine ilk ihtiyaçta eklenir.
+   Bayt tahmini korunur (paket boyutu yenilemeler arasında aynı mertebede). */
+function swapSidecar(dataset,payload){
+  const started=performance.now();
+  if(dataset.sidecarAttached)require('../../../public/postfob-orders-view').detach(dataset.rows);
+  dataset.sidecar=payload.sidecar?Buffer.from(payload.sidecar):null;payload.sidecar=null;
+  dataset.sidecarAttached=false;dataset.sidecarRevision=String(payload.sidecarRevision||'');
+  return performance.now()-started;
+}
 function execute(task,payload){
   if(task==='health')return {ok:true};
   // Akış Haritası kayıt modeli (#1075): tembel yüklenir, sorgu yolunu etkilemez.
@@ -63,8 +73,13 @@ function execute(task,payload){
     dataset=engine.decodeDataset(payload.buffer);payload.buffer=null;
     // Ek veri (Siparişler: FOB sonrası paketi) sıkıştırılmış tutulur; açılması aşağıda, gerekince.
     if(payload.sidecar){dataset.sidecar=Buffer.from(payload.sidecar);payload.sidecar=null;dataset.bytes+=dataset.sidecar.length*10;}
+    dataset.sidecarRevision=String(payload.sidecarRevision||'');
     loadMs=performance.now()-load;
     cache.set(payload.datasetKey,payload.scopeKey,dataset);
+  }else if(String(payload.sidecarRevision||'')!==String(dataset.sidecarRevision||'')){
+    // Veri kümesi aynı, ek paket değişti: yalnız paket istenir (projeksiyon yeniden gönderilmez).
+    if(!payload.sidecarSwap)return {missing:true,sidecarOnly:true};
+    loadMs=swapSidecar(dataset,payload);
   }
   loadMs+=attachSidecar(dataset,payload.query);
   // Tarih kovaları iş takvimine bağlıdır; her iş kendi takvimini kurar.

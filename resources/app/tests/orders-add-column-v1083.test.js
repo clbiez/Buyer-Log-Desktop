@@ -52,7 +52,8 @@ test('⋯ More Actions menüsü: Orders artık Add Column eylemini alıyor', () 
      çekmecesinin altına taşındı; CP ve Orders aynı komutları alır. */
   const fn = extractFunction(APP, 'renderTableFieldsMenu');
   assert.match(fn, /if\(tableKey==='cp'\|\|tableKey==='orders'\)\{/);
-  assert.match(fn, /if\(action==='column'\)openCpModelColumnModal\(null,done\);/);
+  // Tablo anahtarı da gider: Siparişler'de pencere FOB sonrası kaynağını da listeler (postfob-orders.test.js).
+  assert.match(fn, /if\(action==='column'\)openCpModelColumnModal\(null,done,\{tableKey\}\);/);
   assert.match(fn, /else if\(action==='note'\)void addCpNoteColumn\(done\);/);
   assert.match(fn, /fc\.open\(tableKey,null,done\);/);
   assert.match(APP, /removeColumnActions\('ordersMoreMenu'\);/);

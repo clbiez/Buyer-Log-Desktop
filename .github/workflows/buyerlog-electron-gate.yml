@@ -29,6 +29,18 @@ on:
         description: Sunucu heap bütçesi (MB; <~15 GB RAM makine politikası 3686)
         required: false
         default: '3686'
+      read_model_process:
+        description: "Okuma modeli işçisi modu: boş = uygulama varsayılanı, 0 = iş parçacığı, 1 = ayrı süreç (A/B teşhisi)"
+        required: false
+        default: ''
+      baseline_ref:
+        description: "A/B: karşılaştırılacak temel commit (ör. main SHA). Doluysa temel, aday ve aday iş parçacığı modu AYNI makinede dönüşümlü koşar (runner CPU'ları farklıdır)"
+        required: false
+        default: ''
+      ab_rounds:
+        description: A/B tur sayısı (her turda üç kol; sıra turdan tura döner)
+        required: false
+        default: '3'
   push:
     branches: [claude/windows-electron-gate]
     paths:
@@ -37,13 +49,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: buyerlog-electron-gate-${{ github.ref }}
+  group: buyerlog-electron-gate-${{ github.ref }}-${{ github.event.inputs.ref }}-${{ github.event.inputs.read_model_process }}-${{ github.event.inputs.baseline_ref }}
   cancel-in-progress: true
 jobs:
   electron-gate:
     name: Windows packaged BuyerLog.exe gate
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: ${{ github.event.inputs.baseline_ref != '' && 150 || 75 }}
     defaults:
       run:
         shell: bash
@@ -53,6 +65,7 @@ jobs:
       ROWS: ${{ github.event.inputs.rows || '30000' }}
       HEAP_MB: ${{ github.event.inputs.heap_mb || '3686' }}
       STRICT_KNOWN: ${{ github.event.inputs.strict_known || 'false' }}
+      BL_READ_MODEL_PROCESS: ${{ github.event.inputs.read_model_process }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,7 +111,52 @@ jobs:
           ls "$RUNNER_TEMP/installed"
           test -f "$RUNNER_TEMP/installed/BuyerLog/BuyerLog.exe"
           test -f "$RUNNER_TEMP/installed/BuyerLog/resources/app/server/watchdog.js"
+      - uses: actions/checkout@v4
+        if: github.event.inputs.baseline_ref != ''
+        with:
+          ref: ${{ github.event.inputs.baseline_ref }}
+          path: ab-baseline
+          persist-credentials: false
+      - name: A/B baseline build and install folder
+        if: github.event.inputs.baseline_ref != ''
+        working-directory: ab-baseline/resources/app
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm run release:build -- --allow-dirty
+          VERSION="$(node -p "require('./package.json').version")"
+          SHA="$(node -p "require('../../.github/installer/runtime.json').sha256")"
+          CREATED="$(git log -1 --format=%cI)"
+          node scripts/build-installer.js --app-zip "dist-updates/BuyerLog-$VERSION.zip" --exe "$RUNNER_TEMP/in/BuyerLog.exe" \
+            --exe-sha256 "$SHA" --runtime-root "$GITHUB_WORKSPACE/ab-baseline" --version "$VERSION" --created-at "$CREATED" --out "$RUNNER_TEMP/installer-base"
+          node -e "require('./electron/update/zip').extractZipSafe(process.argv[1],process.argv[2])" "$RUNNER_TEMP/installer-base/BuyerLog-Kurulum-$VERSION.zip" "$RUNNER_TEMP/installed-base"
+          test -f "$RUNNER_TEMP/installed-base/BuyerLog/BuyerLog.exe"
+      - name: A/B gate rounds on the same runner (baseline / candidate / candidate thread mode)
+        if: github.event.inputs.baseline_ref != ''
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+          ROUNDS: ${{ github.event.inputs.ab_rounds || '3' }}
+        run: |
+          set -uo pipefail
+          GATE="$GITHUB_WORKSPACE/gate-tools/.github/electron-gate"
+          run_arm() { # $1 kol, $2 tur, $3 kurulum, $4 BL_READ_MODEL_PROCESS
+            echo "::group::A/B tur $2 · $1"
+            BL_READ_MODEL_PROCESS="$4" "$3/BuyerLog.exe" "$GATE/gate.js" --app "$3/resources/app" --fixture-app "$GITHUB_WORKSPACE/resources/app" \
+              --out "$RUNNER_TEMP/ab/$1-$2" --rows "$ROWS" --soak-min "$SOAK_MINUTES" --heap-mb "$HEAP_MB" > "$RUNNER_TEMP/ab-$1-$2.log" 2>&1
+            echo "exit=$? $(grep -E 'PASS    G01|PASS    G13|FAIL ' "$RUNNER_TEMP/ab-$1-$2.log" | cut -c1-300)"
+            echo "::endgroup::"
+          }
+          CAND="$RUNNER_TEMP/installed/BuyerLog"; BASE="$RUNNER_TEMP/installed-base/BuyerLog"
+          for r in $(seq 1 "$ROUNDS"); do
+            case $((r % 3)) in
+              1) run_arm base "$r" "$BASE" ''; run_arm cand "$r" "$CAND" "$BL_READ_MODEL_PROCESS"; run_arm cand-thread "$r" "$CAND" 0 ;;
+              2) run_arm cand "$r" "$CAND" "$BL_READ_MODEL_PROCESS"; run_arm cand-thread "$r" "$CAND" 0; run_arm base "$r" "$BASE" '' ;;
+              0) run_arm cand-thread "$r" "$CAND" 0; run_arm base "$r" "$BASE" ''; run_arm cand "$r" "$CAND" "$BL_READ_MODEL_PROCESS" ;;
+            esac
+          done
+          "$CAND/BuyerLog.exe" "$GATE/ab-summary.js" "$RUNNER_TEMP/ab"
       - name: Run gate with packaged BuyerLog.exe (ELECTRON_RUN_AS_NODE)
+        if: github.event.inputs.baseline_ref == ''
         env:
           ELECTRON_RUN_AS_NODE: '1'
         run: |

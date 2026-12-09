@@ -44,13 +44,16 @@
   });
 
   /* kind: usd | ratio | pct | rate | qty. weight: alt satır ağırlıklı ortalamasının
-     satırdaki ağırlık alanı. visible: ilk açılışta görünen dört sütun; diğerleri
-     Alanlar listesinden eklenir. Sıra Alanlar listesindeki sıradır. */
+     satırdaki ağırlık alanı. core: Siparişler'in yerleşik üç sütunu (ürün sahibi
+     kararı 2026-12-09; Odak/Genişletilmiş'e girmez). Diğer metrikler yerleşik
+     sütun DEĞİLDİR: kullanıcı Sütun Ekle → Veri Tabanından Sütun Ekle penceresinde
+     "FOB Sonrası · Gerçekleşen" kaynağından ekler (extras); değerleri aynı paketten
+     gelir. Sıra Alanlar listesindeki sıradır. */
   const METRICS=Object.freeze([
-    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'PF qty',visible:true},
-    {metric:'postFob',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',kind:'usd',weight:'_pfWPostFob',signed:true,visible:true},
-    {metric:'landedToFob',tr:'Landed / FOB',en:'Landed / FOB',kind:'ratio',weight:'_pfWFob',visible:true},
-    {metric:'forecastGap',tr:'Öngörü Sapması',en:'Forecast Variance',kind:'pct',weight:'_pfWForecast',signed:true,visible:true},
+    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'PF qty',core:true},
+    {metric:'postFob',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',kind:'usd',weight:'_pfWPostFob',signed:true},
+    {metric:'landedToFob',tr:'Landed / FOB',en:'Landed / FOB',kind:'ratio',weight:'_pfWFob',core:true},
+    {metric:'forecastGap',tr:'Öngörü Sapması',en:'Forecast Variance',kind:'pct',weight:'_pfWForecast',signed:true,core:true},
     {metric:'landedForecast',tr:'Landed Öngörü',en:'Landed Forecast',kind:'usd',weight:'PF qty'},
     {metric:'fob',tr:'FOB (Küp)',en:'FOB (Cube)',kind:'usd',weight:'PF qty'},
     {metric:'qty',tr:'Küp Adedi',en:'Cube Quantity',kind:'qty'},
@@ -66,6 +69,20 @@
   ].map(item=>Object.freeze({...item,k:PREFIX+item.metric})));
   const BY_KEY=new Map(METRICS.map(item=>[item.k,item]));
   const BY_METRIC=new Map(METRICS.map(item=>[item.metric,item]));
+  /* Yüzde metriklerinin (Öngörü Sapması) aykırı sınırı satıra tek paylaşılan
+     metin olarak yazılır: "alt|üst|Q1|Q3|n" (yüzde puanı). Sınır paketteki TÜM
+     satırlardan hesaplanır (filtreden bağımsız; sunucu ve tarayıcıda aynı). */
+  function bandField(item){return '_pfBand_'+item.metric;}
+  function bandOf(item,row){
+    const text=row&&row[bandField(item)];
+    if(typeof text!=='string')return null;
+    const [lower,upper,q1,q3,sample]=text.split('|').map(Number);
+    return [lower,upper,q1,q3,sample].every(Number.isFinite)?{lower,upper,q1,q3,sample}:null;
+  }
+  function isAnomaly(item,row){
+    const value=row?row[item.k]:null,band=item&&item.kind==='pct'?bandOf(item,row):null;
+    return Boolean(band&&finite(value)&&(value<band.lower||value>band.upper));
+  }
   const WIDTH={usd:9,ratio:8,pct:9,rate:8,qty:8};
 
   let refreshMeta=null,packFetchedAt=null;
@@ -81,6 +98,22 @@
     return format.format(value);
   }
   const finite=value=>typeof value==='number'&&Number.isFinite(value);
+  /* Aykırı değer (anomali) kuralı — Tukey sınırı: Q1 − 1,5×IQR … Q3 + 1,5×IQR
+     (doğrusal ara değerli çeyrekler). Eşik veriden gelir; elle seçilmiş sabit
+     yanlış alarm üretmez. Küçük örnekte (< 8 değer) üretilmez. Genel Bakış
+     FOB Sonrası widget'ı (postfob-analysis.js outlierBounds) aynı fonksiyonu
+     kullanır: kural tek yerde. */
+  const MIN_TUKEY_SAMPLE=8;
+  function quantile(sorted,p){
+    const index=(sorted.length-1)*p,low=Math.floor(index),high=Math.ceil(index);
+    return sorted[low]+(sorted[high]-sorted[low])*(index-low);
+  }
+  function tukeyBounds(values){
+    const sorted=(Array.isArray(values)?values:[]).filter(finite).sort((a,b)=>a-b);
+    if(sorted.length<MIN_TUKEY_SAMPLE)return null;
+    const q1=quantile(sorted,0.25),q3=quantile(sorted,0.75),iqr=q3-q1;
+    return {q1,q3,median:quantile(sorted,0.5),upper:q3+1.5*iqr,lower:q1-1.5*iqr,sample:sorted.length};
+  }
 
   function def(key){return BY_KEY.get(String(key||''))||null;}
   function isColumn(key){return BY_KEY.has(String(key||''));}
@@ -94,11 +127,15 @@
     return Boolean(user&&Array.isArray(user.capabilities)&&user.capabilities.includes('OAB.VIEW'));
   }
 
-  // ORDERS_COLS girdileri. type 'num': sıralama/filtre okuma modelinde de desteklenir.
-  function columns(){
-    return METRICS.map(item=>({k:item.k,label:item.tr,labelTr:item.tr,labelEn:item.en,type:'num',weight:WIDTH[item.kind]||8,
-      group:GROUP,postfob:true,...(item.kind==='qty'?{qty:true}:{}),...(item.visible?{}:{defaultHidden:true})}));
+  // ORDERS_COLS girdileri: üç temel sütun + kullanıcının eklediği metrikler (extra: sütun
+  // anahtarları). type 'num': sıralama/filtre okuma modelinde de desteklenir.
+  function columns(extra){
+    const chosen=new Set(Array.isArray(extra)?extra:[]);
+    return METRICS.filter(item=>item.core||chosen.has(item.k)).map(item=>({k:item.k,label:item.tr,labelTr:item.tr,labelEn:item.en,type:'num',weight:WIDTH[item.kind]||8,
+      group:GROUP,postfob:true,...(item.kind==='qty'?{qty:true}:{}),...(item.core?{}:{postfobExtra:true})}));
   }
+  // Sütun Ekle penceresinde seçilebilen (yerleşik olmayan) metrikler.
+  function extras(){return METRICS.filter(item=>!item.core);}
 
   function format(item,value,lang){
     if(!item||!finite(value))return '';
@@ -140,7 +177,8 @@
     if(!item)return '<td></td>';
     const value=row?row[item.k]:null;
     const text=format(item,value,lang);
-    const tone=item.kind==='pct'&&finite(value)&&Math.abs(value)>=0.05?(value>0?' pfOver':' pfUnder'):'';
+    // Yalnız aykırı (Tukey sınırı dışı) yüzde değerleri kırmızı; diğerleri nötr (ürün sahibi, 2026-12-08).
+    const tone=isAnomaly(item,row)?' pfAnomaly':'';
     const empty=text?'':' pfEmpty';
     return `<td class="num pfCell${tone}${empty}" data-bl-price-field="${escapeHtml(item.k)}">${text?escapeHtml(text):'<span class="pfDash" aria-hidden="true">—</span>'}</td>`;
   }
@@ -170,6 +208,15 @@
       if(BY_METRIC.has(name))metrics.push([j,PREFIX+name,Object.hasOwn(PERCENT_DIGITS,name)?PERCENT_DIGITS[name]:null]);
       else if(Object.hasOwn(ROW_WEIGHT_FIELDS,name))weights.push([j,ROW_WEIGHT_FIELDS[name]]);
     });
+    // Yüzde metriklerinin aykırı sınırı: paketteki tüm satırlar, satıra yazılan (yuvarlanmış) birimde.
+    const bands=[];
+    pack.fields.forEach((name,j)=>{
+      const item=BY_METRIC.get(name);if(!item||item.kind!=='pct')return;
+      const percent=Object.hasOwn(PERCENT_DIGITS,name)?PERCENT_DIGITS[name]:3,values=[];
+      for(let i=0;i<pack.keys.length;i++){const value=pack.values[i*width+j];if(value!=null&&Number.isFinite(value))values.push(round(value*100,percent));}
+      const bounds=tukeyBounds(values);
+      if(bounds)bands.push([j,bandField(item),[bounds.lower,bounds.upper,bounds.q1,bounds.q3].map(value=>round(value,3)).concat(bounds.sample).join('|')]);
+    });
     let matched=0;
     for(const row of rows){
       if(!row)continue;
@@ -179,6 +226,7 @@
       matched+=1;
       const base=i*width;
       for(const [j,field,percent] of metrics){const value=pack.values[base+j];if(value!=null)row[field]=percent==null?value:round(value*100,percent);}
+      for(const [j,field,text] of bands)if(pack.values[base+j]!=null)row[field]=text;
       for(const [j,field] of weights){const value=pack.values[base+j];if(value>0)row[field]=value;}
       if(models[i])row._pfModels=models[i];
     }
@@ -210,6 +258,13 @@
     return keys.some(ownKey);
   }
 
+  /* attach'ın yazdığı tüm alanlar. detach bunları siler (yerine undefined
+     yazar: işçideki 100k satırın nesne şekli bozulmaz, JSON'a girmez). */
+  const ROW_FIELDS=Object.freeze([...METRICS.map(item=>item.k),...Object.values(ROW_WEIGHT_FIELDS),...METRICS.filter(item=>item.kind==='pct').map(bandField),'_pfModels','_pfState']);
+  function detach(rows){
+    if(!Array.isArray(rows))return;
+    for(const row of rows){if(!row)continue;for(const field of ROW_FIELDS)if(row[field]!==undefined)row[field]=undefined;}
+  }
   function setRefreshMeta(meta){refreshMeta=meta&&typeof meta==='object'?{...meta}:null;}
   // Tam satır yolunda eklenen paketin alınma zamanı: ipucu gösterilen verinin tarihini söyler.
   function notePack(pack){packFetchedAt=pack&&typeof pack.fetchedAt==='string'?pack.fetchedAt:null;}
@@ -227,7 +282,8 @@
     const at=packFetchedAt||refreshMeta&&(refreshMeta.fetchedAt||refreshMeta.keptAt);
     const when=at&&!Number.isNaN(Date.parse(at))?new Date(at).toLocaleString(isEn(lang)?'en-GB':'tr-TR',{dateStyle:'short',timeStyle:'short'}):'';
     const kept=refreshMeta&&refreshMeta.kept?T(lang,' · son yenilemede küpe ulaşılamadı, önceki veri gösteriliyor',' · the cube was unreachable on the last refresh; previous data is shown'):'';
-    return T(lang,'Kaynak: ','Source: ')+CATALOG+(when?T(lang,' · alındı ',' · fetched ')+when:'')+kept;
+    const pending=refreshMeta&&refreshMeta.state==='pending'?T(lang,' · arka planda güncelleniyor',' · updating in the background'):'';
+    return T(lang,'Kaynak: ','Source: ')+CATALOG+(when?T(lang,' · alındı ',' · fetched ')+when:'')+kept+pending;
   }
   function keyLine(row,lang){
     const order=String(row&&row['Order Code']||'').trim(),colour=String(row&&row['C.Code']||'').trim();
@@ -266,6 +322,13 @@
         const check=(actual-forecast)/forecast*100;
         lines.push(`= (${usd('landedActual')} − ${usd('landedForecast')}) ÷ ${usd('landedForecast')} = ${format(item,check,lang)}`);
         if(finite(value)&&Math.abs(check-value)>=0.05)lines.push(T(lang,'Not: bazı model satırlarında öngörü veya gerçekleşen yok; sapma yalnız ikisi de olan adetten hesaplandı.','Note: some model lines lack a forecast or actual; the variance uses only the quantity that has both.'));
+      }
+      const band=bandOf(item,row);
+      if(band){
+        const pct=v=>format(item,v,lang),range=`${pct(band.lower)} … ${pct(band.upper)}`,n=number(band.sample,0,lang);
+        lines.push(isAnomaly(item,row)
+          ?T(lang,`Anomali: normal aralık ${range} dışında (Tukey: Q1 ${pct(band.q1)}, Q3 ${pct(band.q3)} ± 1,5×IQR; ${n} sipariş+renk satırı)`,`Anomaly: outside the normal range ${range} (Tukey: Q1 ${pct(band.q1)}, Q3 ${pct(band.q3)} ± 1.5×IQR; ${n} order+colour lines)`)
+          :T(lang,`Normal aralık: ${range} (Tukey: Q1 ${pct(band.q1)}, Q3 ${pct(band.q3)} ± 1,5×IQR; ${n} sipariş+renk satırı)`,`Normal range: ${range} (Tukey: Q1 ${pct(band.q1)}, Q3 ${pct(band.q3)} ± 1.5×IQR; ${n} order+colour lines)`));
       }
       footer=T(lang,'Alt ortalama: Σ adet×(gerçekleşen − öngörü) ÷ Σ adet×öngörü','Footer average: Σ qty×(actual − forecast) ÷ Σ qty×forecast');
     }else if(item.metric==='landedToFob'||item.metric==='integralToFob'){
@@ -314,6 +377,6 @@
     return T(lang,'küp adedi ağırlıklı','weighted by cube quantity');
   }
 
-  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
-    orderKey,colourKey,lineKey,isPack,attach,queryNeeds});
+  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,extras,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
+    orderKey,colourKey,lineKey,isPack,attach,detach,queryNeeds,tukeyBounds,isAnomaly,MIN_TUKEY_SAMPLE});
 });

@@ -14077,8 +14077,7 @@ html[data-ui-system="manifest"] #ordersTable tr.ordersPassiveRow:hover td {
 /* Siparişler · FOB Sonrası · Gerçekleşen (postfob-orders-view.js). Öngörü
    sapması: gerçekleşen öngörünün üstündeyse uyarı, altındaysa başarı tonu. */
 #ordersTable td.pfCell {font-variant-numeric:tabular-nums;cursor:help}
-#ordersTable td.pfCell.pfOver {color:var(--ui-danger)}
-#ordersTable td.pfCell.pfUnder {color:var(--ui-success)}
+#ordersTable td.pfCell.pfAnomaly {color:var(--ui-danger);font-weight:600}
 #ordersTable td.pfCell .pfDash {color:var(--ui-text-muted);opacity:.6}
 html[data-ui-system="manifest"] #cpProdStatusBtn.prepareEmailBusy {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }

@@ -24,9 +24,15 @@ const QUERY_LANE_TASKS=Object.freeze(new Set(['read-model-query','read-model-ord
 const QUERY_LANE_MODULES=Object.freeze(new Set(['orders']));
 function queryLaneEnabled(env=process.env){return String(env.BL_READ_MODEL_QUERY_LANE??'1')!=='0';}
 function usesQueryLane(task,module){return QUERY_LANE_TASKS.has(task)&&QUERY_LANE_MODULES.has(module);}
+/* Ayrı süreç (8.0.41): okuma modeli işçileri (ana + Siparişler şeridi) sunucuyla
+   ortak ~4 GB Electron heap kafesini paylaşmaz (lib/process-worker.js). Sahada
+   işçiler kendi 1 GiB sınırında kalırken toplam kafes dolup sunucu düşüyordu.
+   Geri dönüş: BL_READ_MODEL_PROCESS=0 → worker_threads (önceki davranış). */
+function processIsolationEnabled(env=process.env){return String(env.BL_READ_MODEL_PROCESS??'1')!=='0';}
 function readModelPoolOptions(env=process.env){
   const mb=Number(env.BL_READ_MODEL_MEMORY_MB);
   return {workerFile:path.join(__dirname,'read-model-worker.js'),maxWorkers:1,maxPending:32,timeoutMs:60000,
+    ...(processIsolationEnabled(env)?{WorkerClass:require('../process-worker').ProcessWorker}:{}),
     // Varsayılan: 1 GiB veya makine belleğinin 1/4'ü (hangisi küçükse), en az 256 MiB.
     memoryBudgetBytes:Number.isFinite(mb)&&mb>=128&&mb<=4096?Math.floor(mb)*MiB:Math.max(256*MiB,Math.min(1024*MiB,Math.floor(os.totalmem()/4)))};
 }
@@ -139,4 +145,4 @@ async function closeReadModelPool(){
   const current=[pool,lanePool].filter(Boolean);pool=null;lanePool=null;
   await Promise.all(current.map(p=>p.close()));
 }
-module.exports={getReadModelPool,getReadModelQueryLanePool,createQueryLanePool,withLocalFallback,laneIdleMs,closeReadModelPool,readModelPoolOptions,queryLaneEnabled,usesQueryLane,QUERY_LANE_TASKS};
+module.exports={getReadModelPool,getReadModelQueryLanePool,createQueryLanePool,withLocalFallback,laneIdleMs,closeReadModelPool,readModelPoolOptions,processIsolationEnabled,queryLaneEnabled,usesQueryLane,QUERY_LANE_TASKS};
