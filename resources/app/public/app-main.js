@@ -7105,7 +7105,8 @@ async function removeCpModelColumn(id,rerenderFn){
   }catch(err){showToast((appLang==='en'?'Column could not be removed: ':'Sütun kaldırılamadı: ')+(err.message||err));}
 }
 
-async function openCpModelColumnModal(editId,rerenderFn,{tableKey='cp'}={}){
+async function openCpModelColumnModal(editId,rerenderFn,options){
+  const tableKey=options&&options.tableKey||'cp';
   document.getElementById('_cpModelColumnModal')?.remove();
   try{await modelConnLoad();}catch(err){showToast(err.message||String(err));return;}
   const existing=editId?CP_MODEL_COLUMN_DEFS.find(d=>d.id===editId):null;

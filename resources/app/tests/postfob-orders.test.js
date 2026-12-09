@@ -356,7 +356,7 @@ test('Sütun Ekle → Veri Tabanından: Siparişler\'de FOB sonrası kaynağı; 
   const fnOf = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\n}', start) + 2); };
   assert.match(fnOf('ordersColumnsFromCp'), /postfob\.columns\(ordersPostfobExtraKeys\(\)\)/);
   const modal = fnOf('openCpModelColumnModal');
-  assert.match(modal, /^function openCpModelColumnModal\(editId,rerenderFn,\{tableKey='cp'\}=\{\}\)\{/);
+  assert.match(modal, /^function openCpModelColumnModal\(editId,rerenderFn,options\)\{\n  const tableKey=options&&options\.tableKey\|\|'cp';/);
   assert.match(modal, /tableKey==='orders'&&!editId&&window\.BLPostFobOrders\?\.allowed\(\)/, 'yalnız Siparişler ve yetkili kullanıcı');
   assert.match(modal, /BLPostFobOrders\.extras\(\)\.filter\(item=>!ordersPostfobExtraKeys\(\)\.includes\(item\.k\)\)/, 'eklenmiş metrik tekrar listelenmez');
   assert.match(modal, /'Post-FOB · Actual \(calculated from the cube\)':'FOB Sonrası · Gerçekleşen \(küpten hesaplanan\)'/);
