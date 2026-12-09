@@ -8265,6 +8265,16 @@ function dateBucketLabel(key, gran){
      single        true ise tek seçim kipi: kutular radyo gibi davranır,
                    "Geçerli Seçime Ekle" gösterilmez (tek değerde anlamı yok)
      removeLabel   "Filtreyi Kaldır" yerine yazılacak metin
+     titleFor      (deger) => satır ipucu (opsiyonel)
+     emptyText     Liste boşken gösterilecek metin (ör. "Değerler yükleniyor…")
+     note          Liste altında kalıcı not (ör. kesik liste uyarısı)
+     complete      false: değer listesi eksik (yükleniyor/kesik); "hepsi seçili =
+                   filtre yok" kuralı mevcut filtreyi kaldırmaz
+     maxSelected   Kaydedilebilecek en çok değer; aşan seçim uygulanmaz,
+                   uyarı gösterilir (değerler sessizce kesilmez)
+     onSearch      (metin) => void — uzak aramalı listeler için (yerel süzme yine çalışır)
+   Dönen panel.valueFilter.setValues(degerler, {note, emptyText, complete}) değerleri sonradan
+   yükleyen widget'lar içindir: işaretler ve arama korunur (tarih kipinde yok).
 --------------------------------------------------------------------------- */
 const GRAN_LABELS_FP = {year:'Yıl', month:'Ay', week:'Hafta', day:'Gün'};
 
@@ -8304,17 +8314,25 @@ function openValueFilterPanel(opts){
   document.body.appendChild(panel);
   _openFilterPanel = panel;
 
-  function checklistHtml(gran){
+  // prior: yeniden çizimde kullanıcının o ana dek değiştirdiği işaretler (deger → bool).
+  function itemsHtml(gran, prior){
     const vals = valuesFor(gran);
     const active = activeFor(gran);
+    if(!vals.length && opts.emptyText) return `<div class="cfpEmpty">${escapeHtml(opts.emptyText)}</div>`;
+    return vals.map((v,index)=>{
+      const disp = String(labelFor(v, gran));
+      const checked = prior && prior.has(String(v)) ? prior.get(String(v)) : (single ? selected.has(v) : (selected.size===0 || selected.has(v)));
+      const faded = active && !active.has(v);
+      const tip = typeof opts.titleFor==='function' ? String(opts.titleFor(v)||'') : '';
+      return `<label class="cfpItem${faded?' cfpFaded':''}" data-filter-order="${index}" data-txt="${escapeHtml(disp.toLowerCase())}"${tip?` title="${escapeHtml(tip)}"`:''}><input type="checkbox" value="${escapeHtml(v)}" ${checked?'checked':''}> ${escapeHtml(disp)||(tr?'(boş)':'(blank)')}</label>`;
+    }).join('');
+  }
+  function checklistHtml(gran){
     return `<input type="text" class="cfpSearch" placeholder="${tr?'Ara…':'Search…'}">
       <div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">${tr?'Tümü':'All'}</button><button type="button" class="cfpAll" data-v="none">${tr?'Temizle':'Clear'}</button></div>
-      <div class="cfpList">${vals.map((v,index)=>{
-        const disp = String(labelFor(v, gran));
-        const checked = single ? selected.has(v) : (selected.size===0 || selected.has(v));
-        const faded = active && !active.has(v);
-        return `<label class="cfpItem${faded?' cfpFaded':''}" data-filter-order="${index}" data-txt="${escapeHtml(disp.toLowerCase())}"><input type="checkbox" value="${escapeHtml(v)}" ${checked?'checked':''}> ${escapeHtml(disp)||'(boş)'}</label>`;
-      }).join('')}</div>
+      <div class="cfpList">${itemsHtml(gran, null)}</div>
+      <div class="cfpNote"${opts.note?'':' hidden'}>${escapeHtml(opts.note||'')}</div>
+      <div class="cfpLimitNote" role="status" hidden></div>
       <div class="cfpApplyRow">
         <button type="button" class="cfpApplySelection">${tr?'Uygula':'Apply'}</button>
         ${single?'':`<button type="button" class="cfpAddSelection">${tr?'Geçerli Seçime Ekle':'Add to Current'}</button>`}
@@ -8334,34 +8352,59 @@ function openValueFilterPanel(opts){
     const next = new Set([...base, ...chosen]);
     const allVals = valuesFor(gran);
     // Hepsi seçiliyse filtre yok demektir (tek seçim kipinde geçerli değil).
-    if(!single && next.size===allVals.length) next.clear();
+    // Liste eksikse (yükleniyor / kesik) bu yalnız zaten filtre yokken geçerlidir;
+    // aksi hâlde mevcut seçim, listede görünmeyen değerler yüzünden kaldırılmaz.
+    const listComplete = opts.complete!==false;
+    if(!single && next.size===allVals.length && (listComplete || selected.size===0)) next.clear();
+    const max = Number(opts.maxSelected);
+    if(Number.isFinite(max) && max>0 && next.size>max){
+      const limitNote = bodyEl.querySelector('.cfpLimitNote');
+      if(limitNote){
+        limitNote.hidden = false;
+        limitNote.textContent = tr
+          ? `En fazla ${max} değer seçilebilir (${next.size} seçili). Aramayla daraltın; tüm değerler için Filtreyi Kaldır'ı kullanın.`
+          : `Up to ${max} values can be selected (${next.size} selected). Narrow with search; to include every value, use Remove Filter.`;
+      }
+      return;
+    }
     if(typeof opts.onApply==='function') opts.onApply(next, gran);
     closeHeaderFilter();
   }
 
+  function filterBySearch(bodyEl){
+    const searchInp = bodyEl.querySelector('.cfpSearch');
+    const terms = parseTableSearchTerms(searchInp?.value || '');
+    bodyEl.querySelectorAll('.cfpItem').forEach(it=>{ it.style.display = tableSearchMatches(it.dataset.txt,terms,{plainMode:'contains'}) ? '' : 'none'; });
+  }
   function wireList(bodyEl, gran){
     if(merchField) window.BLMerchHierarchy.decorate(bodyEl, merchField);
     const visibleCbs = ()=>[...bodyEl.querySelectorAll('.cfpItem')].filter(it=>it.style.display!=='none').map(it=>it.querySelector('input'));
-    bodyEl.querySelector('.cfpList')?.addEventListener('change',e=>{if(e.target.matches('input[type="checkbox"]'))pinCheckedFilterChoices(bodyEl);});
+    const hideLimit = ()=>{ const n = bodyEl.querySelector('.cfpLimitNote'); if(n) n.hidden = true; };
+    bodyEl.querySelector('.cfpList')?.addEventListener('change',e=>{
+      const cb = e.target;
+      if(!cb.matches('input[type="checkbox"]')) return;
+      hideLimit();
+      if(single){
+        // Tek seçim: bir kutu işaretlenince diğerleri temizlenir ve seçim hemen uygulanır.
+        if(!cb.checked){ pinCheckedFilterChoices(bodyEl); return; }
+        bodyEl.querySelectorAll('.cfpItem input').forEach(o=>{ if(o!==cb) o.checked=false; });
+        applyFromBody(bodyEl, gran, false);
+        return;
+      }
+      pinCheckedFilterChoices(bodyEl);
+    });
     pinCheckedFilterChoices(bodyEl);
-    bodyEl.querySelector('[data-v="all"]')?.addEventListener('click', ()=>visibleCbs().forEach(c=>c.checked=true));
-    bodyEl.querySelector('[data-v="none"]')?.addEventListener('click', ()=>visibleCbs().forEach(c=>c.checked=false));
+    bodyEl.querySelector('[data-v="all"]')?.addEventListener('click', ()=>{ hideLimit(); visibleCbs().forEach(c=>c.checked=true); });
+    bodyEl.querySelector('[data-v="none"]')?.addEventListener('click', ()=>{ hideLimit(); visibleCbs().forEach(c=>c.checked=false); });
     const searchInp = bodyEl.querySelector('.cfpSearch');
     if(searchInp){
       bindTableSearchClipboardPaste(searchInp);
       searchInp.addEventListener('input', ()=>{
-        const terms = parseTableSearchTerms(searchInp.value);
-        bodyEl.querySelectorAll('.cfpItem').forEach(it=>{ it.style.display = tableSearchMatches(it.dataset.txt,terms,{plainMode:'contains'}) ? '' : 'none'; });
+        hideLimit();
+        filterBySearch(bodyEl);
+        if(typeof opts.onSearch==='function') opts.onSearch(searchInp.value);
       });
       searchInp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); applyFromBody(bodyEl, gran, false); } });
-    }
-    if(single){
-      // Tek seçim: bir kutu işaretlenince diğerleri temizlenir ve seçim hemen uygulanır.
-      bodyEl.querySelectorAll('.cfpItem input').forEach(cb=>cb.addEventListener('change', ()=>{
-        if(!cb.checked) return;
-        bodyEl.querySelectorAll('.cfpItem input').forEach(o=>{ if(o!==cb) o.checked=false; });
-        applyFromBody(bodyEl, gran, false);
-      }));
     }
     bodyEl.querySelector('.cfpApplySelection')?.addEventListener('click', ()=>applyFromBody(bodyEl, gran, false));
     bodyEl.querySelector('.cfpAddSelection')?.addEventListener('click', ()=>applyFromBody(bodyEl, gran, true));
@@ -8375,6 +8418,28 @@ function openValueFilterPanel(opts){
   if(!isDate){
     panel.innerHTML = titleHtml + checklistHtml(null);
     wireList(panel, null);
+    // Değerleri sonradan gelen listeler (Genel Bakış widget'ları): kullanıcının
+    // işaretleri, arama ve sabitlenen seçililer yeniden çizimde korunur.
+    panel.valueFilter = {
+      setValues(nextValues, extra){
+        if(!panel.isConnected || _openFilterPanel!==panel) return false;
+        if(Array.isArray(nextValues)) opts.values = nextValues;
+        if(extra && 'emptyText' in extra) opts.emptyText = extra.emptyText;
+        if(extra && 'complete' in extra) opts.complete = extra.complete;
+        const list = panel.querySelector('.cfpList');
+        const prior = new Map([...panel.querySelectorAll('.cfpItem input')].map(i=>[i.value, i.checked]));
+        if(list) list.innerHTML = itemsHtml(null, prior);
+        if(extra && 'note' in extra){
+          const note = panel.querySelector('.cfpNote');
+          if(note){ note.textContent = extra.note || ''; note.hidden = !extra.note; }
+        }
+        if(merchField) window.BLMerchHierarchy.decorate(panel, merchField);
+        filterBySearch(panel);
+        pinCheckedFilterChoices(panel);
+        window.positionBuyerLogPopup?.(panel,opts.anchorEl,{gap:5});
+        return true;
+      },
+    };
   } else {
     panel.innerHTML = titleHtml + opts.granularities.map(g=>`
       <div class="cfpDrawer">
@@ -8415,6 +8480,60 @@ function openValueFilterPanel(opts){
     panel.style.top=(rect.bottom+5)+'px';
   }
   panel.querySelector('.cfpSearch')?.focus();
+  return panel;
+}
+/* Genel Bakış widget filtreleri (OAB Küp, FOB Sonrası, TR/YD, INTAKE): CP ile
+   aynı panel; değerler kaynaktan sonradan gelir. Tek yerde:
+   - İlk liste = yüklü satırlardaki değerler + mevcut seçim; kaynak yanıtı birleşir.
+   - Yazılan arama kaynakta da aranır (ilk liste kesik olabilir); eski yanıt
+     yenisinin üzerine yazmaz, hiçbir değer kaybolmaz.
+   - Liste kesikse not görünür ve "hepsi seçili = filtre yok" kuralı mevcut
+     filtreyi kaldırmaz (openValueFilterPanel complete:false).
+   opts: openValueFilterPanel seçenekleri + initialValues, sortValues(list),
+         fetchValues(arama) => Promise<{values, truncated, limit}> (yoksa liste tamdır). */
+function openRemoteValueFilterPanel(opts){
+  const tr = appLang!=='en';
+  const selected = new Set(opts.selected || []);
+  const sort = typeof opts.sortValues==='function' ? opts.sortValues : (list=>list);
+  const canFetch = typeof opts.fetchValues==='function';
+  let values = sort([...new Set([...(opts.initialValues || []), ...selected])]);
+  let baseComplete = !canFetch, requestSeq = 0, searchTimer = 0, panel = null;
+  const truncation = new Map();
+  const noMatch = opts.emptyText || (tr?'Eşleşen değer yok.':'No matching value.');
+  const noteFor = needle => {
+    const info = truncation.get(needle);
+    if(!info || !info.truncated) return '';
+    const n = Number(info.limit).toLocaleString(tr?'tr-TR':'en-US');
+    return tr ? `İlk ${n} değer gösteriliyor; aramayı daraltın.` : `Showing the first ${n} values; narrow the search.`;
+  };
+  const fetchFor = needle => {
+    const seq = ++requestSeq;
+    return Promise.resolve().then(()=>opts.fetchValues(needle)).then(result=>{
+      const got = Array.isArray(result && result.values) ? result.values : [];
+      values = sort([...new Set([...values, ...got])]);
+      truncation.set(needle, { truncated: Boolean(result && result.truncated), limit: Number(result && result.limit) || got.length });
+      if(needle==='') baseComplete = !(result && result.truncated);
+      if(seq!==requestSeq) return;
+      panel?.valueFilter?.setValues(values, { note: noteFor(needle), emptyText: noMatch, complete: baseComplete });
+    }).catch(error=>{
+      if(seq!==requestSeq) return;
+      panel?.valueFilter?.setValues(values, { emptyText: values.length ? noMatch : ((error && error.message) || (tr?'Değerler alınamadı.':'Values could not be loaded.')) });
+    });
+  };
+  panel = openValueFilterPanel({
+    ...opts,
+    values,
+    selected,
+    complete: !canFetch,
+    emptyText: canFetch ? (tr?'Değerler yükleniyor…':'Loading values…') : noMatch,
+    onSearch: canFetch ? raw=>{
+      clearTimeout(searchTimer);
+      const needle = String(raw || '').trim();
+      if(needle) searchTimer = setTimeout(()=>void fetchFor(needle), 300);
+      else { requestSeq += 1; panel?.valueFilter?.setValues(null, { note: noteFor('') }); }
+    } : null,
+  });
+  if(canFetch) void fetchFor('');
   return panel;
 }
 
