@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "orders-read-model-process-budget",
+      "type": "fix",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "Siparişler büyük veride \"bellek bütçesine sığmıyor\" hatası vermiyor",
+        "en": "Orders no longer fails with \"exceeds the memory budget\" on large data"
+      },
+      "body": {
+        "tr": "Sipariş verisi büyük olan bilgisayarlarda Siparişler ekranı \"İşlem bellek bütçesine sığmıyor\" diyerek açılmıyordu. Hesaplama ayrı süreçte yapıldığından bellek sınırı makine belleğine göre yükseltildi (en fazla 3 GB). Ayrı süreç yine de belleği aşarsa iş artık Buyer Log sunucusuna aktarılmaz; sunucu çökme riski olmadan hata gösterilir ve Tekrar dene ile yeniden denenebilir.",
+        "en": "On computers with large order data the Orders screen failed to open with \"Operation exceeds the memory budget\". Because the calculation runs in a separate process, its memory limit now follows the computer's memory (up to 3 GB). If the separate process still runs out of memory, the work is no longer moved into the Buyer Log server: an error is shown without risking a server crash, and Retry tries again."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
