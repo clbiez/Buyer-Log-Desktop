@@ -100,7 +100,10 @@ test('source contract: two-option selector, NON-DTR control, persisted and cache
 });
 
 test('split portfolio detail: important columns visible, the rest default-hidden but selectable', () => {
-  assert.match(LFL, /const LFL_SPLIT_DEFAULT_VISIBLE=new Set\(\['orderCode','modelName','manufacturer','inStore','fob','lflMetricValue','quantity'\]\);/);
+  assert.match(LFL, /const LFL_SPLIT_DEFAULT_VISIBLE=new Set\(\['__report_identity','__report_supplier','inStore','fob','lflMetricValue','quantity','amount'\]\);/);
+  // Alt detay raporunun Rapor görünümüyle aynı projeksiyon motoru.
+  assert.match(LFL, /layout\.project\(base,'lfl',window\.BLCanonicalFields,labels\)/);
+  assert.match(LFL, /<div class="blDetailReportPrimary">/);
   assert.match(LFL, /defaultHidden:col\.defaultHidden===true/);
   const APP = fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8');
   assert.match(APP, /defaultHidden:c\.defaultHidden===true,\n    _genericIndex:index,/);
