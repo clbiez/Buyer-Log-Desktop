@@ -1083,61 +1083,39 @@
     search.focus({ preventScroll: true });
   }
 
+  /* Değer filtresi CP sütun filtresiyle aynı ortak paneli kullanır
+     (app-main openRemoteValueFilterPanel); yazılan arama kaynakta da aranır. */
   function openFilter(button, field) {
     closePopover();
-    const popover = document.createElement('div');
-    popover.className = 'oabLocalFilterAddPopover intakeFilterPopover';
-    popover.setAttribute('role', 'dialog');
-    const selected = new Set(Array.isArray(query().filterValues && query().filterValues[field.id]) ? query().filterValues[field.id] : []);
-    const localValues = valuesFromRows(field);
-    let availableValues = localValues;
-    popover.innerHTML = `<div class="intakeFilterPopoverTitle">${esc(fieldLabel(field))}</div><input type="search" class="intakeFilterSearch" placeholder="${esc(text('Değerlerde ara…', 'Search values…'))}"><div class="intakeFilterValues"><div class="intakeConfigEmpty">${esc(text('Değerler yükleniyor…', 'Loading values…'))}</div></div><div class="intakeFilterActions"><button type="button" class="tbtn" data-intake-clear>${esc(text('Temizle', 'Clear'))}</button><button type="button" class="tbtn primary" data-intake-apply>${esc(text('Uygula', 'Apply'))}</button></div>`;
-    document.body.appendChild(popover);
-    state.popover = popover;
-    button.setAttribute('aria-expanded', 'true');
-    // Ortak yerleştirici: değerler yüklenip panel büyüyünce de pencere içinde kalır.
-    window.BLFloatingPlacement?.place(popover, button);
-    const list = popover.querySelector('.intakeFilterValues');
-    const search = popover.querySelector('.intakeFilterSearch');
-
-    // MAG/MMYG/Marka Müdürlüğü: değerin altında hiyerarşi bağlamı; arama ad ve müdürlükle de eşleşir.
-    const merchField = [field.id, field.name, fieldLabel(field)].map(ref => window.BLMerchHierarchy?.fieldOf?.(ref) || '').find(Boolean) || '';
-    const merchHay = value => merchField ? ' ' + window.BLMerchHierarchy.searchText(merchField, value) : '';
-    const draw = () => {
-      const top = list.scrollTop;
-      const filter = clean(search.value).toLocaleLowerCase(isEnglish() ? 'en' : 'tr');
-      const visible = availableValues.filter(value => !filter || (value + merchHay(value)).toLocaleLowerCase(isEnglish() ? 'en' : 'tr').includes(filter))
-        .sort((a,b)=>Number(selected.has(b))-Number(selected.has(a)));
-      list.innerHTML = visible.length ? visible.map(value => `<label class="intakeFilterOption"><input type="checkbox" value="${esc(value)}"${selected.has(value) ? ' checked' : ''}><span>${esc(value)}</span></label>`).join('') : `<div class="intakeConfigEmpty">${esc(text('Eşleşen değer yok.', 'No matching value.'))}</div>`;
-      if (merchField) window.BLMerchHierarchy.decorate(list, merchField, { item: '.intakeFilterOption', text: 'span', searchAttr: 'blMerchSearch' });
-      list.scrollTop = top;
-    };
-    draw();
-    search.addEventListener('input', draw);
-    popover.addEventListener('change', event => { if (event.target.matches('input[type="checkbox"]')) { event.target.checked ? selected.add(event.target.value) : selected.delete(event.target.value); draw(); } });
-    // Tümünü seç / seçimi kaldır: görünen değerler; 1000 sınırı aşılırsa Uygula kapanır (sessiz kesme yok).
-    window.BLFilterValueSelect?.attach({ popover, list, selected, redraw: draw, max: 1000, text });
-    popover.querySelector('[data-intake-clear]').addEventListener('click', () => { selected.clear(); draw(); });
-    popover.querySelector('[data-intake-apply]').addEventListener('click', async () => {
+    if (typeof window.openRemoteValueFilterPanel !== 'function') return;
+    const current = query().filterValues && query().filterValues[field.id];
+    const commit = selected => {
       const next = clone(state.viewConfig);
       next.query.filterValues = { ...(next.query.filterValues || {}) };
       if (selected.size) next.query.filterValues[field.id] = [...selected].slice(0, 1000); else delete next.query.filterValues[field.id];
       // Kullanıcı bu filtreyi elle belirledi; artık Genel Bakış senkronuna ait değil.
       releaseOverviewFilter(next, field.id);
-      closePopover();
       void saveView(next);
+    };
+    window.openRemoteValueFilterPanel({
+      anchorEl: button,
+      title: fieldLabel(field),
+      columnKey: field.id,
+      merchField: [field.id, field.name, fieldLabel(field)].map(ref => window.BLMerchHierarchy?.fieldOf?.(ref) || '').find(Boolean) || '',
+      selected: Array.isArray(current) ? current : [],
+      initialValues: valuesFromRows(field),
+      sortValues: list => list.slice().sort((a, b) => intakeCompareValues(field, a, b)),
+      maxSelected: 1000,
+      fetchValues: needle => requestJson('/api/intake/distinct', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fieldId: field.id, sourceUniqueName: field.sourceUniqueName, search: needle, limit: 500 }) })
+        .catch(error => {
+          // Yalnız gerçek kaynak kesintisi "canlı kaynak yok" olarak anlatılır;
+          // alan/tip hatası kendi mesajıyla görünür.
+          const offline = /ulaşılamıyor|VPN/i.test(error && error.message || '') || !(error && error.message);
+          throw new Error(offline ? text('Canlı kaynak kullanılamıyor; filtre değerleri yalnızca yüklenmiş snapshot üzerinden gösterilebilir.', 'Live source is unavailable; filter values can only be shown from a loaded snapshot.') : error.message);
+        }),
+      onApply: commit,
+      onRemove: () => commit(new Set()),
     });
-    void requestJson('/api/intake/distinct', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fieldId: field.id, sourceUniqueName: field.sourceUniqueName, limit: 500 }) })
-      .then(result => { const values = Array.isArray(result.values) ? result.values : localValues; availableValues=[...new Set([...values, ...selected])].sort((a,b)=>intakeCompareValues(field,a,b)); draw(); })
-      .catch(error => {
-        if (localValues.length) return;
-        // Yalnız gerçek kaynak kesintisi "canlı kaynak yok" olarak anlatılır;
-        // alan/tip hatası kendi mesajıyla görünür.
-        const message = /ulaşılamıyor|VPN/i.test(error && error.message || '') || !(error && error.message)
-          ? text('Canlı kaynak kullanılamıyor; filtre değerleri yalnızca yüklenmiş snapshot üzerinden gösterilebilir.', 'Live source is unavailable; filter values can only be shown from a loaded snapshot.')
-          : error.message;
-        list.innerHTML = `<div class="intakeConfigEmpty">${esc(message)}</div>`;
-      });
   }
 
   function renameHeader(header) {
@@ -1383,7 +1361,7 @@
     document.addEventListener('click', event => {
       if (state.popover && !state.popover.contains(event.target) && !event.target.closest('[data-intake-filter],[data-intake-add-filter]')) closePopover();
       const panel = byId('intakeFilterPanel');
-      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#intakeFiltersBtn,.intakeFilterPopover')) setFilterPanelOpen(false);
+      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#intakeFiltersBtn,.intakeFilterPopover,.colFilterPanel')) setFilterPanelOpen(false);
     });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') { closePopover(); setFilterPanelOpen(false); } });
   }

@@ -231,7 +231,7 @@ test('v11.11 ortak deseni kullanmayan modül eylem kümeleri de sıkışma korum
   /* Bu kümeler Koleksiyon hatasını üretmiyor; korunan şey aynı mekanizmanın
      (nowrap + varsayılan shrink) onlarda da başlayamaması. */
   const rules=require('./helpers/manifest-css').rules;
-  for(const name of ['intakeFilterActions','oabConfigActions','oabMultiActions']){
+  for(const name of ['oabConfigActions','oabMultiActions']){
     assert.match(rules(new RegExp('\\.'+name+'(?:,|$)')),/flex-wrap:wrap;min-width:0/);
     assert.match(rules(new RegExp('\\.'+name+'>\\*')),/flex:0 0 auto/);
   }

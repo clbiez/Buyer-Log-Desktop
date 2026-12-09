@@ -372,13 +372,15 @@ test('istemci: pivot toplamları OABPivotEngine ile, görünür olunca yüklenir
   // Excel özeti veriyi üreten filtrelerle; değer araması küpe gider (ilk 1.000 ile sınırlı değil).
   assert.match(js, /const dataFilters = state\.dataFilterValues \|\| view\(\)\.filterValues/);
   assert.match(js, /search: needle, limit: 1000/);
-  assert.match(js, /if \(seq !== requestSeq\) return;/);
-  assert.match(js, /`İlk \$\{[^}]+\} değer gösteriliyor; aramayı daraltın\.`, `Showing the first \$\{[^}]+\} values; narrow the search\.`/);
-  // Kesilme uyarısı aramaya göre tutulur: dar arama tam dönse bile arama
-  // silinince ilk (kesik) listenin uyarısı geri gelir; bekleyen arama yanıtı
-  // boş aramanın üzerine yazmaz.
-  assert.match(js, /truncation\.set\(needle, \{ truncated: Boolean\(result\.truncated\)/);
-  assert.match(js, /else \{ requestSeq \+= 1; showNote\(''\); \}/);
+  // Değer paneli CP ile ortaktır (app-main openRemoteValueFilterPanel); kesilme
+  // uyarısı aramaya göre tutulur: dar arama tam dönse bile arama silinince ilk
+  // (kesik) listenin uyarısı geri gelir; bekleyen arama yanıtı boş aramanın üzerine yazmaz.
+  assert.match(js, /window\.openRemoteValueFilterPanel\(\{/);
+  const shared = read('public/app-main.js');
+  assert.match(shared, /if\(seq!==requestSeq\) return;/);
+  assert.match(shared, /`İlk \$\{n\} değer gösteriliyor; aramayı daraltın\.` : `Showing the first \$\{n\} values; narrow the search\.`/);
+  assert.match(shared, /truncation\.set\(needle, \{ truncated: Boolean\(result && result\.truncated\)/);
+  assert.match(shared, /else \{ requestSeq \+= 1; panel\?\.valueFilter\?\.setValues\(null, \{ note: noteFor\(''\) \}\); \}/);
   assert.match(js, /hasValue\(ref\.key\) \? pivot\.verifyTotal/);
   assert.match(js, /book_append_sheet/);
   const main = read('public/app-main.js');

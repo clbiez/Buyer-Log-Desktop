@@ -183,19 +183,19 @@
       }
     },
     {
-      "id": "overview-widget-filter-select-all",
+      "id": "overview-widget-filter-shared-panel",
       "type": "improvement",
       "module": {
         "tr": "Genel Bakış / Ticari widget'lar",
         "en": "Overview / Commercial widgets"
       },
       "title": {
-        "tr": "Widget filtrelerine Tümünü seç eklendi",
-        "en": "Select all added to widget filters"
+        "tr": "Widget filtreleri CP sütun filtresiyle aynı pencereyi kullanıyor",
+        "en": "Widget filters now use the same window as the CP column filter"
       },
       "body": {
-        "tr": "OAB (Küp), FOB Sonrası Maliyet, TR/YD Landed Avantaj ve INTAKE değer filtrelerinde Tümünü seç düğmesi listede görünen değerleri tek tıkla seçer; hepsi seçiliyken düğme Seçimi kaldır olur. Arama yaptıysanız yalnız bulunan değerler etkilenir. Seçim kaydedilebilecek değer sınırını aşarsa Uygula kapanır ve uyarı görünür; değerler artık sessizce kesilmez.",
-        "en": "In the OAB (Cube), Post-FOB Cost, TR/YD Landed Advantage and INTAKE value filters, Select all picks every value shown in the list in one click; when all are selected it becomes Clear selection. With a search, only the matching values are affected. If the selection exceeds the number of values that can be saved, Apply is disabled and a warning appears; values are no longer cut off silently."
+        "tr": "OAB (Küp), FOB Sonrası Maliyet, TR/YD Landed Avantaj ve INTAKE değer filtreleri artık CP tablosundaki filtre penceresiyle açılır: Ara, Tümü / Temizle, Uygula, Geçerli Seçime Ekle ve Filtreyi Kaldır. Değerler yüklenirken seçiminiz korunur; yazdığınız arama kaynakta da aranır. Liste ilk değerlerle sınırlıysa not görünür ve mevcut filtreniz kaldırılmaz. Kaydedilebilecek değer sayısını aşan seçim uygulanmaz, uyarı gösterilir; değerler artık sessizce kesilmez.",
+        "en": "The OAB (Cube), Post-FOB Cost, TR/YD Landed Advantage and INTAKE value filters now open in the same window as the CP table filter: Search, All / Clear, Apply, Add to Current and Remove Filter. Your selection is kept while values load, and your search also runs against the source. If the list is limited to the first values, a note appears and your current filter is not removed. A selection above the number of values that can be saved is not applied and a warning is shown; values are no longer cut off silently."
       },
       "visual": {
         "kind": "none"

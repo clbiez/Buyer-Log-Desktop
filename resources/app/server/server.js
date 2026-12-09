@@ -6419,7 +6419,7 @@ app.post('/api/intake/distinct', userAccess.requireAnyArea('overview'), userAcce
     const values = [...new Set((result.rows || []).map(row => intakeDistinctValue(Object.values(row || {})[0])).filter(Boolean))]
       .filter(value => searchInDax || !searchKey || value.toLocaleLowerCase('tr-TR').includes(searchKey))
       .sort(BLBusinessRules.compareChronologicalValues);
-    res.json({ ok: true, fieldId: field.id, values, valueType, provider: result.provider || '', fromCache: false });
+    res.json({ ok: true, fieldId: field.id, values, valueType, truncated: (result.rows || []).length >= limit, limit, provider: result.provider || '', fromCache: false });
   } catch (err) {
     const sourceError = intakeSourceFailure('distinct', err);
     const failure = intakeErrorResponse(err);

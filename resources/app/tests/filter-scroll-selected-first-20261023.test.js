@@ -79,9 +79,11 @@ test('Overview and numeric filters pin choices in-place without resetting scroll
 
 test('INTAKE and Quotation selectors keep selected items first in a stable viewport', () => {
   const intake=read('intake.js'),quotes=read('quotations.js');
-  assert.match(intake, /\.sort\(\(a,b\)=>Number\(selected\.has\(b\)\)-Number\(selected\.has\(a\)\)\)/);
-  assert.match(intake, /list\.scrollTop = top/);
-  assert.match(intake, /let availableValues = localValues/);
+  // INTAKE değer filtresi CP'nin ortak panelini kullanır: seçililer üstte, kaydırma/odak korunur
+  // (değerler sonradan gelse de setValues aynı pinCheckedFilterChoices yolundan geçer).
+  assert.match(intake, /window\.openRemoteValueFilterPanel\(\{/);
+  assert.match(intake, /initialValues: valuesFromRows\(field\)/);
+  assert.match(read('app-main.js'), /filterBySearch\(panel\);\s*pinCheckedFilterChoices\(panel\);/);
   assert.match(quotes, /orderedValues=values\.slice\(\)\.sort/);
   assert.match(quotes, /data-filter-order=/);
   assert.match(quotes, /pinCheckedFilterChoices\(panel\)/);
