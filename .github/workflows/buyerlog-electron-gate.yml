@@ -37,7 +37,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: buyerlog-electron-gate-${{ github.ref }}
+  group: buyerlog-electron-gate-${{ github.ref }}-${{ github.event.inputs.ref }}
   cancel-in-progress: true
 jobs:
   electron-gate:

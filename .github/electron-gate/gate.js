@@ -266,8 +266,24 @@ function memorySummary(fromT = 0) {
     workerErrors: recs.filter(r => r.ev === 'error' && r.t >= fromT).map(r => r.code).slice(0, 10),
     jobFailures: results.filter(r => r.ok === false).map(r => r.code).slice(0, 20), jobs: results.length,
     retainedMaxMb: mb(Math.max(0, ...results.map(r => Number(r.retained) || 0))),
+    jobTransfer: transferSummary(results),
     poolRetainedMaxMb: mb(Math.max(0, ...pools.flatMap(p => ['main', 'lane'].map(k => (p[k] && Number(p[k].retained)) || 0)))),
     mem,
+  };
+}
+// İş başına aktarım yükü: gidiş-dönüş − işçi yürütmesi (kuyruk beklemesi dahil değil; gönderimden sonuç gelene kadar).
+function transferSummary(results) {
+  const timed = results.filter(r => Number.isFinite(r.rtt) && Number.isFinite(r.ms));
+  if (!timed.length) return null;
+  const pct = (list, p) => { const s = list.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1) + 0.5))]; };
+  const overhead = timed.map(r => Math.max(0, r.rtt - r.ms));
+  const mb = v => Math.round(v / 1048576 * 10) / 10;
+  const big = timed.slice().sort((a, b) => (b.inBytes || 0) - (a.inBytes || 0))[0];
+  return {
+    modes: [...new Set(timed.map(r => r.mode || 'thread'))], jobs: timed.length,
+    overheadP50Ms: pct(overhead, 0.5), overheadP90Ms: pct(overhead, 0.9), overheadMaxMs: Math.max(...overhead), overheadSumMs: overhead.reduce((a, b) => a + b, 0),
+    postSumMs: timed.reduce((a, r) => a + (r.post || 0), 0), inMbSum: mb(timed.reduce((a, r) => a + (r.inBytes || 0), 0)), outMbSum: mb(timed.reduce((a, r) => a + (r.outBytes || 0), 0)),
+    largest: big ? { inMb: mb(big.inBytes || 0), outMb: mb(big.outBytes || 0), rtt: big.rtt, ms: big.ms, post: big.post } : null,
   };
 }
 function thirds(series, key) {

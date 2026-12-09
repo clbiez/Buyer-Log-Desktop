@@ -29,6 +29,43 @@ test('havuz ayrı süreçte çalışır: aktarılan tampon kopyalanır, workerDa
   } finally { await p.close(); }
 });
 
+test('büyük tampon IPC borusu yerine geçici dosyayla gider: içerik aynı, dosya iş bitince silinir; küçük tampon boruda kalır', async () => {
+  const spies = [];
+  class Spy extends ProcessWorker { constructor(...args) { super(...args); spies.push(this); } }
+  const p = pool({ WorkerClass: Spy });
+  const os = require('node:os');
+  const { HANDOFF_MIN_BYTES, HANDOFF_DIR } = require('../server/lib/process-worker');
+  const leftovers = () => (fs.existsSync(HANDOFF_DIR) ? fs.readdirSync(HANDOFF_DIR).filter(name => name.startsWith(`${process.pid}-`)) : []);
+  try {
+    assert.ok(HANDOFF_DIR.startsWith(os.tmpdir()));
+    const big = new ArrayBuffer(HANDOFF_MIN_BYTES * 3), side = new ArrayBuffer(HANDOFF_MIN_BYTES + 1);
+    const view = new Uint8Array(big); for (let i = 0; i < view.length; i += 4096) view[i] = (i / 4096) % 251;
+    let expected = 0; for (let i = 0; i < view.length; i += 4096) expected += view[i];
+    const lease = await p.run('echo', { buffer: big, nested: { side } }, { ownerKey: 'o', generation: '1', estimatedBytes: 64 * 1024 * 1024, transferList: [big, side] });
+    assert.deepEqual({ bytes: lease.value.bytes, sum: lease.value.sum, isArrayBuffer: lease.value.isArrayBuffer, nestedBytes: lease.value.nestedBytes },
+      { bytes: HANDOFF_MIN_BYTES * 3, sum: expected, isArrayBuffer: true, nestedBytes: HANDOFF_MIN_BYTES + 1 });
+    lease.release();
+    assert.deepEqual(leftovers(), [], 'geçici dosyalar silinir');
+    assert.equal(spies.length, 1);
+    assert.equal(spies[0].fileHandoffs, 2, 'iki büyük tampon dosyayla gitti');
+    const small = new Uint8Array(16).buffer;
+    const inline = await p.run('echo', { buffer: small }, { ownerKey: 'o', generation: '1', estimatedBytes: 1024 * 1024, transferList: [small] });
+    assert.equal(inline.value.bytes, 16); inline.release();
+    assert.equal(spies[0].fileHandoffs, 2, 'küçük tampon boruda kaldı');
+  } finally { await p.close(); }
+  assert.deepEqual(leftovers(), []);
+});
+
+test('dosya aktarımı: süreç dosyayı okumadan kapanırsa ebeveyn geçici dosyayı siler', async () => {
+  const { ProcessWorker: PW, HANDOFF_MIN_BYTES, HANDOFF_DIR } = require('../server/lib/process-worker');
+  const worker = new PW(PROBE, {});
+  const big = new ArrayBuffer(HANDOFF_MIN_BYTES);
+  worker.postMessage({ type: 'noop', id: 1, payload: { buffer: big } }, [big]);
+  const mine = () => (fs.existsSync(HANDOFF_DIR) ? fs.readdirSync(HANDOFF_DIR).filter(name => name.startsWith(`${process.pid}-`)) : []);
+  await worker.terminate();
+  assert.deepEqual(mine(), []);
+});
+
 test('işçinin bellek taşması sunucuyu düşürmez: kapasite reddi (workerOutOfMemory) olarak döner', async () => {
   const p = pool({ maxOldGenerationSizeMb: 24 });
   try {
