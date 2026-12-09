@@ -162,6 +162,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-trial-images-plm-details",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL Trial modellerinde görsel ve PLM detayları",
+        "en": "Images and PLM details for LFL Trial models"
+      },
+      "body": {
+        "tr": "Trial modelleri detay raporunda görselsiz ve PLM Kumaş / Artwork boş görünüyordu; Trial satırı Koleksiyon modelinin PLM ID ve renk kodunu taşımıyordu. Trial satırları artık bu kimliği taşır: görsel ASAS siparişleriyle aynı yoldan eşlenir, PLM Kumaş / Artwork ve PLM kumaş özellikleri kalıcı PLM deposundan okunur.",
+        "en": "Trial models appeared without images and with empty PLM Fabric / Artwork in the detail report, because the Trial row did not carry the Collection model's PLM ID and colour code. Trial rows now carry this identity: images are matched the same way as ASAS orders, and PLM Fabric / Artwork and PLM fabric attributes are read from the stored PLM data."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
