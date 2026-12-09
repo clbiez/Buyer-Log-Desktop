@@ -248,13 +248,18 @@ test('partili yürütücü: kesme sınırına ulaşan parti eksik işaretlenir, 
 /* ---------------------------------------------- Siparişler görünüm katmanı */
 const APP = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
 
-test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; varsayılan Tümü üç sütun, diğerleri Tümü\'de de gizli', () => {
+test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; yerleşik yalnız üç temel sütun, diğerleri eklenince', () => {
   assert.deepEqual(view.METRICS.map(item => item.metric).sort(), [...pf.LINE_METRICS].sort());
   for (const item of view.METRICS) assert.equal(item.k, view.PREFIX + item.metric);
-  const columns = view.columns();
-  // Ürün sahibi varsayılanı (2026-12-09): Odak/Genişletilmiş'te yok; Tümü'de yalnız bu üçü, diğerleri Alanlar'dan.
-  assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF landedToFob', 'PF forecastGap']);
-  for (const c of columns) assert.equal(Boolean(c.defaultAllHidden), Boolean(c.defaultHidden), c.k);
+  // Ürün sahibi (2026-12-09): yerleşik yalnız bu üçü; diğerleri Sütun Ekle → Veri Tabanından ile eklenir.
+  assert.deepEqual(view.columns().map(c => c.k), ['PF landedActual', 'PF landedToFob', 'PF forecastGap']);
+  assert.deepEqual(view.extras().map(item => item.k), view.METRICS.filter(item => !['landedActual', 'landedToFob', 'forecastGap'].includes(item.metric)).map(item => item.k));
+  assert.equal(view.extras().length, 13);
+  const withExtra = view.columns(['PF integralToFob', 'PF postFob', 'PF landedActual', 'yok']);
+  assert.deepEqual(withExtra.map(c => c.k), ['PF landedActual', 'PF postFob', 'PF landedToFob', 'PF forecastGap', 'PF integralToFob'], 'metrik sırası korunur, bilinmeyen anahtar yok sayılır');
+  assert.deepEqual(withExtra.filter(c => c.postfobExtra).map(c => c.k), ['PF postFob', 'PF integralToFob']);
+  const columns = withExtra;
+  for (const c of columns) assert.equal(c.defaultHidden, undefined, c.k);
   for (const c of columns) {
     assert.equal(c.type, 'num'); assert.equal(c.group, view.GROUP); assert.equal(c.postfob, true);
     assert.ok(c.labelTr && c.labelEn && c.labelTr !== '' && c.labelEn !== '', c.k);
@@ -320,11 +325,49 @@ test('anomali: sınır paketteki tüm satırlardan; yalnız sınır dışı yüz
   assert.equal(JSON.stringify(rows[7]), JSON.stringify({ 'Order Code': '2000007', 'C.Code': 'AAA' }));
 });
 
-test('varsayılan görünüm: FOB sonrası Genişletilmiş\'e girmez; Tümü defaultAllHidden\'ı gizler, kullanıcı seçimi allShown\'da kalır', () => {
+test('ekle/kaldır: metrik kişisel listeye girer, sütunlar yeniden kurulur, görünür olur; kaldırınca düzen ve sıralama temizlenir', () => {
+  const vm = require('node:vm');
   const fnOf = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\n}', start) + 2); };
+  const store = {}, calls = [];
+  const context = {
+    BLStorage: { getItem: key => store[key] ?? null, setItem: (key, value) => { store[key] = value; } },
+    BLPostFobOrders: view, globalThis: null,
+    state: { ordersSort: { key: 'PF postFob', dir: -1 } },
+    colmgr: { orders: { hidden: new Set(['PF postFob']) } },
+    syncOrdersColumnsFromCp: () => calls.push('sync'),
+    forgetPersistedColumnKeys: (table, keys) => calls.push('forget:' + keys.join(',')),
+    placeColumnInGroup: (table, key, group) => calls.push(`place:${key}:${group === view.GROUP}`),
+  };
+  context.globalThis = context;
+  vm.runInNewContext(`const ORDERS_POSTFOB_EXTRA_KEY='lcw.ordersPostfobColumns.v1';${fnOf('ordersPostfobExtraKeys')}${fnOf('setOrdersPostfobExtra')}this.keys=ordersPostfobExtraKeys;this.set=setOrdersPostfobExtra;`, context);
+  store['lcw.ordersPostfobColumns.v1'] = JSON.stringify(['PF landedActual', 'bozuk', 'PF fob']);
+  assert.deepEqual([...context.keys()], ['PF fob'], 'temel sütun ve bilinmeyen anahtar listeye girmez');
+  assert.equal(context.set('PF postFob', true), true);
+  assert.deepEqual(JSON.parse(store['lcw.ordersPostfobColumns.v1']), ['PF fob', 'PF postFob']);
+  assert.equal(context.colmgr.orders.hidden.has('PF postFob'), false, 'eklenen sütun görünür');
+  assert.deepEqual(calls.splice(0), ['sync', 'place:PF postFob:true']);
+  assert.equal(context.set('PF postFob', false), true);
+  assert.deepEqual(JSON.parse(store['lcw.ordersPostfobColumns.v1']), ['PF fob']);
+  assert.deepEqual(calls.splice(0), ['forget:PF postFob', 'sync']);
+  assert.equal(context.state.ordersSort.key, null, 'kaldırılan sütundaki sıralama temizlenir');
+});
+
+test('Sütun Ekle → Veri Tabanından: Siparişler\'de FOB sonrası kaynağı; Alanlar\'da yalnız kaldırılır; Genişletilmiş\'e girmez', () => {
+  const fnOf = name => { const start = APP.indexOf(`function ${name}(`); assert.ok(start >= 0, name); return APP.slice(start, APP.indexOf('\n}', start) + 2); };
+  assert.match(fnOf('ordersColumnsFromCp'), /postfob\.columns\(ordersPostfobExtraKeys\(\)\)/);
+  const modal = fnOf('openCpModelColumnModal');
+  assert.match(modal, /^function openCpModelColumnModal\(editId,rerenderFn,\{tableKey='cp'\}=\{\}\)\{/);
+  assert.match(modal, /tableKey==='orders'&&!editId&&window\.BLPostFobOrders\?\.allowed\(\)/, 'yalnız Siparişler ve yetkili kullanıcı');
+  assert.match(modal, /BLPostFobOrders\.extras\(\)\.filter\(item=>!ordersPostfobExtraKeys\(\)\.includes\(item\.k\)\)/, 'eklenmiş metrik tekrar listelenmez');
+  assert.match(modal, /'Post-FOB · Actual \(calculated from the cube\)':'FOB Sonrası · Gerçekleşen \(küpten hesaplanan\)'/);
+  assert.match(modal, /if\(selectedConnectionId===POSTFOB_SOURCE\)\{\n      if\(!selectedField\|\|!selectedField\.postfobKey\)/);
+  assert.match(modal, /close\(\);addOrdersPostfobColumn\(selectedField\.postfobKey,rerenderFn\);return;/);
+  assert.match(APP, /if\(action==='column'\)openCpModelColumnModal\(null,done,\{tableKey\}\);/);
+  assert.match(fnOf('tableFieldsColumn'), /col\.postfobExtra\?'postfob':'system'/);
+  assert.match(fnOf('tableFieldsColumn'), /canRename:kind==='system'\?labelEditable:kind!=='postfob',canDelete:\['formula','model','note','personalNote','postfob'\]/);
+  assert.match(fnOf('tableFieldsDeleteColumn'), /else if\(meta\.kind==='postfob'\)removeOrdersPostfobColumn\(meta\.col\.k,done\);/);
   assert.match(fnOf('tableViewDefaultExtendedKeys'), /&&!meta\.postfob&&/);
-  assert.match(fnOf('tableViewAllHiddenKeys'), /if\(column\.defaultAllHidden&&!shown\.has\(column\.k\)\)hidden\.add\(column\.k\)/);
-  assert.match(fnOf('saveTableViewPreset'), /page\.allShown=\(COLS_BY_TABLE\[tableKey\]\|\|\[\]\)\.filter\(column=>column\.defaultAllHidden&&chosen\.has\(column\.k\)\)/);
+  assert.doesNotMatch(APP, /defaultAllHidden|allShown/, 'geçici gizleme mekanizması kaldırıldı');
   assert.match(fs.readFileSync(path.join(__dirname, '../public/ui-components.css'), 'utf8'), /#ordersTable td\.pfCell\.pfAnomaly\s*\{color:var\(--ui-danger\)/);
 });
 

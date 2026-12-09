@@ -4832,14 +4832,49 @@ function ordersColumnsFromCp(cpCols){
   copied.splice(at>=0?at:copied.length,0,ORDERS_STATUS_COL);
   /* FOB Sonrası · Gerçekleşen yalnız Siparişler'dedir ve yalnız verisi gelen
      (Genel Bakış + OAB.VIEW) kullanıcıya görünür; Sipariş Detayları bloğunun
-     (FOB, adetler) hemen arkasına yerleşir. Sütunlar Alanlar'dan açılır. */
+     (FOB, adetler) hemen arkasına yerleşir. Yerleşik olan yalnız üç temel
+     sütundur; diğer metrikleri kullanıcı Sütun Ekle → Veri Tabanından Sütun Ekle
+     ile ekler (ordersPostfobExtraKeys). */
   const postfob=globalThis.BLPostFobOrders;
   if(postfob&&postfob.allowed()){
     let end=copied.findIndex(c=>c.k==='FOB ($)');
     if(end>=0){const group=copied[end].group;while(end+1<copied.length&&copied[end+1].group===group)end++;end++;}
-    copied.splice(end>=0?end:copied.length,0,...postfob.columns());
+    copied.splice(end>=0?end:copied.length,0,...postfob.columns(ordersPostfobExtraKeys()));
   }
   return copied;
+}
+/* Kullanıcının Siparişler'e eklediği FOB sonrası metrikleri (kişisel düzen
+   tercihi; sütun tanımları ve değerler BLPostFobOrders paketindedir). */
+const ORDERS_POSTFOB_EXTRA_KEY='lcw.ordersPostfobColumns.v1';
+function ordersPostfobExtraKeys(){
+  const postfob=globalThis.BLPostFobOrders;
+  if(!postfob)return [];
+  try{
+    const stored=JSON.parse(BLStorage.getItem(ORDERS_POSTFOB_EXTRA_KEY)||'[]');
+    return Array.isArray(stored)?[...new Set(stored)].filter(key=>postfob.isColumn(key)&&!postfob.def(key).core):[];
+  }catch(_){return [];}
+}
+function setOrdersPostfobExtra(key,on){
+  const keys=new Set(ordersPostfobExtraKeys());
+  if(on)keys.add(key);else keys.delete(key);
+  try{BLStorage.setItem(ORDERS_POSTFOB_EXTRA_KEY,JSON.stringify([...keys]));}catch(_){return false;}
+  if(!on){forgetPersistedColumnKeys('orders',[key]);if(state.ordersSort&&state.ordersSort.key===key)state.ordersSort={key:null,dir:1};}
+  syncOrdersColumnsFromCp();
+  if(on){colmgr.orders.hidden.delete(key);placeColumnInGroup('orders',key,BLPostFobOrders.GROUP);}
+  return true;
+}
+function addOrdersPostfobColumn(key,rerenderFn){
+  if(!setOrdersPostfobExtra(key,true)){showToast(appLang==='en'?'Column could not be added.':'Sütun eklenemedi.');return;}
+  if(typeof rerenderFn==='function')rerenderFn();else renderOrders();
+  showToast(appLang==='en'?'Column added.':'Sütun eklendi.');
+}
+function removeOrdersPostfobColumn(key,rerenderFn){
+  const item=BLPostFobOrders.def(key);if(!item)return;
+  const name=BLPostFobOrders.label(item,appLang);
+  if(!confirm(appLang==='en'?`Remove “${name}” from the Orders table? You can add it again from Add Column.`:`“${name}” sütununu Siparişler tablosundan kaldırmak istiyor musun? Sütun Ekle'den yeniden ekleyebilirsin.`))return;
+  if(!setOrdersPostfobExtra(key,false)){showToast(appLang==='en'?'Column could not be removed.':'Sütun kaldırılamadı.');return;}
+  if(typeof rerenderFn==='function')rerenderFn();else renderOrders();
+  showToast(appLang==='en'?'Column removed.':'Sütun kaldırıldı.');
 }
 const ORDERS_COLS = ordersColumnsFromCp(CP_COLS);
 // PLM BOM kumaş metni; hücre/filtre Koleksiyon kumaş kartı katmanını kullanır.
@@ -5535,7 +5570,7 @@ function tableViewDefaultExtendedKeys(tableKey){
     }
     // Dinamik Database / Notes / Formula sütunları kullanıcı isterse editörden eklenir;
     // yeni veya kaldırılmış özel sütunlar default Extended'ı kendiliğinden değiştirmez.
-    // FOB sonrası sütunları varsayılan Extended'a girmez (yalnız Tümü'nde; bkz. defaultAllHidden).
+    // FOB sonrası sütunları varsayılan Extended'a girmez (yalnız Tümü'nde).
     return !meta.modelCustom&&!meta.noteCustom&&!meta.personalNote&&!meta.formulaCustom&&!meta.postfob&&meta.tableViewSystem!==true;
   };
   const candidates=all.filter(key=>!focusSet.has(key)&&eligible(key));
@@ -5570,13 +5605,9 @@ function tableViewDefaultExtendedKeys(tableKey){
 }
 // Tümü artık da düzenlenebilir: hariç tutulan sütunlar ayrı tutulur ki sonradan
 // eklenen sütunlar Tümü'ye kendiliğinden girsin.
-// defaultAllHidden sütunlar (ör. FOB sonrası ayrıntıları) Tümü'ye kendiliğinden girmez;
-// kullanıcı Tümü'ye eklediyse allShown'da tutulur.
 function tableViewAllHiddenKeys(tableKey){
-  const page=tableViewPresetStored()[tableKey],stored=page&&typeof page==='object'&&!Array.isArray(page)?page:{};
-  const hidden=new Set(Array.isArray(stored.allHidden)?stored.allHidden:[]),shown=new Set(Array.isArray(stored.allShown)?stored.allShown:[]);
-  (COLS_BY_TABLE[tableKey]||[]).forEach(column=>{if(column.defaultAllHidden&&!shown.has(column.k))hidden.add(column.k);});
-  return hidden;
+  const page=tableViewPresetStored()[tableKey];
+  return new Set(page&&typeof page==='object'&&!Array.isArray(page)&&Array.isArray(page.allHidden)?page.allHidden:[]);
 }
 function tableViewPresetKeys(tableKey,preset){
   const all=tableViewAllKeys(tableKey);
@@ -5596,10 +5627,7 @@ function saveTableViewPreset(tableKey,preset,keys){
   if(!valid.length)return false;
   const stored=tableViewPresetStored(),current=stored[tableKey];
   const page=Array.isArray(current)?{focus:[...new Set(current)].filter(key=>all.includes(key))}:current&&typeof current==='object'?{...current}:{};
-  if(preset==='all'){
-    const chosen=new Set(valid);page.allHidden=all.filter(key=>!chosen.has(key));if(!page.allHidden.length)delete page.allHidden;
-    page.allShown=(COLS_BY_TABLE[tableKey]||[]).filter(column=>column.defaultAllHidden&&chosen.has(column.k)).map(column=>column.k);if(!page.allShown.length)delete page.allShown;
-  }
+  if(preset==='all'){const chosen=new Set(valid);page.allHidden=all.filter(key=>!chosen.has(key));if(!page.allHidden.length)delete page.allHidden;}
   else page[preset]=valid;
   stored[tableKey]=page;
   try{BLStorage.setItem(TABLE_VIEW_FOCUS_KEY,JSON.stringify(stored));return true;}catch(_){return false;}
@@ -5879,9 +5907,10 @@ function tableFieldsColumn(tableKey,key){
     return {key,col,label:kolColumnLabel(col),kind:custom?'custom':'system',canRename:custom?kolWorkspaceCanEdit:true,canDelete:custom&&kolWorkspaceCanEdit,userLabel:!custom&&kolColumnHasUserLabel(col)};
   }
   const col=(COLS_BY_TABLE[tableKey]||[]).find(c=>c.k===key);if(!col)return {key,label:key,kind:'unknown'};
-  const kind=col.formulaCustom?'formula':col.modelCustom?'model':col.personalNote?'personalNote':col.noteCustom?'note':'system';
+  const kind=col.formulaCustom?'formula':col.modelCustom?'model':col.personalNote?'personalNote':col.noteCustom?'note':col.postfobExtra?'postfob':'system';
   const labelEditable=!!window.BLColumnNames&&BLColumnNames.TABLES.includes(tableKey);
-  return {key,col,label:tableColumnLabel(tableKey,col),kind,fixed:col.type==='cpImage',canRename:kind==='system'?labelEditable:true,canDelete:['formula','model','note','personalNote'].includes(kind),userLabel:kind==='system'&&tableColumnHasUserLabel(tableKey,col)};
+  // FOB sonrası metriğinin adı ve tanımı sabittir (TR/EN, hücre ipucu formülü); yalnız kaldırılır.
+  return {key,col,label:tableColumnLabel(tableKey,col),kind,fixed:col.type==='cpImage',canRename:kind==='system'?labelEditable:kind!=='postfob',canDelete:['formula','model','note','personalNote','postfob'].includes(kind),userLabel:kind==='system'&&tableColumnHasUserLabel(tableKey,col)};
 }
 function tableFieldsRenameColumn(tableKey,key){
   const meta=tableFieldsColumn(tableKey,key),done=()=>tableFieldsRerender(tableKey);
@@ -5905,6 +5934,7 @@ function tableFieldsDeleteColumn(tableKey,key){
   else if(meta.kind==='model')void removeCpModelColumn(meta.col.modelColumnId,done);
   else if(meta.kind==='note')void removeCpNoteColumn(meta.col.noteColumnId,done);
   else if(meta.kind==='personalNote')removePersonalOrderNoteColumn(meta.col.k,done);
+  else if(meta.kind==='postfob')removeOrdersPostfobColumn(meta.col.k,done);
 }
 // Sütun başka bir ana başlığa sürüklenebilir; başlık KİŞİSEL yerleşim tercihidir
 // (paylaşılan sütun tanımı değişmez). Koleksiyon serbest sütunu başlığını soldaki
@@ -6111,7 +6141,7 @@ function renderTableFieldsMenu(menu,tableKey){
   menu.querySelectorAll('[data-table-fields-add]').forEach(button=>button.addEventListener('click',()=>{
     const action=button.dataset.tableFieldsAdd;
     if(tableKey==='koleksiyon'){void kolAddCustomColumn(null).then(()=>done());return;}
-    if(action==='column')openCpModelColumnModal(null,done);
+    if(action==='column')openCpModelColumnModal(null,done,{tableKey});
     else if(action==='note')void addCpNoteColumn(done);
     else if(action==='personal-note')void addPersonalOrderNoteColumn(done);
     else if(action==='calc'){
@@ -7075,14 +7105,20 @@ async function removeCpModelColumn(id,rerenderFn){
   }catch(err){showToast((appLang==='en'?'Column could not be removed: ':'Sütun kaldırılamadı: ')+(err.message||err));}
 }
 
-async function openCpModelColumnModal(editId,rerenderFn){
+async function openCpModelColumnModal(editId,rerenderFn,{tableKey='cp'}={}){
   document.getElementById('_cpModelColumnModal')?.remove();
   try{await modelConnLoad();}catch(err){showToast(err.message||String(err));return;}
   const existing=editId?CP_MODEL_COLUMN_DEFS.find(d=>d.id===editId):null;
   const existingLabels=existing?BLColumnNames.definitionLabels(existing):{en:'',tr:''};
   const connections=(modelConnState.items||[]).filter(item=>['asas','antrepo'].includes(item.role));
-  if(!connections.length){showToast(appLang==='en'?'Create an ASAS or IAS Data Model Connection first.':'Önce ASAS veya IAS Data Model Connection oluşturun.');return;}
-  let selectedConnectionId=existing&&existing.connectionId&&connections.some(c=>c.id===existing.connectionId)?existing.connectionId:connections[0].id;
+  /* Siparişler: FOB sonrası küpünden hesaplanan metrikler de bu pencereden eklenir
+     (ham küp alanı değil; adet ağırlıklı tanım BLPostFobOrders'tadır, değerler
+     yenilemenin getirdiği paketten gelir). Başlık ve üst başlık sabittir. */
+  const POSTFOB_SOURCE='__postfob__';
+  const postfobChoices=tableKey==='orders'&&!editId&&window.BLPostFobOrders?.allowed()
+    ?BLPostFobOrders.extras().filter(item=>!ordersPostfobExtraKeys().includes(item.k)):[];
+  if(!connections.length&&!postfobChoices.length){showToast(appLang==='en'?'Create an ASAS or IAS Data Model Connection first.':'Önce ASAS veya IAS Data Model Connection oluşturun.');return;}
+  let selectedConnectionId=existing&&existing.connectionId&&connections.some(c=>c.id===existing.connectionId)?existing.connectionId:connections.length?connections[0].id:POSTFOB_SOURCE;
   let selectedField=existing?{table:existing.table,name:existing.name,kind:existing.kind==='measure'?'measure':'column',folder:existing.folder||''}:null;
   let schemaEntries=[];
   /* v7.42 — sütunun tablo üstünde hangi başlığın altında duracağı. Var olan
@@ -7096,7 +7132,7 @@ async function openCpModelColumnModal(editId,rerenderFn){
   const groupIsNew=!groupChoices.some(g=>groupKey(g)===groupKey(currentGroup));
   const groupFieldHtml=`<label>${escapeHtml(appLang==='en'?'Heading group':'Üst başlık (grup)')}<select id="_cpModelGroup">${groupChoices.map(g=>`<option value="${escapeHtml(g)}"${groupKey(g)===groupKey(currentGroup)?' selected':''}>${escapeHtml(g)}</option>`).join('')}<option value="${NEW_GROUP_OPTION}"${groupIsNew?' selected':''}>${escapeHtml(appLang==='en'?'＋ Create a new heading…':'＋ Yeni başlık oluştur…')}</option></select></label><label id="_cpModelGroupNewWrap"${groupIsNew?'':' hidden'}>${escapeHtml(appLang==='en'?'New heading name':'Yeni başlık adı')}<input id="_cpModelGroupNew" maxlength="40" value="${escapeHtml(groupIsNew?currentGroup:'')}" placeholder="${escapeHtml(appLang==='en'?'e.g. Production':'Örn. Üretim Takibi')}" autocomplete="off"></label>`;
   const modal=document.createElement('div'); modal.id='_cpModelColumnModal'; modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
-  modal.innerHTML=`<div class="modalCard cpModelColumnCard" role="dialog" aria-modal="true"><div class="modelConnHead"><div><div class="modalTitle">${escapeHtml(appLang==='en'?(existing?'Edit Database Column':'Add Database Column'):(existing?'Veri Tabanı Sütununu Düzenle':'Veri Tabanından Sütun Ekle'))}</div><p>${escapeHtml(appLang==='en'?'Set the visible header, then pick a source column or measure (fx) from ASAS or IAS. Fields are grouped by table and folder, as in the Excel PivotTable field list. Shared by CP and Orders.':'Görünecek başlığı yazın; ardından ASAS veya IAS içindeki sütunu ya da ölçüyü (fx) seçin. Alanlar Excel PivotTable alan listesindeki gibi tablo ve klasöre göre gruplanır. CP ve Siparişler ile paylaşılır.')}</p></div><button type="button" class="pricingRuleIconBtn cpModelClose"><svg class="ic"><use href="#i-x"/></svg></button></div><div class="cpModelColumnBody"><label>${escapeHtml(appLang==='en'?'English heading (EN)':'İngilizce başlık (EN)')}<input id="_cpModelLabelEn" value="${escapeHtml(existingLabels.en)}" maxlength="80" autocomplete="off"></label><label>${escapeHtml(appLang==='en'?'Turkish heading (TR)':'Türkçe başlık (TR)')}<input id="_cpModelLabelTr" value="${escapeHtml(existingLabels.tr)}" maxlength="80" autocomplete="off"></label>${groupFieldHtml}<label>${escapeHtml(appLang==='en'?'Data source':'Veri kaynağı')}<select id="_cpModelConnection">${connections.map(c=>`<option value="${escapeHtml(c.id)}"${c.id===selectedConnectionId?' selected':''}>${escapeHtml((c.role==='antrepo'?'IAS · ':'ASAS · ')+(c.name||c.catalog||c.server))}</option>`).join('')}</select></label><label class="cpModelWide">${escapeHtml(appLang==='en'?'Search source columns':'Kaynak sütunlarda ara')}<input id="_cpModelSearch" type="search" placeholder="${escapeHtml(appLang==='en'?'Table, folder, column or measure…':'Tablo, klasör, sütun veya ölçü…')}" autocomplete="off"></label><div class="cpModelColumnList" id="_cpModelColumnList"><div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div></div></div><div class="modelConnFoot"><span id="_cpModelStatus"></span><span style="flex:1"></span><button type="button" class="tbtn cpModelClose">${escapeHtml(appLang==='en'?'Cancel':'Vazgeç')}</button><button type="button" class="navActionBtn" id="_cpModelSave"><svg class="ic"><use href="#i-device-floppy"/></svg>${escapeHtml(appLang==='en'?'Save column':'Sütunu Kaydet')}</button></div></div>`;
+  modal.innerHTML=`<div class="modalCard cpModelColumnCard" role="dialog" aria-modal="true"><div class="modelConnHead"><div><div class="modalTitle">${escapeHtml(appLang==='en'?(existing?'Edit Database Column':'Add Database Column'):(existing?'Veri Tabanı Sütununu Düzenle':'Veri Tabanından Sütun Ekle'))}</div><p>${escapeHtml(appLang==='en'?'Set the visible header, then pick a source column or measure (fx) from ASAS or IAS. Fields are grouped by table and folder, as in the Excel PivotTable field list. Shared by CP and Orders.':'Görünecek başlığı yazın; ardından ASAS veya IAS içindeki sütunu ya da ölçüyü (fx) seçin. Alanlar Excel PivotTable alan listesindeki gibi tablo ve klasöre göre gruplanır. CP ve Siparişler ile paylaşılır.')}</p>${postfobChoices.length?`<p>${escapeHtml(appLang==='en'?'In Orders you can also add post-FOB metrics: choose “Post-FOB · Actual” as the data source. They are calculated from the cube, quantity-weighted; the heading is fixed and the column is yours only.':'Siparişler\'de FOB sonrası metriklerini de ekleyebilirsiniz: veri kaynağı olarak “FOB Sonrası · Gerçekleşen”i seçin. Küpten adet ağırlıklı hesaplanır; başlığı sabittir ve sütun yalnız sizin görünümünüze eklenir.')}</p>`:''}</div><button type="button" class="pricingRuleIconBtn cpModelClose"><svg class="ic"><use href="#i-x"/></svg></button></div><div class="cpModelColumnBody"><label>${escapeHtml(appLang==='en'?'English heading (EN)':'İngilizce başlık (EN)')}<input id="_cpModelLabelEn" value="${escapeHtml(existingLabels.en)}" maxlength="80" autocomplete="off"></label><label>${escapeHtml(appLang==='en'?'Turkish heading (TR)':'Türkçe başlık (TR)')}<input id="_cpModelLabelTr" value="${escapeHtml(existingLabels.tr)}" maxlength="80" autocomplete="off"></label>${groupFieldHtml}<label>${escapeHtml(appLang==='en'?'Data source':'Veri kaynağı')}<select id="_cpModelConnection">${connections.map(c=>`<option value="${escapeHtml(c.id)}"${c.id===selectedConnectionId?' selected':''}>${escapeHtml((c.role==='antrepo'?'IAS · ':'ASAS · ')+(c.name||c.catalog||c.server))}</option>`).join('')}${postfobChoices.length?`<option value="${POSTFOB_SOURCE}"${selectedConnectionId===POSTFOB_SOURCE?' selected':''}>${escapeHtml(appLang==='en'?'Post-FOB · Actual (calculated from the cube)':'FOB Sonrası · Gerçekleşen (küpten hesaplanan)')}</option>`:''}</select></label><label class="cpModelWide">${escapeHtml(appLang==='en'?'Search source columns':'Kaynak sütunlarda ara')}<input id="_cpModelSearch" type="search" placeholder="${escapeHtml(appLang==='en'?'Table, folder, column or measure…':'Tablo, klasör, sütun veya ölçü…')}" autocomplete="off"></label><div class="cpModelColumnList" id="_cpModelColumnList"><div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div></div></div><div class="modelConnFoot"><span id="_cpModelStatus"></span><span style="flex:1"></span><button type="button" class="tbtn cpModelClose">${escapeHtml(appLang==='en'?'Cancel':'Vazgeç')}</button><button type="button" class="navActionBtn" id="_cpModelSave"><svg class="ic"><use href="#i-device-floppy"/></svg>${escapeHtml(appLang==='en'?'Save column':'Sütunu Kaydet')}</button></div></div>`;
   document.body.appendChild(modal);
   modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();if(typeof refreshAll==='function')refreshAll();};
   modal.addEventListener('click',event=>{const manage=event.target.closest('[data-manage-email-groups]');if(manage){event.preventDefault();window.BLEmailGroups?.open?.();}});
@@ -7134,9 +7170,18 @@ async function openCpModelColumnModal(editId,rerenderFn){
     const group=event.target.closest('[data-tree-group]');
     if(group){const id=group.dataset.treeGroup;const set=search.value.trim()?closedWhileSearching:openGroups;if(set.has(id))set.delete(id);else set.add(id);render();list.querySelector(`[data-tree-group="${CSS.escape(id)}"]`)?.focus();return;}
     const leaf=event.target.closest('[data-tree-leaf]');
-    if(leaf){const e=visibleLeaves[Number(leaf.dataset.treeLeaf)];if(!e)return;selectedField={table:e.table,name:e.name,kind:e.kind==='measure'?'measure':'column',folder:e.folder||''};render();}
+    if(leaf){const e=visibleLeaves[Number(leaf.dataset.treeLeaf)];if(!e)return;selectedField={table:e.table,name:e.name,kind:e.kind==='measure'?'measure':'column',folder:e.folder||'',...(e.postfobKey?{postfobKey:e.postfobKey}:{})};render();}
   });
-  const loadSchema=async()=>{const conn=connections.find(c=>c.id===selectedConnectionId);if(!conn)return;list.innerHTML=`<div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div>`;try{const res=await fetch('/api/model-connections/schema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({server:conn.server,catalog:conn.catalog})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||res.statusText);schemaEntries=(Array.isArray(data.columns)?data.columns:[]).concat((Array.isArray(data.measures)?data.measures:[]).map(m=>({...m,kind:'measure'})));const hit=selectedField&&schemaEntries.find(e=>sameField(e,selectedField));if(hit){selectedField={...selectedField,folder:hit.folder||''};BLSchemaTree.ancestorIds(hit).forEach(id=>openGroups.add(id));}render();}catch(err){list.innerHTML=`<div class="modelConnResult bad">${escapeHtml(err.message||String(err))}</div>`;}};
+  // FOB sonrası kaynağında başlık/üst başlık alanları gizlenir: metriğin TR/EN adı ve grubu sabittir.
+  const syncPostfobSource=()=>{const on=selectedConnectionId===POSTFOB_SOURCE;['#_cpModelLabelEn','#_cpModelLabelTr','#_cpModelGroup'].forEach(sel=>{const label=modal.querySelector(sel)?.closest('label');if(label)label.hidden=on;});const wrap=modal.querySelector('#_cpModelGroupNewWrap');if(wrap&&on)wrap.hidden=true;};
+  const loadSchema=async()=>{
+    syncPostfobSource();
+    if(selectedConnectionId===POSTFOB_SOURCE){
+      const table=BLPostFobOrders.GROUP_LABEL[appLang==='en'?'en':'tr'];
+      schemaEntries=postfobChoices.map(item=>({table,name:BLPostFobOrders.label(item,appLang),kind:'measure',folder:'',postfobKey:item.k}));
+      openGroups.add(BLSchemaTree.ancestorIds(schemaEntries[0]||{table})[0]);render();return;
+    }
+    const conn=connections.find(c=>c.id===selectedConnectionId);if(!conn)return;list.innerHTML=`<div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div>`;try{const res=await fetch('/api/model-connections/schema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({server:conn.server,catalog:conn.catalog})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||res.statusText);schemaEntries=(Array.isArray(data.columns)?data.columns:[]).concat((Array.isArray(data.measures)?data.measures:[]).map(m=>({...m,kind:'measure'})));const hit=selectedField&&schemaEntries.find(e=>sameField(e,selectedField));if(hit){selectedField={...selectedField,folder:hit.folder||''};BLSchemaTree.ancestorIds(hit).forEach(id=>openGroups.add(id));}render();}catch(err){list.innerHTML=`<div class="modelConnResult bad">${escapeHtml(err.message||String(err))}</div>`;}};
   modal.querySelector('#_cpModelConnection').addEventListener('change',e=>{selectedConnectionId=e.target.value;selectedField=null;openGroups.clear();loadSchema();});search.addEventListener('input',()=>{closedWhileSearching.clear();render();});
   const groupSelect=modal.querySelector('#_cpModelGroup'), groupNew=modal.querySelector('#_cpModelGroupNew'), groupNewWrap=modal.querySelector('#_cpModelGroupNewWrap');
   const chosenGroup=()=>(groupSelect.value===NEW_GROUP_OPTION?groupNew.value:groupSelect.value).replace(/\s+/g,' ').trim();
@@ -7145,7 +7190,12 @@ async function openCpModelColumnModal(editId,rerenderFn){
   const close=()=>{releaseKeyboard();modal.remove();};
   releaseKeyboard=window.BLUI?.bindDialogKeyboard(modal,{onEscape:close})||(()=>{});
   modal.querySelectorAll('.cpModelClose').forEach(btn=>btn.addEventListener('click',()=>close()));modal.addEventListener('click',e=>{if(e.target===modal)close();});
-  modal.querySelector('#_cpModelSave').addEventListener('click',async e=>{const labelEn=modal.querySelector('#_cpModelLabelEn').value.replace(/\s+/g,' ').trim(),labelTr=modal.querySelector('#_cpModelLabelTr').value.replace(/\s+/g,' ').trim(),label=labelTr||labelEn;if(!label){status.textContent=appLang==='en'?'Enter a column heading.':'Sütun başlığı girin.';return;}if(!selectedField){status.textContent=appLang==='en'?'Select a source column.':'Bir kaynak sütun seçin.';return;}const group=chosenGroup();if(groupSelect.value===NEW_GROUP_OPTION&&!group){status.textContent=appLang==='en'?'Enter a new heading name.':'Yeni başlık adı girin.';groupNew.focus();return;}const btn=e.currentTarget;btn.disabled=true;status.textContent=appLang==='en'?'Saving…':'Kaydediliyor…';try{
+  modal.querySelector('#_cpModelSave').addEventListener('click',async e=>{
+    if(selectedConnectionId===POSTFOB_SOURCE){
+      if(!selectedField||!selectedField.postfobKey){status.textContent=appLang==='en'?'Select a metric.':'Bir metrik seçin.';return;}
+      close();addOrdersPostfobColumn(selectedField.postfobKey,rerenderFn);return;
+    }
+    const labelEn=modal.querySelector('#_cpModelLabelEn').value.replace(/\s+/g,' ').trim(),labelTr=modal.querySelector('#_cpModelLabelTr').value.replace(/\s+/g,' ').trim(),label=labelTr||labelEn;if(!label){status.textContent=appLang==='en'?'Enter a column heading.':'Sütun başlığı girin.';return;}if(!selectedField){status.textContent=appLang==='en'?'Select a source column.':'Bir kaynak sütun seçin.';return;}const group=chosenGroup();if(groupSelect.value===NEW_GROUP_OPTION&&!group){status.textContent=appLang==='en'?'Enter a new heading name.':'Yeni başlık adı girin.';groupNew.focus();return;}const btn=e.currentTarget;btn.disabled=true;status.textContent=appLang==='en'?'Saving…':'Kaydediliyor…';try{
       /* Sütunu BAŞKA bir kaynağa taşımak iki yazma gerektirir. SIRA ÖNEMLİ:
          ÖNCE EKLE, SONRA KALDIR. Ters sırada, ekleme başarısız olursa sütun
          hiçbir kaynakta kalmaz — sessiz kayıp. Bu sırayla en kötü durum

@@ -278,7 +278,7 @@ test('Kaldırılan Koleksiyon Checklist sütunları yüklemede atılır; diğer 
 
 test('Alanlar çekmecesi: Tümü de tiklenir; hariç tutulanlar ayrı saklanır, yeni sütunlar Tümü\'ye girer', () => {
   const store = {};
-  const context = { BLStorage: { getItem: key => store[key] ?? null, setItem: (key, value) => { store[key] = value; } }, allKeys: ['A', 'B', 'C'], COLS_BY_TABLE: { cp: [] } };
+  const context = { BLStorage: { getItem: key => store[key] ?? null, setItem: (key, value) => { store[key] = value; } }, allKeys: ['A', 'B', 'C'] };
   vm.runInNewContext(`
     ${extractConst(APP, 'TABLE_VIEW_FOCUS_KEY')}
     ${extractConst(APP, 'TABLE_VIEW_EDITABLE_PRESETS')}
@@ -299,16 +299,6 @@ test('Alanlar çekmecesi: Tümü de tiklenir; hariç tutulanlar ayrı saklanır,
   assert.equal(context.save('cp', 'focus', ['C']), true);
   assert.deepEqual(plain(context.keys('cp', 'focus')), ['C']);
   assert.equal(context.save('cp', 'extended', []), false);
-  // defaultAllHidden (ör. FOB sonrası ayrıntıları): Tümü'ye kendiliğinden girmez; kullanıcı eklerse allShown'da kalır.
-  context.allKeys.splice(0, Infinity, 'A', 'P1', 'P2');
-  context.COLS_BY_TABLE.orders = [{ k: 'A' }, { k: 'P1', defaultAllHidden: true }, { k: 'P2', defaultAllHidden: true }];
-  assert.deepEqual(plain(context.keys('orders', 'all')), ['A']);
-  assert.equal(context.save('orders', 'all', ['A', 'P2']), true);
-  assert.deepEqual(plain(context.keys('orders', 'all')), ['A', 'P2']);
-  assert.deepEqual(JSON.parse(store['lcw.tableViewFocus.v1']).orders, { allHidden: ['P1'], allShown: ['P2'] });
-  assert.equal(context.save('orders', 'all', ['A']), true);
-  assert.deepEqual(plain(context.keys('orders', 'all')), ['A']);
-  assert.deepEqual(JSON.parse(store['lcw.tableViewFocus.v1']).orders, { allHidden: ['P1', 'P2'] });
 });
 
 test('Alanlar çekmecesi: başlık açılır, tikler, düzenle / formül / sil ve ekleme komutları; sıralama başlık içinde', () => {

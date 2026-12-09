@@ -44,15 +44,16 @@
   });
 
   /* kind: usd | ratio | pct | rate | qty. weight: alt satır ağırlıklı ortalamasının
-     satırdaki ağırlık alanı. visible: varsayılan Tümü görünümündeki üç sütun (ürün
-     sahibi kararı 2026-12-09; Odak/Genişletilmiş'e girmez); diğerleri Tümü'de de
-     gizli gelir (defaultAllHidden), Alanlar listesinden eklenir. Sıra Alanlar
-     listesindeki sıradır. */
+     satırdaki ağırlık alanı. core: Siparişler'in yerleşik üç sütunu (ürün sahibi
+     kararı 2026-12-09; Odak/Genişletilmiş'e girmez). Diğer metrikler yerleşik
+     sütun DEĞİLDİR: kullanıcı Sütun Ekle → Veri Tabanından Sütun Ekle penceresinde
+     "FOB Sonrası · Gerçekleşen" kaynağından ekler (extras); değerleri aynı paketten
+     gelir. Sıra Alanlar listesindeki sıradır. */
   const METRICS=Object.freeze([
-    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'PF qty',visible:true},
+    {metric:'landedActual',tr:'Landed Gerçekleşen',en:'Landed Actual',kind:'usd',weight:'PF qty',core:true},
     {metric:'postFob',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',kind:'usd',weight:'_pfWPostFob',signed:true},
-    {metric:'landedToFob',tr:'Landed / FOB',en:'Landed / FOB',kind:'ratio',weight:'_pfWFob',visible:true},
-    {metric:'forecastGap',tr:'Öngörü Sapması',en:'Forecast Variance',kind:'pct',weight:'_pfWForecast',signed:true,visible:true},
+    {metric:'landedToFob',tr:'Landed / FOB',en:'Landed / FOB',kind:'ratio',weight:'_pfWFob',core:true},
+    {metric:'forecastGap',tr:'Öngörü Sapması',en:'Forecast Variance',kind:'pct',weight:'_pfWForecast',signed:true,core:true},
     {metric:'landedForecast',tr:'Landed Öngörü',en:'Landed Forecast',kind:'usd',weight:'PF qty'},
     {metric:'fob',tr:'FOB (Küp)',en:'FOB (Cube)',kind:'usd',weight:'PF qty'},
     {metric:'qty',tr:'Küp Adedi',en:'Cube Quantity',kind:'qty'},
@@ -126,11 +127,15 @@
     return Boolean(user&&Array.isArray(user.capabilities)&&user.capabilities.includes('OAB.VIEW'));
   }
 
-  // ORDERS_COLS girdileri. type 'num': sıralama/filtre okuma modelinde de desteklenir.
-  function columns(){
-    return METRICS.map(item=>({k:item.k,label:item.tr,labelTr:item.tr,labelEn:item.en,type:'num',weight:WIDTH[item.kind]||8,
-      group:GROUP,postfob:true,...(item.kind==='qty'?{qty:true}:{}),...(item.visible?{}:{defaultHidden:true,defaultAllHidden:true})}));
+  // ORDERS_COLS girdileri: üç temel sütun + kullanıcının eklediği metrikler (extra: sütun
+  // anahtarları). type 'num': sıralama/filtre okuma modelinde de desteklenir.
+  function columns(extra){
+    const chosen=new Set(Array.isArray(extra)?extra:[]);
+    return METRICS.filter(item=>item.core||chosen.has(item.k)).map(item=>({k:item.k,label:item.tr,labelTr:item.tr,labelEn:item.en,type:'num',weight:WIDTH[item.kind]||8,
+      group:GROUP,postfob:true,...(item.kind==='qty'?{qty:true}:{}),...(item.core?{}:{postfobExtra:true})}));
   }
+  // Sütun Ekle penceresinde seçilebilen (yerleşik olmayan) metrikler.
+  function extras(){return METRICS.filter(item=>!item.core);}
 
   function format(item,value,lang){
     if(!item||!finite(value))return '';
@@ -372,6 +377,6 @@
     return T(lang,'küp adedi ağırlıklı','weighted by cube quantity');
   }
 
-  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
+  return Object.freeze({GROUP,GROUP_LABEL,PREFIX,METRICS,ROW_WEIGHT_FIELDS,def,isColumn,label,allowed,columns,extras,format,excelFormat,cellHtml,hoverLines,footerEntries,setRefreshMeta,notePack,copyFields,lineState,
     orderKey,colourKey,lineKey,isPack,attach,detach,queryNeeds,tukeyBounds,isAnomaly,MIN_TUKEY_SAMPLE});
 });
