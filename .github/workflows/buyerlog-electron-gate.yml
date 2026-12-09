@@ -29,6 +29,10 @@ on:
         description: Sunucu heap bütçesi (MB; <~15 GB RAM makine politikası 3686)
         required: false
         default: '3686'
+      read_model_process:
+        description: "Okuma modeli işçisi modu: boş = uygulama varsayılanı, 0 = iş parçacığı, 1 = ayrı süreç (A/B teşhisi)"
+        required: false
+        default: ''
   push:
     branches: [claude/windows-electron-gate]
     paths:
@@ -37,7 +41,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: buyerlog-electron-gate-${{ github.ref }}-${{ github.event.inputs.ref }}
+  group: buyerlog-electron-gate-${{ github.ref }}-${{ github.event.inputs.ref }}-${{ github.event.inputs.read_model_process }}
   cancel-in-progress: true
 jobs:
   electron-gate:
@@ -53,6 +57,7 @@ jobs:
       ROWS: ${{ github.event.inputs.rows || '30000' }}
       HEAP_MB: ${{ github.event.inputs.heap_mb || '3686' }}
       STRICT_KNOWN: ${{ github.event.inputs.strict_known || 'false' }}
+      BL_READ_MODEL_PROCESS: ${{ github.event.inputs.read_model_process }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -64,7 +64,7 @@ const report = {
   env: {
     execPath: process.execPath, node: process.versions.node, electron: process.versions.electron || null,
     platform: `${os.platform()} ${os.release()} ${os.arch()}`, cpus: `${os.cpus().length}× ${(os.cpus()[0] || {}).model || '?'}`,
-    totalMemMb: Math.round(os.totalmem() / 1048576), NODE_OPTIONS: process.env.NODE_OPTIONS || '', commit: process.env.GITHUB_SHA || process.env.BUYER_LOG_GATE_COMMIT || null,
+    totalMemMb: Math.round(os.totalmem() / 1048576), NODE_OPTIONS: process.env.NODE_OPTIONS || '', readModelProcess: process.env.BL_READ_MODEL_PROCESS || null, commit: process.env.GITHUB_SHA || process.env.BUYER_LOG_GATE_COMMIT || null,
     appVersion: null, strictKnown: opt.strictKnown, app: opt.app, fixtureApp: opt.fixtureApp, rows: opt.rows, soakMin: opt.soakMin, heapMb: opt.heapMb,
   },
   timings: {}, gates: [], http: { requests: 0, n503: 0, exhausted: 0, byPath: {} }, edits: [], soak: null, memory: null, stops: [], errors: [],
