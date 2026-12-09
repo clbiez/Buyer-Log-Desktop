@@ -248,12 +248,12 @@ test('partili yürütücü: kesme sınırına ulaşan parti eksik işaretlenir, 
 /* ---------------------------------------------- Siparişler görünüm katmanı */
 const APP = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
 
-test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; varsayılan Tümü beş sütun, diğerleri Tümü\'de de gizli', () => {
+test('görünüm: sütun anahtarları sunucu satır alanlarıyla aynı; varsayılan Tümü üç sütun, diğerleri Tümü\'de de gizli', () => {
   assert.deepEqual(view.METRICS.map(item => item.metric).sort(), [...pf.LINE_METRICS].sort());
   for (const item of view.METRICS) assert.equal(item.k, view.PREFIX + item.metric);
   const columns = view.columns();
-  // Ürün sahibi varsayılanı (2026-12-08): Odak/Genişletilmiş'te yok; Tümü'de yalnız bu beşi.
-  assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF landedToFob', 'PF forecastGap', 'PF integralLast', 'PF integralToFob']);
+  // Ürün sahibi varsayılanı (2026-12-09): Odak/Genişletilmiş'te yok; Tümü'de yalnız bu üçü, diğerleri Alanlar'dan.
+  assert.deepEqual(columns.filter(c => !c.defaultHidden).map(c => c.k), ['PF landedActual', 'PF landedToFob', 'PF forecastGap']);
   for (const c of columns) assert.equal(Boolean(c.defaultAllHidden), Boolean(c.defaultHidden), c.k);
   for (const c of columns) {
     assert.equal(c.type, 'num'); assert.equal(c.group, view.GROUP); assert.equal(c.postfob, true);

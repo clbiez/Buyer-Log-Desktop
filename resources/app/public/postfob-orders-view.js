@@ -44,8 +44,8 @@
   });
 
   /* kind: usd | ratio | pct | rate | qty. weight: alt satır ağırlıklı ortalamasının
-     satırdaki ağırlık alanı. visible: varsayılan Tümü görünümündeki beş sütun (ürün
-     sahibi kararı 2026-12-08; Odak/Genişletilmiş'e girmez); diğerleri Tümü'de de
+     satırdaki ağırlık alanı. visible: varsayılan Tümü görünümündeki üç sütun (ürün
+     sahibi kararı 2026-12-09; Odak/Genişletilmiş'e girmez); diğerleri Tümü'de de
      gizli gelir (defaultAllHidden), Alanlar listesinden eklenir. Sıra Alanlar
      listesindeki sıradır. */
   const METRICS=Object.freeze([
@@ -57,8 +57,8 @@
     {metric:'fob',tr:'FOB (Küp)',en:'FOB (Cube)',kind:'usd',weight:'PF qty'},
     {metric:'qty',tr:'Küp Adedi',en:'Cube Quantity',kind:'qty'},
     {metric:'integralFirst',tr:'Integral İlk Maliyet',en:'Integral Initial Cost',kind:'usd',weight:'PF qty'},
-    {metric:'integralLast',tr:'Integral Son Maliyet',en:'Integral Final Cost',kind:'usd',weight:'PF qty',visible:true},
-    {metric:'integralToFob',tr:'Integral / FOB',en:'Integral / FOB',kind:'ratio',weight:'_pfWIntegral',visible:true},
+    {metric:'integralLast',tr:'Integral Son Maliyet',en:'Integral Final Cost',kind:'usd',weight:'PF qty'},
+    {metric:'integralToFob',tr:'Integral / FOB',en:'Integral / FOB',kind:'ratio',weight:'_pfWIntegral'},
     {metric:'financeCost',tr:'Finans Maliyeti',en:'Finance Cost',kind:'usd',weight:'PF qty',signed:true},
     {metric:'advanceCost',tr:'Avans Maliyeti',en:'Advance Cost',kind:'usd',weight:'PF qty',signed:true},
     {metric:'customsRate',tr:'Gümrük Oranı',en:'Customs Rate',kind:'rate',weight:'PF qty',signed:true},
