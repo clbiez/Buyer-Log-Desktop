@@ -181,6 +181,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "overview-widget-filter-select-all",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış / Ticari widget'lar",
+        "en": "Overview / Commercial widgets"
+      },
+      "title": {
+        "tr": "Widget filtrelerine Tümünü seç eklendi",
+        "en": "Select all added to widget filters"
+      },
+      "body": {
+        "tr": "OAB (Küp), FOB Sonrası Maliyet, TR/YD Landed Avantaj ve INTAKE değer filtrelerinde Tümünü seç düğmesi listede görünen değerleri tek tıkla seçer; hepsi seçiliyken düğme Seçimi kaldır olur. Arama yaptıysanız yalnız bulunan değerler etkilenir. Seçim kaydedilebilecek değer sınırını aşarsa Uygula kapanır ve uyarı görünür; değerler artık sessizce kesilmez.",
+        "en": "In the OAB (Cube), Post-FOB Cost, TR/YD Landed Advantage and INTAKE value filters, Select all picks every value shown in the list in one click; when all are selected it becomes Clear selection. With a search, only the matching values are affected. If the selection exceeds the number of values that can be saved, Apply is disabled and a warning appears; values are no longer cut off silently."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

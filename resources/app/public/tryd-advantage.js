@@ -689,6 +689,8 @@
     };
     search.addEventListener('input', draw);
     popover.addEventListener('change', event => { if (event.target.matches('input[type="checkbox"]')) { if (event.target.checked) selected.add(event.target.value); else selected.delete(event.target.value); } });
+    // Tümünü seç / seçimi kaldır: görünen değerler; 500 sınırı aşılırsa Uygula kapanır (sessiz kesme yok).
+    window.BLFilterValueSelect?.attach({ popover, list, selected, redraw: draw, max: 500, text });
     popover.querySelector('[data-tryd-clear]').addEventListener('click', () => { selected.clear(); draw(); });
     popover.querySelector('[data-tryd-apply]').addEventListener('click', () => {
       const next = { ...view().filterValues };

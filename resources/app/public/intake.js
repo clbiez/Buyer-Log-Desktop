@@ -1115,6 +1115,8 @@
     draw();
     search.addEventListener('input', draw);
     popover.addEventListener('change', event => { if (event.target.matches('input[type="checkbox"]')) { event.target.checked ? selected.add(event.target.value) : selected.delete(event.target.value); draw(); } });
+    // Tümünü seç / seçimi kaldır: görünen değerler; 1000 sınırı aşılırsa Uygula kapanır (sessiz kesme yok).
+    window.BLFilterValueSelect?.attach({ popover, list, selected, redraw: draw, max: 1000, text });
     popover.querySelector('[data-intake-clear]').addEventListener('click', () => { selected.clear(); draw(); });
     popover.querySelector('[data-intake-apply]').addEventListener('click', async () => {
       const next = clone(state.viewConfig);

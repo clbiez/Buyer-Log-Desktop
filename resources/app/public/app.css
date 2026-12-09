@@ -2881,6 +2881,8 @@ td.qtxColourBridgeBusy{cursor:progress!important;}
 .intakeFilterOption{display:flex;align-items:center;gap:7px;padding:6px 8px;cursor:pointer;}
 .intakeFilterOption span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .intakeFilterActions{display:flex;justify-content:flex-end;gap:6px;}
+.intakeFilterActions>.intakeFilterSelectAll{margin-right:auto;}
+.intakeFilterLimitNote{margin:0 0 7px;}
 .intakeConfigSection{padding:9px;margin-bottom:9px;}
 .intakeConfigHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
 .intakeConfigHead h4{margin:0;}
