@@ -35373,6 +35373,9 @@ window.BLCollection={
       : {fob:null,source:'fob',base:null,royalty:Number.isFinite(r)?r:0,hologram:hNum};
   },
   seasonFor(row){ return norm(row&&row.season); },
+  // Koleksiyon hücresindeki küçük görselle aynı kaynak sırası (paylaşılan görsel,
+  // kanonik PLM görseli, yüklenen görsel). LFL Trial PLM ID'siz modelde de görsel gösterir.
+  imageFor(row){ const source=kolCollectionProjectionSource(row); return overviewCollectionSummaryImage(source); },
   canEdit(){ return !!kolWorkspaceCanEdit; },
   // Trial ekranında kullanıcı tarafından onaylanan alanları, Koleksiyon'un kendi
   // veri biçimlerine dönüştürerek tek bir geri-alınabilir işlem halinde kaydeder.
