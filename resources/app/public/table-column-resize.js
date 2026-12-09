@@ -165,8 +165,22 @@
         flexible.forEach(function (item) { item.px = minPxOf(item.col); });
         return list;
       }
-      var ratio = target / flexTotal;
-      flexible.forEach(function (item) { item.px = Math.max(minPxOf(item.col), Math.round(item.px * ratio)); });
+      /* Minimumuna oturan sütunun açığı diğer esnek sütunlardan karşılanır; tek
+         geçişte orantılı kısma, minimuma takılan sütunlar yüzünden toplamı
+         hedefin üstünde bırakabiliyordu. */
+      var pool = flexible.slice();
+      while (pool.length) {
+        var poolTotal = pool.reduce(function (sum, item) { return sum + item.px; }, 0);
+        var settled = flexible.filter(function (item) { return pool.indexOf(item) < 0; }).reduce(function (sum, item) { return sum + item.px; }, 0);
+        var ratio = (target - settled) / poolTotal;
+        var floored = pool.filter(function (item) { return Math.round(item.px * ratio) <= minPxOf(item.col); });
+        if (!floored.length) {
+          pool.forEach(function (item) { item.px = Math.floor(item.px * ratio); });
+          break;
+        }
+        floored.forEach(function (item) { item.px = minPxOf(item.col); });
+        pool = pool.filter(function (item) { return floored.indexOf(item) < 0; });
+      }
       return list;
     }
 

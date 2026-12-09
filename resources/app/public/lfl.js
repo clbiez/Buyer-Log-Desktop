@@ -1203,13 +1203,36 @@
     {key:'period',label:isEn()?'Portfolio':'Portföy',value:r=>r._lflPeriod||'',type:'text',weight:12},
     ...detailColumns().map(col=>({...col,exportWidth:col.key==='modelName'||col.key==='manufacturer'?24:col.key==='orderCode'?16:14})),
   ];}
-  /* Yan yana portföy detayı: iki yarım ekrana sığması için yalnız kıyas için
-     önemli sütunlar varsayılan görünür; diğerleri Sütunlar panelinden açılır.
-     Kullanıcının açtığı kumaş detayı sütunları açık tercih olduğu için görünür. */
-  const LFL_SPLIT_DEFAULT_VISIBLE=new Set(['orderCode','modelName','manufacturer','inStore','fob','lflMetricValue','quantity']);
+  /* Yan yana portföy detayı alt detay raporunun Rapor görünümünü kullanır: alanlar
+     ortak rol gruplarında (BLDetailReportLayout.project) iki satırlı hücrelere
+     toplanır; ana bilgi üstte, diğer alanlar altta. İki yarım ekrana sığması için
+     yalnız kıyas için önemli rapor sütunları varsayılan görünür; diğerleri Sütunlar
+     panelinden açılır. Kullanıcının açtığı kumaş detayı sütunları görünür kalır. */
+  const LFL_SPLIT_DEFAULT_VISIBLE=new Set(['__report_identity','__report_supplier','inStore','fob','lflMetricValue','quantity','amount']);
+  const LFL_SPLIT_FALLBACK_VISIBLE=new Set(['orderCode','modelName','manufacturer','inStore','fob','lflMetricValue','quantity']);
+  const LFL_REPORT_MIN_PX={identity:140,supplier:120,buyer:130,status:72,context:110};
+  function lflReportCellHtml(fields,row){
+    const part=field=>{
+      const raw=columnRawValue(field,row),text=norm(field.display?field.display(row):(field.type==='date'?dateTR(raw):raw));
+      if(!text||text==='—')return '';
+      const linked=window.BLDetailLinks?.cellHtml?.({column:field.key,label:columnLabel(field),value:raw,displayValue:text,row,plmId:row.plmId});
+      return `<span title="${esc(`${columnLabel(field)}: ${text}`)}">${field.key==='mag'?'MAG: ':''}${linked==null?esc(text):linked}</span>`;
+    };
+    const first=part(fields[0]),rest=fields.slice(1).map(part).filter(Boolean).join(' · ');
+    return (first?`<div class="blDetailReportPrimary">${first}</div>`:'')+(rest?`<div class="blDetailReportSub">${rest}</div>`:'')||'—';
+  }
   function splitDetailColumns(){
-    const fabric=new Set(state.showFabricDetails?fabricDetailColumns().map(col=>col.key):[]);
-    return detailColumns().map(col=>LFL_SPLIT_DEFAULT_VISIBLE.has(col.key)||fabric.has(col.key)?col:{...col,defaultHidden:true});
+    const base=detailColumns(),fabric=new Set(state.showFabricDetails?fabricDetailColumns().map(col=>col.key):[]),layout=window.BLDetailReportLayout;
+    if(!layout?.project)return base.map(col=>LFL_SPLIT_FALLBACK_VISIBLE.has(col.key)||fabric.has(col.key)?col:{...col,defaultHidden:true});
+    const labels={identity:isEn()?'Order / Model':'Sipariş / Model',buyer:isEn()?'Buyer / Group':'Buyer / Grup',supplier:isEn()?'Manufacturer / Season':'Üretici / Sezon',status:isEn()?'Type':'Tür',context:isEn()?'Shipment':'Sevkiyat'};
+    return layout.project(base,'lfl',window.BLCanonicalFields,labels).map(group=>{
+      const fields=group.fields||[],visible=LFL_SPLIT_DEFAULT_VISIBLE.has(group.key)||(fields.length===1&&LFL_SPLIT_DEFAULT_VISIBLE.has(fields[0].key))||fields.some(field=>fabric.has(field.key));
+      // Tek alanlı sütun kaynak tanımını (biçim, renk, fiyat geçmişi) olduğu gibi korur.
+      if(fields.length===1&&!LFL_REPORT_MIN_PX[group.reportRole]){const col=fields[0];return {...col,minPx:col.key==='amount'?106:col.key==='quantity'?78:col.type==='date'?80:col.type==='number'?70:90,...(visible?{}:{defaultHidden:true})};}
+      return {key:group.key,label:group.label,type:'text',cls:'lflReportCell',minPx:LFL_REPORT_MIN_PX[group.reportRole]||120,
+        value:row=>fields.map(field=>norm(field.display?field.display(row):columnRawValue(field,row))).filter(text=>text&&text!=='—').join(' · '),
+        html:row=>lflReportCellHtml(fields,row),...(visible?{}:{defaultHidden:true})};
+    });
   }
   function portfolioPeriodLabel(season,months){return [season,monthSelectionLabel(months)].filter(Boolean).join(' · ');}
   function ensureLflPortfolioModal(){
@@ -1253,7 +1276,7 @@
     // için eşleşme model adı + renk kodu üzerinden yapılır (bkz. BLDetailImages).
     const showImages=Boolean(window.BLDetailImages&&window.BLDetailImages.isOn()),imageIndex=showImages?window.BLDetailImages.buildIndex():null;
     const imageTitle=isEn()?'Hover for large preview':'Büyük önizleme için üzerine gelin';
-    const imageColumn={key:'__modelImage',label:isEn()?'Image':'Görsel',type:'text',weight:6,cls:'detailImgCell',value:()=>'',html:row=>lflModelImageCellHtml(row,imageIndex,imageTitle)};
+    const imageColumn={key:'__modelImage',label:isEn()?'Image':'Görsel',type:'text',weight:6,minPx:86,cls:'detailImgCell',value:()=>'',html:row=>lflModelImageCellHtml(row,imageIndex,imageTitle)};
     const baseColumns=splitDetailColumns(),columns=showImages?[imageColumn,...baseColumns]:baseColumns;
     const unit=isEn()?'units':'adet',rowWord=isEn()?'rows':'satır';
     const sides=[
@@ -1323,6 +1346,8 @@
     freezeBtn?.classList.toggle('freezeOn',freezeOn);freezeBtn?.setAttribute('aria-pressed',freezeOn?'true':'false');
   }
   function lflResizeColumnType(col){
+    // Görsel sütunu küçük resim kadar yer alır; metin sütunu varsayılanı (156px) gereksiz geniş.
+    if(col?.key==='__modelImage')return 'num';
     const type=String(col?.type||'text').toLowerCase();
     if(type==='date')return 'date';
     if(type==='number')return 'num';
@@ -1335,7 +1360,7 @@
     const byKey=new Map((columns||[]).map(col=>[String(col.key),col]));
     const visible=[...table.querySelectorAll('thead tr.colRow th[data-k]')].map(th=>{
       const col=byKey.get(String(th.dataset.k||''));if(!col)return null;
-      return {key:String(col.key),label:columnLabel(col),type:lflResizeColumnType(col),minPx:60};
+      return {key:String(col.key),label:columnLabel(col),type:lflResizeColumnType(col),minPx:col.minPx||60};
     }).filter(Boolean);
     if(!visible.length)return;
     resize.apply(table,{scope:`lfl.${viewName}`,columns:visible});

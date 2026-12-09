@@ -19,7 +19,8 @@ test('LFL CP-style tablolar ortak resize modülünü görünür sütun sırasıy
 });
 
 test('LFL resize görünür sütunu 60px alt sınıra kadar serbest bırakır ve kalıcı scope kullanır', () => {
-  assert.match(LFL_JS, /minPx:60/);
+  // Analiz tabloları 60px'e kadar daralır; yalnız yan yana rapor sütunları kendi okunur alt sınırını verir.
+  assert.match(LFL_JS, /minPx:col\.minPx\|\|60/);
   assert.match(RESIZE_JS, /'lcw\.tableColWidth\.' \+ name \+ '\.v1'/);
   assert.match(RESIZE_JS, /store\.set\(col\.key, next\)/);
   assert.match(RESIZE_JS, /if \(store\.save\) store\.save\(\)/);

@@ -99,8 +99,8 @@
         "en": "LFL NON-DTR exclusion and side-by-side portfolio detail"
       },
       "body": {
-        "tr": "Kıyas Alanı yalnız FOB ve Supp FOB seçeneklerini sunar. Yeni NON-DTR Siparişler seçimiyle Non-DTR üretici listesindeki siparişler hesaplamadan çıkarılabilir. Portföy detayı ve tablo drill-down'ları artık solda seçili, sağda kıyaslanan portföyün siparişlerini yan yana açar; ekrana sığması için önemli sütunlar görünür, diğerleri Sütunlar panelinden açılabilir.",
-        "en": "The Comparison Field offers only FOB and Supp FOB. The new NON-DTR Orders choice can exclude orders from the Non-DTR manufacturer list from the calculation. Portfolio detail and table drill-downs now open the selected portfolio's orders on the left and the compared portfolio's orders on the right; key columns are shown to fit the screen and the rest can be turned on from the Columns panel."
+        "tr": "Kıyas Alanı yalnız FOB ve Supp FOB seçeneklerini sunar. Yeni NON-DTR Siparişler seçimiyle Non-DTR üretici listesindeki siparişler hesaplamadan çıkarılabilir. Portföy detayı ve tablo drill-down'ları artık solda seçili, sağda kıyaslanan portföyün siparişlerini yan yana açar; her iki taraf alt detay raporunun Rapor görünümündeki gibi Sipariş / Model ve Üretici / Sezon alanlarını iki satırlı hücrelerde toplar. Sütunlar ekran genişliğine sığdırılır; diğer alanlar Sütunlar panelinden açılabilir.",
+        "en": "The Comparison Field offers only FOB and Supp FOB. The new NON-DTR Orders choice can exclude orders from the Non-DTR manufacturer list from the calculation. Portfolio detail and table drill-downs now open the selected portfolio's orders on the left and the compared portfolio's orders on the right; like the detail report's Report view, both sides group Order / Model and Manufacturer / Season into two-line cells. Columns are fitted to the screen width; other fields can be turned on from the Columns panel."
       },
       "visual": {
         "kind": "none"
