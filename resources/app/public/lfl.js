@@ -1190,7 +1190,7 @@
       if(cell&&(col.key==='colourCode'||col.key==='colorCode'||col.key==='ccode')){cell.t='s';cell.v=String(cell.v??'');cell.z='@';}
       const source=(rows||[])[r-1],raw=source?columnRawValue(col,source):'';
       const bridge=window.BLDetailLinks?.urlFor?.(col.key,raw,source||{},source?.plmId||'');
-      if(bridge&&cell)cell.l={Target:bridge,Tooltip:col.key==='modelName'?'CoreNectum PLM':'Order'};
+      if(bridge&&cell)cell.l={Target:bridge,Tooltip:'CoreNectum PLM'};
     });}
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,safeFilePart(sheetName).slice(0,31));
     XLSX.writeFile(wb,`${safeFilePart(fileName||title)}.xlsx`);

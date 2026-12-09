@@ -1126,8 +1126,6 @@ html[data-ui-system="manifest"] .railThemeFxNote {margin:0;max-width:220px;font-
 html[data-ui-system="manifest"].blThemeSwitching body,html[data-ui-system="manifest"].blThemeSwitching .rail,html[data-ui-system="manifest"].blThemeSwitching button,html[data-ui-system="manifest"].blThemeSwitching input,html[data-ui-system="manifest"].blThemeSwitching select,html[data-ui-system="manifest"].blThemeSwitching textarea {
   transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast);animation:none!important
 }
-html[data-ui-system="manifest"] a.lnk {color:var(--ui-accent) !important;text-decoration:none
-}
 html[data-ui-system="manifest"] .rail {z-index:var(--ui-z-chrome)
 }
 html[data-ui-system="manifest"] .rail .brandMark {font-size:var(--ui-font-xs) !important;letter-spacing:.5px
@@ -14835,8 +14833,6 @@ html[data-ui-system="manifest"] [data-ui-migrated] table tfoot td{border:0!impor
 
 
 html[data-ui-system="manifest"] [data-ui-migrated] [data-bl-tabs]{background:var(--ui-surface-soft);}
-
-html[data-ui-system="manifest"] [data-ui-migrated] .lnk{text-decoration:underline;text-underline-offset:.2em;}
 
 html[data-ui-system="manifest"] .bdaFoldChevron{width:16px;height:16px;transform:none;}
 html[data-ui-system="manifest"] .bdaFold.is-open>.bdaFoldHead .bdaFoldChevron{transform:rotate(180deg);}

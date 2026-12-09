@@ -38,9 +38,9 @@ test('Backlog refuses old PLM-only images for a name-only identity', () => {
 
 test('v6.26 Backlog detail and Excel keep model/order cells plain', () => {
   assert.match(APP, /window\.BLDetailLinks=\{roleFor:detailBridgeColumnRole,urlFor:detailReportLinkUrl,cellHtml:detailReportCellHtml\}/);
-  assert.match(APP, /if\(role==='order'\)return detailOrderLinkHtml/);
   assert.match(APP, /if\(role==='model'\)return plmModelLinkHtml/);
-  assert.match(APP, /if\(role==='plm'\)return escapeHtml\(display\)/);
+  assert.match(APP, /if\(role==='order'\|\|role==='plm'\)return escapeHtml\(display\)/);
+  assert.doesNotMatch(APP, /detailOrderLinkHtml/);
   const detail=APP.slice(APP.indexOf('function renderBacklogDetailTable'),APP.indexOf('// Gruplama/hiyerarşi paneli',APP.indexOf('function renderBacklogDetailTable')));
   const excel=APP.slice(APP.indexOf('function buildBacklogDetailSheet'),APP.indexOf('function backlogRowImageUrl'));
   assert.doesNotMatch(detail,/detailReportCellHtml|plmModelLinkCell|class="lnk"/);
@@ -48,10 +48,9 @@ test('v6.26 Backlog detail and Excel keep model/order cells plain', () => {
   assert.match(APP,/if\(table\.matches\('\.backlogDetailTable'\)\)return/);
 });
 
-test('v6.19 global table enhancement adds order and model bridges without touching PLM ID', () => {
-  assert.match(APP, /const orderAliases=new Set/);
+test('global table enhancement adds model bridges only; order codes stay plain (TROY retired)', () => {
+  assert.doesNotMatch(APP, /const orderAliases=new Set|orderIndexes|orderBridgeLinkCell/);
   assert.match(APP, /const plmAliases=new Set/);
-  assert.match(APP, /detailOrderLinkHtml\(orderCode,orderCode\)/);
   assert.match(APP, /plmModelLinkHtml\(modelName,\{plmId\}\)/);
 });
 

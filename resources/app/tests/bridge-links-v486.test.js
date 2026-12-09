@@ -6,30 +6,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const INDEX = (fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8'));
+const read = file => fs.readFileSync(path.join(ROOT, 'public', file), 'utf8');
+const SOURCES = ['index.html', 'app-main.js', 'lfl.js', 'detail-drawer.js', 'row-context-menu.js', 'ui-components.css']
+  .map(file => [file, read(file)]);
 
-test('v4.86 program bridge links ignore pointer single-click and open on double-click', () => {
-  assert.match(INDEX, /const BRIDGE_LINK_SELECTOR = 'a\.lnk\[href\]'/);
-  assert.match(INDEX, /document\.addEventListener\('click',event=>\{[\s\S]*?event\.detail===0[\s\S]*?event\.preventDefault\(\)/);
-  assert.match(INDEX, /document\.addEventListener\('auxclick',event=>\{[\s\S]*?event\.preventDefault\(\)/);
-  assert.match(INDEX, /document\.addEventListener\('dblclick',event=>\{[\s\S]*?window\.open\(link\.href,link\.target\|\|'_blank','noopener,noreferrer'\)/);
+// TROY sitesi kapandı (2026-12): sipariş/sevkiyat köprüleri, çift tık açıcısı
+// ve sağ tık menüsündeki TROY seçenekleri kaldırıldı. Yeni site için çözüm
+// ayrıca ele alınacak; o zamana kadar ölü bağlantı geri gelmemeli.
+test('retired TROY bridges are not generated anywhere in the app', () => {
+  for (const [file, src] of SOURCES) {
+    assert.doesNotMatch(src, /troy\.lcwaikiki\.com/i, `${file}: TROY URL`);
+    assert.doesNotMatch(src, /\bORDER_URL\b|\bSHIP_URL\b/, `${file}: TROY URL helper`);
+    assert.doesNotMatch(src, /Open TROY|TROY Order|TROY Shipment/, `${file}: TROY menu label`);
+    assert.doesNotMatch(src, /class="lnk"|a\.lnk|BRIDGE_LINK_SELECTOR/, `${file}: TROY bridge link/handler`);
+  }
 });
 
-test('v4.86 bridge cells explain the double-click behavior', () => {
-  const links = INDEX.match(/<a class="lnk"[^>]+>/g) || [];
-  assert.ok(links.length >= 4, 'all runtime order and shipment bridge links should be marked');
-  // detailOrderLinkHtml (app-main.js:156-161) tooltip metnini önce ayrı bir `title`
-  // değişkenine atayıp sonra interpole ediyor; bu yüzden onun <a> etiketinin KAYNAK
-  // METNİNDE ifade doğrudan geçmiyor (çalışma zamanında geçiyor). Diğer tüm link
-  // üreticileri metni doğrudan gömüyor — o yüzden bu tek istisna ayrıca doğrulanır.
-  const indirectTitleAttr = 'title="${escapeHtml(title)}"';
-  let directlyChecked = 0;
-  for (const link of links) {
-    if (link.includes(indirectTitleAttr)) continue;
-    assert.match(link, /Double-click to open/);
-    assert.match(link, /Açmak için çift tıklayın/);
-    assert.match(link, /target="_blank"/);
-    directlyChecked++;
-  }
-  assert.ok(directlyChecked >= 3, 'en az birkaç bağlantı metni doğrudan gömmelidir');
+test('order code cell stays plain text but keeps copy and context-menu hooks', () => {
+  const app = read('app-main.js');
+  assert.match(app, /case 'ordercode': return `<td class="num"\$\{oc\?' data-ordercode-cell="1"':''\} data-copy-text="\$\{escapeHtml\(oc\|\|''\)\}">\$\{oc\?fmtOC\(oc\):''\}<\/td>`;/);
+  assert.match(app, /case 'retail': return `<td>\$\{fmtDate\(v\)\}<\/td>`;/);
 });

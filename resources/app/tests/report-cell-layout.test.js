@@ -36,8 +36,8 @@ test('unchanged report refresh preserves DOM, changed data replaces it',()=>{
 test('report row actions reuse shared menu, canonical bridges and existing BOM service',()=>{
  const app=read('app-main.js'),menu=read('row-context-menu.js');
  const bridge=app.slice(app.indexOf('function tableReportInteraction('),app.indexOf('function syncTableReportButtons('));
- assert.match(bridge,/canonical\?\.value\(source,module,'orderCode'\)/);assert.match(bridge,/allowNameMatch:false/);
- assert.match(bridge,/url:ORDER_URL\(order\)/);assert.match(bridge,/url:SHIP_URL\(order\)/);
+ assert.match(bridge,/allowNameMatch:false/);
+ assert.doesNotMatch(bridge,/ORDER_URL|SHIP_URL|TROY/);
  assert.match(menu,/window\.BLRowMenu\.openReport=function/);assert.match(menu,/plmBom\.openForRow\(row, config\.module\)/);
  assert.match(menu,/selection && !config\.report/);
 });

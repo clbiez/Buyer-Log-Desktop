@@ -86,6 +86,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "troy-links-removed",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler / Koleksiyon / Detay tabloları",
+        "en": "CP / Orders / Collection / Detail tables"
+      },
+      "title": {
+        "tr": "Kapanan TROY sitesine giden bağlantılar kaldırıldı",
+        "en": "Links to the retired TROY site removed"
+      },
+      "body": {
+        "tr": "TROY sitesi kapandığı için Sipariş Kodu, Retail ve Ex→Retail hücrelerindeki çift tıklama köprüleri, satır sağ tık menüsündeki \"TROY Order\" ve \"TROY Shipment Request\" seçenekleri, detay tablolarındaki sipariş bağlantıları ve kopyalanan tablodaki sipariş linkleri kaldırıldı. Değerler düz metin olarak görünmeye, kopyalanmaya ve dışa aktarılmaya devam eder; PLM bağlantıları değişmedi.",
+        "en": "Because the TROY site has been retired, the double-click links on Order Code, Retail and Ex→Retail cells, the \"TROY Order\" and \"TROY Shipment Request\" row context-menu options, order links in detail tables and order links in copied tables have been removed. Values are still shown, copied and exported as plain text; PLM links are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
