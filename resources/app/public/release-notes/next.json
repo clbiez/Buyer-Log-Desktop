@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-cost-comparison-fields",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL Kıyas Alanı'na FOB sonrası maliyet alanları eklendi",
+        "en": "Post-FOB cost fields added to the LFL Comparison Field"
+      },
+      "body": {
+        "tr": "FOB ve Supp FOB'un yanında Landed USD, Landed öngörü USD, FOB sonrası USD (Landed − FOB), Integral son USD ile gümrük, navlun ve ek maliyet oranları da aynı Fisher / ağırlıklı LFL yöntemiyle kıyaslanabilir. Değerler Genel Bakış › FOB Sonrası Maliyet anlık görüntüsünden sipariş × renk ile, yalnız alan seçilince ve mevcut yetkiyle okunur; oranlar yüzde değil fark (Δ) olarak gösterilir, değeri olmayan satırlar kıyas dışında kalır. NON-DTR hariç tutma ve yan yana portföy detayı aynen çalışır.",
+        "en": "Besides FOB and Supp FOB, Landed USD, Forecast landed USD, Post-FOB USD (Landed − FOB), Integral final USD and the customs, freight and extra cost rates can now be compared with the same Fisher / weighted LFL method. Values come from the Overview › Post-FOB Cost snapshot, matched by order × colour, read only when the field is selected and under existing permissions; rates are shown as a difference (Δ), not a percentage, and rows without a value are left out of the comparison. NON-DTR exclusion and the side-by-side portfolio detail work as before."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
