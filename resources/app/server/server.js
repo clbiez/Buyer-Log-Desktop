@@ -48,6 +48,7 @@ const { createSyncSettings, writeValidatedJson, withTimeout: syncNetworkTimeout 
 const syncHealth = require('./lib/sync-health');
 const hubDirent = require('./lib/hub-dirent');
 const oneDriveConflictCopies = require('./lib/onedrive-conflict-copies');
+const { createDiagnosticsShare } = require('./lib/diagnostics-share');
 const { createSyncTransportGuard } = require('./lib/sync-transport-guard');
 const { createOneDriveControl } = require('./lib/onedrive-control');
 const { createSharedHub } = require('./lib/shared-hub');
@@ -136,6 +137,20 @@ const refreshPerformance = createRefreshPerformance({
 });
 // Ortak SYNC performans özetini açılış kritik yoluna sokmadan ısıt.
 setTimeout(() => { void refreshPerformance.refreshSharedCache(); }, 6500).unref?.();
+/* Tanı paylaşımı (lib/diagnostics-share.js): maskelenmiş log kuyruğu ve sayısal özet
+   cihazın kendi BUYER_LOG_SYNC/diagnostics/<cihaz>/ klasörüne yayımlanır. Varsayılan açık,
+   kullanıcı kapatabilir. Masaüstü logları Electron'un logs klasöründedir (BUYER_LOG_DESKTOP_LOGS_ROOT). */
+const diagnosticsShare = createDiagnosticsShare({
+  localDataRoot: LOCAL_DATA_ROOT, appVersion: APP_VERSION,
+  logRoots: { desktop: process.env.BUYER_LOG_DESKTOP_LOGS_ROOT || (process.env.BUYER_LOG_PORTABLE_DATA_ROOT ? path.join(process.env.BUYER_LOG_PORTABLE_DATA_ROOT, 'logs') : LOGS_ROOT), server: LOGS_ROOT },
+  getDeviceId: () => localDb.getDeviceId(),
+  getSyncRoot: async () => (await syncSettings.read()).sharedSyncRoot || '',
+  getIdentity: () => ({ userId: syncHealthActor && syncHealthActor.id || '', displayName: syncHealthActor && syncHealthActor.displayName || '' }),
+  getStartupMarks: () => startupPerformanceLog,
+  getLocalDbBytes: async () => (await fs.promises.stat(localDb.getFile())).size,
+  allowWrite: () => trialWritePolicy.isConfirmed(),
+  onError: error => { if (!error || !['ENOENT', 'SYNC_NETWORK_TIMEOUT'].includes(error.code)) logRuntimeFailure('diagnosticsShare', error); },
+});
 const dataRoots = resolveBuyerLogDataRoots({ projectRoot: path.join(__dirname, '..'), serverDataRoot: SERVER_DATA_ROOT, appDataRoot: APP_DATA_ROOT, localDataRoot: LOCAL_DATA_ROOT, localDbPath: LOCAL_DB_FILE });
 const dataMaintenance = createDataMaintenance({ roots: dataRoots, localDb, syncSettings });
 const dataCleanup = createDataCleanup({ roots: dataRoots, installRoot: resolveInstallRoot({ projectRoot: dataRoots.projectRoot }), portableDataRoot: process.env.BUYER_LOG_PORTABLE_DATA_ROOT || '', tempRoot: process.env.BUYER_LOG_TEMP_ROOT || '', appVersion: APP_VERSION, syncSettings, sharedHub, dataMaintenance, extraProtected: [process.env.BUYER_LOG_AUTH_DATA_ROOT, process.env.BUYER_LOG_CONFIG_PATH].filter(Boolean) });
@@ -10456,6 +10471,47 @@ app.get('/api/sync-health', userAccess.requireModerator, async (_req, res) => {
     res.json({ ...classified, devices:classified.devices.map(({ recordHashes, ...summary }) => summary), conflictCopies });
   } catch (error) { apiError(res, error, 'SYNC_HEALTH_UNAVAILABLE'); }
 });
+/* Tanı paylaşımı: ayar ve "Sorun bildir" her oturumlu kullanıcıya açıktır (kendi cihazı);
+   cihaz listesi ve tüm cihazların ZIP paketi yalnız Moderatöre. */
+app.get('/api/diagnostics/share', (_req, res) => { res.set('Cache-Control', 'no-store').json({ ok:true, status:diagnosticsShare.status() }); });
+app.put('/api/diagnostics/share', express.json({ limit:'4kb' }), async (req, res) => {
+  try {
+    if (typeof (req.body && req.body.enabled) !== 'boolean') return res.status(400).json({ error:'enabled must be boolean', code:'DIAGNOSTICS_ENABLED_REQUIRED' });
+    const result = await diagnosticsShare.setEnabled(req.body.enabled);
+    userAccess.appendAudit(req.currentUser, 'DIAGNOSTICS_SHARE_SET', 'diagnostics', { enabled:result.enabled, removed:Boolean(result.removed) });
+    res.json({ ok:true, result, status:diagnosticsShare.status() });
+  } catch (error) { apiError(res, error, 'DIAGNOSTICS_SHARE_SAVE_FAILED'); }
+});
+app.post('/api/diagnostics/client-perf', express.json({ limit:'64kb' }), (req, res) => {
+  try { diagnosticsShare.recordClientPerf(req.body); res.status(204).end(); }
+  catch (error) { apiError(res, error, 'DIAGNOSTICS_CLIENT_PERF_FAILED'); }
+});
+app.post('/api/diagnostics/issues', express.json({ limit:'16kb' }), async (req, res) => {
+  try {
+    const profile = req.currentUser || {};
+    const result = await diagnosticsShare.reportIssue({ note:req.body && req.body.note, activeModule:req.body && req.body.activeModule, userId:profile.id, displayName:profile.displayName });
+    res.json({ ok:true, issue:result.issue, publish:result.publish, status:diagnosticsShare.status() });
+  } catch (error) {
+    if (error && error.statusCode) return res.status(error.statusCode).json({ error:error.message, code:error.code });
+    apiError(res, error, 'DIAGNOSTICS_ISSUE_FAILED');
+  }
+});
+app.get('/api/diagnostics/devices', userAccess.requireModerator, async (_req, res) => {
+  try { res.set('Cache-Control', 'no-store').json({ ok:true, ...(await diagnosticsShare.readDevices()) }); }
+  catch (error) { apiError(res, error, 'DIAGNOSTICS_DEVICES_UNAVAILABLE'); }
+});
+app.get('/api/diagnostics/bundle', userAccess.requireModerator, async (req, res) => {
+  try {
+    const bundle = await diagnosticsShare.buildBundle();
+    userAccess.appendAudit(req.currentUser, 'DIAGNOSTICS_BUNDLE_DOWNLOAD', 'diagnostics', { devices:bundle.devices, bytes:bundle.buffer.length });
+    const stamp = bundle.createdAt.replace(/[:.]/g, '-');
+    res.set('Cache-Control', 'no-store').type('application/zip').setHeader('Content-Disposition', `attachment; filename="BuyerLog-Diagnostics-${stamp}.zip"`);
+    res.send(bundle.buffer);
+  } catch (error) {
+    if (error && error.statusCode) return res.status(error.statusCode).json({ error:error.message, code:error.code });
+    apiError(res, error, 'DIAGNOSTICS_BUNDLE_FAILED');
+  }
+});
 app.get('/api/sync-health/diff', userAccess.requireModerator, async (req, res) => {
   try {
     const reports = await syncNetworkTimeout(readSyncHealthReports, 15000, 'Sync health');
@@ -13183,6 +13239,7 @@ require('./routes/lfl-routes')(app, {
   apiError,
   attachModelImageIdentities,
   cacheForUser,
+  effectiveOverridesForUser,
   ensureDataLoaded,
   initialDataLoadPromises,
   loadFromModels,
@@ -13911,6 +13968,8 @@ let runtimePressureMonitor=null;
 const httpServer = app.listen(PORT, HOST, () => {
   markStartup('SERVER_READY', { host: HOST, port: PORT });
   if (backendCompileCacheState.status !== 'disabled') backendCompileCache.scheduleCompileCacheFlush();
+  // İlk yayın gecikmeli ve tekil; çökme döngüsünde bile önceki oturumun kuyruğu paylaşılır.
+  if (process.env.NODE_ENV !== 'test') diagnosticsShare.start();
   // İçerik özetleri ilk GET / beklemesin diye arka planda hesaplanır (lib/static-asset-hash).
   setImmediate(() => {
     try {

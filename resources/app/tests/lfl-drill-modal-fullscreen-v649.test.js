@@ -7,9 +7,8 @@
  * ve detaylar okunmuyor. pencereleri maksimum seviyede genişlet ve
  * tabloların sütunlarını açılır pencereye sığdırmaya çalışma."
  *
- * İki farklı modal (ensureLflPortfolioModal, ensureLflDetailModal) AYNI
- * .lflPortfolioModalPanel sınıfını paylaşıyor; tek bir CSS düzeltmesi
- * ikisini de kapsar.
+ * Portföy düğmeleri ve drill-down tek yan yana modalı (ensureLflPortfolioModal)
+ * kullanır; .lflPortfolioModalPanel boyutu ikisini de kapsar.
  */
 
 const test = require('node:test');
@@ -67,20 +66,22 @@ test('v6.49 tablo düzeni hâlâ doğal genişlikte (sığdırmaya zorlanmıyor)
   assert.doesNotMatch(tdRule, /text-overflow:ellipsis/, 'hücreler kırpılmamalı, taşan tablo scroll ile erişilmeli');
 });
 
-test('v6.49 portföy tablosunun minimum genişliği korunuyor, panele göre sıkıştırılmadı', () => {
-  assert.match(CSS, /\.lflPortfolioModalTableWrap \.lflTable\{min-width:1460px;\}/);
-  assert.match(CSS, /\.lflDetailAccessPanel #lflDetailAccessTable\{min-width:1460px;\}/);
+test('Yan yana portföy: her yarı kendi alanında kayar, sabit 1460px genişlik zorlanmaz', () => {
+  // Ürün sahibi kararı (2026-12-09): iki portföy ekrana sığmalı; önemli
+  // sütunlar varsayılan görünür, diğerleri Sütunlar panelinden açılır. Taşan
+  // tablo yine kendi .lflSplitTableWrap alanında yatay kayar.
+  assert.doesNotMatch(CSS, /min-width:1460px/);
+  assert.match(ruleBody(CSS, '.lflSplitBody{'), /grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(ruleBody(CSS, '.lflSplitTableWrap{'), /overflow:auto/);
 });
 
-/* ------------------------------------------------------- 3) İKİ MODAL DA KAPSANIYOR */
+/* ------------------------------------------- 3) TEK YAN YANA MODAL HER YOLU KAPSIYOR */
 
-test('v6.49 hem Selected/Compared Portfolio hem drill-down modalı aynı panel sınıfını paylaşıyor', () => {
-  // Tek bir CSS kuralının hem ensureLflPortfolioModal hem ensureLflDetailModal
-  // tarafından kullanıldığını doğrular — ikisi de büyümüş olur.
-  const portfolioUsesPanel = LFL_JS.includes("modal.className='lflPortfolioModal';") &&
-    LFL_JS.includes('lflPortfolioModalPanel');
-  const detailUsesPanel = LFL_JS.includes("modal.className='lflPortfolioModal lflDetailAccessModal';") &&
-    LFL_JS.includes('lflPortfolioModalPanel lflDetailAccessPanel');
-  assert.ok(portfolioUsesPanel, 'ensureLflPortfolioModal .lflPortfolioModalPanel kullanmalı');
-  assert.ok(detailUsesPanel, 'ensureLflDetailModal da .lflPortfolioModalPanel kullanmalı');
+test('Portföy düğmeleri ve drill-down aynı yan yana modalı açar (solda seçili, sağda kıyaslanan)', () => {
+  assert.ok(LFL_JS.includes("modal.className='lflPortfolioModal lflSplitModal';"));
+  assert.ok(LFL_JS.includes('lflPortfolioModalPanel lflSplitPanel'));
+  assert.ok(LFL_JS.indexOf("side('current','lflSplitCurrentTable')") < LFL_JS.indexOf("side('compare','lflSplitCompareTable')"), 'sol taraf seçili portföy olmalı');
+  assert.doesNotMatch(LFL_JS, /ensureLflDetailModal|lflDetailAccess|BLDetailDrawer/);
+  assert.match(LFL_JS, /function openLflDetailModal\(\)\{showLflPortfolioModal\(\{source:'analysis'\}\);\}/);
+  assert.match(LFL_JS, /showLflPortfolioModal\(\{source:'drill',title,currentRows:currentRows\|\|\[\],compareRows:previousRows\|\|\[\]/);
 });

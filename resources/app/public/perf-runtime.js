@@ -167,6 +167,8 @@
     globalFlowEarth:['overview-global-flow-earth.js?rev=20261018'],
     // Kullanıcı menüsü → Ön Ayar Paylaşımı; yalnız ilk açılışta yüklenir.
     presetShare:['preset-share.js?rev=1'],
+    // Kullanıcı menüsü → Sorun Bildir / tanı paylaşımı; yalnız ilk açılışta yüklenir.
+    diagnosticsShare:['diagnostics-share-ui.js?rev=1'],
     syncHealth:['sync-health-ui.js'],
     // Sync durumu › OneDrive aktarım uyarısı: yalnız uyarı varken yüklenir.
     syncTransport:['sync-transport-ui.js?rev=1'],
@@ -369,6 +371,30 @@
       observer.observe({entryTypes:['longtask']});
     }
   }catch(_){/* unsupported browser */}
+
+  /* Tanı paylaşımı: yukarıdaki ölçümler (yalnız sayılar ve sabit adlar) açılıştan
+     3 dk sonra ve 10 dk'da bir sunucuya gider; sunucu bunları cihazın paylaşılan
+     tanı özetine ekler (server/lib/diagnostics-share.js). Ölçüm yolu değişmez. */
+  function diagnosticsPayload(){
+    const mem=global.performance&&global.performance.memory,MB=1048576;
+    return JSON.stringify({metrics:snapshot(),timeline:timeline(),uptimeMs:Math.max(0,clock()-runtimeOrigin),
+      activeModule:String(global.document&&global.document.body&&global.document.body.dataset.activeTab||''),
+      memory:mem?{usedMb:mem.usedJSHeapSize/MB,totalMb:mem.totalJSHeapSize/MB,limitMb:mem.jsHeapSizeLimit/MB}:null});
+  }
+  function sendDiagnostics(onExit){
+    try{
+      const url='/api/diagnostics/client-perf';
+      if(onExit&&global.navigator&&typeof global.navigator.sendBeacon==='function'){global.navigator.sendBeacon(url,new Blob([diagnosticsPayload()],{type:'application/json'}));return;}
+      if(typeof global.fetch==='function')global.fetch(url,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:diagnosticsPayload()}).catch(()=>{});
+    }catch(_){/* tanı gönderimi uygulamayı etkilemez */}
+  }
+  try{
+    const loc=global.location;
+    if(loc&&/^https?:$/.test(loc.protocol)&&!/select-user\.html$/.test(loc.pathname)){
+      setTimeout(()=>{sendDiagnostics(false);setInterval(()=>sendDiagnostics(false),10*60000);},3*60000);
+      global.addEventListener('pagehide',()=>sendDiagnostics(true));
+    }
+  }catch(_){/* unsupported environment */}
 
   mark('APP_BOOT_START');
   mark('FRONTEND_BOOT_START');

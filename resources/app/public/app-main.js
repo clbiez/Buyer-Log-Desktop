@@ -5305,6 +5305,8 @@ function registerGenericTable(tableKey,columns,getRows){
     percentageScale:c.percentageScale||c.scale,
     sourceMetadata:c.sourceMetadata||c.metadata,
     schema:c.schema,
+    // Kayıtlı düzende hiç görülmemiş sütun kullanıcı açana kadar gizli gelir.
+    defaultHidden:c.defaultHidden===true,
     _genericIndex:index,
   })).filter(c=>c.k);
   const previous=colmgr[tableKey];

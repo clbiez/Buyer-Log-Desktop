@@ -164,6 +164,16 @@ footer{padding:10px var(--ui-space-5) 26px;}
 .presetShareCard [hidden]{display:none!important;}
 .presetShareCard .modalFoot{display:flex;align-items:center;gap:8px;padding:10px 16px 14px;}.presetShareCard .modalFoot>span{flex:1 1 auto;}
 @media(max-width:720px){.presetShareBody{grid-template-columns:1fr;}.presetShareUserList{max-height:30vh;}}
+/* Sorun Bildir / tanı paylaşımı (diagnostics-share-ui.js) — ortak modal, alan ve token sistemi. */
+.diagShareCard{width:min(94vw,560px);padding:0;display:flex;flex-direction:column;}
+.diagShareCard>.modalTitle{padding:var(--ui-space-4) var(--ui-space-5) 0;}
+.diagShareHelp{padding:var(--ui-space-1) var(--ui-space-5) var(--ui-space-3);}
+.diagShareField{display:flex;flex-direction:column;gap:var(--ui-space-1);padding:0 var(--ui-space-5) var(--ui-space-3);}
+.diagShareField textarea{width:100%;min-height:96px;resize:vertical;}
+.diagShareToggle{display:flex;gap:var(--ui-space-2);align-items:flex-start;padding:0 var(--ui-space-5) var(--ui-space-2);cursor:pointer;}
+.diagShareToggle small{display:block;margin-top:2px;}
+.diagShareStatus{padding:0 var(--ui-space-5) var(--ui-space-2);min-height:1.2em;}
+.diagShareCard .modalFoot{display:flex;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4) var(--ui-space-3);}.diagShareCard .modalFoot>span{flex:1 1 auto;}
 .modelImageUpdateCard{width:min(92vw,430px);padding:0;}
 .modelImageUpdateHead,.modelImageLimitHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px 18px 12px;}
 .modelImageUpdateIntro,.modelImageLimitHelp{margin:0;padding:12px 18px;}

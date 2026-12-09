@@ -10670,9 +10670,7 @@ html[data-ui-system="manifest"] .lflPortfolioModalClose {background:var(--ui-sur
 }
 html[data-ui-system="manifest"] .lflPortfolioModalClose:hover {background:var(--ui-row-hover) !important;color:var(--ui-text) !important
 }
-html[data-ui-system="manifest"] .lflPortfolioModalTableWrap {background:var(--ui-surface) !important
-}
-html[data-ui-system="manifest"] .lflPortfolioModalTableWrap .lflTable th {z-index:var(--ui-z-data)
+html[data-ui-system="manifest"] .lflSplitTableWrap {background:var(--ui-surface) !important
 }
 html[data-ui-system="manifest"] #view-lfl table td.good,html[data-ui-system="manifest"] #view-lfl table tfoot td.good {color:var(--ui-success,var(--ui-accent))!important;font-weight:750 !important
 }
@@ -10891,8 +10889,6 @@ html[data-ui-system="manifest"] .lflTrialSuggestion>button {background:var(--ui-
 html[data-ui-system="manifest"] .lflTrialSuggestion>button:hover {background:var(--ui-surface) !important
 }
 html[data-ui-system="manifest"] .lflTrialSuggestion.isEmpty {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .lflDetailAccessPanel .lflPortfolioModalTableWrap {border-top:0 !important
 }
 html[data-ui-system="manifest"] .lflTrialCompactStats .isNotice {background:color-mix(in srgb,var(--ui-accent) 5%,var(--ui-surface)) !important
 }
