@@ -56,7 +56,7 @@ test('v6.19 global table enhancement adds order and model bridges without touchi
 });
 
 test('v6.19 LFL detail variants show images and preserve links on screen and in Excel', () => {
-  assert.match(LFL, /lflDetailAccessImages/);
+  assert.match(LFL, /lflPortfolioModalImages/);
   assert.match(LFL, /key:'__modelImage'/);
   assert.match(LFL, /window\.BLDetailImages\.buildIndex\(\)/);
   assert.match(LFL, /window\.BLDetailLinks\?\.cellHtml\?\./);

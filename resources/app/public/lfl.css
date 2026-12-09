@@ -31,7 +31,7 @@
 .lflSectionHead p{margin:3px 0 0;}
 
 /* ---- Filtre alanları — tek ölçü ---- */
-.lflFilterGrid{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:10px;}
+.lflFilterGrid{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px;}
 /* Kıyas alanının kaynak/kapsam notu ızgaranın altında. */
 .lflMetricHint{margin:8px 0 0;}
 .lflField{display:flex;flex-direction:column;gap:5px;min-width:0;}
@@ -380,18 +380,14 @@ body.lflPortfolioModalOpen{overflow:hidden;}
    sütunlarını açılır pencereye sığdırmaya çalışma." Eskiden pencere 1500×780
    ile SINIRLANMIŞTI, geniş ekranlarda bile boş kenar bırakıyordu. Artık
    viewport'un neredeyse tamamını kaplıyor (yalnız 10px'lik kenar payı kalıyor,
-   bkz. .lflPortfolioModal padding). table-layout:auto ve min-width bilerek
-   KORUNUYOR — amaç sütunları sıkıştırmak değil, sütunların doğal
-   genişliğinde kalabileceği DAHA GENİŞ bir alan sağlamak; taşan tablo yine
-   .lflPortfolioModalTableWrap içinde yatay kaydırılabilir. */
+   bkz. .lflPortfolioModal padding). Panel iki portföyü yan yana gösterir
+   (.lflSplitBody); taşan tablo kendi .lflSplitTableWrap alanında kayar. */
 .lflPortfolioModalPanel{position:relative;width:calc(100vw - 20px);height:calc(100vh - 20px);display:flex;flex-direction:column;overflow:hidden;}
 .lflPortfolioModalHead{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:15px 16px;}
 .lflPortfolioModalHead h3{margin:0;}
 .lflPortfolioModalHead p{margin:4px 0 0;}
 .lflPortfolioModalActions{display:flex;align-items:center;gap:8px;flex:none;}
 .lflPortfolioModalClose{width:30px;height:30px;cursor:pointer;}
-.lflPortfolioModalTableWrap{flex:1;min-height:0;overflow:auto;}
-.lflPortfolioModalTableWrap .lflTable{min-width:1460px;}
 @media(max-width:760px){.lflPortfolioModal{padding:10px;}.lflPortfolioModalPanel{width:calc(100vw - 20px);height:calc(100vh - 20px);}.lflPortfolioModalHead{flex-direction:column;}.lflPortfolioModalActions{width:100%;justify-content:flex-end;}}
 
 /* v3.84 — Independent multi-period LFL comparison scenarios */
@@ -499,11 +495,18 @@ body.lflPortfolioModalOpen{overflow:hidden;}
 #view-lfl .lflAnalysisGrid{align-items:start;}
 #view-lfl .lflAnalysisGrid>.lflCard{align-self:start;height:auto;}
 #view-lfl .lflAnalysisGrid .lflTableWrap.tablewrap,#view-lfl .lflAnalysisGrid .lflManufacturerVolume{overflow-x:auto;overflow-y:auto;}
-.lflDetailAccessPanel .lflPortfolioModalHead{margin-bottom:0;align-items:flex-start;}
-.lflDetailAccessPanel .lflCpTableTools{margin-left:auto;order:2;}
-.lflDetailAccessPanel .lflPortfolioModalActions{order:3;}
-.lflDetailAccessPanel #lflDetailAccessTable{min-width:1460px;}
-@media(max-width:760px){.lflDetailAccessPanel .lflCpTableTools{order:3;width:100%;}.lflDetailAccessPanel .lflPortfolioModalActions{position:absolute;right:10px;top:10px;}}
+/* Portföy detayı yan yana: solda seçili, sağda kıyaslanan portföy. Her yarı
+   kendi tablo araçlarıyla bağımsız kayar; dar ekranda üst üste dizilir. */
+.lflSplitPanel .lflPortfolioModalHead{flex:none;}
+.lflSplitBody{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 12px 12px;}
+.lflSplitSide{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;}
+.lflSplitSide .lflSectionHead{flex:none;flex-wrap:wrap;margin-bottom:8px;}
+.lflSplitSide .lflSectionHead h3{margin:0;}
+.lflSplitSide .lflSectionHead p{margin:2px 0 0;}
+.lflSplitSide .lflCpTableTools{margin-left:auto;}
+.lflSplitTableWrap{flex:1;min-height:0;overflow:auto;}
+.lflSplitTableWrap>table{width:100%;}
+@media(max-width:1100px){.lflSplitBody{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));}}
 
 /* v3.99 — Simulation Basket: growing list, error groups and filter-only notices */
 .lflTrialOverlay{align-items:flex-start;overflow-y:auto;overflow-x:hidden;padding:16px 12px;}

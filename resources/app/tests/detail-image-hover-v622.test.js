@@ -26,7 +26,8 @@ test('v6.22 Backlog and both LFL detail renderers mark hoverable thumbnails', ()
   // yalnız iki kopya tek bir çağrı noktasında toplandı.
   assert.equal((LFL.match(/BLDetailImages\.thumbHtml/g)||[]).length, 1);
   assert.match(LFL, /function lflModelImageCellHtml\(row,imageIndex,title\)/);
-  assert.equal((LFL.match(/lflModelImageCellHtml\(row,imageIndex/g)||[]).length, 3);
+  // 2026-12-09: portföy detayı tek yan yana modalda (iki tablo aynı sütun tanımı).
+  assert.equal((LFL.match(/lflModelImageCellHtml\(row,imageIndex/g)||[]).length, 2);
   assert.match(CSS, /\.detailImgCell img\.detailModelThumb\{cursor:zoom-in/);
   assert.doesNotMatch(APP.slice(APP.indexOf('function detailImageCellHtml'), APP.indexOf('// "Model görsellerini göster"')), /cpThumb|kolThumb/);
 });

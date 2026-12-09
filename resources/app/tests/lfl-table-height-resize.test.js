@@ -47,7 +47,7 @@ test('LFL geç layout kuralı analiz tablolarının sabit yüksekliğini ezmez',
   const marker = '/* v3.98 — LFL layout consolidation.';
   const start = CSS.indexOf(marker);
   assert.notEqual(start, -1);
-  const block = CSS.slice(start, CSS.indexOf('.lflDetailAccessPanel', start));
+  const block = CSS.slice(start, CSS.indexOf('.lflSplitPanel', start));
   assert.doesNotMatch(block, /height:auto;max-height:none/);
   assert.doesNotMatch(block, /overflow-y:visible/);
   assert.match(block, /overflow-x:auto;overflow-y:auto/);
