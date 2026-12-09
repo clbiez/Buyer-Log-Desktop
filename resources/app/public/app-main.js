@@ -27258,18 +27258,60 @@ function shipDomExportRowHeight(){
   // Original four-size row geometry, independent of the live control font.
   return [32,36,40,28][normalizeUiFontStep(document.documentElement.dataset.fontStep)]*72/96;
 }
+/* Dışa aktarım hücrenin yalnız GÜNCEL iş değerini yazar. Salt-okunur kilidi,
+   revizyon çiftinin eski değeri ve ayracı (→ / ·) ile aşama kayması notu
+   ekrandaki görsel süstür: metne karışınca Excel'de "🔒 24.07.26" veya "48·42"
+   gibi filtrelenemeyen, sayı/tarih olmayan hücreler oluşuyordu. */
+const XLS_EXPORT_DECORATION_SELECTOR='.viewOnlyLock,.revOld,.revArrow,.revAutoOriginal,.revAutoSeparator,.cpStageShift';
+// Tablo dışa aktarımındaki tarihler gerçek Excel tarihidir (filtre yıl/ay/gün
+// gruplar). "/" kaçışlıdır: kaçışsız "/" Excel'de bölgesel tarih ayracına
+// dönüşür ve Türkçe ayarda yine "24.07.26" görünürdü.
+const XLS_TABLE_DATE_FORMAT='dd\\/mm\\/yy';
+// Süslü hücrede metin, süs alt ağaçları atlanarak toplanır (klon üretilmez).
+function _xlsTextWithoutDecorations(node){
+  let text='';
+  for(let child=node.firstChild;child;child=child.nextSibling){
+    if(child.nodeType===3)text+=child.nodeValue;
+    else if(child.nodeType===1&&!child.matches(XLS_EXPORT_DECORATION_SELECTOR))text+=_xlsTextWithoutDecorations(child);
+  }
+  return text;
+}
+function _xlsCurrentCellText(td,decorated){
+  return decorated?_xlsTextWithoutDecorations(td):td.textContent;
+}
 function _xlsCellFromTd(td,options){
   options=options||{};
   // Hücre metni: rozet varsa rozetten, input/select varsa değerinden, yoksa düz metinden.
-  let src = td, text;
-  const badge = td.querySelector('.badge');
-  const ctl = td.querySelector('select,input');
-  if(badge){ src = badge; text = badge.textContent.trim(); }
-  else if(ctl){
-    text = ctl.tagName==='SELECT' ? (ctl.selectedOptions[0]?.textContent.trim() ?? ctl.value) : String(ctl.value??'').trim();
-    src = ctl.classList.contains('selApproved') || ctl.classList.contains('selNA') ? ctl : td;
+  // Süs düğümleri (kilit, revizyonun eski değeri) hiçbir yolda metne girmez.
+  let src = td, text = '';
+  /* Tarih sütunu (CP/Orders): değer ekrandan değil KAYITTAN gelir ve gerçek
+     tarih olarak yazılır. Revize/onaylı tarihte kayıttaki değer zaten son
+     geçerli tarihtir. Boş tarih "—" değil boş hücredir; çözümlenemeyen değer
+     kaybolmasın diye ekrandaki metinle yazılır. */
+  const hasDateValue = Object.prototype.hasOwnProperty.call(options,'dateValue');
+  const dateEmpty = hasDateValue && (options.dateValue==null || options.dateValue==='');
+  const exportDate = hasDateValue && !dateEmpty ? coerceDateLoose(options.dateValue) : null;
+  const dateResolved = dateEmpty || (exportDate instanceof Date && !isNaN(exportDate));
+  let ctl = null;
+  if(!dateResolved){
+    // Alt elemanı olmayan düz hücrede rozet/kontrol/süs aranmaz (en yaygın durum).
+    const hasElements = !!td.firstElementChild;
+    const decorated = hasElements && !!td.querySelector(XLS_EXPORT_DECORATION_SELECTOR);
+    const pick = selector => {
+      if(!hasElements) return null;
+      const first = td.querySelector(selector);
+      if(!decorated || !first || !first.closest(XLS_EXPORT_DECORATION_SELECTOR)) return first;
+      return [...td.querySelectorAll(selector)].find(node=>!node.closest(XLS_EXPORT_DECORATION_SELECTOR))||null;
+    };
+    const badge = pick('.badge');
+    ctl = pick('select,input');
+    if(badge){ src = badge; text = badge.textContent.trim(); }
+    else if(ctl){
+      text = ctl.tagName==='SELECT' ? (ctl.selectedOptions[0]?.textContent.trim() ?? ctl.value) : String(ctl.value??'').trim();
+      src = ctl.classList.contains('selApproved') || ctl.classList.contains('selNA') ? ctl : td;
+    }
+    else text = _xlsCurrentCellText(td,decorated).replace(/\s+/g,' ').trim();
   }
-  else text = td.textContent.replace(/\s+/g,' ').trim();
   const cs = getComputedStyle(src);
   const tdCs = src===td ? cs : getComputedStyle(td);
   const alignRight = tdCs.textAlign==='right' || td.classList.contains('num') || td.classList.contains('money');
@@ -27288,6 +27330,8 @@ function _xlsCellFromTd(td,options){
   const bold = palette ? !!palette.bold : parseInt(cs.fontWeight,10) >= 600;
   const s = {border:_XLS_BORDERS, alignment:{vertical:'center', horizontal: alignRight?'right':'left'}, font:{sz:10, bold, color: fg?{rgb:fg}:undefined}};
   if(fill) s.fill = {fgColor:{rgb:fill}};
+  if(dateEmpty) return {v:'',t:'s',s};
+  if(dateResolved) return {v:exportDate,t:'d',s:{...s,numFmt:XLS_TABLE_DATE_FORMAT}};
   // Sipariş numarası ve PLM ID Excel'de sayı değil kimliktir; binlik ayırıcı uygulanmaz.
   if(options.forceIdentifierText){
     const clean=String(text||'').replace(/\.(?=\d{3}(?:\D|$))/g,'');
@@ -27486,6 +27530,9 @@ async function exportStyledDomTable(tableSel, opts){
     opts.records.forEach(row=>{if(row&&row._id!=null)recordById.set(String(row._id),row);});
     visibleCols(opts.tableKey).forEach(column=>columnByKey.set(column.k,column));
   }
+  // Yerleşik tarih sütunları bir kez belirlenir. Model kaynaklı özel sütunlar
+  // (saatli olabilir) kendi şema biçimiyle eski yoldan yazılmaya devam eder.
+  const dateColumnKeys=new Set([...columnByKey.values()].filter(column=>!column.modelCustom&&isDateColType(column.type)).map(column=>column.k));
   const imageEntries=[];
   let exported=0,imagesRequested=0;
   for(const tr of candidateRows){
@@ -27519,7 +27566,9 @@ async function exportStyledDomTable(tableSel, opts){
           imageEntries.push({row:excelRow,col:col-1,identity,src:domImage,cellWidth:tdRect.width||0,cellHeight:trRect.height||(managedRecords?cpOrdersImageDims(opts.tableKey).row:0)});
         }
       }else{
-        const spec=_xlsCellFromTd(td,{forceIdentifierText:isIdentifierHeader(leafHeaders[col-1]),fieldKey,palette});
+        const cellOptions={forceIdentifierText:isIdentifierHeader(leafHeaders[col-1]),fieldKey,palette};
+        if(record&&column&&dateColumnKeys.has(column.k))cellOptions.dateValue=record[column.k];
+        const spec=_xlsCellFromTd(td,cellOptions);
         _setExcelJsCellFromSheetSpec(ws.getCell(excelRow,col),spec);
       }
       col++;maxCol=Math.max(maxCol,col-1);
