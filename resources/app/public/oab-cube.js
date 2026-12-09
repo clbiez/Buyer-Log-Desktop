@@ -928,94 +928,42 @@
   function localValues(key) {
     return [...new Set(state.rows.map(row => clean(row && row[key])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
   }
+  /* Değer filtresi CP sütun filtresiyle aynı ortak paneli kullanır
+     (app-main openRemoteValueFilterPanel): Ara, Tümü/Temizle, Uygula,
+     Geçerli Seçime Ekle, Filtreyi Kaldır. İlk liste en fazla 1.000 değerdir
+     (ör. model kodu bundan fazla olabilir); yazılan arama küpte de aranır. */
+  function commitFilter(key, selected) {
+    const next = { ...view().filterValues };
+    if (selected.size) next[key] = [...selected].slice(0, 500); else delete next[key];
+    state.view = { ...view(), filterValues: next };
+    void saveView();
+    render();
+    // Ürün özelliği filtresi yüklü satırlarda hemen uygulanır; küp sorgusu gerekmez.
+    if (isAttribute(key)) setStatus(() => text('Yerel filtre yüklü satırlara uygulandı.', 'Local filter applied to the loaded rows.'), 'ok');
+    else setStatus(() => text('Filtre değişti. Veriyi çekmek için Yenile’ye basın.', 'Filters changed. Press Refresh to query data.'), 'ok');
+  }
   function openFilter(button, key) {
     closePopover();
     const ref = view().filters.find(entry => entry.key === key);
-    if (!ref) return;
-    const selected = new Set(view().filterValues[key] || []);
-    let values = [...new Set([...localValues(key), ...selected])];
-    const popover = document.createElement('div');
-    popover.className = 'oabLocalFilterAddPopover intakeFilterPopover';
-    popover.setAttribute('role', 'dialog');
-    popover.setAttribute('aria-label', refLabel(ref));
-    popover.innerHTML = `<div class="intakeFilterPopoverTitle">${esc(refLabel(ref))}</div><input type="search" class="intakeFilterSearch" placeholder="${esc(text('Değerlerde ara…', 'Search values…'))}" aria-label="${esc(text('Değerlerde ara', 'Search values'))}"><div class="intakeFilterValues"><div class="intakeConfigEmpty">${esc(text('Değerler yükleniyor…', 'Loading values…'))}</div></div><div class="intakeFilterActions"><button type="button" class="tbtn" data-oab-cube-clear>${esc(text('Temizle', 'Clear'))}</button><button type="button" class="tbtn primary" data-oab-cube-apply>${esc(text('Uygula', 'Apply'))}</button></div>`;
-    document.body.appendChild(popover);
-    state.popover = popover;
-    button.setAttribute('aria-expanded', 'true');
-    placePopover(popover, button);
-    const list = popover.querySelector('.intakeFilterValues'), search = popover.querySelector('.intakeFilterSearch');
-    const local = isAttribute(key);
-    // MAG/MMYG/Marka Müdürlüğü: değerin altında hiyerarşi bağlamı; arama ad ve müdürlükle de eşleşir.
-    const merchField = [key, refLabel(ref)].map(ref => window.BLMerchHierarchy?.fieldOf?.(ref) || '').find(Boolean) || '';
-    const merchHay = value => merchField ? ' ' + window.BLMerchHierarchy.searchText(merchField, value) : '';
-    const draw = () => {
-      const needle = clean(search.value).toLocaleLowerCase(locale());
-      // Ay numarası listesi ay sırasıyla (1→12), alfabetik değil; checkbox değeri hamdır.
-      const ordered = isMonthNumber(key) ? values.slice().sort(compareText) : values;
-      const visible = ordered.filter(value => !needle || (String(dimText(key, value)) + merchHay(value)).toLocaleLowerCase(locale()).includes(needle)).sort((a, b) => Number(selected.has(b)) - Number(selected.has(a)));
-      list.innerHTML = visible.length
-        ? visible.map(value => `<label class="intakeFilterOption"${isMulti(key, value) ? ` title="${esc(multiTitle(key, state.rows))}"` : ''}><input type="checkbox" value="${esc(value)}"${selected.has(value) ? ' checked' : ''}><span>${esc(dimText(key, value))}</span></label>`).join('')
-        : `<div class="intakeConfigEmpty">${esc(local && !values.length ? text('Değerler yüklü satırlardan gelir; önce Yenile’ye basın.', 'Values come from the loaded rows; press Refresh first.') : text('Eşleşen değer yok.', 'No matching value.'))}</div>`;
-      if (merchField) window.BLMerchHierarchy.decorate(list, merchField, { item: '.intakeFilterOption', text: 'span', searchAttr: 'blMerchSearch' });
-    };
-    search.addEventListener('input', draw);
-    popover.addEventListener('change', event => { if (event.target.matches('input[type="checkbox"]')) { event.target.checked ? selected.add(event.target.value) : selected.delete(event.target.value); } });
-    popover.querySelector('[data-oab-cube-clear]').addEventListener('click', () => { selected.clear(); draw(); });
-    popover.querySelector('[data-oab-cube-apply]').addEventListener('click', () => {
-      const next = { ...view().filterValues };
-      if (selected.size) next[key] = [...selected].slice(0, 500); else delete next[key];
-      state.view = { ...view(), filterValues: next };
-      closePopover();
-      void saveView();
-      render();
-      // Ürün özelliği filtresi yüklü satırlarda hemen uygulanır; küp sorgusu gerekmez.
-      if (local) setStatus(() => text('Yerel filtre yüklü satırlara uygulandı.', 'Local filter applied to the loaded rows.'), 'ok');
-      else setStatus(() => text('Filtre değişti. Veriyi çekmek için Yenile’ye basın.', 'Filters changed. Press Refresh to query data.'), 'ok');
-    });
-    search.focus();
-    /* İlk liste en fazla 1.000 değerdir (ör. model kodu bundan fazla olabilir);
-       yazılan arama küpte de aranır. Yanıtlar birleşir, hiçbir değer kaybolmaz;
-       geç gelen eski arama yanıtı yenisinin üzerine yazmaz. */
-    const loaded = localValues(key);
-    let requestSeq = 0, searchTimer = 0;
-    const note = document.createElement('div');
-    note.className = 'intakeConfigEmpty oabCubeDistinctNote';
-    note.hidden = true;
-    list.after(note);
-    /* Kesilme durumu aramaya göre tutulur: dar bir arama tam dönse bile arama
-       silinince ilk (kesik) listenin uyarısı geri gelir. */
-    const truncation = new Map();
-    const showNote = needle => {
-      const info = truncation.get(needle);
-      note.hidden = !(info && info.truncated);
-      note.textContent = note.hidden ? '' : text(`İlk ${info.limit.toLocaleString(locale())} değer gösteriliyor; aramayı daraltın.`, `Showing the first ${info.limit.toLocaleString(locale())} values; narrow the search.`);
-    };
-    const fetchValues = needle => {
-      const seq = ++requestSeq;
-      return requestJson('/api/oab-cube/distinct', jsonBody('POST', { key, source: ref.source || '', search: needle, limit: 1000 }))
-        .then(result => {
-          if (state.popover !== popover) return;
-          values = [...new Set([...values, ...(Array.isArray(result.values) ? result.values : []), ...loaded, ...selected])];
-          truncation.set(needle, { truncated: Boolean(result.truncated), limit: Number(result.limit) || 1000 });
-          if (seq !== requestSeq) return;
-          showNote(needle);
-          draw(); placePopover(popover, button, false);
-        })
-        .catch(error => {
-          if (state.popover !== popover || seq !== requestSeq) return;
-          if (values.length) { draw(); placePopover(popover, button, false); return; }
-          list.innerHTML = `<div class="intakeConfigEmpty">${esc(error.message || text('Değerler alınamadı.', 'Values could not be loaded.'))}</div>`;
-        });
-    };
+    if (!ref || typeof window.openRemoteValueFilterPanel !== 'function') return;
     // Ürün özelliği küpte (distinct) aranmaz: değerler yüklü satırlardandır.
-    if (local) { draw(); placePopover(popover, button, false); return; }
-    search.addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      const needle = clean(search.value);
-      if (needle) searchTimer = setTimeout(() => void fetchValues(needle), 300);
-      else { requestSeq += 1; showNote(''); }
+    const local = isAttribute(key);
+    window.openRemoteValueFilterPanel({
+      anchorEl: button,
+      title: refLabel(ref),
+      columnKey: key,
+      selected: view().filterValues[key] || [],
+      initialValues: localValues(key),
+      // Ay numarası listesi ay sırasıyla (1→12), alfabetik değil; checkbox değeri hamdır.
+      sortValues: list => isMonthNumber(key) ? list.slice().sort(compareText) : list,
+      labelFor: value => dimText(key, value),
+      titleFor: value => isMulti(key, value) ? multiTitle(key, state.rows) : '',
+      emptyText: local && !localValues(key).length ? text('Değerler yüklü satırlardan gelir; önce Yenile’ye basın.', 'Values come from the loaded rows; press Refresh first.') : '',
+      maxSelected: 500,
+      fetchValues: local ? null : needle => requestJson('/api/oab-cube/distinct', jsonBody('POST', { key, source: ref.source || '', search: needle, limit: 1000 })),
+      onApply: selected => commitFilter(key, selected),
+      onRemove: () => commitFilter(key, new Set()),
     });
-    if (!isAttribute(key)) void fetchValues('');
   }
   async function openFilterFieldPicker(button) {
     closePopover();
@@ -1141,7 +1089,7 @@
     document.addEventListener('click', event => {
       if (state.popover && !state.popover.contains(event.target) && !event.target.closest('[data-oab-cube-filter],[data-oab-cube-add-filter]')) closePopover();
       const panel = byId('oabCubeFilterPanel');
-      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#oabCubeFiltersBtn,#oabCubeRefreshBtn,.intakeFilterPopover')) setFilterPanelOpen(false);
+      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#oabCubeFiltersBtn,#oabCubeRefreshBtn,.intakeFilterPopover,.colFilterPanel')) setFilterPanelOpen(false);
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;

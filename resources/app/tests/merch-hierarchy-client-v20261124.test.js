@@ -85,11 +85,11 @@ test('bütün filtre yüzeyleri aynı modülü kullanır', () => {
     'data-management-filter.js': [/BLMerchHierarchy\.optionText\(merchField, value\)/, /data-merch-item="\.blvFilterValue"/, /BLMerchHierarchy\?\.decorateAll\?\.\(host\)/, /BLMerchHierarchy\.searchText\(merchField, value\)/],
     'user-management.js': [/function decorateMerch\(/, /decorateMerch\(main\)/],
     'quick-filter-groups.js': [/BLMerchHierarchy\.optionText\(merchField/],
-    // Widget filtreleri: liste bağlamı, ad/müdürlükle arama, seçili değer düğmesinde hover ipucu.
-    'tryd-advantage.js': [/merchHay\(value\)/, /item: '\.intakeFilterOption'/, /data-merch-field=/],
-    'postfob.js': [/merchHay\(value\)/, /item: '\.intakeFilterOption'/, /data-merch-field=/],
-    'oab-cube.js': [/merchHay\(value\)/, /item: '\.intakeFilterOption'/, /data-merch-field=/],
-    'intake.js': [/merchHay\(value\)/, /item: '\.intakeFilterOption'/, /data-merch-field=/],
+    // Widget filtreleri CP'nin ortak panelini (cfpItem + merch decorate) kullanır; seçili değer düğmesinde hover ipucu.
+    'tryd-advantage.js': [/openRemoteValueFilterPanel\(\{/, /columnKey: /, /data-merch-field=/],
+    'postfob.js': [/openRemoteValueFilterPanel\(\{/, /columnKey: /, /data-merch-field=/],
+    'oab-cube.js': [/openRemoteValueFilterPanel\(\{/, /columnKey: /, /data-merch-field=/],
+    'intake.js': [/openRemoteValueFilterPanel\(\{/, /columnKey: /, /data-merch-field=/],
     // Ufuk (Veri Yönetimi) değer listesi ve Backlog genel bakış filtresi.
     'backlog-overview.js': [/merchHay\(entry\)/, /BLMerchHierarchy\?\.decorateAll\?\.\(mount\)/],
   };

@@ -659,51 +659,31 @@
     state.popover = null;
     section.querySelectorAll('[data-tryd-filter][aria-expanded="true"],[data-tryd-add-filter][aria-expanded="true"]').forEach(button => button.setAttribute('aria-expanded', 'false'));
   }
+  /* Değer filtresi CP sütun filtresiyle aynı ortak paneli kullanır
+     (app-main openRemoteValueFilterPanel); değerler FOB Sonrası modelinden gelir. */
+  function commitFilter(key, selected) {
+    const next = { ...view().filterValues };
+    if (selected.size) next[key] = [...selected].slice(0, 500); else delete next[key];
+    state.view = { ...view(), filterValues: next };
+    saveView();
+    renderFilters();
+    renderBody();
+    setStatus(() => text('Filtre değişti. Veriyi çekmek için Yenile’ye basın.', 'Filters changed. Press Refresh to query data.'), 'ok');
+  }
   function openFilter(button, key) {
     closePopover();
-    const label = fieldLabel(key);
-    const selected = new Set(view().filterValues[key] || []);
-    let values = [...new Set([...state.rows.map(row => clean(row && row[key])).filter(Boolean), ...selected])].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
-    const popover = document.createElement('div');
-    popover.className = 'oabLocalFilterAddPopover intakeFilterPopover';
-    popover.setAttribute('role', 'dialog');
-    popover.setAttribute('aria-label', label);
-    popover.innerHTML = `<div class="intakeFilterPopoverTitle">${esc(label)}</div><input type="search" class="intakeFilterSearch" placeholder="${esc(text('Değerlerde ara…', 'Search values…'))}" aria-label="${esc(text('Değerlerde ara', 'Search values'))}"><div class="intakeFilterValues"><div class="intakeConfigEmpty">${esc(text('Değerler yükleniyor…', 'Loading values…'))}</div></div><div class="intakeFilterActions"><button type="button" class="tbtn" data-tryd-clear>${esc(text('Temizle', 'Clear'))}</button><button type="button" class="tbtn primary" data-tryd-apply>${esc(text('Uygula', 'Apply'))}</button></div>`;
-    document.body.appendChild(popover);
-    state.popover = popover;
-    button.setAttribute('aria-expanded', 'true');
-    /* Ortak yerleştirici: değerler yüklenip panel büyüyünce de pencere içinde kalır. */
-    window.BLFloatingPlacement?.place(popover, button);
-    window.BLMotionPlus?.play?.('overlay', popover);
-    const list = popover.querySelector('.intakeFilterValues'), search = popover.querySelector('.intakeFilterSearch');
-    // MAG/MMYG/Marka Müdürlüğü: değerin altında hiyerarşi bağlamı; arama ad ve müdürlükle de eşleşir.
-    const merchField = [key, label].map(ref => window.BLMerchHierarchy?.fieldOf?.(ref) || '').find(Boolean) || '';
-    const merchHay = value => merchField ? ' ' + window.BLMerchHierarchy.searchText(merchField, value) : '';
-    const draw = () => {
-      const needle = clean(search.value).toLocaleLowerCase(locale());
-      const visible = values.filter(value => !needle || (value + merchHay(value)).toLocaleLowerCase(locale()).includes(needle)).sort((a, b) => Number(selected.has(b)) - Number(selected.has(a)));
-      list.innerHTML = visible.length
-        ? visible.map(value => `<label class="intakeFilterOption"><input type="checkbox" value="${esc(value)}"${selected.has(value) ? ' checked' : ''}><span>${esc(value)}</span></label>`).join('')
-        : `<div class="intakeConfigEmpty">${esc(text('Değer bulunamadı.', 'No values found.'))}</div>`;
-      if (merchField) window.BLMerchHierarchy.decorate(list, merchField, { item: '.intakeFilterOption', text: 'span', searchAttr: 'blMerchSearch' });
-    };
-    search.addEventListener('input', draw);
-    popover.addEventListener('change', event => { if (event.target.matches('input[type="checkbox"]')) { if (event.target.checked) selected.add(event.target.value); else selected.delete(event.target.value); } });
-    popover.querySelector('[data-tryd-clear]').addEventListener('click', () => { selected.clear(); draw(); });
-    popover.querySelector('[data-tryd-apply]').addEventListener('click', () => {
-      const next = { ...view().filterValues };
-      if (selected.size) next[key] = [...selected].slice(0, 500); else delete next[key];
-      state.view = { ...view(), filterValues: next };
-      closePopover();
-      saveView();
-      renderFilters();
-      renderBody();
-      setStatus(() => text('Filtre değişti. Veriyi çekmek için Yenile’ye basın.', 'Filters changed. Press Refresh to query data.'), 'ok');
+    if (typeof window.openRemoteValueFilterPanel !== 'function') return;
+    window.openRemoteValueFilterPanel({
+      anchorEl: button,
+      title: fieldLabel(key),
+      columnKey: key,
+      selected: view().filterValues[key] || [],
+      initialValues: [...new Set(state.rows.map(row => clean(row && row[key])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true })),
+      maxSelected: 500,
+      fetchValues: needle => requestJson('/api/postfob/distinct', jsonBody('POST', { key, search: needle, limit: 1000 })),
+      onApply: selected => commitFilter(key, selected),
+      onRemove: () => commitFilter(key, new Set()),
     });
-    requestJson('/api/postfob/distinct', jsonBody('POST', { key, limit: 1000 }))
-      .then(result => { values = [...new Set([...(Array.isArray(result.values) ? result.values : []), ...selected])]; if (state.popover === popover) draw(); })
-      .catch(() => { if (state.popover === popover) draw(); });
-    search.focus();
   }
 
   /* "+ Filtre ekle": FOB Sonrası ile aynı alan seçici; seçilen alanın değer seçicisi hemen açılır. */
@@ -980,7 +960,7 @@
     document.addEventListener('click', event => {
       if (state.popover && !state.popover.contains(event.target) && !event.target.closest('[data-tryd-filter],[data-tryd-add-filter]')) closePopover();
       const panel = byId('trydAdvantageFilterPanel');
-      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#trydAdvantageFiltersBtn,#trydAdvantageRefreshBtn,.intakeFilterPopover')) setFilterPanelOpen(false);
+      if (panel && !panel.hidden && !panel.contains(event.target) && !event.target.closest('#trydAdvantageFiltersBtn,#trydAdvantageRefreshBtn,.intakeFilterPopover,.colFilterPanel')) setFilterPanelOpen(false);
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;

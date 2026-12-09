@@ -3,14 +3,52 @@
   "publishedAt": "2026-12-09",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Büyük veride Siparişler açılır",
-    "en": "Orders opens with large data"
+    "tr": "Excel'e aktarımda temiz değerler",
+    "en": "Clean values in Excel export"
   },
   "summary": {
-    "tr": "Büyük sipariş verisinde Siparişler ekranı bellek bütçesi hatası vermeden açılır.",
-    "en": "The Orders screen opens without a memory budget error on large order data."
+    "tr": "Aktarılan tablolarda yalnız güncel değer ve filtrelenebilir tarihler bulunur.",
+    "en": "Exported tables contain only current values and filterable dates."
   },
   "changes": [
+    {
+      "id": "table-excel-export-current-values",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler / Nakliye",
+        "en": "CP / Orders / Shipping"
+      },
+      "title": {
+        "tr": "Excel'e aktarımda hücreler yalnız güncel değeri taşır",
+        "en": "Excel export cells now hold only the current value"
+      },
+      "body": {
+        "tr": "Excel'e aktarılan tabloda kilit simgesi ve revizyonun eski değeri (ör. \"48·42\", \"06.06.26·12.06.26\") artık yazılmaz; hücrede yalnız son geçerli değer bulunur. Tarih sütunları GG/AA/YY biçiminde gerçek Excel tarihi olarak gelir, Ex→Retail ve Ür. Sür. gibi hesaplanan sütunlar sayı olarak gelir; böylece Excel filtresi ve sıralama doğru çalışır. Ekrandaki gösterim değişmedi.",
+        "en": "Exported tables no longer include the lock icon or the previous revision value (e.g. \"48·42\", \"06.06.26·12.06.26\"); each cell holds only the latest valid value. Date columns arrive as real Excel dates in DD/MM/YY format, and calculated columns such as Ex→Retail and LT arrive as numbers, so Excel filtering and sorting work correctly. The on-screen display is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "overview-widget-filter-shared-panel",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış / Ticari widget'lar",
+        "en": "Overview / Commercial widgets"
+      },
+      "title": {
+        "tr": "Widget filtreleri CP sütun filtresiyle aynı pencereyi kullanıyor",
+        "en": "Widget filters now use the same window as the CP column filter"
+      },
+      "body": {
+        "tr": "OAB (Küp), FOB Sonrası Maliyet, TR/YD Landed Avantaj ve INTAKE değer filtreleri artık CP tablosundaki filtre penceresiyle açılır: Ara, Tümü / Temizle, Uygula, Geçerli Seçime Ekle ve Filtreyi Kaldır. Değerler yüklenirken seçiminiz korunur; yazdığınız arama kaynakta da aranır. Liste ilk değerlerle sınırlıysa not görünür ve mevcut filtreniz kaldırılmaz. Kaydedilebilecek değer sayısını aşan seçim uygulanmaz, uyarı gösterilir; değerler artık sessizce kesilmez.",
+        "en": "The OAB (Cube), Post-FOB Cost, TR/YD Landed Advantage and INTAKE value filters now open in the same window as the CP table filter: Search, All / Clear, Apply, Add to Current and Remove Filter. Your selection is kept while values load, and your search also runs against the source. If the list is limited to the first values, a note appears and your current filter is not removed. A selection above the number of values that can be saved is not applied and a warning is shown; values are no longer cut off silently."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "orders-read-model-process-budget",
       "type": "fix",
