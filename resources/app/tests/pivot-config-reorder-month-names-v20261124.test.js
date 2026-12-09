@@ -50,8 +50,10 @@ test('oab-cube.js ay adını görüntüde yazar; sıralama, filtre ve Excel ham 
   // Alt detay sütunu görüntü biçimi alır, satırdaki ham değer değişmez.
   assert.match(src, /isMonthNumber\(key\) \? \{ format: value => dimText\(key, clean\(value\)\) \}/);
   // Filtre seçicisi: checkbox değeri hamdır, etiket ay adıdır, liste ay sırasıyla.
-  assert.match(src, /<input type="checkbox" value="\$\{esc\(value\)\}"/);
-  assert.match(src, /isMonthNumber\(key\) \? values\.slice\(\)\.sort\(compareText\)/);
+  // (Ortak CP paneli: openValueFilterPanel checkbox value'yu ham yazar, labelFor görüntüyü verir.)
+  assert.match(src, /labelFor: value => dimText\(key, value\)/);
+  assert.match(src, /sortValues: list => isMonthNumber\(key\) \? list\.slice\(\)\.sort\(compareText\) : list/);
+  assert.match(pub('app-main.js'), /<input type="checkbox" value="\$\{escapeHtml\(v\)\}" \$\{checked\?'checked':''\}> \$\{escapeHtml\(disp\)/);
   // Pivot sıralaması ham değerle (numeric) yapılır: 1→12, alfabetik değil.
   assert.match(src, /const compareText = \(a, b\) => String\(a\)\.localeCompare\(String\(b\), 'tr', \{ numeric: true/);
 });

@@ -29,12 +29,19 @@ function usesQueryLane(task,module){return QUERY_LANE_TASKS.has(task)&&QUERY_LAN
    işçiler kendi 1 GiB sınırında kalırken toplam kafes dolup sunucu düşüyordu.
    Geri dönüş: BL_READ_MODEL_PROCESS=0 → worker_threads (önceki davranış). */
 function processIsolationEnabled(env=process.env){return String(env.BL_READ_MODEL_PROCESS??'1')!=='0';}
-function readModelPoolOptions(env=process.env){
-  const mb=Number(env.BL_READ_MODEL_MEMORY_MB);
+/* Varsayılan bütçe (8.0.42): makine belleğinin 1/4'ü, en az 256 MiB; üst sınır ayrı süreçte
+   3 GiB, iş parçacığında 1 GiB. 1 GiB sınırı işçilerin sunucuyla ortak ~4 GB kafesi paylaştığı
+   döneme aitti; ayrı süreçte işçinin kendi heap'i vardır (compute-pool işçi heap'ini de bütçeyle,
+   en fazla 3072 MB, sınırlar). Saha (2026-12-09, 16 GB RAM, ASAS 630 MiB): Siparişler veri kümesi
+   tahmini 1 GiB'yi aşıp "İşlem bellek bütçesine sığmıyor" ile reddediliyordu. Tahmin gerçeğe
+   yakındır (30k ölçümü: tahmin 541 MiB, şerit süreci RSS 523 MiB); çarpan değil sınır yanlıştı. */
+const PROCESS_BUDGET_CAP=3072*MiB,THREAD_BUDGET_CAP=1024*MiB;
+function readModelPoolOptions(env=process.env,{totalMem=os.totalmem()}={}){
+  const mb=Number(env.BL_READ_MODEL_MEMORY_MB),isolated=processIsolationEnabled(env);
+  const cap=isolated?PROCESS_BUDGET_CAP:THREAD_BUDGET_CAP;
   return {workerFile:path.join(__dirname,'read-model-worker.js'),maxWorkers:1,maxPending:32,timeoutMs:60000,
-    ...(processIsolationEnabled(env)?{WorkerClass:require('../process-worker').ProcessWorker}:{}),
-    // Varsayılan: 1 GiB veya makine belleğinin 1/4'ü (hangisi küçükse), en az 256 MiB.
-    memoryBudgetBytes:Number.isFinite(mb)&&mb>=128&&mb<=4096?Math.floor(mb)*MiB:Math.max(256*MiB,Math.min(1024*MiB,Math.floor(os.totalmem()/4)))};
+    ...(isolated?{WorkerClass:require('../process-worker').ProcessWorker}:{}),
+    memoryBudgetBytes:Number.isFinite(mb)&&mb>=128&&mb<=4096?Math.floor(mb)*MiB:Math.max(256*MiB,Math.min(cap,Math.floor(totalMem/4)))};
 }
 /* İşçi bellek aşımında yerel geri dönüş (8.0.30).
    İşçinin heap sınırı artık gerçekten uygulanıyor (lib/worker-heap-limits). Veri kümesi
@@ -45,7 +52,11 @@ function readModelPoolOptions(env=process.env){
    veri kümesini yeniden yükleyip yeniden taşmaz. Yerel işler sıralıdır (tek kopya).
    İşçiye taşınan (transfer) tamponlar gönderimden önce yedeklenir; işçi taşarsa yerel
    çalışma aynı baytları alır. Tamponlar Electron'un ortak JS heap alanına sayılmaz;
-   yedek iş bitince bırakılır. */
+   yedek iş bitince bırakılır.
+   Ayrı süreç kipinde (8.0.42, localFallback:false) bu geri dönüş YAPILMAZ: işçi sunucunun
+   heap'ini paylaşmadığı için taşma sunucuyu tehdit etmez, işi sunucu iş parçacığına almak ise
+   tehdit eder (aynı büyük veri kümesi ana heap'e girer). Taşma kontrollü 413 olarak döner,
+   havuz yerel kipe kilitlenmez; sonraki istek yeni süreçte yeniden denenir. */
 const isPlainObject=value=>value!==null&&typeof value==='object'&&!ArrayBuffer.isView(value)&&!(value instanceof ArrayBuffer)&&!Array.isArray(value);
 function restoreTransferred(value,backups,depth=0){
   if(value instanceof ArrayBuffer)return backups.get(value)||value;
@@ -65,7 +76,8 @@ const tooLarge=cause=>Object.assign(new Error('İşlem bellek bütçesine sığm
 // İşçi yolunda görev hataları {code} ile döner ve havuz bilinmeyenleri COMPUTE_WORKER_FAILED yapar;
 // yerel yol iç hata metnini istemciye taşımaz.
 const workerFailed=cause=>Object.assign(new Error('Hesaplama işçisi tamamlanamadı. / Compute worker failed.'),{code:'COMPUTE_WORKER_FAILED',statusCode:500,errorEn:'Compute worker failed.',cause});
-function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,headroom=defaultHeapHeadroom,log=message=>console.log(message)}={}){
+const toMiB=bytes=>Math.round((Number(bytes)||0)/MiB);
+function withLocalFallback(inner,{label='main',localFallback=true,runLocal=defaultRunLocal,headroom=defaultHeapHeadroom,log=message=>console.log(message)}={}){
   let overflowed=false,tail=Promise.resolve(),fallbacks=0,localRuns=0,localQueued=0,localActive=0,innerInFlight=0,innerClosing=null;
   // Taşmadan sonra işçi kullanılmaz: elindeki işler bitince havuz kapanır, veri kümesi önbelleği
   // ortak alanda ikinci kopya olarak kalmaz.
@@ -94,7 +106,10 @@ function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,headroom
       const backups=new Map(transfer.map(buffer=>[buffer,buffer.slice(0)]));
       innerInFlight++;
       return inner.run(task,payload,options).finally(()=>{innerInFlight--;retireInner();}).catch(error=>{
-        if(error?.code!=='COMPUTE_JOB_TOO_LARGE'||error.workerOutOfMemory!==true)throw error;
+        if(error?.code!=='COMPUTE_JOB_TOO_LARGE')throw error;
+        const sizes=`estimatedMiB=${toMiB(options.estimatedBytes)} budgetMiB=${toMiB(inner.stats?.().memoryBudgetBytes)}`;
+        if(error.workerOutOfMemory!==true){log(`[READ_MODEL] job-too-large pool=${label} task=${task} ${sizes}`);throw error;}
+        if(!localFallback){log(`[READ_MODEL] worker-out-of-memory pool=${label} task=${task} ${sizes} → rejected (process worker)`);throw error;}
         if(!overflowed){overflowed=true;fallbacks++;log(`[READ_MODEL] worker-out-of-memory pool=${label} task=${task} → server thread`);retireInner();}
         return runLocally(task,restoreTransferred(payload,backups),options);
       });
@@ -108,7 +123,13 @@ function withLocalFallback(inner,{label='main',runLocal=defaultRunLocal,headroom
     close:()=>innerClosing||inner.close(),
   };
 }
-function getReadModelPool(){return pool||(pool=withLocalFallback(createComputePool(readModelPoolOptions()),{label:'main'}));}
+// Ayrı süreç işçisi (WorkerClass) varsa sunucu iş parçacığına geri dönüş yok.
+const fallbackFor=poolOptions=>!(poolOptions&&poolOptions.WorkerClass);
+function getReadModelPool(){
+  if(pool)return pool;
+  const options=readModelPoolOptions();
+  return (pool=withLocalFallback(createComputePool(options),{label:'main',localFallback:fallbackFor(options)}));
+}
 /* Şerit ilk Siparişler sorgusunda kurulur (açılış maliyeti yok); bütçe ana havuzla aynı kuraldır.
    Boşta bırakma: iki havuz ayrı bütçe tuttuğundan tek havuzda yer açmak için emekli edilecek
    önbellekler ikisinde birden kalabilir (30k ölçümü: şerit ~360 MB veri kümesi). Şerit, son işinden
@@ -116,8 +137,8 @@ function getReadModelPool(){return pool||(pool=withLocalFallback(createComputePo
    şerit işlerinin nesli artırılır, havuz eski nesildeki boş işçiyi emekli eder (setGeneration).
    Sonraki sorgu veri kümesini yeniden yükler (servisin `missing` yolu). */
 function laneIdleMs(env=process.env){const ms=Number(env.BL_READ_MODEL_QUERY_LANE_IDLE_MS);return Number.isFinite(ms)&&ms>=1000?Math.floor(ms):60000;}
-function createQueryLanePool({poolOptions=readModelPoolOptions(),idleMs=laneIdleMs(),createPool=createComputePool}={}){
-  const inner=withLocalFallback(createPool(poolOptions),{label:'lane'});
+function createQueryLanePool({poolOptions=readModelPoolOptions(),idleMs=laneIdleMs(),createPool=createComputePool,...fallbackOptions}={}){
+  const inner=withLocalFallback(createPool(poolOptions),{...fallbackOptions,label:'lane',localFallback:fallbackFor(poolOptions)});
   let epoch=1,active=0,timer=null,releases=0;
   const owners=new Set();
   function arm(){

@@ -364,7 +364,7 @@ test('istemci: özellik yerel filtre, "Çoklu"/"Multiple" ipucu, uyarı, sorgu d
   // Özellik alınamadıysa veya şemada yoksa yerel filtre boş değerlere uygulanıp tabloyu boşaltmaz.
   assert.match(js, /function attributeAvailable\(key\)[\s\S]{0,200}info\.ok !== false && !\(info\.missing \|\| \[\]\)\.includes\(key\)/);
   assert.match(js, /const locals = activeLocalFilters\(\);/);
-  assert.match(js, /if \(!isAttribute\(key\)\) void fetchValues\(''\);/);
+  assert.match(js, /fetchValues: local \? null : needle => requestJson\('\/api\/oab-cube\/distinct'/);
   assert.match(js, /filterSignature\(mainFilterValues\(/);
   // Özellik pivot/filtre/alt detayda kullanılınca sorgu düzeyi değişir (yeniden çekilir).
   assert.match(js, /usedAttributes\(current\)/);

@@ -1131,8 +1131,11 @@
   }
   function lflModelImageCellHtml(row,imageIndex,title){
     const id=lflModelIdentity(row);
-    const match=window.BLDetailImages?.resolve?.(imageIndex,id);
+    let match=window.BLDetailImages?.resolve?.(imageIndex,id);
     if(!window.BLDetailImages?.thumbHtml)return '';
+    // Trial modeli ASAS'ta yok ve çoğu zaman PLM ID'siz: görsel Koleksiyon
+    // hücresindeki kaynaktan (yüklenen/paylaşılan görsel) gösterilir.
+    if(!match?.source&&row&&row.isTrial&&row.trialImage)match={...match,source:row.trialImage};
     // Görseli olmayan satır da kimliğini bırakır; yoksa "Eksikleri Tamamla"
     // tam da o satırları hiç istemez.
     return window.BLDetailImages.thumbHtml(match?.source,{...match,modelId:match?.plmId||id.styleName,modelName:id.styleName},{title,allowEmpty:true});
@@ -1553,6 +1556,7 @@
       id:trialModelId(model),modelName:norm(model&&model.modelKod)||norm(model&&model.plmId),plmId:norm(model&&model.plmId),
       // Görsel ve PLM detayı ASAS satırlarıyla aynı kimlikten (PLM ID + renk) çözülür.
       colourCode:norm(model&&model.colourCode),colour:norm(model&&model.colour),
+      trialImage:norm(bridge?.imageFor?.(model)),
       season:scope.season,inStoreMonth:month,quantity:previousQuantity??modelQuantity,
       // Fiyat kullanıcı düzeltmesi / eski Trial snapshot'ı değil, canlı Collection FOB'dur.
       fob:derivedFob,priceSource:priced.source||'fob',
@@ -1614,7 +1618,7 @@
       dtrType:norm(draft.licensor).toLocaleUpperCase('tr-TR')==='DTR'?'DTR':(norm(draft.licensor)?'NON-DTR':''),line:'',
       currency:isTurkeyCountry(dimensions.country||draft.country)?'TRY':'USD',isTrial:true,trialSource:draft.priceSource||'manual',trialModelId:draft.id,
       collectionSeason:norm(draft.collectionSeason),collectionMonth:norm(draft.collectionMonth),
-      plmId:norm(draft.plmId),colourCode:norm(draft.colourCode),colour:norm(draft.colour),
+      plmId:norm(draft.plmId),colourCode:norm(draft.colourCode),colour:norm(draft.colour),trialImage:norm(draft.trialImage),
       ...trialPlmDetailFields(draft.plmId,dimensions),
     }};
   }
