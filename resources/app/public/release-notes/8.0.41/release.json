@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.41",
+  "channel": "stable",
+  "publishedAt": "2026-12-08",
+  "title": {
+    "tr": "Hızlı filtre seçimleri daha net",
+    "en": "Clearer quick-filter selections"
+  },
+  "summary": {
+    "tr": "Hızlı filtre şeridinde seçili değerler tek bakışta ayırt edilir.",
+    "en": "Selected values in the quick-filter strip are easy to spot at a glance."
+  },
+  "stats": {
+    "features": 2,
+    "improvements": 3,
+    "fixes": 4
+  },
+  "changes": [
+    {
+      "id": "quick-filter-selection-visibility",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / CP / Siparişler",
+        "en": "Collection / CP / Orders"
+      },
+      "title": {
+        "tr": "Hızlı filtrelerde seçili değerler artık açıkça görünür",
+        "en": "Selected quick-filter values now stand out clearly"
+      },
+      "body": {
+        "tr": "Hızlı filtre şeridinde seçtiğiniz değerler dolu vurgu renginde, filtre başlığıyla aynı yükseklikte ve normal yazıyla gösterilir; seçilmemiş başlıklarla karışmaz. Değere yeniden tıklayınca seçim kalkar; filtre davranışı değişmedi.",
+        "en": "Values you select in the quick-filter strip are shown in the solid accent color, at the same height as the filter heading and in regular text, so they no longer blend in with unselected headings. Click a value again to clear it; filter behavior is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "postfob-refresh-background",
+      "type": "improvement",
+      "module": {
+        "tr": "Siparişler / Veri yenileme",
+        "en": "Orders / Data refresh"
+      },
+      "title": {
+        "tr": "Yenileme FOB sonrası verisini beklemiyor",
+        "en": "Refresh no longer waits for post-FOB data"
+      },
+      "body": {
+        "tr": "ASAS ve IAS yenilemesi eskisi gibi tamamlanır; FOB sonrası gerçekleşen verisi hemen ardından arka planda alınır (sahada yaklaşık 1,5 dakika). Bu sırada FOB sonrası sütunlarında önceki veri görünür ve hücre ipucu \"arka planda güncelleniyor\" der; veri gelince Siparişler tablosu kendiliğinden güncellenir. Küpe ulaşılamazsa önceki veri korunur ve bildirim gösterilir.",
+        "en": "The ASAS and IAS refresh finishes as before; post-FOB actuals are fetched right after it in the background (about 1.5 minutes in the field). Meanwhile the post-FOB columns show the previous data and the cell tooltip says \"updating in the background\"; the Orders table updates itself when the data arrives. If the cube is unreachable, the previous data is kept and a notice is shown."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "postfob-default-view-anomaly",
+      "type": "improvement",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "FOB sonrası: üç temel sütun, diğerleri Sütun Ekle'den; anomali vurgusu",
+        "en": "Post-FOB: three core columns, the rest via Add Column; anomaly highlight"
+      },
+      "body": {
+        "tr": "Siparişler'deki FOB Sonrası · Gerçekleşen grubunda artık yalnız üç temel sütun var: Landed Gerçekleşen, Landed / FOB ve Öngörü Sapması. Bu sütunlar Tümü görünümünde gelir, Odak ve Genişletilmiş'e girmez. Diğer metrikler (Integral, FOB sonrası maliyet kalemleri, oranlar vb.) yerleşik sütun değil: Alanlar → Sütun Ekle → Veri kaynağı \"FOB Sonrası · Gerçekleşen\" ile istediğinizi ekleyebilir, Alanlar'dan silebilirsiniz; değerleri yeniden yenileme gerekmeden gelir. Öngörü Sapması yalnız aykırı (normal aralık dışı) olduğunda kırmızı görünür; normal aralık eldeki tüm sipariş+renk satırlarından Tukey kuralıyla (Q1/Q3 ± 1,5×IQR) hesaplanır ve hücre ipucunda yazar. Genel Bakış'taki aykırı sayısı aynı kuralı kullanır.",
+        "en": "The Post-FOB · Actual group in Orders now has only three core columns: Landed Actual, Landed / FOB and Forecast Variance. They appear in the All view, not in Focus or Extended. The other metrics (Integral, post-FOB cost items, ratios, etc.) are no longer built-in columns: add the ones you want via Fields → Add Column → data source \"Post-FOB · Actual\", and delete them from Fields; their values arrive without another refresh. Forecast Variance turns red only when it is an outlier (outside the normal range); the normal range is computed from all order+colour lines with the Tukey rule (Q1/Q3 ± 1.5×IQR) and shown in the cell tooltip. The outlier count in Overview uses the same rule."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "orders-read-model-process-isolation",
+      "type": "fix",
+      "module": {
+        "tr": "Siparişler / Kararlılık",
+        "en": "Orders / Stability"
+      },
+      "title": {
+        "tr": "Tablo hesapları ayrı süreçte: bellek taşması uygulamayı kapatmaz",
+        "en": "Table computations in a separate process: running out of memory no longer closes the app"
+      },
+      "body": {
+        "tr": "Büyük veride Siparişler ve CP tablolarının sıralama, filtre ve arama hesapları artık uygulamadan ayrı bir süreçte çalışır. Bu süreçte bellek tükenirse yalnız o süreç kapanır ve işlem uygulama içinde yeniden yapılır; uygulamanın tamamı kapanmaz. Sorgu başına ek gecikme yaklaşık yarım milisaniyedir.",
+        "en": "With large data, sorting, filtering and search for the Orders and CP tables now run in a process separate from the app. If that process runs out of memory, only that process closes and the operation is redone inside the app; the whole app does not close. The added delay is about half a millisecond per query."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "refresh-progress-live-activity",
+      "type": "fix",
+      "module": {
+        "tr": "Veri Yenileme",
+        "en": "Data Refresh"
+      },
+      "title": {
+        "tr": "Yenileme penceresi o an yapılan işi gösteriyor",
+        "en": "Refresh progress now shows what is running right now"
+      },
+      "body": {
+        "tr": "ASAS ve IAS verisi aynı anda çekildiği hâlde pencere IAS'ı \"Sırada\" gösteriyordu ve uzun sorgu boyunca hangi işin sürdüğü görünmüyordu. Artık iki kaynak kendi gerçek durumuyla gösterilir; sürmekte olan adımın altında o anki işlem (ör. \"Sorgu sunucuda çalışıyor\") ve süresi canlı akar. Bu yenilemede kullanılmayan kaynak \"Kullanılmadı\" olarak işaretlenir.",
+        "en": "Although ASAS and IAS data are fetched at the same time, the window showed IAS as \"Queued\" and did not show what was running during long queries. Both sources now show their real state, and the running step shows the current operation (e.g. \"Query running on the server\") with a live timer. A source not used in this refresh is marked \"Not used\"."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "diagnostics-share-report-problem",
+      "type": "feature",
+      "module": {
+        "tr": "Kullanıcı menüsü / Sync",
+        "en": "User menu / Sync"
+      },
+      "title": {
+        "tr": "Sorun Bildir ve ortak klasörde tanı logları",
+        "en": "Report a Problem and diagnostic logs in the shared folder"
+      },
+      "body": {
+        "tr": "Kullanıcı menüsündeki Sorun Bildir ile kısa bir not yazabilirsiniz; not zaman damgasıyla loga işlenir. Her cihaz performans ve hata loglarını maskelenmiş olarak (kullanıcı adı, klasör yolları, bilgisayar adı, e-posta, IP ve şifreler gizlenir) ortak sync klasörüne açılışta ve saatte bir, yalnız değişiklik varsa yazar. Paylaşım varsayılan olarak açıktır ve aynı pencereden kapatılabilir; kapatınca o cihazın paylaşılmış logları silinir. Moderatör, Sync durumu › Cihazlar bölümünde cihazların çökme, donma ve bildirim özetini görür ve tüm cihazların loglarını tek ZIP olarak indirebilir.",
+        "en": "Use Report a Problem in the user menu to write a short note; it is stamped into the log. Each device writes masked performance and error logs (user name, folder paths, computer name, e-mail, IP and passwords are hidden) to the shared sync folder at startup and once an hour, only when something changed. Sharing is on by default and can be turned off in the same window; turning it off deletes that device’s shared logs. In Sync Status › Devices, the Moderator sees each device’s crash, stall and report summary and can download every device’s logs as one ZIP."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-supplier-fob-comparison",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de Supp FOB kıyası artık veri getiriyor",
+        "en": "LFL Supp FOB comparison now returns data"
+      },
+      "body": {
+        "tr": "Kıyas Alanı'nda Supp FOB seçildiğinde bütün göstergeler boş kalıyordu; LFL verisinde Supp FOB sütunu olmadığı için hiçbir satırın değeri yoktu. Supp FOB artık CP ve Backlog ile aynı kuralla hesaplanır: siparişe uygulanmış değer, yoksa License Royalty kuralı, DTR siparişlerinde FOB. Kuralı olmayan satırlar kıyas dışında kalır ve kapsam oranı altta gösterilir.",
+        "en": "Selecting Supp FOB as the Comparison Field left every indicator empty, because LFL data has no Supp FOB column and no row had a value. Supp FOB is now calculated with the same rule as CP and Backlog: the value applied to the order, otherwise the License Royalty rule, and FOB for DTR orders. Rows without a rule are left out of the comparison and the coverage is shown below."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-non-dtr-exclusion-side-by-side-detail",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de NON-DTR hariç tutma ve yan yana portföy detayı",
+        "en": "LFL NON-DTR exclusion and side-by-side portfolio detail"
+      },
+      "body": {
+        "tr": "Kıyas Alanı yalnız FOB ve Supp FOB seçeneklerini sunar. Yeni NON-DTR Siparişler seçimiyle Non-DTR üretici listesindeki siparişler hesaplamadan çıkarılabilir. Portföy detayı ve tablo drill-down'ları artık solda seçili, sağda kıyaslanan portföyün siparişlerini yan yana açar; her iki taraf alt detay raporunun Rapor görünümündeki gibi Sipariş / Model ve Üretici / Sezon alanlarını iki satırlı hücrelerde toplar. Sütunlar ekran genişliğine sığdırılır; diğer alanlar Sütunlar panelinden açılabilir.",
+        "en": "The Comparison Field offers only FOB and Supp FOB. The new NON-DTR Orders choice can exclude orders from the Non-DTR manufacturer list from the calculation. Portfolio detail and table drill-downs now open the selected portfolio's orders on the left and the compared portfolio's orders on the right; like the detail report's Report view, both sides group Order / Model and Manufacturer / Season into two-line cells. Columns are fitted to the screen width; other fields can be turned on from the Columns panel."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-trial-images-plm-details",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL Trial modellerinde görsel ve PLM detayları",
+        "en": "Images and PLM details for LFL Trial models"
+      },
+      "body": {
+        "tr": "Trial modelleri detay raporunda görselsiz ve PLM Kumaş / Artwork boş görünüyordu; Trial satırı Koleksiyon modelinin PLM ID ve renk kodunu taşımıyordu. Trial satırları artık bu kimliği taşır: görsel ASAS siparişleriyle aynı yoldan eşlenir, PLM Kumaş / Artwork ve PLM kumaş özellikleri kalıcı PLM deposundan okunur.",
+        "en": "Trial models appeared without images and with empty PLM Fabric / Artwork in the detail report, because the Trial row did not carry the Collection model's PLM ID and colour code. Trial rows now carry this identity: images are matched the same way as ASAS orders, and PLM Fabric / Artwork and PLM fabric attributes are read from the stored PLM data."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}

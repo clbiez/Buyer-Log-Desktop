@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.41",
+      "publishedAt": "2026-12-08",
+      "title": {
+        "tr": "Hızlı filtre seçimleri daha net",
+        "en": "Clearer quick-filter selections"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 3,
+        "fixes": 4
+      },
+      "file": "release-notes/8.0.41/release.json"
+    },
+    {
       "version": "8.0.40",
       "publishedAt": "2026-12-08",
       "title": {
