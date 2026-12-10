@@ -294,12 +294,12 @@
     const fields=global.BLCanonicalFields,number=value=>Number(value).toLocaleString(en()?'en-GB':'tr-TR',{maximumFractionDigits:2});
     const field=(id,key=id)=>({key,canonicalId:id,label:fields.label(id,en()?'en':'tr'),type:fields.field(id).type,value:source=>fields.value(source,'lfl',id)});
     const columns=[field('orderCode'),field('modelName'),field('colour'),field('manufacturer'),field('season'),field('mag'),field('category','classification'),
-      {key:'_referenceMonth',label:T('Model Bütçe Ayı','Model Budget Month')},
+      {key:'_referenceMonth',label:'MB Month'},
       {key:'_referenceQuantity',canonicalId:'orderQuantity',label:T('Sipariş Adedi','Order Quantity'),type:'number',format:number},
       {key:'_referenceFob',canonicalId:'fob',label:'FOB (USD)',type:'number',format:value=>`$${number(value)}`},
       {key:'_referenceValue',label:T('Tutar (USD)','Value (USD)'),type:'number',format:value=>`$${number(value)}`},
       {key:'_referenceWeight',label:T('Ağırlık Payı (%)','Weight Share (%)'),type:'number',format:value=>`${number(value)}%`},
-      field('country'),field('buyer'),field('buyingGroup'),field('colourCode'),field('plmId'),field('inStore'),field('orderPlacementDate','opd'),field('license')];
+      field('country'),field('buyer'),field('buyingGroup'),field('colourCode'),field('plmId'),{...field('inStore'),label:'MB Date'},field('orderPlacementDate','opd'),field('license')];
     const title=`${label} · ${T('Sipariş detayları','Order details')}`;
     return {storageKey:'collection.price-reference.'+mode,source:'lfl',moduleId:'lfl',pageScope:'koleksiyon',title,
       subtitle:[projected.modelKod,m.period,projected.mag,projected.urunTipi,sampleWarning(reference).orderInfo,`${number(reference.quantity)} ${T('adet','units')}`,`${T('Ağ.Ort.','W.Avg')} $${number(reference.average)}`].filter(Boolean).join(' · '),
@@ -340,7 +340,7 @@
   function refreshNoticeMessage(notice){
     const removed=notice?.removed||0;
     return removed
-      ?T(`Referanslar yenilendi. Güncel LFL kaynağında artık bulunmayan ${removed} referans grubu kaldırıldı (iptal edilen sipariş, değişen mağaza ayı, kaynak dışı sezon veya daraltılmış filtre).`,`References refreshed. ${removed} reference groups no longer in the current LFL source were removed (cancelled orders, changed in-store months, seasons outside the source or a narrower filter).`)
+      ?T(`Referanslar yenilendi. Güncel LFL kaynağında artık bulunmayan ${removed} referans grubu kaldırıldı (iptal edilen sipariş, değişen MB Month, kaynak dışı sezon veya daraltılmış filtre).`,`References refreshed. ${removed} reference groups no longer in the current LFL source were removed (cancelled orders, changed MB Months, seasons outside the source or a narrower filter).`)
       :T('Referanslar yenilendi.','References refreshed.');
   }
   function drawer(row){
