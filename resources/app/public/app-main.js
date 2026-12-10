@@ -508,6 +508,21 @@ function fmtDate(v){
   const p=x=>String(x).padStart(2,'0');
   return `${p(d.getDate())}.${p(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)}`;
 }
+/* Sütun bazlı tarih görünümü (BLDateDisplayFormat · date-display-format.js).
+   Tablo anahtarı: 'cp' | 'orders' | 'koleksiyon'. Varsayılan GG.AA.YY'de
+   doğrudan fmtDate kullanılır; sıcak yoldaki ek maliyet tek harita okumasıdır.
+   Yalnız GÖRÜNÜM değişir: kayıt, sıralama, filtre ve düzenleme ham tarihi kullanır. */
+function columnDateFormatMode(tableKey,key){
+  const api=window.BLDateDisplayFormat;
+  return api&&tableKey?api.get(tableKey,key):'date';
+}
+function columnDateText(tableKey,key,value){
+  const mode=columnDateFormatMode(tableKey,key);
+  if(mode==='date')return fmtDate(value);
+  if(value==null||value==='')return '';
+  const d=coerceDateLoose(value);
+  return d?window.BLDateDisplayFormat.format(d,mode,appLang):norm(value);
+}
 function toNum(v){ const n=Number(v); return isNaN(n)?null:n; }
 /* v7.33 — SÜRE SAYAÇLARI TEK BİÇİMDE: "30,5 sn".
 
@@ -5442,6 +5457,7 @@ function reloadPersistedTableColumnStateAfterHydration(){
   autoTableColumnStateSnapshot=null;
   loadAutoTableColumnState();
   try{if(typeof loadKolColState==='function')loadKolColState({preserveCustom:true});}catch(_){}
+  try{window.BLDateDisplayFormat?.load?.();}catch(_){}
 }
 window.BLColumnState={persistedOrder:savedColumnOrderKeys,restoreLate:restoreLateManagedColumnState,forget:forgetPersistedColumnKeys,forgetTable:forgetPersistedTableColumnState};
 window.saveAutoTableColumnState=saveAutoTableColumnState;
@@ -6255,8 +6271,8 @@ function tableReportInteraction(key){
       const flags=collection?null:records.map(row=>computeFlags(row));
       const matrix=BLTableExport.buildMatrix({records,columns,
         columnLabel:c=>collection?c.label:tableColumnLabel(key,c),
-        cellText:(c,row,index)=>collection?(c.kind==='picture'?'':kolCollectionExportCellText(c,row)):cellPlainText(c,row,flags[index])});
-      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,options);
+        cellText:(c,row,index)=>collection?(c.kind==='picture'?'':kolCollectionExportCellText(c,row)):tableCellDisplayText(key,c,row,flags[index])});
+      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(collection?'koleksiyon':key,columns)});
       const ok=await copyRichToClipboard(payload.html,payload.plain);
       window.BLGridClipboard.diagnostics.record({module:key,operation:'copy',selection:{rows:rows.length,columns:columns.length},includeHeaders:payload.includeHeaders,transport:'rich',ok});
       showToast(ok?(appLang==='en'?'Table cells copied.':'Tablo hücreleri kopyalandı.'):(appLang==='en'?'Copy failed.':'Kopyalama başarısız.'));
@@ -6343,6 +6359,22 @@ function openColumnVisibilityMenu(event, options={}){
     const btn=document.createElement('button');btn.type='button';btn.className=`tableColumnContextItem ${cls}`.trim();btn.textContent=label;
     btn.addEventListener('click',e=>{e.stopPropagation();handler();closeColumnVisibilityMenu();});menu.appendChild(btn);
   };
+  /* Tarih sütunu: sütun bazlı görünüm (GG.AA.YY · Ay · Hafta). Yalnız görünüm
+     ve dışa aktarım metni değişir; kayıt/sıralama/filtre ham tarihle çalışır. */
+  const dateFormat=options.dateFormat&&window.BLDateDisplayFormat?options.dateFormat:null;
+  if(dateFormat){
+    const api=window.BLDateDisplayFormat,current=api.normalizeMode(dateFormat.current);
+    const title=document.createElement('div');title.className='tableColumnContextTitle';title.textContent=appLang==='en'?'Date display':'Tarih görünümü';menu.appendChild(title);
+    api.MODES.forEach(mode=>{
+      const btn=document.createElement('button');btn.type='button';btn.className=`tableColumnContextItem tableColumnDateFormatItem${mode===current?' isChecked':''}`;
+      btn.dataset.dateFormat=mode;btn.setAttribute('role','menuitemradio');btn.setAttribute('aria-checked',mode===current?'true':'false');
+      const check=document.createElement('span');check.className='tableColumnContextCheck';check.setAttribute('aria-hidden','true');check.textContent=mode===current?'✓':'';
+      btn.append(check,document.createTextNode(api.modeLabel(mode,appLang)));
+      btn.addEventListener('click',e=>{e.stopPropagation();closeColumnVisibilityMenu();if(mode!==current)dateFormat.onChange?.(mode);});
+      menu.appendChild(btn);
+    });
+    const sep=document.createElement('div');sep.className='tableColumnContextSep';menu.appendChild(sep);
+  }
   if(currentKey&&!hiddenKeys.has(currentKey)){
     const current=columns.find(c=>c.key===currentKey);const label=current?current.label:currentKey;
     const btn=document.createElement('button');btn.type='button';btn.className='tableColumnContextItem';btn.textContent=`${appLang==='en'?'Hide column':'Sütunu gizle'} · ${label}`;
@@ -6367,8 +6399,12 @@ function openColumnVisibilityMenu(event, options={}){
 }
 function openManagedTableColumnMenu(event,tableKey,currentKey,rerender){
   const cols=COLS_BY_TABLE[tableKey]||[],cs=colmgr[tableKey];if(!cs)return;
+  const current=cols.find(c=>c.k===currentKey);
   openColumnVisibilityMenu(event,{
     currentKey,
+    dateFormat:(tableKey==='cp'||tableKey==='orders')&&isTableDateDisplayColumn(current)
+      ?{current:columnDateFormatMode(tableKey,currentKey),onChange:mode=>{window.BLDateDisplayFormat.set(tableKey,currentKey,mode);rerender?.();}}
+      :null,
     columns:cols.map(c=>({key:c.k,label:tableColumnLabel(tableKey,c)})),
     hiddenKeys:[...cs.hidden],
     onHide:key=>{cs.hidden.add(key);saveAutoTableColumnState();rerender?.();},
@@ -6406,7 +6442,14 @@ function defaultMinPx(c, tableKey){
   // Üretim, yoldaki ve depodaki adetler aynı durum hücresinde yan yana durur.
   if(c.type==='status'&&(tableKey==='cp'||tableKey==='orders'))return Math.max(400,readableHeaderPx);
   if(c.k==='Notes' || c.k==='Ek Not' || c.k==='__personalOrderNote') return Math.max(220,readableHeaderPx);
+  if(tableDateColumnHasCustomFormat(tableKey,c)) return Math.max(typeMin,readableHeaderPx,dateDisplayMinPx(columnDateFormatMode(tableKey,c.k)));
   return Math.max(typeMin,readableHeaderPx);
+}
+// Ay/Hafta görünümündeki en uzun metnin (ör. "53. Week of 2027") okunur kalacağı en dar genişlik.
+function dateDisplayMinPx(mode){
+  const api=window.BLDateDisplayFormat;
+  if(!api||mode==='date')return 0;
+  return Math.ceil(tableHeaderTextWidth(api.widestSample(mode,appLang))*1.15)+24;
 }
 function colWidthPx(tableKey, c){
   const cs = colmgr[tableKey];
@@ -7229,16 +7272,17 @@ function revisionInfo(row,key,computed){
   return BLRevision.info(row,key,base);
 }
 
-function revisionText(key,value){
-  if(REVISION_DATE_KEYS.has(key)) return fmtDate(value)||'—';
+function revisionText(key,value,tableKey){
+  if(REVISION_DATE_KEYS.has(key)) return (tableKey?columnDateText(tableKey,key,value):fmtDate(value))||'—';
   if(key==='Priority') return priorityDisplay(value)||'—';
   return (value==null||value==='')?'—':String(value);
 }
 
-function revisionHtml(key,rev,renderValue){
-  const render=typeof renderValue==='function'?renderValue:(value=>escapeHtml(revisionText(key,value)));
+// tableKey verilirse tarih revizyonu sütunun seçili tarih görünümüyle yazılır.
+function revisionHtml(key,rev,renderValue,tableKey){
+  const render=typeof renderValue==='function'?renderValue:(value=>escapeHtml(revisionText(key,value,tableKey)));
   const en=appLang==='en';
-  const from=revisionText(key,rev.from), to=revisionText(key,rev.to);
+  const from=revisionText(key,rev.from,tableKey), to=revisionText(key,rev.to,tableKey);
   if(key==='Ex-factory'&&rev.source==='loading-approval'){
     const hint=escapeHtml(en?'Loading approval · Read-only':'Yükleme onayı · Salt okunur');
     const showPrevious=rev.from!=null&&from!==to;
@@ -7348,9 +7392,10 @@ function cpLogisticStatusPlainText(row){
   const groups=cpLogisticStatusGroups(row);
   return groups.length?groups.map(g=>`${statusDisplay(g.status)} ${fmtInt(g.quantity)}`).join(' | '):statusDisplay(row&&row.STATUS);
 }
-function cpLogisticArrivalPlainText(row){
+function cpLogisticArrivalPlainText(row,formatDate){
+  const fmt=typeof formatDate==='function'?formatDate:fmtDate;
   const values=cpLogisticSegments(row).map(s=>coerceDateLoose(s.arrival)).filter(Boolean);
-  return values.length?values.map(fmtDate).join(' | '):fmtDate(row&&row['Ant. Arrival']);
+  return values.length?values.map(value=>fmt(value)).join(' | '):fmt(row&&row['Ant. Arrival']);
 }
 function cpLogisticDelTypePlainText(row){
   const values=[...new Set(cpLogisticSegments(row).map(s=>normalizeTransitDelType(s.delType)||norm(s.delType)).filter(Boolean))];
@@ -7947,7 +7992,8 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // dal onları kaynağın metadata'sı veya güvenli örnek çözümlemesiyle
   // gösterim/sıralama katmanına bağlar; satırdaki ham değeri değiştirmez.
   if(c.modelCustom && schema){
-    const display=schema.format(v,{row:r});
+    const display=(schema.dataType==='date'||schema.dataType==='datetime')&&columnDateFormatMode(tableKey,c.k)!=='date'
+      ? columnDateText(tableKey,c.k,v) : schema.format(v,{row:r});
     return `<td class="${schema.sortType==='number'?'num':''}"${display?` title="${escapeHtml(display)}"`:''}>${escapeHtml(display)}</td>`;
   }
   if((tableKey==='cp'||tableKey==='orders')&&c.k===CP_FABRIC_PLM_KEY) return cpFabricCellHtml(r);
@@ -7995,27 +8041,30 @@ function cellHtml(c,r,cf,tableKey='cp'){
     case 'status': return r&&r._partialViewActive ? partialViewStatusCellHtml(r) : cpLogisticHasDetails(r) ? cpLogisticStatusCellHtml(r,tableKey) : `<td>${badge(escapeHtml(statusDisplay(v)||'—'), statusTone(v))}</td>`;
     case 'active': { const t = norm(v)==='Active'?'green':'gray'; return `<td>${badge(norm(v), t)}</td>`; }
     case 'ordercode': return `<td class="num"${oc?' data-ordercode-cell="1"':''} data-copy-text="${escapeHtml(oc||'')}">${oc?fmtOC(oc):''}</td>`;
-    case 'retail': return `<td>${fmtDate(v)}</td>`;
-    case 'date': return `<td>${fmtDate(v)}</td>`;
+    case 'retail': return `<td>${escapeHtml(columnDateText(tableKey,c.k,v))}</td>`;
+    case 'date': return `<td>${escapeHtml(columnDateText(tableKey,c.k,v))}</td>`;
     case 'exfactory': {
-      const body = rev ? revisionHtml(c.k, rev) : (fmtDate(v)||'—');
+      const dateText = columnDateText(tableKey,c.k,v);
+      const body = rev ? revisionHtml(c.k, rev, undefined, tableKey) : (escapeHtml(dateText)||'—');
       if(BLRevision.isAutomaticExFactory(r))return `<td class="viewOnlyCell">${body}</td>`;
       // Orders'ta ekip arkadaşlarının satırları salt-okunur olabilir. Düzenleme
       // yetkisi olmaması revizyon kaynağını gizlememeli: orijinal → revize tarih
       // yine gösterilir, yalnız hücre düzenlenemez.
-      if(!canEdit) return viewOnly(fmtDate(v), body);
+      if(!canEdit) return viewOnly(dateText, body);
       const st = cf ? cf.exfState : null;
       const cls = st==='past'?'exf-past':st==='this'?'exf-this':st==='next'?'exf-next':'';
       const tt = st==='past'?'Üretimde · Ex-Factory tarihi geçmiş':st==='this'?'Üretimde · Ex-Factory tarihi bu hafta':st==='next'?'Üretimde · Ex-Factory tarihi gelecek hafta':'';
       return `<td class="${cls}"${tt?` title="${tt}"`:''}><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="exfactory">${body}</span></td>`;
     }
     case 'retailEdit': {
-      const body = rev ? revisionHtml(c.k, rev) : (fmtDate(v)||'—');
-      return canEdit ? `<td><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="retail">${body}</span></td>` : viewOnly(fmtDate(v), body);
+      const dateText = columnDateText(tableKey,c.k,v);
+      const body = rev ? revisionHtml(c.k, rev, undefined, tableKey) : (escapeHtml(dateText)||'—');
+      return canEdit ? `<td><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="retail">${body}</span></td>` : viewOnly(dateText, body);
     }
     case 'instoreEdit': {
-      const body = rev ? revisionHtml(c.k, rev) : (fmtDate(v)||'—');
-      return canEdit ? `<td><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="instore">${body}</span></td>` : viewOnly(fmtDate(v), body);
+      const dateText = columnDateText(tableKey,c.k,v);
+      const body = rev ? revisionHtml(c.k, rev, undefined, tableKey) : (escapeHtml(dateText)||'—');
+      return canEdit ? `<td><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="instore">${body}</span></td>` : viewOnly(dateText, body);
     }
     case 'money': {
       const cls = '';
@@ -8153,6 +8202,40 @@ function cellPlainText(c,r,cf){
   if(c.type==='plm') return fmtOC(v);
   if(c.type==='num'){ if(c.k==='Ex→Retail' && cf) return cf.exr==null?'':String(cf.exr); if(c.k==='LT' && cf) return cf.lt==null?'':String(cf.lt); return v==null?'':String(v); }
   return norm(v);
+}
+/* Kopyalama / Excel dışa aktarımı için CP/Orders hücre metni: tarih sütunu
+   Ay/Hafta görünümündeyse ekrandaki metin, aksi hâlde cellPlainText.
+   cellPlainText'in kendisi DEĞİŞMEZ: sütun filtresi değerleri ve LCW AI/
+   okuma modeli sorguları ham GG.AA.YY sözleşmesine bağlıdır. */
+// CP/Orders sütunu takvim tarihi mi (yerleşik tarih tipleri + şeması tarih olan model sütunları).
+function isTableDateDisplayColumn(c){
+  if(!c)return false;
+  if(isDateColType(c.type))return true;
+  if(!c.modelCustom)return false;
+  const schema=columnSchemaFor(c);
+  return Boolean(schema&&(schema.dataType==='date'||schema.dataType==='datetime'));
+}
+function tableDateColumnHasCustomFormat(tableKey,c){
+  if(!c||(tableKey!=='cp'&&tableKey!=='orders')||columnDateFormatMode(tableKey,c.k)==='date')return false;
+  return isTableDateDisplayColumn(c);
+}
+function tableCellDisplayText(tableKey,c,r,cf){
+  if(!tableDateColumnHasCustomFormat(tableKey,c))return cellPlainText(c,r,cf);
+  const format=value=>columnDateText(tableKey,c.k,value);
+  if(cpLogisticHasDetails(r)&&c.k==='Ant. Arrival')return cpLogisticArrivalPlainText(r,format);
+  return format(r?r[c.k]:null);
+}
+// Ay/Hafta görünümündeki tarih sütunlarının sırası: pano HTML'inde METİN
+// (mso-number-format:'\@') yazılır ki Excel "MARCH 2027"yi tarihe çevirmesin.
+function dateTextColumnIndexes(tableKey,columns){
+  const out=[];
+  (Array.isArray(columns)?columns:[]).forEach((column,index)=>{
+    const custom=tableKey==='koleksiyon'
+      ? Boolean(column&&column.kind==='base'&&column.col&&column.col.date&&columnDateFormatMode('koleksiyon',column.k)!=='date')
+      : tableDateColumnHasCustomFormat(tableKey,column);
+    if(custom)out.push(index);
+  });
+  return out;
 }
 function escapeHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
@@ -10162,7 +10245,7 @@ function exportMatrix(tableKey, rows, computeFn){
   return BLTableExport.buildMatrix({
     records: rows, columns: cols,
     columnLabel: c=>tableColumnLabel(tableKey,c),
-    cellText: (c,r)=>cellPlainText(c,r,computeFn?computeFn(r):null),
+    cellText: (c,r)=>tableCellDisplayText(tableKey,c,r,computeFn?computeFn(r):null),
   });
 }
 function buildTSV(tableKey, rows, computeFn){
@@ -10207,7 +10290,7 @@ function exportSemanticPalette(c,r,cf){
   if(bg && !color) color = EXPORT_LIGHT_BODY_FG;
   return {bg,color,bold};
 }
-function cellStyleFor(c,r,cf){
+function cellStyleFor(c,r,cf,tableKey){
   const palette = exportSemanticPalette(c,r,cf);
   const bg = palette.bg, color = palette.color, extra = palette.bold?'font-weight:bold;':'';
   const formulaNumeric = c.type==='formula' && typeof r[c.k]==='number';
@@ -10218,6 +10301,9 @@ function cellStyleFor(c,r,cf){
   else if(c.type==='money'||c.type==='moneyEdit') numFmt = isTurkeyCountry(r.Country) ? "mso-number-format:'#,##0.00\\ ₺';" : "mso-number-format:'\\$#,##0.00';";
   else if(c.type==='pct') numFmt = "mso-number-format:'0%';";
   else if(c.type==='int'||c.type==='plm'||c.type==='ordercode'||c.type==='num') numFmt = "mso-number-format:'0';";
+  // Ay/Hafta görünümündeki tarih sütunu Excel'e METİN olarak gider; tarih
+  // maskesi verilirse Excel "MARCH 2027" metnini 01.03.27'ye çevirir.
+  else if(tableKey&&tableDateColumnHasCustomFormat(tableKey,c)) numFmt = "mso-number-format:'\\@';";
   else if(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit') numFmt = "mso-number-format:'dd.mm.yy';";
   else numFmt = "mso-number-format:'\\@';";
   return `padding:3px 8px;${align}${bg?`background-color:${bg};`:''}${color?`color:${color};`:''}${extra}${numFmt}`;
@@ -10237,7 +10323,7 @@ function buildHTMLTable(tableKey, rows, computeFn){
     cell:(colIndex,rowIndex,text)=>{
       const c=cols[colIndex], r=rows[rowIndex];
       const cf = computeFn ? computeFn(r) : null;
-      const style = cellStyleFor(c,r,cf) + `border:${_COPY_BORDER};`;
+      const style = cellStyleFor(c,r,cf,tableKey) + `border:${_COPY_BORDER};`;
       return {style};
     },
   });
@@ -10661,7 +10747,9 @@ async function buildCollectionStyledCopy(selSet,options){
     if(descriptor.kind==='priceDetail'&&descriptor.field.type!=='text')return cellStyle+"text-align:right;mso-number-format:'"+KOL_PRICE_DETAIL_NUMFMT[descriptor.field.type]+"';";
     const column=descriptor.col;if(!column)return cellStyle;
     let format='',align='';
-    if(column.date){format='dd.mm.yy';align='right';}
+    // Ay/Hafta görünümündeki tarih METİN gider; tarih maskesi Excel'de metni tarihe çevirir.
+    if(column.date&&columnDateFormatMode('koleksiyon',column.k)!=='date'){format='\\@';align='left';}
+    else if(column.date){format='dd.mm.yy';align='right';}
     else if(column.qty){format='#,##0';align='right';}
     else if(column.percent){format='0.00%';align='right';}
     else if(column.hologram){format='#,##0.######';align='right';}
@@ -10838,7 +10926,7 @@ async function buildManagedTableStyledCopy(tableKey, rows, selSet, options){
   const matrix=BLTableExport.buildMatrix({
     records, columns:cols,
     columnLabel:c=>tableColumnLabel(tableKey,c),
-    cellText:(c,r,rowIndex)=>cellPlainText(c,r,flags[rowIndex]),
+    cellText:(c,r,rowIndex)=>tableCellDisplayText(tableKey,c,r,flags[rowIndex]),
   });
   const pictureIndex=cols.findIndex(c=>c&&c.type==='cpImage');
   let pictureCells=null;
@@ -10858,7 +10946,7 @@ async function buildManagedTableStyledCopy(tableKey, rows, selSet, options){
         // bir placeholder görseli gömülmez.
         return picked||{style:`border:${_COPY_BORDER};padding:3px 6px;vertical-align:middle;text-align:left;color:#98A2B3;font-style:italic;`};
       }
-      const style=cellStyleFor(c,r,flags[rowIndex])+`border:${_COPY_BORDER};vertical-align:middle;`;
+      const style=cellStyleFor(c,r,flags[rowIndex],tableKey)+`border:${_COPY_BORDER};vertical-align:middle;`;
       return {style};
     },
   });
@@ -14457,8 +14545,8 @@ function enterDateEdit(span){
       // Değer değişmediyse satır yeniden çizilmez; bu yol da revizyon okunu
       // korumak zorunda, yoksa düzenleyici kapanınca "eski → yeni" kaybolur.
       const revBack = r2 ? revisionInfo(r2, key) : null;
-      if(revBack) newSpan.innerHTML = revisionHtml(key, revBack);
-      else newSpan.textContent = fmtDate(r2?r2[key]:null) || '—';
+      if(revBack) newSpan.innerHTML = revisionHtml(key, revBack, undefined, 'cp');
+      else newSpan.textContent = columnDateText('cp',key,r2?r2[key]:null) || '—';
       host.replaceWith(newSpan);
     },0);
   });
@@ -14504,7 +14592,7 @@ function enterKolDateEdit(span){
       display.className='exfDisplay kolDateDisplay'; display.tabIndex=0;
       display.dataset.id=String(id); display.dataset.k=key;
       display.title=L('Tarihi düzenle');
-      display.textContent=fmtDate(current?current[key]:null)||'—';
+      display.textContent=columnDateText('koleksiyon',key,current?current[key]:null)||'—';
       host.replaceWith(display);
     },0);
   });
@@ -19092,7 +19180,7 @@ function registerManagedGridClipboard(tableId,tableKey){
     header:column=>tableColumnLabel(meta.tableKey,column),
     value:(row,column)=>meta.cellText
       ? meta.cellText(column,row)
-      : cellPlainText(column,row,meta.computeFn?meta.computeFn(row):null),
+      : tableCellDisplayText(meta.tableKey,column,row,meta.computeFn?meta.computeFn(row):null),
     exporter:BLTableExport,
     // Koleksiyon ile aynı: tek tık seçer, çift tık düzenler; klavyeyle varılan
     // düzenlenebilir hücre doğrudan düzenleme modunda açılır.
@@ -19106,7 +19194,8 @@ function registerManagedGridClipboard(tableId,tableKey){
     pasteValue:cpPasteValue,
     applyPaste:tableKey==='cp'?applyCpGridPaste:applyOrdersGridPaste,
     copy:async (matrix,range,selectionState,options={})=>{
-      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,options),plain=payload.plain,html=payload.html;
+      const rangeColumns=(document.getElementById(tableId)?._blRenderedColumns||visibleCols(tableKey)).slice(range?.startColumn||0,(range?.endColumn??-2)+1);
+      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(tableKey,rangeColumns)}),plain=payload.plain,html=payload.html;
       const ok=await copyRichToClipboard(html,plain);
       window.BLGridClipboard.diagnostics.record({module:tableKey,operation:'copy',selection:window.BLGridClipboard.selectionSize(range),includeHeaders:payload.includeHeaders,transport:'rich',ok});
       window.BLTableToolbarActionCleanup?.finish?.('navCopy',ok);
@@ -19138,8 +19227,8 @@ document.addEventListener('copy', e=>{
   const rowsArr = meta.rowsFn();
   const cols = meta.colsFn ? meta.colsFn() : visibleCols(meta.tableKey);
   const colsSlice = cols.slice(c0, c1+1);
-  const getText = (col,row,cf) => meta.cellText ? meta.cellText(col,row) : cellPlainText(col,row,cf);
-  const getStyle = (col,row,cf) => meta.cellStyle ? meta.cellStyle(col,row) : cellStyleFor(col,row,cf);
+  const getText = (col,row,cf) => meta.cellText ? meta.cellText(col,row) : tableCellDisplayText(meta.tableKey,col,row,cf);
+  const getStyle = (col,row,cf) => meta.cellStyle ? meta.cellStyle(col,row) : cellStyleFor(col,row,cf,meta.tableKey);
   /* Seçilen ARALIKTAKİ kayıtlar. Var olmayan satır atlanır — boş bir satır
      eklemek, kayıt sayısıyla dışa aktarım satır sayısını ayrıştırırdı. */
   const picked=[]; for(let r=r0;r<=r1;r++){ if(rowsArr[r]) picked.push(rowsArr[r]); }
@@ -27352,12 +27441,16 @@ function _xlsCellFromTd(td,options){
      tarih olarak yazılır. Revize/onaylı tarihte kayıttaki değer zaten son
      geçerli tarihtir. Boş tarih "—" değil boş hücredir; çözümlenemeyen değer
      kaybolmasın diye ekrandaki metinle yazılır. */
-  const hasDateValue = Object.prototype.hasOwnProperty.call(options,'dateValue');
+  /* displayText: hücre ekrandaki metniyle METİN olarak yazılır (ör. Ay/Hafta
+     görünümündeki tarih sütunu). DOM okunmaz, sayı/tarih algılaması yapılmaz. */
+  const hasDisplayText = typeof options.displayText === 'string';
+  const hasDateValue = !hasDisplayText && Object.prototype.hasOwnProperty.call(options,'dateValue');
   const dateEmpty = hasDateValue && (options.dateValue==null || options.dateValue==='');
   const exportDate = hasDateValue && !dateEmpty ? coerceDateLoose(options.dateValue) : null;
   const dateResolved = dateEmpty || (exportDate instanceof Date && !isNaN(exportDate));
   let ctl = null;
-  if(!dateResolved){
+  if(hasDisplayText) text = options.displayText;
+  else if(!dateResolved){
     // Alt elemanı olmayan düz hücrede rozet/kontrol/süs aranmaz (en yaygın durum).
     const hasElements = !!td.firstElementChild;
     const decorated = hasElements && !!td.querySelector(XLS_EXPORT_DECORATION_SELECTOR);
@@ -27396,6 +27489,7 @@ function _xlsCellFromTd(td,options){
   if(fill) s.fill = {fgColor:{rgb:fill}};
   if(dateEmpty) return {v:'',t:'s',s};
   if(dateResolved) return {v:exportDate,t:'d',s:{...s,numFmt:XLS_TABLE_DATE_FORMAT}};
+  if(hasDisplayText) return {v:text,t:'s',s:{...s,numFmt:'@'}};
   // Sipariş numarası ve PLM ID Excel'de sayı değil kimliktir; binlik ayırıcı uygulanmaz.
   if(options.forceIdentifierText){
     const clean=String(text||'').replace(/\.(?=\d{3}(?:\D|$))/g,'');
@@ -27631,7 +27725,8 @@ async function exportStyledDomTable(tableSel, opts){
         }
       }else{
         const cellOptions={forceIdentifierText:isIdentifierHeader(leafHeaders[col-1]),fieldKey,palette};
-        if(record&&column&&dateColumnKeys.has(column.k))cellOptions.dateValue=record[column.k];
+        if(record&&column&&tableDateColumnHasCustomFormat(opts.tableKey,column))cellOptions.displayText=tableCellDisplayText(opts.tableKey,column,record,cf);
+        else if(record&&column&&dateColumnKeys.has(column.k))cellOptions.dateValue=record[column.k];
         const spec=_xlsCellFromTd(td,cellOptions);
         _setExcelJsCellFromSheetSpec(ws.getCell(excelRow,col),spec);
       }
@@ -32295,6 +32390,7 @@ function kolOrderedCols(){ return kolAllOrderedCols().filter(c=>!kolHiddenCols.h
 function kolColMinWidth(c){
   const readableHeaderPx=tableHeaderTextWidth(kolColumnLabel(c))+54;
   if(c.k==='not') return Math.max(220,readableHeaderPx);
+  if(c.date&&columnDateFormatMode('koleksiyon',c.k)!=='date') return Math.max(64,readableHeaderPx,dateDisplayMinPx(columnDateFormatMode('koleksiyon',c.k)));
   return Math.max(64,readableHeaderPx);
 }
 function kolColWidth(c){
@@ -33249,7 +33345,7 @@ function kolGroupSummaryFormatBaseValue(column,row,value){
   if(value==null||value==='')return '';
   if(column.k==='fabric')return kolFabricDisplay(value);
   const schema=columnSchemaFor(column,[row]);
-  if(column.date)return fmtDate(value)||'';
+  if(column.date)return columnDateText('koleksiyon',column.k,value)||'';
   if(column.inStorePeriod==='week')return kolWeekDisplay(value,row?.inStore);
   if(column.inStorePeriod==='month')return kolMonthDisplay(value);
   if(column.qty)return kolFormatQuantityDisplay(value);
@@ -35770,6 +35866,10 @@ function renderKol(){
       if(kolPictureHidden)columns.unshift({key:'__picture__',label:L('Picture')});
       openColumnVisibilityMenu(event,{
         currentKey:viewColumn?'':key,columns,hiddenKeys:[...kolHiddenCols,...(kolPictureHidden?['__picture__']:[])],
+        // Yalnız gerçek tarih sütunları (Ex-Factory, Retail Date, MB Date). MB Week/Month dönem alanıdır, dokunulmaz.
+        dateFormat:descriptor?.kind==='base'&&descriptor.col?.date
+          ?{current:columnDateFormatMode('koleksiyon',key),onChange:mode=>{window.BLDateDisplayFormat.set('koleksiyon',key,mode);renderKol();}}
+          :null,
         onHide:k=>{if(k==='__picture__')kolPictureHidden=true;else kolHiddenCols.add(k);saveKolColState();renderKol();},
         onShow:k=>{if(k==='__picture__')kolPictureHidden=false;else kolHiddenCols.delete(k);saveKolColState();renderKol();},
         onShowAll:()=>{kolHiddenCols.clear();kolPictureHidden=false;saveKolColState();renderKol();},
@@ -36032,7 +36132,7 @@ function renderKol(){
         html+=unknown
           ?`<td class="editTd submfr-fill kolRuleMissing kolCatalogUnknown"${rc} title="${escapeHtml(unknownTitle)}"><div class="licensorDependencyCell"><span class="kolCatalogWarningMark" aria-hidden="true">⚠</span>${suggestInput}</div></td>`
           :`<td class="editTd${cur?' submfr-fill':''}"${rc}>${suggestInput}</td>`;
-      }else if(c.date){html+=`<td class="kolDateTd"${rc}><span class="exfDisplay kolDateDisplay" tabindex="0" data-id="${r.id}" data-k="${c.k}" title="${escapeHtml(L('Tarihi düzenle'))}">${escapeHtml(fmtDate(val)||'—')}</span></td>`;
+      }else if(c.date){html+=`<td class="kolDateTd"${rc}><span class="exfDisplay kolDateDisplay" tabindex="0" data-id="${r.id}" data-k="${c.k}" title="${escapeHtml(L('Tarihi düzenle'))}">${escapeHtml(columnDateText('koleksiyon',c.k,val)||'—')}</span></td>`;
       }else if(c.qty){html+=`<td class="editTd num"${rc}><input type="text" inputmode="numeric" class="editCell kolQtyCell" data-id="${r.id}" data-k="${c.k}" value="${escapeHtml(kolFormatQuantityDisplay(val))}" style="text-align:right;"></td>`;
       }else if(c.money){html+=`<td class="editTd money"${rc}><div style="display:flex;align-items:center;gap:3px;"><span style="color:var(--ui-text-muted);font-size:var(--ui-font-2xs);flex-shrink:0;">$</span><input type="text" inputmode="decimal" class="editCell kolMoneyCell" data-id="${r.id}" data-k="${c.k}" value="${escapeHtml(kolFormatMoneyDisplay(val))}" placeholder="0,00" style="flex:1;min-width:0;"></div></td>`;
       }else if(c.k==='not'){html+=`<td class="editTd"${rc}><button type="button" class="noteCellTrigger" data-kol-note="${r.id}"><svg class="ic"><use href="#i-pencil"/></svg><span class="noteCellText">${escapeHtml(String(val)||L('Not ekle…'))}</span></button></td>`;
@@ -36777,7 +36877,10 @@ window.BLCollectionSpreadsheetBridge={
   selectedCount:()=>kolValidSelectedRows().length,columnMeta:kolSpreadsheetColumnMeta,rawValue:kolSpreadsheetRawValue,landedCopyToken:rowId=>`${KOL_TR_LANDED_COPY_PREFIX}${rowId}`,validateValue:kolSpreadsheetValidateValue,batchEdit:kolSpreadsheetBatchEdit,previewBatch:kolSpreadsheetPreviewBatch,
   parseNumber:kolParseMoneyNum,enterDateEdit:enterKolDateEdit,render:renderKol,saveColumnState:saveKolColState,setColumnWidth:kolSpreadsheetSetColumnWidth,autoFitColumn:kolSpreadsheetAutoFitColumn,modelGroupActions:kolModelGroupActions,
   autoFitAll:()=>{kolDisplayDescriptors().forEach(d=>kolSpreadsheetAutoFitColumn(d.k));renderKol();},resetWidths:()=>{kolColWidths={};saveKolColState();renderKol();},
-  hideColumn:key=>{if(key==='__picture__')kolPictureHidden=true;else kolHiddenCols.add(key);saveKolColState();renderKol();},freezeToKey:kolSpreadsheetFreezeToKey,unfreeze:()=>{setFreeze('koleksiyon',0);applyFreeze('kolTable','koleksiyon',true);},
+  hideColumn:key=>{if(key==='__picture__')kolPictureHidden=true;else kolHiddenCols.add(key);saveKolColState();renderKol();},freezeToKey:kolSpreadsheetFreezeToKey,
+  // Sütun bazlı tarih görünümü: yalnız gerçek tarih sütunları (MB Week/Month dönem alanı değildir).
+  dateFormat:key=>kolDescriptorByKey(key)?.col?.date?columnDateFormatMode('koleksiyon',key):null,
+  setDateFormat:(key,mode)=>{if(!kolDescriptorByKey(key)?.col?.date||!window.BLDateDisplayFormat)return false;window.BLDateDisplayFormat.set('koleksiyon',key,mode);renderKol();return true;},unfreeze:()=>{setFreeze('koleksiyon',0);applyFreeze('kolTable','koleksiyon',true);},
   sort:(key,dir)=>{releaseKolTransientTopRow();kolSort={key,dir};renderKol();},filter:(key,anchor)=>openKolHeaderFilter(key,anchor),
   openPricingHistory:row=>window.BL_QUOTATIONS?.openPricingHistoryWorkspace?.([row]),openQuotations:row=>window.BL_QUOTATIONS?.openWorkspaceFromCollection?.([row]),canOpenPlm:row=>Boolean(kolCollectionPlmUrl(row)),openPlm:row=>{const url=kolCollectionPlmUrl(row);if(url)window.open(url,'_blank','noopener,noreferrer');return Boolean(url);},reapplyFreeze:()=>applyFreeze('kolTable','koleksiyon',true),
 };
@@ -44697,6 +44800,8 @@ async function kolExportWithImages(rows,fileBase){
       if(summaryEntry){
         cell.value=kolExportSingleLineText(summaryEntry.display);
         cell.alignment={vertical:'middle',wrapText:true};
+        // Ay/Hafta görünümündeki tarih özeti metin kalır (Excel tarih normalizasyonu atlar).
+        if(d.kind==='base'&&d.col?.date&&columnDateFormatMode('koleksiyon',d.k)!=='date')cell.numFmt='@';
         if(summaryEntry.title&&summaryEntry.title!==summaryEntry.display)cell.note=summaryEntry.title;
         return;
       }
@@ -44756,6 +44861,7 @@ async function kolExportWithImages(rows,fileBase){
       else if(c.trLanded){if(landed&&Number.isFinite(landed.trLanded)){cell.value=landed.trLanded;cell.numFmt='"$"#,##0.00';cell.alignment={horizontal:'right',vertical:'middle'};cell.note=`${appLang==='en'?'TR price':'TR fiyatı'}: ₺${kolMoney2(landed.trPrice)}\n${appLang==='en'?'FX':'Kur'}: ${kolMoney2(landed.fx)}\n${appLang==='en'?'Multiplier':'Çarpan'}: ×${landed.trMult}`;}}
       else if(c.k==='plmId'||c.k==='colourCode'){cell.value=raw==null?'':kolExportSingleLineText(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):raw);cell.numFmt='@';cell.alignment={horizontal:'left',vertical:'middle'};}
       else if(c.exToRetail){if(raw!==''){cell.value=kolParseQuantityNum(raw);cell.numFmt='#,##0" g."';cell.alignment={horizontal:'right',vertical:'middle'};cell.font={size:10,color:{argb:'FF98A2B3'}};}}
+      else if(c.date&&raw&&columnDateFormatMode('koleksiyon',c.k)!=='date'){cell.value=kolExportSingleLineText(columnDateText('koleksiyon',c.k,raw));cell.numFmt='@';cell.alignment={horizontal:'left',vertical:'middle'};}
       else if(c.date&&raw){const dt=coerceDateLoose(raw);if(dt){cell.value=dt;cell.numFmt='dd.mm.yy';cell.alignment={horizontal:'right',vertical:'middle'};}else{cell.value=kolExportSingleLineText(raw);cell.alignment={vertical:'middle'};}}
       else if(c.qty&&raw!==''&&raw!=null&&Number.isFinite(kolParseQuantityNum(raw))){cell.value=kolParseQuantityNum(raw);cell.numFmt='#,##0';cell.alignment={horizontal:'right',vertical:'middle'};}
       else if(c.percent&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){cell.value=kolParseMoneyNum(raw)/100;cell.numFmt='0.00%';cell.alignment={horizontal:'right',vertical:'middle'};}

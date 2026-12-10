@@ -8415,6 +8415,10 @@ html[data-ui-system="manifest"] .kolSpreadsheetContextMenu button:hover:not(:dis
 }
 html[data-ui-system="manifest"] .kolSpreadsheetContextMenu .sep {background:var(--ui-row-divider) !important
 }
+html[data-ui-system="manifest"] .kolSpreadsheetContextMenu button.isChecked {color:var(--ui-accent) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .kolSpreadsheetContextMenu .kolSpreadsheetMenuHeading {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important;text-transform:uppercase;letter-spacing:.04em
+}
 html[data-ui-system="manifest"] .kolSpreadsheetContextMenu kbd {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .kolSpreadsheetPasteOverlay {z-index:var(--ui-z-modal);background:var(--ui-scrim) !important
@@ -14258,6 +14262,8 @@ html[data-ui-system="manifest"] .tableColumnContextItem {border:0 !important;bac
 html[data-ui-system="manifest"] .tableColumnContextItem:hover:not(:disabled) {background:var(--ui-surface-soft) !important;color:var(--ui-accent) !important
 }
 html[data-ui-system="manifest"] .tableColumnContextItem.isPrimary {font-weight:800 !important;color:var(--ui-accent) !important
+}
+html[data-ui-system="manifest"] .tableColumnContextItem.isChecked {font-weight:700 !important;color:var(--ui-accent) !important
 }
 html[data-ui-system="manifest"] .tableColumnContextSep {background:var(--ui-row-divider) !important
 }

@@ -206,7 +206,8 @@ test('sütun paneline "Hesaplanan Sütun" düğmesi eklenir ve üç tabloda aç�
 test("cellHtml 'formula' türünü çizer ve hata durumunda tire gösterir", () => {
   const start = appMain.indexOf('function cellHtml(');
   assert.ok(start > 0);
-  const body = appMain.slice(start, start + 4000);
+  const next = appMain.indexOf('\nfunction ', start + 1);
+  const body = appMain.slice(start, next > start ? next : start + 8000);
   assert.match(body, /case 'formula':/);
   assert.match(body, /formatValue\(v, ?c\.formulaDef\)/);
   assert.match(body, /—/);

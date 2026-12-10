@@ -60,6 +60,7 @@ function loadSummaryEngine(rowsRef) {
     kolFormatHologramDisplay:value=>String(value),
     columnSchemaFor:column=>column.custom&&column.dataType==='currency'?{dataType:'currency',format:value=>`$${Number(value).toFixed(2)}`}:(column.custom?{dataType:column.dataType||'text',format:value=>String(value??'')}:null),
     fmtDate:value=>String(value||''),
+    columnDateText:(_tableKey,_key,value)=>String(value||''),
     kolWeekDisplay:value=>String(value||''),
     kolMonthDisplay:value=>String(value||''),
     transitDelTypeDisplay:value=>String(value||''),

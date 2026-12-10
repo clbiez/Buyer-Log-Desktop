@@ -25,5 +25,5 @@ test('retired TROY bridges are not generated anywhere in the app', () => {
 test('order code cell stays plain text but keeps copy and context-menu hooks', () => {
   const app = read('app-main.js');
   assert.match(app, /case 'ordercode': return `<td class="num"\$\{oc\?' data-ordercode-cell="1"':''\} data-copy-text="\$\{escapeHtml\(oc\|\|''\)\}">\$\{oc\?fmtOC\(oc\):''\}<\/td>`;/);
-  assert.match(app, /case 'retail': return `<td>\$\{fmtDate\(v\)\}<\/td>`;/);
+  assert.match(app, /case 'retail': return `<td>\$\{escapeHtml\(columnDateText\(tableKey,c\.k,v\)\)\}<\/td>`;/);
 });

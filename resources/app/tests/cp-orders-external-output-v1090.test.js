@@ -74,6 +74,8 @@ const exportSemanticPalette = fnOf('exportSemanticPalette', {
 const cellStyleFor = fnOf('cellStyleFor', {
   exportSemanticPalette,
   isTurkeyCountry: country => norm(country) === 'Türkiye',
+  // Ay/Hafta tarih görünümü seçilmemiş varsayılan yol.
+  tableDateColumnHasCustomFormat: () => false,
 });
 
 test('v10.90 dışa aktarım paleti aydınlıktır: her anlamlı dolgunun üstünde koyu okunur yazı kalır', () => {
@@ -187,6 +189,7 @@ function copyBuilderFor(records, cols, images, probe) {
     visibleCols: () => cols,
     tableColumnLabel: (tableKey, c) => c.label,
     cellPlainText: (c, r) => r[c.k],
+    tableCellDisplayText: (tableKey, c, r) => r[c.k],
     computeFlags: row => {
       if (probe) probe.flagCalls++;
       return { row: row._id };

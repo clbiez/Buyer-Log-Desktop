@@ -28,7 +28,7 @@
   }
   function serialize(matrix,exporter,options={}){
     const includeHeaders=options.includeHeaders!==false;
-    return {plain:exporter.toTSV(matrix,{includeHeaders}),html:exporter.toSafeHTML(matrix,{includeHeaders}),includeHeaders};
+    return {plain:exporter.toTSV(matrix,{includeHeaders}),html:exporter.toSafeHTML(matrix,{includeHeaders,textColumns:options.textColumns}),includeHeaders};
   }
   function createDiagnostics(limit=50){
     const entries=[];const max=Math.max(1,Math.min(200,Number(limit)||50));

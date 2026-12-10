@@ -85,7 +85,8 @@ test('Ctrl+C gives spreadsheet range priority before business-row Copy button',(
   assert.ok(copy.indexOf('handleCopyShortcut')<copy.indexOf('blActiveCopyButton();'));
   assert.match(sheet,/function selectedClipboard\(/);
   assert.match(sheet,/exporter\.toTSV\(safe\)/);
-  assert.match(sheet,/exporter\.toSafeHTML\(safe\)/);
+  // Güvenli HTML aynı matristen üretilir; Ay/Hafta görünümündeki tarih sütunları metin işaretlenir.
+  assert.match(sheet,/exporter\.toSafeHTML\(safe,\{includeHeaders,textColumns\}\)/);
 });
 
 test('column letters are transient UI, not persisted schema fields; row numbers are not rendered',()=>{

@@ -48,7 +48,7 @@ test('shared column schema keeps display and Excel typing in sync', () => {
 test('Collection clipboard delegates standard columns to the exact UI formatter', () => {
   const block = functionBlock(APP, 'kolCollectionRawCellText');
   assert.match(block, /return kolGroupSummaryFormatBaseValue\(c,row,v\)/);
-  assert.match(APP, /if\(column\.date\)return fmtDate\(value\)\|\|'';/);
+  assert.match(APP, /if\(column\.date\)return columnDateText\('koleksiyon',column\.k,value\)\|\|'';/);
   assert.match(APP, /if\(column\.qty\)return kolFormatQuantityDisplay\(value\);/);
   assert.match(APP, /if\(column\.percent\)return kolFormatPercentDisplay\(value\);/);
 });
