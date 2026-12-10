@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "table-date-column-month-week-display",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon · CP · Siparişler",
+        "en": "Collection · CP · Orders"
+      },
+      "title": {
+        "tr": "Tarih sütunlarında Ay ve Hafta görünümü",
+        "en": "Month and Week display for date columns"
+      },
+      "body": {
+        "tr": "Tarih sütununun başlığına sağ tıklayıp Tarih görünümü altından GG.AA.YY, Ay (MART 2027) veya Hafta (22. Hafta, 2027) seçebilirsiniz. Seçim her tablo ve sütun için ayrı saklanır ve hesabınızla taşınır. Hafta, Pazartesi başlayan GLB (ISO) haftasıdır. Excel dışa aktarımı ve kopyalama ekranda görünen metni aynen taşır. Kayıtlı tarih, sıralama, filtre ve düzenleme değişmez; Koleksiyon MB Week ve MB Month sütunları bu ayarın dışındadır.",
+        "en": "Right-click a date column header and choose DD.MM.YY, Month (MARCH 2027) or Week (22. Week of 2027) under Date display. The choice is kept per table and column and travels with your account. Week is the Monday-based GLB (ISO) week. Excel export and copy carry the text exactly as shown. The stored date, sorting, filters and editing are unchanged; Collection MB Week and MB Month columns are not affected."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

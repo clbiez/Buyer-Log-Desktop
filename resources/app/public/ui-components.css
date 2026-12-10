@@ -8417,6 +8417,8 @@ html[data-ui-system="manifest"] .kolSpreadsheetContextMenu .sep {background:var(
 }
 html[data-ui-system="manifest"] .kolSpreadsheetContextMenu button.isChecked {color:var(--ui-accent) !important;font-weight:700 !important
 }
+html[data-ui-system="manifest"] .kolSpreadsheetContextMenu .kolSpreadsheetMenuHeading {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important;text-transform:uppercase;letter-spacing:.04em
+}
 html[data-ui-system="manifest"] .kolSpreadsheetContextMenu kbd {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .kolSpreadsheetPasteOverlay {z-index:var(--ui-z-modal);background:var(--ui-scrim) !important

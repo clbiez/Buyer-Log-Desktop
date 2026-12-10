@@ -16,7 +16,7 @@ test('stale and duplicate preferences cannot duplicate cells or hide new fields'
 });
 test('report copy expands groups in normal column order through the existing serializer',async()=>{
  const app=read('app-main.js'),copied=[],cols=['a','b','c'].map(k=>({k,label:k.toUpperCase()})),selected=new Set();
- const c={window:{BLGridClipboard:require('../public/grid-clipboard')},BLTableExport:require('../public/table-export'),document:{},state:{cpSelected:selected},visibleCols:()=>cols,tableColumnLabel:(_,c)=>c.label,cellPlainText:(c,r)=>r[c.k],computeFlags:()=>null,copyRichToClipboard:async(html,plain)=>{copied.push({html,plain});return true;},showToast(){},appLang:'en'};
+ const c={window:{BLGridClipboard:require('../public/grid-clipboard')},BLTableExport:require('../public/table-export'),document:{},state:{cpSelected:selected},visibleCols:()=>cols,tableColumnLabel:(_,c)=>c.label,cellPlainText:(c,r)=>r[c.k],tableCellDisplayText:(_,c,r)=>r[c.k],dateTextColumnIndexes:()=>[],computeFlags:()=>null,copyRichToClipboard:async(html,plain)=>{copied.push({html,plain});return true;},showToast(){},appLang:'en'};
  vm.createContext(c);vm.runInContext(app.slice(app.indexOf('function tableReportInteraction('),app.indexOf('function syncTableReportButtons(')),c);
  await c.tableReportInteraction('cp').copy([{a:'A1',b:'B1',c:'C1'},{a:'A2',b:'B2',c:'C2'}],['c','a'],{includeHeaders:true});
  assert.equal(copied[0].plain,'A\tC\r\nA1\tC1\r\nA2\tC2');assert.doesNotMatch(copied[0].html,/rowspan|colspan/);

@@ -2787,7 +2787,6 @@ td.qtxColourBridgeBusy{cursor:progress!important;}
 .oabColumnContextMenu button:disabled{opacity:.4;cursor:not-allowed;}
 .tableColumnContextItem:disabled{opacity:.4;cursor:not-allowed;}
 .tableColumnContextCheck{display:inline-block;width:1.25em;}
-.tableColumnContextItem.isChecked{font-weight:700;color:var(--ui-accent);}
 .tableColumnContextSep{height:1px;margin:5px 3px;}
 .oabColumnContextTitle{padding:7px 9px 4px;}
 .tableColumnContextTitle{padding:7px 9px 4px;}
