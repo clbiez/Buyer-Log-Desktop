@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-10",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "LFL'de MB adları",
+    "en": "MB names in LFL"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "LFL'de In-Store etiketleri MB Month, MB Date ve MB Week olarak görünür.",
+    "en": "In LFL, In-Store labels now read MB Month, MB Date and MB Week."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "lfl-in-store-to-mb-terms",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de In-Store yerine MB Month / MB Date / MB Week",
+        "en": "LFL uses MB Month / MB Date / MB Week instead of In-Store"
+      },
+      "body": {
+        "tr": "Dönem seçicisi ve Güncel/Kıyas ay filtreleri artık MB Month, kırılım ve detay tablolarındaki tarih sütunu MB Date, hafta kırılımı MB Week olarak görünür. Trial alanı, doğrulama mesajları, Excel dışa aktarımı ve Koleksiyon LFL referans detayı da aynı adları kullanır. Hesaplama ve kayıtlı filtreler değişmedi.",
+        "en": "The period selector and the Current/Comparison month filters now read MB Month, the date column in breakdowns and detail tables reads MB Date, and the week breakdown reads MB Week. The Trial field, validation messages, Excel export and the Collection LFL reference detail use the same names. Calculations and saved filters are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
