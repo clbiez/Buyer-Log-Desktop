@@ -133,5 +133,6 @@ test('copy options, selection measure and metadata-only diagnostics are exposed 
   assert.match(app,/Copy without headers|Başlıksız kopyala/);
   assert.match(app,/openClipboardDiagnostics/);
   assert.match(app,/Metadata only; copied values are never recorded/);
-  assert.match(app,/BLGridClipboard\.serialize\(matrix,BLTableExport,options\)/);
+  // Kopyalama seçenekleri (başlıklı/başlıksız) aynen taşınır; tarih görünümü metin sütunlarını ekler.
+  assert.match(app,/BLGridClipboard\.serialize\(matrix,BLTableExport,\{\.\.\.options,textColumns:/);
 });

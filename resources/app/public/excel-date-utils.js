@@ -260,6 +260,9 @@
         const value = cell.value;
         if (value == null || value === '') continue;
         if (typeof value === 'boolean' || typeof cell.result === 'boolean') continue;
+        // Açıkça METİN biçimli hücre (ör. sütun "MARCH 2027" / "22. Week of 2027"
+        // görünümündeyken) tarihe çevrilmez; aksi hâlde ay görünümü 01.03.27 olurdu.
+        if (cell.numFmt === '@' && typeof value === 'string') continue;
         if (value instanceof Date && !isNaN(value)) { writeExcelJsSerial(cell, value); changed++; continue; }
         if (typeof value === 'object' && value.formula) { cell.numFmt = DATE_FORMAT; changed++; continue; }
         const parsed = parseDate(value);

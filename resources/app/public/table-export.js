@@ -137,6 +137,10 @@
     const headerStyle='border:1px solid #B4B8BD;padding:4px 6px;text-align:left;vertical-align:top;background-color:#F2F4F7;color:#54595F;font-weight:bold;';
     const cellStyle='border:1px solid #B4B8BD;padding:3px 6px;text-align:left;vertical-align:top;mso-data-placement:same-cell;';
     const rawRows=Array.isArray(matrix?.rawRows)?matrix.rawRows:null;
+    /* textColumns: Excel'in tarih/sayıya çevirmemesi gereken sütun sıraları
+       (ör. "MARCH 2027" / "22. Week of 2027" görünümündeki tarih sütunu). */
+    const textColumns=new Set(options.textColumns instanceof Set?[...options.textColumns]:(Array.isArray(options.textColumns)?options.textColumns:[]));
+    const textCellStyle=cellStyle+"mso-number-format:'\\@';";
     const htmlCell=value=>{
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
       return text.split('\n').map(escapeHtml).join('<br>');
@@ -148,7 +152,7 @@
       html+='<tr>';
       row.forEach((text,colIndex)=>{
         const raw=rawRows?.[rowIndex]?.[colIndex];
-        html+=`<td style="${cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
+        html+=`<td style="${textColumns.has(colIndex)?textCellStyle:cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
     });

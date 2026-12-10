@@ -181,9 +181,10 @@
 
   function menuItems(menu){
     if(!menu?.querySelectorAll)return [];
-    const candidates=[...menu.querySelectorAll('[role="menuitem"],button,a[href]')]
+    const candidates=[...menu.querySelectorAll('[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"],button,a[href]')]
       .filter(item=>item.closest?.('[role="menu"]')===menu||!item.closest?.('[role="menu"]'));
-    candidates.forEach(item=>item.setAttribute('role','menuitem'));
+    // Seçim öğeleri (ör. tarih görünümü radyo grubu) kendi rolünü ve aria-checked durumunu korur.
+    candidates.forEach(item=>{const role=item.getAttribute?.('role');if(role!=='menuitemradio'&&role!=='menuitemcheckbox')item.setAttribute('role','menuitem');});
     return candidates.filter(isAvailable);
   }
 
