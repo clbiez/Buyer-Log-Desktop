@@ -21,14 +21,14 @@
     return `${(isEn()?MONTH_NAMES_EN:MONTH_NAMES)[idx]} ${m[1]}`;
   }
   const DATE_FIELD_META=Object.freeze({
-    inStore:{label:'In-Store',dateKey:'inStore',periodKey:'inStoreMonth'},
+    inStore:{label:'MB Month',dateKey:'inStore',periodKey:'inStoreMonth'},
     opd:{label:'OPD',dateKey:'opd',periodKey:'opdMonth'},
     retailDate:{label:'Retail Date',dateKey:'retailDate',periodKey:'retailDateMonth'},
   });
   const DATE_FIELDS=Object.keys(DATE_FIELD_META);
   const FILTER_META={
-    currentMonth:{label:'Güncel In-Store',allLabel:'tüm aylar',rowKey:'inStoreMonth',month:true,seasonControl:'lflCurrentSeason'},
-    compareMonth:{label:'Kıyas In-Store',allLabel:'tüm aylar',rowKey:'inStoreMonth',month:true,seasonControl:'lflCompareSeason'},
+    currentMonth:{label:'Güncel MB Month',allLabel:'tüm aylar',rowKey:'inStoreMonth',month:true,seasonControl:'lflCurrentSeason'},
+    compareMonth:{label:'Kıyas MB Month',allLabel:'tüm aylar',rowKey:'inStoreMonth',month:true,seasonControl:'lflCompareSeason'},
     country:{label:'Ülke',allLabel:'hepsi',rowKey:'country'},
     mag:{label:'MAG',allLabel:'hepsi',rowKey:'mag'},
     mmyg:{label:'MMYG',allLabel:'hepsi',rowKey:'mmyg'},
@@ -67,9 +67,9 @@
     mmyg:{tr:'MMYG',en:'MMYG',rowKey:'mmyg'},
     brandDirectorate:{tr:'Marka Müdürlükleri',en:'Brand Directorates',rowKey:'brandDirectorate'},
     classification:{tr:'Klasman',en:'Classification',rowKey:'classification'},
-    inStore:{tr:'In-Store Tarihi',en:'In-Store Date',rowKey:'inStore',date:true},
-    inStoreMonth:{tr:'Model Bütçe Ayı',en:'Model Budget Month',rowKey:'inStoreMonth',monthCode:true},
-    inStoreWeek:{tr:'Model Bütçe Hafta',en:'Model Budget Week',rowKey:'inStoreWeek',weekCode:true},
+    inStore:{tr:'MB Date',en:'MB Date',rowKey:'inStore',date:true},
+    inStoreMonth:{tr:'MB Month',en:'MB Month',rowKey:'inStoreMonth',monthCode:true},
+    inStoreWeek:{tr:'MB Week',en:'MB Week',rowKey:'inStoreWeek',weekCode:true},
     country:{tr:'Ülke',en:'Country',rowKey:'country'},
     buyer:{tr:'Buyer',en:'Buyer',rowKey:'buyer'},
     buyingGroup:{tr:'Buying Group',en:'Buying Group',rowKey:'buyingGroup'},
@@ -163,7 +163,7 @@
   const CUSTOM_COMPARE_META={
     ...BREAKDOWN_META,
     brandDirectorate:{tr:'Marka Müdürlükleri',en:'Brand Directorates',rowKey:'brandDirectorate'},
-    inStoreMonth:{tr:'Model Bütçe Ayı',en:'Model Budget Month',rowKey:'inStoreMonth',monthCode:true},
+    inStoreMonth:{tr:'MB Month',en:'MB Month',rowKey:'inStoreMonth',monthCode:true},
     lflKey:{tr:'MAG · MMYG · Klasman',en:'MAG · MMYG · Classification',rowKey:'lflKey'},
   };
   const CUSTOM_COMPARE_DIMS=Object.keys(CUSTOM_COMPARE_META);
@@ -1490,8 +1490,8 @@
      Corrections explicitly approved in the basket are also written back to the matching
      Collection model, so the simulation and Collection page stay aligned. */
   const TRIAL_REQUIRED=['mag','mmyg','classification','country','buyingGroup','buyer','inStoreMonth','quantity','fob'];
-  const TRIAL_LABELS={mag:'MAG',mmyg:'MMYG',brandDirectorate:'Marka Müdürlüğü',classification:'Klasman',productDescription:'Ürün Tanım',manufacturer:'Üretici',country:'Ülke',buyingGroup:'Buying Group',buyer:'Buyer',fabricCategory:'Kumaş Kategorisi',fabricSupplierCountry:'Kumaşçı Ülkesi',fabricSupplier:'Kumaşçı',kumasTipi:'Kumaş Tipi',iplikNo:'İplik No',fabricWeight:'Gramaj',karisim:'Karışım',inStoreMonth:'Model Bütçe Ayı',quantity:'Adet',fob:'LFL FOB'};
-  const TRIAL_LABELS_EN={mag:'MAG',mmyg:'MMYG',brandDirectorate:'Brand Directorate',classification:'Classification',productDescription:'Product Description',manufacturer:'Manufacturer',country:'Country',buyingGroup:'Buying Group',buyer:'Buyer',fabricCategory:'Fabric Category',fabricSupplierCountry:'Fabric Supplier Country',fabricSupplier:'Fabric Supplier',kumasTipi:'Fabric Type',iplikNo:'Yarn Count',fabricWeight:'Weight (GSM)',karisim:'Composition',inStoreMonth:'Model Budget Month',quantity:'Quantity',fob:'LFL FOB'};
+  const TRIAL_LABELS={mag:'MAG',mmyg:'MMYG',brandDirectorate:'Marka Müdürlüğü',classification:'Klasman',productDescription:'Ürün Tanım',manufacturer:'Üretici',country:'Ülke',buyingGroup:'Buying Group',buyer:'Buyer',fabricCategory:'Kumaş Kategorisi',fabricSupplierCountry:'Kumaşçı Ülkesi',fabricSupplier:'Kumaşçı',kumasTipi:'Kumaş Tipi',iplikNo:'İplik No',fabricWeight:'Gramaj',karisim:'Karışım',inStoreMonth:'MB Month',quantity:'Adet',fob:'LFL FOB'};
+  const TRIAL_LABELS_EN={mag:'MAG',mmyg:'MMYG',brandDirectorate:'Brand Directorate',classification:'Classification',productDescription:'Product Description',manufacturer:'Manufacturer',country:'Country',buyingGroup:'Buying Group',buyer:'Buyer',fabricCategory:'Fabric Category',fabricSupplierCountry:'Fabric Supplier Country',fabricSupplier:'Fabric Supplier',kumasTipi:'Fabric Type',iplikNo:'Yarn Count',fabricWeight:'Weight (GSM)',karisim:'Composition',inStoreMonth:'MB Month',quantity:'Quantity',fob:'LFL FOB'};
   const TRIAL_SOURCE_LABELS={fob:{tr:'Koleksiyon FOB',en:'Collection FOB'},confirmed:{tr:'Onaylı fiyat',en:'Approved price'},best:{tr:'Best price',en:'Best price'},target:{tr:'Hedef fiyat',en:'Target price'},manual:{tr:'Elle girildi',en:'Manual'}};
   const TRIAL_TEXT_FIELDS=['mag','mmyg','brandDirectorate','classification','country','buyingGroup','buyer'];
   const TRIAL_CATALOG_FIELDS=[...TRIAL_TEXT_FIELDS];
@@ -1599,14 +1599,14 @@
         add(field,isEn()?`${trialLabel(field)} was not found in the LFL database`:`${trialLabel(field)} LFL veri tabanında bulunamadı`,'invalid');
       }
     });
-    if(draft?.inStoreMonth&&!/^\d{4}-\d{2}$/.test(draft.inStoreMonth))add('inStoreMonth',isEn()?'In-Store month format is invalid':'In-Store ayı biçimi geçersiz','invalid');
+    if(draft?.inStoreMonth&&!/^\d{4}-\d{2}$/.test(draft.inStoreMonth))add('inStoreMonth',isEn()?'MB Month format is invalid':'MB Month biçimi geçersiz','invalid');
     return issues;
   }
   function trialScopeNotices(draft,scope=trialScope()){
     const notices=[];
     const add=(field,message)=>{if(!notices.some(item=>item.field===field&&item.message===message))notices.push({field,message,type:'scope'});};
     if(scope.months.length&&/^\d{4}-\d{2}$/.test(norm(draft?.inStoreMonth))&&!scope.months.includes(norm(draft.inStoreMonth))){
-      add('inStoreMonth',isEn()?'In-Store month is outside the active LFL period':'In-Store ayı aktif LFL döneminin dışında');
+      add('inStoreMonth',isEn()?'MB Month is outside the active LFL period':'MB Month aktif LFL döneminin dışında');
     }
     const selectedByDim=trialScopeIdentities(scope);
     SHARED_DIMS.forEach(dim=>{
@@ -2411,7 +2411,7 @@
     {key:'season',label:isEn()?'Season':'Sezon',value:r=>r.season||'',type:'text'},
     {key:'opd',label:'OPD',value:r=>r.opd||'',display:r=>dateTR(r.opd),type:'date'},
     {key:'exFactory',label:isEn()?'Ex-F.':'Ex-F.',value:r=>r.exFactory||'',display:r=>dateTR(r.exFactory),type:'date'},
-    {key:'inStore',label:'In-Store',value:r=>r.inStore||'',display:r=>dateTR(r.inStore),type:'date'},
+    {key:'inStore',label:'MB Date',value:r=>r.inStore||'',display:r=>dateTR(r.inStore),type:'date'},
     {key:'manufacturer',label:isEn()?'Manufacturer':'Üretici',value:r=>r.manufacturer||'',type:'text'},
     {key:'country',label:isEn()?'Country':'Ülke',value:r=>r.country||'',type:'text'},
     {key:'buyingGroup',label:'Buying Group',value:r=>r.buyingGroup||'',type:'text'},
@@ -2564,7 +2564,9 @@
   function exportAnalysis(){
     const a=state.analysis||compute();if(!window.XLSX){if(window.showToast)showToast('Excel kütüphanesi yüklenemedi.');return;}
     const list=dim=>[...state.filters[dim]].sort().map(v=>displayFilterValue(dim,v)).join(', ')||'Tümü';
-    const filters=[['Güncel Sezon',a.currentSeason],[`Güncel ${dateFieldLabel(a.currentDateField)} Ayları`,list('currentMonth')],['Karşılaştırma Sezonu',a.compareSeason],[`Karşılaştırma ${dateFieldLabel(a.compareDateField)} Ayları`,list('compareMonth')],['Ülke',list('country')],['MAG',list('mag')],['MMYG',list('mmyg')],['Marka Müdürlükleri',list('brandDirectorate')],['Klasman',list('classification')],['Üretici',list('manufacturer')],['Buying Group',list('buyingGroup')],['Buyer',list('buyer')],['Kumaş Kategorisi',list('fabricCategory')],['Kumaşçı Ülkesi',list('fabricSupplierCountry')],['Kumaşçı',list('fabricSupplier')],['Kumaş Tipi',list('kumasTipi')],['İplik No',list('iplikNo')],['Gramaj',list('fabricWeight')],['Karışım',list('karisim')]];
+    // MB Month zaten ay seçimidir; "MB Month Ayları" tekrarını önler.
+    const monthsHead=field=>normalizeDateField(field)==='inStore'?dateFieldLabel(field):(isEn()?`${dateFieldLabel(field)} Months`:`${dateFieldLabel(field)} Ayları`);
+    const filters=[['Güncel Sezon',a.currentSeason],[isEn()?`Current ${monthsHead(a.currentDateField)}`:`Güncel ${monthsHead(a.currentDateField)}`,list('currentMonth')],['Karşılaştırma Sezonu',a.compareSeason],[isEn()?`Comparison ${monthsHead(a.compareDateField)}`:`Karşılaştırma ${monthsHead(a.compareDateField)}`,list('compareMonth')],['Ülke',list('country')],['MAG',list('mag')],['MMYG',list('mmyg')],['Marka Müdürlükleri',list('brandDirectorate')],['Klasman',list('classification')],['Üretici',list('manufacturer')],['Buying Group',list('buyingGroup')],['Buyer',list('buyer')],['Kumaş Kategorisi',list('fabricCategory')],['Kumaşçı Ülkesi',list('fabricSupplierCountry')],['Kumaşçı',list('fabricSupplier')],['Kumaş Tipi',list('kumasTipi')],['İplik No',list('iplikNo')],['Gramaj',list('fabricWeight')],['Karışım',list('karisim')]];
     const kpiRows=[];for(const currency of ['TRY','USD']){if(a.current.byCurrency[currency])kpiRows.push([`${a.currentSeason} ${weightedMetricLabel()}`,a.current.byCurrency[currency].avg,currency]);if(a.previous.byCurrency[currency])kpiRows.push([`${a.compareSeason} ${weightedMetricLabel()}`,a.previous.byCurrency[currency].avg,currency]);}
     const changeHead=`${metricChangeLabel()}${metricMode()==='difference'?' (Δ)':' %'}`;
     kpiRows.push([isEn()?'Comparison Field':'Kıyas Alanı',metricLabel(),''],['NON-DTR',state.excludeNonDtr?(isEn()?'Excluded from calculation':'Hesaplamadan çıkarıldı'):(isEn()?'Included in calculation':'Hesaplamaya dahil'),''],[isEn()?'LFL Method':'LFL Yöntemi',normalizeLflMethod(a.lflMethod)==='fisher'?'Fisher LFL':(isEn()?'Weighted average':'Ağırlıklı ortalama'),''],[changeHead,a.priceChange,''],[`${changeHead} · ${isEn()?'Weighted average':'Ağırlıklı ortalama'}`,a.weightedPriceChange,''],[`${changeHead} · Fisher LFL`,a.fisherPriceChange,''],[`${a.currentSeason} Sipariş Sayısı`,a.current.orders,''],[`${a.currentSeason} Model Sayısı`,a.current.models,''],[`${a.currentSeason} Ürün Adedi`,a.current.qty,'']);
@@ -2581,7 +2583,7 @@
     const scenarioRows=comparisonScenarioResults(a),customRows=[['Karşılaştırma','Portföy Kapsamı','Güncel Dönem','Kıyas Dönemi','Güncel Adet','Kıyas Adet','Hacim Değişimi %','Güncel Sipariş','Kıyas Sipariş',isEn()?`Current ${weightedMetricLabel()}`:`Güncel ${weightedMetricLabel()}`,isEn()?`Comparison ${weightedMetricLabel()}`:`Kıyas ${weightedMetricLabel()}`,`LFL ${changeHead}`],...scenarioRows.map(row=>[row.name,scenarioScopeLabel(row),scenarioPeriodLabel(row.currentSeason,row.currentMonths,row.currentDateField),scenarioPeriodLabel(row.compareSeason,row.compareMonths,row.compareDateField),row.currentQty,row.previousQty,row.qtyChange,row.currentOrders,row.previousOrders,moneySummary(row.current),moneySummary(row.previous),row.priceChange])];
     const fabricExcelHead=state.showFabricDetails?['Kumaş Kategorisi','Kumaşçı Ülkesi','Kumaşçı','Kumaş Tipi','İplik No','Gramaj','Karışım',isEn()?'Fabric Info Source':'Kumaş Bilgi Kaynağı']:[];
     const plmExcelHead=[isEn()?'PLM Fabric':'PLM Kumaş','PLM Artwork'];
-    const detailHead=['Tür','Order Code','Model','MAG','MMYG','Klasman','Sezon','OPD','Ex-F.','In-Store','Üretici','Ülke','Buying Group','Buyer',...plmExcelHead,...fabricExcelHead,'FOB','Para Birimi','Quantity','Weighted Amount'];
+    const detailHead=['Tür','Order Code','Model','MAG','MMYG','Klasman','Sezon','OPD','Ex-F.','MB Date','Üretici','Ülke','Buying Group','Buyer',...plmExcelHead,...fabricExcelHead,'FOB','Para Birimi','Quantity','Weighted Amount'];
     const excelDate=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):iso;};
     const fabricExcelValues=r=>[r.plmFabric||'',plmArtworkText(r),...(state.showFabricDetails?[r.fabricCategory,r.fabricSupplierCountry,r.fabricSupplier,r.kumasTipi,r.iplikNo,r.fabricWeight,r.karisim,r.fabricInfoSource||'']:[])];
     const rowToExcel=r=>[r.isTrial?'TRIAL':'GERÇEK',String(r.orderCode||'').replace(/\.(?=\d{3}(?:\D|$))/g,''),r.modelName,r.mag,r.mmyg,r.classification,r.season,excelDate(r.opd),excelDate(r.exFactory),excelDate(r.inStore),r.manufacturer,r.country,r.buyingGroup,r.buyer,...fabricExcelValues(r),r.fob,currencyForRow(r),r.quantity,r.fob*r.quantity];
