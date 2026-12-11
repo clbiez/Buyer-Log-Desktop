@@ -1010,7 +1010,7 @@
     const current=sameRows?baselineCurrent:summary(currentRows),previous=summary(compareRows),groupBy=[...state.breakdown],groupMap=new Map();
     const manufacturerCells=new Map(),collectGroups=(rows,side)=>{const cellSide=side==='currentRows'?'current':'reference';for(const row of rows){const key=groupValue(row,groupBy);if(!key)continue;let item=groupMap.get(key);if(!item){item={currentRows:[],previousRows:[]};groupMap.set(key,item);}item[side].push(row);addManufacturerCell(manufacturerCells,row,key,cellSide);}};
     collectGroups(currentRows,'currentRows');collectGroups(compareRows,'previousRows');
-    const groups=unique([...groupMap.keys()]).map(key=>{const item=groupMap.get(key),c=summary(item.currentRows),p=summary(item.previousRows);return {key,current:c,previous:p,currentRows:item.currentRows,previousRows:item.previousRows,currentAvg:c.avg,previousAvg:p.avg,priceChange:metricBetween(c,p,'change'),improvement:metricBetween(c,p,'improvement'),qty:c.qty,orders:c.orders,rows:c.rows};}).filter(g=>g.current.currencies.length||g.previous.currencies.length);
+    const groups=unique([...groupMap.keys()]).map(key=>{const item=groupMap.get(key),c=summary(item.currentRows),p=summary(item.previousRows);return {key,current:c,previous:p,currentRows:item.currentRows,previousRows:item.previousRows,currentAvg:c.avg,previousAvg:p.avg,priceChange:metricBetween(c,p,'change'),improvement:metricBetween(c,p,'improvement'),qty:c.qty,previousQty:p.qty,orders:c.orders,rows:c.rows};}).filter(g=>g.current.currencies.length||g.previous.currencies.length);
     const comparable=comparablePeriodRows(currentRows,compareRows,groupBy),baselineComparable=sameRows?comparable:comparablePeriodRows(baselineCurrentRows,compareRows,groupBy),baselineComparableCurrent=summary(baselineComparable.currentRows),baselineComparablePrevious=summary(baselineComparable.referenceRows);
     const result={currentPeriod,comparePeriod,currentSeason,compareSeason,currentDateField:currentPeriod.dateField,compareDateField:comparePeriod.dateField,currentMonths,compareMonths,dims,currentRows,compareRows,baselineCurrentRows,trialCurrentRows,baselineCurrent,current,previous,comparableCurrentRows:comparable.currentRows,comparableCompareRows:comparable.referenceRows,baselinePriceChange:metricBetween(baselineComparableCurrent,baselineComparablePrevious,'change'),manufacturerCells,...(()=>{const set=lflChangeSet(comparable);return {lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected,improvement:set.improvement};})(),groupBy,groups};
     lflAnalysisCache.set(cacheKey,result);return result;
@@ -1426,14 +1426,15 @@
       {key:'currentAvg',label:()=>comparisonColumnHeader(a.currentPeriod,metricShortLabel()),value:g=>g.current.avg??g.current.byCurrency.USD?.avg??g.current.byCurrency.TRY?.avg,display:g=>moneySummary(g.current),exportDisplay:true,type:'number',cls:'num',weight:11},
       {key:'previousAvg',label:()=>comparisonColumnHeader(a.comparePeriod,metricShortLabel()),value:g=>g.previous.avg??g.previous.byCurrency.USD?.avg??g.previous.byCurrency.TRY?.avg,display:g=>moneySummary(g.previous),exportDisplay:true,type:'number',cls:'num',weight:11},
       {key:'priceChange',label:()=>metricChangeLabel(),value:g=>g.priceChange,display:g=>comparablePct(g.priceChange),type:'number',cls:'num',cellClass:g=>tablePriceClass(g.priceChange),weight:10},
-      {key:'qty',label:()=>isEn()?'Units':'Adet',value:g=>g.qty,display:g=>integer(g.qty),type:'number',integer:true,cls:'num',weight:9},
-      {key:'orders',label:()=>isEn()?'Orders':'Sipariş',value:g=>g.orders,display:g=>integer(g.orders),type:'number',integer:true,cls:'num',weight:8},
+      {key:'qty',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Units':'Adet'),value:g=>g.qty,display:g=>integer(g.qty),type:'number',integer:true,cls:'num',weight:9},
+      {key:'previousQty',label:()=>comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:g=>g.previousQty,display:g=>integer(g.previousQty),type:'number',integer:true,cls:'num',weight:9},
+      {key:'orders',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:g=>g.orders,display:g=>integer(g.orders),type:'number',integer:true,cls:'num',weight:8},
     ];
     $('lflGroupTitle').textContent=`${groupLabel} ${isEn()?'Comparison':'Bazlı Kıyas'}`;
     const formula=$('lflGroupFormula');if(formula)formula.textContent=`${isEn()?'Weighted average':'Ağırlıklı ortalama'} = Σ(${metricShortLabel()} × Quantity) / Σ(Quantity)`;
     renderCpTable({tableId:'lflGroupTable',viewName:'group',columns,sourceRows:a.groups,title:()=>$('lflGroupTitle')?.textContent||groupLabel,drillKey:'key',onDrill:g=>openLflPortfolioModal({title:`${groupLabel}: ${g.key}`,currentRows:g.currentRows,previousRows:g.previousRows,currentSeason:a.currentSeason,compareSeason:a.compareSeason}),emptyText:isEn()?'No group analysis matches the filters.':'Filtrelerle eşleşen grup analizi bulunamadı.',footer:(rows,visible)=>{
-      const totalQty=rows.reduce((sum,g)=>sum+(num(g.qty)||0),0),totalOrders=rows.reduce((sum,g)=>sum+(num(g.orders)||0),0);
-      return totalFooterByKey(visible,{qty:integer(totalQty),orders:integer(totalOrders)});
+      const totalQty=rows.reduce((sum,g)=>sum+(num(g.qty)||0),0),totalPreviousQty=rows.reduce((sum,g)=>sum+(num(g.previousQty)||0),0),totalOrders=rows.reduce((sum,g)=>sum+(num(g.orders)||0),0);
+      return totalFooterByKey(visible,{qty:integer(totalQty),previousQty:integer(totalPreviousQty),orders:integer(totalOrders)});
     }});
   }
   /* precomputedCells: compute() grup döngüsünde biriktirilen üretici LFL toplamları (ek satır taraması yok). */

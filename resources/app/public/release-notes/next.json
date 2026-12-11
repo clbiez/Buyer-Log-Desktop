@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-group-compare-both-period-units",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL kırılım kıyasında iki dönemin adedi",
+        "en": "Both period units in the LFL breakdown comparison"
+      },
+      "body": {
+        "tr": "Analiz alanındaki sol kıyas tablosu artık seçili dönem adedinin yanında kıyaslanan dönem adedini de gösterir. Adet ve Sipariş başlıkları hangi döneme ait olduklarını sezon ve ay ile belirtir; Toplam satırı iki dönemin adedini ayrı toplar. Hesaplama değişmedi.",
+        "en": "The left comparison table in the analysis area now shows the comparison period units next to the selected period units. The Units and Orders headers name their period with season and months, and the Total row sums each period separately. Calculations are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
