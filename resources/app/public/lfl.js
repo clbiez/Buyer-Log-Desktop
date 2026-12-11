@@ -712,7 +712,8 @@
     // Boş seçim bu filtrede "Hepsi" anlamına gelir. Bu durumda ek bir durum
     // metni veya rozet göstermeyerek butonu yalnız filtre adıyla bırak.
     const label=filterMetaLabel(dim);
-    if(!set.size)return label;
+    // Panel açıkken buton genişliği kilitlidir: yalnız filtre adı + sayaç rozeti görünür.
+    if(!set.size||$(`lflDimBtn_${dim}`)?.style.width)return label;
     if(set.size===1)return `${label}: ${displayFilterValue(dim,[...set][0])}`;
     return `${label}: ${set.size} ${isEn()?'selected':'seçili'}`;
   }
@@ -821,8 +822,57 @@
   }
   function toggleBreakdownPanel(){const panel=$('lflBreakdownPanel'),btn=$('lflBreakdownBtn');if(!panel||!btn)return;const open=panel.hidden;closePanels();closeReadyPanel();closeCustomComparePanels();panel.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');if(open)renderBreakdownPanel();}
   function closePanels(exceptDim=''){
-    FILTER_DIMS.forEach(dim=>{if(dim===exceptDim)return;const panel=$(`lflDimPanel_${dim}`),btn=$(`lflDimBtn_${dim}`);if(panel)panel.hidden=true;if(btn)btn.setAttribute('aria-expanded','false');});
+    FILTER_DIMS.forEach(dim=>{if(dim===exceptDim)return;const panel=$(`lflDimPanel_${dim}`),btn=$(`lflDimBtn_${dim}`);if(panel)panel.hidden=true;if(btn){btn.setAttribute('aria-expanded','false');if(releaseFacetButtonWidth(btn))updateFilterButton(dim);}});
   }
+  /* Açık filtre paneli LFL görünümünün sağ kenarından taşmaz. #view-lfl yatay kaydırılabilir
+     bir kapsayıcıdır: taşan panel görünümü sola kaydırır, filtre çubuğu imlecin altından kaçar.
+     Panel bu yüzden transform ile değil yerleşimle (left) görünümün görünür alanına çekilir;
+     taşma ve yatay kaydırma hiç oluşmaz. Ölçüm offsetLeft/offsetWidth ile yapılır, açılış
+     animasyonunun transform'u sonucu etkilemez. Telefon düzenindeki position:fixed paneller CSS'e
+     bırakılır; görünmeyen (gizli sekmedeki) panel ölçülmez. */
+  const LFL_PANEL_GUTTER=8,LFL_PANEL_INLINE=['left','right','margin-left','margin-right'];
+  function lflPanelShift(panelLeft,panelWidth,minLeft,maxRight){
+    const overflow=panelLeft+panelWidth-maxRight;if(!(overflow>0))return 0;
+    return Math.max(0,Math.min(overflow,panelLeft-minLeft));
+  }
+  function keepLflPanelInView(panel){
+    if(!panel||panel.hidden)return;
+    LFL_PANEL_INLINE.forEach(prop=>panel.style.removeProperty(prop));
+    const parent=panel.offsetParent,view=panel.closest('#view-lfl');
+    if(!parent||!view||getComputedStyle(panel).position!=='absolute')return;
+    const viewRect=view.getBoundingClientRect(),origin=viewRect.left+view.clientLeft-view.scrollLeft;
+    const minLeft=LFL_PANEL_GUTTER,maxRight=view.clientWidth-LFL_PANEL_GUTTER;
+    const left=()=>parent.getBoundingClientRect().left+parent.clientLeft+panel.offsetLeft-origin;
+    if(left()+panel.offsetWidth<=maxRight)return;
+    // Kumaş Özellikleri alt filtresi grubun sağında açılır; sığmıyorsa önce grubun soluna geçer.
+    if(panel.parentElement?.closest('.lflFabricGroupPanel')){
+      Object.assign(panel.style,{left:'auto',right:'100%',marginLeft:'0',marginRight:'6px'});
+      const flipped=left();if(flipped>=minLeft&&flipped+panel.offsetWidth<=maxRight)return;
+      LFL_PANEL_INLINE.forEach(prop=>panel.style.removeProperty(prop));
+    }
+    const shift=lflPanelShift(left(),panel.offsetWidth,minLeft,maxRight);
+    if(shift>0)panel.style.left=`${(parseFloat(getComputedStyle(panel).left)||0)-shift}px`;
+  }
+  /* render() sırasında filtre etiketleri (ör. TR→EN sözlük geçişi) bir an farklı genişlikte
+     olabilir; konum hemen ve yerleşim oturduktan sonraki karede bir kez daha düzeltilir. */
+  function placeLflPanel(panel){keepLflPanelInView(panel);window.requestAnimationFrame?.(()=>keepLflPanelInView(panel));}
+  /* Panel açıkken seçim etiketi uzasa da ("Buying Group: 6 seçili") buton genişliği
+     sabit kalır; filtre çubuğu satır kırıp butonu/paneli imlecin altından kaçırmaz.
+     Açıkken buton filtre adı + sayaç rozetini gösterir; tam etiket ("…: 6 seçili") panel
+     kapanınca gelir. */
+  function lockFacetButtonWidth(btn){
+    if(!btn||btn.style.width)return;let width=btn.offsetWidth;
+    // Sayaç rozeti henüz yoksa ve buton satır sonunu aşmadan büyüyebiliyorsa rozet payı
+    // eklenir (buton yerinde kalır, yalnız sağındakiler kayabilir); yer yoksa ad kısalır.
+    const badge=btn.querySelector('.lflDimCount'),wrap=btn.parentElement,bar=btn.closest('.lflFacetBar');
+    if(badge?.hidden&&wrap&&bar&&getComputedStyle(wrap).flexGrow==='0'){
+      const barStyle=getComputedStyle(bar),reserve=24+(parseFloat(getComputedStyle(btn).columnGap)||0);
+      const barRight=bar.getBoundingClientRect().right-bar.clientLeft-(parseFloat(barStyle.paddingRight)||0);
+      if(wrap.getBoundingClientRect().right+reserve<=barRight)width+=reserve;
+    }
+    btn.style.width=`${width}px`;
+  }
+  function releaseFacetButtonWidth(btn){if(!btn||!btn.style.width)return false;btn.style.removeProperty('width');return true;}
   function renderFacetPanel(dim){
     const panel=$(`lflDimPanel_${dim}`);if(!panel)return;const values=facetValues(dim),selected=state.filters[dim],rows=rowsForFacet(dim),key=FILTER_META[dim].rowKey,counts=new Map();
     const scroll=panel.querySelector('.lflDimList')?.scrollTop||0;
@@ -844,7 +894,7 @@
     }
     if(list)list.scrollTop=scroll;
     if(restoreFocus)searchInput?.focus({preventScroll:true});
-    const rerender=()=>{updateFilterButton(dim);saveFilters();render();renderFacetPanel(dim);};
+    const rerender=()=>{updateFilterButton(dim);saveFilters();render();renderFacetPanel(dim);placeLflPanel(panel);};
     panel.querySelectorAll('[data-lfl-bulk]').forEach(button=>button.addEventListener('click',event=>{
       event.stopPropagation();
       panel.querySelectorAll('.lflDimOption[data-search]').forEach(row=>{
@@ -859,7 +909,7 @@
     const panel=$(`lflDimPanel_${dim}`),btn=$(`lflDimBtn_${dim}`);if(!panel||!btn)return;
     if(dim==='brandDirectorate'&&trialDisablesBrandDirectorate()){panel.hidden=true;btn.setAttribute('aria-expanded','false');return;}
     const willOpen=panel.hidden;closePanels(willOpen?dim:'');closeBreakdownPanel();closeCustomComparePanels();
-    panel.hidden=!willOpen;btn.setAttribute('aria-expanded',willOpen?'true':'false');if(willOpen){renderFacetPanel(dim);window.BLMotionPlus?.play('overlay',panel);setTimeout(()=>panel.querySelector('.lflDimSearch')?.focus(),0);}
+    panel.hidden=!willOpen;btn.setAttribute('aria-expanded',willOpen?'true':'false');if(willOpen){lockFacetButtonWidth(btn);updateFilterButton(dim);renderFacetPanel(dim);placeLflPanel(panel);window.BLMotionPlus?.play('overlay',panel);setTimeout(()=>panel.querySelector('.lflDimSearch')?.focus(),0);}
   }
   function currencyBucket(rows,currency){
     let qty=0,weighted=0;const orders=new Set();
@@ -2173,7 +2223,7 @@
     panel.querySelectorAll('.lflCustomCompareOption input').forEach(input=>input.addEventListener('change',()=>{const set=state.customCompare.values[dim];if(input.checked&&set.size>=10&&!set.has(input.value)){input.checked=false;if(window.showToast)showToast(isEn()?'You can select up to 10 values per breakdown.':'Her kırılımda en fazla 10 değer seçebilirsin.');return;}if(input.checked)set.add(input.value);else set.delete(input.value);state.customCompare.reference='';state.customCompare.seeded=true;saveCustomCompare();renderCustomCompare(a);renderCustomComparePanel(a,axisIndex);}));
     panel.querySelector('.lflCustomCompareSearch')?.addEventListener('input',event=>{const terms=normalizeSearchTerms(event.target.value);let visible=0;panel.querySelectorAll('.lflCustomCompareOption[data-search]').forEach(row=>{const match=matchesSearch(row.dataset.search,terms);row.hidden=!match;if(match)visible++;});let empty=panel.querySelector('.lflCustomCompareSearchEmpty');if(!empty){empty=document.createElement('div');empty.className='lflDimNoResult lflCustomCompareSearchEmpty';empty.textContent=isEn()?'No value matches this search.':'Aramayla eşleşen değer yok.';panel.querySelector('.lflCustomCompareOptions')?.appendChild(empty);}empty.hidden=visible>0;});
   }
-  function toggleCustomComparePanel(axisIndex){const panel=$(`lflCustomComparePanel${axisIndex}`),btn=$(`lflCustomCompareValueBtn${axisIndex}`);if(!panel||!btn||btn.disabled)return;const open=panel.hidden;closePanels();closeReadyPanel();closeBreakdownPanel();closeCustomComparePanels(open?axisIndex:-1);panel.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');if(open){renderCustomComparePanel(state.analysis||compute(),axisIndex);setTimeout(()=>panel.querySelector('.lflCustomCompareSearch')?.focus(),0);}}
+  function toggleCustomComparePanel(axisIndex){const panel=$(`lflCustomComparePanel${axisIndex}`),btn=$(`lflCustomCompareValueBtn${axisIndex}`);if(!panel||!btn||btn.disabled)return;const open=panel.hidden;closePanels();closeReadyPanel();closeBreakdownPanel();closeCustomComparePanels(open?axisIndex:-1);panel.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');if(open){renderCustomComparePanel(state.analysis||compute(),axisIndex);placeLflPanel(panel);setTimeout(()=>panel.querySelector('.lflCustomCompareSearch')?.focus(),0);}}
   function customCompareSortHeader(key,label,cls='num'){const active=state.customCompare.sort===key;return `<th class="${cls}" data-custom-sort="${key}">${esc(label)}${active?(state.customCompare.dir>0?' ↑':' ↓'):''}</th>`;}
   function updateCustomCompareDimension(axisIndex,value){
     const dimensions=customCompareDimensions();
@@ -2682,6 +2732,7 @@
     $('lflCompareDateField')?.addEventListener('change',event=>{state.periods.compare.dateField=normalizeDateField(event.target.value);state.filters.compareMonth.clear();closePanels();saveFilters();render();});
     document.querySelectorAll('[data-lfldim]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();openFacet(btn.dataset.lfldim);}));
     document.addEventListener('click',e=>{if(!e.target.closest('.lflDimWrap'))closePanels();if(!e.target.closest('.lflReadyWrap'))closeReadyPanel();if(!e.target.closest('.lflBreakdownPicker'))closeBreakdownPanel();if(!e.target.closest('.lflCustomComparePicker'))closeCustomComparePanels();});
+    window.addEventListener('resize',()=>{document.querySelectorAll('#view-lfl .lflDimPanel:not([hidden]),#view-lfl .lflCustomComparePanel:not([hidden])').forEach(keepLflPanelInView);});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePanels();closeReadyPanel();closeBreakdownPanel();closeCustomComparePanels();closeLflPortfolioModal();closeComparisonScenarioEditor();}});
     // EN SONDA ve kendi hatasini yutarak: Trial baglanamazsa bile yukaridaki filtre
     // baglamalarinin hicbiri etkilenmemeli.

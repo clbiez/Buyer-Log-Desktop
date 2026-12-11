@@ -67,6 +67,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-filter-panels-stay-in-place",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL filtre pencereleri ekranda ve yerinde kalır",
+        "en": "LFL filter popovers stay on screen and in place"
+      },
+      "body": {
+        "tr": "Sağ taraftaki filtrelerin açılır pencereleri artık ekranın sağından taşmaz ve sayfayı yana kaydırmaz; pencere görünür alana sığacak şekilde sola alınır. Pencere açıkken seçim yaptıkça buton genişlemez ve alt satıra kaymaz; buton filtre adını ve seçili sayısını gösterir, tam etiket pencere kapanınca görünür. Böylece art arda tıklamalar hep aynı pencereye gider.",
+        "en": "Filter popovers on the right side no longer spill past the right edge of the screen or scroll the page sideways; the popover moves left to fit the visible area. While a popover is open, selecting values no longer widens its button or pushes it to the next line; the button shows the filter name and selected count, and the full label appears when the popover closes. Consecutive clicks therefore always land in the same popover."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
