@@ -86,6 +86,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-cell-copy-date-as-shown",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Koleksiyon'dan kopyalanan tarihler ekrandaki gibi",
+        "en": "Dates copied from Collection match the screen"
+      },
+      "body": {
+        "tr": "Koleksiyon tablosunda hücre seçip Kopyala veya Başlıklarla kopyala ile Excel, Outlook ya da başka bir uygulamaya yapıştırılan tarih sütunları (Ex-Factory, Retail, MB Date) artık 2027-04-05 yerine Buyer Log'da görünen biçimde (05.04.27; Ay/Hafta görünümünde NİSAN 2027 / 22. Hafta, 2027) gelir. Excel'de GG.AA.YY tarihleri gerçek tarih olarak kalır. Buyer Log içinde kopyala-yapıştır ve aşağı doldurma kayıtlı tarihi aynen korur.",
+        "en": "When you select Collection cells and use Copy or Copy with headers, date columns (Ex-Factory, Retail, MB Date) pasted into Excel, Outlook or another app now arrive as shown in Buyer Log (05.04.27; APRIL 2027 / 22. Week of 2027 in Month/Week view) instead of 2027-04-05. In Excel, DD.MM.YY dates stay real dates. Copy-paste and fill down inside Buyer Log still keep the stored date unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

@@ -141,6 +141,10 @@
        (ör. "MARCH 2027" / "22. Week of 2027" görünümündeki tarih sütunu). */
     const textColumns=new Set(options.textColumns instanceof Set?[...options.textColumns]:(Array.isArray(options.textColumns)?options.textColumns:[]));
     const textCellStyle=cellStyle+"mso-number-format:'\\@';";
+    /* dateColumns: GG.AA.YY görünen tarih sütunları; Excel tarihi gerçek tarih
+       olarak alır ve Buyer Log'daki gibi dd.mm.yy maskesiyle gösterir. */
+    const dateColumns=new Set(Array.isArray(options.dateColumns)?options.dateColumns:[]);
+    const dateCellStyle=cellStyle+"mso-number-format:'dd.mm.yy';";
     const htmlCell=value=>{
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
       return text.split('\n').map(escapeHtml).join('<br>');
@@ -152,7 +156,7 @@
       html+='<tr>';
       row.forEach((text,colIndex)=>{
         const raw=rawRows?.[rowIndex]?.[colIndex];
-        html+=`<td style="${textColumns.has(colIndex)?textCellStyle:cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
+        html+=`<td style="${textColumns.has(colIndex)?textCellStyle:(dateColumns.has(colIndex)?dateCellStyle:cellStyle)}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
     });
