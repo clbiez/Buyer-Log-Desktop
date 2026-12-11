@@ -36880,6 +36880,9 @@ window.BLCollectionSpreadsheetBridge={
   hideColumn:key=>{if(key==='__picture__')kolPictureHidden=true;else kolHiddenCols.add(key);saveKolColState();renderKol();},freezeToKey:kolSpreadsheetFreezeToKey,
   // Sütun bazlı tarih görünümü: yalnız gerçek tarih sütunları (MB Week/Month dönem alanı değildir).
   dateFormat:key=>kolDescriptorByKey(key)?.col?.date?columnDateFormatMode('koleksiyon',key):null,
+  // Hücre kopyası tarihi ekrandaki metinle (GG.AA.YY · Ay · Hafta) panoya yazar; ham ISO yalnız uygulama içi yapıştırmada kalır.
+  // Çağıran yalnız dateFormat(key) dolu sütunlar için çağırır (katalog hücre başına kurulmaz).
+  dateText:(key,value)=>columnDateText('koleksiyon',key,value),
   setDateFormat:(key,mode)=>{if(!kolDescriptorByKey(key)?.col?.date||!window.BLDateDisplayFormat)return false;window.BLDateDisplayFormat.set('koleksiyon',key,mode);renderKol();return true;},unfreeze:()=>{setFreeze('koleksiyon',0);applyFreeze('kolTable','koleksiyon',true);},
   sort:(key,dir)=>{releaseKolTransientTopRow();kolSort={key,dir};renderKol();},filter:(key,anchor)=>openKolHeaderFilter(key,anchor),
   openPricingHistory:row=>window.BL_QUOTATIONS?.openPricingHistoryWorkspace?.([row]),openQuotations:row=>window.BL_QUOTATIONS?.openWorkspaceFromCollection?.([row]),canOpenPlm:row=>Boolean(kolCollectionPlmUrl(row)),openPlm:row=>{const url=kolCollectionPlmUrl(row);if(url)window.open(url,'_blank','noopener,noreferrer');return Boolean(url);},reapplyFreeze:()=>applyFreeze('kolTable','koleksiyon',true),
