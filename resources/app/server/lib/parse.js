@@ -4123,7 +4123,13 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
   );
   const stageModel = overrides && overrides.transitAnalysis && overrides.transitAnalysis.kind === BLTransitStageModel.KIND
     ? overrides.transitAnalysis : null;
-  const stageToday = localIsoDate(new Date());
+  // "Bugün" açık girdidir (CLAUDE.md §4.0/03): transit aşımı, Backlog riski,
+  // öncelik sinyalleri ve aşama projeksiyonu aynı günü görür. Gerçek saat
+  // yalnız çağıran bir gün vermediğinde varsayılır; geçersiz açık gün sessizce
+  // saate düşmez.
+  const todayDate = options && options.today != null ? toDateOnly(options.today) : toDateOnly(new Date());
+  if (!todayDate) throw new TypeError('backlogTemplateRowsFromSegments: invalid options.today'); // i18n-ignore
+  const stageToday = localIsoDate(todayDate);
   const imageNamedIndex = plmImageLazyNamedIndex(overrides && overrides.imagemap);
   const dateBucket = backlogDateBucketReader();
   return (Array.isArray(sourceSegments) ? sourceSegments : []).map(segment => {
@@ -4194,6 +4200,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       isRetailWaiting,
       loadDate: actualLoadDate,
       transitDays: transitInfo.days,
+      todayValue: todayDate,
     });
 
     const priorityInput = {
@@ -4210,7 +4217,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       Season: order.season,
       Country: countryEN(order.countryRaw),
     };
-    const priorityFlags = computeFlags(priorityInput, overrides && overrides.transitRules);
+    const priorityFlags = computeFlags(priorityInput, overrides && overrides.transitRules, todayDate);
     const operationalSignals = Array.isArray(priorityFlags.signals) ? priorityFlags.signals : [];
     // Backlog RİSK (PRIORITY) kanonik kuralı: Retail'e yetişmeme (ortalama yol
     // süresiyle tahmin) · 3 günü aşan Handover bekleyişi · yol süresi aşımı.
@@ -4230,6 +4237,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       handoverDate: ias ? (ias.handover || null) : null,
       transitDays: transitInfo.days,
       transitOverdue: transitOverdue.overdue,
+      today: todayDate,
     }, dateOrdinal);
     const riskValue = backlogRisk.risk ? 'VAR' : 'YOK';
     const importance = resolveOrderImportance(order, overrides);

@@ -22,7 +22,9 @@ const BA = require('../server/lib/backlog-automation.js');
 const store = require('../server/lib/automation-recipe-store.js');
 
 const ord = Engine.defaultOrdinal;
-const TODAY = ord('2026-09-05');
+// Satır üreticisi ve otomasyon AYNI sabit günü görür; gerçek saat girdi değildir.
+const TODAY_ISO = '2026-09-05';
+const TODAY = ord(TODAY_ISO);
 const TRANSIT_RULES = [{ id: 'r-sea', exfStart: '', exfEnd: '', seasons: [], countries: [], delType: 'Gemi', days: 70 }];
 
 function order(spec) {
@@ -52,7 +54,7 @@ function segment(base, spec) {
   };
 }
 function templateRows(segments, rules) {
-  return parse.backlogTemplateRowsFromSegments(segments, { transitRules: rules === undefined ? TRANSIT_RULES : rules }, new Map(), []);
+  return parse.backlogTemplateRowsFromSegments(segments, { transitRules: rules === undefined ? TRANSIT_RULES : rules }, new Map(), [], { today: TODAY_ISO });
 }
 
 test('v9.47 zenginleştirme motorun ÇIKTISINI taşır, yeniden hesaplamaz', () => {
