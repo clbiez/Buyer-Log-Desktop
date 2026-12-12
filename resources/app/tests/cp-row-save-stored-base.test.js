@@ -202,7 +202,7 @@ test('wiring: projection builders, row patch paths and the page-cache context ha
   assert.match(tasks,/const sharedOverrides=data\.overrides\|\|\{\};\s*data=withSourceOverrides\(source,data\);/,'paylaşılan belge CP-update katmanından önce');
   assert.match(tasks,/cpRowStored\.attachCpRowStored\(pair\.cp,sharedOverrides\);/);
   assert.match(server,/cp = startup \? null : cpRowStoredLib\.attachCpRowStored\(projected\.cpRows, sharedForBuild\);/);
-  assert.match(server,/rowPatchContext\(overrides,clean,shared\)/);
+  assert.match(server,/rowPatchContext\(\{\.\.\.overrides,orderSummaryLogistic\},clean,shared\)/); // + sipariş özeti lojistik bağlamı (2026-12-12)
   assert.match(server,/cpRowStored:cpRowStoredLib\.pickCpRowStoredMaps\(shared,items\)\}\}\);/);
   assert.match(server,/cpRowStoredVersion: 1,/,'eski önbellek satırları _cpStored taşımaz: bağlam değişir');
   assert.match(read('server/lib/read-model/cp-computed-task.js'),/applyIncrementalProjectionPatch\(raw,item\.patch,overrides,true,\{cpStored:true\}\)/);

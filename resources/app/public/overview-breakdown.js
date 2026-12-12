@@ -104,8 +104,8 @@
     const list=series.rows.map(row=>{
       const fob=`$${fmt(row.fobUsd,l)}${row.fobTry?` + ${fmt(row.fobTry,l)} ₺`:''}`;
       return barRow({
-        label:row.label,ratio:row.ratio,valueText:fmt(row.active,l),subText:`${fmt(row.remaining,l)} ${l==='en'?'left':'kalan'} · ${fob}`,
-        attrs:'data-bd-static="1"',tooltip:`${row.label} · ${l==='en'?'Active':'Aktif'} ${fmt(row.active,l)} / ${fmt(row.total,l)} · ${l==='en'?'Remaining':'Kalan'} ${fmt(row.remaining,l)} / ${fmt(row.totalQty,l)} · ${l==='en'?'Active FOB':'Aktif FOB'} ${fob}`,
+        label:row.label,ratio:row.ratio,valueText:fmt(row.active,l),subText:`${fmt(row.remaining,l)} ${l==='en'?'not received':'depoya girmemiş'} · ${fob}`,
+        attrs:'data-bd-static="1"',tooltip:`${row.label} · ${l==='en'?'Active':'Aktif'} ${fmt(row.active,l)} / ${fmt(row.total,l)} · ${l==='en'?'Not received':'Depoya girmemiş'} ${fmt(row.remaining,l)} / ${fmt(row.totalQty,l)} · ${l==='en'?'Active FOB':'Aktif FOB'} ${fob}`,
       });
     }).join('');
     return `<div class="ovBdSummary"><b>${fmt(series.total,l)}</b><span>${esc(l==='en'?'active orders by buying group':'buying group bazında aktif sipariş')}</span></div><div class="ovBdList">${list}</div>`;

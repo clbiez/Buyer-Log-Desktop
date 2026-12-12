@@ -13794,6 +13794,8 @@ function syncOrderLinePeersFromCpRow(sourceRow, keys, options={}){
       if(scheduleChanged){
         if(keySet.has('Del. Type')) syncCpProductionLogisticSegment(peer, peer['Del. Type']);
         else if(keySet.has('Ex-factory')) syncCpProductionLogisticSegment(peer);
+        // Sipariş özeti STATUS / Ant. Arrival CP satırıyla aynı kuraldan türer (sunucu kurulumu ve satır yaması): CP sonucu alınır.
+        if(tableKey==='orderSummary'){ peer.STATUS = sourceRow.STATUS; peer['Ant. Arrival'] = sourceRow['Ant. Arrival']; }
         applyFormulas(peer);
       }
     });
@@ -15256,7 +15258,7 @@ function renderOverviewKpis(kpi){
 function renderOverviewBuyingGroups(rows){
   const tblBG = document.getElementById('tblBuyingGroup');
   const bgRemainingTotal=rows.reduce((sum,d)=>sum+(Number(d.remaining)||0),0),bgQtyTotal=rows.reduce((sum,d)=>sum+(Number(d.totalQty)||0),0);
-  tblBG.innerHTML = `<tr><th>${appLang==='en'?'Buying Group':'Buying Grup'}</th><th style="text-align:right">${appLang==='en'?'Active':'Aktif'}</th><th style="text-align:right">${appLang==='en'?'Total Orders':'Toplam Sipariş Sayısı'}</th><th style="text-align:right">${appLang==='en'?'Remaining Quantity':'Kalan Adet'}</th><th style="text-align:right">${appLang==='en'?'Total Quantity':'Toplam Adet Sayısı'}</th><th style="text-align:right">${appLang==='en'?'Active Total FOB':'Aktif Toplam FOB'}</th><th style="text-align:right">${appLang==='en'?'Total FOB':'Toplam FOB'}</th></tr>` +
+  tblBG.innerHTML = `<tr><th>${appLang==='en'?'Buying Group':'Buying Grup'}</th><th style="text-align:right">${appLang==='en'?'Active':'Aktif'}</th><th style="text-align:right">${appLang==='en'?'Total Orders':'Toplam Sipariş Sayısı'}</th><th style="text-align:right" title="${appLang==='en'?'ASAS remaining purchase quantity: units not yet received into the warehouse (CP Remaining Units counts units not yet loaded).':'ASAS Kalan Alım: depoya henüz girmemiş adet (CP Kalan Adet henüz yüklenmemiş adedi sayar).'}">${appLang==='en'?'Not Received Units':'Depoya Girmemiş Adet'}</th><th style="text-align:right">${appLang==='en'?'Total Quantity':'Toplam Adet Sayısı'}</th><th style="text-align:right">${appLang==='en'?'Active Total FOB':'Aktif Toplam FOB'}</th><th style="text-align:right">${appLang==='en'?'Total FOB':'Toplam FOB'}</th></tr>` +
     rows.map(d=>`<tr>
         <td>${escapeHtml(d.label)}</td>
         <td style="text-align:right;font-family:var(--ui-font-mono);color:var(--ui-success)">${d.active}</td>
@@ -17234,7 +17236,7 @@ function buildCPRowsFromASAS(){
     let status = deriveOperationalStatus(hit ? (hit.statu||'Üretimde') : BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal), o);
     let ant = hit ? hit.arr : null;
     const handover = hit ? (hit.handover||null) : null;
-    let delType = hit ? (hit.vasita||'') : '';
+    let delType = hit ? (normalizeTransitDelType(hit.vasita)||norm(hit.vasita)||'') : '';
     if((status==='Üretimde'||BLBusinessRules.isLoadingApprovalGivenStatus(status)) && !delType) delType='Gemi';
     if(ov.delmap[o.ocode]) delType = ov.delmap[o.ocode];
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');
@@ -17285,7 +17287,7 @@ function buildOrderSummaryRowsFromASAS(){
     const isActive = o.kalan>0;
     let status = deriveOperationalStatus(hit ? (hit.statu||'') : (isActive?BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal):''), o);
     let ant = hit ? hit.arr : null;
-    let delType = hit ? (hit.vasita||'') : '';
+    let delType = hit ? (normalizeTransitDelType(hit.vasita)||norm(hit.vasita)||'') : '';
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');
     const fobRounded = isFinite(o.fob)?roundHalfUp(o.fob,2):null;
     const hasSuppfobOverride = Object.prototype.hasOwnProperty.call(ov.suppfobmap,o.ocode);

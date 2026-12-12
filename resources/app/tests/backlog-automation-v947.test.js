@@ -52,7 +52,8 @@ function segment(base, spec) {
   };
 }
 function templateRows(segments, rules) {
-  return parse.backlogTemplateRowsFromSegments(segments, { transitRules: rules === undefined ? TRANSIT_RULES : rules }, new Map(), []);
+  // Satır üretimi de aynı sabit "bugün"ü kullanır (yalnız enrichRows'a verilirse test gerçek saate bağlı kalır).
+  return parse.backlogTemplateRowsFromSegments(segments, { transitRules: rules === undefined ? TRANSIT_RULES : rules }, new Map(), [], { today: new Date(2026, 8, 5) });
 }
 
 test('v9.47 zenginleştirme motorun ÇIKTISINI taşır, yeniden hesaplamaz', () => {

@@ -16,7 +16,7 @@
  *  - Her adım kendi kayıt anında alınmış override bağlamını (rowPatchContext) kullanır. */
 const parseLib = require('./parse');
 const { stringifyWithDates } = require('./json-dates');
-const { applyIncrementalProjectionPatch, projectionPatchMatches } = require('./projection-row-patch');
+const { applyIncrementalProjectionPatch, projectionPatchMatches, patchTouchesLogisticSegments } = require('./projection-row-patch');
 const cpRowStored = require('./cp-row-stored');
 
 function dateOnlyISO(d) {
@@ -30,6 +30,7 @@ function dateOnlyISO(d) {
      importancemap (overrideGet: satır anahtarı | ham sipariş kodu) + importanceSettings
      noteColumnDefs, transitRules (tam liste)
      delmap (satır | sipariş anahtarı; Del. Type yamasında etkin override — parse.effectiveRowDelTypeOverride)
+     orderSummaryLogistic (sipariş özeti satırının segment girdisi yaması; zaten yalnız yamalanan siparişleri içerir)
    Eşleşen satırın sipariş kodu anahtarı yamanın sipariş kodu anahtarına eşittir; satır anahtarları
    orderCodeKey ile başlar. Bu yüzden ilk "|" öncesi parçası aynı sipariş koduna çözülen her anahtar
    alınır: aranabilecek her anahtarın üst kümesidir. */
@@ -50,7 +51,26 @@ function rowPatchContext(overrides, items, shared = null) {
     notesmap: pick(ov.notesmap), importancemap: pick(ov.importancemap), importanceSettings: ov.importanceSettings,
     noteColumnDefs: ov.noteColumnDefs, transitRules: ov.transitRules, delmap: pick(ov.delmap),
     cpRowStored: cpRowStored.pickCpRowStoredMaps(shared || ov, items),
+    // Kayıt anında yalnız yamalanan siparişler için hesaplanmış sipariş özeti lojistik alanları (orderSummaryLogisticContext).
+    orderSummaryLogistic: ov.orderSummaryLogistic || null,
   };
+}
+
+/* Sipariş özeti lojistik alanları (STATUS / Ant. Arrival / Del. Type), yalnız segment girdisi (Del. Type, Ex-factory)
+   yamalanan siparişler için, tam kurulumla AYNI kurucudan (parse.buildOrderSummaryRowsFromASAS) ve kayıttan sonraki
+   override'larla. sourceOrders: özetin kaynağı ('cp' hedefi, tarih override'ı uygulanmamış). Satır anahtarı: rowLineKey.
+   Kaynak yoksa null döner; yama o satırda güvenli tam kuruluma düşer (projection-row-patch). */
+function orderSummaryLogisticContext(items, sourceOrders, antrepoMap, overrides) {
+  const codes = new Set((Array.isArray(items) ? items : [])
+    .filter(item => item && patchTouchesLogisticSegments(item.patch))
+    .map(item => parseLib.orderCodeKey(item.orderCode)).filter(Boolean));
+  if (!codes.size || !Array.isArray(sourceOrders) || !sourceOrders.length) return null;
+  const orders = parseLib.applyDateOverrides(sourceOrders.filter(order => order && codes.has(parseLib.orderCodeKey(order.ocode))), overrides);
+  const out = {};
+  for (const row of parseLib.buildOrderSummaryRowsFromASAS(orders, antrepoMap || {}, overrides || {})) {
+    out[parseLib.rowLineKey(row)] = { STATUS: row.STATUS, 'Ant. Arrival': row['Ant. Arrival'], 'Del. Type': row['Del. Type'] };
+  }
+  return out;
 }
 
 /* Bir adımı bir modülün yükü üzerinde uygular (eski rewriteProjectionCacheForRowPatches transform'u).
@@ -70,7 +90,7 @@ function applyStep(module, payload, step) {
       const row = rows[index];
       for (const item of step.items) {
         if (!projectionPatchMatches(row, item)) continue;
-        applyIncrementalProjectionPatch(row, item.patch, step.context, includePriority, { cpStored: module === 'cp' && rows === payload.rows, orderSummary: rows === payload.orderSummary });
+        applyIncrementalProjectionPatch(row, item.patch, step.context, includePriority, { cpStored: module === 'cp' && rows === payload.rows, orderSummary: rows === payload.orderSummary || module === 'order-summary' });
         (touched || (touched = new Set())).add(index);
         if (result.cpRows && rows === payload.rows && !result.cpRows.includes(row)) result.cpRows.push(row);
       }
@@ -98,4 +118,4 @@ function applySteps(module, payload, steps) {
 
 function serializeProjection(value) { return stringifyWithDates(value, dateOnlyISO); }
 
-module.exports = { rowPatchContext, applyStep, applySteps, serializeProjection, dateOnlyISO };
+module.exports = { rowPatchContext, orderSummaryLogisticContext, applyStep, applySteps, serializeProjection, dateOnlyISO };

@@ -26,6 +26,8 @@ function scopedOrders(source,target,data){
   return data.access?access.filterRows(data.access,rows):rows;
 }
 function sameRows(a,b){return a===b||(a.length===b.length&&a.every((row,index)=>row===b[index]));}
+// Sipariş özeti lojistik alanlarını aynı hesapta kurulan CP / Siparişler satırlarından alır (aynı override; antrepo eşitse Siparişler).
+function summaryLogisticRows(pair,cpAntrepo,ordersAntrepo){return cpAntrepo===ordersAntrepo?[...pair.orders,...pair.cp]:pair.cp;}
 function buildProjections(source,data){
   // CP satır kaydının base'i paylaşılan belgedeki kayıtlı değerdir (CP-update alt üreticisi katmanı değil).
   const sharedOverrides=data.overrides||{};
@@ -46,7 +48,7 @@ function buildProjections(source,data){
   let overview=[];
   if(summaryAllowed&&(wanted.has('overview')||(wanted.has('collection-catalog')&&(catalogFromCp||!(data.catalogRows||pair.orders).length))))overview=parse.buildOverviewSummaryRowsFromASAS(cpSource,overrides);
   if(wanted.has('overview'))out.overview={rows:overview};
-  if(wanted.has('order-summary')){const rows=summaryAllowed?parse.buildOrderSummaryRowsFromASAS(cpSource,cpAntrepo,overrides):[];rows.forEach(row=>{row._canEdit=canEdit(row);});out['order-summary']={rows};}
+  if(wanted.has('order-summary')){const rows=summaryAllowed?parse.buildOrderSummaryRowsFromASAS(cpSource,cpAntrepo,overrides,{logisticRows:summaryLogisticRows(pair,cpAntrepo,ordersAntrepo)}):[];rows.forEach(row=>{row._canEdit=canEdit(row);});out['order-summary']={rows};}
   if(wanted.has('collection-catalog')){const rows=catalogFromCp?overview:data.catalogRows||pair.orders;out['collection-catalog']={catalogs:allowed?buildCollectionCatalogs(rows.length?rows:overview):{},catalogSchemaVersion:COLLECTION_CATALOG_SCHEMA_VERSION};}
   return out;
 }
