@@ -31,10 +31,15 @@ function patchTouchesLogisticSegments(patch) {
   return Boolean(patch.dates && typeof patch.dates === 'object' && Object.prototype.hasOwnProperty.call(patch.dates, 'exFactory'));
 }
 
+/* Sipariş özeti satırı STATUS / Ant. Arrival / Del. Type'ı CP ile aynı segment kuralından alır (2026-12-12) ama segment
+   taşımaz (yük boyutu). Segment girdisi yamasında değerler kayıt anında aynı kurucuyla yalnız yamalanan siparişler için
+   hesaplanır (projection-rewrite.orderSummaryLogisticContext → bağlam.orderSummaryLogistic, satır anahtarıyla). Bağlamda
+   yoksa güvenli tam kuruluma düşülür. */
+const ORDER_SUMMARY_LOGISTIC_FIELDS = ['STATUS', 'Ant. Arrival', 'Del. Type'];
 function rowPatchRequiresFullBuild(reason) {
   return Object.assign(new Error(`Satır yaması artımlı uygulanamaz (${reason}); tam kurulum gerekir.`), { code: 'ROW_PATCH_REQUIRES_FULL_BUILD', reason });
 }
-/* options.orderSummary: satır sipariş özeti listesindendir.
+/* options.orderSummary: satır sipariş özeti listesindendir (legacy yükün orderSummary dizisi ya da 'order-summary' modülü).
    options.cpStored: satır CP modülünün satırıdır (Orders / sipariş özeti satırı `_cpStored` taşımaz). */
 function applyIncrementalProjectionPatch(row, patch, overrides, includePriority = true, options = null) {
   if (patch.notes && typeof patch.notes === 'object') {
@@ -60,17 +65,13 @@ function applyIncrementalProjectionPatch(row, patch, overrides, includePriority 
     row._suppFobRule=row._suppFobManual?null:(meta.ruleId||true);
   }
   const delTypePatched = Object.prototype.hasOwnProperty.call(patch, 'delType');
-  // Segmentsiz satır: sipariş özeti satırı delmap değerini aynen gösterir (yoksa IAS vasıtası → kaynağa dönüş artımlı
-  // kurulamaz); segmentsiz CP / Siparişler satırı üretim vasıta kuralını (backlogProductionDelType) kullanır.
+  const summaryLogistic = options && options.orderSummary && patchTouchesLogisticSegments(patch)
+    ? ((overrides && overrides.orderSummaryLogistic && overrides.orderSummaryLogistic[parseLib.rowLineKey(row)]) || null) : undefined;
+  if (summaryLogistic === null) throw rowPatchRequiresFullBuild('order-summary-logistics');
+  // Segmentsiz CP / Siparişler satırı üretim vasıta kuralını (backlogProductionDelType) kullanır.
   // Segmentli satırda Del. Type birincil segmentten türetilir (aşağıda refreshCpLogisticRow).
-  if (delTypePatched && !(Array.isArray(row._logisticSegments) && row._logisticSegments.length)) {
-    if (options && options.orderSummary) {
-      // Sipariş özeti delmap değerini aynen gösterir (bugünkü yama davranışı). Kaynağa dönüşte değer sipariş anahtarından
-      // gelir; o da yoksa IAS vasıtası / Gemi — satırda IAS kaydı olmadığı için tam kuruluma düşer.
-      if (patch.delType != null) row['Del. Type']=String(patch.delType);
-      else if (parseLib.effectiveRowDelTypeOverrideHas(row, overrides) === true) row['Del. Type']=String(parseLib.effectiveRowDelTypeOverride(row, patch, overrides) ?? '');
-      else throw rowPatchRequiresFullBuild('order-summary-deltype-source');
-    } else row['Del. Type']=parseLib.productionDelTypeValue(parseLib.effectiveRowDelTypeOverride(row, patch, overrides));
+  if (delTypePatched && !summaryLogistic && !(Array.isArray(row._logisticSegments) && row._logisticSegments.length)) {
+    row['Del. Type']=parseLib.productionDelTypeValue(parseLib.effectiveRowDelTypeOverride(row, patch, overrides));
   }
   if (patch.dates && typeof patch.dates === 'object') {
     const dateFields={exFactory:'Ex-factory',retailDate:'Retail Date',inStoreDate:'In-Store (Model Budget)'};
@@ -98,7 +99,9 @@ function applyIncrementalProjectionPatch(row, patch, overrides, includePriority 
   // (parse.refreshCpLogisticRow). Kurulamıyorsa (birincil segment IAS parsiyeline geçer/ayrılır) yama güvenli tam
   // kuruluma düşer: projeksiyon yeniden yazımı başarısız olur (sonraki okuma tam kurulum), satır yaması günlüğü kira +
   // tam hesaba döner.
-  if (patchTouchesLogisticSegments(patch)) {
+  if (summaryLogistic) {
+    for (const key of ORDER_SUMMARY_LOGISTIC_FIELDS) row[key] = summaryLogistic[key];
+  } else if (patchTouchesLogisticSegments(patch)) {
     const refreshed = parseLib.refreshCpLogisticRow(row, patch, overrides);
     if (!refreshed.ok) throw rowPatchRequiresFullBuild(refreshed.reason);
   }

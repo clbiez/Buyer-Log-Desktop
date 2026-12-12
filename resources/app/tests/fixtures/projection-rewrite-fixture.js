@@ -50,6 +50,10 @@ function buildSteps(fixture, { count = 1, twoTabs = false } = {}) {
     else if (kind === 'noteColumns') patch.noteColumns = { nc_extra: `değer ${i}`, unknown: 'yok sayılır' };
     else if (kind === 'importance') { patch.importance = 'BTS'; overrides.importancemap = { ...overrides.importancemap, [key]: 'BTS' }; }
     else if (kind === 'suppFob') { patch.suppFob = 4.25 + i; patch.suppFobMeta = { source: 'manual' }; }
+    // Sipariş özeti lojistik alanları kayıt anında hesaplanıp bağlamla gelir (server.js orderSummaryLogisticContext).
+    overrides.orderSummaryLogistic = kind === 'delType' || kind === 'exFactory'
+      ? { [key]: { STATUS: 'Üretimde', 'Ant. Arrival': iso(2027, 1 + (i % 12), 20), 'Del. Type': patch.delType || row['Del. Type'] } } // i18n-ignore
+      : null;
     steps.push({ items: [{ orderCode, patch }], overrides: JSON.parse(JSON.stringify(overrides)) });
   }
   return steps;

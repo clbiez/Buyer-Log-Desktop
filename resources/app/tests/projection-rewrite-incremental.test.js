@@ -218,7 +218,8 @@ test('server.js: satır yaması yeniden yazımı varsayılan olarak artımlı yo
   const server = fs.readFileSync(path.join(__dirname, '..', 'server', 'server.js'), 'utf8');
   const body = server.slice(server.indexOf('async function rewriteProjectionCacheForRowPatches('), server.indexOf('function queueProjectionCacheRowPatches('));
   assert.match(body, /if \(String\(process\.env\.BL_PROJECTION_REWRITE_INCREMENTAL \?\? ''\) !== '0'\) \{/);
-  assert.match(body, /pageProjectionCache\.rewriteRowPatches\(afterContext\.id,\{[\s\S]*?context:require\('\.\/lib\/projection-rewrite'\)\.rowPatchContext\(overrides,clean,shared\)/);
+  // 2026-12-12: bağlam kayıt anında hesaplanan sipariş özeti lojistik alanlarını da taşır (yalnız yamalanan siparişler).
+  assert.match(body, /pageProjectionCache\.rewriteRowPatches\(afterContext\.id,\{[\s\S]*?context:require\('\.\/lib\/projection-rewrite'\)\.rowPatchContext\(\{\.\.\.overrides,orderSummaryLogistic\},clean,shared\)/);
   // CP okuma modeli doğrulaması (cp-row-patch-log) her kaydın CP satırlarını aynı serileştirmeyle alır.
   assert.match(body, /cpRows\.json=require\('\.\/lib\/compute-tasks'\)\.serialize\(cpRows,'projection'\)/);
   // Eski yol (geri dönüş) aynen durur.

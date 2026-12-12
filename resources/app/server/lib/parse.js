@@ -2355,10 +2355,6 @@ function effectiveRowDelTypeOverride(row, patch, context) {
   if (!map) return patch && patch.delType;
   return overrideGet(map, { ocode: row['Order Code'], model: row['Model Name'], ccode: row['C.Code'] });
 }
-function effectiveRowDelTypeOverrideHas(row, context) {
-  const map = context && context.delmap && typeof context.delmap === 'object' ? context.delmap : null;
-  return map ? overrideHas(map, { ocode: row['Order Code'], model: row['Model Name'], ccode: row['C.Code'] }) : null;
-}
 /* Artımlı lojistik yeniden kurulum (ADR-0003 §6O.d, İş 2): Del. Type / Ex-factory yaması satırın _logisticSegments'ini
    tam kurulumla AYNI kuralla günceller. Yalnız Buyer Log'un açtığı üretim / kıtlık bakiyesi segmenti değişir (vasıta:
    delmap kuralı; varış: estimateAntrepoDate(Ex-factory, vasıta, ülke/sezon/transit kuralı)); gerçekleşmiş IAS
@@ -2654,29 +2650,41 @@ function buildOverviewSummaryRowsFromASAS(asasOrders, overrides) {
   });
 }
 
-function buildOrderSummaryRowsFromASAS(asasOrders, antrepoMap, overrides) {
+function buildOrderSummaryRowsFromASAS(asasOrders, antrepoMap, overrides, options = {}) {
   const ov = overrides;
-  const matchRule = matchRuleOf(ov);
   const T = toDateOnly(new Date());
+  // STATUS / Ant. Arrival / Del. Type CP ile AYNI kuraldan gelir (ürün kararı 2026-12-12): sipariş operasyon
+  // segmentleri → cpLogisticSummary → cpLogisticRowFields. Eskiden tek IAS kaydının ham değeri okunuyordu;
+  // kısmen yüklenmiş siparişte Genel Bakış "Depoda / Yolda", CP üretimdeki bakiyeyi ("Üretimde") gösteriyordu.
+  // options.logisticRows: aynı sipariş nesneleri, antrepo ve override ile AYNI hesapta kurulmuş CP / Siparişler satırları.
+  // Lojistik alanları onlardan alınır (segmentler ikinci kez kurulmaz); eşleşmeyen sipariş kendi segmentleriyle kurulur.
+  const builtLogistic = new Map();
+  (Array.isArray(options && options.logisticRows) ? options.logisticRows : []).forEach(row => {
+    const source = row && row.__sourceOrder;
+    if (source && !builtLogistic.has(source)) builtLogistic.set(source, row);
+  });
+  const logisticByOrder = new Map();
+  buildBacklogOperationalRows(builtLogistic.size ? asasOrders.filter(o => !builtLogistic.has(o)) : asasOrders, antrepoMap, ov).forEach(segment => {
+    const source = sourceOrderRef(segment);
+    if (!source) return;
+    if (!logisticByOrder.has(source)) logisticByOrder.set(source, []);
+    logisticByOrder.get(source).push(segment);
+  });
+  const logisticFieldsFor = (o, isActive) => {
+    const known = builtLogistic.get(o);
+    if (known) return known;
+    // CP buildOrderRowsFromASAS ile aynı seçim: pasif siparişte yalnız gerçek IAS parsiyelleri.
+    const rawSegments = logisticByOrder.get(o) || [];
+    const logistic = cpLogisticSummary(isActive ? rawSegments : rawSegments.filter(segment => segment && segment._segmentKind === 'ias'), o.qty);
+    return cpLogisticRowFields(logistic, { status: isActive ? 'Üretimde' : 'Pasif', delType: backlogProductionDelType(o, ov) });
+  };
   const built = asasOrders.map(o => {
     const derivedLicensor = norm(o.licensor) || pricingLicensorForLicense(o.license, ov.pricingRules, '', {manufacturer:o.manufacturer,nonDtrManufacturers:ov.nonDtrManufacturers,licensorMerges:ov.licensorMerges});
     const hasLicensorOverride = overrideHas(ov.licensormap || {}, o);
     const licensor = o.license && hasLicensorOverride ? norm(overrideGet(ov.licensormap, o)) : derivedLicensor;
-    const hit = findAntrepoHit(antrepoMap, o, { rule: matchRule });
     const isActive = o.kalan > 0;
-    let status = deriveOperationalStatus((hit && hit.statu) ? hit.statu : (isActive ? BLBusinessRules.loadingApprovalBalanceStatus('Üretimde', o.shipConf, Boolean(hit)) : ''), o);
-    // Manuel statü (IAS kaydı olmayan aktif sipariş): operasyon satırlarıyla aynı çözüm (resolveManualStatus).
-    if (!hit && isActive) {
-      const manual = resolveManualStatus(manualStatusRecord(o, ov), status, 0);
-      if (manual.apply) status = manual.info.status;
-    }
-    let ant = hit ? hit.arr : null;
-    let delType = hit ? (normalizeTransitDelType(hit.vasita) || norm(hit.vasita) || '') : '';
-    // Sipariş özetinde kullanıcı tarafından kaydedilen Del. Type değeri her zaman önceliklidir.
-    if (ov.delmap && overrideHas(ov.delmap, o)) {
-      delType = overrideGet(ov.delmap, o) || '';
-    }
-    if (!delType && (status === 'Üretimde' || BLBusinessRules.isLoadingApprovalGivenStatus(status))) delType = 'Gemi';
+    const lf = logisticFieldsFor(o, isActive);
+    const status = lf.STATUS, ant = lf['Ant. Arrival'], delType = lf['Del. Type'];
     const sub = licensor === 'DTR' ? norm(o.manufacturer) : norm(overrideGet(ov.submap, o));
     const fobRounded = isFinite(o.fob) ? roundHalfUp(o.fob, 2) : null;
     const hasSuppfobOverride = overrideHas(ov.suppfobmap, o);
@@ -4124,7 +4132,9 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
   );
   const stageModel = overrides && overrides.transitAnalysis && overrides.transitAnalysis.kind === BLTransitStageModel.KIND
     ? overrides.transitAnalysis : null;
-  const stageToday = localIsoDate(new Date());
+  // "Bugün" açık girdidir (aynı girdi → aynı satır): options.today verilmezse çağrı anı.
+  const todayValue = (options && options.today instanceof Date && !isNaN(options.today)) ? options.today : new Date();
+  const stageToday = localIsoDate(todayValue);
   const imageNamedIndex = plmImageLazyNamedIndex(overrides && overrides.imagemap);
   const dateBucket = backlogDateBucketReader();
   return (Array.isArray(sourceSegments) ? sourceSegments : []).map(segment => {
@@ -4195,6 +4205,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       isRetailWaiting,
       loadDate: actualLoadDate,
       transitDays: transitInfo.days,
+      todayValue,
     });
 
     const priorityInput = {
@@ -4211,7 +4222,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
       Season: order.season,
       Country: countryEN(order.countryRaw),
     };
-    const priorityFlags = computeFlags(priorityInput, overrides && overrides.transitRules);
+    const priorityFlags = computeFlags(priorityInput, overrides && overrides.transitRules, todayValue);
     const operationalSignals = Array.isArray(priorityFlags.signals) ? priorityFlags.signals : [];
     // Backlog RİSK (PRIORITY) kanonik kuralı: Retail'e yetişmeme (ortalama yol
     // süresiyle tahmin) · 3 günü aşan Handover bekleyişi · yol süresi aşımı.
@@ -4371,7 +4382,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
 }
 
 module.exports = {
-  refreshCpLogisticRow, compareCpLogisticSegments, productionDelTypeValue, effectiveRowDelTypeOverride, effectiveRowDelTypeOverrideHas,
+  refreshCpLogisticRow, compareCpLogisticSegments, productionDelTypeValue, effectiveRowDelTypeOverride,
   prepareBacklogQuery, buildBacklogFilterValues,
   calculateSuppFobByRule, findSuppFobRule, pricingLicensorForLicense, automaticRuleMeta, lflRowSupplierFob, createLflSupplierFobResolver,
   countryEN,

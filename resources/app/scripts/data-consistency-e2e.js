@@ -158,11 +158,24 @@ async function main() {
     }
     check(`CP düzenlemesi tüm modüllere yayılır (sipariş ${code})`, propagation);
 
+    // 7) Sipariş Özeti (Genel Bakış) STATUS / Ant. Arrival / Del. Type = CP (ürün kararı 2026-12-12), düzenlemeden önce ve sonra
+    const summaryVsCp = [];
+    let compared = 0;
+    const LOGISTIC = ['STATUS', 'Ant. Arrival', 'Del. Type'];
+    for (const [label, snap] of [['önce', s], ['sonra', after]]) {
+      const cpByCode = new Map(snap.cp.rows.map(r => [String(r['Order Code']), r]));
+      const lists = [['/api/data', snap.data.orderSummary], ['sayfa önbelleği', snap.ppOrders.orderSummary]].filter(([, rows]) => Array.isArray(rows));
+      for (const [source, rows] of lists) for (const r of rows) {
+        const c = cpByCode.get(String(r['Order Code'])); if (!c) continue;
+        compared++;
+        for (const k of LOGISTIC) if (norm(r[k]) !== norm(c[k])) summaryVsCp.push(`${label} ${source} ${r['Order Code']} ${k}: ${norm(r[k])} ≠ CP ${norm(c[k])}`);
+      }
+    }
+    check('Sipariş Özeti lojistik alanları = CP (düzenleme öncesi ve sonrası)', summaryVsCp, `${compared} satır karşılaştırıldı`);
+
     // Bilgi: bilinçli tanım farkları
-    const differs = (a, b) => s.data.orderSummary.filter(r => { const c = (mods.cp.get(String(r['Order Code'])) || [])[0]; return c && norm(r[a]) !== norm(c.raw[b]); }).length;
     console.log('\nBilinen tanım farkları (bilgi):');
-    console.log(`  Genel Bakış "Kalan" = ASAS kalan alım ${asasKalan}; CP/Siparişler "Remaining Units" = yüklenmemiş ${sum(s.orders.orders, r => r['Remaining Units'])}`);
-    console.log(`  Sipariş Özeti STATUS / Ant. Arrival / Del. Type sipariş düzeyi IAS kaydından; CP üretim bakiyesinden: ${differs('STATUS', 'STATUS')} / ${differs('Ant. Arrival', 'Ant. Arrival')} / ${differs('Del. Type', 'Del. Type')} açık sipariş farklı`);
+    console.log(`  Genel Bakış "Depoya Girmemiş Adet" = ASAS kalan alım ${asasKalan}; CP/Siparişler "Remaining Units" = yüklenmemiş ${sum(s.orders.orders, r => r['Remaining Units'])}`);
     console.log('  LFL Ex-F. ASAS orijinal Ex-factory, ülke ham kaynak değeri; CP düzenlemeleri LFL\'e yansımaz (kaynak kıyası).');
   } finally { await server.close(); }
   const failed = results.filter(r => !r.ok).length;

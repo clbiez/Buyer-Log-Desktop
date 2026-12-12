@@ -9135,7 +9135,7 @@ async function buildResponse(currentUser = null, options = {}) {
     // CP satır kaydı base'i: paylaşılan belgedeki kayıtlı değerler (compute-tasks buildProjections ile aynı).
     cp = startup ? null : cpRowStoredLib.attachCpRowStored(projected.cpRows, sharedForBuild);
     orders = startup ? null : projected.ordersRows;
-    orderSummary = startup ? null : (orderSummaryDataAllowed ? buildOrderSummaryRowsFromASAS(scopedCpSource, antrepoForTarget(active, 'cp'), overridesForBuild) : []);
+    orderSummary = startup ? null : (orderSummaryDataAllowed ? buildOrderSummaryRowsFromASAS(scopedCpSource, cpAntrepo, overridesForBuild, { logisticRows: cpAntrepo === ordersAntrepo ? [...projected.ordersRows, ...projected.cpRows] : projected.cpRows }) : []);
     overviewSummary = startup && orderSummaryDataAllowed ? buildOverviewSummaryRowsFromASAS(scopedCpSource, overridesForBuild) : null;
     const accessForBuiltRow = pageProjectionEditResolver(currentUser);
     (cp || []).forEach(row => { row._canEdit = Boolean(accessForBuiltRow(row)); });
@@ -9841,10 +9841,13 @@ app.delete('/api/refresh-history/:id', userAccess.requireArea('source'), (req, r
 // ilgili sayfalar aynı veri kümesini kullanır.
 // Elle revize edilen tarihler (overrides.datemap) burada uygulanır: böylece CP,
 // Sipariş Özeti ve Backlog aynı tarihleri görür ve model yenilemesi revizyonu ezmez.
-function ordersForTarget(active, target, overrides) {
+function rawOrdersForTarget(active, target) {
   const byTarget = active && active.asasOrdersByTarget;
   const rows = byTarget && Array.isArray(byTarget[target]) ? byTarget[target] : null;
-  return applyDateOverrides(rows || active.asasOrders || [], overrides);
+  return rows || (active && active.asasOrders) || [];
+}
+function ordersForTarget(active, target, overrides) {
+  return applyDateOverrides(rawOrdersForTarget(active, target), overrides);
 }
 function antrepoForTarget(active, target) {
   const byTarget = active && active.antrepoMapByTarget;
@@ -10899,6 +10902,11 @@ async function rewriteProjectionCacheForRowPatches(currentUser, beforeContext, i
   const afterContext=pageProjectionContext(currentUser);
   if (String(beforeContext.contextHash)===String(afterContext.contextHash)) return false;
   const shared=loadOverrides(),overrides=effectiveOverridesForUser(afterContext.id,shared);
+  // Sipariş özeti STATUS / Ant. Arrival / Del. Type: yamalanan siparişler için tam kurulumla aynı kurucudan (yalnız bellekteki
+  // kaynakla; yoksa özet satırı güvenli tam kuruluma düşer — projection-row-patch).
+  let orderSummaryLogistic=null;
+  try{const active=cacheForUser(afterContext.id);if(active&&active.asasOrders)orderSummaryLogistic=require('./lib/projection-rewrite').orderSummaryLogisticContext(clean,rawOrdersForTarget(active,'cp'),antrepoForTarget(active,'cp'),overrides);}
+  catch(error){logRuntimeFailure('orderSummaryLogisticContext',error);}
   /* #1078 takip (WS7b): ağır JSON işi projection-rewrite işçisinde, yalnız değişen modül yazılır,
      kuyrukta ardışık bekleyen yeniden yazımlar birleşir; sonuç aşağıdaki eski yolla birebir aynıdır
      (parite: tests/projection-rewrite-incremental.test.js, scripts/parity-projection-rewrite.js).
@@ -10906,12 +10914,12 @@ async function rewriteProjectionCacheForRowPatches(currentUser, beforeContext, i
   if (String(process.env.BL_PROJECTION_REWRITE_INCREMENTAL ?? '') !== '0') {
     const result=await pageProjectionCache.rewriteRowPatches(afterContext.id,{
       fromContextHash:beforeContext.contextHash,toContextHash:afterContext.contextHash,
-      items:clean,context:require('./lib/projection-rewrite').rowPatchContext(overrides,clean,shared),collectCpRows:Boolean(cpRows),
+      items:clean,context:require('./lib/projection-rewrite').rowPatchContext({...overrides,orderSummaryLogistic},clean,shared),collectCpRows:Boolean(cpRows),
     });
     if (result && cpRows) { cpRows.push(...(result.cpRows||[])); cpRows.json=require('./lib/compute-tasks').serialize(cpRows,'projection'); }
     return Boolean(result && result.manifest);
   }
-  const legacyContext={...overrides,cpRowStored:shared};
+  const legacyContext={...overrides,cpRowStored:shared,orderSummaryLogistic};
   const manifest=await pageProjectionCache.rewriteGeneration(afterContext.id,{
     fromContextHash:beforeContext.contextHash,toContextHash:afterContext.contextHash,
     transform:(_module,payload)=>{
@@ -10921,7 +10929,7 @@ async function rewriteProjectionCacheForRowPatches(currentUser, beforeContext, i
       if (Array.isArray(payload.orderSummary)) lists.push(payload.orderSummary);
       for (const rows of lists) for (const row of rows) for (const item of clean) {
         if (projectionPatchMatches(row,item)) {
-          applyIncrementalProjectionPatch(row,item.patch,legacyContext,_module!=='orders',{cpStored:_module==='cp'&&rows===payload.rows,orderSummary:rows===payload.orderSummary});
+          applyIncrementalProjectionPatch(row,item.patch,legacyContext,_module!=='orders',{cpStored:_module==='cp'&&rows===payload.rows,orderSummary:rows===payload.orderSummary||_module==='order-summary'});
           if (cpRows && _module==='cp' && rows===payload.rows && !cpRows.includes(row)) cpRows.push(row);
         }
       }
