@@ -145,6 +145,12 @@ const FIELD_ALIASES = {
   karisim: ['KARISIM', 'COMPOSITION', 'BLEND'],
 };
 const ALIAS_KEYS = Object.fromEntries(Object.entries(FIELD_ALIASES).map(([field, aliases]) => [field, aliases.map(headerKey)]));
+// Başlık anahtarı → onu TAM takma ad olarak kullanan alanlar (bulanık eşleme koruması).
+const EXACT_ALIAS_OWNERS = new Map();
+for (const [field, keys] of Object.entries(ALIAS_KEYS)) for (const key of keys) {
+  if (!EXACT_ALIAS_OWNERS.has(key)) EXACT_ALIAS_OWNERS.set(key, new Set());
+  EXACT_ALIAS_OWNERS.get(key).add(field);
+}
 // These LFL dates must come only from the exact ASAS business columns. Do not
 // allow fuzzy header matching to fall back to generic OPD / EX-FACTORY fields.
 const STRICT_HEADER_FIELDS = new Set(['opd', 'retailDate', 'exFactory', 'supplierFob']);
@@ -157,9 +163,11 @@ function findFieldIndex(headers, field, legacyFobOrder = false) {
     if (exact >= 0) return exact;
   }
   if (STRICT_HEADER_FIELDS.has(field)) return -1;
+  // Bulanık eşleme başka bir alanın TAM takma adı olan sütunu alamaz: Lisansör sütunu yokken
+  // "LISANSOR".includes("LISANS") Lisans sütununu Lisansör sayıyordu.
   for (const alias of aliases) {
     if (alias.length < 4) continue;
-    const idx = keys.findIndex(k => k && (k.includes(alias) || alias.includes(k)));
+    const idx = keys.findIndex(k => k && !(EXACT_ALIAS_OWNERS.get(k) && !EXACT_ALIAS_OWNERS.get(k).has(field)) && (k.includes(alias) || alias.includes(k)));
     if (idx >= 0) return idx;
   }
   return -1;

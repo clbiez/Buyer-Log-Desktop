@@ -17234,7 +17234,7 @@ function buildCPRowsFromASAS(){
     let status = deriveOperationalStatus(hit ? (hit.statu||'Üretimde') : BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal), o);
     let ant = hit ? hit.arr : null;
     const handover = hit ? (hit.handover||null) : null;
-    let delType = hit ? (hit.vasita||'') : '';
+    let delType = hit ? (normalizeTransitDelType(hit.vasita)||norm(hit.vasita)||'') : '';
     if((status==='Üretimde'||BLBusinessRules.isLoadingApprovalGivenStatus(status)) && !delType) delType='Gemi';
     if(ov.delmap[o.ocode]) delType = ov.delmap[o.ocode];
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');
@@ -17285,7 +17285,7 @@ function buildOrderSummaryRowsFromASAS(){
     const isActive = o.kalan>0;
     let status = deriveOperationalStatus(hit ? (hit.statu||'') : (isActive?BLBusinessRules.loadingApprovalBalanceStatus('Üretimde',o.shipConf,false,dateOrdinal):''), o);
     let ant = hit ? hit.arr : null;
-    let delType = hit ? (hit.vasita||'') : '';
+    let delType = hit ? (normalizeTransitDelType(hit.vasita)||norm(hit.vasita)||'') : '';
     const sub = licensor==='DTR' ? norm(o.manufacturer) : norm(ov.submap[lineKeyOfOrder(o)] ?? ov.submap[o.ocode] ?? '');
     const fobRounded = isFinite(o.fob)?roundHalfUp(o.fob,2):null;
     const hasSuppfobOverride = Object.prototype.hasOwnProperty.call(ov.suppfobmap,o.ocode);

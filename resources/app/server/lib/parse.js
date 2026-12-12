@@ -2272,7 +2272,8 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
         ? (cpActualEntry(ias) || null) : null,
       // Kural bazı tarihleri (yalnız Handover dışı bazlı kural varsa okunur).
       basisDates: ias && needBasis ? iasBasisDates(ias) : null,
-      delType: norm(segment && segment._delType),
+      // Backlog 'YÜKLEME TİPİ' ile aynı kural: IAS ham yazımı (GEMI/UCAK) filtrede ayrı değer olmaz.
+      delType: normalizeTransitDelType(segment && segment._delType) || norm(segment && segment._delType),
       handover: ias ? (toDateOnly(ias.handover) || null) : null,
       sourceRow: ias && Number.isFinite(Number(ias._sourceRow)) ? Number(ias._sourceRow) : null,
       // Parsiyel kimliği: aynı sipariş altındaki parsiyeller Global Flow'da
@@ -2670,7 +2671,7 @@ function buildOrderSummaryRowsFromASAS(asasOrders, antrepoMap, overrides) {
       if (manual.apply) status = manual.info.status;
     }
     let ant = hit ? hit.arr : null;
-    let delType = hit ? (hit.vasita || '') : '';
+    let delType = hit ? (normalizeTransitDelType(hit.vasita) || norm(hit.vasita) || '') : '';
     // Sipariş özetinde kullanıcı tarafından kaydedilen Del. Type değeri her zaman önceliklidir.
     if (ov.delmap && overrideHas(ov.delmap, o)) {
       delType = overrideGet(ov.delmap, o) || '';

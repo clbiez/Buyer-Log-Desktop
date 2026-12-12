@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cross-module-del-type-lfl-licensor-consistency",
+      "type": "fix",
+      "module": {
+        "tr": "CP · Siparişler · Genel Bakış · LFL",
+        "en": "CP · Orders · Overview · LFL"
+      },
+      "title": {
+        "tr": "Vasıta ve Lisansör değerleri modüller arasında tutarlı",
+        "en": "Vehicle and Licensor values consistent across modules"
+      },
+      "body": {
+        "tr": "IAS'tan gelen vasıta (Del. Type) artık her modülde aynı yazımla gelir: CP, Siparişler ve Genel Bakış sipariş özeti \"GEMI\" / \"UCAK\" yerine Backlog'daki gibi \"Gemi\" / \"Uçak\" gösterir; dışa aktarımlarda aynı vasıta iki ayrı değer olmaz. LFL'de kaynakta Lisansör sütunu yokken Lisans sütunu yanlışlıkla Lisansör sayılıyordu; Lisansör boyutu artık lisans adlarıyla dolmaz.",
+        "en": "The vehicle (Del. Type) coming from IAS now has the same spelling in every module: CP, Orders and the Overview order summary show \"Gemi\" / \"Uçak\" like Backlog instead of \"GEMI\" / \"UCAK\", so exports no longer split one vehicle into two values. In LFL, the License column was mistakenly read as Licensor when the source had no Licensor column; the Licensor dimension is no longer filled with license names."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
