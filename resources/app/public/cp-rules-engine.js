@@ -1222,9 +1222,15 @@
         && (matchesRule(rule, facts) || autoMatches(id)));
     }, false);
     const autoDecisions = [];
-    const componentTracking = Boolean(Checklist.componentsFor && (Checklist.componentsFor(analysis, statusContext).length
-      || Checklist.Components.isSet(analysis.sourceRow || analysis, 'cp')));
+    let componentTracking;
     const statusOf = id => {
+      // An applicability query only needs component data for status dependencies.
+      if (componentTracking === undefined) {
+        const components = Checklist.orderComponents?.(analysis, statusContext);
+        if (components) statusContext.orderComponents = components;
+        componentTracking = components ? components.tracked : Boolean(Checklist.componentsFor && (Checklist.componentsFor(analysis, statusContext).length
+          || Checklist.Components.isSet(analysis.sourceRow || analysis, 'cp')));
+      }
       // A whole-set legacy decision or automatic formula is not evidence for
       // individual pieces. Every consumer must use the same part aggregate.
       if (componentTracking) return Checklist.statusOf(analysis, id, statusContext);
@@ -1243,7 +1249,7 @@
         autoDecisions.push({ itemId: id, state: rule.autoStatus });
         return rule.autoStatus;
       }
-      return typeof Checklist.statusOf === 'function' ? Checklist.statusOf(analysis, id, statusContext) : 'open';
+      return existing;
     };
     facts.resolveChecklist = id => guarded(`checklist:${id}`, () => (checklistApplies(id) ? statusOf(id) : 'notApplicable'), undefined);
     facts.resolveRule = id => guarded(`rule:${id}`, () => {
@@ -1252,7 +1258,9 @@
     }, undefined);
 
     const checklistRules = prepared?prepared.checklistRules:rules.filter(rule => rule.kind === 'checklist');
-    const customItems = checklistRules.filter(rule => checklistApplies(rule.id)).map(rule => ({
+    const applicable = checklistRules.filter(rule => checklistApplies(rule.id));
+    if (opts.applicabilityOnly) return { itemIds: applicable.map(rule => rule.id) };
+    const customItems = applicable.map(rule => ({
       id: rule.id, group: 'custom', custom: true,
       tr: rule.tr || rule.name, en: rule.en || rule.name,
       questionTr: rule.questionTr || rule.name, questionEn: rule.questionEn || rule.name,

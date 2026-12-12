@@ -50,3 +50,57 @@ test('set identity is derived per row, not per row × checklist item', () => {
   // Each extra item only adds its own answer/cell work, never another set-identity scan.
   assert.ok(many-few<=(12-2)*s3PerItem,`row field lookups grew from ${few} to ${many}`);
 });
+
+test('without precomputed IDs, evaluate applicability once per row and refresh after rule edits',()=>{
+  const s=scenario(10,{lookups:0});
+  for(const row of s.rows)delete s.decision.byRow.get(row).checklistItemIds;
+  const rulesApi=require('../public/cp-rules-engine');
+  let calls=0, preparations=0;
+  Object.assign(globalThis,{
+    BLCpAssistant:{_state:{rules:s.rules,answers:s.answers}},BLCpChecklistEngine:Checklist,
+    BLCpRulesEngine:{...rulesApi,
+      prepareEvaluation(rules){preparations++;return rulesApi.prepareEvaluation(rules);},
+      evaluateOrder(analysis,{rules,preparedRules}){
+      assert.equal(preparedRules?.rules,rules);
+      calls++;
+      return {customItems:rules.filter(item=>(analysis.orderKey==='100'&&item.id==='item0') || item.id==='item2')};
+    }},
+    BLFormulaRows:{cp:()=>s.rows},COLS_BY_TABLE:{cp:[{k:'Order Code'}]},appLang:'en',
+  });
+  try{
+    const bridge=load('../public/checklist-supplier-sync.js');
+    const refresh=()=>bridge.refreshColumns({render:false,decision:s.decision});
+    refresh();
+    assert.equal(calls,s.rows.length);
+    assert.equal(s.rows[0]._checklistStatus.item0,'open');
+    assert.equal(s.rows[1].__checklist__item0,'');
+    assert.equal(s.rows[1]._checklistStatus.item2,'open');
+    s.rules[2].enabled=false;
+    refresh();
+    assert.equal(calls,s.rows.length*2);
+    assert.equal(preparations,2);
+    assert.equal(s.rows[1]._checklistStatus.item2,undefined);
+  }finally{for(const key of ['BLCpAssistant','BLCpChecklistEngine','BLCpRulesEngine','BLFormulaRows','COLS_BY_TABLE','appLang'])delete globalThis[key];}
+});
+
+test('rules reading a previously written column still see the new value on the same refresh',()=>{
+  const s=scenario(2,{lookups:0});
+  for(const row of s.rows)delete s.decision.byRow.get(row).checklistItemIds;
+  const rulesApi=require('../public/cp-rules-engine');
+  Object.assign(globalThis,{
+    BLCpAssistant:{_state:{rules:s.rules,answers:s.answers}},BLCpChecklistEngine:Checklist,
+    BLCpRulesEngine:{...rulesApi,evaluateOrder(analysis,{rules}){
+      return {customItems:analysis.sourceRow.__checklist__item0 ? rules : rules.slice(0,1)};
+    }},
+    BLFormulaRows:{cp:()=>s.rows},COLS_BY_TABLE:{cp:[{k:'Order Code'}]},appLang:'en',
+  });
+  try{
+    const bridge=load('../public/checklist-supplier-sync.js');
+    for(const dependency of [{conditions:[{field:'__checklist__item0',operator:'notEmpty'}]},{autoFormula:'=[__checklist__item0]=1'}]){
+      s.rules[1]={...dependency,id:'item1',kind:'checklist'};
+      s.rows[1].__checklist__item0='';
+      bridge.refreshColumns({render:false,decision:s.decision});
+      assert.equal(s.rows[1]._checklistStatus.item1,'open');
+    }
+  }finally{for(const key of ['BLCpAssistant','BLCpChecklistEngine','BLCpRulesEngine','BLFormulaRows','COLS_BY_TABLE','appLang'])delete globalThis[key];}
+});

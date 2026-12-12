@@ -97,6 +97,8 @@
     return engine && typeof engine.statusIds === 'function' ? engine.statusIds() : STATUS_ORDER.slice();
   }
   function normalizeState(value, customList) {
+    if (value == null || value === '') return '';
+    if (value === 'open' || value === 'approved' || value === 'rejected' || value === 'notRequired') return value;
     const raw = text(value).toLocaleLowerCase('tr-TR').replace(/[._-]+/g, ' ');
     if (!raw) return '';
     if (['ordered', 'sipariş geçildi', 'siparis gecildi'].includes(raw)) return 'custom:ordered'; // i18n-ignore — import aliases
@@ -513,28 +515,37 @@
     catch (_) { return { byRow: new WeakMap(), byOrderKey: new Map(), model: null }; }
   }
 
-  // rowParts: aynı satırın bütün kalemleri için bir kez hesaplanmış parça listesi.
-  function itemApplies(item, analysis, rowParts) {
+  function applicableItemIds(analysis, preparedRules) {
+    if (!analysis) return null;
+    if (Array.isArray(analysis.checklistItemIds)) return analysis.checklistItemIds;
+    const s = assistantState(), Rules = root.BLCpRulesEngine;
+    if (!s || !Rules) return null;
+    const evaluated = typeof Rules.evaluateOrder === 'function'
+      ? Rules.evaluateOrder(analysis, { rules: s.rules, preparedRules, applicabilityOnly: true, answers: s.answers, checklistEnabled: !s.checklistSettings || s.checklistSettings.enabled !== false })
+      : { customItems: Rules.customChecklistItems(analysis, s.rules, {}) };
+    return evaluated.itemIds || evaluated.customItems.map(candidate => candidate.id);
+  }
+
+  // Bir kural doğrudan yazılmakta olan hücreleri okuyorsa önceki kalemin
+  // sonucunu görmeli. Bu durumda hücre başına değerlendirmeyi koru.
+  function readsChecklistColumns(rules) {
+    const Rules = root.BLCpRulesEngine;
+    if (!Rules || typeof Rules.referencedFields !== 'function') return true;
+    return rules.some(rule => {
+      const readsColumn = source => Array.from(Rules.referencedFields(source)).some(field => field.startsWith(COLUMN_PREFIX));
+      return readsColumn(rule) || (rule.autoFormula && readsColumn({mode:'formula', formula:rule.autoFormula}));
+    });
+  }
+
+  function itemApplies(item, analysis, rowParts, ids) {
     if (!analysis) return true;
     const part = Components.parseItem(item.id);
     if (part) {
       const parts = rowParts || componentParts(analysis);
       if (!parts.some(entry => entry.id === part.partId)) return false;
-      item = { ...item, id: part.baseId };
     }
-    // Set satırında temel kalem arayüzde geçerli kalır; çalışma kitabı çağıranları
-    // onu aşağıda parçaya özel sütunlara açıkça genişletir.
-    // Karar katmanı her sipariş için geçerli checklist başlıklarını zaten
-    // hesapladı; aynı sonucu yeniden değerlendirmeyiz.
-    if (Array.isArray(analysis.checklistItemIds)) return analysis.checklistItemIds.indexOf(item.id) >= 0;
-    const s = assistantState(), Rules = root.BLCpRulesEngine;
-    if (!s || !Rules) return true;
-    const evaluated = typeof Rules.evaluateOrder === 'function'
-      ? Rules.evaluateOrder(analysis, { rules: s.rules, answers: s.answers, checklistEnabled: !s.checklistSettings || s.checklistSettings.enabled !== false })
-      : { customItems: Rules.customChecklistItems(analysis, s.rules, {}) };
-    return evaluated.customItems.some(function (candidate) {
-      return candidate.id === item.id;
-    });
+    const applicable = ids === undefined ? applicableItemIds(analysis) : ids;
+    return !applicable || applicable.includes(part ? part.baseId : item.id);
   }
 
   function answerFor(item, analysis, rowParts) {
@@ -606,20 +617,29 @@
 
     if (rows.length && items.length) {
       const decision = opts.decision || analysesForRows(rows);
+      const rules = assistantState().rules;
+      const perCell = readsChecklistColumns(rules);
+      const preparedRules = perCell ? null : root.BLCpRulesEngine?.prepareEvaluation?.(rules);
+      const labels = new Map();
+      const labelFor = status => {
+        if (!labels.has(status)) labels.set(status, statusLabel(status));
+        return labels.get(status);
+      };
       rows.forEach(function (row) {
         const analysis = decision.byRow && decision.byRow.get ? decision.byRow.get(row) : null;
+        const applicable = perCell ? undefined : applicableItemIds(analysis, preparedRules);
         const statuses = {}, partCells = {}, elementCells = {};
         /* Parça listesi ve set bilgisi satıra bağlıdır, kaleme değil. Hücre başına
            4-6 kez yeniden hesaplanıyordu; 25 bin satırlık CP'nin ilk çiziminin
            ~%85'i (≈7,7 sn) bu tekrarlı alan aramalarıydı. */
         const parts = componentParts(analysis);
         const setRow = parts.length > 0 || Components.isSet(analysis && (analysis.sourceRow || analysis), 'cp');
-        items.forEach(function (item) {
-          const key = columnKey(item.id);
+        items.forEach(function (item, index) {
+          const key = dynamic[index].k;
           // Soru henüz sorulmuyorsa hücre boştur; ancak test raporundan
           // kullanıcıya düşen bekleyen bir iş varsa hücre görünür kalır.
           const pendingTasks = analysis && state.testTasks.get(answerKey(analysis.orderKey, item.id));
-          if (!itemApplies(item, analysis, parts) && !(pendingTasks && pendingTasks.length)) { row[key] = ''; return; }
+          if (!itemApplies(item, analysis, parts, applicable) && !(pendingTasks && pendingTasks.length)) { row[key] = ''; return; }
           // Tek doğruluk kaynağı: karar katmanının hesapladığı durum.
           const computed = analysis && analysis.checklistState && analysis.checklistState[item.id];
           // Set satırının durumu aşağıda parçalardan toplanır; bütün kalem cevabı okunmaz.
@@ -630,14 +650,14 @@
             const states = parts.map(part => ({ ...part, state: Checklist.statusOf(analysis, Components.itemId(item.id, part.id), { answers: s.answers, item }) }));
             partCells[item.id] = { parts: states, legacy: s.answers[Checklist.answerKey(analysis.orderKey, item.id)] || null };
             statuses[item.id] = Components.aggregate(states.map(part => part.state), Checklist.isResolved);
-            row[key] = states.length ? states.map(part => part.label + ': ' + statusLabel(part.state)).join(' / ') : T('Parça sayısını belirleyin', 'Define the part count');
+            row[key] = states.length ? states.map(part => part.label + ': ' + labelFor(part.state)).join(' / ') : T('Parça sayısını belirleyin', 'Define the part count');
           } else {
             statuses[item.id] = status;
             // v7.0.290 — bileşen sonuçları tek hücrede: "Main Fabric · Rejected | Neck RIB · Approved".
-            const stored = answerFor(item, analysis, parts);
+            const stored = computed ? answerFor(item, analysis, parts) : answer;
             const elements = stored && Array.isArray(stored.elements) && stored.elements.length ? stored.elements : null;
             if (elements) elementCells[item.id] = { state: status, elements: elements };
-            row[key] = elements ? Components.elementsLabel(elements, statusLabel) : statusLabel(status);
+            row[key] = elements ? Components.elementsLabel(elements, labelFor) : labelFor(status);
           }
         });
         // Hücre çizimi ve durum menüsü için kanonik durum; görünür değer etiket.

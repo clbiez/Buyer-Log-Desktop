@@ -10,3 +10,17 @@ test('33k numeric order identities do not evict model/colour text or change coun
  assert.equal(stats.orderKey({'Order Code':'00123'}),'order:00123');
  assert.equal(stats.orderKey({'Order Code':1e21}),'order:1E+21');
 });
+
+test('high-cardinality summaries avoid repeated locale conversions without losing Turkish case rules',()=>{
+ const rows=Array.from({length:15000},(_,i)=>({'PLM ID':i,'Model Name':'ABC '+i,'C.Code':'S'+i}));
+ const original=String.prototype.toLocaleUpperCase;let calls=0;
+ String.prototype.toLocaleUpperCase=function(...args){calls++;return original.apply(this,args);};
+ try {
+  const result=stats.getModelOptionStats(rows,{optionMode:'unique'});
+  assert.deepEqual(result,{rowCount:15000,modelCount:15000,optionCount:15000});
+  assert.ok(calls<100,'ASCII names without lowercase i can use ordinary uppercase');
+ } finally {String.prototype.toLocaleUpperCase=original;}
+ assert.equal(stats.orderKey({'Order Code':' i  ı '}),'order:İ I');
+ assert.equal(stats.orderKey({'Order Code':' a  b '}),'order:A B');
+ assert.equal(stats.orderKey({'Order Code':'Işık'}),'order:IŞIK');
+});

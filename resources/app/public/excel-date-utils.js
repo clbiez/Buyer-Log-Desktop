@@ -307,10 +307,12 @@
     for (const name of Array.isArray(wb.SheetNames) ? wb.SheetNames : Object.keys(wb.Sheets)) {
       const ws = wb.Sheets[name];
       if (!ws || !ws['!ref']) continue;
-      const range = XLSX.utils.decode_range(ws['!ref']);
+      const range = XLSX.utils.decode_range(ws['!ref']), dense = ws['!data'];
       for (let r = range.s.r; r <= range.e.r; r++) {
+        const cells = dense && dense[r];
+        if (dense && !cells) continue;
         for (let c = range.s.c; c <= range.e.c; c++) {
-          const cell = ws[XLSX.utils.encode_cell({ r, c })];
+          const cell = dense ? cells[c] : ws[XLSX.utils.encode_cell({ r, c })];
           if (!cell || !(cell.v instanceof Date) || isNaN(cell.v)) continue;
           const snapped = snapReadDate(cell.v);
           if (snapped.getTime() !== cell.v.getTime()) { cell.v = snapped; delete cell.w; changed++; }

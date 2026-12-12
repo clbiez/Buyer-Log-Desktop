@@ -261,6 +261,8 @@
   /* Serbest metni (Excel, eski kayıt, sunucu) kanonik duruma çevirir.
      Tanınmayan değer '' döner; çağıran onu GEÇERSİZ sayar, tahmin yürütülmez. */
   function normalizeStatus(value) {
+    if (value == null || value === '') return '';
+    if (value === 'open' || value === 'approved' || value === 'rejected' || value === 'notRequired') return value;
     const raw = String(value == null ? '' : value).trim().toLocaleLowerCase('tr-TR').replace(/[._-]+/g, ' ').replace(/\s+/g, ' ');
     if (!raw) return '';
     if (['ordered', 'sipariş geçildi', 'siparis gecildi'].includes(raw)) return 'custom:ordered'; // i18n-ignore — import aliases
@@ -445,9 +447,11 @@
     const context = ctx || {};
     const answers = context.answers || {};
     if (!Components.parseItem(itemId)) {
-      const parts = componentsFor(analysis, context);
+      // Yalnız bu siparişin geçerli değerlendirmesi boyunca paylaşılır.
+      const info = context.orderComponents?.analysis === analysis ? context.orderComponents : null;
+      const parts = info ? info.parts : componentsFor(analysis, context);
       if (parts.length) return Components.aggregate(parts.map(part => statusOf(analysis, Components.itemId(itemId, part.id), context)), isResolved);
-      if (Components.isSet(analysis.sourceRow || analysis, 'cp')) return 'open';
+      if (info ? info.tracked : Components.isSet(analysis.sourceRow || analysis, 'cp')) return 'open';
     }
     const answer = answers[answerKey(analysis.orderKey, itemId)];
     // A date revision is context, never permission to undo a user's decision.
@@ -466,6 +470,11 @@
     return 'open';
   }
   function componentsFor(analysis, context) { return Components.partsFor(analysis, context && context.answers); }
+  function orderComponents(analysis, context) {
+    const parts = componentsFor(analysis, context);
+    const tracked = parts.length > 0 || Components.isSet(analysis.sourceRow || analysis, 'cp');
+    return { analysis, parts, tracked };
+  }
   function isResolved(status) {
     const id = normalizeStatus(status);
     return RESOLVED_STATES.includes(id) || Boolean(customStatuses().find(item => item.id === id && item.resolved));
@@ -573,6 +582,7 @@
     for (const analysis of list) {
       const customItems = customFor(analysis);
       const itemContext = { settings, answers, customItems, plmEvidence: context.plmEvidence, managedItemIds: context.managedItemIds };
+      if (settings.enabled && customItems.length) itemContext.orderComponents = orderComponents(analysis, itemContext);
       const open = openItems(analysis, itemContext);
       for (const entry of open) {
         if (!buckets.has(entry.id)) buckets.set(entry.id, { id: entry.id, group: entry.group, tr: entry.tr, en: entry.en, questionTr: entry.questionTr, questionEn: entry.questionEn, rows: 0, qty: 0, rejected: 0, reopened: 0, plmOpen: 0, plmRejected: 0, orders: [] });
@@ -631,7 +641,7 @@
     Components, ITEMS, ITEM_BY_ID, GROUP_LABELS, ANSWER_STATES, ANSWER_LABELS, STATUS_IDS, STATUS_LABELS, STATUS_TONES, RESOLVED_STATES,
     normalizeStatus, normalizeStatusTone, normalizeCustomStatusEntry, statusLabel, statusTone, statusOf, isResolved,
     statusIds, personalCustomStatuses, setManagedStatuses, customStatuses, addCustomStatus, updateCustomStatus, deleteCustomStatus,
-    componentsFor, normalizeSettings, answerKey, optionIdentity, optionAnswerKey, approvalScopeOf, makeAnswer, answerIsStale, stateFor,
+    componentsFor, orderComponents, normalizeSettings, answerKey, optionIdentity, optionAnswerKey, approvalScopeOf, makeAnswer, answerIsStale, stateFor,
     itemApplies, openItems, summarize,
   };
 });

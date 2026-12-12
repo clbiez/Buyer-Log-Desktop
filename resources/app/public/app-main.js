@@ -3229,12 +3229,8 @@ function canonicalModelImageKnown(plmId,colourCode,colour=''){
 // aynı görsel için yarışan Image nesneleri oluşmaz.
 const BLImageRuntime=(()=>{
   const IMAGE_HOVER_DELAY=140,IMAGE_REQUEST_CONCURRENCY=4,NEGATIVE_CACHE_TTL=30000,MAX_LOADED_KEYS=2048;
-  /* Sıcak tutma: başarıyla yüklenen her kaynak için bir HTMLImageElement
-     referansı tutulur; referans yaşadıkça tarayıcı görseli bellek
-     önbelleğinden düşürmez ve tablo yeniden çizildiğinde görsel ilk karede
-     yerinde olur. İki sınır birlikte uygulanır: adet ve sıkıştırılmış bayt
-     bütçesi (PLM görselleri büyük olabilir). Aşılınca en eski referans
-     bırakılır. */
+  /* Sıcak referansları hem adet hem de tahmini boyutla sınırla.
+     Büyük bir görselin açılmış piksel verisi JPEG'den çok daha büyük olabilir. */
   const WARM_IMAGE_LIMIT=500,WARM_IMAGE_BYTE_BUDGET=96*1024*1024,WARMUP_START_DELAY=600;
   /* Yeniden açılış: bu cihazda daha önce yüklenmiş görsel adresleri sınırlı
      bir listede tutulur. Görsel adresi ref'e bağlıdır ve içeriği değişmez;
@@ -3260,10 +3256,12 @@ const BLImageRuntime=(()=>{
   const dropWarm=src=>{const entry=warm.get(src);if(!entry)return;warm.delete(src);warmBytes-=entry.bytes;};
   const keepWarm=(src,image)=>{
     if(!isCacheableSource(src))return;
-    let ref=image;
-    if(!ref||ref.isConnected){try{ref=new Image();ref.decoding='async';ref.src=src;}catch(_){return;}}
+    const bytes=Math.max(encodedBytes(src,image),(image?.naturalWidth||0)*(image?.naturalHeight||0)*4);
+    let ref=warm.get(src)?.image||image;
     dropWarm(src);
-    const bytes=encodedBytes(src,image||ref);
+    if(bytes>WARM_IMAGE_BYTE_BUDGET)return;
+    // Keep only standalone loaders, never a table cell with its listeners.
+    if(!ref||ref.isConnected||ref.dataset?.src){try{ref=new Image();ref.decoding='async';ref.src=src;}catch(_){return;}}
     warm.set(src,{image:ref,bytes});warmBytes+=bytes;
     while(warm.size>1&&(warm.size>WARM_IMAGE_LIMIT||warmBytes>WARM_IMAGE_BYTE_BUDGET))dropWarm(warm.keys().next().value);
   };
@@ -3277,7 +3275,13 @@ const BLImageRuntime=(()=>{
   };
   const rememberKnown=src=>{if(!isOwnImageEndpoint(src))return;known.delete(src);known.add(src);while(known.size>KNOWN_IMAGES_LIMIT)known.delete(known.values().next().value);saveKnown();};
   const forgetKnown=src=>{if(known.delete(src))saveKnown();};
-  const rememberLoaded=(src,image)=>{loaded.delete(src);loaded.set(src,Date.now());while(loaded.size>MAX_LOADED_KEYS)loaded.delete(loaded.keys().next().value);keepWarm(src,image);rememberKnown(src);};
+  const rememberFailed=src=>{
+    if(!isCacheableSource(src))return;
+    failed.delete(src);
+    failed.set(src,Date.now()+NEGATIVE_CACHE_TTL);
+    while(failed.size>MAX_LOADED_KEYS)failed.delete(failed.keys().next().value);
+  };
+  const rememberLoaded=(src,image)=>{if(!isCacheableSource(src))return;failed.delete(src);loaded.delete(src);loaded.set(src,Date.now());while(loaded.size>MAX_LOADED_KEYS)loaded.delete(loaded.keys().next().value);keepWarm(src,image);rememberKnown(src);};
   const isLoaded=src=>{const value=key(src);if(!isCacheableSource(value)||!loaded.has(value))return false;const until=failed.get(value);return !(until&&until>Date.now());};
   // Hücre üreticileri için: 'loaded' bu oturumda yüklendi, 'prior' bu cihazda
   // daha önce yüklendi (disk önbelleği), '' bilinmiyor (lazy yol).
@@ -3286,7 +3290,7 @@ const BLImageRuntime=(()=>{
     while(active<IMAGE_REQUEST_CONCURRENCY&&queue.length){
       const item=queue.shift();active++;
       const image=new Image();image.decoding='async';let settled=false;
-      const finish=(error)=>{if(settled)return;settled=true;active--;inFlight.delete(item.src);if(error){failed.set(item.src,Date.now()+NEGATIVE_CACHE_TTL);item.reject(error);}else{rememberLoaded(item.src,image);item.resolve(image);}pump();};
+      const finish=(error)=>{if(settled)return;settled=true;image.onload=image.onerror=null;active--;inFlight.delete(item.src);if(error){rememberFailed(item.src);item.reject(error);}else{rememberLoaded(item.src,image);item.resolve(image);}pump();};
       image.onload=()=>{const decode=image.decode?.();if(decode&&typeof decode.then==='function')decode.catch(()=>{}).then(()=>finish()).catch(()=>finish());else finish();};
       image.onerror=()=>finish(new Error('Image could not be loaded.'));
       image.src=item.src;
@@ -3302,9 +3306,9 @@ const BLImageRuntime=(()=>{
   };
   const waitForExistingImage=(img,src)=>{
     if(img?.complete&&img.naturalWidth>0)return Promise.resolve(null);
-    if(img?.complete){failed.set(src,Date.now()+NEGATIVE_CACHE_TTL);return Promise.reject(new Error('Image could not be loaded.'));}
+    if(img?.complete){rememberFailed(src);return Promise.reject(new Error('Image could not be loaded.'));}
     return new Promise((resolve,reject)=>{
-      const done=(error)=>{img.removeEventListener('load',onLoad);img.removeEventListener('error',onError);if(error){failed.set(src,Date.now()+NEGATIVE_CACHE_TTL);reject(error);}else{rememberLoaded(src);resolve(null);}};
+      const done=(error)=>{img.removeEventListener('load',onLoad);img.removeEventListener('error',onError);if(error){rememberFailed(src);reject(error);}else{rememberLoaded(src,img);resolve(null);}};
       const onLoad=()=>done();
       const onError=()=>done(new Error('Image could not be loaded.'));
       img.addEventListener('load',onLoad,{once:true});img.addEventListener('error',onError,{once:true});img.loading='eager';
@@ -3315,10 +3319,10 @@ const BLImageRuntime=(()=>{
   // kaydedilir; yüklenemezse yer tutucuya döner ve bir daha doğrudan basılmaz.
   const watchPriorImage=img=>{
     const src=key(img.dataset.src);
-    const done=()=>{if(img.dataset.src!==src)return;delete img.dataset.blImagePrior;img.dataset.blImageLoaded='1';img.dataset.blImageFailed='0';rememberLoaded(src);};
+    const done=()=>{if(img.dataset.src!==src)return;delete img.dataset.blImagePrior;img.dataset.blImageLoaded='1';img.dataset.blImageFailed='0';rememberLoaded(src,img);};
     const fail=()=>{
       if(img.dataset.src!==src)return;
-      delete img.dataset.blImagePrior;forgetKnown(src);failed.set(src,Date.now()+NEGATIVE_CACHE_TTL);img.dataset.blImageFailed='1';
+      delete img.dataset.blImagePrior;forgetKnown(src);rememberFailed(src);img.dataset.blImageFailed='1';
       try{if(typeof kolImagePlaceholderSvg==='function')img.src=kolImagePlaceholderSvg();}catch(_){}
     };
     if(img.complete){if(img.naturalWidth>0)done();else if(img.currentSrc||img.getAttribute('src'))fail();return;}
@@ -3336,7 +3340,7 @@ const BLImageRuntime=(()=>{
     if(loaded.has(src)){img.src=src;img.dataset.blImageLoaded='1';img.dataset.blImageFailed='0';return;}
     // Yer tutucunun (data: SVG) load olayı sayılmaz; yalnız gerçek kaynak.
     let absolute=src;try{absolute=new URL(src,location.href).href;}catch(_){}
-    img.addEventListener('load',()=>{if(img.dataset.src===src&&img.naturalWidth>0&&(img.currentSrc===absolute||img.src===absolute))rememberLoaded(src);});
+    img.addEventListener('load',()=>{if(img.dataset.src===src&&img.naturalWidth>0&&(img.currentSrc===absolute||img.src===absolute))rememberLoaded(src,img);});
     if(window.BLModelImageCache){void window.BLModelImageCache.bind(img).catch(markFailed);return;}
     void load(src).then(()=>{if(img.isConnected&&img.dataset.src===src){img.src=src;img.dataset.blImageLoaded='1';}}).catch(markFailed);
   };
@@ -5975,7 +5979,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
       ? `<td class="editTd blPersonalOrderNoteCell" title="${escapeHtml(hint)}"><input class="editCell blPersonalOrderNote" type="text" maxlength="4000" autocomplete="off" data-personal-note-id="${escapeHtml(c.k)}" data-personal-note-line="${escapeHtml(line)}" data-personal-note-owner="${escapeHtml(owner)}" value="${escapeHtml(cur)}" aria-label="${escapeHtml(tableColumnLabel(tableKey,c))}" title="${escapeHtml(cur||hint)}" placeholder="${escapeHtml(appLang==='en'?'Your note…':'Notunuz…')}"></td>`
       : `<td class="viewOnlyCell">—</td>`;
   }
-  const schema = columnSchemaFor(c);
+  const schema = c.modelCustom ? columnSchemaFor(c) : null;
   // Model bağlantılarından gelen sütunlar başlangıçta type:'ro' olur. Bu
   // dal onları kaynağın metadata'sı veya güvenli örnek çözümlemesiyle
   // gösterim/sıralama katmanına bağlar; satırdaki ham değeri değiştirmez.
@@ -7298,10 +7302,12 @@ function applyFreeze(tableId, tableKey, withChk){
     el.style.left='';
   });
   const wrap=table.closest('.tablewrap');
+  const frozen=getFreeze(tableKey).left;
+  if(!frozen){wrap?.classList.toggle('hasFreeze',false);return;}
   const widths=freezeColumnWidths(table,withChk);
   const chkOffset=withChk?1:0;
   const dataCount=Math.max(0,widths.length-chkOffset);
-  const left=Math.min(dataCount,getFreeze(tableKey).left);
+  const left=Math.min(dataCount,frozen);
   if(wrap)wrap.classList.toggle('hasFreeze',Boolean(left));
   if(!left)return;
 
@@ -7353,10 +7359,12 @@ function applyFreezeToRow(tableId, tableKey, tr, withChk){
     cell.classList.remove('frzL','frzLEdge');
     cell.style.left='';
   });
+  const frozen=getFreeze(tableKey).left;
+  if(!frozen)return;
   const widths=freezeColumnWidths(table,withChk);
   if(!widths.length)return;
   const chkOffset=withChk?1:0,dataCount=Math.max(0,widths.length-chkOffset);
-  const left=Math.min(dataCount,getFreeze(tableKey).left);
+  const left=Math.min(dataCount,frozen);
   if(!left)return;
   const leftCount=Math.min(widths.length,chkOffset+left);
   const leftOffsets=[];let acc=0;
@@ -7376,10 +7384,12 @@ function applyFreezeToRow(tableId, tableKey, tr, withChk){
 // çizim sonunda 10.000 satırı yeniden gezen tek büyük görev oluşmaz.
 function freezeLayoutFor(table, tableKey, withChk){
   if(!table)return null;
+  const frozen=getFreeze(tableKey).left;
+  if(!frozen)return null;
   const widths=freezeColumnWidths(table,withChk);
   if(!widths.length)return null;
   const chkOffset=withChk?1:0,dataCount=Math.max(0,widths.length-chkOffset);
-  const left=Math.min(dataCount,getFreeze(tableKey).left);
+  const left=Math.min(dataCount,frozen);
   if(!left)return null;
   const leftCount=Math.min(widths.length,chkOffset+left);
   const leftOffsets=[];let acc=0;
@@ -7750,8 +7760,12 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   if(!table.querySelector('thead'))table.insertAdjacentHTML('beforeend','<thead></thead>');
   if(!table.querySelector('tbody'))table.insertAdjacentHTML('beforeend','<tbody></tbody>');
   const thead = table.querySelector('thead'), tbody = table.querySelector('tbody');
-  buildColgroup(table, tableKey, withChk);
   const cols = visibleCols(tableKey);
+  // The pager closes over the same filtered rows, sort and selection handlers.
+  const reuseHeader=pageOnly&&(tableKey==='orders'||tableKey==='cp')&&
+    table._blRenderedColumns?.length===cols.length&&cols.every((col,i)=>col===table._blRenderedColumns[i])&&
+    !!thead.querySelector('tr.colRow')&&!!table.querySelector('colgroup col');
+  if(!reuseHeader)buildColgroup(table, tableKey, withChk);
   // Clipboard selection resolves against the exact sorted/filtered arrays used
   // for this render; recalculating later can map data-r to a different record.
   table._blRenderedRows=rows;
@@ -7764,95 +7778,100 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   };
   const groupBoundaryKeys=opts.withGroups?groupedColumnBoundaryKeys(cols):new Set();
 
-  let theadHtml = '';
-  if(opts.withGroups){
-    const freezeLeft=Math.min(cols.length,getFreeze(tableKey).left);
-    const splitPoints=new Set([freezeLeft].filter(index=>index>0&&index<cols.length));
-    const runs=[];let cur=null;
-    cols.forEach((c,index)=>{
-      const g=c.group||'';
-      if(cur&&cur.group===g&&!splitPoints.has(index)){cur.span++;cur.end=index;}
-      else{cur={group:g,span:1,start:index,end:index};runs.push(cur);}
-    });
-    theadHtml+='<tr class="groupRow">'+(withChk?'<th class="groupSpacer"></th>':'')+
-      runs.map((r,i)=>`<th colspan="${r.span}" class="${i>0?'groupDivider':''}" data-grp="${escapeHtml(r.group)}" data-start="${r.start}" data-end="${r.end}" style="--grp-accent:${GROUP_ACCENTS[r.group]||'var(--ui-accent)'}">${escapeHtml(tableColumnGroupLabel(r.group))}</th>`).join('')+'</tr>';
-  }
-  const checkFilterActive = !!normalizeCheckFilterMode(state.checkFilter[tableKey]);
-  const checkFilterLabel=appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele';
-  theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}"><input type="checkbox" id="${tableId}_selAll"><button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
-    cols.map(c=>{
-      const arrow = sortState.key===c.k ? (sortState.dir===1?'▲':'▼') : '';
-      const isFiltered = c.type==='cpImage' ? false : colFilterActive(tableKey, c.k);
-      const isQuickFiltered = c.type==='cpImage' ? false : quickFilterColumnActive(tableKey, c.k);
-      const isHeaderFiltered = isFiltered || isQuickFiltered;
-      const active = isHeaderFiltered ? ' filterActive' : '';
-      const imageTitle=c.type==='cpImage'?(appLang==='en'?'Click to change image size':'Görsel boyutunu değiştirmek için tıkla'):'';
-      const columnLabel=tableColumnLabel(tableKey,c);
-      const filterLabel=appLang==='en'?`Filter: ${columnLabel}`:`Filtrele: ${columnLabel}`;
-      const filterButton=c.type==='cpImage'?'':`<button type="button" class="thFilterBtn${active}" data-fk="${c.k}" aria-label="${escapeHtml(filterLabel)}" title="${escapeHtml(filterLabel)}">▾</button>`;
-      return `<th data-k="${c.k}" class="${c.type==='cpImage'?'cpPictureTh ':''}${isHeaderFiltered?'columnFilterActive ':''}${groupBoundaryKeys.has(c.k)?'groupBoundary':''}"${tableColumnHasUserLabel(tableKey,c)?' data-bl-user-label="1"':''}${imageTitle?` title="${escapeHtml(imageTitle)}"`:''}><div class="thInner"><span class="thLabel">${escapeHtml(columnLabel)}<span class="arrow">${arrow}</span></span>${filterButton}</div></th>`;
-    }).join('') + '</tr>';
-  thead.innerHTML = theadHtml;
-  const groupRowEl = thead.querySelector('tr.groupRow');
-  if(groupRowEl){
-    requestAnimationFrame ? requestAnimationFrame(()=>{
-      const h = groupRowEl.offsetHeight || 26;
-      thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h+'px');
-    }) : null;
-    const h0 = groupRowEl.offsetHeight || 26;
-    thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h0+'px');
-  } else {
-    thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = '0px');
-  }
+  if(!reuseHeader){
+    let theadHtml = '';
+    if(opts.withGroups){
+      const freezeLeft=Math.min(cols.length,getFreeze(tableKey).left);
+      const splitPoints=new Set([freezeLeft].filter(index=>index>0&&index<cols.length));
+      const runs=[];let cur=null;
+      cols.forEach((c,index)=>{
+        const g=c.group||'';
+        if(cur&&cur.group===g&&!splitPoints.has(index)){cur.span++;cur.end=index;}
+        else{cur={group:g,span:1,start:index,end:index};runs.push(cur);}
+      });
+      theadHtml+='<tr class="groupRow">'+(withChk?'<th class="groupSpacer"></th>':'')+
+        runs.map((r,i)=>`<th colspan="${r.span}" class="${i>0?'groupDivider':''}" data-grp="${escapeHtml(r.group)}" data-start="${r.start}" data-end="${r.end}" style="--grp-accent:${GROUP_ACCENTS[r.group]||'var(--ui-accent)'}">${escapeHtml(tableColumnGroupLabel(r.group))}</th>`).join('')+'</tr>';
+    }
+    const checkFilterActive = !!normalizeCheckFilterMode(state.checkFilter[tableKey]);
+    const checkFilterLabel=appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele';
+    theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}"><input type="checkbox" id="${tableId}_selAll"><button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
+      cols.map(c=>{
+        const arrow = sortState.key===c.k ? (sortState.dir===1?'▲':'▼') : '';
+        const isFiltered = c.type==='cpImage' ? false : colFilterActive(tableKey, c.k);
+        const isQuickFiltered = c.type==='cpImage' ? false : quickFilterColumnActive(tableKey, c.k);
+        const isHeaderFiltered = isFiltered || isQuickFiltered;
+        const active = isHeaderFiltered ? ' filterActive' : '';
+        const imageTitle=c.type==='cpImage'?(appLang==='en'?'Click to change image size':'Görsel boyutunu değiştirmek için tıkla'):'';
+        const columnLabel=tableColumnLabel(tableKey,c);
+        const filterLabel=appLang==='en'?`Filter: ${columnLabel}`:`Filtrele: ${columnLabel}`;
+        const filterButton=c.type==='cpImage'?'':`<button type="button" class="thFilterBtn${active}" data-fk="${c.k}" aria-label="${escapeHtml(filterLabel)}" title="${escapeHtml(filterLabel)}">▾</button>`;
+        return `<th data-k="${c.k}" class="${c.type==='cpImage'?'cpPictureTh ':''}${isHeaderFiltered?'columnFilterActive ':''}${groupBoundaryKeys.has(c.k)?'groupBoundary':''}"${tableColumnHasUserLabel(tableKey,c)?' data-bl-user-label="1"':''}${imageTitle?` title="${escapeHtml(imageTitle)}"`:''}><div class="thInner"><span class="thLabel">${escapeHtml(columnLabel)}<span class="arrow">${arrow}</span></span>${filterButton}</div></th>`;
+      }).join('') + '</tr>';
+    thead.innerHTML = theadHtml;
+    const groupRowEl = thead.querySelector('tr.groupRow');
+    if(groupRowEl){
+      requestAnimationFrame ? requestAnimationFrame(()=>{
+        if(!groupRowEl.isConnected)return;
+        const h = groupRowEl.offsetHeight || 26;
+        thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h+'px');
+      }) : null;
+      const h0 = groupRowEl.offsetHeight || 26;
+      thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = h0+'px');
+    } else {
+      thead.querySelectorAll('tr.colRow th').forEach(th=> th.style.top = '0px');
+    }
 
-  if(opts.withGroups&&['cp','orders'].includes(tableKey)){
-    const rerenderGroups=()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,opts);
-    thead.querySelectorAll('tr.groupRow th[data-grp]').forEach(th=>attachGroupDrag(th,th.dataset.grp,tableKey,rerenderGroups));
-  }
+    if(opts.withGroups&&['cp','orders'].includes(tableKey)){
+      const rerenderGroups=()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,opts);
+      thead.querySelectorAll('tr.groupRow th[data-grp]').forEach(th=>attachGroupDrag(th,th.dataset.grp,tableKey,rerenderGroups));
+    }
 
-  thead.querySelectorAll('tr.colRow th[data-k]').forEach(th=>{
-    const key = th.dataset.k;
-    const col=(COLS_BY_TABLE[tableKey]||[]).find(item=>item.k===key);
-    const label = th.querySelector('.thLabel');
-    if(col?.type==='cpImage')label.addEventListener('click',e=>{e.stopPropagation();openTableImageSizePopover(th,tableKey);});
-    else label.addEventListener('click', e=>{ e.stopPropagation(); onSort(key); });
-    const fbtn = th.querySelector('.thFilterBtn');
-    if(fbtn)fbtn.addEventListener('click', e=>{ e.stopPropagation(); openHeaderFilter(tableKey, key, fbtn, opts.rerenderOuter); });
-    th.addEventListener('contextmenu',e=>openManagedTableColumnMenu(e,tableKey,key,()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,opts)));
-    attachDrag(th, key, tableKey, ()=>renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts));
-    attachResize(th, key, tableKey, table, withChk);
-  });
-  if(withChk){
-    const selAll = document.getElementById(`${tableId}_selAll`);
-    const allChecked = fullRows.length>0 && fullRows.every(r=>selectionHasId(selSet,r._id));
-    selAll.checked = allChecked;
-    selAll.setAttribute('aria-label',appLang==='en'?'Select all matching rows':'Tüm eşleşen satırları seç');
-    selAll.addEventListener('change', ()=>{
-      fullRows.forEach(r=>selectionSetId(selSet,r._id,selAll.checked));
-      // Satır seçimi elle işaretlenince eski hücre/aralık seçimi otomatik geçersiz
-      // sayılır: aksi halde Kopyala hâlâ bayat tek hücreyi kopyalar (bkz. clear()).
-      if(selSet.size>0) window.BLGridClipboard?.clear?.(tableId);
-      renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts);
-      notifySelectionChange();
+    thead.querySelectorAll('tr.colRow th[data-k]').forEach(th=>{
+      const key = th.dataset.k;
+      const col=(COLS_BY_TABLE[tableKey]||[]).find(item=>item.k===key);
+      const label = th.querySelector('.thLabel');
+      if(col?.type==='cpImage')label.addEventListener('click',e=>{e.stopPropagation();openTableImageSizePopover(th,tableKey);});
+      else label.addEventListener('click', e=>{ e.stopPropagation(); onSort(key); });
+      const fbtn = th.querySelector('.thFilterBtn');
+      if(fbtn)fbtn.addEventListener('click', e=>{ e.stopPropagation(); openHeaderFilter(tableKey, key, fbtn, opts.rerenderOuter); });
+      th.addEventListener('contextmenu',e=>openManagedTableColumnMenu(e,tableKey,key,()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,opts)));
+      attachDrag(th, key, tableKey, ()=>renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts));
+      attachResize(th, key, tableKey, table, withChk);
     });
-    const chkFilterBtn = thead.querySelector('.chkFilterBtn');
-    if(chkFilterBtn) chkFilterBtn.addEventListener('click', e=>{
-      e.stopPropagation();
-      openCheckFilter(tableKey, chkFilterBtn, opts.rerenderOuter);
-    });
-    // v6.34 — "hepsini seç" kutusuna SAĞ TIK: Tümü → İşaretliler → İşaretsizler
-    // sırasıyla döner. Sol tık (hepsini seç/bırak) davranışı değişmez. Dinleyici
-    // başlık hücresinin tamamına konur ki kutunun 1-2 piksel yanına basmak da işe
-    // yarasın; ▾ düğmesi kendi panelini açmaya devam ettiği için dışarıda tutulur.
-    const chkTh = thead.querySelector('.chkTh');
-    const cycleFromEvent = e=>{
-      if(e.target && e.target.closest && e.target.closest('.chkFilterBtn')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const rerender = opts.rerenderOuter || (()=>renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts));
-      cycleCheckFilter(tableKey, rerender);
-    };
-    if(chkTh) chkTh.addEventListener('contextmenu', cycleFromEvent);
+    if(withChk){
+      const selAll = document.getElementById(`${tableId}_selAll`);
+      const allChecked = fullRows.length>0 && fullRows.every(r=>selectionHasId(selSet,r._id));
+      selAll.checked = allChecked;
+      selAll.setAttribute('aria-label',appLang==='en'?'Select all matching rows':'Tüm eşleşen satırları seç');
+      selAll.addEventListener('change', ()=>{
+        fullRows.forEach(r=>selectionSetId(selSet,r._id,selAll.checked));
+        // Satır seçimi elle işaretlenince eski hücre/aralık seçimi otomatik geçersiz
+        // sayılır: aksi halde Kopyala hâlâ bayat tek hücreyi kopyalar (bkz. clear()).
+        if(selSet.size>0) window.BLGridClipboard?.clear?.(tableId);
+        renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts);
+        notifySelectionChange();
+      });
+      const chkFilterBtn = thead.querySelector('.chkFilterBtn');
+      if(chkFilterBtn) chkFilterBtn.addEventListener('click', e=>{
+        e.stopPropagation();
+        openCheckFilter(tableKey, chkFilterBtn, opts.rerenderOuter);
+      });
+      // v6.34 — "hepsini seç" kutusuna SAĞ TIK: Tümü → İşaretliler → İşaretsizler
+      // sırasıyla döner. Sol tık (hepsini seç/bırak) davranışı değişmez. Dinleyici
+      // başlık hücresinin tamamına konur ki kutunun 1-2 piksel yanına basmak da işe
+      // yarasın; ▾ düğmesi kendi panelini açmaya devam ettiği için dışarıda tutulur.
+      const chkTh = thead.querySelector('.chkTh');
+      const cycleFromEvent = e=>{
+        if(e.target && e.target.closest && e.target.closest('.chkFilterBtn')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rerender = opts.rerenderOuter || (()=>renderFullTable(tableId, tableKey, fullRows, sortState, onSort, opts));
+        cycleCheckFilter(tableKey, rerender);
+      };
+      if(chkTh) chkTh.addEventListener('contextmenu', cycleFromEvent);
+    }
+  }else if(withChk){
+    document.getElementById(tableId+'_selAll').checked=fullRows.length>0&&fullRows.every(r=>selectionHasId(selSet,r._id));
   }
 
   // Büyük tabloları tek uzun görevde DOM'a basmak yerine ilk görünür bölümü hemen,
@@ -9374,19 +9393,26 @@ function quickSeasonEntries(counts){
     .sort((a,b)=>compareSeasonValues(a[0],b[0]));
 }
 function sortRows(rows,key,dir){
+  if(rows.length<2)return [...rows];
   const privateKey=(COLS_BY_TABLE.cp||[]).some(col=>col.k===key&&col.personalNote)
     ||(COLS_BY_TABLE.orders||[]).some(col=>col.k===key&&col.personalNote);
-  return [...rows].sort((a,b)=>{
-    let x=privateKey?readPrivateOrderNote(a,key):a[key], y=privateKey?readPrivateOrderNote(b,key):b[key];
-    if(key==='Priority')return (priorityRank(x)-priorityRank(y))*dir;
-    if(String(key).toLocaleLowerCase('tr-TR')==='season') return BLBusinessRules.compareChronologicalValues(x,y,dir);
-    const column=(COLS_BY_TABLE.cp||[]).find(item=>item.k===key)||(COLS_BY_TABLE.orders||[]).find(item=>item.k===key);
-    const schema=columnSchemaFor(column||{k:key},rows);
-    const sx=schema&&schema.sortValue(x), sy=schema&&schema.sortValue(y);
-    if(sx!=null && sy!=null && schema&&schema.sortType==='number') return (sx-sy)*dir;
-    if(sx!=null && sy!=null && schema&&schema.sortType==='date') return (sx-sy)*dir;
-    return BLBusinessRules.compareChronologicalValues(x,y,dir);
+  const priority=key==='Priority';
+  const season=String(key).toLocaleLowerCase('tr-TR')==='season';
+  const column=(COLS_BY_TABLE.cp||[]).find(item=>item.k===key)||(COLS_BY_TABLE.orders||[]).find(item=>item.k===key);
+  const schema=priority||season?null:columnSchemaFor(column||{k:key},rows);
+  const typed=schema&&(schema.sortType==='number'||schema.sortType==='date');
+  // Anahtarları yalnız bu sıralama boyunca tut. Satır düzenlemeleri ve kişisel
+  // notlar sonraki çağrıda yeniden okunur, kaynak satırlara alan eklenmez.
+  const entries=rows.map(row=>{
+    const value=privateKey?readPrivateOrderNote(row,key):row[key];
+    const rank=priority?priorityRank(value):typed?schema.sortValue(value):null;
+    return {row,value,rank};
   });
+  entries.sort((a,b)=>{
+    if(a.rank!=null&&b.rank!=null)return (a.rank-b.rank)*dir;
+    return BLBusinessRules.compareChronologicalValues(a.value,b.value,dir);
+  });
+  return entries.map(entry=>entry.row);
 }
 /* Boş tablo yönlendirmesi: kaynakta hiç satır yoksa Veri Yönetimi'ne, filtreler
    her şeyi eliyorsa filtre temizlemeye yönlendirir. Tablo başlığı ve araç
@@ -11590,10 +11616,8 @@ function classifyDtrByManufacturer(manufacturer){
 }
 window.classifyDtrByManufacturer=classifyDtrByManufacturer;
 function turknorm(s){
-  let x = String(s==null?'':s).toUpperCase();
-  const pairs = [['İ','I'],['I','I'],['Ş','S'],['Ç','C'],['Ö','O'],['Ü','U'],['Ğ','G']];
-  pairs.forEach(([a,b])=>{ x = x.split(a).join(b); });
-  return x.replace(/\s+/g,' ').trim();
+  const ascii={'İ':'I','Ş':'S','Ç':'C','Ö':'O','Ü':'U','Ğ':'G'};
+  return String(s??'').toUpperCase().replace(/[İŞÇÖÜĞ]/g,ch=>ascii[ch]).replace(/\s+/g,' ').trim();
 }
 
 // SATIR ANAHTARI: Sipariş Kodu + Model Adı + Renk Kodu.
@@ -25111,8 +25135,17 @@ function kolHasVariantOverride(row,key){
   return api?.hasVariantOverride?api.hasVariantOverride(row,key):Boolean(row&&row.variantOverrides&&Object.prototype.hasOwnProperty.call(row.variantOverrides,key));
 }
 function kolEffectiveValue(row,key){
+  if(typeof kolRenderReader!=='undefined'&&kolRenderReader?.rows===kolRows)return kolRenderReader.read(row,key);
   const api=window.BLCollectionModelGroups;
   return api?.effectiveValue?api.effectiveValue(row,key,kolRows):(row?.[key]??'');
+}
+// Only index the current synchronous draw. Editors can replace parents in place.
+let kolRenderReader=null;
+function withKolValueReader(draw){
+  const previous=kolRenderReader;
+  const read=window.BLCollectionModelGroups?.createValueReader?.(kolRows);
+  kolRenderReader=read?{rows:kolRows,read}:null;
+  try{return draw();}finally{kolRenderReader=previous;}
 }
 function kolEffectiveEndeksmatikRow(row){
   if(!row)return row;
@@ -26092,10 +26125,11 @@ const KOL_SEARCH_KEYS=['plmId','modelKod','productMainDefinition','lisans','urun
 const _kolSearchCache=new WeakMap();
 function kolSearchHaystack(row){
   if(!row||typeof row!=='object')return '';
-  const signature=KOL_SEARCH_KEYS.map(key=>String(kolEffectiveValue(row,key)??'')).join('\u0001');
+  const values=KOL_SEARCH_KEYS.map(key=>String(kolEffectiveValue(row,key)??''));
+  const signature=values.join('\u0001');
   const cached=_kolSearchCache.get(row);
   if(cached?.signature===signature)return cached.value;
-  const value=KOL_SEARCH_KEYS.map(key=>norm(kolEffectiveValue(row,key)).toLowerCase()).join(' ');
+  const value=values.map(value=>norm(value).toLowerCase()).join(' ');
   _kolSearchCache.set(row,{signature,value});
   return value;
 }
@@ -26120,14 +26154,14 @@ window.BLTableSearch.searchSpace=tableSearchSpace;
    kip metni kullanılır ('' | 'checked' | 'unchecked'), böylece davranış ve
    kayıtlı değerlerin normalleştirilmesi tek yerden yönetilir. */
 let kolCheckFilter = '';
-function kolCompareRowsForActiveSort(a,b,rowsForSchema){
+function kolCompareRowsForActiveSort(a,b,rowsForSchema,prepared){
   if(!kolSort.key)return 0;
-  const col=kolColDefs().find(c=>c.k===kolSort.key);
+  const col=prepared?prepared.col:kolColDefs().find(c=>c.k===kolSort.key);
   let x=kolSort.key==='exToRetail'?kolExToRetailDays(a):kolEffectiveValue(a,kolSort.key);
   let y=kolSort.key==='exToRetail'?kolExToRetailDays(b):kolEffectiveValue(b,kolSort.key);
   if(kolSort.key==='season'||kolSort.key==='inStoreMonth') return BLBusinessRules.compareChronologicalValues(x,y,kolSort.dir);
   if(col?.checklist) return (KOL_CHECKLIST_STATUSES.indexOf(kolChecklistStatus(x))-KOL_CHECKLIST_STATUSES.indexOf(kolChecklistStatus(y)))*kolSort.dir;
-  const schema=columnSchemaFor(col,rowsForSchema||[]);
+  const schema=prepared?prepared.schema:columnSchemaFor(col,rowsForSchema||[]);
   if(schema&&(schema.sortType==='number'||schema.sortType==='date')){ x=schema.sortValue(x); y=schema.sortValue(y); }
   else if(col?.qty){ x=kolParseQuantityNum(x); y=kolParseQuantityNum(y); }
   else if(col?.money||col?.percent||col?.hologram){ x=kolParseMoneyNum(x); y=kolParseMoneyNum(y); }
@@ -26169,16 +26203,18 @@ function kolGroupAwareOrder(rows){
   const parentOf=block=>block.rows.find(row=>row.modelGroupRole==='parent')||block.allMembers?.find?.(row=>row.modelGroupRole==='parent')||block.rows[0];
   if(kolSort.key){
     const colorSpecific=kolIsColorSpecific(kolSort.key);
+    const col=kolColDefs().find(c=>c.k===kolSort.key);
+    const prepared={col,schema:col?.checklist||['season','inStoreMonth'].includes(kolSort.key)?null:columnSchemaFor(col,source)};
     blocks.forEach(block=>{
       if(block.rows.length<2)return;
       const parent=block.rows.find(row=>row.modelGroupRole==='parent');
       const variants=block.rows.filter(row=>row!==parent);
-      if(colorSpecific)variants.sort((a,b)=>kolCompareRowsForActiveSort(a,b,source)||((sourceIndex.get(String(a.id))??0)-(sourceIndex.get(String(b.id))??0)));
+      if(colorSpecific)variants.sort((a,b)=>kolCompareRowsForActiveSort(a,b,source,prepared)||((sourceIndex.get(String(a.id))??0)-(sourceIndex.get(String(b.id))??0)));
       else variants.sort((a,b)=>(sourceIndex.get(String(a.id))??0)-(sourceIndex.get(String(b.id))??0));
       block.rows=parent?[parent,...variants]:variants;
     });
     blocks.sort((a,b)=>{
-      const cmp=kolCompareRowsForActiveSort(parentOf(a),parentOf(b),source);
+      const cmp=kolCompareRowsForActiveSort(parentOf(a),parentOf(b),source,prepared);
       return cmp||a.firstIndex-b.firstIndex;
     });
   }else{
@@ -28216,8 +28252,9 @@ function openKolQuickFiltersEditor(anchor){
 }
 function kolQuickScoped(excludeKey){
   const q = parseTableSearchTerms(document.getElementById('kolSearch').value);
+  const filters=Object.entries(kolColFilters);
   return kolRows.filter(r=>{
-    const passesOthers = Object.entries(kolColFilters).every(([k,set])=>{
+    const passesOthers = filters.every(([k,set])=>{
       if(k===excludeKey) return true;
       if(!set || !set.size) return true;
       return set.has(kolFilterValue(r,k));
@@ -28705,12 +28742,15 @@ function renderKol(){
   // Background pricing and source events may render too. Keep the actual editor
   // attached after recalculating the model; refresh its projection on focusout.
   if(kolHasActiveRowEditor()){kolRemoteRenderPendingOwner=kolWorkspaceOwnerId;return;}
+  return withKolValueReader(renderKolTable);
+}
+function renderKolTable(){
   renderKolQuickFilters();
   renderKolScopeFilters();
   updateKolSendBtnState();
   const logicalRows=filteredKol(),rows=kolPresentationRows(logicalRows);
   renderKolEmptyState(logicalRows);
-  const kolStats=pageModelOptionStats(logicalRows),kolScopeText=`${pageModelOptionText(logicalRows)} · ${logicalRows.length} / ${kolRows.length} ${appLang==='en'?'rows':'satır'}`;
+  const kolScopeText=`${pageModelOptionText(logicalRows)} · ${logicalRows.length} / ${kolRows.length} ${appLang==='en'?'rows':'satır'}`;
   document.getElementById('kolCount').textContent=kolScopeText;
   const kolWorkspaceMeta=document.getElementById('kolWorkspaceMeta');
   if(kolWorkspaceMeta)kolWorkspaceMeta.textContent=kolScopeText;
