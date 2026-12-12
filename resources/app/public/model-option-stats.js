@@ -21,6 +21,9 @@
     // text cache evicted the repeatedly used model/colour labels every pass.
     const numericText=String(raw).trim();
     if(/^\d+$/.test(numericText))return numericText;
+    // ASCII içinde yalnız küçük i Türkçe büyük harf dönüşümü gerektirir.
+    // Benzersiz birleşik anahtarlarla kısa adların önbelleğini doldurma.
+    if(!/[i\u0080-\uffff]/.test(numericText))return numericText.replace(/\s+/g,' ').toUpperCase();
     let key=keyTextCache.get(raw);
     if(key===undefined){
       if(keyTextCache.size>=KEY_TEXT_CACHE_MAX)keyTextCache.clear();

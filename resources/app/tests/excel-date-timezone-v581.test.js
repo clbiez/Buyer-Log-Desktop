@@ -134,3 +134,16 @@ test('v5.81 SheetJS gidiş-dönüşü aynı takvim gününü verir', () => {
   assert.equal(value.getMonth(), 0);
   assert.equal(value.getDate(), 2);
 });
+
+test('raw source worksheets snap near-midnight dates in dense and sparse storage', () => {
+  const XLSX = require('xlsx');
+  for (const dense of [true, false]) {
+    const sheet = XLSX.utils.aoa_to_sheet([[1], [], [null, new Date(2026,0,1,23,59,4)]], {cellDates:true,UTC:true,dense});
+    const date = dense ? sheet['!data'][2][1] : sheet.B3;
+    date.w = 'stale';
+    assert.equal(dates.repairReadDateCells({Sheets:{source:sheet}}, XLSX), 1);
+    assert.equal(date.v.getTime(), new Date(2026,0,2).getTime());
+    assert.equal(date.w, undefined);
+    assert.equal(dates.repairReadDateCells({Sheets:{source:sheet}}, XLSX), 0);
+  }
+});

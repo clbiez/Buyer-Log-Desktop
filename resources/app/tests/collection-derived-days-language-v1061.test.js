@@ -8,7 +8,8 @@ const path = require('node:path');
 const APP = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
 
 test('v10.61 Koleksiyon türetilen gün hücresi seçili dili kullanır', () => {
-  const renderStart = APP.indexOf('function renderKol()');
+  assert.match(APP, /return withKolValueReader\(renderKolTable\)/);
+  const renderStart = APP.indexOf('function renderKolTable()');
   const renderEnd = APP.indexOf('\nfunction ', renderStart + 1);
   const render = APP.slice(renderStart, renderEnd);
 

@@ -16,7 +16,11 @@
     const viewport=wrap.getBoundingClientRect();
     const frozenEdge=thead.querySelector('tr.colRow th.frzLEdge');
     const freezeRight=frozenEdge?frozenEdge.getBoundingClientRect().right:viewport.left;
-    thead.querySelectorAll('tr.groupRow th[data-grp]').forEach(th=>{
+    // Measure every group before inserting or moving labels to avoid repeated layouts.
+    const groups=Array.from(thead.querySelectorAll('tr.groupRow th[data-grp]'),th=>({
+      th,result:computeTrack(th.getBoundingClientRect(),viewport,freezeRight,th.classList.contains('frzL'))
+    }));
+    groups.forEach(({th,result})=>{
       let label=th.querySelector(':scope > .blGroupFollowLabel');
       if(!label){
         const nodes=[...th.childNodes].filter(node=>node.nodeType===3&&node.textContent.trim());
@@ -26,7 +30,6 @@
         th.insertBefore(label,nodes[0]);
         nodes.forEach(node=>label.appendChild(node));
       }
-      const result=computeTrack(th.getBoundingClientRect(),viewport,freezeRight,th.classList.contains('frzL'));
       label.style.visibility=result.visible?'visible':'hidden';
       if(result.visible){
         label.style.maxWidth=result.maxWidth+'px';

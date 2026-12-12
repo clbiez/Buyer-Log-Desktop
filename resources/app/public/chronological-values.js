@@ -54,6 +54,7 @@
     }
     return parts;
   }
+  const textOrder = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
   function compareChronologicalValues(a, b, direction = 1) {
     const left = chronologyParts(a), right = chronologyParts(b), dir = direction < 0 ? -1 : 1;
     if (left && right) {
@@ -63,7 +64,7 @@
     // Unknown/blank values follow recognized periods in either direction. This
     // also gives mixed dynamic columns a transitive, deterministic total order.
     if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
-    return norm(a).localeCompare(norm(b), 'tr', { numeric: true, sensitivity: 'base' }) * dir;
+    return textOrder.compare(norm(a), norm(b)) * dir;
   }
   function compareSeasonLists(a, b) {
     const list = value => (Array.isArray(value) ? value : norm(value).split(/[,;|/]+/)).filter(value => norm(value)).slice().sort(compareChronologicalValues);

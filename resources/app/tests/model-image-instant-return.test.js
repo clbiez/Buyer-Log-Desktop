@@ -251,14 +251,14 @@ test('gizli sayfada yapılan sanal tablo çizimi son görünür kaydırma konumu
   assert.ok(sw.indexOf('flushDeferredRenderForTab(tab);') < sw.indexOf("document.getElementById('view-'+tab).classList.add('active');"), 'ertelenmiş çizim gizliyken (ucuz) çalışmaya devam eder');
 });
 
-test('sıcak tutma sıkıştırılmış bayt bütçesini aşmaz (büyük PLM görselleri)', async () => {
-  // 4000x5000 piksel ≈ 10 MB JPEG tahmini: 96 MB bütçede en fazla 9 görsel tutulur.
+test('sıcak tutma piksel bütçesini aşmaz (büyük PLM görselleri)', async () => {
+  // 4000x5000 RGBA ≈ 80 MB: 96 MiB bütçede en fazla 1 görsel tutulur.
   const { runtime } = runtimeHarness({ size: { w: 4000, h: 5000 } });
   const srcs = Array.from({ length: 20 }, (_, i) => `/api/collection-images/big_${i}`);
   for (const src of srcs) await runtime.load(src);
   const stats = runtime.stats();
   assert.ok(stats.warmBytes <= runtime.WARM_IMAGE_BYTE_BUDGET, `${stats.warmBytes} > bütçe`);
-  assert.equal(stats.warm, Math.floor(runtime.WARM_IMAGE_BYTE_BUDGET / (4000 * 5000 * 0.5)));
+  assert.equal(stats.warm, Math.floor(runtime.WARM_IMAGE_BYTE_BUDGET / (4000 * 5000 * 4)));
   assert.equal(runtime.isWarm(srcs[0]), false, 'en eski düşer');
   assert.equal(runtime.isWarm(srcs.at(-1)), true);
   assert.equal(runtime.stats().loaded, 20, 'yüklendi bilgisi bütçeden bağımsız korunur');
@@ -297,7 +297,8 @@ test('"prior" hücre gerçek kaynakla eager basılır, yüklenemezse yer tutucuy
   assert.match(APP, /collectionImageKnown==='prior'\?'loading="eager" fetchpriority="auto" data-bl-image-prior="1"'/);
   assert.match(APP, /if\(img\.dataset\.blImagePrior==='1'&&img\.dataset\.blImageLoaded!=='1'\)\{watchPriorImage\(img\);return;\}/);
   const runtime = APP.slice(APP.indexOf('const watchPriorImage='), APP.indexOf('const tableImageSource='));
-  assert.match(runtime, /forgetKnown\(src\);failed\.set\(src,Date\.now\(\)\+NEGATIVE_CACHE_TTL\)/);
+  assert.match(runtime, /forgetKnown\(src\);rememberFailed\(src\)/);
+  assert.match(APP.slice(APP.indexOf('const rememberFailed='),APP.indexOf('const rememberLoaded=')), /failed\.set\(src,Date\.now\(\)\+NEGATIVE_CACHE_TTL\)/);
   assert.match(runtime, /img\.src=kolImagePlaceholderSvg\(\)/);
 });
 
@@ -308,4 +309,26 @@ test('optimize ucu görseli aynı ref altında yerinde değiştirmez (immutable 
   assert.match(route, /res\.status\(410\)/);
   assert.match(route, /MODEL_IMAGE_IN_PLACE_REPLACE_RETIRED/);
   assert.doesNotMatch(SERVER, /replaceCollectionImage\(/, 'sunucu hiçbir yolda yerinde değiştirme çağırmaz');
+});
+
+test('an oversized decoded image is displayed without pinning it in memory', async () => {
+  const {runtime,created}=runtimeHarness({size:{w:6000,h:5000}});
+  const src='/api/collection-images/large';
+  await runtime.load(src);
+  assert.equal(runtime.isLoaded(src),true);
+  assert.equal(runtime.isWarm(src),false);
+  assert.equal(runtime.stats().warmBytes,0);
+  assert.equal(created[0].onload,null);
+});
+
+test('failed image references are bounded in long sessions', async () => {
+  const {runtime,created}=runtimeHarness({autoLoad:false});
+  for(let i=0;i<2100;i++){
+    const result=runtime.load('/api/collection-images/missing'+i);
+    created.at(-1).onerror();
+    await assert.rejects(result);
+  }
+  assert.equal(runtime.failed.size,2048);
+  assert.equal(runtime.failed.has('/api/collection-images/missing0'),false);
+  assert.equal(runtime.failed.has('/api/collection-images/missing2099'),true);
 });

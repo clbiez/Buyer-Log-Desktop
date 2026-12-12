@@ -7,10 +7,78 @@
     "en": "UI transitions and balanced sidebar navigation"
   },
   "summary": {
-    "tr": "Overview sayfaları sekmeler, nokta göstergeleri, ok tuşları veya trackpad ile değiştirildiğinde içerik geçiş yönünden kayarak gelir. Hızlı geçişlerde önceki hareket iptal edilir; düzenleme sırasında, hareket kapalıyken veya azaltılmış hareket tercihinde sayfa anında açılır. Giriş, genel kültür ve Buyer Log çalışma alanı arasındaki geçişler de tema efektindeki gibi sırayla katlanan üçgenlerle açılır. Dar menü simgeleri ortalandı. Genişlemede satır konumları korunur; klavyeyle gezinme, uzun etiketler ve Görünüm menüsü iyileştirildi. Karanlık temadaki açılır yüzeyler ve geçici genişleyen sol navigasyon artık aynı aydınlık gölge rengini kullanır. Koleksiyon Previous Season, LFL ve Sezon Etkisi referansları yeniden girişte ve diğer kaynaklar yenilendiğinde korunur; yalnız başarılı manuel yenileme kayıtlı değerleri değiştirir.",
-    "en": "When switching Overview pages using tabs, dots, arrow keys or a trackpad, content slides in from the navigation direction. Rapid navigation cancels the previous slide; pages open immediately during editing, when motion is off or when reduced motion is preferred. Transitions from sign-in to trivia and into the Buyer Log workspace also use the same triangles folding in sequence as the theme effect. Collapsed menu icons are centered. Rows keep their positions during expansion; keyboard navigation, long labels and the Appearance menu have been improved. Floating surfaces and the temporarily expanded sidebar now share the same light shadow color in dark mode. Collection Previous Season, LFL and Season Impact references survive sign-in and refreshes of other sources; only a successful manual refresh replaces saved values."
+    "tr": "Siparişler ve CP’de sıralama ve sayfa geçişleri hızlandı. CP kontrol listesi, Koleksiyon araması ve Excel kaynaklarının okunması hızlandı. Büyük görseller için ayrılan önbellek artık piksel boyutunu da hesaba katıyor. Overview sayfaları sekmeler, nokta göstergeleri, ok tuşları veya trackpad ile değiştirildiğinde içerik geçiş yönünden kayarak gelir. Hızlı geçişlerde önceki hareket iptal edilir; düzenleme sırasında, hareket kapalıyken veya azaltılmış hareket tercihinde sayfa anında açılır. Giriş, genel kültür ve Buyer Log çalışma alanı arasındaki geçişler de tema efektindeki gibi sırayla katlanan üçgenlerle açılır. Dar menü simgeleri ortalandı. Genişlemede satır konumları korunur; klavyeyle gezinme, uzun etiketler ve Görünüm menüsü iyileştirildi. Karanlık temadaki açılır yüzeyler ve geçici genişleyen sol navigasyon artık aynı aydınlık gölge rengini kullanır. Koleksiyon Previous Season, LFL ve Sezon Etkisi referansları yeniden girişte ve diğer kaynaklar yenilendiğinde korunur; yalnız başarılı manuel yenileme kayıtlı değerleri değiştirir.",
+    "en": "Sorting and paging are faster in Orders and CP. CP checklist preparation, Collection search and Excel source loading are faster. The image cache now accounts for pixel dimensions. When switching Overview pages using tabs, dots, arrow keys or a trackpad, content slides in from the navigation direction. Rapid navigation cancels the previous slide; pages open immediately during editing, when motion is off or when reduced motion is preferred. Transitions from sign-in to trivia and into the Buyer Log workspace also use the same triangles folding in sequence as the theme effect. Collapsed menu icons are centered. Rows keep their positions during expansion; keyboard navigation, long labels and the Appearance menu have been improved. Floating surfaces and the temporarily expanded sidebar now share the same light shadow color in dark mode. Collection Previous Season, LFL and Season Impact references survive sign-in and refreshes of other sources; only a successful manual refresh replaces saved values."
   },
   "changes": [
+    {
+      "id": "orders-cp-table-speed",
+      "type": "improvement",
+      "module": {"tr": "Siparişler ve CP", "en": "Orders and CP"},
+      "title": {"tr": "Büyük tablolarda daha hızlı sıralama ve sayfa geçişleri", "en": "Faster sorting and paging in large tables"},
+      "body": {
+        "tr": "Siparişler ve CP’de sıralama değerleri her satır için bir kez hazırlanır. Sıralanmış tabloda filtre değiştirirken ve model, opsiyon ve sipariş sayılarını hesaplarken daha az beklenir. Sayfa değiştirirken aynı sütun başlıkları korunur. Sabit sütun yoksa genişlik ölçümü atlanır.",
+        "en": "Orders and CP prepare sort values once per row. Changing filters on sorted tables and counting models, options and orders take less time. Changing pages keeps unchanged column headers in place and skips width measurements when no columns are frozen."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "orders-sorted-page.png",
+        "alt": {"tr": "Sipariş miktarına göre sıralanmış Siparişler tablosunun ikinci sayfası", "en": "Second page of Orders sorted by order quantity"},
+        "caption": {"tr": "30.000 demo siparişin 51–100 aralığı ve tablo toplamları.", "en": "Rows 51–100 and table totals for 30,000 demo orders."}
+      }
+    },
+    {
+      "id": "cp-checklist-opening-speed",
+      "type": "improvement",
+      "module": {"tr": "CP Takibi", "en": "CP Tracker"},
+      "title": {"tr": "CP kontrol listesi daha hızlı açılır", "en": "The CP checklist opens faster"},
+      "body": {
+        "tr": "CP açılırken aynı siparişin kontrol kuralları ve takım parçaları için tekrarlanan hesaplamalar azaltıldı. Başka bir kontrol hücresini okuyan kurallar, hücrelerin güncellenme sırasını izlemeye devam eder.",
+        "en": "CP now avoids repeated calculations for the same order’s checklist rules and set components during startup. Rules that read another checklist cell still follow the order in which cells are updated."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "cp-checklist-opening.png",
+        "alt": {"tr": "CP tablosunda onay, test ve kumaş hazırlığı sütunları", "en": "Approval, test and fabric readiness columns in CP"},
+        "caption": {"tr": "Demo siparişlerde geçerli kontroller ve bekleyen işler.", "en": "Applicable checks and pending work for demo orders."}
+      }
+    },
+    {
+      "id": "collection-filtered-models",
+      "type": "improvement",
+      "module": {"tr": "Koleksiyon", "en": "Collection"},
+      "title": {"tr": "Daha hızlı model araması ve sınırlı görsel önbelleği", "en": "Faster model search and a bounded image cache"},
+      "body": {
+        "tr": "Koleksiyon arama ve sıralama sırasında model bilgilerini her renk için tekrar taramaz. Siparişler, CP ve Koleksiyon’un ortak görsel önbelleği, büyük resimleri bellekte tutarken açılmış piksel boyutunu da hesaba katar.",
+        "en": "Collection reuses model information across color variants during search and sorting. The image cache shared by Orders, CP and Collection accounts for the decoded size of large pictures when keeping them in memory."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "collection-filtered-models.png",
+        "alt": {"tr": "Koleksiyon aramasında görselleriyle listelenen demo modeller", "en": "Demo models with images in Collection search results"},
+        "caption": {"tr": "1.000 demo kaydında aramayla eşleşen 100 satırın ilk sayfası.", "en": "First page of 100 matches across 1,000 demo records."}
+      }
+    },
+    {
+      "id": "excel-source-refresh",
+      "type": "improvement",
+      "module": {"tr": "Veri Yönetimi", "en": "Data Management"},
+      "title": {"tr": "Excel kaynakları daha az bellekle okunur", "en": "Excel sources load with less memory"},
+      "body": {
+        "tr": "Buyer Log, ASAS, Antrepo, LFL ve CP Update dosyalarını yenilerken hücrelerin ham değerlerini okur. Her hücre için ayrıca biçimlendirilmiş metin oluşturmadığı için büyük dosyalar daha kısa sürede işlenir.",
+        "en": "Buyer Log reads raw cell values when refreshing ASAS, Antrepo, LFL and CP Update files. Skipping formatted text generation for each cell reduces processing time for large files."
+      },
+      "visual": {
+        "kind": "screenshot",
+        "capture": "post-change",
+        "src": "excel-source-refresh.png",
+        "alt": {"tr": "Veri Yönetimi’nde Excel kaynakları ve yenileme seçenekleri", "en": "Excel sources and refresh controls in Data Management"},
+        "caption": {"tr": "Demo ASAS, Antrepo ve LFL kaynakları için Excel seçili.", "en": "Excel is selected for the demo ASAS, Antrepo and LFL sources."}
+      }
+    },
     {
       "id": "collection-lfl-durable-references",
       "type": "fix",

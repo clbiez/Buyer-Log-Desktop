@@ -25,7 +25,7 @@ const { parseLFLWorkbook } = require('../server/lib/lfl');
 
 const FIX = path.join(__dirname, 'fixtures');
 
-// excel-worker.js loadSources yolu: XLSX.readFile(path, { cellDates:false, raw:true })
+// Sparse reference for comparison with the dense loadSources worker.
 function readRaw(file) {
   return XLSX.read(fs.readFileSync(path.join(FIX, file)), { type: 'buffer', cellDates: false, raw: true });
 }
@@ -133,4 +133,23 @@ test('LFL: skorla başlık tespiti; fob<=0, miktar<=0, boş ve eksik-boyut satı
   assert.equal(r5001.fob, 8.5);
   assert.equal(r5001.quantity, 1200);
   assert.equal(r5001.inStore, '2026-09-01');
+});
+
+test('dense Excel worker reads match the sparse raw parser for all source formats', async () => {
+  const { createExcelWorkerClient } = require('../server/excel-worker-client');
+  const client = createExcelWorkerClient({ maxWorkers: 1 });
+  const result = await client.runExcelTask('loadSources', {
+    asasPath: path.join(FIX, 'asas-sample.xlsx'),
+    antrepoPath: path.join(FIX, 'antrepo-sample.xlsx'),
+    cpupdatePath: path.join(FIX, 'cpupdate-sample.xlsx'),
+  });
+  assert.deepEqual(result.parsedAsas, parseASASWorkbook(readRaw('asas-sample.xlsx')));
+  // Worker messages use structured clone, which converts null-prototype maps to plain objects.
+  const antrepo = parseAntrepoWorkbook(readRaw('antrepo-sample.xlsx'));
+  assert.deepEqual(result.antrepoMap, structuredClone(antrepo));
+  const separate = await client.runExcelTask('parseAntrepoFile', { fullPath: path.join(FIX, 'antrepo-sample.xlsx') });
+  assert.deepEqual(separate, structuredClone({map:antrepo,meta:antrepo.__antrepoMeta}));
+  assert.deepEqual(result.cpupdate, parseCPUpdateWorkbook(readRaw('cpupdate-sample.xlsx')));
+  const lfl = await client.runExcelTask('parseLflFile', { fullPath: path.join(FIX, 'lfl-sample.xlsx') });
+  assert.deepEqual(lfl, parseLFLWorkbook(readRaw('lfl-sample.xlsx')));
 });

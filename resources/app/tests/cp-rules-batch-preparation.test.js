@@ -24,3 +24,37 @@ test('the next batch observes rule edits and does not leak prepared state to oth
  const other=Rules.normalizeRules([{id:'other',kind:'priority',conditions:[{field:'License',operator:'eq',value:'DEMO'}]}]);
  assert.deepEqual(Rules.evaluateOrder(analysis,{rules:other,preparedRules:Rules.prepareEvaluation(rules)}),Rules.evaluateOrder(analysis,{rules:other}));
 });
+
+test('checklist rules share component discovery within one evaluation and respect later edits',()=>{
+ const rules=Array.from({length:8},(_,i)=>Rules.normalizeRule({id:'sample'+i,kind:'checklist',enabled:true,
+   conditions:[{field:'@daysToLoad',operator:'lte',value:60}]}));
+ let scans=0;
+ const sourceRow=new Proxy({Category:'Knit'}, {ownKeys(row){scans++;return Reflect.ownKeys(row);}});
+ const analysis={orderKey:'demo',sourceRow,daysToLoad:1,priority:'normal',signals:[]};
+ const options={rules,plmEvidence:()=>({state:'approved'})};
+ Rules.evaluateOrder(analysis,{...options,rules:rules.slice(0,1)});
+ const once=scans;
+ scans=0;
+ const result=Rules.evaluateOrder(analysis,options);
+ assert.equal(result.checklistState.sample7,'approved');
+ assert.equal(scans,once);
+ sourceRow.Category='Set';
+ assert.equal(Rules.evaluateOrder(analysis,options).checklistState.sample7,'open');
+ const answers={'demo::@set-components':{componentCount:2},'demo::sample7~part~A':{state:'rejected'}};
+ assert.equal(Rules.evaluateOrder(analysis,{...options,answers}).checklistState.sample7,'rejected');
+});
+
+test('checklist applicability resolves only dependencies and matches the full decision',()=>{
+ const analysis={sourceRow:{Category:'Knit'},orderKey:'demo',daysToLoad:1,priority:'normal',signals:[]};
+ const rules=Rules.normalizeRules([
+   {id:'first',kind:'checklist',enabled:true,conditions:[{field:'@daysToLoad',operator:'lte',value:60}]},
+   {id:'second',kind:'checklist',enabled:true,conditions:[{field:'@checklist:first',operator:'eq',value:'approved'}]},
+ ]);
+ const preparedRules=Rules.prepareEvaluation(rules);
+ for(const state of ['approved','rejected']){
+   const options={rules,preparedRules,answers:{'demo::first':{state}}};
+   const ids=Rules.evaluateOrder(analysis,options).customItems.map(item=>item.id);
+   assert.deepEqual(ids,state==='approved'?['first','second']:['first']);
+   assert.deepEqual(Rules.evaluateOrder(analysis,{...options,applicabilityOnly:true}),{itemIds:ids});
+ }
+});
