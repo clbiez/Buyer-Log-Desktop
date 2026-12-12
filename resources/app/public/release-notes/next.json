@@ -143,6 +143,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "design-integrity-audit-2026-12",
+      "type": "improvement",
+      "module": {
+        "tr": "Tüm modüller",
+        "en": "All modules"
+      },
+      "title": {
+        "tr": "Tasarım bütünlüğü: okunur durum etiketleri ve tek seçim görünümü",
+        "en": "Design integrity: readable status tags and one selection look"
+      },
+      "body": {
+        "tr": "Tüm modüller iki temada tarandı. Koleksiyon durum etiketlerinin metni artık her yerleşik renkte rahat okunur (\"Sipariş Onayda\" gibi açık renklerde kontrast düşüktü). Bölümlü seçicilerde seçili parça her ekranda aynı açık ton ve dikişle görünür; LCW AI yanıt biçimi ve Backlog grafik türü seçicisi de buna katıldı. Not Defteri, Koleksiyon sütun filtresi, CP kural stüdyosu, hızlı filtre başlıkları ve Genel Bakış saat panelindeki düğmeler dikiş aldı. LFL KPI, fiyat analizi ve LCW AI bağlam listesindeki küçük metinler ortak yazı ölçeğine çekildi; Otomasyonlar'da seçim bekleyen alan diğer modüllerdeki boş durum kartını kullanır. Veri ve davranış değişmedi.",
+        "en": "Every module was reviewed in both themes. Collection status tag text is now comfortably readable in every built-in colour (light colours such as \"Sipariş Onayda\" had low contrast). In segmented selectors the selected part looks the same on every screen, with the same light tone and stitch; the LCW AI answer format and the Backlog chart type selector now follow it too. Buttons in Notes, the Collection column filter, the CP rule studio, quick filter headings and the Overview clock panel gained the stitch. Small text in LFL KPIs, price analysis and the LCW AI context list now uses the shared type scale; in Automations the area waiting for a selection uses the same empty-state card as other modules. Data and behaviour are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

@@ -192,6 +192,38 @@ test('Stitch language is drawn only from the shared thread tokens',()=>{
  const raw=entries.filter(d=>!d.prop.startsWith('--')&&d.file!=='ui-tokens.css'&&(/\bdashed\b/.test(d.value)||/var\(--ui-thread(?:-strong|-on-ink)?\)/.test(d.value)&&/^(?:border|outline)/.test(d.prop)));
  assert.deepEqual(raw.map(d=>d.file+' '+d.selector+' '+d.prop+':'+d.value),[]);
 });
+// Tasarım bütünlüğü denetimi (2026-12-12, DESIGN_SYSTEM.md §10.2): segmentin seçili parçası tek
+// görünümdür ve dikişi kanonik segment listesinin tamamını kapsar; akışkan yazı boyutu iki ölçek
+// tokenı arasında kalır; Koleksiyon durum metni yerleşik paletin her renginde iki temada okunur.
+test('Design-integrity audit: segments, fluid type and status tag contrast stay on the system',()=>{
+ const css=read('ui-components.css');
+ const list=re=>{const m=css.match(re);assert.ok(m,String(re));return m[1].split(',');};
+ const segments=list(/html:root\[data-ui-system="manifest"\] :is\(([^)]*)\) > button:is\(\.isActive,/);
+ const stitched=new Set(list(/html\[data-ui-system="manifest"\] :is\((\.bpaSeg2,\.gfSegment,[^)]*)\)>button:is\(\.active,/));
+ const tabs=list(/html:root\[data-ui-system="manifest"\] :is\((\.ovHomePager,[^)]*)\) > button \{/);
+ // .lcChips çipleri küçük etiket dikişini taşır; sayfa sayacı ve teklif sekmeleri kimlikle listelenir.
+ const missing=[...segments,...tabs].filter(g=>g!=='.lcChips'&&!stitched.has(g)&&!stitched.has(g.replace(/^\.(quotationStatusTabs|ovHomePager)$/,'#$1')));
+ assert.deepEqual(missing,[],'every segment group stitches its selected part');
+ const states=re=>{const m=css.match(re);assert.ok(m,String(re));return new Set(m[1].split(','));};
+ const tintStates=states(/:is\(\.ovPremiumSegment,[^)]*\) > button:is\(([^)]*\])\) \{background:var\(--ui-selected\)/);
+ const stitchStates=states(/:is\(\.bpaSeg2,\.gfSegment,[^)]*\)>button:is\(([^)]*\])\):not\(:focus-visible\)/);
+ assert.deepEqual([...tintStates].filter(x=>!stitchStates.has(x)),[],'stitch covers every selected-state spelling');
+ for(const g of ['.lcwaiSeg','.lcSeg'])assert.ok(segments.includes(g),g+' uses the shared selected look');
+ assert.ok(!/\.lcwaiSeg button\.is-active\s*\{[^}]*--ui-accent/.test(css),'no module-local filled active segment');
+ const fluid=entries.filter(d=>d.file==='ui-components.css'&&/^font(-size)?$/.test(d.prop)&&d.value.includes('clamp('));
+ assert.ok(fluid.length>=3);
+ for(const d of fluid){const m=d.value.match(/clamp\(([^,]+),[^,]+,([^)]+\)?)\)/);assert.ok(m&&/^var\(--ui-font-/.test(m[1].trim())&&/^var\(--ui-font-/.test(m[2].trim()),d.selector+' fluid size is bounded by scale tokens');}
+ const share=(prop,base)=>{const m=css.match(new RegExp('td\\.kolStatusTd select\\.kolStatusNoArrow \\{[^}]*'+prop+':color-mix\\(in srgb,var\\(--kol-status-color\\) (\\d+)%,var\\(--ui-'+base+'\\)\\)'));assert.ok(m,prop);return +m[1]/100;};
+ const fgShare=share('(?<!-)color','text'),bgShare=share('background-color','surface');
+ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));
+ const lum=c=>c.map(v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;}).reduce((t,v,i)=>t+v*[0.2126,0.7152,0.0722][i],0);
+ const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
+ const tokens=read('ui-tokens.css'),texts=[...tokens.matchAll(/--ui-text:(#[0-9a-f]{6})/g)].map(m=>m[1]),surfaces=[...tokens.matchAll(/--ui-surface:(#[0-9a-f]{6})/g)].map(m=>m[1]);
+ assert.equal(texts.length,2);assert.equal(surfaces.length,2);
+ const palette=[...read('collection-status-catalog.js').matchAll(/color:'(#[0-9A-Fa-f]{6})'/g)].map(m=>m[1]);
+ assert.ok(palette.length>=12);
+ for(let t=0;t<2;t++)for(const c of palette){const fg=mix(hex(c),hex(texts[t]),fgShare),bg=mix(hex(c),hex(surfaces[t]),bgShare);assert.ok(ratio(fg,bg)>=4.5,`${c} status text ${ratio(fg,bg).toFixed(2)}:1 (${t?'dark':'light'})`);}
+});
 // Kontroller (DESIGN_SYSTEM.md §10.2): her kontrol türü dikişini tek ortak kuraldan alır ve
 // dikiş odak göstergesi değildir; etkileşimli kontrolde odakta yerini odak halkasına bırakır.
 test('Controls take their stitch from one shared rule each and yield to the focus ring',()=>{

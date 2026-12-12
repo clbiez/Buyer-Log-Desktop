@@ -78,7 +78,9 @@ test('status badge is theme-token based and uses status color only as a semantic
   assert.match(badge,/border:0 !important/);
   assert.match(badge,/background-image:var\(--ui-tag-hole\),var\(--ui-stitch-run-tone\),var\(--ui-stitch-run-tone\) !important/);
   assert.match(badge,/background-color:color-mix\(in srgb,var\(--kol-status-color\) 12%,var\(--ui-surface\)\)/);
-  assert.match(badge,/color:color-mix\(in srgb,var\(--kol-status-color\) 72%,var\(--ui-text\)\)/);
+  // Tasarım bütünlüğü denetimi (2026-12-12): %72 payda açık temada "Sipariş Onayda" 3.44:1 idi;
+  // %55 pay yerleşik paletin tamamında iki temada ≥4.5:1 verir (ui-manifest-contract.test.js hesaplar).
+  assert.match(badge,/color:color-mix\(in srgb,var\(--kol-status-color\) 55%,var\(--ui-text\)\)/);
   assert.doesNotMatch(badge,/gradient\(|box-shadow/);
   assert.doesNotMatch(CSS,/#kolTable td\.kolStatusTd\{background-color/,'status cell must not flood the whole cell');
   const layout=fs.readFileSync(path.join(ROOT,'public','app.css'),'utf8');
