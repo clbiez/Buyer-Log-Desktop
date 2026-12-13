@@ -77,6 +77,11 @@
  /* Melanj nötrler (ton 200) + petrol vurgu: Buyer Log'un kendi tasarım dili (DESIGN_SYSTEM.md §2, §10). */
  --ui-canvas:#e8edee;--ui-rail:#f1f7f7;--ui-surface:#fcfefe;--ui-surface-soft:#f1f7f7;--ui-surface-strong:#e1e6e7;
  --ui-text:#172425;--ui-text-secondary:#3d4b4b;--ui-text-muted:#586768;
+ /* Açılır liste oku (§10.2): i-chevron-down ikonunun tek görseli; yerel select ve özel tetikleyiciler
+    aynı görseli zemin olarak çizer (maske katmanı yok). Çizgi rengi her temada --ui-text-muted
+    değeridir (ui-manifest-contract eşitliği denetler); simge setinden gelen oklar --ui-chevron-color alır. */
+ --ui-chevron-size:14px;--ui-chevron-color:var(--ui-text-muted);
+ --ui-chevron-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23586768' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5L12 16l6.5-6.5'/%3E%3C/svg%3E");
  --ui-accent:#0e6165;--ui-accent-hover:#0a4a4e;--ui-selected:#e2ecec;--ui-selected-ink:#0b5054;--ui-on-accent:#fff;
  --ui-success:#386e4f;--ui-success-bg:#e3ede6;--ui-danger:#a8453a;--ui-danger-bg:#f4e7e4;--ui-warning:#805f18;--ui-warning-bg:#f2ead6;
  /* Çizgi başlık (§10.2): başlık bantları yüzey zeminindedir; ayrımı alt çizgiler verir
@@ -132,6 +137,7 @@
  --ui-backdrop-tint:rgba(0,0,0,.12);
  --ui-canvas:#131717;--ui-rail:#232728;--ui-surface:#1d2122;--ui-surface-soft:#232728;--ui-surface-strong:#2f3434;
  --ui-text:#eaf0f0;--ui-text-secondary:#c9cfcf;--ui-text-muted:#a0a6a6;
+ --ui-chevron-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a6a6' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 9.5L12 16l6.5-6.5'/%3E%3C/svg%3E");
  --ui-accent:#74c7c5;--ui-accent-hover:#97d6d4;--ui-selected:#273131;--ui-selected-ink:#c8ecea;--ui-on-accent:#0a191a;
  --ui-success:#93c7a8;--ui-success-bg:color-mix(in srgb,var(--ui-success) 12%,var(--ui-surface));--ui-danger:#e39b94;--ui-danger-bg:color-mix(in srgb,var(--ui-danger) 12%,var(--ui-surface));--ui-warning:#d9ba7e;--ui-warning-bg:color-mix(in srgb,var(--ui-warning) 12%,var(--ui-surface));
  --ui-check-idle:#474b4c;--ui-row-divider:#2d3131;--ui-group-divider:#474b4c;--ui-field-border:#828787;

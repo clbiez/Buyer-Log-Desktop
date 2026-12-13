@@ -56,7 +56,7 @@
     const title = esc(sourceTitle(res));
     canEdit = (canEdit || row._canEditImportance === true) && row._canEditShared !== false;
     if (!canEdit) return `<td class="impTd" title="${title}">${chipHtml(res.tag, res.source)}</td>`;
-    return `<td class="editTd impTd"><button type="button" class="editCell impTrigger" data-id="${esc(row._id)}" data-table="${esc(tableKey || 'cp')}" aria-haspopup="listbox" aria-expanded="false" title="${title}">${chipHtml(res.tag, res.source)}<span class="delTypeChevron" aria-hidden="true">▾</span></button></td>`;
+    return `<td class="editTd impTd"><button type="button" class="editCell impTrigger" data-id="${esc(row._id)}" data-table="${esc(tableKey || 'cp')}" aria-haspopup="listbox" aria-expanded="false" title="${title}">${chipHtml(res.tag, res.source)}<span class="delTypeChevron uiChevron" aria-hidden="true"></span></button></td>`;
   }
 
   // İzin yanıtı geldiğinde yalnız görünür önem hücrelerini etkinleştirir; satır

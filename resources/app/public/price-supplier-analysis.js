@@ -189,12 +189,12 @@
   }
   function filterSelect(dim){
     const values=dataset?E.dimensionValues(dataset,dim):[];
-    if(!values.length)return `<div class="psaMultiFilter psaField isEmpty" title="${esc(t('noSourceData'))}"><span class="psaMultiCaption">${esc(dimLabel(dim))}</span><span class="psaMultiTrigger" aria-disabled="true"><span class="psaMultiLabel">${esc(t('noSourceData'))}</span><span class="psaMultiChevron" aria-hidden="true">▾</span></span></div>`;
+    if(!values.length)return `<div class="psaMultiFilter psaField isEmpty" title="${esc(t('noSourceData'))}"><span class="psaMultiCaption">${esc(dimLabel(dim))}</span><span class="psaMultiTrigger" aria-disabled="true"><span class="psaMultiLabel">${esc(t('noSourceData'))}</span><span class="psaMultiChevron uiChevron" aria-hidden="true"></span></span></div>`;
     const selected=filterValues(dim),selectedKeys=new Set(selected.map(value=>E.keyOf(value))),query=ui.filterSearch[dim]||'',queryKey=E.keyOf(query);
     const ordered=values.slice().sort((a,b)=>Number(selectedKeys.has(E.keyOf(b)))-Number(selectedKeys.has(E.keyOf(a))));
     const shown=values.filter(value=>!queryKey||E.keyOf(value).includes(queryKey)||E.keyOf(valueLabel(dim,value)).includes(queryKey)),summary=selected.length>1?`${selected.length} ${t('selected')}`:(selected[0]?valueLabel(dim,selected[0]):t('all'));
     return `<details class="psaMultiFilter psaField${selected.length?' isActive':''}" data-ps-filter-menu="${dim}"${ui.openFilter===dim?' open':''}>
-      <summary><span class="psaMultiCaption">${esc(dimLabel(dim))}</span><span class="psaMultiTrigger"><span class="psaMultiLabel">${esc(summary)}</span><span class="psaMultiChevron" aria-hidden="true">▾</span></span></summary>
+      <summary><span class="psaMultiCaption">${esc(dimLabel(dim))}</span><span class="psaMultiTrigger"><span class="psaMultiLabel">${esc(summary)}</span><span class="psaMultiChevron uiChevron" aria-hidden="true"></span></span></summary>
       <div class="psaMultiPanel blMotionOverlay">
         <input type="search" class="psaMultiSearch" data-ps-filter-search="${dim}" value="${esc(query)}" placeholder="${esc(t('filterSearch'))}" autocomplete="off">
         <div class="cfpHeader"><button type="button" class="cfpAll" data-ps-filter-bulk="all" data-ps-filter-dim="${dim}">${esc(t('selectAll'))}</button><button type="button" class="cfpAll" data-ps-filter-bulk="clear" data-ps-filter-dim="${dim}">${esc(t('clear'))}</button></div>
@@ -212,7 +212,7 @@
     const columns=E.columnKeys(dataset),query=E.keyOf(ui.columnSearch);
     const columnRows=columns.map(name=>{const key=E.keyOf(name),html=toggle(E.COLUMN_PREFIX+name,name,{search:key});return query&&!key.includes(query)?html.replace('<label ','<label hidden '):html;}).join('');
     const shown=columns.filter(name=>!query||E.keyOf(name).includes(query)).length;
-    return `<details class="psaFilterConfig" data-ps-filter-config${ui.configOpen?' open':''}><summary class="psaMultiTrigger psaFilterConfigTrigger">${icon('filter')}<span class="psaMultiLabel">${esc(t('filterConfig'))}</span><span class="psaMultiChevron" aria-hidden="true">▾</span></summary><div class="psaFilterConfigPanel">
+    return `<details class="psaFilterConfig" data-ps-filter-config${ui.configOpen?' open':''}><summary class="psaMultiTrigger psaFilterConfigTrigger">${icon('filter')}<span class="psaMultiLabel">${esc(t('filterConfig'))}</span><span class="psaMultiChevron uiChevron" aria-hidden="true"></span></summary><div class="psaFilterConfigPanel">
       <p class="psaFilterConfigHead">${esc(t('filterStandard'))}</p>${standard}
       ${columns.length?`<p class="psaFilterConfigHead">${esc(t('filterColumns'))}</p><input type="search" class="psaMultiSearch" data-ps-column-search value="${esc(ui.columnSearch)}" placeholder="${esc(t('columnSearch'))}" autocomplete="off"><div class="psaFilterConfigColumns">${columnRows}<p class="psaMultiEmpty" data-ps-column-empty${shown?' hidden':''}>${esc(t('noColumnMatch'))}</p></div>`:''}
     </div></details>`;

@@ -637,7 +637,7 @@
   <button class="navActionBtn" id="redoBtn" title="İleri al (Ctrl+Y)" data-i18n-title-tr="İleri al (Ctrl+Y)" data-i18n-title-en="Redo (Ctrl+Y)" disabled data-tb-priority="selection" data-tb-compact="icon"><svg class="ic"><use href="#i-arrow-forward-up"/></svg> <span data-i18n-tr="İleri" data-i18n-en="Redo">İleri</span></button>
   <button type="button" class="navActionBtn" id="cpCopyToKolBtn" title="Seçili siparişleri model ve MB ayına göre birleştirerek Koleksiyona aktar" data-i18n-title-tr="Seçili siparişleri model ve MB ayına göre birleştirerek Koleksiyona aktar" data-i18n-title-en="Import selected orders into Collection, grouped by model and MB month" disabled data-tb-priority="secondary"><svg class="ic"><use href="#i-copy-plus"/></svg> <span data-i18n-tr="Siparişlerden Koleksiyon Oluştur" data-i18n-en="Build Collection from Orders">Siparişlerden Koleksiyon Oluştur</span></button>
   <button class="navActionBtn" id="navCopy" title="Kopyala (başlıklarla) — Ctrl+C" data-i18n-title-tr="Kopyala (başlıklarla) — Ctrl+C" data-i18n-title-en="Copy with headers — Ctrl+C" data-tb-priority="secondary" data-tb-compact="icon"><svg class="ic"><use href="#i-copy"/></svg> <span data-i18n-tr="Kopyala" data-i18n-en="Copy">Kopyala</span></button>
-  <button class="navActionBtn gridClipboardMenuBtn" id="navCopyMenuBtn" type="button" title="Kopyalama seçenekleri" data-i18n-title-tr="Kopyalama seçenekleri" data-i18n-title-en="Copy options" aria-haspopup="menu" aria-expanded="false" data-tb-priority="secondary">▾</button>
+  <button class="navActionBtn gridClipboardMenuBtn" id="navCopyMenuBtn" type="button" title="Kopyalama seçenekleri" data-i18n-title-tr="Kopyalama seçenekleri" data-i18n-title-en="Copy options" aria-haspopup="menu" aria-expanded="false" data-tb-priority="secondary"><span class="uiChevron" aria-hidden="true"></span></button>
   <span id="gridSelectionStatus" class="gridSelectionStatus" aria-live="polite" data-tb-overflow="never"></span>
   <button class="navActionBtn" id="navExcelBtn" title="Ekrandaki tabloyu (filtre, sütun ve işaretleme seçimine göre) hücre biçimleriyle Excel'e aktar" data-tb-priority="secondary" data-tb-compact="icon"><svg class="ic"><use href="#i-file-export"/></svg><span id="navExcelBtnLabel">Excel'e Aktar</span></button>
   <span class="vfGroupLabel" id="vfSelLabel" data-i18n-tr="Seçilenler" data-i18n-en="Selected" aria-hidden="true">Seçilenler</span>
@@ -842,7 +842,7 @@
         <div class="ovCollectionSummaryHeaderActions">
           <div id="ovCollectionSummaryScope" class="ovCollectionSummaryScope">
             <span id="ovCollectionSummaryScopeLabel" class="ovCollectionSummaryScopeLabel" tabindex="0" role="button" title="Filtre sütununu değiştirmek için çift tıkla" data-i18n-title-tr="Filtre sütununu değiştirmek için çift tıkla" data-i18n-title-en="Double-click to change the filter column">Model Budget Month</span>
-            <button type="button" id="ovCollectionSummaryScopeTrigger" class="ovCollectionSummaryScopeTrigger" aria-haspopup="listbox" aria-expanded="false"><span id="ovCollectionSummaryScopeValue">Tümü</span><span class="ovCollectionScopeChevron" aria-hidden="true">▾</span></button>
+            <button type="button" id="ovCollectionSummaryScopeTrigger" class="ovCollectionSummaryScopeTrigger" aria-haspopup="listbox" aria-expanded="false"><span id="ovCollectionSummaryScopeValue">Tümü</span><span class="ovCollectionScopeChevron uiChevron" aria-hidden="true"></span></button>
             <div id="ovCollectionSummaryScopePopover" class="ovCollectionSummaryScopePopover" hidden></div>
           </div>
         </div>
@@ -889,15 +889,15 @@
         <div class="oabFilterBar">
           <div class="oabFilterField oabMultiField">
             <span class="oabFilterCaption" data-i18n-tr="Season" data-i18n-en="Season">Season</span>
-            <button type="button" class="oabMultiTrigger" id="oabSeasonTrigger" data-oab-multi="season" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="Season" title="Season" data-i18n-title-tr="Season" data-i18n-title-en="Season"><span class="oabMultiLabel" id="oabSeasonLabel">—</span><span class="oabMultiChevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="oabMultiTrigger" id="oabSeasonTrigger" data-oab-multi="season" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="Season" title="Season" data-i18n-title-tr="Season" data-i18n-title-en="Season"><span class="oabMultiLabel" id="oabSeasonLabel">—</span><span class="oabMultiChevron uiChevron" aria-hidden="true"></span></button>
           </div>
           <div class="oabFilterField oabMultiField">
             <span class="oabFilterCaption" data-i18n-tr="MAG" data-i18n-en="MAG">MAG</span>
-            <button type="button" class="oabMultiTrigger" id="oabMagTrigger" data-oab-multi="mag" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="MAG" title="MAG" data-i18n-title-tr="MAG" data-i18n-title-en="MAG"><span class="oabMultiLabel" id="oabMagLabel">—</span><span class="oabMultiChevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="oabMultiTrigger" id="oabMagTrigger" data-oab-multi="mag" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="MAG" title="MAG" data-i18n-title-tr="MAG" data-i18n-title-en="MAG"><span class="oabMultiLabel" id="oabMagLabel">—</span><span class="oabMultiChevron uiChevron" aria-hidden="true"></span></button>
           </div>
           <div class="oabFilterField oabMultiField">
             <span class="oabFilterCaption" data-i18n-tr="Buyer Group" data-i18n-en="Buyer Group">Buyer Group</span>
-            <button type="button" class="oabMultiTrigger" id="oabBuyerGroupTrigger" data-oab-multi="buyerGroup" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="Buyer Group" title="Buyer Group" data-i18n-title-tr="Buyer Group" data-i18n-title-en="Buyer Group"><span class="oabMultiLabel" id="oabBuyerGroupLabel">—</span><span class="oabMultiChevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="oabMultiTrigger" id="oabBuyerGroupTrigger" data-oab-multi="buyerGroup" disabled aria-haspopup="listbox" aria-expanded="false" aria-label="Buyer Group" title="Buyer Group" data-i18n-title-tr="Buyer Group" data-i18n-title-en="Buyer Group"><span class="oabMultiLabel" id="oabBuyerGroupLabel">—</span><span class="oabMultiChevron uiChevron" aria-hidden="true"></span></button>
           </div>
         </div>
       <!-- Maliyet, seçim yapıldıkça sunucudaki PLANDAN gelir: ekranda görünen
@@ -1097,7 +1097,7 @@
           <button type="button" id="cpChecklistRulesBtn" class="tbtn" data-tb-priority="utility" data-tb-compact="icon" title="Öncelik kurallarını ve etiketleri yönet" data-i18n-title-tr="Öncelik kurallarını ve etiketleri yönet" data-i18n-title-en="Manage priority rules and tags"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="Kurallar" data-i18n-en="Rules">Kurallar</span></button>
           <div class="toolbarMoreWrap blExcelWrap" id="cpExcelWrap" data-tb-priority="utility" data-tb-overflow="never">
             <button type="button" class="tbtn blExcelExport" id="cpExcelExportBtn" title="Tabloyu Excel'e aktar" data-i18n-title-tr="Tabloyu Excel'e aktar" data-i18n-title-en="Export table to Excel"><svg class="ic" aria-hidden="true"><use href="#i-file-export"/></svg></button>
-            <button type="button" class="tbtn blExcelTrigger gridClipboardMenuBtn" id="cpExcelBtn" title="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-tr="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-en="Create, import and template Excel workbooks" aria-haspopup="true" aria-expanded="false" aria-controls="cpExcelMenu">▾</button>
+            <button type="button" class="tbtn blExcelTrigger gridClipboardMenuBtn" id="cpExcelBtn" title="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-tr="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-en="Create, import and template Excel workbooks" aria-haspopup="true" aria-expanded="false" aria-controls="cpExcelMenu"><span class="uiChevron" aria-hidden="true"></span></button>
             <div class="toolbarMoreMenu blExcelMenu" id="cpExcelMenu" hidden>
               <div class="toolbarMoreLabel" data-i18n-tr="Excel oluştur" data-i18n-en="Create Excel">Excel oluştur</div>
               <span class="blExcelTableSlot" data-excel-table-slot hidden></span>
@@ -1282,7 +1282,7 @@
         <!-- "Excel": dışarı Excel üreten ve Excel alan işlemler tek çekmecede. Düğme kimlikleri ve işlevleri aynıdır. -->
         <div class="toolbarMoreWrap blExcelWrap" id="kolExcelWrap" data-tb-priority="utility" data-tb-overflow="never">
           <button type="button" class="tbtn blExcelExport" id="kolExcelExportBtn" title="Tabloyu Excel'e aktar" data-i18n-title-tr="Tabloyu Excel'e aktar" data-i18n-title-en="Export table to Excel"><svg class="ic" aria-hidden="true"><use href="#i-file-export"/></svg></button>
-          <button type="button" class="tbtn blExcelTrigger gridClipboardMenuBtn" id="kolExcelBtn" title="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-tr="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-en="Create, import and template Excel workbooks" aria-haspopup="true" aria-expanded="false" aria-controls="kolExcelMenu">▾</button>
+          <button type="button" class="tbtn blExcelTrigger gridClipboardMenuBtn" id="kolExcelBtn" title="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-tr="Excel oluştur, içe aktar ve şablonlar" data-i18n-title-en="Create, import and template Excel workbooks" aria-haspopup="true" aria-expanded="false" aria-controls="kolExcelMenu"><span class="uiChevron" aria-hidden="true"></span></button>
           <div class="toolbarMoreMenu blExcelMenu" id="kolExcelMenu" hidden>
             <div class="toolbarMoreLabel" data-i18n-tr="Excel oluştur" data-i18n-en="Create Excel">Excel oluştur</div>
             <span class="blExcelTableSlot" data-excel-table-slot hidden></span>
@@ -2054,7 +2054,7 @@
   function buildMenu(kind,label,selectId,ids){
     const select=document.getElementById(selectId); if(!bar||!select)return;
     const wrap=document.createElement('div');wrap.className='vfMenuWrap';wrap.dataset.vfKind=kind;wrap.id=kind==='view'?'vfViewMenuWrap':'vfFilterMenuWrap';
-    const trigger=document.createElement('button');trigger.type='button';trigger.className='vfMenuTrigger';trigger.dataset.vfKind=kind;trigger.textContent=label+' ▾';
+    const trigger=document.createElement('button');trigger.type='button';trigger.className='vfMenuTrigger';trigger.dataset.vfKind=kind;trigger.textContent=label;trigger.insertAdjacentHTML('beforeend','<span class="uiChevron" aria-hidden="true"></span>');
     const menu=document.createElement('div');menu.className='vfMenu';const actions=document.createElement('div');actions.className='vfActions';
     menu.appendChild(select);
     if(kind==='view'){const help=document.createElement('p');help.className='vfViewHelp';help.dataset.i18nTr='Görünüm; sütunları, satır sıklığını, filtreleri ve sıralamayı birlikte saklar. Son çalışma ekranı bu cihazda kişisel olarak hatırlanır.';help.dataset.i18nEn='A view saves columns, row density, filters and sorting together. Your last workspace is remembered personally on this device.';help.textContent=help.dataset.i18nTr;menu.appendChild(help);}

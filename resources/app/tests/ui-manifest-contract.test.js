@@ -224,6 +224,60 @@ test('Design-integrity audit: segments, fluid type and status tag contrast stay 
  assert.ok(palette.length>=12);
  for(let t=0;t<2;t++)for(const c of palette){const fg=mix(hex(c),hex(texts[t]),fgShare),bg=mix(hex(c),hex(surfaces[t]),bgShare);assert.ok(ratio(fg,bg)>=4.5,`${c} status text ${ratio(fg,bg).toFixed(2)}:1 (${t?'dark':'light'})`);}
 });
+// Açılır liste oku (DESIGN_SYSTEM.md §10.2): yerel select, özel tetikleyici ve menü düğmesi aynı
+// chevron'u taşır (eskiden yerel ⌄, ince ikon ve dolu ▾ yan yana duruyordu). Saat şeridi yarım çip
+// göstermez; Fiyat Masası boş listesi tek dilde yazar.
+test('Dropdown arrows share one chevron; clock strip hides overflow behind +N; pricing empty text is monolingual',()=>{
+ const tokens=read('ui-tokens.css'),markup=fs.readdirSync(PUBLIC).filter(f=>/\.(js|html)$/.test(f)&&!/^i18n-dictionary/.test(f)).map(f=>[f,read(f)]);
+ const icon=read('index.html').match(/<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="([^"]+)"\/><\/symbol>/);assert.ok(icon,'icon set owns the chevron path');
+ // Tek görsel: select ve özel tetikleyiciler aynı tokenı çizer; çizgi ikonun yoludur, rengi her temada --ui-text-muted.
+ const muted=[...tokens.matchAll(/--ui-text-muted:#([0-9a-f]{6})/g)].map(m=>m[1]);
+ const ink=[...tokens.matchAll(/--ui-chevron-image:url\("[^"]*stroke='%23([0-9a-f]{6})'[^"]*d='([^']+)'/g)].map(m=>{assert.equal(m[2],icon[1],'image draws the icon path');return m[1];});
+ assert.deepEqual(ink,muted,'chevron ink equals --ui-text-muted in each theme');
+ assert.doesNotMatch(tokens,/--ui-chevron-mask|--ui-select-chevron/,'one chevron image token, no mask layer');
+ assert.match(tokens,/--ui-chevron-color:var\(--ui-text-muted\)/);
+ // Yerel select oku katmanlı !important ile sahiplenilir: modül zemin kısayolları silemez.
+ const layered=entries.filter(d=>d.file==='ui-components.css'&&d.ancestors.includes('@layer bl-control-glyph'));
+ const image=layered.find(d=>d.prop==='background-image');assert.ok(image);assert.equal(image.value,'var(--ui-chevron-image)');
+ assert.equal(image.selector,'select:not([multiple],[size]:not([size="1"]),.kolStatusNoArrow)');
+ assert.ok(image.ancestors.includes('@media (forced-colors:none)'),'high-contrast mode keeps the native arrow');
+ assert.ok(layered.some(d=>d.prop==='appearance'&&d.value==='none'&&d.selector===image.selector));
+ assert.ok(layered.some(d=>d.prop==='padding-inline-end'&&d.selector===image.selector));
+ // Özel tetikleyiciler: glif metni yok; ok .uiChevron ya da ::after zemin görselidir.
+ const glyphContent=entries.filter(d=>d.prop==='content'&&/[▾⌄]/.test(d.value)&&!/\[open\]/.test(d.selector));
+ assert.deepEqual(glyphContent.map(d=>d.file+' '+d.selector),[],'dropdown pseudo-elements draw the shared image, not a glyph');
+ assert.deepEqual(entries.filter(d=>/mask/.test(d.prop)&&/chevron/.test(d.value)).map(d=>d.selector),[],'no chevron mask layer');
+ const shared=entries.filter(d=>d.file==='ui-components.css'&&d.prop==='background'&&d.value.startsWith('var(--ui-chevron-image)'));
+ assert.equal(shared.length,1);
+ // Karma özgüllüklü :is() korunur; her dal sağ uçta sıfır özgüllüklü :where() ön filtresi taşır (evrensel kovaya düşmez).
+ const branches=shared[0].selector.split(/,\s*(?=:is\()/);assert.equal(branches[0],'.uiChevron');
+ assert.deepEqual(branches.slice(1).map(b=>(b.match(/^:is\(\.kpiGroup>\.kpiGroupLabel,[^)]*\):where\(([^)]+)\)::after$/)||[])[1]),['.kpiGroupLabel','.profileSelectTrigger','summary']);
+ for(const cls of ['oabMultiChevron','psaMultiChevron','delTypeChevron','kolPeriodChevron','ovCollectionScopeChevron','trxCaret','cpaFieldChevron'])
+  for(const [file,text] of markup)for(const m of text.matchAll(new RegExp(`class="${cls}[^"]*"[^>]*>[^<]*</span>`,'g')))
+   assert.equal(m[0],`class="${cls} uiChevron" aria-hidden="true"></span>`,file+' '+cls+' is the shared empty chevron');
+ for(const [file,text] of markup){
+  // Sütun filtresi üçgeni (thFilterBtn) açılır liste oku değildir; kendi sözleşmesindedir.
+  const glyphTriggers=[...text.matchAll(/<(?:button|summary)\b[^>]*aria-haspopup="[^"]*"[^>]*>[^<]*[▾⌄]\s*</g)].map(m=>m[0]).filter(tag=>!tag.includes('thFilterBtn'));
+  assert.deepEqual(glyphTriggers,[],file+' menu trigger draws no glyph');
+  assert.doesNotMatch(text,/label\+' ▾'|\)\} ▾<\/(?:button|summary)>|">⌄<\/button>/,file+' text trigger draws no glyph');}
+ // Simge setinden çizilen oklar da aynı boyut/çizgi/rengi taşır; modül CSS'i ok boyutu yazmaz.
+ assert.match(read('ui-components.css'),/:is\(\[aria-haspopup\],\[popovertarget\],\.lflDimBtn,\.lflBreakdownBtn,\.dimFilterBtn\)>svg\.ic:has\(>use\[href="#i-chevron-down"\]\) \{flex:none;width:var\(--ui-chevron-size\) !important;height:var\(--ui-chevron-size\) !important;stroke-width:1\.75 !important;color:var\(--ui-chevron-color\) !important/);
+ assert.deepEqual(entries.filter(d=>/\.(lflDimChevron|dimChevron)\b/.test(d.selector)&&/^(width|height)$/.test(d.prop)&&d.file!=='ui-components.css').map(d=>d.file+' '+d.selector),[],'module CSS does not size dropdown chevrons');
+ // Saat şeridi: sığmayan çip alt satıra kayıp gizlenir, yerini paneli açan +N alır.
+ const home=read('overview-home.css'),pad=read('overview-launchpad.js');
+ assert.match(home,/\.ovClockChips\{[^}]*flex-wrap:wrap;[^}]*height:28px;overflow:clip;overflow-clip-margin:4px;\}/);
+ assert.doesNotMatch(home,/\.ovClockChips\{[^}]*overflow-x:auto/);
+ assert.match(home,/\.ovClockChip\.is-overflow\{visibility:hidden;\}/);assert.match(home,/\.ovClockMore\[hidden\]\{display:none;\}/);
+ assert.match(pad,/class="ovClockChip ovClockMore" popovertarget="'\+PANEL_ID\+'" aria-controls="'\+PANEL_ID\+'" hidden><\/button>/);
+ assert.match(pad,/new ResizeObserver\(entries=>\{for\(const entry of entries\)fitClockChips\(entry\.target\);\}\)/);
+ assert.match(pad,/observedBar=bar;fitObserver\.observe\(bar\)/);
+ assert.match(pad,/l==='en'\?' more clocks: show all':' saat daha: tümünü göster'/);
+ // Fiyat Masası boş liste metni: Türkçe tarafta "quotation" yok; arama sonucu ayrı söylenir.
+ const quotations=read('quotations.js'),start=quotations.indexOf('const byStatus={'),block=quotations.slice(start,quotations.indexOf('host.innerHTML=',start));
+ assert.ok(start>0);const pairs=[...block.matchAll(/qLang\('([^']*)','([^']*)'\)/g)];assert.equal(pairs.length,6);
+ for(const [,tr] of pairs)assert.doesNotMatch(tr,/quotation/i,tr);
+ assert.match(block,/parseTableSearchTerms\(query\)\.length\?qLang\('Aramayla eşleşen fiyat talebi yok\.'/);
+});
 // Kontroller (DESIGN_SYSTEM.md §10.2): her kontrol türü dikişini tek ortak kuraldan alır ve
 // dikiş odak göstergesi değildir; etkileşimli kontrolde odakta yerini odak halkasına bırakır.
 test('Controls take their stitch from one shared rule each and yield to the focus ring',()=>{

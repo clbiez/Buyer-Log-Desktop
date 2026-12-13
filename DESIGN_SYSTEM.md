@@ -498,6 +498,19 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
 - **Bölme başlığı ve boş çalışma alanı:** kenar listesi başlıkları (Fiyat Masası, Ön Maliyet,
   Otomasyonlar) gövde fontu, `--ui-font-2xs`, 700, büyük harf ve .06em aralıktır. Seçim bekleyen ana
   çalışma alanı `BLUI.stateView` yamasıdır; kenar listesinin boş satırı düz metindir.
+- **Açılır liste oku:** her açılır liste aynı oku taşır: simge setindeki `i-chevron-down` çizgisi,
+  tek görsel token `--ui-chevron-image` (çizgi rengi temanın `--ui-text-muted` değeri), `--ui-chevron-size`
+  (14px). Yerel tek satırlı `select` platform okunu bırakır (`appearance:none` + `--ui-chevron-image`,
+  sağ boşluk ok + `--ui-space-3`);
+  kural `@layer bl-control-glyph` içinde `!important`'tır, böylece modüllerin `background` kısayolu oku
+  silemez. Durum rozeti (`.kolStatusNoArrow`) oksuz, çoklu/liste kutusu select'ler ve Windows yüksek
+  kontrast (`forced-colors`) yerel çizimdedir. Özel tetikleyicide ok glif metni değildir: boş
+  `<span class="uiChevron" aria-hidden="true">` ya da tetikleyicinin `::after`'ı aynı görseli zemin olarak
+  çizer (maske katmanı yok); simge setinden gelen oklar da aynı boyutu (`--ui-chevron-size`), 1.75
+  çizgi kalınlığını ve `--ui-chevron-color` rengini alır; modül CSS'i ok boyutu yazmaz. Sütun filtresi
+  üçgeni, Backlog boyut filtresi ve ▸/▾ aç-kapa okları açılır liste değildir, kendi kurallarında kalır.
+- **Saat şeridi:** Genel Bakış saat şeridi tek satırdır; sığmayan çip yarım görünmez, alt satıra
+  kayıp gizlenir ve yerini saat panelini açan `+N` çipi alır (ölçüm yalnız şerit boyutu değişince).
 - **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
 - **Seçim kutusu:** boş kutu `--ui-surface` + `-strong` dikiş (tek sınır), işaretli/kısmi kutu
   `--ui-text` zemin + `-on-ink` dikiş. Tablo içindeki 14px kutular dahil tek bloktur; satır

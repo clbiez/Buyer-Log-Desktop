@@ -413,6 +413,24 @@
     try{panel.showPopover();}catch(_){}
   }
   function closePanel(){const panel=document.getElementById(PANEL_ID);if(panel&&panelOpen){try{panel.hidePopover();}catch(_){}}}
+  // Şeride sığmayan çipler gizlenir, sayıları "+N" çipinde gösterilir. Ölçüm yalnız şerit
+  // boyutu değişince (ResizeObserver) ya da şerit yeniden çizilince bir kez yapılır; saniyelik
+  // tick çip genişliğini değiştirmez. Gözlenen kap şerittir: +N çipi şeridin boyutunu değiştirmez.
+  let fitFrame=0,observedBar=null;
+  const fitObserver=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const entry of entries)fitClockChips(entry.target);}):null;
+  function scheduleChipFit(bar){if(fitFrame)return;fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitClockChips(bar);});}
+  function fitClockChips(bar){
+    const chips=bar.querySelector(':scope > .ovClockChips'),more=bar.querySelector(':scope > .ovClockMore');
+    if(!chips||!more||!bar.isConnected||!bar.getClientRects().length)return;
+    const items=[...chips.querySelectorAll(':scope > .ovClockChip')];
+    const wrapped=()=>{const top=items.length?items[0].offsetTop:0;return items.filter(item=>item.offsetTop>top);};
+    more.hidden=true;let hidden=wrapped();
+    if(hidden.length){more.hidden=false;hidden=wrapped();}
+    items.forEach(item=>item.classList.toggle('is-overflow',hidden.includes(item)));
+    if(!hidden.length)return;
+    const l=lang(),label=hidden.length+(l==='en'?' more clocks: show all':' saat daha: tümünü göster');
+    more.textContent='+'+hidden.length;more.title=label;more.setAttribute('aria-label',label);
+  }
   function render(){
     const host=document.getElementById('ovLaunchpad');if(!host)return;
     const panel=panelEl(host);
@@ -433,10 +451,12 @@
     }).join('');
     bar.innerHTML='<span class="ovClockBarDate"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span>'+esc(now.toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short'}))+'</span></span>'+
       '<div class="ovClockChips">'+(chips||'<span class="ovClockBarEmpty">'+esc(l==='en'?'No clocks selected':'Saat seçili değil')+'</span>')+'</div>'+
+      '<button type="button" class="ovClockChip ovClockMore" popovertarget="'+PANEL_ID+'" aria-controls="'+PANEL_ID+'" hidden></button>'+
       '<button type="button" class="ovClockBarToggle" popovertarget="'+PANEL_ID+'" aria-expanded="'+(panelOpen?'true':'false')+'" aria-controls="'+PANEL_ID+'" aria-label="'+esc(toggleLabel)+'" title="'+esc(toggleLabel)+'">'+
         '<span>'+esc(panelOpen?(l==='en'?'Close':'Kapat'):(l==='en'?'Details':'Detaylar'))+'</span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>';
     host.classList.toggle('is-open',panelOpen);
     panel.setAttribute('aria-label',toggleLabel);
+    if(fitObserver&&observedBar!==bar){observedBar=bar;fitObserver.observe(bar);}else scheduleChipFit(bar);
     // Açık görünüm (popover) yalnız açıkken çizilir; kapalıyken DOM'u boş kalır.
     if(!panelOpen){panel.replaceChildren();holidayRenderSeq++;tick();return;}
     const date=now.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric'});

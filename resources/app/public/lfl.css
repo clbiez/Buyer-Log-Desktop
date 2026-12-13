@@ -50,7 +50,7 @@
 .lflDimText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lflDimCount{min-width:17px;height:17px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;}
 .lflDimCount[hidden]{display:none!important;}
-.lflDimChevron{width:11px;height:11px;margin-left:auto;flex:none;}
+.lflDimChevron{margin-left:auto;flex:none;}
 .lflDimBtn[aria-expanded="true"] .lflDimChevron{transform:rotate(180deg);}
 .lflDimBtn.isTrialDisabled,.lflDimBtn:disabled{opacity:.48;cursor:not-allowed;}
 
@@ -673,7 +673,7 @@ body.lflPortfolioModalOpen{overflow:hidden;}
 #view-lfl .lflFacetBar .lflPeriodDimWrap .lflDateFieldSelect{height:calc(var(--ui-control-height,34px) - 4px);}
 #view-lfl .lflFacetBar .lflDimBtn{max-width:210px;padding:0 8px;gap:5px;}
 #view-lfl .lflFacetBar .lflDimBtn>.ic:first-child{width:12px;height:12px;}
-#view-lfl .lflFacetBar .lflDimChevron{width:10px;height:10px;margin-left:2px;}
+#view-lfl .lflFacetBar .lflDimChevron{margin-left:2px;}
 #view-lfl .lflPeriodDimWrap .lflDateFieldSelect{min-width:0;max-width:100px;padding:0 20px 0 8px;}
 #view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap){margin-left:7px;}
 #view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap)::before{content:"";position:absolute;left:-7px;top:4px;bottom:4px;width:1px;}
