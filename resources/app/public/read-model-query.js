@@ -64,7 +64,7 @@
   'use strict';
 
   const QUERY_VERSION=1;
-  const LIMITS=Object.freeze({maxLimit:1000,defaultLimit:200,maxFilters:64,maxValues:20000,maxFields:256,maxColumns:512,maxSums:32,maxGroupBy:4,maxGroups:500,maxSearchLength:4000,maxKeyLength:200});
+  const LIMITS=Object.freeze({maxLimit:1000,defaultLimit:200,maxFilters:64,maxValues:20000,maxFields:256,maxColumns:512,maxSums:32,maxGroupBy:4,maxGroups:500,maxSearchLength:4000,maxKeyLength:200,maxPinned:20,maxPinnedKeyLength:500});
   const OPS=Object.freeze(['eq','in','display-in','range','numeric','blank','not-blank']);
   const GRANULARITIES=Object.freeze(['year','month','week','day']);
   const NUMERIC_RULE_OPS=Object.freeze(['eq','neq','gt','gte','lt','lte','between','aboveAvg','belowAvg']);
@@ -328,7 +328,7 @@
   function validateQuery(raw){
     if(!isPlainObject(raw))throw invalid('query');
     if(raw.version!==QUERY_VERSION)throw invalid('version');
-    const known=new Set(['version','columns','filters','search','sort','offset','limit','fields','aggregates']);
+    const known=new Set(['version','columns','filters','search','sort','offset','limit','fields','aggregates','pinned']);
     for(const key of Object.keys(raw))if(!known.has(key))throw invalid(`unknown: ${key}`);
     const columns=new Map();
     if(raw.columns!=null){
@@ -422,8 +422,47 @@
         });
       }
     }
-    const query={version:QUERY_VERSION,columns,filters,search:searchSpec,sort,offset,limit,fields,aggregates};
+    const query={version:QUERY_VERSION,columns,filters,search:searchSpec,sort,offset,limit,fields,aggregates,pinned:validatePinned(raw.pinned)};
     validated.add(query);return query;
+  }
+  /* Kişisel sabitleme anahtarları (public/row-pins.js): sipariş satırı anahtarı listesi. */
+  function validatePinned(value){
+    if(value==null)return null;
+    if(!Array.isArray(value)||value.length>LIMITS.maxPinned)throw invalid('pinned');
+    const keys=[];
+    value.forEach((key,i)=>{
+      if(typeof key!=='string'||!key.trim()||key.length>LIMITS.maxPinnedKeyLength)throw invalid(`pinned[${i}]`);
+      if(!keys.includes(key))keys.push(key);
+    });
+    return keys.length?keys:null;
+  }
+  /* Sabitlenen satırlar sorgunun sırasını, penceresini ve toplamını DEĞİŞTİRMEZ; sonuca yalnız ek
+     bilgi gelir: filtreye uyan sabitlenenlerin sıralı sonuçtaki konumu, uymayanlar -1 ile etkin
+     sıralamada sona eklenir. Satır anahtarı sunucudan verilir (parse.js rowLineKey; burada ikinci
+     kez yazılmaz) ve veri kümesi satırı başına bir kez hesaplanıp saklanır (options.lineKeys). */
+  function collectPinned(source,ordered,keys,options){
+    const lineKeyOf=options&&options.lineKeyOf;
+    if(!keys||!keys.length||typeof lineKeyOf!=='function')return null;
+    const cache=options.lineKeys||null,want=new Set(keys),matched=options.isMatched;
+    const keyOf=row=>{
+      if(!cache)return String(lineKeyOf(row)||'');
+      let key=cache.get(row);if(key===undefined){key=String(lineKeyOf(row)||'');cache.set(row,key);}return key;
+    };
+    const inside=new Set(),outside=[],sourceIndex=new Map();
+    for(let i=0;i<source.length;i++){
+      const row=source[i];
+      if(!row||typeof row!=='object'||!want.has(keyOf(row)))continue;
+      sourceIndex.set(row,i);
+      if(matched(row))inside.add(row);else outside.push(row);
+    }
+    const hits=[];
+    if(inside.size)for(let i=0;i<ordered.length&&hits.length<inside.size;i++)if(inside.has(ordered[i]))hits.push({row:ordered[i],index:i});
+    const rest=outside.length>1&&typeof options.sortOutside==='function'?options.sortOutside(outside):outside;
+    return {
+      rows:[...hits.map(hit=>hit.row),...rest],
+      index:[...hits.map(hit=>hit.index),...rest.map(()=>-1)],
+      sourceIndex:row=>sourceIndex.get(row),
+    };
   }
 
   /* ---------------- imza (önbellek anahtarı) ---------------- */
@@ -549,6 +588,11 @@
     const windowRows=matched.slice(query.offset,query.offset+query.limit).map(row=>projectRow(row,indexes.get(row),query.fields));
     const result={rows:windowRows,total:matched.length,offset:query.offset,limit:query.limit,aggregates:aggregate(matched,query.aggregates)};
     if(options.includeOrder)result.order=matched.map(row=>indexes.get(row));
+    if(query.pinned){
+      const pinned=collectPinned(source,matched,query.pinned,{lineKeyOf:options.lineKeyOf,lineKeys:options.lineKeys,isMatched:row=>indexes.has(row),
+        sortOutside:list=>query.sort?sortRows(list,query.sort):list});
+      if(pinned)result.pinned={rows:pinned.rows.map(row=>projectRow(row,pinned.sourceIndex(row),query.fields)),index:pinned.index};
+    }
     return result;
   }
 
@@ -556,6 +600,6 @@
     QUERY_VERSION,LIMITS,OPS,DATE_KEYS,
     validateQuery,signature,runQuery,normalizeRows,sortRows,searchKeys,searchHaystack,
     // Parite testleri ve istemci entegrasyonu için düşük seviye yardımcılar.
-    internals:{norm,turknorm,toNum,coerceDateLoose,fmtDate,numericFilterValue,numericFilterRulePasses,cellPlainText,filterPasses,search},
+    internals:{norm,turknorm,toNum,coerceDateLoose,fmtDate,numericFilterValue,numericFilterRulePasses,cellPlainText,filterPasses,search,collectPinned},
   };
 });

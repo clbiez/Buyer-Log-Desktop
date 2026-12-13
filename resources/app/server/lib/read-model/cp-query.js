@@ -26,8 +26,10 @@
  *   {op:'cp-exf', periods:[...]}               hızlı Ex-factory dönemleri (VEYA)
  * ── SORGU (version 1) ───────────────────────────────────────────────────
  * { version:1, columns, search?, base:[f], groups:{pri,status,del,season,exf}:[f],
- *   today:'YYYY-MM-DD', sort?:{key,dir}, offset, limit, fields?:[key] }
- * Sonuç: { rows:[satır + _rowIndex], ids:[id], total, offset, limit, datasetRows }
+ *   today:'YYYY-MM-DD', sort?:{key,dir}, offset, limit, fields?:[key], pinned?:[satır anahtarı] }
+ * Sonuç: { rows:[satır + _rowIndex], ids:[id], total, offset, limit, datasetRows,
+ *   pinned?:{rows, ids, index:[sıralı sonuçtaki konum | -1 filtre dışı]} }
+ *   pinned: kişisel sabitleme (public/row-pins.js); sıra, pencere ve toplam değişmez.
  *   fields: yalnız bu alanlar (tümünü seç için kimlikler); verilmezse satırın tamamı.
  * ── YÜZEYLER (version 1) ────────────────────────────────────────────────
  * { version:1, columns, search?, base, groups, today, kpi?:true, sums?:[key],
@@ -114,7 +116,7 @@ function validateCommon(raw,known){
   return {head,columns:head.columns,search:head.search,base:compileSet(raw.columns,raw.base,'base'),groups,today:parseToday(raw.today)};
 }
 function validateCpQuery(raw){
-  const common=validateCommon(raw,new Set(['version','columns','search','base','groups','today','sort','offset','limit','fields']));
+  const common=validateCommon(raw,new Set(['version','columns','search','base','groups','today','sort','offset','limit','fields','pinned']));
   let sort=null;
   if(raw.sort!=null){
     if(!isPlainObject(raw.sort)||(raw.sort.dir!==1&&raw.sort.dir!==-1)||typeof raw.sort.key!=='string')throw invalid('sort');
@@ -128,7 +130,9 @@ function validateCpQuery(raw){
     if(!Array.isArray(raw.fields)||!raw.fields.length||raw.fields.length>shared.LIMITS.maxFields)throw invalid('fields');
     fields=[...new Set(raw.fields.map((key,i)=>{if(typeof key!=='string'||!key||key.length>shared.LIMITS.maxKeyLength||key==='__proto__')throw invalid(`fields[${i}]`);return key;}))];
   }
-  return {...common,sort,offset,limit,fields};
+  // Kişisel sabitleme anahtarları: WS1 doğrulayıcısıyla aynı sınır (en çok 20 sipariş satırı anahtarı).
+  const pinned=raw.pinned==null?null:shared.validateQuery({version:1,pinned:raw.pinned,limit:0}).pinned;
+  return {...common,sort,offset,limit,fields,pinned};
 }
 function validateCpFacets(raw){
   const common=validateCommon(raw,new Set(['version','columns','search','base','groups','today','kpi','sums','distinct','footer']));
@@ -235,15 +239,26 @@ function runCpQuery(dataset,rawQuery,helpers){
   }else if(query.sort)ordered=shared.sortRows(matched,query.sort);
   if(query.search&&search.orderRows)ordered=search.orderRows(ordered,query.search.terms,hay,{plainMode:query.search.plainMode});
   const window=ordered.slice(query.offset,query.offset+query.limit);
-  return {
-    rows:window.map(row=>{
-      const out={_rowIndex:indexes.get(row)};
-      if(query.fields){for(const key of query.fields)if(Object.prototype.hasOwnProperty.call(row,key))out[key]=row[key];return out;}
-      for(const key of Object.keys(row))out[key]=row[key];
-      return out;
-    }),
+  const project=(row,rowIndex)=>{
+    const out={_rowIndex:rowIndex};
+    if(query.fields){for(const key of query.fields)if(Object.prototype.hasOwnProperty.call(row,key))out[key]=row[key];return out;}
+    for(const key of Object.keys(row))out[key]=row[key];
+    return out;
+  };
+  const result={
+    rows:window.map(row=>project(row,indexes.get(row))),
     ids:window.map(row=>String(row._id)),total:ordered.length,offset:query.offset,limit:query.limit,datasetRows:rows.length,
   };
+  // Kişisel sabitleme: sıra/pencere/toplam aynı kalır; yalnız ek bilgi (read-model-query.js collectPinned).
+  if(query.pinned){
+    if(dataset&&!dataset.lineKeys)dataset.lineKeys=new WeakMap();
+    const rank=query.sort&&query.sort.priority?row=>helpers.rank(helpers.code((helpers.computedOf(row)||{}).priority)):null;
+    const pinned=shared.internals.collectPinned(rows,ordered,query.pinned,{lineKeyOf:helpers.lineKeyOf||require('../parse').rowLineKey,lineKeys:dataset&&dataset.lineKeys,
+      isMatched:row=>indexes.has(row),
+      sortOutside:list=>rank?[...list].sort((a,b)=>(rank(a)-rank(b))*query.sort.dir):query.sort?shared.sortRows(list,query.sort):list});
+    if(pinned)result.pinned={rows:pinned.rows.map(row=>project(row,pinned.sourceIndex(row))),ids:pinned.rows.map(row=>String(row._id)),index:pinned.index};
+  }
+  return result;
 }
 
 const bump=(map,key)=>{map[key]=(map[key]||0)+1;};

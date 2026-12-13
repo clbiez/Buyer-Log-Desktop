@@ -543,8 +543,24 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
   kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
   değişmez.
-- **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
-  `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
+- **Toplu iğne:** sabitlenmiş satır göstergesidir (ürün kararı 2026-12-12; CP Tracker,
+  Siparişler, Koleksiyon). Ortak kaynak `public/row-pins.js` (`BLRowPins`); tablo kablolaması
+  app-main'deki `rowPin*` fonksiyonlarıdır, modül kendi pin çizimini eklemez.
+  - Satır başı `.blPinBtn`: ortak `#i-pin` simgesi (iplik renkli iğne başı + verev iğne; daire
+    SVG'dedir, CSS köşesiz kalır). Boştaki düğme SVG taşımaz ve `display:none`'dır; yalnız satır
+    üzerine gelince/odakta kutu üretir ve glifi `--ui-pin-mask` maskeli `::before`'dur (her satıra
+    svg+use ağacı Tümü kipinde kaydırma layout'unu büyütüyordu). Sabitliyken SVG ve
+    `--ui-thread-strong` dolu baş. Değişiklik işareti `.hasChange` Koleksiyon "değiştirildi"
+    köşesiyle aynı accent üçgen köşedir; ayrıntıyı `title` ipucu taşır.
+  - Blok: tablonun başında `tr.blPinBand` (colspan bant: başlık, sayı, uyarı/bilgi/tamam çipleri,
+    eylem bağlantıları) + `tr.blPinnedRow` satırları (`--ui-thread` %8, Koleksiyon ana kaydı %13
+    iplik tonu). Blok sonu `tr.blPinnedLast` kesik iplik alt kenarı + koşu dikişidir.
+  - Filtre dışında kalıp "Göster" ile gelen satır `.blPinnedOutside` (hücre opaklığı .72).
+  - KPI/hızlı filtre çipi `.kpi.blPinChip` (`::before` iplik çubuğu; kutu gölgesi yok); başlık
+    işareti `.blPinHeadGlyph` aynı simgedir. Blok sonu dikişi `--ui-stitch-strong` tokenıdır.
+  - CP/Siparişler seçim sütunu iğne için 20px genişler (`ROW_PIN_RAIL_EXTRA`); seçim şeridi
+    8px kalır. Koleksiyon iğnesi satır numarası oluğunda durur (oluk 68px).
+  Dondurulmuş sütunlar ayrı kalır (`.blFreezePaneDivider`); sabitlenmiş sütun göstergesi yoktur.
 
 Pencere ve yüzey ayrıntıları:
 
@@ -579,7 +595,7 @@ Dil aşamalı uygulanır; uygulanmamış satır hedefi tanımlar, mevcut davran�
 
 - [x] Temel: melanj + petrol palet, iplik ve dikiş tokenları, guard.
 - [x] Kontroller: buton, alan, küçük etiket, seçim kutusu, ipucu, sekme sayacı, kaydırma çubuğu, seçili menü.
-- [x] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, teyel (toplu iğne: gösterge yok, ürün kararı bekler; §10.2).
+- [x] Tablolar: çizgi başlık, sütun ayracı, sütun filtresi, seçim şeridi, tablo içi etiket, durum etiketi, teyel, toplu iğne (sabitlenmiş satır; §10.2).
 - [x] Pencere ve yüzeyler: bildirim, boş durum, çift iğne, overlok, yükleme, jakar bordürü, giriş ekranı (onay: ortak onay penceresi yok, pencere başlıkları tam başlıktır; KPI şeridi bitişik şerit düzeni modül düzeni gerektirdiğinden beklemede).
 - [x] Yazı: Sofia Sans ailesi + kod/rakam için Martian Mono.
 

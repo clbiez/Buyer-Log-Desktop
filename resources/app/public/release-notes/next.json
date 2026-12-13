@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "row-pins-cp-orders-collection",
+      "type": "feature",
+      "module": {
+        "tr": "CP · Siparişler · Koleksiyon",
+        "en": "CP · Orders · Collection"
+      },
+      "title": {
+        "tr": "Satırları ve modelleri en üste sabitleme",
+        "en": "Pin rows and models to the top"
+      },
+      "body": {
+        "tr": "Satır başındaki iğneye tıklayarak, Alt+P ile, sağ tık menüsünden ya da seçim çubuğundaki Sabitle düğmesiyle siparişleri ve Koleksiyon modellerini en üste sabitleyebilirsiniz. Sabitlenenler sıralama ve sayfadan bağımsız olarak tablonun başında ayrı bir blokta durur; filtre ve aramaya uyar, filtre dışında kalanlar bantta sayılır ve Göster ile açılır. CP Tracker ile Siparişler aynı listeyi paylaşır; Koleksiyon'da model tüm renk opsiyonlarıyla sabitlenir. Sabitlenenler çipi ve seçim sütunu filtresindeki Yalnız sabitlenenler seçeneği yalnız bu satırları gösterir. Takip edilen alan (Ex-Factory, Durum, Adet) değişince iğnede işaret çıkar; tamamlanan satırlar için kaldırma önerilir. İğne ipucunda sipariş satırının Kişisel Notu görünür. Sabitlemeler kişiseldir, yalnız sizin cihazlarınız arasında taşınır; ortak CP/Siparişler listesinde ve Koleksiyon'da ayrı ayrı en fazla 20'dir. Excel dışa aktarımı ve kopyalama sabitlemeyi dikkate almaz.",
+        "en": "Pin orders and Collection models to the top with the pin at the start of the row, Alt+P, the right-click menu or the Pin button in the selection bar. Pinned rows sit in a separate block at the top of the table regardless of sort and page; they follow filters and search, and pinned rows that are filtered out are counted in the band and can be shown with Show. CP Tracker and Orders share one list; in Collection a model is pinned with all its colour options. The Pinned chip and the Pinned only option in the selection column filter show just these rows. When a tracked field (Ex-Factory, Status, Quantity) changes, the pin shows a marker; completed rows get an unpin suggestion. The pin tooltip shows the order line's Personal Note. Pins are personal, travel only across your own devices and are limited to 20 in the shared CP/Orders list and 20 in Collection. Excel export and copy ignore pins."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "lfl-in-store-to-mb-terms",
       "type": "improvement",
       "module": {

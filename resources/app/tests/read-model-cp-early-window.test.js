@@ -72,7 +72,9 @@ function client({cp=null,computedEnabled=true,startupReady=true}={}){
     cpRMPost(url,field,body){calls.posts.push([url,field]);return new Promise((resolve,reject)=>{settle={resolve,reject};});},
     cpRMResetStore(signature){ctx.cpRM.rows=[];ctx.cpRM.signature=signature;},cpRMPlace(){},cpRMRequestFacets(){calls.facets=(calls.facets||0)+1;},cpRecordRowsVisible(){},
     cpRMDecorate(rows,computed,registry){calls.order.push(registry?'decorate+registry':'decorate');return rows;},
-    cpRMPaintTable(){calls.order.push('paint');}});
+    cpRMPaintTable(){calls.order.push('paint');},
+    // Satır sabitleme: pin listesi boş (pinli satırlar row-pins-table-plan testinde).
+    rowPinQueryKeys:()=>[],cpRMPinnedFrom:()=>null});
   vm.runInContext(`var state={cp:${cp?'{rows:[]}':'null'}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null,earlyResult:null,flight:null,windows:new Set()};
     var cpComputed={readyOnce:false};var primaryScreenReadySignaled=${startupReady};const CP_RM_WINDOW=200;
     ${extractFunction(SOURCE,'cpRMEarlyWindow')};${extractFunction(SOURCE,'renderCPFromReadModel')};
@@ -168,7 +170,9 @@ test('window queries ask for the row-scoped image registry only while full rows 
   assert.match(decorate,/if\(registry&&!state\.cp\)applyCpStartupImageRegistry\(registry,rows\);/,'yalnız tam satırlar yokken, yalnız yeni (tam satıra bağlanmamış) pencere satırlarına');
   // Pencere satırlarını yerleştiren her çağrı (ilk pencere, kaydırma penceresi, toplu doldurma) kaydı iletir.
   assert.equal(SOURCE.split('cpRMDecorate(result.rows||[],result.computed,result.imageRegistry)').length-1,3);
-  assert.equal(SOURCE.split('cpRMDecorate(').length-1,5,'kayıtsız çağrı yok (3 çağrı + erken pencere yeniden bağlama + tanım)');
+  // Sabitlenen satırlar da aynı yanıtın kaydıyla süslenir.
+  assert.equal(SOURCE.split('cpRMDecorate(pinned.rows,pinned.computed,result.imageRegistry)').length-1,1);
+  assert.equal(SOURCE.split('cpRMDecorate(').length-1,6,'kayıtsız çağrı yok (3 çağrı + erken pencere yeniden bağlama + sabitlenenler + tanım)');
 });
 
 // ── Erken pencere satırlarında kilit ipucu (koordinatör ek işi, 2026-12-06) ───────────────────────

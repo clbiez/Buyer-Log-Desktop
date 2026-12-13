@@ -191,7 +191,7 @@ test('windowed path waits for the first server computed result of the session; u
   // Tam satırlar yüklü: eski yol satırları hemen çizebilir; soğuk hesabı bekleyen sorgu açılmaz. (Tam satırlar yokken
   // eski yükleme ile paralel "erken pencere": read-model-cp-early-window.test.js.)
   vm.runInContext(`var state={cp:{rows:[]}};var cpRM={seq:0,facetsSeq:0,epoch:0,legacyReason:'',signature:'',rows:null,unsupportedSignature:'',early:null};var cpComputed={readyOnce:false};
-    function cpRMPost(){__posts++;return new Promise(()=>{});}function renderCorePageLoadingState(){}function cpRMQueryBody(){return {};}function cpComputedEnabled(){return true;}var primaryScreenReadySignaled=true;const CP_RM_WINDOW=200;
+    function cpRMPost(){__posts++;return new Promise(()=>{});}function renderCorePageLoadingState(){}function cpRMQueryBody(){return {};}function cpComputedEnabled(){return true;}function rowPinQueryKeys(){return [];}function cpRMPinnedFrom(){return null;}var primaryScreenReadySignaled=true;const CP_RM_WINDOW=200;
     ${extractFunction(SOURCE,'cpRMEarlyWindow')};${fn};globalThis.r=renderCPFromReadModel;globalThis.s={cpRM,cpComputed};`,ctx);
   assert.equal(ctx.r(),false,'eski yol');
   assert.equal(ctx.s.cpRM.legacyReason,'computed-warming');assert.equal(ctx.__posts,0,'soğuk hesabı bekleyen sorgu yok');
@@ -215,6 +215,7 @@ test('windowed paint clears the legacy "calculating" view: window rows carry the
     function cpRMSortClick(){}function cpRMSelectionNeedsRows(){return false;}function cpRMLoadRowsForSelection(){}function updateShippingBtnVisibility(){}
     function cellHtml(){return '';}function cpRMNeedRow(){}function cpLogisticDetailRowHtml(){return '';}function cpRMLoadAllIdRows(){}
     function cpRMSelectionRows(){}function cpRMFooterTotals(){}function bindCpImageCells(){}function bindStatusBacklogDrilldown(){}function scheduleCpImageWarmup(){}
+    function cpRMSyncPins(){}function rowPinLiveSource(){return {rows:[],index:[]};}
     ${pendingCell}
     function renderFullTable(){__seenPending=cpComputedPendingCell({k:'Priority'},'cp');}
     ${fn};globalThis.paint=cpRMPaintTable;globalThis.s={cpComputed};`,ctx);
