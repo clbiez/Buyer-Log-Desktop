@@ -196,10 +196,6 @@ test('perf: tab return keeps the painted body with a pinned band; band follows s
   const css=fs.readFileSync(path.join(__dirname,'..','public','ui-components.css'),'utf8');
   assert.match(css,/\.blPinBandInner\{position:sticky;/);
   assert.match(css,/tr\.blPinBand>td\.blPinBandCell\{[^}]*overflow:clip;/,'overflow:hidden would trap the sticky band inside the cell');
-  // Hayalet iğne başlıktadır: görünürlük visibility, konum transform (yerleşim değil boya); glif token maskesidir.
-  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost,[^{]*\{position:absolute;top:0;[^}]*visibility:hidden\}/);
-  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost\.isShown,[^{]*\{visibility:visible\}/,'state rule carries the same ids so it can override the base');
-  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost::before,[^{]*\{[^}]*mask:var\(--ui-pin-mask\)/);
   assert.doesNotMatch(css,/\.blPinBtn[^{]*\{[^}]*(?:opacity:0|display:none)/,'row buttons exist only on pinned rows; no hidden per-row boxes');
   const tokens=fs.readFileSync(path.join(__dirname,'..','public','ui-tokens.css'),'utf8');
   assert.match(tokens,/--ui-pin-mask:url\("data:image\/svg\+xml,/);
@@ -208,47 +204,53 @@ test('perf: tab return keeps the painted body with a pinned band; band follows s
   assert.match(css,/#cpTable\.blPinRails>tbody>tr>td\.chkCell,/);
 });
 
-test('perf: unpinned rows carry no pin markup; one header ghost follows the hovered row without touching the table',()=>{
-  const {rowPinGhostRow,rowPinGhostPlace,rowPinGhostClick,rowPinButtonHtml}=loadAppMainFunctions(['rowPinGhostOf','rowPinGhostRow','rowPinGhostPlace','rowPinGhostClick','rowPinButtonHtml'],{
-    window:{BLRowPins:pins},appLang:'tr',rowPinShortcut:()=>'Alt+P',rowPinKeyOf:()=>'',rowPinPersonalNote:()=>'',
-    rowPinToggleIds:(key,list)=>toggled.push([key,...list]),document:{elementsFromPoint:()=>[]},
-  });
+test('perf: unpinned rows carry no pin markup and no hover script; the rail pin is a CSS :hover pseudo-element',()=>{
   const toggled=[];
+  const {rowPinRailClick,rowPinButtonHtml}=loadAppMainFunctions(['rowPinRailClick','rowPinButtonHtml'],{
+    window:{BLRowPins:pins},appLang:'tr',rowPinKeyOf:()=>'',rowPinPersonalNote:()=>'',ROW_PIN_RAIL_HIT:20,
+    rowPinToggleIds:(key,list)=>toggled.push([key,...list]),
+  });
   assert.equal(rowPinButtonHtml('cp',{_id:1},null),'','no per-row button for unpinned rows (measured ~2-3 ms per 50-row virtual paint)');
   assert.match(rowPinButtonHtml('cp',{_id:1},null,true),/class="blPinBtn isPinned"/);
   assert.equal(rowPinButtonHtml('cp',{_id:1,_rmPending:true},null,true),'');
-  const ghostHtml=pins.buttonHtml({pinned:false,ghost:true,shortcut:'Alt+P'});
-  assert.match(ghostHtml,/class="blPinGhost" data-pin-ghost tabindex="-1" aria-hidden="true"/);
-  assert.doesNotMatch(ghostHtml,/data-pin-toggle|<svg/);
-  const classes=()=>{const set=new Set();return {add:c=>set.add(c),remove:c=>set.delete(c),contains:c=>set.has(c)};};
-  const ghost={_blRow:undefined,style:{},classList:classes(),parentElement:{getBoundingClientRect:()=>({top:100})}};
-  const tbody={},table={tHead:{querySelector:()=>ghost,contains:()=>false},tBodies:[tbody],contains:()=>true};
-  const row=(opts={})=>{
-    const cell={classList:{contains:name=>name==='chkCell'},dataset:{kolRail:opts.rail},querySelector:()=>opts.pinned?{}:null};
-    const tr={parentElement:opts.parent||tbody,dataset:{id:opts.id===undefined?'7':opts.id},cells:[cell],isConnected:true,
-      classList:classes(),getBoundingClientRect:()=>({top:opts.top||160,height:30})};
-    tr.closest=()=>tr;
-    return tr;
+  // İğne bölgesi seçim hücresinin sağ 20 pikselidir (CP/Siparişler: 8px şerit + 20px; Koleksiyon: gutter'ın sağ kenarı).
+  const tbody={},table={tBodies:[tbody]};
+  const cellOf=(opts={})=>{
+    const tr={parentElement:opts.parent||tbody,dataset:{id:opts.id===undefined?'7':opts.id},classList:{contains:name=>name==='blPinnedRow'&&opts.pinnedRow===true}};
+    return {tagName:opts.tag||'TD',parentElement:tr,classList:{contains:name=>name==='chkCell'&&opts.chk!==false},dataset:{kolRail:opts.rail},
+      querySelector:()=>opts.pinned?{}:null,getBoundingClientRect:()=>({left:100,right:128})};
   };
-  const a=row();
-  assert.equal(rowPinGhostRow(table,a),a);
-  for(const [opts,why] of [[{rail:'variant'},'colour options pin with their model'],[{pinned:true},'pinned rows keep their own button'],
-    [{id:''},'pending/spacer rows have no id'],[{parent:{}},'header rows are not body rows']])assert.equal(rowPinGhostRow(table,row(opts)),null,why);
-  rowPinGhostPlace(table,a);
-  assert.equal(ghost.style.transform,'translateY(66px)','centred on the row: 160-100+(30-18)/2');
-  assert.ok(ghost.classList.contains('isShown'));
-  ghost.style.transform='x';rowPinGhostPlace(table,a);
-  assert.equal(ghost.style.transform,'x','same row: no style write');
-  rowPinGhostPlace(table,null);
-  assert.equal(ghost.classList.contains('isShown'),false);
-  rowPinGhostPlace(table,a);
-  const click={target:{closest:()=>ghost},preventDefault(){},stopPropagation(){},clientX:0,clientY:0};
-  assert.equal(rowPinGhostClick(table,'cp',click),true);
+  const click=(target,x)=>({target,clientX:x,prevented:false,preventDefault(){this.prevented=true;},stopPropagation(){}});
+  const hit=click(cellOf(),120);
+  assert.equal(rowPinRailClick(table,'cp',hit),true);
+  assert.equal(hit.prevented,true);
   assert.deepEqual(toggled.map(x=>Array.from(x)),[['cp','7']]);
-  // Tablo DOM'u değişmez: hover yolu yalnız stil/sınıf yazar, satıra öğe eklemez.
-  const hoverSrc=APP.slice(APP.indexOf('function rowPinGhostHtml('),APP.indexOf('function rowPinBindTable('));
-  assert.doesNotMatch(hoverSrc,/\.(?:prepend|append|appendChild|insertBefore|insertAdjacent\w*)\(/);
-  assert.match(APP,/table\.addEventListener\('mouseover',event=>rowPinGhostHover\(table,event\),\{passive:true\}\);/);
-  assert.match(APP,/table\.addEventListener\('contextmenu',event=>\{[\s\S]{0,400}cell\.dispatchEvent\(new MouseEvent\('contextmenu'/);
-  assert.equal((APP.match(/\$\{rowPinGhostHtml\(\)\}/g)||[]).length,2,'CP/Orders and Koleksiyon headers carry the ghost');
+  assert.equal(rowPinRailClick(table,'cp',click(cellOf(),104)),false,'the selection strip keeps its own click');
+  for(const [opts,why] of [[{rail:'variant'},'colour options pin with their model'],[{pinned:true},'pinned rows keep their own button'],
+    [{pinnedRow:true},'pinned block rows'],[{id:''},'pending/spacer rows have no id'],[{parent:{}},'header rows are not body rows'],
+    [{chk:false},'only the selection cell'],[{tag:'INPUT'},'the checkbox keeps its click']])assert.equal(rowPinRailClick(table,'cp',click(cellOf(opts),120)),false,why);
+  assert.equal(toggled.length,1);
+  // Hover yolunda betik yoktur: imleç tablodayken kaydırma ve imlecin altındaki yeniden çizim ek iş yapmaz.
+  const bind=APP.slice(APP.indexOf('function rowPinBindTable('),APP.indexOf('function rowPinFollowBand('));
+  assert.doesNotMatch(bind,/'(?:mouseover|mouseout|mouseenter|mouseleave|mousemove|pointerover|pointermove|focusin|focusout)'/);
+  assert.match(bind,/if\(rowPinRailClick\(table,tableKey,event\)\)return;/);
+  assert.doesNotMatch(APP,/blPinGhost|rowPinGhost|blPinHoverRow/);
+  const css=fs.readFileSync(path.join(__dirname,'..','public','ui-components.css'),'utf8');
+  assert.doesNotMatch(css,/blPinGhost|blPinHoverRow/);
+  // Kutu her uygun satırda gizli durur; hover/odak yalnız visibility değiştirir. Hover'da kutu oluşturmak tablo
+  // yerleşimini kirletip imleç tablodayken kaydırmayı ~5 ms yavaşlatıyordu (ölçüm 2026-12-13).
+  for(const id of ['cpTable','ordersTable']){
+    assert.ok(css.includes(`#${id}.blPinRails>tbody>tr[data-id]:not(.blPinnedRow)>td.chkCell::after,`),`${id} base`);
+    for(const state of ['hover','focus-within'])assert.ok(css.includes(`#${id}.blPinRails>tbody>tr[data-id]:not(.blPinnedRow):${state}>td.chkCell::after`),`${id} ${state}`);
+  }
+  assert.ok(css.includes('#kolTable.blPinRails>tbody>tr[data-id]:not(.blPinnedRow)>td.chkCell:not([data-kol-rail="variant"])::after{content:"";'),'kol base');
+  for(const state of ['hover','focus-within'])
+    assert.ok(css.includes(`#kolTable.blPinRails>tbody>tr[data-id]:not(.blPinnedRow):${state}>td.chkCell:not([data-kol-rail="variant"])::after`),`kol ${state}`);
+  const base=/td\.chkCell:not\(\[data-kol-rail="variant"\]\)::after\{(content:"";position:absolute;[^}]*)\}/.exec(css);
+  assert.ok(base,'base rule');
+  assert.match(base[1],/mask:var\(--ui-pin-mask\)/);
+  assert.match(base[1],/visibility:hidden$/,'hidden until the row is hovered or focused');
+  assert.match(css,/:focus-within>td\.chkCell:not\(\[data-kol-rail="variant"\]\)::after\{visibility:visible\}/,'state rule only flips visibility');
+  assert.match(css,/#kolTable\.blPinRails>tbody>tr\[data-id\]:not\(\.blPinnedRow\)>td\.chkCell:not\(\[data-kol-rail="variant"\]\)::after\{left:auto;right:3px\}/,'Koleksiyon pin sits at the gutter edge');
+  assert.doesNotMatch(css,/:(?:hover|focus-within)>td\.chkCell(?::not\([^)]*\))?::after\{(?!visibility:visible\})/,'hover must not create or restyle the box beyond visibility');
 });

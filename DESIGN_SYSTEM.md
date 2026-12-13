@@ -548,10 +548,12 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   app-main'deki `rowPin*` fonksiyonlarıdır, modül kendi pin çizimini eklemez.
   - Satır başı `.blPinBtn`: ortak `#i-pin` simgesi (iplik renkli iğne başı + verev iğne; daire
     SVG'dedir, CSS köşesiz kalır) yalnız sabitli satırdadır; `--ui-thread-strong` dolu baş.
-    Sabitlenmemiş satırın iğnesi başlıktaki `th.chkTh` içinde duran tek hayalet `.blPinGhost`'tur
-    (SVG'siz; glif `--ui-pin-mask` maskeli `::before`): hover/odakta yalnız `transform` ve
-    `visibility` değişir, tablo DOM'u değişmez. Satıra düğme koymak ya da düğmeyi satıra taşımak
-    sanal boyamayı ve imleç tablodayken kaydırmayı ölçülebilir biçimde yavaşlatıyordu. Değişiklik işareti `.hasChange` Koleksiyon "değiştirildi"
+    Sabitlenmemiş satırın iğnesi, her uygun satırda gizli duran `td.chkCell::after`'dır (SVG'siz;
+    glif `--ui-pin-mask` maskesi; Koleksiyon renk opsiyonunda yok). Satır `:hover`/`:focus-within`
+    iken yalnız `visibility` değişir: betik, DOM/kutu değişimi ve yerleşim yoktur; tık hücrenin
+    sağdaki 20px iğne bölgesine düşerse sabitler (`rowPinRailClick`). Satıra düğme koymak, düğmeyi
+    satıra taşımak, başlıkta imleci izleyen bir düğme ya da kutuyu hover'da oluşturmak sanal
+    boyamayı veya imleç tablodayken kaydırmayı ölçülebilir biçimde yavaşlatıyordu. Değişiklik işareti `.hasChange` Koleksiyon "değiştirildi"
     köşesiyle aynı accent üçgen köşedir; ayrıntıyı `title` ipucu taşır.
   - Blok: tablonun başında `tr.blPinBand` (colspan bant: başlık, sayı, uyarı/bilgi/tamam çipleri,
     eylem bağlantıları) + `tr.blPinnedRow` satırları (`--ui-thread` %8, Koleksiyon ana kaydı %13
