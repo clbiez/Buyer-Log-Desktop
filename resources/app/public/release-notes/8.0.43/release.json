@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.43",
+  "channel": "stable",
+  "publishedAt": "2026-12-10",
+  "title": {
+    "tr": "LFL'de MB adları",
+    "en": "MB names in LFL"
+  },
+  "summary": {
+    "tr": "LFL'de In-Store etiketleri MB Month, MB Date ve MB Week olarak görünür.",
+    "en": "In LFL, In-Store labels now read MB Month, MB Date and MB Week."
+  },
+  "stats": {
+    "features": 2,
+    "improvements": 4,
+    "fixes": 6
+  },
+  "changes": [
+    {
+      "id": "row-pins-cp-orders-collection",
+      "type": "feature",
+      "module": {
+        "tr": "CP · Siparişler · Koleksiyon",
+        "en": "CP · Orders · Collection"
+      },
+      "title": {
+        "tr": "Satırları ve modelleri en üste sabitleme",
+        "en": "Pin rows and models to the top"
+      },
+      "body": {
+        "tr": "Satır başındaki iğneye tıklayarak, Alt+P ile, sağ tık menüsünden ya da seçim çubuğundaki Sabitle düğmesiyle siparişleri ve Koleksiyon modellerini en üste sabitleyebilirsiniz. Sabitlenenler sıralama ve sayfadan bağımsız olarak tablonun başında ayrı bir blokta durur; filtre ve aramaya uyar, filtre dışında kalanlar bantta sayılır ve Göster ile açılır. CP Tracker ile Siparişler aynı listeyi paylaşır; Koleksiyon'da model tüm renk opsiyonlarıyla sabitlenir. Sabitlenenler çipi ve seçim sütunu filtresindeki Yalnız sabitlenenler seçeneği yalnız bu satırları gösterir. Takip edilen alan (Ex-Factory, Durum, Adet) değişince iğnede işaret çıkar; tamamlanan satırlar için kaldırma önerilir. İğne ipucunda sipariş satırının Kişisel Notu görünür. Sabitlemeler kişiseldir, yalnız sizin cihazlarınız arasında taşınır; ortak CP/Siparişler listesinde ve Koleksiyon'da ayrı ayrı en fazla 20'dir. Excel dışa aktarımı ve kopyalama sabitlemeyi dikkate almaz.",
+        "en": "Pin orders and Collection models to the top with the pin at the start of the row, Alt+P, the right-click menu or the Pin button in the selection bar. Pinned rows sit in a separate block at the top of the table regardless of sort and page; they follow filters and search, and pinned rows that are filtered out are counted in the band and can be shown with Show. CP Tracker and Orders share one list; in Collection a model is pinned with all its colour options. The Pinned chip and the Pinned only option in the selection column filter show just these rows. When a tracked field (Ex-Factory, Status, Quantity) changes, the pin shows a marker; completed rows get an unpin suggestion. The pin tooltip shows the order line's Personal Note. Pins are personal, travel only across your own devices and are limited to 20 in the shared CP/Orders list and 20 in Collection. Excel export and copy ignore pins."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-in-store-to-mb-terms",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL'de In-Store yerine MB Month / MB Date / MB Week",
+        "en": "LFL uses MB Month / MB Date / MB Week instead of In-Store"
+      },
+      "body": {
+        "tr": "Dönem seçicisi ve Güncel/Kıyas ay filtreleri artık MB Month, kırılım ve detay tablolarındaki tarih sütunu MB Date, hafta kırılımı MB Week olarak görünür. Trial alanı, doğrulama mesajları, Excel dışa aktarımı ve Koleksiyon LFL referans detayı da aynı adları kullanır. Hesaplama ve kayıtlı filtreler değişmedi.",
+        "en": "The period selector and the Current/Comparison month filters now read MB Month, the date column in breakdowns and detail tables reads MB Date, and the week breakdown reads MB Week. The Trial field, validation messages, Excel export and the Collection LFL reference detail use the same names. Calculations and saved filters are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "table-date-column-month-week-display",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon · CP · Siparişler",
+        "en": "Collection · CP · Orders"
+      },
+      "title": {
+        "tr": "Tarih sütunlarında Ay ve Hafta görünümü",
+        "en": "Month and Week display for date columns"
+      },
+      "body": {
+        "tr": "Tarih sütununun başlığına sağ tıklayıp Tarih görünümü altından GG.AA.YY, Ay (MART 2027) veya Hafta (22. Hafta, 2027) seçebilirsiniz. Seçim her tablo ve sütun için ayrı saklanır ve hesabınızla taşınır. Hafta, Pazartesi başlayan GLB (ISO) haftasıdır. Excel dışa aktarımı ve kopyalama ekranda görünen metni aynen taşır. Kayıtlı tarih, sıralama, filtre ve düzenleme değişmez; Koleksiyon MB Week ve MB Month sütunları bu ayarın dışındadır.",
+        "en": "Right-click a date column header and choose DD.MM.YY, Month (MARCH 2027) or Week (22. Week of 2027) under Date display. The choice is kept per table and column and travels with your account. Week is the Monday-based GLB (ISO) week. Excel export and copy carry the text exactly as shown. The stored date, sorting, filters and editing are unchanged; Collection MB Week and MB Month columns are not affected."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-group-compare-both-period-units",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL kırılım kıyasında iki dönemin adedi",
+        "en": "Both period units in the LFL breakdown comparison"
+      },
+      "body": {
+        "tr": "Analiz alanındaki sol kıyas tablosu artık seçili dönem adedinin yanında kıyaslanan dönem adedini de gösterir. Adet ve Sipariş başlıkları hangi döneme ait olduklarını sezon ve ay ile belirtir; Toplam satırı iki dönemin adedini ayrı toplar. Hesaplama değişmedi.",
+        "en": "The left comparison table in the analysis area now shows the comparison period units next to the selected period units. The Units and Orders headers name their period with season and months, and the Total row sums each period separately. Calculations are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-filter-panels-stay-in-place",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL filtre pencereleri ekranda ve yerinde kalır",
+        "en": "LFL filter popovers stay on screen and in place"
+      },
+      "body": {
+        "tr": "Sağ taraftaki filtrelerin açılır pencereleri artık ekranın sağından taşmaz ve sayfayı yana kaydırmaz; pencere görünür alana sığacak şekilde sola alınır. Pencere açıkken seçim yaptıkça buton genişlemez ve alt satıra kaymaz; buton filtre adını ve seçili sayısını gösterir, tam etiket pencere kapanınca görünür. Böylece art arda tıklamalar hep aynı pencereye gider.",
+        "en": "Filter popovers on the right side no longer spill past the right edge of the screen or scroll the page sideways; the popover moves left to fit the visible area. While a popover is open, selecting values no longer widens its button or pushes it to the next line; the button shows the filter name and selected count, and the full label appears when the popover closes. Consecutive clicks therefore always land in the same popover."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-cell-copy-date-as-shown",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Koleksiyon'dan kopyalanan tarihler ekrandaki gibi",
+        "en": "Dates copied from Collection match the screen"
+      },
+      "body": {
+        "tr": "Koleksiyon tablosunda hücre seçip Kopyala veya Başlıklarla kopyala ile Excel, Outlook ya da başka bir uygulamaya yapıştırılan tarih sütunları (Ex-Factory, Retail, MB Date) artık 2027-04-05 yerine Buyer Log'da görünen biçimde (05.04.27; Ay/Hafta görünümünde NİSAN 2027 / 22. Hafta, 2027) gelir. Excel'de GG.AA.YY tarihleri gerçek tarih olarak kalır. Buyer Log içinde kopyala-yapıştır ve aşağı doldurma kayıtlı tarihi aynen korur.",
+        "en": "When you select Collection cells and use Copy or Copy with headers, date columns (Ex-Factory, Retail, MB Date) pasted into Excel, Outlook or another app now arrive as shown in Buyer Log (05.04.27; APRIL 2027 / 22. Week of 2027 in Month/Week view) instead of 2027-04-05. In Excel, DD.MM.YY dates stay real dates. Copy-paste and fill down inside Buyer Log still keep the stored date unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cross-module-del-type-lfl-licensor-consistency",
+      "type": "fix",
+      "module": {
+        "tr": "CP · Siparişler · Genel Bakış · LFL",
+        "en": "CP · Orders · Overview · LFL"
+      },
+      "title": {
+        "tr": "Vasıta ve Lisansör değerleri modüller arasında tutarlı",
+        "en": "Vehicle and Licensor values consistent across modules"
+      },
+      "body": {
+        "tr": "IAS'tan gelen vasıta (Del. Type) artık her modülde aynı yazımla gelir: CP, Siparişler ve Genel Bakış sipariş özeti \"GEMI\" / \"UCAK\" yerine Backlog'daki gibi \"Gemi\" / \"Uçak\" gösterir; dışa aktarımlarda aynı vasıta iki ayrı değer olmaz. LFL'de kaynakta Lisansör sütunu yokken Lisans sütunu yanlışlıkla Lisansör sayılıyordu; Lisansör boyutu artık lisans adlarıyla dolmaz.",
+        "en": "The vehicle (Del. Type) coming from IAS now has the same spelling in every module: CP, Orders and the Overview order summary show \"Gemi\" / \"Uçak\" like Backlog instead of \"GEMI\" / \"UCAK\", so exports no longer split one vehicle into two values. In LFL, the License column was mistakenly read as Licensor when the source had no Licensor column; the Licensor dimension is no longer filled with license names."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "overview-order-summary-status-follows-cp",
+      "type": "fix",
+      "module": {
+        "tr": "Genel Bakış · Sipariş Özeti",
+        "en": "Overview · Order Summary"
+      },
+      "title": {
+        "tr": "Genel Bakış durumu, varışı ve vasıtası CP ile aynı",
+        "en": "Overview status, arrival and vehicle match CP"
+      },
+      "body": {
+        "tr": "Sipariş özetindeki STATUS, Ant. Arrival ve Del. Type artık CP ile aynı kuraldan gelir. Kısmen yüklenmiş bir siparişte Genel Bakış ilk IAS parsiyelini (ör. \"Depoda\") gösterirken CP üretimde kalan bakiyeyi (\"Üretimde\") gösteriyordu; iki ekran artık aynı değeri verir ve CP'de yapılan vasıta / Ex-factory düzenlemesi özete de yansır. Genel Bakış'taki ASAS kalan alım adedi \"Kalan\" yerine \"Depoya Girmemiş Adet\" olarak adlandırıldı; CP'deki \"Kalan Adet\" (yüklenmemiş miktar) ile karışmaz.",
+        "en": "STATUS, Ant. Arrival and Del. Type in the order summary now follow the same rule as CP. For a partially loaded order, Overview showed the first IAS partial (e.g. \"Depoda\") while CP showed the balance still in production (\"Üretimde\"); both screens now show the same value, and vehicle / Ex-factory edits made in CP also reach the summary. The ASAS remaining purchase quantity in Overview is renamed from \"Remaining\" to \"Not Received Units\", so it is no longer confused with CP's \"Remaining Units\" (not yet loaded)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "design-integrity-audit-2026-12",
+      "type": "improvement",
+      "module": {
+        "tr": "Tüm modüller",
+        "en": "All modules"
+      },
+      "title": {
+        "tr": "Tasarım bütünlüğü: okunur durum etiketleri ve tek seçim görünümü",
+        "en": "Design integrity: readable status tags and one selection look"
+      },
+      "body": {
+        "tr": "Tüm modüller iki temada tarandı. Koleksiyon durum etiketlerinin metni artık her yerleşik renkte rahat okunur (\"Sipariş Onayda\" gibi açık renklerde kontrast düşüktü). Bölümlü seçicilerde seçili parça her ekranda aynı açık ton ve dikişle görünür; LCW AI yanıt biçimi ve Backlog grafik türü seçicisi de buna katıldı. Not Defteri, Koleksiyon sütun filtresi, CP kural stüdyosu, hızlı filtre başlıkları ve Genel Bakış saat panelindeki düğmeler dikiş aldı. LFL KPI, fiyat analizi ve LCW AI bağlam listesindeki küçük metinler ortak yazı ölçeğine çekildi; Otomasyonlar'da seçim bekleyen alan diğer modüllerdeki boş durum kartını kullanır. Veri ve davranış değişmedi.",
+        "en": "Every module was reviewed in both themes. Collection status tag text is now comfortably readable in every built-in colour (light colours such as \"Sipariş Onayda\" had low contrast). In segmented selectors the selected part looks the same on every screen, with the same light tone and stitch; the LCW AI answer format and the Backlog chart type selector now follow it too. Buttons in Notes, the Collection column filter, the CP rule studio, quick filter headings and the Overview clock panel gained the stitch. Small text in LFL KPIs, price analysis and the LCW AI context list now uses the shared type scale; in Automations the area waiting for a selection uses the same empty-state card as other modules. Data and behaviour are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "dropdown-chevron-unified-2026-12",
+      "type": "improvement",
+      "module": {
+        "tr": "Tüm modüller",
+        "en": "All modules"
+      },
+      "title": {
+        "tr": "Açılır listelerde tek tip ok",
+        "en": "One arrow for every dropdown"
+      },
+      "body": {
+        "tr": "Açılır listeler artık her ekranda aynı ince oku taşır. Önceden tarayıcının kendi seçim kutusu oku, filtre düğmelerindeki ince ok ve menülerdeki dolu üçgen yan yana duruyordu. Ok rengi ve boyutu iki temada da aynıdır; Windows yüksek kontrast modunda sistem oku kullanılır. Sütun filtresi üçgeni ve aç/kapa okları değişmedi.",
+        "en": "Dropdowns now show the same thin arrow on every screen. Previously the browser's own select arrow, the thin arrow on filter buttons and the filled triangle on menus appeared side by side. The arrow has the same colour and size in both themes; Windows high contrast mode keeps the system arrow. The column filter triangle and expand/collapse arrows are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "overview-clock-strip-overflow-2026-12",
+      "type": "fix",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Saat şeridinde yarım saat görünmüyor",
+        "en": "No half-cut clock in the clock strip"
+      },
+      "body": {
+        "tr": "Dünya saatleri şeridine sığmayan saat artık yarım kesilmiş görünmez. Sığmayan saatler gizlenir ve sayıları \"+2\" gibi bir düğmede gösterilir; düğme tüm saatlerin bulunduğu paneli açar.",
+        "en": "A clock that does not fit in the world clock strip is no longer shown cut in half. Clocks that do not fit are hidden and counted on a button such as \"+2\", which opens the panel with all clocks."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-empty-text-2026-12",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Boş liste metni tek dilde ve sekmeye uygun",
+        "en": "Empty list text matches the language and the tab"
+      },
+      "body": {
+        "tr": "Fiyat Masası'nda liste boşken çıkan metin Türkçe arayüzde karışık dilde yazıyordu (\"Devam eden quotation kaydı bulunmuyor.\"). Metin artık panel başlığıyla aynı \"fiyat talebi\" ifadesini kullanır, seçili sekmeyi (Devam Eden, Onay Bekleyen, Onaylı, Kapalı) söyler ve arama sonuç vermediğinde \"Aramayla eşleşen fiyat talebi yok.\" yazar.",
+        "en": "When the Pricing Desk list was empty, the Turkish interface showed mixed-language text. The text now uses the same wording as the panel heading, names the selected tab (In Progress, Waiting Approval, Approved, Closed) and, when a search finds nothing, says \"No quotations match the search.\""
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
