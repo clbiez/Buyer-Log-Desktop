@@ -143,6 +143,82 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "design-integrity-audit-2026-12",
+      "type": "improvement",
+      "module": {
+        "tr": "Tüm modüller",
+        "en": "All modules"
+      },
+      "title": {
+        "tr": "Tasarım bütünlüğü: okunur durum etiketleri ve tek seçim görünümü",
+        "en": "Design integrity: readable status tags and one selection look"
+      },
+      "body": {
+        "tr": "Tüm modüller iki temada tarandı. Koleksiyon durum etiketlerinin metni artık her yerleşik renkte rahat okunur (\"Sipariş Onayda\" gibi açık renklerde kontrast düşüktü). Bölümlü seçicilerde seçili parça her ekranda aynı açık ton ve dikişle görünür; LCW AI yanıt biçimi ve Backlog grafik türü seçicisi de buna katıldı. Not Defteri, Koleksiyon sütun filtresi, CP kural stüdyosu, hızlı filtre başlıkları ve Genel Bakış saat panelindeki düğmeler dikiş aldı. LFL KPI, fiyat analizi ve LCW AI bağlam listesindeki küçük metinler ortak yazı ölçeğine çekildi; Otomasyonlar'da seçim bekleyen alan diğer modüllerdeki boş durum kartını kullanır. Veri ve davranış değişmedi.",
+        "en": "Every module was reviewed in both themes. Collection status tag text is now comfortably readable in every built-in colour (light colours such as \"Sipariş Onayda\" had low contrast). In segmented selectors the selected part looks the same on every screen, with the same light tone and stitch; the LCW AI answer format and the Backlog chart type selector now follow it too. Buttons in Notes, the Collection column filter, the CP rule studio, quick filter headings and the Overview clock panel gained the stitch. Small text in LFL KPIs, price analysis and the LCW AI context list now uses the shared type scale; in Automations the area waiting for a selection uses the same empty-state card as other modules. Data and behaviour are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "dropdown-chevron-unified-2026-12",
+      "type": "improvement",
+      "module": {
+        "tr": "Tüm modüller",
+        "en": "All modules"
+      },
+      "title": {
+        "tr": "Açılır listelerde tek tip ok",
+        "en": "One arrow for every dropdown"
+      },
+      "body": {
+        "tr": "Açılır listeler artık her ekranda aynı ince oku taşır. Önceden tarayıcının kendi seçim kutusu oku, filtre düğmelerindeki ince ok ve menülerdeki dolu üçgen yan yana duruyordu. Ok rengi ve boyutu iki temada da aynıdır; Windows yüksek kontrast modunda sistem oku kullanılır. Sütun filtresi üçgeni ve aç/kapa okları değişmedi.",
+        "en": "Dropdowns now show the same thin arrow on every screen. Previously the browser's own select arrow, the thin arrow on filter buttons and the filled triangle on menus appeared side by side. The arrow has the same colour and size in both themes; Windows high contrast mode keeps the system arrow. The column filter triangle and expand/collapse arrows are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "overview-clock-strip-overflow-2026-12",
+      "type": "fix",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Saat şeridinde yarım saat görünmüyor",
+        "en": "No half-cut clock in the clock strip"
+      },
+      "body": {
+        "tr": "Dünya saatleri şeridine sığmayan saat artık yarım kesilmiş görünmez. Sığmayan saatler gizlenir ve sayıları \"+2\" gibi bir düğmede gösterilir; düğme tüm saatlerin bulunduğu paneli açar.",
+        "en": "A clock that does not fit in the world clock strip is no longer shown cut in half. Clocks that do not fit are hidden and counted on a button such as \"+2\", which opens the panel with all clocks."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "pricing-desk-empty-text-2026-12",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Boş liste metni tek dilde ve sekmeye uygun",
+        "en": "Empty list text matches the language and the tab"
+      },
+      "body": {
+        "tr": "Fiyat Masası'nda liste boşken çıkan metin Türkçe arayüzde karışık dilde yazıyordu (\"Devam eden quotation kaydı bulunmuyor.\"). Metin artık panel başlığıyla aynı \"fiyat talebi\" ifadesini kullanır, seçili sekmeyi (Devam Eden, Onay Bekleyen, Onaylı, Kapalı) söyler ve arama sonuç vermediğinde \"Aramayla eşleşen fiyat talebi yok.\" yazar.",
+        "en": "When the Pricing Desk list was empty, the Turkish interface showed mixed-language text. The text now uses the same wording as the panel heading, names the selected tab (In Progress, Waiting Approval, Approved, Closed) and, when a search finds nothing, says \"No quotations match the search.\""
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

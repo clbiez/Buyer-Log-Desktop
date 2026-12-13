@@ -477,13 +477,40 @@ Kontrol ayrıntıları (her biri `ui-components.css`'te tek ortak kural; dikiş 
 - **Butonlar:** birincil dolu zeminde `-on-ink` iç dikiş taşır. İkincil iç dikiş
   tek ortak kuraldadır: ortak çerçeveli düğmeler (`.navActionBtn`, `.tbtn`, `.upl-btn`,
   `.lflButton`, `.cpaBtn`), tablo araç çubuğu, hızlı filtreler (`.kpiGroupLabel`, `.workspaceQuickRow .kpi`,
-  `.gfKpi`, `.mfpStat`), görünüm ön ayarı ve modül düğmeleri. Simge düğmeleri (üst çubuk, tablo
-  araç çubuğu, sayfalama) aynı dikişi -3px payla taşır; bölümlü seçicilerde seçili parça dikişlidir.
+  `.gfKpi`, `.mfpStat`), görünüm ön ayarı, modül düğmeleri, Not Defteri'nin "Yeni not" düğmesi,
+  Koleksiyon sütun filtresinin sıralama düğmeleri, formül/hızlı filtre diyalog düğmeleri (`.fcBtn`,
+  ortak düz çerçeveyle) ve Genel Bakış saat paneli düğmeleri. Simge düğmeleri (üst çubuk, tablo araç
+  çubuğu, sayfalama, not silme, CP kural stüdyosu `.cpaIconBtn`) aynı dikişi -3px payla taşır.
+  Bölümlü seçicide seçili parça tek görünümdür: `--ui-selected` zemin + `--ui-selected-ink` metin +
+  iç dikiş (dolu vurgu yalnız birincil eylemdir). Kanonik segment listesi ile dikiş listesi aynı
+  grupları kapsar; `ui-manifest-contract.test.js` farkı yakalar.
   Hızlı filtrede başlığın yanında kalan seçili değer (`.kpiGroup>.kpi.active`) ikincil süs dikişi
   değil, birincil gibi dikişli etikettir: vurgu zemini + `-on-ink` iç dikiş, başlıkla aynı 28px
   yükseklik ve başlıkla aynı okunur metin (büyük harf yok); CP, Siparişler ve Koleksiyon tek kuraldır.
-  Hariç: menü öğeleri, bağlantı görünümlü düğmeler, liste satırları, tablo satırı içindeki düğmeler,
-  pasif düğmeler ve kullanıcı avatarı. (Ürün sahibi kararı 2026-12-07: ekranda dikişsiz düğme kalmaz.)
+  Hariç: menü öğeleri (Daha fazla, Görünüm ve Bağlantılar menüleri tek düz çerçeveli ailedir),
+  bağlantı görünümlü düğmeler, liste satırları (seçili satır `--ui-selected` zeminidir), katlanır
+  bölüm başlıkları (`.blvModuleToggle`), bilgi kartları (`.bpaTile`, `.mfpTile`), tablo satırı içindeki
+  düğmeler, pasif düğmeler ve kullanıcı avatarı. (Ürün sahibi kararı 2026-12-07: ekranda dikişsiz
+  düğme kalmaz.)
+- **Tipografi ölçeği:** yazı boyutu yalnız `--ui-font-*` ölçeğindendir; akışkan boyut (`clamp`) iki
+  ölçek tokenı arasında kalır (LFL KPI, Genel Bakış saati, nakliye yüzdesi). Tarayıcı varsayılanına
+  kalan `small`/`h3`/`kbd` boyutu ve yazı tipi bileşen kuralında açıkça verilir.
+- **Bölme başlığı ve boş çalışma alanı:** kenar listesi başlıkları (Fiyat Masası, Ön Maliyet,
+  Otomasyonlar) gövde fontu, `--ui-font-2xs`, 700, büyük harf ve .06em aralıktır. Seçim bekleyen ana
+  çalışma alanı `BLUI.stateView` yamasıdır; kenar listesinin boş satırı düz metindir.
+- **Açılır liste oku:** her açılır liste aynı oku taşır: simge setindeki `i-chevron-down` çizgisi,
+  tek görsel token `--ui-chevron-image` (çizgi rengi temanın `--ui-text-muted` değeri), `--ui-chevron-size`
+  (14px). Yerel tek satırlı `select` platform okunu bırakır (`appearance:none` + `--ui-chevron-image`,
+  sağ boşluk ok + `--ui-space-3`);
+  kural `@layer bl-control-glyph` içinde `!important`'tır, böylece modüllerin `background` kısayolu oku
+  silemez. Durum rozeti (`.kolStatusNoArrow`) oksuz, çoklu/liste kutusu select'ler ve Windows yüksek
+  kontrast (`forced-colors`) yerel çizimdedir. Özel tetikleyicide ok glif metni değildir: boş
+  `<span class="uiChevron" aria-hidden="true">` ya da tetikleyicinin `::after`'ı aynı görseli zemin olarak
+  çizer (maske katmanı yok); simge setinden gelen oklar da aynı boyutu (`--ui-chevron-size`), 1.75
+  çizgi kalınlığını ve `--ui-chevron-color` rengini alır; modül CSS'i ok boyutu yazmaz. Sütun filtresi
+  üçgeni, Backlog boyut filtresi ve ▸/▾ aç-kapa okları açılır liste değildir, kendi kurallarında kalır.
+- **Saat şeridi:** Genel Bakış saat şeridi tek satırdır; sığmayan çip yarım görünmez, alt satıra
+  kayıp gizlenir ve yerini saat panelini açan `+N` çipi alır (ölçüm yalnız şerit boyutu değişince).
 - **Alanlar:** ızgara hücresi editörleri (`td`), pasif ve salt okunur alanlar dikişsizdir.
 - **Seçim kutusu:** boş kutu `--ui-surface` + `-strong` dikiş (tek sınır), işaretli/kısmi kutu
   `--ui-text` zemin + `-on-ink` dikiş. Tablo içindeki 14px kutular dahil tek bloktur; satır
@@ -542,7 +569,8 @@ Tablo ayrıntıları (her biri tek ortak kural; şerit genişliği, tutamak ve i
   yeniden ölçüm ve yeni karar ister.
   Koleksiyon durumu bir seçim kutusudur (`select` sözde öğe taşıyamaz), sivri ucu `clip-path` ile
   kalır: odakta kesik uç kalkar, odak halkası tam görünür; kullanıcı rengi (`--kol-status-color`)
-  değişmez.
+  değişmez. Metin rengi %55 durum rengi + %45 `--ui-text` karışımıdır: yerleşik 12 durum rengi
+  iki temada da ≥4.5:1 kontrast verir (önceki %72 payda açık temada "Sipariş Onayda" 3.44:1 idi).
 - **Toplu iğne:** uygulamada sabitlenmiş satır/sütun göstergesi yoktur (dondurulmuş sütunlar
   `.blFreezePaneDivider` ile gösterilir); yeni gösterge icat edilmedi, ürün kararını bekler.
 

@@ -45,7 +45,7 @@ test('Segment bileşenleri tek görünüm ve tek aktif durum paylaşır', () => 
   assert.match(ruleFor(`:root :is(${groups.join(',')})>button{`), /height:var\(--ui-control-height\)/);
   for(const group of groups){
     for(const state of ['.is-active','.is-on','.active','.isActive','[aria-pressed="true"]','[aria-selected="true"]'])
-      assert.match(ruleFor(`:root ${group}>button${state}`), /background:var\(--ui-accent\) !important;color:var\(--ui-on-accent\)/);
+      assert.match(ruleFor(`:root ${group}>button${state}`), /background:var\(--ui-selected\) !important;color:var\(--ui-selected-ink\)/);
   }
 });
 

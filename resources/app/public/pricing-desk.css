@@ -253,7 +253,6 @@ td.kolPriceStripTd:hover .kolManualBtn,td.kolPriceStripTd:focus-within .kolManua
 .cpdCountryRule .cpdInput{max-width:280px}
 .cpdCountryPicker>summary{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;min-height:var(--ui-control-height);padding:0 8px;cursor:pointer;list-style:none}
 .cpdCountryPicker>summary::-webkit-details-marker{display:none}
-.cpdCountryPicker>summary::after{content:'▾'}
 .cpdCountryPicker[open]>summary::after{content:'▴'}
 .cpdCountryList{max-height:240px;overflow:auto;padding:4px}
 .cpdCountryList label{display:flex;align-items:center;gap:8px;min-height:var(--ui-control-height-small);padding:4px 8px;cursor:pointer}

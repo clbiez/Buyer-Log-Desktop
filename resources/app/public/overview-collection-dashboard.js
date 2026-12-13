@@ -184,7 +184,7 @@
     }
     if(scopeTrigger){
       scopeTrigger.disabled=!scoped.values.length;
-      scopeTrigger.innerHTML='<span id="ovCollectionSummaryScopeValue">'+esc(valueSummary(ctx,scoped))+'</span><span class="ovCollectionScopeChevron" aria-hidden="true">▾</span>';
+      scopeTrigger.innerHTML='<span id="ovCollectionSummaryScopeValue">'+esc(valueSummary(ctx,scoped))+'</span><span class="ovCollectionScopeChevron uiChevron" aria-hidden="true"></span>';
       scopeTrigger.setAttribute('aria-label',(ctx.language==='en'?'Filter values for ':'Filtre değerleri: ')+columnLabel);
       scopeTrigger.onclick=function(event){event.preventDefault();event.stopPropagation();openValuePopover(ctx,scoped);};
     }
