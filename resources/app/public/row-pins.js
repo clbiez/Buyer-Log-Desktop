@@ -202,8 +202,8 @@
   function shortcutLabel(platform){return /Mac|iPhone|iPad/i.test(String(platform||''))?'⌥P':'Alt+P';}
 
   /* Seçim şeridinin yanındaki iğne düğmesi. Sabitli satırda toplu iğne, diğerlerinde
-     satır üstüne gelince görünen sessiz iğne: tablo başına tek paylaşılan düğme (SVG'siz; glif CSS
-     maskesidir), sabitlenmemiş satır işaretleme taşımaz. Tek tab durağı eklemez (tabindex=-1);
+     satır üstüne gelince görünen sessiz iğne: başlık hücresinde tek paylaşılan düğme (ghost; SVG'siz,
+     glif CSS maskesi), sabitlenmemiş satır işaretleme taşımaz. Tek tab durağı eklemez (tabindex=-1);
      klavye yolu kısayol ve sağ tık menüsüdür. */
   // Ortak simge (index.html #i-pin): iplik renkli iğne başı + iğne. Manifest köşesiz kalır; daire SVG'dedir.
   var GLYPH='<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>';
@@ -218,6 +218,9 @@
     }
     if(pinned&&options.note)lines.push(T(en,'Kişisel Not: ','Personal Note: ')+String(options.note).slice(0,240));
     if(!pinned&&options.shortcut)lines.push(T(en,'Kısayol: ','Shortcut: ')+options.shortcut);
+    // Hayalet: başlık hücresinde duran tek paylaşılan iğne (satır işaretlemesi yok); ekran okuyucu yolu kısayol/menüdür.
+    if(options.ghost===true)return '<button type="button" class="blPinGhost" data-pin-ghost tabindex="-1" aria-hidden="true" data-tip="'+esc(label)+'"'+
+      (lines.length?' title="'+esc(lines.join('\n'))+'"':'')+'></button>';
     var cls='blPinBtn'+(pinned?' isPinned':'')+(pinned&&changes.length?' hasChange':'');
     return '<button type="button" class="'+cls+'" data-pin-toggle tabindex="-1" aria-pressed="'+(pinned?'true':'false')+'" aria-label="'+esc(label)+'" data-tip="'+esc(label)+'"'+
       (lines.length?' title="'+esc(lines.join('\n'))+'"':'')+'>'+(pinned?GLYPH:'')+'</button>';

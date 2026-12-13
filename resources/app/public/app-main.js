@@ -10065,9 +10065,9 @@ function rowPinBandRow(plan,colspan){
   tr.innerHTML=rowPinBandHtml(plan,colspan);
   return tr;
 }
-/* Satır başı iğne. Sabitlenmemiş satır işaretleme taşımaz: tek paylaşılan düğme (rowPinOfferGhost)
-   fare/odak hangi satırdaysa onun denetim hücresine taşınır. Her satıra düğme koymak Tümü kipinde
-   50 satırlık her sanal boyamaya ölçülen ~2–3 ms betik+stil maliyeti ekliyordu. */
+/* Satır başı iğne yalnız sabitli satırda vardır. Sabitlenmemiş satırın iğnesi başlıktaki tek hayalet
+   düğmedir (rowPinGhostPlace): her satıra düğme koymak Tümü kipinde 50 satırlık her sanal boyamaya
+   ölçülen ~2–3 ms betik+stil maliyeti ekliyordu. */
 function rowPinButtonHtml(tableKey,row,plan,pinned=Boolean(plan&&plan.shownSet.has(row))){
   if(!row||row._rmPending||!window.BLRowPins||!pinned)return '';
   const en=appLang==='en';
@@ -10213,34 +10213,67 @@ function rowPinBandAction(tableKey,action){
   }
 }
 // Pin düğmesi ve bant eylemleri: tablo başına tek delege dinleyici.
-let _rowPinGhost=null;
-function rowPinGhostButton(){
-  const en=appLang==='en',shortcut=rowPinShortcut(),key=(en?'en':'tr')+'\u0001'+shortcut;
-  if(!_rowPinGhost||_rowPinGhost.key!==key){
-    const template=document.createElement('template');
-    template.innerHTML=window.BLRowPins.buttonHtml({en,pinned:false,shortcut});
-    _rowPinGhost={key,el:template.content.firstElementChild};
-  }
-  return _rowPinGhost.el;
+/* Sabitlenmemiş satırın iğnesi: başlıktaki denetim hücresinde (th.chkTh; sola ve üste yapışkan) duran tek
+   düğme. Hover/odakta yalnız transform ve visibility değişir; tablo DOM'u değişmez. Satır hücresine düğme
+   taşımak, imleç tablodayken kaydırmada her satır geçişinde tablo yerleşimi tetikliyordu (ölçüldü). */
+function rowPinGhostHtml(){
+  return window.BLRowPins.buttonHtml({en:appLang==='en',pinned:false,ghost:true,shortcut:rowPinShortcut()});
 }
-// Fare/odak satıra girince paylaşılan iğneyi o satırın denetim hücresine koyar (görünürlük CSS'te: tr:hover/:focus-within).
-function rowPinOfferGhost(table,target){
-  if(!window.BLRowPins||!table.classList.contains('blPinRails'))return;
+function rowPinGhostOf(table){return table.tHead?table.tHead.querySelector('th.chkTh>.blPinGhost'):null;}
+function rowPinGhostRow(table,target){
   const tr=target&&target.closest&&target.closest('tr');
-  if(!tr||tr.parentElement!==table.tBodies[0]||!tr.dataset.id)return;
-  const cell=tr.cells[0],ghost=rowPinGhostButton();
-  if(!cell||ghost.parentElement===cell||!cell.classList.contains('chkCell'))return;
+  if(!tr||tr.parentElement!==table.tBodies[0]||!tr.dataset.id)return null;
+  const cell=tr.cells[0];
   // Koleksiyon renk opsiyonu modelle birlikte sabitlenir; sabitli satırın kendi düğmesi vardır.
-  if(cell.dataset.kolRail==='variant'||cell.querySelector('.blPinBtn'))return;
-  cell.prepend(ghost);
+  if(!cell||!cell.classList.contains('chkCell')||cell.dataset.kolRail==='variant'||cell.querySelector('.blPinBtn'))return null;
+  return tr;
+}
+function rowPinGhostPlace(table,tr){
+  const ghost=rowPinGhostOf(table);
+  if(!ghost)return;
+  if(!tr){if(ghost._blRow!==null){ghost.classList.remove('isShown');ghost._blRow=null;}return;}
+  if(ghost._blRow===tr)return;
+  const row=tr.getBoundingClientRect(),head=ghost.parentElement.getBoundingClientRect();
+  ghost.style.transform=`translateY(${Math.round(row.top-head.top+(row.height-18)/2)}px)`;
+  ghost._blRow=tr;ghost.classList.add('isShown');
+}
+function rowPinGhostHover(table,event){
+  const ghost=event.target.closest&&event.target.closest('.blPinGhost');
+  // İmleç iğnedeyken satır vurgusu korunur (iğne başlıkta olduğu için satır :hover'ı düşer).
+  if(ghost){ghost._blRow?.classList.add('blPinHoverRow');return;}
+  if(table.tHead&&table.tHead.contains(event.target))return;
+  rowPinGhostPlace(table,rowPinGhostRow(table,event.target));
+}
+function rowPinGhostClick(table,tableKey,event){
+  const ghost=event.target.closest&&event.target.closest('.blPinGhost');
+  if(!ghost||!table.contains(ghost))return false;
+  event.preventDefault();event.stopPropagation();
+  let tr=ghost._blRow;
+  // Sanal pencere satırları değiştirdiyse iğnenin altındaki güncel satır alınır.
+  if(!tr||!tr.isConnected)tr=document.elementsFromPoint(event.clientX,event.clientY).find(el=>el.tagName==='TR'&&el.parentElement===table.tBodies[0])||null;
+  tr?.classList.remove('blPinHoverRow');
+  if(tr&&tr.dataset.id&&rowPinGhostRow(table,tr))rowPinToggleIds(tableKey,[tr.dataset.id]);
+  return true;
 }
 function rowPinBindTable(tableKey){
   const table=document.getElementById(ROW_PIN_TABLE_IDS[tableKey]);
   if(!table||table._blRowPinBound)return;
   table._blRowPinBound=true;
-  table.addEventListener('mouseover',event=>rowPinOfferGhost(table,event.target),{passive:true});
-  table.addEventListener('focusin',event=>rowPinOfferGhost(table,event.target));
+  table.addEventListener('mouseover',event=>rowPinGhostHover(table,event),{passive:true});
+  table.addEventListener('mouseout',event=>{if(event.target.closest&&event.target.closest('.blPinGhost'))rowPinGhostOf(table)?._blRow?.classList.remove('blPinHoverRow');},{passive:true});
+  table.addEventListener('mouseleave',()=>rowPinGhostPlace(table,null),{passive:true});
+  table.addEventListener('focusin',event=>{if(!(table.tHead&&table.tHead.contains(event.target)))rowPinGhostPlace(table,rowPinGhostRow(table,event.target));});
+  table.addEventListener('focusout',event=>{if(!table.contains(event.relatedTarget))rowPinGhostPlace(table,null);});
+  // Hayalet başlık hücresindedir: sağ tık işaret filtresini döndürmez, satırın sağ tık menüsünü açar.
+  table.addEventListener('contextmenu',event=>{
+    const ghost=event.target.closest&&event.target.closest('.blPinGhost');
+    if(!ghost)return;
+    event.preventDefault();event.stopPropagation();
+    const tr=ghost._blRow,cell=tr&&tr.isConnected?tr.cells[0]:null;
+    if(cell)cell.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:event.clientX,clientY:event.clientY,screenX:event.screenX,screenY:event.screenY}));
+  },true);
   table.addEventListener('click',event=>{
+    if(rowPinGhostClick(table,tableKey,event))return;
     const toggle=event.target.closest&&event.target.closest('[data-pin-toggle]');
     if(toggle&&table.contains(toggle)){
       event.preventDefault();event.stopPropagation();
@@ -10392,7 +10425,7 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   // Denetim sütununun filtresi: işaret kipi ya da "Yalnız sabitlenenler" görünümü.
   const checkFilterActive = !!normalizeCheckFilterMode(state.checkFilter[tableKey])||(pinUi&&rowPinView.only[tableKey]===true);
   const checkFilterLabel=appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele';
-  theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}${pinUi&&rowPinView.only[tableKey]?' blPinOnly':''}"><input type="checkbox" id="${tableId}_selAll" aria-label="${escapeHtml(appLang==='en'?'Select all rows':'Tüm satırları seç')}">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>`:''}<button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
+  theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}${pinUi&&rowPinView.only[tableKey]?' blPinOnly':''}"><input type="checkbox" id="${tableId}_selAll" aria-label="${escapeHtml(appLang==='en'?'Select all rows':'Tüm satırları seç')}">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>${rowPinGhostHtml()}`:''}<button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
     cols.map(c=>{
       const arrow = sortState.key===c.k ? (sortState.dir===1?'▲':'▼') : '';
       const isFiltered = c.type==='cpImage' ? false : colFilterActive(tableKey, c.k);
@@ -36434,7 +36467,7 @@ function renderKol(){
   const kolGroupRowHtml=`<tr class="groupRow kolGroupRow" data-freeze-left="${kolFreezeLeft}"><th class="groupSpacer"></th>${pictureVisible?'<th class="groupSpacer kolPicGroupSpacer" data-start="0" data-end="0"></th>':''}${kolGroupRuns.map((run,index)=>`<th colspan="${run.span}" class="${index>0||pictureVisible?'groupDivider':''}" data-grp="${escapeHtml(run.group)}" data-start="${run.start}" data-end="${run.end}" style="--grp-accent:${GROUP_ACCENTS[run.group]||'var(--ui-accent)'}">${escapeHtml(tableColumnGroupLabel(run.group))}</th>`).join('')}</tr>`;
   thead.classList.add('kolHasGroups');
   const kolPinOnly=pinUi&&rowPinView.only.koleksiyon===true;
-  thead.innerHTML=kolGroupRowHtml+`<tr class="colRow"><th class="chkTh${kolCheckActive||kolPinOnly?' columnFilterActive':''}${kolPinOnly?' blPinOnly':''}"><input type="checkbox" id="kolSelAll">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>`:''}<button type="button" class="thFilterBtn kolChkFilterBtn${kolCheckActive?' filterActive':''}" title="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}">▾</button></th>${pictureVisible?`<th id="kolPicTh" class="kolPicTh" title="${escapeHtml(L('Görsel boyutunu değiştir'))}">${L('Picture')}</th>`:''}${headers}</tr>`;
+  thead.innerHTML=kolGroupRowHtml+`<tr class="colRow"><th class="chkTh${kolCheckActive||kolPinOnly?' columnFilterActive':''}${kolPinOnly?' blPinOnly':''}"><input type="checkbox" id="kolSelAll">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>${rowPinGhostHtml()}`:''}<button type="button" class="thFilterBtn kolChkFilterBtn${kolCheckActive?' filterActive':''}" title="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}">▾</button></th>${pictureVisible?`<th id="kolPicTh" class="kolPicTh" title="${escapeHtml(L('Görsel boyutunu değiştir'))}">${L('Picture')}</th>`:''}${headers}</tr>`;
   const kolHeaderBoundaries=new Set(kolGroupRuns.filter((run,index)=>index>0||pictureVisible).map(run=>descriptors[run.start-kolPicOffset]?.k));
   thead.querySelectorAll('th[data-kcol]').forEach(th=>{
     th.classList.toggle('groupBoundary',kolHeaderBoundaries.has(th.dataset.kcol));

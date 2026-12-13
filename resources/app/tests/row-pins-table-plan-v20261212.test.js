@@ -196,11 +196,11 @@ test('perf: tab return keeps the painted body with a pinned band; band follows s
   const css=fs.readFileSync(path.join(__dirname,'..','public','ui-components.css'),'utf8');
   assert.match(css,/\.blPinBandInner\{position:sticky;/);
   assert.match(css,/tr\.blPinBand>td\.blPinBandCell\{[^}]*overflow:clip;/,'overflow:hidden would trap the sticky band inside the cell');
-  // Sabitlenmemiş iğne yalnız hover/odakta kutu üretir; glif SVG değil token maskesidir.
-  assert.match(css,/\(#cpTable,#ordersTable,#kolTable\) \.blPinBtn\{position:absolute;[^}]*display:none;/);
-  assert.match(css,/tr:is\(:hover,:focus-within\)>td>\.blPinBtn,[^{]*\{display:block\}/);
-  assert.match(css,/\.blPinBtn:not\(\.isPinned\)::before\{[^}]*mask:var\(--ui-pin-mask\)/);
-  assert.doesNotMatch(css,/\.blPinBtn[^{]*\{[^}]*opacity:0/,'an invisible-but-laid-out ghost button costs layout on every row');
+  // Hayalet iğne başlıktadır: görünürlük visibility, konum transform (yerleşim değil boya); glif token maskesidir.
+  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost,[^{]*\{position:absolute;top:0;[^}]*visibility:hidden\}/);
+  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost\.isShown,[^{]*\{visibility:visible\}/,'state rule carries the same ids so it can override the base');
+  assert.match(css,/#cpTable>thead>tr>th\.chkTh>\.blPinGhost::before,[^{]*\{[^}]*mask:var\(--ui-pin-mask\)/);
+  assert.doesNotMatch(css,/\.blPinBtn[^{]*\{[^}]*(?:opacity:0|display:none)/,'row buttons exist only on pinned rows; no hidden per-row boxes');
   const tokens=fs.readFileSync(path.join(__dirname,'..','public','ui-tokens.css'),'utf8');
   assert.match(tokens,/--ui-pin-mask:url\("data:image\/svg\+xml,/);
   // Alt öğe :is() listesi sınıf kovasına düşmez; ray genişliği her td/th'de denenmesin diye ayrı seçicilerdir.
@@ -208,30 +208,47 @@ test('perf: tab return keeps the painted body with a pinned band; band follows s
   assert.match(css,/#cpTable\.blPinRails>tbody>tr>td\.chkCell,/);
 });
 
-test('perf: unpinned rows carry no pin markup; one shared button moves to the hovered or focused row',()=>{
-  const ghost={parentElement:null};
-  const {rowPinOfferGhost,rowPinButtonHtml}=loadAppMainFunctions(['rowPinOfferGhost','rowPinButtonHtml'],{
-    window:{BLRowPins:pins},appLang:'tr',rowPinGhostButton:()=>ghost,rowPinShortcut:()=>'Alt+P',rowPinKeyOf:()=>'',rowPinPersonalNote:()=>'',
+test('perf: unpinned rows carry no pin markup; one header ghost follows the hovered row without touching the table',()=>{
+  const {rowPinGhostRow,rowPinGhostPlace,rowPinGhostClick,rowPinButtonHtml}=loadAppMainFunctions(['rowPinGhostOf','rowPinGhostRow','rowPinGhostPlace','rowPinGhostClick','rowPinButtonHtml'],{
+    window:{BLRowPins:pins},appLang:'tr',rowPinShortcut:()=>'Alt+P',rowPinKeyOf:()=>'',rowPinPersonalNote:()=>'',
+    rowPinToggleIds:(key,list)=>toggled.push([key,...list]),document:{elementsFromPoint:()=>[]},
   });
+  const toggled=[];
   assert.equal(rowPinButtonHtml('cp',{_id:1},null),'','no per-row button for unpinned rows (measured ~2-3 ms per 50-row virtual paint)');
   assert.match(rowPinButtonHtml('cp',{_id:1},null,true),/class="blPinBtn isPinned"/);
   assert.equal(rowPinButtonHtml('cp',{_id:1,_rmPending:true},null,true),'');
-  const tbody={},table={classList:{contains:name=>name==='blPinRails'},tBodies:[tbody]};
+  const ghostHtml=pins.buttonHtml({pinned:false,ghost:true,shortcut:'Alt+P'});
+  assert.match(ghostHtml,/class="blPinGhost" data-pin-ghost tabindex="-1" aria-hidden="true"/);
+  assert.doesNotMatch(ghostHtml,/data-pin-toggle|<svg/);
+  const classes=()=>{const set=new Set();return {add:c=>set.add(c),remove:c=>set.delete(c),contains:c=>set.has(c)};};
+  const ghost={_blRow:undefined,style:{},classList:classes(),parentElement:{getBoundingClientRect:()=>({top:100})}};
+  const tbody={},table={tHead:{querySelector:()=>ghost,contains:()=>false},tBodies:[tbody],contains:()=>true};
   const row=(opts={})=>{
-    const cell={classList:{contains:name=>name==='chkCell'},dataset:{kolRail:opts.rail},querySelector:()=>opts.pinned?{}:null,prepend(el){el.parentElement=cell;}};
-    const tr={parentElement:opts.parent||tbody,dataset:{id:opts.id===undefined?'7':opts.id},cells:[cell]};
-    return {tr,cell,target:{closest:()=>tr}};
+    const cell={classList:{contains:name=>name==='chkCell'},dataset:{kolRail:opts.rail},querySelector:()=>opts.pinned?{}:null};
+    const tr={parentElement:opts.parent||tbody,dataset:{id:opts.id===undefined?'7':opts.id},cells:[cell],isConnected:true,
+      classList:classes(),getBoundingClientRect:()=>({top:opts.top||160,height:30})};
+    tr.closest=()=>tr;
+    return tr;
   };
-  const a=row();rowPinOfferGhost(table,a.target);
-  assert.equal(ghost.parentElement,a.cell);
+  const a=row();
+  assert.equal(rowPinGhostRow(table,a),a);
   for(const [opts,why] of [[{rail:'variant'},'colour options pin with their model'],[{pinned:true},'pinned rows keep their own button'],
-    [{id:''},'pending/spacer rows have no id'],[{parent:{}},'header rows are not body rows']]){
-    const other=row(opts);rowPinOfferGhost(table,other.target);
-    assert.equal(ghost.parentElement,a.cell,why);
-  }
-  const b=row();rowPinOfferGhost({classList:{contains:()=>false},tBodies:[tbody]},b.target);
-  assert.equal(ghost.parentElement,a.cell,'tables without the pin rail stay untouched');
-  rowPinOfferGhost(table,b.target);assert.equal(ghost.parentElement,b.cell);
-  assert.match(APP,/table\.addEventListener\('mouseover',event=>rowPinOfferGhost\(table,event\.target\),\{passive:true\}\);/);
-  assert.match(APP,/table\.addEventListener\('focusin',event=>rowPinOfferGhost\(table,event\.target\)\);/);
+    [{id:''},'pending/spacer rows have no id'],[{parent:{}},'header rows are not body rows']])assert.equal(rowPinGhostRow(table,row(opts)),null,why);
+  rowPinGhostPlace(table,a);
+  assert.equal(ghost.style.transform,'translateY(66px)','centred on the row: 160-100+(30-18)/2');
+  assert.ok(ghost.classList.contains('isShown'));
+  ghost.style.transform='x';rowPinGhostPlace(table,a);
+  assert.equal(ghost.style.transform,'x','same row: no style write');
+  rowPinGhostPlace(table,null);
+  assert.equal(ghost.classList.contains('isShown'),false);
+  rowPinGhostPlace(table,a);
+  const click={target:{closest:()=>ghost},preventDefault(){},stopPropagation(){},clientX:0,clientY:0};
+  assert.equal(rowPinGhostClick(table,'cp',click),true);
+  assert.deepEqual(toggled.map(x=>Array.from(x)),[['cp','7']]);
+  // Tablo DOM'u değişmez: hover yolu yalnız stil/sınıf yazar, satıra öğe eklemez.
+  const hoverSrc=APP.slice(APP.indexOf('function rowPinGhostHtml('),APP.indexOf('function rowPinBindTable('));
+  assert.doesNotMatch(hoverSrc,/\.(?:prepend|append|appendChild|insertBefore|insertAdjacent\w*)\(/);
+  assert.match(APP,/table\.addEventListener\('mouseover',event=>rowPinGhostHover\(table,event\),\{passive:true\}\);/);
+  assert.match(APP,/table\.addEventListener\('contextmenu',event=>\{[\s\S]{0,400}cell\.dispatchEvent\(new MouseEvent\('contextmenu'/);
+  assert.equal((APP.match(/\$\{rowPinGhostHtml\(\)\}/g)||[]).length,2,'CP/Orders and Koleksiyon headers carry the ghost');
 });
