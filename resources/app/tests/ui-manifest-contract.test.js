@@ -192,6 +192,92 @@ test('Stitch language is drawn only from the shared thread tokens',()=>{
  const raw=entries.filter(d=>!d.prop.startsWith('--')&&d.file!=='ui-tokens.css'&&(/\bdashed\b/.test(d.value)||/var\(--ui-thread(?:-strong|-on-ink)?\)/.test(d.value)&&/^(?:border|outline)/.test(d.prop)));
  assert.deepEqual(raw.map(d=>d.file+' '+d.selector+' '+d.prop+':'+d.value),[]);
 });
+// Tasarım bütünlüğü denetimi (2026-12-12, DESIGN_SYSTEM.md §10.2): segmentin seçili parçası tek
+// görünümdür ve dikişi kanonik segment listesinin tamamını kapsar; akışkan yazı boyutu iki ölçek
+// tokenı arasında kalır; Koleksiyon durum metni yerleşik paletin her renginde iki temada okunur.
+test('Design-integrity audit: segments, fluid type and status tag contrast stay on the system',()=>{
+ const css=read('ui-components.css');
+ const list=re=>{const m=css.match(re);assert.ok(m,String(re));return m[1].split(',');};
+ const segments=list(/html:root\[data-ui-system="manifest"\] :is\(([^)]*)\) > button:is\(\.isActive,/);
+ const stitched=new Set(list(/html\[data-ui-system="manifest"\] :is\((\.bpaSeg2,\.gfSegment,[^)]*)\)>button:is\(\.active,/));
+ const tabs=list(/html:root\[data-ui-system="manifest"\] :is\((\.ovHomePager,[^)]*)\) > button \{/);
+ // .lcChips çipleri küçük etiket dikişini taşır; sayfa sayacı ve teklif sekmeleri kimlikle listelenir.
+ const missing=[...segments,...tabs].filter(g=>g!=='.lcChips'&&!stitched.has(g)&&!stitched.has(g.replace(/^\.(quotationStatusTabs|ovHomePager)$/,'#$1')));
+ assert.deepEqual(missing,[],'every segment group stitches its selected part');
+ const states=re=>{const m=css.match(re);assert.ok(m,String(re));return new Set(m[1].split(','));};
+ const tintStates=states(/:is\(\.ovPremiumSegment,[^)]*\) > button:is\(([^)]*\])\) \{background:var\(--ui-selected\)/);
+ const stitchStates=states(/:is\(\.bpaSeg2,\.gfSegment,[^)]*\)>button:is\(([^)]*\])\):not\(:focus-visible\)/);
+ assert.deepEqual([...tintStates].filter(x=>!stitchStates.has(x)),[],'stitch covers every selected-state spelling');
+ for(const g of ['.lcwaiSeg','.lcSeg'])assert.ok(segments.includes(g),g+' uses the shared selected look');
+ assert.ok(!/\.lcwaiSeg button\.is-active\s*\{[^}]*--ui-accent/.test(css),'no module-local filled active segment');
+ const fluid=entries.filter(d=>d.file==='ui-components.css'&&/^font(-size)?$/.test(d.prop)&&d.value.includes('clamp('));
+ assert.ok(fluid.length>=3);
+ for(const d of fluid){const m=d.value.match(/clamp\(([^,]+),[^,]+,([^)]+\)?)\)/);assert.ok(m&&/^var\(--ui-font-/.test(m[1].trim())&&/^var\(--ui-font-/.test(m[2].trim()),d.selector+' fluid size is bounded by scale tokens');}
+ const share=(prop,base)=>{const m=css.match(new RegExp('td\\.kolStatusTd select\\.kolStatusNoArrow \\{[^}]*'+prop+':color-mix\\(in srgb,var\\(--kol-status-color\\) (\\d+)%,var\\(--ui-'+base+'\\)\\)'));assert.ok(m,prop);return +m[1]/100;};
+ const fgShare=share('(?<!-)color','text'),bgShare=share('background-color','surface');
+ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,p)=>a.map((v,i)=>v*p+b[i]*(1-p));
+ const lum=c=>c.map(v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;}).reduce((t,v,i)=>t+v*[0.2126,0.7152,0.0722][i],0);
+ const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
+ const tokens=read('ui-tokens.css'),texts=[...tokens.matchAll(/--ui-text:(#[0-9a-f]{6})/g)].map(m=>m[1]),surfaces=[...tokens.matchAll(/--ui-surface:(#[0-9a-f]{6})/g)].map(m=>m[1]);
+ assert.equal(texts.length,2);assert.equal(surfaces.length,2);
+ const palette=[...read('collection-status-catalog.js').matchAll(/color:'(#[0-9A-Fa-f]{6})'/g)].map(m=>m[1]);
+ assert.ok(palette.length>=12);
+ for(let t=0;t<2;t++)for(const c of palette){const fg=mix(hex(c),hex(texts[t]),fgShare),bg=mix(hex(c),hex(surfaces[t]),bgShare);assert.ok(ratio(fg,bg)>=4.5,`${c} status text ${ratio(fg,bg).toFixed(2)}:1 (${t?'dark':'light'})`);}
+});
+// Açılır liste oku (DESIGN_SYSTEM.md §10.2): yerel select, özel tetikleyici ve menü düğmesi aynı
+// chevron'u taşır (eskiden yerel ⌄, ince ikon ve dolu ▾ yan yana duruyordu). Saat şeridi yarım çip
+// göstermez; Fiyat Masası boş listesi tek dilde yazar.
+test('Dropdown arrows share one chevron; clock strip hides overflow behind +N; pricing empty text is monolingual',()=>{
+ const tokens=read('ui-tokens.css'),markup=fs.readdirSync(PUBLIC).filter(f=>/\.(js|html)$/.test(f)&&!/^i18n-dictionary/.test(f)).map(f=>[f,read(f)]);
+ const icon=read('index.html').match(/<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="([^"]+)"\/><\/symbol>/);assert.ok(icon,'icon set owns the chevron path');
+ // Tek görsel: select ve özel tetikleyiciler aynı tokenı çizer; çizgi ikonun yoludur, rengi her temada --ui-text-muted.
+ const muted=[...tokens.matchAll(/--ui-text-muted:#([0-9a-f]{6})/g)].map(m=>m[1]);
+ const ink=[...tokens.matchAll(/--ui-chevron-image:url\("[^"]*stroke='%23([0-9a-f]{6})'[^"]*d='([^']+)'/g)].map(m=>{assert.equal(m[2],icon[1],'image draws the icon path');return m[1];});
+ assert.deepEqual(ink,muted,'chevron ink equals --ui-text-muted in each theme');
+ assert.doesNotMatch(tokens,/--ui-chevron-mask|--ui-select-chevron/,'one chevron image token, no mask layer');
+ assert.match(tokens,/--ui-chevron-color:var\(--ui-text-muted\)/);
+ // Yerel select oku katmanlı !important ile sahiplenilir: modül zemin kısayolları silemez.
+ const layered=entries.filter(d=>d.file==='ui-components.css'&&d.ancestors.includes('@layer bl-control-glyph'));
+ const image=layered.find(d=>d.prop==='background-image');assert.ok(image);assert.equal(image.value,'var(--ui-chevron-image)');
+ assert.equal(image.selector,'select:not([multiple],[size]:not([size="1"]),.kolStatusNoArrow)');
+ assert.ok(image.ancestors.includes('@media (forced-colors:none)'),'high-contrast mode keeps the native arrow');
+ assert.ok(layered.some(d=>d.prop==='appearance'&&d.value==='none'&&d.selector===image.selector));
+ assert.ok(layered.some(d=>d.prop==='padding-inline-end'&&d.selector===image.selector));
+ // Özel tetikleyiciler: glif metni yok; ok .uiChevron ya da ::after zemin görselidir.
+ const glyphContent=entries.filter(d=>d.prop==='content'&&/[▾⌄]/.test(d.value)&&!/\[open\]/.test(d.selector));
+ assert.deepEqual(glyphContent.map(d=>d.file+' '+d.selector),[],'dropdown pseudo-elements draw the shared image, not a glyph');
+ assert.deepEqual(entries.filter(d=>/mask/.test(d.prop)&&/chevron/.test(d.value)).map(d=>d.selector),[],'no chevron mask layer');
+ const shared=entries.filter(d=>d.file==='ui-components.css'&&d.prop==='background'&&d.value.startsWith('var(--ui-chevron-image)'));
+ assert.equal(shared.length,1);
+ // Karma özgüllüklü :is() korunur; her dal sağ uçta sıfır özgüllüklü :where() ön filtresi taşır (evrensel kovaya düşmez).
+ const branches=shared[0].selector.split(/,\s*(?=:is\()/);assert.equal(branches[0],'.uiChevron');
+ assert.deepEqual(branches.slice(1).map(b=>(b.match(/^:is\(\.kpiGroup>\.kpiGroupLabel,[^)]*\):where\(([^)]+)\)::after$/)||[])[1]),['.kpiGroupLabel','.profileSelectTrigger','summary']);
+ for(const cls of ['oabMultiChevron','psaMultiChevron','delTypeChevron','kolPeriodChevron','ovCollectionScopeChevron','trxCaret','cpaFieldChevron'])
+  for(const [file,text] of markup)for(const m of text.matchAll(new RegExp(`class="${cls}[^"]*"[^>]*>[^<]*</span>`,'g')))
+   assert.equal(m[0],`class="${cls} uiChevron" aria-hidden="true"></span>`,file+' '+cls+' is the shared empty chevron');
+ for(const [file,text] of markup){
+  // Sütun filtresi üçgeni (thFilterBtn) açılır liste oku değildir; kendi sözleşmesindedir.
+  const glyphTriggers=[...text.matchAll(/<(?:button|summary)\b[^>]*aria-haspopup="[^"]*"[^>]*>[^<]*[▾⌄]\s*</g)].map(m=>m[0]).filter(tag=>!tag.includes('thFilterBtn'));
+  assert.deepEqual(glyphTriggers,[],file+' menu trigger draws no glyph');
+  assert.doesNotMatch(text,/label\+' ▾'|\)\} ▾<\/(?:button|summary)>|">⌄<\/button>/,file+' text trigger draws no glyph');}
+ // Simge setinden çizilen oklar da aynı boyut/çizgi/rengi taşır; modül CSS'i ok boyutu yazmaz.
+ assert.match(read('ui-components.css'),/:is\(\[aria-haspopup\],\[popovertarget\],\.lflDimBtn,\.lflBreakdownBtn,\.dimFilterBtn\)>svg\.ic:has\(>use\[href="#i-chevron-down"\]\) \{flex:none;width:var\(--ui-chevron-size\) !important;height:var\(--ui-chevron-size\) !important;stroke-width:1\.75 !important;color:var\(--ui-chevron-color\) !important/);
+ assert.deepEqual(entries.filter(d=>/\.(lflDimChevron|dimChevron)\b/.test(d.selector)&&/^(width|height)$/.test(d.prop)&&d.file!=='ui-components.css').map(d=>d.file+' '+d.selector),[],'module CSS does not size dropdown chevrons');
+ // Saat şeridi: sığmayan çip alt satıra kayıp gizlenir, yerini paneli açan +N alır.
+ const home=read('overview-home.css'),pad=read('overview-launchpad.js');
+ assert.match(home,/\.ovClockChips\{[^}]*flex-wrap:wrap;[^}]*height:28px;overflow:clip;overflow-clip-margin:4px;\}/);
+ assert.doesNotMatch(home,/\.ovClockChips\{[^}]*overflow-x:auto/);
+ assert.match(home,/\.ovClockChip\.is-overflow\{visibility:hidden;\}/);assert.match(home,/\.ovClockMore\[hidden\]\{display:none;\}/);
+ assert.match(pad,/class="ovClockChip ovClockMore" popovertarget="'\+PANEL_ID\+'" aria-controls="'\+PANEL_ID\+'" hidden><\/button>/);
+ assert.match(pad,/new ResizeObserver\(entries=>\{for\(const entry of entries\)fitClockChips\(entry\.target\);\}\)/);
+ assert.match(pad,/observedBar=bar;fitObserver\.observe\(bar\)/);
+ assert.match(pad,/l==='en'\?' more clocks: show all':' saat daha: tümünü göster'/);
+ // Fiyat Masası boş liste metni: Türkçe tarafta "quotation" yok; arama sonucu ayrı söylenir.
+ const quotations=read('quotations.js'),start=quotations.indexOf('const byStatus={'),block=quotations.slice(start,quotations.indexOf('host.innerHTML=',start));
+ assert.ok(start>0);const pairs=[...block.matchAll(/qLang\('([^']*)','([^']*)'\)/g)];assert.equal(pairs.length,6);
+ for(const [,tr] of pairs)assert.doesNotMatch(tr,/quotation/i,tr);
+ assert.match(block,/parseTableSearchTerms\(query\)\.length\?qLang\('Aramayla eşleşen fiyat talebi yok\.'/);
+});
 // Kontroller (DESIGN_SYSTEM.md §10.2): her kontrol türü dikişini tek ortak kuraldan alır ve
 // dikiş odak göstergesi değildir; etkileşimli kontrolde odakta yerini odak halkasına bırakır.
 test('Controls take their stitch from one shared rule each and yield to the focus ring',()=>{

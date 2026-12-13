@@ -2053,7 +2053,10 @@
     }
     qRenderStatusTabs();
     if(!list.length){
-      const empty=qStatusFilter==='closed'?qLang('Kapanmış quotation kaydı bulunmuyor.','No closed quotations.'):(qStatusFilter==='active'?qLang('Devam eden quotation kaydı bulunmuyor.','No quotations in progress.'):qLang('Henüz quotation kaydı yok.','No quotation records yet.'));
+      // Boş liste metni panelin dilini (Fiyat Talebi Grupları) ve görünen sekmeyi söyler; arama
+      // sonuç vermediyse kayıt yokmuş gibi değil, eşleşme yok diye yazılır.
+      const byStatus={active:qLang('Devam eden fiyat talebi bulunmuyor.','No quotations in progress.'),'waiting-approval':qLang('Onay bekleyen fiyat talebi bulunmuyor.','No quotations waiting for approval.'),approved:qLang('Onaylı fiyat talebi bulunmuyor.','No approved quotations.'),closed:qLang('Kapalı fiyat talebi bulunmuyor.','No closed quotations.')};
+      const empty=parseTableSearchTerms(query).length?qLang('Aramayla eşleşen fiyat talebi yok.','No quotations match the search.'):(byStatus[qStatusFilter]||qLang('Henüz fiyat talebi yok.','No quotations yet.'));
       host.innerHTML=`<div class="verHistEmpty">${qEsc(empty)}</div>`;return;
     }
     const palette=qTeamPalette();

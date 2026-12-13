@@ -109,8 +109,11 @@
 .ovClockBar{display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:100%;padding:0 4px 0 18px;}
 .ovClockBarDate{display:inline-flex;align-items:center;gap:7px;flex:none;white-space:nowrap;}
 .ovClockBarDate .ic{width:15px;height:15px;}
-.ovClockChips{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;}
-.ovClockChips::-webkit-scrollbar{display:none;}
+/* Şerit tek satırdır: sığmayan çip alt satıra kayar ve gizlenir (yarım çip görünmez); yerini
+   saat panelini açan "+N" çipi alır. Kırpma payı odak halkasını korur. */
+.ovClockChips{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:0 4px;flex:1 1 auto;min-width:0;height:28px;overflow:clip;overflow-clip-margin:4px;}
+.ovClockChip.is-overflow{visibility:hidden;}
+.ovClockMore[hidden]{display:none;}
 .ovClockChip{display:inline-flex;align-items:center;gap:6px;flex:none;height:28px;padding:0 9px;cursor:pointer;}
 .ovClockChipDot{width:6px;height:6px;flex:none;}
 .ovClockChipOffset,.ovClockBarEmpty{white-space:nowrap;}

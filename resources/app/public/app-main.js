@@ -7433,7 +7433,7 @@ function cpLogisticDelTypeCellHtml(row,canEdit){
   const countMore=Math.max(0,unique.length-1);
   if(production&&canEdit){
     const cur=normalizeTransitDelType(production.delType)||norm(production.delType)||norm(row['Del. Type']);
-    return `<td class="editTd cpLogisticDelTypeTd"><div class="cpLogisticDelTypeWrap"><button type="button" class="editCell delTypeTrigger" data-id="${row._id}"${cpEditorIdentityAttributes(row)} data-key="Del. Type" data-kind="deltype" data-value="${escapeHtml(cur)}" aria-haspopup="listbox" aria-expanded="false"><span>${escapeHtml(cur?transitDelTypeDisplay(cur):'—')}</span><span class="delTypeChevron" aria-hidden="true">▾</span></button>${countMore?`<span class="cpLogisticMore">+${countMore}</span>`:''}</div></td>`;
+    return `<td class="editTd cpLogisticDelTypeTd"><div class="cpLogisticDelTypeWrap"><button type="button" class="editCell delTypeTrigger" data-id="${row._id}"${cpEditorIdentityAttributes(row)} data-key="Del. Type" data-kind="deltype" data-value="${escapeHtml(cur)}" aria-haspopup="listbox" aria-expanded="false"><span>${escapeHtml(cur?transitDelTypeDisplay(cur):'—')}</span><span class="delTypeChevron uiChevron" aria-hidden="true"></span></button>${countMore?`<span class="cpLogisticMore">+${countMore}</span>`:''}</div></td>`;
   }
   return `<td class="cpLogisticDelTypeTd"><div class="cpLogisticReadOnlyTypes">${unique.length?unique.map(v=>`<span>${escapeHtml(transitDelTypeDisplay(v))}</span>`).join(''):'—'}</div></td>`;
 }
@@ -8137,7 +8137,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
       if(logisticCell) return logisticCell;
       const cur = norm(v);
       if(!canEdit) return viewOnly(cur?transitDelTypeDisplay(cur):'');
-      return `<td class="editTd"><button type="button" class="editCell delTypeTrigger" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="deltype" data-value="${escapeHtml(cur)}" aria-haspopup="listbox" aria-expanded="false"><span>${escapeHtml(cur?transitDelTypeDisplay(cur):'—')}</span><span class="delTypeChevron" aria-hidden="true">▾</span></button></td>`;
+      return `<td class="editTd"><button type="button" class="editCell delTypeTrigger" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="deltype" data-value="${escapeHtml(cur)}" aria-haspopup="listbox" aria-expanded="false"><span>${escapeHtml(cur?transitDelTypeDisplay(cur):'—')}</span><span class="delTypeChevron uiChevron" aria-hidden="true"></span></button></td>`;
     }
     case 'text': {
       const cur = (v instanceof Date) ? fmtDate(v) : norm(v);
@@ -16725,7 +16725,7 @@ function openSuppFobRulesModal(){
       <div class="pricingRuleGrid">
         <div class="pricingRuleField"><label>OPD Başlangıç <span style="font-weight:400;color:var(--ui-text-muted);">(boş = −∞)</span></label><input id="_ruleOpdStart" type="date"></div>
         <div class="pricingRuleField"><label>OPD Bitiş <span style="font-weight:400;color:var(--ui-text-muted);">(boş = +∞)</span></label><input id="_ruleOpdEnd" type="date"></div>
-        <div class="pricingRuleField"><label>Sezon <span style="font-weight:400;color:var(--ui-text-muted);">(çoklu seçim)</span></label><div class="pricingRuleSeasonPicker"><button type="button" class="pricingRuleSeasonBtn" id="_ruleSeasonBtn"><span>Tüm Sezonlar</span><span>▾</span></button><div class="pricingRuleSeasonPanel" id="_ruleSeasonPanel"></div></div></div>
+        <div class="pricingRuleField"><label>Sezon <span style="font-weight:400;color:var(--ui-text-muted);">(çoklu seçim)</span></label><div class="pricingRuleSeasonPicker"><button type="button" class="pricingRuleSeasonBtn" id="_ruleSeasonBtn"><span>Tüm Sezonlar</span><span class="uiChevron" aria-hidden="true"></span></button><div class="pricingRuleSeasonPanel" id="_ruleSeasonPanel"></div></div></div>
         <div class="pricingRuleField"><label>Üretim Ülkesi</label><select id="_ruleCountry"><option value="Non-TR">Non-TR</option><option value="TR">TR</option></select></div>
         <div class="pricingRuleField"><label>Licensor</label><input id="_ruleLicensor" list="_ruleLicensorList" autocomplete="off" placeholder="Licensor seçin"><datalist id="_ruleLicensorList">${licensors.map(v=>`<option value="${escapeHtml(v)}">`).join('')}</datalist></div>
         <div class="pricingRuleField"><label>License</label><input id="_ruleLicense" list="_ruleLicenseList" autocomplete="off" placeholder="Örn. Marvel"><datalist id="_ruleLicenseList">${licenses.map(v=>`<option value="${escapeHtml(v)}">`).join('')}</datalist></div>
@@ -17489,7 +17489,7 @@ function openTransitRulesModal(){
   /* Aranabilir çoklu seçici: buton özeti + panel (arama, Tümü, liste). */
   function makePicker(root,{allLabel,itemLabel,optionsFn,keyFn}){
     let selected=new Set(),query='';
-    root.innerHTML=`<button type="button" class="trxPickBtn"><span class="trxPickText"></span><span class="trxCaret">▾</span></button><div class="trxPickPanel"><input type="search" class="trxPickSearch" placeholder="${escapeHtml(tl('Ara…','Search…'))}"><div class="trxPickList"></div><div class="trxPickFoot"><button type="button" data-clear>${escapeHtml(allLabel)}</button><button type="button" data-done>${escapeHtml(tl('Tamam','Done'))}</button></div></div>`;
+    root.innerHTML=`<button type="button" class="trxPickBtn"><span class="trxPickText"></span><span class="trxCaret uiChevron" aria-hidden="true"></span></button><div class="trxPickPanel"><input type="search" class="trxPickSearch" placeholder="${escapeHtml(tl('Ara…','Search…'))}"><div class="trxPickList"></div><div class="trxPickFoot"><button type="button" data-clear>${escapeHtml(allLabel)}</button><button type="button" data-done>${escapeHtml(tl('Tamam','Done'))}</button></div></div>`;
     const btn=root.querySelector('.trxPickBtn'),panel=root.querySelector('.trxPickPanel'),list=root.querySelector('.trxPickList'),search=root.querySelector('.trxPickSearch');
     const label=()=>{const t=root.querySelector('.trxPickText');const v=[...selected];t.textContent=!v.length?allLabel:v.length<=2?v.join(', '):`${v.length} ${itemLabel}`;btn.title=v.length?v.join(', '):allLabel;btn.classList.toggle('has-value',v.length>0);};
     const draw=()=>{
@@ -36699,7 +36699,7 @@ function renderKol(){
         // görünüm pointer hedefi değildir; single-click/drag/Shift seçimi doğrudan
         // td üzerinden Collection spreadsheet katmanına gider. Picker yalnız td'nin
         // gerçek dblclick olayında açılır.
-        html+=`<td class="editTd kolPeriodTd"${rc} data-period-id="${r.id}" data-period-mode="${c.inStorePeriod}" title="${escapeHtml(title)}"><div class="kolPeriodPickerBtn${display?' hasValue':''}${kolCanEditRow(r)?'':' isDisabled'}" aria-hidden="true"><span>${escapeHtml(display||'—')}</span><span class="kolPeriodChevron" aria-hidden="true">▾</span></div></td>`;
+        html+=`<td class="editTd kolPeriodTd"${rc} data-period-id="${r.id}" data-period-mode="${c.inStorePeriod}" title="${escapeHtml(title)}"><div class="kolPeriodPickerBtn${display?' hasValue':''}${kolCanEditRow(r)?'':' isDisabled'}" aria-hidden="true"><span>${escapeHtml(display||'—')}</span><span class="kolPeriodChevron uiChevron" aria-hidden="true"></span></div></td>`;
       }else if(c.suggest){
         // Hücre Excel gibi serbest metin kabul eder; yazarken ASAS'tan hazırlanan
         // seçenekler Sub-Mfr alanındaki hafif öneri penceresiyle sunulur.
@@ -49227,7 +49227,7 @@ function syncVfMenuLanguage(){
   document.querySelectorAll('.vfMenuTrigger[data-vf-kind]').forEach(trigger=>{
     const kind=trigger.dataset.vfKind;
     const label=kind==='view'?(appLang==='en'?'Page Options':'Görünüm'):(appLang==='en'?'Filters':'Filtre');
-    trigger.textContent=label+' ▾';
+    trigger.textContent=label;trigger.insertAdjacentHTML('beforeend','<span class="uiChevron" aria-hidden="true"></span>');
     trigger.title=label;
   });
 }

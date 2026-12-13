@@ -494,8 +494,6 @@ html[data-ui-system="manifest"] .gfQuickMove button {background:var(--ui-surface
 }
 html[data-ui-system="manifest"] .gfMulti>summary {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-2xs) !important
 }
-html[data-ui-system="manifest"] .gfMulti>summary::after {color:var(--ui-text-muted) !important
-}
 html[data-ui-system="manifest"] .gfMulti>summary b {font-weight:600 !important
 }
 html[data-ui-system="manifest"] .gfMulti.hasValue>summary {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
@@ -790,7 +788,7 @@ html[data-ui-system="manifest"] .ovClockCountry {color:var(--ui-text-secondary) 
 }
 html[data-ui-system="manifest"] .ovClockCode {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font:700 var(--ui-font-2xs)/1 var(--ui-font-mono) !important
 }
-html[data-ui-system="manifest"] .ovClockTime {color:var(--ui-text) !important;font:700 clamp(18px,1.25vw,calc(22px + var(--ui-font-add)))/1 var(--ui-font-mono) !important;letter-spacing:-.035em
+html[data-ui-system="manifest"] .ovClockTime {color:var(--ui-text) !important;font:700 clamp(var(--ui-font-lg),1.25vw,var(--ui-font-xl))/1 var(--ui-font-mono) !important;letter-spacing:-.035em
 }
 html[data-ui-system="manifest"] .ovClockDate {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
 }
@@ -1199,8 +1197,6 @@ html[data-ui-system="manifest"] .navActionBtn:disabled:hover {background:var(--u
 html[data-ui-system="manifest"] .vfBar select {font-size:var(--ui-font-xs) !important;background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important
 }
 html[data-ui-system="manifest"] .profileSelectTrigger {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .profileSelectTrigger::after {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .profileSelectTrigger:hover,html[data-ui-system="manifest"] .profileSelectTrigger[aria-expanded="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
@@ -1669,7 +1665,7 @@ html[data-ui-system="manifest"] .delTypeTrigger {background:transparent !importa
 }
 html[data-ui-system="manifest"] .delTypeTrigger:hover {background:var(--ui-row-hover) !important
 }
-html[data-ui-system="manifest"] .delTypeChevron {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .delTypeChevron {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .delTypeMenu {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;animation:none !important
 }
@@ -2415,8 +2411,6 @@ html[data-ui-system="manifest"] .ovCollectionSummaryIntro {color:var(--ui-text-s
 }
 html[data-ui-system="manifest"] .ovCollectionSummaryFilter>summary {background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
 }
-html[data-ui-system="manifest"] .ovCollectionSummaryFilter>summary:after {color:var(--ui-text-muted) !important
-}
 html[data-ui-system="manifest"] .ovCollectionSummaryFilter[open]>summary,html[data-ui-system="manifest"] .ovCollectionSummaryFilter>summary:hover {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .ovCollectionSummaryFilter>summary span {color:var(--ui-text-muted) !important
@@ -2442,8 +2436,6 @@ html[data-ui-system="manifest"] .ovCollectionSummaryColumnFilterBar {color:var(-
 html[data-ui-system="manifest"] .ovCollectionSummaryColumnFilterBar select {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font:inherit !important
 }
 html[data-ui-system="manifest"] .ovCollectionSummaryColumnFilter>summary {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
-}
-html[data-ui-system="manifest"] .ovCollectionSummaryColumnFilter>summary:after {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .ovCollectionSummaryColumnFilter>summary b {color:var(--ui-selected-ink) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important
 }
@@ -3824,8 +3816,6 @@ html[data-ui-system="manifest"] .oabMultiLabel {color:var(--ui-text-muted) !impo
 }
 html[data-ui-system="manifest"] .oabMultiLabel.hasValue {color:var(--ui-text) !important;font-weight:600 !important
 }
-html[data-ui-system="manifest"] .oabMultiChevron {font-size:var(--ui-font-2xs) !important
-}
 html[data-ui-system="manifest"] .oabMultiPopover {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
 }
 html[data-ui-system="manifest"] .oabLocalFilterAddPopover {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
@@ -4629,8 +4619,6 @@ html[data-ui-system="manifest"] .ovCollectionSummaryScopeTrigger {background:tra
 }
 html[data-ui-system="manifest"] .ovCollectionSummaryScopeTrigger:disabled {color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .ovCollectionScopeChevron {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
-}
 html[data-ui-system="manifest"] .ovCollectionSummaryScopePopover {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
 }
 html[data-ui-system="manifest"] .ovCollectionScopePopoverHead {background:var(--ui-surface-soft) !important
@@ -4814,8 +4802,6 @@ html[data-ui-system="manifest"] .trxRange i {font-style:normal !important;color:
 html[data-ui-system="manifest"] .trxPickBtn {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;font:inherit !important;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .trxPickBtn.has-value {color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .trxCaret {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .trxPickPanel {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
 }
@@ -5188,7 +5174,7 @@ html[data-ui-system="manifest"] .kpi.active::after {font-size:var(--ui-font-2xs)
 }
 html[data-ui-system="manifest"] .kpiGroup>.kpiGroupLabel {background:transparent !important;font:inherit !important
 }
-html[data-ui-system="manifest"] .kpiGroup>.kpiGroupLabel::after {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
+html[data-ui-system="manifest"] .kpiGroup>.kpiGroupLabel::after {transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .kpiGroupMenu {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;
   box-shadow:var(--ui-shadow-overlay) !important
@@ -6262,8 +6248,6 @@ html[data-ui-system="manifest"] .lcwaiSeg button {background:var(--ui-surface) !
 }
 html[data-ui-system="manifest"] .lcwaiSeg button:hover {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important
 }
-html[data-ui-system="manifest"] .lcwaiSeg button.is-active {background:var(--ui-accent) !important;color:var(--ui-on-accent,var(--ui-surface)) !important;font-weight:650 !important
-}
 html[data-ui-system="manifest"] .lcwaiOutputOptions select {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .lcwaiFile {background:var(--ui-surface) !important
@@ -6296,7 +6280,7 @@ html[data-ui-system="manifest"] .lcwaiContextMenu {z-index:var(--ui-z-popover);b
 }
 html[data-ui-system="manifest"] .lcwaiContextGroup b {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .lcwaiContextGroup b small {color:var(--ui-text-muted) !important;font-weight:400 !important
+html[data-ui-system="manifest"] .lcwaiContextGroup b small {color:var(--ui-text-muted) !important;font-weight:400 !important;font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .lcwaiContextGroup button {background:transparent !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important
 }
@@ -8419,7 +8403,7 @@ html[data-ui-system="manifest"] .kolSpreadsheetContextMenu button.isChecked {col
 }
 html[data-ui-system="manifest"] .kolSpreadsheetContextMenu .kolSpreadsheetMenuHeading {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important;text-transform:uppercase;letter-spacing:.04em
 }
-html[data-ui-system="manifest"] .kolSpreadsheetContextMenu kbd {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
+html[data-ui-system="manifest"] .kolSpreadsheetContextMenu kbd {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-family:inherit !important
 }
 html[data-ui-system="manifest"] .kolSpreadsheetPasteOverlay {z-index:var(--ui-z-modal);background:var(--ui-scrim) !important
 }
@@ -9529,8 +9513,6 @@ html[data-ui-system="manifest"] .psaMultiTrigger {background:var(--ui-surface) !
 }
 html[data-ui-system="manifest"] .psaFilters .psaField.isEmpty .psaMultiTrigger {background:var(--ui-canvas) !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .psaMultiChevron {color:var(--ui-text-muted) !important
-}
 html[data-ui-system="manifest"] .psaMultiFilter.isActive .psaMultiTrigger {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .psaMultiPanel {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important
@@ -9549,7 +9531,7 @@ html[data-ui-system="manifest"] .psaMultiEmpty {color:var(--ui-text-muted) !impo
 }
 html[data-ui-system="manifest"] .psaTabs>[role="tab"] {font-size:var(--ui-font-md) !important
 }
-html[data-ui-system="manifest"] .psaHint {color:var(--ui-text-muted) !important;font-size:var(--ui-font-base) !important
+html[data-ui-system="manifest"] .psaHint {color:var(--ui-text-muted) !important;font-size:var(--ui-font-base) !important;padding-inline:var(--ui-space-3)
 }
 html[data-ui-system="manifest"] .psaSegmented>button {background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font:inherit !important;font-size:var(--ui-font-base) !important
 }
@@ -9617,7 +9599,7 @@ html[data-ui-system="manifest"] .psaBarTrack i.isCur {background:var(--ui-accent
 }
 html[data-ui-system="manifest"] .psaBarRow b {font-variant-numeric:tabular-nums !important
 }
-html[data-ui-system="manifest"] .psaBarRow small {color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .psaBarRow small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
 }
 html[data-ui-system="manifest"] .psaDonut circle {fill:none;stroke-width:18
 }
@@ -10403,7 +10385,7 @@ html[data-ui-system="manifest"] .lflFilterHint,html[data-ui-system="manifest"] .
 }
 html[data-ui-system="manifest"] .lflKpiLabel {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.06em;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .lflKpiValue {font-size:clamp(17px,1.6vw,23px) !important;font-weight:750 !important;letter-spacing:-.03em;color:var(--ui-text) !important;font-variant-numeric:tabular-nums !important
+html[data-ui-system="manifest"] .lflKpiValue {font-size:clamp(var(--ui-font-lg),1.6vw,var(--ui-font-xl)) !important;font-weight:750 !important;letter-spacing:-.03em;color:var(--ui-text) !important;font-variant-numeric:tabular-nums !important
 }
 html[data-ui-system="manifest"] .lflKpiSub {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.4
 }
@@ -11039,7 +11021,7 @@ html[data-ui-system="manifest"] .ocDirtyBadge {font-size:var(--ui-font-2xs) !imp
 }
 html[data-ui-system="manifest"] .ocSidebar,html[data-ui-system="manifest"] .ocWorkspace {background:var(--ui-surface) !important
 }
-html[data-ui-system="manifest"] .ocSidebarHead h3 {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;letter-spacing:.45px
+html[data-ui-system="manifest"] #view-opencosting .ocSidebarHead h3 {font:700 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;color:var(--ui-text-secondary) !important;letter-spacing:.06em;text-transform:uppercase
 }
 html[data-ui-system="manifest"] .ocSearchWrap .ic {color:var(--ui-text-muted) !important
 }
@@ -11633,7 +11615,7 @@ html[data-ui-system="manifest"] #kolTable td.kolStatusTd select.kolStatusNoArrow
   background-repeat:no-repeat,repeat-x,repeat-x !important;
   border-radius:var(--ui-radius) !important;
   background-color:color-mix(in srgb,var(--kol-status-color) 12%,var(--ui-surface)) !important;
-  color:color-mix(in srgb,var(--kol-status-color) 72%,var(--ui-text)) !important;
+  color:color-mix(in srgb,var(--kol-status-color) 55%,var(--ui-text)) !important;
   font-size:var(--ui-font-xs) !important;
   line-height:18px !important;
   font-weight:650 !important
@@ -12035,8 +12017,6 @@ html[data-ui-system="manifest"] .kolPeriodPickerBtn {background:transparent !imp
 html[data-ui-system="manifest"] .kolPeriodTd:hover .kolPeriodPickerBtn {background:color-mix(in srgb,var(--ui-accent) 10%,transparent) !important
 }
 html[data-ui-system="manifest"] .kolPeriodPickerBtn:not(.hasValue)>span:first-child {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .kolPeriodChevron {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .kolPeriodDrawerBackdrop {z-index:var(--ui-z-modal);animation:none !important
 }
@@ -13442,6 +13422,8 @@ html[data-ui-system="manifest"] .cpaIconBtn {background:var(--ui-surface) !impor
 }
 html[data-ui-system="manifest"] .cpaIconBtn:hover {color:var(--ui-text) !important
 }
+html[data-ui-system="manifest"] .cpaStudioEmptyBox h3 {font-size:var(--ui-font-lg) !important
+}
 html[data-ui-system="manifest"] .cpaDangerIcon:hover {color:var(--ui-danger) !important;background:var(--ui-danger-bg) !important
 }
 html[data-ui-system="manifest"] .cpaRuleEmptyNote {background:var(--ui-surface-soft) !important
@@ -13467,8 +13449,6 @@ html[data-ui-system="manifest"] .cpaMatchLine select {background:var(--ui-surfac
 html[data-ui-system="manifest"] .cpaFieldPickerBtn {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .cpaFieldPickerBtn.is-empty {color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .cpaFieldChevron {color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .cpaFieldGroup {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important;text-transform:uppercase;letter-spacing:.3px
 }
@@ -14514,7 +14494,7 @@ html[data-ui-system="manifest"] #shipSecondaryToolbar>:is(.tbtn,.colPanelWrap>.t
 :root[data-ui-system="manifest"] .bpaSeg2>button:hover,:root[data-ui-system="manifest"] .cpaSeg>button:hover,:root[data-ui-system="manifest"] .gfSegment>button:hover,:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button:hover,:root[data-ui-system="manifest"] .lcwaiSeg>button:hover,:root[data-ui-system="manifest"] .dmViewToggle>button:hover,:root[data-ui-system="manifest"] .lcSeg>button:hover {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important
 }
 :root[data-ui-system="manifest"] .bpaSeg2>button.is-active,:root[data-ui-system="manifest"] .bpaSeg2>button.is-on,:root[data-ui-system="manifest"] .bpaSeg2>button.active,:root[data-ui-system="manifest"] .bpaSeg2>button.isActive,:root[data-ui-system="manifest"] .bpaSeg2>button[aria-pressed="true"],:root[data-ui-system="manifest"] .bpaSeg2>button[aria-selected="true"],:root[data-ui-system="manifest"] .cpaSeg>button.is-active,:root[data-ui-system="manifest"] .cpaSeg>button.is-on,:root[data-ui-system="manifest"] .cpaSeg>button.active,:root[data-ui-system="manifest"] .cpaSeg>button.isActive,:root[data-ui-system="manifest"] .cpaSeg>button[aria-pressed="true"],:root[data-ui-system="manifest"] .cpaSeg>button[aria-selected="true"],:root[data-ui-system="manifest"] .gfSegment>button.is-active,:root[data-ui-system="manifest"] .gfSegment>button.is-on,:root[data-ui-system="manifest"] .gfSegment>button.active,:root[data-ui-system="manifest"] .gfSegment>button.isActive,:root[data-ui-system="manifest"] .gfSegment>button[aria-pressed="true"],:root[data-ui-system="manifest"] .gfSegment>button[aria-selected="true"],:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button.is-active,:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button.is-on,:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button.active,:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button.isActive,:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button[aria-pressed="true"],:root[data-ui-system="manifest"] .backlogChartTypeSwitch>button[aria-selected="true"],:root[data-ui-system="manifest"] .lcwaiSeg>button.is-active,:root[data-ui-system="manifest"] .lcwaiSeg>button.is-on,:root[data-ui-system="manifest"] .lcwaiSeg>button.active,:root[data-ui-system="manifest"] .lcwaiSeg>button.isActive,:root[data-ui-system="manifest"] .lcwaiSeg>button[aria-pressed="true"],:root[data-ui-system="manifest"] .lcwaiSeg>button[aria-selected="true"],:root[data-ui-system="manifest"] .dmViewToggle>button.is-active,:root[data-ui-system="manifest"] .dmViewToggle>button.is-on,:root[data-ui-system="manifest"] .dmViewToggle>button.active,:root[data-ui-system="manifest"] .dmViewToggle>button.isActive,:root[data-ui-system="manifest"] .dmViewToggle>button[aria-pressed="true"],:root[data-ui-system="manifest"] .dmViewToggle>button[aria-selected="true"],:root[data-ui-system="manifest"] .lcSeg>button.is-active,:root[data-ui-system="manifest"] .lcSeg>button.is-on,:root[data-ui-system="manifest"] .lcSeg>button.active,:root[data-ui-system="manifest"] .lcSeg>button.isActive,:root[data-ui-system="manifest"] .lcSeg>button[aria-pressed="true"],:root[data-ui-system="manifest"] .lcSeg>button[aria-selected="true"] {
-  background:var(--ui-accent) !important;color:var(--ui-on-accent) !important
+  background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 :root[data-ui-system="manifest"] :is(.cpaChip .l,.gfKpi>span,.bdaKpiLabel,.bpaTileLabel,.psaKpi small,.pricingMetric span,.autoStats span):where(.l),:root[data-ui-system="manifest"] :is(.cpaChip .l,.gfKpi>span,.bdaKpiLabel,.bpaTileLabel,.psaKpi small,.pricingMetric span,.autoStats span):where(span),:root[data-ui-system="manifest"] :is(.cpaChip .l,.gfKpi>span,.bdaKpiLabel,.bpaTileLabel,.psaKpi small,.pricingMetric span,.autoStats span):where(.bdaKpiLabel),:root[data-ui-system="manifest"] :is(.cpaChip .l,.gfKpi>span,.bdaKpiLabel,.bpaTileLabel,.psaKpi small,.pricingMetric span,.autoStats span):where(.bpaTileLabel),:root[data-ui-system="manifest"] :is(.cpaChip .l,.gfKpi>span,.bdaKpiLabel,.bpaTileLabel,.psaKpi small,.pricingMetric span,.autoStats span):where(small) {
   font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:600 !important;letter-spacing:0;text-transform:none;color:var(--ui-text-secondary) !important
@@ -15234,7 +15214,7 @@ html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-ba
 html[data-ui-system="manifest"] :is(.toolbar,.tableActionToolbar) {
   border-bottom:1px solid var(--ui-row-divider) !important;
 }
-html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.gsearch,.profileSelectTrigger,.lflButton,.ovHomePageTab,.ovBreakdownViewBtn,.ovHomeDrawerCard,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaToneSwatch,.cpaOverviewMetric,.kolPermLevel),
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.iconbtn,.upl-btn,.gsearch,.profileSelectTrigger,.lflButton,.ovHomePageTab,.ovBreakdownViewBtn,.ovHomeDrawerCard,.oabMultiTrigger,.cpaBtn,.cpaIconBtn,.cpaValueToggle,.cpaTagMiniBtn,.cpaToneSwatch,.cpaOverviewMetric,.kolPermLevel,.fcBtn:not(.fcPrimary)),
 html[data-ui-system="manifest"] :is(.toolbar,.tableActionToolbar) :is(input,select),
 html[data-ui-system="manifest"] .vfBar select,
 /* Backlog actions and segments use the same boundary as shared buttons. */
@@ -15254,18 +15234,18 @@ html[data-ui-system="manifest"] :is(.primary,[data-ui-variant="primary"],.kpiGro
   outline:var(--ui-stitch-on-ink) !important;
   outline-offset:-3px !important;
 }
-html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,.kpiGroup>.kpiGroupLabel,.workspaceQuickRow .kpi,.gfKpi,.mfpStat,.tableViewPreset,.lcBtn,.lcwaiBtn:not(.is-link),.mfpBtn,.psaGhostBtn,.ocButton,.lflCpTableTool,.vfMenuTrigger,.ovNotesSortBtn):not(.primary,[data-ui-variant],.kpiGroup>.kpi.active,[data-action-role="primary"],.upl-btn.accent,.mfpBtn.isPrimary,.ocButton--primary,:focus-visible):not(.toolbarMoreMenu *) {
+html[data-ui-system="manifest"] :is(.navActionBtn,.tbtn,.upl-btn,.lflButton,.cpaBtn,.kpiGroup>.kpiGroupLabel,.workspaceQuickRow .kpi,.gfKpi,.mfpStat,.tableViewPreset,.lcBtn,.lcwaiBtn:not(.is-link),.mfpBtn,.psaGhostBtn,.ocButton,.lflCpTableTool,.vfMenuTrigger,.ovNotesSortBtn,.todoNewBtn,.kolSpreadsheetFilterSort>button,.fcBtn,.ovClockManageBtn,#ovLaunchpad.is-open .ovClockBarToggle):not(.primary,[data-ui-variant],.kpiGroup>.kpi.active,[data-action-role="primary"],.upl-btn.accent,.mfpBtn.isPrimary,.ocButton--primary,.fcPrimary,:focus-visible):not(.toolbarMoreMenu *) {
   outline:var(--ui-stitch) !important;
   outline-offset:-4px !important;
 }
 /* Simge düğmeleri (üst çubuk, tablo araç çubuğu, sayfalama) aynı iç dikişi daha dar payla taşır;
    aralık ayracı ve kullanıcı avatarı hariçtir. */
-html[data-ui-system="manifest"] :is(.appTop .iconbtn,.tableSearchHelpButton,.tableRangeRedraw,.tableRangePager>button,.kpiGroupEdit,.gfKpiEdit):not(:focus-visible,:disabled) {
+html[data-ui-system="manifest"] :is(.appTop .iconbtn,.tableSearchHelpButton,.tableRangeRedraw,.tableRangePager>button,.kpiGroupEdit,.gfKpiEdit,.todoDeleteBtn,.cpaIconBtn):not(:focus-visible,:disabled) {
   outline:var(--ui-stitch) !important;
   outline-offset:-3px !important;
 }
 /* Bölümlü seçiciler ve sayfa sekmeleri: seçili parça dikişlidir (ray sekmesiyle aynı dil). */
-html[data-ui-system="manifest"] :is(.bpaSeg2,.gfSegment,.lcwaiSeg,.lflMethodSeg,.pdTabs,.psaTabs,#quotationStatusTabs,#ovHomePager)>button:is(.active,.is-active,.isActive,[aria-pressed="true"],[aria-selected="true"]):not(:focus-visible) {
+html[data-ui-system="manifest"] :is(.bpaSeg2,.gfSegment,.lcwaiSeg,.lflMethodSeg,.pdTabs,.psaTabs,#quotationStatusTabs,#ovHomePager,.backlogChartTypeSwitch,.cpaSeg,.lcSeg,.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.sourceModeGroup,.dmViewToggle,.psSeg,.kolFabricPartSeg,.dmLabTabs)>button:is(.active,.is-active,.isActive,.is-on,[aria-pressed="true"],[aria-selected="true"]):not(:focus-visible) {
   outline:var(--ui-stitch) !important;
   outline-offset:-3px !important;
 }
@@ -15357,9 +15337,9 @@ html[data-ui-system="manifest"] :is(.toolbarMoreMenu,.railAppearanceMenu,#corpor
 }
 html[data-ui-system="manifest"] :is(.toolbarMoreMenu,.railAppearanceMenu,#corporateConnections) :is(.navActionBtn,button.tbtn,label.tbtn,.vfMenuTrigger,.corporateConnection,button[id^="rail"]):hover:not(:disabled) {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
 }
-html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lflMethodSeg,.cpaSeg) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
+html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lcwaiSeg,.lcSeg,.lflMethodSeg,.cpaSeg) > button:is(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]) {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-weight:600 !important
 }
-html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lflMethodSeg,.cpaSeg) > button:not(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]):hover:not(:disabled) {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
+html:root[data-ui-system="manifest"] :is(.ovPremiumSegment,.ovInboxTabs,.ovBreakdownDims,.gfSegment,.bpaSeg2,.backlogChartTypeSwitch,.sourceModeGroup,.dmViewToggle,.quotationStatusTabs,.lcChips,.psSeg,.kolFabricPartSeg,.lcwaiSeg,.lcSeg,.lflMethodSeg,.cpaSeg) > button:not(.isActive,.is-active,.is-on,.active,[aria-pressed="true"],[aria-selected="true"]):hover:not(:disabled) {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
 }
 html:root[data-ui-system="manifest"] :is(.ovHomePager,.pdTabs,.dmLabTabs,.psaTabs) > button {position:relative;border:0 !important;box-shadow:none !important
 }
@@ -16076,4 +16056,46 @@ html[data-ui-system="manifest"] .pdSyncStatus[data-state="error"] {color:var(--u
 html[data-ui-system="manifest"] .pdSyncStatus[data-state="warn"] {color:var(--ui-warning) !important
 }
 html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isUnsaved .pdCellInput:not(:focus) {outline:var(--ui-stitch-baste);outline-offset:-3px
+}
+
+/* Açılır liste oku = tek chevron (DESIGN_SYSTEM.md §10.2). Uygulamadaki her açılır liste (yerel
+   select, çoklu seçim tetikleyicisi, menü düğmesi, tablo içi seçim hücresi) aynı oku taşır:
+   i-chevron-down çizgisi (--ui-chevron-image), --ui-chevron-size boyutu, --ui-text-muted rengi. Yerel select'in
+   platform oku (Windows ve Linux'ta farklı çizilir) bırakılır. Modül kuralları select zeminini
+   `background:… !important` kısayoluyla verdiğinden ok katmanlı (@layer) önemli bildirimle
+   sahiplenilir: katmanlı !important, katmansız !important'ı her özgüllükte geçer; hiçbir modül
+   kuralı oku silemez. Durum rozeti (.kolStatusNoArrow) oksuz kalır; çoklu/liste kutusu select'ler
+   ve Windows yüksek kontrast (forced-colors) modu yerel çizimi korur. Sütun filtresi üçgeni
+   (thFilterBtn), Backlog boyut filtresi ve ▸/▾ aç-kapa okları açılır liste değildir. */
+@layer bl-control-glyph {
+  @media (forced-colors:none) {
+    html[data-ui-system="manifest"] select:not([multiple],[size]:not([size="1"]),.kolStatusNoArrow) {
+      appearance:none !important;
+      background-image:var(--ui-chevron-image) !important;
+      background-repeat:no-repeat !important;
+      background-position:right var(--ui-space-2) center !important;
+      background-size:var(--ui-chevron-size) var(--ui-chevron-size) !important;
+      padding-inline-end:calc(var(--ui-chevron-size) + var(--ui-space-3)) !important;
+    }
+  }
+}
+/* Özel tetikleyiciler: glif metni yoktur; ok .uiChevron span'i ya da tetikleyicinin ::after'ıdır ve
+   select ile aynı görseli taşır (maske katmanı raster maliyeti eklerdi). Karma özgüllüklü :is() korunur;
+   sağ uçtaki :where() ön filtresi kuralı sınıf/etiket kovasına koyar (DESIGN_SYSTEM.md). */
+html[data-ui-system="manifest"] .uiChevron,
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(.kpiGroupLabel)::after,
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(.profileSelectTrigger)::after,
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(summary)::after {
+  display:inline-block;flex:none;width:var(--ui-chevron-size);height:var(--ui-chevron-size);vertical-align:middle;
+  background:var(--ui-chevron-image) center/100% 100% no-repeat !important;
+}
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(.kpiGroupLabel)::after,
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(.profileSelectTrigger)::after,
+html[data-ui-system="manifest"] :is(.kpiGroup>.kpiGroupLabel,.profileSelectTrigger,.gfMulti>summary,.cpdCountryPicker>summary,.ovCollectionSummaryFilter>summary,.ovCollectionSummaryColumnFilter>summary):where(summary)::after {content:''
+}
+/* Flex aralığı olmayan metinli düğmelerde ok metinden bir boşluk adımı ayrılır. */
+html[data-ui-system="manifest"] :is(.vfMenuTrigger,.lcwaiBtn)>.uiChevron {margin-inline-start:var(--ui-space-1)
+}
+/* Simge setinden çizilen oklar (i-chevron-down) aynı boyut, çizgi kalınlığı ve rengi taşır. */
+html[data-ui-system="manifest"] :is([aria-haspopup],[popovertarget],.lflDimBtn,.lflBreakdownBtn,.dimFilterBtn)>svg.ic:has(>use[href="#i-chevron-down"]) {flex:none;width:var(--ui-chevron-size) !important;height:var(--ui-chevron-size) !important;stroke-width:1.75 !important;color:var(--ui-chevron-color) !important
 }

@@ -523,7 +523,7 @@
             <textarea data-chat-input rows="3" placeholder="${esc(L('Mesajınızı yazın… (Enter gönderir, Shift+Enter yeni satır)', 'Type your message… (Enter sends, Shift+Enter new line)'))}"></textarea>
             <div class="lcwaiComposerRow">
               <button type="button" class="lcwaiBtn" data-chat-file>＋ ${esc(L('Dosya Ekle', 'Add File'))}</button>
-              <div class="lcwaiContextWrap"><button type="button" class="lcwaiBtn" data-chat-context aria-haspopup="menu">${esc(L('Bağlam Ekle', 'Add Context'))} ▾</button><div class="lcwaiContextMenu" data-chat-context-menu role="menu" hidden></div></div>
+              <div class="lcwaiContextWrap"><button type="button" class="lcwaiBtn" data-chat-context aria-haspopup="menu">${esc(L('Bağlam Ekle', 'Add Context'))}<span class="uiChevron" aria-hidden="true"></span></button><div class="lcwaiContextMenu" data-chat-context-menu role="menu" hidden></div></div>
               <label class="lcwaiAuto" title="${esc(L('Mesajda ekran adı geçerse (Backlog, CP, Siparişler…) o ekranın verisi otomatik eklenir.', 'If your message names a screen (Backlog, CP, Orders…) that screen’s data is added automatically.'))}"><input type="checkbox" data-chat-auto${state.autoContext ? ' checked' : ''}> ${esc(L('Otomatik bağlam', 'Auto context'))}</label>
               <span class="lcwaiNote" data-chat-limits></span>
               <span style="flex:1"></span>

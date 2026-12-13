@@ -1473,7 +1473,7 @@
   function fieldPicker(rule, selected, role, extraAttr) {
     const label = selected ? fieldLabel(selected, rule) : L('Alan seçin', 'Select a field');
     return `<div class="cpaFieldPicker" data-cpa-field-picker="${esc(role)}" ${extraAttr || ''}>
-      <button type="button" class="cpaFieldPickerBtn${selected ? '' : ' is-empty'}" data-cpa-field-toggle aria-haspopup="listbox" aria-expanded="false" title="${esc(label)}"><span>${esc(label)}</span><span class="cpaFieldChevron" aria-hidden="true">⌄</span></button>
+      <button type="button" class="cpaFieldPickerBtn${selected ? '' : ' is-empty'}" data-cpa-field-toggle aria-haspopup="listbox" aria-expanded="false" title="${esc(label)}"><span>${esc(label)}</span><span class="cpaFieldChevron uiChevron" aria-hidden="true"></span></button>
       <div class="cpaValueMenu cpaFieldMenu" data-cpa-value-menu hidden>
         <input type="search" data-cpa-value-search autocomplete="off" aria-label="${esc(L('Alanlarda ara', 'Search fields'))}" placeholder="${esc(L('Alan ara… (ör. yükleme, kumaş)', 'Search fields… (e.g. load, fabric)'))}">
         <div class="cpaValueOptions" data-cpa-field-options role="listbox"></div>
@@ -1513,7 +1513,7 @@
     }
     return `<div class="cpaValuePicker" data-cpa-value-picker data-multi="${multi ? '1' : '0'}">
       <input data-cpa-cond-value value="${esc(value)}" autocomplete="off" placeholder="${esc(multi ? L('değerler (virgülle çoklu)', 'values (comma separated)') : L('değer seçin veya yazın', 'select or type a value'))}" aria-label="${esc(L('Koşul değeri', 'Condition value'))}" aria-expanded="false">
-      <button type="button" class="cpaValueToggle" data-cpa-value-toggle aria-expanded="false" aria-label="${esc(L('CP değerlerini göster', 'Show CP values'))}" title="${esc(L('CP değerlerini göster', 'Show CP values'))}">⌄</button>
+      <button type="button" class="cpaValueToggle" data-cpa-value-toggle aria-expanded="false" aria-label="${esc(L('CP değerlerini göster', 'Show CP values'))}" title="${esc(L('CP değerlerini göster', 'Show CP values'))}"><span class="uiChevron" aria-hidden="true"></span></button>
       <div class="cpaValueMenu" data-cpa-value-menu hidden>
         <input type="search" data-cpa-value-search autocomplete="off" aria-label="${esc(L('CP değerlerinde ara', 'Search CP values'))}" placeholder="${esc(L('CP değerlerinde ara…', 'Search CP values…'))}">
         <div class="cpaValueOptions" data-cpa-value-options role="listbox" aria-multiselectable="${multi ? 'true' : 'false'}">${valueOptionRows(condition, '')}</div>
@@ -2349,7 +2349,7 @@
           <div><b>${esc(L('Kurallarınız, tek bir çalışma alanında', 'Your rules, in one workspace'))}</b>
             <small>${esc(L('Soldan bir kayıt seçin veya ne istediğinizi yazarak yeni bir taslak hazırlayın.', 'Select an item on the left or describe what you need to prepare a new draft.'))}</small></div>
           <div class="cpaRulesTopActions">
-            <details class="cpaTemplatesMenu"><summary class="cpaBtn sm">${esc(L('Hazır örnekler', 'Ready-made examples'))} ▾</summary>
+            <details class="cpaTemplatesMenu"><summary class="cpaBtn sm">${esc(L('Hazır örnekler', 'Ready-made examples'))}<span class="uiChevron" aria-hidden="true"></span></summary>
               <div class="cpaTemplatesPopover">${templates.map(tpl => `<button type="button" class="cpaTemplateChoice" data-cpa-template="${esc(tpl.id)}"><b>${esc(tpl.title)}</b><small>${esc(tpl.hint)}</small></button>`).join('')}</div></details>
             <button type="button" class="cpaBtn primary" data-cpa-new-rule>+ ${esc(addLabel)}</button>
           </div>

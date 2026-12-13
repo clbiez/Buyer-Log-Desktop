@@ -93,7 +93,6 @@ body[data-active-tab="cp"] #vfSelLabel,body[data-active-tab="orders"] #vfSelLabe
 #view-orders .kpi[data-order-active]{min-width:0;}
 .kpiGroup{display:inline-flex;align-items:center;gap:6px;flex:none;position:relative;}
 .kpiGroup>.kpiGroupLabel{cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;margin-right:0;white-space:nowrap;}
-.kpiGroup>.kpiGroupLabel::after{content:'▾';}
 .kpiGroup.open>.kpiGroupLabel::after{transform:rotate(180deg);}
 .kpiGroup>.kpi{display:inline-flex;}
 .kpiGroupMenu{
