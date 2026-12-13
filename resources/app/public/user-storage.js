@@ -39,7 +39,9 @@
     'lcw.copyColumns.',
     // v2026-11-28 — birleşik Koleksiyon görünümünde kaydedilmemiş satır düzenlemesi taslağı
     // düzenleyen kullanıcıya aittir: aynı cihazdaki başka profil onu kendi kimliğiyle göndermez.
-    'bl.collection.multiPending.'
+    'bl.collection.multiPending.',
+    // v2026-12-12 — kişisel satır sabitleme (CP · Siparişler · Koleksiyon) kullanıcıya aittir; hesapla eşitlenir.
+    'bl.rowPins.v1.'
   ];
   /* AYNI BİLGİSAYARDA BİRDEN FAZLA KULLANICI.
      Aşağıdaki kişisel filtre/görünüm anahtarları eskiden kullanıcı önekine
@@ -151,7 +153,8 @@
     'lcw.cp.imageSize.','lcw_theme','lcw.themeTransition.','lcw_rail','lcw_sidebar_collapsed','lcw.lang.','lcw.font.','lcw_font_step','bl.refreshHistory.','bl.autoRefresh.','buyerlog.overview.notesReminderCollapsed','buyerlog.overview.collectionSummary.','buyerlog.overview.layout.','buyerlog.overview.breakdown.','buyerlog.overview.globalFlow.',
     'buyerlog.horizonFieldPairs.', // v2026-10-30 — kişisel ASAS ⇄ IAS alan eşleme hafızası
     'bl.presentationStudio.', // v2026-11-25 — kişisel sunumlar (yalnız düzen; Koleksiyon verisi değil) ve şablonlar
-    'lcw.copyColumns.' // v2026-11-26 — kopyalama sütun profili ve hassas sütun tercihi (yalnız sütun anahtarları)
+    'lcw.copyColumns.', // v2026-11-26 — kopyalama sütun profili ve hassas sütun tercihi (yalnız sütun anahtarları)
+    'bl.rowPins.v1.' // v2026-12-12 — kişisel satır sabitlemeleri (yalnız satır anahtarları; iş verisi değil)
   ];
   function synced(key){key=String(key);return !retired(key)&&SYNCED.some(function(p){return key.indexOf(p)===0})}
   var META_KEY='bl.user.'+uid+'.__syncMeta.v1';

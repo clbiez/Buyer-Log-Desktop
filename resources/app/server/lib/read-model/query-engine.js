@@ -19,9 +19,15 @@ function decodeDataset(buffer){
   const json=zlib.gunzipSync(Buffer.isBuffer(buffer)?buffer:Buffer.from(buffer));
   return {...prepareDataset(JSON.parse(json.toString('utf8'))),bytes:json.length};
 }
+// Kişisel sabitleme (public/row-pins.js): kanonik sipariş satırı anahtarı parse.js'tedir.
+function pinOptions(dataset,query){
+  if(!query.pinned)return {};
+  if(!dataset.lineKeys)dataset.lineKeys=new WeakMap();
+  return {lineKeyOf:require('../parse').rowLineKey,lineKeys:dataset.lineKeys};
+}
 function executeQuery(dataset,rawQuery){
   const query=shared.validateQuery(rawQuery);
-  return shared.runQuery(dataset.rows,query,{haystacks:dataset.haystacks});
+  return shared.runQuery(dataset.rows,query,{haystacks:dataset.haystacks,...pinOptions(dataset,query)});
 }
 function serializeResult(result){return stringifyWithDates(result,dateOnly);}
-module.exports={MODULES,prepareDataset,decodeDataset,executeQuery,serializeResult,validateQuery:shared.validateQuery,signature:shared.signature,QUERY_VERSION:shared.QUERY_VERSION,LIMITS:shared.LIMITS};
+module.exports={MODULES,prepareDataset,decodeDataset,executeQuery,pinOptions,serializeResult,validateQuery:shared.validateQuery,signature:shared.signature,QUERY_VERSION:shared.QUERY_VERSION,LIMITS:shared.LIMITS};

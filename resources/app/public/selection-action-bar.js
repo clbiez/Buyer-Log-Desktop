@@ -16,9 +16,9 @@
     return 0;
   };
   const PAGES=Object.freeze({
-    cp:{unit:['satır seçili','rows selected'],actions:[['copy','navCopy'],['copySafe',''],['excel','cpExcelBtn'],['tools','cpToolsBtn']]},
-    orders:{unit:['satır seçili','rows selected'],actions:[['copy','navCopy'],['copySafe',''],['excel','navExcelBtn'],['tools','ordersToolsBtn']]},
-    koleksiyon:{unit:['model seçili','models selected'],actions:[['copy','kolCopySelectedBtn'],['copySafe',''],['excel','kolExcelBtn'],['tools','kolToolsBtn']]},
+    cp:{unit:['satır seçili','rows selected'],actions:[['pin',''],['copy','navCopy'],['copySafe',''],['excel','cpExcelBtn'],['tools','cpToolsBtn']]},
+    orders:{unit:['satır seçili','rows selected'],actions:[['pin',''],['copy','navCopy'],['copySafe',''],['excel','navExcelBtn'],['tools','ordersToolsBtn']]},
+    koleksiyon:{unit:['model seçili','models selected'],actions:[['pin',''],['copy','kolCopySelectedBtn'],['copySafe',''],['excel','kolExcelBtn'],['tools','kolToolsBtn']]},
     quotations:{unit:['model seçili','models selected'],actions:[['copy','pdCopySelectedBtn'],['delete','pdDeleteSelectedBtn']]},
   });
   const ACTIONS=Object.freeze({
@@ -28,8 +28,12 @@
     excel:{icon:'#i-file-export',label:['Excel','Excel']},
     tools:{icon:'#i-bl-tools',label:['Araçlar','Tools']},
     delete:{icon:'#i-trash',label:['Sil','Delete']},
+    // Kişisel satır sabitleme (app-main BLRowPinActions): seçilenlerin tümü sabitse kaldırır.
+    pin:{icon:'#i-pin',label:['Sabitle','Pin'],unpin:['Sabitlemeyi kaldır','Unpin'],title:['Seçili satırları en üste sabitle','Pin selected rows to the top']},
   });
-  let panel=null,lastSignature='',lastInput='',host=null,bar=null,lastKey='',lastCount=0,lastLang='',queued=false,poll=0;
+  const pinState=key=>PAGES[key]&&PAGES[key].actions.some(([action])=>action==='pin')&&root.BLRowPinActions?.supported?.(key)
+    ?(root.BLRowPinActions.selectionPinned?.(key)?'pinned':'free'):'';
+  let panel=null,lastSignature='',lastInput='',host=null,bar=null,lastKey='',lastCount=0,lastLang='',lastPin='',queued=false,poll=0;
 
   function mount(){
     host=doc.createElement('div');
@@ -58,6 +62,7 @@
         if(panel.hidden){drawPanel();panel.hidden=false;bar.querySelector('[data-selection-details]')?.setAttribute('aria-expanded','true');root.BLMotionPlus?.play?.('overlay',panel);panel.querySelector('button')?.focus();}else closePanel(true);
         return;
       }
+      if(button.dataset.selectionRun==='pin'){root.BLRowPinActions?.toggleSelection?.(lastKey);schedule();return;}
       if(button.dataset.selectionRun){
         const action=root.BLCopyColumnsAction;
         if(action?.supported?.(lastKey)){
@@ -84,7 +89,8 @@
   // Snapshot tüm kaynağı filtreleyip sıralar; girdiler aynıysa yoklama/tıklama onu yeniden almaz.
   function inputSignature(key){
     if(key!=='cp'&&key!=='orders')return '';
-    try{return String(root.BLManagedSelection?.signature?.(key)??'');}catch(_){return '';}
+    // Sabitleme durumu (seçim çubuğu "Sabitle/Sabitlemeyi kaldır") ucuz imzaya dahildir.
+    try{return String(root.BLManagedSelection?.signature?.(key)??'')+'|'+pinState(key);}catch(_){return '';}
   }
   function drawPanel(){
     const data=snapshot();if(!data)return;
@@ -102,6 +108,12 @@
   function render(key,count,data){
     const page=PAGES[key];
     const items=page.actions.map(([action,id])=>{
+      if(action==='pin'){
+        const pin=pinState(key);if(!pin)return '';
+        const meta=ACTIONS.pin,text=pin==='pinned'?meta.unpin:meta.label,shortcut=root.BLRowPins?.shortcutLabel?.(root.navigator&&root.navigator.platform)||'Alt+P';
+        const title=`${pin==='pinned'?T(meta.unpin[0],meta.unpin[1]):T(meta.title[0],meta.title[1])} (${shortcut})`;
+        return `<button type="button" class="tbtn blSelectionAction" data-selection-run="pin" aria-pressed="${pin==='pinned'?'true':'false'}" title="${escape(title)}"><svg class="ic" aria-hidden="true"><use href="${meta.icon}"/></svg><span>${escape(T(text[0],text[1]))}</span></button>`;
+      }
       if(action==='copySafe'){
         if(!root.BLCopyColumnsAction?.supported?.(key))return '';
         const meta=ACTIONS.copySafe,label=T(meta.label[0],meta.label[1]),title=T(meta.title[0],meta.title[1]),edit=T('Hassas sütunları düzenle','Edit sensitive columns');
@@ -129,11 +141,12 @@
     const oldKey=lastKey;lastKey=key;
     const input=inputSignature(key);
     if(input&&input===lastInput&&key===oldKey&&count===lastCount&&lang===lastLang&&!bar.hidden)return;
+    const pin=pinState(key);
     lastInput=input;
     const data=snapshot();
     const signatureRows=data?data.rows.map(row=>String(row._id)).join(',')+'|'+data.hidden.map(row=>String(row._id)).join(','):'';
-    const changed=signatureRows!==lastSignature||key!==oldKey||count!==lastCount||lang!==lastLang||bar.hidden;
-    lastKey=key;lastCount=count;lastLang=lang;
+    const changed=signatureRows!==lastSignature||key!==oldKey||count!==lastCount||lang!==lastLang||pin!==lastPin||bar.hidden;
+    lastKey=key;lastCount=count;lastLang=lang;lastPin=pin;
     if(!changed)return;
     if(oldKey!==key)closePanel();
     lastSignature=signatureRows;

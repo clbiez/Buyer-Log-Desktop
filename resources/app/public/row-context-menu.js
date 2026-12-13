@@ -171,10 +171,20 @@
     return { label: T('Supp. FOB → Final FOB Hesapla', 'Supp. FOB → Calculate Final FOB'), icon: '#i-calculator', run: () => void window.BLSuppFobCalculator.openForRow(row, config.module, table) };
   }
 
+  /* Kişisel satır sabitleme (app-main BLRowPinActions): sağ tıklanan satır; işaretli satırların
+     içindeyse işaretli satırların tümü. Seçimi değiştirmez. */
+  function pinEntries(config, cell) {
+    if (config.report || !window.BLRowPinActions) return [];
+    const id = rowIdOfCell(cell);
+    return id ? window.BLRowPinActions.menuEntries(config.module, id) || [] : [];
+  }
+
   function openManagedGridCopyMenu(config, table, cell, event) {
     const items = managedClipboardEntries(config, table, cell);
     const calculator = suppFobCalculatorEntry(config, table, cell);
     if (calculator) items.unshift(calculator, { separator: true });
+    const pins = config.module === 'cp' || config.module === 'orders' ? pinEntries(config, cell) : [];
+    if (pins.length) items.push(...(items.length ? [{ separator: true }] : []), ...pins);
     if (!items.length) return false;
     event.preventDefault();
     render(items, event.clientX, event.clientY, calculator ? T('Fiyat kontrolü', 'Price check') : T('Kopyalama', 'Copy'), config.module === 'detail' ? { zIndex: 'var(--ui-z-modal-menu)' } : {});
@@ -207,10 +217,12 @@
     }
 
     const items = [...clipboardItems];
+    const pins = pinEntries(config, cell);
+    if (pins.length) items.push(...(items.length ? [{ separator: true }] : []), ...pins);
     if(config.report){
       for(const link of config.links||[])items.push({label:link.label,run:()=>window.open(link.url,'_blank','noopener,noreferrer')});
     }
-    if (clipboardItems.length) items.push({ separator: true });
+    if (clipboardItems.length || pins.length) items.push({ separator: true });
     // PLM numune talepleri (CoreNectum Requests): CP aşamasında takip edilir,
     // koleksiyonda numune çalışılmaz. Yalnız PLM ID'si olan CP/Sipariş satırı.
     const sampleRequests = window.BLPlmSampleRequests;

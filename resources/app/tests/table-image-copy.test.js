@@ -116,9 +116,10 @@ test('pano yazımı tıklama anında blob sözüyle başlar; reddedilirse aynı 
 
 test('satırlar tablonun kendi üreticisiyle üretilir: sayfa/pencere dışındaki seçili satırlar da girer', () => {
   const app = read('app-main.js');
-  assert.match(app, /table\._blBuildRow=buildRow;\n  const canVirtualize/);
+  // Satır sabitleme açıkken üretici aynı buildRow'dur; yalnız pin işaretleri (bant rengi, iğne) görsele taşınmaz.
+  assert.match(app, /table\._blBuildRow=pinUi\?\(r,rowIdx\)=>\{pinDisplay=false;try\{return buildRow\(r,rowIdx\);\}finally\{pinDisplay=true;\}\}:buildRow;\n  const canVirtualize/);
   assert.match(app, /const buildKolRow=\(r,ri\)=>\{/);
-  assert.match(app, /visibleRows\.forEach\(\(r,ri\)=>frag\.appendChild\(buildKolRow\(r,ri\)\)\);\n  table\._blBuildRow=buildKolRow;table\._blKolVisibleRows=visibleRows;/);
+  assert.match(app, /visibleRows\.forEach\(\(r,ri\)=>frag\.appendChild\(buildKolRow\(r,ri\)\)\);\n  table\._blBuildRow=\(r,ri\)=>\{pinDisplay=false;try\{return buildKolRow\(r,ri\);\}finally\{pinDisplay=true;\}\};table\._blKolVisibleRows=visibleRows;/);
   // İşaretli CP satırları tam veri kümesinden; geçici "Hesaplanıyor…" görsele taşınmaz.
   assert.match(app, /managedSelectionSourceRows\(tab,row=>selectionHasId\(selected,row\._id\)\)/);
   assert.match(app, /if\(tab==='cp'\)for\(let i=0;i<200&&cpComputed\.pendingView;i\+\+\)/);

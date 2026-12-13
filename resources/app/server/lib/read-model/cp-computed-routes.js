@@ -75,7 +75,7 @@ module.exports=function registerCpComputedRoutes(app,deps){
             const out=await getService()[kind](req,body,{signal:controller.signal});
             if(wantsImages){
               if(typeof deps.loadCpImagemap!=='function')throw Object.assign(new Error('CP görsel kaydı okunamıyor. / CP image registry is unavailable.'),{code:'CP_IMAGE_REGISTRY_UNAVAILABLE',statusCode:503,errorEn:'CP image registry is unavailable.'});
-              out.result.imageRegistry={ok:true,...scopedCpImageRegistry(out.result.rows,deps.loadCpImagemap())};
+              out.result.imageRegistry={ok:true,...scopedCpImageRegistry(out.result.pinned?[...out.result.rows,...out.result.pinned.rows]:out.result.rows,deps.loadCpImagemap())};
             }
             // Tanı: rota girişinden yanıta (gövde ayrıştırma + erişim hazırlığı + servis), deneme sayısı.
             out.timing={...(out.timing||{}),route:{prepareMs,totalMs:Date.now()-received,attempt}};

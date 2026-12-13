@@ -6464,12 +6464,18 @@ function computeWidths(tableKey){
   return cols.map(c=>({col:c, px: colWidthPx(tableKey,c)}));
 }
 const MANAGED_CHECK_COLUMN_WIDTH=8;
+// Kişisel satır sabitleme: CP/Siparişler'de seçim şeridinin yanında iğne alanı (aynı denetim hücresi).
+const ROW_PIN_RAIL_EXTRA=20;
+function managedCheckColumnWidth(tableKey){
+  return MANAGED_CHECK_COLUMN_WIDTH+((tableKey==='cp'||tableKey==='orders')&&window.BLRowPins?ROW_PIN_RAIL_EXTRA:0);
+}
 function tableTotalPx(tableKey, withChk){
-  return (withChk?MANAGED_CHECK_COLUMN_WIDTH:0) + computeWidths(tableKey).reduce((s,w)=>s+w.px,0);
+  return (withChk?managedCheckColumnWidth(tableKey):0) + computeWidths(tableKey).reduce((s,w)=>s+w.px,0);
 }
 function colgroupPlan(tableKey, withChk){
   const widths = computeWidths(tableKey);
-  let html = withChk ? `<col data-key="__chk" style="width:${MANAGED_CHECK_COLUMN_WIDTH}px">` : '';
+  const chkWidth=managedCheckColumnWidth(tableKey);
+  let html = withChk ? `<col data-key="__chk"${chkWidth!==MANAGED_CHECK_COLUMN_WIDTH?' data-pin-rail="1"':''} style="width:${chkWidth}px">` : '';
   html += widths.map(w=>`<col data-key="${w.col.k}" style="width:${w.px}px">`).join('');
   return {html,totalPx:tableTotalPx(tableKey, withChk)};
 }
@@ -8948,17 +8954,27 @@ function openCheckFilter(tableKey, anchorEl, rerenderOuter){
   const en = appLang==='en';
   const total = (tableKey==='cp' ? (state.cp&&state.cp.rows) : (state.orders&&state.orders.rows)) || [];
   const uncheckedCount = Math.max(0, total.length - selSet.size);
+  // Kişisel sabitleme: "Yalnız sabitlenenler" işaret filtresinden bağımsız bir görünüm anahtarıdır.
+  const pinPlan=_rowPinLastPlan.get(tableKey),pinOnly=rowPinView.only[tableKey]===true,pinCount=pinPlan?pinPlan.matched.length:0;
+  const pinItem=window.BLRowPins&&(pinCount||pinOnly)
+    ?`<label class="cfpItem blPinFilterItem"><input type="checkbox" name="chkfPin" ${pinOnly?'checked':''}> ${en?'Pinned only':'Yalnız sabitlenenler'} (${pinCount})</label>`:'';
   panel.innerHTML = `
     <div class="cfpList" style="padding:4px;">
       <label class="cfpItem"><input type="radio" name="chkf" value="" ${!active?'checked':''}> ${en?'All':'Tümü'}</label>
       <label class="cfpItem"><input type="radio" name="chkf" value="checked" ${active==='checked'?'checked':''}> ${en?'Checked only':'Sadece işaretlenenler'} (${selSet.size})</label>
       <label class="cfpItem"><input type="radio" name="chkf" value="unchecked" ${active==='unchecked'?'checked':''}> ${en?'Unchecked only':'Sadece işaretsizler'} (${uncheckedCount})</label>
+      ${pinItem}
     </div>`;
   panel.querySelectorAll('input[name=chkf]').forEach(r=> r.addEventListener('change', ()=>{
     state.checkFilter[tableKey] = normalizeCheckFilterMode(r.value);
+    if(!r.value)rowPinClearView(tableKey);
     if(rerenderOuter) rerenderOuter();
     closeHeaderFilter();
   }));
+  panel.querySelector('input[name=chkfPin]')?.addEventListener('change',event=>{
+    closeHeaderFilter();
+    rowPinToggleOnly(tableKey,event.target.checked);
+  });
   window.positionBuyerLogPopup?.(panel,anchorEl);
 }
 /* -------------------------------------------------------------------
@@ -9660,9 +9676,13 @@ function seedVirtualRowHeight(table){
   const legacy=parseFloat(rootStyle.getPropertyValue('--cp-row-h'));
   return Number.isFinite(legacy)&&legacy>0?legacy:0;
 }
-function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
+function setupVirtualizedBody(tbody, table, rows, buildRow, colCount, lead){
   const scrollHost = table.closest('.tablewrap') || table.parentElement;
   const state = { rows, buildRow, colCount, rowHeight: seedVirtualRowHeight(table), renderedStart: -1, renderedEnd: -1, paintedRows: null };
+  /* lead: listenin başında sabit, veri olmayan tek satır (Sabitlenenler bandı). Pencere hesabı onun
+     yüksekliğini düşer; pencere başta değilse üst boşluğa eklenir, böylece kaydırma yüksekliği zıplamaz. */
+  // Bant yüksekliği CSS'te sabittir (ölçüm için zorunlu yerleşim yapılmaz).
+  const leadHeight=lead?(Number(lead.height)||30):0;
 
   // Excel dışa aktarma / hücre kopyalama canlı DOM'dan okur; pencereli çizimde
   // DOM'da her an yalnız görünen satırlar bulunur. flushPendingTableRenders()
@@ -9672,6 +9692,7 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
   function flushToFull(){
     if(tbody._virtualState !== state) return;
     const frag=document.createDocumentFragment();
+    if(lead) frag.appendChild(lead.build());
     for(let i=0;i<state.rows.length;i++) frag.appendChild(state.buildRow(state.rows[i], i));
     BLImageRuntime.adoptLoaded(tbody,frag);
     BLImageRuntime.release(tbody);
@@ -9683,7 +9704,7 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
   function paint(coverOnly=false){
     if(tbody._virtualState !== state) return; // bu tbody daha yeni bir render'a ait
     const total = state.rows.length;
-    if(!total){ BLImageRuntime.release(tbody);tbody.innerHTML=''; state.renderedStart=-1; state.renderedEnd=-1; state.paintedRows=null; return; }
+    if(!total){ BLImageRuntime.release(tbody);tbody.innerHTML=''; if(lead)tbody.appendChild(lead.build()); state.renderedStart=-1; state.renderedEnd=-1; state.paintedRows=null; return; }
     const rowH = state.rowHeight || 26;
     /* Sayfa gizliyken (display:none) kaplayıcı scrollTop/clientHeight'i 0
        okur. Ertelenmiş çizim gizli sayfada yapılır (görünürde yapmak her
@@ -9695,8 +9716,10 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
     const viewportH = scrollHost.clientHeight || 400;
     const scrollTop = (hidden ? scrollHost._blScrollTop : scrollHost.scrollTop) || 0;
     if(!hidden) scrollHost._blScrollTop = scrollTop;
+    // Veri satırlarının kaydırma konumu: baş satır (bant) yüksekliği düşülür.
+    const listTop = Math.max(0, scrollTop - leadHeight);
     const visibleCount = Math.ceil(viewportH/rowH) + VIRTUALIZE_BUFFER_ROWS*2;
-    let start = Math.max(0, Math.floor(scrollTop/rowH) - VIRTUALIZE_BUFFER_ROWS);
+    let start = Math.max(0, Math.floor(listTop/rowH) - VIRTUALIZE_BUFFER_ROWS);
     if(hidden){
       // Satır sayısı azaldıysa tarayıcı konumu sona kırpar; pencere de kırpılır.
       start = Math.min(start, Math.max(0, total-visibleCount));
@@ -9709,7 +9732,7 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
     // Görünür olunca yapılan doğrulama: ekrandaki satırlar zaten çiziliyse
     // tablo yeniden kurulmaz (tampon satırları ilk kaydırmada tamamlanır).
     if(coverOnly && state.renderedStart>=0){
-      const firstVisible=Math.floor(scrollTop/rowH),lastVisible=Math.min(total,Math.ceil((scrollTop+viewportH)/rowH));
+      const firstVisible=Math.floor(listTop/rowH),lastVisible=Math.min(total,Math.ceil((listTop+viewportH)/rowH));
       if(state.renderedStart<=firstVisible && state.renderedEnd>=lastVisible) return;
     }
     state.renderedStart=start; state.renderedEnd=end;
@@ -9717,9 +9740,10 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
     // yeniden boyama aynı DOM'u üretir (bkz. repaintIfRowsChanged).
     state.paintedRows=state.rows.slice(start,end);
     const frag=document.createDocumentFragment();
+    if(lead&&start===0) frag.appendChild(lead.build());
     if(start>0){
       const topSpacer=document.createElement('tr'); topSpacer.className='virtualSpacerRow';
-      topSpacer.innerHTML=`<td colspan="${colCount}" style="padding:0;border:0;height:${Math.round(start*rowH)}px;"></td>`;
+      topSpacer.innerHTML=`<td colspan="${colCount}" style="padding:0;border:0;height:${Math.round(start*rowH+leadHeight)}px;"></td>`;
       frag.appendChild(topSpacer);
     }
     for(let i=start;i<end;i++) frag.appendChild(state.buildRow(state.rows[i], i));
@@ -9735,7 +9759,7 @@ function setupVirtualizedBody(tbody, table, rows, buildRow, colCount){
     BLImageRuntime.release(tbody);
     tbody.replaceChildren(frag);
     if(!state.rowHeight){
-      const firstRow=tbody.querySelector('tr:not(.virtualSpacerRow)');
+      const firstRow=tbody.querySelector('tr:not(.virtualSpacerRow):not(.blPinBand)');
       const measured=firstRow&&firstRow.getBoundingClientRect().height;
       if(measured>0){ state.rowHeight=measured; state.renderedStart=-1; state.renderedEnd=-1; paint(); }
     }
@@ -9785,7 +9809,7 @@ function redrawTableModule(tableKey){
   else return;
   if(host){host.scrollTop=top;host.scrollLeft=left;const tb=host.querySelector('tbody');tb?._virtualState?.paint?.();}
 }
-function renderTableRangeControls(table,tableKey,rows,rerender){
+function renderTableRangeControls(table,tableKey,rows,rerender,extra){
   if(!window.BLTableRange)return rows;
   const T=(tr,en)=>appLang==='en'?en:tr;
   let view=_tableRangeViews.get(table);
@@ -9819,7 +9843,7 @@ function renderTableRangeControls(table,tableKey,rows,rerender){
   const select=bar.querySelector('[data-range-size]');select.value=String(range.size);select.lastElementChild.textContent=T('Tümü','All');
   const redraw=bar.querySelector('[data-range-redraw]');redraw.title=T('Tabloyu yeniden çiz','Redraw table');redraw.setAttribute('aria-label',redraw.title);
   select.title=T('Görünür satır aralığı','Visible row range');select.setAttribute('aria-label',select.title);
-  bar.querySelector('[data-range-info]').textContent=`${range.total?range.start+1:0}–${range.end} / ${range.total.toLocaleString(appLang==='en'?'en-GB':'tr-TR')}`;
+  bar.querySelector('[data-range-info]').textContent=`${range.total?range.start+1:0}–${range.end} / ${range.total.toLocaleString(appLang==='en'?'en-GB':'tr-TR')}${window.BLRowPins?window.BLRowPins.rangeSuffix(extra&&extra.pinned,appLang==='en'):''}`;
   const page=bar.querySelector('[data-range-page]');page.value=range.page+1;page.max=range.pages;page.disabled=range.pages===1;
   page.title=T('Sayfa','Page');page.setAttribute('aria-label',page.title);
   bar.querySelector('[data-range-pages]').textContent=`/ ${range.pages.toLocaleString(appLang==='en'?'en-GB':'tr-TR')}`;
@@ -9831,6 +9855,452 @@ function renderTableRangeControls(table,tableKey,rows,rerender){
   if(ensureTableReportAdapters())window.BLTableReportInline.schedule(tableKey);
   return range.rows;
 }
+
+/* ================= SATIR SABİTLEME (kişisel · v2026-12-12) =================
+   Depo ve saf yardımcılar public/row-pins.js'tedir. Pinler yalnız görünümdür: filtre, arama ve
+   sıralama aynen uygulanır; sabitlenenler sayfa ve sıralamadan bağımsız en üstte, kendi
+   aralarında etkin sıralamayla durur. Excel, kopya, "Tümünü seç" ve görsel kopya doğal sırayı
+   kullanır (pinleri yok sayar). CP ve Siparişler aynı listeyi (sipariş satırı anahtarı)
+   paylaşır; Koleksiyon'da birim modeldir (grubun ana kaydının kalıcı recordId'si). */
+const ROW_PIN_TABLE_IDS={cp:'cpTable',orders:'ordersTable',koleksiyon:'kolTable'};
+const rowPinView={only:{},reveal:{}};
+const _rowPinLastPlan=new Map();
+let _rowPinStore=null;
+function rowPinStore(){
+  if(!_rowPinStore&&window.BLRowPins){
+    let storage=null;try{storage=window.BLStorage||window.localStorage;}catch(_){storage=null;}
+    if(storage)_rowPinStore=window.BLRowPins.createStore({storage,onChange:rowPinsChanged});
+  }
+  return _rowPinStore;
+}
+function rowPinScope(tableKey){return window.BLRowPins?window.BLRowPins.scopeOf(tableKey):'';}
+function rowPinRerender(tableKey){
+  if(tableKey==='cp')renderCP();else if(tableKey==='orders')renderOrders();else if(tableKey==='koleksiyon')renderKol();
+}
+function rowPinsChanged(event){
+  const tables=event&&event.scope==='collection'?['koleksiyon']:['cp','orders'];
+  tables.forEach(rowPinRerender);
+}
+function rowPinShortcut(){return window.BLRowPins?window.BLRowPins.shortcutLabel(navigator.platform):'Alt+P';}
+// Koleksiyon: modelin ana kaydı (gruplu modelde parent, tek kayıtta kendisi).
+function rowPinKolParent(row,index){
+  const members=row&&row.modelGroupId?((index||kolGroupMembersIndex(kolRows)).get(String(row.modelGroupId))||[]):[];
+  return members.length>1?(members.find(item=>item.modelGroupRole==='parent')||members[0]):row;
+}
+function rowPinKeyOf(tableKey,row,index){
+  if(!row||row._rmPending)return '';
+  if(tableKey==='koleksiyon')return kolRecordOf(rowPinKolParent(row,index));
+  return lineKeyOfRow(row);
+}
+function rowPinDateText(value){
+  if(value==null||value==='')return '';
+  return fmtDate(value)||String(value).trim();
+}
+// Değişiklik işaretinin izlediği alanlar: Ex-Factory, Durum, Adet.
+function rowPinSnap(tableKey,row){
+  if(!row||row._rmPending)return null;
+  if(tableKey==='koleksiyon')return {exf:rowPinDateText(row.exFactory),status:String(row.durum??'').trim(),qty:String(row.quantity??'').trim()};
+  const qty=toNum(row['Order Quantity']);
+  return {exf:rowPinDateText(row['Ex-factory']),status:String(row.STATUS??'').trim(),qty:qty==null?String(row['Order Quantity']??'').trim():String(qty)};
+}
+/* Tamamlanınca çözme önerisi (sessiz kaldırma yok): CP/Siparişler'de yüklenmiş (yolda, gümrükte,
+   depoda) ya da pasif/iptal sipariş; Koleksiyon'da "Sipariş Geçildi" ya da "İptal" modeli. */
+function rowPinComplete(tableKey,row){
+  if(!row||row._rmPending)return false;
+  if(tableKey==='koleksiyon'){
+    if(row.dropped===true)return true;
+    const status=window.BLCollectionStatusCatalog?.canonicalName?.(row.durum)||String(row.durum||'').trim();
+    return status==='Sipariş Geçildi'||status==='İptal'; // i18n-ignore
+  }
+  if(norm(row['Active/Inactive'])==='Inactive')return true;
+  const stage=window.BLBusinessRules?.operationalStageOf?.(row.STATUS);
+  return stage==='IN_TRANSIT'||stage==='CUSTOMS'||stage==='IN_WAREHOUSE'||stage==='AWAITING_RETAIL_TRANSFER';
+}
+function rowPinPersonalNote(lineKey){
+  try{return window.BLPrivateOrderNotes?.read?.(window.BLStorage||window.localStorage,lineKey)||'';}catch(_){return '';}
+}
+// Pinli anahtarların tam veri kümesindeki satırları; kaynak dizi ve pin listesi değişmedikçe yeniden taranmaz.
+const _rowPinMembers=new Map();
+function rowPinMembers(cacheKey,source,keys){
+  const text=[...keys].join('\u0001'),hit=_rowPinMembers.get(cacheKey);
+  if(hit&&hit.source===source&&hit.text===text)return hit.set;
+  const set=new Set(),codes=new Set([...keys].map(key=>key.split('|')[0]));
+  for(const row of (Array.isArray(source)?source:[])){
+    if(!row||row._rmPending)continue;
+    const code=lineCodeOfRow(row);
+    if(code&&codes.has(code)&&keys.has(lineKeyOfRow(row)))set.add(row);
+  }
+  _rowPinMembers.set(cacheKey,{source,text,set});
+  return set;
+}
+/* Tablo planı: görünür sabitlenenler (filtreye uyan; "Göster" ile filtre dışındakiler de),
+   sayfalanacak kalan satırlar ve bant bilgisi. Okuma modelinde sabitlenenlerin konumu sunucudan
+   gelir (opts.pinSource); eski yolda tam veri kümesinden bulunur. */
+// Değişiklik işareti ve tamamlanma önerisi: birim başına (CP/Siparişler satır, Koleksiyon modelin ana kaydı).
+function rowPinEntryState(tableKey,scope,store,unitRows,keyIndex){
+  const entries=unitRows.map(row=>({row,key:rowPinKeyOf(tableKey,row,keyIndex),snap:rowPinSnap(tableKey,row)})).filter(item=>item.key);
+  store.baseline(scope,entries.filter(item=>item.snap));
+  const changes=new Map(),completed=new Set(),ack=[];
+  entries.forEach(item=>{
+    const list=store.changes(scope,item.key,item.snap);
+    if(list.length){changes.set(item.row,list);ack.push({key:item.key,snap:item.snap});}
+    if(rowPinComplete(tableKey,item.row))completed.add(item.key);
+  });
+  return {changes,ack,completedKeys:[...completed],presentKeys:[...new Set(entries.map(item=>item.key))]};
+}
+function rowPinViewState(tableKey,store,outside){
+  const only=rowPinView.only[tableKey]===true;
+  if(!outside.length)rowPinView.reveal[tableKey]=false;
+  return {only,reveal:rowPinView.reveal[tableKey]===true,collapsed:!only&&store.collapsed(tableKey)};
+}
+function rowPinFinishPlan(tableKey,scope,store,matched,outside,rest,keyIndex){
+  const {only,reveal,collapsed}=rowPinViewState(tableKey,store,outside);
+  const pinned=reveal?[...matched,...outside]:matched;
+  const shown=collapsed?[]:pinned;
+  return {tableKey,scope,matched,outside,pinned,shown,rest:only?[]:rest,only,reveal,collapsed,
+    shownSet:new Set(shown),outsideSet:new Set(outside),...rowPinEntryState(tableKey,scope,store,[...matched,...outside],keyIndex),
+    pinnedIds:new Set([...matched,...outside].map(row=>String(row._id??row.id)))};
+}
+/* Koleksiyon planı (birim = model): modelin görünen satırları (ana kayıt + renk opsiyonları) aynı
+   blokta kalır ve etkin sıralamayı izler. Filtre dışındaki sabit modeller "Göster" ile ana kaydıyla gelir. */
+function rowPinKolPlan(rows,index){
+  const store=rowPinStore(),scope='collection';
+  if(!store||!window.BLRowPins)return null;
+  const keys=store.keySet(scope);
+  if(!keys.size){rowPinView.only.koleksiyon=false;rowPinView.reveal.koleksiyon=false;return null;}
+  const matchedRows=[],rest=[],parents=new Map();
+  for(const row of rows){
+    const key=rowPinKeyOf('koleksiyon',row,index);
+    if(key&&keys.has(key)){matchedRows.push(row);if(!parents.has(key))parents.set(key,rowPinKolParent(row,index));}
+    else rest.push(row);
+  }
+  let outside=[];
+  if(parents.size<keys.size){
+    const seen=new Set(parents.keys());
+    for(const row of kolRows){
+      const key=kolRecordOf(row);
+      if(!key||!keys.has(key)||seen.has(key)||rowPinKolParent(row,index)!==row)continue;
+      seen.add(key);outside.push(row);
+    }
+    if(outside.length>1&&kolSort.key)outside.sort((a,b)=>kolCompareRowsForActiveSort(a,b,outside));
+  }
+  const matched=[...parents.values()];
+  if(!matched.length&&!outside.length&&!rowPinView.only.koleksiyon)return null;
+  const {only,reveal,collapsed}=rowPinViewState('koleksiyon',store,outside);
+  const pinned=reveal?[...matched,...outside]:matched;
+  const shown=collapsed?[]:(reveal?[...matchedRows,...outside]:matchedRows);
+  const pinnedIds=new Set();
+  matched.concat(outside).forEach(parent=>{
+    pinnedIds.add(String(parent.id));
+    (parent.modelGroupId?index.get(String(parent.modelGroupId))||[]:[]).forEach(member=>pinnedIds.add(String(member.id)));
+  });
+  return {tableKey:'koleksiyon',scope,unit:'model',matched,outside,pinned,shown,rest:only?[]:rest,only,reveal,collapsed,
+    shownSet:new Set(shown),outsideSet:new Set(outside),...rowPinEntryState('koleksiyon',scope,store,[...matched,...outside],index),pinnedIds};
+}
+function rowPinTablePlan(tableKey,fullRows,opts){
+  const store=rowPinStore(),scope=rowPinScope(tableKey);
+  if(!store||!scope||(tableKey!=='cp'&&tableKey!=='orders'))return null;
+  const keys=store.keySet(scope);
+  if(!keys.size){rowPinView.only[tableKey]=false;rowPinView.reveal[tableKey]=false;return null;}
+  let matched=[],outside=[],rest=fullRows,skipped=null;
+  const source=opts&&opts.pinSource;
+  if(source){
+    const skip=new Set();
+    source.rows.forEach((row,i)=>{const index=Number(source.index[i]);if(index>=0&&index<fullRows.length){matched.push(row);skip.add(index);}else if(index<0)outside.push(row);});
+    if(skip.size)rest=fullRows.filter((row,i)=>!skip.has(i));
+    skipped=[...skip].sort((a,b)=>a-b);
+  }else{
+    const partial=partialViewEnabled(tableKey);
+    const dataset=tableKey==='cp'?state.cp&&state.cp.rows:state.orders&&state.orders.rows;
+    const members=partial?rowPinMembers(tableKey+':view',fullRows,keys):rowPinMembers(tableKey,dataset||fullRows,keys);
+    if(members.size){
+      rest=[];
+      for(const row of fullRows)(members.has(row)?matched:rest).push(row);
+      if(!partial){
+        const inView=new Set(matched);
+        for(const row of members)if(!inView.has(row))outside.push(row);
+        const sort=tableKey==='cp'?state.cpSort:state.ordersSort;
+        if(outside.length>1&&sort&&sort.key)outside=sortRows(outside,sort.key,sort.dir);
+      }
+    }
+  }
+  if(!matched.length&&!outside.length&&!rowPinView.only[tableKey])return null;
+  const plan=rowPinFinishPlan(tableKey,scope,store,matched,outside,rest,null);
+  plan.skipped=skipped;
+  return plan;
+}
+/* Okuma modeli: sunucunun son pin yanıtı; pin listesi o yanıttan sonra değiştiyse yanıt gelene dek
+   yalnız hâlâ sabit olan satırlar gösterilir (çözme anında görünür, yeni pin yanıtla gelir). */
+function rowPinLiveSource(source,text){
+  const store=rowPinStore(),keys=store?store.keySet('orders'):null;
+  if(!source||!keys||!keys.size)return {rows:[],index:[]};
+  if(text===[...keys].join('\u0001'))return source;
+  const rows=[],index=[];
+  source.rows.forEach((row,i)=>{if(keys.has(lineKeyOfRow(row))){rows.push(row);index.push(source.index[i]);}});
+  return {rows,index};
+}
+/* Pencereli çizimde sabitlenenler başa eklenince tablo satır dizisi depodan ayrı bir kopya olur.
+   Gelen pencere satırları bu eşlemeyle kopyaya da yazılır; böylece kaydırma sırasında gelen her
+   pencere tabloyu baştan çizmez (repaintIfRowsChanged hızlı yolu korunur). */
+function rowPinDerivedPlace(tableId,store,offset,rows){
+  const table=document.getElementById(tableId),derived=table&&table._blRowPinDerived;
+  if(!derived||derived.base!==store)return;
+  const skip=derived.skip;
+  for(let i=0;i<rows.length;i++){
+    const at=offset+i;
+    let before=0,hit=false;
+    for(let k=0;k<skip.length&&skip[k]<=at;k++){if(skip[k]===at){hit=true;break;}before++;}
+    if(hit)continue;
+    const pos=derived.prefix+at-before;
+    if(pos>=derived.prefix&&pos<derived.rows.length)derived.rows[pos]=rows[i];
+  }
+}
+function rowPinBandHtml(plan,colspan){
+  return window.BLRowPins.bandHtml({en:appLang==='en',count:plan.presentKeys.length,shown:plan.pinned.length,hidden:plan.outside.length,
+    revealed:plan.reveal,completed:plan.completedKeys.length,changed:plan.changes.size,collapsed:plan.collapsed,only:plan.only,colspan,unit:plan.unit||'row'});
+}
+function rowPinBandRow(plan,colspan){
+  const tr=document.createElement('tr');
+  tr.className='blPinBand';tr.setAttribute('role','presentation');
+  tr.innerHTML=rowPinBandHtml(plan,colspan);
+  return tr;
+}
+/* Satır başı iğne düğmesi yalnız sabitli satırda vardır. Sabitlenmemiş satırın iğnesi CSS ::after'dır
+   (rowPinRailClick): her satıra düğme koymak Tümü kipinde 50 satırlık her sanal boyamaya ölçülen
+   ~2–3 ms betik+stil maliyeti ekliyordu. */
+function rowPinButtonHtml(tableKey,row,plan,pinned=Boolean(plan&&plan.shownSet.has(row))){
+  if(!row||row._rmPending||!window.BLRowPins||!pinned)return '';
+  const en=appLang==='en';
+  const key=tableKey==='koleksiyon'?'':rowPinKeyOf(tableKey,row);
+  return window.BLRowPins.buttonHtml({en,pinned:true,changes:plan&&plan.changes.get(row)||[],note:key?rowPinPersonalNote(key):''});
+}
+function rowPinRowClasses(plan,row,isLast){
+  if(!plan||!plan.shownSet.has(row))return [];
+  const out=['blPinnedRow'];
+  if(plan.outsideSet.has(row))out.push('blPinnedOutside');
+  if(isLast)out.push('blPinnedLast');
+  return out;
+}
+/* Hızlı filtre çipi: "N Sabitlenenler" (Tümü'nün yanında). Sayaç son tablo planındandır; tablo
+   çizimi çipi yerinde günceller (KPI satırı ayrıca yeniden kurulduğunda da korunur). */
+function rowPinChipHtml(tableKey){
+  const plan=_rowPinLastPlan.get(tableKey);
+  if(!plan||(!plan.matched.length&&!plan.only))return '';
+  const label=appLang==='en'?'Pinned':'Sabitlenenler';
+  const title=plan.unit==='model'?(appLang==='en'?'Show only pinned models':'Yalnız sabitlenen modelleri göster'):(appLang==='en'?'Show only pinned rows':'Yalnız sabitlenen satırları göster');
+  return `<div class="kpi tone-thread blPinChip${plan.only?' active':''}" data-act="pins" role="button" tabindex="0" aria-pressed="${plan.only?'true':'false'}" title="${escapeHtml(title)}"><span class="n">${plan.matched.length}</span><span class="l">${escapeHtml(label)}</span></div>`;
+}
+function rowPinBindChipHost(kpi,tableKey){
+  if(!kpi||kpi._blRowPinChipBound)return;
+  kpi._blRowPinChipBound=true;
+  const run=event=>{
+    const chip=event.target.closest&&event.target.closest('.blPinChip[data-act="pins"]');
+    if(!chip||!kpi.contains(chip))return false;
+    event.preventDefault();event.stopPropagation();rowPinToggleOnly(tableKey);return true;
+  };
+  kpi.addEventListener('click',run);
+  kpi.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')run(event);});
+}
+function rowPinSyncChip(tableKey){
+  const kpi=document.getElementById(tableKey==='cp'?'cpKpi':tableKey==='orders'?'ordersKpi':tableKey==='koleksiyon'?'kolQuickFilters':'');
+  if(!kpi)return;
+  rowPinBindChipHost(kpi,tableKey);
+  const html=rowPinChipHtml(tableKey),current=kpi.querySelector('.blPinChip');
+  if(!html){current?.remove();return;}
+  const template=document.createElement('template');template.innerHTML=html;
+  const next=template.content.firstElementChild;
+  if(current){if(current.outerHTML!==next.outerHTML)current.replaceWith(next);return;}
+  const all=kpi.querySelector('.kpi[data-act="clearAll"],#kolQuickFiltersEdit');
+  if(all)all.after(next);else kpi.prepend(next);
+}
+function rowPinToggleOnly(tableKey,value){
+  rowPinView.only[tableKey]=value==null?!rowPinView.only[tableKey]:Boolean(value);
+  const table=document.getElementById(ROW_PIN_TABLE_IDS[tableKey]),host=table&&table.closest('.tablewrap');
+  if(host)host.scrollTop=0;
+  rowPinRerender(tableKey);
+}
+function rowPinClearView(tableKey){rowPinView.only[tableKey]=false;rowPinView.reveal[tableKey]=false;}
+function rowPinNotify(message,undo){
+  if(typeof undo!=='function'){showToast(message);return;}
+  showToast(message,{actions:[{id:'undo',label:appLang==='en'?'Undo':'Geri al'}],onAction:(id,context)=>{if(id==='undo'){undo();context?.close?.();}}});
+}
+function rowPinUnpinWithUndo(tableKey,keys,message){
+  const store=rowPinStore(),scope=rowPinScope(tableKey);
+  if(!store||!scope||!keys.length)return 0;
+  const saved=keys.map(key=>store.item(scope,key)).filter(Boolean);
+  const removed=store.unpin(scope,keys);
+  if(removed)rowPinNotify(message(removed),()=>store.pin(scope,saved.map(item=>({key:item.k,snap:item.s}))));
+  return removed;
+}
+/* Satır kümesini sabitle/çöz: hepsi sabitliyse çözer, değilse sabitlenmemişleri ekler.
+   20 sınırı aşılırsa fazlası eklenmez ve kullanıcıya söylenir (sessiz kayıp yok). */
+function rowPinToggleRows(tableKey,rows){
+  const store=rowPinStore(),scope=rowPinScope(tableKey);
+  if(!store||!scope)return;
+  const index=tableKey==='koleksiyon'?kolGroupMembersIndex(kolRows):null;
+  const entries=new Map();let unsaved=0;
+  (rows||[]).forEach(row=>{
+    const key=rowPinKeyOf(tableKey,row,index);
+    if(!key){if(row&&!row._rmPending)unsaved++;return;}
+    if(!entries.has(key))entries.set(key,{key,snap:rowPinSnap(tableKey,tableKey==='koleksiyon'?rowPinKolParent(row,index):row)});
+  });
+  const en=appLang==='en';
+  if(!entries.size){
+    if(unsaved)showToast(tableKey==='koleksiyon'
+      ?(en?'Save the row before pinning it.':'Satırı sabitlemeden önce kaydedin.')
+      :(en?'This row has no order code; it cannot be pinned.':'Bu satırın sipariş kodu yok; sabitlenemez.'));
+    return;
+  }
+  const list=[...entries.values()];
+  if(list.every(item=>store.has(scope,item.key))){
+    rowPinUnpinWithUndo(tableKey,list.map(item=>item.key),n=>en?`${n} row${n===1?'':'s'} unpinned.`:`${n} satırın sabitlemesi kaldırıldı.`);
+    return;
+  }
+  const result=store.pin(scope,list.filter(item=>!store.has(scope,item.key)));
+  if(result.rejected.length){
+    showToast(en
+      ?`Pin limit is ${window.BLRowPins.LIMIT} per screen. ${result.rejected.length} row${result.rejected.length===1?' was':'s were'} not pinned.`
+      :`Sabitleme sınırı ekran başına ${window.BLRowPins.LIMIT} satırdır. ${result.rejected.length} satır sabitlenmedi.`,{kind:'warning'});
+  }else if(result.added.length>1){
+    showToast(en?`${result.added.length} rows pinned.`:`${result.added.length} satır sabitlendi.`);
+  }
+}
+function rowPinRowsForIds(tableKey,ids){
+  const table=document.getElementById(ROW_PIN_TABLE_IDS[tableKey]),wanted=[...ids].map(String),out=[];
+  const rendered=new Map();
+  if(tableKey==='koleksiyon')kolRows.forEach(row=>rendered.set(String(row.id),row));
+  else{
+    (table&&table._blRenderedRows||[]).forEach(row=>{if(row&&row._id!=null)rendered.set(String(row._id),row);});
+    const plan=_rowPinLastPlan.get(tableKey);
+    (plan?plan.outside:[]).forEach(row=>{if(row&&row._id!=null&&!rendered.has(String(row._id)))rendered.set(String(row._id),row);});
+  }
+  wanted.forEach(id=>{const row=rendered.get(id)||(tableKey==='koleksiyon'?null:window.BLGetContextRow?.(tableKey,id));if(row)out.push(row);});
+  return out;
+}
+function rowPinSelectedIds(tableKey){
+  const set=tableKey==='cp'?state.cpSelected:tableKey==='orders'?state.ordersSelected:kolSelected;
+  return set?[...set]:[];
+}
+// Klavye/menü hedefi: işaretli satırlar; yoksa etkin hücrenin satırı.
+function rowPinTargetIds(tableKey){
+  const selected=rowPinSelectedIds(tableKey);
+  if(selected.length)return selected;
+  if(tableKey==='koleksiyon'){const active=window.BLCollectionSpreadsheet?.state?.active;return active&&active.rowId!=null?[active.rowId]:[];}
+  const active=window.BLGridClipboard?.state?.(ROW_PIN_TABLE_IDS[tableKey])?.activeCell;
+  return active&&active.rowId!=null?[active.rowId]:[];
+}
+function rowPinToggleIds(tableKey,ids){
+  const rows=rowPinRowsForIds(tableKey,ids);
+  if(!rows.length){showToast(appLang==='en'?'Select a row to pin first.':'Önce sabitlenecek satırı seçin.');return;}
+  rowPinToggleRows(tableKey,rows);
+}
+function rowPinBandAction(tableKey,action){
+  const store=rowPinStore(),scope=rowPinScope(tableKey),plan=_rowPinLastPlan.get(tableKey),en=appLang==='en';
+  if(!store||!scope)return;
+  if(action==='collapse'){store.setCollapsed(tableKey,!store.collapsed(tableKey));return;}
+  if(action==='reveal'){rowPinView.reveal[tableKey]=!rowPinView.reveal[tableKey];rowPinRerender(tableKey);return;}
+  if(action==='show-all'){rowPinToggleOnly(tableKey,false);return;}
+  if(!plan)return;
+  if(action==='ack'){store.acknowledge(scope,plan.ack);return;}
+  if(action==='clear'){
+    const model=plan.unit==='model';
+    rowPinUnpinWithUndo(tableKey,plan.presentKeys,n=>en?`${n} pinned ${model?'model':'row'}${n===1?'':'s'} removed.`:`${n} sabitlenen ${model?'model':'satır'} kaldırıldı.`);
+    return;
+  }
+  if(action==='unpin-completed'){
+    const model=plan.unit==='model';
+    rowPinUnpinWithUndo(tableKey,plan.completedKeys,n=>en?`${n} completed ${model?'model':'row'}${n===1?'':'s'} unpinned.`:`${n} tamamlanan ${model?'modelin':'satırın'} sabitlemesi kaldırıldı.`);
+  }
+}
+// Pin düğmesi ve bant eylemleri: tablo başına tek delege dinleyici.
+/* Sabitlenmemiş satırın iğnesi: başlıktaki denetim hücresinde (th.chkTh; sola ve üste yapışkan) duran tek
+   düğme. Hover/odakta yalnız transform ve visibility değişir; tablo DOM'u değişmez. Satır hücresine düğme
+   taşımak, imleç tablodayken kaydırmada her satır geçişinde tablo yerleşimi tetikliyordu (ölçüldü). */
+/* Sabitlenmemiş satırın iğnesi CSS'tir: satır :hover/:focus-within iken seçim hücresinin ::after'ı
+   (ui-components.css). Hover yolunda betik, DOM değişimi ve yerleşim okuması yoktur; yalnız tık, hücrenin
+   sağdaki iğne bölgesine düştüyse sabitler (CP/Siparişler 8px şerit + 20px iğne, Koleksiyon gutter'ın sağ kenarı). */
+const ROW_PIN_RAIL_HIT=20;
+function rowPinRailClick(table,tableKey,event){
+  const cell=event.target;
+  if(!cell||cell.tagName!=='TD'||!cell.classList.contains('chkCell'))return false;
+  const tr=cell.parentElement;
+  if(!tr||tr.parentElement!==table.tBodies[0]||!tr.dataset.id||tr.classList.contains('blPinnedRow'))return false;
+  // Koleksiyon renk opsiyonu modelle birlikte sabitlenir; sabitli satırın kendi düğmesi vardır.
+  if(cell.dataset.kolRail==='variant'||cell.querySelector('.blPinBtn'))return false;
+  if(event.clientX<cell.getBoundingClientRect().right-ROW_PIN_RAIL_HIT)return false;
+  event.preventDefault();event.stopPropagation();
+  rowPinToggleIds(tableKey,[tr.dataset.id]);
+  return true;
+}
+function rowPinBindTable(tableKey){
+  const table=document.getElementById(ROW_PIN_TABLE_IDS[tableKey]);
+  if(!table||table._blRowPinBound)return;
+  table._blRowPinBound=true;
+  table.addEventListener('click',event=>{
+    if(rowPinRailClick(table,tableKey,event))return;
+    const toggle=event.target.closest&&event.target.closest('[data-pin-toggle]');
+    if(toggle&&table.contains(toggle)){
+      event.preventDefault();event.stopPropagation();
+      const tr=toggle.closest('tr'),id=tr&&tr.dataset.id;
+      if(id!=null)rowPinToggleIds(tableKey,[id]);
+      return;
+    }
+    const act=event.target.closest&&event.target.closest('[data-pin-act]');
+    if(act&&table.contains(act)){event.preventDefault();event.stopPropagation();rowPinBandAction(tableKey,act.dataset.pinAct);}
+  });
+}
+/* Bant metni yatay kaydırmada CSS position:sticky ile görünür alanda kalır; çizimde ölçüm/yazım yoktur
+   (scrollLeft/clientWidth okumak 30k tabloda zorunlu senkron yerleşim demekti). Görünür genişlik yalnız
+   kaplayıcı yeniden boyutlanınca, yerleşim sonrası ResizeObserver ile tek değişkene yazılır. */
+function rowPinFollowBand(table){
+  const host=table&&table.closest('.tablewrap');
+  if(!host||host._blPinBandObserver||typeof ResizeObserver!=='function')return;
+  let last=0;
+  host._blPinBandObserver=new ResizeObserver(entries=>{
+    const width=Math.round(entries[entries.length-1].contentRect.width);
+    if(!width||width===last)return;
+    last=width;host.style.setProperty('--bl-pin-band-w',`${Math.max(240,width-16)}px`);
+  });
+  host._blPinBandObserver.observe(host);
+}
+/* Sağ tık ve seçim çubuğu için dışa açık eylemler (row-context-menu.js, selection-action-bar.js). */
+window.BLRowPinActions={
+  supported:tableKey=>Boolean(rowPinScope(tableKey)&&rowPinStore()),
+  isPinned(tableKey,row){const store=rowPinStore(),scope=rowPinScope(tableKey),key=rowPinKeyOf(tableKey,row);return Boolean(store&&scope&&key&&store.has(scope,key));},
+  toggleIds:rowPinToggleIds,
+  toggleSelection(tableKey){rowPinToggleIds(tableKey,rowPinTargetIds(tableKey));},
+  // Seçim çubuğu etiketi için ucuz denetim: son tablo planındaki sabit satır kimlikleri (≤20 model/satır).
+  selectionPinned(tableKey){
+    const plan=_rowPinLastPlan.get(tableKey),ids=rowPinSelectedIds(tableKey);
+    return Boolean(plan&&ids.length&&ids.every(id=>plan.pinnedIds.has(String(id))));
+  },
+  showPinned(tableKey){rowPinToggleOnly(tableKey,true);},
+  menuEntries(module,rowId){
+    const tableKey=module==='collection'?'koleksiyon':module;
+    if(!this.supported(tableKey))return [];
+    const selected=rowPinSelectedIds(tableKey).map(String);
+    const ids=selected.length>1&&selected.includes(String(rowId))?selected:[rowId];
+    const rows=rowPinRowsForIds(tableKey,ids);
+    if(!rows.length)return [];
+    const en=appLang==='en',allPinned=rows.every(row=>this.isPinned(tableKey,row));
+    const count=rows.length>1?` (${rows.length})`:'';
+    const items=[{label:(allPinned?(en?'Unpin':'Sabitlemeyi kaldır'):(en?'Pin to top':'Sabitle'))+count,icon:'#i-pin',key:rowPinShortcut(),run:()=>rowPinToggleRows(tableKey,rows)}];
+    const plan=_rowPinLastPlan.get(tableKey);
+    if(plan&&plan.matched.length&&!plan.only)items.push({label:en?`Show pinned ${plan.unit==='model'?'models':'rows'} (${plan.matched.length})`:`Sabitlenenleri göster (${plan.matched.length})`,run:()=>rowPinToggleOnly(tableKey,true)});
+    return items;
+  },
+};
+// Kısayol: Alt+P (macOS ⌥P) — işaretli satırlar, yoksa etkin hücrenin satırı. Yazı alanlarında devre dışı.
+document.addEventListener('keydown',event=>{
+  if(!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.code!=='KeyP'||event.repeat)return;
+  const tableKey=currentActiveTab();
+  if(!ROW_PIN_TABLE_IDS[tableKey]||!rowPinScope(tableKey))return;
+  const target=event.target;
+  if(target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))&&!target.classList?.contains('rowChk'))return;
+  if(typeof blOverlayOpen==='function'&&blOverlayOpen())return;
+  event.preventDefault();
+  rowPinToggleIds(tableKey,rowPinTargetIds(tableKey));
+});
 
 // ---------- generic table renderer with grouped/colored header ----------
 /* Çizim planı özeti: aynı girdi → aynı dize. Satır HTML'i (CP'de satır başına ~16 KB) saklanmaz; uzunluk +
@@ -9850,12 +10320,14 @@ function paintPlanKey(colPlan,theadHtml,plans,withChk){
     ...plans.map(plan=>paintPlanHash(plan.id+'\u0001'+plan.classes.join(' ')+'\u0001'+plan.html+'\u0001'+(plan.detail||'')))].join('|');
 }
 // Plan dışı bir yol (yükleniyor/hata durumu, başka çizer) tabloyu değiştirdiyse koruma yapılmaz.
-function paintPlanDomIntact(thead,tbody,plans,cellCount){
+// lead: gövdenin başındaki veri olmayan bant satırı (Sabitlenenler); içeriği plan anahtarındadır.
+function paintPlanDomIntact(thead,tbody,plans,cellCount,lead=0){
   const colRow=thead.querySelector('tr.colRow');
   if(!colRow||colRow.cells.length!==cellCount)return false;
-  const trs=tbody.rows,expected=plans.reduce((count,plan)=>count+(plan.detail?2:1),0);
+  const trs=tbody.rows,expected=plans.reduce((count,plan)=>count+(plan.detail?2:1),lead);
   if(trs.length!==expected)return false;
-  for(let i=0;i<trs.length;i++)if(trs[i].classList.contains('virtualSpacerRow')||(trs[i].cells.length===1&&trs[i].cells[0].classList.contains('empty')))return false;
+  if(lead&&!trs[0].classList.contains('blPinBand'))return false;
+  for(let i=lead;i<trs.length;i++)if(trs[i].classList.contains('virtualSpacerRow')||(trs[i].cells.length===1&&trs[i].cells[0].classList.contains('empty')))return false;
   return true;
 }
 function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
@@ -9867,9 +10339,21 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   const table = document.getElementById(tableId);
   if(!table)return;
   const fullRows=rows;
+  // Satır sabitleme (CP/Siparişler): sabitlenenler sayfalamaya girmez, her sayfanın başında çizilir.
+  const pinUi=(tableKey==='cp'||tableKey==='orders')&&Boolean(window.BLRowPins);
+  const pinPlan=pinUi?rowPinTablePlan(tableKey,fullRows,opts):null;
+  if(pinUi){_rowPinLastPlan.set(tableKey,pinPlan);rowPinBindTable(tableKey);}
+  // İğne alanı denetim hücresindedir; genişlik ve görünüm tablo sınıfıyla açılır (hücre işaretlemesi değişmez).
+  if(tableKey==='cp'||tableKey==='orders')table.classList.toggle('blPinRails',pinUi);
   if(tableKey==='cp'||tableKey==='orders'||opts.range===true){
-    rows=renderTableRangeControls(table,tableKey,fullRows,()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,{...opts,pageOnly:true}));
+    rows=renderTableRangeControls(table,tableKey,pinPlan?pinPlan.rest:fullRows,()=>renderFullTable(tableId,tableKey,fullRows,sortState,onSort,{...opts,pageOnly:true}),{pinned:pinPlan?pinPlan.shown.length:0});
   }
+  const pinWholeRest=Boolean(pinPlan&&pinPlan.skipped&&rows===pinPlan.rest);
+  if(pinPlan&&pinPlan.shown.length)rows=[...pinPlan.shown,...rows];
+  if(pinUi)table._blRowPinDerived=pinWholeRest&&rows!==fullRows?{rows,base:fullRows,skip:pinPlan.skipped,prefix:pinPlan.shown.length}:null;
+  const pinLastShown=pinPlan&&pinPlan.shown.length?pinPlan.shown[pinPlan.shown.length-1]:null;
+  // Görsel kopya (table._blBuildRow) satırı pinsiz üretir: sabitleme kişisel görünümdür.
+  let pinDisplay=true;
   if(!table.querySelector('colgroup'))table.insertAdjacentHTML('afterbegin','<colgroup></colgroup>');
   if(!table.querySelector('thead'))table.insertAdjacentHTML('beforeend','<thead></thead>');
   if(!table.querySelector('tbody'))table.insertAdjacentHTML('beforeend','<tbody></tbody>');
@@ -9902,9 +10386,10 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
     theadHtml+='<tr class="groupRow">'+(withChk?'<th class="groupSpacer"></th>':'')+
       runs.map((r,i)=>`<th colspan="${r.span}" class="${i>0?'groupDivider':''}" data-grp="${escapeHtml(r.group)}" data-start="${r.start}" data-end="${r.end}" style="--grp-accent:${GROUP_ACCENTS[r.group]||'var(--ui-accent)'}">${escapeHtml(tableColumnGroupLabel(r.group))}</th>`).join('')+'</tr>';
   }
-  const checkFilterActive = !!normalizeCheckFilterMode(state.checkFilter[tableKey]);
+  // Denetim sütununun filtresi: işaret kipi ya da "Yalnız sabitlenenler" görünümü.
+  const checkFilterActive = !!normalizeCheckFilterMode(state.checkFilter[tableKey])||(pinUi&&rowPinView.only[tableKey]===true);
   const checkFilterLabel=appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele';
-  theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}"><input type="checkbox" id="${tableId}_selAll" aria-label="${escapeHtml(appLang==='en'?'Select all rows':'Tüm satırları seç')}"><button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
+  theadHtml += '<tr class="colRow">' + (withChk?`<th class="chkTh${checkFilterActive?' columnFilterActive':''}${pinUi&&rowPinView.only[tableKey]?' blPinOnly':''}"><input type="checkbox" id="${tableId}_selAll" aria-label="${escapeHtml(appLang==='en'?'Select all rows':'Tüm satırları seç')}">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>`:''}<button type="button" class="thFilterBtn chkFilterBtn${checkFilterActive?' filterActive':''}" data-table="${tableId}" data-tablekey="${tableKey}" aria-label="${escapeHtml(checkFilterLabel)}" title="${escapeHtml(checkFilterLabel)}">▾</button></th>`:'') +
     cols.map(c=>{
       const arrow = sortState.key===c.k ? (sortState.dir===1?'▲':'▼') : '';
       const isFiltered = c.type==='cpImage' ? false : colFilterActive(tableKey, c.k);
@@ -9923,14 +10408,16 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
      Özet eşit değilse (veri, seçim, sütun, sıralama, dil, filtre işareti…) normal çizim sürer.
      Plan yalnız pencerelenmeyen, tek geçişte çizilen gövde (sayfa boyutu 50/100/200) için tutulur. */
   const planEligible = Boolean(colPlan) && rows.length>0 && rows.length<=VIRTUALIZE_ROW_THRESHOLD;
+  // Sabitlenenler bandı plan anahtarına girer: sayı/uyarı değişirse gövde yeniden kurulur.
+  const planHeadHtml=planEligible&&pinPlan?theadHtml+'\u0002'+rowPinBandHtml(pinPlan,cols.length+(withChk?1:0)):theadHtml;
   let prePlans=null, planKey=null, kept=false;
   if(keepRequested){
     if(planEligible){
       prePlans=rows.map((r,i)=>rowPlan(r,i,true));
-      planKey=paintPlanKey(colPlan,theadHtml,prePlans,withChk);
+      planKey=paintPlanKey(colPlan,planHeadHtml,prePlans,withChk);
       const last=table._blPaintPlan;
       kept=Boolean(last&&last.key===planKey&&last.fullRows===fullRows&&last.sortState===sortState&&last.onSort===onSort&&last.selSet===selSet
-        &&last.tbody===tbody&&last.token===tbody._renderToken&&paintPlanDomIntact(thead,tbody,prePlans,cols.length+(withChk?1:0)));
+        &&last.tbody===tbody&&last.token===tbody._renderToken&&paintPlanDomIntact(thead,tbody,prePlans,cols.length+(withChk?1:0),pinPlan?1:0));
     }
     if(!kept)buildColgroup(table, tableKey, withChk, colPlan);
   }
@@ -10040,7 +10527,8 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
     if(customRowClass)String(customRowClass).split(/\s+/).filter(Boolean).forEach(cls=>classes.push(cls));
     if(r._id!=null && opts.dirtySet && (typeof opts.isDirty==='function'?opts.isDirty(r):opts.dirtySet.has(r._id))) classes.push('rowDirty');
     if(r._canEdit===false) classes.push('rowViewOnly');
-    let rowHtml = withChk?`<td class="chkCell"><input type="checkbox" class="rowChk" aria-label="${escapeHtml(appLang==='en'?'Select row':'Satırı seç')}" ${selectionHasId(selSet,r._id)?'checked':''} data-id="${r._id}"></td>`:'';
+    if(pinPlan&&pinDisplay)rowPinRowClasses(pinPlan,r,r===pinLastShown).forEach(cls=>classes.push(cls));
+    let rowHtml = withChk?`<td class="chkCell">${pinUi?rowPinButtonHtml(tableKey,r,pinDisplay?pinPlan:null):''}<input type="checkbox" class="rowChk" aria-label="${escapeHtml(appLang==='en'?'Select row':'Satırı seç')}" ${selectionHasId(selSet,r._id)?'checked':''} data-id="${r._id}"></td>`:'';
     rowHtml += cols.map(c=>typeof opts.cellHtmlFn==='function'?opts.cellHtmlFn(c,r,cf,tableKey):cellHtml(c,r,cf,tableKey)).join('');
     const plan={id:r._id==null?'':'#'+r._id,classes,html:rowHtml};
     if(withDetail)plan.detail=typeof opts.detailRowHtmlFn==='function'?(opts.detailRowHtmlFn(r,cols,withChk,rowIdx)||''):'';
@@ -10067,21 +10555,22 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
     return tr;
   };
   // "Görsel olarak kopyala" ekranda olmayan seçili satırları da aynı çizimle üretir.
-  table._blBuildRow=buildRow;
+  table._blBuildRow=pinUi?(r,rowIdx)=>{pinDisplay=false;try{return buildRow(r,rowIdx);}finally{pinDisplay=true;}}:buildRow;
   const canVirtualize = opts.virtualize===true && !opts.hasExpandedRows && rows.length>VIRTUALIZE_ROW_THRESHOLD;
   if(kept){
     // Gövde son çizimle aynı: satırlar, yüklü görseller ve kaydırma konumu yerinde kalır.
   } else if(canVirtualize){
-    setupVirtualizedBody(tbody, table, rows, buildRow, cols.length+(withChk?1:0));
+    setupVirtualizedBody(tbody, table, rows, buildRow, cols.length+(withChk?1:0), pinPlan?{build:()=>rowPinBandRow(pinPlan,cols.length+(withChk?1:0))}:null);
   } else {
     tbody._virtualState = null;
-    if(!rows.length&&opts.emptyText){BLImageRuntime.release(tbody);tbody.innerHTML='';const tr=document.createElement('tr');tr.innerHTML=`<td colspan="${Math.max(1,cols.length+(withChk?1:0))}" class="empty">${escapeHtml(opts.emptyText)}</td>`;tbody.appendChild(tr);}
+    if(!rows.length&&opts.emptyText){BLImageRuntime.release(tbody);tbody.innerHTML='';if(pinPlan)tbody.appendChild(rowPinBandRow(pinPlan,cols.length+(withChk?1:0)));const tr=document.createElement('tr');tr.innerHTML=`<td colspan="${Math.max(1,cols.length+(withChk?1:0))}" class="empty">${escapeHtml(opts.emptyText)}</td>`;tbody.appendChild(tr);}
     else{
       const firstCount=Math.min(rows.length,400),first=document.createDocumentFragment();
       // Plan kaydı: ilk geçişin satır planları özet için saklanır (planEligible ⇒ tüm satırlar bu geçiştedir).
       const plans=prePlans||(planEligible?rows.map((r,i)=>rowPlan(r,i,true)):null);
+      if(pinPlan)first.appendChild(rowPinBandRow(pinPlan,cols.length+(withChk?1:0)));
       for(let i=0;i<firstCount;i++)first.appendChild(buildRow(rows[i],i,plans?plans[i]:null));
-      if(plans)planKey=planKey||paintPlanKey(colPlan,theadHtml,plans,withChk);
+      if(plans)planKey=planKey||paintPlanKey(colPlan,planHeadHtml,plans,withChk);
       // Değişmeyen satırın yüklü görseli yerinde kalır; tek adımda değiştirilir.
       BLImageRuntime.adoptLoaded(tbody,first);
       BLImageRuntime.release(tbody);
@@ -10117,6 +10606,7 @@ function renderFullTable(tableId, tableKey, rows, sortState, onSort, opts){
   }
   // Başlık dinleyicileri bu çağrının fullRows/sortState/onSort/selSet değerlerini yakalar; koruma yalnız aynı nesnelerle yapılır.
   if(!kept)table._blPaintPlan=planKey?{key:planKey,fullRows,sortState,onSort,selSet,tbody,token:renderToken}:null;
+  if(pinUi){if(pinPlan)rowPinFollowBand(table);rowPinSyncChip(tableKey);}
   // Satır checkbox'ları: her birine ayrı listener yerine tbody'de TEK delege listener —
   // N satırlık tabloda N listener oluşturma maliyetini ortadan kaldırır.
   if(withChk){
@@ -11425,16 +11915,24 @@ function debounce(fn, ms){
 }
 const renderCPDebounced = debounce(renderCP, 150);
 const renderKolDebounced = debounce(renderKol, 180);
+/* Arama kutusu: 'input' (gecikmeli) zaten çizer. 'change' (odak çıkışı/Enter) yalnız değer 'input' ile
+   işlenmediyse (kodla atanmış değer) çizer. Aksi halde odak tabloya geçerken aynı görünüm yeniden kurulur ve
+   ilk tıklama (seçim şeridi, sabitleme iğnesi, bant eylemi) DOM'dan kopan düğüme düşerdi. */
+function bindTableSearchRender(el,renderNow,renderLater){
+  let processed=el.value;
+  el.addEventListener('input',()=>{processed=el.value;renderLater();});
+  el.addEventListener('change',()=>{if(el.value!==processed){processed=el.value;renderNow();}});
+}
 ['cpSearch','cpFPriority','cpFCountry','cpFLicense','cpFDelType','cpFStatus','cpFSeason'].forEach(id=>{
   const el = document.getElementById(id);
-  if(el.tagName === 'INPUT'){ el.addEventListener('input', renderCPDebounced); }
+  if(el.tagName === 'INPUT'){ bindTableSearchRender(el,renderCP,renderCPDebounced); return; }
   el.addEventListener('change', renderCP);
 });
 bindTableSearchClipboardPaste(document.getElementById('cpSearch'));
 const renderOrdersDebounced=debounce(renderOrders,150);
 ['ordersSearch','ordersFCountry','ordersFLicense','ordersFDelType','ordersFStatus','ordersFSeason'].forEach(id=>{
   const el=document.getElementById(id);if(!el)return;
-  if(el.tagName==='INPUT')el.addEventListener('input',renderOrdersDebounced);
+  if(el.tagName==='INPUT'){bindTableSearchRender(el,renderOrders,renderOrdersDebounced);return;}
   el.addEventListener('change',renderOrders);
 });
 bindTableSearchClipboardPaste(document.getElementById('ordersSearch'));
@@ -11894,7 +12392,7 @@ function renderCpKpiBar({buckets,statusCounts,delCounts,seasonCounts,exfCounts,n
   const noMirroredFilter=!curPri.size&&!curStatus.size&&!curDel.size&&!curSeason.size&&!curExf.size&&!hasMirroredHeaderFilter('cp',mirroredCpColumns);
   // v7.36 — hazır başlıklar aynen; hangisinin çizileceğini kullanıcı seçer.
   let html = `
-    <div class="kpi tone-navy${noMirroredFilter?' active':''}" data-act="clearAll"><span class="n">${noneCount}</span><span class="l">${appLang==="en"?"All":"Tümü"}</span></div>`
+    <div class="kpi tone-navy${noMirroredFilter&&!rowPinView.only.cp?' active':''}" data-act="clearAll"><span class="n">${noneCount}</span><span class="l">${appLang==="en"?"All":"Tümü"}</span></div>${rowPinChipHtml('cp')}`
     + qfgSeg('cp','season','Season',quickSeasonEntries(seasonCounts).map(([s,n])=>`<div class="kpi tone-blue" data-season="${escapeHtml(s)}"><span class="n">${n}</span><span class="l">${escapeHtml(s)}</span></div>`).join(''))
     + qfgSeg('cp','pri','Priority',computedPending
         ?`<div class="kpi tone-gray cpComputedPending" data-computed-pending="1"><span class="n">…</span><span class="l">${escapeHtml(cpComputedPendingText())}</span></div>`
@@ -11920,6 +12418,7 @@ function renderCpKpiBar({buckets,statusCounts,delCounts,seasonCounts,exfCounts,n
         document.getElementById('cpFSeason').value='';
         state.cpQuickExf='';
         clearColumnFilters('cp', mirroredCpColumns);
+        rowPinClearView('cp');
         renderCP();
       });
     } else if(el.dataset.status!=null){
@@ -11965,6 +12464,8 @@ const cpRM={
   epoch:0,seq:0,signature:'',spec:null,rows:null,total:0,generation:'',
   windows:new Set(),pending:new Map(),wanted:new Set(),flushQueued:false,repaintFrame:0,
   facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',materialized:null,legacyReason:'',unsupportedSignature:'',disabled:false,early:null,earlyResult:null,flight:null,
+  // Kişisel sabitleme: sunucunun verdiği konumlar/satırlar ve hangi pin listesine ait oldukları.
+  pinned:null,pinText:'',pinWant:'',pinSeq:0,
 };
 let cpRMEnabledCache=null;
 function cpReadModelEnabled(){
@@ -12161,6 +12662,7 @@ function cpRMDecorate(serverRows,computed,registry){
 }
 const cpRMPlaceholder=index=>({_rmPending:true,_rmIndex:index});
 function cpRMResetStore(signature,spec,result){
+  cpRM.pinned=null;cpRM.pinText='';cpRM.pinWant='';cpRM.pinSeq++;
   const total=Math.max(0,Number(result.total)||0);
   const rows=new Array(total);
   for(let i=0;i<total;i++)rows[i]=cpRMPlaceholder(i);
@@ -12170,6 +12672,28 @@ function cpRMResetStore(signature,spec,result){
 function cpRMPlace(offset,rows){
   const store=cpRM.rows;if(!store)return;
   for(let i=0;i<rows.length&&offset+i<store.length;i++)store[offset+i]=rows[i];
+  rowPinDerivedPlace('cpTable',store,offset,rows);
+}
+/* Kişisel sabitleme (BLRowPins): sorgu sırası/penceresi değişmez; sonuçtaki ek `pinned` bilgisi
+   (sıralı sonuçtaki konum, filtre dışı -1) tabloya pinSource olarak gider. Yalnız pin listesi
+   değiştiyse pencereler ve sayaçlar yeniden istenmez: limit 0 sorgusu yalnız pin bilgisini tazeler. */
+function rowPinQueryKeys(){const store=rowPinStore();return store?store.keys('orders'):[];}
+function cpRMPinnedFrom(result){
+  const pinned=result&&result.pinned;
+  if(!pinned||!Array.isArray(pinned.rows))return null;
+  return {rows:cpRMDecorate(pinned.rows,pinned.computed,result.imageRegistry),index:Array.isArray(pinned.index)?pinned.index:[]};
+}
+function cpRMSyncPins(){
+  const keys=rowPinQueryKeys(),text=keys.join('\u0001');
+  // pinWant: aynı liste için istek tekrarlanmaz (hata olursa liste ya da görünüm değişene dek beklenir).
+  if(!cpRM.rows||text===cpRM.pinText||text===cpRM.pinWant)return;
+  if(!keys.length){cpRM.pinText='';cpRM.pinWant='';cpRM.pinned=null;cpRM.pinSeq++;return;}
+  const signature=cpRM.signature,seq=++cpRM.pinSeq;cpRM.pinWant=text;
+  cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(cpRM.spec,0,0,{pinned:keys})).then(payload=>{
+    if(seq!==cpRM.pinSeq||signature!==cpRM.signature||!cpRMCheckGeneration(payload))return;
+    cpRM.pinned=cpRMPinnedFrom(payload.result);cpRM.pinText=text;
+    if(currentActiveTab()==='cp')cpRMPaintTable();else _deferredTabRenders.add('cp');
+  }).catch(error=>{if(!(error&&error.aborted))console.warn('CP sabitlenenleri alınamadı:',error);});
 }
 function cpRMCheckGeneration(payload){
   const generation=String(payload&&payload.generation||'');
@@ -12229,7 +12753,7 @@ function cpRMScheduleRepaint(){
     const table=document.getElementById('cpTable'),tbody=table&&table.tBodies&&table.tBodies[0];
     if(!table||table._blRenderedRowsSource!==cpRM.rows)return;
     const virtual=tbody&&tbody._virtualState;
-    if(virtual&&virtual.rows===cpRM.rows&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
+    if(virtual&&(virtual.rows===cpRM.rows||virtual.rows===table._blRowPinDerived?.rows)&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
     _tableRangeViews.get(table)?.rerender?.();
   });
 }
@@ -12248,7 +12772,8 @@ function cpRMPaintTable(){
   document.getElementById('cpEmpty').style.display='none';
   document.getElementById('cpContent').style.display='block';
   const pendingCell='<td aria-busy="true"></td>';
-  renderFullTable('cpTable','cp',rows,state.cpSort,cpRMSortClick,{withGroups:true,
+  cpRMSyncPins();
+  renderFullTable('cpTable','cp',rows,state.cpSort,cpRMSortClick,{withGroups:true,pinSource:rowPinLiveSource(cpRM.pinned,cpRM.pinText),
     computeFn:row=>row&&row._rmPending?null:computeFlags(row),dirtySet:state.cpDirty,selectedSet:state.cpSelected,rerenderOuter:renderCP,
     onSelectionChange:()=>{if(cpRMSelectionNeedsRows())cpRMLoadRowsForSelection();updateShippingBtnVisibility();},
     cellHtmlFn:(c,r,cf,tableKey)=>r&&r._rmPending?pendingCell:cellHtml(c,r,cf,tableKey),
@@ -12381,7 +12906,11 @@ function renderCPFromReadModel(){
     // İmzanın ilk öğesi veri sayacıdır (epoch; tam satır yüklemesi artırır): görünüm, kalan kısımla karşılaştırılır.
     const viewOf=text=>text.slice(text.indexOf(','));
     const same=viewOf(bound.signature)===viewOf(signature)&&Boolean(cpRM.rows);
-    if(same){cpRMPlace(0,cpRMDecorate(bound.result.rows||[],bound.result.computed,bound.result.imageRegistry));cpRMPaintTable();}
+    if(same){
+      cpRMPlace(0,cpRMDecorate(bound.result.rows||[],bound.result.computed,bound.result.imageRegistry));
+      if(cpRM.pinned)cpRM.pinned.rows=cpRM.pinned.rows.map(row=>cpRMFullRow(row)||row);
+      cpRMPaintTable();
+    }
     window.BLPerf?.mark?.('CP_EARLY_WINDOW_BOUND',{reason:same?'bound':'view-changed'});
     // Eski yolun yükleme sonundaki çizimi PLM Artwork/Fabric ayrıntılarını da eşitlerdi (renderCPNow); aynı an, aynı çağrı.
     cpPlmDetailsSync();
@@ -12395,13 +12924,16 @@ function renderCPFromReadModel(){
   // Erken pencere yanıtı (cpRMEarlyWindow) aynı görünüm ve veri içinse bir kez yeniden kullanılır; ikinci sorgu açılmaz.
   const early=cpRM.early;cpRM.early=null;
   const reuse=early&&early.payload&&early.signature===signature&&early.epoch===cpRM.epoch&&!state.cp;
+  const pinKeys=rowPinQueryKeys(),pinText=pinKeys.join('\u0001');
   // Önce ilk pencere (satırlar görünür), sayaçlar ardından: tek işçide sıraya girer.
-  (reuse?Promise.resolve(early.payload):cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW))).then(payload=>{
+  (reuse?Promise.resolve(early.payload):cpRMPost('/api/read-model/cp/query','query',cpRMQueryBody(spec,0,CP_RM_WINDOW,pinKeys.length?{pinned:pinKeys}:{}))).then(payload=>{
     if(cpRM.flight===flight)cpRM.flight=null;
     if(seq!==cpRM.seq)return;
     cpRM.generation=String(payload.generation||'');cpRM.transient=0;
     const result=payload.result||{};
     cpRMResetStore(signature,spec,result);
+    // Erken pencere pin listesi taşımaz: boyamada cpRMSyncPins tazeler.
+    if(!reuse){cpRM.pinned=cpRMPinnedFrom(result);cpRM.pinText=pinText;}
     cpRM.earlyResult=reuse?{signature,result}:null;
     cpRMPlace(0,cpRMDecorate(result.rows||[],result.computed,result.imageRegistry));
     cpRM.windows.add(0);
@@ -12926,7 +13458,7 @@ function renderOrdersKpiBar(model){
       chip('green',activeCount,appLang==='en'?'Active':'Aktif',`data-order-active="Active"`)
       +chip('gray',inactiveCount,appLang==='en'?'Passive':'Pasif',`data-order-active="Inactive"`)).replace(/^<div class="kpiSep"><\/div>/,'')+
     `<div class="kpiSep"></div>`+
-    `<div class="kpi tone-navy${noMirrored?' active':''}" data-act="clearAll"><span class="n">${noneCount}</span><span class="l">${appLang==='en'?'All':'Tümü'}</span></div>`+
+    `<div class="kpi tone-navy${noMirrored&&!rowPinView.only.orders?' active':''}" data-act="clearAll"><span class="n">${noneCount}</span><span class="l">${appLang==='en'?'All':'Tümü'}</span></div>${rowPinChipHtml('orders')}`+
     qfgSeg('orders','season','Season',quickSeasonEntries(seasonCounts).map(([v,n])=>chip('blue',n,v,`data-season="${escapeHtml(v)}"`)).join(''))+
     qfgSeg('orders','status','Status',quickCountEntries(statusCounts).map(([v,n])=>chip(v==='Depoda'?'green':v==='Üretimde'?'gray':'blue',n,statusDisplay(v),`data-status="${escapeHtml(v)}"`)).join(''))+
     qfgSeg('orders','exf','Ex-Factory',exfDefs.map(([key,label,tone])=>chip(tone,exfCounts[key],label,`data-exf="${key}"`)).join(''))+
@@ -12944,7 +13476,7 @@ function renderOrdersKpiBar(model){
   kpi.querySelectorAll('[data-season]').forEach(el=>{if(mirroredQuickValueActive('orders','Season',curSeason,el.dataset.season))el.classList.add('active');});
   kpi.querySelectorAll('[data-exf]').forEach(el=>{if([...curExf].some(v=>norm(v)===norm(el.dataset.exf)))el.classList.add('active');});
   kpi.querySelectorAll('.kpi:not([data-qfg-col])').forEach(el=>{
-    if(el.dataset.act==='clearAll')el.addEventListener('click',()=>{['ordersFStatus','ordersFDelType','ordersFSeason'].forEach(id=>{const node=document.getElementById(id);if(node)node.value='';});state.ordersQuickActive.clear();clearColumnFilters('orders',mirrored);renderOrders();});
+    if(el.dataset.act==='clearAll')el.addEventListener('click',()=>{['ordersFStatus','ordersFDelType','ordersFSeason'].forEach(id=>{const node=document.getElementById(id);if(node)node.value='';});state.ordersQuickActive.clear();clearColumnFilters('orders',mirrored);rowPinClearView('orders');renderOrders();});
     else if(el.dataset.status!=null)el.addEventListener('click',()=>toggleMirroredQuickFilter('orders','STATUS','ordersFStatus',el.dataset.status,renderOrders));
     else if(el.dataset.deltype!=null)el.addEventListener('click',()=>toggleMirroredQuickFilter('orders','Del. Type','ordersFDelType',el.dataset.deltype,renderOrders));
     else if(el.dataset.season!=null)el.addEventListener('click',()=>toggleMirroredQuickFilter('orders','Season','ordersFSeason',el.dataset.season,renderOrders));
@@ -13014,6 +13546,7 @@ const ordersRM={
   windows:new Set(),pending:new Map(),wanted:new Set(),flushQueued:false,repaintFrame:0,
   facets:null,facetsKey:'',facetsSeq:0,optionsGeneration:'',
   columnFacets:new Map(),materialized:null,legacyReason:'',firstStarted:0,
+  pinned:null,pinText:'',pinWant:'',pinSeq:0,
   // Açılış bekleyicisi: her çizim bildirir (bkz. ordersNotifyPainted).
   paintWaiters:new Set(),paintCount:0,
   sourceRenderTimer:null, // CP yazımı / uzak yama sonrası birleştirilmiş yeniden çizim (bkz. ordersRMSourceChanged)
@@ -13144,6 +13677,7 @@ function ordersRMDecorate(serverRows){
 }
 const ordersRMPlaceholder=index=>({_rmPending:true,_rmIndex:index});
 function ordersRMResetStore(signature,spec,result){
+  ordersRM.pinned=null;ordersRM.pinText='';ordersRM.pinWant='';ordersRM.pinSeq++;
   const total=Math.max(0,Number(result.total)||0);
   const rows=new Array(total);
   for(let i=0;i<total;i++)rows[i]=ordersRMPlaceholder(i);
@@ -13154,6 +13688,25 @@ function ordersRMResetStore(signature,spec,result){
 function ordersRMPlace(offset,rows){
   const store=ordersRM.rows;if(!store)return;
   for(let i=0;i<rows.length&&offset+i<store.length;i++)store[offset+i]=rows[i];
+  rowPinDerivedPlace('ordersTable',store,offset,rows);
+}
+// Kişisel sabitleme: cpRMSyncPins ile aynı sözleşme (sorgu sırası/penceresi değişmez).
+function ordersRMPinnedFrom(result){
+  const pinned=result&&result.pinned;
+  if(!pinned||!Array.isArray(pinned.rows))return null;
+  return {rows:ordersRMDecorate(pinned.rows),index:Array.isArray(pinned.index)?pinned.index:[]};
+}
+function ordersRMSyncPins(){
+  const keys=rowPinQueryKeys(),text=keys.join('\u0001');
+  // pinWant: aynı liste için istek tekrarlanmaz (hata olursa liste ya da görünüm değişene dek beklenir).
+  if(!ordersRM.rows||text===ordersRM.pinText||text===ordersRM.pinWant)return;
+  if(!keys.length){ordersRM.pinText='';ordersRM.pinWant='';ordersRM.pinned=null;ordersRM.pinSeq++;return;}
+  const signature=ordersRM.signature,seq=++ordersRM.pinSeq;ordersRM.pinWant=text;
+  ordersRMPost('/api/read-model/orders/query',ordersRMQueryBody(ordersRM.spec,0,0,{pinned:keys})).then(payload=>{
+    if(seq!==ordersRM.pinSeq||signature!==ordersRM.signature||!ordersRMCheckGeneration(payload))return;
+    ordersRM.pinned=ordersRMPinnedFrom(payload.result);ordersRM.pinText=text;
+    if(currentActiveTab()==='orders')ordersRMPaintTable();else _deferredTabRenders.add('orders');
+  }).catch(error=>console.warn('Siparişler sabitlenenleri alınamadı:',error));
 }
 // Yanıt nesli değiştiyse (veri yenilendi) eski pencereler atılır ve sorgu baştan kurulur.
 function ordersRMCheckGeneration(payload){
@@ -13212,7 +13765,7 @@ function ordersRMScheduleRepaint(){
     const table=document.getElementById('ordersTable'),tbody=table&&table.tBodies&&table.tBodies[0];
     if(!table||table._blRenderedRowsSource!==ordersRM.rows)return;
     const virtual=tbody&&tbody._virtualState;
-    if(virtual&&virtual.rows===ordersRM.rows&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
+    if(virtual&&(virtual.rows===ordersRM.rows||virtual.rows===table._blRowPinDerived?.rows)&&typeof virtual.repaintIfRowsChanged==='function'){virtual.repaintIfRowsChanged();return;}
     _tableRangeViews.get(table)?.rerender?.();
   });
 }
@@ -13225,7 +13778,8 @@ function ordersRMPaintTable(){
   document.getElementById('ordersEmpty').style.display='none';
   document.getElementById('ordersContent').style.display='block';
   const pendingCell='<td aria-busy="true"></td>';
-  renderFullTable('ordersTable','orders',rows,state.ordersSort,ordersSortClick,{withGroups:true,
+  ordersRMSyncPins();
+  renderFullTable('ordersTable','orders',rows,state.ordersSort,ordersSortClick,{withGroups:true,pinSource:rowPinLiveSource(ordersRM.pinned,ordersRM.pinText),
     computeFn:row=>row&&row._rmPending?null:computeFlags(row),selectedSet:state.ordersSelected,rerenderOuter:renderOrders,
     cellHtmlFn:(c,r,cf,tableKey)=>r&&r._rmPending?pendingCell:ordersCellHtml(c,r,cf,tableKey),
     // Sayfalı görünümde rowIdx sayfaya göredir; pencere deponun indeksiyle (_rmIndex) istenir.
@@ -13322,13 +13876,15 @@ function renderOrdersFromReadModel(){
   const seq=++ordersRM.seq,started=performance.now(),epoch=ordersRM.epoch;
   if(!ordersRM.rows)setOrdersLoadingState(true);
   ordersRMRenderRefreshState(); // dil değişimi ve sekme geçişinde metin/aria güncel kalır
+  const pinKeys=rowPinQueryKeys(),pinText=pinKeys.join('\u0001');
   // Önce ilk pencere (D1: satırlar görünür), sayaçlar ardından: tek işçide sıraya girer.
-  ordersRMPost('/api/read-model/orders/query',ordersRMQueryBody(spec,0,ORDERS_RM_WINDOW)).then(payload=>{
+  ordersRMPost('/api/read-model/orders/query',ordersRMQueryBody(spec,0,ORDERS_RM_WINDOW,pinKeys.length?{pinned:pinKeys}:{})).then(payload=>{
     if(seq!==ordersRM.seq)return;
     ordersRM.generation=String(payload.generation||'');
     const result=payload.result||{};
     ordersRMResetStore(signature,spec,result);
     ordersRMRefreshSettled(epoch,true);
+    ordersRM.pinned=ordersRMPinnedFrom(result);ordersRM.pinText=pinText;
     ordersRMPlace(0,ordersRMDecorate(result.rows||[]));
     ordersRM.windows.add(0);
     if(currentActiveTab()!=='orders'){_deferredTabRenders.add('orders');return;}
@@ -13630,7 +14186,8 @@ function refreshCpRowOnly(id,rowIndex=null){
   const trCP = document.querySelector(`#cpTable tbody tr[data-id="${id}"]`);
   if(trCP){
     const withChk = 1;
-    trCP.innerHTML = `<td class="chkCell"><input type="checkbox" class="rowChk" aria-label="${escapeHtml(appLang==='en'?'Select row':'Satırı seç')}" ${state.cpSelected.has(id)?'checked':''} data-id="${id}"></td>` +
+    const pinCell=window.BLRowPins?rowPinButtonHtml('cp',row,_rowPinLastPlan.get('cp'),trCP.classList.contains('blPinnedRow')):'';
+    trCP.innerHTML = `<td class="chkCell">${pinCell}<input type="checkbox" class="rowChk" aria-label="${escapeHtml(appLang==='en'?'Select row':'Satırı seç')}" ${state.cpSelected.has(id)?'checked':''} data-id="${id}"></td>` +
       visibleCols('cp').map(c=>cellHtml(c,row,cf)).join('');
     const chk = trCP.querySelector('input.rowChk');
     chk.addEventListener('change', ()=>{ if(chk.checked) state.cpSelected.add(id); else state.cpSelected.delete(id); if(typeof updateShippingBtnVisibility==='function') updateShippingBtnVisibility(); });
@@ -35092,16 +35649,25 @@ function openKolCheckFilter(anchorEl){
   const selectedCount = kolRows.reduce((n,r)=>n+(selectionHasId(kolSelected,r.id)?1:0),0);
   const uncheckedCount = Math.max(0, kolRows.length - selectedCount);
   const opt=(value,label,count)=>`<label class="cfpItem"><input type="radio" name="kolChkf" value="${value}" ${active===value?'checked':''}> ${escapeHtml(label)}${count==null?'':` (${count})`}</label>`;
+  const pinPlan=_rowPinLastPlan.get('koleksiyon'),pinOnly=rowPinView.only.koleksiyon===true,pinCount=pinPlan?pinPlan.matched.length:0;
+  const pinItem=window.BLRowPins&&(pinCount||pinOnly)
+    ?`<label class="cfpItem blPinFilterItem"><input type="checkbox" name="kolChkfPin" ${pinOnly?'checked':''}> ${escapeHtml(en?'Pinned only':'Yalnız sabitlenenler')} (${pinCount})</label>`:'';
   panel.innerHTML = `<div class="cfpList" style="padding:4px;">
       ${opt('', en?'All':'Tümü', null)}
       ${opt('checked', en?'Checked only':'Sadece işaretlenenler', selectedCount)}
       ${opt('unchecked', en?'Unchecked only':'Sadece işaretsizler', uncheckedCount)}
+      ${pinItem}
     </div>`;
   panel.querySelectorAll('input[name=kolChkf]').forEach(radio=>radio.addEventListener('change',()=>{
     kolCheckFilter = normalizeCheckFilterMode(radio.value);
+    if(!radio.value)rowPinClearView('koleksiyon');
     panel.remove();
     renderKol();
   }));
+  panel.querySelector('input[name=kolChkfPin]')?.addEventListener('change',event=>{
+    panel.remove();
+    rowPinToggleOnly('koleksiyon',event.target.checked);
+  });
   const away = e=>{ if(!panel.contains(e.target)){ panel.remove(); document.removeEventListener('mousedown', away, true); } };
   setTimeout(()=>document.addEventListener('mousedown', away, true), 0);
 }
@@ -35242,6 +35808,7 @@ function kolQuickScoped(excludeKey){
 function renderKolQuickFilters(){
   const wrap = document.getElementById('kolQuickFilters'); if(!wrap) return;
   let html = `<button type="button" class="kpiGroupEdit" id="kolQuickFiltersEdit" title="${escapeHtml(appLang==='en'?'Add or remove quick filters':'Hızlı filtre ekle veya çıkar')}" aria-label="${escapeHtml(appLang==='en'?'Add or remove quick filters':'Hızlı filtre ekle veya çıkar')}"><svg class="ic"><use href="#i-settings"/></svg></button>`;
+  html+=rowPinChipHtml('koleksiyon');
   const quickDims=loadKolQuickDims();
   const statusSnapshot=quickDims.some(dim=>dim.key==='durum')?kolStatusRenderSnapshot():null;
   quickDims.forEach(dim=>{
@@ -35789,9 +36356,18 @@ function renderKol(){
   updateKolAllVariantsToggle();
   renderActiveFilterContext('koleksiyon');
   const table=document.getElementById('kolTable');
+  const groupMembersById=kolGroupMembersIndex(kolRows);
+  // Kişisel sabitleme (model birimi): sabit modeller sayfalamaya girmez, her sayfanın başında çizilir.
+  const pinUi=Boolean(window.BLRowPins),pinPlan=pinUi?rowPinKolPlan(rows,groupMembersById):null;
+  if(pinUi){_rowPinLastPlan.set('koleksiyon',pinPlan);rowPinBindTable('koleksiyon');}
+  table.classList.toggle('blPinRails',pinUi);
   // Orders/CP ile aynı görünür satır aralığı: kaynak/filtre/seçim mantığı tam veri üzerinde kalır,
   // yalnız Koleksiyon gövdesine çizilen presentation satırları sayfalanır.
-  const visibleRows=renderTableRangeControls(table,'koleksiyon',rows,renderKol);
+  const pageRows=renderTableRangeControls(table,'koleksiyon',pinPlan?pinPlan.rest:rows,renderKol,{pinned:pinPlan?pinPlan.shown.length:0});
+  const visibleRows=pinPlan&&pinPlan.shown.length?[...pinPlan.shown,...pageRows]:pageRows;
+  const pinLastShown=pinPlan&&pinPlan.shown.length?pinPlan.shown[pinPlan.shown.length-1]:null;
+  // Görsel kopya (table._blBuildRow) satırı pinsiz üretir: sabitleme kişisel görünümdür.
+  let pinDisplay=true;
   const thead=table.querySelector('thead'),tbody=table.querySelector('tbody'),colgroup=table.querySelector('colgroup');
   const descriptors=kolDisplayDescriptors();
   if(document.body.dataset.activeTab==='koleksiyon'&&(descriptors.some(d=>['lfl','previousSeason','priceReferences','seasonImpact'].includes(d.kind))||KOL_LFL_PERCENT_SORT_KEYS.includes(kolSort.key)))void window.BLCollectionLfl?.ensure();
@@ -35854,7 +36430,8 @@ function renderKol(){
   });
   const kolGroupRowHtml=`<tr class="groupRow kolGroupRow" data-freeze-left="${kolFreezeLeft}"><th class="groupSpacer"></th>${pictureVisible?'<th class="groupSpacer kolPicGroupSpacer" data-start="0" data-end="0"></th>':''}${kolGroupRuns.map((run,index)=>`<th colspan="${run.span}" class="${index>0||pictureVisible?'groupDivider':''}" data-grp="${escapeHtml(run.group)}" data-start="${run.start}" data-end="${run.end}" style="--grp-accent:${GROUP_ACCENTS[run.group]||'var(--ui-accent)'}">${escapeHtml(tableColumnGroupLabel(run.group))}</th>`).join('')}</tr>`;
   thead.classList.add('kolHasGroups');
-  thead.innerHTML=kolGroupRowHtml+`<tr class="colRow"><th class="chkTh${kolCheckActive?' columnFilterActive':''}"><input type="checkbox" id="kolSelAll"><button type="button" class="thFilterBtn kolChkFilterBtn${kolCheckActive?' filterActive':''}" title="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}">▾</button></th>${pictureVisible?`<th id="kolPicTh" class="kolPicTh" title="${escapeHtml(L('Görsel boyutunu değiştir'))}">${L('Picture')}</th>`:''}${headers}</tr>`;
+  const kolPinOnly=pinUi&&rowPinView.only.koleksiyon===true;
+  thead.innerHTML=kolGroupRowHtml+`<tr class="colRow"><th class="chkTh${kolCheckActive||kolPinOnly?' columnFilterActive':''}${kolPinOnly?' blPinOnly':''}"><input type="checkbox" id="kolSelAll">${pinUi?`<span class="blPinHeadGlyph" aria-hidden="true">${window.BLRowPins.GLYPH}</span>`:''}<button type="button" class="thFilterBtn kolChkFilterBtn${kolCheckActive?' filterActive':''}" title="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}" aria-label="${escapeHtml(appLang==='en'?'Filter by checked rows':'İşaretlenenlere göre filtrele')}">▾</button></th>${pictureVisible?`<th id="kolPicTh" class="kolPicTh" title="${escapeHtml(L('Görsel boyutunu değiştir'))}">${L('Picture')}</th>`:''}${headers}</tr>`;
   const kolHeaderBoundaries=new Set(kolGroupRuns.filter((run,index)=>index>0||pictureVisible).map(run=>descriptors[run.start-kolPicOffset]?.k));
   thead.querySelectorAll('th[data-kcol]').forEach(th=>{
     th.classList.toggle('groupBoundary',kolHeaderBoundaries.has(th.dataset.kcol));
@@ -35925,7 +36502,6 @@ function renderKol(){
     renderKol();
   });
   const frag=document.createDocumentFragment();
-  const groupMembersById=kolGroupMembersIndex(kolRows);
   const collapsedSummaryCache=new Map();
   const logicalIds=new Set(logicalRows.map(row=>String(row.id)));
   const statusRender=kolStatusRenderSnapshot();
@@ -35946,6 +36522,7 @@ function renderKol(){
     tr.dataset.id=r.id;tr.dataset.modelGroupId=r.modelGroupId||'';tr.dataset.variantId=r.variantId||'';tr.dataset.modelGroupRole=isGrouped?(isParent?'parent':'variant'):'single';
     if(isParent)tr.classList.add('kolModelGroupParent');else if(showAsVariant)tr.classList.add('kolModelGroupVariant');
     if(r.dropped){tr.classList.add('kolDroppedRow');tr.dataset.dropped='true';}
+    if(pinPlan&&pinDisplay)rowPinRowClasses(pinPlan,r,r===pinLastShown).forEach(cls=>tr.classList.add(cls));
     // Sol gutter (B): model satırında renk sayacı (aç/kapa), her renk kaydında
     // gerçek renk noktası. Seçim şeridi model satırında grubu birlikte seçer.
     const railCount=isParent?groupMembers.filter(item=>logicalIds.has(String(item.id))).length:0;
@@ -35959,7 +36536,9 @@ function renderKol(){
     const swatch=window.BLCollectionModelGroups?.colourSwatch?.(r)||'';
     const colourName=String(r.colour||r.colourCode||'').trim();
     const colourDot=`<span class="kolColourDot${swatch?'':' isUnknown'}"${swatch?` style="--kol-dot:${swatch}"`:''} title="${escapeHtml(colourName||(appLang==='en'?'No colour':'Renk yok'))}" aria-hidden="true"></span>`;
-    let html=`<td class="chkCell kolSpreadsheetRowGutter" data-r="${ri}" data-c="0" data-kol-rail="${railRole}">${groupToggle}${colourDot}<input type="checkbox" class="rowChk" aria-label="${escapeHtml(railLabel)}" title="${escapeHtml(railLabel)}" data-id="${r.id}" ${selectionHasId(kolSelected,r.id)?'checked':''}></td>`;
+    // Sabitleme düğmesi yalnız model satırında (ana kayıt ya da tek kayıt); renk opsiyonu modelle birlikte gelir.
+    const pinButton=pinUi&&railRole!=='variant'?rowPinButtonHtml('koleksiyon',r,pinDisplay?pinPlan:null):'';
+    let html=`<td class="chkCell kolSpreadsheetRowGutter" data-r="${ri}" data-c="0" data-kol-rail="${railRole}">${pinButton}${groupToggle}${colourDot}<input type="checkbox" class="rowChk" aria-label="${escapeHtml(railLabel)}" title="${escapeHtml(railLabel)}" data-id="${r.id}" ${selectionHasId(kolSelected,r.id)?'checked':''}></td>`;
     if(pictureVisible){
       const canonicalImageSource=canonicalModelImageSource(r.plmId,r.colourCode,r.colour);
       const sharedCollectionImageSource=String(r&&r._sharedCollectionImageUrl||'');
@@ -36155,9 +36734,11 @@ function renderKol(){
     });
     return tr;
   };
+  if(pinPlan)frag.appendChild(rowPinBandRow(pinPlan,1+(pictureVisible?1:0)+descriptors.length));
   visibleRows.forEach((r,ri)=>frag.appendChild(buildKolRow(r,ri)));
-  table._blBuildRow=buildKolRow;table._blKolVisibleRows=visibleRows;
+  table._blBuildRow=(r,ri)=>{pinDisplay=false;try{return buildKolRow(r,ri);}finally{pinDisplay=true;}};table._blKolVisibleRows=visibleRows;
   tbody.innerHTML='';tbody.appendChild(frag);
+  if(pinUi){if(pinPlan)rowPinFollowBand(table);rowPinSyncChip('koleksiyon');}
   tbody.querySelectorAll('[data-kol-group-toggle]').forEach(btn=>btn.addEventListener('click',event=>{
     event.preventDefault();event.stopPropagation();kolToggleModelGroup(btn.dataset.kolGroupToggle);
   }));

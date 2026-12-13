@@ -100,6 +100,8 @@ const SYNCED_PREFIXES = Object.freeze([
   'buyerlog.horizonFieldPairs.',
   // v2026-11-25: Presentation Studio — kişisel sunum düzenleri ve şablonları (kayıt kimlikleri + konumlar; iş verisi değil).
   'bl.presentationStudio.',
+  // v2026-12-12: kişisel satır sabitleme — yalnız sipariş satırı / Koleksiyon kayıt anahtarları ve izlenen alan anlık görüntüsü.
+  'bl.rowPins.v1.',
   ...Object.values(WORKSPACE_CATEGORY_PREFIXES).flat(),
   APPLIED_HORIZON_PREFIX,
 ]);

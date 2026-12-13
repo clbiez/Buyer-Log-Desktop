@@ -40,6 +40,7 @@ async function execute(payload,deps){
     result=cpQuery.runCpQuery(dataset,payload.request,helpers);
     // Kimlik isteği (fields) hesaplanmış sütun taşımaz.
     if(!(payload.request&&payload.request.fields))result.computed=result.ids.map(id=>current.serialized.get(id)||null);
+    if(result.pinned&&!(payload.request&&payload.request.fields))result.pinned.computed=result.pinned.ids.map(id=>current.serialized.get(id)||null);
     result.computedFields=FIELDS;
   }
   return {result,timing:{loadMs:loads.cp||0,computeMs,queryMs:performance.now()-queryStarted,totalMs:performance.now()-started,

@@ -118,6 +118,8 @@
  --ui-scrollbar-gutter:10px;--ui-scrollbar-reach-distance:28px;
  --ui-scrollbar-thumb:color-mix(in srgb,var(--ui-text-muted) 45%,var(--ui-canvas));--ui-scrollbar-thumb-reach:color-mix(in srgb,var(--ui-text-muted) 75%,var(--ui-canvas));--ui-scrollbar-stitch:var(--ui-stitch-bias-quiet);
  --ui-knit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='10'%3E%3Cpath d='M1.2 1.5 4 8.5 6.8 1.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ /* Toplu iğne maskesi (index.html #i-pin ile aynı çizim): sabitlenmemiş satırın hover iğnesi. */
+ --ui-pin-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='14' height='14'%3E%3Ccircle cx='16' cy='8' r='4' fill='none' stroke='%23000' stroke-width='2'/%3E%3Cpath d='M13.2 10.8 4 20' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
  /* Pencere ve yüzeyler (DESIGN_SYSTEM.md §10.2). Örülen sıra hızı; askı etiketinin deliği (delik zemini
     + ince halka, gölgesiz) ve etiket biçimine uyan gölgesi. */
  --ui-motion-knit:2400ms;

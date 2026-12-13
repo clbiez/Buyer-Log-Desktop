@@ -98,7 +98,8 @@ test('app-main satır satır dondurma işi yapmaz; tek giriş noktası BLTableFr
   for (const legacy of ['freezeColumnWidths', 'freezeLayoutFor', 'applyFreezeToRow', 'applyFreezePlanToRow', 'freezeMoveLaser', 'freezeColumnAtX', 'freezeHighlight'])
     assert.doesNotMatch(APP, new RegExp('\\b' + legacy + '\\('), legacy);
   assert.doesNotMatch(APP, /freezePlan/);
-  assert.match(APP, /function setupVirtualizedBody\(tbody, table, rows, buildRow, colCount\)\{/);
+  // lead: sabitlenenler bandı gibi sanallaştırma dışı tek baş satırı (satır başına dondurma işi yok).
+  assert.match(APP, /function setupVirtualizedBody\(tbody, table, rows, buildRow, colCount, lead\)\{/);
   assert.match(APP, /clearFreeze\(tableId,tableKey\)\{freezeCancel\(\);setFreeze\(tableKey,0\);applyFreeze\(tableId,tableKey,true\);/);
 });
 
