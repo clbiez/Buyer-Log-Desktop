@@ -10065,10 +10065,12 @@ function rowPinBandRow(plan,colspan){
   tr.innerHTML=rowPinBandHtml(plan,colspan);
   return tr;
 }
+/* Satır başı iğne. Sabitlenmemiş satır işaretleme taşımaz: tek paylaşılan düğme (rowPinOfferGhost)
+   fare/odak hangi satırdaysa onun denetim hücresine taşınır. Her satıra düğme koymak Tümü kipinde
+   50 satırlık her sanal boyamaya ölçülen ~2–3 ms betik+stil maliyeti ekliyordu. */
 function rowPinButtonHtml(tableKey,row,plan,pinned=Boolean(plan&&plan.shownSet.has(row))){
-  if(!row||row._rmPending||!window.BLRowPins)return '';
+  if(!row||row._rmPending||!window.BLRowPins||!pinned)return '';
   const en=appLang==='en';
-  if(!pinned)return window.BLRowPins.buttonHtml({en,pinned:false,shortcut:rowPinShortcut()});
   const key=tableKey==='koleksiyon'?'':rowPinKeyOf(tableKey,row);
   return window.BLRowPins.buttonHtml({en,pinned:true,changes:plan&&plan.changes.get(row)||[],note:key?rowPinPersonalNote(key):''});
 }
@@ -10211,10 +10213,33 @@ function rowPinBandAction(tableKey,action){
   }
 }
 // Pin düğmesi ve bant eylemleri: tablo başına tek delege dinleyici.
+let _rowPinGhost=null;
+function rowPinGhostButton(){
+  const en=appLang==='en',shortcut=rowPinShortcut(),key=(en?'en':'tr')+'\u0001'+shortcut;
+  if(!_rowPinGhost||_rowPinGhost.key!==key){
+    const template=document.createElement('template');
+    template.innerHTML=window.BLRowPins.buttonHtml({en,pinned:false,shortcut});
+    _rowPinGhost={key,el:template.content.firstElementChild};
+  }
+  return _rowPinGhost.el;
+}
+// Fare/odak satıra girince paylaşılan iğneyi o satırın denetim hücresine koyar (görünürlük CSS'te: tr:hover/:focus-within).
+function rowPinOfferGhost(table,target){
+  if(!window.BLRowPins||!table.classList.contains('blPinRails'))return;
+  const tr=target&&target.closest&&target.closest('tr');
+  if(!tr||tr.parentElement!==table.tBodies[0]||!tr.dataset.id)return;
+  const cell=tr.cells[0],ghost=rowPinGhostButton();
+  if(!cell||ghost.parentElement===cell||!cell.classList.contains('chkCell'))return;
+  // Koleksiyon renk opsiyonu modelle birlikte sabitlenir; sabitli satırın kendi düğmesi vardır.
+  if(cell.dataset.kolRail==='variant'||cell.querySelector('.blPinBtn'))return;
+  cell.prepend(ghost);
+}
 function rowPinBindTable(tableKey){
   const table=document.getElementById(ROW_PIN_TABLE_IDS[tableKey]);
   if(!table||table._blRowPinBound)return;
   table._blRowPinBound=true;
+  table.addEventListener('mouseover',event=>rowPinOfferGhost(table,event.target),{passive:true});
+  table.addEventListener('focusin',event=>rowPinOfferGhost(table,event.target));
   table.addEventListener('click',event=>{
     const toggle=event.target.closest&&event.target.closest('[data-pin-toggle]');
     if(toggle&&table.contains(toggle)){

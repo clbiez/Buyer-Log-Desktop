@@ -203,4 +203,35 @@ test('perf: tab return keeps the painted body with a pinned band; band follows s
   assert.doesNotMatch(css,/\.blPinBtn[^{]*\{[^}]*opacity:0/,'an invisible-but-laid-out ghost button costs layout on every row');
   const tokens=fs.readFileSync(path.join(__dirname,'..','public','ui-tokens.css'),'utf8');
   assert.match(tokens,/--ui-pin-mask:url\("data:image\/svg\+xml,/);
+  // Alt öğe :is() listesi sınıf kovasına düşmez; ray genişliği her td/th'de denenmesin diye ayrı seçicilerdir.
+  assert.doesNotMatch(css,/blPinRails>:is\(thead,tbody\)>tr>:is\(/);
+  assert.match(css,/#cpTable\.blPinRails>tbody>tr>td\.chkCell,/);
+});
+
+test('perf: unpinned rows carry no pin markup; one shared button moves to the hovered or focused row',()=>{
+  const ghost={parentElement:null};
+  const {rowPinOfferGhost,rowPinButtonHtml}=loadAppMainFunctions(['rowPinOfferGhost','rowPinButtonHtml'],{
+    window:{BLRowPins:pins},appLang:'tr',rowPinGhostButton:()=>ghost,rowPinShortcut:()=>'Alt+P',rowPinKeyOf:()=>'',rowPinPersonalNote:()=>'',
+  });
+  assert.equal(rowPinButtonHtml('cp',{_id:1},null),'','no per-row button for unpinned rows (measured ~2-3 ms per 50-row virtual paint)');
+  assert.match(rowPinButtonHtml('cp',{_id:1},null,true),/class="blPinBtn isPinned"/);
+  assert.equal(rowPinButtonHtml('cp',{_id:1,_rmPending:true},null,true),'');
+  const tbody={},table={classList:{contains:name=>name==='blPinRails'},tBodies:[tbody]};
+  const row=(opts={})=>{
+    const cell={classList:{contains:name=>name==='chkCell'},dataset:{kolRail:opts.rail},querySelector:()=>opts.pinned?{}:null,prepend(el){el.parentElement=cell;}};
+    const tr={parentElement:opts.parent||tbody,dataset:{id:opts.id===undefined?'7':opts.id},cells:[cell]};
+    return {tr,cell,target:{closest:()=>tr}};
+  };
+  const a=row();rowPinOfferGhost(table,a.target);
+  assert.equal(ghost.parentElement,a.cell);
+  for(const [opts,why] of [[{rail:'variant'},'colour options pin with their model'],[{pinned:true},'pinned rows keep their own button'],
+    [{id:''},'pending/spacer rows have no id'],[{parent:{}},'header rows are not body rows']]){
+    const other=row(opts);rowPinOfferGhost(table,other.target);
+    assert.equal(ghost.parentElement,a.cell,why);
+  }
+  const b=row();rowPinOfferGhost({classList:{contains:()=>false},tBodies:[tbody]},b.target);
+  assert.equal(ghost.parentElement,a.cell,'tables without the pin rail stay untouched');
+  rowPinOfferGhost(table,b.target);assert.equal(ghost.parentElement,b.cell);
+  assert.match(APP,/table\.addEventListener\('mouseover',event=>rowPinOfferGhost\(table,event\.target\),\{passive:true\}\);/);
+  assert.match(APP,/table\.addEventListener\('focusin',event=>rowPinOfferGhost\(table,event\.target\)\);/);
 });

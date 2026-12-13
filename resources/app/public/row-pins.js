@@ -202,8 +202,8 @@
   function shortcutLabel(platform){return /Mac|iPhone|iPad/i.test(String(platform||''))?'⌥P':'Alt+P';}
 
   /* Seçim şeridinin yanındaki iğne düğmesi. Sabitli satırda toplu iğne, diğerlerinde
-     satır üstüne gelince görünen sessiz iğne (SVG'siz; glif CSS maskesidir, satır başına DOM eklemez).
-     Tek tab durağı eklemez (tabindex=-1);
+     satır üstüne gelince görünen sessiz iğne: tablo başına tek paylaşılan düğme (SVG'siz; glif CSS
+     maskesidir), sabitlenmemiş satır işaretleme taşımaz. Tek tab durağı eklemez (tabindex=-1);
      klavye yolu kısayol ve sağ tık menüsüdür. */
   // Ortak simge (index.html #i-pin): iplik renkli iğne başı + iğne. Manifest köşesiz kalır; daire SVG'dedir.
   var GLYPH='<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg>';
