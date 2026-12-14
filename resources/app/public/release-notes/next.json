@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "overview-season-close-report",
+      "type": "feature",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Sezon Kapanış Raporu widget'ı",
+        "en": "Season Close Report widget"
+      },
+      "body": {
+        "tr": "Genel Bakış › Düzenle › Widget ekle › Ticari altından eklenen yeni widget, seçilen sezonu buyer grubu veya MAG kırılımıyla özetler: sipariş → yüklenen (depoda/yolda) → kalan adet, zamanında yükleme ve revize oranı (sipariş ve adet ağırlıklı, Üretici Kartları hesabıyla), geçen yılın aynı sezonuna göre LFL FOB değişimi, Fiyat Masası pazarlık kazancı ve yeni/çıkan üreticiler. Her sayı tıklanınca kendi sipariş listesini açar; özet, kırılım ve siparişler Excel'e aktarılır. Bulunmayan kaynak (ör. OAB/INTAKE planı, FOB Sonrası verisi) 0 değil \"Kaynak yok\" olarak gösterilir. Widget varsayılan düzende yoktur; yalnız ekranda görünürken veri okur.",
+        "en": "A new widget added from Overview › Edit › Add widget › Commercial summarises the selected season by buying group or MAG: ordered → loaded (in warehouse/in transit) → remaining quantity, on-time loading and revision rate (by orders and by units, using the Manufacturer Cards calculation), LFL FOB change against the same season last year, Pricing Desk negotiation gain and new/exiting manufacturers. Every number opens its own order list; the summary, breakdown and orders export to Excel. A missing source (e.g. OAB/INTAKE plan, post-FOB data) is shown as \"No source\", not 0. The widget is not in the default layout and reads data only while it is on screen."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

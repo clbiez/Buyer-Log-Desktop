@@ -1,0 +1,31 @@
+/* Sezon Kapanış Raporu widget'ı (Genel Bakış › Ticari, seçmeli).
+   Yalnız widget görünür olunca season-close.js tarafından yüklenir.
+   Renk/boşluk/yazı yalnız ui-tokens.css tokenlarından gelir; KPI, tablo ve
+   araç çubuğu ortak .kpi / .miniTable / .postFobToolbar sözleşmesini kullanır. */
+/* Widget yüksekliği ızgaradan gelir (bölüm overflow:hidden); gövde kalan yüksekliği doldurup kendi içinde kayar. */
+.seasonCloseSection{display:flex;flex-direction:column;}
+.seasonCloseSection .seasonCloseBody{display:flex;flex-direction:column;gap:var(--ui-space-3);flex:1 1 0;min-height:0;overflow:auto;}
+.seasonCloseSection .seasonCloseBody[hidden]{display:none;}
+.seasonCloseBlock{display:flex;flex-direction:column;gap:var(--ui-space-2);}
+.seasonCloseBlockTitle{margin:0;font-family:var(--ui-font-heading);font-size:var(--ui-font-md);font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--ui-text-secondary);}
+.seasonCloseKpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--ui-space-2);margin:0;}
+.seasonCloseKpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0;}
+.seasonCloseKpi:is(button){cursor:pointer;}
+.seasonCloseKpi:is(button):hover{background:var(--ui-surface-strong);}
+.seasonCloseKpi:is(button):focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px;}
+.seasonCloseKpi .n{font-family:var(--ui-font-heading);font-size:var(--ui-font-xl);}
+.seasonCloseKpi.isMissing .n{font-family:var(--ui-font-body);font-size:var(--ui-font-base);color:var(--ui-text-muted);}
+.seasonCloseSub{font-size:var(--ui-font-xs);color:var(--ui-text-muted);font-variant-numeric:tabular-nums;}
+.seasonCloseNote{margin:0;font-size:var(--ui-font-sm);color:var(--ui-text-secondary);}
+.seasonCloseMuted{font-size:var(--ui-font-sm);color:var(--ui-text-muted);}
+.seasonCloseMix{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--ui-space-2);}
+.seasonCloseMixLabel{display:block;margin:0 0 4px;font-size:var(--ui-font-sm);font-weight:650;color:var(--ui-text-secondary);}
+.seasonCloseChips{display:flex;flex-wrap:wrap;gap:6px;}
+.seasonCloseLink{font:inherit;color:var(--ui-selected-ink);background:transparent;padding:0;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--ui-group-divider);text-underline-offset:3px;}
+.seasonCloseChips .seasonCloseLink{border:1px solid var(--ui-group-divider);padding:2px 8px;text-decoration:none;font-variant-numeric:tabular-nums;}
+.seasonCloseLink:hover{text-decoration-color:currentColor;}
+.seasonCloseLink:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px;}
+.seasonCloseTable td.num,.seasonCloseTable th.num{text-align:right;font-variant-numeric:tabular-nums;}
+.seasonCloseTableWrap{max-height:none;}
+/* Ortak .kpi alt satırları büyük harf/aralık taşır; açıklama ve "kaynak yok" metni cümle düzeninde kalır. */
+html[data-ui-system] .seasonCloseKpi .seasonCloseSub,html[data-ui-system] .seasonCloseKpi.isMissing .n{text-transform:none;letter-spacing:0;}

@@ -3023,6 +3023,7 @@ function switchTab(tab){
   if(tab==='overview')void ensureOverviewPostFobModule();
   if(tab==='overview')void ensureOverviewTrydAdvantageModule();
   if(tab==='overview')void ensureOverviewOabCubeModule();
+  if(tab==='overview')watchOverviewSeasonClose();
   /* v7.81 — Veri Yönetimi. Lazy: ilk geçişte yüklenir, açılışta değil.
      Sekmeden çıkılıp geri dönülürse modül zaten yüklüdür ve yalnız tazelenir. */
   if(tab==='source'){
@@ -22543,6 +22544,23 @@ function ensureOverviewOabCubeModule(){
     .catch(error=>{overviewOabCubeLoadPromise=null;window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_READY',{module:'oabCube',mode:'after-ui',failed:true});console.warn('OAB (Küp) modülü yüklenemedi:',error);return null;});
   return overviewOabCubeLoadPromise;
 }
+/* Sezon Kapanış Raporu (seçmeli widget, varsayılan düzende yok): betik ancak widget
+   ekranda görünür olduğunda yüklenir; düzende yoksa ya da başka sayfadaysa
+   (ovHomeOff = display:none) hiçbir betik, istek veya hesap başlamaz. */
+let overviewSeasonCloseWatch=null;
+function watchOverviewSeasonClose(){
+  if(overviewSeasonCloseWatch||window.BLSeasonClose)return;
+  const section=document.getElementById('seasonCloseSection'),loader=window.BLPerf?._loadScript;
+  if(!section||typeof loader!=='function'||typeof IntersectionObserver!=='function')return;
+  overviewSeasonCloseWatch=new IntersectionObserver(entries=>{
+    if(!entries.some(entry=>entry.isIntersecting))return;
+    overviewSeasonCloseWatch.disconnect();
+    window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_START',{module:'seasonClose',mode:'visible'});
+    loader('season-close.js?rev=20261214').then(()=>window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_READY',{module:'seasonClose',mode:'visible'}))
+      .catch(error=>{overviewSeasonCloseWatch=null;window.BLPerf?.mark?.('OVERVIEW_MODULE_LOAD_READY',{module:'seasonClose',mode:'visible',failed:true});console.warn('Sezon Kapanış modülü yüklenemedi:',error);});
+  });
+  overviewSeasonCloseWatch.observe(section);
+}
 let postUiStartupScheduled=false;
 const EXCEL_ENGINE_LOAD_DEADLINE_MS=1500;
 function schedulePostUiStartupTasks(){
@@ -22556,6 +22574,7 @@ function schedulePostUiStartupTasks(){
     if(currentActiveTab()==='overview')void ensureOverviewPostFobModule();
     if(currentActiveTab()==='overview')void ensureOverviewTrydAdvantageModule();
     if(currentActiveTab()==='overview')void ensureOverviewOabCubeModule();
+    if(currentActiveTab()==='overview')watchOverviewSeasonClose();
     const ensureFeature=window.BLPerf?.ensureFeature;
     if(typeof ensureFeature==='function'){
       void ensureFeature('deferredUi').then(()=>{

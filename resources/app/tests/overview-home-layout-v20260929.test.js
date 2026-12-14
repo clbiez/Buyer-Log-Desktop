@@ -34,7 +34,8 @@ test('varsayılan ana ekran: üç sayfa, her widget tek kez, çakışmasız ve �
   ]);
   assert.equal(L.isDefaultLayout(state), true);
   const keys = state.pages.flatMap(page => page.items.map(i => i.key));
-  assert.deepEqual([...keys].sort(), [...L.widgets].sort());
+  // Seçmeli (optIn) widget'lar varsayılan düzende yoktur; çekmeceden eklenir.
+  assert.deepEqual([...keys].sort(), L.widgets.filter(key => !L.spec(key).optIn).sort());
   state.pages.forEach(page => {
     noOverlap(page.items);
     page.items.forEach(i => { assert.ok(i.x >= 0 && i.x + i.w <= L.COLS); const s = L.spec(i.key); assert.ok(i.w >= s.minW && i.h >= s.minH); });
@@ -195,4 +196,18 @@ test('Dünya saatleri tek satıra sabittir; eski yüksek kayıt kısalınca altt
   ] }] }));
   assert.deepEqual(side.pages[0].items.map(i => [i.key, i.y, i.h]), [['launchpad', 0, 1], ['notes', 0, 4], ['oab', 4, 4]]);
   assert.equal(item(L.resizeWidget(L.defaults(), 'launchpad', { h: 5 }), 'launchpad').h, 1);
+});
+
+test('seçmeli widget (Sezon Kapanış) varsayılanda yok, eski kayda kendiliğinden eklenmez, çekmeceden eklenir', () => {
+  assert.equal(L.spec('seasonClose').optIn, true);
+  assert.equal(L.spec('seasonClose').group, 'commercial');
+  assert.equal(L.locate(L.defaults(), 'seasonClose'), null);
+  assert.ok(L.hiddenWidgets(L.defaults()).includes('seasonClose'));
+  // Widget'ı hiç bilmeyen (önceki sürümde kaydedilmiş) düzen: ilk sayfaya otomatik yerleşmez.
+  const older = L.normalize(saved({ known: L.widgets.filter(k => k !== 'seasonClose'), pages: [{ items: [{ key: 'oab', x: 0, y: 0, w: 12, h: 8 }] }] }));
+  assert.equal(L.locate(older, 'seasonClose'), null);
+  const added = L.addWidget(L.defaults(), 'seasonClose', 0);
+  assert.equal(L.locate(added, 'seasonClose').page, 0);
+  noOverlap(added.pages[0].items);
+  assert.equal(L.locate(L.normalize(JSON.parse(JSON.stringify(added))), 'seasonClose').page, 0, 'eklenen widget kalıcıdır');
 });

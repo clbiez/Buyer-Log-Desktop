@@ -30,6 +30,8 @@
     postFob:{icon:'chart-bar',group:'commercial',tr:'FOB Sonrası Maliyet',en:'Post-FOB Cost',descTr:'FOB sonrası landed ve Integral maliyet analizi (FiyatMaliyetKontrolRapor).',descEn:'Post-FOB landed and Integral cost analysis (FiyatMaliyetKontrolRapor).',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
     trydAdvantage:{icon:'coins',group:'commercial',tr:'TR/YD Landed Avantaj',en:'TR/YD Landed Advantage',descTr:'Aynı modelin TR FOB’u ile yurtdışı gerçekleşen landed maliyetinin kıyası ve hedef farkı (FiyatMaliyetKontrolRapor).',descEn:'Same-model TR FOB versus abroad realized landed cost, with the gap to target (FiyatMaliyetKontrolRapor).',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
     oabCube:{icon:'chart-histogram',group:'commercial',tr:'OAB (Küp)',en:'OAB (Cube)',descTr:'OAB verisi doğrudan OAB_Cube SSAS küpünden (PASS gerekmez).',descEn:'OAB data straight from the OAB_Cube SSAS cube (no PASS needed).',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
+    /* Sezon Kapanış Raporu: seçmeli (optIn) — varsayılan düzende ve eski kayıtlarda yer almaz, çekmeceden eklenir. */
+    seasonClose:{icon:'calendar',group:'commercial',optIn:true,tr:'Sezon Kapanış Raporu',en:'Season Close Report',descTr:'Sezon sonu: sipariş → yükleme → kalan, termin, LFL fiyat, pazarlık ve üretici karması.',descEn:'Season close: ordered → loaded → remaining, on-time, LFL price, negotiation and supplier mix.',w:12,h:9,minW:6,minH:5,maxW:12,maxH:20},
   });
   const WIDGETS=Object.freeze(Object.keys(REGISTRY));
   /* Varsayılan ve "Premium düzen" (8.0.30, ürün sahibinin kendi düzeni): rahat yoğunluk,
@@ -180,6 +182,7 @@
        kullanıcının kaldırdıkları (known ama yerleşmemiş) gizli kalır. */
     WIDGETS.forEach(key=>{
       if(known.has(key)||placed.has(key))return;
+      if(REGISTRY[key].optIn)return;
       const s=REGISTRY[key],target=pages[0],at=firstFit(target.items,s.w,s.h);
       target.items.push({key,x:at.x,y:at.y,w:s.w,h:s.h});placed.add(key);
     });

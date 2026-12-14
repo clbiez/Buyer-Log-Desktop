@@ -341,6 +341,37 @@
     return out;
   }
 
+  /* Kapsam özeti (Sezon Kapanış Raporu): `orders` kart performansıyla AYNI sipariş
+     sayısı hesabıdır (A–D notu dahil). `units` ayrı bir çıktıdır: aynı satır
+     kararları (rowDelivery) sipariş adediyle ağırlıklanır; not üretmez, notu
+     değiştirmez. */
+  function summarizePerformance(rows, today, options = {}) {
+    const day = dayValue(today == null ? new Date() : today);
+    const weightOf = typeof options.weight === 'function' ? options.weight : row => Math.max(0, number(pick(row, KEYS.orderQuantity)));
+    const perf = emptyPerformance();
+    const units = { measuredQty: 0, revisedQty: 0, loadedQty: 0, onTimeQty: 0, lateQty: 0, lateDaysQty: 0, openOverdueQty: 0 };
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const delivery = rowDelivery(row, day), weight = Math.max(0, Number(weightOf(row)) || 0);
+      addPerformance(perf, delivery);
+      if (delivery.initial != null) { units.measuredQty += weight; if (delivery.revised) units.revisedQty += weight; }
+      if (delivery.delayDays != null) {
+        units.loadedQty += weight;
+        if (delivery.delayDays <= 0) units.onTimeQty += weight;
+        else { units.lateQty += weight; units.lateDaysQty += weight * delivery.delayDays; }
+      }
+      if (delivery.openOverdueDays != null) units.openOverdueQty += weight;
+    }
+    return {
+      orders: finishPerformance(perf),
+      units: {
+        measuredQty: units.measuredQty, revisedQty: units.revisedQty, loadedQty: units.loadedQty, onTimeQty: units.onTimeQty, openOverdueQty: units.openOverdueQty,
+        onTimeRate: units.loadedQty ? units.onTimeQty / units.loadedQty : null,
+        revisionRate: units.measuredQty ? units.revisedQty / units.measuredQty : null,
+        avgDelayDays: units.lateQty ? Math.round(units.lateDaysQty / units.lateQty) : 0,
+      },
+    };
+  }
+
   function topEntries(map, total, limit) {
     return [...map.entries()].map(([name, qty]) => ({ name, qty, share: total ? qty / total : 0 }))
       .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'tr')).slice(0, limit);
@@ -571,6 +602,6 @@
   return Object.freeze({
     KEYS, PRODUCTION_AREAS, productionArea, productionAreaKey, nameKey, coreKey, similarity, suggestMatches, dayValue, parseRecipients,
     isManufacturerField, dtrClassOf, responsibleManufacturer, buildDirectoryIndex,
-    rowDelivery, buildCards, splitRowsByResponsibleManufacturer,
+    rowDelivery, summarizePerformance, buildCards, splitRowsByResponsibleManufacturer,
   });
 });

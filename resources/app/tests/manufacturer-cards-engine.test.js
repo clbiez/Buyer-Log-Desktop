@@ -180,3 +180,24 @@ test('a manufacturer present in both responsible and source roles appears once w
   assert.equal(found[0].orders, 1);
   assert.equal(found[0].quantity, 600);
 });
+
+test('summarizePerformance keeps the card order-count result and adds a separate quantity-weighted output', () => {
+  const rows = [
+    row({ 'Order Code': 'A', 'Order Quantity': 100, 'Initial Inspection': '2026-01-01', 'Ex-factory': '2026-01-01', 'Buying Son Onay Tarihi': '2026-01-01' }),
+    row({ 'Order Code': 'B', 'Order Quantity': 900, 'Initial Inspection': '2026-01-01', 'Ex-factory': '2026-01-11', 'Buying Son Onay Tarihi': '2026-01-21' }),
+    row({ 'Order Code': 'C', 'Order Quantity': 300, 'Initial Inspection': '2026-02-01', 'Ex-factory': '2026-02-01', 'Buying Son Onay Tarihi': '2026-01-30' }),
+  ];
+  const summary = engine.summarizePerformance(rows, '2026-06-01');
+  const card = engine.buildCards(rows, [], { today: '2026-06-01' }).cards[0].performance;
+  // Sipariş sayısı çıktısı kart performansıyla birebir aynıdır (A–D notu dahil).
+  assert.deepEqual(summary.orders, card);
+  assert.equal(summary.orders.onTimeRate, 2 / 3);
+  // Adet ağırlıklı çıktı ayrıdır: 400 / 1300 zamanında, 900 / 1300 revize.
+  assert.equal(summary.units.loadedQty, 1300);
+  assert.equal(summary.units.onTimeQty, 400);
+  assert.equal(summary.units.onTimeRate, 400 / 1300);
+  assert.equal(summary.units.revisedQty, 900);
+  assert.equal(summary.units.revisionRate, 900 / 1300);
+  assert.equal(summary.units.avgDelayDays, 20);
+  assert.equal(summary.units.grade, undefined, 'adet ağırlığı not üretmez');
+});
