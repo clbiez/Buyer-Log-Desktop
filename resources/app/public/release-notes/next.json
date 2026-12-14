@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "overview-since-i-last-looked",
+      "type": "feature",
+      "module": {
+        "tr": "Genel Bakış",
+        "en": "Overview"
+      },
+      "title": {
+        "tr": "Son bakışımdan beri ne değişti?",
+        "en": "What changed since I last looked"
+      },
+      "body": {
+        "tr": "Genel Bakış'taki yeni Son Bakışımdan Beri widget'ı, son yenilemelerde yalnız yetkili veri kapsamındaki siparişlerde değişen Ex-Factory (ileri/geri ve gün farkıyla), Retail ve OPD tarihlerini, kaybolan ve yeni siparişleri gösterir. En büyük Ex-Factory gecikmesi en üsttedir; satıra tıklamak detay çekmecesini açar. Gördüm düğmesi listeyi sonraki yenilemeye kadar temizler; ilk kullanımda son 3 yenileme gösterilir.",
+        "en": "The new Since I Last Looked widget on Overview shows, for orders in your authorized data scope only, the Ex-Factory (later/earlier with day difference), Retail and OPD date changes and the missing and new orders from recent refreshes. The largest Ex-Factory delay is on top; clicking a row opens the detail drawer. Mark as seen clears the list until the next refresh; on first use the last 3 refreshes are shown."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

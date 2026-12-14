@@ -30,7 +30,7 @@ test('varsayılan ana ekran: üç sayfa, her widget tek kez, çakışmasız ve �
   assert.equal(state.density, 'comfortable');
   // 8.0.30 ürün sahibi düzeni: harita + saatler/notlar; OAB + OAB Küp; TR/YD + FOB Sonrası + INTAKE.
   assert.deepEqual(state.pages.map(page => page.items.map(i => i.key)), [
-    ['globalFlowMap', 'launchpad', 'notes'], ['oab', 'oabCube'], ['trydAdvantage', 'postFob', 'intake'],
+    ['globalFlowMap', 'launchpad', 'notes', 'refreshChanges'], ['oab', 'oabCube'], ['trydAdvantage', 'postFob', 'intake'],
   ]);
   assert.equal(L.isDefaultLayout(state), true);
   const keys = state.pages.flatMap(page => page.items.map(i => i.key));
@@ -40,6 +40,9 @@ test('varsayılan ana ekran: üç sayfa, her widget tek kez, çakışmasız ve �
     page.items.forEach(i => { assert.ok(i.x >= 0 && i.x + i.w <= L.COLS); const s = L.spec(i.key); assert.ok(i.w >= s.minW && i.h >= s.minH); });
   });
   assert.deepEqual(L.normalize(null), state);
+  // 2026-12-14: önceki varsayılanı kullanan kayıtlı düzen, yeni widget'ı aynı yere alır ve varsayılan sayılmaya devam eder.
+  const previous = saved({ known: L.widgets.filter(key => key !== 'refreshChanges'), pages: state.pages.map(page => ({ ...page, items: page.items.filter(i => i.key !== 'refreshChanges') })) });
+  assert.equal(L.isDefaultLayout(previous), true);
 });
 
 test('normalize bilinmeyen widget\'ı atar, boyutu sözleşmeye kıstırır, bozuk çakışmayı çözer', () => {

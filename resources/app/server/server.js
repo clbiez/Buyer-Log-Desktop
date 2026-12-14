@@ -9835,6 +9835,50 @@ app.delete('/api/refresh-history/:id', userAccess.requireArea('source'), (req, r
   catch (err) { apiError(res, err, 'ASAS & ANTREPO geçmişi kaydı silinemedi.'); }
 });
 
+/* v2026-12-14 — "Son bakışımdan beri ne değişti? / What changed since I last looked".
+   Kullanıcının KENDİ yenileme geçmişi, CP satır yetkisiyle aynı kuralla
+   (userAccess.filterRowsByScope: Buyer / MAG / MMYG / Buying Group) motor
+   çalışmadan ÖNCE süzülür; kapsam dışı satır, sayaç veya kırpılmamış toplam
+   yanıta girmez. 'source' korumalı /api/refresh-history ucu değişmez.
+   Son görülen yenileme, kişisel tercih deposunda tek anahtardır. */
+const refreshChangesEngine = require('../public/refresh-changes-engine');
+const REFRESH_CHANGES_SEEN_KEY = 'bl.refreshChanges.v1.seen';
+function refreshChangesSeenId(userId) {
+  const entry = (userPreferences.load(userId).entries || {})[REFRESH_CHANGES_SEEN_KEY];
+  try { const parsed = JSON.parse(entry && entry.value || 'null'); return parsed && typeof parsed.id === 'string' ? parsed.id : null; }
+  catch (_) { return null; }
+}
+function scopedRefreshChangeItems(req) {
+  const store = loadRefreshHistory(sourceUserId(req));
+  return (Array.isArray(store && store.items) ? store.items : []).map(item => {
+    const details = Array.isArray(item && item.details) ? item.details : [];
+    return {
+      id: item && item.id, createdAt: item && item.createdAt,
+      truncated: Number(item && item.detailsTotal) > details.length,
+      details: userAccess.filterRowsByScope(req.currentUser, details),
+    };
+  });
+}
+app.get('/api/refresh-changes', userAccess.requireArea('overview'), (req, res) => {
+  try {
+    const lastSeenId = refreshChangesSeenId(req.currentUser.id);
+    const result = refreshChangesEngine.build(scopedRefreshChangeItems(req), { lastSeenId, firstUseCount: refreshChangesEngine.DEFAULT_FIRST_USE_COUNT });
+    const { entries, ...summary } = result;
+    res.set('Cache-Control', 'no-store');
+    sendDateSafeJson(res, { ...summary, lastSeenId, firstUseCount: refreshChangesEngine.DEFAULT_FIRST_USE_COUNT,
+      page: refreshChangesEngine.page(result, { type: String(req.query.type || ''), offset: req.query.offset, limit: req.query.limit }) });
+  } catch (err) { apiError(res, err, 'Son değişiklikler okunamadı.'); }
+});
+app.post('/api/refresh-changes/seen', userAccess.requireArea('overview'), async (req, res) => {
+  try {
+    const ownerId = req.currentUser.id, id = String(req.body && req.body.id || '').trim();
+    const known = (loadRefreshHistory(sourceUserId(req)).items || []).some(item => String(item && item.id || '') === id);
+    if (!known) return res.status(409).json({ error: 'Yenileme geçmişi değişti; listeyi yenileyin. / The refresh history changed; reload the list.', code: 'REFRESH_CHANGES_STALE' });
+    await userPreferences.mergeAsync(ownerId, { [REFRESH_CHANGES_SEEN_KEY]: { value: JSON.stringify({ id }) } }, { assertAuthority: () => assertPreferenceOwner(req, ownerId) });
+    res.json({ ok: true, lastSeenId: id });
+  } catch (err) { apiError(res, err, 'Görüldü işareti kaydedilemedi.'); }
+});
+
 
 // Hedefe göre veri kümesi. Bir bağlantı CP, Siparişler ve Backlog için ayrı kapsamlar
 // tanımladıysa her sayfa kendi sorgusunun sonucunu görür; aynı kapsam paylaşılıyorsa

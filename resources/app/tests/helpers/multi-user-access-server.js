@@ -43,13 +43,15 @@ async function freePort() {
   return port;
 }
 
-async function startServer(t, { users, orderAccess } = {}) {
+async function startServer(t, { users, orderAccess, transform } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'buyerlog-mu-access-'));
   // Yetki dizini sunucu veri kökünde durur (BUYER_LOG_AUTH_DATA_ROOT verilmez):
   // kalıcı yazma koruması yalnız izinli veri köklerine yazmaya izin verir.
   const auth = path.join(home, 'server'), local = path.join(home, 'local');
   fs.mkdirSync(auth, { recursive: true }); fs.mkdirSync(local, { recursive: true });
-  fs.writeFileSync(path.join(auth, 'user-access.json'), JSON.stringify(directory(users, { orderAccess })));
+  const store = directory(users, { orderAccess });
+  if (typeof transform === 'function') transform(store); // ör. rol matrisini daraltan yetki testleri
+  fs.writeFileSync(path.join(auth, 'user-access.json'), JSON.stringify(store));
   const port = await freePort();
   const config = path.join(home, 'config.json');
   fs.writeFileSync(config, JSON.stringify({ host: '127.0.0.1', port, centralIamEnabled: false, refreshWithExcel: false, updates: { enabled: false } }));

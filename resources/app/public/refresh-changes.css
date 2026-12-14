@@ -1,0 +1,22 @@
+/* Genel Bakış · Son bakışımdan beri (refresh-changes-view.js). Yalnız ortak tokenlar. */
+.ovRefreshChanges{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--ui-surface);}
+.ovRcHead,.ovRcFoot{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2,8px);padding:var(--ui-space-2,8px) var(--ui-space-3,12px);}
+.ovRcHead .ovRcTitle{display:flex;align-items:center;gap:6px;margin:0;color:var(--ui-text);font-size:var(--ui-font-md);letter-spacing:0;}
+.ovRcHead .ovRcTitle .ic{color:var(--ui-selected-ink);}
+.ovRcActions{display:flex;gap:6px;flex-shrink:0;}
+.ovRcScope,.ovRcStatus{margin:4px var(--ui-space-3,12px);color:var(--ui-text-secondary);}
+.ovRcScope{color:var(--ui-text-muted);font-size:var(--ui-font-sm);}
+.ovRcWarn{color:var(--ui-warning);background:var(--ui-warning-bg);padding:4px 8px;border:1px solid var(--ui-group-divider);}
+.ovRcTabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px var(--ui-space-3,12px);}
+.ovRcList{flex:1;min-height:0;overflow:auto;padding:0 var(--ui-space-3,12px);}
+.ovRcRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 2px;text-align:left;cursor:pointer;background:transparent;color:var(--ui-text);border:0;border-bottom:1px solid var(--ui-group-divider);font:inherit;}
+.ovRcRow:hover{background:var(--ui-surface-strong);}
+.ovRcRow:focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px;}
+.ovRcMain{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ovRcMain small,.ovRcChange small{color:var(--ui-text-muted);}
+.ovRcChange{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary);}
+.ovRcBadge{display:inline-block;padding:1px 6px;margin-right:4px;border:1px solid var(--ui-group-divider);color:var(--ui-text);font-size:var(--ui-font-sm);}
+.ovRcRow[data-type="EX_FACTORY_LATER"] .ovRcBadge,.ovRcRow[data-type="DISAPPEARED"] .ovRcBadge{color:var(--ui-danger);background:var(--ui-danger-bg);}
+.ovRcRow[data-type="EX_FACTORY_EARLIER"] .ovRcBadge,.ovRcRow[data-type="APPEARED"] .ovRcBadge{color:var(--ui-success);background:var(--ui-success-bg);}
+.ovRcFoot{color:var(--ui-text-muted);font-size:var(--ui-font-sm);}
+@media(max-width:600px){.ovRcRow{align-items:flex-start;flex-direction:column;gap:3px;}.ovRcChange{white-space:normal;}}

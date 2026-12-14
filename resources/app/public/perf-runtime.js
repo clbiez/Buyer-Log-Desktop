@@ -177,6 +177,7 @@
        penceresi); loadScript aynı dosyayı tek kez yükler. */
     cpAssistant:['backlog-delivery-engine.js','cp-readiness-engine.js','cp-rules-engine.js','plm-sample-requests-engine.js','plm-sample-requests.js','cp-decision-runtime.js','orders-priority-engine.js','orders-priority.js','cp-managed-rules.js?rev=20261101','cp-overview-assistant.js?rev=20261105-workspace'],
     exceptionInbox:['backlog-delivery-engine.js','cp-readiness-engine.js','exception-inbox.js','exception-inbox-view.js'],
+    refreshChanges:['refresh-changes-engine.js','refresh-changes-view.js'],
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['bom-control-engine.js?rev=1','bom-control.js?rev=1'],
@@ -215,7 +216,7 @@
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
     mbExFactoryCalculator:['mb-ex-factory-calculator.css'],
-    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],
+    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],refreshChanges:['refresh-changes.css'],bomControl:['bom-control.css'],
   };
   const featureViews={
     openCosting:'#view-opencosting',automations:'#view-automations',lfl:'#view-lfl',

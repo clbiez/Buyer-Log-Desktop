@@ -15771,6 +15771,33 @@ function renderOverviewExceptionInbox(){
  void window.BLPerf.ensureFeature('exceptionInbox').then(()=>window.BLExceptionInboxView?.sync()).catch(()=>{root.textContent=appLang==='en'?'Exception inbox could not be loaded.':'İstisna kutusu yüklenemedi.';});
 }
 window.addEventListener('bl:primary-screen-ready',renderOverviewExceptionInbox);
+/* "Son bakışımdan beri ne değişti": widget yalnız görünürken yüklenir ve okur
+   (refresh-changes-view.js). Satır, güncel yetkili CP kaydını; yoksa (ör. artık
+   görünmeyen sipariş) değişiklik kaydının kendisini detay çekmecesinde açar. */
+function renderOverviewRefreshChanges(){
+ const root=document.getElementById('ovRefreshChanges');
+ if(!root||!startupReadySignaled||currentActiveTab()!=='overview'||root.classList.contains('ovHomeOff'))return;
+ void window.BLPerf.ensureFeature('refreshChanges').then(()=>window.BLRefreshChangesView?.sync()).catch(()=>{root.textContent=appLang==='en'?'Recent changes could not be loaded.':'Son değişiklikler yüklenemedi.';});
+}
+window.addEventListener('bl:primary-screen-ready',renderOverviewRefreshChanges);
+document.addEventListener('bl:overview-layout-changed',()=>{if(overviewWidgetRegistered('refreshChanges'))renderOverviewRefreshChanges();});
+window.BLRefreshChangesBridge={
+ allowed:()=>Boolean(window.BL_USER_CONTEXT?.id)&&window.BLCanAccessArea?.('overview')===true,
+ async open(item){
+  const en=appLang==='en',owner=String(window.BL_USER_CONTEXT?.id||'');
+  let rows=[];
+  if(item.type!=='DISAPPEARED'&&window.BLCanAccessArea?.('cp')===true){
+   await ensureCpLoaded();
+   const code=String(item.ocode),colour=String(item.colourCode||'').toUpperCase();
+   rows=(state.cp?.rows||[]).filter(row=>String(window.BLCanonicalFields.value(row,'cp','orderCode')??'')===code&&(!colour||String(window.BLCanonicalFields.value(row,'cp','colourCode')||'').toUpperCase()===colour));
+  }
+  if(!window.BLDetailDrawer)await window.BLPerf.ensureFeature('deferredUi');
+  if(String(window.BL_USER_CONTEXT?.id||'')!==owner)return;
+  if(rows.length){window.BLDetailDrawer?.open({storageKey:'overview.refresh-changes',moduleId:'cp',source:'cp',tableSetup:'cp',title:en?'Change · CP record':'Değişiklik · CP kaydı',rows,columns:[],images:true});return;}
+  const record={[en?'Order':'Sipariş']:item.ocode,[en?'Model':'Model']:item.modelName,[en?'Colour':'Renk']:item.colourCode||item.colour,[en?'Field':'Alan']:item.field,[en?'Before':'Önce']:item.before,[en?'After':'Sonra']:item.after,[en?'Day difference':'Gün farkı']:item.dayDiff==null?(en?'No source':'Kaynak yok'):item.dayDiff,[en?'Buyer':'Buyer']:item.buyer,[en?'Season':'Sezon']:item.season,[en?'Manufacturer':'Üretici']:item.manufacturer,[en?'Refresh':'Yenileme']:item.lastAt};
+  window.BLDetailDrawer?.open({storageKey:'overview.refresh-changes.record',source:'refresh-changes',title:en?'Change record':'Değişiklik kaydı',subtitle:en?'No matching row in the current authorized CP data.':'Güncel yetkili CP verisinde eşleşen satır yok.',rows:[record],columns:Object.keys(record).map(key=>({key,label:key})),images:false});
+ },
+};
 window.BLExceptionInboxBridge={
  allowed:()=>Boolean(window.BL_USER_CONTEXT?.id)&&window.BLCanAccessArea?.('cp')===true&&!window.BL_CP_SOURCE_FILTER_REQUIRED&&window.BL_HAS_CACHED_MODEL_DATA!==false,
  scope:()=>overviewCpFilterSignature(),
@@ -16016,6 +16043,7 @@ function renderOverviewNow(){
     return;
   }
   if(overviewWidgetRegistered('exceptionInbox'))renderOverviewExceptionInbox();
+  if(overviewWidgetRegistered('refreshChanges'))renderOverviewRefreshChanges();
   if(overviewWidgetRegistered('collectionSummary'))renderOverviewCollectionSummary();
   if(!state.cp && !state.orderSummary && !state.overviewSummary){renderOverviewCpDependencyState('loading');return;}
   /* Ana ekran widget'ları konumlarını korur; veri yokken her widget kendi boş
@@ -20609,6 +20637,7 @@ async function waitForRefreshJob(expectedJob=null){
           if(hist.ok){const h=await hist.json();data.refreshHistory=Array.isArray(h.items)?h.items:[];data.refreshHistoryRevision=Number(h._revision)||0;}
         }catch(_){/* geçmiş penceresi yenilemeyi başarısız saydırmasın */}
       }
+      if(data.refreshSummary&&data.refreshSummary.hasChanges)window.BLRefreshChangesView?.sync({invalidate:true});
     }
     const hydrateMetric=initialScreenLoad?window.BLPerf?.begin?.('stateHydrateMs'):null;
     const datasourceMetric=initialScreenLoad?beginStartupStage('DATASOURCE_PREPARATION'):null;
