@@ -2013,6 +2013,22 @@ document.getElementById('cpBomControlBtn')?.addEventListener('click',async event
   }catch(error){showToast((appLang==='en'?'BOM Check could not be opened: ':'BOM Kontrol açılamadı: ')+(error&&error.message||error));}
   finally{button.disabled=false;}
 });
+/* Koleksiyon › Araçlar › Fiyat Merdiveni: panel ve motoru yalnız bu tıklamayla yüklenir
+   (perf-runtime 'priceLadder'); renderKol/tablo çizim yoluna maliyet eklemez. Kapsam:
+   filtrelenmiş Koleksiyon satırları. */
+document.getElementById('kolPriceLadderBtn')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;button.disabled=true;
+  const menu=document.getElementById('kolToolsMenu');if(menu)menu.hidden=true;
+  document.getElementById('kolToolsBtn')?.setAttribute('aria-expanded','false');
+  try{
+    await window.BLPerf.ensureFeature('priceLadder');
+    window.BLCollectionPriceLadder.open({rows:filteredKol(),trigger:document.getElementById('kolToolsBtn'),deps:{
+      value:kolEffectiveValue,money:kolParseMoneyNum,suppFob:kolSuppFob,project:kolEffectiveProjection,
+      presentationRows:()=>kolPresentationRows(filteredKol()),rowById:id=>kolRows.find(row=>String(row.id)===String(id))||null,
+    }});
+  }catch(error){showToast((appLang==='en'?'Price Ladder could not be opened: ':'Fiyat Merdiveni açılamadı: ')+(error&&error.message||error));}
+  finally{button.disabled=false;}
+});
 const _sharedTableActionIds=['undoBtn','redoBtn','navCopy','navCopyMenuBtn','gridSelectionStatus','navFitColumnsBtn','navFreezeBtn','navClearFilters','navColsBtn',..._selectionActionIds];
 function sharedTableActionNode(id){
   const el=document.getElementById(id);

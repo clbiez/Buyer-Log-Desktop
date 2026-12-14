@@ -15697,6 +15697,81 @@ html[data-ui-system="manifest"] .bomcFinding.tone-bad {background:var(--ui-dange
 }
 html[data-ui-system="manifest"] .bomcFinding.tone-wait {background:var(--ui-warning-bg) !important
 }
+/* Koleksiyon Fiyat Merdiveni (collection-price-ladder.css yalnız yerleşim taşır). */
+html[data-ui-system="manifest"] .plToolbar,html[data-ui-system="manifest"] .plGroups,html[data-ui-system="manifest"] .plNoSource {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .plCap {font-size:var(--ui-font-xs) !important;font-weight:700 !important;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .plGroup {background:transparent !important;border:0 !important;color:var(--ui-text) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important
+}
+html[data-ui-system="manifest"] .plGroup:hover {background:var(--ui-surface-strong) !important
+}
+html[data-ui-system="manifest"] .plGroup.is-on {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .plGroupMeta,html[data-ui-system="manifest"] .plGroupMeta small {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .plTitle {font-size:var(--ui-font-md) !important
+}
+html[data-ui-system="manifest"] .plChart {font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .plGrid {stroke:var(--ui-chart-grid) !important;stroke-width:1
+}
+html[data-ui-system="manifest"] .plAxis {stroke:var(--ui-row-divider) !important;stroke-width:1
+}
+html[data-ui-system="manifest"] .plTick,html[data-ui-system="manifest"] .plRowLabel,html[data-ui-system="manifest"] .plPoint text {fill:var(--ui-text-muted) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .plRowLabel {font-weight:700 !important
+}
+html[data-ui-system="manifest"] .plGap {fill:var(--ui-warning-bg) !important
+}
+html[data-ui-system="manifest"] .plBand--cy {fill:var(--ui-chart-1) !important
+}
+html[data-ui-system="manifest"] .plBand--ly {fill:var(--ui-chart-3) !important
+}
+html[data-ui-system="manifest"] .plMedian {stroke:var(--ui-text) !important;stroke-width:2
+}
+html[data-ui-system="manifest"] .plPoint rect {stroke:var(--ui-surface) !important;stroke-width:1
+}
+html[data-ui-system="manifest"] .plPoint--cy rect {fill:var(--ui-chart-1) !important
+}
+html[data-ui-system="manifest"] .plPoint--ly rect {fill:var(--ui-chart-3) !important
+}
+html[data-ui-system="manifest"] .plPoint.is-outlier rect {fill:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .plPoint {outline:none !important
+}
+html[data-ui-system="manifest"] .plPoint:hover rect,html[data-ui-system="manifest"] .plPoint:focus-visible rect,html[data-ui-system="manifest"] .plPoint.is-on rect {stroke:var(--ui-accent) !important;stroke-width:2.5
+}
+html[data-ui-system="manifest"] .plLegend,html[data-ui-system="manifest"] .plNoSource small,html[data-ui-system="manifest"] .plNote {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .plKey--cy,html[data-ui-system="manifest"] .plKey--band {background:var(--ui-chart-1) !important
+}
+html[data-ui-system="manifest"] .plKey--ly {background:var(--ui-chart-3) !important
+}
+html[data-ui-system="manifest"] .plKey--out {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .plKey--gap {background:var(--ui-warning-bg) !important
+}
+html[data-ui-system="manifest"] .plCluster {border:0 !important
+}
+html[data-ui-system="manifest"] .plCluster,html[data-ui-system="manifest"] .plGapTag,html[data-ui-system="manifest"] .plShift td,html[data-ui-system="manifest"] .plModels td.plNum {font-family:var(--ui-font-mono) !important
+}
+html[data-ui-system="manifest"] .plListTitle {font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .plTone-bad {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .plTone-good {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .plTone-warn {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .plAssumptions {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .plAssumptions summary {font-weight:650 !important
+}
+html[data-ui-system="manifest"] .plAssumptions dt {font-weight:700 !important
+}
+html[data-ui-system="manifest"] #kolTable tr.plLocated>td {background:var(--ui-selected) !important
+}
 
 /* Shared row-selection rail: native semantics/events remain intact. Only explicit
    row-selection controls are included; boolean fields, filters and permissions stay controls.

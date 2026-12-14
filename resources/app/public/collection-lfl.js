@@ -354,5 +354,5 @@
   }
   // Koleksiyon % sıralaması: hücredeki % etiketiyle aynı değer; referans yoksa null.
   function percent(row,mode='month'){const m=model(row,mode);return m.reference&&Number.isFinite(m.percent)?m.percent:null;}
-  global.BLCollectionLfl={ensure,percent,isPending:()=>Boolean(current&&current.pending),invalidate,model,cell,combinedCell,combinedText,modeForKey,drawer,onDrawerChange,detailReport,footerSummaries,footerCells,text:(row,mode='month')=>model(row,mode).text};
+  global.BLCollectionLfl={ensure,seasonDetail:row=>detailData(row,'season'),percent,isPending:()=>Boolean(current&&current.pending),invalidate,model,cell,combinedCell,combinedText,modeForKey,drawer,onDrawerChange,detailReport,footerSummaries,footerCells,text:(row,mode='month')=>model(row,mode).text};
 })(window);

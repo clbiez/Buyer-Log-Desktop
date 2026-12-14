@@ -1,0 +1,40 @@
+/* Buyer Log — Koleksiyon Fiyat Merdiveni (yalnız yerleşim ve geometri; renk/tipografi ui-components.css'tedir).
+   Yalnız panel açılınca yüklenir (perf-runtime 'priceLadder'). */
+
+.plModal{width:min(1280px,96vw);height:min(860px,92vh);max-height:92vh}
+.plToolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2) var(--ui-space-3);padding:var(--ui-space-2) var(--ui-space-4)}
+.plField{display:inline-flex;align-items:center;gap:6px}
+.plField select{height:30px}
+.plToolbar .cpaSeg button{height:30px;padding:0 10px;cursor:pointer}
+
+.plBody{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:var(--ui-space-2);flex:1 1 auto;min-height:0;padding:var(--ui-space-2) var(--ui-space-4) 0}
+.plGroups{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:auto;padding:var(--ui-space-2)}
+.plGroup{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:32px;padding:4px 8px;text-align:left;cursor:pointer}
+.plGroupName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plGroupMeta{display:inline-flex;gap:6px;flex:0 0 auto}
+
+.plDetail{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;padding:var(--ui-space-2) var(--ui-space-1) var(--ui-space-3)}
+.plTitle{margin:0}
+.plKpis .cpaChip{cursor:default;min-width:96px}
+.plChartWrap{display:grid;gap:4px}
+.plChart{width:100%;height:auto;display:block}
+.plBand{opacity:.22}
+.plPoint{cursor:pointer}
+.plLegend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0}
+.plKey{display:inline-block;width:10px;height:10px;margin-right:-6px;vertical-align:middle}
+.plKey--band{opacity:.3}
+
+.plClusters{display:flex;flex-wrap:wrap;gap:6px}
+.plCluster{cursor:pointer}
+.plListTitle{margin:4px 0}
+.plShift,.plModels{max-width:760px}
+.plShift td,.plModels td.plNum{text-align:right}
+.plShift th[scope="row"]{text-align:left}
+.plNoSource{display:grid;gap:2px;padding:8px 10px;max-width:760px}
+.plNote{margin:0}
+.plAssumptions{max-width:900px}
+.plAssumptions summary{cursor:pointer}
+.plAssumptions dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:6px 0 0}
+.plAssumptions dd{margin:0}
+
+@media(max-width:900px){.plBody{grid-template-columns:1fr}.plGroups{max-height:200px}}

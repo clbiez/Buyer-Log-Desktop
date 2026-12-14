@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-price-ladder",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Fiyat Merdiveni: klasman/MAG fiyat noktaları ve geçen sezon kıyası",
+        "en": "Price Ladder: classification/MAG price points and last-season comparison"
+      },
+      "body": {
+        "tr": "Koleksiyon › Araçlar › Fiyat Merdiveni, filtrelenmiş modellerin Final FOB noktalarını Klasman, MAG veya MAG · Klasman kırılımında gösterir: min/P25/medyan/P75/max, kümeler, belirgin boşluklar ve bant dışı modeller. Renk varyantları tek model sayılır; başka para birimindeki ve fiyatı olmayan modeller ayrıca belirtilir. Geçen sezonun merdiveni mevcut LFL siparişlerinden yan yana çizilir; kaynak yoksa 0 yerine kaynak yok yazar. Bir noktaya tıklayınca o fiyattaki modeller listelenir ve satıra gidilebilir. Panel yalnız açıldığında hesaplanır.",
+        "en": "Collection › Tools › Price Ladder shows the Final FOB points of the filtered models by Classification, MAG or MAG · Classification: min/P25/median/P75/max, clusters, notable gaps and models outside the band. Colour variants count as one model; models in another currency or without a price are listed separately. Last season's ladder is drawn alongside from existing LFL orders; without a source it says no source instead of 0. Clicking a point lists the models at that price and lets you go to the row. The panel is only calculated when opened."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
