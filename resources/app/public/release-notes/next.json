@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-14",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yol sürelerinde bu haftayı hariç tutma",
+    "en": "Exclude the current week in transit times"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Yol süresi analizi istenirse devam eden haftayı hesaba katmadan tam haftalardan hesaplanır.",
+    "en": "Transit time analysis can optionally be calculated from full weeks, leaving out the ongoing week."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "transit-exclude-current-week",
+      "type": "feature",
+      "module": {
+        "tr": "Yol Süreleri",
+        "en": "Transit Times"
+      },
+      "title": {
+        "tr": "Yol süresi hesabında içinde bulunulan haftayı hariç tutma",
+        "en": "Exclude the current week from transit time calculation"
+      },
+      "body": {
+        "tr": "İthalat Yol Süresi Analizi'nde Modül ufkunun yanındaki Bu haftayı hariç tut seçeneği, devam eden haftanın parsiyellerini hesaptan çıkarır. Açıkken pencere önceki haftanın son günü biter ve ufuk tam haftalardan kurulur (Son 4 hafta = son 4 tamamlanmış hafta). Seçim hem tabloya hem Risk hesabına uygula ile kaydedilen aşama modeline geçer; kayıtlı model satırında belirtilir.",
+        "en": "In Import Lead Time Analysis, the Exclude current week option next to Module horizon removes partials of the ongoing week from the calculation. When on, the window ends on the last day of the previous week and the horizon is built from full weeks (Last 4 weeks = last 4 completed weeks). The choice applies to the table and to the stage model saved with Apply to risk calculation, and is shown on the saved model line."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

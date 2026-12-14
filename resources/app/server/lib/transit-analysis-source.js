@@ -354,22 +354,22 @@ function hasMilestoneColumn(entry, milestone) {
 
 /* Risk hesabının okuduğu aşama süre modeli. Canlı analizle aynı parsiyel
    kümesinden (kapsam + tarih penceresi) yalnız gerçekleşen tarihlerle kurulur. */
-function buildStageModel({ orders, antrepoMap, overrides, today, sourceLabel, window, scope, generatedBy } = {}) {
+function buildStageModel({ orders, antrepoMap, overrides, today, sourceLabel, window, scope, generatedBy, excludeCurrentWeek = false } = {}) {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const todayIso = today || `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  const range = BLTransitAnalysis.windowRange(window || 'y1', todayIso);
+  const range = BLTransitAnalysis.windowRange(window || 'y1', todayIso, { excludeCurrentWeek });
   const shipments = scope === 'filtered'
     ? collectShipments(orders, antrepoMap, overrides)
     : collectAllShipments(antrepoMap, orders, overrides);
   return BLTransitStageModel.buildModel(shipments, {
-    today: todayIso, fromDate: range.from, toDate: range.to, window: range.key,
+    today: todayIso, fromDate: range.from, toDate: range.to, window: range.key, excludeCurrentWeek: range.excludeCurrentWeek === true,
     sourceLabel: sourceLabel || 'Buyer Log IAS (Antrepo)', generatedBy: generatedBy || '', generatedAt: new Date().toISOString(),
   });
 }
 
-function buildLiveAnalysis({ orders, antrepoMap, overrides, today, sourceLabel, window, scope, weighting } = {}) {
+function buildLiveAnalysis({ orders, antrepoMap, overrides, today, sourceLabel, window, scope, weighting, excludeCurrentWeek = false } = {}) {
   const todayIso = today || new Date().toISOString().slice(0, 10);
-  const range = BLTransitAnalysis.windowRange(window || 'all', todayIso);
+  const range = BLTransitAnalysis.windowRange(window || 'all', todayIso, { excludeCurrentWeek });
   const shipments = scope === 'company'
     ? collectAllShipments(antrepoMap, orders, overrides)
     : collectShipments(orders, antrepoMap, overrides);
@@ -378,7 +378,7 @@ function buildLiveAnalysis({ orders, antrepoMap, overrides, today, sourceLabel, 
   const rules = applyReportRules(shipments, { excludeOtherDestinations: false });
   const analysis = BLTransitAnalysis.buildFromShipments(shipments, {
     today: todayIso, sourceLabel: sourceLabel || 'Buyer Log IAS (Antrepo) parsiyelleri', generatedAt: new Date().toISOString(),
-    fromDate: range.from, toDate: range.to, granularity: range.granularity, window: range.key,
+    fromDate: range.from, toDate: range.to, granularity: range.granularity, window: range.key, excludeCurrentWeek: range.excludeCurrentWeek === true,
     scope: scope === 'company' ? 'company' : 'filtered',
     weighting: weighting === 'qty' ? 'qty' : 'shipment',
   });

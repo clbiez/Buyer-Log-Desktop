@@ -178,11 +178,26 @@
     'y1', 'y2', 'y3', 'all',
   ]);
   function isoFromOrdinal(ord) { return new Date(ord * 86400000).toISOString().slice(0, 10); }
-  function windowRange(key, today) {
+  /* İçinde bulunulan haftanın ilk günü: Merch Calendar yüklüyse LCW haftası,
+     yoksa ISO (Pazartesi). Dönem kırılımıyla (isoWeekOf) aynı hafta tanımı. */
+  function currentWeekStart(todayOrd) {
+    const iso = isoFromOrdinal(todayOrd);
+    const range = dateDimension && dateDimension.businessWeekRange ? dateDimension.businessWeekRange(iso) : null;
+    const start = range && dayOrdinal(range.start);
+    if (start != null && start <= todayOrd) return start;
+    return todayOrd - (new Date(todayOrd * 86400000).getUTCDay() + 6) % 7;
+  }
+  /* opts.excludeCurrentWeek: devam eden hafta eksik veridir (yalnız erken
+     gelenler girmiş olur); açıkken pencere önceki haftanın son günü biter ve
+     seçilen ufuk bu bitişten geriye sayılır (Son 4 hafta = son 4 tam hafta). */
+  function windowRange(key, today, opts) {
     const k = WINDOW_KEYS.includes(key) ? key : 'all';
-    const end = dayOrdinal(today || new Date().toISOString().slice(0, 10));
+    const excludeCurrentWeek = !!(opts && opts.excludeCurrentWeek === true);
+    let end = dayOrdinal(today || new Date().toISOString().slice(0, 10));
+    if (excludeCurrentWeek && end != null) end = currentWeekStart(end) - 1;
+    const flag = excludeCurrentWeek && end != null ? { excludeCurrentWeek: true } : {};
     const m = k.match(/^([wmy])(\d+)$/);
-    if (!m || end == null) return { key: 'all', from: '', to: today || '', granularity: 'month' };
+    if (!m || end == null) return { key: 'all', from: '', to: flag.excludeCurrentWeek ? isoFromOrdinal(end) : (today || ''), granularity: 'month', ...flag };
     const n = Number(m[2]);
     let start;
     if (m[1] === 'w') start = end - n * 7 + 1;
@@ -192,7 +207,7 @@
       start = Math.round(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, d.getUTCDate()) / 86400000) + 1;
     }
     // Kısa pencerede aylık kırılım tek-iki noktaya iner; 12 haftaya kadar haftalık.
-    return { key: k, from: isoFromOrdinal(start), to: isoFromOrdinal(end), granularity: m[1] === 'w' ? 'week' : 'month' };
+    return { key: k, from: isoFromOrdinal(start), to: isoFromOrdinal(end), granularity: m[1] === 'w' ? 'week' : 'month', ...flag };
   }
   function windowLabel(key, lang) {
     const en = lang === 'en';
@@ -328,11 +343,11 @@
       version: VERSION, source: 'database', fileName: meta.sourceLabel || 'Buyer Log IAS (Antrepo) verisi',
       importedAt: meta.generatedAt || new Date().toISOString(), importedBy: '', sheetCount: 0, parsedSheets: [],
       sources, records, steps, stats, weighting,
-      window: meta.window ? { key: meta.window, from: meta.fromDate || '', to: meta.toDate || '', granularity } : null,
+      window: meta.window ? { key: meta.window, from: meta.fromDate || '', to: meta.toDate || '', granularity, ...(meta.excludeCurrentWeek === true ? { excludeCurrentWeek: true } : {}) } : null,
       scope: meta.scope,
     });
     return analysis || { version: VERSION, source: 'database', records: [], steps: [], sources: [], stats: normalizeStats(stats), weighting,
-      window: meta.window ? { key: meta.window, from: meta.fromDate || '', to: meta.toDate || '', granularity } : null,
+      window: meta.window ? { key: meta.window, from: meta.fromDate || '', to: meta.toDate || '', granularity, ...(meta.excludeCurrentWeek === true ? { excludeCurrentWeek: true } : {}) } : null,
       scope: meta.scope === 'company' ? 'company' : 'filtered',
       fileName: meta.sourceLabel || 'Buyer Log IAS (Antrepo) verisi', importedAt: new Date().toISOString(), importedBy: '', sheetCount: 0, parsedSheets: [] };
   }
@@ -418,6 +433,7 @@
         key: input.window.key, from: /^\d{4}-\d{2}-\d{2}$/.test(input.window.from) ? input.window.from : '',
         to: /^\d{4}-\d{2}-\d{2}$/.test(input.window.to) ? input.window.to : '',
         granularity: input.window.granularity === 'week' ? 'week' : 'month',
+        ...(input.window.excludeCurrentWeek === true ? { excludeCurrentWeek: true } : {}),
       } : null,
       stats: normalizeStats(input.stats),
       fileName: clip(input.fileName, 200),

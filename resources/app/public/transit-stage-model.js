@@ -225,6 +225,7 @@
       generatedBy: meta.generatedBy || '',
       sourceLabel: meta.sourceLabel || '',
       window: meta.window || '', fromDate: isoFromOrdinal(from), toDate: isoFromOrdinal(to),
+      excludeCurrentWeek: meta.excludeCurrentWeek === true,
       stats, groups: out.slice(0, MAX_GROUPS),
     });
   }
@@ -275,6 +276,7 @@
       generatedBy: text(input.generatedBy).slice(0, 120),
       sourceLabel: text(input.sourceLabel).slice(0, 200),
       window: text(input.window).slice(0, 8), fromDate: iso(input.fromDate), toDate: iso(input.toDate),
+      excludeCurrentWeek: input.excludeCurrentWeek === true,
       stats, groups,
     };
   }
