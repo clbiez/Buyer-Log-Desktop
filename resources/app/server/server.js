@@ -9855,6 +9855,8 @@ function scopedRefreshChangeItems(req) {
     return {
       id: item && item.id, createdAt: item && item.createdAt,
       truncated: Number(item && item.detailsTotal) > details.length,
+      // Önceki sipariş yokken yapılan ilk yükleme: "yeni görünen" kayıtları yeni sipariş sayılmaz.
+      baseline: Number(item && item.summary && item.summary.oldOrderCount) === 0,
       details: userAccess.filterRowsByScope(req.currentUser, details),
     };
   });

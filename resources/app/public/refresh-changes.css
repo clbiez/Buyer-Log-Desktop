@@ -9,14 +9,16 @@
 .ovRcWarn{color:var(--ui-warning);background:var(--ui-warning-bg);padding:4px 8px;border:1px solid var(--ui-group-divider);}
 .ovRcTabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px var(--ui-space-3,12px);}
 .ovRcList{flex:1;min-height:0;overflow:auto;padding:0 var(--ui-space-3,12px);}
-.ovRcRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 2px;text-align:left;cursor:pointer;background:transparent;color:var(--ui-text);border:0;border-bottom:1px solid var(--ui-group-divider);font:inherit;}
+.ovRcRow{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:8px 2px;text-align:left;cursor:pointer;background:transparent;color:var(--ui-text);border:0;border-bottom:1px solid var(--ui-group-divider);font:inherit;}
 .ovRcRow:hover{background:var(--ui-surface-strong);}
 .ovRcRow:focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px;}
 .ovRcMain{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ovRcMain small,.ovRcChange small{color:var(--ui-text-muted);}
-.ovRcChange{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary);}
+.ovRcMain{max-width:100%;}
+.ovRcChange{font-variant-numeric:tabular-nums;color:var(--ui-text-secondary);}
 .ovRcBadge{display:inline-block;padding:1px 6px;margin-right:4px;border:1px solid var(--ui-group-divider);color:var(--ui-text);font-size:var(--ui-font-sm);}
 .ovRcRow[data-type="EX_FACTORY_LATER"] .ovRcBadge,.ovRcRow[data-type="DISAPPEARED"] .ovRcBadge{color:var(--ui-danger);background:var(--ui-danger-bg);}
 .ovRcRow[data-type="EX_FACTORY_EARLIER"] .ovRcBadge,.ovRcRow[data-type="APPEARED"] .ovRcBadge{color:var(--ui-success);background:var(--ui-success-bg);}
 .ovRcFoot{color:var(--ui-text-muted);font-size:var(--ui-font-sm);}
-@media(max-width:600px){.ovRcRow{align-items:flex-start;flex-direction:column;gap:3px;}.ovRcChange{white-space:normal;}}
+/* overview-home.css widget çocuklarını flex:0 0 auto yapar; liste kaydırılabilir kalmalı, alt bilgi görünür. */
+.ovHome>.ovRefreshChanges>.ovRcList{flex:1 1 auto;min-height:0;}

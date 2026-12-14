@@ -68,10 +68,12 @@
     const chronological=windowItems.slice().reverse(),dates=new Map(),presence=new Map();
     let other=0;
     for(const refresh of chronological){
-      const at=text(refresh&&refresh.createdAt),refreshId=text(refresh&&refresh.id);
+      const at=text(refresh&&refresh.createdAt),refreshId=text(refresh&&refresh.id),baseline=refresh&&refresh.baseline===true;
       for(const detail of Array.isArray(refresh&&refresh.details)?refresh.details:[]){
         const kind=classify(detail);
         if(!kind){if(detail&&text(detail.source)==='ASAS')other++;continue;}
+        // Temel yükleme (önceki sipariş yok): her satır "yeni görünen" yazılır; bunlar yeni sipariş değildir.
+        if(baseline&&kind.type==='APPEARED')continue;
         const key=lineKey(detail);
         if(kind.type==='DISAPPEARED'||kind.type==='APPEARED'){
           const prev=presence.get(key);
@@ -128,6 +130,7 @@
       // Sunucu kapsam süzmesinden ÖNCE hesapladığı truncated bayrağını verir;
       // süzülmüş listeyi detailsTotal ile kıyaslamak her buyer'da yanlış uyarı olurdu.
       possiblyIncomplete:selected.items.some(item=>item&&(item.truncated===true||(item.truncated==null&&Number(item.detailsTotal)>(Array.isArray(item.details)?item.details.length:0)))),
+      baselineRefreshCount:selected.items.filter(item=>item&&item.baseline===true).length,
       counts,total:entries.length,otherChangeCount:other,entries,
     };
   }

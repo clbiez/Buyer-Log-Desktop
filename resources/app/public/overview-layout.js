@@ -23,7 +23,7 @@
      ve klavye kısayollarında kullanılır. `group` çekmecedeki kategoridir. */
   const REGISTRY=Object.freeze({
     launchpad:{icon:'clock',group:'today',tr:'Dünya Saatleri',en:'World Clocks',descTr:'Selamlama ve çalıştığın ülkelerin canlı saatleri.',descEn:'Greeting and live clocks of the countries you work with.',w:12,h:1,minW:3,minH:1,maxW:12,maxH:1},
-    refreshChanges:{icon:'bl-history',group:'operations',tr:'Son Bakışımdan Beri',en:'Since I Last Looked',descTr:'Yetkili kapsamındaki siparişlerde son yenilemelerden gelen Ex-Factory, Retail, OPD, kaybolan ve yeni sipariş değişiklikleri.',descEn:'Ex-Factory, Retail, OPD, missing and new order changes from recent refreshes, within your authorized scope.',w:6,h:6,minW:4,minH:4,maxW:12,maxH:16},
+    refreshChanges:{icon:'bl-history',group:'operations',tr:'Son Bakışımdan Beri',en:'Since I Last Looked',descTr:'Yetkili kapsamındaki siparişlerde son yenilemelerden gelen Ex-Factory, Retail, OPD, kaybolan ve yeni sipariş değişiklikleri.',descEn:'Ex-Factory, Retail, OPD, missing and new order changes from recent refreshes, within your authorized scope.',w:6,h:8,minW:4,minH:4,maxW:12,maxH:16},
     notes:{icon:'notebook',group:'operations',tr:'Not Hatırlatıcısı',en:'Notes Reminder',descTr:'Yalnız senin yazdığın CP notları.',descEn:'Only the CP notes you wrote.',w:4,h:2,minW:3,minH:2,maxW:12,maxH:12},
     globalFlowMap:{icon:'globe',group:'operations',tr:'Global Flow Map',en:'Global Flow Map',descTr:'Üretim ve sevkiyat akışı haritası.',descEn:'Production and shipment flow map.',w:8,h:6,minW:5,minH:5,maxW:12,maxH:16},
     oab:{icon:'chart-histogram',group:'commercial',tr:'OAB',en:'OAB',descTr:'Order-Assortment-Budget pivotu.',descEn:'Order-Assortment-Budget pivot.',w:12,h:8,minW:6,minH:4,maxW:12,maxH:20},
@@ -43,7 +43,7 @@
       {key:'launchpad',x:6,y:0,w:6,h:1},
       {key:'notes',x:6,y:1,w:6,h:12},
       // 2026-12-14: kayıtlı düzenlerde normalize() ile aynı ilk uygun yere düşer; varsayılan karşılaştırması bozulmaz.
-      {key:'refreshChanges',x:0,y:13,w:6,h:6},
+      {key:'refreshChanges',x:0,y:13,w:6,h:8},
     ]},
     {name:null,items:[
       {key:'oab',x:0,y:0,w:12,h:4},

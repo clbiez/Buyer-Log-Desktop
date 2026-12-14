@@ -34,8 +34,7 @@
  function changeText(item){
   if(item.type==='DISAPPEARED')return T('ASAS çıktısında artık yok','No longer in the ASAS export');
   if(item.type==='APPEARED')return T('ASAS çıktısına yeni girdi','Newly in the ASAS export');
-  const name=item.field==='Ex-Factory'?'Ex-Factory':item.field; // i18n-ignore
-  return `${esc(name)} ${esc(item.before||T('(boş)','(empty)'))} → ${esc(item.after||T('(boş)','(empty)'))} · ${esc(dayText(item.dayDiff))}`;
+  return `${esc(item.before||T('(boş)','(empty)'))} → ${esc(item.after||T('(boş)','(empty)'))} · ${esc(dayText(item.dayDiff))}`;
  }
  function render(){
   const host=root();if(!host)return;
@@ -46,6 +45,7 @@
   if(error)body+=`<p class="ovRcStatus" role="status">${esc(error)}</p>`;
   if(!data){host.innerHTML=head+body+`<p class="ovRcStatus" role="status">${loading?T('Değişiklikler okunuyor…','Reading changes…'):T('Listeyi okumak için Yenile’yi kullanın.','Use Reload to read the list.')}</p>`;return;}
   body+=`<p class="ovRcStatus" role="status">${esc(modeText())}</p>`;
+  if(data.baselineRefreshCount)body+=`<p class="ovRcStatus">${T('İlk veri yüklemesindeki siparişler “yeni sipariş” sayılmadı.','Orders from the first data load are not counted as new orders.')}</p>`;
   if(data.possiblyIncomplete)body+=`<p class="ovRcStatus ovRcWarn">${T('Uyarı: bazı yenilemelerin değişiklik kaydı kırpılmış; liste eksik olabilir. Tam liste Veri Yönetimi › Güncelleme geçmişi’ndedir.','Warning: some refresh records were trimmed; the list may be incomplete. The full list is in Data Management › Refresh history.')}</p>`;
   if(data.total){
    body+=`<div class="ovRcTabs" role="group" aria-label="${T('Değişiklik türü','Change type')}">${['',...API.TYPES].filter(type=>!type||data.counts[type]).map(type=>`<button type="button" class="tbtn" data-rc-type="${type}" aria-pressed="${selected===type}">${type?label(type):T('Tümü','All')} <b>${type?data.counts[type]:data.total}</b></button>`).join('')}</div>`;

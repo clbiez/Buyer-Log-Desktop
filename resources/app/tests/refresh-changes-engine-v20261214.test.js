@@ -98,3 +98,14 @@ test('kırpılmış geçmiş kaydı "eksik olabilir" olarak işaretlenir; toplam
   const scoped = engine.build([{ ...item('r1', '2027-01-01T00:00:00Z', [exf('1', '01.03.2027', '02.03.2027')]), detailsTotal: 5000, truncated: false }], {});
   assert.equal(scoped.possiblyIncomplete, false);
 });
+
+test('temel yükleme (önceki sipariş sayısı 0): "yeni görünen" kayıtları yeni sipariş sayılmaz, bilgi olarak bildirilir', () => {
+  const appear = ocode => ({ ...base, ocode, changeType: 'Yeni görünen', field: 'Sipariş kaydı' }); // i18n-ignore
+  const items = [
+    { ...item('r2', '2027-01-02T00:00:00Z', [appear('2'), exf('1', '01.03.2027', '05.03.2027')]) },
+    { ...item('r1', '2027-01-01T00:00:00Z', [appear('1'), appear('3')]), baseline: true },
+  ];
+  const result = engine.build(items, { lastSeenId: null });
+  assert.deepEqual(result.entries.map(entry => `${entry.ocode}:${entry.type}`), ['1:EX_FACTORY_LATER', '2:APPEARED']);
+  assert.equal(result.baselineRefreshCount, 1);
+});
