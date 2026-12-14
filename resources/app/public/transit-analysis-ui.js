@@ -27,7 +27,7 @@
   const LIVE_TTL_MS=5*60*1000,MAX_LIVE_RECORDS=40000;
   let liveGeneration=0,liveRequestSeq=0;
   const localDay=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;};
-  const liveKey=params=>[params.scope==='filtered'?'filtered':'company',params.window||'y1',params.weight==='qty'?'qty':'shipment',localDay()].join('|');
+  const liveKey=params=>[params.scope==='filtered'?'filtered':'company',params.window||'y1',params.weight==='qty'?'qty':'shipment',params.excludeCurrentWeek?'xcw':'',localDay()].join('|');
   function rememberLive(key,result){
     liveSnapshots.delete(key);liveSnapshots.set(key,result);
     const count=()=>[...liveSnapshots.values()].reduce((n,item)=>n+(item.analysis?.records?.length||0),0);
@@ -55,7 +55,7 @@
       const result={loaded:true,params:key,analysis:null,message:'',warnings:[],diag:null,meta:null,at:Date.now()};
       if(!global.SERVER_BACKED)result.message=L('Buyer Log verisinden hesap sunucu modunda çalışır.', 'Calculating from Buyer Log data requires server mode.');
       else{
-        const qs=new URLSearchParams({scope,window:win,weight,...(force?{refresh:'1'}:{})});
+        const qs=new URLSearchParams({scope,window:win,weight,...(params.excludeCurrentWeek?{xcw:'1'}:{}),...(force?{refresh:'1'}:{})});
         const res=await fetch('/api/transit-analysis/live?'+qs.toString(),{headers:{Accept:'application/json'}});
         const data=await res.json().catch(()=>({}));
         if(!res.ok)result.message=L(data.error||res.statusText,data.errorEn||data.error||res.statusText);
@@ -139,7 +139,7 @@
     const res = await fetch('/api/transit-analysis/stage-model', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'If-Match': String(store.revision || 0), ...(global.BL_CLIENT_ID ? { 'X-Client-Id': global.BL_CLIENT_ID } : {}) },
-      body: JSON.stringify({ scope: 'company', window: params.window || 'y1' }),
+      body: JSON.stringify({ scope: 'company', window: params.window || 'y1', excludeCurrentWeek: !!params.excludeCurrentWeek }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(L(data.error || res.statusText, data.errorEn || data.error || res.statusText));
@@ -210,8 +210,10 @@
     if (!['filtered', 'company'].includes(view.scope)) view.scope = 'company';
     if (!TA().WINDOW_KEYS.includes(view.window)) view.window = 'y1';
     if (!['shipment', 'qty'].includes(view.weight)) view.weight = 'shipment';
+    view.excludeCurrentWeek = view.excludeCurrentWeek === true;
     { const b = TA().normalizeBuffer(view); view.bufferDays = b.days; view.bufferPct = b.pct; }
-    const liveParams = () => ({ scope: view.scope, window: view.window, weight: view.weight });
+    const liveParams = () => ({ scope: view.scope, window: view.window, weight: view.weight, excludeCurrentWeek: view.excludeCurrentWeek });
+    const weekExcludedText = () => L('bu hafta hariç', 'current week excluded');
     const selected = new Map();
     const expanded = new Set();
     let busy = false;
@@ -264,8 +266,9 @@
       return `<div class="trxToolbar">
         <div class="trxSeg" role="group" aria-label="${esc(L('Veri kapsamı', 'Data scope'))}">${seg('company', L('IAS Database', 'IAS Database'), L('Modülün kendi ufku: IAS verisi kullanıcı/Backlog filtresi olmadan, yalnız seçilen tarih aralığıyla sorgulanır. Tüm ülke ve taşıtlar gelir.', 'The module\'s own horizon: IAS data is queried without user/Backlog filters, limited only by the selected date range. All countries and vehicles are included.'))}${seg('filtered', L('Backlog filtrem', 'My Backlog filter'), L('Backlog\'daki kaynak ufkun ve yetki kapsamın', 'Your Backlog source horizon and access scope'))}</div>
         <label class="trxInline" title="${esc(L('Bu tarih penceresi yalnız Yol Süreleri analizine aittir; Backlog/kullanıcı ufkunu değiştirmez.', 'This date window belongs only to Transit Times analysis; it does not change the Backlog/user horizon.'))}"><span>${L('Modül ufku', 'Module horizon')}</span><select class="trxSelect" data-ta-window ${busyLive ? 'disabled' : ''}>${group(L('Hafta', 'Weeks'), keys.filter(k => k[0] === 'w'))}${group(L('Ay', 'Months'), keys.filter(k => k[0] === 'm'))}${group(L('Yıl', 'Years'), keys.filter(k => k[0] === 'y'))}<option value="all" ${view.window === 'all' ? 'selected' : ''}>${esc(TA().windowLabel('all', lang()))}</option></select></label>
+        <label class="trxInline" title="${esc(L('Devam eden haftada yalnız erken gelen parsiyeller antrepoya girmiş olur; süreleri kısa göstermemesi için hesap önceki haftanın sonunda biter ve ufuk tam haftalardan kurulur.', 'Only early partials have reached the warehouse in the ongoing week; to avoid understating durations, the calculation ends at the end of the previous week and the horizon is built from full weeks.'))}"><input type="checkbox" class="trxCheck" data-ta-exclude-week ${view.excludeCurrentWeek ? 'checked' : ''} ${busyLive ? 'disabled' : ''}><span>${L('Bu haftayı hariç tut', 'Exclude current week')}</span></label>
         <label class="trxInline" title="${esc(L('Sevkiyat: her IAS parsiyeli eşit sayılır (Global Lojistik raporu gibi). Adet: yüklenen adetle ağırlıklı.', 'Shipment: every IAS partial counts equally (like the Global Logistics report). Quantity: weighted by loaded quantity.'))}"><span>${L('Ortalama', 'Average')}</span><select class="trxSelect" data-ta-weight ${busyLive ? 'disabled' : ''}><option value="shipment" ${view.weight !== 'qty' ? 'selected' : ''}>${esc(L('Sevkiyat (rapor gibi)', 'Shipment (like the report)'))}</option><option value="qty" ${view.weight === 'qty' ? 'selected' : ''}>${esc(L('Adet ağırlıklı', 'Quantity-weighted'))}</option></select></label>
-        ${win && win.from ? `<span class="trxMeta">${esc(win.from)} → ${esc(win.to)} · ${win.granularity === 'week' ? L('haftalık', 'weekly') : L('aylık', 'monthly')}</span>` : ''}
+        ${win && (win.from || win.excludeCurrentWeek) ? `<span class="trxMeta">${esc(win.from || '…')} → ${esc(win.to)} · ${win.granularity === 'week' ? L('haftalık', 'weekly') : L('aylık', 'monthly')}${win.excludeCurrentWeek ? ' · ' + esc(weekExcludedText()) : ''}</span>` : ''}
         <span class="trxGrow"></span>
         ${diagText && !busyLive ? `<span class="trxMeta">${esc(diagText)}</span>` : ''}
         <button type="button" class="trxBtn" data-ta-refresh ${busyLive ? 'disabled' : ''} title="${esc(L('IAS verisini yeniden sorgula (önbelleği atlar)', 'Re-query IAS data (bypasses the cache)'))}"><svg class="ic${busyLive ? ' trxSpin' : ''}"><use href="#i-refresh"/></svg><span>${busyLive ? L('Sorgulanıyor…', 'Querying…') : L('Yenile', 'Refresh')}</span></button>
@@ -297,8 +300,8 @@
           <td class="num">${g.docsLateShare == null ? '—' : esc((g.docsLateShare * 100).toLocaleString(loc(), { maximumFractionDigits: 0 })) + '%'}</td>
         </tr>`).join('');
       const savedText = saved
-        ? L(`Risk hesabında kullanılan model: ${new Date(saved.generatedAt).toLocaleString(loc())}${saved.generatedBy ? ' · ' + saved.generatedBy : ''} · ${TA().windowLabel(saved.window, lang())} · ${saved.stats.used.toLocaleString(loc())} parsiyel`,
-          `Model used by the risk calculation: ${new Date(saved.generatedAt).toLocaleString(loc())}${saved.generatedBy ? ' · ' + saved.generatedBy : ''} · ${TA().windowLabel(saved.window, 'en')} · ${saved.stats.used.toLocaleString(loc())} partials`)
+        ? L(`Risk hesabında kullanılan model: ${new Date(saved.generatedAt).toLocaleString(loc())}${saved.generatedBy ? ' · ' + saved.generatedBy : ''} · ${TA().windowLabel(saved.window, lang())}${saved.excludeCurrentWeek ? ' (bu hafta hariç)' : ''} · ${saved.stats.used.toLocaleString(loc())} parsiyel`,
+          `Model used by the risk calculation: ${new Date(saved.generatedAt).toLocaleString(loc())}${saved.generatedBy ? ' · ' + saved.generatedBy : ''} · ${TA().windowLabel(saved.window, 'en')}${saved.excludeCurrentWeek ? ' (current week excluded)' : ''} · ${saved.stats.used.toLocaleString(loc())} partials`)
         : L('Kayıtlı aşama modeli yok: Backlog Teslimat Riski tek kural gününe göre hesaplanıyor.', 'No saved stage model: Backlog Delivery Risk is calculated with the single rule duration.');
       const head = codes.map(code => `<th class="num" title="${esc(SM().stageLabel(code, lang()))}">${esc(code)}</th>`).join('');
       return `<div class="trxStageModel">
@@ -439,6 +442,7 @@
         view.scope = el.dataset.taScope; reloadLive(false);
       }));
       q('[data-ta-window]')?.addEventListener('change', e => { view.window = e.target.value; reloadLive(false); });
+      q('[data-ta-exclude-week]')?.addEventListener('change', e => { view.excludeCurrentWeek = !!e.target.checked; reloadLive(false); });
       q('[data-ta-weight]')?.addEventListener('change', e => { view.weight = e.target.value; reloadLive(false); });
       qa('[data-ta-view]').forEach(el => el.addEventListener('change', () => {
         view[el.dataset.taView] = el.value;

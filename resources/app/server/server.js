@@ -12036,13 +12036,19 @@ app.get('/api/transit-analysis', (req, res) => {
 //     sorgulanır. Backlog runtime'ına bağlı değildir; tüm ülke/taşıtlar gelir.
 //     Kapsam dışı veriyi toplu gösterdiği için iş kuralı yönetme yetkisi gerekir.
 //   scope=filtered → Backlog'un kanonik ASAS + IAS kümesi (ufuk + yetki kapsamı).
-// window=w1..w12|m1..m12|m18|y1..y3|all · refresh=1 sunucu önbelleğini atlar.
+// window=w1..w12|m1..m12|m18|y1..y3|all · xcw=1 bu haftayı hariç tutar · refresh=1 sunucu önbelleğini atlar.
 // Uyarılar {tr,en} çiftidir; istemci aktif dili seçer.
 const transitCompanyCache = new Map();
 const TRANSIT_COMPANY_CACHE_MS = 15 * 60 * 1000;
 /* Yol Süresi Analizi veri kaynağı: canlı analiz ve kaydedilen aşama modeli AYNI
    parsiyel kümesini kullanır. Erken yanıt gerekiyorsa { response } döner. */
-async function resolveTransitAnalysisSource(req, { scope, window, force }) {
+/* Canlı analiz, şirket sorgusu ve aşama modeli AYNI günü kullanır (yerel gün);
+   "bu haftayı hariç tut" açıkken gün farkı bir haftalık kaymaya dönüşebilirdi. */
+function transitTodayIso() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+async function resolveTransitAnalysisSource(req, { scope, window, force, today, excludeCurrentWeek = false }) {
     const id = sourceUserId(req);
     const overrides = effectiveOverridesForUser(id);
     const mode = ['database', 'dashboard'].includes(overrides.antrepoSourceMode) ? overrides.antrepoSourceMode : 'excel';
@@ -12077,8 +12083,8 @@ async function resolveTransitAnalysisSource(req, { scope, window, force }) {
       const modelRefresh = require('./lib/model-refresh');
       const antrepoItem = modelRefresh.selectRefreshConnections(loadModelConnections().items, { includeAsas: false, includeAntrepo: true }).antrepo;
       if (antrepoItem) {
-        const range = BLTransitAnalysis.windowRange(window, new Date().toISOString().slice(0, 10));
-        const cacheKey = `${antrepoItem.id || ''}|${window}|${range.from}`;
+        const range = BLTransitAnalysis.windowRange(window, today || transitTodayIso(), { excludeCurrentWeek });
+        const cacheKey = `${antrepoItem.id || ''}|${window}|${range.from}|${range.to}`;
         let cached = transitCompanyCache.get(cacheKey);
         let queryError = null;
         if (force || !cached || Date.now() - cached.at > TRANSIT_COMPANY_CACHE_MS) {
@@ -12140,18 +12146,21 @@ app.get('/api/transit-analysis/live', userAccess.requireAnyArea('source', 'backl
     const force = req.query.refresh === '1';
     // Ortalama tipi: sevkiyat (rapor/Excel ile aynı, varsayılan) veya adet ağırlıklı.
     const weighting = req.query.weight === 'qty' ? 'qty' : 'shipment';
+    // xcw=1: içinde bulunulan (eksik) hafta hesaba girmez.
+    const excludeCurrentWeek = req.query.xcw === '1';
+    const today = transitTodayIso();
     if (scope === 'company' && !userAccess.hasPermission(req.currentUser, 'manageBusinessRules')) {
       return res.status(403).json({ error: 'IAS database kapsamı için iş kuralı yönetme yetkisi gerekir.', errorEn: 'Managing business rules permission is required for the IAS database scope.', code: 'PERMISSION_REQUIRED', permission: 'manageBusinessRules' });
     }
-    const source = await resolveTransitAnalysisSource(req, { scope, window, force });
+    const source = await resolveTransitAnalysisSource(req, { scope, window, force, today, excludeCurrentWeek });
     if (source.response) return res.status(source.response.status).json(source.response.body);
     const { orders, antrepoMap, sourceLabel, warnings, diag, mode } = source;
     const overrides = effectiveOverridesForUser(sourceUserId(req));
-    const analysis = transitAnalysisSource.buildLiveAnalysis({ orders, antrepoMap, overrides, sourceLabel, window, scope, weighting });
+    const analysis = transitAnalysisSource.buildLiveAnalysis({ orders, antrepoMap, overrides, sourceLabel, window, scope, weighting, today, excludeCurrentWeek });
     // Aynı parsiyellerden kurulacak aşama modeli önizlemesi: kaydedilirse risk
     // hesabı bu aşama sürelerini kullanır (POST /api/transit-analysis/stage-model).
-    const stageModel = transitAnalysisSource.buildStageModel({ orders, antrepoMap, overrides, sourceLabel, window, scope });
-    res.json({ analysis, stageModel, scope, window, weighting, antrepoSourceMode: mode, orderCount: Array.isArray(orders) ? orders.length : 0, warnings, diag });
+    const stageModel = transitAnalysisSource.buildStageModel({ orders, antrepoMap, overrides, sourceLabel, window, scope, today, excludeCurrentWeek });
+    res.json({ analysis, stageModel, scope, window, weighting, excludeCurrentWeek, antrepoSourceMode: mode, orderCount: Array.isArray(orders) ? orders.length : 0, warnings, diag });
   } catch (err) {
     // Genel apiError yedek metni gerçek nedeni gizliyordu; kullanıcı ne olduğunu görmeli.
     if (err && err.code === 'REVISION_CONFLICT') return apiError(res, err, 'Yol süresi analizi hesaplanamadı.');
@@ -12172,18 +12181,20 @@ app.post('/api/transit-analysis/stage-model', userAccess.requireArea('source'), 
     // filtresinden değil, şirket geneli IAS kapsamından kurulur.
     const scope = 'company';
     const window = BLTransitAnalysis.WINDOW_KEYS.includes(String(body.window || '')) ? String(body.window) : 'y1';
-    const source = await resolveTransitAnalysisSource(req, { scope, window, force: false });
+    const excludeCurrentWeek = body.excludeCurrentWeek === true;
+    const today = transitTodayIso();
+    const source = await resolveTransitAnalysisSource(req, { scope, window, force: false, today, excludeCurrentWeek });
     if (source.response) return res.status(source.response.status).json(source.response.body);
     const actor = req.currentUser && (req.currentUser.displayName || req.currentUser.name || req.currentUser.id) || '';
     const model = transitAnalysisSource.buildStageModel({
       orders: source.orders, antrepoMap: source.antrepoMap, overrides: effectiveOverridesForUser(sourceUserId(req)),
-      sourceLabel: source.sourceLabel, window, scope, generatedBy: String(actor).slice(0, 120),
+      sourceLabel: source.sourceLabel, window, scope, generatedBy: String(actor).slice(0, 120), today, excludeCurrentWeek,
     });
     if (!model) return res.status(422).json({ error: 'Antrepoya girmiş ve kilometre taşı tarihi olan parsiyel bulunamadı; aşama modeli kurulamadı.', errorEn: 'No partials with a warehouse entry and milestone dates were found; the stage model could not be built.', code: 'STAGE_MODEL_EMPTY' });
     if (JSON.stringify(model).length > 4 * 1024 * 1024) return res.status(413).json({ error: 'Aşama modeli çok büyük (en fazla 4 MB).', errorEn: 'The stage model is too large (max 4 MB).' });
     const saved = replaceTransitAnalysis(model, requestRevision(req));
     userAccess.appendAudit(req.currentUser, 'TRANSIT_STAGE_MODEL_UPDATE', 'source', {
-      groups: saved.analysis ? saved.analysis.groups.length : 0, used: saved.analysis ? saved.analysis.stats.used : 0, scope, window, revision: saved.revision,
+      groups: saved.analysis ? saved.analysis.groups.length : 0, used: saved.analysis ? saved.analysis.stats.used : 0, scope, window, excludeCurrentWeek, revision: saved.revision,
     });
     publishSharedMasterChange('transitAnalysis', req);
     res.set('ETag', `"${saved.revision}"`);
