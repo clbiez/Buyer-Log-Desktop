@@ -290,3 +290,22 @@ html body .pdMatrix .pdModelHead,html body .pdMatrix tbody th.pdModelCell{paddin
 
 .pdRoundModel{display:flex;flex-direction:column;min-width:0}
 .pdRoundModel b,.pdRoundModel small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Azami FOB (hedef PSF / markup, v2026-12-14) — yalnız yerleşim; görünüm ui-components.css (Manifest). */
+.pdMatrix tbody td.pdCell.isOverMax::before{content:'▲';position:absolute;left:6px;top:3px;pointer-events:none}
+.pdMaxTag{display:inline-flex;align-items:center;padding:1px 5px}
+.pdMatrix tbody td.pdMaxFobCol{position:relative;padding:3px 8px;vertical-align:middle;overflow:hidden}
+.pdMaxFobBody{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0}
+.pdMaxFobTop{display:flex;align-items:center;gap:4px}
+.pdAssumeTag{padding:0 3px}
+.pdMaxFobMeta{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdMaxFobCounts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.pdMaxPos{white-space:nowrap}
+.pdMaxFobCol.isMissing .blCellNone{display:block;text-align:right;white-space:normal}
+.pdMaxFobEdit{position:absolute;left:2px;top:2px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;cursor:pointer;opacity:0}
+.pdMaxFobCol:hover .pdMaxFobEdit,.pdMaxFobCol:focus-within .pdMaxFobEdit,.pdMaxFobEdit:focus-visible{opacity:1}
+.pdMaxFobEdit .ic{width:14px;height:14px}
+@media (hover:none){.pdMaxFobEdit{opacity:1}}
+.pdMaxFobGrid{display:flex;flex-wrap:wrap;gap:12px}
+.pdMaxFobSet{display:flex;flex:1 1 220px;flex-direction:column;gap:6px;min-width:0;margin:0;padding:8px 10px}
+.pdMaxFobSet legend{padding:0 4px}
+.pdMaxFobField{display:flex;flex-direction:column;gap:2px}

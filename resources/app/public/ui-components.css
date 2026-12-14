@@ -16099,3 +16099,24 @@ html[data-ui-system="manifest"] :is(.vfMenuTrigger,.lcwaiBtn)>.uiChevron {margin
 /* Simge setinden çizilen oklar (i-chevron-down) aynı boyut, çizgi kalınlığı ve rengi taşır. */
 html[data-ui-system="manifest"] :is([aria-haspopup],[popovertarget],.lflDimBtn,.lflBreakdownBtn,.dimFilterBtn)>svg.ic:has(>use[href="#i-chevron-down"]) {flex:none;width:var(--ui-chevron-size) !important;height:var(--ui-chevron-size) !important;stroke-width:1.75 !important;color:var(--ui-chevron-color) !important
 }
+
+/* Fiyat Masası · Azami FOB (v2026-12-14). Olağan dışı fiyat amber ZEMİN alır; sınır aşımı ondan
+   ayrışsın diye zemin değil kırmızı sol kenar + köşe üçgeni (renk + şekil). Sınırdaki teklif nötr kenar. */
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isOverMax {box-shadow:inset 3px 0 0 var(--ui-danger)}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isOverMax::before {color:var(--ui-danger);font-size:var(--ui-font-2xs);line-height:1}
+html[data-ui-system="manifest"] .pdMatrix tbody td.pdCell.isAtMax {box-shadow:inset 3px 0 0 var(--ui-text-muted)}
+html[data-ui-system="manifest"] .pdMaxTag {font:800 var(--ui-font-2xs)/1.2 var(--ui-font-body);letter-spacing:.04em}
+html[data-ui-system="manifest"] .pdMaxTag[data-pos="over"] {background:var(--ui-danger);color:var(--ui-on-accent)}
+html[data-ui-system="manifest"] .pdMaxTag[data-pos="at"] {background:var(--ui-surface-strong);color:var(--ui-text)}
+html[data-ui-system="manifest"] .pdLegend i.pdLegendOverMax {background:var(--ui-surface);box-shadow:inset 3px 0 0 var(--ui-danger),inset 0 0 0 1px var(--ui-field-border)}
+html[data-ui-system="manifest"] .pdAssumeTag {border:1px dashed currentColor;color:var(--ui-warning);font:700 var(--ui-font-2xs)/1.3 var(--ui-font-body)}
+html[data-ui-system="manifest"] .pdMaxFobMeta {color:var(--ui-text-muted);font-size:var(--ui-font-2xs)}
+html[data-ui-system="manifest"] .pdMaxFobOwn {color:var(--ui-accent);font-style:normal;font-weight:700}
+html[data-ui-system="manifest"] .pdMaxPos {color:var(--ui-text-muted);font-size:var(--ui-font-2xs);font-weight:700}
+html[data-ui-system="manifest"] .pdMaxPos[data-pos="over"] {color:var(--ui-danger)}
+html[data-ui-system="manifest"] .pdMaxFobCol.isMissing .blCellNone {font-size:var(--ui-font-2xs)}
+html[data-ui-system="manifest"] .pdMaxFobEdit {background:transparent;color:var(--ui-text-muted)}
+html[data-ui-system="manifest"] .pdMaxFobSet {border:1px solid var(--ui-field-border)}
+html[data-ui-system="manifest"] .pdMaxFobSet legend {font-weight:700}
+html[data-ui-system="manifest"] .pdMaxFobSet.isAssumption {border-style:dashed;border-color:var(--ui-warning)}
+html[data-ui-system="manifest"] .pdMaxFobField small,html[data-ui-system="manifest"] .pdMaxFobNote {color:var(--ui-text-muted);font-size:var(--ui-font-2xs)}

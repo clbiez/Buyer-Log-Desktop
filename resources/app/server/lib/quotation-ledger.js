@@ -204,6 +204,8 @@ const REQUEST_FIELD_GROUPS = Object.freeze({
   // Ad ve renk ayrı damgalıdır: biri adı, diğeri rengi aynı anda değiştirirse ikisi de korunur.
   nameUpdatedAt: ['name'],
   colorUpdatedAt: ['color'],
+  // Azami FOB planı (hedef PSF/markup) kendi damgasıyla birleşir; ad/not yazımıyla çakışmaz.
+  maxFobUpdatedAt: ['maxFob'],
 });
 /* DURUM BİRLEŞİMİ (v2026-12-03). Kapanış, ancak ondan sonra yapılmış açık bir "yeniden aç" ile geri
    alınır. Eskiden durum notla aynı damgayı (metaUpdatedAt) paylaşıyordu: kapanmadan önceki eski kopyada

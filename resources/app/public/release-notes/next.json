@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-max-fob-target-markup",
+      "type": "feature",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Hedef markup'a göre azami FOB (prototip)",
+        "en": "Max FOB at target markup (prototype)"
+      },
+      "body": {
+        "tr": "Teklif matrisinde Azami FOB hedefi ile talep için hedef PSF ve hedef markup girilir; model bazında ezilebilir. Her model için verilebilecek en yüksek tedarikçi FOB'u hesaplanır ve sınırı aşan teklif olağan dışı fiyat işaretinden ayrı, kırmızı kenarla gösterilir. Hücre ipucu PSF, KDV, markup, kur, landed çarpanı ve royalty/hologram adımlarını verir. KDV oranı, PSF'nin KDV dahil olup olmadığı ve markup tabanı onay bekleyen varsayımlardır.",
+        "en": "In the quotation matrix, Max FOB target sets a target PSF and target markup for the request, with per-model overrides. The highest supplier FOB is calculated for each model, and a quote above the limit gets a red edge that is separate from the unusual price marker. The cell tooltip shows the PSF, VAT, markup, FX, landed multiplier and royalty/hologram steps. VAT rate, whether PSF includes VAT and the markup basis are assumptions pending approval."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

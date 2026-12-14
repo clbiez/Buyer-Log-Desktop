@@ -103,6 +103,8 @@
       sortOrder:Number.isFinite(Number(req?.sortOrder))?Number(req.sortOrder):0,
       round:Number.isFinite(Number(req?.round))&&Number(req.round)>=1?Math.floor(Number(req.round)):1,
       rounds:Array.isArray(req?.rounds)?req.rounds.filter(round=>round&&typeof round==='object').slice(-50):[],
+      // Azami FOB planı (hedef PSF/markup); yalnız /max-fob ucu yazar, sunucu tam kayıt kaydında korur.
+      maxFob:req?.maxFob&&typeof req.maxFob==='object'&&!Array.isArray(req.maxFob)?req.maxFob:null,maxFobUpdatedAt:qNorm(req?.maxFobUpdatedAt),
     };
   }
   const Q_COLOR_LABELS={red:['Kırmızı','Red'],amber:['Sarı','Amber'],green:['Yeşil','Green'],blue:['Mavi','Blue'],brown:['Kahverengi','Brown'],slate:['Gri','Grey']};
@@ -2282,6 +2284,18 @@
     }
   }
 
+  // Azami FOB planı: satırlara dokunmayan dar uç (PATCH /max-fob); yanıt kaydı yerinde günceller.
+  async function qSetMaxFob(req,patch){
+    if(!req||!qCanEditRequest(req)){qViewOnlyNotice(req);return null;}
+    try{
+      const data=await qApi(`/api/quotations/${encodeURIComponent(req.id)}/max-fob`,{method:'PATCH',body:JSON.stringify(patch||{})});
+      return qReplaceRequest(data.request||req);
+    }catch(err){
+      if(typeof showToast==='function')showToast(err?.message||qLang('Azami FOB hedefi kaydedilemedi.','The max FOB target could not be saved.'));
+      return null;
+    }
+  }
+
   async function qChangeStatus(req,status){
     if(!req||!qCanEditRequest(req)){qViewOnlyNotice(req);return false;}
     const next=status==='closed'?'closed':'active';
@@ -4228,7 +4242,7 @@
     requests:()=>qLoad().requests,profiles:()=>qProfiles,team:()=>qTeam,collectionAccess:()=>qCollectionAccess,syncStatus:qSyncStatus,lineUnsaved:qLineUnsaved,unsavedLines:qUnsavedLines,currentUserId:qCurrentUserId,isModerator:qIsModerator,
     canEdit:qCanEditRequest,canManage:qCanManageAccess,findRow:qFindCollectionRow,rowValue:qCollectionEffectiveValue,withCollectionRead:qWithCollectionRead,
     identityMatchesRow:qLineMatchesCollectionIdentity,
-    imageSrc:qCollectionImageSrc,thumb:qCachedModelThumb,selectedColumns:qDeskSelectedColumns,columnLabel:qDeskColumnLabel,fieldValue:qDeskFieldValue,fieldRaw:qDeskFieldRaw,monthCode:qDeskMonthCode,canEditTarget:qCanEditDeskTarget,setTarget:qSetDeskTarget,itemFabricSummary:qItemFabricSummary,itemCategory:qItemCategory,itemTarget:qItemTargetPrice,itemFabric:qItemFabric,
+    imageSrc:qCollectionImageSrc,thumb:qCachedModelThumb,selectedColumns:qDeskSelectedColumns,columnLabel:qDeskColumnLabel,fieldValue:qDeskFieldValue,fieldRaw:qDeskFieldRaw,monthCode:qDeskMonthCode,canEditTarget:qCanEditDeskTarget,setTarget:qSetDeskTarget,setMaxFob:qSetMaxFob,itemFabricSummary:qItemFabricSummary,itemCategory:qItemCategory,itemTarget:qItemTargetPrice,itemFabric:qItemFabric,
     targetDelta:qTargetDelta,ownerLabel:qOwnerLabel,profileName:qProfileName,requestTitle:qRequestTitle,workspaceTitle:qWorkspaceRequestTitle,
     moneyDisplay:qMoneyDisplay,moneyNumber:qMoneyNumber,validPrice:qValidPrice,date:qDate,lineOwnerId:qLineOwnerId,
     applyPrice(req,line,value,source='matrix'){if(!req||!line||!qCanEditLine(req,line)){qViewOnlyNotice(req);return null;}return qWithLineSource(source,()=>qApplyPrice(req,line,value));},

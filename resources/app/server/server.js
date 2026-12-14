@@ -3772,6 +3772,21 @@ app.patch('/api/quotations/:id/label', userAccess.requireCapability('QUOTATIONS.
     res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_LABEL_FAILED' });
   }
 });
+// Azami FOB planı (hedef PSF / markup): satırlara dokunmayan dar uç; yetki mevcut QUOTATIONS.EDIT.
+app.patch('/api/quotations/:id/max-fob', userAccess.requireCapability('QUOTATIONS.EDIT'), express.json({ limit: '16kb' }), async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const patch = {};
+    for (const key of ['modelKey', 'psf', 'markup', 'vatPct', 'psfIncludesVat', 'markupBasis']) if (Object.prototype.hasOwnProperty.call(body, key)) patch[key] = body[key];
+    const request = await withQuotationWriteRetry(() => quotationStore.setMaxFob(req.currentUser, req.params.id, patch));
+    if (!request) return res.status(404).json({ error: 'Quotation kaydı bulunamadı.', code: 'QUOTATION_NOT_FOUND' });
+    void sharedRevisionStore.update('quotation',{actorId:req.currentUser.id}).catch(error=>logRuntimeFailure('sharedRevision',error));
+    userAccess.appendAudit(req.currentUser, 'QUOTATION_MAX_FOB', request.id, { modelKey: String(patch.modelKey || '').slice(0, 300) });
+    res.json({ ok: true, request });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message, code: err.code || 'QUOTATION_MAX_FOB_FAILED' });
+  }
+});
 /* Fiyat Defteri — tek satır olayı. Fiyat/onay/drop bütün talebi yeniden
    göndermez; yalnız bu satırın değişikliği deftere yazılır (bkz.
    quotation-ledger.js). Onayın kaldırdığı diğer satırlar `affected` ile döner. */

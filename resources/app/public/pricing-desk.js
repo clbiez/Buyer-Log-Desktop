@@ -278,9 +278,10 @@
     }
     const info=lineInfo(req,model.first),value=E.price(line.price),dropped=!!line.dropped;
     const isBest=!dropped&&stats.best&&stats.best.lineId===line.id&&stats.priced>1,isAppr=!!line.approved&&!dropped,outlier=stats.outliers.has(line.id);
+    const mf=dropped?null:maxFobPosition(req,model,info,value);
     const neg=E.negotiation(line,req),prev=neg&&neg.previous!=null&&Math.abs(neg.previous-(value||0))>0.0001?neg.previous:null;
     const who=enteredByInfo(req,line,ctx.palette||teamPaletteNow(),neg);
-    const classes=['pdCell',who?'blTeamColor':'',Q()?.lineUnsaved?.(req.id,line.id)?'isUnsaved':'',isBest?'isBest':'',isAppr?'isApproved':'',!isAppr&&stats.approved?'isNotChosen':'',dropped?'isDropped':'',outlier?'isOutlier':'',state.flash.has(line.id)?'pdFlash':''].filter(Boolean).join(' ');
+    const classes=['pdCell',who?'blTeamColor':'',Q()?.lineUnsaved?.(req.id,line.id)?'isUnsaved':'',isBest?'isBest':'',isAppr?'isApproved':'',!isAppr&&stats.approved?'isNotChosen':'',dropped?'isDropped':'',outlier?'isOutlier':'',mf&&mf.pos==='over'?'isOverMax':'',mf&&mf.pos==='at'?'isAtMax':'',state.flash.has(line.id)?'pdFlash':''].filter(Boolean).join(' ');
     const label=`${info.model} · ${name}`;
     // Güncel kayıt kuralı (v2026-12-02): aynı model × üretici için daha yeni bir kayıt varsa bu satır yalnız fiyat geçmişidir.
     const newer=Q()?.isCurrentLine?.(req,line)===false?Q()?.newerRequestFor?.(req,line):null;
@@ -290,9 +291,9 @@
     const carriedTag=!newer&&carried?`<span class="pdCarriedTag" title="${esc(L('Önceki teklif kaydından taşındı; revize edilene kadar bu etiket kalır','Carried from the previous quotation record; stays until revised'))}">${esc(L('ÖNCEKİ','PREVIOUS'))}</span>`:'';
     const whoText=who?L(`Fiyatı giren: ${who.name}`,`Price entered by: ${who.name}`):'';
     return `<td class="${classes}" data-pd-line="${esc(line.id)}"${who?` data-team-color="${who.color}"`:''}>
-      <div class="pdCellTop">${prev!=null?`<s class="pdPrev" title="${esc(L('Önceki teklif','Previous offer'))}">${esc(kplain(prev))}</s>`:''}${isBest?`<span class="pdBestTag${ctx.moved?' isMoved':''}">${esc(L('EN İYİ','BEST'))}</span>`:''}${isAppr?`<span class="pdApprovedTag">${esc(L('ONAYLI','APPROVED'))}</span>`:''}</div>
+      <div class="pdCellTop">${prev!=null?`<s class="pdPrev" title="${esc(L('Önceki teklif','Previous offer'))}">${esc(kplain(prev))}</s>`:''}${isBest?`<span class="pdBestTag${ctx.moved?' isMoved':''}">${esc(L('EN İYİ','BEST'))}</span>`:''}${isAppr?`<span class="pdApprovedTag">${esc(L('ONAYLI','APPROVED'))}</span>`:''}${maxFobTagHtml(mf)}</div>
       <div class="pdCellMain">
-        <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(E.lineOptions(line).length?L(` · ${E.lineOptions(line).length} alternatif fiyat`,` · ${E.lineOptions(line).length} alternative prices`):'')+(who?` · ${whoText}`:''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
+        <input type="text" inputmode="decimal" class="pdCellInput" data-pd-input="${esc(line.id)}" data-r="${ctx.mi}" data-c="${ctx.ci}" value="${esc(value!=null?kplain(value):clean(line.price))}" placeholder="—" aria-label="${esc((isAppr?L('Onaylı · ','Approved · '):'')+L(`${label} teklif fiyatı`,`${label} quotation price`)+(E.lineOptions(line).length?L(` · ${E.lineOptions(line).length} alternatif fiyat`,` · ${E.lineOptions(line).length} alternative prices`):'')+(who?` · ${whoText}`:'')+(mf&&mf.pos!=='under'?` · ${mf.pos==='over'?L('azami FOB üstünde','above max FOB'):L('azami FOB sınırında','at max FOB')}`:''))}" ${ctx.canEdit&&!dropped?'':'disabled'}>
         <button type="button" class="pdApprove${isAppr?' isOn':''}" data-pd-approve="${esc(line.id)}" tabindex="-1" aria-pressed="${isAppr?'true':'false'}" ${ctx.canEdit&&!dropped&&value!=null?'':'disabled'} title="${esc(isAppr?L('Onayı kaldır (A)','Remove approval (A)'):L('Onayla (A)','Approve (A)'))}" aria-label="${esc((isAppr?L('Onayı kaldır: ','Remove approval: '):L('Onayla: ','Approve: '))+label)}"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></button>
       </div>
       <div class="pdCellOpt"${who?` data-who="${esc(who.initials)}"`:''}>${optionBadgeHtml(line,label,ctx.canEdit)}</div>${isAppr?`<span class="pdApprovedMark" aria-hidden="true">${esc(L('ONAYLI','APPROVED'))}</span>`:''}${historyTag}${carriedTag}
@@ -387,6 +388,160 @@
     if(!info.row||!lfl?.combinedText)return '—';
     try{return clipboardLabel(lfl.combinedText(info.row,REF_KEYS))||'—';}catch(_){return '—';}
   }
+  /* ---------------- Azami FOB (hedef PSF / hedef markup) ----------------
+     Formül yalnız BLMaxFobEngine.compute'tadır. Burada girdiler Koleksiyon
+     satırının KENDİ kaynaklarından toplanır, böylece kıyas Koleksiyon landed
+     hesabıyla aynı tabanda kalır: kur kolAutoFx (Ex-Factory ayı), landed
+     çarpanı satırın YD çarpanı ya da ortak yurtdışı varsayılanı, Non-DTR /
+     royalty / hologram / eksik lisans kuralı Koleksiyon'un landed girdileri.
+     Hedef PSF ve markup talebin maxFob planındadır (talep varsayılanı + model
+     ezmesi). Değer modelin satır bilgisiyle (infoCache) bir kez hesaplanır. */
+  const MF=()=>window.BLMaxFobEngine||null;
+  const maxFobPlans=new WeakMap();
+  function maxFobPlan(req){
+    const M=MF();if(!M)return null;const raw=req&&req.maxFob;if(!raw||typeof raw!=='object')return M.normalizePlan(null);
+    let plan=maxFobPlans.get(raw);if(!plan){plan=M.normalizePlan(raw);maxFobPlans.set(raw,plan);}return plan;
+  }
+  const kolNum=value=>{if(typeof kolParseMoneyNum==='function')return kolParseMoneyNum(value);const n=MF()?.num(value);return n==null?NaN:n;};
+  function maxFobOf(req,model,info){
+    if(info.maxFob!==undefined)return info.maxFob;
+    const M=MF();if(!M||req.source!=='collection'){info.maxFob=null;return null;}
+    const targets=M.resolveTargets(maxFobPlan(req),model.modelKey),row=info.row;
+    if(!row){info.maxFob={ok:false,value:null,missing:['collectionRow'],steps:[],targets};return info.maxFob;}
+    let fxInfo=null;try{fxInfo=typeof kolAutoFx==='function'?kolAutoFx(row,true):null;}catch(_){fxInfo=null;}
+    const own=kolNum(row.ydLandedMult),multManual=Number.isFinite(own)&&own>0;
+    let fallback=null;try{fallback=typeof kolDefaultLandedMultipliers==='function'?kolDefaultLandedMultipliers().overseas:null;}catch(_){fallback=null;}
+    const licensed=typeof kolLandedIsNonDtr==='function'?kolLandedIsNonDtr(row):Boolean(clean(row.licensor)&&E.keyOf(row.licensor)!=='DTR');
+    let ruleMissing=false;try{ruleMissing=typeof kolLicenseRuleMissing==='function'?Boolean(kolLicenseRuleMissing(row)):false;}catch(_){ruleMissing=true;}
+    // Koleksiyon landed hesabıyla aynı okuma: kural varken boş royalty/hologram 0'dır (kolLandedPriceWithCosts).
+    const royalty=kolNum(row.royalty),hologram=kolNum(row.hologramCost);
+    const result=M.compute({psf:targets.psf,markup:targets.markup,vatPct:targets.vatPct,psfIncludesVat:targets.psfIncludesVat,markupBasis:targets.markupBasis,
+      fx:fxInfo&&fxInfo.rate,landedMultiplier:multManual?own:fallback,licensed,royaltyPct:Number.isFinite(royalty)&&royalty>0?royalty:0,hologram:Number.isFinite(hologram)&&hologram>0?hologram:0,ruleMissing});
+    info.maxFob={...result,targets,fxInfo,multManual};
+    return info.maxFob;
+  }
+  const tryMoney=value=>Number.isFinite(value)?'₺'+kplain(value):'—';
+  // Oran/yüzde/kur, matris para biçimiyle aynı yazımda (dilden bağımsız ondalık virgül; bkz. kformat).
+  const fnumFormat=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:4});
+  const fnum=value=>Number.isFinite(value)?fnumFormat.format(value):'—';
+  const ratioText=value=>Number.isFinite(value)?'×'+fnum(value):'—';
+  function maxFobMissingText(r){
+    const names={collectionRow:L('Koleksiyon satırı','Collection row'),psf:L('hedef PSF','target PSF'),markup:L('hedef markup','target markup'),vat:L('KDV oranı','VAT rate'),fx:L('USD/TRY kuru','USD/TRY rate'),landedMultiplier:L('landed çarpanı','landed multiplier'),royalty:L('lisans royalty kuralı','license royalty rule')};
+    if(r.reason==='nonPositive')return L('Sınır sıfırın altında (hologram/royalty hedefi aşıyor)','Limit below zero (hologram/royalty exceed the target)');
+    return L('Kaynak yok: ','No source: ')+(r.missing||[]).map(key=>names[key]||key).join(', ');
+  }
+  function maxFobAssumptionText(r){
+    const t=r.targets||{};
+    return L(`Varsayım: KDV %${fnum(t.vatPct)} · PSF ${t.psfIncludesVat?'KDV dahil':'KDV hariç'} · markup = KDV hariç PSF ÷ ${t.markupBasis==='fob'?'FOB':'landed maliyet'} · kur = Ex-Factory ayı USD/TRY · landed çarpanı = Koleksiyon YD`,
+      `Assumption: VAT ${fnum(t.vatPct)}% · PSF ${t.psfIncludesVat?'incl. VAT':'excl. VAT'} · markup = PSF excl. VAT ÷ ${t.markupBasis==='fob'?'FOB':'landed cost'} · FX = Ex-Factory month USD/TRY · landed multiplier = Collection overseas`);
+  }
+  function maxFobTip(r,model){
+    const t=r.targets||{},src=key=>t[key+'Source']==='model'?L('model','model'):t[key+'Source']==='request'?L('talep varsayılanı','request default'):L('girilmedi','not entered');
+    const lines=[L('Hedef markup’a göre azami FOB (Supp. FOB tabanı)','Max FOB at target markup (supplier FOB basis)')];
+    if(!r.ok)lines.push(maxFobMissingText(r));
+    const step=key=>(r.steps||[]).find(item=>item.key===key);
+    if(r.steps&&r.steps.length){
+      const exVat=step('exVat'),landedTry=step('landedTry'),landedUsd=step('landedUsd'),finalFob=step('finalFob'),supp=step('supplierFob');
+      lines.push(`1. PSF: ${tryMoney(t.psf)} (${src('psf')})`);
+      lines.push(exVat.skipped?L('2. KDV: PSF KDV hariç girildi','2. VAT: PSF entered excl. VAT'):`2. ${L('KDV hariç','Excl. VAT')} (÷${fnum(1+exVat.vatPct/100)}): ${tryMoney(exVat.value)}`);
+      if(landedTry){
+        lines.push(`3. Markup (÷${fnum(landedTry.markup)} · ${src('markup')}): ${L('landed maliyet','landed cost')} ${tryMoney(landedTry.value)}`);
+        lines.push(`4. ${L('Kur','FX')} (÷${fnum(landedUsd.fx)}${r.fxInfo&&r.fxInfo.resolvedMonth?` · ${r.fxInfo.resolvedMonth}`:''}): ${kmoney(landedUsd.value)}`);
+        lines.push(`5. ${L('Landed çarpanı','Landed multiplier')} (÷${fnum(finalFob.multiplier)} · ${r.multManual?L('satır','row'):L('YD varsayılanı','overseas default')}): FOB ${kmoney(finalFob.value)}`);
+      }else{
+        lines.push(`3. Markup (÷${fnum(landedUsd.markup)} · ${src('markup')}) · ${L('Kur','FX')} (÷${fnum(landedUsd.fx)}): FOB ${kmoney(landedUsd.value)}`);
+        lines.push(L('4. Landed çarpanı: markup FOB tabanında, uygulanmaz','4. Landed multiplier: markup on FOB basis, not applied'));
+      }
+      if(supp)lines.push(supp.skipped?L(`6. Lisanssız (DTR): Supp. FOB = FOB ${kmoney(supp.value)}`,`6. Not licensed (DTR): supplier FOB = FOB ${kmoney(supp.value)}`):L(`6. Royalty %${fnum(supp.royaltyPct)} + hologram ${kmoney(supp.hologram)} çıkarılır → Supp. FOB ${kmoney(supp.value)}`,`6. Royalty ${fnum(supp.royaltyPct)}% + hologram ${kmoney(supp.hologram)} removed → supplier FOB ${kmoney(supp.value)}`));
+    }
+    if(r.ok&&model){
+      const M=MF();
+      model.lines.filter(line=>line&&!line.dropped&&E.price(line.price)!=null).forEach(line=>{const v=E.price(line.price),pos=M.compare(v,r.value),gap=E.pct(v,r.value);lines.push(`${clean(line.manufacturer)}: ${kmoney(v)} · ${pos==='over'?L(`sınırın üstünde ${pctText(gap)}`,`above the limit ${pctText(gap)}`):pos==='at'?L('sınırda','at the limit'):L(`sınırın altında ${pctText(gap)}`,`below the limit ${pctText(gap)}`)}`);});
+    }
+    lines.push(maxFobAssumptionText(r));
+    return lines.join('\n');
+  }
+  function maxFobCellHtml(req,model,info,canEdit){
+    const r=maxFobOf(req,model,info),attrs=` data-pd-maxfob="${esc(model.modelKey)}"`;
+    const edit=canEdit&&r?`<button type="button" class="pdMaxFobEdit" data-pd-maxfob-edit="${esc(model.modelKey)}" tabindex="-1" title="${esc(L('Bu modelin hedef PSF / markup değerini düzenle','Edit this model’s target PSF / markup'))}" aria-label="${esc(L(`${info.model}: azami FOB hedefini düzenle`,`${info.model}: edit max FOB target`))}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button>`:'';
+    if(!r)return `<td class="pdNum pdMaxFobCol"${attrs}><span class="blCellNone">—</span></td>`;
+    // Formül ipucu çizimde değil, üzerine gelince üretilir (maxFobTitle): çizim yolu ucuz kalır.
+    if(!r.ok)return `<td class="pdMaxFobCol isMissing"${attrs}><div class="pdMaxFobBody"><span class="blCellNone">${esc(maxFobMissingText(r))}</span></div>${edit}</td>`;
+    const M=MF(),counts={over:0,at:0,under:0};
+    model.lines.forEach(line=>{if(!line||line.dropped)return;const pos=M.compare(E.price(line.price),r.value);if(pos)counts[pos]++;});
+    const own=r.targets.psfSource==='model'||r.targets.markupSource==='model';
+    const meta=`${tryMoney(r.targets.psf)} · ${ratioText(r.targets.markup)}${own?` <em class="pdMaxFobOwn" title="${esc(L('Model düzeyinde ezilmiş hedef','Target overridden for this model'))}">${esc(L('model','model'))}</em>`:''}`;
+    const tags=[counts.over?`<span class="pdMaxPos" data-pos="over">${esc(L(`${counts.over} üstünde`,`${counts.over} above`))}</span>`:'',counts.at?`<span class="pdMaxPos" data-pos="at">${esc(L(`${counts.at} sınırda`,`${counts.at} at limit`))}</span>`:'',counts.under?`<span class="pdMaxPos" data-pos="under">${esc(L(`${counts.under} altında`,`${counts.under} below`))}</span>`:''].join('');
+    return `<td class="pdMaxFobCol"${attrs}><div class="pdMaxFobBody"><span class="pdMaxFobTop"><b class="blCellValue">${esc(kmoney(r.value))}</b><span class="pdAssumeTag">${esc(L('Varsayım','Assumption'))}</span></span><span class="pdMaxFobMeta">${meta}</span>${tags?`<span class="pdMaxFobCounts">${tags}</span>`:''}</div>${edit}</td>`;
+  }
+  function maxFobTitle(host,td){
+    if(!td||td.title)return;
+    const view=matrixViews.get(host),req=view&&view.req,model=req&&E.requestMatrix(req).models.find(entry=>entry.modelKey===td.dataset.pdMaxfob);if(!model)return;
+    const r=maxFobOf(req,model,lineInfo(req,model.first));if(r)td.title=maxFobTip(r,model);
+  }
+  function maxFobText(req,model,info){
+    const r=maxFobOf(req,model,info);if(!r)return '—';
+    return r.ok?kmoney(r.value):maxFobMissingText(r);
+  }
+  /* Teklif hücresindeki konum: aşan teklif ayrı bir işaret alır (olağan dışı
+     fiyat uyarısından bağımsız; ikisi aynı hücrede birlikte görünebilir). */
+  function maxFobPosition(req,model,info,value){
+    const r=value!=null?maxFobOf(req,model,info):null;
+    if(!r||!r.ok)return null;
+    const pos=MF().compare(value,r.value);
+    return pos?{pos,limit:r.value,gap:E.pct(value,r.value)}:null;
+  }
+  function maxFobTagHtml(mf){
+    if(!mf||mf.pos==='under')return '';
+    const text=mf.pos==='over'?L(`SINIR ${pctText(mf.gap)}`,`LIMIT ${pctText(mf.gap)}`):L('SINIRDA','AT LIMIT');
+    const tip=mf.pos==='over'?L(`Azami FOB ${kmoney(mf.limit)} sınırının üstünde (${pctText(mf.gap)})`,`Above the max FOB limit ${kmoney(mf.limit)} (${pctText(mf.gap)})`):L(`Azami FOB sınırına eşit (${kmoney(mf.limit)})`,`Equal to the max FOB limit (${kmoney(mf.limit)})`);
+    return `<span class="pdMaxTag" data-pos="${mf.pos}" title="${esc(tip)}">${esc(text)}</span>`;
+  }
+  /* Hedef paneli: talep varsayılanı (PSF, markup), varsayım parametreleri ve
+     (hücreden açıldıysa) model ezmesi. Kayıt dar /max-fob ucuna gider. */
+  function openMaxFobPanel(host,req,modelKey){
+    const api=Q(),M=MF(),panel=host.querySelector('[data-pd-maxfob-panel]');if(!api||!M||!panel)return;
+    if(!panel.hidden&&panel.dataset.pdMaxfobModel===clean(modelKey)){panel.hidden=true;return;}
+    closeSiblingPanels(host,panel);
+    const canEdit=api.canEdit(req),dis=canEdit?'':'disabled',plan=maxFobPlan(req),own=modelKey?(plan.models[modelKey]||{}):null;
+    const model=modelKey?E.requestMatrix(req).models.find(entry=>entry.modelKey===modelKey):null,name=model?lineInfo(req,model.first).model:'';
+    const field=(key,label,value,placeholder,hint)=>`<label class="pdMaxFobField"><span>${esc(label)}</span><input type="text" inputmode="decimal" data-pd-mf="${key}" value="${esc(value!=null?String(value).replace('.',','):'')}" placeholder="${esc(placeholder||'—')}" ${dis}>${hint?`<small>${esc(hint)}</small>`:''}</label>`;
+    panel.innerHTML=`<div class="pdPanelHead"><b>${esc(L('Azami FOB hedefi','Max FOB target'))}${name?` · ${esc(name)}`:''}</b><span>${esc(L('Hedef satış fiyatı (PSF) ve hedef markup ile verilebilecek en yüksek tedarikçi FOB’u. Teklifler bu sınırla aynı tabanda (Supp. FOB) kıyaslanır; lisanslı modelde royalty ve hologram Koleksiyon kuralıyla düşülür. Değerler bu fiyat talebinde herkesle paylaşılır.','The highest supplier FOB allowed by the target selling price (PSF) and target markup. Quotes are compared on the same basis (supplier FOB); for licensed models royalty and hologram are removed with the Collection rule. Values are shared with everyone on this quotation request.'))}</span></div>
+      <div class="pdMaxFobGrid">
+        <fieldset class="pdMaxFobSet"><legend>${esc(L('Talep varsayılanı','Request default'))}</legend>${field('psf',L('Hedef PSF (₺)','Target PSF (TRY)'),plan.psf,'',L('Etiket fiyatı','Retail price'))}${field('markup',L('Hedef markup (×)','Target markup (×)'),plan.markup,'',L('ör. 2,5','e.g. 2.5'))}</fieldset>
+        ${modelKey?`<fieldset class="pdMaxFobSet"><legend>${esc(L(`Model: ${name}`,`Model: ${name}`))}</legend>${field('modelPsf',L('PSF (₺)','PSF (TRY)'),own.psf,plan.psf!=null?kplain(plan.psf):'—',L('Boş: talep varsayılanı','Blank: request default'))}${field('modelMarkup',L('Markup (×)','Markup (×)'),own.markup,plan.markup!=null?fnum(plan.markup):'—',L('Boş: talep varsayılanı','Blank: request default'))}</fieldset>`:''}
+        <fieldset class="pdMaxFobSet isAssumption"><legend>${esc(L('Varsayımlar · ürün kararı bekliyor','Assumptions · pending product decision'))}</legend>${field('vatPct',L('KDV (%)','VAT (%)'),plan.vatPct,'')}
+          <label class="pdCheck"><input type="checkbox" data-pd-mf="psfIncludesVat" ${plan.psfIncludesVat?'checked':''} ${dis}><span>${esc(L('PSF KDV dahil','PSF includes VAT'))}</span></label>
+          <label class="pdMaxFobField"><span>${esc(L('Markup tabanı','Markup basis'))}</span><select data-pd-mf="markupBasis" ${dis}><option value="landed" ${plan.markupBasis==='landed'?'selected':''}>${esc(L('KDV hariç PSF ÷ landed maliyet','PSF excl. VAT ÷ landed cost'))}</option><option value="fob" ${plan.markupBasis==='fob'?'selected':''}>${esc(L('KDV hariç PSF ÷ FOB','PSF excl. VAT ÷ FOB'))}</option></select></label>
+          <small class="pdMaxFobNote">${esc(L('Kur: Koleksiyon satırının Ex-Factory ayı USD/TRY (Kur Tablosu). Landed çarpanı: satırın YD çarpanı, yoksa ortak yurtdışı varsayılanı. Royalty / hologram: Koleksiyon satırı.','FX: USD/TRY of the Collection row’s Ex-Factory month (FX table). Landed multiplier: the row’s overseas multiplier, otherwise the shared overseas default. Royalty / hologram: Collection row.'))}</small>
+        </fieldset>
+      </div>
+      <div class="pdPanelActions">${canEdit&&modelKey&&(own.psf!=null||own.markup!=null)?`<button type="button" class="tbtn" data-pd-mf-reset>${esc(L('Model ezmesini kaldır','Clear model override'))}</button>`:''}<span class="pdBarSpacer"></span><button type="button" class="tbtn" data-pd-mf-cancel>${esc(canEdit?L('Vazgeç','Cancel'):L('Kapat','Close'))}</button>${canEdit?`<button type="button" class="tbtn primary" data-pd-mf-save>${esc(L('Kaydet','Save'))}</button>`:''}</div>`;
+    panel.dataset.pdMaxfobModel=clean(modelKey);
+    const get=key=>panel.querySelector(`[data-pd-mf="${key}"]`);
+    const close=()=>{panel.hidden=true;};
+    const valid=(raw,check)=>{const text=clean(raw);return !text||check(text)!=null;};
+    const save=async patches=>{
+      for(const patch of patches)if(!(await api.setMaxFob(req,patch)))return false;
+      close();api.renderDetail();toast(L('Azami FOB hedefi kaydedildi.','Max FOB target saved.'));return true;
+    };
+    panel.querySelector('[data-pd-mf-cancel]')?.addEventListener('click',close);
+    panel.querySelector('[data-pd-mf-reset]')?.addEventListener('click',()=>void save([{modelKey,psf:null,markup:null}]));
+    panel.querySelector('[data-pd-mf-save]')?.addEventListener('click',()=>{
+      const psfOk=text=>M.normalizePlan({psf:text}).psf,markupOk=text=>M.normalizePlan({markup:text}).markup;
+      const vat=clean(get('vatPct').value),vatValue=M.num(vat);
+      for(const [key,check,message] of [['psf',psfOk,L('Geçerli bir PSF girin.','Enter a valid PSF.')],['markup',markupOk,L('Markup 1 ile 50 arasında olmalı.','Markup must be between 1 and 50.')],['modelPsf',psfOk,L('Geçerli bir PSF girin.','Enter a valid PSF.')],['modelMarkup',markupOk,L('Markup 1 ile 50 arasında olmalı.','Markup must be between 1 and 50.')]]){
+        const input=get(key);if(input&&!valid(input.value,check)){toast(message);input.focus();return;}
+      }
+      if(vatValue==null||vatValue<0||vatValue>100){toast(L('KDV 0 ile 100 arasında olmalı.','VAT must be between 0 and 100.'));get('vatPct').focus();return;}
+      const patches=[{psf:clean(get('psf').value)||null,markup:clean(get('markup').value)||null,vatPct:vatValue,psfIncludesVat:get('psfIncludesVat').checked,markupBasis:get('markupBasis').value}];
+      if(modelKey)patches.push({modelKey,psf:clean(get('modelPsf').value)||null,markup:clean(get('modelMarkup').value)||null});
+      void save(patches);
+    });
+    panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();close();}};
+    panel.hidden=false;playPanel(panel);
+    if(canEdit)(modelKey?get('modelPsf'):get('psf'))?.focus();
+  }
   /* Previous Season / LFL referansı Koleksiyon ile aynı oturum önbelleğinden
      okunur. Masa görünürken ve referans henüz yüklenmemişse tek istek atılır;
      yanıt gelince açık matrisler bir kez yeniden çizilir. */
@@ -480,7 +635,7 @@
      referanslar) kullanıcı başına, üretici sütunları talep başına gizlenir (her
      talebin üretici kümesi farklıdır). Gizli üretici teklif hesabından çıkmaz;
      yalnız matriste görünmez. Model sütunu gizlenemez. */
-  const HIDEABLE_FIXED=['summary','target','quotes','refs'];
+  const HIDEABLE_FIXED=['summary','target','quotes','maxfob','refs'];
   const matrixLayout=(()=>{
     const raw=store.get(MATRIX_LAYOUT_KEY,{})||{},sort=raw.sort,suppliers=raw.hiddenSuppliers&&typeof raw.hiddenSuppliers==='object'&&!Array.isArray(raw.hiddenSuppliers)?raw.hiddenSuppliers:{};
     return {widths:raw.widths&&typeof raw.widths==='object'&&!Array.isArray(raw.widths)?raw.widths:{},sort:sort&&typeof sort.key==='string'&&(sort.dir===1||sort.dir===-1)?{key:sort.key,dir:sort.dir}:null,
@@ -536,7 +691,12 @@
   }
   function clearMatrixFilters(req){if(req)matrixFilters.delete(req.id);}
   const filterButton=(dims,label,active)=>`<button type="button" class="thFilterBtn pdFilterBtn${active?' filterActive':''}" data-pd-filter="${esc(dims.join('|'))}" title="${esc(L(`${label} filtrele`,`Filter ${label}`))}" aria-label="${esc(L(`${label} filtrele`,`Filter ${label}`))}" aria-haspopup="dialog">▾</button>`;
-  const fixedShown=key=>!matrixLayout.hidden.includes(key);
+  /* Azami FOB sütunu yalnız talepte bir hedef planı varken görünür (plan yokken her satırda
+     "kaynak yok" gürültüsü olmasın); plan çubuktaki "Azami FOB hedefi" düğmesiyle açılır.
+     maxFobReq çizilen / kopyalanan talebi tutar (fixedShown talep parametresi almaz). */
+  let maxFobReq=null;
+  const maxFobActive=req=>Boolean(MF()&&req&&req.source==='collection'&&req.maxFob&&typeof req.maxFob==='object');
+  const fixedShown=key=>!matrixLayout.hidden.includes(key)&&(key!=='maxfob'||maxFobActive(maxFobReq));
   const supplierHidden=(req,name)=>Boolean(req&&(matrixLayout.hiddenSuppliers[req.id]||[]).some(item=>E.keyOf(item)===E.keyOf(name)));
   function setColumnHidden(req,key,hidden){
     if(key.startsWith('mfr:')){
@@ -557,7 +717,7 @@
   function matrixColumnsPanelHtml(req){
     if(!req||detailView(req)!=='matrix')return '';
     const api=Q(),summaryLabel=(api?.selectedColumns?.()||[]).filter(key=>key==='quantity'||key==='inStoreMonth').map(key=>api.columnLabel(key)).join(' / ');
-    const fixed=[...(summaryLabel?[['summary',summaryLabel]]:[]),['target',L('Hedef Fiyat','Target Price')],['quotes',L('Teklif & Onay','Quotes & Approval')],['refs',REF_KEYS.map(refLabel).join(' / ')]];
+    const fixed=[...(summaryLabel?[['summary',summaryLabel]]:[]),['target',L('Hedef Fiyat','Target Price')],['quotes',L('Teklif & Onay','Quotes & Approval')],...(maxFobActive(req)?[['maxfob',L('Azami FOB','Max FOB')]]:[]),['refs',REF_KEYS.map(refLabel).join(' / ')]];
     const suppliers=E.supplierScorecards(req).map(card=>['mfr:'+card.name,card.name]);
     const box=([key,label])=>`<label class="pdCheck"><input type="checkbox" data-pd-matrix-col="${esc(key)}" ${(key.startsWith('mfr:')?supplierHidden(req,key.slice(4)):!fixedShown(key))?'':'checked'}><span>${esc(label)}</span></label>`;
     return `<div class="pdPanelHead"><b>${esc(L('Matris sütunları','Matrix columns'))}</b><span>${esc(L('İşareti kaldırılan sütun gizlenir; teklif ve onay hesapları değişmez. Üretici seçimi bu talep için saklanır.','Unchecked columns are hidden; quotation and approval calculations do not change. Manufacturer choices are saved for this request.'))}</span></div>
@@ -567,14 +727,14 @@
     if(!req||!panel)return;
     panel.querySelectorAll('[data-pd-matrix-col]').forEach(box=>setColumnHidden(req,box.dataset.pdMatrixCol,!box.checked));
   }
-  const COL_DEFAULT={model:208,summary:104,target:88,quotes:268,refs:124,ctx:150,mfr:104,other:104,add:124};
-  const COL_MIN={model:120,summary:72,target:72,quotes:150,refs:96,ctx:64,mfr:72,other:72,add:96};
+  const COL_DEFAULT={model:208,summary:104,target:88,quotes:268,maxfob:132,refs:124,ctx:150,mfr:104,other:104,add:124};
+  const COL_MIN={model:120,summary:72,target:72,quotes:150,maxfob:96,refs:96,ctx:64,mfr:72,other:72,add:96};
   // Yalnız Model sütunu dondurulur; tablonun geri kalanı yatayda kayar.
   const STICKY_COLS=['model'];
   const colKind=key=>key.startsWith('ctx:')?'ctx':key.startsWith('mfr:')?'mfr':key;
   function colWidth(key){const kind=colKind(key),min=COL_MIN[kind]||64,saved=Number(matrixLayout.widths[key]);return Number.isFinite(saved)&&saved>0?Math.max(min,Math.min(900,Math.round(saved))):(COL_DEFAULT[kind]||120);}
   function matrixColumnKeys(context,layout,canEdit){
-    return ['model',...(context.summary.length?['summary']:[]),...['target','quotes','refs'].filter(fixedShown),...context.extra.map(key=>'ctx:'+key),...layout.visible.map(card=>'mfr:'+card.name),...(layout.other.length?['other']:[]),...(canEdit?['add']:[])];
+    return ['model',...(context.summary.length?['summary']:[]),...['target','quotes','maxfob','refs'].filter(fixedShown),...context.extra.map(key=>'ctx:'+key),...layout.visible.map(card=>'mfr:'+card.name),...(layout.other.length?['other']:[]),...(canEdit?['add']:[])];
   }
   function matrixGeometry(keys){
     let total=0,left=0;const lefts={};
@@ -599,6 +759,7 @@
     if(key==='model')return info.model;
     if(key==='target')return info.target;
     if(key==='quotes'){const stats=E.rowStats(model.lines),main=stats.approved&&stats.approved.price!=null?stats.approved:stats.best;return main?main.price:null;}
+    if(key==='maxfob'){const r=maxFobOf(req,model,info);return r&&r.ok?r.value:null;}
     if(key.startsWith('ref:')){
       const lfl=window.BLCollectionLfl;if(!info.row||!lfl?.model)return null;
       try{const m=lfl.model(info.row,lfl.modeForKey(key.slice(4)));return m.reference&&Number.isFinite(m.percent)?m.percent:null;}catch(_){return null;}
@@ -624,7 +785,7 @@
     return items.map(item=>item.model);
   }
   function sortKeysFor(context,layout){
-    return new Set(['model',...['target','quotes'].filter(fixedShown),...(fixedShown('refs')?REF_KEYS.map(key=>'ref:'+key):[]),...context.summary.map(key=>'field:'+key),...context.extra.map(key=>'field:'+key),...layout.visible.map(card=>'mfr:'+card.name)]);
+    return new Set(['model',...['target','quotes','maxfob'].filter(fixedShown),...(fixedShown('refs')?REF_KEYS.map(key=>'ref:'+key):[]),...context.summary.map(key=>'field:'+key),...context.extra.map(key=>'field:'+key),...layout.visible.map(card=>'mfr:'+card.name)]);
   }
   function cycleSort(key){
     const sort=matrixLayout.sort;
@@ -633,6 +794,7 @@
   }
   const matrixViews=new WeakMap(),matrixScrollViews=new WeakMap();
   function matrixRowsHtml(req,matrix,ctx){
+    maxFobReq=req;
     const api=Q(),prevBest=state.lastBest.get(req.id)||new Map(),nextBest=new Map(prevBest),start=ctx.start||0,palette=ctx.palette||teamPaletteNow();
     const html=matrix.models.slice(start,ctx.end??matrix.models.length).map((model,index)=>{
       const mi=start+index;
@@ -646,7 +808,7 @@
       return `<tr data-pd-model="${esc(model.modelKey)}" data-pd-row="${mi}" aria-rowindex="${mi+2}"${rowClass?` class="${rowClass}"`:''}${picked?' aria-selected="true"':''}>
         <th scope="row" class="pdModelCell"><div class="pdModel"><input type="checkbox" class="rowChk pdRowChk" data-pd-select="${esc(model.modelKey)}" tabindex="-1"${picked?' checked':''} aria-label="${esc(L(`${info.model} modelini seç`,`Select model ${info.model}`))}">${thumbHtml(req,model.first)}<div class="pdModelText"><b title="${esc(info.model)}">${esc(info.model)}</b><span title="${esc(meta)}">${esc(meta||'—')}</span>${context.selected.includes('fabric')?`<small title="${esc(info.fabric)}">${esc(info.fabric||'—')}</small>`:''}</div></div></th>
         ${context.summary.length?`<td class="pdSummary"><span title="${esc(matrixSummaryText(req,model.first,context))}">${context.summary.map(key=>`<b>${esc(api.fieldValue(req,model.first,key)||'—')}</b>`).join('')}</span></td>`:''}
-        ${fixedShown('target')?targetCellHtml(req,model,info,ctx.canEdit):''}${fixedShown('quotes')?quotesCellHtml(model,info,stats):''}${fixedShown('refs')?refsCellHtml(model,info):''}
+        ${fixedShown('target')?targetCellHtml(req,model,info,ctx.canEdit):''}${fixedShown('quotes')?quotesCellHtml(model,info,stats):''}${fixedShown('maxfob')?maxFobCellHtml(req,model,info,ctx.canEdit):''}${fixedShown('refs')?refsCellHtml(model,info):''}
         ${matrixExtraCells(req,model.first,context)}${cells.join('')}${ctx.canEdit?'<td class="pdAddMfrCell" aria-hidden="true"></td>':''}
       </tr>`;
     }).join('');
@@ -660,6 +822,7 @@
   // Clipboard values come from the complete request, including unmounted rows.
   // Keep the native matrix's plain-text layout for existing Excel workflows.
   function matrixClipboardText(req,ctx,{start=0,end=ctx.matrix.models.length,headers=true}={}){
+    maxFobReq=req;
     const {matrix}=ctx;let text=headers?matrixClipboardHeaderParts(req,ctx).join(''):'';
     for(let index=start;index<end;index++){
       const parts=matrixClipboardRowParts(req,matrix.models[index],ctx);
@@ -668,9 +831,9 @@
     return text;
   }
   // Kopyalanan sabit sütunlar görünen sütunlarla birebir hizalıdır.
-  function fixedClip(target,quotes,refs){return [['target',target],['quotes',quotes],['refs',refs]].filter(([key])=>fixedShown(key)).map(([,text])=>text);}
+  function fixedClip(target,quotes,refs,maxfob=''){return [['target',target],['quotes',quotes],['maxfob',maxfob],['refs',refs]].filter(([key])=>fixedShown(key)).map(([,text])=>text);}
   function matrixClipboardHeaderParts(req,ctx){
-    const cards=E.supplierScorecards(req),other=ctx.other||ctx.layout?.other||[],parts=[L('Model','Model')+'\t',...(matrixContext().summary.length?[matrixContext().summary.map(key=>Q().columnLabel(key)).join(' / ')+'\t']:[]),...fixedClip(L('Hedef Fiyat','Target Price'),L('Teklif & Onay','Quotes & Approval'),REF_KEYS.map(refLabel).join(' / ')).map(text=>text+'\t')];
+    const cards=E.supplierScorecards(req),other=ctx.other||ctx.layout?.other||[],parts=[L('Model','Model')+'\t',...(matrixContext().summary.length?[matrixContext().summary.map(key=>Q().columnLabel(key)).join(' / ')+'\t']:[]),...fixedClip(L('Hedef Fiyat','Target Price'),L('Teklif & Onay','Quotes & Approval'),REF_KEYS.map(refLabel).join(' / '),L('Azami FOB','Max FOB')).map(text=>text+'\t')];
     parts.push(...matrixContext().extra.map(key=>Q().columnLabel(key)+'\t'));
     for(const name of ctx.matrix.manufacturers){const card=cards.find(card=>card.name===name);parts.push(`${clipboardLabel(name)}\n${card.models}/${card.total} · ${card.wins} ${L('en iyi','best')}\n${pctText(card.modelIndex)}\n`);}
     if(other.length)parts.push(L(`Diğer (${other.length})`,`Other (${other.length})`)+(ctx.canEdit?'\t':'\n'));if(ctx.canEdit)parts.push(L('Üretici','Manufacturer')+'\n');return parts;
@@ -679,7 +842,7 @@
     const {matrix,canEdit}=ctx,other=ctx.other||ctx.layout?.other||[],info=lineInfo(req,model.first),stats=E.rowStats(model.lines);
     const context=matrixContext(),meta=clipboardLabel(modelMeta(info)||'—');
     const imagePrefix=/<img\b/i.test(thumbHtml(req,model.first))?'\n':'';
-    const parts=[`${imagePrefix}${clipboardLabel(info.model)}\n${meta}\n${context.selected.includes('fabric')?clipboardLabel(info.fabric||'—')+'\n':''}`, ...(context.summary.length?[clipboardLabel(matrixSummaryText(req,model.first,context))+'\t']:[]),...fixedClip(info.target!=null?kmoney(info.target):'—',fixedShown('quotes')?quotesText(model,info,stats):'',fixedShown('refs')?refsText(info):'').map(text=>text+'\t')];
+    const parts=[`${imagePrefix}${clipboardLabel(info.model)}\n${meta}\n${context.selected.includes('fabric')?clipboardLabel(info.fabric||'—')+'\n':''}`, ...(context.summary.length?[clipboardLabel(matrixSummaryText(req,model.first,context))+'\t']:[]),...fixedClip(info.target!=null?kmoney(info.target):'—',fixedShown('quotes')?quotesText(model,info,stats):'',fixedShown('refs')?refsText(info):'',fixedShown('maxfob')?maxFobText(req,model,info):'').map(text=>text+'\t')];
     parts.push(...context.extra.map(key=>clipboardLabel(Q().fieldValue(req,model.first,key)||'—')+'\t'));
     for(const name of matrix.manufacturers){
       const line=model.cell(name);if(!line){parts.push(canEdit?'\n—\n':'—\n');continue;}
@@ -764,7 +927,8 @@
     return true;
   }
   function matrixClipboardHtml(view,start=0,end=view.matrix.models.length,includeHeaders=true){
-    const cards=E.supplierScorecards(view.req),headers=[L('Model','Model'),...(matrixContext().summary.length?[matrixContext().summary.map(key=>Q().columnLabel(key)).join(' / ')]:[]),...fixedClip(L('Hedef Fiyat','Target Price'),L('Teklif & Onay','Quotes & Approval'),REF_KEYS.map(refLabel).join(' / ')),...matrixContext().extra.map(key=>Q().columnLabel(key)),...view.matrix.manufacturers.map(name=>{const card=cards.find(card=>card.name===name);return `${clipboardLabel(name)}\n${card.models}/${card.total} · ${card.wins} ${L('en iyi','best')}\n${pctText(card.modelIndex)}`;})];
+    maxFobReq=view.req;
+    const cards=E.supplierScorecards(view.req),headers=[L('Model','Model'),...(matrixContext().summary.length?[matrixContext().summary.map(key=>Q().columnLabel(key)).join(' / ')]:[]),...fixedClip(L('Hedef Fiyat','Target Price'),L('Teklif & Onay','Quotes & Approval'),REF_KEYS.map(refLabel).join(' / '),L('Azami FOB','Max FOB')),...matrixContext().extra.map(key=>Q().columnLabel(key)),...view.matrix.manufacturers.map(name=>{const card=cards.find(card=>card.name===name);return `${clipboardLabel(name)}\n${card.models}/${card.total} · ${card.wins} ${L('en iyi','best')}\n${pctText(card.modelIndex)}`;})];
     if(view.other.length)headers.push(L(`Diğer (${view.other.length})`,`Other (${view.other.length})`));if(view.canEdit)headers.push(L('Üretici','Manufacturer'));
     const cell=value=>esc(value.trim()).replace(/\n/g,'<br>');
     const image=model=>{const html=thumbHtml(view.req,model.first),src=html.match(/\sdata-src="([^"]*)"/)?.[1];return src?html.replace(/\ssrc="[^"]*"/,' src="'+src+'"'):html;};
@@ -950,6 +1114,7 @@
   }
   function renderMatrixContent(host,req){
     const api=Q();if(!host||!req||!api)return;
+    maxFobReq=req;
     infoCache=new WeakMap();
     const canEdit=api.canEdit(req),layout=E.supplierLayout(visibleSupplierCards(req),Boolean(state.expandedSuppliers[req.id])),matrix={...E.requestMatrix(req),manufacturers:layout.visible.map(s=>s.name)};
     const headHtml=new Map(layout.visible.map(card=>[card.key,supplierHeadHtml(card)]));
@@ -972,11 +1137,12 @@
     pruneSelection(req,matrix.models);
     host.innerHTML=`<div class="pdMatrixBar">
         <span class="pdSelectionTargets" hidden><button type="button" id="pdCopySelectedBtn" data-pd-copy-selected>${esc(L('Seçili modelleri kopyala','Copy selected models'))}</button>${canEdit?`<button type="button" id="pdDeleteSelectedBtn" data-pd-delete-selected>${esc(L('Seçili modelleri sil','Delete selected models'))}</button>`:''}</span>
-        <span class="pdLegend" title="${esc(L('Yeşil dolu hücre onaylı fiyattır; açık yeşil, onay verilmemiş satırdaki en iyi tekliftir.','A solid green cell is the approved price; light green is the best offer in a row without approval.'))}"><i class="pdLegendAppr"></i>${esc(L('Onaylı','Approved'))}<i class="pdLegendBest"></i>${esc(L('En iyi','Best'))}<i class="pdLegendOut"></i>${esc(L('Olağan dışı','Unusual'))}</span>
+        <span class="pdLegend" title="${esc(L('Yeşil dolu hücre onaylı fiyattır; açık yeşil, onay verilmemiş satırdaki en iyi tekliftir.','A solid green cell is the approved price; light green is the best offer in a row without approval.'))}"><i class="pdLegendAppr"></i>${esc(L('Onaylı','Approved'))}<i class="pdLegendBest"></i>${esc(L('En iyi','Best'))}<i class="pdLegendOut"></i>${esc(L('Olağan dışı','Unusual'))}${maxFobActive(req)?`<i class="pdLegendOverMax"></i>${esc(L('Azami FOB üstü','Above max FOB'))}`:''}</span>
         <span class="pdApprovalProgress${allModels.length&&approvedModels===allModels.length?' isComplete':''}" data-pd-approval-progress title="${esc(L('Onaylı fiyatı olan model sayısı','Models with an approved price'))}">${esc(L(`${approvedModels}/${allModels.length} model onaylı`,`${approvedModels}/${allModels.length} models approved`))}</span>
         <button type="button" class="tbtn pdFilterToggle${matrixLayout.unapprovedOnly?' isActive':''}" data-pd-unapproved aria-pressed="${matrixLayout.unapprovedOnly?'true':'false'}" title="${esc(matrixLayout.unapprovedOnly?L('Tüm modelleri göster','Show all models'):L('Yalnız onaylı fiyatı olmayan modelleri göster','Show only models without an approved price'))}">${esc(L(`Yalnız onaysız (${openModels})`,`Unapproved only (${openModels})`))}</button>
         ${activeFilters.length?`<button type="button" class="tbtn pdFilterToggle isActive" data-pd-clear-filters title="${esc(activeFilters.map(([dim,values])=>`${matrixFilterLabel(dim)}: ${[...values].map(value=>value||L('(boş)','(blank)')).join(', ')}`).join('\n'))}">${esc(L(`${activeFilters.length} filtre · ${matrix.models.length}/${allModels.length} model · temizle`,`${activeFilters.length} filter(s) · ${matrix.models.length}/${allModels.length} models · clear`))}</button>`:''}
         ${hiddenColumnCount(req)?`<button type="button" class="tbtn" data-pd-show-hidden title="${esc(L('Gizlenen sütunları yeniden göster','Show the hidden columns again'))}">${esc(L(`${hiddenColumnCount(req)} gizli sütun · göster`,`${hiddenColumnCount(req)} hidden column(s) · show`))}</button>`:''}
+        ${MF()&&req.source==='collection'?`<button type="button" class="tbtn" data-pd-maxfob-open title="${esc(L('Hedef PSF / markup ve varsayımlar (talep düzeyi)','Target PSF / markup and assumptions (request level)'))}"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg>${esc(L('Azami FOB hedefi','Max FOB target'))}</button>`:''}
         <span class="pdBarSpacer"></span>
         <span class="pdSyncStatus" data-pd-sync role="status" aria-live="polite">${syncStatusHtml()}</span>
         <span class="pdHintsBtn" tabindex="0" role="note" title="${esc(hintsText)}" aria-label="${esc(L('Klavye kısayolları','Keyboard shortcuts')+': '+hintsText.replace(/\n/g,' · '))}">${esc(L('Kısayollar','Shortcuts'))}</span>
@@ -988,9 +1154,10 @@
       <div class="pdImportPanel" data-pd-import-panel hidden></div>
       <div class="pdMfrPanel" data-pd-mfr-panel hidden></div>
       <div class="pdOptionsPanel" data-pd-options-panel hidden></div>
+      <div class="pdOptionsPanel pdMaxFobPanel" data-pd-maxfob-panel hidden></div>
       <div class="pdMatrixScroll" tabindex="0"><table class="pdMatrix" style="${matrixTableStyle(columnKeys)}" aria-rowcount="${matrix.models.length+1}" aria-colcount="${columnKeys.length}" aria-label="${esc(L('Model × üretici teklif matrisi','Model × manufacturer quotation matrix'))}">
         <colgroup>${columnKeys.map(key=>`<col data-pd-col="${esc(key)}" style="width:${colWidth(key)}px">`).join('')}</colgroup>
-        <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}><span class="pdSelectAllWrap"><input type="checkbox" class="rowChk pdSelectAll" data-pd-select-all tabindex="-1" aria-label="${esc(L('Görünen tüm modelleri seç','Select all visible models'))}"></span>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
+        <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}><span class="pdSelectAllWrap"><input type="checkbox" class="rowChk pdSelectAll" data-pd-select-all tabindex="-1" aria-label="${esc(L('Görünen tüm modelleri seç','Select all visible models'))}"></span>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('maxfob')?`<th scope="col" class="pdNum pdMaxFobCol" title="${esc(L('Hedef PSF ve hedef markup’a göre verilebilecek en yüksek tedarikçi FOB’u (Supp. FOB tabanı). Formül ve varsayımlar hücre ipucundadır.','Highest supplier FOB allowed by the target PSF and target markup (supplier FOB basis). Formula and assumptions are in the cell tooltip.'))}"${ariaSort(['maxfob'])}>${sortLabel('maxfob',L('Azami FOB','Max FOB'))}${hideButton('maxfob',L('Azami FOB','Max FOB'))}${resizeHandle('maxfob')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
         <tbody>${matrix.models.length?matrixRowsHtml(req,matrix,{canEdit,other:layout.other,end:initialEnd})+(hinted&&matrix.models.length>initialEnd?`<tr class="pdVirtualSpacer" aria-hidden="true"><td colspan="${columnKeys.length}" style="height:${(matrix.models.length-initialEnd)*matrixHints.rowHeight}px"></td></tr>`:''):`<tr><td colspan="${columnKeys.length}"><div class="pricingEmptyState">${esc(!allModels.length?L('Bu talepte model yok.','There are no models in this request.'):activeFilters.length?L('Filtreyle eşleşen model yok. Sütun filtrelerini değiştirin ya da temizleyin.','No models match the filters. Change or clear the column filters.'):L('Onay bekleyen model kalmadı. Tümünü görmek için "Yalnız onaysız" filtresini kapatın.','No models are waiting for approval. Turn off "Unapproved only" to see all models.'))}</div></td></tr>`}</tbody>
       </table></div>`;
     host.querySelectorAll('[data-pd-supplier]').forEach(th=>{const body=th.querySelector('.pdMfrHeadBody');if(body&&headHtml.has(th.dataset.pdSupplier))body.__pdHtml=headHtml.get(th.dataset.pdSupplier);});
@@ -1001,7 +1168,7 @@
       const next=host.querySelector('.pdMatrixScroll');if(next)next.scrollLeft=left;
       host.querySelector('[data-pd-collapse],[data-pd-expand]')?.focus({preventScroll:true});
     }));
-    host.onmouseover=event=>enteredByTitle(host,event.target.closest?.('td.pdCell'));
+    host.onmouseover=event=>{enteredByTitle(host,event.target.closest?.('td.pdCell'));maxFobTitle(host,event.target.closest?.('td[data-pd-maxfob]'));};
     // Yazarken ve hücreler arasında ilerlerken sütunları yerinden oynatma.
     host.onfocusout=()=>setTimeout(()=>{
       if(host.dataset.pdOrderDirty!=='1'||host.contains(document.activeElement))return;
@@ -1065,6 +1232,7 @@
     return Q()?.withCollectionRead?Q().withCollectionRead(()=>refreshModelRowContent(host,req,modelKey)):refreshModelRowContent(host,req,modelKey);
   }
   function refreshModelRowContent(host,req,modelKey){
+    maxFobReq=req;
     const model=E.requestMatrix({...req,models:[],items:req.items.filter(item=>item.modelKey===modelKey)}).models[0];
     const tr=host.querySelector(`tr[data-pd-model="${CSS.escape(modelKey)}"]`);
     if(!model)return;
@@ -1097,6 +1265,7 @@
     });
     const swap=(selector,html)=>{const td=tr.querySelector(selector);if(!td)return;const tmp=document.createElement('tbody');tmp.innerHTML=`<tr>${html}</tr>`;const next=tmp.querySelector('td');if(next)td.replaceWith(next);};
     swap('td[data-pd-quotes]',quotesCellHtml(model,info,stats));
+    swap('td[data-pd-maxfob]',maxFobCellHtml(req,model,info,Q().canEdit(req)));
     swap('td[data-pd-refs]',refsCellHtml(model,info));
     tr.classList.toggle('pdRowApproved',Boolean(stats.approved));
     updateApprovalProgress(host,req);
@@ -1292,7 +1461,7 @@
     return true;
   }
   function playPanel(panel){try{window.BLMotionPlus?.play?.('card',panel);}catch(_){}}
-  function closeSiblingPanels(host,keep){host.querySelectorAll('[data-pd-mfr-panel],[data-pd-options-panel]').forEach(panel=>{if(panel!==keep)panel.hidden=true;});}
+  function closeSiblingPanels(host,keep){host.querySelectorAll('[data-pd-mfr-panel],[data-pd-options-panel],[data-pd-maxfob-panel]').forEach(panel=>{if(panel!==keep)panel.hidden=true;});}
   /* Talepte yeni üretici: her model için boş fiyat hücresi açılır ve ilk hücreye
      odaklanılır. Ad, Koleksiyon üretici listesi ve diğer taleplerden önerilir. */
   function focusAdded(req,result){
@@ -1445,6 +1614,8 @@
     host.querySelector('.pdMatrixScroll')?.addEventListener('click',event=>{
       const optionButton=event.target.closest('[data-pd-options]');
       if(optionButton){event.preventDefault();const active=document.activeElement;if(active?.classList?.contains('pdCellInput'))commitInput(host,req,active);openOptionsPanel(host,req,lineOf(req,optionButton.dataset.pdOptions));return;}
+      const maxFobButton=event.target.closest('[data-pd-maxfob-edit]');
+      if(maxFobButton){event.preventDefault();openMaxFobPanel(host,req,maxFobButton.dataset.pdMaxfobEdit);return;}
       const drawerButton=event.target.closest('[data-pd-drawer-open]');
       if(drawerButton){event.preventDefault();event.stopPropagation();openPriceDrawer(host,req,drawerButton.dataset.pdDrawerOpen);return;}
       const addButton=event.target.closest('[data-pd-add-line]');
@@ -1459,6 +1630,7 @@
       matrixLayout.unapprovedOnly=!matrixLayout.unapprovedOnly;saveMatrixLayout();
       renderMatrix(host,req);host.querySelector('[data-pd-unapproved]')?.focus({preventScroll:true});
     });
+    host.querySelector('[data-pd-maxfob-open]')?.addEventListener('click',()=>openMaxFobPanel(host,req,''));
     host.querySelector('[data-pd-undo]')?.addEventListener('click',()=>undoLast());
     const fileInput=host.querySelector('[data-pd-import-file]');
     host.querySelector('[data-pd-import]')?.addEventListener('click',()=>fileInput?.click());
@@ -1774,5 +1946,5 @@
     bindThumbs(host);
   }
 
-  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount}};
+  window.BLPricingDesk={openOptions:openOptionsPanel,selectedCount:selectedCountNow,clearSelection:()=>clearSelection(activeMatrixView()),patchMatrix,matrixColumnsPanelHtml,applyMatrixColumnsPanel,renderLanguage(){state.hosts.forEach(host=>{if(host.isConnected&&host.getClientRects().length)renderHost(host);});},mount,openTab,renderMatrix,detailView,setDetailView,scopeAllows,ownerRows,setScope,undo:undoLast,_test:{supplierWorkbookPlan,state,matrixClipboardText,matrixPasteTargets,matrixWindow,matrixNextFocusRow,matrixCurrent,quotesModel,quotesCellHtml,sortModels,sortKeysFor,matrixColumnKeys,matrixGeometry,colWidth,matrixLayout,cycleSort,setColumnHidden,showAllColumns,hiddenColumnCount,matrixClipboardHeaderParts,filterUnapproved,matrixFilterDims,matrixFilterValues,filterMatrixModels,setMatrixFilter,clearMatrixFilters,matrixFilterCount,cellHtml,maxFobCellHtml,maxFobOf,maxFobTip}};
 })();

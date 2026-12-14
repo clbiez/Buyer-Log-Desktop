@@ -9,6 +9,7 @@ const { withFileLeaseSync, withFileLeaseAsync, replaceFileWithRetry } = require(
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const ledger = require('./quotation-ledger');
 const workspaceEngine = require('../../public/pricing-workspace-engine');
+const maxFobEngine = require('../../public/max-fob-engine');
 
 const FILE = path.join(SERVER_DATA_ROOT, 'quotations.json');
 /* Delta motoruna taşınmış belge; kimlik veri köküne göreli yol. */
@@ -343,6 +344,9 @@ function normalizeRequest(value, defaults = {}) {
     // Pazarlık turu: 1'den başlar; "Yeni tur" her seferinde bir artırır.
     round: Number.isFinite(Number(src.round)) && Number(src.round) >= 1 ? Math.floor(Number(src.round)) : 1,
     rounds: ledger.normalizeRounds(src.rounds),
+    // Hedef PSF/markup'a göre azami FOB planı (v2026-12-14 prototip). Yalnız setMaxFob yazar; yoksa null (kaynak yok).
+    maxFob: src.maxFob && typeof src.maxFob === 'object' && !Array.isArray(src.maxFob) ? maxFobEngine.normalizePlan(src.maxFob) : null,
+    maxFobUpdatedAt: clean(src.maxFobUpdatedAt, 80),
   };
 }
 function normalizeStore(raw) {
@@ -781,7 +785,7 @@ function updateRequest(profile, id, payload,options={}) {
   incoming.closedAt = current.closedAt;
   incoming.statusUpdatedAt = current.statusUpdatedAt;
   // Ad ve renk yalnız setLabel ile değişir: tam kayıt kaydı (eski istemci dahil) onları ezmez.
-  for (const field of ['name', 'color', 'nameUpdatedAt', 'colorUpdatedAt', 'collectionRemovedModels']) incoming[field] = current[field];
+  for (const field of ['name', 'color', 'nameUpdatedAt', 'colorUpdatedAt', 'collectionRemovedModels', 'maxFob', 'maxFobUpdatedAt']) incoming[field] = current[field];
   incoming.updatedAt = now();
   incoming.metaUpdatedAt = incoming.note !== current.note || incoming.capacityConfirmed !== current.capacityConfirmed ? incoming.updatedAt : current.metaUpdatedAt;
   incoming.sortOrder = Number.isFinite(Number(payload && payload.sortOrder)) ? Number(payload.sortOrder) : current.sortOrder;
@@ -1132,6 +1136,24 @@ function setLabel(profile, id, patch = {}, options = {}) {
   saveStore(store, options);
   return request;
 }
+/* Azami FOB planı (hedef PSF / markup + varsayımlar): satırlara dokunmayan dar yazım.
+   Yama motorda uygulanır (BLMaxFobEngine.applyPatch); damga nedenseldir (setLabel ile aynı). */
+function setMaxFob(profile, id, patch = {}, options = {}) {
+  const store = loadStore();
+  const request = findRequest(store, id);
+  if (!request) return null;
+  if (!canEdit(profile, request)) {
+    throw Object.assign(new Error('Bu fiyat talebini düzenleme yetkiniz bulunmuyor. / You do not have permission to edit this quotation request.'), { statusCode: 403, code: 'QUOTATION_EDIT_DENIED' });
+  }
+  const next = maxFobEngine.applyPatch(request.maxFob, cleanObject(patch));
+  if (request.maxFob && JSON.stringify(next) === JSON.stringify(request.maxFob)) return request;
+  const at = now(), previous = request.maxFobUpdatedAt, ms = Date.parse(previous || '');
+  request.maxFob = next;
+  request.maxFobUpdatedAt = Number.isFinite(ms) && at <= previous ? new Date(ms + 1).toISOString() : at;
+  if (String(request.maxFobUpdatedAt) > String(request.updatedAt || '')) request.updatedAt = request.maxFobUpdatedAt;
+  saveStore(store, options);
+  return request;
+}
 function setEditors(profile, id, editorIds, validUserIds) {
   const store = loadStore();
   const request = findRequest(store, id);
@@ -1278,6 +1300,6 @@ function approveLine(profile,id,lineId,approved,options={}){
 function restoreRequests(profile,receipt,options={}){const store=loadStore();for(const [id,prior]of Object.entries(receipt.before)){const current=findRequest(store,id);if(current&&!canEdit(profile,current)||prior&&!canEdit(profile,prior))throw Object.assign(new Error('Quotation denied.'),{code:'QUOTATION_EDIT_DENIED',statusCode:403});const index=store.requests.findIndex(item=>item.id===id);if(prior){if(index>=0)store.requests[index]=prior;else store.requests.push(prior);}else if(index>=0)store.requests.splice(index,1);}const saved=saveStore(store,{...options,expectedRevision:receipt.expectedRevision});return {verified:true,revision:saved._revision};}
 module.exports = {
   FILE,attachDeltaStore,approveLine,restoreRequests,patchLine,patchLines,setLinesRemoved,startRound,mutateAgent:work=>guardedDocumentMutation(documents,FILE,work),
-  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setLabel, setCollectionRowsRemoved, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
+  loadStore, requestsForUser, createRequest, updateRequest, setStatus, setLabel, setMaxFob, setCollectionRowsRemoved, setEditors, setPrivate, setCollectionAccessResolver, onSaved, ownerReplica, mergeReplicaCopies, mergeReplica, mergeReplicas, loadTeam, setTeam, syncTeamFromHub, teamHubFile, teamCanView, deleteRequest, hideRequest, restoreRequest, closeOwnerHiddenRequests, trashForUser, isTrashExpired, TRASH_RETENTION_DAYS, mergeRequests, importLegacy, cleanupExpired,
   canEdit, canManageAccess, normalizeRequest, isRetentionExpired, RETENTION_YEARS,
 };
