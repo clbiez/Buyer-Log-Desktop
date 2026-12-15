@@ -8062,10 +8062,12 @@ window.BLProductionCalendarMakerOptions=()=>{
   }
   return [...seen.values()].sort((a,b)=>a.localeCompare(b,appLang==='en'?'en':'tr'));
 };
-// CP · Araçlar › Takvim Çakışmaları: yalnız panel açıkken, bellekteki CP satırlarından.
+// CP · Araçlar › Takvim Çakışmaları: yalnız panel açıkken, kullanıcı kapsamındaki tam CP satırlarından.
+// Pencereli CP (okuma modeli) tam satırlar olmadan açılmış olabilir: seçimli eylemler gibi bir kez yüklenir.
 // Yükleme öncesi = STATUS aşaması Üretim / Yükleme / Eksik (business-rules tek tanım).
 window.BLProductionCalendarConflictSource={
-  entries(){
+  async entries(){
+    if(!state.cp&&!(await ensureCpLoaded({deferRender:true})))return null;
     const rows=state.cp?.rows;if(!Array.isArray(rows))return null;
     const runtime=window.BLProductionCalendarRuntime,fields=window.BLCanonicalFields,BR=window.BLBusinessRules;
     const today=toISODate(new Date()),out=[];

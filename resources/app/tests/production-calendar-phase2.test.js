@@ -115,6 +115,8 @@ test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN v
   assert.match(menu, /<span data-i18n-tr="Takvim Çakışmaları" data-i18n-en="Calendar Conflicts">/);
   const app = read('public/app-main.js');
   const source = app.slice(app.indexOf('window.BLProductionCalendarConflictSource={'), app.indexOf("function cellHtml(c,r,cf,tableKey='cp'){"));
+  assert.match(source, /async entries\(\)\{\s*if\(!state\.cp&&!\(await ensureCpLoaded\(\{deferRender:true\}\)\)\)return null;\s*const rows=state\.cp\?\.rows;/,
+    'pencereli CP tam satırlar olmadan açıldıysa panel kullanıcı kapsamındaki tüm satırları yükler');
   assert.match(source, /toISODate\(fields\.value\(row,'cp','exFactory'\)\);if\(!date\|\|date<today\)return;/, 'geçmiş Ex-F. için satır girdisi kurulmaz');
   assert.match(source, /stage=BR\.operationalStageOf\(status\)/);
   assert.match(source, /preLoad:stage==='PRODUCTION'\|\|stage==='LOADING'\|\|stage==='SHORTAGE',loadingApproved:BR\.isLoadingApprovalGivenStatus\(status\)/);
@@ -126,7 +128,7 @@ test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN v
   assert.match(panel, /L\('Takvim Çakışmaları', 'Calendar Conflicts'\)/);
   assert.match(panel, /L\('Yaklaşan uzun tatil ve kapanışlar', 'Upcoming long holidays and closures'\)/);
   assert.match(panel, /PC\.summarizeConflicts\(evaluator\(track\), entries\)/);
-  assert.match(panel, /requestAnimationFrame\(\(\) => setTimeout\(refresh, 0\)\)/, 'modal önce çizilir, tarama sonra');
+  assert.match(panel, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{ void refresh\(\); \}, 0\)\)/, 'modal önce çizilir, tarama sonra');
   assert.match(panel, /window\.addEventListener\('bl:production-calendar-change', onCalendarChange\)/);
   assert.match(panel, /window\.removeEventListener\('bl:production-calendar-change', onCalendarChange\)/);
   assert.match(runtime, /if \(!entry \|\| entry\.status === 'loading'\) track\.loading = true;/);
@@ -146,16 +148,17 @@ test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN v
 });
 
 // Tarayıcı çalışma zamanı sahte window/document/fetch ile canlı yüklenir.
-function loadRuntime(holidayItems) {
-  const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, BLProductionCalendar: PC };
+function loadRuntime(holidayItems, env = {}) {
+  const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, BLProductionCalendar: PC, ...(env.window || {}) };
   const fetch = url => {
     const body = String(url).startsWith('/api/production-calendar') && !String(url).includes('holiday')
       ? { settings: {}, revision: 1 }
       : { items: holidayItems.filter(item => String(url).includes(item.countryCode)) };
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
   };
-  const context = { window: win, document: { addEventListener() {}, querySelectorAll: () => [], getElementById: () => null, documentElement: { lang: 'tr' } },
-    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }, fetch, setTimeout, clearTimeout, console };
+  const context = { window: win, document: { addEventListener() {}, querySelectorAll: () => [], getElementById: () => null, documentElement: { lang: 'tr' }, ...(env.document || {}) },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }, fetch, setTimeout, clearTimeout, console,
+    requestAnimationFrame: fn => setTimeout(fn, 0) };
   win.window = win;
   vm.createContext(context);
   vm.runInContext(read('public/production-calendar-runtime.js'), context);
@@ -183,6 +186,55 @@ test('hücre önbelleği: ayar değişince boşalır, üretici kapsamı karışm
   assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', ['NILE KNIT'])), 'closure', 'üreticiye özel kapanış başka üreticinin önbellek kaydına düşmez');
   assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', ['OTHER', 'NILE KNIT'])), 'closure');
   assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', [])), '');
+});
+
+// Panel için en küçük DOM: yalnız openConflicts'in dokunduğu yüzey.
+function fakePanelDom() {
+  const opened = [];
+  const createElement = () => {
+    const parts = new Map();
+    const el = { dataset: {}, innerHTML: '', isConnected: false, addEventListener() {}, remove() { el.isConnected = false; },
+      querySelector: selector => { if (!parts.has(selector)) parts.set(selector, { innerHTML: '', textContent: '' }); return parts.get(selector); } };
+    return el;
+  };
+  return { opened, document: { createElement, body: { appendChild(el) { el.isConnected = true; opened.push(el); } } } };
+}
+function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
+const OPEN_ENTRY = { ref: 'r1', order: 'ORD-1', model: 'M', country: 'BD', makers: [], date: '2027-03-13', qty: 10, preLoad: true, loadingApproved: false };
+
+test('Takvim Çakışmaları paneli: tam CP satırları beklenir, yüklenemezse açık hata, kapanınca geç yanıt çizilmez', async () => {
+  const dom = fakePanelDom(), source = { entries: null, open() {} };
+  const rt = loadRuntime([{ countryCode: 'BD', year: 2027, ok: true, source: 'nager', rows: BD_ROWS }],
+    { window: { BLProductionCalendarConflictSource: source }, document: dom.document });
+  await rt.reloadSettings();
+  // 1) Pencereli CP: satırlar yüklenirken boş/eksik sonuç çizilmez; gelince tamamı taranır.
+  let load = deferred(), calls = 0;
+  source.entries = () => { calls++; return load.promise; };
+  rt.openConflicts();
+  let panel = dom.opened.at(-1), view = panel.querySelector('[data-pc-conflicts-body]'), status = panel.querySelector('[data-pc-status]');
+  await settle();
+  assert.equal(calls, 1);
+  assert.match(view.innerHTML, /CP satırları hazırlanıyor ve hesaplanıyor…/, 'tam satırlar gelmeden sonuç çizilmez');
+  load.resolve([OPEN_ENTRY, { ...OPEN_ENTRY, ref: 'r2', order: 'ORD-2' }]);
+  await settle();
+  assert.match(view.innerHTML, /Yaklaşan uzun tatil ve kapanışlar/);
+  assert.match(status.textContent, /(2 CP satırı tarandı|tatil verisi yükleniyor)/);
+  // 2) Yükleme başarısız (null): "veri yok" gibi sessiz boş liste değil, açık hata.
+  source.entries = () => Promise.resolve(null);
+  rt.openConflicts();
+  panel = dom.opened.at(-1); view = panel.querySelector('[data-pc-conflicts-body]');
+  await settle();
+  assert.match(view.innerHTML, /CP satırları yüklenemedi; CP’yi yenileyip paneli yeniden açın\./);
+  assert.doesNotMatch(view.innerHTML, /takvim çakışması yok/);
+  // 3) Yükleme sürerken panel kapanırsa geç gelen yanıt çizim yapmaz.
+  load = deferred(); source.entries = () => load.promise;
+  rt.openConflicts();
+  panel = dom.opened.at(-1); view = panel.querySelector('[data-pc-conflicts-body]');
+  await settle();
+  panel.remove();
+  load.resolve([OPEN_ENTRY]);
+  await settle();
+  assert.match(view.innerHTML, /CP satırları hazırlanıyor/, 'kapalı panele geç sonuç yazılmaz');
 });
 
 test('düzeltme: yapıştırma önizlemesi tarihleri sütun biçimiyle; takvim açıkken Escape önce takvimi kapatır', () => {

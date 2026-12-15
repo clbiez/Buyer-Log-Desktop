@@ -705,7 +705,8 @@
      Yalnız açıldığında, bellekteki CP satırlarıyla istemcide hesaplanır (sunucu ve
      sıcak yol maliyeti yok). Satır kaynağı ve kayıt açma app-main'den
      window.BLProductionCalendarConflictSource ile gelir:
-       { entries(): [{ref, order, model, country, makers, date, qty, preLoad, loadingApproved}], open(ref) } */
+       { entries(): Promise<[{ref, order, model, country, makers, date, qty, preLoad, loadingApproved}] | null>, open(ref) }
+     entries() tam satırlar bellekte yoksa önce yükler; null = yüklenemedi. */
   const CONFLICT_LIST_LIMIT = 300;
   function conflictTypeLabel(type) {
     return type === 'EXF_RESTART_RISK' ? L('Tatil sonrası dönüş', 'Post-holiday restart') : L('Ex-F. tatile denk', 'Ex-F. on non-working day');
@@ -718,7 +719,7 @@
     document.getElementById('pcConflictsModal')?.remove();
     const source = window.BLProductionCalendarConflictSource;
     const view = { type: '', period: '' };
-    let data = null, timer = 0;
+    let data = null, timer = 0, run = 0;
     const overlay = document.createElement('div');
     overlay.id = 'pcConflictsModal';
     overlay.className = 'warnOverlay pcSettingsOverlay';
@@ -737,8 +738,8 @@
     const body = overlay.querySelector('[data-pc-conflicts-body]');
     const status = overlay.querySelector('[data-pc-status]');
 
-    function compute() {
-      const entries = source && typeof source.entries === 'function' ? source.entries() : null;
+    async function compute() {
+      const entries = source && typeof source.entries === 'function' ? await source.entries() : null;
       if (!Array.isArray(entries)) return null;
       const track = { loading: false, failed: false };
       const summary = PC.summarizeConflicts(evaluator(track), entries);
@@ -746,7 +747,8 @@
     }
     function render() {
       if (!data) {
-        body.innerHTML = `<div class="pcEmpty">${esc(L('CP verisi henüz yüklenmedi.', 'CP data is not loaded yet.'))}</div>`;
+        body.innerHTML = `<div class="pcEmpty">${esc(L('CP satırları yüklenemedi; CP’yi yenileyip paneli yeniden açın.', 'CP rows could not be loaded; reload CP and open the panel again.'))}</div>`;
+        status.textContent = '';
         return;
       }
       if (view.period && !data.periods.some(period => period.id === view.period)) view.period = '';
@@ -782,15 +784,24 @@
         : data.track.failed ? L('Bazı ülkelerin tatil kaynağına ulaşılamadı; yalnız kapanış ve haftalık tatil değerlendirildi.', 'Some holiday sources were unreachable; only closures and weekly rest days were evaluated for them.')
           : L(`Ex-F.’i bugün ya da sonra olan ${data.scanned.toLocaleString('tr-TR')} CP satırı tarandı.`, `${data.scanned.toLocaleString('en-US')} CP rows with Ex-F. today or later scanned.`);
     }
-    function refresh() { clearTimeout(timer); timer = 0; if (!overlay.isConnected) return; data = compute(); render(); }
-    const onCalendarChange = () => { if (overlay.isConnected && !timer) timer = setTimeout(refresh, 250); };
+    // Tam satır yüklemesi beklenebilir: yalnız son istek ve hâlâ açık panel çizer.
+    async function refresh() {
+      clearTimeout(timer); timer = 0;
+      if (!overlay.isConnected) return;
+      const id = ++run;
+      let next = null;
+      try { next = await compute(); } catch (error) { console.warn('Takvim Çakışmaları:', error); }
+      if (id !== run || !overlay.isConnected) return;
+      data = next; render();
+    }
+    const onCalendarChange = () => { if (overlay.isConnected && !timer) timer = setTimeout(() => { void refresh(); }, 250); };
     window.addEventListener('bl:production-calendar-change', onCalendarChange);
     const close = () => { clearTimeout(timer); unbind(); window.removeEventListener('bl:production-calendar-change', onCalendarChange); overlay.remove(); };
     const unbind = window.BLUI && typeof window.BLUI.bindDialogKeyboard === 'function'
       ? window.BLUI.bindDialogKeyboard(card, { onEscape: close }) : () => {};
-    body.innerHTML = `<div class="pcEmpty">${esc(L('Hesaplanıyor…', 'Calculating…'))}</div>`;
+    body.innerHTML = `<div class="pcEmpty">${esc(L('CP satırları hazırlanıyor ve hesaplanıyor…', 'Preparing CP rows and calculating…'))}</div>`;
     // Modal önce çizilir; tarama bir sonraki karede yapılır.
-    requestAnimationFrame(() => setTimeout(refresh, 0));
+    requestAnimationFrame(() => setTimeout(() => { void refresh(); }, 0));
 
     overlay.addEventListener('click', event => {
       if (event.target === overlay || event.target.closest('[data-pc-close]')) { close(); return; }
