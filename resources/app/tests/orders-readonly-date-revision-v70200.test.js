@@ -18,14 +18,16 @@ function sliceBetween(startNeedle, endNeedle) {
 
 test('v7.0.200 Orders salt-okunur Ex-Factory revizyonunda orijinal → revize tarih görünür', () => {
   const cell = sliceBetween('function cellHtml(', 'function cellPlainText(');
-  assert.match(cell, /const viewOnly = \(value, renderedHtml, hover=\x27\x27\) =>/);
+  // extraAttrs: üretim takvimi işareti için td niteliği (data-exf-cal); gövde aynı kalır.
+  assert.match(cell, /const viewOnly = \(value, renderedHtml, hover=\x27\x27, extraAttrs=\x27\x27\) =>/);
   assert.match(cell, /const body = renderedHtml == null \? escapeHtml\(text\) : String\(renderedHtml\)/);
 
   const ex = sliceBetween("case 'exfactory': {", "case 'retailEdit': {");
   // Tarih metni sütunun tarih görünümüyle (GG.AA.YY / Ay / Hafta) hazırlanır.
   assert.match(ex, /const dateText = columnDateText\(tableKey,c\.k,v\);/);
   assert.match(ex, /const body = rev \? revisionHtml\(c\.k, rev, undefined, tableKey\) : \(escapeHtml\(dateText\)\|\|'—'\);/);
-  assert.match(ex, /if\(!canEdit\) return viewOnly\(dateText, body\);/);
+  // Salt-okunur hücre revizyon gövdesini aynen taşır; yalnız tatil işareti eklenir.
+  assert.match(ex, /if\(!canEdit\) return viewOnly\(dateText, body\+cal\.mark, '', cal\.attr\);/);
   assert.ok(
     ex.indexOf('const body = rev ? revisionHtml') < ex.indexOf('if(!canEdit)'),
     'revizyon içeriği salt-okunur erken dönüşten önce hazırlanmalı'

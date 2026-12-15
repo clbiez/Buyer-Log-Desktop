@@ -11,6 +11,7 @@ const BLFreight = require('../public/freight-calc');
 // Yol Süresi Analizi kalıcı kaydı: risk hesabının okuduğu aşama süre modeli.
 const BLTransitStageModel = require('../public/transit-stage-model');
 const BLOrderImportance = require('../public/order-importance');
+const BLProductionCalendar = require('../public/production-calendar');
 const modelHorizon = require('./lib/modelHorizon');
 const modelScopes = require('./lib/model-scopes');
 const modelFields = require('./lib/model-fields');
@@ -302,6 +303,9 @@ function defaultOverrides() {
     importancemap: {},
     // Önem etiketi kataloğu + Line/Sezon kuralları. null = ön tanımlı katalog.
     importanceSettings: null,
+    // Üretim takvimi: ülke bazlı haftalık tatil + fabrika kapanış dönemleri
+    // (CP Ex-F. uyarısı). null = ön tanımlı haftalık tatiller, kapanış yok.
+    productionCalendar: null,
     pricingRules: [], transitRules: [], nonDtrManufacturers: [],
     // Koleksiyon Landed hesaplarında satır bazlı değer girilmezse kullanılan ortak varsayılanlar.
     landedMultipliers: { tr: 1.05, overseas: 1.11 },
@@ -334,7 +338,7 @@ function defaultOverrides() {
     // Master kural yayınıyla dağılır; kullanıcıların kendi kurallarına dokunmaz.
     tableReportLayouts: {version:1,slots:{}},
     cpManagedRules: { version: 1, rules: [], deletedRuleIds: [] },
-    _revision: 0, _revisions: { cpManagedRules: 0, orders: 0, suppFob: 0, pricingRules: 0, transitRules: 0, nonDtrManufacturers: 0, landedMultipliers: 0, freightRates: 0, transitAnalysis: 0, antrepoMatchRule: 0, antrepoSourceMode: 0, asasSourceMode: 0, lflSourceMode: 0, noteColumnDefs: 0, importanceSettings: 0 },
+    _revision: 0, _revisions: { cpManagedRules: 0, orders: 0, suppFob: 0, pricingRules: 0, transitRules: 0, nonDtrManufacturers: 0, landedMultipliers: 0, freightRates: 0, transitAnalysis: 0, antrepoMatchRule: 0, antrepoSourceMode: 0, asasSourceMode: 0, lflSourceMode: 0, noteColumnDefs: 0, importanceSettings: 0, productionCalendar: 0 },
   };
 }
 /* ===================================================================
@@ -1029,6 +1033,26 @@ function replaceImportanceSettings(value, expectedRevision = null) {
     if (!Object.prototype.hasOwnProperty.call(saved.importancemap || {}, key)) cpSharedStore.mirrorPatchDetached(key, { importance: null });
   }
   return { settings: BLOrderImportance.normalizeSettings(saved.importanceSettings), revision: saved._revisions.importanceSettings, pruned };
+}
+// Üretim takvimi ayarı bütün olarak değiştirilir (revizyon kontrollü). Geçersiz
+// kayıt sessizce atılmaz: doğrulama hatası döner, mevcut ayar korunur.
+function replaceProductionCalendar(value, expectedRevision = null) {
+  const check = BLProductionCalendar.validateSettings(value);
+  if (!check.ok) {
+    const err = new Error('Üretim takvimi ayarı geçersiz.');
+    err.code = 'VALIDATION_ERROR';
+    err.statusCode = 400;
+    err.details = check.errors.slice(0, 20);
+    throw err;
+  }
+  const ov = loadOverrides();
+  const current = Number(ov._revisions.productionCalendar) || 0;
+  const wanted = expectedNumber(expectedRevision);
+  if (wanted != null && wanted !== current) throw new RevisionConflictError('Üretim takvimi', wanted, current, 'productionCalendar');
+  ov.productionCalendar = BLProductionCalendar.normalizeSettings(value);
+  ov._revisions.productionCalendar = current + 1;
+  const saved = saveOverrides(ov, ov._revision);
+  return { settings: BLProductionCalendar.normalizeSettings(saved.productionCalendar), revision: saved._revisions.productionCalendar };
 }
 
 // "Eksik Adet" işareti: truthy → kaydet (yazar oturumdan), null/false → kaldır.
@@ -2355,7 +2379,7 @@ module.exports = {
   mutateSharedResource,mutateSettings,mutateModelConnections,attachDeltaStore, DELTA_STORE_COLLECTION, deltaStoreId, deltaSeedPayload, userBackupStoreSnapshot, restoreUserBackupStores, cpExFactoryRevisionSnapshot, restoreCpExFactoryRevisions,
   RevisionConflictError, revisionOf, expectedNumber, applyDatePatch, overrideWriteKey, normalizeLandedMultipliers, landedMultipliersOf, landedVehicleStandardsOf,
   NOTE_AUTHOR_FIELDS, LEGACY_NOTE_AUTHOR_ID, LEGACY_NOTE_AUTHOR_NAME, backfillLegacyNoteAuthors,
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
   normalizeMapping, normalizeCustomFields, normalizeCpModelColumns, normalizeModelConnection, normalizeModelConnections, loadModelConnections, replaceModelConnections, recordModelConnectionRun, MODEL_CONNECTION_LIMIT, MODEL_CONNECTION_DEFAULT_SEASONS,
   loadRefreshGroups, replaceRefreshGroups,
   loadHorizonFieldPairs, upsertHorizonFieldPairs,

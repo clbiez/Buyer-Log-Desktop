@@ -498,8 +498,10 @@ test('v7.81 her araç NE YAPTIĞINI yazar — iki dilde', () => {
   // DTR / Non-DTR artık üretici kartında düzenlenir.
   // v20261021: + Sipariş Önem Etiketleri (BTS, Bayram … katalog ve Line kuralları).
   // + Lisans sözleşmesine göre FOB / Supp. FOB hesaplayıcı.
+  // v20261215: + Üretim Takvimi (Ex-F. tatil/kapanış uyarısı; yetkisiz kullanıcıya salt okunur).
   const calculator = tools.find(tool => tool.id === 'mbExFactory');
-  assert.equal(tools.filter(tool => tool.id !== 'mbExFactory').length, 17);
+  assert.equal(tools.filter(tool => tool.id !== 'mbExFactory').length, 18);
+  assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'productionCalendar').requires, undefined, 'read-only view is open; saving needs manageBusinessRules on the server');
   assert.ok(calculator, 'the transit time calculator belongs in Tools');
   assert.equal(calculator.requires, undefined, 'the read-only calculator is available without rule-edit permission');
   assert.equal(groups.find(group => group.id === 'rules').tools.find(tool => tool.id === 'licenseFob').requires, undefined);
