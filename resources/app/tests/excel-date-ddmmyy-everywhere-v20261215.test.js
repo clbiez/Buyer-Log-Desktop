@@ -77,7 +77,7 @@ test('şablon motoru: yerel kısa tarih (14) ve ay-önce özel biçim GG/AA/YY o
   assert.equal((styles.match(/formatCode="dd&quot;\/&quot;mm&quot;\/&quot;yy"/g) || []).length, 1, 'kanonik biçim bir kez tanımlanır');
 });
 
-test('pano HTML: tarih hücresi x:num seri + GG/AA/YY maskesi taşır, metin ekrandaki gibi kalır', () => {
+test('pano HTML: tarih hücresi x:num seri + GG/AA/YY maskesi taşır; pano metni GG/AA/YY', () => {
   assert.equal(TableExport.MSO_DATE_FORMAT, 'dd\\0022/\\0022mm\\0022/\\0022yy');
   const copied = TableExport.toHTML({ headers: ['Ex-Factory'], rows: [['05.12.26'], ['—']] }, { cell: (_c, _r, text) => ({ style: 'padding:0;', date: text }) });
   assert.match(copied, /xmlns:x="urn:schemas-microsoft-com:office:excel"/);
@@ -85,14 +85,15 @@ test('pano HTML: tarih hücresi x:num seri + GG/AA/YY maskesi taşır, metin ekr
   assert.match(copied, /<td style="padding:0;mso-data-placement:same-cell;">—<\/td>/, 'tarih olmayan metin seri almaz');
 
   const typed = TableExport.toSafeHTML({ headers: ['Tarih'], rows: [['05.12.26']], rawRows: [['05.12.26']], values: [[{ v: DEC_5 }]] });
-  assert.match(typed, /<td x:num="46361" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">05\.12\.26<\/td>/);
+  assert.match(typed, /<td x:num="46361" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">05\/12\/26<\/td>/);
   assert.doesNotMatch(typed, /dd\.mm\.yy/);
   // Çağıranın stili (cellStyleFor) maskeyi zaten taşıyorsa ikinci kez yazılmaz.
   const styled = TableExport.toHTML({ headers: ['T'], rows: [['05.12.26']] }, { includeHeaders: false, cell: (_c, _r, text) => ({ style: "mso-number-format:'" + TableExport.MSO_DATE_FORMAT + "';", date: text }) });
   assert.equal(styled.split('mso-number-format').length - 1, 1);
   assert.match(styled, / x:num="46361"/);
-  // Düz metin (TSV) ekrandaki gün-önce metin kalır; ABD ayarlı Excel onu ay-önce okuyamaz.
-  assert.equal(TableExport.toTSV({ headers: ['Tarih'], rows: [['05.12.26']] }, { includeHeaders: false }), '05.12.26');
+  // Düz metin (TSV): tarih sütunu GG/AA/YY (ürün kararı 2026-12-15); tarih bildirilmeyen sütun aynen.
+  assert.equal(TableExport.toTSV({ headers: ['Tarih'], rows: [['05.12.26']] }, { includeHeaders: false, dateColumns: [0] }), '05/12/26');
+  assert.equal(TableExport.toTSV({ headers: ['Kod'], rows: [['05.12.26']] }, { includeHeaders: false }), '05.12.26');
 });
 
 test('içe okuma gün-önce: saatli iki haneli yıl ay-önce (12 Mayıs) okunmaz', () => {

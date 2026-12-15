@@ -74,7 +74,9 @@ const exportSemanticPalette = fnOf('exportSemanticPalette', {
 const copyDateColumn = fnOf('copyDateColumn', {});
 // Ay/Hafta tarih görünümü seçilmemiş varsayılan yol.
 const tableDateColumnHasCustomFormat = () => false;
-const copyDateCell = fnOf('copyDateCell', { copyDateColumn, tableDateColumnHasCustomFormat });
+const copyDateColumnFor = fnOf('copyDateColumnFor', { copyDateColumn, tableDateColumnHasCustomFormat });
+const copyDateCell = fnOf('copyDateCell', { copyDateColumnFor });
+const copyDateText = fnOf('copyDateText', { copyDateColumnFor, BLTableExport });
 const cellStyleFor = fnOf('cellStyleFor', {
   exportSemanticPalette,
   isTurkeyCountry: country => norm(country) === 'Türkiye',
@@ -203,6 +205,7 @@ function copyBuilderFor(records, cols, images, probe) {
     cpOrdersRecordImageCopyCells: imageRuntime(images, probe),
     cellStyleFor,
     copyDateCell,
+    copyDateText,
     escapeHtml,
     _COPY_BORDER: COPY_BORDER,
     EXPORT_LIGHT_HEADER_BG: '#F2F4F7',

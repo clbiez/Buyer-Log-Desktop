@@ -6383,7 +6383,7 @@ function tableReportInteraction(key){
       const matrix=BLTableExport.buildMatrix({records,columns,
         columnLabel:c=>collection?c.label:tableColumnLabel(key,c),
         cellText:(c,row,index)=>collection?(c.kind==='picture'?'':kolCollectionExportCellText(c,row)):tableCellDisplayText(key,c,row,flags[index])});
-      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(collection?'koleksiyon':key,columns)});
+      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(collection?'koleksiyon':key,columns),dateColumns:copyDateColumnIndexes(collection?'koleksiyon':key,columns)});
       const ok=await copyRichToClipboard(payload.html,payload.plain);
       window.BLGridClipboard.diagnostics.record({module:key,operation:'copy',selection:{rows:rows.length,columns:columns.length},includeHeaders:payload.includeHeaders,transport:'rich',ok});
       showToast(ok?(appLang==='en'?'Table cells copied.':'Tablo hücreleri kopyalandı.'):(appLang==='en'?'Copy failed.':'Kopyalama başarısız.'));
@@ -11007,7 +11007,7 @@ function exportMatrix(tableKey, rows, computeFn){
   return BLTableExport.buildMatrix({
     records: rows, columns: cols,
     columnLabel: c=>tableColumnLabel(tableKey,c),
-    cellText: (c,r)=>tableCellDisplayText(tableKey,c,r,computeFn?computeFn(r):null),
+    cellText: (c,r)=>copyDateText(c,tableKey,tableCellDisplayText(tableKey,c,r,computeFn?computeFn(r):null)),
   });
 }
 function buildTSV(tableKey, rows, computeFn){
@@ -11056,11 +11056,31 @@ function exportSemanticPalette(c,r,cf){
 function copyDateColumn(c){
   return Boolean(c)&&(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit');
 }
-/* Pano tarih hücresi: görünen GG.AA.YY metni korunur; toHTML ondan x:num seri
-   numarası üretir ve Excel her yerel ayarda GG/AA/YY gösterir. Ay/Hafta
-   görünümündeki sütun metin kalır. */
+function copyDateColumnFor(c,tableKey){
+  return copyDateColumn(c)&&!(tableKey&&tableDateColumnHasCustomFormat(tableKey,c));
+}
+/* Pano tarih hücresi: toHTML metinden x:num seri numarası üretir ve Excel her
+   yerel ayarda GG/AA/YY gösterir. Ay/Hafta görünümündeki sütun metin kalır. */
 function copyDateCell(c,tableKey,text){
-  return copyDateColumn(c)&&!(tableKey&&tableDateColumnHasCustomFormat(tableKey,c))?text:null;
+  return copyDateColumnFor(c,tableKey)?text:null;
+}
+/* Panoya giden tarih metni GG/AA/YY (ürün kuralı 2026-12-15); düz metin ve HTML
+   aynı metni taşır, ekran GG.AA.YY kalır. */
+function copyDateText(c,tableKey,text){
+  return copyDateColumnFor(c,tableKey)?BLTableExport.clipboardDateText(text):text;
+}
+// Koleksiyon kopya tanımında gerçek tarih olarak giden sütun (Ay/Hafta görünümü ve özel sütun hariç).
+function kolCopyDateDescriptor(descriptor){
+  const column=descriptor&&descriptor.col;
+  return Boolean(column&&column.date&&!column.custom&&columnDateFormatMode('koleksiyon',column.k)==='date');
+}
+// BLGridClipboard.serialize için tarih sütunu sıraları (Koleksiyon kopya tanımı ya da tablo sütunu).
+function copyDateColumnIndexes(tableKey,columns){
+  const out=[];
+  (Array.isArray(columns)?columns:[]).forEach((column,index)=>{
+    if(tableKey==='koleksiyon'?kolCopyDateDescriptor(column):copyDateColumnFor(column,tableKey))out.push(index);
+  });
+  return out;
 }
 function cellStyleFor(c,r,cf,tableKey){
   const palette = exportSemanticPalette(c,r,cf);
@@ -11494,7 +11514,7 @@ async function buildCollectionStyledCopy(selSet,options){
   const matrix=BLTableExport.buildMatrix({
     records, columns:descriptors,
     columnLabel:col=>col.label||col.k,
-    cellText:(col,row)=>meta.cellText(col,row),
+    cellText:(col,row)=>{const text=meta.cellText(col,row);return kolCopyDateDescriptor(col)?BLTableExport.clipboardDateText(text):text;},
   });
   let pictureCells=null;
   if(pictureVisible){
@@ -11546,9 +11566,8 @@ async function buildCollectionStyledCopy(selSet,options){
       }
       const raw=matrix.rawRows?.[rowIndex]?.[colIndex];
       const descriptor=descriptors[colIndex-(pictureVisible?1:0)];
-      const column=descriptor&&descriptor.col;
-      // GG.AA.YY tarih sütunu: Excel x:num seri numarasını GG/AA/YY gösterir; Ay/Hafta görünümü metindir.
-      const date=column&&column.date&&!column.custom&&columnDateFormatMode('koleksiyon',column.k)==='date'?text:null;
+      // Tarih sütunu: Excel x:num seri numarasını GG/AA/YY gösterir; Ay/Hafta görünümü metindir.
+      const date=kolCopyDateDescriptor(descriptor)?text:null;
       return {style:clipboardStyleFor(descriptor), html:htmlCellText(raw===undefined?text:raw), date};
     },
   });
@@ -11702,7 +11721,7 @@ async function buildManagedTableStyledCopy(tableKey, rows, selSet, options){
   const matrix=BLTableExport.buildMatrix({
     records, columns:cols,
     columnLabel:c=>tableColumnLabel(tableKey,c),
-    cellText:(c,r,rowIndex)=>tableCellDisplayText(tableKey,c,r,flags[rowIndex]),
+    cellText:(c,r,rowIndex)=>copyDateText(c,tableKey,tableCellDisplayText(tableKey,c,r,flags[rowIndex])),
   });
   const pictureIndex=cols.findIndex(c=>c&&c.type==='cpImage');
   let pictureCells=null;
@@ -20106,7 +20125,7 @@ function registerManagedGridClipboard(tableId,tableKey){
     applyPaste:tableKey==='cp'?applyCpGridPaste:applyOrdersGridPaste,
     copy:async (matrix,range,selectionState,options={})=>{
       const rangeColumns=(document.getElementById(tableId)?._blRenderedColumns||visibleCols(tableKey)).slice(range?.startColumn||0,(range?.endColumn??-2)+1);
-      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(tableKey,rangeColumns)}),plain=payload.plain,html=payload.html;
+      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{...options,textColumns:dateTextColumnIndexes(tableKey,rangeColumns),dateColumns:copyDateColumnIndexes(tableKey,rangeColumns)}),plain=payload.plain,html=payload.html;
       const ok=await copyRichToClipboard(html,plain);
       window.BLGridClipboard.diagnostics.record({module:tableKey,operation:'copy',selection:window.BLGridClipboard.selectionSize(range),includeHeaders:payload.includeHeaders,transport:'rich',ok});
       window.BLTableToolbarActionCleanup?.finish?.('navCopy',ok);
@@ -20146,7 +20165,7 @@ document.addEventListener('copy', e=>{
   const matrix = BLTableExport.buildMatrix({
     records:picked, columns:colsSlice,
     columnLabel:col=>meta.tableKey?tableColumnLabel(meta.tableKey,col):(col.label||col.k),
-    cellText:(col,row)=>getText(col,row,meta.computeFn?meta.computeFn(row):null),
+    cellText:(col,row)=>copyDateText(col,meta.tableKey,getText(col,row,meta.computeFn?meta.computeFn(row):null)),
   });
   // Kopyalama her zaman aydınlık temaya göre: gri başlık (mavi değil).
   const html = BLTableExport.toHTML(matrix,{
@@ -27302,33 +27321,38 @@ function shipComparisonClipboardColumns(){
     {key:'supplier',label:tr?'Üretici':'Supplier'},
     {key:'quantity',label:tr?'Adet':'Quantity'},
     {key:'category',label:tr?'Klasman':'Category'},
-    {key:'opd',label:'OPD',format:fmtDate},
-    {key:'exFactory',label:'Ex-Factory',format:fmtDate},
-    {key:'retailDate',label:'Retail Date',format:fmtDate},
+    {key:'opd',label:'OPD',format:shipClipboardDate,date:true},
+    {key:'exFactory',label:'Ex-Factory',format:shipClipboardDate,date:true},
+    {key:'retailDate',label:'Retail Date',format:shipClipboardDate,date:true},
     {key:'fob',label:'Overseas FOB',format:money},
     {key:'domesticFob',label:'Domestic FOB',format:money},
     {key:'domesticLanded',label:'Domestic Landed',format:money},
     {key:'seaLanded',label:'SEA Landed',format:money},
     {key:'seaSavingPct',label:'SEA Saving %'},
-    {key:'seaEta',label:'SEA ETA',format:fmtDate},
+    {key:'seaEta',label:'SEA ETA',format:shipClipboardDate,date:true},
     {key:'seaTransit',label:tr?'SEA Transit Gün':'SEA Transit Days',format:transit},
     {key:'seaAirLanded',label:'SEA+AIR Landed',format:money},
     {key:'seaAirSavingPct',label:'SEA+AIR Saving %'},
-    {key:'seaAirEta',label:'SEA+AIR ETA',format:fmtDate},
+    {key:'seaAirEta',label:'SEA+AIR ETA',format:shipClipboardDate,date:true},
     {key:'seaAirTransit',label:tr?'SEA+AIR Transit Gün':'SEA+AIR Transit Days',format:transit},
     {key:'airLanded',label:'AIR Landed',format:money},
     {key:'airSavingPct',label:'AIR Saving %'},
-    {key:'airEta',label:'AIR ETA',format:fmtDate},
+    {key:'airEta',label:'AIR ETA',format:shipClipboardDate,date:true},
     {key:'airTransit',label:tr?'AIR Transit Gün':'AIR Transit Days',format:transit},
     ...shipCustomMethods().flatMap(method=>[
       {key:'m:'+method.id+':landed',label:method.label+' Landed',format:money},
       {key:'m:'+method.id+':pct',label:method.label+' Saving %'},
-      {key:'m:'+method.id+':eta',label:method.label+' ETA',format:fmtDate},
+      {key:'m:'+method.id+':eta',label:method.label+' ETA',format:shipClipboardDate,date:true},
       {key:'m:'+method.id+':transit',label:method.label+(tr?' Transit Gün':' Transit Days'),format:transit},
     ]),
     {key:'cheapest',label:tr?'En Ucuz':'Cheapest'},
     {key:'earliest',label:tr?'En Erken':'Earliest'},
   ];
+}
+// Shipping pano tarihi GG/AA/YY (ürün kuralı 2026-12-15); ekran GG.AA.YY kalır.
+function shipClipboardDate(value){
+  const text=value?fmtDate(value):'';
+  return text?BLTableExport.clipboardDateText(text):'';
 }
 function shipClipboardScalar(value){
   if(value==null||value==='') return '';
@@ -27369,18 +27393,27 @@ function shipComparisonClipboardMatrix(sources){
 function shipComparisonFlatPlain(matrix){
   return matrix.map(row=>row.join('\t')).join('\n');
 }
-function shipComparisonFlatHtml(matrix){
+function shipComparisonFlatHtml(matrix,dateColumns){
+  // Tarih sütunu Excel'e gerçek tarih gider (x:num + GG/AA/YY); "05/12/26" metni ABD ayarında ay-önce okunurdu.
+  const dates=new Set(dateColumns||[]);
   const border='border:1px solid #d0d5dd;padding:4px 6px;font-family:Arial,sans-serif;font-size:11px;white-space:nowrap;';
   const head=(matrix[0]||[]).map(value=>`<th style="${border}background:#f2f4f7;text-align:left">${escapeHtml(value)}</th>`).join('');
-  const body=matrix.slice(1).map(row=>`<tr>${row.map(value=>`<td style="${border}">${escapeHtml(value)}</td>`).join('')}</tr>`).join('');
-  return `<table style="border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  const cell=(value,index)=>{
+    const serial=dates.has(index)?BLTableExport.dateSerial(value):null;
+    return serial!=null
+      ?`<td x:num="${serial}" style="${border}mso-number-format:'${BLTableExport.MSO_DATE_FORMAT}';">${escapeHtml(value)}</td>`
+      :`<td style="${border}">${escapeHtml(value)}</td>`;
+  };
+  const body=matrix.slice(1).map(row=>`<tr>${row.map(cell).join('')}</tr>`).join('');
+  return `<table xmlns:x="urn:schemas-microsoft-com:office:excel" style="border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 async function copyShipComparisonFlat(button){
   if(!shipRows.length){ showToast(appLang==='en'?'Nothing to copy.':'Kopyalanacak satır yok.'); return; }
   const sources=shipCopyRows();
   const count=sources.length, partial=shipSelected.has(sources[0]._shipId);
   const matrix=shipComparisonClipboardMatrix(sources);
-  const ok=await copyRichToClipboard(shipComparisonFlatHtml(matrix),shipComparisonFlatPlain(matrix));
+  const dateColumns=shipComparisonClipboardColumns().map((column,index)=>column.date?index:-1).filter(index=>index>=0);
+  const ok=await copyRichToClipboard(shipComparisonFlatHtml(matrix,dateColumns),shipComparisonFlatPlain(matrix));
   if(!ok){ showToast(appLang==='en'?'Copy failed.':'Kopyalanamadı.'); return; }
   showToast(appLang==='en'
     ?`${count} ${partial?'selected ':''}comparison row(s) copied.`
@@ -27401,11 +27434,11 @@ function shipCopyTableHtml(){
       escapeHtml([row.season,row.country,row.supplier].filter(Boolean).join(' · ')),
       (qty!=null?qty.toLocaleString(tr?'tr-TR':'en-GB'):'')+' '+(tr?'adet':'pcs')].filter(v=>String(v).trim()).join('<br>');
     const dates=[['OPD',row.opd],['Ex-Fac.',row.exFactory],['Retail',row.retailDate]]
-      .map(([k,v])=>`${k}: ${v?fmtDate(v):'—'}`).join('<br>');
+      .map(([k,v])=>`${k}: ${v?shipClipboardDate(v):'—'}`).join('<br>');
     const cells=options.map(option=>{
       if(option.priceOnly) return `<td style="${border}text-align:right">${escapeHtml(shipMoney(option.unit))}</td>`;
       const parts=[`<b>${escapeHtml(shipPct(option.pct)||'—')}</b>`, escapeHtml(shipMoney(option.unit))];
-      if(option.date) parts.push(escapeHtml(fmtDate(option.date)));
+      if(option.date) parts.push(escapeHtml(shipClipboardDate(option.date)));
       const transit=shipClipboardTransit(option.transit,tr);
       if(transit) parts.push(transit);
       return `<td style="${border}text-align:right">${parts.join('<br>')}</td>`;
@@ -27423,10 +27456,10 @@ function shipCopyTablePlain(){
     const options=shipDecisionOptions(row);
     const qty=toNum(row.quantity);
     const cells=options.map(option=>option.priceOnly?shipMoney(option.unit)
-      :[shipPct(option.pct)||'—',shipMoney(option.unit),option.date?fmtDate(option.date):'',shipClipboardTransit(option.transit,tr)].filter(Boolean).join(' '));
+      :[shipPct(option.pct)||'—',shipMoney(option.unit),option.date?shipClipboardDate(option.date):'',shipClipboardTransit(option.transit,tr)].filter(Boolean).join(' '));
     lines.push(['',
       [row.styleName,row.orderCode,row.colour,row.season,row.country,row.supplier,qty!=null?qty:''].filter(v=>String(v||'').trim()).join(' · '),
-      [['OPD',row.opd],['Ex-Fac.',row.exFactory],['Retail',row.retailDate]].map(([k,v])=>`${k}: ${v?fmtDate(v):'—'}`).join(' '),
+      [['OPD',row.opd],['Ex-Fac.',row.exFactory],['Retail',row.retailDate]].map(([k,v])=>`${k}: ${v?shipClipboardDate(v):'—'}`).join(' '),
       ...cells].join('\t'));
   }
   return lines.join('\n');

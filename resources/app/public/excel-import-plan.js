@@ -55,6 +55,7 @@
     return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
   }
 
+  var datesApi = null;
   function parseDateValue(cell) {
     var value = cell && 'value' in cell ? cell.value : cell;
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : new Date(value.getFullYear(), value.getMonth(), value.getDate());
@@ -62,8 +63,11 @@
       // Hücre tarih biçimliyse ya da makul bir seri aralığındaysa seri kabul edilir.
       return dateFromSerial(value);
     }
-    var dates = root && root.BLExcelDates;
+    // Gün-önce tarih kuralı tek yerde (BLExcelDates.parseDate); Node'da modülden alınır.
+    var dates = datesApi || (datesApi = (root && root.BLExcelDates) || (typeof require === 'function' ? (function () { try { return require('./excel-date-utils.js'); } catch (_) { return null; } })() : null));
     if (dates && typeof dates.parseDate === 'function') return dates.parseDate(value);
+    // Yardımcı yoksa sayısal gün-ay-yıl çözülmez: new Date onu ay-önce okurdu.
+    if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text(value))) return null;
     var parsed = new Date(text(value));
     return Number.isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
   }

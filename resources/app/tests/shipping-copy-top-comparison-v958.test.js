@@ -53,7 +53,8 @@ test('v9.58 Copy mevcut Shipping state ve seçim kümesini kullanır', () => {
   const flat=fn('copyShipComparisonFlat');
   assert.match(flat, /const sources=shipCopyRows\(\)/);
   assert.match(flat, /shipComparisonClipboardMatrix\(sources\)/);
-  assert.match(flat, /copyRichToClipboard\(shipComparisonFlatHtml\(matrix\),shipComparisonFlatPlain\(matrix\)\)/);
+  // Tarih sütunları HTML'de x:num ile gerçek tarih gider (ürün kararı 2026-12-15).
+  assert.match(flat, /copyRichToClipboard\(shipComparisonFlatHtml\(matrix,dateColumns\),shipComparisonFlatPlain\(matrix\)\)/);
 });
 
 test('Both clipboard formats use one localized comparison snapshot, including custom methods and zero', async () => {
@@ -80,6 +81,7 @@ test('Both clipboard formats use one localized comparison snapshot, including cu
       escapeHtml:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),
       copyRichToClipboard:(html,plain)=>{output={html,plain};return true;},
       showToast:()=>{},
+      BLTableExport:require('../public/table-export.js'),
     });
     const start=APP.indexOf('function shipCopyRows(');
     const end=APP.indexOf('function shipCopyTableHtml(',start);
@@ -93,13 +95,15 @@ test('Both clipboard formats use one localized comparison snapshot, including cu
     assert.equal(pasted['Domestic FOB'],'$0'+decimal+'00');
     assert.equal(pasted['Domestic Landed'],'$0'+decimal+'00');
     assert.equal(pasted['AIR Landed'],'');
-    assert.equal(pasted.OPD,'29.03.27');
-    assert.equal(pasted['Ex-Factory'],'01.04.27');
-    assert.equal(pasted['Retail Date'],'14.06.27');
-    assert.equal(pasted['SEA ETA'],'30.05.27');
+    // Pano tarih metni GG/AA/YY (ürün kararı 2026-12-15).
+    assert.equal(pasted.OPD,'29/03/27');
+    assert.equal(pasted['Ex-Factory'],'01/04/27');
+    assert.equal(pasted['Retail Date'],'14/06/27');
+    assert.equal(pasted['SEA ETA'],'30/05/27');
     assert.equal(pasted[appLang==='tr'?'SEA Transit Gün':'SEA Transit Days'],'59 '+unit);
     assert.equal(pasted['Demo & Rail Landed'],'$0'+decimal+'00');
-    assert.equal(pasted['Demo & Rail ETA'],'01.04.27');
+    assert.equal(pasted['Demo & Rail ETA'],'01/04/27');
+    assert.match(output.html,/<td x:num="46475" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">29\/03\/27<\/td>/);
     assert.equal(pasted[appLang==='tr'?'Demo & Rail Transit Gün':'Demo & Rail Transit Days'],'0 '+unit);
     const htmlCells=Array.from(output.html.matchAll(/<td[^>]*>([^<]*)<\/td>/g),match=>match[1]);
     assert.deepEqual(htmlCells,values.map(context.escapeHtml));

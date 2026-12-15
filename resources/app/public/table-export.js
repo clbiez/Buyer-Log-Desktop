@@ -129,33 +129,51 @@
     return decimal&&decimal!=='.'?text.replace('.',decimal):text;
   }
   function pad2(n){return String(n).padStart(2,'0');}
-  function dateText(d){return `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)}`;}
-  /* Pano tarih hücresi. Metin ekrandaki GG.AA.YY kalır (e-posta/Word okur; ABD
-     ayarlı Excel "05.12.26"yı hiçbir zaman 12 Mayıs diye okuyamaz). Excel değeri
-     x:num seri numarasından (yerelden bağımsız) alır ve mso-number-format ile
-     her yerel ayarda GG/AA/YY gösterir. */
+  /* Pano tarih metni GG/AA/YY (ürün kuralı 2026-12-15): düz metin (TSV) ve HTML
+     hücre metni aynı; ekrandaki GG.AA.YY yalnız ekranda kalır. Excel değeri x:num
+     seri numarasından (yerelden bağımsız) alır ve mso-number-format ile her yerel
+     ayarda GG/AA/YY gösterir. Yalnız düz metni okuyan uygulama (ör. ABD ayarlı
+     elektronik tablo) "05/12/26"yı ay-önce okuyabilir; bu ürün sahibinin bilinçli
+     kararıdır. Buyer Log'un kendi yapıştırması gün-önce okur. */
+  function dateText(d){return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${String(d.getFullYear()).slice(-2)}`;}
+  // Tarih değeri ya da ekrandaki sayısal gün-ay-yıl metni → GG/AA/YY; tarih değilse aynen.
+  function clipboardDateText(value){
+    if(value instanceof Date)return isNaN(value)?'':dateText(value);
+    const text=dateInfo(value).text;
+    return text==null?value:text;
+  }
   const MSO_DATE_FORMAT=msoNumberFormat(DATE_FORMAT);
   const MSO_DATE_STYLE=`mso-number-format:'${MSO_DATE_FORMAT}';`;
   function parseDisplayDate(value){
     if(value instanceof Date)return isNaN(value)?null:value;
-    const m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(String(value==null?'':value).trim());
-    if(!m)return null;
-    const year=m[3].length===2?2000+Number(m[3]):Number(m[3]),month=Number(m[2]),day=Number(m[1]);
-    const d=new Date(year,month-1,day);
-    return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?d:null;
+    // Yalnız saatsiz sayısal gün-ay-yıl; gün-önce kural ve yıl eşlemesi BLExcelDates'te.
+    const text=String(value==null?'':value).trim();
+    if(/[T\s]/.test(text)||!DATES||typeof DATES.numericDayFirst!=='function')return null;
+    const parts=DATES.numericDayFirst(text).parts;
+    return parts?new Date(parts.year,parts.month-1,parts.day):null;
   }
-  /* Aynı tarih metni büyük kopyada çok kez tekrarlar: metin → seri sonucu
-     sınırlı önbellekte tutulur (saf, deterministik; dolunca boşaltılır). */
-  const SERIAL_CACHE=new Map();
-  function dateSerial(value){
-    const key=value instanceof Date?null:String(value==null?'':value);
-    if(key!==null&&SERIAL_CACHE.has(key))return SERIAL_CACHE.get(key);
-    const d=parseDisplayDate(value);
-    let serial=null;
-    if(d&&DATES&&typeof DATES.excelSerial==='function'){const n=DATES.excelSerial(d);serial=Number.isFinite(n)?n:null;}
-    if(key!==null){if(SERIAL_CACHE.size>=2048)SERIAL_CACHE.clear();SERIAL_CACHE.set(key,serial);}
-    return serial;
+  /* Aynı tarih metni büyük kopyada çok kez tekrarlar: metin → {serial, text}
+     (Excel seri numarası + GG/AA/YY pano metni; tarih değilse null) tek bir
+     sınırlı önbellekte tutulur; düz metin ve HTML aynı ayrıştırmayı paylaşır
+     (saf, deterministik; dolunca boşaltılır). */
+  const DATE_CACHE=new Map();
+  function dateInfo(value){
+    if(value instanceof Date){
+      if(isNaN(value))return {serial:null,text:''};
+      const n=DATES&&typeof DATES.excelSerial==='function'?DATES.excelSerial(value):null;
+      return {serial:Number.isFinite(n)?n:null,text:dateText(value)};
+    }
+    const key=String(value==null?'':value);
+    let info=DATE_CACHE.get(key);
+    if(info)return info;
+    const d=parseDisplayDate(key);
+    const n=d&&DATES&&typeof DATES.excelSerial==='function'?DATES.excelSerial(d):null;
+    info={serial:Number.isFinite(n)?n:null,text:d?dateText(d):null};
+    if(DATE_CACHE.size>=2048)DATE_CACHE.clear();
+    DATE_CACHE.set(key,info);
+    return info;
   }
+  function dateSerial(value){return dateInfo(value).serial;}
   function dateTd(style,value,html){
     const serial=dateSerial(value);
     return `<td${serial!=null?` x:num="${serial}"`:''} style="${style}${MSO_DATE_STYLE}">${html}</td>`;
@@ -196,9 +214,17 @@
      bazı sürümlerde son sütunu bir sonraki satıra taşıyor. */
   function toTSV(matrix,options){
     const includeHeaders=!options||options.includeHeaders!==false;
+    // dateColumns ve tipli Date hücresi panoda GG/AA/YY (clipboardDateText).
+    const dateColumns=new Set(options&&Array.isArray(options.dateColumns)?options.dateColumns:[]);
+    const values=Array.isArray(matrix.values)?matrix.values:null;
     const lines=[];
     if(includeHeaders)lines.push(matrix.headers.map(tsvCell).join('\t'));
-    for(const row of matrix.rows)lines.push(row.map(tsvCell).join('\t'));
+    if(!dateColumns.size&&!values)for(const row of matrix.rows)lines.push(row.map(tsvCell).join('\t'));
+    else matrix.rows.forEach((row,rowIndex)=>lines.push(row.map((cell,colIndex)=>{
+      const typed=values&&values[rowIndex]&&values[rowIndex][colIndex];
+      if(typed&&typed.v instanceof Date)return tsvCell(clipboardDateText(typed.v));
+      return tsvCell(dateColumns.has(colIndex)?clipboardDateText(cell):cell);
+    }).join('\t')));
     if(matrix.footer&&!(options&&options.includeFooter===false))lines.push(matrix.footer.map(cell=>tsvCell(footerText(cell))).join('\t'));
     return lines.join('\r\n');
   }
@@ -257,8 +283,8 @@
        (ör. "MARCH 2027" / "22. Week of 2027" görünümündeki tarih sütunu). */
     const textColumns=new Set(options.textColumns instanceof Set?[...options.textColumns]:(Array.isArray(options.textColumns)?options.textColumns:[]));
     const textCellStyle=cellStyle+"mso-number-format:'\\@';";
-    /* dateColumns: GG.AA.YY görünen tarih sütunları; Excel tarihi x:num seri
-       numarasıyla gerçek tarih olarak alır ve GG/AA/YY biçimiyle gösterir. */
+    /* dateColumns: tarih sütunları; Excel tarihi x:num seri numarasıyla gerçek
+       tarih olarak alır, hücre metni ve biçim GG/AA/YY. */
     const dateColumns=new Set(Array.isArray(options.dateColumns)?options.dateColumns:[]);
     const htmlCell=value=>{
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
@@ -291,7 +317,7 @@
         const raw=rawRows?.[rowIndex]?.[colIndex];
         const typed=values?.[rowIndex]?.[colIndex];
         if(typed&&!textColumns.has(colIndex)){html+=typedTd(typed,htmlCell(raw===undefined?text:raw),'');return;}
-        if(!textColumns.has(colIndex)&&dateColumns.has(colIndex)){html+=dateTd(cellStyle,raw===undefined?text:raw,htmlCell(raw===undefined?text:raw));return;}
+        if(!textColumns.has(colIndex)&&dateColumns.has(colIndex)){const value=raw===undefined?text:raw;html+=dateTd(cellStyle,value,htmlCell(clipboardDateText(value)));return;}
         html+=`<td style="${textColumns.has(colIndex)?textCellStyle:cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
@@ -413,5 +439,5 @@
     return {ok:problems.length===0,problems,rowCount};
   }
 
-  return {CELL_BREAK,SAME_CELL,FORMATS,DATE_FORMAT,MSO_DATE_FORMAT,PALETTE,normalizeCell,dateSerial,tsvCell,escapeHtml,typedCell,currencyFormat,msoNumberFormat,plainNumberText,columnLetter,buildMatrix,toTSV,toHTML,toSafeHTML,writeExcelJsSheet,assertFlat};
+  return {CELL_BREAK,SAME_CELL,FORMATS,DATE_FORMAT,MSO_DATE_FORMAT,PALETTE,normalizeCell,dateSerial,clipboardDateText,tsvCell,escapeHtml,typedCell,currencyFormat,msoNumberFormat,plainNumberText,columnLetter,buildMatrix,toTSV,toHTML,toSafeHTML,writeExcelJsSheet,assertFlat};
 });

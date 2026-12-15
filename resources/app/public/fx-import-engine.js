@@ -15,6 +15,13 @@ function numberValue(value){
  else if(text.includes(','))normalized=text.replace(',','.');
  const n=Number(normalized);return Number.isFinite(n)?n:null;
 }
+/* Gün-önce tarih kuralı tek yerde: BLExcelDates.numericDayFirst. Bulunamazsa
+   sayısal gün-ay-yıl metni çözülmez (null); new Date onu ay-önce okurdu. */
+let datesApi=null;
+function numericDayFirst(text){
+ const dates=datesApi||(datesApi=(typeof globalThis!=='undefined'&&globalThis.BLExcelDates)||(typeof require==='function'?(()=>{try{return require('./excel-date-utils.js');}catch(_){return null;}})():null));
+ return dates&&typeof dates.numericDayFirst==='function'?dates.numericDayFirst(text):{match:/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text),parts:null};
+}
 function monthFromValue(value){
  if(typeof value==='number'){
   if(value<=25000||value>=80000)return null;
@@ -24,8 +31,9 @@ function monthFromValue(value){
  const text=String(value==null?'':value).trim();let m=text.match(/^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/);
  let year,month;
  if(m){year=+m[1];month=+m[2];}else{
-  m=text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
-  if(m){year=+m[3];if(year<100)year+=year>=70?1900:2000;month=+m[2];}
+  // Sayısal gün-ay-yıl (05.12.26, 05/12/2026 10:30) gün-önce; kural BLExcelDates'te.
+  const dayFirst=numericDayFirst(text);
+  if(dayFirst.match){if(!dayFirst.parts)return null;year=dayFirst.parts.year;month=dayFirst.parts.month;}
   else{m=text.match(/^(\d{1,2})[-/.](\d{4})$/);if(m){year=+m[2];month=+m[1];}
    else{const date=new Date(text);if(!text||!Number.isFinite(date.getTime()))return null;year=date.getUTCFullYear();month=date.getUTCMonth()+1;}}
  }
