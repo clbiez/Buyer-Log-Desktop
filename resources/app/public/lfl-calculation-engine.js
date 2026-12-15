@@ -77,6 +77,19 @@
     if(metric.source==='cost'){const found=costIndex&&typeof costIndex.lookup==='function'?costIndex.lookup(row):null;return found?finite(found[metric.key]):null;}
     return null;
   }
+  /* Excel ROUND / hücre gösterimiyle aynı yuvarlama: Excel değeri 15 anlamlı haneyle tutar ve
+     yarım değeri sıfırdan uzağa yuvarlar. Intl biçimlendiricisi ikili değerin kendisine baktığı için
+     hesapla üretilmiş 1,0049999… değerini 1,00 gösterir; Excel aynı hücrede 1,01 gösterir.
+     Yalnız gösterim içindir; hesap tam değerle yapılır (ürün sahibi kararı 2026-12-15). */
+  function excelRound(value,decimals=2){
+    if(value==null||value==='')return null;const n=Number(value);if(!Number.isFinite(n))return null;
+    const d=Math.max(0,Math.min(12,Math.trunc(Number(decimals))||0)),stored=Number(n.toPrecision(15));
+    if(stored===0)return 0;
+    // Ondalık kaydırma metin üzerinde yapılır; ×10^d çarpımı yeni ikili hata üretirdi.
+    const [mantissa,exponent]=Math.abs(stored).toExponential().split('e');
+    const rounded=Number(`${Math.round(Number(`${mantissa}e${Number(exponent)+d}`))}e-${d}`);
+    return stored<0&&rounded!==0?-rounded:rounded;
+  }
   const metricValueValid=(key,value)=>value!=null&&(metricDef(key).mode==='difference'?value>=0:value>0);
   const metricCurrency=(key,row)=>metricDef(key).currency||currencyForRow(row);
   const changeBetween=(c,r,mode)=>mode==='difference'?c-r:(c-r)/r*100;
@@ -210,5 +223,5 @@
         :'Geçerli kayıt: FOB > 0 ve adet > 0. Türkiye TRY, diğer ülkeler USD; para birimleri birlikte ortalanmaz. Değişim = (güncel/kıyas - 1)*100; iyileşme ters işaretlidir. Genel değişim varsayılan olarak Fisher LFL ile hesaplanır (ortak çiftlerde güncel ve kıyas adet karmalı fiyat endekslerinin geometrik ortalaması; ürün karması kayması işareti çeviremez); her dönemin kendi adet karmasıyla ağırlıklı ortalama da raporlanır. Para birimi değişimleri güncel karşılaştırılabilir adetle birleştirilir. Varsayılan dönem: Buyer Log sezon kurallarına göre son sezon ve aynı önekli önceki sezon. Kıyas sezonu yoksa dönem sorulur; aynı sezon kendisiyle karşılaştırılmaz.'
     ].join('\n');
   }
-  return {DEFAULT_BREAKDOWN,METRICS,DEFAULT_METRIC,metricDef,normalizeMetric,buildCostIndex,metricValue,metricValueValid,metricCurrency,countryKey,isTurkeyCountry,currencyForRow,summary,metricBetween,comparablePeriodRows,comparableChanges,fisherDetail,fisherDetailFromSummaries,fisherChange,aiKnowledge};
+  return {DEFAULT_BREAKDOWN,METRICS,DEFAULT_METRIC,metricDef,normalizeMetric,buildCostIndex,metricValue,metricValueValid,excelRound,metricCurrency,countryKey,isTurkeyCountry,currencyForRow,summary,metricBetween,comparablePeriodRows,comparableChanges,fisherDetail,fisherDetailFromSummaries,fisherChange,aiKnowledge};
 });

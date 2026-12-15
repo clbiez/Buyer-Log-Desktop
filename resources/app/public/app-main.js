@@ -10724,6 +10724,9 @@ window.BLTableFramework={
       range:config.range===true,
       hasExpandedRows:config.hasExpandedRows === true,
     });
+    // copyCell veren ekranlar (ör. LFL) ortak copy dinleyicisinde TABLE_META yerine bu tanımı kullanır.
+    const tableEl=document.getElementById(config.tableId);
+    if(tableEl)tableEl._blCopyMeta=typeof config.copyCell==='function'?genericTableCopyMeta(tableEl,config.copyCell):null;
   },
   renderColumnPanel(tableKey,panel,rerender){renderColPanel(tableKey,panel,rerender);},
   clearFilters(tableKey){if(state.colFilters[tableKey])state.colFilters[tableKey]={};closeHeaderFilter();},
@@ -19820,6 +19823,19 @@ function cellOf(node){
   const el = node.nodeType===3 ? node.parentElement : node;
   return el ? el.closest('td[data-c]') : null;
 }
+/* Ortak tablo altyapısını (BLTableFramework) kullanan ekranların kopyalama tanımı: satır/sütun
+   çizilen dizilerden okunur (data-r/data-c bunlara işaret eder); hücre metni ve Excel'in hesapta
+   kullanacağı tam değer ekranın copyCell sağlayıcısından gelir. */
+function genericTableCopyMeta(table,copyCell){
+  const cellOfCopy=(col,row)=>{const cell=copyCell(col,row);return cell&&typeof cell==='object'?cell:{text:cell==null?'':String(cell)};};
+  return {
+    rowsFn:()=>table._blRenderedRows||[],
+    colsFn:()=>table._blRenderedColumns||[],
+    cellText:(col,row)=>cellOfCopy(col,row).text??'',
+    cellNumber:(col,row)=>{const cell=cellOfCopy(col,row);return typeof cell.num==='number'&&Number.isFinite(cell.num)?{num:cell.num,fmt:cell.fmt||''}:null;},
+    cellStyle:(col,row)=>`padding:3px 8px;text-align:${typeof cellOfCopy(col,row).num==='number'?'right':'left'};`,
+  };
+}
 document.addEventListener('copy', e=>{
   if(e.defaultPrevented)return;
   const sel = window.getSelection();
@@ -19829,7 +19845,7 @@ document.addEventListener('copy', e=>{
   const table = anchorTd.closest('table');
   if(!table || table !== focusTd.closest('table')) return;
   if(anchorTd === focusTd) return; // single-cell text selection: let the browser copy the highlighted plain text normally
-  const meta = TABLE_META[table.id]; if(!meta) return;
+  const meta = TABLE_META[table.id] || table._blCopyMeta; if(!meta) return;
   const r0=Math.min(+anchorTd.dataset.r, +focusTd.dataset.r), r1=Math.max(+anchorTd.dataset.r, +focusTd.dataset.r);
   const c0=Math.min(+anchorTd.dataset.c, +focusTd.dataset.c), c1=Math.max(+anchorTd.dataset.c, +focusTd.dataset.c);
   const rowsArr = meta.rowsFn();
@@ -19850,7 +19866,9 @@ document.addEventListener('copy', e=>{
     border:_COPY_BORDER,
     cell:(colIndex,rowIndex)=>{
       const col=colsSlice[colIndex], row=picked[rowIndex];
-      return {style:getStyle(col,row,meta.computeFn?meta.computeFn(row):null)+`border:${_COPY_BORDER};`};
+      // Excel hesapta görünen yuvarlanmış metni değil tam değeri kullanır (LFL Excel eşliği).
+      const number=meta.cellNumber?meta.cellNumber(col,row):null;
+      return {style:getStyle(col,row,meta.computeFn?meta.computeFn(row):null)+`border:${_COPY_BORDER};`,num:number?number.num:null,numFmt:number?number.fmt:''};
     },
   });
   e.preventDefault();
