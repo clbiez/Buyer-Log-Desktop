@@ -7283,6 +7283,28 @@ html[data-ui-system="manifest"] .dmHorizonMembers { color: var(--ui-text-seconda
 }
 html[data-ui-system="manifest"] .dmHorizonHint { font-size: var(--ui-font-xs) !important; color: var(--ui-text-muted) !important
 }
+/* Horizon satırı (v20261215): filtre koşul başına bir çiptir; çipler tıklanır ve
+   o kaynağın filtresini açar. Filtresi olmayan widget ufku uyarı rengi almaz. */
+html[data-ui-system="manifest"] .dmCond { font-size: var(--ui-font-xs) !important; color: var(--ui-selected-ink) !important; background: var(--ui-selected) !important
+}
+html[data-ui-system="manifest"] .dmHorizonRow .dmFeedFilter:hover .dmCond { background: var(--ui-surface-strong) !important; color: var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .dmCondOr { font-size: var(--ui-font-2xs) !important; text-transform: uppercase; letter-spacing: .4px; color: var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .dmFeedFilter.isWidget { color: var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .dmHorizonRow .dmWarn { font-size: var(--ui-font-xs) !important; text-transform: none; letter-spacing: 0
+}
+html[data-ui-system="manifest"] .dmScopeNote,html[data-ui-system="manifest"] .dmScopeTimer,html[data-ui-system="manifest"] .dmScopeSectionHead { font-size: var(--ui-font-xs) !important; color: var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .dmHorizonRow .dmFeedFilter:not(.isUnbounded):not(.isWidget) { color: var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .dmScopeLinksLabel { font-size: var(--ui-font-2xs) !important; text-transform: uppercase; letter-spacing: .4px; color: var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .dmHorizonRow .dmDisconnect { font-size: var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .dmSetting { background: var(--ui-surface-soft) !important
+}
 html[data-ui-system="manifest"] .dmGroupNote { font-size: var(--ui-font-xs) !important; color: var(--ui-text-muted) !important; background: var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .dmGroupForm { background: var(--ui-surface-soft) !important

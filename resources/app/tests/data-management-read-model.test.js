@@ -212,6 +212,33 @@ test('P3 kişisel ufuk ortak filtreyi ezdiğinde ekran EZEN filtreyi gösterir',
   assert.equal(feed.filterUsedByCount, 0);
 });
 
+/* v20261215 — Horizon paneli filtreyi koşul başına bir çip olarak gösterir.
+   Parçalar sunucudan gelir: ekran özet metni " ve " üzerinden bölseydi değerin
+   içindeki " ve " (ör. "Kazak ve Hırka") iki çipe ayrılırdı. VEYA grupları ayrı kalır. */
+test('Horizon paneli: filtre parçaları koşul ve VEYA grubu başına, değer içindeki " ve " bölünmez', () => {
+  const cond = (id, field, values) => ({ id, table: 'ASAS', field, op: 'in', valueType: 'text', values });
+  const items = db.replaceModelConnections([{
+    id: 'mc_asas', name: 'ASAS', server: 's30', catalog: 'ASAS_30', role: 'asas', refreshEnabled: true,
+    scopes: [{ id: 'sc', name: 'Çocuk', targets: ['cp'], enabled: true, horizon: { table: 'ASAS', groups: [
+      { id: 'g1', conditions: [cond('a', 'Sezon', ['S7', 'W7']), cond('b', 'Ürün Tanım', ['Kazak ve Hırka'])] },
+      { id: 'g2', conditions: [cond('c', 'Buyer', ['DEMO'])] },
+    ] } }],
+  }], null).items;
+
+  const shared = readModel.build(items, { language: 'tr' }).modules.find(entry => entry.id === 'cp').feeds[0];
+  assert.deepEqual(shared.filterParts, [['Sezon: S7, W7', 'Ürün Tanım: Kazak ve Hırka'], ['Buyer: DEMO']]);
+  assert.equal(shared.filterText, 'Sezon: S7, W7 ve Ürün Tanım: Kazak ve Hırka VEYA Buyer: DEMO');
+
+  // Ezen kişisel ufukta parçalar da gösterilen (ezen) filtreden gelir.
+  const personal = readModel.build(items, {
+    language: 'tr',
+    resolveLayer: () => ({ horizon: seasonHorizon(['W9']), layer: 'personal', groupName: '' }),
+  }).modules.find(entry => entry.id === 'cp').feeds[0];
+  assert.equal(personal.filterParts.length, 1);
+  assert.match(personal.filterParts[0].join(' '), /W9/);
+  assert.doesNotMatch(personal.filterParts[0].join(' '), /S7/);
+});
+
 test('P3 ezen kişisel ufuk sınırsızsa modül yine "filtre gerekli" sayılır', () => {
   const items = db.replaceModelConnections([{
     id: 'mc_asas', name: 'ASAS', server: 's30', catalog: 'ASAS_30', role: 'asas', refreshEnabled: true,

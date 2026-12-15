@@ -424,25 +424,29 @@
   const HORIZON_TEXT = {
     cp: {
       title: { tr: 'CP', en: 'CP' },
-      hint: { tr: 'Yalnız CP Tracker’ı besler; tek başına yenilenebilir.', en: 'Feeds CP Tracker only; it can be refreshed on its own.' },
+      hint: { tr: 'Tek başına yenilenir.', en: 'Refreshes on its own.' },
       refresh: { tr: 'CP’yi yenile', en: 'Refresh CP' },
     },
     linked: {
       title: { tr: 'Diğer modüller', en: 'Other modules' },
-      hint: { tr: 'Tek ortak ufuk. Yenilenirken CP de yenilenir; LFL tek başına da yenilenebilir.', en: 'One shared horizon. CP is refreshed along with it; LFL can also be refreshed on its own.' },
+      hint: { tr: 'Hepsi aynı filtreyi kullanır; yenilenince CP de yenilenir.', en: 'All use the same filter; CP refreshes along with them.' },
       refresh: { tr: 'Diğer modülleri + CP’yi yenile', en: 'Refresh other modules + CP' },
+    },
+    lfl: {
+      title: { tr: 'LFL', en: 'LFL' },
+      refresh: { tr: 'Yalnız LFL’i yenile — LFL IAS’tan beslenmez; ortak ufukla çalışır', en: 'Refresh LFL only — LFL is not fed from IAS; it runs with the shared horizon' },
     },
     intake: {
       title: { tr: 'INTAKE', en: 'INTAKE' },
-      hint: { tr: 'Bağımsız kaynak ve filtre; kendi ekranından yenilenir.', en: 'Independent source and filter; refreshes from its own screen.' },
+      hint: { tr: 'INTAKE ekranından yenilenir.', en: 'Refreshed from the INTAKE screen.' },
     },
     postfob: {
       title: { tr: 'FOB Sonrası Maliyet · TR/YD Landed Avantaj', en: 'Post-FOB Cost · TR/YD Landed Advantage' },
-      hint: { tr: 'İki widget aynı kaynak ve filtreyi paylaşır; her biri kendi Genel Bakış widget’ından yenilenir.', en: 'Both widgets share one source and filter; each refreshes from its own Overview widget.' },
+      hint: { tr: 'İki widget aynı filtreyi kullanır; Genel Bakış’taki widget’tan yenilenir.', en: 'Both widgets use this filter; refreshed from their Overview widget.' },
     },
     oabcube: {
       title: { tr: 'OAB (Küp)', en: 'OAB (Cube)' },
-      hint: { tr: 'Bağımsız kaynak ve filtre; Ticari › OAB (Küp) widget’ından yenilenir.', en: 'Independent source and filter; refreshes from the Commercial › OAB (Cube) widget.' },
+      hint: { tr: 'Ticari › OAB (Küp) widget’ından yenilenir.', en: 'Refreshed from the Commercial › OAB (Cube) widget.' },
     },
   };
   const DEFAULT_HORIZON_GROUPS = [
@@ -470,23 +474,51 @@
     return out;
   }
 
+  /* Filtrenin koşulları: VEYA gruplarının VE koşulları (read-model › filterParts).
+     Eski kayıtta parça yoksa özet metin tek çip olur. */
+  function feedConditions(feed) {
+    const parts = Array.isArray(feed.filterParts)
+      ? feed.filterParts.filter(group => Array.isArray(group) && group.length) : [];
+    if (parts.length) return parts;
+    return feed.filterText ? [[feed.filterText]] : [];
+  }
+
+  /* Satırın görünümü (v20261215 — kullanıcı: "düzenleme yapmak ve menüyü
+     anlamak çocuk oyuncağı olsun"). Her ufuk üç sütundur: SOLDA kime veri
+     verdiği ve nasıl yenilendiği, ORTADA kaynak başına filtre (koşul başına bir
+     çip; tıklanınca o kaynağın filtresi çekmecede açılır), SAĞDA eylemler.
+     Kurallar uzun cümleyle değil, satırın yeriyle anlatılır: Yenile düğmesi
+     yalnız bu ekrandan yenilenen ufuklarda vardır. */
   function horizonRow(group) {
     const text = HORIZON_TEXT[group.id] || HORIZON_TEXT.linked;
     const busy = Boolean(window.BL_REFRESH_BUSY);
     const members = group.targets.map(moduleLabel).join(' · ');
+    const unbounded = group.targets.some(moduleId => ((model.modules || []).find(entry => entry.id === moduleId) || {}).needsFilter);
+    /* FOB Sonrası Maliyet ve OAB (Küp) ufuksuz da çalışır: widget sorgusu
+       sezon seçimiyle sınırlanır. "Sınırsız sorgu çalıştırılamaz" uyarısı
+       burada yanlış olurdu. */
+    const widgetBounded = ['postfob', 'oabcube'].includes(group.id);
+    const needsFilter = unbounded && !widgetBounded;
+    const editHint = T('Düzenlemek için tıklayın', 'Click to edit');
     const feeds = horizonFeeds(group).map(({ moduleId, feed }) => {
-      const name = feed.filterName || (feed.filterBounded ? feed.filterText : T('Filtre yok', 'No filter'));
+      const conditions = feed.filterBounded ? feedConditions(feed) : [];
       const layer = LAYER[feed.layer];
-      return `<span class="dmFeed${feed.enabled ? '' : ' isOff'}">
+      const chips = conditions.length
+        ? conditions.map(parts => parts.map(part => `<span class="dmCond">${esc(part)}</span>`).join(''))
+          .join(`<span class="dmCondOr">${esc(T('veya', 'or'))}</span>`)
+        : esc(T('Filtre yok', 'No filter'));
+      const state = feed.filterBounded ? '' : (widgetBounded ? ' isWidget' : ' isUnbounded');
+      return `<div class="dmFeed${feed.enabled ? '' : ' isOff'}">
         <span class="dmFeedSource">${esc(feed.sourceName)}</span>
-        <button type="button" class="dmFeedFilter${feed.filterBounded ? '' : ' isUnbounded'}"
+        <button type="button" class="dmFeedFilter${state}"
           data-open-filter="${esc(moduleId)}:${esc(feed.sourceId)}" data-horizon-group="${esc(group.id)}"
-          title="${esc(feed.filterText || T('Filtre tanımlı değil', 'No filter defined'))}">${esc(name)}</button>
+          title="${esc(`${editHint}\n${feed.filterText || T('Filtre tanımlı değil', 'No filter defined')}`)}">${feed.filterName && feed.filterBounded
+            ? esc(feed.filterName) : ''}${chips}</button>
         ${layer ? (feed.layerRemovable
           ? `<button type="button" class="dmLayer dmLayer--${esc(feed.layer)} isRemovable" data-clear-layer="${esc(moduleId)}:${esc(feed.sourceId)}"
               title="${esc(`${layer.hint[en() ? 'en' : 'tr']}\n${T('Kaldırmak için tıklayın — ortak filtre yeniden geçerli olur.', 'Click to remove — the shared filter takes effect again.')}`)}">${esc(layer[en() ? 'en' : 'tr'])} ×</button>`
           : `<span class="dmLayer dmLayer--${esc(feed.layer)}" title="${esc(layer.hint[en() ? 'en' : 'tr'])}">${esc(layer[en() ? 'en' : 'tr'])}</span>`) : ''}
-      </span>`;
+      </div>`;
     }).join('');
     // Kaynak filtresi tek kez görünür; isteğe bağlı modül bağlantıları korunur.
     const connections = group.targets.map(moduleId => {
@@ -495,34 +527,31 @@
       return module.feeds.map(feed => model.canManage && !feed.locked ? `<button type="button" class="dmDisconnect" data-toggle="${esc(feed.sourceId)}:${esc(module.id)}" data-next="off"
           ${busyCell === `${feed.sourceId}:${module.id}` ? 'disabled' : ''}
           title="${esc(T(`${feed.sourceName} bağlantısını kapat — filtre ve eşleme korunur`, `Disconnect ${feed.sourceName} — filter and mapping are preserved`))}"
-          aria-label="${esc(T(`${feed.sourceName} · ${module.label} bağlantısını kapat`, `Disconnect ${feed.sourceName} · ${module.label}`))}">${esc(feed.sourceName)} · ${esc(module.label)} ×</button>` : '').join('')
+          aria-label="${esc(T(`${feed.sourceName} · ${module.label} bağlantısını kapat`, `Disconnect ${feed.sourceName} · ${module.label}`))}">${esc(feed.sourceName)} → ${esc(module.label)} ×</button>` : '').join('')
         + connectables(module, group.targets.length > 1);
     }).join('');
-    const unbounded = group.targets.some(moduleId => ((model.modules || []).find(entry => entry.id === moduleId) || {}).needsFilter);
-    /* FOB Sonrası Maliyet ve OAB (Küp) ufuksuz da çalışır: widget sorgusu
-       sezon seçimiyle sınırlanır. "Sınırsız sorgu çalıştırılamaz" uyarısı
-       burada yanlış olurdu. */
-    const widgetBounded = ['postfob', 'oabcube'].includes(group.id);
-    const needsFilter = unbounded && !widgetBounded;
+    // Yenile ipucu yenileme bitince aynı metne döner (data-idle-title).
+    const refreshButton = (group, label, idleTitle) => `<button type="button" class="tbtn" data-refresh-horizon="${esc(group.id)}" ${busy ? 'disabled' : ''}
+          data-idle-title="${esc(idleTitle)}" title="${esc(busy ? T('Bir yenileme zaten sürüyor', 'A refresh is already running') : idleTitle)}">
+          <svg class="ic"><use href="#i-refresh"/></svg>${esc(label)}</button>`;
+    const showMembers = group.id === 'linked' || group.id === 'cp';
     return `<div class="dmHorizonRow${needsFilter ? ' hasWarning' : ''}" data-horizon-row="${esc(group.id)}">
-      <div class="dmHorizonHead">
+      <div class="dmScopeName">
         <span class="dmHorizonTitle">${esc(textOf(text.title))}</span>
-        ${group.id === 'linked' ? `<span class="dmHorizonMembers">${esc(members)}</span>` : ''}
+        ${showMembers ? `<span class="dmHorizonMembers">${esc(members)}</span>` : ''}
         <span class="dmHorizonHint">${esc(textOf(text.hint))}</span>
-        <span class="dmSummarySpacer"></span>
-        ${horizonFeeds(group).length ? `<button type="button" class="tbtn dmHorizonEdit" data-open-horizon="${esc(group.id)}"
-          title="${esc(T('Bu ufkun ASAS / IAS filtresini çekmecede düzenle', 'Edit this horizon\'s ASAS / IAS filter in the drawer'))}">
-          <svg class="ic"><use href="#i-filter"/></svg>${esc(T('Filtreyi düzenle', 'Edit filter'))}</button>` : ''}
-        ${text.refresh ? `<button type="button" class="tbtn" data-refresh-horizon="${esc(group.id)}" ${busy ? 'disabled' : ''}
-          title="${esc(busy ? T('Bir yenileme zaten sürüyor', 'A refresh is already running') : textOf(text.refresh))}">
-          <svg class="ic"><use href="#i-refresh"/></svg>${esc(textOf(text.refresh))}</button>` : ''}
-        ${group.targets.includes('lfl') && group.id !== 'cp' ? `<button type="button" class="tbtn" data-refresh-horizon="lfl" ${busy ? 'disabled' : ''}
-          title="${esc(busy ? T('Bir yenileme zaten sürüyor', 'A refresh is already running') : T('Yalnız LFL\'i yenile — LFL IAS\'tan beslenmez; ortak ufukla çalışır', 'Refresh LFL only — LFL is not fed from IAS; it runs with the shared horizon'))}">
-          <svg class="ic"><use href="#i-refresh"/></svg>${esc(T('Yalnız LFL', 'LFL only'))}</button>` : ''}
       </div>
-      <div class="dmHorizonFeeds">${feeds || `<span class="dmModuleEmpty">${esc(T('Hiçbir kaynağa bağlı değil', 'Not connected to any source'))}</span>`}${connections}
-        ${needsFilter ? `<span class="dmWarn" title="${esc(T('Sınırsız sorgu çalıştırılamaz; bu ufuk yenilenmeden önce bir filtre gerekir.', 'An unbounded query cannot run; this horizon needs a filter before it can refresh.'))}">${esc(T('filtre gerekli', 'filter required'))}</span>` : ''}
-        ${unbounded && widgetBounded ? `<span class="dmModuleEmpty">${esc(T('Ufuk yoksa widget’ta sezon seçilir', 'Without a horizon, a season is selected in the widget'))}</span>` : ''}
+      <div class="dmScopeFeeds">${feeds || `<span class="dmModuleEmpty">${esc(T('Hiçbir kaynağa bağlı değil', 'Not connected to any source'))}</span>`}
+        ${connections ? `<div class="dmScopeLinks"><span class="dmScopeLinksLabel">${esc(T('Ek bağlantılar', 'Extra connections'))}</span>${connections}</div>` : ''}
+        ${needsFilter ? `<span class="dmWarn" title="${esc(T('Sınırsız sorgu çalıştırılamaz; bu ufuk yenilenmeden önce bir filtre gerekir.', 'An unbounded query cannot run; this horizon needs a filter before it can refresh.'))}">${esc(T('Filtre ekleyin — filtresiz yenilenmez', 'Add a filter — it cannot refresh without one'))}</span>` : ''}
+        ${unbounded && widgetBounded ? `<span class="dmScopeNote">${esc(T('Ufuk yoksa widget’ta sezon seçilir', 'Without a horizon, a season is selected in the widget'))}</span>` : ''}
+      </div>
+      <div class="dmScopeActions">
+        ${horizonFeeds(group).length ? `<button type="button" class="tbtn dmHorizonEdit" data-open-horizon="${esc(group.id)}"
+          title="${esc(T('Bu ufkun filtresini çekmecede düzenle', 'Edit this horizon\'s filter in the drawer'))}">
+          <svg class="ic"><use href="#i-filter"/></svg>${esc(T('Filtreyi düzenle', 'Edit filter'))}</button>` : ''}
+        ${text.refresh ? refreshButton(group, T('Yenile', 'Refresh'), textOf(text.refresh)) : ''}
+        ${group.targets.includes('lfl') && group.id !== 'cp' ? refreshButton({ id: 'lfl' }, T('Yalnız LFL', 'LFL only'), textOf(HORIZON_TEXT.lfl.refresh)) : ''}
       </div>
     </div>`;
   }
@@ -557,6 +586,15 @@
     </div>`;
   }
 
+  /* Bölüm başlığı: Araçlar panelindeki grup başlığıyla aynı ad; açıklama
+     başlığın yanında düz metindir (her yeniden çizimde öğe sayısı az kalsın). */
+  function horizonSection(id, title, hint, body, extra = '') {
+    return `<section class="dmScopeSection" data-horizon-section="${esc(id)}" aria-labelledby="dmScopeSection-${esc(id)}">
+      <div class="dmScopeSectionHead"><span class="dmToolGroupTitle" id="dmScopeSection-${esc(id)}">${esc(title)}</span>${esc(hint)}${extra}</div>
+      ${body}
+    </section>`;
+  }
+
   function horizonPanel() {
     const merged = Array.isArray(model.mergedFilters) ? model.mergedFilters : [];
     // Panel anahtarı eski "Yenileme" paneliyle aynı kalır: katlanma tercihi korunur.
@@ -564,12 +602,20 @@
       <div class="dmPanelHead">
         <span class="dmPanelTitle">${esc(T('Horizon ve yenileme', 'Horizon and refresh'))}</span>
       </div>
-      ${horizonGroupsOf().map(horizonRow).join('')}
-      ${horizonRow({ id: 'intake', targets: ['intake'] })}
-      ${horizonRow({ id: 'postfob', targets: ['postfob'] })}
-      ${horizonRow({ id: 'oabcube', targets: ['oabcube'] })}
-      ${mergedNote(merged)}
-      ${refreshSettings()}
+      <div class="dmHorizonBody">
+        ${horizonSection('main', T('Ana modüller', 'Main modules'),
+          T('Filtreyi değiştirmek için üstüne tıklayın; “Yenile” veriyi hemen çeker.', 'Click a filter to change it; “Refresh” pulls the data right away.'),
+          horizonGroupsOf().map(horizonRow).join(''),
+          `<span class="dmScopeTimer">${esc(T('Son yenileme süresi', 'Last refresh duration'))}
+            <span class="sourceRefreshTimer" data-source-timer="all" aria-label="${esc(T('Yenileme süresi', 'Refresh duration'))}">—</span></span>`)}
+        ${horizonSection('standalone', T('Widget ve ayrı ekranlar', 'Widgets and separate screens'),
+          T('Bunlar kendi ekranlarından yenilenir; burada yalnız filtreleri ayarlanır.', 'These refresh from their own screens; only their filters are set here.'),
+          `${horizonRow({ id: 'intake', targets: ['intake'] })}
+          ${horizonRow({ id: 'postfob', targets: ['postfob'] })}
+          ${horizonRow({ id: 'oabcube', targets: ['oabcube'] })}`)}
+        ${mergedNote(merged)}
+        ${horizonSection('settings', T('Yenileme ayarları', 'Refresh settings'), '', `${refreshSettings()}`)}
+      </div>
     </div>`;
   }
 
@@ -643,18 +689,16 @@
   function fabricSetting() {
     if (!model.canManage) return '';
     const label = T('ASAS kumaş bilgileri', 'ASAS fabric details');
-    return `<div class="dmModeRow dmFabricMode">
-        <span class="dmModeText">
-          <span class="dmToolName">${esc(label)}</span>
-          <span class="dmToolHint">${esc(T(
-            'Açıkken kumaş, ana ASAS sorgusundan ayrı ve yalnız ana kumaş satırlarıyla çekilir. Kapalıyken kumaş alanları boş kalır. Bir sonraki yenilemede uygulanır.',
-            'When on, fabric is fetched separately from the main ASAS query, main-fabric rows only. When off, fabric fields stay empty. Applies from the next refresh.'))}</span>
-        </span>
-        <span class="sourceModeGroup" id="asasFabricControl" aria-label="${esc(label)}">
+    return `<div class="dmSetting dmFabricMode">
+        <span class="dmToolName">${esc(label)}</span>
+        <span class="sourceModeGroup" id="asasFabricControl" role="group" aria-label="${esc(label)}">
           ${FABRIC_MODES.map(([value, text]) =>
             `<button type="button" class="sourceModeBtn" data-asas-fabric-mode="${esc(value)}">${esc(text[en() ? 'en' : 'tr'])}</button>`).join('')}
-          <span class="sourceModeFile" id="asasFabricState">—</span>
         </span>
+        <span class="dmToolHint" id="asasFabricState">—</span>
+        <span class="dmsHint">${esc(T(
+          'Açıkken kumaş ayrı bir sorguyla (yalnız ana kumaş) çekilir; kapalıyken kumaş alanları boş kalır. Sonraki yenilemede uygulanır.',
+          'When on, fabric is fetched with a separate query (main fabric only); when off, fabric fields stay empty. Applies from the next refresh.'))}</span>
       </div>`;
   }
 
@@ -910,13 +954,13 @@
   }
 
   /* Yenileme ayarları "Horizon ve yenileme" panelinin parçasıdır. Zamanlama
-     ve koşul BİLEREK yok — değer ve zamanlayıcı app-main.js'te yaşar. */
+     ve koşul BİLEREK yok — değer ve zamanlayıcı app-main.js'te yaşar.
+     Her ayar bir karttır: üstte ad ve denetim yan yana, altta o anki durum
+     (metni app-main.js yazar). Geniş ekranda denetim addan kopmaz. */
   function refreshSettings() {
-    return `${model.canManage ? `<div class="dmModeRow dmAutoRefresh">
-        <span class="dmModeText">
-          <span class="dmToolName">${esc(T('Otomatik yenileme', 'Auto refresh'))}</span>
-          <span class="dmToolHint" id="autoRefreshNote"></span>
-        </span>
+    return `<div class="dmSettingGrid">
+      ${model.canManage ? `<div class="dmSetting dmAutoRefresh">
+        <label class="dmToolName" for="autoRefreshSelect">${esc(T('Otomatik yenileme', 'Auto refresh'))}</label>
         <select id="autoRefreshSelect" class="dmAutoSelect" aria-label="${esc(T('Otomatik yenileme', 'Auto refresh'))}">
           <option value="0">${esc(T('Kapalı', 'Off'))}</option>
           <option value="15">${esc(T('15 dk', '15 min'))}</option>
@@ -925,31 +969,17 @@
           <option value="120">${esc(T('2 sa', '2 h'))}</option>
           <option value="240">${esc(T('4 sa', '4 h'))}</option>
         </select>
+        <span class="dmToolHint" id="autoRefreshNote"></span>
       </div>` : ''}
 
-      ${fabricSetting()}
-
-      <div class="dmModeRow dmSourceWatch">
-        <span class="dmModeText">
-          <span class="dmToolName">${esc(T('Kaynak değişince otomatik güncelle', 'Update automatically when the source changes'))}</span>
-          <span class="dmToolHint" id="sourceWatchNote"></span>
-        </span>
-        <label class="dmCheck">
-          <input type="checkbox" id="sourceWatchToggle" aria-label="${esc(T('Kaynak değişince otomatik güncelle', 'Update automatically when the source changes'))}">
-          <span>${esc(T('Açık', 'On'))}</span>
-        </label>
+      <div class="dmSetting dmSourceWatch">
+        <label class="dmToolName" for="sourceWatchToggle">${esc(T('Kaynak değişince otomatik güncelle', 'Update automatically when the source changes'))}</label>
+        <input type="checkbox" class="dmSettingCheck" id="sourceWatchToggle" aria-label="${esc(T('Kaynak değişince otomatik güncelle', 'Update automatically when the source changes'))}">
+        <span class="dmToolHint" id="sourceWatchNote"></span>
       </div>
 
-      <div class="dmModeRow dmRefreshTiming">
-        <span class="dmModeText">
-          <span class="dmToolName">${esc(T('Son yenileme süresi', 'Last refresh duration'))}</span>
-          <span class="dmToolHint">${esc(T(
-            'Tüm sayfalar için en son çalışan yenilemenin süresi.',
-            'Duration of the most recent refresh across all pages.'))}</span>
-        </span>
-        <span class="sourceRefreshTimer" data-source-timer="all"
-          aria-label="${esc(T('Yenileme süresi', 'Refresh duration'))}">—</span>
-      </div>`;
+      ${fabricSetting()}
+    </div>`;
   }
 
   const LAB_STATUS = {
@@ -2162,7 +2192,7 @@
         root.querySelectorAll('[data-refresh-horizon]').forEach(button => {
           const group = HORIZON_TEXT[button.dataset.refreshHorizon] || HORIZON_TEXT.linked;
           button.disabled = false;
-          button.title = textOf(group.refresh);
+          button.title = button.dataset.idleTitle || textOf(group.refresh);
         });
       });
     }

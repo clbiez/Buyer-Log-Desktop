@@ -97,3 +97,65 @@ test('CP, shared modules and standalone LFL keep their refresh targets; INTAKE s
   assert.equal(calls.length, 3);
   assert.match(api.horizonPanel(), /data-refresh-horizon="cp" disabled/);
 });
+
+/* v20261215 — "Düzenleme yapmak ve menüyü anlamak çocuk oyuncağı olsun."
+   Kurallar uzun cümleyle değil satırın yeriyle anlatılır: Yenile yalnız bu
+   ekrandan yenilenen bölümde; filtre koşul başına çiptir ve tıklanınca o
+   kaynağın filtresi açılır; filtresiz widget ufku uyarı gibi görünmez. */
+test('panel sections: main horizons refresh here, widgets/screens only edit filters, settings last', () => {
+  for (const language of ['tr', 'en']) {
+    const { api } = harness(language);
+    const html = api.horizonPanel();
+    const sections = [...html.matchAll(/data-horizon-section="([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(sections, ['main', 'standalone', 'settings']);
+    const section = id => html.slice(html.indexOf(`data-horizon-section="${id}"`), html.indexOf('</section>', html.indexOf(`data-horizon-section="${id}"`)));
+    assert.deepEqual([...section('main').matchAll(/data-horizon-row="([^"]+)"/g)].map(match => match[1]), ['cp', 'linked']);
+    assert.deepEqual([...section('standalone').matchAll(/data-horizon-row="([^"]+)"/g)].map(match => match[1]), ['intake', 'postfob', 'oabcube']);
+    assert.doesNotMatch(section('standalone'), /data-refresh-horizon=/);
+    assert.match(section('main'), /data-source-timer="all"/);
+    assert.match(section('settings'), /id="autoRefreshSelect"[\s\S]*id="sourceWatchToggle"[\s\S]*id="asasFabricControl"/);
+  }
+});
+
+test('filter shows one chip per condition, OR groups separated; chip opens that source', () => {
+  const { api, model } = harness('en');
+  const feed = model.modules.find(module => module.id === 'cp').feeds.find(entry => entry.sourceId === 'asas');
+  feed.filterParts = [['Sezon: S7, W7', 'Ürün Tanım: Kazak ve Hırka'], ['Buyer: DEMO']];
+  feed.filterText = 'Sezon: S7, W7 ve Ürün Tanım: Kazak ve Hırka VEYA Buyer: DEMO';
+  const html = api.horizonPanel();
+  const button = html.slice(html.indexOf('data-open-filter="cp:asas"'), html.indexOf('</button>', html.indexOf('data-open-filter="cp:asas"')));
+  assert.deepEqual([...button.matchAll(/<span class="dmCond">([^<]+)<\/span>/g)].map(match => match[1]),
+    ['Sezon: S7, W7', 'Ürün Tanım: Kazak ve Hırka', 'Buyer: DEMO']);
+  assert.equal((button.match(/class="dmCondOr">or</g) || []).length, 1);
+  assert.match(button, /title="Click to edit\nSezon: S7, W7/);
+  // Parçasız eski kayıt özet metni tek çip olarak gösterir.
+  const intake = model.modules.find(module => module.id === 'intake').feeds[0];
+  intake.filterText = 'Sezon: S7';
+  // Filtre adı çiplerin önünde düz metindir.
+  assert.match(api.horizonPanel(), /data-open-filter="intake:intake"[^>]*>Intake demo<span class="dmCond">Sezon: S7<\/span><\/button>/);
+});
+
+test('unbounded INTAKE warns; unbounded widget horizon is muted and explains the season choice', () => {
+  const { api, model } = harness('en');
+  model.modules.find(module => module.id === 'intake').feeds[0].filterBounded = false;
+  model.modules.find(module => module.id === 'intake').needsFilter = true;
+  model.modules.push({ id: 'postfob', label: 'POSTFOB', needsFilter: true, feeds: [{ sourceId: 'postfob', sourceName: 'Post-FOB', enabled: true, locked: true, filterBounded: false, filterName: '', layer: 'source' }] });
+  const html = api.horizonPanel();
+  const row = id => html.slice(html.indexOf(`data-horizon-row="${id}"`), html.indexOf('data-horizon-row=', html.indexOf(`data-horizon-row="${id}"`) + 20));
+  assert.match(row('intake'), /class="dmFeedFilter isUnbounded"/);
+  assert.match(row('intake'), /class="dmWarn"/);
+  assert.match(row('postfob'), /class="dmFeedFilter isWidget"/);
+  assert.doesNotMatch(row('postfob'), /dmWarn|isUnbounded/);
+  assert.match(row('postfob'), /Without a horizon, a season is selected in the widget/);
+});
+
+test('refresh buttons say "Refresh" and keep their own tooltip after a refresh finishes', () => {
+  const { api } = harness('en');
+  const html = api.horizonPanel();
+  const button = id => (html.match(new RegExp(`<button type="button" class="tbtn" data-refresh-horizon="${id}"[\\s\\S]*?</button>`)) || [''])[0];
+  assert.match(button('cp'), /data-idle-title="Refresh CP"[\s\S]*>Refresh<\/button>/);
+  assert.match(button('linked'), /data-idle-title="Refresh other modules \+ CP"[\s\S]*>Refresh<\/button>/);
+  assert.match(button('lfl'), /data-idle-title="Refresh LFL only[^"]*"[\s\S]*>LFL only<\/button>/);
+  // bl-refresh-finished düğmeyi kendi ipucuna döndürür; Yalnız LFL artık "Diğer modüller" ipucunu almaz.
+  assert.match(source, /button\.title = button\.dataset\.idleTitle \|\| textOf\(group\.refresh\);/);
+});

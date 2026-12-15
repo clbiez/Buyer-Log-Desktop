@@ -58,18 +58,29 @@ function describeFilter(definition) {
   }
 
   let text = '';
-  try { text = clean(horizon.describeHorizon(definition || {}).text); } catch (_) { text = ''; }
+  /* parts: VEYA gruplarının VE koşulları, koşul başına bir metin. Ekran
+     filtreyi tek uzun cümle yerine koşul başına bir çip olarak gösterir;
+     metni yeniden bölmek değer içindeki " ve " ile yanılırdı. */
+  let parts = [];
+  try {
+    const described = horizon.describeHorizon(definition || {});
+    text = clean(described.text);
+    parts = (Array.isArray(described.groups) ? described.groups : [])
+      .map(group => (Array.isArray(group) ? group.map(clean).filter(Boolean) : []))
+      .filter(group => group.length);
+  } catch (_) { text = ''; parts = []; }
 
   // Koşul grubu yoksa eski sezon/tarih ayarı okunabilir hâle getirilir;
   // describeHorizon yalnız grupları anlatır.
   if (!text) {
     const normalized = (() => { try { return horizon.normalizeHorizon(definition || {}); } catch (_) { return null; } })();
-    const parts = [];
-    if (normalized && normalized.seasons.length) parts.push(`Sezon: ${normalized.seasons.join(', ')}`);
+    const legacy = [];
+    if (normalized && normalized.seasons.length) legacy.push(`Sezon: ${normalized.seasons.join(', ')}`);
     if (normalized && (normalized.dateStart || normalized.dateEnd)) {
-      parts.push(`Tarih: ${normalized.dateStart || '…'} → ${normalized.dateEnd || '…'}`);
+      legacy.push(`Tarih: ${normalized.dateStart || '…'} → ${normalized.dateEnd || '…'}`);
     }
-    text = parts.join(' · ');
+    text = legacy.join(' · ');
+    parts = legacy.length ? [legacy] : [];
   }
 
   return {
@@ -77,6 +88,7 @@ function describeFilter(definition) {
     conditionCount,
     groupCount,
     text,
+    parts,
     error,
   };
 }
@@ -324,6 +336,7 @@ function build(items, options = {}) {
           filterSetId: binding.filterSetId,
           filterName: effective ? effective.name : '',
           filterText: effective ? effective.text : '',
+          filterParts: effective && Array.isArray(effective.parts) ? clone(effective.parts) : [],
           filterBounded: effective ? effective.bounded : false,
           // Paylaşım sayısı aşağıda, bütün modüller çözümlendikten sonra
           // FİİLİ kullanıma göre yeniden yazılır (bkz. effectiveUsage).
