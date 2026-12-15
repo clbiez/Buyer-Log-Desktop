@@ -24,7 +24,7 @@ function loadApi() {
   const context = {
     BLTableSearch: createTableSearch(),
     BLBusinessRules: rules,
-    window: { classifyDtrByManufacturer() { return 'DTR'; }, isNonDtrManufacturer() { return false; }, BLLflCalculationEngine: engine },
+    window: { classifyDtrByManufacturer() { return 'DTR'; }, isNonDtrManufacturer() { return false; }, BLLflCalculationEngine: engine, BLTableExport: exporter },
     document: { getElementById() { return null; }, querySelectorAll() { return []; }, addEventListener() {} },
     localStorage: { getItem() { return null; }, setItem() {} },
     console, setTimeout, clearTimeout,
@@ -70,11 +70,12 @@ test('Excel’e giden tam değerle yapılan =B/C-1 Buyer Log değişimine birebi
   assert.equal(api.moneySummary(previous), '$ 3,12');
   assert.equal(api.comparablePct(change), '+5,30%');
 
-  const cur = api.excelMoneyCell(current), prev = api.excelMoneyCell(previous), pct = api.excelChangeCell(change);
-  assert.deepEqual({ fmt: cur.fmt }, { fmt: '"$ "#,##0.00' });
-  assert.ok(Math.abs(cur.num - 3.284) < 1e-12, `tam değer taşınmalı: ${cur.num}`);
-  assert.equal(pct.fmt, '0.00%');
-  assert.ok(Math.abs((cur.num / prev.num - 1) - pct.num) < 1e-12, 'Excel =B/C-1 ile Buyer Log değişimi aynı olmalı');
+  // Kopyalama (ızgara) ve Excel'e aktarma aynı tipli hücreyi kullanır: tam değer + ekran biçimi.
+  const cur = api.lflSummaryCell(current), prev = api.lflSummaryCell(previous), pct = api.lflChangeCell(change, 'metric');
+  assert.equal(cur.z, '"$ "#,##0.00');
+  assert.ok(Math.abs(cur.v - 3.284) < 1e-12, `tam değer taşınmalı: ${cur.v}`);
+  assert.equal(pct.z, '+0.00%;-0.00%;0.00%');
+  assert.ok(Math.abs((cur.v / prev.v - 1) - pct.v) < 1e-12, 'Excel =B/C-1 ile Buyer Log değişimi aynı olmalı');
   // Yuvarlanmış metinle (eski pano) Excel 5,13% bulurdu; bu fark artık oluşmaz.
   assert.ok(Math.abs((3.28 / 3.12 - 1) * 100 - change) > 0.1);
 });
@@ -82,15 +83,17 @@ test('Excel’e giden tam değerle yapılan =B/C-1 Buyer Log değişimine birebi
 test('çok para birimli veya boş ortalama sayı olarak taşınmaz; adet ve TRY biçimi doğru', () => {
   const api = loadApi();
   const mixed = api.summary([row('A', 3, 10, 'W7'), row('B', 100, 10, 'W7', { country: 'TURKIYE' })]);
-  assert.equal(api.excelMoneyCell(mixed), null);
-  assert.equal(api.excelMoneyCell(api.summary([])), null);
+  // Karışık para birimi sayı olarak taşınmaz (yanlış toplanmasın): ekrandaki metin kalır.
+  assert.equal(typeof api.lflSummaryCell(mixed).v, 'string');
+  assert.equal(api.lflSummaryCell(api.summary([])).v, null);
   const lira = api.summary([row('T', 120.456, 10, 'W7', { country: 'TURKIYE' })]);
-  const liraCell = api.excelMoneyCell(lira);
-  assert.equal(liraCell.fmt, '"₺ "#,##0.00');
-  assert.ok(Math.abs(liraCell.num - 120.456) < 1e-9, `TRY tam değer: ${liraCell.num}`);
-  assert.equal(api.excelChangeCell(null), null);
-  const cell = api.lflCopyCell([{ key: 'qty', value: r => r.qty, display: r => String(r.qty), type: 'number', integer: true }], { k: 'qty' }, { _source: { qty: 62998 } });
-  assert.deepEqual({ ...cell }, { text: '62998', num: 62998, fmt: '#,##0' });
+  const liraCell = api.lflSummaryCell(lira);
+  assert.equal(liraCell.z, '"₺ "#,##0.00');
+  assert.ok(Math.abs(liraCell.v - 120.456) < 1e-9, `TRY tam değer: ${liraCell.v}`);
+  assert.equal(api.lflChangeCell(null, 'metric').v, null);
+  const cell = api.columnExcelCell({ key: 'qty', value: r => r.qty, display: r => String(r.qty), type: 'number', integer: true }, { qty: 62998 });
+  assert.equal(cell.v, 62998);
+  assert.equal(cell.z, '#,##0');
 });
 
 test('table-export toHTML sayı hücresine Excel tam değerini (x:num) ve biçimini yazar', () => {
@@ -106,14 +109,15 @@ test('table-export toHTML sayı hücresine Excel tam değerini (x:num) ve biçim
 });
 
 test('ortak tablo kopyalaması LFL tablolarında tam değeri taşır (kaynak sözleşmesi)', () => {
-  // Ortak copy dinleyicisi TABLE_META dışında ortak tablo altyapısının tanımına düşer.
-  assert.match(APP, /const meta = TABLE_META\[table\.id\] \|\| table\._blCopyMeta; if\(!meta\) return;/);
-  assert.match(APP, /num:number\?number\.num:null,numFmt:number\?number\.fmt:''/);
-  assert.match(APP, /_blCopyMeta=typeof config\.copyCell==='function'\?genericTableCopyMeta\(tableEl,config\.copyCell\):null/);
-  // LFL tabloları hücre sağlayıcısını verir; FOB/değişim/adet kolonları Excel değerini tanımlar.
-  assert.match(LFL, /copyCell:\(col,row\)=>lflCopyCell\(columns,col,row\)/);
-  for (const key of ['currentAvg', 'previousAvg', 'currentFob', 'previousFob']) assert.match(LFL, new RegExp(`\\{key:'${key}'[^\\n]*excel:[a-z]=>excelMoneyCell\\(`), key);
-  for (const key of ['priceChange', 'fobChange']) assert.match(LFL, new RegExp(`\\{key:'${key}'[^\\n]*excel:[a-z]=>excelChangeCell\\(`), key);
-  // Excel'e aktarma da aynı tanımı kullanır (sayı + biçim), metin "$ 3,28" yazmaz.
-  assert.match(LFL, /function columnExcelValue\(col,row\)\{\s*const excel=lflExcelNumber\(col,row\);if\(excel\)return excel\.num;/);
+  // LFL tabloları ortak çatıda hücre/aralık seçimiyle kopyalanır (BLGridClipboard); hücre değeri
+  // Excel'e aktarmayla aynı tipli tanımdan gelir (columnExcelCell → x:num + mso-number-format).
+  assert.match(APP, /if\(typeof config\.copyText==='function'\)registerFrameworkGridClipboard\(config\);/);
+  assert.match(APP, /cellValue:typeof config\.copyValue==='function'\?\(row,column\)=>config\.copyValue\(column,row\):undefined/);
+  assert.match(LFL, /copyValue:\(col,row\)=>\{const def=columnByKey\.get\(col\.k\);return def&&def\.key!=='__modelImage'\?columnExcelCell\(def,row\._source\|\|row\):null;\}/);
+  // FOB ortalamaları özet hücresi, değişimler tipli değişim hücresi olarak tanımlıdır.
+  for (const key of ['currentAvg', 'previousAvg', 'currentFob', 'previousFob']) assert.match(LFL, new RegExp(`\\{key:'${key}'[^\\n]*summary:[a-z]=>`), key);
+  for (const key of ['priceChange', 'fobChange']) assert.match(LFL, new RegExp(`\\{key:'${key}'[^\\n]*change:'metric'`), key);
+  // Eski metin yolu ve paralel kopya tanımı kalmadı.
+  assert.doesNotMatch(LFL, /exportDisplay:true|copyCell:|function columnExcelValue/);
+  assert.doesNotMatch(APP, /_blCopyMeta|genericTableCopyMeta/);
 });

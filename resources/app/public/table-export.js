@@ -67,13 +67,70 @@
       ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   }
 
+  /* ===================================================================
+     TİPLİ HÜCRE: kopyalama ve Excel dosyası için TEK değer sözleşmesi
+
+     Ekran metni ("$ 3,28", "+5,3%") Excel'e metin olarak gidince para/yüzde
+     yeniden elle düzeltilmek zorunda kalınıyordu. Tipli hücre değeri ve
+     biçimi ayrı taşır:
+       {v: sayı|Date|metin|null, z: Excel sayı biçimi, f: formül (yalnız
+        .xlsx), tone: 'good'|'bad'|'muted', text: ekrandaki metin}
+     v=null boş hücredir; "değer yok" asla 0 yazılmaz.
+
+     Formül yalnız .xlsx'e yazılır: panoya giden A1 formülü yapıştırılan
+     konuma göre kaymaz ve Excel arayüz diline göre (TOPLA/SUM) çözülür.
+     =================================================================== */
+  const FORMATS=Object.freeze({
+    // Para ve % Buyer Log ekranındaki gibi ("$ 3,28", "+5,30%"): ürün sahibi kararı 2026-12-15 (LFL Excel eşliği).
+    usd:'"$ "#,##0.00',try:'"₺ "#,##0.00',integer:'#,##0',decimal:'#,##0.00',
+    rate:'0.000',rateSigned:'+0.000;-0.000;0.000',percent:'0.00%',percentSigned:'+0.00%;-0.00%;0.00%',
+    date:'dd.mm.yy',text:'@',
+  });
+  function currencyFormat(currency){return String(currency||'').toUpperCase()==='TRY'?FORMATS.try:FORMATS.usd;}
+  /* Tek aydınlık dışa aktarım paleti: kopyalama, CP/Orders ve analiz
+     dışa aktarımları aynı başlık/kenarlık/anlam renklerini kullanır. */
+  const PALETTE=Object.freeze({
+    headerBg:'#F2F4F7',headerFg:'#54595F',bodyFg:'#101828',border:'#D0D5DD',copyBorder:'#B4B8BD',
+    good:Object.freeze({bg:'#E3F2E9',fg:'#1F7A4D'}),bad:Object.freeze({bg:'#FBEAEA',fg:'#B23B3A'}),muted:Object.freeze({bg:'',fg:'#667085'}),
+  });
+  function isTypedCell(value){return Boolean(value)&&typeof value==='object'&&!(value instanceof Date)&&Object.prototype.hasOwnProperty.call(value,'v');}
+  function typedCell(value){
+    if(!isTypedCell(value))return null;
+    const v=value.v;
+    const clean=(typeof v==='number'&&!Number.isFinite(v))||v===undefined||(v instanceof Date&&isNaN(v))?null:v;
+    return {...value,v:clean};
+  }
+  /* Excel biçim kodunu (ör. "$ "#,##0.00) style içindeki mso-number-format dizgisine çevirir
+     (toHTML ve toSafeHTML ortak). Tırnaklar Microsoft'un HTML biçim referansındaki gibi CSS
+     kaçışıyla (\0022) yazılır; kaçıştan hemen sonra onaltılık rakam ya da boşluk gelmemelidir.
+     Bölümlü biçimin (+0.00%;-0.00%) yalnız ilk bölümü, başındaki + olmadan kullanılır: CSS
+     değerinde ';' güvenli değildir. */
+  function msoNumberFormat(z){
+    const first=String(z||'').split(';')[0].replace(/^\+/,'');
+    if(first==='@')return '\\@';
+    return first.replace(/\\/g,'\\\\').replace(/"/g,'\\0022').replace(/'/g,'\\0027').replace(/[<>&]/g,'');
+  }
+  /* Panodaki sayı metni: gruplama yok, tam hassasiyet. Excel HTML'i yerel
+     ayarla çözer; Buyer Log'un Excel'i TR olduğu için varsayılan ondalık ','.
+     x:num özniteliği ayrıca yerelden bağımsız değeri taşır. */
+  function plainNumberText(value,decimal){
+    let text=String(Number(value.toPrecision(15)));
+    if(/e/i.test(text))text=value.toFixed(10).replace(/0+$/,'').replace(/\.$/,'');
+    return decimal&&decimal!=='.'?text.replace('.',decimal):text;
+  }
+  function pad2(n){return String(n).padStart(2,'0');}
+  function dateText(d){return `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)}`;}
+
   /* Kayıtlardan düz bir matris üretir. Tek garanti burada verilir ve
      ihlal edilirse SESSİZCE geçilmez: bir modelin iki kez ya da hiç
-     yazılmaması, Excel'de fark edilmesi en zor hatalardandır. */
+     yazılmaması, Excel'de fark edilmesi en zor hatalardandır.
+     İsteğe bağlı cellValue tipli hücre (bkz. typedCell), footer ise toplam
+     satırının tipli hücreleridir. */
   function buildMatrix(options){
     const records=Array.isArray(options&&options.records)?options.records:[];
     const columns=Array.isArray(options&&options.columns)?options.columns:[];
     const cellText=typeof options.cellText==='function'?options.cellText:(col,row)=>row&&row[col&&col.k];
+    const cellValue=typeof options.cellValue==='function'?options.cellValue:null;
     const columnLabel=typeof options.columnLabel==='function'
       ? options.columnLabel : col=>(col&&(col.label||col.k))||'';
 
@@ -81,11 +138,18 @@
     const rawRows=records.map((record,rowIndex)=>
       columns.map(col=>cellText(col,record,rowIndex)));
     const rows=rawRows.map(row=>row.map(normalizeCell));
+    const values=cellValue?records.map((record,rowIndex)=>columns.map(col=>typedCell(cellValue(col,record,rowIndex)))):null;
+    const footer=Array.isArray(options.footer)&&options.footer.length?columns.map((_,index)=>typedCell(options.footer[index])||{v:null,text:''}):null;
 
     if(rows.length!==records.length){
       throw new Error(`Dışa aktarım satır sayısı kayıt sayısıyla eşleşmiyor: ${rows.length} ≠ ${records.length}`);
     }
-    return {headers,rows,rawRows,recordCount:records.length,columnCount:columns.length};
+    return {headers,rows,rawRows,values,footer,recordCount:records.length,columnCount:columns.length};
+  }
+  function footerText(cell){
+    if(!cell)return '';
+    if(cell.text!=null)return cell.text;
+    return cell.v==null?'':cell.v;
   }
 
   /* Sütunlar TAB, satırlar CRLF. Excel'in TSV okuyucusu CRLF bekler; tek \n
@@ -95,6 +159,7 @@
     const lines=[];
     if(includeHeaders)lines.push(matrix.headers.map(tsvCell).join('\t'));
     for(const row of matrix.rows)lines.push(row.map(tsvCell).join('\t'));
+    if(matrix.footer&&!(options&&options.includeFooter===false))lines.push(matrix.footer.map(cell=>tsvCell(footerText(cell))).join('\t'));
     return lines.join('\r\n');
   }
 
@@ -132,13 +197,6 @@
     return `<table${namespace} cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;">${body}</table>`;
   }
 
-  /* Excel biçim kodunu (ör. "$ "#,##0.00) style içindeki mso-number-format dizgisine çevirir.
-     Tırnaklar Microsoft'un HTML biçim referansındaki gibi CSS kaçışıyla (\0022) yazılır; biçim
-     kodlarında kaçıştan hemen sonra onaltılık rakam ya da boşluk gelmemelidir. */
-  function msoNumberFormat(format){
-    return String(format).replace(/\\/g,'\\\\').replace(/"/g,'\\0022').replace(/'/g,'\\0027').replace(/[<>&]/g,'');
-  }
-
   /* Word/e-posta için bilinçli olarak küçük bir clipboard HTML'i. Bu yol
      ekrandaki DOM'u değil matrix'in kayıt kaynaklı değerlerini kullanır;
      böylece uygulama CSS'i, etkileşimli kontrolleri ve görsel binary'leri
@@ -162,6 +220,24 @@
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
       return text.split('\n').map(escapeHtml).join('<br>');
     };
+    /* Tipli h\u00fccre: say\u0131 Excel'e MET\u0130N de\u011fil say\u0131 olarak gider. x:num yerelden
+       ba\u011f\u0131ms\u0131z de\u011fer, i\u00e7erik TR ondal\u0131kl\u0131 ham say\u0131, mso-number-format ise
+       Buyer Log'daki g\u00f6r\u00fcn\u00fcm ($, \u20ba, %, binlik) \u2014 para/y\u00fczde elle d\u00fczeltilmez. */
+    const values=Array.isArray(matrix?.values)?matrix.values:null;
+    const decimal=options.decimalSeparator==null?',':String(options.decimalSeparator);
+    const baseCell='border:1px solid #B4B8BD;padding:3px 6px;vertical-align:top;mso-data-placement:same-cell;';
+    const toneStyle=tone=>{const p=tone&&PALETTE[tone];return p?`${p.bg?`background-color:${p.bg};`:''}color:${p.fg};`:'';};
+    const typedTd=(typed,fallbackHtml,extra)=>{
+      const tone=toneStyle(typed.tone);
+      if(typeof typed.v==='number'&&Number.isFinite(typed.v)){
+        const fmt=typed.z?`mso-number-format:'${msoNumberFormat(typed.z)}';`:'';
+        return `<td x:num="${typed.v}" style="${baseCell}text-align:right;${fmt}${tone}${extra}">${escapeHtml(plainNumberText(typed.v,decimal))}</td>`;
+      }
+      if(typed.v instanceof Date)return `<td style="${baseCell}text-align:left;mso-number-format:'dd.mm.yy';${tone}${extra}">${escapeHtml(dateText(typed.v))}</td>`;
+      if(typed.v==null)return `<td style="${baseCell}text-align:left;${tone}${extra}"></td>`;
+      const fmt=typed.z==='@'?"mso-number-format:'\\@';":'';
+      return `<td style="${baseCell}text-align:left;${fmt}${tone}${extra}">${fallbackHtml}</td>`;
+    };
     let html=`<table style="${tableStyle}">`;
     if(includeHeaders)html+='<thead><tr>'+matrix.headers.map(label=>`<th style="${headerStyle}">${escapeHtml(label)}</th>`).join('')+'</tr></thead>';
     html+='<tbody>';
@@ -169,11 +245,111 @@
       html+='<tr>';
       row.forEach((text,colIndex)=>{
         const raw=rawRows?.[rowIndex]?.[colIndex];
+        const typed=values?.[rowIndex]?.[colIndex];
+        if(typed&&!textColumns.has(colIndex)){html+=typedTd(typed,htmlCell(raw===undefined?text:raw),'');return;}
         html+=`<td style="${textColumns.has(colIndex)?textCellStyle:(dateColumns.has(colIndex)?dateCellStyle:cellStyle)}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
     });
+    if(matrix.footer&&options.includeFooter!==false){
+      const strong=`font-weight:bold;background-color:${PALETTE.headerBg};`;
+      html+='<tr>'+matrix.footer.map(cell=>typedTd(cell||{v:null},htmlCell(footerText(cell)),strong)).join('')+'</tr>';
+    }
     return html+'</tbody></table>';
+  }
+
+  /* Tipli sat\u0131rlar\u0131 BL ayd\u0131nl\u0131k temas\u0131yla bir ExcelJS sayfas\u0131na yazar:
+     ba\u015fl\u0131k paleti, ince kenarl\u0131k, ger\u00e7ek say\u0131/para/y\u00fczde/tarih bi\u00e7imi,
+     form\u00fcl (\u00f6nbellekli sonu\u00e7la), dondurulmu\u015f ba\u015fl\u0131k, otomatik filtre ve
+     iste\u011fe ba\u011fl\u0131 toplam sat\u0131r\u0131. ExcelJS'e ba\u011f\u0131ml\u0131 de\u011fildir: ws yaln\u0131z
+     getCell/getRow/getColumn/autoFilter/views (ve varsa
+     addConditionalFormatting) aray\u00fcz\u00fcn\u00fc sa\u011flamal\u0131d\u0131r.
+     spec = {columns:[{header,width,tone}], rows:[[tipli]], footer:[tipli]}
+     col.tone = {good:'<'|'>', threshold}: renk form\u00fclle de\u011fi\u015fen de\u011fere
+     ko\u015fullu bi\u00e7imle ba\u011flan\u0131r (sabit renk de\u011fil). */
+  function argb(hex){return 'FF'+String(hex||'').replace(/^#/,'').toUpperCase();}
+  function writeExcelJsSheet(ws,spec,deps){
+    deps=deps||{};
+    const columns=Array.isArray(spec&&spec.columns)?spec.columns:[];
+    const rows=Array.isArray(spec&&spec.rows)?spec.rows:[];
+    const edge={style:'thin',color:{argb:argb(PALETTE.border)}};
+    const border={top:edge,left:edge,bottom:edge,right:edge};
+    const headerFill={type:'pattern',pattern:'solid',fgColor:{argb:argb(PALETTE.headerBg)}};
+    /* ExcelJS stil kimliğini stil NESNESİNE göre önbellekler (WeakMap). Hücre başına
+       cell.font=… yeni nesne üretip her hücrede stilin yeniden karşılaştırılmasına yol
+       açar; aynı biçimdeki hücreler tek paylaşılan stil nesnesini kullanır. Nesne
+       paylaşıldığı için yazımdan sonra hücre stili tek tek değiştirilmez. */
+    const styleCache=new Map();
+    const sharedStyle=(numFmt,bold,fg,underline,fillArgb,horizontal,wrap)=>{
+      const key=`${numFmt||''}\u0001${bold?1:0}${underline?1:0}${wrap?1:0}${fg}${fillArgb||''}${horizontal}`;
+      let style=styleCache.get(key);
+      if(!style){
+        style={font:{name:'Calibri',size:10,bold,color:{argb:fg},...(underline?{underline:true}:{})},alignment:{vertical:'middle',horizontal,wrapText:wrap},border};
+        if(numFmt)style.numFmt=numFmt;
+        if(fillArgb)style.fill=fillArgb===headerFill.fgColor.argb?headerFill:{type:'pattern',pattern:'solid',fgColor:{argb:fillArgb}};
+        styleCache.set(key,style);
+      }
+      return style;
+    };
+    const write=(cell,raw,extraFont)=>{
+      const typed=typedCell(raw)||{v:raw==null?null:raw};
+      const v=typed.v;
+      if(typed.z)cell.numFmt=typed.z;
+      if(typed.f){
+        cell.value={formula:String(typed.f).replace(/^=/,''),...(v==null||v===''?{}:{result:v})};
+      }else if(v instanceof Date){
+        if(!(typeof deps.writeDate==='function'&&deps.writeDate(cell,v)))cell.value=v;
+        if(!typed.z)cell.numFmt=FORMATS.date;
+      }else if(typeof v==='number')cell.value=v;
+      else if(v==null||v==='')cell.value=null;
+      else cell.value=typed.link?{text:String(v),hyperlink:String(typed.link)}:String(v);
+      const tone=typed.tone&&PALETTE[typed.tone];
+      const numeric=typeof v==='number';
+      // heading: tablo içi bölüm başlığı (ör. Özet sayfasındaki "KPI") başlık paletini alır.
+      const heading=Boolean(typed.heading);
+      const fillArgb=tone&&tone.bg?argb(tone.bg):(heading||(extraFont&&extraFont.fill)?headerFill.fgColor.argb:'');
+      // numFmt değer yazımından SONRA okunur: writeDate tarih biçimini ayarlayabilir.
+      cell.style=sharedStyle(cell.numFmt,Boolean(heading||typed.bold||(extraFont&&extraFont.bold)),argb(tone?tone.fg:(heading?PALETTE.headerFg:PALETTE.bodyFg)),Boolean(typed.link),fillArgb,typed.align||(numeric||v instanceof Date?'right':'left'),typeof v==='string'&&v.length>40);
+    };
+    let headerLines=1;
+    columns.forEach((col,index)=>{
+      const label=String(col&&col.header!=null?col.header:'');
+      headerLines=Math.max(headerLines,label.split('\n').length);
+      const cell=ws.getCell(1,index+1);
+      cell.value=label;
+      cell.font={name:'Calibri',size:10,bold:true,color:{argb:argb(PALETTE.headerFg)}};
+      cell.fill=headerFill;
+      cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      cell.border=border;
+      ws.getColumn(index+1).width=Math.max(6,Math.min(60,Number(col&&col.width)||14));
+    });
+    ws.getRow(1).height=Math.max(20,headerLines*13+6);
+    rows.forEach((row,rowIndex)=>{(row||[]).forEach((value,colIndex)=>write(ws.getCell(rowIndex+2,colIndex+1),value));});
+    const lastDataRow=rows.length+1;
+    if(Array.isArray(spec.footer)&&spec.footer.length){
+      const footerRow=lastDataRow+1;
+      columns.forEach((_,colIndex)=>write(ws.getCell(footerRow,colIndex+1),spec.footer[colIndex],{bold:true,fill:true}));
+    }
+    if(spec.freezeHeader!==false&&columns.length)ws.views=[{state:'frozen',ySplit:1,topLeftCell:'A2'}];
+    if(spec.autoFilter!==false&&columns.length)ws.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,lastDataRow),column:columns.length}};
+    if(rows.length&&typeof ws.addConditionalFormatting==='function'){
+      columns.forEach((col,colIndex)=>{
+        const rule=col&&col.tone;if(!rule)return;
+        const t=Math.abs(Number(rule.threshold)||0),letter=columnLetter(colIndex+1),ref=`${letter}2:${letter}${lastDataRow}`;
+        const style=tone=>({font:{color:{argb:argb(PALETTE[tone].fg)}},fill:{type:'pattern',pattern:'solid',bgColor:{argb:argb(PALETTE[tone].bg)}}});
+        const below=rule.good==='>'?'bad':'good',above=below==='good'?'bad':'good';
+        ws.addConditionalFormatting({ref,rules:[
+          {type:'cellIs',operator:'lessThan',formulae:[String(-t)],style:style(below),priority:1},
+          {type:'cellIs',operator:'greaterThan',formulae:[String(t)],style:style(above),priority:2},
+        ]});
+      });
+    }
+    return {lastDataRow,footerRow:Array.isArray(spec.footer)&&spec.footer.length?lastDataRow+1:null};
+  }
+  function columnLetter(index){
+    let n=Math.max(1,Math.floor(index)),out='';
+    while(n>0){const r=(n-1)%26;out=String.fromCharCode(65+r)+out;n=Math.floor((n-1)/26);}
+    return out;
   }
 
   /* Üretilen HTML'in düzlüğünü mekanik olarak doğrular. Testler için değil,
@@ -192,5 +368,5 @@
     return {ok:problems.length===0,problems,rowCount};
   }
 
-  return {CELL_BREAK,SAME_CELL,normalizeCell,tsvCell,escapeHtml,buildMatrix,toTSV,toHTML,toSafeHTML,assertFlat};
+  return {CELL_BREAK,SAME_CELL,FORMATS,PALETTE,normalizeCell,tsvCell,escapeHtml,typedCell,currencyFormat,msoNumberFormat,plainNumberText,columnLetter,buildMatrix,toTSV,toHTML,toSafeHTML,writeExcelJsSheet,assertFlat};
 });

@@ -10,9 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const JS = fs.readFileSync(path.join(__dirname, '..', 'public', 'lfl.js'), 'utf8');
+// Sütunlar groupTableColumns'ta tanımlıdır (tablo, kopyalama ve Excel aynı tanımı kullanır).
 const groupTable = () => {
-  const start = JS.indexOf('function renderGroupTable(a)');
-  assert.ok(start > 0, 'renderGroupTable bulunmalı');
+  const start = JS.indexOf('function groupTableColumns(a)');
+  assert.ok(start > 0, 'groupTableColumns bulunmalı');
   return JS.slice(start, JS.indexOf('\n  }\n', start));
 };
 
@@ -25,6 +26,8 @@ test('kırılım kıyas tablosu seçili ve kıyaslanan dönem adetlerini dönem 
   assert.match(src, /\{key:'qty',label:\(\)=>comparisonColumnHeader\(a\.currentPeriod,isEn\(\)\?'Units':'Adet'\)/);
   assert.match(src, /\{key:'previousQty',label:\(\)=>comparisonColumnHeader\(a\.comparePeriod,isEn\(\)\?'Units':'Adet'\),value:g=>g\.previousQty/);
   assert.ok(src.indexOf("key:'qty'") < src.indexOf("key:'previousQty'"), 'kıyas adedi seçili adedin hemen yanında');
-  assert.match(src, /totalPreviousQty=rows\.reduce\(\(sum,g\)=>sum\+\(num\(g\.previousQty\)\|\|0\),0\)/);
-  assert.match(src, /previousQty:integer\(totalPreviousQty\)/);
+  // Toplam satırı iki dönemi ayrı toplar: tek tanım col.total==='sum' (ekran, pano ve Excel SUBTOTAL).
+  assert.match(src, /\{key:'qty',[^\n]*total:'sum'/);
+  assert.match(src, /\{key:'previousQty',[^\n]*total:'sum'/);
+  assert.match(JS, /const footerFn=typeof footer==='function'\?footer:totalsFooter\(columns\)/);
 });

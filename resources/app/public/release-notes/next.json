@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-copy-with-headers-styled-excel",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL tabloları başlıklarıyla kopyalanır, Excel çıktısı Buyer Log biçiminde",
+        "en": "LFL tables copy with headers and export to Buyer Log styled Excel"
+      },
+      "body": {
+        "tr": "LFL tablolarında birden fazla hücre seçip Ctrl+C yapınca sütun başlıkları da kopyalanır; yeni Kopyala düğmesi tablonun tamamını başlık ve toplam satırıyla panoya alır. Yapıştırılan tablo koyu temadan bağımsız, açık Buyer Log görünümündedir. Excel’e Aktar ve Analizi Dışa Aktar artık başlık satırı sabitlenmiş, filtreli, sütun genişlikleri içeriğe göre ayarlı ve toplam satırı ALTTOPLAM formüllü dosya üretir. Tek para birimli satırlarda FOB değişimi =B2/C2-1 gibi formülle gelir; hücreyi değiştirince sonuç ve yeşil/kırmızı renk Excel’de güncellenir. Ekranda “—” görünen boş değişim 0 olarak değil boş hücre olarak aktarılır.",
+        "en": "Selecting several cells in LFL tables and pressing Ctrl+C now copies the column headers too; the new Copy button puts the whole table with headers and the total row on the clipboard. The pasted table uses the light Buyer Log look regardless of the dark theme. Export Excel and Export Analysis now produce files with a frozen header row, filters, column widths sized to the content and a total row with SUBTOTAL formulas. In single-currency rows the FOB change is a formula such as =B2/C2-1, so the result and the green/red colour update in Excel when a cell changes. An empty change shown as “—” on screen is exported as an empty cell rather than 0."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
