@@ -135,6 +135,7 @@
      x:num seri numarasından (yerelden bağımsız) alır ve mso-number-format ile
      her yerel ayarda GG/AA/YY gösterir. */
   const MSO_DATE_FORMAT=msoNumberFormat(DATE_FORMAT);
+  const MSO_DATE_STYLE=`mso-number-format:'${MSO_DATE_FORMAT}';`;
   function parseDisplayDate(value){
     if(value instanceof Date)return isNaN(value)?null:value;
     const m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(String(value==null?'':value).trim());
@@ -143,15 +144,21 @@
     const d=new Date(year,month-1,day);
     return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?d:null;
   }
+  /* Aynı tarih metni büyük kopyada çok kez tekrarlar: metin → seri sonucu
+     sınırlı önbellekte tutulur (saf, deterministik; dolunca boşaltılır). */
+  const SERIAL_CACHE=new Map();
   function dateSerial(value){
+    const key=value instanceof Date?null:String(value==null?'':value);
+    if(key!==null&&SERIAL_CACHE.has(key))return SERIAL_CACHE.get(key);
     const d=parseDisplayDate(value);
-    if(!d||!DATES||typeof DATES.excelSerial!=='function')return null;
-    const serial=DATES.excelSerial(d);
-    return Number.isFinite(serial)?serial:null;
+    let serial=null;
+    if(d&&DATES&&typeof DATES.excelSerial==='function'){const n=DATES.excelSerial(d);serial=Number.isFinite(n)?n:null;}
+    if(key!==null){if(SERIAL_CACHE.size>=2048)SERIAL_CACHE.clear();SERIAL_CACHE.set(key,serial);}
+    return serial;
   }
   function dateTd(style,value,html){
     const serial=dateSerial(value);
-    return `<td${serial!=null?` x:num="${serial}"`:''} style="${style}mso-number-format:'${MSO_DATE_FORMAT}';">${html}</td>`;
+    return `<td${serial!=null?` x:num="${serial}"`:''} style="${style}${MSO_DATE_STYLE}">${html}</td>`;
   }
 
   /* Kayıtlardan düz bir matris üretir. Tek garanti burada verilir ve
@@ -223,8 +230,10 @@
         const serial=extra.date!=null?dateSerial(extra.date):null;
         const number=serial!=null?serial:(typeof extra.num==='number'&&Number.isFinite(extra.num)?extra.num:null);
         if(number!=null)hasNumber=true;
-        const numFmt=serial!=null?DATE_FORMAT:extra.numFmt;
-        const format=number!=null&&numFmt?`mso-number-format:'${msoNumberFormat(numFmt)}';`:'';
+        // Tarih maskesi sabittir; çağıranın stilinde zaten varsa ikinci kez yazılmaz.
+        const format=serial!=null
+          ?(style.includes(MSO_DATE_STYLE)?'':MSO_DATE_STYLE)
+          :(number!=null&&extra.numFmt?`mso-number-format:'${msoNumberFormat(extra.numFmt)}';`:'');
         body+=`<td${number!=null?` x:num="${number}"`:''} style="${style}${format}">${extra.html||escapeHtml(text)}</td>`;
       });
       body+='</tr>';

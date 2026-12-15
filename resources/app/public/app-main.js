@@ -20123,9 +20123,10 @@ document.addEventListener('copy', e=>{
   // Kopyalama her zaman aydınlık temaya göre: gri başlık (mavi değil).
   const html = BLTableExport.toHTML(matrix,{
     border:_COPY_BORDER,
-    cell:(colIndex,rowIndex)=>{
+    cell:(colIndex,rowIndex,text)=>{
       const col=colsSlice[colIndex], row=picked[rowIndex];
-      return {style:getStyle(col,row,meta.computeFn?meta.computeFn(row):null)+`border:${_COPY_BORDER};`};
+      // Tarih sütunu x:num seri numarasıyla gider; Excel her yerel ayarda GG/AA/YY gösterir.
+      return {style:getStyle(col,row,meta.computeFn?meta.computeFn(row):null)+`border:${_COPY_BORDER};`,date:copyDateCell(col,meta.tableKey,text)};
     },
   });
   e.preventDefault();

@@ -283,14 +283,19 @@
   function normalizeExcelJsWorksheetDateCells(ws) {
     if (!ws || typeof ws.eachRow !== 'function') return 0;
     let changed = 0;
+    // Biçim kodu → kanonik tarih biçimi (tarih değilse null); sayfada az sayıda biçim olur.
+    const canonical = new Map();
     ws.eachRow(row => {
       row.eachCell({ includeEmpty: false }, cell => {
-        if (cell.value instanceof Date && !isNaN(cell.value) && writeExcelJsSerial(cell, cell.value)) { changed++; return; }
+        const value = cell.value;
+        if (value instanceof Date && !isNaN(value) && writeExcelJsSerial(cell, value)) { changed++; return; }
         // Seri sayı + ay-önce/yerel tarih biçimi (ör. m/d/yy, mm-dd-yy) kanoniğe çekilir.
-        if (typeof cell.value === 'number' && looksLikeDateFormat(cell.numFmt)) {
-          const format = canonicalDateFormat(cell.numFmt);
-          if (format !== cell.numFmt) { cell.numFmt = format; changed++; }
-        }
+        if (typeof value !== 'number') return;
+        const current = cell.numFmt;
+        if (!current) return;
+        let format = canonical.get(current);
+        if (format === undefined) { format = looksLikeDateFormat(current) ? canonicalDateFormat(current) : null; canonical.set(current, format); }
+        if (format && format !== current) { cell.numFmt = format; changed++; }
       });
     });
     return changed;
