@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. Sorun Bildir'e ekran görüntüsü eklenebilir, Ctrl+V ile yapıştırılabilir.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. Screenshots can be attached to Report a Problem, including with Ctrl+V."
   },
   "changes": [
     {
@@ -139,6 +139,25 @@
       "body": {
         "tr": "Yarım kalmış bir kayıt izi okunamadığında sunucu, uygulama yeniden başlatılana kadar CP düzenlemelerini (Ex-F. revizesi dahil) kaydedemiyordu; değer ekranda görünüp yeniden açılışta kayboluyordu. Sunucu artık okunamayan izi silmeden karantinaya alır ve kayda devam eder. Ağ ya da sunucu hatasında düzenleme unutulmaz: otomatik olarak yeniden denenir, bekleyen kayıt varken sekmeyi kapatmak uyarı verir ve kayıt tamamlanınca bildirilir.",
         "en": "When an unfinished write record could not be read, the server could not save CP edits (including Ex-F. revisions) until the app was restarted; the value stayed on screen and disappeared after reopening. The server now quarantines the unreadable record without deleting it and continues saving. On a network or server error the edit is no longer forgotten: it is retried automatically, closing the tab warns while a save is pending, and you are notified when it is saved."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "report-problem-screenshots",
+      "type": "feature",
+      "module": {
+        "tr": "Sorun Bildir",
+        "en": "Report a Problem"
+      },
+      "title": {
+        "tr": "Sorun Bildir'e ekran görüntüsü eklenebilir; Ctrl+V çalışır",
+        "en": "Screenshots can be attached to Report a Problem; Ctrl+V works"
+      },
+      "body": {
+        "tr": "Sorun Bildir penceresinde Ekran görüntüsü ekle düğmesiyle ya da pencere açıkken Ctrl+V ile en çok 3 ekran görüntüsü eklenebilir; küçük önizlemeleri görünür ve tek tek kaldırılabilir. Pencere açıkken yapıştırılan görüntü arkadaki Koleksiyon veya CP satırının görseline gitmez; Excel hücreleri gibi metin taşıyan pano not alanına metin olarak yapıştırılır. Görüntüler küçültülüp üst verisi temizlenerek gönderilir, bildirimle birlikte bu cihazda saklanır ve log paylaşımı açıksa ortak klasöre yazılır. Moderatörün indirdiği tanı paketinde her cihazın ekran görüntüleri de bulunur. Ekran görüntüleri maskelenmez; pencere bunu açıkça belirtir.",
+        "en": "In the Report a Problem window, up to 3 screenshots can be attached with the Add screenshot button or with Ctrl+V while the window is open; small previews are shown and each can be removed. While the window is open a pasted image does not go to the image of the Collection or CP row behind it; clipboard content carrying text, such as Excel cells, is pasted into the note as text. Screenshots are resized and stripped of metadata before sending, kept on this device with the report and written to the shared folder when log sharing is on. The diagnostics bundle the Moderator downloads also contains each device's screenshots. Screenshots are not masked; the window says so clearly."
       },
       "visual": {
         "kind": "none"
