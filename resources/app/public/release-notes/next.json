@@ -143,6 +143,82 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "open-costing-kpi-target-analysis",
+      "type": "improvement",
+      "module": {
+        "tr": "Ön Maliyet",
+        "en": "Open Costing"
+      },
+      "title": {
+        "tr": "Ön Maliyet'te sabit özet şeridi ve hedef analizi",
+        "en": "Pinned summary strip and target analysis in Open Costing"
+      },
+      "body": {
+        "tr": "Birim FOB, Hedef FOB, Hedef sapması, Doğrudan maliyet ve Toplam sipariş maliyeti tablonun üstünde, sayfa kaydırılınca da görünür kalan bir şeritte gösterilir. Hedef girilmişse Hedef Analizi, hedefi tutturmak için izin verilen doğrudan maliyeti, gereken düşüşü ve hedefi tutturan kâr oranını hesaplar. Gruplar doğrudan maliyetteki paylarını gösterir; tutarlar binlik ayırıcıyla yazılır, miktar toplamı yalnız aynı birimdeki satırlarda verilir.",
+        "en": "Unit FOB, Target FOB, Target gap, Direct cost and Total order cost are shown in a strip above the tables that stays visible while the page scrolls. When a target is entered, Target Analysis calculates the direct cost allowed to meet it, the reduction needed and the profit rate that meets it. Groups show their share of the direct cost; amounts use thousand separators, and a quantity total is given only when the rows share the same unit."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "open-costing-list-and-editing",
+      "type": "improvement",
+      "module": {
+        "tr": "Ön Maliyet",
+        "en": "Open Costing"
+      },
+      "title": {
+        "tr": "Çalışma listesinde FOB ve hedef sapması; daha akıcı satır düzenleme",
+        "en": "FOB and target gap in the costing list; smoother line editing"
+      },
+      "body": {
+        "tr": "Sol listedeki her çalışma Birim FOB'unu ve hedef sapmasını gösterir, kaydetmeden yapılan değişiklikler de anında yansır; arama kategoriyi de kapsar. Maliyet tablosu dar ekranlarda tutar ve silme sütununu kesmeden sığar. Satır eklemek grubu açık tutar ve yeni satıra odaklanır; boş gruplar kısa tek satır olarak görünür. Ctrl+S (Mac'te Cmd+S) çalışmayı kaydeder.",
+        "en": "Each costing in the left list shows its Unit FOB and target gap, unsaved edits are reflected at once, and search also covers the category. The cost table fits narrow screens without cutting off the total and delete columns. Adding a line keeps the group open and focuses the new line; empty groups appear as a short single row. Ctrl+S (Cmd+S on Mac) saves the costing."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "open-costing-compare-upgrade",
+      "type": "improvement",
+      "module": {
+        "tr": "Ön Maliyet",
+        "en": "Open Costing"
+      },
+      "title": {
+        "tr": "Maliyet karşılaştırmada sonuç önce, kalem detayı ve Excel",
+        "en": "Cost comparison: results first, line detail and Excel"
+      },
+      "body": {
+        "tr": "Karşılaştırma açıldığında aynı modelin çalışmaları seçili gelir; arama, Aynı modeli seç ve Seçimi temizle ile seçim hızlanır. Kaydedilmemiş değişiklikler de karşılaştırılır. Sonuç satırları (Birim FOB, hedef sapması, sipariş toplamı) en üstte yer alır; Kalem detayı açılınca aynı adlı kalemler miktar × fiyat ile yan yana görünür. Kâr oranı en iyi/en kötü diye boyanmaz. Tablo Excel'e aktarılabilir.",
+        "en": "When comparison opens, costings of the same model are preselected; search, Select same model and Clear selection make choosing faster. Unsaved edits are compared too. Result rows (Unit FOB, target gap, order total) come first; with Line detail on, lines with the same name appear side by side with quantity × price. The profit rate is no longer coloured as best or worst. The table can be exported to Excel."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "open-costing-model-sync-keeps-input",
+      "type": "fix",
+      "module": {
+        "tr": "Ön Maliyet",
+        "en": "Open Costing"
+      },
+      "title": {
+        "tr": "Model kodundan doldurma girilen bilgiyi ezmez",
+        "en": "Filling from the model code no longer overwrites entered details"
+      },
+      "body": {
+        "tr": "Model kodu değişince koleksiyondan gelen bilgiler yalnız boş alanlara ve daha önce otomatik doldurulmuş alanlara yazılır; elle girilen üretici, sipariş adedi gibi bilgiler ve yapıştırılan görsel korunur. Excel'e aktar ve Excel'den al, Excel kütüphanesi henüz yüklenmemişken de çalışır.",
+        "en": "When the model code changes, collection details are written only to empty fields and fields that were filled automatically before; manually entered details such as manufacturer or order quantity, and a pasted image, are kept. Export to Excel and Import from Excel also work before the Excel library has loaded."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

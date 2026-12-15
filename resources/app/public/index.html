@@ -1507,7 +1507,7 @@
     <div class="ocShell">
       <aside class="ocSidebar">
         <div class="ocSidebarHead">
-          <h3 data-i18n-tr="Maliyet Çalışmaları" data-i18n-en="Costing Sheets">Maliyet Çalışmaları</h3>
+          <div class="ocSidebarTitleRow"><h3 data-i18n-tr="Maliyet Çalışmaları" data-i18n-en="Costing Sheets">Maliyet Çalışmaları</h3><span class="ocRecordCount" id="ocRecordCount"></span></div>
           <div class="ocSearchWrap"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="ocSearch" placeholder="Model, üretici veya sezon ara…" aria-label="Maliyet Çalışmalarında ara" data-i18n-aria-label-tr="Maliyet Çalışmalarında ara" data-i18n-aria-label-en="Search Costing Sheets"></div>
         </div>
         <div class="ocRecordList" id="ocRecordList"></div>
@@ -1519,7 +1519,7 @@
             <h3 class="ocSectionTitle"><svg class="ic"><use href="#i-notebook"/></svg><span data-i18n-tr="Model ve Teklif Bilgileri" data-i18n-en="Style and Quotation Information">Model ve Teklif Bilgileri</span></h3>
             <div class="ocStyleInfoLayout">
               <div class="ocImagePanel">
-                <button type="button" class="ocImageStage" id="ocImageStage" title="Tek tık: Ctrl+V hedefi · Çift tık: dosya seç">
+                <button type="button" class="ocImageStage" id="ocImageStage" title="Tek tık: Ctrl+V ile yapıştırma hedefi · Çift tık: dosya seç" data-i18n-title-tr="Tek tık: Ctrl+V ile yapıştırma hedefi · Çift tık: dosya seç" data-i18n-title-en="Single click: Ctrl+V paste target · Double click: choose file">
                   <img id="ocStyleImage" alt="Model görseli">
                   <span class="ocImageOverlay"><svg class="ic"><use href="#i-file-import"/></svg><span data-i18n-tr="Görsel Ekle" data-i18n-en="Add Image">Görsel Ekle</span></span>
                 </button>
@@ -1528,7 +1528,7 @@
                   <button type="button" class="ocButton ocButton--secondary ocButton--small ocImageIconAction" id="ocImageUploadBtn" title="Dosya Seç" aria-label="Dosya Seç" data-i18n-title-tr="Dosya Seç" data-i18n-title-en="Choose File"><svg class="ic"><use href="#i-file-import"/></svg></button>
                   <button type="button" class="ocButton ocButton--ghost ocButton--small ocImageIconAction" id="ocImageRemoveBtn" title="Kaldır" aria-label="Kaldır" data-i18n-title-tr="Kaldır" data-i18n-title-en="Remove"><svg class="ic"><use href="#i-x"/></svg></button>
                 </div>
-                <div class="ocImageStatus" id="ocImageStatus">Tek tık: yapıştırma hedefi · Çift tık: dosya seç</div>
+                <div class="ocImageStatus" id="ocImageStatus" hidden></div>
                 <input id="ocImageInput" type="file" accept="image/*" hidden>
               </div>
               <div class="ocMetaGrid">
@@ -1547,6 +1547,13 @@
               <div class="ocField span4"><label data-i18n-tr="Notlar" data-i18n-en="Notes">Notlar</label><textarea data-oc-meta="notes" placeholder="Varsayımlar, termin, kalite veya teklif notları…"></textarea></div>
               </div>
             </div>
+          </div>
+          <div class="ocKpiStrip" id="ocKpiStrip">
+            <div class="ocMetric ocKpi ocKpi--primary"><label data-i18n-tr="Birim FOB" data-i18n-en="Unit FOB">Birim FOB</label><strong data-oc-kpi="finalFob"></strong><span class="ocKpiSub" data-oc-kpi-sub="finalFob"></span></div>
+            <div class="ocMetric ocKpi"><label data-i18n-tr="Hedef FOB" data-i18n-en="Target FOB">Hedef FOB</label><strong data-oc-kpi="target"></strong><span class="ocKpiSub" data-oc-kpi-sub="target"></span></div>
+            <div class="ocMetric ocKpi" id="ocKpiGap"><label data-i18n-tr="Hedef Sapması" data-i18n-en="Target Gap">Hedef Sapması</label><strong data-oc-kpi="gap"></strong><span class="ocKpiSub" data-oc-kpi-sub="gap"></span></div>
+            <div class="ocMetric ocKpi"><label data-i18n-tr="Doğrudan Maliyet" data-i18n-en="Direct Cost">Doğrudan Maliyet</label><strong data-oc-kpi="direct"></strong><span class="ocKpiSub" data-oc-kpi-sub="direct"></span></div>
+            <div class="ocMetric ocKpi"><label data-i18n-tr="Toplam Sipariş Maliyeti" data-i18n-en="Total Order Cost">Toplam Sipariş Maliyeti</label><strong data-oc-kpi="orderTotal"></strong><span class="ocKpiSub" data-oc-kpi-sub="orderTotal"></span></div>
           </div>
           <div class="ocContentGrid">
             <div class="ocSections" id="ocSections"></div>
