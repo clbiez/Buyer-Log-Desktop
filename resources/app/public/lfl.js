@@ -1423,6 +1423,26 @@
     });
     return reports;
   }
+  /* Kıyas/güncel hacim oranı: kıyas dönemi büyükse de gerçek oran yazılır (%100'de kesilmez). */
+  function volumeRatioInsightText(current,previous){
+    const cur=num(current&&current.qty),prev=num(previous&&previous.qty);if(!(cur>0)||prev==null)return '';
+    const ratio=Math.round(prev/cur*100).toLocaleString(isEn()?'en-GB':'tr-TR');
+    return isEn()?`Comparison-period volume is about ${ratio}% of the current-period volume.`:`Kıyas dönemi hacmi, güncel dönem hacminin yaklaşık %${ratio} seviyesinde.`;
+  }
+  /* Uç kırılımlar: yalnız değişimi negatif olan "iyileşme", pozitif olan "artış" diye adlandırılır.
+     Hepsi aynı yöndeyse karşı taraf için "yok" yazılır ve en küçük değişim kendi adıyla verilir. */
+  function bestWorstInsightText(groups){
+    const valid=(groups||[]).filter(g=>g&&g.priceChange!=null&&Number.isFinite(Number(g.priceChange)));if(!valid.length)return '';
+    const T=(tr,en)=>isEn()?en:tr,label=g=>`${g.key} (${comparablePct(g.priceChange)})`;
+    const down=valid.filter(g=>g.priceChange<0).sort((x,y)=>x.priceChange-y.priceChange),up=valid.filter(g=>g.priceChange>0).sort((x,y)=>y.priceChange-x.priceChange);
+    if(!down.length&&!up.length)return T('Kırılımlarda fiyat değişimi yok.','No price change in any breakdown.');
+    const parts=[];
+    if(down.length)parts.push(T(`En yüksek fiyat iyileşmesi: ${label(down[0])}.`,`Largest price improvement: ${label(down[0])}.`));else parts.push(T('Fiyatı düşen kırılım yok.','No breakdown has a lower price.'));
+    if(up.length)parts.push(T(`En yüksek fiyat artışı: ${label(up[0])}.`,`Largest price increase: ${label(up[0])}.`));else parts.push(T('Fiyatı artan kırılım yok.','No breakdown has a higher price.'));
+    if(!down.length&&up.length>1)parts.push(T(`En düşük artış: ${label(up[up.length-1])}.`,`Smallest increase: ${label(up[up.length-1])}.`));
+    if(!up.length&&down.length>1)parts.push(T(`En düşük iyileşme: ${label(down[down.length-1])}.`,`Smallest improvement: ${label(down[down.length-1])}.`));
+    return parts.join(' ');
+  }
   function renderInsights(a){
     const items=[];
     if(!a.current.currencies.length)items.push(['!',isEn()?`No current-period rows with a valid ${metricShortLabel()} and quantity were found for the selected conditions.`:`Seçili koşullarda güncel dönem için geçerli ${metricShortLabel()} ve miktar satırı bulunamadı.`]);
@@ -1432,8 +1452,8 @@
     items.push(['◫',isEn()?`Current ${dateFieldLabel(a.currentDateField)} scope: ${monthSelectionLabel(a.currentMonths)}. Comparison ${dateFieldLabel(a.compareDateField)} scope: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} uses only breakdown and currency pairs with a valid ${metricShortLabel()} in both periods.`:`Güncel ${dateFieldLabel(a.currentDateField)} kapsamı: ${monthSelectionLabel(a.currentMonths)}. Kıyas ${dateFieldLabel(a.compareDateField)} kapsamı: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} yalnız her iki dönemde de geçerli ${metricShortLabel()} bulunan aynı kırılım ve para birimi çiftleri üzerinden hesaplanır.`]);
     items.push(['DTR',isEn()?'DTR classification uses only the Non-DTR manufacturer list: listed manufacturers are NON-DTR and every other order is DTR.':'DTR sınıflandırması yalnız Non-DTR üretici listesine göre yapılır: listedeki üreticiler NON-DTR, diğer tüm siparişler DTR kabul edilir.']);
     const fxReports=fxRateReport(a);fxReports.forEach(report=>items.push(['$',(isEn()?'USD rate by country and month: ':'Ülke ve ay bazlı Dolar kuru: ')+report.text]));
-    const comparableQty=Math.min(a.current.qty,a.previous.qty),coverage=a.current.qty>0?comparableQty/a.current.qty*100:null;if(coverage!=null)items.push(['#',`Kıyas dönemi hacmi, güncel dönem hacminin yaklaşık %${coverage.toLocaleString('tr-TR',{maximumFractionDigits:0})} seviyesinde.`]);
-    const valid=a.groups.filter(g=>g.priceChange!=null);if(valid.length){const best=[...valid].sort((x,y)=>x.priceChange-y.priceChange)[0],worst=[...valid].sort((x,y)=>y.priceChange-x.priceChange)[0];items.push(['★',`En yüksek fiyat iyileşmesi: ${best.key} (${pct(best.priceChange)}). En yüksek fiyat artışı: ${worst.key} (${pct(worst.priceChange)}).`]);}
+    const volume=volumeRatioInsightText(a.current,a.previous);if(volume)items.push(['#',volume]);
+    const extremes=bestWorstInsightText(a.groups);if(extremes)items.push(['★',extremes]);
     $('lflInsightList').innerHTML=items.map(([icon,text])=>`<div class="lflInsight"><div class="lflInsightIcon">${esc(icon)}</div><div>${esc(text)}</div></div>`).join('');
   }
   function renderSource(){
@@ -3344,7 +3364,7 @@
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
     applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();},
     // Çok dönemli LFL ve senaryo matrisi test kancaları (çizim yapmaz).
-    seasonYearOffset,autoPeriodMonths,periodMonthStats,periodStatusItems,periodMonthsHtml,periodChainSteps,chainLinkedChange,groupChainCells,periodChainSnapshot,restorePeriodChain,
+    seasonYearOffset,autoPeriodMonths,periodMonthStats,periodStatusItems,bestWorstInsightText,volumeRatioInsightText,periodMonthsHtml,periodChainSteps,chainLinkedChange,groupChainCells,periodChainSnapshot,restorePeriodChain,
     scenarioBreakdownMatrix,scenarioBreakdownColumns,scenarioMatrixDims,totalsFooter,lflFooterCells,renderPeriodChain,
     setPeriodStateForTest({rows,currentMonths,compareMonths,compareAuto,extraPeriods,currentDateField,breakdown,matrixDim}={}){
       if(Array.isArray(rows)){state.serverRows=rows;state.rows=rows;invalidateMetricCaches();}

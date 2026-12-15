@@ -220,3 +220,35 @@ test('period month stats: one season index serves every card; months outside the
   assert.match(LFL, /function periodSeasonIndex\(field\)/);
   assert.match(LFL, /function seasonMonthCenters\(\)/);
 });
+
+// İçgörü metinleri: yalnız fiyatı düşen kırılım "iyileşme", yalnız artan "artış" diye adlandırılır;
+// hacim oranı kıyas dönemi büyük olsa da gerçek oranı yazar (%100'de kesilmez).
+test('best/worst insight never calls an increase an improvement', () => {
+  const { api } = loadApi();
+  const g = (key, priceChange) => ({ key, priceChange });
+  const allUp = api.bestWorstInsightText([g('A', 1.5), g('B', 8), g('C', 3)]);
+  assert.doesNotMatch(allUp, /iyileşmesi:/);
+  assert.match(allUp, /Fiyatı düşen kırılım yok\./);
+  assert.match(allUp, /En yüksek fiyat artışı: B \(\+8,00%\)/);
+  assert.match(allUp, /En düşük artış: A \(\+1,50%\)/);
+  const mixed = api.bestWorstInsightText([g('A', -4), g('B', 6), g('C', -1)]);
+  assert.match(mixed, /En yüksek fiyat iyileşmesi: A \(-4,00%\)/);
+  assert.match(mixed, /En yüksek fiyat artışı: B \(\+6,00%\)/);
+  const allDown = api.bestWorstInsightText([g('A', -4), g('C', -1)]);
+  assert.match(allDown, /Fiyatı artan kırılım yok\./);
+  assert.match(allDown, /En düşük iyileşme: C \(-1,00%\)/);
+  assert.match(api.bestWorstInsightText([g('A', 0)]), /fiyat değişimi yok/);
+  assert.equal(api.bestWorstInsightText([g('A', null)]), '');
+  const { api: en } = loadApi({ lang: 'en' });
+  assert.match(en.bestWorstInsightText([g('A', 2), g('B', 5)]), /No breakdown has a lower price\. Largest price increase: B \(\+5,00%\)\. Smallest increase: A \(\+2,00%\)\./);
+});
+
+test('volume insight reports the real comparison/current ratio, also above 100%', () => {
+  const { api } = loadApi();
+  assert.equal(api.volumeRatioInsightText({ qty: 100 }, { qty: 130 }), 'Kıyas dönemi hacmi, güncel dönem hacminin yaklaşık %130 seviyesinde.');
+  assert.equal(api.volumeRatioInsightText({ qty: 200 }, { qty: 50 }), 'Kıyas dönemi hacmi, güncel dönem hacminin yaklaşık %25 seviyesinde.');
+  assert.equal(api.volumeRatioInsightText({ qty: 0 }, { qty: 50 }), '');
+  const { api: en } = loadApi({ lang: 'en' });
+  assert.equal(en.volumeRatioInsightText({ qty: 100 }, { qty: 130 }), 'Comparison-period volume is about 130% of the current-period volume.');
+  assert.doesNotMatch(LFL, /Math\.min\(a\.current\.qty,a\.previous\.qty\)/);
+});

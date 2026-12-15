@@ -219,6 +219,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-insight-extremes-volume",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL içgörüleri artışı iyileşme diye adlandırmaz, hacim oranını doğru yazar",
+        "en": "LFL insights no longer call an increase an improvement and show the true volume ratio"
+      },
+      "body": {
+        "tr": "Bütün kırılımlarda fiyat artmışken en düşük artış \"en yüksek fiyat iyileşmesi\" diye yazılıyordu; artık yalnız fiyatı düşen kırılım iyileşme sayılır, yoksa bu açıkça belirtilir ve en düşük artış kendi adıyla verilir. Kıyas dönemi hacmi güncelden büyük olduğunda oran %100'de kesiliyordu; artık gerçek oran (ör. %130) yazılır.",
+        "en": "When every breakdown had a higher price, the smallest increase was labelled the \"largest price improvement\"; now only breakdowns with a lower price count as improvements, the absence is stated and the smallest increase is named as such. When the comparison volume was larger than the current one the ratio was capped at 100%; the true ratio (e.g. 130%) is now shown."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
