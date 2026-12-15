@@ -537,6 +537,16 @@ function mappingHealth(role, mapping) {
   };
 }
 
+/* Veri tabanı (CP/Siparişler) sütununun değer biçimi: kişi sütunu eklerken
+   seçer, paylaşılan sütun tanımında saklanır. Boş = Otomatik (değerlerden
+   tahmin). Değerler istemcide public/column-schema.js TYPE_ALIASES ile çözülür:
+   code → Metin/Kod, number → Sayı, date → Tarih, month → Ay (YYYYAA). */
+const CP_COLUMN_DATA_TYPES = Object.freeze(['code', 'number', 'date', 'month']);
+function normalizeCpColumnDataType(value) {
+  const text = String(value == null ? '' : value).trim().toLowerCase();
+  return CP_COLUMN_DATA_TYPES.includes(text) ? text : '';
+}
+
 // ASAS kumaş alanları. Kumaş modu 'separate' / 'off' iken ana ASAS sorgusundan
 // çıkarılır ve zorunlu alan sayılmaz (model-refresh asasFabricMode).
 const FABRIC_HEADERS = Object.freeze(['Ana Kumaş Mı', 'Kumaş Kategorisi', 'Kumaşçı Ülkesi', 'Kumaşçı', 'Kumaş Tipi', 'İplik No', 'Gramaj', 'Karışım']); // i18n-ignore
@@ -547,4 +557,5 @@ module.exports = {
   normalizeMappingEntry, mappingHasInvalidEntries, missingRequired, suspectIdentityMappings,
   productDescriptionNeedsRepair, repairAsasProductDescriptionMapping,
   mappingFieldStatus, mappingHealth,
+  CP_COLUMN_DATA_TYPES, normalizeCpColumnDataType,
 };

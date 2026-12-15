@@ -230,6 +230,7 @@ function build(items, options = {}) {
         kind: column.kind || 'column',
         folder: column.folder || '',
         group: column.group || '',
+        dataType: column.dataType || '',
       })),
       /* Ekrana yalnız ÖZET ve SORUNLU alanlar gider. 37–50 satırlık tam liste
          istemciye hiç taşınmaz: kullanıcının bakması gereken 3 satırsa, ağdan

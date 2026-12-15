@@ -7248,8 +7248,14 @@ async function openCpModelColumnModal(editId,rerenderFn,options){
   const currentGroup=String((existing&&existing.group)||'').trim()||DEFAULT_MODEL_COLUMN_GROUP;
   const groupIsNew=!groupChoices.some(g=>groupKey(g)===groupKey(currentGroup));
   const groupFieldHtml=`<label>${escapeHtml(appLang==='en'?'Heading group':'Üst başlık (grup)')}<select id="_cpModelGroup">${groupChoices.map(g=>`<option value="${escapeHtml(g)}"${groupKey(g)===groupKey(currentGroup)?' selected':''}>${escapeHtml(g)}</option>`).join('')}<option value="${NEW_GROUP_OPTION}"${groupIsNew?' selected':''}>${escapeHtml(appLang==='en'?'＋ Create a new heading…':'＋ Yeni başlık oluştur…')}</option></select></label><label id="_cpModelGroupNewWrap"${groupIsNew?'':' hidden'}>${escapeHtml(appLang==='en'?'New heading name':'Yeni başlık adı')}<input id="_cpModelGroupNew" maxlength="40" value="${escapeHtml(groupIsNew?currentGroup:'')}" placeholder="${escapeHtml(appLang==='en'?'e.g. Production':'Örn. Üretim Takibi')}" autocomplete="off"></label>`;
+  /* Değer biçimi kişinin seçimidir: Otomatik değerlerden tahmin eder; 202502 gibi
+     dönem/kod değerleri tahminde sayıya düşüp "202.502" yazılıyordu. Seçim
+     paylaşılan sütun tanımında saklanır (dataType) ve column-schema.js'te çözülür. */
+  const currentDataType=String((existing&&existing.dataType)||'');
+  const dataTypeChoices=window.BLColumnSchema?.MODEL_COLUMN_DATA_TYPES||[];
+  const dataTypeFieldHtml=`<label>${escapeHtml(appLang==='en'?'Value format':'Değer biçimi')}<select id="_cpModelDataType">${dataTypeChoices.map(choice=>`<option value="${escapeHtml(choice.value)}"${choice.value===currentDataType?' selected':''}>${escapeHtml(appLang==='en'?choice.en:choice.tr)}</option>`).join('')}</select></label>`;
   const modal=document.createElement('div'); modal.id='_cpModelColumnModal'; modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
-  modal.innerHTML=`<div class="modalCard cpModelColumnCard" role="dialog" aria-modal="true"><div class="modelConnHead"><div><div class="modalTitle">${escapeHtml(appLang==='en'?(existing?'Edit Database Column':'Add Database Column'):(existing?'Veri Tabanı Sütununu Düzenle':'Veri Tabanından Sütun Ekle'))}</div><p>${escapeHtml(appLang==='en'?'Set the visible header, then pick a source column or measure (fx) from ASAS or IAS. Fields are grouped by table and folder, as in the Excel PivotTable field list. Shared by CP and Orders.':'Görünecek başlığı yazın; ardından ASAS veya IAS içindeki sütunu ya da ölçüyü (fx) seçin. Alanlar Excel PivotTable alan listesindeki gibi tablo ve klasöre göre gruplanır. CP ve Siparişler ile paylaşılır.')}</p>${postfobChoices.length?`<p>${escapeHtml(appLang==='en'?'In Orders you can also add post-FOB metrics: choose “Post-FOB · Actual” as the data source. They are calculated from the cube, quantity-weighted; the heading is fixed and the column is yours only.':'Siparişler\'de FOB sonrası metriklerini de ekleyebilirsiniz: veri kaynağı olarak “FOB Sonrası · Gerçekleşen”i seçin. Küpten adet ağırlıklı hesaplanır; başlığı sabittir ve sütun yalnız sizin görünümünüze eklenir.')}</p>`:''}</div><button type="button" class="pricingRuleIconBtn cpModelClose"><svg class="ic"><use href="#i-x"/></svg></button></div><div class="cpModelColumnBody"><label>${escapeHtml(appLang==='en'?'English heading (EN)':'İngilizce başlık (EN)')}<input id="_cpModelLabelEn" value="${escapeHtml(existingLabels.en)}" maxlength="80" autocomplete="off"></label><label>${escapeHtml(appLang==='en'?'Turkish heading (TR)':'Türkçe başlık (TR)')}<input id="_cpModelLabelTr" value="${escapeHtml(existingLabels.tr)}" maxlength="80" autocomplete="off"></label>${groupFieldHtml}<label>${escapeHtml(appLang==='en'?'Data source':'Veri kaynağı')}<select id="_cpModelConnection">${connections.map(c=>`<option value="${escapeHtml(c.id)}"${c.id===selectedConnectionId?' selected':''}>${escapeHtml((c.role==='antrepo'?'IAS · ':'ASAS · ')+(c.name||c.catalog||c.server))}</option>`).join('')}${postfobChoices.length?`<option value="${POSTFOB_SOURCE}"${selectedConnectionId===POSTFOB_SOURCE?' selected':''}>${escapeHtml(appLang==='en'?'Post-FOB · Actual (calculated from the cube)':'FOB Sonrası · Gerçekleşen (küpten hesaplanan)')}</option>`:''}</select></label><label class="cpModelWide">${escapeHtml(appLang==='en'?'Search source columns':'Kaynak sütunlarda ara')}<input id="_cpModelSearch" type="search" placeholder="${escapeHtml(appLang==='en'?'Table, folder, column or measure…':'Tablo, klasör, sütun veya ölçü…')}" autocomplete="off"></label><div class="cpModelColumnList" id="_cpModelColumnList"><div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div></div></div><div class="modelConnFoot"><span id="_cpModelStatus"></span><span style="flex:1"></span><button type="button" class="tbtn cpModelClose">${escapeHtml(appLang==='en'?'Cancel':'Vazgeç')}</button><button type="button" class="navActionBtn" id="_cpModelSave"><svg class="ic"><use href="#i-device-floppy"/></svg>${escapeHtml(appLang==='en'?'Save column':'Sütunu Kaydet')}</button></div></div>`;
+  modal.innerHTML=`<div class="modalCard cpModelColumnCard" role="dialog" aria-modal="true"><div class="modelConnHead"><div><div class="modalTitle">${escapeHtml(appLang==='en'?(existing?'Edit Database Column':'Add Database Column'):(existing?'Veri Tabanı Sütununu Düzenle':'Veri Tabanından Sütun Ekle'))}</div><p>${escapeHtml(appLang==='en'?'Set the visible header, then pick a source column or measure (fx) from ASAS or IAS. Fields are grouped by table and folder, as in the Excel PivotTable field list. Shared by CP and Orders.':'Görünecek başlığı yazın; ardından ASAS veya IAS içindeki sütunu ya da ölçüyü (fx) seçin. Alanlar Excel PivotTable alan listesindeki gibi tablo ve klasöre göre gruplanır. CP ve Siparişler ile paylaşılır.')}</p>${postfobChoices.length?`<p>${escapeHtml(appLang==='en'?'In Orders you can also add post-FOB metrics: choose “Post-FOB · Actual” as the data source. They are calculated from the cube, quantity-weighted; the heading is fixed and the column is yours only.':'Siparişler\'de FOB sonrası metriklerini de ekleyebilirsiniz: veri kaynağı olarak “FOB Sonrası · Gerçekleşen”i seçin. Küpten adet ağırlıklı hesaplanır; başlığı sabittir ve sütun yalnız sizin görünümünüze eklenir.')}</p>`:''}</div><button type="button" class="pricingRuleIconBtn cpModelClose"><svg class="ic"><use href="#i-x"/></svg></button></div><div class="cpModelColumnBody"><label>${escapeHtml(appLang==='en'?'English heading (EN)':'İngilizce başlık (EN)')}<input id="_cpModelLabelEn" value="${escapeHtml(existingLabels.en)}" maxlength="80" autocomplete="off"></label><label>${escapeHtml(appLang==='en'?'Turkish heading (TR)':'Türkçe başlık (TR)')}<input id="_cpModelLabelTr" value="${escapeHtml(existingLabels.tr)}" maxlength="80" autocomplete="off"></label>${groupFieldHtml}${dataTypeFieldHtml}<label>${escapeHtml(appLang==='en'?'Data source':'Veri kaynağı')}<select id="_cpModelConnection">${connections.map(c=>`<option value="${escapeHtml(c.id)}"${c.id===selectedConnectionId?' selected':''}>${escapeHtml((c.role==='antrepo'?'IAS · ':'ASAS · ')+(c.name||c.catalog||c.server))}</option>`).join('')}${postfobChoices.length?`<option value="${POSTFOB_SOURCE}"${selectedConnectionId===POSTFOB_SOURCE?' selected':''}>${escapeHtml(appLang==='en'?'Post-FOB · Actual (calculated from the cube)':'FOB Sonrası · Gerçekleşen (küpten hesaplanan)')}</option>`:''}</select></label><label class="cpModelWide">${escapeHtml(appLang==='en'?'Search source columns':'Kaynak sütunlarda ara')}<input id="_cpModelSearch" type="search" placeholder="${escapeHtml(appLang==='en'?'Table, folder, column or measure…':'Tablo, klasör, sütun veya ölçü…')}" autocomplete="off"></label><div class="cpModelColumnList" id="_cpModelColumnList"><div class="modelConnHint">${escapeHtml(appLang==='en'?'Loading columns…':'Sütunlar yükleniyor…')}</div></div></div><div class="modelConnFoot"><span id="_cpModelStatus"></span><span style="flex:1"></span><button type="button" class="tbtn cpModelClose">${escapeHtml(appLang==='en'?'Cancel':'Vazgeç')}</button><button type="button" class="navActionBtn" id="_cpModelSave"><svg class="ic"><use href="#i-device-floppy"/></svg>${escapeHtml(appLang==='en'?'Save column':'Sütunu Kaydet')}</button></div></div>`;
   document.body.appendChild(modal);
   modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();if(typeof refreshAll==='function')refreshAll();};
   modal.addEventListener('click',event=>{const manage=event.target.closest('[data-manage-email-groups]');if(manage){event.preventDefault();window.BLEmailGroups?.open?.();}});
@@ -7290,7 +7296,7 @@ async function openCpModelColumnModal(editId,rerenderFn,options){
     if(leaf){const e=visibleLeaves[Number(leaf.dataset.treeLeaf)];if(!e)return;selectedField={table:e.table,name:e.name,kind:e.kind==='measure'?'measure':'column',folder:e.folder||'',...(e.postfobKey?{postfobKey:e.postfobKey}:{})};render();}
   });
   // FOB sonrası kaynağında başlık/üst başlık alanları gizlenir: metriğin TR/EN adı ve grubu sabittir.
-  const syncPostfobSource=()=>{const on=selectedConnectionId===POSTFOB_SOURCE;['#_cpModelLabelEn','#_cpModelLabelTr','#_cpModelGroup'].forEach(sel=>{const label=modal.querySelector(sel)?.closest('label');if(label)label.hidden=on;});const wrap=modal.querySelector('#_cpModelGroupNewWrap');if(wrap&&on)wrap.hidden=true;};
+  const syncPostfobSource=()=>{const on=selectedConnectionId===POSTFOB_SOURCE;['#_cpModelLabelEn','#_cpModelLabelTr','#_cpModelGroup','#_cpModelDataType'].forEach(sel=>{const label=modal.querySelector(sel)?.closest('label');if(label)label.hidden=on;});const wrap=modal.querySelector('#_cpModelGroupNewWrap');if(wrap&&on)wrap.hidden=true;};
   const loadSchema=async()=>{
     syncPostfobSource();
     if(selectedConnectionId===POSTFOB_SOURCE){
@@ -7323,9 +7329,10 @@ async function openCpModelColumnModal(editId,rerenderFn,options){
       const previous=editId?(CP_MODEL_COLUMN_DEFS.find(d=>d.id===editId)||null):null;
       const movingSource=Boolean(previous&&previous.connectionId&&previous.connectionId!==selectedConnectionId);
       const entry={kind:selectedField.kind==='measure'?'measure':'column',table:selectedField.table,name:selectedField.name,folder:selectedField.folder||''};
+      const dataType=modal.querySelector('#_cpModelDataType').value;
       const saved=movingSource||!editId
-        ?await writeCpModelColumn(selectedConnectionId,{op:'add',label,labelEn,labelTr,group,entry})
-        :await writeCpModelColumn(selectedConnectionId,{op:'update',id:editId,label,labelEn,labelTr,group,entry});
+        ?await writeCpModelColumn(selectedConnectionId,{op:'add',label,labelEn,labelTr,group,dataType,entry})
+        :await writeCpModelColumn(selectedConnectionId,{op:'update',id:editId,label,labelEn,labelTr,group,dataType,entry});
       if(movingSource)await writeCpModelColumn(previous.connectionId,{op:'remove',id:editId});
       syncCpModelColumns(cpModelColumnDefinitionsFromConnections(saved));close();if(typeof rerenderFn==='function')rerenderFn();else renderCP();showToast(appLang==='en'?'Column saved. Refresh CP to load its values.':'Sütun kaydedildi. Değerlerini almak için CP’yi yenileyin.');}catch(err){btn.disabled=false;status.textContent=err.message||String(err);}});
   loadSchema(); setTimeout(()=>modal.querySelector(appLang==='en'?'#_cpModelLabelEn':'#_cpModelLabelTr').focus(),0);
@@ -8433,6 +8440,23 @@ function tableDateColumnHasCustomFormat(tableKey,c){
   if(!c||(tableKey!=='cp'&&tableKey!=='orders')||columnDateFormatMode(tableKey,c.k)==='date')return false;
   return isTableDateDisplayColumn(c);
 }
+/* Veri tabanı sütununda Ay (ŞUBAT 2025) ve Metin/Kod (202502, 00123) değerleri
+   kopyalama ve Excel'e METİN gider: Excel ay etiketini tarihe, kodu sayıya
+   çevirmesin. Ay etiketi görünen dildedir; filtre eşleşmesi bu yüzden etikete
+   değil YYYYAA koduna bakar (dil değişince kayıtlı ay filtresi satır kaçırmaz). */
+function isTableModelTextColumn(c){
+  if(!c||!c.modelCustom)return false;
+  const type=columnSchemaFor(c)?.dataType;
+  return type==='month'||type==='code/id';
+}
+function isTableModelMonthColumn(c){
+  return Boolean(c&&c.modelCustom&&columnSchemaFor(c)?.dataType==='month');
+}
+function modelMonthFilterKey(value){
+  const text=norm(value);
+  const code=text?window.BLColumnSchema?.parseMonth?.(text):null;
+  return code?String(code):text;
+}
 function tableCellDisplayText(tableKey,c,r,cf){
   if(!tableDateColumnHasCustomFormat(tableKey,c))return cellPlainText(c,r,cf);
   const format=value=>columnDateText(tableKey,c.k,value);
@@ -8446,7 +8470,7 @@ function dateTextColumnIndexes(tableKey,columns){
   (Array.isArray(columns)?columns:[]).forEach((column,index)=>{
     const custom=tableKey==='koleksiyon'
       ? Boolean(column&&column.kind==='base'&&column.col&&column.col.date&&columnDateFormatMode('koleksiyon',column.k)!=='date')
-      : tableDateColumnHasCustomFormat(tableKey,column);
+      : tableDateColumnHasCustomFormat(tableKey,column)||((tableKey==='cp'||tableKey==='orders')&&isTableModelTextColumn(column));
     if(custom)out.push(index);
   });
   return out;
@@ -8965,6 +8989,7 @@ function buildPreparedColFilter(tableKey,key,entry){
   if((tableKey==='cp'||tableKey==='orders')&&key==='Ant. Arrival')return {kind:'cp-logistic-arrival',col,granularity:entry.granularity||null,set:entry.values};
   if((tableKey==='cp'||tableKey==='orders')&&key==='Del. Type')return {kind:'cp-logistic-deltype',col,granularity:entry.granularity||null,set:new Set([...entry.values].map(v=>comparableColumnFilterValue(key,v)))};
   if(key==='Del. Type')return {kind:'deltype',col,granularity:entry.granularity||null,set:new Set([...entry.values].map(v=>comparableColumnFilterValue(key,v)))};
+  if(isTableModelMonthColumn(col))return {kind:'model-month',col,set:new Set([...entry.values].map(modelMonthFilterKey))};
   return {kind:'value',col,granularity:entry.granularity||null,set:entry.values};
 }
 function preparedColFilterPasses(prepared,key,row){
@@ -9004,6 +9029,7 @@ function preparedColFilterPasses(prepared,key,row){
     const values=cpLogisticHasDetails(row)?(row._logisticStatusValues||cpLogisticSegments(row).map(s=>s.status)):[row.STATUS];
     return values.some(value=>prepared.set.has(norm(value)));
   }
+  if(prepared.kind==='model-month')return prepared.set.has(modelMonthFilterKey(cellPlainText(prepared.col,row)));
   if(prepared.kind==='cp-logistic-deltype'){
     const values=cpLogisticHasDetails(row)?(row._logisticDelTypeValues||cpLogisticSegments(row).map(s=>s.delType)):[row['Del. Type']];
     return values.some(value=>prepared.set.has(comparableColumnFilterValue(key,value)));
@@ -9233,12 +9259,14 @@ function openHeaderFilter(tableKey, key, anchorEl, rerenderOuter){
     const allVals = isDate ? uniqueDateBuckets(tableKey, key, gran) : uniqueColValues(tableKey, key);
     const ex = state.colFilters[tableKey][key];
     const current = (ex && (!isDate || ex.granularity===gran)) ? ex.values : null;
+    // Ay sütununda seçili değer etiketle değil YYYYAA koduyla tanınır (dil değişse de işaretli kalır).
+    const monthKeys = current && !isDate && isTableModelMonthColumn(col) ? new Set([...current].map(modelMonthFilterKey)) : null;
     return `<input type="text" class="cfpSearch" placeholder="${appLang==='en'?'Search…':'Ara…'}">
       <div class="cfpHeader"><button type="button" class="cfpAll" data-v="all">${appLang==='en'?'All':'Tümü'}</button><button type="button" class="cfpAll" data-v="none">${appLang==='en'?'Clear':'Temizle'}</button></div>
       <div class="cfpList">${allVals.map((v,index)=>{
         const checked = !current || (key==='Del. Type'
           ? [...current].some(cv=>comparableColumnFilterValue(key,cv)===comparableColumnFilterValue(key,v))
-          : current.has(v));
+          : (monthKeys ? monthKeys.has(modelMonthFilterKey(v)) : current.has(v)));
         const rawDisp = v===''? (appLang==='en'?'(blank)':'(boş)') : (isDate?dateBucketLabel(v,gran):v);
         // Etiket çevrilir; checkbox'ın value'su HAM değerdir, filtre ham değerle eşleşir.
         const disp = (!isDate && v!=='')
@@ -28619,7 +28647,7 @@ async function exportStyledDomTable(tableSel, opts){
         }
       }else{
         const cellOptions={forceIdentifierText:isIdentifierHeader(leafHeaders[col-1]),fieldKey,palette};
-        if(record&&column&&tableDateColumnHasCustomFormat(opts.tableKey,column))cellOptions.displayText=tableCellDisplayText(opts.tableKey,column,record,cf);
+        if(record&&column&&(tableDateColumnHasCustomFormat(opts.tableKey,column)||isTableModelTextColumn(column)))cellOptions.displayText=tableCellDisplayText(opts.tableKey,column,record,cf);
         else if(record&&column&&dateColumnKeys.has(column.k))cellOptions.dateValue=record[column.k];
         const spec=_xlsCellFromTd(td,cellOptions);
         _setExcelJsCellFromSheetSpec(ws.getCell(excelRow,col),spec);

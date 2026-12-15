@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels."
   },
   "changes": [
     {
@@ -101,6 +101,25 @@
       "body": {
         "tr": "MB Excel tarihleri AA/GG/YY (ay önce) yazıyordu; artık GG/AA/YY yazar. Aynı kural tüm Excel çıktılarına (tablo, Backlog raporları, kapasite talebi, şablonlu dosyalar, LCW AI Excel) ve Excel'e yapıştırılan tablolara uygulanır: tarih, bilgisayarın tarih ayarından bağımsız olarak gerçek Excel tarihi olarak gelir ve GG/AA/YY görünür. Düz metin kopyalama ekrandaki GG.AA.YY biçimini korur. Saatli tarihler (05/12/26 10:30) içe alınırken artık ay önce okunmaz.",
         "en": "MB Excel wrote dates as MM/DD/YY (month first); it now writes DD/MM/YY. The same rule applies to all Excel exports (tables, Backlog reports, capacity request, template-based files, LCW AI Excel) and to tables pasted into Excel: dates arrive as real Excel dates regardless of the computer's date settings and show as DD/MM/YY. Plain-text copy keeps the on-screen DD.MM.YY format. Dates with a time (05/12/26 10:30) are no longer read month first on import."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "database-column-value-format",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler / Veri Yönetimi",
+        "en": "CP / Orders / Data Management"
+      },
+      "title": {
+        "tr": "Veri tabanı sütunlarında değer biçimi seçilir; MB Month artık 202.502 görünmez",
+        "en": "Choose a value format for database columns; MB Month no longer shows as 202.502"
+      },
+      "body": {
+        "tr": "Veri tabanından sütun eklerken veya düzenlerken (CP/Siparişler penceresi ve Veri Yönetimi) Değer biçimi seçilir: Otomatik, Metin / Kod, Sayı, Tarih ya da Ay. 202502 gibi dönem değerleri artık sayı sanılıp 202.502 yazılmaz. Metin / Kod değeri olduğu gibi gösterir. Ay, ŞUBAT 2025 gibi bir ay etiketi gösterir, takvim sırasıyla sıralar, Excel'e ve kopyalamaya ay etiketini metin olarak taşır; ay filtresi dil değişse de aynı satırları bulur. Mevcut sütunlar Otomatik kalır; biçimini değiştirmek için sütunu düzenleyin. Otomatik tahmin de artık sütunun iç kimliğinden etkilenmez: aynı başlık ve değerler her sütunda aynı biçimi verir.",
+        "en": "When adding or editing a database column (the CP/Orders dialog and Data Management) you now choose a Value format: Automatic, Text / Code, Number, Date or Month. Period values such as 202502 are no longer taken for numbers and shown as 202.502. Text / Code shows the value as it is. Month shows a month label such as FEBRUARY 2025, sorts in calendar order and carries the label as text to Excel and copy; a month filter finds the same rows after a language change. Existing columns stay Automatic; edit a column to change its format. Automatic detection no longer depends on the column's internal ID either: the same heading and values give the same format in every column."
       },
       "visual": {
         "kind": "none"

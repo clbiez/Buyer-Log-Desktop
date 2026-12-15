@@ -32,7 +32,7 @@ function extractArrayConst(name){
 }
 const CLIENT_FUNCTIONS=['norm','toNum','makeDateOnly','dateOnlyFromDateObject','excelSerialToDateOnly','coerceDateLoose','fmtDate','nfIntTR','nfMoneyTR',
   'fmtMoneyPlain','fmtInt','fmtOC','fmtPct','normalizeDecimalText','numericFilterValue','numericFilterRulePasses','cellPlainText','columnByKey',
-  'prepareColFilter','prepareColFilters','buildPreparedColFilter','preparedColFilterPasses','preparedFiltersPass','isCpFabricFilterKey','dateBucketKey',
+  'prepareColFilter','prepareColFilters','buildPreparedColFilter','isTableModelMonthColumn','modelMonthFilterKey','preparedColFilterPasses','preparedFiltersPass','isCpFabricFilterKey','dateBucketKey',
   'comparableColumnFilterValue','normalizeTransitDelType','sortRows','columnSchemaFor','parseTableSearchTerms','tableSearchMatches',
   'cpSearchHaystack','cpCanonicalSearchKeys','cpPassesBase','cpPassesGroup','passesOvDimFilters','cpLogisticSegments','cpLogisticHasDetails'];
 function loadClient(){
