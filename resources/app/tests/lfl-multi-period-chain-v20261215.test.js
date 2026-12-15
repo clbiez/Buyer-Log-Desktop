@@ -252,3 +252,10 @@ test('volume insight reports the real comparison/current ratio, also above 100%'
   assert.equal(en.volumeRatioInsightText({ qty: 100 }, { qty: 130 }), 'Comparison-period volume is about 130% of the current-period volume.');
   assert.doesNotMatch(LFL, /Math\.min\(a\.current\.qty,a\.previous\.qty\)/);
 });
+
+test('English month label does not repeat the word month (MB Month months)', () => {
+  const { api } = loadApi({ lang: 'en' });
+  const html = api.periodMonthsHtml({ key: 'compare', id: 'compare', season: 'W6', dateField: 'inStore', months: new Set(), auto: true }, { months: ['2026-07'], qty: new Map([['2026-07', 10]]), total: 10 });
+  assert.match(html, /Months · MB Month/);
+  assert.doesNotMatch(html, /MB Month months/);
+});
