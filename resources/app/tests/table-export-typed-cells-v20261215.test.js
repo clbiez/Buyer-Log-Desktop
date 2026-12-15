@@ -26,10 +26,10 @@ test('clipboard HTML carries numbers as numbers with Excel number formats and he
   const html=T.toSafeHTML(matrix(),{includeHeaders:true});
   assert.match(html,/<th[^>]*>W6 FOB<\/th>/,'header row is present');
   // Money: invariant x:num, TR decimal content, "$" number format — not the "$ 3,28" text.
-  assert.match(html,/<td x:num="3\.2827" style="[^"]*text-align:right;mso-number-format:'\\\$#,##0\.00';[^"]*">3,2827<\/td>/);
+  assert.match(html,/<td x:num="3\.2827" style="[^"]*text-align:right;mso-number-format:'\\0022\$ \\0022#,##0\.00';[^"]*">3,2827<\/td>/);
   assert.doesNotMatch(html,/>\$ 3,28</);
   // Percent stays a fraction formatted as %, coloured like the screen.
-  assert.match(html,/x:num="0\.05264191553" style="[^"]*mso-number-format:'0\.0%';background-color:#FBEAEA;color:#B23B3A;/);
+  assert.match(html,/x:num="0\.05264191553" style="[^"]*mso-number-format:'0\.00%';background-color:#FBEAEA;color:#B23B3A;/);
   // Missing change is an empty cell, never 0.
   assert.doesNotMatch(html,/x:num="0"/);
   assert.match(html,/x:num="117985"[^>]*mso-number-format:'#,##0'/);
@@ -47,9 +47,10 @@ test('TSV keeps the visible text, headers and total row',()=>{
 });
 
 test('number formats convert to CSS-safe mso-number-format',()=>{
-  assert.equal(T.msoNumberFormat(T.FORMATS.usd),'\\$#,##0.00');
-  assert.equal(T.msoNumberFormat(T.FORMATS.try),'#,##0.00\\ \\₺');
-  assert.equal(T.msoNumberFormat(T.FORMATS.percentSigned),'0.0%');
+  // Para/% ekrandaki gibi ("$ 3,28", "+5,30%"); tırnak CSS kaçışıyla (\0022), bölümlü biçimin ilk bölümü + olmadan.
+  assert.equal(T.msoNumberFormat(T.FORMATS.usd),'\\0022$ \\0022#,##0.00');
+  assert.equal(T.msoNumberFormat(T.FORMATS.try),'\\0022₺ \\0022#,##0.00');
+  assert.equal(T.msoNumberFormat(T.FORMATS.percentSigned),'0.00%');
   assert.equal(T.msoNumberFormat(T.FORMATS.text),'\\@');
   assert.equal(T.currencyFormat('TRY'),T.FORMATS.try);
   assert.equal(T.currencyFormat('USD'),T.FORMATS.usd);
@@ -92,7 +93,7 @@ test('styled ExcelJS sheet: BL header palette, typed values, formula, totals, fr
   assert.equal(header.font.color.argb,'FF54595F');
   assert.equal(header.alignment.wrapText,true);
   assert.ok(rows.get(1).height>=32,'two-line header gets taller row');
-  assert.equal(cells.get('2:2').value,3.2827);assert.equal(cells.get('2:2').numFmt,'"$"#,##0.00');
+  assert.equal(cells.get('2:2').value,3.2827);assert.equal(cells.get('2:2').numFmt,'"$ "#,##0.00');
   assert.equal(cells.get('2:2').alignment.horizontal,'right');
   assert.deepEqual(cells.get('2:4').value,{formula:'B2/C2-1',result:0.0526});
   assert.equal(cells.get('3:3').value,null,'missing value stays empty');

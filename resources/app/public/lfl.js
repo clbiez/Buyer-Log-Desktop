@@ -220,11 +220,14 @@
   const parseTableSearchTerms=globalThis.BLTableSearch.parseTerms;
   const tableSearchMatches=globalThis.BLTableSearch.matches;
   const integer=value=>{const n=num(value);return n==null?'—':Math.round(n).toLocaleString('tr-TR');};
-  const pct=value=>{if(value==null||value==='')return '—';const n=num(value);return n==null?'—':(n>0?'+':'')+n.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';};
+  /* Ekranda görünen değer Excel'in aynı hücrede göstereceğiyle aynıdır (excelRound); hesap tam değerle
+     yapılır ve kopyalama/Excel'e aktarma tam değeri taşır (ürün sahibi kararı 2026-12-15). % iki hanelidir. */
+  const excelRound=(value,decimals)=>window.BLLflCalculationEngine.excelRound(value,decimals);
+  const pct=value=>{if(value==null||value==='')return '—';const n=excelRound(num(value),2);return n==null?'—':(n>0?'+':'')+n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';};
   // Değişim gösterimi seçili kıyas alanına göre: % (oran modu) veya aynı birimde fark (Δ).
-  const comparablePct=value=>{if(value==null)return '';const metric=window.BLLflCalculationEngine.metricDef(state.metric);if(metric.mode!=='difference')return pct(value);const n=num(value);return n==null?'':`Δ ${n>0?'+':''}${rateText(n)}`;};
+  const comparablePct=value=>{if(value==null)return '';const metric=window.BLLflCalculationEngine.metricDef(state.metric);if(metric.mode!=='difference')return pct(value);const n=num(value);const r=excelRound(n,3);return r==null?'':`Δ ${r>0?'+':''}${rateText(r)}`;};
   // Oran alanları (fark modu) para birimi simgesiz, kaynaktaki gibi 3 ondalıkla gösterilir.
-  const rateText=value=>{const n=num(value);return n==null?'—':n.toLocaleString('tr-TR',{minimumFractionDigits:3,maximumFractionDigits:3});};
+  const rateText=value=>{const n=excelRound(num(value),3);return n==null?'—':n.toLocaleString('tr-TR',{minimumFractionDigits:3,maximumFractionDigits:3});};
   const dateTR=iso=>{if(!iso)return '—';const m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}.${m[2]}.${m[1].slice(-2)}`:iso;};
   const dateTimeShort=value=>{const d=new Date(value);if(isNaN(d))return '—';const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}.${p(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`;};
   const isEn=()=>typeof appLang!=='undefined'&&appLang==='en';
@@ -313,7 +316,7 @@
     // NON-DTR, every other manufacturer => DTR.
     return typeof window.classifyDtrByManufacturer==='function'?window.classifyDtrByManufacturer(row&&row.manufacturer):'DTR';
   }
-  const money=(value,currency='USD')=>{const n=num(value);return n==null?'—':`${currencySymbol(currency)} ${n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;};
+  const money=(value,currency='USD')=>{const n=excelRound(num(value),2);return n==null?'—':`${currencySymbol(currency)} ${n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;};
   const isUsableValue=value=>{const v=norm(value);return !!v&&!/^\(boş/i.test(v);};
   function loadSaved(){
     for(const key of [STORAGE_KEY,...LEGACY_STORAGE_KEYS]){try{const value=JSON.parse(BLStorage.getItem(key)||'{}');if(value&&Object.keys(value).length)return value;}catch(e){}}
@@ -1163,10 +1166,11 @@
     const col=columns.find(item=>item.key===view.sortKey);if(!col)return rows.slice();
     return rows.slice().sort((a,b)=>(col.type==='number'||col.type==='date'?compareTableValues(a[view.sortKey],b[view.sortKey],col.type)*view.dir:BLBusinessRules.compareChronologicalValues(a[view.sortKey],b[view.sortKey],view.dir))||compareTableValues(a[columns[0].key],b[columns[0].key],'text'));
   }
+  function frameworkCellDisplay(def,col,row,source,raw){return def.display?def.display(source):(def.type==='date'?dateTR(raw):(row[col.k]==null||row[col.k]===''?'—':row[col.k]));}
   function frameworkCellHtml(columns,col,row){
     const def=columns.find(item=>item.key===col.k)||{},source=row._source||row;
     const raw=def.value?def.value(source):source[def.key];
-    let display=def.display?def.display(source):(def.type==='date'?dateTR(raw):(row[col.k]==null||row[col.k]===''?'—':row[col.k]));
+    let display=frameworkCellDisplay(def,col,row,source,raw);
     let classes=[];if(def.cls)classes.push(def.cls);if(typeof def.cellClass==='function'){const extra=def.cellClass(source);if(extra)classes.push(extra);}if(def.type==='number'||def.integer)classes.push('num');
     const title=typeof def.title==='function'?def.title(source):def.title;
     const hover=window.BLPriceLineage?.hoverAttributes(source,'lfl',def,title)??(title?` title="${esc(title)}"`:'');
@@ -2922,7 +2926,7 @@
     values(field){const rowKey=field==='category'?'classification':field==='inStoreMonth'?'inStoreMonth':field;return unique((state.serverRows||[]).map(row=>norm(row&&row[rowKey])).filter(isUsableValue)).sort(BLBusinessRules.compareChronologicalValues);},
     async ensureLoaded(){if(!state.serverRows.length&&!state.loading)await load(false);return this.values('category');}
   };
-  window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
+  window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,money,moneySummary,lflSummaryCell,lflChangeCell,columnExcelCell,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
     metricLabel,metricChangeLabel,moneySummary,comparablePct,metricCoverage,lflAnalysisCacheKey,
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
     applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();}};
