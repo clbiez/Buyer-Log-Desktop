@@ -135,7 +135,8 @@ test('Koleksiyon tablosu PLM metnini korur, kart özetini gösterir ve içe akta
   // Kart dalı; hücre "düz metin" görünümüne çevrilmişse (fabricView) metin hücresi kalır.
   assert.match(APP, /\}else if\(c\.k==='fabric'&&!kolCellViewIsText\(r,'fabric'\)&&kolFabricParts\(val\)\.length\)\{\n\s*kolFabricCardsEnsureLoaded\(\);\n\s*html\+=kolFabricCellHtml\(r,val,rc\);/);
   assert.match(APP, /\.kolFabricTd\[data-fabric-id\]'\)\.forEach\(cell=>cell\.addEventListener\('dblclick'/);
-  assert.match(APP, /if\(key==='fabric'\)return kolFabricDisplay\(effective\);/);
+  // 2026-12-15: filtre değeri sütun başına çözülen okuyucudan gelir (kolFilterValueReader).
+  assert.match(APP, /if\(key==='fabric'\)return row=>kolFabricDisplay\(kolEffectiveValue\(row,key\)\);/);
   assert.equal((APP.match(/kolFabricCardsAfterImport\(/g) || []).length, 7, 'tanım + dört PLM içe aktarma akışı + PLM Sync "güncel" yolu + kuyruk devamı');
   // PLM Sync: AI/rule kartları onay penceresi olmadan yalnız eksik kodlara kaydedilir.
   assert.match(APP, /if\(auto\)\{[\s\S]{0,250}const cards=still\.map\([\s\S]{0,200}kolFabricCardsSave\(cards,\{onlyMissing:true\}\)/);
