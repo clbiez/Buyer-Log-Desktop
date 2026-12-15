@@ -48,7 +48,9 @@
   }
   const FIELDS={mb:{ids:['backlogInStoreFrom','backlogInStoreTo'],tr:'MB tarihi',en:'MB date'},ex:{ids:['backlogExFactoryFrom','backlogExFactoryTo'],tr:'Exfactory tarihi',en:'Exfactory date'},retail:{ids:['backlogFrom','backlogTo'],tr:'Retail depo tarihi',en:'Retail warehouse date'}};
   const KEY='lcw.backlog.dateRange.v1';
-  let selected='mb',unit='week',host,apply,scale,drafts={},mounted=false,reportState='ready',collapsed=false,position=0;
+  // Panel her açılışta kapalı başlar (ürün sahibi kararı 2026-12-15); açık/kapalı
+  // yalnız bu oturumda tutulur, kapalı başlık aktif aralığın özetini gösterir.
+  let selected='mb',unit='week',host,apply,scale,drafts={},mounted=false,reportState='ready',collapsed=true,position=0;
   const en=()=>document.documentElement.lang==='en';
   const L=(tr,english)=>en()?english:tr;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -56,7 +58,7 @@
   function current(field=selected){const ids=FIELDS[field].ids;return {from:value(ids[0]),to:value(ids[1])};}
   function draft(){return drafts[selected]||current();}
   function active(){return document.body.dataset.activeTab==='backlog';}
-  function save(){try{(window.BLStorage||localStorage).setItem(KEY,JSON.stringify({selected,unit,collapsed,position}));}catch(_){}}
+  function save(){try{(window.BLStorage||localStorage).setItem(KEY,JSON.stringify({selected,unit,position}));}catch(_){}}
   function fmt(v){return day(v)?new Intl.DateTimeFormat(en()?'en-GB':'tr-TR',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(day(v)):'…';}
   function valid(r){return (!r.from||!!day(r.from))&&(!r.to||!!day(r.to))&&(!r.from||!r.to||r.from<=r.to);}
   function changed(){return Object.keys(drafts).some(field=>JSON.stringify(drafts[field])!==JSON.stringify(current(field)));}
@@ -65,8 +67,8 @@
   function syncDisclosure(initial=false){
     const body=host.querySelector('[data-range-body]'),toggle=host.querySelector('[data-range-toggle]');
     const summary=host.querySelector('[data-range-summary]');
-    summary.textContent=Object.entries(FIELDS).filter(([key])=>current(key).from||current(key).to).map(([key,f])=>`${en()?f.en:f.tr}: ${fmt(current(key).from)} → ${fmt(current(key).to)}`).join(' · ');
-    summary.hidden=!collapsed||!summary.textContent;
+    summary.textContent=Object.entries(FIELDS).filter(([key])=>current(key).from||current(key).to).map(([key,f])=>`${en()?f.en:f.tr}: ${fmt(current(key).from)} → ${fmt(current(key).to)}`).join(' · ')||L('Tüm tarihler','All dates');
+    summary.hidden=!collapsed;
     host.classList.toggle('is-collapsed',collapsed);
     toggle.setAttribute('aria-expanded',String(!collapsed));
     // İlk DOM kurulumu ölçüm/animasyon istemez; etkileşim ortak Motion+ yolundadır.
@@ -151,7 +153,7 @@
   function requestState(state){reportState=state;if(host?.firstElementChild&&active())updatePreview();}
   function mount(options){
     if(mounted)return;mounted=true;apply=options.apply;host=document.getElementById('backlogDateRange');if(!host)return;
-    try{const saved=JSON.parse((window.BLStorage||localStorage).getItem(KEY)||'{}');if(FIELDS[saved.selected])selected=saved.selected;if(['day','week','month'].includes(saved.unit))unit=saved.unit;collapsed=saved.collapsed===true;position=Math.max(0,Math.min(4,Math.trunc(Number(saved.position)||0)));}catch(_){}
+    try{const saved=JSON.parse((window.BLStorage||localStorage).getItem(KEY)||'{}');if(FIELDS[saved.selected])selected=saved.selected;if(['day','week','month'].includes(saved.unit))unit=saved.unit;position=Math.max(0,Math.min(4,Math.trunc(Number(saved.position)||0)));}catch(_){}
     host.addEventListener('click',event=>{
       const b=event.target.closest('button');if(!b||!host.contains(b))return;
       if(b.hasAttribute('data-range-toggle')){collapsed=!collapsed;save();syncDisclosure();}

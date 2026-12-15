@@ -24923,10 +24923,11 @@ function renderBacklog(data){
 function renderBacklogFlatRows(flat){
   recomputeBacklogRowVisibility(flat);
   const body = document.getElementById('backlogTreeBody');
+  const detailTip = appLang==='en' ? 'Show order details for this group' : 'Bu gruptaki siparişlerin detayını göster';
   body.innerHTML = flat.filter(r=>r.visible).map(r=>{
     const isOpen = backlogExpanded.has(r.path);
     const arrow = r.hasChildren
-      ? `<button type="button" class="backlogToggle" data-path="${r.path}" aria-label="${isOpen?'Daralt':'Genişlet'}" aria-expanded="${isOpen?'true':'false'}"><svg class="ic"><use href="#i-chevron-${isOpen?'down':'right'}"/></svg></button>`
+      ? `<button type="button" class="backlogToggle" data-path="${r.path}" aria-label="${appLang==='en'?(isOpen?'Collapse':'Expand'):(isOpen?'Daralt':'Genişlet')}" aria-expanded="${isOpen?'true':'false'}"><svg class="ic"><use href="#i-chevron-${isOpen?'down':'right'}"/></svg></button>`
       : `<span class="backlogTogglePlaceholder" aria-hidden="true"></span>`;
     const pivotCells = backlogPivotCols.length
       ? backlogPivotCols.map(k=>{
@@ -24939,7 +24940,7 @@ function renderBacklogFlatRows(flat){
         ${pivotCells}
         <td style="padding:6px 8px;text-align:right;font-family:var(--ui-font-mono);font-weight:${r.depth===0?'650':'400'};">${fmtQty(r.qty)}</td>
         <td style="padding:6px 8px;text-align:right;font-family:var(--ui-font-mono);">${fmtQty(r.orders)}</td>
-        <td style="padding:4px 8px;text-align:center;">${r.rows?`<button class="backlogDetailBtn" data-path="${r.path}" title="Bu gruptaki siparişlerin detayını göster" aria-label="Bu gruptaki siparişlerin detayını göster"><svg class="ic"><use href="#i-search"/></svg></button>`:''}</td>
+        <td style="padding:4px 8px;text-align:center;">${r.rows?`<button class="backlogDetailBtn" data-path="${r.path}" title="${detailTip}" aria-label="${detailTip}"><svg class="ic"><use href="#i-search"/></svg></button>`:''}</td>
       </tr>`;
   }).join('');
   body.querySelectorAll('.backlogToggle').forEach(tg=>{
@@ -25116,7 +25117,7 @@ async function showBacklogDetail(nodeLabel,nodePath,rowCount){
       const sharedData=await fetchJSON('/api/backlog-detail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({path:nodePath},buildBacklogParams()))});
       const sharedRows=sharedData.rows||[],sharedHeaders=(sharedData.headers&&sharedData.headers.length?sharedData.headers:Object.keys(sharedRows[0]||{}));
       currentBacklogDetailRows=sharedRows;currentBacklogDetailHeaders=sharedHeaders.slice();currentBacklogDetailTitle=sharedTitle;
-      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,subtitle:sharedRows.length+' '+(appLang==='en'?'rows':'satır'),rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
+      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
     }catch(err){showToast((appLang==='en'?'Details could not be loaded: ':'Detay alınamadı: ')+(err&&err.message||String(err)));}
     return;
   }
@@ -25208,7 +25209,7 @@ async function showBacklogReportForRows(tab,rows,{selectedMode=false}={}){
       const sharedData=await fetchJSON('/api/backlog-detail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceTarget:tab,identities:sharedIdentities})});
       const sharedRows=sharedData.rows||[],sharedHeaders=(sharedData.headers&&sharedData.headers.length?sharedData.headers:Object.keys(sharedRows[0]||{}));
       currentBacklogDetailRows=sharedRows;currentBacklogDetailHeaders=sharedHeaders.slice();currentBacklogDetailTitle=sharedTitle;
-      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,subtitle:sharedRows.length+' '+(appLang==='en'?'rows':'satır'),rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
+      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
     }catch(err){showToast((appLang==='en'?'Backlog report could not be loaded: ':'Backlog raporu alınamadı: ')+(err&&err.message||String(err)));}
     return;
   }

@@ -400,7 +400,7 @@ function fieldHtml(field){
   // Tarih ve "tarih/statü · adet" kovaları okunur biçimde gösterilir (14.03.2026 · 39.641 adet).
   const fmt=value=>Report()?Report().formatFieldText(value,lang()):fmtDay(value);
   const before=fmt(field.before),after=fmt(field.after);
-  return `<div class="bpaField"><span class="bpaFieldName">${esc(field.label)}${dayBadge(field)}</span><span class="bpaBefore">${esc(before||'—')}</span><span class="bpaArrow">→</span><span class="bpaAfter">${esc(after||'—')}</span></div>`;
+  return `<div class="bpaField"><span class="bpaFieldName">${esc(Report()?Report().fieldLabel(field.label,lang()):field.label)}${dayBadge(field)}</span><span class="bpaBefore">${esc(before||'—')}</span><span class="bpaArrow">→</span><span class="bpaAfter">${esc(after||'—')}</span></div>`;
 }
 function changeRowsHtml(rows){
   return rows.map(row=>{

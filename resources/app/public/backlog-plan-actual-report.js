@@ -126,13 +126,44 @@
   /* Sunucu kovaları "2026-03-14 · 39641 | Depoda · 9959" biçiminde yazar
      (tarih/statü · adet). Ekranda ve Excel'de okunur biçime çevrilir:
      "14.03.2026 · 39.641 adet". Metin dışı değerler aynen döner. */
+  /* Değişiklik alanı etiketleri ve kalıp metinleri sunucuda (server/lib/backlog-plan-actual.js)
+     Türkçe VERİ ANAHTARI olarak üretilir; karşılaştırmalar (EXF_LABEL) bu anahtarla yapılır.
+     Gösterimde dil burada seçilir: panel ve Excel aynı çeviriyi kullanır. */
+  const FIELD_LABELS = Object.freeze([
+    { tr:'Backlog kaydı', en:'Backlog record' },
+    { tr:'Planlanan Ex-Factory', en:'Planned Ex-Factory' },
+    { tr:'Miktar', en:'Quantity' },
+    { tr:'Operasyonel durum', en:'Operational status' },
+    { tr:'Tahmini Antrepo Giriş', en:'Estimated warehouse arrival' },
+    { tr:'Gerçekleşen yükleme / Handover', en:'Actual loading / Handover' },
+    { tr:'Üretici', en:'Manufacturer' },
+    { tr:'Planlanan yükleme gerçekleşmesi', en:'Planned loading realisation' },
+  ]);
+  const FIELD_VALUES = Object.freeze([
+    { tr:'Yeni kayıt', en:'New record' },
+    { tr:'Mevcut kayıt', en:'Existing record' },
+    { tr:'Artık görünmüyor', en:'No longer listed' },
+  ]);
+  function fieldLabel(label, lang) {
+    if (lang !== 'en') return label;
+    const hit = FIELD_LABELS.find(item => item.tr === label);
+    return hit ? hit.en : label;
+  }
   function formatFieldText(value, lang) {
     if (value == null || value === '') return value;
-    const unit = lang === 'en' ? 'pcs' : 'adet';
-    const nf = n => Number(n).toLocaleString(lang === 'en' ? 'en-GB' : 'tr-TR', { maximumFractionDigits:2 });
-    return String(value)
+    const en = lang === 'en', unit = en ? 'pcs' : 'adet';
+    const nf = n => Number(n).toLocaleString(en ? 'en-GB' : 'tr-TR', { maximumFractionDigits:2 });
+    const text = String(value), fixed = en && FIELD_VALUES.find(item => item.tr === text);
+    if (fixed) return fixed.en;
+    let m = text.match(/^Plan (\d+(?:\.\d+)?) adet$/); // i18n-ignore — sunucu kalıbı
+    if (m) return en ? `Plan ${nf(m[1])} pcs` : `Plan ${nf(m[1])} adet`;
+    m = text.match(/^Gerçekleşen (\d+(?:\.\d+)?) adet · Açık (-?\d+(?:\.\d+)?) adet$/); // i18n-ignore — sunucu kalıbı
+    if (m) return en ? `Realised ${nf(m[1])} pcs · Open ${nf(m[2])} pcs` : `Gerçekleşen ${nf(m[1])} adet · Açık ${nf(m[2])} adet`;
+    m = text.match(/^Sipariş (-?\d+(?:\.\d+)?) · Kalan (-?\d+(?:\.\d+)?) · Yüklenen (-?\d+(?:\.\d+)?)$/); // i18n-ignore — sunucu kalıbı
+    if (m) return en ? `Order ${nf(m[1])} · Remaining ${nf(m[2])} · Loaded ${nf(m[3])}` : `Sipariş ${nf(m[1])} · Kalan ${nf(m[2])} · Yüklenen ${nf(m[3])}`;
+    return text
       .replace(/(\d{4})-(\d{2})-(\d{2})(?![\d:T])/g, '$3.$2.$1')
-      .replace(/ · (\d+(?:\.\d+)?)(?= \||$)/g, (m, q) => ' · ' + nf(q) + ' ' + unit);
+      .replace(/ · (\d+(?:\.\d+)?)(?= \||$)/g, (match, q) => ' · ' + nf(q) + ' ' + unit);
   }
 
   /* -------------------------------------------------------------- Excel */
@@ -446,7 +477,7 @@
     const ncCols = [
       [L('Sipariş', 'Order'), 16, x => x.change.orderCode], [L('Model', 'Model'), 26, x => x.change.modelName], [L('Renk', 'Colour'), 16, x => [x.change.colourCode, x.change.colour].filter(Boolean).join(' · ')],
       ['Buyer', 18, x => x.change.buyer], ['Buying Group', 14, x => x.change.buyingGroup], [L('Üretici', 'Manufacturer'), 24, x => x.change.manufacturer], [L('Sezon', 'Season'), 8, x => x.change.season],
-      [L('Alan', 'Field'), 24, x => x.field.label], [L('Başlangıç', 'Start'), 30, x => formatFieldText(x.field.before, lang)], [L('Bitiş', 'End'), 30, x => formatFieldText(x.field.after, lang)],
+      [L('Alan', 'Field'), 24, x => fieldLabel(x.field.label, lang)], [L('Başlangıç', 'Start'), 30, x => formatFieldText(x.field.before, lang)], [L('Bitiş', 'End'), 30, x => formatFieldText(x.field.after, lang)],
       [L('Gün farkı', 'Day delta'), 10, x => (Number.isFinite(Number(x.field.days)) && x.field.days !== null ? Number(x.field.days) : null), 'days'],
       [L('Sinyal', 'Signal'), 22, x => [x.change.repeatedRevision ? L('çoklu revizyon', 'multiple revisions') : '', x.change.revertedRevision ? L('geri alındı', 'reverted') : '', x.change.lateQty > 0 ? L('geç yükleme', 'late load') : ''].filter(Boolean).join(' · ')],
     ];
@@ -593,7 +624,7 @@
 
   return Object.freeze({
     SEGMENTS, OUTCOMES, DIMENSIONS, REVISION_BUCKETS,
-    rowSegments, rowHasSegment, summarize, groupBy, dailySeries, exFactoryRevisions, formatFieldText,
+    rowSegments, rowHasSegment, summarize, groupBy, dailySeries, exFactoryRevisions, formatFieldText, fieldLabel,
     buildWorkbook, buildXlsx, chartSpecsFor, injectCharts, barChartXml, doughnutXml, excelSerial, fileName,
     // Ortak Excel stil kiti: Backlog V3 aynı görsel dili buradan kullanır.
     excelKit:Object.freeze({ FONT, COLORS:C, styleHeader, styleBody, dataBar, sheetTitle, sectionTitle, setDate, colName, quoteSheet, writeTable, thin }),
