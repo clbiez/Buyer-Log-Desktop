@@ -11052,9 +11052,13 @@ function exportSemanticPalette(c,r,cf){
   if(bg && !color) color = EXPORT_LIGHT_BODY_FG;
   return {bg,color,bold};
 }
-// Panoda gerçek tarih olarak giden yerleşik tarih sütunları (Ay/Hafta görünümü hariç).
+/* Panoda gerçek tarih olarak giden sütunlar: yerleşik tarih tipleri ve değer
+   biçimi Tarih olan veri tabanı sütunu (Ay/Hafta görünümü copyDateColumnFor'da
+   hariç). Tarih-saat sütunu metin kalır: tarih maskesi saati gizlerdi. */
 function copyDateColumn(c){
-  return Boolean(c)&&(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit');
+  if(!c)return false;
+  if(isDateColType(c.type))return true;
+  return Boolean(c.modelCustom&&columnSchemaFor(c)?.dataType==='date');
 }
 function copyDateColumnFor(c,tableKey){
   return copyDateColumn(c)&&!(tableKey&&tableDateColumnHasCustomFormat(tableKey,c));
@@ -28643,9 +28647,11 @@ async function exportStyledDomTable(tableSel, opts){
     opts.records.forEach(row=>{if(row&&row._id!=null)recordById.set(String(row._id),row);});
     visibleCols(opts.tableKey).forEach(column=>columnByKey.set(column.k,column));
   }
-  // Yerleşik tarih sütunları bir kez belirlenir. Model kaynaklı özel sütunlar
-  // (saatli olabilir) kendi şema biçimiyle eski yoldan yazılmaya devam eder.
-  const dateColumnKeys=new Set([...columnByKey.values()].filter(column=>!column.modelCustom&&isDateColType(column.type)).map(column=>column.k));
+  // Tarih sütunları bir kez belirlenir (kural: copyDateColumn): yerleşik tarih tipleri ve
+  // değer biçimi Tarih olan veri tabanı sütunu kayıt değerinden gerçek Excel tarihi
+  // (GG/AA/YY) olur; çözülemeyen değer ekran metni kalır. Tarih-saat sütunu eski yoldan
+  // metin yazılır (tarih maskesi saati gizlerdi).
+  const dateColumnKeys=new Set([...columnByKey.values()].filter(column=>copyDateColumn(column)).map(column=>column.k));
   const imageEntries=[];
   let exported=0,imagesRequested=0;
   for(const tr of candidateRows){
