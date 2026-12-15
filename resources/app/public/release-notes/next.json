@@ -3,14 +3,90 @@
   "publishedAt": "2026-12-15",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Excel ve kopyalamada tarih GG/AA/YY",
-    "en": "Dates as DD/MM/YY in Excel and copy"
+    "tr": "Hızlı filtreler Alanlar çekmecesinde; fiyat onayı filtresi",
+    "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Excel çıktılarında ve Excel'e yapıştırılan tablolarda tarihler her bilgisayarda gün önce (GG/AA/YY) görünür.",
-    "en": "Dates in Excel exports and in tables pasted into Excel show day first (DD/MM/YY) on every computer."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY."
   },
   "changes": [
+    {
+      "id": "quick-filter-fields-drawer",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler / Koleksiyon",
+        "en": "CP / Orders / Collection"
+      },
+      "title": {
+        "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir",
+        "en": "Quick filter headings are chosen in the Fields drawer"
+      },
+      "body": {
+        "tr": "Hızlı filtre şeridindeki dişli düğmesi artık Alanlar çekmecesiyle aynı ekranı açar: sütunlar aynı gruplar altında, arama kutusuyla birlikte listelenir; görünüm sütunları yerine tek bir Hızlı filtre tiki vardır. Grup satırındaki tik o gruptaki tüm sütunları ekler veya çıkarır. Seçim anında şeride uygulanır, Varsayılana dön düğmesi ilk düzene döndürür. CP ve Siparişler'de en çok 6 başlık eklenebilir; sınır dolunca kalan sütunlar pasif görünür.",
+        "en": "The gear button on the quick filter strip now opens the same screen as the Fields drawer: columns are listed under the same groups with a search box, and there is one Quick filter tick instead of the view columns. The tick on a group row adds or removes every column in that group. A choice applies to the strip at once, and Reset to default restores the first layout. CP and Orders allow up to 6 added headings; when the limit is reached the other columns are shown disabled."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-quick-filter-all-columns",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Koleksiyondaki tüm filtrelenebilir sütunlar hızlı filtre olabilir",
+        "en": "Every filterable Collection column can be a quick filter"
+      },
+      "body": {
+        "tr": "Koleksiyon hızlı filtre seçimine Nihai Üretici, Best Price, Approved Mfr. Price, Model Sınıfı ve yeni Fiyat onayı başlığı da dahil olmak üzere tüm filtrelenebilir sütunlar eklendi. Şeritteki sayılar, sütun filtresinin değerlendirdiği değerin aynısıyla hesaplanır; bir çipe tıklamak tam olarak sayısı kadar satırı bırakır.",
+        "en": "The Collection quick filter selection now offers every filterable column, including Conf. Manufacturer, Best Price, Approved Mfr. Price, Model Class and the new Price approval heading. Strip counts are calculated from the same value the column filter checks, so clicking a chip leaves exactly as many rows as its count."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-price-approval-filter",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Fiyat filtrelerinde Yalnız onaylılar / Yalnız onaysızlar",
+        "en": "Only approved / Only not approved in price filters"
+      },
+      "body": {
+        "tr": "Target Price, Best Price, Nihai Üretici, Approved Mfr. Price, FOB ve Landed sütunlarının filtre panelinin üstünde Fiyat onayı seçimi var: Tümü, Yalnız onaylılar, Yalnız onaysızlar. Her seçeneğin yanında diğer filtrelere göre kalan satır sayısı görünür. Seçim Aktif Filtreler'de Fiyat onayı olarak listelenir ve filtre profiliyle kaydedilir. En iyi teklif referansı onay sayılmaz.",
+        "en": "The filter panel of the Target Price, Best Price, Conf. Manufacturer, Approved Mfr. Price, FOB and Landed columns now starts with a Price approval choice: All, Only approved, Only not approved. Each option shows how many rows remain with the other filters. The choice is listed as Price approval in Active Filters and is saved with filter profiles. The best quote reference does not count as an approval."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "collection-compact-view-column-filter",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Kompakt görünümde fiyat sütunları filtrelenebilir",
+        "en": "Price columns can be filtered in Compact view"
+      },
+      "body": {
+        "tr": "Kompakt fiyat görünümünde birleşik Teklif & Onay ve Landed Özeti başlıklarında filtre düğmesi yoktu. Artık düğme, fiyat onayı seçimini ve hücrede birleşen sütunların (Best Price, Nihai Üretici, Approved Mfr. Price, FOB, Overseas/TR Landed) listesini açar; bir sütuna tıklamak o sütunun değer filtresini açar. Bu sütunlardan birinde filtre açıkken başlık etkin görünür. Detay görünümündeki Best Price ve Approved Mfr. Price başlıkları da filtre düğmesi aldı.",
+        "en": "In the Compact price view, the combined Quotes & Approval and Landed Summary headings had no filter button. The button now opens the price approval choice and a list of the columns folded into the cell (Best Price, Conf. Manufacturer, Approved Mfr. Price, FOB, Overseas/TR Landed); clicking a column opens that column's value filter. The heading shows as active while one of these columns is filtered. The Best Price and Approved Mfr. Price headings in Detail view also have a filter button now."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "excel-dates-ddmmyy-everywhere",
       "type": "fix",

@@ -3204,7 +3204,7 @@ function activeTableFilterTokens(tableKey){
   if(search)tokens.push({kind:'search',key:searchId,label:appLang==='en'?'Search':'Arama',detail:search});
   if(tableKey==='koleksiyon'){
     Object.entries(kolColFilters||{}).forEach(([key,entry])=>{
-      if(entry&&entry.size)tokens.push({kind:'column',key,label:activeFilterColumnLabel(tableKey,key),detail:activeFilterEntrySummary({values:key==='inStoreMonth'?new Set([...entry].map(value=>kolMonthDisplay(value)||value)):entry})});
+      if(entry&&entry.size)tokens.push({kind:'column',key,label:activeFilterColumnLabel(tableKey,key),detail:activeFilterEntrySummary({values:new Set([...entry].map(value=>kolFilterDisplayValue(key,value)))})});
     });
     Object.entries(kolFabricDetailFilters).forEach(([key,entry])=>{
       if(!entry?.size)return;
@@ -6155,7 +6155,7 @@ function closeTableFieldsMenu(){
 function openTableFieldsMenu(button){
   const tableKey=button.dataset.tableFields,existing=document.getElementById('_tableFieldsMenu');
   if(existing&&existing.dataset.tableKey===tableKey){closeTableFieldsMenu();return;}
-  closeTableFieldsMenu();
+  closeTableFieldsMenu();closeQuickFilterFieldsMenu();
   const menu=document.createElement('aside');menu.id='_tableFieldsMenu';menu.className='tableFieldsMenu tableFieldsDrawer';menu.dataset.uiMigrated='table-fields';menu.dataset.tableKey=tableKey;
   menu.setAttribute('role','dialog');menu.setAttribute('aria-label',appLang==='en'?'Fields':'Alanlar');
   delete tableFieldsQuery[tableKey];
@@ -6175,6 +6175,98 @@ document.addEventListener('click',event=>{
   event.preventDefault();openTableFieldsMenu(button);
 });
 window.BLTableFields=Object.freeze({catalog:tableViewGroupCatalog,mode:tableGroupMode,cycle:cycleTableGroupMode,reset:resetTableGroupOverrides,effectiveKeys:tableViewEffectiveKeys});
+/* HIZLI FİLTRE ALANLARI (2026-12-15). Kullanıcı talebi: "quick filters ekranı da Sütun
+   seçim ekranı ile aynı olsun, sadece görünüm bazlı tik atmak yerine hangi sütunların
+   quick filters'da görüneceğini seçeyim." CP, Siparişler ve Koleksiyon bu tek çekmeceyi
+   kullanır: Alanlar çekmecesinin başlık/sütun ağacı, araması ve sınıfları; Odak /
+   Genişletilmiş / Tümü tiklerinin yerinde tek "Hızlı filtre" tiki. Alanlar gibi değişiklik
+   anında uygulanır. Modül sözleşmesi (spec): id, title/description {tr,en},
+   catalog() → [{group,label,keys}], label(key), isOn(key), blockReason(key) → '' | neden,
+   set(keys,on) → '' | uyarı, reset(), customized(), footNote() → '' | metin, trigger() → düğme.
+   Tik kaldırmak yalnız şeridi değiştirir; sütun, veri ve aktif filtre yerinde kalır. */
+let quickFilterFieldsSpec=null;
+function quickFilterFieldsOpenFor(id){return Boolean(quickFilterFieldsSpec&&quickFilterFieldsSpec.id===id&&document.getElementById('_quickFilterFieldsMenu'));}
+function closeQuickFilterFieldsMenu(){
+  const menu=document.getElementById('_quickFilterFieldsMenu'),spec=quickFilterFieldsSpec;
+  quickFilterFieldsSpec=null;
+  if(!menu)return;
+  menu._cleanup?.();menu.remove();
+  spec?.trigger?.()?.setAttribute('aria-expanded','false');
+}
+function renderQuickFilterFieldsMenu(menu){
+  const spec=quickFilterFieldsSpec;if(!menu||!spec)return;
+  const en=appLang==='en',stateKey=`qf:${spec.id}`,quickHead=en?'Quick filter':'Hızlı filtre';
+  const expanded=tableFieldsExpanded[stateKey]||(tableFieldsExpanded[stateKey]=new Set());
+  const catalog=spec.catalog().filter(entry=>entry.keys.length);
+  // İlk çizimde seçili sütunu olan başlıklar açılır: mevcut seçim aranmadan görünür.
+  if(!menu.dataset.qfDrawn){menu.dataset.qfDrawn='1';catalog.forEach(entry=>{if(entry.keys.some(key=>spec.isOn(key)))expanded.add(entry.group);});}
+  const listScroll=menu.querySelector('.tableFieldsList')?.scrollTop||0;
+  const searchEl=menu.querySelector('[data-qf-fields-search]'),searchFocus=!!searchEl&&document.activeElement===searchEl;
+  const searchSel=searchFocus?[searchEl.selectionStart,searchEl.selectionEnd]:null;
+  const groupsHtml=catalog.map(entry=>{
+    const on=entry.keys.filter(key=>spec.isOn(key)).length,open=expanded.has(entry.group);
+    const groupCheck=tableFieldsCheckbox(`data-qf-fields-group="${escapeHtml(entry.group)}"`,on===0?'none':on===entry.keys.length?'all':'some',`${entry.label} · ${quickHead}`);
+    const columns=entry.keys.map(key=>{
+      const label=spec.label(key),checked=spec.isOn(key),reason=checked?'':spec.blockReason(key);
+      return `<div class="tableFieldsColumn${checked?'':' isHiddenNow'}" data-table-fields-col="${escapeHtml(key)}" data-label="${escapeHtml(label)}" data-group="${escapeHtml(entry.group)}"><span class="tableFieldsDrag isDisabled" aria-hidden="true"></span><span class="tableFieldsColumnName" title="${escapeHtml(label)}">${escapeHtml(label)}</span><span class="tableFieldsChecks"><span class="tableFieldsCheck"${reason?` title="${escapeHtml(reason)}"`:''}><input type="checkbox" data-qf-fields-key="${escapeHtml(key)}" ${checked?'checked':''} ${reason?'disabled':''} aria-label="${escapeHtml(`${label} · ${quickHead}`)}"></span></span></div>`;
+    }).join('');
+    return `<div class="tableFieldsGroup${on?'':' is-hidden'}${open?' isOpen':''}" data-group="${escapeHtml(entry.group)}" data-label="${escapeHtml(entry.label)}" style="--grp-accent:${GROUP_ACCENTS[entry.group]||'var(--ui-accent)'}"><div class="tableFieldsGroupRow"><button type="button" class="tableFieldsGroupToggle" data-table-fields-toggle="${escapeHtml(entry.group)}" aria-expanded="${open}"><svg class="ic" aria-hidden="true"><use href="#${open?'i-chevron-down':'i-chevron-right'}"/></svg><b>${escapeHtml(entry.label)}</b><span class="tableFieldsItemCount">${on}/${entry.keys.length}</span></button><span class="tableFieldsChecks">${groupCheck}</span></div><div class="tableFieldsColumns" ${open?'':'hidden'}>${columns}</div></div>`;
+  }).join('');
+  const title=en?spec.title.en:spec.title.tr,description=en?spec.description.en:spec.description.tr;
+  menu.innerHTML=`<div class="tableFieldsHead"><div><b>${escapeHtml(title)}</b><span>${escapeHtml(description)}</span></div><button type="button" class="tableFieldsClose" data-qf-fields-close aria-label="${escapeHtml(en?'Close':'Kapat')}">×</button></div><div class="tableFieldsSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-qf-fields-search autocomplete="off" spellcheck="false" value="${escapeHtml(tableFieldsQuery[stateKey]||'')}" placeholder="${escapeHtml(en?'Search columns or headings…':'Sütun veya başlık ara…')}" aria-label="${escapeHtml(en?'Search columns or headings':'Sütun veya başlık ara')}"></div><div class="tableFieldsGridHead"><span>${escapeHtml(en?'Heading / column':'Başlık / sütun')}</span><span class="tableFieldsChecks"><span class="tableFieldsPresetHead isActive">${escapeHtml(quickHead)}</span></span></div><div class="tableFieldsList" role="group">${groupsHtml}<div class="tableFieldsEmpty" hidden>${escapeHtml(en?'No matching column or heading.':'Eşleşen sütun veya başlık yok.')}</div></div><div class="tableFieldsFoot"><span class="tableFieldsFootNote">${escapeHtml(spec.footNote?.()||'')}</span><button type="button" class="tbtn" data-qf-fields-reset ${spec.customized()?'':'disabled'}>${escapeHtml(en?'Reset to default':'Varsayılana dön')}</button></div>`;
+  menu.querySelectorAll('input[data-indeterminate]').forEach(input=>{input.indeterminate=true;});
+  applyTableFieldsSearch(menu,stateKey);
+  const list=menu.querySelector('.tableFieldsList');if(list)list.scrollTop=listScroll;
+  const search=menu.querySelector('[data-qf-fields-search]');
+  if(search){
+    if(searchFocus){search.focus();try{search.setSelectionRange(searchSel[0],searchSel[1]);}catch(_){}}
+    search.addEventListener('input',()=>{tableFieldsQuery[stateKey]=search.value;applyTableFieldsSearch(menu,stateKey);if(list)list.scrollTop=0;});
+  }
+  menu.querySelector('[data-qf-fields-close]')?.addEventListener('click',()=>{const trigger=spec.trigger?.();closeQuickFilterFieldsMenu();trigger?.focus();});
+  menu.querySelectorAll('[data-table-fields-toggle]').forEach(button=>button.addEventListener('click',()=>{
+    const group=button.dataset.tableFieldsToggle,box=button.closest('.tableFieldsGroup'),open=!box?.classList.contains('isOpen');
+    if(open)expanded.add(group);else expanded.delete(group);
+    const body=box?.querySelector('.tableFieldsColumns');
+    button.setAttribute('aria-expanded',String(open));button.querySelector('use')?.setAttribute('href',open?'#i-chevron-down':'#i-chevron-right');
+    box?.classList.toggle('isOpen',open);
+    if(window.BLMotionPlus?.disclosure)window.BLMotionPlus.disclosure(body,open,{trigger:button});else if(body)body.hidden=!open;
+  }));
+  // Değişiklik şeride hemen yansır; çekmece yeniden çizilir ve odak aynı tike döner (klavye).
+  const commit=(keys,on,focusSelector)=>{
+    const warning=spec.set(keys,on);if(warning)showToast(warning);
+    if(quickFilterFieldsSpec!==spec)return;
+    renderQuickFilterFieldsMenu(menu);menu.querySelector(focusSelector)?.focus();
+  };
+  menu.querySelectorAll('[data-qf-fields-key]').forEach(input=>input.addEventListener('change',()=>{
+    // Aramayla bulunup işaretlenen sütunun başlığı, arama temizlenince de açık kalır.
+    const key=input.dataset.qfFieldsKey,group=input.closest('.tableFieldsColumn')?.dataset.group;if(input.checked&&group)expanded.add(group);
+    commit([key],input.checked,`[data-qf-fields-key="${CSS.escape(key)}"]`);
+  }));
+  menu.querySelectorAll('[data-qf-fields-group]').forEach(input=>input.addEventListener('change',()=>{
+    const entry=catalog.find(item=>item.group===input.dataset.qfFieldsGroup);if(!entry)return;
+    commit(entry.keys,input.checked,`[data-qf-fields-group="${CSS.escape(entry.group)}"]`);
+  }));
+  menu.querySelector('[data-qf-fields-reset]')?.addEventListener('click',()=>{spec.reset();if(quickFilterFieldsSpec===spec)renderQuickFilterFieldsMenu(menu);});
+}
+function openQuickFilterFieldsMenu(spec){
+  if(!spec||typeof spec.catalog!=='function')return;
+  if(quickFilterFieldsOpenFor(spec.id)){closeQuickFilterFieldsMenu();return;}
+  closeQuickFilterFieldsMenu();closeTableFieldsMenu();
+  quickFilterFieldsSpec=spec;
+  const stateKey=`qf:${spec.id}`;delete tableFieldsQuery[stateKey];
+  const menu=document.createElement('aside');menu.id='_quickFilterFieldsMenu';menu.className='tableFieldsMenu tableFieldsDrawer quickFilterFieldsMenu';menu.dataset.uiMigrated='table-fields';menu.dataset.qfId=spec.id;
+  menu.setAttribute('role','dialog');menu.setAttribute('aria-label',appLang==='en'?spec.title.en:spec.title.tr);
+  document.body.appendChild(menu);renderQuickFilterFieldsMenu(menu);
+  spec.trigger?.()?.setAttribute('aria-expanded','true');
+  const insideOverlay=target=>target.closest?.('.warnOverlay,.modalCard,[aria-modal="true"],.fcOverlay');
+  const outside=event=>{const trigger=spec.trigger?.();if(!menu.contains(event.target)&&!(trigger&&trigger.contains(event.target))&&!insideOverlay(event.target))closeQuickFilterFieldsMenu();};
+  const onKey=event=>{if(event.key!=='Escape')return;const active=document.activeElement;if(active&&active!==document.body&&!menu.contains(active))return;if(active?.matches?.('[data-qf-fields-search]')&&active.value){event.preventDefault();event.stopPropagation();active.value='';tableFieldsQuery[stateKey]='';applyTableFieldsSearch(menu,stateKey);return;}const trigger=spec.trigger?.();closeQuickFilterFieldsMenu();trigger?.focus();};
+  setTimeout(()=>document.addEventListener('pointerdown',outside,true),0);
+  document.addEventListener('keydown',onKey,true);
+  menu._cleanup=()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',onKey,true);};
+  (menu.querySelector('[data-qf-fields-search]')||menu.querySelector('[data-table-fields-toggle]'))?.focus();
+}
+window.BLQuickFilterFields=Object.freeze({open:openQuickFilterFieldsMenu,close:closeQuickFilterFieldsMenu,isOpenFor:quickFilterFieldsOpenFor});
 
 /* v7.0.188 — Alt detay çekmeceleri ana tablo görünümünü gerçekten miras alır.
    Bu salt-okunur köprü CP/Orders Focus · Extended · All presetlerini, kullanıcının
@@ -23273,7 +23365,8 @@ function applyFilterState(data){
     const search=document.getElementById('kolSearch'); if(search) search.value=f.search||'';
     kolColFilters={};
     Object.entries(f.colFilters||{}).forEach(([k,vals])=>{
-      if(kolColDefs().some(c=>c.k===k) && Array.isArray(vals) && vals.length) kolColFilters[k]=kolCanonicalFilterSelection(k,vals);
+      // Türetilmiş sütun ve fiyat onayı filtreleri de profilde saklanır; geri yüklemede düşmezler.
+      if((kolColDefs().some(c=>c.k===k)||KOL_FILTERABLE_SYNTHETIC_KEYS.includes(k)||k===KOL_CONFIRMATION_FILTER_KEY) && Array.isArray(vals) && vals.length) kolColFilters[k]=kolCanonicalFilterSelection(k,vals);
     });
     kolCheckFilter=normalizeCheckFilterMode(f.checkFilter);
     saveKolColState();
@@ -33434,6 +33527,12 @@ const KOL_CONFIRMED_NAME_FILTER_KEY = '__confirmedName__';
 const KOL_CONFIRMATION_FILTER_KEY = '__confirmation__';
 // Model Sınıfı filtresi: değer dilden bağımsız sınıf kodudur (kayıtlı filtre TR/EN geçişinde bozulmaz).
 const KOL_MODEL_CLASS_FILTER_KEY = '__modelClass__';
+// Başlık filtresi (ve hızlı filtre başlığı) olan türetilmiş sütunlar. Fiyat sütunları ekranda
+// görünen fiyat metniyle süzülür; Approved Mfr. Price, Conf. Manufacturer gibi onay yoksa Best
+// Price referansını gösterir — yalnız onaylıları ayırmak için fiyat onayı filtresi kullanılır.
+const KOL_FILTERABLE_SYNTHETIC_KEYS = Object.freeze([KOL_CONFIRMED_NAME_FILTER_KEY,'__bestPrice__','__confirmedPrice__',KOL_MODEL_CLASS_FILTER_KEY]);
+// Fiyat onayı filtresinin sunulduğu fiyat sütunları (ve Kompakt görünümün birleşik fiyat hücreleri).
+const KOL_APPROVAL_FILTER_HOST_KEYS = Object.freeze(['targetPrice','fob','__bestPrice__','__confirmedName__','__confirmedPrice__','ydLanded','trLanded','__priceStrip__','__landedSummary__']);
 /* #1079 WS6a — Filtre değeri satır başına çağrılır. Eski yol her çağrıda sütun şemasını
    tüm satırlardan yeniden çıkarıyordu (O(N²); 30.000 satırda ~22 sn), oysa şema
    yalnız özel sütunda kullanılır. Anahtar açıkken şema yalnız özel sütunda ve tek
@@ -33449,27 +33548,39 @@ function kolFilterSchemaFor(col){
   if(!cache.byColumn.has(col))cache.byColumn.set(col,columnSchemaFor(col,rows));
   return cache.byColumn.get(col);
 }
-function kolFilterValue(row,key){
-  if(key===KOL_CONFIRMATION_FILTER_KEY)return kolConfirmedPricing(row)?'confirmed':'notConfirmed';
-  if(key===KOL_MODEL_CLASS_FILTER_KEY)return window.BLModelClassUI?.filterValue(row)||'';
-  if(key===KOL_CONFIRMED_NAME_FILTER_KEY){
-    const display=kolConfirmedDisplay(row);
-    return display?norm(display.name):'';
-  }
+// Sütun/şema çözümü anahtar başına bir kez yapılır; satır döngüleri (hızlı filtre sayımı)
+// dönen okuyucuyu kullanır. kolFilterValue aynı okuyucuya devreder — kural tek yerde.
+function kolFilterValueReader(key){
+  if(key===KOL_CONFIRMATION_FILTER_KEY)return row=>kolConfirmedPricing(row)?'confirmed':'notConfirmed';
+  if(key===KOL_MODEL_CLASS_FILTER_KEY)return row=>window.BLModelClassUI?.filterValue(row)||'';
+  if(key===KOL_CONFIRMED_NAME_FILTER_KEY)return row=>{const display=kolConfirmedDisplay(row);return display?norm(display.name):'';};
+  if(key==='__bestPrice__')return row=>{const best=kolBestPricing(row);return best?'$'+kolFormatMoneyDisplay(String(best.price)):'';};
+  if(key==='__confirmedPrice__')return row=>{const shown=kolConfirmedDisplay(row);return shown?'$'+kolFormatMoneyDisplay(String(shown.price)):'';};
   const col=kolColDefs().find(c=>c.k===key),schema=col&&(kolStatusSnapshotEnabled()?(col.custom?kolFilterSchemaFor(col):null):columnSchemaFor(col,kolRows));
-  const effective=kolEffectiveValue(row,key);
-  if(col?.custom&&schema){ const value=schema.filterValue(effective); return value==null?'':String(value); }
-  if(key==='fabric')return kolFabricDisplay(effective);
-  if(key==='inStoreMonth')return kolMonthCode(effective)||norm(effective);
-  return norm(effective);
+  if(col?.custom&&schema)return row=>{const value=schema.filterValue(kolEffectiveValue(row,key));return value==null?'':String(value);};
+  if(key==='fabric')return row=>kolFabricDisplay(kolEffectiveValue(row,key));
+  if(key==='inStoreMonth')return row=>{const effective=kolEffectiveValue(row,key);return kolMonthCode(effective)||norm(effective);};
+  return row=>norm(kolEffectiveValue(row,key));
 }
+function kolFilterValue(row,key){return kolFilterValueReader(key)(row);}
 function kolFilterMeta(key){
   const base=kolColDefs().find(c=>c.k===key);
   if(base) return base;
   if(key===KOL_CONFIRMED_NAME_FILTER_KEY) return {k:key,label:'Conf. Manufacturer'};
-  if(key===KOL_CONFIRMATION_FILTER_KEY) return {k:key,label:appLang==='en'?'Confirmation':'Onay'};
+  if(key===KOL_CONFIRMATION_FILTER_KEY) return {k:key,label:appLang==='en'?'Price approval':'Fiyat onayı'};
   if(key===KOL_MODEL_CLASS_FILTER_KEY) return {k:key,label:kolSyntheticColLabel(key)};
+  if(key==='__bestPrice__'||key==='__confirmedPrice__') return {k:key,label:KOL_SYNTHETIC_COL_META[key].label,money:true};
   return null;
+}
+// Filtre değerinin ekrandaki karşılığı — başlık filtresi listesi, hızlı filtre çipi ve Aktif
+// Filtreler çipi tek eşlemeyi kullanır. Saklanan değer dilden bağımsız kalır (ay kodu, sınıf kodu,
+// onay kodu); yalnız gösterim çevrilir.
+function kolFilterDisplayValue(key,raw){
+  const value=raw==null?'':String(raw);
+  if(key==='inStoreMonth')return kolMonthDisplay(raw)||value;
+  if(key===KOL_MODEL_CLASS_FILTER_KEY)return window.BLModelClassUI?.filterLabel(raw)||value;
+  if(key===KOL_CONFIRMATION_FILTER_KEY)return value==='confirmed'?(appLang==='en'?'Approved':'Onaylı'):value==='notConfirmed'?(appLang==='en'?'Not approved':'Onaysız'):value;
+  return kolFilterMeta(key)?.select?L(value):value;
 }
 
 /* Structured Fabric Card facets. Multiple values in one detail are OR;
@@ -35912,6 +36023,60 @@ function openKolCheckFilter(anchorEl){
   const away = e=>{ if(!panel.contains(e.target)){ panel.remove(); document.removeEventListener('mousedown', away, true); } };
   setTimeout(()=>document.addEventListener('mousedown', away, true), 0);
 }
+/* FİYAT ONAYI FİLTRESİ (2026-12-15). Kullanıcı talebi: "fiyat sütununun filtrelemesinde
+   sadece onaylılar, sadece onaysızlar gibi filtreleme özelliği getir." Tek kaynak mevcut
+   __confirmation__ sütun filtresidir (kolConfirmedPricing: onaylı üretici + onun fiyatı; Genel
+   Bakış Koleksiyon özetinin drill'i de aynısını yazar). Fiyat sütunlarının başlık filtresinin
+   üstünde durur; sayılar diğer aktif filtrelere göre daralır, kendi seçimi hariç. */
+function kolApprovalFilterHtml(){
+  const key=KOL_CONFIRMATION_FILTER_KEY,en=appLang==='en';
+  const others=Object.entries(kolColFilters).filter(([k,set])=>k!==key&&set&&set.size).map(([k,set])=>[set,kolFilterValueReader(k)]);
+  const counts={confirmed:0,notConfirmed:0},approvalOf=kolFilterValueReader(key);
+  kolRows.forEach(row=>{if(others.every(([set,valueOf])=>set.has(valueOf(row))))counts[approvalOf(row)]++;});
+  const current=kolColFilters[key],mode=current&&current.size===1?[...current][0]:'';
+  const fmt=n=>n.toLocaleString(en?'en-GB':'tr-TR');
+  const option=(value,label,count)=>`<button type="button" class="kolApprovalOption" data-kol-approval="${value}" aria-pressed="${mode===value?'true':'false'}">${escapeHtml(label)}${count==null?'':`<b>${fmt(count)}</b>`}</button>`;
+  return `<div class="kolApprovalFilter" role="group" aria-label="${escapeHtml(en?'Price approval':'Fiyat onayı')}"><span class="kolApprovalFilterLabel">${escapeHtml(en?'Price approval':'Fiyat onayı')}</span><div class="kolApprovalFilterOptions">${option('',en?'All':'Tümü',null)}${option('confirmed',en?'Approved only':'Yalnız onaylılar',counts.confirmed)}${option('notConfirmed',en?'Not approved only':'Yalnız onaysızlar',counts.notConfirmed)}</div></div>`;
+}
+function bindKolApprovalFilter(panel){
+  panel.querySelectorAll('[data-kol-approval]').forEach(button=>button.addEventListener('click',()=>{
+    const value=button.dataset.kolApproval;
+    if(value)kolColFilters[KOL_CONFIRMATION_FILTER_KEY]=new Set([value]);else delete kolColFilters[KOL_CONFIRMATION_FILTER_KEY];
+    releaseKolTransientTopRow();saveKolColState();panel.remove();renderKol();
+  }));
+}
+/* KOMPAKT GÖRÜNÜM FİLTRESİ (2026-12-15). Kompakt fiyat görünümü Best Price · Conf.
+   Manufacturer · Approved Mfr. Price · FOB'u "Teklif & Onay", Overseas/TR Landed'ı "Landed
+   Özeti" hücresinde toplar; ayrı başlıkları olmadığı için bu sütunlar süzülemiyordu. Birleşik
+   başlığın ▾ düğmesi fiyat onayı seçimini ve içindeki her filtrelenebilir alanı listeler; alan
+   seçilince o alanın Detay görünümündeki filtresi açılır (aynı filtre kabı, aynı değerler). */
+function kolCompactFilterKeys(d){
+  return (d?.folds||[]).filter(key=>KOL_FILTERABLE_SYNTHETIC_KEYS.includes(key)||kolColDefs().some(col=>col.k===key&&!col.noFilter));
+}
+function kolCompactFilterActive(d){
+  return kolCompactFilterKeys(d).some(key=>kolColFilters[key]?.size)||(KOL_APPROVAL_FILTER_HOST_KEYS.includes(d?.k)&&Boolean(kolColFilters[KOL_CONFIRMATION_FILTER_KEY]?.size));
+}
+function openKolCompactFilter(d,anchorEl){
+  closeHeaderFilter();
+  document.querySelector('.kolColFilterPanel')?.remove();
+  const en=appLang==='en',keys=kolCompactFilterKeys(d);
+  const panel=document.createElement('div');panel.className='colFilterPanel kolColFilterPanel kolCompactFilterPanel';
+  document.body.appendChild(panel);
+  window.BLFloatingPlacement?.place(panel,anchorEl,{left:rect=>rect.left-170});
+  const label=key=>kolQuickFilterLabel(key);
+  panel.innerHTML=(KOL_APPROVAL_FILTER_HOST_KEYS.includes(d.k)?kolApprovalFilterHtml():'')+
+    (keys.length?`<div class="kolCompactFilterHead">${escapeHtml(en?'Filter a field in this cell':'Bu hücredeki bir alanı filtrele')}</div><div class="cfpList kolCompactFilterFields">${keys.map(key=>`<button type="button" class="kolCompactFilterField${kolColFilters[key]?.size?' filterActive':''}" data-kol-compact-field="${escapeHtml(key)}"><span>${escapeHtml(label(key))}</span>${kolColFilters[key]?.size?`<b>${escapeHtml(en?'Filtered':'Süzülü')}</b>`:''}<span aria-hidden="true">›</span></button>`).join('')}</div>`:'');
+  bindKolApprovalFilter(panel);
+  panel.querySelectorAll('[data-kol-compact-field]').forEach(button=>button.addEventListener('click',event=>{
+    event.stopPropagation();panel.remove();openKolHeaderFilter(button.dataset.kolCompactField,anchorEl);
+  }));
+  setTimeout(()=>{
+    document.addEventListener('click',function onDoc(e){
+      if(!panel.isConnected){document.removeEventListener('click',onDoc);return;}
+      if(!panel.contains(e.target)&&e.target!==anchorEl){panel.remove();document.removeEventListener('click',onDoc);}
+    });
+  },0);
+}
 // ---- Koleksiyon: sütun başlığı değer filtresi (CP'deki gibi işaretleme listesi) ----
 function openKolHeaderFilter(key, anchorEl){
   closeHeaderFilter(); // CP'nin panelini de kapat, ikisi aynı anda açık kalmasın
@@ -35930,7 +36095,7 @@ function openKolHeaderFilter(key, anchorEl){
   // "TEMMUZ 2027" and "JULY 2027" must share one facet, count and selection.
   const monthFacet=key==='inStoreMonth';
   const allEntries=[...new Set(baseRows.map(r=>kolFilterValue(r,key)))].map(raw=>({
-    raw,display:monthFacet?(kolMonthDisplay(raw)||raw):key===KOL_MODEL_CLASS_FILTER_KEY?(window.BLModelClassUI?.filterLabel(raw)||raw):(meta.select?L(raw):raw)
+    raw,display:kolFilterDisplayValue(key,raw)
   })).sort((a,b)=>BLBusinessRules.compareChronologicalValues(monthFacet?a.raw:a.display,monthFacet?b.raw:b.display));
   const allVals=allEntries.map(entry=>entry.display);
   const rawByDisplay=new Map(allEntries.map(entry=>[entry.display,entry.raw]));
@@ -35962,6 +36127,7 @@ function openKolHeaderFilter(key, anchorEl){
   panel.querySelectorAll('[data-kol-filter-sort]').forEach(button=>button.addEventListener('click',()=>{
     releaseKolTransientTopRow();kolSort={key,dir:Number(button.dataset.kolFilterSort)||1};panel.remove();renderKol();
   }));
+  if(KOL_APPROVAL_FILTER_HOST_KEYS.includes(key)){panel.insertAdjacentHTML('afterbegin',kolApprovalFilterHtml());bindKolApprovalFilter(panel);}
   if(key==='fabric')kolFabricDetailPanel(panel);
   const kolDecorate=()=>{if(kolMerchField)window.BLMerchHierarchy.decorate(panel.querySelector('.cfpList'),kolMerchField);};
   kolDecorate();
@@ -36001,44 +36167,76 @@ document.getElementById('kolClearColFiltersBtn')?.addEventListener('click', ()=>
 // ---- Koleksiyon hızlı filtre çipleri: Model Budget Month / Durum / Kategori — CP'deki hızlı
 // filtre şeridiyle aynı dil. Bir grubun sayıları DİĞER aktif filtrelere göre daralır
 // (kendi grubu hariç), CP'deki cpEvaluateAll ile aynı çapraz filtre mantığı.
-const KOL_QUICK_DIMS = KOL_COLS.filter(col=>!col.noFilter).map(col=>({key:col.k,label:col.label}));
+// 2026-12-15 — Seçilebilir başlıklar tablo sütun filtresiyle AYNI kümedir: filtrelenebilir
+// temel/özel sütunlar, başlık filtresi olan türetilmiş sütunlar (Conf. Manufacturer, Best
+// Price, Approved Mfr. Price, Model Sınıfı) ve fiyat onay durumu. Çip değeri/etiketi
+// kolFilterValue/kolFilterDisplayValue'dan gelir: çip, sütun filtresi ve Aktif Filtreler
+// aynı değeri gösterir. Seçim Alanlar çekmecesiyle aynı ağaçta yapılır (BLQuickFilterFields).
 const KOL_QUICK_DEFAULT_KEYS = new Set(['inStoreMonth','durum','urunTipi']);
 const KOL_QUICK_DIMS_KEY = 'lcw.collection.quickDims.v1';
-function currentKolQuickDims(){return kolColDefs().filter(col=>!col.noFilter).map(col=>({key:col.k,label:col.label}));}
-function loadKolQuickDims(){
-  const dims=currentKolQuickDims();
-  try{
-    const saved=JSON.parse(BLStorage.getItem(KOL_QUICK_DIMS_KEY)||'null');
-    if(Array.isArray(saved)){
-      const valid=new Set(dims.map(dim=>dim.key));
-      return dims.filter(dim=>saved.includes(dim.key)&&valid.has(dim.key));
-    }
-  }catch(_){ }
-  return dims.filter(dim=>KOL_QUICK_DEFAULT_KEYS.has(dim.key));
+function kolQuickFilterEligible(key){
+  if(KOL_FILTERABLE_SYNTHETIC_KEYS.includes(key))return true;
+  const col=kolColDefs().find(item=>item.k===key);
+  return Boolean(col&&!col.noFilter);
 }
-function openKolQuickFiltersEditor(anchor){
-  document.getElementById('_kolQuickFiltersModal')?.remove();
-  const modal=document.createElement('div');modal.id='_kolQuickFiltersModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
-  const selected=new Set(loadKolQuickDims().map(dim=>dim.key));
-  modal.innerHTML=`<div class="modalCard quickFilterEditorCard" role="dialog" aria-modal="true"><div class="modalTitle">${escapeHtml(appLang==='en'?'Quick filters':'Hızlı filtreler')}</div><div class="muted quickFilterEditorHelp">${escapeHtml(appLang==='en'?'Choose the filter groups shown above the table.':'Tablonun üstünde gösterilecek filtre gruplarını seçin.')}</div><div class="quickFilterEditorList">${currentKolQuickDims().map(dim=>`<label class="quickFilterEditorItem"><input type="checkbox" data-kol-quick-dim="${dim.key}" ${selected.has(dim.key)?'checked':''}> <span>${escapeHtml(L(dim.label))}</span></label>`).join('')}</div><div class="modalFoot"><span></span><button type="button" class="tbtn" data-close>${escapeHtml(appLang==='en'?'Cancel':'Vazgeç')}</button><button type="button" class="tbtn primary" data-apply>${escapeHtml(appLang==='en'?'Apply':'Uygula')}</button></div></div>`;
-  document.body.appendChild(modal);
-  modal.__refreshCanonicalRecipients=()=>{prepareEmailFillFromShared();if(typeof refreshAll==='function')refreshAll();};
-  modal.addEventListener('click',event=>{const manage=event.target.closest('[data-manage-email-groups]');if(manage){event.preventDefault();window.BLEmailGroups?.open?.();}});
-  let releaseKeyboard=()=>{};
-  const close=()=>{releaseKeyboard();modal.remove();};
-  releaseKeyboard=window.BLUI?.bindDialogKeyboard(modal,{onEscape:close})||(()=>{});modal.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',close));
-  modal.addEventListener('click',e=>{if(e.target===modal)close();});
-  modal.querySelector('[data-apply]')?.addEventListener('click',()=>{const keys=[...modal.querySelectorAll('[data-kol-quick-dim]:checked')].map(input=>input.dataset.kolQuickDim);try{BLStorage.setItem(KOL_QUICK_DIMS_KEY,JSON.stringify(keys));}catch(_){}close();renderKolQuickFilters();});
-  if(anchor&&anchor.getBoundingClientRect) anchor.setAttribute('aria-expanded','true');
+function kolQuickFilterLabel(key){
+  const col=kolColDefs().find(item=>item.k===key);
+  if(col)return kolColumnLabel(col);
+  if(key===KOL_CONFIRMATION_FILTER_KEY)return kolFilterMeta(key).label;
+  return kolSyntheticColLabel(key);
+}
+// Başlıklar tablonun Alanlar kataloğundan (aynı ad ve sıra); fiyat onayı Approved Mfr.
+// Price'ın hemen altında durur. Katalogda olmayan filtrelenebilir sütun "Diğer" altına düşer.
+function kolQuickFilterCatalog(){
+  const seen=new Set();
+  const out=tableViewGroupCatalog('koleksiyon').map(entry=>{
+    const keys=entry.keys.filter(key=>kolQuickFilterEligible(key)&&!seen.has(key));
+    keys.forEach(key=>seen.add(key));
+    return {group:entry.group,label:entry.label,keys};
+  });
+  const host=out.find(entry=>entry.keys.includes('__confirmedPrice__'))||out.find(entry=>entry.group==='Fiyatlandırma'); // i18n-ignore — grup anahtarı
+  if(host){const at=host.keys.indexOf('__confirmedPrice__');host.keys.splice(at>=0?at+1:host.keys.length,0,KOL_CONFIRMATION_FILTER_KEY);}
+  else out.push({group:'Fiyatlandırma',label:tableColumnGroupLabel('Fiyatlandırma'),keys:[KOL_CONFIRMATION_FILTER_KEY]}); // i18n-ignore — grup anahtarı
+  seen.add(KOL_CONFIRMATION_FILTER_KEY);
+  const rest=kolColDefs().filter(col=>!col.noFilter&&!seen.has(col.k)).map(col=>col.k);
+  if(rest.length)out.push({group:'__kolQuickOther__',label:appLang==='en'?'Other':'Diğer',keys:rest});
+  return out.filter(entry=>entry.keys.length);
+}
+function kolQuickFilterKeys(){return kolQuickFilterCatalog().flatMap(entry=>entry.keys);}
+function kolQuickSavedKeys(){
+  try{const saved=JSON.parse(BLStorage.getItem(KOL_QUICK_DIMS_KEY)||'null');if(Array.isArray(saved))return new Set(saved.map(String));}catch(_){}
+  return null;
+}
+function loadKolQuickDims(){
+  const selected=kolQuickSavedKeys()||KOL_QUICK_DEFAULT_KEYS;
+  return kolQuickFilterKeys().filter(key=>selected.has(key)).map(key=>({key,label:kolQuickFilterLabel(key)}));
+}
+function openKolQuickFiltersEditor(){
+  const selectedKeys=()=>new Set(loadKolQuickDims().map(dim=>dim.key));
+  const save=keys=>{try{BLStorage.setItem(KOL_QUICK_DIMS_KEY,JSON.stringify([...keys]));}catch(_){}renderKolQuickFilters();};
+  openQuickFilterFieldsMenu({
+    id:'koleksiyon',
+    title:{tr:'Hızlı filtreler',en:'Quick filters'},
+    description:{
+      tr:'Başlığı açıp sütunları görün. Tik, sütunu tablonun üstündeki hızlı filtre şeridinde başlık yapar. Yalnız sizin ekranınızı etkiler; başlık çıkarmak hiçbir veriyi ya da filtreyi silmez.',
+      en:'Open a heading to see its columns. A tick makes the column a heading on the quick filter strip above the table. It affects only your screen; removing a heading deletes no data and no filter.',
+    },
+    catalog:kolQuickFilterCatalog,
+    label:kolQuickFilterLabel,
+    isOn:key=>selectedKeys().has(key),
+    blockReason:()=>'',
+    set:(keys,on)=>{const next=selectedKeys();keys.forEach(key=>{if(on)next.add(key);else next.delete(key);});save(next);return '';},
+    reset:()=>{try{BLStorage.removeItem(KOL_QUICK_DIMS_KEY);}catch(_){}renderKolQuickFilters();},
+    customized:()=>kolQuickSavedKeys()!==null,
+    footNote:()=>{const n=loadKolQuickDims().length;return appLang==='en'?`${n} quick filter headings selected`:`${n} hızlı filtre başlığı seçili`;},
+    trigger:()=>document.getElementById('kolQuickFiltersEdit'),
+  });
 }
 function kolQuickScoped(excludeKey){
   const q = parseTableSearchTerms(document.getElementById('kolSearch').value);
+  const others=Object.entries(kolColFilters).filter(([k,set])=>k!==excludeKey&&set&&set.size).map(([k,set])=>[set,kolFilterValueReader(k)]);
   return kolRows.filter(r=>{
-    const passesOthers = Object.entries(kolColFilters).every(([k,set])=>{
-      if(k===excludeKey) return true;
-      if(!set || !set.size) return true;
-      return set.has(kolFilterValue(r,k));
-    });
+    const passesOthers = others.every(([set,valueOf])=>set.has(valueOf(r)));
     if(!passesOthers) return false;
     if(q.length){
       if(!tableSearchMatches(kolSearchHaystack(r),q,{plainMode:'contains'})) return false;
@@ -36048,29 +36246,34 @@ function kolQuickScoped(excludeKey){
 }
 function renderKolQuickFilters(){
   const wrap = document.getElementById('kolQuickFilters'); if(!wrap) return;
-  let html = `<button type="button" class="kpiGroupEdit" id="kolQuickFiltersEdit" title="${escapeHtml(appLang==='en'?'Add or remove quick filters':'Hızlı filtre ekle veya çıkar')}" aria-label="${escapeHtml(appLang==='en'?'Add or remove quick filters':'Hızlı filtre ekle veya çıkar')}"><svg class="ic"><use href="#i-settings"/></svg></button>`;
+  const editTitle=appLang==='en'?'Add or remove quick filters':'Hızlı filtre ekle veya çıkar';
+  let html = `<button type="button" class="kpiGroupEdit" id="kolQuickFiltersEdit" aria-haspopup="dialog" aria-expanded="${quickFilterFieldsOpenFor('koleksiyon')?'true':'false'}" title="${escapeHtml(editTitle)}" aria-label="${escapeHtml(editTitle)}"><svg class="ic"><use href="#i-settings"/></svg></button>`;
   html+=rowPinChipHtml('koleksiyon');
   const quickDims=loadKolQuickDims();
   const statusSnapshot=quickDims.some(dim=>dim.key==='durum')?kolStatusRenderSnapshot():null;
+  // Model Sınıfı kayıtları tembel yüklenir; başlık seçiliyse yüklenince görünüm yeniden çizilir.
+  if(document.body.dataset.activeTab==='koleksiyon'&&quickDims.some(dim=>dim.key===KOL_MODEL_CLASS_FILTER_KEY))void window.BLModelClassUI?.ensure();
   quickDims.forEach(dim=>{
     const scoped = kolQuickScoped(dim.key);
     const counts = {};
-    scoped.forEach(r=>{ const v = (dim.key==='inStoreMonth'?kolFilterValue(r,dim.key):norm(r[dim.key])) || '—'; counts[v] = (counts[v]||0)+1; });
+    // Sütun filtresinin değerlendirdiği değerin AYNISI sayılır: çipe tıklamak tam bu satırları bırakır.
+    const valueOf = kolFilterValueReader(dim.key);
+    scoped.forEach(r=>{ const v = valueOf(r) || '—'; counts[v] = (counts[v]||0)+1; });
     const entries = Object.entries(counts).sort((a,b)=>dim.key==='season'||dim.key==='inStoreMonth'?BLBusinessRules.compareChronologicalValues(a[0],b[0]):b[1]-a[1]);
     if(!entries.length) return;
-    html += `<span class="kpiGroupLabel">${escapeHtml(L(dim.label))}</span>`;
+    html += `<span class="kpiGroupLabel">${escapeHtml(dim.label)}</span>`;
     entries.forEach(([val,n])=>{
       const active = kolColFilters[dim.key] && kolColFilters[dim.key].has(val==='—'?'':val);
-      const dispVal = dim.key==='inStoreMonth'?(kolMonthDisplay(val)||val):(dim.key==='durum'?L(val):val);
+      const dispVal = val==='—'?val:(dim.key==='durum'?L(val):kolFilterDisplayValue(dim.key,val));
       const tone=dim.key==='inStoreMonth'?'blue':'gray';
       const statusStyle=dim.key==='durum'?` style="--kol-quick-status:${escapeHtml(statusSnapshot.color(val))}"`:'';
-      const quickFilterLabel=appLang==='en'?`Filter ${L(dim.label)}: ${dispVal} (${n})`:`${L(dim.label)} filtresi: ${dispVal} (${n})`;
-      html += `<button type="button" class="kpi tone-${tone}${active?' active':''}"${statusStyle} aria-pressed="${active?'true':'false'}" aria-label="${escapeHtml(quickFilterLabel)}" title="${escapeHtml(quickFilterLabel)}" data-kolq-key="${dim.key}" data-kolq-val="${escapeHtml(val==='—'?'':val)}"><span class="n">${n}</span><span class="l">${escapeHtml(dispVal)}</span></button>`;
+      const quickFilterLabel=appLang==='en'?`Filter ${dim.label}: ${dispVal} (${n})`:`${dim.label} filtresi: ${dispVal} (${n})`;
+      html += `<button type="button" class="kpi tone-${tone}${active?' active':''}"${statusStyle} aria-pressed="${active?'true':'false'}" aria-label="${escapeHtml(quickFilterLabel)}" title="${escapeHtml(quickFilterLabel)}" data-kolq-key="${escapeHtml(dim.key)}" data-kolq-val="${escapeHtml(val==='—'?'':val)}"><span class="n">${n}</span><span class="l">${escapeHtml(dispVal)}</span></button>`;
     });
     html += `<div class="kpiSep"></div>`;
   });
   wrap.innerHTML = html;
-  wrap.querySelector('#kolQuickFiltersEdit')?.addEventListener('click',e=>openKolQuickFiltersEditor(e.currentTarget));
+  wrap.querySelector('#kolQuickFiltersEdit')?.addEventListener('click',()=>openKolQuickFiltersEditor());
   wrap.querySelectorAll('.kpi[data-kolq-key]').forEach(el=>{
     el.addEventListener('click', ()=>{
       const key = el.dataset.kolqKey, val = el.dataset.kolqVal;
@@ -36642,12 +36845,14 @@ function renderKol(){
     }
     if(d.kind==='seasonImpact')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(appLang==='en'?'Impact of this model price and quantity on the same season, MAG and Classification average · earlier MB months only':'Model fiyatı ve adedinin aynı sezon, MAG ve Klasman ortalamasına etkisi · yalnız önceki MB ayları')}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
     if(d.kind==='lfl'||d.kind==='previousSeason')return `<th data-kcol="${d.k}" class="kolComputedHeader" title="${escapeHtml(d.kind==='lfl'?(appLang==='en'?'Same MB month last year + MAG + Classification · weighted USD FOB':'Önceki yılın aynı MB ayı + MAG + Klasman · ağırlıklı USD FOB'):(appLang==='en'?'Previous full season + MAG + Classification · weighted USD FOB':'Önceki sezonun tamamı + MAG + Klasman · ağırlıklı USD FOB'))}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
-    if(d.kind==='best') return `<th data-kcol="${d.k}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
+    // Best Price / Approved Mfr. Price da ekrandaki fiyat metniyle süzülür; panelin üstünde fiyat onayı seçimi durur.
+    const syntheticFilterBtn=(key,label)=>`<button type="button" class="thFilterBtn kolSyntheticFilterBtn${kolColFilters[key]?.size?' filterActive':''}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${label}`:`Filtrele: ${label}`)}">▾</button>`;
+    if(d.kind==='best') return `<th data-kcol="${d.k}" data-kol-filter="__bestPrice__" class="${kolColFilters.__bestPrice__?.size?'columnFilterActive':''}" title="${escapeHtml(appLang==='en'?'Lowest valid quotation; hover the cell to see the manufacturer':'En düşük geçerli teklif; üreticiyi görmek için hücrenin üzerinde bekle')}"><div class="thInner">${kolHeaderLabelHtml(d)}${syntheticFilterBtn('__bestPrice__',d.label)}</div></th>`;
     if(d.kind==='confirmedName'){
       const key=KOL_CONFIRMED_NAME_FILTER_KEY,isFiltered=!!(kolColFilters[key]&&kolColFilters[key].size),active=isFiltered?' filterActive':'';
       return `<th data-kcol="${d.k}" data-kol-filter="${key}" class="${isFiltered?'columnFilterActive':''}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner">${kolHeaderLabelHtml(d)}<button type="button" class="thFilterBtn kolSyntheticFilterBtn${active}" data-kol-filter="${key}" title="${escapeHtml(appLang==='en'?'Filter':'Filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button></div></th>`;
     }
-    if(d.kind==='confirmedPrice') return `<th data-kcol="${d.k}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
+    if(d.kind==='confirmedPrice') return `<th data-kcol="${d.k}" data-kol-filter="__confirmedPrice__" class="${kolColFilters.__confirmedPrice__?.size?'columnFilterActive':''}" title="${escapeHtml(confirmedPriceFilterHint)}"><div class="thInner">${kolHeaderLabelHtml(d)}${syntheticFilterBtn('__confirmedPrice__',d.label)}</div></th>`;
     if(d.kind==='priceDetail'){
       const tip=d.field.input?(appLang==='en'?'Editable input of the landed calculation':'Landed hesabının düzenlenebilir girdisi'):(appLang==='en'?'Calculated detail':'Hesaplanan ayrıntı');
       return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceDetailHeader${d.field.input?' isInput':''}" title="${escapeHtml(tip)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
@@ -36655,7 +36860,9 @@ function renderKol(){
     if(d.kind==='priceStrip'||d.kind==='landedSummary'||d.kind==='priceReferences'){
       const foldLabels=(d.folds||[]).map(key=>key.startsWith('__')?L(KOL_SYNTHETIC_COL_META[key]?.label||key):kolColumnLabel(kolColDefs().find(c=>c.k===key)||{k:key,label:key})).join(' · ');
       const tip=(appLang==='en'?'Compact price view: ':'Kompakt fiyat görünümü: ')+foldLabels+(appLang==='en'?' · switch to Detail above to see separate columns':' · ayrı sütunlar için yukarıdan Detay görünümüne geç');
-      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceViewHeader" title="${escapeHtml(tip)}"><div class="thInner">${kolHeaderLabelHtml(d)}</div></th>`;
+      const filterable=kolCompactFilterKeys(d).length>0||KOL_APPROVAL_FILTER_HOST_KEYS.includes(d.k),filtered=filterable&&kolCompactFilterActive(d);
+      const filterBtn=filterable?`<button type="button" class="thFilterBtn kolCompactFilterBtn${filtered?' filterActive':''}" data-kol-compact="${d.k}" title="${escapeHtml(appLang==='en'?'Filter the fields in this cell':'Bu hücredeki alanları filtrele')}" aria-label="${escapeHtml(appLang==='en'?`Filter: ${d.label}`:`Filtrele: ${d.label}`)}">▾</button>`:'';
+      return `<th data-kcol="${d.k}" class="kolComputedHeader kolPriceViewHeader${filtered?' columnFilterActive':''}" title="${escapeHtml(tip)}"><div class="thInner">${kolHeaderLabelHtml(d)}${filterBtn}</div></th>`;
     }
     return `<th data-kcol="${d.k}"><div class="thInner"><span class="thLabel">${escapeHtml(d.label)}</span></div></th>`;
   }).join('');
@@ -36717,6 +36924,9 @@ function renderKol(){
   });
   thead.querySelectorAll('.kolSyntheticFilterBtn[data-kol-filter]').forEach(btn=>btn.addEventListener('click',e=>{
     e.stopPropagation();openKolHeaderFilter(btn.dataset.kolFilter,e.currentTarget);
+  }));
+  thead.querySelectorAll('.kolCompactFilterBtn[data-kol-compact]').forEach(btn=>btn.addEventListener('click',e=>{
+    e.stopPropagation();const descriptor=descriptors.find(d=>d.k===btn.dataset.kolCompact);if(descriptor)openKolCompactFilter(descriptor,e.currentTarget);
   }));
   const selAll=document.getElementById('kolSelAll');
   selAll.setAttribute('aria-label',appLang==='en'?'Select all matching rows':'Tüm eşleşen satırları seç');

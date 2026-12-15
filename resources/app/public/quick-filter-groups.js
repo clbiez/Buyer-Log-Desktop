@@ -204,101 +204,82 @@
     });
   }
 
-  /* ---------------- düzenleme penceresi ---------------- */
+  /* ---------------- düzenleme çekmecesi ---------------- */
 
-  let modal = null;
-  function close() { modal?.remove(); modal = null; document.removeEventListener('keydown', onKey, true); }
-  function onKey(event) { if (event.key === 'Escape') { event.preventDefault(); close(); } }
+  /* 2026-12-15 — Ayrı pencere yerine Alanlar çekmecesiyle aynı başlık/sütun
+     ağacı (app-main.js: BLQuickFilterFields). Hazır başlıklar kendi
+     sütunlarının satırında görünür ve tik onları gizler/gösterir; diğer
+     sütunlar ek başlıktır ve en çok MAX_EXTRA tanesi seçilebilir (şerit
+     okunabilir kalsın, CP/Siparişler pencereli okuma yolu korunur). */
+  const BUILT_IN_COLUMN = { season: 'Season', pri: 'Priority', status: 'STATUS', exf: 'Ex-factory', del: 'Del. Type', orderStatus: 'Active/Inactive' };
+  function builtInFor(moduleKey, key) { return (BUILT_INS[moduleKey] || []).find(([id]) => BUILT_IN_COLUMN[id] === key) || null; }
+  function eligibleKeys(moduleKey) {
+    const keys = new Set(availableColumns(moduleKey).map(col => col.key));
+    (BUILT_INS[moduleKey] || []).forEach(([id]) => keys.add(BUILT_IN_COLUMN[id]));
+    return keys;
+  }
+  /* Başlıklar tablonun Alanlar kataloğundan gelir (aynı ad ve sıra). Katalogda
+     başlığı olmayan uygun sütun "Diğer" altında listelenir; seçenek kaybolmaz. */
+  function fieldsCatalog(moduleKey) {
+    const module = MODULES[moduleKey], keys = eligibleKeys(moduleKey), seen = new Set();
+    const source = (window.BLTableFields && typeof window.BLTableFields.catalog === 'function' && window.BLTableFields.catalog(module.tableKey)) || [];
+    const out = source.map(entry => {
+      const list = entry.keys.filter(key => keys.has(key) && !seen.has(key));
+      list.forEach(key => seen.add(key));
+      return { group: entry.group, label: entry.label, keys: list };
+    }).filter(entry => entry.keys.length);
+    const rest = [...keys].filter(key => !seen.has(key));
+    if (rest.length) out.push({ group: '__qfgOther__', label: T('Diğer', 'Other'), keys: rest });
+    return out;
+  }
+  function fieldsSpec(moduleKey, rerender) {
+    const module = MODULES[moduleKey];
+    const commit = next => { saveConfig(moduleKey, next); if (typeof rerender === 'function') rerender(); };
+    return {
+      id: moduleKey,
+      title: { tr: 'Hızlı filtreler', en: 'Quick filters' },
+      description: {
+        tr: `Başlığı açıp sütunları görün. Tik, sütunu ${module.label.tr} hızlı filtre şeridinde başlık yapar. Yalnız sizin ekranınızı etkiler; başlık çıkarmak hiçbir veriyi ya da filtreyi silmez.`,
+        en: `Open a heading to see its columns. A tick makes the column a heading on the ${module.label.en} quick filter strip. It affects only your screen; removing a heading deletes no data and no filter.`,
+      },
+      catalog: () => fieldsCatalog(moduleKey),
+      label(key) { const builtIn = builtInFor(moduleKey, key); return builtIn ? builtInLabel(builtIn[1]) : columnLabel(moduleKey, key); },
+      isOn(key) {
+        const cfg = config(moduleKey), builtIn = builtInFor(moduleKey, key);
+        return builtIn ? !cfg.hidden.includes(builtIn[0]) : cfg.extra.includes(key);
+      },
+      blockReason(key) {
+        if (builtInFor(moduleKey, key)) return '';
+        const cfg = config(moduleKey);
+        return cfg.extra.includes(key) || cfg.extra.length < MAX_EXTRA ? '' : T(`En çok ${MAX_EXTRA} başlık eklenebilir`, `At most ${MAX_EXTRA} headings`);
+      },
+      set(keys, on) {
+        const cfg = config(moduleKey), hidden = new Set(cfg.hidden), extra = cfg.extra.slice();
+        let skipped = 0;
+        keys.forEach(key => {
+          const builtIn = builtInFor(moduleKey, key);
+          if (builtIn) { if (on) hidden.delete(builtIn[0]); else hidden.add(builtIn[0]); return; }
+          const at = extra.indexOf(key);
+          if (!on) { if (at >= 0) extra.splice(at, 1); return; }
+          if (at >= 0) return;
+          if (extra.length >= MAX_EXTRA) { skipped += 1; return; }
+          extra.push(key);
+        });
+        commit({ hidden: [...hidden], extra });
+        return skipped ? T(`En çok ${MAX_EXTRA} başlık eklenebilir; ${skipped} sütun eklenmedi.`, `At most ${MAX_EXTRA} headings; ${skipped} columns were not added.`) : '';
+      },
+      reset() { commit({ hidden: [], extra: [] }); },
+      customized() { const cfg = config(moduleKey); return cfg.hidden.length > 0 || cfg.extra.length > 0; },
+      footNote() { const n = config(moduleKey).extra.length; return T(`Eklenen başlık: ${n}/${MAX_EXTRA}`, `Added headings: ${n}/${MAX_EXTRA}`); },
+      trigger: () => document.querySelector(`#${module.host} [data-qfg-open]`),
+    };
+  }
 
   function open(moduleKey, rerender) {
-    if (!MODULES[moduleKey]) return;
-    close();
-    const cfg = config(moduleKey);
-    const hidden = new Set(cfg.hidden);
-    const extra = [...cfg.extra];
-    const columns = availableColumns(moduleKey);
-
-    modal = document.createElement('div');
-    modal.id = '_quickFilterGroups';
-    modal.className = 'warnOverlay qfgOverlay';
-    const render = () => {
-      const builtIns = (BUILT_INS[moduleKey] || []).map(([id, label]) => `
-        <label class="qfgRow">
-          <input type="checkbox" data-qfg-builtin="${esc(id)}"${hidden.has(id) ? '' : ' checked'}>
-          <span>${esc(builtInLabel(label))}</span>
-          <em>${esc(T('hazır', 'built-in'))}</em>
-        </label>`).join('');
-      const added = extra.length ? extra.map(key => `
-        <label class="qfgRow">
-          <input type="checkbox" data-qfg-extra="${esc(key)}" checked>
-          <span>${esc(columnLabel(moduleKey, key))}</span>
-          <em>${esc(T('eklendi', 'added'))}</em>
-        </label>`).join('') : `<p class="qfgNote">${esc(T('Henüz başlık eklemediniz.', 'You have not added a heading yet.'))}</p>`;
-      modal.querySelector('[data-qfg-list]').innerHTML = builtIns + added;
-      const picker = modal.querySelector('[data-qfg-picker]');
-      const full = extra.length >= MAX_EXTRA;
-      picker.disabled = full;
-      picker.innerHTML = full
-        ? `<option value="">${esc(T(`En çok ${MAX_EXTRA} başlık eklenebilir`, `At most ${MAX_EXTRA} headings`))}</option>`
-        : `<option value="">${esc(T('Başlık olarak ekle…', 'Add as a heading…'))}</option>`
-          + columns.filter(col => !extra.includes(col.key))
-            .map(col => `<option value="${esc(col.key)}">${esc(col.label)}${col.calculated ? ` (${esc(T('hesaplanan', 'calculated'))})` : col.model ? ' (ASAS/IAS)' : ''}</option>`).join('');
-    };
-
-    modal.innerHTML = `<div class="modalCard qfgCard" role="dialog" aria-modal="true" aria-labelledby="_qfgTitle">
-      <div class="qfgHead">
-        <div>
-          <div class="modalTitle" id="_qfgTitle">${esc(T('Hızlı filtre başlıkları', 'Quick filter headings'))}</div>
-          <p class="qfgSub">${esc(T(
-            `${en() ? MODULES[moduleKey].label.en : MODULES[moduleKey].label.tr} şeridinde hangi başlıkların görüneceğini siz seçersiniz. Yalnız sizin ekranınızı etkiler; başlık çıkarmak hiçbir veriyi ya da filtreyi silmez.`,
-            `You choose which headings appear on the ${MODULES[moduleKey].label.en} strip. It affects only your screen; removing a heading deletes no data and no filter.`,
-          ))}</p>
-        </div>
-        <button type="button" class="pricingRuleIconBtn" data-qfg-close aria-label="${esc(T('Kapat', 'Close'))}">✕</button>
-      </div>
-      <div class="qfgBody">
-        <div class="qfgList" data-qfg-list></div>
-        <label class="qfgAdd">${esc(T('Yeni başlık', 'New heading'))}
-          <select data-qfg-picker></select>
-        </label>
-      </div>
-      <div class="qfgFoot">
-        <button type="button" class="fcBtn" data-qfg-reset>${esc(T('Varsayılana dön', 'Reset to default'))}</button>
-        <span style="flex:1"></span>
-        <button type="button" class="fcBtn" data-qfg-close>${esc(T('Kapat', 'Close'))}</button>
-      </div>
-    </div>`;
-    document.body.appendChild(modal);
-    render();
-
-    const apply = () => { saveConfig(moduleKey, { hidden: [...hidden], extra }); if (typeof rerender === 'function') rerender(); };
-    modal.addEventListener('change', event => {
-      const builtIn = event.target.closest('[data-qfg-builtin]');
-      if (builtIn) {
-        if (builtIn.checked) hidden.delete(builtIn.dataset.qfgBuiltin); else hidden.add(builtIn.dataset.qfgBuiltin);
-        apply(); return;
-      }
-      const added = event.target.closest('[data-qfg-extra]');
-      if (added) {
-        const index = extra.indexOf(added.dataset.qfgExtra);
-        if (index >= 0) extra.splice(index, 1);
-        apply(); render(); return;
-      }
-      const picker = event.target.closest('[data-qfg-picker]');
-      if (picker && picker.value) {
-        if (!extra.includes(picker.value) && extra.length < MAX_EXTRA) extra.push(picker.value);
-        picker.value = '';
-        apply(); render();
-      }
-    });
-    modal.addEventListener('click', event => {
-      if (event.target === modal || event.target.closest('[data-qfg-close]')) { close(); return; }
-      if (event.target.closest('[data-qfg-reset]')) {
-        hidden.clear(); extra.length = 0; apply(); render();
-      }
-    });
-    document.addEventListener('keydown', onKey, true);
+    if (!MODULES[moduleKey] || !window.BLQuickFilterFields) return;
+    window.BLQuickFilterFields.open(fieldsSpec(moduleKey, rerender));
   }
+  function close() { if (window.BLQuickFilterFields) window.BLQuickFilterFields.close(); }
 
   /* Şeride düzenleme düğmesi. Şerit her çizimde yeniden kurulduğu için düğme
      de her çizimde eklenir; iki kez eklenmemesi için varlığı kontrol edilir. */
@@ -312,6 +293,8 @@
     button.dataset.qfgOpen = moduleKey;
     button.title = T('Hızlı filtre başlıklarını düzenle', 'Edit quick filter headings');
     button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-expanded', String(Boolean(window.BLQuickFilterFields && window.BLQuickFilterFields.isOpenFor(moduleKey))));
     button.innerHTML = '<svg class="ic"><use href="#i-settings"/></svg>';
     button.addEventListener('click', event => { event.stopPropagation(); open(moduleKey, rerender); });
     host.prepend(button);
@@ -319,7 +302,7 @@
 
   window.BLQuickFilterGroups = {
     MODULES, BUILT_INS, MAX_EXTRA, MAX_CHIPS,
-    config, saveConfig, isVisible, availableColumns, columnLabel,
+    config, saveConfig, isVisible, availableColumns, columnLabel, fieldsCatalog, fieldsSpec,
     countValues, extraHtml, groupHtml, bindExtra, attachEditButton, open, close,
   };
 })();

@@ -256,12 +256,65 @@ test('v7.36 · betik, şeridi gruplara ayıran katmandan ÖNCE yüklenir', () =>
   assert.ok(qfgAt < kpiAt, 'içerik üreten katman, DOM\'u gruplayan katmandan önce gelmeli');
 });
 
-test('v7.36 · düzenleme düğmesinin ve penceresinin biçimi tanımlı', () => {
+test('v7.36 · düzenleme düğmesinin ve çekmecesinin biçimi tanımlı', () => {
   assert.match(CSS, /\.kpiGroupEdit\{[^}]*order:-1000[^}]*margin:0 4px 0 0/);
-  assert.match(CSS, /\.qfgCard\{/);
-  assert.match(CSS, /\.qfgRow\{/);
+  // 2026-12-15: ayrı pencere yerine Alanlar çekmecesinin aynısı, tek "Hızlı filtre" tik sütunu.
+  assert.match(CSS, /\.quickFilterFieldsMenu \.tableFieldsChecks\{grid-template-columns:104px;\}/);
+  assert.doesNotMatch(CSS, /\.qfgCard\{|\.quickFilterEditorCard\{/, 'eski pencere biçimi kalmamalı');
+  assert.match(QFG, /window\.BLQuickFilterFields\.open\(fieldsSpec\(moduleKey, rerender\)\)/);
+  assert.match(APP, /menu\.className='tableFieldsMenu tableFieldsDrawer quickFilterFieldsMenu'/);
   assert.match(QFG, /use href="#i-settings"/);
   assert.match(INDEX, /symbol id="i-settings"/, 'simge sprite\'ta tanımlı olmalı (v7.31 dersi)');
+});
+
+test('2026-12-15 · çekmece başlıkları tablonun Alanlar kataloğundan gelir; hazır başlık kendi sütununda durur', () => {
+  reset();
+  global.BLTableFields = { catalog: () => [
+    { group: 'Marka', label: 'Marka Detayları', keys: ['__picture', 'Country'] },
+    { group: 'Tarih', label: 'Tarihler', keys: ['Season', 'Order Code'] },
+  ] };
+  try {
+    const catalog = QF.fieldsCatalog('cp');
+    assert.deepEqual(catalog.find(entry => entry.group === 'Marka').keys, ['Country'], 'görsel sütunu başlık olamaz');
+    assert.deepEqual(catalog.find(entry => entry.group === 'Tarih').keys, ['Season', 'Order Code'], 'hazır Season kendi başlığında listelenir');
+    const other = catalog.find(entry => entry.group === '__qfgOther__');
+    assert.ok(other && other.keys.includes('Priority') && other.keys.includes('__f_fc_a'), 'katalogda olmayan uygun sütun Diğer altında kalır, kaybolmaz');
+    const spec = QF.fieldsSpec('cp', null);
+    assert.equal(spec.label('Season'), 'Season', 'hazır başlık şeritteki adıyla görünür');
+    assert.equal(spec.label('Country'), 'Ülke');
+  } finally { delete global.BLTableFields; }
+});
+
+test('2026-12-15 · tik hazır başlığı gizler/gösterir, diğer sütunu ek başlık yapar', () => {
+  reset();
+  let renders = 0;
+  const spec = QF.fieldsSpec('cp', () => { renders += 1; });
+  assert.equal(spec.isOn('Season'), true);
+  spec.set(['Season'], false);
+  assert.deepEqual(QF.config('cp').hidden, ['season']);
+  assert.equal(spec.isOn('Season'), false);
+  spec.set(['Country'], true);
+  assert.deepEqual(QF.config('cp').extra, ['Country']);
+  spec.set(['Season', 'Country'], true);
+  assert.deepEqual(QF.config('cp'), { hidden: [], extra: ['Country'] }, 'tekrar tik yinelenmiş başlık üretmez');
+  assert.ok(renders >= 3, 'her değişiklik şeridi yeniden çizer');
+  assert.equal(spec.customized(), true);
+  spec.reset();
+  assert.deepEqual(QF.config('cp'), { hidden: [], extra: [] }, '"Varsayılana dön" hem gizlenenleri hem eklenenleri temizler');
+  assert.equal(spec.customized(), false);
+});
+
+test('2026-12-15 · ek başlık sınırı çekmecede de korunur ve SÖYLENİR', () => {
+  reset();
+  const spec = QF.fieldsSpec('cp', null);
+  const keys = Array.from({ length: QF.MAX_EXTRA + 2 }, (_, i) => `K${i}`);
+  const warning = spec.set(keys, true);
+  assert.equal(QF.config('cp').extra.length, QF.MAX_EXTRA);
+  assert.match(warning, /En çok 6 başlık eklenebilir; 2 sütun eklenmedi\./);
+  assert.match(spec.blockReason('Country'), /En çok 6 başlık eklenebilir/);
+  assert.equal(spec.blockReason('Season'), '', 'hazır başlıklar sınıra takılmaz');
+  assert.equal(spec.blockReason('K0'), '', 'seçili ek başlık kaldırılabilir');
+  assert.match(spec.footNote(), /6\/6/);
 });
 
 test('v7.36 · ayar KİŞİSELDİR ve kullanıcı çalışma alanına yazılır', () => {
@@ -272,7 +325,8 @@ test('v7.36 · ayar KİŞİSELDİR ve kullanıcı çalışma alanına yazılır'
 });
 
 test('v7.36 · "Varsayılana dön" hem gizlenenleri hem eklenenleri temizler', () => {
-  assert.match(QFG, /hidden\.clear\(\); extra\.length = 0; apply\(\); render\(\);/);
+  // Davranış yukarıdaki 2026-12-15 testinde çalıştırılarak doğrulanır.
+  assert.match(QFG, /reset\(\) \{ commit\(\{ hidden: \[\], extra: \[\] \}\); \}/);
 });
 
 test('v7.36 · başlık çıkarmanın veri silmediği kullanıcıya yazılır (§142)', () => {

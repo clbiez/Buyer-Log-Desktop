@@ -14,6 +14,7 @@ test('v10.60 Koleksiyon onay sütunlarının açıklaması aktif dilde kalır', 
 
   assert.match(render, /const confirmedPriceFilterHint=appLang==='en'\?'Set with the approval check in the price cell':'Fiyat hücresindeki onay tikiyle belirlenir';/);
   assert.match(render, /d\.kind==='confirmedName'[\s\S]*?title="\$\{escapeHtml\(confirmedPriceFilterHint\)\}"/);
-  assert.match(render, /d\.kind==='confirmedPrice'\) return `<th data-kcol="\$\{d\.k\}" title="\$\{escapeHtml\(confirmedPriceFilterHint\)\}"/);
+  // 2026-12-15: başlık filtre düğmesi (fiyat onayı + fiyat değerleri) için ek nitelikler eklendi; açıklama aynı kalır.
+  assert.match(render, /d\.kind==='confirmedPrice'\) return `<th data-kcol="\$\{d\.k\}"[^>]*title="\$\{escapeHtml\(confirmedPriceFilterHint\)\}"/);
   assert.doesNotMatch(render, /L\('Fiyat hücresindeki onay tikiyle belirlenir'\)/);
 });

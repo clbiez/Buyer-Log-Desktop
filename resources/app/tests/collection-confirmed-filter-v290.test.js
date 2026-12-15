@@ -25,11 +25,13 @@ test('Collection Conf. Manufacturer exposes a working synthetic value filter', (
 // en iyi teklife (kolBestPricing) düşen bir sarmalayıcı (app-main.js:17362-17367).
 // Yani filtre artık eskisinden de DAHA ÇOK "ekranda görünen" değeri yansıtıyor.
 test('Conf. Manufacturer filtering uses the displayed effective approval, not stale raw row data', () => {
-  const accessorStart = html.indexOf('function kolFilterValue(row,key){');
+  // 2026-12-15: kural kolFilterValueReader'da (sütun başına bir kez çözülür); kolFilterValue ona devreder.
+  const accessorStart = html.indexOf('function kolFilterValueReader(key){');
   const accessorEnd = html.indexOf('function kolFilterMeta(key){', accessorStart);
   const accessor = html.slice(accessorStart, accessorEnd);
   assert.match(accessor, /const display=kolConfirmedDisplay\(row\)/);
   assert.match(accessor, /return display\?norm\(display\.name\):''/);
+  assert.match(accessor, /function kolFilterValue\(row,key\)\{return kolFilterValueReader\(key\)\(row\);\}/);
   assert.doesNotMatch(accessor, /row\.confirmedManufacturer/);
 });
 
