@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. LFL birden fazla dönemle (ör. W7 → W6 → W5) ve Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır; sezonun ayları sezon seçiminin altında uyarılarla seçilir.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. LFL compares more than two periods (e.g. W7 → W6 → W5) and multi-dimensional scenarios by sub-breakdown; season months are chosen right below the season, with warnings."
   },
   "changes": [
     {
@@ -139,6 +139,101 @@
       "body": {
         "tr": "Yarım kalmış bir kayıt izi okunamadığında sunucu, uygulama yeniden başlatılana kadar CP düzenlemelerini (Ex-F. revizesi dahil) kaydedemiyordu; değer ekranda görünüp yeniden açılışta kayboluyordu. Sunucu artık okunamayan izi silmeden karantinaya alır ve kayda devam eder. Ağ ya da sunucu hatasında düzenleme unutulmaz: otomatik olarak yeniden denenir, bekleyen kayıt varken sekmeyi kapatmak uyarı verir ve kayıt tamamlanınca bildirilir.",
         "en": "When an unfinished write record could not be read, the server could not save CP edits (including Ex-F. revisions) until the app was restarted; the value stayed on screen and disappeared after reopening. The server now quarantines the unreadable record without deleting it and continues saving. On a network or server error the edit is no longer forgotten: it is retried automatically, closing the tab warns while a save is pending, and you are notified when it is saved."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-multi-period-chain",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL birden fazla dönemle kıyaslanır (ör. W7 → W6 → W5)",
+        "en": "LFL compares more than two periods (e.g. W7 → W6 → W5)"
+      },
+      "body": {
+        "tr": "Dönemler alanındaki Kıyas Dönemi Ekle düğmesiyle zincire en fazla üç kıyas dönemi eklenir; her yeni dönem bir önceki sezonla başlar. Dönem Zinciri kartı her adımın LFL değişimini (W7/W6, W6/W5) ve güncel dönemle son dönem arasındaki doğrudan ve zincirleme toplamı gösterir. Kırılım tablosuna her ek dönem için ağırlıklı değer, adım değişimi ve adet sütunları eklenir; Excel özetine de aynı dönemler yazılır. Adımlar ana raporla aynı kuralı kullanır: yalnız iki dönemde de bulunan kırılımlar kıyaslanır.",
+        "en": "Add Comparison Period in the Periods area adds up to three comparison periods to the chain; each new period starts with the previous season. The Period Chain card shows the LFL change of every step (W7/W6, W6/W5) and the direct and chained total between the current and the last period. The breakdown table gains weighted value, step change and unit columns for every extra period, and the Excel summary lists the same periods. Steps follow the main report rule: only breakdowns present in both periods are compared."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-period-month-chips",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "Sezonun ayları sezon seçiminin hemen altında, uyarılarla",
+        "en": "Season months right below the season choice, with warnings"
+      },
+      "body": {
+        "tr": "Her dönem kartında sezonun ayları çip olarak listelenir; çipin altındaki çubuk ayın sezon adedindeki payını gösterir, payı %5'in altındaki aylar taşma ayı olarak soluk görünür. Ay seçilmezse sezonun tüm aylarının dahil olduğu açıkça yazılır; Tümü ve Ana aylar kısayolları ve Shift ile aralık seçimi vardır. Kıyas dönemleri varsayılan olarak güncel ayları sezonlar arasındaki yıl farkı kadar kaydırarak eşler (Güncelle eşle); elle ay seçilince eşleme kapanır. Veri olmayan ay, farklı takvim ayı, farklı tarih alanı veya kapsam farkı kartın altında uyarı olarak görünür. 1 Yıl Öncesini Seç düğmesi Dönemler başlığına taşındı ve tüm zinciri yıllara göre eşler.",
+        "en": "Each period card lists the season months as chips; the bar under a chip shows the month's share of season units, and months below 5% appear faded as spill-over months. When no month is selected, the card says that all months of the season are included; All and Core months shortcuts and Shift range selection are available. Comparison periods match the current months shifted by the year gap between the seasons by default (Match current); choosing months by hand turns matching off. A month without data, a different calendar month, a different date field or a scope difference is shown as a warning under the card. Match Previous Year moved to the Periods header and aligns the whole chain year by year."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-scenario-sub-breakdowns",
+      "type": "feature",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır",
+        "en": "Multi-dimensional scenarios are compared by sub-breakdown"
+      },
+      "body": {
+        "tr": "Bağımsız senaryolar tablosunda Senaryo özeti ve Alt kırılımlar görünümleri arasında geçiş yapılır. Alt kırılımlar görünümünde her satır bir kırılım değeridir (varsayılan analiz kırılımı; MAG, Klasman, Üretici, Ülke gibi tek boyut da seçilebilir) ve her senaryo için güncel ve kıyas ağırlıklı değer, LFL değişimi ve adet yan yana görünür. Toplam satırı görünür satırların LFL değeridir; analiz kırılımında ve tablo filtresi yokken senaryo kartıyla aynıdır. Kopyala ve Excel'e Aktar aynı toplamı kullanır.",
+        "en": "The independent scenarios table switches between Scenario summary and Sub-breakdowns. In Sub-breakdowns every row is a breakdown value (the analysis breakdown by default; a single dimension such as MAG, Classification, Manufacturer or Country can be chosen) and every scenario shows current and comparison weighted value, LFL change and units side by side. The Total row is the LFL of the visible rows; with the analysis breakdown and no table filter it equals the scenario card. Copy and Export Excel use the same total."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-english-scope-texts",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL kapsam ve ay metinleri İngilizce arayüzde çevrilir",
+        "en": "LFL scope and month texts are translated in the English UI"
+      },
+      "body": {
+        "tr": "İngilizce arayüzde Analiz Kapsamı kartları, sipariş/model/adet metinleri ve ay adları Türkçe kalıyordu; artık seçili dile göre yazılır.",
+        "en": "In the English UI the Analysis Scope cards, order/model/unit texts and month names stayed in Turkish; they now follow the selected language."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-insight-extremes-volume",
+      "type": "fix",
+      "module": {
+        "tr": "LFL",
+        "en": "LFL"
+      },
+      "title": {
+        "tr": "LFL içgörüleri artışı iyileşme diye adlandırmaz, hacim oranını doğru yazar",
+        "en": "LFL insights no longer call an increase an improvement and show the true volume ratio"
+      },
+      "body": {
+        "tr": "Bütün kırılımlarda fiyat artmışken en düşük artış \"en yüksek fiyat iyileşmesi\" diye yazılıyordu; artık yalnız fiyatı düşen kırılım iyileşme sayılır, yoksa bu açıkça belirtilir ve en düşük artış kendi adıyla verilir. Kıyas dönemi hacmi güncelden büyük olduğunda oran %100'de kesiliyordu; artık gerçek oran (ör. %130) yazılır.",
+        "en": "When every breakdown had a higher price, the smallest increase was labelled the \"largest price improvement\"; now only breakdowns with a lower price count as improvements, the absence is stated and the smallest increase is named as such. When the comparison volume was larger than the current one the ratio was capped at 100%; the true ratio (e.g. 130%) is now shown."
       },
       "visual": {
         "kind": "none"
