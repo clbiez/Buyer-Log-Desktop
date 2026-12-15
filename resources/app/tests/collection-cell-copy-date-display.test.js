@@ -75,8 +75,8 @@ test('köprü tarih sütununu ve ekran metnini verir; HTML GG/AA/YY maskesi ve x
   assert.match(APP, /dateText:\(key,value\)=>columnDateText\('koleksiyon',key,value\),/);
   assert.match(SHEET, /else if\(bridge\(\)\?\.dateFormat\?\.\(key\)==='date'\)dateColumns\.push\(c-bounds\.c1\);/);
   const html = TableExport.toSafeHTML({ headers: ['Ex-Factory Date', 'Note'], rows: [['05.04.27', 'a']] }, { dateColumns: [0] });
-  // Metin ekrandaki GG.AA.YY kalır; Excel x:num seri numarasını (05.04.2027) GG/AA/YY gösterir.
-  assert.match(html, /<td x:num="46482" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">05\.04\.27<\/td>/);
+  // Pano metni GG/AA/YY (ürün kararı 2026-12-15); Excel x:num seri numarasını (05.04.2027) GG/AA/YY gösterir.
+  assert.match(html, /<td x:num="46482" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">05\/04\/27<\/td>/);
   assert.doesNotMatch(html, /2027-04-05/);
   assert.doesNotMatch(html.split('<td').slice(-1)[0], /mso-number-format/);
 });

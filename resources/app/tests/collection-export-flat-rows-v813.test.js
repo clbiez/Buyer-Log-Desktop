@@ -174,7 +174,8 @@ test('Koleksiyon kopyalaması DOM üzerinden serialize EDİLMEZ', () => {
 test('Koleksiyon dışa aktarım değeri kayıttan üretilir', () => {
   const block = APP_MAIN.slice(APP_MAIN.indexOf('async function buildCollectionStyledCopy'),
     APP_MAIN.indexOf('async function buildStyledCopyFromDom'));
-  assert.match(block, /cellText:\(col,row\)=>meta\.cellText\(col,row\)/,
+  // Tarih sütununun pano metni GG/AA/YY'ye çevrilir; kaynak yine TABLE_META.
+  assert.match(block, /cellText:\(col,row\)=>\{const text=meta\.cellText\(col,row\);/,
     'hücre metni TABLE_META üzerinden kayıttan gelmeli');
   assert.match(block, /BLTableExport\.buildMatrix/);
   assert.match(block, /htmlCellText=value=>escapeHtml\(BLTableExport\.normalizeCell\(value\)\)/,

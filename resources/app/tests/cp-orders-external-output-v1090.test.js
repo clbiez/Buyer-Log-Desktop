@@ -71,10 +71,15 @@ const exportSemanticPalette = fnOf('exportSemanticPalette', {
   EXPORT_LIGHT_BODY_FG: '#101828',
 });
 
-const copyDateColumn = fnOf('copyDateColumn', {});
+const copyDateColumn = fnOf('copyDateColumn', {
+  isDateColType: t => ['date', 'exfactory', 'retail', 'retailEdit', 'instoreEdit'].includes(t),
+  columnSchemaFor: c => c.schema || null,
+});
 // Ay/Hafta tarih görünümü seçilmemiş varsayılan yol.
 const tableDateColumnHasCustomFormat = () => false;
-const copyDateCell = fnOf('copyDateCell', { copyDateColumn, tableDateColumnHasCustomFormat });
+const copyDateColumnFor = fnOf('copyDateColumnFor', { copyDateColumn, tableDateColumnHasCustomFormat });
+const copyDateCell = fnOf('copyDateCell', { copyDateColumnFor });
+const copyDateText = fnOf('copyDateText', { copyDateColumnFor, BLTableExport });
 const cellStyleFor = fnOf('cellStyleFor', {
   exportSemanticPalette,
   isTurkeyCountry: country => norm(country) === 'Türkiye',
@@ -117,6 +122,21 @@ test('v10.90 cellStyleFor aynı paletten okur ve Excel sayı biçimini korur', (
   const money = cellStyleFor({ k: 'FOB ($)', type: 'money' }, { Country: 'Çin' }, null);
   assert.match(money, /text-align:right;/);
   assert.match(money, /mso-number-format:'\\\$#,##0\.00';/);
+});
+
+test('veri tabanı sütunu: değer biçimi Tarih panoya GG/AA/YY + tarih maskesi; Ay ve tarih-saat metin kalır', () => {
+  const dateCol = { k: '__CPX_d', type: 'ro', modelCustom: true, schema: { dataType: 'date' } };
+  const monthCol = { k: '__CPX_m', type: 'ro', modelCustom: true, schema: { dataType: 'month' } };
+  const dateTimeCol = { k: '__CPX_t', type: 'ro', modelCustom: true, schema: { dataType: 'datetime' } };
+  assert.equal(copyDateText(dateCol, 'cp', '05.12.26'), '05/12/26');
+  assert.equal(copyDateCell(dateCol, 'cp', '05.12.26'), '05.12.26');
+  assert.match(cellStyleFor(dateCol, {}, null, 'cp'), new RegExp(`mso-number-format:'${BLTableExport.MSO_DATE_FORMAT.replace(/\\/g, '\\\\')}';`));
+  for (const col of [monthCol, dateTimeCol]) {
+    assert.equal(copyDateColumnFor(col, 'cp'), false);
+    assert.equal(copyDateText(col, 'cp', col === monthCol ? 'ŞUBAT 2025' : '05.12.26 10:30'), col === monthCol ? 'ŞUBAT 2025' : '05.12.26 10:30');
+    assert.match(cellStyleFor(col, {}, null, 'cp'), /mso-number-format:'\\@';/);
+  }
+  assert.equal(copyDateText({ k: 'OPD', type: 'date' }, 'cp', '05.12.26'), '05/12/26');
 });
 
 // --------------------------------------------------- kanonik görsel kimliği
@@ -203,6 +223,7 @@ function copyBuilderFor(records, cols, images, probe) {
     cpOrdersRecordImageCopyCells: imageRuntime(images, probe),
     cellStyleFor,
     copyDateCell,
+    copyDateText,
     escapeHtml,
     _COPY_BORDER: COPY_BORDER,
     EXPORT_LIGHT_HEADER_BG: '#F2F4F7',

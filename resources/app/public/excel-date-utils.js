@@ -59,24 +59,36 @@
     return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
   }
 
+  /* Sayısal gün-ay-yıl metni (5.12.26, 05/12/2026, 05-12-26 10:30) Buyer Log'da
+     HER ZAMAN gün-önce okunur; iki haneli yıl 70 ve üstü 19xx, altı 20xx'tir.
+     match: metin bu biçimde mi; parts: geçerli takvim günü ya da null (ör.
+     12/31/26, 31.02.2026). match=true ve parts=null iken çağıran new Date /
+     Date.parse'a DÜŞMEMELİDİR: JS bu metni ay-önce okur ("05.12.26" → 12 Mayıs).
+     Tek kural burada; tarih okuyan modüller (OAB, üretici kartı, FX, Backlog
+     grafik, Excel içe aktarma, Overview akışı) bunu çağırır. */
+  function numericDayFirst(value) {
+    const text = String(value == null ? '' : value).trim();
+    if (!/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text)) return { match: false, parts: null };
+    const m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:[T\s].*)?$/);
+    if (!m) return { match: true, parts: null };
+    const yy = Number(m[3]);
+    const year = m[3].length === 2 ? (yy >= 70 ? 1900 + yy : 2000 + yy) : yy;
+    const month = Number(m[2]), day = Number(m[1]);
+    return { match: true, parts: validDateParts(year, month, day) ? { year, month, day } : null };
+  }
+
   function parseDate(value) {
     if (value instanceof Date) return isNaN(value) ? null : new Date(value.getFullYear(), value.getMonth(), value.getDate());
     if (value == null || value === '') return null;
     if (typeof value === 'number' && Number.isFinite(value)) return null; // already an Excel serial or a numeric value
     const text = String(value).trim();
     if (!text) return null;
-    let match = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
+    const match = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
     if (match) return validDateParts(Number(match[1]), Number(match[2]), Number(match[3]));
-    match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[T\s].*)?$/);
-    if (match) return validDateParts(Number(match[3]), Number(match[2]), Number(match[1]));
-    match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2})(?:[T\s].*)?$/);
-    if (match) {
-      const yy = Number(match[3]);
-      return validDateParts(yy >= 70 ? 1900 + yy : 2000 + yy, Number(match[2]), Number(match[1]));
-    }
-    // Sayısal gün/ay/yıl biçimi yukarıda gün-önce okunur. Buraya düşen benzeri
-    // (ör. "12/31/26 10:30") new Date'e verilmez: JS onu ay-önce okur.
-    if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text)) return null;
+    // Sayısal gün/ay/yıl gün-önce okunur; geçersizse (ör. "12/31/26") new Date'e
+    // verilmez: JS onu ay-önce okur.
+    const dayFirst = numericDayFirst(text);
+    if (dayFirst.match) return dayFirst.parts ? validDateParts(dayFirst.parts.year, dayFirst.parts.month, dayFirst.parts.day) : null;
     const parsed = new Date(text);
     return isNaN(parsed) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
   }
@@ -432,6 +444,7 @@
     isPeriodOnlyHeader,
     isDateHeader,
     parseDate,
+    numericDayFirst,
     MIDNIGHT_SNAP_MS,
     snapReadDate,
     repairReadDateCells,

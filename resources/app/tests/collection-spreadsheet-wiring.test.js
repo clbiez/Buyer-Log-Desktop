@@ -84,7 +84,8 @@ test('Ctrl+C gives spreadsheet range priority before business-row Copy button',(
   assert.match(copy,/BLCollectionSpreadsheet\?\.handleCopyShortcut/);
   assert.ok(copy.indexOf('handleCopyShortcut')<copy.indexOf('blActiveCopyButton();'));
   assert.match(sheet,/function selectedClipboard\(/);
-  assert.match(sheet,/exporter\.toTSV\(safe\)/);
+  // Tarih sütunları düz metinde de GG/AA/YY (ürün kararı 2026-12-15).
+  assert.match(sheet,/exporter\.toTSV\(safe,\{includeHeaders,dateColumns\}\)/);
   // Güvenli HTML aynı matristen üretilir; Ay/Hafta görünümündeki tarih sütunları metin,
   // GG.AA.YY sütunları dd.mm.yy maskeli tarih işaretlenir.
   assert.match(sheet,/exporter\.toSafeHTML\(safe,\{includeHeaders,textColumns,dateColumns\}\)/);

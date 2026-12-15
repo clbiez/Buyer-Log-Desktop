@@ -725,6 +725,15 @@ function reportCellText(col,row){
   if(!col||!row)return '';
   return (col.lines?col.lines.flat():col.fields||[col]).map(field=>clean(textValue(field,row))).filter(text=>text&&text!=='—').join(' · ');
 }
+/* Tek alanlı tarih hücresi panoya gerçek tarih gider: metin GG/AA/YY, Excel'de
+   x:num + GG/AA/YY. Ekran metni sayısal tarih değilse (saat, birleşik, özel
+   biçim) hücre metin kalır. Diğer hücreler tipsiz (null) gider. */
+function clipboardDateValue(col,row){
+  if(!col||col.lines||(Array.isArray(col.fields)&&col.fields.length>1))return null;
+  const value=excelValueOf(col,row);
+  if(!(value instanceof Date)||Number.isNaN(value.getTime()))return null;
+  return root.BLTableExport?.dateSerial?.(reportCellText(col,row))!=null?{v:value}:null;
+}
 async function writeClipboard(html,plain){
   if(typeof root.BLCopyRichToClipboard==='function')return root.BLCopyRichToClipboard(html,plain);
   try{await root.navigator.clipboard.writeText(plain);return true;}catch(_){return false;}
@@ -744,6 +753,7 @@ function registerClipboard(){
     columnId:col=>col&&col.key,
     header:col=>col&&col.label||'',
     value:(row,col)=>reportCellText(col,row),
+    cellValue:(row,col)=>clipboardDateValue(col,row),
     exporter:root.BLTableExport,
     copy:async(matrix,range,_state,options={})=>{
       const payload=grid.serialize(matrix,root.BLTableExport,options),ok=await writeClipboard(payload.html,payload.plain),size=grid.selectionSize(range);

@@ -132,13 +132,16 @@
       .replace(/[İŞÇÖÜĞ]/g,ch=>map[ch]||ch)
       .replace(/[^A-Z0-9]+/g,' ').replace(/\s+/g,' ').trim();
   }
+  let datesApi=null;
   function parseDate(value) {
     try {
       if (DATE_DIMENSION && typeof DATE_DIMENSION.parseDate==='function') {
         const parsed=DATE_DIMENSION.parseDate(value);
         if (parsed instanceof Date && !isNaN(parsed)) return parsed;
       }
-      const helper=root.BLExcelDates && root.BLExcelDates.parseDate;
+      // Gün-önce tarih kuralı tek yerde (BLExcelDates); Node'da modülden alınır.
+      const dates=datesApi || (datesApi=root.BLExcelDates || (typeof require==='function' ? (()=>{try{return require('./excel-date-utils.js');}catch(_){return null;}})() : null));
+      const helper=dates && dates.parseDate;
       if (typeof helper === 'function') {
         const parsed=helper(value);
         if (parsed instanceof Date && !isNaN(parsed)) return parsed;
@@ -149,8 +152,8 @@
     const text=String(value).trim();
     let m=text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
     if (m) { const d=new Date(+m[1],+m[2]-1,+m[3]); return isNaN(d)?null:d; }
-    m=text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
-    if (m) { const d=new Date(+m[3],+m[2]-1,+m[1]); return isNaN(d)?null:d; }
+    // Sayısal gün-ay-yıl gün-önce okunur ya da çözülmez; new Date onu ay-önce okurdu.
+    if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text)) return null;
     const d=new Date(text); return isNaN(d)?null:new Date(d.getFullYear(),d.getMonth(),d.getDate());
   }
   function parseNumber(value) {

@@ -120,8 +120,12 @@ test('tarih sütunu kayıttan gerçek Excel tarihi olarak yazılır (GG/AA/YY)',
   assert.equal(cell(el('td', [], ['TBD']), { palette, dateValue: 'TBD' }).v, 'TBD');
 });
 
-test('CP/Orders dışa aktarımı yerleşik tarih sütunlarına kayıt değerini verir', () => {
+test('CP/Orders dışa aktarımı tarih sütunlarına (yerleşik + değer biçimi Tarih veri tabanı) kayıt değerini verir', () => {
   const block = APP.slice(APP.indexOf('async function exportStyledDomTable'), APP.indexOf('async function exportCpTableWithLightTheme'));
-  assert.match(block, /const dateColumnKeys=new Set\(\[\.\.\.columnByKey\.values\(\)\]\.filter\(column=>!column\.modelCustom&&isDateColType\(column\.type\)\)/);
+  assert.match(block, /const dateColumnKeys=new Set\(\[\.\.\.columnByKey\.values\(\)\]\.filter\(column=>copyDateColumn\(column\)\)/);
+  // Kural tek yerde: yerleşik tarih tipleri + yalnız dataType 'date' veri tabanı sütunu (tarih-saat metin kalır).
+  const rule = APP.slice(APP.indexOf('function copyDateColumn('), APP.indexOf('function copyDateColumnFor('));
+  assert.match(rule, /if\(isDateColType\(c\.type\)\)return true;/);
+  assert.match(rule, /c\.modelCustom&&columnSchemaFor\(c\)\?\.dataType==='date'/);
   assert.match(block, /if\(record&&column&&dateColumnKeys\.has\(column\.k\)\)cellOptions\.dateValue=record\[column\.k\];/);
 });
