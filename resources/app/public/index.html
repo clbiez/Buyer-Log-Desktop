@@ -1691,29 +1691,46 @@
   </section>
 
   <section id="view-shipping" data-ui-migrated="plan-execute">
-    <div class="toolbar" id="shipSecondaryToolbar" style="margin-bottom:10px;">
-      <button class="tbtn" id="shipExportBtn" title="Mevcut verileri orijinal Excel şablonuna doldurup indir"><svg class="ic"><use href="#i-file-export"/></svg> <span data-i18n-tr="Excel'e aktar" data-i18n-en="Export to Excel">Excel'e aktar</span></button>
-      <button class="tbtn" id="shipPlmSyncBtn" title="Eksik model görsellerini PLM'den tamamla" data-i18n-title-tr="Eksik model görsellerini PLM'den tamamla" data-i18n-title-en="Complete missing model images from PLM"><svg class="ic"><use href="#i-picture"/></svg><span>PLM SYNC</span></button>
-      <span class="count" id="shipCount"></span>
-      <span style="flex:1"></span>
-      <button class="tbtn" id="shipFreightBtn" title="Seçili satır için koli ve ağırlık bilgisinden charchable weight ve Landed navlun maliyetini hesapla" data-i18n-title-tr="Seçili satır için koli ve ağırlık bilgisinden charchable weight ve Landed navlun maliyetini hesapla" data-i18n-title-en="Calculate chargeable weight and landed freight cost for the selected row"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Navlun Hesapla" data-i18n-en="Freight Calculator">Navlun Hesapla</span></button>
-      <button class="tbtn" id="shipUpdateFxBtn" title="Seçili satırların Kur hücresini Ex-Factory ayına göre güncelle" disabled><svg class="ic"><use href="#i-coins"/></svg><span data-i18n-tr="Kur Güncelle" data-i18n-en="Update FX">Kur Güncelle</span></button>
-      <button class="tbtn" id="shipDeleteBtn" title="İşaretlenen satırları tablodan sil"><svg class="ic"><use href="#i-trash"/></svg> <span data-i18n-tr="Seçilenleri Sil" data-i18n-en="Delete Selected">Seçilenleri Sil</span></button>
-      <div class="colPanelWrap" id="shipColsWrap">
-        <button class="tbtn" id="shipColsBtn" title="Sütunlar"><svg class="ic"><use href="#i-columns-3"/></svg> Sütunlar</button>
-        <div class="colPanel" id="shipColPanel"></div>
+    <!-- Tek eylem çubuğu (CP / Koleksiyon tableActionToolbar deseni), amaca göre
+         gruplu: Geri/İleri · Navlun / Kur / Sil · Kopyala ▾ / Excel · ⋯.
+         Geri/İleri ve Kopyala ortak düğümlerdir; syncTableToolbarActions taşır.
+         Seçime bağlı işlemler seçim yokken pasiftir. Detay tablosuna ait araçlar
+         (Sütunlar / Sığdır / Dondur) tablonun kendi başlığında durur. -->
+    <div class="toolbar tableActionToolbar" id="shipTableToolbar" data-responsive-toolbar="shipping" data-overflow-menu="shipMoreMenu" data-overflow-trigger="shipMoreWrap">
+      <span class="count shipToolbarCount" id="shipCount" aria-live="polite" data-tb-overflow="never"></span>
+      <div class="tableToolbarActions" id="shipTableActions" aria-label="Nakliye Kıyaslama işlemleri" data-i18n-aria-label-tr="Nakliye Kıyaslama işlemleri" data-i18n-aria-label-en="Shipping Comparison actions">
+        <button type="button" class="tbtn" id="shipFreightBtn" title="Navlun hesapla: seçili satırlar için koli ve ağırlıktan chargeable weight ve Landed navlun; seçim yoksa serbest hesap" data-i18n-title-tr="Navlun hesapla: seçili satırlar için koli ve ağırlıktan chargeable weight ve Landed navlun; seçim yoksa serbest hesap" data-i18n-title-en="Freight calculator: chargeable weight and landed freight from carton and weight for the selected rows; standalone when nothing is selected" data-tb-priority="primary" data-tb-compact="icon"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Navlun Hesapla" data-i18n-en="Freight Calculator">Navlun Hesapla</span></button>
+        <button type="button" class="tbtn" id="shipUpdateFxBtn" title="Kur güncellemek için satır seç" data-i18n-title-tr="Kur güncellemek için satır seç" data-i18n-title-en="Select rows to update FX" disabled data-tb-priority="selection" data-tb-compact="icon"><svg class="ic"><use href="#i-coins"/></svg><span data-i18n-tr="Kur Güncelle" data-i18n-en="Update FX">Kur Güncelle</span></button>
+        <button type="button" class="tbtn actionDanger" id="shipDeleteBtn" data-action-role="danger" title="Silmek için satır seç" data-i18n-title-tr="Silmek için satır seç" data-i18n-title-en="Select rows to delete" disabled data-tb-priority="selection" data-tb-compact="icon"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n-tr="Seçilenleri Sil" data-i18n-en="Delete Selected">Seçilenleri Sil</span></button>
       </div>
-      <button class="tbtn" id="shipResetWidthsBtn" title="Kıyaslama tablosunun sütun genişliklerini varsayılana döndür" data-i18n-title-tr="Kıyaslama tablosunun sütun genişliklerini varsayılana döndür" data-i18n-title-en="Reset comparison column widths"><svg class="ic"><use href="#i-columns-3"/></svg><span data-i18n-tr="Sütunları Sıfırla" data-i18n-en="Reset Widths">Sütunları Sıfırla</span></button>
-      <div class="colPanelWrap" id="shipHiddenRowsWrap">
-        <button class="tbtn" id="shipHiddenRowsBtn" aria-expanded="false" title="Gizlenen satırları göster/geri getir" data-i18n-title-tr="Gizlenen satırları göster/geri getir" data-i18n-title-en="Show/restore hidden rows"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="Gizlenenler" data-i18n-en="Hidden">Gizlenenler</span><span id="shipHiddenCount"></span></button>
+      <button type="button" class="tbtn" id="shipExportBtn" title="Tüm satırları orijinal Nakliye Excel şablonuna (tüm sütunlar) doldurup indir" data-i18n-title-tr="Tüm satırları orijinal Nakliye Excel şablonuna (tüm sütunlar) doldurup indir" data-i18n-title-en="Download all rows in the original Shipping Excel template (all columns)" data-tb-priority="utility" data-tb-compact="icon"><svg class="ic"><use href="#i-file-export"/></svg><span data-i18n-tr="Excel'e aktar" data-i18n-en="Export to Excel">Excel'e aktar</span></button>
+      <div class="colPanelWrap" id="shipHiddenRowsWrap" data-tb-overflow="never" hidden>
+        <button type="button" class="tbtn shipHiddenChip" id="shipHiddenRowsBtn" aria-expanded="false" title="Gizlenen satırları göster/geri getir" data-i18n-title-tr="Gizlenen satırları göster/geri getir" data-i18n-title-en="Show/restore hidden rows"><span data-i18n-tr="Gizlenenler" data-i18n-en="Hidden">Gizlenenler</span><span id="shipHiddenCount"></span></button>
         <div class="colPanel" id="shipHiddenRowsPanel"></div>
       </div>
-      <button class="tbtn" id="shipCopyCompareBtn" title="Kıyaslama tablosunu Excel veya e-postaya yapıştırılabilir biçimde kopyala" data-i18n-title-tr="Kıyaslama tablosunu Excel veya e-postaya yapıştırılabilir biçimde kopyala" data-i18n-title-en="Copy the comparison table for Excel or e-mail"><svg class="ic"><use href="#i-copy"/></svg><span data-i18n-tr="Kıyası Kopyala" data-i18n-en="Copy Comparison">Kıyası Kopyala</span></button>
-      <button class="tbtn" id="shipTableToggle" title="Kart listesi uzunken tabloyu gizleyebilirsin" aria-pressed="true"><svg class="ic"><use href="#i-table"/></svg><span data-i18n-tr="Tabloyu Gizle" data-i18n-en="Hide Table">Tabloyu Gizle</span></button>
+      <div class="toolbarMoreWrap" id="shipMoreWrap" data-tb-priority="pinned" data-tb-overflow="never">
+        <button type="button" class="tbtn" id="shipMoreBtn" title="Daha fazla işlem" data-i18n-title-tr="Daha fazla işlem" data-i18n-title-en="More actions" aria-haspopup="true" aria-expanded="false"><svg class="ic"><use href="#i-dots"/></svg></button>
+        <div class="toolbarMoreMenu" id="shipMoreMenu" hidden>
+          <button type="button" class="tbtn" id="shipPlmSyncBtn" title="Eksik model görsellerini PLM'den tamamla" data-i18n-title-tr="Eksik model görsellerini PLM'den tamamla" data-i18n-title-en="Complete missing model images from PLM"><svg class="ic"><use href="#i-picture"/></svg><span data-i18n-tr="Eksik görselleri PLM'den tamamla" data-i18n-en="Complete missing images from PLM">Eksik görselleri PLM'den tamamla</span></button>
+          <button type="button" class="tbtn" id="shipResetWidthsBtn" title="Kıyaslama tablosunun sütun genişliklerini varsayılana döndür" data-i18n-title-tr="Kıyaslama tablosunun sütun genişliklerini varsayılana döndür" data-i18n-title-en="Reset comparison column widths"><svg class="ic"><use href="#i-columns-3"/></svg><span data-i18n-tr="Kıyas sütun genişliklerini sıfırla" data-i18n-en="Reset comparison column widths">Kıyas sütun genişliklerini sıfırla</span></button>
+        </div>
+      </div>
     </div>
-    <div id="shipEmpty" class="empty">CP Tracker'da satır işaretleyip (soldaki kutucuk) üstteki <b>Nakliye kıyasına aktar</b> butonuna basarak buraya aktarabilirsin.</div>
+    <!-- Boş durum kartı renderShipEmptyState ile (TR/EN) çizilir. -->
+    <div id="shipEmpty" class="empty"></div>
     <div id="shipContent" style="display:none">
       <div id="shipDecision" class="shipDecision" hidden></div>
+      <!-- Detay tablosu: kartlarda olmayan karar/gerekçe ve şablon alanları. Başlık
+           tabloyu açar/kapatır; tabloya ait araçlar yalnız burada durur. -->
+      <div class="shipDetailHead" id="shipDetailHead">
+        <button type="button" class="shipDetailToggle" id="shipTableToggle" aria-expanded="true" aria-controls="shipTablePanel" title="Detay tablosunu aç/kapat" data-i18n-title-tr="Detay tablosunu aç/kapat" data-i18n-title-en="Show/hide the detail table"><svg class="ic shipDetailChevron" aria-hidden="true"><use href="#i-chevron-down"/></svg><span class="shipDetailTitle" data-i18n-tr="Detay ve karar alanları" data-i18n-en="Details and decision fields">Detay ve karar alanları</span><span class="shipDetailMeta" id="shipDetailMeta"></span></button>
+        <div class="shipDetailTools" id="shipDetailTools">
+          <div class="colPanelWrap" id="shipColsWrap">
+            <button type="button" class="tbtn" id="shipColsBtn" title="Detay tablosunun sütunları" data-i18n-title-tr="Detay tablosunun sütunları" data-i18n-title-en="Detail table columns" aria-expanded="false"><svg class="ic"><use href="#i-checklist"/></svg><span data-i18n-tr="Sütunlar" data-i18n-en="Columns">Sütunlar</span></button>
+            <div class="colPanel" id="shipColPanel"></div>
+          </div>
+        </div>
+      </div>
       <div class="panel" id="shipTablePanel">
         <div class="tablewrap"><table id="shipTable"><colgroup></colgroup><thead></thead><tbody id="shipTableBody"></tbody></table></div>
       </div>
@@ -2093,7 +2110,7 @@
   function activeTab(){const t=document.querySelector('nav.tabs button.active')?.dataset.tab||'overview';document.body.dataset.activeTab=t;return t;}
   document.querySelector('nav.tabs')?.addEventListener('click',()=>setTimeout(activeTab,0));activeTab();
   const initialBar=document.querySelector('.vfBar');
-  if(initialBar){const allowed=['cp','orders','shipping','koleksiyon'].includes(activeTab());initialBar.hidden=!allowed;initialBar.style.display=allowed?'flex':'none';initialBar.setAttribute('aria-hidden',allowed?'false':'true');}
+  if(initialBar){const allowed=['cp','orders','koleksiyon'].includes(activeTab());initialBar.hidden=!allowed;initialBar.style.display=allowed?'flex':'none';initialBar.setAttribute('aria-hidden',allowed?'false':'true');}
   // Backlog picker initialization is owned by app-main after all backlog constants
   // are ready; do not read its lexical bindings from this inline bootstrap script.
   // Pivot indentation is rendered by the tree component itself.
