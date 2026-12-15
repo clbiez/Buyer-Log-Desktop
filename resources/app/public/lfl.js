@@ -185,7 +185,10 @@
     asas:asasColumnsState(),
     trial:{enabled:false,items:new Map(),rows:[],scope:null,pendingCorrections:new Map()},
     filters:Object.fromEntries(FILTER_DIMS.map(k=>[k,new Set()])),
-    periods:{current:{dateField:'inStore'},compare:{dateField:'inStore'}},
+    periods:{current:{dateField:'inStore'},compare:{dateField:'inStore'}}, // compare.auto yoksa otomatik eşleme açıktır (auto!==false)
+    // Çok dönemli LFL: Kıyas 1'den sonraki kıyas dönemleri (W7 → W6 → W5 …). Kıyas 1 eski
+    // "Kıyas" tarafıdır (lflCompareSeason + filters.compareMonth); iki dönemli yollar onu kullanır.
+    extraPeriods:[],
     showFabricDetails:false,
     lflMethod:'fisher',
     // Kıyas alanı: varsayılan FOB; diğer alanlar BLLflCalculationEngine.METRICS'tedir.
@@ -197,8 +200,8 @@
     excludeNonDtr:false,
     breakdown:[...window.BLLflCalculationEngine.DEFAULT_BREAKDOWN],
     sort:{key:'qty',dir:-1},analysis:null,
-    tableViews:{group:emptyTableView('qty',-1),manufacturer:emptyTableView('currentQty',-1),customCompare:emptyTableView('currentQty',-1),splitCurrent:emptyTableView(),splitCompare:emptyTableView()},
-    customCompare:{loaded:false,seeded:false,dimensions:['mag'],values:{},reference:'',sort:'priceChange',dir:1,scenarios:[],editingId:'',legacySaved:null},
+    tableViews:{group:emptyTableView('qty',-1),manufacturer:emptyTableView('currentQty',-1),customCompare:emptyTableView('currentQty',-1),scenarioBreakdown:emptyTableView('s0q',-1),splitCurrent:emptyTableView(),splitCompare:emptyTableView()},
+    customCompare:{loaded:false,seeded:false,view:'summary',matrixDim:'',dimensions:['mag'],values:{},reference:'',sort:'priceChange',dir:1,scenarios:[],editingId:'',legacySaved:null},
   };
   function trialDisablesBrandDirectorate(){
     return !!(state.trial.enabled&&state.trial.items&&state.trial.items.size);
@@ -323,7 +326,7 @@
     return {};
   }
   function saveFilters(){
-    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails,metric:lflEngine.normalizeMetric(state.metric),excludeNonDtr:!!state.excludeNonDtr,lflMethod:normalizeLflMethod(state.lflMethod)};
+    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),...periodChainSnapshot(),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails,metric:lflEngine.normalizeMetric(state.metric),excludeNonDtr:!!state.excludeNonDtr,lflMethod:normalizeLflMethod(state.lflMethod)};
     FILTER_DIMS.forEach(dim=>{data[dim]=[...state.filters[dim]];});
     try{BLStorage.setItem(STORAGE_KEY,JSON.stringify(data));}catch(e){}
   }
@@ -357,6 +360,8 @@
       }
       if(CUSTOM_COMPARE_SORTS.includes(saved.sort)||['scope','currentFob','previousFob'].includes(saved.sort))state.customCompare.sort=saved.sort;
       if(saved.dir===1||saved.dir===-1)state.customCompare.dir=saved.dir;
+      if(saved.view==='breakdown')state.customCompare.view='breakdown';
+      if(typeof saved.matrixDim==='string'&&(!saved.matrixDim||SCENARIO_MATRIX_DIMS.includes(saved.matrixDim)))state.customCompare.matrixDim=saved.matrixDim;
       if(migrated)saveCustomCompare();
     }catch(e){}
   }
@@ -541,11 +546,11 @@
   function saveCustomCompare(){
     const values={};state.customCompare.dimensions.forEach(dim=>{values[dim]=[...(state.customCompare.values[dim]||new Set())];});
     const scenarios=(state.customCompare.scenarios||[]).map((item,index)=>serializeComparisonScenario(item,index));
-    try{BLStorage.setItem(CUSTOM_COMPARE_KEY,JSON.stringify({version:4,scenariosSeeded:state.customCompare.scenariosSeeded===true,scenarios,dimensions:[...state.customCompare.dimensions],values,reference:state.customCompare.reference,sort:state.customCompare.sort,dir:state.customCompare.dir}));}catch(e){}
+    try{BLStorage.setItem(CUSTOM_COMPARE_KEY,JSON.stringify({version:4,scenariosSeeded:state.customCompare.scenariosSeeded===true,scenarios,dimensions:[...state.customCompare.dimensions],values,reference:state.customCompare.reference,sort:state.customCompare.sort,dir:state.customCompare.dir,view:state.customCompare.view==='breakdown'?'breakdown':'summary',matrixDim:state.customCompare.matrixDim||''}));}catch(e){}
   }
   function readySave(items){try{BLStorage.setItem(READY_FILTERS_KEY,JSON.stringify(items));}catch(e){}}
   function currentFilterSnapshot(){
-    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails};
+    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails,...periodChainSnapshot()};
     FILTER_DIMS.forEach(dim=>{data[dim]=[...state.filters[dim]];});return data;
   }
   function closeReadyPanel(){const panel=$('lflReadyFiltersPanel'),btn=$('lflReadyFiltersBtn');if(panel)panel.hidden=true;if(btn)btn.setAttribute('aria-expanded','false');}
@@ -560,12 +565,13 @@
     const valid=[...new Set(savedBreakdown.filter(isValidBreakdownDim))].slice(0,MAX_BREAKDOWN_LEVELS);if(valid.length)state.breakdown=valid;
     if(typeof item.showFabricDetails==='boolean')state.showFabricDetails=item.showFabricDetails;
     FILTER_DIMS.forEach(dim=>{state.filters[dim]=new Set((Array.isArray(item[dim])?item[dim]:[]).filter(isUsableValue).map(String));});
+    restorePeriodChain(item,seasons);
     pruneFilters();closePanels();closeBreakdownPanel();closeReadyPanel();saveFilters();render();
     if(window.showToast)showToast(isEn()?'Ready filter applied.':'Hazır filtre uygulandı.');
   }
   function renderReadyPanel(){
     const panel=$('lflReadyFiltersPanel');if(!panel)return;const items=readyLoad();
-    panel.innerHTML=`<div class="lflReadyHead"><strong>${isEn()?'Ready Filters':'Hazır Filtreler'}</strong><button type="button" class="lflReadySave" data-ready-save><svg class="ic"><use href="#i-star"/></svg>${isEn()?'Save Current':'Mevcut Filtreyi Kaydet'}</button></div><div class="lflReadyNameEditor" data-ready-editor hidden><input class="lflReadyNameInput" data-ready-name type="text" maxlength="80" autocomplete="off" aria-label="${isEn()?'Ready filter name':'Hazır filtre adı'}" placeholder="${isEn()?'Filter name':'Filtre adı'}"><button type="button" class="lflReadyNameAction" data-ready-confirm>${isEn()?'Save':'Kaydet'}</button><button type="button" class="lflReadyNameAction" data-ready-cancel>${isEn()?'Cancel':'İptal'}</button></div><div class="lflReadyList">${items.length?items.map((item,i)=>`<div class="lflReadyItem"><button type="button" class="lflReadyApply" data-ready-apply="${i}" title="${esc(item.name)}"><span>${esc(item.name)}</span><small>${esc([item.currentSeason,item.compareSeason].filter(Boolean).join(' → '))}</small></button><button type="button" class="lflReadyDelete" data-ready-delete="${i}" title="${isEn()?'Delete':'Sil'}"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join(''):`<div class="lflReadyEmpty">${isEn()?'No saved filters yet.':'Henüz kayıtlı filtre yok.'}</div>`}</div>`;
+    panel.innerHTML=`<div class="lflReadyHead"><strong>${isEn()?'Ready Filters':'Hazır Filtreler'}</strong><button type="button" class="lflReadySave" data-ready-save><svg class="ic"><use href="#i-star"/></svg>${isEn()?'Save Current':'Mevcut Filtreyi Kaydet'}</button></div><div class="lflReadyNameEditor" data-ready-editor hidden><input class="lflReadyNameInput" data-ready-name type="text" maxlength="80" autocomplete="off" aria-label="${isEn()?'Ready filter name':'Hazır filtre adı'}" placeholder="${isEn()?'Filter name':'Filtre adı'}"><button type="button" class="lflReadyNameAction" data-ready-confirm>${isEn()?'Save':'Kaydet'}</button><button type="button" class="lflReadyNameAction" data-ready-cancel>${isEn()?'Cancel':'İptal'}</button></div><div class="lflReadyList">${items.length?items.map((item,i)=>`<div class="lflReadyItem"><button type="button" class="lflReadyApply" data-ready-apply="${i}" title="${esc(item.name)}"><span>${esc(item.name)}</span><small>${esc([item.currentSeason,item.compareSeason,...(Array.isArray(item.extraPeriods)?item.extraPeriods.map(p=>p&&p.season):[])].filter(Boolean).join(' → '))}</small></button><button type="button" class="lflReadyDelete" data-ready-delete="${i}" title="${isEn()?'Delete':'Sil'}"><svg class="ic"><use href="#i-trash"/></svg></button></div>`).join(''):`<div class="lflReadyEmpty">${isEn()?'No saved filters yet.':'Henüz kayıtlı filtre yok.'}</div>`}</div>`;
     const editor=panel.querySelector('[data-ready-editor]'),nameInput=panel.querySelector('[data-ready-name]');
     const hideNameEditor=()=>{if(!editor)return;editor.hidden=true;if(nameInput)nameInput.value='';};
     const saveNamedFilter=()=>{
@@ -588,7 +594,9 @@
   function seasonSort(a,b){return BLBusinessRules.compareSeasonNumberThenLetter(a,b);}
   function previousSeason(current,seasons){return BLBusinessRules.previousSeasonByPrefix(current,seasons);}
   function unique(values){return [...new Set((values||[]).filter(isUsableValue))].sort(BLBusinessRules.compareChronologicalValues);}
-  function monthLabel(value){const m=norm(value).match(/^(\d{4})-(\d{2})$/);return m?`${MONTH_NAMES[Number(m[2])-1]||m[2]} ${m[1]}`:value;}
+  function monthLabel(value){const m=norm(value).match(/^(\d{4})-(\d{2})$/);return m?`${(isEn()?MONTH_NAMES_EN:MONTH_NAMES)[Number(m[2])-1]||m[2]} ${m[1]}`:value;}
+  // YYYY-AA kodunun bir sonraki takvim ayı (Ara → ertesi yıl Oca).
+  function nextMonthCode(value){const m=norm(value).match(/^(\d{4})-(\d{2})$/);if(!m)return value;const index=Number(m[1])*12+Number(m[2]);return `${Math.floor(index/12)}-${String(index%12+1).padStart(2,'0')}`;}
   function shiftMonth(value,amount){const m=norm(value).match(/^(\d{4})-(\d{2})$/);return m?`${Number(m[1])+amount}-${m[2]}`:value;}
   function filterMetaLabel(dim){
     if(MONTH_DIMS.includes(dim)){const prefix=dim==='currentMonth'?(isEn()?'Current':'Güncel'):(isEn()?'Comparison':'Kıyas');return `${prefix} ${dateFieldLabel(dateFieldForDim(dim))}`;}
@@ -597,6 +605,223 @@
   function displayFilterValue(dim,value){
     if(dim==='plmArtwork'&&isEn())return plmArtworkEnIndex.get(norm(value))||value;
     return FILTER_META[dim]?.month?monthLabel(value):value;
+  }
+  /* ===================== DÖNEM ŞERİDİ · ÇOK DÖNEMLİ LFL =====================
+     Güncel dönem + en fazla MAX_COMPARE_PERIODS kıyas dönemi (W7 → W6 → W5 …).
+     Kıyas 1 eski "Kıyas" tarafıdır (lflCompareSeason + filters.compareMonth); üretici,
+     portföy, Trial ve iki dönemli Excel yolları onu kullanmaya devam eder. Ek dönemler
+     state.extraPeriods'tadır. auto=true kıyas dönemi güncel ayları, sezonlar arasındaki
+     yıl farkı kadar geri kaydırır (W7 Tem → W6 Tem → W5 Tem) ve tarih alanını güncelden
+     alır. Eşlenen ay kıyas sezonunda yoksa kapsam sessizce "tüm aylar"a genişletilmez:
+     dönem o ay için boş kalır ve kartta "veri yok" uyarısı gösterilir. */
+  const MAX_COMPARE_PERIODS=3,LOW_MONTH_SHARE=0.05;
+  const MONTH_SHORT_TR=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  const MONTH_SHORT_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const isMonthCode=value=>/^\d{4}-\d{2}$/.test(norm(value));
+  function monthShortLabel(value){const m=norm(value).match(/^(\d{4})-(\d{2})$/);return m?`${(isEn()?MONTH_SHORT_EN:MONTH_SHORT_TR)[Number(m[2])-1]||m[2]} ${m[1].slice(-2)}`:value;}
+  function calendarMonthLabel(mm){const i=Number(mm)-1;return (isEn()?MONTH_SHORT_EN:MONTH_SHORT_TR)[i]||mm;}
+  function periodId(){return `per_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`;}
+  const sameSet=(a,b)=>{const x=a instanceof Set?a:new Set(a||[]),y=b instanceof Set?b:new Set(b||[]);if(x.size!==y.size)return false;for(const v of x)if(!y.has(v))return false;return true;};
+  function seasonList(){const dims=state.meta.dimensions||{};return unique([...(dims.seasons||[]),...state.rows.map(r=>r.season)]).sort(seasonSort);}
+  /* Sezonlar arası yıl farkı: aynı önekte sezon numarası farkı (W7−W5 = 2; 6W26−6W25 = 1).
+     Önek farklıysa (ör. 6W26 ↔ 6S26) sezonların adet ağırlıklı MB ay merkezleri tam yıla
+     yakınsa o fark; değilse 0 = otomatik eşleme yapılamaz (aylar elle seçilir). */
+  const SEASON_OFFSET_CACHE=new Map();
+  function seasonYearOffset(fromSeason,toSeason){
+    if(!fromSeason||!toSeason||fromSeason===toSeason)return 0;
+    const a=seasonParts(fromSeason),b=seasonParts(toSeason);
+    if(a&&b&&a.prefix===b.prefix){const diff=a.number-b.number;return diff>0&&diff<=30?diff:0;}
+    const key=`${analysisDatasetRevision}|${state.serverRows.length}|${fromSeason}|${toSeason}`;if(SEASON_OFFSET_CACHE.has(key))return SEASON_OFFSET_CACHE.get(key);
+    const center=season=>{let sum=0,qty=0;for(const row of state.serverRows){if(row.season!==season)continue;const m=/^(\d{4})-(\d{2})$/.exec(rowPeriodMonth(row,'inStore'));const q=num(row.quantity);if(!m||!(q>0))continue;sum+=(Number(m[1])*12+Number(m[2])-1)*q;qty+=q;}return qty?sum/qty:null;};
+    const ca=center(fromSeason),cb=center(toSeason),years=ca==null||cb==null?0:(ca-cb)/12,rounded=Math.round(years),out=rounded>=1&&Math.abs(years-rounded)<=.25?rounded:0;
+    if(SEASON_OFFSET_CACHE.size>64)SEASON_OFFSET_CACHE.clear();SEASON_OFFSET_CACHE.set(key,out);return out;
+  }
+  function normalizeExtraPeriod(item){
+    const source=item&&typeof item==='object'?item:{};
+    return {id:norm(source.id)||periodId(),season:norm(source.season),dateField:normalizeDateField(source.dateField),months:new Set((Array.isArray(source.months)?source.months:[]).map(norm).filter(isMonthCode)),auto:source.auto!==false};
+  }
+  function periodChainSnapshot(){
+    return {compareAuto:state.periods.compare.auto!==false,extraPeriods:state.extraPeriods.map(p=>({id:p.id,season:p.season,dateField:normalizeDateField(p.dateField),months:[...p.months].sort(),auto:p.auto!==false}))};
+  }
+  /* Kayıttan (son durum veya Hazır Filtre) kıyas zincirini kurar. compareAuto bayrağı olmayan
+     eski kayıtta, kıyas ayları güncel ayların yıl kaydırması ise otomatik eşleme açık sayılır;
+     elle seçilmiş farklı aylar korunur. */
+  function restorePeriodChain(saved,seasons){
+    const known=new Set(seasons||seasonList()),source=saved&&typeof saved==='object'?saved:{};
+    state.extraPeriods=(Array.isArray(source.extraPeriods)?source.extraPeriods:[]).map(normalizeExtraPeriod).filter(p=>!known.size||known.has(p.season)).slice(0,MAX_COMPARE_PERIODS-1);
+    if(typeof source.compareAuto==='boolean'){state.periods.compare.auto=source.compareAuto;return;}
+    const derived=autoPeriodMonths($('lflCompareSeason')?.value||'');
+    state.periods.compare.auto=!!derived&&sameSet(derived,state.filters.compareMonth)&&normalizeDateField(state.periods.compare.dateField)===normalizeDateField(state.periods.current.dateField);
+  }
+  function autoPeriodMonths(season){
+    const offset=seasonYearOffset($('lflCurrentSeason')?.value||'',season);if(!offset)return null;
+    return new Set([...state.filters.currentMonth].filter(isMonthCode).map(m=>shiftMonth(m,-offset)));
+  }
+  function comparePeriodDescriptors(){
+    const list=[{key:'compare',id:'compare',index:1,season:$('lflCompareSeason')?.value||'',dateField:normalizeDateField(state.periods.compare.dateField),months:state.filters.compareMonth,auto:state.periods.compare.auto!==false}];
+    state.extraPeriods.forEach((p,i)=>list.push({key:'extra',id:p.id,index:i+2,season:p.season,dateField:normalizeDateField(p.dateField),months:p.months,auto:p.auto!==false,extra:p}));
+    return list;
+  }
+  function extraPeriodDescriptors(){return state.extraPeriods.map((p,i)=>({id:p.id,index:i+2,season:p.season,dateField:normalizeDateField(p.dateField),selectedPeriods:new Set(p.months)}));}
+  function syncAutoPeriods(){
+    const currentField=normalizeDateField(state.periods.current.dateField);let changed=false;
+    comparePeriodDescriptors().forEach(p=>{
+      if(!p.auto)return;const months=autoPeriodMonths(p.season);if(!months)return;
+      if(p.key==='compare'){
+        if(!sameSet(state.filters.compareMonth,months)){state.filters.compareMonth=months;changed=true;}
+        if(normalizeDateField(state.periods.compare.dateField)!==currentField){state.periods.compare.dateField=currentField;changed=true;}
+      }else{
+        if(!sameSet(p.extra.months,months)){p.extra.months=months;changed=true;}
+        if(normalizeDateField(p.extra.dateField)!==currentField){p.extra.dateField=currentField;changed=true;}
+      }
+    });
+    if(changed)syncDateFieldControls();
+    return changed;
+  }
+  /* Güncel sezon değişince kıyas sezonları bir önceki sezona zincirlenir (W7 → W6 → W5). */
+  function rechainComparePeriods(){
+    const seasons=seasonList();let previous=$('lflCompareSeason')?.value||'';
+    state.extraPeriods.forEach(p=>{const prior=previousSeason(previous,seasons);if(prior)p.season=prior;p.months=new Set();previous=p.season;});
+  }
+  function periodMonthSet(key){if(key==='current')return state.filters.currentMonth;if(key==='compare')return state.filters.compareMonth;return state.extraPeriods.find(p=>p.id===key)?.months||new Set();}
+  function setPeriodMonths(key,months){
+    const next=new Set([...months].filter(isMonthCode));
+    if(key==='current'){state.filters.currentMonth=next;return;}
+    if(key==='compare'){state.filters.compareMonth=next;state.periods.compare.auto=false;return;}
+    const p=state.extraPeriods.find(item=>item.id===key);if(p){p.months=next;p.auto=false;}
+  }
+  function setPeriodAuto(key,on){
+    if(key==='compare')state.periods.compare.auto=!!on;else{const p=state.extraPeriods.find(item=>item.id===key);if(p)p.auto=!!on;}
+  }
+  /* Ay çipleri için dönemin aylara göre adet dağılımı (paylaşılan portföy filtreleri uygulanır,
+     ay seçimi uygulanmaz). Güncel tarafta aktif Trial satırları da sayılır. */
+  const PERIOD_STATS_CACHE=new Map();
+  function periodMonthStats(key,season,dateField){
+    const field=normalizeDateField(dateField),shared=sharedFilterOpts();
+    const cacheKey=JSON.stringify([analysisDatasetRevision,state.analysisRevision||0,state.loadedAt||'',state.serverRows.length,state.rows.length,!!state.excludeNonDtr,key==='current',season,field,Object.fromEntries(SHARED_DIMS.map(dim=>[dim,[...(shared[dim]||[])].sort()]))]);
+    const hit=PERIOD_STATS_CACHE.get(cacheKey);if(hit)return hit;
+    let rows=filterRows(key==='current'?state.rows:state.serverRows,{season,dateField:field,periods:new Set(),...shared});
+    if(key==='current')rows=mergeFacetRows(rows,activeTrialRowsForFacet('currentMonth'));
+    const qty=new Map();let total=0;
+    rows.forEach(row=>{const month=rowPeriodMonth(row,field);if(!isMonthCode(month))return;const q=num(row.quantity),v=q>0?q:0;qty.set(month,(qty.get(month)||0)+v);total+=v;});
+    const stats={months:[...qty.keys()].sort(),qty,total};
+    if(PERIOD_STATS_CACHE.size>=24)PERIOD_STATS_CACHE.clear();PERIOD_STATS_CACHE.set(cacheKey,stats);return stats;
+  }
+  const shareOf=(stats,month)=>stats.total>0?(stats.qty.get(month)||0)/stats.total:0;
+  const coreMonths=stats=>stats.months.filter(month=>shareOf(stats,month)>=LOW_MONTH_SHARE);
+  function shortMonthList(months){
+    const list=[...months].filter(isMonthCode).sort();if(!list.length)return isEn()?'All months':'Tüm aylar';
+    if(list.length>4)return `${monthShortLabel(list[0])} – ${monthShortLabel(list[list.length-1])} · ${list.length} ${isEn()?'months':'ay'}`;
+    return list.map(monthShortLabel).join(', ');
+  }
+  const calendarSet=months=>new Set([...months].filter(isMonthCode).map(m=>m.slice(5)));
+  /* Kartın altındaki uyarılar: renk yanında ikon + metin. Kıyas dönemleri her zaman GÜNCEL
+     dönemin takvim aylarıyla karşılaştırılır (zincirin bütün adımları aynı ayları kıyaslar). */
+  function periodStatusItems(p,stats,currentStats){
+    const items=[],T=(tr,en)=>isEn()?en:tr,months=[...p.months].filter(isMonthCode).sort();
+    const pctText=value=>isEn()?`${Math.round(value*100)}%`:`%${Math.round(value*100)}`;
+    if(p.key==='current'){
+      if(!stats.months.length)items.push(['warn',T('Bu sezon ve filtrelerde ay bulunamadı.','No month found for this season and filters.')]);
+      else if(!months.length)items.push(['info',T(`Ay seçilmedi → ${p.season} sezonunun ${stats.months.length} ayının tamamı dahil.`,`No month selected → all ${stats.months.length} months of ${p.season} are included.`)]);
+      else{const share=months.reduce((sum,m)=>sum+shareOf(stats,m),0);items.push(['ok',T(`${months.length} ay seçili · sezon adedinin ${pctText(share)}'i`,`${months.length} month(s) selected · ${pctText(share)} of season units`)]);}
+      const low=months.filter(m=>stats.qty.has(m)&&shareOf(stats,m)<LOW_MONTH_SHARE);
+      if(low.length)items.push(['info',T(`${low.map(monthShortLabel).join(', ')} sezon adedinin ${pctText(low.reduce((s,m)=>s+shareOf(stats,m),0))}'i; sezon dışı taşma ayı olabilir.`,`${low.map(monthShortLabel).join(', ')} hold ${pctText(low.reduce((s,m)=>s+shareOf(stats,m),0))} of season units; possibly an out-of-season spill-over month.`)]);
+      return items;
+    }
+    const currentMonths=[...state.filters.currentMonth].filter(isMonthCode),currentSeason=$('lflCurrentSeason')?.value||'',offset=seasonYearOffset(currentSeason,p.season);
+    const missing=months.filter(m=>!stats.qty.get(m));
+    if(p.auto&&offset){
+      items.push(['ok',currentMonths.length?T(`Güncel aylarla eşleşiyor (${offset} yıl önce): ${shortMonthList(months)}`,`Matches the current months (${offset} year(s) earlier): ${shortMonthList(months)}`):T('Güncel ile aynı kapsam: tüm aylar','Same scope as current: all months')]);
+    }else{
+      if(p.auto&&!offset)items.push(['warn',T(`${currentSeason} ile ${p.season} arasındaki yıl farkı bulunamadı; aylar otomatik eşlenemedi, elle seç.`,`The year gap between ${currentSeason} and ${p.season} could not be resolved; select the months manually.`)]);
+      const cur=calendarSet(currentMonths),own=calendarSet(months);
+      if(!currentMonths.length&&!months.length)items.push(['ok',T('Güncel ile aynı kapsam: tüm aylar','Same scope as current: all months')]);
+      else if(!currentMonths.length||!months.length)items.push(['warn',T(`Kapsam farklı: güncel ${currentMonths.length?`${currentMonths.length} ay`:'tüm aylar'}, bu dönem ${months.length?`${months.length} ay`:'tüm aylar'}.`,`Different scope: current ${currentMonths.length?`${currentMonths.length} month(s)`:'all months'}, this period ${months.length?`${months.length} month(s)`:'all months'}.`)]);
+      else if(!sameSet(cur,own))items.push(['warn',T(`Ay karşılığı farklı: güncel ${[...cur].sort().map(calendarMonthLabel).join(', ')} · bu dönem ${[...own].sort().map(calendarMonthLabel).join(', ')}`,`Months do not correspond: current ${[...cur].sort().map(calendarMonthLabel).join(', ')} · this period ${[...own].sort().map(calendarMonthLabel).join(', ')}`)]);
+      else items.push(['ok',T('Güncel ile aynı takvim ayları.','Same calendar months as current.')]);
+    }
+    if(missing.length)items.push(['warn',T(`Veri yok: ${missing.map(monthShortLabel).join(', ')} — bu ay(lar) dönemde boş kalır.`,`No data: ${missing.map(monthShortLabel).join(', ')} — these month(s) stay empty.`)]);
+    if(normalizeDateField(p.dateField)!==normalizeDateField(state.periods.current.dateField))items.push(['info',T(`Tarih alanı farklı: ${dateFieldLabel(p.dateField)} ↔ güncel ${dateFieldLabel(state.periods.current.dateField)}`,`Different date field: ${dateFieldLabel(p.dateField)} ↔ current ${dateFieldLabel(state.periods.current.dateField)}`)]);
+    if(p.season&&p.season===currentSeason)items.push(['info',T('Güncel ile aynı sezon.','Same season as current.')]);
+    return items;
+  }
+  const PERIOD_STATUS_ICON={ok:'✓',warn:'!',info:'i'};
+  function periodStatusHtml(items){return items.map(([tone,text])=>`<div class="lflPeriodNote is-${tone}"><b aria-hidden="true">${PERIOD_STATUS_ICON[tone]||'i'}</b><span>${esc(text)}</span></div>`).join('');}
+  function periodMonthsHtml(p,stats){
+    const T=(tr,en)=>isEn()?en:tr,selected=new Set([...p.months].filter(isMonthCode)),implicit=!selected.size,missing=[...selected].filter(m=>!stats.qty.has(m));
+    const all=[...new Set([...stats.months,...missing])].sort(),maxShare=Math.max(0,...stats.months.map(m=>shareOf(stats,m)));
+    const isCompare=p.key!=='current',autoOn=isCompare&&p.auto;
+    const chips=all.map(month=>{
+      const share=shareOf(stats,month),qty=stats.qty.get(month)||0,low=stats.qty.has(month)&&share<LOW_MONTH_SHARE,isSel=selected.has(month),noData=!stats.qty.has(month);
+      const cls=['lflPeriodMonth',isSel?'isSelected':'',implicit&&!noData?'isImplicit':'',low?'isLow':'',noData?'isMissing':'',autoOn&&isSel?'isAuto':''].filter(Boolean).join(' ');
+      const title=noData?T(`${monthLabel(month)} · bu dönemde veri yok`,`${monthLabel(month)} · no data in this period`):T(`${monthLabel(month)} · ${integer(qty)} adet · sezonun %${(share*100).toLocaleString('tr-TR',{maximumFractionDigits:1})}'i${low?' (az veri)':''}`,`${monthLabel(month)} · ${integer(qty)} units · ${(share*100).toLocaleString('en-GB',{maximumFractionDigits:1})}% of season${low?' (low volume)':''}`);
+      const bar=maxShare>0?Math.max(4,Math.round(share/maxShare*100)):0;
+      return `<button type="button" class="${cls}" data-period-month="${esc(month)}" data-period-key="${esc(p.id)}" aria-pressed="${isSel?'true':'false'}" title="${esc(title)}"><span>${esc(monthShortLabel(month))}</span><i style="--lfl-share:${bar}%" aria-hidden="true"></i></button>`;
+    }).join('')||`<div class="lflPeriodEmpty">${esc(T('Bu sezon ve filtrelerde ay yok.','No month for this season and filters.'))}</div>`;
+    const autoControl=isCompare?`<label class="lflPeriodAuto" title="${esc(T('Açıkken bu dönem güncel dönemin aylarını sezonlar arasındaki yıl farkı kadar geri kaydırarak kullanır.','When on, this period uses the current months shifted back by the year gap between the seasons.'))}"><input type="checkbox" data-period-auto="${esc(p.id)}"${autoOn?' checked':''}><span>${esc(T('Güncelle eşle','Match current'))}</span></label>`:'';
+    const core=coreMonths(stats),coreTitle=T(`Sezon adedinin en az %${LOW_MONTH_SHARE*100}'ini taşıyan aylar`,`Months holding at least ${LOW_MONTH_SHARE*100}% of season units`);
+    return `<div class="lflPeriodMonthHead"><span>${esc(T(`${dateFieldLabel(p.dateField)} ayları`,`${dateFieldLabel(p.dateField)} months`))}</span><div class="lflPeriodMonthTools">${autoControl}<button type="button" class="lflScenarioMiniBtn" data-period-all="${esc(p.id)}" aria-pressed="${implicit?'true':'false'}" title="${esc(T('Ay filtresini kaldır: sezonun tüm ayları dahil','Remove the month filter: all months of the season'))}">${esc(T('Tümü','All'))}</button><button type="button" class="lflScenarioMiniBtn" data-period-core="${esc(p.id)}" title="${esc(coreTitle)}"${core.length&&core.length<stats.months.length?'':' disabled'}>${esc(T('Ana aylar','Core months'))}</button></div></div><div class="lflPeriodMonthGrid" role="group" aria-label="${esc(T('Ay seçimi','Month selection'))}">${chips}</div>`;
+  }
+  function seasonOptionsHtml(selected){return seasonList().map(v=>`<option value="${esc(v)}"${v===selected?' selected':''}>${esc(v)}</option>`).join('');}
+  function dateFieldOptionsHtml(selected){const active=normalizeDateField(selected);return DATE_FIELDS.map(v=>`<option value="${esc(v)}"${v===active?' selected':''}>${esc(dateFieldLabel(v))}</option>`).join('');}
+  function renderPeriodStrip(){
+    const host=$('lflPeriodCards');if(!host)return;
+    const T=(tr,en)=>isEn()?en:tr,currentSeason=$('lflCurrentSeason')?.value||'';
+    const current={key:'current',id:'current',season:currentSeason,dateField:normalizeDateField(state.periods.current.dateField),months:state.filters.currentMonth,auto:false};
+    const currentStats=periodMonthStats('current',current.season,current.dateField);
+    const paint=(p,stats)=>{const months=$(`lflPeriodMonths_${p.id}`),status=$(`lflPeriodStatus_${p.id}`);if(months)months.innerHTML=periodMonthsHtml(p,stats);if(status)status.innerHTML=periodStatusHtml(periodStatusItems(p,stats,currentStats));};
+    paint(current,currentStats);
+    const descriptors=comparePeriodDescriptors();
+    const compare=descriptors[0];paint(compare,periodMonthStats('compare',compare.season,compare.dateField));
+    const compareCard=host.querySelector('[data-period="compare"]');compareCard?.classList.toggle('isAutoMatched',compare.auto);
+    const extraHost=$('lflPeriodExtraHost');
+    if(extraHost){
+      extraHost.innerHTML=descriptors.slice(1).map(p=>`<section class="lflPeriodCard isCompare isExtra${p.auto?' isAutoMatched':''}" data-period="${esc(p.id)}"><div class="lflPeriodCardHead"><span class="lflPeriodTag">${esc(T(`Kıyas ${p.index}`,`Comparison ${p.index}`))}</span><select class="lflDateFieldSelect" data-period-date-field="${esc(p.id)}" aria-label="${esc(T('Tarih alanı','Date field'))}">${dateFieldOptionsHtml(p.dateField)}</select><button type="button" class="lflScenarioIconBtn" data-period-remove="${esc(p.id)}" title="${esc(T('Bu kıyas dönemini kaldır','Remove this comparison period'))}" aria-label="${esc(T('Bu kıyas dönemini kaldır','Remove this comparison period'))}"><svg class="ic"><use href="#i-x"/></svg></button></div><label class="lflField lflPeriodSeason"><span>${esc(T('Sezon','Season'))}</span><select data-period-season="${esc(p.id)}">${seasonOptionsHtml(p.season)}</select></label><div class="lflPeriodMonths" id="lflPeriodMonths_${esc(p.id)}"></div><div class="lflPeriodStatus" id="lflPeriodStatus_${esc(p.id)}" role="status" aria-live="polite"></div></section>`).join('');
+      descriptors.slice(1).forEach(p=>paint(p,periodMonthStats(p.id,p.season,p.dateField)));
+    }
+    const add=$('lflPeriodAddBtn');
+    if(add){const full=state.extraPeriods.length>=MAX_COMPARE_PERIODS-1,few=seasonList().length<2;add.disabled=full||few;add.title=full?T(`En fazla ${MAX_COMPARE_PERIODS+1} dönem kıyaslanır.`,`Up to ${MAX_COMPARE_PERIODS+1} periods can be compared.`):T('Zincire bir önceki sezonu ekler (ör. W7 → W6 → W5).','Adds the previous season to the chain (e.g. W7 → W6 → W5).');}
+  }
+  let lastPeriodMonthClick=null;
+  /* Çipe tıklama ayı ekler/çıkarır; Shift+tık son tıklanan aydan bu aya kadar aralığı seçer.
+     Kıyas kartında elle seçim otomatik eşlemeyi kapatır (setPeriodMonths). */
+  function togglePeriodMonth(key,month,range){
+    const set=new Set(periodMonthSet(key));
+    if(range&&lastPeriodMonthClick&&lastPeriodMonthClick.key===key&&lastPeriodMonthClick.month!==month){
+      const host=$(`lflPeriodMonths_${key}`),all=[...(host?.querySelectorAll('[data-period-month]')||[])].map(el=>el.dataset.periodMonth),from=all.indexOf(lastPeriodMonthClick.month),to=all.indexOf(month);
+      if(from>=0&&to>=0)all.slice(Math.min(from,to),Math.max(from,to)+1).forEach(m=>set.add(m));else set.add(month);
+    }else if(set.has(month))set.delete(month);else set.add(month);
+    lastPeriodMonthClick={key,month};
+    setPeriodMonths(key,set);saveFilters();render();
+  }
+  function addComparePeriod(){
+    if(state.extraPeriods.length>=MAX_COMPARE_PERIODS-1)return;
+    const seasons=seasonList(),last=state.extraPeriods.length?state.extraPeriods[state.extraPeriods.length-1].season:($('lflCompareSeason')?.value||''),prior=previousSeason(last,seasons);
+    state.extraPeriods.push({id:periodId(),season:prior||last,dateField:normalizeDateField(state.periods.current.dateField),months:new Set(),auto:true});
+    if(!prior&&window.showToast)showToast(isEn()?'No earlier season was found; choose the season of the new period.':'Daha eski sezon bulunamadı; yeni dönemin sezonunu seç.');
+    saveFilters();render();
+  }
+  function removeComparePeriod(id){state.extraPeriods=state.extraPeriods.filter(p=>p.id!==id);saveFilters();render();}
+  function bindPeriodStrip(){
+    const host=$('lflPeriodCards');if(!host||host.dataset.periodBound)return;host.dataset.periodBound='1';
+    host.addEventListener('click',event=>{
+      const chip=event.target.closest?.('[data-period-month]');
+      if(chip){event.preventDefault();togglePeriodMonth(chip.dataset.periodKey,chip.dataset.periodMonth,event.shiftKey);return;}
+      const all=event.target.closest?.('[data-period-all]');
+      if(all){setPeriodMonths(all.dataset.periodAll,new Set());saveFilters();render();return;}
+      const core=event.target.closest?.('[data-period-core]');
+      if(core){const key=core.dataset.periodCore,p=key==='current'?{season:$('lflCurrentSeason')?.value||'',dateField:state.periods.current.dateField}:comparePeriodDescriptors().find(item=>item.id===key);if(!p)return;setPeriodMonths(key,new Set(coreMonths(periodMonthStats(key,p.season,p.dateField))));saveFilters();render();return;}
+      const remove=event.target.closest?.('[data-period-remove]');
+      if(remove){removeComparePeriod(remove.dataset.periodRemove);}
+    });
+    host.addEventListener('change',event=>{
+      const auto=event.target.closest?.('[data-period-auto]');
+      if(auto){setPeriodAuto(auto.dataset.periodAuto,auto.checked);saveFilters();render();return;}
+      const season=event.target.closest?.('[data-period-season]');
+      if(season){const p=state.extraPeriods.find(item=>item.id===season.dataset.periodSeason);if(p){p.season=season.value;p.months=new Set();}saveFilters();render();return;}
+      const field=event.target.closest?.('[data-period-date-field]');
+      if(field){const p=state.extraPeriods.find(item=>item.id===field.dataset.periodDateField);if(p){p.dateField=normalizeDateField(field.value);p.months=new Set();p.auto=false;}saveFilters();render();}
+    });
   }
   function fillControls(){
     const saved=loadSaved(),dims=state.meta.dimensions||{};
@@ -634,10 +859,12 @@
       let compareVals=Array.isArray(saved.compareMonth)?saved.compareMonth:[];
       if(!compareVals.length&&currentVals.length)compareVals=currentVals.map(m=>saved.shiftYear===false?m:shiftMonth(m,-1));
       state.filters.compareMonth=new Set(compareVals.filter(isUsableValue).map(String));
+      restorePeriodChain(saved,seasons);
       state.filtersLoaded=true;
     }
     syncDateFieldControls();
     pruneFilters();
+    syncAutoPeriods();
     loadCustomCompare();
     updateAllFilterButtons();
   }
@@ -1043,15 +1270,37 @@
     const hit=meta.groups.get(cacheKey);if(hit!==undefined)return hit;
     const value=dims.map(dim=>breakdownValue(row,dim)).join(' · ');meta.groups.set(cacheKey,value);return value;
   }
-  function lflAnalysisCacheKey(currentPeriod,comparePeriod,dims){
+  function lflAnalysisCacheKey(currentPeriod,comparePeriod,dims,extraPeriods=[]){
     const serialize=period=>({season:period.season,dateField:period.dateField,selectedPeriods:[...period.selectedPeriods].sort()});
-    const key={datasetVersion:`${analysisDatasetRevision}|${state.analysisRevision||0}|${state.loadedAt||''}|${state.serverRows.length}|${state.rows.length}`,currentPeriod:serialize(currentPeriod),comparePeriod:serialize(comparePeriod),dims:Object.fromEntries(Object.entries(dims).map(([name,values])=>[name,[...(values||[])].sort()])),breakdown:[...state.breakdown],lflMethod:normalizeLflMethod(state.lflMethod),metric:state.metric,excludeNonDtr:!!state.excludeNonDtr};
+    const key={extraPeriods:(extraPeriods||[]).map(serialize),datasetVersion:`${analysisDatasetRevision}|${state.analysisRevision||0}|${state.loadedAt||''}|${state.serverRows.length}|${state.rows.length}`,currentPeriod:serialize(currentPeriod),comparePeriod:serialize(comparePeriod),dims:Object.fromEntries(Object.entries(dims).map(([name,values])=>[name,[...(values||[])].sort()])),breakdown:[...state.breakdown],lflMethod:normalizeLflMethod(state.lflMethod),metric:state.metric,excludeNonDtr:!!state.excludeNonDtr};
     return globalThis.BLAnalysisCache?.key?globalThis.BLAnalysisCache.key(key):JSON.stringify(key);
+  }
+  /* Grup satırının ek dönem hücreleri: her adım bir önceki dönemle (Kıyas 1 → Kıyas 2 …)
+     aynı metricBetween kuralıyla kıyaslanır. */
+  function groupChainCells(item,previousSummary,count){
+    const cells=[];let prior=previousSummary;
+    for(let k=0;k<count;k++){const rows=(item.chainRows&&item.chainRows[k])||[],sum=summary(rows);cells.push({rows,summary:sum,qty:sum.qty,orders:sum.orders,change:metricBetween(prior,sum,'change')});prior=sum;}
+    return cells;
+  }
+  /* Zincir adımları: Kıyas k−1 → Kıyas k, ana raporla aynı LFL kuralı (iki dönemde de bulunan
+     kırılım/para birimi çiftleri, seçili Fisher/ağırlıklı yöntem). */
+  function periodChainSteps(extraPeriods,chainRows,compareRows,groupBy){
+    return (extraPeriods||[]).map((period,k)=>{
+      const rows=chainRows[k]||[],priorRows=k===0?compareRows:chainRows[k-1]||[],set=lflChangeSet(comparablePeriodRows(priorRows,rows,groupBy)),sum=summary(rows);
+      return {...period,period:{season:period.season,dateField:period.dateField,selectedPeriods:period.selectedPeriods},rows,summary:sum,qty:sum.qty,orders:sum.orders,lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected};
+    });
+  }
+  /* Zincirleme toplam: adım değişimlerinin bileşimi (oran: Π(1+d)−1; fark modunda toplam). */
+  function chainLinkedChange(a){
+    const steps=[a.priceChange,...(a.chain||[]).map(step=>step.priceChange)];if(steps.some(value=>value==null))return null;
+    if(metricMode()==='difference')return steps.reduce((sum,value)=>sum+value,0);
+    return (steps.reduce((acc,value)=>acc*(1+value/100),1)-1)*100;
   }
   function compute(){
     const currentPeriod=comparisonPeriod('current'),comparePeriod=comparisonPeriod('compare'),currentSeason=currentPeriod.season,compareSeason=comparePeriod.season,currentMonths=currentPeriod.selectedPeriods,compareMonths=comparePeriod.selectedPeriods;
     const dims={};SHARED_DIMS.forEach(dim=>{dims[dim]=state.filters[dim];});
-    const cacheKey=lflAnalysisCacheKey(currentPeriod,comparePeriod,dims),cached=lflAnalysisCache.get(cacheKey);if(cached)return cached;
+    const extraPeriods=extraPeriodDescriptors();
+    const cacheKey=lflAnalysisCacheKey(currentPeriod,comparePeriod,dims,extraPeriods),cached=lflAnalysisCache.get(cacheKey);if(cached)return cached;
     const realRows=Array.isArray(state.serverRows)?state.serverRows:[];
     const baselineCurrentRows=filterRows(realRows,{season:currentSeason,dateField:currentPeriod.dateField,periods:currentMonths,...dims});
     const compareRows=filterRows(realRows,{season:compareSeason,dateField:comparePeriod.dateField,periods:compareMonths,...dims});
@@ -1063,9 +1312,13 @@
     const current=sameRows?baselineCurrent:summary(currentRows),previous=summary(compareRows),groupBy=[...state.breakdown],groupMap=new Map();
     const manufacturerCells=new Map(),collectGroups=(rows,side)=>{const cellSide=side==='currentRows'?'current':'reference';for(const row of rows){const key=groupValue(row,groupBy);if(!key)continue;let item=groupMap.get(key);if(!item){item={currentRows:[],previousRows:[]};groupMap.set(key,item);}item[side].push(row);addManufacturerCell(manufacturerCells,row,key,cellSide);}};
     collectGroups(currentRows,'currentRows');collectGroups(compareRows,'previousRows');
-    const groups=unique([...groupMap.keys()]).map(key=>{const item=groupMap.get(key),c=summary(item.currentRows),p=summary(item.previousRows);return {key,current:c,previous:p,currentRows:item.currentRows,previousRows:item.previousRows,currentAvg:c.avg,previousAvg:p.avg,priceChange:metricBetween(c,p,'change'),improvement:metricBetween(c,p,'improvement'),qty:c.qty,previousQty:p.qty,orders:c.orders,rows:c.rows};}).filter(g=>g.current.currencies.length||g.previous.currencies.length);
+    // Ek kıyas dönemleri (Kıyas 2+): aynı portföy filtreleri, kendi sezon/tarih alanı/ayları.
+    const chainRows=extraPeriods.map(period=>filterRows(realRows,{season:period.season,dateField:period.dateField,periods:period.selectedPeriods,...dims}));
+    chainRows.forEach((rows,k)=>{for(const row of rows){const key=groupValue(row,groupBy);if(!key)continue;let item=groupMap.get(key);if(!item){item={currentRows:[],previousRows:[]};groupMap.set(key,item);}const list=item.chainRows||(item.chainRows=[]);(list[k]||(list[k]=[])).push(row);}});
+    const groups=unique([...groupMap.keys()]).map(key=>{const item=groupMap.get(key),c=summary(item.currentRows),p=summary(item.previousRows);return {key,current:c,previous:p,currentRows:item.currentRows,previousRows:item.previousRows,currentAvg:c.avg,previousAvg:p.avg,priceChange:metricBetween(c,p,'change'),improvement:metricBetween(c,p,'improvement'),qty:c.qty,previousQty:p.qty,orders:c.orders,rows:c.rows,chain:groupChainCells(item,p,extraPeriods.length)};}).filter(g=>g.current.currencies.length||g.previous.currencies.length||g.chain.some(cell=>cell.summary.currencies.length));
     const comparable=comparablePeriodRows(currentRows,compareRows,groupBy),baselineComparable=sameRows?comparable:comparablePeriodRows(baselineCurrentRows,compareRows,groupBy),baselineComparableCurrent=summary(baselineComparable.currentRows),baselineComparablePrevious=summary(baselineComparable.referenceRows);
-    const result={currentPeriod,comparePeriod,currentSeason,compareSeason,currentDateField:currentPeriod.dateField,compareDateField:comparePeriod.dateField,currentMonths,compareMonths,dims,currentRows,compareRows,baselineCurrentRows,trialCurrentRows,baselineCurrent,current,previous,comparableCurrentRows:comparable.currentRows,comparableCompareRows:comparable.referenceRows,baselinePriceChange:metricBetween(baselineComparableCurrent,baselineComparablePrevious,'change'),manufacturerCells,...(()=>{const set=lflChangeSet(comparable);return {lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected,improvement:set.improvement};})(),groupBy,groups};
+    const chain=periodChainSteps(extraPeriods,chainRows,compareRows,groupBy),chainDirect=chain.length?lflChangeSet(comparablePeriodRows(currentRows,chain[chain.length-1].rows,groupBy)):null;
+    const result={chain,chainDirect,currentPeriod,comparePeriod,currentSeason,compareSeason,currentDateField:currentPeriod.dateField,compareDateField:comparePeriod.dateField,currentMonths,compareMonths,dims,currentRows,compareRows,baselineCurrentRows,trialCurrentRows,baselineCurrent,current,previous,comparableCurrentRows:comparable.currentRows,comparableCompareRows:comparable.referenceRows,baselinePriceChange:metricBetween(baselineComparableCurrent,baselineComparablePrevious,'change'),manufacturerCells,...(()=>{const set=lflChangeSet(comparable);return {lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected,improvement:set.improvement};})(),groupBy,groups};
     lflAnalysisCache.set(cacheKey,result);return result;
   }
   function kpi(label,value,sub,cls=''){return `<div class="lflKpi lflCard"><div class="lflKpiLabel">${esc(label)}</div><div class="lflKpiValue ${cls}">${value}</div><div class="lflKpiSub">${esc(sub)}</div></div>`;}
@@ -1075,12 +1328,17 @@
   function priceDeltaClass(value){if(changeNeutral(value))return 'isNeutral';return value<0?'isGood':'isBad';}
   function tablePriceClass(value){if(changeNeutral(value))return 'muted';return value<0?'good':'bad';}
   function monthSelectionLabel(months){return months.size?[...months].sort().map(monthLabel).join(', '):(isEn()?'All months':'Tüm aylar');}
+  /* İki aya kadar ay adları ayrı satırda; daha fazlasında başlık kısalır: ardışık aylar
+     "Tem 27 – Ara 27 · 6 ay", ardışık olmayanlar kısa adlarla tek satır. Aynı sezonun farklı
+     ay setleri her durumda ayırt edilir. */
   function comparisonColumnHeader(period,metric){
-    const base=`${period?.season||''} ${metric||''}`.trim(),selected=[...(period?.selectedPeriods||[])].map(monthLabel);
-    return selected.length?[base,...selected].join('\n'):base;
+    const base=`${period?.season||''} ${metric||''}`.trim(),raw=[...(period?.selectedPeriods||[])];
+    if(raw.length<=2){const selected=raw.map(monthLabel);return selected.length?[base,...selected].join('\n'):base;}
+    const sorted=raw.filter(isMonthCode).sort(),contiguous=sorted.length===raw.length&&sorted.every((m,i)=>i===0||nextMonthCode(sorted[i-1])===m);
+    return [base,contiguous?`${monthShortLabel(sorted[0])} – ${monthShortLabel(sorted[sorted.length-1])} · ${sorted.length} ${isEn()?'months':'ay'}`:raw.slice().sort().map(monthShortLabel).join(', ')].join('\n');
   }
-  function dtrScopeText(sum){if(!sum||!sum.hasDtrBreakdown)return '';return [`DTR ${integer(sum.dtrOrders.dtr)} sipariş`,`NON-DTR ${integer(sum.dtrOrders.nonDtr)} sipariş`].join(' · ');}
-  function scopeSub(sum){return [`${integer(sum.models)} model`,`${integer(sum.qty)} adet`,dtrScopeText(sum)].filter(Boolean).join(' · ');}
+  function dtrScopeText(sum){if(!sum||!sum.hasDtrBreakdown)return '';const orders=isEn()?'orders':'sipariş';return [`DTR ${integer(sum.dtrOrders.dtr)} ${orders}`,`NON-DTR ${integer(sum.dtrOrders.nonDtr)} ${orders}`].join(' · ');}
+  function scopeSub(sum){return [`${integer(sum.models)} ${isEn()?'models':'model'}`,`${integer(sum.qty)} ${isEn()?'units':'adet'}`,dtrScopeText(sum)].filter(Boolean).join(' · ');}
   function fobChangeKpi(a){
     const method=normalizeLflMethod(a.lflMethod||state.lflMethod),other=method==='fisher'?'weighted':'fisher',otherValue=other==='fisher'?a.fisherPriceChange:a.weightedPriceChange;
     // FOB dışı alanlarda "fiyat" yerine seçili alanın adı kullanılır (ör. navlun oranı düşüşü).
@@ -1099,12 +1357,33 @@
       kpi(`${a.currentSeason} ${weightedMetricLabel()}`,moneySummary(a.current),monthSelectionLabel(a.currentMonths)),
       kpi(`${a.compareSeason} ${weightedMetricLabel()}`,moneySummary(a.previous),monthSelectionLabel(a.compareMonths)),
       fobChangeKpi(a),
-      kpi(`${a.currentSeason} Analiz Kapsamı`,`${integer(a.current.orders)} sipariş`,scopeSub(a.current)),
-      kpi(`${a.compareSeason} Analiz Kapsamı`,`${integer(a.previous.orders)} sipariş`,scopeSub(a.previous)),
+      kpi(`${a.currentSeason} ${isEn()?'Analysis Scope':'Analiz Kapsamı'}`,`${integer(a.current.orders)} ${isEn()?'orders':'sipariş'}`,scopeSub(a.current)),
+      kpi(`${a.compareSeason} ${isEn()?'Analysis Scope':'Analiz Kapsamı'}`,`${integer(a.previous.orders)} ${isEn()?'orders':'sipariş'}`,scopeSub(a.previous)),
     ].join('');
   }
+  /* Dönem Zinciri kartı (yalnız Kıyas 2+ varken): W7 → W6 → W5 düğümleri, her adımın LFL
+     değişimi ve güncel ↔ son dönem doğrudan / zincirleme toplamı. */
+  function renderPeriodChain(a){
+    const host=$('lflPeriodChain');if(!host)return;
+    if(!a||!Array.isArray(a.chain)||!a.chain.length){host.hidden=true;host.innerHTML='';return;}
+    const T=(tr,en)=>isEn()?en:tr,last=a.chain[a.chain.length-1];
+    const nodes=[
+      {tag:T('Güncel','Current'),season:a.currentSeason,months:a.currentMonths,dateField:a.currentDateField,sum:a.current},
+      {tag:T('Kıyas 1','Comparison 1'),season:a.compareSeason,months:a.compareMonths,dateField:a.compareDateField,sum:a.previous},
+      ...a.chain.map((step,k)=>({tag:T(`Kıyas ${k+2}`,`Comparison ${k+2}`),season:step.season,months:step.selectedPeriods,dateField:step.dateField,sum:step.summary})),
+    ];
+    const steps=[a.priceChange,...a.chain.map(step=>step.priceChange)];
+    const word=value=>value==null?T('Kıyaslanacak veri yok','No comparable data'):changeNeutral(value)?T('Değişim yok','No change'):value<0?T('İyileşme','Improvement'):T('Artış','Increase');
+    const nodeHtml=n=>`<div class="lflChainNode"><small>${esc(n.tag)}</small><strong>${esc(n.season)}</strong><span>${esc(dateFieldLabel(n.dateField))} · ${esc(shortMonthList(n.months))}</span><b>${moneySummary(n.sum)}</b><em>${esc(`${integer(n.sum.qty)} ${T('adet','units')} · ${integer(n.sum.orders)} ${T('sipariş','orders')}`)}</em></div>`;
+    const stepHtml=(value,newer,older)=>`<div class="lflChainStep ${tablePriceClass(value)}" title="${esc(T(`${newer} dönemi ${older} dönemine göre; yalnız iki dönemde de bulunan kırılım/para birimi çiftleri.`,`${newer} versus ${older}; only breakdown/currency pairs present in both periods.`))}"><small>${esc(newer)} / ${esc(older)}</small><strong>${esc(comparablePct(value)||'—')}</strong><em>${esc(word(value))}</em></div>`;
+    const track=nodes.map((node,i)=>i===0?nodeHtml(node):stepHtml(steps[i-1],nodes[i-1].season,node.season)+nodeHtml(node)).join('');
+    const direct=a.chainDirect?a.chainDirect.selected:null,linked=chainLinkedChange(a);
+    const totalTitle=T('Doğrudan: güncel dönem son kıyas dönemiyle, ikisinde de bulunan kırılımlar üzerinden kıyaslanır. Zincirleme: adım değişimlerinin bileşimidir; her adım kendi ortak kırılımlarını kullandığı için doğrudan değerden ayrışabilir.','Direct: the current period against the last comparison period over breakdowns present in both. Chained: the compounded step changes; each step uses its own shared breakdowns, so it can differ from the direct value.');
+    host.hidden=false;
+    host.innerHTML=`<div class="lflSectionHead"><div><h3>${esc(T('Dönem Zinciri','Period Chain'))}</h3><p>${esc(T(`${metricChangeLabel()} (${lflMethodLabel()}) her adımda bir önceki dönemle; yalnız iki dönemde de bulunan kırılımlar kıyaslanır. Negatif değer iyileşmedir.`,`${metricChangeLabel()} (${lflMethodLabel()}) at each step against the previous period, over breakdowns present in both. A negative value is an improvement.`))}</p></div></div><div class="lflChainBody"><div class="lflChainTrack">${track}</div><div class="lflChainTotal ${tablePriceClass(direct)}" title="${esc(totalTitle)}"><small>${esc(`${a.currentSeason} / ${last.season} · ${T('doğrudan','direct')}`)}</small><strong>${esc(comparablePct(direct)||'—')}</strong><em>${esc(`${T('Zincirleme','Chained')}: ${comparablePct(linked)||'—'}`)}</em></div></div>`;
+  }
   function selectedFxMonths(a){
-    const chosen=[...a.currentMonths,...a.compareMonths].filter(v=>/^\d{4}-\d{2}$/.test(v));
+    const chosen=[...a.currentMonths,...a.compareMonths,...(a.chain||[]).flatMap(step=>[...step.selectedPeriods])].filter(v=>/^\d{4}-\d{2}$/.test(v));
     return [...new Set(chosen)].sort();
   }
   function fxRateReport(a){
@@ -1127,6 +1406,7 @@
     const items=[];
     if(!a.current.currencies.length)items.push(['!',isEn()?`No current-period rows with a valid ${metricShortLabel()} and quantity were found for the selected conditions.`:`Seçili koşullarda güncel dönem için geçerli ${metricShortLabel()} ve miktar satırı bulunamadı.`]);
     else if(a.priceChange!=null)items.push([a.priceChange<0?'↓':'↑',`${a.currentSeason} güncel dönem ağırlıklı fiyatı ${a.compareSeason} kıyas dönemine göre ${pct(a.priceChange)} ${a.priceChange<0?'değişti; negatif değer fiyat iyileşmesini gösterir.':'değişti; pozitif değer fiyat artışını gösterir.'}`]);
+    if(a.chain&&a.chain.length){const parts=[`${a.currentSeason}/${a.compareSeason} ${comparablePct(a.priceChange)||'—'}`,...a.chain.map((step,k)=>`${k===0?a.compareSeason:a.chain[k-1].season}/${step.season} ${comparablePct(step.priceChange)||'—'}`)],direct=a.chainDirect?a.chainDirect.selected:null,last=a.chain[a.chain.length-1].season;items.push(['⇢',isEn()?`Period chain (${lflMethodLabel()}): ${parts.join(' · ')}. ${a.currentSeason}/${last} direct: ${comparablePct(direct)||'—'}.`:`Dönem zinciri (${lflMethodLabel()}): ${parts.join(' · ')}. ${a.currentSeason}/${last} doğrudan: ${comparablePct(direct)||'—'}.`]);}
     if(a.current.currencies.length>1)items.push(['₺/$','Türkiye ve diğer ülkeler aynı fiyat ortalamasında karıştırılmadı; TRY ve USD sonuçları ayrı gösteriliyor. Yüzde kıyasları para birimi içinde hesaplanıp miktarla ağırlıklandırılıyor.']);
     items.push(['◫',isEn()?`Current ${dateFieldLabel(a.currentDateField)} scope: ${monthSelectionLabel(a.currentMonths)}. Comparison ${dateFieldLabel(a.compareDateField)} scope: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} uses only breakdown and currency pairs with a valid ${metricShortLabel()} in both periods.`:`Güncel ${dateFieldLabel(a.currentDateField)} kapsamı: ${monthSelectionLabel(a.currentMonths)}. Kıyas ${dateFieldLabel(a.compareDateField)} kapsamı: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} yalnız her iki dönemde de geçerli ${metricShortLabel()} bulunan aynı kırılım ve para birimi çiftleri üzerinden hesaplanır.`]);
     items.push(['DTR',isEn()?'DTR classification uses only the Non-DTR manufacturer list: listed manufacturers are NON-DTR and every other order is DTR.':'DTR sınıflandırması yalnız Non-DTR üretici listesine göre yapılır: listedeki üreticiler NON-DTR, diğer tüm siparişler DTR kabul edilir.']);
@@ -1151,7 +1431,7 @@
     return BLBusinessRules.compareChronologicalValues(a,b);
   }
   const LEGACY_MANUFACTURER_VOLUME_CLASS='lflManufacturerVolumeValues'; // compatibility marker for prior UI tests
-  const LFL_CP_TABLE_KEYS={group:'lflGroup',manufacturer:'lflManufacturer',customCompare:'lflCustomCompare',splitCurrent:'lflSplitCurrent',splitCompare:'lflSplitCompare'};
+  const LFL_CP_TABLE_KEYS={group:'lflGroup',manufacturer:'lflManufacturer',customCompare:'lflCustomCompare',scenarioBreakdown:'lflScenarioBreakdown',splitCurrent:'lflSplitCurrent',splitCompare:'lflSplitCompare'};
   const dateObject=value=>{const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):null;};
   function cpColumnType(col){
     if(col.cpType)return col.cpType;
@@ -1279,14 +1559,17 @@
   /* Toplam satırı tek tanımdan: col.total==='sum'. Ekrandaki alt satır, panoya
      giden toplam ve Excel'deki SUBTOTAL formülü aynı sütunları toplar. */
   function columnTotal(col,rows){return (rows||[]).reduce((sum,row)=>{const n=num(columnRawValue(col,row));return sum+(n>0?n:0);},0);}
+  /* col.footer(rows) → {v,z,text,className}: toplamı ağırlıklı/LFL olan sütunlar (ör. senaryo
+     alt kırılım matrisi). Ekran, pano ve Excel aynı hücreyi kullanır. */
   function totalsFooter(columns){
-    const totals=(columns||[]).filter(col=>col.total==='sum');if(!totals.length)return null;
-    return (filtered,visible)=>totalFooterByKey(visible,Object.fromEntries(totals.map(col=>[col.key,integer(columnTotal(col,filtered))])));
+    const totals=(columns||[]).filter(col=>col.total==='sum'||typeof col.footer==='function');if(!totals.length)return null;
+    return (filtered,visible)=>totalFooterByKey(visible,Object.fromEntries(totals.map(col=>{if(col.total==='sum')return [col.key,integer(columnTotal(col,filtered))];const cell=col.footer(filtered)||{};return [col.key,{value:esc(cell.text==null?'':String(cell.text)),className:cell.className||''}];})));
   }
   function lflFooterCells(columns,rows,{formulas=false}={}){
-    if(!(columns||[]).some(col=>col.total==='sum'))return null;
+    if(!(columns||[]).some(col=>col.total==='sum'||typeof col.footer==='function'))return null;
     const lastRow=(rows||[]).length+1,label=isEn()?'Total':'Toplam';
     return columns.map((col,index)=>{
+      if(col.total!=='sum'&&typeof col.footer==='function'){const cell=col.footer(rows||[])||{};return {v:cell.v??null,...(cell.z?{z:cell.z}:{}),text:cell.text==null?'':String(cell.text)};}
       if(col.total==='sum'){
         const total=columnTotal(col,rows),letter=window.BLTableExport.columnLetter(index+1);
         // SUBTOTAL(109) otomatik filtreye uyar; negatif değer varsa ekrandaki (pozitif) toplamla ayrışmasın diye değer yazılır.
@@ -1589,9 +1872,29 @@
     return `<tr>${(visibleCols||[]).map((col,index)=>{const item=index===0?(isEn()?'Total':'Toplam'):(values[col.k]??''),value=item&&typeof item==='object'?item.value:item,extra=item&&typeof item==='object'?item.className:'',cls=[index===0?'quantityTotalLabel':(value!==''?'quantityTotalValue num':''),extra].filter(Boolean).join(' ');return `<td${cls?` class="${esc(cls)}"`:''}>${value}</td>`;}).join('')}</tr>`;
   }
 
+  /* Çok dönemli LFL: Kıyas 2+ için ağırlıklı değer ve adım değişimi sütunları (W7 FOB · W6 FOB ·
+     W7/W6 Δ · W5 FOB · W6/W5 Δ …) ve dönem adetleri. Zincir yokken sütunlar iki dönemli kalır. */
+  function withChainGroupColumns(a,columns){
+    if(!a||!Array.isArray(a.chain)||!a.chain.length)return columns;
+    const out=columns.slice(),stepLabel=(newer,older)=>`${newer} / ${older}\n${metricChangeLabel()}`;
+    const avgOf=sum=>sum?(sum.avg??sum.byCurrency?.USD?.avg??sum.byCurrency?.TRY?.avg):null;
+    const priceIndex=out.findIndex(col=>col.key==='priceChange');
+    if(priceIndex>=0)out[priceIndex]={...out[priceIndex],label:()=>stepLabel(a.currentSeason,a.compareSeason)};
+    const priceCols=[],qtyCols=[];
+    a.chain.forEach((step,k)=>{
+      const avgKey=`chain${k}Avg`,priorKey=k===0?'previousAvg':`chain${k-1}Avg`,priorSeason=k===0?a.compareSeason:a.chain[k-1].season,cell=g=>g&&g.chain?g.chain[k]:null,prior=g=>k===0?g.previous:(g&&g.chain&&g.chain[k-1]?g.chain[k-1].summary:null);
+      priceCols.push(
+        {key:avgKey,label:()=>comparisonColumnHeader(step.period,metricShortLabel()),value:g=>avgOf(cell(g)?.summary),display:g=>moneySummary(cell(g)?.summary),summary:g=>cell(g)?.summary,type:'number',cls:'num',weight:11},
+        {key:`chain${k}Change`,label:()=>stepLabel(priorSeason,step.season),value:g=>cell(g)?.change??null,display:g=>comparablePct(cell(g)?.change??null),change:'metric',formula:(ref,g)=>lflChangeFormula(ref(priorKey),ref(avgKey),prior(g),cell(g)?.summary),type:'number',cls:'num',cellClass:g=>tablePriceClass(cell(g)?.change??null),weight:10});
+      qtyCols.push({key:`chain${k}Qty`,label:()=>comparisonColumnHeader(step.period,isEn()?'Units':'Adet'),value:g=>cell(g)?.qty||0,display:g=>integer(cell(g)?.qty||0),type:'number',integer:true,total:'sum',cls:'num',weight:9});
+    });
+    const afterPrice=out.findIndex(col=>col.key==='priceChange');out.splice(afterPrice+1,0,...priceCols);
+    const afterQty=out.findIndex(col=>col.key==='previousQty');out.splice(afterQty+1,0,...qtyCols);
+    return out;
+  }
   function groupTableColumns(a){
     const groupLabel=breakdownLabel(a.groupBy);
-    return [
+    const columns=[
       {key:'key',label:groupLabel,value:g=>g.key,type:'text',weight:17},
       {key:'currentAvg',label:()=>comparisonColumnHeader(a.currentPeriod,metricShortLabel()),value:g=>g.current.avg??g.current.byCurrency.USD?.avg??g.current.byCurrency.TRY?.avg,display:g=>moneySummary(g.current),summary:g=>g.current,type:'number',cls:'num',weight:11},
       {key:'previousAvg',label:()=>comparisonColumnHeader(a.comparePeriod,metricShortLabel()),value:g=>g.previous.avg??g.previous.byCurrency.USD?.avg??g.previous.byCurrency.TRY?.avg,display:g=>moneySummary(g.previous),summary:g=>g.previous,type:'number',cls:'num',weight:11},
@@ -1601,6 +1904,7 @@
       {key:'previousQty',label:()=>comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:g=>g.previousQty,display:g=>integer(g.previousQty),type:'number',integer:true,total:'sum',cls:'num',weight:9},
       {key:'orders',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:g=>g.orders,display:g=>integer(g.orders),type:'number',integer:true,total:'sum',cls:'num',weight:8},
     ];
+    return withChainGroupColumns(a,columns);
   }
   function renderGroupTable(a){
     const groupLabel=breakdownLabel(a.groupBy),columns=groupTableColumns(a);
@@ -2532,6 +2836,76 @@
       {key:'priceChange',label:normalizeLflMethod(state.lflMethod)==='fisher'?(isEn()?'Fisher LFL Change':'Fisher LFL Değişimi'):(isEn()?'Weighted LFL Change':'Ağırlıklı LFL Değişimi'),value:r=>r.priceChange,display:r=>comparablePct(r.priceChange),change:'metric',type:'number',cls:'num',cellClass:r=>tablePriceClass(r.priceChange),weight:12},
     ];
   }
+  /* ===== Çok Boyutlu senaryolar · Alt kırılım matrisi =====
+     Senaryo kartları kapsamın toplam ağırlıklı değerini verir; matris aynı senaryo
+     satırlarını seçili kırılıma göre böler: her satır bir kırılım değeri, her senaryo
+     için güncel/kıyas ağırlıklı değer, LFL değişimi ve adet. Toplam satırı tablodaki
+     görünür satırlardan ana raporla aynı LFL kuralıyla (iki dönemde de bulunan kırılım/
+     para birimi çiftleri) hesaplanır; ana kırılımda ve filtresiz tabloda kart değerine eşittir.
+     Yalnız "Alt kırılımlar" görünümü açıkken hesaplanır. */
+  const SCENARIO_MATRIX_DIMS=['lflKey','mag','mmyg','classification','productDescription','brandDirectorate','manufacturer','country','buyingGroup','buyer','fabricCategory','kumasTipi','dtrType','line','license'];
+  function scenarioMatrixDims(){
+    const dim=state.customCompare.matrixDim;if(dim&&SCENARIO_MATRIX_DIMS.includes(dim))return [dim];
+    const main=state.breakdown.filter(isValidBreakdownDim);return main.length?main:['lflKey'];
+  }
+  let scenarioMatrixMemo=null;
+  function scenarioBreakdownMatrix(results,dims){
+    const lang=isEn()?'en':'tr',identity=(results||[]).map(r=>r.currentRows);
+    if(scenarioMatrixMemo&&scenarioMatrixMemo.lang===lang&&scenarioMatrixMemo.dims===dims.join('|')&&scenarioMatrixMemo.metric===state.metric&&scenarioMatrixMemo.identity.length===identity.length&&scenarioMatrixMemo.identity.every((rows,i)=>rows===identity[i]&&scenarioMatrixMemo.previous[i]===results[i].previousRows))return scenarioMatrixMemo.matrix;
+    const groups=new Map(),count=(results||[]).length;
+    (results||[]).forEach((r,i)=>{
+      const add=(rows,side)=>{for(const row of rows||[]){const key=groupValue(row,dims);if(!key)continue;let g=groups.get(key);if(!g){g={key,cells:Array.from({length:count},()=>({currentRows:[],previousRows:[]}))};groups.set(key,g);}g.cells[i][side].push(row);}};
+      add(r.currentRows,'currentRows');add(r.previousRows,'previousRows');
+    });
+    const rows=[...groups.values()].map(g=>({key:g.key,cells:g.cells.map(c=>{const current=summary(c.currentRows),previous=summary(c.previousRows);return {current,previous,currentRows:c.currentRows,previousRows:c.previousRows,qty:current.qty,previousQty:previous.qty,change:metricBetween(current,previous,'change')};})}));
+    const matrix={dims,rows};
+    scenarioMatrixMemo={lang,dims:dims.join('|'),metric:state.metric,identity,previous:(results||[]).map(r=>r.previousRows),matrix};
+    return matrix;
+  }
+  /* Görünür satırların toplamı: aynı satır dizisi için tek kez özetlenir (üç toplam sütunu paylaşır). */
+  function scenarioMatrixTotals(rows,index,dims){
+    const cache=scenarioMatrixTotals.cache||(scenarioMatrixTotals.cache=new WeakMap());
+    let byIndex=cache.get(rows);if(!byIndex){byIndex=new Map();cache.set(rows,byIndex);}
+    if(byIndex.has(index))return byIndex.get(index);
+    const currentRows=[],previousRows=[];(rows||[]).forEach(row=>{const cell=row.cells[index];if(!cell)return;currentRows.push(...cell.currentRows);previousRows.push(...cell.previousRows);});
+    const set=lflChangeSet(comparablePeriodRows(currentRows,previousRows,dims)),total={current:summary(currentRows),previous:summary(previousRows),change:set.selected};
+    byIndex.set(index,total);return total;
+  }
+  function scenarioBreakdownColumns(results,matrix){
+    const metric=metricShortLabel(),avgOf=sum=>sum?(sum.avg??sum.byCurrency?.USD?.avg??sum.byCurrency?.TRY?.avg):null;
+    const columns=[{key:'key',label:breakdownLabel(matrix.dims),value:row=>row.key,type:'text',weight:matrix.dims.length>1?30:18,minPx:matrix.dims.length>1?240:160}];
+    (results||[]).forEach((r,i)=>{
+      const cell=row=>row.cells[i],name=r.name||`${isEn()?'Scenario':'Senaryo'} ${i+1}`,head=(season,text)=>`${name}\n${`${season||''} ${text}`.trim()}`;
+      const total=rows=>scenarioMatrixTotals(rows,i,matrix.dims);
+      columns.push(
+        {key:`s${i}c`,label:()=>head(r.currentSeason,metric),value:row=>avgOf(cell(row).current),display:row=>moneySummary(cell(row).current),summary:row=>cell(row).current,type:'number',cls:'num',weight:16,minPx:150,footer:rows=>{const sum=total(rows).current;return {...lflSummaryCell(sum),text:moneySummary(sum)};}},
+        {key:`s${i}p`,label:()=>head(r.compareSeason,metric),value:row=>avgOf(cell(row).previous),display:row=>moneySummary(cell(row).previous),summary:row=>cell(row).previous,type:'number',cls:'num',weight:16,minPx:150,footer:rows=>{const sum=total(rows).previous;return {...lflSummaryCell(sum),text:moneySummary(sum)};}},
+        {key:`s${i}d`,label:()=>`${name}\n${r.currentSeason||''} / ${r.compareSeason||''} ${metricChangeLabel()}`,value:row=>cell(row).change,display:row=>comparablePct(cell(row).change),change:'metric',formula:(ref,row)=>lflChangeFormula(ref(`s${i}c`),ref(`s${i}p`),cell(row).current,cell(row).previous),type:'number',cls:'num',cellClass:row=>tablePriceClass(cell(row).change),weight:10,minPx:110,footer:rows=>{const change=total(rows).change;return {...lflChangeCell(change,'metric'),text:comparablePct(change)||'—',className:tablePriceClass(change)};}},
+        {key:`s${i}q`,label:()=>head(r.currentSeason,isEn()?'Units':'Adet'),value:row=>cell(row).qty,display:row=>integer(cell(row).qty),type:'number',integer:true,total:'sum',cls:'num',weight:8,minPx:90},
+      );
+    });
+    return columns;
+  }
+  function scenarioMatrixDimOptions(){
+    const main=state.breakdown.filter(isValidBreakdownDim),selected=state.customCompare.matrixDim||'';
+    const mainLabel=`${isEn()?'Analysis breakdown':'Analiz kırılımı'} · ${breakdownLabel(main.length?main:['lflKey'])}`;
+    return [`<option value=""${selected?'':' selected'}>${esc(mainLabel)}</option>`,...SCENARIO_MATRIX_DIMS.map(dim=>`<option value="${esc(dim)}"${dim===selected?' selected':''}>${esc(breakdownDimLabel(dim))}</option>`)].join('');
+  }
+  function renderScenarioBreakdown(results){
+    const breakdown=state.customCompare.view==='breakdown';
+    document.querySelectorAll('#lflScenarioViewSeg [data-scenario-view]').forEach(btn=>{const on=(btn.dataset.scenarioView==='breakdown')===breakdown;btn.setAttribute('aria-pressed',on?'true':'false');btn.classList.toggle('active',on);});
+    // Her tablo kendi panosunda: ortak sayfalama çubuğu (tablonun önüne eklenir) tabloyla birlikte gizlenir.
+    const summaryPane=$('lflScenarioSummaryPane'),matrixPane=$('lflScenarioBreakdownPane'),dimWrap=$('lflScenarioMatrixDimWrap'),hint=$('lflScenarioMatrixHint');
+    if(summaryPane)summaryPane.hidden=breakdown;if(matrixPane)matrixPane.hidden=!breakdown;if(dimWrap)dimWrap.hidden=!breakdown;
+    const syncTools=()=>document.querySelectorAll('#view-lfl .lflCpTableTools[data-table="lflCustomCompareTable"],#view-lfl .lflCpTableTools[data-table="lflScenarioBreakdownTable"]').forEach(tools=>{tools.hidden=(tools.dataset.table==='lflScenarioBreakdownTable')!==breakdown;});
+    if(!breakdown){if(hint)hint.textContent=isEn()?'Scenario totals. Switch to Sub-breakdowns to compare every breakdown row across scenarios.':'Senaryo toplamları. Her kırılım satırını senaryolar arasında kıyaslamak için Alt kırılımlar görünümüne geç.';syncTools();return;}
+    const dims=scenarioMatrixDims(),select=$('lflScenarioMatrixDim');if(select)select.innerHTML=scenarioMatrixDimOptions();
+    if(hint)hint.textContent=isEn()?`Each row is a ${breakdownLabel(dims)} value; per scenario: current and comparison weighted ${metricShortLabel()}, LFL change and units. The Total row is the LFL of the visible rows (pairs present in both periods); with the analysis breakdown and no table filter it equals the scenario card.`:`Her satır bir ${breakdownLabel(dims)} değeridir; her senaryo için güncel ve kıyas ağırlıklı ${metricShortLabel()}, LFL değişimi ve adet. Toplam satırı görünür satırların LFL'idir (iki dönemde de bulunan çiftler); analiz kırılımında ve tablo filtresi yokken senaryo kartıyla aynıdır.`;
+    const matrix=scenarioBreakdownMatrix(results,dims),columns=scenarioBreakdownColumns(results,matrix);
+    const view=state.tableViews.scenarioBreakdown||(state.tableViews.scenarioBreakdown=emptyTableView('s0q',-1));if(view.sortKey&&!columns.some(col=>col.key===view.sortKey)){view.sortKey='s0q';view.dir=-1;}
+    renderCpTable({tableId:'lflScenarioBreakdownTable',viewName:'scenarioBreakdown',columns,sourceRows:matrix.rows,title:()=>`${$('lflCustomCompareTitle')?.textContent||'LFL'} · ${isEn()?'Sub-breakdowns':'Alt kırılımlar'}`,emptyText:isEn()?'No breakdown rows for these scenarios.':'Bu senaryolarda kırılım satırı yok.'});
+    syncTools();
+  }
   function renderCustomCompare(a){
     const scenarios=ensureComparisonScenarios(a),results=comparisonScenarioResults(a);if(!$('lflScenarioCards'))return;
     $('lflCustomCompareTitle').textContent=isEn()?'Multi-dimensional Comparison · Independent Scenarios':'Çok Boyutlu Karşılaştırma · Bağımsız Senaryolar';
@@ -2540,6 +2914,7 @@
     renderComparisonScenarioCards(a,results);
     const columns=customCompareColumns();
     renderCpTable({tableId:'lflCustomCompareTable',viewName:'customCompare',columns,sourceRows:results,title:()=>$('lflCustomCompareTitle')?.textContent||(isEn()?'Independent LFL Comparisons':'Bağımsız LFL Karşılaştırmaları'),drillKey:'name',onDrill:r=>openLflPortfolioModal({title:r.name,currentRows:r.currentRows,previousRows:r.previousRows,currentSeason:r.currentSeason,compareSeason:r.compareSeason}),emptyText:isEn()?'Add at least one comparison scenario.':'En az bir karşılaştırma senaryosu ekle.'});
+    renderScenarioBreakdown(results);
     const add=$('lflScenarioAddBtn');if(add){add.disabled=scenarios.length>=12;add.title=scenarios.length>=12?(isEn()?'Maximum 12 comparisons':'En fazla 12 karşılaştırma'):'';}
     const refresh=$('lflScenarioRefreshBtn');if(refresh){const label=refresh.querySelector('span');if(label)label.textContent=isEn()?'Refresh summaries':'Özetleri Yenile';refresh.disabled=state.loading||!scenarios.length;refresh.title=isEn()?'Reload the latest LFL data and recalculate every saved comparison with exactly the same periods and portfolio filters.':'En güncel LFL verisini yeniden yükle ve tüm kayıtlı karşılaştırmaları aynı dönem ve portföy filtreleriyle tekrar hesapla.';}
   }
@@ -2718,9 +3093,11 @@
       return;
     }
     enforceTrialFilterRules();
+    syncAutoPeriods();
     trialUpdateButton();
     updateFabricDetailsButton();
     updateAllFilterButtons();
+    renderPeriodStrip();
     if(state.metric==='supplierFob'&&state.serverRows.length&&state.asas&&state.asas.supplierFob&&state.asas.supplierFob.status==='idle')void loadSupplierFob();
     if(activeMetric().source==='cost'&&state.cost.status==='idle')void loadCostIndex();
     renderMetricControl();
@@ -2730,7 +3107,7 @@
     // (dataset.splitBound) olduğu için her çizimde çağrılması güvenli.
     initAnalysisSplitter();
     initAnalysisHeightResizers();
-    const a=compute();state.analysis=a;renderMetricControl(a);updatePortfolioAccessButtons(a);renderTrialImpact(a);renderKpis(a);renderInsights(a);renderSource();renderGroupTable(a);renderManufacturerVolumes(a);renderCustomCompare(a);syncAnalysisHeights();
+    const a=compute();state.analysis=a;renderMetricControl(a);updatePortfolioAccessButtons(a);renderTrialImpact(a);renderKpis(a);renderPeriodChain(a);renderInsights(a);renderSource();renderGroupTable(a);renderManufacturerVolumes(a);renderCustomCompare(a);syncAnalysisHeights();
     if(lflPortfolioModalState)renderLflPortfolioModal();saveFilters();
   }
   /* LFL Analizi çalışma kitabı: tablolarla aynı tipli hücre kuralı ve BL teması.
@@ -2774,6 +3151,14 @@
         return out;
       };
       kpis.push(...scopeRows(a.currentSeason,a.current),...scopeRows(a.compareSeason,a.previous));
+      // Çok dönemli LFL: Kıyas 2+ dönemleri, adım değişimleri ve güncel ↔ son dönem toplamı.
+      (a.chain||[]).forEach((step,k)=>{
+        const label=T(`Kıyas ${k+2}`,`Comparison ${k+2}`),prior=k===0?a.compareSeason:a.chain[k-1].season,months=[...step.selectedPeriods].sort().map(monthLabel).join(', ')||T('Tümü','All');
+        kpis.push(row(`${label} · ${T('Sezon','Season')}`,text(step.season)),row(`${label} · ${monthsHead(step.dateField)}`,text(months)));
+        for(const currency of ['TRY','USD'])if(step.summary.byCurrency[currency])kpis.push(row(`${step.season} ${weightedMetricLabel()}`,moneyCell(step.summary.byCurrency[currency].avg,currency),currency));
+        kpis.push(row(`${prior} / ${step.season} ${changeHead}`,lflChangeCell(step.priceChange,'metric')),...scopeRows(step.season,step.summary));
+      });
+      if(a.chain&&a.chain.length){const last=a.chain[a.chain.length-1].season;kpis.push(row(`${a.currentSeason} / ${last} ${changeHead} · ${T('doğrudan','direct')}`,lflChangeCell(a.chainDirect?a.chainDirect.selected:null,'metric')),row(`${a.currentSeason} / ${last} ${changeHead} · ${T('zincirleme','chained')}`,lflChangeCell(chainLinkedChange(a),'metric')));}
       if(trialActiveCount()){
         const impact=trialImpactFor(a),points=num(impact.lflPointImpact);
         kpis.push(row(T('Trial Model Sayısı','Trial Models'),count(impact.trialModels)),row(T('Trial Ürün Adedi','Trial Units'),count(impact.trialQty)),
@@ -2868,34 +3253,41 @@
     if(typeof window.BLRunLinkedRefresh==='function')return Boolean(await window.BLRunLinkedRefresh());
     return load(true,options);
   }
+  /* "1 Yıl Öncesini Seç": Kıyas 1 bir önceki sezona, ek dönemler onun öncekilerine zincirlenir
+     ve hepsi güncel ayları yıl farkı kadar geri kaydırarak otomatik eşlenir. */
   function copyPreviousYearMonths(){
-    const seasons=unique((state.meta.dimensions&&state.meta.dimensions.seasons)||state.rows.map(r=>r.season));
-    const currentSeason=$('lflCurrentSeason').value,previous=previousSeason(currentSeason,seasons);if(previous)$('lflCompareSeason').value=previous;
-    state.filters.compareMonth=new Set([...state.filters.currentMonth].map(m=>shiftMonth(m,-1)));
+    const seasons=seasonList(),currentSeason=$('lflCurrentSeason').value,previous=previousSeason(currentSeason,seasons);if(previous)$('lflCompareSeason').value=previous;
+    rechainComparePeriods();
+    // Yıl farkı çözülemeyen sezonda (önek farklı) eski davranış: aylar adım başına 1 yıl geri kopyalanır.
+    comparePeriodDescriptors().forEach(p=>{const auto=!!seasonYearOffset(currentSeason,p.season);setPeriodAuto(p.id,auto);if(!auto){setPeriodMonths(p.id,new Set([...state.filters.currentMonth].map(m=>shiftMonth(m,-(p.index)))));setPeriodAuto(p.id,false);}});
     closePanels();saveFilters();render();
-    if(window.showToast)showToast(state.filters.currentMonth.size?`${dateFieldLabel(state.periods.current.dateField)} ayları ${dateFieldLabel(state.periods.compare.dateField)} kıyas tarafına 1 yıl geri kopyalandı.`:(isEn()?'No current period was selected; comparison remains all months.':'Güncel dönem seçimi olmadığı için kıyas tarafı tüm aylar olarak bırakıldı.'));
+    if(window.showToast)showToast(state.filters.currentMonth.size
+      ?(isEn()?`Comparison periods now use the same ${dateFieldLabel(state.periods.current.dateField)} months from earlier years.`:`Kıyas dönemleri güncel ${dateFieldLabel(state.periods.current.dateField)} aylarının önceki yıllarına eşlendi.`)
+      :(isEn()?'No current month was selected; comparison periods use all months.':'Güncel dönem seçimi olmadığı için kıyas dönemleri tüm aylar olarak bırakıldı.'));
   }
   function resetFilters(){
-    const seasons=unique((state.meta.dimensions&&state.meta.dimensions.seasons)||state.rows.map(r=>r.season)).sort(seasonSort),current=seasons[seasons.length-1]||'';$('lflCurrentSeason').value=current;$('lflCompareSeason').value=previousSeason(current,seasons);state.periods.current.dateField='inStore';state.periods.compare.dateField='inStore';syncDateFieldControls();state.breakdown=['mag','mmyg','classification'];FILTER_DIMS.forEach(dim=>state.filters[dim].clear());Object.values(state.tableViews).forEach(view=>view.filters={});Object.values(LFL_CP_TABLE_KEYS).forEach(key=>window.BLTableFramework?.clearFilters(key));closePanels();closeBreakdownPanel();closeCustomComparePanels();closeLflColumnPanel();render();
+    const seasons=unique((state.meta.dimensions&&state.meta.dimensions.seasons)||state.rows.map(r=>r.season)).sort(seasonSort),current=seasons[seasons.length-1]||'';$('lflCurrentSeason').value=current;$('lflCompareSeason').value=previousSeason(current,seasons);state.periods.current.dateField='inStore';state.periods.compare.dateField='inStore';state.periods.compare.auto=true;state.extraPeriods=[];syncDateFieldControls();state.breakdown=['mag','mmyg','classification'];FILTER_DIMS.forEach(dim=>state.filters[dim].clear());Object.values(state.tableViews).forEach(view=>view.filters={});Object.values(LFL_CP_TABLE_KEYS).forEach(key=>window.BLTableFramework?.clearFilters(key));closePanels();closeBreakdownPanel();closeCustomComparePanels();closeLflColumnPanel();render();
   }
   function bind(){
     if(state.initialized)return;state.initialized=true;
     const refreshButton=$('lflRefreshBtn');if(refreshButton)refreshButton.title=linkedRefreshTitle();
-    $('lflRefreshBtn')?.addEventListener('click',()=>{void refreshLinked();});$('lflCurrentPortfolioBtn')?.addEventListener('click',openLflDetailModal);$('lflComparePortfolioBtn')?.addEventListener('click',openLflDetailModal);$('lflExportBtn')?.addEventListener('click',exportAnalysis);$('lflResetBtn')?.addEventListener('click',resetFilters);$('lflReadyFiltersBtn')?.addEventListener('click',e=>{e.stopPropagation();toggleReadyPanel();});$('lflShiftYear')?.addEventListener('click',copyPreviousYearMonths);$('lflFabricDetailsBtn')?.addEventListener('click',toggleFabricDetails);
+    $('lflRefreshBtn')?.addEventListener('click',()=>{void refreshLinked();});$('lflCurrentPortfolioBtn')?.addEventListener('click',openLflDetailModal);$('lflComparePortfolioBtn')?.addEventListener('click',openLflDetailModal);$('lflExportBtn')?.addEventListener('click',exportAnalysis);$('lflResetBtn')?.addEventListener('click',resetFilters);$('lflReadyFiltersBtn')?.addEventListener('click',e=>{e.stopPropagation();toggleReadyPanel();});$('lflShiftYear')?.addEventListener('click',copyPreviousYearMonths);$('lflPeriodAddBtn')?.addEventListener('click',addComparePeriod);bindPeriodStrip();$('lflFabricDetailsBtn')?.addEventListener('click',toggleFabricDetails);
     $('lflBreakdownBtn')?.addEventListener('click',event=>{event.stopPropagation();toggleBreakdownPanel();});
     for(let i=0;i<3;i++){$(`lflCustomCompareDimension${i}`)?.addEventListener('change',event=>updateCustomCompareDimension(i,event.target.value));$(`lflCustomCompareValueBtn${i}`)?.addEventListener('click',event=>{event.stopPropagation();toggleCustomComparePanel(i);});}
     $('lflCustomCompareReference')?.addEventListener('change',event=>{state.customCompare.reference=event.target.value;saveCustomCompare();renderCustomCompare(state.analysis||compute());});
     $('lflScenarioRefreshBtn')?.addEventListener('click',refreshComparisonScenarios);
+    $('lflScenarioViewSeg')?.addEventListener('click',event=>{const btn=event.target.closest('[data-scenario-view]');if(!btn)return;const next=btn.dataset.scenarioView==='breakdown'?'breakdown':'summary';if(state.customCompare.view===next)return;state.customCompare.view=next;saveCustomCompare();const a=state.analysis||compute();renderScenarioBreakdown(comparisonScenarioResults(a));});
+    $('lflScenarioMatrixDim')?.addEventListener('change',event=>{state.customCompare.matrixDim=SCENARIO_MATRIX_DIMS.includes(event.target.value)?event.target.value:'';saveCustomCompare();const a=state.analysis||compute();renderScenarioBreakdown(comparisonScenarioResults(a));});
     $('lflScenarioAddBtn')?.addEventListener('click',()=>{if(state.customCompare.scenarios.length>=12)return;openComparisonScenarioEditor('',defaultComparisonScenario(state.customCompare.scenarios.length,state.analysis||compute()));});
     $('lflScenarioSaveBtn')?.addEventListener('click',saveComparisonScenarioEditor);
     document.querySelectorAll('[data-scenario-close]').forEach(btn=>btn.addEventListener('click',closeComparisonScenarioEditor));
     $('lflCompareSeason')?.addEventListener('change',()=>{state.filters.compareMonth.clear();closePanels();saveFilters();render();});
-    $('lflCurrentSeason')?.addEventListener('change',()=>{const seasons=unique((state.meta.dimensions&&state.meta.dimensions.seasons)||state.rows.map(r=>r.season));$('lflCompareSeason').value=previousSeason($('lflCurrentSeason').value,seasons);state.filters.currentMonth.clear();state.filters.compareMonth.clear();closePanels();saveFilters();render();});
+    $('lflCurrentSeason')?.addEventListener('change',()=>{const seasons=unique((state.meta.dimensions&&state.meta.dimensions.seasons)||state.rows.map(r=>r.season));$('lflCompareSeason').value=previousSeason($('lflCurrentSeason').value,seasons);state.filters.currentMonth.clear();state.filters.compareMonth.clear();rechainComparePeriods();closePanels();saveFilters();render();});
     $('lflKpis')?.addEventListener('click',event=>{const button=event.target.closest?.('[data-lfl-method]');if(button)setLflMethod(button.dataset.lflMethod);});
     $('lflMetricSelect')?.addEventListener('change',event=>setMetric(event.target.value));
     $('lflNonDtrSelect')?.addEventListener('change',event=>setExcludeNonDtr(event.target.value));
     $('lflCurrentDateField')?.addEventListener('change',event=>{state.periods.current.dateField=normalizeDateField(event.target.value);state.filters.currentMonth.clear();closePanels();saveFilters();render();});
-    $('lflCompareDateField')?.addEventListener('change',event=>{state.periods.compare.dateField=normalizeDateField(event.target.value);state.filters.compareMonth.clear();closePanels();saveFilters();render();});
+    $('lflCompareDateField')?.addEventListener('change',event=>{state.periods.compare.dateField=normalizeDateField(event.target.value);state.periods.compare.auto=false;state.filters.compareMonth.clear();closePanels();saveFilters();render();});
     document.querySelectorAll('[data-lfldim]').forEach(btn=>btn.addEventListener('click',e=>{e.stopPropagation();openFacet(btn.dataset.lfldim);}));
     document.addEventListener('click',e=>{if(!e.target.closest('.lflDimWrap'))closePanels();if(!e.target.closest('.lflReadyWrap'))closeReadyPanel();if(!e.target.closest('.lflBreakdownPicker'))closeBreakdownPanel();if(!e.target.closest('.lflCustomComparePicker'))closeCustomComparePanels();});
     window.addEventListener('resize',()=>{document.querySelectorAll('#view-lfl .lflDimPanel:not([hidden]),#view-lfl .lflCustomComparePanel:not([hidden])').forEach(keepLflPanelInView);});
@@ -2929,5 +3321,17 @@
   window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,money,moneySummary,lflSummaryCell,lflChangeCell,columnExcelCell,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
     metricLabel,metricChangeLabel,moneySummary,comparablePct,metricCoverage,lflAnalysisCacheKey,
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
-    applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();}};
+    applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();},
+    // Çok dönemli LFL ve senaryo matrisi test kancaları (çizim yapmaz).
+    seasonYearOffset,autoPeriodMonths,periodStatusItems,periodMonthsHtml,periodChainSteps,chainLinkedChange,groupChainCells,periodChainSnapshot,restorePeriodChain,
+    scenarioBreakdownMatrix,scenarioBreakdownColumns,scenarioMatrixDims,totalsFooter,lflFooterCells,renderPeriodChain,
+    setPeriodStateForTest({rows,currentMonths,compareMonths,compareAuto,extraPeriods,currentDateField,breakdown,matrixDim}={}){
+      if(Array.isArray(rows)){state.serverRows=rows;state.rows=rows;invalidateMetricCaches();}
+      if(currentMonths)state.filters.currentMonth=new Set(currentMonths);if(compareMonths)state.filters.compareMonth=new Set(compareMonths);
+      if(typeof compareAuto==='boolean')state.periods.compare.auto=compareAuto;if(currentDateField)state.periods.current.dateField=normalizeDateField(currentDateField);
+      if(Array.isArray(extraPeriods))state.extraPeriods=extraPeriods.map(normalizeExtraPeriod);if(Array.isArray(breakdown))state.breakdown=breakdown.slice();
+      if(typeof matrixDim==='string')state.customCompare.matrixDim=matrixDim;
+      return {compareMonths:[...state.filters.compareMonth].sort(),compareAuto:state.periods.compare.auto,extraPeriods:state.extraPeriods.map(p=>({id:p.id,season:p.season,months:[...p.months].sort(),auto:p.auto}))};
+    },
+    syncAutoPeriodsForTest(){syncAutoPeriods();return {compareMonths:[...state.filters.compareMonth].sort(),compareDateField:state.periods.compare.dateField,extraPeriods:state.extraPeriods.map(p=>({id:p.id,season:p.season,months:[...p.months].sort(),dateField:p.dateField,auto:p.auto}))};}};
 })();

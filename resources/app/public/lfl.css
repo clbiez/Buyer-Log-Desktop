@@ -31,13 +31,13 @@
 .lflSectionHead p{margin:3px 0 0;}
 
 /* ---- Filtre alanları — tek ölçü ---- */
-.lflFilterGrid{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:10px;}
+.lflFilterGrid{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:10px;}
 /* Kıyas alanının kaynak/kapsam notu ızgaranın altında. */
 .lflMetricHint{margin:8px 0 0;}
 .lflField{display:flex;flex-direction:column;gap:5px;min-width:0;}
 .lflField input,.lflField select{width:100%;padding:0 9px;}
 .lflField--wide{grid-column:span 2;}
-.lflShiftYearBtn{width:100%;justify-content:center;}
+.lflShiftYearBtn{justify-content:center;}
 .lflDatePair{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
 .lflCheck{display:flex;align-items:center;gap:8px;height:var(--ui-control-height,30px);padding:0 9px;}
 .lflCheck input{width:14px;height:14px;margin:0;}
@@ -605,46 +605,26 @@ body.lflPortfolioModalOpen{overflow:hidden;}
 .lflAsasFieldChoice{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;text-align:left;padding:9px 11px;cursor:pointer}.lflAsasFieldChoice strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* v7.0.106 — selectable LFL comparison periods */
-#view-lfl .lflPeriodDimWrap{
-  display:inline-flex;
-  align-items:stretch;
-  gap:0;
-}
-#view-lfl .lflPeriodDimWrap .lflDateFieldSelect{
-  flex:0 0 auto;
-  height:34px;
-  min-width:98px;
-  max-width:122px;
-  padding:0 24px 0 8px;
-}
-#view-lfl .lflPeriodDimWrap .lflDateFieldSelect:focus{
-  position:relative;
-}
-#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable) thead tr.colRow th{
+#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable,#lflScenarioBreakdownTable) thead tr.colRow th{
   height:auto!important;
   min-height:42px;
   vertical-align:middle;
   white-space:normal!important;
 }
-#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable) thead tr.colRow th .thInner{
+#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable,#lflScenarioBreakdownTable) thead tr.colRow th .thInner{
   min-height:34px;
   align-items:flex-start;
 }
-#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable) thead tr.colRow th .thLabel{
+#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable,#lflScenarioBreakdownTable) thead tr.colRow th .thLabel{
   display:block;
   min-width:0;
   white-space:pre-line!important;
   overflow:visible;
   text-overflow:clip;
 }
-#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable) thead tr.colRow th .thFilterBtn{
+#view-lfl :is(#lflGroupTable,#lflManufacturerVolumeTable,#lflScenarioBreakdownTable) thead tr.colRow th .thFilterBtn{
   flex:none;
   margin-top:1px;
-}
-@media(max-width:760px){
-  #view-lfl .lflPeriodDimWrap{width:100%;}
-  #view-lfl .lflPeriodDimWrap .lflDateFieldSelect{min-width:104px;}
-  #view-lfl .lflPeriodDimWrap>.lflDimBtn{flex:1;min-width:0;}
 }
 
 /* 2026-09-27 — draggable saved LFL comparison cards */
@@ -665,18 +645,68 @@ body.lflPortfolioModalOpen{overflow:hidden;}
 /* Page-section visibility must not hide the nested scenario form sections. */
 .lflScenarioPeriodBlock,.lflScenarioFilterEditor{display:block;}
 
-/* 7.0.356 — Kompakt filtre çubuğu: tüm tetikleyiciler tek yükseklikte, dönem
-   seçimi (tarih alanı + ay) tek birleşik kontrol, dönem grubu boyut
-   filtrelerinden ince bir ayraçla ayrılır. Görünüm ui-components.css'tedir. */
+/* 7.0.356 — Kompakt filtre çubuğu: tüm tetikleyiciler tek yükseklikte. Dönem
+   (sezon + ay) seçimi artık filtre kartındaki dönem şeridindedir.
+   Görünüm ui-components.css'tedir. */
 #view-lfl .lflFacetBar{gap:6px;margin-top:12px;padding-top:12px;}
-#view-lfl .lflFacetBar .lflDimBtn,
-#view-lfl .lflFacetBar .lflPeriodDimWrap .lflDateFieldSelect{height:calc(var(--ui-control-height,34px) - 4px);}
+#view-lfl .lflFacetBar .lflDimBtn{height:calc(var(--ui-control-height,34px) - 4px);}
 #view-lfl .lflFacetBar .lflDimBtn{max-width:210px;padding:0 8px;gap:5px;}
 #view-lfl .lflFacetBar .lflDimBtn>.ic:first-child{width:12px;height:12px;}
 #view-lfl .lflFacetBar .lflDimChevron{margin-left:2px;}
-#view-lfl .lflPeriodDimWrap .lflDateFieldSelect{min-width:0;max-width:100px;padding:0 20px 0 8px;}
-#view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap){margin-left:7px;}
-#view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap)::before{content:"";position:absolute;left:-7px;top:4px;bottom:4px;width:1px;}
 #view-lfl .lflFilterActions{margin-top:12px;padding-top:10px;}
 #view-lfl .lflFilterActions .lflButton{height:calc(var(--ui-control-height,34px) - 4px);padding:0 10px;}
-@media(max-width:980px){#view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap){margin-left:0;}#view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap)::before{content:none;}}
+
+/* 2026-12-15 — Dönem şeridi: her dönem (Güncel, Kıyas 1..3) kendi sezonu, tarih
+   alanı ve satır içi ay çipleriyle tek kartta; çip çubuğu sezon adedindeki payı
+   gösterir. Ek kıyas kartları ızgaraya doğrudan katılır (display:contents).
+   Görünüm ui-components.css'tedir. */
+.lflPeriodStrip{display:grid;gap:10px;margin-bottom:12px;}
+.lflPeriodStripHead{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;}
+.lflPeriodStripTitle{display:grid;gap:2px;min-width:0;max-width:760px;}
+.lflPeriodStripActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.lflPeriodStripActions .lflButton{height:calc(var(--ui-control-height,34px) - 4px);padding:0 10px;}
+.lflPeriodCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;align-items:start;}
+.lflPeriodExtraHost{display:contents;}
+.lflPeriodCard{display:grid;gap:8px;align-content:start;min-width:0;padding:10px 12px;}
+.lflPeriodCardHead{display:flex;align-items:center;gap:8px;min-width:0;min-height:30px;}
+.lflPeriodTag{flex:none;padding:2px 8px;white-space:nowrap;}
+.lflPeriodCardHead .lflDateFieldSelect{flex:0 1 auto;margin-left:auto;min-width:0;max-width:140px;height:28px;padding:0 22px 0 8px;}
+.lflPeriodCardHead .lflScenarioIconBtn{flex:none;width:26px;height:26px;}
+.lflPeriodSeason{margin:0;}
+.lflPeriodMonths{display:grid;gap:6px;min-width:0;}
+.lflPeriodMonthHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+.lflPeriodMonthTools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.lflPeriodAuto{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;margin-right:4px;}
+.lflPeriodAuto input{margin:0;}
+.lflPeriodMonthGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px;}
+.lflPeriodMonth{position:relative;display:grid;gap:3px;justify-items:stretch;min-width:0;padding:5px 6px 4px;cursor:pointer;text-align:left;}
+.lflPeriodMonth>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lflPeriodMonth>i{display:block;height:3px;width:var(--lfl-share,0%);min-width:2px;}
+.lflPeriodMonth.isMissing>i{width:100%;}
+.lflPeriodEmpty{grid-column:1/-1;padding:6px 0;}
+.lflPeriodStatus{display:grid;gap:4px;}
+.lflPeriodStatus:empty{display:none;}
+.lflPeriodNote{display:grid;grid-template-columns:16px minmax(0,1fr);gap:6px;align-items:start;padding:5px 8px;}
+.lflPeriodNote>b{display:grid;place-items:center;width:16px;height:16px;}
+
+/* Dönem zinciri: güncel → kıyas dönemleri düğüm/adım şeridi + doğrudan toplam. */
+.lflPeriodChainCard{margin-bottom:12px;}
+.lflPeriodChainCard>.lflSectionHead{padding:14px 16px 0;}
+.lflPeriodChainCard[hidden]{display:none;}
+.lflChainBody{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,220px);gap:12px;align-items:stretch;padding:0 14px 14px;}
+.lflChainTrack{display:flex;align-items:stretch;gap:6px;min-width:0;overflow-x:auto;padding-bottom:2px;}
+.lflChainNode{display:grid;gap:2px;align-content:start;flex:1 1 150px;min-width:140px;padding:8px 10px;}
+.lflChainNode>span,.lflChainNode>em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lflChainStep{display:grid;gap:2px;align-content:center;justify-items:center;flex:0 0 auto;min-width:92px;padding:6px 8px;text-align:center;}
+.lflChainTotal{display:grid;gap:3px;align-content:center;padding:10px 12px;}
+@media(max-width:980px){.lflChainBody{grid-template-columns:1fr;}}
+@media(max-width:640px){.lflPeriodCards{grid-template-columns:1fr;}.lflPeriodStripActions{width:100%;}.lflPeriodStripActions .lflButton{flex:1;}.lflChainTrack{flex-direction:column;}.lflChainStep{justify-items:start;text-align:left;}}
+
+/* Çok Boyutlu senaryolar: özet ↔ alt kırılım matrisi anahtarı ve kırılım seçimi. */
+.lflScenarioMatrixBar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 14px;}
+.lflScenarioMatrixDim{display:inline-flex;align-items:center;gap:6px;margin:0;}
+.lflScenarioMatrixDim[hidden]{display:none;}
+.lflScenarioMatrixDim select{height:calc(var(--ui-control-height,34px) - 6px);min-width:180px;max-width:320px;}
+.lflScenarioMatrixHint{flex:1 1 320px;min-width:0;}
+.lflScenarioPane[hidden]{display:none;}
+#view-lfl .lflCpTableTools[hidden]{display:none;}

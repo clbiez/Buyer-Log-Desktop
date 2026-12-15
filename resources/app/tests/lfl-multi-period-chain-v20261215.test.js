@@ -1,0 +1,201 @@
+'use strict';
+
+// Çok dönemli LFL (W7 → W6 → W5), dönem şeridi ay eşlemesi ve Çok Boyutlu senaryo
+// alt kırılım matrisi. Hesap motoru ana raporla aynıdır; burada yalnız yeni bağlantılar
+// (ay kaydırma, zincir adımları, matris toplamı) ve kaynak sözleşmesi sabitlenir.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const rules = require('../public/business-rules');
+const engine = require('../public/lfl-calculation-engine');
+const tableExport = require('../public/table-export.js');
+const { createTableSearch } = require('./helpers/bl-table-search');
+
+const ROOT = path.join(__dirname, '..');
+const LFL = fs.readFileSync(path.join(ROOT, 'public', 'lfl.js'), 'utf8');
+const HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+const LAYOUT = fs.readFileSync(path.join(ROOT, 'public', 'lfl.css'), 'utf8');
+const MANIFEST = fs.readFileSync(path.join(ROOT, 'public', 'ui-components.css'), 'utf8');
+
+function loadApi({ currentSeason = 'W7', compareSeason = 'W6', lang = 'tr' } = {}) {
+  const controls = { lflCurrentSeason: { value: currentSeason }, lflCompareSeason: { value: compareSeason } };
+  const context = {
+    BLTableSearch: createTableSearch(),
+    BLBusinessRules: rules,
+    appLang: lang,
+    window: { classifyDtrByManufacturer() { return 'DTR'; }, isNonDtrManufacturer() { return false; }, BLLflCalculationEngine: engine, BLTableExport: tableExport },
+    document: { getElementById(id) { return controls[id] || null; }, querySelectorAll() { return []; }, addEventListener() {} },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    console, setTimeout, clearTimeout,
+  };
+  vm.runInNewContext(LFL, context, { filename: 'public/lfl.js' });
+  return { api: context.window.__lflTest, controls };
+}
+
+const YEAR = { W5: 2025, W6: 2026, W7: 2027 };
+function row(id, season, month, classification, fob, quantity) {
+  return { id, orderCode: id, modelName: `M-${id}`, mag: 'MAG1', mmyg: 'MMYG1', classification, productDescription: classification,
+    manufacturer: 'MFR', country: 'CHINA', buyingGroup: 'BG', buyer: 'B', season, inStoreMonth: `${YEAR[season]}-${month}`, fob, quantity };
+}
+// Her sezon bir öncekine göre BODY +%10, SWEAT +%5; adet karması sabit.
+const ROWS = [
+  row('a7', 'W7', '07', 'BODY', 1.21, 100), row('b7', 'W7', '08', 'SWEAT', 4.41, 100), row('s7', 'W7', '06', 'BODY', 1.21, 2),
+  row('a6', 'W6', '07', 'BODY', 1.1, 100), row('b6', 'W6', '08', 'SWEAT', 4.2, 100),
+  row('a5', 'W5', '07', 'BODY', 1, 100), row('b5', 'W5', '08', 'SWEAT', 4, 100), row('n5', 'W5', '09', 'ONLY-W5', 9, 50),
+];
+const DIMS = ['mag', 'mmyg', 'classification'];
+// vm bağlamındaki diziler başka bir realm'dendir; deepStrictEqual için düz JSON'a çevrilir.
+const plain = value => JSON.parse(JSON.stringify(value));
+const close = (actual, expected, msg) => assert.ok(actual != null && Math.abs(actual - expected) < 1e-9, `${msg}: ${actual} ≠ ${expected}`);
+
+test('season year offset: same prefix uses the season number gap; unresolved gap returns 0', () => {
+  const { api } = loadApi();
+  assert.equal(api.seasonYearOffset('W7', 'W6'), 1);
+  assert.equal(api.seasonYearOffset('W7', 'W5'), 2);
+  assert.equal(api.seasonYearOffset('6W26', '6W25'), 1);
+  assert.equal(api.seasonYearOffset('W7', 'W7'), 0);
+  assert.equal(api.seasonYearOffset('W5', 'W7'), 0, 'a later season is never an automatic comparison');
+  assert.equal(api.seasonYearOffset('6W26', '6S26'), 0, 'different prefix without data cannot be aligned');
+});
+
+test('auto periods follow the current months shifted by the season gap; manual periods stay untouched', () => {
+  const { api } = loadApi();
+  api.setPeriodStateForTest({ rows: ROWS, currentMonths: ['2027-07', '2027-08'], compareMonths: [], compareAuto: true,
+    extraPeriods: [{ id: 'p2', season: 'W5', months: [], auto: true }, { id: 'p3', season: 'W5', months: ['2025-09'], auto: false }] });
+  const synced = plain(api.syncAutoPeriodsForTest());
+  assert.deepEqual(synced.compareMonths, ['2026-07', '2026-08']);
+  assert.deepEqual(synced.extraPeriods[0].months, ['2025-07', '2025-08']);
+  assert.deepEqual(synced.extraPeriods[1].months, ['2025-09'], 'manual selection is never overwritten');
+  // Güncel aylar değişince otomatik dönemler aynı takvim aylarına kayar.
+  api.setPeriodStateForTest({ currentMonths: ['2027-07'] });
+  assert.deepEqual(plain(api.syncAutoPeriodsForTest()).extraPeriods[0].months, ['2025-07']);
+});
+
+test('period notes warn about missing months, mismatched calendar months and spill-over months', () => {
+  const { api } = loadApi();
+  api.setPeriodStateForTest({ rows: ROWS, currentMonths: ['2027-06', '2027-07', '2027-08'], compareAuto: false });
+  const stats = { months: ['2027-06', '2027-07', '2027-08'], qty: new Map([['2027-06', 2], ['2027-07', 100], ['2027-08', 100]]), total: 202 };
+  const current = api.periodStatusItems({ key: 'current', season: 'W7', dateField: 'inStore', months: new Set(['2027-06', '2027-07', '2027-08']) }, stats, stats);
+  assert.ok(current.some(([tone, text]) => tone === 'info' && /Haz 27/.test(text) && /taşma/.test(text)), 'low-share month is flagged as spill-over');
+  const compareStats = { months: ['2026-07', '2026-08'], qty: new Map([['2026-07', 100], ['2026-08', 100]]), total: 200 };
+  const manual = api.periodStatusItems({ key: 'compare', season: 'W6', dateField: 'inStore', months: new Set(['2026-06', '2026-07']), auto: false }, compareStats, stats);
+  assert.ok(manual.some(([tone, text]) => tone === 'warn' && /Ay karşılığı farklı/.test(text)));
+  assert.ok(manual.some(([tone, text]) => tone === 'warn' && /Veri yok: Haz 26/.test(text)));
+  const html = api.periodMonthsHtml({ key: 'compare', id: 'compare', season: 'W6', dateField: 'inStore', months: new Set(['2026-06', '2026-07']), auto: false }, compareStats);
+  assert.match(html, /class="lflPeriodMonth isSelected isMissing"[^>]*data-period-month="2026-06"/);
+  assert.match(html, /data-period-auto="compare"(?! checked)/);
+  assert.match(html, /aria-pressed="true"/);
+});
+
+test('chain steps reuse the main LFL rule; direct and chained totals are both reported', () => {
+  const { api } = loadApi();
+  api.setLflMethodForTest('fisher');
+  const current = ROWS.filter(r => r.season === 'W7' && r.inStoreMonth !== '2027-06'), w6 = ROWS.filter(r => r.season === 'W6'), w5 = ROWS.filter(r => r.season === 'W5');
+  const steps = api.periodChainSteps([{ id: 'p2', season: 'W5', dateField: 'inStore', selectedPeriods: new Set() }], [w5], w6, DIMS);
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].season, 'W5');
+  // W6 → W5 adımı: BODY %10, SWEAT %5 (ONLY-W5 yalnız bir dönemde → LFL dışında).
+  const expectedStep = api.fisherChangeRows(w6, w5.filter(r => r.classification !== 'ONLY-W5'), DIMS, 'change');
+  close(steps[0].priceChange, expectedStep, 'W6/W5 step');
+  const first = api.fisherChangeRows(current, w6, DIMS, 'change');
+  const chained = api.chainLinkedChange({ priceChange: first, chain: steps });
+  close(chained, ((1 + first / 100) * (1 + expectedStep / 100) - 1) * 100, 'chained = compounded steps');
+  assert.equal(api.chainLinkedChange({ priceChange: null, chain: steps }), null, 'a missing step never yields a partial chain');
+});
+
+test('group rows carry one chain cell per extra period, each compared with the previous period', () => {
+  const { api } = loadApi();
+  const w6Body = ROWS.filter(r => r.id === 'a6'), w5Body = ROWS.filter(r => r.id === 'a5');
+  const cells = api.groupChainCells({ chainRows: [w5Body] }, api.summary(w6Body), 1);
+  assert.equal(cells.length, 1);
+  assert.equal(cells[0].qty, 100);
+  close(cells[0].change, 10, 'BODY W6/W5');
+  assert.equal(api.groupChainCells({}, api.summary(w6Body), 1)[0].change, null, 'no rows in the older period → no change');
+});
+
+test('scenario matrix splits each scenario by breakdown; the total equals the scenario LFL', () => {
+  const { api } = loadApi();
+  api.setPeriodStateForTest({ rows: ROWS, breakdown: DIMS, matrixDim: '' });
+  api.setLflMethodForTest('weighted');
+  const s1 = api.scenarioComparisonResult(ROWS, { id: 's1', name: 'W7 vs W6', currentSeason: 'W7', compareSeason: 'W6', currentMonths: [], compareMonths: [], filters: {}, inheritGlobal: false }, {});
+  const s2 = api.scenarioComparisonResult(ROWS, { id: 's2', name: 'W6 vs W5', currentSeason: 'W6', compareSeason: 'W5', currentMonths: [], compareMonths: [], filters: {}, inheritGlobal: false }, {});
+  const dims = api.scenarioMatrixDims();
+  assert.deepEqual([...dims], DIMS);
+  const matrix = api.scenarioBreakdownMatrix([s1, s2], dims);
+  const keys = plain(matrix.rows.map(r => r.key)).sort();
+  assert.deepEqual(keys, ['MAG1 · MMYG1 · BODY', 'MAG1 · MMYG1 · ONLY-W5', 'MAG1 · MMYG1 · SWEAT']);
+  const body = matrix.rows.find(r => r.key.endsWith('BODY'));
+  close(body.cells[1].change, 10, 'BODY W6/W5 in scenario 2');
+  const only = matrix.rows.find(r => r.key.endsWith('ONLY-W5'));
+  assert.equal(only.cells[1].change, null, 'one-sided row has no LFL change');
+  const columns = api.scenarioBreakdownColumns([s1, s2], matrix);
+  assert.deepEqual(plain(columns.map(c => c.key)), ['key', 's0c', 's0p', 's0d', 's0q', 's1c', 's1p', 's1d', 's1q']);
+  const change = columns.find(c => c.key === 's1d');
+  const footer = change.footer(matrix.rows);
+  close(footer.v * 100, s2.priceChange, 'matrix total = scenario card LFL');
+  assert.equal(footer.className, s2.priceChange < 0 ? 'good' : 'bad');
+  // Pano/Excel toplam satırı aynı tanımı kullanır; adet sütunu toplanır.
+  const cells = api.lflFooterCells(columns, matrix.rows);
+  assert.equal(cells[0].v, 'Toplam');
+  close(cells[7].v * 100, s2.priceChange, 'clipboard total');
+  assert.equal(cells[8].v, 200, 'scenario 2 current (W6) units are summed');
+  // Kırılım değişince satırlar o boyuta göre yeniden kurulur.
+  api.setPeriodStateForTest({ matrixDim: 'classification' });
+  assert.deepEqual([...api.scenarioMatrixDims()], ['classification']);
+});
+
+test('source contract: period strip, chain card and scenario matrix are wired, bilingual and layout-only', () => {
+  assert.match(HTML, /id="lflPeriodCards"/);
+  assert.match(HTML, /id="lflPeriodAddBtn"[\s\S]*?data-i18n-tr="Kıyas Dönemi Ekle" data-i18n-en="Add Comparison Period"/);
+  assert.match(HTML, /class="lflButton lflButton--tonal lflShiftYearBtn" id="lflShiftYear"/);
+  assert.match(HTML, /<div class="lflCard lflPeriodChainCard" id="lflPeriodChain" hidden><\/div>/);
+  assert.match(HTML, /data-scenario-view="breakdown"[^>]*data-i18n-tr="Alt kırılımlar" data-i18n-en="Sub-breakdowns"/);
+  assert.match(HTML, /<table id="lflScenarioBreakdownTable">/);
+  assert.doesNotMatch(HTML, /lflDimBtn_currentMonth|lflDimBtn_compareMonth|lflPeriodDimWrap/, 'old facet-bar month buttons are gone');
+  assert.match(LFL, /renderTrialImpact\(a\);renderKpis\(a\);renderPeriodChain\(a\);renderInsights\(a\);/);
+  assert.match(LFL, /lflAnalysisCacheKey\(currentPeriod,comparePeriod,dims,extraPeriods\)/);
+  assert.match(LFL, /scenarioBreakdown:'lflScenarioBreakdown'/);
+  assert.match(LFL, /view:state\.customCompare\.view==='breakdown'\?'breakdown':'summary',matrixDim:state\.customCompare\.matrixDim\|\|''/);
+  assert.match(LAYOUT, /\.lflPeriodExtraHost\{display:contents;\}/);
+  assert.match(MANIFEST, /\.lflPeriodCard,\.lflPeriodMonth,\.lflChainNode,\.lflChainTotal,/, 'frames come from the shared frame list');
+  assert.match(MANIFEST, /#view-lfl \.lflPeriodMonth\.isAuto \{border:var\(--ui-stitch-strong\) !important;\}/);
+});
+
+test('cache key separates chains: adding a comparison period never returns the two-period result', () => {
+  const { api } = loadApi();
+  const period = { season: 'W7', dateField: 'inStore', selectedPeriods: new Set() };
+  const base = api.lflAnalysisCacheKey(period, period, {});
+  const chained = api.lflAnalysisCacheKey(period, period, {}, [{ season: 'W5', dateField: 'inStore', selectedPeriods: new Set(['2025-07']) }]);
+  assert.notEqual(base, chained);
+  assert.equal(api.lflAnalysisCacheKey(period, period, {}, []), base);
+});
+
+test('English UI: chain card, period notes and month chips are translated', () => {
+  const { api } = loadApi({ lang: 'en' });
+  api.setPeriodStateForTest({ rows: ROWS, currentMonths: ['2027-07'] });
+  const stats = { months: ['2026-07'], qty: new Map([['2026-07', 100]]), total: 100 };
+  const notes = api.periodStatusItems({ key: 'compare', season: 'W6', dateField: 'inStore', months: new Set(['2026-08']), auto: false }, stats, stats);
+  assert.ok(notes.every(([, text]) => !/[ğüşıöçĞÜŞİÖÇ]/.test(text)), JSON.stringify(notes));
+  const html = api.periodMonthsHtml({ key: 'compare', id: 'compare', season: 'W6', dateField: 'inStore', months: new Set(['2026-07']), auto: true }, stats);
+  assert.match(html, /Match current/);
+  assert.match(html, />Jul 26</);
+  assert.doesNotMatch(html, /Güncelle eşle|Tümü|Ana aylar/);
+});
+
+test('comparison headers stay short when more than two months are selected', () => {
+  const { api } = loadApi();
+  const header = months => api.comparisonColumnHeader({ season: 'W7', selectedPeriods: new Set(months) }, 'FOB');
+  assert.equal(header(['2027-11', '2027-12', '2028-01']), 'W7 FOB\nKas 27 – Oca 28 · 3 ay', 'contiguous across the year end');
+  assert.equal(header(['2027-07', '2027-09', '2027-10']), 'W7 FOB\nTem 27, Eyl 27, Eki 27', 'gaps keep every month visible');
+  assert.equal(header(['2027-05', '2027-04']), 'W7 FOB\nMayıs 2027\nNisan 2027', 'two months keep the existing full labels');
+});
+
+test('English period note writes the percent sign after the number', () => {
+  const { api } = loadApi({ lang: 'en' });
+  api.setPeriodStateForTest({ rows: ROWS, currentMonths: ['2027-07', '2027-08'] });
+  const stats = { months: ['2027-07', '2027-08'], qty: new Map([['2027-07', 100], ['2027-08', 100]]), total: 200 };
+  const notes = api.periodStatusItems({ key: 'current', season: 'W7', dateField: 'inStore', months: new Set(['2027-07', '2027-08']) }, stats, stats);
+  assert.ok(notes.some(([, text]) => /100% of season units/.test(text)), JSON.stringify(notes));
+});
