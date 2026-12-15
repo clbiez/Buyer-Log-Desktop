@@ -86,6 +86,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-excel-parity-copy",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL değerleri Excel'de birebir aynı hesaplanır",
+        "en": "LFL values calculate the same in Excel"
+      },
+      "body": {
+        "tr": "LFL tablolarından seçilip kopyalanan ağırlıklı FOB, değişim ve adet hücreleri Excel'e ekrandaki gibi görünen ama tam değeri taşıyan sayılar olarak yapışır. Excel'de iki FOB hücresiyle yapılan değişim hesabı artık Buyer Log'daki değişimle aynı sonucu verir; eskiden yalnız yuvarlanmış metin gittiği için küçük farklar çıkıyordu. Excel'e aktar da aynı tam değerleri sayı biçimiyle yazar. Ortalamalar Excel'in yuvarlama kuralıyla gösterilir, LFL yüzdeleri iki ondalıklıdır. Hem TRY hem USD içeren satırın FOB hücresi metin olarak kalır.",
+        "en": "Weighted FOB, change and unit cells selected and copied from LFL tables paste into Excel as numbers that look as on screen but carry the full value. A change calculated in Excel from two FOB cells now gives the same result as Buyer Log; previously only rounded text was copied, which caused small differences. Export to Excel writes the same full values with number formats. Averages are shown with Excel's rounding rule and LFL percentages have two decimals. The FOB cell of a row with both TRY and USD stays as text."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

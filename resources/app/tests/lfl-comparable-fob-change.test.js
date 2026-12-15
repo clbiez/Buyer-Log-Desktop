@@ -90,7 +90,7 @@ test('missing LFL percentage is blank instead of being formatted as 0%', () => {
   assert.equal(api.pct(null), '—');
   assert.equal(api.comparablePct(null), '');
   assert.equal(api.comparablePct(undefined), '');
-  assert.equal(api.comparablePct(0), '0,0%');
+  assert.equal(api.comparablePct(0), '0,00%'); // LFL % iki hanelidir (Excel eşliği, 2026-12-15)
 });
 
 

@@ -108,22 +108,35 @@
     const cell=typeof options.cell==='function'?options.cell:()=>({});
     const includeHeaders=options.includeHeaders!==false;
 
-    let html='<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;">';
+    let body='',hasNumber=false;
     if(includeHeaders){
-      html+='<tr>'+matrix.headers.map(label=>
+      body+='<tr>'+matrix.headers.map(label=>
         `<th style="${headerStyle}">${escapeHtml(label)}</th>`).join('')+'</tr>';
     }
     matrix.rows.forEach((row,rowIndex)=>{
-      html+='<tr>';
+      body+='<tr>';
       row.forEach((text,colIndex)=>{
         const extra=cell(colIndex,rowIndex,text)||{};
         // SAME_CELL her hücrede; stil geçersiz kılsa bile en sona eklenir.
         const style=`${extra.style||`padding:3px 8px;border:${border};`}${SAME_CELL}`;
-        html+=`<td style="${style}">${extra.html||escapeHtml(text)}</td>`;
+        /* extra.num: Excel'in hesapta kullanacağı TAM değer (x:num); görünen metin ayrıca kalır.
+           Excel x:num'u tanımazsa görünen metni okur, yani davranış en kötü eskisi gibidir. */
+        const number=typeof extra.num==='number'&&Number.isFinite(extra.num)?extra.num:null;
+        if(number!=null)hasNumber=true;
+        const format=number!=null&&extra.numFmt?`mso-number-format:'${msoNumberFormat(extra.numFmt)}';`:'';
+        body+=`<td${number!=null?` x:num="${number}"`:''} style="${style}${format}">${extra.html||escapeHtml(text)}</td>`;
       });
-      html+='</tr>';
+      body+='</tr>';
     });
-    return html+'</table>';
+    const namespace=hasNumber?' xmlns:x="urn:schemas-microsoft-com:office:excel"':'';
+    return `<table${namespace} cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;">${body}</table>`;
+  }
+
+  /* Excel biçim kodunu (ör. "$ "#,##0.00) style içindeki mso-number-format dizgisine çevirir.
+     Tırnaklar Microsoft'un HTML biçim referansındaki gibi CSS kaçışıyla (\0022) yazılır; biçim
+     kodlarında kaçıştan hemen sonra onaltılık rakam ya da boşluk gelmemelidir. */
+  function msoNumberFormat(format){
+    return String(format).replace(/\\/g,'\\\\').replace(/"/g,'\\0022').replace(/'/g,'\\0027').replace(/[<>&]/g,'');
   }
 
   /* Word/e-posta için bilinçli olarak küçük bir clipboard HTML'i. Bu yol
