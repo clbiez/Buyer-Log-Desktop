@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-15",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Excel ve kopyalamada tarih GG/AA/YY",
+    "en": "Dates as DD/MM/YY in Excel and copy"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Excel çıktılarında ve Excel'e yapıştırılan tablolarda tarihler her bilgisayarda gün önce (GG/AA/YY) görünür.",
+    "en": "Dates in Excel exports and in tables pasted into Excel show day first (DD/MM/YY) on every computer."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "excel-dates-ddmmyy-everywhere",
+      "type": "fix",
+      "module": {
+        "tr": "Excel çıktıları",
+        "en": "Excel exports"
+      },
+      "title": {
+        "tr": "Excel ve kopyala-yapıştırda tarihler GG/AA/YY",
+        "en": "Dates as DD/MM/YY in Excel and copy-paste"
+      },
+      "body": {
+        "tr": "MB Excel tarihleri AA/GG/YY (ay önce) yazıyordu; artık GG/AA/YY yazar. Aynı kural tüm Excel çıktılarına (tablo, Backlog raporları, kapasite talebi, şablonlu dosyalar, LCW AI Excel) ve Excel'e yapıştırılan tablolara uygulanır: tarih, bilgisayarın tarih ayarından bağımsız olarak gerçek Excel tarihi olarak gelir ve GG/AA/YY görünür. Düz metin kopyalama ekrandaki GG.AA.YY biçimini korur. Saatli tarihler (05/12/26 10:30) içe alınırken artık ay önce okunmaz.",
+        "en": "MB Excel wrote dates as MM/DD/YY (month first); it now writes DD/MM/YY. The same rule applies to all Excel exports (tables, Backlog reports, capacity request, template-based files, LCW AI Excel) and to tables pasted into Excel: dates arrive as real Excel dates regardless of the computer's date settings and show as DD/MM/YY. Plain-text copy keeps the on-screen DD.MM.YY format. Dates with a time (05/12/26 10:30) are no longer read month first on import."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

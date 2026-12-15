@@ -139,5 +139,5 @@ test('V3 detail writes day strings (e.g. order placement date) as real Excel dat
   const cell = book.getWorksheet('Backlog V3').getCell('D2');
   assert.ok(cell.value instanceof Date, 'not a text cell');
   assert.equal(cell.value.toISOString().slice(0, 10), '2026-04-15');
-  assert.equal(cell.numFmt, 'dd.mm.yyyy');
+  assert.equal(cell.numFmt, 'dd"/"mm"/"yy'); // GG/AA/YY
 });

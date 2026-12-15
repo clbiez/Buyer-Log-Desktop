@@ -6,7 +6,15 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createBuyerLogExcelDates() {
   'use strict';
 
-  const DATE_FORMAT = 'dd.mm.yy';
+  /* Ürün kuralı (2026-12-15): Buyer Log'un ürettiği HER Excel tarihi GG/AA/YY.
+     "/" tırnaklı sabittir: tırnaksız "/" Excel'de bölgesel tarih ayracıdır (TR'de
+     "."). Kaçışlı "\/" de aynı işi görür ama ExcelJS dosyayı yeniden okuyup
+     yazınca kaçışı siler; tırnaklı "/" bu tur dönüşte korunur. Ay-önce (m/d/yy) veya yerel
+     ayara bağlı (yerleşik 14 "kısa tarih") biçim hiçbir çıktıda kalmaz; bkz.
+     canonicalDateFormat. */
+  const DATE_FORMAT = 'dd"/"mm"/"yy';
+  const DATE_TIME_FORMAT = 'dd"/"mm"/"yy hh:mm';
+  const DATE_TIME_SECONDS_FORMAT = 'dd"/"mm"/"yy hh:mm:ss';
   const ASCII_MAP = Object.freeze({ 'İ':'I','Ş':'S','Ç':'C','Ö':'O','Ü':'U','Ğ':'G' });
 
   function normalizedHeader(value) {
@@ -61,11 +69,14 @@
     if (match) return validDateParts(Number(match[1]), Number(match[2]), Number(match[3]));
     match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[T\s].*)?$/);
     if (match) return validDateParts(Number(match[3]), Number(match[2]), Number(match[1]));
-    match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2})$/);
+    match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2})(?:[T\s].*)?$/);
     if (match) {
       const yy = Number(match[3]);
       return validDateParts(yy >= 70 ? 1900 + yy : 2000 + yy, Number(match[2]), Number(match[1]));
     }
+    // Sayısal gün/ay/yıl biçimi yukarıda gün-önce okunur. Buraya düşen benzeri
+    // (ör. "12/31/26 10:30") new Date'e verilmez: JS onu ay-önce okur.
+    if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text)) return null;
     const parsed = new Date(text);
     return isNaN(parsed) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
   }
@@ -130,22 +141,60 @@
 
   // Hücre artık Date değil, TAM SAYI seri numarası + tarih biçimi olarak yazılır.
   // Böylece SheetJS'in de ExcelJS'in de saat dilimi dönüşümü devreye girmez.
-  // Hücrede zaten bir tarih biçimi varsa (ör. 'dd.mm.yy') korunur; yalnız biçimsiz
-  // hücrelere varsayılan tarih biçimi konur.
+  // Hücredeki tarih biçimi canonicalDateFormat'tan geçer: sayısal gün-ay-yıl
+  // biçimleri (ör. m/d/yy) kanonik GG/AA/YY olur, metin ay/dönem biçimi korunur.
   function looksLikeDateFormat(value) {
     const text = String(value == null ? '' : value).trim();
     if (!text || text.toLowerCase() === 'general') return false;
     return /[dmy]/i.test(text) && !/[#0]/.test(text);
   }
+
+  // Biçim kodunun yalnız ilk bölümündeki tarih/saat simgeleri: tırnaklı metin,
+  // kaçışlı karakter ve [$-41F] / [Red] gibi köşeli bölümler simge değildir.
+  function dateFormatTokens(value) {
+    return String(value == null ? '' : value).split(';')[0]
+      .replace(/"[^"]*"/g, '')
+      .replace(/\\./g, '')
+      .replace(/\[[^\]]*\]/g, '')
+      .toLowerCase();
+  }
+
+  /* Tarih hücresine yazılacak biçim. Gün-ay-yıl sayısal her tarih biçimi
+     (dd.mm.yy, dd.mm.yyyy, m/d/yy, mm-dd-yy = yerleşik 14, yyyy-mm-dd ...)
+     kanonik GG/AA/YY olur; saat taşıyorsa saat korunur. Metin ay (MMM, MART),
+     haftanın günü (ddd) ve gün içermeyen dönem biçimleri (ay-yıl) sıralama
+     karışıklığı taşımadığı için olduğu gibi kalır. Tarih biçimi olmayan kod
+     (General, metin, sayı) için kanonik tarih döner. */
+  function canonicalDateFormat(value) {
+    const text = String(value == null ? '' : value).trim();
+    if (!looksLikeDateFormat(text)) return DATE_FORMAT;
+    const tokens = dateFormatTokens(text);
+    if (/m{3,}|d{3,}/.test(tokens)) return text;
+    if (!/d/.test(tokens) || !/y/.test(tokens)) return text;
+    if (/s/.test(tokens)) return DATE_TIME_SECONDS_FORMAT;
+    if (/h/.test(tokens)) return DATE_TIME_FORMAT;
+    return DATE_FORMAT;
+  }
   function writeSerialCell(cell, value) {
     const serial = excelSerial(value);
     if (serial == null) return false;
     cell.t = 'n'; cell.v = serial; delete cell.w;
-    const keep = looksLikeDateFormat(cell.z) ? cell.z : (looksLikeDateFormat(cell.s && cell.s.numFmt) ? cell.s.numFmt : null);
-    if (keep) {
-      cell.z = keep;
-      if (cell.s && typeof cell.s === 'object' && !Array.isArray(cell.s)) cell.s = { ...cell.s, numFmt: keep };
-    } else dateStyle(cell);
+    const existing = looksLikeDateFormat(cell.z) ? cell.z : (looksLikeDateFormat(cell.s && cell.s.numFmt) ? cell.s.numFmt : null);
+    const format = canonicalDateFormat(existing);
+    cell.z = format;
+    if (cell.s && typeof cell.s === 'object' && !Array.isArray(cell.s)) cell.s = { ...cell.s, numFmt: format };
+    return true;
+  }
+
+  // Zaten seri sayı olarak yazılmış tarih hücresinin biçimi (ör. m/d/yy) de
+  // kanoniğe çekilir; tarih biçimi olmayan sayı hücresine dokunulmaz.
+  function canonicalizeSheetDateFormat(cell) {
+    const current = looksLikeDateFormat(cell.z) ? cell.z : (looksLikeDateFormat(cell.s && cell.s.numFmt) ? cell.s.numFmt : null);
+    if (!current) return false;
+    const format = canonicalDateFormat(current);
+    if (format === cell.z && !(cell.s && cell.s.numFmt && cell.s.numFmt !== format)) return false;
+    cell.z = format; delete cell.w;
+    if (cell.s && typeof cell.s === 'object' && !Array.isArray(cell.s)) cell.s = { ...cell.s, numFmt: format };
     return true;
   }
 
@@ -158,7 +207,9 @@
     for (let r = range.s.r; r <= range.e.r; r++) {
       for (let c = range.s.c; c <= range.e.c; c++) {
         const cell = ws[XLSX.utils.encode_cell({ r, c })];
-        if (!cell || cell.t !== 'd' || !(cell.v instanceof Date) || isNaN(cell.v)) continue;
+        if (!cell) continue;
+        if (cell.t === 'n' && canonicalizeSheetDateFormat(cell)) { changed++; continue; }
+        if (cell.t !== 'd' || !(cell.v instanceof Date) || isNaN(cell.v)) continue;
         if (writeSerialCell(cell, cell.v)) changed++;
       }
     }
@@ -224,9 +275,8 @@
   function writeExcelJsSerial(cell, value) {
     const serial = excelSerial(value);
     if (serial == null) return false;
-    const keep = looksLikeDateFormat(cell.numFmt) ? cell.numFmt : null;
     cell.value = serial;
-    cell.numFmt = keep || DATE_FORMAT;
+    cell.numFmt = canonicalDateFormat(looksLikeDateFormat(cell.numFmt) ? cell.numFmt : null);
     return true;
   }
 
@@ -235,7 +285,12 @@
     let changed = 0;
     ws.eachRow(row => {
       row.eachCell({ includeEmpty: false }, cell => {
-        if (cell.value instanceof Date && !isNaN(cell.value) && writeExcelJsSerial(cell, cell.value)) changed++;
+        if (cell.value instanceof Date && !isNaN(cell.value) && writeExcelJsSerial(cell, cell.value)) { changed++; return; }
+        // Seri sayı + ay-önce/yerel tarih biçimi (ör. m/d/yy, mm-dd-yy) kanoniğe çekilir.
+        if (typeof cell.value === 'number' && looksLikeDateFormat(cell.numFmt)) {
+          const format = canonicalDateFormat(cell.numFmt);
+          if (format !== cell.numFmt) { cell.numFmt = format; changed++; }
+        }
       });
     });
     return changed;
@@ -362,6 +417,9 @@
 
   return Object.freeze({
     DATE_FORMAT,
+    DATE_TIME_FORMAT,
+    DATE_TIME_SECONDS_FORMAT,
+    canonicalDateFormat,
     EXCEL_EPOCH_OFFSET,
     calendarParts,
     excelSerial,

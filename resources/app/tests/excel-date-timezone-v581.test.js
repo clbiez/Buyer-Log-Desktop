@@ -54,14 +54,22 @@ test('v5.81 SheetJS hücresi sayı tipine çevrilir ve kesirli artık kalmaz', (
   assert.equal(cell.z, dates.DATE_FORMAT);
 });
 
-test('v5.81 hücrede zaten bir tarih biçimi varsa korunur', () => {
-  const sheetCell = { t: 'd', v: new Date(2026, 0, 2), z: 'dd.mm.yy' };
-  dates.writeSerialCell(sheetCell, sheetCell.v);
-  assert.equal(sheetCell.z, 'dd.mm.yy');
-
-  const excelCell = { numFmt: 'dd.mm.yy' };
-  dates.writeExcelJsSerial(excelCell, new Date(2026, 0, 2));
-  assert.equal(excelCell.numFmt, 'dd.mm.yy');
+test('hücredeki sayısal tarih biçimi GG/AA/YY olur; metin ay biçimi korunur (2026-12-15)', () => {
+  // Ay-önce (m/d/yy), yerleşik 14 (mm-dd-yy) ve noktalı gün-önce biçim kanoniğe çekilir.
+  for (const format of ['m/d/yy', 'mm-dd-yy', 'dd.mm.yy', 'dd.mm.yyyy', 'yyyy-mm-dd']) {
+    const sheetCell = { t: 'd', v: new Date(2026, 0, 2), z: format };
+    dates.writeSerialCell(sheetCell, sheetCell.v);
+    assert.equal(sheetCell.z, dates.DATE_FORMAT, format);
+    const excelCell = { numFmt: format };
+    dates.writeExcelJsSerial(excelCell, new Date(2026, 0, 2));
+    assert.equal(excelCell.numFmt, dates.DATE_FORMAT, format);
+  }
+  // Saat taşıyan biçim saatini korur; metin ay ve dönem biçimi olduğu gibi kalır.
+  assert.equal(dates.canonicalDateFormat('m/d/yy h:mm'), dates.DATE_TIME_FORMAT);
+  assert.equal(dates.canonicalDateFormat('dd.mm.yyyy hh:mm:ss'), dates.DATE_TIME_SECONDS_FORMAT);
+  for (const kept of ['d-mmm-yy', 'mmm-yy', 'mmmm yyyy', 'hh:mm']) assert.equal(dates.canonicalDateFormat(kept), kept);
+  // Excel biçim motoru (SheetJS SSF) kanonik biçimi gün-önce ve sabit "/" ile gösterir.
+  assert.equal(require('xlsx').SSF.format(dates.DATE_FORMAT, dates.excelSerial(new Date(2027, 3, 3))), '03/04/27');
 
   // Sayı biçimi tarih biçimi değildir; üzerine tarih biçimi konmalı.
   assert.equal(dates.looksLikeDateFormat('#,##0.00'), false);

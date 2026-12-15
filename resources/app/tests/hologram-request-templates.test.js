@@ -36,7 +36,9 @@ test('real uploaded workbook preserves title, merges, widths, page settings and 
   assert.equal(ws.getCell('C2').text,'HOLOGRAM TALEBİ');assert.deepEqual(ws.getRow(4).values.slice(1),H.HEADERS);assert.equal(ws.getRow(4).height,38.45);
   assert.equal(ws.getCell('G5').value,4150);assert.equal(ws.getCell('G6').value,5150);assert.equal(ws.getCell('E5').text,'KNIT');assert.equal(ws.getCell('H5').text,'000123');assert.equal(ws.getCell('I5').text,'DEMO < Tee');assert.equal(ws.getCell('J5').text,'0007');
   assert.ok(ws.model.merges.includes('C2:I2'));assert.equal(ws.getColumn(1).width,17);assert.equal(ws.getColumn(11).width,22.28515625);
-  const original=new ExcelJS.Workbook();await original.xlsx.load(file);assert.deepEqual(ws.pageSetup,original.worksheets[0].pageSetup);assert.deepEqual(ws.getCell('A5').style,original.worksheets[0].getCell('A5').style);
+  const original=new ExcelJS.Workbook();await original.xlsx.load(file);assert.deepEqual(ws.pageSetup,original.worksheets[0].pageSetup);// Şablon stili korunur; yalnız tarih biçimi yerel "kısa tarih"ten (yerleşik 14) kanonik GG/AA/YY'ye çekilir.
+  const {numFmt:writtenDateFormat,...writtenStyle}=ws.getCell('A5').style,{numFmt:originalDateFormat,...originalStyle}=original.worksheets[0].getCell('A5').style;
+  assert.deepEqual(writtenStyle,originalStyle);assert.equal(originalDateFormat,'mm-dd-yy');assert.equal(writtenDateFormat,dates.DATE_FORMAT);
   const read=XLSX.read(output,{type:'array'}).Sheets['Hologram Talep'];assert.equal(read.A5.v,dates.excelSerial(today));assert.equal(read.K5.v,dates.excelSerial(new Date(2026,10,20)));
 });
 test('revisions move/add/remove columns, clear stale examples and preserve other sheets',async()=>{
@@ -89,7 +91,7 @@ test('1904-date-system revisions keep the requested calendar dates',async()=>{
 });
 test('MB downloadable defaults use the actual writer including all display formats',async()=>{
   const source=fs.readFileSync(path.join(__dirname,'../public/app-main.js'),'utf8'),a=source.indexOf('function mbBuildWorkbook('),b=source.indexOf('async function mbExportExcel(',a);
-  const headers=Array.from({length:41},(_,i)=>'Column '+i),ctx=vm.createContext({ExcelJS,MB_LIST_HEADERS:headers,mbHeaderFill:()=> 'FFDDEBF7',mbValue:(_r,i)=>[12,13,14].includes(i)?today:i>=20?0.15:''});
+  const headers=Array.from({length:41},(_,i)=>'Column '+i),ctx=vm.createContext({ExcelJS,BLExcelDates:dates,MB_LIST_HEADERS:headers,mbHeaderFill:()=> 'FFDDEBF7',mbValue:(_r,i)=>[12,13,14].includes(i)?today:i>=20?0.15:''});
   vm.runInContext(source.slice(a,b),ctx);const wb=ctx.mbBuildWorkbook([{}]),ws=wb.worksheets[0];assert.equal(ws.getColumn(1).width,14);assert.equal(ws.getColumn(34).width,30);assert.equal(ws.getCell('X2').numFmt,'0.00%');assert.equal(ws.getCell('U2').numFmt,'$#,##0.00');assert.equal(ws.views[0].ySplit,1);
   const config={sheetName:ws.name,headerRow:1,dataRow:2,columns:[{column:24,field:'lfl'}]},out=await templates.fill(await wb.xlsx.writeBuffer(),config,[{lfl:0.15}],JSZip,dates),read=new ExcelJS.Workbook();await read.xlsx.load(out);assert.equal(read.worksheets[0].getCell('X2').value,0.15);assert.equal(read.worksheets[0].getCell('X2').numFmt,'0.00%');
 });

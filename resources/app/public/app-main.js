@@ -10932,6 +10932,16 @@ function exportSemanticPalette(c,r,cf){
   if(bg && !color) color = EXPORT_LIGHT_BODY_FG;
   return {bg,color,bold};
 }
+// Panoda gerçek tarih olarak giden yerleşik tarih sütunları (Ay/Hafta görünümü hariç).
+function copyDateColumn(c){
+  return Boolean(c)&&(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit');
+}
+/* Pano tarih hücresi: görünen GG.AA.YY metni korunur; toHTML ondan x:num seri
+   numarası üretir ve Excel her yerel ayarda GG/AA/YY gösterir. Ay/Hafta
+   görünümündeki sütun metin kalır. */
+function copyDateCell(c,tableKey,text){
+  return copyDateColumn(c)&&!(tableKey&&tableDateColumnHasCustomFormat(tableKey,c))?text:null;
+}
 function cellStyleFor(c,r,cf,tableKey){
   const palette = exportSemanticPalette(c,r,cf);
   const bg = palette.bg, color = palette.color, extra = palette.bold?'font-weight:bold;':'';
@@ -10946,7 +10956,7 @@ function cellStyleFor(c,r,cf,tableKey){
   // Ay/Hafta görünümündeki tarih sütunu Excel'e METİN olarak gider; tarih
   // maskesi verilirse Excel "MARCH 2027" metnini 01.03.27'ye çevirir.
   else if(tableKey&&tableDateColumnHasCustomFormat(tableKey,c)) numFmt = "mso-number-format:'\\@';";
-  else if(c.type==='date'||c.type==='exfactory'||c.type==='retail'||c.type==='retailEdit'||c.type==='instoreEdit') numFmt = "mso-number-format:'dd.mm.yy';";
+  else if(copyDateColumn(c)) numFmt = "mso-number-format:'"+BLTableExport.MSO_DATE_FORMAT+"';";
   else numFmt = "mso-number-format:'\\@';";
   return `padding:3px 8px;${align}${bg?`background-color:${bg};`:''}${color?`color:${color};`:''}${extra}${numFmt}`;
 }
@@ -10966,7 +10976,7 @@ function buildHTMLTable(tableKey, rows, computeFn){
       const c=cols[colIndex], r=rows[rowIndex];
       const cf = computeFn ? computeFn(r) : null;
       const style = cellStyleFor(c,r,cf,tableKey) + `border:${_COPY_BORDER};`;
-      return {style};
+      return {style,date:copyDateCell(c,tableKey,text)};
     },
   });
 }
@@ -11391,7 +11401,7 @@ async function buildCollectionStyledCopy(selSet,options){
     let format='',align='';
     // Ay/Hafta görünümündeki tarih METİN gider; tarih maskesi Excel'de metni tarihe çevirir.
     if(column.date&&columnDateFormatMode('koleksiyon',column.k)!=='date'){format='\\@';align='left';}
-    else if(column.date){format='dd.mm.yy';align='right';}
+    else if(column.date){format=BLTableExport.MSO_DATE_FORMAT;align='right';}
     else if(column.qty){format='#,##0';align='right';}
     else if(column.percent){format='0.00%';align='right';}
     else if(column.hologram){format='#,##0.######';align='right';}
@@ -11401,6 +11411,7 @@ async function buildCollectionStyledCopy(selSet,options){
       const schema=columnSchemaFor(column,clipboardRows);
       format=typeof schema?.excelNumberFormat==='function'?schema.excelNumberFormat():'';
       if(format)align=['date','datetime','integer','decimal','quantity','currency','percentage'].includes(schema.dataType)?'right':'left';
+      if(format)format=BLTableExport.msoNumberFormat(format);
     }
     return cellStyle+(align?'text-align:'+align+';':'')+(format?"mso-number-format:'"+format+"';":'');
   };
@@ -11415,7 +11426,10 @@ async function buildCollectionStyledCopy(selSet,options){
       }
       const raw=matrix.rawRows?.[rowIndex]?.[colIndex];
       const descriptor=descriptors[colIndex-(pictureVisible?1:0)];
-      return {style:clipboardStyleFor(descriptor), html:htmlCellText(raw===undefined?text:raw)};
+      const column=descriptor&&descriptor.col;
+      // GG.AA.YY tarih sütunu: Excel x:num seri numarasını GG/AA/YY gösterir; Ay/Hafta görünümü metindir.
+      const date=column&&column.date&&!column.custom&&columnDateFormatMode('koleksiyon',column.k)==='date'?text:null;
+      return {style:clipboardStyleFor(descriptor), html:htmlCellText(raw===undefined?text:raw), date};
     },
   });
   return {html, plain:BLTableExport.toTSV(matrix), count:records.length};
@@ -11589,7 +11603,7 @@ async function buildManagedTableStyledCopy(tableKey, rows, selSet, options){
         return picked||{style:`border:${_COPY_BORDER};padding:3px 6px;vertical-align:middle;text-align:left;color:#98A2B3;font-style:italic;`};
       }
       const style=cellStyleFor(c,r,flags[rowIndex],tableKey)+`border:${_COPY_BORDER};vertical-align:middle;`;
-      return {style};
+      return {style,date:copyDateCell(c,tableKey,text)};
     },
   });
   return {html, plain:BLTableExport.toTSV(matrix), count:records.length};
@@ -25492,7 +25506,7 @@ function backlogExcelCellFromValue(value,kind,style){
   const cell={s:style};
   if(kind==='date'){
     const d=coerceDateLoose(value);
-    if(d instanceof Date&&!isNaN(d)){cell.v=d;cell.t='d';cell.s={...style,numFmt:'dd.mm.yy',alignment:{horizontal:'right',vertical:'center'}};}
+    if(d instanceof Date&&!isNaN(d)){cell.v=d;cell.t='d';cell.s={...style,numFmt:BLExcelDates.DATE_FORMAT,alignment:{horizontal:'right',vertical:'center'}};}
     else{cell.v='';cell.t='s';}
   }else if(kind==='number'){
     const n=value==null||value===''?NaN:Number(value);
@@ -25618,7 +25632,7 @@ function buildBacklogDetailSheet(headers, rows, transitPlan, options={}){
         const value=custom.native?null:columnPlan.value(custom.id,row),format=custom.format;
         const kind=format==='date'||value instanceof Date?'date':typeof value==='number'?'number':typeof value==='boolean'?'boolean':'text';
         const decimals=custom.decimals!==''&&custom.decimals!=null?Math.max(0,Math.min(6,Number(custom.decimals)||0)):format==='integer'?0:format==='percent'?1:Number.isInteger(value)?0:2;
-        const numFmt=kind==='date'?'dd.mm.yy':kind==='number'?'#,##0'+(decimals?'.'+'0'.repeat(decimals):'')+(format==='percent'?'"%"':''):undefined;
+        const numFmt=kind==='date'?BLExcelDates.DATE_FORMAT:kind==='number'?'#,##0'+(decimals?'.'+'0'.repeat(decimals):'')+(format==='percent'?'"%"':''):undefined;
         cell=backlogExcelFormulaCell({kind,cached:value,formula:custom.formula},{...baseStyle,...(numFmt?{numFmt}:{})});
       }
       else if(h==='Görsel')cell=backlogExcelCellFromValue('','text',baseStyle);
@@ -25631,12 +25645,12 @@ function buildBacklogDetailSheet(headers, rows, transitPlan, options={}){
       else if(dynamicSchemas[h]){
         const typed=dynamicSchemas[h].exportValue(row[h]);
         const kind=typed instanceof Date?'date':typeof typed==='number'?'number':'text';
-        const schemaStyle=kind==='date'?{...baseStyle,numFmt:'dd.mm.yy'}:kind==='number'?{...baseStyle,alignment:{horizontal:'right',vertical:'center'},numFmt:Number.isInteger(typed)?'#,##0':'#,##0.00'}:baseStyle;
+        const schemaStyle=kind==='date'?{...baseStyle,numFmt:BLExcelDates.DATE_FORMAT}:kind==='number'?{...baseStyle,alignment:{horizontal:'right',vertical:'center'},numFmt:Number.isInteger(typed)?'#,##0':'#,##0.00'}:baseStyle;
         cell=backlogExcelCellFromValue(typed,kind,schemaStyle);
       }
       else if(typeof row[h]==='number'&&Number.isFinite(row[h]))cell=backlogExcelCellFromValue(row[h],'number',{...baseStyle,alignment:{horizontal:'right',vertical:'center'},numFmt:Number.isInteger(row[h])?'#,##0':'#,##0.00'});
       else cell=backlogExcelCellFromValue(row[h],'text',baseStyle);
-      if(dateHeaders.has(h)&&cell)cell.s={...cell.s,numFmt:'dd.mm.yy'};
+      if(dateHeaders.has(h)&&cell)cell.s={...cell.s,numFmt:BLExcelDates.DATE_FORMAT};
       if(intHeaders.has(h)&&cell)cell.s={...cell.s,numFmt:'#,##0'};
       // v5.75'ten beri iki sarı vurgu hücreye gömülü dolgu değil, çalışma
       // kitabının içinde yaşayan koşullu biçimlendirme kuralı (bkz.
@@ -25670,8 +25684,8 @@ function buildBacklogDetailSheet(headers, rows, transitPlan, options={}){
           let kind=item.kind;
           if(kind==='metric')kind=typeof raw==='number'&&Number.isFinite(raw)?'number':'text';
           cell=sourceRef
-            ?backlogExcelFormulaCell({kind,cached:raw,formula:sourceRef},kind==='date'?{numFmt:'dd.mm.yy'}:{})
-            :backlogExcelCellFromValue(raw,kind,kind==='date'?{numFmt:'dd.mm.yy'}:{});
+            ?backlogExcelFormulaCell({kind,cached:raw,formula:sourceRef},kind==='date'?{numFmt:BLExcelDates.DATE_FORMAT}:{})
+            :backlogExcelCellFromValue(raw,kind,kind==='date'?{numFmt:BLExcelDates.DATE_FORMAT}:{});
         }
         put(ri+1,ci,cell);
       });
@@ -28144,7 +28158,7 @@ document.getElementById('shipExportBtn').addEventListener('click', ()=>{
       else if(key==='orderCode'||key==='colorCode'){ cell={v:key==='orderCode'?String(v).replace(/\.(?=\d{3}(?:\D|$))/g,''):String(v),t:'s',s:{...s,numFmt:'@',alignment:{horizontal:'left',vertical:'center'}}}; }
       else if(SHIP_EXCEL_DATE_KEYS.has(key)){
         const d = coerceDateLoose(v);
-        cell = isNaN(d) ? {v:String(v),t:'s',s} : {v:d,t:'d',s:{...s,numFmt:'dd.mm.yy',alignment:{horizontal:'right',vertical:'center'}}};
+        cell = isNaN(d) ? {v:String(v),t:'s',s} : {v:d,t:'d',s:{...s,numFmt:BLExcelDates.DATE_FORMAT,alignment:{horizontal:'right',vertical:'center'}}};
       }
       else if(typeof v==='number' && Number.isFinite(v)){
         cell={v,t:'n',s:{...s,alignment:{horizontal:'right',vertical:'center'},numFmt:Number.isInteger(v)?'#,##0':'#,##0.00'}};
@@ -28203,9 +28217,9 @@ function shipDomExportRowHeight(){
    gibi filtrelenemeyen, sayı/tarih olmayan hücreler oluşuyordu. */
 const XLS_EXPORT_DECORATION_SELECTOR='.viewOnlyLock,.revOld,.revArrow,.revAutoOriginal,.revAutoSeparator,.cpStageShift';
 // Tablo dışa aktarımındaki tarihler gerçek Excel tarihidir (filtre yıl/ay/gün
-// gruplar). "/" kaçışlıdır: kaçışsız "/" Excel'de bölgesel tarih ayracına
-// dönüşür ve Türkçe ayarda yine "24.07.26" görünürdü.
-const XLS_TABLE_DATE_FORMAT='dd\\/mm\\/yy';
+// gruplar). Biçim tüm Excel çıktılarıyla aynı kanonik GG/AA/YY'dir
+// (dd"/"mm"/"yy; "/" sabit, bkz. excel-date-utils DATE_FORMAT).
+const XLS_TABLE_DATE_FORMAT=BLExcelDates.DATE_FORMAT;
 // Süslü hücrede metin, süs alt ağaçları atlanarak toplanır (klon üretilmez).
 function _xlsTextWithoutDecorations(node){
   let text='';
@@ -45053,12 +45067,12 @@ async function kolBuildPricingRequestWorkbook(rows,mfrName,options={}){
       const raw=c.exToRetail?kolExToRetailDays(r):kolEffectiveValue(r,c.k),schema=columnSchemaFor(c,rows);
       if(c.k==='plmId'||c.k==='colourCode'){ cell.value=raw==null?'':(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):String(raw)); cell.numFmt='@'; cell.alignment={horizontal:'left',vertical:'middle'}; }
       else if(c.exToRetail){ if(raw!==''){ cell.value=kolParseQuantityNum(raw); cell.numFmt='#,##0" g."'; cell.alignment={horizontal:'right',vertical:'middle'}; cell.font={size:10,color:{argb:'FF98A2B3'}}; } }
-      else if(c.date&&raw){ const d=coerceDateLoose(raw); if(d){ cell.value=d; cell.numFmt='dd.mm.yy'; cell.alignment={horizontal:'right',vertical:'middle'}; } else { cell.value=String(raw); cell.alignment={vertical:'middle'}; } }
+      else if(c.date&&raw){ const d=coerceDateLoose(raw); if(d){ cell.value=d; cell.numFmt=BLExcelDates.DATE_FORMAT; cell.alignment={horizontal:'right',vertical:'middle'}; } else { cell.value=String(raw); cell.alignment={vertical:'middle'}; } }
       else if(c.qty&&raw!==''&&raw!=null&&Number.isFinite(kolParseQuantityNum(raw))){ cell.value=kolParseQuantityNum(raw); cell.numFmt='#,##0'; cell.alignment={horizontal:'right',vertical:'middle'}; }
       else if(c.percent&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){ cell.value=kolParseMoneyNum(raw)/100; cell.numFmt='0.00%'; cell.alignment={horizontal:'right',vertical:'middle'}; }
       else if(c.hologram&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){ cell.value=kolParseMoneyNum(raw); cell.numFmt='#,##0.######'; cell.alignment={horizontal:'right',vertical:'middle'}; }
       else if(c.money&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){ cell.value=kolParseMoneyNum(raw); cell.numFmt='"$"#,##0.00'; cell.alignment={horizontal:'right',vertical:'middle'}; }
-      else if(c.custom&&schema){ const value=schema.exportValue(raw); cell.value=value; if(value instanceof Date)cell.numFmt='dd.mm.yy'; else if(typeof value==='number')cell.numFmt=Number.isInteger(value)?'#,##0':'#,##0.00'; cell.alignment={horizontal:typeof value==='number'?'right':'left',vertical:'middle'}; }
+      else if(c.custom&&schema){ const value=schema.exportValue(raw); cell.value=value; if(value instanceof Date)cell.numFmt=BLExcelDates.DATE_FORMAT; else if(typeof value==='number')cell.numFmt=Number.isInteger(value)?'#,##0':'#,##0.00'; cell.alignment={horizontal:typeof value==='number'?'right':'left',vertical:'middle'}; }
       else { cell.value=raw==null?'':String(raw); cell.alignment={vertical:'middle',wrapText:true}; if(c.k==='modelKod') cell.font={bold:true,size:10}; }
     });
     extraColumns.forEach((column,index)=>{
@@ -45317,7 +45331,7 @@ async function prepareEmailBuildTopicTableWorkbook(rows,columns,topicName,manufa
         if(src)imageJobs.push({src,row,rowNum,columnIndex:ci+1,column});return;
       }
       const out=prepareEmailTopicCell(row,column);
-      if(out.date){const d=coerceDateLoose(column.sourceKind==='cp'?row[column.k]:kolEffectiveValue(row,column.k));if(d){cell.value=d;cell.numFmt='dd.mm.yy';}else cell.value=out.display;}
+      if(out.date){const d=coerceDateLoose(column.sourceKind==='cp'?row[column.k]:kolEffectiveValue(row,column.k));if(d){cell.value=d;cell.numFmt=BLExcelDates.DATE_FORMAT;}else cell.value=out.display;}
       else{cell.value=out.value;if(out.numFmt)cell.numFmt=out.numFmt;}
       cell.alignment={horizontal:out.numeric?'right':'left',vertical:'middle',wrapText:true};
     });
@@ -45675,12 +45689,12 @@ async function kolExportWithImages(rows,fileBase){
       else if(c.k==='plmId'||c.k==='colourCode'){cell.value=raw==null?'':kolExportSingleLineText(c.k==='plmId'?String(raw).replace(/\.(?=\d{3}(?:\D|$))/g,''):raw);cell.numFmt='@';cell.alignment={horizontal:'left',vertical:'middle'};}
       else if(c.exToRetail){if(raw!==''){cell.value=kolParseQuantityNum(raw);cell.numFmt='#,##0" g."';cell.alignment={horizontal:'right',vertical:'middle'};cell.font={size:10,color:{argb:'FF98A2B3'}};}}
       else if(c.date&&raw&&columnDateFormatMode('koleksiyon',c.k)!=='date'){cell.value=kolExportSingleLineText(columnDateText('koleksiyon',c.k,raw));cell.numFmt='@';cell.alignment={horizontal:'left',vertical:'middle'};}
-      else if(c.date&&raw){const dt=coerceDateLoose(raw);if(dt){cell.value=dt;cell.numFmt='dd.mm.yy';cell.alignment={horizontal:'right',vertical:'middle'};}else{cell.value=kolExportSingleLineText(raw);cell.alignment={vertical:'middle'};}}
+      else if(c.date&&raw){const dt=coerceDateLoose(raw);if(dt){cell.value=dt;cell.numFmt=BLExcelDates.DATE_FORMAT;cell.alignment={horizontal:'right',vertical:'middle'};}else{cell.value=kolExportSingleLineText(raw);cell.alignment={vertical:'middle'};}}
       else if(c.qty&&raw!==''&&raw!=null&&Number.isFinite(kolParseQuantityNum(raw))){cell.value=kolParseQuantityNum(raw);cell.numFmt='#,##0';cell.alignment={horizontal:'right',vertical:'middle'};}
       else if(c.percent&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){cell.value=kolParseMoneyNum(raw)/100;cell.numFmt='0.00%';cell.alignment={horizontal:'right',vertical:'middle'};}
       else if(c.hologram&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){cell.value=kolParseMoneyNum(raw);cell.numFmt='#,##0.######';cell.alignment={horizontal:'right',vertical:'middle'};}
       else if(c.money&&raw!==''&&raw!=null&&Number.isFinite(kolParseMoneyNum(raw))){cell.value=kolParseMoneyNum(raw);cell.numFmt='"$"#,##0.00';cell.alignment={horizontal:'right',vertical:'middle'};}
-      else if(c.custom&&schema){const value=typeof schema.excelValue==='function'?schema.excelValue(raw,{row:r}):schema.exportValue(raw);cell.value=typeof value==='string'?kolExportSingleLineText(value):value;const numFmt=typeof schema.excelNumberFormat==='function'?schema.excelNumberFormat(raw,{row:r}):'';if(numFmt)cell.numFmt=numFmt;else if(value instanceof Date)cell.numFmt='dd.mm.yy';else if(typeof value==='number')cell.numFmt=Number.isInteger(value)?'#,##0':'#,##0.##';cell.alignment={horizontal:(value instanceof Date||typeof value==='number')?'right':'left',vertical:'middle'};}
+      else if(c.custom&&schema){const value=typeof schema.excelValue==='function'?schema.excelValue(raw,{row:r}):schema.exportValue(raw);cell.value=typeof value==='string'?kolExportSingleLineText(value):value;const numFmt=typeof schema.excelNumberFormat==='function'?schema.excelNumberFormat(raw,{row:r}):'';if(numFmt)cell.numFmt=numFmt;else if(value instanceof Date)cell.numFmt=BLExcelDates.DATE_FORMAT;else if(typeof value==='number')cell.numFmt=Number.isInteger(value)?'#,##0':'#,##0.##';cell.alignment={horizontal:(value instanceof Date||typeof value==='number')?'right':'left',vertical:'middle'};}
       else if(c.status||c.k==='durum'){cell.value=kolExportSingleLineText(kolStatusDisplayLabel(raw));cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:kolStatusExcelArgb(raw)}};cell.font={bold:true,size:10,color:{argb:kolStatusExcelTextArgb(raw)}};cell.alignment={vertical:'middle',wrapText:true};}
       else{cell.value=kolExportSingleLineText(raw);cell.alignment={vertical:'middle',wrapText:true};if(c.k==='modelKod')cell.font={bold:true,size:10};}
     });
@@ -45759,7 +45773,7 @@ async function kolExportStyleManagement(rows){
       cell.value=kolStyleExportValue(field,source);
       cell.alignment={vertical:'middle',wrapText:true};
       cell.border={bottom:{style:'hair',color:{argb:'FFD0D5DD'}}};
-      if(field.date&&cell.value instanceof Date)cell.numFmt='dd.mm.yy';
+      if(field.date&&cell.value instanceof Date)cell.numFmt=BLExcelDates.DATE_FORMAT;
       else if(field.qty)cell.numFmt='#,##0';
       else if(field.moneyLocal)cell.numFmt='#,##0.00';
       else if(field.number)cell.numFmt='#,##0.######';
@@ -45896,8 +45910,9 @@ function mbBuildWorkbook(rows){
     for(let ci=0;ci<MB_LIST_HEADERS.length;ci++){
       const cell=r.getCell(ci+1),value=mbValue(source,ci,true);cell.value=value==null?'':value;cell.alignment={vertical:'middle',wrapText:ci===19||ci===33||ci>=35&&ci<=39};
       if([12,13,14].includes(ci)){
-        cell.numFmt='m/d/yy';
-        if(value instanceof Date)window.BLExcelDates?.writeExcelJsSerial(cell,value);
+        // GG/AA/YY (ürün kuralı 2026-12-15); eskiden ay-önce m/d/yy yazılıyordu.
+        cell.numFmt=BLExcelDates.DATE_FORMAT;
+        if(value instanceof Date)BLExcelDates.writeExcelJsSerial(cell,value);
       }
       if([20,21,22,26,29,31].includes(ci))cell.numFmt='$#,##0.00';
       if(ci===24)cell.numFmt='₺#,##0.00';

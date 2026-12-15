@@ -15,6 +15,13 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
+  function excelDates() {
+    const api = (root && root.BLExcelDates) || null;
+    if (api) return api;
+    if (typeof require === 'function') { try { return require('./excel-date-utils.js'); } catch (_) {} }
+    return { DATE_FORMAT: 'dd"/"mm"/"yy', DATE_TIME_FORMAT: 'dd"/"mm"/"yy hh:mm' };
+  }
+
   const TYPE_ALIASES = {
     ro: 'text', text: 'text', string: 'text',
     date: 'date', datetime: 'datetime', timestamp: 'datetime',
@@ -254,8 +261,9 @@
       return typed;
     };
     const excelNumberFormat = () => {
-      if (dataType === 'date') return 'dd.mm.yy';
-      if (dataType === 'datetime') return 'dd.mm.yy hh:mm';
+      // Excel/pano tarihi her çıktıda GG/AA/YY (excel-date-utils tek kaynak).
+      if (dataType === 'date') return excelDates().DATE_FORMAT;
+      if (dataType === 'datetime') return excelDates().DATE_TIME_FORMAT;
       if (dataType === 'integer' || dataType === 'quantity') return '#,##0';
       if (dataType === 'decimal') return '#,##0.##';
       if (dataType === 'currency') return '#,##0.00';

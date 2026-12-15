@@ -164,5 +164,6 @@ test('sayfa duzeni: donmus baslik, autofilter ve sutun genislikleri', async () =
   assert.strictEqual(ws.autoFilter.to.column, CR.HEADERS.length);
   assert.strictEqual(ws.columns.length, CR.HEADERS.length);
   assert.deepStrictEqual(ws.columns.map(c => c.width), CR.COLUMN_WIDTHS.slice());
-  assert.strictEqual(ws.getRow(2).getCell(CR.ORDER.indexOf('capacityRequestSendingDate') + 1).numFmt, 'dd.mm.yyyy');
+  // Çağıranın verdiği sayısal tarih biçimi de kanonik GG/AA/YY'ye çekilir.
+  assert.strictEqual(ws.getRow(2).getCell(CR.ORDER.indexOf('capacityRequestSendingDate') + 1).numFmt, DATES.DATE_FORMAT);
 });
