@@ -37,7 +37,7 @@
   let busy = false;
   let message = '';
   let messageTone = 'info';
-  let draft = null;          // {id, label, group, entry} — düzenlenen satır
+  let draft = null;          // {id, label, group, dataType, entry} — düzenlenen satır
   let onSaved = null;
   let onClosed = null;
 
@@ -105,6 +105,13 @@
     </li>`;
   }
 
+  /* Değer biçimi seçenekleri CP penceresiyle aynı tek listeden gelir
+     (column-schema.js · MODEL_COLUMN_DATA_TYPES). */
+  function dataTypeOptions(selected) {
+    const choices = (window.BLColumnSchema && window.BLColumnSchema.MODEL_COLUMN_DATA_TYPES) || [];
+    return choices.map(choice => `<option value="${esc(choice.value)}"${choice.value === (selected || '') ? ' selected' : ''}>${esc(T(choice.tr, choice.en))}</option>`).join('');
+  }
+
   function draftForm() {
     if (!draft) return '';
     const picked = draft.entry && draft.entry.name;
@@ -118,6 +125,10 @@
         <span class="dmLabel">${esc(T('Başlık bandı', 'Header band'))}</span>
         <input type="text" id="_dmcGroup" value="${esc(draft.group)}" maxlength="40"
           placeholder="${esc(T('boş bırakılabilir', 'optional'))}" autocomplete="off">
+      </label>
+      <label class="dmfNameField">
+        <span class="dmLabel">${esc(T('Değer biçimi', 'Value format'))}</span>
+        <select id="_dmcDataType">${dataTypeOptions(draft.dataType)}</select>
       </label>
       <div class="dmcPick">
         <span class="dmLabel">${esc(T('Model sütunu', 'Model column'))}</span>
@@ -194,7 +205,7 @@
     if (event.target.closest('[data-close]')) { close(); return; }
 
     if (event.target.closest('[data-new]')) {
-      draft = { id: '', label: '', group: '', entry: null };
+      draft = { id: '', label: '', group: '', dataType: '', entry: null };
       render();
       return;
     }
@@ -204,7 +215,7 @@
       const column = (context.columns || []).find(entry => entry.id === edit.dataset.edit);
       if (column) {
         draft = {
-          id: column.id, label: column.label, group: column.group,
+          id: column.id, label: column.label, group: column.group, dataType: column.dataType || '',
           entry: { kind: column.kind, table: column.table, name: column.column, folder: column.folder },
         };
         render();
@@ -223,7 +234,7 @@
          kullanıcıyı boşuna bir gidiş-dönüş beklemekten kurtarır. */
       if (!draft.label.trim()) { message = T('Sütuna bir başlık verin.', 'Give the column a label.'); messageTone = 'warn'; render(); return; }
       if (!draft.entry || !draft.entry.name) { message = T('Hangi model sütunundan geleceğini seçin.', 'Select which model column it comes from.'); messageTone = 'warn'; render(); return; }
-      void write({ op: draft.id ? 'update' : 'add', id: draft.id, label: draft.label, group: draft.group, entry: draft.entry });
+      void write({ op: draft.id ? 'update' : 'add', id: draft.id, label: draft.label, group: draft.group, dataType: draft.dataType || '', entry: draft.entry });
       return;
     }
 
@@ -249,14 +260,17 @@
     if (!draft || !host) return;
     const label = host.querySelector('#_dmcLabel');
     const group = host.querySelector('#_dmcGroup');
+    const dataType = host.querySelector('#_dmcDataType');
     if (label) draft.label = label.value;
     if (group) draft.group = group.value;
+    if (dataType) draft.dataType = dataType.value;
   }
 
   function onInput(event) {
     if (!draft) return;
     if (event.target && event.target.id === '_dmcLabel') draft.label = event.target.value;
     if (event.target && event.target.id === '_dmcGroup') draft.group = event.target.value;
+    if (event.target && event.target.id === '_dmcDataType') draft.dataType = event.target.value;
   }
 
   /* ---------------------------------------------------------------- */

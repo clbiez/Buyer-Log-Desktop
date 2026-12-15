@@ -638,3 +638,49 @@ test('P7 CP sütunu yazması TEK İŞLEMDİR; tam dizi gönderilmez', () => {
   // Ve CP ekranındaki iki yol da artık o yardımcıdan geçer.
   assert.ok(!/items\.forEach\(item=>\{item\.cpColumns=/.test(ui), 'tam dizi üzerinde cpColumns düzenlemesi kalmamalı');
 });
+
+/* 2026-12-15 — DEĞER BİÇİMİ (dataType). Veri tabanı sütununun biçimini kişi
+ * sütunu eklerken seçer (Otomatik / Metin-Kod / Sayı / Tarih / Ay). Seçim
+ * paylaşılan tanımda saklanmazsa 202502 gibi dönem değerleri tahminde sayıya
+ * düşer ve "202.502" yazılır.
+ */
+test('değer biçimi eklenirken saklanır ve db normalizasyonundan geçer', () => {
+  const plan = writer.planCpColumn(withCpColumns(), {
+    sourceId: 'mc_asas', op: 'add', label: 'MB Month', dataType: 'month',
+    entry: { kind: 'column', table: 'ASAS', name: 'MB_MONTH' },
+  });
+  assert.equal(plan.ok, true, plan.message);
+  const saved = save(plan).find(entry => entry.id === 'mc_asas');
+  assert.equal(saved.cpColumns.find(column => column.label === 'MB Month').dataType, 'month');
+  assert.equal(saved.cpColumns.find(column => column.label === 'Statü').dataType, undefined, 'Otomatik sütuna alan uydurulmaz');
+});
+
+test('değer biçimi göndermeyen güncelleme kişinin seçimini silmez; boş seçim Otomatik’e döner', () => {
+  const added = save(writer.planCpColumn(withCpColumns(), {
+    sourceId: 'mc_asas', op: 'update', id: 'cpx1', label: 'Statü', dataType: 'code',
+    entry: { kind: 'column', table: 'ASAS', name: 'STATU' },
+  }));
+  assert.equal(added.find(entry => entry.id === 'mc_asas').cpColumns[0].dataType, 'code');
+  // Veri Yönetimi'nin eski yazması gibi dataType taşımayan güncelleme:
+  const kept = save(writer.planCpColumn(added, { sourceId: 'mc_asas', op: 'update', id: 'cpx1', label: 'Statü 2' }));
+  assert.equal(kept.find(entry => entry.id === 'mc_asas').cpColumns[0].dataType, 'code');
+  const cleared = save(writer.planCpColumn(kept, { sourceId: 'mc_asas', op: 'update', id: 'cpx1', label: 'Statü 2', dataType: '' }));
+  assert.equal(cleared.find(entry => entry.id === 'mc_asas').cpColumns[0].dataType, undefined);
+});
+
+test('tanınmayan değer biçimi reddedilir; saklı bozuk değer Otomatik’e düşer', () => {
+  const items = withCpColumns();
+  const plan = writer.planCpColumn(items, {
+    sourceId: 'mc_asas', op: 'add', label: 'MB Month', dataType: 'yyyy',
+    entry: { kind: 'column', table: 'ASAS', name: 'MB_MONTH' },
+  });
+  assert.equal(plan.ok, false);
+  assert.equal(plan.code, 'CP_COLUMN_TYPE_INVALID');
+  assert.deepEqual(plan.items, items);
+  const stored = db.replaceModelConnections([
+    { id: 'mc_asas', name: 'ASAS', server: 's', catalog: 'a', role: 'asas', refreshEnabled: true,
+      scopes: [{ id: 'sc_a', targets: ['cp'], enabled: true, horizon: {} }],
+      cpColumns: [{ id: 'cpx1', label: 'MB', table: 'ASAS', name: 'MB', kind: 'column', dataType: '<script>' }] },
+  ], null).items;
+  assert.equal(stored[0].cpColumns[0].dataType, undefined);
+});

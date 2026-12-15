@@ -530,11 +530,19 @@ function uniqueValues(records,key){
 function parseDateMs(value){
   if(value==null||value==='')return null;
   if(value instanceof Date)return Number.isNaN(value.getTime())?null:value.getTime();
-  const text=clean(value);let m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const text=clean(value);const m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if(m)return Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]));
-  m=text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
-  if(m)return Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1]));
+  // Sayısal gün-ay-yıl (05.12.26, 05/12/2026) gün-önce; Date.parse onu ay-önce okurdu.
+  const dayFirst=numericDayFirst(text);
+  if(dayFirst.match)return dayFirst.parts?Date.UTC(dayFirst.parts.year,dayFirst.parts.month-1,dayFirst.parts.day):null;
   const parsed=Date.parse(text);return Number.isFinite(parsed)?parsed:null;
+}
+/* Gün-önce tarih kuralı tek yerde: BLExcelDates.numericDayFirst. Bulunamazsa
+   sayısal gün-ay-yıl metni çözülmez (null). */
+let datesApi=null;
+function numericDayFirst(text){
+  const dates=datesApi||(datesApi=(typeof globalThis!=='undefined'&&globalThis.BLExcelDates)||(typeof require==='function'?(()=>{try{return require('./excel-date-utils.js');}catch(_){return null;}})():null));
+  return dates&&typeof dates.numericDayFirst==='function'?dates.numericDayFirst(text):{match:/^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text),parts:null};
 }
 function defaultTransitDaysForMode(mode){return mode==='sea'?70:mode==='air'?15:mode==='sea-air'?35:mode==='road'?10:30;}
 function ruleListMatches(values,wanted){

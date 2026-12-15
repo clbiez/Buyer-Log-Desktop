@@ -28,7 +28,8 @@
   }
   function serialize(matrix,exporter,options={}){
     const includeHeaders=options.includeHeaders!==false;
-    return {plain:exporter.toTSV(matrix,{includeHeaders}),html:exporter.toSafeHTML(matrix,{includeHeaders,textColumns:options.textColumns}),includeHeaders};
+    // dateColumns: tarih sütunları panoda GG/AA/YY metin + Excel'de gerçek tarih (x:num).
+    return {plain:exporter.toTSV(matrix,{includeHeaders,dateColumns:options.dateColumns}),html:exporter.toSafeHTML(matrix,{includeHeaders,textColumns:options.textColumns,dateColumns:options.dateColumns}),includeHeaders};
   }
   function createDiagnostics(limit=50){
     const entries=[];const max=Math.max(1,Math.min(200,Number(limit)||50));

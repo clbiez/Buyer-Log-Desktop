@@ -4,6 +4,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  /* Gün-önce tarih kuralı tek yerde: BLExcelDates.numericDayFirst. Bulunamazsa
+     sayısal gün-ay-yıl metni çözülmez (null); new Date onu ay-önce okurdu. */
+  let datesApi = null;
+  function numericDayFirst(text) {
+    const dates = datesApi || (datesApi = (typeof globalThis !== 'undefined' && globalThis.BLExcelDates) || (typeof require === 'function' ? (() => { try { return require('./excel-date-utils.js'); } catch (_) { return null; } })() : null));
+    return dates && typeof dates.numericDayFirst === 'function' ? dates.numericDayFirst(text) : { match: /^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text), parts: null };
+  }
+
   const FORMULA_HEADERS = Object.freeze([
     'Net Gelen Alım Sipariş Miktarı',
     'ANTREPO GİRİŞ TARİHİ',
@@ -163,13 +171,8 @@
     if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
     // Sayısal tarih her zaman gün-önce (GG/AA/YY[YY]); new Date'e düşerse JS
     // "05/12/26"yı 12 Mayıs (ay-önce) okur ve Excel'e yanlış gün yazılırdı.
-    match = text.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})(?:[T\s].*)?$/);
-    if (match) {
-      const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
-      const date = new Date(year, Number(match[2]) - 1, Number(match[1]));
-      return date.getFullYear() === year && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[1]) ? date : null;
-    }
-    if (/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d/.test(text)) return null;
+    const dayFirst = numericDayFirst(text);
+    if (dayFirst.match) return dayFirst.parts ? new Date(dayFirst.parts.year, dayFirst.parts.month - 1, dayFirst.parts.day) : null;
     const parsed = new Date(value);
     return isNaN(parsed) ? null : parsed;
   }

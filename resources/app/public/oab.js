@@ -151,6 +151,13 @@
   function safePct(numerator, denominator) {
     return numerator == null || denominator == null || denominator === 0 ? null : (numerator / denominator) * 100;
   }
+  /* Gün-önce tarih kuralı tek yerde: BLExcelDates.numericDayFirst. Bulunamazsa
+     sayısal gün-ay-yıl metni çözülmez (null); new Date onu ay-önce okurdu. */
+  let oabDatesApi = null;
+  function oabNumericDayFirst(text) {
+    const dates = oabDatesApi || (oabDatesApi = global.BLExcelDates || (typeof require === 'function' ? (() => { try { return require('./excel-date-utils.js'); } catch (_) { return null; } })() : null));
+    return dates && typeof dates.numericDayFirst === 'function' ? dates.numericDayFirst(text) : { match: /^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text), parts: null };
+  }
   function oabParseDate(value) {
     if (value == null || value === '') return null;
     if (value instanceof Date && !Number.isNaN(value.getTime())) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
@@ -162,12 +169,10 @@
       }
     }
     const text = String(value).trim();
-    let m = text.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
-    if (m) {
-      const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
-      return Number.isNaN(d.getTime()) ? null : d;
-    }
-    m = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    // Sayısal gün-ay-yıl (05.12.26, 05/12/2026 10:30) gün-önce; kural BLExcelDates'te.
+    const dayFirst = oabNumericDayFirst(text);
+    if (dayFirst.match) return dayFirst.parts ? new Date(dayFirst.parts.year, dayFirst.parts.month - 1, dayFirst.parts.day) : null;
+    let m = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if (m) {
       const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       return Number.isNaN(d.getTime()) ? null : d;

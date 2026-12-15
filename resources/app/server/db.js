@@ -1604,6 +1604,8 @@ function normalizeCpModelColumns(raw) {
     const key = id.toLowerCase(), labelKey = label.toLocaleLowerCase('tr');
     if (!label || !entry || !entry.name || seen.has(key) || labels.has(labelKey)) continue;
     seen.add(key); labels.add(labelKey);
+    // Kişinin seçtiği değer biçimi; tanınmayan değer Otomatik'e (alan yok) düşer.
+    const dataType = modelFields.normalizeCpColumnDataType(item.dataType);
     out.push({
       id, label, ...bilingualColumnLabels(item, 120), header: `__CPX_${id}`,
       table: entry.table || '', name: entry.name, kind: entry.kind === 'measure' ? 'measure' : 'column',
@@ -1611,6 +1613,7 @@ function normalizeCpModelColumns(raw) {
       // v7.42: tablo üstündeki başlık bandı (kullanıcı seçer). Boşsa arayüz eski
       // varsayılanı "Database"i kullanır; burada uydurma değer yazılmaz (§152).
       group: String(item.group == null ? '' : item.group).replace(/\s+/g, ' ').trim().slice(0, 40),
+      ...(dataType ? { dataType } : {}),
     });
     if (out.length >= 40) break;
   }

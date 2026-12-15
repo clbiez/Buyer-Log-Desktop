@@ -13117,6 +13117,7 @@ app.patch('/api/data-management/source/:id', userAccess.requireArea('source'), u
         labelEn: body.cpColumn.labelEn,
         labelTr: body.cpColumn.labelTr,
         group: body.cpColumn.group,
+        dataType: body.cpColumn.dataType,
         entry: body.cpColumn.entry,
       });
     } else {

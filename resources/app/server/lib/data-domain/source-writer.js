@@ -28,6 +28,7 @@
 const modelQuery = require('../modelQuery');
 const databaseConnector = require('../database-connector');
 const sourceProfiles = require('./source-profiles');
+const modelFields = require('../model-fields');
 
 const MAX_NAME = 80;
 const MAX_SOURCES = 20;   // db.js MODEL_CONNECTION_LIMIT ile aynı
@@ -297,7 +298,7 @@ function planSourceDelete(items, { sourceId, expectedName = null } = {}) {
  * @param op    'add' | 'update' | 'remove'
  * @returns {{ok, code, message, items, warnings, columnId}}
  */
-function planCpColumn(items, { sourceId, op, id, label, labelEn, labelTr, group, entry } = {}) {
+function planCpColumn(items, { sourceId, op, id, label, labelEn, labelTr, group, dataType, entry } = {}) {
   const list = Array.isArray(items) ? items : [];
   const warnings = [];
   const index = list.findIndex(item => item && clean(item.id) === clean(sourceId));
@@ -348,6 +349,14 @@ function planCpColumn(items, { sourceId, op, id, label, labelEn, labelTr, group,
     if (!source || !clean(source.name)) {
       return { ok: false, code: 'CP_COLUMN_SOURCE_REQUIRED', message: 'Bu sütunun hangi model sütunundan geleceğini seçin.', items: list, warnings };
     }
+    /* Değer biçimi (Otomatik / Metin-Kod / Sayı / Tarih / Ay). Gönderilmezse
+       mevcut kayıttaki korunur: biçimi bilmeyen bir yazma onu sessizce silmez.
+       Tanınmayan değer reddedilir; Otomatik'e çevirmek kişinin seçimini yutardı. */
+    const wantedType = dataType !== undefined ? clean(dataType) : (existing ? clean(existing.dataType) : '');
+    const cleanType = modelFields.normalizeCpColumnDataType(wantedType);
+    if (wantedType && !cleanType) {
+      return { ok: false, code: 'CP_COLUMN_TYPE_INVALID', message: 'Geçersiz değer biçimi.', items: list, warnings };
+    }
 
     const record = {
       id: existing ? existing.id : `cpx_${Math.random().toString(36).slice(2, 10)}`,
@@ -361,6 +370,7 @@ function planCpColumn(items, { sourceId, op, id, label, labelEn, labelTr, group,
       kind: clean(source.kind) === 'measure' ? 'measure' : 'column',
       folder: clean(source.folder),
       group: clean(group != null ? group : (existing ? existing.group : '')).slice(0, 40),
+      ...(cleanType ? { dataType: cleanType } : {}),
     };
     if (existing) columns[columns.indexOf(existing)] = record;
     else {

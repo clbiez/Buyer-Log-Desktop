@@ -149,6 +149,13 @@
     const parsed = Number(clean(value).replace(/\s/g, '').replace(',', '.'));
     return Number.isFinite(parsed) ? parsed : 0;
   }
+  /* Gün-önce tarih kuralı tek yerde: BLExcelDates.numericDayFirst. Bulunamazsa
+     sayısal gün-ay-yıl metni çözülmez (null); new Date onu ay-önce okurdu. */
+  let datesApi = null;
+  function numericDayFirst(text) {
+    const dates = datesApi || (datesApi = (typeof globalThis !== 'undefined' && globalThis.BLExcelDates) || (typeof require === 'function' ? (() => { try { return require('./excel-date-utils.js'); } catch (_) { return null; } })() : null));
+    return dates && typeof dates.numericDayFirst === 'function' ? dates.numericDayFirst(text) : { match: /^\d{1,2}[-/.]\d{1,2}[-/.]\d/.test(text), parts: null };
+  }
   function dayValue(value) {
     if (value == null || value === '') return null;
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
@@ -165,8 +172,9 @@
     }
     let match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(raw);
     if (match) return Date.UTC(+match[1], +match[2] - 1, +match[3]);
-    match = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(raw);
-    if (match) return Date.UTC(+match[3], +match[2] - 1, +match[1]);
+    // Sayısal gün-ay-yıl (05.12.26, 05/12/2026) gün-önce; kural BLExcelDates'te.
+    const dayFirst = numericDayFirst(raw);
+    if (dayFirst.match) return dayFirst.parts ? Date.UTC(dayFirst.parts.year, dayFirst.parts.month - 1, dayFirst.parts.day) : null;
     match = /^(\d{4})(\d{2})(\d{2})$/.exec(raw);
     if (match) return Date.UTC(+match[1], +match[2] - 1, +match[3]);
     const parsed = new Date(raw);
