@@ -5998,6 +5998,7 @@ pairs:[
 ["Henüz ek sütun yok.","No extra columns yet."],
 ["Sütun kaydedilemedi.","Could not save the column."],
 ["Sütuna bir başlık verin.","Give the column a label."],
+["Geçersiz değer biçimi.","Invalid value format."],
 ["Hangi model sütunundan geleceğini seçin.","Select which model column it comes from."],
 ["Alan listesi okunamadı.","Could not read the field list."],
 ["\"{0}\" yüklendi — kaydetmek için Kaydet'e basın.","\"{0}\" loaded — press Save to apply."],

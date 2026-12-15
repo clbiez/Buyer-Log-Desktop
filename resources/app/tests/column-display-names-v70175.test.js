@@ -204,7 +204,7 @@ test('Columns paneli: sistem sütunları kalem düğmesiyle düzenlenir (CP/Orde
 test('sonradan eklenen sütunlar EN/TR adla oluşturulur', () => {
   assert.match(extractFunction(APP, 'kolAddCustomColumn'), /promptBilingualColumnName\(/);
   assert.match(extractFunction(APP, 'addCpNoteColumn'), /BLColumnNames\.withDefinitionLabels\(\{id\},pair\)/);
-  assert.match(extractFunction(APP, 'openCpModelColumnModal'), /op:'add',label,labelEn,labelTr,group,entry/);
+  assert.match(extractFunction(APP, 'openCpModelColumnModal'), /op:'add',label,labelEn,labelTr,group,dataType,entry/);
   const formula = read('public/formula-columns.js');
   assert.match(formula, /data-fc-label-en/);
   assert.match(formula, /labelEn: clean\(labelEnInput\.value\)/);

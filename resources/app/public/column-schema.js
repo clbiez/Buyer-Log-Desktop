@@ -24,6 +24,8 @@
     pct: 'percentage', percent: 'percentage', percentage: 'percentage',
     bool: 'boolean', boolean: 'boolean', enum: 'enum',
     plm: 'code/id', ordercode: 'code/id', code: 'code/id', id: 'code/id',
+    // Dönem (YYYYAA) — örn. MB Month 202502. Kişi veri tabanı sütununu eklerken seçer.
+    month: 'month', yyyymm: 'month',
   };
   const BOOLEAN_VALUES = new Map([
     ['true', true], ['false', false], ['1', true], ['0', false],
@@ -44,6 +46,25 @@
     'fabricprices6', 'fabricprices7', 'trprice', 'price', 'cost', 'maliyet',
   ]);
   const CODE_HINT = /(code|kod|id|no|number|numara|plm|style|model|colour|color|season|order)/i;
+  /* Veri tabanı sütununun anahtarı (__CPX_<rastgele kimlik>) anlam taşımaz. İpucu
+     olarak okunursa aynı başlık ve değerler, kimlikteki rastgele harflere göre
+     ("…no…", "…id…") farklı tipe düşer: aynı girdi → farklı sonuç. */
+  const INTERNAL_FIELD = /^__CPX_/i;
+  /* Kişinin veri tabanı sütununu eklerken seçtiği değer biçimleri (boş = Otomatik).
+     İki ekleme yolu da (CP/Siparişler penceresi, Veri Yönetimi) bu tek listeyi
+     kullanır. Sunucudaki kabul listesi server/lib/model-fields.js
+     CP_COLUMN_DATA_TYPES'tır; ikisinin eşliği testle korunur. */
+  const MODEL_COLUMN_DATA_TYPES = Object.freeze([
+    Object.freeze({ value: '', tr: 'Otomatik (değerlere göre)', en: 'Automatic (from values)' }),
+    Object.freeze({ value: 'code', tr: 'Metin / Kod — 202502 olduğu gibi', en: 'Text / Code — 202502 as it is' }),
+    Object.freeze({ value: 'number', tr: 'Sayı — binlik ayraçlı', en: 'Number — with thousands separator' }),
+    Object.freeze({ value: 'date', tr: 'Tarih — GG.AA.YY', en: 'Date — DD.MM.YY' }),
+    Object.freeze({ value: 'month', tr: 'Ay — 202502 → ŞUBAT 2025', en: 'Month — 202502 → FEBRUARY 2025' }),
+  ]);
+  const MONTH_LABELS = Object.freeze({
+    tr: ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'], // i18n-ignore — ay adı tablosu, dil koda göre seçilir
+    en: ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'],
+  });
   const DATE_HINT = /(date|tarih|day|g[uü]n|opd|handover|retail|instore|ex.?factory|arrival)/i;
 
   function keyOf(value) {
@@ -141,6 +162,38 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
   function dateLike(value) { return strictDate(value) !== null; }
+  /* Ay ayrıştırması tek yerdedir (chronological-values.js · monthParts): 202502,
+     2025-02, 02/2025, "Şubat 2025", "FEBRUARY 2025" aynı dönemi verir. Burada
+     ikinci bir ay ayrıştırıcısı yazılmaz. */
+  let chronologyApi = null;
+  function chronology() {
+    if (chronologyApi) return chronologyApi;
+    if (root && root.BLChronologicalValues) chronologyApi = root.BLChronologicalValues;
+    else if (typeof module === 'object' && module.exports && typeof require === 'function') {
+      try { chronologyApi = require('./chronological-values.js'); } catch (_) { chronologyApi = null; }
+    }
+    return chronologyApi;
+  }
+  // Dönem kodu (YYYYAA, sayı) ya da çözülemezse null. Ham değer değişmez.
+  function monthCode(value) {
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getFullYear() * 100 + value.getMonth() + 1;
+    if (!nonEmpty(value) || typeof value === 'boolean') return null;
+    const api = chronology();
+    const parts = api && typeof api.monthParts === 'function' ? api.monthParts(String(value)) : null;
+    return parts ? parts.year * 100 + parts.month : null;
+  }
+  /* Etkin dil. app-main.js'teki `let appLang` pencere özelliği DEĞİLDİR (window.appLang
+     hep undefined); diğer modüller gibi global bağlamadan okunur. */
+  function activeLang() {
+    // eslint-disable-next-line no-undef
+    if (typeof appLang !== 'undefined') return appLang === 'en' ? 'en' : 'tr';
+    return root && root.appLang === 'en' ? 'en' : 'tr';
+  }
+  function monthLabel(code, lang) {
+    if (code === null) return '';
+    const names = MONTH_LABELS[lang === 'en' ? 'en' : 'tr'];
+    return `${names[(code % 100) - 1]} ${Math.floor(code / 100)}`;
+  }
   function inferType(column, rows) {
     const list = Array.isArray(rows) ? rows : [], field = fieldOf(column);
     const some = test => someValue(list, field, test);
@@ -148,8 +201,9 @@
     let count = 0, first;
     some(value => { if (!count) first = value; return ++count > 1; });
     if (!count) return 'text';
-    const label = labelOf(column), joined = `${field} ${label}`;
-    const normalizedField = keyOf(field);
+    const hintField = INTERNAL_FIELD.test(String(field)) ? '' : field;
+    const label = labelOf(column), joined = `${hintField} ${label}`;
+    const normalizedField = keyOf(hintField);
     if (CODE_HINT.test(joined) && some(value => /^0\d+$/.test(String(value).trim()))) return 'code/id';
     const dateHint = DATE_HINT.test(joined);
     // Tarih kanıtı yalnız iki dalı etkiler: başlık ipucu varsa ya da TÜM değerler tarihse. İpucu yokken
@@ -163,7 +217,7 @@
     // A date-looking column with an invalid sample must not silently fall
     // through to integer/decimal inference (for example 20261345).
     if (dateHint && dateEvidence) return 'text';
-    if (normalizedField && CODE_HINT.test(field) && some(value => /^[+-]?\d+$/.test(String(value).trim()))) return 'code/id';
+    if (normalizedField && CODE_HINT.test(hintField) && some(value => /^[+-]?\d+$/.test(String(value).trim()))) return 'code/id';
     let integer = true;
     if (some(value => {
       const number = numeric(value);
@@ -206,6 +260,7 @@
     const parser = value => {
       if (emptyValue(value)) return null;
       if (dataType === 'date' || dataType === 'datetime') return strictDate(value);
+      if (dataType === 'month') return monthCode(value);
       if (dataType === 'integer' || dataType === 'decimal' || dataType === 'quantity' || dataType === 'currency' || dataType === 'percentage') return numeric(value);
       if (dataType === 'boolean') {
         if (typeof value === 'boolean') return value;
@@ -219,6 +274,9 @@
       const typed = parser(raw);
       if (dataType === 'date') return typed ? displayDate(typed) : String(raw);
       if (dataType === 'datetime') return typed ? displayDateTime(typed) : String(raw);
+      // Etiket görünen dilde (Koleksiyon MB ayı ve tarih "Ay" görünümüyle aynı: ŞUBAT 2025).
+      // Çözülemeyen değer olduğu gibi gösterilir; kaynakta yazan bilgi kaybolmaz.
+      if (dataType === 'month') return typed === null ? String(raw) : monthLabel(typed, activeLang());
       if (dataType === 'integer' || dataType === 'quantity') return typed === null ? String(raw) : localeNumber(Math.trunc(typed), 0);
       if (dataType === 'decimal') return typed === null ? String(raw) : localeNumber(typed, Number.isInteger(typed) ? 0 : 2);
       if (dataType === 'currency') return typed === null ? String(raw) : localeNumber(typed, 2);
@@ -235,6 +293,8 @@
     };
     const exportValue = raw => {
       if (emptyValue(raw)) return '';
+      // Ay dışa aktarımda kod değil etikettir (ürün sahibi kararı 2026-12-15).
+      if (dataType === 'month') return format(raw);
       const typed = parser(raw);
       return typed === null ? String(raw) : typed;
     };
@@ -244,6 +304,7 @@
        raw database strings independently. */
     const excelValue = raw => {
       if (emptyValue(raw)) return '';
+      if (dataType === 'month') return format(raw);
       const typed = parser(raw);
       if (typed === null) return String(raw);
       if (dataType === 'percentage') {
@@ -260,7 +321,8 @@
       if (dataType === 'decimal') return '#,##0.##';
       if (dataType === 'currency') return '#,##0.00';
       if (dataType === 'percentage' && (scale === 'percent' || scale === 'fraction')) return '0.00%';
-      if (dataType === 'code/id') return '@';
+      // Metin maskesi: Excel "ŞUBAT 2025"i tarihe, 00123'ü sayıya çevirmesin.
+      if (dataType === 'code/id' || dataType === 'month') return '@';
       return '';
     };
     const schema = {
@@ -270,7 +332,8 @@
       percentageScale: scale,
       formatter: format,
       parser,
-      sortType: ['date', 'datetime'].includes(dataType) ? 'date' : ['integer', 'decimal', 'quantity', 'currency', 'percentage'].includes(dataType) ? 'number' : 'text',
+      // Ay takvim sırasıyla dizilir (sortValue = YYYYAA); hücre metin gibi sola hizalı kalır.
+      sortType: ['date', 'datetime', 'month'].includes(dataType) ? 'date' : ['integer', 'decimal', 'quantity', 'currency', 'percentage'].includes(dataType) ? 'number' : 'text',
       filterType: ['date', 'datetime'].includes(dataType) ? 'date' : ['integer', 'decimal', 'quantity', 'currency', 'percentage'].includes(dataType) ? 'number' : 'text',
       editorType: dataType === 'boolean' ? 'checkbox' : dataType === 'enum' ? 'select' : dataType,
       nullBehavior: 'blank',
@@ -328,5 +391,5 @@
       entries.set(column,{rows,revision,key,schema});return schema;
     }};
   }
-  return { resolveColumnSchema, resolveColumnSchemas, createResolverCache, parseDate: strictDate, parseNumber: numeric, parseBoolean: value => buildSchema({ field: '' }, 'boolean').parser(value) };
+  return { resolveColumnSchema, resolveColumnSchemas, createResolverCache, parseDate: strictDate, parseNumber: numeric, parseMonth: monthCode, MODEL_COLUMN_DATA_TYPES, parseBoolean: value => buildSchema({ field: '' }, 'boolean').parser(value) };
 }));

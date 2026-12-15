@@ -48,7 +48,7 @@ const CONSTS=['ISO_DAY_CACHE_MAX','_isoDayCache','_nfIntTR','_colIndexCache','_p
   'CP_BASELINE_DATE_KEYS','CP_DATE_KEYS','REVISION_FILTER_MODES','_quickExfBounds','partialViewState','CP_EXF_PERIODS','CP_RM_CLIENT_DERIVED_KEYS','CP_RM_CLIENT_TYPES','ordersRMNumber'];
 const FUNCTIONS=['norm','turknorm','toNum','dateOrdinal','normalizeCPDates','applyCpApprovalDate','rebuildCpLogisticCaches','makeDateOnly','dateOnlyFromDateObject','excelSerialToDateOnly','coerceDateLoose','fmtDate','nfIntTR','nfMoneyTR',
   'fmtMoneyPlain','fmtInt','fmtOC','fmtPct','normalizeDecimalText','numericFilterValue','numericFilterRulePasses','cellPlainText','columnByKey',
-  'prepareColFilter','prepareColFilters','buildPreparedColFilter','preparedColFilterPasses','preparedFiltersPass','isCpFabricFilterKey','dateBucketKey',
+  'prepareColFilter','prepareColFilters','buildPreparedColFilter','isTableModelMonthColumn','modelMonthFilterKey','preparedColFilterPasses','preparedFiltersPass','isCpFabricFilterKey','dateBucketKey',
   'comparableColumnFilterValue','normalizeTransitDelType','sortRows','columnSchemaFor','parseTableSearchTerms','tableSearchMatches','cpSearchHaystack',
   'cpCanonicalSearchKeys','cpLogisticSegments','cpLogisticHasDetails','revisionFilterMode','revisionFilterPasses','colFilterHasValueTest','matchesQuickExFactory',
   'quickExFactoryBounds','toDateOnly','mondayOf','addDays','isProductionStatus','normalizeCheckFilterMode','partialViewEnabled','pageModelOptionStats',

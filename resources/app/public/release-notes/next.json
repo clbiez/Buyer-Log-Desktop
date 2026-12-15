@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Database columns can be given a value format; periods such as MB Month show as month labels."
   },
   "changes": [
     {
@@ -82,6 +82,25 @@
       "body": {
         "tr": "Kompakt fiyat görünümünde birleşik Teklif & Onay ve Landed Özeti başlıklarında filtre düğmesi yoktu. Artık düğme, fiyat onayı seçimini ve hücrede birleşen sütunların (Best Price, Nihai Üretici, Approved Mfr. Price, FOB, Overseas/TR Landed) listesini açar; bir sütuna tıklamak o sütunun değer filtresini açar. Bu sütunlardan birinde filtre açıkken başlık etkin görünür. Detay görünümündeki Best Price ve Approved Mfr. Price başlıkları da filtre düğmesi aldı.",
         "en": "In the Compact price view, the combined Quotes & Approval and Landed Summary headings had no filter button. The button now opens the price approval choice and a list of the columns folded into the cell (Best Price, Conf. Manufacturer, Approved Mfr. Price, FOB, Overseas/TR Landed); clicking a column opens that column's value filter. The heading shows as active while one of these columns is filtered. The Best Price and Approved Mfr. Price headings in Detail view also have a filter button now."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "database-column-value-format",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler / Veri Yönetimi",
+        "en": "CP / Orders / Data Management"
+      },
+      "title": {
+        "tr": "Veri tabanı sütunlarında değer biçimi seçilir; MB Month artık 202.502 görünmez",
+        "en": "Choose a value format for database columns; MB Month no longer shows as 202.502"
+      },
+      "body": {
+        "tr": "Veri tabanından sütun eklerken veya düzenlerken (CP/Siparişler penceresi ve Veri Yönetimi) Değer biçimi seçilir: Otomatik, Metin / Kod, Sayı, Tarih ya da Ay. 202502 gibi dönem değerleri artık sayı sanılıp 202.502 yazılmaz. Metin / Kod değeri olduğu gibi gösterir. Ay, ŞUBAT 2025 gibi bir ay etiketi gösterir, takvim sırasıyla sıralar, Excel'e ve kopyalamaya ay etiketini metin olarak taşır; ay filtresi dil değişse de aynı satırları bulur. Mevcut sütunlar Otomatik kalır; biçimini değiştirmek için sütunu düzenleyin. Otomatik tahmin de artık sütunun iç kimliğinden etkilenmez: aynı başlık ve değerler her sütunda aynı biçimi verir.",
+        "en": "When adding or editing a database column (the CP/Orders dialog and Data Management) you now choose a Value format: Automatic, Text / Code, Number, Date or Month. Period values such as 202502 are no longer taken for numbers and shown as 202.502. Text / Code shows the value as it is. Month shows a month label such as FEBRUARY 2025, sorts in calendar order and carries the label as text to Excel and copy; a month filter finds the same rows after a language change. Existing columns stay Automatic; edit a column to change its format. Automatic detection no longer depends on the column's internal ID either: the same heading and values give the same format in every column."
       },
       "visual": {
         "kind": "none"
