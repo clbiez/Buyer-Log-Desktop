@@ -10,6 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const PC = require('../public/production-calendar');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -142,6 +143,46 @@ test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN v
   const declared = settings.indexOf("const disabled = editable ? '' : ' disabled';"), template = settings.indexOf('overlay.innerHTML = `');
   assert.ok(declared > 0 && declared < template, 'disabled ayar şablonundan önce tanımlanır');
   assert.ok(settings.slice(template, settings.indexOf('document.body.appendChild(overlay);')).includes('${disabled}'));
+});
+
+// Tarayıcı çalışma zamanı sahte window/document/fetch ile canlı yüklenir.
+function loadRuntime(holidayItems) {
+  const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, BLProductionCalendar: PC };
+  const fetch = url => {
+    const body = String(url).startsWith('/api/production-calendar') && !String(url).includes('holiday')
+      ? { settings: {}, revision: 1 }
+      : { items: holidayItems.filter(item => String(url).includes(item.countryCode)) };
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+  };
+  const context = { window: win, document: { addEventListener() {}, querySelectorAll: () => [], getElementById: () => null, documentElement: { lang: 'tr' } },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }, fetch, setTimeout, clearTimeout, console };
+  win.window = win;
+  vm.createContext(context);
+  vm.runInContext(read('public/production-calendar-runtime.js'), context);
+  return win.BLProductionCalendarRuntime;
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 80));
+const levelOf = parts => (/data-level="([a-z]+)"/.exec(parts.mark) || [])[1] || '';
+
+test('hücre önbelleği: ayar değişince boşalır, üretici kapsamı karışmaz, yüklenirken saklanmaz', async () => {
+  const rt = loadRuntime([
+    { countryCode: 'BD', year: 2027, ok: true, source: 'nager', rows: BD_ROWS },
+    { countryCode: 'CN', year: 2027, ok: true, source: 'nager', rows: [{ date: '2027-02-10', name: 'Spring Festival' }] },
+  ]);
+  await rt.reloadSettings();
+  assert.equal(levelOf(rt.cellParts('CN', '2027-02-10', [])), '', 'tatil verisi gelmeden yalnız kapanış/haftalık tatil');
+  rt.cellParts('BD', '2027-03-13', []);
+  await settle();
+  assert.equal(levelOf(rt.cellParts('CN', '2027-02-10', [])), 'holiday', 'yükleme sırasındaki sonuç önbelleğe girmez');
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-13', [])), 'restart');
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-13', [])), 'restart', 'önbellekten aynı sonuç');
+  rt.setSettings({ restart: { minSpanDays: 3, rampWorkingDays: 0 } }, 2);
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-13', [])), '', 'ayar değişince önbellek boşalır');
+  rt.setSettings({ closures: [{ country: 'BD', manufacturer: 'Nile Knit', from: '2027-03-20', to: '2027-03-22', label: 'Bakım' }] }, 3);
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', ['OTHER'])), '');
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', ['NILE KNIT'])), 'closure', 'üreticiye özel kapanış başka üreticinin önbellek kaydına düşmez');
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', ['OTHER', 'NILE KNIT'])), 'closure');
+  assert.equal(levelOf(rt.cellParts('BD', '2027-03-21', [])), '');
 });
 
 test('düzeltme: yapıştırma önizlemesi tarihleri sütun biçimiyle; takvim açıkken Escape önce takvimi kapatır', () => {

@@ -39,6 +39,11 @@
     changeTimer: 0,
     changeReasons: new Set(),
   };
+  // Hücre durumu önbelleği (bkz. cellState); ayar/tatil yazılınca boşalır.
+  const CELL_CACHE_LIMIT = 20000;
+  const cellCache = new Map();
+  let makerScopes = null;
+  function clearCellCache() { cellCache.clear(); makerScopes = null; }
 
   /* ---------- ülke ve gün adları ---------- */
   const regionNames = new Map();
@@ -75,6 +80,7 @@
   /* ---------- ortak ayar ---------- */
   function setSettings(next, revision) {
     state.settings = PC.normalizeSettings(next);
+    clearCellCache();
     if (revision != null && Number.isFinite(Number(revision))) state.revision = Number(revision);
     state.settingsStatus = 'ready';
     state.settingsSeen = true;
@@ -166,6 +172,7 @@
       index.get(iso).push(row);
     }
     const unavailable = !item.ok || item.source === 'unavailable';
+    clearCellCache();
     state.holidays.set(holidayKey(code, year), {
       status: unavailable ? 'unavailable' : 'ready',
       index,
@@ -307,9 +314,31 @@
   }
   const EMPTY_CELL = Object.freeze({ attr: '', mark: '' });
   // Hücre durumu: çalışılmayan gün ya da (değilse) tatil sonrası dönüş riski.
+  /* Hücre durumu önbelleği (CP/Siparişler çiziminin sıcak yolu; dönüş riski taraması
+     hücre başına assess'in ~3 katı): aynı ülke + gün — o ülkede üreticiye özel kapanış
+     varsa yalnız ilgili üretici kapsamı — bir kez hesaplanır. Yalnız ayar okunmuş ve
+     o yılın tatil verisi kesinleşmişken (ready/unavailable) saklanır; yüklenen/hatalı
+     yıl her çizimde yeniden denenir. Ayar ya da tatil verisi yazılınca boşalır. */
+  function makerScope(code, keys) {
+    if (!keys.length) return '';
+    if (!makerScopes) {
+      makerScopes = new Set();
+      for (const item of state.settings.closures) if (item.manufacturer) makerScopes.add(item.country + '|' + PC.makerKey(item.manufacturer));
+    }
+    return keys.filter(key => makerScopes.has(code + '|' + key)).join('~');
+  }
   function cellState(code, date, makers, request) {
+    const entry = state.settingsSeen ? holidayEntry(code, Number(date.slice(0, 4))) : null;
+    const final = !!entry && (entry.status === 'ready' || entry.status === 'unavailable');
+    const key = final ? code + '|' + date + '|' + makerScope(code, makers) : '';
+    if (key && cellCache.has(key)) return cellCache.get(key);
     const { result } = assess(code, date, { makers, request });
-    return { result, risk: result ? null : restart(code, date, makers) };
+    const value = { result, risk: result ? null : restart(code, date, makers) };
+    if (key) {
+      if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.clear();
+      cellCache.set(key, value);
+    }
+    return value;
   }
   function cellParts(country, iso, makers) {
     const code = PC.countryCode(country), date = PC.isoDate(iso);
