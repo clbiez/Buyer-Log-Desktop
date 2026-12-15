@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.44",
+      "publishedAt": "2026-12-14",
+      "title": {
+        "tr": "Yol sürelerinde bu haftayı hariç tutma",
+        "en": "Exclude the current week in transit times"
+      },
+      "stats": {
+        "features": 4,
+        "improvements": 2,
+        "fixes": 4
+      },
+      "file": "release-notes/8.0.44/release.json"
+    },
+    {
       "version": "8.0.43",
       "publishedAt": "2026-12-10",
       "title": {

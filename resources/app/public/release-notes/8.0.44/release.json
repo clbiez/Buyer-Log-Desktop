@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "version": "8.0.44",
+  "channel": "stable",
+  "publishedAt": "2026-12-14",
+  "title": {
+    "tr": "Yol sürelerinde bu haftayı hariç tutma",
+    "en": "Exclude the current week in transit times"
+  },
+  "summary": {
+    "tr": "Yol süresi analizi istenirse devam eden haftayı hesaba katmadan tam haftalardan hesaplanır.",
+    "en": "Transit time analysis can optionally be calculated from full weeks, leaving out the ongoing week."
+  },
+  "stats": {
+    "features": 4,
+    "improvements": 2,
+    "fixes": 4
+  },
+  "changes": [
+    {
+      "id": "transit-exclude-current-week",
+      "type": "feature",
+      "module": {
+        "tr": "Yol Süreleri",
+        "en": "Transit Times"
+      },
+      "title": {
+        "tr": "Yol süresi hesabında içinde bulunulan haftayı hariç tutma",
+        "en": "Exclude the current week from transit time calculation"
+      },
+      "body": {
+        "tr": "İthalat Yol Süresi Analizi'nde Modül ufkunun yanındaki Bu haftayı hariç tut seçeneği, devam eden haftanın parsiyellerini hesaptan çıkarır. Açıkken pencere önceki haftanın son günü biter ve ufuk tam haftalardan kurulur (Son 4 hafta = son 4 tamamlanmış hafta). Seçim hem tabloya hem Risk hesabına uygula ile kaydedilen aşama modeline geçer; kayıtlı model satırında belirtilir.",
+        "en": "In Import Lead Time Analysis, the Exclude current week option next to Module horizon removes partials of the ongoing week from the calculation. When on, the window ends on the last day of the previous week and the horizon is built from full weeks (Last 4 weeks = last 4 completed weeks). The choice applies to the table and to the stage model saved with Apply to risk calculation, and is shown on the saved model line."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-shortage-mark-feedback",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Eksik adet işaretinin sonucu hemen görünür",
+        "en": "Shortage mark result is shown right away"
+      },
+      "body": {
+        "tr": "Eksik adet olarak işaretle (ve Geri al) tıklandığında düğme kayıt bitene kadar Kaydediliyor… gösterir ve tekrar basılamaz. Veri yenilendikten sonra açık lojistik detayı kapanmaz; işaret notu ve Geri al düğmesi aynı yerde görünür. Manuel statü kaydı da aynı yenilemeyi kullanır; kayıttan önce başlamış bir yenileme artık eski veriyi göstermez.",
+        "en": "When Mark as shortage (or Undo) is clicked, the button shows Saving… until the save finishes and cannot be pressed again. The open logistics detail no longer closes after the data refresh; the shortage note and the Undo button appear in the same place. Manual status saves use the same refresh, and a refresh that started before the save no longer shows old data."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "exf-production-calendar-warning",
+      "type": "feature",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Ex-Factory için üretim ülkesi tatil ve kapanış uyarısı",
+        "en": "Production-country holiday and closure warning for Ex-Factory"
+      },
+      "body": {
+        "tr": "CP Ex-Factory takvimi siparişin üretim ülkesine göre resmi tatilleri, fabrika kapanış dönemlerini ve haftalık tatili (ör. Bangladeş Cuma) renkle işaretler. Çalışılmayan bir gün kaydedilirken Önceki iş gününe al, Yine de kaydet veya Vazgeç seçilir; kayıt engellenmez. Bu güne denk gelen mevcut tarihler CP ve Siparişler hücrelerinde işaretlenir, toplu yapıştırma önizlemesi de bu satırları gösterir. Kapanış dönemleri ve haftalık tatil Veri Yönetimi > Hesaplama kuralları > Üretim Takvimi’nden (veya takvimdeki Takvim ayarları bağlantısından) ekipçe ortak düzenlenir ve Moderatör yayımıyla dağılır. Ay gözlemine bağlı bayramlar ±1 gün tahmini olarak belirtilir.",
+        "en": "The CP Ex-Factory calendar marks public holidays, factory closure periods and the weekly rest day (e.g. Friday in Bangladesh) for the order’s production country. Saving a non-working day offers Move to previous working day, Save anyway or Cancel; saving is not blocked. Existing dates on such days are marked in CP and Orders cells, and the bulk paste preview flags them too. Closure periods and weekly rest days are edited for the whole team in Data Management > Calculation rules > Production Calendar (or the Calendar settings link in the date picker) and distributed with the Moderator release. Moon-sighting holidays are shown as estimated (±1 day)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "holiday-sources-merged",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış / Dünya Saatleri",
+        "en": "Overview / World Clock"
+      },
+      "title": {
+        "tr": "Resmi tatiller iki kaynaktan birleştirilir",
+        "en": "Public holidays merged from two sources"
+      },
+      "body": {
+        "tr": "Resmi tatil listesi Nager ve OfficeHolidays kaynaklarının birleşimidir; çok günlü bayramlar (ör. Bangladeş Ramazan ve Kurban Bayramı, Durga Puja, Çin Bahar Bayramı) artık eksiksiz görünür. Bölgesel ve yarım gün tatiller sayılmaz. Dünya Saatleri bu nedenle daha fazla tatil gösterebilir.",
+        "en": "The public holiday list combines the Nager and OfficeHolidays sources, so multi-day holidays (e.g. Eid in Bangladesh, Durga Puja, Chinese Spring Festival) now appear in full. Regional and half-day holidays are not counted. The World Clock may therefore show more holidays."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-excel-parity-copy",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL değerleri Excel'de birebir aynı hesaplanır",
+        "en": "LFL values calculate the same in Excel"
+      },
+      "body": {
+        "tr": "LFL tablolarından seçilip kopyalanan ağırlıklı FOB, değişim ve adet hücreleri Excel'e ekrandaki gibi görünen ama tam değeri taşıyan sayılar olarak yapışır. Excel'de iki FOB hücresiyle yapılan değişim hesabı artık Buyer Log'daki değişimle aynı sonucu verir; eskiden yalnız yuvarlanmış metin gittiği için küçük farklar çıkıyordu. Excel'e aktar da aynı tam değerleri sayı biçimiyle yazar. Ortalamalar Excel'in yuvarlama kuralıyla gösterilir, LFL yüzdeleri iki ondalıklıdır. Hem TRY hem USD içeren satırın FOB hücresi metin olarak kalır.",
+        "en": "Weighted FOB, change and unit cells selected and copied from LFL tables paste into Excel as numbers that look as on screen but carry the full value. A change calculated in Excel from two FOB cells now gives the same result as Buyer Log; previously only rounded text was copied, which caused small differences. Export to Excel writes the same full values with number formats. Averages are shown with Excel's rounding rule and LFL percentages have two decimals. The FOB cell of a row with both TRY and USD stays as text."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-copy-with-headers-styled-excel",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL tabloları başlıklarıyla kopyalanır, Excel çıktısı Buyer Log biçiminde",
+        "en": "LFL tables copy with headers and export to Buyer Log styled Excel"
+      },
+      "body": {
+        "tr": "LFL tablolarında birden fazla hücre seçip Ctrl+C yapınca sütun başlıkları da kopyalanır; yeni Kopyala düğmesi tablonun tamamını başlık ve toplam satırıyla panoya alır. Yapıştırılan tablo koyu temadan bağımsız, açık Buyer Log görünümündedir. Excel’e Aktar ve Analizi Dışa Aktar artık başlık satırı sabitlenmiş, filtreli, sütun genişlikleri içeriğe göre ayarlı ve toplam satırı ALTTOPLAM formüllü dosya üretir. Tek para birimli satırlarda FOB değişimi =B2/C2-1 gibi formülle gelir; hücreyi değiştirince sonuç ve yeşil/kırmızı renk Excel’de güncellenir. Ekranda “—” görünen boş değişim 0 olarak değil boş hücre olarak aktarılır.",
+        "en": "Selecting several cells in LFL tables and pressing Ctrl+C now copies the column headers too; the new Copy button puts the whole table with headers and the total row on the clipboard. The pasted table uses the light Buyer Log look regardless of the dark theme. Export Excel and Export Analysis now produce files with a frozen header row, filters, column widths sized to the content and a total row with SUBTOTAL formulas. In single-currency rows the FOB change is a formula such as =B2/C2-1, so the result and the green/red colour update in Excel when a cell changes. An empty change shown as “—” on screen is exported as an empty cell rather than 0."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-calendar-conflicts-panel",
+      "type": "feature",
+      "module": {
+        "tr": "CP / Araçlar",
+        "en": "CP / Tools"
+      },
+      "title": {
+        "tr": "CP Araçlar’da Takvim Çakışmaları: tatile denk Ex-F. ve yaklaşan kapanışlar",
+        "en": "Calendar Conflicts in CP Tools: Ex-F. on holidays and upcoming closures"
+      },
+      "body": {
+        "tr": "CP › Araçlar › Takvim Çakışmaları, henüz yüklenmemiş siparişlerin bugünden sonraki Ex-Factory günlerini üretim takvimiyle karşılaştırır. Ex-F. tatile denk: gün üretim ülkesinde resmi tatile, fabrika kapanışına ya da haftalık tatile düşüyor. Tatil sonrası dönüş: Ex-F. uzun bir tatil ya da kapanıştan hemen sonraki ilk iş günlerinde; yükleme onaylı siparişte sayılmaz. Yaklaşan uzun tatil ve kapanışlar listesi önümüzdeki 60 gündeki dönemleri etkilenen sipariş sayısı ve adediyle gösterir; döneme tıklamak listeyi süzer, kayda tıklamak CP detayını açar. Hesap yalnız panel açıkken yapılır ve görebildiğiniz CP siparişlerinin tamamını kapsar; tablo pencereli açıldıysa satırlar o an bir kez yüklenir. Tatil verisi ya da takvim ayarı değişince liste kendiliğinden güncellenir.",
+        "en": "CP › Tools › Calendar Conflicts checks the Ex-Factory days, from today on, of orders not yet loaded against the production calendar. Ex-F. on non-working day: the day falls on a public holiday, factory closure or weekly rest day in the production country. Post-holiday restart: Ex-F. falls on the first working days right after a long holiday or closure; not counted for orders with loading approval. Upcoming long holidays and closures lists the periods in the next 60 days with the number and quantity of affected orders; clicking a period filters the list and clicking a record opens its CP detail. The check runs only while the panel is open and covers all CP orders you can see; if the table was opened in windowed mode, the rows are loaded once at that moment. The list updates by itself when holiday data or the calendar setting changes."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "production-calendar-maker-restart-suggestions",
+      "type": "feature",
+      "module": {
+        "tr": "Veri Yönetimi / Üretim Takvimi",
+        "en": "Data Management / Production Calendar"
+      },
+      "title": {
+        "tr": "Üreticiye özel kapanış, dönüş riski ayarı ve tatillerden kapanış önerisi",
+        "en": "Manufacturer closures, restart risk setting and closure suggestions from holidays"
+      },
+      "body": {
+        "tr": "Kapanış dönemine isteğe bağlı üretici yazılabilir; dönem yalnız Üretici ya da Alt Üretici alanı eşleşen siparişlere uygulanır (büyük/küçük harf ve Türkçe karakter farkı eşleşmeyi bozmaz). Tatil sonrası dönüş riski için uzun dönem eşiği (varsayılan 3 gün) ve dönüş süresi (varsayılan 3 iş günü, 0 kapatır) ayarlanır; risk CP ve Siparişler Ex-F. hücresinde ve takvimde ayrı renkle işaretlenir, kayıt engellenmez. Tatillerden kapanış önerisi seçilen ülkede önümüzdeki 12 aydaki uzun resmi tatil dönemlerini listeler; tek tıkla kapanış olarak eklenir, mevcut kapanışla çakışan dönem önerilmez.",
+        "en": "A closure period can optionally name a manufacturer; it then applies only to orders whose Manufacturer or Sub-Manufacturer matches (letter case and Turkish characters do not break the match). For the post-holiday restart risk, the long-period threshold (default 3 days) and restart window (default 3 working days, 0 turns it off) can be set; the risk is marked in a separate color in the CP and Orders Ex-F. cell and the date picker, and saving is not blocked. Closure suggestions from holidays lists long public holiday periods in the selected country over the next 12 months; one click adds a period as a closure, and periods overlapping an existing closure are not suggested."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-paste-preview-date-format",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Yapıştırma önizlemesi tarihleri ekrandaki biçimde gösterir",
+        "en": "Paste preview shows dates in the on-screen format"
+      },
+      "body": {
+        "tr": "Toplu yapıştırma önizlemesinin Önce ve Sonra sütunları Ex-Factory, Retail ve In-Store tarihlerini tablodaki sütun biçimiyle (ör. 24.03.27) gösterir; önceden Önce sütununda uzun ham tarih metni görünüyordu. Kaydedilen değer değişmedi.",
+        "en": "The Before and After columns of the bulk paste preview show Ex-Factory, Retail and In-Store dates in the table's column format (e.g. 24.03.27); the Before column used to show a long raw date text. The saved value is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "date-picker-escape-closes",
+      "type": "fix",
+      "module": {
+        "tr": "Genel",
+        "en": "General"
+      },
+      "title": {
+        "tr": "Takvim açıkken Escape önce takvimi kapatır",
+        "en": "Escape closes the open date picker first"
+      },
+      "body": {
+        "tr": "Tarih alanında takvim açıkken Escape takvimi kapatır; yazılan tarih ve odak alanda kalır. İkinci Escape düzenlemeden vazgeçer. Önceden takvim ekranda açık kalıyordu.",
+        "en": "With the date picker open, Escape closes the picker; the typed date and focus stay in the field. A second Escape cancels the edit. The picker used to stay open on screen."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
+}
