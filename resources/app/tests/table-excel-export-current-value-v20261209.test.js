@@ -71,8 +71,8 @@ function buildCellFn() {
   ].join('\n');
   const getComputedStyle = n => ({ textAlign: n.classList.has('num') ? 'right' : 'left', color: '', backgroundColor: '', fontWeight: '400' });
   const coerceDateLoose = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v)); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
-  return new Function('getComputedStyle', 'coerceDateLoose', 'EXPORT_LIGHT_BODY_FG', '_XLS_BORDERS', source)(
-    getComputedStyle, coerceDateLoose, '#101828', {});
+  return new Function('getComputedStyle', 'coerceDateLoose', 'EXPORT_LIGHT_BODY_FG', '_XLS_BORDERS', 'BLExcelDates', source)(
+    getComputedStyle, coerceDateLoose, '#101828', {}, require('../public/excel-date-utils.js'));
 }
 const palette = { bg: '', color: '#101828', bold: false };
 
@@ -110,7 +110,8 @@ test('tarih sütunu kayıttan gerçek Excel tarihi olarak yazılır (GG/AA/YY)',
   assert.equal(spec.v.getFullYear(), 2026);
   assert.equal(spec.v.getMonth(), 5);
   assert.equal(spec.v.getDate(), 12);
-  assert.equal(spec.s.numFmt, 'dd\\/mm\\/yy', '"/" bölgesel ayraca dönüşmesin diye kaçışlı olmalı');
+  // GG/AA/YY; "/" tırnaklı sabit: bölgesel ayraca dönüşmez, ExcelJS tur dönüşünde korunur.
+  assert.equal(spec.s.numFmt, 'dd"/"mm"/"yy');
   const locked = cell(lockCell('24.07.26'), { palette, dateValue: '2026-07-24' });
   assert.equal(locked.t, 'd');
   // Boş tarih "—" değil boş hücredir (Excel filtresinde "(Boş)").

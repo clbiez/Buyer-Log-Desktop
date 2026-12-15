@@ -19,14 +19,15 @@ function functionBlock(source, name) {
   return source.slice(start, next < 0 ? source.length : next);
 }
 
-test('global Excel date format matches Buyer Log GG.AA.YY display', () => {
-  assert.equal(dates.DATE_FORMAT, 'dd.mm.yy');
+test('global Excel date format is GG/AA/YY with a fixed slash (product rule 2026-12-15)', () => {
+  // Tırnaklı "/" yerel ayar ayracına dönüşmez ve ExcelJS yeniden okuyup yazınca korunur.
+  assert.equal(dates.DATE_FORMAT, 'dd"/"mm"/"yy');
 });
 
 test('shared column schema keeps display and Excel typing in sync', () => {
   const date = schemaRegistry.resolveColumnSchema({ field: 'Ex-Factory', dataType: 'date' });
   assert.equal(date.format('2027-02-10'), '10.02.27');
-  assert.equal(date.excelNumberFormat(), 'dd.mm.yy');
+  assert.equal(date.excelNumberFormat(), dates.DATE_FORMAT);
   assert.ok(date.excelValue('2027-02-10') instanceof Date);
 
   const quantity = schemaRegistry.resolveColumnSchema({ field: 'Quantity', dataType: 'quantity' });
@@ -59,14 +60,15 @@ test('Collection custom Excel columns use schema value and number format', () =>
   const block = APP.slice(start, end);
   assert.match(block, /schema\.excelValue/);
   assert.match(block, /schema\.excelNumberFormat/);
-  assert.match(APP, /if\(field\.date&&cell\.value instanceof Date\)cell\.numFmt='dd\.mm\.yy';/);
+  assert.match(APP, /if\(field\.date&&cell\.value instanceof Date\)cell\.numFmt=BLExcelDates\.DATE_FORMAT;/);
   assert.doesNotMatch(APP, /numFmt='dd\.mm\.yyyy'/);
+  assert.doesNotMatch(APP, /numFmt='(?:dd\.mm\.yy|m\/d\/yy)'/);
 });
 
 test('Collection rich clipboard carries Office formats and visible status labels', () => {
   const copy = functionBlock(APP, 'buildCollectionStyledCopy');
   assert.match(copy, /mso-number-format/);
-  assert.match(copy, /dd\.mm\.yy/);
+  assert.match(copy, /format=BLTableExport\.MSO_DATE_FORMAT;/);
   assert.match(copy, /0\.00%/);
   assert.match(copy, /#,##0/);
   assert.match(APP, /if\(column\.status\|\|column\.k==='durum'\)return kolStatusDisplayLabel\(value\);/);
@@ -85,7 +87,7 @@ test('shared detail drawer no longer serializes visible dates as ISO text', () =
   assert.match(DETAIL, /normalizeExcelJsWorkbookDateColumns/);
 });
 
-test('capacity export fallback uses the same two-digit year format', () => {
-  assert.match(CAPACITY, /DATE_FORMAT\)\|\|'dd\.mm\.yy'/);
-  assert.doesNotMatch(CAPACITY, /DATE_FORMAT\)\|\|'dd\.mm\.yyyy'/);
+test('capacity export fallback uses the same GG/AA/YY format', () => {
+  assert.match(CAPACITY, /DATE_FORMAT\)\|\|'dd"\/"mm"\/"yy'/);
+  assert.doesNotMatch(CAPACITY, /DATE_FORMAT\)\|\|'dd\.mm\.yyyy?'/);
 });

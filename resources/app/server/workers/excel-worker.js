@@ -12,7 +12,7 @@ function backlogCellFromValue(value, kind, style) {
   const cell = {};
   if (kind === 'date') {
     const d = BLBacklogExcel.normalizedDate(value);
-    if (d && !isNaN(d)) { cell.t = 'd'; cell.v = d; cell.z = 'dd.mm.yy'; }
+    if (d && !isNaN(d)) { cell.t = 'd'; cell.v = d; cell.z = BLExcelDates.DATE_FORMAT; }
     else { cell.t = 's'; cell.v = ''; }
   } else if (kind === 'number') {
     const n = value == null || value === '' ? NaN : Number(value);
@@ -172,7 +172,7 @@ async function execute(task, payload = {}) {
     const directTextHeaders = new Set(['Renk Kod','Colour Code','Color Code','Orijinal Exfactory Merch Ay','Retail Depo Merch Yil Ay','Model Bütçe Merch Yil Ay','Model Bütçe Yil Hafta','Retail Depo Merch Yil Hafta','RİSK\n(PRIORITY)','YÜKLEME TİPİ','ÖNEM ETİKETİ\n(IMPORTANCE)']);
     const headerIndex = new Map(allHeaders.map((h, i) => [h, i]));
     for (let r = 1; r < last; r++) {
-      dateHeaders.forEach(h => { const c = headerIndex.get(h); const ref = XLSX.utils.encode_cell({ r, c }); if (ws[ref]) ws[ref].z = 'dd.mm.yy'; });
+      dateHeaders.forEach(h => { const c = headerIndex.get(h); const ref = XLSX.utils.encode_cell({ r, c }); if (ws[ref]) ws[ref].z = BLExcelDates.DATE_FORMAT; });
       intHeaders.forEach(h => { const c = headerIndex.get(h); const ref = XLSX.utils.encode_cell({ r, c }); if (ws[ref]) ws[ref].z = '#,##0'; });
       directTextHeaders.forEach(h => { const c = headerIndex.get(h); const ref = XLSX.utils.encode_cell({ r, c }); if (ws[ref]) { ws[ref].t = 's'; ws[ref].v = String(ws[ref].v ?? ''); ws[ref].z = '@'; } });
       const orderCode = XLSX.utils.encode_cell({ r, c: headerIndex.get('Sipariş Kod') }); if (ws[orderCode]) { ws[orderCode].t = 's'; ws[orderCode].v = String(ws[orderCode].v ?? ''); ws[orderCode].z = '@'; }

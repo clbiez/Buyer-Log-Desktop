@@ -276,7 +276,7 @@
   function buildWorkbook(result,ExcelJSCtor,dateFormat){
     if(!ExcelJSCtor||typeof ExcelJSCtor.Workbook!=='function')throw new Error('ExcelJS yuklenmedi.');
     const dates=excelDates();
-    const format=dateFormat||(dates&&dates.DATE_FORMAT)||'dd.mm.yy';
+    const format=dateFormat||(dates&&dates.DATE_FORMAT)||'dd"/"mm"/"yy';
     const wb=new ExcelJSCtor.Workbook();
     wb.creator='Buyer Log';wb.created=new Date();
     wb.calcProperties.fullCalcOnLoad=true;

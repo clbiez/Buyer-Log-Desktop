@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY."
   },
   "changes": [
     {
@@ -82,6 +82,25 @@
       "body": {
         "tr": "Kompakt fiyat görünümünde birleşik Teklif & Onay ve Landed Özeti başlıklarında filtre düğmesi yoktu. Artık düğme, fiyat onayı seçimini ve hücrede birleşen sütunların (Best Price, Nihai Üretici, Approved Mfr. Price, FOB, Overseas/TR Landed) listesini açar; bir sütuna tıklamak o sütunun değer filtresini açar. Bu sütunlardan birinde filtre açıkken başlık etkin görünür. Detay görünümündeki Best Price ve Approved Mfr. Price başlıkları da filtre düğmesi aldı.",
         "en": "In the Compact price view, the combined Quotes & Approval and Landed Summary headings had no filter button. The button now opens the price approval choice and a list of the columns folded into the cell (Best Price, Conf. Manufacturer, Approved Mfr. Price, FOB, Overseas/TR Landed); clicking a column opens that column's value filter. The heading shows as active while one of these columns is filtered. The Best Price and Approved Mfr. Price headings in Detail view also have a filter button now."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "excel-dates-ddmmyy-everywhere",
+      "type": "fix",
+      "module": {
+        "tr": "Excel çıktıları",
+        "en": "Excel exports"
+      },
+      "title": {
+        "tr": "Excel ve kopyala-yapıştırda tarihler GG/AA/YY",
+        "en": "Dates as DD/MM/YY in Excel and copy-paste"
+      },
+      "body": {
+        "tr": "MB Excel tarihleri AA/GG/YY (ay önce) yazıyordu; artık GG/AA/YY yazar. Aynı kural tüm Excel çıktılarına (tablo, Backlog raporları, kapasite talebi, şablonlu dosyalar, LCW AI Excel) ve Excel'e yapıştırılan tablolara uygulanır: tarih, bilgisayarın tarih ayarından bağımsız olarak gerçek Excel tarihi olarak gelir ve GG/AA/YY görünür. Düz metin kopyalama ekrandaki GG.AA.YY biçimini korur. Saatli tarihler (05/12/26 10:30) içe alınırken artık ay önce okunmaz.",
+        "en": "MB Excel wrote dates as MM/DD/YY (month first); it now writes DD/MM/YY. The same rule applies to all Excel exports (tables, Backlog reports, capacity request, template-based files, LCW AI Excel) and to tables pasted into Excel: dates arrive as real Excel dates regardless of the computer's date settings and show as DD/MM/YY. Plain-text copy keeps the on-screen DD.MM.YY format. Dates with a time (05/12/26 10:30) are no longer read month first on import."
       },
       "visual": {
         "kind": "none"

@@ -80,11 +80,21 @@
      Formül yalnız .xlsx'e yazılır: panoya giden A1 formülü yapıştırılan
      konuma göre kaymaz ve Excel arayüz diline göre (TOPLA/SUM) çözülür.
      =================================================================== */
+  /* Tarih biçimi ve takvim günü → Excel seri numarası tek yerden (excel-date-utils):
+     her Excel/pano tarihi GG/AA/YY (ürün kuralı 2026-12-15). */
+  function excelDates(){
+    const api=typeof globalThis!=='undefined'&&globalThis.BLExcelDates||null;
+    if(api)return api;
+    if(typeof require==='function'){try{return require('./excel-date-utils.js');}catch(_){}}
+    return null;
+  }
+  const DATES=excelDates();
+  const DATE_FORMAT=DATES&&DATES.DATE_FORMAT||'dd"/"mm"/"yy';
   const FORMATS=Object.freeze({
     // Para ve % Buyer Log ekranındaki gibi ("$ 3,28", "+5,30%"): ürün sahibi kararı 2026-12-15 (LFL Excel eşliği).
     usd:'"$ "#,##0.00',try:'"₺ "#,##0.00',integer:'#,##0',decimal:'#,##0.00',
     rate:'0.000',rateSigned:'+0.000;-0.000;0.000',percent:'0.00%',percentSigned:'+0.00%;-0.00%;0.00%',
-    date:'dd.mm.yy',text:'@',
+    date:DATE_FORMAT,text:'@',
   });
   function currencyFormat(currency){return String(currency||'').toUpperCase()==='TRY'?FORMATS.try:FORMATS.usd;}
   /* Tek aydınlık dışa aktarım paleti: kopyalama, CP/Orders ve analiz
@@ -120,6 +130,36 @@
   }
   function pad2(n){return String(n).padStart(2,'0');}
   function dateText(d){return `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)}`;}
+  /* Pano tarih hücresi. Metin ekrandaki GG.AA.YY kalır (e-posta/Word okur; ABD
+     ayarlı Excel "05.12.26"yı hiçbir zaman 12 Mayıs diye okuyamaz). Excel değeri
+     x:num seri numarasından (yerelden bağımsız) alır ve mso-number-format ile
+     her yerel ayarda GG/AA/YY gösterir. */
+  const MSO_DATE_FORMAT=msoNumberFormat(DATE_FORMAT);
+  const MSO_DATE_STYLE=`mso-number-format:'${MSO_DATE_FORMAT}';`;
+  function parseDisplayDate(value){
+    if(value instanceof Date)return isNaN(value)?null:value;
+    const m=/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/.exec(String(value==null?'':value).trim());
+    if(!m)return null;
+    const year=m[3].length===2?2000+Number(m[3]):Number(m[3]),month=Number(m[2]),day=Number(m[1]);
+    const d=new Date(year,month-1,day);
+    return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?d:null;
+  }
+  /* Aynı tarih metni büyük kopyada çok kez tekrarlar: metin → seri sonucu
+     sınırlı önbellekte tutulur (saf, deterministik; dolunca boşaltılır). */
+  const SERIAL_CACHE=new Map();
+  function dateSerial(value){
+    const key=value instanceof Date?null:String(value==null?'':value);
+    if(key!==null&&SERIAL_CACHE.has(key))return SERIAL_CACHE.get(key);
+    const d=parseDisplayDate(value);
+    let serial=null;
+    if(d&&DATES&&typeof DATES.excelSerial==='function'){const n=DATES.excelSerial(d);serial=Number.isFinite(n)?n:null;}
+    if(key!==null){if(SERIAL_CACHE.size>=2048)SERIAL_CACHE.clear();SERIAL_CACHE.set(key,serial);}
+    return serial;
+  }
+  function dateTd(style,value,html){
+    const serial=dateSerial(value);
+    return `<td${serial!=null?` x:num="${serial}"`:''} style="${style}${MSO_DATE_STYLE}">${html}</td>`;
+  }
 
   /* Kayıtlardan düz bir matris üretir. Tek garanti burada verilir ve
      ihlal edilirse SESSİZCE geçilmez: bir modelin iki kez ya da hiç
@@ -186,9 +226,14 @@
         const style=`${extra.style||`padding:3px 8px;border:${border};`}${SAME_CELL}`;
         /* extra.num: Excel'in hesapta kullanacağı TAM değer (x:num); görünen metin ayrıca kalır.
            Excel x:num'u tanımazsa görünen metni okur, yani davranış en kötü eskisi gibidir. */
-        const number=typeof extra.num==='number'&&Number.isFinite(extra.num)?extra.num:null;
+        // extra.date: tarih hücresi; x:num seri numarası + kanonik GG/AA/YY biçimi.
+        const serial=extra.date!=null?dateSerial(extra.date):null;
+        const number=serial!=null?serial:(typeof extra.num==='number'&&Number.isFinite(extra.num)?extra.num:null);
         if(number!=null)hasNumber=true;
-        const format=number!=null&&extra.numFmt?`mso-number-format:'${msoNumberFormat(extra.numFmt)}';`:'';
+        // Tarih maskesi sabittir; çağıranın stilinde zaten varsa ikinci kez yazılmaz.
+        const format=serial!=null
+          ?(style.includes(MSO_DATE_STYLE)?'':MSO_DATE_STYLE)
+          :(number!=null&&extra.numFmt?`mso-number-format:'${msoNumberFormat(extra.numFmt)}';`:'');
         body+=`<td${number!=null?` x:num="${number}"`:''} style="${style}${format}">${extra.html||escapeHtml(text)}</td>`;
       });
       body+='</tr>';
@@ -212,10 +257,9 @@
        (ör. "MARCH 2027" / "22. Week of 2027" görünümündeki tarih sütunu). */
     const textColumns=new Set(options.textColumns instanceof Set?[...options.textColumns]:(Array.isArray(options.textColumns)?options.textColumns:[]));
     const textCellStyle=cellStyle+"mso-number-format:'\\@';";
-    /* dateColumns: GG.AA.YY görünen tarih sütunları; Excel tarihi gerçek tarih
-       olarak alır ve Buyer Log'daki gibi dd.mm.yy maskesiyle gösterir. */
+    /* dateColumns: GG.AA.YY görünen tarih sütunları; Excel tarihi x:num seri
+       numarasıyla gerçek tarih olarak alır ve GG/AA/YY biçimiyle gösterir. */
     const dateColumns=new Set(Array.isArray(options.dateColumns)?options.dateColumns:[]);
-    const dateCellStyle=cellStyle+"mso-number-format:'dd.mm.yy';";
     const htmlCell=value=>{
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
       return text.split('\n').map(escapeHtml).join('<br>');
@@ -233,12 +277,12 @@
         const fmt=typed.z?`mso-number-format:'${msoNumberFormat(typed.z)}';`:'';
         return `<td x:num="${typed.v}" style="${baseCell}text-align:right;${fmt}${tone}${extra}">${escapeHtml(plainNumberText(typed.v,decimal))}</td>`;
       }
-      if(typed.v instanceof Date)return `<td style="${baseCell}text-align:left;mso-number-format:'dd.mm.yy';${tone}${extra}">${escapeHtml(dateText(typed.v))}</td>`;
+      if(typed.v instanceof Date)return dateTd(`${baseCell}text-align:left;${tone}${extra}`,typed.v,escapeHtml(dateText(typed.v)));
       if(typed.v==null)return `<td style="${baseCell}text-align:left;${tone}${extra}"></td>`;
       const fmt=typed.z==='@'?"mso-number-format:'\\@';":'';
       return `<td style="${baseCell}text-align:left;${fmt}${tone}${extra}">${fallbackHtml}</td>`;
     };
-    let html=`<table style="${tableStyle}">`;
+    let html=`<table xmlns:x="urn:schemas-microsoft-com:office:excel" style="${tableStyle}">`;
     if(includeHeaders)html+='<thead><tr>'+matrix.headers.map(label=>`<th style="${headerStyle}">${escapeHtml(label)}</th>`).join('')+'</tr></thead>';
     html+='<tbody>';
     (matrix.rows||[]).forEach((row,rowIndex)=>{
@@ -247,7 +291,8 @@
         const raw=rawRows?.[rowIndex]?.[colIndex];
         const typed=values?.[rowIndex]?.[colIndex];
         if(typed&&!textColumns.has(colIndex)){html+=typedTd(typed,htmlCell(raw===undefined?text:raw),'');return;}
-        html+=`<td style="${textColumns.has(colIndex)?textCellStyle:(dateColumns.has(colIndex)?dateCellStyle:cellStyle)}">${htmlCell(raw===undefined?text:raw)}</td>`;
+        if(!textColumns.has(colIndex)&&dateColumns.has(colIndex)){html+=dateTd(cellStyle,raw===undefined?text:raw,htmlCell(raw===undefined?text:raw));return;}
+        html+=`<td style="${textColumns.has(colIndex)?textCellStyle:cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
     });
@@ -368,5 +413,5 @@
     return {ok:problems.length===0,problems,rowCount};
   }
 
-  return {CELL_BREAK,SAME_CELL,FORMATS,PALETTE,normalizeCell,tsvCell,escapeHtml,typedCell,currencyFormat,msoNumberFormat,plainNumberText,columnLetter,buildMatrix,toTSV,toHTML,toSafeHTML,writeExcelJsSheet,assertFlat};
+  return {CELL_BREAK,SAME_CELL,FORMATS,DATE_FORMAT,MSO_DATE_FORMAT,PALETTE,normalizeCell,dateSerial,tsvCell,escapeHtml,typedCell,currencyFormat,msoNumberFormat,plainNumberText,columnLetter,buildMatrix,toTSV,toHTML,toSafeHTML,writeExcelJsSheet,assertFlat};
 });

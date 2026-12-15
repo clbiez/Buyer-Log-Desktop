@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'..','public','app-main.js'),'utf8');
 function setup(theme,step){
- const context={document:{documentElement:{dataset:{theme,fontStep:String(step)}}},normalizeUiFontStep:n=>Number(n)};
+ const context={document:{documentElement:{dataset:{theme,fontStep:String(step)}}},normalizeUiFontStep:n=>Number(n),BLExcelDates:require('../public/excel-date-utils.js')};
  const start=source.indexOf('function shipDomExportPalette('),end=source.indexOf('function _xlsCellFromTd(',start);
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);return context;
 }

@@ -70,12 +70,13 @@ test('Ay/Hafta görünümünde hücre kopyası ekrandaki metni taşır', () => {
   assert.equal(week.matrix[0][0], '22. Week of 2027');
 });
 
-test('köprü tarih sütununu ve ekran metnini verir; HTML GG.AA.YY maskesi taşır', () => {
+test('köprü tarih sütununu ve ekran metnini verir; HTML GG/AA/YY maskesi ve x:num seri taşır', () => {
   assert.match(APP, /dateFormat:key=>kolDescriptorByKey\(key\)\?\.col\?\.date\?columnDateFormatMode\('koleksiyon',key\):null,/);
   assert.match(APP, /dateText:\(key,value\)=>columnDateText\('koleksiyon',key,value\),/);
   assert.match(SHEET, /else if\(bridge\(\)\?\.dateFormat\?\.\(key\)==='date'\)dateColumns\.push\(c-bounds\.c1\);/);
   const html = TableExport.toSafeHTML({ headers: ['Ex-Factory Date', 'Note'], rows: [['05.04.27', 'a']] }, { dateColumns: [0] });
-  assert.match(html, /<td style="[^"]*mso-number-format:'dd\.mm\.yy';">05\.04\.27<\/td>/);
+  // Metin ekrandaki GG.AA.YY kalır; Excel x:num seri numarasını (05.04.2027) GG/AA/YY gösterir.
+  assert.match(html, /<td x:num="46482" style="[^"]*mso-number-format:'dd\\0022\/\\0022mm\\0022\/\\0022yy';">05\.04\.27<\/td>/);
   assert.doesNotMatch(html, /2027-04-05/);
   assert.doesNotMatch(html.split('<td').slice(-1)[0], /mso-number-format/);
 });

@@ -71,11 +71,16 @@ const exportSemanticPalette = fnOf('exportSemanticPalette', {
   EXPORT_LIGHT_BODY_FG: '#101828',
 });
 
+const copyDateColumn = fnOf('copyDateColumn', {});
+// Ay/Hafta tarih görünümü seçilmemiş varsayılan yol.
+const tableDateColumnHasCustomFormat = () => false;
+const copyDateCell = fnOf('copyDateCell', { copyDateColumn, tableDateColumnHasCustomFormat });
 const cellStyleFor = fnOf('cellStyleFor', {
   exportSemanticPalette,
   isTurkeyCountry: country => norm(country) === 'Türkiye',
-  // Ay/Hafta tarih görünümü seçilmemiş varsayılan yol.
-  tableDateColumnHasCustomFormat: () => false,
+  tableDateColumnHasCustomFormat,
+  copyDateColumn,
+  BLTableExport,
 });
 
 test('v10.90 dışa aktarım paleti aydınlıktır: her anlamlı dolgunun üstünde koyu okunur yazı kalır', () => {
@@ -197,6 +202,7 @@ function copyBuilderFor(records, cols, images, probe) {
     cpOrdersImageDims: () => ({ w: 60, h: 60 }),
     cpOrdersRecordImageCopyCells: imageRuntime(images, probe),
     cellStyleFor,
+    copyDateCell,
     escapeHtml,
     _COPY_BORDER: COPY_BORDER,
     EXPORT_LIGHT_HEADER_BG: '#F2F4F7',
