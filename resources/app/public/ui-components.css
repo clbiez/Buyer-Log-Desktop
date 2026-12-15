@@ -16106,6 +16106,11 @@ html[data-ui-system="manifest"] .exfCalMark[data-level="closure"],html[data-ui-s
 }
 html[data-ui-system="manifest"] .exfCalMark[data-level="weekly"],html[data-ui-system="manifest"] .pcLegendItem[data-level="weekly"] i {background:var(--ui-text-muted) !important
 }
+/* Tatil sonrası dönüş riski: çalışılan gündür, vurgu rengiyle ayrılır. */
+html[data-ui-system="manifest"] .exfCalMark[data-level="restart"],html[data-ui-system="manifest"] .pcLegendItem[data-level="restart"] i {background:var(--ui-accent) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="restart"] {background:color-mix(in srgb,var(--ui-accent) 10%,var(--ui-surface)) !important
+}
 html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="holiday"] {background:var(--ui-warning-bg) !important
 }
 html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="closure"] {background:var(--ui-danger-bg) !important
@@ -16159,6 +16164,26 @@ html[data-ui-system="manifest"] .pcWeeklyRow .pcCustom {color:var(--ui-selected-
 html[data-ui-system="manifest"] .pcResetBtn {font-size:var(--ui-font-2xs) !important
 }
 html[data-ui-system="manifest"] .pcSettingsFoot {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .pcRestartRow label>span,html[data-ui-system="manifest"] .pcSuggestCountry>span {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important
+}
+html[data-ui-system="manifest"] :is(.pcRestartRow input,.pcSuggestCountry select) {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .pcSuggestRow {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .pcSuggestRow small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] :is(.pcPeriodBtn,.pcConflictRow) {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-family:inherit !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] :is(.pcPeriodBtn,.pcConflictRow):hover {background:var(--ui-row-hover) !important
+}
+html[data-ui-system="manifest"] .pcPeriodBtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] :is(.pcPeriodBtn,.pcConflictRow) small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .pcPeriodBtn[aria-pressed="true"] small {color:inherit !important
+}
+html[data-ui-system="manifest"] .pcConflictTabs .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .pcSettingsFoot>span {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
 }

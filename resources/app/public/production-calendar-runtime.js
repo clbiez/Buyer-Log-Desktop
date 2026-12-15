@@ -37,7 +37,13 @@
     pending: new Set(),
     flushTimer: 0,
     changeTimer: 0,
+    changeReasons: new Set(),
   };
+  // Hücre durumu önbelleği (bkz. cellState); ayar/tatil yazılınca boşalır.
+  const CELL_CACHE_LIMIT = 20000;
+  const cellCache = new Map();
+  let makerScopes = null;
+  function clearCellCache() { cellCache.clear(); makerScopes = null; }
 
   /* ---------- ülke ve gün adları ---------- */
   const regionNames = new Map();
@@ -58,18 +64,23 @@
   }
 
   /* ---------- değişiklik bildirimi ---------- */
+  // Kısa aralıkta gelen değişiklikler tek olayda birleşir; hiçbir neden kaybolmaz.
   function emitChange(reason) {
+    state.changeReasons.add(reason);
     if (state.changeTimer) return;
     state.changeTimer = setTimeout(() => {
       state.changeTimer = 0;
+      const reasons = [...state.changeReasons];
+      state.changeReasons.clear();
       patchDom(document);
-      window.dispatchEvent(new CustomEvent('bl:production-calendar-change', { detail: { reason } }));
+      window.dispatchEvent(new CustomEvent('bl:production-calendar-change', { detail: { reason: reasons[0], reasons } }));
     }, 30);
   }
 
   /* ---------- ortak ayar ---------- */
   function setSettings(next, revision) {
     state.settings = PC.normalizeSettings(next);
+    clearCellCache();
     if (revision != null && Number.isFinite(Number(revision))) state.revision = Number(revision);
     state.settingsStatus = 'ready';
     state.settingsSeen = true;
@@ -161,6 +172,7 @@
       index.get(iso).push(row);
     }
     const unavailable = !item.ok || item.source === 'unavailable';
+    clearCellCache();
     state.holidays.set(holidayKey(code, year), {
       status: unavailable ? 'unavailable' : 'ready',
       index,
@@ -184,8 +196,15 @@
     const year = Number(date.slice(0, 4));
     const entry = holidayEntry(code, year);
     if (!entry && options.request !== false) requestHolidays(code, year);
-    const result = PC.assess({ country: code, date, settings: state.settings, holidays: holidaysFor(code) });
+    const result = PC.assess({ country: code, date, settings: state.settings, holidays: holidaysFor(code), makers: options.makers });
     return { result, status: entry ? entry.status : 'loading', entry };
+  }
+  // Uzun tatil/kapanış sonrası ilk iş günleri (geri dönüş riski). Çalışılmayan
+  // günde null döner; o gün zaten assess ile işaretlenir.
+  function restart(country, iso, makers) {
+    const code = PC.countryCode(country), date = PC.isoDate(iso);
+    if (!code || !date) return null;
+    return PC.restartRisk({ country: code, date, settings: state.settings, holidays: holidaysFor(code), makers });
   }
   // Ayar ve ilgili yılın tatilleri okunduysa (başarısız olsa bile) değerlendirme kesindir.
   function settled(country, iso) {
@@ -207,9 +226,32 @@
       window.addEventListener('bl:production-calendar-change', check);
     });
   }
-  function previousWorkingDay(country, iso) {
+  /* CP Takvim Çakışmaları paneli için toplu değerlendirici: hücre işaretiyle
+     aynı kural, eldeki tatillerle; eksik yılları ister. */
+  // track (isteğe bağlı): {loading, failed} — eksik/başarısız tatil yılı görüldü mü.
+  function evaluator(track) {
+    ensureSettings();
+    return PC.createEvaluator({
+      settings: state.settings,
+      today: localToday(),
+      holidays: (code, iso) => {
+        const year = Number(iso.slice(0, 4)), entry = holidayEntry(code, year);
+        if (!entry) requestHolidays(code, year);
+        if (track) {
+          if (!entry || entry.status === 'loading') track.loading = true;
+          else if (entry.status === 'error' || entry.status === 'unavailable') track.failed = true;
+        }
+        return entry && entry.index ? entry.index.get(iso) || [] : [];
+      },
+    });
+  }
+  function localToday() {
+    const now = new Date(), pad = value => String(value).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }
+  function previousWorkingDay(country, iso, makers) {
     const code = PC.countryCode(country);
-    return PC.previousWorkingDay({ country: code, date: iso, settings: state.settings, holidays: holidaysFor(code) });
+    return PC.previousWorkingDay({ country: code, date: iso, settings: state.settings, holidays: holidaysFor(code), makers });
   }
   // Ülke kanonik alan + modül bağlamasıyla okunur ("Bangladesh" → BD).
   function rowCountry(row, moduleId) {
@@ -218,12 +260,34 @@
     try { return PC.countryCode(fields.normalizedValue(row, moduleId === 'orders' ? 'orders' : 'cp', 'country')); }
     catch (_) { return ''; }
   }
+  // Üreticiye özel kapanış için siparişin Üretici ve Alt Üretici değerleri.
+  function rowMakers(row, moduleId) {
+    const fields = window.BLCanonicalFields;
+    if (!row || !fields || typeof fields.value !== 'function') return [];
+    const mod = moduleId === 'orders' ? 'orders' : 'cp';
+    const out = [];
+    for (const id of ['manufacturer', 'subManufacturer']) {
+      try { const value = String(fields.value(row, mod, id) ?? '').trim(); if (value) out.push(value); } catch (_) {}
+    }
+    return out;
+  }
+  const makerKeys = makers => [...new Set((Array.isArray(makers) ? makers : []).map(PC.makerKey).filter(Boolean))].sort();
+  const spanText = span => (span.holidays.length ? span.holidays.join(', ') : '') + (span.closures.length ? (span.holidays.length ? ' · ' : '') + span.closures.map(item => item.label || L('Kapanış dönemi', 'Closure period')).join(', ') : '')
+    + ' (' + displayDate(span.from) + ' – ' + displayDate(span.to) + ', ' + span.days + ' ' + L('gün', 'days') + ')';
+  function describeRestart(risk, country) {
+    if (!risk) return { title: '', lines: [] };
+    return {
+      title: countryName(PC.countryCode(country) || risk.country),
+      lines: [L(`Uzun tatil/kapanış sonrası ${risk.workingDay}. iş günü`, `Working day ${risk.workingDay} after a long holiday/closure`) + ': ' + spanText(risk),
+        L('Üretime geri dönüş yavaş olabilir; yükleme tarihini fabrikayla teyit edin.', 'Production may restart slowly; confirm the loading date with the factory.')],
+    };
+  }
 
   function describe(result) {
     if (!result) return { title: '', lines: [] };
     const lines = [];
     for (const item of result.closures) {
-      lines.push(L('Fabrika kapanışı', 'Factory closure') + ': ' + (item.label || L('Kapanış dönemi', 'Closure period'))
+      lines.push(L('Fabrika kapanışı', 'Factory closure') + (item.manufacturer ? ' (' + item.manufacturer + ')' : '') + ': ' + (item.label || L('Kapanış dönemi', 'Closure period'))
         + ' (' + displayDate(item.from) + ' – ' + displayDate(item.to) + ')');
     }
     if (result.holidays.length) {
@@ -236,32 +300,62 @@
   function levelLabel(level) {
     if (level === 'closure') return L('Fabrika kapanışı', 'Factory closure');
     if (level === 'holiday') return L('Resmi tatil', 'Public holiday');
+    if (level === 'restart') return L('Tatil sonrası dönüş riski', 'Post-holiday restart risk');
     return L('Haftalık tatil', 'Weekly rest day');
   }
 
   /* ---------- hücre işareti ---------- */
-  function markHtml(result) {
-    if (!result) return '';
-    const info = describe(result);
+  function markHtml(result, risk) {
+    const level = result ? result.level : risk ? 'restart' : '';
+    if (!level) return '';
+    const info = result ? describe(result) : describeRestart(risk, risk.country);
     const text = [info.title].concat(info.lines).join('\n');
-    return `<span class="exfCalMark" data-level="${esc(result.level)}" role="img" title="${esc(text)}" aria-label="${esc(levelLabel(result.level) + ' · ' + info.lines.join(' · '))}"></span>`;
+    return `<span class="exfCalMark" data-level="${esc(level)}" role="img" title="${esc(text)}" aria-label="${esc(levelLabel(level) + ' · ' + info.lines.join(' · '))}"></span>`;
   }
   const EMPTY_CELL = Object.freeze({ attr: '', mark: '' });
-  function cellParts(country, iso) {
+  // Hücre durumu: çalışılmayan gün ya da (değilse) tatil sonrası dönüş riski.
+  /* Hücre durumu önbelleği (CP/Siparişler çiziminin sıcak yolu; dönüş riski taraması
+     hücre başına assess'in ~3 katı): aynı ülke + gün — o ülkede üreticiye özel kapanış
+     varsa yalnız ilgili üretici kapsamı — bir kez hesaplanır. Yalnız ayar okunmuş ve
+     o yılın tatil verisi kesinleşmişken (ready/unavailable) saklanır; yüklenen/hatalı
+     yıl her çizimde yeniden denenir. Ayar ya da tatil verisi yazılınca boşalır. */
+  function makerScope(code, keys) {
+    if (!keys.length) return '';
+    if (!makerScopes) {
+      makerScopes = new Set();
+      for (const item of state.settings.closures) if (item.manufacturer) makerScopes.add(item.country + '|' + PC.makerKey(item.manufacturer));
+    }
+    return keys.filter(key => makerScopes.has(code + '|' + key)).join('~');
+  }
+  function cellState(code, date, makers, request) {
+    const entry = state.settingsSeen ? holidayEntry(code, Number(date.slice(0, 4))) : null;
+    const final = !!entry && (entry.status === 'ready' || entry.status === 'unavailable');
+    const key = final ? code + '|' + date + '|' + makerScope(code, makers) : '';
+    if (key && cellCache.has(key)) return cellCache.get(key);
+    const { result } = assess(code, date, { makers, request });
+    const value = { result, risk: result ? null : restart(code, date, makers) };
+    if (key) {
+      if (cellCache.size >= CELL_CACHE_LIMIT) cellCache.clear();
+      cellCache.set(key, value);
+    }
+    return value;
+  }
+  function cellParts(country, iso, makers) {
     const code = PC.countryCode(country), date = PC.isoDate(iso);
     if (!code || !date) return EMPTY_CELL;
-    const { result } = assess(code, date);
-    return { attr: ` data-exf-cal="${code}|${date}"`, mark: markHtml(result) };
+    const keys = makerKeys(makers);
+    const { result, risk } = cellState(code, date, keys);
+    return { attr: ` data-exf-cal="${code}|${date}|${esc(keys.join('~'))}"`, mark: markHtml(result, risk) };
   }
   function patchDom(root) {
     const scope = root && root.querySelectorAll ? root : document;
     for (const el of scope.querySelectorAll('[data-exf-cal]')) {
-      const [code, date] = String(el.dataset.exfCal || '').split('|');
-      const { result } = assess(code, date, { request: false });
+      const [code, date, keys] = String(el.dataset.exfCal || '').split('|');
+      const { result, risk } = cellState(code, date, keys ? keys.split('~') : [], false);
       const current = el.querySelector('.exfCalMark');
-      const html = markHtml(result);
+      const html = markHtml(result, risk);
       if (!html) { if (current) current.remove(); continue; }
-      const level = result.level;
+      const level = result ? result.level : 'restart';
       if (current && current.dataset.level === level && current.outerHTML === html) continue;
       const tpl = document.createElement('template');
       tpl.innerHTML = html;
@@ -272,9 +366,14 @@
   }
 
   /* ---------- tarih seçici ---------- */
-  function calendarDay(country, iso) {
-    const { result } = assess(country, iso);
-    if (!result) return null;
+  function calendarDay(country, iso, makers) {
+    const { result } = assess(country, iso, { makers });
+    if (!result) {
+      const risk = restart(country, iso, makers);
+      if (!risk) return null;
+      const info = describeRestart(risk, country);
+      return { level: 'restart', estimated: false, title: [displayDate(iso) + ' · ' + info.title].concat(info.lines).join('\n') };
+    }
     const info = describe(result);
     return { level: result.level, estimated: result.estimatedOnly, title: [info.title].concat(info.lines).join('\n') };
   }
@@ -293,6 +392,7 @@
       + chip('holiday', L('Resmi tatil', 'Public holiday'))
       + chip('closure', L('Kapanış', 'Closure'))
       + chip('weekly', L('Haftalık tatil', 'Weekly rest'))
+      + chip('restart', L('Dönüş riski', 'Restart risk'))
       + (note ? `<small class="pcLegendNote" role="status">${esc(note)}</small>` : '')
       + `<button type="button" class="pcLegendSettings" data-pc-open-settings="${code}">${esc(L('Takvim ayarları', 'Calendar settings'))}</button>`
       + `</div>`;
@@ -306,7 +406,7 @@
     const result = source.result;
     const code = PC.countryCode(source.country);
     const info = describe(result);
-    const previous = previousWorkingDay(code, result.date);
+    const previous = previousWorkingDay(code, result.date, source.makers);
     return new Promise(resolve => {
       const overlay = document.createElement('div');
       overlay.className = 'warnOverlay pcConfirmOverlay';
@@ -364,6 +464,10 @@
       case 'RANGE_REVERSED': return at + L('Bitiş tarihi başlangıçtan önce olamaz.', 'End date cannot be before the start date.');
       case 'RANGE_TOO_LONG': return at + L(`Bir dönem en fazla ${PC.MAX_CLOSURE_DAYS} gün olabilir.`, `A period can be at most ${PC.MAX_CLOSURE_DAYS} days.`);
       case 'CLOSURES_TOO_MANY': return L(`En fazla ${PC.MAX_CLOSURES} kapanış dönemi girilebilir.`, `At most ${PC.MAX_CLOSURES} closure periods are allowed.`);
+      case 'MANUFACTURER_INVALID': return at + L('Üretici adı harf ya da rakam içermeli.', 'Manufacturer name must contain letters or digits.');
+      case 'RESTART_INVALID': return error.field === 'rampWorkingDays'
+        ? L(`Dönüş süresi ${error.min}–${error.max} iş günü olmalı.`, `Restart window must be ${error.min}–${error.max} working days.`)
+        : L(`Uzun dönem ${(error.min ?? 2)}–${(error.max ?? 14)} gün olmalı.`, `Long period must be ${(error.min ?? 2)}–${(error.max ?? 14)} days.`);
       default: return L('Ayar geçersiz.', 'Settings are invalid.');
     }
   }
@@ -373,6 +477,7 @@
     const editable = canManage();
     const working = JSON.parse(JSON.stringify(state.settings));
     const baseRevision = state.revision;
+    const disabled = editable ? '' : ' disabled';
     const overlay = document.createElement('div');
     overlay.id = 'pcSettingsModal';
     overlay.className = 'warnOverlay pcSettingsOverlay';
@@ -391,6 +496,18 @@
           <small>${esc(L('Ön tanımlı: Bangladeş ve Mısır Cuma, diğer üretim ülkeleri Pazar. Hiç gün seçilmezse o ülke için haftalık tatil uyarısı verilmez.', 'Default: Friday for Bangladesh and Egypt, Sunday for other production countries. With no day selected, no weekly rest warning is given for that country.'))}</small></div>
           <div class="pcWeeklyTable" data-pc-weekly></div>
         </div>
+        <div class="pcSection" role="group" aria-labelledby="pcRestartTitle"><div class="pcSectionHead"><strong id="pcRestartTitle">${esc(L('Tatil sonrası dönüş riski', 'Post-holiday restart risk'))}</strong>
+          <small>${esc(L('Uzun bir tatil ya da kapanıştan sonraki ilk iş günlerine düşen Ex-Factory hücrede ve CP Araçlar › Takvim Çakışmaları’nda işaretlenir; işçilerin dönüşü ve üretimin toparlanması zaman alır. Dönüş süresi 0 olursa bu uyarı kapanır.', 'An Ex-Factory on the first working days after a long holiday or closure is marked in the cell and in CP Tools › Calendar Conflicts; workers return and production recovers slowly. A restart window of 0 turns this warning off.'))}</small></div>
+          <div class="pcRestartRow">
+            <label><span>${esc(L('Uzun dönem (en az gün)', 'Long period (minimum days)'))}</span><input type="number" min="${PC.RESTART_LIMITS.minSpanDays[0]}" max="${PC.RESTART_LIMITS.minSpanDays[1]}" step="1" data-pc-restart="minSpanDays" value="${esc(working.restart.minSpanDays)}"${disabled}></label>
+            <label><span>${esc(L('Dönüş süresi (iş günü)', 'Restart window (working days)'))}</span><input type="number" min="${PC.RESTART_LIMITS.rampWorkingDays[0]}" max="${PC.RESTART_LIMITS.rampWorkingDays[1]}" step="1" data-pc-restart="rampWorkingDays" value="${esc(working.restart.rampWorkingDays)}"${disabled}></label>
+          </div>
+        </div>
+        <div class="pcSection" role="group" aria-labelledby="pcSuggestTitle"><div class="pcSectionHead"><strong id="pcSuggestTitle">${esc(L('Tatillerden kapanış önerisi', 'Closure suggestions from holidays'))}</strong>
+          <small>${esc(L('Seçilen ülkede önümüzdeki 12 ayda uzun dönem sayılan resmi tatiller. Fabrikalar bu dönemlerde çoğu zaman kapanır; uygun olanı kapanış olarak ekleyip gerekirse uzatın. Mevcut kapanışla çakışan dönem önerilmez.', 'Public holidays in the selected country over the next 12 months that count as a long period. Factories often close then; add the right ones as closures and extend them if needed. Periods overlapping an existing closure are not suggested.'))}</small></div>
+          <label class="pcSuggestCountry"><span>${esc(L('Ülke', 'Country'))}</span><select data-pc-suggest-country></select></label>
+          <div class="pcSuggestList" data-pc-suggestions role="status" aria-live="polite"></div>
+        </div>
       </div>
       <div class="pcSettingsFoot"><span class="pcSettingsStatus" role="status" data-pc-status>${editable ? '' : esc(L('Değiştirmek için iş kuralı yönetim yetkisi gerekir.', 'Business-rule management permission is required to change this.'))}</span>
         <button type="button" class="tbtn" data-pc-close>${esc(editable ? L('Vazgeç', 'Cancel') : L('Kapat', 'Close'))}</button>
@@ -399,7 +516,6 @@
     document.body.appendChild(overlay);
     const card = overlay.querySelector('.pcSettingsCard');
     const status = overlay.querySelector('[data-pc-status]');
-    const disabled = editable ? '' : ' disabled';
 
     function countryOptions(selected) {
       const list = settingsCountries(working);
@@ -416,6 +532,7 @@
         <label><span>${esc(L('Ülke', 'Country'))}</span><select data-pc-field="country"${disabled}>${countryOptions(item.country)}</select></label>
         <label><span>${esc(L('Başlangıç', 'Start'))}</span><input type="date" data-pc-field="from" value="${esc(item.from)}"${disabled}></label>
         <label><span>${esc(L('Bitiş', 'End'))}</span><input type="date" data-pc-field="to" value="${esc(item.to)}"${disabled}></label>
+        <label class="pcClosureMaker"><span>${esc(L('Üretici (isteğe bağlı)', 'Manufacturer (optional)'))}</span><input type="text" maxlength="${PC.MAX_MAKER}" data-pc-field="manufacturer" list="pcMakerOptions" value="${esc(item.manufacturer || '')}" placeholder="${esc(L('Tüm üreticiler', 'All manufacturers'))}"${disabled}></label>
         <label class="pcClosureLabel"><span>${esc(L('Açıklama', 'Label'))}</span><input type="text" maxlength="${PC.MAX_LABEL}" data-pc-field="label" value="${esc(item.label)}" placeholder="${esc(L('ör. Kurban Bayramı kapanışı', 'e.g. Eid al-Adha closure'))}"${disabled}></label>
         ${editable ? `<button type="button" class="pricingRuleIconBtn" data-pc-remove="${index}" title="${esc(L('Dönemi sil', 'Remove period'))}" aria-label="${esc(L('Dönemi sil', 'Remove period'))}"><svg class="ic"><use href="#i-trash"/></svg></button>` : ''}
       </div>`).join('');
@@ -431,11 +548,43 @@
           + `<span>${custom ? `<small class="pcCustom">${esc(L('Özel', 'Custom'))}</small>${editable ? `<button type="button" class="tbtn pcResetBtn" data-pc-reset="${code}">${esc(L('Varsayılan', 'Default'))}</button>` : ''}` : `<small>${esc(L('Varsayılan', 'Default'))}</small>`}</span></div>`;
       }).join('');
     }
+    // Üretici önerileri: CP verisi yüklüyse bilinen Üretici / Alt Üretici adları.
+    const makerOptions = typeof window.BLProductionCalendarMakerOptions === 'function' ? window.BLProductionCalendarMakerOptions() : [];
+    if (makerOptions.length) card.insertAdjacentHTML('beforeend', `<datalist id="pcMakerOptions">${makerOptions.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`);
+    const suggestSelect = overlay.querySelector('[data-pc-suggest-country]');
+    const suggestCodes = settingsCountries(working);
+    const firstSuggest = PC.countryCode(focusCountry) || (suggestCodes.includes('BD') ? 'BD' : suggestCodes[0]);
+    suggestSelect.innerHTML = suggestCodes.map(code => `<option value="${code}"${code === firstSuggest ? ' selected' : ''}>${esc(countryName(code))} (${code})</option>`).join('');
+    function renderSuggestions() {
+      const host = overlay.querySelector('[data-pc-suggestions]');
+      const code = PC.countryCode(suggestSelect.value);
+      if (!host || !code) return;
+      const from = localToday(), to = PC.addDays(from, 365);
+      const statuses = [Number(from.slice(0, 4)), Number(to.slice(0, 4))].map(year => {
+        const entry = holidayEntry(code, year);
+        if (!entry) requestHolidays(code, year);
+        return entry ? entry.status : 'loading';
+      });
+      if (statuses.includes('loading')) { host.innerHTML = `<div class="pcEmpty">${esc(L('Resmi tatiller yükleniyor…', 'Loading public holidays…'))}</div>`; return; }
+      const note = statuses.includes('error') || statuses.includes('unavailable')
+        ? `<div class="pcEmpty">${esc(L('Tatil kaynağına ulaşılamadı; öneriler eksik olabilir.', 'Holiday source unreachable; suggestions may be incomplete.'))}</div>` : '';
+      const list = PC.suggestClosures({ country: code, from, to, holidays: holidaysFor(code), settings: working });
+      if (!list.length) { host.innerHTML = note + `<div class="pcEmpty">${esc(L('Bu ülke için önerilecek uzun tatil dönemi yok.', 'No long holiday period to suggest for this country.'))}</div>`; return; }
+      host.innerHTML = note + list.map((item, index) => `<div class="pcSuggestRow">
+        <span><b>${esc(item.holidays.join(', '))}</b>${item.estimated ? ` <small>${esc(L('(tahmini, ±1 gün)', '(estimated, ±1 day)'))}</small>` : ''}</span>
+        <span>${esc(displayDate(item.from))} – ${esc(displayDate(item.to))} · ${item.days} ${esc(L('gün', 'days'))}</span>
+        ${editable ? `<button type="button" class="tbtn" data-pc-suggest-add="${index}">${esc(L('Kapanış olarak ekle', 'Add as closure'))}</button>` : ''}
+      </div>`).join('');
+      host._pcSuggestions = list;
+    }
+    const onCalendarChange = event => { if (overlay.isConnected && event.detail && event.detail.reason === 'holidays') renderSuggestions(); };
+    window.addEventListener('bl:production-calendar-change', onCalendarChange);
     renderClosures();
     renderWeekly();
+    renderSuggestions();
     if (typeof enhanceAllDateInputs === 'function') enhanceAllDateInputs(overlay);
 
-    const close = () => { unbind(); overlay.remove(); };
+    const close = () => { unbind(); window.removeEventListener('bl:production-calendar-change', onCalendarChange); overlay.remove(); };
     const unbind = window.BLUI && typeof window.BLUI.bindDialogKeyboard === 'function'
       ? window.BLUI.bindDialogKeyboard(card, { onEscape: close }) : () => {};
     overlay.querySelector('[data-pc-focus]')?.scrollIntoView({ block: 'nearest' });
@@ -461,12 +610,32 @@
         status.textContent = '';
         return;
       }
+      const suggestion = event.target.closest('[data-pc-suggest-add]');
+      if (suggestion) {
+        const item = (overlay.querySelector('[data-pc-suggestions]')._pcSuggestions || [])[Number(suggestion.dataset.pcSuggestAdd)];
+        if (!item) return;
+        working.closures.push({ id: '', country: item.country, manufacturer: '', from: item.from, to: item.to, label: item.holidays.join(', ').slice(0, PC.MAX_LABEL) });
+        renderClosures();
+        if (typeof enhanceAllDateInputs === 'function') enhanceAllDateInputs(overlay);
+        renderWeekly();
+        renderSuggestions();
+        status.textContent = L('Kapanış eklendi; kaydetmeyi unutmayın.', 'Closure added; remember to save.');
+        return;
+      }
       const reset = event.target.closest('[data-pc-reset]');
       if (reset) { delete working.weeklyRest[reset.dataset.pcReset]; renderWeekly(); status.textContent = ''; return; }
       if (event.target.closest('[data-pc-save]')) void save(event.target.closest('[data-pc-save]'));
     });
     overlay.addEventListener('change', event => {
+      if (event.target === suggestSelect) { renderSuggestions(); return; }
       if (!editable) return;
+      const restartField = event.target.closest('[data-pc-restart]');
+      if (restartField) {
+        working.restart = { ...working.restart, [restartField.dataset.pcRestart]: Number(restartField.value) };
+        renderSuggestions();
+        status.textContent = '';
+        return;
+      }
       const day = event.target.closest('[data-pc-day]');
       if (day) {
         const code = day.closest('[data-pc-country]').dataset.pcCountry;
@@ -492,11 +661,15 @@
         if (typeof enhanceAllDateInputs === 'function') enhanceAllDateInputs(overlay);
       }
       if (key === 'country') renderWeekly();
+      if (key === 'from' || key === 'to' || key === 'country') renderSuggestions();
       status.textContent = '';
     });
 
     async function save(button) {
-      const payload = { version: PC.VERSION, weeklyRest: working.weeklyRest, closures: working.closures.map(item => ({ ...item, label: String(item.label || '').trim() })) };
+      const payload = {
+        version: PC.VERSION, weeklyRest: working.weeklyRest, restart: working.restart,
+        closures: working.closures.map(item => ({ ...item, label: String(item.label || '').trim(), manufacturer: String(item.manufacturer || '').trim() })),
+      };
       const check = PC.validateSettings(payload);
       if (!check.ok) { status.textContent = check.errors.slice(0, 3).map(errorText).join(' '); return; }
       button.disabled = true;
@@ -528,6 +701,120 @@
     }
   }
 
+  /* ---------- CP · Araçlar › Takvim Çakışmaları ----------
+     Yalnız açıldığında, bellekteki CP satırlarıyla istemcide hesaplanır (sunucu ve
+     sıcak yol maliyeti yok). Satır kaynağı ve kayıt açma app-main'den
+     window.BLProductionCalendarConflictSource ile gelir:
+       { entries(): Promise<[{ref, order, model, country, makers, date, qty, preLoad, loadingApproved}] | null>, open(ref) }
+     entries() tam satırlar bellekte yoksa önce yükler; null = yüklenemedi. */
+  const CONFLICT_LIST_LIMIT = 300;
+  function conflictTypeLabel(type) {
+    return type === 'EXF_RESTART_RISK' ? L('Tatil sonrası dönüş', 'Post-holiday restart') : L('Ex-F. tatile denk', 'Ex-F. on non-working day');
+  }
+  function periodName(period) {
+    const names = period.holidays.concat(period.closures.map(item => (item.label || L('Kapanış dönemi', 'Closure period')) + (item.manufacturer ? ' (' + item.manufacturer + ')' : '')));
+    return names.length ? names.join(', ') : levelLabel(period.kind === 'weekly' ? 'weekly' : period.kind);
+  }
+  function openConflicts() {
+    document.getElementById('pcConflictsModal')?.remove();
+    const source = window.BLProductionCalendarConflictSource;
+    const view = { type: '', period: '' };
+    let data = null, timer = 0, run = 0;
+    const overlay = document.createElement('div');
+    overlay.id = 'pcConflictsModal';
+    overlay.className = 'warnOverlay pcSettingsOverlay';
+    overlay.dataset.uiMigrated = 'dialog';
+    overlay.innerHTML = `<div class="modalCard pcSettingsCard pcConflictsCard" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="pcConflictsTitle">
+      <div class="pcSettingsHead"><div><div class="modalTitle" id="pcConflictsTitle">${esc(L('Takvim Çakışmaları', 'Calendar Conflicts'))}</div>
+        <p>${esc(L('Yükleme öncesi CP siparişlerinin bugünden sonraki Ex-Factory günleri üretim takvimiyle karşılaştırılır: resmi tatil, fabrika kapanışı, haftalık tatil ve uzun dönem sonrası dönüş riski. Dönüş riski yükleme onaylı siparişte sayılmaz. Yalnız uyarıdır.', 'Ex-Factory days from today on of CP orders not yet loaded are checked against the production calendar: public holiday, factory closure, weekly rest day and restart risk after a long period. Restart risk is not counted for orders with loading approval. Warning only.'))}</p></div>
+        <button type="button" class="pricingRuleIconBtn" data-pc-close title="${esc(L('Kapat', 'Close'))}" aria-label="${esc(L('Kapat', 'Close'))}"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="pcSettingsBody" data-pc-conflicts-body></div>
+      <div class="pcSettingsFoot"><span class="pcSettingsStatus" role="status" aria-live="polite" data-pc-status></span>
+        <button type="button" class="tbtn" data-pc-open-settings=""><svg class="ic"><use href="#i-settings"/></svg>${esc(L('Üretim takvimi ayarları', 'Production calendar settings'))}</button>
+        <button type="button" class="tbtn" data-pc-close>${esc(L('Kapat', 'Close'))}</button></div>
+    </div>`;
+    document.body.appendChild(overlay);
+    const card = overlay.querySelector('.pcConflictsCard');
+    const body = overlay.querySelector('[data-pc-conflicts-body]');
+    const status = overlay.querySelector('[data-pc-status]');
+
+    async function compute() {
+      const entries = source && typeof source.entries === 'function' ? await source.entries() : null;
+      if (!Array.isArray(entries)) return null;
+      const track = { loading: false, failed: false };
+      const summary = PC.summarizeConflicts(evaluator(track), entries);
+      return { ...summary, track, scanned: entries.length };
+    }
+    function render() {
+      if (!data) {
+        body.innerHTML = `<div class="pcEmpty">${esc(L('CP satırları yüklenemedi; CP’yi yenileyip paneli yeniden açın.', 'CP rows could not be loaded; reload CP and open the panel again.'))}</div>`;
+        status.textContent = '';
+        return;
+      }
+      if (view.period && !data.periods.some(period => period.id === view.period)) view.period = '';
+      const tabs = [['', L('Tümü', 'All'), data.total], ['EXF_NON_WORKING_DAY', conflictTypeLabel('EXF_NON_WORKING_DAY'), data.counts.EXF_NON_WORKING_DAY], ['EXF_RESTART_RISK', conflictTypeLabel('EXF_RESTART_RISK'), data.counts.EXF_RESTART_RISK]]
+        .map(([type, label, count]) => `<button type="button" class="tbtn" data-pc-conflict-type="${type}" aria-pressed="${view.type === type}">${esc(label)} <b>${count}</b></button>`).join('');
+      const periods = data.periods.length
+        ? data.periods.map(period => `<button type="button" class="pcPeriodBtn" data-pc-period="${esc(period.id)}" aria-pressed="${view.period === period.id}">
+            <b>${esc(countryName(period.country))} · ${esc(periodName(period))}</b>
+            <span>${esc(displayDate(period.from))} – ${esc(displayDate(period.to))} · ${period.days} ${esc(L('gün', 'days'))}${period.estimated ? ' · ' + esc(L('tahmini', 'estimated')) : ''}</span>
+            <small>${esc(L(`${period.orders} sipariş · ${period.qty.toLocaleString('tr-TR')} adet`, `${period.orders} orders · ${period.qty.toLocaleString('en-US')} pcs`))}</small></button>`).join('')
+        : `<div class="pcEmpty">${esc(L('Önümüzdeki 60 günde siparişlere denk gelen uzun tatil ya da kapanış yok.', 'No long holiday or closure in the next 60 days falls on orders.'))}</div>`;
+      const filtered = data.items.filter(item => (!view.type || item.type === view.type) && (!view.period || item.period === view.period));
+      const rows = filtered.slice(0, CONFLICT_LIST_LIMIT).map(item => {
+        const reason = item.type === 'EXF_RESTART_RISK'
+          ? L(`${item.workingDay}. iş günü`, `working day ${item.workingDay}`) + ' · ' + spanText(item.span)
+          : levelLabel(item.level) + ' · ' + spanText(item.span);
+        return `<button type="button" class="pcConflictRow" data-pc-conflict-ref="${esc(item.ref)}" data-level="${esc(item.level)}">
+          <span class="exfCalMark" data-level="${esc(item.level)}" aria-hidden="true"></span>
+          <b>${esc(item.order)}</b><span>${esc(item.model || '')}</span>
+          <span>Ex-F. ${esc(displayDate(item.date))} · ${esc(countryName(item.span.country))}</span>
+          <small>${esc(conflictTypeLabel(item.type))} — ${esc(reason)}</small></button>`;
+      }).join('');
+      const more = filtered.length > CONFLICT_LIST_LIMIT
+        ? `<div class="pcEmpty">${esc(L(`+${filtered.length - CONFLICT_LIST_LIMIT} kayıt daha; dönem ya da türle daraltın.`, `+${filtered.length - CONFLICT_LIST_LIMIT} more; narrow by period or type.`))}</div>` : '';
+      body.innerHTML = `<div class="pcSection" role="group" aria-labelledby="pcPeriodsTitle"><div class="pcSectionHead"><strong id="pcPeriodsTitle">${esc(L('Yaklaşan uzun tatil ve kapanışlar', 'Upcoming long holidays and closures'))}</strong>
+          <small>${esc(L('Önümüzdeki 60 gün; Ex-F.’i dönemin içine ya da hemen sonrasına düşen sipariş sayısı ve adedi. Döneme tıklayınca liste süzülür.', 'Next 60 days; number and quantity of orders whose Ex-F. falls in or right after the period. Click a period to filter the list.'))}</small></div>
+          <div class="pcPeriodList">${periods}</div></div>
+        <div class="pcSection" role="group" aria-labelledby="pcConflictListTitle"><div class="pcSectionHead"><strong id="pcConflictListTitle">${esc(L('Etkilenen siparişler', 'Affected orders'))}</strong>
+          <small>${esc(L('Kayda tıklayınca CP detayı açılır.', 'Click a record to open its CP detail.'))}</small></div>
+          <div class="pcConflictTabs" role="group">${tabs}</div>
+          <div class="pcConflictList">${rows || `<div class="pcEmpty">${esc(L('Bu seçimde takvim çakışması yok.', 'No calendar conflict for this selection.'))}</div>`}</div>${more}</div>`;
+      status.textContent = data.track.loading ? L('Bazı ülkelerin tatil verisi yükleniyor; gelince liste güncellenir.', 'Holiday data for some countries is loading; the list updates when it arrives.')
+        : data.track.failed ? L('Bazı ülkelerin tatil kaynağına ulaşılamadı; yalnız kapanış ve haftalık tatil değerlendirildi.', 'Some holiday sources were unreachable; only closures and weekly rest days were evaluated for them.')
+          : L(`Ex-F.’i bugün ya da sonra olan ${data.scanned.toLocaleString('tr-TR')} CP satırı tarandı.`, `${data.scanned.toLocaleString('en-US')} CP rows with Ex-F. today or later scanned.`);
+    }
+    // Tam satır yüklemesi beklenebilir: yalnız son istek ve hâlâ açık panel çizer.
+    async function refresh() {
+      clearTimeout(timer); timer = 0;
+      if (!overlay.isConnected) return;
+      const id = ++run;
+      let next = null;
+      try { next = await compute(); } catch (error) { console.warn('Takvim Çakışmaları:', error); }
+      if (id !== run || !overlay.isConnected) return;
+      data = next; render();
+    }
+    const onCalendarChange = () => { if (overlay.isConnected && !timer) timer = setTimeout(() => { void refresh(); }, 250); };
+    window.addEventListener('bl:production-calendar-change', onCalendarChange);
+    const close = () => { clearTimeout(timer); unbind(); window.removeEventListener('bl:production-calendar-change', onCalendarChange); overlay.remove(); };
+    const unbind = window.BLUI && typeof window.BLUI.bindDialogKeyboard === 'function'
+      ? window.BLUI.bindDialogKeyboard(card, { onEscape: close }) : () => {};
+    body.innerHTML = `<div class="pcEmpty">${esc(L('CP satırları hazırlanıyor ve hesaplanıyor…', 'Preparing CP rows and calculating…'))}</div>`;
+    // Modal önce çizilir; tarama bir sonraki karede yapılır.
+    requestAnimationFrame(() => setTimeout(() => { void refresh(); }, 0));
+
+    overlay.addEventListener('click', event => {
+      if (event.target === overlay || event.target.closest('[data-pc-close]')) { close(); return; }
+      if (event.target.closest('[data-pc-open-settings]')) { close(); return; }
+      const type = event.target.closest('[data-pc-conflict-type]');
+      if (type) { view.type = type.dataset.pcConflictType; render(); return; }
+      const period = event.target.closest('[data-pc-period]');
+      if (period) { view.period = view.period === period.dataset.pcPeriod ? '' : period.dataset.pcPeriod; render(); return; }
+      const row = event.target.closest('[data-pc-conflict-ref]');
+      if (row && source && typeof source.open === 'function') void source.open(row.dataset.pcConflictRef);
+    });
+  }
+
   document.addEventListener('click', event => {
     const button = event.target.closest && event.target.closest('[data-pc-open-settings]');
     if (!button) return;
@@ -536,8 +823,8 @@
   });
 
   window.BLProductionCalendarRuntime = Object.freeze({
-    assess, settled, whenSettled, previousWorkingDay, describe, rowCountry, cellParts, markHtml, patchDom,
-    calendarDay, calendarLegendHtml, confirmExFactory, openSettings, reloadSettings, setSettings,
+    assess, restart, evaluator, settled, whenSettled, previousWorkingDay, describe, describeRestart, rowCountry, rowMakers, makerKeys, cellParts, markHtml, patchDom,
+    calendarDay, calendarLegendHtml, confirmExFactory, openSettings, openConflicts, reloadSettings, setSettings,
     settings: () => state.settings, countryName,
   });
 })();
