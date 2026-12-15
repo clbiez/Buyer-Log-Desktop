@@ -13,8 +13,8 @@ const pins=require('../public/row-pins');
 const {loadAppMainFunctions}=require('./helpers/app-main-functions');
 
 const APP=fs.readFileSync(path.join(__dirname,'..','public','app-main.js'),'utf8');
-const PLAN_FNS=['rowPinStore','rowPinScope','rowPinKolParent','rowPinKeyOf','rowPinDateText','rowPinSnap','rowPinComplete',
-  'rowPinMembers','rowPinEntryState','rowPinViewState','rowPinFinishPlan','rowPinKolPlan','rowPinTablePlan','rowPinLiveSource','rowPinDerivedPlace'];
+const PLAN_FNS=['rowPinStore','rowPinScope','rowPinKolParent','rowPinKolKey','rowPinKeyOf','rowPinDateText','rowPinSnap','rowPinComplete',
+  'rowPinMembers','rowPinEntryState','rowPinViewState','rowPinFinishPlan','rowPinKolLegacyIds','rowPinKolMatch','rowPinKolPlan','rowPinTablePlan','rowPinLiveSource','rowPinDerivedPlace'];
 
 function memoryStore(){
   const values=new Map();
@@ -24,16 +24,16 @@ function memoryStore(){
 const ids=(list,field='_id')=>Array.from(list,row=>row[field]);
 const orderRow=(id,key,extra={})=>({_id:id,key,'Ex-factory':'2027-01-10',STATUS:'Üretimde','Order Quantity':'100',...extra}); // i18n-ignore
 
-function load(extra={}){
+function load(extra={},more=[]){
   const elements=new Map();
   const window={BLRowPins:pins,BLStorage:memoryStore(),BLBusinessRules:{operationalStageOf:status=>status==='Yolda'?'IN_TRANSIT':'PRODUCTION'}}; // i18n-ignore
-  const fns=loadAppMainFunctions(PLAN_FNS,{
+  const fns=loadAppMainFunctions([...PLAN_FNS,...more],{
     window,navigator:{platform:'Linux'},rowPinView:{only:{},reveal:{}},_rowPinMembers:new Map(),_rowPinStore:null,
     rowPinsChanged(){},
     lineKeyOfRow:row=>row.key,lineCodeOfRow:row=>String(row.key||'').split('|')[0],
     partialViewEnabled:()=>false,state:{cp:{rows:[]},orders:{rows:[]},cpSort:{key:'',dir:1},ordersSort:{key:'',dir:1}},
     sortRows:rows=>rows,fmtDate:value=>String(value),toNum:value=>(value==null||value===''?null:Number(value)),
-    norm:value=>String(value??'').trim(),kolRecordOf:row=>row.recordId||'',kolRows:[],kolSort:{key:''},
+    norm:value=>String(value??'').trim(),kolRecordOf:row=>row.recordId||'',kolRows:[],kolSort:{key:''},kolWorkspaceMode:'single',kolWorkspaceOwnerId:'u0',kolBaseline:null,
     kolGroupMembersIndex:()=>new Map(),kolCompareRowsForActiveSort:()=>0,
     document:{getElementById:id=>elements.get(id)||null},
     ...extra,
@@ -138,6 +138,42 @@ test('collection: unit is the model; colour options travel with the pinned paren
   assert.deepEqual(ids(plan.rest,'id'),[4]);
   assert.deepEqual(Array.from(plan.pinnedIds).sort(),['1','2','3','5']);
   assert.equal(fns.rowPinKeyOf('koleksiyon',variantB,index),'R1','a colour option resolves to its model key');
+});
+
+/* 2026-12-15 saha: 8.0.39 öncesi kaydedilmiş modellerde recordId yoktur (yalnız yeni satır alır).
+   Sabitleme bunları "kaydedilmemiş" sayıp "Satırı sabitlemeden önce kaydedin" diyordu; kayıtlı
+   modelin sahip sayfasındaki kimliği kalıcıdır ve anahtar olur. Gerçekten kaydedilmemiş satır yine anahtarsızdır. */
+const KOL_IDENTITY_FNS=['kolRecordOf','kolRowKey','kolMultiOwnerOf','kolMultiSourceKey'];
+test('collection: saved models without recordId are pinnable by owner + server id; unsaved rows are not',()=>{
+  const legacy={id:7,plmId:'2113512'},fresh={id:9,plmId:''},modern={id:8,recordId:'R8'};
+  const parent={id:10,modelGroupId:'g10',modelGroupRole:'parent'},variant={id:11,modelGroupId:'g10',modelGroupRole:'variant'};
+  const index=new Map([['g10',[parent,variant]]]);
+  const baseline={ownerId:'u1',rows:new Map([['7',{}],['8',{}],['10',{}],['11',{}]]),expectedNewIds:new Set()};
+  const {fns,ctx}=load({kolWorkspaceMode:'single',kolWorkspaceOwnerId:'u1',kolBaseline:baseline,kolRows:[legacy,fresh,modern,parent,variant]},KOL_IDENTITY_FNS);
+  assert.equal(fns.rowPinKeyOf('koleksiyon',legacy,index),'row:u1:7','a saved model without recordId gets a stable owner + id key');
+  assert.equal(fns.rowPinKeyOf('koleksiyon',modern,index),'R8','recordId stays the key when present');
+  assert.equal(fns.rowPinKeyOf('koleksiyon',variant,index),'row:u1:10','a colour option still resolves to its parent model');
+  assert.equal(fns.rowPinKeyOf('koleksiyon',fresh,index),'','an unsaved new row has a provisional id: no key');
+  baseline.rows.set('9',{});baseline.expectedNewIds.add('9');
+  assert.equal(fns.rowPinKeyOf('koleksiyon',fresh,index),'','a restored pending new row is still unsaved');
+  fns.rowPinStore().pin('collection',[{key:'row:u1:7'}]);
+  const plan=fns.rowPinKolPlan([modern,fresh],index);
+  assert.deepEqual(ids(plan.outside,'id'),[7],'a pinned legacy model outside the filter is found by the same key');
+  const multi={id:-3,_collectionSourceId:7,_collectionOwnerId:'u1'};
+  ctx.kolWorkspaceMode='multi';ctx.kolWorkspaceOwnerId='__multi__';ctx.kolBaseline=null;
+  assert.equal(fns.rowPinKeyOf('koleksiyon',multi,new Map()),'row:u1:7','combined view keys the same model identically');
+});
+
+test('collection: pinning a saved legacy model pins it instead of asking to save',()=>{
+  const legacy={id:7,plmId:'2113512'},fresh={id:9};
+  const toasts=[];
+  const {fns}=load({kolWorkspaceMode:'single',kolWorkspaceOwnerId:'u1',kolBaseline:{ownerId:'u1',rows:new Map([['7',{}]]),expectedNewIds:new Set()},
+    kolRows:[legacy,fresh],appLang:'en',showToast:message=>toasts.push(message),rowPinUnpinWithUndo:()=>0},[...KOL_IDENTITY_FNS,'rowPinToggleRows']);
+  fns.rowPinToggleRows('koleksiyon',[legacy]);
+  assert.deepEqual(toasts,[],'no "save the row" toast for a saved model');
+  assert.ok(fns.rowPinStore().has('collection','row:u1:7'));
+  fns.rowPinToggleRows('koleksiyon',[fresh]);
+  assert.deepEqual(toasts,['Save the row before pinning it.'],'a truly unsaved row still asks to be saved');
 });
 
 test('search box renders once per value; change after input does not rebuild the table',()=>{

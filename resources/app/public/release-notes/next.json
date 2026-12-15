@@ -143,6 +143,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "collection-pin-saved-legacy-models",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon",
+        "en": "Collection"
+      },
+      "title": {
+        "tr": "Kayıtlı eski modeller sabitlenebilir",
+        "en": "Saved older models can be pinned"
+      },
+      "body": {
+        "tr": "8.0.39'dan önce eklenmiş modeller kayıtlı olduğu hâlde sabitleme düğmesi \"Satırı sabitlemeden önce kaydedin\" uyarısı veriyor ve modeli sabitlemiyordu. Bu modeller artık kendi Koleksiyon sayfasındaki kalıcı satır kimliğiyle sabitlenir; birleşik görünümde de aynı model sabit görünür. Uyarı yalnız henüz kaydedilmemiş yeni satırda çıkar.",
+        "en": "Models added before 8.0.39 were already saved, yet the pin button showed \"Save the row before pinning it.\" and did not pin them. These models are now pinned by their permanent row ID in their own Collection page, and the same model shows as pinned in the combined view. The message now appears only for a new row that has not been saved yet."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
