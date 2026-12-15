@@ -109,6 +109,14 @@ function verifiedCatalogRows(countryCode, year) {
   }))) : [];
 }
 
+// Birincil kaynağın kapsamadığı günlerden gelen satırlar. Aynı gün farklı
+// adla iki kez listelenmez (Nager "Independence and National Day" ile ICS
+// "Independence Day" tek gündür).
+function supplementByDate(baseRows, candidateRows) {
+  const covered = new Set((Array.isArray(baseRows) ? baseRows : []).map(row => String(row && row.date || '')));
+  return normalizeRows(candidateRows).filter(row => !covered.has(row.date));
+}
+
 function unfoldIcs(text) {
   return String(text || '').replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
 }
@@ -128,6 +136,20 @@ function icsDate(value) {
   return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
 }
 
+// OfficeHolidays UID'si kapsamı taşır: ...regcountry / addcountry / lieucountry
+// ülke geneli, ...regregion / addregion eyalet/bölge tatilidir. Bölgesel ve
+// yarım gün (arife) kayıtları ülke geneli üretim takvimine girmez; aksi halde
+// Hindistan'da yüzlerce eyalet tatili her tarihi "tatil" gösterirdi.
+function icsEventIsCountryWide(block, summary) {
+  const uid = String((block.match(/^UID(?:;[^:]*)?:(.+)$/mi) || [])[1] || '');
+  if (/region@/i.test(uid)) return false;
+  if (/\(regional holiday\)/i.test(String(summary || ''))) return false;
+  const description = String((block.match(/^DESCRIPTION(?:;[^:]*)?:(.+)$/mi) || [])[1] || '');
+  // Yarım gün işareti ya açıklama metninde ya da ayrı "afternoon/morning" satırında gelir.
+  if (/\bhalf[- ]day\b/i.test(description) || /\\n\s*(?:afternoon|morning)\s*\\n/i.test(description)) return false;
+  return true;
+}
+
 function parseIcs(text, year) {
   const wanted = normalizeYear(year);
   if (!wanted) return [];
@@ -139,6 +161,7 @@ function parseIcs(text, year) {
     const summary = (end.match(/^SUMMARY(?:;[^:]*)?:(.+)$/mi) || [])[1];
     const date = icsDate(dt);
     if (!date || Number(date.slice(0,4)) !== wanted || !summary) continue;
+    if (!icsEventIsCountryWide(end, summary)) continue;
     rows.push({
       date,
       name:unescapeIcsText(summary),
@@ -209,14 +232,26 @@ function createHolidayService(options = {}) {
     return null;
   }
 
+  // ICS akışı tek dosyada birden çok yılı taşır; aynı ülke için 2026 ve 2027
+  // istekleri akışı bir kez indirir (hata önbelleğe alınmaz).
+  const icsTexts = new Map();
+  function officeIcsText(url) {
+    const hit = icsTexts.get(url);
+    if (hit && now() - hit.at < MEMORY_TTL_MS) return hit.promise;
+    const promise = fetchWithTimeout(fetchFn, url, 'text/calendar,text/plain;q=0.9,*/*;q=0.1')
+      .then(response => response.text());
+    icsTexts.set(url, { at:now(), promise });
+    promise.catch(() => { if (icsTexts.get(url)?.promise === promise) icsTexts.delete(url); });
+    return promise;
+  }
+
   async function fromOfficeIcs(countryCode, year) {
     const code = normalizeCountryCode(countryCode);
     const slug = OFFICE_SLUGS[code];
     if (!slug) return null;
     const url = OFFICE_ICS_BASE + '/' + slug;
     try {
-      const response = await fetchWithTimeout(fetchFn, url, 'text/calendar,text/plain;q=0.9,*/*;q=0.1');
-      const rows = parseIcs(await response.text(), year);
+      const rows = parseIcs(await officeIcsText(url), year);
       return rows.length ? { rows, source:'officeholidays-ics', sourceUrl:url } : null;
     } catch (_) {
       return null;
@@ -279,20 +314,48 @@ function createHolidayService(options = {}) {
       throw error;
     }
 
-    let result = await fromNager(code, y);
-    if (!result) result = fromVerifiedCatalog(code, y);
-    if (!result) result = await fromOfficeIcs(code, y);
+    // Doğrulanmış resmi katalog (IN) yetkili kaynaktır; ICS ile tamamlanmaz.
+    // Diğer ülkelerde Nager ile OfficeHolidays paralel sorulur: Nager birincil,
+    // ICS yalnız Nager'in kapsamadığı günleri (çok günlü bayram, Durga Puja,
+    // Bahar Bayramı tatili) ekler. İlk-dolu-kazanır zinciri BD'de 31 resmi
+    // günün 20'sini düşürüyordu.
+    const verified = fromVerifiedCatalog(code, y);
+    const nagerRequest = fromNager(code, y);
+    const icsRequest = verified ? Promise.resolve(null) : fromOfficeIcs(code, y);
+    const nager = await nagerRequest;
+    const ics = await icsRequest;
+    const primary = nager || verified || ics;
 
-    if (result && result.rows.length) {
-      result = {
+    if (primary && primary.rows.length) {
+      let rows = normalizeRows(primary.rows);
+      let source = primary.source;
+      const sourceUrls = [primary.sourceUrl || ''];
+      if (ics && primary !== ics) {
+        const extra = supplementByDate(rows, ics.rows);
+        if (extra.length) {
+          rows = normalizeRows(rows.concat(extra));
+          source += '+' + ics.source;
+          sourceUrls.push(ics.sourceUrl || '');
+        }
+      }
+      // Tamamlayıcı kaynak bu sefer düştüyse ya da akış geçmiş günleri artık
+      // yayımlamıyorsa, bilinen son iyi kayıttaki o günler kaybolmasın.
+      const cached = fromPersistentCache(code, y);
+      if (cached && !verified) {
+        const icsDates = ics ? ics.rows.map(row => row.date).sort() : [];
+        const before = icsDates.length ? icsDates[0] : null;
+        const extra = supplementByDate(rows, cached.rows.filter(row => !before || row.date < before));
+        if (extra.length) rows = normalizeRows(rows.concat(extra));
+      }
+      const result = {
         ok:true,
         countryCode:code,
         year:y,
-        rows:normalizeRows(result.rows),
-        source:result.source,
-        sourceUrl:result.sourceUrl || '',
+        rows,
+        source,
+        sourceUrl:sourceUrls.filter(Boolean).join(' '),
         fetchedAt:new Date(now()).toISOString(),
-        verifiedAt:result.verifiedAt || null,
+        verifiedAt:primary.verifiedAt || null,
         stale:false,
       };
       persist(code, y, result);
@@ -349,5 +412,6 @@ module.exports = {
   verifiedCatalogRows,
   unfoldIcs,
   parseIcs,
+  supplementByDate,
   createHolidayService,
 };

@@ -472,7 +472,7 @@ const planActualCapture = require('./lib/backlog-plan-actual-capture');
 const modelImageRegistry = require('./lib/model-image-registry');
 const { scopedCpImageRegistry } = require('./lib/cp-image-startup-registry');
 const {
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, replaceImportanceSettings, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
   loadViews, addView, updateView, deleteView, setFavoriteView, markUsedView,
   loadFilterProfiles, addFilterProfile, updateFilterProfile, deleteFilterProfile, setFavoriteFilterProfile, markUsedFilterProfile,
   loadShipping, addShippingRows, patchShippingRow, deleteShippingRows,
@@ -1097,7 +1097,7 @@ async function changedMasterEntities(remoteRecords, localRecords, ids) {
     const before = local[id], after = remote[id];
     if (!different(before, after)) continue;
     if (id === 'store:overrides.json') {
-      for (const field of ['pricingRules','licenseCards','transitRules','transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','cpManagedRules','tableReportLayouts']) {
+      for (const field of ['pricingRules','licenseCards','transitRules','transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','productionCalendar','cpManagedRules','tableReportLayouts']) {
         if (different(before && before[field], after && after[field])) changed.add(field);
       }
       // Vasıta standartları ayrı anahtarda saklanır; istemci için landedMultipliers alanıdır.
@@ -13864,7 +13864,13 @@ app.get('/api/email-drafts/:filename', (_req, res) => {
 
 // ---- Dünya saatleri resmi tatil sağlayıcıları ----
 require('./routes/holiday-routes')(app, {
+  apiError,
+  express,
   holidayService,
+  loadOverrides,
+  publishSharedMasterChange,
+  replaceProductionCalendar,
+  requestRevision,
   userAccess,
 });
 

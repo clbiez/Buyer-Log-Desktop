@@ -13,6 +13,8 @@ const MASTER_OVERRIDE_FIELDS = new Set([
   'asasSourceMode', 'asasFabricMode', 'lflSourceMode', 'antrepoMatchConfigVersion', 'noteColumnDefs',
   // Önem etiketi kataloğu + Line kuralları: Moderatör yayımıyla ekibe dağılır.
   'importanceSettings',
+  // Üretim takvimi (haftalık tatil + fabrika kapanış dönemleri): Ex-F. uyarısı ekipçe aynı kuralı okur.
+  'productionCalendar',
   'storeRevisionMeta',
   // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP öncelik kuralı seti.
   'cpManagedRules', 'tableReportLayouts',

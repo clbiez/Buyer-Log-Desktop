@@ -75,7 +75,8 @@ test('provider chain prefers live Nager data when available', async () => {
   assert.equal(result.source, 'nager-v4');
   assert.equal(result.stale, false);
   assert.deepEqual(result.rows.filter(row=>!row.estimated).map(row=>row.date), ['2028-10-29']);
-  assert.equal(seen.length, 1);
+  // OfficeHolidays tamamlayıcı olarak paralel sorulur; düşmesi Nager sonucunu bozmaz.
+  assert.deepEqual(seen.map(url=>url.includes('officeholidays.com')?'ics':'nager').sort(), ['ics','nager']);
 });
 
 test('India 2026 uses verified catalog when live APIs do not cover it', async () => {
@@ -190,4 +191,94 @@ test('lunar holidays already listed by the provider are not duplicated', () => {
   assert.equal(mergeIslamicHolidays(turkey, 'TR', 2027).length, 2);
   assert.deepEqual(islamicHolidayRows('TR', 2027).map(row=>row.date), ['2027-03-09','2027-05-16']);
   assert.deepEqual(islamicHolidayRows('DE', 2027), []);
+});
+
+function bdIcs() {
+  const event = (date, summary, uid = 'regcountry', description = 'Public holiday') => [
+    'BEGIN:VEVENT',
+    'UID:' + date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + 'BD759' + uid + '@www.officeholidays.com',
+    'DESCRIPTION: ' + description,
+    'DTSTART;VALUE=DATE:' + date,
+    'SUMMARY;LANGUAGE=en-us:' + summary,
+    'END:VEVENT',
+  ].join('\r\n');
+  return ['BEGIN:VCALENDAR',
+    event('20270221', "Language Martyrs' Day"),
+    event('20270308', 'Eid al-Fitr Holiday', 'addcountry'),
+    event('20270309', 'Eid al-Fitr Holiday', 'addcountry'),
+    event('20270310', 'Eid al-Fitr'),
+    event('20270311', 'Eid al-Fitr Holiday', 'addcountry'),
+    event('20271016', 'Bijoya Dashami'),
+    'END:VCALENDAR'].join('\r\n');
+}
+
+test('Bangladesh multi-day Eid and Durga Puja come from OfficeHolidays when Nager omits them', async () => {
+  const seen = [];
+  const service = createHolidayService({
+    fetchFn:async url => {
+      seen.push(url);
+      if (url.includes('/api/v4/Holidays/BD/')) {
+        const year = url.slice(-4);
+        return jsonResponse([
+          {date:year + '-02-21',name:'International Mother Language Day',nationalHoliday:true,holidayTypes:['Public']},
+          {date:year + '-03-26',name:'Independence and National Day',nationalHoliday:true,holidayTypes:['Public']},
+        ]);
+      }
+      if (url === 'https://www.officeholidays.com/ics-clean/bangladesh') return textResponse(bdIcs());
+      throw new Error('unexpected provider');
+    },
+    now:()=>Date.UTC(2026,11,15),
+  });
+  const result = await service.getYear({countryCode:'BD',year:2027});
+  assert.equal(result.source, 'nager-v4+officeholidays-ics');
+  const dates = result.rows.filter(row=>!row.estimated).map(row=>row.date);
+  assert.deepEqual(dates, ['2027-02-21','2027-03-08','2027-03-09','2027-03-10','2027-03-11','2027-03-26','2027-10-16']);
+  // Aynı gün iki kaynaktan tek satır: Nager adı korunur.
+  assert.equal(result.rows.filter(row=>row.date==='2027-02-21').length, 1);
+  assert.equal(result.rows.find(row=>row.date==='2027-02-21').name, 'International Mother Language Day');
+  // ICS'de bulunan Ramazan Bayramı tahmini olarak yinelenmez.
+  assert.ok(!result.rows.some(row=>row.estimated && row.holidayKey==='eid_al_fitr'));
+  // Aynı ülke için ikinci yıl ICS akışını yeniden indirmez.
+  await service.getYear({countryCode:'BD',year:2026});
+  assert.equal(seen.filter(url=>url.includes('officeholidays.com')).length, 1);
+});
+
+test('ICS parser skips regional and half-day events', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT', 'UID:2026-01-26IN12regcountry@www.officeholidays.com', 'DTSTART;VALUE=DATE:20260126', 'SUMMARY:Republic Day', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:2026-01-14IN-AS1054regregion@www.officeholidays.com', 'DTSTART;VALUE=DATE:20260114', 'SUMMARY:Bhogi', 'END:VEVENT',
+    'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20260115', 'SUMMARY:Pongal (Regional Holiday)', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:2026-03-19TR271addcountry@www.officeholidays.com', 'DESCRIPTION: Half-day holiday for the festival of Eid al-Fitr', 'DTSTART;VALUE=DATE:20260319', 'SUMMARY:Ramazan Bayramı Holiday', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:2026-10-28TR9regcountry@www.officeholidays.com', 'DESCRIPTION: Turkey became a republic\\n\\nafternoon\\n\\nInformation provided by www.officeholidays.com', 'DTSTART;VALUE=DATE:20261028', 'SUMMARY:Republic Day Holiday', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  assert.deepEqual(parseIcs(ics, 2026).map(row=>row.date), ['2026-01-26']);
+});
+
+test('last-known-good supplement survives an OfficeHolidays outage', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'buyerlog-holidays-'));
+  const cacheFile = path.join(root, 'world-clock.json');
+  const nager = async url => url.includes('/api/v4/Holidays/BD/2027')
+    ? jsonResponse([{date:'2027-02-21',name:'International Mother Language Day',nationalHoliday:true,holidayTypes:['Public']}])
+    : null;
+  try {
+    const online = createHolidayService({
+      cacheFile,
+      fetchFn:async url => (await nager(url)) || (url.includes('officeholidays.com') ? textResponse(bdIcs()) : jsonResponse([])),
+      now:()=>Date.UTC(2026,11,15),
+    });
+    await online.getYear({countryCode:'BD',year:2027});
+    const outage = createHolidayService({
+      cacheFile,
+      fetchFn:async url => { const hit = await nager(url); if (hit) return hit; throw new Error('offline'); },
+      now:()=>Date.UTC(2026,11,16),
+    });
+    const result = await outage.getYear({countryCode:'BD',year:2027});
+    assert.equal(result.source, 'nager-v4');
+    assert.ok(result.rows.some(row=>row.date==='2027-03-09'), 'Eid holiday kept from last-known-good cache');
+    assert.ok(result.rows.some(row=>row.date==='2027-10-16'));
+  } finally {
+    fs.rmSync(root, { recursive:true, force:true });
+  }
 });

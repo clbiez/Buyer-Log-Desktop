@@ -16099,3 +16099,66 @@ html[data-ui-system="manifest"] :is(.vfMenuTrigger,.lcwaiBtn)>.uiChevron {margin
 /* Simge setinden çizilen oklar (i-chevron-down) aynı boyut, çizgi kalınlığı ve rengi taşır. */
 html[data-ui-system="manifest"] :is([aria-haspopup],[popovertarget],.lflDimBtn,.lflBreakdownBtn,.dimFilterBtn)>svg.ic:has(>use[href="#i-chevron-down"]) {flex:none;width:var(--ui-chevron-size) !important;height:var(--ui-chevron-size) !important;stroke-width:1.75 !important;color:var(--ui-chevron-color) !important
 }
+/* Üretim takvimi: resmi tatil = uyarı, fabrika kapanışı = tehlike, haftalık tatil = sessiz ton. */
+html[data-ui-system="manifest"] .exfCalMark[data-level="holiday"],html[data-ui-system="manifest"] .pcLegendItem[data-level="holiday"] i {background:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .exfCalMark[data-level="closure"],html[data-ui-system="manifest"] .pcLegendItem[data-level="closure"] i {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .exfCalMark[data-level="weekly"],html[data-ui-system="manifest"] .pcLegendItem[data-level="weekly"] i {background:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="holiday"] {background:var(--ui-warning-bg) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="closure"] {background:var(--ui-danger-bg) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off="weekly"] {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-estimated] {background:color-mix(in srgb,var(--ui-warning-bg) 55%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay[data-cal-off]:hover {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .dateCalendarDay.selected[data-cal-off] {background:var(--ui-accent) !important;color:var(--ui-on-accent) !important
+}
+html[data-ui-system="manifest"] .pcCalendarLegend {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .pcCalendarLegend strong {color:var(--ui-text) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .pcLegendNote {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;line-height:1.35
+}
+html[data-ui-system="manifest"] .pcLegendSettings {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important;font:inherit !important;font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .pcLegendSettings:hover {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .pcConfirmLead {color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .pcConfirmList {color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .pcConfirmNote {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .pcSettingsHead,html[data-ui-system="manifest"] .pcSettingsBody {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .pcSettingsHead p {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .pcSection {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .pcSectionHead strong {color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important;font-weight:800 !important
+}
+html[data-ui-system="manifest"] .pcSectionHead small,html[data-ui-system="manifest"] .pcEmpty,html[data-ui-system="manifest"] .pcWeeklyRow small {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;line-height:1.4
+}
+html[data-ui-system="manifest"] .pcClosureRow label>span,html[data-ui-system="manifest"] .pcWeeklyHead span {color:var(--ui-text-muted) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important
+}
+html[data-ui-system="manifest"] .pcClosureRow select,html[data-ui-system="manifest"] .pcClosureRow input {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .pcWeeklyRow {color:var(--ui-text) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .pcWeeklyRow:not(.pcWeeklyHead):hover {background:var(--ui-row-hover) !important
+}
+html[data-ui-system="manifest"] .pcWeeklyRow[data-pc-focus] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .pcWeeklyRow .pcCustom {color:var(--ui-selected-ink) !important;font-weight:800 !important
+}
+html[data-ui-system="manifest"] .pcResetBtn {font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .pcSettingsFoot {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .pcSettingsFoot>span {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
+}
