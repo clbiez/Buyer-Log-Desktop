@@ -59,6 +59,9 @@ test('CP, Collection ve Orders Focus/Extended düğmeleri aynı erişilebilir s�
     assert.match(HTML, new RegExp(`data-table-view-preset="focus" data-table-key="${tableKey}" aria-pressed="false"`));
     assert.match(HTML, new RegExp(`data-table-view-preset="extended" data-table-key="${tableKey}" aria-pressed="false"`));
   }
-  assert.match(CSS, /\.quickFilterEditorCard\{/,
-    'preset sütun seçici mevcut seçim modalı bileşenini yeniden kullanmalı');
+  // Preset sütun seçimi ve hızlı filtre seçimi aynı Alanlar çekmecesi bileşenini kullanır (2026-12-15).
+  assert.match(CSS, /\.tableFieldsDrawer\{/,
+    'preset sütun seçici mevcut Alanlar çekmecesi bileşenini yeniden kullanmalı');
+  assert.match(CSS, /\.quickFilterFieldsMenu \.tableFieldsChecks\{/,
+    'hızlı filtre seçimi aynı çekmeceyi tek tik sütunuyla kullanmalı');
 });

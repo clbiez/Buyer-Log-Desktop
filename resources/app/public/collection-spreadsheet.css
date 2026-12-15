@@ -39,6 +39,14 @@
 
 .kolSpreadsheetFilterSort{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}
 .kolSpreadsheetFilterSort button{min-height:27px;padding:4px 7px;cursor:pointer;text-align:left}
+/* Fiyat onayı seçimi ve Kompakt birleşik hücre filtresi (2026-12-15). */
+.kolApprovalFilter{display:flex;flex-direction:column;gap:4px;padding:6px 5px}
+.kolApprovalFilterOptions{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px}
+.kolApprovalOption{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:27px;padding:4px 7px;cursor:pointer;text-align:left}
+.kolCompactFilterHead{padding:8px 7px 4px}
+.kolCompactFilterFields{display:flex;flex-direction:column;gap:2px;padding:0 5px 6px}
+.kolCompactFilterField{display:flex;align-items:center;gap:6px;min-height:30px;padding:4px 7px;cursor:pointer;text-align:left}
+.kolCompactFilterField>span:first-child{flex:1 1 auto;min-width:0}
 
 /* Concept 2 — Mini Sub-Rows. Business data remains a flat table; only the
    presentation of grouped colour records changes. */

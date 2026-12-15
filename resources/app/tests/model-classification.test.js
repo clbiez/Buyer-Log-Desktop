@@ -240,10 +240,11 @@ test('otonom köprü: yalnız LCW AI zaten bağlıyken ve Koleksiyon açıkken �
 test('Model Sınıfı sütunu filtrelenebilir: dilden bağımsız sınıf kodu değeri, kod + özet etiketi', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app-main.js'), 'utf8');
   assert.match(app, /const KOL_MODEL_CLASS_FILTER_KEY = '__modelClass__';/);
-  assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\)return window\.BLModelClassUI\?\.filterValue\(row\)\|\|'';/);
+  // 2026-12-15: filtre değeri sütun başına çözülen okuyucudan (kolFilterValueReader), gösterim kolFilterDisplayValue'dan.
+  assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\)return row=>window\.BLModelClassUI\?\.filterValue\(row\)\|\|'';/);
   assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\) return \{k:key,label:kolSyntheticColLabel\(key\)\};/);
   assert.match(app, /d\.kind==='modelClass'\)\{\n\s*const key=KOL_MODEL_CLASS_FILTER_KEY[\s\S]{0,900}kolSyntheticFilterBtn/);
-  assert.match(app, /key===KOL_MODEL_CLASS_FILTER_KEY\?\(window\.BLModelClassUI\?\.filterLabel\(raw\)\|\|raw\)/);
+  assert.match(app, /if\(key===KOL_MODEL_CLASS_FILTER_KEY\)return window\.BLModelClassUI\?\.filterLabel\(raw\)\|\|value;/);
   // Çalışma zamanı: değer sınıf kodu, etiket aktif dilde kod + özet.
   const records = { models: { 2100106: core.buildRecord({ id: '2100106', input: { productType: 'Sweat', fabricText: BRUSHED }, ai: crewAi, parsedFabric: store.parsedFabric(BRUSHED), bomEntry: front }) } };
   const win = { appLang: 'tr', setTimeout: () => 0, BLModelClassCore: core, BLModelClassRunner: runner, document: { body: { dataset: { activeTab: 'koleksiyon' } }, documentElement: { lang: 'tr' } } };

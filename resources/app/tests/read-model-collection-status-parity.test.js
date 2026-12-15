@@ -167,7 +167,7 @@ function loadFilterFns(flag) {
   const custom = { k: 'custom_score', label: 'Score', custom: true, dataType: 'number' };
   const custom2 = { k: 'custom_note', label: 'Note', custom: true };
   const cols = [{ k: 'durum', status: true }, { k: 'season' }, { k: 'fabric' }, { k: 'inStoreMonth', inStorePeriod: 'month' }, { k: 'quantity', qty: true }, { k: 'checks', checklist: true }, custom, custom2];
-  const fns = loadAppMainFunctions(['columnSchemaFor', 'kolStatusSnapshotEnabled', 'kolFilterSchemaFor', 'kolFilterValue'], {
+  const fns = loadAppMainFunctions(['columnSchemaFor', 'kolStatusSnapshotEnabled', 'kolFilterSchemaFor', 'kolFilterValueReader', 'kolFilterValue'], {
     window: { BL_READ_MODEL_COLLECTION: flag, BLColumnSchema: schemaApi },
     localStorage: { getItem: () => null }, KOL_STATUS_SNAPSHOT_STORAGE_KEY: 'buyerlog.readModel.collection.v1',
     kolStatusSnapshotEnabledCache: null, kolFilterSchemaCache: null, queueMicrotask,
