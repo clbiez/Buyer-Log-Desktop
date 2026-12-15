@@ -48,6 +48,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "lfl-copy-with-headers-styled-excel",
+      "type": "improvement",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL tabloları başlıklarıyla kopyalanır, Excel çıktısı Buyer Log biçiminde",
+        "en": "LFL tables copy with headers and export to Buyer Log styled Excel"
+      },
+      "body": {
+        "tr": "LFL tablolarında birden fazla hücre seçip Ctrl+C yapınca sütun başlıkları da kopyalanır; yeni Kopyala düğmesi tablonun tamamını başlık ve toplam satırıyla panoya alır. Yapıştırılan tablo koyu temadan bağımsız, açık Buyer Log görünümündedir. Excel’e Aktar ve Analizi Dışa Aktar artık başlık satırı sabitlenmiş, filtreli, sütun genişlikleri içeriğe göre ayarlı ve toplam satırı ALTTOPLAM formüllü dosya üretir. Tek para birimli satırlarda FOB değişimi =B2/C2-1 gibi formülle gelir; hücreyi değiştirince sonuç ve yeşil/kırmızı renk Excel’de güncellenir.",
+        "en": "Selecting several cells in LFL tables and pressing Ctrl+C now copies the column headers too; the new Copy button puts the whole table with headers and the total row on the clipboard. The pasted table uses the light Buyer Log look regardless of the dark theme. Export Excel and Export Analysis now produce files with a frozen header row, filters, column widths sized to the content and a total row with SUBTOTAL formulas. In single-currency rows the FOB change is a formula such as =B2/C2-1, so the result and the green/red colour update in Excel when a cell changes."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-export-typed-currency-cells",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL kopyalama ve Excel çıktısında döviz ve yüzdeler sayı olarak gelir",
+        "en": "Currency and percentages arrive as numbers in LFL copy and Excel export"
+      },
+      "body": {
+        "tr": "FOB ve tutar hücreleri artık “$ 3,28” metni yerine para birimi biçimli sayı olarak dışarı çıkar; değişim sütunları yüzde biçimli sayıdır, adetler binlik ayraçlı tam sayıdır. Excel’de elle düzeltme gerekmeden toplanır ve sıralanır. Ekranda “—” görünen boş değişim artık 0 olarak değil boş hücre olarak aktarılır. Farklı para birimlerinin karıştığı özet hücreleri yanlış toplanmasın diye metin olarak kalır.",
+        "en": "FOB and amount cells are now exported as currency-formatted numbers instead of the text “$ 3,28”; change columns are percentage-formatted numbers and quantities are whole numbers with thousands separators. They can be summed and sorted in Excel without manual fixes. An empty change shown as “—” on screen is now exported as an empty cell rather than 0. Summary cells that mix currencies stay as text so they are not summed incorrectly."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

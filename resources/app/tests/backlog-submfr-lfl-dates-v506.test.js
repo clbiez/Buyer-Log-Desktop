@@ -96,6 +96,8 @@ test('v5.06 LFL detail tables and exports include OPD and Ex-F.', () => {
   const detail = LFL_UI.slice(detailStart, detailEnd);
   assert.match(detail, /key:'opd',label:'OPD'/);
   assert.match(detail, /key:'exFactory',label:isEn\(\)\?'Ex-F\.':'Ex-F\.'/);
-  assert.match(LFL_UI, /'Sezon','OPD','Ex-F\.','MB Date'/);
-  assert.match(LFL_UI, /excelDate\(r\.opd\),excelDate\(r\.exFactory\),excelDate\(r\.inStore\)/);
+  // Analiz dışa aktarımının portföy sayfaları aynı detay sütunlarını gerçek Excel tarihi olarak yazar.
+  assert.match(detail, /key:'opd',label:'OPD',value:r=>r\.opd\|\|'',display:r=>dateTR\(r\.opd\),type:'date'/);
+  assert.match(detail, /key:'exFactory',[^\n]*type:'date'/);
+  assert.match(LFL_UI, /const portfolioColumns=detailColumns\(\)/);
 });

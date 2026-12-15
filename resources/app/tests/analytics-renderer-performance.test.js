@@ -12,7 +12,7 @@ test('ANA-07: sort/filter only renders its table and reuses prepared rows',()=>{
     frameworkRows:r=>{mappings++;return r.map((row,i)=>({...row,_id:i,_source:row}));},frameworkColumns:c=>c,
     sortFrameworkRows:(r,_name)=>r.slice().sort((a,b)=>(a.qty-b.qty)*(context.state.tableViews.group?.dir||1)),
     emptyTableView:()=>({dir:1}),ensureCpTableTools(){},closeLflColumnPanel(){},frameworkCellHtml(){},
-    attachLflColumnResize(){},bindLflDrillDown(){},LFL_TABLE_EXPORTS:exports,render:()=>{fullRenders++;}};
+    attachLflColumnResize(){},bindLflDrillDown(){},totalsFooter:()=>null,LFL_TABLE_EXPORTS:exports,render:()=>{fullRenders++;}};
   vm.createContext(context);vm.runInContext(source.slice(start,end)+';globalThis.draw=renderCpTable;',context);
   context.draw({tableId:'t',viewName:'group',columns,sourceRows:rows});
   const prepared=options.allRows;options.onSort('qty');
