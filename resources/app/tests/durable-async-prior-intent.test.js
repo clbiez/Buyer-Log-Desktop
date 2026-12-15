@@ -11,11 +11,20 @@ test('async replacement recovers an unfinished prior intent without synchronous 
  assert.equal(await fsp.readFile(target,'utf8'),'latest');assert.equal(await fsp.readFile(target+'.bak','utf8'),'prior');
 });
 
-for(const damage of ['missing','corrupt'])test('async replacement preserves an unresolved '+damage+' recovery payload rather than overwriting its intent',async t=>{
+/* 2026-12-15: kurtarılamayan önceki niyet artık yazımı süresiz kilitlemez (saha: okunamayan niyet
+   overrides.json yazımlarını 2 saat düşürdü, Ex-F. revizeleri kayboldu). Korunan özellik aynı:
+   niyet kanıtının üzerine yazılmaz — bayt bayt karantinaya taşınır; yeni yazım sürer. */
+for(const damage of ['missing','corrupt'])test('async replacement quarantines an unresolved '+damage+' recovery payload intact instead of overwriting its intent',async t=>{
  const {target,recovery,writer}=await fixture(t),intent=writer.prepareSync(target,Buffer.from('prior')),metadata=fs.readdirSync(recovery).find(name=>name.endsWith('.intent.json')),before=fs.readFileSync(path.join(recovery,metadata));
  if(damage==='missing')await fsp.unlink(path.join(recovery,intent.payload));else await fsp.writeFile(path.join(recovery,intent.payload),'damaged');
- await assert.rejects(withFileLeaseAsync(target,()=>writer.replace(target,Buffer.from('must not replace'))),{code:'DATA_INTEGRITY_ERROR'});
- assert.deepEqual(await fsp.readFile(path.join(recovery,metadata)),before);await assert.rejects(fsp.access(target),{code:'ENOENT'});
+ const log=console.error;console.error=()=>{};
+ try{await withFileLeaseAsync(target,()=>writer.replace(target,Buffer.from('latest')));}finally{console.error=log;}
+ assert.equal(await fsp.readFile(target,'utf8'),'latest');
+ const folder=path.join(recovery,'quarantine'),names=await fsp.readdir(folder);
+ const savedMeta=names.find(name=>name.endsWith('.intent.json'));assert.ok(savedMeta);
+ assert.deepEqual(await fsp.readFile(path.join(folder,savedMeta)),before,'intent evidence is preserved byte-for-byte');
+ if(damage==='corrupt')assert.equal(await fsp.readFile(path.join(folder,names.find(name=>name.endsWith('.payload'))),'utf8'),'damaged');
+ assert.match(await fsp.readFile(path.join(folder,'conflicts.jsonl'),'utf8'),/"reason":"invalid-intent"/);
 });
 
 test('async prior-intent conflict preserves the external target and quarantines recovery evidence',async t=>{

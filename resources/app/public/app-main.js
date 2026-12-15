@@ -18400,7 +18400,9 @@ function saveDateOverrides(row, touchedKeys){
     if(rowPlan){
       if(!rowPlan.skip)cpRowSaveSend(row,orderCode,rowPlan.patch,rowPlan.units).catch(err=>{
         console.warn('Tarih revizyonu kaydedilemedi:',err.message);
-        notifyOverrideSaveError(appLang==='en'?'The date revision could not be saved to the server.':'Tarih revizyonu sunucuya kaydedilemedi.');
+        notifyOverrideSaveError(err.cpRowRetrying
+          ?(appLang==='en'?'The date revision has not been saved yet; it will be retried automatically. Do not close Buyer Log.':'Tarih revizyonu henüz kaydedilemedi; otomatik yeniden denenecek. Buyer Log\'u kapatmayın.')
+          :(appLang==='en'?'The date revision could not be saved to the server.':'Tarih revizyonu sunucuya kaydedilemedi.'));
       });
       return;
     }
@@ -18436,7 +18438,7 @@ const CP_ROW_SAVE_STORAGE_KEY='bl.cpRowSave.v1';
    base o birimin düzenleme öncesi KAYITLI değeridir; yalnız o birimin onayı onu sunucu değerine taşır.
    pre: markDirty anında (haritalar değişmeden) alınan satır görüntüsü; dokunulan birimin base'i buradan.
    cycle: bu düzenleme döngüsünde dokunulan sütunu bilinen satırlar; legacy: bugünkü yola gidecek satırlar. */
-const cpRowSave={enabled:null,pre:new Map(),units:new Map(),cycle:new Set(),legacy:new Set(),inFlight:new Map(),queue:Promise.resolve(),computedAborted:false};
+const cpRowSave={enabled:null,pre:new Map(),units:new Map(),cycle:new Set(),legacy:new Set(),inFlight:new Map(),queue:Promise.resolve(),computedAborted:false,retries:new Map()};
 /* refreshRowsEverywhere: satır kaydı açıkken tek satır düzenlemesi 30k satırın kararını EŞZAMANLI hesaplatmaz
    (~3 sn ana iş parçacığı; kayıt zamanlayıcısı ve canlı yama o kadar gecikir). Hesap arka planda (işçi) yapılır,
    sonuç gelince tablo kendini çizer; öncelik hücresi o ana kadar son değerini korur. Kapalıyken bugünkü yol. */
@@ -18680,10 +18682,10 @@ function cpRowSaveSend(row,orderCode,patch,units){
   const sent=units.map(unit=>{const entry=cpRowSave.units.get(key)?.get(unit);if(entry)entry.sent=entry.dirty;return {unit,dirty:entry?entry.dirty:0};});
   /* Onay: birimde yeni düzenleme yoksa kayıt biter; varsa base onaylanan sunucu değerine taşınır.
      Çakışma / hata: base taşınmaz — sıradaki yeni düzenleme de başkasının değerini sessizce ezemez. */
-  const settle=(current,acked)=>{
+  const settle=(current,acked,retained=null)=>{
     const entries=cpRowSave.units.get(key);if(!entries)return;
     for(const {unit,dirty} of sent){
-      const entry=entries.get(unit);if(!entry)continue;
+      const entry=entries.get(unit);if(!entry||retained?.has(unit))continue;
       if(entry.dirty<=dirty)entries.delete(unit);else if(acked&&cpRowIsObject(current))entry.base=cpRowUnitValue(current,unit);
     }
     if(!entries.size)cpRowSave.units.delete(key);
@@ -18699,7 +18701,15 @@ function cpRowSaveSend(row,orderCode,patch,units){
     if(typeof cpRMAbortReads==='function')cpRMAbortReads();
     let data;
     try{data=await fetchJSON('/api/overrides/rows',{method:'POST',headers,body:JSON.stringify({items:[item]})});}
-    catch(err){settle(null,false);throw err;}
+    catch(err){
+      // Geçici hata (ağ, sunucu 5xx, yazma kilidi meşgul): düzenleme UNUTULMAZ, base korunur ve kayıt yeniden denenir.
+      // Saha 2026-12-15: hata sonrası birim siliniyordu; Ex-F. revizesi ekranda kalıp sunucuya hiç gitmeden kayboldu.
+      const owned=cpRowSaveRetryable(err)?sent.filter(({unit,dirty})=>cpRowSave.units.get(key)?.get(unit)?.dirty===dirty):[];
+      if(owned.length){err.cpRowRetrying=true;cpRowSaveScheduleRetry(row,orderCode,patch,owned);}
+      settle(null,false,new Set(owned.map(({unit})=>unit)));
+      throw err;
+    }
+    const recovered=cpRowSave.retries.delete(key);
     // Satır kaydı global CAS kullanmaz: belirteç yalnız bu kaydın kendi artışıyla ilerler (override-sync.js adoptAckRevision).
     // Yanıt `updated` taşımaz; yazan (noop olmayan) satır varsa dönen revizyon bu kaydın kendi revizyonudur.
     if(data.revisions&&typeof data.revisions==='object')Object.entries(data.revisions).forEach(([name,value])=>window.adoptAckRevision?.(name,value,{own:name==='orders'&&(data.applied||[]).some(item=>item&&item.noop===false)}));
@@ -18719,6 +18729,7 @@ function cpRowSaveSend(row,orderCode,patch,units){
       window.BLPerf?.mark?.('CP_ROW_SAVE_CONFLICT',{fields:conflict.fields});
     }
     if((data.conflicts||[]).length){refreshRowEverywhere(row._id);if(reload)try{await loadFromServer(false);}catch(_){}}
+    else if(recovered)showToast(appLang==='en'?'The pending change was saved to the server.':'Bekleyen değişiklik sunucuya kaydedildi.');
     try{window.dispatchEvent(new CustomEvent('buyerlog:cp-write-ack'));}catch(_){}
     return data;
   };
@@ -18728,6 +18739,42 @@ function cpRowSaveSend(row,orderCode,patch,units){
     const left=(cpRowSave.inFlight.get(key)||1)-1;
     if(left>0)cpRowSave.inFlight.set(key,left);else cpRowSave.inFlight.delete(key);
     cpRowSaveSettled();
+  });
+}
+/* Yeniden denenebilir kayıt hatası: HTTP durumu yok (ağ / sunucu yeniden başlıyor), sunucu 5xx (ör. 503 veri bütünlüğü)
+   ya da yazma kilidi meşgul. 4xx (doğrulama, yetki) kalıcıdır: bugünkü yol (bildirim, birim bırakılır). */
+function cpRowSaveRetryable(err){
+  if(!err||err.code==='USER_SELECTION_REQUIRED')return false;
+  if(err.code==='SHARED_WRITE_BUSY')return true;
+  const status=Number(err.status)||0;
+  return status===0||status>=500;
+}
+const CP_ROW_SAVE_RETRY_MS=[2000,5000,15000,30000,60000];
+// Yamanın yalnız verilen birimlere ait alanları (null = "kaynağa dön" korunur).
+function cpRowPatchPick(patch,units){
+  const out={};
+  for(const unit of units){
+    const [group,name]=cpRowUnitParts(unit);
+    if(group==='notes'){out.notes=out.notes||{};for(const field of CP_ROW_NOTE_PAIRS[name])if(patch.notes&&Object.hasOwn(patch.notes,field))out.notes[field]=patch.notes[field];}
+    else if(group==='noteColumns'||group==='dates'){if(patch[group]&&Object.hasOwn(patch[group],name))(out[group]=out[group]||{})[name]=patch[group][name];}
+    else if(Object.hasOwn(patch,group))out[group]=patch[group];
+  }
+  return out;
+}
+/* Başarısız kaydın birimleri artan aralıkla yeniden gönderilir. Bekleyen yazma kaydına girer: sayfa/sekme kapanışı
+   uyarır, arka plan yeniden yüklemesi satırları değiştirmez, yenileme önce boşaltır. Aynı birime yeni düzenleme
+   geldiyse (dirty arttı) o düzenlemenin kendi kaydı taşır; yeniden deneme o birimi göndermez. */
+function cpRowSaveScheduleRetry(row,orderCode,patch,owned){
+  const key=overrideSyncKey(row,orderCode),attempt=(cpRowSave.retries.get(key)||0)+1;
+  cpRowSave.retries.set(key,attempt);
+  const delay=CP_ROW_SAVE_RETRY_MS[Math.min(attempt,CP_ROW_SAVE_RETRY_MS.length)-1];
+  schedulePendingOverrideWrite(`cp-row-retry:${key}:${owned.map(({unit})=>unit).join(',')}`,delay,()=>{
+    const entries=cpRowSave.units.get(key);
+    const units=owned.filter(({unit,dirty})=>entries?.get(unit)?.dirty===dirty).map(({unit})=>unit);
+    if(!units.length)return;
+    cpRowSaveSend(row,orderCode,cpRowPatchPick(patch,units),units).catch(err=>{
+      if(!err.cpRowRetrying)notifyOverrideSaveError(appLang==='en'?'The change could not be saved to the server.':'Değişiklik sunucuya kaydedilemedi.');
+    });
   });
 }
 // Bütün satır kayıtları onaylanınca pencereli CP sunucu sonucuna döner (yeni nesil; yalnız etkilenen satırlar yeniden hesaplanır).
@@ -18869,7 +18916,9 @@ function syncOverrideToServer(orderCode,notes,row){
       if(delWrite?.clear&&!(data?.conflicts?.length)&&Object.hasOwn(cpRowStoredOf(row),'delType'))showToast(appLang==='en'
         ?'This order still has an older order-level Del. Type. The row follows it until the next data refresh removes it.'
         :'Bu siparişte sipariş düzeyinde eski bir Del. Type kaydı var. Satır, bir sonraki veri yenilemesi onu kaldırana kadar o değeri izler.');
-    }).catch(err=>{console.warn('Sunucuya kaydedilemedi:',err.message);if(err.code!=='REVISION_CONFLICT')notifyOverrideSaveError(appLang==='en'?'The change could not be saved to the server.':'Değişiklik sunucuya kaydedilemedi.');});
+    }).catch(err=>{console.warn('Sunucuya kaydedilemedi:',err.message);if(err.code!=='REVISION_CONFLICT')notifyOverrideSaveError(err.cpRowRetrying
+      ?(appLang==='en'?'The change has not been saved yet; it will be retried automatically. Do not close Buyer Log.':'Değişiklik henüz kaydedilemedi; otomatik yeniden denenecek. Buyer Log\'u kapatmayın.')
+      :(appLang==='en'?'The change could not be saved to the server.':'Değişiklik sunucuya kaydedilemedi.'));});
   });
 }
 
@@ -23463,7 +23512,7 @@ async function fetchJSON(url, opts={}){
   const data = await res.json().catch(()=>({}));
   if(!res.ok){
     if(data.code==='USER_SELECTION_REQUIRED'){ location.href='/select-user.html'; const redirected=new Error(data.error||'Kullanıcı seçimi gerekli.'); redirected.code=data.code; throw redirected; }
-    const err=new Error(data.code==='ORDER_SHARED_OWNER_ONLY' ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : (appLang==='en'&&data.errorEn ? data.errorEn : data.error) || res.statusText); err.code=data.code||''; err.currentRevision=data.currentRevision; err.expectedRevision=data.expectedRevision; err.revisionKey=data.revisionKey||''; err.deniedOrderCodes=data.deniedOrderCodes||[]; throw err;
+    const err=new Error(data.code==='ORDER_SHARED_OWNER_ONLY' ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : (appLang==='en'&&data.errorEn ? data.errorEn : data.error) || res.statusText); err.code=data.code||''; err.currentRevision=data.currentRevision; err.expectedRevision=data.expectedRevision; err.revisionKey=data.revisionKey||''; err.deniedOrderCodes=data.deniedOrderCodes||[]; err.status=res.status; throw err;
   }
   return data;
 }
