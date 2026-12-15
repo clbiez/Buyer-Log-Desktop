@@ -2061,6 +2061,7 @@ input.kolLandedInput::placeholder{opacity:.62;}
 .cpLogisticDetailName{display:flex;flex-direction:column;min-width:0;}
 .cpLogisticDetailName small,.cpLogisticDateValue small{margin-top:2px;}
 .cpShortageAction{align-self:flex-start;margin-top:4px;padding:2px 8px;cursor:pointer;}
+.cpShortageAction.is-busy{cursor:progress;opacity:.65;}
 /* Manuel statü (statusmap): STATUS hücresi işareti ve çakışma penceresi satırları; ortak tokenlar. */
 .cpManualStatusMark{align-self:center;margin-left:6px;}
 .cpManualStatusCard{width:min(560px,calc(100vw - 24px));}

@@ -181,7 +181,7 @@ test('priorityIndexFromRows: tek normalleştirmeli anahtarlar cpPriorityIdentity
 test('CP yüklemesi: registry isteği projeksiyonla birlikte başlar, aynı yanıt satırlar hazır olunca uygulanır', async () => {
   const order = [], state = { cp: null, cpLogisticExpanded: new Set() };
   let registryPromise = null, received = null;
-  const api = loadAppMainFunctions(['ensureCpLoaded'], {
+  const api = loadAppMainFunctions(['ensureCpLoaded','carryLogisticExpanded','cpLogisticExpandedSet','lineKeyOfRow'], {
     state, cpLoadPromise: null, window: { BLModulePreparation: { setStatus() {} } }, appLang: 'tr', console, overviewCpLoadState: 'idle', overviewCpLoadError: '',
     currentActiveTab: () => 'overview', renderCorePageLoadingState() {}, cpClientWorkInProgress: () => false, backgroundWarmupUnrendered: new Set(), _unifiedPriorityDataRevision: 0,
     fetch: (url, init) => { order.push('fetch ' + url + ' ' + init.cache); registryPromise = Promise.reject(new Error('registry down')); return registryPromise; },

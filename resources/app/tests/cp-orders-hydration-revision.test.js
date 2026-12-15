@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {fixtures} = require('./fixtures/cp-orders-revision.cjs');
+const {extractFunction} = require('./helpers/app-main-functions');
 
 const sourcePath = path.resolve(__dirname, '../public/app-main.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
@@ -50,6 +51,8 @@ function load() {
     scheduleOrdersPriorities: () => assert.fail('Orders priorities must not start from the CP tab without a prior result'),
   };
   vm.createContext(context);
+  // Yeniden yükleme açık lojistik detayını satır anahtarıyla taşır (gerçek yardımcılar).
+  vm.runInContext(['lineKeyOfRow', 'cpLogisticExpandedSet', 'carryLogisticExpanded'].map(name => extractFunction(source, name)).join('\n'), context, {filename: sourcePath});
   vm.runInContext(between('const _unifiedPriorityTableRevision=', 'function unifiedPriorityRowActive(')
     + '\nthis.tableRevision=()=>({..._unifiedPriorityTableRevision});', context, {filename: sourcePath});
   return {
@@ -59,7 +62,7 @@ function load() {
     hydrate(data) {
       context.data = data;
       // Execute the actual Orders branch in loadFromServer, including fallback.
-      this.run(between('    if(Array.isArray(data.orders)){\n      state.orders =',
+      this.run(between('    if(Array.isArray(data.orders)){\n      const previousOrderRows=',
         '    if(Array.isArray(data.orderSummary)){'));
     },
     hydrateCpAndOrders(data) {

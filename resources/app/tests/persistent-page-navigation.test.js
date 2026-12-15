@@ -5,7 +5,7 @@ const APP=fs.readFileSync(path.join(__dirname,'../public/app-main.js'),'utf8');
 
 test('a background Orders response marks the table before Ready, and returning reuses the same rows',async()=>{
   const statuses=[],state={orders:null,ordersLogisticExpanded:new Set()},dirty=new Set();let requests=0,release;
-  const api=loadAppMainFunctions(['ensureOrdersLoaded'],{
+  const api=loadAppMainFunctions(['ensureOrdersLoaded','carryLogisticExpanded','cpLogisticExpandedSet','lineKeyOfRow'],{
     state,ordersLoadPromise:null,backgroundWarmupUnrendered:dirty,appLang:'en',
     window:{BLModulePreparation:{setStatus:(module,status)=>{
       if(status==='ready')assert.equal(dirty.has('orders'),true,'Ready cannot race the pending first draw');
@@ -70,7 +70,7 @@ test('a source change invalidates an older in-flight Backlog warmup',async()=>{
 
 test('CP edits begun while a background replacement is in flight keep their original row objects',async()=>{
   const old={rows:[{'Order Code':'DEMO-1',Note:'local'}]},state={cp:old};let edited=false,reply;
-  const api=loadAppMainFunctions(['ensureCpLoaded'],{
+  const api=loadAppMainFunctions(['ensureCpLoaded','carryLogisticExpanded','cpLogisticExpandedSet','lineKeyOfRow'],{
     state,cpLoadPromise:null,window:{BLModulePreparation:{setStatus(){}}},
     currentActiveTab:()=> 'koleksiyon',fetchProjectionWithFallback:()=>new Promise(r=>{reply=r;}),fetch:()=>new Promise(()=>{}),
     reviveServerDates(){},refreshCpStartupImageRegistry:async()=>{},applyCpSharedEditAccess:async()=>{},

@@ -219,7 +219,10 @@ test('B2 · commitCpEditor, clearRowNote, applyHistoryAction, applyCpGridPaste v
 
 test('B3 · ensureOrdersLoaded force:true ile yüklü state.orders varlığında yeniden çeker ve cpSetShortageMark yüklü state.orders için force yenileme çağırır', async () => {
   const shortageSrc = extractFunction(APP, 'cpSetShortageMark');
-  assert.match(shortageSrc, /if\s*\(\s*state\.orders\s*\)\s*await\s+ensureOrdersLoaded\(\{\s*force:\s*true\s*\}\)/);
+  // Yenileme tek tanımdadır (eksik adet + manuel statü): yüklü Siparişler zorunlu yeniden çekilir.
+  assert.match(shortageSrc, /await\s+cpReloadAfterLogisticWrite\(\)/);
+  const reloadSrc = extractFunction(APP, 'cpReloadAfterLogisticWrite');
+  assert.match(reloadSrc, /if\s*\(\s*state\.orders\s*\)\s*\{[\s\S]*await\s+ensureOrdersLoaded\(\{\s*force:\s*true\s*\}\)/);
 
   let fetchCalls = 0, accessCalls = 0;
   const preparations=[];
@@ -248,6 +251,7 @@ test('B3 · ensureOrdersLoaded force:true ile yüklü state.orders varlığında
     applyCoreAutoFilterState: () => {},
     renderOrders: () => {},
     showToast: () => {},
+    carryLogisticExpanded: () => {},
     Array,
   };
   vm.createContext(ctx);
