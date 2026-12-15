@@ -626,15 +626,22 @@
   /* Sezonlar arası yıl farkı: aynı önekte sezon numarası farkı (W7−W5 = 2; 6W26−6W25 = 1).
      Önek farklıysa (ör. 6W26 ↔ 6S26) sezonların adet ağırlıklı MB ay merkezleri tam yıla
      yakınsa o fark; değilse 0 = otomatik eşleme yapılamaz (aylar elle seçilir). */
-  const SEASON_OFFSET_CACHE=new Map();
   function seasonYearOffset(fromSeason,toSeason){
     if(!fromSeason||!toSeason||fromSeason===toSeason)return 0;
     const a=seasonParts(fromSeason),b=seasonParts(toSeason);
     if(a&&b&&a.prefix===b.prefix){const diff=a.number-b.number;return diff>0&&diff<=30?diff:0;}
-    const key=`${analysisDatasetRevision}|${state.serverRows.length}|${fromSeason}|${toSeason}`;if(SEASON_OFFSET_CACHE.has(key))return SEASON_OFFSET_CACHE.get(key);
-    const center=season=>{let sum=0,qty=0;for(const row of state.serverRows){if(row.season!==season)continue;const m=/^(\d{4})-(\d{2})$/.exec(rowPeriodMonth(row,'inStore'));const q=num(row.quantity);if(!m||!(q>0))continue;sum+=(Number(m[1])*12+Number(m[2])-1)*q;qty+=q;}return qty?sum/qty:null;};
-    const ca=center(fromSeason),cb=center(toSeason),years=ca==null||cb==null?0:(ca-cb)/12,rounded=Math.round(years),out=rounded>=1&&Math.abs(years-rounded)<=.25?rounded:0;
-    if(SEASON_OFFSET_CACHE.size>64)SEASON_OFFSET_CACHE.clear();SEASON_OFFSET_CACHE.set(key,out);return out;
+    const centers=seasonMonthCenters(),ca=centers.get(fromSeason),cb=centers.get(toSeason),years=ca==null||cb==null?0:(ca-cb)/12,rounded=Math.round(years);
+    return rounded>=1&&Math.abs(years-rounded)<=.25?rounded:0;
+  }
+  /* Bütün sezonların adet ağırlıklı MB ay merkezi tek geçişte (filtresiz gerçek satırlar). */
+  let SEASON_CENTERS={key:'',map:new Map()};
+  function seasonMonthCenters(){
+    const key=`${analysisDatasetRevision}|${state.loadedAt||''}|${state.serverRows.length}`;if(SEASON_CENTERS.key===key)return SEASON_CENTERS.map;
+    const acc=new Map(),digit=(text,i)=>text.charCodeAt(i)-48;
+    // 30k satırda eşleşme dizisi/alt metin üretmemek için ay dizini karakter kodlarından okunur.
+    for(const row of state.serverRows){const month=rowPeriodMonth(row,'inStore'),q=num(row&&row.quantity);if(!(q>0)||!isMonthCode(month))continue;const index=(digit(month,0)*1000+digit(month,1)*100+digit(month,2)*10+digit(month,3))*12+digit(month,5)*10+digit(month,6)-1,season=row.season||'';let item=acc.get(season);if(!item){item={sum:0,qty:0};acc.set(season,item);}item.sum+=index*q;item.qty+=q;}
+    const map=new Map([...acc].map(([season,item])=>[season,item.sum/item.qty]));
+    SEASON_CENTERS={key,map};return map;
   }
   function normalizeExtraPeriod(item){
     const source=item&&typeof item==='object'?item:{};
@@ -694,18 +701,32 @@
     if(key==='compare')state.periods.compare.auto=!!on;else{const p=state.extraPeriods.find(item=>item.id===key);if(p)p.auto=!!on;}
   }
   /* Ay çipleri için dönemin aylara göre adet dağılımı (paylaşılan portföy filtreleri uygulanır,
-     ay seçimi uygulanmaz). Güncel tarafta aktif Trial satırları da sayılır. */
-  const PERIOD_STATS_CACHE=new Map();
+     ay seçimi uygulanmaz). Gerçek satırlar tarih alanı + filtre başına TEK geçişte sezon/ay
+     dizinine toplanır; bütün dönem kartları bu dizini okur (kart başına 30k satır taranmaz).
+     Güncel tarafta aktif Trial satırları ayrıca eklenir (mergeFacetRows ile aynı kapsam). */
+  const PERIOD_STATS_INDEX=new Map();
+  function periodSeasonIndex(field){
+    const shared=sharedFilterOpts();
+    const cacheKey=JSON.stringify([analysisDatasetRevision,state.analysisRevision||0,state.loadedAt||'',state.serverRows.length,!!state.excludeNonDtr,field,Object.fromEntries(SHARED_DIMS.map(dim=>[dim,[...(shared[dim]||[])].sort()]))]);
+    const hit=PERIOD_STATS_INDEX.get(cacheKey);if(hit)return hit;
+    // filterRows ile aynı kural: sezon dışında her filtre; ay seçimi yok. Hücre {q} yerinde
+    // güncellenir (Map değerini her satırda yeniden yazmak ilk açılışta ek bellek/GC üretir).
+    const bySeason=new Map();
+    for(const row of filterRows(state.serverRows,{dateField:field,periods:new Set(),...shared})){
+      const meta=rowMeta(row),month=meta.periods[field];if(!isMonthCode(month))continue;
+      const q=num(row.quantity),v=q>0?q:0;let bucket=bySeason.get(meta.season);if(!bucket){bucket=new Map();bySeason.set(meta.season,bucket);}
+      const cell=bucket.get(month);if(cell)cell.q+=v;else bucket.set(month,{q:v});
+    }
+    if(PERIOD_STATS_INDEX.size>=8)PERIOD_STATS_INDEX.clear();PERIOD_STATS_INDEX.set(cacheKey,bySeason);return bySeason;
+  }
   function periodMonthStats(key,season,dateField){
-    const field=normalizeDateField(dateField),shared=sharedFilterOpts();
-    const cacheKey=JSON.stringify([analysisDatasetRevision,state.analysisRevision||0,state.loadedAt||'',state.serverRows.length,state.rows.length,!!state.excludeNonDtr,key==='current',season,field,Object.fromEntries(SHARED_DIMS.map(dim=>[dim,[...(shared[dim]||[])].sort()]))]);
-    const hit=PERIOD_STATS_CACHE.get(cacheKey);if(hit)return hit;
-    let rows=filterRows(key==='current'?state.rows:state.serverRows,{season,dateField:field,periods:new Set(),...shared});
-    if(key==='current')rows=mergeFacetRows(rows,activeTrialRowsForFacet('currentMonth'));
-    const qty=new Map();let total=0;
-    rows.forEach(row=>{const month=rowPeriodMonth(row,field);if(!isMonthCode(month))return;const q=num(row.quantity),v=q>0?q:0;qty.set(month,(qty.get(month)||0)+v);total+=v;});
-    const stats={months:[...qty.keys()].sort(),qty,total};
-    if(PERIOD_STATS_CACHE.size>=24)PERIOD_STATS_CACHE.clear();PERIOD_STATS_CACHE.set(cacheKey,stats);return stats;
+    const field=normalizeDateField(dateField),bySeason=periodSeasonIndex(field),qty=new Map();let total=0;
+    const add=(month,v)=>{qty.set(month,(qty.get(month)||0)+v);total+=v;};
+    (season?[bySeason.get(season)]:[...bySeason.values()]).forEach(bucket=>{if(bucket)bucket.forEach((cell,month)=>add(month,cell.q));});
+    if(key==='current'&&field===normalizeDateField(state.periods.current.dateField)){
+      activeTrialRowsForFacet('currentMonth').forEach(row=>{if(season&&row.season!==season)return;const month=rowPeriodMonth(row,field);if(!isMonthCode(month))return;const q=num(row.quantity);add(month,q>0?q:0);});
+    }
+    return {months:[...qty.keys()].sort(),qty,total};
   }
   const shareOf=(stats,month)=>stats.total>0?(stats.qty.get(month)||0)/stats.total:0;
   const coreMonths=stats=>stats.months.filter(month=>shareOf(stats,month)>=LOW_MONTH_SHARE);
@@ -3323,7 +3344,7 @@
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
     applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();},
     // Çok dönemli LFL ve senaryo matrisi test kancaları (çizim yapmaz).
-    seasonYearOffset,autoPeriodMonths,periodStatusItems,periodMonthsHtml,periodChainSteps,chainLinkedChange,groupChainCells,periodChainSnapshot,restorePeriodChain,
+    seasonYearOffset,autoPeriodMonths,periodMonthStats,periodStatusItems,periodMonthsHtml,periodChainSteps,chainLinkedChange,groupChainCells,periodChainSnapshot,restorePeriodChain,
     scenarioBreakdownMatrix,scenarioBreakdownColumns,scenarioMatrixDims,totalsFooter,lflFooterCells,renderPeriodChain,
     setPeriodStateForTest({rows,currentMonths,compareMonths,compareAuto,extraPeriods,currentDateField,breakdown,matrixDim}={}){
       if(Array.isArray(rows)){state.serverRows=rows;state.rows=rows;invalidateMetricCaches();}

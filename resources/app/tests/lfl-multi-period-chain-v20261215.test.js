@@ -199,3 +199,24 @@ test('English period note writes the percent sign after the number', () => {
   const notes = api.periodStatusItems({ key: 'current', season: 'W7', dateField: 'inStore', months: new Set(['2027-07', '2027-08']) }, stats, stats);
   assert.ok(notes.some(([, text]) => /100% of season units/.test(text)), JSON.stringify(notes));
 });
+
+test('period month stats: one season index serves every card; months outside the season are not counted', () => {
+  const { api } = loadApi();
+  api.setPeriodStateForTest({ rows: [...ROWS, row('z7', 'W7', '07', 'BODY', 1.21, -5)] });
+  const s7 = api.periodMonthStats('current', 'W7', 'inStore');
+  const s5 = api.periodMonthStats('extra', 'W5', 'inStore');
+  const all = api.periodMonthStats('compare', '', 'inStore');
+  assert.deepEqual(plain(s7.months), ['2027-06', '2027-07', '2027-08']);
+  assert.equal(s7.total, 202);
+  assert.equal(s7.qty.get('2027-06'), 2);
+  assert.deepEqual(plain(s5.months), ['2025-07', '2025-08', '2025-09']);
+  assert.equal(s5.total, 250);
+  assert.equal(all.total, 652, 'no season = every season; negative quantity adds no weight');
+  s7.qty.set('2027-07', 0);
+  assert.equal(api.periodMonthStats('current', 'W7', 'inStore').qty.get('2027-07'), 100, 'each card gets its own copy');
+  // Kart başına tüm satırlar yeniden filtrelenmez: dizin tarih alanı + filtre başına bir kez kurulur.
+  const body = LFL.slice(LFL.indexOf('function periodMonthStats('), LFL.indexOf('const shareOf='));
+  assert.doesNotMatch(body, /filterRows\(/);
+  assert.match(LFL, /function periodSeasonIndex\(field\)/);
+  assert.match(LFL, /function seasonMonthCenters\(\)/);
+});
