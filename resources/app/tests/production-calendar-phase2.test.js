@@ -1,0 +1,155 @@
+'use strict';
+/* Üretim takvimi Faz 2 (2026-12-15): üreticiye özel kapanış, tatil sonrası dönüş
+ * riski, tatillerden kapanış önerisi, CP Araçlar › Takvim Çakışmaları paneli
+ * (Ex-F. tatile denk / dönüş riski ve yaklaşan uzun tatil/kapanış × açık sipariş);
+ * ayrıca yapıştırma önizlemesi tarih biçimi ve takvim açıkken Escape düzeltmeleri.
+ * İstisna Kutusu 8.0.30'da Genel Bakış'tan kaldırıldığı için panel CP'dedir ve
+ * yalnız açıldığında istemcide hesaplar (sunucu yükü yok).
+ * Saf kural parçaları canlı, DOM'a bağlı parçalar kaynak sözleşmesiyle. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const PC = require('../public/production-calendar');
+const root = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+// Bangladeş: 9–11 Mart 2027 bayram (tahmini), 12 Mart Cuma (haftalık), 26 Mart Bağımsızlık Günü (Cuma).
+const BD_ROWS = ['2027-03-09', '2027-03-10', '2027-03-11'].map(date => ({ date, name: 'Eid ul-Fitr', holidayTypes: ['Public'], estimated: true }))
+  .concat([{ date: '2027-03-26', name: 'Independence Day', holidayTypes: ['Public'] }]);
+const bdHolidays = iso => BD_ROWS.filter(row => row.date === iso);
+const holidaysByCountry = (code, iso) => (code === 'BD' ? bdHolidays(iso) : []);
+
+test('üreticiye özel kapanış yalnız o üreticinin (Üretici ya da Alt Üretici) siparişine uygulanır', () => {
+  const settings = PC.normalizeSettings({ closures: [{ country: 'BD', manufacturer: 'Abc Tekstil Ltd.', from: '2027-04-05', to: '2027-04-07', label: 'Bakım' }] });
+  assert.equal(settings.closures[0].manufacturer, 'Abc Tekstil Ltd.');
+  assert.equal(PC.makerKey('ABC TEKSTİL LTD'), PC.makerKey('abc tekstil ltd.'), 'harf, Türkçe karakter ve noktalama eşleşmeyi bozmaz');
+  assert.equal(PC.assess({ country: 'BD', date: '2027-04-06', settings, makers: ['Başka Üretici'] }), null, 'diğer üretici etkilenmez');
+  const hit = PC.assess({ country: 'BD', date: '2027-04-06', settings, makers: ['', 'ABC TEKSTİL LTD'] });
+  assert.equal(hit.level, 'closure');
+  assert.equal(hit.closures[0].manufacturer, 'Abc Tekstil Ltd.');
+  assert.equal(PC.previousWorkingDay({ country: 'BD', date: '2027-04-06', settings, makers: ['abc tekstil ltd'] }), '2027-04-04', 'önceki iş günü üretici kapanışını atlar');
+  const bad = PC.validateSettings({ closures: [{ country: 'BD', from: '2027-01-01', to: '2027-01-02', manufacturer: '...' }], restart: { minSpanDays: 1, rampWorkingDays: 11 } });
+  assert.deepEqual(bad.errors.map(error => error.code + ':' + (error.field || error.index)), ['MANUFACTURER_INVALID:0', 'RESTART_INVALID:minSpanDays', 'RESTART_INVALID:rampWorkingDays']);
+  assert.deepEqual(PC.normalizeSettings({ restart: { minSpanDays: 99, rampWorkingDays: 0 } }).restart, { minSpanDays: 3, rampWorkingDays: 0 }, 'geçersiz değer varsayılana döner, 0 geçerlidir');
+});
+
+test('tatil sonrası dönüş riski: uzun dönem sonrası ilk iş günleri; kısa dönem (hafta sonu) atlanır', () => {
+  const base = { country: 'BD', holidays: bdHolidays, settings: {} };
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-10' }), null, 'çalışılmayan gün dönüş riski değildir');
+  const first = PC.restartRisk({ ...base, date: '2027-03-13' });
+  assert.deepEqual([first.from, first.to, first.days, first.workingDay, first.kind], ['2027-03-09', '2027-03-12', 4, 1, 'holiday']);
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-15' }).workingDay, 3);
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-16' }), null, 'dönüş süresi (3 iş günü) bitti');
+  // 18 Mart Perşembe, 19 Mart Cuma (haftalık): 20 Mart'ta kısa dönem atlanır, uzun dönem 3 iş günü geride kalmıştır.
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-20' }), null);
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-13', settings: { restart: { rampWorkingDays: 0 } } }), null, '0 iş günü uyarıyı kapatır');
+  assert.equal(PC.restartRisk({ ...base, date: '2027-03-13', settings: { restart: { minSpanDays: 5 } } }), null, 'dönem eşiği altında risk yok');
+  // Yalnız haftalık tatilden oluşan uzun dizi (ör. 3 gün dinlenme) uzun dönem sayılmaz.
+  const weeklyOnly = { country: 'TR', holidays: [], settings: { weeklyRest: { TR: [5, 6, 0] } } };
+  assert.equal(PC.restartRisk({ ...weeklyOnly, date: '2027-03-08' }), null);
+});
+
+test('tatillerden kapanış önerisi: uzun resmi tatil dönemi; mevcut ülke kapanışıyla çakışan önerilmez', () => {
+  const list = PC.suggestClosures({ country: 'BD', from: '2027-01-01', to: '2027-12-31', holidays: bdHolidays, settings: {} });
+  assert.deepEqual(list, [{ country: 'BD', from: '2027-03-09', to: '2027-03-12', days: 4, holidays: ['Eid ul-Fitr'], estimated: true }]);
+  assert.deepEqual(PC.suggestClosures({ country: 'BD', from: '2027-01-01', to: '2027-12-31', holidays: bdHolidays, settings: { closures: [{ country: 'BD', from: '2027-03-11', to: '2027-03-14' }] } }), []);
+  const makerOnly = PC.suggestClosures({ country: 'BD', from: '2027-01-01', to: '2027-12-31', holidays: bdHolidays, settings: { closures: [{ country: 'BD', manufacturer: 'X', from: '2027-03-11', to: '2027-03-14' }] } });
+  assert.equal(makerOnly.length, 1, 'üreticiye özel kapanış ülke önerisini gizlemez');
+  assert.deepEqual(PC.suggestClosures({ country: 'BD', from: '2027-01-01', to: '2027-12-31', holidays: bdHolidays, settings: { restart: { minSpanDays: 6 } } }), []);
+});
+
+test('toplu değerlendirici: ufuk, yaklaşan dönem, üretici kapsamı ve aynı girdi → aynı sonuç', () => {
+  const settings = { closures: [{ country: 'BD', manufacturer: 'Abc', from: '2027-03-08', to: '2027-03-14', label: 'Bayram kapanışı' }] };
+  const ev = PC.createEvaluator({ settings, holidays: holidaysByCountry, today: '2027-03-01' });
+  assert.equal(ev.evaluate({ country: 'BD', date: '2027-02-28' }), null, 'geçmiş Ex-F. değerlendirilmez');
+  assert.equal(ev.evaluate({ country: 'BD', date: '2028-03-10' }), null, 'ufuk 366 gün');
+  const holiday = ev.evaluate({ country: 'BD', date: '2027-03-10', makers: [] });
+  assert.equal(holiday.type, 'EXF_NON_WORKING_DAY');
+  assert.equal(holiday.span.id, 'BD|2027-03-09|2027-03-12');
+  assert.equal(holiday.span.upcoming, true);
+  assert.equal(ev.evaluate({ country: 'BD', date: '2027-03-10' }), holiday, 'aynı kapsam ve gün tek kez hesaplanır');
+  const restart = ev.evaluate({ country: 'BD', date: '2027-03-13' });
+  assert.deepEqual([restart.type, restart.level, restart.workingDay, restart.span.id], ['EXF_RESTART_RISK', 'restart', 1, 'BD|2027-03-09|2027-03-12']);
+  const maker = ev.evaluate({ country: 'BD', date: '2027-03-13', makers: ['ABC'] });
+  assert.deepEqual([maker.type, maker.level, maker.span.id, maker.span.kind], ['EXF_NON_WORKING_DAY', 'closure', 'BD|2027-03-08|2027-03-14', 'closure']);
+  const single = ev.evaluate({ country: 'BD', date: '2027-03-26' });
+  assert.deepEqual([single.span.days, single.span.long, single.span.upcoming], [1, false, false], 'tek günlük tatil yaklaşan dönem listesine girmez');
+  const later = PC.createEvaluator({ settings, holidays: holidaysByCountry, today: '2027-01-01' });
+  assert.equal(later.evaluate({ country: 'BD', date: '2027-03-10' }).span.upcoming, false, 'dönem 60 günden uzakta');
+});
+
+const entry = (ref, extra = {}) => ({ ref, order: ref, model: 'M' + ref, country: 'BD', makers: ['Demo'], date: '2027-03-10', qty: 100, preLoad: true, loadingApproved: false, ...extra });
+
+test('takvim çakışmaları özeti: yükleme öncesi sipariş, onaylıda dönüş riski yok; yaklaşan dönem sipariş/adet', () => {
+  const settings = { closures: [{ country: 'BD', manufacturer: 'Nile Knit', from: '2027-03-20', to: '2027-03-22', label: 'Bakım' }] };
+  const evaluator = PC.createEvaluator({ settings, holidays: holidaysByCountry, today: '2027-03-01' });
+  const out = PC.summarizeConflicts(evaluator, [
+    entry('1'), entry('1', { ref: '1b', qty: 50 }), entry('2', { date: '2027-03-13' }),
+    entry('3', { loadingApproved: true }), entry('4', { preLoad: false }), entry('5', { date: '2027-02-20' }),
+    entry('6', { date: '2027-03-16' }), entry('7', { country: 'TR', date: '2027-03-12' }), entry('8', { date: '2027-03-13', loadingApproved: true }),
+    entry('9', { date: '2027-03-21', makers: ['NILE KNIT'] }), entry('10', { date: '2027-03-21' }),
+  ]);
+  assert.deepEqual(out.counts, { EXF_NON_WORKING_DAY: 4, EXF_RESTART_RISK: 1 }, 'onaylı dahil (tatil yüklemeyi engeller); yükleme sonrası, geçmiş ve başka üretici hariç');
+  assert.deepEqual(out.items.map(item => [item.order, item.type, item.date]), [
+    ['1', 'EXF_NON_WORKING_DAY', '2027-03-10'], ['1', 'EXF_NON_WORKING_DAY', '2027-03-10'], ['3', 'EXF_NON_WORKING_DAY', '2027-03-10'],
+    ['2', 'EXF_RESTART_RISK', '2027-03-13'], ['9', 'EXF_NON_WORKING_DAY', '2027-03-21'],
+  ]);
+  const restart = out.items.find(item => item.type === 'EXF_RESTART_RISK');
+  assert.deepEqual([restart.workingDay, restart.level, restart.model, restart.span.id], [1, 'restart', 'M2', 'BD|2027-03-09|2027-03-12']);
+  assert.deepEqual(out.periods.map(period => [period.id, period.orders, period.qty, period.kind]), [
+    ['BD|2027-03-09|2027-03-12|', 3, 350, 'holiday'], ['BD|2027-03-19|2027-03-22|NILE KNIT', 1, 100, 'closure'],
+  ], 'sipariş sayısı tekil sipariş koduyla; üreticiye özel kapanış ayrı dönem (19.03 Cuma haftalık tatille birleşir)');
+  assert.equal(out.items.find(item => item.order === '9').period, 'BD|2027-03-19|2027-03-22|NILE KNIT');
+  assert.deepEqual(PC.summarizeConflicts(evaluator, null), { counts: { EXF_NON_WORKING_DAY: 0, EXF_RESTART_RISK: 0 }, items: [], periods: [], total: 0 });
+  // Aynı girdi → aynı sonuç (yeni değerlendirici, aynı ayar ve gün).
+  const again = PC.summarizeConflicts(PC.createEvaluator({ settings, holidays: holidaysByCountry, today: '2027-03-01' }), [entry('2', { date: '2027-03-13' })]);
+  assert.deepEqual(again.items.map(item => [item.type, item.workingDay]), [['EXF_RESTART_RISK', 1]]);
+});
+
+test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN ve ayar/tatil olayında yeniden hesap', () => {
+  const html = read('public/index.html');
+  const menu = html.slice(html.indexOf('id="cpToolsMenu"'), html.indexOf('id="cpMoreWrap"'));
+  assert.match(menu, /data-pc-conflicts aria-haspopup="dialog"[^>]*data-i18n-title-en="Check Ex-F\. days[^"]*"/);
+  assert.match(menu, /<span data-i18n-tr="Takvim Çakışmaları" data-i18n-en="Calendar Conflicts">/);
+  const app = read('public/app-main.js');
+  const source = app.slice(app.indexOf('window.BLProductionCalendarConflictSource={'), app.indexOf("function cellHtml(c,r,cf,tableKey='cp'){"));
+  assert.match(source, /toISODate\(fields\.value\(row,'cp','exFactory'\)\);if\(!date\|\|date<today\)return;/, 'geçmiş Ex-F. için satır girdisi kurulmaz');
+  assert.match(source, /stage=BR\.operationalStageOf\(status\)/);
+  assert.match(source, /preLoad:stage==='PRODUCTION'\|\|stage==='LOADING'\|\|stage==='SHORTAGE',loadingApproved:BR\.isLoadingApprovalGivenStatus\(status\)/);
+  assert.match(source, /makers:runtime\.rowMakers\(row,'cp'\)/);
+  assert.match(source, /window\.BLDetailDrawer\?\.open\(\{storageKey:'cp\.calendar-conflicts',moduleId:'cp'/);
+  assert.match(app, /document\.querySelectorAll\('\[data-pc-conflicts\]'\)[\s\S]{0,320}window\.BLProductionCalendarRuntime\?\.openConflicts\(\);/);
+  const runtime = read('public/production-calendar-runtime.js');
+  const panel = runtime.slice(runtime.indexOf('  function openConflicts() {'), runtime.indexOf("  document.addEventListener('click', event => {"));
+  assert.match(panel, /L\('Takvim Çakışmaları', 'Calendar Conflicts'\)/);
+  assert.match(panel, /L\('Yaklaşan uzun tatil ve kapanışlar', 'Upcoming long holidays and closures'\)/);
+  assert.match(panel, /PC\.summarizeConflicts\(evaluator\(track\), entries\)/);
+  assert.match(panel, /requestAnimationFrame\(\(\) => setTimeout\(refresh, 0\)\)/, 'modal önce çizilir, tarama sonra');
+  assert.match(panel, /window\.addEventListener\('bl:production-calendar-change', onCalendarChange\)/);
+  assert.match(panel, /window\.removeEventListener\('bl:production-calendar-change', onCalendarChange\)/);
+  assert.match(runtime, /if \(!entry \|\| entry\.status === 'loading'\) track\.loading = true;/);
+  assert.match(runtime, /calendarDay, calendarLegendHtml, confirmExFactory, openSettings, openConflicts,/);
+  assert.match(runtime, /state\.changeReasons\.add\(reason\)/, 'kısa aralıkta gelen nedenler kaybolmaz');
+  assert.match(runtime, /L\('Tatillerden kapanış önerisi', 'Closure suggestions from holidays'\)/);
+  assert.match(runtime, /L\('Üretici \(isteğe bağlı\)', 'Manufacturer \(optional\)'\)/);
+  assert.match(runtime, /L\('Tatil sonrası dönüş riski', 'Post-holiday restart risk'\)/);
+  assert.match(runtime, /PC\.suggestClosures\(\{ country: code, from, to, holidays: holidaysFor\(code\), settings: working \}\)/);
+  assert.doesNotMatch(runtime + read('public/production-calendar.js'), /İstisna Kutusu|Exception inbox/, 'kaldırılmış İstisna Kutusu’na atıf yok');
+  // Regresyon: ilk şablon (dönüş riski alanları) ${disabled} kullanır; tanım şablondan
+  // önce olmalı, yoksa ayar penceresi TDZ hatasıyla açılmaz.
+  const settings = runtime.slice(runtime.indexOf('  async function openSettings(focusCountry) {'));
+  const declared = settings.indexOf("const disabled = editable ? '' : ' disabled';"), template = settings.indexOf('overlay.innerHTML = `');
+  assert.ok(declared > 0 && declared < template, 'disabled ayar şablonundan önce tanımlanır');
+  assert.ok(settings.slice(template, settings.indexOf('document.body.appendChild(overlay);')).includes('${disabled}'));
+});
+
+test('düzeltme: yapıştırma önizlemesi tarihleri sütun biçimiyle; takvim açıkken Escape önce takvimi kapatır', () => {
+  const app = read('public/app-main.js');
+  assert.match(app, /function cpPastePreviewText\(target,column,value\)\{[\s\S]{0,200}columnDateText\('cp',column\.k,value\)/);
+  assert.match(app, /value:cpPastePreviewText\(op\.target,op\.column,op\.target==='deltype'\?cpEditableDelType\(row\):row\?\.\[op\.column\.k\]\)/);
+  assert.match(app, /before:value,after:cpPastePreviewText\(op\.target,op\.column,op\.value\)/);
+  assert.doesNotMatch(app, /value:String\(\(op\.target==='deltype'\?cpEditableDelType\(row\):row\?\.\[op\.column\.k\]\)\?\?''\)/, 'ham Date metni yazılmaz');
+  const keydown = app.slice(app.indexOf("  display.addEventListener('keydown',e=>{"), app.indexOf("  display.addEventListener('blur',e=>{"));
+  assert.match(keydown, /if\(e\.key==='Escape'\)\{\s*e\.preventDefault\(\); e\.stopPropagation\(\);[\s\S]{0,260}if\(dateCalendarIsOpenFor\(display\)\)\{ closeDateCalendarPopup\(false\); return; \}/);
+});

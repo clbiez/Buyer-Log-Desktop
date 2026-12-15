@@ -127,12 +127,13 @@ test('ayar doğrulama hatayı döndürür; normalizasyon deterministiktir', () =
     version: 1,
     weeklyRest: { BD: [5], TR: [0, 6] },
     closures: [
-      { id: 'BD-2027-05-15-2027-05-20', country: 'BD', from: '2027-05-15', to: '2027-05-20', label: '' },
-      { id: 'TR-2027-06-01-2027-06-03', country: 'TR', from: '2027-06-01', to: '2027-06-03', label: 'Kurban Bayramı' },
+      { id: 'BD-2027-05-15-2027-05-20', country: 'BD', manufacturer: '', from: '2027-05-15', to: '2027-05-20', label: '' },
+      { id: 'TR-2027-06-01-2027-06-03', country: 'TR', manufacturer: '', from: '2027-06-01', to: '2027-06-03', label: 'Kurban Bayramı' },
     ],
+    restart: { minSpanDays: 3, rampWorkingDays: 3 },
   });
   assert.deepEqual(PC.normalizeSettings(first), first, 'normalizasyon idempotent');
-  assert.deepEqual(PC.normalizeSettings(null), { version: 1, weeklyRest: {}, closures: [] });
+  assert.deepEqual(PC.normalizeSettings(null), { version: 1, weeklyRest: {}, closures: [], restart: { minSpanDays: 3, rampWorkingDays: 3 } });
 });
 
 test('sunucu: ortak ayar revizyonla kaydedilir, geçersiz ayar reddedilir', () => {
@@ -180,15 +181,16 @@ test('CP bağlantıları: hücre işareti, takvim lejantı, kayıt onayı ve yap
   assert.equal((cell.match(/\$\{cal\.attr\}/g) || []).length, 2, 'otomatik ve düzenlenebilir hücre');
   assert.match(cell, /viewOnly\(dateText, body\+cal\.mark, '', cal\.attr\)/);
 
-  assert.match(app, /if\(kind==='exfactory'\)\{const country=window\.BLProductionCalendarRuntime\?\.rowCountry\(row,'cp'\);if\(country\)input\.dataset\.exfCalCountry=country;\}/);
-  assert.match(app, /calRuntime\.calendarDay\(calCountry,iso\)/);
+  assert.match(app, /if\(kind==='exfactory'\)\{const runtime=window\.BLProductionCalendarRuntime,country=runtime\?\.rowCountry\(row,'cp'\);if\(country\)\{input\.dataset\.exfCalCountry=country;input\.dataset\.exfCalMakers=runtime\.makerKeys\(runtime\.rowMakers\(row,'cp'\)\)\.join\('~'\);\}\}/);
+  assert.match(app, /calRuntime\.calendarDay\(calCountry,iso,calMakers\)/);
   assert.match(app, /calRuntime\.calendarLegendHtml\(calCountry,/);
   assert.match(app, /bl:production-calendar-change/);
 
   const handler = app.slice(app.indexOf('function bindEditHandlers(tableId){'), app.indexOf('function bindEditHandlers(tableId){') + 400);
   assert.match(handler, /if\(t\.dataset\.kind==='exfactory'&&exfCalendarGate\(t\)\)return;\s*commitCpEditor\(t, \{refresh:true\}\);/);
   const gate = app.slice(app.indexOf('function exfCalendarGate(editor){'), app.indexOf('function exfCalendarPasteConflicts('));
-  assert.match(gate, /runtime\.settled\(country,iso\)&&!runtime\.assess\(country,iso\)\.result/, 'çakışma yoksa kayıt eşzamanlı kalır');
+  assert.match(gate, /runtime\.settled\(country,iso\)&&!runtime\.assess\(country,iso,\{makers\}\)\.result/, 'çakışma yoksa kayıt eşzamanlı kalır');
+  assert.match(gate, /runtime\.confirmExFactory\(\{country,makers,result,orderLabel\}\)/, 'üreticiye özel kapanış önceki iş günü önerisine de girer');
   assert.match(gate, /editor\._exfCalendarPending=true/);
   assert.match(gate, /choice\.action==='keep'\)commitCpEditor\(snapshot/);
   assert.match(gate, /choice\.action==='previous'&&choice\.date\)commitCpEditor\(\{\.\.\.snapshot,value:choice\.date\}/);

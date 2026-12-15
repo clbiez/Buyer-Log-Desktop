@@ -86,6 +86,82 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-calendar-conflicts-panel",
+      "type": "feature",
+      "module": {
+        "tr": "CP / Araçlar",
+        "en": "CP / Tools"
+      },
+      "title": {
+        "tr": "CP Araçlar’da Takvim Çakışmaları: tatile denk Ex-F. ve yaklaşan kapanışlar",
+        "en": "Calendar Conflicts in CP Tools: Ex-F. on holidays and upcoming closures"
+      },
+      "body": {
+        "tr": "CP › Araçlar › Takvim Çakışmaları, henüz yüklenmemiş siparişlerin bugünden sonraki Ex-Factory günlerini üretim takvimiyle karşılaştırır. Ex-F. tatile denk: gün üretim ülkesinde resmi tatile, fabrika kapanışına ya da haftalık tatile düşüyor. Tatil sonrası dönüş: Ex-F. uzun bir tatil ya da kapanıştan hemen sonraki ilk iş günlerinde; yükleme onaylı siparişte sayılmaz. Yaklaşan uzun tatil ve kapanışlar listesi önümüzdeki 60 gündeki dönemleri etkilenen sipariş sayısı ve adediyle gösterir; döneme tıklamak listeyi süzer, kayda tıklamak CP detayını açar. Hesap yalnız panel açıkken yapılır; tatil verisi ya da takvim ayarı değişince liste kendiliğinden güncellenir.",
+        "en": "CP › Tools › Calendar Conflicts checks the Ex-Factory days, from today on, of orders not yet loaded against the production calendar. Ex-F. on non-working day: the day falls on a public holiday, factory closure or weekly rest day in the production country. Post-holiday restart: Ex-F. falls on the first working days right after a long holiday or closure; not counted for orders with loading approval. Upcoming long holidays and closures lists the periods in the next 60 days with the number and quantity of affected orders; clicking a period filters the list and clicking a record opens its CP detail. The check runs only while the panel is open; the list updates by itself when holiday data or the calendar setting changes."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "production-calendar-maker-restart-suggestions",
+      "type": "feature",
+      "module": {
+        "tr": "Veri Yönetimi / Üretim Takvimi",
+        "en": "Data Management / Production Calendar"
+      },
+      "title": {
+        "tr": "Üreticiye özel kapanış, dönüş riski ayarı ve tatillerden kapanış önerisi",
+        "en": "Manufacturer closures, restart risk setting and closure suggestions from holidays"
+      },
+      "body": {
+        "tr": "Kapanış dönemine isteğe bağlı üretici yazılabilir; dönem yalnız Üretici ya da Alt Üretici alanı eşleşen siparişlere uygulanır (büyük/küçük harf ve Türkçe karakter farkı eşleşmeyi bozmaz). Tatil sonrası dönüş riski için uzun dönem eşiği (varsayılan 3 gün) ve dönüş süresi (varsayılan 3 iş günü, 0 kapatır) ayarlanır; risk CP ve Siparişler Ex-F. hücresinde ve takvimde ayrı renkle işaretlenir, kayıt engellenmez. Tatillerden kapanış önerisi seçilen ülkede önümüzdeki 12 aydaki uzun resmi tatil dönemlerini listeler; tek tıkla kapanış olarak eklenir, mevcut kapanışla çakışan dönem önerilmez.",
+        "en": "A closure period can optionally name a manufacturer; it then applies only to orders whose Manufacturer or Sub-Manufacturer matches (letter case and Turkish characters do not break the match). For the post-holiday restart risk, the long-period threshold (default 3 days) and restart window (default 3 working days, 0 turns it off) can be set; the risk is marked in a separate color in the CP and Orders Ex-F. cell and the date picker, and saving is not blocked. Closure suggestions from holidays lists long public holiday periods in the selected country over the next 12 months; one click adds a period as a closure, and periods overlapping an existing closure are not suggested."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-paste-preview-date-format",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Yapıştırma önizlemesi tarihleri ekrandaki biçimde gösterir",
+        "en": "Paste preview shows dates in the on-screen format"
+      },
+      "body": {
+        "tr": "Toplu yapıştırma önizlemesinin Önce ve Sonra sütunları Ex-Factory, Retail ve In-Store tarihlerini tablodaki sütun biçimiyle (ör. 24.03.27) gösterir; önceden Önce sütununda uzun ham tarih metni görünüyordu. Kaydedilen değer değişmedi.",
+        "en": "The Before and After columns of the bulk paste preview show Ex-Factory, Retail and In-Store dates in the table's column format (e.g. 24.03.27); the Before column used to show a long raw date text. The saved value is unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "date-picker-escape-closes",
+      "type": "fix",
+      "module": {
+        "tr": "Genel",
+        "en": "General"
+      },
+      "title": {
+        "tr": "Takvim açıkken Escape önce takvimi kapatır",
+        "en": "Escape closes the open date picker first"
+      },
+      "body": {
+        "tr": "Tarih alanında takvim açıkken Escape takvimi kapatır; yazılan tarih ve odak alanda kalır. İkinci Escape düzenlemeden vazgeçer. Önceden takvim ekranda açık kalıyordu.",
+        "en": "With the date picker open, Escape closes the picker; the typed date and focus stay in the field. A second Escape cancels the edit. The picker used to stay open on screen."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
