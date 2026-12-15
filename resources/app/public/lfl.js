@@ -220,11 +220,14 @@
   const parseTableSearchTerms=globalThis.BLTableSearch.parseTerms;
   const tableSearchMatches=globalThis.BLTableSearch.matches;
   const integer=value=>{const n=num(value);return n==null?'—':Math.round(n).toLocaleString('tr-TR');};
-  const pct=value=>{if(value==null||value==='')return '—';const n=num(value);return n==null?'—':(n>0?'+':'')+n.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';};
+  /* Ekranda görünen değer Excel'in aynı hücrede göstereceğiyle aynıdır (excelRound); hesap tam değerle
+     yapılır ve kopyalama/Excel'e aktarma tam değeri taşır (ürün sahibi kararı 2026-12-15). % iki hanelidir. */
+  const excelRound=(value,decimals)=>window.BLLflCalculationEngine.excelRound(value,decimals);
+  const pct=value=>{if(value==null||value==='')return '—';const n=excelRound(num(value),2);return n==null?'—':(n>0?'+':'')+n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';};
   // Değişim gösterimi seçili kıyas alanına göre: % (oran modu) veya aynı birimde fark (Δ).
-  const comparablePct=value=>{if(value==null)return '';const metric=window.BLLflCalculationEngine.metricDef(state.metric);if(metric.mode!=='difference')return pct(value);const n=num(value);return n==null?'':`Δ ${n>0?'+':''}${rateText(n)}`;};
+  const comparablePct=value=>{if(value==null)return '';const metric=window.BLLflCalculationEngine.metricDef(state.metric);if(metric.mode!=='difference')return pct(value);const n=num(value);const r=excelRound(n,3);return r==null?'':`Δ ${r>0?'+':''}${rateText(r)}`;};
   // Oran alanları (fark modu) para birimi simgesiz, kaynaktaki gibi 3 ondalıkla gösterilir.
-  const rateText=value=>{const n=num(value);return n==null?'—':n.toLocaleString('tr-TR',{minimumFractionDigits:3,maximumFractionDigits:3});};
+  const rateText=value=>{const n=excelRound(num(value),3);return n==null?'—':n.toLocaleString('tr-TR',{minimumFractionDigits:3,maximumFractionDigits:3});};
   const dateTR=iso=>{if(!iso)return '—';const m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}.${m[2]}.${m[1].slice(-2)}`:iso;};
   const dateTimeShort=value=>{const d=new Date(value);if(isNaN(d))return '—';const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}.${p(d.getMonth()+1)}.${String(d.getFullYear()).slice(-2)} ${p(d.getHours())}:${p(d.getMinutes())}`;};
   const isEn=()=>typeof appLang!=='undefined'&&appLang==='en';
@@ -313,7 +316,7 @@
     // NON-DTR, every other manufacturer => DTR.
     return typeof window.classifyDtrByManufacturer==='function'?window.classifyDtrByManufacturer(row&&row.manufacturer):'DTR';
   }
-  const money=(value,currency='USD')=>{const n=num(value);return n==null?'—':`${currencySymbol(currency)} ${n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;};
+  const money=(value,currency='USD')=>{const n=excelRound(num(value),2);return n==null?'—':`${currencySymbol(currency)} ${n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}`;};
   const isUsableValue=value=>{const v=norm(value);return !!v&&!/^\(boş/i.test(v);};
   function loadSaved(){
     for(const key of [STORAGE_KEY,...LEGACY_STORAGE_KEYS]){try{const value=JSON.parse(BLStorage.getItem(key)||'{}');if(value&&Object.keys(value).length)return value;}catch(e){}}
@@ -1163,10 +1166,11 @@
     const col=columns.find(item=>item.key===view.sortKey);if(!col)return rows.slice();
     return rows.slice().sort((a,b)=>(col.type==='number'||col.type==='date'?compareTableValues(a[view.sortKey],b[view.sortKey],col.type)*view.dir:BLBusinessRules.compareChronologicalValues(a[view.sortKey],b[view.sortKey],view.dir))||compareTableValues(a[columns[0].key],b[columns[0].key],'text'));
   }
+  function frameworkCellDisplay(def,col,row,source,raw){return def.display?def.display(source):(def.type==='date'?dateTR(raw):(row[col.k]==null||row[col.k]===''?'—':row[col.k]));}
   function frameworkCellHtml(columns,col,row){
     const def=columns.find(item=>item.key===col.k)||{},source=row._source||row;
     const raw=def.value?def.value(source):source[def.key];
-    let display=def.display?def.display(source):(def.type==='date'?dateTR(raw):(row[col.k]==null||row[col.k]===''?'—':row[col.k]));
+    let display=frameworkCellDisplay(def,col,row,source,raw);
     let classes=[];if(def.cls)classes.push(def.cls);if(typeof def.cellClass==='function'){const extra=def.cellClass(source);if(extra)classes.push(extra);}if(def.type==='number'||def.integer)classes.push('num');
     const title=typeof def.title==='function'?def.title(source):def.title;
     const hover=window.BLPriceLineage?.hoverAttributes(source,'lfl',def,title)??(title?` title="${esc(title)}"`:'');
@@ -1216,55 +1220,163 @@
     }catch(err){console.warn('LFL model varlık kapsamı kaydedilemedi:',err);}
   }
   function columnRawValue(col,row){return col.value?col.value(row):row?.[col.key];}
-  function columnExcelValue(col,row){
-    const raw=columnRawValue(col,row);
-    if(col.exportDisplay&&typeof col.display==='function')return col.display(row);
-    if(col.type==='date')return dateObject(raw)||raw||'';
-    if(col.type==='number'){const n=num(raw);return n==null?'':n;}
-    return raw==null?'':String(raw);
+  /* ===== Tipli dışa aktarım: Kopyala + Excel'e Aktar için TEK değer kuralı =====
+     Hücre değeri ekran metninden değil kayıttan gelir: para "$ 3,28" METNİ değil
+     3,2827 SAYISI + "$" biçimi; değişim kesir + % biçimi; adet tam sayı; tarih
+     gerçek tarih. Değer yoksa hücre BOŞTUR — eskiden num(null)=0 yüzünden kıyas
+     verisi olmayan değişim Excel'de %0 görünüyordu. Karma para birimli (TRY +
+     USD) özet tek sayıya indirgenemez; ekrandaki metniyle yazılır. */
+  const LFL_CODE_KEYS=new Set(['orderCode','colourCode','colorCode','ccode']);
+  const xlFormats=()=>window.BLTableExport.FORMATS;
+  function lflSummaryCurrency(sum){return sum&&Array.isArray(sum.currencies)&&sum.currencies.length===1?sum.currencies[0]:'';}
+  function lflSummaryCell(sum){
+    if(!sum||!Array.isArray(sum.currencies)||!sum.currencies.length)return {v:null};
+    if(sum.currencies.length>1)return {v:moneySummary(sum)};
+    const currency=sum.currencies[0],value=num(sum.byCurrency?.[currency]?.avg);
+    if(value==null)return {v:null};
+    return {v:value,z:metricMode()==='difference'?xlFormats().rate:window.BLTableExport.currencyFormat(currency)};
+  }
+  /* kind 'metric': comparablePct ile aynı anlam (oran alanında Δ fark); 'percent': her zaman %. */
+  function lflChangeCell(value,kind){
+    if(value==null||value==='')return {v:null};
+    const n=num(value);if(n==null)return {v:null};
+    if(kind!=='percent'&&metricMode()==='difference')return {v:n,z:xlFormats().rateSigned};
+    return {v:n/100,z:xlFormats().percentSigned};
+  }
+  /* LFL değişiminin Excel formülü yalnız sonucu motorla BİREBİR aynıysa yazılır:
+     iki dönem de tek ve aynı para biriminde (metricBetween'in tek çifti). Karma
+     para biriminde veya Fisher/ortak kırılım hesabında hücre hesaplanmış değer kalır. */
+  function lflChangeFormula(currentRef,previousRef,current,previous){
+    if(!currentRef||!previousRef)return null;
+    const currency=lflSummaryCurrency(current);if(!currency||currency!==lflSummaryCurrency(previous))return null;
+    const c=num(current.byCurrency[currency]?.avg),p=num(previous.byCurrency[currency]?.avg),qty=num(current.byCurrency[currency]?.qty);
+    if(c==null||p==null||!(qty>0))return null;
+    if(metricMode()==='difference')return `${currentRef}-${previousRef}`;
+    return c>0&&p>0?`${currentRef}/${previousRef}-1`:null;
+  }
+  function columnDisplayText(col,source){
+    const raw=columnRawValue(col,source),text=col.display?norm(col.display(source)):(col.type==='date'?dateTR(raw):(raw==null?'':norm(raw)));
+    return text==='—'?'':text;
+  }
+  function columnExcelCell(col,source){
+    let cell;
+    if(typeof col.excel==='function')cell={...col.excel(source)};
+    else if(typeof col.summary==='function')cell=lflSummaryCell(col.summary(source));
+    else if(col.change)cell=lflChangeCell(columnRawValue(col,source),col.change);
+    else{
+      const raw=columnRawValue(col,source);
+      if(typeof col.currency==='function'){const n=raw==null||raw===''?null:num(raw);cell=n==null?{v:null}:{v:n,z:window.BLTableExport.currencyFormat(col.currency(source))};}
+      else if(col.type==='date'){const d=raw instanceof Date?raw:dateObject(raw);cell=d?{v:d,z:xlFormats().date}:{v:raw?String(raw):null};}
+      else if(col.type==='number'){const n=raw==null||raw===''?null:num(raw);cell=n==null?{v:null}:{v:n,z:xlFormats()[col.xf||(col.integer?'integer':'decimal')]};}
+      // Sipariş/renk kodu sayı değil kimliktir: metin biçimi, binlik nokta yok.
+      else if(LFL_CODE_KEYS.has(col.key)){const text=String(raw==null?'':raw).trim();cell={v:text?(col.key==='orderCode'?text.replace(/\.(?=\d{3}(?:\D|$))/g,''):text):null,z:'@'};}
+      else{const text=columnDisplayText(col,source);cell={v:text||null};}
+    }
+    const tone=typeof col.cellClass==='function'?col.cellClass(source):'';
+    if((tone==='good'||tone==='bad')&&cell.v!=null)cell.tone=tone;
+    return cell;
+  }
+  /* Toplam satırı tek tanımdan: col.total==='sum'. Ekrandaki alt satır, panoya
+     giden toplam ve Excel'deki SUBTOTAL formülü aynı sütunları toplar. */
+  function columnTotal(col,rows){return (rows||[]).reduce((sum,row)=>{const n=num(columnRawValue(col,row));return sum+(n>0?n:0);},0);}
+  function totalsFooter(columns){
+    const totals=(columns||[]).filter(col=>col.total==='sum');if(!totals.length)return null;
+    return (filtered,visible)=>totalFooterByKey(visible,Object.fromEntries(totals.map(col=>[col.key,integer(columnTotal(col,filtered))])));
+  }
+  function lflFooterCells(columns,rows,{formulas=false}={}){
+    if(!(columns||[]).some(col=>col.total==='sum'))return null;
+    const lastRow=(rows||[]).length+1,label=isEn()?'Total':'Toplam';
+    return columns.map((col,index)=>{
+      if(col.total==='sum'){
+        const total=columnTotal(col,rows),letter=window.BLTableExport.columnLetter(index+1);
+        // SUBTOTAL(109) otomatik filtreye uyar; negatif değer varsa ekrandaki (pozitif) toplamla ayrışmasın diye değer yazılır.
+        const exact=!(rows||[]).some(row=>(num(columnRawValue(col,row))||0)<0);
+        return {v:total,z:xlFormats().integer,text:integer(total),...(formulas&&exact&&lastRow>=2?{f:`SUBTOTAL(109,${letter}2:${letter}${lastRow})`}:{})};
+      }
+      return index===0?{v:label,text:label}:{v:null,text:''};
+    });
+  }
+  // Sütun genişliği içerikten: başlığın en uzun satırı + ilk 200 satır örneği (büyük tabloda sınırlı maliyet).
+  function contentWidth(header,specRows,index){
+    let width=Math.max(0,...String(header==null?'':header).split(/\n+/).map(part=>part.trim().length));
+    for(let r=0;r<specRows.length&&r<200;r++){const cell=specRows[r][index],text=cell&&(cell.text!=null?cell.text:cell.v instanceof Date?'00.00.00':cell.v);if(text!=null)width=Math.max(width,String(text).length);}
+    return Math.max(10,Math.min(50,width+2));
+  }
+  const lflCopyHeader=label=>String(label==null?'':label).split(/\n+/).map(part=>part.trim()).filter(Boolean).join(' · ');
+  function lflSheetSpec(columns,rows,{totals=true}={}){
+    const BT=window.BLTableExport,index=new Map(columns.map((col,i)=>[col.key,i]));
+    const refFor=rowNumber=>key=>index.has(key)?`${BT.columnLetter(index.get(key)+1)}${rowNumber}`:null;
+    // Değişim rengi sabit değil koşullu biçimdir: formüllü hücre değişince renk de değişir.
+    const toneRule=col=>col.change&&typeof col.cellClass==='function'?{good:'<',threshold:.0005}:null;
+    const specRows=(rows||[]).map((source,rowIndex)=>columns.map(col=>{
+      if(col.key==='__modelImage')return {v:null};
+      const cell=columnExcelCell(col,source);
+      if(toneRule(col))delete cell.tone;
+      const formula=typeof col.formula==='function'?col.formula(refFor(rowIndex+2),source):null;
+      if(formula)cell.f=formula;
+      if(typeof cell.v==='string'){const bridge=window.BLDetailLinks?.urlFor?.(col.key,columnRawValue(col,source),source,source?.plmId||'');if(bridge)cell.link=bridge;}
+      return cell;
+    }));
+    return {
+      columns:columns.map((col,i)=>({header:columnLabel(col),width:col.key==='__modelImage'?14:Number(col.exportWidth)||contentWidth(columnLabel(col),specRows,i),tone:toneRule(col)})),
+      rows:specRows,
+      footer:totals?lflFooterCells(columns,rows,{formulas:true}):null,
+    };
   }
   function tableVisibleColumnKeys(tableId,columns){
     const table=$(tableId),keys=[...(table?.querySelectorAll('thead tr.colRow th[data-k]')||[])].map(th=>th.dataset.k).filter(Boolean);
     return keys.length?keys:columns.map(col=>col.key);
   }
-  async function writeLflWorkbook({title,fileName,columns,rows,sheetName='Data'}){
-    if(!window.XLSX){if(window.showToast)showToast(isEn()?'Excel library could not be loaded.':'Excel kütüphanesi yüklenemedi.');return false;}
+  async function addLflSheetImages(wb,ws,columns,rows){
     const imageColumnIndex=columns.findIndex(col=>col.key==='__modelImage');
-    if(imageColumnIndex>=0&&window.BLDetailImages?.prepareForExcel){
-      if(window.BLPerf)await window.BLPerf.ensureLibrary('exceljs');
-      if(typeof ExcelJS==='undefined')throw new Error(isEn()?'Excel image engine could not be loaded.':'Excel görsel motoru yüklenemedi.');
-      const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(safeFilePart(sheetName).slice(0,31)),index=window.BLDetailImages.buildIndex();
-      ws.columns=columns.map(col=>({header:columnLabel(col),width:col.key==='__modelImage'?14:Math.max(11,Math.min(34,Number(col.exportWidth)||Number(col.weight)||14))}));
-      const thin={style:'thin',color:{argb:'FFD0D5DD'}},border={top:thin,bottom:thin,left:thin,right:thin};
-      ws.getRow(1).eachCell(cell=>{cell.font={bold:true,size:10,color:{argb:'FF475467'}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F4F7'}};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.border=border;});
-      const imageJobs=[];(rows||[]).forEach((source,ri)=>{const row=ws.getRow(ri+2);row.height=58;columns.forEach((col,ci)=>{const cell=row.getCell(ci+1);cell.border=border;if(col.key==='__modelImage'){const url=window.BLDetailImages.urlFrom(index,lflModelIdentity(source));if(url)imageJobs.push({url,rowNum:ri+2,columnIndex:ci+1});return;}const value=columnExcelValue(col,source);cell.value=value;cell.alignment={vertical:'middle',wrapText:true};if(col.type==='date'&&value instanceof Date)cell.numFmt='dd.mm.yy';if(col.key==='colourCode'||col.key==='colorCode'||col.key==='ccode'){cell.value=String(value==null?'':value);cell.numFmt='@';}const bridge=window.BLDetailLinks?.urlFor?.(col.key,columnRawValue(col,source),source,source?.plmId||'');if(bridge)cell.value={text:String(value==null?'':value),hyperlink:bridge,tooltip:col.key==='modelName'?'CoreNectum PLM':'Order'};});});
-      for(let start=0;start<imageJobs.length;start+=12){const jobs=imageJobs.slice(start,start+12),images=await Promise.all(jobs.map(job=>window.BLDetailImages.prepareForExcel(job.url)));images.forEach((image,indexInBatch)=>{if(image)window.BLDetailImages.addToExcel(ws,wb,image,jobs[indexInBatch].rowNum,jobs[indexInBatch].columnIndex);});}
-      ws.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,(rows||[]).length+1),column:Math.max(1,columns.length)}};ws.views=[{state:'frozen',ySplit:1}];
-      const buffer=await wb.xlsx.writeBuffer();window.BLDetailImages.downloadBuffer(buffer,`${safeFilePart(fileName||title)}.xlsx`,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');return true;
+    if(imageColumnIndex<0||!window.BLDetailImages?.prepareForExcel)return;
+    const index=window.BLDetailImages.buildIndex(),jobs=[];
+    (rows||[]).forEach((source,ri)=>{ws.getRow(ri+2).height=58;const url=window.BLDetailImages.urlFrom(index,lflModelIdentity(source));if(url)jobs.push({url,rowNum:ri+2,columnIndex:imageColumnIndex+1});});
+    for(let start=0;start<jobs.length;start+=12){const batch=jobs.slice(start,start+12),images=await Promise.all(batch.map(job=>window.BLDetailImages.prepareForExcel(job.url)));images.forEach((image,i)=>{if(image)window.BLDetailImages.addToExcel(ws,wb,image,batch[i].rowNum,batch[i].columnIndex);});}
+  }
+  /* Bütün LFL Excel çıktıları tek yoldan: BL aydınlık teması, gerçek sayı biçimleri,
+     formüller, dondurulmuş başlık, filtre ve toplam satırı (BLTableExport.writeExcelJsSheet). */
+  async function writeLflWorkbook({fileName,sheets}){
+    if(window.BLPerf)await window.BLPerf.ensureLibrary('exceljs');
+    if(typeof ExcelJS==='undefined'||!window.BLTableExport?.writeExcelJsSheet){if(window.showToast)showToast(isEn()?'Excel library could not be loaded.':'Excel kütüphanesi yüklenemedi.');return false;}
+    const wb=new ExcelJS.Workbook(),used=new Set(),writeDate=(cell,date)=>Boolean(window.BLExcelDates?.writeExcelJsSerial?.(cell,date));
+    wb.creator='Buyer Log';wb.created=new Date();
+    for(const sheet of sheets||[]){
+      const base=safeFilePart(sheet.name).replace(/[[\]]/g,' ').trim().slice(0,31)||'LFL';let name=base;
+      for(let n=2;used.has(name.toLocaleLowerCase('tr-TR'));n++)name=`${base.slice(0,27)} ${n}`;
+      used.add(name.toLocaleLowerCase('tr-TR'));
+      const ws=wb.addWorksheet(name),columns=sheet.columns||[],rows=sheet.rows||[];
+      window.BLTableExport.writeExcelJsSheet(ws,{...lflSheetSpec(columns,rows,{totals:sheet.totals!==false}),autoFilter:sheet.autoFilter!==false},{writeDate});
+      await addLflSheetImages(wb,ws,columns,rows);
     }
-    const head=columns.map(columnLabel),data=[head,...(rows||[]).map(row=>columns.map(col=>columnExcelValue(col,row)))];
-    const ws=XLSX.utils.aoa_to_sheet(data,{cellDates:true});
-    ws['!autofilter']={ref:XLSX.utils.encode_range({r:0,c:0},{r:Math.max(0,data.length-1),c:Math.max(0,head.length-1)})};
-    ws['!freeze']={xSplit:0,ySplit:1,topLeftCell:'A2',activePane:'bottomLeft',state:'frozen'};
-    ws['!cols']=columns.map(col=>({wch:Math.max(11,Math.min(34,Number(col.exportWidth)||Number(col.weight)||14))}));
-    const range=ws['!ref']?XLSX.utils.decode_range(ws['!ref']):null;
-    if(range){for(let r=1;r<=range.e.r;r++)columns.forEach((col,c)=>{
-      const cell=ws[XLSX.utils.encode_cell({r,c})];
-      if(col.type==='date'&&cell&&cell.t==='d')cell.z='dd.mm.yy';
-      if(cell&&(col.key==='colourCode'||col.key==='colorCode'||col.key==='ccode')){cell.t='s';cell.v=String(cell.v??'');cell.z='@';}
-      const source=(rows||[])[r-1],raw=source?columnRawValue(col,source):'';
-      const bridge=window.BLDetailLinks?.urlFor?.(col.key,raw,source||{},source?.plmId||'');
-      if(bridge&&cell)cell.l={Target:bridge,Tooltip:'CoreNectum PLM'};
-    });}
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,safeFilePart(sheetName).slice(0,31));
-    XLSX.writeFile(wb,`${safeFilePart(fileName||title)}.xlsx`);
+    // Hızlı sıkıştırma (seviye 1): 30k satırda varsayılandan ~0,5 sn kısa, dosya yine eski düz çıktının ~1/6'sı.
+    const buffer=await wb.xlsx.writeBuffer({zip:{compression:'DEFLATE',compressionOptions:{level:1}}}),name=`${safeFilePart(fileName)}.xlsx`,mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if(window.BLDetailImages?.downloadBuffer)window.BLDetailImages.downloadBuffer(buffer,name,mime);
+    else if(window.BLExcelExportSize?.deliver)await window.BLExcelExportSize.deliver(buffer,name);
+    else{const url=URL.createObjectURL(new Blob([buffer],{type:mime})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
     return true;
   }
-  async function exportLflTable(tableId){
-    const descriptor=LFL_TABLE_EXPORTS.get(tableId);if(!descriptor)return;
+  function lflTableExportView(tableId){
+    const descriptor=LFL_TABLE_EXPORTS.get(tableId);if(!descriptor)return null;
     const keys=tableVisibleColumnKeys(tableId,descriptor.columns),columns=keys.map(key=>descriptor.columns.find(col=>col.key===key)).filter(Boolean);
     const title=(typeof descriptor.title==='function'?descriptor.title():descriptor.title)||$(tableId)?.closest('.lflCard')?.querySelector('.lflSectionHead h3')?.textContent||'LFL Table';
-    if(await writeLflWorkbook({title,fileName:`LFL_${title}`,columns,rows:descriptor.rows,sheetName:title})&&window.showToast)showToast(isEn()?`${descriptor.rows.length.toLocaleString('en-GB')} rows exported.`:`${descriptor.rows.length.toLocaleString('tr-TR')} satır dışa aktarıldı.`);
+    return {title,columns,rows:descriptor.rows};
+  }
+  async function exportLflTable(tableId){
+    const view=lflTableExportView(tableId);if(!view)return;
+    try{
+      if(await writeLflWorkbook({fileName:`LFL_${view.title}`,sheets:[{name:view.title,columns:view.columns,rows:view.rows}]})&&window.showToast)showToast(isEn()?`${view.rows.length.toLocaleString('en-GB')} rows exported.`:`${view.rows.length.toLocaleString('tr-TR')} satır dışa aktarıldı.`);
+    }catch(err){console.warn('LFL Excel export failed:',err);if(window.showToast)showToast(isEn()?`Excel export failed: ${err?.message||err}`:`Excel’e aktarılamadı: ${err?.message||err}`,{kind:'error'});}
+  }
+  /* Tablonun tamamı (sütun filtresi uygulanmış, görünen sütunlar) başlık ve toplam
+     satırıyla panoya: Excel'de sayı/para/yüzde biçimli, e-postada okunur tablo. */
+  async function copyLflTable(tableId){
+    const view=lflTableExportView(tableId),BT=window.BLTableExport,copy=window.BLCopyRichToClipboard;if(!view||!BT||typeof copy!=='function')return false;
+    const columns=view.columns.filter(col=>col.key!=='__modelImage');
+    const matrix=BT.buildMatrix({records:view.rows,columns,columnLabel:col=>lflCopyHeader(columnLabel(col)),cellText:(col,row)=>columnDisplayText(col,row),cellValue:(col,row)=>columnExcelCell(col,row),footer:lflFooterCells(columns,view.rows)||undefined});
+    const ok=await copy(BT.toSafeHTML(matrix,{includeHeaders:true}),BT.toTSV(matrix,{includeHeaders:true}));
+    if(window.showToast)showToast(ok?(isEn()?`${view.rows.length.toLocaleString('en-GB')} rows copied with headers.`:`${view.rows.length.toLocaleString('tr-TR')} satır başlıklarıyla kopyalandı.`):(isEn()?'Copy failed.':'Kopyalama başarısız.'),ok?undefined:{kind:'error',history:false});
+    return ok;
   }
   function portfolioModalColumns(){return [
     {key:'period',label:isEn()?'Portfolio':'Portföy',value:r=>r._lflPeriod||'',type:'text',weight:12},
@@ -1316,7 +1428,8 @@
       const view=lflPortfolioSplitView();if(!view)return;
       const rows=[...view.currentRows.map(row=>({...row,_lflPeriod:view.currentLabel})),...view.compareRows.map(row=>({...row,_lflPeriod:view.compareLabel}))];
       const base=portfolioModalColumns(),image={key:'__modelImage',label:isEn()?'Image':'Görsel',type:'text',weight:6,value:()=>''};
-      await writeLflWorkbook({title:view.title,fileName:`LFL_Portfolio_${view.title}`,columns:window.BLDetailImages?.isOn()?[image,...base]:base,rows,sheetName:isEn()?'Portfolio Detail':'Portföy Detayı'});
+      try{await writeLflWorkbook({fileName:`LFL_Portfolio_${view.title}`,sheets:[{name:isEn()?'Portfolio Detail':'Portföy Detayı',columns:window.BLDetailImages?.isOn()?[image,...base]:base,rows}]});}
+      catch(err){console.warn('LFL portfolio export failed:',err);if(window.showToast)showToast(isEn()?`Excel export failed: ${err?.message||err}`:`Excel’e aktarılamadı: ${err?.message||err}`,{kind:'error'});}
     });
     return modal;
   }
@@ -1354,7 +1467,7 @@
     sides.forEach(side=>{
       const section=modal.querySelector(`[data-lfl-split-side="${side.key}"]`),title=[side.heading,side.label].filter(Boolean).join(' · ');
       section.querySelector('.lflSplitSideHead h3').textContent=title;
-      const result=renderCpTable({tableId:side.tableId,viewName:side.viewName,columns,sourceRows:side.rows,title:()=>`${view.title} - ${title}`,emptyText:side.emptyText,footer:(filtered,visible)=>totalFooterByKey(visible,{quantity:integer(quantityTotal(filtered))}),rerenderOverride:renderLflPortfolioModal});
+      const result=renderCpTable({tableId:side.tableId,viewName:side.viewName,columns,sourceRows:side.rows,title:()=>`${view.title} - ${title}`,emptyText:side.emptyText,rerenderOverride:renderLflPortfolioModal});
       const filtered=result.filtered||[];shown.push(...filtered);
       section.querySelector('.lflSplitSideHead p').textContent=`${integer(filtered.length)} ${rowWord} / ${integer(side.rows.length)} · ${integer(quantityTotal(filtered))} ${unit}`;
       summary.push(`${side.label||side.heading}: ${integer(side.rows.length)} ${rowWord} · ${integer(quantityTotal(side.rows))} ${unit}`);
@@ -1386,8 +1499,9 @@
     let tools=head.querySelector(`.lflCpTableTools[data-table="${tableId}"]`);
     if(!tools){
       tools=document.createElement('div');tools.className='lflCpTableTools colPanelWrap';tools.dataset.uiMigrated='commercial';tools.dataset.table=tableId;
-      tools.innerHTML=`<button type="button" class="lflCpTableTool" data-lfl-export title="${esc(isEn()?'Export this table to Excel':'Bu tabloyu Excel’e aktar')}"><svg class="ic"><use href="#i-file-export"/></svg><span>${esc(isEn()?'Export Excel':'Excel’e Aktar')}</span></button><button type="button" class="lflCpTableTool" data-lfl-columns title="${esc(isEn()?'Choose columns':'Sütun seç')}">☷ <span>${esc(isEn()?'Columns':'Sütunlar')}</span></button><button type="button" class="lflCpTableTool" data-lfl-freeze title="${esc(isEn()?'Freeze columns':'Sütunları dondur')}">❄ <span>${esc(isEn()?'Freeze':'Dondur')}</span></button><button type="button" class="lflCpTableTool" data-lfl-clear title="${esc(isEn()?'Clear column filters':'Sütun filtrelerini temizle')}">⌫ <span>${esc(isEn()?'Clear filters':'Filtreleri temizle')}</span></button><div class="colPanel lflGenericColPanel"></div>`;
+      tools.innerHTML=`<button type="button" class="lflCpTableTool" data-lfl-copy title="${esc(isEn()?'Copy the whole table with headers and totals (paste into Excel or e-mail)':'Tablonun tamamını başlık ve toplamlarıyla kopyala (Excel’e veya e-postaya yapıştır)')}"><svg class="ic"><use href="#i-copy"/></svg><span>${esc(isEn()?'Copy':'Kopyala')}</span></button><button type="button" class="lflCpTableTool" data-lfl-export title="${esc(isEn()?'Export this table to Excel':'Bu tabloyu Excel’e aktar')}"><svg class="ic"><use href="#i-file-export"/></svg><span>${esc(isEn()?'Export Excel':'Excel’e Aktar')}</span></button><button type="button" class="lflCpTableTool" data-lfl-columns title="${esc(isEn()?'Choose columns':'Sütun seç')}">☷ <span>${esc(isEn()?'Columns':'Sütunlar')}</span></button><button type="button" class="lflCpTableTool" data-lfl-freeze title="${esc(isEn()?'Freeze columns':'Sütunları dondur')}">❄ <span>${esc(isEn()?'Freeze':'Dondur')}</span></button><button type="button" class="lflCpTableTool" data-lfl-clear title="${esc(isEn()?'Clear column filters':'Sütun filtrelerini temizle')}">⌫ <span>${esc(isEn()?'Clear filters':'Filtreleri temizle')}</span></button><div class="colPanel lflGenericColPanel"></div>`;
       head.appendChild(tools);
+      tools.querySelector('[data-lfl-copy]').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();void copyLflTable(tableId);});
       tools.querySelector('[data-lfl-export]').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();exportLflTable(tableId);});
       tools.querySelector('[data-lfl-columns]').addEventListener('click',event=>{
         event.preventDefault();event.stopPropagation();
@@ -1407,8 +1521,8 @@
       tools.querySelector('[data-lfl-clear]').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();window.BLTableFramework.clearFilters(tableKey);tools._lflRerender();if(window.showToast)showToast(isEn()?'Column filters cleared.':'Sütun filtreleri temizlendi.');});
     }
     tools._lflRerender=rerender;
-    const labels={export:isEn()?'Export Excel':'Excel’e Aktar',columns:isEn()?'Columns':'Sütunlar',freeze:isEn()?'Freeze':'Dondur',clear:isEn()?'Clear filters':'Filtreleri temizle'};
-    tools.querySelector('[data-lfl-export] span').textContent=labels.export;tools.querySelector('[data-lfl-columns] span').textContent=labels.columns;tools.querySelector('[data-lfl-freeze] span').textContent=labels.freeze;tools.querySelector('[data-lfl-clear] span').textContent=labels.clear;
+    const labels={copy:isEn()?'Copy':'Kopyala',export:isEn()?'Export Excel':'Excel’e Aktar',columns:isEn()?'Columns':'Sütunlar',freeze:isEn()?'Freeze':'Dondur',clear:isEn()?'Clear filters':'Filtreleri temizle'};
+    tools.querySelector('[data-lfl-copy] span').textContent=labels.copy;tools.querySelector('[data-lfl-export] span').textContent=labels.export;tools.querySelector('[data-lfl-columns] span').textContent=labels.columns;tools.querySelector('[data-lfl-freeze] span').textContent=labels.freeze;tools.querySelector('[data-lfl-clear] span').textContent=labels.clear;
     const freezeBtn=tools.querySelector('[data-lfl-freeze]'),freezeOn=Boolean(window.BLTableFramework?.isFrozen?.(tableKey));
     freezeBtn?.classList.toggle('freezeOn',freezeOn);freezeBtn?.setAttribute('aria-pressed',freezeOn?'true':'false');
   }
@@ -1453,13 +1567,18 @@
     const rerender=()=>{window.BLTableFramework.closeFilter();closeLflColumnPanel();if(typeof rerenderOverride==='function')rerenderOverride();else renderCpTable({tableId,viewName,columns,sourceRows,emptyText,maxRows,rowClass,footer,count,drillKey,onDrill,title,preparedRows:all});};
     ensureCpTableTools(tableId,tableKey,rerender);
     const filtered=api.filteredRows(tableKey,all),sorted=sortFrameworkRows(filtered,viewName,columns),visible=maxRows?sorted.slice(0,maxRows):sorted;
+    const footerFn=typeof footer==='function'?footer:totalsFooter(columns),columnByKey=new Map(columns.map(col=>[col.key,col]));
     const view=state.tableViews[viewName]||emptyTableView();state.tableViews[viewName]=view;
     api.render({tableId,tableKey,rows:visible,allRows:all,sortState:{key:view.sortKey,dir:view.dir},columns:renderedColumns,rerender,
       onSort:key=>{if(view.sortKey===key)view.dir*=-1;else{view.sortKey=key;view.dir=(columns.find(c=>c.key===key)?.type==='text'||key==='key'||key==='orderCode'||key==='modelName')?1:-1;}rerender();},
       cellHtmlFn:(col,row)=>frameworkCellHtml(columns,col,row),rowClassFn:row=>typeof rowClass==='function'?rowClass(row._source||row):'',emptyText,
       rowPostBuildFn:drillColumnIndex>=0?(tr,row)=>{const cell=tr.children[drillColumnIndex];if(!cell)return;cell.dataset.lflDrill='1';cell.classList.add('lflPortfolioDrillCell');const hint=isEn()?'Double-click to view portfolio details':'Portföy detayını görmek için çift tıkla';const text=cell.textContent.trim();cell.title=text?`${text}\\n${hint}`:hint;}:null,
-      footerHtmlFn:(_displayRows,visibleCols)=>typeof footer==='function'?footer(sorted.map(row=>row._source||row),visibleCols):'',
+      footerHtmlFn:(_displayRows,visibleCols)=>typeof footerFn==='function'?footerFn(sorted.map(row=>row._source||row),visibleCols):'',
       virtualize:true,range:true,
+      // Hücre/aralık seçimi + Ctrl+C: başlıklı, sayı/para/yüzde biçimli kopya (ortak çatı).
+      copyLabel:()=>(typeof title==='function'?title():title)||'LFL',
+      copyText:(col,row)=>{const def=columnByKey.get(col.k);return def?columnDisplayText(def,row._source||row):'';},
+      copyValue:(col,row)=>{const def=columnByKey.get(col.k);return def&&def.key!=='__modelImage'?columnExcelCell(def,row._source||row):null;},
     });
     attachLflColumnResize(tableId,viewName,columns);
     LFL_TABLE_EXPORTS.set(tableId,{title,columns,rows:sorted.map(row=>row._source||row)});bindLflDrillDown(tableId,all,drillKey,onDrill);
@@ -1470,22 +1589,24 @@
     return `<tr>${(visibleCols||[]).map((col,index)=>{const item=index===0?(isEn()?'Total':'Toplam'):(values[col.k]??''),value=item&&typeof item==='object'?item.value:item,extra=item&&typeof item==='object'?item.className:'',cls=[index===0?'quantityTotalLabel':(value!==''?'quantityTotalValue num':''),extra].filter(Boolean).join(' ');return `<td${cls?` class="${esc(cls)}"`:''}>${value}</td>`;}).join('')}</tr>`;
   }
 
-  function renderGroupTable(a){
-    const groupLabel=breakdownLabel(a.groupBy),columns=[
+  function groupTableColumns(a){
+    const groupLabel=breakdownLabel(a.groupBy);
+    return [
       {key:'key',label:groupLabel,value:g=>g.key,type:'text',weight:17},
-      {key:'currentAvg',label:()=>comparisonColumnHeader(a.currentPeriod,metricShortLabel()),value:g=>g.current.avg??g.current.byCurrency.USD?.avg??g.current.byCurrency.TRY?.avg,display:g=>moneySummary(g.current),exportDisplay:true,type:'number',cls:'num',weight:11},
-      {key:'previousAvg',label:()=>comparisonColumnHeader(a.comparePeriod,metricShortLabel()),value:g=>g.previous.avg??g.previous.byCurrency.USD?.avg??g.previous.byCurrency.TRY?.avg,display:g=>moneySummary(g.previous),exportDisplay:true,type:'number',cls:'num',weight:11},
-      {key:'priceChange',label:()=>metricChangeLabel(),value:g=>g.priceChange,display:g=>comparablePct(g.priceChange),type:'number',cls:'num',cellClass:g=>tablePriceClass(g.priceChange),weight:10},
-      {key:'qty',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Units':'Adet'),value:g=>g.qty,display:g=>integer(g.qty),type:'number',integer:true,cls:'num',weight:9},
-      {key:'previousQty',label:()=>comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:g=>g.previousQty,display:g=>integer(g.previousQty),type:'number',integer:true,cls:'num',weight:9},
-      {key:'orders',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:g=>g.orders,display:g=>integer(g.orders),type:'number',integer:true,cls:'num',weight:8},
+      {key:'currentAvg',label:()=>comparisonColumnHeader(a.currentPeriod,metricShortLabel()),value:g=>g.current.avg??g.current.byCurrency.USD?.avg??g.current.byCurrency.TRY?.avg,display:g=>moneySummary(g.current),summary:g=>g.current,type:'number',cls:'num',weight:11},
+      {key:'previousAvg',label:()=>comparisonColumnHeader(a.comparePeriod,metricShortLabel()),value:g=>g.previous.avg??g.previous.byCurrency.USD?.avg??g.previous.byCurrency.TRY?.avg,display:g=>moneySummary(g.previous),summary:g=>g.previous,type:'number',cls:'num',weight:11},
+      // Excel'de değişim, iki FOB hücresinden canlı formüldür (yalnız sonucu motorla birebir aynıysa).
+      {key:'priceChange',label:()=>metricChangeLabel(),value:g=>g.priceChange,display:g=>comparablePct(g.priceChange),change:'metric',formula:(ref,g)=>lflChangeFormula(ref('currentAvg'),ref('previousAvg'),g.current,g.previous),type:'number',cls:'num',cellClass:g=>tablePriceClass(g.priceChange),weight:10},
+      {key:'qty',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Units':'Adet'),value:g=>g.qty,display:g=>integer(g.qty),type:'number',integer:true,total:'sum',cls:'num',weight:9},
+      {key:'previousQty',label:()=>comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:g=>g.previousQty,display:g=>integer(g.previousQty),type:'number',integer:true,total:'sum',cls:'num',weight:9},
+      {key:'orders',label:()=>comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:g=>g.orders,display:g=>integer(g.orders),type:'number',integer:true,total:'sum',cls:'num',weight:8},
     ];
+  }
+  function renderGroupTable(a){
+    const groupLabel=breakdownLabel(a.groupBy),columns=groupTableColumns(a);
     $('lflGroupTitle').textContent=`${groupLabel} ${isEn()?'Comparison':'Bazlı Kıyas'}`;
     const formula=$('lflGroupFormula');if(formula)formula.textContent=`${isEn()?'Weighted average':'Ağırlıklı ortalama'} = Σ(${metricShortLabel()} × Quantity) / Σ(Quantity)`;
-    renderCpTable({tableId:'lflGroupTable',viewName:'group',columns,sourceRows:a.groups,title:()=>$('lflGroupTitle')?.textContent||groupLabel,drillKey:'key',onDrill:g=>openLflPortfolioModal({title:`${groupLabel}: ${g.key}`,currentRows:g.currentRows,previousRows:g.previousRows,currentSeason:a.currentSeason,compareSeason:a.compareSeason}),emptyText:isEn()?'No group analysis matches the filters.':'Filtrelerle eşleşen grup analizi bulunamadı.',footer:(rows,visible)=>{
-      const totalQty=rows.reduce((sum,g)=>sum+(num(g.qty)||0),0),totalPreviousQty=rows.reduce((sum,g)=>sum+(num(g.previousQty)||0),0),totalOrders=rows.reduce((sum,g)=>sum+(num(g.orders)||0),0);
-      return totalFooterByKey(visible,{qty:integer(totalQty),previousQty:integer(totalPreviousQty),orders:integer(totalOrders)});
-    }});
+    renderCpTable({tableId:'lflGroupTable',viewName:'group',columns,sourceRows:a.groups,title:()=>$('lflGroupTitle')?.textContent||groupLabel,drillKey:'key',onDrill:g=>openLflPortfolioModal({title:`${groupLabel}: ${g.key}`,currentRows:g.currentRows,previousRows:g.previousRows,currentSeason:a.currentSeason,compareSeason:a.compareSeason}),emptyText:isEn()?'No group analysis matches the filters.':'Filtrelerle eşleşen grup analizi bulunamadı.'});
   }
   /* precomputedCells: compute() grup döngüsünde biriktirilen üretici LFL toplamları (ek satır taraması yok). */
   function manufacturerVolumes(currentRows,compareRows,groupBy=state.breakdown,precomputedCells=null){
@@ -1521,19 +1642,16 @@
     $('lflManufacturerVolumeSubtitle').textContent=isEn()?`Order quantities and period weighted ${metricName} values by manufacturer. ${changeName} (${lflMethodLabel()}) uses only the manufacturer's breakdowns present in both periods and stays blank when there are none. A negative value is an improvement.`:`Üretici bazında sipariş miktarı ve seçili dönemlerin ağırlıklı ${metricName} değerleri. ${changeName} (${lflMethodLabel()}) yalnız üreticinin iki dönemde de bulunan kırılımlarından hesaplanır; ortak kırılım yoksa boş kalır. Negatif değer iyileşmedir.`;
     const columns=[
       {key:'manufacturer',label:isEn()?'Manufacturer':'Üretici',value:r=>r.manufacturer,type:'text',weight:18},
-      {key:'currentQty',label:comparisonColumnHeader(a.currentPeriod,isEn()?'Units':'Adet'),value:r=>r.currentQty,display:row=>integer(row.currentQty),type:'number',integer:true,cls:'num',weight:10},
-      {key:'previousQty',label:comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:r=>r.previousQty,display:row=>integer(row.previousQty),type:'number',integer:true,cls:'num',weight:10},
-      {key:'currentOrders',label:comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:r=>r.currentOrders,display:r=>integer(r.currentOrders),type:'number',integer:true,cls:'num',weight:9},
-      {key:'previousOrders',label:comparisonColumnHeader(a.comparePeriod,isEn()?'Orders':'Sipariş'),value:r=>r.previousOrders,display:r=>integer(r.previousOrders),type:'number',integer:true,cls:'num',weight:9},
-      {key:'currentFob',label:comparisonColumnHeader(a.currentPeriod,metricName),value:r=>r.current.avg??r.current.byCurrency.USD?.avg??r.current.byCurrency.TRY?.avg,display:r=>moneySummary(r.current),exportDisplay:true,type:'number',cls:'num',weight:11},
-      {key:'previousFob',label:comparisonColumnHeader(a.comparePeriod,metricName),value:r=>r.previous.avg??r.previous.byCurrency.USD?.avg??r.previous.byCurrency.TRY?.avg,display:r=>moneySummary(r.previous),exportDisplay:true,type:'number',cls:'num',weight:11},
-      {key:'fobChange',label:changeName,value:r=>r.fobChange,display:r=>comparablePct(r.fobChange),type:'number',cls:'num',cellClass:r=>tablePriceClass(r.fobChange),weight:10},
+      {key:'currentQty',label:comparisonColumnHeader(a.currentPeriod,isEn()?'Units':'Adet'),value:r=>r.currentQty,display:row=>integer(row.currentQty),type:'number',integer:true,total:'sum',cls:'num',weight:10},
+      {key:'previousQty',label:comparisonColumnHeader(a.comparePeriod,isEn()?'Units':'Adet'),value:r=>r.previousQty,display:row=>integer(row.previousQty),type:'number',integer:true,total:'sum',cls:'num',weight:10},
+      {key:'currentOrders',label:comparisonColumnHeader(a.currentPeriod,isEn()?'Orders':'Sipariş'),value:r=>r.currentOrders,display:r=>integer(r.currentOrders),type:'number',integer:true,total:'sum',cls:'num',weight:9},
+      {key:'previousOrders',label:comparisonColumnHeader(a.comparePeriod,isEn()?'Orders':'Sipariş'),value:r=>r.previousOrders,display:r=>integer(r.previousOrders),type:'number',integer:true,total:'sum',cls:'num',weight:9},
+      {key:'currentFob',label:comparisonColumnHeader(a.currentPeriod,metricName),value:r=>r.current.avg??r.current.byCurrency.USD?.avg??r.current.byCurrency.TRY?.avg,display:r=>moneySummary(r.current),summary:r=>r.current,type:'number',cls:'num',weight:11},
+      {key:'previousFob',label:comparisonColumnHeader(a.comparePeriod,metricName),value:r=>r.previous.avg??r.previous.byCurrency.USD?.avg??r.previous.byCurrency.TRY?.avg,display:r=>moneySummary(r.previous),summary:r=>r.previous,type:'number',cls:'num',weight:11},
+      // Ortak kırılım (Fisher / ağırlıklı LFL) değişimi tek hücre formülüyle yeniden kurulamaz: hesaplanmış değer.
+      {key:'fobChange',label:changeName,value:r=>r.fobChange,display:r=>comparablePct(r.fobChange),change:'metric',type:'number',cls:'num',cellClass:r=>tablePriceClass(r.fobChange),weight:10},
     ];
-    renderCpTable({tableId:'lflManufacturerVolumeTable',viewName:'manufacturer',columns,sourceRows:rows,title:()=>$('lflManufacturerVolumeTitle')?.textContent||(isEn()?'Manufacturer Order Volumes':'Üretici Sipariş Hacimleri'),drillKey:'manufacturer',onDrill:r=>openLflPortfolioModal({title:`${isEn()?'Manufacturer':'Üretici'}: ${r.manufacturer}`,currentRows:r.currentRows,previousRows:r.previousRows,currentSeason:a.currentSeason,compareSeason:a.compareSeason}),emptyText:isEn()?'No manufacturer volume data was found for the selected filters.':'Seçili filtrelerde üretici hacmi verisi bulunamadı.',footer:(filtered,visible)=>{
-      const currentQty=filtered.reduce((sum,r)=>sum+(num(r.currentQty)||0),0),previousQty=filtered.reduce((sum,r)=>sum+(num(r.previousQty)||0),0);
-      const currentOrders=filtered.reduce((sum,r)=>sum+(num(r.currentOrders)||0),0),previousOrders=filtered.reduce((sum,r)=>sum+(num(r.previousOrders)||0),0);
-      return totalFooterByKey(visible,{currentQty:integer(currentQty),previousQty:integer(previousQty),currentOrders:integer(currentOrders),previousOrders:integer(previousOrders)});
-    }});
+    renderCpTable({tableId:'lflManufacturerVolumeTable',viewName:'manufacturer',columns,sourceRows:rows,title:()=>$('lflManufacturerVolumeTitle')?.textContent||(isEn()?'Manufacturer Order Volumes':'Üretici Sipariş Hacimleri'),drillKey:'manufacturer',onDrill:r=>openLflPortfolioModal({title:`${isEn()?'Manufacturer':'Üretici'}: ${r.manufacturer}`,currentRows:r.currentRows,previousRows:r.previousRows,currentSeason:a.currentSeason,compareSeason:a.compareSeason}),emptyText:isEn()?'No manufacturer volume data was found for the selected filters.':'Seçili filtrelerde üretici hacmi verisi bulunamadı.'});
   }
   function customCompareLabel(dim){const meta=CUSTOM_COMPARE_META[dim]||CUSTOM_COMPARE_META.mag;return isEn()?meta.en:meta.tr;}
   /* ===================== LFL TRIAL STUDIO =====================
@@ -2400,24 +2518,27 @@
       if(current)current.disabled=state.loading||!state.customCompare.scenarios.length;
     }
   }
-  function renderCustomCompare(a){
-    const scenarios=ensureComparisonScenarios(a),results=comparisonScenarioResults(a);if(!$('lflScenarioCards'))return;
-    $('lflCustomCompareTitle').textContent=isEn()?'Multi-dimensional Comparison · Independent Scenarios':'Çok Boyutlu Karşılaştırma · Bağımsız Senaryolar';
-    $('lflCustomCompareSubtitle').textContent=isEn()?'Compare different periods and portfolio scopes as separate weighted-average scenarios.':'Farklı dönem ve portföy kapsamlarını ayrı ağırlıklı ortalama senaryoları olarak yan yana karşılaştır.';
-    $('lflCustomCompareScope').textContent=isEn()?`Each row has independent seasons, date fields, month sets and portfolio filters. Weighted ${metricShortLabel()} is Σ(${metricShortLabel()} × Quantity) / Σ(Quantity); LFL uses only breakdown/currency pairs that exist in both periods, matching the main report. A scenario filter replaces the matching main filter.`:`Her satırın sezonları, tarih alanları, ay setleri ve portföy filtreleri bağımsızdır. Ağırlıklı ${metricShortLabel()} = Σ(${metricShortLabel()} × Quantity) / Σ(Quantity); LFL ana raporla aynı şekilde yalnız iki dönemde de bulunan kırılım/para birimi çiftlerini hesaba katar. Senaryo filtresi aynı ana filtrenin yerine geçer.`;
-    renderComparisonScenarioCards(a,results);
-    const columns=[
+  function customCompareColumns(){
+    return [
       {key:'name',label:isEn()?'Comparison':'Karşılaştırma',value:r=>r.name,type:'text',html:r=>`<strong>${esc(r.name)}</strong>`,weight:15},
       {key:'scope',label:isEn()?'Portfolio Scope':'Portföy Kapsamı',value:r=>scenarioScopeLabel(r),display:r=>scenarioScopeLabel(r),type:'text',weight:24},
       {key:'currentPeriod',label:isEn()?'Current Period':'Güncel Dönem',value:r=>scenarioPeriodLabel(r.currentSeason,r.currentMonths,r.currentDateField),display:r=>scenarioPeriodLabel(r.currentSeason,r.currentMonths,r.currentDateField),type:'text',weight:18},
       {key:'previousPeriod',label:isEn()?'Comparison Period':'Kıyas Dönemi',value:r=>scenarioPeriodLabel(r.compareSeason,r.compareMonths,r.compareDateField),display:r=>scenarioPeriodLabel(r.compareSeason,r.compareMonths,r.compareDateField),type:'text',weight:18},
       {key:'currentQty',label:isEn()?'Current Units':'Güncel Adet',value:r=>r.currentQty,display:r=>integer(r.currentQty),type:'number',integer:true,cls:'num',weight:10},
       {key:'previousQty',label:isEn()?'Comparison Units':'Kıyas Adet',value:r=>r.previousQty,display:r=>integer(r.previousQty),type:'number',integer:true,cls:'num',weight:10},
-      {key:'qtyChange',label:isEn()?'Volume Change':'Hacim Değişimi',value:r=>r.qtyChange,display:r=>pct(r.qtyChange),type:'number',cls:'num',cellClass:r=>tablePriceClass(r.qtyChange),weight:10},
-      {key:'currentFob',label:isEn()?`Current Weighted ${metricShortLabel()}`:`Güncel Ağırlıklı ${metricShortLabel()}`,value:r=>r.current.avg??r.current.byCurrency.USD?.avg??r.current.byCurrency.TRY?.avg,display:r=>moneySummary(r.current),exportDisplay:true,type:'number',cls:'num',weight:13},
-      {key:'previousFob',label:isEn()?`Comparison Weighted ${metricShortLabel()}`:`Kıyas Ağırlıklı ${metricShortLabel()}`,value:r=>r.previous.avg??r.previous.byCurrency.USD?.avg??r.previous.byCurrency.TRY?.avg,display:r=>moneySummary(r.previous),exportDisplay:true,type:'number',cls:'num',weight:13},
-      {key:'priceChange',label:normalizeLflMethod(state.lflMethod)==='fisher'?(isEn()?'Fisher LFL Change':'Fisher LFL Değişimi'):(isEn()?'Weighted LFL Change':'Ağırlıklı LFL Değişimi'),value:r=>r.priceChange,display:r=>comparablePct(r.priceChange),type:'number',cls:'num',cellClass:r=>tablePriceClass(r.priceChange),weight:12},
+      {key:'qtyChange',label:isEn()?'Volume Change':'Hacim Değişimi',value:r=>r.qtyChange,display:r=>pct(r.qtyChange),change:'percent',formula:(ref,r)=>ref('currentQty')&&ref('previousQty')&&r.qtyChange!=null?`IF(${ref('previousQty')}>0,${ref('currentQty')}/${ref('previousQty')}-1,"")`:null,type:'number',cls:'num',cellClass:r=>tablePriceClass(r.qtyChange),weight:10},
+      {key:'currentFob',label:isEn()?`Current Weighted ${metricShortLabel()}`:`Güncel Ağırlıklı ${metricShortLabel()}`,value:r=>r.current.avg??r.current.byCurrency.USD?.avg??r.current.byCurrency.TRY?.avg,display:r=>moneySummary(r.current),summary:r=>r.current,type:'number',cls:'num',weight:13},
+      {key:'previousFob',label:isEn()?`Comparison Weighted ${metricShortLabel()}`:`Kıyas Ağırlıklı ${metricShortLabel()}`,value:r=>r.previous.avg??r.previous.byCurrency.USD?.avg??r.previous.byCurrency.TRY?.avg,display:r=>moneySummary(r.previous),summary:r=>r.previous,type:'number',cls:'num',weight:13},
+      {key:'priceChange',label:normalizeLflMethod(state.lflMethod)==='fisher'?(isEn()?'Fisher LFL Change':'Fisher LFL Değişimi'):(isEn()?'Weighted LFL Change':'Ağırlıklı LFL Değişimi'),value:r=>r.priceChange,display:r=>comparablePct(r.priceChange),change:'metric',type:'number',cls:'num',cellClass:r=>tablePriceClass(r.priceChange),weight:12},
     ];
+  }
+  function renderCustomCompare(a){
+    const scenarios=ensureComparisonScenarios(a),results=comparisonScenarioResults(a);if(!$('lflScenarioCards'))return;
+    $('lflCustomCompareTitle').textContent=isEn()?'Multi-dimensional Comparison · Independent Scenarios':'Çok Boyutlu Karşılaştırma · Bağımsız Senaryolar';
+    $('lflCustomCompareSubtitle').textContent=isEn()?'Compare different periods and portfolio scopes as separate weighted-average scenarios.':'Farklı dönem ve portföy kapsamlarını ayrı ağırlıklı ortalama senaryoları olarak yan yana karşılaştır.';
+    $('lflCustomCompareScope').textContent=isEn()?`Each row has independent seasons, date fields, month sets and portfolio filters. Weighted ${metricShortLabel()} is Σ(${metricShortLabel()} × Quantity) / Σ(Quantity); LFL uses only breakdown/currency pairs that exist in both periods, matching the main report. A scenario filter replaces the matching main filter.`:`Her satırın sezonları, tarih alanları, ay setleri ve portföy filtreleri bağımsızdır. Ağırlıklı ${metricShortLabel()} = Σ(${metricShortLabel()} × Quantity) / Σ(Quantity); LFL ana raporla aynı şekilde yalnız iki dönemde de bulunan kırılım/para birimi çiftlerini hesaba katar. Senaryo filtresi aynı ana filtrenin yerine geçer.`;
+    renderComparisonScenarioCards(a,results);
+    const columns=customCompareColumns();
     renderCpTable({tableId:'lflCustomCompareTable',viewName:'customCompare',columns,sourceRows:results,title:()=>$('lflCustomCompareTitle')?.textContent||(isEn()?'Independent LFL Comparisons':'Bağımsız LFL Karşılaştırmaları'),drillKey:'name',onDrill:r=>openLflPortfolioModal({title:r.name,currentRows:r.currentRows,previousRows:r.previousRows,currentSeason:r.currentSeason,compareSeason:r.compareSeason}),emptyText:isEn()?'Add at least one comparison scenario.':'En az bir karşılaştırma senaryosu ekle.'});
     const add=$('lflScenarioAddBtn');if(add){add.disabled=scenarios.length>=12;add.title=scenarios.length>=12?(isEn()?'Maximum 12 comparisons':'En fazla 12 karşılaştırma'):'';}
     const refresh=$('lflScenarioRefreshBtn');if(refresh){const label=refresh.querySelector('span');if(label)label.textContent=isEn()?'Refresh summaries':'Özetleri Yenile';refresh.disabled=state.loading||!scenarios.length;refresh.title=isEn()?'Reload the latest LFL data and recalculate every saved comparison with exactly the same periods and portfolio filters.':'En güncel LFL verisini yeniden yükle ve tüm kayıtlı karşılaştırmaları aynı dönem ve portföy filtreleriyle tekrar hesapla.';}
@@ -2469,11 +2590,11 @@
     {key:'buyer',label:'Buyer',value:r=>r.buyer||'',type:'text'},
     ...plmDetailColumns(),
     ...(state.showFabricDetails?fabricDetailColumns():[]),
-    {key:'fob',label:'FOB',value:r=>num(r.fob),display:r=>money(r.fob,currencyForRow(r)),type:'number',cls:'num'},
+    {key:'fob',label:'FOB',value:r=>num(r.fob),display:r=>money(r.fob,currencyForRow(r)),currency:r=>currencyForRow(r),type:'number',cls:'num'},
     // FOB dışı alan seçiliyse satırın o alandaki birim değeri de görünür (boş = değer/eşleşme yok).
-    ...(state.metric!==lflEngine.DEFAULT_METRIC?[{key:'lflMetricValue',label:metricShortLabel(),value:r=>lflEngine.metricValue(r,state.metric,state.cost.index),display:r=>{const v=lflEngine.metricValue(r,state.metric,state.cost.index);return metricMode()==='difference'?rateText(v):money(v,lflEngine.metricCurrency(state.metric,r));},type:'number',cls:'num'}]:[]),
-    {key:'quantity',label:isEn()?'Quantity':'Miktar',value:r=>num(r.quantity),display:r=>integer(r.quantity),type:'number',cls:'num'},
-    {key:'amount',label:isEn()?'Amount':'Tutar',value:r=>(num(r.fob)||0)*(num(r.quantity)||0),display:r=>money((num(r.fob)||0)*(num(r.quantity)||0),currencyForRow(r)),type:'number',cls:'num'},
+    ...(state.metric!==lflEngine.DEFAULT_METRIC?[{key:'lflMetricValue',label:metricShortLabel(),value:r=>lflEngine.metricValue(r,state.metric,state.cost.index),display:r=>{const v=lflEngine.metricValue(r,state.metric,state.cost.index);return metricMode()==='difference'?rateText(v):money(v,lflEngine.metricCurrency(state.metric,r));},excel:r=>{const v=num(lflEngine.metricValue(r,state.metric,state.cost.index));if(v==null)return {v:null};return {v,z:metricMode()==='difference'?xlFormats().rate:window.BLTableExport.currencyFormat(lflEngine.metricCurrency(state.metric,r))};},type:'number',cls:'num'}]:[]),
+    {key:'quantity',label:isEn()?'Quantity':'Miktar',value:r=>num(r.quantity),display:r=>integer(r.quantity),xf:'integer',total:'sum',type:'number',cls:'num'},
+    {key:'amount',label:isEn()?'Amount':'Tutar',value:r=>(num(r.fob)||0)*(num(r.quantity)||0),display:r=>money((num(r.fob)||0)*(num(r.quantity)||0),currencyForRow(r)),currency:r=>currencyForRow(r),formula:ref=>ref('fob')&&ref('quantity')?`${ref('fob')}*${ref('quantity')}`:null,type:'number',cls:'num'},
   ];}
   function updateFabricDetailsButton(){
     const btn=$('lflFabricDetailsBtn'),label=$('lflFabricDetailsBtnText');if(!btn)return;
@@ -2612,34 +2733,79 @@
     const a=compute();state.analysis=a;renderMetricControl(a);updatePortfolioAccessButtons(a);renderTrialImpact(a);renderKpis(a);renderInsights(a);renderSource();renderGroupTable(a);renderManufacturerVolumes(a);renderCustomCompare(a);syncAnalysisHeights();
     if(lflPortfolioModalState)renderLflPortfolioModal();saveFilters();
   }
-  function exportAnalysis(){
-    const a=state.analysis||compute();if(!window.XLSX){if(window.showToast)showToast('Excel kütüphanesi yüklenemedi.');return;}
-    const list=dim=>[...state.filters[dim]].sort().map(v=>displayFilterValue(dim,v)).join(', ')||'Tümü';
-    // MB Month zaten ay seçimidir; "MB Month Ayları" tekrarını önler.
-    const monthsHead=field=>normalizeDateField(field)==='inStore'?dateFieldLabel(field):(isEn()?`${dateFieldLabel(field)} Months`:`${dateFieldLabel(field)} Ayları`);
-    const filters=[['Güncel Sezon',a.currentSeason],[isEn()?`Current ${monthsHead(a.currentDateField)}`:`Güncel ${monthsHead(a.currentDateField)}`,list('currentMonth')],['Karşılaştırma Sezonu',a.compareSeason],[isEn()?`Comparison ${monthsHead(a.compareDateField)}`:`Karşılaştırma ${monthsHead(a.compareDateField)}`,list('compareMonth')],['Ülke',list('country')],['MAG',list('mag')],['MMYG',list('mmyg')],['Marka Müdürlükleri',list('brandDirectorate')],['Klasman',list('classification')],['Üretici',list('manufacturer')],['Buying Group',list('buyingGroup')],['Buyer',list('buyer')],['Kumaş Kategorisi',list('fabricCategory')],['Kumaşçı Ülkesi',list('fabricSupplierCountry')],['Kumaşçı',list('fabricSupplier')],['Kumaş Tipi',list('kumasTipi')],['İplik No',list('iplikNo')],['Gramaj',list('fabricWeight')],['Karışım',list('karisim')]];
-    const kpiRows=[];for(const currency of ['TRY','USD']){if(a.current.byCurrency[currency])kpiRows.push([`${a.currentSeason} ${weightedMetricLabel()}`,a.current.byCurrency[currency].avg,currency]);if(a.previous.byCurrency[currency])kpiRows.push([`${a.compareSeason} ${weightedMetricLabel()}`,a.previous.byCurrency[currency].avg,currency]);}
-    const changeHead=`${metricChangeLabel()}${metricMode()==='difference'?' (Δ)':' %'}`;
-    kpiRows.push([isEn()?'Comparison Field':'Kıyas Alanı',metricLabel(),''],['NON-DTR',state.excludeNonDtr?(isEn()?'Excluded from calculation':'Hesaplamadan çıkarıldı'):(isEn()?'Included in calculation':'Hesaplamaya dahil'),''],[isEn()?'LFL Method':'LFL Yöntemi',normalizeLflMethod(a.lflMethod)==='fisher'?'Fisher LFL':(isEn()?'Weighted average':'Ağırlıklı ortalama'),''],[changeHead,a.priceChange,''],[`${changeHead} · ${isEn()?'Weighted average':'Ağırlıklı ortalama'}`,a.weightedPriceChange,''],[`${changeHead} · Fisher LFL`,a.fisherPriceChange,''],[`${a.currentSeason} Sipariş Sayısı`,a.current.orders,''],[`${a.currentSeason} Model Sayısı`,a.current.models,''],[`${a.currentSeason} Ürün Adedi`,a.current.qty,'']);
-    if(a.current.hasDtrBreakdown)kpiRows.push([`${a.currentSeason} DTR Sipariş Sayısı`,a.current.dtrOrders.dtr,''],[`${a.currentSeason} NON-DTR Sipariş Sayısı`,a.current.dtrOrders.nonDtr,'']);
-    kpiRows.push([`${a.compareSeason} Sipariş Sayısı`,a.previous.orders,''],[`${a.compareSeason} Model Sayısı`,a.previous.models,''],[`${a.compareSeason} Ürün Adedi`,a.previous.qty,'']);
-    if(a.previous.hasDtrBreakdown)kpiRows.push([`${a.compareSeason} DTR Sipariş Sayısı`,a.previous.dtrOrders.dtr,''],[`${a.compareSeason} NON-DTR Sipariş Sayısı`,a.previous.dtrOrders.nonDtr,'']);
-    if(trialActiveCount()){
-      const impact=trialImpactFor(a);
-      kpiRows.push(['Trial Model Sayısı',impact.trialModels,''],['Trial Ürün Adedi',impact.trialQty,''],['Gerçek LFL %',impact.baselineLfl,''],['Trial Sonrası LFL %',impact.simulatedLfl,''],['Net Trial Etkisi (puan)',impact.lflPointImpact,'']);
-    }
-    const fxRows=fxRateReport(a);
-    const summaryRows=[['LFL Analiz Özeti','Değer','Para Birimi'],['Kaynak Dosya',state.source||'',''],...filters.map(r=>[...r,'']),[],['KPI','Değer','Para Birimi'],...kpiRows,...(fxRows.length?[[],['Ülke / Ay Bazlı USD Kuru','Değer','Döviz'],...fxRows.flatMap(x=>x.points.map(p=>[`${x.country} · ${monthLabel(p.requested)}`,p.rate,x.currency]))]:[])];
-    const groupRows=[[breakdownLabel(a.groupBy),comparisonColumnHeader(a.currentPeriod,weightedMetricLabel()),comparisonColumnHeader(a.comparePeriod,weightedMetricLabel()),changeHead,isEn()?'Quantity':'Adet',isEn()?'Orders':'Sipariş'],...a.groups.map(g=>[g.key,moneySummary(g.current),moneySummary(g.previous),g.priceChange,g.qty,g.orders])];
-    const scenarioRows=comparisonScenarioResults(a),customRows=[['Karşılaştırma','Portföy Kapsamı','Güncel Dönem','Kıyas Dönemi','Güncel Adet','Kıyas Adet','Hacim Değişimi %','Güncel Sipariş','Kıyas Sipariş',isEn()?`Current ${weightedMetricLabel()}`:`Güncel ${weightedMetricLabel()}`,isEn()?`Comparison ${weightedMetricLabel()}`:`Kıyas ${weightedMetricLabel()}`,`LFL ${changeHead}`],...scenarioRows.map(row=>[row.name,scenarioScopeLabel(row),scenarioPeriodLabel(row.currentSeason,row.currentMonths,row.currentDateField),scenarioPeriodLabel(row.compareSeason,row.compareMonths,row.compareDateField),row.currentQty,row.previousQty,row.qtyChange,row.currentOrders,row.previousOrders,moneySummary(row.current),moneySummary(row.previous),row.priceChange])];
-    const fabricExcelHead=state.showFabricDetails?['Kumaş Kategorisi','Kumaşçı Ülkesi','Kumaşçı','Kumaş Tipi','İplik No','Gramaj','Karışım',isEn()?'Fabric Info Source':'Kumaş Bilgi Kaynağı']:[];
-    const plmExcelHead=[isEn()?'PLM Fabric':'PLM Kumaş','PLM Artwork'];
-    const detailHead=['Tür','Order Code','Model','MAG','MMYG','Klasman','Sezon','OPD','Ex-F.','MB Date','Üretici','Ülke','Buying Group','Buyer',...plmExcelHead,...fabricExcelHead,'FOB','Para Birimi','Quantity','Weighted Amount'];
-    const excelDate=iso=>{const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):iso;};
-    const fabricExcelValues=r=>[r.plmFabric||'',plmArtworkText(r),...(state.showFabricDetails?[r.fabricCategory,r.fabricSupplierCountry,r.fabricSupplier,r.kumasTipi,r.iplikNo,r.fabricWeight,r.karisim,r.fabricInfoSource||'']:[])];
-    const rowToExcel=r=>[r.isTrial?'TRIAL':'GERÇEK',String(r.orderCode||'').replace(/\.(?=\d{3}(?:\D|$))/g,''),r.modelName,r.mag,r.mmyg,r.classification,r.season,excelDate(r.opd),excelDate(r.exFactory),excelDate(r.inStore),r.manufacturer,r.country,r.buyingGroup,r.buyer,...fabricExcelValues(r),r.fob,currencyForRow(r),r.quantity,r.fob*r.quantity];
-    const currentDetailRows=[detailHead,...a.currentRows.map(rowToExcel)],compareDetailRows=[detailHead,...a.compareRows.map(rowToExcel)];
-    const wb=XLSX.utils.book_new(),ws1=XLSX.utils.aoa_to_sheet(summaryRows),ws2=XLSX.utils.aoa_to_sheet(groupRows),wsCustom=XLSX.utils.aoa_to_sheet(customRows),ws3=XLSX.utils.aoa_to_sheet(currentDetailRows),ws4=XLSX.utils.aoa_to_sheet(compareDetailRows);ws1['!cols']=[{wch:34},{wch:30},{wch:14}];ws2['!cols']=[{wch:30},...Array(5).fill({wch:18})];wsCustom['!cols']=[{wch:28},{wch:42},{wch:30},{wch:30},...Array(8).fill({wch:18})];const fabricDetailCols=state.showFabricDetails?[{wch:20},{wch:20},{wch:24},{wch:18},{wch:14},{wch:12},{wch:26}]:[];const detailCols=[{wch:10},{wch:15},{wch:28},{wch:13},{wch:13},{wch:18},{wch:10},{wch:13},{wch:13},{wch:13},{wch:25},{wch:16},{wch:18},{wch:18},...fabricDetailCols,{wch:12},{wch:12},{wch:12},{wch:16}];ws3['!cols']=detailCols;ws4['!cols']=detailCols;[ws3,ws4].forEach(ws=>{const range=ws['!ref']?XLSX.utils.decode_range(ws['!ref']):null;if(!range)return;for(let r=1;r<=range.e.r;r++){const idCell=ws[XLSX.utils.encode_cell({r,c:1})];if(idCell){idCell.t='s';idCell.v=String(idCell.v??'');idCell.z='@';}for(const c of [7,8,9]){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell&&cell.t==='d')cell.z='dd.mm.yy';}}});XLSX.utils.book_append_sheet(wb,ws1,'Özet');XLSX.utils.book_append_sheet(wb,ws2,'Grup Analizi');XLSX.utils.book_append_sheet(wb,wsCustom,'Bağımsız Kıyaslar');XLSX.utils.book_append_sheet(wb,ws3,'Seçili Portföy');XLSX.utils.book_append_sheet(wb,ws4,'Kıyas Portföyü');const d=new Date(),p=n=>String(n).padStart(2,'0');XLSX.writeFile(wb,`LFL_Analizi_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.xlsx`);
+  /* LFL Analizi çalışma kitabı: tablolarla aynı tipli hücre kuralı ve BL teması.
+     Özet sayfası filtre/KPI/kur; Grup ve Bağımsız Kıyas sayfaları ekrandaki sütun
+     tanımlarını (formül + toplam dahil); portföy sayfaları detay sütunlarını kullanır. */
+  let lflAnalysisExportBusy=false;
+  async function exportAnalysis(){
+    if(lflAnalysisExportBusy)return;lflAnalysisExportBusy=true;
+    try{
+      const a=state.analysis||compute(),T=(tr,en)=>isEn()?en:tr,F=xlFormats(),BT=window.BLTableExport;
+      const list=dim=>[...state.filters[dim]].sort().map(v=>displayFilterValue(dim,v)).join(', ')||T('Tümü','All');
+      // MB Month zaten ay seçimidir; "MB Month Ayları" tekrarını önler.
+      const monthsHead=field=>normalizeDateField(field)==='inStore'?dateFieldLabel(field):T(`${dateFieldLabel(field)} Ayları`,`${dateFieldLabel(field)} Months`);
+      const text=value=>({v:value==null||value===''?null:String(value)});
+      const count=value=>{const n=num(value);return n==null?{v:null}:{v:n,z:F.integer};};
+      const moneyCell=(value,currency)=>{const n=num(value);return n==null?{v:null}:{v:n,z:metricMode()==='difference'?F.rate:BT.currencyFormat(currency)};};
+      const row=(label,cell,unit='')=>({label,cell,unit});
+      const heading=(label,unit)=>({label,cell:{v:T('Değer','Value'),heading:true},unit,heading:true});
+      const filters=[
+        [T('Güncel Sezon','Current Season'),a.currentSeason],[T(`Güncel ${monthsHead(a.currentDateField)}`,`Current ${monthsHead(a.currentDateField)}`),list('currentMonth')],
+        [T('Karşılaştırma Sezonu','Comparison Season'),a.compareSeason],[T(`Karşılaştırma ${monthsHead(a.compareDateField)}`,`Comparison ${monthsHead(a.compareDateField)}`),list('compareMonth')],
+        [T('Ülke','Country'),list('country')],['MAG',list('mag')],['MMYG',list('mmyg')],[T('Marka Müdürlükleri','Brand Directorates'),list('brandDirectorate')],
+        [T('Klasman','Classification'),list('classification')],[T('Üretici','Manufacturer'),list('manufacturer')],['Buying Group',list('buyingGroup')],['Buyer',list('buyer')],
+        [T('Kumaş Kategorisi','Fabric Category'),list('fabricCategory')],[T('Kumaşçı Ülkesi','Fabric Supplier Country'),list('fabricSupplierCountry')],[T('Kumaşçı','Fabric Supplier'),list('fabricSupplier')],
+        [T('Kumaş Tipi','Fabric Type'),list('kumasTipi')],[T('İplik No','Yarn Count'),list('iplikNo')],[T('Gramaj','Weight (GSM)'),list('fabricWeight')],[T('Karışım','Composition'),list('karisim')],
+      ].map(([label,value])=>row(label,text(value)));
+      const changeHead=metricChangeLabel(),kpis=[];
+      for(const currency of ['TRY','USD']){
+        if(a.current.byCurrency[currency])kpis.push(row(`${a.currentSeason} ${weightedMetricLabel()}`,moneyCell(a.current.byCurrency[currency].avg,currency),currency));
+        if(a.previous.byCurrency[currency])kpis.push(row(`${a.compareSeason} ${weightedMetricLabel()}`,moneyCell(a.previous.byCurrency[currency].avg,currency),currency));
+      }
+      kpis.push(row(T('Kıyas Alanı','Comparison Field'),text(metricLabel())),
+        row('NON-DTR',text(state.excludeNonDtr?T('Hesaplamadan çıkarıldı','Excluded from calculation'):T('Hesaplamaya dahil','Included in calculation'))),
+        row(T('LFL Yöntemi','LFL Method'),text(normalizeLflMethod(a.lflMethod)==='fisher'?'Fisher LFL':T('Ağırlıklı ortalama','Weighted average'))),
+        row(changeHead,lflChangeCell(a.priceChange,'metric')),
+        row(`${changeHead} · ${T('Ağırlıklı ortalama','Weighted average')}`,lflChangeCell(a.weightedPriceChange,'metric')),
+        row(`${changeHead} · Fisher LFL`,lflChangeCell(a.fisherPriceChange,'metric')));
+      const scopeRows=(season,sum)=>{
+        const out=[row(T(`${season} Sipariş Sayısı`,`${season} Orders`),count(sum.orders)),row(T(`${season} Model Sayısı`,`${season} Models`),count(sum.models)),row(T(`${season} Ürün Adedi`,`${season} Units`),count(sum.qty))];
+        if(sum.hasDtrBreakdown)out.push(row(T(`${season} DTR Sipariş Sayısı`,`${season} DTR Orders`),count(sum.dtrOrders.dtr)),row(T(`${season} NON-DTR Sipariş Sayısı`,`${season} NON-DTR Orders`),count(sum.dtrOrders.nonDtr)));
+        return out;
+      };
+      kpis.push(...scopeRows(a.currentSeason,a.current),...scopeRows(a.compareSeason,a.previous));
+      if(trialActiveCount()){
+        const impact=trialImpactFor(a),points=num(impact.lflPointImpact);
+        kpis.push(row(T('Trial Model Sayısı','Trial Models'),count(impact.trialModels)),row(T('Trial Ürün Adedi','Trial Units'),count(impact.trialQty)),
+          row(T('Gerçek LFL','Actual LFL'),lflChangeCell(impact.baselineLfl,'metric')),row(T('Trial Sonrası LFL','LFL after Trial'),lflChangeCell(impact.simulatedLfl,'metric')),
+          row(T('Net Trial Etkisi (puan)','Net Trial Impact (points)'),points==null?{v:null}:{v:points,z:'+0.00;-0.00;0.00'}));
+      }
+      const fx=fxRateReport(a).flatMap(report=>report.points.map(point=>row(`${report.country} · ${monthLabel(point.requested)}`,{v:point.rate,z:'#,##0.0000'},report.currency)));
+      const summaryRows=[row(T('Kaynak Dosya','Source File'),text(state.source)),...filters,heading('KPI',T('Para Birimi','Currency')),...kpis,...(fx.length?[heading(T('Ülke / Ay Bazlı USD Kuru','USD Rate by Country / Month'),T('Döviz','Currency')),...fx]:[])];
+      const summaryColumns=[
+        {key:'label',label:T('LFL Analiz Özeti','LFL Analysis Summary'),excel:r=>({v:r.label,...(r.heading?{heading:true}:{})}),exportWidth:42},
+        {key:'value',label:T('Değer','Value'),excel:r=>r.cell||{v:null},exportWidth:32},
+        {key:'unit',label:T('Para Birimi','Currency'),excel:r=>({v:r.unit||null,...(r.heading?{heading:true}:{})}),exportWidth:16},
+      ];
+      const customColumns=customCompareColumns(),qtyChangeIndex=customColumns.findIndex(col=>col.key==='qtyChange');
+      customColumns.splice(qtyChangeIndex+1,0,
+        {key:'currentOrders',label:T('Güncel Sipariş','Current Orders'),value:r=>r.currentOrders,type:'number',integer:true,weight:10},
+        {key:'previousOrders',label:T('Kıyas Sipariş','Comparison Orders'),value:r=>r.previousOrders,type:'number',integer:true,weight:10});
+      const portfolioColumns=detailColumns(),fobIndex=portfolioColumns.findIndex(col=>col.key==='fob');
+      portfolioColumns.splice(fobIndex+1,0,{key:'currency',label:T('Para Birimi','Currency'),value:r=>currencyForRow(r),type:'text',exportWidth:12});
+      const d=new Date(),p=n=>String(n).padStart(2,'0');
+      const ok=await writeLflWorkbook({fileName:`${T('LFL_Analizi','LFL_Analysis')}_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}`,sheets:[
+        {name:T('Özet','Summary'),columns:summaryColumns,rows:summaryRows,totals:false,autoFilter:false},
+        {name:T('Grup Analizi','Group Analysis'),columns:groupTableColumns(a),rows:a.groups},
+        {name:T('Bağımsız Kıyaslar','Independent Comparisons'),columns:customColumns,rows:comparisonScenarioResults(a)},
+        {name:T('Seçili Portföy','Selected Portfolio'),columns:portfolioColumns,rows:a.currentRows},
+        {name:T('Kıyas Portföyü','Comparison Portfolio'),columns:portfolioColumns,rows:a.compareRows},
+      ]});
+      if(ok&&window.showToast)showToast(T('LFL analizi Excel’e aktarıldı.','LFL analysis exported to Excel.'));
+    }catch(err){
+      console.warn('LFL analysis export failed:',err);
+      if(window.showToast)showToast(isEn()?`Excel export failed: ${err?.message||err}`:`Excel’e aktarılamadı: ${err?.message||err}`,{kind:'error'});
+    }finally{lflAnalysisExportBusy=false;}
   }
   /* İlk yükleme sırasında LFL ekranı boş kontrollerle açılmaz: ortak bekleme
      durumu (Biliyor muydunuz? kartlarıyla) gösterilir; veri gelince ekran çizilir. */
@@ -2760,7 +2926,7 @@
     values(field){const rowKey=field==='category'?'classification':field==='inStoreMonth'?'inStoreMonth':field;return unique((state.serverRows||[]).map(row=>norm(row&&row[rowKey])).filter(isUsableValue)).sort(BLBusinessRules.compareChronologicalValues);},
     async ensureLoaded(){if(!state.serverRows.length&&!state.loading)await load(false);return this.values('category');}
   };
-  window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
+  window.__lflTest={countryCurrency,countryIdentity,dimensionIdentity,resolveDimensionLabel,normalizeDateField,rowPeriodMonth,comparisonColumnHeader,dateFieldLabel,filterRows,fxRateReport,selectedFxMonths,dtrTypeForRow,summary,dtrScopeText,manufacturerVolumes,customCompareValue,customCompareOptionsFromRows,customComparisonRows,multiComparisonRows,quantityTotal,uniqueOrderCount,groupValue,breakdownValue,breakdownDimLabel,breakdownDims:()=>[...BREAKDOWN_DIMS,...new Set(state.breakdown.filter(isAsasBreakdownDim))],filterDims:()=>[...FILTER_DIMS],fabricDetailColumns,detailColumns,showFabricDetails:()=>!!state.showFabricDetails,matchesSearch,pct,comparablePct,money,moneySummary,lflSummaryCell,lflChangeCell,columnExcelCell,metricBetween,comparablePeriodRows,comparableMetricBetweenRows,fisherChangeRows,normalizeLflMethod,lflAnalysisCacheKey,setLflMethodForTest:value=>{state.lflMethod=normalizeLflMethod(value);},fobChangeKpi,normalizeComparisonScenario,freezeScenarioScope,scenarioComparisonResult,scenarioResultCacheKey,cachedScenarioComparisonResult,scenarioPeriodLabel,scenarioScopeLabel,scenarioDateField,refreshComparisonScenarios,trialScope,trialDraftFromModel,trialValidation,trialValidationDetails,trialScopeNotices,trialRowFrom,trialImpactFor,trialConfiguredCount,trialActiveCount,openTrialPanel,
     metricLabel,metricChangeLabel,moneySummary,comparablePct,metricCoverage,lflAnalysisCacheKey,
     // Test kancası: çizim yapmadan kıyas alanını ve FOB Sonrası satırlarını uygular.
     applyMetricForTest(key,costRows=null){state.metric=lflEngine.normalizeMetric(key);state.cost=costRows?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(costRows),rows:costRows.length}:EMPTY_COST();invalidateMetricCaches();},loadTrialPlmDetails,setExcludeNonDtrForTest(value){state.excludeNonDtr=value===true;invalidateMetricCaches();}};

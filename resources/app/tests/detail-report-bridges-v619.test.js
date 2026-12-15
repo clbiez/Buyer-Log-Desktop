@@ -60,5 +60,7 @@ test('v6.19 LFL detail variants show images and preserve links on screen and in 
   assert.match(LFL, /window\.BLDetailImages\.buildIndex\(\)/);
   assert.match(LFL, /window\.BLDetailLinks\?\.cellHtml\?\./);
   assert.match(LFL, /window\.BLDetailLinks\?\.urlFor\?\./);
-  assert.match(LFL, /cell\.l=\{Target:bridge/);
+  // Excel bağlantısı tipli hücre üzerinden: lflSheetSpec bağlantıyı taşır, BLTableExport.writeExcelJsSheet
+  // onu ExcelJS {text,hyperlink} olarak yazar (davranış testi: table-export-typed-cells-v20261215).
+  assert.match(LFL, /if\(bridge\)cell\.link=bridge/);
 });

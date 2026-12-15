@@ -71,6 +71,8 @@
       columns:selectedColumns,
       columnLabel:typeof options.header==='function'?options.header:column=>column?.label||column?.k||'',
       cellText:typeof options.value==='function'?(column,row,rowIndex)=>options.value(row,column,rowIndex):undefined,
+      // İsteğe bağlı tipli hücre (sayı/para/yüzde): Excel'e metin değil sayı gider.
+      cellValue:typeof options.cellValue==='function'?(column,row,rowIndex)=>options.cellValue(row,column,rowIndex):undefined,
     });
   }
 
@@ -251,7 +253,7 @@
     const matrix=buildMatrix({
       rows:data.rows,columns:data.columns,range:data.range,
       rowId:entry.config.rowId,columnId:entry.config.columnId,
-      header:entry.config.header,value:entry.config.value,exporter:entry.config.exporter,
+      header:entry.config.header,value:entry.config.value,cellValue:entry.config.cellValue,exporter:entry.config.exporter,
     });
     if(!matrix)return false;
     event?.preventDefault?.();

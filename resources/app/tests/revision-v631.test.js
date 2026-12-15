@@ -70,7 +70,9 @@ test('v6.31 keeps Colour Code as text in every principal Excel export path', () 
   assert.match(app, /c\.k==='plmId'\|\|c\.k==='colourCode'/);
   assert.match(app, /directTextHeaders=new Set\(\['Renk Kod','Colour Code','Color Code'/);
   assert.match(read('server/workers/excel-worker.js'), /h === 'Renk Kod' \|\| h === 'Colour Code' \|\| h === 'Color Code'/);
-  assert.match(read('public/lfl.js'), /colourCode.*numFmt='@'/s);
+  // LFL: kod alanları tipli hücrede '@' biçimiyle yazılır (davranış testi: lfl-typed-export-v20261215).
+  assert.match(read('public/lfl.js'), /LFL_CODE_KEYS=new Set\(\[[^\]]*'colourCode'/);
+  assert.match(read('public/lfl.js'), /LFL_CODE_KEYS\.has\(col\.key\)\)\{[^\n]*?z:'@'\};\}/);
 });
 
 test('v6.31 removes the PLM Source Folder update feature', () => {

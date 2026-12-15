@@ -10784,6 +10784,7 @@ window.BLTableFramework={
       range:config.range===true,
       hasExpandedRows:config.hasExpandedRows === true,
     });
+    if(typeof config.copyText==='function')registerFrameworkGridClipboard(config);
   },
   renderColumnPanel(tableKey,panel,rerender){renderColPanel(tableKey,panel,rerender);},
   clearFilters(tableKey){if(state.colFilters[tableKey])state.colFilters[tableKey]={};closeHeaderFilter();},
@@ -10794,6 +10795,41 @@ window.BLTableFramework={
   isFrozen(tableKey){return Boolean(getFreeze(tableKey).left);},
 };
 
+/* Ortak tablo çatısındaki salt-okunur rapor tabloları (ör. LFL) Excel gibi
+   hücre/aralık seçimi ve Ctrl+C alır. Eskiden bu tablolar kopyalama kaydına
+   bağlı değildi: tarayıcının ham kopyası başlıksız, koyu tema renkli ve
+   "$ 3,28" gibi METİN hücreler üretiyordu. Rapor tablosu dışarıya rapor
+   olarak yapıştırıldığı için çok hücreli kopya başlıkla gelir; tek hücre
+   yalnız değerdir. Sayı/para/yüzde config.copyValue ile tipli gider. */
+const FRAMEWORK_CLIPBOARD_TABLES=new Set();
+function registerFrameworkGridClipboard(config){
+  if(!window.BLGridClipboard||!config.tableId)return;
+  const tableId=config.tableId;FRAMEWORK_CLIPBOARD_TABLES.add(tableId);
+  window.BLGridClipboard.register(tableId,{
+    label:()=>typeof config.copyLabel==='function'?config.copyLabel():(config.copyLabel||''),
+    isActive:()=>{const table=document.getElementById(tableId);return Boolean(table&&table.isConnected&&table.getClientRects().length);},
+    rows:table=>table?._blRenderedRows||[],
+    columns:table=>table?._blRenderedColumns||visibleCols(config.tableKey),
+    rowId:row=>row?._id,
+    columnId:column=>column?.k,
+    // Çok satırlı başlık ("W6 FOB\nEylül 2026") tek hücrede okunur kalsın.
+    header:column=>String(column?.label??column?.k??'').split(/\n+/).map(part=>part.trim()).filter(Boolean).join(' · '),
+    value:(row,column)=>config.copyText(column,row),
+    cellValue:typeof config.copyValue==='function'?(row,column)=>config.copyValue(column,row):undefined,
+    exporter:BLTableExport,
+    // Aynı sayfada birden çok rapor tablosu olabilir: Ctrl+C en son seçilen tabloyu kopyalar.
+    selectionChanged:size=>{if(size)FRAMEWORK_CLIPBOARD_TABLES.forEach(id=>{if(id!==tableId)window.BLGridClipboard.clear(id);});},
+    copy:async (matrix,range,_state,options={})=>{
+      const size=window.BLGridClipboard.selectionSize(range),includeHeaders=options.includeHeaders===true||size.cells>1;
+      const payload=window.BLGridClipboard.serialize(matrix,BLTableExport,{includeHeaders});
+      const ok=await copyRichToClipboard(payload.html,payload.plain);
+      window.BLGridClipboard.diagnostics.record({module:config.tableKey,operation:'copy',selection:size,includeHeaders,transport:'rich',ok});
+      if(!ok)showToast(appLang==='en'?'Copy failed.':'Kopyalama başarısız.',{kind:'error',history:false});
+      else showToast(appLang==='en'?`${size.label} cells copied${includeHeaders?' with headers':''}.`:`${size.label} hücre${includeHeaders?' başlıklarıyla':''} kopyalandı.`);
+      return ok;
+    },
+  });
+}
 // ---------- clipboard copy (with headers AND formatting) ----------
 async function copyRichToClipboard(html, plain){
   try{
@@ -10866,9 +10902,9 @@ function buildTSV(tableKey, rows, computeFn){
    "Copy" ve "Excel'e Aktar" ikisi de bu tek paletten okur. Böylece CP ile
    Orders arasında da fark kalmaz.
    =================================================================== */
-const EXPORT_LIGHT_BODY_FG   = '#101828';
-const EXPORT_LIGHT_HEADER_BG = '#F2F4F7';
-const EXPORT_LIGHT_HEADER_FG = '#54595F';
+const EXPORT_LIGHT_BODY_FG   = BLTableExport.PALETTE.bodyFg;
+const EXPORT_LIGHT_HEADER_BG = BLTableExport.PALETTE.headerBg;
+const EXPORT_LIGHT_HEADER_FG = BLTableExport.PALETTE.headerFg;
 function exportSemanticPalette(c,r,cf){
   let bg='', color='', bold=false;
   if(!c||!r) return {bg,color,bold};
