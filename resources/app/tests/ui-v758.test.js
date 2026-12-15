@@ -28,7 +28,8 @@ test('v7.60 · Sync Status gerçek DB dosyasını salt okunur gösterir ve ayar 
   assert.match(APP, /q\.localDbPath/); assert.match(APP, /q\.sharedSyncRoot/);
   assert.doesNotMatch(APP, /data-db-folder|data-db-save|addEditableSyncDbFolder/);
   assert.match(SERVER, /localDb\.moveTo\(dbFolder\)/); assert.match(SERVER, /localDb\.setFolder\(path\.dirname\(configuredLocalDbPath\)\)/);
-  assert.match(APP, /const KOL_QUICK_DIMS = KOL_COLS\.filter/); assert.match(APP, /currentKolQuickDims/); assert.match(APP, /i-settings/);
+  // 2026-12-15: hızlı filtre ayarları tablonun tüm filtrelenebilir sütunlarını (türetilmiş fiyat sütunları dahil) Alanlar başlıklarıyla listeler.
+  assert.match(APP, /function kolQuickFilterCatalog\(\)\{\s*const seen=new Set\(\);\s*const out=tableViewGroupCatalog\('koleksiyon'\)/); assert.match(APP, /if\(KOL_FILTERABLE_SYNTHETIC_KEYS\.includes\(key\)\)return true;/); assert.match(APP, /i-settings/);
   /* v7.81 — rozet salt okunur: kapsam artık yeniden atanmıyor (const) ve
      çift tıklamayla kişisel ufuk açma yolu kaldırıldı. */
   assert.match(APP, /const scope=horizonBadgeScope/);
@@ -36,7 +37,7 @@ test('v7.60 · Sync Status gerçek DB dosyasını salt okunur gösterir ve ayar 
   assert.doesNotMatch(CSS, /\.horizonBadge\.isCollapsed|horizonBadgeLink|horizonBadgeToggle/);
   require('./helpers/manifest-css').assertReset();
   assert.doesNotMatch(read('public/index.html'), /id="(?:cp|orders|lfl|backlog)HorizonBadge" hidden/);
-  assert.match(CSS, /\.quickFilterEditorList\{[^}]*grid-template-columns:repeat\(3/);
+  assert.match(CSS, /\.quickFilterFieldsMenu \.tableFieldsChecks\{grid-template-columns:104px;\}/);
 });
 
 test('v7.60 · yerel DB klasörü Sync klasörü olmadan da kaydedilebilir', async t => {

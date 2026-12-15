@@ -1244,14 +1244,6 @@ html[data-ui-system="manifest"] .kpiGroupEdit:hover {color:var(--ui-text) !impor
 }
 html[data-ui-system="manifest"] .kpiGroupMore {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .quickFilterEditorHelp {line-height:1.45
-}
-html[data-ui-system="manifest"] .quickFilterEditorItem {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .quickFilterEditorItem:hover {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important
-}
-html[data-ui-system="manifest"] .quickFilterEditorItem input {accent-color:var(--ui-accent)
-}
 html[data-ui-system="manifest"] .presetShareHelp {line-height:1.45;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .presetShareUser {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-sm) !important
@@ -1354,20 +1346,6 @@ html[data-ui-system="manifest"] .modelImageSilentToggle small {color:var(--ui-te
 html[data-ui-system="manifest"] .modelImageLimitDanger .danger {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .modelImageLimitStatus {color:var(--ui-text-muted) !important;font-size:var(--ui-font-xs) !important
-}
-html[data-ui-system="manifest"] .qfgSub {color:var(--ui-text-muted) !important;font-size:var(--ui-font-sm) !important;line-height:1.5
-}
-html[data-ui-system="manifest"] .qfgRow:hover {background:var(--ui-surface-soft) !important
-}
-html[data-ui-system="manifest"] .qfgRow span {font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .qfgRow em {font-style:normal !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .qfgNote {color:var(--ui-text-muted) !important;font-size:var(--ui-font-sm) !important
-}
-html[data-ui-system="manifest"] .qfgAdd {font-size:var(--ui-font-sm) !important;color:var(--ui-text-muted) !important
-}
-html[data-ui-system="manifest"] .qfgAdd select {background:var(--ui-surface) !important;color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important
 }
 html[data-ui-system="manifest"] .panel {background:var(--ui-surface) !important
 }
@@ -8431,6 +8409,20 @@ html[data-ui-system="manifest"] .kolSpreadsheetFilterSort button {background:var
 }
 html[data-ui-system="manifest"] .kolSpreadsheetFilterSort button:hover {color:var(--ui-accent) !important;background:var(--ui-selected) !important
 }
+html[data-ui-system="manifest"] .kolApprovalFilter {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .kolApprovalFilterLabel,html[data-ui-system="manifest"] .kolCompactFilterHead {color:var(--ui-text-muted) !important;font:700 var(--ui-font-2xs)/1.2 var(--ui-font-heading) !important;letter-spacing:.06em;text-transform:uppercase
+}
+html[data-ui-system="manifest"] .kolApprovalOption,html[data-ui-system="manifest"] .kolCompactFilterField {border:0 !important;border-radius:var(--ui-radius) !important;background:var(--ui-surface) !important;color:var(--ui-text) !important;font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .kolApprovalOption b,html[data-ui-system="manifest"] .kolCompactFilterField b {color:var(--ui-text-muted) !important;font:600 var(--ui-font-2xs)/1 var(--ui-font-mono) !important
+}
+html[data-ui-system="manifest"] .kolApprovalOption:hover,html[data-ui-system="manifest"] .kolCompactFilterField:hover {color:var(--ui-accent) !important;background:var(--ui-selected) !important
+}
+html[data-ui-system="manifest"] .kolApprovalOption[aria-pressed="true"],html[data-ui-system="manifest"] .kolCompactFilterField.filterActive {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .kolApprovalOption[aria-pressed="true"] b {color:var(--ui-selected-ink) !important
+}
 html[data-ui-system="manifest"] #view-koleksiyon.kolSpreadsheetWorkspace #kolTable tbody tr.kolModelGroupParent {
   border-top:0 !important
 }
@@ -13717,6 +13709,10 @@ html[data-ui-system="manifest"] .tableFieldsIcon.isFx {color:var(--ui-accent) !i
 html[data-ui-system="manifest"] .tableFieldsIcon.isDanger:hover {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .tableFieldsFoot {border-top:0 !important
+}
+html[data-ui-system="manifest"] .tableFieldsFootNote {color:var(--ui-text-muted) !important;font:500 var(--ui-font-2xs)/1.35 var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .quickFilterFieldsMenu .tableFieldsCheck input:disabled {cursor:not-allowed;opacity:.45
 }
 html[data-ui-system="manifest"] .colPanel,html[data-ui-system="manifest"] .colFilterPanel {background:var(--ui-surface) !important;color:var(--ui-text) !important
 }

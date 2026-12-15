@@ -33,8 +33,10 @@ function collectionContext(){
   const helpers=between('const KOL_MONTHS_TR=', '// ===================== Collection In-Store period picker');
   const selections=between('function kolCanonicalFilterSelection(', 'function kolFilterValue(');
   const filterValue=between('function kolFilterValue(', 'function kolFilterMeta(');
+  // 2026-12-15: başlık filtresi, hızlı filtre ve Aktif Filtreler tek gösterim eşlemesini kullanır.
+  const filterDisplay=between('function kolFilterMeta(', '/* Structured Fabric Card facets.');
   const compare=between('function kolCompareRowsForActiveSort(', 'function kolGroupMembersIndex(');
-  vm.runInContext(helpers+selections+filterValue+compare,ctx);
+  vm.runInContext(helpers+selections+filterValue+filterDisplay+compare,ctx);
   return ctx;
 }
 test('MB month keys and labels are locale-independent for filters',()=>{
@@ -82,13 +84,24 @@ test('MB month sorting and filter/quick-filter UIs use stable period keys',()=>{
   assert.equal(compare({inStoreMonth:'TEMMUZ 2027'},{inStoreMonth:'JULY 2027'},[]),0);
   const header=between('function openKolHeaderFilter(','document.getElementById(\'kolClearColFiltersBtn\')');
   assert.match(header,/const monthFacet=key==='inStoreMonth'/);
-  assert.match(header,/kolMonthDisplay\(raw\)/);
+  assert.match(header,/display:kolFilterDisplayValue\(key,raw\)/);
   assert.match(header,/rawByDisplay\.get\(v\)/);
   const quick=between('function renderKolQuickFilters(){','\/\/ ================= PRICING PREFLIGHT');
-  assert.match(quick,/kolFilterValue\(r,dim\.key\)/);
-  assert.match(quick,/kolMonthDisplay\(val\)/);
+  // Sayım, sütun filtresinin okuyucusuyla yapılır (sütun çözümü başlık başına bir kez).
+  assert.match(quick,/const valueOf = kolFilterValueReader\(dim\.key\);/);
+  assert.match(quick,/scoped\.forEach\(r=>\{ const v = valueOf\(r\) \|\| '—';/);
+  assert.match(quick,/kolFilterDisplayValue\(dim\.key,val\)/);
   assert.match(app,/kolColFilters\[k\]=kolCanonicalFilterSelection\(k,vals\)/);
-  assert.match(app,/activeFilterEntrySummary\(\{values:key==='inStoreMonth'\?/);
+  assert.match(app,/activeFilterEntrySummary\(\{values:new Set\(\[\.\.\.entry\]\.map\(value=>kolFilterDisplayValue\(key,value\)\)\)\}\)/);
+  // Saklanan değer dilden bağımsız ay kodudur; gösterim etkin dile göre çevrilir.
+  const display=vm.runInContext('kolFilterDisplayValue',ctx);
+  const code=vm.runInContext("kolFilterValue({inStoreMonth:'TEMMUZ 2027'},'inStoreMonth')",ctx);
+  assert.equal(display('inStoreMonth',code),'TEMMUZ 2027');
+  ctx.appLang='en';
+  assert.equal(display('inStoreMonth',code),'JULY 2027');
+  assert.equal(display('__confirmation__','confirmed'),'Approved');
+  ctx.appLang='tr';
+  assert.equal(display('__confirmation__','notConfirmed'),'Onaysız');
 });
 test('Models with same PLM, model and budget month share a grouping identity across languages',()=>{
   const a={id:1,plmId:'2105001',modelKod:'MODEL-1',inStoreMonth:'JULY 2027',colourCode:'BLK',colour:'Black'};
