@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-shortage-mark-feedback",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Eksik adet işaretinin sonucu hemen görünür",
+        "en": "Shortage mark result is shown right away"
+      },
+      "body": {
+        "tr": "Eksik adet olarak işaretle (ve Geri al) tıklandığında düğme kayıt bitene kadar Kaydediliyor… gösterir ve tekrar basılamaz. Veri yenilendikten sonra açık lojistik detayı kapanmaz; işaret notu ve Geri al düğmesi aynı yerde görünür. Manuel statü kaydı da aynı yenilemeyi kullanır; kayıttan önce başlamış bir yenileme artık eski veriyi göstermez.",
+        "en": "When Mark as shortage (or Undo) is clicked, the button shows Saving… until the save finishes and cannot be pressed again. The open logistics detail no longer closes after the data refresh; the shortage note and the Undo button appear in the same place. Manual status saves use the same refresh, and a refresh that started before the save no longer shows old data."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

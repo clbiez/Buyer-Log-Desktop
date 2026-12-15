@@ -2560,6 +2560,8 @@ window.BLRetryRefreshAfterFieldMapping=retryRefreshAfterFieldMapping;
 
 let ordersLoadPromise=null;
 let cpLoadPromise=null;
+// Eksik adet kaydı süren satırlar: satır anahtarı → hedef (true işaretle / false kaldır); onaydan yenileme bitene kadar.
+const cpShortagePending=new Map();
 let overviewLoadPromise=null;
 let startupOverviewPending=false,overviewProjectionFailed=false;
 let startupReadySignaled=false;
@@ -2747,7 +2749,7 @@ async function ensureCpLoaded(options={}){
       if(options.reason==='reload'&&cpClientWorkInProgress()){
         overviewCpLoadState='ready';window.BLModulePreparation?.setStatus('cp','pending');return true;
       }
-      state.cp={fname:'Hazır ekran önbelleği',rows};state.cpLogisticExpanded.clear();
+      const previousCpRows=state.cp&&state.cp.rows;state.cp={fname:'Hazır ekran önbelleği',rows};carryLogisticExpanded('cp',previousCpRows,rows);
       backgroundWarmupUnrendered.add('cp');
       applyPricingRulesToLoadedRows({render:false});
       overviewCpLoadState='ready';overviewCpLoadError='';
@@ -2844,9 +2846,10 @@ async function ensureOrdersLoaded(options={}){
       const sourceName=data.sources&&data.sources.asas?data.sources.asas:(appLang==='en'?'Server':'Sunucu');
       // Satırlar bu yanıtın taze JSON nesneleridir; 30 bin satırı kopyalamadan yerinde işaretlenir.
       for(const row of rows)row._canEdit=false;
+      const previousOrderRows=state.orders&&state.orders.rows;
       state.orders={fname:`Sunucu: ${sourceName}`,rows};
       void applyOrdersImportanceEditAccess(state.orders.rows);
-      state.ordersLogisticExpanded.clear();
+      carryLogisticExpanded('orders',previousOrderRows,rows);
       backgroundWarmupUnrendered.add('orders');
       invalidateUnifiedPriorityDecisions('orders-projection-loaded',['orders']);
       // Sipariş projeksiyonu yenilemeden sonra belleğe alındığında, açık ekranda
@@ -7313,6 +7316,18 @@ function cpLogisticHasDetails(row){ return cpLogisticSegments(row).length>0; }
    kümesi de tablo başına ayrıdır. Tek kanonik erişim noktası burasıdır: hücre
    çizimi, detay satırı ve tıklama işleyicisi aynı kümeyi okur. */
 function cpLogisticExpandedSet(tableKey){ return tableKey==='orders'?state.ordersLogisticExpanded:state.cpLogisticExpanded; }
+/* Yeniden yükleme satır kimliklerini (_id = sıra) baştan üretir; açık lojistik detayı satır anahtarıyla yeni satırlara
+   taşınır. Eskiden küme temizleniyordu: "Eksik adet olarak işaretle" / manuel statü kaydından sonraki yenileme kullanıcının
+   üzerinde çalıştığı detayı kapatıyor, sonuç görünmüyor ve düğmeye tekrar basılıyordu. */
+function carryLogisticExpanded(tableKey,previousRows,nextRows){
+  const expanded=cpLogisticExpandedSet(tableKey);
+  if(!expanded.size)return;
+  const keys=new Set();
+  for(const row of Array.isArray(previousRows)?previousRows:[])if(row&&expanded.has(row._id)){const key=lineKeyOfRow(row);if(key)keys.add(key);}
+  expanded.clear();
+  if(!keys.size)return;
+  for(const row of Array.isArray(nextRows)?nextRows:[])if(row&&keys.has(lineKeyOfRow(row)))expanded.add(row._id);
+}
 
 // Partial View mevcut lojistik segmentleri STATUS etiketi bazında tekilleştirir.
 // Normal görünümün "tek sipariş satırı + çoklu etiket" davranışına dokunmaz.
@@ -7451,33 +7466,65 @@ function cpShortageActionHtml(row,segment,segments){
   const hasPartial=(segments||[]).some(s=>s&&s.kind==='partial'&&!s.synthetic);
   if(!hasPartial)return '';
   const en=appLang==='en';
+  // Kayıt ve yenileme sürerken (araya giren çizimler dahil) satır hedef duruma ulaşana dek düğme meşgul görünür ve
+  // ikinci kez basılamaz; yenilenen veri hedefi gösterince normal düğme ("Geri al" / "işaretle") çizilir.
+  const pendingTarget=cpShortagePending.get(lineKeyOfRow(row));
+  if((pendingTarget===true&&segment.kind==='production'&&!segment.userShortage)||(pendingTarget===false&&segment.userShortage))return cpShortageBusyHtml(row);
   if(segment.kind==='production'&&!segment.userShortage)return `<button type="button" class="cpShortageAction" data-shortage-action="mark" data-id="${row._id}" data-qty="${toNum(segment.quantity)||0}" title="${escapeHtml(en?'This balance will not be loaded: mark it as a shortage in every report':'Bu bakiye yüklenmeyecek: tüm raporlarda eksik adet olarak işaretle')}">${escapeHtml(en?'Mark as shortage':'Eksik adet olarak işaretle')}</button>`;
   if(segment.userShortage)return `<small class="cpShortageNote">${escapeHtml(en?'Marked as shortage by user':'Kullanıcı tarafından eksik adet olarak işaretlendi')}</small><button type="button" class="cpShortageAction is-undo" data-shortage-action="unmark" data-id="${row._id}">${escapeHtml(en?'Undo':'Geri al')}</button>`;
   return '';
 }
-async function cpSetShortageMark(row,marked,qty){
+function cpShortageBusyHtml(row){
+  const en=appLang==='en';
+  return `<button type="button" class="cpShortageAction is-busy" data-id="${row._id}" disabled aria-busy="true">${escapeHtml(en?'Saving…':'Kaydediliyor…')}</button>`;
+}
+function cpShortageShowBusy(button,row){
+  if(!button||!button.isConnected)return;
+  const holder=document.createElement('template');holder.innerHTML=cpShortageBusyHtml(row);
+  button.replaceWith(holder.content.firstElementChild);
+}
+async function cpSetShortageMark(row,marked,qty,button){
   const en=appLang==='en';
   if(!row||row._canEdit===false||row._canEditShared===false){showToast(en?'You only have view access to this order.':'Bu sipariş için yalnız görüntüleme yetkiniz var.');return;}
+  const key=lineKeyOfRow(row);
+  if(cpShortagePending.has(key))return;
   const question=marked
     ?(en?`Mark the remaining ${fmtInt(qty)} units of ${row['Order Code']} as a shortage? Backlog and reports will show them as "Shortage" instead of "In Production" until you undo it.`:`${row['Order Code']} siparişinin kalan ${fmtInt(qty)} adedi eksik adet olarak işaretlensin mi? Siz geri alana kadar Backlog ve raporlar bu bakiyeyi "Üretimde" yerine "Eksik Yükleme" gösterir.`)
     :(en?`Remove the shortage mark from ${row['Order Code']}? The balance returns to the standard rule.`:`${row['Order Code']} siparişindeki eksik adet işareti kaldırılsın mı? Bakiye standart kurala döner.`);
   if(!confirm(question))return;
+  cpShortagePending.set(key,Boolean(marked));
+  cpShortageShowBusy(button,row);
   try{
     await enqueueOverrideMutation('orders',`/api/overrides/${encodeURIComponent(row['Order Code'])}`,{
       method:'PATCH',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...lineIdentity(row),shortage:marked?{marked:true,qty}:null}),
     });
     state.overrides.shortagemap=state.overrides.shortagemap||{};
-    const key=lineKeyOfRow(row);
     if(marked)state.overrides.shortagemap[key]={markedAt:new Date().toISOString(),qty};else delete state.overrides.shortagemap[key];
-    // Statü sunucuda hesaplanır: CP yeniden yüklenir, Backlog bir sonraki çizimde günceldir.
-    await ensureCpLoaded({force:true});
-    if(state.orders)await ensureOrdersLoaded({force:true});
-    if(typeof lastBacklogData!=='undefined'&&lastBacklogData)void fetchBacklog(buildBacklogParams());
+    // Statü sunucuda hesaplanır: CP (ve yüklüyse Siparişler) yeniden yüklenir, Backlog bir sonraki çizimde günceldir.
+    await cpReloadAfterLogisticWrite();
     showToast(marked?(en?'Balance marked as shortage.':'Bakiye eksik adet olarak işaretlendi.'):(en?'Shortage mark removed.':'Eksik adet işareti kaldırıldı.'));
   }catch(err){
     showToast((en?'Could not save: ':'Kaydedilemedi: ')+(err&&err.message||err));
+  }finally{
+    cpShortagePending.delete(key);
+    // Kayıt ya da yenileme düştüyse ekranda meşgul düğme kalmaz: satır elde olan veriyle yeniden çizilir.
+    if(!cpShortagePending.size&&document.querySelector('.cpShortageAction.is-busy'))cpRerenderLogisticTables();
   }
+}
+// Lojistik detaydaki eksik adet düğmesi (CP ve Siparişler aynı işleyici); meşgul (disabled) düğme yok sayılır.
+function cpShortageClick(event,table,tableKey){
+  const shortage=event.target.closest('.cpShortageAction');
+  if(!shortage||!table.contains(shortage)||shortage.dataset.statusAction)return false;
+  if(shortage.disabled)return true;
+  const sourceRows=tableKey==='orders'?(state.orders&&state.orders.rows||[]):(state.cp&&state.cp.rows||[]);
+  const row=sourceRows.find(item=>item&&item._id===Number(shortage.dataset.id));
+  void cpSetShortageMark(row,shortage.dataset.shortageAction==='mark',Number(shortage.dataset.qty)||0,shortage);
+  return true;
+}
+function cpRerenderLogisticTables(){
+  const tab=currentActiveTab();
+  if(tab==='cp'&&state.cp)renderCP();else if(tab==='orders'&&state.orders)renderOrders();
 }
 /* MANUEL STATÜ (statusmap) — Buyer Log bakiyesine (IAS kaydı olmayan kısım) sabit listeden statü verilir.
    Kural sunucudadır (parse.js resolveManualStatus): değer ETA, öncelik ve Backlog raporlarına yansır; ekipçe
@@ -7517,10 +7564,17 @@ function cpManualStatusApplyLocal(row,value){
   if(value)state.overrides.statusmap[key]={status:value.status,note:value.note||'',sourceStatus:cpManualStatusSource(row),sourceLoadedQty:Math.max(0,toNum(row._iasLoadedQty)||0),setAt:new Date().toISOString()};
   else delete state.overrides.statusmap[key];
 }
-async function cpReloadAfterManualStatus(){
-  // Statü sunucuda hesaplanır (ETA/öncelik/Backlog dahil): CP yeniden yüklenir, Backlog bir sonraki çizimde günceldir.
+/* Lojistik girdisi yazımı (eksik adet işareti, manuel statü) sonrası yenileme — TEK tanım. Statü sunucuda hesaplanır
+   (ETA/öncelik/Backlog dahil): CP ve yüklüyse Siparişler yeniden yüklenir, Backlog bir sonraki çizimde günceldir.
+   Yazımdan ÖNCE başlamış bir okuma bu yazımı görmemiş olabilir; zorunlu yenileme onu yeniden kullanmaz, bitmesini
+   bekleyip yeniden okur (eskiden eski veri çiziliyor, değişiklik görünmüyordu). */
+async function cpReloadAfterLogisticWrite(){
+  if(cpLoadPromise)await cpLoadPromise.catch(()=>{});
   await ensureCpLoaded({force:true});
-  if(state.orders)await ensureOrdersLoaded({force:true});
+  if(state.orders){
+    if(ordersLoadPromise)await ordersLoadPromise.catch(()=>{});
+    await ensureOrdersLoaded({force:true});
+  }
   if(typeof lastBacklogData!=='undefined'&&lastBacklogData)void fetchBacklog(buildBacklogParams());
 }
 async function cpSaveManualStatus(row,value){
@@ -7531,7 +7585,7 @@ async function cpSaveManualStatus(row,value){
       method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(cpManualStatusPatch(row,value)),
     });
     cpManualStatusApplyLocal(row,value);
-    await cpReloadAfterManualStatus();
+    await cpReloadAfterLogisticWrite();
     showToast(value?(en?'Manual status saved.':'Manuel statü kaydedildi.'):(en?'Status returned to the ASAS/IAS source.':'Statü ASAS/IAS kaynağına döndü.'));
     return true;
   }catch(err){
@@ -7639,7 +7693,7 @@ function cpOpenManualStatusConflictDialog(rows){
   const foot=`<span id="_cpManualConflictMsg"></span><button type="button" class="tbtn" data-overlay-close>${escapeHtml(en?'Decide later':'Sonra karar ver')}</button>`;
   let pending=rows.length,changed=false;
   // Pencere hangi yoldan kapanırsa kapansın (düğme, Escape, dış tık), verilen kararlar ekrana bir kez yansır.
-  const {modal,close}=cpManualStatusDialogShell('_cpManualConflict',en?'Source data changed':'Kaynak veri değişti',en?`${fmtInt(rows.length)} order line(s) with a manual status`:`Manuel statülü ${fmtInt(rows.length)} sipariş satırı`,body,foot,()=>{if(changed)void cpReloadAfterManualStatus();});
+  const {modal,close}=cpManualStatusDialogShell('_cpManualConflict',en?'Source data changed':'Kaynak veri değişti',en?`${fmtInt(rows.length)} order line(s) with a manual status`:`Manuel statülü ${fmtInt(rows.length)} sipariş satırı`,body,foot,()=>{if(changed)void cpReloadAfterLogisticWrite();});
   if(window.BLLayerSystem?.openDialog)window.BLLayerSystem.openDialog(modal,{onClose:close,initialFocus:'[data-conflict-choice]'});
   modal.addEventListener('click',async event=>{
     const button=event.target.closest('[data-conflict-choice]');if(!button)return;
@@ -14932,13 +14986,7 @@ function bindCpLogisticToggle(tableId,tableKey,rerender){
   el.dataset.logisticToggleBound='1';
   el.addEventListener('click', e=>{
     if(cpManualStatusClick(e,el,tableKey))return;
-    const shortage=e.target.closest('.cpShortageAction');
-    if(shortage&&el.contains(shortage)){
-      const sourceRows=tableKey==='orders'?(state.orders&&state.orders.rows||[]):(state.cp&&state.cp.rows||[]);
-      const row=sourceRows.find(item=>item&&item._id===Number(shortage.dataset.id));
-      void cpSetShortageMark(row,shortage.dataset.shortageAction==='mark',Number(shortage.dataset.qty)||0);
-      return;
-    }
+    if(cpShortageClick(e,el,tableKey))return;
     const toggle=e.target.closest('.cpLogisticToggle');
     if(!toggle||!el.contains(toggle))return;
     const id=Number(toggle.dataset.id);
@@ -18626,7 +18674,8 @@ function generateCPFromASAS(){
   if(!state.asasOrders){ alert('Önce bir ASAS dosyası yükle.'); return; }
   const cpRows = buildCPRowsFromASAS();
   const orderRows = buildOrderSummaryRowsFromASAS();
-  state.cp = {fname:'(ASAS\'tan üretildi)', rows: cpRows}; state.cpLogisticExpanded.clear();
+  const previousCpRows=state.cp&&state.cp.rows;
+  state.cp = {fname:'(ASAS\'tan üretildi)', rows: cpRows}; carryLogisticExpanded('cp',previousCpRows,cpRows);
   invalidateUnifiedPriorityDecisions('cp-generated-from-asas');
   state.orderSummary = {fname:'(ASAS\'tan üretildi)', rows: orderRows};
   state.cpDirty = new Set(); state.cpSelected = new Set();
@@ -20695,7 +20744,8 @@ async function waitForRefreshJob(expectedJob=null){
     const reloadPreparedOrders=Boolean(retainPreparedData&&!Array.isArray(data.orders)&&(force||leanReload)&&data.orderSummaryDeferred&&!keepOrdersForPartialRefresh&&state.orders);
     if(Array.isArray(data.cp)){
       if(!preserveCpClientState){
-        state.cp = { fname: `Sunucu: ${sourceName}`, rows: data.cp }; state.cpLogisticExpanded.clear();
+        const previousCpRows=state.cp&&state.cp.rows;
+        state.cp = { fname: `Sunucu: ${sourceName}`, rows: data.cp }; carryLogisticExpanded('cp',previousCpRows,data.cp);
       }
       overviewCpLoadState='ready';overviewCpLoadError='';
       invalidateUnifiedPriorityDecisions(preserveCpClientState?'server-cp-hydrate-deferred-for-local-edit':'server-cp-hydrated');
@@ -20711,9 +20761,10 @@ async function waitForRefreshJob(expectedJob=null){
       if(currentActiveTab()!=='overview')_deferredTabRenders.add('overview');
     }
     if(Array.isArray(data.orders)){
+      const previousOrderRows=state.orders&&state.orders.rows;
       state.orders = { fname: `Sunucu: ${sourceName}`, rows: data.orders.map(row=>({...row,_canEdit:false})) };
       void applyOrdersImportanceEditAccess(state.orders.rows);
-      state.ordersLogisticExpanded.clear();
+      carryLogisticExpanded('orders',previousOrderRows,state.orders.rows);
       invalidateUnifiedPriorityDecisions('server-orders-hydrated',['orders']);
     }else if((force||leanReload)&&data.orderSummaryDeferred){
       if(!retainPreparedData&&!keepOrdersForPartialRefresh){state.orders=null;window.BLModulePreparation?.setStatus('orders','pending');}
