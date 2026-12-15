@@ -50,6 +50,44 @@
       }
     },
     {
+      "id": "exf-production-calendar-warning",
+      "type": "feature",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Ex-Factory için üretim ülkesi tatil ve kapanış uyarısı",
+        "en": "Production-country holiday and closure warning for Ex-Factory"
+      },
+      "body": {
+        "tr": "CP Ex-Factory takvimi siparişin üretim ülkesine göre resmi tatilleri, fabrika kapanış dönemlerini ve haftalık tatili (ör. Bangladeş Cuma) renkle işaretler. Çalışılmayan bir gün kaydedilirken Önceki iş gününe al, Yine de kaydet veya Vazgeç seçilir; kayıt engellenmez. Bu güne denk gelen mevcut tarihler CP ve Siparişler hücrelerinde işaretlenir, toplu yapıştırma önizlemesi de bu satırları gösterir. Kapanış dönemleri ve haftalık tatil Veri Yönetimi > Hesaplama kuralları > Üretim Takvimi’nden (veya takvimdeki Takvim ayarları bağlantısından) ekipçe ortak düzenlenir ve Moderatör yayımıyla dağılır. Ay gözlemine bağlı bayramlar ±1 gün tahmini olarak belirtilir.",
+        "en": "The CP Ex-Factory calendar marks public holidays, factory closure periods and the weekly rest day (e.g. Friday in Bangladesh) for the order’s production country. Saving a non-working day offers Move to previous working day, Save anyway or Cancel; saving is not blocked. Existing dates on such days are marked in CP and Orders cells, and the bulk paste preview flags them too. Closure periods and weekly rest days are edited for the whole team in Data Management > Calculation rules > Production Calendar (or the Calendar settings link in the date picker) and distributed with the Moderator release. Moon-sighting holidays are shown as estimated (±1 day)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "holiday-sources-merged",
+      "type": "improvement",
+      "module": {
+        "tr": "Genel Bakış / Dünya Saatleri",
+        "en": "Overview / World Clock"
+      },
+      "title": {
+        "tr": "Resmi tatiller iki kaynaktan birleştirilir",
+        "en": "Public holidays merged from two sources"
+      },
+      "body": {
+        "tr": "Resmi tatil listesi Nager ve OfficeHolidays kaynaklarının birleşimidir; çok günlü bayramlar (ör. Bangladeş Ramazan ve Kurban Bayramı, Durga Puja, Çin Bahar Bayramı) artık eksiksiz görünür. Bölgesel ve yarım gün tatiller sayılmaz. Dünya Saatleri bu nedenle daha fazla tatil gösterebilir.",
+        "en": "The public holiday list combines the Nager and OfficeHolidays sources, so multi-day holidays (e.g. Eid in Bangladesh, Durga Puja, Chinese Spring Festival) now appear in full. Regional and half-day holidays are not counted. The World Clock may therefore show more holidays."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "lfl-copy-with-headers-styled-excel",
       "type": "improvement",
       "module": {

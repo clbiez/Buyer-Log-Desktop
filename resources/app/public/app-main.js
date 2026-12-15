@@ -783,6 +783,8 @@ function renderDateCalendarPopup(){
   const firstDow=(view.getDay()+6)%7; // Pazartesi = 0
   const calEn=appLang==='en';
   const gridStart=new Date(view); gridStart.setDate(1-firstDow);
+  const calRuntime=window.BLProductionCalendarRuntime;
+  const calCountry=calRuntime?String(_dateCalendarDisplay.dataset.exfCalCountry||''):'';
   let html=`<div class="dateCalendarHead"><button type="button" class="dateCalendarNav" data-cal-nav="-1" aria-label="${calEn?'Previous month':'Önceki ay'}">‹</button><div class="dateCalendarTitle">${(calEn?DATE_CAL_MONTHS_EN:DATE_CAL_MONTHS)[view.getMonth()]} ${view.getFullYear()}</div><button type="button" class="dateCalendarNav" data-cal-nav="1" aria-label="${calEn?'Next month':'Sonraki ay'}">›</button></div>`;
   html+=`<div class="dateCalendarGrid"><div class="dateCalendarWeekHead" title="${calEn?'LCW Merch week / Global (ISO) week':'LCW Merch hafta / Global (ISO) hafta'}">LCW / GLB</div>`;
   html+=(calEn?DATE_CAL_DAYS_EN:DATE_CAL_DAYS).map(d=>`<div class="dateCalendarDow">${d}</div>`).join('');
@@ -802,10 +804,16 @@ function renderDateCalendarPopup(){
       if(other) cls.push('otherMonth');
       if(isToday) cls.push('today');
       if(isSelected) cls.push('selected');
-      html+=`<button type="button" class="${cls.join(' ')}" data-cal-date="${iso}" ${disabled?'disabled':''} aria-label="${dateDisplayFromISO(iso)}">${day.getDate()}</button>`;
+      // Seçilebilir kalır (uyarı, engel değil); gün adı ve nedeni etikette okunur.
+      const off=calCountry?calRuntime.calendarDay(calCountry,iso):null;
+      if(off)cls.push('calOff');
+      const offAttrs=off?` data-cal-off="${off.level}"${off.estimated?' data-cal-estimated="1"':''} title="${escapeHtml(off.title)}"`:'';
+      html+=`<button type="button" class="${cls.join(' ')}" data-cal-date="${iso}" ${disabled?'disabled':''} aria-label="${escapeHtml(off?off.title:dateDisplayFromISO(iso))}"${offAttrs}>${day.getDate()}</button>`;
     }
   }
-  html+=`</div><div class="dateCalendarFoot"><button type="button" data-cal-clear>${calEn?'Clear':'Temizle'}</button><button type="button" data-cal-today>${calEn?'Today':'Bugün'}</button></div>`;
+  html+=`</div>`;
+  if(calCountry)html+=calRuntime.calendarLegendHtml(calCountry,[toISODate(gridStart),toISODate(new Date(gridStart.getFullYear(),gridStart.getMonth(),gridStart.getDate()+41))]);
+  html+=`<div class="dateCalendarFoot"><button type="button" data-cal-clear>${calEn?'Clear':'Temizle'}</button><button type="button" data-cal-today>${calEn?'Today':'Bugün'}</button></div>`;
   _dateCalendarPopup.innerHTML=html;
   _dateCalendarPopup.querySelectorAll('[data-cal-nav]').forEach(btn=>btn.addEventListener('click',()=>{
     _dateCalendarMonth=new Date(view.getFullYear(),view.getMonth()+Number(btn.dataset.calNav),1);
@@ -813,6 +821,8 @@ function renderDateCalendarPopup(){
   }));
   _dateCalendarPopup.querySelectorAll('[data-cal-date]').forEach(btn=>btn.addEventListener('click',()=>setDateFromCalendar(_dateCalendarDisplay,btn.dataset.calDate)));
   _dateCalendarPopup.querySelector('[data-cal-clear]').addEventListener('click',()=>setDateFromCalendar(_dateCalendarDisplay,''));
+  // Takvim ayarları penceresi açılmadan önce seçici kapanır (belge dinleyicisi pencereyi açar).
+  _dateCalendarPopup.querySelector('[data-pc-open-settings]')?.addEventListener('click',()=>closeDateCalendarPopup(false));
   _dateCalendarPopup.querySelector('[data-cal-today]').addEventListener('click',()=>{
     const d=toDateOnly(new Date());
     if(dateCalendarAllowed(native,d)) setDateFromCalendar(_dateCalendarDisplay,toISODate(d));
@@ -850,6 +860,7 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); });
 window.addEventListener('bl:merch-calendar-change',()=>{ if(_dateCalendarPopup) renderDateCalendarPopup(); });
+window.addEventListener('bl:production-calendar-change',()=>{ if(_dateCalendarPopup&&_dateCalendarDisplay?.dataset.exfCalCountry) renderDateCalendarPopup(); });
 window.addEventListener('scroll',()=>{ if(_dateCalendarPopup) positionDateCalendarPopup(); },true);
 
 function enhanceDateInput(native){
@@ -8029,6 +8040,14 @@ function cpSubManufacturerValue(r){
 function cpRowLockTip(r){
   return r._rmAwaitingRows && !state.cp ? (appLang==='en'?'Data is still loading; editing will be available shortly.':'Veriler yükleniyor; düzenleme birazdan açılacak.') : L('Bu sipariş için yalnız görüntüleme yetkiniz var.');
 }
+const EXF_CALENDAR_EMPTY=Object.freeze({attr:'',mark:''});
+function exfCalendarCellParts(row,tableKey,value){
+  const runtime=window.BLProductionCalendarRuntime;
+  if(!runtime||(tableKey!=='cp'&&tableKey!=='orders'))return EXF_CALENDAR_EMPTY;
+  const iso=toISODate(value);
+  if(!iso)return EXF_CALENDAR_EMPTY;
+  return runtime.cellParts(runtime.rowCountry(row,tableKey),iso);
+}
 function cellHtml(c,r,cf,tableKey='cp'){
   if(c.type==='privateNote')return window.BLPrivateOrderNotes.cellHtml(r,lineKeyOfRow(r),appLang);
   const pendingCell=typeof cpComputedPendingCell==='function'?cpComputedPendingCell(c,tableKey):'';if(pendingCell)return pendingCell;
@@ -8067,11 +8086,11 @@ function cellHtml(c,r,cf,tableKey='cp'){
   // Salt-okunur ekip satırlarında da revizyon geçmişi görünür kalmalı.
   // renderedHtml yalnız bu renderer'ın kendi güvenli çıktısı (revisionHtml) için
   // kullanılır; normal view-only değerler önceki gibi escape edilir.
-  const viewOnly = (value, renderedHtml, hover='') => {
+  const viewOnly = (value, renderedHtml, hover='', extraAttrs='') => {
     const text = value == null || value === '' ? '—' : String(value);
     const tip = sharedField && r._canEditShared === false ? (appLang==='en'?'Only the order owner can edit shared fields.':'Paylaşılan alanları yalnız sipariş sahibi değiştirebilir.') : text === '—' ? cpRowLockTip(r) : text;
     const body = renderedHtml == null ? escapeHtml(text) : String(renderedHtml);
-    return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
+    return `<td class="viewOnlyCell"${hover||` title="${escapeHtml(tip)}"`}${extraAttrs}><span class="viewOnlyValue"><span class="viewOnlyLock">🔒</span><span>${body}</span></span></td>`;
   };
   switch(c.type){
     /* v7.28 — hesaplanan sütun. Değer satıra HAM yazıldığı için burada yalnız
@@ -8106,15 +8125,19 @@ function cellHtml(c,r,cf,tableKey='cp'){
     case 'exfactory': {
       const dateText = columnDateText(tableKey,c.k,v);
       const body = rev ? revisionHtml(c.k, rev, undefined, tableKey) : (escapeHtml(dateText)||'—');
-      if(BLRevision.isAutomaticExFactory(r))return `<td class="viewOnlyCell">${body}</td>`;
+      // Üretim takvimi: Ex-F. resmi tatile / fabrika kapanışına / haftalık
+      // tatile denk geliyorsa hücrede işaret. Tatiller sonradan gelirse işaret
+      // tablo yeniden çizilmeden yerinde eklenir (data-exf-cal).
+      const cal = exfCalendarCellParts(r,tableKey,v);
+      if(BLRevision.isAutomaticExFactory(r))return `<td class="viewOnlyCell"${cal.attr}>${body}${cal.mark}</td>`;
       // Orders'ta ekip arkadaşlarının satırları salt-okunur olabilir. Düzenleme
       // yetkisi olmaması revizyon kaynağını gizlememeli: orijinal → revize tarih
       // yine gösterilir, yalnız hücre düzenlenemez.
-      if(!canEdit) return viewOnly(dateText, body);
+      if(!canEdit) return viewOnly(dateText, body+cal.mark, '', cal.attr);
       const st = cf ? cf.exfState : null;
       const cls = st==='past'?'exf-past':st==='this'?'exf-this':st==='next'?'exf-next':'';
       const tt = st==='past'?'Üretimde · Ex-Factory tarihi geçmiş':st==='this'?'Üretimde · Ex-Factory tarihi bu hafta':st==='next'?'Üretimde · Ex-Factory tarihi gelecek hafta':'';
-      return `<td class="${cls}"${tt?` title="${tt}"`:''}><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="exfactory">${body}</span></td>`;
+      return `<td class="${cls}"${tt?` title="${tt}"`:''}${cal.attr}><span class="exfDisplay" tabindex="0" data-id="${id}"${editorIdentity} data-key="${c.k}" data-kind="exfactory">${body}</span>${cal.mark}</td>`;
     }
     case 'retailEdit': {
       const dateText = columnDateText(tableKey,c.k,v);
@@ -14879,6 +14902,9 @@ function commitCpEditor(t, options={}){
     showToast(appLang==='en'?'Shared fields for this order are view only.':'Bu siparişin ortak alanları için yalnız görüntüleme yetkiniz var.');return false;
   }
   if(kind==='exfactory'){
+    // Üretim takvimi onayı bekleyen editör güvenlik ağı (focusout/pointerdown/blur)
+    // yollarından kaydedilmez; karar yalnız onay penceresinden gelir.
+    if(t._exfCalendarPending)return false;
     if(BLRevision.isAutomaticExFactory(row))return false;
     if(dateOrdinal(row['Buying Son Onay Tarihi'])!=null){
       showToast(appLang==='en'?'Ex-Factory from loading approval is read-only.':'Yükleme onayından gelen Ex-Factory salt okunur.');return false;
@@ -15031,11 +15057,67 @@ function bindCpLogisticToggle(tableId,tableKey,rerender){
     rerender();
   });
 }
+/* Ex-F. satırın üretim ülkesinde resmi tatil / fabrika kapanışı / haftalık tatile
+   denk geliyorsa kayıttan önce onay istenir: önceki iş günü, yine de kaydet veya
+   vazgeç. Uyarıdır, engel değildir; seçilen değer yine commitCpEditor'dan geçer.
+   Çakışma yoksa ve veri hazırsa kayıt eskisi gibi eşzamanlı yapılır. */
+function exfCalendarResetEditor(editor,iso){
+  delete editor._exfCalendarPending;
+  if(!editor.isConnected)return;
+  const native=editor._nativeDateInput||editor;
+  native.value=iso;
+  if(editor._nativeDateInput)editor.value=dateDisplayFromISO(iso);
+}
+function exfCalendarGate(editor){
+  const runtime=window.BLProductionCalendarRuntime;
+  if(!runtime||!editor?.dataset||editor._exfCalendarPending)return false;
+  const row=state.cp?.rows?.find(item=>item._id===Number(editor.dataset.id));
+  if(!row||row._canEdit===false||row._canEditShared===false||BLRevision.isAutomaticExFactory(row)||dateOrdinal(row['Buying Son Onay Tarihi'])!=null)return false;
+  const iso=dateValueISO(editor),previous=toISODate(row[editor.dataset.key]);
+  if(!iso||iso===previous)return false;
+  const country=runtime.rowCountry(row,'cp');
+  if(!country||(runtime.settled(country,iso)&&!runtime.assess(country,iso).result))return false;
+  const snapshot={dataset:{...editor.dataset},value:iso},orderLabel=String(row['Order Code']||'');
+  editor._exfCalendarPending=true;
+  // Açık takvim seçicisi onay penceresinin üstünde kalmasın.
+  if(_dateCalendarDisplay===editor)closeDateCalendarPopup(false);
+  void (async()=>{
+    let choice={action:'keep',date:iso};
+    try{
+      await runtime.whenSettled(country,iso);
+      const {result}=runtime.assess(country,iso);
+      if(result)choice=await runtime.confirmExFactory({country,result,orderLabel});
+    }catch(error){console.warn('[production-calendar] onay penceresi açılamadı',error);}
+    delete editor._exfCalendarPending;
+    if(choice.action==='keep')commitCpEditor(snapshot,{refresh:true});
+    else if(choice.action==='previous'&&choice.date)commitCpEditor({...snapshot,value:choice.date},{refresh:true});
+    else exfCalendarResetEditor(editor,previous);
+  })();
+  return true;
+}
+// Yapıştırma önizlemesi: çalışılmayan güne düşen Ex-F. değerleri işaretlenir; engel yok.
+async function exfCalendarPasteConflicts(ops){
+  const runtime=window.BLProductionCalendarRuntime,out=new Map();
+  if(!runtime)return out;
+  const checks=[],exfOps=(ops||[]).filter(op=>op.target==='exfactory'&&op.value);
+  const rowsById=exfOps.length?new Map((state.cp?.rows||[]).map(row=>[row._id,row])):null;
+  for(const op of exfOps){
+    const row=rowsById.get(Number(op.row._partialViewSourceId??op.row._id));
+    const country=row?runtime.rowCountry(row,'cp'):'';
+    if(country)checks.push({op,country,iso:op.value});
+  }
+  if(!checks.length)return out;
+  const years=new Map(checks.map(item=>[item.country+'|'+item.iso.slice(0,4),item]));
+  await Promise.all([...years.values()].map(item=>runtime.whenSettled(item.country,item.iso)));
+  for(const item of checks){const {result}=runtime.assess(item.country,item.iso,{request:false});if(result)out.set(item.op,runtime.describe(result).lines[0]||'');}
+  return out;
+}
 function bindEditHandlers(tableId){
   const el = document.getElementById(tableId);
   el.addEventListener('change', e=>{
     const t = e.target;
     if(!t.classList.contains('editCell')) return;
+    if(t.dataset.kind==='exfactory'&&exfCalendarGate(t))return;
     commitCpEditor(t, {refresh:true});
   });
   el.addEventListener('blur', e=>{
@@ -15156,6 +15238,8 @@ function enterDateEdit(span){
   input.dataset.id=id; input.dataset.key=key; input.dataset.kind=kind;
   input.dataset.lineKey=lineKeyOfRow(row);input.dataset.editOwner=orderLinePeerOwner();
   input.dataset.historySession=`date:${id}:${key}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+  // Ex-F. takvimi satırın üretim ülkesinin tatil/kapanış günlerini işaretler.
+  if(kind==='exfactory'){const country=window.BLProductionCalendarRuntime?.rowCountry(row,'cp');if(country)input.dataset.exfCalCountry=country;}
   input.value = toISODate(row ? row[key] : null);
   span.replaceWith(input);
   enhanceDateInput(input);
@@ -19706,15 +19790,17 @@ async function applyCpGridPaste(plan,range){
     const editorSnap=managedEditorSnapshot(document.activeElement);
     if(editorSnap?.route==='cp')commitManagedEditorSnapshot(editorSnap,{refresh:false});
     await settleOverrideWrites();
+    const calendarConflicts=await exfCalendarPasteConflicts(plan.ops);
     const owner=orderLinePeerOwner(),revision=Number(state.storeRevisions.orders)||0,suppFob=Number(state.storeRevisions.suppFob)||0;
     const snapshots=plan.ops.map(op=>{const row=state.cp?.rows?.find(item=>item._id===Number(op.row._partialViewSourceId??op.row._id));return {op,key:lineKeyOfRow(row),before:JSON.stringify(row),value:String((op.target==='deltype'?cpEditableDelType(row):row?.[op.column.k])??'')};});
     const guard=()=>owner===orderLinePeerOwner()&&!isAreaFrozen('cp')&&!(plan.clipboardModule==='orders'&&isAreaFrozen('orders'))&&revision===(Number(state.storeRevisions.orders)||0)&&suppFob===(Number(state.storeRevisions.suppFob)||0)&&snapshots.every(({op,key,before})=>{
       const current=state.cp?.rows?.find(row=>row._id===Number(op.row._partialViewSourceId??op.row._id));
       return current&&lineKeyOfRow(current)===key&&current._canEdit!==false&&JSON.stringify(current)===before&&cpPasteTarget(current,op.column)===op.target;
     });
-    const items=snapshots.map(({op,key,value})=>({key:key+'|'+op.column.k,label:String(op.row['Order Code'])+' · '+op.column.k,before:value,after:op.value}));
+    const items=snapshots.map(({op,key,value})=>({key:key+'|'+op.column.k,label:String(op.row['Order Code'])+' · '+op.column.k+(calendarConflicts.has(op)?' · ⚠ '+calendarConflicts.get(op):''),before:value,after:op.value}));
+    const calendarHint=calendarConflicts.size?(appLang==='en'?` ${calendarConflicts.size} Ex-Factory date(s) fall on a non-working day in the production country (marked ⚠); saving is not blocked.`:` ${calendarConflicts.size} Ex-Factory tarihi üretim ülkesinde çalışılmayan güne denk geliyor (⚠ işaretli); kayıt engellenmez.`):'';
     const receipt=await window.BLBulkOperations.run({module:plan.clipboardModule||'cp',owner,expected:{orders:revision,suppFob},title:plan.clipboardModule==='orders'?(appLang==='en'?'Orders paste preview':'Siparişler yapıştırma önizlemesi'):(appLang==='en'?'CP paste preview':'CP yapıştırma önizlemesi'),counts:plan,items,guard,
-      hint:appLang==='en'?'Date dependencies follow the same rules as cell editing.':'Tarih bağımlılıkları hücre düzenlemeyle aynı kuralları izler.',
+      hint:(appLang==='en'?'Date dependencies follow the same rules as cell editing.':'Tarih bağımlılıkları hücre düzenlemeyle aynı kuralları izler.')+calendarHint,
       async send(){
         cpBulkInFlight=true;
         let result,prepared,capture;
@@ -47589,6 +47675,9 @@ function refreshSharedMasterClient(area){
     return typeof loadFromServer==='function' ? loadFromServer(false) : Promise.resolve();
   }
   if(area==='nonDtrManufacturers')return loadFromServer(false).then(()=>window.reloadLflFromCache?.());
+  // Üretim takvimi yalnız Ex-F. uyarısını etkiler: veri yeniden yüklenmez,
+  // ayar okunur ve görünür hücre işaretleri yerinde güncellenir.
+  if(area==='productionCalendar')return Promise.resolve(window.BLProductionCalendarRuntime?.reloadSettings?.());
   // Başka kullanıcının landed çarpanı değişikliği TR/YD vasıta standartlarını da yeniler.
   if(area==='landedMultipliers')window.dispatchEvent(new CustomEvent('bl:landed-multipliers-changed'));
   if(['transitRules','landedMultipliers','freightRates','antrepoMatchRule','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','systemSettings'].includes(area)){
@@ -47639,7 +47728,7 @@ function initLiveSync(){
     }
     // Kendi yazdığın değişiklik için kendine yenileme tetikleme; ekran zaten güncel.
     if(payload.originClientId&&payload.originClientId===window.BL_CLIENT_ID)return;
-    if(['fx','endeksmatik','merchCalendar','transitRules','transitAnalysis','emailGroups','nonDtrManufacturers','landedMultipliers','freightRates','antrepoMatchRule','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','modelConnections','systemSettings'].includes(payload.area)){
+    if(['fx','endeksmatik','merchCalendar','transitRules','transitAnalysis','emailGroups','nonDtrManufacturers','landedMultipliers','freightRates','antrepoMatchRule','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','productionCalendar','modelConnections','systemSettings'].includes(payload.area)){
       void refreshSharedMasterClient(payload.area).catch(()=>{});
     }else if(payload.area==='tableReportLayouts'){
       void window.BLTableReportInline?.refreshShared(true);
@@ -47786,7 +47875,7 @@ window.addEventListener('bl-shared-revision',event=>{
   if(changed.has('merchCalendar')&&!liveSyncConnected)void refreshSharedMasterClient('merchCalendar').catch(()=>{});
   if(changed.has('transitRules')&&!liveSyncConnected)void refreshSharedMasterClient('transitRules').catch(()=>{});
   if(changed.has('emailGroups')&&!liveSyncConnected)void refreshSharedMasterClient('emailGroups').catch(()=>{});
-  for(const area of ['transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoMatchRule','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','modelConnections','systemSettings']){
+  for(const area of ['transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoMatchRule','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','productionCalendar','modelConnections','systemSettings']){
     if(changed.has(area)&&!liveSyncConnected)void refreshSharedMasterClient(area).catch(()=>{});
   }
   // v7.21: canlı akış açıkken bu yol AYNI kayıt için ikinci bir yeniden
