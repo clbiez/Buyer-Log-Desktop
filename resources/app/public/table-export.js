@@ -286,6 +286,10 @@
     /* dateColumns: tarih sütunları; Excel tarihi x:num seri numarasıyla gerçek
        tarih olarak alır, hücre metni ve biçim GG/AA/YY. */
     const dateColumns=new Set(Array.isArray(options.dateColumns)?options.dateColumns:[]);
+    /* Büyük kopyada aynı tarih çok kez tekrarlar (30k satırda yüzlerce farklı gün):
+       tarih hücresinin <td> HTML'i bu çağrı boyunca metin başına bir kez üretilir
+       (stil sabit, çıktı yalnız metne bağlı; sınırlı, çağrı bitince bırakılır). */
+    const dateCells=new Map();
     const htmlCell=value=>{
       const text=scalarText(value).replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g,'\n').replace(/\t/g,' ');
       return text.split('\n').map(escapeHtml).join('<br>');
@@ -317,7 +321,12 @@
         const raw=rawRows?.[rowIndex]?.[colIndex];
         const typed=values?.[rowIndex]?.[colIndex];
         if(typed&&!textColumns.has(colIndex)){html+=typedTd(typed,htmlCell(raw===undefined?text:raw),'');return;}
-        if(!textColumns.has(colIndex)&&dateColumns.has(colIndex)){const value=raw===undefined?text:raw;html+=dateTd(cellStyle,value,htmlCell(clipboardDateText(value)));return;}
+        if(!textColumns.has(colIndex)&&dateColumns.has(colIndex)){
+          const value=raw===undefined?text:raw;
+          let cell=typeof value==='string'?dateCells.get(value):undefined;
+          if(cell===undefined){cell=dateTd(cellStyle,value,htmlCell(clipboardDateText(value)));if(typeof value==='string'&&dateCells.size<4096)dateCells.set(value,cell);}
+          html+=cell;return;
+        }
         html+=`<td style="${textColumns.has(colIndex)?textCellStyle:cellStyle}">${htmlCell(raw===undefined?text:raw)}</td>`;
       });
       html+='</tr>';
