@@ -10123,9 +10123,25 @@ function rowPinKolParent(row,index){
   const members=row&&row.modelGroupId?((index||kolGroupMembersIndex(kolRows)).get(String(row.modelGroupId))||[]):[];
   return members.length>1?(members.find(item=>item.modelGroupRole==='parent')||members[0]):row;
 }
+/* Koleksiyon modelinin pin anahtarı: ana kaydın kalıcı recordId'si. 8.0.39 öncesi kaydedilmiş modellerde
+   recordId yoktur (yalnız yeni satır alır); kayıtlı satırın sahip sayfasındaki kimliği kalıcıdır (kimlik
+   çakışmasında yalnız kaydedilmemiş yeni satır taşınır), anahtar sahip + kimliktir. Birleşik görünümde
+   sentetik kimlik yerine sahibin gerçek kimliği kullanılır. Kaydedilmemiş yeni satırın kimliği geçicidir
+   ve kayıtta recordId alır: anahtarı yoktur ("önce kaydedin"). */
+function rowPinKolKey(row){
+  const record=kolRecordOf(row);
+  if(record||!row)return record;
+  if(kolWorkspaceMode==='multi'){
+    const owner=kolMultiOwnerOf(row),id=kolMultiSourceKey(row);
+    return owner&&id?`row:${owner}:${id}`:'';
+  }
+  const id=kolRowKey(row),base=kolBaseline;
+  if(!id||!kolWorkspaceOwnerId||!base||base.ownerId!==kolWorkspaceOwnerId||!base.rows.has(id)||base.expectedNewIds?.has(id))return '';
+  return `row:${kolWorkspaceOwnerId}:${id}`;
+}
 function rowPinKeyOf(tableKey,row,index){
   if(!row||row._rmPending)return '';
-  if(tableKey==='koleksiyon')return kolRecordOf(rowPinKolParent(row,index));
+  if(tableKey==='koleksiyon')return rowPinKolKey(rowPinKolParent(row,index));
   return lineKeyOfRow(row);
 }
 function rowPinDateText(value){
@@ -10197,6 +10213,25 @@ function rowPinFinishPlan(tableKey,scope,store,matched,outside,rest,keyIndex){
     shownSet:new Set(shown),outsideSet:new Set(outside),...rowPinEntryState(tableKey,scope,store,[...matched,...outside],keyIndex),
     pinnedIds:new Set([...matched,...outside].map(row=>String(row._id??row.id)))};
 }
+/* Planın satır başına eşlemesi: recordId'li model doğrudan aranır; recordId'siz modelin anahtar dizesi
+   yalnız kimliği depodaki bir "row:" anahtarında geçiyorsa kurulur (30k satırda her satıra dize kurmak
+   planı ~2,7 kat yavaşlatıyordu — ölçüldü). */
+function rowPinKolLegacyIds(keys){
+  const ids=new Set();
+  for(const key of keys){
+    if(!key.startsWith('row:'))continue;
+    const id=key.slice(key.lastIndexOf(':')+1),num=Number(id);
+    ids.add(id);if(id&&String(num)===id)ids.add(num); // satır kimliği sayıdır: dizeye çevirmeden aranır
+  }
+  return ids;
+}
+function rowPinKolMatch(row,keys,legacyIds,multi){
+  const record=kolRecordOf(row);
+  if(record)return keys.has(record)?record:'';
+  if(!row||!legacyIds.size||!legacyIds.has(multi?row._collectionSourceId:row.id))return '';
+  const key=rowPinKolKey(row);
+  return key&&keys.has(key)?key:'';
+}
 /* Koleksiyon planı (birim = model): modelin görünen satırları (ana kayıt + renk opsiyonları) aynı
    blokta kalır ve etkin sıralamayı izler. Filtre dışındaki sabit modeller "Göster" ile ana kaydıyla gelir. */
 function rowPinKolPlan(rows,index){
@@ -10204,18 +10239,19 @@ function rowPinKolPlan(rows,index){
   if(!store||!window.BLRowPins)return null;
   const keys=store.keySet(scope);
   if(!keys.size){rowPinView.only.koleksiyon=false;rowPinView.reveal.koleksiyon=false;return null;}
-  const matchedRows=[],rest=[],parents=new Map();
+  const matchedRows=[],rest=[],parents=new Map(),legacyIds=rowPinKolLegacyIds(keys),multi=kolWorkspaceMode==='multi';
   for(const row of rows){
-    const key=rowPinKeyOf('koleksiyon',row,index);
-    if(key&&keys.has(key)){matchedRows.push(row);if(!parents.has(key))parents.set(key,rowPinKolParent(row,index));}
+    const parent=row&&!row._rmPending?rowPinKolParent(row,index):null;
+    const key=parent?rowPinKolMatch(parent,keys,legacyIds,multi):'';
+    if(key){matchedRows.push(row);if(!parents.has(key))parents.set(key,parent);}
     else rest.push(row);
   }
   let outside=[];
   if(parents.size<keys.size){
     const seen=new Set(parents.keys());
     for(const row of kolRows){
-      const key=kolRecordOf(row);
-      if(!key||!keys.has(key)||seen.has(key)||rowPinKolParent(row,index)!==row)continue;
+      const key=rowPinKolMatch(row,keys,legacyIds,multi);
+      if(!key||seen.has(key)||rowPinKolParent(row,index)!==row)continue;
       seen.add(key);outside.push(row);
     }
     if(outside.length>1&&kolSort.key)outside.sort((a,b)=>kolCompareRowsForActiveSort(a,b,outside));
