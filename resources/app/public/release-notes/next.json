@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-edit-save-self-heal",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker",
+        "en": "CP Tracker"
+      },
+      "title": {
+        "tr": "Kaydedilemeyen CP düzenlemeleri artık kaybolmaz",
+        "en": "CP edits that fail to save are no longer lost"
+      },
+      "body": {
+        "tr": "Yarım kalmış bir kayıt izi okunamadığında sunucu, uygulama yeniden başlatılana kadar CP düzenlemelerini (Ex-F. revizesi dahil) kaydedemiyordu; değer ekranda görünüp yeniden açılışta kayboluyordu. Sunucu artık okunamayan izi silmeden karantinaya alır ve kayda devam eder. Ağ ya da sunucu hatasında düzenleme unutulmaz: otomatik olarak yeniden denenir, bekleyen kayıt varken sekmeyi kapatmak uyarı verir ve kayıt tamamlanınca bildirilir.",
+        "en": "When an unfinished write record could not be read, the server could not save CP edits (including Ex-F. revisions) until the app was restarted; the value stayed on screen and disappeared after reopening. The server now quarantines the unreadable record without deleting it and continues saving. On a network or server error the edit is no longer forgotten: it is retried automatically, closing the tab warns while a save is pending, and you are notified when it is saved."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

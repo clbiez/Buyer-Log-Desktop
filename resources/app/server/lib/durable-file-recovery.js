@@ -10,6 +10,13 @@ const VERSION = 1;
 const RETRYABLE = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const OPTIONAL_SYNC_ERRORS = new Set(['EPERM', 'EINVAL', 'ENOSYS', 'ENOTSUP', 'EOPNOTSUPP']);
 const syncWait = new Int32Array(new SharedArrayBuffer(4));
+/* Saha 2026-12-15 (8.0.43): okunamayan tek bir niyet dosyası, hedefin (overrides.json) bütün
+   yazımlarını süreç yeniden başlayana kadar düşürdü; açılış kurtarması aynı niyeti karantinaya
+   alıp devam ediyordu. Çalışma anı artık aynı kuralı uygular: geçici kilitler kısa süre yeniden
+   denenir, kalıcı olarak kurtarılamayan niyet kanıtı silinmeden karantinaya taşınır ve yazım
+   sürer. Bekleme sınırlıdır (eşzamanlı yolda olay döngüsü en fazla ~1 sn bekler). */
+const READ_ATTEMPTS = 5;
+const PRIOR_INTENT_RETRY_MS = [50, 200];
 
 function sha256(buffer) { return crypto.createHash('sha256').update(buffer).digest('hex'); }
 function keyFor(target) { return sha256(Buffer.from(path.resolve(target).toLowerCase(), 'utf8')); }
@@ -17,6 +24,29 @@ function pause(ms) { Atomics.wait(syncWait, 0, 0, ms); }
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 function integrityError(message, details = {}) {
   return Object.assign(new Error(message), { code: 'DATA_INTEGRITY_ERROR', statusCode: 503, ...details });
+}
+// Kurtarılamayan niyet hatası (okunamadı / geçersiz / yükü yok ya da bozuk): kök nedeni log satırına taşır.
+function unrecoverableIntent(message, cause) {
+  const label = cause ? ` [${cause.code || cause.name || 'Error'}]` : '';
+  return integrityError(`${message}${label}`, { intentUnrecoverable: true, ...(cause ? { cause } : {}) });
+}
+function readFileRetrySync(file) {
+  for (let attempt = 1;; attempt += 1) {
+    try { return fs.readFileSync(file); }
+    catch (error) {
+      if (!RETRYABLE.has(error && error.code) || attempt >= READ_ATTEMPTS) throw error;
+      pause(15 * (2 ** (attempt - 1)));
+    }
+  }
+}
+async function readFileRetry(file) {
+  for (let attempt = 1;; attempt += 1) {
+    try { return await fsp.readFile(file); }
+    catch (error) {
+      if (!RETRYABLE.has(error && error.code) || attempt >= READ_ATTEMPTS) throw error;
+      await sleep(15 * (2 ** (attempt - 1)));
+    }
+  }
 }
 function inside(root, target) {
   const relative = path.relative(path.resolve(root), path.resolve(target));
@@ -120,31 +150,33 @@ function intentPaths(recoveryRoot, target) {
 }
 function readIntentSync(metaFile) {
   let value;
-  try { value = JSON.parse(fs.readFileSync(metaFile, 'utf8')); }
-  catch (error) { throw integrityError(`Recovery intent cannot be read: ${metaFile}`, { cause: error }); }
+  try { value = JSON.parse(readFileRetrySync(metaFile).toString('utf8')); }
+  catch (error) { throw unrecoverableIntent(`Recovery intent cannot be read: ${metaFile}`, error); }
   return validateIntent(value,metaFile);
 }
 function validateIntent(value,metaFile){
   if (!value || value.version !== VERSION || !value.target || !value.payload || !value.after || !value.mutationId) {
-    throw integrityError(`Recovery intent is invalid: ${metaFile}`);
+    throw unrecoverableIntent(`Recovery intent is invalid: ${metaFile}`);
   }
   return value;
 }
 async function readIntent(metaFile){
-  let value;try{value=JSON.parse(await fsp.readFile(metaFile,'utf8'));}catch(error){throw integrityError(`Recovery intent cannot be read: ${metaFile}`,{cause:error});}
+  let value;try{value=JSON.parse((await readFileRetry(metaFile)).toString('utf8'));}catch(error){throw unrecoverableIntent(`Recovery intent cannot be read: ${metaFile}`,error);}
   return validateIntent(value,metaFile);
 }
 async function verifyPayload(intent,recoveryRoot){
   const payloadFile=path.join(recoveryRoot,path.basename(intent.payload));let buffer;
-  try{buffer=await fsp.readFile(payloadFile);}catch(error){throw integrityError(`Kurtarma yükü okunamadı. / Recovery payload cannot be read: ${payloadFile}`,{cause:error});}
-  if(buffer.length!==Number(intent.after.size)||sha256(buffer)!==intent.after.sha256)throw integrityError(`Recovery payload checksum failed: ${payloadFile}`);
+  try{buffer=await readFileRetry(payloadFile);}catch(error){throw unrecoverableIntent(`Kurtarma yükü okunamadı. / Recovery payload cannot be read: ${payloadFile}`,error);}
+  if(buffer.length!==Number(intent.after.size)||sha256(buffer)!==intent.after.sha256)throw unrecoverableIntent(`Recovery payload checksum failed: ${payloadFile}`);
   return {payloadFile,buffer};
 }
 function verifyPayloadSync(intent, recoveryRoot) {
   const payloadFile = path.join(recoveryRoot, path.basename(intent.payload));
-  const buffer = fs.readFileSync(payloadFile);
+  let buffer;
+  try { buffer = readFileRetrySync(payloadFile); }
+  catch (error) { throw unrecoverableIntent(`Kurtarma yükü okunamadı. / Recovery payload cannot be read: ${payloadFile}`, error); }
   if (buffer.length !== Number(intent.after.size) || sha256(buffer) !== intent.after.sha256) {
-    throw integrityError(`Recovery payload checksum failed: ${payloadFile}`);
+    throw unrecoverableIntent(`Recovery payload checksum failed: ${payloadFile}`);
   }
   return { payloadFile, buffer };
 }
@@ -235,6 +267,44 @@ function createDurableFileRecovery({ recoveryRoot, allowedRoots = [] } = {}) {
     }
     await fsp.appendFile(path.join(folder,'conflicts.jsonl'),`${JSON.stringify({at:new Date().toISOString(),mutationId:intent.mutationId,target:intent.target,reason})}\n`);
   }
+  /* Yazımdan önce aynı hedefin önceki niyeti: kurtarılabiliyorsa tamamlanır/temizlenir (değişmedi).
+     Kalıcı olarak kurtarılamıyorsa açılış kurtarmasıyla AYNI kural: kanıt karantinaya, yazım sürer.
+     Kısa yeniden deneme, başka bir iş parçacığının yarım (ara durumdaki) niyetini karantinaya almayı önler. */
+  function quarantinePrior(metaFile, error) {
+    console.error('[DATA_INTEGRITY] Unrecoverable write-recovery intent quarantined; the new write continues:', { file: path.basename(metaFile), error: error.message });
+    return { committed: false, recovered: false, conflict: false, quarantined: true };
+  }
+  function recoverPriorSync(metaFile) {
+    let lastError;
+    for (let attempt = 0; attempt <= PRIOR_INTENT_RETRY_MS.length; attempt += 1) {
+      if (attempt) pause(PRIOR_INTENT_RETRY_MS[attempt - 1]);
+      if (!fs.existsSync(metaFile)) return { committed: false, recovered: false, conflict: false };
+      try { return recoverOneSync(metaFile); }
+      catch (error) { if (!error || !error.intentUnrecoverable) throw error; lastError = error; }
+    }
+    quarantineUnknownSync(metaFile, lastError);
+    return quarantinePrior(metaFile, lastError);
+  }
+  async function recoverPrior(metaFile) {
+    let lastError;
+    for (let attempt = 0; attempt <= PRIOR_INTENT_RETRY_MS.length; attempt += 1) {
+      if (attempt) await sleep(PRIOR_INTENT_RETRY_MS[attempt - 1]);
+      try { await fsp.access(metaFile); } catch (error) { if (error && error.code === 'ENOENT') return { committed: false, recovered: false, conflict: false }; throw error; }
+      try { return await recoverOne(metaFile); }
+      catch (error) { if (!error || !error.intentUnrecoverable) throw error; lastError = error; }
+    }
+    await quarantineUnknown(metaFile, lastError);
+    return quarantinePrior(metaFile, lastError);
+  }
+  async function quarantineUnknown(metaFile, error) {
+    const folder = path.join(root, 'quarantine'); await fsp.mkdir(folder, { recursive: true });
+    const key = path.basename(metaFile).replace(/\.intent\.json$/, ''), suffix = `${Date.now()}-${key}`;
+    for (const [source, extension] of [[metaFile, 'intent.json'], [path.join(root, `${key}.payload`), 'payload']]) {
+      let exists = true; try { await fsp.access(source); } catch (accessError) { if (accessError.code === 'ENOENT') exists = false; else throw accessError; }
+      if (exists) await renameWithRetry(source, path.join(folder, `${suffix}.${extension}`));
+    }
+    await fsp.appendFile(path.join(folder, 'conflicts.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), mutationId: null, target: null, reason: 'invalid-intent', error: error && error.message || String(error) })}\n`);
+  }
   function quarantineUnknownSync(metaFile, error) {
     const folder = path.join(root, 'quarantine'); fs.mkdirSync(folder, { recursive: true });
     const key = path.basename(metaFile).replace(/\.intent\.json$/, ''), suffix = `${Date.now()}-${key}`;
@@ -250,7 +320,7 @@ function createDurableFileRecovery({ recoveryRoot, allowedRoots = [] } = {}) {
     fs.mkdirSync(root, { recursive: true });
     const files = intentPaths(root, resolved);
     if (fs.existsSync(files.meta)) {
-      const prior = recoverOneSync(files.meta);
+      const prior = recoverPriorSync(files.meta);
       if (prior.conflict) throw integrityError(`Unresolved recovery conflict blocks write: ${resolved}`);
     }
     const intent = {
@@ -273,7 +343,7 @@ function createDurableFileRecovery({ recoveryRoot, allowedRoots = [] } = {}) {
     await fsp.mkdir(root, { recursive: true });
     const files = intentPaths(root, resolved);
     let prior=false;try{await fsp.access(files.meta);prior=true;}catch(error){if(error.code!=='ENOENT')throw error;}
-    if(prior){const result=await recoverOne(files.meta);if(result.conflict)throw integrityError(`Unresolved recovery conflict blocks write: ${resolved}`);}
+    if(prior){const result=await recoverPrior(files.meta);if(result.conflict)throw integrityError(`Unresolved recovery conflict blocks write: ${resolved}`);}
     const intent = {
       version: VERSION,
       mutationId: String(options.mutationId || crypto.randomUUID()),
