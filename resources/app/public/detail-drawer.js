@@ -415,7 +415,7 @@ function excelFormatOf(col,row){
   const raw=rawValueOf(col,row),schema=columnSchema(col,active&&active.rows||[row]);
   const format=schema&&typeof schema.excelNumberFormat==='function'?schema.excelNumberFormat(raw,{row}):'';
   if(format)return format;
-  return raw instanceof Date&&!Number.isNaN(raw.getTime())?(root.BLExcelDates?.DATE_FORMAT||'dd.mm.yy'):'';
+  return raw instanceof Date&&!Number.isNaN(raw.getTime())?(root.BLExcelDates?.DATE_FORMAT||'dd"/"mm"/"yy'):'';
 }
 function textValue(col,row){const value=valueOf(col,row);return value==null?'':String(value);}
 function modelIdentity(row){

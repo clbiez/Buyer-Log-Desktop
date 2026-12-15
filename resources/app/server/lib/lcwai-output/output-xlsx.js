@@ -34,6 +34,9 @@ function colName(index) {
   return name;
 }
 
+// Tüm Buyer Log Excel çıktılarıyla aynı kanonik tarih biçimi: GG/AA/YY.
+const EXCEL_DATE_FORMAT = require('../../../public/excel-date-utils').DATE_FORMAT;
+
 function excelDate(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
   if (!match) return null;
@@ -77,7 +80,7 @@ function stylesXml(currency, metrics, styles) {
   const tone = (ink, bg) => `<dxf><font><color rgb="FF${ooxml(ink)}"/></font><fill><patternFill patternType="solid"><bgColor rgb="FF${ooxml(bg)}"/></patternFill></fill></dxf>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="5"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.00"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="${xmlText(currencyFormat(currency))}"/><numFmt numFmtId="168" formatCode="dd.mm.yyyy"/></numFmts>
+<numFmts count="5"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="#,##0.00"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="${xmlText(currencyFormat(currency))}"/><numFmt numFmtId="168" formatCode="${xmlText(EXCEL_DATE_FORMAT)}"/></numFmts>
 <fonts count="7">
 <font><sz val="${body}"/><color rgb="FF${ooxml(c.ink)}"/><name val="${font}"/><family val="2"/></font>
 <font><b/><sz val="${body}"/><color rgb="FF${ooxml(c.logo)}"/><name val="${font}"/><family val="2"/></font>

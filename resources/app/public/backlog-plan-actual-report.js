@@ -156,7 +156,8 @@
   function setDate(cell, iso) {
     const serial = excelSerial(iso);
     if (serial == null) { cell.value = iso || null; return; }
-    cell.value = serial; cell.numFmt = 'dd.mm.yyyy';
+    // GG/AA/YY: tüm Excel çıktılarıyla aynı kanonik biçim (excel-date-utils DATE_FORMAT).
+    cell.value = serial; cell.numFmt = (root.BLExcelDates && root.BLExcelDates.DATE_FORMAT) || 'dd"/"mm"/"yy';
   }
   function colName(index) { let n = index, out = ''; while (n > 0) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); } return out; }
   function quoteSheet(name) { return "'" + String(name).replace(/'/g, "''") + "'"; }

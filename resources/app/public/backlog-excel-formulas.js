@@ -161,8 +161,15 @@
     const text = String(value).trim();
     let match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    match = text.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
-    if (match) return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    // Sayısal tarih her zaman gün-önce (GG/AA/YY[YY]); new Date'e düşerse JS
+    // "05/12/26"yı 12 Mayıs (ay-önce) okur ve Excel'e yanlış gün yazılırdı.
+    match = text.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})(?:[T\s].*)?$/);
+    if (match) {
+      const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+      const date = new Date(year, Number(match[2]) - 1, Number(match[1]));
+      return date.getFullYear() === year && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[1]) ? date : null;
+    }
+    if (/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d/.test(text)) return null;
     const parsed = new Date(value);
     return isNaN(parsed) ? null : parsed;
   }

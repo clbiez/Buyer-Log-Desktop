@@ -18,7 +18,7 @@ const calendar={weeks:[
 ]};
 function source(start,end){const a=app.indexOf(start),b=app.indexOf(end,a);assert.ok(a>=0&&b>a);return app.slice(a,b);}
 function browser(lang='tr'){
-  const ctx={Date,Set,Map,Number,String,Object,Array,window:{BLDateDimension:dimension,BLBacklogExcel:formulas,BLBacklogColumns:require('../public/backlog-excel-columns'),BLFormulaEngine:require('../public/formula-engine')},BLBacklogExcel:formulas,XLSX,
+  const ctx={Date,Set,Map,Number,String,Object,Array,window:{BLDateDimension:dimension,BLBacklogExcel:formulas,BLBacklogColumns:require('../public/backlog-excel-columns'),BLFormulaEngine:require('../public/formula-engine')},BLBacklogExcel:formulas,BLExcelDates:dates,XLSX,
     BLOrderImportance:{BACKLOG_HEADER:'ÖNEM ETİKETİ\n(IMPORTANCE)'},appLang:lang,_XLS_BORDERS:{},
     columnSchemaFor:()=>null,coerceDateLoose:dimension.parseDate,backlogExcelFormulaOverrides:()=>({}),backlogExcelColumnSettings:()=>({}),backlogExcelColumnCatalog:()=>new Map(),
     kolExcelImageMetrics:()=>({colChars:12}),backlogFormulaWithOverride:(_h,s)=>s};

@@ -90,7 +90,7 @@ test('styled workbook carries dashboard, breakdowns, detail sheets and native ch
   const planDateCol = detail.getRow(1).values.indexOf('Plan Ex-Factory');
   // Tam sayı seri + tarih biçimi geri okunduğunda aynı takvim günü çıkmalı.
   assert.equal(detail.getRow(2).getCell(planDateCol).value.toISOString().slice(0, 10), '2026-10-01');
-  assert.equal(detail.getRow(2).getCell(planDateCol).numFmt, 'dd.mm.yyyy');
+  assert.equal(detail.getRow(2).getCell(planDateCol).numFmt, 'dd"/"mm"/"yy'); // GG/AA/YY
   const breakdowns = reread.getWorksheet('Kırılımlar');
   const labels = [];
   breakdowns.eachRow(row => labels.push(String(row.getCell(2).value || '')));

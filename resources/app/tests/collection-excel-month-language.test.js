@@ -86,7 +86,7 @@ test('Collection and MB Excel files use the application language for legacy mont
   }
 });
 
-test('MB Excel preserves the calendar day, date type and number format', async () => {
+test('MB Excel preserves the calendar day and writes dates as GG/AA/YY, never month-first m/d/yy', async () => {
   const { ctx } = loadApp('tr');
   const calendarDay = new Date(2027, 3, 3);
   ctx.coerceDateLoose = value => value;
@@ -97,7 +97,8 @@ test('MB Excel preserves the calendar day, date type and number format', async (
     const cell = exported.worksheets[0].getCell(2, column);
     assert.ok(cell.value instanceof Date);
     assert.equal(cell.value.toISOString(), '2027-04-03T00:00:00.000Z');
-    assert.equal(cell.numFmt, 'm/d/yy');
+    // Ürün kuralı 2026-12-15: MB Excel'de tarih AA/GG/YY geliyordu; her yerel ayarda GG/AA/YY olmalı.
+    assert.equal(cell.numFmt, ExcelDates.DATE_FORMAT);
   }
 });
 
