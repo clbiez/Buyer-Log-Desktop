@@ -16217,3 +16217,10 @@ html[data-ui-system="manifest"] .pcConflictTabs .tbtn[aria-pressed="true"] {back
 }
 html[data-ui-system="manifest"] .pcSettingsFoot>span {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
 }
+/* Sorun Bildir ekran görüntüsü önizlemeleri (diagnostics-share-ui.js); düzen app.css'te. */
+html[data-ui-system="manifest"] .diagShareShot {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .diagShareShot img {background:var(--ui-surface-strong) !important
+}
+html[data-ui-system="manifest"] .diagShareShotMeta {font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums
+}

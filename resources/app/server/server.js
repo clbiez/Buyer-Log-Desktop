@@ -10489,10 +10489,11 @@ app.post('/api/diagnostics/client-perf', express.json({ limit:'64kb' }), (req, r
   try { diagnosticsShare.recordClientPerf(req.body); res.status(204).end(); }
   catch (error) { apiError(res, error, 'DIAGNOSTICS_CLIENT_PERF_FAILED'); }
 });
-app.post('/api/diagnostics/issues', express.json({ limit:'16kb' }), async (req, res) => {
+// Sınır: en çok 3 ekran görüntüsü × 3 MB (base64 ile ~4 MB) + not; doğrulama lib/diagnostics-share.js'te.
+app.post('/api/diagnostics/issues', express.json({ limit:'13mb' }), async (req, res) => {
   try {
     const profile = req.currentUser || {};
-    const result = await diagnosticsShare.reportIssue({ note:req.body && req.body.note, activeModule:req.body && req.body.activeModule, userId:profile.id, displayName:profile.displayName });
+    const result = await diagnosticsShare.reportIssue({ note:req.body && req.body.note, activeModule:req.body && req.body.activeModule, attachments:req.body && req.body.attachments, userId:profile.id, displayName:profile.displayName });
     res.json({ ok:true, issue:result.issue, publish:result.publish, status:diagnosticsShare.status() });
   } catch (error) {
     if (error && error.statusCode) return res.status(error.statusCode).json({ error:error.message, code:error.code });
