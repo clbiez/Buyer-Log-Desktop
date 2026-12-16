@@ -322,6 +322,30 @@ function tip(html){const id='t'+(++seq);tips.set(id,html);return id}
 function opener(spec){const id='o'+(++seq);openers.set(id,spec);return id}
 function tipHtml(title,lines,hint){return `<div class="bpaTipTitle">${esc(title)}</div>${lines.map(([k,v,stage])=>`<div class="bpaTipLine"><span>${esc(k)}</span><b${stage?` data-stage="${stage}" class="blvTipVal"`:''}>${esc(v)}</b></div>`).join('')}${hint?`<div class="bpaTipHint">${esc(hint)}</div>`:''}`}
 function stageLabel(key){return R().stageLabel(key,lang())}
+/* v20261216 aynalaması (public/backlog-overview.js): tanım ipucu + aşama akışı. */
+function helpTip(key){const d=R().definition(key,lang());return `<span class="blvHelp" aria-hidden="true" data-blv-tip="${tip(tipHtml(d.label,[],d.help))}">?</span>`;}
+function helpDescription(key){const d=R().definition(key,lang());return ` aria-description="${esc(d.help)}"`;}
+const FLOW_EXCEPTION_HELP={SHORTAGE:'shortage',UNKNOWN:'unknown'};
+function stageFlow(s){
+  const st=s.stages,share=v=>pct(s.qty?v/s.qty:null);
+  const keys=R().PIPELINE_ORDER,main=keys.filter(k=>!FLOW_EXCEPTION_HELP[k]),exceptions=keys.filter(k=>FLOW_EXCEPTION_HELP[k]);
+  const by=(title,filter,stage)=>opener({title,subtitle:L('Backlog aşama akışı','Backlog stage flow'),items:items.filter(filter),stage});
+  const segs=keys.filter(k=>st[k]>0).map(k=>{
+    const t=tip(tipHtml(stageLabel(k),[[stageLabel(k),n(st[k])+' '+L('adet','pcs'),k],[L('Toplamdaki payı','Share of total'),share(st[k])],[L('Satır','Lines'),n(s.stageLines[k])]],L('Detay için tıklayın','Click for details')));
+    return `<span class="bpaSeg blvFlowSeg" data-stage="${k}" style="flex-grow:${st[k]}" data-blv-tip="${t}" data-blv-open="${by(stageLabel(k),it=>it.stage===k,k)}"></span>`;
+  }).join('');
+  const step=(k,help)=>{
+    const qty=st[k]||0;
+    return `<button type="button" class="blvFlowStep${qty?'':' is-zero'}" data-stage="${k}"${qty?` data-blv-open="${by(stageLabel(k),it=>it.stage===k,k)}"`:' disabled'}${help?helpDescription(help):''}><span class="blvFlowStepLabel"><i class="bpaDot" data-stage="${k}"></i>${esc(stageLabel(k))}${help?helpTip(help):''}</span><b>${n(qty)}</b><span class="blvFlowStepShare">${esc(share(qty))}</span></button>`;
+  };
+  const chip=(key,qty,sub,filter,tone)=>`<button type="button" class="blvQualityChip blvFlowChip${tone?' is-'+tone:''}" data-blv-open="${by(R().definition(key,lang()).label,filter)}"${helpDescription(key)}${qty?'':' disabled'}><b>${n(qty)}</b> ${esc(R().definition(key,lang()).label)}${sub?` · ${esc(sub)}`:''}${helpTip(key)}</button>`;
+  return `<section class="blvFlow" aria-label="${esc(L('Aşama akışı','Stage flow'))}">
+    <div class="blvFlowHead"><span class="blvFlowTitle">${esc(L('Aşama akışı','Stage flow'))}</span><span class="blvFlowTotal"${helpDescription('total')}>${esc(L('Toplam','Total'))} <b>${n(s.qty)}</b> ${esc(L('adet = aşamaların toplamı','pcs = sum of stages'))}${helpTip('total')}</span></div>
+    <div class="bpaBarTrack blvFlowTrack"><div class="bpaBar blvFlowBar">${segs||'<span class="bpaSeg is-empty"></span>'}</div></div>
+    <div class="blvFlowSteps">${main.map(k=>step(k)).join('')}<span class="blvFlowDivider" aria-hidden="true"></span>${exceptions.map(k=>step(k,FLOW_EXCEPTION_HELP[k])).join('')}</div>
+    <div class="blvFlowChips"><span class="blvFlowChipsTitle">${esc(L('Aşamalarla örtüşen istisnalar','Exceptions overlapping the stages'))}</span>${chip('overdue',s.overdueQty,L(`${n(s.overdueLines)} satır`,`${n(s.overdueLines)} lines`),it=>it.overdueNotLoaded,s.overdueQty?'bad':'')}${chip('cpRisk',s.riskQty,L(`${n(s.riskOrders)} sipariş`,`${n(s.riskOrders)} orders`),it=>it.risk,s.riskQty?'warn':'')}</div>
+  </section>`;
+}
 function ring(value){
   const raw=Number(value),v=Number.isFinite(raw)?Math.max(0,Math.min(1,raw)):0;
   return `<svg class="blvLoadChart" viewBox="0 0 160 160" aria-hidden="true" focusable="false"><circle class="bpaRingTrack" cx="80" cy="80" r="66"/><circle class="bpaRingValue" cx="80" cy="80" r="66" pathLength="100" stroke-dasharray="${v*100} 100" transform="rotate(-90 80 80)"/></svg>`;
@@ -425,16 +449,11 @@ function hero(s){
   const tile=(value,label,sub,stage,open,priority,title)=>`<button type="button" class="bpaTile blvTile${priority?' blvPriorityTile':''}"${title?` title="${esc(title)}"`:''}${stage?` data-stage="${stage}"`:''}${priority?` data-priority-tone="${esc(priority==='__rest'?'gray':priorityTone(priority))}" data-priority-code="${esc(priority)}"`:''}${open?` data-blv-open="${open}"`:''}><span class="bpaTileValue">${esc(value)}</span><span class="bpaTileLabel">${esc(label)}</span>${sub?`<span class="bpaTileSub">${esc(sub)}</span>`:''}</button>`;
   const by=(title,filter)=>opener({title,subtitle:L('Backlog genel bakış','Backlog overview'),items:items.filter(filter)});
   const share=v=>pct(s.qty?v/s.qty:null);
-  return `<div class="bpaHero">
-    <div class="bpaRing blvLoadRing blMotionEnter">${ring(s.loadedPct)}<div class="bpaRingText"><b>${esc(pct(s.loadedPct))}</b><span>${esc(L('yüklendi','loaded'))}</span></div><div class="bpaRingSub">${esc(L(`${n(s.orders)} sipariş · ${n(s.lines)} satır`,`${n(s.orders)} orders · ${n(s.lines)} lines`))}</div></div>
+  return `<div class="bpaHero blvHero">
+    <div class="bpaRing blvLoadRing blMotionEnter"${helpDescription('loaded')}>${ring(s.loadedPct)}<div class="bpaRingText"><b>${esc(pct(s.loadedPct))}</b><span>${esc(L('yüklendi','loaded'))}${helpTip('loaded')}</span></div><div class="bpaRingSub">${esc(L(`${n(s.orders)} sipariş · ${n(s.lines)} model-renk`,`${n(s.orders)} orders · ${n(s.lines)} style-colours`))}</div></div>
     <div class="bpaTiles">
-      ${tile(n(s.qty),L('Toplam adet','Total qty'),L(`${n(s.rows)} operasyon satırı`,`${n(s.rows)} operational rows`),'',by(L('Tüm Backlog','Entire Backlog'),()=>true))}
-      ${tile(n(st.PRODUCTION),stageLabel('PRODUCTION'),share(st.PRODUCTION),'PRODUCTION',by(stageLabel('PRODUCTION'),it=>it.stage==='PRODUCTION'))}
-      ${tile(n(st.LOADING),stageLabel('LOADING'),share(st.LOADING),'LOADING',by(stageLabel('LOADING'),it=>it.stage==='LOADING'))}
-      ${tile(n(st.IN_TRANSIT+st.CUSTOMS),L('Yolda + Gümrük','In transit + customs'),share(st.IN_TRANSIT+st.CUSTOMS),'IN_TRANSIT',by(L('Yolda + Gümrük','In transit + customs'),it=>it.stage==='IN_TRANSIT'||it.stage==='CUSTOMS'))}
-      ${tile(n(st.IN_WAREHOUSE+st.AWAITING_RETAIL_TRANSFER),L('Depoda + Retail bekleyen','Warehouse + awaiting retail'),share(st.IN_WAREHOUSE+st.AWAITING_RETAIL_TRANSFER),'IN_WAREHOUSE',by(L('Depoda + Retail bekleyen','Warehouse + awaiting retail'),it=>it.stage==='IN_WAREHOUSE'||it.stage==='AWAITING_RETAIL_TRANSFER'))}
-      ${tile(n(s.overdueQty),L('Ex-F geçti · yüklenmedi','Ex-F passed · not loaded'),L(`${n(s.overdueLines)} satır`,`${n(s.overdueLines)} lines`),'SHORTAGE',by(L('Ex-F geçti · yüklenmedi','Ex-F passed · not loaded'),it=>it.overdueNotLoaded))}
-      ${tile(n(s.specialQty),L('Özel siparişler','Special orders'),L(`${n(s.specialOrders)} sipariş · ${n(s.specialRiskOrders)} riskli`,`${n(s.specialOrders)} orders · ${n(s.specialRiskOrders)} at risk`),s.specialRiskOrders?'SHORTAGE':'',by(L('Özel siparişler','Special orders'),it=>it.special))}
+      ${tile(n(s.qty),L('Toplam adet','Total qty'),L(`${n(s.rows)} operasyon satırı · parsiyeller ayrı`,`${n(s.rows)} operational rows · partials separate`),'',by(L('Tüm Backlog','Entire Backlog'),()=>true),'',R().definition('total',lang()).help)}
+      ${tile(n(s.specialQty),L('Özel siparişler','Special orders'),L(`${n(s.specialOrders)} sipariş · ${n(s.specialRiskOrders)} CP risk işaretli`,`${n(s.specialOrders)} orders · ${n(s.specialRiskOrders)} CP risk-flagged`),s.specialRiskOrders?'SHORTAGE':'',by(L('Özel siparişler','Special orders'),it=>it.special),'',R().definition('special',lang()).help)}
       ${priorityTiles(s,tile,by)}
     </div>
   </div>`;
@@ -465,11 +484,11 @@ function specialStrip(total){
   const risky=groups.filter(g=>g.riskItems.length);
   const chips=risky.map(g=>{
     const orders=new Set(g.riskItems.map(it=>it.orderCode||it.lineId)).size;
-    const o=opener({title:`${g.name} · ${L('riskli','at risk')}`,subtitle:L('Özel sipariş riski','Special order risk'),items:g.riskItems});
+    const o=opener({title:`${g.name} · ${L('CP risk işaretli','CP risk-flagged')}`,subtitle:L('Özel sipariş riski','Special order risk'),items:g.riskItems});
     return `<button type="button" class="blvQualityChip blvSpecialChip" data-blv-open="${o}"><b>${n(orders)}</b> ${esc(L('sipariş','orders'))} · ${esc(g.name)} · ${n(g.riskItems.reduce((t,it)=>t+it.qty,0))} ${esc(L('adet','pcs'))}</button>`;
   }).join('');
   const message=total.specialRiskOrders
-    ? L(`Riskli ${n(total.riskOrders)} siparişin ${n(total.specialRiskOrders)} tanesi özel sipariş`,`${n(total.specialRiskOrders)} of ${n(total.riskOrders)} at-risk orders are special orders`)
+    ? L(`CP risk işaretli ${n(total.riskOrders)} siparişin ${n(total.specialRiskOrders)} tanesi özel sipariş`,`${n(total.specialRiskOrders)} of ${n(total.riskOrders)} CP risk-flagged orders are special orders`)
     : (total.specialOrders?L(`${n(total.specialOrders)} özel siparişte risk yok`,`No risk on ${n(total.specialOrders)} special orders`):L('Bu kapsamda önem etiketli sipariş yok','No tagged orders in this scope'));
   return `<div class="blvQuality blvSpecial${total.specialRiskOrders?' is-alert':''}" role="status"><span class="blvQualityTitle">${esc(message)}</span>${chips}<span class="bpaSectionSpacer"></span>${seg}</div>`;
 }
@@ -489,7 +508,7 @@ function dimensionLabel(key){return key===PRIORITY_DIMENSION?L('Öncelik','Prior
    Backlog adedi). Takip etiketleri üst kutucuklarda ayrıca görünür. */
 function priorityGroupsOf(list){
   const pending=priorityStatus()!=='ready';
-  const blank=pending?L('(öncelik hazırlanıyor)','(priority pending)'):L('(öncelik eşleşmesi yok)','(no priority match)');
+  const blank=pending?L('(öncelik hazırlanıyor)','(priority pending)'):R().noPriorityLabel(lang());
   const byCode=new Map();
   for(const it of list||[]){const code=it.priorityCode||'';if(!byCode.has(code))byCode.set(code,[]);byCode.get(code).push(it);}
   return [...byCode.entries()].map(([code,group])=>({code,name:code?priorityLabel(code):blank,items:group,...R().summarize(group)}))
@@ -504,7 +523,7 @@ function groupCard(total){
   const groups=key===PRIORITY_DIMENSION?priorityGroups():R().groupBy(items,key,{blank:L('(boş)','(blank)')}),list=state.showAll?groups:groups.slice(0,15),max=groups.reduce((m,g)=>Math.max(m,g.qty),0);
   const row=(name,g,isTotal)=>{
     const o=opener({title:name,subtitle:label,items:g.items});
-    return `<div class="bpaGRow${isTotal?' is-total':''}"><button type="button" class="bpaGName" data-blv-open="${o}" title="${esc(name)}">${esc(name)}</button>${bar(name,g,isTotal?0:max,label)}<div class="bpaGStats"><b>${esc(pct(g.loadedPct))}</b><span>${n(g.qty)} ${esc(L('adet','pcs'))}${g.overdueQty?` · <i class="blvOver">${n(g.overdueQty)} ${esc(L('gecikmiş','overdue'))}</i>`:''}</span></div></div>`;
+    return `<div class="bpaGRow${isTotal?' is-total':''}"><button type="button" class="bpaGName" data-blv-open="${o}" title="${esc(name)}">${esc(name)}</button>${bar(name,g,isTotal?0:max,label)}<div class="bpaGStats"><b>${esc(pct(g.loadedPct))}</b><span>${n(g.qty)} ${esc(L('adet','pcs'))}${g.overdueQty?` · <i class="blvOver">${n(g.overdueQty)} ${esc(L('Ex-F geçti','Ex-F passed'))}</i>`:''}</span></div></div>`;
   };
   return `<div class="bpaCardBox"><div class="bpaSectionHead"><span class="bpaSectionTitle">${esc(L('Operasyon dağılımı','Operational distribution'))}</span><span class="bpaSectionSub">${esc(L('Segmentin üzerine gelin; tıklayınca siparişler sağda açılır. Sağdaki yüzde yüklenen oranıdır.','Hover a segment; click to open its orders. The percentage is the loaded share.'))}</span><span class="bpaSectionSpacer"></span>
     <div class="bpaSeg2" role="group">${dims.map(d=>`<button type="button" class="${d===key?'is-active':''}" data-blv-group="${d}">${esc(dimensionLabel(d))}</button>`).join('')}</div>
@@ -575,7 +594,7 @@ function flowCard(){
   const cols=series.map(b=>{
     const isToday=bucketIsToday(b);
     const bucketTip=tip(timelineTipHtml(`${fLabel} · ${b.label}`,b));
-    const value=`<span class="blvColTotal">${n(b.qty)}</span>${b.overdueQty?`<small class="blvColOverdue">${n(b.overdueQty)} ${esc(L('gecikmiş','overdue'))}</small>`:''}`;
+    const value=`<span class="blvColTotal">${n(b.qty)}</span>${b.overdueQty?`<small class="blvColOverdue">${n(b.overdueQty)} ${esc(L('Ex-F geçti','Ex-F passed'))}</small>`:''}`;
     const todayMarker=isToday?`<span class="blvTodayLine blvUnifiedTodayLine" aria-hidden="true"><b>${esc(L('Bugün','Today'))}</b></span>`:'';
     const columnClass=`bpaCol blvUnifiedCol${b.past?' is-past':''}${isToday?' is-today':''}`;
     const commonAttrs=`data-blv-start="${esc(b.start||'')}" data-blv-tip="${bucketTip}" data-blv-tip-style="chart"${isToday?' data-blv-today="1"':''}`;
@@ -821,7 +840,7 @@ function render(){
   if(!items.length){host.innerHTML=recoveryControls()+`<div class="bpaEmpty">${esc(L('Aktif filtrede Backlog satırı yok.','No Backlog rows for the active filter.'))}</div>`;return;}
   annotatePriorities(baseItems||items);ensurePriorityIndex();
   const total=R().summarize(items);
-  host.innerHTML=hero(total)+specialStrip(total)+qualityStrip()+groupCard(total)+`<div class="blvGap"></div>`+flowCard();
+  host.innerHTML=stageFlow(total)+hero(total)+specialStrip(total)+qualityStrip()+groupCard(total)+`<div class="blvGap"></div>`+flowCard();
   // Yeni DOM sıfır scrollLeft ile başlar; zaman eksenini mevcut döneme otomatik geri odakla.
   requestAnimationFrame(()=>scrollTimelineToToday('auto'));
 }

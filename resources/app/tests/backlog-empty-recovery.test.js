@@ -8,7 +8,7 @@ function renderState({model=null,loading=false,error='',backend=true}={}){
  const start=source.indexOf('function render(){'),end=source.indexOf('\n/* --------------------------------------------------------- tooltip',start);
  const helpers=source.slice(source.indexOf('function importanceSelector(){'),source.indexOf('function specialStrip('));
  const context={$:id=>id==='backlogOverviewBody'?host:null,state:{open:true},filterOpen:false,updateFilterButton(){},hideTip(){},loading,error,model,baseItems:backend?null:(model?[]:null),
-  backendModelEnabled:()=>backend,localModel:()=>model,remote:null,overviewRequest:null,R:()=>({}),importanceScope:()=> 'special',activeFilterCount:()=>1,esc:String,L:(_tr,en)=>en};
+  backendModelEnabled:()=>backend,overviewTabActive:()=>true,tabsMounted:()=>false,localModel:()=>model,remote:null,overviewRequest:null,R:()=>({}),importanceScope:()=> 'special',activeFilterCount:()=>1,esc:String,L:(_tr,en)=>en};
  vm.runInNewContext(helpers+'\n'+source.slice(start,end)+'\nrender();',context);return host.innerHTML;
 }
 for(const backend of [true,false]){

@@ -44,8 +44,9 @@ function renderModulePreparationStates(){
     let badge=button.querySelector('[data-module-preparation]');
     if(window.BLCanAccessArea?.(module)!==true){badge?.remove();button.classList.remove('hasModulePreparation');continue;}
     const status=snapshot[module].status,label=labels[status];
-    // Arka uç ön ısıtmasında (#1077) bekleyen modül tembel yüklenir: "Bekliyor" gösterilmez.
-    if(status==='pending'&&backendPrewarmEnabled()){badge?.remove();button.classList.remove('hasModulePreparation');continue;}
+    // Arka uç ön ısıtmasında (#1077) ve kullanılmayan Backlog'da (v20261216) bekleyen modül
+    // tembel yüklenir: "Bekliyor" gösterilmez.
+    if(status==='pending'&&(backendPrewarmEnabled()||module==='backlog'&&!backlogRecentlyUsed())){badge?.remove();button.classList.remove('hasModulePreparation');continue;}
     if(!badge){badge=document.createElement('span');badge.className='modulePrepState';badge.dataset.modulePreparation=module;badge.setAttribute('role','status');badge.setAttribute('aria-live','polite');button.appendChild(badge);button.classList.add('hasModulePreparation');}
     if(badge.textContent!==label)badge.textContent=label;
     badge.dataset.status=status;badge.title=names[module]+' · '+label;
@@ -21296,8 +21297,12 @@ async function waitForRefreshJob(expectedJob=null){
       // Açık değilse çizilmez; bir sonraki girişte taze pivot çekilsin diye
       // "bir kez yüklendi" işareti düşürülür (aksi hâlde eski pivot kalıyordu).
       backlogLoadedOnce=false;backlogPrefetch=null;++backlogFetchGeneration;
-      window.BLModulePreparation?.setStatus('backlog','loading');
-      void prefetchBacklogForRefresh().catch(error=>console.warn('Arka plan Backlog:',error));
+      // v20261216 — Backlog kullanılmıyorsa (bu oturumda ve son günlerde açılmadı) yenileme
+      // onun için iş yapmaz; ilk girişte taze pivot istenir. Kullanılıyorsa arka planda hazırlanır.
+      if(backlogRecentlyUsed()){
+        window.BLModulePreparation?.setStatus('backlog','loading');
+        void prefetchBacklogForRefresh().catch(error=>console.warn('Arka plan Backlog:',error));
+      }else window.BLModulePreparation?.setStatus('backlog','pending');
     }
     // Fiyat & Üretici Analizi hazırladığı veri kümesini önbellekte tutar;
     // yenilemeden sonra bayat kalmasın. Açıksa hemen, değilse ilk girişte hazırlanır.
@@ -21639,7 +21644,7 @@ function scheduleRefreshPrewarm(targets){
   const steps=[
     ['cp',()=>state.cp?true:ensureCpLoaded({reason:'prewarm'})],
     ['orders',()=>state.orders?true:ensureOrdersLoaded()],
-    ['backlog',()=>backlogLoadedOnce?true:prefetchBacklogForRefresh()],
+    ['backlog',()=>backlogLoadedOnce||!backlogRecentlyUsed()?true:prefetchBacklogForRefresh()],
     ['lfl',async()=>{
       // Özellik zaten yüklüyse LFL yenileme akışında tazelendi; yalnız hiç açılmamışsa yüklenir.
       if(typeof window.reloadLflFromCache==='function')return true;
@@ -23076,10 +23081,23 @@ async function refreshSyncStatusBadge(){
   try{const s=await fetchJSON('/api/sync-status');renderSyncStatusBadge(s.status);}catch(_){renderSyncStatusBadge(null);}
 }
 /* Aynı renderer'da kalıcı veri: ilk ekran açıldıktan sonra Koleksiyon → CP →
-   Siparişler → Backlog. Native sekmeler de bu sırayı izler; ayrı gizli native
-   sekmeler açılmaz. Görünmeyen büyük tablolar ilk gösterimde çizilir ve DOM'u
+   Siparişler → Backlog. Backlog (v20261216) yalnız kullanılıyorsa ısıtılır (bkz.
+   backlogRecentlyUsed); kullanılmıyorsa açılınca yüklenir. Native sekmeler de bu
+   sırayı izler; ayrı gizli native sekmeler açılmaz. Görünmeyen büyük tablolar ilk gösterimde çizilir ve DOM'u
    sekme değişiminde korunur. Bellek eşiği bir ekranı sessizce atlamaz. */
 const BACKGROUND_WARMUP_GAP_MS=1500;
+/* v20261216 — Backlog ön hazırlığı yalnız kullanıcı Backlog'u kullanıyorsa yapılır: bu
+   oturumda açtıysa ya da son BACKLOG_WARMUP_RECENT_DAYS gün içinde açtıysa (aynı açılış
+   geçmişi: lcw.startup.moduleLastUsed.v1). Aksi hâlde açılış ve yenileme Backlog için
+   sunucu/ağ işi yapmaz; ilk girişte veri istenir. */
+const BACKLOG_WARMUP_RECENT_DAYS=14;
+function backlogRecentlyUsed(now=Date.now()){
+  try{
+    if(backlogVisitedThisSession)return true;
+    const at=Number(JSON.parse(BLStorage.getItem('lcw.startup.moduleLastUsed.v1')||'{}').backlog);
+    return Number.isFinite(at)&&at>0&&now-at<=BACKLOG_WARMUP_RECENT_DAYS*24*60*60*1000;
+  }catch(_){return false;}
+}
 let backgroundWarmupStarted=false;
 function backgroundWarmupSteps(){
   const modelData=!(window.BL_CP_SOURCE_FILTER_REQUIRED||window.BL_HAS_CACHED_MODEL_DATA===false);
@@ -23109,7 +23127,7 @@ function backgroundWarmupSteps(){
       return await priorities;
     }},
     {module:'orders',enabled:modelData,ready:()=>Boolean(state.orders),load:()=>ensureOrdersLoaded({deferRender:true})},
-    {module:'backlog',enabled:modelData,ready:()=>backlogLoadedOnce||Boolean(backlogPrefetch),load:()=>prefetchBacklogForRefresh()},
+    {module:'backlog',enabled:modelData&&backlogRecentlyUsed(),ready:()=>backlogLoadedOnce||Boolean(backlogPrefetch),load:()=>prefetchBacklogForRefresh()},
   ];
 }
 /* Hazırlık Continue ve ilk görünür karelerden sonra başlar. Sabit öncelik
@@ -24275,7 +24293,11 @@ async function openBacklogExportColumns(draftState=null){
   });
 }
 document.getElementById('backlogExcelOptionsBtn')?.addEventListener('click',openBacklogExportColumns);
-let backlogGroupBy = ['status','antrepoDate']; // varsayılan gruplama sırası (kullanıcı ▲▼ ile değiştirebilir)
+/* Varsayılan pivot (ürün sahibi kararı 2026-12-16): Operasyon Aşaması → ham Güncel Durum → Antrepo tarihi.
+   Aşama, Genel Bakış ile aynı kuraldır (sunucu parse.js backlogStageLabel). */
+const BACKLOG_DEFAULT_GROUP_BY = ['stage','status','antrepoDate'];
+const BACKLOG_PIVOT_DEFAULTS_VERSION = 2;
+let backlogGroupBy = [...BACKLOG_DEFAULT_GROUP_BY]; // varsayılan gruplama sırası (kullanıcı ▲▼ ile değiştirebilir)
 let backlogBuyerGrupSelected = new Set(); // boş = hepsi
 let backlogExpanded = new Set(); // açık (expand edilmiş) path'ler
 let backlogColBy = []; // pivot SÜTUN alanına taşınan boyutlar (Excel pivot "Columns")
@@ -24319,17 +24341,24 @@ const BACKLOG_DIM_TO_SUMMARY_COL = {
   status:'STATUS', buyer:'Buyer', buyerGrup:'Buyer Grup (TR)', category:'Category',
   manufacturer:'Manufacturer', subManufacturer:'Sub Mfr', line:'Line', vehicle:'Del. Type',
 };
-const BACKLOG_DIM_ORDER = ['ageGroup','merch','season','country','status','buyer','buyerGrup','category','manufacturer','subManufacturer','line','vehicle','antrepoDate'];
+const BACKLOG_DIM_ORDER = ['stage','ageGroup','merch','season','country','status','buyer','buyerGrup','category','manufacturer','subManufacturer','line','vehicle','antrepoDate'];
 const BACKLOG_DIM_LABELS_FE = {
   ageGroup:'MMYG', merch:'MAG', season:'Sezon', country:'Ülke',
-  status:'Güncel Durum', buyer:'Buyer', buyerGrup:'Buying Group', category:'Ürün Klasman',
+  stage:'Operasyon Aşaması', status:'Güncel Durum', buyer:'Buyer', buyerGrup:'Buying Group', category:'Ürün Klasman',
   manufacturer:'Üretici', subManufacturer:'Alt Üretici', line:'Line', vehicle:'Vasıta Tipi', antrepoDate:'Antrepo Giriş Tarihi',
 };
 const BACKLOG_DIM_LABELS_EN = {
   ageGroup:'MMYG', merch:'MAG', season:'Season', country:'Country',
-  status:'Current Status', buyer:'Buyer', buyerGrup:'Buying Group', category:'Category',
+  stage:'Operational Stage', status:'Current Status', buyer:'Buyer', buyerGrup:'Buying Group', category:'Category',
   manufacturer:'Manufacturer', subManufacturer:'Sub Mfr', line:'Line', vehicle:'Vehicle Type', antrepoDate:'Antrepo Entry Date',
 };
+/* Operasyon Aşaması değerleri kaynak verisi değil, Buyer Log'un ürettiği etiketlerdir: EN arayüzde
+   V3 aşama tanımının İngilizce adıyla gösterilir. Yalnız gösterim; detay/filtre yolu path ile çalışır. */
+function backlogValueLabelUI(dim,label){
+  if(dim!=='stage'||appLang!=='en')return label;
+  const stage=window.BLBacklogV3Report?.STAGES?.find(s=>s.tr===label);
+  return stage?stage.en:label;
+}
 function backlogDimLabelUI(dim){ return appLang==='en' ? (BACKLOG_DIM_LABELS_EN[dim]||BACKLOG_DIM_LABELS_FE[dim]||dim) : (BACKLOG_DIM_LABELS_FE[dim]||dim); }
 function isBacklogDimensionId(dim){ return BACKLOG_DIM_ORDER.includes(dim) || /^custom:(asas|antrepo):[A-Za-z0-9_-]+$/.test(String(dim||'')); }
 function applyBacklogCustomDimensions(items){
@@ -24371,6 +24400,7 @@ function serializeBacklogAutoState(){
     colBy: [...backlogColBy],
     dateLevels: [...backlogDateLevels],
     expanded: [...backlogExpanded],
+    pivotDefaultsVersion: BACKLOG_PIVOT_DEFAULTS_VERSION,
     savedAt: new Date().toISOString(),
   };
 }
@@ -24385,6 +24415,9 @@ function restoreBacklogAutoState(){
   if(!saved || typeof saved!=='object') return false;
   const validLevels=new Set(['year','month','week','day']);
   if(Array.isArray(saved.groupBy)) backlogGroupBy=saved.groupBy.filter(isBacklogDimensionId);
+  // Tek seferlik geçiş (2026-12-16): ham Güncel Durum ile başlayan kayıtlı pivotun başına Operasyon
+  // Aşaması eklenir; ham durum alt kırılım olarak kalır. Kullanıcı sonra kaldırırsa tercih korunur.
+  if((Number(saved.pivotDefaultsVersion)||1)<BACKLOG_PIVOT_DEFAULTS_VERSION&&backlogGroupBy[0]==='status'&&!backlogGroupBy.includes('stage')) backlogGroupBy=['stage',...backlogGroupBy];
   if(Array.isArray(saved.colBy)) backlogColBy=saved.colBy.filter(d=>isBacklogDimensionId(d)&&!backlogGroupBy.includes(d));
   if(Array.isArray(saved.dateLevels)) backlogDateLevels=saved.dateLevels.filter(l=>validLevels.has(l));
   backlogBuyerGrupSelected=new Set(Array.isArray(saved.buyerGrup)?saved.buyerGrup.map(String):[]);
@@ -24756,7 +24789,7 @@ function openBacklogPivotSettings(){
   modal.addEventListener('drop',event=>{if(!dragged)return;event.preventDefault();backlogSettingsRefreshOrderButtons(dragged.parentElement);syncDraftAxes();});
   modal.addEventListener('dragend',()=>{if(dragged)dragged.classList.remove('isDragging');dragged=null;syncDraftAxes();});
   modal.querySelector('[data-backlog-settings-reset]')?.addEventListener('click',()=>{
-    draft.rows=['status','antrepoDate'];draft.columns=[];draft.dateLevels=['year','month','week','day'];draft.filters={};draft.filterDims=[];draft.dateFilter={};
+    draft.rows=[...BACKLOG_DEFAULT_GROUP_BY];draft.columns=[];draft.dateLevels=['year','month','week','day'];draft.filters={};draft.filterDims=[];draft.dateFilter={};
     ['backlogSettingsRetailFrom','backlogSettingsRetailTo','backlogSettingsInStoreFrom','backlogSettingsInStoreTo','backlogSettingsExFactoryFrom','backlogSettingsExFactoryTo','backlogSettingsAntrepoFrom','backlogSettingsAntrepoTo'].forEach(id=>{const el=modal.querySelector('#'+id);if(el)el.value='';});
     modal.querySelectorAll('[data-backlog-date-level]').forEach(input=>{input.checked=true;});renderAxes();renderFilters();
   });
@@ -24981,10 +25014,11 @@ function renderBacklog(data){
 function renderBacklogFlatRows(flat){
   recomputeBacklogRowVisibility(flat);
   const body = document.getElementById('backlogTreeBody');
+  const detailTip = appLang==='en' ? 'Show order details for this group' : 'Bu gruptaki siparişlerin detayını göster';
   body.innerHTML = flat.filter(r=>r.visible).map(r=>{
     const isOpen = backlogExpanded.has(r.path);
     const arrow = r.hasChildren
-      ? `<button type="button" class="backlogToggle" data-path="${r.path}" aria-label="${isOpen?'Daralt':'Genişlet'}" aria-expanded="${isOpen?'true':'false'}"><svg class="ic"><use href="#i-chevron-${isOpen?'down':'right'}"/></svg></button>`
+      ? `<button type="button" class="backlogToggle" data-path="${r.path}" aria-label="${appLang==='en'?(isOpen?'Collapse':'Expand'):(isOpen?'Daralt':'Genişlet')}" aria-expanded="${isOpen?'true':'false'}"><svg class="ic"><use href="#i-chevron-${isOpen?'down':'right'}"/></svg></button>`
       : `<span class="backlogTogglePlaceholder" aria-hidden="true"></span>`;
     const pivotCells = backlogPivotCols.length
       ? backlogPivotCols.map(k=>{
@@ -24993,11 +25027,11 @@ function renderBacklogFlatRows(flat){
         }).join('')
       : '';
     return `<tr class="backlogRow depth-${r.depth}" data-path="${r.path}" data-depth="${r.depth}" style="${r.visible?'':'display:none;'}">
-        <td class="backlogTreeCell" style="padding-left:${10 + r.depth*22}px;">${arrow}<span class="backlogTreeLabel">${escapeHtml(String(r.label))}</span></td>
+        <td class="backlogTreeCell" style="padding-left:${10 + r.depth*22}px;">${arrow}<span class="backlogTreeLabel">${escapeHtml(String(backlogValueLabelUI(backlogGroupBy[r.depth],r.label)))}</span></td>
         ${pivotCells}
         <td style="padding:6px 8px;text-align:right;font-family:var(--ui-font-mono);font-weight:${r.depth===0?'650':'400'};">${fmtQty(r.qty)}</td>
         <td style="padding:6px 8px;text-align:right;font-family:var(--ui-font-mono);">${fmtQty(r.orders)}</td>
-        <td style="padding:4px 8px;text-align:center;">${r.rows?`<button class="backlogDetailBtn" data-path="${r.path}" title="Bu gruptaki siparişlerin detayını göster" aria-label="Bu gruptaki siparişlerin detayını göster"><svg class="ic"><use href="#i-search"/></svg></button>`:''}</td>
+        <td style="padding:4px 8px;text-align:center;">${r.rows?`<button class="backlogDetailBtn" data-path="${r.path}" title="${detailTip}" aria-label="${detailTip}"><svg class="ic"><use href="#i-search"/></svg></button>`:''}</td>
       </tr>`;
   }).join('');
   body.querySelectorAll('.backlogToggle').forEach(tg=>{
@@ -25011,7 +25045,7 @@ function renderBacklogFlatRows(flat){
   body.querySelectorAll('.backlogDetailBtn').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       const row = flat.find(r=>r.path===btn.dataset.path);
-      if(row) showBacklogDetail(row.label, row.path, row.rows);
+      if(row) showBacklogDetail(backlogValueLabelUI(backlogGroupBy[row.depth],row.label), row.path, row.rows);
     });
   });
 }
@@ -25174,7 +25208,7 @@ async function showBacklogDetail(nodeLabel,nodePath,rowCount){
       const sharedData=await fetchJSON('/api/backlog-detail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({path:nodePath},buildBacklogParams()))});
       const sharedRows=sharedData.rows||[],sharedHeaders=(sharedData.headers&&sharedData.headers.length?sharedData.headers:Object.keys(sharedRows[0]||{}));
       currentBacklogDetailRows=sharedRows;currentBacklogDetailHeaders=sharedHeaders.slice();currentBacklogDetailTitle=sharedTitle;
-      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,subtitle:sharedRows.length+' '+(appLang==='en'?'rows':'satır'),rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
+      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
     }catch(err){showToast((appLang==='en'?'Details could not be loaded: ':'Detay alınamadı: ')+(err&&err.message||String(err)));}
     return;
   }
@@ -25266,7 +25300,7 @@ async function showBacklogReportForRows(tab,rows,{selectedMode=false}={}){
       const sharedData=await fetchJSON('/api/backlog-detail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceTarget:tab,identities:sharedIdentities})});
       const sharedRows=sharedData.rows||[],sharedHeaders=(sharedData.headers&&sharedData.headers.length?sharedData.headers:Object.keys(sharedRows[0]||{}));
       currentBacklogDetailRows=sharedRows;currentBacklogDetailHeaders=sharedHeaders.slice();currentBacklogDetailTitle=sharedTitle;
-      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,subtitle:sharedRows.length+' '+(appLang==='en'?'rows':'satır'),rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
+      window.BLDetailDrawer.open({storageKey:'backlog.report.detail',source:'backlog',title:sharedTitle,rows:sharedRows,columns:sharedHeaders.map(key=>({key,label:key})),viewPresets:backlogDetailViewPresets(sharedHeaders),images:true,fileName:sharedTitle});
     }catch(err){showToast((appLang==='en'?'Backlog report could not be loaded: ':'Backlog raporu alınamadı: ')+(err&&err.message||String(err)));}
     return;
   }
@@ -26114,10 +26148,15 @@ document.getElementById('backlogExportV3Btn')?.addEventListener('click',()=>void
   const sync=()=>{const o=window.BLBacklogOverview?.exportOptions?.()||{};menu.querySelectorAll('[data-blv-export]').forEach(box=>{box.checked=o[box.dataset.blvExport]!==false;});};
   toggle.addEventListener('click',e=>{e.stopPropagation();sync();menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',menu.hidden?'false':'true');});
   menu.addEventListener('change',e=>{const box=e.target.closest('[data-blv-export]');if(box)window.BLBacklogOverview?.setExportOption?.(box.dataset.blvExport,box.checked);});
-  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==toggle){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+  const close=focus=>{if(menu.hidden)return;menu.hidden=true;toggle.setAttribute('aria-expanded','false');if(focus)toggle.focus();};
+  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target))close(false);});
+  // Menü klavyeyle kapanır (Escape) ve odak açan düğmeye döner.
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)close(true);});
 })();
 
 let backlogLoadedOnce=false;
+// Kullanıcı bu oturumda Backlog'u açtı mı: yenileme sonrası ön hazırlık yalnız o zaman yapılır.
+let backlogVisitedThisSession=false;
 /* v20260929 — Tek yenileme sonrası Backlog sekmesi açık değilse pivot yanıtı
    arka planda ÖNCEDEN alınır (çizilmez). Sekmeye ilk girişte aynı parametreli
    hazır yanıt beklemeden çizilir. Yanıt yalnız aynı sorgu anahtarı için ve
@@ -26258,6 +26297,7 @@ function commitBacklogDateInputs(){
 }
 function fetchCurrentBacklog(){
   if(typeof window.BLCanAccessArea==='function'&&!window.BLCanAccessArea('backlog'))return;
+  backlogVisitedThisSession=true;
   const params=buildBacklogParams(),key=backlogQueryString(params);
   const ready=backlogPrefetch;
   if(ready&&ready.key===key){
@@ -49954,7 +49994,7 @@ function applyLanguage(lang){
     else if(tab==='koleksiyon' && typeof renderKol==='function') renderKol();
     else if(tab==='overview' && typeof renderOverview==='function') renderOverview();
     else if(tab==='shipping' && typeof renderShipTable==='function') renderShipTable();
-    else if(tab==='backlog' && typeof renderBacklogDimOrder==='function') renderBacklogDimOrder();
+    else if(tab==='backlog' && typeof renderBacklogDimOrder==='function'){ renderBacklogDimOrder(); if(lastBacklogFlat.length) renderBacklogFlatRows(lastBacklogFlat); }
     else if(tab==='opencosting' && typeof renderOpenCostingLanguage==='function') renderOpenCostingLanguage();
     else if(tab==='lfl' && typeof renderLFLLanguage==='function') renderLFLLanguage();
     else if(tab==='priceanalysis' && typeof window.renderPriceSupplierAnalysisLanguage==='function') window.renderPriceSupplierAnalysisLanguage();

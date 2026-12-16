@@ -122,6 +122,8 @@ function syncMoveButtons(){
   if(up)up.disabled=state.position<=0;
   if(down)down.disabled=state.position>=POSITIONS-1;
 }
+/* v20261216 — Sekmeli Backlog düzeninde panel yalnız Plan & Gerçekleşen sekmesi açıkken veri ister. */
+function tabShown(){const tabs=window.BLBacklogTabs;return !(tabs&&tabs.mounted()&&!tabs.isActive('pa'));}
 function openModule(value){
   state.open=value;saveState();
   const host=$('backlogPlanActual'),mod=moduleEl(),toggle=$('backlogPlanActualToggle');
@@ -129,7 +131,7 @@ function openModule(value){
   if(mod)mod.classList.toggle('is-open',value);
   if(toggle)toggle.setAttribute('aria-expanded',value?'true':'false');
   if(!value)closeDrawer();
-  if(value&&!data&&!loading)void refresh();
+  if(value&&!data&&!loading&&tabShown())void refresh();
 }
 async function refresh(){
   const range=rangeIso();
@@ -400,7 +402,7 @@ function fieldHtml(field){
   // Tarih ve "tarih/statü · adet" kovaları okunur biçimde gösterilir (14.03.2026 · 39.641 adet).
   const fmt=value=>Report()?Report().formatFieldText(value,lang()):fmtDay(value);
   const before=fmt(field.before),after=fmt(field.after);
-  return `<div class="bpaField"><span class="bpaFieldName">${esc(field.label)}${dayBadge(field)}</span><span class="bpaBefore">${esc(before||'—')}</span><span class="bpaArrow">→</span><span class="bpaAfter">${esc(after||'—')}</span></div>`;
+  return `<div class="bpaField"><span class="bpaFieldName">${esc(Report()?Report().fieldLabel(field.label,lang()):field.label)}${dayBadge(field)}</span><span class="bpaBefore">${esc(before||'—')}</span><span class="bpaArrow">→</span><span class="bpaAfter">${esc(after||'—')}</span></div>`;
 }
 function changeRowsHtml(rows){
   return rows.map(row=>{
@@ -652,9 +654,9 @@ function bindShell(){
 }
 function init(){
   if(state.preset==='prevWeek'||state.preset==='currentWeek')applyPreset(state.preset);
-  bindShell();positionModule();openModule(Boolean(state.open));
+  bindShell();positionModule();openModule(Boolean(state.open)||Boolean(window.BLBacklogTabs?.mounted?.()));
   document.addEventListener('bl:language-changed',()=>{if(state.open)render()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.BLBacklogPlanActual={onBacklogRendered:()=>{const signature=JSON.stringify(typeof buildBacklogParams==='function'?buildBacklogParams():{});if(signature!==querySignature){++refreshGeneration;data=null;loading=false;if(state.open)void refresh();}},refresh:()=>refresh(),open:()=>openModule(true),close:()=>openModule(false),exportExcel:()=>exportExcel(),exportReport:()=>exportReport()};
+window.BLBacklogPlanActual={onBacklogRendered:()=>{const signature=JSON.stringify(typeof buildBacklogParams==='function'?buildBacklogParams():{});if(signature!==querySignature){++refreshGeneration;data=null;loading=false;if(state.open&&tabShown())void refresh();}},refresh:()=>refresh(),open:()=>openModule(true),onTabShown:()=>openModule(true),close:()=>openModule(false),exportExcel:()=>exportExcel(),exportReport:()=>exportReport()};
 })();

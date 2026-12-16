@@ -18,7 +18,7 @@ function harness({flags={},stored=null,curtain=false}={}){
     document:{getElementById:id=>id==='blBootGuard'&&context.curtain?{}:null},
     setTimeout:fn=>{timers.push(fn);return timers.length;},afterStartupReveal:fn=>{reveals.push(fn);return Promise.resolve();},
     currentActiveTab:()=>'overview',_unifiedPriorityCache:{cp:null},backgroundWarmupUnrendered:new Set(),
-    collectionCatalogsReady:()=>false,backlogLoadedOnce:false,backlogPrefetch:null,
+    collectionCatalogsReady:()=>false,backlogVisitedThisSession:true,backlogLoadedOnce:false,backlogPrefetch:null,
     ensureInitialKolWorkspace:load('kolWorkspace'),ensureCollectionMasterCatalogLoaded:load('kolMaster'),prepareBackgroundPageProfiles:load('profiles'),
     ensureCollectionCatalogLoaded:load('koleksiyon'),ensureCpLoaded:async()=>{calls.push(['cp']);context.state.cp={rows:[]};return true;},
     scheduleUnifiedPrioritiesForTable:async()=>{calls.push(['priorities']);return true;},
@@ -56,7 +56,7 @@ test('key off (default, or explicit false over the stored opt-in) keeps the lega
 
 test('module preparation badge hides the pending state of lazy modules when the key is on',()=>{
   const render=APP.slice(APP.indexOf('function renderModulePreparationStates(){'),APP.indexOf('function startupModuleIntent('));
-  const pending=render.indexOf("status==='pending'&&backendPrewarmEnabled()"),create=render.indexOf("badge=document.createElement('span')");
+  const pending=render.indexOf("status==='pending'&&(backendPrewarmEnabled()||module==='backlog'&&!backlogRecentlyUsed())"),create=render.indexOf("badge=document.createElement('span')");
   assert.ok(pending>0&&pending<create,'pending check runs before a badge is created');
   // Anahtar adı TDZ'ye düşmeyecek şekilde fonksiyon içinde literaldir.
   assert.match(source,/function backendPrewarmEnabled\(\)\{\n  if\(typeof window\.BL_READ_MODEL_PREWARM==='boolean'\)return window\.BL_READ_MODEL_PREWARM;\n  try\{return localStorage\.getItem\('buyerlog\.readModel\.prewarm\.v1'\)==='1';\}/);

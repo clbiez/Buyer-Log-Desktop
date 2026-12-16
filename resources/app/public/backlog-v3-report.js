@@ -35,16 +35,20 @@
 
   /* Aşamalar boru hattı sırasıyla: önce yüklenmemiş, sonra yolda, en sonda depo. */
   const STAGES = Object.freeze([
-    { key:'SHORTAGE', color:'A8453A', tr:'Eksik Yükleme', en:'Shortage', preLoad:true },
     { key:'PRODUCTION', color:'5980A6', tr:'Üretimde', en:'In Production', preLoad:true },
     { key:'LOADING', color:'8C6A1F', tr:'Yükleme Operasyonları', en:'Loading Operations' },
     { key:'IN_TRANSIT', color:'6D53A8', tr:'Yolda', en:'In Transit' },
     { key:'CUSTOMS', color:'C4AE86', tr:'Gümrük-Liman', en:'Customs & Port' },
     { key:'AWAITING_RETAIL_TRANSFER', color:'3F7A6C', tr:'Retaile Aktarım Bekliyor', en:'Awaiting Retail Transfer' },
     { key:'IN_WAREHOUSE', color:'3F7757', tr:'Depoda', en:'In Warehouse' },
+    { key:'SHORTAGE', color:'A8453A', tr:'Eksik Yükleme', en:'Shortage', preLoad:true },
     { key:'UNKNOWN', color:'98A2B3', tr:'Durum Belirsiz', en:'Status Unknown' },
   ]);
   const STAGE_KEYS = STAGES.map(s => s.key);
+  /* Operasyon boru hattı sırası (2026-12-16) tek yerde: STAGES dizisinin sırası. Önce ana
+     akış, sonra aşama dışı istisnalar (Eksik Yükleme, Durum Belirsiz). Genel Bakış aşama
+     akışı, lejant/çubuklar, pivot "Operasyon Aşaması", Sunum ve V3 Excel aynı sırayı izler. */
+  const PIPELINE_ORDER = Object.freeze(STAGE_KEYS.slice());
   const PRE_LOAD = new Set(STAGES.filter(s => s.preLoad).map(s => s.key));
   /* Kırılım boyutları: kanonik alan kimlikleri. */
   const DIMENSIONS = Object.freeze(['buyer', 'buyingGroup', 'manufacturer', 'subManufacturer', 'season', 'category', 'country', 'deliveryType', 'line', 'importance']);
@@ -66,6 +70,37 @@
     antrepo:'ANTREPO GİRİŞ TARİHİ', retail:'Retail Depo Tarih Yıl Ay Gün', inStore:'Model Bütçe Tarih Yıl Ay Gün', qty:'Adet',
   });
   const RISK_HEADER = 'RİSK\n(PRIORITY)';
+  /* TEK TANIM SETİ (ürün sahibi kararı 2026-12-16): Backlog'daki üç ayrı
+     "geç/risk" ölçüsü bilinçli olarak ayrı kalır ama her yüzeyde (Genel Bakış,
+     Teslimat Riski, Sunum, Excel Backlog V3 › Tanımlar) aynı ad ve açıklamayla
+     görünür. Ekran ipucu ve Excel Tanımlar sayfası bu sözlükten okur. */
+  const DEFINITIONS = Object.freeze({
+    total:{ tr:{ label:'Toplam adet', help:'Aktif kapsamdaki Backlog operasyon satırlarının Adet toplamı. Aşama çubuğundaki bölümlerin toplamı bu sayıya eşittir.' },
+      en:{ label:'Total qty', help:'Sum of Quantity on the Backlog operational rows in the active scope. The stage bar segments add up to this number.' } },
+    loaded:{ tr:{ label:'Yüklendi', help:'Üretimde ve Eksik Yükleme dışındaki adedin toplama oranı. IAS statüsü tanınmayan (Durum Belirsiz) satırlar da üretimi geçmiş sayılır ve aşama çubuğunda ayrıca görünür.' },
+      en:{ label:'Loaded', help:'Share of quantity that is neither In Production nor Shortage. Rows whose IAS status is not recognised (Status Unknown) are also counted as past production and are shown separately in the stage bar.' } },
+    overdue:{ tr:{ label:'Ex-F geçti · yüklenmedi', help:'Güncel Ex-Factory tarihi bugünden önce olduğu hâlde hâlâ Üretimde veya Eksik Yükleme aşamasındaki adet. Fabrika tarafındaki gecikmeyi gösterir.' },
+      en:{ label:'Ex-F passed · not loaded', help:'Quantity still In Production or Shortage although its current Ex-Factory date is before today. Shows the delay on the factory side.' } },
+    cpRisk:{ tr:{ label:'CP risk işaretli', help:'CP\'de RİSK (PRIORITY) alanı VAR olan satırların adedi. Ekibin elle işaretlediği risktir; tarih hesabı değildir.' },
+      en:{ label:'CP risk-flagged', help:'Quantity of rows whose RISK (PRIORITY) field in CP is VAR. It is the risk the team flagged by hand, not a date calculation.' } },
+    deliveryRisk:{ tr:{ label:'Mağaza teslim riski', help:'Teslimat Riski sekmesi: siparişin Retail depo hedefine yetişip yetişmeyeceği Ex-Factory ve yol süresi kuralıyla tahmin edilir (Zaten Gecikmiş, Gecikmesi Bekleniyor, Riskli). Yol süresi kuralı veya gerekli tarihi olmayan satırlar Hesaplanamıyor olur.' },
+      en:{ label:'Store delivery risk', help:'Delivery Risk tab: whether an order reaches its Retail warehouse target is estimated from Ex-Factory and the transit time rule (Already Late, Expected Late, At Risk). Rows without a transit time rule or a required date are Unknown.' } },
+    shortage:{ tr:{ label:'Eksik Yükleme', help:'IAS statüsü Eksik Yükleme olan adet: parsiyelin yüklenmeden kalan kısmı. Üretim sonrası aşamaya sayılmaz.' },
+      en:{ label:'Shortage', help:'Quantity whose IAS status is Shortage: the part of a partial shipment that was left behind. Not counted as past production.' } },
+    unknown:{ tr:{ label:'Durum Belirsiz', help:'IAS statüsü tanınmayan satırlar (ör. listede olmayan yeni bir statü). Statü eşlemesi eklenince doğru aşamaya geçer.' },
+      en:{ label:'Status Unknown', help:'Rows whose IAS status is not recognised (e.g. a new status that is not mapped yet). They move to the right stage once the status is mapped.' } },
+    special:{ tr:{ label:'Özel siparişler', help:'Regular dışında bir önem etiketi (BTS, Bayram …) taşıyan siparişler.' },
+      en:{ label:'Special orders', help:'Orders that carry an importance tag other than Regular (BTS, holiday …).' } },
+    priority:{ tr:{ label:'Öncelik', help:'CP ortak öncelik dizinindeki ana öncelik etiketi. CP\'de eşleşmeyen satırlar "CP öncelik etiketi yok" grubundadır.' },
+      en:{ label:'Priority', help:'Main priority tag from the shared CP priority index. Rows without a CP match are in the "No CP priority tag" group.' } },
+  });
+  const DEFINITION_ORDER = Object.freeze(['total', 'loaded', 'overdue', 'cpRisk', 'deliveryRisk', 'shortage', 'unknown', 'special', 'priority']);
+  function definition(key, lang) {
+    const entry = DEFINITIONS[key];
+    return entry ? (lang === 'en' ? entry.en : entry.tr) : { label:String(key || ''), help:'' };
+  }
+  const NO_PRIORITY_LABEL = Object.freeze({ tr:'(CP öncelik etiketi yok)', en:'(no CP priority tag)' });
+  function noPriorityLabel(lang) { return lang === 'en' ? NO_PRIORITY_LABEL.en : NO_PRIORITY_LABEL.tr; }
 
   const num = value => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
   const round = value => Math.round((num(value) + Number.EPSILON) * 100) / 100;
@@ -315,16 +350,24 @@
     const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
     return 1 + Math.round(((d - firstThursday) / 86400000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
   }
-  function bucketLabel(bucket, granularity, lang) {
+  /* ISO hafta yılı: haftanın perşembesinin yılı (29.12.2025 haftası 2026-H1'dir). */
+  function isoWeekYear(startIso) {
+    const d = new Date(startIso + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7));
+    return d.getUTCFullYear();
+  }
+  /* withYear: Excel'de yıl dönümünde haftalar karışmasın diye etiket hafta yılıyla
+     başlar ("2026 · H1 · 29.12"); ekrandaki kısa eksen etiketi değişmez. */
+  function bucketLabel(bucket, granularity, lang, withYear) {
     if (!bucket) return lang === 'en' ? 'No date' : 'Tarih yok';
     if (bucket.period) {
       if (granularity === 'month') return lang === 'en' ? bucket.period.monthLabelEn : bucket.period.monthLabelTr;
       const start = bucket.start.split('-');
-      return (lang === 'en' ? 'W' : 'H') + bucket.period.lcwWeek + ' · ' + start[2] + '.' + start[1];
+      return (withYear && bucket.period.lcwYear ? bucket.period.lcwYear + ' · ' : '') + (lang === 'en' ? 'W' : 'H') + bucket.period.lcwWeek + ' · ' + start[2] + '.' + start[1];
     }
     const [y, m, d] = bucket.start.split('-');
     if (granularity === 'month') return m + '.' + y;
-    return (lang === 'en' ? 'W' : 'H') + isoWeekNo(bucket.start) + ' · ' + d + '.' + m;
+    return (withYear ? isoWeekYear(bucket.start) + ' · ' : '') + (lang === 'en' ? 'W' : 'H') + isoWeekNo(bucket.start) + ' · ' + d + '.' + m;
   }
   function timeline(items, field, options) {
     const opts = options || {}, granularity = opts.granularity === 'month' ? 'month' : 'week', map = new Map();
@@ -336,7 +379,7 @@
     });
     const today = ordinal(opts.today || todayIso());
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, v]) => ({
-      key, start:v.bucket ? v.bucket.start : '', end:v.bucket ? (v.bucket.end || v.bucket.start) : '', label:bucketLabel(v.bucket, granularity, opts.lang),
+      key, start:v.bucket ? v.bucket.start : '', end:v.bucket ? (v.bucket.end || v.bucket.start) : '', label:bucketLabel(v.bucket, granularity, opts.lang, opts.withYear === true),
       past:v.bucket ? ordinal(v.bucket.end || v.bucket.start) < today : false,
       items:v.items, ...summarize(v.items),
     }));
@@ -514,7 +557,7 @@
     return out;
   }
   /* Drill-down tanımı → satırlar (panelModel ile aynı filtrelenmiş küme üzerinde).
-     spec.k: all | stages | overdue | special | tags | quality | risk | group | bucket */
+     spec.k: all | stages | overdue | cpRisk | special | tags | quality | risk | group | bucket */
   function selectItems(baseItems, spec, options) {
     const opts = options || {}, s = spec && typeof spec === 'object' ? spec : {}, lang = opts.lang === 'en' ? 'en' : 'tr';
     const items = applyAnalysisFilters(baseItems, opts), blank = blankLabel(lang);
@@ -523,6 +566,7 @@
       case 'all': return items;
       case 'stages': { const set = new Set(Array.isArray(s.stages) ? s.stages : []); return items.filter(it => set.has(it.stage)); }
       case 'overdue': return items.filter(it => it.overdueNotLoaded);
+      case 'cpRisk': return items.filter(it => it.risk);
       case 'special': return items.filter(it => it.special);
       case 'tags': { const set = new Set(Array.isArray(s.codes) ? s.codes : []); return items.filter(it => (it.priorityTags || []).some(code => set.has(code))); }
       case 'quality': { const check = QUALITY_CHECKS.find(c => c.key === s.key); return check ? items.filter(check.test) : []; }
@@ -571,7 +615,7 @@
       let hit = null;
       try { hit = priorityApi.lookup(item.orderCode, item.modelName, item.colourCode); } catch (_) { hit = null; }
       item.priorityCode = hit && hit.priority ? String(hit.priority) : '';
-      item[PRIORITY_DIMENSION] = item.priorityCode ? priorityLabelOf(item.priorityCode) : L('(öncelik eşleşmesi yok)', '(no priority match)');
+      item[PRIORITY_DIMENSION] = item.priorityCode ? priorityLabelOf(item.priorityCode) : noPriorityLabel(lang);
       item.trackingTagsText = (hit && Array.isArray(hit.trackingTags) ? hit.trackingTags : []).filter(code => code && code !== item.priorityCode).map(priorityLabelOf).join(', ');
     });
     const dimName = id => (id === PRIORITY_DIMENSION ? L('Öncelik', 'Priority') : dimLabel(id, lang));
@@ -602,13 +646,13 @@
     const arrivedQty = total.stages.IN_WAREHOUSE + total.stages.AWAITING_RETAIL_TRANSFER;
     const tiles = [
       [L('Toplam adet', 'Total qty'), total.qty, '#,##0', C.navy, L(total.orders + ' sipariş · ' + total.lines + ' satır', total.orders + ' orders · ' + total.lines + ' lines')],
-      [L('Yüklenen oranı', 'Loaded share'), total.loadedPct, '0.0%', C.green, L('Üretim/eksik dışı', 'Beyond production/shortage')],
+      [L('Yüklenen oranı', 'Loaded share'), total.loadedPct, '0.0%', C.green, L('Üretim/eksik dışı · Durum Belirsiz dahil', 'Beyond production/shortage · incl. Status Unknown')],
       [L('Üretimde', 'In production'), total.stages.PRODUCTION, '#,##0', 'FF5980A6', ''],
       [L('Yükleme operasyonları', 'Loading operations'), total.stages.LOADING, '#,##0', C.gold, ''],
       [L('Yolda + Gümrük', 'In transit + customs'), transitQty, '#,##0', 'FF6D53A8', ''],
       [L('Depoda + Retail bekleyen', 'Warehouse + awaiting retail'), arrivedQty, '#,##0', C.green, ''],
       [L('Ex-F geçti · yüklenmedi', 'Ex-F passed · not loaded'), total.overdueQty, '#,##0', C.red, L(total.overdueLines + ' satır', total.overdueLines + ' lines')],
-      [L('Riskli adet', 'At-risk qty'), total.riskQty, '#,##0', C.red, L(`${total.riskOrders} sipariş · özel ${total.specialRiskOrders}`, `${total.riskOrders} orders · special ${total.specialRiskOrders}`)],
+      [L('CP risk işaretli adet', 'CP risk-flagged qty'), total.riskQty, '#,##0', C.red, L(`${total.riskOrders} sipariş · özel ${total.specialRiskOrders}`, `${total.riskOrders} orders · special ${total.specialRiskOrders}`)],
     ];
     tiles.forEach((tile, i) => {
       const c0 = 2 + i * 2, c1 = c0 + 1;
@@ -646,7 +690,7 @@
     K.sectionTitle(dash, 19, 2, 5, L('Özel siparişler', 'Special orders'));
     const ih = dash.getRow(20);
     dash.mergeCells(20, 2, 20, 3);
-    ih.getCell(2).value = L('Etiket', 'Tag'); ih.getCell(4).value = L('Adet', 'Qty'); ih.getCell(5).value = L('Riskli sipariş', 'At-risk orders');
+    ih.getCell(2).value = L('Etiket', 'Tag'); ih.getCell(4).value = L('Adet', 'Qty'); ih.getCell(5).value = L('CP risk işaretli sipariş', 'CP risk-flagged orders');
     K.styleHeader(ih, { height:22 });
     const specialRows = specialGroups.length ? specialGroups : [{ name:L('Özel sipariş yok', 'No special orders'), qty:null, riskOrders:null }];
     specialRows.forEach((g, i) => {
@@ -670,7 +714,7 @@
     let cursor = 4;
     const flowCharts = [];
     [['exFactory', L('Ex-Factory haftası (güncel plan)', 'Ex-Factory week (current plan)')], ['antrepo', L('Antrepo giriş haftası', 'Warehouse arrival week')]].forEach(([field, title]) => {
-      const series = timeline(items, field, { lang, today });
+      const series = timeline(items, field, { lang, today, withYear:true });
       K.sectionTitle(flow, cursor, 2, flowLastCol, title);
       const head = flow.getRow(cursor + 1);
       [L('Hafta', 'Week'), L('Toplam', 'Total'), L('Ex-F geçti · yüklenmedi', 'Ex-F passed · not loaded'), ...STAGES.map(s => stageLabel(s.key, lang))].forEach((label, i) => { head.getCell(2 + i).value = label; });
@@ -689,10 +733,30 @@
         K.styleBody(flow, first, last, 2, flowLastCol);
         series.forEach((b, i) => { if (b.overdueQty) flow.getCell(first + i, 4).font = { name:FONT, size:9.5, bold:true, color:{ argb:C.red } }; });
         K.dataBar(flow, 'C' + first + ':C' + last, C.acc);
+        /* Toplam satırı: haftaların toplamı. Tarihi olmayan satırlar haftaya girmediği
+           için genel toplamdan küçük olabilir; fark notta yazılır. Grafik aralığı
+           yalnız hafta satırlarıdır. */
+        const sumRow = flow.getRow(last + 1), sumOf = key => round(series.reduce((t, b) => t + (key ? b.stages[key] : b.qty), 0));
+        sumRow.getCell(2).value = L('Toplam', 'Total'); sumRow.getCell(3).value = sumOf(null);
+        sumRow.getCell(4).value = round(series.reduce((t, b) => t + (b.overdueQty || 0), 0)) || null;
+        STAGES.forEach((s, si) => { sumRow.getCell(5 + si).value = sumOf(s.key) || null; });
+        for (let c = 2; c <= flowLastCol; c += 1) {
+          const cell = sumRow.getCell(c);
+          if (c > 2) cell.numFmt = '#,##0';
+          cell.font = { name:FONT, size:9.5, bold:true, color:{ argb:c === 4 && cell.value ? C.red : C.ink } };
+          cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:C.paper } };
+          cell.border = { top:{ style:'medium', color:{ argb:C.ink } }, bottom:K.thin };
+        }
+        const undated = round(total.qty - sumOf(null));
+        if (undated > 0) {
+          const note = flow.getCell(last + 2, 2);
+          note.value = L(`Tarihi olmayan ${undated.toLocaleString('tr-TR')} adet haftalara girmez.`, `${undated.toLocaleString('en-US')} pcs without a date are not in any week.`);
+          note.font = { name:FONT, size:8.5, italic:true, color:{ argb:C.muted } };
+        }
         const fn = K.quoteSheet(flow.name);
         const spec = { lang, dir:'col', grouping:'stacked', title, categoriesRef:fn + '!$B$' + first + ':$B$' + last,
           series:STAGES.map((s, si) => ({ name:stageLabel(s.key, lang), color:s.color, ref:fn + '!$' + K.colName(5 + si) + '$' + first + ':$' + K.colName(5 + si) + '$' + last })) };
-        const chartTop = last + 1, chartBottom = chartTop + 20;
+        const chartTop = last + 3, chartBottom = chartTop + 20;
         flowCharts.push({ worksheet:flow, anchor:{ fromCol:1, fromRow:chartTop, toCol:flowLastCol, toRow:chartBottom }, xml:PA.barChartXml(spec) });
         if (field === 'exFactory') charts.push({ worksheet:dash, anchor:{ fromCol:11, fromRow:8, toCol:17, toRow:25 }, xml:PA.barChartXml(spec) });
         cursor = chartBottom + 2;
@@ -734,9 +798,9 @@
         [L('Ex-F geçti · yüklenmedi', 'Ex-F passed · not loaded'), g => g.overdueQty || null, '#,##0'],
         ...STAGES.map(s => [stageLabel(s.key, lang), g => g.stages[s.key] || null, '#,##0', s]),
         [L('Sipariş', 'Orders'), g => g.orders, '#,##0'],
-        [L('Riskli adet', 'At-risk qty'), g => g.riskQty || null, '#,##0'],
-        [L('Riskli sipariş', 'At-risk orders'), g => g.riskOrders || null, '#,##0'],
-        [L('Özel sipariş riskli', 'Special orders at risk'), g => g.specialRiskOrders || null, '#,##0'],
+        [L('CP risk işaretli adet', 'CP risk-flagged qty'), g => g.riskQty || null, '#,##0'],
+        [L('CP risk işaretli sipariş', 'CP risk-flagged orders'), g => g.riskOrders || null, '#,##0'],
+        [L('Özel · CP risk işaretli sipariş', 'Special · CP risk-flagged orders'), g => g.specialRiskOrders || null, '#,##0'],
       ];
       const head = ws.getRow(startRow);
       ws.mergeCells(startRow, 2, startRow, 3);
@@ -818,6 +882,35 @@
       ], qRows, (row, x) => { row.getCell(1).font = { name:FONT, size:9.5, bold:true, color:{ argb:C.red } }; });
     }
 
+    /* ---- Tanımlar: ekrandaki "?" ipuçlarıyla aynı sözlük (DEFINITIONS). ---- */
+    const defs = addSheet(L('Tanımlar', 'Definitions'), { views:[{ showGridLines:false }], properties:{ tabColor:{ argb:C.muted } } });
+    defs.getColumn(1).width = 2; defs.getColumn(2).width = 28; defs.getColumn(3).width = 100;
+    K.sheetTitle(defs, L('Backlog V3 · Tanımlar', 'Backlog V3 · Definitions'), L('Ekrandaki ve bu dosyadaki ölçüler aynı tanımı kullanır.', 'The screen and this file use the same definitions.'), 3);
+    const writeDefRows = (startRow, title, head, rows) => {
+      K.sectionTitle(defs, startRow, 2, 3, title);
+      const h = defs.getRow(startRow + 1);
+      h.getCell(2).value = head[0]; h.getCell(3).value = head[1];
+      K.styleHeader(h, { height:24 });
+      rows.forEach((r, i) => {
+        const row = defs.getRow(startRow + 2 + i);
+        row.getCell(2).value = r[0]; row.getCell(3).value = r[1];
+        row.getCell(3).alignment = { vertical:'top', wrapText:true };
+        row.getCell(2).alignment = { vertical:'top' };
+      });
+      const last = startRow + 1 + rows.length;
+      K.styleBody(defs, startRow + 2, last, 2, 3);
+      rows.forEach((r, i) => {
+        const row = defs.getRow(startRow + 2 + i);
+        row.height = Math.max(19, Math.ceil(String(r[1]).length / 105) * 15 + 4);
+        row.getCell(2).font = { name:FONT, size:9.5, bold:true, color:{ argb:r[2] || C.ink } };
+      });
+      return last;
+    };
+    const defLast = writeDefRows(4, L('Ölçüler', 'Measures'), [L('Ölçü', 'Measure'), L('Tanım', 'Definition')],
+      DEFINITION_ORDER.map(key => { const d = definition(key, lang); return [d.label, d.help]; }));
+    writeDefRows(defLast + 2, L('Operasyon aşamaları', 'Operational stages'), [L('Aşama', 'Stage'), L('"Yüklendi" oranına girer mi?', 'Counted in "Loaded"?')],
+      STAGES.map(s => [stageLabel(s.key, lang), PRE_LOAD.has(s.key) ? L('Hayır · yükleme öncesi', 'No · before loading') : (s.key === 'UNKNOWN' ? L('Evet · statü tanınmıyor, üretimi geçmiş sayılır', 'Yes · status not recognised, counted as past production') : L('Evet', 'Yes')), 'FF' + s.color]));
+
     v3Sheets.forEach(ws => { ws.pageSetup = Object.assign({}, ws.pageSetup, { orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0 }); });
 
     /* ---- 5) Planlanan & Gerçekleşen raporu (isteğe bağlı) ---- */
@@ -853,8 +946,9 @@
   }
 
   return Object.freeze({
-    STAGES, DIMENSIONS, TIMELINE_FIELDS, PRE_LOAD,
-    stageOf, stageLabel, dimLabel, dayIso, normalizeRow, normalizeRows, summarize, groupBy, timeline, isoWeekNo,
+    STAGES, PIPELINE_ORDER, DIMENSIONS, TIMELINE_FIELDS, PRE_LOAD,
+    DEFINITIONS, DEFINITION_ORDER, definition, NO_PRIORITY_LABEL, noPriorityLabel,
+    stageOf, stageLabel, dimLabel, dayIso, normalizeRow, normalizeRows, summarize, groupBy, timeline, isoWeekNo, isoWeekYear,
     QUALITY_CHECKS, dataQuality, importanceSummary, REGULAR_IMPORTANCE, PRIORITY_DIMENSION,
     readModelEnabled:compiledCanonEnabled,
     PRIORITY_TILE_LIMIT, TIMELINE_DIMENSIONS, filterValueKey, filterHasCriteria, inferFilterKind, applyAnalysisFilters,

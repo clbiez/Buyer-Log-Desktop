@@ -202,7 +202,7 @@ function fullLoader() {
     CP_NOTE_COLUMN_DEFS: [], CP_NOTE_COLUMN_DEFS_REVISION: 0,
     _deferredTabRenders: new Set(),
     backlogPrefetch:null,backlogFetchGeneration:0,
-    prefetchBacklogForRefresh:async()=>true,ensureOrdersLoaded:async()=>true,
+    prefetchBacklogForRefresh:async()=>true,backlogRecentlyUsed:()=>true,ensureOrdersLoaded:async()=>true,
     undoStack: [{fixture: 'local undo'}], redoStack: [{fixture: 'local redo'}],
     renderStartupActiveModule: () => 'cp',
     fetch: async (url, options) => {

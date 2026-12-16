@@ -140,3 +140,30 @@
 .blvFilterNoValue{padding:16px;text-align:center}
 .blvFilterLoading{height:100%;display:flex;align-items:center;justify-content:center;gap:10px}.blvFilterLoading>button{position:absolute;right:16px;top:16px;cursor:pointer}.blvFilterLoading .ic{width:18px;height:18px}
 @media(max-width:760px){.blvFilterDrawer{width:100vw}.blvFilterWorkspace{grid-template-columns:1fr}.blvFilterCatalogue{max-height:42vh}.blvFilterValueTools{grid-template-columns:1fr 1fr}.blvFilterValueTools input{grid-column:1/-1}}
+
+/* Genel Bakış hero: aşama kutuları aşama akışına taşındı; kalan kutular (toplam, özel, öncelik) satırı doldurur. */
+.bpaHero.blvHero .bpaTiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+/* Aşama akışı (2026-12-16): tek çubuk, aşama kartları, istisna çipleri. Görsel kurallar ui-components.css'te. */
+.blvFlow{display:grid;gap:10px;margin:0 0 12px;padding:12px}
+.blvFlowHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.blvFlowTotal{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+.blvFlowTrack{height:18px}
+.blvFlowBar{width:100%;height:100%}
+.blvFlowSteps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 8px repeat(2,minmax(0,1fr));gap:6px}
+.blvFlowStep{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:7px 9px 7px 12px;text-align:left;cursor:pointer}
+.blvFlowStep::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px}
+.blvFlowStep:disabled{cursor:default}
+.blvFlowStepLabel{display:flex;align-items:center;gap:5px;max-width:100%;min-width:0;white-space:nowrap}
+.blvFlowDivider{width:8px;align-self:stretch}
+.blvFlowChips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.blvFlowChip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;cursor:pointer}
+.blvFlowChip:disabled{cursor:default}
+.blvHelp{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:4px;flex:none;vertical-align:middle}
+@media(max-width:1200px){.blvFlowSteps{grid-template-columns:repeat(4,minmax(0,1fr))}.blvFlowDivider{display:none}}
+/* v20261216 — Backlog sekmeleri ve tüm sekmeler için tek üst eylem çubuğu */
+.blvTopBar{display:flex;align-items:flex-end;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin:0 0 12px}
+.blvTabs{display:flex;align-items:stretch;gap:2px;min-width:0;overflow-x:auto}
+.blvTabs>[role="tab"]{min-height:38px;padding:8px 14px;white-space:nowrap;cursor:pointer}
+.blvTopActions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto;padding:0 0 6px}
+#backlogContent [data-blv-tab-panel][hidden]{display:none!important}
+.blvTopBar~#backlogPlanActualModule #backlogPlanActualHead{display:none}

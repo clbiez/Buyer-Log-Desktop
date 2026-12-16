@@ -194,7 +194,8 @@ test('istemci: yenileme sonrası açık olmayan sayfalar çizilmeden arka planda
   const prewarm = APP.slice(APP.indexOf('function scheduleRefreshPrewarm(targets){'), APP.indexOf('function notifyCpCoverage('));
   assert.match(prewarm, /\['cp',\(\)=>state\.cp\?true:ensureCpLoaded\(\{reason:'prewarm'\}\)\]/);
   assert.match(prewarm, /\['orders',\(\)=>state\.orders\?true:ensureOrdersLoaded\(\)\]/);
-  assert.match(prewarm, /\['backlog',\(\)=>backlogLoadedOnce\?true:prefetchBacklogForRefresh\(\)\]/);
+  // v20261216: Backlog yalnız kullanılıyorsa yenileme sonrasında hazırlanır.
+  assert.match(prewarm, /\['backlog',\(\)=>backlogLoadedOnce\|\|!backlogRecentlyUsed\(\)\?true:prefetchBacklogForRefresh\(\)\]/);
   assert.match(prewarm, /window\.BLPriceSupplierAnalysis\?\.prepareInBackground\?\.\(\)/);
   // Açık sekme ve yetkisiz alan atlanır; yeni bir yenileme ön-hazırlığı keser.
   assert.match(prewarm, /if\(!refreshed\.includes\(area\)\|\|!canAccess\(area\)\|\|currentActiveTab\(\)===area\)continue;/);

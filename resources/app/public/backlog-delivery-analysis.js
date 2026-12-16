@@ -315,8 +315,16 @@
   }
 
   let refreshGeneration=0,sourceRevision='';
+  /* v20261216 — Backlog sekmeli düzeninde analiz yalnız Teslimat Riski sekmesi açıkken hesaplanır;
+     gizliyken gelen yenileme ertelenir ve sekme açılınca bir kez yapılır. */
+  function tabHidden() {
+    const tabs = window.BLBacklogTabs;
+    return !!(tabs && tabs.mounted() && !tabs.isActive('risk'));
+  }
   async function refresh(force) {
     if (!state.open) return;
+    if (tabHidden()) { state.deferred = true; return; }
+    state.deferred = false;
     if (backendModelEnabled()) return refreshRemote(force);
     state.attention = null;
     const generation=++refreshGeneration;
@@ -604,6 +612,34 @@
     </div>`;
   }
 
+  /* v20261216 — Ölçü tanımı Genel Bakış, V3 Excel ve sunumla ortaktır (BLBacklogV3Report.DEFINITIONS). */
+  function definitionMark(key) {
+    const def = window.BLBacklogV3Report?.definition?.(key, lang());
+    return def ? `<span class="blvHelp" role="note" title="${esc(def.help)}" aria-label="${esc(def.label + ': ' + def.help)}">?</span>` : '';
+  }
+
+  /* Hesaplanamayan pay büyükse sonuç kartları yanıltmasın: kapsam açıkça yazılır.
+     Hiçbir satır hesaplanamıyorsa boş kartlar yerine yalnız kurulum çağrısı gösterilir. */
+  function coverageOf(model) {
+    const total = measureOf(model.totals), unknown = measureOf(model.deliveryOutcome.UNKNOWN || { qty: 0, orders: 0 });
+    return { total, unknown, covered: Math.max(0, total - unknown) };
+  }
+  function renderCoverageNote(model) {
+    const { total, unknown, covered } = coverageOf(model);
+    if (!total || unknown / total < 0.5) return '';
+    const show = `<button type="button" class="bdaLink" data-outcome="UNKNOWN">${esc(L('Hesaplanamayan siparişleri göster', 'Show orders that could not be calculated'))}</button>`;
+    if (!covered) return `<div class="bdaWarnBand bdaCoverage">
+      <b>${esc(L('Teslimat tahmini hiçbir satır için hesaplanamadı', 'No delivery prediction could be calculated'))}</b>
+      <span>${esc(L('Sonuç kartları; yol süresi kuralı ve hedef tarih tanımlandığında görünür.', 'Result cards appear once transit time rules and target dates are defined.'))}</span>
+      ${show}
+    </div>`;
+    return `<div class="bdaWarnBand bdaCoverage">
+      <b>${esc(L(`Sonuçlar toplamın yalnız ${pct(covered / total * 100)} kadarını kapsar`, `Results cover only ${pct(covered / total * 100)} of the total`))}</b>
+      <span>${esc(L(`${int(unknown)} ${measureWord()} için teslimat tahmini hesaplanamadı; kartlar yalnız hesaplanabilen kısmı yansıtır.`, `No delivery prediction for ${int(unknown)} ${measureWord()}; the cards reflect only the calculable part.`))}</span>
+      ${show}
+    </div>`;
+  }
+
   function renderHeader() {
     const targetLabel = state.settings.targetType === 'inStore' ? L('Model Bütçe / In Store', 'Model Budget / In Store') : L('Retail Depo', 'Retail Warehouse');
     return `<div class="bdaHead">
@@ -611,7 +647,7 @@
         <button type="button" class="bdaTitle bdaTitleToggle" data-action="toggleAnalysis" aria-expanded="${state.collapsed ? 'false' : 'true'}">
           <span>${esc(L('Teslimat Riski Analizi', 'Delivery Risk Analysis'))}</span>
           <span class="bdaTitleChevron" aria-hidden="true"></span>
-        </button>
+        </button>${definitionMark('deliveryRisk')}
         <div class="bdaSub">${esc(L('Analiz hedefi', 'Analysis target'))}: <b>${esc(targetLabel)}</b>${periodNote()} · ${renderParity()}</div>
       </div>
       <div class="bdaHeadControls">
@@ -653,7 +689,7 @@
     const host = document.getElementById('backlogAnalysis');
     if (!host) return;
     state.open = true;
-    host.hidden = false;
+    host.hidden = tabHidden();
     if (state.collapsed) {
       const head = host.querySelector(':scope > .bdaHead');
       if (head) head.outerHTML = renderHeader(); else host.innerHTML = renderHeader();
@@ -666,14 +702,16 @@
       host.innerHTML = `${renderHeader()}<div class="bdaMuted bdaPad">${esc(L('Seçili filtrede analiz edilecek sipariş yok.', 'No orders to analyse in the current filter.'))}</div>`;
       bind(host); return;
     }
+    const computed = coverageOf(model).covered > 0;
     host.innerHTML = `${renderHeader()}
       ${renderTransitRuleWarning(model)}
-      ${renderOutcomeRow(model)}
+      ${renderCoverageNote(model)}
+      ${computed ? `${renderOutcomeRow(model)}
       ${renderCauseRow(model)}
       ${renderNeedsAttention(model)}
       ${renderStagePerformance(model)}
       ${renderStageMatrix(model)}
-      ${renderDimension(model)}
+      ${renderDimension(model)}` : ''}
       ${renderDataQuality(model)}`;
     bind(host);
   }
@@ -884,13 +922,19 @@
     void refresh(false);
   }
 
+  function onTabShown() {
+    if (state.deferred) void refresh(false);
+  }
+
   function init() {
     load();
     state.open = true;
+    // Sekmeli düzende bölüm sekmeyle açılır; eski daraltılmış tercih analizi gizlemesin.
+    if (window.BLBacklogTabs?.mounted?.()) state.collapsed = false;
     void refresh(false);
   }
 
-  window.BLBacklogAnalysis = { init, toggle, refresh, onBacklogRendered, _state: state };
+  window.BLBacklogAnalysis = { init, toggle, refresh, onBacklogRendered, onTabShown, _state: state };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

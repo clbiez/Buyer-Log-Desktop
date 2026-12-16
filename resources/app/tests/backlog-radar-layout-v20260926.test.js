@@ -91,7 +91,9 @@ test('Requested legacy sections are absent from the Delivery Risk Analysis UI so
 });
 
 test('Backlog pivot chart persists radar, bar or line chart type',()=>{
-  assert.match(RADAR,/pivotChartType:'radar'/);
+  // 2026-12-16 ürün sahibi kararı: varsayılan çubuk; eski radar kayıtları bir kez çubuğa geçer.
+  assert.match(RADAR,/pivotChartType:'bar'/);
+  assert.match(RADAR,/if\(\(Number\(saved\.chartDefaultsVersion\)\|\|1\)<CHART_DEFAULTS_VERSION\)\{state\.pivotChartType='bar';/);
   assert.match(RADAR,/data-bl-chart-type/);
   assert.match(RADAR,/chartTypeSwitch\('pivot'\)/);
   assert.match(RADAR,/chartSvg\(shown/);

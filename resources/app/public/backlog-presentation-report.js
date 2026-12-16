@@ -225,6 +225,8 @@
     const geo = countries(list);
     const proj = projection(list, today, 30);
     const quality = V3().dataQuality(list);
+    // Ölçü adları ve açıklamaları Genel Bakış, Teslimat Riski ve V3 Excel ile ortaktır.
+    const def = key => V3().definition(key, lang);
     const title = opts.title || L('Backlog sunum raporu', 'Backlog presentation report');
     const created = opts.createdLabel || today;
     const countN = (value, cls) => `<span class="${cls || ''}" data-count="${round(value)}">${esc(num(value, lang))}</span>`;
@@ -238,17 +240,18 @@
         <div class="big">${countN(s.qty, 'num')}<small>${esc(L('adet açık backlog', 'units in open backlog'))}</small></div>
         <div class="chips"><span>${esc(num(s.orders, lang))} ${esc(L('sipariş', 'orders'))}</span><span>${esc(num(s.lines, lang))} ${esc(L('satır', 'lines'))}</span><span>${esc(num(geo.list.length, lang))} ${esc(L('ülke', 'countries'))}</span>${opts.scope ? `<span>${esc(opts.scope)}</span>` : ''}</div>
         <div class="kpis">
-          ${kpi(L('Yüklendi', 'Loaded'), share(s.loadedQty, s.qty, lang), num(s.loadedQty, lang) + ' ' + L('adet', 'units'), 'good')}
-          ${kpi(L('Ex-F geçti · yüklenmedi', 'Ex-F passed · not loaded'), num(s.overdueQty, lang), num(s.overdueLines, lang) + ' ' + L('satır', 'lines'), s.overdueQty ? 'bad' : '')}
+          ${kpi(def('loaded').label, share(s.loadedQty, s.qty, lang), num(s.loadedQty, lang) + ' ' + L('adet', 'units'), 'good', def('loaded').help)}
+          ${kpi(def('overdue').label, num(s.overdueQty, lang), num(s.overdueLines, lang) + ' ' + L('satır', 'lines'), s.overdueQty ? 'bad' : '', def('overdue').help)}
           ${kpi(L('Yolda + gümrük', 'In transit + customs'), num(transitQty, lang), share(transitQty, s.qty, lang), '')}
-          ${kpi(L('Riskli adet', 'At-risk qty'), num(s.riskQty, lang), L('Transit gecikmiş', 'Transit overdue') + ' ' + num(s.transitOverdueQty, lang), s.riskQty ? 'warn' : '')}
+          ${kpi(def('cpRisk').label, num(s.riskQty, lang), L('Transit gecikmiş', 'Transit overdue') + ' ' + num(s.transitOverdueQty, lang), s.riskQty ? 'warn' : '', def('cpRisk').help)}
         </div>
       </div>
       <div class="heroRing">${donut(ringParts, 260, 26)}<div class="ringCenter"><b>${esc(share(s.loadedQty, s.qty, lang))}</b><span>${esc(L('yüklendi', 'loaded'))}</span></div>
         <ul class="legend">${STG.map(x => `<li><i style="background:#${x.color}"></i>${esc(label(x.key))}<b>${esc(share(st[x.key], s.qty, lang))}</b></li>`).join('')}</ul>
       </div>
     </section>`;
-    function kpi(name, value, sub, tone) { return `<div class="kpi ${tone || ''}"><span>${esc(name)}</span><b>${esc(value)}</b><em>${esc(sub)}</em></div>`; }
+    /* Ad ve açıklama Backlog tek tanım setinden (BLBacklogV3Report.definition); ipucu title ile görünür. */
+    function kpi(name, value, sub, tone, help) { return `<div class="kpi ${tone || ''}"${help ? ` title="${esc(help)}"` : ''}><span>${esc(name)}</span><b>${esc(value)}</b><em>${esc(sub)}</em></div>`; }
 
     /* 2 · Operasyon akışı */
     const maxStage = Math.max(1, ...STG.map(x => st[x.key]));
@@ -368,7 +371,7 @@
       <div class="acts">
         <div><h3>${esc(L('Ex-F geçti · yüklenmedi', 'Ex-F passed · not loaded'))}<em>${esc(num(s.overdueLines, lang))}</em></h3><ul>${overdue.map(it => actionRow(it, L(`${it.overdueDays} gün geçti`, `${it.overdueDays} days late`), 'bad')).join('') || empty}</ul></div>
         <div><h3>${esc(L('Transit gecikmiş', 'Transit overdue'))}<em>${esc(num(transitLate.length, lang))}</em></h3><ul>${transitLate.map(it => actionRow(it, label(it.stage), 'warn')).join('') || empty}</ul></div>
-        <div><h3>${esc(L('Riskli', 'At risk'))}<em>${esc(num(risky.length, lang))}</em></h3><ul>${risky.map(it => actionRow(it, it.exFactory ? 'Ex-F ' + dayLabel(it.exFactory, lang) : label(it.stage), 'warn')).join('') || empty}</ul></div>
+        <div><h3 title="${esc(def('cpRisk').help)}">${esc(def('cpRisk').label)}<em>${esc(num(risky.length, lang))}</em></h3><ul>${risky.map(it => actionRow(it, it.exFactory ? 'Ex-F ' + dayLabel(it.exFactory, lang) : label(it.stage), 'warn')).join('') || empty}</ul></div>
       </div>
     </section>`;
 

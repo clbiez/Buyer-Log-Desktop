@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. LFL birden fazla dönemle (ör. W7 → W6 → W5) ve Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır; sezonun ayları sezon seçiminin altında uyarılarla seçilir. Sorun Bildir'e ekran görüntüsü eklenebilir, Ctrl+V ile yapıştırılabilir. Nakliye Kıyaslama'da işlemler tek, gruplu bir araç çubuğunda toplanır; detay tablosu araçları tablonun başlığına taşınır. Otomasyonlar baştan kuruldu: ne istediğinizi kendi cümlenizle yazın, LCW AI kursun; siz kontrol edip başlatın. “Bana haber ver” otomasyonları zil, İstisna Kutusu ve kendi adresinize e-posta taslağıyla bildirir.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. LFL compares more than two periods (e.g. W7 → W6 → W5) and multi-dimensional scenarios by sub-breakdown; season months are chosen right below the season, with warnings. Screenshots can be attached to Report a Problem, including with Ctrl+V. Shipping Comparison gathers its actions in one grouped toolbar, and the detail table tools sit on the table's own header. Automations were rebuilt: describe what you want in your own words, LCW AI sets it up and you check and start it. “Notify me” automations alert you through the bell, the exception inbox and an email draft to your own address."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. LFL birden fazla dönemle (ör. W7 → W6 → W5) ve Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır; sezonun ayları sezon seçiminin altında uyarılarla seçilir. Sorun Bildir'e ekran görüntüsü eklenebilir, Ctrl+V ile yapıştırılabilir. Nakliye Kıyaslama'da işlemler tek, gruplu bir araç çubuğunda toplanır; detay tablosu araçları tablonun başlığına taşınır. Otomasyonlar baştan kuruldu: ne istediğinizi kendi cümlenizle yazın, LCW AI kursun; siz kontrol edip başlatın. “Bana haber ver” otomasyonları zil, İstisna Kutusu ve kendi adresinize e-posta taslağıyla bildirir. Backlog sekmelere ayrıldı (Özet, Akış, Teslimat Riski, Plan & Gerçekleşen, Pivot); aşamalar tek çubukta, ölçüler her yerde aynı tanımla gösterilir ve modül yalnız kullanılıyorsa açılışta önceden yüklenir.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. LFL compares more than two periods (e.g. W7 → W6 → W5) and multi-dimensional scenarios by sub-breakdown; season months are chosen right below the season, with warnings. Screenshots can be attached to Report a Problem, including with Ctrl+V. Shipping Comparison gathers its actions in one grouped toolbar, and the detail table tools sit on the table's own header. Automations were rebuilt: describe what you want in your own words, LCW AI sets it up and you check and start it. “Notify me” automations alert you through the bell, the exception inbox and an email draft to your own address. Backlog is split into tabs (Summary, Flow, Delivery Risk, Planned vs Actual, Pivot); stages sit in one bar, measures use the same definitions everywhere, and the module is preloaded at startup only if you use it."
   },
   "changes": [
     {
@@ -424,6 +424,196 @@
       "body": {
         "tr": "Otomasyonlar açılınca “Ne olsun?” kutusuna istediğinizi yazın (örn. “Her pazartesi 9’da yüklemesi 7 gün içinde olan siparişleri üreticilerine mail at”). LCW AI bir plan kurar; Buyer Log planı verinizdeki gerçek alan ve değerlere karşı denetler, eksik ya da yanlış bir şey varsa tıklanabilir seçeneklerle sorar ve eşleşen kayıtları önizler. Plan Ne zaman / Hangi kayıtlar / Ne yapılacak satırlarıyla gösterilir; “Kur ve başlat” ile onaylayana kadar hiçbir şey kurulmaz ve e-postalar yalnız taslak olarak hazırlanır. Yeni “Bana haber ver” türü, koşula uyan kayıt olduğunda zil (Bildirimler), İstisna Kutusu ve isterseniz kendi profil adresinize e-posta taslağıyla haber verir; planlı çalışabilir. Otomasyonlar kartlarda düz cümleyle görünür; kartlardan aç/kapa, şimdi çalıştır, düzenle ve sil yapılır. Tarih koşulları gün.ay.yıl biçimindeki verilerde doğru karşılaştırılır; “içermez” ve “bunlardan biri değil” koşulları eklendi. Eski “Automation Code” ile kurulmuş otomasyonların koşulları normal koşullara çevrilir; çevrilemeyen varsa otomasyon kapatılır ve Düzenle’de özgün kodla birlikte gözden geçirmeniz istenir. Koşulları başka bir yapay zekâ aracına kopyalayıp yapıştırma yolu kaldırıldı; web kaydı ve Terminal yalnız moderatörler için “Elle kur (gelişmiş)” altında durur.",
         "en": "When Automations opens, write what you want in the “What should happen?” box (e.g. “Every Monday at 9, email manufacturers the orders loading within 7 days”). LCW AI builds a plan; Buyer Log checks it against the real fields and values in your data, asks with clickable options when something is missing or wrong, and previews the matching records. The plan is shown as When / Which records / What happens lines; nothing is set up until you confirm with “Set up and start”, and emails are only prepared as drafts. The new “Notify me” type alerts you when records match through the bell (Notifications), the exception inbox and, if you like, an email draft to your own profile address; it can run on a schedule. Automations appear as plain-sentence cards with on/off, run now, edit and delete. Date conditions now compare day.month.year data correctly; “does not contain” and “is not one of” conditions were added. Conditions of automations built with the old “Automation Code” are converted to normal conditions; if any cannot be converted, the automation is turned off and you are asked to review it with the original code in Edit. The route of copying conditions to another AI tool and pasting them back was removed; web recording and Terminal remain under “Set up manually (advanced)” for moderators only."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-date-range-collapsed",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Backlog tarih aralığı paneli kapalı başlar",
+        "en": "The Backlog date range panel starts collapsed"
+      },
+      "body": {
+        "tr": "Backlog açıldığında tarih aralığı paneli artık kapalı gelir ve tek satırda aktif aralığı ya da \"Tüm tarihler\" özetini gösterir. Paneli açmak için başlığa tıklamak yeterlidir; seçilen tarih türü ve adım korunur.",
+        "en": "When Backlog opens, the date range panel is now collapsed and shows the active range, or \"All dates\", on one line. Select the heading to open it; the chosen date field and step are kept."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-detail-quantity",
+      "type": "fix",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Backlog detayındaki toplam adet pivotla aynı",
+        "en": "Backlog detail total quantity matches the pivot"
+      },
+      "body": {
+        "tr": "Pivottan açılan Backlog detayında üstteki toplam artık satırların Adet değerini toplar. Daha önce parsiyelli siparişlerde her satırda tekrar eden Net Alım Sipariş Miktarı toplandığı için toplam pivottaki adetten büyük görünebiliyordu. Satır sayısı başlıkta artık iki kez yazılmaz.",
+        "en": "In the Backlog detail opened from the pivot, the total at the top now adds up the Quantity of the rows. Before, the Net Order Quantity repeated on every partial-shipment row was added, so the total could look larger than the pivot quantity. The row count is no longer shown twice in the heading."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-plan-actual-english-fields",
+      "type": "fix",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Planlanan & Gerçekleşen değişiklikleri İngilizce arayüzde İngilizce",
+        "en": "Planned vs Actual changes in English in the English interface"
+      },
+      "body": {
+        "tr": "İngilizce arayüzde Planlanan & Gerçekleşen panelindeki ve Excel Backlog V3 › P&A Net Değişiklikler sayfasındaki alan adları ve \"Plan 900 adet\" gibi değerler Türkçe kalıyordu; artık İngilizce görünür. Bu değerlerdeki adetler binlik ayırıcıyla yazılır.",
+        "en": "In the English interface, field names and values such as \"Plan 900 adet\" stayed in Turkish in the Planned vs Actual panel and on the Excel Backlog V3 › P&A Net Changes sheet; they now show in English. Quantities in these values use a thousands separator."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-tabs-top-bar",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Backlog sekmeli düzende: Özet, Akış, Teslimat Riski, Plan & Gerçekleşen, Pivot",
+        "en": "Backlog in tabs: Summary, Flow, Delivery Risk, Planned vs Actual, Pivot"
+      },
+      "body": {
+        "tr": "Backlog bölümleri alt alta uzayan tek sayfa yerine sekmelerde açılır; seçtiğiniz sekme hatırlanır. Filtre, yenileme, Pivot ayarları, Excel ve Sunum raporu düğmeleri tüm sekmeler için üstteki tek çubukta durur; yenileme düğmesi seçili sekmeyi yeniler. Teslimat Riski ve Plan & Gerçekleşen yalnız kendi sekmesi açıldığında hesaplanır.",
+        "en": "Backlog sections open in tabs instead of one long page; the selected tab is remembered. Filter, refresh, Pivot settings, Excel and Presentation report buttons sit in one top bar for all tabs; refresh reloads the selected tab. Delivery Risk and Planned vs Actual are calculated only when their tab is opened."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-stage-flow-bar",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Özet: tüm aşamalar tek akış çubuğunda, toplamla birebir",
+        "en": "Summary: all stages in one flow bar, matching the total"
+      },
+      "body": {
+        "tr": "Genel Bakış'ın üstünde Üretimde'den Depoda'ya tüm operasyon aşamaları tek çubukta ve kutularda görünür; Eksik Yükleme ve Durum Belirsiz sonda ayrı durur ve aşamaların toplamı Toplam adede eşittir. Ex-F geçti · yüklenmedi ve CP risk işaretli adetler aşamalarla örtüştüğü için altta ayrı çip olarak gösterilir. Her parçaya tıklayınca satırlar açılır.",
+        "en": "At the top of the Overview all operational stages from In Production to In Warehouse appear in one bar and in tiles; Shortage and Status Unknown sit separately at the end, and the stages add up to the Total quantity. Ex-F passed · not loaded and CP risk-flagged quantities overlap the stages, so they are shown as separate chips below. Click any part to open its rows."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-shared-definitions",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Aynı ölçü her yerde aynı adla ve \"?\" açıklamasıyla",
+        "en": "Each measure has the same name and a \"?\" explanation everywhere"
+      },
+      "body": {
+        "tr": "Yüklendi oranı, Ex-F geçti · yüklenmedi, CP risk işaretli (eski adı Riskli adet) ve Mağaza teslim riski Genel Bakış, Teslimat Riski, Sunum raporu ve Excel Backlog V3'te aynı adı ve aynı açıklamayı taşır. Yüklendi oranına Durum Belirsiz satırların da girdiği açıkça yazılır. Öncelik etiketi olmayan grup her yerde (CP öncelik etiketi yok) adını alır.",
+        "en": "Loaded share, Ex-F passed · not loaded, CP risk-flagged (formerly At-risk qty) and Store delivery risk carry the same name and explanation in the Overview, Delivery Risk, Presentation report and Excel Backlog V3. The loaded share now states that Status Unknown rows are included. The group without a priority tag is named (no CP priority tag) everywhere."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-pivot-operational-stage",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Pivot varsayılanı Operasyon Aşaması ve çubuk grafik",
+        "en": "Pivot defaults to Operational Stage and a bar chart"
+      },
+      "body": {
+        "tr": "Pivot'a ham GÜNCEL DURUM'u Genel Bakış ile aynı kuralla gruplayan Operasyon Aşaması kırılımı eklendi; aşamalar boru hattı sırasıyla dizilir ve ham durum alt kırılımda kalır. Yeni varsayılan düzen Operasyon Aşaması › Güncel Durum › Antrepo Tarihi'dir; kayıtlı düzeni Güncel Durum ile başlayanlara bir kez başa eklenir. Pivot grafiği varsayılan olarak çubuk grafiktir. Aşama adları İngilizce arayüzde İngilizce görünür; Genel Bakış lejantı ve çubukları da aynı aşama sırasını izler.",
+        "en": "The Pivot has a new Operational Stage breakdown that groups the raw CURRENT STATUS with the same rule as the Overview; stages follow the pipeline order and the raw status stays as a sub-level. The new default layout is Operational Stage › Current Status › Warehouse Date; saved layouts starting with Current Status get it added once at the front. The pivot chart defaults to a bar chart. Stage names appear in English in the English interface, and the Overview legend and bars follow the same stage order."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-delivery-risk-coverage",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Teslimat Riski hesaplanamayan payı açıkça söyler",
+        "en": "Delivery Risk states the share it could not calculate"
+      },
+      "body": {
+        "tr": "Adedin yarısından fazlası için teslimat tahmini hesaplanamıyorsa sonuçların toplamın ne kadarını kapsadığı yazılır ve hesaplanamayan siparişler tek tıkla açılır. Hiçbir satır hesaplanamıyorsa boş sonuç kartları yerine yol süresi kuralı ve tarih kurulum çağrısı gösterilir.",
+        "en": "When more than half of the quantity has no delivery prediction, the panel states how much of the total the results cover and opens the uncalculated orders with one click. When no row can be calculated, a transit-time and date setup prompt replaces the empty result cards."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-v3-excel-definitions-totals",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Excel Backlog V3: Tanımlar sayfası, haftalık toplam satırı ve yıllı hafta",
+        "en": "Excel Backlog V3: Definitions sheet, weekly total row and week with year"
+      },
+      "body": {
+        "tr": "Excel Backlog V3'ün sonuna her ölçünün ve aşamanın açıklandığı Tanımlar sayfası eklendi. Haftalık Akış tablolarında Toplam satırı var, hafta etiketleri yılı da gösterir ve tarihi olmayan adet ayrıca not edilir. Legacy BACKLOG sayfaları değişmedi.",
+        "en": "Excel Backlog V3 now ends with a Definitions sheet explaining each measure and stage. Weekly Flow tables have a Total row, week labels include the year, and quantity without a date is noted separately. The Legacy BACKLOG sheets are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-on-demand-loading",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Kullanılmayan Backlog açılışı ve yenilemeyi yavaşlatmaz",
+        "en": "An unused Backlog no longer adds work to startup and refresh"
+      },
+      "body": {
+        "tr": "Backlog bu oturumda ya da son 14 gün içinde açılmadıysa açılışta ve yenilemeden sonra arka planda hazırlanmaz; ilk açıldığında yüklenir. Kullanıyorsanız eskisi gibi önceden hazırlanır. Backlog sol menüde Planla & Yürüt grubunun sonuna taşındı.",
+        "en": "If Backlog was not opened in this session or in the last 14 days, it is not prepared in the background at startup or after a refresh; it loads when first opened. If you use it, it is still prepared in advance. Backlog moved to the end of the Plan & Execute group in the side menu."
       },
       "visual": {
         "kind": "none"
