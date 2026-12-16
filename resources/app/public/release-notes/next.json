@@ -637,6 +637,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-ant-arrival-latest-partial",
+      "type": "fix",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "Ant. Arrival, aynı aşamadaki en geç parsiyelin tarihini gösterir",
+        "en": "Ant. Arrival shows the date of the latest partial in the same stage"
+      },
+      "body": {
+        "tr": "Bir siparişin birden çok parsiyeli aynı aşamadayken (ör. ikisi de yolda) Ant. Arrival ilk gelecek parsiyelin tarihini gösteriyordu; sipariş ise ancak son parsiyel gelince tamamlanır. Artık o aşamadaki en geç varış gösterilir; HANDOVER ve Del. Type de aynı parsiyelden gelir. Bu değeri kullanan formül sütunları (ör. Ant. Arrival − Retail Date), Priority’nin retail ve model bütçe tamponu, teslimat ETA’sı, Sipariş Özeti, Genel Bakış ve Kısmi Görünüm aynı tarihle hesaplanır.",
+        "en": "When several partials of an order were in the same stage (e.g. both in transit), Ant. Arrival showed the date of the partial arriving first, although the order is only complete when the last one arrives. It now shows the latest arrival in that stage; HANDOVER and Del. Type come from the same partial. Formula columns that use this value (e.g. Ant. Arrival − Retail Date), the retail and model budget buffer in Priority, the delivery ETA, Order Summary, Overview and Partial View are calculated with the same date."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

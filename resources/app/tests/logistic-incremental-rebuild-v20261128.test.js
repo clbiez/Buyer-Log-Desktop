@@ -112,15 +112,18 @@ test('Del. Type + Ex-factory aynı yamada artımlı = tam kurulum', () => {
 });
 
 test('birincil segment bir IAS parsiyeline geçiyorsa artımlı yeniden kurulum güvenli tam kuruluma düşer', () => {
-  // Üretimde parsiyel (yüklü 2.000 adet) ile üretim bakiyesi aynı aşamada: en erken varış birincil. Ex-factory ileri
-  // alınınca üretim bakiyesinin varışı parsiyelinkini geçer → birincil IAS parsiyeline döner; IAS ek alanları özetten
-  // yeniden kurulamaz.
+  // Üretimde parsiyel (yüklü 2.000 adet, 20.01) ile üretim bakiyesi (01.11 + Gemi 70 = 10.01) aynı aşamada: en geç
+  // varış birincil (2026-12-16) → IAS parsiyeli. Ex-factory ileri alınınca üretim bakiyesinin varışı parsiyelinkini
+  // geçer → birincil üretim bakiyesine döner; IAS ek alanları özetten yeniden kurulamaz.
   const spec = { iasRows: [ias('Üretimde', 2000, '2027-01-20', 'TIR')] };
   const ov0 = overrides();
   const row = fullBuild(ov0, spec).cp;
-  const result = parse.refreshCpLogisticRow(json(row), { dates: { exFactory: '2026-12-15' } }, { transitRules: TRANSIT_RULES });
-  assert.deepEqual([result.ok, result.reason], [true, undefined], 'birincil değişmiyor (üretim bakiyesi önde kalır)');
-  const flip = parse.refreshCpLogisticRow({ ...json(row), 'Ex-factory': '2027-02-01' }, { dates: { exFactory: '2027-02-01' } }, { transitRules: TRANSIT_RULES });
+  assert.equal(dayValue(json(row)['Ant. Arrival']), '2027-01-20', 'başlangıç: en geç varan IAS parsiyeli birincil');
+  // 15.10 + 70 = 24.12 < 20.01 → parsiyel önde kalır.
+  const result = parse.refreshCpLogisticRow({ ...json(row), 'Ex-factory': '2026-10-15' }, { dates: { exFactory: '2026-10-15' } }, { transitRules: TRANSIT_RULES });
+  assert.deepEqual([result.ok, result.reason], [true, undefined], 'birincil değişmiyor (IAS parsiyeli önde kalır)');
+  // 01.12 + 70 = 09.02 > 20.01 → üretim bakiyesi birincil olur.
+  const flip = parse.refreshCpLogisticRow({ ...json(row), 'Ex-factory': '2026-12-01' }, { dates: { exFactory: '2026-12-01' } }, { transitRules: TRANSIT_RULES });
   assert.deepEqual([flip.ok, flip.reason], [false, 'primary-ias-change']);
 });
 

@@ -370,13 +370,15 @@
     const operationalSignals = cpOperationalFlags && cpOperationalFlags.signals;
     let delivery = deliveryFor(row, primaryTransit, stageFromStatus, operationalSignals);
     /* Birincil segment üretim bakiyesiyken (ADR-0003 §6O.c) üretim bakiyesinin vasıtası için transit kuralı
-       yoksa teslimat sonucu hesaplanamaz. Bu durumda sevk edilmiş parsiyelin BİLİNEN varışından hesaplanan
-       sonuç (birincil seçim değişmeden önce satırın gösterdiği sonuç: lojistik akış sırasındaki ilk parsiyel)
-       korunur; kural eksikliği (transitRuleMissing → MISSING_TRANSIT_RULE) de görünür kalır. Kural varken
+       yoksa teslimat sonucu hesaplanamaz. Bu durumda sevk edilmiş parsiyellerin BİLİNEN varışından hesaplanan
+       sonuç korunur; kural eksikliği (transitRuleMissing → MISSING_TRANSIT_RULE) de görünür kalır. Kural varken
        üretim bakiyesi hesabı geçerlidir. Ürün sahibi kararı: birincil segment değişikliği başka segmentin
-       mevcut riskini gizlemez. */
+       mevcut riskini gizlemez. Parsiyel, satırla aynı tek kuraldan seçilir (en geride kalan aşama, aynı
+       aşamada en geç varış): sipariş son parsiyeli varınca tamamlanır; akış sırasındaki ilk (en erken)
+       parsiyel siparişi zamanında gösterebiliyordu (2026-12-16). */
     if (delivery && delivery.deliveryOutcome === 'UNKNOWN' && delivery.transitRuleMissing && stageFromStatus === 'PRODUCTION') {
-      const partial = (Array.isArray(row && row._logisticSegments) ? row._logisticSegments : []).find(segment => segment && segment.kind === 'partial');
+      const shippedPartials = (Array.isArray(row && row._logisticSegments) ? row._logisticSegments : []).filter(segment => segment && segment.kind === 'partial');
+      const partial = shippedPartials.length && BR.selectPrimaryLogisticSegment ? BR.selectPrimaryLogisticSegment(shippedPartials) : null;
       if (partial) {
         // Yalnız teslimat hesabı tekrarlanır (sinyaller zaten segment bazlı); karar yeniden kurulmaz.
         const shippedRow = {
