@@ -390,6 +390,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "data-management-horizon-panel-simplified",
+      "type": "improvement",
+      "module": {
+        "tr": "Veri Yönetimi",
+        "en": "Data Management"
+      },
+      "title": {
+        "tr": "Horizon ve yenileme paneli sadeleşti",
+        "en": "Simpler Horizon and refresh panel"
+      },
+      "body": {
+        "tr": "Panel üç bölüme ayrıldı: buradan yenilenen Ana modüller (CP ve Diğer modüller), kendi ekranından yenilenen Widget ve ayrı ekranlar, ve Yenileme ayarları. Her satır solda hangi modüllere veri verdiğini ve nasıl yenilendiğini, ortada kaynak başına filtreyi, sağda düğmeleri gösterir. Filtre uzun bir cümle yerine koşul başına bir çiptir; çipe tıklamak o kaynağın filtresini açar. Filtresiz widget ufku artık uyarı gibi görünmez; yalnız gerçekten filtre gereken satır uyarır. Ortak ufukta kendi kişisel filtresiyle çalışan modül (ör. Backlog) artık ayrı satırda, kaldırılabilir rozetiyle görünür; eskiden yalnız ilk modülün filtresi görünüyordu. Filtre koşulları İngilizce arayüzde İngilizce yazılır ve ekran açıkken dil değişince panel hemen yeni dile geçer. Yenileme ayarları yan yana kartlardadır; notları ayarın adını tekrar etmez.",
+        "en": "The panel is split into three sections: Main modules refreshed here (CP and Other modules), Widgets and separate screens that refresh from their own screen, and Refresh settings. Each row shows on the left which modules it feeds and how it refreshes, in the middle the filter per source, and on the right the buttons. A filter is shown as one chip per condition instead of a long sentence; clicking a chip opens that source's filter. A widget horizon without a filter no longer looks like a warning; only a row that really needs a filter warns. A module in the shared horizon that runs on its own personal filter (e.g. Backlog) now gets its own line with a removable badge; previously only the first module's filter was shown. Filter conditions are written in English in the English UI, and switching the language while the screen is open updates the panel right away. Refresh settings sit side by side as cards; their notes no longer repeat the setting name."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
