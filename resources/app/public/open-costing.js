@@ -46,8 +46,19 @@ function formatByKind(value,kind){
   if(kind==='percent2')return formatEditable(value,2,0);
   return formatEditable(value,4,0);
 }
-function money(value,currency){return formatEditable(roundHalfUp(n(value),2),2,2)+' '+(currency||'USD');}
-function quantityText(value){return formatEditable(n(value),4,0)||'0';}
+/* Ekranda okunan (düzenlenmeyen) sayılar binlik ayraçlı gösterilir; girişler
+   ayraçsız kalır ki düzenlenen değer ayrıştırıcıyla birebir geri okunsun. */
+function displayNumber(value,maxDecimals=2,minDecimals=maxDecimals){
+  const text=formatEditable(n(value),maxDecimals,minDecimals)||'0',neg=text.startsWith('-'),[whole,decimal]=(neg?text.slice(1):text).split(',');
+  return (neg?'-':'')+whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(decimal!=null?','+decimal:'');
+}
+function money(value,currency){return displayNumber(roundHalfUp(n(value),2),2,2)+' '+(currency||'USD');}
+function signedMoney(value,currency){const v=roundHalfUp(n(value),2);return (v>0?'+':'')+money(v,currency);}
+function quantityText(value){return displayNumber(n(value),4,0);}
+function pctText(value,decimals=1,signed=false){
+  const v=roundHalfUp(n(value),decimals),sign=v<0?'-':signed&&v>0?'+':'',body=displayNumber(Math.abs(v),decimals,0);
+  return sign+(tr()?'%'+body:body+'%');
+}
 function uid(prefix){return (prefix||'id')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);}
 function currentMonthKey(){return window.BLFX&&BLFX.monthKey?BLFX.monthKey(null):(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');})();}
 function emptyRow(currency='USD'){return {id:uid('row'),item:'',details:'',supplier:'',unit:'adet',qty:'',unitPrice:'',currency:currency||'USD',_currencyAuto:true,wastePct:''};}
@@ -171,23 +182,42 @@ function handleOcMetaSuggestKeydown(event){
   if(event.key==='Escape'&&ocMetaSuggestDrop){event.preventDefault();closeOcMetaSuggest();return true;}
   return false;
 }
+/* Listede her kaydın birim FOB'u ve hedef sapması görünür. Hesap kayıt nesnesi
+   başına önbelleklenir (kayıt kaydedilince yeni nesne gelir); kur değişince sıfırlanır. */
+let listCalcCache=new WeakMap();
+function listCalc(r){
+  if(current&&r.id&&current.id===r.id)return calculate();
+  let c=listCalcCache.get(r);if(!c){c=calculateRecord(r);listCalcCache.set(r,c);}return c;
+}
+function applyRecordGap(el,c,cur){
+  const has=c.target>0;el.hidden=!has;el.classList.toggle('over',has&&c.gap>0);el.classList.toggle('under',has&&c.gap<=0);
+  el.textContent=has?(c.gap>0?tx('Hedef ','Target ')+signedMoney(c.gap,cur):tx('Hedefte','On target')):'';
+}
 function renderRecordList(){
   const list=$('ocRecordList');if(!list)return;const q=search.trim().toLocaleLowerCase('tr-TR');
-  const items=records.filter(r=>!q||[r.title,r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season,r.meta?.license].some(v=>String(v||'').toLocaleLowerCase('tr-TR').includes(q)));
+  const count=$('ocRecordCount');if(count)count.textContent=records.length?String(records.length):'';
+  const items=records.filter(r=>!q||[r.title,r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season,r.meta?.license,r.meta?.category].some(v=>String(v||'').toLocaleLowerCase('tr-TR').includes(q)));
   if(!items.length){list.innerHTML=`<div class="ocSidebarEmpty">${tx('Kayıt bulunamadı. Yeni bir ön maliyet oluşturabilirsin.','No costing found. Create a new preliminary costing.')}</div>`;return;}
-  list.innerHTML=items.map(r=>`<button type="button" class="ocRecordItem ${current&&current.id===r.id?'active':''}" data-id="${safe(r.id)}"><div class="ocRecordItemTitle"><span>${safe(r.title||tx('İsimsiz Maliyet','Untitled Costing'))}</span></div><div class="ocRecordItemMeta">${safe([r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season].filter(Boolean).join(' · ')||tx('Maliyet çalışması','Costing sheet'))}</div></button>`).join('');
+  list.innerHTML=items.map(r=>{
+    const isCurrent=current&&current.id===r.id,src=isCurrent?current:r,c=listCalc(r),cur=src.meta?.currency||'USD',has=c.target>0;
+    const gap=`<span class="ocRecordGap${has?(c.gap>0?' over':' under'):''}" data-oc-record-gap="${safe(r.id)}"${has?'':' hidden'}>${has?(c.gap>0?tx('Hedef ','Target ')+signedMoney(c.gap,cur):tx('Hedefte','On target')):''}</span>`;
+    return `<button type="button" class="ocRecordItem ${isCurrent?'active':''}" data-id="${safe(r.id)}"><div class="ocRecordItemTitle"><span>${safe(src.title||tx('İsimsiz Maliyet','Untitled Costing'))}</span><strong class="ocRecordFob" data-oc-record-fob="${safe(r.id)}">${c.finalFob>0?money(c.finalFob,cur):''}</strong></div><div class="ocRecordItemMeta"><span>${safe([src.meta?.modelCode,src.meta?.manufacturer,src.meta?.season].filter(Boolean).join(' · ')||tx('Maliyet çalışması','Costing sheet'))}</span>${gap}</div></button>`;
+  }).join('');
 }
 function lineTotal(row,record=current,missing,snapshot){return window.BLOpenCostingEngine.lineTotal(row,record,missing,snapshot||(record?fxSnapFor(record):null));}
 function calculateRecord(record){return window.BLOpenCostingEngine.calculateRecord(record,fxSnapFor(record));}
 function calculate(){return calculateRecord(current);}
-function setTextAll(selector,text){document.querySelectorAll(selector).forEach(el=>{el.textContent=text;});}
+/* Hesap alanları yalnız Ön Maliyet görünümünde aranır ve metin değişmediyse yazılmaz
+   (her tuş vuruşunda tüm belgeyi taramamak ve gereksiz yeniden çizim yapmamak için). */
+function ocRoot(){return document.getElementById('view-opencosting')||document;}
+function setTextAll(selector,text){ocRoot().querySelectorAll(selector).forEach(el=>{if(el.textContent!==text)el.textContent=text;});}
 function hasCostValue(value){return Number.isFinite(Number(value))&&Math.abs(Number(value))>=0.0000001;}
 function syncSummaryZeroVisibility(c){
-  document.querySelectorAll('[data-oc-zero-section]').forEach(el=>{el.hidden=!hasCostValue(c.sectionTotals?.[el.dataset.ocZeroSection]);});
-  document.querySelectorAll('[data-oc-zero-key]').forEach(el=>{el.hidden=!hasCostValue(c[el.dataset.ocZeroKey]);});
-  document.querySelectorAll('[data-oc-zero-text]').forEach(el=>{const value=c[el.dataset.ocZeroText];if(!hasCostValue(value))el.textContent='';});
+  const root=ocRoot();
+  root.querySelectorAll('[data-oc-zero-section]').forEach(el=>{el.hidden=!hasCostValue(c.sectionTotals?.[el.dataset.ocZeroSection]);});
+  root.querySelectorAll('[data-oc-zero-key]').forEach(el=>{el.hidden=!hasCostValue(c[el.dataset.ocZeroKey]);});
+  root.querySelectorAll('[data-oc-zero-text]').forEach(el=>{const value=c[el.dataset.ocZeroText];if(!hasCostValue(value))el.textContent='';});
   const sections=document.querySelector('#ocSummaryBody .ocSummarySections');if(sections)sections.hidden=![...sections.children].some(el=>!el.hidden);
-  const target=document.querySelector('#ocSummaryBody .ocTargetBox');if(target)target.hidden=![...target.querySelectorAll('.ocMetric')].some(el=>!el.hidden);
 }
 function finalAlternativeCurrencies(cur){
   const fixed=cur==='USD'?['TRY','EUR']:cur==='TRY'?['USD','EUR']:cur==='EUR'?['USD','TRY']:['USD','TRY'];
@@ -205,15 +235,54 @@ function updateCalculatedDom(changed){
     if(changed&&changed.section!==d.key)return;
     const sectionRows=current.sections[d.key]||[];
     (changed?[changed.row]:sectionRows).forEach(row=>setTextAll(`[data-oc-line="${row.id}"]`,money(lineTotal(row,current,undefined,snapshot),cur)));
-    setTextAll(`[data-oc-qty-total="${d.key}"]`,sectionRows.reduce((sum,row)=>sum+n(row.qty),0).toLocaleString('tr-TR',{maximumFractionDigits:4}));
+    // Miktar toplamı yalnız tek birimli grupta anlamlıdır (kg + adet toplanmaz).
+    const qty=window.BLOpenCostingEngine.sectionQuantity(sectionRows);
+    setTextAll(`[data-oc-qty-total="${d.key}"]`,qty?quantityText(qty.total)+(qty.unit?' '+qty.unit:''):'');
   });
-  const values={direct:c.direct,productionWaste:c.productionWaste,afterWaste:c.afterWaste,overhead:c.overhead,afterOverhead:c.afterOverhead,finance:c.finance,afterFinance:c.afterFinance,profit:c.profit,finalFob:c.finalFob,target:c.target,gap:c.gap,orderTotal:c.orderTotal};
+  const values={direct:c.direct,productionWaste:c.productionWaste,afterWaste:c.afterWaste,overhead:c.overhead,afterOverhead:c.afterOverhead,finance:c.finance,afterFinance:c.afterFinance,profit:c.profit,finalFob:c.finalFob};
   Object.entries(values).forEach(([key,value])=>setTextAll(`[data-oc-value="${key}"]`,money(value,cur)));
-  setTextAll('[data-oc-value="quantity"]',quantityText(current.meta.quantity));
-  const gapBox=$('ocGapMetric');if(gapBox){gapBox.classList.toggle('over',!!c.target&&c.gap>0);gapBox.classList.toggle('under',!!c.target&&c.gap<=0);}
   syncSummaryZeroVisibility(c);
   const alt=$('ocFinalFxAlternatives');if(alt)alt.innerHTML=finalAlternativesHtml(c.finalFob,snapshot);
   const line=$('ocFxBadgeLine');if(line)line.innerHTML=fxEditorBadgeHtml(c,snapshot);
+  if($('ocKpiStrip'))renderDerived(c,cur);
+}
+/* Düzenleme sırasında hep görünen türetilmiş göstergeler: KPI şeridi, grup
+   payları, hedef analizi ve kenar listesindeki açık kaydın FOB'u. */
+function renderDerived(c,cur){
+  const hasTarget=c.target>0,qty=n(current.meta.quantity);
+  SECTION_DEFS.forEach(d=>setTextAll(`[data-oc-share="${d.key}"]`,c.direct>0&&hasCostValue(c.sectionTotals[d.key])?pctText(c.sectionTotals[d.key]/c.direct*100,0):''));
+  setTextAll('[data-oc-kpi="finalFob"]',money(c.finalFob,cur));
+  setTextAll('[data-oc-kpi-sub="finalFob"]',c.missingCurrencies.length?tx('Kur eksik: ','Missing rate: ')+c.missingCurrencies.join(', '):'');
+  setTextAll('[data-oc-kpi="target"]',hasTarget?money(c.target,cur):'—');
+  setTextAll('[data-oc-kpi-sub="target"]',hasTarget?'':tx('Hedef girilmedi','No target set'));
+  setTextAll('[data-oc-kpi="gap"]',hasTarget?signedMoney(c.gap,cur):'—');
+  setTextAll('[data-oc-kpi-sub="gap"]',!hasTarget?'':c.gap>0?tx(pctText(c.gap/c.target*100)+' hedefin üstünde',pctText(c.gap/c.target*100)+' above target'):c.gap<0?tx(pctText(-c.gap/c.target*100)+' hedefin altında',pctText(-c.gap/c.target*100)+' below target'):tx('Tam hedefte','On target'));
+  const gapCard=$('ocKpiGap');if(gapCard){gapCard.classList.toggle('over',hasTarget&&c.gap>0);gapCard.classList.toggle('under',hasTarget&&c.gap<=0);}
+  setTextAll('[data-oc-kpi="direct"]',money(c.direct,cur));
+  setTextAll('[data-oc-kpi-sub="direct"]',c.finalFob>0?tx('FOB içinde '+pctText(c.direct/c.finalFob*100,0),pctText(c.direct/c.finalFob*100,0)+' of FOB'):'');
+  setTextAll('[data-oc-kpi="orderTotal"]',qty?money(c.orderTotal,cur):'—');
+  setTextAll('[data-oc-kpi-sub="orderTotal"]',qty?tx(quantityText(qty)+' adet',quantityText(qty)+' pcs'):tx('Sipariş adedi girilmedi','No order quantity'));
+  renderTargetAnalysis(c,cur);
+  if(current.id){
+    setTextAll(`[data-oc-record-fob="${current.id}"]`,money(c.finalFob,cur));
+    ocRoot().querySelectorAll(`[data-oc-record-gap="${current.id}"]`).forEach(el=>applyRecordGap(el,c,cur));
+  }
+}
+function renderTargetAnalysis(c,cur){
+  const host=$('ocTargetAnalysis');if(!host)return;
+  const t=window.BLOpenCostingEngine.targetAnalysis(c,current.rates);
+  const write=html=>{if(host._ocHtml!==html){host._ocHtml=html;host.innerHTML=html;}};
+  if(!t.hasTarget){write(`<p class="ocTargetHint">${tx('Hedef FOB girildiğinde burada hedefe uyum ve geri hesap görünür.','Enter a target FOB to see target fit and the reverse calculation here.')}</p>`);return;}
+  const over=t.status==='over',change=t.directChange,profit=t.profitPctForTarget;
+  const lead=over
+    ?tx(`Hesaplanan FOB hedefin ${money(t.gap,cur)} üstünde. Hedefe inmek için:`,`Calculated FOB is ${money(t.gap,cur)} above target. To reach it:`)
+    :tx(`Hesaplanan FOB hedefte veya ${money(-t.gap,cur)} altında. Kalan pay:`,`Calculated FOB is on target or ${money(-t.gap,cur)} below. Remaining headroom:`);
+  const profitText=profit==null?'—':profit<0?tx('Kârla kapanmaz','Not closable by profit'):pctText(profit,2);
+  write(`<p class="ocTargetHint">${safe(lead)}</p><div class="ocTargetGrid">`
+    +`<div class="ocMetric"><label>${tx('İzin verilen doğrudan maliyet','Allowed direct cost')}</label><strong>${t.allowedDirect==null?'—':money(t.allowedDirect,cur)}</strong></div>`
+    +`<div class="ocMetric ${over?'over':'under'}"><label>${over?tx('Gereken düşüş','Required cut'):tx('Artış payı','Headroom')}</label><strong>${change==null?'—':signedMoney(change,cur)}${t.directChangePct==null?'':' · '+pctText(t.directChangePct,1,true)}</strong></div>`
+    +`<div class="ocMetric"><label>${tx('Hedefi tutturan kâr oranı','Profit rate that hits target')}</label><strong>${safe(profitText)}</strong></div>`
+    +`</div>`);
 }
 function textInput(section,row,field){return `<textarea rows="1" class="ocAutoGrow" data-section="${section}" data-row="${row.id}" data-field="${field}">${safe(row[field]||'')}</textarea>`;}
 function numberInput(section,row,field,kind,placeholder){return `<input type="text" inputmode="decimal" class="ocNum" data-oc-number="${kind}" data-section="${section}" data-row="${row.id}" data-field="${field}" value="${safe(formatByKind(row[field],kind))}" placeholder="${placeholder||''}">`;}
@@ -243,15 +312,28 @@ function sectionShouldOpen(key,rows){
   if(list.some(rowHasData))return true;             // veri girişi olan satır var
   return hasCostValue(current.summary?.sectionTotals?.[key]);
 }
-function renderSections(){
+/* Yeniden çizimde açık grup durumu korunur: satır eklemek/silmek grubu kapatmaz.
+   Kayıt değiştiğinde varsayılan açılış kuralı (sectionShouldOpen) uygulanır. */
+function renderSections(options={}){
   const host=$('ocSections');if(!host||!current)return;
-  host.innerHTML=SECTION_DEFS.map(def=>{const rows=current.sections[def.key]||[];return `<details class="ocCostSection" data-section="${def.key}"${sectionShouldOpen(def.key,rows)?' open':''}><summary><span><span class="ocCostSectionName">${safe(tr()?def.tr:def.en)}</span><span class="ocCostSectionHint"> · ${safe(tr()?def.hintTr:def.hintEn)}</span></span><span class="ocSectionTotal" data-oc-section-total="${def.key}"></span></summary><div class="ocSectionBody"><div class="ocTableWrap"><table class="ocCostTable"><colgroup><col class="ocColItem"><col class="ocColDetails"><col class="ocColUnit"><col class="ocColQty"><col class="ocColUnitPrice"><col class="ocColCurrency"><col class="ocColWaste"><col class="ocColTotal"><col class="ocColDelete"></colgroup><thead><tr><th>${tx('Maliyet Kalemi','Cost Item')}</th><th>${tx('Açıklama','Description')}</th><th>${tx('Birim','Unit')}</th><th>${tx('Tüketim / Adet','Usage / Qty')}</th><th>${tx('Birim Fiyat','Unit Price')}</th><th>${tx('Döviz','Currency')}</th><th>${tx('Fire %','Waste %')}</th><th>${tx('Toplam','Total')}</th><th></th></tr></thead><tbody>${rows.length?rows.map(row=>rowHtml(def.key,row)).join(''):`<tr><td colspan="9" class="ocNoRows">${tx('Henüz maliyet satırı eklenmedi.','No cost line has been added yet.')}</td></tr>`}</tbody><tfoot><tr><td class="quantityTotalLabel">${tx('Toplam','Total')}</td><td></td><td></td><td class="quantityTotalValue" data-oc-qty-total="${def.key}"></td><td colspan="5"></td></tr></tfoot></table></div><button type="button" class="ocInlineButton" data-add-section="${def.key}"><svg class="ic"><use href="#i-copy-plus"/></svg>${tx('Satır Ekle','Add Line')}</button></div></details>`;}).join('');
+  const recordKey=current.id||'__draft',keep=options.keepOpen&&host.dataset.recordKey===recordKey;
+  const openNow=keep?new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.section)):null;
+  if(keep&&options.open)openNow.add(options.open);
+  host.dataset.recordKey=recordKey;
+  host.innerHTML=SECTION_DEFS.map(def=>{
+    const rows=current.sections[def.key]||[],isOpen=keep?openNow.has(def.key):sectionShouldOpen(def.key,rows);
+    const addButton=`<button type="button" class="ocInlineButton" data-add-section="${def.key}"><svg class="ic"><use href="#i-copy-plus"/></svg>${tx('Satır Ekle','Add Line')}</button>`;
+    const body=rows.length
+      ?`<div class="ocTableWrap"><table class="ocCostTable"><colgroup><col class="ocColItem"><col class="ocColDetails"><col class="ocColUnit"><col class="ocColQty"><col class="ocColUnitPrice"><col class="ocColCurrency"><col class="ocColWaste"><col class="ocColTotal"><col class="ocColDelete"></colgroup><thead><tr><th>${tx('Maliyet Kalemi','Cost Item')}</th><th>${tx('Açıklama','Description')}</th><th>${tx('Birim','Unit')}</th><th>${tx('Tüketim / Adet','Usage / Qty')}</th><th>${tx('Birim Fiyat','Unit Price')}</th><th>${tx('Döviz','Currency')}</th><th>${tx('Fire %','Waste %')}</th><th>${tx('Toplam','Total')}</th><th></th></tr></thead><tbody>${rows.map(row=>rowHtml(def.key,row)).join('')}</tbody><tfoot><tr><td class="quantityTotalLabel">${tx('Toplam','Total')}</td><td></td><td></td><td class="quantityTotalValue" data-oc-qty-total="${def.key}"></td><td colspan="3"></td><td class="ocSectionFootTotal" data-oc-section-total="${def.key}"></td><td></td></tr></tfoot></table></div>${addButton}`
+      :`<div class="ocSectionEmpty"><span>${tx('Bu grupta satır yok.','No lines in this group.')}</span>${addButton}</div>`;
+    return `<details class="ocCostSection${rows.length?'':' isEmpty'}" data-section="${def.key}"${isOpen?' open':''}><summary><span><span class="ocCostSectionName">${safe(tr()?def.tr:def.en)}</span><span class="ocCostSectionHint"> · ${safe(tr()?def.hintTr:def.hintEn)}</span></span><span class="ocSectionShare" data-oc-share="${def.key}"></span><span class="ocSectionTotal" data-oc-section-total="${def.key}"></span></summary><div class="ocSectionBody">${body}</div></details>`;
+  }).join('');
   autoGrowCostTextareas(host);
 }
 function renderSummary(){
   const host=$('ocSummaryBody');if(!host||!current)return;
   const rateRows=RATE_DEFS.map(d=>`<div class="ocRateRow"><label>${safe(tr()?d.tr:d.en)} %</label><input type="text" inputmode="decimal" data-oc-number="percent2" data-rate="${d.key}" value="${safe(formatByKind(current.rates[d.key],'percent2'))}" placeholder="0,00"><span class="ocRateValue" data-oc-value="${d.amount}" data-oc-zero-text="${d.amount}"></span></div>${d.subtotal?`<div class="ocSubtotalRow" data-oc-zero-key="${d.subtotal}"><span>${safe(tr()?d.subtotalTr:d.subtotalEn)}</span><span data-oc-value="${d.subtotal}"></span></div>`:''}`).join('');
-  host.innerHTML=`<div class="ocSummarySections">${SECTION_DEFS.map(d=>`<div class="ocSummaryRow" data-oc-zero-section="${d.key}"><span>${safe(tr()?d.tr:d.en)}</span><span data-oc-section-total="${d.key}"></span></div>`).join('')}<div class="ocSummaryRow ocDirectRow" data-oc-zero-key="direct"><span>${tx('Doğrudan Maliyet','Direct Cost')}</span><span data-oc-value="direct"></span></div></div><div class="ocRateFlow">${rateRows}</div><div class="ocGrandTotal" data-oc-zero-key="finalFob"><div class="ocGrandTotalLabel">${tx('Hesaplanan Birim FOB','Calculated Unit FOB')}</div><div class="ocGrandTotalValue" data-oc-value="finalFob"></div><div class="ocGrandTotalHint ocFinalFxAlternatives" id="ocFinalFxAlternatives"></div><div class="ocFxMetaLine" id="ocFxBadgeLine">${fxEditorBadgeHtml()}</div></div><div class="ocTargetBox"><div class="ocMetric" data-oc-zero-key="target"><label>${tx('Hedef FOB','Target FOB')}</label><strong data-oc-value="target"></strong></div><div class="ocMetric" id="ocGapMetric" data-oc-zero-key="gap"><label>${tx('Hedef Sapması','Target Gap')}</label><strong data-oc-value="gap"></strong></div><div class="ocMetric" data-oc-zero-key="quantity"><label>${tx('Sipariş Adedi','Order Quantity')}</label><strong data-oc-value="quantity"></strong></div><div class="ocMetric" data-oc-zero-key="orderTotal"><label>${tx('Toplam Sipariş Maliyeti','Total Order Cost')}</label><strong data-oc-value="orderTotal"></strong></div></div><div class="ocFormulaNote">${tx('Hesap sırası: satır maliyetleri (tüketim × birim fiyat × fire) → genel üretim firesi → genel gider → finansman → kâr. Birim FOB son adımda 2 haneye yuvarlanır.','Calculation order: line costs (usage × unit price × waste) → production waste → overhead → finance → profit. Unit FOB is rounded to 2 decimals at the final step.')}</div>`;
+  host.innerHTML=`<div class="ocSummarySections">${SECTION_DEFS.map(d=>`<div class="ocSummaryRow" data-oc-zero-section="${d.key}"><span>${safe(tr()?d.tr:d.en)} <span class="ocSummaryShare" data-oc-share="${d.key}"></span></span><span data-oc-section-total="${d.key}"></span></div>`).join('')}<div class="ocSummaryRow ocDirectRow" data-oc-zero-key="direct"><span>${tx('Doğrudan Maliyet','Direct Cost')}</span><span data-oc-value="direct"></span></div></div><div class="ocRateFlow">${rateRows}</div><div class="ocGrandTotal" data-oc-zero-key="finalFob"><div class="ocGrandTotalLabel">${tx('Hesaplanan Birim FOB','Calculated Unit FOB')}</div><div class="ocGrandTotalValue" data-oc-value="finalFob"></div><div class="ocGrandTotalHint ocFinalFxAlternatives" id="ocFinalFxAlternatives"></div><div class="ocFxMetaLine" id="ocFxBadgeLine">${fxEditorBadgeHtml()}</div></div><div class="ocTargetBox"><div class="ocTargetHead">${tx('Hedef Analizi','Target Analysis')}</div><div id="ocTargetAnalysis"></div></div><div class="ocFormulaNote">${tx('Hesap sırası: satır maliyetleri (tüketim × birim fiyat × fire) → genel üretim firesi → genel gider → finansman → kâr. Birim FOB son adımda 2 haneye yuvarlanır.','Calculation order: line costs (usage × unit price × waste) → production waste → overhead → finance → profit. Unit FOB is rounded to 2 decimals at the final step.')}</div>`;
 }
 function placeholderImage(){
   if(typeof kolImagePlaceholderSvg==='function')return kolImagePlaceholderSvg();
@@ -267,7 +349,8 @@ function renderImagePanel(){
   const manual=String(current?.meta?.image||''),src=ocDisplayedImageSource();img.src=src||placeholderImage();stage.classList.toggle('has-image',!!src);stage.classList.toggle('paste-active',imagePasteActive);if(remove)remove.disabled=!manual;
   const panel=stage.closest('.ocImagePanel');
   window.BLDetailImages?.registerScope?.(panel,{contextType:'open-costing',label:tx('Ön Maliyet','Open Costing'),identities:current?[{plmId:current.meta?.plmId||'',styleName:current.meta?.modelCode||'',hasImage:!!src,manualProtected:!!manual}]:[],repaint:renderImagePanel});
-  const status=$('ocImageStatus');if(status)status.textContent=imagePasteActive?tx('Ctrl+V ile görsel yapıştırmaya hazır','Ready for Ctrl+V image paste'):tx('Tek tık: yapıştırma hedefi · Çift tık: dosya seç','Single click: paste target · Double click: choose file');
+  stage.title=tx('Tek tık: Ctrl+V ile yapıştırma hedefi · Çift tık: dosya seç','Single click: Ctrl+V paste target · Double click: choose file');
+  const status=$('ocImageStatus');if(status){status.hidden=!imagePasteActive;status.textContent=imagePasteActive?tx('Ctrl+V ile görsel yapıştırmaya hazır','Ready for Ctrl+V image paste'):'';}
 }
 function populateFxControls(){
   if(!current)return;
@@ -311,16 +394,42 @@ function renderEditor(){
   renderSections();renderSummary();updateCalculatedDom();renderRecordList();setDirty(dirty);buildSuggestions();
 }
 function canLeave(){return !dirty||confirm(tx('Kaydedilmemiş değişiklikler var. Devam edersen bu değişiklikler kaybolacak.','There are unsaved changes. They will be lost if you continue.'));}
-function selectRecord(id){if(current&&current.id===id)return;if(!canLeave())return;const hit=records.find(r=>r.id===id);if(!hit)return;current=normalizeRecord(hit);imagePasteActive=false;setDirty(false);renderEditor();}
+function selectRecord(id){if(current&&current.id===id)return;if(!canLeave())return;const hit=records.find(r=>r.id===id);if(!hit)return;current=normalizeRecord(hit);autoFilledMeta=null;imagePasteActive=false;setDirty(false);renderEditor();}
 async function load(){if(loaded){buildSuggestions();return;}loaded=true;try{await BLFX.load();const data=await request('/api/open-costing');storeRevision=Number(data._revision)||0;records=(data.items||[]).map(normalizeRecord);renderRecordList();if(records.length){current=clone(records[0]);setDirty(false);renderEditor();}else renderWorkspaceEmpty(!current);}catch(err){loaded=false;show(err.message);}}
 function show(msg){if(typeof showToast==='function')showToast(msg);else alert(msg);}
-function addRow(section){if(!current)return;current.sections[section].push(emptyRow(current.meta.currency||'USD'));setDirty(true);renderSections();updateCalculatedDom();}
-function deleteRow(section,rowId){if(!current)return;current.sections[section]=current.sections[section].filter(r=>r.id!==rowId);setDirty(true);renderSections();updateCalculatedDom();}
+function addRow(section){
+  if(!current)return;const row=emptyRow(current.meta.currency||'USD');current.sections[section].push(row);setDirty(true);
+  renderSections({keepOpen:true,open:section});updateCalculatedDom();
+  $('ocSections')?.querySelector(`[data-row="${row.id}"][data-field="item"]`)?.focus();
+}
+function deleteRow(section,rowId){if(!current)return;current.sections[section]=current.sections[section].filter(r=>r.id!==rowId);setDirty(true);renderSections({keepOpen:true});updateCalculatedDom();}
+function collectionMetaFor(hit){
+  return {plmId:collectionEffectiveValue(hit,'plmId')||'',season:collectionEffectiveValue(hit,'season')||'',license:collectionEffectiveValue(hit,'lisans')||'',category:collectionEffectiveValue(hit,'urunTipi')||'',quantity:collectionEffectiveValue(hit,'quantity')||'',targetFob:collectionEffectiveValue(hit,'targetPrice')||'',image:collectionEffectiveValue(hit,'img')||''};
+}
+const NUMERIC_META_KEYS=new Set(['quantity','targetFob']);
+function sameMetaValue(key,a,b){
+  const emptyA=String(a??'').trim()==='',emptyB=String(b??'').trim()==='';
+  if(emptyA||emptyB)return emptyA&&emptyB;
+  return NUMERIC_META_KEYS.has(key)?n(a)===n(b):normalizeText(a)===normalizeText(b);
+}
+/* Koleksiyon modeli seçildiğinde yalnız boş alanlar ve bu oturumda önceki
+   modelden otomatik gelmiş alanlar değişir. Kullanıcının yazdığı hedef FOB,
+   adet, sezon ve elle eklenen görsel boş/başka değerle ezilmez. */
+function mergeCollectionMeta(meta,next,previous){
+  const out={...meta};
+  Object.keys(next||{}).forEach(key=>{
+    const value=out[key],empty=String(value??'').trim()==='';
+    if(empty||(previous&&sameMetaValue(key,value,previous[key])))out[key]=next[key]??'';
+  });
+  return out;
+}
+let autoFilledMeta=null,autoFilledKey=null; // bu kayıtta en son Koleksiyon'dan otomatik doldurulan değerler (kalıcı değil)
 function syncModelFromCollection(value,previousModel){
   try{
     const hit=collectionModel(value);if(!hit)return false;
-     const mapping={plmId:collectionEffectiveValue(hit,'plmId')||'',season:collectionEffectiveValue(hit,'season')||'',license:collectionEffectiveValue(hit,'lisans')||'',category:collectionEffectiveValue(hit,'urunTipi')||'',quantity:collectionEffectiveValue(hit,'quantity')||'',targetFob:collectionEffectiveValue(hit,'targetPrice')||'',image:collectionEffectiveValue(hit,'img')||''};
-    Object.assign(current.meta,mapping);renderMetaValues();renderImagePanel();
+    const mapping=collectionMetaFor(hit),key=current.id||'__draft',previous=autoFilledKey===key?autoFilledMeta:null;
+    Object.assign(current.meta,mergeCollectionMeta(current.meta,mapping,previous));autoFilledMeta=mapping;autoFilledKey=key;
+    renderMetaValues();renderImagePanel();
     if(!current.title||/^Yeni (Açık|Ön) Maliyet|^New (Open|Preliminary) Costing/.test(current.title)||normalizeText(current.title)===normalizeText(previousModel)){current.title=value;$('ocTitle').value=value;}
     updateCalculatedDom();renderRecordList();return true;
   }catch(e){return false;}
@@ -366,7 +475,7 @@ async function remove(){
   if(!current)return;if(!confirm(tx(`“${current.title}” kaydını silmek istiyor musun?`,`Delete “${current.title}”?`)))return;
   try{if(current.id){const data=await request('/api/open-costing/'+encodeURIComponent(current.id),{method:'DELETE',expectedRevision:storeRevision});records=(data.items||[]).map(normalizeRecord);}current=records.length?clone(records[0]):null;imagePasteActive=false;setDirty(false);renderEditor();show(tx('Ön maliyet silindi.','Preliminary costing deleted.'));}catch(err){show(err.message);}
 }
-function createNew(){if(!canLeave())return;current=defaultRecord();imagePasteActive=false;setDirty(true);renderEditor();setTimeout(()=>$('ocTitle')?.select(),0);}
+function createNew(){if(!canLeave())return;current=defaultRecord();autoFilledMeta=null;imagePasteActive=false;setDirty(true);renderEditor();setTimeout(()=>$('ocTitle')?.select(),0);}
 /* "Çoğalt": maliyetin O ANKİ son halinin birebir kopyasını anında oluşturur ve
    sunucuya kaydeder. Kullanıcının ayrıca "Kaydet" demesine gerek yoktur. */
 async function duplicate(){
@@ -433,8 +542,9 @@ function ocCurrencyRates(record){
   });
 }
 
-function exportExcel(){
-  if(!current||typeof XLSX==='undefined'){show(tx('Dışa aktarılacak ön maliyet yok.','There is no preliminary costing to export.'));return;}
+async function exportExcel(){
+  if(!current){show(tx('Dışa aktarılacak ön maliyet yok.','There is no preliminary costing to export.'));return;}
+  if(!await ensureXlsx()){show(tx('Excel kitaplığı yüklenmedi.','The Excel library is not loaded.'));return;}
   const c=calculate(),cur=String(current.meta.currency||'USD');
   const rows=[];                 // {cells:[...], key:'...'}
   const push=(cells,key)=>{rows.push({cells:cells||[],key:key||''});return rows.length-1;};
@@ -632,7 +742,7 @@ function ocRecordFromKeyedRows(keyed,existingRecords){
    kayıt oluşturulur — hiçbir durumda başka bir kayıt ezilmez. */
 async function importExcel(file){
   if(!file) return;
-  if(typeof XLSX==='undefined'){show(tx('Excel kitaplığı yüklenmedi.','The Excel library is not loaded.'));return;}
+  if(!await ensureXlsx()){show(tx('Excel kitaplığı yüklenmedi.','The Excel library is not loaded.'));return;}
   try{
     const buffer=await file.arrayBuffer();
     const wb=await window.BLFileParser.readWorkbook(buffer,{type:'array',cellFormula:false,cellDates:false});
@@ -659,18 +769,33 @@ async function importExcel(file){
     show(tx('İçe aktarılamadı: ','Could not import: ')+err.message);
   }
 }
-/* ===================== KARŞILAŞTIRMA (COMPARE) ===================== */
+/* ===================== KARŞILAŞTIRMA (COMPARE) =====================
+   Senaryolar: aynı modelin farklı üretici teklifleri, bir çalışmanın kopyası
+   üzerinde "ya şöyle olsaydı" denemesi ve hedefe uzaklık. Açık çalışmadaki
+   kaydedilmemiş düzenlemeler kayıtlı hâli yerine karşılaştırılır. */
+const COMPARE_DRAFT_ID='__draft';
 let compareSel=new Set();      // seçili kayıt id'leri
 let compareBaseline=null;      // baz alınan kayıt id'si
 let compareDisplayCur=null;    // karşılaştırmada gösterim para birimi
+let compareQuery='',compareShowLines=false;
 function compareRecordName(r){return r.title||tx('İsimsiz Maliyet','Untitled Costing');}
+function compareSource(){
+  const list=records.map(r=>current&&current.id&&r.id===current.id&&dirty?{...current,_unsaved:true}:r);
+  if(current&&!current.id)list.unshift({...current,id:COMPARE_DRAFT_ID,_unsaved:true});
+  return list;
+}
+function compareDefaultSelection(list){
+  const sel=new Set(),own=current?(current.id||COMPARE_DRAFT_ID):null,model=normalizeText(current?.meta?.modelCode);
+  if(own&&list.some(r=>r.id===own))sel.add(own);
+  if(model)list.forEach(r=>{if(normalizeText(r.meta?.modelCode)===model)sel.add(r.id);});
+  if(sel.size<2)for(const r of list){if(sel.size>=3)break;sel.add(r.id);}
+  return sel;
+}
 function compareOpen(){
-  // Varsayılan seçim: düzenlenen kayıt + listedeki ilk birkaç kayıt (en az 2, ideal 3).
-  compareSel=new Set();
-  if(current&&current.id)compareSel.add(current.id);
-  for(const r of records){ if(compareSel.size>=3)break; if(r.id)compareSel.add(r.id); }
-  compareBaseline=current&&current.id&&compareSel.has(current.id)?current.id:[...compareSel][0]||null;
-  compareDisplayCur=null;
+  const list=compareSource();
+  compareSel=compareDefaultSelection(list);
+  compareBaseline=current&&compareSel.has(current.id||COMPARE_DRAFT_ID)?(current.id||COMPARE_DRAFT_ID):[...compareSel][0]||null;
+  compareDisplayCur=null;compareQuery='';
   const ov=$('ocCompareOverlay');if(ov)ov.hidden=false;
   renderComparePicker();renderCompareResult();
 }
@@ -678,113 +803,158 @@ function compareClose(){const ov=$('ocCompareOverlay');if(ov)ov.hidden=true;}
 function compareToggle(id){
   if(compareSel.has(id))compareSel.delete(id);else compareSel.add(id);
   if(!compareSel.has(compareBaseline))compareBaseline=[...compareSel][0]||null;
-  renderComparePicker();renderCompareResult();
+  renderComparePickChips();renderCompareResult();
+}
+function compareSelectSameModel(){
+  const list=compareSource(),base=list.find(r=>r.id===compareBaseline)||list.find(r=>compareSel.has(r.id)),model=normalizeText(base?.meta?.modelCode);
+  if(!model){show(tx('Baz çalışmada model kodu yok.','The baseline costing has no model code.'));return;}
+  list.forEach(r=>{if(normalizeText(r.meta?.modelCode)===model)compareSel.add(r.id);});
+  renderComparePickChips();renderCompareResult();
 }
 function renderComparePicker(){
   const host=$('ocComparePicker');if(!host)return;
-  if(!records.length){host.innerHTML=`<div class="ocComparePickHint">${tx('Karşılaştırılacak kayıtlı ön maliyet yok.','No saved costings to compare.')}</div>`;return;}
-  const chips=records.map(r=>{
-    const on=compareSel.has(r.id);
-    const meta=[r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season].filter(Boolean).join(' · ');
-    return `<button type="button" class="ocComparePickChip ${on?'selected':''}" data-cmp-id="${safe(r.id)}"><span class="ocPickDot">${on?'<svg class="ic"><use href="#i-check"/></svg>':''}</span><span>${safe(compareRecordName(r))}${meta?` <span class="ocComparePickMeta">${safe(meta)}</span>`:''}</span></button>`;
-  }).join('');
-  host.innerHTML=chips+`<div class="ocComparePickHint">${tx('İpucu: En az 2, dilediğin kadar çalışma seçebilirsin.','Tip: pick at least 2 — as many as you like.')}</div>`;
+  if(!compareSource().length){host.innerHTML=`<div class="ocComparePickHint">${tx('Karşılaştırılacak kayıtlı ön maliyet yok.','No saved costings to compare.')}</div>`;return;}
+  host.innerHTML=`<div class="ocComparePickTools"><div class="ocSearchWrap"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="ocComparePickSearch" placeholder="${safe(tx('Çalışma, model veya üretici ara…','Search costing, model or manufacturer…'))}" aria-label="${safe(tx('Karşılaştırılacak çalışmaları ara','Search costings to compare'))}"></div><button type="button" class="ocButton ocButton--secondary ocButton--small" data-cmp-act="same-model">${tx('Aynı modeli seç','Select same model')}</button><button type="button" class="ocButton ocButton--ghost ocButton--small" data-cmp-act="clear">${tx('Seçimi temizle','Clear selection')}</button><span class="ocComparePickCount" id="ocComparePickCount"></span></div><div class="ocComparePickChips" id="ocComparePickChips"></div>`;
+  renderComparePickChips();
 }
-function compareDeltaHtml(value,baseValue,cur,invertGood){
+function renderComparePickChips(){
+  const host=$('ocComparePickChips');if(!host)return;
+  const q=normalizeText(compareQuery),list=compareSource();
+  const visible=list.filter(r=>compareSel.has(r.id)||!q||[r.title,r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season].some(v=>normalizeText(v).includes(q)));
+  host.innerHTML=visible.map(r=>{
+    const on=compareSel.has(r.id),meta=[r.meta?.modelCode,r.meta?.manufacturer,r.meta?.season].filter(Boolean).join(' · ');
+    return `<button type="button" class="ocComparePickChip ${on?'selected':''}" data-cmp-id="${safe(r.id)}" aria-pressed="${on?'true':'false'}"><span class="ocPickDot">${on?'<svg class="ic"><use href="#i-check"/></svg>':''}</span><span>${safe(compareRecordName(r))}${r._unsaved?` <span class="ocComparePickMeta">${tx('(kaydedilmemiş)','(unsaved)')}</span>`:''}${meta?` <span class="ocComparePickMeta">${safe(meta)}</span>`:''}</span></button>`;
+  }).join('')||`<div class="ocComparePickHint">${tx('Aramayla eşleşen çalışma yok.','No costing matches the search.')}</div>`;
+  const count=$('ocComparePickCount');if(count)count.textContent=tx(compareSel.size+' seçili',compareSel.size+' selected');
+}
+/* Kalemler grup + kalem adıyla eşleşir (büyük/küçük harf ve boşluk duyarsız);
+   aynı ad bir çalışmada birden çok kez geçerse sırasıyla ayrılır. */
+function compareLineRows(list,sectionKey){
+  const rows=new Map(),order=[];
+  list.forEach((r,col)=>{
+    const seen=new Map();
+    (r?.sections?.[sectionKey]||[]).forEach(line=>{
+      if(!rowHasData(line))return;
+      const base=normalizeText(line.item),occurrence=(seen.get(base)||0)+1;seen.set(base,occurrence);
+      const key=base+'#'+occurrence;
+      if(!rows.has(key)){rows.set(key,{key,label:String(line.item||'').trim()||tx('(adsız kalem)','(unnamed item)'),cells:new Array(list.length).fill(null)});order.push(key);}
+      rows.get(key).cells[col]=line;
+    });
+  });
+  return order.map(key=>rows.get(key));
+}
+function compareDeltaHtml(value,baseValue,cur,invertGood,neutral){
   // invertGood=true → düşük değer iyi (maliyet). Fark = value - base.
-  if(baseValue==null||!Number.isFinite(baseValue))return '';
+  if(baseValue==null||!Number.isFinite(baseValue)||value==null||!Number.isFinite(value))return '';
   const diff=roundHalfUp(value-baseValue,2);
   if(Math.abs(diff)<0.005)return `<span class="ocCompareDelta flat">±0</span>`;
   const up=diff>0;
-  const dirClass=invertGood?(up?'up':'down'):(up?'down':'up');
-  const pct=baseValue?` (${up?'+':''}${roundHalfUp(diff/Math.abs(baseValue)*100,1).toString().replace('.',',')}%)`:'';
+  const dirClass=neutral?'flat':invertGood?(up?'up':'down'):(up?'down':'up');
+  const pct=baseValue?` (${pctText(diff/Math.abs(baseValue)*100,1,true)})`:'';
   return `<span class="ocCompareDelta ${dirClass}">${up?'+':'−'}${money(Math.abs(diff),cur)}${pct}</span>`;
 }
-function renderCompareResult(){
-  const host=$('ocCompareResult');if(!host)return;
-  const items=[...compareSel].map(id=>records.find(r=>r.id===id)).filter(Boolean);
-  if(items.length<2){
-    host.innerHTML=`<div class="ocCompareEmpty">${tx('Karşılaştırmak için yukarıdan en az iki ön maliyet seç.','Select at least two costings above to compare.')}</div>`;
-    return;
-  }
-  const calcs=items.map(r=>({r,c:calculateRecord(r),cur:r.meta?.currency||'USD',snap:fxSnapFor(r)}));
-  if(!calcs.some(x=>x.r.id===compareBaseline))compareBaseline=calcs[0].r.id;
-  const base=calcs.find(x=>x.r.id===compareBaseline)||calcs[0];
-
-  // Görüntüleme para birimi: varsayılan baz çalışmanın para birimi. Tüm değerler
-  // her çalışmanın KENDİ kur anlık görüntüsüyle bu birime çevrilir.
-  const currencyPool=[...new Set(calcs.map(x=>x.cur).concat(BLFX.store.base||'USD',BLFX.allCurrencies?BLFX.allCurrencies():BLFX.displayCurrencies()))];
-  if(!compareDisplayCur||!currencyPool.includes(compareDisplayCur))compareDisplayCur=base.cur;
-  const dispCur=compareDisplayCur;
-  // Her çalışma için dispCur'a dönüştürülebiliyor mu?
-  const convFail=[];
-  calcs.forEach(x=>{const t=BLFX.convert(1,x.cur,dispCur,x.snap);if(t==null&&x.cur!==dispCur)convFail.push(x.cur);});
-  const conv=(value,x)=>{const out=BLFX.convert(value,x.cur,dispCur,x.snap);return out==null?value:out;};
-  const anyFail=convFail.length>0;
-
-  const baselineOptions=calcs.map(x=>`<option value="${safe(x.r.id)}" ${x.r.id===compareBaseline?'selected':''}>${safe(compareRecordName(x.r))}</option>`).join('');
-  const curOptions=currencyPool.map(c=>`<option value="${c}" ${c===dispCur?'selected':''}>${c}</option>`).join('');
-  const legend=`<span class="ocCompareLegend"><b><span class="swatchBest"></span>${tx('En düşük','Lowest')}</b><b><span class="swatchWorst"></span>${tx('En yüksek','Highest')}</b></span>`;
-  const warn=anyFail?`<span class="ocFxWarning">${tx(''+[...new Set(convFail)].join(', ')+' için kur yok — bu değerler çevrilmeden gösterildi. Kur Güncelle ile yükleyebilirsin.','No rate for '+[...new Set(convFail)].join(', ')+' — shown unconverted. Load it via Update FX.')}</span>`:'';
-  const curPick=`<span class="ocCompareCurrencyPick"><label>${tx('Para birimi','Currency')}:</label><select id="ocCompareCurSelect">${curOptions}</select></span>`;
-  const baselineBar=`<div class="ocCompareBaselineBar"><label>${tx('Baz alınan','Baseline')}:</label><select id="ocCompareBaseSelect">${baselineOptions}</select>${curPick}${warn}${legend}</div>`;
-
-  // Sütun başlıkları — her çalışmanın kendi kuru gösterilir
-  const colHead=calcs.map(x=>{
-    const meta=[x.r.meta?.modelCode,x.r.meta?.manufacturer,x.r.meta?.season].filter(Boolean).join(' · ');
-    const isBase=x.r.id===compareBaseline;
-    const rateNote=(x.cur!==dispCur)?`<span class="ocColMeta">${safe(x.cur)} → ${safe(dispCur)}${x.snap.month?' · '+safe(fxMonthLabel(x.snap.month)):''}</span>`:'';
-    return `<th class="ocColTitle">${safe(compareRecordName(x.r))}${meta?`<span class="ocColMeta">${safe(meta)}</span>`:''}${rateNote}${isBase?`<span class="ocCompareBaseTag">${tx('Baz','Base')}</span>`:''}</th>`;
-  }).join('');
-
-  // Bir satır üretici: değerler dispCur'a çevrilir; en iyi/kötü işaretleme + baza göre fark
-  function row(label,rawVals,opts){
-    opts=opts||{};
-    const isCost=opts.cost!==false;const noConv=opts.noConvert===true;
-    const vals=rawVals.map((v,i)=>noConv?v:roundHalfUp(conv(v,calcs[i]),2));
-    const finite=vals.map(v=>Number.isFinite(v)?v:null).filter(v=>v!=null);
-    const min=Math.min(...finite),max=Math.max(...finite);
-    const baseIdx=calcs.findIndex(x=>x.r.id===compareBaseline);
-    const baseVal=vals[baseIdx];
-    const tds=vals.map((v,i)=>{
-      const shown=opts.percent?(roundHalfUp(v,2).toString().replace('.',',')+' %'):(noConv?(roundHalfUp(v,0).toLocaleString('tr-TR')):money(v,dispCur));
-      let cls='ocNumCell';
-      if(opts.mark!==false&&finite.length>1&&min!==max){
-        if(v===min)cls+=isCost?' isBest':' isWorst';
-        else if(v===max)cls+=isCost?' isWorst':' isBest';
-      }
-      const delta=(opts.delta!==false&&i!==baseIdx&&!noConv)?compareDeltaHtml(v,baseVal,dispCur,isCost):'';
-      return `<td class="${cls}">${shown}${delta}</td>`;
-    }).join('');
-    const rowCls=opts.rowClass?` class="${opts.rowClass}"`:'';
-    return `<tr${rowCls}><td class="ocRowHeadCell">${safe(label)}</td>${tds}</tr>`;
-  }
-  function groupHead(label){return `<tr class="ocGroupHeadRow"><td class="ocRowHeadCell">${safe(label)}</td>${calcs.map(()=>'<td></td>').join('')}</tr>`;}
-
-  let body='';
-  // Maliyet grupları (bölümler)
-  body+=groupHead(tx('Maliyet Grupları','Cost Groups'));
+/* Tek model hem ekranı hem Excel çıktısını üretir. */
+function buildCompareModel(){
+  const items=[...compareSel].map(id=>compareSource().find(r=>r.id===id)).filter(Boolean);
+  if(items.length<2)return null;
+  const all=items.map(r=>({r,c:calculateRecord(r),cur:r.meta?.currency||'USD',snap:fxSnapFor(r)}));
+  if(!all.some(x=>x.r.id===compareBaseline))compareBaseline=all[0].r.id;
+  const pool=[...new Set(all.map(x=>x.cur).concat(BLFX.store.base||'USD',BLFX.allCurrencies?BLFX.allCurrencies():BLFX.displayCurrencies()))];
+  const baseItem=all.find(x=>x.r.id===compareBaseline);
+  if(!compareDisplayCur||!pool.includes(compareDisplayCur))compareDisplayCur=baseItem.cur;
+  const dispCur=compareDisplayCur,convFail=[];
+  const conv=(value,x)=>{if(value==null)return null;if(x.cur===dispCur)return value;const out=BLFX.convert(value,x.cur,dispCur,x.snap);if(out==null){convFail.push(x.cur);return value;}return out;};
+  // Baz ilk sütunda, diğerleri gösterim birimindeki birim FOB'a göre artan.
+  const calcs=[baseItem,...all.filter(x=>x!==baseItem).sort((a,b)=>conv(a.c.finalFob,a)-conv(b.c.finalFob,b))];
+  const baseIdx=0,rows=[];
+  const group=label=>rows.push({kind:'group',label});
+  const row=(label,rawVals,opts={})=>{
+    const values=rawVals.map((v,i)=>v==null?null:opts.noConvert?v:roundHalfUp(conv(v,calcs[i]),2));
+    rows.push({kind:'row',label,values,opts});
+  };
+  const blankZero=list=>list.map(v=>hasCostValue(v)?v:null);
+  group(tx('Sonuç','Result'));
+  row(tx('Birim FOB','Unit FOB'),calcs.map(x=>x.c.finalFob),{rowClass:'ocTotalRow'});
+  row(tx('Hedef FOB','Target FOB'),blankZero(calcs.map(x=>x.c.target)),{mark:false,delta:false});
+  row(tx('Hedef Sapması','Target Gap'),calcs.map(x=>x.c.target>0?x.c.gap:null),{delta:false,signed:true});
+  row(tx('Sipariş Adedi','Order Quantity'),blankZero(calcs.map(x=>n(x.r.meta?.quantity))),{mark:false,delta:false,noConvert:true,quantity:true});
+  row(tx('Toplam Sipariş Maliyeti','Total Order Cost'),blankZero(calcs.map(x=>x.c.orderTotal)),{mark:false,delta:false});
+  group(tx('Maliyet Grupları','Cost Groups'));
   SECTION_DEFS.forEach(d=>{
     const vals=calcs.map(x=>x.c.sectionTotals[d.key]||0);
     if(vals.every(v=>Math.abs(v)<0.005))return; // hiçbir çalışmada kullanılmayan grubu gizle
-    body+=row(tr()?d.tr:d.en,vals);
+    row(tr()?d.tr:d.en,vals,{share:calcs.map(x=>x.c.direct>0?(x.c.sectionTotals[d.key]||0)/x.c.direct*100:null)});
+    if(!compareShowLines)return;
+    compareLineRows(calcs.map(x=>x.r),d.key).forEach(line=>{
+      row(line.label,line.cells.map((cell,i)=>cell?lineTotal(cell,calcs[i].r,undefined,calcs[i].snap):null),{rowClass:'ocCompareLineRow',lines:line.cells});
+    });
   });
-  body+=row(tx('Doğrudan Maliyet','Direct Cost'),calcs.map(x=>x.c.direct),{rowClass:'ocSubtotalMark'});
-  // Oran adımları
-  body+=groupHead(tx('Oranlar ve Adımlar','Rates & Steps'));
-  body+=row(tx('Üretim Firesi','Production Waste'),calcs.map(x=>x.c.productionWaste));
-  body+=row(tx('Genel Gider','Overhead'),calcs.map(x=>x.c.overhead));
-  body+=row(tx('Finansman','Finance'),calcs.map(x=>x.c.finance));
-  body+=row(tx('Kâr','Profit'),calcs.map(x=>x.c.profit),{cost:false});
-  // Sonuç
-  body+=groupHead(tx('Sonuç','Result'));
-  body+=row(tx('Birim FOB','Unit FOB'),calcs.map(x=>x.c.finalFob),{rowClass:'ocTotalRow'});
-  body+=row(tx('Hedef FOB','Target FOB'),calcs.map(x=>x.c.target),{mark:false,delta:false});
-  body+=row(tx('Hedef Sapması','Target Gap'),calcs.map(x=>x.c.gap),{delta:false});
-  body+=row(tx('Sipariş Adedi','Order Quantity'),calcs.map(x=>n(x.r.meta?.quantity)),{mark:false,delta:false,noConvert:true});
-  body+=row(tx('Toplam Sipariş Maliyeti','Total Order Cost'),calcs.map(x=>x.c.orderTotal));
-
-  host.innerHTML=baselineBar+`<div class="ocCompareTableWrap"><table class="ocCompareTable"><thead><tr><th class="ocRowHeadCell">${tx('Kalem','Item')}</th>${colHead}</tr></thead><tbody>${body}</tbody></table></div>`;
+  row(tx('Doğrudan Maliyet','Direct Cost'),calcs.map(x=>x.c.direct),{rowClass:'ocSubtotalMark'});
+  group(tx('Oranlar ve Adımlar','Rates & Steps'));
+  RATE_DEFS.forEach(def=>row(tr()?def.tr:def.en,calcs.map(x=>x.c[def.amount]),{rates:calcs.map(x=>pct(x.r.rates?.[def.key])),
+    // Kâr alıcı için ne iyi ne kötüdür: yüksek kâr pazarlık payı, düşük kâr risk olabilir.
+    mark:def.key!=='profitPct',neutral:def.key==='profitPct'}));
+  return {calcs,baseIdx,dispCur,pool,rows,convFail:[...new Set(convFail)]};
+}
+function compareCellText(v,opts,cur){
+  if(v==null)return '—';
+  if(opts.quantity)return quantityText(v);
+  return opts.signed?signedMoney(v,cur):money(v,cur);
+}
+function renderCompareResult(){
+  const host=$('ocCompareResult');if(!host)return;
+  const model=buildCompareModel();
+  if(!model){host.innerHTML=`<div class="ocCompareEmpty">${tx('Karşılaştırmak için yukarıdan en az iki ön maliyet seç.','Select at least two costings above to compare.')}</div>`;return;}
+  const {calcs,baseIdx,dispCur,pool,rows,convFail}=model;
+  const baselineOptions=calcs.map(x=>`<option value="${safe(x.r.id)}" ${x.r.id===compareBaseline?'selected':''}>${safe(compareRecordName(x.r))}</option>`).join('');
+  const curOptions=pool.map(c=>`<option value="${safe(c)}" ${c===dispCur?'selected':''}>${safe(c)}</option>`).join('');
+  const legend=`<span class="ocCompareLegend"><b><span class="swatchBest"></span>${tx('En düşük','Lowest')}</b><b><span class="swatchWorst"></span>${tx('En yüksek','Highest')}</b></span>`;
+  const warn=convFail.length?`<span class="ocFxWarning">${tx(convFail.join(', ')+' için kur yok — bu değerler çevrilmeden gösterildi. Kur Güncelle ile yükleyebilirsin.','No rate for '+convFail.join(', ')+' — shown unconverted. Load it via Update FX.')}</span>`:'';
+  const bar=`<div class="ocCompareBaselineBar"><label>${tx('Baz alınan','Baseline')}:</label><select id="ocCompareBaseSelect">${baselineOptions}</select><span class="ocCompareCurrencyPick"><label>${tx('Para birimi','Currency')}:</label><select id="ocCompareCurSelect">${curOptions}</select></span><label class="ocCompareLinesToggle"><input type="checkbox" id="ocCompareLines"${compareShowLines?' checked':''}> ${tx('Kalem detayı','Line detail')}</label><button type="button" class="ocButton ocButton--secondary ocButton--small" id="ocCompareExport"><svg class="ic"><use href="#i-file-export"/></svg>${tx('Excel’e Aktar','Export to Excel')}</button>${warn}${legend}</div>`;
+  const colHead=calcs.map((x,i)=>{
+    const meta=[x.r.meta?.modelCode,x.r.meta?.manufacturer,x.r.meta?.season].filter(Boolean).join(' · ');
+    const rateNote=x.cur!==dispCur?`<span class="ocColMeta">${safe(x.cur)} → ${safe(dispCur)}${x.snap.month?' · '+safe(fxMonthLabel(x.snap.month)):''}</span>`:'';
+    return `<th class="ocColTitle">${safe(compareRecordName(x.r))}${meta?`<span class="ocColMeta">${safe(meta)}</span>`:''}${rateNote}${i===baseIdx?`<span class="ocCompareBaseTag">${tx('Baz','Base')}</span>`:''}${x.r._unsaved?`<span class="ocCompareBaseTag">${tx('Kaydedilmemiş','Unsaved')}</span>`:''}</th>`;
+  }).join('');
+  const body=rows.map(entry=>{
+    if(entry.kind==='group')return `<tr class="ocGroupHeadRow"><td class="ocRowHeadCell">${safe(entry.label)}</td>${calcs.map(()=>'<td></td>').join('')}</tr>`;
+    const {values,opts}=entry,finite=values.filter(v=>v!=null&&Number.isFinite(v)),min=Math.min(...finite),max=Math.max(...finite),baseVal=values[baseIdx];
+    const tds=values.map((v,i)=>{
+      let cls='ocNumCell';
+      if(v!=null&&opts.mark!==false&&finite.length>1&&min!==max){if(v===min)cls+=' isBest';else if(v===max)cls+=' isWorst';}
+      const subs=[];
+      if(opts.rates)subs.push(pctText(opts.rates[i],2));
+      if(opts.share&&opts.share[i]!=null){const share=pctText(opts.share[i],0);subs.push(tx('doğrudanın '+share,share+' of direct'));}
+      const line=opts.lines&&opts.lines[i];
+      if(line)subs.push(`${quantityText(line.qty)} ${line.unit||''} × ${displayNumber(line.unitPrice,4,0)} ${line.currency||''}${pct(line.wastePct)?' · '+tx('fire ','waste ')+pctText(line.wastePct,2):''}`);
+      const delta=opts.delta!==false&&i!==baseIdx&&!opts.noConvert?compareDeltaHtml(v,baseVal,dispCur,true,opts.neutral):'';
+      return `<td class="${cls}">${compareCellText(v,opts,dispCur)}${subs.map(t=>`<span class="ocCompareSub">${safe(t)}</span>`).join('')}${delta}</td>`;
+    }).join('');
+    return `<tr${opts.rowClass?` class="${opts.rowClass}"`:''}><td class="ocRowHeadCell">${safe(entry.label)}</td>${tds}</tr>`;
+  }).join('');
+  host.innerHTML=bar+`<div class="ocCompareTableWrap"><table class="ocCompareTable"><thead><tr><th class="ocRowHeadCell">${tx('Kalem','Item')}</th>${colHead}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+async function ensureXlsx(){
+  if(typeof XLSX==='undefined'&&window.BLPerf&&typeof window.BLPerf.ensureLibrary==='function')await window.BLPerf.ensureLibrary('xlsx');
+  return typeof XLSX!=='undefined';
+}
+async function exportCompareExcel(){
+  const model=buildCompareModel();if(!model)return;
+  if(!await ensureXlsx()){show(tx('Excel kitaplığı yüklenmedi.','The Excel library is not loaded.'));return;}
+  const {calcs,dispCur,rows}=model;
+  const aoa=[[tx('Maliyet Karşılaştırma','Costing Comparison')+' · '+dispCur],[tx('Kalem','Item'),...calcs.map(x=>compareRecordName(x.r))],['',...calcs.map(x=>[x.r.meta?.modelCode,x.r.meta?.manufacturer,x.r.meta?.season].filter(Boolean).join(' · '))]];
+  rows.forEach(entry=>{
+    if(entry.kind==='group'){aoa.push([]);aoa.push([entry.label]);return;}
+    aoa.push([entry.label,...entry.values.map(v=>v==null?'':v)]);
+    if(entry.opts.rates)aoa.push([entry.label+' %',...entry.opts.rates.map(v=>roundHalfUp(v,2))]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:30},...calcs.map(()=>({wch:22}))];
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  for(let r=0;r<=range.e.r;r++)for(let c=1;c<=range.e.c;c++){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell&&cell.t==='n')cell.z='#,##0.00';}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,tx('Karşılaştırma','Comparison'));
+  XLSX.writeFile(wb,tx('Ön_Maliyet_Karşılaştırma','Costing_Comparison')+'.xlsx');
+  show(tx('Karşılaştırma Excel’e aktarıldı.','Comparison exported to Excel.'));
 }
 
 /* ===================== KUR (FX) — uygulama geneli BLFX modülü kullanılır ===================== */
@@ -863,18 +1033,18 @@ async function fxSaveImport(){
   try{
     if(!BLFX.confirmOlderReport(fxPendingImport.data)){if(btn)btn.disabled=false;return;}
     await BLFX.save(fxPendingImport.data,{expectedRevision:fxPendingImport.revision});
-    fxPendingImport=null;
+    fxPendingImport=null;listCalcCache=new WeakMap();
     show(tx('Döviz kurları güncellendi.','FX rates updated.'));
     renderFxDialog();
     if(current)renderEditor();
   }catch(e){show(tx('Kur kaydı hatası: ','FX save error: ')+e.message);if(btn)btn.disabled=false;}
 }
 
-window.addEventListener('bl-fx-imported',()=>{fxPendingImport=null;renderFxDialog();if(current)renderEditor();});
+window.addEventListener('bl-fx-imported',()=>{fxPendingImport=null;listCalcCache=new WeakMap();renderFxDialog();if(current)renderEditor();});
 function bind(){
   if(bound)return;
   bound=true;
-  $('ocNewBtn')?.addEventListener('click',createNew);$('ocDuplicateBtn')?.addEventListener('click',duplicate);$('ocDeleteBtn')?.addEventListener('click',remove);$('ocSaveBtn')?.addEventListener('click',save);$('ocExportBtn')?.addEventListener('click',exportExcel);
+  $('ocNewBtn')?.addEventListener('click',createNew);$('ocDuplicateBtn')?.addEventListener('click',duplicate);$('ocDeleteBtn')?.addEventListener('click',remove);$('ocSaveBtn')?.addEventListener('click',save);$('ocExportBtn')?.addEventListener('click',()=>void exportExcel());
   $('ocImportBtn')?.addEventListener('click',()=>{const f=$('ocImportFile');if(f){f.value='';f.click();}});
   $('ocImportFile')?.addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];if(file)void importExcel(file);});
   $('ocCompareBtn')?.addEventListener('click',compareOpen);
@@ -886,12 +1056,28 @@ function bind(){
   $('ocFxFile')?.addEventListener('change',async e=>{const f=e.target.files?.[0];await fxHandleFile(f);e.target.value='';});
   $('ocCompareClose')?.addEventListener('click',compareClose);
   $('ocCompareOverlay')?.addEventListener('click',e=>{if(e.target.id==='ocCompareOverlay')compareClose();});
-  $('ocComparePicker')?.addEventListener('click',e=>{const chip=e.target.closest('[data-cmp-id]');if(chip)compareToggle(chip.dataset.cmpId);});
+  $('ocComparePicker')?.addEventListener('click',e=>{
+    const chip=e.target.closest('[data-cmp-id]');if(chip){compareToggle(chip.dataset.cmpId);return;}
+    const act=e.target.closest('[data-cmp-act]')?.dataset.cmpAct;
+    if(act==='same-model')compareSelectSameModel();
+    else if(act==='clear'){compareSel=new Set();compareBaseline=null;renderComparePickChips();renderCompareResult();}
+  });
+  $('ocComparePicker')?.addEventListener('input',e=>{if(e.target.id==='ocComparePickSearch'){compareQuery=e.target.value;renderComparePickChips();}});
   $('ocCompareResult')?.addEventListener('change',e=>{
     if(e.target.id==='ocCompareBaseSelect'){compareBaseline=e.target.value;renderCompareResult();}
     else if(e.target.id==='ocCompareCurSelect'){compareDisplayCur=e.target.value;renderCompareResult();}
+    else if(e.target.id==='ocCompareLines'){compareShowLines=!!e.target.checked;renderCompareResult();}
   });
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ocCompareOverlay')?.hidden)compareClose();else if(!$('ocFxOverlay')?.hidden)fxCloseDialog();}});
+  $('ocCompareResult')?.addEventListener('click',e=>{if(e.target.closest('#ocCompareExport'))void exportCompareExcel();});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){if(!$('ocCompareOverlay')?.hidden)compareClose();else if(!$('ocFxOverlay')?.hidden)fxCloseDialog();return;}
+    // Ctrl/Cmd+S: Ön Maliyet açıkken tarayıcının sayfa kaydetme penceresi yerine çalışmayı kaydeder.
+    if((e.ctrlKey||e.metaKey)&&String(e.key||'').toLowerCase()==='s'&&document.body.dataset.activeTab==='opencosting'){
+      e.preventDefault();
+      const active=document.activeElement;if(active?.matches?.('[data-oc-number]'))normalizeNumericInput(active);
+      if(current&&dirty)void save();
+    }
+  });
   $('ocSearch')?.addEventListener('input',e=>{search=e.target.value;renderRecordList();});
   // NOT: 'click' yerine 'mousedown'. Bir alana yazı yazdıktan sonra listeye
   // tıklandığında blur→input→renderRecordList() zinciri butonu DOM'dan
@@ -986,7 +1172,7 @@ window.createOpenCostingsFromRows=async function(rows,opts){
   return {created:created.length,items:created};
 };
 window.renderOpenCostingLanguage=function(){syncStaticLanguage();if(current)renderEditor();else renderRecordList();if(!$('ocCompareOverlay')?.hidden){renderComparePicker();renderCompareResult();}if(!$('ocFxOverlay')?.hidden){renderFxDialog();}};
-window.__openCostingTest={parseLocalizedNumber,roundHalfUp,formatEditable,calculateRecord,lineTotal,fxSnapFor,currentMonthKey,normalizeRecord,hasCostValue,finalAlternativeCurrencies,finalAlternativesHtml,buildSuggestions,currencyPool,ocMetaSuggestionItems,ocMetaSuggestionValues,setRecordsForTest(items){records=(items||[]).map(normalizeRecord);}};
+window.__openCostingTest={mergeCollectionMeta,compareLineRows:(...args)=>compareLineRows(...args),parseLocalizedNumber,roundHalfUp,formatEditable,calculateRecord,lineTotal,fxSnapFor,currentMonthKey,normalizeRecord,hasCostValue,finalAlternativeCurrencies,finalAlternativesHtml,buildSuggestions,currencyPool,ocMetaSuggestionItems,ocMetaSuggestionValues,setRecordsForTest(items){records=(items||[]).map(normalizeRecord);}};
 function startOpenCostingFeature(){
   bind();
   buildSuggestions();

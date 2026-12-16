@@ -16,7 +16,7 @@ test('v4.54 Open Costing uses the available page width instead of a fixed two-th
 
 test('v4.54 cost tables keep a readable minimum width and scroll only inside their wrapper', () => {
   assert.match(CSS, /#view-opencosting \.ocTableWrap\{[\s\S]*?overflow-x:auto;/);
-  assert.match(CSS, /#view-opencosting \.ocCostTable\{[\s\S]*?min-width:990px;/);
+  assert.match(CSS, /#view-opencosting \.ocCostTable\{[\s\S]*?min-width:840px;/);
   assert.match(CSS, /overscroll-behavior-inline:contain/);
   assert.match(CSS, /scrollbar-gutter:stable/);
 });
