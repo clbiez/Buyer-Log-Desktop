@@ -50,13 +50,20 @@ function listValues(raw) {
   return String(raw == null ? '' : raw).split(/[\n,;|]+/).map(text).filter(Boolean);
 }
 const SUPPORTED_OPERATORS = Object.freeze(['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'in', 'not_in', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte']);
+/* String#localeCompare(locale, options) her çağrıda yeni bir collator kurar; tek
+   collator aynı sonucu verir. Sıra (sayı → tarih → metin) yalnız < > <= >=
+   için hesaplanır: eşittir/içerir gibi koşullar her satırda tarih ayrıştırıp
+   metin sıralaması yapmaya gerek duymaz (30k satırda ölçülen maliyetin çoğu). */
+const TEXT_ORDER = new Intl.Collator('tr-TR', { numeric: true, sensitivity: 'base' });
+function order(left, right, l, r) {
+  const ln = Number(left), rn = Number(right);
+  if (left !== '' && right !== '' && Number.isFinite(ln) && Number.isFinite(rn)) return ln === rn ? 0 : ln > rn ? 1 : -1;
+  const ld = dateValue(left), rd = Number.isFinite(ld) ? dateValue(right) : NaN;
+  if (Number.isFinite(ld) && Number.isFinite(rd)) return ld === rd ? 0 : ld > rd ? 1 : -1;
+  return TEXT_ORDER.compare(l, r);
+}
 function compare(leftRaw, operator, rightRaw) {
   const left = comparable(leftRaw), right = comparable(rightRaw), l = text(left), r = text(right);
-  const ln = Number(left), rn = Number(right);
-  const bothNumbers = left !== '' && right !== '' && Number.isFinite(ln) && Number.isFinite(rn);
-  const ld = dateValue(left), rd = dateValue(right);
-  const bothDates = !bothNumbers && Number.isFinite(ld) && Number.isFinite(rd);
-  const cmp = bothNumbers ? (ln === rn ? 0 : ln > rn ? 1 : -1) : bothDates ? (ld === rd ? 0 : ld > rd ? 1 : -1) : l.localeCompare(r, 'tr-TR', { numeric: true, sensitivity: 'base' });
   switch (operator) {
     case 'eq': case 'equals': case '=': case '==': case '===': return l === r;
     case 'neq': case 'not_equals': case '!=': case '<>': case '!==': return l !== r;
@@ -71,10 +78,10 @@ function compare(leftRaw, operator, rightRaw) {
     case 'not_in': case 'not in': case 'nin': return !listValues(rightRaw).includes(l);
     case 'empty': return !clean(left);
     case 'not_empty': return Boolean(clean(left));
-    case 'gt': case '>': return cmp > 0;
-    case 'gte': case '>=': return cmp >= 0;
-    case 'lt': case '<': return cmp < 0;
-    case 'lte': case '<=': return cmp <= 0;
+    case 'gt': case '>': return order(left, right, l, r) > 0;
+    case 'gte': case '>=': return order(left, right, l, r) >= 0;
+    case 'lt': case '<': return order(left, right, l, r) < 0;
+    case 'lte': case '<=': return order(left, right, l, r) <= 0;
     default:
       /* Sessizce eşittire düşmek YASAK: bilinmeyen bir operatör, sorulanın
          tersini döndürüp fark edilmeden geçebilir. */
