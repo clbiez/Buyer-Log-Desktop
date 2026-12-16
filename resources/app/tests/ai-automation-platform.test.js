@@ -107,6 +107,22 @@ test('e-posta: adres AI’dan alınmaz; grup adla eşlenir, üretici kipi kart a
   assert.equal(noField.issues[0].kind, 'recipient_field_missing');
 });
 
+test('"önce/en fazla" koşulu tarihi ya da sayısı boş satırı seçmez: plan görünür "dolu" koşulu ekler', () => {
+  const out = plan.compile({ source: 'cp', filters: [{ field: 'Ex-factory', op: 'lt', value: '@today' }, { field: 'Order Quantity', op: 'lte', value: 100 }, { field: 'Order Quantity', op: 'gt', value: 10 }], action: { type: 'notify' } }, ctx());
+  assert.equal(out.ok, true, JSON.stringify(out.issues));
+  assert.deepEqual(out.recipe.filters, [
+    { field: 'Ex-factory', operator: 'not_empty', value: '' },
+    { field: 'Ex-factory', operator: 'lt', value: '@today' },
+    { field: 'Order Quantity', operator: 'not_empty', value: '' },
+    { field: 'Order Quantity', operator: 'lte', value: '100' },
+    { field: 'Order Quantity', operator: 'gt', value: '10' },
+  ]);
+  const { filterRows } = require('../server/lib/dataset-filters');
+  const rows = [{ 'Ex-factory': '' }, { 'Ex-factory': '2026-01-05' }, { 'Ex-factory': '2027-01-05' }];
+  const resolved = out.recipe.filters.slice(0, 2).map(rule => ({ ...rule, value: rule.value === '@today' ? '2026-12-16' : rule.value }));
+  assert.deepEqual(filterRows(rows, resolved), [{ 'Ex-factory': '2026-01-05' }]);
+});
+
 test('veri okunamayan kaynakta plan, alan ve değerlerin ilk çalıştırmada denetleneceğini söyler', () => {
   const out = plan.compile({ source: 'intake', filters: [{ field: 'Status', op: 'neq', value: 'Yuklendi' }], action: { type: 'notify' } }, ctx({ keys: [] }));
   assert.equal(out.ok, true);

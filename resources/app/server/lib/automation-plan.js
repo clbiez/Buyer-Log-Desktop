@@ -217,6 +217,11 @@ function compile(rawPlan, ctx = {}) {
         value = ['in', 'not_in'].includes(op) ? wanted.map(canonical).join(',') : canonical(value);
       }
     }
+    /* Boş hücre "<" ve "<=" koşulunu geçer (filtre motorunda boş en küçük değerdir):
+       "termini bugünden önce" isteği tarihi olmayan siparişleri de seçer, e-posta
+       modunda bunlar üretici taslağına girerdi. Plan, kartta görünen bir "dolu"
+       koşulu ekler; ">" ve ">=" boş hücreyi zaten dışarıda bırakır. */
+    if ((op === 'lt' || op === 'lte') && !filters.some(rule => rule.field === key && rule.operator === 'not_empty')) filters.push({ field: key, operator: 'not_empty', value: '' });
     filters.push({ field: key, operator: op, value });
   });
 
