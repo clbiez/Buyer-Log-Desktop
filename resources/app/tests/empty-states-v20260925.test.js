@@ -35,7 +35,7 @@ test('Nakliye boşken satır işlemleri şeridi gizlenir ve CP Tracker yönlendi
   assert.match(APP, /classList\.toggle\('isShipEmpty',isEmpty\)/);
   assert.match(APP, /renderShipEmptyState\(empty,!shipRows\.length\);/);
   assert.match(APP, /nav\.tabs button\[data-tab="cp"\]/);
-  assert.match(EXPERIENCE, /#view-shipping\.isShipEmpty #shipSecondaryToolbar\{display:none;\}/);
+  assert.match(EXPERIENCE, /#view-shipping\.isShipEmpty #shipTableToolbar\{display:none;\}/);
 });
 
 test('Ön Maliyet seçim yokken çalışma alanı boş kalmaz', () => {

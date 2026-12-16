@@ -214,9 +214,13 @@ test('v9.18 kıyaslama Excel ve e-postaya yapıştırılabilir kopyalanıyor', (
   // Düz metin yedeği sekmeyle ayrılmalı (Excel'e sütun sütun yapışsın).
   assert.match(fn('shipCopyTablePlain'), /lines\.join\('\\n'\)/);
   assert.match(APP, /copyRichToClipboard\(shipCopyTableHtml\(\),shipCopyTablePlain\(\)\)/);
-  // Düğme ve kancası.
-  assert.ok(HTML.includes('id="shipCopyCompareBtn"'));
-  assert.match(APP, /getElementById\('shipCopyCompareBtn'\)\?\.addEventListener/);
+  // Ayrı "Kıyası Kopyala" düğmesi kalktı: e-posta biçimi ortak Kopyala okunun
+  // Nakliye menüsünde (Excel biçimi ana Kopyala / Ctrl+C olarak kalır).
+  assert.ok(!HTML.includes('id="shipCopyCompareBtn"'));
+  const items = fn('shipCopyMenuItems');
+  assert.match(items, /run:\(\)=>void copyShipComparisonFlat\(button\)/);
+  assert.match(items, /run:\(\)=>void copyShipComparison\(button\)/);
+  assert.match(APP, /const items=currentActiveTab\(\)==='shipping'\?shipCopyMenuItems\(button\):\[/);
 });
 
 /* ------------------------------------------------------- 6) A4 OKUNAKLILIK */
@@ -425,7 +429,9 @@ test('v9.20 seçim değişince tablo yeniden çizilmiyor', () => {
 });
 
 test('v9.20 silme kıyaslama tablosunu da tazeliyor', () => {
-  const start = APP.indexOf("getElementById('shipDeleteBtn')");
+  // Çapa silme işleyicisidir; seçim durumu güncelleyicisi de düğmeyi okur.
+  const start = APP.indexOf("getElementById('shipDeleteBtn').addEventListener('click'");
+  assert.ok(start > 0, 'silme işleyicisi bulunmalı');
   const block = APP.slice(start, start + 1200);
   assert.match(block, /ids:\[\.\.\.shipSelected\]/);
   // Silinen satır üstteki tabloda kalmamalı.

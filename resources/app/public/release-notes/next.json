@@ -7,8 +7,8 @@
     "en": "Quick filters in the Fields drawer; price approval filter"
   },
   "summary": {
-    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. LFL birden fazla dönemle (ör. W7 → W6 → W5) ve Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır; sezonun ayları sezon seçiminin altında uyarılarla seçilir. Sorun Bildir'e ekran görüntüsü eklenebilir, Ctrl+V ile yapıştırılabilir.",
-    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. LFL compares more than two periods (e.g. W7 → W6 → W5) and multi-dimensional scenarios by sub-breakdown; season months are chosen right below the season, with warnings. Screenshots can be attached to Report a Problem, including with Ctrl+V."
+    "tr": "Hızlı filtre başlıkları Alanlar çekmecesinden seçilir, Koleksiyon'un tüm filtrelenebilir sütunları hızlı filtre olabilir, fiyat filtreleri onaylı/onaysız ayrımı yapar ve Kompakt görünümde fiyat sütunları filtrelenebilir. Excel çıktılarında ve kopyala-yapıştırda tarihler GG/AA/YY görünür. Veri tabanı sütunlarında değer biçimi seçilebilir; MB Month gibi dönemler ay etiketiyle görünür. LFL birden fazla dönemle (ör. W7 → W6 → W5) ve Çok Boyutlu senaryolar alt kırılımlarıyla kıyaslanır; sezonun ayları sezon seçiminin altında uyarılarla seçilir. Sorun Bildir'e ekran görüntüsü eklenebilir, Ctrl+V ile yapıştırılabilir. Nakliye Kıyaslama'da işlemler tek, gruplu bir araç çubuğunda toplanır; detay tablosu araçları tablonun başlığına taşınır.",
+    "en": "Quick filter headings are chosen in the Fields drawer, every filterable Collection column can be a quick filter, price filters separate approved and not approved rows, and price columns can be filtered in Compact view. Dates in Excel exports and copy-paste show as DD/MM/YY. Database columns can be given a value format; periods such as MB Month show as month labels. LFL compares more than two periods (e.g. W7 → W6 → W5) and multi-dimensional scenarios by sub-breakdown; season months are chosen right below the season, with warnings. Screenshots can be attached to Report a Problem, including with Ctrl+V. Shipping Comparison gathers its actions in one grouped toolbar, and the detail table tools sit on the table's own header."
   },
   "changes": [
     {
@@ -348,6 +348,44 @@
       "body": {
         "tr": "Model kodu değişince koleksiyondan gelen bilgiler yalnız boş alanlara ve daha önce otomatik doldurulmuş alanlara yazılır; elle girilen üretici, sipariş adedi gibi bilgiler ve yapıştırılan görsel korunur. Excel'e aktar ve Excel'den al, Excel kütüphanesi henüz yüklenmemişken de çalışır.",
         "en": "When the model code changes, collection details are written only to empty fields and fields that were filled automatically before; manually entered details such as manufacturer or order quantity, and a pasted image, are kept. Export to Excel and Import from Excel also work before the Excel library has loaded."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "shipping-single-toolbar",
+      "type": "improvement",
+      "module": {
+        "tr": "Nakliye Kıyaslama",
+        "en": "Shipping Comparison"
+      },
+      "title": {
+        "tr": "Nakliye Kıyaslama tek araç çubuğunda",
+        "en": "Shipping Comparison uses a single toolbar"
+      },
+      "body": {
+        "tr": "İki araç çubuğu teke indirildi. Navlun Hesapla, Kur Güncelle ve Seçilenleri Sil etiketli düğmelerdir; Kur Güncelle ve Sil satır seçilmeden pasif kalır, sayaç seçili satır sayısını gösterir. Kopyala menüsü iki seçeneğe indi: Excel için ve e-posta için (görselli). Eksik görselleri PLM'den tamamlama, kıyas sütun genişliklerini sıfırlama ve sayfa görünümü ⋯ menüsündedir; Gizlenenler düğmesi yalnız gizli satır varken görünür. Nakliye'de işe yaramayan Filtreleri Temizle ve Filtre profili kaldırıldı.",
+        "en": "The two toolbars are now one. Freight Calculator, Update FX and Delete Selected are labelled buttons; Update FX and Delete stay disabled until rows are selected, and the counter shows how many rows are selected. The Copy menu has two choices: for Excel and for e-mail (with images). Completing missing images from PLM, resetting comparison column widths and the page view are in the ⋯ menu; the Hidden button appears only while rows are hidden. Clear Filters and the Filter profile, which did nothing on Shipping, were removed."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "shipping-detail-table-header",
+      "type": "fix",
+      "module": {
+        "tr": "Nakliye Kıyaslama",
+        "en": "Shipping Comparison"
+      },
+      "title": {
+        "tr": "Detay tablosu araçları tablonun başlığında; tablo artık sıfır yükseklikte kalmıyor",
+        "en": "Detail table tools on the table header; the table no longer collapses to zero height"
+      },
+      "body": {
+        "tr": "Detay tablosu, sütun sayısını gösteren açılır kapanır bir başlık aldı; Sütunlar, Sığdır ve Dondur bu başlıkta durur ve açık/kapalı tercihi hatırlanır. Özet kartlar uzun olduğunda detay tablosunun görünmez hale gelmesi düzeltildi. Dil değiştirildiğinde Nakliye Kıyaslama da yeni dille yeniden çizilir.",
+        "en": "The detail table has a collapsible header showing its column count; Columns, Fit and Freeze sit on that header, and the open or closed choice is remembered. The detail table no longer disappears when the summary cards are tall. Shipping Comparison now redraws in the new language when the language is changed."
       },
       "visual": {
         "kind": "none"
