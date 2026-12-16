@@ -5,11 +5,14 @@
  const root=()=>document.getElementById('ovExceptionInbox'),user=()=>String(window.BL_USER_CONTEXT?.id||''),scope=()=>bridge.scope(),en=()=>typeof appLang!=='undefined'&&appLang==='en',T=(tr,enText)=>en()?enText:tr;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const title=type=>type==='EX_FACTORY_OVERDUE'?T('Ex-Factory geçmiş','Ex-Factory overdue'):type==='IAS_RECORD_MISSING'?T('IAS kaydı yok','No IAS record'):T('ASAS tarih farkı','ASAS date difference');
+ // "Bana haber ver" otomasyonlarının İstisna Kutusu kanalı (public/automation-notices.js).
+ // CP yetkisinden bağımsızdır: bildirim kullanıcının kendi otomasyonundan gelir.
+ const automationHtml=()=>{const list=(window.BLAutomationNotices?.list?.()||[]).filter(notice=>(notice.channels||[]).includes('inbox')).slice(0,5);if(!list.length)return'';return `<section class="ovInboxAuto" aria-label="${T('Otomasyon uyarıları','Automation alerts')}"><b>${T('Otomasyon uyarıları','Automation alerts')}</b>${list.map(notice=>`<button type="button" class="ovInboxRow" data-inbox-automation><span><b>${esc(notice.recipeName)}</b> ${esc(notice.message)} <small>${esc((notice.sample||[]).slice(0,2).join(' · '))}</small></span><span>${T(`${notice.matched} kayıt`,`${notice.matched} records`)} <span aria-hidden="true">›</span></span></button>`).join('')}</section>`;};
  function visible(){const el=root();return Boolean(el&&document.body.dataset.activeTab==='overview'&&!el.classList.contains('ovHomeOff'));}
  function cancel(){clearTimeout(timer);timer=0;request?.abort();request=null;gate.invalidate();loading=false;}
  function render(){
   const host=root();if(!host)return;const permitted=bridge.allowed(),data=permitted?gate.snapshot(user(),scope()):null;
-  host.innerHTML=`<header class="ovInboxHead"><b>${T('İstisna kutusu','Exception inbox')}</b><button type="button" class="tbtn" data-inbox-refresh${loading||!permitted?' disabled':''}>${loading?T('Okunuyor…','Reading…'):T('Yenile','Refresh')}</button></header><p class="ovInboxScope">${T('Yetkili CP kapsamı ve Genel Bakış filtreleri · Sunucuda kayıtlı veriler','Authorized CP scope and Overview filters · Server-confirmed data')}</p>`;
+  host.innerHTML=`<header class="ovInboxHead"><b>${T('İstisna kutusu','Exception inbox')}</b><button type="button" class="tbtn" data-inbox-refresh${loading||!permitted?' disabled':''}>${loading?T('Okunuyor…','Reading…'):T('Yenile','Refresh')}</button></header>${automationHtml()}<p class="ovInboxScope">${T('Yetkili CP kapsamı ve Genel Bakış filtreleri · Sunucuda kayıtlı veriler','Authorized CP scope and Overview filters · Server-confirmed data')}</p>`;
   if(!permitted){host.insertAdjacentHTML('beforeend',`<p class="ovInboxStatus" role="status">${T('CP erişimi ve yüklenmiş kaynak kapsamı gerekli.','CP access and a loaded source scope are required.')}</p>`);return;}
   if(error)host.insertAdjacentHTML('beforeend',`<p class="ovInboxStatus" role="status">${esc(error)}</p>`);
   if(!data){host.insertAdjacentHTML('beforeend',`<p class="ovInboxStatus" role="status">${loading?T('Kayıtlı veriler kontrol ediliyor…','Checking confirmed data…'):T('Listeyi okumak için Yenile’yi kullanın.','Use Refresh to read the list.')}</p>`);return;}
@@ -37,6 +40,7 @@
   render();if(dirty&&!request&&!timer)timer=setTimeout(()=>{timer=0;void refresh();},invalidate?1200:180);
  }
  root()?.addEventListener('click',async event=>{
+  if(event.target.closest('[data-inbox-automation]')){if(window.BLCanAccessArea?.('automations')===true)switchTab('automations');return;}
   if(event.target.closest('[data-inbox-refresh]')){await refresh();if(visible()&&(document.activeElement===document.body||root().contains(document.activeElement)))root().querySelector('[data-inbox-refresh]')?.focus({preventScroll:true});return;}
   const tab=event.target.closest('[data-inbox-type]');if(tab){selected=tab.dataset.inboxType;shown=20;render();root().querySelector(`[data-inbox-type="${selected}"]`)?.focus({preventScroll:true});return;}
   if(event.target.closest('[data-inbox-more]')){const previous=shown;shown+=20;render();(root().querySelector('[data-inbox-more]')||root().querySelectorAll('.ovInboxRow')[previous])?.focus({preventScroll:true});return;}
@@ -47,5 +51,6 @@
   // Kutu yalnız CP verisini okur: yalnız Siparişler'i etkileyen değişiklik tam CP okuması tetiklemez.
   const tables=event.detail?.tables;if(name==='bl:global-flow-data-changed'&&(event.detail?.reason==='priority-ready'||(Array.isArray(tables)&&!tables.includes('cp'))))return;sync({invalidate:true});});
  document.addEventListener('bl:overview-layout-changed',()=>sync());
+ window.addEventListener('buyerlog:automation-notices-updated',()=>{if(visible())render();});
  window.BLExceptionInboxView={sync,refresh,render};sync();
 })();

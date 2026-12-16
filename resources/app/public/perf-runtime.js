@@ -135,7 +135,7 @@
     fxAi:['lcwai-assistant.js?rev=1'],
     // v7.175 — otomasyon asistanı (şablonlar, "Hazır mı?", AI yönergesi) saf
     // yardımcıdır; iki görünüm dosyası da onu window'dan okur, bu yüzden önce.
-    automations:['automation-assistant.js','automations.js','ai-automation-import.js'],
+    automations:['automation-assistant.js','automation-composer.js','automations.js'],
     // Genel LCW AI çalışma alanı: ortak istemci + güvenli Markdown + görünüm.
     lcwaiChat:['lcwai-assistant.js?rev=1','lcwai-markdown.js?rev=1','lfl-calculation-engine.js','lcwai-lfl-query.js','lcwai-data-query.js?rev=1','lcwai-chat.js?rev=1'],
     // LCW AI Çıktı Düzenleyici + çıktı şablonları: yalnız "Düzenle"/"Şablonlar" ile yüklenir.
@@ -191,7 +191,7 @@
        yüklenmesini beklemez. */
     deferredUi:[
       'lcwai-assistant.js?rev=1','update-test-ui.js?rev=6','user-access-ui.js?rev=APP-UPDATE-V3','formula-engine.js','formula-columns.js','plm-sample-requests-engine.js','plm-sample-requests.js','plm-bom.js','row-context-menu.js','plm-operations.js','plm-image-package-import.js?rev=2','email-groups.js?rev=2',
-      'quick-filter-groups.js','kpi-groups.js',
+      'quick-filter-groups.js','kpi-groups.js','automation-notices.js',
       /* v7.81 — horizon-editor.js kaldırıldı: kişisel ufuk düzenleyicisi
          artık yok, ufuk Veri Yönetimi'nden yönetiliyor. */'override-sync.js','backup-manager.js','fx-calculation-engine.js','fx-import-engine.js','fx.js',
     ],
@@ -243,7 +243,7 @@
     if(name==='versionHistory'&&Array.isArray(global.BL_VERSION_HISTORY))return true;
     if(name==='openCosting'&&typeof global.initOpenCosting==='function'&&global.BLFX)return true;
     if(name==='fx'&&global.BLFX)return true;
-    if(name==='automations'&&typeof global.initAutomationStudio==='function'&&typeof global.initAiAutomationImport==='function')return true;
+    if(name==='automations'&&typeof global.initAutomationStudio==='function'&&global.BLAutomationComposer)return true;
     if(name==='lfl'&&typeof global.initLFL==='function')return true;
     if(name==='lcwaiChat'&&typeof global.initLcwAiChat==='function'&&global.BLMarkdown)return true;
     if(name==='lcwaiOutputEditor'&&global.BLOutputEditor&&global.BLOutputLayout)return true;

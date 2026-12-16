@@ -2619,36 +2619,36 @@
       "id": "automation",
       "module": "automations",
       "visual": "menu",
-      "selector": "[data-auto-preview]",
+      "selector": "[data-composer-input]",
       "title": {
-        "tr": "Otomasyonu çalıştırmadan önce deneyin",
-        "en": "Try an automation before running it"
+        "tr": "Otomasyonu kendi cümlenizle kurun",
+        "en": "Set up an automation in your own words"
       },
       "summary": {
-        "tr": "Otomasyonlar’da kaynak ve koşullar işlem kapsamını belirler. Dene (hiçbir şey göndermez) ile önizleme, Çalıştır ile gerçek işlem yapılır.",
-        "en": "Source and conditions set the automation scope. Try it (sends nothing) previews; Run performs the actual operation."
+        "tr": "Otomasyonlar’da ne istediğinizi yazın; LCW AI planı kurar, Buyer Log planı verinize karşı kontrol edip eşleşen kayıtları gösterir. Siz onaylamadan hiçbir şey kurulmaz ve e-postalar yalnız taslak olarak hazırlanır.",
+        "en": "In Automations, write what you want; LCW AI builds a plan, Buyer Log checks it against your data and shows the matching records. Nothing is set up without your approval and emails are only prepared as drafts."
       },
       "path": {
-        "tr": "Otomasyonlar → düzenleyici → Dene",
-        "en": "Automations → editor → Try it"
+        "tr": "Otomasyonlar → Ne olsun? → Oluştur",
+        "en": "Automations → What should happen? → Create"
       },
       "steps": {
         "tr": [
-          "Kaynak ve filtre koşullarını belirleyin.",
-          "Dene ile kapsamı ve sonucu kontrol edin.",
-          "Kaydedin; gerçek işlem gerektiğinde Çalıştır’ı kullanın."
+          "Örneğin “Her pazartesi 9’da yüklemesi 7 gün içinde olan siparişleri üreticilerine mail at” yazın.",
+          "LCW AI bir şey sorarsa seçeneklerden birini tıklayın. Planın Ne zaman / Hangi kayıtlar / Ne yapılacak satırlarını ve önizlemeyi kontrol edin.",
+          "Kur ve başlat ile onaylayın; kartlardan aç/kapa, şimdi çalıştır veya düzenle."
         ],
         "en": [
-          "Set the source and filter conditions.",
-          "Use Try it to check scope and results.",
-          "Save; use Run when you intend the actual operation."
+          "Write e.g. “Every Monday at 9, email manufacturers the orders loading within 7 days”.",
+          "If LCW AI asks something, click an option. Check the When / Which records / What happens lines and the preview.",
+          "Confirm with Set up and start; use the cards to turn it on/off, run now or edit."
         ]
       },
       "note": {
-        "tr": "Çalıştır gerçek işlem yapabilir; önizleme ile aynı değildir.",
-        "en": "Run may perform real actions; it is different from preview."
+        "tr": "“Bana haber ver” otomasyonları zil, İstisna Kutusu veya kendi adresinize e-posta taslağıyla bildirir.",
+        "en": "“Notify me” automations alert you via the bell, the exception inbox or an email draft to your own address."
       },
-      "example": "Source → Conditions → Preview → Run",
+      "example": "Write → Check plan → Set up and start",
       "evidence": "public/automations.js",
       "area": "automations",
       "areas": [

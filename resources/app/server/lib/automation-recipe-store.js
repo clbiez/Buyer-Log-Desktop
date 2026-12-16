@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { SERVER_DATA_ROOT, atomicWriteJson } = require('../user-data');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const {withFileLeaseSync}=require('./shared-file-transaction');
+const legacyAi=require('./automation-legacy-ai');
 
 const STORE_FILE = path.join(SERVER_DATA_ROOT, 'automation-recipes.json');
 const SCHEMA_VERSION = 4;
@@ -30,7 +31,7 @@ function defaultStore(){ return { schemaVersion:SCHEMA_VERSION, recipes:[], runs
 
 function normalizeFilter(raw){
   const item=raw&&typeof raw==='object'?raw:{};
-  const allowed=new Set(['eq','neq','contains','starts_with','in','empty','not_empty','changed','gt','gte','lt','lte']);
+  const allowed=new Set(['eq','neq','contains','not_contains','starts_with','in','not_in','empty','not_empty','changed','gt','gte','lt','lte']);
   const operator=clean(item.operator).toLowerCase();
   return { field:clean(item.field).slice(0,240), operator:allowed.has(operator)?operator:'eq', value:clean(item.value).slice(0,4000) };
 }
@@ -141,60 +142,51 @@ function normalizeAppActions(raw){
     return { action:allowed.has(action)?action:'show_report', page:clean(item&&item.page).slice(0,60), source:clean(item&&item.source).slice(0,60), label:clean(item&&item.label).slice(0,180) };
   });
 }
-function normalizeAiDefinition(raw){
+/* "Bana haber ver" otomasyonu: eşleşen kayıtlar bildirim olarak gelir.
+   Kanallar: zil (Bildirim Geçmişi), İstisna Kutusu ve kullanıcının KENDİ
+   adresine e-posta taslağı. Başka adrese bildirim gönderilmez; o iş 'email'
+   amacının (grup/üretici alıcısı) işidir. */
+const NOTIFY_CHANNELS=['bell','inbox','email'];
+function normalizeNotify(raw){
   const item=raw&&typeof raw==='object'?raw:{};
-  const trigger=item.trigger&&typeof item.trigger==='object'?item.trigger:{};
-  const conditions=(Array.isArray(item.conditions)?item.conditions:[]).slice(0,60).map(condition=>{
-    const value=condition&&typeof condition==='object'?condition:{};
-    return {
-      kind:['field','function'].includes(clean(value.kind))?clean(value.kind):'field',
-      field:clean(value.field).slice(0,240),
-      function:clean(value.function).slice(0,60),
-      args:(Array.isArray(value.args)?value.args:[]).map(clean).slice(0,6),
-      operator:clean(value.operator).slice(0,40),
-      value:Array.isArray(value.value)?value.value.slice(0,20).map(item=>typeof item==='number'?item:clean(item)):typeof value.value==='number'||typeof value.value==='boolean'?value.value:clean(value.value),
-    };
-  });
-  const actions=(Array.isArray(item.actions)?item.actions:[]).slice(0,20).map(action=>{
-    const source=action&&typeof action==='object'?action:{};
-    const result={type:clean(source.type).slice(0,60)};
-    for(const key of ['RECIPIENT_GROUP','RECIPIENT_FIELD','SUBJECT','INCLUDE_MATCHING_ROWS','ATTACHMENT','MODULE','SOURCE','TITLE']){
-      if(Object.prototype.hasOwnProperty.call(source,key))result[key]=typeof source[key]==='boolean'||typeof source[key]==='number'?source[key]:clean(source[key]).slice(0,1000);
-    }
-    return result;
-  });
-  return {
-    languageVersion:clean(item.languageVersion).slice(0,20), name:clean(item.name).slice(0,180), source:clean(item.source).toLowerCase().slice(0,40),
-    trigger:{type:clean(trigger.type).slice(0,30),time:clean(trigger.time).slice(0,10),weekday:clean(trigger.weekday).slice(0,20),hours:Math.max(0,Math.min(168,Math.floor(num(trigger.hours,0))))},
-    conditions, actions, requiredInputs:[...new Set((Array.isArray(item.requiredInputs)?item.requiredInputs:[]).map(clean).filter(Boolean))].slice(0,20),
-  };
+  const channels=[...new Set((Array.isArray(item.channels)?item.channels:[]).map(value=>clean(value).toLowerCase()).filter(value=>NOTIFY_CHANNELS.includes(value)))];
+  return { channels:channels.length?channels:['bell','inbox'], message:clean(item.message).slice(0,500) };
 }
+/* AI kökeni izi. 'ai_plan': "Ne olsun?" kutusundan LCW AI planıyla kuruldu
+   (istek metni + doğrulanmış plan saklanır, yeniden düzenlemede bağlam olur).
+   'ai_import': eski kod yolundan kalan kayıt; tanımı filtrelere taşınmıştır
+   (automation-legacy-ai), yalnız kaynak kod iz olarak kalır. */
 function normalizeAi(raw){
   if(!raw||typeof raw!=='object')return null;
-  const definition=normalizeAiDefinition(raw.definition);
+  const origin=['ai_plan','ai_import'].includes(clean(raw.origin))?clean(raw.origin):'';
+  if(!origin)return null;
+  let plan=null;
+  if(origin==='ai_plan'&&raw.plan&&typeof raw.plan==='object'&&!Array.isArray(raw.plan)){const text=JSON.stringify(raw.plan);if(text.length<=20000)plan=JSON.parse(text);}
   return {
-    origin:clean(raw.origin)==='ai_import'?'ai_import':'',
-    status:['draft','active','needs_review','needs_input','invalid'].includes(clean(raw.status))?clean(raw.status):'draft',
-    appVersion:clean(raw.appVersion).slice(0,40), capabilitySchemaVersion:Math.max(0,Math.min(99,Math.floor(num(raw.capabilitySchemaVersion,0)))),
-    capabilityHash:clean(raw.capabilityHash).slice(0,64), languageVersion:clean(raw.languageVersion).slice(0,20),
-    sourceCode:String(raw.sourceCode==null?'':raw.sourceCode).slice(0,MAX_TERMINAL_CODE), definition,
+    origin,
+    status:['active','needs_review'].includes(clean(raw.status))?clean(raw.status):'active',
+    request:clean(raw.request).slice(0,2000),
+    plan,
+    sourceCode:origin==='ai_import'?String(raw.sourceCode==null?'':raw.sourceCode).slice(0,MAX_TERMINAL_CODE):'',
+    legacyUnconverted:Math.max(0,Math.min(60,Math.floor(num(raw.legacyUnconverted,0)))),
   };
 }
 function normalizeRecipe(raw,ownerId=''){
   const item=raw&&typeof raw==='object'?raw:{},now=iso();
   const source=clean(item.source).toLowerCase();
-  const purpose=['browser','email','analysis','app','mixed'].includes(clean(item.purpose).toLowerCase())?clean(item.purpose).toLowerCase():'browser';
+  const purpose=['browser','email','analysis','app','mixed','notify'].includes(clean(item.purpose).toLowerCase())?clean(item.purpose).toLowerCase():'browser';
+  const legacy=legacyAi.migrate(item);
   return {
     id:clean(item.id)||id('recipe'), ownerId:clean(ownerId||item.ownerId),
-    name:(clean(item.name)||'Yeni otomasyon').slice(0,180), description:clean(item.description).slice(0,4000), enabled:item.enabled!==false, purpose,
+    name:(clean(item.name)||'Yeni otomasyon').slice(0,180), description:clean(item.description).slice(0,4000), enabled:item.enabled!==false&&!legacy.disable, purpose,
     url:clean(item.url).slice(0,4000), source:['manual','cp','orders','backlog','lfl','collection','asas','ias','intake'].includes(source)?source:'manual',
-    filters:(Array.isArray(item.filters)?item.filters:[]).slice(0,20).map(normalizeFilter).filter(rule=>rule.field||['empty','not_empty'].includes(rule.operator)),
+    filters:legacy.filters.slice(0,20).map(normalizeFilter).filter(rule=>rule.field||['empty','not_empty'].includes(rule.operator)),
     limit:Math.max(1,Math.min(200,Math.floor(num(item.limit,50)))), timeoutMs:Math.max(1000,Math.min(30000,Math.floor(num(item.timeoutMs,12000)))),
     continueOnError:item.continueOnError===true, successText:clean(item.successText).slice(0,2000),
     terminalCode:String(item.terminalCode == null ? '' : item.terminalCode).slice(0,MAX_TERMINAL_CODE),
     steps:(Array.isArray(item.steps)?item.steps:[]).slice(0,250).map(normalizeStep),
     join:normalizeJoin(item.join),
-    email:normalizeEmail(item.email), schedule:normalizeSchedule(item.schedule), analysis:normalizeAnalysis(item.analysis), backlog:normalizeBacklog(item.backlog), appActions:normalizeAppActions(item.appActions), ai:normalizeAi(item.ai),
+    email:normalizeEmail(item.email), notify:normalizeNotify(item.notify), schedule:{...normalizeSchedule(item.schedule),...(legacy.disable?{enabled:false}:{})}, analysis:normalizeAnalysis(item.analysis), backlog:normalizeBacklog(item.backlog), appActions:normalizeAppActions(item.appActions), ai:normalizeAi(legacy.ai),
     createdAt:clean(item.createdAt)||now, updatedAt:clean(item.updatedAt)||now, revision:Math.max(0,Math.floor(num(item.revision,0))),
   };
 }
@@ -305,4 +297,4 @@ function reconcileScheduleReservations(){const stale=loadStore().runs.filter(run
 function processAlive(pid){if(!Number.isInteger(Number(pid))||Number(pid)<=0)return false;try{process.kill(Number(pid),0);return true;}catch(err){return err.code==='EPERM';}}
 
 
-module.exports={loadStore,MAX_RECIPES,mutate,STORE_FILE,SCHEMA_VERSION,normalizeRecipe,normalizeJoin,normalizeRun,normalizeEmailGroup,stateForOwner,recipeForOwner,allRecipes,createRecipe,updateRecipe,deleteRecipe,createRun,updateRun,replaceEmailGroups,changeBaselineForRecipe,setChangeBaseline,clearChangeBaseline,markSchedule,withEffectGuard,reconcileScheduleReservations};
+module.exports={loadStore,MAX_RECIPES,NOTIFY_CHANNELS,mutate,STORE_FILE,SCHEMA_VERSION,normalizeRecipe,normalizeJoin,normalizeRun,normalizeEmailGroup,stateForOwner,recipeForOwner,allRecipes,createRecipe,updateRecipe,deleteRecipe,createRun,updateRun,replaceEmailGroups,changeBaselineForRecipe,setChangeBaseline,clearChangeBaseline,markSchedule,withEffectGuard,reconcileScheduleReservations};

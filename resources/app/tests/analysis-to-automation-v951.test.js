@@ -28,7 +28,7 @@ const cpAutomation = require('../server/lib/cp-automation.js');
 const backlogAutomation = require('../server/lib/backlog-automation.js');
 
 test('v9.51 ortak giriş noktası var ve iki analiz ekranı da onu kullanıyor', () => {
-  assert.match(AUTOMATIONS, /window\.BLAutomations=\{createFromAnalysis\}/);
+  assert.match(AUTOMATIONS, /window\.BLAutomations=\{createFromAnalysis,refreshLanguage\}/);
   assert.match(AUTOMATIONS, /async function createFromAnalysis\(spec\)/);
   for (const [name, view] of [['CP', CP_VIEW], ['Backlog', BACKLOG_VIEW]]) {
     assert.match(view, /BLAutomations\.createFromAnalysis/, `${name} ekranı ortak yolu kullanmalı`);
