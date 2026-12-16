@@ -10970,15 +10970,7 @@ html[data-ui-system="manifest"] .lflAsasFieldChoice span {color:var(--ui-text-mu
 }
 html[data-ui-system="manifest"] .lflAsasFieldChoice em {font-style:normal !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-success) !important;font-weight:800 !important
 }
-html[data-ui-system="manifest"] #view-lfl .lflPeriodDimWrap .lflDateFieldSelect {
-  background:var(--ui-surface-soft) !important;
-  color:var(--ui-text) !important;
-  font:600 var(--ui-font-2xs)/1 var(--ui-font-body) !important
-}
-html[data-ui-system="manifest"] #view-lfl .lflPeriodDimWrap .lflDateFieldSelect:focus {
-  z-index:var(--ui-z-data)
-}
-html[data-ui-system="manifest"] #view-lfl #lflGroupTable thead tr.colRow th .thLabel,html[data-ui-system="manifest"] #view-lfl #lflManufacturerVolumeTable thead tr.colRow th .thLabel {
+html[data-ui-system="manifest"] #view-lfl #lflGroupTable thead tr.colRow th .thLabel,html[data-ui-system="manifest"] #view-lfl #lflManufacturerVolumeTable thead tr.colRow th .thLabel,html[data-ui-system="manifest"] #view-lfl #lflScenarioBreakdownTable thead tr.colRow th .thLabel {
   line-height:1.28
 }
 html[data-ui-system="manifest"] .lflScenarioCardDrag::before {color:var(--ui-text-muted) !important;font-size:var(--ui-font-base) !important;line-height:1
@@ -11143,6 +11135,30 @@ html[data-ui-system="manifest"] .ocMetric.over strong {color:var(--ui-danger) !i
 }
 html[data-ui-system="manifest"] .ocMetric.under strong {color:var(--ui-success) !important
 }
+html[data-ui-system="manifest"] #view-opencosting .ocKpiStrip {z-index:var(--ui-z-sticky);background:var(--ui-canvas) !important
+}
+html[data-ui-system="manifest"] #view-opencosting .ocKpi {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .ocKpi strong {font-size:var(--ui-font-md) !important;font-weight:760 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .ocKpi--primary strong {color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .ocKpiSub,html[data-ui-system="manifest"] .ocTargetHint,html[data-ui-system="manifest"] .ocSectionEmpty {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .ocTargetHead {font-size:var(--ui-font-2xs) !important;font-weight:740 !important;color:var(--ui-text-secondary) !important;letter-spacing:.3px
+}
+html[data-ui-system="manifest"] .ocRecordFob,html[data-ui-system="manifest"] .ocRecordGap,html[data-ui-system="manifest"] .ocRecordCount,html[data-ui-system="manifest"] .ocSectionShare,html[data-ui-system="manifest"] .ocSummaryShare {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;font-weight:650 !important;font-variant-numeric:tabular-nums !important
+}
+html[data-ui-system="manifest"] .ocRecordCount,html[data-ui-system="manifest"] .ocSectionShare,html[data-ui-system="manifest"] .ocSummaryShare {color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .ocRecordGap.over {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .ocRecordGap.under {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .ocCostSection.isEmpty .ocSectionTotal {color:var(--ui-text-muted) !important;font-weight:500 !important
+}
+html[data-ui-system="manifest"] .ocSectionFootTotal {font-family:var(--ui-font-mono) !important;font-weight:720 !important;font-variant-numeric:tabular-nums !important
+}
 html[data-ui-system="manifest"] .ocFormulaNote {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.5;background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .ocSidebarEmpty {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.45
@@ -11166,6 +11182,8 @@ html[data-ui-system="manifest"] .ocComparePickChip.selected .ocPickDot {backgrou
 html[data-ui-system="manifest"] .ocComparePickChip .ocPickDot svg {stroke-width:3
 }
 html[data-ui-system="manifest"] .ocComparePickMeta {color:var(--ui-text-muted) !important;font-weight:400 !important
+}
+html[data-ui-system="manifest"] .ocComparePickChip.selected .ocComparePickMeta {color:inherit !important;opacity:.78
 }
 html[data-ui-system="manifest"] .ocComparePickHint {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
@@ -11220,6 +11238,14 @@ html[data-ui-system="manifest"] .ocCompareTable td.isBest {background:var(--ui-s
 html[data-ui-system="manifest"] .ocCompareTable td.isWorst {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .ocCompareDelta {font-size:var(--ui-font-2xs) !important;font-weight:600 !important;font-family:var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .ocCompareSub,html[data-ui-system="manifest"] .ocComparePickCount {font-size:var(--ui-font-2xs) !important;font-weight:500 !important;font-family:var(--ui-font-body) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .ocCompareLinesToggle {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .ocCompareTable tr.ocCompareLineRow td {font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .ocCompareTable tr.ocCompareLineRow td.ocRowHeadCell {font-weight:500 !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .ocCompareDelta.up {color:var(--ui-danger) !important
 }
@@ -15222,8 +15248,8 @@ html[data-ui-system="manifest"] .workspaceTableFooter{display:flex;align-items:c
 html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margin:0;padding:0;}
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
-html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,.lflPeriodCard,.lflPeriodMonth,.lflChainNode,.lflChainTotal,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.ocKpi,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }
@@ -15668,12 +15694,54 @@ html[data-ui-system="manifest"] .lcwaiEdResultText>span{font-size:var(--ui-font-
 /* 7.0.356 — LFL kompakt filtre çubuğu. LFL kartları (.lflCard/.lflScenarioCard)
    ve eylemleri (.lflButton) yukarıdaki ortak çerçeve listelerine eklendi; filtre
    tetikleyicileri alan sınırını (--ui-field-border) ortak listeden alır. */
-html[data-ui-system="manifest"] #view-lfl .lflFacetBar .lflDimBtn:not(.hasFilter,:disabled,.isTrialDisabled),
-html[data-ui-system="manifest"] #view-lfl .lflPeriodDimWrap .lflDateFieldSelect {background:var(--ui-surface) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflFacetBar .lflDimBtn:not(.hasFilter,:disabled,.isTrialDisabled) {background:var(--ui-surface) !important;}
 html[data-ui-system="manifest"] #view-lfl .lflFacetBar .lflDimBtn:not(.hasFilter,:disabled,.isTrialDisabled):hover {background:var(--ui-row-hover) !important;}
 html[data-ui-system="manifest"] #view-lfl .lflFacetBar .lflDimBtn:not(.hasFilter) {font-weight:520 !important;}
-html[data-ui-system="manifest"] #view-lfl .lflPeriodDimWrap .lflDateFieldSelect {font:650 var(--ui-font-xs)/1 var(--ui-font-body) !important;color:var(--ui-text-secondary) !important;border-right:0 !important;}
-html[data-ui-system="manifest"] #view-lfl .lflFacetBar>.lflPeriodDimWrap+.lflDimWrap:not(.lflPeriodDimWrap)::before {background:var(--ui-group-divider);}
+/* 2026-12-15 — LFL dönem şeridi ve dönem zinciri (lfl.css yalnız yerleşim taşır).
+   Seçili ay çipi ortak seçim yüzeyini kullanır; otomatik eşlenen kıyas ayları
+   teyel dikişiyle (geçici/türetilmiş) işaretlenir. Durum notları renk + ikon + metin
+   taşır; çerçeveler ortak çerçeve listesindendir. */
+html[data-ui-system="manifest"] #view-lfl .lflPeriodStripTitle strong {font:600 var(--ui-font-sm)/1.25 var(--ui-font-heading) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodStripTitle small {font-size:var(--ui-font-2xs) !important;line-height:1.4;color:var(--ui-text-muted) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodCard {background:var(--ui-surface-soft) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodCard.isCurrent {background:var(--ui-surface) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodTag {background:var(--ui-canvas) !important;color:var(--ui-text-secondary) !important;font:750 var(--ui-font-2xs)/1.4 var(--ui-font-body) !important;letter-spacing:.06em;text-transform:uppercase;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodCard.isCurrent .lflPeriodTag {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodCardHead .lflDateFieldSelect {font:650 var(--ui-font-2xs)/1 var(--ui-font-body) !important;color:var(--ui-text-secondary) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodSeason>span,html[data-ui-system="manifest"] #view-lfl .lflPeriodMonthHead>span {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text-muted) !important;letter-spacing:.06em;text-transform:uppercase;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodAuto {font-size:var(--ui-font-2xs) !important;font-weight:650 !important;color:var(--ui-text-secondary) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonthTools .lflScenarioMiniBtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth {background:var(--ui-surface) !important;color:var(--ui-text) !important;font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth:hover {background:var(--ui-row-hover) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth>i {background:var(--ui-text-muted) !important;opacity:.45;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isImplicit {color:var(--ui-text-secondary) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isSelected {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important;font-weight:750 !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isSelected>i {background:var(--ui-selected-ink) !important;opacity:.8;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isAuto {border:var(--ui-stitch-strong) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isLow:not(.isSelected) {color:var(--ui-text-muted) !important;font-style:italic;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isMissing {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;text-decoration:line-through;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodMonth.isMissing>i {background:var(--ui-warning) !important;opacity:.35;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodEmpty {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote {font-size:var(--ui-font-2xs) !important;line-height:1.4;color:var(--ui-text-secondary) !important;background:var(--ui-canvas) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote>b {font:800 var(--ui-font-2xs)/1 var(--ui-font-body) !important;background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote.is-ok {background:var(--ui-success-bg) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote.is-ok>b {color:var(--ui-success) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote.is-warn {background:var(--ui-warning-bg) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflPeriodNote.is-warn>b {color:var(--ui-warning) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainNode {background:var(--ui-surface-soft) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainNode>small,html[data-ui-system="manifest"] #view-lfl .lflChainStep>small,html[data-ui-system="manifest"] #view-lfl .lflChainTotal>small {font-size:var(--ui-font-2xs) !important;font-weight:750 !important;letter-spacing:.055em;text-transform:uppercase;color:var(--ui-text-muted) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainNode>strong {font:600 var(--ui-font-md)/1.2 var(--ui-font-heading) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainNode>span,html[data-ui-system="manifest"] #view-lfl .lflChainNode>em,html[data-ui-system="manifest"] #view-lfl .lflChainStep>em,html[data-ui-system="manifest"] #view-lfl .lflChainTotal>em {font-style:normal !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainNode>b {font:700 var(--ui-font-sm)/1.3 var(--ui-font-mono) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainStep {background:var(--ui-canvas) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainStep>strong,html[data-ui-system="manifest"] #view-lfl .lflChainTotal>strong {font:700 var(--ui-font-md)/1.15 var(--ui-font-mono) !important;color:var(--ui-text) !important;}
+html[data-ui-system="manifest"] #view-lfl :is(.lflChainStep,.lflChainTotal).good {background:var(--ui-success-bg) !important;}
+html[data-ui-system="manifest"] #view-lfl :is(.lflChainStep,.lflChainTotal).good>strong {color:var(--ui-success) !important;}
+html[data-ui-system="manifest"] #view-lfl :is(.lflChainStep,.lflChainTotal).bad {background:var(--ui-danger-bg) !important;}
+html[data-ui-system="manifest"] #view-lfl :is(.lflChainStep,.lflChainTotal).bad>strong {color:var(--ui-danger) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflChainTotal {background:var(--ui-surface) !important;}
+html[data-ui-system="manifest"] #view-lfl .lflScenarioMatrixDim>span {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text-muted) !important;letter-spacing:.06em;text-transform:uppercase;}
+html[data-ui-system="manifest"] #view-lfl .lflScenarioMatrixHint {font-size:var(--ui-font-2xs) !important;line-height:1.4;color:var(--ui-text-muted) !important;}
 /* v2026-11-15 — OAB filtre paneli başlıkları ve OAB/INTAKE pivot grafiği. */
 html[data-ui-system="manifest"] .oabFilterCaption {color:var(--ui-text-muted) !important;font:600 var(--ui-font-2xs) var(--ui-font-body) !important
 }
@@ -16202,4 +16270,11 @@ html[data-ui-system="manifest"] .pcPeriodBtn[aria-pressed="true"] small {color:i
 html[data-ui-system="manifest"] .pcConflictTabs .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
 html[data-ui-system="manifest"] .pcSettingsFoot>span {color:var(--ui-text-secondary) !important;font-size:var(--ui-font-2xs) !important
+}
+/* Sorun Bildir ekran görüntüsü önizlemeleri (diagnostics-share-ui.js); düzen app.css'te. */
+html[data-ui-system="manifest"] .diagShareShot {background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .diagShareShot img {background:var(--ui-surface-strong) !important
+}
+html[data-ui-system="manifest"] .diagShareShotMeta {font-size:var(--ui-font-2xs) !important;font-variant-numeric:tabular-nums
 }

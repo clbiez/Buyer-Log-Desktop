@@ -7,13 +7,20 @@
    Yazım düzeni (docs/ai/SHARED_FOLDER_WRITERS.md):
      <hub>/BUYER_LOG_SYNC/diagnostics/<enc(deviceId)>/
        backend.log.gz, desktop.log.gz, server-error.log.gz  — maskelenmiş kuyruk
+       attachments/<issueId>-<n>.png|jpg                     — "Sorun Bildir" ekran görüntüleri
        summary.json                                          — makine-okunur özet (en son yazılır)
    Klasörün tek yazarı o deviceId'ye sahip kurulumdur (sağlık raporu deseni).
    Kira gerekmez; her dosya geçici ad + doğrulama + rename ile yayımlanır.
 
    Sınırlar: iş verisi taşımaz, sync'e katılmaz, hatası sync'i başarısız
    saymaz. Cihaz başına en fazla ~2 MB ham log okunur; çıktı gzip'lidir.
-   Kullanıcı paylaşımı kapatınca kendi klasörü silinir. */
+   Kullanıcı paylaşımı kapatınca kendi klasörü silinir.
+
+   Ekran görüntüleri: kullanıcının bildirime kendi eklediği PNG/JPEG'lerdir;
+   maskelenemez, bu yüzden pencere bunu açıkça yazar. Önce yerelde
+   (<localData>/diagnostics-attachments) bildirimle birlikte saklanır, paylaşım
+   açıkken cihaz klasörüne yalnız eksik olanlar kopyalanır (dosyalar değişmez).
+   Cihaz başına bayt bütçesi aşılınca en eski bildirimin görüntüleri düşer. */
 
 const fs = require('fs');
 const fsp = require('fs/promises');
@@ -44,6 +51,18 @@ const DEFAULT_START_DELAY_MS = 15000;
 const DEFAULT_STARTUP_MIN_INTERVAL_MS = 10 * 60 * 1000;
 const ISSUE_MIN_INTERVAL_MS = 30000;
 const NETWORK_TIMEOUT_MS = 30000;
+const ATTACHMENTS_DIR = 'attachments';
+const LOCAL_ATTACHMENTS_DIR = 'diagnostics-attachments';
+const MAX_ISSUE_ATTACHMENTS = 3;
+const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
+const MAX_DEVICE_ATTACHMENT_BYTES = 16 * 1024 * 1024;
+const MAX_BUNDLE_ATTACHMENT_BYTES = 64 * 1024 * 1024;
+// Yavaş ortak klasörde ek süre: en az ~256 KB/sn varsayılır.
+const ATTACHMENT_MIN_BYTES_PER_SEC = 256 * 1024;
+const ATTACHMENT_NAME_RE = /^[a-f0-9]{8}-[1-9]\.(?:png|jpg)$/;
+const ATTACHMENT_TYPES = Object.freeze({ png: 'image/png', jpg: 'image/jpeg' });
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 
 /* ---------- Maskeleme ---------- */
 
@@ -330,8 +349,59 @@ function compactSummary(summary) {
     stalls: Number(backend.stalls && backend.stalls.count) || 0, maxStallMs: Number(backend.stalls && backend.stalls.maxBlockedMs) || 0,
     windowFrom: backend.firstAt || null, windowTo: backend.lastAt || null,
     issues: issues.length, lastIssueAt: issues.length ? issues[issues.length - 1].at : null,
+    screenshots: issueAttachments(issues).length,
     primaryScreenReadyMs: Number(summary.client && summary.client.metrics && summary.client.metrics.primaryScreenReadyMs && summary.client.metrics.primaryScreenReadyMs.lastMs) || 0,
   };
+}
+
+/* ---------- Ekran görüntüleri ---------- */
+
+function attachmentError(message, code, statusCode) { return Object.assign(new Error(message), { code, statusCode }); }
+// Tür istemcinin söylediğinden değil, dosyanın imzasından belirlenir.
+function sniffImage(buffer) {
+  if (buffer.length >= PNG_MAGIC.length && buffer.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) return 'png';
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  return '';
+}
+function decodeAttachments(input) {
+  if (input == null) return [];
+  if (!Array.isArray(input)) throw attachmentError('Attachments must be a list.', 'DIAGNOSTICS_ATTACHMENT_INVALID', 400);
+  if (input.length > MAX_ISSUE_ATTACHMENTS) throw attachmentError(`At most ${MAX_ISSUE_ATTACHMENTS} screenshots can be attached.`, 'DIAGNOSTICS_ATTACHMENT_TOO_MANY', 400);
+  return input.map(item => {
+    const data = item && typeof item.data === 'string' ? item.data : '';
+    if (data.length > Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4) throw attachmentError('Screenshot is too large.', 'DIAGNOSTICS_ATTACHMENT_TOO_LARGE', 413);
+    if (!data || data.length % 4 !== 0 || !BASE64_RE.test(data)) throw attachmentError('Screenshot data is invalid.', 'DIAGNOSTICS_ATTACHMENT_INVALID', 400);
+    const bytes = Buffer.from(data, 'base64');
+    if (bytes.length > MAX_ATTACHMENT_BYTES) throw attachmentError('Screenshot is too large.', 'DIAGNOSTICS_ATTACHMENT_TOO_LARGE', 413);
+    const ext = sniffImage(bytes);
+    if (!ext) throw attachmentError('Only PNG or JPEG screenshots can be attached.', 'DIAGNOSTICS_ATTACHMENT_TYPE', 415);
+    return { bytes, ext };
+  });
+}
+// Bildirim kayıtlarındaki geçerli ek adları (summary.json ortak klasörden gelir: ad deseni zorunlu).
+function issueAttachments(issues) {
+  const out = [];
+  for (const issue of Array.isArray(issues) ? issues : []) {
+    for (const item of Array.isArray(issue && issue.attachments) ? issue.attachments : []) {
+      if (item && ATTACHMENT_NAME_RE.test(String(item.file || ''))) out.push({ file: String(item.file), bytes: Number(item.bytes) || 0, at: String(issue.at || '') });
+    }
+  }
+  return out;
+}
+// Cihaz bütçesi: en yeni bildirim her zaman tutulur, eskilerin görüntüleri bütçe dolunca düşer.
+function pruneIssueAttachments(issues, budget = MAX_DEVICE_ATTACHMENT_BYTES) {
+  let used = 0;
+  return issues.map((issue, index) => ({ issue, index })).reverse().map(({ issue, index }) => {
+    const list = Array.isArray(issue.attachments) ? issue.attachments : [];
+    if (!list.length) return issue;
+    const bytes = list.reduce((sum, item) => sum + (Number(item.bytes) || 0), 0);
+    if (index !== issues.length - 1 && used + bytes > budget) {
+      const { attachments, ...rest } = issue;
+      return { ...rest, attachmentsPruned: list.length };
+    }
+    used += bytes;
+    return issue;
+  }).reverse();
 }
 
 /* ---------- Servis ---------- */
@@ -346,14 +416,16 @@ function createDiagnosticsShare(options = {}) {
     userName = (() => { try { return os.userInfo().username; } catch (_) { return ''; } })(),
   } = options;
   const stateFile = path.join(localDataRoot, 'diagnostics-share.json');
+  const attachmentRoot = path.join(localDataRoot, LOCAL_ATTACHMENTS_DIR);
   let state = null, inFlight = null, clientPerf = null, timers = [], lastIssueAtMs = 0;
 
-  function defaultState() { return { schemaVersion: 1, enabled: true, lastPublishedAt: null, lastAttemptAt: null, lastResult: null, lastError: null, lastDigest: '', issues: [] }; }
+  function defaultState() { return { schemaVersion: 1, enabled: true, lastPublishedAt: null, lastAttemptAt: null, lastResult: null, lastError: null, lastDigest: '', issues: [], sharedAttachments: [] }; }
   function loadState() {
     if (state) return state;
     try {
       const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-      state = { ...defaultState(), ...raw, enabled: raw.enabled !== false, issues: Array.isArray(raw.issues) ? raw.issues.slice(-MAX_ISSUES) : [] };
+      state = { ...defaultState(), ...raw, enabled: raw.enabled !== false, issues: Array.isArray(raw.issues) ? raw.issues.slice(-MAX_ISSUES) : [],
+        sharedAttachments: Array.isArray(raw.sharedAttachments) ? raw.sharedAttachments.filter(name => ATTACHMENT_NAME_RE.test(String(name))) : [] };
     } catch (_) { state = defaultState(); }
     return state;
   }
@@ -393,6 +465,35 @@ function createDiagnosticsShare(options = {}) {
       logs[key] = { ...value, text: value.text ? await redactAndAnalyze(value.text, redact, key === 'backend' ? analyzer : null) : '' };
     }
     return { logs, redact, backend: analyzer.result() };
+  }
+
+  /* Ortak klasördeki attachments/ yalnız bildirim kayıtlarındaki görüntüleri tutar:
+     eksik olan yazılır, kaydı düşen silinir. Hiç görüntü yoksa klasöre dokunulmaz. */
+  async function syncSharedAttachments(dir, current) {
+    const wanted = issueAttachments(current.issues);
+    if (!wanted.length && !current.sharedAttachments.length) return { total: 0, written: 0, missing: 0 };
+    const sharedDir = path.join(dir, ATTACHMENTS_DIR);
+    const budgetMs = NETWORK_TIMEOUT_MS + Math.ceil(wanted.reduce((sum, item) => sum + item.bytes, 0) / ATTACHMENT_MIN_BYTES_PER_SEC) * 1000;
+    return withTimeout(async () => {
+      const existing = new Set(await fsp.readdir(sharedDir).catch(error => { if (error && error.code === 'ENOENT') return []; throw error; }));
+      const present = [];
+      let written = 0, missing = 0;
+      for (const item of wanted) {
+        if (existing.has(item.file)) { present.push(item.file); continue; }
+        let data;
+        try { data = await fsp.readFile(path.join(attachmentRoot, item.file)); }
+        catch (error) { if (error && error.code === 'ENOENT') { missing++; continue; } throw error; }
+        if (!written) await fsp.mkdir(sharedDir, { recursive: true });
+        await writeSharedFile(path.join(sharedDir, item.file), data);
+        present.push(item.file); written++;
+      }
+      const keep = new Set(present);
+      for (const name of existing) {
+        if (ATTACHMENT_NAME_RE.test(name) && !keep.has(name)) await fsp.unlink(path.join(sharedDir, name)).catch(error => { if (!error || error.code !== 'ENOENT') throw error; });
+      }
+      current.sharedAttachments = present;
+      return { total: wanted.length, written, missing };
+    }, budgetMs, 'Diagnostics attachments');
   }
 
   async function runPublish(reason, force) {
@@ -439,13 +540,20 @@ function createDiagnosticsShare(options = {}) {
       await withTimeout(async () => {
         await fsp.mkdir(dir, { recursive: true });
         for (const name of Object.values(LOG_FILES)) await writeSharedFile(path.join(dir, name), payloads[name]);
-        await writeSharedFile(path.join(dir, SUMMARY_FILE), summaryBuffer);
       }, NETWORK_TIMEOUT_MS, 'Diagnostics publish');
-      Object.assign(current, { lastPublishedAt: at.toISOString(), lastResult: 'published', lastError: null, lastDigest: digest });
+      // Görüntü yazılamazsa loglar yine yayımlanır; özet eşleşmediği için sonraki tur yeniden dener.
+      let attachments;
+      try { attachments = await syncSharedAttachments(dir, current); }
+      catch (error) {
+        onError(error);
+        attachments = { total: issueAttachments(current.issues).length, written: 0, missing: 0, error: redactSecrets(String(error && (error.code || error.message) || error)).slice(0, 200) };
+      }
+      await withTimeout(() => writeSharedFile(path.join(dir, SUMMARY_FILE), summaryBuffer), NETWORK_TIMEOUT_MS, 'Diagnostics publish');
+      Object.assign(current, { lastPublishedAt: at.toISOString(), lastResult: 'published', lastError: null, lastDigest: attachments.error ? '' : digest });
       await saveState().catch(onError);
       const bytes = Object.values(payloads).reduce((sum, item) => sum + item.length, 0) + summaryBuffer.length;
-      log(`[DIAGNOSTICS] published reason=${reason} bytes=${bytes} durationMs=${Date.now() - startedAt}`);
-      return { ok: true, published: true, bytes, durationMs: Date.now() - startedAt };
+      log(`[DIAGNOSTICS] published reason=${reason} bytes=${bytes} attachments=${attachments.written}/${attachments.total} durationMs=${Date.now() - startedAt}`);
+      return { ok: true, published: true, bytes, attachments, durationMs: Date.now() - startedAt };
     } catch (error) {
       current.lastResult = 'failed';
       current.lastError = redactSecrets(String(error && (error.code || error.message) || error)).slice(0, 200);
@@ -482,9 +590,19 @@ function createDiagnosticsShare(options = {}) {
 
   function recordClientPerf(payload) { clientPerf = sanitizeClientPerf(payload, now()); return clientPerf; }
 
-  async function reportIssue({ note = '', userId = '', displayName = '', activeModule = '' } = {}) {
+  // Yerel görüntü klasöründe yalnız bildirim kayıtlarının işaret ettiği dosyalar kalır.
+  async function sweepLocalAttachments() {
+    const keep = new Set(issueAttachments(loadState().issues).map(item => item.file));
+    const names = await fsp.readdir(attachmentRoot).catch(error => { if (error && error.code === 'ENOENT') return []; throw error; });
+    for (const name of names) if (!keep.has(name)) await fsp.rm(path.join(attachmentRoot, name), { force: true });
+  }
+
+  async function reportIssue({ note = '', userId = '', displayName = '', activeModule = '', attachments = null } = {}) {
+    // Geçersiz görüntü hız sınırını harcamaz: önce doğrulanır.
+    const images = decodeAttachments(attachments);
     const nowMs = now().getTime();
     if (nowMs - lastIssueAtMs < ISSUE_MIN_INTERVAL_MS) throw Object.assign(new Error('Issue reports are rate limited.'), { code: 'DIAGNOSTICS_ISSUE_RATE_LIMITED', statusCode: 429 });
+    const previousIssueAtMs = lastIssueAtMs;
     lastIssueAtMs = nowMs;
     const current = loadState();
     const redact = await makeRedactor(String(await Promise.resolve().then(getSyncRoot).catch(() => '') || ''));
@@ -494,10 +612,32 @@ function createDiagnosticsShare(options = {}) {
       userId: String(userId || '').slice(0, 80), displayName: String(displayName || '').slice(0, 80),
       activeModule: /^[\w-]{1,40}$/.test(String(activeModule || '')) ? String(activeModule) : '', appVersion,
     };
-    current.issues = [...current.issues, issue].slice(-MAX_ISSUES);
-    await saveState();
+    const previousIssues = current.issues;
+    try {
+      if (images.length) {
+        await fsp.mkdir(attachmentRoot, { recursive: true });
+        issue.attachments = [];
+        for (const [index, image] of images.entries()) {
+          const file = `${issue.id}-${index + 1}.${image.ext}`;
+          const tmp = path.join(attachmentRoot, `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
+          try { await fsp.writeFile(tmp, image.bytes); await replaceFileWithRetry(tmp, path.join(attachmentRoot, file)); }
+          finally { await fsp.rm(tmp, { force: true }); }
+          issue.attachments.push({ file, type: ATTACHMENT_TYPES[image.ext], bytes: image.bytes.length });
+        }
+      }
+      current.issues = pruneIssueAttachments([...current.issues, issue].slice(-MAX_ISSUES));
+      await saveState();
+    } catch (error) {
+      current.issues = previousIssues;
+      lastIssueAtMs = previousIssueAtMs;
+      await sweepLocalAttachments().catch(onError);
+      throw error;
+    }
+    await sweepLocalAttachments().catch(onError);
     // Log işareti: paylaşılan kuyrukta sorunun anı bulunabilsin.
-    log(`[ISSUE] id=${issue.id} at=${issue.at} module=${issue.activeModule || '-'} note=${JSON.stringify(issue.note.slice(0, 300))}`);
+    log(`[ISSUE] id=${issue.id} at=${issue.at} module=${issue.activeModule || '-'} shots=${images.length} note=${JSON.stringify(issue.note.slice(0, 300))}`);
+    // Süren periyodik yayın bu bildirimi (ve görüntülerini) içermez: bitmesi beklenir, sonra yeniden yayımlanır.
+    if (current.enabled && inFlight) await inFlight.catch(() => {});
     const result = current.enabled ? await publish({ reason: 'issue', force: true }) : { ok: false, skipped: 'disabled' };
     return { issue, publish: result };
   }
@@ -532,7 +672,7 @@ function createDiagnosticsShare(options = {}) {
     if (!syncRoot) throw Object.assign(new Error('Shared sync folder is not configured.'), { code: 'DIAGNOSTICS_NOT_CONFIGURED', statusCode: 409 });
     return withTimeout(async () => {
       const { root, dirs } = await listDeviceDirs(syncRoot);
-      const entries = [], index = [], used = new Set();
+      const entries = [], index = [], used = new Set(), shots = [];
       let total = 0;
       for (const entry of dirs) {
         const dir = path.join(root, entry.name);
@@ -551,9 +691,23 @@ function createDiagnosticsShare(options = {}) {
           } catch (error) { if (error && error.code === 'DIAGNOSTICS_BUNDLE_TOO_LARGE') throw error; if (!error || error.code !== 'ENOENT') onError(error); }
         }
         index.push({ folder, ...compact, files });
+        const seen = new Set();
+        for (const item of issueAttachments(summary.issues)) if (!seen.has(item.file)) { seen.add(item.file); shots.push({ ...item, dir, folder, files }); }
+      }
+      // Görüntüler loglardan sonra, en yeni bildirimden başlayarak ayrı bir bütçeyle eklenir;
+      // bütçe dolarsa paket yine iner, atlanan sayı index.json'da görünür.
+      let shotBytes = 0, attachmentsSkipped = 0;
+      shots.sort((a, b) => b.at.localeCompare(a.at));
+      for (const item of shots) {
+        let data;
+        try { data = await readSharedFile(path.join(item.dir, ATTACHMENTS_DIR, item.file), MAX_ATTACHMENT_BYTES); }
+        catch (error) { if (!error || error.code !== 'ENOENT') { onError(error); attachmentsSkipped++; } continue; }
+        if (shotBytes + data.length > MAX_BUNDLE_ATTACHMENT_BYTES || total + data.length > MAX_BUNDLE_BYTES) { attachmentsSkipped++; continue; }
+        shotBytes += data.length; total += data.length;
+        entries.push({ name: `${item.folder}/${ATTACHMENTS_DIR}/${item.file}`, data }); item.files.push(`${ATTACHMENTS_DIR}/${item.file}`);
       }
       const createdAt = now().toISOString();
-      entries.unshift({ name: 'index.json', data: Buffer.from(JSON.stringify({ schemaVersion: 1, createdAt, devices: index }, null, 2), 'utf8') });
+      entries.unshift({ name: 'index.json', data: Buffer.from(JSON.stringify({ schemaVersion: 1, createdAt, devices: index, attachmentsSkipped }, null, 2), 'utf8') });
       return { buffer: buildStoredZip(entries, now()), devices: index.length, createdAt };
     }, 120000, 'Diagnostics bundle');
   }
@@ -575,5 +729,6 @@ function createDiagnosticsShare(options = {}) {
 
 module.exports = {
   createDiagnosticsShare, createRedactor, readTail, readLogWithRotation, analyzeLog, createLogAnalyzer, redactAndAnalyze, lineChunks, sanitizeClientPerf, buildStoredZip, compactSummary,
-  LOG_LIMITS, LOG_FILES, SUMMARY_FILE, DIAGNOSTICS_DIR,
+  decodeAttachments, pruneIssueAttachments,
+  LOG_LIMITS, LOG_FILES, SUMMARY_FILE, DIAGNOSTICS_DIR, ATTACHMENTS_DIR, MAX_ISSUE_ATTACHMENTS, MAX_ATTACHMENT_BYTES, MAX_DEVICE_ATTACHMENT_BYTES,
 };
