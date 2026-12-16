@@ -196,7 +196,11 @@
        B) Eksik Yükleme ayrı istisnadır; seçilmez, aşamaya dönüştürülmez (başka segment yoksa yalnız o).
        C) Üretim bakiyesi yoksa tamamlanmamış lojistik aşama depodan önce gelir.
        D) Operasyonel olarak en geride kalan tamamlanmamış aşama seçilir.
-     Aynı aşamada: en erken varış → üretim bakiyesi → parsiyel no. Dizinin sırasından bağımsızdır.
+     Aynı aşamada: EN GEÇ varış → üretim bakiyesi → parsiyel no; tarihsiz segment tarihlinin önüne geçmez. Dizinin
+     sırasından bağımsızdır. Sipariş bir aşamayı ancak o aşamadaki son parsiyeli varınca tamamlar: satırın Ant. Arrival'ı
+     (ve aynı parsiyelden gelen HANDOVER / Del. Type) bu yüzden o aşamanın en geç parsiyelidir. Eskiden en erken varış
+     seçiliyordu; iki parsiyeli yoldaki siparişte Ant. Arrival ilk parsiyelin tarihini gösterip formül sütunlarını,
+     Priority'nin retail / MB tamponunu ve teslimat ETA'sını erkene çekiyordu (saha bildirimi 2026-12-16).
      Depoda ve Retaile Aktarım Bekleniyor aynı depo katmanıdır; bilinmeyen IAS statüsü (ör. "Yüklemede")
      yükleme katmanında sayılır. Girdi parse.js cpLogisticSegmentsForOrder biçimidir
      ({ kind, status, quantity, arrival, partialNo }); segmentlerin kendisi değiştirilmez. */
@@ -227,7 +231,7 @@
     if (aDate !== bDate) {
       if (aDate == null) return 1;
       if (bDate == null) return -1;
-      return aDate - bDate;
+      return bDate - aDate;
     }
     const kindDiff = (PRIMARY_SEGMENT_KIND_ORDER[a.kind] ?? 1) - (PRIMARY_SEGMENT_KIND_ORDER[b.kind] ?? 1);
     if (kindDiff) return kindDiff;

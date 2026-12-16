@@ -7513,7 +7513,8 @@ function partialViewRows(tableKey,rows){
   const out=[];
   (Array.isArray(rows)?rows:[]).forEach(row=>{
     partialViewStatusGroups(row).forEach((group,index)=>{
-      const segments=group.segments||[],primary=segments[0]||null;
+      // Grubun tarih / vasıta / handover değeri CP satırıyla aynı tek kuraldan: grubun en geç varan parsiyeli.
+      const segments=group.segments||[],primary=BLBusinessRules.selectPrimaryLogisticSegment(segments);
       const copy={...row,
         _partialViewActive:true,
         _partialViewSourceId:row&&row._id,

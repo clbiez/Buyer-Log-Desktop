@@ -169,9 +169,10 @@ test('D · üretim bakiyesi yok, çoklu aşama: tarih / vasıta / handover STATU
   assertAllPaths({ iasRows }, { STATUS: 'Yükleme Operasyonları', delType: 'TIR', arrival: '2027-01-10', handover: null }, 'yükleme + yolda');
 });
 
-test('D · aynı aşamada iki parsiyel: mevcut seçim korunur (en erken varış)', () => {
+test('D · aynı aşamada iki parsiyel: en geç varan parsiyel (sipariş ancak o gelince tamamlanır; 2026-12-16)', () => {
+  // Önceden en erken varış (Gemi · 04.12 · HO 20.11) seçiliyordu. Tarih / vasıta / handover yine tek parsiyelden (1a).
   const iasRows = [ias('Yol Operasyonları', 4900, '2027-01-10', 'Uçak', '2026-12-28'), ias('Yol Operasyonları', 4900, '2026-12-04', 'Gemi', '2026-11-20')];
-  assertAllPaths({ iasRows }, { STATUS: 'Yol Operasyonları', delType: 'Gemi', arrival: '2026-12-04', handover: '2026-11-20' }, 'iki yolda');
+  assertAllPaths({ iasRows }, { STATUS: 'Yol Operasyonları', delType: 'Uçak', arrival: '2027-01-10', handover: '2026-12-28' }, 'iki yolda');
 });
 
 // ---------- Priority / risk: üretim bakiyesinin gecikmesi CP'de denetlenir ----------
@@ -356,9 +357,19 @@ test('tek fonksiyon: BLBusinessRules.selectPrimaryLogisticSegment segment dizisi
   const customs = seg('partial', 'Gümrük-Liman Operasyonları', 400, '2026-11-25', { no: 5 });
   assert.equal(BR.selectPrimaryLogisticSegment([customs, transit, loading]), loading, 'D: yükleme < yol < gümrük');
   assert.equal(BR.selectPrimaryLogisticSegment([customs, transit]), transit);
-  // Aynı aşamada bugünkü kural korunur: en erken varış.
+  // Aynı aşamada en geç varış (2026-12-16): siparişin o aşamadaki son parsiyeli. Dizi sırasından bağımsız.
   const transitLate = seg('partial', 'Yol Operasyonları', 500, '2026-12-20', { no: 6 });
-  assert.equal(BR.selectPrimaryLogisticSegment([transitLate, transit]), transit);
+  assert.equal(BR.selectPrimaryLogisticSegment([transitLate, transit]), transitLate);
+  assert.equal(BR.selectPrimaryLogisticSegment([transit, transitLate]), transitLate);
+  // Tarihsiz parsiyel tarihli olanın önüne geçmez (bilinen en geç tarih gösterilir).
+  const transitNoDate = seg('partial', 'Yol Operasyonları', 500, null, { no: 7 });
+  assert.equal(BR.selectPrimaryLogisticSegment([transitNoDate, transit]), transit);
+  // Depo katmanı (Depoda + Retaile Aktarım Bekleniyor aynı katman): siparişin depoya son girişi.
+  const retailWaiting = seg('partial', 'Retaile Aktarım Bekleniyor', 300, '2026-11-10', { no: 8 });
+  assert.equal(BR.selectPrimaryLogisticSegment([retailWaiting, warehouse]), retailWaiting);
+  // Aynı tarih: üretim bakiyesi → parsiyel no (eski bağlayıcılar korunur).
+  const transitSameDay = seg('partial', 'Yol Operasyonları', 500, '2026-12-20', { no: 2 });
+  assert.equal(BR.selectPrimaryLogisticSegment([transitLate, transitSameDay]), transitSameDay);
 });
 
 test('tek tanım: parse.js, okuma modeli hazırlığı ve istemci aynı fonksiyonu çağırır; partials[0] yolu kalmaz', () => {
@@ -372,4 +383,78 @@ test('tek tanım: parse.js, okuma modeli hazırlığı ve istemci aynı fonksiyo
   for (const [name, text] of [['overview-row-prep.js', prepSource], ['app-main.js rebuildCpLogisticCaches', clientBody]]) {
     assert.doesNotMatch(text, /partials\[0\]\s*\|\|/, `${name}: paralel birincil seçim kaldırılmalı`);
   }
+});
+
+// ---------- Ant. Arrival = aynı aşamadaki EN GEÇ varış (saha bildirimi 2026-12-16) ----------
+// Saha: 23.129 adetlik siparişte 22.107 adet iki parsiyelle yolda (11.911 · 06.01.27 ve 10.196 · 11.01.27). Ant. Arrival
+// 06.01.27 (ilk parsiyel) görünüyordu; sipariş ancak 11.01.27'de tamamlanır. Kullanıcının formül sütunları
+// (Ant. Arrival − Retail Date, Ex-factory → Ant. Arrival) bu yüzden 23 / 96 yerine 28 / 101 olmalıydı.
+// Beklenen değerler elle hesaplandı: 11.01.27 − 14.12.26 = 28 gün; 11.01.27 − 02.10.26 = 101 gün.
+const FIELD_ORDER = { 'Net Alım Sipariş Miktarı': 23129, 'Kalan Alım Sipariş Miktarı': 1022, 'Orijinal Exfactory Merch Tarih': '2026-10-02', 'Retail Depo Tarih Yıl Ay Gün': '2026-12-14', 'Model Bütçe Tarih Yıl Ay Gün': '2027-01-20' };
+const fieldIas = () => [
+  ias('Yol Operasyonları', 11911, '2027-01-06', 'Gemi', '2026-10-26', { 'Net Alım Sipariş Miktarı': 23129 }),
+  ias('Yol Operasyonları', 10196, '2027-01-11', 'Gemi', '2026-10-27', { 'Net Alım Sipariş Miktarı': 23129 }),
+];
+
+test('Ant. Arrival · saha örneği: iki yoldaki parsiyelde sipariş tarihi en geç parsiyelden (11.01.27), üç yolda ve dizi sırasından bağımsız', () => {
+  const expected = { STATUS: 'Yol Operasyonları', delType: 'Gemi', arrival: '2027-01-11', handover: '2026-10-27' };
+  for (const iasRows of [fieldIas(), fieldIas().reverse()]) {
+    const { built } = assertAllPaths({ order: FIELD_ORDER, iasRows }, expected, 'saha: iki yolda parsiyel');
+    assert.equal(built._logisticProductionQty, 0, 'kalan %4,4: bakiye segmenti yok (ekrandaki akışla aynı)');
+    assert.equal(day(built['Ex-factory']), '2026-10-02');
+    // Kullanıcının formül sütunları (Excel'deki elle hesap): Ant. Arrival − Retail Date ve Ex-factory → Ant. Arrival.
+    assert.equal(ordinal(built['Ant. Arrival']) - ordinal(built['Retail Date']), 28);
+    assert.equal(ordinal(built['Ant. Arrival']) - ordinal(built['Ex-factory']), 101);
+  }
+});
+
+test('Ant. Arrival · saha örneği: Priority / teslimat motoru siparişin son varışını kullanır (retail tamponu −28, MB gecikmesi görünür)', () => {
+  const { readModel, browser } = threePaths({ order: FIELD_ORDER, iasRows: fieldIas() });
+  for (const [label, row] of [['okuma modeli', readModel], ['istemci', browser]]) {
+    const result = decide(row);
+    assert.equal(result.eta, ordinal('2027-01-11'), `${label}: ETA en geç parsiyelin varışı`);
+    assert.equal(result.scheduleBufferDays, -28, `${label}: Retail 14.12.26 − 11.01.27`);
+    assert.equal(result.deliveryOutcome, 'EXPECTED_LATE', label);
+    // In-Store 20.01.27 − 11.01.27 = 9 gün < 14 → MB gecikmesi. En erken parsiyelle (06.01.27) 14 gün → gizleniyordu.
+    const flags = BR.computePriorityFlags({ exFactory: row['Ex-factory'], retailDate: row['Retail Date'], inStoreDate: row['In-Store (Model Budget)'], antArrival: row['Ant. Arrival'], handoverDate: row['HANDOVER Tarihi'], status: row.STATUS, delType: row['Del. Type'], logisticSegments: row._logisticSegments, rules: TRANSIT_RULES, today: TODAY }, ordinal);
+    assert.equal(flags.retailGap, -28, label);
+    assert.equal(flags.mbGap, 9, label);
+    assert.ok(flags.signals.some(signal => signal.code === 'MODEL_BUDGET_DELAY'), `${label}: ${flags.signals.map(s => s.code)}`);
+  }
+});
+
+test('Kısmi Görünüm · durum grubunun Ant. Arrival / HANDOVER / Del. Type değeri grubun en geç varan parsiyelinden (tek kural)', () => {
+  const partialView = loadAppMainFunctions(
+    ['norm', 'toNum', 'turknorm', 'makeDateOnly', 'dateOnlyFromDateObject', 'excelSerialToDateOnly', 'coerceDateLoose', 'normalizeTransitDelType', 'cpLogisticSegments', 'partialViewStatusGroups', 'partialViewRows'],
+    { BLBusinessRules: BR, ISO_DAY_CACHE_MAX: 20000, _isoDayCache: new Map(), partialViewEnabled: () => true },
+  );
+  const { built } = threePaths({ order: FIELD_ORDER, iasRows: fieldIas() });
+  const source = JSON.parse(JSON.stringify(built));
+  const rows = partialView.partialViewRows('cp', [source]);
+  const transit = rows.filter(row => row.STATUS === 'Yol Operasyonları');
+  assert.equal(transit.length, 1, 'iki yoldaki parsiyel tek durum grubunda');
+  assert.equal(day(transit[0]['Ant. Arrival']), '2027-01-11');
+  assert.equal(day(transit[0]['HANDOVER Tarihi']), '2026-10-27', 'handover aynı parsiyelden');
+  assert.equal(transit[0]['Del. Type'], 'Gemi');
+  const body = fs.readFileSync(path.join(ROOT, 'public/app-main.js'), 'utf8');
+  const fn = body.slice(body.indexOf('function partialViewRows('), body.indexOf('function partialViewUniqueSourceRows('));
+  assert.match(fn, /BLBusinessRules\.selectPrimaryLogisticSegment\(/, 'Kısmi Görünüm ayrı bir "ilk segment" kuralı taşımaz');
+});
+
+test('teslimat · kural yok + iki yoldaki parsiyel: geri düşüş siparişin en geç parsiyelini kullanır (en erken değil)', () => {
+  // Üretim bakiyesi Gemi (kural yok) → UNKNOWN. Parsiyeller Uçak: 05.12 (Retail 10.12'den önce) ve 20.12 (sonra).
+  // Önceden akış sırasındaki ilk parsiyel (05.12) → ON_TRACK görünüyordu; sipariş 20.12'de tamamlanır → EXPECTED_LATE.
+  const order = { 'Retail Depo Tarih Yıl Ay Gün': '2026-12-10', 'Model Bütçe Tarih Yıl Ay Gün': '2026-12-20' };
+  const iasRows = [ias('Yol Operasyonları', 3000, '2026-12-05', 'Uçak', '2026-11-20'), ias('Yol Operasyonları', 3000, '2026-12-20', 'Uçak', '2026-11-25')];
+  for (const rows of [iasRows, iasRows.slice().reverse()]) {
+    const { readModel } = threePaths({ order, iasRows: rows });
+    assert.equal(readModel.STATUS, 'Üretimde');
+    const result = decideWith(readModel, ONLY_UCAK);
+    assert.equal(result.stage, 'PRODUCTION');
+    assert.equal(result.deliveryOutcome, 'EXPECTED_LATE', `${result.deliveryOutcome} ${result.eta}`);
+    assert.equal(result.eta, ordinal('2026-12-20'));
+    assert.ok(result.riskReasons.includes('MISSING_TRANSIT_RULE'));
+  }
+  const source = fs.readFileSync(path.join(ROOT, 'public/cp-readiness-engine.js'), 'utf8');
+  assert.doesNotMatch(source, /\.find\(segment => segment && segment\.kind === 'partial'\)/, 'geri düşüş "ilk parsiyel" seçmez');
 });
