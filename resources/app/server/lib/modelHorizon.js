@@ -270,26 +270,41 @@ function groupConditionParts(groups, mapping, fallbackTable, options = {}) {
 // dışarıda bıraktığı bir sezon filtre listesinde hiç görünmez: "yok" ile
 // "çekilmedi" ayırt edilemez. Bu özet, CP/Backlog/LFL sayfalarındaki ufuk
 // rozetinde gösterilir ki çalışma evreninin sınırı görünür olsun.
+/* Dil açık girdidir (tr | en). Alan adı ve değerler kaynağın verisidir,
+   çevrilmez; yalnız işleç ve bağlaçlar dile uyar. */
 const CONDITION_OP_TEXT = {
-  in: (field, values) => `${field}: ${values}`,
-  notIn: (field, values) => `${field} dışında: ${values}`,
-  contains: (field, values) => `${field} içerir: ${values}`,
-  startsWith: (field, values) => `${field} ile başlar: ${values}`,
-  empty: field => `${field} boş`,
-  notEmpty: field => `${field} dolu`,
+  tr: {
+    in: (field, values) => `${field}: ${values}`,
+    notIn: (field, values) => `${field} dışında: ${values}`,
+    contains: (field, values) => `${field} içerir: ${values}`,
+    startsWith: (field, values) => `${field} ile başlar: ${values}`,
+    empty: field => `${field} boş`,
+    notEmpty: field => `${field} dolu`,
+  },
+  en: {
+    in: (field, values) => `${field}: ${values}`,
+    notIn: (field, values) => `${field} excluding: ${values}`,
+    contains: (field, values) => `${field} contains: ${values}`,
+    startsWith: (field, values) => `${field} starts with: ${values}`,
+    empty: field => `${field} is empty`,
+    notEmpty: field => `${field} is not empty`,
+  },
 };
+const HORIZON_JOINERS = { tr: { and: ' ve ', or: ' VEYA ' }, en: { and: ' and ', or: ' OR ' } };
+const describeLang = lang => (lang === 'en' ? 'en' : 'tr');
 
-function describeConditionValues(condition) {
+function describeConditionValues(condition, lang = 'tr') {
   const values = Array.isArray(condition.values) ? condition.values.filter(value => value !== '' && value != null) : [];
   if (values.length <= 4) return values.join(', ');
-  return `${values.slice(0, 3).join(', ')} +${values.length - 3} değer`;
+  return `${values.slice(0, 3).join(', ')} +${values.length - 3} ${describeLang(lang) === 'en' ? 'values' : 'değer'}`;
 }
 
-function describeCondition(condition) {
+function describeCondition(condition, lang = 'tr') {
   const field = String(condition.field || '').trim();
   if (!field) return '';
   const op = condition.op;
-  if (CONDITION_OP_TEXT[op]) return CONDITION_OP_TEXT[op](field, describeConditionValues(condition));
+  const texts = CONDITION_OP_TEXT[describeLang(lang)];
+  if (texts[op]) return texts[op](field, describeConditionValues(condition, lang));
   const from = String(condition.from || '').trim();
   const to = String(condition.to || '').trim();
   if (op === 'gte') return `${field} ≥ ${from}`;
@@ -302,16 +317,17 @@ function describeCondition(condition) {
  * Döner: { bounded, groups: [[metin, ...], ...], text }
  * bounded false ise hiçbir koşul yok — tüm tablo çekiliyor demektir.
  */
-function describeHorizon(horizonInput) {
+function describeHorizon(horizonInput, lang = 'tr') {
   let horizon;
   try { horizon = normalizeHorizon(horizonInput); }
   catch { return { bounded: false, groups: [], text: '' }; }
   const groups = modelConditions.normalizeGroups(horizon.groups, horizon.table)
-    .map(group => group.conditions.filter(condition => condition.field).map(describeCondition).filter(Boolean))
+    .map(group => group.conditions.filter(condition => condition.field).map(condition => describeCondition(condition, lang)).filter(Boolean))
     .filter(parts => parts.length);
   if (!groups.length) return { bounded: false, groups: [], text: '' };
   // Grup içi VE, gruplar arası VEYA — buildGroupsExpression ile aynı mantık.
-  const text = groups.map(parts => parts.join(' ve ')).join(' VEYA ');
+  const joiners = HORIZON_JOINERS[describeLang(lang)];
+  const text = groups.map(parts => parts.join(joiners.and)).join(joiners.or);
   return { bounded: true, groups, text };
 }
 
