@@ -168,6 +168,13 @@ footer{padding:10px var(--ui-space-5) 26px;}
 .diagShareToggle{display:flex;gap:var(--ui-space-2);align-items:flex-start;padding:0 var(--ui-space-5) var(--ui-space-2);cursor:pointer;}
 .diagShareToggle small{display:block;margin-top:2px;}
 .diagShareStatus{padding:0 var(--ui-space-5) var(--ui-space-2);min-height:1.2em;}
+.diagShareShots{display:flex;flex-direction:column;gap:var(--ui-space-2);padding:0 var(--ui-space-5) var(--ui-space-3);}
+.diagShareShotsHead{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
+.diagShareShotList{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);margin:0;padding:0;list-style:none;}.diagShareShotList:empty{display:none;}
+.diagShareShot{position:relative;display:flex;flex-direction:column;width:148px;}
+.diagShareShot img{display:block;width:100%;height:84px;object-fit:cover;object-position:top left;}
+.diagShareShotMeta{padding:2px var(--ui-space-1);}
+.diagShareShot>.iconbtn{position:absolute;top:2px;right:2px;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:0;padding:0;}
 .diagShareCard .modalFoot{display:flex;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4) var(--ui-space-3);}.diagShareCard .modalFoot>span{flex:1 1 auto;}
 .modelImageUpdateCard{width:min(92vw,430px);padding:0;}
 .modelImageUpdateHead,.modelImageLimitHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px 18px 12px;}

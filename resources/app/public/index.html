@@ -1388,20 +1388,43 @@
     <div class="lflTrialImpact lflCard" id="lflTrialImpact" hidden></div>
     <div class="lflCard lflFilterCard">
       <div class="lflSectionHead">
-        <div><h2>Like For Like Analiz Koşulları</h2><p>Seçili portföyün ağırlıklı FOB'unu Güncel ve Kıyas tarafında seçilen tarih alanı ve dönemlere göre karşılaştırır.</p></div>
+        <div><h2 data-i18n-tr="Like For Like Analiz Koşulları" data-i18n-en="Like For Like Analysis Conditions">Like For Like Analiz Koşulları</h2><p data-i18n-tr="Seçili portföyün ağırlıklı FOB'unu güncel dönem ile bir veya birkaç kıyas dönemi arasında karşılaştırır (ör. W7 → W6 → W5)." data-i18n-en="Compares the selected portfolio's weighted FOB between the current period and one or more comparison periods (e.g. W7 → W6 → W5).">Seçili portföyün ağırlıklı FOB'unu güncel dönem ile bir veya birkaç kıyas dönemi arasında karşılaştırır (ör. W7 → W6 → W5).</p></div>
+      </div>
+      <!-- Dönem şeridi: sezon, tarih alanı ve o sezonun ayları aynı kartta seçilir. Kıyas
+           kartları varsayılan olarak güncel ayları önceki yıllardan otomatik eşler; kimlikler
+           (lflCurrentSeason, lflCompareSeason, lflCurrentDateField, lflCompareDateField,
+           lflShiftYear) kayıtlı filtreler ve diğer kod yolları için korunur. -->
+      <div class="lflPeriodStrip" id="lflPeriodStrip">
+        <div class="lflPeriodStripHead">
+          <div class="lflPeriodStripTitle"><strong data-i18n-tr="Dönemler" data-i18n-en="Periods">Dönemler</strong><small data-i18n-tr="Önce güncel sezonu ve aylarını seç; kıyas dönemleri aynı ayları önceki yıllardan otomatik eşler." data-i18n-en="Pick the current season and its months first; comparison periods match the same months from earlier years automatically.">Önce güncel sezonu ve aylarını seç; kıyas dönemleri aynı ayları önceki yıllardan otomatik eşler.</small></div>
+          <div class="lflPeriodStripActions">
+            <button type="button" class="lflButton lflButton--tonal lflShiftYearBtn" id="lflShiftYear" title="Kıyas dönemlerini güncel dönemin aynı aylarına 1'er yıl geri eşler" data-i18n-title-tr="Kıyas dönemlerini güncel dönemin aynı aylarına 1'er yıl geri eşler" data-i18n-title-en="Matches every comparison period to the current months, one year back per step"><svg class="ic"><use href="#i-calendar"/></svg><span data-i18n-tr="1 Yıl Öncesini Seç" data-i18n-en="Match Previous Year">1 Yıl Öncesini Seç</span></button>
+            <button type="button" class="lflButton lflButton--tonal" id="lflPeriodAddBtn"><svg class="ic"><use href="#i-copy-plus"/></svg><span data-i18n-tr="Kıyas Dönemi Ekle" data-i18n-en="Add Comparison Period">Kıyas Dönemi Ekle</span></button>
+          </div>
+        </div>
+        <div class="lflPeriodCards" id="lflPeriodCards">
+          <section class="lflPeriodCard isCurrent" data-period="current">
+            <div class="lflPeriodCardHead"><span class="lflPeriodTag" data-i18n-tr="Güncel" data-i18n-en="Current">Güncel</span><select id="lflCurrentDateField" class="lflDateFieldSelect" aria-label="Güncel karşılaştırma tarih alanı" data-i18n-aria-label-tr="Güncel karşılaştırma tarih alanı" data-i18n-aria-label-en="Current comparison date field"><option value="inStore">MB Month</option><option value="opd">OPD</option><option value="retailDate">Retail Date</option></select></div>
+            <label class="lflField lflPeriodSeason"><span data-i18n-tr="Sezon" data-i18n-en="Season">Sezon</span><select id="lflCurrentSeason"></select></label>
+            <div class="lflPeriodMonths" id="lflPeriodMonths_current"></div>
+            <div class="lflPeriodStatus" id="lflPeriodStatus_current" role="status" aria-live="polite"></div>
+          </section>
+          <section class="lflPeriodCard isCompare" data-period="compare">
+            <div class="lflPeriodCardHead"><span class="lflPeriodTag" data-i18n-tr="Kıyas 1" data-i18n-en="Comparison 1">Kıyas 1</span><select id="lflCompareDateField" class="lflDateFieldSelect" aria-label="Kıyas karşılaştırma tarih alanı" data-i18n-aria-label-tr="Kıyas karşılaştırma tarih alanı" data-i18n-aria-label-en="Comparison date field"><option value="inStore">MB Month</option><option value="opd">OPD</option><option value="retailDate">Retail Date</option></select></div>
+            <label class="lflField lflPeriodSeason"><span data-i18n-tr="Sezon" data-i18n-en="Season">Sezon</span><select id="lflCompareSeason"></select></label>
+            <div class="lflPeriodMonths" id="lflPeriodMonths_compare"></div>
+            <div class="lflPeriodStatus" id="lflPeriodStatus_compare" role="status" aria-live="polite"></div>
+          </section>
+          <div class="lflPeriodExtraHost" id="lflPeriodExtraHost"></div>
+        </div>
       </div>
       <div class="lflFilterGrid">
-        <div class="lflField"><label>Güncel Sezon</label><select id="lflCurrentSeason"></select></div>
-        <div class="lflField"><label>Karşılaştırma Sezonu</label><select id="lflCompareSeason"></select></div>
-        <div class="lflField"><label>Hızlı Dönem Eşleştirme</label><button type="button" class="lflButton lflButton--tonal lflShiftYearBtn" id="lflShiftYear" title="Güncel dönem aylarını 1 yıl geri kaydırarak kıyas tarafına kopyala"><svg class="ic"><use href="#i-calendar"/></svg><span>1 Yıl Öncesini Seç</span></button></div>
         <div class="lflField"><label id="lflBreakdownLabel">Analiz Kırılımı</label><div class="lflBreakdownPicker"><button type="button" class="lflBreakdownBtn" id="lflBreakdownBtn" aria-expanded="false"><span id="lflBreakdownText">MAG · MMYG · Klasman</span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflBreakdownPanel" id="lflBreakdownPanel" hidden></div></div></div>
         <div class="lflField"><label for="lflMetricSelect" data-i18n-tr="Kıyas Alanı" data-i18n-en="Comparison Field">Kıyas Alanı</label><select id="lflMetricSelect" class="lflMetricSelect" title="Varsayılan FOB; Özel kıyaslamalardan Supp FOB, Landed, FOB sonrası, Integral ve maliyet oranlarını seçebilirsin." data-i18n-title-tr="Varsayılan FOB; Özel kıyaslamalardan Supp FOB, Landed, FOB sonrası, Integral ve maliyet oranlarını seçebilirsin." data-i18n-title-en="FOB by default; choose Supp FOB, Landed, Post-FOB, Integral and cost rates from Custom comparisons."><option value="fob">FOB</option></select></div>
         <div class="lflField"><label for="lflNonDtrSelect" data-i18n-tr="NON-DTR Siparişler" data-i18n-en="NON-DTR Orders">NON-DTR Siparişler</label><select id="lflNonDtrSelect" title="NON-DTR siparişler (Non-DTR üretici listesi) hesaplamaya dahil edilir veya çıkarılır." data-i18n-title-tr="NON-DTR siparişler (Non-DTR üretici listesi) hesaplamaya dahil edilir veya çıkarılır." data-i18n-title-en="Include or exclude NON-DTR orders (Non-DTR manufacturer list) from the calculation."><option value="include" data-i18n-tr="Hesaplamaya dahil" data-i18n-en="Included in calculation">Hesaplamaya dahil</option><option value="exclude" data-i18n-tr="Hesaplamadan çıkar" data-i18n-en="Excluded from calculation">Hesaplamadan çıkar</option></select></div>
       </div>
       <p class="lflMetricHint" id="lflMetricHint" role="status" aria-live="polite" hidden></p>
       <div class="lflFacetBar" id="lflFacetBar">
-        <div class="lflDimWrap lflPeriodDimWrap"><select id="lflCurrentDateField" class="lflDateFieldSelect" aria-label="Güncel karşılaştırma tarih alanı"><option value="inStore">MB Month</option><option value="opd">OPD</option><option value="retailDate">Retail Date</option></select><button type="button" class="lflDimBtn" id="lflDimBtn_currentMonth" data-lfldim="currentMonth" aria-expanded="false"><svg class="ic"><use href="#i-calendar"/></svg><span class="lflDimText">Güncel MB Month</span><span class="lflDimCount" hidden></span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflDimPanel" id="lflDimPanel_currentMonth" hidden></div></div>
-        <div class="lflDimWrap lflPeriodDimWrap"><select id="lflCompareDateField" class="lflDateFieldSelect" aria-label="Kıyas karşılaştırma tarih alanı"><option value="inStore">MB Month</option><option value="opd">OPD</option><option value="retailDate">Retail Date</option></select><button type="button" class="lflDimBtn" id="lflDimBtn_compareMonth" data-lfldim="compareMonth" aria-expanded="false"><svg class="ic"><use href="#i-calendar"/></svg><span class="lflDimText">Kıyas MB Month</span><span class="lflDimCount" hidden></span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflDimPanel" id="lflDimPanel_compareMonth" hidden></div></div>
         <div class="lflDimWrap"><button type="button" class="lflDimBtn" id="lflDimBtn_country" data-lfldim="country" aria-expanded="false"><svg class="ic"><use href="#i-globe"/></svg><span class="lflDimText">Ülke</span><span class="lflDimCount" hidden></span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflDimPanel" id="lflDimPanel_country" hidden></div></div>
         <div class="lflDimWrap"><button type="button" class="lflDimBtn" id="lflDimBtn_mag" data-lfldim="mag" aria-expanded="false"><svg class="ic"><use href="#i-hierarchy"/></svg><span class="lflDimText">MAG</span><span class="lflDimCount" hidden></span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflDimPanel" id="lflDimPanel_mag" hidden></div></div>
         <div class="lflDimWrap"><button type="button" class="lflDimBtn" id="lflDimBtn_mmyg" data-lfldim="mmyg" aria-expanded="false"><svg class="ic"><use href="#i-tag"/></svg><span class="lflDimText">MMYG</span><span class="lflDimCount" hidden></span><svg class="ic lflDimChevron"><use href="#i-chevron-down"/></svg></button><div class="lflDimPanel" id="lflDimPanel_mmyg" hidden></div></div>
@@ -1431,7 +1454,7 @@
         </div>
       </div>
       <div class="lflFilterActions">
-        <span class="lflFilterHint">Güncel ve kıyas sezonu için MB Month seçimlerini ayrı seçebilirsin. Her tarafta seçilen ayların tüm siparişleri tek ağırlıklı ortalamada birlikte hesaplanır.</span>
+        <span class="lflFilterHint" data-i18n-tr="Ay seçilmeyen dönemde sezonun tüm ayları dahildir. Her dönemde seçilen ayların tüm siparişleri tek ağırlıklı ortalamada birlikte hesaplanır." data-i18n-en="A period with no month selected includes every month of its season. All orders of the selected months are averaged together per period.">Ay seçilmeyen dönemde sezonun tüm ayları dahildir. Her dönemde seçilen ayların tüm siparişleri tek ağırlıklı ortalamada birlikte hesaplanır.</span>
         <div class="lflReadyWrap"><button type="button" class="lflButton" id="lflReadyFiltersBtn" aria-expanded="false"><svg class="ic"><use href="#i-star"/></svg><span data-i18n-tr="Hazır Filtreler" data-i18n-en="Ready Filters">Hazır Filtreler</span></button><div class="lflReadyPanel" id="lflReadyFiltersPanel" hidden></div></div>
         <button type="button" class="lflButton lflButton--ghost" id="lflResetBtn"><svg class="ic"><use href="#i-eraser"/></svg>Tüm Filtreleri Temizle</button>
       </div>
@@ -1445,6 +1468,7 @@
 
     <div id="lflContent" hidden>
       <div class="lflKpiGrid" id="lflKpis"></div>
+      <div class="lflCard lflPeriodChainCard" id="lflPeriodChain" hidden></div>
       <div class="lflAnalysisGrid">
         <div class="lflCard lflTableCard lflAnalysisResizableCard"><div class="lflSectionHead"><div><h3 id="lflGroupTitle">Grup Bazlı Kıyas</h3><p id="lflGroupFormula">Ağırlıklı ortalama = Σ(FOB × Quantity) / Σ(Quantity)</p></div></div><div class="tablewrap lflTableWrap" id="lflGroupTableWrap"><table id="lflGroupTable"><colgroup></colgroup><thead></thead><tbody></tbody></table></div><div class="lflHeightHandle" id="lflGroupHeightHandle" role="separator" aria-orientation="horizontal" aria-valuemin="120" aria-valuemax="760" tabindex="0" aria-label="Comparison tablo yüksekliğini ayarla" title="Sürükleyerek tablo yüksekliğini ayarla; çift tık veya Home ile otomatiğe dön"><span></span></div></div>
         <div class="lflSplitHandle" id="lflAnalysisSplit" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Panel genişliğini ayarla" data-i18n-title-tr="İki paneli ayıran çizgiyi sürükleyerek genişlikleri ayarla" data-i18n-title-en="Drag the divider to resize the two panels" title="İki paneli ayıran çizgiyi sürükleyerek genişlikleri ayarla"><span></span></div>
@@ -1464,8 +1488,14 @@
         </div>
         <div class="lflScenarioCompareIntro" id="lflCustomCompareScope">Her senaryo kendi sezon, MB Month seçimleri ve portföy filtreleriyle bağımsız ağırlıklı ortalama hesaplar.</div>
         <div class="lflScenarioCards" id="lflScenarioCards"></div>
+        <div class="lflScenarioMatrixBar">
+          <div class="lflMethodSeg" id="lflScenarioViewSeg" role="group" aria-label="Senaryo tablo görünümü" data-i18n-aria-label-tr="Senaryo tablo görünümü" data-i18n-aria-label-en="Scenario table view"><button type="button" data-scenario-view="summary" aria-pressed="true" class="active" data-i18n-tr="Senaryo özeti" data-i18n-en="Scenario summary">Senaryo özeti</button><button type="button" data-scenario-view="breakdown" aria-pressed="false" data-i18n-tr="Alt kırılımlar" data-i18n-en="Sub-breakdowns">Alt kırılımlar</button></div>
+          <label class="lflScenarioMatrixDim" id="lflScenarioMatrixDimWrap" hidden><span data-i18n-tr="Kırılım" data-i18n-en="Breakdown">Kırılım</span><select id="lflScenarioMatrixDim"></select></label>
+          <small class="lflScenarioMatrixHint" id="lflScenarioMatrixHint" role="status" aria-live="polite"></small>
+        </div>
         <div class="lflCustomCompareBody">
-          <div class="tablewrap lflTableWrap lflCustomCompareTableWrap"><table id="lflCustomCompareTable"><colgroup></colgroup><thead></thead><tbody></tbody></table></div>
+          <div class="lflScenarioPane" id="lflScenarioSummaryPane"><div class="tablewrap lflTableWrap lflCustomCompareTableWrap"><table id="lflCustomCompareTable"><colgroup></colgroup><thead></thead><tbody></tbody></table></div></div>
+          <div class="lflScenarioPane" id="lflScenarioBreakdownPane" hidden><div class="tablewrap lflTableWrap lflCustomCompareTableWrap lflScenarioBreakdownWrap"><table id="lflScenarioBreakdownTable"><colgroup></colgroup><thead></thead><tbody></tbody></table></div></div>
         </div>
         <!-- v3.83 ve daha eski kayıtların güvenli taşınması için eski kontrol kimlikleri korunur. -->
         <div class="lflLegacyCustomCompareControls" hidden aria-hidden="true">

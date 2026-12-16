@@ -1789,7 +1789,6 @@ pairs:[
 ["Türkiye ve diğer ülkeler aynı fiyat ortalamasında karıştırılmadı; TRY ve USD sonuçları ayrı gösteriliyor. Yüzde kıyasları para birimi içinde hesaplanıp miktarla ağırlıklandırılıyor.","Türkiye and other countries are not mixed in the same price average; TRY and USD results are shown separately. Percentage comparisons are calculated within each currency and weighted by quantity."],
 ["Güncel {0} kapsamı: {1}. Kıyas {2} kapsamı: {3}. FOB değişimi yalnız her iki dönemde de geçerli FOB bulunan aynı kırılım ve para birimi çiftleri üzerinden hesaplanır.","Current {0} scope: {1}. Comparison {2} scope: {3}. FOB change is calculated only over breakdown and currency pairs that have a valid FOB in both periods."],
 ["Kıyas dönemi hacmi, güncel dönem hacminin yaklaşık %{0} seviyesinde.","The comparison-period volume is about {0}% of the current-period volume."],
-["En yüksek fiyat iyileşmesi: {0} ({1}). En yüksek fiyat artışı: {2} ({3}).","Largest price improvement: {0} ({1}). Largest price increase: {2} ({3})."],
 ["Boş boyut nedeniyle çıkarılan","Excluded due to empty dimension"],
 ["Çıkarılan mükerrer","Excluded duplicates"],
 ["Hakan Bey Uçak Yükleme Onayı","Air Shipment Approval (Hakan Bey)"],
