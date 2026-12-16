@@ -20,65 +20,57 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const registry = require('../server/lib/ai-capability-registry');
-const language = require('../server/lib/automation-language');
-const compiler = require('../server/lib/ai-automation-compiler');
+const plan = require('../server/lib/automation-plan');
+const fieldCheck = require('../server/lib/automation-field-check');
 const recipeStore = require('../server/lib/automation-recipe-store');
 const assistant = require('../public/automation-assistant.js');
+const prompts = require('../server/lib/lcwai/lcwai-prompt');
 
-const CODE = [
-  'BUYERLOG_AUTOMATION 1.0',
-  'NAME "Bu haftanın yüklemeleri"',
-  'TRIGGER',
-  '  WEEKLY ON MONDAY AT 09:00',
-  'END',
-  'SOURCE "orders"',
-  'WHEN',
-  '  DAYS_UNTIL([Ex-Factory]) BETWEEN 0 AND 6',
-  'END',
-  'ACTIONS',
-  '  SEND_EMAIL',
-  '    RECIPIENT_FIELD [Üretici]',
-  '    SUBJECT "Bu haftanın yüklemeleri"',
-  '    INCLUDE_MATCHING_ROWS TRUE',
-  '  END',
-  'END',
-].join('\n');
-
-test('Automation Language can split an email by manufacturer (RECIPIENT_FIELD)', () => {
-  const model = registry.getCapabilityModel();
-  assert.ok(model.actions.find(item => item.id === 'SEND_EMAIL').parameters.includes('RECIPIENT_FIELD'));
-  const parsed = language.parse(CODE);
-  assert.deepEqual(parsed.requiredInputs, []);
-  const validation = language.validate(parsed, model);
-  assert.equal(validation.ok, true, validation.errors.join(' | '));
-  const draft = compiler.compile(parsed, validation, { sourceCode: CODE });
-  assert.equal(draft.email.recipientMode, 'field');
-  assert.equal(draft.email.recipientField, 'Üretici');
-  assert.equal(draft.email.groupId, '');
-  assert.equal(draft.schedule.mode, 'weekly');
-  // Kayıt deposu tanımı RECIPIENT_FIELD'ı kaybetmez.
-  const stored = recipeStore.normalizeRecipe({ ...draft, id: 'r1' }, 'u1');
-  assert.equal(stored.ai.definition.actions[0].RECIPIENT_FIELD, '[Üretici]');
+/* 2026-12: "Automation Code" dili kaldırıldı; aynı istek artık LCW AI planı
+   olarak gelir ve sunucuda derlenir. Korunan davranış aynıdır: e-posta
+   üreticiye göre bölünebilir ve alıcı alanı sessizce kaybolmaz. */
+const PLAN = {
+  name: 'Bu haftanın yüklemeleri', source: 'orders',
+  schedule: { mode: 'weekly', weekdays: [1], time: '09:00' },
+  filters: [{ field: 'Ex-Factory', op: 'within_days', from: 0, to: 6 }],
+  action: { type: 'email', to: 'manufacturer', subject: 'Bu haftanın yüklemeleri' },
+};
+const KEYS = ['Order Code', 'Manufacturer', 'Ex-factory'];
+const ctx = (extra = {}) => ({
+  keys: KEYS, distinct: () => null, emailGroups: [], selfEmail: '', request: 'x',
+  resolveKey: (field, list, source) => fieldCheck.resolveKey(field, list, source),
+  recipientKey: (list, source) => { for (const name of ['Manufacturer', 'Üretici']) { const hit = fieldCheck.resolveKey(name, list, source); if (hit) return hit.key; } return ''; },
+  ...extra,
 });
 
-test('validator rejects a missing, ambiguous or unknown recipient field', () => {
-  const model = registry.getCapabilityModel();
-  const without = language.parse(CODE.replace('    RECIPIENT_FIELD [Üretici]\n', ''));
-  assert.match(language.validate(without, model).errors.join(' '), /RECIPIENT_GROUP veya RECIPIENT_FIELD/);
-  const both = language.parse(CODE.replace('    RECIPIENT_FIELD [Üretici]', '    RECIPIENT_FIELD [Üretici]\n    RECIPIENT_GROUP ASK_USER'));
-  assert.match(language.validate(both, model).errors.join(' '), /birlikte/);
-  const unknown = language.parse(CODE.replace('[Üretici]', '[Olmayan Alan]'));
-  assert.match(language.validate(unknown, model).errors.join(' '), /Bilinmeyen alan/);
+test('LCW AI planı e-postayı üreticiye göre bölebilir (recipientMode field)', () => {
+  const out = plan.compile(PLAN, ctx());
+  assert.equal(out.ok, true, JSON.stringify(out.issues));
+  assert.equal(out.recipe.email.recipientMode, 'field');
+  assert.equal(out.recipe.email.recipientField, 'Manufacturer');
+  assert.equal(out.recipe.email.groupId, '');
+  assert.equal(out.recipe.schedule.mode, 'weekly');
+  // Kayıt deposu alıcı alanını kaybetmez.
+  const stored = recipeStore.normalizeRecipe({ ...out.recipe, id: 'r1' }, 'u1');
+  assert.equal(stored.email.recipientMode, 'field');
+  assert.equal(stored.email.recipientField, 'Manufacturer');
 });
 
-test('AI prompt no longer claims the recipient can only be a fixed group', () => {
-  const prompt = assistant.buildAutomationPrompt({ lang: 'tr', source: 'orders', request: 'x', model: registry.getCapabilityModel() });
-  assert.match(prompt, /RECIPIENT_FIELD \[Üretici\]/);
-  assert.match(prompt, /RECIPIENT_GROUP ASK_USER/);
-  assert.doesNotMatch(prompt, /her zaman RECIPIENT_GROUP ASK_USER yaz/);
-  const en = assistant.buildAutomationPrompt({ lang: 'en', source: 'orders', model: registry.getCapabilityModel() });
-  assert.match(en, /RECIPIENT_FIELD \[Manufacturer\]/);
+test('alıcı alanı yoksa ya da grup bilinmiyorsa plan kurulmaz, soru sorulur', () => {
+  const noField = plan.compile(PLAN, ctx({ keys: ['Order Code', 'Ex-factory'], recipientKey: () => '' }));
+  assert.equal(noField.ok, false);
+  assert.ok(noField.issues.some(issue => issue.kind === 'recipient_field_missing'));
+  const group = plan.compile({ ...PLAN, action: { type: 'email', to: 'group', group: 'Olmayan' } }, ctx({ emailGroups: [{ id: 'g1', name: 'Planlama' }] }));
+  assert.equal(group.ok, false);
+  assert.deepEqual(group.issues.map(issue => issue.kind), ['email_group']);
+});
+
+test('LCW AI kuralları alıcının yalnız sabit grup olabileceğini söylemez', () => {
+  const prompt = prompts.buildPrompt({ source: 'automations', task: 'Her pazartesi bu haftanın yüklemelerini üreticilere gönder', lang: 'tr', context: { today: '2026-12-14', emailGroups: [] } });
+  const text = typeof prompt === 'string' ? prompt : prompt.prompt;
+  assert.match(text, /to="manufacturer" splits the records per responsible manufacturer/);
+  assert.match(text, /Never put email addresses in the plan/);
+  assert.doesNotMatch(text, /RECIPIENT_GROUP ASK_USER/);
 });
 
 test('server address book reads manufacturer cards and splits per responsible manufacturer', () => {

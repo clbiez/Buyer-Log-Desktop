@@ -19,22 +19,41 @@ function getField(row, field) {
   const found = Object.keys(row || {}).find(name => name.toLocaleLowerCase('tr-TR') === wanted);
   return found ? row[found] : undefined;
 }
+/* Tarih karşılaştırması. Date.parse "20.09.2026"yı tanımaz (NaN) ve
+   "01/02/2026"yı ABD sırasıyla 2 Ocak okur; Türkçe veride bu 1 Şubat'tır.
+   Sonuç: "@today+7d" gibi göreli tarih koşulu bu biçimdeki alanlarda metin
+   olarak karşılaştırılıp sessizce yanlış satır seçiyordu. Gün-önce biçim,
+   eski otomasyon dilinin dateOnly kuralıyla aynı şekilde UTC gün olarak okunur. */
+const DAY_FIRST_DATE = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:$|[\sT])/;
+function dateValue(value) {
+  const raw = String(value);
+  const match = DAY_FIRST_DATE.exec(raw.trim());
+  if (match) {
+    const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+    const at = Date.UTC(year, month - 1, day), check = new Date(at);
+    return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? at : NaN;
+  }
+  return Date.parse(raw);
+}
 function listValues(raw) {
   if (Array.isArray(raw)) return raw.map(text).filter(Boolean);
   return String(raw == null ? '' : raw).split(/[\n,;|]+/).map(text).filter(Boolean);
 }
-const SUPPORTED_OPERATORS = Object.freeze(['eq', 'neq', 'contains', 'starts_with', 'in', 'not_in', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte']);
+const SUPPORTED_OPERATORS = Object.freeze(['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'in', 'not_in', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte']);
 function compare(leftRaw, operator, rightRaw) {
   const left = comparable(leftRaw), right = comparable(rightRaw), l = text(left), r = text(right);
   const ln = Number(left), rn = Number(right);
   const bothNumbers = left !== '' && right !== '' && Number.isFinite(ln) && Number.isFinite(rn);
-  const ld = Date.parse(String(left)), rd = Date.parse(String(right));
+  const ld = dateValue(left), rd = dateValue(right);
   const bothDates = !bothNumbers && Number.isFinite(ld) && Number.isFinite(rd);
   const cmp = bothNumbers ? (ln === rn ? 0 : ln > rn ? 1 : -1) : bothDates ? (ld === rd ? 0 : ld > rd ? 1 : -1) : l.localeCompare(r, 'tr-TR', { numeric: true, sensitivity: 'base' });
   switch (operator) {
     case 'eq': case 'equals': case '=': case '==': case '===': return l === r;
     case 'neq': case 'not_equals': case '!=': case '<>': case '!==': return l !== r;
     case 'contains': return l.includes(r);
+    /* "içermesin" — doğal dille kurulan otomasyonda sık istenen olumsuz arama
+       ("açıklamasında İPTAL geçmeyenler"). Eksikliği modeli yanlış operatöre itiyordu. */
+    case 'not_contains': return !l.includes(r);
     case 'starts_with': return l.startsWith(r);
     case 'in': return listValues(rightRaw).includes(l);
     /* 'in' vardı ama olumsuzu yoktu; model "not in" yazıp hata alıyordu.

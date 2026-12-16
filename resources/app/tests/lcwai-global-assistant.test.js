@@ -35,8 +35,15 @@ test('Knowledge: formül, kural ve otomasyon bilgisi GERÇEK motorlardan türeti
   assert.match(rules, /Teslimat sonucu/);
   assert.match(rules, /ALAN ANLAMLARI[\s\S]*yetişme sonucu/, 'alan anlamları cp-rules-engine DERIVED_FIELDS.meaning kaynaklı');
   const automations = knowledge.moduleKnowledge('automations', 'en');
-  assert.match(automations, /BUYERLOG_AUTOMATION/);
-  assert.match(automations, /SEND_EMAIL/, 'eylemler ai-capability-registry kaynaklı');
+  // Otomasyon bilgisi veri kataloğudur: değerler cp-automation, alanlar ai-capability-registry kaynaklı.
+  const cpAutomation = require('../server/lib/cp-automation');
+  for (const [field, values] of Object.entries(cpAutomation.VALUE_LABELS)) {
+    assert.ok(automations.includes(field), field);
+    for (const value of values) assert.ok(automations.includes(value), field + ' → ' + value);
+  }
+  assert.match(automations, /## source "cp"[\s\S]*Ex-Factory \(date\)/, 'kaynak alanları ai-capability-registry kaynaklı');
+  // Eski "Automation Code" DSL'i (BUYERLOG_AUTOMATION / SEND_EMAIL) artık öğretilmez.
+  assert.doesNotMatch(automations, /BUYERLOG_AUTOMATION|SEND_EMAIL/);
   for (const key of Object.keys(knowledge.MODULES)) assert.ok(knowledge.moduleKnowledge(key, 'tr').length <= knowledge.MODULE_BUDGET_CHARS + 1, key);
   assert.match(knowledge.KNOWLEDGE_VERSION, /^\d{4}-\d{2}-\d{2}\.\d+$/);
 });
@@ -163,7 +170,9 @@ test('navigasyon: LCW AI bağımsız modül (sol menü + üst çubuk), lazy yük
 });
 
 test('genel ve bağlama özel AI aynı motoru kullanır; bağlama özel alanlar duruyor', () => {
-  for (const file of ['public/formula-columns.js', 'public/cp-overview-assistant.js', 'public/ai-automation-import.js']) assert.match(read(file), /AI\.mountAssistant\(host, \{/, file);
+  for (const file of ['public/formula-columns.js', 'public/cp-overview-assistant.js']) assert.match(read(file), /AI\.mountAssistant\(host, \{/, file);
+  // Otomasyon oluşturucu kendi sohbet kutusunu çizer ama aynı LCW AI motorunu (BuyerLogAI.ask, source automations) kullanır.
+  assert.match(read('public/automation-composer.js'), /AI\.ask\(\{ source: 'automations'/);
   const routes = read('server/routes/lcwai-routes.js');
   assert.match(routes, /engineOf\(\)\.chat\(owner/);
   assert.match(routes, /engineOf\(\)\.ask\(owner/);

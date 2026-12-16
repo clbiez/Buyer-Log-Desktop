@@ -781,11 +781,8 @@ const emailGroupsStore = require('./lib/email-groups-store');
 
 const automationRecipeStore = require('./lib/automation-recipe-store');
 const aiCapabilityRegistry = require('./lib/ai-capability-registry');
-const automationLanguage = require('./lib/automation-language');
 const manufacturerCards = require('../public/manufacturer-cards-engine.js');
-const aiGuideGenerator = require('./lib/ai-guide-generator');
-const aiAutomationCompiler = require('./lib/ai-automation-compiler');
-const aiAutomationCompatibility = require('./lib/ai-automation-compatibility');
+const automationPlan = require('./lib/automation-plan');
 const backlogAutomation = require('./lib/backlog-automation');
 const cpAutomation = require('./lib/cp-automation');
 const automationEmail = require('./lib/automation-email');
@@ -2873,7 +2870,7 @@ function automationError(res, err, fallback) {
   res.status(Number(err && err.statusCode) || 500).json({ error: message, code: err && err.code || 'AUTOMATION_ERROR', details });
 }
 
-const automationDefinition=require('./lib/automation-definition-service').createAutomationDefinition({automationRecipeStore,agentBrowserConnector,automationLanguage,aiCapabilityRegistry,aiAutomationCompatibility});
+const automationDefinition=require('./lib/automation-definition-service').createAutomationDefinition({automationRecipeStore,agentBrowserConnector});
 function automationNormalizePayload(value,ownerId=''){return automationDefinition.normalize(value,ownerId);}
 function automationPublicFieldName(name){
   const text=String(name==null?'':name).trim();
@@ -3109,6 +3106,10 @@ async function automationSourceRows(ownerId, profile, source, recipe, assertAuth
 async function automationDataset(ownerId, profile, recipe, assertAuthority=null) {
   assertAuthority ||= createAutomationAuthority(ownerId,profile,recipe,{allowDisabled:true});
   profile=assertAuthority()||profile;
+  /* Eski AI kod koşulları birebir filtreye çevrilemediyse (automation-legacy-ai)
+     kayıt kapatılmıştı. Kullanıcı yeniden açsa bile koşulları gözden geçirip
+     onaylamadan çalışmaz: eksik koşul, daha fazla satır = yanlış alıcı demektir. */
+  if (recipe && recipe.ai && recipe.ai.status === 'needs_review') throw Object.assign(new Error('Bu otomasyon eski AI kod biçimiyle kurulmuştu ve koşulları otomatik çevrilemedi. Düzenle ekranında koşulları kontrol edip onaylayın.'), { code:'AUTOMATION_LEGACY_REVIEW_REQUIRED', statusCode:409 });
   if (!recipe || recipe.source === 'manual') return { total:1, matched:1, items:null, sample:[], change:{configured:false,baselineReady:false,fields:[]}, changeBaseline:null };
   let rows = await automationSourceRows(ownerId, profile, recipe.source, recipe, assertAuthority);
   let joinMeta = null;
@@ -3129,12 +3130,8 @@ async function automationDataset(ownerId, profile, recipe, assertAuthority=null)
   if(fieldError)throw fieldError;
   const checkedRecipe=fieldCheck.filters===recipe.filters?recipe:{...recipe,filters:fieldCheck.filters};
   const baseline=automationRecipeStore.changeBaselineForRecipe(ownerId,recipe.id),filtered=automationApplyFilters(rows,checkedRecipe,baseline);
-  const aiDefinition = recipe.ai && recipe.ai.definition && typeof recipe.ai.definition === 'object' ? recipe.ai.definition : null;
-  const aiMatched = aiDefinition && Array.isArray(aiDefinition.conditions) && aiDefinition.conditions.length
-    ? filtered.matched.filter(row => automationLanguage.evaluateConditions(aiDefinition.conditions, row, aiDefinition.source || recipe.source))
-    : filtered.matched;
-  const items = aiMatched.slice(0, Math.max(1, Math.min(200, Number(recipe.limit) || 50)));
-  return { total:rows.length, matched:aiMatched.length, items, sample:items.slice(0,5), join:joinMeta, change:filtered.change, changeBaseline:automationNextChangeBaseline(rows,checkedRecipe,baseline,items,filtered.change.baselineReady), fieldCheck:{remapped:fieldCheck.remapped,missing:fieldCheck.missing} };
+  const items = filtered.matched.slice(0, Math.max(1, Math.min(200, Number(recipe.limit) || 50)));
+  return { total:rows.length, matched:filtered.matched.length, items, sample:items.slice(0,5), join:joinMeta, change:filtered.change, changeBaseline:automationNextChangeBaseline(rows,checkedRecipe,baseline,items,filtered.change.baselineReady), fieldCheck:{remapped:fieldCheck.remapped,missing:fieldCheck.missing} };
 }
 const AUTOMATION_EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function automationEmailGroupId(name,email){
@@ -3232,11 +3229,14 @@ function automationPreviewCacheTake(token,ownerId,recipe){
   if(item.expiresAt<=Date.now()||item.recipeId!==String(recipe&&recipe.id||'')||item.revision!==(Number(recipe&&recipe.revision)||0)||item.recipeStamp!==crypto.createHash('sha256').update(JSON.stringify(recipe)).digest('hex')||item.authorityStamp!==automationAuthorityStamp(userAccess.profileById(ownerId))||item.orderAuthority!==userAccess.orderAuthorityToken?.())return null;
   return item.data;
 }
+function automationSelfEmail(ownerId){
+  const email=String(userAccess.profileById(ownerId)?.email||'').trim().toLowerCase();
+  return AUTOMATION_EMAIL_RE.test(email)?email:'';
+}
 function automationState(ownerId, profile=null) {
-  const state = automationRecipeStore.stateForOwner(ownerId), browser = agentBrowserSettings.publicSettings(), capabilityModel = aiCapabilityRegistry.getCapabilityModel();
-  state.recipes = state.recipes.map(recipe => ({ ...recipe, aiCompatibility: aiAutomationCompatibility.check(recipe, capabilityModel) }));
+  const state = automationRecipeStore.stateForOwner(ownerId), browser = agentBrowserSettings.publicSettings();
   state.emailGroups=automationEmailGroupsForOwner(ownerId);
-  return { ...state, capabilities: { appVersion: capabilityModel.appVersion, automationLanguageVersion: capabilityModel.automationLanguageVersion, capabilitySchemaVersion: capabilityModel.capabilitySchemaVersion, capabilityHash: capabilityModel.capabilityHash }, canConfigure:Boolean(profile && String(profile.role || '').trim().toLowerCase() === 'moderator'), browser:{ ...browser, canConfigure:Boolean(profile && String(profile.role || '').trim().toLowerCase() === 'moderator'), managedPort:agentBrowserConnector.managedCdpPort() } };
+  return { ...state, canEmailSelf:Boolean(automationSelfEmail(ownerId)), canConfigure:Boolean(profile && String(profile.role || '').trim().toLowerCase() === 'moderator'), browser:{ ...browser, canConfigure:Boolean(profile && String(profile.role || '').trim().toLowerCase() === 'moderator'), managedPort:agentBrowserConnector.managedCdpPort() } };
 }
 function automationSteps(recipe) {
   const steps=(recipe.steps||[]).map((step,index)=>{
@@ -3308,77 +3308,144 @@ async function automationRunAppActions(ownerId,profile,recipe,dryRun,assertAutho
   }
   return {results,uiActions};
 }
-const automationExecutor=require('./lib/automation-execution-service').createAutomationExecutor({automationDataset,automationAnalyze,automationRunAppActions,automationSteps,agentBrowserConnector,automationSplitRecipients,automationEmailGroup,automationEmail,backlogAutomation,createAuthorityGuard:createAutomationAuthority});
+/* Bildirimde gösterilen kısa kayıt etiketi: sipariş kodu · model · üretici.
+   Kanonik kayıttan okunur (ham başlık eşlemesi yok); bağlanmamış kaynakta ilk
+   iki dolu alan kullanılır. */
+function automationNoticeRow(row,source){
+  if(!row||typeof row!=='object')return null;
+  const read=id=>{try{const value=canonicalFields.value(row,source,id);return value==null?'':String(value).trim();}catch(_){return '';}};
+  let parts=[read('orderCode'),read('modelName'),read('manufacturer')].filter(Boolean);
+  if(!parts.length)parts=Object.entries(row).filter(([key,value])=>automationPublicFieldName(key)&&value!=null&&String(value).trim()&&typeof value!=='object').slice(0,2).map(([,value])=>String(value).trim());
+  return parts.join(' · ').slice(0,160)||null;
+}
+function automationSignalNotice(ownerId,result){
+  if(!result||!result.notice)return;
+  try{liveEvents.notifyChange('automation-notices',null,{ownerId:String(ownerId||'')});}catch(err){logRuntimeFailure('automationNoticeSignal',err);}
+}
+const automationExecutor=require('./lib/automation-execution-service').createAutomationExecutor({automationDataset,automationAnalyze,automationRunAppActions,automationSteps,agentBrowserConnector,automationSplitRecipients,automationEmailGroup,automationEmail,backlogAutomation,createAuthorityGuard:createAutomationAuthority,automationSelfEmail,automationNoticeRow});
 async function automationExecute(ownerId,profile,recipe,options={}) { return automationExecutor(ownerId,profile,recipe,options); }
-function automationAiRequest(code) {
-  const raw = String(code == null ? '' : code);
-  if (raw.length > 120000) throw Object.assign(new Error('Automation Code 120000 karakter sınırını aşamaz.'), { code: 'AI_AUTOMATION_CODE_TOO_LARGE', statusCode: 413 });
-  let parsed;
-  try { parsed = automationLanguage.parse(raw); }
-  catch (error) { error.statusCode = Number(error.statusCode) || 400; throw error; }
-  const validation = automationLanguage.validate(parsed, aiCapabilityRegistry.getCapabilityModel());
-  if (!validation.ok) {
-    const error = Object.assign(new Error('Automation Code doğrulama hataları içeriyor.'), { code: 'AI_AUTOMATION_VALIDATION_FAILED', statusCode: 422 });
-    error.details = { validation };
-    throw error;
-  }
-  return { parsed, validation };
-}
-function automationAiPreviewRows(rows, parsed, validation) {
-  const list = Array.isArray(rows) ? rows : [];
-  const matched = list.filter(row => automationLanguage.evaluateConditions(parsed.conditions, row, parsed.source));
-  const safeRows = matched.slice(0, 20).map(row => Object.fromEntries(Object.entries(row || {}).filter(([key]) => automationPublicFieldName(key)).slice(0, 40).map(([key, value]) => [key, value == null || ['string','number','boolean'].includes(typeof value) ? value : String(value)])));
-  return { source: parsed.source, total: list.length, matched: matched.length, sample: safeRows, requiredInputs: validation.requiredInputs, actions: parsed.actions.map(action => action.type) };
-}
-function automationAiPreviewSourceRows(ownerId, profile, source) {
+function automationPlanSourceRows(ownerId, profile, source) {
   const timeoutMs = String(source || '').toLowerCase() === 'intake' ? 180000 : 30000;
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(Object.assign(new Error('Kaynak verisi ön izleme için zamanında yanıt vermedi. Bağlantıyı veya mevcut önbelleği kontrol edin.'), { code: 'AI_AUTOMATION_PREVIEW_TIMEOUT', statusCode: 504 })), timeoutMs);
+    timer = setTimeout(() => reject(Object.assign(new Error('Kaynak verisi ön izleme için zamanında yanıt vermedi. Bağlantıyı veya mevcut önbelleği kontrol edin.'), { code: 'AUTOMATION_PLAN_PREVIEW_TIMEOUT', statusCode: 504 })), timeoutMs);
   });
   return Promise.race([automationSourceRows(ownerId, profile, source, null), timeout]).finally(() => clearTimeout(timer));
 }
 app.get('/api/automations', userAccess.requireArea('automations'), (req,res) => res.set('Cache-Control','no-store').json(automationState(req.currentUser.id, req.currentUser)));
-app.get('/api/automations/ai/capabilities', userAccess.requireArea('automations'), (req,res) => {
-  const model = aiCapabilityRegistry.getCapabilityModel();
-  res.set('Cache-Control','no-store').json({ ok:true, model });
-});
-app.get('/api/automations/ai/guide', userAccess.requireArea('automations'), (req,res) => {
-  const model = aiCapabilityRegistry.getCapabilityModel();
-  res.type('text/markdown').set('Content-Disposition','attachment; filename="Buyer-Log-AI-Guide.md"').send(aiGuideGenerator.generateGuide(model));
-});
-app.post('/api/automations/ai/analyze', userAccess.requireArea('automations'), express.json({limit:'256kb'}), (req,res) => {
-  try {
-    const { parsed, validation } = automationAiRequest(req.body && req.body.code);
-    res.json({ ok:true, parsed, validation, capabilities:{ appVersion:APP_VERSION, capabilityHash:validation.capabilityHash } });
-  } catch (err) { automationError(res,err,'Automation Code analiz edilemedi.'); }
-});
-app.post('/api/automations/ai/preview', userAccess.requireArea('automations'), express.json({limit:'256kb'}), async (req,res) => {
-  try {
-    const { parsed, validation } = automationAiRequest(req.body && req.body.code);
-    const rows = await automationAiPreviewSourceRows(req.currentUser.id, req.currentUser, parsed.source);
-    res.json({ ok:true, preview:automationAiPreviewRows(rows, parsed, validation) });
-  } catch (err) { automationError(res,err,'Automation Code ön izlemesi oluşturulamadı.'); }
-});
-app.post('/api/automations/ai/import', userAccess.requireArea('automations'), express.json({limit:'256kb'}), (req,res) => {
-  try {
-    const { parsed, validation } = automationAiRequest(req.body && req.body.code);
-    const resolutions = req.body && req.body.resolutions && typeof req.body.resolutions === 'object' ? req.body.resolutions : {};
-    const requestedGroup = String(resolutions.emailGroupId || '').trim();
-    if (validation.requiredInputs.includes('EMAIL_GROUP')) {
-      const group = automationEmailGroupsForOwner(req.currentUser.id).find(item => item.id === requestedGroup);
-      if (!group) {
-        const error = Object.assign(new Error('Taslağı oluşturmak için bir e-posta grubu seçin.'), { code:'AI_AUTOMATION_INPUT_REQUIRED', statusCode:422 });
-        error.details = { requiredInputs:validation.requiredInputs, emailGroups:automationEmailGroupsForOwner(req.currentUser.id).map(group => ({ id:group.id, name:group.name })) };
-        throw error;
-      }
+/* ===================================================================
+   "NE OLSUN?" — KONUŞARAK OTOMASYON
+   Kullanıcı isteğini doğal dille yazar; LCW AI (istemcide, şirket içi tek AI
+   yolu) bunu küçük bir JSON planına çevirir. Sunucu planı ÇALIŞTIRMAZ:
+   server/lib/automation-plan.js ile gerçek veriye karşı denetler, eksik/yanlış
+   olanı seçenekli soru olarak döndürür ve ancak kullanıcı "Kur" dediğinde
+   normal bir otomasyon kaydı olarak saklar. AI önerisi deterministik
+   doğrulama + kullanıcı onayı olmadan uygulanmaz.
+   =================================================================== */
+const AUTOMATION_PLAN_DISTINCT_LIMIT=120;
+function automationPlanInput(req){
+  const body=req.body&&typeof req.body==='object'?req.body:{};
+  let plan=body.plan;
+  if(typeof plan==='string'){try{plan=JSON.parse(plan);}catch(_){plan=null;}}
+  if(JSON.stringify(plan==null?null:plan).length>20000)throw Object.assign(new Error('Plan çok büyük.'),{code:'AUTOMATION_PLAN_TOO_LARGE',statusCode:413});
+  return {plan,request:String(body.request||'').trim().slice(0,2000),lang:body.lang==='en'?'en':'tr'};
+}
+function automationPlanKnownValues(rows){
+  const cache=new Map(),extra=cpAutomation.VALUE_LABELS||{};
+  return key=>{
+    if(cache.has(key))return cache.get(key);
+    const seen=new Map();let numeric=0,dates=0,overflow=false;
+    for(const row of rows){
+      const value=automationComparableValue(automationFieldValue(row,key)).trim();if(!value)continue;
+      const lower=value.toLocaleLowerCase('tr-TR');if(seen.has(lower))continue;
+      seen.set(lower,value);if(Number.isFinite(Number(value.replace(',','.'))))numeric++;else if(/^\d{4}-\d{2}-\d{2}|^\d{1,2}[./]\d{1,2}[./]\d{4}/.test(value))dates++;
+      if(seen.size>AUTOMATION_PLAN_DISTINCT_LIMIT){overflow=true;break;}
     }
-    const compiled = aiAutomationCompiler.compile(parsed, validation, { sourceCode:String(req.body && req.body.code || ''), emailGroupId:requestedGroup });
-    const normalized = automationNormalizePayload(compiled, req.currentUser.id);
-    const saved = automationRecipeStore.createRecipe(req.currentUser.id, normalized);
-    userAccess.appendAudit(req.currentUser,'AUTOMATION_AI_IMPORT',saved.result.id,{name:saved.result.name,source:saved.result.source,actions:parsed.actions.map(action => action.type),enabled:false});
-    res.status(201).json({ ok:true, recipe:saved.result, state:automationState(req.currentUser.id,req.currentUser) });
-  } catch (err) { automationError(res,err,'AI otomasyon taslağı oluşturulamadı.'); }
+    /* Sayı/tarih alanında ya da çok değerli alanda değer denetimi yapılmaz:
+       "kalan gün = 3" bugün hiçbir satırda olmasa da yarın olabilir. Denetim
+       durum/üretici/öncelik gibi sınırlı değer kümelerinde anlamlıdır. */
+    let out=null;
+    if(!overflow&&seen.size&&numeric+dates<seen.size/2)out=[...new Set([...seen.values(),...(Array.isArray(extra[key])?extra[key]:[])])];
+    cache.set(key,out);return out;
+  };
+}
+async function automationPlanCompile(ownerId,profile,input){
+  const source=String(input.plan&&input.plan.source||'').trim().toLowerCase();
+  let rows=[];
+  if(automationPlan.SOURCES.includes(source)&&source!=='intake')rows=await automationPlanSourceRows(ownerId,profile,source);
+  const keys=automationFieldCheck.presentKeys(rows).filter(automationPublicFieldName);
+  const groups=automationEmailGroupsForOwner(ownerId).map(group=>({id:group.id,name:group.name}));
+  const compiled=automationPlan.compile(input.plan,{
+    keys,source,request:input.request,emailGroups:groups,selfEmail:automationSelfEmail(ownerId),
+    resolveKey:(field,list,src)=>automationFieldCheck.resolveKey(field,list,src),
+    distinct:automationPlanKnownValues(rows),
+    recipientKey:list=>{for(const name of ['Manufacturer','Üretici','Sorumlu Üretici']){const hit=automationFieldCheck.resolveKey(name,list,source);if(hit&&manufacturerCards.isManufacturerField(name))return hit.key;}return '';}, // i18n-ignore — kanonik üretici başlıkları
+  });
+  if(compiled.recipe&&compiled.recipe.purpose==='notify')compiled.recipe.email.languageMode=input.lang;
+  return {compiled,rows,keys};
+}
+function automationPlanPreview(ownerId,compiled,rows){
+  const recipe=compiled.recipe;if(!recipe)return null;
+  const filtered=automationApplyFilters(rows,recipe,null),matched=filtered.matched;
+  let columns=(recipe.email&&recipe.email.reportFields||[]).slice(0,6);
+  if(!columns.length){
+    const keys=Object.keys(rows[0]||{}).filter(automationPublicFieldName);
+    for(const id of ['orderCode','modelName','manufacturer']){const hit=keys.find(key=>canonicalFields.canonicalId(recipe.source,key)===id);if(hit&&!columns.includes(hit))columns.push(hit);}
+    for(const rule of recipe.filters)if(rule.field&&!columns.includes(rule.field)&&columns.length<6)columns.push(rule.field);
+  }
+  const sample=matched.slice(0,5).map(row=>Object.fromEntries(columns.map(key=>[key,automationComparableValue(automationFieldValue(row,key))])));
+  const preview={total:rows.length,matched:matched.length,limit:recipe.limit,columns,sample,change:filtered.change};
+  if(recipe.purpose==='email'){
+    const email=recipe.email||{};
+    if(email.recipientMode==='field'&&matched.length){
+      try{const split=automationSplitRecipients(matched,recipe,ownerId);preview.recipients={mode:'field',groups:split.resolved.map(part=>({name:part.value,rows:part.rows.length})).slice(0,30),unresolved:split.unresolved.slice(0,30)};}
+      catch(err){preview.recipients={mode:'field',error:err.message};}
+    }else if(email.groupId){
+      const group=automationEmailGroupsForOwner(ownerId).find(item=>item.id===email.groupId);
+      preview.recipients={mode:'group',groups:group?[{name:group.name,addresses:(group.to||[]).length}]:[]};
+    }
+  }
+  return preview;
+}
+app.post('/api/automations/plan/check', userAccess.requireArea('automations'), express.json({limit:'64kb'}), async (req,res) => {
+  try{
+    const input=automationPlanInput(req),{compiled,rows}=await automationPlanCompile(req.currentUser.id,req.currentUser,input);
+    const preview=compiled.ok?automationPlanPreview(req.currentUser.id,compiled,rows):null;
+    res.set('Cache-Control','no-store').json({ok:compiled.ok,issues:compiled.issues,notes:compiled.notes,recipe:compiled.recipe,preview,canEmailSelf:Boolean(automationSelfEmail(req.currentUser.id))});
+  }catch(err){automationError(res,err,'Plan denetlenemedi.');}
+});
+app.post('/api/automations/plan/create', userAccess.requireArea('automations'), express.json({limit:'64kb'}), async (req,res) => {
+  try{
+    const input=automationPlanInput(req),{compiled}=await automationPlanCompile(req.currentUser.id,req.currentUser,input);
+    if(!compiled.ok)throw Object.assign(new Error('Plan eksik ya da veride karşılığı olmayan bilgi içeriyor; önce soruları yanıtlayın.'),{code:'AUTOMATION_PLAN_INCOMPLETE',statusCode:422,details:{issues:compiled.issues}});
+    const recipe={...compiled.recipe,ai:{origin:'ai_plan',status:'active',request:input.request,plan:input.plan}};
+    /* "Kur ve başlat" bir sonraki zamanda çalışır: kuruluş anından önceki bir
+       tetik (bugün 09:00, saat 10:00'da kurulunca) ne hemen çalıştırılır ne de
+       "kaçırıldı" diye sorulur. Aralık kipinde ilk çalışma N saat sonradır;
+       hemen sonuç isteyen "Şimdi çalıştır"ı kullanır. */
+    if(recipe.schedule.enabled){
+      const now=new Date(),due=automationScheduleService.automationDueOccurrence(recipe,now,null);
+      if(due)recipe.schedule.lastKey=due.key;
+      if(recipe.schedule.mode==='interval')recipe.schedule.lastRunAt=now.toISOString();
+    }
+    const normalized=automationNormalizePayload(recipe,req.currentUser.id),saved=automationRecipeStore.createRecipe(req.currentUser.id,normalized);
+    userAccess.appendAudit(req.currentUser,'AUTOMATION_AI_CREATE',saved.result.id,{name:saved.result.name,purpose:saved.result.purpose,source:saved.result.source,filters:saved.result.filters.length,schedule:saved.result.schedule.mode});
+    res.status(201).json({ok:true,recipe:saved.result,state:automationState(req.currentUser.id,req.currentUser)});
+  }catch(err){automationError(res,err,'Otomasyon kurulamadı.');}
+});
+/* Bildirim akışı: "bana haber ver" çalışmalarının sonucu (run.result.notice).
+   Ayrı bir depo tutulmaz; zil ve İstisna Kutusu aynı listeyi okur. */
+app.get('/api/automations/notices', userAccess.requireArea('automations'), (req,res) => {
+  try{
+    const since=Date.now()-30*86400000,ownerId=req.currentUser.id,store=automationRecipeStore.loadStore();
+    const notices=store.runs.filter(run=>run.ownerId===ownerId&&run.result&&run.result.notice&&!run.dryRun&&Date.parse(run.finishedAt||run.updatedAt||run.createdAt)>=since).slice(0,50).map(run=>({
+      runId:run.id,recipeId:run.recipeId,recipeName:run.recipeName,at:run.finishedAt||run.updatedAt||run.createdAt,trigger:run.trigger,status:run.status,
+      message:String(run.result.notice.message||''),matched:Number(run.result.notice.matched)||0,channels:Array.isArray(run.result.notice.channels)?run.result.notice.channels:[],
+      sample:Array.isArray(run.result.notice.sample)?run.result.notice.sample.slice(0,5):[],summary:Array.isArray(run.result.notice.summary)?run.result.notice.summary.slice(0,5):[],
+      emailDraft:run.result.notice.emailDraft||'',emailSkipped:run.result.notice.emailSkipped||'',
+    }));
+    res.set('Cache-Control','no-store').json({ok:true,notices});
+  }catch(err){automationError(res,err,'Bildirimler okunamadı.');}
 });
 app.get('/api/automations/dataset-fields', userAccess.requireArea('automations'), async (req,res) => {
   try {
@@ -3413,7 +3480,7 @@ app.post('/api/automations/recipes/:id/preview', userAccess.requireArea('automat
   try{const recipe=automationRecipeStore.recipeForOwner(req.currentUser.id,req.params.id);if(!recipe)return res.status(404).json({error:'Otomasyon bulunamadı.',code:'AUTOMATION_NOT_FOUND'});const assertAuthority=createAutomationAuthority(req.currentUser.id,req.currentUser,recipe,{request:req,allowDisabled:true});assertAuthority();const data=await automationDataset(req.currentUser.id,req.currentUser,recipe,assertAuthority);assertAuthority();if(recipe.source!=='manual'&&!data.matched&&!(data.change&&data.change.configured))throw Object.assign(new Error('Filtrelere uyan kayıt bulunamadı.'),{code:'AUTOMATION_NO_MATCH',statusCode:409});const run=automationRecipeStore.createRun(req.currentUser.id,recipe,{dryRun:true,source:recipe.source,matched:data.matched}).result;const result=await automationExecute(req.currentUser.id,req.currentUser,recipe,{dryRun:true,trigger:'manual',dataset:data,assertAuthority});if(data.fieldCheck)result.fieldCheck=data.fieldCheck;automationRecipeStore.updateRun(req.currentUser.id,run.id,{status:'dry_run',processed:result.willProcess||0,failed:0,result,message:'Dry Run başarılı.',finishedAt:new Date().toISOString()});userAccess.appendAudit(req.currentUser,'AUTOMATION_DRY_RUN',recipe.id,{name:recipe.name,purpose:recipe.purpose,source:recipe.source,matched:data.matched});const previewToken=automationPreviewCachePut(req.currentUser.id,recipe,data,assertAuthority.stamp);res.json({ok:true,preview:result,previewToken,state:automationState(req.currentUser.id,req.currentUser)});}catch(err){automationError(res,err,'Otomasyon ön izlemesi oluşturulamadı.');}
 });
 app.post('/api/automations/recipes/:id/run', userAccess.requireArea('automations'), express.json({limit:'16kb'}), async (req,res) => {
-  let run=null,recipe=null;try{recipe=automationRecipeStore.recipeForOwner(req.currentUser.id,req.params.id);if(!recipe)return res.status(404).json({error:'Otomasyon bulunamadı.',code:'AUTOMATION_NOT_FOUND'});if(recipe.enabled===false)throw Object.assign(new Error('Otomasyon devre dışı.'),{code:'AUTOMATION_DISABLED',statusCode:409});const assertAuthority=createAutomationAuthority(req.currentUser.id,req.currentUser,recipe,{request:req});assertAuthority();const cached=automationPreviewCacheTake(req.body&&req.body.previewToken,req.currentUser.id,recipe),data=cached||await automationDataset(req.currentUser.id,req.currentUser,recipe,assertAuthority);assertAuthority();if(recipe.source!=='manual'&&!data.matched&&!(data.change&&data.change.configured))throw Object.assign(new Error('Filtrelere uyan kayıt bulunamadı.'),{code:'AUTOMATION_NO_MATCH',statusCode:409});run=automationRecipeStore.createRun(req.currentUser.id,recipe,{dryRun:false,source:recipe.source,matched:data.matched,trigger:'manual'}).result;userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_START',recipe.id,{name:recipe.name,purpose:recipe.purpose,source:recipe.source,matched:data.matched});const result=await automationExecute(req.currentUser.id,req.currentUser,recipe,{dryRun:false,trigger:'manual',dataset:data,assertAuthority});if(result.changeBaseline&&!result.failed&&result.outcome!=='partial')automationRecipeStore.setChangeBaseline(req.currentUser.id,recipe.id,result.changeBaseline);const finished=automationRecipeStore.updateRun(req.currentUser.id,run.id,{status:result.outcome==='partial'?'partial':result.failed?'failed':'completed',processed:Number(result.processed)||0,failed:Number(result.failed)||0,result,message:result.failed?`${result.failed} kayıt başarısız.`:'Otomasyon tamamlandı.',finishedAt:new Date().toISOString()}).result;userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_FINISH',recipe.id,{runId:run.id,processed:finished.processed,failed:finished.failed,status:finished.status});res.json({ok:!result.failed,result,run:finished,state:automationState(req.currentUser.id,req.currentUser)});}catch(err){if(run){try{automationRecipeStore.updateRun(req.currentUser.id,run.id,{status:'failed',message:err.message,failed:1,finishedAt:new Date().toISOString(),result:err.details||null});}catch(err2){logRuntimeFailure('automationUpdateRunFailed',err2);}userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_FAIL',recipe&&recipe.id||'',{runId:run.id,error:err.message,code:err.code||'AUTOMATION_FAILED'});}automationError(res,err,'Otomasyon çalıştırılamadı.');}
+  let run=null,recipe=null;try{recipe=automationRecipeStore.recipeForOwner(req.currentUser.id,req.params.id);if(!recipe)return res.status(404).json({error:'Otomasyon bulunamadı.',code:'AUTOMATION_NOT_FOUND'});if(recipe.enabled===false)throw Object.assign(new Error('Otomasyon devre dışı.'),{code:'AUTOMATION_DISABLED',statusCode:409});const assertAuthority=createAutomationAuthority(req.currentUser.id,req.currentUser,recipe,{request:req});assertAuthority();const cached=automationPreviewCacheTake(req.body&&req.body.previewToken,req.currentUser.id,recipe),data=cached||await automationDataset(req.currentUser.id,req.currentUser,recipe,assertAuthority);assertAuthority();if(recipe.source!=='manual'&&!data.matched&&!(data.change&&data.change.configured))throw Object.assign(new Error('Filtrelere uyan kayıt bulunamadı.'),{code:'AUTOMATION_NO_MATCH',statusCode:409});run=automationRecipeStore.createRun(req.currentUser.id,recipe,{dryRun:false,source:recipe.source,matched:data.matched,trigger:'manual'}).result;userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_START',recipe.id,{name:recipe.name,purpose:recipe.purpose,source:recipe.source,matched:data.matched});const result=await automationExecute(req.currentUser.id,req.currentUser,recipe,{dryRun:false,trigger:'manual',dataset:data,assertAuthority});if(result.changeBaseline&&!result.failed&&result.outcome!=='partial')automationRecipeStore.setChangeBaseline(req.currentUser.id,recipe.id,result.changeBaseline);const finished=automationRecipeStore.updateRun(req.currentUser.id,run.id,{status:result.outcome==='partial'?'partial':result.failed?'failed':'completed',processed:Number(result.processed)||0,failed:Number(result.failed)||0,result,message:result.failed?`${result.failed} kayıt başarısız.`:'Otomasyon tamamlandı.',finishedAt:new Date().toISOString()}).result;userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_FINISH',recipe.id,{runId:run.id,processed:finished.processed,failed:finished.failed,status:finished.status});automationSignalNotice(req.currentUser.id,result);res.json({ok:!result.failed,result,run:finished,state:automationState(req.currentUser.id,req.currentUser)});}catch(err){if(run){try{automationRecipeStore.updateRun(req.currentUser.id,run.id,{status:'failed',message:err.message,failed:1,finishedAt:new Date().toISOString(),result:err.details||null});}catch(err2){logRuntimeFailure('automationUpdateRunFailed',err2);}userAccess.appendAudit(req.currentUser,'AUTOMATION_RUN_FAIL',recipe&&recipe.id||'',{runId:run.id,error:err.message,code:err.code||'AUTOMATION_FAILED'});}automationError(res,err,'Otomasyon çalıştırılamadı.');}
 });
 
 /* v6.36 — Kaçırılan tetik uçları. Açılışta istemci pending-triggers'ı sorar;
@@ -6137,7 +6204,7 @@ app.post('/api/oab/report', userAccess.requireAnyArea('overview'), userAccess.re
    doğrudan LCW AI HTTP API'sine gider. */
 require('./routes/lcwai-routes')(app, { express, userAccess, outputTemplates: { load: loadAiOutputTemplates, add: addAiOutputTemplate, update: updateAiOutputTemplate, remove: deleteAiOutputTemplate } });
 
-const automationScheduledRunner=require('./lib/automation-scheduled-runner').createScheduledRunner({store:automationRecipeStore,scheduleOptions:automationScheduleOptions,dataset:automationDataset,execute:automationExecute,executor:{pid:process.pid,host:os.hostname(),instanceId:crypto.randomUUID()}});
+const automationScheduledRunner=require('./lib/automation-scheduled-runner').createScheduledRunner({store:automationRecipeStore,scheduleOptions:automationScheduleOptions,dataset:automationDataset,execute:automationExecute,onFinished:automationSignalNotice,executor:{pid:process.pid,host:os.hostname(),instanceId:crypto.randomUUID()}});
 
 const nativeOabBatchService = require('./lib/oab-batch-service').createOabBatchService({ensurePassConnected,fetchOabReportWithLoginRecovery,logRuntimeFailure,oabBatch,oabSessionStore,oabStaticMetadata,oabStore,redactSecrets,userAccess});
 require('./routes/oab-batch-routes')(app, {
@@ -10837,6 +10904,8 @@ liveEvents.setReloadAuthorizer((entry, event, meta) => {
     if (event.area === 'collection-permissions' && String(profile.id) === String(meta && meta.granteeId || '')) return true;
     return Boolean(userAccess.collectionAccessLevel(profile, ownerId));
   }
+  // Otomasyon bildirimi kişiseldir: yalnız otomasyonun sahibine gider.
+  if (event.area === 'automation-notices') return Boolean(event.ownerId) && String(profile.id) === String(event.ownerId);
   // Değersiz görsel kaydı sinyali yalnız model görseli gösteren alanlara gider.
   if (event.area === 'model-images') return ['koleksiyon', 'cp', 'orders'].some(area => userAccess.hasArea(profile, area));
   return true;

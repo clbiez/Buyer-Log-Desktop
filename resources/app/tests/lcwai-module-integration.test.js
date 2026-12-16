@@ -13,7 +13,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const CLIENT = read('public/lcwai-assistant.js');
 const FC = read('public/formula-columns.js');
 const CPA = read('public/cp-overview-assistant.js');
-const AUTO = read('public/ai-automation-import.js');
+const AUTO = read('public/automation-composer.js');
 const MENU = read('public/user-access-ui.js');
 const PERF = read('public/perf-runtime.js');
 
@@ -128,17 +128,20 @@ test('CP Kuralları entegrasyonu: ortak panel + kural motoru doğrulaması + Uyg
   assert.match(CPA, /L\('LCW AI’dan Destek Al', 'Get help from LCW AI'\)/);
 });
 
-test('Otomasyon entegrasyonu: ortak panel + sunucu DSL denetimi + Uygula → mevcut denetle/taslak akışı', () => {
-  const block = AUTO.slice(AUTO.indexOf('function mountLcwAi(modal)'), AUTO.indexOf('function install()'));
-  assert.match(block, /AI\.mountAssistant\(host, \{\s*source: 'automations'/);
-  assert.match(block, /A\.buildAutomationPrompt\(/);
-  assert.match(block, /availableTriggers:/);
-  assert.match(block, /availableActions:/);
-  assert.match(block, /AI\.pickField\(result, 'code'/);
-  assert.match(block, /api\('\/api\/automations\/ai\/analyze'/, 'öneri sunucudaki yetkili denetimden geçer');
-  assert.doesNotMatch(block, /\/api\/automations\/ai\/import/, 'panel taslak oluşturmaz; kullanıcı "Kapalı taslak oluştur" der');
-  assert.match(block, /onApply: code => \{[\s\S]*analyze\(modal\);/);
-  assert.match(AUTO, /tr\('LCW AI’dan Destek Al', 'Get help from LCW AI'\)/);
+test('Otomasyon entegrasyonu: aynı LCW AI motoru + sunucu plan denetimi + yalnız kullanıcı onayıyla kurulum', () => {
+  // Konuşarak otomasyon (2026-12): oluşturucu ortak motoru (BuyerLogAI.ask) kullanır;
+  // öneri sunucudaki deterministik denetimden geçer ve yalnız kullanıcı "Kur" derse kaydedilir.
+  const ask = AUTO.slice(AUTO.indexOf('async function askAi(task)'), AUTO.indexOf('async function check()'));
+  assert.match(ask, /AI\.ask\(\{ source: 'automations', task, context,/);
+  assert.match(ask, /await check\(\);/, 'plan önce sunucuda denetlenir');
+  assert.doesNotMatch(ask, /plan\/create|\/api\/automations\/recipes/, 'AI cevabı tek başına otomasyon kurmaz');
+  // Bağlama e-posta adresi değil yalnız grup ADI girer.
+  assert.match(ask, /emailGroups: groups\(\)\.map\(group => group\.name\)/);
+  assert.doesNotMatch(ask, /\.to\b|addresses|email:/);
+  const check = AUTO.slice(AUTO.indexOf('async function check()'), AUTO.indexOf('async function create('));
+  assert.match(check, /hooks\.api\('\/api\/automations\/plan\/check'/);
+  assert.match(AUTO, /\[data-composer-create\]'\)\.forEach\(button => \{ button\.onclick = \(\) => create\(button\.dataset\.composerCreate\); \}\)/);
+  assert.match(AUTO, /tr\('Kur ve başlat', 'Set up and start'\)/);
 });
 
 test('kullanıcı menüsü: Kurumsal Bağlantılar altında PLM ve LCW AI bağımsız durum gösterir', () => {
@@ -159,7 +162,12 @@ test('regresyon: LCW AI geçerli JSON ile formülü boş bıraktıysa ham JSON f
   const result = { text: '{"explanation":"Alan yok","formula":""}', data: null, structured: { ok: false, partial: { explanation: 'Alan yok', formula: '' } } };
   const picked = JSON.parse(JSON.stringify(BuyerLogAI.pickField(result, 'formula', rules.extractFormula)));
   assert.deepEqual(picked, { value: '', structured: true, declined: true, explanation: 'Alan yok' });
-  for (const source of [FC, CPA, AUTO]) assert.match(source, /ok: false, explanation: picked\.explanation/);
+  for (const source of [FC, CPA]) assert.match(source, /ok: false, explanation: picked\.explanation/);
+  // Otomasyon oluşturucu yapılandırılmamış/boş cevabı plan sanmaz: hata durumuna düşer.
+  const { readAiResult } = require('../public/automation-composer.js');
+  assert.equal(readAiResult({ text: '{"mode":"build","planJson":""}', data: null }).mode, 'error');
+  assert.equal(readAiResult({ data: { mode: 'build', planJson: 'not json' } }).mode, 'error');
+  assert.equal(readAiResult({ data: { mode: 'clarify', question: '' } }).mode, 'error');
 });
 
 test('Kurallar bağlamı alan ANLAMLARINI, hedef türünü ve seçilebilir öncelikleri taşır; öneri önceliği uygulanır', () => {
@@ -181,7 +189,7 @@ test('Kurallar bağlamı alan ANLAMLARINI, hedef türünü ve seçilebilir önce
 // CP Kuralları yanlış adlı `buildPayload` veriyordu; panel istek göndermeden
 // TypeError fırlatıyor, kullanıcı yalnız "LCW AI isteği tamamlanamadı" görüyordu.
 test('her ortak panel çağıranı buildRequest verir ve zorunlu task alanını taşır', () => {
-  const callers = { 'public/cp-overview-assistant.js': CPA, 'public/formula-columns.js': FC, 'public/ai-automation-import.js': AUTO, 'public/image-search.js': read('public/image-search.js') };
+  const callers = { 'public/cp-overview-assistant.js': CPA, 'public/formula-columns.js': FC, 'public/image-search.js': read('public/image-search.js') };
   for (const [file, source] of Object.entries(callers)) {
     const at = source.search(/\.(mountAssistant|openPanel)\(/);
     assert.ok(at >= 0, file);

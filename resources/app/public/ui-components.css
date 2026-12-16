@@ -8319,6 +8319,53 @@ html[data-ui-system="manifest"] .autoStatChip b {font-size:var(--ui-font-md) !im
 }
 html[data-ui-system="manifest"] .autoStatChip.isWarn {color:var(--ui-danger,var(--ui-accent)) !important
 }
+/* Konuşarak otomasyon (LCW AI plan kartı, cümle kartları). */
+html[data-ui-system="manifest"] .autoComposer,html[data-ui-system="manifest"] .autoCard {background:var(--ui-surface) !important;border-radius:var(--ui-radius) !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .autoComposerHead b,html[data-ui-system="manifest"] .autoCardsHead b {font-size:var(--ui-font-md) !important;font-weight:700 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .autoComposerHead span,html[data-ui-system="manifest"] .autoPlanTitle span,html[data-ui-system="manifest"] .autoCardFoot small,html[data-ui-system="manifest"] .autoCardsHead span {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .autoComposerInput textarea,html[data-ui-system="manifest"] .autoComposerRefine input {color:var(--ui-text) !important;font-size:var(--ui-font-sm) !important;line-height:1.45;font-family:var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .autoComposerChip {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important;line-height:1.35
+}
+html[data-ui-system="manifest"] .autoComposerChip:hover {background:var(--ui-surface-strong) !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .autoComposerStatus {font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .autoComposerNote {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important;font-size:var(--ui-font-sm) !important;line-height:1.5;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .autoComposerNote.isError {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .autoComposerNote.isWarn,html[data-ui-system="manifest"] .autoPlanIssue,html[data-ui-system="manifest"] .autoCardWarn {background:var(--ui-warning-bg) !important;color:var(--ui-text) !important;border-radius:var(--ui-radius) !important;font-size:var(--ui-font-sm) !important;line-height:1.5
+}
+html[data-ui-system="manifest"] .autoComposerAsk {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important
+}
+html[data-ui-system="manifest"] .autoComposerAsk>b {font-size:var(--ui-font-sm) !important;font-weight:650 !important
+}
+html[data-ui-system="manifest"] .autoPlanCard {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important
+}
+html[data-ui-system="manifest"] .autoPlanTitle b,html[data-ui-system="manifest"] .autoCardHead b {font-size:var(--ui-font-md) !important;font-weight:700 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .autoPlanLine dt,html[data-ui-system="manifest"] .autoCardLines dt {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.05em;text-transform:uppercase;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .autoPlanLine dd,html[data-ui-system="manifest"] .autoCardLines dd {font-size:var(--ui-font-sm) !important;line-height:1.5;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .autoPlanNotes {font-size:var(--ui-font-xs) !important;line-height:1.5;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .autoPlanPreview>b {font-size:var(--ui-font-sm) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .autoPlanRecipients {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .autoCard.isOff {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .autoSwitch {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .autoSwitch input {accent-color:var(--ui-accent)
+}
+html[data-ui-system="manifest"] .autoLegacyCode {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important;font:var(--ui-font-2xs)/1.55 var(--ui-font-mono) !important;color:var(--ui-text) !important
+}
 html[data-ui-system="manifest"] .autoRecipeSummary {font-size:var(--ui-font-xs) !important;line-height:1.5;text-decoration:none
 }
 html[data-ui-system="manifest"] .autoRecipeRun,html[data-ui-system="manifest"] .autoRecipeNext {font-style:normal !important;font-size:var(--ui-font-2xs) !important
@@ -14986,6 +15033,10 @@ html[data-ui-system="manifest"] .ovInboxScope,html[data-ui-system="manifest"] .o
 }
 html[data-ui-system="manifest"] .ovInboxTabs [aria-pressed="true"] {background:var(--ui-surface-strong);color:var(--ui-text)
 }
+html[data-ui-system="manifest"] .ovInboxAuto {background:var(--ui-warning-bg);border-radius:var(--ui-radius)
+}
+html[data-ui-system="manifest"] .ovInboxAuto>b {font-size:var(--ui-font-xs);font-weight:700;color:var(--ui-text)
+}
 html[data-ui-system="manifest"] .ovInboxRow {border:0;border-bottom:0;background:transparent;color:var(--ui-text);font:inherit;font-size:var(--ui-font-xs)
 }
 html[data-ui-system="manifest"] .ovInboxRow>span:last-child {color:var(--ui-text-muted)
@@ -15195,7 +15246,7 @@ html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margi
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
 html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,.lflPeriodCard,.lflPeriodMonth,.lflChainNode,.lflChainTotal,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.autoComposer,.autoCard,.autoPlanCard,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }

@@ -159,4 +159,13 @@ function evaluateCpAutomations(options) {
   });
 }
 
-module.exports = { FIELDS, enrichRows, evaluateCpAutomations, ordinalToISO };
+/* Sınırlı değer kümeleri: LCW AI planlamasında "hangi değerler var?" bilgisi
+   ve plan denetiminde değer doğrulaması bu listeyi kullanır (veride o an
+   bulunmayan geçerli bir etiket de kabul edilsin diye). */
+const VALUE_LABELS = Object.freeze({
+  [FIELDS.priority]: Object.freeze(Object.values(PRIORITY_LABELS_TR)),
+  [FIELDS.outcome]: Object.freeze(Object.values(OUTCOME_LABELS_TR)),
+  [FIELDS.stage]: Object.freeze(Object.values(STAGE_LABELS_TR)),
+});
+
+module.exports = { FIELDS, VALUE_LABELS, enrichRows, evaluateCpAutomations, ordinalToISO };

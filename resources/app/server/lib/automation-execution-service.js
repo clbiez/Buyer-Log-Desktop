@@ -9,7 +9,7 @@ function automationAnalyze(rows,config={}){
   return {operation:op,groupBy,valueField,total:list.length,groups:result};
 }
 function createAutomationExecutor(deps){
- const {automationDataset,automationAnalyze,automationRunAppActions,automationSteps,agentBrowserConnector,automationSplitRecipients,automationEmailGroup,automationEmail,backlogAutomation,createAuthorityGuard}=deps;
+ const {automationDataset,automationAnalyze,automationRunAppActions,automationSteps,agentBrowserConnector,automationSplitRecipients,automationEmailGroup,automationEmail,backlogAutomation,createAuthorityGuard,automationSelfEmail=()=>'',automationNoticeRow=()=>null}=deps;
 async function automationExecute(ownerId,profile,recipe,{dryRun=false,trigger='manual',dataset=null,assertAuthority=null,draftOwnerId='',draftUrl=null,draftScope=null,onSourceRefresh=()=>{},runDraft=work=>work()}={}){
   if(typeof assertAuthority!=='function')assertAuthority=createAuthorityGuard?createAuthorityGuard(ownerId,profile,recipe,{allowDisabled:dryRun}):()=>profile;
   profile=await assertAuthority()||profile;
@@ -26,7 +26,7 @@ async function automationExecute(ownerId,profile,recipe,{dryRun=false,trigger='m
   }
   result.changeBaseline=data.changeBaseline||null;
   if(data.change&&data.change.configured){result.change=data.change;if(!data.matched){result.processed=0;result.skipped=data.change.baselineReady?'no_change':'baseline_created';return result;}}
-  if(['analysis','app','email','mixed'].includes(purpose)) result.analysis=automationAnalyze(rows,recipe.analysis||{});
+  if(['analysis','app','email','mixed','notify'].includes(purpose)) result.analysis=automationAnalyze(rows,recipe.analysis||{});
   if(purpose==='browser'||purpose==='mixed'&&((recipe.steps||[]).length||String(recipe.terminalCode||'').trim())){
     const steps=automationSteps(recipe);if(!steps.length)throw Object.assign(new Error('Önce web adımlarını kaydedin veya Terminal Kodu yazın.'),{code:'AUTOMATION_STEPS_EMPTY',statusCode:400});
     const browser=await agentBrowserConnector.run(ownerId,{url:recipe.url,steps,items:data.items||undefined,timeoutMs:recipe.timeoutMs,continueOnError:recipe.continueOnError},{dryRun,assertAuthority});
@@ -75,6 +75,27 @@ async function automationExecute(ownerId,profile,recipe,{dryRun=false,trigger='m
       const group=automationEmailGroup(recipe,ownerId);
       result.email=await deliver(group,baseSubject,email.includeReport===false?[]:rows,rows);
     }
+  }
+  /* "Bana haber ver". Eşleşme yoksa bildirim üretilmez: her sabah "0 kayıt"
+     bildirimi gürültüdür ve gerçek uyarıyı boğar. Zil ve İstisna Kutusu
+     bildirimi çalışma sonucundaki result.notice'tan okur (tek kayıt; ayrı bir
+     bildirim deposu yok). E-posta kanalı yalnız kullanıcının KENDİ profil
+     adresine taslak üretir; adres yoksa sessizce atlanmaz, sonuçta yazılır. */
+  if(purpose==='notify'&&data.matched>0){
+    const notify=recipe.notify||{},channels=Array.isArray(notify.channels)&&notify.channels.length?notify.channels:['bell','inbox'];
+    const notice={message:String(notify.message||'').slice(0,500),matched:data.matched,total:data.total,channels,sample:rows.slice(0,5).map(row=>automationNoticeRow(row,recipe.source)).filter(Boolean),summary:(result.analysis&&Array.isArray(result.analysis.groups)?result.analysis.groups:[]).slice(0,5).map(group=>({key:group.key,value:group.value}))};
+    if(channels.includes('email')){
+      const self=String(automationSelfEmail(ownerId)||'').trim();
+      if(!self)notice.emailSkipped='no_profile_email';
+      else if(!dryRun){
+        const email=recipe.email||{},fields=(email.reportFields||[]).filter(Boolean);
+        profile=await assertAuthority()||profile;
+        const draft=await runDraft(()=>automationEmail.createDraft({name:recipe.name,to:[self],cc:[],bcc:[],subject:email.subject||recipe.name,body:notice.message,rows,fields,language:email.languageMode==='en'?'en':'tr',ownerId:draftOwnerId||ownerId,scope:draftOwnerId?'agent-cp':'automation',open:false}));
+        const receipt={groupId:'self',groupName:'self',to:[self],cc:[],bcc:[],subject:email.subject||recipe.name,rows:rows.length,deliveryMode:'draft',language:email.languageMode==='en'?'en':'tr',filename:draft.filename,opened:false,draftUrl:draftUrl?draftUrl(draft.filename):`/api/automations/mail-drafts/${encodeURIComponent(draft.filename)}`};
+        completedDrafts.push(receipt);result.email=receipt;notice.emailDraft=receipt.draftUrl;
+      }
+    }
+    result.notice=notice;
   }
   await assertAuthority();
   }catch(err){if(completedDrafts.length)err.details={...err.details,automationReceipt:{...result,emails:completedDrafts,email:completedDrafts[0],failed:1,outcome:'partial',interrupted:true}};throw err;}

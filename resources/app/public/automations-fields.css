@@ -51,5 +51,58 @@
 .autoColumnsEmpty{margin:12px}
 .autoColumnsFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
 .autoColumnsFoot>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+/* Konuşarak otomasyon: ana sayfa, LCW AI plan kartı ve cümle kartları (yalnız yerleşim). */
+.autoShell [hidden],.autoShell[hidden]{display:none!important}
+.autoHome{display:grid;align-content:start;gap:14px;padding:4px 18px 18px;min-width:0}
+.autoHome .autoStatChips{padding:0;margin:0}
+.autoComposer{display:grid;gap:10px;padding:14px 15px;min-width:0}
+.autoComposerHead{display:grid;gap:3px}
+.autoComposerInput{display:flex;align-items:stretch;gap:8px}
+.autoComposerInput textarea{flex:1;min-width:0;min-height:58px;padding:9px 11px;resize:vertical}
+.autoComposerInput button{flex:none;align-self:flex-end}
+.autoComposerExamples,.autoComposerOptions{display:flex;flex-wrap:wrap;gap:6px}
+.autoComposerChip{max-width:100%;padding:5px 10px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.autoComposerBody{display:grid;gap:10px;min-width:0}
+.autoComposerBody:empty{display:none}
+.autoComposerStatus{display:flex;align-items:center;gap:9px;padding:6px 0}
+.autoComposerStatus>span:nth-child(2){flex:1;min-width:0}
+.autoComposerNote{padding:9px 11px;overflow-wrap:anywhere}
+.autoComposerNote .tbtn{margin-left:8px}
+.autoComposerAsk{display:grid;gap:8px;padding:11px 12px}
+.autoComposerRefine{display:flex;gap:8px}
+.autoComposerRefine input{flex:1;min-width:0;height:33px;padding:0 10px}
+.autoPlanCard{display:grid;gap:11px;padding:13px 14px;min-width:0}
+.autoPlanTitle{display:grid;gap:3px}
+.autoPlanLines{display:grid;gap:6px;margin:0}
+.autoPlanLine,.autoCardLines>div{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;align-items:baseline}
+.autoPlanLine dt,.autoPlanLine dd,.autoCardLines dt,.autoCardLines dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.autoPlanIssues{display:grid;gap:7px}
+.autoPlanIssue{display:grid;gap:6px;padding:9px 11px}
+.autoPlanNotes{margin:0;padding-left:18px;display:grid;gap:3px}
+.autoPlanPreview{display:grid;gap:7px;min-width:0}
+.autoPlanTableWrap{max-height:220px;overflow:auto;min-width:0}
+.autoPlanTable{width:100%}
+.autoPlanTable th,.autoPlanTable td{padding:5px 8px;text-align:left;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.autoPlanRecipients{overflow-wrap:anywhere}
+.autoPlanActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.autoCards{display:grid;gap:9px;min-width:0}
+.autoCardsHead{display:flex;align-items:center;gap:8px}
+.autoCardsHead>button{margin-left:auto}
+.autoCardList{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.autoCard{display:flex;flex-direction:column;gap:9px;padding:12px 13px;min-width:0}
+.autoCard.isOff{opacity:.72}
+.autoCardHead{display:flex;align-items:center;gap:8px;min-width:0}
+.autoCardHead>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.autoCardIcon{flex:none;width:22px;text-align:center}
+.autoCardWarn{padding:7px 9px}
+.autoCardLines{display:grid;gap:5px;margin:0}
+.autoCardFoot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;flex-wrap:wrap}
+.autoCardFoot>small{min-width:0;flex:1 1 160px}
+.autoCardActions{display:flex;flex-wrap:wrap;gap:5px}
+.autoSwitch{display:flex;align-items:center;gap:6px;flex:none;cursor:pointer}
+.autoSwitch input{margin:0;cursor:pointer}
+.autoNotifyChannels{display:grid;gap:6px}
+.autoLegacyCode{max-height:260px;overflow:auto;margin:0;padding:9px;white-space:pre-wrap}
+.autoBackHome{margin:8px 8px 2px;justify-content:flex-start}
 @media(max-width:880px){.automationStudio .autoWorkspace{grid-template-columns:195px minmax(0,1fr)}.autoColumnsContent{grid-template-columns:minmax(0,1fr)}.autoColumnsSelected{padding:12px}}
-@media(max-width:620px){.automationStudio .autoWorkspace{display:flex;flex-direction:column}.automationStudio .autoEditorScroll{padding:9px}.autoColumnsOverlay{padding:0}.autoColumnsToolbar{flex-wrap:wrap}.autoColumnsToolbar select{width:100%}.autoReportPicker{flex-wrap:wrap}.autoColumnsFoot{align-items:flex-start;flex-direction:column}.autoColumnsFoot>div{width:100%}}
+@media(max-width:620px){.autoHome{padding:4px 9px 12px}.autoComposerInput,.autoComposerRefine{flex-direction:column}.autoComposerInput button{align-self:stretch}.autoPlanLine,.autoCardLines>div{grid-template-columns:minmax(0,1fr);gap:2px}.autoCardList{grid-template-columns:minmax(0,1fr)}.automationStudio .autoWorkspace{display:flex;flex-direction:column}.automationStudio .autoEditorScroll{padding:9px}.autoColumnsOverlay{padding:0}.autoColumnsToolbar{flex-wrap:wrap}.autoColumnsToolbar select{width:100%}.autoReportPicker{flex-wrap:wrap}.autoColumnsFoot{align-items:flex-start;flex-direction:column}.autoColumnsFoot>div{width:100%}}

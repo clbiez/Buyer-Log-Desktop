@@ -124,13 +124,22 @@ test('v6.36 iki alıcı kipi de tek gönderim yolundan geçiyor', () => {
   // İki alıcı kipi farklı taslak yollarına ayrışırsa biri sessizce farklı davranır.
   const executor=fs.readFileSync(path.join(ROOT,'server','lib','automation-execution-service.js'),'utf8');
   assert.match(SERVER,/createAutomationExecutor/);
-  const block=executor.slice(executor.indexOf("if(['email','mixed'].includes(purpose)){"));
+  const start=executor.indexOf("if(['email','mixed'].includes(purpose)){"),notifyAt=executor.indexOf('/* "Bana haber ver".',start);
+  assert.ok(start>0&&notifyAt>start);
+  const block=executor.slice(start,notifyAt);
   // v9.47: imzaya dil satırları eklendi (subjectBase/langRows) ama gönderimi
   // yürüten TEK fonksiyon olma özelliği korunuyor — asıl korunan kusur bu.
   assert.match(block, /const deliver=async\(group,subjectBase,mailRows,langRows\)=>\{/);
   assert.equal((block.match(/automationEmail\.createDraft\(/g) || []).length, 1, 'taslak oluşturma tek yerde kalmalı');
   assert.match(block, /if\(email\.recipientMode==='field'\)\{/);
   assert.match(block, /result\.emails=messages/);
+  // "Bana haber ver" e-postası e-posta tarifinin alıcı yollarını kullanmaz:
+  // yalnız kullanıcının KENDİ profil adresine, açılmadan, tek taslak üretir.
+  const notifyBlock=executor.slice(notifyAt,executor.indexOf('result.notice=notice;',notifyAt));
+  assert.equal((notifyBlock.match(/automationEmail\.createDraft\(/g) || []).length, 1);
+  assert.match(notifyBlock, /automationEmail\.createDraft\(\{name:recipe\.name,to:\[self\],cc:\[\],bcc:\[\],/);
+  assert.match(notifyBlock, /open:false\}\)\)/);
+  assert.equal((executor.match(/automationEmail\.createDraft\(/g) || []).length, 2, 'taslak üretimi yalnız bu iki yolda');
 });
 
 test('v6.36 alıcısı eksik otomasyon KAYDEDİLEMİYOR', () => {
@@ -280,17 +289,18 @@ test('v6.37 sıradaki çalışma ileriye bakıyor', () => {
   assert.equal(nextRunAt({ enabled: true, schedule: { enabled: false } }), null);
 });
 
-test('v6.37 oluşturma iki yola ayrılıyor ve Terminal moderatöre kilitli', () => {
-  assert.match(UI, /function showCreatePicker\(\)/);
-  assert.match(UI, /data-create-path="simple"/);
-  assert.match(UI, /data-create-path="terminal"/);
-  const block = bodyOf(UI, 'showCreatePicker');
-  // Yetki kontrolü hem düğmeyi kilitlemeli hem de tıklamayı bağlamamalı;
-  // yalnız görsel kilit yeterli değil.
-  assert.match(block, /const canTerminal=Boolean\(state&&state\.canConfigure\)/);
-  assert.match(block, /if\(canTerminal\)terminalBtn\.onclick=/);
-  // Yeni Otomasyon düğmesi artık doğrudan tür seçiciye değil yol seçiciye gitmeli.
-  assert.match(UI, /\[data-auto-new\]'\)\.onclick=showCreatePicker/);
+test('v6.37 oluşturma LCW AI kutusundan başlar; web/Terminal yalnız moderatörün gelişmiş yolunda', () => {
+  // 2026-12 Konuşarak otomasyon: "Yeni Otomasyon" doğal dil kutusuna gider; elle
+  // kurulum "Elle kur (gelişmiş)" altındadır.
+  assert.match(UI, /\[data-auto-new\]'\)\.onclick=focusComposer/);
+  assert.match(UI, /\[data-auto-manual\]'\)\.onclick=showPurposeChooser/);
+  const block = bodyOf(UI, 'showPurposeChooser');
+  // Yetki kontrolü yalnız görsel kilit olamaz: moderatör değilse web/karma tür ve
+  // Terminal kartı hiç çizilmez, dolayısıyla tıklanacak düğme de yoktur.
+  assert.match(block, /const moderator=Boolean\(state&&state\.canConfigure\)/);
+  assert.match(block, /filter\(\(\[key\]\)=>moderator\|\|!\['browser','mixed'\]\.includes\(key\)\)/);
+  assert.match(block, /\$\{moderator\?`<button type="button" data-purpose-terminal/);
+  assert.match(block, /modal\.querySelector\('\[data-purpose-terminal\]'\)\?\.addEventListener/);
 });
 
 test('v6.37 pano sayıları son 7 günle sınırlı', () => {
