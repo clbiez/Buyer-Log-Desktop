@@ -11135,6 +11135,30 @@ html[data-ui-system="manifest"] .ocMetric.over strong {color:var(--ui-danger) !i
 }
 html[data-ui-system="manifest"] .ocMetric.under strong {color:var(--ui-success) !important
 }
+html[data-ui-system="manifest"] #view-opencosting .ocKpiStrip {z-index:var(--ui-z-sticky);background:var(--ui-canvas) !important
+}
+html[data-ui-system="manifest"] #view-opencosting .ocKpi {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .ocKpi strong {font-size:var(--ui-font-md) !important;font-weight:760 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .ocKpi--primary strong {color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .ocKpiSub,html[data-ui-system="manifest"] .ocTargetHint,html[data-ui-system="manifest"] .ocSectionEmpty {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.45
+}
+html[data-ui-system="manifest"] .ocTargetHead {font-size:var(--ui-font-2xs) !important;font-weight:740 !important;color:var(--ui-text-secondary) !important;letter-spacing:.3px
+}
+html[data-ui-system="manifest"] .ocRecordFob,html[data-ui-system="manifest"] .ocRecordGap,html[data-ui-system="manifest"] .ocRecordCount,html[data-ui-system="manifest"] .ocSectionShare,html[data-ui-system="manifest"] .ocSummaryShare {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;font-weight:650 !important;font-variant-numeric:tabular-nums !important
+}
+html[data-ui-system="manifest"] .ocRecordCount,html[data-ui-system="manifest"] .ocSectionShare,html[data-ui-system="manifest"] .ocSummaryShare {color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .ocRecordGap.over {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .ocRecordGap.under {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .ocCostSection.isEmpty .ocSectionTotal {color:var(--ui-text-muted) !important;font-weight:500 !important
+}
+html[data-ui-system="manifest"] .ocSectionFootTotal {font-family:var(--ui-font-mono) !important;font-weight:720 !important;font-variant-numeric:tabular-nums !important
+}
 html[data-ui-system="manifest"] .ocFormulaNote {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.5;background:var(--ui-surface-soft) !important
 }
 html[data-ui-system="manifest"] .ocSidebarEmpty {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important;line-height:1.45
@@ -11158,6 +11182,8 @@ html[data-ui-system="manifest"] .ocComparePickChip.selected .ocPickDot {backgrou
 html[data-ui-system="manifest"] .ocComparePickChip .ocPickDot svg {stroke-width:3
 }
 html[data-ui-system="manifest"] .ocComparePickMeta {color:var(--ui-text-muted) !important;font-weight:400 !important
+}
+html[data-ui-system="manifest"] .ocComparePickChip.selected .ocComparePickMeta {color:inherit !important;opacity:.78
 }
 html[data-ui-system="manifest"] .ocComparePickHint {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
@@ -11212,6 +11238,14 @@ html[data-ui-system="manifest"] .ocCompareTable td.isBest {background:var(--ui-s
 html[data-ui-system="manifest"] .ocCompareTable td.isWorst {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .ocCompareDelta {font-size:var(--ui-font-2xs) !important;font-weight:600 !important;font-family:var(--ui-font-body) !important
+}
+html[data-ui-system="manifest"] .ocCompareSub,html[data-ui-system="manifest"] .ocComparePickCount {font-size:var(--ui-font-2xs) !important;font-weight:500 !important;font-family:var(--ui-font-body) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .ocCompareLinesToggle {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .ocCompareTable tr.ocCompareLineRow td {font-size:var(--ui-font-2xs) !important
+}
+html[data-ui-system="manifest"] .ocCompareTable tr.ocCompareLineRow td.ocRowHeadCell {font-weight:500 !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .ocCompareDelta.up {color:var(--ui-danger) !important
 }
@@ -15195,7 +15229,7 @@ html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margi
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
 html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,.lflPeriodCard,.lflPeriodMonth,.lflChainNode,.lflChainTotal,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.ocKpi,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }
