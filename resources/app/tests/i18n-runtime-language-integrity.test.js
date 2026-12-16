@@ -77,7 +77,9 @@ test('dil değişimi dil katmanını ve Siparişler yeniden çizimini tetikler; 
   const html = read('index.html');
   assert.match(html, /<script src="i18n-dictionary\.js\?v=__BL_ASSET_VERSION__"><\/script>\n<script src="i18n-runtime\.js\?v=__BL_ASSET_VERSION__"><\/script>/);
   assert.match(app, /window\.BLI18n\?\.setLanguage\?\.\(appLang\)/);
-  assert.match(app, /\['cp','orders','overview'\]\.forEach/);
+  assert.match(app, /\['cp','orders','overview','shipping'\]\.forEach/);
+  // Nakliye de aktifken dil değişiminde yeniden çizilir (sayaç, detay başlığı, kartlar).
+  assert.match(app, /else if\(tab==='shipping' && typeof renderShipTable==='function'\) renderShipTable\(\);/);
   assert.match(app, /const calEn=appLang==='en';/);
   assert.match(app, /DATE_CAL_MONTHS_EN=\['January'/);
   assert.match(html, /data-i18n-tr="Genişletilmiş" data-i18n-en="Extended"/);

@@ -416,17 +416,11 @@
 }
 
 /* --- Yenileme ayarları ve ASAS kumaş anahtarı ---
-   Araç satırlarıyla aynı okuma düzeni: solda ad + ne olduğu, sağda denetim.
+   Kart düzeni aşağıdaki "Horizon ve yenileme" bölümündedir (.dmSetting).
    Kumaş düğmeleri MEVCUT .sourceModeGroup bileşenini kullanır — ikinci bir
    anahtar stili üretmek §9'a aykırı olurdu. */
-.dmModeRow {
-  display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
-  padding: 8px 10px;
-}
-.dmModeText { display: grid; gap: 1px; min-width: 0; }
 .dmAutoSelect { height: var(--ui-control-height); padding: 0 8px; }
 .dmSectionLabel--sub { margin-top: 4px; }
-@media (max-width: 900px) { .dmModeRow { grid-template-columns: 1fr; } }
 
 /* v7.81 — Hazır ufuklar (horizon şablonları) şeridi.
    Modül başlarındaki kişisel horizon kalktı; ön ayar ve paylaşım buraya,
@@ -507,13 +501,44 @@
   .dmsExcelConnection { align-items: flex-start; flex-direction: column; }
 }
 
-/* --- İki ufuk: CP ve Diğer modüller (v2026-10-30) ---
-   Her ufuk bir satır: başlık, üyeler, Yenile düğmesi, kaynak filtreleri ve
-   filtre düzenleyicisinin açıldığı yuva. Yalnız tasarım sistemi token'ları. */
-.dmHorizonRow { display: flex; flex-direction: column; gap: 5px; padding: 8px 11px; }
+/* --- Horizon ve yenileme (v20261215) ---
+   Üç bölüm (Ana modüller · Widget ve ayrı ekranlar · Yenileme ayarları).
+   Her ufuk üç sütunlu bir satırdır: kapsam | kaynak başına filtre | eylemler.
+   Geniş ekranda göz satır boyunca koşmasın diye bölümler okunur genişlikte
+   kalır (en çok 1400px); eylemler o genişliğin sağında hizalanır. Satır ve
+   ayar kartları çerçevesizdir: sekiz çerçeve her yeniden çizimde ölçülen
+   ~1.4 ms boyama ekliyordu; ayrım boşluk ve üzerine gelme zeminiyle yapılır. */
 .dmHorizonHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.dmHorizonFeeds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
-.dmLinkMark { opacity: .7; cursor: help; }
+.dmHorizonBody { display: flex; flex-direction: column; gap: 16px; padding: 10px 11px 12px; min-width: 0; }
+.dmScopeSection { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 1400px; }
+.dmScopeSectionHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.dmScopeTimer { display: inline-flex; align-items: baseline; gap: 6px; margin-left: auto; }
+/* Satır flex'tir (ızgara değil): Veri Yönetimi her yenilemede baştan çizilir
+   ve ızgaranın içerik ölçümü ölçülebilir yerleşim maliyeti ekliyordu. */
+.dmHorizonRow { display: flex; align-items: flex-start; gap: 6px 18px; padding: 10px; }
+.dmScopeName { flex: 0 0 220px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dmScopeFeeds { flex: 1 1 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.dmScopeActions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.dmHorizonRow .dmFeed { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.dmHorizonRow .dmFeedSource { flex: none; min-width: 40px; padding: 0; }
+.dmHorizonRow .dmFeedFilter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; padding: 2px; text-align: left; }
+.dmCond { padding: 1px 7px; overflow-wrap: anywhere; }
+.dmCondOr { padding: 0 2px; }
+.dmScopeLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dmSettingGrid { display: flex; flex-wrap: wrap; gap: 8px; }
+/* max-width: tek kart kalınca (Ayarlar yetkisi yok) denetim addan kopmasın. */
+.dmSetting {
+  flex: 1 1 300px; min-width: 0; max-width: 620px; padding: 9px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 4px 10px;
+}
+.dmSetting > label.dmToolName { cursor: pointer; }
+.dmSetting > .dmToolHint,.dmSetting > .dmsHint { grid-column: 1 / -1; }
+.dmSettingCheck { justify-self: end; cursor: pointer; }
+@media (max-width: 900px) {
+  .dmHorizonRow { flex-direction: column; }
+  .dmScopeName { flex-basis: auto; }
+  .dmScopeActions { justify-content: flex-start; }
+}
 
 /* --- Merch Calendar -------------------------------------------------
    İş takvimi Veri Yönetimi'nin yerleşik panelidir. Buyer Log isteği gereği

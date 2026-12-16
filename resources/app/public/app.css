@@ -369,6 +369,7 @@ td .dateFieldWrap{display:flex;width:100%;}
 .savebar.show{display:flex;}
 .savebar button{padding:6px 13px;cursor:pointer;}
 .colPanelWrap{position:relative;}
+.colPanelWrap[hidden]{display:none!important;}
 .colPanel{display:none;position:absolute;top:100%;right:0;margin-top:6px;padding:8px;max-height:320px;overflow:auto;min-width:210px;}
 .colPanel.show{display:block;}
 .submfrDropItem{display:flex;align-items:center;gap:7px;padding:6px 8px;cursor:pointer;white-space:nowrap;}
@@ -1086,10 +1087,6 @@ body[data-active-tab="koleksiyon"] .appTop>#kolScopeBar .kolScopePanel{position:
 #cpToolsMenu>button{display:flex!important;}
 #ordersToolsMenu>button[hidden]{display:none!important;}
 #cpToolsMenu>button[hidden]{display:none!important;}
-body[data-active-tab="shipping"] #navExcelBtn{display:none!important;}
-#shipColsWrap{display:none!important;}
-#shipSecondaryToolbar{min-height:0;padding:0;}
-#shipSecondaryToolbar>#shipCount{margin-left:0;}
 .tableToolbarActions>.vfMenuWrap{flex:0 0 auto;}
 .tableToolbarActions>.vfMenuWrap>.vfMenuTrigger{height:var(--ui-control-height);padding-left:7px;padding-right:7px;}
 #cpTableActions>#cpDimFilterGroup{display:flex;}
@@ -1815,6 +1812,31 @@ td.num .revPair{justify-content:flex-end;}
 .cfpNote,.cfpLimitNote{margin-top:6px;}
 .shipDecision{display:block; margin-bottom:10px;}
 .shipDecision[hidden]{display:none;}
+/* Nakliye eylem çubuğu ve detay tablosu başlığı. Detay araçları yalnız
+   tablo açıkken görünür; başlığın kendisi açma/kapama düğmesidir. */
+#shipTableToolbar>#shipCount{margin-left:0; margin-right:var(--ui-space-2); white-space:nowrap;}
+.shipDetailHead{display:flex; align-items:center; gap:var(--ui-space-2); min-height:var(--ui-control-height); margin:var(--ui-space-3) 0 var(--ui-space-2);}
+/* Detay başlığının görünümü (yazı, renk, odak, geçiş) ui-components.css'tedir. */
+.shipDetailToggle{display:inline-flex; align-items:center; gap:var(--ui-space-2); min-width:0; padding:0 var(--ui-space-2) 0 0; cursor:pointer;}
+.shipDetailChevron{width:14px; height:14px; flex:0 0 auto;}
+.shipDetailToggle[aria-expanded="false"] .shipDetailChevron{transform:rotate(-90deg);}
+.shipDetailMeta{white-space:nowrap;}
+.shipDetailTools{display:flex; align-items:center; gap:var(--ui-space-1); margin-left:auto;}
+.shipDetailTools[hidden]{display:none!important;}
+/* Detay araçları ikon ölçeğinde; ad ipucunda (ui-tooltip). Manifest düğme
+   kuralları !important olduğu için gizleme de !important. */
+.shipDetailTools :is(.tbtn,.navActionBtn):has(>svg.ic){gap:0!important; width:var(--ui-control-height)!important; min-width:var(--ui-control-height)!important; padding:0!important; justify-content:center;}
+.shipDetailTools :is(.tbtn,.navActionBtn):has(>svg.ic)>span{display:none!important;}
+.shipDetailTools :is(.tbtn,.navActionBtn):has(>svg.ic)>svg.ic{width:16px; height:16px; margin:0!important;}
+#shipTablePanel[hidden]{display:none!important;}
+/* fitTableHeights Nakliye'yi atlar (bkz. app-main.js); tavanlar burada. Özet
+   kıyas pencereye sığar, kendi içinde kayar (başlık yapışık kalır) ve detay
+   başlığı altta görünür kalır; sayfa kaydırması detay tablosuna iner. Yazdırma
+   kuralları (max-height:none) bozulmasın diye yalnız ekranda. */
+@media screen{
+  #shipDecision .shipCompareWrap{max-height:calc(100vh - 220px);}
+  #shipTablePanel>.tablewrap{max-height:calc(100vh - 140px);}
+}
 
 /* Shipping comparison layout; appearance belongs to shared Manifest rules. */
 .shipCompare thead th{
