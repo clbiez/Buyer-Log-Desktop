@@ -244,7 +244,8 @@ test('TR/EN: açık çekmece ve düzenleyici dil değişiminde yeniden çizilir'
   const APP = fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8');
   const apply = APP.slice(APP.indexOf('function applyLanguage(lang){'), APP.indexOf('function applyLanguage(lang){') + 4000);
   assert.match(apply, /else if\(tab==='source'\) window\.BLDataManagement\?\.refreshLanguage\?\.\(\);/);
-  assert.match(DM, /function refreshLanguage\(\) \{\s*if \(!horizonDrawer\) return;\s*renderDrawerHead\(\);\s*window\.BLDataFilterEditor\?\.refreshLanguage\?\.\(\);/);
+  // Ekran özeti de yeniden okunur (v20261216); çekmece/düzenleyici yeniden çizimi aynen korunur.
+  assert.match(DM, /function refreshLanguage\(\) \{[^}]*?if \(!horizonDrawer\) return;\s*renderDrawerHead\(\);\s*window\.BLDataFilterEditor\?\.refreshLanguage\?\.\(\);/);
   assert.match(DM, /document\.addEventListener\('bl:language-changed', refreshLanguage\)/);
   // Düzenleyici gerçekten aktif dille yeniden çizilir.
   const ed = editor({ left: { table: 'ASAS', groups: [{ id: 'g', conditions: [C('a', 'Sezon', ['W26'])] }] } });

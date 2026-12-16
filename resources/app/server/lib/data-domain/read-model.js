@@ -42,8 +42,10 @@ function clone(value) { return value == null ? value : JSON.parse(JSON.stringify
 
 /* Bir filtrenin sorguyu gerçekten sınırlayıp sınırlamadığı.
    source-filter-readiness.js ile AYNI ölçüt kullanılır: yarım kalmış bir
-   koşul (alan seçili, değer yok) sınırlayıcı SAYILMAZ ve istisna fırlatır. */
-function describeFilter(definition) {
+   koşul (alan seçili, değer yok) sınırlayıcı SAYILMAZ ve istisna fırlatır.
+   language yalnız görünen metni (text/parts) etkiler; sınırlama ölçütü dilden bağımsızdır. */
+function describeFilter(definition, language = 'tr') {
+  const en = language === 'en';
   let expression = '';
   let conditionCount = 0;
   let groupCount = 0;
@@ -63,7 +65,7 @@ function describeFilter(definition) {
      metni yeniden bölmek değer içindeki " ve " ile yanılırdı. */
   let parts = [];
   try {
-    const described = horizon.describeHorizon(definition || {});
+    const described = horizon.describeHorizon(definition || {}, en ? 'en' : 'tr');
     text = clean(described.text);
     parts = (Array.isArray(described.groups) ? described.groups : [])
       .map(group => (Array.isArray(group) ? group.map(clean).filter(Boolean) : []))
@@ -75,9 +77,9 @@ function describeFilter(definition) {
   if (!text) {
     const normalized = (() => { try { return horizon.normalizeHorizon(definition || {}); } catch (_) { return null; } })();
     const legacy = [];
-    if (normalized && normalized.seasons.length) legacy.push(`Sezon: ${normalized.seasons.join(', ')}`);
+    if (normalized && normalized.seasons.length) legacy.push(`${en ? 'Season' : 'Sezon'}: ${normalized.seasons.join(', ')}`);
     if (normalized && (normalized.dateStart || normalized.dateEnd)) {
-      legacy.push(`Tarih: ${normalized.dateStart || '…'} → ${normalized.dateEnd || '…'}`);
+      legacy.push(`${en ? 'Date' : 'Tarih'}: ${normalized.dateStart || '…'} → ${normalized.dateEnd || '…'}`);
     }
     text = legacy.join(' · ');
     parts = legacy.length ? [legacy] : [];
@@ -153,7 +155,7 @@ function build(items, options = {}) {
 
   /* ---- Filtreler ---- */
   const filterSets = domain.filterSets.map(entry => {
-    const described = describeFilter(entry.definition);
+    const described = describeFilter(entry.definition, language);
     return {
       id: entry.id,
       name: entry.name,
@@ -315,7 +317,7 @@ function build(items, options = {}) {
                  bambaşka bir kapsam çalıştırması demekti — düzeltmeye
                  çalıştığımız yanlış anlamanın daha kötü bir hâli. Ezen
                  katmanların hiçbirinin kendi adı yoktur. */
-              effective = { ...shared, name: '', ...describeFilter(resolved.horizon) };
+              effective = { ...shared, name: '', ...describeFilter(resolved.horizon, language) };
               effectiveDefinition = clone(resolved.horizon || {});
             }
           }
@@ -462,7 +464,10 @@ function build(items, options = {}) {
       mergedFilters.push({
         sourceId: clean(raw.id), sourceName: clean(raw.name) || clean(raw.catalog),
         moduleId: entry.moduleId, filterName: entry.scopeName || '',
-        filterText: describeFilter(entry.horizon).text || '',
+        filterText: describeFilter(entry.horizon, language).text || '',
+        /* "Anladım" kaydının parmak izi: dilden bağımsız (eskisi gibi Türkçe
+           metin), yoksa dil değişince kapatılmış not yeniden çıkardı. */
+        filterKey: describeFilter(entry.horizon, 'tr').text || '',
       });
     }
   }

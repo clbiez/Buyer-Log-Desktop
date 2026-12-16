@@ -21876,11 +21876,19 @@ function autoRefreshLabel(){
   const base=en?`Auto refresh: every ${minutes} min`:`Otomatik yenileme: ${minutes} dk`;
   return base+(clock?(en?` · next ${clock}`:` · sıradaki ${clock}`):'');
 }
+// Veri Yönetimi kartındaki not: ayarın adı kartın başlığında yazar, burada tekrarlanmaz.
+function autoRefreshNoteText(){
+  const en=appLang==='en',minutes=autoRefreshMinutes();
+  if(!minutes)return en?'Pick an interval to refresh the data on its own.':'Bir aralık seçerseniz veri kendiliğinden yenilenir.';
+  const at=autoRefreshNextAt?new Date(autoRefreshNextAt):null;
+  const clock=at?at.toLocaleTimeString(en?'en-GB':'tr-TR',{hour:'2-digit',minute:'2-digit'}):'';
+  return (en?`Every ${minutes} min`:`Her ${minutes} dk`)+(clock?(en?` · next ${clock}`:` · sıradaki ${clock}`):'');
+}
 function renderAutoRefreshState(){
   const select=document.getElementById('autoRefreshSelect');
   if(select&&String(select.value)!==String(autoRefreshMinutes()))select.value=String(autoRefreshMinutes());
   const note=document.getElementById('autoRefreshNote');
-  if(note)note.textContent=autoRefreshLabel();
+  if(note)note.textContent=autoRefreshNoteText();
   const watchToggle=document.getElementById('sourceWatchToggle');
   if(watchToggle)watchToggle.checked=sourceWatchEnabled();
   const watchNote=document.getElementById('sourceWatchNote');
@@ -21978,15 +21986,16 @@ async function runSourceWatch(){
 }
 function sourceWatchLabel(){
   const en=appLang==='en';
-  if(!sourceWatchEnabled())return en?'Update when source changes: off':'Kaynak değişince güncelle: kapalı';
+  // Ayarın adı kartın başlığında yazar; not yalnız durumu söyler.
+  if(!sourceWatchEnabled())return en?'Off':'Kapalı';
   const time=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleTimeString(en?'en-GB':'tr-TR',{hour:'2-digit',minute:'2-digit'}):'';};
   if(sourceWatchState.supported===false){
-    if(sourceWatchState.reason==='asas-excel')return en?'Update when source changes: needs ASAS Database mode':'Kaynak değişince güncelle: ASAS Database modu gerekir';
-    return en?'Update when source changes: model update time is not readable; use manual or periodic refresh':'Kaynak değişince güncelle: modelin güncellenme zamanı okunamıyor; elle ya da periyodik yenileyin';
+    if(sourceWatchState.reason==='asas-excel')return en?'Needs ASAS Database mode':'ASAS Database modu gerekir';
+    return en?'The model update time is not readable; refresh manually or set an auto refresh interval':'Modelin güncellenme zamanı okunamıyor; elle yenileyin ya da otomatik yenileme aralığı seçin';
   }
   const checked=sourceWatchState.checkedAt?time(sourceWatchState.checkedAt):'';
   const updated=sourceWatchState.lastUpdateAt?time(sourceWatchState.lastUpdateAt):'';
-  const base=en?'Update when source changes: on':'Kaynak değişince güncelle: açık';
+  const base=en?'On':'Açık';
   return base+(checked?(en?` · checked ${checked}`:` · son kontrol ${checked}`):'')+(updated?(en?` · updated ${updated}`:` · güncellendi ${updated}`):'');
 }
 setTimeout(()=>scheduleSourceWatch(20*1000),0);

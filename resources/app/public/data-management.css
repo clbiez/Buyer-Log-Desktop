@@ -526,8 +526,9 @@
 .dmCondOr { padding: 0 2px; }
 .dmScopeLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .dmSettingGrid { display: flex; flex-wrap: wrap; gap: 8px; }
+/* max-width: tek kart kalınca (Ayarlar yetkisi yok) denetim addan kopmasın. */
 .dmSetting {
-  flex: 1 1 300px; min-width: 0; padding: 9px 10px;
+  flex: 1 1 300px; min-width: 0; max-width: 620px; padding: 9px 10px;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 4px 10px;
 }
 .dmSetting > label.dmToolName { cursor: pointer; }

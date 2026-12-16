@@ -500,25 +500,47 @@
     const widgetBounded = ['postfob', 'oabcube'].includes(group.id);
     const needsFilter = unbounded && !widgetBounded;
     const editHint = T('Düzenlemek için tıklayın', 'Click to edit');
-    const feeds = horizonFeeds(group).map(({ moduleId, feed }) => {
+    /* ownerLabel doluysa satır, ortak filtreden ayrılan TEK bir modülün
+       satırıdır ("ASAS · Backlog"): o modül kendi kişisel/rol filtresiyle çalışır. */
+    const feedLine = (moduleId, feed, ownerLabel = '') => {
       const conditions = feed.filterBounded ? feedConditions(feed) : [];
       const layer = LAYER[feed.layer];
+      const named = Boolean(feed.filterName && feed.filterBounded);
       const chips = conditions.length
         ? conditions.map(parts => parts.map(part => `<span class="dmCond">${esc(part)}</span>`).join(''))
           .join(`<span class="dmCondOr">${esc(T('veya', 'or'))}</span>`)
-        : esc(T('Filtre yok', 'No filter'));
+        : (named ? '' : esc(T('Filtre yok', 'No filter')));
       const state = feed.filterBounded ? '' : (widgetBounded ? ' isWidget' : ' isUnbounded');
-      return `<div class="dmFeed${feed.enabled ? '' : ' isOff'}">
-        <span class="dmFeedSource">${esc(feed.sourceName)}</span>
+      return `<div class="dmFeed${feed.enabled ? '' : ' isOff'}${ownerLabel ? ' isOverride' : ''}">
+        <span class="dmFeedSource">${esc(ownerLabel ? `${feed.sourceName} · ${ownerLabel}` : feed.sourceName)}</span>
         <button type="button" class="dmFeedFilter${state}"
           data-open-filter="${esc(moduleId)}:${esc(feed.sourceId)}" data-horizon-group="${esc(group.id)}"
-          title="${esc(`${editHint}\n${feed.filterText || T('Filtre tanımlı değil', 'No filter defined')}`)}">${feed.filterName && feed.filterBounded
+          title="${esc(`${editHint}\n${feed.filterText || T('Filtre tanımlı değil', 'No filter defined')}`)}">${named
             ? esc(feed.filterName) : ''}${chips}</button>
         ${layer ? (feed.layerRemovable
           ? `<button type="button" class="dmLayer dmLayer--${esc(feed.layer)} isRemovable" data-clear-layer="${esc(moduleId)}:${esc(feed.sourceId)}"
               title="${esc(`${layer.hint[en() ? 'en' : 'tr']}\n${T('Kaldırmak için tıklayın — ortak filtre yeniden geçerli olur.', 'Click to remove — the shared filter takes effect again.')}`)}">${esc(layer[en() ? 'en' : 'tr'])} ×</button>`
           : `<span class="dmLayer dmLayer--${esc(feed.layer)}" title="${esc(layer.hint[en() ? 'en' : 'tr'])}">${esc(layer[en() ? 'en' : 'tr'])}</span>`) : ''}
       </div>`;
+    };
+    /* Ortak ufuk satırında kaynak başına ANA satır ortak filtredir. Bir modül
+       kişisel/rol filtresiyle bu ortak filtreden ayrılıyorsa ayrıca, adıyla
+       gösterilir — yoksa ekran Backlog'un gerçekte çalıştırdığı filtreyi
+       saklardı (v20261216). Tek modüllü satır, modülün çalışan filtresini
+       doğrudan rozetiyle gösterir. */
+    const shared = group.targets.length > 1;
+    const feedOf = (moduleId, sourceId) => (((model.modules || []).find(entry => entry.id === moduleId) || {}).feeds || [])
+      .find(entry => entry.sourceId === sourceId);
+    const feeds = horizonFeeds(group).map(({ moduleId, feed }) => {
+      if (!shared) return feedLine(moduleId, feed);
+      const lead = feed.layer === 'source' ? { moduleId, feed }
+        : group.targets.map(id => ({ moduleId: id, feed: feedOf(id, feed.sourceId) }))
+          .find(entry => entry.feed && entry.feed.layer === 'source') || { moduleId, feed };
+      const overrides = group.targets
+        .map(id => ({ moduleId: id, feed: feedOf(id, feed.sourceId) }))
+        .filter(entry => entry.feed && entry.feed.layer !== 'source' && entry.moduleId !== lead.moduleId);
+      return feedLine(lead.moduleId, lead.feed)
+        + overrides.map(entry => feedLine(entry.moduleId, entry.feed, moduleLabel(entry.moduleId))).join('');
     }).join('');
     // Kaynak filtresi tek kez görünür; isteğe bağlı modül bağlantıları korunur.
     const connections = group.targets.map(moduleId => {
@@ -564,7 +586,8 @@
      filtre silinmez (linkRestore). Listeye yeni bir kayıt eklenirse parmak
      izi değişir ve not yeniden görünür. */
   const MERGED_NOTE_KEY = 'bl.dataManagement.mergedFiltersSeen.v1';
-  const mergedFingerprint = merged => merged.map(entry => `${entry.sourceId}:${entry.moduleId}:${entry.filterText || entry.filterName || ''}`).sort().join('|');
+  // filterKey dilden bağımsızdır (sunucu: Türkçe metin); filterText artık dile göre yazılır.
+  const mergedFingerprint = merged => merged.map(entry => `${entry.sourceId}:${entry.moduleId}:${entry.filterKey || entry.filterText || entry.filterName || ''}`).sort().join('|');
   function mergedNoteSeen(merged) {
     try { return (window.BLStorage || window.localStorage).getItem(MERGED_NOTE_KEY) === mergedFingerprint(merged); }
     catch (_) { return false; }
@@ -2265,6 +2288,9 @@
   /* TR/EN: dil değişince açık Horizon çekmecesi (başlık + düzenleyici) aktif dille
      yeniden çizilir. Sayfanın tamamı yeniden kurulmaz: açık sihirbaz/eşleme durumu korunur. */
   function refreshLanguage() {
+    /* Ekran açıkken dil değişirse özet yeniden okunur: modül adları ve filtre
+       koşulları sunucuda istenen dille yazılır (sekmeye girişteki mount ile aynı yol). */
+    if (root && document.body && document.body.dataset.activeTab === 'source') void load();
     if (!horizonDrawer) return;
     renderDrawerHead();
     window.BLDataFilterEditor?.refreshLanguage?.();

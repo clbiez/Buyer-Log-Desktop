@@ -159,3 +159,55 @@ test('refresh buttons say "Refresh" and keep their own tooltip after a refresh f
   // bl-refresh-finished düğmeyi kendi ipucuna döndürür; Yalnız LFL artık "Diğer modüller" ipucunu almaz.
   assert.match(source, /button\.title = button\.dataset\.idleTitle \|\| textOf\(group\.refresh\);/);
 });
+
+test('merged-filter note: dismissal survives a language switch; the note text follows the language', () => {
+  const { api, window, model } = harness('en');
+  model.mergedFilters = [{ sourceId: 'asas', sourceName: 'ASAS', moduleId: 'lfl', filterName: '', filterText: 'Buyer excluding: Y', filterKey: 'Buyer dışında: Y' }];
+  const html = api.horizonPanel();
+  assert.match(html, /data-merged-note[\s\S]*previous filter: Buyer excluding: Y/);
+  // TR'de "Anladım" denmiş not (Türkçe metinle kaydedilmiş parmak izi) EN'de de gizli kalır.
+  window.localStorage.getItem = () => 'asas:lfl:Buyer dışında: Y';
+  assert.doesNotMatch(api.horizonPanel(), /data-merged-note/);
+});
+
+test('language switch on the open screen re-reads the summary so server-written text follows too', () => {
+  assert.match(source, /function refreshLanguage\(\) \{[\s\S]*?activeTab === 'source'\) void load\(\);[\s\S]*?if \(!horizonDrawer\) return;/);
+});
+
+test('refresh setting notes do not repeat the setting name', () => {
+  const APP = fs.readFileSync(path.join(__dirname, '../public/app-main.js'), 'utf8');
+  const slice = (from, to) => APP.slice(APP.indexOf(from), APP.indexOf(to, APP.indexOf(from)));
+  const note = slice('function autoRefreshNoteText(){', 'function renderAutoRefreshState(){');
+  assert.ok(note.length > 0, 'autoRefreshNoteText must exist');
+  assert.doesNotMatch(note, /Auto refresh:|Otomatik yenileme:/);
+  assert.match(slice('function renderAutoRefreshState(){', "window.addEventListener('bl-refresh-finished'"), /note\.textContent=autoRefreshNoteText\(\)/);
+  const watch = slice('function sourceWatchLabel(){', 'setTimeout(()=>scheduleSourceWatch');
+  assert.doesNotMatch(watch, /Update when source changes:|Kaynak değişince güncelle:/);
+});
+
+test('a module running on its own personal filter inside the shared row gets its own line; the main line stays the shared filter', () => {
+  const personal = (module, filterParts) => Object.assign(module.feeds.find(feed => feed.sourceId === 'asas'), {
+    layer: 'personal', layerKey: 'personal', layerRemovable: true, filterName: '', filterParts, filterText: filterParts.map(group => group.join(' ve ')).join(' VEYA '),
+  });
+  const row = html => (html.match(/data-horizon-row="linked"[\s\S]*?(?=data-horizon-row="intake")/) || [''])[0];
+
+  // Backlog kişisel: ana satır ortak filtre (Orders), Backlog ayrı satırda rozetle.
+  const one = harness('tr');
+  personal(one.model.modules.find(module => module.id === 'backlog'), [['Sezon: W27']]);
+  const linked = row(one.api.horizonPanel());
+  assert.match(linked, /data-open-filter="orders:asas"[^>]*>Shared demo<\/button>/);
+  assert.match(linked, /<span class="dmFeedSource">ASAS · BACKLOG<\/span>\s*<button[^>]*data-open-filter="backlog:asas"[^>]*>[^]*?<span class="dmCond">Sezon: W27<\/span><\/button>\s*<button[^>]*data-clear-layer="backlog:asas"/);
+  assert.equal((linked.match(/data-open-filter="[^"]+:asas"/g) || []).length, 2);
+
+  // Temsilci (Orders) kişiselse ana satır yine ORTAK filtreyi gösterir; Orders ayrı satırdadır.
+  const two = harness('tr');
+  personal(two.model.modules.find(module => module.id === 'orders'), [['Sezon: W28']]);
+  const linked2 = row(two.api.horizonPanel());
+  assert.match(linked2, /data-open-filter="backlog:asas"[^>]*>Shared demo<\/button>/);
+  assert.match(linked2, /ASAS · ORDERS<\/span>\s*<button[^>]*data-open-filter="orders:asas"[^>]*>[^]*?Sezon: W28/);
+  // Tek modüllü satırda (CP) kişisel filtre doğrudan, rozetiyle gösterilir; ek satır yok.
+  personal(two.model.modules.find(module => module.id === 'cp'), [['Sezon: W29']]);
+  const cp = (two.api.horizonPanel().match(/data-horizon-row="cp"[\s\S]*?(?=data-horizon-row="linked")/) || [''])[0];
+  assert.equal((cp.match(/data-open-filter="cp:asas"/g) || []).length, 1);
+  assert.match(cp, /Sezon: W29[\s\S]*data-clear-layer="cp:asas"/);
+});

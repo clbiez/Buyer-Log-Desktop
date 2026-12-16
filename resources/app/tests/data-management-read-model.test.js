@@ -239,6 +239,44 @@ test('Horizon paneli: filtre parçaları koşul ve VEYA grubu başına, değer i
   assert.doesNotMatch(personal.filterParts[0].join(' '), /S7/);
 });
 
+test('Horizon paneli: filtre koşulları istenen dilde yazılır; birleşen filtre notunun anahtarı dilden bağımsızdır', () => {
+  const cond = (id, field, op, values) => ({ id, table: 'ASAS', field, op, valueType: 'text', values });
+  const items = db.replaceModelConnections([{
+    id: 'mc_asas', name: 'ASAS', server: 's30', catalog: 'ASAS_30', role: 'asas', refreshEnabled: true,
+    scopes: [{ id: 'sc', name: '', targets: ['cp'], enabled: true, horizon: { table: 'ASAS', groups: [
+      { id: 'g1', conditions: [cond('a', 'Sezon', 'in', ['S7', 'W7']), cond('b', 'Buyer', 'notIn', ['X'])] },
+      { id: 'g2', conditions: [cond('c', 'MAG', 'in', ['1', '2', '3', '4', '5', '6'])] },
+    ] } }],
+  }], null).items;
+  const feed = language => readModel.build(items, { language }).modules.find(entry => entry.id === 'cp').feeds[0];
+
+  const en = feed('en');
+  assert.deepEqual(en.filterParts, [['Sezon: S7, W7', 'Buyer excluding: X'], ['MAG: 1, 2, 3 +3 values']]);
+  assert.equal(en.filterText, 'Sezon: S7, W7 and Buyer excluding: X OR MAG: 1, 2, 3 +3 values');
+  // Alan adı ve değerler kaynağın verisidir; çevrilmez. Türkçe yol aynen kalır.
+  const tr = feed('tr');
+  assert.deepEqual(tr.filterParts, [['Sezon: S7, W7', 'Buyer dışında: X'], ['MAG: 1, 2, 3 +3 değer']]);
+  assert.equal(tr.filterText, 'Sezon: S7, W7 ve Buyer dışında: X VEYA MAG: 1, 2, 3 +3 değer');
+
+  // Eski sezon/tarih ayarı da dile uyar.
+  assert.deepEqual(readModel.describeFilter({ table: 'ASAS', seasons: ['W5'] }, 'en').parts, [['Season: W5']]);
+  assert.deepEqual(readModel.describeFilter({ table: 'ASAS', seasons: ['W5'] }).parts, [['Sezon: W5']]);
+
+  /* Diğer modüllere katılan eski filtre: not EN'de İngilizce yazılır, fakat
+     "Anladım" kaydının parmak izi (filterKey) eskisi gibi Türkçe metindir —
+     dil değişince kapatılmış not yeniden çıkmamalı. */
+  const parked = db.replaceModelConnections([{
+    id: 'mc_asas', name: 'ASAS', server: 's30', catalog: 'ASAS_30', role: 'asas', refreshEnabled: true,
+    scopes: [{ id: 'sc', name: '', targets: ['orders', 'backlog', 'lfl', 'priceanalysis'], enabled: true, horizon: seasonFilter('ASAS', ['W26']) }],
+    linkRestore: [{ moduleId: 'lfl', scopeId: 'old', scopeName: '', horizon: { table: 'ASAS', groups: [{ id: 'g', conditions: [cond('d', 'Buyer', 'notIn', ['Y'])] }] } }],
+  }], null).items;
+  const merged = readModel.build(parked, { language: 'en' }).mergedFilters;
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].filterText, 'Buyer excluding: Y');
+  assert.equal(merged[0].filterKey, 'Buyer dışında: Y');
+  assert.equal(readModel.build(parked, { language: 'tr' }).mergedFilters[0].filterKey, 'Buyer dışında: Y');
+});
+
 test('P3 ezen kişisel ufuk sınırsızsa modül yine "filtre gerekli" sayılır', () => {
   const items = db.replaceModelConnections([{
     id: 'mc_asas', name: 'ASAS', server: 's30', catalog: 'ASAS_30', role: 'asas', refreshEnabled: true,
