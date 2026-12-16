@@ -112,7 +112,11 @@ test('İstemci: lojistik akışı onaylı bakiyede onay tarihini ve TR/EN etiket
   const js = fs.readFileSync(path.join(ROOT, 'public', 'app-main.js'), 'utf8');
   assert.match(js, /'Yükleme Onayı Verildi':'Loading Approval Given'/);
   assert.match(js, /'Loading Approval Given':'Yükleme Onayı Verildi'/);
-  assert.match(js, /segment\.synthetic&&!BLBusinessRules\.isLoadingApprovalGivenStatus\(segment\.status\)\?'—'/);
+  // v20261216: onay tarihi lojistik akışının sipariş satırında bir kez görünür (onaylı bakiyede de);
+  // parsiyel/bakiye şeritleri onay tarihi taşımaz, üretim bakiyesi önceki onayı devralmış görünmez.
+  assert.match(js, /<div class="cpFlowOrderLine" data-no-i18n>[^\n]*\$\{en\?'Loading approval':'Yükleme onayı'\} <b>\$\{fmtDate\(loadingApproval\)\|\|'—'\}<\/b>/);
+  const fn = name => { const i = js.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\nfunction ', i + 10)); };
+  for (const name of ['cpFlowLaneInfoHtml', 'cpFlowPlainSpec', 'cpFlowResultHtml']) assert.doesNotMatch(fn(name), /loadingApproval/);
   assert.match(js, /segment\.kind==='production'&&BLBusinessRules\.isLoadingApprovalGivenStatus\(segment\.status\)\) return appLang==='en'\?'Loading approved · no IAS record yet':'Yükleme onayı verildi · IAS kaydı yok'/);
 });
 

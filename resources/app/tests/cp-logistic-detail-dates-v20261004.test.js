@@ -16,38 +16,40 @@ function functionSource(name) {
   return APP.slice(start, next < 0 ? APP.length : next);
 }
 
-test('CP lojistik alt detayında sipariş tarihleri Handover öncesinde, Antrepo tarihi en sağda gösterilir', () => {
-  const src = functionSource('cpLogisticDetailRowHtml');
+test('CP lojistik alt detayında sipariş tarihleri bir kez, parsiyel tarihleri şeritte, antrepo tarihi en sağda gösterilir', () => {
+  const card = functionSource('cpLogisticDetailCardHtml');
+  assert.match(card, /const exFactory=coerceDateLoose\(row&&row\['Ex-factory'\]\);/);
+  assert.match(card, /const loadingApproval=coerceDateLoose\(row&&row\['Buying Son Onay Tarihi'\]\);/);
 
-  assert.match(src, /const exFactory=coerceDateLoose\(row&&row\['Ex-factory'\]\);/);
-  assert.match(src, /const loadingApproval=coerceDateLoose\(row&&row\['Buying Son Onay Tarihi'\]\);/);
-
-  const bodyOrder = [
-    'transitDelTypeDisplay(segment.delType)',
+  // Sipariş seviyesindeki tarihler tek satırda ve parsiyel şeritlerinden önce.
+  const cardOrder = [
+    'Ex-Factory <b>',
     'fmtDate(exFactory)',
+    "'Loading approval':'Yükleme onayı'",
     'fmtDate(loadingApproval)',
-    'fmtDate(handover)',
-    'fmtDate(arrival)',
-  ].map(token => src.indexOf(token));
-  assert.ok(bodyOrder.every(i => i >= 0), 'tüm lojistik detay değerleri çizilmeli');
-  assert.deepEqual([...bodyOrder].sort((a, b) => a - b), bodyOrder, 'Vasıta → Ex-Factory → Yükleme Onayı → Handover → Antrepo sırası korunmalı');
+    "Retail <b>${fmtDate(coerceDateLoose(row&&row['Retail Date']))",
+    '${lanes}',
+  ].map(token => card.indexOf(token));
+  assert.ok(cardOrder.every(i => i >= 0), 'sipariş satırı değerleri çizilmeli');
+  assert.deepEqual([...cardOrder].sort((a, b) => a - b), cardOrder, 'Ex-Factory → Yükleme onayı → Retail → parsiyeller sırası korunmalı');
 
-  const headerOrder = [
-    "'Vehicle':'Vasıta'",
-    "'Ex-Factory Date':'Ex-Factory Tarihi'",
-    "'Loading Approval Date':'Yükleme Onay Tarihi'",
-    '<span>Handover</span>',
-    "'Warehouse ETA':'Antrepo tarihi'",
-  ].map(token => src.indexOf(token));
-  assert.ok(headerOrder.every(i => i >= 0), 'tüm yeni başlıklar bulunmalı');
-  assert.deepEqual([...headerOrder].sort((a, b) => a - b), headerOrder, 'başlık sırası veri sırasıyla aynı olmalı');
+  // Parsiyel: Vasıta ve Handover sol bilgide, şerit ortada, antrepo tarihi en sağda.
+  const info = functionSource('cpFlowLaneInfoHtml');
+  const infoOrder = ['transitDelTypeDisplay(segment.delType)', '<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>']
+    .map(token => info.indexOf(token));
+  assert.ok(infoOrder.every(i => i >= 0), 'Vasıta ve Handover parsiyel bilgisinde bulunmalı');
+  assert.deepEqual([...infoOrder].sort((a, b) => a - b), infoOrder);
+  assert.match(functionSource('cpFlowLaneHtml'), /\$\{cpFlowLaneInfoHtml\(row,segment,segments\)\}\$\{cpFlowTrackHtml\(axis,today,row,spec\)\}\$\{cpFlowResultHtml\(row,segment,done,focus\)\}/);
+  const result = functionSource('cpFlowResultHtml');
+  assert.match(result, /'Warehouse ETA':'Antrepo tarihi'/);
+  assert.match(result, /fmtDate\(coerceDateLoose\(segment\.arrival\)\)/);
 });
 
-test('CP lojistik alt detay gridinde dokuz sütun için yeterli yatay alan ayrılır', () => {
-  const marker = '.cpLogisticDetailGridHead,.cpLogisticDetailLine{display:grid;grid-template-columns:';
+test('CP lojistik alt detay şeridi üç sütun için yeterli yatay alan ayırır', () => {
+  const marker = '.cpFlowLane,.cpFlowAxisRow{display:grid;grid-template-columns:';
   const start = CSS.indexOf(marker);
-  assert.ok(start >= 0, 'lojistik grid kuralı bulunmalı');
+  assert.ok(start >= 0, 'lojistik şerit grid kuralı bulunmalı');
   const rule = CSS.slice(start, CSS.indexOf('}', start) + 1);
-  assert.equal((rule.match(/minmax\(/g) || []).length, 9);
-  assert.match(CSS, /\.cpLogisticDetailHead,\.cpLogisticDetailGridHead,\.cpLogisticDetailBody\{min-width:1120px;\}/);
+  assert.equal((rule.match(/minmax\(/g) || []).length, 3);
+  assert.match(CSS, /\.cpLogisticDetailHead,\.cpFlowSummary,\.cpFlowBody,\.cpFlowWhy\{min-width:940px;\}/);
 });

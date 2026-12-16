@@ -219,6 +219,22 @@ test('fark kalemleri: Handover + ortalama + kalemler = Aşama ETA', () => {
   assert.deepEqual(SM.compact(slow).drivers, slow.drivers);
 });
 
+test('tarife kalemi: hangi gerçekleşen adımdan planlı tarihe kaç gün sürdüğünü ve beklenen süreyi taşır', () => {
+  const model = sampleModel();
+  const input = { loadingRequest: '2026-03-01', handover: '2026-03-04', cutOff: '2026-03-08', actualLoading: '2026-03-10', eta: '2026-04-30' };
+  const p = SM.project(input, { model, country: 'Bangladesh', vehicle: 'Gemi', today: '2026-03-20' });
+  const plan = p.drivers.items.find(i => i.kind === 'plan');
+  assert.ok(plan, JSON.stringify(p.drivers));
+  assert.equal(plan.milestone, 'eta');
+  assert.equal(plan.from, 'actualLoading', 'son gerçekleşen adım');
+  assert.equal(plan.actual, SM.dayOrdinal('2026-04-30') - SM.dayOrdinal('2026-03-10'));
+  assert.ok(Number.isInteger(plan.expected), JSON.stringify(plan));
+  assert.equal(plan.days, plan.actual - plan.expected, 'sürdü − beklenen = fark (done kalemiyle aynı ölçü)');
+  // Toplam yine tam olarak Aşama ETA'sına eşit.
+  const sum = p.drivers.base + p.drivers.items.reduce((a, i) => a + i.days, 0);
+  assert.equal(SM.dayOrdinal(input.handover) + sum, SM.dayOrdinal(p.etaMean));
+});
+
 test('tam gün: kalemler kendi içinde tutarlı (sürdü − beklenen = fark); ondalıklı ortalama yuvarlanır', () => {
   // Cut Off → Fiili Yükleme ortalaması 3,4 gün olacak şekilde karışık örneklem.
   const list = [];

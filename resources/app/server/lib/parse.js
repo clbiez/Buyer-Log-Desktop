@@ -4040,6 +4040,12 @@ function stageNotReachedMilestone(status, statusKey) {
   return (statusKey != null ? statusKey : antrepoStatusKey(status)) === 'YUKLEME OPERASYONLARI' ? 'actualLoading' : null;
 }
 function backlogStageProjection(ias, order, model, todayIso, status) {
+  const projected = projectIasStage(ias, order, model, todayIso, status);
+  return projected ? projected.compact : null;
+}
+/* Projeksiyon + girdisi olan kilometre taşı tarihleri (CP alt detayı şeridi
+   bunları çizer; Backlog satırına yalnız sıkıştırılmış projeksiyon gider). */
+function projectIasStage(ias, order, model, todayIso, status) {
   if (!ias || !model || !Array.isArray(model.groups)) return null;
   if (!_transitAnalysisSource) _transitAnalysisSource = require('./transit-analysis-source');
   const milestones = _transitAnalysisSource.milestonesFromEntry(ias);
@@ -4052,7 +4058,15 @@ function backlogStageProjection(ias, order, model, todayIso, status) {
   });
   if (!projection) return null;
   const iso = value => { const d = toDateOnly(value); return d ? localIsoDate(d) : null; };
-  return BLTransitStageModel.compact(projection, { retail: iso(order && order.retail), inStore: iso(order && order.mb) });
+  return { compact: BLTransitStageModel.compact(projection, { retail: iso(order && order.retail), inStore: iso(order && order.mb) }), milestones };
+}
+/* Şerit için tarihli kilometre taşları: Handover ve sonrası, yalnız dolu olanlar
+   (gelecekteki tarih tarifedir; kural bazı why.basisDate'te). */
+const STAGE_LANE_MILESTONES = BLTransitStageModel.MILESTONES.slice(BLTransitStageModel.MILESTONES.indexOf('handover'));
+function stageLaneMilestones(milestones) {
+  const out = {};
+  for (const m of STAGE_LANE_MILESTONES) if (milestones[m]) out[m] = milestones[m];
+  return out;
 }
 function localIsoDate(d) {
   const p = n => String(n).padStart(2, '0');
@@ -4093,7 +4107,8 @@ function cpSegmentStageInfo(segment, order, ov, stageModel, todayIso) {
   const statusKey = antrepoStatusKey(segment._status);
   if (statusKey === 'DEPODA' || statusKey === 'RETAILE AKTARIM BEKLENIYOR') return null;
   const ias = segment._iasRow;
-  const projection = backlogStageProjection(ias, order, stageModel, todayIso, segment._status);
+  const projected = projectIasStage(ias, order, stageModel, todayIso, segment._status);
+  const projection = projected ? projected.compact : null;
   if (!projection || !projection.etaMean) return null;
   const handover = toDateOnly(ias.handover);
   let vsRule = null, why = null;
@@ -4132,7 +4147,7 @@ function cpSegmentStageInfo(segment, order, ov, stageModel, todayIso) {
     sigma: Number.isFinite(Number(projection.overrunSigma)) && projection.overrunSigma !== null ? Number(projection.overrunSigma) : null,
     anchor: projection.anchor || null, plan: projection.plan || null,
     pRetail: projection.pRetail != null ? projection.pRetail : null, pInStore: projection.pInStore != null ? projection.pInStore : null,
-    vsRule, why,
+    vsRule, why, ms: stageLaneMilestones(projected.milestones),
   };
 }
 

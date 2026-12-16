@@ -497,7 +497,8 @@
     /* Farkın kaynakları (ortalama, Handover'dan): Aşama ETA'sı = Handover +
        model ortalaması (base) + kalemler. Kalemler kümülatif yuvarlanır; toplamı
        tam olarak etaMean − Handover'dır. done: iki gerçekleşen tarih arası
-       gerçek süre − beklenen; plan: planlı tarih (gemi tarifesi) etkisi;
+       gerçek süre − beklenen; plan: planlı tarih (taşıyıcı tarifesi) etkisi,
+       son gerçekleşen adımdan planlı tarihe süre − beklenen;
        overrun: açık aşım; today: henüz varmadı (en erken bugün). */
     let drivers = null;
     if (actual.handover != null && group.remaining.handover) {
@@ -515,7 +516,9 @@
         push('done', actual[m] + rem(m, 'mean'), { from: prev, to: m, actual: actual[m] - actual[prev], expected: round(rem(prev, 'mean') - rem(m, 'mean')) });
         prev = m;
       }
-      if (plan) push('plan', planned[plan] + rem(plan, 'mean'), { milestone: plan });
+      /* Tarife kalemi de done kalemiyle aynı ölçüyü taşır: son gerçekleşen adımdan
+         (prev) planlı tarihe süre ve beklenen süre; days = actual − expected. */
+      if (plan) push('plan', planned[plan] + rem(plan, 'mean'), { milestone: plan, from: prev, actual: planned[plan] - actual[prev], expected: round(rem(prev, 'mean') - rem(plan, 'mean')) });
       if (etaMean !== shown) push(openOverrun > 0 ? 'overrun' : 'today', etaMean, openOverrun > 0 ? { stage: currentStage } : {});
       drivers = { base: Math.round(H + rem('handover', 'mean')) - H, items };
     }

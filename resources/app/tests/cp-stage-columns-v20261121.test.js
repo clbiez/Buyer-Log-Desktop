@@ -90,7 +90,7 @@ test('istemci sözleşmesi: sütunlar varsayılan gizli, Ex→Retail ikinci sat�
   assert.match(app, /const shift=cpStageShiftHtml\(r\);/);
   assert.match(app, /'Stage ETA':'Aşama ETA',\n  'Current Stage':'Koşan Aşama',/);
   assert.match(app, /'Stage ETA':'Stage ETA',\n  'Current Stage':'Current Stage',/);
-  assert.match(app, /\$\{hasStage\?cpLogisticStageHtml\(segment,row\):''\}/);
+  assert.match(app, /const spec=segment\.stage&&segment\.stage\.eta\?cpFlowStageSpec\(segment,today\):done\?cpFlowRealizedSpec\(done\):cpFlowPlainSpec\(row,segment,today\);/);
   // Excel/pano metni: Ex→Retail sayısı değişmez (ikinci satır yalnız HTML).
   assert.match(app, /if\(c\.type==='num'\)\{ if\(c\.k==='Ex→Retail' && cf\) return cf\.exr==null\?'':String\(cf\.exr\);/);
   // 'checklist' (2026-12-16): kişisel sipariş checklist'leri de istemcide hesaplanır.
@@ -163,7 +163,15 @@ test('Buyer Log üretimi parsiyel (üretimde/eksik) önceki parsiyelin yükleme 
   const src = read('public/app-main.js');
   // v20261208 istisnası: "Yükleme Onayı Verildi" bakiyesi yalnız IAS kaydı HİÇ olmayan siparişte oluşur
   // (devralınacak önceki parsiyel yok); onay bu bakiyenin kendisine aittir (loading-approval-balance-status testi).
-  assert.match(src, /\$\{segment\.synthetic&&!BLBusinessRules\.isLoadingApprovalGivenStatus\(segment\.status\)\?'—':\(fmtDate\(loadingApproval\)\|\|'—'\)\}/);
+  // v20261216: yükleme onayı sipariş satırında bir kez yazılır; parsiyel şeritleri (üretim/eksik bakiyesi dahil)
+  // onay tarihi taşımaz, böylece bakiye önceki parsiyelin onayını devralmış görünmez.
+  const fn = name => { const i = src.indexOf(`function ${name}(`); assert.ok(i >= 0, name); const j = src.indexOf('\nfunction ', i + 10); return src.slice(i, j); };
+  for (const name of ['cpFlowLaneInfoHtml', 'cpFlowLaneHtml', 'cpFlowPlainSpec', 'cpFlowStageSpec', 'cpFlowRealizedSpec', 'cpFlowResultHtml']) {
+    assert.doesNotMatch(fn(name), /loadingApproval|Buying Son Onay Tarihi/, `${name} yükleme onayı göstermemeli`);
+  }
+  const card = fn('cpLogisticDetailCardHtml');
+  assert.equal(card.split('fmtDate(loadingApproval)').length - 1, 1, 'yükleme onayı yalnız sipariş satırında');
+  assert.ok(card.indexOf('cpFlowOrderLine') < card.indexOf('fmtDate(loadingApproval)'));
   assert.match(read('server/lib/parse.js'), /synthetic: syntheticSegmentKind\(segment\)/);
 });
 
@@ -212,8 +220,9 @@ test('istemci: işaretsiz yön metni, fark tooltip\'i ve gerçekleşen hücre', 
   const app = read('public/app-main.js');
   assert.match(app, /n>0\?\(en\?`\$\{n\} d early`:`\$\{n\} g erken`\):\(en\?`\$\{-n\} d late`:`\$\{-n\} g geç`\)/);
   assert.match(app, /title="\$\{escapeHtml\(cpStageWhyText\(n,r\._stageWhy\)\)\}"/);
-  assert.match(app, /const done=st\?null:cpSegmentRealized\(row,segment\);\n  if\(done\)return cpLogisticRealizedHtml\(done\);/);
-  assert.match(app, /segments\.some\(segment=>segment&&\(segment\.stage\|\|cpSegmentRealized\(row,segment\)\)\)/);
+  // Aşama modeli bitmiş (antrepoya girmiş) parsiyel: gerçekleşen süre şeridi ve sonuç sütunu.
+  assert.match(app, /const done=segment\.stage\?null:cpSegmentRealized\(row,segment\);/);
+  assert.match(app, /if\(done\)\{\n    const n=Number\(done\.vsRule\),has=done\.vsRule!=null&&Number\.isFinite\(n\);/);
 });
 
 test('Partial View: Ex→Retail ikinci satırı grubun kendi parsiyellerinden; depoda gerçekleşen süre', () => {
