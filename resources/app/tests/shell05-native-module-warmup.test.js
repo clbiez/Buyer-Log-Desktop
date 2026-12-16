@@ -13,7 +13,8 @@ function harness({native=true,active='overview',access=['cp','orders','koleksiyo
     currentActiveTab:()=>context.active,afterStartupReveal:fn=>{reveals.push(fn);return Promise.resolve();},
     setTimeout:fn=>{timers.push(fn);},CustomEvent:class{constructor(type){this.type=type;}},
     ensureInitialKolWorkspace:async()=>true,ensureCollectionMasterCatalogLoaded:async()=>true,prepareBackgroundPageProfiles:async()=>true,
-    backlogLoadedOnce:loaded,backlogPrefetch:null,prefetchBacklogForRefresh:async()=>{calls.push('backlog');return true;},
+    // v20261216: Backlog yalnız kullanılıyorsa ısıtılır; bu düzenek kullanan kullanıcıyı temsil eder.
+    backlogVisitedThisSession:true,backlogLoadedOnce:loaded,backlogPrefetch:null,prefetchBacklogForRefresh:async()=>{calls.push('backlog');return true;},
     collectionCatalogsReady:value=>value?.ready===true,_unifiedPriorityCache:cache,backgroundWarmupUnrendered:new Set(),
     ensureCpLoaded:async()=>{calls.push('cp');state.cp={rows:[]};return true;},
     ensureOrdersLoaded:async()=>{calls.push('orders');state.orders={rows:[]};return true;},

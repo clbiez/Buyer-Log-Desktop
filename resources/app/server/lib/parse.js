@@ -3246,7 +3246,25 @@ function weekLabel(d){ return BLDateDimension.weekLabel(d,'tr'); }
 // "Güncel Durum" boyutu, Antrepo raporundaki ham durum metnini olduğu gibi gösterir
 // (Üretimde / Yükleme Operasyonları / Yol Operasyonları / Depoda vb. ayrı ayrı kalır).
 // Üretimde ve parsiyel statüleri yalnız buildBacklogOperationalRows() içinde oluşturulur.
+/* Operasyon Aşaması (ürün sahibi kararı 2026-12-16): ham GÜNCEL DURUM'un Backlog Genel
+   Bakış ile AYNI kuralla (BLBusinessRules.operationalStageOf) eşlendiği aşama. Etiketler
+   ve sıra Genel Bakış ile ortaktır (BLBacklogV3Report.STAGES / PIPELINE_ORDER). Ham
+   durum ("Güncel Durum") alt kırılım olarak ayrıca seçilebilir. */
+// Rapor modülü yalnız aşama kırılımı istendiğinde yüklenir (sunucu açılışına yük eklemez).
+let backlogStageMeta = null;
+function backlogStageInfo() {
+  if (backlogStageMeta) return backlogStageMeta;
+  const V3 = require('../../public/backlog-v3-report');
+  const labels = Object.fromEntries(V3.STAGES.map(stage => [stage.key, stage.tr]));
+  backlogStageMeta = { labels, rank: new Map(V3.PIPELINE_ORDER.map((key, index) => [labels[key] || key, index])) };
+  return backlogStageMeta;
+}
+function backlogStageLabel(status) {
+  const key = BLBusinessRules.operationalStageOf(status);
+  return backlogStageInfo().labels[key] || key;
+}
 const BACKLOG_DIMENSIONS = {
+  stage: o => backlogStageLabel(o._status),
   ageGroup: o => o.ageGroup || '(boş)',
   merch: o => o.merch || '(boş)',
   season: o => o.season || '(boş)',
@@ -3262,7 +3280,7 @@ const BACKLOG_DIMENSIONS = {
 };
 const BACKLOG_DIM_LABELS = {
   ageGroup: 'Merch Marka Yaş Grup Kod', merch: 'Merch Alt Grup Kod', season: 'Sezon',
-  country: 'Ülke', status: 'Güncel Durum', buyer: 'Buyer', buyerGrup: 'Buying Group',
+  country: 'Ülke', stage: 'Operasyon Aşaması', status: 'Güncel Durum', buyer: 'Buyer', buyerGrup: 'Buying Group',
   category: 'Ürün Klasman', manufacturer: 'Üretici', subManufacturer: 'Alt Üretici', line: 'Line', vehicle: 'Vasıta Tipi', antrepoDate: 'Antrepo Giriş Tarihi',
 };
 
@@ -3358,7 +3376,7 @@ function buildBacklogTree(orders, dims, dimIdx, antrepoDateLevels, dimensions=BA
   const chronological=Object.keys(groups).some(value=>BLBusinessRules.chronologyParts(value));
   return Object.entries(groups)
     .map(([label, sub])=>backlogNode(label, sub, buildBacklogTree(sub, dims, dimIdx+1, antrepoDateLevels, dimensions)))
-    .sort((a,b)=>chronological?BLBusinessRules.compareChronologicalValues(a.label,b.label):b.qty-a.qty);
+    .sort((a,b)=>dim==='stage'?(backlogStageInfo().rank.get(a.label)??99)-(backlogStageInfo().rank.get(b.label)??99):chronological?BLBusinessRules.compareChronologicalValues(a.label,b.label):b.qty-a.qty);
 }
 
 // Bir pivot düğümü. Düğümün ALTINDAKİ SATIRLAR düğümün üstünde taşınır, ancak

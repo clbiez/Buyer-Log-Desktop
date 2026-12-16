@@ -12443,6 +12443,49 @@ html[data-ui-system="manifest"] .blvFilterButton.is-active {color:var(--ui-selec
 }
 html[data-ui-system="manifest"] .blvFilterCount {background:var(--ui-accent) !important;color:var(--ui-on-accent) !important;font-size:var(--ui-font-2xs) !important;font-weight:800 !important;line-height:1
 }
+/* Backlog aşama akışı ve tanım ipuçları (2026-12-16): tek çubuk + adım kartları + istisna çipleri. */
+html[data-ui-system="manifest"] .blvFlow {background:var(--ui-surface-soft) !important;border-radius:var(--ui-radius) !important
+}
+html[data-ui-system="manifest"] .blvFlowTitle {font:600 var(--ui-font-md)/1.2 var(--ui-font-heading) !important;letter-spacing:.6px !important;text-transform:uppercase !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .blvFlowTotal {font-size:var(--ui-font-sm) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .blvFlowTotal b {color:var(--ui-text) !important;font-variant-numeric:tabular-nums
+}
+html[data-ui-system="manifest"] .blvFlowStep {background:var(--ui-surface) !important;border:0 !important;border-radius:var(--ui-radius) !important;color:var(--ui-text) !important;font:inherit !important;box-shadow:none !important
+}
+html[data-ui-system="manifest"] .blvFlowStep:hover:not(:disabled) {background:var(--ui-surface-strong) !important
+}
+html[data-ui-system="manifest"] .blvFlowStep.is-zero {opacity:.55
+}
+html[data-ui-system="manifest"] .blvFlowStep::before {background:var(--ui-series-color,var(--ui-text-muted))
+}
+html[data-ui-system="manifest"] .blvFlowStepLabel {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;font-weight:600 !important
+}
+html[data-ui-system="manifest"] .blvFlowStep b {font:700 var(--ui-font-lg)/1.1 var(--ui-font-body) !important;font-variant-numeric:tabular-nums
+}
+html[data-ui-system="manifest"] .blvFlowStepShare {font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .blvFlowChipsTitle {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important;font-weight:600 !important
+}
+html[data-ui-system="manifest"] .blvFlowChip b {color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .blvFlowChip.is-bad b {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .blvFlowChip.is-warn b {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .blvHelp {background:var(--ui-surface-strong) !important;border:0 !important;border-radius:var(--ui-radius) !important;color:var(--ui-text-muted) !important;font:700 var(--ui-font-2xs)/1 var(--ui-font-body) !important;text-transform:none !important;letter-spacing:0 !important;cursor:help
+}
+html[data-ui-system="manifest"] .blvHelp:hover {color:var(--ui-text) !important
+}
+html:root[data-ui-system="manifest"] .blvTabs>[role="tab"] {position:relative;border:0 !important;box-shadow:none !important;background:transparent !important;color:var(--ui-text-secondary) !important;font-family:var(--ui-font-body) !important;font-size:var(--ui-font-sm) !important;font-weight:600 !important
+}
+html:root[data-ui-system="manifest"] .blvTabs>[role="tab"]:hover {color:var(--ui-text) !important;background:transparent !important
+}
+html:root[data-ui-system="manifest"] .blvTabs>[role="tab"][aria-selected="true"] {color:var(--ui-selected-ink) !important
+}
+html:root[data-ui-system="manifest"] .blvTabs>[role="tab"][aria-selected="true"]::after {content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--ui-accent)
+}
 html[data-ui-system="manifest"] .blvFilterRoot {z-index:var(--ui-z-modal)
 }
 html[data-ui-system="manifest"] .blvFilterScrim {background:var(--ui-scrim) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)

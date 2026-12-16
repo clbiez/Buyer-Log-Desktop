@@ -56,7 +56,8 @@ test('v9.46 modül lazy yüklenir; motorlar görünümden ÖNCE gelir', () => {
 });
 
 test('v9.46 panel kabuğu Backlog ile otomatik görünür; ayrı toggle yoktur', () => {
-  assert.match(HTML, /<div id="backlogAnalysis"><\/div>/);
+  // v20261216: kabuk Teslimat Riski sekmesinin panelidir; sekme açılınca otomatik görünür.
+  assert.match(HTML, /<div id="backlogAnalysis" role="tabpanel" data-blv-tab-panel="risk" aria-labelledby="backlogTab-risk"><\/div>/);
   assert.doesNotMatch(HTML, /id="backlogAnalysisToggle"/);
   assert.match(HTML, /backlog-delivery-analysis\.css/);
   assert.match(VIEW, /state\.open = true/);

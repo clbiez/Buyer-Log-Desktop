@@ -120,8 +120,9 @@ test('Excel Backlog V3: Öncelik kırılımı, Kırılımlar sayfası ve detay s
   const texts=ws=>{const all=[];ws.eachRow(r=>r.eachCell(c=>{if(typeof c.value==='string')all.push(c.value);}));return all;};
   const dash=texts(book.worksheets[0]);
   assert.ok(dash.includes('Öncelik kırılımı'),'Özet kırılımı Öncelik: '+dash.slice(0,40).join('|'));
-  const order=[...new Set(dash.slice(dash.indexOf('Öncelik kırılımı')))].filter(v=>['Kritik','Gecikme - Yükleme Tarihi','(öncelik eşleşmesi yok)'].includes(v));
-  assert.deepEqual(order.slice(0,3),['Kritik','Gecikme - Yükleme Tarihi','(öncelik eşleşmesi yok)'],'katalog sırası');
+  // v20261216: boş grup tüm yüzeylerde aynı adı taşır (BLBacklogV3Report.noPriorityLabel).
+  const order=[...new Set(dash.slice(dash.indexOf('Öncelik kırılımı')))].filter(v=>['Kritik','Gecikme - Yükleme Tarihi','(CP öncelik etiketi yok)'].includes(v));
+  assert.deepEqual(order.slice(0,3),['Kritik','Gecikme - Yükleme Tarihi','(CP öncelik etiketi yok)'],'katalog sırası');
   const br=texts(book.getWorksheet('Kırılımlar'));
   assert.equal(br.filter(v=>v==='Öncelik')[0],'Öncelik');
   const detail=book.getWorksheet('Backlog V3');

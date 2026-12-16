@@ -8,7 +8,7 @@ const APP=fs.readFileSync(path.join(__dirname,'../public/app-main.js'),'utf8');
 const start=APP.indexOf('const BACKGROUND_WARMUP_GAP_MS');
 const source=APP.slice(start,APP.indexOf("window.addEventListener('DOMContentLoaded'",start));
 
-function harness({access=['cp','orders','koleksiyon','backlog'],state={},flags={},active='overview',deviceMemory=8,heap=null,curtain=false}={}){
+function harness({access=['cp','orders','koleksiyon','backlog'],state={},flags={},active='overview',deviceMemory=8,heap=null,curtain=false,backlogUsed=true,history=null}={}){
   const timers=[],calls=[],marks=[],events=[],details=[],gates=[],revealed=[];
   const resolvers={};
   const window={BLCanAccessArea:area=>access.includes(area),BLPerf:{mark:(name,detail)=>marks.push({name,detail})},
@@ -27,6 +27,8 @@ function harness({access=['cp','orders','koleksiyon','backlog'],state={},flags={
     ensureInitialKolWorkspace:async()=>true,
     ensureCollectionMasterCatalogLoaded:async()=>true,
     prepareBackgroundPageProfiles:async()=>true,
+    // v20261216: Backlog yalnız kullanılıyorsa (bu oturumda ya da son 14 günde açıldıysa) ısıtılır.
+    backlogVisitedThisSession:backlogUsed,BLStorage:{getItem:key=>key==='lcw.startup.moduleLastUsed.v1'&&history?JSON.stringify(history):null},
     backlogLoadedOnce:false,backlogPrefetch:null,
     prefetchBacklogForRefresh:()=>{calls.push(['backlog']);return new Promise(resolve=>{resolvers.backlog=ok=>{context.backlogPrefetch={data:{}};resolve(ok);};});},
     ensureCollectionCatalogLoaded:options=>{calls.push(['koleksiyon',options]);return new Promise(resolve=>{resolvers.koleksiyon=ok=>{state.collectionCatalogs={ready:true};resolve(ok);};});},
@@ -106,4 +108,24 @@ test('a stale or failed CP priority job cannot publish a ready background module
   const result=h.marks.find(mark=>mark.name==='BACKGROUND_WARMUP_READY');
   assert.equal(result.detail.ok,false);
   assert.equal(h.context.backgroundWarmupUnrendered.has('cp'),false);
+});
+
+/* v20261216 — Kullanılmayan Backlog açılışta sunucu/ağ işi başlatmaz; son 14 günde
+   açıldıysa (açılış geçmişi) ya da bu oturumda açıldıysa eskisi gibi hazırlanır. */
+test('Backlog is prepared only when it is used (this session or opened within the last 14 days)', async () => {
+  const day=24*60*60*1000;
+  const run=async options=>{
+    const h=harness(options);h.context.scheduleBackgroundModuleWarmup();await h.flush();
+    h.resolvers.koleksiyon(true);await h.flush();h.resolvers.cp(true);await h.flush();h.resolvers.orders(true);await h.flush();
+    if(h.resolvers.backlog){h.resolvers.backlog(true);await h.flush();}
+    return h;
+  };
+  const unused=await run({backlogUsed:false});
+  assert.deepEqual(unused.calls.map(c=>c[0]),['koleksiyon','cp','priorities:cp','orders'],'unused Backlog is not prefetched');
+  assert.deepEqual(unused.details.map(d=>d.module),['koleksiyon','cp','orders']);
+  assert.deepEqual(unused.gates,['modules'],'the startup gate is still released');
+  const recent=await run({backlogUsed:false,history:{backlog:Date.now()-3*day}});
+  assert.deepEqual(recent.calls.map(c=>c[0]).slice(-1),['backlog'],'recent use keeps the warm start');
+  const stale=await run({backlogUsed:false,history:{backlog:Date.now()-15*day}});
+  assert.ok(!stale.calls.some(c=>c[0]==='backlog'),'older than 14 days counts as unused');
 });

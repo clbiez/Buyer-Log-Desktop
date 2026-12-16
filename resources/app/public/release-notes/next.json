@@ -409,6 +409,139 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "backlog-tabs-top-bar",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Backlog sekmeli düzende: Özet, Akış, Teslimat Riski, Plan & Gerçekleşen, Pivot",
+        "en": "Backlog in tabs: Summary, Flow, Delivery Risk, Planned vs Actual, Pivot"
+      },
+      "body": {
+        "tr": "Backlog bölümleri alt alta uzayan tek sayfa yerine sekmelerde açılır; seçtiğiniz sekme hatırlanır. Filtre, yenileme, Pivot ayarları, Excel ve Sunum raporu düğmeleri tüm sekmeler için üstteki tek çubukta durur; yenileme düğmesi seçili sekmeyi yeniler. Teslimat Riski ve Plan & Gerçekleşen yalnız kendi sekmesi açıldığında hesaplanır.",
+        "en": "Backlog sections open in tabs instead of one long page; the selected tab is remembered. Filter, refresh, Pivot settings, Excel and Presentation report buttons sit in one top bar for all tabs; refresh reloads the selected tab. Delivery Risk and Planned vs Actual are calculated only when their tab is opened."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-stage-flow-bar",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Özet: tüm aşamalar tek akış çubuğunda, toplamla birebir",
+        "en": "Summary: all stages in one flow bar, matching the total"
+      },
+      "body": {
+        "tr": "Genel Bakış'ın üstünde Üretimde'den Depoda'ya tüm operasyon aşamaları tek çubukta ve kutularda görünür; Eksik Yükleme ve Durum Belirsiz sonda ayrı durur ve aşamaların toplamı Toplam adede eşittir. Ex-F geçti · yüklenmedi ve CP risk işaretli adetler aşamalarla örtüştüğü için altta ayrı çip olarak gösterilir. Her parçaya tıklayınca satırlar açılır.",
+        "en": "At the top of the Overview all operational stages from In Production to In Warehouse appear in one bar and in tiles; Shortage and Status Unknown sit separately at the end, and the stages add up to the Total quantity. Ex-F passed · not loaded and CP risk-flagged quantities overlap the stages, so they are shown as separate chips below. Click any part to open its rows."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-shared-definitions",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Aynı ölçü her yerde aynı adla ve \"?\" açıklamasıyla",
+        "en": "Each measure has the same name and a \"?\" explanation everywhere"
+      },
+      "body": {
+        "tr": "Yüklendi oranı, Ex-F geçti · yüklenmedi, CP risk işaretli (eski adı Riskli adet) ve Mağaza teslim riski Genel Bakış, Teslimat Riski, Sunum raporu ve Excel Backlog V3'te aynı adı ve aynı açıklamayı taşır. Yüklendi oranına Durum Belirsiz satırların da girdiği açıkça yazılır. Öncelik etiketi olmayan grup her yerde (CP öncelik etiketi yok) adını alır.",
+        "en": "Loaded share, Ex-F passed · not loaded, CP risk-flagged (formerly At-risk qty) and Store delivery risk carry the same name and explanation in the Overview, Delivery Risk, Presentation report and Excel Backlog V3. The loaded share now states that Status Unknown rows are included. The group without a priority tag is named (no CP priority tag) everywhere."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-pivot-operational-stage",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Pivot varsayılanı Operasyon Aşaması ve çubuk grafik",
+        "en": "Pivot defaults to Operational Stage and a bar chart"
+      },
+      "body": {
+        "tr": "Pivot'a ham GÜNCEL DURUM'u Genel Bakış ile aynı kuralla gruplayan Operasyon Aşaması kırılımı eklendi; aşamalar boru hattı sırasıyla dizilir ve ham durum alt kırılımda kalır. Yeni varsayılan düzen Operasyon Aşaması › Güncel Durum › Antrepo Tarihi'dir; kayıtlı düzeni Güncel Durum ile başlayanlara bir kez başa eklenir. Pivot grafiği varsayılan olarak çubuk grafiktir. Aşama adları İngilizce arayüzde İngilizce görünür; Genel Bakış lejantı ve çubukları da aynı aşama sırasını izler.",
+        "en": "The Pivot has a new Operational Stage breakdown that groups the raw CURRENT STATUS with the same rule as the Overview; stages follow the pipeline order and the raw status stays as a sub-level. The new default layout is Operational Stage › Current Status › Warehouse Date; saved layouts starting with Current Status get it added once at the front. The pivot chart defaults to a bar chart. Stage names appear in English in the English interface, and the Overview legend and bars follow the same stage order."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-delivery-risk-coverage",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Teslimat Riski hesaplanamayan payı açıkça söyler",
+        "en": "Delivery Risk states the share it could not calculate"
+      },
+      "body": {
+        "tr": "Adedin yarısından fazlası için teslimat tahmini hesaplanamıyorsa sonuçların toplamın ne kadarını kapsadığı yazılır ve hesaplanamayan siparişler tek tıkla açılır. Hiçbir satır hesaplanamıyorsa boş sonuç kartları yerine yol süresi kuralı ve tarih kurulum çağrısı gösterilir.",
+        "en": "When more than half of the quantity has no delivery prediction, the panel states how much of the total the results cover and opens the uncalculated orders with one click. When no row can be calculated, a transit-time and date setup prompt replaces the empty result cards."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-v3-excel-definitions-totals",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Excel Backlog V3: Tanımlar sayfası, haftalık toplam satırı ve yıllı hafta",
+        "en": "Excel Backlog V3: Definitions sheet, weekly total row and week with year"
+      },
+      "body": {
+        "tr": "Excel Backlog V3'ün sonuna her ölçünün ve aşamanın açıklandığı Tanımlar sayfası eklendi. Haftalık Akış tablolarında Toplam satırı var, hafta etiketleri yılı da gösterir ve tarihi olmayan adet ayrıca not edilir. Legacy BACKLOG sayfaları değişmedi.",
+        "en": "Excel Backlog V3 now ends with a Definitions sheet explaining each measure and stage. Weekly Flow tables have a Total row, week labels include the year, and quantity without a date is noted separately. The Legacy BACKLOG sheets are unchanged."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "backlog-on-demand-loading",
+      "type": "improvement",
+      "module": {
+        "tr": "Backlog",
+        "en": "Backlog"
+      },
+      "title": {
+        "tr": "Kullanılmayan Backlog açılışı ve yenilemeyi yavaşlatmaz",
+        "en": "An unused Backlog no longer adds work to startup and refresh"
+      },
+      "body": {
+        "tr": "Backlog bu oturumda ya da son 14 gün içinde açılmadıysa açılışta ve yenilemeden sonra arka planda hazırlanmaz; ilk açıldığında yüklenir. Kullanıyorsanız eskisi gibi önceden hazırlanır. Backlog sol menüde Planla & Yürüt grubunun sonuna taşındı.",
+        "en": "If Backlog was not opened in this session or in the last 14 days, it is not prepared in the background at startup or after a refresh; it loads when first opened. If you use it, it is still prepared in advance. Backlog moved to the end of the Plan & Execute group in the side menu."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

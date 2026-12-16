@@ -2959,6 +2959,7 @@ pairs:[
 ["Listeden VAR veya YOK seçin.","Select VAR or YOK from the list."],
 ["Yalnız VAR veya YOK seçilebilir.","Only VAR or YOK is allowed."],
 ["Güncel Durum","Current Status"],
+["Operasyon Aşaması","Operational Stage"],
 ["Excel aktarımı başarısız:","Excel export failed:"],
 ["Backlog Detayı: {0}","Backlog Detail: {0}"],
 ["{0} satır yükleniyor…","Loading {0} row(s)…"],

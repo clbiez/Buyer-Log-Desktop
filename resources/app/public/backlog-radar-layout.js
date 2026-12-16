@@ -12,9 +12,13 @@
     radarFirst:false,
     pivotCollapsed:false,
     pivotRadarCollapsed:false,
-    pivotChartType:'radar',
+    pivotChartType:'bar',
     pivotHidden:[],
+    chartDefaultsVersion:2,
   };
+  /* 2026-12-16 ürün sahibi kararı: kategorik aşama dağılımı çubuk grafikle okunur. Eski
+     kayıtlar (radar varsayılanı) bir kez çubuğa geçer; sonra seçilen tip korunur. */
+  const CHART_DEFAULTS_VERSION=2;
   let state={...DEFAULTS},pivotWorkspace=null,pivotPanel=null,pivotRadarCard=null,splitter=null;
   let pivotScheduled=false;
 
@@ -28,7 +32,8 @@
       state={...DEFAULTS,...saved};
       state.pivotShare=Math.max(.28,Math.min(.72,Number(state.pivotShare)||.5));
       state.pivotHidden=Array.isArray(state.pivotHidden)?state.pivotHidden.map(String):[];
-      state.pivotChartType=CHART_TYPES.includes(state.pivotChartType)?state.pivotChartType:'radar';
+      if((Number(saved.chartDefaultsVersion)||1)<CHART_DEFAULTS_VERSION){state.pivotChartType='bar';state.chartDefaultsVersion=CHART_DEFAULTS_VERSION;}
+      state.pivotChartType=CHART_TYPES.includes(state.pivotChartType)?state.pivotChartType:'bar';
     }catch(_){state={...DEFAULTS};}
   }
   function save(){try{store()?.setItem(STORAGE_KEY,JSON.stringify(state));}catch(_){}}
@@ -49,13 +54,13 @@
   function hiddenKey(kind){return kind==='risk'?'riskHidden':'pivotHidden';}
   function chartTypeKey(kind){return kind==='risk'?'riskChartType':'pivotChartType';}
   function chartTypeSwitch(kind){
-    const current=state[chartTypeKey(kind)]||'radar',labels=lang()==='en'?{radar:'Radar',bar:'Bar',line:'Line'}:{radar:'Radar',bar:'Sütun',line:'Çizgi'};
+    const current=state[chartTypeKey(kind)]||'bar',labels=lang()==='en'?{radar:'Radar',bar:'Bar',line:'Line'}:{radar:'Radar',bar:'Sütun',line:'Çizgi'};
     return '<div class="backlogChartTypeSwitch" role="group" aria-label="'+esc(L('Grafik tipi','Chart type'))+'">'
       +CHART_TYPES.map(type=>'<button type="button" data-bl-chart-type="'+type+'" data-chart-kind="'+kind+'" class="'+(current===type?'is-active':'')+'" aria-pressed="'+(current===type?'true':'false')+'">'+esc(labels[type])+'</button>').join('')
       +'</div>';
   }
   function syncChartTypeSwitch(card,kind){
-    const current=state[chartTypeKey(kind)]||'radar';
+    const current=state[chartTypeKey(kind)]||'bar';
     card?.querySelectorAll('[data-bl-chart-type][data-chart-kind="'+kind+'"]').forEach(button=>{
       const active=button.dataset.blChartType===current;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
     });
@@ -249,17 +254,17 @@
     panel.parentNode.insertBefore(pivotWorkspace,panel);pivotWorkspace.appendChild(panel);
 
     const pivotHead=root.document.createElement('div');pivotHead.className='backlogWorkspaceCardHead';
-    pivotHead.innerHTML='<div><strong>'+esc(L('Backlog Pivot','Backlog Pivot'))+'</strong><span>'+esc(L('Güncel durum kırılımı','Current status breakdown'))+'</span></div><div class="backlogWorkspaceCardActions">'
-      +iconButton('swap',L('Radar ile yer değiştir','Swap with radar'),'⇄')
+    pivotHead.innerHTML='<div><strong>'+esc(L('Backlog Pivot','Backlog Pivot'))+'</strong><span>'+esc(L('Pivot ayarlarındaki kırılım','Breakdown from pivot settings'))+'</span></div><div class="backlogWorkspaceCardActions">'
+      +iconButton('swap',L('Grafikle yer değiştir','Swap with chart'),'⇄')
       +iconButton('pivot-collapse',L('Pivotu aç / kapat','Expand / collapse pivot'),'▾')+'</div>';
     panel.insertBefore(pivotHead,panel.firstChild);
 
     pivotRadarCard=root.document.createElement('div');pivotRadarCard.className='panel backlogRadarCard';pivotRadarCard.dataset.pivotRadarCard='1';
-    pivotRadarCard.innerHTML='<div class="backlogWorkspaceCardHead"><div><strong>'+esc(L('Durum Grafiği','Status Chart'))+'</strong><span>'+esc(L('Yalnız ana başlıklar','Top-level groups only'))+'</span></div><div class="backlogWorkspaceCardActions">'
+    pivotRadarCard.innerHTML='<div class="backlogWorkspaceCardHead"><div><strong>'+esc(L('Pivot Grafiği','Pivot Chart'))+'</strong><span>'+esc(L('Yalnız ana başlıklar','Top-level groups only'))+'</span></div><div class="backlogWorkspaceCardActions">'
       +chartTypeSwitch('pivot')
       +iconButton('radar-filter',L('Grafik filtresi','Chart filter'),'⌕')
       +iconButton('swap',L('Pivot ile yer değiştir','Swap with pivot'),'⇄')
-      +iconButton('radar-collapse',L('Radarı aç / kapat','Expand / collapse radar'),'▾')+'</div></div><div class="backlogRadarFilter" data-radar-filter-panel="pivot" hidden></div><div class="backlogRadarBody" data-pivot-radar-body></div>';
+      +iconButton('radar-collapse',L('Grafiği aç / kapat','Expand / collapse chart'),'▾')+'</div></div><div class="backlogRadarFilter" data-radar-filter-panel="pivot" hidden></div><div class="backlogRadarBody" data-pivot-radar-body></div>';
     pivotWorkspace.appendChild(pivotRadarCard);
 
     splitter=root.document.createElement('div');splitter.className='backlogWorkspaceSplitter';splitter.setAttribute('role','separator');splitter.setAttribute('aria-orientation','vertical');splitter.title=L('Sürükleyerek genişliği ayarla','Drag to resize');

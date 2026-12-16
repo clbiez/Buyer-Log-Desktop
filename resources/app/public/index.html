@@ -545,8 +545,8 @@
     <span class="railGroupLabel" data-i18n-tr="Planla &amp; Yürüt" data-i18n-en="Plan &amp; Execute">Planla &amp; Yürüt</span>
     <button data-tab="cp" title="CP Tracker"><svg class="ic"><use href="#i-bl-n03"/></svg><span data-i18n-tr="CP Tracker" data-i18n-en="CP Tracker">CP Tracker</span></button>
     <button data-tab="orders" title="Siparişler" data-i18n-title-tr="Siparişler" data-i18n-title-en="Orders"><svg class="ic"><use href="#i-bl-n06"/></svg><span data-i18n-tr="Siparişler" data-i18n-en="Orders">Siparişler</span></button>
-    <button data-tab="backlog" title="Backlog"><svg class="ic"><use href="#i-bl-n08"/></svg><span data-i18n-tr="Backlog" data-i18n-en="Backlog">Backlog</span></button>
     <button data-tab="shipping" title="Nakliye Kıyaslama" data-i18n-title-tr="Nakliye Kıyaslama" data-i18n-title-en="Shipping Comparison"><svg class="ic"><use href="#i-bl-n09"/></svg><span data-i18n-tr="Nakliye Kıyaslama" data-i18n-en="Shipping Comparison">Nakliye Kıyaslama</span></button>
+    <button data-tab="backlog" title="Backlog"><svg class="ic"><use href="#i-bl-n08"/></svg><span data-i18n-tr="Backlog" data-i18n-en="Backlog">Backlog</span></button>
 
     <span class="railGroupLabel" data-i18n-tr="Ticari" data-i18n-en="Commercial">Ticari</span>
     <button data-tab="koleksiyon" title="Koleksiyon" data-i18n-title-tr="Koleksiyon" data-i18n-title-en="Collection"><svg class="ic"><use href="#i-bl-n11"/></svg><span data-i18n-tr="Koleksiyon" data-i18n-en="Collection">Koleksiyon</span></button>
@@ -1657,20 +1657,40 @@
     <div id="backlogEmpty" class="empty">Backlog raporu, veri modeli yenilendiğinde ("Veri Modelinden Güncelle") otomatik oluşur.</div>
     <div id="backlogDetailModal" class="backlogDetailOverlay" hidden></div>
     <div id="backlogContent" style="display:none">
-      <div class="kpirow" id="backlogKpi"></div>
-      <div id="backlogOverview" class="panel blvModule is-open">
-        <div class="blvModuleHead">
-          <button type="button" class="blvModuleToggle" id="backlogOverviewToggle" aria-expanded="true" aria-controls="backlogOverviewBody">
-            <svg class="ic"><use href="#i-chart-bar"/></svg>
-            <span class="blvModuleTitle" data-i18n-tr="Backlog Genel Bakış" data-i18n-en="Backlog Overview">Backlog Genel Bakış</span>
-            <span class="blvModuleHint" data-i18n-tr="Operasyon aşamaları · kırılımlar · zaman akışı" data-i18n-en="Operational stages · breakdowns · timeline">Operasyon aşamaları · kırılımlar · zaman akışı</span>
-          </button>
-          <button type="button" class="tbtn bpaMoveBtn blvFilterButton" id="backlogOverviewFilter" title="Tüm Backlog alanları için analiz filtreleri" data-i18n-title-tr="Tüm Backlog alanları için analiz filtreleri" data-i18n-title-en="Analysis filters for all Backlog areas" aria-expanded="false"><svg class="ic"><use href="#i-filter"/></svg><span class="blvFilterCount" id="backlogOverviewFilterCount" hidden>0</span></button>
-          <button type="button" class="tbtn bpaMoveBtn" id="backlogOverviewRefresh" title="Genel bakışı yenile" data-i18n-title-tr="Genel bakışı yenile" data-i18n-title-en="Refresh overview"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <!-- v20261216 — Backlog bölümleri sekmelidir; Özet/Akış, Teslimat Riski ve Plan &amp; Gerçekleşen
+           yalnız kendi sekmesi açıkken veri ister ve çizilir. Pivot tablosu Backlog verisinin kaynağıdır.
+           Filtre, yenileme, Excel ve sunum eylemleri tüm sekmeler için tek üst çubuktadır. -->
+      <div class="blvTopBar" id="backlogTopBar">
+        <div class="blvTabs" id="backlogTabs" data-bl-tabs="line" role="tablist" aria-label="Backlog bölümleri" data-i18n-aria-label-tr="Backlog bölümleri" data-i18n-aria-label-en="Backlog sections">
+          <button type="button" role="tab" class="blvTab" id="backlogTab-summary" data-blv-tab="summary" aria-controls="backlogOverview" aria-selected="true" tabindex="0"><span data-i18n-tr="Özet" data-i18n-en="Summary">Özet</span></button>
+          <button type="button" role="tab" class="blvTab" id="backlogTab-flow" data-blv-tab="flow" aria-controls="backlogOverview" aria-selected="false" tabindex="-1"><span data-i18n-tr="Akış" data-i18n-en="Flow">Akış</span></button>
+          <button type="button" role="tab" class="blvTab" id="backlogTab-risk" data-blv-tab="risk" aria-controls="backlogAnalysis" aria-selected="false" tabindex="-1"><span data-i18n-tr="Teslimat Riski" data-i18n-en="Delivery Risk">Teslimat Riski</span></button>
+          <button type="button" role="tab" class="blvTab" id="backlogTab-pa" data-blv-tab="pa" aria-controls="backlogPlanActualModule" aria-selected="false" tabindex="-1"><span data-i18n-tr="Plan &amp; Gerçekleşen" data-i18n-en="Planned vs Actual">Plan &amp; Gerçekleşen</span></button>
+          <button type="button" role="tab" class="blvTab" id="backlogTab-pivot" data-blv-tab="pivot" aria-controls="backlogPivotPanel" aria-selected="false" tabindex="-1"><span data-i18n-tr="Pivot" data-i18n-en="Pivot">Pivot</span></button>
         </div>
+        <div class="blvTopActions" id="backlogTopActions">
+          <button type="button" class="tbtn bpaMoveBtn blvFilterButton" id="backlogOverviewFilter" title="Tüm Backlog alanları için analiz filtreleri" data-i18n-title-tr="Tüm Backlog alanları için analiz filtreleri" data-i18n-title-en="Analysis filters for all Backlog areas" aria-expanded="false"><svg class="ic"><use href="#i-filter"/></svg><span class="blvFilterCount" id="backlogOverviewFilterCount" hidden>0</span></button>
+          <button type="button" class="tbtn bpaMoveBtn" id="backlogOverviewRefresh" title="Seçili sekmeyi yenile" data-i18n-title-tr="Seçili sekmeyi yenile" data-i18n-title-en="Refresh the selected tab"><svg class="ic"><use href="#i-refresh"/></svg></button>
+          <button class="tbtn" id="backlogPivotSettingsBtn" title="Backlog pivot ve ön filtre ayarları" data-i18n-title-tr="Backlog pivot ve ön filtre ayarları" data-i18n-title-en="Backlog pivot and pre-filter settings"><svg class="ic"><use href="#i-settings"/></svg> <span data-i18n-tr="Pivot ayarları" data-i18n-en="Pivot settings">Pivot ayarları</span></button>
+          <button class="tbtn" id="backlogExcelOptionsBtn" title="Excel sütun ve formül seçenekleri" data-i18n-title-tr="Excel sütun ve formül seçenekleri" data-i18n-title-en="Excel column and formula options"><svg class="ic"><use href="#i-settings"/></svg> <span data-i18n-tr="Excel seçenekleri" data-i18n-en="Excel options">Excel seçenekleri</span></button>
+          <button class="tbtn" id="backlogPresentBtn" title="Animasyonlu Backlog sunum raporu: harita, nakliye ve 30 günlük projeksiyon; HTML ve PDF olarak indirilebilir" data-i18n-title-tr="Animasyonlu Backlog sunum raporu: harita, nakliye ve 30 günlük projeksiyon; HTML ve PDF olarak indirilebilir" data-i18n-title-en="Animated Backlog presentation report: map, shipping and 30-day projection; downloadable as HTML and PDF"><svg class="ic"><use href="#i-chart-histogram"/></svg> <span data-i18n-tr="Sunum raporu" data-i18n-en="Presentation report">Sunum raporu</span></button>
+          <button class="tbtn" id="backlogExportBtn" title="Mevcut Backlog raporunu klasik (Legacy) Excel düzeninde indir" data-i18n-title-tr="Mevcut Backlog raporunu klasik (Legacy) Excel düzeninde indir" data-i18n-title-en="Download the current Backlog report in the classic (Legacy) Excel layout"><svg class="ic"><use href="#i-download"/></svg> <span data-i18n-tr="Excel Legacy" data-i18n-en="Excel Legacy">Excel Legacy</span></button>
+          <span class="backlogExportGroup">
+            <button class="tbtn" id="backlogExportV3Btn" title="Grafikli Backlog V3 Excel raporunu indir" data-i18n-title-tr="Grafikli Backlog V3 Excel raporunu indir" data-i18n-title-en="Download the Backlog V3 Excel report with charts"><svg class="ic"><use href="#i-download"/></svg> <span data-i18n-tr="Excel Backlog V3" data-i18n-en="Excel Backlog V3">Excel Backlog V3</span></button>
+            <button class="tbtn" id="backlogExportV3MenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="backlogExportV3Menu" title="Backlog V3 içeriği" data-i18n-title-tr="Backlog V3 içeriği" data-i18n-title-en="Backlog V3 contents"><svg class="ic"><use href="#i-chevron-down"/></svg></button>
+            <div class="blvExportMenu" id="backlogExportV3Menu" hidden>
+              <h4 data-i18n-tr="Backlog V3 içeriği" data-i18n-en="Backlog V3 contents">Backlog V3 içeriği</h4>
+              <label><input type="checkbox" data-blv-export="includePlanActual" checked><span><span data-i18n-tr="Planlanan &amp; Gerçekleşen raporu" data-i18n-en="Planned vs Actual report">Planlanan &amp; Gerçekleşen raporu</span><small data-i18n-tr="Panelin seçili dönemi ve plan penceresiyle P&amp;A sayfaları" data-i18n-en="P&amp;A sheets for the panel's selected period and plan window">Panelin seçili dönemi ve plan penceresiyle P&amp;A sayfaları</small></span></label>
+              <label><input type="checkbox" data-blv-export="includeLegacy" checked><span><span data-i18n-tr="Legacy BACKLOG tablosu" data-i18n-en="Legacy BACKLOG table">Legacy BACKLOG tablosu</span><small data-i18n-tr="Klasik BACKLOG ve Ayarlar sayfaları formülleriyle sonda" data-i18n-en="Classic BACKLOG and Settings sheets with formulas, at the end">Klasik BACKLOG ve Ayarlar sayfaları formülleriyle sonda</small></span></label>
+            </div>
+          </span>
+        </div>
+      </div>
+      <div class="kpirow" id="backlogKpi"></div>
+      <div id="backlogOverview" class="panel blvModule is-open" role="tabpanel" data-blv-tab-panel="summary flow" aria-labelledby="backlogTab-summary">
         <div id="backlogOverviewBody"></div>
       </div>
-      <div id="backlogPlanActualModule" class="panel bpaModule">
+      <div id="backlogPlanActualModule" class="panel bpaModule" role="tabpanel" data-blv-tab-panel="pa" aria-labelledby="backlogTab-pa">
         <div id="backlogPlanActualHead" class="bpaModuleHead">
           <button type="button" class="bpaModuleToggle" id="backlogPlanActualToggle" aria-expanded="false" aria-controls="backlogPlanActual">
             <svg class="ic"><use href="#i-arrows-down-up"/></svg>
@@ -1686,38 +1706,26 @@
       </div>
       <!-- Teslimat Riski Analizi Backlog ile birlikte otomatik görünür.
            Ayrı aç/kapat düğmesi yoktur; analiz aynı filtrelenmiş kümeyi kullanır. -->
-      <div id="backlogAnalysis"></div>
-      <div class="panel">
-        <div class="toolbar backlogTreeToolbar">
-          <span class="backlogTreeCtlGroup">
-            <button class="tbtn backlogTreeCtl" id="backlogCollapseAllBtn" title="Tümünü daralt" aria-label="Tümünü daralt"><svg class="ic"><use href="#i-chevrons-left"/></svg></button>
-            <button class="tbtn backlogTreeCtl" id="backlogCollapseLevelBtn" title="Kademe daralt" aria-label="Kademe daralt"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
-            <button class="tbtn backlogTreeCtl" id="backlogExpandLevelBtn" title="Kademe genişlet" aria-label="Kademe genişlet"><svg class="ic"><use href="#i-chevron-right"/></svg></button>
-            <button class="tbtn backlogTreeCtl" id="backlogExpandAllBtn" title="Tümünü genişlet" aria-label="Tümünü genişlet"><svg class="ic"><use href="#i-chevrons-right"/></svg></button>
-          </span>
-          <span class="backlogTreeSpacer"></span>
-          <button class="tbtn" id="backlogPivotSettingsBtn" title="Backlog pivot ve ön filtre ayarları" data-i18n-title-tr="Backlog pivot ve ön filtre ayarları" data-i18n-title-en="Backlog pivot and pre-filter settings"><svg class="ic"><use href="#i-settings"/></svg> <span data-i18n-tr="Pivot ayarları" data-i18n-en="Pivot settings">Pivot ayarları</span></button>
-          <button class="tbtn" id="backlogExcelOptionsBtn" title="Excel sütun ve formül seçenekleri"><svg class="ic"><use href="#i-settings"/></svg> <span data-i18n-tr="Excel seçenekleri" data-i18n-en="Excel options">Excel seçenekleri</span></button>
-          <button class="tbtn" id="backlogPresentBtn" title="Animasyonlu Backlog sunum raporu: harita, nakliye ve 30 günlük projeksiyon; HTML ve PDF olarak indirilebilir" data-i18n-title-tr="Animasyonlu Backlog sunum raporu: harita, nakliye ve 30 günlük projeksiyon; HTML ve PDF olarak indirilebilir" data-i18n-title-en="Animated Backlog presentation report: map, shipping and 30-day projection; downloadable as HTML and PDF"><svg class="ic"><use href="#i-chart-histogram"/></svg> <span data-i18n-tr="Sunum raporu" data-i18n-en="Presentation report">Sunum raporu</span></button>
-          <button class="tbtn" id="backlogExportBtn" title="Mevcut Backlog raporunu klasik (Legacy) Excel düzeninde indir" data-i18n-title-tr="Mevcut Backlog raporunu klasik (Legacy) Excel düzeninde indir" data-i18n-title-en="Download the current Backlog report in the classic (Legacy) Excel layout"><svg class="ic"><use href="#i-download"/></svg> <span data-i18n-tr="Excel Legacy" data-i18n-en="Excel Legacy">Excel Legacy</span></button>
-          <span class="backlogExportGroup">
-            <button class="tbtn" id="backlogExportV3Btn" title="Grafikli Backlog V3 Excel raporunu indir" data-i18n-title-tr="Grafikli Backlog V3 Excel raporunu indir" data-i18n-title-en="Download the Backlog V3 Excel report with charts"><svg class="ic"><use href="#i-download"/></svg> <span data-i18n-tr="Excel Backlog V3" data-i18n-en="Excel Backlog V3">Excel Backlog V3</span></button>
-            <button class="tbtn" id="backlogExportV3MenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="backlogExportV3Menu" title="Backlog V3 içeriği" data-i18n-title-tr="Backlog V3 içeriği" data-i18n-title-en="Backlog V3 contents"><svg class="ic"><use href="#i-chevron-down"/></svg></button>
-            <div class="blvExportMenu" id="backlogExportV3Menu" hidden>
-              <h4 data-i18n-tr="Backlog V3 içeriği" data-i18n-en="Backlog V3 contents">Backlog V3 içeriği</h4>
-              <label><input type="checkbox" data-blv-export="includePlanActual" checked><span><span data-i18n-tr="Planlanan &amp; Gerçekleşen raporu" data-i18n-en="Planned vs Actual report">Planlanan &amp; Gerçekleşen raporu</span><small data-i18n-tr="Panelin seçili dönemi ve plan penceresiyle P&amp;A sayfaları" data-i18n-en="P&amp;A sheets for the panel's selected period and plan window">Panelin seçili dönemi ve plan penceresiyle P&amp;A sayfaları</small></span></label>
-              <label><input type="checkbox" data-blv-export="includeLegacy" checked><span><span data-i18n-tr="Legacy BACKLOG tablosu" data-i18n-en="Legacy BACKLOG table">Legacy BACKLOG tablosu</span><small data-i18n-tr="Klasik BACKLOG ve Ayarlar sayfaları formülleriyle sonda" data-i18n-en="Classic BACKLOG and Settings sheets with formulas, at the end">Klasik BACKLOG ve Ayarlar sayfaları formülleriyle sonda</small></span></label>
-            </div>
-          </span>
+      <div id="backlogAnalysis" role="tabpanel" data-blv-tab-panel="risk" aria-labelledby="backlogTab-risk"></div>
+      <div id="backlogPivotPanel" role="tabpanel" data-blv-tab-panel="pivot" aria-labelledby="backlogTab-pivot">
+        <div class="panel">
+          <div class="toolbar backlogTreeToolbar">
+            <span class="backlogTreeCtlGroup">
+              <button class="tbtn backlogTreeCtl" id="backlogCollapseAllBtn" title="Tümünü daralt" aria-label="Tümünü daralt"><svg class="ic"><use href="#i-chevrons-left"/></svg></button>
+              <button class="tbtn backlogTreeCtl" id="backlogCollapseLevelBtn" title="Kademe daralt" aria-label="Kademe daralt"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
+              <button class="tbtn backlogTreeCtl" id="backlogExpandLevelBtn" title="Kademe genişlet" aria-label="Kademe genişlet"><svg class="ic"><use href="#i-chevron-right"/></svg></button>
+              <button class="tbtn backlogTreeCtl" id="backlogExpandAllBtn" title="Tümünü genişlet" aria-label="Tümünü genişlet"><svg class="ic"><use href="#i-chevrons-right"/></svg></button>
+            </span>
+          </div>
+          <div class="tablewrap"><table id="backlogTreeTable" class="backlogTreeTable"><colgroup>
+            <col id="backlogColGroup"><col id="backlogColQty"><col id="backlogColOrders"><col class="backlogColDetail">
+          </colgroup><thead><tr>
+            <th class="backlogTh backlogTh--group" id="backlogTreeHeaderLabel">Grup</th>
+            <th class="backlogTh backlogTh--num" id="backlogThQty">Adet</th>
+            <th class="backlogTh backlogTh--num" id="backlogThOrders">Sipariş Sayısı</th>
+            <th class="backlogTh backlogTh--detail">Detay</th>
+          </tr></thead><tbody id="backlogTreeBody"></tbody></table></div>
         </div>
-        <div class="tablewrap"><table id="backlogTreeTable" class="backlogTreeTable"><colgroup>
-          <col id="backlogColGroup"><col id="backlogColQty"><col id="backlogColOrders"><col class="backlogColDetail">
-        </colgroup><thead><tr>
-          <th class="backlogTh backlogTh--group" id="backlogTreeHeaderLabel">Grup</th>
-          <th class="backlogTh backlogTh--num" id="backlogThQty">Adet</th>
-          <th class="backlogTh backlogTh--num" id="backlogThOrders">Sipariş Sayısı</th>
-          <th class="backlogTh backlogTh--detail">Detay</th>
-        </tr></thead><tbody id="backlogTreeBody"></tbody></table></div>
       </div>
     </div>
   </section>
