@@ -1146,25 +1146,43 @@
     const fields = catalogEntries(opts.fields || []).slice(0, 400);
     const label = item => text(en ? item.en : item.tr) || text(item.label) || text(item.id);
     const typeOf = item => (item.numeric ? 'number' : item.date ? 'date' : item.source === 'rule' ? 'status' : 'text');
+    /* kind 'checklist' (Sipariş checklist'leri, public/order-checklists.js): aynı formül dili,
+       farklı amaç; türetilen alanın anlamı ve sütunların örnek değerleri de tabloya girer ki
+       model "DTR" gibi bir değerin hangi sütunda olduğunu bulabilsin. Öncelik rehberi aynen kalır. */
+    const checklist = opts.kind === 'checklist';
+    const cell = value => String(value == null ? '' : value).replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
     const valuesOf = item => {
       if (Array.isArray(item.values) && !item.source) return item.values.map(value => `"${value}"`).join(', ');
       if (item.source === 'rule') return RULE_STATES.map(state => `"${state}"`).join(', ');
+      if (checklist && Array.isArray(item.samples) && item.samples.length) {
+        return (en ? 'e.g. ' : 'ör. ') + item.samples.slice(0, 12).map(value => `"${cell(value).slice(0, 40)}"`).join(', ');
+      }
       return '';
     };
+    const meaningOf = item => (item.meaning ? cell(en ? item.meaning.en : item.meaning.tr) : '');
     const group = (title, list) => (list.length
-      ? [`### ${title}`, '', '| Field | Type | Allowed values |', '|---|---|---|',
-        ...list.map(item => `| [${label(item).replace(/\|/g, '/')}] | ${typeOf(item)} | ${valuesOf(item)} |`), ''].join('\n')
+      ? (checklist
+        ? [`### ${title}`, '', '| Field | Type | Values | Meaning |', '|---|---|---|---|',
+          ...list.map(item => `| [${label(item).replace(/\|/g, '/')}] | ${typeOf(item)} | ${valuesOf(item)} | ${meaningOf(item)} |`), '']
+        : [`### ${title}`, '', '| Field | Type | Allowed values |', '|---|---|---|',
+          ...list.map(item => `| [${label(item).replace(/\|/g, '/')}] | ${typeOf(item)} | ${valuesOf(item)} |`), '']).join('\n')
       : '');
     const by = source => fields.filter(item => item.source === source);
     const derived = fields.filter(item => text(item.id).indexOf('@') === 0 && !item.source);
-    const purpose = en ? 'The formula decides which orders are ESCALATED to the rule\'s priority. TRUE = the order is escalated. Rules can only raise priority, never lower it.'
-      : 'Formül, hangi siparişlerin kuralın önceliğine YÜKSELTİLECEĞİNİ belirler. TRUE = sipariş yükseltilir. Kurallar önceliği yalnız yükseltir, düşürmez.';
+    const purpose = checklist
+      ? (en ? 'The formula decides which orders GET THE CHECKLIST. TRUE = the checklist appears on that order; FALSE = the order\'s Checklist cell stays empty.'
+        : 'Formül, checklist\'in hangi siparişlerde ÇIKACAĞINI belirler. TRUE = checklist o siparişte görünür; FALSE = siparişin Checklist hücresi boş kalır.')
+      : en ? 'The formula decides which orders are ESCALATED to the rule\'s priority. TRUE = the order is escalated. Rules can only raise priority, never lower it.'
+        : 'Formül, hangi siparişlerin kuralın önceliğine YÜKSELTİLECEĞİNİ belirler. TRUE = sipariş yükseltilir. Kurallar önceliği yalnız yükseltir, düşürmez.';
     const request = text(opts.request);
     const lines = [
       en ? '# Buyer Log — Rule Formula Guide for AI' : '# Buyer Log — AI için Kural Formülü Rehberi',
       '',
-      en ? 'You are helping a buyer write ONE Buyer Log rule formula. Reply with the formula in a single ```formula code block, then one short sentence that explains it. Use only the fields and functions below.'
-        : 'Bir buyer\'ın TEK bir Buyer Log kural formülü yazmasına yardım ediyorsun. Formülü tek bir ```formula kod bloğunda ver, ardından kısa bir cümleyle açıkla. Yalnız aşağıdaki alanları ve fonksiyonları kullan.',
+      checklist
+        ? (en ? 'You are helping a buyer write the condition formula of ONE Buyer Log checklist. Use only the fields and functions below.'
+          : 'Bir buyer\'ın TEK bir Buyer Log checklist\'inin koşul formülünü yazmasına yardım ediyorsun. Yalnız aşağıdaki alanları ve fonksiyonları kullan.')
+        : en ? 'You are helping a buyer write ONE Buyer Log rule formula. Reply with the formula in a single ```formula code block, then one short sentence that explains it. Use only the fields and functions below.'
+          : 'Bir buyer\'ın TEK bir Buyer Log kural formülü yazmasına yardım ediyorsun. Formülü tek bir ```formula kod bloğunda ver, ardından kısa bir cümleyle açıkla. Yalnız aşağıdaki alanları ve fonksiyonları kullan.',
       '',
       `## ${en ? 'What the formula does' : 'Formül ne yapar'}`,
       '',

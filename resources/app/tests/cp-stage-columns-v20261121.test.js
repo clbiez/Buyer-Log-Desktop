@@ -93,7 +93,8 @@ test('istemci sözleşmesi: sütunlar varsayılan gizli, Ex→Retail ikinci sat�
   assert.match(app, /\$\{hasStage\?cpLogisticStageHtml\(segment,row\):''\}/);
   // Excel/pano metni: Ex→Retail sayısı değişmez (ikinci satır yalnız HTML).
   assert.match(app, /if\(c\.type==='num'\)\{ if\(c\.k==='Ex→Retail' && cf\) return cf\.exr==null\?'':String\(cf\.exr\);/);
-  assert.match(app, /const CP_RM_CLIENT_TYPES=new Set\(\['formula','cpImage','privateNote','stageRun'\]\);/);
+  // 'checklist' (2026-12-16): kişisel sipariş checklist'leri de istemcide hesaplanır.
+  assert.match(app, /const CP_RM_CLIENT_TYPES=new Set\(\['formula','cpImage','privateNote','stageRun','checklist'\]\);/);
 });
 
 // v20261121b — Aşama tahmini Priority Rules ile paralel: σ koşul alanı ve

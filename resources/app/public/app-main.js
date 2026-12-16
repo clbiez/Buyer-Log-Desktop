@@ -4756,8 +4756,31 @@ function cpCycleImageSize(){
    Detayları · Sipariş Detayları · Lisans Detayları · Tarihler · Kumaş Detayları ·
    Lojistik · Notlar. `group` değerleri kanonik başlık
    kimliğidir; görünen TR/EN ad TABLE_COLUMN_GROUP_LABELS'tan okunur. */
+/* Sipariş checklist'leri (public/order-checklists.js + order-checklists-ui.js, 2026-12-16):
+   kişisel, yerleşiksiz; kullanıcı kurar. Koşula uyan checklist'ler tek "Checklist" sütununda
+   etiket olur, uymayan siparişte hücre boştur. Tanım yoksa hiçbir dosya yüklenmez ve hiçbir
+   hesap yapılmaz; sütun ilk checklist kaydedilene kadar gizlidir (yalnız CP). */
+const CP_CHECKLIST_DEFS_KEY='bl.orderChecklists.v1.defs';
+let cpChecklistLoad=null;
+function cpChecklistDefined(){try{return Boolean(window.BLStorage&&window.BLStorage.getItem(CP_CHECKLIST_DEFS_KEY));}catch(_){return false;}}
+function cpChecklistEnsure(){
+  if(window.BLOrderChecklistsUI)return Promise.resolve(true);
+  if(!cpChecklistLoad)cpChecklistLoad=Promise.resolve(window.BLPerf?.ensureFeature?.('orderChecklists'))
+    .then(()=>{const ok=Boolean(window.BLOrderChecklistsUI);if(ok&&state.cp)renderCP();else cpChecklistLoad=null;return ok;})
+    .catch(error=>{cpChecklistLoad=null;console.warn('Checklist:',error);return false;});
+  return cpChecklistLoad;
+}
+function cpChecklistCellHtml(r){
+  const ui=window.BLOrderChecklistsUI;
+  if(ui)return ui.cellHtml(r);
+  if(cpChecklistDefined())void cpChecklistEnsure();
+  return '<td class="chkTd"></td>';
+}
+const cpChecklistTokens=r=>window.BLOrderChecklistsUI?window.BLOrderChecklistsUI.filterTokens(r):[];
+const cpChecklistSortValue=r=>window.BLOrderChecklistsUI?window.BLOrderChecklistsUI.sortValue(r):'';
 const CP_COLS = [
   {k:'Priority', label:'Priority', type:'priority', weight:9, group:'Öncelik'},
+  {k:'Checklists', label:'Checklist', type:'checklist', weight:24, group:'Öncelik', defaultHidden:true},
   /* PLM numune talepleri (CoreNectum Requests) — salt okunur, satıra YAZILMAZ;
      değer plm-sample-requests.js'ten okunur (bkz. ensurePlmSampleAccessors). */
   {k:'PLM Numune', label:'PLM Numune', type:'plmSample', weight:14, group:'PLM Numune'},
@@ -4824,12 +4847,23 @@ const CP_COLS = [
   {k:'Ek Not', label:'Ek Notlar', type:'text', weight:16, group:'Notlar'},
   {k:'__personalOrderNote', label:'Kişisel Not', labelTr:'Kişisel Not', labelEn:'Private Note', type:'privateNote', weight:16, group:'Notlar', privatePersonal:true},
 ];
+// Sipariş checklist sütununun anahtarı CP_COLS'taki tek tanımdan okunur.
+const CP_CHECKLIST_COL=CP_COLS.find(c=>c.type==='checklist').k;
+window.BLCpChecklistHost={
+  columnKey:CP_CHECKLIST_COL,
+  async rows(){await ensureCpLoaded({deferRender:true});return Array.isArray(state.cp?.rows)?state.cp.rows:[];},
+  loadedRows(){return Array.isArray(state.cp?.rows)?state.cp.rows:null;},
+  showColumn(){if(!colmgr.cp.hidden.has(CP_CHECKLIST_COL))return false;colmgr.cp.hidden.delete(CP_CHECKLIST_COL);saveAutoTableColumnState();return true;},
+  rerender(){if(state.cp)renderCP();},
+  viewDependsOnChecklists(){return state.cpSort?.key===CP_CHECKLIST_COL||Boolean(state.colFilters?.cp?.[CP_CHECKLIST_COL]);},
+};
 const ORDERS_STATUS_COL = {k:'Active/Inactive', label:'Order Status', type:'active', weight:8, group:'Sipariş Detayları'};
 // Orders, CP sütunlarının kopyasıdır; Sipariş Durumu Sipariş Detayları'nın başında durur.
 function ordersColumnsFromCp(cpCols){
   /* PLM numune sütunu yalnız CP'dedir. Priority Siparişler'de de vardır; aynı
      kurallarla worker'da hesaplanır (scheduleOrdersPriorities). */
-  const copied=(Array.isArray(cpCols)?cpCols:[]).filter(c=>c.type!=='plmSample').map(c=>({...c}));
+  // Sipariş checklist'leri de yalnız CP'dedir (kişisel takip; Siparişler'in karar bağlamı ayrıdır).
+  const copied=(Array.isArray(cpCols)?cpCols:[]).filter(c=>c.type!=='plmSample'&&c.type!=='checklist').map(c=>({...c}));
   const at=copied.findIndex(c=>c.k==='Season');
   copied.splice(at>=0?at:copied.length,0,ORDERS_STATUS_COL);
   /* FOB Sonrası · Gerçekleşen yalnız Siparişler'dedir ve yalnız verisi gelen
@@ -8352,6 +8386,7 @@ function cellHtml(c,r,cf,tableKey='cp'){
       return `<td class="${run.over>0?'cpStageOver':''}" title="${escapeHtml(cpStageRunTitle(run))}" data-no-i18n>${escapeHtml(text)}</td>`;
     }
     case 'pct': return `<td class="num">${fmtPct(v)}</td>`;
+    case 'checklist': return cpChecklistCellHtml(r);
     case 'importance': {
       if(window.BLOrderImportanceUI)return window.BLOrderImportanceUI.cellHtml(r,canEdit,tableKey);
       return `<td>${escapeHtml(norm(v)||'Regular')}</td>`;
@@ -8420,6 +8455,7 @@ function cellPlainText(c,r,cf){
   if(cpLogisticHasDetails(r)&&(c.type==='deltype'||c.k==='Del. Type')) return cpLogisticDelTypePlainText(r);
   if(c.type==='priority') return window.BLOrderDecisionEngine.resolvePriorityTags(actionPriorityCode(v),r._priorityTags,r._trackingTags).visible.map(priorityDisplay).join(' · ');
   if(c.type==='importance') return window.BLOrderImportanceUI?window.BLOrderImportanceUI.plainText(r):(norm(v)||'Regular');
+  if(c.type==='checklist') return window.BLOrderChecklistsUI?window.BLOrderChecklistsUI.plainText(r):'';
   if(c.type==='plmSample') return norm(v);
   if(c.type==='status') return statusDisplay(v);
   if(c.type==='deltype'||c.k==='Del. Type') return transitDelTypeDisplay(v);
@@ -8994,6 +9030,8 @@ function buildPreparedColFilter(tableKey,key,entry){
   if((tableKey==='cp'||tableKey==='orders')&&key==='Priority')return {kind:'priority',flags:[...entry.values]};
   if((tableKey==='cp'||tableKey==='orders')&&key==='Ex-factory'&&entry.quickExf)return {kind:'exf',periods:[...entry.values]};
   const col=columnByKey(tableKey,key);
+  // Checklist: satır birden çok etiket taşır; biri seçiliyse geçer, "(Boş)" etiketsiz satırdır.
+  if(col&&col.type==='checklist'){void cpChecklistEnsure();return {kind:'checklist',set:entry.values};}
   if((tableKey==='cp'||tableKey==='orders')&&key==='STATUS')return {kind:'cp-logistic-status',col,set:new Set([...entry.values].map(norm))};
   if((tableKey==='cp'||tableKey==='orders')&&key==='Ant. Arrival')return {kind:'cp-logistic-arrival',col,granularity:entry.granularity||null,set:entry.values};
   if((tableKey==='cp'||tableKey==='orders')&&key==='Del. Type')return {kind:'cp-logistic-deltype',col,granularity:entry.granularity||null,set:new Set([...entry.values].map(v=>comparableColumnFilterValue(key,v)))};
@@ -9032,6 +9070,12 @@ function preparedColFilterPasses(prepared,key,row){
   }
   if(prepared.kind==='exf'){
     for(let i=0;i<prepared.periods.length;i++)if(matchesQuickExFactory(row,prepared.periods[i]))return true;
+    return false;
+  }
+  if(prepared.kind==='checklist'){
+    const tokens=cpChecklistTokens(row);
+    if(!tokens.length)return prepared.set.has('');
+    for(let i=0;i<tokens.length;i++)if(prepared.set.has(tokens[i]))return true;
     return false;
   }
   if(prepared.kind==='cp-logistic-status'){
@@ -9166,6 +9210,7 @@ function uniqueColValues(tableKey, key){
     else if((tableKey==='cp'||tableKey==='orders')&&key==='STATUS'&&r&&r._partialViewActive) vals.add(norm(r.STATUS));
     else if((tableKey==='cp'||tableKey==='orders')&&key==='STATUS'&&cpLogisticHasDetails(r)) (r._logisticStatusValues||cpLogisticSegments(r).map(s=>s.status)).forEach(v=>vals.add(norm(v)));
     else if((tableKey==='cp'||tableKey==='orders')&&key==='Del. Type'&&cpLogisticHasDetails(r)) (r._logisticDelTypeValues||cpLogisticSegments(r).map(s=>s.delType)).forEach(v=>vals.add(normalizeTransitDelType(v)||norm(v)));
+    else if(col.type==='checklist'){const tokens=cpChecklistTokens(r);if(tokens.length)tokens.forEach(v=>vals.add(v));else vals.add('');}
     else vals.add(cellPlainText(col,r));
   });
   const out=[...vals];
@@ -12592,6 +12637,10 @@ function sortRows(rows,key,dir,schemaRows){
   if(key==='Priority'){
     const rank=raw.map(priorityRank);
     compare=(i,j)=>(rank[i]-rank[j])*dir;
+  }else if((COLS_BY_TABLE.cp||[]).some(item=>item.k===key&&item.type==='checklist')){
+    // Açık işi olan satırlar önce, sonra sürenler, sonra tamamlananlar; etiketsiz satır her yönde sonda.
+    const value=source.map(cpChecklistSortValue);
+    compare=(i,j)=>{const a=value[i],b=value[j];if(!a!==!b)return a?-1:1;return a<b?-dir:a>b?dir:0;};
   }else if(String(key).toLocaleLowerCase('tr-TR')==='season'){
     compare=(i,j)=>BLBusinessRules.compareChronologicalValues(raw[i],raw[j],dir);
   }else{
@@ -12810,7 +12859,7 @@ const CP_RM_WINDOW=200;
 const CP_RM_PREFETCH=2;
 const CP_RM_BULK_PAGE=1000;
 const CP_RM_CLIENT_DERIVED_KEYS=new Set(['Supp. FOB','Licensor','Ex→Retail','LT','PLM Numune','Fabric (PLM)']);
-const CP_RM_CLIENT_TYPES=new Set(['formula','cpImage','privateNote','stageRun']);
+const CP_RM_CLIENT_TYPES=new Set(['formula','cpImage','privateNote','stageRun','checklist']);
 const CP_RM_OPTION_SELECTS=[['cpFCountry','Country'],['cpFLicense','License'],['cpFDelType','Del. Type'],['cpFStatus','STATUS'],['cpFSeason','Season']];
 const CP_RM_DATA_REASONS=new Set(['cp-projection-loaded','server-cp-deferred','cp-peer-sync','remote-cp-decision-patch','cp-generated-from-asas',
   'transit-rules-local','transit-rules-server','server-transit-rules-hydrated']);
@@ -46429,6 +46478,13 @@ document.getElementById('cpChecklistRulesBtn')?.addEventListener('click',async()
     await window.BLPerf?.ensureFeature?.('cpAssistant');
     const rows=Array.isArray(state.cp?.rows)&&state.cp.rows.length?state.cp.rows:ovFilteredCpRows();
     window.BLCpAssistant?.openStudio?.('priority',{rows});
+  }catch(error){showToast(error.message);}
+});
+// CP araç çubuğundaki Checklist düğmesi: kişisel sipariş checklist'leri penceresi (LCW AI ile kurulum).
+document.getElementById('cpOrderChecklistsBtn')?.addEventListener('click',async()=>{
+  try{
+    if(!(await cpChecklistEnsure()))throw new Error(appLang==='en'?'Checklists could not be loaded.':'Checklist modülü yüklenemedi.');
+    window.BLOrderChecklistsUI.openManager();
   }catch(error){showToast(error.message);}
 });
 document.getElementById('cpHologramRequestBtn')?.addEventListener('click',async()=>{

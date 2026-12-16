@@ -177,6 +177,10 @@
        penceresi); loadScript aynı dosyayı tek kez yükler. */
     cpAssistant:['backlog-delivery-engine.js','cp-readiness-engine.js','cp-rules-engine.js','plm-sample-requests-engine.js','plm-sample-requests.js','cp-decision-runtime.js','orders-priority-engine.js','orders-priority.js','cp-managed-rules.js?rev=20261101','cp-overview-assistant.js?rev=20261105-workspace'],
     exceptionInbox:['backlog-delivery-engine.js','cp-readiness-engine.js','exception-inbox.js','exception-inbox-view.js'],
+    /* Sipariş checklist'leri (CP › Checklist): yalnız kullanıcının kayıtlı checklist'i varken
+       ya da Checklist penceresi açılınca yüklenir. Koşul dili CP kural motorudur (aynı dosya,
+       cpAssistant ile tek kez yüklenir); türetilmiş alan gerekirse cpAssistant ayrıca istenir. */
+    orderChecklists:['cp-rules-engine.js','order-checklists.js?rev=1','order-checklists-ui.js?rev=1'],
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['bom-control-engine.js?rev=1','bom-control.js?rev=1'],
@@ -209,7 +213,7 @@
   function isFeatureLoaded(name){return loadedFeatures.has(String(name));}
   // Inert anchors retain the original cascade position, including shared overrides.
   const featureStyles={
-    openCosting:['open-costing.css'],automations:['automations-fields.css'],lfl:['lfl.css'],
+    openCosting:['open-costing.css'],automations:['automations-fields.css'],orderChecklists:['automations-fields.css'],lfl:['lfl.css'],
     manufacturers:['manufacturers.css','backlog-plan-actual.css'],licensecards:['license-cards.css'],licenseFob:['license-cards.css'],orderLicenseAtlas:['license-cards.css'],
     collectionTools:['collection-analytics.css','price-supplier-analysis.css','pricing-workspace.css','pricing-desk.css','collection-spreadsheet.css'],
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
@@ -256,6 +260,7 @@
     // Priority tablosu ancak computeDecisionsForRows API'si gerçekten varsa
     // hazır sayılır; yalnız objenin varlığı lazy yüklemeyi kısa devre etmemeli.
     if(name==='cpAssistant'&&global.BLCpAssistant&&typeof global.BLCpAssistant.computeDecisionsForRows==='function')return true;
+    if(name==='orderChecklists'&&global.BLOrderChecklistsUI&&global.BLCpRulesEngine)return true;
     return false;
   }
   const FEATURE_LOADER_DELAY_MS=300;

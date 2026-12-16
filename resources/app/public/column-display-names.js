@@ -141,6 +141,7 @@
     'Artwork Detail':buyerlog({tr:'PLM ID ile eşlenen mevcut PLM BOM deposundan baskı ve Artwork özeti; Koleksiyon ile aynı kaynak kullanılır',en:'Print and Artwork summary from the existing PLM BOM store matched by PLM ID; shares the Collection source'}),
     'Fabric (PLM)':buyerlog({tr:'PLM ID ile eşlenen mevcut PLM BOM deposundan kumaş bilgisi; siparişin kaynak alanını değiştirmez',en:'Fabric information from the existing PLM BOM store matched by PLM ID; does not change the order source field'}),
     'Priority':buyerlog({tr:'Buyer Log içinde kullanıcı tarafından girilir',en:'Entered by users in Buyer Log'}),
+    'Checklists':buyerlog({tr:'Kendi kurduğunuz sipariş checklist\'leri: koşula uyan siparişte etiket, aşama ilerlemesi hesabınızda; diğer kullanıcılarla paylaşılmaz',en:'Order checklists you set up: a tag on matching orders, stage progress kept on your account; not shared with other users'}),
     'Season':asas('Sezon'),
     'Country':asas('Siparişin Üretildiği Ülke',{tr:'İngilizce ülke adına çevrilir',en:'Converted to the English country name'}),
     'Merch Marka Yaş Grup Kod':asas('Merch Marka Yaş Grup Kod'),
