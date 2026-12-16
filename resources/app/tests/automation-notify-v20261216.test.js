@@ -156,6 +156,17 @@ test('tarih koşulu gün.ay.yıl ve gün/ay/yıl veriyi gün önce okuyarak kar�
   // Geçersiz gün (31 Şubat) 3 Mart'a yuvarlanıp tarih sayılmaz; tarih koşulunu sağlamaz.
   assert.equal(compare('31.02.2026', 'gte', '2026-03-03'), false);
   assert.equal(compare('31.02.2026', 'gt', '2026-01-01'), false);
+  assert.equal(compare('2026-02-31', 'gt', '2026-03-02'), false, 'geçersiz ISO gün 3 Mart\'a taşmaz');
+  // Karşılaştırma takvim günü düzeyindedir: saat taşıyan hücre o günün dışına düşmez.
+  assert.equal(compare('2026-12-16 10:00', 'lte', '2026-12-16'), true);
+  assert.equal(compare('2026-12-16T01:00:00', 'gte', '2026-12-16'), true);
+  assert.equal(compare('16.12.2026 23:59', 'lte', '2026-12-16'), true);
+  assert.equal(compare('2026/12/16', 'gte', '2026-12-16'), true);
+  assert.equal(compare('2026.12.17', 'gt', '2026-12-16'), true);
+  // Saat dilimli an (JSON'a yazılmış yerel gece yarısı) yerel takvim gününe iner.
+  const localMidnight = new Date(2026, 11, 16, 0, 0, 0).toISOString();
+  assert.equal(compare(localMidnight, 'gte', '2026-12-16'), true);
+  assert.equal(compare(localMidnight, 'lte', '2026-12-16'), true);
   const rows = [{ Durum: 'Yüklendi' }, { Durum: 'Üretimde' }];
   assert.deepEqual(filterRows(rows, [{ field: 'Durum', operator: 'not_contains', value: 'yük' }]), [{ Durum: 'Üretimde' }]);
 });

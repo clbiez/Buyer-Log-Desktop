@@ -141,6 +141,10 @@ function compile(rawPlan, ctx = {}) {
     return '';
   };
 
+  /* Veri okunamadıysa (İnceleme kaynağı önizlemede yüklenmez; boş kaynak) alan ve
+     değer denetimi çalışma anına kalır. "Yuklendi" gibi yanlış bir değer "değilse"
+     koşulunda her satırı seçer; kullanıcı bunu önizleme 0/0 iken bilmeli. */
+  if (!keys.length && SOURCES.includes(source)) notes.push(msg('Bu kaynağın verisi önizlemede okunamadı; alan ve değerler ilk çalıştırmada denetlenir. İlk sonucu kontrol edin.', 'This source’s data could not be read for the preview; fields and values are checked on the first run. Review the first result.'));
   const filters = [];
   const rawFilters = Array.isArray(plan.filters) ? plan.filters : [];
   if (rawFilters.length > MAX_FILTERS) issues.push({ kind: 'too_many_filters', blocking: true, message: msg(`En fazla ${MAX_FILTERS} koşul kullanılabilir.`, `At most ${MAX_FILTERS} conditions can be used.`) });

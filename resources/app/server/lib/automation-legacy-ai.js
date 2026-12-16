@@ -7,14 +7,21 @@
    değerlendiriciyle uygulanıyordu. Bu iki sonuç doğuruyordu: kullanıcı neyin
    eşleştiğini göremiyordu ve iki ayrı koşul motoru vardı.
 
-   Bu modül o koşulları, anlamı birebir korunarak normal filtrelere çevirir.
-   Saf fonksiyondur; kayıt deposu her okumada (normalizeRecipe) çağırır, bu
-   yüzden aynı girdi her seferinde aynı sonucu verir ve ilk kayıtta kalıcılaşır.
+   Bu modül o koşulları normal filtrelere çevirir. Saf fonksiyondur; kayıt deposu
+   her okumada (normalizeRecipe) çağırır, bu yüzden aynı girdi her seferinde aynı
+   sonucu verir ve ilk kayıtta kalıcılaşır.
 
-   Birebir çevrilemeyen bir koşul varsa (ör. sayı olmayan BETWEEN, toplam 20'yi
-   aşan koşul) KISMİ çeviri yapılmaz: "ve" ile bağlı koşullardan birini düşürmek
-   daha fazla satır eşleştirir, yani yanlış kişiye fazladan e-posta demektir.
-   Bu durumda otomasyon kapatılır ve "gözden geçir" durumuna alınır. */
+   Çeviri yapı olarak birebirdir ama ANLAM olarak değildir: eski motor boş ya da
+   sayı olmayan hücrede <, >, BETWEEN için false dönüyor, Türkçe karakterleri
+   katlıyor ("İptal" = "Iptal") ve "0,00"ı 0 sayıyordu; filtre motoru bunları
+   farklı değerlendirir (ör. boş hücre "< 7" koşulunu geçer). Sessizce açık
+   bırakmak, üreticiye fazladan siparişli taslak demektir. Bu yüzden koşulu olan
+   her eski kayıt kapatılır ve "gözden geçir" durumuna alınır; kullanıcı
+   çevrilen filtreleri özgün kodla karşılaştırıp onaylayınca yeniden açabilir.
+
+   Çevrilemeyen bir koşul varsa (ör. sayı olmayan BETWEEN, toplam 20'yi aşan
+   koşul) KISMİ çeviri de yapılmaz: "ve" ile bağlı koşullardan birini düşürmek
+   daha fazla satır eşleştirir; legacyUnconverted bu sayıyı taşır. */
 
 const MAX_FILTERS = 20;
 const SEPARATORS = /[\n,;|]/;
@@ -58,9 +65,9 @@ function convertCondition(condition) {
 
 /* recipe → { filters, ai, disable }
    filters: mevcut filtreler + çevrilen koşullar (ikisi de "ve"; eski motorda da
-            önce filtreler, sonra koşullar uygulanıyordu — sonuç aynı).
-   ai:      tanımı boşaltılmış iz kaydı (kaynak kod saklanır).
-   disable: çevrilemedi → kapat ve gözden geçir. */
+            önce filtreler, sonra koşullar uygulanıyordu).
+   ai:      tanımı boşaltılmış iz kaydı (kaynak kod saklanır), status needs_review.
+   disable: koşulu olan her eski kayıtta true — onaysız çalışmaz. */
 function migrate(recipe) {
   const item = recipe && typeof recipe === 'object' ? recipe : {};
   const ai = item.ai && typeof item.ai === 'object' ? item.ai : null;
@@ -74,11 +81,11 @@ function migrate(recipe) {
     if (rules) converted.push(...rules); else failed++;
   }
   const total = filters.length + converted.length;
-  const trail = { ...ai, definition: null };
+  const trail = { ...ai, definition: null, status: 'needs_review' };
   if (failed || total > MAX_FILTERS) {
-    return { filters, ai: { ...trail, status: 'needs_review', legacyUnconverted: failed || conditions.length }, disable: true, converted: 0 };
+    return { filters, ai: { ...trail, legacyUnconverted: failed || conditions.length }, disable: true, converted: 0 };
   }
-  return { filters: filters.concat(converted), ai: trail, disable: false, converted: converted.length };
+  return { filters: filters.concat(converted), ai: { ...trail, legacyUnconverted: 0 }, disable: true, converted: converted.length };
 }
 
 module.exports = { migrate, convertCondition };

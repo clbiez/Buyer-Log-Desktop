@@ -3106,10 +3106,10 @@ async function automationSourceRows(ownerId, profile, source, recipe, assertAuth
 async function automationDataset(ownerId, profile, recipe, assertAuthority=null) {
   assertAuthority ||= createAutomationAuthority(ownerId,profile,recipe,{allowDisabled:true});
   profile=assertAuthority()||profile;
-  /* Eski AI kod koşulları birebir filtreye çevrilemediyse (automation-legacy-ai)
-     kayıt kapatılmıştı. Kullanıcı yeniden açsa bile koşulları gözden geçirip
-     onaylamadan çalışmaz: eksik koşul, daha fazla satır = yanlış alıcı demektir. */
-  if (recipe && recipe.ai && recipe.ai.status === 'needs_review') throw Object.assign(new Error('Bu otomasyon eski AI kod biçimiyle kurulmuştu ve koşulları otomatik çevrilemedi. Düzenle ekranında koşulları kontrol edip onaylayın.'), { code:'AUTOMATION_LEGACY_REVIEW_REQUIRED', statusCode:409 });
+  /* Eski AI kod koşulları filtreye çevrilen her kayıt (automation-legacy-ai)
+     kapatılmıştı: çeviri anlamı birebir korumaz. Kullanıcı yeniden açsa bile
+     koşulları gözden geçirip onaylamadan çalışmaz: fazla satır = yanlış alıcı. */
+  if (recipe && recipe.ai && recipe.ai.status === 'needs_review') throw Object.assign(new Error('Bu otomasyon eski AI kod biçimiyle kurulmuştu; koşulları gözden geçirilmeden çalışmaz. Düzenle ekranında koşulları kontrol edip onaylayın.'), { code:'AUTOMATION_LEGACY_REVIEW_REQUIRED', statusCode:409 });
   if (!recipe || recipe.source === 'manual') return { total:1, matched:1, items:null, sample:[], change:{configured:false,baselineReady:false,fields:[]}, changeBaseline:null };
   let rows = await automationSourceRows(ownerId, profile, recipe.source, recipe, assertAuthority);
   let joinMeta = null;

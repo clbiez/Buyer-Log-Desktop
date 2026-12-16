@@ -19,21 +19,31 @@ function getField(row, field) {
   const found = Object.keys(row || {}).find(name => name.toLocaleLowerCase('tr-TR') === wanted);
   return found ? row[found] : undefined;
 }
-/* Tarih karşılaştırması. Date.parse "20.09.2026"yı tanımaz (NaN) ve
-   "01/02/2026"yı ABD sırasıyla 2 Ocak okur; Türkçe veride bu 1 Şubat'tır.
-   Sonuç: "@today+7d" gibi göreli tarih koşulu bu biçimdeki alanlarda metin
-   olarak karşılaştırılıp sessizce yanlış satır seçiyordu. Gün-önce biçim,
-   eski otomasyon dilinin dateOnly kuralıyla aynı şekilde UTC gün olarak okunur. */
+/* Tarih karşılaştırması TAKVİM GÜNÜ düzeyindedir (Date hücresi de calendarDayISO
+   ile güne iner). Date.parse "20.09.2026"yı tanımaz (NaN), "01/02/2026"yı ABD
+   sırasıyla 2 Ocak okur ve "2026-12-16 10:00"ı saatiyle tutar; o zaman "@today"
+   ile kurulan "bugün" koşulu bugünün saatli kaydını dışarıda bırakıyordu.
+   Kural eski otomasyon dilinin dateOnly'si ile aynıdır: gün-önce ve yıl-önce
+   biçim yazıldığı günü verir; saat dilimli an ("…T21:00:00.000Z") yerel güne iner. */
 const DAY_FIRST_DATE = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:$|[\sT])/;
+const YEAR_FIRST_DATE = /^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:$|[\sT])/;
+const ZONED = /T.*(?:Z|[+-]\d{2}:?\d{2})$/i;
+function utcDay(year, month, day) {
+  const at = Date.UTC(year, month - 1, day), check = new Date(at);
+  return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? at : NaN;
+}
+function localDay(ms) {
+  if (!Number.isFinite(ms)) return NaN;
+  const at = new Date(ms);
+  return Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
+}
 function dateValue(value) {
-  const raw = String(value);
-  const match = DAY_FIRST_DATE.exec(raw.trim());
-  if (match) {
-    const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
-    const at = Date.UTC(year, month - 1, day), check = new Date(at);
-    return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? at : NaN;
-  }
-  return Date.parse(raw);
+  const raw = String(value).trim();
+  let match = DAY_FIRST_DATE.exec(raw);
+  if (match) return utcDay(Number(match[3]), Number(match[2]), Number(match[1]));
+  match = YEAR_FIRST_DATE.exec(raw);
+  if (match && !ZONED.test(raw)) return utcDay(Number(match[1]), Number(match[2]), Number(match[3]));
+  return localDay(Date.parse(raw));
 }
 function listValues(raw) {
   if (Array.isArray(raw)) return raw.map(text).filter(Boolean);

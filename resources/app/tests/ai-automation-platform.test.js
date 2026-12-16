@@ -107,6 +107,14 @@ test('e-posta: adres AI’dan alınmaz; grup adla eşlenir, üretici kipi kart a
   assert.equal(noField.issues[0].kind, 'recipient_field_missing');
 });
 
+test('veri okunamayan kaynakta plan, alan ve değerlerin ilk çalıştırmada denetleneceğini söyler', () => {
+  const out = plan.compile({ source: 'intake', filters: [{ field: 'Status', op: 'neq', value: 'Yuklendi' }], action: { type: 'notify' } }, ctx({ keys: [] }));
+  assert.equal(out.ok, true);
+  assert.ok(out.notes.some(note => /ilk çalıştırmada/.test(note.tr) && /first run/.test(note.en)), JSON.stringify(out.notes));
+  const loaded = plan.compile({ source: 'cp', action: { type: 'notify' } }, ctx());
+  assert.ok(!loaded.notes.some(note => /ilk çalıştırmada/.test(note.tr)), 'veri okunduysa not yok');
+});
+
 test('bana haber ver: e-posta kanalı yalnız kullanıcının kendi profil adresine; adres yoksa not ile düşer', () => {
   const out = plan.compile({ source: 'cp', action: { type: 'notify', channels: ['email', 'inbox'] } }, ctx({ selfEmail: '' }));
   assert.equal(out.ok, true);
@@ -115,22 +123,34 @@ test('bana haber ver: e-posta kanalı yalnız kullanıcının kendi profil adres
   assert.equal(out.recipe.email.groupId, '');
 });
 
-test('eski AI koşulları: çevrilebilen filtreye döner, çevrilemeyen otomasyon kapatılıp gözden geçirmeye alınır', () => {
+test('eski AI koşulları: filtreye çevrilir ama anlam farkı yüzünden otomasyon her durumda kapatılıp gözden geçirmeye alınır', () => {
   const base = { name: 'Eski', source: 'cp', purpose: 'email', enabled: true, schedule: { enabled: true, mode: 'daily', time: '09:00' }, filters: [{ field: 'Manufacturer', operator: 'eq', value: 'Alfa Triko' }] };
   const ok = recipeStore.normalizeRecipe({ ...base, ai: { origin: 'ai_import', sourceCode: 'BUYERLOG_AUTOMATION 1.0', definition: { conditions: [
     // Eski derleyicinin kaydettiği biçim: { kind:'function', function:'DAYS_UNTIL', args:[alan] }.
     { kind: 'function', function: 'DAYS_UNTIL', args: ['Ex-factory'], operator: 'between', value: [0, 7] },
     { field: 'STATUS', operator: 'in', value: ['Open', 'Closed'] },
   ] } } });
-  assert.equal(ok.enabled, true);
-  assert.equal(ok.ai.status, 'active');
+  /* Eski motor boş/sayısal olmayan hücrede < ve > için false dönüyor, Türkçe
+     karakterleri katlıyor ve "0,00"ı 0 sayıyordu; yeni filtre motoru bunları farklı
+     değerlendirir. Çeviri görünür olur ama kullanıcı onaylamadan çalışmaz. */
+  assert.equal(ok.enabled, false);
+  assert.equal(ok.schedule.enabled, false);
+  assert.equal(ok.ai.status, 'needs_review');
+  assert.equal(ok.ai.legacyUnconverted, 0);
   assert.equal(ok.ai.sourceCode, 'BUYERLOG_AUTOMATION 1.0');
   assert.deepEqual(ok.filters.slice(1), [
     { field: 'Ex-factory', operator: 'gte', value: '@today' },
     { field: 'Ex-factory', operator: 'lte', value: '@today+7d' },
     { field: 'STATUS', operator: 'in', value: 'Open,Closed' },
   ]);
-  assert.deepEqual(recipeStore.normalizeRecipe(ok).filters, ok.filters, 'göç idempotent');
+  const again = recipeStore.normalizeRecipe(ok);
+  assert.deepEqual(again.filters, ok.filters, 'göç idempotent');
+  assert.equal(again.ai.status, 'needs_review', 'kayıttan yeniden okununca gözden geçirme düşmez');
+  const acknowledged = recipeStore.normalizeRecipe({ ...ok, enabled: true, ai: { ...ok.ai, status: 'active' } });
+  assert.equal(acknowledged.enabled, true, 'kullanıcı onayından sonra açılabilir');
+  assert.equal(acknowledged.ai.status, 'active');
+  const view = fs.readFileSync(path.join(ROOT, 'public/automations.js'), 'utf8');
+  assert.match(view, /legacyUnconverted/, 'gözden geçirme metni çevrilen ve çevrilemeyen durumu ayırır');
   const bad = recipeStore.normalizeRecipe({ ...base, ai: { origin: 'ai_import', definition: { conditions: [{ field: 'STATUS', operator: 'in', value: ['A, B'] }] } } });
   assert.equal(bad.enabled, false);
   assert.equal(bad.schedule.enabled, false);
