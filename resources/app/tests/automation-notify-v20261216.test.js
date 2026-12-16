@@ -139,6 +139,8 @@ test('zil: aynı çalışma bildirim geçmişine bir kez eklenir; yetkisiz kulla
   assert.equal(JSON.stringify(history[0][2]), JSON.stringify({ module: 'automations' }));
   assert.equal(window.BLAutomationNotices.list().length, 2, 'İstisna Kutusu listeyi okur');
   assert.equal(typeof listeners['buyerlog:automation-notices-changed'], 'function');
+  // Elle çalıştırmada kısa uyarı tekrarlanmaz (ekran kendi sonucunu gösterir); planlı çalışmada gösterilir.
+  assert.match(read('public/automation-notices.js'), /bell\.filter\(notice => notice\.trigger !== 'manual' && now - Date\.parse\(notice\.at\) < RECENT_MS\)/);
 });
 
 test('tarih koşulu gün.ay.yıl ve gün/ay/yıl veriyi gün önce okuyarak karşılaştırır; içermez çalışır', () => {
@@ -175,4 +177,29 @@ test('İstisna Kutusu otomasyon uyarılarını CP yetkisinden bağımsız göste
   const app = read('public/app-main.js');
   assert.match(app, /payload\.area==='automation-notices'/);
   assert.match(read('public/perf-runtime.js'), /'kpi-groups\.js','automation-notices\.js'/);
+});
+
+test('dil değişimi otomasyon kabuğunu yeniden çizer; LCW AI oluşturucu oturumu korunur', () => {
+  // Kusur (2026-12 gerçek uygulama denetimi): applyLanguage otomasyon sekmesini hiç
+  // yeniden çizmiyordu; sözlük güvenlik ağı örnek cümleleri yarı çeviriyordu.
+  assert.match(read('public/app-main.js'), /else if\(tab==='automations'\) window\.BLAutomations\?\.refreshLanguage\?\.\(\);/);
+  const ui = read('public/automations.js');
+  assert.match(ui, /const kept=composer\?document\.getElementById\('autoComposer'\):null;kept\?\.remove\(\);shellLang=tr\('tr','en'\);/);
+  assert.match(ui, /if\(kept\)\{host\.querySelector\('#autoComposer'\)\.replaceWith\(kept\);composer\.render\(\);\}else mountComposer\(\);/);
+  // Başka sekmedeyken dil değiştiyse geri dönüşte kabuk yeni dilde çizilir.
+  assert.match(ui, /if\(host\.dataset\.ready==='1'\)\{if\(shellLang&&shellLang!==tr\('tr','en'\)\)refreshLanguage\(\);else renderAll\(\);return;\}/);
+  // Oluşturucu yeniden çizilirken yazılan istek kaybolmaz.
+  const composerSource = read('public/automation-composer.js');
+  assert.match(composerSource, /const typed = host\.querySelector\('\[data-composer-input\]'\)\?\.value \|\| '';/);
+  assert.match(composerSource, /input\.value = typed;/);
+});
+
+test('özet "N gün içinde" çiftini tek cümleyle anlatır; önizleme tarihi gün.ay.yıl', () => {
+  const A = require('../public/automation-assistant.js');
+  const filters = [{ field: 'Ex-factory', operator: 'gte', value: '@today' }, { field: 'Ex-factory', operator: 'lte', value: '@today+7d' }, { field: 'STATUS', operator: 'eq', value: 'Açık' }];
+  assert.deepEqual(A.describeFilters(filters, 'tr'), ['“Ex-factory” “bugün” ile “bugünden 7 gün sonra” arasında', '“STATUS” eşittir “Açık”']);
+  assert.deepEqual(A.describeFilters(filters, 'en'), ['“Ex-factory” between “today” and “7 days after today”', '“STATUS” equals “Açık”']);
+  // Farklı alanlar birleştirilmez.
+  assert.equal(A.describeFilters([{ field: 'A', operator: 'gte', value: '1' }, { field: 'B', operator: 'lte', value: '2' }], 'tr').length, 2);
+  assert.match(read('public/automation-composer.js'), /<td>\$\{esc\(cellText\(row\[column\]\)\)\}<\/td>/);
 });

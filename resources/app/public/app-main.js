@@ -49963,6 +49963,7 @@ function applyLanguage(lang){
     else if(tab==='quotations'||tab==='pricinghistory') window.BLPricingDesk?.renderLanguage?.();
     else if(tab==='source') window.BLDataManagement?.refreshLanguage?.();
     else if(tab==='lcwai') window.BLLcwAiChat?.refreshLanguage?.();
+    else if(tab==='automations') window.BLAutomations?.refreshLanguage?.();
     if(typeof renderKolScopeFilters==='function' && document.getElementById('kolScopeFilters')) renderKolScopeFilters();
   }catch(e){}
   window.BLTableReportInline?.schedule(tab);

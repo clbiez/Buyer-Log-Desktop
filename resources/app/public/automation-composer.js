@@ -30,6 +30,12 @@
   const isEn = () => String((root && root.appLang) || (root && root.document && root.document.documentElement.lang) || 'tr').toLowerCase().startsWith('en');
   const tr = (a, b) => (isEn() ? b : a);
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  // Önizleme hücresi: gece yarısı ISO zaman damgası (sunucu tarih alanları) gün.ay.yıl gösterilir.
+  const cellText = value => {
+    const text = value == null ? '' : String(value);
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/.exec(text);
+    return match ? `${match[3]}.${match[2]}.${match[1]}` : text;
+  };
   // Ortak bekleme göstergesi (DESIGN_SYSTEM: dekoratif spinner yok).
   const orb = () => (typeof window !== 'undefined' && window.BLUI && window.BLUI.orbHtml ? window.BLUI.orbHtml('thinking') : '<span class="blOrb" data-state="thinking" aria-hidden="true"></span>');
   const textOf = message => (message && typeof message === 'object' ? (isEn() ? message.en || message.tr : message.tr || message.en) : clean(message));
@@ -106,6 +112,7 @@
     const groups = () => (Array.isArray(state().emailGroups) ? state().emailGroups : []);
 
     function render() {
+      const typed = host.querySelector('[data-composer-input]')?.value || '';
       host.innerHTML = `<div class="autoComposer" data-composer>
         <div class="autoComposerHead"><b>${esc(tr('Ne olsun?', 'What should happen?'))}</b><span>${esc(tr('İstediğinizi kendi cümlenizle yazın. LCW AI kurar, siz kontrol edip başlatırsınız.', 'Describe it in your own words. LCW AI sets it up; you check it and start it.'))}</span></div>
         <div class="autoComposerInput"><textarea data-composer-input rows="2" maxlength="2000" placeholder="${esc(tr('Örn: Her pazartesi 9’da yüklemesi 7 gün içinde olan siparişleri üreticilerine mail at', 'E.g. Every Monday at 9, email manufacturers about orders loading within 7 days'))}"></textarea><button type="button" class="tbtn primary" data-composer-send>${esc(tr('Oluştur', 'Create'))}</button></div>
@@ -113,6 +120,7 @@
         <div class="autoComposerBody" data-composer-body aria-live="polite"></div>
       </div>`;
       const input = host.querySelector('[data-composer-input]');
+      input.value = typed;
       host.querySelector('[data-composer-send]').onclick = () => start(input.value);
       input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); start(input.value); } });
       host.querySelectorAll('[data-composer-example]').forEach(button => { button.onclick = () => { const item = EXAMPLES[Number(button.dataset.composerExample)]; input.value = tr(item.tr, item.en); input.focus(); }; });
@@ -182,7 +190,7 @@
             : tr(`Şu an uyan kayıt yok (toplam ${preview.total}). Otomasyon yine de kurulabilir; uyan kayıt çıktığında çalışır.`, `No record matches right now (of ${preview.total}). You can still set it up; it acts when records match.`);
         const columns = Array.isArray(preview.columns) ? preview.columns : [];
         const table = !change && preview.sample && preview.sample.length && columns.length
-          ? `<div class="autoPlanTableWrap"><table class="miniTable autoPlanTable"><thead><tr>${columns.map(column => `<th>${esc(column)}</th>`).join('')}</tr></thead><tbody>${preview.sample.map(row => `<tr>${columns.map(column => `<td>${esc(row[column])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+          ? `<div class="autoPlanTableWrap"><table class="miniTable autoPlanTable"><thead><tr>${columns.map(column => `<th>${esc(column)}</th>`).join('')}</tr></thead><tbody>${preview.sample.map(row => `<tr>${columns.map(column => `<td>${esc(cellText(row[column]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
         const recipients = preview.recipients;
         let recipientsHtml = '';
         if (recipients && recipients.mode === 'field') {

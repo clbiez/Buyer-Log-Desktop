@@ -87,6 +87,24 @@
     return `“${field}” ${pick(lang, words[0], words[1])} “${valueLabel(rule.value, lang) || '…'}”`;
   }
 
+  /* Aynı alanda art arda gelen "en az A" + "en fazla B" (ör. "N gün içinde")
+     tek cümleye iner: “Ex-factory” “bugün” ile “bugünden 7 gün sonra” arasında. */
+  function describeFilters(filters, lang) {
+    const list = Array.isArray(filters) ? filters : [];
+    const parts = [];
+    for (let i = 0; i < list.length; i++) {
+      const rule = list[i] || {}, next = list[i + 1] || {};
+      if (rule.operator === 'gte' && next.operator === 'lte' && clean(rule.field) && clean(rule.field) === clean(next.field) && clean(rule.value) && clean(next.value)) {
+        const field = clean(rule.field), from = valueLabel(rule.value, lang), to = valueLabel(next.value, lang);
+        parts.push(pick(lang, `“${field}” “${from}” ile “${to}” arasında`, `“${field}” between “${from}” and “${to}”`));
+        i++;
+        continue;
+      }
+      parts.push(describeFilter(rule, lang));
+    }
+    return parts;
+  }
+
   const WEEKDAYS = { tr: ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
   function describeSchedule(schedule, lang) {
     const s = schedule || {};
@@ -109,7 +127,7 @@
     if (r.source && r.source !== 'manual') {
       const filters = (r.filters || []).filter(item => item && (clean(item.field) || item.operator));
       lines.push({ kind: 'data', text: filters.length
-        ? pick(lang, `${sourceName} verisinde şu koşulların HEPSİNE uyan kayıtlar alınır: ${filters.map(item => describeFilter(item, lang)).join(' VE ')}.`, `records in ${sourceName} matching ALL of: ${filters.map(item => describeFilter(item, lang)).join(' AND ')}.`)
+        ? pick(lang, `${sourceName} verisinde şu koşulların HEPSİNE uyan kayıtlar alınır: ${describeFilters(filters, lang).join(' VE ')}.`, `records in ${sourceName} matching ALL of: ${describeFilters(filters, lang).join(' AND ')}.`)
         : pick(lang, `${sourceName} verisindeki TÜM kayıtlar alınır (en fazla ${Number(r.limit) || 50}).`, `ALL records in ${sourceName} are taken (at most ${Number(r.limit) || 50}).`) });
       if (r.join && r.join.source) {
         const joinName = typeof ctx.sourceLabel === 'function' ? ctx.sourceLabel(r.join.source) : r.join.source;
@@ -214,6 +232,6 @@
 
   return {
     OPERATOR_WORDS, NO_VALUE_OPERATORS,
-    closest, valueLabel, describeFilter, describeSchedule, summarize, readiness,
+    closest, valueLabel, describeFilter, describeFilters, describeSchedule, summarize, readiness,
   };
 });

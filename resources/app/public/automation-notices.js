@@ -39,7 +39,8 @@
     if (typeof window.notificationHistoryAdd === 'function') {
       for (const notice of bell.slice().reverse()) window.notificationHistoryAdd(text(notice), 'toast', { module: 'automations' }, { type: 'automation', runId: notice.runId });
     }
-    const now = Date.now(), recent = bell.filter(notice => now - Date.parse(notice.at) < RECENT_MS);
+    // Elle "Şimdi çalıştır" zaten kendi sonucunu gösterir; kısa uyarı yalnız planlı çalışmalar içindir.
+    const now = Date.now(), recent = bell.filter(notice => notice.trigger !== 'manual' && now - Date.parse(notice.at) < RECENT_MS);
     if (recent.length && typeof window.showToast === 'function') {
       window.showToast(recent.length === 1 ? text(recent[0]) : tr(`${recent.length} yeni otomasyon bildirimi`, `${recent.length} new automation notices`), { kind: 'info', history: false });
     }
