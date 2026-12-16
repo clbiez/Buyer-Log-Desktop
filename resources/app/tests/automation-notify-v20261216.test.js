@@ -139,6 +139,11 @@ test('zil: aynı çalışma bildirim geçmişine bir kez eklenir; yetkisiz kulla
   assert.equal(JSON.stringify(history[0][2]), JSON.stringify({ module: 'automations' }));
   assert.equal(window.BLAutomationNotices.list().length, 2, 'İstisna Kutusu listeyi okur');
   assert.equal(typeof listeners['buyerlog:automation-notices-changed'], 'function');
+  // Açılışta tek okuma: okunduktan sonra yetki olayı ve zamanlayıcı yeniden istemez.
+  listeners['bl:user-access-applied']();
+  for (const fn of timers) fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fetches.length, 2, 'açılış okumaları tekrar istek atmaz');
   // Elle çalıştırmada kısa uyarı tekrarlanmaz (ekran kendi sonucunu gösterir); planlı çalışmada gösterilir.
   assert.match(read('public/automation-notices.js'), /bell\.filter\(notice => notice\.trigger !== 'manual' && now - Date\.parse\(notice\.at\) < RECENT_MS\)/);
 });

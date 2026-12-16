@@ -17,7 +17,7 @@
   const RECENT_MS = 15 * 60 * 1000;
   const tr = (a, b) => (String(window.appLang || document.documentElement.lang || 'tr').toLowerCase().startsWith('en') ? b : a);
   const storage = () => window.BLStorage || window.localStorage;
-  let notices = [], inflight = null, attempts = 0;
+  let notices = [], inflight = null, attempts = 0, loaded = false;
 
   function allowed() { return typeof window.BLCanAccessArea === 'function' && window.BLCanAccessArea('automations') === true; }
   function readSeen() { try { const list = JSON.parse(storage().getItem(SEEN_KEY) || '[]'); return Array.isArray(list) ? list.map(String) : []; } catch (_) { return []; } }
@@ -54,6 +54,7 @@
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (data && Array.isArray(data.notices)) {
+          loaded = true;
           notices = data.notices;
           deliver();
           window.dispatchEvent(new CustomEvent('buyerlog:automation-notices-updated'));
@@ -65,14 +66,17 @@
     return inflight;
   }
 
-  // Yetki bilgisi açılışta biraz geç gelebilir: en çok beş kez, aralıklı denenir.
+  /* Açılışta TEK okuma: yetki bilgisi geç gelebilir; zamanlayıcı ya da yetki olayı
+     hangisi önce gelirse o okur, diğeri tekrar istemez. Sonraki okumalar yalnız
+     canlı sinyalle olur. */
   function firstRead() {
+    if (loaded || inflight) return;
     if (allowed()) { void refresh(); return; }
     if (++attempts < 5) setTimeout(firstRead, 4000);
   }
 
   window.addEventListener('buyerlog:automation-notices-changed', () => { void refresh(); });
-  window.addEventListener('bl:user-access-applied', () => { if (allowed()) void refresh(); });
+  window.addEventListener('bl:user-access-applied', firstRead);
   window.BLAutomationNotices = { list: () => notices.slice(), refresh, text };
   setTimeout(firstRead, 3000);
 })();
