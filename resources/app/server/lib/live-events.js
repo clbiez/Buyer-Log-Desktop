@@ -179,7 +179,7 @@ function flushAreaKey(key) {
     if (pending.mode !== 'patch') {
       // Owner IDs and activity are private even when no row values are sent.
       // Resolve access at delivery, after the throttle window and any revocation.
-      let allowed = pending.area !== 'collection' && pending.area !== 'collection-permissions';
+      let allowed = !['collection', 'collection-permissions', 'automation-notices'].includes(pending.area);
       try { if (reloadAuthorizer) allowed = Boolean(reloadAuthorizer(entry, base, meta)); }
       catch (_) { allowed = false; }
       if (allowed) writeEvent(entry.res, { ...base, mode: 'reload' });

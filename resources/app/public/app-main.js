@@ -3126,7 +3126,7 @@ function switchTab(tab){
   }
   if(tab==='lfl')void window.BLPerf.ensureFeature('lfl').then(()=>window.initLFL?.()).catch(err=>showToast(err.message));
   if(tab==='opencosting'){ window.BLPerf.ensureFeature('openCosting').then(()=>window.initOpenCosting?.()).catch(err=>showToast(err.message)); }
-  if(tab==='automations')void window.BLPerf.ensureFeature('automations').then(()=>{window.initAutomationStudio?.();window.initAiAutomationImport?.();}).catch(err=>showToast(err.message));
+  if(tab==='automations')void window.BLPerf.ensureFeature('automations').then(()=>{window.initAutomationStudio?.();}).catch(err=>showToast(err.message));
   if(typeof fitTableHeights==='function') setTimeout(fitTableHeights, 0);
   if(typeof syncFreezeButtonState==='function')setTimeout(syncFreezeButtonState,0);
   window.BLExceptionInboxView?.sync();
@@ -19595,7 +19595,7 @@ const NOTIFICATION_HISTORY_LIMIT=250;
 let _notificationHistoryState=null;
 // Targets contain canonical identities only; callbacks/URLs and transient row IDs are never persisted.
 function notificationTarget(value){
-  if(!value||typeof value!=='object'||!['cp','orders','overview','source','koleksiyon','shipping'].includes(value.module))return null;
+  if(!value||typeof value!=='object'||!['cp','orders','overview','source','koleksiyon','shipping','automations'].includes(value.module))return null;
   const target={module:value.module};
   // Eski checklist bildirimlerindeki itemId (checklist kaldırıldı) yok sayılır; hedef satır açılır.
   for(const [key,max] of Object.entries({lineKey:1000,fieldTr:200,fieldEn:200,ownerId:200})){
@@ -19606,7 +19606,7 @@ function notificationTarget(value){
 }
 function notificationTargetText(target){
   const en=appLang==='en';
-  const modules={cp:'CP',orders:en?'Orders':'Siparişler',overview:en?'Overview':'Genel Bakış',source:en?'Source Data':'Kaynak Veri',koleksiyon:en?'Collection':'Koleksiyon',shipping:en?'Shipping':'Sevkiyat'};
+  const modules={cp:'CP',orders:en?'Orders':'Siparişler',overview:en?'Overview':'Genel Bakış',source:en?'Source Data':'Kaynak Veri',koleksiyon:en?'Collection':'Koleksiyon',shipping:en?'Shipping':'Sevkiyat',automations:en?'Automations':'Otomasyonlar'};
   return [modules[target.module],...(target.lineKey?target.lineKey.split('|'):[]),en?target.fieldEn:target.fieldTr].filter(Boolean).join(' · ');
 }
 // Canonical matching is deliberately scoped to an activation, never a startup index.
@@ -48305,6 +48305,10 @@ function initLiveSync(){
     }else if(payload.area==='model-images'){
       // Başka kullanıcının görsel değişikliği: kanonik kayıt yetkili kapsamdan tazelenir.
       void refreshModelImageRegistryFromServer().catch(()=>{});
+    }else if(payload.area==='automation-notices'){
+      // "Bana haber ver" otomasyonu çalıştı (sunucu yalnız sahibine gönderir):
+      // zil ve İstisna Kutusu listesi tazelenir.
+      window.dispatchEvent(new CustomEvent('buyerlog:automation-notices-changed'));
     }
   };
   let channel=null;
@@ -49999,6 +50003,7 @@ function applyLanguage(lang){
     else if(tab==='quotations'||tab==='pricinghistory') window.BLPricingDesk?.renderLanguage?.();
     else if(tab==='source') window.BLDataManagement?.refreshLanguage?.();
     else if(tab==='lcwai') window.BLLcwAiChat?.refreshLanguage?.();
+    else if(tab==='automations') window.BLAutomations?.refreshLanguage?.();
     if(typeof renderKolScopeFilters==='function' && document.getElementById('kolScopeFilters')) renderKolScopeFilters();
   }catch(e){}
   window.BLTableReportInline?.schedule(tab);

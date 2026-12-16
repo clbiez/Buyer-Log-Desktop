@@ -313,7 +313,7 @@ test('yapılandırılmış cevap: kod bloğu/çevre metin toleransı, geçersiz 
   assert.deepEqual(invalid.errors, ['no-json']);
   const mismatch = prompts.parseStructured('{"explanation":"x","rules":[]}', 'automations');
   assert.equal(mismatch.ok, false);
-  assert.ok(mismatch.errors.includes('missing:code'));
+  assert.ok(mismatch.errors.includes('missing:mode'));
   assert.equal(prompts.parseStructured('serbest metin', 'reports').ok, true, 'sözleşmesiz kaynak serbest metin alır');
   assert.deepEqual(prompts.extractJsonObject('önce {"a":"} değil {","b":2} sonra'), { a: '} değil {', b: 2 });
 });

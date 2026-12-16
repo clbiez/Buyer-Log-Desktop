@@ -7,6 +7,7 @@
     'bl.excelTemplates.',
     'bl.dataManagement.', // Veri Yönetimi panel aç/kapa tercihi kişiseldir (cihazda kalır, eşitlenmez).
     'bl.cpPlmSilentBom.', // CP/Orders sessiz PLM BOM tazelemesi aç/kapa tercihi kişiseldir.
+    'bl.automation.notices.', // Zile düşmüş otomasyon uyarılarının çalışma kimlikleri; uyarılar yalnız sahibine aittir.
     'lcw_theme','lcw.themeTransition.','lcw_rail','lcw_sidebar_collapsed','lcw.lang.','lcw.font.','lcw_font_step','lcw.startup.',
     'lcw.corePageFilters.','lcw.table.columnState.','lcw.table.density.','lcw.tableViewFocus.','lcw.tableGroupOverrides.','lcw.freeze.','lcw.cp.assistant.','lcw.cp.rules.','lcw.cp.bomControl.','lcw.cp.dimFilters.','lcw.cp.imageSize.',
     // 2026-12-09 — Siparişler'e kullanıcının eklediği FOB sonrası metrik sütunları (kişisel düzen).

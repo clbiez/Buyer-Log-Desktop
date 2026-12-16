@@ -1,6 +1,6 @@
 'use strict';
 function createAutomationDefinition(deps){
-const {automationRecipeStore,agentBrowserConnector,automationLanguage,aiCapabilityRegistry,aiAutomationCompatibility}=deps;
+const {automationRecipeStore,agentBrowserConnector}=deps;
 function automationNormalizeBinding(raw){
   const item=raw&&typeof raw==='object'?raw:{},mode=String(item.mode||'').trim().toLowerCase();
   return {mode:mode==='field'?'field':'fixed',field:mode==='field'?String(item.field||'').trim().slice(0,240):''};
@@ -26,16 +26,9 @@ function automationNormalizePayload(value, ownerId='') {
       throw Object.assign(new Error('E-posta grubu seçin.'), { code:'AUTOMATION_EMAIL_GROUP_REQUIRED', statusCode:400 });
     }
   }
-  if (recipe.ai && recipe.ai.origin === 'ai_import') {
-    let parsed;
-    try { parsed = automationLanguage.parse(recipe.ai.sourceCode); }
-    catch (error) { error.statusCode = 400; error.code = error.code || 'AI_AUTOMATION_SOURCE_INVALID'; throw error; }
-    const validation = automationLanguage.validate(parsed, aiCapabilityRegistry.getCapabilityModel());
-    if (!validation.ok) throw Object.assign(new Error('AI otomasyon taslağı güncel capability kaydıyla doğrulanamadı.'), { code:'AI_AUTOMATION_VALIDATION_FAILED', statusCode:422, details:{validation} });
-    const compatibility = aiAutomationCompatibility.check(recipe);
-    if (!compatibility.compatible) throw Object.assign(new Error('AI otomasyon taslağı güncel değil; gözden geçirilmesi gerekiyor.'), { code:'AI_AUTOMATION_NEEDS_REVIEW', statusCode:409, details:compatibility });
-    recipe.ai = { ...recipe.ai, status: recipe.enabled ? 'active' : 'draft', capabilityHash: validation.capabilityHash };
-  }
+  /* Eski "Automation Code" yeniden doğrulaması kaldırıldı: AI'ın kurduğu
+     koşullar artık normal filtrelerdir ve her kayıt gibi aynı normalizasyondan
+     ve çalışma anı alan denetiminden (automation-field-check) geçer. */
   return recipe;
 }
 return {normalize:automationNormalizePayload};

@@ -61,24 +61,47 @@ function rulesKnowledge(lang) {
   const meanings = (Rules.DERIVED_FIELDS || []).filter(item => item.meaning).map(item => `- [${lang === 'en' ? item.en : item.tr}]: ${pick(lang, item.meaning)}`);
   return [guide.trim(), '', lang === 'en' ? 'FIELD MEANINGS' : 'ALAN ANLAMLARI', ...meanings].join('\n');
 }
+/* Otomasyon planlaması için veri kataloğu. Eski "Automation Code" sözlüğü
+   kalktı: LCW AI artık metin dili yazmaz, küçük bir JSON planı üretir
+   (lcwai-prompt AUTOMATION_PLAN_RULES). Burada yalnız hangi kaynakta hangi
+   alanların ve sınırlı değer kümelerinin olduğu anlatılır; alan adları ve
+   değerler sunucuda gerçek veriye karşı yeniden denetlenir. */
+const AUTOMATION_SOURCE_NOTES = Object.freeze({
+  cp: { tr: 'CP Tracker: açık siparişlerin üretim/yükleme takibi; öncelik, teslimat riski ve yüklemeye kalan gün alanları var. "Geciken / riskli / yüklemesi yaklaşan sipariş" istekleri çoğunlukla buradandır.', en: 'CP Tracker: production/loading follow-up of open orders; has priority, delivery-risk and days-to-load fields. Requests about late / risky / soon-to-load orders usually belong here.' },
+  orders: { tr: 'Siparişler: ASAS sipariş satırlarının tamamı (PO, model, renk, üretici, adet, FOB, tarihler).', en: 'Orders: all ASAS order lines (PO, model, colour, manufacturer, quantity, FOB, dates).' },
+  backlog: { tr: 'Backlog: teslim edilmemiş açık siparişler ve hedef tarihe göre teslimat değerlendirmesi.', en: 'Backlog: undelivered open orders with a delivery assessment against the target date.' },
+  lfl: { tr: 'LFL: geçen sezonla birebir fiyat karşılaştırması.', en: 'LFL: like-for-like price comparison with the previous season.' },
+  collection: { tr: 'Koleksiyon: sezon geliştirme modelleri.', en: 'Collection: season development models.' },
+  asas: { tr: 'ASAS: ham ASAS sipariş verisi.', en: 'ASAS: raw ASAS order data.' },
+  ias: { tr: 'Antrepo / IAS: ithalat ve antrepo sevkiyatları.', en: 'Warehouse / IAS: import and warehouse shipments.' },
+  intake: { tr: 'INTAKE: intake raporu (satış/stok).', en: 'INTAKE: intake report (sales/stock).' },
+});
 function automationKnowledge(lang) {
-  const A = require('../../../public/automation-assistant.js');
   const registry = require('../ai-capability-registry');
-  const model = registry.getCapabilityModel();
-  const rules = (A.DSL_RULES || []).map((rule, index) => `${index + 1}. ${pick(lang, rule)}`);
-  const dictionary = (A.DSL_DICTIONARY || []).map(section => [`## ${pick(lang, section)}`, ...section.items.map(item => `- ${A.dslSyntax ? A.dslSyntax(item, lang) : item.syntax} — ${pick(lang, item)}`)].join('\n'));
-  const triggers = (model.triggers || []).map(item => `${item.id}${item.parameters && item.parameters.length ? `(${item.parameters.join(', ')})` : ''}`).join(', ');
-  const actions = (model.actions || []).map(item => `- ${item.id}: ${item.description}`).join('\n');
-  const datasets = (model.datasets || []).map(item => item.id).join(', ');
-  return [
-    `Automation Code ${model.automationLanguageVersion}`,
-    lang === 'en' ? 'RULES' : 'KURALLAR', ...rules, '',
-    ...dictionary, '',
-    `${lang === 'en' ? 'Datasets' : 'Veri kaynakları'}: ${datasets}`,
-    `${lang === 'en' ? 'Triggers' : 'Tetikleyiciler'}: ${triggers}`,
-    lang === 'en' ? 'Actions:' : 'Eylemler:', actions,
-    '', lang === 'en' ? 'Example' : 'Örnek', A.dslExample ? A.dslExample(lang) : A.DSL_EXAMPLE,
-  ].join('\n');
+  const cp = require('../cp-automation');
+  const backlog = require('../backlog-automation');
+  const en = lang === 'en';
+  const kind = field => (field.type === 'date' ? ' (date)' : field.type === 'number' ? ' (number)' : '');
+  const name = field => (field.label.en && field.label.tr && field.label.en !== field.label.tr ? `${field.label.en} = ${field.label.tr}` : field.label.en || field.label.tr || field.id);
+  const derivedKind = Object.freeze({
+    [cp.FIELDS.daysToLoad]: ' (number)', [cp.FIELDS.orderAge]: ' (number)', [cp.FIELDS.buffer]: ' (number)',
+    [cp.FIELDS.eta]: ' (date)', [cp.FIELDS.targetDate]: ' (date)', [cp.FIELDS.latestSafeLoad]: ' (date)',
+    [backlog.FIELDS.loadingVariance]: ' (number)', [backlog.FIELDS.transitVariance]: ' (number)',
+  });
+  const derived = fields => Object.values(fields).filter(label => !/Kodu$/.test(label)).map(label => { // i18n-ignore — kod alanları planlamaya verilmez
+    const values = cp.VALUE_LABELS && cp.VALUE_LABELS[label];
+    return `${label}${derivedKind[label] || ''}${values ? ` — ${en ? 'values' : 'değerler'}: ${values.join(', ')}` : ''}`;
+  });
+  const lines = [en
+    ? 'Automations read one dataset, keep the records that match ALL conditions and then either notify the user or prepare email drafts, manually or on a schedule. Field names: use the English or Turkish label exactly as listed ("A = B" means either name works).'
+    : 'Otomasyonlar tek bir veri kaynağını okur, TÜM koşullara uyan kayıtları seçer; sonra kullanıcıya haber verir ya da e-posta taslağı hazırlar; elle ya da zamanlanmış. Alan adları: listelenen İngilizce ya da Türkçe adı aynen kullan ("A = B" iki adın da geçerli olduğu anlamına gelir).'];
+  for (const source of ['cp', 'orders', 'backlog', 'lfl', 'collection', 'asas', 'ias', 'intake']) {
+    const fields = registry.sourceSpecificFields(source).map(field => `${name(field)}${kind(field)}`);
+    lines.push('', `## source "${source}" — ${pick(lang, AUTOMATION_SOURCE_NOTES[source])}`, `${en ? 'Fields' : 'Alanlar'}: ${fields.join('; ')}`);
+    if (source === 'cp') lines.push(`${en ? 'Calculated fields' : 'Hesaplanan alanlar'}: ${derived(cp.FIELDS).join('; ')}`);
+    if (source === 'backlog') lines.push(`${en ? 'Calculated fields' : 'Hesaplanan alanlar'}: ${derived(backlog.FIELDS).join('; ')}`);
+  }
+  return lines.join('\n');
 }
 function backlogKnowledge(lang) {
   const engine = require('../../../public/backlog-delivery-engine.js');
@@ -108,7 +131,7 @@ const MODULES = Object.freeze({
   'fx-kur-layout': {title:{tr:'Döviz tablosu düzeni',en:'FX table layout'},keywords:['kur tahmin','fx layout','exchange rate'],build:fxLayoutKnowledge},
   'calculated-column': { title: { tr: 'Hesaplanan Sütun formül dili', en: 'Calculated Column formula language' }, keywords: ['formül', 'formul', 'formula', 'hesaplanan sütun', 'calculated column', 'kolon', 'sütun', 'column'], build: formulaKnowledge },
   rules: { title: { tr: 'CP öncelik kural dili', en: 'CP priority rule language' }, keywords: ['kural', 'rule', 'öncelik', 'priority', 'kritik', 'critical'], build: rulesKnowledge },
-  automations: { title: { tr: 'Automation Code', en: 'Automation Code' }, keywords: ['otomasyon', 'automation', 'tetik', 'trigger', 'e-posta', 'email', 'mail at', 'bildirim'], build: automationKnowledge },
+  automations: { title: { tr: 'Otomasyon veri kataloğu', en: 'Automation data catalogue' }, keywords: ['otomasyon', 'automation', 'tetik', 'trigger', 'e-posta', 'email', 'mail at', 'bildirim', 'haber ver', 'hatırlat', 'notify'], build: automationKnowledge },
   backlog: { title: { tr: 'Backlog ve teslimat riski', en: 'Backlog and delivery risk' }, keywords: ['backlog', 'gecikme', 'delay', 'teslimat', 'delivery', 'yetiş', 'in store', 'retail'], build: backlogKnowledge },
   lfl: { title: { tr: 'LFL fiyat karşılaştırması', en: 'LFL price comparison' }, keywords: ['lfl', 'like for like', 'like-for-like'], build: lang => require('../../../public/lfl-calculation-engine').aiKnowledge(lang) },
   suppliers: { title: { tr: 'Üretici kıyaslaması', en: 'Supplier comparison' }, keywords: ['üretici', 'uretici', 'manufacturer', 'supplier', 'en uygun', 'cheapest', 'teklif'], build: lang => {
