@@ -656,6 +656,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-logistics-flow-why-detail",
+      "type": "improvement",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "Lojistik akışı: plana göre gecikmenin hangi aşamadan geldiği görünür",
+        "en": "Logistics flow shows which stage caused the delay against plan"
+      },
+      "body": {
+        "tr": "CP satırının lojistik alt detayı yenilendi. Üstte en geç varan parsiyelin plana ve Retail'e göre farkı, farkın kaynağı (plan/kural, yükleme, yol, gümrük) ile birlikte görünür. Ex-Factory, yükleme onayı ve Retail sipariş satırında bir kez yazılır. Her parsiyel ortak bir zaman ekseninde şerit olarak çizilir: gerçekleşen adımlar, tarife ve tahmin, bugün ve Retail çizgisi ile planlanan ETA. Altta farkı oluşturan kalemler gün olarak listelenir; toplamları satırdaki farka eşittir. Satırdaki “X g geç / erken” yazısına tıklamak detayı açar; başka bir parsiyelin “plana göre” yazısına tıklamak kırılımı o parsiyele geçirir.",
+        "en": "The logistics detail of a CP row was redesigned. At the top, the latest-arriving partial's difference against plan and against Retail is shown with its source (plan/rule, loading, transit, customs). Ex-Factory, loading approval and Retail are written once on the order line. Each partial is drawn as a lane on a shared time axis: realized steps, schedule and forecast, today and Retail markers, and the planned ETA. Below, the items that make up the difference are listed in days; they add up to the difference shown on the row. Clicking the “X d late / early” text on the row opens the detail; clicking another partial's “vs plan” text switches the breakdown to that partial."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

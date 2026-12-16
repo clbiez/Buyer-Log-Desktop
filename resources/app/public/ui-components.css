@@ -14149,38 +14149,38 @@ html[data-ui-system="manifest"] .cpLogisticDetailHead strong {font-size:var(--ui
 }
 html[data-ui-system="manifest"] .cpLogisticDetailHead>div:first-child span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriorityLegend span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .cpFlowRank {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriorityLegend b,html[data-ui-system="manifest"] .cpLogisticPriority>b {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;background:var(--ui-surface-strong) !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-2 .cpFlowRank {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriorityLegend span:nth-child(1) b,html[data-ui-system="manifest"] .cpLogisticDetailLine.priority-1 .cpLogisticPriority>b {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-1 .cpFlowRank {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriorityLegend span:nth-child(2) b,html[data-ui-system="manifest"] .cpLogisticDetailLine.priority-2 .cpLogisticPriority>b {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-3 .cpFlowRank {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriorityLegend span:nth-child(3) b,html[data-ui-system="manifest"] .cpLogisticDetailLine.priority-3 .cpLogisticPriority>b {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
+html[data-ui-system="manifest"] .cpFlowLane {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailGridHead {background:color-mix(in srgb,var(--ui-surface-soft) 72%,var(--ui-surface)) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.35px;text-transform:uppercase;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .cpFlowLane::before {background:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailLine {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-2::before {background:var(--ui-warning) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailLine::before {background:var(--ui-warning) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-1::before {background:var(--ui-danger) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailLine.priority-1::before {background:var(--ui-danger) !important
+html[data-ui-system="manifest"] .cpFlowLane.priority-3::before {background:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailLine.priority-3::before {background:var(--ui-success) !important
+html[data-ui-system="manifest"] .cpFlowLane:nth-child(even) {background:var(--ui-surface-soft) !important
 }
-html[data-ui-system="manifest"] .cpLogisticPriority span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .cpFlowLane.is-focus {background:color-mix(in srgb,var(--ui-selected) 45%,var(--ui-surface)) !important
 }
 html[data-ui-system="manifest"] .cpLogisticDetailName strong {font-size:var(--ui-font-2xs) !important;color:var(--ui-text) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDetailName small,html[data-ui-system="manifest"] .cpLogisticDateValue small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .cpLogisticDetailName small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .cpLogisticStage small,html[data-ui-system="manifest"] .cpStageShift {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+html[data-ui-system="manifest"] .cpStageShift {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] .trxRuleBasis {font-size:var(--ui-font-2xs) !important;font-weight:400 !important;line-height:1.2 !important;color:var(--ui-text-muted) !important;}
 html[data-ui-system="manifest"] .cpStageShift.is-early {color:var(--ui-success) !important
 }
-html[data-ui-system="manifest"] .cpStageShift.is-late,html[data-ui-system="manifest"] .cpStageOver,html[data-ui-system="manifest"] .cpLogisticStage.cpStageOver small:first-of-type {color:var(--ui-danger) !important
+html[data-ui-system="manifest"] .cpStageShift.is-late,html[data-ui-system="manifest"] .cpStageOver {color:var(--ui-danger) !important
 }
 html[data-ui-system="manifest"] .cpShortageAction {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important;font:inherit !important;font-size:var(--ui-font-2xs) !important;font-weight:650 !important
 }
@@ -14192,7 +14192,156 @@ html[data-ui-system="manifest"] .cpLogisticQty {font-family:var(--ui-font-mono) 
 }
 html[data-ui-system="manifest"] .cpLogisticQty small {font-family:var(--ui-font-body) !important;font-weight:500 !important;color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .cpLogisticDateValue strong {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text) !important
+html[data-ui-system="manifest"] button.cpStageShift {text-decoration:underline dotted !important;text-underline-offset:3px;background:transparent !important;font:inherit !important
+}
+html[data-ui-system="manifest"] button.cpStageShift:hover {text-decoration-style:solid !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyBtn.is-focus {text-decoration:none !important
+}
+/* Odak düğmesi aria-pressed taşır: genel seçili düğme vurgu zemini burada uygulanmaz, yön rengi kalır. */
+html[data-ui-system="manifest"] button.cpStageShift.cpFlowWhyBtn[aria-pressed] {background:transparent !important;color:var(--ui-text-muted) !important;font-weight:400 !important
+}
+html[data-ui-system="manifest"] button.cpStageShift.cpFlowWhyBtn[aria-pressed].is-late {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] button.cpStageShift.cpFlowWhyBtn[aria-pressed].is-early {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] button.cpStageShift.cpFlowWhyBtn[aria-pressed="true"] {font-weight:700 !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend .is-ok i {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend .is-late i {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend .is-early i {background:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend .is-gap i {background:color-mix(in srgb,var(--ui-warning) 55%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] .cpFlowLegend .is-next i {background-color:transparent !important;background-image:var(--ui-stitch-run-tone) !important;background-repeat:repeat-x !important;background-size:6px 100% !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowSummary {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .cpFlowTileKey {font-family:var(--ui-font-table-head) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.35px;text-transform:uppercase;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowTileValue {font-family:var(--ui-font-heading) !important;font-size:var(--ui-font-xl) !important;line-height:1 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowTileValue.is-late {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowTileValue.is-early {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowTile small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowTile small.cpFlowNote {color:var(--ui-warning) !important;font-weight:650 !important
+}
+html[data-ui-system="manifest"] .cpFlowStack {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .cpFlowStack .is-late {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowStack .is-early {background:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowStack .is-gap {background:color-mix(in srgb,var(--ui-warning) 55%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] .cpFlowStackLegend span {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowStackLegend b {font-weight:650 !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpFlowStackLegend .is-late {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowStackLegend .is-early {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowStackLegend .is-gap {color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .cpFlowOrderLine {background:var(--ui-surface-soft) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowOrderLine b {font-family:var(--ui-font-mono) !important;font-weight:650 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowTickLabel {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowMarkLabel {font-size:var(--ui-font-2xs) !important;font-weight:650 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowMarkLabel.is-retail {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowTick {background:var(--ui-chart-grid) !important
+}
+html[data-ui-system="manifest"] .cpFlowMark.is-today {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowMark.is-retail {background:color-mix(in srgb,var(--ui-danger) 70%,transparent) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-late {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-early {background:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-next {background-color:transparent !important;background-image:var(--ui-stitch-run-tone) !important;background-repeat:repeat-x !important;background-size:8px 100% !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-next.is-late {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-next.is-early {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg>em {font-style:normal !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;font-weight:700 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-late>em {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.is-early>em {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowNode {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowNode.is-next,html[data-ui-system="manifest"] .cpFlowNode.is-end {background:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowNodeLabel {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpFlowPlan {background-color:transparent !important;background-image:var(--ui-stitch-run-tone) !important;background-repeat:repeat-x !important;background-size:4px 100% !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowPlanEnd {background:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowPlanLabel {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowResultKey {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowResult strong {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowResult small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowResult small.is-late {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowResult small.is-early {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhy {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyHead {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyHead strong {font-size:var(--ui-font-sm) !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyHead small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li {font-size:var(--ui-font-xs) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li:nth-child(even) {background:color-mix(in srgb,var(--ui-surface-soft) 60%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.cpFlowWhyTotal {background:var(--ui-surface-soft) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyNo {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyText b {font-weight:650 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyText small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyTag {font-size:var(--ui-font-2xs) !important;font-weight:650 !important;background:var(--ui-surface-soft) !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-late .cpFlowWhyTag {background:var(--ui-danger-bg) !important;color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-early .cpFlowWhyTag {background:var(--ui-success-bg) !important;color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-gap .cpFlowWhyTag {background:var(--ui-warning-bg) !important;color:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyDays {font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-xs) !important;font-weight:700 !important;color:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-late .cpFlowWhyDays {color:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-early .cpFlowWhyDays {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpFlowWhyList>li.is-gap .cpFlowWhyDays {color:var(--ui-warning) !important
 }
 html[data-ui-system="manifest"] #cpTable td.cpPictureCell {background:color-mix(in srgb,var(--ui-surface) 92%,transparent) !important
 }

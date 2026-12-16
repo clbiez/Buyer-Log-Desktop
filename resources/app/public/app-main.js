@@ -7908,34 +7908,91 @@ const CP_STAGE_MILESTONE_LABELS={
   tr:{loadingRequest:'Yükleme Talep',handover:'Handover',cutOff:'Cut Off',actualLoading:'Fiili Yükleme',eta:'ETA',summaryDeclaration:'Özet Beyan',warehouseApproval:'Ambar Onay',transitDeclaration:'Transit Beyanname',warehouseEntry:'Antrepo Giriş'},
   en:{loadingRequest:'Loading Request',handover:'Handover',cutOff:'Cut-off',actualLoading:'Actual Loading',eta:'ETA',summaryDeclaration:'Summary Declaration',warehouseApproval:'Warehouse Approval',transitDeclaration:'Transit Declaration',warehouseEntry:'Antrepo Entry'}
 };
-/* Üzerine gelince: farkı oluşturan kalemler. Aşama ETA'sı = Handover + model
-   ortalaması + kalemler; planlanan ETA = kural bazı + kural günü. Kalemlerin toplamı
-   gösterilen farka eşittir. */
-function cpStageWhyText(vsRule,why){
-  const en=appLang==='en',g=en?'d':'g',lang=en?'en':'tr';
-  const eff=d=>d>0?(en?`${d} d later`:`${d} g geç`):d<0?(en?`${-d} d earlier`:`${-d} g erken`):(en?'no effect':'etkisiz');
+/* Plana göre farkın TEK kırılımı: alt detaydaki liste, özet çubuğu, şerit
+   renkleri ve üzerine gelince metni aynı kalemleri okur. Planlanan ETA = kural
+   bazı + kural günü; aşama ETA'sı = Handover + model ortalaması + kalemler.
+   Geç gün = plan farkı (kural ↔ geçmiş ortalama) + Σ kalem = −vsRule. */
+const CP_STAGE_MILESTONE_ORDER=['loadingRequest','handover','cutOff','actualLoading','eta','summaryDeclaration','warehouseApproval','transitDeclaration','warehouseEntry'];
+// transit-stage-model.js STAGES[].group ile aynı (model istemcide tembel yüklenir; eşitliği sözleşme testi denetler).
+const CP_STAGE_GROUPS={1:'loading',2:'loading',3:'loading',4:'transit',5:'customs',6:'customs',7:'customs',8:'customs'};
+const CP_STAGE_GROUP_ORDER=['plan','loading','transit','customs'];
+function cpStageGroupLabel(group){
+  const labels=appLang==='en'?{plan:'Plan / rule',loading:'Loading',transit:'Transit',customs:'Customs'}:{plan:'Plan / kural',loading:'Yükleme',transit:'Yol',customs:'Gümrük'};
+  return String(group||'').split('+').filter(Boolean).map(g=>labels[g]||g).join(' + ');
+}
+// İki kilometre taşı arasındaki aşamaların grupları ('loading', 'transit+customs' …).
+function cpStageGroupsBetween(from,to){
+  const a=CP_STAGE_MILESTONE_ORDER.indexOf(from),b=CP_STAGE_MILESTONE_ORDER.indexOf(to),out=[];
+  if(a<0||b<=a)return '';
+  for(const code in CP_STAGE_SPANS){
+    const f=CP_STAGE_MILESTONE_ORDER.indexOf(CP_STAGE_SPANS[code][0]),t=CP_STAGE_MILESTONE_ORDER.indexOf(CP_STAGE_SPANS[code][1]);
+    if(f>=a&&t<=b&&!out.includes(CP_STAGE_GROUPS[code]))out.push(CP_STAGE_GROUPS[code]);
+  }
+  return out.join('+');
+}
+// Bir kalemin etkisi: işaret yok, yön kelimeyle (cpStageShiftText ile aynı ürün kararı).
+function cpDaysEffectText(days){
+  const n=Number(days),en=appLang==='en';
+  if(!Number.isFinite(n)||n===0)return en?'no effect':'etkisiz';
+  return n>0?(en?`${n} d late`:`${n} g geç`):(en?`${-n} d early`:`${-n} g erken`);
+}
+function cpStageBreakdown(vsRule,why,stage){
+  const n=Number(vsRule);
+  if(!why||vsRule==null||!Number.isFinite(n))return null;
+  const base=Number(why.base),ruleDays=Number(why.ruleDays),gap=Number(why.basisToHandover)||0;
+  if(!Number.isFinite(base)||!Number.isFinite(ruleDays))return null;
+  // Plan farkı her zaman listelenir (0 ise "etkisiz": kural geçmiş ortalamaya eşit).
+  const items=[{kind:'planGap',group:'plan',days:gap+base-ruleDays}];
+  for(const item of Array.isArray(why.items)?why.items:[]){
+    const days=Number(item&&item.days);
+    if(!Number.isFinite(days)||!days)continue;
+    let group='';
+    if(item.kind==='done')group=cpStageGroupsBetween(item.from,item.to);
+    else if(item.kind==='plan')group=cpStageGroupsBetween(item.from||CP_STAGE_MILESTONE_ORDER[CP_STAGE_MILESTONE_ORDER.indexOf(item.milestone)-1],item.milestone);
+    else if(item.kind==='overrun')group=CP_STAGE_GROUPS[item.stage]||'';
+    else group=CP_STAGE_GROUPS[stage&&stage.code]||'';
+    items.push({...item,days,group});
+  }
+  return {late:-n,items,why};
+}
+function cpStageItemText(item,stage){
+  const en=appLang==='en',lang=en?'en':'tr',g=en?'d':'g',ms=m=>CP_STAGE_MILESTONE_LABELS[lang][m]||m,why=(stage&&stage.why)||{};
+  if(item.kind==='planGap'){
+    const basis=why.basis||'handover',gap=Number(why.basisToHandover)||0;
+    return {label:en?'Transit rule vs. historical average':'Kural ↔ geçmiş ortalama',
+      detail:basis==='handover'
+        ?(en?`average Handover → Antrepo ${why.base} ${g}, rule ${why.ruleDays} ${g}`:`ortalama Handover → Antrepo ${why.base} ${g}, kural ${why.ruleDays} ${g}`)
+        :(en?`realized ${ms(basis)} → Handover ${gap} ${g} + average Handover → Antrepo ${why.base} ${g}, rule ${why.ruleDays} ${g}`:`gerçekleşen ${ms(basis)} → Handover ${gap} ${g} + ortalama Handover → Antrepo ${why.base} ${g}, kural ${why.ruleDays} ${g}`)};
+  }
+  // beklenen = modelin kalan-süre ortalamalarından (tam gün); sürdü − beklenen = fark.
+  if(item.kind==='done')return {label:`${ms(item.from)} → ${ms(item.to)}`,detail:en?`took ${item.actual} ${g}, expected ${Math.round(item.expected)} ${g}`:`${item.actual} ${g} sürdü, beklenen ${Math.round(item.expected)} ${g}`};
+  if(item.kind==='plan'){
+    const date=stage&&stage.ms&&stage.ms[item.milestone]?` ${fmtDate(stage.ms[item.milestone])}`:'';
+    const timed=item.from&&Number.isFinite(Number(item.actual))&&Number.isFinite(Number(item.expected));
+    return {label:en?`Carrier schedule: ${ms(item.milestone)}${date} (IAS)`:`Taşıyıcı tarifesi: ${ms(item.milestone)}${date} (IAS)`,
+      detail:timed?(en?`${ms(item.from)} → ${ms(item.milestone)} ${item.actual} ${g}, expected ${Math.round(item.expected)} ${g}`:`${ms(item.from)} → ${ms(item.milestone)} ${item.actual} ${g}, beklenen ${Math.round(item.expected)} ${g}`):''};
+  }
+  if(item.kind==='overrun')return {label:en?'Open stage over its average':'Ortalamasını aşan açık aşama',detail:item.stage?`${item.stage}. ${CP_STAGE_SHORT_LABELS[lang][item.stage]||''}`:''};
+  return {label:en?'Not arrived yet':'Henüz varmadı',detail:en?'remaining time given the days elapsed; earliest today':'geçen güne göre kalan süre; en erken bugün'};
+}
+/* Üzerine gelince: farkı oluşturan kalemler (cpStageBreakdown). */
+function cpStageWhyText(vsRule,why,stage){
+  const en=appLang==='en',lang=en?'en':'tr';
   const ms=m=>CP_STAGE_MILESTONE_LABELS[lang][m]||m;
   const date=v=>fmtDate(coerceDateLoose(v))||'—';
   const head=en?`Stage ETA vs planned ETA: ${cpStageShiftText(vsRule)}`:`Aşama ETA'sı planlanan ETA'ya göre: ${cpStageShiftText(vsRule)}`;
   if(!why) return `${head}\n${en?'Planned ETA = the rule basis date (Handover, Loading Request or Actual Loading, as transferred from Transit Time Analysis) + transit rule days. The Ex→Retail number is unchanged; delivery outcome and Priority Rules use the stage ETA.':'Planlanan ETA = kuralın baz tarihi (Yol Süresi Analizi\'nden hangi ölçüyle aktarıldıysa: Handover, Yükleme Talep veya Fiili Yükleme) + yol süresi kuralı. Ex→Retail sayısı değişmez; teslimat sonucu ve Priority Rules aşama ETA\'sını kullanır.'}`;
   // Kuralın bazı: Uçtan Uca kural Yükleme Talep'ten sayılır (eski özetlerde Handover).
-  const basis=why.basis||'handover',basisDate=why.basisDate||why.handover,gap=Number(why.basisToHandover)||0;
-  const modelLine=basis==='handover'
-    ?(en?`• Model average Handover → Antrepo ${why.base} ${g} (rule ${why.ruleDays} ${g}): ${eff(why.base-why.ruleDays)}`:`• Model ortalaması Handover → Antrepo ${why.base} ${g} (kural ${why.ruleDays} ${g}): ${eff(why.base-why.ruleDays)}`)
-    :(en?`• Realized ${ms(basis)} → Handover ${gap} ${g} + model average Handover → Antrepo ${why.base} ${g} = ${gap+why.base} ${g} (rule ${why.ruleDays} ${g}): ${eff(gap+why.base-why.ruleDays)}`
-      :`• Gerçekleşen ${ms(basis)} → Handover ${gap} ${g} + model ortalaması Handover → Antrepo ${why.base} ${g} = ${gap+why.base} ${g} (kural ${why.ruleDays} ${g}): ${eff(gap+why.base-why.ruleDays)}`);
+  const basis=why.basis||'handover',basisDate=why.basisDate||why.handover,context=stage||{why};
   const lines=[head,
-    en?`Planned ETA: ${ms(basis)} ${date(basisDate)} + ${why.ruleDays} ${g} rule = ${date(why.ruleEta)}`:`Planlanan ETA: ${ms(basis)} ${date(basisDate)} + ${why.ruleDays} ${g} kural = ${date(why.ruleEta)}`,
-    en?'Why:':'Nedenleri:',
-    modelLine];
-  for(const item of why.items||[]){
-    // beklenen = modelin kalan-süre ortalamalarından (tam gün); sürdü − beklenen = fark.
-    if(item.kind==='done') lines.push(en?`• ${ms(item.from)} → ${ms(item.to)} took ${item.actual} ${g} (expected ${Math.round(item.expected)} ${g}): ${eff(item.days)}`:`• ${ms(item.from)} → ${ms(item.to)} ${item.actual} ${g} sürdü (beklenen ${Math.round(item.expected)} ${g}): ${eff(item.days)}`);
-    else if(item.kind==='plan') lines.push(en?`• ${ms(item.milestone)} on the vessel schedule (IAS): ${eff(item.days)}`:`• Gemi tarifesindeki ${ms(item.milestone)} (IAS): ${eff(item.days)}`);
-    else if(item.kind==='overrun') lines.push(en?`• Open stage over its average${item.stage?` (${item.stage}. ${CP_STAGE_SHORT_LABELS.en[item.stage]||''})`:''}: ${eff(item.days)}`:`• Ortalamasını aşan açık aşama${item.stage?` (${item.stage}. ${CP_STAGE_SHORT_LABELS.tr[item.stage]||''})`:''}: ${eff(item.days)}`);
-    else if(item.kind==='today') lines.push(en?`• Not arrived yet (remaining time given the days elapsed; earliest today): ${eff(item.days)}`:`• Henüz varmadı (geçen güne göre kalan süre; en erken bugün): ${eff(item.days)}`);
+    en?`Planned ETA: ${ms(basis)} ${date(basisDate)} + ${why.ruleDays} d rule = ${date(why.ruleEta)}`:`Planlanan ETA: ${ms(basis)} ${date(basisDate)} + ${why.ruleDays} g kural = ${date(why.ruleEta)}`,
+    en?'Why:':'Nedenleri:'];
+  const breakdown=cpStageBreakdown(vsRule,why,context),items=breakdown?breakdown.items:[];
+  for(const item of items){
+    const text=cpStageItemText(item,context);
+    lines.push(`• ${text.label}${text.detail?` (${text.detail})`:''}: ${cpDaysEffectText(item.days)}`);
   }
-  if(!(why.items||[]).length) lines.push(en?'• No stage deviation measured since Handover (missing dates count as average)':'• Handover\'dan beri ölçülen aşama sapması yok (tarihi gelmeyen adım ortalama sayılır)');
+  if(!items.some(item=>item.kind!=='planGap')) lines.push(en?'• No stage deviation measured since Handover (missing dates count as average)':'• Handover\'dan beri ölçülen aşama sapması yok (tarihi gelmeyen adım ortalama sayılır)');
   return lines.join('\n');
 }
 function cpStageRunTitle(run){
@@ -7969,6 +8026,8 @@ function cpStageShiftHtml(r){
   const days=r&&r._stageVsRule;
   if(days==null||!Number.isFinite(Number(days)))return '';
   const n=Number(days),cls=n>0?'is-early':n<0?'is-late':'';
+  // Tıklayınca lojistik alt detayı açılır/kapanır; kırılım en geç varan parsiyelden (bu yazıyla aynı parsiyel).
+  if(cpLogisticHasDetails(r))return `<button type="button" class="cpStageShift is-action ${cls}" data-flow-open="${r._id}" title="${escapeHtml(cpStageWhyText(n,r._stageWhy))}" data-no-i18n>${escapeHtml(cpStageShiftText(n))}</button>`;
   return `<small class="cpStageShift ${cls}" title="${escapeHtml(cpStageWhyText(n,r._stageWhy))}" data-no-i18n>${escapeHtml(cpStageShiftText(n))}</small>`;
 }
 /* Antrepoya girmiş parsiyel: gerçekleşen Handover → Antrepo süresi ve tanımlı
@@ -8017,22 +8076,6 @@ function cpRealizedWhyText(done){
   else lines.push(en?'No transit rule defined for this partial.':'Bu parsiyel için tanımlı yol süresi kuralı yok.');
   return lines.join('\n');
 }
-function cpLogisticRealizedHtml(done){
-  const en=appLang==='en',lang=en?'en':'tr',n=Number(done.vsRule),shift=done.vsRule!=null?cpStageShiftText(n):'';
-  const from=CP_STAGE_MILESTONE_LABELS[lang][done.basis]||done.basis;
-  const label=en?`Realized · ${from} → Antrepo`:`Gerçekleşen · ${from} → Antrepo`;
-  return `<div class="cpLogisticStage" title="${escapeHtml(cpRealizedWhyText(done))}" data-no-i18n><strong>${done.days} ${en?'d':'g'}</strong><small>${escapeHtml(label)}</small>${shift?`<small class="cpStageShift ${n>0?'is-early':n<0?'is-late':''}">${escapeHtml(shift)}</small>`:''}</div>`;
-}
-function cpLogisticStageHtml(segment,row){
-  const st=segment&&segment.stage;
-  const done=st?null:cpSegmentRealized(row,segment);
-  if(done)return cpLogisticRealizedHtml(done);
-  if(!st)return '<div class="cpLogisticStage">—</div>';
-  const shift=cpStageShiftText(st.vsRule);
-  const run=cpStageRunText(st);
-  const n=Number(st.vsRule);
-  return `<div class="cpLogisticStage${st.over>0?' cpStageOver':''}"><strong>${fmtDate(coerceDateLoose(st.eta))||'—'}</strong>${run?`<small data-no-i18n title="${escapeHtml(cpStageRunTitle(st))}">${escapeHtml(run)}</small>`:''}${shift?`<small class="cpStageShift ${n>0?'is-early':n<0?'is-late':''}" title="${escapeHtml(cpStageWhyText(n,st.why))}" data-no-i18n>${escapeHtml(shift)}</small>`:''}</div>`;
-}
 function cpLogisticSegmentTitle(segment){
   // ASAS onayı verilmiş, IAS kaydı henüz yok: bakiye üretimde değildir (BLBusinessRules.loadingApprovalBalanceStatus).
   if(segment.kind==='production'&&BLBusinessRules.isLoadingApprovalGivenStatus(segment.status)) return appLang==='en'?'Loading approved · no IAS record yet':'Yükleme onayı verildi · IAS kaydı yok';
@@ -8044,46 +8087,282 @@ function cpLogisticSegmentTitle(segment){
   if(segment.synthetic==='warehouse') return appLang==='en'?'Closed in ASAS · no IAS record':'ASAS\'ta kapanmış bakiye · IAS kaydı yok';
   return `${appLang==='en'?'Partial':'Parsiyel'} ${segment.partialNo||''}`.trim();
 }
+/* ---------- Lojistik akışı alt detayı (2026-12-16, kullanıcı seçimi B) ----------
+   Eski 10 sütunlu tablonun yerine: üstte odaktaki parsiyelin plana ve Retail'e
+   göre farkı ve farkın kaynağı; ortada her segment ORTAK zaman ekseninde bir
+   şerit (gerçekleşen / tarife / tahmin, bugün ve Retail çizgisi); altta farkın
+   kalemleri. Sayılar tek kırılımdan (cpStageBreakdown) gelir, toplamları
+   gösterilen farka eşittir. Sipariş seviyesindeki tarihler bir kez yazılır.
+   Yalnız açılan satırda çizilir (ek hazırlık / veri isteği yok). */
+// Odak: hangi yoldaki parsiyelin kırılımı gösterilir. Varsayılan en geç varan
+// (satırdaki fark yazısıyla aynı parsiyel: sunucu latestStage). Satır anahtarıyla
+// tutulur; yeniden yüklemede _id değişse de odak korunur.
+const cpLogisticFocus={cp:new Map(),orders:new Map()};
+const CP_FLOW_LABEL_FULL=15,CP_FLOW_LABEL_SHORT=6,CP_FLOW_NODE_GAP=15;
+function cpLogisticFocusMap(tableKey){ return tableKey==='orders'?cpLogisticFocus.orders:cpLogisticFocus.cp; }
+function cpLogisticFocusKey(row){ return lineKeyOfRow(row)||`#${row&&row._id}`; }
+function cpLogisticLatestStageSegment(segments){
+  let latest=null;
+  for(const segment of segments)if(segment&&segment.stage&&segment.stage.eta&&(!latest||segment.stage.eta>latest.stage.eta))latest=segment;
+  return latest;
+}
+function cpLogisticFocusSegment(row,segments,tableKey){
+  const id=cpLogisticFocusMap(tableKey).get(cpLogisticFocusKey(row));
+  const chosen=id?segments.find(segment=>segment&&segment.id===id&&segment.stage&&segment.stage.eta):null;
+  return chosen||cpLogisticLatestStageSegment(segments);
+}
+function cpFlowDateOf(ordinal){ const u=new Date(ordinal*86400000); return new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate()); }
+function cpFlowFmt(ordinal){ return ordinal==null?'—':fmtDate(cpFlowDateOf(ordinal)); }
+function cpFlowPct(value){ return `${Math.round(value*100)/100}%`; }
+// Ortak eksen: tüm segmentlerin tarihleri + bugün + Retail; en az 3 hafta.
+function cpFlowAxis(row,segments,today){
+  const points=[today];
+  const add=value=>{const d=dateOrdinal(value);if(d!=null)points.push(d);};
+  add(row&&row['Retail Date']);
+  for(const segment of segments){
+    if(!segment)continue;
+    add(segment.handover);add(segment.arrival);add(segment.entry);
+    const st=segment.stage;
+    if(st){add(st.eta);if(st.ms)Object.values(st.ms).forEach(add);if(st.why){add(st.why.basisDate);add(st.why.ruleEta);}}
+    if(segment.kind==='production'||segment.kind==='shortage')add(row&&row['Ex-factory']);
+  }
+  let min=Math.min(...points)-2,max=Math.max(...points)+3;
+  if(max-min<21){const pad=21-(max-min);min-=Math.floor(pad/2);max+=Math.ceil(pad/2);}
+  return {min,max,x:d=>Math.max(0,Math.min(100,(d-min)/(max-min)*100))};
+}
+function cpFlowTicks(axis){
+  const out=[],start=cpFlowDateOf(axis.min);
+  let d=new Date(start.getFullYear(),start.getMonth()+1,1);
+  for(let i=0;i<48;i+=1){const o=dateOrdinal(d);if(o==null||o>axis.max)break;out.push(o);d=new Date(d.getFullYear(),d.getMonth()+1,1);}
+  const step=out.length>7?Math.ceil(out.length/7):1;
+  return out.filter((_,i)=>i%step===0);
+}
+function cpFlowMarks(axis,today,row){
+  const retail=dateOrdinal(row&&row['Retail Date']);
+  return cpFlowTicks(axis).map(t=>`<span class="cpFlowTick" style="left:${cpFlowPct(axis.x(t))}"></span>`).join('')
+    +(retail!=null?`<span class="cpFlowMark is-retail" style="left:${cpFlowPct(axis.x(retail))}"></span>`:'')
+    +`<span class="cpFlowMark is-today" style="left:${cpFlowPct(axis.x(today))}"></span>`;
+}
+function cpFlowAxisHtml(axis,today,row){
+  const en=appLang==='en',retail=dateOrdinal(row&&row['Retail Date']);
+  const ticks=cpFlowTicks(axis).map(t=>{const x=axis.x(t);return `<span class="cpFlowTickLabel${x>90?' is-end':''}" style="left:${cpFlowPct(x)}">${cpFlowFmt(t)}</span>`;}).join('');
+  // Bugün ve Retail etiketleri birbirinden uzağa yaslanır: önce gelen çizginin soluna, sonraki sağına.
+  const retailFirst=retail!=null&&retail<today;
+  return `<div class="cpFlowAxis" aria-hidden="true">${ticks}${retail!=null?`<span class="cpFlowMarkLabel is-retail ${retailFirst?'is-before':'is-after'}" style="left:${cpFlowPct(axis.x(retail))}">Retail ${cpFlowFmt(retail)}</span>`:''}<span class="cpFlowMarkLabel is-today ${retail!=null&&!retailFirst?'is-before':'is-after'}" style="left:${cpFlowPct(axis.x(today))}">${en?'Today':'Bugün'}</span></div>`;
+}
+/* Şerit: segment (a → b gün sırası), düğüm (kilometre taşı) ve kural planı.
+   Düğüm etiketleri sağdan sola yerleşir; çakışan soldaki etiket düşer (tarihi
+   düğümün kendi ipucunda ve parsiyel bilgisinde kalır). */
+function cpFlowTrackHtml(axis,today,row,spec){
+  const x=axis.x;
+  let html=cpFlowMarks(axis,today,row);
+  if(spec.plan&&spec.plan.a!=null&&spec.plan.b!=null){
+    const a=x(spec.plan.a),b=x(spec.plan.b);
+    html+=`<span class="cpFlowPlan" style="left:${cpFlowPct(Math.min(a,b))};width:${cpFlowPct(Math.abs(b-a))}" title="${escapeHtml(spec.plan.title)}"></span><span class="cpFlowPlanEnd" style="left:${cpFlowPct(b)}" title="${escapeHtml(spec.plan.title)}"></span><span class="cpFlowPlanLabel${b>88?' is-end':''}" style="left:${cpFlowPct(b)}">${escapeHtml(spec.plan.label)}</span>`;
+  }
+  for(const seg of spec.segments){
+    if(seg.a==null||seg.b==null||seg.b<seg.a)continue;
+    const a=x(seg.a),w=x(seg.b)-a;
+    const label=w>=CP_FLOW_LABEL_FULL?seg.label:(w>=CP_FLOW_LABEL_SHORT?seg.short:'');
+    html+=`<span class="cpFlowSeg is-${seg.style} is-${seg.tone}" style="left:${cpFlowPct(a)};width:${cpFlowPct(Math.max(w,.6))}" title="${escapeHtml(seg.title||'')}">${label?`<em>${escapeHtml(label)}</em>`:''}</span>`;
+  }
+  let lastLabel=Infinity;
+  const nodes=[...spec.nodes].filter(node=>node.d!=null).sort((p,q)=>q.d-p.d);
+  for(const node of nodes){
+    const pos=x(node.d);
+    html+=`<span class="cpFlowNode is-${node.kind}" style="left:${cpFlowPct(pos)}" title="${escapeHtml(node.title||node.label)}"></span>`;
+    if(node.label&&lastLabel-pos>=CP_FLOW_NODE_GAP){
+      html+=`<span class="cpFlowNodeLabel${pos<8?' is-start':pos>90?' is-end':''}" style="left:${cpFlowPct(pos)}">${escapeHtml(node.label)}</span>`;
+      lastLabel=pos;
+    }
+  }
+  const aria=[...spec.nodes].filter(node=>node.d!=null).sort((p,q)=>p.d-q.d).map(node=>node.title||node.label).join(', ');
+  return `<div class="cpFlowTrack" role="img" aria-label="${escapeHtml(aria||'—')}">${html}</div>`;
+}
+const cpFlowTone=days=>days>0?'late':days<0?'early':'ok';
+// Yoldaki parsiyel (aşama modeli var): gerçekleşen → şu an → tarife → aşama ETA'sı.
+function cpFlowStageSpec(segment,today){
+  const en=appLang==='en',lang=en?'en':'tr',g=en?'d':'g',msl=m=>CP_STAGE_MILESTONE_LABELS[lang][m]||m;
+  const st=segment.stage,ms=st.ms||{},why=st.why||null,items=Array.isArray(why&&why.items)?why.items:[];
+  let points=CP_STAGE_MILESTONE_ORDER.filter(m=>m!=='loadingRequest'&&ms[m]).map(m=>({m,d:dateOrdinal(ms[m])})).filter(p=>p.d!=null);
+  if(!points.length){const h=dateOrdinal(segment.handover);if(h!=null)points=[{m:'handover',d:h}];}
+  const done=points.filter(p=>p.d<=today),next=points.filter(p=>p.d>today),eta=dateOrdinal(st.eta);
+  const segments=[],nodes=[];
+  done.forEach((p,i)=>{
+    nodes.push({d:p.d,kind:'done',label:`${msl(p.m)} ${cpFlowFmt(p.d)}`});
+    if(!i)return;
+    const prev=done[i-1],dur=p.d-prev.d,item=items.find(it=>it&&it.kind==='done'&&it.to===p.m&&Number(it.days));
+    segments.push({a:prev.d,b:p.d,style:'done',tone:item?cpFlowTone(Number(item.days)):'ok',
+      label:item?`${dur} ${g} · ${cpDaysEffectText(item.days)}`:`${dur} ${g}`,short:`${dur} ${g}`,
+      title:`${msl(prev.m)} → ${msl(p.m)}: ${dur} ${g}${item?` · ${cpStageItemText(item,st).detail} · ${cpDaysEffectText(item.days)}`:''}`});
+  });
+  const last=done[done.length-1];
+  let cur=last?last.d:null;
+  if(last&&today>last.d){
+    const run=st.days!=null&&st.mean!=null?`${st.days}/${st.mean} ${g}`:'';
+    segments.push({a:last.d,b:today,style:'run',tone:Number(st.over)>0?'late':'ok',label:run?(en?`now ${run}`:`şu an ${run}`):'',short:run,title:cpStageRunTitle(st)});
+    cur=today;
+  }
+  for(const p of next){
+    const item=items.find(it=>it&&it.kind==='plan'&&it.milestone===p.m&&Number(it.days));
+    if(cur!=null)segments.push({a:cur,b:p.d,style:'next',tone:item?cpFlowTone(Number(item.days)):'ok',
+      label:item?(en?`schedule · ${cpDaysEffectText(item.days)}`:`tarife · ${cpDaysEffectText(item.days)}`):'',short:item?cpDaysEffectText(item.days):'',
+      title:item?(()=>{const t=cpStageItemText(item,st);return `${t.label}${t.detail?` · ${t.detail}`:''} · ${cpDaysEffectText(item.days)}`;})():`${msl(p.m)} ${cpFlowFmt(p.d)} (IAS)`});
+    nodes.push({d:p.d,kind:'next',label:en?`${msl(p.m)} ${cpFlowFmt(p.d)} (schedule)`:`${msl(p.m)} ${cpFlowFmt(p.d)} (tarife)`});
+    cur=p.d;
+  }
+  if(eta!=null){
+    if(cur!=null&&eta>cur)segments.push({a:cur,b:eta,style:'next',tone:'ok',label:'',short:'',title:en?`Stage ETA ${cpFlowFmt(eta)} (model average)`:`Aşama ETA'sı ${cpFlowFmt(eta)} (model ortalaması)`});
+    nodes.push({d:eta,kind:'end',label:en?`Antrepo ${cpFlowFmt(eta)} (forecast)`:`Antrepo ${cpFlowFmt(eta)} (tahmin)`});
+  }
+  let plan=null;
+  if(why&&why.ruleEta){
+    const a=dateOrdinal(why.basisDate||why.handover),b=dateOrdinal(why.ruleEta);
+    plan={a,b,label:`plan ${cpFlowFmt(b)}`,title:en?`Planned ETA ${cpFlowFmt(b)}: ${msl(why.basis||'handover')} ${cpFlowFmt(a)} + rule ${why.ruleDays} d`:`Planlanan ETA ${cpFlowFmt(b)}: ${msl(why.basis||'handover')} ${cpFlowFmt(a)} + kural ${why.ruleDays} g`};
+  }
+  return {segments,nodes,plan};
+}
+// Antrepoya girmiş parsiyel: gerçekleşen baz → giriş süresi ve kurala göre farkı.
+function cpFlowRealizedSpec(done){
+  const en=appLang==='en',lang=en?'en':'tr',g=en?'d':'g',a=dateOrdinal(done.start),b=dateOrdinal(done.entry);
+  const from=CP_STAGE_MILESTONE_LABELS[lang][done.basis]||done.basis,n=Number(done.vsRule),has=done.vsRule!=null&&Number.isFinite(n);
+  return {segments:[{a,b,style:'done',tone:has?cpFlowTone(-n):'ok',label:`✓ ${done.days} ${g}${has?` · ${cpStageShiftText(n)}`:''}`,short:`✓ ${done.days} ${g}`,title:cpRealizedWhyText(done)}],
+    nodes:[{d:a,kind:'done',label:`${from} ${cpFlowFmt(a)}`},{d:b,kind:'done',label:`Antrepo ${cpFlowFmt(b)}`}],
+    plan:done.ruleDays!=null&&a!=null?{a,b:a+Number(done.ruleDays),label:`plan ${cpFlowFmt(a+Number(done.ruleDays))}`,title:en?`Transit rule ${done.ruleDays} d from ${from}`:`${from} + yol süresi kuralı ${done.ruleDays} g`}:null};
+}
+// Aşama modeli olmayan segment: Handover / Ex-Factory → antrepo tarihi.
+function cpFlowPlainSpec(row,segment,today){
+  const en=appLang==='en',segments=[],nodes=[];
+  const calculated=segment.kind==='production'||segment.kind==='shortage';
+  const startKey=calculated?'Ex-Factory':'Handover';
+  const start=dateOrdinal(calculated?row&&row['Ex-factory']:segment.handover),end=dateOrdinal(segment.arrival);
+  if(start!=null)nodes.push({d:start,kind:start<=today?'done':'next',label:`${startKey} ${cpFlowFmt(start)}`});
+  if(start!=null&&end!=null&&end>=start){
+    const split=!calculated&&start<=today&&today<end;
+    if(split)segments.push({a:start,b:today,style:'run',tone:'ok',label:'',short:'',title:`${startKey} → ${en?'today':'bugün'}`});
+    segments.push({a:split?today:start,b:end,style:start<=today&&end<=today?'done':'next',tone:'ok',label:'',short:'',
+      title:calculated?(en?'Calculated from Ex-Factory + transit rule':'Ex-Factory + yol süresi kuralıyla hesaplandı'):(en?'IAS warehouse ETA':'IAS antrepo tarihi')});
+  }
+  if(end!=null)nodes.push({d:end,kind:end<=today&&!calculated?'done':'end',label:calculated?(en?`Antrepo ${cpFlowFmt(end)} (calculated)`:`Antrepo ${cpFlowFmt(end)} (hesap)`):`Antrepo ${cpFlowFmt(end)} (IAS)`});
+  return {segments,nodes,plan:null};
+}
+function cpFlowLaneInfoHtml(row,segment,segments){
+  const en=appLang==='en',priority=Number(segment.priority)||2;
+  return `<div class="cpFlowLaneInfo cpLogisticDetailName">
+      <div class="cpFlowLaneTitle"><b class="cpFlowRank" title="${escapeHtml(cpLogisticPriorityText(priority))}">${priority}</b><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}</div>
+      <div class="cpFlowLaneMeta"><span class="cpLogisticQty">${fmtInt(segment.quantity)} <small>${en?'units':'adet'}</small></span>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}<span>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</span></div>
+      ${segment.handover?`<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>`:''}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}
+    </div>`;
+}
+function cpFlowRetailText(row,eta){
+  const retail=dateOrdinal(row&&row['Retail Date']);
+  if(retail==null||eta==null)return '';
+  const n=eta-retail,en=appLang==='en';
+  if(n===0)return en?'Arrives on the retail date':'Retail günü varır';
+  return en?`${cpDaysEffectText(n)} vs retail`:`Retail'e göre ${cpDaysEffectText(n)}`;
+}
+function cpFlowResultHtml(row,segment,done,focus){
+  const en=appLang==='en',st=segment.stage;
+  if(st&&st.eta){
+    const n=Number(st.vsRule),has=st.vsRule!=null&&Number.isFinite(n),cls=n>0?'is-early':n<0?'is-late':'',eta=dateOrdinal(st.eta);
+    const text=!has?'':n===0?cpStageShiftText(0):(en?`${cpStageShiftText(n)} vs plan`:`plana göre ${cpStageShiftText(n)}`);
+    const focused=focus===segment;
+    const shift=!has
+      ?`<small>${en?'No transit rule: not compared with plan':'Yol süresi kuralı yok: planla karşılaştırılmadı'}</small>`
+      :(st.why
+        ?`<button type="button" class="cpStageShift cpFlowWhyBtn ${cls}${focused?' is-focus':''}" data-id="${row._id}" data-seg="${escapeHtml(segment.id||'')}" aria-pressed="${focused?'true':'false'}" title="${escapeHtml(cpStageWhyText(n,st.why,st))}" data-no-i18n>${escapeHtml(text)}${focused?'':' ›'}</button>`
+        :`<small class="cpStageShift ${cls}" data-no-i18n>${escapeHtml(text)}</small>`);
+    const retail=cpFlowRetailText(row,eta),run=cpStageRunText(st),retailDay=dateOrdinal(row&&row['Retail Date']);
+    return `<div class="cpFlowResult"><span class="cpFlowResultKey">${en?'Stage forecast':'Aşama tahmini'}</span><strong>${cpFlowFmt(eta)}</strong>${shift}${retail?`<small class="${eta>retailDay?'is-late':eta<retailDay?'is-early':''}">${escapeHtml(retail)}</small>`:''}${segment.arrival?`<small>${en?'IAS warehouse ETA':'IAS antrepo tarihi'} ${fmtDate(coerceDateLoose(segment.arrival))}</small>`:''}${run?`<small title="${escapeHtml(cpStageRunTitle(st))}" data-no-i18n>${escapeHtml(run)}</small>`:''}</div>`;
+  }
+  if(done){
+    const n=Number(done.vsRule),has=done.vsRule!=null&&Number.isFinite(n);
+    return `<div class="cpFlowResult"><span class="cpFlowResultKey">${done.entrySource==='actual'?(en?'Antrepo entry':'Antrepo girişi'):(en?'Warehouse date (IAS)':'Antrepo tarihi (IAS)')}</span><strong>${fmtDate(coerceDateLoose(done.entry))||'—'}</strong><small class="cpStageShift ${has?(n>0?'is-early':n<0?'is-late':''):''}" title="${escapeHtml(cpRealizedWhyText(done))}" data-no-i18n>${escapeHtml(`✓ ${done.days} ${en?'d':'g'}${has?` · ${cpStageShiftText(n)}`:''}`)}</small></div>`;
+  }
+  const calculated=segment.kind==='production'||segment.kind==='shortage';
+  return `<div class="cpFlowResult"><span class="cpFlowResultKey">${en?'Warehouse ETA':'Antrepo tarihi'}</span><strong>${fmtDate(coerceDateLoose(segment.arrival))||'—'}</strong>${calculated?`<small>${en?'Calculated from Ex-Factory':'Ex-Factory üzerinden hesaplandı'}</small>`:''}</div>`;
+}
+function cpFlowLaneHtml(row,segment,segments,axis,today,focus){
+  const priority=Number(segment.priority)||2;
+  const done=segment.stage?null:cpSegmentRealized(row,segment);
+  const spec=segment.stage&&segment.stage.eta?cpFlowStageSpec(segment,today):done?cpFlowRealizedSpec(done):cpFlowPlainSpec(row,segment,today);
+  return `<div class="cpFlowLane priority-${priority}${focus===segment?' is-focus':''}" data-seg="${escapeHtml(segment.id||'')}">${cpFlowLaneInfoHtml(row,segment,segments)}${cpFlowTrackHtml(axis,today,row,spec)}${cpFlowResultHtml(row,segment,done,focus)}</div>`;
+}
+// Özet: odaktaki parsiyelin plana ve Retail'e göre farkı + farkın kaynağı (gruplara göre).
+function cpFlowSummaryHtml(row,segment,breakdown,isLatest){
+  const en=appLang==='en',st=segment.stage,why=breakdown.why,n=Number(st.vsRule),eta=dateOrdinal(st.eta),retail=dateOrdinal(row&&row['Retail Date']);
+  const name=escapeHtml(cpLogisticSegmentTitle(segment))+(isLatest?(en?' · latest arrival':' · en geç varan'):'');
+  const totals=new Map();
+  for(const item of breakdown.items)totals.set(item.group||'',(totals.get(item.group||'')||0)+item.days);
+  const keys=[...CP_STAGE_GROUP_ORDER,...[...totals.keys()].filter(k=>k&&!CP_STAGE_GROUP_ORDER.includes(k))];
+  const magnitude=keys.reduce((sum,k)=>sum+Math.abs(totals.get(k)||0),0)||1;
+  const toneOf=k=>k==='plan'?'gap':cpFlowTone(totals.get(k)||0);
+  const bar=keys.filter(k=>totals.get(k)).map(k=>`<span class="is-${toneOf(k)}" style="width:${cpFlowPct(Math.abs(totals.get(k))/magnitude*100)}" title="${escapeHtml(`${cpStageGroupLabel(k)}: ${cpDaysEffectText(totals.get(k))}`)}"></span>`).join('');
+  const chips=keys.map(k=>{const v=totals.get(k)||0;return `<span class="is-${v?toneOf(k):'none'}"><b>${escapeHtml(cpStageGroupLabel(k))}</b> ${v?escapeHtml(cpDaysEffectText(v)):'—'}</span>`;}).join('');
+  const planGap=breakdown.items.find(item=>item.kind==='planGap');
+  const average=(Number(why.basisToHandover)||0)+Number(why.base);
+  const note=!planGap||!planGap.days?''
+    :planGap.days>0
+      ?(en?`${planGap.days} d of the difference is not operational: the rule is ${why.ruleDays} d, the historical average ${average} d.`:`Farkın ${planGap.days} günü operasyonel değil: kural ${why.ruleDays} g, geçmiş ortalama ${average} g.`)
+      :(en?`${-planGap.days} d comes from the rule being longer than the historical average (rule ${why.ruleDays} d, average ${average} d).`:`${-planGap.days} gün, kuralın geçmiş ortalamadan uzun olmasından (kural ${why.ruleDays} g, ortalama ${average} g).`);
+  const production=Math.max(0,toNum(row&&row._logisticProductionQty)||0);
+  return `<div class="cpFlowSummary">
+    <div class="cpFlowTile"><span class="cpFlowTileKey">${en?'Vs plan':'Plana göre'}</span><strong class="cpFlowTileValue ${n>0?'is-early':n<0?'is-late':''}">${escapeHtml(n===0?cpStageShiftText(0):cpDaysEffectText(-n))}</strong><small>${name}</small><small>${en?'Planned ETA':'Planlanan ETA'} ${fmtDate(coerceDateLoose(why.ruleEta))||'—'} → ${cpFlowFmt(eta)}</small></div>
+    <div class="cpFlowTile"><span class="cpFlowTileKey">${en?'Vs retail':'Retail\'e göre'}</span><strong class="cpFlowTileValue ${retail==null?'':eta>retail?'is-late':'is-early'}">${retail==null?'—':escapeHtml(eta===retail?(en?'On the date':'Aynı gün'):cpDaysEffectText(eta-retail))}</strong><small>Retail ${cpFlowFmt(retail)} · ${en?'stage ETA':'aşama ETA\'sı'} ${cpFlowFmt(eta)}</small>${production?`<small>${en?`${fmtInt(production)} units still in production are not included`:`Üretimde kalan ${fmtInt(production)} adet dahil değil`}</small>`:''}</div>
+    <div class="cpFlowTile is-wide"><span class="cpFlowTileKey">${en?'Source of the difference':'Farkın kaynağı'} · ${escapeHtml(cpLogisticSegmentTitle(segment))}</span><div class="cpFlowStack" role="img" aria-label="${escapeHtml(keys.filter(k=>totals.get(k)).map(k=>`${cpStageGroupLabel(k)}: ${cpDaysEffectText(totals.get(k))}`).join(', '))}">${bar}</div><div class="cpFlowStackLegend">${chips}</div>${note?`<small class="cpFlowNote">${escapeHtml(note)}</small>`:''}</div>
+  </div>`;
+}
+// Kırılım: odaktaki parsiyelin plana göre farkını oluşturan kalemler; toplam = gösterilen fark.
+function cpFlowWhyHtml(segment,breakdown){
+  const en=appLang==='en',lang=en?'en':'tr',st=segment.stage,why=breakdown.why,n=Number(st.vsRule);
+  const ms=m=>CP_STAGE_MILESTONE_LABELS[lang][m]||m,name=cpLogisticSegmentTitle(segment);
+  const title=n===0?(en?`${name} · same as the planned ETA: the items offset each other`:`${name} · planlanan ETA ile aynı: kalemler birbirini dengeliyor`)
+    :(en?`${name} · why ${cpStageShiftText(n)} vs plan?`:`${name} · plana göre neden ${cpStageShiftText(n)}?`);
+  const plan=en?`Planned ETA: ${ms(why.basis||'handover')} ${fmtDate(coerceDateLoose(why.basisDate||why.handover))} + ${why.ruleDays} d rule = ${fmtDate(coerceDateLoose(why.ruleEta))} → stage ETA ${fmtDate(coerceDateLoose(st.eta))}`
+    :`Planlanan ETA: ${ms(why.basis||'handover')} ${fmtDate(coerceDateLoose(why.basisDate||why.handover))} + ${why.ruleDays} g kural = ${fmtDate(coerceDateLoose(why.ruleEta))} → aşama ETA'sı ${fmtDate(coerceDateLoose(st.eta))}`;
+  const rows=breakdown.items.map((item,i)=>{
+    const text=cpStageItemText(item,st),tone=item.kind==='planGap'?(item.days?'gap':'none'):cpFlowTone(item.days);
+    return `<li class="is-${tone}"><span class="cpFlowWhyNo">${i+1}</span><span class="cpFlowWhyText"><b>${escapeHtml(text.label)}</b>${text.detail?`<small>${escapeHtml(text.detail)}</small>`:''}</span><span class="cpFlowWhyTag">${escapeHtml(cpStageGroupLabel(item.group)||'—')}</span><span class="cpFlowWhyDays">${escapeHtml(cpDaysEffectText(item.days))}</span></li>`;
+  }).join('');
+  const total=breakdown.items.reduce((sum,item)=>sum+item.days,0);
+  const onlyPlan=!breakdown.items.some(item=>item.kind!=='planGap');
+  return `<div class="cpFlowWhy" data-seg="${escapeHtml(segment.id||'')}"><div class="cpFlowWhyHead"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(plan)}</small></div>
+    <ol class="cpFlowWhyList">${rows}<li class="cpFlowWhyTotal is-${cpFlowTone(total)}"><span></span><span class="cpFlowWhyText"><b>${en?'Total':'Toplam'}</b>${onlyPlan?`<small>${en?'No stage deviation measured since Handover (missing dates count as average)':'Handover\'dan beri ölçülen aşama sapması yok (tarihi gelmeyen adım ortalama sayılır)'}</small>`:''}</span><span></span><span class="cpFlowWhyDays">${escapeHtml(total===0?(en?'no difference':'fark yok'):cpDaysEffectText(total))}</span></li></ol>
+  </div>`;
+}
+function cpLogisticDetailCardHtml(row,tableKey='cp'){
+  const en=appLang==='en',segments=cpLogisticSegments(row);
+  const total=Math.max(0,toNum(row._logisticTotalQty)||toNum(row['Order Quantity'])||0);
+  const loaded=Math.max(0,toNum(row._logisticLoadedQty)||0);
+  const shortage=Math.max(0,toNum(row._logisticShortageQty)||0);
+  const remaining=Math.max(0,toNum(row._logisticRemainingQty)||Math.max(0,total-loaded));
+  // Ex-Factory ve Yükleme Onayı sipariş seviyesindedir: parsiyellerde tekrar
+  // edilmez, sipariş satırında bir kez yazılır. Handover ve antrepo tarihi parsiyel bazındadır.
+  const exFactory=coerceDateLoose(row&&row['Ex-factory']);
+  const loadingApproval=coerceDateLoose(row&&row['Buying Son Onay Tarihi']);
+  const today=dateOrdinal(new Date());
+  const focus=cpLogisticFocusSegment(row,segments,tableKey);
+  const breakdown=focus?cpStageBreakdown(focus.stage.vsRule,focus.stage.why,focus.stage):null;
+  const axis=cpFlowAxis(row,segments,today);
+  const lanes=segments.filter(Boolean).map(segment=>cpFlowLaneHtml(row,segment,segments,axis,today,breakdown?focus:null)).join('');
+  const legend=`<div class="cpFlowLegend"><span class="is-late"><i></i>${en?'longer than expected':'beklenenden uzun'}</span><span class="is-early"><i></i>${en?'shorter than expected':'beklenenden kısa'}</span><span class="is-gap"><i></i>${en?'plan gap':'plan farkı'}</span><span class="is-ok"><i></i>${en?'realized':'gerçekleşen'}</span><span class="is-next"><i></i>${en?'forecast / schedule':'tahmin / tarife'}</span></div>`;
+  return `<div class="cpLogisticDetailCard cpFlowCard">
+    <div class="cpLogisticDetailHead"><div><strong>${en?'Logistics flow':'Lojistik akışı'}</strong><span>${fmtInt(loaded)} / ${fmtInt(total)} ${en?'loaded':'yüklendi'}${remaining?` · ${fmtInt(remaining)} ${en?'remaining':'kalan'}`:''}${shortage?` · ${fmtInt(shortage)} ${en?'shortage':'eksik yükleme'}`:''}</span></div>${legend}</div>
+    ${breakdown?cpFlowSummaryHtml(row,focus,breakdown,focus===cpLogisticLatestStageSegment(segments)):''}
+    <div class="cpFlowBody">
+      <div class="cpFlowOrderLine" data-no-i18n><span>${en?'Order':'Sipariş'}</span><span>Ex-Factory <b>${BLRevision.isAutomaticExFactory(row)?revisionHtml('Ex-factory',revisionInfo(row,'Ex-factory')):(fmtDate(exFactory)||'—')}</b></span><span>${en?'Loading approval':'Yükleme onayı'} <b>${fmtDate(loadingApproval)||'—'}</b></span><span>Retail <b>${fmtDate(coerceDateLoose(row&&row['Retail Date']))||'—'}</b></span></div>
+      <div class="cpFlowAxisRow"><span></span>${cpFlowAxisHtml(axis,today,row)}<span></span></div>
+      ${lanes}
+    </div>
+    ${breakdown?cpFlowWhyHtml(focus,breakdown):''}
+  </div>`;
+}
 function cpLogisticDetailRowHtml(row,cols,withChk,tableKey='cp'){
   if(row&&row._partialViewActive)return '';
   if(!cpLogisticExpandedSet(tableKey).has(row._id)) return '';
   const segments=cpLogisticSegments(row); if(!segments.length) return '';
-  const total=Math.max(0,toNum(row._logisticTotalQty)||toNum(row['Order Quantity'])||0);
-  const loaded=Math.max(0,toNum(row._logisticLoadedQty)||0);
-  const production=Math.max(0,toNum(row._logisticProductionQty)||0);
-  const shortage=Math.max(0,toNum(row._logisticShortageQty)||0);
-  const remaining=Math.max(0,toNum(row._logisticRemainingQty)||Math.max(0,total-loaded));
-  // Ex-Factory ve Yükleme Onayı sipariş seviyesindedir; her parsiyelde aynı
-  // sipariş tarihlerini gösterir. Handover ve Antrepo tarihi parsiyel bazında kalır.
-  // Buyer Log'un ürettiği (IAS kaydı olmayan) üretimde/eksik/kapanmış bakiye
-  // parsiyelleri önceki parsiyelin yükleme onayını devralmaz. İstisna: "Yükleme
-  // Onayı Verildi" bakiyesi (IAS kaydı hiç yok) onayın kendisine aittir.
-  const exFactory=coerceDateLoose(row&&row['Ex-factory']);
-  const loadingApproval=coerceDateLoose(row&&row['Buying Son Onay Tarihi']);
-  // Aşama sütunu yalnız en az bir parsiyelde aşama tahmini varsa eklenir.
-  const hasStage=segments.some(segment=>segment&&(segment.stage||cpSegmentRealized(row,segment)));
-  const rows=segments.map(segment=>{
-    const priority=Number(segment.priority)||2;
-    const arrival=coerceDateLoose(segment.arrival), handover=coerceDateLoose(segment.handover);
-    const arrivalNote=(segment.kind==='production'||segment.kind==='shortage')?(appLang==='en'?'Calculated from Ex-Factory':'Ex-Factory üzerinden hesaplandı'):'';
-    return `<div class="cpLogisticDetailLine priority-${priority}${hasStage?' hasStage':''}">
-      <div class="cpLogisticPriority"><b>${priority}</b><span>${escapeHtml(cpLogisticPriorityText(priority))}</span></div>
-      <div class="cpLogisticDetailName"><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}</div>
-      <div class="cpLogisticQty">${fmtInt(segment.quantity)} <small>${appLang==='en'?'units':'adet'}</small></div>
-      <div>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}</div>
-      <div>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</div>
-      <div>${BLRevision.isAutomaticExFactory(row)?revisionHtml('Ex-factory',revisionInfo(row,'Ex-factory')):(fmtDate(exFactory)||'—')}</div>
-      <div>${segment.synthetic&&!BLBusinessRules.isLoadingApprovalGivenStatus(segment.status)?'—':(fmtDate(loadingApproval)||'—')}</div>
-      <div>${fmtDate(handover)||'—'}</div>
-      <div class="cpLogisticDateValue"><strong>${fmtDate(arrival)||'—'}</strong>${arrivalNote?`<small>${escapeHtml(arrivalNote)}</small>`:''}</div>${hasStage?cpLogisticStageHtml(segment,row):''}
-    </div>`;
-  }).join('');
   const colspan=Math.max(1,cols.length+(withChk?1:0));
-  return `<td colspan="${colspan}" class="cpLogisticDetailCell"><div class="cpLogisticDetailCard">
-    <div class="cpLogisticDetailHead"><div><strong>${appLang==='en'?'Logistics flow':'Lojistik akışı'}</strong><span>${fmtInt(loaded)} / ${fmtInt(total)} ${appLang==='en'?'loaded':'yüklendi'}${remaining?` · ${fmtInt(remaining)} ${appLang==='en'?'remaining':'kalan'}`:''}${shortage?` · ${fmtInt(shortage)} ${appLang==='en'?'shortage':'eksik yükleme'}`:''}</span></div><div class="cpLogisticPriorityLegend"><span><b>1</b>${appLang==='en'?'Production / Shortage':'Üretim / Eksik Yükleme'}</span><span><b>2</b>${appLang==='en'?'Pre-warehouse':'Depo öncesi'}</span><span><b>3</b>${appLang==='en'?'Warehouse':'Depo'}</span></div></div>
-    <div class="cpLogisticDetailGridHead${hasStage?' hasStage':''}"><span>${appLang==='en'?'Flow Rank':'Akış Sırası'}</span><span>${appLang==='en'?'Detail':'Detay'}</span><span>${appLang==='en'?'Quantity':'Adet'}</span><span>${appLang==='en'?'Status':'Durum'}</span><span>${appLang==='en'?'Vehicle':'Vasıta'}</span><span>${appLang==='en'?'Ex-Factory Date':'Ex-Factory Tarihi'}</span><span>${appLang==='en'?'Loading Approval Date':'Yükleme Onay Tarihi'}</span><span>Handover</span><span>${appLang==='en'?'Warehouse ETA':'Antrepo tarihi'}</span>${hasStage?`<span title="${escapeHtml(appLang==='en'?'In transit: stage-based ETA from the stage model. In the warehouse: realized Handover → Antrepo days.':'Yolda: aşama modelinden ETA. Depoda: gerçekleşen Handover → Antrepo süresi.')}">${appLang==='en'?'Stage forecast / actual':'Aşama tahmini / gerçekleşen'}</span>`:''}</div>
-    <div class="cpLogisticDetailBody">${rows}</div>
-  </div></td>`;
+  return `<td colspan="${colspan}" class="cpLogisticDetailCell">${cpLogisticDetailCardHtml(row,tableKey)}</td>`;
 }
 function rebuildCpLogisticCaches(row){
   const segments=cpLogisticSegments(row); if(!segments.length) return;
@@ -15340,13 +15619,46 @@ function bindCpLogisticToggle(tableId,tableKey,rerender){
   el.addEventListener('click', e=>{
     if(cpManualStatusClick(e,el,tableKey))return;
     if(cpShortageClick(e,el,tableKey))return;
-    const toggle=e.target.closest('.cpLogisticToggle');
+    if(cpFlowFocusClick(e,el,tableKey,rerender))return;
+    // Ok ve satırdaki plana göre fark yazısı aynı açılır detayı açar/kapar.
+    const toggle=e.target.closest('.cpLogisticToggle,[data-flow-open]');
     if(!toggle||!el.contains(toggle))return;
-    const id=Number(toggle.dataset.id);
+    const id=Number(toggle.dataset.id!=null?toggle.dataset.id:toggle.dataset.flowOpen);
     const expanded=cpLogisticExpandedSet(tableKey);
-    if(expanded.has(id))expanded.delete(id);else expanded.add(id);
+    if(expanded.has(id))expanded.delete(id);
+    else{
+      expanded.add(id);
+      // Fark yazısından açılış: kırılım yazının parsiyeline (en geç varan) döner.
+      const row=toggle.dataset.flowOpen!=null?cpFlowRowById(el,tableKey,id):null;
+      if(row)cpLogisticFocusMap(tableKey).delete(cpLogisticFocusKey(row));
+    }
     rerender();
+    if(expanded.has(id))cpFlowPlay(el,id,'.cpLogisticDetailCard');
   });
+}
+function cpFlowRowById(table,tableKey,id){
+  const rendered=table&&Array.isArray(table._blRenderedRowsSource)?table._blRenderedRowsSource:null;
+  const rows=rendered||(tableKey==='orders'?(state.orders&&state.orders.rows||[]):(state.cp&&state.cp.rows||[]));
+  return rows.find(row=>row&&row._id===id)||null;
+}
+function cpFlowPlay(table,id,selector){
+  const el=table.querySelector(`tr.cpLogisticDetailRow[data-parent-id="${id}"] ${selector}`);
+  if(el)window.BLMotionPlus?.play?.('card',el);
+}
+/* Alt detayda parsiyelin plana göre fark düğmesi: kırılım o parsiyele geçer.
+   Yalnız açık detay kartı yeniden çizilir (tablo yeniden kurulmaz). */
+function cpFlowFocusClick(event,table,tableKey,rerender){
+  const pick=event.target.closest('.cpFlowWhyBtn');
+  if(!pick||!table.contains(pick))return false;
+  const id=Number(pick.dataset.id),row=cpFlowRowById(table,tableKey,id);
+  if(!row){rerender();return true;}
+  cpLogisticFocusMap(tableKey).set(cpLogisticFocusKey(row),pick.dataset.seg);
+  const cell=table.querySelector(`tr.cpLogisticDetailRow[data-parent-id="${id}"]>td.cpLogisticDetailCell`);
+  if(!cell){rerender();return true;}
+  cell.innerHTML=cpLogisticDetailCardHtml(row,tableKey);
+  cpFlowPlay(table,id,'.cpFlowWhy');
+  cell.querySelector(`.cpFlowWhyBtn[data-seg="${CSS.escape(pick.dataset.seg||'')}"]`)?.focus({preventScroll:true});
+  return true;
 }
 /* Ex-F. satırın üretim ülkesinde resmi tatil / fabrika kapanışı / haftalık tatile
    denk geliyorsa kayıttan önce onay istenir: önceki iş günü, yine de kaydet veya
