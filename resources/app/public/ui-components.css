@@ -13882,8 +13882,6 @@ html[data-ui-system="manifest"] .tableToolbarActions>.colPanelWrap>.navActionBtn
 html[data-ui-system="manifest"] .tableToolbarActions>.colPanelWrap>.navActionBtn {font-size:var(--ui-font-2xs) !important
 }
 }
-html[data-ui-system="manifest"] #shipSecondaryToolbar {background:transparent !important
-}
 html[data-ui-system="manifest"] .colPanelDrop {background:var(--ui-surface) !important;color:var(--ui-text-muted) !important;line-height:1
 }
 html[data-ui-system="manifest"] .colPanelDrop:hover {color:var(--ui-danger) !important
@@ -14521,8 +14519,30 @@ html[data-ui-system="manifest"] .bdaTitle,html[data-ui-system="manifest"] .bdaH 
 }
 html[data-ui-system="manifest"] .bdaTitle {letter-spacing:-.01em;font-weight:700 !important
 }
-html[data-ui-system="manifest"] #shipSecondaryToolbar>:is(.tbtn,.colPanelWrap>.tbtn):has(>svg.ic):where(.tbtn),html[data-ui-system="manifest"] #shipSecondaryToolbar>.colPanelWrap>.tbtn:has(>svg.ic) {
+html[data-ui-system="manifest"] #shipTableToolbar:not([data-toolbar-compact]) #shipTableActions>.tbtn[data-tb-compact="icon"]:not([data-tb-overflowed]):has(>svg.ic) {
+  font-size:var(--ui-font-xs) !important
+}
+/* Nakliye detay tablosu başlığı: aç/kapa düğmesi ve ikon ölçeğindeki araçlar. */
+html[data-ui-system="manifest"] .shipDetailToggle {
+  border:0;background:transparent;color:var(--ui-text);font:inherit;font-size:var(--ui-font-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase
+}
+html[data-ui-system="manifest"] .shipDetailToggle:focus-visible {
+  outline:2px solid var(--ui-accent);outline-offset:2px
+}
+html[data-ui-system="manifest"] .shipDetailChevron {
+  transition:transform var(--ui-motion-fast) var(--ui-ease)
+}
+html[data-ui-system="manifest"] .shipDetailMeta {
+  color:var(--ui-text-muted);font-weight:400;letter-spacing:0;text-transform:none
+}
+html[data-ui-system="manifest"] .shipDetailTools :is(.tbtn,.navActionBtn):has(>svg.ic) {
   font-size:0 !important
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-ui-system="manifest"] .shipDetailChevron {transition:none}
+}
+html[data-ui-system="manifest"][data-bl-motion="off"] .shipDetailChevron {
+  transition:none
 }
 :root[data-ui-system="manifest"] :is(.psaGhostBtn,.mfpBtn,.cpaBtn:not(.sm),.aoButton,.dmViewBtn,.lcBtn:not(.sm)) {
   font-family:var(--ui-font-body) !important;font-size:var(--ui-font-xs) !important;font-weight:600 !important

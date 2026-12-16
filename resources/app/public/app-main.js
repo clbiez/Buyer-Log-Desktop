@@ -2043,8 +2043,6 @@ function restoreSharedTableActions(){
   ['navExcelBtn'].forEach(id=>{const node=document.getElementById(id);if(node)homeEnd.before(node);});
   const rowBreak=document.querySelector('.vfBarRowBreak[data-dimbreak="1"]');
   ['view','filter'].forEach(kind=>{const node=vfProfileMenuNode(kind);if(node&&rowBreak)rowBreak.before(node);});
-  const shipHome=document.getElementById('shipSecondaryToolbar'),shipAnchor=document.getElementById('shipCount');
-  if(shipHome&&shipAnchor){['shipExportBtn','shipUpdateFxBtn','shipDeleteBtn'].forEach(id=>{const node=document.getElementById(id);if(node){node.classList.remove('navActionBtn');shipHome.insertBefore(node,shipAnchor);}});}
 }
 /* Tek bağlama: bu satır eskiden restoreSharedTableActions İÇİNDEYDİ ve her sekme
    geçişinde yeni bir dinleyici ekleyip tek tıkta birden çok PLM senkronu başlatıyordu. */
@@ -2094,9 +2092,17 @@ function placeCpDimensionFilters(tab=document.body.dataset.activeTab){
     slot.hidden=true;
   }
 }
-function placeShippingActionsAfterCopy(){
-  let ref=document.getElementById('navCopy');if(!ref)return;
-  ['shipExportBtn','shipFreightBtn','shipUpdateFxBtn','shipDeleteBtn'].forEach(id=>{const node=document.getElementById(id);if(node){node.classList.add('navActionBtn');ref.after(node);ref=node;}});
+/* Nakliye Kıyaslama ortak vfBar'ı kullanmaz (bkz. switchTab): tek eylem çubuğu
+   modülün kendisindedir. Geri/İleri Navlun Hesapla'nın önüne; Kopyala (+ Nakliye'ye
+   özgü kopyalama menüsü) Excel'in yanına (paylaş grubu); Sığdır/Dondur yalnız
+   etkiledikleri detay tablosunun başlığına; Görünüm profili ⋯ menüsüne. Filtre
+   profili ve "Filtreleri Temizle" Nakliye'de bilinçli olarak yoktur: tabloda filtre yok. */
+function placeShippingSharedActions(){
+  placeSharedActionsBefore('shipFreightBtn',['undoBtn','redoBtn']);
+  placeSharedActionsBefore('shipExportBtn',['navCopy','navCopyMenuBtn']);
+  appendSharedTableActions('shipDetailTools',['navFitColumnsBtn','navFreezeBtn']);
+  const view=vfProfileMenuNode('view'),more=document.getElementById('shipMoreMenu');
+  if(view&&more)more.appendChild(view);
 }
 function syncTableToolbarActions(tab=document.body.dataset.activeTab){
   window.BLToolbarResponsive?.reset?.();
@@ -2144,7 +2150,7 @@ function syncTableToolbarActions(tab=document.body.dataset.activeTab){
     // Görünüm (Page Options) ve Filtre profilleri de ⋯ menüsünün içine girer.
     appendVfProfiles('kolMoreMenu');
   }else if(tab==='shipping'){
-    placeShippingActionsAfterCopy();
+    placeShippingSharedActions();
   }
   // Eylem düğümleri yer değiştirdi: ortak duyarlı araç çubuğu yeniden ölçmeli.
   window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
@@ -2183,7 +2189,7 @@ function syncActivePageTitle(){
 var _deferredTabRenders=new Set();
 // Arka planda yüklenmiş, henüz çizilmemiş CP/Siparişler (switchTab betik yüklenirken de çağrılabilir).
 var backgroundWarmupUnrendered=new Set();
-var DEFERRED_TAB_RENDERERS={cp:'renderCPNow',orders:'renderOrdersRoute',overview:'renderOverviewNow'};
+var DEFERRED_TAB_RENDERERS={cp:'renderCPNow',orders:'renderOrdersRoute',overview:'renderOverviewNow',shipping:'renderShipTable'};
 function currentActiveTab(){
   return document.body.dataset.activeTab||document.querySelector('nav.tabs button.active')?.dataset.tab||'';
 }
@@ -3100,7 +3106,8 @@ function switchTab(tab){
   }
   document.querySelectorAll('.vfMenu.open').forEach(x=>x.classList.remove('open'));
   const bar=document.querySelector('.vfBar');
-  const allowed=['cp','orders','shipping','koleksiyon'].includes(tab);
+  // Nakliye Kıyaslama kendi eylem çubuğunu kullanır (placeShippingSharedActions).
+  const allowed=['cp','orders','koleksiyon'].includes(tab);
   if(bar){
     bar.hidden=!allowed;
     bar.style.display=allowed?'flex':'none';
@@ -3549,7 +3556,8 @@ function openClipboardDiagnostics(){
 }
 document.getElementById('navCopyMenuBtn')?.addEventListener('click',event=>{
   event.stopPropagation();closeGridClipboardMenu();const button=event.currentTarget,rect=button.getBoundingClientRect(),menu=document.createElement('div');menu.id='gridClipboardMenu';menu.className='kolSpreadsheetContextMenu';menu.setAttribute('role','menu');
-  const items=[
+  // Nakliye'de hücre aralığı / başlıksız kopya yoktur; iki gerçek biçim sunulur.
+  const items=currentActiveTab()==='shipping'?shipCopyMenuItems(button):[
     {label:appLang==='en'?'Copy with headers':'Başlıklarla kopyala',run:()=>copyGridSelection(true)},
     {label:appLang==='en'?'Copy without headers':'Başlıksız kopyala',run:()=>copyGridSelection(false)},
   ];
@@ -3562,7 +3570,7 @@ document.getElementById('navCopyMenuBtn')?.addEventListener('click',event=>{
       {label:appLang==='en'?'Copy columns & sensitive fields…':'Kopyalama sütunları ve hassas alanlar…',run:()=>openCopyColumnsEditor(copyColumnsTab)},
     );
   }
-  items.push({label:appLang==='en'?'Clipboard diagnostics':'Pano hata teşhisi',run:openClipboardDiagnostics});
+  if(currentActiveTab()!=='shipping')items.push({label:appLang==='en'?'Clipboard diagnostics':'Pano hata teşhisi',run:openClipboardDiagnostics});
   items.forEach(item=>{
     const node=document.createElement('button');node.type='button';node.setAttribute('role','menuitem');
     node.textContent=item.label;node.disabled=Boolean(item.disabled);
@@ -19266,6 +19274,11 @@ window.applyFormulaColumns = applyFormulaColumns;
 // ================= dynamic table height (fills available viewport, keeps sticky headers reliable) =================
 function fitTableHeights(){
   document.querySelectorAll('.tablewrap').forEach(tw=>{
+    /* Nakliye iki tabloyu alt alta gösterir. "Pencerede kalan yükseklik" kuralı
+       üstteki kıyas uzadığında alttaki detay tablosunu 0 px'e indiriyor ve
+       kaydırarak da açılamıyordu. Orada sayfa kayar; iki tablonun tavanı
+       CSS'tedir (app.css, Nakliye @media screen bloğu). */
+    if(tw.closest('#view-shipping')){ tw.style.maxHeight=''; tw.style.minHeight=''; return; }
     const rect = tw.getBoundingClientRect();
     if(rect.top<=0 && rect.height===0) return; // hidden (inactive tab), skip
     const footer=tw.parentElement.querySelector('.workspaceTableFooter');
@@ -22707,7 +22720,7 @@ function closeOtherToolbarAndColumnPopups(target){
   if(typeof closeHeaderFilter==='function'&&_openFilterPanel&&!_openFilterPanel.contains(target)&&!target.closest?.('.thFilterBtn,.chkFilterBtn'))closeHeaderFilter();
 }
 document.addEventListener('pointerdown',e=>closeOtherToolbarAndColumnPopups(e.target),true);
-[['kolMoreBtn','kolMoreMenu'],['kolPlmSyncBtn','kolPlmSyncMenu'],['kolToolsBtn','kolToolsMenu'],['kolExcelBtn','kolExcelMenu'],['cpExcelBtn','cpExcelMenu'],['lflFabricGroupBtn','lflFabricGroupPanel'],['cpToolsBtn','cpToolsMenu'],['ordersToolsBtn','ordersToolsMenu'],['cpPlmSyncBtn','cpPlmSyncMenu'],['ordersPlmSyncBtn','ordersPlmSyncMenu']].forEach(([btnId,menuId])=>{
+[['shipMoreBtn','shipMoreMenu'],['kolMoreBtn','kolMoreMenu'],['kolPlmSyncBtn','kolPlmSyncMenu'],['kolToolsBtn','kolToolsMenu'],['kolExcelBtn','kolExcelMenu'],['cpExcelBtn','cpExcelMenu'],['lflFabricGroupBtn','lflFabricGroupPanel'],['cpToolsBtn','cpToolsMenu'],['ordersToolsBtn','ordersToolsMenu'],['cpPlmSyncBtn','cpPlmSyncMenu'],['ordersPlmSyncBtn','ordersPlmSyncMenu']].forEach(([btnId,menuId])=>{
   document.getElementById(btnId)?.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.currentTarget,menu=document.getElementById(menuId);
@@ -26377,11 +26390,18 @@ function shipMoveRow(draggedId,targetId,after){
   saveShipRowOrder();
   renderShipDecision();
 }
+// "Gizlenenler" yalnız gizli satır varken görünür; yoksa araç çubuğunda yer kaplamaz.
 function updateShipHiddenRowsUi(){
   const badge=document.getElementById('shipHiddenCount');
   if(!badge) return;
   const n=shipHiddenRows().length;
   badge.textContent=n?` (${n})`:'';
+  const wrap=document.getElementById('shipHiddenRowsWrap');
+  if(wrap&&wrap.hidden!==!n){
+    wrap.hidden=!n;
+    if(!n) closeAllColumnPanels();
+    window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
+  }
 }
 function shipHideRow(shipId){
   setShipRowHidden(shipId,true);
@@ -26433,14 +26453,36 @@ async function shipCopyRowsForIds(ids){
   finally{ shipSelected=prevSelected; syncShipSelectionUi(); }
 }
 
+/* Seçime bağlı işlemler seçim yokken pasiftir (Koleksiyon Sil ile aynı); sayaç
+   toplam satırı ve seçimi birlikte söyler. Başlıklar dil değişiminde de doğru
+   kalsın diye i18n niteliğiyle birlikte güncellenir. */
+function setShipActionTitle(btn,tr,en){
+  if(!btn) return;
+  btn.title=appLang==='en'?en:tr;
+  btn.dataset.i18nTitleTr=tr; btn.dataset.i18nTitleEn=en;
+}
+function updateShipCount(){
+  const count=document.getElementById('shipCount');
+  if(!count) return;
+  if(!shipRows.length){ count.textContent=''; return; }
+  const en=appLang==='en', n=shipSelected.size;
+  count.textContent=(en?`${shipRows.length} rows`:`${shipRows.length} satır`)+(n?(en?` · ${n} selected`:` · ${n} seçili`):'');
+}
 function updateShipSelectionActions(){
+  const n=shipSelected.size;
   const fxBtn=document.getElementById('shipUpdateFxBtn');
   if(fxBtn){
-    fxBtn.disabled=!shipSelected.size;
-    fxBtn.title=shipSelected.size
-      ? (appLang==='en' ? `Update FX for ${shipSelected.size} selected rows using Ex-Factory month` : `${shipSelected.size} seçili satırın kurunu Ex-Factory ayına göre güncelle`)
-      : (appLang==='en' ? 'Select rows to update FX' : 'Kur güncellemek için satır seç');
+    fxBtn.disabled=!n;
+    if(n) setShipActionTitle(fxBtn,`${n} seçili satırın kurunu Ex-Factory ayına göre güncelle`,`Update FX for ${n} selected rows using Ex-Factory month`);
+    else setShipActionTitle(fxBtn,'Kur güncellemek için satır seç','Select rows to update FX');
   }
+  const deleteBtn=document.getElementById('shipDeleteBtn');
+  if(deleteBtn){
+    deleteBtn.disabled=!n;
+    if(n) setShipActionTitle(deleteBtn,`${n} seçili satırı tablodan sil`,`Delete ${n} selected rows from the table`);
+    else setShipActionTitle(deleteBtn,'Silmek için satır seç','Select rows to delete');
+  }
+  updateShipCount();
 }
 function shipFxMonthForDate(value){
   const d=coerceDateLoose(value);
@@ -27213,30 +27255,58 @@ function shipCompareCards(row){
  * .shipRowCards sarmalayıcı, .shipCard[data-ship-option], .shipCardInput ve
  * data-ship-unit/pct/total/date/badges kancalarının hepsi yerinde.
  */
-// Kart listesi uzun olabildiği için tablo gizlenebilir. Tablo, kartlarda
-// olmayan onlarca manuel alanın girildiği yer; bu yüzden varsayılan olarak açık.
-let shipTableHidden=false;
-function applyShipTableVisibility(){
+/* Detay tablosu kartlarda olmayan karar/gerekçe ve şablon alanlarını taşır;
+   varsayılan açıktır. Kendi başlığından açılıp kapanır ve tercih kalıcıdır.
+   Tabloya ait araçlar (Sütunlar / Sığdır / Dondur) kapalıyken gizlenir: görünmeyen
+   bir tabloya işlem yapan düğme bırakılmaz. */
+const SHIP_DETAIL_HIDDEN_KEY='buyerlog.shipCompare.detailHidden.v1';
+let shipTableHidden=(()=>{ try{ return BLStorage.getItem(SHIP_DETAIL_HIDDEN_KEY)==='1'; }catch(_){ return false; } })();
+function applyShipTableVisibility(options={}){
   const panel=document.getElementById('shipTablePanel');
   const btn=document.getElementById('shipTableToggle');
-  if(panel) panel.style.display=shipTableHidden?'none':'';
-  if(btn){
-    btn.setAttribute('aria-pressed',shipTableHidden?'false':'true');
-    const span=btn.querySelector('span');
-    if(span) span.textContent=appLang==='en'?(shipTableHidden?'Show Table':'Hide Table'):(shipTableHidden?'Tabloyu Göster':'Tabloyu Gizle');
+  const open=!shipTableHidden;
+  btn?.setAttribute('aria-expanded',String(open));
+  document.getElementById('shipDetailHead')?.classList.toggle('isCollapsed',!open);
+  const tools=document.getElementById('shipDetailTools');
+  if(tools) tools.hidden=!open;
+  const meta=document.getElementById('shipDetailMeta');
+  if(meta){
+    const cols=typeof visibleCols==='function'?visibleCols('ship').length:0;
+    meta.textContent=cols?(appLang==='en'?`${cols} columns`:`${cols} sütun`):'';
   }
+  if(!panel||panel.hidden===!open) return;
+  if(options.animate&&window.BLMotionPlus?.disclosure) window.BLMotionPlus.disclosure(panel,open,{trigger:btn});
+  else panel.hidden=!open;
+}
+function closeShipMoreMenu(){
+  const menu=document.getElementById('shipMoreMenu');
+  if(menu) menu.hidden=true;
+  document.getElementById('shipMoreBtn')?.setAttribute('aria-expanded','false');
 }
 document.getElementById('shipResetWidthsBtn')?.addEventListener('click',()=>resetShipCompareWidths());
+// ⋯ menüsündeki tek seferlik işlemler menüyü kapatır; Görünüm profili kendi menüsünü yönetir.
+document.getElementById('shipMoreMenu')?.addEventListener('click',event=>{ if(event.target.closest('#shipPlmSyncBtn,#shipResetWidthsBtn')) closeShipMoreMenu(); });
 document.getElementById('shipHiddenRowsBtn')?.addEventListener('click', e=>{
   e.preventDefault(); e.stopPropagation();
   const panel=document.getElementById('shipHiddenRowsPanel');
   toggleColumnPanel(panel, ()=>renderShipHiddenRowsPanel(panel), e.currentTarget);
 });
-document.getElementById('shipCopyCompareBtn')?.addEventListener('click',event=>void copyShipComparison(event.currentTarget));
 document.getElementById('shipTableToggle')?.addEventListener('click',()=>{
   shipTableHidden=!shipTableHidden;
-  applyShipTableVisibility();
+  try{ BLStorage.setItem(SHIP_DETAIL_HIDDEN_KEY,shipTableHidden?'1':'0'); }catch(_){}
+  if(shipTableHidden) closeAllColumnPanels();
+  applyShipTableVisibility({animate:true});
 });
+/* Kopyalama menüsü (ortak Kopyala okunun Nakliye hâli). Ana Kopyala / Ctrl+C
+   Excel biçimidir; e-posta biçimi görselli, model başına tek blok üretir.
+   İkisi de işaretli satır varsa yalnız onları, yoksa tümünü alır. */
+function shipCopyMenuItems(button){
+  const en=appLang==='en';
+  return [
+    {label:en?'Copy for Excel (one row per model)':'Excel için kopyala (model başına tek satır)',run:()=>void copyShipComparisonFlat(button)},
+    {label:en?'Copy for e-mail (with images)':'E-posta için kopyala (görselli)',run:()=>void copyShipComparison(button)},
+  ];
+}
 
 const SHIP_COMPARE_WIDTH_KEY='buyerlog.shipCompare.colWidths.v1';
 /* Varsayılanlar içeriğe göre ölçüldü: girişi olan sütun daha geniş, ham fiyat
@@ -27346,8 +27416,6 @@ function syncShipSelectionUi(){
     }
   });
   updateShipSelectionActions();
-  const count=document.getElementById('shipCount');
-  if(count&&shipSelected.size) count.dataset.shipSelected=String(shipSelected.size);
 }
 function bindShipCompareSelection(host){
   host.querySelectorAll('.shipCompareChk').forEach(box=>{
@@ -27715,9 +27783,8 @@ function renderShipTable(){
   applyFormulaColumns('ship');
   const empty = document.getElementById('shipEmpty'), content = document.getElementById('shipContent');
   renderShipEmptyState(empty,!shipRows.length);
-  if(!shipRows.length){ empty.style.display='block'; content.style.display='none'; document.getElementById('shipCount').textContent=''; updateShipSelectionActions(); return; }
+  if(!shipRows.length){ empty.style.display='block'; content.style.display='none'; updateShipSelectionActions(); return; }
   empty.style.display='none'; content.style.display='block';
-  document.getElementById('shipCount').textContent = `${shipRows.length} satır`;
   updateShipSelectionActions();
   refreshShipLicenseFromSources();
   shipRows.forEach(computeShipFormulas);
@@ -27882,14 +27949,14 @@ document.getElementById('shipDeleteBtn').addEventListener('click', async ()=>{
   if(!shipSelected.size){ showToast(appLang==='en'?'Mark the rows to delete first.':'Önce silinecek satırları işaretle.'); return; }
   const selectedRows=shipRows.filter(r=>shipSelected.has(r._shipId));
   if(selectedRows.some(r=>r._canEdit===false)){showToast(appLang==='en'?'The selection contains view-only orders. Remove them before deleting.':'Seçimde yalnız görüntülenebilen siparişler var. Silmeden önce seçimden çıkarın.');return;}
-  if(!confirm(`${shipSelected.size} satır silinecek. Emin misin?`)) return;
+  if(!confirm(appLang==='en'?`${shipSelected.size} rows will be deleted. Are you sure?`:`${shipSelected.size} satır silinecek. Emin misin?`)) return;
   try{
     const saved=await enqueueShipMutation('/api/shipping-comparison/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids:[...shipSelected]})});
     shipRows=saved.rows||shipRows;
     shipSelected.clear();
     await loadShipRows();
     renderShipDecision();
-  }catch(err){ alert('Silinemedi: '+err.message); }
+  }catch(err){ alert((appLang==='en'?'Could not delete: ':'Silinemedi: ')+err.message); }
 });
 
 setupColBtn('shipColsBtn','shipColPanel','ship', renderShipTable);
@@ -28385,7 +28452,7 @@ const SHIP_EXCEL_HEADERS = [
 ];
 const SHIP_EXCEL_DATE_KEYS = new Set(['retailDate','opd','exFactory','retailTrWithVessel','gemiUcakAntrepoTeslim','ucakAntrepoTeslim','retailTarihPblTalep','gecikmeSonrasiAntrepo']);
 document.getElementById('shipExportBtn').addEventListener('click', ()=>{
-  if(!shipRows.length){ showToast('Aktarılacak satır yok.'); return; }
+  if(!shipRows.length){ showToast(appLang==='en'?'No rows to export.':'Aktarılacak satır yok.'); return; }
   shipRows.forEach(computeShipFormulas);
   const bd = _XLS_BORDERS;
   const ws = {};
@@ -49874,7 +49941,7 @@ function applyLanguage(lang){
   try{
     // Aktif olmayan CP/Overview sayfaları da işaretlenir; o sayfaya geçildiğinde
     // yeni dille yeniden çizilirler.
-    ['cp','orders','overview'].forEach(t=>{ if(t!==tab) _deferredTabRenders.add(t); });
+    ['cp','orders','overview','shipping'].forEach(t=>{ if(t!==tab) _deferredTabRenders.add(t); });
     // Koleksiyon kendi ertelenmiş çizim bayrağını kullanır (switchTab → renderKol);
     // aksi hâlde grup/sentetik sütun başlıkları eski dilde kalıyordu.
     if(tab!=='koleksiyon'&&document.getElementById('kolTable'))kolRenderDeferred=true;
@@ -49882,6 +49949,7 @@ function applyLanguage(lang){
     else if(tab==='orders' && typeof renderOrders==='function') renderOrders();
     else if(tab==='koleksiyon' && typeof renderKol==='function') renderKol();
     else if(tab==='overview' && typeof renderOverview==='function') renderOverview();
+    else if(tab==='shipping' && typeof renderShipTable==='function') renderShipTable();
     else if(tab==='backlog' && typeof renderBacklogDimOrder==='function') renderBacklogDimOrder();
     else if(tab==='opencosting' && typeof renderOpenCostingLanguage==='function') renderOpenCostingLanguage();
     else if(tab==='lfl' && typeof renderLFLLanguage==='function') renderLFLLanguage();
