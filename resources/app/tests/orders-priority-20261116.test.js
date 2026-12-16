@@ -101,7 +101,7 @@ test('ortak dizin önce CP, yoksa Siparişler (kaynak işaretli) kullanır',()=>
 
 test('Siparişler Priority sütununu taşır, checklist/PLM numune taşımaz; çizim hesabı beklemez',()=>{
   const src=read('app-main.js');
-  assert.match(src,/filter\(c=>c\.type!=='plmSample'\)/);
+  assert.match(src,/filter\(c=>c\.type!=='plmSample'&&c\.type!=='checklist'\)/);
   assert.match(src,/void scheduleOrdersPriorities\(\);/);
   assert.match(src,/const result=await window\.BLOrdersPriority\.run\(active,ctx\.spec,\{isCurrent,prepareBatch\}\);/);
   assert.match(src,/stamp\.key===ordersPriorityContextKey\(\)/,'checklist cevabı değil kural/katalog anahtarı');

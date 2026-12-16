@@ -128,7 +128,10 @@
       return job.promise;
     }
     function dispose(){disposed=true;active?.cancel();cache=new WeakMap();while(waiting.length)waiting.shift().resolve(null);}
-    return {compute,computeAsync,dispose,getStats:()=>({...stats,active:!!active,queued:waiting.length})};
+    // Tek satır okuma (Sipariş checklist'leri): arka plan öncelik geçişinin aynı bağlamda
+    // ürettiği analizi yeniden kullanır; yoksa yalnız o satırı hesaplar ve önbelleğe koyar.
+    function analysis(value,context){begin();return row(value,context);}
+    return {compute,computeAsync,analysis,dispose,getStats:()=>({...stats,active:!!active,queued:waiting.length})};
   }
   return {create};
 });

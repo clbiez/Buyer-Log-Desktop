@@ -527,6 +527,34 @@ select.editCell,input.editCell{width:100%;min-width:0;padding:5px 7px;cursor:poi
 .impSetRow input,.impSetRow select{min-width:0;height:30px;padding:0 8px;}
 .impSetCount{text-align:right;}
 .impSetEmpty{padding:6px 0;}
+/* Sipariş checklist'leri (order-checklists-ui.js): yalnız düzen; görünüm ui-components.css'te. */
+.chkTd{white-space:normal;}
+.chkTag{cursor:pointer;margin:1px 4px 1px 0;vertical-align:middle;max-width:220px;}
+.chkMenu .chkMenuHead{display:grid;gap:2px;padding:6px 10px 8px;}
+.chkMenu .chkStep{display:flex;align-items:center;gap:9px;}
+.chkStepMark{flex:0 0 auto;display:inline-grid;place-items:center;width:20px;height:20px;}
+.chkStudio{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;}
+.chkBody{overflow:auto;padding:var(--ui-space-3) var(--ui-space-4);display:grid;gap:var(--ui-space-4);align-content:start;}
+.chkComposer{display:grid;gap:10px;padding:14px 15px;min-width:0;}
+.chkDraft{display:grid;gap:11px;padding:13px 14px;min-width:0;}
+.chkField{display:grid;gap:5px;min-width:0;}
+.chkField>input,.chkFormula textarea{min-width:0;width:100%;height:32px;padding:0 10px;}
+.chkFormula textarea{height:auto;min-height:62px;padding:8px 10px;resize:vertical;}
+.chkFormula{display:grid;gap:6px;}
+.chkFormula summary{cursor:pointer;}
+.chkFormulaTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;}
+.chkFormulaTools select{height:30px;max-width:260px;}
+.chkSteps{display:grid;gap:6px;}
+.chkStepRow{display:grid;grid-template-columns:22px minmax(0,1fr) 30px 30px;gap:6px;align-items:center;}
+.chkStepRow input{min-width:0;height:30px;padding:0 8px;}
+.chkStepNo{text-align:center;}
+.chkPreview{display:grid;gap:4px;}
+.chkCards{display:grid;gap:8px;}
+.chkCard{display:grid;grid-template-columns:minmax(0,1fr) auto 30px 30px;gap:8px;align-items:center;padding:10px 12px;}
+.chkCardMain{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;}
+.chkSwitch{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;}
+.chkFootSpacer{flex:1;}
+@media (max-width:640px){.chkCard{grid-template-columns:minmax(0,1fr) auto;}.chkStepRow{grid-template-columns:22px minmax(0,1fr) 30px 30px;}}
 @media (max-width:640px){.impSetRow,.impSetRow.impRuleRow{grid-template-columns:1fr 1fr;}}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--ui-space-3);}
 .cardBox{padding:var(--ui-space-3) var(--ui-space-4);}

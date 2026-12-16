@@ -102,6 +102,9 @@ const SYNCED_PREFIXES = Object.freeze([
   'bl.presentationStudio.',
   // v2026-12-12: kişisel satır sabitleme — yalnız sipariş satırı / Koleksiyon kayıt anahtarları ve izlenen alan anlık görüntüsü.
   'bl.rowPins.v1.',
+  // v2026-12-16: kişisel sipariş checklist'leri — tanımlar (ad, koşul formülü, aşama adları) ve
+  // satır anahtarı başına tamamlanan aşama sayısı. Eski CP Checklist önekleri (RETIRED_PREFIXES) ayrıdır.
+  'bl.orderChecklists.v1.',
   ...Object.values(WORKSPACE_CATEGORY_PREFIXES).flat(),
   APPLIED_HORIZON_PREFIX,
 ]);

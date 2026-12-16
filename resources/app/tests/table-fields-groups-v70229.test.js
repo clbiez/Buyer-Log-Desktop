@@ -53,6 +53,8 @@ test('CP ana başlıkları ve varsayılan sıra kullanıcı düzeniyle birebir',
   const cols = columnBlock('const CP_COLS = [', 'const ORDERS_STATUS_COL');
   assert.deepEqual(cols, [
     ['Priority', 'Öncelik'],
+    // 2026-12-16: kişisel sipariş checklist etiketleri (varsayılan gizli, ilk checklist kaydında açılır).
+    ['Checklists', 'Öncelik'],
     ['PLM Numune', 'PLM Numune'],
     ['Merch Marka Yaş Grup Kod', 'Marka Detayları'], ['Merch Alt Grup Kod', 'Marka Detayları'], ['Buyer Grup (TR)', 'Marka Detayları'], ['Buyer', 'Marka Detayları'],
     ['__picture', 'Model Detayları'], ['Line', 'Model Detayları'], ['Ürün Tanım', 'Model Detayları'], ['Category', 'Model Detayları'], ['PLM ID', 'Model Detayları'], ['Model Name', 'Model Detayları'], ['Artwork Detail', 'Model Detayları'], ['Fabric (PLM)', 'Model Detayları'], ['C.Code', 'Model Detayları'], ['Colour', 'Model Detayları'], ['Special Code', 'Model Detayları'],

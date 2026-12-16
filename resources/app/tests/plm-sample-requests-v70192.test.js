@@ -258,7 +258,8 @@ test('v7.0.192 kablolama: PLM Sync, CP, sağ tık menüsü, lazy yükleme ve sun
    aynı satır nesnesi yeni değeri okur. */
 test('v7.0.192 CP PLM Numune sütunu: tanımlı, salt okunur ve kayda girmeyen erişimci', () => {
   const app = read('public/app-main.js');
-  assert.match(app, /\{k:'Priority', label:'Priority', type:'priority'[^\n]*\n[^\n]*\n[^\n]*\n  \{k:'PLM Numune', label:'PLM Numune', type:'plmSample'/);
+  // 2026-12-16: kişisel sipariş checklist sütunu Priority'nin hemen ardından gelir (Öncelik grubu).
+  assert.match(app, /\{k:'Priority', label:'Priority', type:'priority'[^\n]*\n  \{k:'Checklists'[^\n]*\n[^\n]*\n[^\n]*\n  \{k:'PLM Numune', label:'PLM Numune', type:'plmSample'/);
   assert.match(app, /case 'plmSample': return plmSampleCellHtml\(r,tableKey\);/);
   assert.match(app, /if\(c\.type==='plmSample'\) return norm\(v\);/);
   // Hem ham satırlar hem Partial View kopyaları erişimciyi taşır.
@@ -266,7 +267,7 @@ test('v7.0.192 CP PLM Numune sütunu: tanımlı, salt okunur ve kayda girmeyen e
   // Siparişler'de PLM numune çalışmaz (kullanıcı kararı).
   assert.doesNotMatch(app, /ensurePlmSampleAccessors\(state\.orders\.rows\)/);
   // v20261116: Priority Siparişler'e döndü; PLM numune yine yalnız CP'de.
-  assert.match(app, /filter\(c=>c\.type!=='plmSample'\)/);
+  assert.match(app, /filter\(c=>c\.type!=='plmSample'&&c\.type!=='checklist'\)/);
   assert.match(app, /window\.addEventListener\('bl:plm-requests-changed'/);
 
   // Erişimci davranışı: kaynak koddaki fonksiyon izole çalıştırılır.
