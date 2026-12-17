@@ -134,3 +134,52 @@ test('every status text has Turkish and English', () => {
     assert.ok(text.tr && text.en, key);
   }
 });
+
+/* Model kartı (veri katmanı loadStyleCard çıktısı) → hazırlık listesi. */
+function cardOf(fields, extra = {}) {
+  const general = {}, other = {}, size = {}, fmh = {};
+  for (const def of R.resolveFields()) {
+    const target = { general, other, size, fmh }[def.source];
+    if (Object.prototype.hasOwnProperty.call(fields, def.id)) target[def.id] = fields[def.id];
+  }
+  other.productMainDefinitionDescription = fields.productMainDefinitionDescription;
+  return {
+    general: { ...general, workflowStatusName: '3-Fixture Stage' },
+    model: { workFlowStatusName: 'ignored when general has a stage' },
+    other, size, fmh, errors: {},
+    license: { status: 'unlicensed' },
+    ...extra,
+  };
+}
+
+test('fromCard reads each field from its own PLM section, the stage and the licence from the card', () => {
+  const ready = R.fromCard(cardOf(complete()));
+  assert.equal(ready.stage.number, 3);
+  assert.equal(ready.visible, true);
+  assert.equal(ready.ready, true);
+  assert.equal(ready.licensed, false);
+
+  // Aynı ad başka bölümde dolu olsa da alan yalnız kendi bölümünden okunur.
+  const misplaced = cardOf(complete({ blockFitId: null }));
+  misplaced.general.blockFitId = 77;
+  assert.equal(statusOf(R.fromCard(misplaced), 'blockFitId'), 'missing');
+
+  // Okunamayan bölüm (card.errors ya da null) doğrulanamadı; lisans durumu karttan.
+  const partial = R.fromCard(cardOf(complete(), { size: null, errors: { fmh: { code: 'X' } }, license: { status: 'needs-character' } }));
+  assert.equal(statusOf(partial, 'blockFitId'), 'unverified');
+  assert.equal(statusOf(partial, 'ipStateId'), 'unverified');
+  assert.equal(partial.licensed, true);
+  assert.equal(R.fromCard(cardOf(complete(), { license: { status: 'missing' } })).licensed, null);
+
+  // Aşama genel bilgide yoksa model bilgisinden; ikisi de yoksa bilinmiyor (liste görünür).
+  const fromModel = cardOf(complete());
+  delete fromModel.general.workflowStatusName;
+  fromModel.model = { workFlowStatusName: '5-Approved / Create Product Card' };
+  assert.equal(R.fromCard(fromModel).visible, false);
+  assert.equal(R.fromCard(null).stage.known, false);
+
+  // Onaylanmamış ana tanımın gerekçesi kendi bölümünden gelir.
+  const rejected = R.fromCard(cardOf(complete({ productMainDefinitionStatusId: 3, productMainDefinitionDescription: 'Fixture reason' })));
+  const item = rejected.items.find(entry => entry.id === 'productMainDefinitionStatusId');
+  assert.deepEqual([item.status, item.reason], ['notApproved', 'Fixture reason']);
+});

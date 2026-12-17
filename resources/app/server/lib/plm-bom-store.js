@@ -238,10 +238,17 @@ function summaryEntry(entry) {
    yazılmış) yalnız baskı/süsleme bileşenleri vardır: 'partial' döner, kalem
    gönderilmez ve arayüz modelin PLM SYNC ile yenilenmesini önerir. Takımda
    parça kalemleri tek listede, parça etiketi (setPart) ile gelir. */
+/* Kayıtlı BOM tam mı: bütün satırlar normalize edildi (boş BOM da tamdır) ya
+   da tam satır listesi var. Eski kayıtlar yalnız süsleme satırlarını tutar. */
+function isFullBom(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  return entry.fullCoverage === 'all-normalized' || (Array.isArray(entry.fullComponents) && entry.fullComponents.length > 0);
+}
+
 function bomControlModel(entry) {
   if (!entry || typeof entry !== 'object') return null;
   const fullList = Array.isArray(entry.fullComponents) ? entry.fullComponents : [];
-  const full = entry.fullCoverage === 'all-normalized' || fullList.length > 0;
+  const full = isFullBom(entry);
   return {
     plmId: entry.plmId,
     isSetStyle: Boolean(entry.isSetStyle),
@@ -371,6 +378,7 @@ module.exports = {
   normalizeEntry,
   normalizeStore,
   summaryEntry,
+  isFullBom,
   bomControlModel,
   fabricEntry,
   createStore,

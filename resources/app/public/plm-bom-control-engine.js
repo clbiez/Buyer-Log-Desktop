@@ -408,6 +408,12 @@
   function approvalSet(list) {
     return Array.isArray(list) ? new Set(list.map(idOf).filter(Boolean)) : null;
   }
+  /* Kütüphane ayrıntısı hangi kayıtta bir kurala yarar: kumaş (Y4), baskı
+     (Y6/Y7); trim yalnız Y5 içindir ve onaylı iş akışı değerleri bilinmeden
+     okunması sonucu değiştirmez. Okuma listesi de buradan çıkar (libraryRequests). */
+  function needsDetail(type, ctx) {
+    return type === 'material' || type === 'embellishment' || (type === 'trim' && Boolean(ctx && ctx.workflowApproved));
+  }
   function libraryDetail(library, type, componentId) {
     const bucket = library && type && library[type];
     if (!bucket || !componentId) return null;
@@ -495,7 +501,7 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const detail = libraryDetail(ctx.library, type, ref.componentId);
-      if (!detail) out.push(finding('library', 'detail-unread', 'unverified', part, { ...ref }));
+      if (!detail && needsDetail(type, ctx)) out.push(finding('library', 'detail-unread', 'unverified', part, { ...ref }));
       library.push({ type, ref, detail });
     }
 
@@ -515,13 +521,14 @@
 
     // Y5 — kütüphane kaydı (kumaş/trim/baskı) iş akışında onaylı. Detayda iş
     // akışı durumu yoksa (ör. kumaş detayı bu alanı taşımıyor) doğrulanamaz.
-    const withDetail = library.filter(item => item.detail);
-    const withStatus = withDetail.filter(item => idOf(item.detail.workflowStatusId));
-    const withoutStatus = withDetail.filter(item => !idOf(item.detail.workflowStatusId));
-    if (withoutStatus.length) out.push(finding('Y5', 'workflow-unread', 'unverified', part, { componentIds: withoutStatus.map(item => item.ref.componentId) }));
-    if (withStatus.length && !ctx.workflowApproved) {
-      out.push(finding('Y5', 'approval-values-unknown', 'unverified', part, { componentIds: withStatus.map(item => item.ref.componentId) }));
+    // Onaylı değerler bilinmiyorsa kayıt okunmadan da sonuç aynıdır: doğrulanamadı.
+    if (!ctx.workflowApproved) {
+      if (library.length) out.push(finding('Y5', 'approval-values-unknown', 'unverified', part, { componentIds: library.map(item => item.ref.componentId) }));
     } else {
+      const withDetail = library.filter(item => item.detail);
+      const withStatus = withDetail.filter(item => idOf(item.detail.workflowStatusId));
+      const withoutStatus = withDetail.filter(item => !idOf(item.detail.workflowStatusId));
+      if (withoutStatus.length) out.push(finding('Y5', 'workflow-unread', 'unverified', part, { componentIds: withoutStatus.map(item => item.ref.componentId) }));
       for (const { type, ref, detail } of withStatus) {
         const statusId = idOf(detail.workflowStatusId);
         if (!ctx.workflowApproved.has(statusId)) {
@@ -571,6 +578,26 @@
     const pool = unit.setParent ? unit.trimPool : (bomReady ? trims : null);
     if (rfIdTrimId && pool && !pool.some(component => idOf(component.componentId) === rfIdTrimId)) {
       out.push(finding('Y8', 'rfid-trim-missing', 'error', part, { expected: rfIdTrimId, fixIn: ['bom', 'general'] }));
+    }
+    return out;
+  }
+
+  /* Tek model için okunması gereken kütüphane kayıtları (tekil, BOM sırasıyla).
+     Yalnız tam okunmuş BOM'lar ve bir kurala yarayan kayıtlar listelenir. */
+  function libraryRequests(model, options = {}) {
+    const ctx = { workflowApproved: approvalSet(options.approval && options.approval.libraryWorkflowIds) };
+    const boms = [model && model.bom, ...childrenOf(model).map(child => child.bom)];
+    const seen = new Set();
+    const out = [];
+    for (const bom of boms) {
+      if (bomStatusOf(bom) !== 'full') continue;
+      for (const component of componentsOf(bom)) {
+        const type = libraryTypeOf(component);
+        const id = idOf(component && component.componentId);
+        if (!type || !id || !needsDetail(type, ctx) || seen.has(type + ':' + id)) continue;
+        seen.add(type + ':' + id);
+        out.push({ type, id });
+      }
     }
     return out;
   }
@@ -647,6 +674,6 @@
   return Object.freeze({
     SLOT_LEVELS, MARKS, AUTO_COMMON_RATIO, MIN_AUTO_GROUP, BOM_STATUSES, RULES,
     slotOf, codeOf, normalizeMarks, bomStatus, aggregate, evaluate, analyze, buildTree, modelsFromRows,
-    licenceKind, integrityOf, analyzeIntegrity,
+    licenceKind, libraryRequests, integrityOf, analyzeIntegrity,
   });
 });

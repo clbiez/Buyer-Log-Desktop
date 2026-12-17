@@ -201,8 +201,39 @@
     };
   }
 
+  /* PLM veri katmanının model kartı (loadStyleCard) → hazırlık listesi.
+     Her alan kendi bölümünden okunur (card[def.source]); aşama genel bilgideki
+     iş akışı adından (yoksa model bilgisinden); lisanslı mı, veri katmanının
+     lisans çözümünün durumundan (resolved / needs-character = lisanslı,
+     unlicensed = lisanssız, diğerleri bilinmiyor). Okunamayan bölüm = card.errors
+     anahtarı ya da null bölüm. */
+  const LICENSED_STATUS = Object.freeze({ resolved: true, 'needs-character': true, unlicensed: false });
+  function fromCard(card, options = {}) {
+    const source = card && typeof card === 'object' ? card : {};
+    const defs = resolveFields(options.requiredFields);
+    const fields = {};
+    const sources = new Set();
+    for (const def of defs) {
+      sources.add(def.source);
+      const section = source[def.source];
+      if (!section || typeof section !== 'object') continue;
+      fields[def.id] = section[def.id];
+      if (def.reasonField) fields[def.reasonField] = section[def.reasonField];
+    }
+    const errors = source.errors && typeof source.errors === 'object' ? Object.keys(source.errors) : [];
+    const unreadSources = [...sources].filter(key => errors.includes(key) || !source[key] || typeof source[key] !== 'object');
+    const general = source.general || {}, model = source.model || {};
+    const status = source.license && source.license.status;
+    return evaluate(fields, {
+      stageName: clean(general.workflowStatusName, 160) || clean(model.workFlowStatusName, 160),
+      licensed: Object.prototype.hasOwnProperty.call(LICENSED_STATUS, status) ? LICENSED_STATUS[status] : null,
+      unreadSources,
+      requiredFields: options.requiredFields,
+    });
+  }
+
   return Object.freeze({
     PRODUCT_CARD_STAGE, SECTIONS, SECTION_ORDER, SECTION_SOURCE, STATUS_TEXT, DEFAULT_REQUIRED_FIELDS,
-    stageNumber, sortStages, resolveFields, evaluate,
+    stageNumber, sortStages, resolveFields, evaluate, fromCard,
   });
 });

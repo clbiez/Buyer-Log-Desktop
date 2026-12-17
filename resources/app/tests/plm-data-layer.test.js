@@ -736,7 +736,8 @@ test('iptal edilebilir PLM çağrısı paylaşılmaz: sahibinin iptali aynı ver
 
 test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Koleksiyon köprüsünden geçer', () => {
   const perf = read('public/perf-runtime.js');
-  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-style-card\.js\?rev=1'\]/);
+  // Kart motoru önce; ürün kartı hazırlığı ve BOM kontrolü bölümleri kartla aynı lazy pakette.
+  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=2'\]/);
   assert.match(perf, /plmLicense:\['plm-license-resolver\.js\?rev=1'\]/);
   assert.match(perf, /plmStyleCard:\['plm-style-card\.css'\]/);
   const app = read('public/app-main.js');

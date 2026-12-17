@@ -25,6 +25,8 @@
   const toast = (message, options) => { try { global.showToast?.(message, { icon: false, ...(options || {}) }); } catch (_) { /* yalnız bildirim */ } };
   const engine = () => global.BLPlmCardEngine;
   const bridge = () => global.BLCollectionSpreadsheetBridge;
+  // Ürün kartı hazırlığı + BOM kontrolü bölümleri (plm-card-checks.js; aynı lazy paket).
+  const checks = () => global.BLPlmCardChecks;
 
   const SECTION_LABELS = {
     general: { tr: 'Genel bilgi (A)', en: 'General information (A)' },
@@ -334,6 +336,7 @@
       sectionErrors(state.card),
       fieldsTable(state),
       licenseLine(state),
+      checks()?.render?.(state) || '',
       childrenSection(state),
       swatchesSection(state),
       fabricSlot(state),
@@ -363,6 +366,7 @@
       if (result && result.ok) { state.children.clear(); renderCard(state, handle); }
     });
     global.BLPlmFabricCard?.bind(handle.body, state);
+    checks()?.bind?.(state, handle.body, () => { if (!handle.closed) renderCard(state, handle); });
   }
 
   /* Kumaş bölümü (özet + kullanan modeller) plm-fabric-card.js'tedir: ayrı

@@ -273,6 +273,32 @@ test('Y5: library records must be approved; unknown approval values are reported
   assert.equal(missing.findings[0].componentId, '99');
 });
 
+test('unknown workflow approval values: trim details are not needed and Y5 reports every library record as unverifiable', () => {
+  const lib = library();
+  delete lib.trim[50];
+  delete lib.trim[51];
+  const result = E.integrityOf(single(cleanComponents()), { library: lib, approval: {}, licence: licenceApi });
+  assert.deepEqual(rulesOf(result), [['Y5', 'approval-values-unknown', 'unverified', '']]);
+  assert.deepEqual(result.findings[0].componentIds, ['1', '2', '50', '51']);
+});
+
+test('libraryRequests lists only the library records a rule can use, once each, across set parts', () => {
+  const unknown = E.libraryRequests(single([...cleanComponents(), mat(2), emb(70)]), { approval: {} });
+  assert.deepEqual(unknown, [{ type: 'material', id: '1' }, { type: 'material', id: '2' }, { type: 'embellishment', id: '70' }]);
+  const configured = E.libraryRequests(single(cleanComponents()), { approval });
+  assert.deepEqual(configured.map(item => item.type + ':' + item.id), ['material:1', 'material:2', 'trim:50', 'trim:51']);
+  const set = {
+    plmId: '600', general: general({ isSet: true }),
+    children: [
+      { part: 'A', plmId: '601', bom: { status: 'full', components: [mat(1), emb(70)] } },
+      { part: 'B', plmId: '602', bom: { status: 'full', components: [mat(1), mat(3)] } },
+      { part: 'C', plmId: '603', bom: { status: 'missing', components: [mat(9)] } },
+    ],
+  };
+  assert.deepEqual(E.libraryRequests(set, { approval: {} }).map(item => item.type + ':' + item.id), ['material:1', 'embellishment:70', 'material:3']);
+  assert.deepEqual(E.libraryRequests({ plmId: '1' }, {}), []);
+});
+
 test('Y6: a licensed model needs approved graphics; unknown approval values are unverifiable', () => {
   const licensed = { licenseBrandId: BRAND, licenseCharacterId: 31 };
   assert.deepEqual(check(single([...cleanComponents(), emb(70)], licensed)).findings, []);
