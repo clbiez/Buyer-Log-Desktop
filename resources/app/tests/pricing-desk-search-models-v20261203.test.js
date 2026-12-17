@@ -42,17 +42,17 @@ function matcher() {
 }
 
 const line = (modelCode, manufacturer, extra = {}) => ({ id: `${modelCode}-${manufacturer}`, modelKey: `kol:${modelCode}`, modelCode, manufacturer, ...extra });
-const req = { items: [line('SONIC-1-YD', 'ACME'), line('SONIC-1-YD', 'Silken Sewing'), line('SPIDERMAN-3-TKM-YI', 'ACME', { category: 'Takım' }), line('BARCHA-4-YD', 'Silken Sewing')], models: [{ modelKey: 'kol:SONIC-9', modelCode: 'SONIC-9' }] };
+const req = { items: [line('ORBIT-1-YD', 'ACME'), line('ORBIT-1-YD', 'Northwind Knitting'), line('NOVA-3-TKM-YI', 'ACME', { category: 'Takım' }), line('COMET-4-YD', 'Northwind Knitting')], models: [{ modelKey: 'kol:ORBIT-9', modelCode: 'ORBIT-9' }] };
 
 test('model araması yalnız eşleşen modelleri (tüm üretici satırlarıyla) bırakır; üreticisiz model de bulunur', () => {
-  const match = matcher()(req, 'sonic');
-  assert.deepEqual([...match.modelKeys].sort(), ['kol:SONIC-1-YD', 'kol:SONIC-9']);
-  assert.equal([...match.items].filter(item => item.manufacturer).length, 2, 'Liste: SONIC-1-YD’nin iki üretici satırı');
+  const match = matcher()(req, 'orbit');
+  assert.deepEqual([...match.modelKeys].sort(), ['kol:ORBIT-1-YD', 'kol:ORBIT-9']);
+  assert.equal([...match.items].filter(item => item.manufacturer).length, 2, 'Liste: ORBIT-1-YD’nin iki üretici satırı');
 });
 
 test('üretici ve klasman da aranır; büyük/küçük harf duyarsız', () => {
-  assert.deepEqual([...matcher()(req, 'SILKEN').modelKeys].sort(), ['kol:BARCHA-4-YD', 'kol:SONIC-1-YD']);
-  assert.deepEqual([...matcher()(req, 'takım').modelKeys], ['kol:SPIDERMAN-3-TKM-YI']);
+  assert.deepEqual([...matcher()(req, 'NORTHWIND').modelKeys].sort(), ['kol:COMET-4-YD', 'kol:ORBIT-1-YD']);
+  assert.deepEqual([...matcher()(req, 'takım').modelKeys], ['kol:NOVA-3-TKM-YI']);
 });
 
 test('yalnız kayıt düzeyine uyan ya da boş arama tabloyu süzmez (null)', () => {
@@ -67,7 +67,7 @@ test('kaynak sözleşmesi: Matris, Liste, kayıt listesi ve sayaç aynı kuralı
   assert.match(functionSource(QUOTES, 'qVisibleRequests'), /qItemSearchText\(req,item\)/);
   assert.match(QUOTES, /searchMatch:req=>qSearchMatch\(req\)/);
   assert.match(QUOTES, /if\(key===searchDetailKey\)return;searchDetailKey=key;qRenderDetail\(\);\},180\);/);
-  // Codex (PR #1327): Liste satır bazında süzülür; anahtar eşleşen satır kimliklerini kapsamalı (ACME → SILKEN aynı model).
+  // Codex (PR #1327): Liste satır bazında süzülür; anahtar eşleşen satır kimliklerini kapsamalı (ACME → NORTHWIND aynı model).
   assert.match(QUOTES, /return match\?\[\.\.\.match\.items\]\.map\(item=>`\$\{qNorm\(item\.modelKey\)\}\\u0001\$\{qNorm\(item\.id\)\}`\)\.sort\(\)\.join\('\\u0000'\):'';/);
   assert.match(QUOTES, /qLang\(`\$\{list\.length\} kayıt · \$\{match\.modelKeys\.size\}\/\$\{total\} model`,`\$\{list\.length\} records · \$\{match\.modelKeys\.size\}\/\$\{total\} models`\)/);
 });
