@@ -91,7 +91,7 @@ test('startup omits optional scripts and blocking module styles while preserving
   }
   const anchors=[...html.matchAll(/<template data-bl-style="([^"]+)"/g)].map(m=>m[1]);
   const calculatorStyles=['mb-ex-factory-calculator.css','fabric-consumption-calculator.css'];
-  assert.equal(anchors.filter(file=>!calculatorStyles.includes(file)).length,20);
+  assert.equal(anchors.filter(file=>!calculatorStyles.includes(file)).length,23);
   for(const file of calculatorStyles)assert.equal(anchors.filter(anchor=>anchor===file).length,1,file);
   for(const file of anchors){assert.doesNotMatch(html,new RegExp('<link[^>]+href="'+file.replaceAll('.','\\.')+'[?]'));assert.ok(source.includes("'"+file+"'"));}
   for(const file of ['excel-import-mapping','backlog-chart','backlog-v3-report','backlog-overview'])assert.ok(html.includes('<script src="'+file+'.js?'));
@@ -107,4 +107,16 @@ test('the first Excel import click is delivered once after loading; later clicks
   const first=capture(event());await capture(event());assert.equal(ensures,1);
   window.BLExcelImportWizard={open:module=>{assert.equal(module,'cp');opens++;}};resolve();await first;
   await capture(event());assert.equal(opens,1);
+});
+
+/* Ters yön: lazy özelliğin istediği her stil dosyasının index.html'de tek bir
+   konum şablonu olmalı. Yoksa ensureFeature reddeder ve özellik hiç açılmaz
+   (PLM Kartı, plm-style-card.css). */
+test('every lazy feature stylesheet has exactly one style anchor in index.html',()=>{
+  const start=source.indexOf('const featureStyles={'),end=source.indexOf('};',start);
+  assert.ok(start>0&&end>start,'featureStyles map not found');
+  const wanted=[...new Set([...source.slice(start,end).matchAll(/'([\w.-]+\.css)'/g)].map(m=>m[1]))];
+  assert.ok(wanted.includes('plm-style-card.css'));
+  const anchors=[...html.matchAll(/<template data-bl-style="([^"]+)"/g)].map(m=>m[1]);
+  for(const file of wanted)assert.equal(anchors.filter(anchor=>anchor===file).length,1,file+' style anchor');
 });

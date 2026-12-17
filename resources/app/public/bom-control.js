@@ -1,9 +1,11 @@
-/* Buyer Log — CP BOM Kontrol penceresi.
+/* Buyer Log — CP BOM Kontrol penceresi (modeller arası karşılaştırma).
  *
  * Kapsam: CP'de seçili satırlar, seçim yoksa görünen (filtrelenmiş) satırlar.
- * Veri: PLM SYNC'in sakladığı tam BOM kalemleri (/api/plm-sync/bom/control);
- * bu pencere CoreNectum'a veya LCW AI'a istek atmaz, CP satırlarını
- * değiştirmez. Analiz BLBomControlEngine'dedir; burası yalnız çizim ve
+ * Veri: PLM SYNC'in sakladığı tam BOM kalemleri (/api/plm-sync/bom/control,
+ * motorun { bom: { status, components } } biçiminde); bu pencere CoreNectum'a
+ * veya LCW AI'a istek atmaz, CP satırlarını değiştirmez. Model içi kontroller
+ * (Y1–Y9) canlı PLM verisi ister ve PLM model kartındadır. Analiz
+ * BLPlmBomControlEngine'dedir; burası yalnız çizim ve
  * kullanıcı tercihleridir (kırılım, kalem düzeyi, Ortak / Model bazlı
  * işaretleri — hesapla senkron 'lcw.cp.bomControl.' öneki).
  */
@@ -17,7 +19,7 @@
   const isEn = () => typeof appLang !== 'undefined' && appLang === 'en';
   const L = (tr, en) => (isEn() ? en : tr);
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const engine = () => window.BLBomControlEngine;
+  const engine = () => window.BLPlmBomControlEngine;
   const storage = () => { try { return window.BLStorage || window.localStorage; } catch (_) { return null; } };
 
   function numericId(value) {
@@ -59,7 +61,7 @@
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.ok) throw new Error(payload.error || L('BOM verisi okunamadı.', 'BOM data could not be read.'));
-      for (const [id, entry] of Object.entries(payload.entries || {})) out.set(id, entry);
+      for (const [id, model] of Object.entries(payload.models || {})) out.set(id, model);
     }
     return out;
   }
@@ -84,7 +86,7 @@
 
   function open(options = {}) {
     const E = engine();
-    if (!E) throw new Error('BLBomControlEngine');
+    if (!E) throw new Error('BLPlmBomControlEngine');
     const rows = Array.isArray(options.rows) ? options.rows : [];
     const columns = (Array.isArray(options.columns) ? options.columns : []).filter(col => col && col.key);
     const columnLabel = new Map(columns.map(col => [col.key, col.label || col.key]));
@@ -129,9 +131,9 @@
         labelOf: row => String(canonicalValue(row, 'modelName') || '').trim(),
         getValue,
       }).map(model => {
-        const entry = view.bom && view.bom.get(model.plmId);
-        const full = Boolean(entry && entry.coverage === 'full');
-        return { ...model, hasBom: full, partial: Boolean(entry && !full), components: full ? entry.components : [] };
+        const stored = view.bom && view.bom.get(model.plmId);
+        // Kaydı olmayan model 'missing'dir; eski (yalnız baskı içeren) kayıt 'partial'.
+        return { ...model, bom: stored && stored.bom ? stored.bom : { status: 'missing', components: [] } };
       });
       view.tree = E.buildTree(view.models, prefs.levels);
       view.aggregates = new Map();
@@ -198,8 +200,8 @@
         const cur = view.tree.byId.get(JSON.stringify(node.path.slice(0, depth)));
         if (cur) crumbs.push(`${esc(columnLabel.get(cur.field) || cur.field)}: <b>${esc(nodeLabel(cur))}</b>`);
       }
-      const partial = node.models.filter(model => model.partial);
-      const missing = node.models.filter(model => !model.hasBom && !model.partial);
+      const partial = node.models.filter(model => E.bomStatus(model) === 'partial');
+      const missing = node.models.filter(model => E.bomStatus(model) === 'missing');
       const notice = (partial.length || missing.length) ? `<p class="cpaWarn bomcNotice">${esc(L(
         `${missing.length + partial.length} model karşılaştırmaya girmedi (${missing.length} BOM kaydı yok, ${partial.length} eski kayıt yalnız baskı içeriyor). CP'de PLM SYNC → Artwork/Fabric ile BOM'u yenileyin.`,
         `${missing.length + partial.length} models are not compared (${missing.length} without a BOM record, ${partial.length} older records with print items only). Refresh BOM in CP with PLM SYNC → Artwork/Fabric.`))}</p>` : '';

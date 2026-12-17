@@ -64,12 +64,13 @@ public/*  ──HTTP──▶  server/routes/plm-data-routes.js   (yetki + girdi
 - **Zarf.** Yanıt `{ data: { coreNectumResultData, message, statusType, success } }`;
   istemci `coreNectumResultData`'yı açar, normalize edici yalnız onu görür.
 
-### Eski istemci (yalnız BOM kontrolü)
+### Eski istemci (yalnız BOM senkronu)
 
 `server/lib/corenectum-api-client.js` artık yalnız eski BOM kontrolünün
 (`server/lib/plm-bom-sync.js`) kullandığı üç ucu tutar: `GetStyleList`,
-`GetStyleBomInformation`, `SetStyleChildStyleColorAssociation`. **plm-kontrol
-oturumu silecek.** Yeni çağıran eklenmez (`tests/plm-data-layer.test.js` bekçisi).
+`GetStyleBomInformation`, `SetStyleChildStyleColorAssociation`. **Kalır:** BOM
+senkronunun bu katmana taşınması iptal edildi; BOM Kontrol penceresi senkronun yazdığı
+yerel `plm-bom.json`'u okur. Yeni çağıran eklenmez (`tests/plm-data-layer.test.js` bekçisi).
 
 ## 2 · Kullanım
 
@@ -292,6 +293,25 @@ uyarısı ve "PLM değerini al" eylemi gösterilir (`differs`); çeviri bilinmiy
 yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchEdit` ile olur
 (geri alınabilir; satır yetkisi ve bağlı model kuralları korunur).
 
+### Kart denetimleri (public/plm-card-checks.js)
+
+Kartın altına iki bölüm eklenir; ikisi de yalnız gösterir, PLM'e yazmaz.
+
+- **Ürün kartı hazırlığı** — `public/plm-product-card-readiness.js` → `fromCard(card)`.
+  Zorunlu alan listesinin tek yeri `DEFAULT_REQUIRED_FIELDS`; açılan modelin kartının
+  zaten okuduğu bölümlerden (A/B/D/E) hesaplanır, ek istek yok. `is…` alanında `null`
+  eksik, `false` geçerlidir. Aşama adındaki sayı ≥ 5 (`5-Approved / Create Product Card`)
+  ise liste gizlenir.
+- **BOM kontrolü** — `public/plm-bom-control-engine.js` (K1–K14 + Y1–Y9). Kart açılınca
+  **yerel** kontrol koşar: `plm-bom.json` kaydı + kartın genel bilgisi, PLM isteği yok.
+  "Ayrıntılı kontrol" yalnız bu modeli okur: `generalInfo`, `modelInfo`, BOM (set ise
+  çocuklar) ve kumaş/aksesuar/baskı kütüphane kayıtları (sıralı, en çok
+  `MAX_LIBRARY_READS = 60`). Okunamayan veri kusur değil **doğrulanamadı**dır; kayıtlı
+  BOM ana kumaş/gramaj/kompozisyon tutmadığı için Y1–Y3 yalnız ayrıntılı kontrolde
+  denetlenir. Kütüphane/grafik "onaylı" değerleri bilinmediğinden
+  `server/lib/plm-bom-check.js` → `APPROVAL = {}`; Y5/Y6 bu tanımlanana kadar
+  doğrulanamadı döner.
+
 ## 7 · HTTP route'ları (plm-data-routes.js, hepsi `requireArea('koleksiyon')`)
 
 | route | girdi | çıktı |
@@ -302,6 +322,11 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 | `POST /api/plm/season-funnel` | `{ plmCodes: string[], fresh }` (en çok 2000) | `{ ok, requested, rows, notFound, ambiguous, unreadable, errors, requests, fetchedAt }` — ayrı dosya `plm-season-funnel-routes.js`, aynı alan yetkisi; bkz. §11 |
 
 Kumaş route'ları ayrı dosyadadır (`plm-fabric-routes.js`), bkz. §10.
+
+`POST /api/plm/bom-check` (`plm-bom-check-routes.js`, `requireArea('koleksiyon')`):
+`{ plmCode, general }` → yerel kontrol, PLM isteği yok; `{ plmCode, styleId, detail: true,
+language }` → yalnız bu modeli PLM'den okur, bağlantı kesilirse kalan okumalar iptal edilir.
+Çıktı `{ ok, phase, result: { findings, errors, warnings, unverified }, approval, … }`.
 
 ## 8 · Yeni uç eklerken
 

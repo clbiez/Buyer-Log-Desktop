@@ -9,6 +9,7 @@
 .plmCardSection{display:grid;gap:6px;min-width:0}
 .plmCardSection h3,.plmCardSection h4{margin:0}
 .plmCardSectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ui-space-2)}
+.plmCardNote{margin:0 0 var(--ui-space-2)}
 .plmCardInline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2)}
 
 .plmCardFields{table-layout:auto}

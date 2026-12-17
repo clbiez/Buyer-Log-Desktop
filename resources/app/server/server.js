@@ -5990,6 +5990,13 @@ require('./routes/plm-fabric-routes')(app, {
   normalizePlmId,
   userAccess,
 });
+/* PLM model kartında BOM kontrolü: açılışta yerel BOM deposu, ayrıntıda yalnız o model. */
+require('./routes/plm-bom-check-routes')(app, {
+  automationError,
+  express,
+  normalizePlmId,
+  userAccess,
+});
 /* PLM Sezon Hunisi (Koleksiyon › Araçlar): BL modellerinin PLM iş akışı durumu. */
 require('./routes/plm-season-funnel-routes')(app, {
   automationError,

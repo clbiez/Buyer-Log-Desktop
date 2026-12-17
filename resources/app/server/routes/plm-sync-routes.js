@@ -143,20 +143,22 @@ app.post('/api/plm-model-details/batch', userAccess.requireAnyArea('source', 'ko
   } catch (err) { apiError(res, err, 'PLM model detayları okunamadı.'); }
 });
 
-/* CP BOM Kontrol: kapsamdaki modellerin saklanan tam BOM kalemleri. Yalnız
-   Buyer Log deposunu okur; CoreNectum'a veya LCW AI'a istek atmaz. */
+/* CP BOM Kontrol: kapsamdaki modellerin kayıtlı BOM'u, PLM BOM Kontrol
+   motorunun girdi biçiminde (modeller arası karşılaştırma). Yalnız Buyer Log
+   deposunu okur; CoreNectum'a veya LCW AI'a istek atmaz. Kaydı olmayan model
+   yanıtta yer almaz (arayüz 'missing' sayar). */
 app.post('/api/plm-sync/bom/control', userAccess.requireAnyArea('cp'), express.json({ limit: '128kb' }), (req, res) => {
   try {
     const raw = Array.isArray(req.body && req.body.plmIds) ? req.body.plmIds : null;
     if (!raw) return res.status(400).json({ error: 'plmIds (dizi) zorunlu.', code: 'VALIDATION_ERROR' });
     const plmIds = [...new Set(raw.map(normalizePlmId).filter(Boolean))].slice(0, 1000);
     const store = plmBomStore.load();
-    const entries = {};
+    const models = {};
     for (const plmId of plmIds) {
       const entry = store.models && store.models[plmId];
-      if (entry) entries[plmId] = plmBomStore.controlEntry(entry);
+      if (entry) models[plmId] = plmBomStore.bomControlModel(entry);
     }
-    res.set('Cache-Control', 'no-store').json({ ok: true, entries, requested: plmIds.length, found: Object.keys(entries).length });
+    res.set('Cache-Control', 'no-store').json({ ok: true, models, requested: plmIds.length, found: Object.keys(models).length });
   } catch (err) { apiError(res, err, 'BOM kontrol verisi okunamadı.'); }
 });
 

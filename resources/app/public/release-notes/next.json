@@ -789,6 +789,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-card-readiness-bom-check",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "PLM Kartı'nda ürün kartı hazırlığı ve BOM kontrolü",
+        "en": "Product card readiness and BOM check on the PLM card"
+      },
+      "body": {
+        "tr": "PLM Kartı'nın altında iki yeni bölüm var. “Ürün kartı hazırlığı”, model “5-Approved / Create Product Card” aşamasına gelmeden önce PLM'de doldurulması gereken alanları sekmesiyle (Extra Information, General, Measurement, FMH) “Eksik” ya da “Onaylı değil” olarak listeler; yalnız bilgi verir. “BOM kontrolü” kart açılınca kayıtlı BOM'a göre çalışır ve PLM'e istek göndermez. “Ayrıntılı kontrol (PLM'den oku)” yalnız bu modeli PLM'den okur ve ana kumaş, gramaj, kompozisyon ve toplamı, baskı lisans markası ile takım parçalarını da denetler. Okunamayan bilgi hata sayılmaz, “Doğrulanamadı” görünür. Kütüphane ve grafik onayı, onaylı değerler tanımlanana kadar “Doğrulanamadı” kalır. PLM'e hiçbir şey yazılmaz. CP'deki BOM Kontrol penceresi modeller arası karşılaştırmayı eskisi gibi yapar.",
+        "en": "The PLM card has two new sections. “Product card readiness” lists, by PLM tab (Extra Information, General, Measurement, FMH), the fields that must be filled in PLM before the model reaches “5-Approved / Create Product Card”, marked “Missing” or “Not approved”; it is display only. “BOM check” runs on the stored BOM when the card opens and sends no request to PLM. “Detailed check (read from PLM)” reads only this model from PLM and also checks main fabric, weight, composition and its total, the print licence brand and set parts. Information that cannot be read is not counted as an error; it shows as “Unverified”. Library and graphic approval stay “Unverified” until the approved values are defined. Nothing is written to PLM. The BOM Check window in CP compares models as before."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
