@@ -16446,6 +16446,7 @@ html[data-ui-system="manifest"] .fccOut tr.isSelected > * {background:var(--ui-s
 html[data-ui-system="manifest"] .fccStatus,html[data-ui-system="manifest"] .fccHint {font-size:var(--ui-font-xs);color:var(--ui-text-muted);}
 html[data-ui-system="manifest"] .fccStatus[data-kind="error"],html[data-ui-system="manifest"] .fccCalc .isWarn {color:var(--ui-danger);}
 html[data-ui-system="manifest"] .fccStatus[data-kind="ok"] {color:var(--ui-success);}
+html[data-ui-system="manifest"] .fccStatus[data-kind="warn"] {color:var(--ui-warning);}
 html[data-ui-system="manifest"] .fccTotal {font-variant-numeric:tabular-nums;}
 html[data-ui-system="manifest"] .fccTotal strong {font-size:var(--ui-font-lg);}
 html[data-ui-system="manifest"] .fccTotal span {color:var(--ui-text-secondary);font-size:var(--ui-font-xs);}

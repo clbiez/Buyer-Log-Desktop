@@ -252,6 +252,17 @@
         run: () => plmBom.openForRow(row, config.module),
       });
     }
+    // PLM Ölçü Tablosu: model ölçüsü, kopyalanan modelle fark ve blok kalıp
+    // karşılaştırması. Pencere ilk açılışta yüklenir; PLM okuması sunucu önbelleğiyle.
+    if (plmBom && row && plmBom.plmIdOfRow(row, config.module)) {
+      items.push({
+        label: T('PLM Ölçü Tablosu', 'PLM Measurements'),
+        run: async () => {
+          try { await window.BLPerf.ensureFeature('plmMeasurement'); window.BLPlmMeasurement.openForRow(row, config.module); }
+          catch (error) { window.showToast?.(T('PLM ölçü tablosu açılamadı: ', 'PLM measurements could not be opened: ') + String(error && error.message || error), { icon: false }); }
+        },
+      });
+    }
     const tools = [...toolEntries(config.tools), ...toolEntries(config.excel)].map(item=>!config.report?item:{...item,run:()=>{
       // Only a row action changes checked rows; opening/copying preserves the cell range.
       const selected=selectionSetFor(config.module),rowId=row?._partialViewSourceId??row?._id??row?.id??id;

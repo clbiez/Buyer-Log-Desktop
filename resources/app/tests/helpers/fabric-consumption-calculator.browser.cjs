@@ -11,10 +11,14 @@ const LABELS = ['7-8Y', '8-9Y', '9-10Y', '10-11Y', '11-12Y', '12-13Y', '13-14Y',
 const BASE = { W170: [40, 2], L04: [50, 3], A476: [6, 0], S65: [44, 3], S87: [16, 0.5], S22: [9, 0.5], S26: [6, 0], C13: [17, 0.5], C11: [7, 0.25], C12: [2, 0], W01: [34, 1], S01: [18, 1], H01: [24, 1], H02: [33, 1], P81: [16, 1], P80: [20, 1], C22: [2, 0] };
 const value = (code, i) => +(BASE[code][0] + BASE[code][1] * (i - 2)).toFixed(2);
 const chart = { baseSize: '9-10Y', sizes: LABELS, poms: Object.keys(BASE).map((code, n) => ({ key: `k${n}`, code, name: `Demo ${code}`, values: Object.fromEntries(LABELS.map((label, i) => [label, value(code, i)])) })) };
-const fabric = (role, categoryName, gsm) => ({ componentId: gsm, componentCode: `F${gsm}`, name: `Demo ${categoryName}`, categoryName, gsm, role, isMain: role === 'main', usage: role === 'main' ? 'Ana' : 'Yaka', mainCategory: 'knit' }); // i18n-ignore: sentetik PLM verisi
+const fabric = (role, categoryName, gsm, extra = {}) => ({ materialId: String(gsm), componentCode: `F${gsm}`, name: `Demo ${categoryName}`, categoryName, gsm, widthM: null, role, isMain: role === 'main', usage: role === 'main' ? 'Ana' : 'Yaka', construction: 'knit', typeName: 'Knit', ...extra }); // i18n-ignore: sentetik PLM verisi
 const PLM = {
-  777001: { chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280)] }, // i18n-ignore: sentetik PLM verisi
-  888001: { chart, fabrics: [fabric('main', 'İnterlok', 220)] }, // i18n-ignore: sentetik PLM verisi
+  777001: { styleId: '55', chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280)] }, // i18n-ignore: sentetik PLM verisi
+  888001: { styleId: '56', chart, fabrics: [fabric('main', 'İnterlok', 220)] }, // i18n-ignore: sentetik PLM verisi
+  // Takım kodu: ölçü ve BOM parçalarda; ikinci parçanın model ölçüsü yok (blok kalıp yedeği).
+  999000: { styleId: '90', kind: 'set', styleName: 'DEMO SET', children: [{ plmId: '999001', styleId: '91', styleName: 'DEMO SET TOP' }, { plmId: '999002', styleId: '92', styleName: 'DEMO SET TOP 2' }] },
+  999001: { styleId: '91', styleName: 'DEMO SET TOP', chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280, { widthM: 1.25 }), fabric('other', 'Tulle', 40, { construction: '', typeName: 'Lace', usage: 'Etek' })] }, // i18n-ignore: sentetik PLM verisi
+  999002: { styleId: '92', styleName: 'DEMO SET TOP 2', chart: null, fabrics: [fabric('main', 'Süprem', 180)] }, // i18n-ignore: sentetik PLM verisi
 };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-fcc-'));
@@ -26,12 +30,18 @@ XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(aoa), 'Measurement');
 XLSX.writeFile(book, xlsxPath);
 
 const app = express();
-const plmCalls = [];
+const plmCalls = [], blockCalls = [], styleIds = {};
 app.post('/api/fabric-consumption/plm-inputs', express.json(), (req, res) => {
   plmCalls.push(req.body.plmId);
+  styleIds[req.body.plmId] = req.body.styleId || '';
   const item = PLM[req.body.plmId];
   if (!item) return res.status(404).json({ code: 'PLM_NOT_FOUND', error: 'not found' });
-  res.json({ plmId: req.body.plmId, styleId: 55, chart: item.chart, chartError: '', fabrics: item.fabrics, fetchedAt: '2026-12-17T10:00:00Z' });
+  if (item.kind === 'set') return res.json({ kind: 'set', plmId: req.body.plmId, styleId: item.styleId, styleName: item.styleName, children: item.children, fetchedAt: '2026-12-17T10:00:00Z' });
+  res.json({ kind: 'piece', plmId: req.body.plmId, styleId: item.styleId, styleName: item.styleName || '', chart: item.chart, fabrics: item.fabrics, fetchedAt: '2026-12-17T10:00:00Z' });
+});
+app.post('/api/fabric-consumption/block-chart', express.json(), (req, res) => {
+  blockCalls.push(`${req.body.plmId}:${req.body.styleId}`);
+  res.json({ plmId: req.body.plmId, styleId: req.body.styleId, block: { id: '4400', name: 'DEMO BLOCK' }, chart });
 });
 app.use(express.static(path.join(APP, 'public')));
 app.use('/api', (_req, res) => res.json({ ok: true, rows: [], rules: [], items: [], revision: 0, answers: {}, templates: [], tombstones: {} }));
@@ -91,11 +101,43 @@ app.use('/api', (_req, res) => res.json({ ok: true, rows: [], rules: [], items: 
     assert.match(compareText, /PLM 888001/);
     assert.doesNotMatch(compareText, /DEMO-2/);
 
+    // Takım kodu: pencere ilk parçayı açar, diğer parça yeni pencerede; kıyasta takım toplamı.
+    await page.locator('.fccDock button', { hasText: 'Yeni hesap' }).click();
+    const c = page.locator('.fccCalc:not(.fccCompare)').nth(2);
+    await c.locator('input').first().fill('999000');
+    await c.locator('button', { hasText: 'PLM’den al' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.fccCalc:not(.fccCompare)').length === 4);
+    const d = page.locator('.fccCalc:not(.fccCompare)').nth(3);
+    await page.waitForFunction(() => /PLM’den alındı/.test(document.querySelectorAll('.fccCalc:not(.fccCompare)')[2].querySelector('.fccStatus').textContent));
+    await page.waitForFunction(() => /blok kalıp ölçüsü kullanılıyor/.test(document.querySelectorAll('.fccCalc:not(.fccCompare)')[3].querySelector('.fccStatus').textContent));
+    assert.equal(await c.locator('.fccGrip').innerText(), 'DEMO SET TOP');
+    assert.equal(await d.locator('.fccGrip').innerText(), 'DEMO SET TOP 2');
+    assert.deepEqual([styleIds['999001'], styleIds['999002']], ['91', '92'], 'pieces are asked with the verified styleId from the set answer');
+    assert.match((await d.innerText()).replace(/\s+/g, ' '), /blok kalıp ölçüsü kullanıldı \(DEMO BLOCK\).*±%15/);
+    assert.match((await c.locator('.fccSection', { hasText: 'Kumaşlar' }).innerText()).replace(/\s+/g, ' '), /türü tanınmayan kumaş.*Demo Tulle \(Lace\)/);
+    assert.equal(await c.locator('.fccLines tbody tr').nth(1).locator('input').nth(1).inputValue(), '1,25', 'rib width from the PLM fabric library');
+    const setText = (await page.locator('.fccCompare').innerText()).replace(/\s+/g, ' ');
+    assert.match(setText, /Takım toplamı · DEMO SET/);
+    assert.match(setText, /2\/2 parça/);
+    const totals = await page.evaluate(() => {
+      const table = document.querySelector('.fccCompare table');
+      const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent);
+      const row = [...table.querySelectorAll('tbody tr')].find(tr => tr.querySelector('th').textContent === 'Toplam g/adet');
+      const cells = [...row.querySelectorAll('td')].map(td => Number(td.textContent.replace(/\./g, '').replace(',', '.')));
+      return { heads, cells };
+    });
+    const sigma = totals.heads.indexOf('Σ') - 1;
+    assert.ok(sigma >= 0, 'the set total column is shown');
+    assert.equal(totals.cells[sigma], totals.cells[2] + totals.cells[3], 'set total = sum of its pieces');
+    assert.deepEqual(blockCalls, ['999002:92'], 'the block is asked only for the piece without a chart');
+
     // Dil değişimi durum satırını ve kıyası etkin dilde yeniden yazar.
     await page.evaluate(() => applyLanguage('en'));
     await page.waitForFunction(() => /Taken from Excel/.test(document.querySelector('.fccCalc .fccStatus').textContent));
     assert.match(await b.locator('.fccStatus').innerText(), /belongs to another model/);
     assert.match(await page.locator('.fccCompare').innerText(), /Consumption comparison/);
+    assert.match(await page.locator('.fccCompare').innerText(), /Set total · DEMO SET/);
+    assert.match(await d.locator('.fccStatus').innerText(), /using the block pattern measurements/);
 
     // Esc pencere içindeki herhangi bir tıklamadan sonra küçültür; şeritten geri gelir.
     await a.locator('.fccTag').click();
@@ -104,7 +146,8 @@ app.use('/api', (_req, res) => res.json({ ok: true, rows: [], rules: [], items: 
     await page.locator('.fccDock .fccChip').first().click();
     assert.equal(await a.isVisible(), true);
 
-    assert.deepEqual(plmCalls, ['777001', '404404', '888001']);
+    assert.deepEqual(plmCalls.slice(0, 4), ['777001', '404404', '888001', '999000']);
+    assert.deepEqual(plmCalls.slice(4).sort(), ['999001', '999002']);
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => /fabric|sarfiyat|fcc/i.test(key))), [], 'nothing is persisted');
     assert.deepEqual(errors, []);
     console.log('fabric consumption UI ok');

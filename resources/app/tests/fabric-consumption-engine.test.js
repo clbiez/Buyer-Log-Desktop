@@ -190,3 +190,39 @@ test('normalizeChart maps PLM size labels to one size code form for both sources
   assert.deepEqual(Object.keys(E.defaultAssortment(chart)), ['9y-10y', '10y-11y', '11y-12y']);
   assert.equal(E.normalizeChart(null), null);
 });
+
+/* Blok kalıp ölçüsü (yedek): yalnız hesabın eksik bulduğu hücre doldurulur;
+   modelde olan ölçü ve altın değerler değişmez, uyarı + zayıf aralık gelir. */
+test('block pattern measurements fill only the missing cells, with a warning and the weak band', () => {
+  const block = chart({ ...BOTTOM, W20: [40, 41, 42, 43], W11g: [99, 99, 99, 99] });
+  const complete = E.estimate({ chart: chart(BOTTOM), blockChart: block, family: 'bottom', assortment: MIX, structure: { ribSeparate: true }, lines: { main: line(260, 1.85), rib: line(300, 1.2) } });
+  const golden = E.estimate({ chart: chart(BOTTOM), family: 'bottom', assortment: MIX, structure: { ribSeparate: true }, lines: { main: line(260, 1.85), rib: line(300, 1.2) } });
+  assert.deepEqual(complete, golden, 'a complete style chart ignores the block');
+
+  const holes = { ...BOTTOM, W20: [42, null, 46, 48] };
+  delete holes.W11g;
+  const input = { chart: chart(holes), family: 'bottom', assortment: MIX, structure: { ribSeparate: true }, lines: { main: line(260, 1.85), rib: line(300, 1.2) } };
+  assert.equal(E.estimate(input).error, 'missingMeasurements', 'without a block the rule stays: missing is not zero');
+  const filled = E.estimate({ ...input, blockChart: block });
+  assert.equal(filled.ok, true);
+  const warning = filled.warnings.find(item => item.code === 'blockFill');
+  assert.deepEqual(warning.cells.map(cell => `${cell.code}@${cell.size}`).sort(), ['W11g@10y-11y', 'W11g@11y-12y', 'W11g@12y-13y', 'W11g@9y-10y', 'W20@10y-11y'].sort());
+  assert.equal(filled.band, E.CONSTANTS.band.weak);
+  // Elle doldurulmuş eşdeğer tablo aynı sonucu verir: yalnız eksik hücreler bloktan.
+  const manual = { ...BOTTOM, W20: [42, 41, 46, 48], W11g: [99, 99, 99, 99] };
+  const expected = E.estimate({ ...input, chart: chart(manual) });
+  close(filled.total, expected.total, 'block-filled total');
+  assert.deepEqual(input.chart.poms.find(pom => pom.code === 'W20').values['10y-11y'], null, 'the input chart is not mutated');
+
+  const stillMissing = E.estimate({ ...input, blockChart: chart({ W20: [1, 1, 1, 1] }) });
+  assert.equal(stillMissing.error, 'missingMeasurements');
+  assert.ok(stillMissing.missing.every(item => item.code === 'W11g'));
+  assert.deepEqual(stillMissing.blockFilled.map(cell => cell.code), ['W20']);
+});
+
+test('a chart that is itself the block pattern is flagged and gets the weak band', () => {
+  const result = E.estimate({ chart: chart(TOP), chartSource: 'block', family: 'top', assortment: MIX, structure: { ribSeparate: true }, lines: { main: line(240, 1.80), rib: line(300, 1.20) } });
+  assert.ok(result.warnings.some(item => item.code === 'blockChart'));
+  assert.equal(result.band, E.CONSTANTS.band.weak);
+  close(result.lines[0].grams, 276.59092929218787, 'the numbers themselves are unchanged');
+});

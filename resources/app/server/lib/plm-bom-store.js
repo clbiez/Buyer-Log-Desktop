@@ -11,6 +11,7 @@ const path = require('path');
 const { SERVER_DATA_ROOT, atomicWriteBuffer } = require('../user-data');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const bomApi = require('./corenectum-bom-api');
+const fabricSummary = require('../../public/plm-fabric-summary.js');
 
 const DEFAULT_FILE = path.join(SERVER_DATA_ROOT, 'plm-bom.json');
 const MAX_MODELS = 100000;
@@ -259,6 +260,31 @@ function controlEntry(entry) {
   };
 }
 
+/* Toplu alım fırsatları için model başına yalnız kumaş (Material) satırları:
+   kimlik, ad, kategori ve kullanım yeri. Kumaş satırı tanıma tek yerdedir
+   (public/plm-fabric-summary.js). Tam kapsamı olmayan eski kayıtta kumaş
+   satırı yoktur; coverage 'decorations-only' döner, "kumaş yok" sayılmaz. */
+function fabricEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const fullList = Array.isArray(entry.fullComponents) ? entry.fullComponents : [];
+  const full = entry.fullCoverage === 'all-normalized' || fullList.length > 0;
+  return {
+    plmId: entry.plmId,
+    coverage: full ? 'full' : 'decorations-only',
+    fetchedAt: entry.fetchedAt || null,
+    fabrics: full ? fullList.filter(fabricSummary.isMaterialRow).map(item => ({
+      componentType: item.componentType || '',
+      componentId: item.componentId || '',
+      componentCode: item.componentCode || '',
+      componentName: item.componentName || '',
+      categoryGroupName: item.categoryGroupName || '',
+      categoryName: item.categoryName || '',
+      description: item.description || '',
+      setPart: item.setPart || '',
+    })) : [],
+  };
+}
+
 /* Depo tek JSON dosyasıdır ve binlerce modelde onlarca MB olabilir. Eskiden
    her okuma (görünen satır başına /bom/batch) dosyayı senkron okuyup bütün
    modelleri yeniden normalize ediyordu: 2.000 modelde ~0,8 sn olay döngüsü
@@ -344,6 +370,7 @@ module.exports = {
   normalizeStore,
   summaryEntry,
   controlEntry,
+  fabricEntry,
   createStore,
   load: defaultStore.load,
   entry: defaultStore.entry,

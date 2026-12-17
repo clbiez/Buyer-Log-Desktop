@@ -48,12 +48,34 @@ test('selected models come from canonical plmId/modelName bindings, one window p
 test('the calculator never stores calculations and reads PLM only through the read-only route', () => {
   const view = read('public/fabric-consumption-calculator.js');
   assert.doesNotMatch(view, /localStorage|sessionStorage|indexedDB|method:\s*'(PUT|PATCH|DELETE)'/);
-  const fetches = [...view.matchAll(/fetch\('([^']+)'/g)].map(match => match[1]);
-  assert.deepEqual(fetches, ['/api/fabric-consumption/plm-inputs']);
+  // Tek fetch çağrısı POST yardımcısındadır; adresler yalnız iki salt okunur rota.
+  assert.equal((view.match(/\bfetch\(/g) || []).length, 1);
+  assert.match(view, /const postJson = \(url, body\) => fetch\(url, \{\s*method: 'POST',/);
+  const routes = [...view.matchAll(/postJson\('([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(routes, ['/api/fabric-consumption/plm-inputs', '/api/fabric-consumption/block-chart']);
   assert.match(view, /plmKey\(calc\.plmId\)/, 'an Excel chart of another model is refused');
   assert.match(view, /window\.BLMotionPlus\?\.play\('overlay', panel\)/);
   const css = read('public/fabric-consumption-calculator.css');
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'colours come from design tokens');
   const shared = read('public/ui-components.css');
   assert.match(shared, /:is\(\.lcFloatingFob,\.mbCalc,\.fccCalc,\.fccDock\)\{z-index:var\(--ui-z-popover\)/);
+});
+
+test('a set code opens its pieces into windows and the comparison shows the set total', () => {
+  const view = read('public/fabric-consumption-calculator.js');
+  assert.match(view, /if \(data\.kind === 'set'\) \{[\s\S]{0,400}next = openSet\(calc, data\) \? 'fetch' : '';/);
+  assert.match(view, /if \(calc\.setGroup && plmKey\(plmId\) === plmKey\(calc\.plmId\)\)/, 'a piece answering as a set again is not reopened');
+  assert.match(view, /setGroup: null,/, 'a duplicated window is not counted in the set total');
+  const openSet = view.slice(view.indexOf('function openSet(calc, data)'), view.indexOf('async function loadBlock(calc)'));
+  assert.match(openSet, /newCalc\(\{ plmId: child\.plmId, modelName: child\.styleName, styleId: child\.styleId, setGroup: group \}\)/);
+  assert.match(openSet, /calcs\.length >= MAX_WINDOWS/);
+  assert.match(view, /const columns = \[\.\.\.list, \.\.\.setTotals\(list\)\];/);
+});
+
+test('block pattern measurements are a visible fallback, asked once per model', () => {
+  const view = read('public/fabric-consumption-calculator.js');
+  assert.match(view, /if \(calc\.block\.state !== 'idle' \|\| !calc\.styleId/);
+  assert.match(view, /chartSource: calc\.chartSource === 'block' \? 'block' : ''/);
+  assert.match(view, /case 'blockChart':/);
+  assert.match(view, /case 'blockFill':/);
 });

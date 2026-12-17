@@ -5939,10 +5939,10 @@ const agentPlmSyncService=require('./routes/plm-sync-routes')(app, {
   getModelImageSettings,
   plmPriority,
 });
-/* Sarfiyat Hesaplama: PLM ölçü tablosu + BOM kumaş satırları (salt okunur). */
+/* Sarfiyat Hesaplama: PLM ölçü tablosu, blok kalıp ölçüsü ve BOM kumaş
+   satırları — yeni PLM veri katmanından (salt okunur). */
 require('./routes/fabric-consumption-routes')(app, {
   automationError,
-  coreNectumApiClient,
   express,
   loadPlmStyleLinks,
   normalizePlmId,
@@ -5972,6 +5972,22 @@ require('./routes/plm-data-routes')(app, {
   loadPlmStyleLinks,
   normalizePlmId,
   upsertPlmStyleLinks,
+  userAccess,
+});
+/* PLM ölçü tablosu: model ölçüsü, kopya kaynağıyla fark, blok kalıp karşılaştırması (yalnız okuma). */
+require('./routes/plm-measurement-routes')(app, {
+  automationError,
+  express,
+  loadPlmStyleLinks,
+  normalizePlmId,
+  upsertPlmStyleLinks,
+  userAccess,
+});
+/* PLM kumaş: model kartı kumaş özeti, kumaşı kullanan modeller, toplu alım. */
+require('./routes/plm-fabric-routes')(app, {
+  automationError,
+  express,
+  normalizePlmId,
   userAccess,
 });
 /* PLM Sezon Hunisi (Koleksiyon › Araçlar): BL modellerinin PLM iş akışı durumu. */

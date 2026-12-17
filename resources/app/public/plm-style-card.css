@@ -30,3 +30,14 @@
 .plmCardChildren{display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .plmCardChild{display:flex;align-items:center;gap:var(--ui-space-2);min-width:0}
 .plmCardChild span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Kumaş bölümü ve toplu alım (plm-fabric-card.js) — yalnız yerleşim; not metni
+   ortak cpaEmpty görünümünü kullanır. */
+.plmFabricSummary{margin:0;padding:var(--ui-space-2) 0;overflow-wrap:anywhere;user-select:text}
+.cpaEmpty.plmFabricNote{padding:0;text-align:start}
+.plmFabricTable td,.plmFabricTable th{vertical-align:top}
+.plmFabricTable td:last-child{white-space:nowrap}
+.plmFabricWhereUsed{display:grid;gap:6px;min-width:0;padding-top:var(--ui-space-3)}
+.plmFabricModels{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.plmFabricModels li{display:grid;gap:2px}
+.plmFabricBulkModal{width:min(1100px,96vw)}

@@ -299,7 +299,9 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 | `POST /api/plm/style-card` | `{ plmCode \| styleId, fresh, language }` | `{ ok, card, styleLinks }` — kayıtlı styleId eskimişse PLM koduyla yeniden çözülür; `fresh` denetim kaydı `PLM_STYLE_CARD_REFRESH` |
 | `GET /api/plm/license-characters` | `?licenseBrandId=&brandName=` | `{ ok, items: { id, name, displayName }[] }` |
 | `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100; istemci 10'ar gönderir) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` — bağlantı kesilirse kalan modeller okunmaz |
-| `POST /api/plm/season-funnel` | `{ plmCodes: string[], fresh }` (en çok 2000) | `{ ok, requested, rows, notFound, ambiguous, unreadable, errors, requests, fetchedAt }` — ayrı dosya `plm-season-funnel-routes.js`, aynı alan yetkisi; bkz. §9 |
+| `POST /api/plm/season-funnel` | `{ plmCodes: string[], fresh }` (en çok 2000) | `{ ok, requested, rows, notFound, ambiguous, unreadable, errors, requests, fetchedAt }` — ayrı dosya `plm-season-funnel-routes.js`, aynı alan yetkisi; bkz. §11 |
+
+Kumaş route'ları ayrı dosyadadır (`plm-fabric-routes.js`), bkz. §10.
 
 ## 8 · Yeni uç eklerken
 
@@ -307,7 +309,170 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 2. `plm-fetchers.js`'e beyaz listeli normalize edici + fetcher ekle; kişi alanı alma.
 3. Sentetik fixture ile `tests/plm-data-layer.test.js`'e test ekle; bu belgeyi güncelle.
 
-## 9 · Sezon Hunisi (Koleksiyon › Araçlar)
+## 9 · Ölçü tablosu ve fark modülü (plm-olcu)
+
+Sağ tık → **PLM Ölçü Tablosu** (Koleksiyon, CP, Siparişler). Lazy özellik
+`plmMeasurement` (`perf-runtime.js`): `public/plm-measurement-diff.js` +
+`public/plm-measurement.js` + `plm-measurement.css`. Yalnız okuma: route'lar
+yalnız aşağıdaki temel fetcher'ları çağırır (`tests/plm-measurement-readonly-guard.test.js`).
+
+| Katman | Dosya | Görev |
+|---|---|---|
+| Adaptör | `server/lib/plm-measurement-table.js` | Temel normalize çıktısını (`measurementDetail`, `patternMeasurementDetail`, `measurementInfo`, `patternWhereUsed`) ortak tablo biçimine indirir. `require`/ağ yok. |
+| Fark | `public/plm-measurement-diff.js` | Saf UMD modül (`window.BLPlmMeasurementDiff` / `require`). Ağ, DOM, saat, dil bilmez. |
+| Route | `server/routes/plm-measurement-routes.js` | `requireAnyArea('koleksiyon','cp','orders')`. |
+| Pencere | `public/plm-measurement.js` | `BLPlmMeasurement.openForRow(row, moduleId)` / `openForPlm(plmCode, title)`. |
+
+**Tablo biçimi** (adaptör çıktısı, fark modülünün girdisi):
+
+```
+{ source:'style'|'pattern', id, measurementId, baseSizeCode, sizeCodes[], hasPassiveSizes, unit:'cm' (varsayım),
+  poms: [{ key, code, occurrence, sequence, pomId, name, description, descriptionEn, part, gradeRule,
+           tolerance:{ minus, plus } (mutlak), critical (yalnız kalıp; true|false|null),
+           values: { [productSizeCode]: { value, grade } } }],
+  warnings: [ 'unexpectedShape'|'noPoms'|'pomWithoutCode'|'baseSizeUnknown'|'baseSizeNotInColumns'|'tooManyPoms'|'tooManySizes' ] }
+```
+
+Pasif bedenler (`passiveProductSizeIds` / `isPassive`) ve `isDeleted` hücreler
+tabloya girmez; yalnız silinmiş hücrelerde görünen beden sütun olmaz.
+
+**Açık iş — ikinci ölçü normalizer'ı:** Sarfiyat (`server/lib/corenectum-measurement-api.js`
+→ `normalizeMeasurement`) aynı `GetStyleMeasurementDetail` yanıtını kendisi çözer.
+Temel + bu adaptörden geçirmek denendi: sarfiyat testleri değişmeden geçti, ama
+120 POM × 12 beden yanıtta çağrı başına süre 0,15 ms → ~1,0 ms çıktı (temel
+normalize ~0,54 ms + adaptör ~0,70 ms). Tekrarlanabilir gerileme olduğu için
+birleştirilmedi. Ortaklaştırmadan önce temel normalize ve adaptör maliyeti
+düşürülmeli ya da sarfiyat temelin önbellekli `measurementDetail` fetcher'ına
+taşınmalı (ağ yolu değişir; ayrı iş). Bilinen fark: sarfiyat normalizer'ı nesne
+biçimli `sizeColumns` gelirse `"[object Object]"` sütunu üretir ve toleransı
+işaretiyle taşır; canlı yanıtta sütunlar metin olduğundan bugün tetiklenmez.
+
+**Fark modülü imzası** (plm-pano carry-over dahil yeniden kullanım için):
+
+```
+diffMeasurementTables(reference, target, { threshold = 0.5, toleranceSource = 'reference', criticalFirst = false })
+  → { threshold, toleranceSource, baseSize:{ reference, target, changed, known },
+      sizes:{ order, common, added, removed },
+      rows:[{ key, code, occurrence, status:'matched'|'added'|'removed', ambiguous, critical,
+              reference, target, tolerance:{ minus, plus, from },
+              cells:{ [beden]:{ reference, target, delta, status, overThreshold, overTolerance } },
+              maxAbsDelta, overThresholdCount, overToleranceCount }],
+      summary:{ matched, added, removed, ambiguousRows, ambiguousCodes, cellsCompared, changedCells,
+                overThresholdCells, overToleranceCells, rowsOverThreshold, rowsOverTolerance } }
+
+alignMany(tables, { reference = 0, size = referansın baz bedeni, threshold, toleranceSource, criticalFirst })
+  → { size, referenceIndex, threshold, toleranceSource,
+      columns:[{ index, source, id, baseSizeCode, hasSize, reference }],
+      rows:[{ key, code, occurrence, name, critical, ambiguous, present[], values[], deltas[], overThreshold[], overTolerance[] }] }
+```
+
+Eşleme ve fark kuralları (ürün kararıyla değiştirilebilir varsayılanlar *ile işaretli):
+
+- POM: trim edilmiş `pomCode` + aynı kod içindeki sıra (`occurrence`, `sequence` sırası).
+- *Bir kod iki tarafta farklı sayıda tekrarlanıyorsa o kodun tüm satırları `ambiguous` işaretlenir (fark yine hesaplanır).
+- Beden: `productSizeCode`. Baz beden değişimi `baseSize.changed` ile bildirilir.
+- Fark = target − reference, 0.01'e yuvarlanır; |fark| ≥ eşik vurgulanır (eşik 0 → her değişim).
+- *Tolerans referans taraftan, yoksa diğer taraftan; yönlüdür (artış `plus`, azalış `minus`); eşitlik aşım değildir.
+- Yeni/çıkan POM ve beden ayrı listelenir; kopya farkı `copiedFrom` yoksa gösterilmez.
+
+**Route'lar** (hepsi `POST`, `fresh:true` önbelleği atlar ve `PLM_MEASUREMENT_REFRESH` yalnız model yenilemede denetlenir):
+
+| Route | Gövde | Yanıt |
+|---|---|---|
+| `/api/plm/measurement/style` | `{ plmCode \| styleId, fresh, language }` | `{ style, header, table, copiedFrom, pattern:{ patternId, name }, errors{model,info,detail}, styleLinks }` |
+| `/api/plm/measurement/styles` | `{ items:[{ styleId?, plmCode? }] (≤12), fresh }` | `{ results:[{ styleId, plmCode, table, error? }], styleLinks }` — yalnız ölçü detayı, sıralı |
+| `/api/plm/measurement/pattern` | `{ patternId, fresh }` | `{ pattern:{ patternId, sizeRange, baseSize }, table, errors }` |
+| `/api/plm/measurement/pattern/where-used` | `{ patternId, pageNumber, pageSize ≤200 }` | `{ items:[{ styleId, plmCode, styleName, season, workflowStatus }], total, pageNumber, pageSize, hasMore }` |
+
+**WhereUsed şema varsayımı [Bilinmiyor]:** `GetPatternWhereUsedList` yanıtı
+canlı yakalanmadı. Temel okuyucu `styleId`/`plmCode` taşıyan ilk diziyi satır
+kabul eder; adaptör satırları `styleId` (yoksa `plmCode`) ile tekilleştirir;
+`hasMore` `totalCount` varsa ona, yoksa tekilleştirmeden önceki satır sayısına göre hesaplanır. Gerçek yanıt farklı
+çıkarsa yalnız temel okuyucu ve `whereUsedPage` güncellenir.
+
+## 10 · Kumaş: standart özet, kullanan modeller, toplu alım
+
+Hesap saf UMD motorlardadır (Node `require` + tarayıcı global); görünüm
+`public/plm-fabric-card.js`'tedir. Tarayıcıda üçü `plmFabric` tembel grubundadır
+(`perf-runtime.js`); modal ve CSS `plmStyleCard` grubundan gelir. PLM'ye yazma yoktur.
+
+**Kumaş satırı:** `componentType === "Material"` (büyük/küçük harf ve Türkçe karakter
+duyarsız). Kumaş kimliği `materialIdOf(row)` = `materialId`, yoksa `componentId`;
+`canonicalId` baştaki `_`, `.0` ve sıfırları atar. Örgü/dokuma ayrımı **yapılmaz**:
+`mainCategoryName` ne olursa olsun Material satırı kumaştır.
+
+### `public/plm-fabric-summary.js` → `BLPlmFabricSummary`
+
+| işlev | dönüş |
+|---|---|
+| `isMaterialRow(row)`, `materialIdOf(row)`, `canonicalId(v)` | kumaş satırı tanıma ve kimlik |
+| `summarize(rows)` | `{ items, missingWeight, missingComposition }`; aynı materialId tek kalemde birleşir, kullanım yerleri (`description`) eklenir |
+| `format(rowsOrSummary, 'tr'\|'en')` | tek satır: `Ana: Three Thread 260 gsm 65% Pamuk 35% Polyester (GÖVDE) · Ribana: …` |
+| `formatItem(item, lang)`, `roleLabel(item, lang)` | tek kalem / rol etiketi |
+| `signature(rowsOrSummary)` | dilden bağımsız kumaş seti imzası (`materialId@gsm`, sıralı); carry-over karşılaştırması için |
+
+Kalem: `{ materialId, code, name, category, type, gsm, composition, compositionSource, usages[], isMain, placement, role, roleIndex }`.
+Sıra: ana kumaş (`isMain` ya da yerleşim "Main Fabric"), sonra yerleşim numarası
+(`2.Fabric`), sonra BOM sırası. Rol: `main`, `rib`, `jersey`, `interlock` (kategori +
+grup adından), `fabric-N`, `fabric`. Gramaj `weight` (pozitif), yoksa
+`prefix + componentName` metninden; karışım `compositionTypeNames`
+(`"65,00% Cotton"` → `65% Cotton`), yoksa metinden. PLM'de girilmemiş gramaj/karışım
+yazılmaz (0 gsm yok), eksik sayısı ayrıca döner. Terim çevirisi kumaş kartlarıyla
+aynıdır (`BLFabricCards.translateTerms`).
+
+### `public/plm-fabric-bulk.js` → `BLPlmFabricBulk`
+
+| işlev | dönüş |
+|---|---|
+| `group({ collection, orders, boms }, { season \| seasons, minModels = 2 })` | `{ groups, opportunities, stats: { models, modelsWithoutBom, modelsWithoutFabric }, seasons, minModels }` |
+| `whereUsedView(response, { currentStyleId, currentPlmCode, blPlmIds, season \| seasons })` | `{ rows, seasons, plmQuantity, unknownQuantityRows, inBlCount, excludedCurrent, totalStyleCount, partial }` |
+| `seasonsOf(input)`, `plmIdOf(v)`, `quantityOf(v)` | yardımcılar (`quantityOf`: TR/EN binlik ayırıcı; okunamayan ya da negatif → `null`) |
+
+`collection`/`orders`: `{ plmId, season, quantity, label? }[]` (app-main bunları
+`BLCanonicalFields` ile `collectionQuantity` / `orderQuantity` bağlarından üretir).
+`boms`: `{ [plmId]: BomComponent[] }`, `Map` ya da `plmId => rows` işlevi.
+Grup: `{ materialId, code, name, category, gsm, composition, models[], modelCount, collectionQty, ordersQty, seasons[], opportunity }`.
+
+- **Koleksiyon ve sipariş adedi yan yana gösterilir, toplanmaz** (plan ve onaylı adet
+  aynı modeli iki kez sayar). Kullanıcı değiştirebilir.
+- Adedi okunamayan satır toplamı sıfırlamaz: `{ total, rows, unknownRows }`; hiç adet
+  yoksa `total: null`.
+- Çok sezonlu bir modelin adedi sezonlara bölünmez; sezon filtresi modeli seçer.
+- Siparişler yüklenmemişse (`orders: null`) sipariş adedi "yüklenmedi" notuyla `—` olur.
+- `whereUsedView` açık modeli (styleId ya da PLM kodu) listeden çıkarır, BL
+  Koleksiyon'daki modelleri `inBl` ile işaretler. `quantity` PLM'nin kendi alanıdır,
+  **anlamı doğrulanmadı**: arayüzde "PLM adedi" diye gösterilir, BL adetleriyle toplanmaz.
+
+### Görünümler (`public/plm-fabric-card.js` → `BLPlmFabricCard`)
+
+- **Model kartı "Kumaşlar (PLM BOM)" bölümü** — yalnız satır kartında (PLM koduyla
+  eklemede yok). Kart PLM'den okunduktan sonra `plmFabric` grubu yüklenir ve
+  `POST /api/plm/style-fabrics` çağrılır; "PLM'den yenile" `fresh` ile geçer. Bölüm:
+  kopyalanabilir tek satır özet, eksik gramaj/karışım notu, kumaş tablosu, kumaş başına
+  "Kullanan modeller" düğmesi.
+- **"Bu kumaşı kullanan diğer modeller"** — düğmeye basınca `POST /api/plm/fabric-where-used`
+  (tek sayfa, 200 model). Kart açıkken sonuç bellekte tutulur. Sezon filtresi okunan
+  sayfaya uygulanır; `totalStyleCount` okunandan büyükse "ilk N model okundu" notu çıkar.
+- **Toplu alım fırsatları** — Koleksiyon › PLM SYNC menüsü. **PLM'ye istek atmaz**:
+  kumaş satırları PLM Senkronizasyonu'nun yerel BOM deposundan
+  (`POST /api/plm-sync/bom/fabrics`, 1000'erli parçalar) okunur. Eski depo kaydında
+  (`coverage: 'decorations-only'`) kumaş satırı yoktur; model "BOM'u yok ya da eski"
+  sayılır, "kumaşsız" sayılmaz. Yerel depo gramaj/karışım tutmadığı için grup adı
+  kategori + kod + addır.
+  Gruplama sezon değişince bir kez hesaplanır; en çok modeli olan ilk 200 fırsat
+  gösterilir ("Tümünü göster" ile hepsi), modellerin listesi grup açılınca çizilir.
+
+| route | girdi | çıktı |
+|---|---|---|
+| `POST /api/plm/style-fabrics` | `{ styleId, fresh }` | `{ ok, styleId, fabrics }` — yalnız Material satırları, beyaz listeli alanlar; BOM başka styleId dönerse `PLM_BOM_STYLE_MISMATCH` (502) |
+| `POST /api/plm/fabric-where-used` | `{ materialId, fresh }` | `{ ok, materialId, pageSize: 200, totalStyleCount, totalQuantity, rows }` |
+| `POST /api/plm-sync/bom/fabrics` | `{ plmIds }` (en çok 1000) | `{ ok, entries: { [plmId]: { plmId, coverage, fetchedAt, fabrics } }, requested, found, revision, updatedAt }` — PLM çağrısı yok |
+
+Sarfiyat aracının `fabricLines` (`server/lib/corenectum-bom-api.js`) kumaş satırını
+ayrıca `mainCategoryName` Knit/Woven ile süzer; iki tanımın tek yerde birleşmesi
+(`isMaterialRow` / `materialIdOf`) sarfiyat tarafının işidir.
+
+## 11 · Sezon Hunisi (Koleksiyon › Araçlar)
 
 BL'deki modellerin PLM iş akışı durumuna göre dağılımı. Tek mod: **BL'deki modellerim**
 (Koleksiyon'da seçili satırlar, seçim yoksa görünen satırlar; kimlik kanonik `plmId`).
@@ -343,4 +508,3 @@ gelir (`"10 - …"`). Numarasız durumlar sonra, ada göre gelir; durumu olmayan
 **Görsel.** Kategorik renk paleti kullanılmaz. Biçim aşama × kırılım matrisidir:
 aşama toplamı tek tonlu vurgu çubuğu, hücreler tıklanabilir sayılardır. Hücreye
 tıklayınca o hücrenin model listesi açılır (en çok 500 satır gösterilir).
-
