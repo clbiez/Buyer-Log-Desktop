@@ -107,6 +107,21 @@ test('a session error stops the detail check; other read errors do not', async (
   await assert.rejects(check.detailCheck({ plmCode: '400001' }, { api: fake.api, licence: license }), { code: 'PLM_STYLE_ID_REQUIRED' });
 });
 
+test('a closed card cancels the detail check: no read starts after the signal aborts', async () => {
+  // Temel şeridi gibi: iptal edilmiş sinyalle başlayan okuma PLM_REQUEST_CANCELLED atar.
+  const controller = new AbortController();
+  const calls = [];
+  const read = name => async (id, opts) => {
+    calls.push(name);
+    if (opts && opts.signal && opts.signal.aborted) throw Object.assign(new Error('cancelled'), { code: 'PLM_REQUEST_CANCELLED' });
+    if (name === 'generalInfo') { controller.abort(); return general(); }
+    throw new Error('unexpected read ' + name);
+  };
+  const api = Object.fromEntries(['generalInfo', 'modelInfo', 'styleBomInformation', 'fabricById', 'trimById', 'embellishmentById'].map(name => [name, read(name)]));
+  await assert.rejects(check.detailCheck({ plmCode: '400001', styleId: 900001 }, { api, licence: license, signal: controller.signal }), { code: 'PLM_REQUEST_CANCELLED' });
+  assert.deepEqual(calls, ['generalInfo', 'modelInfo']);
+});
+
 test('library reads are bounded; records beyond the bound stay unverifiable', async () => {
   const rows = Array.from({ length: check.MAX_LIBRARY_READS + 3 }, (_, i) => row('Material', 1000 + i, { isMain: i === 0, weight: 100, compositionTypeNames: ['Cotton'] }));
   const fabrics = Object.fromEntries(rows.map(item => [item.componentId, fabric([100])]));
