@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "buyerlog-codebase": {
+      "command": "node",
+      "args": ["tools/codebase-index/mcp.js"]
+    }
+  }
+}
