@@ -203,7 +203,9 @@ function library(extra = {}) {
   };
 }
 const approval = { libraryWorkflowIds: [APPROVED], graphicApprovalIds: [GRAPHIC_OK] };
-const single = (components, generalExtra = {}, status = 'full') => ({ plmId: '500', label: 'Synthetic', general: general(generalExtra), bom: { status, components } });
+/* fabricFields: true → satırlar canlı BOM okumasından gelir (isMain, weight,
+   compositionTypeNames okundu). Yerel BOM deposu bu alanları tutmaz. */
+const single = (components, generalExtra = {}, status = 'full') => ({ plmId: '500', label: 'Synthetic', general: general(generalExtra), bom: { status, components, fabricFields: true } });
 const cleanComponents = () => [mat(1, { isMain: true }), mat(2), trim(50), trim(51)];
 const rulesOf = result => result.findings.map(item => [item.rule, item.kind, item.severity, item.part]);
 function check(modelValue, options = {}) {
@@ -327,8 +329,30 @@ test('Y8: the RFID trim in general information must be among the BOM trim rows',
 test('an unread BOM or general information is unverifiable, never reported as a defect', () => {
   assert.deepEqual(rulesOf(check(single([], {}, 'missing'))), [['bom', 'unread', 'unverified', '']]);
   assert.deepEqual(rulesOf(check(single([], {}, 'partial'))), [['bom', 'unread', 'unverified', '']]);
-  const noGeneral = check({ plmId: '1', bom: { status: 'full', components: cleanComponents() } });
+  const noGeneral = check({ plmId: '1', bom: { status: 'full', fabricFields: true, components: cleanComponents() } });
   assert.deepEqual(rulesOf(noGeneral), [['general', 'unread', 'unverified', '']]);
+});
+
+test('stored BOM rows without fabric fields: Y1–Y3 are unverifiable, never defects; local rules still run', () => {
+  // Yerel BOM deposu satırı: isMain / weight / compositionTypeNames yok.
+  const stored = component => { const { isMain, weight, compositionTypeNames, ...rest } = component; return rest; };
+  const model = { plmId: '510', general: general({ rfIdTrimId: 52 }), bom: { status: 'full', components: [stored(mat(1)), stored(mat(2)), trim(50), trim(51)] } };
+  const local = E.integrityOf(model, { library: {}, approval, licence: licenceApi });
+  const byRule = local.findings.map(item => [item.rule, item.kind, item.severity]);
+  assert.ok(!byRule.some(([rule]) => ['Y1', 'Y2', 'Y3'].includes(rule)), 'okunmamış alan kusur sayılmaz');
+  assert.deepEqual(byRule.filter(([rule]) => rule === 'bom'), [['bom', 'fabric-fields-unread', 'unverified']]);
+  // Y8 yalnız genel bilgi + Trim satırı ister: yerel veriyle çalışır.
+  assert.deepEqual(byRule.filter(([rule]) => rule === 'Y8'), [['Y8', 'rfid-trim-missing', 'error']]);
+  // Kütüphane ayrıntısı okunmadan Y4–Y7 karar vermez.
+  assert.ok(local.findings.filter(item => item.rule === 'library').every(item => item.kind === 'detail-unread' && item.severity === 'unverified'));
+  assert.equal(local.errors, 1);
+  assert.equal(local.warnings, 0);
+  // Ana kumaş genel bilgide boşsa bu, BOM alanı gerektirmeden kusurdur.
+  const noMain = E.integrityOf({ ...model, general: general({ mainMaterialId: null, rfIdTrimId: 50 }) }, { library: {}, approval, licence: licenceApi });
+  assert.deepEqual(noMain.findings.filter(item => item.rule === 'Y1').map(item => item.kind), ['general-missing']);
+  // Canlı ayrıntı okununca (fabricFields: true) aynı model tam denetlenir.
+  const live = check({ ...model, general: general(), bom: { status: 'full', fabricFields: true, components: cleanComponents() } });
+  assert.deepEqual(live.findings, []);
 });
 
 test('Y9: set parts are checked one by one and findings carry the part label', () => {
@@ -336,8 +360,8 @@ test('Y9: set parts are checked one by one and findings carry the part label', (
     plmId: '600', label: 'Synthetic set',
     general: general({ isSet: true, mainMaterialId: null, licenseBrandId: BRAND, licenseCharacterId: 31, rfIdTrimId: 50 }),
     children: [
-      { part: 'A', plmId: '601', general: general({ mainMaterialId: 1, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', components: [mat(1, { isMain: true }), emb(70)] } },
-      { part: 'B', plmId: '602', general: general({ mainMaterialId: 2, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', components: [mat(1, { isMain: true }), trim(50)] } },
+      { part: 'A', plmId: '601', general: general({ mainMaterialId: 1, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', fabricFields: true, components: [mat(1, { isMain: true }), emb(70)] } },
+      { part: 'B', plmId: '602', general: general({ mainMaterialId: 2, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', fabricFields: true, components: [mat(1, { isMain: true }), trim(50)] } },
     ],
   };
   const result = check(set);
@@ -348,7 +372,7 @@ test('Y9: set parts are checked one by one and findings carry the part label', (
   assert.deepEqual(rulesOf(otherBrand), [['Y7', 'licence-brand-mismatch', 'error', 'A'], ['Y1', 'mismatch', 'error', 'B']].sort((a, b) => a[3].localeCompare(b[3])));
 
   // RFID trimi hiçbir parçada yoksa ana modele bağlanır; bir parça okunamadıysa aranmaz.
-  const noRfid = { ...set, children: [set.children[0], { ...set.children[1], bom: { status: 'full', components: [mat(2, { isMain: true })] } }] };
+  const noRfid = { ...set, children: [set.children[0], { ...set.children[1], bom: { status: 'full', fabricFields: true, components: [mat(2, { isMain: true })] } }] };
   assert.deepEqual(rulesOf(check(noRfid)), [['Y8', 'rfid-trim-missing', 'error', '']]);
   const unread = { ...set, children: [set.children[0], { ...set.children[1], bom: { status: 'missing', components: [] } }] };
   assert.deepEqual(rulesOf(check(unread)), [['bom', 'unread', 'unverified', 'B']]);

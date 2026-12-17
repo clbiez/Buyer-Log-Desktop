@@ -20,7 +20,8 @@
  * Girdi sözleşmesi (normalize; ham PLM yanıtı buraya gelmez, adaptör üretir):
  *   model = {
  *     plmId, label, dims,                  // CP satırlarından (modelsFromRows)
- *     bom: { status: 'full'|'partial'|'missing', components: [BomComponent] },
+ *     bom: { status: 'full'|'partial'|'missing', components: [BomComponent],
+ *            fabricFields: true },         // yalnız canlı BOM okumasında
  *     general: { mainMaterialId, licenseBrandId, licenseCharacterId, rfIdTrimId, isSet },
  *     children: [{ part: 'A', plmId, label, general, bom }],   // yalnız takım
  *   }
@@ -32,6 +33,9 @@
  *   componentCode, componentName, mainCategoryName, categoryGroupName,
  *   categoryName, weight (gsm), compositionTypeNames[], labelPlacementName,
  *   isMain, description, prefix, gauge, quantity (=1, sarfiyat değildir).
+ *   fabricFields: true yalnız satırlar isMain/weight/compositionTypeNames ile
+ *   canlı okunduysa verilir. Yerel BOM deposu bu alanları tutmaz; o veriyle
+ *   Y1–Y3 "doğrulanamadı" döner, Y8 (RFID trimi) yine çalışır.
  *   library = { material: {[materialId]: Fabric}, trim: {[trimId]: TrimLike},
  *               embellishment: {[trimId]: TrimLike} } — PLM veri katmanının
  *     fabricById / trimById / embellishmentById çıktısı olduğu gibi:
@@ -457,18 +461,26 @@
     if (!general && unit.requireGeneral) out.push(finding('general', 'unread', 'unverified', part, {}));
     const bomReady = hasBom && status === 'full';
 
+    /* Y1–Y3 BOM satırının kumaş alanlarını (isMain, weight,
+       compositionTypeNames) ister. Bu alanlar yalnız canlı BOM okumasında
+       vardır (bom.fabricFields === true); yerel BOM deposu tutmaz. Okunmamış
+       alan "girilmemiş" sayılmaz: kural tek bir "doğrulanamadı" bulgusu verir. */
+    const fabricFieldsRead = bomReady && unit.bom.fabricFields === true;
+
     // Y1 — genel bilgideki ana kumaş = BOM'daki tek isMain Material satırı.
-    if (general && bomReady && !(unit.setParent && !idOf(general.mainMaterialId))) {
-      const mainId = idOf(general.mainMaterialId);
+    const y1Applies = Boolean(general && bomReady && !(unit.setParent && !idOf(general.mainMaterialId)));
+    const mainId = y1Applies ? idOf(general.mainMaterialId) : '';
+    if (y1Applies && !mainId) out.push(finding('Y1', 'general-missing', 'error', part, { fixIn: ['general'] }));
+    else if (y1Applies && fabricFieldsRead) {
       const mains = materials.filter(component => component.isMain === true);
-      if (!mainId) out.push(finding('Y1', 'general-missing', 'error', part, { fixIn: ['general'] }));
-      else if (!mains.length) out.push(finding('Y1', 'bom-main-missing', 'error', part, { expected: mainId, fixIn: ['bom'] }));
+      if (!mains.length) out.push(finding('Y1', 'bom-main-missing', 'error', part, { expected: mainId, fixIn: ['bom'] }));
       else if (mains.length > 1) out.push(finding('Y1', 'bom-main-multiple', 'error', part, { expected: mainId, actual: mains.map(item => idOf(item.componentId)), fixIn: ['bom'] }));
       else if (idOf(mains[0].componentId) !== mainId) out.push(finding('Y1', 'mismatch', 'error', part, { ...componentRef(mains[0]), expected: mainId, actual: idOf(mains[0].componentId), fixIn: ['general', 'bom'] }));
     }
+    if (bomReady && !fabricFieldsRead && (materials.length || mainId)) out.push(finding('bom', 'fabric-fields-unread', 'unverified', part, {}));
 
     // Y2 / Y3 — BOM'daki her kumaş satırında gsm ve kompozisyon girilmiş olmalı.
-    for (const component of materials) {
+    for (const component of fabricFieldsRead ? materials : []) {
       if (!positiveNumber(component.weight)) out.push(finding('Y2', 'gsm-missing', 'warning', part, { ...componentRef(component), fixIn: ['bom'] }));
       if (!hasCompositionNames(component.compositionTypeNames)) out.push(finding('Y3', 'composition-missing', 'warning', part, { ...componentRef(component), fixIn: ['bom'] }));
     }
