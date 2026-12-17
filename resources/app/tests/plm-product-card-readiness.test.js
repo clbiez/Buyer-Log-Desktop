@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const R = require('../public/plm-product-card-readiness.js');
 
 const complete = (extra = {}) => ({
-  rfIdTypeId: 3, rfIdTrimId: 50, productMainDefinitionId: 12, licenseBrandId: 199, licenseCharacterId: null,
+  rfIdTypeId: 3, rfIdTrimId: 50, productMainDefinitionId: 12, licenseCharacterId: null,
   ceSignId: 1, rfIdFeatureIds: [2], washInformationId: 7, labelSilhouetteValueId: 4,
   isHasSideSeams: false, isHasWaistBandOrBelt: true, isMetalDetectorExempt: false,
   productMainDefinitionStatusId: 2, blockFitId: 9, fitThreeDimensionValueId: 5, ipStateId: 4,
@@ -38,7 +38,7 @@ test('the list is shown before stage 5 and when the stage is unknown, hidden fro
 });
 
 test('a complete card is ready and lists nothing', () => {
-  const result = R.evaluate(complete(), { stageName: '3- Measurement Table Ready' });
+  const result = R.evaluate(complete(), { stageName: '3- Measurement Table Ready', licensed: false });
   assert.equal(result.ready, true);
   assert.equal(result.blocking, 0);
   assert.deepEqual(result.bySection, []);
@@ -81,17 +81,32 @@ test('IP status must be IP4-Approved (4)', () => {
 });
 
 test('license character is required only for licensed models; unknown licence is unverifiable', () => {
-  assert.equal(statusOf(R.evaluate(complete({ licenseBrandId: 10 })), 'licenseCharacterId'), 'missing');
-  assert.equal(statusOf(R.evaluate(complete({ licenseBrandId: 10, licenseCharacterId: 31 })), 'licenseCharacterId'), 'ok');
-  const unknown = R.evaluate(complete({ licenseBrandId: null }));
+  assert.equal(statusOf(R.evaluate(complete(), { licensed: true }), 'licenseCharacterId'), 'missing');
+  assert.equal(statusOf(R.evaluate(complete({ licenseCharacterId: 31 }), { licensed: true }), 'licenseCharacterId'), 'ok');
+  assert.equal(statusOf(R.evaluate(complete(), { licensed: false }), 'licenseCharacterId'), 'notRequired');
+  const unknown = R.evaluate(complete());
   assert.equal(statusOf(unknown, 'licenseCharacterId'), 'unverified');
   assert.equal(unknown.ready, false);
   assert.equal(unknown.blocking, 0);
   assert.equal(unknown.unverified, 1);
 });
 
+test('fields of a PLM section that could not be read are unverifiable, not missing', () => {
+  const result = R.evaluate(complete({ ceSignId: null, ipStateId: null }), { licensed: false, unreadSources: ['other'] });
+  assert.equal(statusOf(result, 'ceSignId'), 'unverified');
+  assert.equal(statusOf(result, 'washInformationId'), 'unverified');
+  assert.equal(statusOf(result, 'ipStateId'), 'missing');
+  assert.equal(result.ready, false);
+  assert.deepEqual(R.SECTION_SOURCE, { general: 'general', extra: 'other', measurement: 'size', fmh: 'fmh' });
+});
+
+test('the readiness module holds no licence rule of its own', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/plm-product-card-readiness.js'), 'utf8');
+  assert.doesNotMatch(source, /\b199\b|licenseBrandId|licenceState/);
+});
+
 test('missing fields are grouped by PLM section in tab order with the PLM screen label', () => {
-  const result = R.evaluate(complete({ ipStateId: null, blockFitId: null, ceSignId: null, rfIdTypeId: null }));
+  const result = R.evaluate(complete({ ipStateId: null, blockFitId: null, ceSignId: null, rfIdTypeId: null }), { licensed: false });
   assert.deepEqual(result.bySection.map(group => group.section), ['general', 'extra', 'measurement', 'fmh']);
   assert.deepEqual(result.bySection.map(group => group.items.map(item => item.label)), [['RFID Type'], ['CE Marking'], ['Block Fit'], ['IP Status']]);
   assert.deepEqual(result.bySection[3].label, { tr: 'FMH Information', en: 'FMH Information' });

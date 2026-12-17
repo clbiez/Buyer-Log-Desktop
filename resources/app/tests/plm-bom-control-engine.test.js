@@ -180,9 +180,24 @@ const trim = (id, extra = {}) => ({ componentType: TRIM, componentId: id, compon
 const emb = (id, extra = {}) => ({ componentType: EMB, componentId: id, componentName: 'Print ' + id, mainCategoryName: 'Embellishment', categoryGroupName: 'Artwork', categoryName: 'Print', quantity: 1, ...extra });
 const general = (extra = {}) => ({ mainMaterialId: 1, licenseBrandId: UNLICENSED, licenseCharacterId: null, rfIdTrimId: 50, isSet: false, ...extra });
 
+/* PLM veri katmanının lisans modülü (resolveLicense / isNoLicenseBrand / STATUS)
+   sözleşmesinin sentetik test dublörü; lisanssız kuralı motorda değil burada. */
+const STATUS = Object.freeze({ RESOLVED: 'resolved', UNLICENSED: 'unlicensed', NEEDS_CHARACTER: 'needs-character', MISSING: 'missing', UNAVAILABLE: 'unavailable' });
+const licenceApi = {
+  STATUS,
+  isNoLicenseBrand: brandId => Number(brandId) === UNLICENSED,
+  resolveLicense(general) {
+    if (!general) return { status: STATUS.UNAVAILABLE };
+    if (general.licenseBrandId == null) return { status: STATUS.MISSING };
+    if (Number(general.licenseBrandId) === UNLICENSED) return { status: STATUS.UNLICENSED };
+    return { status: general.licenseCharacterId == null ? STATUS.NEEDS_CHARACTER : STATUS.RESOLVED };
+  },
+};
+const fabricDetail = (rates, extra = {}) => ({ workflowStatusId: APPROVED, materialCompositionList: rates.map((rate, i) => ({ compositionTypeName: 'Fibre ' + i, rate })), ...extra });
+
 function library(extra = {}) {
   return {
-    material: { 1: { workflowStatusId: APPROVED, compositions: [{ name: 'Cotton', percent: 95 }, { name: 'Elastane', percent: 5 }] }, 2: { workflowStatusId: APPROVED, compositions: [{ name: 'Cotton', percent: 100 }] }, ...(extra.material || {}) },
+    material: { 1: fabricDetail([95, 5]), 2: fabricDetail([100]), ...(extra.material || {}) },
     trim: { 50: { workflowStatusId: APPROVED }, 51: { workflowStatusId: APPROVED }, ...(extra.trim || {}) },
     embellishment: { 70: { workflowStatusId: APPROVED, graphicApprovalStatusId: GRAPHIC_OK, licenseBrandId: BRAND }, 71: { workflowStatusId: APPROVED, graphicApprovalStatusId: GRAPHIC_OK, licenseBrandId: null }, ...(extra.embellishment || {}) },
   };
@@ -192,7 +207,7 @@ const single = (components, generalExtra = {}, status = 'full') => ({ plmId: '50
 const cleanComponents = () => [mat(1, { isMain: true }), mat(2), trim(50), trim(51)];
 const rulesOf = result => result.findings.map(item => [item.rule, item.kind, item.severity, item.part]);
 function check(modelValue, options = {}) {
-  return E.integrityOf(modelValue, { library: library(options.library), approval: options.approval === undefined ? approval : options.approval });
+  return E.integrityOf(modelValue, { library: library(options.library), approval: options.approval === undefined ? approval : options.approval, licence: options.licence === undefined ? licenceApi : options.licence });
 }
 
 test('a consistent unlicensed model with approved library records has no integrity findings', () => {
@@ -225,10 +240,10 @@ test('Y2 / Y3: every material row needs gsm and composition', () => {
 });
 
 test('Y4: fabric composition percentages must add up to 100', () => {
-  const off = check(single(cleanComponents()), { library: { material: { 2: { workflowStatusId: APPROVED, compositions: [{ name: 'Cotton', percent: 60 }, { name: 'Polyester', percent: 35 }] } } } });
+  const off = check(single(cleanComponents()), { library: { material: { 2: fabricDetail([60, 35]) } } });
   assert.deepEqual(rulesOf(off), [['Y4', 'composition-total', 'error', '']]);
   assert.equal(off.findings[0].actual, 95);
-  const rounding = check(single(cleanComponents()), { library: { material: { 2: { workflowStatusId: APPROVED, compositions: [{ percent: 33.335 }, { percent: 33.33 }, { percent: 33.33 }] } } } });
+  const rounding = check(single(cleanComponents()), { library: { material: { 2: fabricDetail([33.335, 33.33, 33.33]) } } });
   assert.deepEqual(rounding.findings, []);
   const unread = check(single(cleanComponents()), { library: { material: { 2: { workflowStatusId: APPROVED } } } });
   assert.deepEqual(rulesOf(unread), [['Y4', 'composition-unread', 'unverified', '']]);
@@ -245,6 +260,11 @@ test('Y5: library records must be approved; unknown approval values are reported
   assert.deepEqual(rulesOf(unknown), [['Y5', 'approval-values-unknown', 'unverified', '']]);
   assert.deepEqual(unknown.findings[0].componentIds, ['1', '2', '50', '51']);
 
+  // Detayda iş akışı durumu yoksa (kumaş detayı bu alanı taşımayabilir) onaysız sayılmaz.
+  const noStatus = check(single(cleanComponents()), { library: { material: { 2: fabricDetail([100], { workflowStatusId: null }) } } });
+  assert.deepEqual(rulesOf(noStatus), [['Y5', 'workflow-unread', 'unverified', '']]);
+  assert.deepEqual(noStatus.findings[0].componentIds, ['2']);
+
   // Aynı kayıt iki satırda olsa da bir kez değerlendirilir; okunamayan detay ayrı bildirilir.
   const missing = check(single([...cleanComponents(), mat(2), trim(99)]));
   assert.deepEqual(rulesOf(missing), [['library', 'detail-unread', 'unverified', '']]);
@@ -252,7 +272,7 @@ test('Y5: library records must be approved; unknown approval values are reported
 });
 
 test('Y6: a licensed model needs approved graphics; unknown approval values are unverifiable', () => {
-  const licensed = { licenseBrandId: BRAND };
+  const licensed = { licenseBrandId: BRAND, licenseCharacterId: 31 };
   assert.deepEqual(check(single([...cleanComponents(), emb(70)], licensed)).findings, []);
   const waiting = check(single([...cleanComponents(), emb(70)], licensed), { library: { embellishment: { 70: { workflowStatusId: APPROVED, graphicApprovalStatusId: GRAPHIC_WAIT, licenseBrandId: BRAND } } } });
   assert.deepEqual(rulesOf(waiting), [['Y6', 'graphic-not-approved', 'error', '']]);
@@ -264,20 +284,36 @@ test('Y6: a licensed model needs approved graphics; unknown approval values are 
 });
 
 test('Y7: a print licence brand must match the model licence brand', () => {
-  const other = check(single([...cleanComponents(), emb(70)], { licenseBrandId: OTHER_BRAND }));
+  const other = check(single([...cleanComponents(), emb(70)], { licenseBrandId: OTHER_BRAND, licenseCharacterId: 31 }));
   assert.deepEqual(rulesOf(other), [['Y7', 'licence-brand-mismatch', 'error', '']]);
   assert.equal(other.findings[0].expected, String(OTHER_BRAND));
   assert.equal(other.findings[0].actual, String(BRAND));
   // Lisanssız modelde lisanslı baskı da uyuşmazlıktır.
-  assert.deepEqual(rulesOf(check(single([...cleanComponents(), emb(70)]))), [['Y7', 'licence-brand-mismatch', 'error', '']]);
-  // Markasız baskı ya da lisanssız (199) baskı uyuşmazlık değildir.
-  assert.deepEqual(check(single([...cleanComponents(), emb(71)], { licenseBrandId: BRAND })).findings, []);
+  const onUnlicensed = check(single([...cleanComponents(), emb(70)]));
+  assert.deepEqual(rulesOf(onUnlicensed), [['Y7', 'licence-brand-mismatch', 'error', '']]);
+  assert.equal(onUnlicensed.findings[0].expected, '');
+  // Markasız baskı ya da lisanssız markalı baskı uyuşmazlık değildir; karakteri girilmemiş lisanslı model de lisanslıdır.
+  assert.deepEqual(check(single([...cleanComponents(), emb(71)], { licenseBrandId: BRAND, licenseCharacterId: null })).findings, []);
   assert.deepEqual(check(single([...cleanComponents(), emb(71)]), { library: { embellishment: { 71: { workflowStatusId: APPROVED, graphicApprovalStatusId: GRAPHIC_OK, licenseBrandId: UNLICENSED } } } }).findings, []);
   // Model lisansı girilmemişse Y6 / Y7 doğrulanamaz.
   assert.deepEqual(rulesOf(check(single([...cleanComponents(), emb(70)], { licenseBrandId: null }))), [
     ['Y6', 'model-licence-unknown', 'unverified', ''],
     ['Y7', 'model-licence-unknown', 'unverified', ''],
   ]);
+  // Lisans modülü verilmezse lisans kuralları uydurulmaz, doğrulanamaz.
+  assert.deepEqual(rulesOf(check(single([...cleanComponents(), emb(70)]), { licence: null })), [
+    ['Y6', 'licence-rule-unavailable', 'unverified', ''],
+    ['Y7', 'licence-rule-unavailable', 'unverified', ''],
+  ]);
+  assert.equal(E.licenceKind({ licenseBrandId: BRAND }, licenceApi), 'licensed');
+  assert.equal(E.licenceKind({ licenseBrandId: UNLICENSED }, licenceApi), 'unlicensed');
+  assert.equal(E.licenceKind({ licenseBrandId: null }, licenceApi), 'unknown');
+  assert.equal(E.licenceKind({ licenseBrandId: BRAND }, null), 'unavailable');
+});
+
+test('the engine holds no licence rule of its own', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'public/plm-bom-control-engine.js'), 'utf8');
+  assert.doesNotMatch(source, /\b199\b|No\s+Licen[cs]e|['"]999['"]/i);
 });
 
 test('Y8: the RFID trim in general information must be among the BOM trim rows', () => {
@@ -285,7 +321,7 @@ test('Y8: the RFID trim in general information must be among the BOM trim rows',
   // RFID trimi girilmemişse bu kural değil ürün kartı hazırlığı bildirir.
   assert.deepEqual(check(single([mat(1, { isMain: true }), mat(2), trim(51)], { rfIdTrimId: null })).findings, []);
   // Bir Material satırının id'si RFID trimiyle aynı olsa da Trim satırı sayılmaz.
-  assert.deepEqual(rulesOf(check(single([mat(1, { isMain: true }), mat(50), trim(51)]), { library: { material: { 50: { workflowStatusId: APPROVED, compositions: [{ percent: 100 }] } } } })), [['Y8', 'rfid-trim-missing', 'error', '']]);
+  assert.deepEqual(rulesOf(check(single([mat(1, { isMain: true }), mat(50), trim(51)]), { library: { material: { 50: fabricDetail([100]) } } })), [['Y8', 'rfid-trim-missing', 'error', '']]);
 });
 
 test('an unread BOM or general information is unverifiable, never reported as a defect', () => {
@@ -298,7 +334,7 @@ test('an unread BOM or general information is unverifiable, never reported as a 
 test('Y9: set parts are checked one by one and findings carry the part label', () => {
   const set = {
     plmId: '600', label: 'Synthetic set',
-    general: general({ isSet: true, mainMaterialId: null, licenseBrandId: BRAND, rfIdTrimId: 50 }),
+    general: general({ isSet: true, mainMaterialId: null, licenseBrandId: BRAND, licenseCharacterId: 31, rfIdTrimId: 50 }),
     children: [
       { part: 'A', plmId: '601', general: general({ mainMaterialId: 1, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', components: [mat(1, { isMain: true }), emb(70)] } },
       { part: 'B', plmId: '602', general: general({ mainMaterialId: 2, licenseBrandId: null, rfIdTrimId: null }), bom: { status: 'full', components: [mat(1, { isMain: true }), trim(50)] } },
@@ -326,7 +362,7 @@ test('analyzeIntegrity summarises per model, per rule and the approval configura
     single(cleanComponents()),
     { ...single([mat(1, { isMain: true, weight: null }), trim(51)]), plmId: '501' },
   ];
-  const result = E.analyzeIntegrity(models, { library: library(), approval: { libraryWorkflowIds: [APPROVED] } });
+  const result = E.analyzeIntegrity(models, { library: library(), approval: { libraryWorkflowIds: [APPROVED] }, licence: licenceApi });
   assert.equal(result.summary.checkedModels, 2);
   assert.equal(result.summary.flaggedModels, 1);
   assert.deepEqual(result.summary.byRule.Y2, { error: 0, warning: 1, unverified: 0 });

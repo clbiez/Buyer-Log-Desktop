@@ -32,21 +32,24 @@
  *   componentCode, componentName, mainCategoryName, categoryGroupName,
  *   categoryName, weight (gsm), compositionTypeNames[], labelPlacementName,
  *   isMain, description, prefix, gauge, quantity (=1, sarfiyat değildir).
- *   library = { material: {[id]: Detail}, trim: {...}, embellishment: {...} }
- *     Detail = { workflowStatusId, workflowStatusName,
- *                compositions: [{ name, percent }]          (yalnız kumaş)
- *                graphicApprovalStatusId, licenseBrandId     (yalnız baskı) }
+ *   library = { material: {[materialId]: Fabric}, trim: {[trimId]: TrimLike},
+ *               embellishment: {[trimId]: TrimLike} } — PLM veri katmanının
+ *     fabricById / trimById / embellishmentById çıktısı olduğu gibi:
+ *     Fabric.materialCompositionList[{ compositionTypeName, rate }];
+ *     TrimLike.workflowStatusId/Name, graphicApprovalStatusId/Name,
+ *     licenseBrandId/Name. Okunamayan kayıt sözlükte yer almaz.
  *   `is…` alanlarında null "girilmemiş"tir, false geçerli cevaptır.
+ *
+ * Lisans kuralı (lisanssız marka tanımı) bu dosyada YOKTUR: options.licence,
+ * PLM veri katmanının lisans modülünün (resolveLicense, isNoLicenseBrand,
+ * STATUS) kendisidir. Verilmezse lisans kuralları (Y6, Y7) doğrulanamadı döner.
  */
 (function (root, factory) {
   'use strict';
-  const licence = (typeof module === 'object' && module.exports)
-    ? require('./plm-licence-utils.js')
-    : root.BLPlmLicenceUtils;
-  const api = factory(licence);
+  const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BLPlmBomControlEngine = api;
-})(typeof window !== 'undefined' ? window : globalThis, function (licenceUtils) {
+})(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
   const SLOT_LEVELS = Object.freeze(['main', 'group', 'category']);
@@ -425,6 +428,16 @@
   function finding(rule, kind, severity, part, extra) {
     return { rule, kind, severity, part, ...extra };
   }
+  /* Lisans durumu PLM veri katmanının lisans modülünden okunur:
+     'licensed' | 'unlicensed' | 'unknown'. Modül verilmemişse 'unavailable'. */
+  function licenceKind(general, licenceApi) {
+    if (!licenceApi || typeof licenceApi.resolveLicense !== 'function') return 'unavailable';
+    const status = licenceApi.resolveLicense(general && typeof general === 'object' ? general : null).status;
+    const S = licenceApi.STATUS || {};
+    if (status === S.UNLICENSED) return 'unlicensed';
+    if (status === S.RESOLVED || status === S.NEEDS_CHARACTER) return 'licensed';
+    return 'unknown';
+  }
 
   /* Tek değerlendirme birimi: tekil model ya da takım parçası (veya takımın
      ana modeli). trimPool: Y8'de RFID triminin aranacağı Trim satırları. */
@@ -477,9 +490,10 @@
     // Y4 — kumaş detayındaki kompozisyon yüzdeleri toplamı %100.
     for (const { type, ref, detail } of library) {
       if (type !== 'material' || !detail) continue;
-      if (!Array.isArray(detail.compositions)) { out.push(finding('Y4', 'composition-unread', 'unverified', part, { ...ref })); continue; }
-      const total = detail.compositions.reduce((sum, item) => {
-        const value = Number(item && item.percent);
+      const list = detail.materialCompositionList;
+      if (!Array.isArray(list)) { out.push(finding('Y4', 'composition-unread', 'unverified', part, { ...ref })); continue; }
+      const total = list.reduce((sum, item) => {
+        const value = Number(item && item.rate);
         return Number.isFinite(value) ? sum + value : sum;
       }, 0);
       if (Math.abs(total - 100) > COMPOSITION_TOLERANCE) {
@@ -487,12 +501,16 @@
       }
     }
 
-    // Y5 — kütüphane kaydı (kumaş/trim/baskı) iş akışında onaylı.
+    // Y5 — kütüphane kaydı (kumaş/trim/baskı) iş akışında onaylı. Detayda iş
+    // akışı durumu yoksa (ör. kumaş detayı bu alanı taşımıyor) doğrulanamaz.
     const withDetail = library.filter(item => item.detail);
-    if (withDetail.length && !ctx.workflowApproved) {
-      out.push(finding('Y5', 'approval-values-unknown', 'unverified', part, { componentIds: withDetail.map(item => item.ref.componentId) }));
+    const withStatus = withDetail.filter(item => idOf(item.detail.workflowStatusId));
+    const withoutStatus = withDetail.filter(item => !idOf(item.detail.workflowStatusId));
+    if (withoutStatus.length) out.push(finding('Y5', 'workflow-unread', 'unverified', part, { componentIds: withoutStatus.map(item => item.ref.componentId) }));
+    if (withStatus.length && !ctx.workflowApproved) {
+      out.push(finding('Y5', 'approval-values-unknown', 'unverified', part, { componentIds: withStatus.map(item => item.ref.componentId) }));
     } else {
-      for (const { type, ref, detail } of withDetail) {
+      for (const { type, ref, detail } of withStatus) {
         const statusId = idOf(detail.workflowStatusId);
         if (!ctx.workflowApproved.has(statusId)) {
           out.push(finding('Y5', 'library-not-approved', 'warning', part, { ...ref, actual: statusId, actualName: clean(detail.workflowStatusName, 160), fixIn: [type === 'material' ? 'fabric' : type] }));
@@ -503,17 +521,19 @@
     // Y6 / Y7 — baskının grafik onayı ve lisans markası modelin lisansına uygun.
     const prints = library.filter(item => item.type === 'embellishment');
     const printsWithDetail = prints.filter(item => item.detail);
-    const modelBrand = idOf(unit.licenseBrandId);
-    const state = licenceUtils.licenceState(unit.licenseBrandId);
-    if (prints.length && unit.licenceUnread) {
-      // Lisansı belirleyecek genel bilgi okunamadı ('general' bulgusu yukarıda).
-    } else if (prints.length && state === 'unknown') {
-      out.push(finding('Y6', 'model-licence-unknown', 'unverified', part, { componentIds: prints.map(item => item.ref.componentId), fixIn: ['general'] }));
-      out.push(finding('Y7', 'model-licence-unknown', 'unverified', part, { componentIds: prints.map(item => item.ref.componentId), fixIn: ['general'] }));
+    const printIds = list => list.map(item => item.ref.componentId);
+    const kind = unit.licenceUnread ? 'unread' : licenceKind(unit.licenceGeneral, ctx.licence);
+    const modelBrand = idOf(unit.licenceGeneral && unit.licenceGeneral.licenseBrandId);
+    if (!prints.length || kind === 'unread') {
+      // Baskı yok ya da lisansı belirleyecek genel bilgi okunamadı ('general' bulgusu yukarıda).
+    } else if (kind === 'unavailable' || kind === 'unknown' || (kind === 'licensed' && !modelBrand)) {
+      const reason = kind === 'unavailable' ? 'licence-rule-unavailable' : 'model-licence-unknown';
+      out.push(finding('Y6', reason, 'unverified', part, { componentIds: printIds(prints), fixIn: ['general'] }));
+      out.push(finding('Y7', reason, 'unverified', part, { componentIds: printIds(prints), fixIn: ['general'] }));
     } else if (printsWithDetail.length) {
-      if (state === 'licensed') {
+      if (kind === 'licensed') {
         if (!ctx.graphicApproved) {
-          out.push(finding('Y6', 'approval-values-unknown', 'unverified', part, { componentIds: printsWithDetail.map(item => item.ref.componentId) }));
+          out.push(finding('Y6', 'approval-values-unknown', 'unverified', part, { componentIds: printIds(printsWithDetail) }));
         } else {
           for (const { ref, detail } of printsWithDetail) {
             const statusId = idOf(detail.graphicApprovalStatusId);
@@ -523,13 +543,12 @@
           }
         }
       }
-      const unlicensed = String(licenceUtils.UNLICENSED_BRAND_ID);
       for (const { ref, detail } of printsWithDetail) {
         const printBrand = idOf(detail.licenseBrandId);
-        // Lisans markası boş ya da lisanssız (199) baskı marka uyuşmazlığı değildir.
-        if (!printBrand || printBrand === unlicensed) continue;
-        if (printBrand !== modelBrand) {
-          out.push(finding('Y7', 'licence-brand-mismatch', 'error', part, { ...ref, expected: modelBrand, actual: printBrand, actualName: clean(detail.licenseBrandName, 200), fixIn: ['embellishment', 'general'] }));
+        // Markasız ya da lisanssız markalı baskı uyuşmazlık değildir (lisanssız kuralı veri katmanında).
+        if (!printBrand || ctx.licence.isNoLicenseBrand(detail.licenseBrandId, detail.licenseBrandName, detail.licenseBrandCode)) continue;
+        if (kind === 'unlicensed' || printBrand !== modelBrand) {
+          out.push(finding('Y7', 'licence-brand-mismatch', 'error', part, { ...ref, expected: kind === 'unlicensed' ? '' : modelBrand, actual: printBrand, actualName: clean(detail.licenseBrandName, 200), fixIn: ['embellishment', 'general'] }));
         }
       }
     }
@@ -547,6 +566,7 @@
   function integrityOf(model, options = {}) {
     const ctx = {
       library: options.library || null,
+      licence: options.licence && typeof options.licence.resolveLicense === 'function' && typeof options.licence.isNoLicenseBrand === 'function' ? options.licence : null,
       workflowApproved: approvalSet(options.approval && options.approval.libraryWorkflowIds),
       graphicApproved: approvalSet(options.approval && options.approval.graphicApprovalIds),
     };
@@ -555,7 +575,7 @@
     const findings = [];
     const isSet = children.length > 0 || (general && general.isSet === true);
     if (!isSet) {
-      findings.push(...checkUnit({ part: '', general, bom: model && model.bom, licenseBrandId: general && general.licenseBrandId, licenceUnread: !general, requireGeneral: true }, ctx));
+      findings.push(...checkUnit({ part: '', general, bom: model && model.bom, licenceGeneral: general, licenceUnread: !general, requireGeneral: true }, ctx));
     } else {
       // Y9 — takımda her parça ayrı denetlenir; parça lisansı boşsa ana modelinki geçerlidir.
       if (!children.length) findings.push(finding('Y9', 'set-children-missing', 'unverified', '', {}));
@@ -567,15 +587,16 @@
       const everyBomRead = children.length > 0 && children.every(child => bomStatusOf(child.bom) === 'full') && (!model.bom || bomStatusOf(model.bom) === 'full');
       // Ana model: kendi BOM'u verilmişse onu, RFID trimini bütün takımın Trim satırlarında arar.
       findings.push(...checkUnit({
-        part: '', general, bom: model.bom, licenseBrandId: general && general.licenseBrandId, licenceUnread: !general,
+        part: '', general, bom: model.bom, licenceGeneral: general, licenceUnread: !general,
         requireGeneral: true, setParent: true, trimPool: everyBomRead ? allTrims : null,
       }, ctx));
       for (const child of children) {
         const childGeneral = child.general && typeof child.general === 'object' ? child.general : null;
-        const brand = childGeneral && idOf(childGeneral.licenseBrandId) ? childGeneral.licenseBrandId : (general && general.licenseBrandId);
+        // Parçanın lisansı PLM'de girilmemişse ana modelinki geçerlidir.
+        const own = childGeneral && ['licensed', 'unlicensed'].includes(licenceKind(childGeneral, ctx.licence));
         findings.push(...checkUnit({
           part: clean(child.part, 20), general: childGeneral, bom: child.bom === undefined ? { status: 'missing' } : child.bom,
-          licenseBrandId: brand, licenceUnread: !childGeneral && !general, requireGeneral: true,
+          licenceGeneral: own ? childGeneral : (general || childGeneral), licenceUnread: !childGeneral && !general, requireGeneral: true,
         }, ctx));
       }
     }
@@ -614,6 +635,6 @@
   return Object.freeze({
     SLOT_LEVELS, MARKS, AUTO_COMMON_RATIO, MIN_AUTO_GROUP, BOM_STATUSES, RULES,
     slotOf, codeOf, normalizeMarks, bomStatus, aggregate, evaluate, analyze, buildTree, modelsFromRows,
-    integrityOf, analyzeIntegrity,
+    licenceKind, integrityOf, analyzeIntegrity,
   });
 });

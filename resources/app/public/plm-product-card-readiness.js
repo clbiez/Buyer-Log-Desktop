@@ -12,19 +12,21 @@
  * - `is…` alanlarında null "girilmemiş"tir (eksik); false geçerli cevaptır.
  * - Takımda liste yalnız ana model için hesaplanır (çağıranın kararı).
  *
- * Girdi: fields = PLM genel / ek / ölçü / FMH bilgisinin API alan adlarıyla
- * düz nesnesi (ör. { ceSignId: 3, isHasSideSeams: false, licenseBrandId: 199 }).
- * Lookup değeri { id, name } nesnesi olarak da gelebilir; id okunur.
+ * Girdi: fields = PLM veri katmanının model kartı bölümlerinin (general,
+ * other, size, fmh) API alan adlarıyla birleşik düz nesnesi (ör.
+ * { ceSignId: 3, isHasSideSeams: false }). Lookup değeri { id, name } nesnesi
+ * olarak da gelebilir; id okunur. Her alanın `source`'u kartın bölüm adıdır;
+ * options.unreadSources'taki (kartın errors anahtarları) bölümün alanları
+ * "eksik" değil "doğrulanamadı" sayılır.
+ * Lisans kuralı bu dosyada yoktur: options.licensed (true / false / null =
+ * bilinmiyor) çağırandan gelir (PLM veri katmanının lisans çözümü).
  */
 (function (root, factory) {
   'use strict';
-  const licence = (typeof module === 'object' && module.exports)
-    ? require('./plm-licence-utils.js')
-    : root.BLPlmLicenceUtils;
-  const api = factory(licence);
+  const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.BLPlmProductCardReadiness = api;
-})(typeof window !== 'undefined' ? window : globalThis, function (licenceUtils) {
+})(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
 
   const PRODUCT_CARD_STAGE = 5;
@@ -36,6 +38,9 @@
     fmh: Object.freeze({ tr: 'FMH Information', en: 'FMH Information' }),
   });
   const SECTION_ORDER = Object.freeze(['general', 'extra', 'measurement', 'fmh']);
+  /* PLM ekran bölümü → veri katmanı model kartı bölümü (GetStyleGeneralInformation = general,
+     GetStyleOtherInformation = other, GetStyleSizeInformation = size, GetStyleFMHInformation = fmh). */
+  const SECTION_SOURCE = Object.freeze({ general: 'general', extra: 'other', measurement: 'size', fmh: 'fmh' });
   const CHECKS = Object.freeze(['filled', 'answered', 'list', 'approved']);
   const STATUS_TEXT = Object.freeze({
     ok: Object.freeze({ tr: 'Tamam', en: 'OK' }),
@@ -122,7 +127,8 @@
     const section = SECTION_ORDER.includes(item.section) ? item.section : '';
     const check = CHECKS.includes(item.check) ? item.check : '';
     if (!id || !section || !check) return null;
-    const out = { id, section, label: clean(item.label, 160) || id, check };
+    const source = clean(item.source, 40) || SECTION_SOURCE[section];
+    const out = { id, section, source, label: clean(item.label, 160) || id, check };
     if (item.when === 'licensed') out.when = 'licensed';
     if (check === 'approved') {
       out.approvedIds = (Array.isArray(item.approvedIds) ? item.approvedIds : []).map(idOf).filter(Boolean);
@@ -142,10 +148,12 @@
       .filter(Boolean);
   }
 
-  function checkField(def, fields, licence) {
+  function checkField(def, fields, licensed, unread) {
     const value = fields[def.id];
-    const item = { id: def.id, section: def.section, label: def.label, check: def.check, status: 'ok', value: scalar(value) == null ? null : scalar(value) };
-    if (def.when === 'licensed' && licence === 'unlicensed') { item.status = 'notRequired'; return item; }
+    const item = { id: def.id, section: def.section, source: def.source, label: def.label, check: def.check, status: 'ok', value: scalar(value) == null ? null : scalar(value) };
+    if (def.when === 'licensed' && licensed === false) { item.status = 'notRequired'; return item; }
+    // Bölüm PLM'den okunamadıysa alanın boşluğu "eksik" kanıtı değildir.
+    if (unread.has(def.source)) { item.status = 'unverified'; return item; }
     if (def.check === 'answered') {
       if (answerOf(value) == null) item.status = 'missing';
     } else if (def.check === 'list') {
@@ -161,7 +169,7 @@
       item.status = 'missing';
     }
     // Lisans durumu bilinmiyorsa lisansa bağlı alan boşken eksik denemez.
-    if (def.when === 'licensed' && licence === 'unknown' && item.status === 'missing') item.status = 'unverified';
+    if (def.when === 'licensed' && licensed !== true && item.status === 'missing') item.status = 'unverified';
     return item;
   }
 
@@ -171,8 +179,9 @@
   function evaluate(fields, options = {}) {
     const source = fields && typeof fields === 'object' ? fields : {};
     const number = stageNumber(options.stageName);
-    const licence = licenceUtils.licenceState(scalar(source.licenseBrandId));
-    const items = resolveFields(options.requiredFields).map(def => checkField(def, source, licence));
+    const licensed = options.licensed === true ? true : options.licensed === false ? false : null;
+    const unread = new Set((Array.isArray(options.unreadSources) ? options.unreadSources : []).map(item => clean(item, 40)));
+    const items = resolveFields(options.requiredFields).map(def => checkField(def, source, licensed, unread));
     const blocking = items.filter(item => BLOCKING.includes(item.status)).length;
     const unverified = items.filter(item => item.status === 'unverified').length;
     const bySection = SECTION_ORDER.map(section => ({
@@ -184,7 +193,7 @@
       stage: { name: clean(options.stageName, 160), number, known: number != null },
       visible: number == null || number < PRODUCT_CARD_STAGE,
       ready: blocking === 0 && unverified === 0,
-      licence,
+      licensed,
       items,
       blocking,
       unverified,
@@ -193,7 +202,7 @@
   }
 
   return Object.freeze({
-    PRODUCT_CARD_STAGE, SECTIONS, SECTION_ORDER, STATUS_TEXT, DEFAULT_REQUIRED_FIELDS,
+    PRODUCT_CARD_STAGE, SECTIONS, SECTION_ORDER, SECTION_SOURCE, STATUS_TEXT, DEFAULT_REQUIRED_FIELDS,
     stageNumber, sortStages, resolveFields, evaluate,
   });
 });
