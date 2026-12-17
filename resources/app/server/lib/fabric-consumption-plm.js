@@ -20,11 +20,12 @@ const MAX_POMS = 400;
 const WIDTH_UOM_CM = 2; // [Muhtemel] 2026-12-17 canlı keşif: GetFabricById widthUOMId 2 = cm
 const WIDTH_ROLES = Object.freeze(['main', 'rib', 'bag']);
 
-/* Kumaş satırı tanıma plm-kumas özetiyle (public/plm-fabric-summary.js
-   isMaterialRow / isMain) aynı kuraldır: componentType "Material" kumaştır;
-   mainCategoryName (Knit/Woven) kumaşın TÜRÜdür, kumaş işareti değildir. O
-   modül main'e girince bu üç kural oradan alınmalı (tek yer). */
-const MAIN_PLACEMENT = /(^|[^A-Z])(MAIN FABRIC|ANA KUMAS)([^A-Z]|$)/; // i18n-ignore: PLM yerleşim adı
+/* Kumaş satırı tanıma, kumaş kimliği ve ana kumaş kuralı tek yerdedir: PLM
+   kumaş özeti (public/plm-fabric-summary.js isMaterialRow / materialIdOf /
+   isMain). componentType "Material" kumaştır; mainCategoryName (Knit/Woven)
+   kumaşın TÜRÜdür, kumaş işareti değildir. Burada yalnız sarfiyata özgü rol
+   önerisi (ribana, cep torbası) kalır. */
+const fabricSummary = require('../../public/plm-fabric-summary.js');
 const RIB_FABRIC = /\brib\b|\d\s*[*x]\s*\d\s*rib|ribana|kaşkorse|kaskorse/i; // i18n-ignore: PLM kumaş adı
 const POCKET_USE = /\bcep\b|torba|pocket/i; // i18n-ignore: PLM kullanım yeri metni
 
@@ -82,7 +83,11 @@ async function resolveModel(api, plmId, requestedStyleId, deps) {
 /* Temel katmanın measurementDetail / patternMeasurementDetail çıktısı →
    motorun ölçü tablosu { baseSize, sizes[], poms[{ key, code, name, values }] }.
    POM'lar sequence sırasında; silinmiş ve pasif beden hücreleri alınmaz; boş
-   hücre null kalır (sıfır sayılmaz). Ölçü yoksa null. */
+   hücre null kalır (sıfır sayılmaz). Ölçü yoksa null.
+   plm-measurement-table styleTable/patternTable üstüne bilerek ALINMADI
+   (2026-12-17 ölçüm): çağrı başına 2–2,5× yavaş ve satır anahtarı/beden
+   listesi farklı (smp: öneki, kalıpta kod#sıra, yalnız silinmiş hücreli beden
+   düşer); motor girdisi değişeceği için uyum katmanı gerekirdi. */
 function chartFromDetail(detail, { baseSizeCode = '' } = {}) {
   if (!detail || !Array.isArray(detail.poms) || !detail.poms.length) return null;
   const passive = new Set(list(detail.passiveProductSizeIds).map(String));
@@ -119,25 +124,26 @@ function chartFromDetail(detail, { baseSizeCode = '' } = {}) {
    Her Material satırı listelenir; türü Knit/Woven değilse construction boş
    kalır ve istemci "tür tanınmadı" uyarısı gösterir (sessizce düşmez).
    Rol yalnız öneridir:
-     main → isMain ya da yerleşim "Main Fabric / Ana Kumaş"
+     main → PLM kumaş özetinin isMain kuralı (bayrak ya da "Main Fabric / Ana Kumaş" yerleşimi)
      rib  → kategori/ad ribana, kaşkorse ya da "rib" (kol ucu, etek ucu, yaka)
      bag  → kullanım yeri cep/torba
      other→ diğerleri (ense biyesi, farklı renk kol …) */
 function fabricLines(components) {
   const lines = [];
   for (const item of list(components)) {
-    if (!item || typeof item !== 'object' || fold(item.componentType) !== 'MATERIAL') continue;
+    if (!fabricSummary.isMaterialRow(item)) continue;
     const category = fold(item.mainCategoryName);
     const construction = category === 'KNIT' ? 'knit' : category === 'WOVEN' ? 'woven' : '';
     const categoryName = text(item.categoryName, 160);
     const name = text(item.componentName, 300);
     const usage = text(item.description, 300);
-    const isMain = item.isMain === true || MAIN_PLACEMENT.test(fold(item.labelPlacementName));
+    const isMain = fabricSummary.isMain(item);
     const role = isMain ? 'main'
       : RIB_FABRIC.test(`${categoryName} ${name}`) ? 'rib'
         : POCKET_USE.test(usage) ? 'bag'
           : 'other';
-    const materialId = positiveId(item.library && item.library.materialId) || positiveId(item.componentId);
+    // Kütüphane okuması (GetFabricById) yalnız pozitif sayısal kimlikle yapılır.
+    const materialId = positiveId(fabricSummary.materialIdOf(item));
     lines.push({
       materialId: materialId ? String(materialId) : '',
       componentCode: text(item.componentCode, 120),

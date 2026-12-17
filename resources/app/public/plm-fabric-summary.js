@@ -245,6 +245,7 @@
     canonicalId: canonicalId,
     materialIdOf: materialIdOf,
     isMaterialRow: isMaterialRow,
+    isMain: isMain,
     normalizeRow: normalizeRow,
     summarize: summarize,
     roleLabel: roleLabel,
