@@ -17,7 +17,10 @@ test('Season Funnel is a lazy Collection tool with TR/EN labels', () => {
   assert.match(tools, /data-i18n-tr="Sezon Hunisi" data-i18n-en="Season Funnel"/);
   assert.equal((html.match(/data-plm-season-funnel/g) || []).length, 1, 'yalnız Koleksiyon Araçlar menüsünde');
   assert.doesNotMatch(html, /<script[^>]+src="plm-season-funnel/);
-  assert.doesNotMatch(html, /plm-season-funnel\.css/);
+  // Stil açılışta yüklenmez; tembel yükleyici yalnız index'teki şablon konumunu kullanır
+  // (konum yoksa özellik "stil konumu bulunamadı" hatasıyla açılmaz).
+  assert.doesNotMatch(html, /<link[^>]+plm-season-funnel\.css/);
+  assert.equal((html.match(/<template data-bl-style="plm-season-funnel\.css"/g) || []).length, 1);
 
   const perf = read('public/perf-runtime.js');
   // Saf motor görünümden ÖNCE yüklenir.
