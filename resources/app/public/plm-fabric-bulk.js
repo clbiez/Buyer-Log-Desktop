@@ -38,6 +38,12 @@
 
   function clean(value) { return String(value == null ? '' : value).replace(/\s+/g, ' ').trim(); }
   function seasonKey(value) { return clean(value).toLocaleUpperCase('tr-TR'); }
+  /* Sıralama karşılaştırıcıları bir kez kurulur (her karşılaştırmada
+     localeCompare seçeneklerini yeniden çözmek büyük listede pahalıdır). */
+  var NUMERIC = new Intl.Collator('en', { numeric: true });
+  var TURKISH = new Intl.Collator('tr');
+  function compareId(a, b) { return NUMERIC.compare(a, b); }
+  function compareText(a, b) { return TURKISH.compare(a, b); }
 
   /* PLM ID: kanonik pozitif tam sayı metni ("_123", "123.0", "000123" → "123"). */
   function plmIdOf(value) {
@@ -84,9 +90,13 @@
       if (!models.has(id)) models.set(id, { plmId: id, label: '', seasons: new Map(), collectionQty: emptyQty(), ordersQty: emptyQty() });
       return models.get(id);
     }
+    // Sezon değerleri azdır: anahtar (yerel büyük harf, pahalı) değer başına bir kez.
+    var seasonPairs = new Map();
     function addSeason(target, value) {
-      var key = seasonKey(value);
-      if (key && !target.seasons.has(key)) target.seasons.set(key, clean(value));
+      var raw = value == null ? '' : String(value);
+      var pair = seasonPairs.get(raw);
+      if (!pair) { pair = [seasonKey(raw), clean(raw)]; seasonPairs.set(raw, pair); }
+      if (pair[0] && !target.seasons.has(pair[0])) target.seasons.set(pair[0], pair[1]);
     }
     (Array.isArray(collection) ? collection : []).forEach(function (row) {
       var id = plmIdOf(row && row.plmId);
@@ -124,6 +134,7 @@
     var bomOf = bomLookup(source.boms);
     var models = collectModels(source.collection, source.orders);
     var groups = new Map();
+    var seasonsByModel = new Map(); // plmId → [[anahtar, görünen]]: anahtar model başına bir kez
     var stats = { models: 0, modelsWithoutBom: 0, modelsWithoutFabric: 0 };
 
     models.forEach(function (model) {
@@ -133,6 +144,9 @@
       if (!Array.isArray(rows)) { stats.modelsWithoutBom += 1; return; }
       var fabrics = summary.summarize(rows).items.filter(function (item) { return item.materialId; });
       if (!fabrics.length) { stats.modelsWithoutFabric += 1; return; }
+      var seasonPairs = Array.from(model.seasons);
+      seasonsByModel.set(model.plmId, seasonPairs);
+      var seasonValues = seasonPairs.map(function (pair) { return pair[1]; });
       fabrics.forEach(function (item) {
         if (!groups.has(item.materialId)) {
           groups.set(item.materialId, {
@@ -154,7 +168,7 @@
           label: model.label,
           role: item.role,
           usages: item.usages.slice(),
-          seasons: Array.from(model.seasons.values()),
+          seasons: seasonValues.slice(),
           collectionQty: model.collectionQty,
           ordersQty: model.ordersQty,
         });
@@ -163,12 +177,12 @@
 
     var list = Array.from(groups.values()).map(function (entry) {
       var collectionQty = emptyQty(), ordersQty = emptyQty(), seasons = new Map();
-      entry.models.sort(function (a, b) { return a.plmId.localeCompare(b.plmId, 'en', { numeric: true }); });
+      entry.models.sort(function (a, b) { return compareId(a.plmId, b.plmId); });
       entry.models.forEach(function (model) {
         mergeQty(collectionQty, model.collectionQty);
         mergeQty(ordersQty, model.ordersQty);
-        model.seasons.forEach(function (season) {
-          var key = seasonKey(season);
+        seasonsByModel.get(model.plmId).forEach(function (pair) {
+          var key = pair[0], season = pair[1];
           // Sezon filtresinde kırılım yalnız seçili sezonları gösterir.
           if (filter.size && !filter.has(key)) return;
           if (!seasons.has(key)) seasons.set(key, { season: season, modelCount: 0, collectionQty: emptyQty(), ordersQty: emptyQty() });
@@ -185,13 +199,13 @@
       entry.modelCount = entry.models.length;
       entry.collectionQty = collectionQty;
       entry.ordersQty = ordersQty;
-      entry.seasons = Array.from(seasons.values()).sort(function (a, b) { return a.season.localeCompare(b.season, 'tr'); });
+      entry.seasons = Array.from(seasons.values()).sort(function (a, b) { return compareText(a.season, b.season); });
       entry.opportunity = entry.modelCount >= minModels;
       return entry;
     }).sort(function (a, b) {
       return b.modelCount - a.modelCount
         || (b.collectionQty.total || 0) - (a.collectionQty.total || 0)
-        || a.materialId.localeCompare(b.materialId, 'en', { numeric: true });
+        || compareId(a.materialId, b.materialId);
     });
 
     return {
@@ -210,7 +224,7 @@
     collectModels(source.collection, source.orders).forEach(function (model) {
       model.seasons.forEach(function (value, key) { if (!seen.has(key)) seen.set(key, value); });
     });
-    return Array.from(seen.values()).sort(function (a, b) { return a.localeCompare(b, 'tr'); });
+    return Array.from(seen.values()).sort(compareText);
   }
 
   /* "Bu kumaşı kullanan diğer modeller": PLM fabricWhereUsed cevabının
@@ -253,7 +267,7 @@
     var totalStyleCount = Number(source.totalStyleCount);
     return {
       rows: rows,
-      seasons: Array.from(seasons.values()).sort(function (a, b) { return a.localeCompare(b, 'tr'); }),
+      seasons: Array.from(seasons.values()).sort(compareText),
       plmQuantity: known.length ? known.reduce(function (sum, row) { return sum + row.plmQuantity; }, 0) : null,
       unknownQuantityRows: rows.length - known.length,
       inBlCount: rows.filter(function (row) { return row.inBl; }).length,

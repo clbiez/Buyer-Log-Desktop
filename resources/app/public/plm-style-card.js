@@ -336,6 +336,7 @@
       licenseLine(state),
       childrenSection(state),
       swatchesSection(state),
+      fabricSlot(state),
     ].join('');
     handle.body.querySelectorAll('[data-card-take]').forEach(button => {
       button.onclick = () => { takePlmValue(state, button.dataset.cardTake); renderCard(state, handle); };
@@ -361,6 +362,18 @@
     if (addChildren) addChildren.onclick = () => addToCollection([...state.children], { button: addChildren }).then(result => {
       if (result && result.ok) { state.children.clear(); renderCard(state, handle); }
     });
+    global.BLPlmFabricCard?.bind(handle.body, state);
+  }
+
+  /* Kumaş bölümü (özet + kullanan modeller) plm-fabric-card.js'tedir: ayrı
+     tembel grup, yalnız satır kartında ve kart PLM'den okunduktan sonra. */
+  function fabricSlot(state) {
+    return state.mode === 'row' ? `<div data-fabric-slot>${global.BLPlmFabricCard?.section(state) || ''}</div>` : '';
+  }
+  function loadFabrics(state, handle, fresh) {
+    Promise.resolve(global.BLPerf?.ensureFeature?.('plmFabric'))
+      .then(() => { if (!handle.closed) return global.BLPlmFabricCard?.load(state, handle.body, fresh); })
+      .catch(error => { if (!handle.closed) toast(L('Kumaş bölümü yüklenemedi: ', 'The fabric section could not be loaded: ') + (error && error.message || String(error))); });
   }
 
   async function addToCollection(codes, options = {}) {
@@ -410,6 +423,7 @@
           : (pending && !canEditRow(currentRow(state.rowId)) ? L('Bu satırda düzenleme yetkiniz yok; boş alanlar doldurulmadı.', 'You cannot edit this row; empty fields were not filled.') : '');
         setSubtitle(handle, card);
         renderCard(state, handle);
+        loadFabrics(state, handle, fresh);
       } catch (error) {
         if (!handle.closed) showBusy(handle, errorText(error));
       } finally {
@@ -498,7 +512,7 @@
     return handle;
   }
 
-  const api = { openForRow, openAddByCode, errorText };
+  const api = { openForRow, openAddByCode, errorText, openModal };
   global.BLPlmStyleCard = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
