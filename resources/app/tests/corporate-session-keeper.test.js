@@ -151,6 +151,7 @@ test('server status reports rejected and expired CoreNectum tokens', () => {
 test('CoreNectum 401 marks the token generation as rejected (no token value exposed)', () => {
   const client = read('server/lib/corenectum-api-client.js');
   assert.match(client, /settings\.markTokenRejected\(generation\)/);
+  assert.match(read('server/lib/plm/plm-client.js'), /settings\.markTokenRejected\(generation\)/);
   assert.doesNotMatch(read('server/lib/corenectum-api-settings.js'), /rejected:[^\n]*getToken\(/);
 });
 

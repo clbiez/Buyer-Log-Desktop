@@ -694,6 +694,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-data-layer-card-licence",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "PLM kartı, PLM koduyla ekleme ve PLM'den lisans",
+        "en": "PLM card, add by PLM code and licence from PLM"
+      },
+      "body": {
+        "tr": "Koleksiyon'da satıra sağ tıklayıp “PLM Kartı”nı açın: sezon, hat, MAG, ürün ana tanım, fit ve ERP kodu PLM ile karşılaştırılır. Buyer Log'da boş olan alanlar PLM'den doldurulur (geri alınabilir). Farklı bir değer girdiyseniz değeriniz değişmez; “BL'de X, PLM'de Y” uyarısı ve “PLM değerini al” düğmesi görünür. Kartta renk seçenekleri renk ailesine göre gruplu görünür; renk kodu olmayan renkler gri çip ve kodla gösterilir. “PLM'den yenile” kartı PLM'den yeniden okur. PLM Senkronu menüsündeki “PLM Koduyla Ekle” modeli PLM kodunu yazarak Koleksiyon'a ekler; set modellerin alt modelleri isteğe bağlı eklenir. İçe aktarmada lisans artık model adından tahmin edilmez, PLM'deki lisans markası ve karakterinden alınır. Lisanssız modellerde soru sorulmaz. Yalnız markası olup karakteri boş modellerde PLM'in karakter listesinden seçim istenir. PLM'e ulaşılamazsa mevcut lisans sorusu aynen çalışır. PLM'den yalnız okunur; PLM'de hiçbir değer değiştirilmez.",
+        "en": "Right-click a row in Collection and open “PLM card”: season, line, MAG, product main definition, fit and ERP code are compared with PLM. Fields that are empty in Buyer Log are filled from PLM (can be undone). If you entered a different value, your value is kept; a “BL has X, PLM has Y” warning and a “Use PLM value” button appear. The card shows colour options grouped by colour family; colours without a colour code show as a grey chip with their code. “Refresh from PLM” reads the card from PLM again. “Add by PLM Code” in the PLM Sync menu adds a style to Collection by typing its PLM code; sub-styles of set styles can be added too. On import the licence is no longer guessed from the style name; it comes from the licence brand and character in PLM. Unlicensed styles ask nothing. Only styles with a brand but no character ask you to choose from the PLM character list. If PLM cannot be reached, the existing licence question works as before. PLM is only read; nothing is changed in PLM."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

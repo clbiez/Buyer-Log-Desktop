@@ -1,0 +1,276 @@
+# PLM veri katmanı (server/lib/plm)
+
+> Bu dosyanın `main` dalında bulunması **"PLM temeli birleşti"** işaretidir.
+> PLM'den okuyan her yeni özellik bu katmanın fetcher'larını kullanır; CoreNectum'a
+> doğrudan `fetch` yazılmaz, yeni bir HTTP istemcisi açılmaz.
+>
+> Bu belgede gerçek değer yoktur: kodlar, adlar ve örnekler uydurmadır. Depo
+> herkese açıktır; gerçek model/kumaş/tedarikçi kodu, kişi adı veya PLM yanıtı
+> commit edilmez.
+
+## 1 · Mimari
+
+```
+public/*  ──HTTP──▶  server/routes/plm-data-routes.js   (yetki + girdi + yanıt)
+                              │
+                              ▼
+                     server/lib/plm/index.js            (tek giriş: require('./lib/plm'))
+                       ├─ plm-endpoints.js   uç nokta kaydı + ALLOWED_ENDPOINTS + salt-okuma bekçisi
+                       ├─ plm-client.js      tek HTTP istemcisi (iki şerit, önbellek, hata/zaman aşımı)
+                       ├─ plm-normalize.js   saf normalize kuralları
+                       ├─ plm-fetchers.js    uç başına fetcher + normalize edici
+                       ├─ plm-license.js     lisans çözümü (saf)
+                       └─ plm-style-card.js  model kartı toplayıcısı (A,B,C,D,E,G,renk)
+```
+
+- **Yalnız okuma.** Kayıttaki her eylem `Get…` ile başlar. `assertReadOnlyRegistry()`
+  modül yüklenirken çalışır; `Create/Update/Delete/Save/Set/Assign/Publish/Bulk/Run…`
+  adlı bir uç eklenirse uygulama açılmaz. Adı yazma fiiliyle başlayan iki eski
+  **okuma** ucu sabit istisnadır (`LEGACY_WRITE_NAMED_READS`):
+  `ReportOperations/CreateTechnicalSheetReport` (PDF rapor üretir, PLM verisini
+  değiştirmez) ve `StyleMainInformation/SetStyleChildStyleColorAssociation`
+  (GET; "Set" = set ürün). Bu listeye ekleme yapılmaz.
+- **Kimlik doğrulama.** Bearer token yalnız sunucu RAM'indedir
+  (`corenectum-api-settings`). 401/403 o anki token kuşağını reddedilmiş işaretler
+  (`markTokenRejected(generation)`); hata nesnesi token değeri taşımaz.
+- **İki şerit.**
+  - *Sıralı şerit* (`client.call`, eşzamanlılık **1**): yeni fetcher'lar. Aynı anahtarlı
+    eşzamanlı çağrılar tek isteği paylaşır. PLM'yi boğmamak için bilinçli olarak sıralıdır.
+  - *Toplu şerit* (`client.postJson/getJson/postBuffer`, üst sınır **8**): mevcut toplu
+    hatlar (Style List partileri, görseller, istek listesi, teknik föy). Kendi ölçülmüş
+    eşzamanlılıklarını korurlar (Style List 3, görsel 5, istek 5); sınır yalnız iş
+    çakıştığında devreye girer. Aynı eşzamanlı okuma tek isteğe katılır (sahip, token,
+    dil, gövde, sorgu, zaman aşımı ve yeniden deneme anahtarın parçasıdır); ikili rapor
+    asla paylaşılmaz. Yanıt önbelleği yoktur.
+- **Önbellek** (yalnız sıralı şerit): **normalize edilmiş** sonuç tutulur; ham PLM yanıtı
+  (kişi adlarıyla) asla tutulmaz. Anahtar: kullanıcı + uç + gövde + sorgu + dil. LRU, en
+  çok 300 kayıt, kullanıcılar arasında paylaşılmaz. Dönen nesne kopyadır.
+
+  | varlık | TTL |
+  |---|---|
+  | `style` (A,B,C,D,E,G, renk, BOM, ölçü, görsel, istek) | 10 dk |
+  | `list` (Style List) | 2 dk |
+  | `material`, `trim`, `pattern` | 30 dk |
+  | `lookup` (genericlookup, lisans karakteri) | 6 sa |
+
+  `fresh: true` önbelleği okumaz ve yeniler ("PLM'den yenile").
+  `invalidate(userId, { styleId | materialId | trimId | patternId })` varlık etiketini siler.
+- **Hata/zaman aşımı.** Varsayılan 90 sn zaman aşımı, 3 deneme; 408/429/5xx ve ağ
+  hatasında `350·deneme²` ms bekleme. Kodlar: `CORENECTUM_API_TOKEN_REQUIRED`,
+  `CORENECTUM_API_TOKEN_INVALID`, `CORENECTUM_API_HTTP_ERROR`, `CORENECTUM_API_TIMEOUT`,
+  `CORENECTUM_API_NETWORK_ERROR`, `CORENECTUM_API_INVALID_JSON`,
+  `CORENECTUM_API_ENDPOINT_NOT_ALLOWED`, `CORENECTUM_API_METHOD_NOT_ALLOWED`,
+  `PLM_API_UNSUCCESSFUL` (`success:false` zarfı), `PLM_REQUEST_CANCELLED` (`signal`).
+- **Zarf.** Yanıt `{ data: { coreNectumResultData, message, statusType, success } }`;
+  istemci `coreNectumResultData`'yı açar, normalize edici yalnız onu görür.
+
+### Eski istemci (yalnız BOM kontrolü)
+
+`server/lib/corenectum-api-client.js` artık yalnız eski BOM kontrolünün
+(`server/lib/plm-bom-sync.js`) kullandığı üç ucu tutar: `GetStyleList`,
+`GetStyleBomInformation`, `SetStyleChildStyleColorAssociation`. **plm-kontrol
+oturumu silecek.** Yeni çağıran eklenmez (`tests/plm-data-layer.test.js` bekçisi).
+
+## 2 · Kullanım
+
+```js
+const plm = require('./lib/plm');               // server/ içinden
+const api = plm.forUser(req.currentUser.id);    // kullanıcıya bağlı fetcher seti
+const row = await api.findStyleByPlmCode(code); // { styleId, plmCode, ... }
+const general = await api.generalInfo(row.styleId, { fresh: false });
+```
+
+Ortak seçenekler (son parametre): `{ fresh, signal, language: 'tr'|'en' }`.
+Kimlikler sayıdır (`styleId`, `materialId`, …); `plmCode` rakamlardan oluşan metindir.
+Geçersiz girdi hemen reddedilir (`PLM_STYLE_ID_REQUIRED`, `PLM_CODE_REQUIRED`, …).
+Tüm fetcher'lar `Promise` döndürür.
+
+## 3 · Fetcher listesi
+
+| fetcher | uç (method, path) | istek | dönüş |
+|---|---|---|---|
+| `styleList(params, opts)` | POST `StyleList/GetStyleList` | `styleListBody(params)` | `{ rows: StyleListRow[], totalCount }` |
+| `findStyleByPlmCode(code, opts)` | ↑ | `searchText = code`, `pageSize 50`, `includeSetChildParts: true` | tek `StyleListRow`; yoksa `PLM_STYLE_NOT_FOUND` (404), birden çok styleId ise `PLM_STYLE_AMBIGUOUS` (409) |
+| `generalInfo(styleId)` — **A** | POST `StyleMainInformation/GetStyleGeneralInformation` | `{ styleId }` | `General` |
+| `modelInfo(styleId)` — **B** | POST `ModelMainInformation/GetStyleGeneralInformation` | `{ styleId }` | `Model` |
+| `otherInfo(styleId)` — **C** | POST `StyleMainInformation/GetStyleOtherInformation` | `{ styleId }` | `Other` |
+| `sizeInfo(styleId)` — **D** | POST `StyleMainInformation/GetStyleSizeInformation` | `{ styleId }` | `Size` |
+| `fmhInfo(styleId)` — **E** | POST `StyleMainInformation/GetStyleFMHInformation` | `{ styleId }` | `Fmh` |
+| `dateInfo(styleId)` — **G** | POST `StyleMainInformation/GetStyleDateInformation` | `{ styleId }` | `Dates` |
+| `styleOptions(styleId)` | POST `StyleMainInformation/GetStyleOptions` | `{ styleId }` | `StyleOption[]` |
+| `lookup(typeId)` | GET `genericlookup/get` | `?typeId=&pageMasterName=StyleMain_GeneralInformation` | `{ id, name, code }[]`; **typeId 43 engelli** (`PLM_LOOKUP_TOO_LARGE`) |
+| `licenseCharacters(licenseBrandId)` | POST `LicenseCharacter/GetLicenseCharacterListByLicenseBrand` | `{ licenseBrandId }` | `{ id, name }[]` |
+| `styleBomInformation(styleId)` | POST `StyleMainInformation/GetStyleBomInformation` | `{ styleId }` | `{ styleId, styleBomId, components: BomComponent[] }` |
+| `styleBom(styleId)` | POST `ModelMainInformation/GetStyleBom` | `{ styleId }` | `{ versionName, componentType, componentCode, componentName, componentPlacement, quantity }[]` |
+| `fabricById(materialId)` | POST `FabricOperation/GetFabricById` | `{ materialId }` | `Fabric` |
+| `fabricWhereUsed(materialId, { pageNumber, pageSize, searchText })` | POST `FabricOperation/GetFabricWhereUsedList` | `{ materialId, pageNumber, pageSize, searchCriteria }` | `{ totalStyleCount, totalQuantity, rows: WhereUsed[] }` |
+| `trimById(trimId)` | POST `TrimOperation/GetTrimById` | `{ trimId }` | `TrimLike` |
+| `embellishmentById(trimId)` | POST `EmbellishmentOperation/GetEmbellishmentById` | `{ trimId }` | `TrimLike` |
+| `measurementInfo(styleId)` | POST `StyleMainInformation/GetStyleMeasurementInformation` | `{ styleId }` | `MeasurementInfo` |
+| `measurementDetail(styleId, { includePassiveSizes })` | POST `StyleMainInformation/GetStyleMeasurementDetail` | `{ styleId, includePassiveSizes }` | `MeasurementDetail` |
+| `styleSizeList(styleId)` | POST `StyleMainInformation/GetStyleSizeList` | `{ styleId }` | `{ sizeId, sizeName, isMainSize, isPassive }[]` |
+| `patternById(patternId)` | POST `PatternOperation/GetPatternById` | `{ patternId }` | güvenli alanlar + `patternId` |
+| `patternMeasurementInfo(patternId)` | POST `PatternOperation/GetPatternMeasurementInformation` | `{ patternId }` | güvenli alanlar + `sizeRangeId/Name`, `productSizeId/Code` |
+| `patternMeasurementDetail(patternId)` | POST `PatternOperation/GetPatternMeasurementDetail` | `{ patternId }` | `{ unit, poms: PatternPom[] }` |
+| `patternWhereUsed(patternId, { pageNumber, pageSize })` | POST `PatternOperation/GetPatternWhereUsedList` | `{ patternId, pageNumber, pageSize }` | `{ totalCount, rows: WhereUsed[] }` |
+| `styleImages(styleId)` | POST `StyleMainInformation/GetStyleImages` | `{ styleId }` | `parseStyleImages` çıktısı |
+| `requestList(styleId)` | POST `Request/GetRequestList` | `requestListBody(styleId)` | `parseRequestList` çıktısı (numune talebi ekranının eski biçimi, kimlikler metin), kişi alanları (`responsibleUserName`, `approverUserName`) düşürülmüş |
+| `setChildColorAssociation(setStyleId)` | GET `StyleMainInformation/SetStyleChildStyleColorAssociation` | `?styleId=` | `childStyleAssociations` çıktısı |
+| `technicalSheet(styleId, language)` | POST `ReportOperations/CreateTechnicalSheetReport` (toplu şerit, ikili) | `{ styleId, languageId }` (tr=1, en=2) | `{ buffer, contentType, status }` |
+| `invalidateStyle(styleId)` | — | — | silinen önbellek kaydı sayısı |
+
+**Bilinçli olarak yok:** `GetStyleResponsibleInformation` (sorumlu kişi adları BL'ye alınmaz).
+
+`styleListBody({ pageNumber, pageSize, filters, searchText, includeSetChildParts })`:
+`filters[] = { column, operator, value }`; kolon adı `^[A-Za-z][A-Za-z0-9]*$`, operatör
+yalnız `0` (eşit) veya `10` (listede; değer dizi ya da virgüllü metin), `pageSize` en çok
+200, `searchCriteria.columnNames = ['plmCode','styleName']`, `favoriteGroupId: null`.
+
+`LOOKUP_TYPES` (typeId): `IP_STATE 24`, `WORKFLOW_STATUS 34`, `PRODUCT_MAIN_GROUP 36`,
+`GENDER 37`, `EXTERNAL_BRAND 38`, `INTERNAL_BRAND 39`, `PHASE 44`, `DESIGN_SOURCE 50`,
+`PRODUCT_FEATURES 52`, `FIT 53`, `PRODUCT_TYPE 64`, `LICENSE_BRAND 66`, `SPECIAL_PERIOD 67`,
+`STAGE 90`, `PRODUCT_MAIN_DEFINITION_STATUS 95`, `LABEL_SILHOUETTE 96`, `YES_NO 113`,
+`RFID_FEATURE 114`, `YES_NO_ALT 122`, `CE 124`, `CE_DETAIL 125`. `43` (hat, çok büyük) engelli.
+
+### Dönüş alanları (PLM adlarıyla)
+
+- **StyleListRow:** `styleId, plmCode, specialCode, styleName, mainFabricInfo,
+  isSetChildPart, setParentStyleId, suggestedLicenseBrandId/Name, isLicenseCompatible,
+  colors[{ name, colorCode, hexCode, pantone }]` + `season*, workflowStatus*, orderStatus*,
+  merchSubGroup*, merchGroup*, merchBrandAgeGroup*, buyerGroup*, productType*,
+  productMainDefinition*, productCategory*, line*, brand*, gender*, ageGroup*, stage*`
+  ailesinin `…Id` / `…Name` / `…Code` alanları.
+- **General (A):** `styleId, plmCode, lcwCode, styleName, brandId/Name, merchGroupId/Name,
+  merchBrandAgeGroupId/Name, merchSubGroupId/Name, buyerGroupId/Name, productCategoryId/Name,
+  productMainDefinitionId/Name, internalBrandId/Name, externalBrandId/Name, ageGroupId/Name,
+  genderId/Name, workflowStatusId/Name, styleTypeId/Name, numberOfComponent, seasonId/Name,
+  lineId/Name, licenseBrandId/Code/Name, licenseCharacterId/Name, isLicenseCompatible,
+  suggestedLicenseBrandId/Name, rfIdTypeId/Name, rfIdTrimId/Name, rfIdTypes[], rfIdTrims[],
+  shoppingCodeDetails[], isPack, quantity, mainMaterialId/Name, mainMaterialCategoryId,
+  isExcludedStyleForMeasurement, isExcludedStyleForRfIdType`.
+- **Model (B):** `styleId, plmCode, lcwCode, styleName, productName, orderInfo, createdDate,
+  styleTypeId/Name, materialId/Name, materialMainCategoryId, fitThreeDimensionsValue, blockFit,
+  workFlowStatusId/Name, isSet, childCount, componentCount, copiedFrom{styleId,styleName,plmCode},
+  parentStyle{…}, styleImages[{ imageUrl, isDefault, imageType, imageName }],
+  styleOptions[{ id, name, hexCode, pantone, colorCode }], childs[Model]` (tek seviye).
+  `createdBy` ve diğer kişi alanları yoktur.
+- **Other (C):** `stageId/Name, criticalFeatureIds/Names, specificationIds/Names, phaseIds/Names,
+  specialPeriodIds/Names, productMainDefinitionStatusId/Name, productMainDefinitionDescription,
+  labelSilhouetteValueId/Name, stylePatternStatuId/Name, isSensetiveFabric, mixAssortmentId/Name,
+  isHasSideSeams, isHasWaistBandOrBelt, isMetalDetectorExempt, materialTechnologistControlId/Name,
+  rfIdFeatureIds/Names, washInformationId/Name, ceSignId/Name, ceSignDetailId/Name,
+  fileDeliveryMeetStatusId/Name, isFastTrack, isRFPO, isProductMainDefinitionCompatible,
+  productMainDefinitionAnalysisScore, showCeSignAiWarning, copiedFrom`.
+- **Size (D):** `blockFitId/Name, fitThreeDimensionValueId/Name, technicalMeetNotes,
+  modelFitReference, styleRiskStatus, modelRiskNote, patternId` (`patternId = blockFitId`,
+  kalıp kütüphanesi kimliği).
+- **Fmh (E):** `designSourceId/Name/Description, aiPrompt, ipStateId/Name/Description,
+  ipStateDescriptionLookupId/Name, resendFMHApproval, inspirationSourceInternetId/Name,
+  supplierCollectionDetailId/Name, shoppingCodeIds/Names, shoppingCodeReason,
+  shoppingSelectionReasonId/Name`.
+- **Dates (G):** `createdDate, modifiedDate, ipStateApprovalDate,
+  productMainDefinitionApprovalDate, materialTechnologistDate, deliveryDate` (PLM metni).
+- **StyleOption:** `styleOptionId, optionId, code, name, colorId, color,
+  colorDetail{ name, hexCode ('#RRGGBB' ya da ''), colorCode, pantone }, colorFamily,
+  colorSubType, colorProperty, line, operationalStatu, optionStatu, orderCode, imageUrl`.
+- **BomComponent:** `styleBomComponentId, componentType, componentId, componentCode,
+  componentName, mainCategoryName, categoryGroupName, categoryName, weight,
+  compositionTypeNames[], labelPlacementName, isMain, description, prefix, gauge, quantity,
+  library` — `library` = `{ kind:'material', materialId }` | `{ kind:'trim'|'embellishment',
+  trimId }` | `null`; ilgili kütüphane fetcher'ına doğrudan verilir. `quantity` sarfiyat değildir.
+- **Fabric:** `materialId, code, name, weight, weightUOMId, width, widthUOMId, pus, fine,
+  loopLength, warpCount, weftCount, materialCompositionList[{ compositionTypeId,
+  compositionTypeName, rate }], materialYarnList[], finishTypeName, sustainableContentName,
+  categoryGroup, category`.
+- **WhereUsed:** `styleId, plmCode, styleName, seasonName, quantity, workflowStatusName,
+  buyerGroupName` (desen ucunda ek güvenli alanlar).
+- **TrimLike:** güvenli alanlar + `trimId, categoryName, categoryGroupName, mainCategoryName,
+  graphicApprovalStatusId/Name, licenseBrandId/Name, licenseCharacterId/Name,
+  workflowStatusId/Name` (şema tam yakalanmadı).
+- **MeasurementInfo:** `styleMeasurementId, productSizeId/Code, sizeRangeId/Name,
+  fitThreeDimensionValueName, blockFitId/Name, technicalMeetingNotes, modelRiskNote,
+  createdDate, modifiedDate, createdDateIso, modifiedDateIso, latestRevisionNumber,
+  basedOnRevisionNumber` (tarih "g.a.yyyy" metni; `…Iso` = `YYYY-MM-DD` ya da `null`).
+- **MeasurementDetail:** `styleMeasurementId, baseProductSizeId, baseProductSizeCode,
+  sizeColumns[{ productSizeId, productSizeCode, isPassive }], hasPassiveSizes,
+  passiveProductSizeIds[], unit, poms[]`. Pom: `key (= styleMeasurementPomId; pomCode tekrar
+  edebilir), sequence, pomId, styleMeasurementPomId, pomCode, pomName, description,
+  descriptionEn, pomPartId/Name, gradeRuleId/Name, toleranceMinusMetric, tolerancePlusMetric,
+  sizeValues[{ productSizeId, productSizeCode, pomSizeValue, gradeRuleSizeValue, isDeleted }]`.
+  `baseProductSizeCode` yanıtta yoksa önce sütunlardan, sonra beden değerlerinden çözülür.
+  `unit = 'cm'` **[Hipotez]**: PLM ekranında birim gösterilmiyor.
+
+## 4 · Normalize kuralları (plm-normalize.js)
+
+| tür | kural |
+|---|---|
+| metin | `\u0000` atılır, baş/son boşluk kırpılır (PLM dolgu boşluğu: `" No License"`), boş = `""`; nesne metin sayılmaz |
+| kimlik (`…Id`) | pozitif güvenli tamsayı, değilse `null` (0 = girilmemiş) |
+| sayı | `num`: sonlu sayı ya da `null`; `positiveNum`: fiziksel ölçüde 0 → `null` (en, gramaj, ağırlık) |
+| `is…`/`has…` | **üç durumlu**: `true` / `false` / `null`. `null` = PLM'de girilmemiş; `false`'a çevrilmez |
+| tarih | PLM metni korunur; ölçü bilgisi tarihleri ayrıca `dmyToIso` ile ISO'ya |
+| hex | `#RRGGBB` (büyük harf) ya da `""` |
+| liste | `idList`/`textList`: dizi ya da virgüllü metin |
+| kişi alanı | **hiç kopyalanmaz.** Bilinen şemalar beyaz listeyle okunur; şeması belirsiz yanıtlar `safeFields` ile okunur ve `isPersonKey` kalıbına uyan anahtar düşer (`…By`, `…ByName`, `…User…`, `…Owner`, `…Designer`, `…Responsible`, `…Merchandiser`, `…Technologist`, `…Email`, `…Phone`, `…FullName`, `designer…`, `responsible…`, `creator…`, `approver…`, `buyer`, `buyerName`, `email`, `phone` …). Statü alanı (`materialTechnologistControlName`) ve tarih (`createdDate`) kalır |
+
+Önbelleğe yalnız bu kurallardan geçmiş çıktı girer.
+
+## 5 · Lisans (plm-license.js)
+
+Kaynak: **A** (`GetStyleGeneralInformation`) `licenseBrandId/Code/Name`,
+`licenseCharacterId/Name`. `suggestedLicenseBrand*` yalnız PLM'in AI önerisidir; okunmaz.
+
+| durum | koşul | BL davranışı |
+|---|---|---|
+| `unlicensed` | marka id `199`, kod `"999"` ya da ad `No License` | lisans boş, soru yok |
+| `resolved` | marka lisanslı + karakter dolu | karakterin görünen adı lisans kaynağıdır; PLM→ASAS onaylı çeviri sözlüğünden geçer |
+| `needs-character` | marka lisanslı, karakter boş | yalnız bu modeller kullanıcıya sorulur; seçenekler `licenseCharacters(brandId)` |
+| `missing` | PLM'de marka yok | mevcut soru akışı (ad tahmini en fazla önseçim) |
+| `unavailable` | PLM'e ulaşılamadı / model bulunamadı | mevcut soru akışı |
+
+Karakter adı `"Marka- Karakter"` gelebilir: marka adı biliniyorsa önek düşülür; bilinmiyorsa
+yalnız `"<metin>- <metin>"` ayracı bölünür (`"Web-Hero"` gibi tireli ad bölünmez).
+
+## 6 · Model kartı (plm-style-card.js + public/plm-card-engine.js)
+
+`loadStyleCard(api, { styleId | plmCode }, { fresh, signal, language })` bölümleri sırayla
+okur: `general (A), model (B), other (C), size (D), fmh (E), dates (G), options`. Bölüm hatası
+`card.errors[bölüm] = { code, message }` olarak kaydedilir; oturum/iptal hatası işi durdurur;
+hiçbir bölüm okunamazsa ilk hata atılır. Ek alanlar: `plmCode, styleName, license,
+children` (`B.isSet` ise `childs`, kendisi hariç), `fetchedAt`.
+`styleLinkFromCard(card)` → `plm-style-links` kaydı `{ plmId, styleId, styleName, specialCode, season }`.
+
+**Alan eşlemesinin tek tablosu:** `public/plm-card-engine.js` → `PLM_CARD_FIELDS`.
+
+| id | PLM kaynağı | BL alanı | dönüşüm |
+|---|---|---|---|
+| `season` | A `seasonName` | `season` | sezon kodu (`W26…` → `W26`) |
+| `line` | A `lineName` | `line` | onaylı PLM→ASAS çevirisi |
+| `productMainGroup` | A `brandName` | — | salt okunur |
+| `merchGroup` | A `merchGroupName` | — | salt okunur |
+| `merchSubGroup` | A `merchSubGroupName` | `mag` | `" - "` öncesi kod |
+| `productMainDefinition` | A `productMainDefinitionName` | `productMainDefinition` | onaylı PLM→ASAS çevirisi |
+| `fit` | D `fitThreeDimensionValueName` | `fit` | — |
+| `blockFit` | D `blockFitName` | — | salt okunur |
+| `erpCode` | A `lcwCode` | `specialCode` | — |
+| `workflowStatus` | A `workflowStatusName` | — | salt okunur (BL `durum` BL'nin kendi iş akışıdır) |
+| `stage` | C `stageName` | — | salt okunur |
+
+Kural: BL boşsa doldurulur (`fill`); BL dolu ve farklıysa **ezilmez**, "BL'de X, PLM'de Y"
+uyarısı ve "PLM değerini al" eylemi gösterilir (`differs`); çeviri bilinmiyorsa tahmin
+yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchEdit` ile olur
+(geri alınabilir; satır yetkisi ve bağlı model kuralları korunur).
+
+## 7 · HTTP route'ları (plm-data-routes.js, hepsi `requireArea('koleksiyon')`)
+
+| route | girdi | çıktı |
+|---|---|---|
+| `POST /api/plm/style-card` | `{ plmCode \| styleId, fresh, language }` | `{ ok, card, styleLinks }` — kayıtlı styleId eskimişse PLM koduyla yeniden çözülür; `fresh` denetim kaydı `PLM_STYLE_CARD_REFRESH` |
+| `GET /api/plm/license-characters` | `?licenseBrandId=&brandName=` | `{ ok, items: { id, name, displayName }[] }` |
+| `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` |
+
+## 8 · Yeni uç eklerken
+
+1. `plm-endpoints.js` `DEFS`'e `{ path, method, entity }` ekle (eylem `Get…` olmalı).
+2. `plm-fetchers.js`'e beyaz listeli normalize edici + fetcher ekle; kişi alanı alma.
+3. Sentetik fixture ile `tests/plm-data-layer.test.js`'e test ekle; bu belgeyi güncelle.

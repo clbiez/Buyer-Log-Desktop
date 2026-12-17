@@ -449,7 +449,7 @@ const { resolveUsablePlmImage } = require('./lib/plm-image-availability');
 /* KANONİK PLM GÖRSEL BORUSU — canlı CoreNectum senkronu ve hazır
    BUYERLOG_IMPORT paketi AYNI alım yolundan geçer (bkz. plm-image-ingest.js). */
 const coreNectumStyleApi = require('./lib/corenectum-style-api');
-const coreNectumApiClient = require('./lib/corenectum-api-client');
+const coreNectumApiClient = require('./lib/plm/plm-client'); // yeni PLM veri katmanı (eski istemci yalnız BOM kontrolünde)
 const coreNectumApiSettings = require('./lib/corenectum-api-settings');
 const coreNectumAttachmentIndex = require('./lib/corenectum-attachment-index');
 const plmImageIngestLib = require('./lib/plm-image-ingest');
@@ -5955,6 +5955,15 @@ const plmRequestService=require('./routes/plm-request-routes')(app, {
   upsertPlmStyleLinks,
   userAccess,
   withPlmJob,
+});
+/* Yeni PLM veri katmanı: model kartı, PLM koduyla ekleme, lisans çözümü. */
+require('./routes/plm-data-routes')(app, {
+  automationError,
+  express,
+  loadPlmStyleLinks,
+  normalizePlmId,
+  upsertPlmStyleLinks,
+  userAccess,
 });
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.

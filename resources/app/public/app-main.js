@@ -40123,9 +40123,33 @@ function kolPlmNormalizeDirectRecord(record){return window.BLCollectionModelGrou
    ekranı görürdü, Direct PLM'de görmüyordu. İki adapter AYNI normalize
    edilmiş modeli üretmeli VE AYNI onay adımlarından geçmeli (mimari
    gereği) — eksik olan tam olarak buydu. */
+/* Lisans PLM'den: model adından tahmin yerine PLM genel bilgisindeki lisans
+   markası/karakteri (lazy plm-license-resolver.js). PLM'e ulaşılamazsa ya da
+   PLM'de lisans girilmemişse satırlar dokunulmadan mevcut akışa kalır. */
+async function kolPlmApplyPlmLicenses(rows){
+  try{await window.BLPerf?.ensureFeature?.('plmLicense');}catch(error){console.warn('PLM lisans çözücüsü yüklenemedi:',error);return {cancelled:false,applied:0};}
+  const resolver=window.BLPlmLicenseResolver;
+  if(!resolver?.applyToRows)return {cancelled:false,applied:0};
+  // PLM istekleri sıralıdır; tam senkron her modeli tek tek sormasın diye kapsam
+  // dar tutulur: Koleksiyon'da olmayan (yeni) model her zaman sorulur. Mevcut
+  // modelde lisans doluysa kullanıcı girişi korunur ve sorulmaz; boşsa yalnız
+  // tasarım kaynağı lisanslı olduğunda (eski ad tahmininin çalıştığı durum) sorulur.
+  const effective=window.BLCollectionModelGroups?.effectiveValue;
+  const existing=new Map();
+  (kolRows||[]).forEach(row=>{const id=kolPlmNormalizeId(row&&row.plmId);if(!id)return;const has=Boolean(norm(effective?effective(row,'lisans',kolRows):row.lisans));existing.set(id,(existing.get(id)||false)||has);});
+  const targets=(rows||[]).filter(row=>{
+    const id=kolPlmNormalizeId(row&&row.plmId);
+    if(!id||!existing.has(id))return true;
+    return !existing.get(id)&&kolPlmIsLicensedDesignSource(row&&row._plmSource&&row._plmSource.designSourceRaw);
+  });
+  if(!targets.length)return {cancelled:false,applied:0};
+  return resolver.applyToRows(targets,{translate:value=>kolPlmTranslate('license',value),onLinks:applyPlmStyleLinksPayload});
+}
 async function kolPlmNormalizeAndTranslate(records,{reviewRemembered=true}={}){
   const expanded=window.BLPlmColourUtils?.expandDirectRecords?.(records||[])||(records||[]);
   const rows=expanded.map(kolPlmNormalizeDirectRecord);
+  const licences=await kolPlmApplyPlmLicenses(rows);
+  if(licences.cancelled)return {rows:null,cancelled:true};
   // Çeviri adayları ASAS veri tabanının ana kataloğundan sıralanır.
   await ensureCollectionMasterCatalogLoaded();
   await kolPlmLoadApprovedTranslations();
@@ -42405,6 +42429,7 @@ document.getElementById('kolPlmSyncMissingBtn')?.addEventListener('click',event=
 document.getElementById('kolPlmSyncAllBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void kolPlmSyncButtonRun('all',event.currentTarget);});
 document.getElementById('kolPlmSyncSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void kolPlmSyncButtonRun('selected',event.currentTarget);});
 document.getElementById('kolPlmImportSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void importSelectedKolPlmModels(event.currentTarget);});
+document.getElementById('kolPlmAddByCodeBtn')?.addEventListener('click',async()=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');if(!kolRequireWorkspaceEdit())return;try{await window.BLPerf.ensureFeature('plmStyleCard');window.BLPlmStyleCard.openAddByCode();}catch(error){showToast((appLang==='en'?'PLM add window could not be opened: ':'PLM ekleme penceresi açılamadı: ')+(error?.message||error),{icon:false});}});
 
 function kolPlmKnownColourCodes(plmId,explicitColour){
   const set=new Set(),add=value=>{const v=norm(value);if(v)set.add(v);};add(explicitColour);
@@ -42461,6 +42486,7 @@ async function importKolPlmExcelFile(file){
     for(let ri=0;ri<Math.min(20,matrix.length)&&imageCol<0;ri++)(matrix[ri]||[]).forEach((value,ci)=>{if(aliases[kolPlmHeaderKey(value)]==='image')imageCol=ci;});
     const images=await kolPlmExtractEmbeddedImages(buffer,imageCol),parsed=kolPlmParseWorkbook(wb,matrix,images);
     if(!parsed.rows.length)throw new Error(appLang==='en'?'No PLM models were found.':'PLM model satırı bulunamadı.');
+    const licences=await kolPlmApplyPlmLicenses(parsed.rows);if(licences.cancelled)return;
     await ensureCollectionMasterCatalogLoaded();
     await kolPlmLoadApprovedTranslations();
     const inferredTranslations=kolPlmInferTranslationSuggestions(parsed.rows);

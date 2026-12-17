@@ -253,79 +253,92 @@
           : `PLM ${plmId} zaten Koleksiyon’da. Sürükle-bırak mevcut modeli değiştirmez.`, { icon: false, duration: 8000 });
         return { ok: false, reason: 'duplicate', plmId };
       }
-
-      const fetchResult = await plmJsonRequest('/api/plm-sync/fetch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plmIds: [plmId], language: appLang === 'en' ? 'en' : 'tr' }),
-      });
-      if (fetchResult.styleLinks) applyPlmStyleLinksPayload(fetchResult.styleLinks);
-      const records = Array.isArray(fetchResult.records) ? fetchResult.records : [];
-      if (!records.length) throw new Error(appLang === 'en' ? 'The PLM model could not be read.' : 'PLM model kaydı okunamadı.');
-
-      const translated = await kolPlmNormalizeAndTranslate(records);
-      if (translated.cancelled) return { ok: false, reason: 'translation-cancelled', plmId };
-
-      // Race guard: another sync/user may have added the same PLM while the
-      // remote lookup was running. A drag must never become an update.
-      if (existingRowsFor(plmId).length) {
-        showToast(appLang === 'en'
-          ? `PLM ${plmId} was added while the lookup was running; no duplicate was created.`
-          : `PLM ${plmId} sorgu sırasında Koleksiyona eklendi; ikinci kayıt oluşturulmadı.`, { icon: false });
-        return { ok: false, reason: 'duplicate-race', plmId };
-      }
-
-      const plan = kolBuildPlmImportPlan(translated.rows);
-      if (plan.existing.length || plan.ambiguous.length) {
-        showToast(appLang === 'en'
-          ? `PLM ${plmId} matches an existing Collection model. Nothing was changed.`
-          : `PLM ${plmId} mevcut bir Koleksiyon modeliyle eşleşiyor. Hiçbir kayıt değiştirilmedi.`, { icon: false });
-        return { ok: false, reason: 'existing-match', plmId };
-      }
-
-      kolPushUndo();
-      let created = plan.creates.map(row => {
-        row.id = kolAllocRowId();
-        row.img = '';
-        row.imgRef = '';
-        delete row._plmImportRow;
-        const next = kolApplyNewModelDefaults(migrateKolRow(row));
-        kolApplyRulePricing(next);
-        return next;
-      });
-      created = kolLinkImportedColourVariants(created);
-      if (!created.length) throw new Error(appLang === 'en' ? 'No new Collection row was produced.' : 'Yeni Koleksiyon satırı üretilemedi.');
-
-      kolRows = [...created, ...kolRows];
-      kolSelected = new Set(created.map(row => row.id));
-      saveKolRows();
-      renderKol();
-
-      // "Olduğu gibi taşı" dahil tüm seçimler kaydedilir; bir sonraki eklemede işaretli gelir.
-      const teachable = translated.translationInfo && translated.translationInfo.reviewedMappings || [];
-      if (teachable.length) {
-        try { await kolPlmSaveApprovedTranslations(teachable); }
-        catch (error) { console.warn('PLM drag translation save failed:', error); }
-      }
-
-      let images = null;
-      try { images = await updateModelImages({ source: MODEL_ASSET_SOURCE_PLM, mode: 'selected', button: null }); }
-      catch (error) { console.warn('PLM drag image sync failed:', error); }
-      let fallbackSaved = false;
-      if (!images || images.ok === false) fallbackSaved = await fallbackDraggedImage(created, payload.file);
-
-      saveKolRows();
-      renderKol();
-      showToast(appLang === 'en'
-        ? `${created.length} Collection row(s) created from PLM ${plmId}.`
-        : `PLM ${plmId} Koleksiyona eklendi · ${created.length} satır oluşturuldu.`, { icon: false, duration: 7000 });
-      return { ok: true, plmId, created: created.length, fallbackSaved };
+      return await createFromPlmIds([plmId], { file: payload.file });
     } catch (error) {
       showToast((appLang === 'en' ? 'PLM model could not be added: ' : 'PLM modeli Koleksiyona eklenemedi: ') + (error && error.message || String(error)), { icon: false, duration: 10000 });
       return { ok: false, reason: 'failed', error };
     } finally {
       if (root) root.classList.remove('blPlmDragBusy');
     }
+  }
+
+  /* Ortak ekleme hattı: sürükle-bırak ve "PLM koduyla ekle" aynı yoldan
+     geçer (fetch → normalize/çeviri/lisans → plan → yeni satır → görsel).
+     Her zaman EKLEME komutudur: Koleksiyon'da olan PLM değiştirilmez. Hata
+     çağırana atılır; çağıran kendi mesajını gösterir. */
+  async function createFromPlmIds(plmIds, options = {}) {
+    const requested = [...new Set((Array.isArray(plmIds) ? plmIds : []).map(value => String(value || '').trim()).filter(Boolean))];
+    const pending = requested.filter(plmId => !existingRowsFor(plmId).length);
+    const label = pending.join(', ');
+    if (!pending.length) return { ok: false, reason: 'duplicate', plmIds: requested };
+
+    const fetchResult = await plmJsonRequest('/api/plm-sync/fetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plmIds: pending, language: appLang === 'en' ? 'en' : 'tr' }),
+    });
+    if (fetchResult.styleLinks) applyPlmStyleLinksPayload(fetchResult.styleLinks);
+    const records = Array.isArray(fetchResult.records) ? fetchResult.records : [];
+    if (!records.length) throw new Error(appLang === 'en' ? 'The PLM model could not be read.' : 'PLM model kaydı okunamadı.');
+
+    const translated = await kolPlmNormalizeAndTranslate(records);
+    if (translated.cancelled) return { ok: false, reason: 'translation-cancelled', plmIds: pending };
+
+    // Race guard: another sync/user may have added the same PLM while the
+    // remote lookup was running. An add must never become an update.
+    const raced = pending.filter(plmId => existingRowsFor(plmId).length);
+    if (raced.length) {
+      showToast(appLang === 'en'
+        ? `PLM ${raced.join(', ')} was added while the lookup was running; no duplicate was created.`
+        : `PLM ${raced.join(', ')} sorgu sırasında Koleksiyona eklendi; ikinci kayıt oluşturulmadı.`, { icon: false });
+      return { ok: false, reason: 'duplicate-race', plmIds: raced };
+    }
+
+    const plan = kolBuildPlmImportPlan(translated.rows);
+    if (plan.existing.length || plan.ambiguous.length) {
+      showToast(appLang === 'en'
+        ? `PLM ${label} matches an existing Collection model. Nothing was changed.`
+        : `PLM ${label} mevcut bir Koleksiyon modeliyle eşleşiyor. Hiçbir kayıt değiştirilmedi.`, { icon: false });
+      return { ok: false, reason: 'existing-match', plmIds: pending };
+    }
+
+    kolPushUndo();
+    let created = plan.creates.map(row => {
+      row.id = kolAllocRowId();
+      row.img = '';
+      row.imgRef = '';
+      delete row._plmImportRow;
+      const next = kolApplyNewModelDefaults(migrateKolRow(row));
+      kolApplyRulePricing(next);
+      return next;
+    });
+    created = kolLinkImportedColourVariants(created);
+    if (!created.length) throw new Error(appLang === 'en' ? 'No new Collection row was produced.' : 'Yeni Koleksiyon satırı üretilemedi.');
+
+    kolRows = [...created, ...kolRows];
+    kolSelected = new Set(created.map(row => row.id));
+    saveKolRows();
+    renderKol();
+
+    // "Olduğu gibi taşı" dahil tüm seçimler kaydedilir; bir sonraki eklemede işaretli gelir.
+    const teachable = translated.translationInfo && translated.translationInfo.reviewedMappings || [];
+    if (teachable.length) {
+      try { await kolPlmSaveApprovedTranslations(teachable); }
+      catch (error) { console.warn('PLM drag translation save failed:', error); }
+    }
+
+    let images = null;
+    try { images = await updateModelImages({ source: MODEL_ASSET_SOURCE_PLM, mode: 'selected', button: null }); }
+    catch (error) { console.warn('PLM drag image sync failed:', error); }
+    let fallbackSaved = false;
+    if (!images || images.ok === false) fallbackSaved = await fallbackDraggedImage(created, options.file);
+
+    saveKolRows();
+    renderKol();
+    showToast(appLang === 'en'
+      ? `${created.length} Collection row(s) created from PLM ${label}.`
+      : `PLM ${label} Koleksiyona eklendi · ${created.length} satır oluşturuldu.`, { icon: false, duration: 7000 });
+    return { ok: true, plmIds: pending, plmId: pending[0], created: created.length, rows: created, fallbackSaved };
   }
 
   function install() {
@@ -412,6 +425,7 @@
     diagnosticsForTransfer,
     isCandidateTransfer,
     install,
+    createFromPlmIds,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.BLCollectionPlmDragImport = api;
