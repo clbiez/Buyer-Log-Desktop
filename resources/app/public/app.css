@@ -3379,6 +3379,7 @@ td.formulaCell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-width:620px){.browserDebugGrid{grid-template-columns:1fr}.browserDebugCard{padding:14px}}
 .gridClipboardMenuBtn{min-width:24px!important;padding-inline:6px!important;margin-left:-4px}
 .gridSelectionStatus{white-space:nowrap;padding:0 4px}
+.workspaceTableFooter .gridSelectionStatus{flex:0 0 auto;margin-left:auto}
 .gridClipboardDiagnosticsCard{width:min(860px,calc(100vw - 32px));max-height:min(680px,calc(100vh - 32px))}
 .gridClipboardDiagnosticsTable{width:100%;border-collapse:collapse}
 .gridClipboardDiagnosticsTable th,.gridClipboardDiagnosticsTable td{padding:7px 9px;text-align:left;white-space:nowrap}

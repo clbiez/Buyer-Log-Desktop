@@ -32,7 +32,7 @@ test('Çekmece tetikleyicisi TR/EN etiketli, erişilebilir ve ortak menü açma 
 });
 
 test('CP tablo dışa aktarımı çekmecenin ilk işlemi; diğer sekmelerde evine döner',()=>{
-  assert.match(APP,/appendSharedTableActions\('cpTableActions',\['undoBtn','redoBtn','navCopy','navCopyMenuBtn','gridSelectionStatus'\]\)/);
+  assert.match(APP,/appendSharedTableActions\('cpTableActions',\['undoBtn','redoBtn','navCopy','navCopyMenuBtn'\]\)/);
   assert.match(APP,/#cpExcelMenu \[data-excel-table-slot\]/);
   assert.match(APP,/\['navExcelBtn'\]\.forEach\(id=>\{const node=document\.getElementById\(id\);if\(node\)homeEnd\.before\(node\);\}\)/);
   assert.match(CLEANUP,/if \(button\.closest\('\.toolbarMoreMenu'\)\) \{\s*button\.classList\.remove\('tableActionIconOnly'\);/);

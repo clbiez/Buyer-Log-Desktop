@@ -2030,7 +2030,7 @@ document.getElementById('cpBomControlBtn')?.addEventListener('click',async event
   }catch(error){showToast((appLang==='en'?'BOM Check could not be opened: ':'BOM Kontrol açılamadı: ')+(error&&error.message||error));}
   finally{button.disabled=false;}
 });
-const _sharedTableActionIds=['undoBtn','redoBtn','navCopy','navCopyMenuBtn','gridSelectionStatus','navFitColumnsBtn','navFreezeBtn','navClearFilters','navColsBtn',..._selectionActionIds];
+const _sharedTableActionIds=['undoBtn','redoBtn','navCopy','navCopyMenuBtn','navFitColumnsBtn','navFreezeBtn','navClearFilters','navColsBtn',..._selectionActionIds];
 function sharedTableActionNode(id){
   const el=document.getElementById(id);
   if(!el) return null;
@@ -2121,7 +2121,7 @@ function syncTableToolbarActions(tab=document.body.dataset.activeTab){
   if(columnsWrap)columnsWrap.hidden=tab==='cp'||tab==='orders'||tab==='koleksiyon';
   placeCpDimensionFilters(tab);
   if(tab==='cp'){
-    appendSharedTableActions('cpTableActions',['undoBtn','redoBtn','navCopy','navCopyMenuBtn','gridSelectionStatus']);
+    appendSharedTableActions('cpTableActions',['undoBtn','redoBtn','navCopy','navCopyMenuBtn']);
     // Tablo dışa aktarımı Excel çekmecesinin ilk işlemidir; diğer sekmelerde evine döner.
     const cpExcelSlot=document.querySelector('#cpExcelMenu [data-excel-table-slot]'),cpExcelNode=document.getElementById('navExcelBtn');
     if(cpExcelSlot&&cpExcelNode)cpExcelSlot.before(cpExcelNode);
@@ -2133,7 +2133,7 @@ function syncTableToolbarActions(tab=document.body.dataset.activeTab){
     removeColumnActions('cpMoreMenu');
     appendVfProfiles('cpMoreMenu');
   }else if(tab==='orders'){
-    appendSharedTableActions('ordersTableActions',['undoBtn','redoBtn','navCopy','navCopyMenuBtn','gridSelectionStatus','navExcelBtn']);
+    appendSharedTableActions('ordersTableActions',['undoBtn','redoBtn','navCopy','navCopyMenuBtn','navExcelBtn']);
     // CP and Orders share the same Collection backfill action in Tools.
     appendSharedTableActions('ordersToolsMenu',_selectionActionIds.filter(id=>id!=='cpQuotationsBtn'));
     appendSharedTableActions('ordersMoreMenu',['navFitColumnsBtn','navFreezeBtn']);
@@ -3312,9 +3312,19 @@ function blActiveCopyButton(){
   if(!node || node.disabled || !node.offsetParent) return null;
   return node;
 }
+/* Seçim özeti tablonun ALTINDAKİ durum satırında (satır sayımının yanında)
+   gösterilir. Araç çubuğundayken dar pencerede hücreye basınca belirip çubuğu
+   ikinci satıra taşıyor ve tabloyu ~28 px aşağı itiyordu: hücredeki düğmeye ilk
+   tıklama ve sürükleyerek seçim kayıyordu. Alttaki satır tabloyu itemez. */
+function gridSelectionStatusHost(tableKey){
+  const tableId={cp:'cpTable',orders:'ordersTable',koleksiyon:'kolTable'}[tableKey];
+  const footer=tableId?document.getElementById(tableId)?.closest('.tablewrap')?.nextElementSibling:null;
+  return footer?.classList?.contains('workspaceTableFooter')?footer:null;
+}
 function updateGridSelectionStatus(tableKey,size){
   const node=document.getElementById('gridSelectionStatus');if(!node)return;
   if(String(document.body.dataset.activeTab||'')!==String(tableKey)||!size){node.textContent='';node.hidden=true;return;}
+  const host=gridSelectionStatusHost(tableKey);if(host&&node.parentElement!==host)host.appendChild(node);
   node.hidden=false;node.textContent=`${size.label} · ${size.cells} ${appLang==='en'?'cells':'hücre'}`;
 }
 function managedGridHasRange(tab=document.body.dataset.activeTab){
@@ -19665,6 +19675,21 @@ window.addEventListener('load', fitTableHeights);
    izleyecek bir şey de yok. observe(null) TypeError fırlatır ve app-main.js'in
    geri kalanını durdururdu. */
 setTimeout(fitTableHeights, 50);
+/* CP / Siparişler: tablo yüksekliği sabit olduğundan üstündeki ya da altındaki
+   bir satırın (hızlı filtre çipleri, araç çubuğu, alt durum satırı) boyu değişince
+   kapsayıcının boyu da değişir. Dar pencerede çipler veri gelince ikinci satıra
+   geçiyor ve yükseklik yeniden hesaplanmadığı için alt durum satırı ve yatay
+   kaydırma çubuğu pencerenin altında kalıyordu. Yalnız görünür kapsayıcının boyu
+   değişince çalışır: sekme açılışını (0 → boy) switchTab zaten hesaplar. */
+if(typeof ResizeObserver==='function'){
+  let fitFrame=0;const fitHeights=new WeakMap();
+  const fitObserver=new ResizeObserver(entries=>{
+    let changed=false;
+    for(const entry of entries){const height=Math.round(entry.contentRect.height),previous=fitHeights.get(entry.target)||0;fitHeights.set(entry.target,height);if(previous>0&&height>0&&previous!==height)changed=true;}
+    if(changed&&!fitFrame)fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitTableHeights();});
+  });
+  ['cpContent','ordersContent'].forEach(id=>{const el=document.getElementById(id);if(el)fitObserver.observe(el);});
+}
 
 // ================= touchpad/ctrl+wheel: zoom scoped to the table under the cursor, not the whole page =================
 const tableZoom = {};
