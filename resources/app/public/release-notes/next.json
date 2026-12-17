@@ -675,6 +675,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "grid-selection-status-footer",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Dar pencerede hücre seçimi tabloyu kaydırmıyor",
+        "en": "Selecting cells no longer shifts the table in narrow windows"
+      },
+      "body": {
+        "tr": "Seçim özeti (ör. “3×3 · 9 hücre”) artık araç çubuğunda değil, tablonun altındaki satır sayımının yanında görünür. Dar pencerede hücreye basınca araç çubuğu ikinci satıra geçip tabloyu aşağı itiyordu. Bu yüzden hücredeki düğmeye (ör. lojistik alt detay oku) ilk tıklama boşa gidiyor, sürükleyerek seçimde bir satır eksik seçilip kopyalanıyordu. Tablonun üstündeki satırlar sonradan kırıldığında tablo yüksekliği de yeniden hesaplanır; alt satır ve yatay kaydırma çubuğu pencerede kalır.",
+        "en": "The selection summary (e.g. “3×3 · 9 cells”) now appears below the table next to the row count instead of in the toolbar. In narrow windows, pressing a cell made the toolbar wrap to a second line and pushed the table down. As a result the first click on a button inside a cell (e.g. the logistics detail arrow) was lost, and a drag selection selected and copied one row too few. The table height is also recalculated when the rows above it wrap later, so the bottom row and the horizontal scroll bar stay inside the window."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
