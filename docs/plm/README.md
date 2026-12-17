@@ -305,3 +305,84 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 1. `plm-endpoints.js` `DEFS`'e `{ path, method, entity }` ekle (eylem `Get…` olmalı).
 2. `plm-fetchers.js`'e beyaz listeli normalize edici + fetcher ekle; kişi alanı alma.
 3. Sentetik fixture ile `tests/plm-data-layer.test.js`'e test ekle; bu belgeyi güncelle.
+
+## 9 · Ölçü tablosu ve fark modülü (plm-olcu)
+
+Sağ tık → **PLM Ölçü Tablosu** (Koleksiyon, CP, Siparişler). Lazy özellik
+`plmMeasurement` (`perf-runtime.js`): `public/plm-measurement-diff.js` +
+`public/plm-measurement.js` + `plm-measurement.css`. Yalnız okuma: route'lar
+yalnız aşağıdaki temel fetcher'ları çağırır (`tests/plm-measurement-readonly-guard.test.js`).
+
+| Katman | Dosya | Görev |
+|---|---|---|
+| Adaptör | `server/lib/plm-measurement-table.js` | Temel normalize çıktısını (`measurementDetail`, `patternMeasurementDetail`, `measurementInfo`, `patternWhereUsed`) ortak tablo biçimine indirir. `require`/ağ yok. |
+| Fark | `public/plm-measurement-diff.js` | Saf UMD modül (`window.BLPlmMeasurementDiff` / `require`). Ağ, DOM, saat, dil bilmez. |
+| Route | `server/routes/plm-measurement-routes.js` | `requireAnyArea('koleksiyon','cp','orders')`. |
+| Pencere | `public/plm-measurement.js` | `BLPlmMeasurement.openForRow(row, moduleId)` / `openForPlm(plmCode, title)`. |
+
+**Tablo biçimi** (adaptör çıktısı, fark modülünün girdisi):
+
+```
+{ source:'style'|'pattern', id, measurementId, baseSizeCode, sizeCodes[], hasPassiveSizes, unit:'cm' (varsayım),
+  poms: [{ key, code, occurrence, sequence, pomId, name, description, descriptionEn, part, gradeRule,
+           tolerance:{ minus, plus } (mutlak), critical (yalnız kalıp; true|false|null),
+           values: { [productSizeCode]: { value, grade } } }],
+  warnings: [ 'unexpectedShape'|'noPoms'|'pomWithoutCode'|'baseSizeUnknown'|'baseSizeNotInColumns'|'tooManyPoms'|'tooManySizes' ] }
+```
+
+Pasif bedenler (`passiveProductSizeIds` / `isPassive`) ve `isDeleted` hücreler
+tabloya girmez; yalnız silinmiş hücrelerde görünen beden sütun olmaz.
+
+**Açık iş — ikinci ölçü normalizer'ı:** Sarfiyat (`server/lib/corenectum-measurement-api.js`
+→ `normalizeMeasurement`) aynı `GetStyleMeasurementDetail` yanıtını kendisi çözer.
+Temel + bu adaptörden geçirmek denendi: sarfiyat testleri değişmeden geçti, ama
+120 POM × 12 beden yanıtta çağrı başına süre 0,15 ms → ~1,0 ms çıktı (temel
+normalize ~0,54 ms + adaptör ~0,70 ms). Tekrarlanabilir gerileme olduğu için
+birleştirilmedi. Ortaklaştırmadan önce temel normalize ve adaptör maliyeti
+düşürülmeli ya da sarfiyat temelin önbellekli `measurementDetail` fetcher'ına
+taşınmalı (ağ yolu değişir; ayrı iş). Bilinen fark: sarfiyat normalizer'ı nesne
+biçimli `sizeColumns` gelirse `"[object Object]"` sütunu üretir ve toleransı
+işaretiyle taşır; canlı yanıtta sütunlar metin olduğundan bugün tetiklenmez.
+
+**Fark modülü imzası** (plm-pano carry-over dahil yeniden kullanım için):
+
+```
+diffMeasurementTables(reference, target, { threshold = 0.5, toleranceSource = 'reference', criticalFirst = false })
+  → { threshold, toleranceSource, baseSize:{ reference, target, changed, known },
+      sizes:{ order, common, added, removed },
+      rows:[{ key, code, occurrence, status:'matched'|'added'|'removed', ambiguous, critical,
+              reference, target, tolerance:{ minus, plus, from },
+              cells:{ [beden]:{ reference, target, delta, status, overThreshold, overTolerance } },
+              maxAbsDelta, overThresholdCount, overToleranceCount }],
+      summary:{ matched, added, removed, ambiguousRows, ambiguousCodes, cellsCompared, changedCells,
+                overThresholdCells, overToleranceCells, rowsOverThreshold, rowsOverTolerance } }
+
+alignMany(tables, { reference = 0, size = referansın baz bedeni, threshold, toleranceSource, criticalFirst })
+  → { size, referenceIndex, threshold, toleranceSource,
+      columns:[{ index, source, id, baseSizeCode, hasSize, reference }],
+      rows:[{ key, code, occurrence, name, critical, ambiguous, present[], values[], deltas[], overThreshold[], overTolerance[] }] }
+```
+
+Eşleme ve fark kuralları (ürün kararıyla değiştirilebilir varsayılanlar *ile işaretli):
+
+- POM: trim edilmiş `pomCode` + aynı kod içindeki sıra (`occurrence`, `sequence` sırası).
+- *Bir kod iki tarafta farklı sayıda tekrarlanıyorsa o kodun tüm satırları `ambiguous` işaretlenir (fark yine hesaplanır).
+- Beden: `productSizeCode`. Baz beden değişimi `baseSize.changed` ile bildirilir.
+- Fark = target − reference, 0.01'e yuvarlanır; |fark| ≥ eşik vurgulanır (eşik 0 → her değişim).
+- *Tolerans referans taraftan, yoksa diğer taraftan; yönlüdür (artış `plus`, azalış `minus`); eşitlik aşım değildir.
+- Yeni/çıkan POM ve beden ayrı listelenir; kopya farkı `copiedFrom` yoksa gösterilmez.
+
+**Route'lar** (hepsi `POST`, `fresh:true` önbelleği atlar ve `PLM_MEASUREMENT_REFRESH` yalnız model yenilemede denetlenir):
+
+| Route | Gövde | Yanıt |
+|---|---|---|
+| `/api/plm/measurement/style` | `{ plmCode \| styleId, fresh, language }` | `{ style, header, table, copiedFrom, pattern:{ patternId, name }, errors{model,info,detail}, styleLinks }` |
+| `/api/plm/measurement/styles` | `{ items:[{ styleId?, plmCode? }] (≤12), fresh }` | `{ results:[{ styleId, plmCode, table, error? }], styleLinks }` — yalnız ölçü detayı, sıralı |
+| `/api/plm/measurement/pattern` | `{ patternId, fresh }` | `{ pattern:{ patternId, sizeRange, baseSize }, table, errors }` |
+| `/api/plm/measurement/pattern/where-used` | `{ patternId, pageNumber, pageSize ≤200 }` | `{ items:[{ styleId, plmCode, styleName, season, workflowStatus }], total, pageNumber, pageSize, hasMore }` |
+
+**WhereUsed şema varsayımı [Bilinmiyor]:** `GetPatternWhereUsedList` yanıtı
+canlı yakalanmadı. Temel okuyucu `styleId`/`plmCode` taşıyan ilk diziyi satır
+kabul eder; adaptör satırları `styleId` (yoksa `plmCode`) ile tekilleştirir;
+`hasMore` `totalCount` varsa ona, yoksa tekilleştirmeden önceki satır sayısına göre hesaplanır. Gerçek yanıt farklı
+çıkarsa yalnız temel okuyucu ve `whereUsedPage` güncellenir.
