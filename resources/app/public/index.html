@@ -384,6 +384,7 @@
 <template data-bl-style="data-maintenance.css" data-href="data-maintenance.css?v=__BL_ASSET_VERSION__&rev=3"></template>
 <template data-bl-style="data-management.css" data-href="data-management.css?v=__BL_ASSET_VERSION__&rev=2"></template>
 <template data-bl-style="mb-ex-factory-calculator.css" data-href="mb-ex-factory-calculator.css?v=__BL_ASSET_VERSION__"></template>
+<template data-bl-style="fabric-consumption-calculator.css" data-href="fabric-consumption-calculator.css?v=__BL_ASSET_VERSION__"></template>
 <link rel="stylesheet" href="dual-week-datepicker.css?v=__BL_ASSET_VERSION__&rev=1">
 <template data-bl-style="backlog-delivery-analysis.css" data-href="backlog-delivery-analysis.css?v=__BL_ASSET_VERSION__&rev=20260926-1"></template>
 <template data-bl-style="backlog-plan-actual.css" data-href="backlog-plan-actual.css?v=__BL_ASSET_VERSION__&rev=2"></template>
@@ -1135,6 +1136,7 @@
               <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Yol Süresi Hesaplama" data-i18n-en="Transit Time Calculator">Yol Süresi Hesaplama</span></button>
               <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
               <button type="button" class="navActionBtn" id="cpLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+              <button type="button" class="tbtn" data-fabric-consumption aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Sarfiyat Hesaplama" data-i18n-en="Fabric Consumption">Sarfiyat Hesaplama</span></button>
             </div>
           </div>
           <div class="toolbarMoreWrap" id="cpMoreWrap" data-tb-priority="pinned" data-tb-overflow="never">
@@ -1205,6 +1207,7 @@
               <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Yol Süresi Hesaplama" data-i18n-en="Transit Time Calculator">Yol Süresi Hesaplama</span></button>
               <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
               <button type="button" class="navActionBtn" id="ordersLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+              <button type="button" class="tbtn" data-fabric-consumption aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Sarfiyat Hesaplama" data-i18n-en="Fabric Consumption">Sarfiyat Hesaplama</span></button>
               <button class="tbtn" id="ordersEndeksmatikBtn" title="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-tr="Seçili siparişten bir yıl önce veya sonrası için Endeksmatik hesapla" data-i18n-title-en="Calculate Endeksmatik one year before or after the selected order" disabled><svg class="ic"><use href="#i-calculator"/></svg><span>Endeksmatik</span></button>
             </div>
           </div>
@@ -1325,6 +1328,7 @@
             <button type="button" class="tbtn" data-mb-ex-factory aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Yol Süresi Hesaplama" data-i18n-en="Transit Time Calculator">Yol Süresi Hesaplama</span></button>
             <button type="button" class="navActionBtn" data-license-fob aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="FOB / Supp. FOB hesaplayıcı" data-i18n-en="FOB / Supp. FOB calculator">FOB / Supp. FOB hesaplayıcı</span></button>
             <button type="button" class="navActionBtn" id="kolLicenseRoyaltyBtn" data-license-royalty title="Lisans kartları / License cards"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Lisans Kartları" data-i18n-en="License Cards">Lisans Kartları</span></button>
+            <button type="button" class="tbtn" data-fabric-consumption aria-haspopup="dialog"><svg class="ic" aria-hidden="true"><use href="#i-calculator"/></svg><span data-i18n-tr="Sarfiyat Hesaplama" data-i18n-en="Fabric Consumption">Sarfiyat Hesaplama</span></button>
             <button class="tbtn" id="kolModelFilesBtn" title="Model dosyalarını yönet" data-i18n-title-tr="Model dosyalarını yönet" data-i18n-title-en="Manage model files"><svg class="ic"><use href="#i-folder"/></svg> <span data-i18n-tr="Dosyalar" data-i18n-en="TPs">Dosyalar</span></button>
             <button class="tbtn" id="kolPricingExcelColsBtn" title="Fiyatlama e-postasına eklenecek Excel sütunlarını seç"><svg class="ic"><use href="#i-columns-3"/></svg> Pricing Excel Columns</button>
             <button type="button" class="tbtn" id="kolEndeksmatikSetsBtn" title="Yüklenen Endeksmatik ülke/bölge setlerini yönet ve varsayılanı seç" data-i18n-title-tr="Yüklenen Endeksmatik ülke/bölge setlerini yönet ve varsayılanı seç" data-i18n-title-en="Manage uploaded Endeksmatik country/region sets and choose the default"><svg class="ic"><use href="#i-calculator"/></svg><span data-i18n-tr="Endeksmatik Setleri" data-i18n-en="Endeksmatik Sets">Endeksmatik Setleri</span></button>

@@ -774,3 +774,18 @@ test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Kolek
   assert.match(card, /createFromPlmIds\(/);
   assert.doesNotMatch(card, /\/api\/corenectum|kolRows\s*=/, 'kart PLM\'ye doğrudan bağlanmaz ve satırları doğrudan değiştirmez');
 });
+
+/* Sarfiyat (#1414) bu dalda yeni istemciyle çalışır: ölçü ve BOM okumaları
+   izin listesinden geçer, ikisi de toplu şeritte okunur. */
+test('sarfiyat PLM girdileri yeni istemcinin toplu şeridinden okunur', async () => {
+  const { fetchPlmInputs } = require('../server/lib/fabric-consumption-plm');
+  const { client, transport } = makeClient(() => envelope({}));
+  const result = await fetchPlmInputs('1000001', {
+    normalizePlmId: value => String(value || '').replace(/\D/g, ''),
+    loadLinks: () => ({ links: { 1000001: { plmId: '1000001', styleId: '9000001' } } }),
+    postJson: (url, body, options) => client.postJson('u1', url, body, options),
+  });
+  assert.equal(result.styleId, '9000001');
+  assert.deepEqual(transport.calls.map(call => call.url).sort(), [pathOf('MEASUREMENT_DETAIL'), pathOf('STYLE_BOM_INFORMATION')].sort());
+  assert.ok(transport.calls.every(call => call.method === 'POST'));
+});

@@ -18183,6 +18183,34 @@ async function openMbExFactoryCalculator(opener){
     console.warn('Transit time calculator:',error);
   }
 }
+/* Sarfiyat Hesaplama: Koleksiyon/Siparişler/CP'de seçili satırların PLM ID'leri
+   (aynı model bir kez); seçim yoksa boş hesap açılır. Satır alanı kanonik
+   plmId/modelName bağlamasından okunur. */
+function fabricConsumptionSelectedModels(){
+  const tab=document.body.dataset.activeTab||'';
+  const module=tab==='koleksiyon'?'collection':tab==='orders'?'orders':tab==='cp'?'cp':'';
+  if(!module)return [];
+  const rows=module==='collection'?kolValidSelectedRows():selectedCpRowsForAction();
+  const {value}=window.BLCanonicalFields;
+  const seen=new Set(),models=[];
+  for(const row of rows){
+    const plmId=String(value(row,module,'plmId')??'').trim();
+    if(!plmId||seen.has(plmId))continue;
+    seen.add(plmId);
+    models.push({plmId,modelName:String(value(row,module,'modelName')??'').trim()});
+  }
+  return models;
+}
+async function openFabricConsumptionCalculator(opener){
+  try{
+    const models=fabricConsumptionSelectedModels();
+    await window.BLPerf.ensureFeature('fabricConsumptionCalculator');
+    window.BLFabricConsumptionCalculator.open({models,opener});
+  }catch(error){
+    showToast(appLang==='en'?'The fabric consumption calculator could not be opened.':'Sarfiyat hesaplama açılamadı.');
+    console.warn('Fabric consumption calculator:',error);
+  }
+}
 function transitRuleDateLabel(rule){return `${rule&&rule.exfStart?fmtDate(rule.exfStart):'−∞'} – ${rule&&rule.exfEnd?fmtDate(rule.exfEnd):'+∞'}`;}
 function transitRuleMatchCount(rule){
   return ((state.cp&&state.cp.rows)||[]).filter(row=>isProductionStatus(row.STATUS)&&findTransitRule(row['Ex-factory'],row.Season,row.Country,row['Del. Type'],[rule])).length;
@@ -23134,6 +23162,15 @@ document.querySelectorAll('[data-pc-conflicts]').forEach(item=>{
     const menu=item.closest('.toolbarMoreMenu'),opener=menu?.parentElement.querySelector('[aria-expanded]');
     if(menu)menu.hidden=true;opener?.setAttribute('aria-expanded','false');
     window.BLProductionCalendarRuntime?.openConflicts();
+  });
+});
+document.querySelectorAll('[data-fabric-consumption]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const menu=item.closest('.toolbarMoreMenu');
+    const opener=menu?.parentElement.querySelector('[aria-expanded]');
+    if(menu)menu.hidden=true;
+    opener?.setAttribute('aria-expanded','false');
+    void openFabricConsumptionCalculator(opener||item);
   });
 });
 document.querySelectorAll('[data-mb-ex-factory]').forEach(item=>{
@@ -50526,6 +50563,7 @@ function applyLanguage(lang){
   window.BLCpAssistant?.refreshLanguage?.();
   window.BLPresentationStudio?.refreshLanguage?.();
   window.BLMBExFactoryCalculator?.refreshLanguage();
+  window.BLFabricConsumptionCalculator?.refreshLanguage();
   // TR/EN etiket genişlikleri farklı: duyarlı araç çubukları yeniden ölçülür.
   window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
 }
