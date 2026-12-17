@@ -751,6 +751,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-card-fabrics-bulk-buying",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "PLM kartında kumaşlar; toplu alım fırsatları",
+        "en": "Fabrics in the PLM card; bulk buying opportunities"
+      },
+      "body": {
+        "tr": "PLM Kartı'nda yeni “Kumaşlar (PLM BOM)” bölümü var. Bölümün başında modelin kumaşları tek satırda özetlenir (ör. “Ana: … 260 gsm 65% Pamuk 35% Polyester (GÖVDE) · Ribana: …”), “Özeti kopyala” ile kopyalanır. PLM'de gramajı ya da karışımı girilmemiş kumaşlar ayrıca belirtilir. Her kumaşın “Kullanan modeller” düğmesi, PLM'de aynı kumaşı kullanan diğer modelleri listeler. Liste sezona göre süzülür; Koleksiyon'da olan modeller “BL'de” etiketiyle işaretlenir. PLM'deki adet “PLM adedi” olarak gösterilir: anlamı doğrulanmadığı için BL adetlerine eklenmez. PLM Senkronu menüsüne “Toplu Alım Fırsatları” eklendi. Bu görünüm, aynı PLM kumaşını kullanan Koleksiyon modellerini sezon, model sayısı, Koleksiyon adedi ve sipariş adediyle gruplar. Koleksiyon ve sipariş adetleri yan yana gösterilir ve toplanmaz. Görünüm yalnız PLM Senkronizasyonu'nun Buyer Log'a kaydettiği BOM'ları kullanır ve PLM'ye istek atmaz. BOM'u olmayan ya da eski modellerin sayısı ayrıca gösterilir. PLM'den yalnız okunur; PLM'de hiçbir değer değiştirilmez.",
+        "en": "The PLM card has a new “Fabrics (PLM BOM)” section. It starts with a one-line summary of the style's fabrics (e.g. “Main: … 260 gsm 65% Cotton 35% Poliester (GÖVDE) · Rib: …”), which you can copy with “Copy summary”. Fabrics with no weight or composition in PLM are noted separately. Each fabric's “Used by” button lists the other PLM styles that use the same fabric. You can filter the list by season, and styles already in Collection are tagged “In BL”. PLM's own quantity is shown as “PLM qty”: its meaning is not verified, so it is not added to BL quantities. “Bulk Buying Opportunities” was added to the PLM Sync menu. It groups Collection styles that share the same PLM fabric, with seasons, style count, Collection quantity and order quantity. Collection and order quantities are shown side by side and not added together. The view uses only the BOMs that PLM Synchronization saved in Buyer Log and sends no request to PLM. The number of styles with no BOM or an old one is shown separately. PLM is only read; nothing is changed in PLM."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

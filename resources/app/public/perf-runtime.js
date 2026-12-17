@@ -192,6 +192,10 @@
     /* PLM Ölçü Tablosu: yalnız sağ tık menüsünden açılınca yüklenir. Saf fark
        modülü görünümden ÖNCE gelir. */
     plmMeasurement:['plm-measurement-diff.js?rev=1','plm-measurement.js?rev=1'],
+    /* PLM kumaş: model kartı kumaş bölümü + toplu alım fırsatları. Kart açılıp
+       PLM'den okunduktan sonra (ya da PLM SYNC menüsünden) yüklenir; saf
+       motorlar görünümden ÖNCE gelir. Modal/CSS plmStyleCard grubundadır. */
+    plmFabric:['plm-fabric-summary.js?rev=1','plm-fabric-bulk.js?rev=1','plm-fabric-card.js?rev=1'],
     /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
        sırasında yüklenir. */
     plmLicense:['plm-license-resolver.js?rev=1'],

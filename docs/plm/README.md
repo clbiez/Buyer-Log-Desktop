@@ -300,6 +300,8 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 | `GET /api/plm/license-characters` | `?licenseBrandId=&brandName=` | `{ ok, items: { id, name, displayName }[] }` |
 | `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100; istemci 10'ar gönderir) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` — bağlantı kesilirse kalan modeller okunmaz |
 
+Kumaş route'ları ayrı dosyadadır (`plm-fabric-routes.js`), bkz. §10.
+
 ## 8 · Yeni uç eklerken
 
 1. `plm-endpoints.js` `DEFS`'e `{ path, method, entity }` ekle (eylem `Get…` olmalı).
@@ -386,3 +388,85 @@ canlı yakalanmadı. Temel okuyucu `styleId`/`plmCode` taşıyan ilk diziyi sat�
 kabul eder; adaptör satırları `styleId` (yoksa `plmCode`) ile tekilleştirir;
 `hasMore` `totalCount` varsa ona, yoksa tekilleştirmeden önceki satır sayısına göre hesaplanır. Gerçek yanıt farklı
 çıkarsa yalnız temel okuyucu ve `whereUsedPage` güncellenir.
+
+## 10 · Kumaş: standart özet, kullanan modeller, toplu alım
+
+Hesap saf UMD motorlardadır (Node `require` + tarayıcı global); görünüm
+`public/plm-fabric-card.js`'tedir. Tarayıcıda üçü `plmFabric` tembel grubundadır
+(`perf-runtime.js`); modal ve CSS `plmStyleCard` grubundan gelir. PLM'ye yazma yoktur.
+
+**Kumaş satırı:** `componentType === "Material"` (büyük/küçük harf ve Türkçe karakter
+duyarsız). Kumaş kimliği `materialIdOf(row)` = `materialId`, yoksa `componentId`;
+`canonicalId` baştaki `_`, `.0` ve sıfırları atar. Örgü/dokuma ayrımı **yapılmaz**:
+`mainCategoryName` ne olursa olsun Material satırı kumaştır.
+
+### `public/plm-fabric-summary.js` → `BLPlmFabricSummary`
+
+| işlev | dönüş |
+|---|---|
+| `isMaterialRow(row)`, `materialIdOf(row)`, `canonicalId(v)` | kumaş satırı tanıma ve kimlik |
+| `summarize(rows)` | `{ items, missingWeight, missingComposition }`; aynı materialId tek kalemde birleşir, kullanım yerleri (`description`) eklenir |
+| `format(rowsOrSummary, 'tr'\|'en')` | tek satır: `Ana: Three Thread 260 gsm 65% Pamuk 35% Polyester (GÖVDE) · Ribana: …` |
+| `formatItem(item, lang)`, `roleLabel(item, lang)` | tek kalem / rol etiketi |
+| `signature(rowsOrSummary)` | dilden bağımsız kumaş seti imzası (`materialId@gsm`, sıralı); carry-over karşılaştırması için |
+
+Kalem: `{ materialId, code, name, category, type, gsm, composition, compositionSource, usages[], isMain, placement, role, roleIndex }`.
+Sıra: ana kumaş (`isMain` ya da yerleşim "Main Fabric"), sonra yerleşim numarası
+(`2.Fabric`), sonra BOM sırası. Rol: `main`, `rib`, `jersey`, `interlock` (kategori +
+grup adından), `fabric-N`, `fabric`. Gramaj `weight` (pozitif), yoksa
+`prefix + componentName` metninden; karışım `compositionTypeNames`
+(`"65,00% Cotton"` → `65% Cotton`), yoksa metinden. PLM'de girilmemiş gramaj/karışım
+yazılmaz (0 gsm yok), eksik sayısı ayrıca döner. Terim çevirisi kumaş kartlarıyla
+aynıdır (`BLFabricCards.translateTerms`).
+
+### `public/plm-fabric-bulk.js` → `BLPlmFabricBulk`
+
+| işlev | dönüş |
+|---|---|
+| `group({ collection, orders, boms }, { season \| seasons, minModels = 2 })` | `{ groups, opportunities, stats: { models, modelsWithoutBom, modelsWithoutFabric }, seasons, minModels }` |
+| `whereUsedView(response, { currentStyleId, currentPlmCode, blPlmIds, season \| seasons })` | `{ rows, seasons, plmQuantity, unknownQuantityRows, inBlCount, excludedCurrent, totalStyleCount, partial }` |
+| `seasonsOf(input)`, `plmIdOf(v)`, `quantityOf(v)` | yardımcılar (`quantityOf`: TR/EN binlik ayırıcı; okunamayan ya da negatif → `null`) |
+
+`collection`/`orders`: `{ plmId, season, quantity, label? }[]` (app-main bunları
+`BLCanonicalFields` ile `collectionQuantity` / `orderQuantity` bağlarından üretir).
+`boms`: `{ [plmId]: BomComponent[] }`, `Map` ya da `plmId => rows` işlevi.
+Grup: `{ materialId, code, name, category, gsm, composition, models[], modelCount, collectionQty, ordersQty, seasons[], opportunity }`.
+
+- **Koleksiyon ve sipariş adedi yan yana gösterilir, toplanmaz** (plan ve onaylı adet
+  aynı modeli iki kez sayar). Kullanıcı değiştirebilir.
+- Adedi okunamayan satır toplamı sıfırlamaz: `{ total, rows, unknownRows }`; hiç adet
+  yoksa `total: null`.
+- Çok sezonlu bir modelin adedi sezonlara bölünmez; sezon filtresi modeli seçer.
+- Siparişler yüklenmemişse (`orders: null`) sipariş adedi "yüklenmedi" notuyla `—` olur.
+- `whereUsedView` açık modeli (styleId ya da PLM kodu) listeden çıkarır, BL
+  Koleksiyon'daki modelleri `inBl` ile işaretler. `quantity` PLM'nin kendi alanıdır,
+  **anlamı doğrulanmadı**: arayüzde "PLM adedi" diye gösterilir, BL adetleriyle toplanmaz.
+
+### Görünümler (`public/plm-fabric-card.js` → `BLPlmFabricCard`)
+
+- **Model kartı "Kumaşlar (PLM BOM)" bölümü** — yalnız satır kartında (PLM koduyla
+  eklemede yok). Kart PLM'den okunduktan sonra `plmFabric` grubu yüklenir ve
+  `POST /api/plm/style-fabrics` çağrılır; "PLM'den yenile" `fresh` ile geçer. Bölüm:
+  kopyalanabilir tek satır özet, eksik gramaj/karışım notu, kumaş tablosu, kumaş başına
+  "Kullanan modeller" düğmesi.
+- **"Bu kumaşı kullanan diğer modeller"** — düğmeye basınca `POST /api/plm/fabric-where-used`
+  (tek sayfa, 200 model). Kart açıkken sonuç bellekte tutulur. Sezon filtresi okunan
+  sayfaya uygulanır; `totalStyleCount` okunandan büyükse "ilk N model okundu" notu çıkar.
+- **Toplu alım fırsatları** — Koleksiyon › PLM SYNC menüsü. **PLM'ye istek atmaz**:
+  kumaş satırları PLM Senkronizasyonu'nun yerel BOM deposundan
+  (`POST /api/plm-sync/bom/fabrics`, 1000'erli parçalar) okunur. Eski depo kaydında
+  (`coverage: 'decorations-only'`) kumaş satırı yoktur; model "BOM'u yok ya da eski"
+  sayılır, "kumaşsız" sayılmaz. Yerel depo gramaj/karışım tutmadığı için grup adı
+  kategori + kod + addır.
+  Gruplama sezon değişince bir kez hesaplanır; en çok modeli olan ilk 200 fırsat
+  gösterilir ("Tümünü göster" ile hepsi), modellerin listesi grup açılınca çizilir.
+
+| route | girdi | çıktı |
+|---|---|---|
+| `POST /api/plm/style-fabrics` | `{ styleId, fresh }` | `{ ok, styleId, fabrics }` — yalnız Material satırları, beyaz listeli alanlar; BOM başka styleId dönerse `PLM_BOM_STYLE_MISMATCH` (502) |
+| `POST /api/plm/fabric-where-used` | `{ materialId, fresh }` | `{ ok, materialId, pageSize: 200, totalStyleCount, totalQuantity, rows }` |
+| `POST /api/plm-sync/bom/fabrics` | `{ plmIds }` (en çok 1000) | `{ ok, entries: { [plmId]: { plmId, coverage, fetchedAt, fabrics } }, requested, found, revision, updatedAt }` — PLM çağrısı yok |
+
+Sarfiyat aracının `fabricLines` (`server/lib/corenectum-bom-api.js`) kumaş satırını
+ayrıca `mainCategoryName` Knit/Woven ile süzer; iki tanımın tek yerde birleşmesi
+(`isMaterialRow` / `materialIdOf`) sarfiyat tarafının işidir.

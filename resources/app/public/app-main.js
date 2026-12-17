@@ -42541,6 +42541,18 @@ document.getElementById('kolPlmSyncAllBtn')?.addEventListener('click',event=>{do
 document.getElementById('kolPlmSyncSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void kolPlmSyncButtonRun('selected',event.currentTarget);});
 document.getElementById('kolPlmImportSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void importSelectedKolPlmModels(event.currentTarget);});
 document.getElementById('kolPlmAddByCodeBtn')?.addEventListener('click',async()=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');if(!kolRequireWorkspaceEdit())return;try{await window.BLPerf.ensureFeature('plmStyleCard');window.BLPlmStyleCard.openAddByCode();}catch(error){showToast((appLang==='en'?'PLM add window could not be opened: ':'PLM ekleme penceresi açılamadı: ')+(error?.message||error),{icon:false});}});
+/* Toplu alım fırsatları: BL Koleksiyon + Siparişler satırları PLM SYNC'in yerel
+   BOM deposundaki kumaş kimliğiyle gruplanır; PLM'ye istek atılmaz. Siparişler
+   yüklenmemişse sipariş adedi "yok" değil "yüklenmedi" olarak gösterilir. */
+function kolPlmFabricBulkSources(){
+  const cf=window.BLCanonicalFields;
+  const read=(row,module,id,fallback)=>cf?.value?cf.value(row,module,id):row?.[fallback];
+  const collection=(window.BLCollectionSpreadsheetBridge?.rows?.()||[]).map(row=>({plmId:read(row,'collection','plmId','plmId'),season:read(row,'collection','season','season'),quantity:read(row,'collection','collectionQuantity','quantity'),label:read(row,'collection','modelName','modelKod')}));
+  const orderRows=Array.isArray(state.orders?.rows)?state.orders.rows:null;
+  const orders=orderRows?orderRows.map(row=>({plmId:read(row,'orders','plmId','PLM ID'),season:read(row,'orders','season','Season'),quantity:read(row,'orders','orderQuantity','Order Quantity')})):null;
+  return {collection,orders};
+}
+document.getElementById('kolPlmFabricBulkBtn')?.addEventListener('click',async()=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');try{await window.BLPerf.ensureFeature('plmStyleCard');await window.BLPerf.ensureFeature('plmFabric');await window.BLPlmFabricCard.openBulk({sources:kolPlmFabricBulkSources});}catch(error){showToast((appLang==='en'?'Bulk buying view could not be opened: ':'Toplu alım görünümü açılamadı: ')+(error?.message||error),{icon:false});}});
 
 function kolPlmKnownColourCodes(plmId,explicitColour){
   const set=new Set(),add=value=>{const v=norm(value);if(v)set.add(v);};add(explicitColour);
@@ -50564,6 +50576,7 @@ function applyLanguage(lang){
   window.BLPresentationStudio?.refreshLanguage?.();
   window.BLMBExFactoryCalculator?.refreshLanguage();
   window.BLFabricConsumptionCalculator?.refreshLanguage();
+  window.BLPlmFabricCard?.refreshLanguage?.();
   // TR/EN etiket genişlikleri farklı: duyarlı araç çubukları yeniden ölçülür.
   window.BLToolbarResponsive?.refresh?.(null,{remeasure:true});
 }

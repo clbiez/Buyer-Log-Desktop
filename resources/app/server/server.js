@@ -5983,6 +5983,13 @@ require('./routes/plm-measurement-routes')(app, {
   upsertPlmStyleLinks,
   userAccess,
 });
+/* PLM kumaş: model kartı kumaş özeti, kumaşı kullanan modeller, toplu alım. */
+require('./routes/plm-fabric-routes')(app, {
+  automationError,
+  express,
+  normalizePlmId,
+  userAccess,
+});
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.
    PASS'e (LC Waikiki intranet raporlama sistemi) bağlanıp
