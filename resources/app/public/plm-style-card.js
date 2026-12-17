@@ -156,16 +156,62 @@
       </tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
-  function licenseLine(card) {
-    const license = card && card.license || {};
+  function licenseLine(state) {
+    const license = state.card && state.card.license || {};
     const brand = text(license.brand && license.brand.name);
     const character = text(license.character && (license.character.displayName || license.character.name));
     let body;
     if (license.status === 'resolved') body = tag('ok', `${brand} · ${character}`);
     else if (license.status === 'unlicensed') body = tag('off', L('Lisanssız', 'Unlicensed'));
-    else if (license.status === 'needs-character') body = tag('wait', L(`${brand} · karakter PLM'de boş`, `${brand} · character empty in PLM`));
+    else if (license.status === 'needs-character') body = tag('wait', L(`${brand} · lisans karakteri eksik`, `${brand} · licence character missing`));
     else body = tag('off', L('PLM\'de lisans bilgisi yok', 'No licence data in PLM'));
-    return `<section class="plmCardSection plmCardInline"><h3>${esc(L('Lisans (PLM)', 'Licence (PLM)'))}</h3>${body}</section>`;
+    const row = state.mode === 'row' ? currentRow(state.rowId) : null;
+    const current = row ? `<span>BL: <b>${esc(blValue(row, 'lisans') || '—')}</b></span>` : '';
+    return `<section class="plmCardSection plmCardInline"><h3>${esc(L('Lisans (PLM)', 'Licence (PLM)'))}</h3>${body}${current}${characterPicker(state, license, row)}</section>`;
+  }
+
+  /* Karakter PLM'de boşsa içe aktarma pencere açmaz; kullanıcı burada PLM'in
+     karakter listesinden seçer. Seçim lisansa yazılır (geri alınabilir). */
+  function needsCharacterPicker(state, license, row) {
+    return state.mode === 'row' && license.status === 'needs-character' && Boolean(license.brand && license.brand.id) && canEditRow(row);
+  }
+  function characterPicker(state, license, row) {
+    if (!needsCharacterPicker(state, license, row)) return '';
+    const items = state.characters;
+    if (!Array.isArray(items)) {
+      return `<span class="cpaEmpty" role="status">${esc(items === 'error'
+        ? L('Karakter listesi PLM\'den alınamadı.', 'The character list could not be read from PLM.')
+        : L('Karakter listesi yükleniyor…', 'Loading the character list…'))}</span>`;
+    }
+    if (!items.length) return `<span class="cpaEmpty" role="status">${esc(L('PLM karakter listesi boş.', 'The PLM character list is empty.'))}</span>`;
+    return `<label class="plmCardFilter">${esc(L('Karakter', 'Character'))}<select data-card-character>
+        <option value="">${esc(L('— Seçin —', '— Choose —'))}</option>
+        ${items.map((item, index) => `<option value="${index}">${esc(item.displayName || item.name)}</option>`).join('')}</select></label>
+      <button type="button" class="cpaBtn ghost" data-card-licence-apply disabled>${esc(L('Lisansa yaz', 'Write to licence'))}</button>`;
+  }
+  async function loadCharacters(state, handle) {
+    const license = state.card && state.card.license || {};
+    if (state.characters !== undefined || !needsCharacterPicker(state, license, currentRow(state.rowId))) return;
+    state.characters = 'loading';
+    try {
+      await global.BLPerf?.ensureFeature?.('plmLicense');
+      state.characters = await global.BLPlmLicenseResolver.characterOptions(license.brand);
+    } catch (error) {
+      state.characters = 'error';
+    }
+    if (!handle.closed) renderCard(state, handle);
+  }
+  function applyCharacter(state, index) {
+    const license = state.card && state.card.license || {};
+    const item = Array.isArray(state.characters) ? state.characters[index] : null;
+    const resolver = global.BLPlmLicenseResolver;
+    if (!item || !resolver?.applyChoice) return;
+    const deps = typeof kolPlmLicenceDeps === 'function' ? kolPlmLicenceDeps() : {};
+    const result = resolver.applyChoice({ plmId: state.plmCode, brand: license.brand, character: item }, deps);
+    if (result && result.written) toast(L('Lisans PLM karakteriyle yazıldı · geri alınabilir.', 'Licence written from the PLM character · can be undone.'));
+    else if (result && result.readonly) toast(L('Bu satırda düzenleme yetkiniz yok.', 'You cannot edit this row.'), { duration: 7000 });
+    else toast(L('Lisans zaten bu değerde.', 'The licence already has this value.'));
+    compare(state);
   }
 
   /* state.family: null = tüm aileler, '' = ailesiz, metin = o aile. Seçenek
@@ -287,13 +333,20 @@
       state.notice ? `<p class="cpaEmpty" role="status">${esc(state.notice)}</p>` : '',
       sectionErrors(state.card),
       fieldsTable(state),
-      licenseLine(state.card),
+      licenseLine(state),
       childrenSection(state),
       swatchesSection(state),
     ].join('');
     handle.body.querySelectorAll('[data-card-take]').forEach(button => {
       button.onclick = () => { takePlmValue(state, button.dataset.cardTake); renderCard(state, handle); };
     });
+    const character = handle.body.querySelector('[data-card-character]');
+    const applyLicence = handle.body.querySelector('[data-card-licence-apply]');
+    if (character && applyLicence) {
+      character.onchange = () => { applyLicence.disabled = !character.value; };
+      applyLicence.onclick = () => { applyCharacter(state, Number(character.value)); renderCard(state, handle); };
+    }
+    loadCharacters(state, handle);
     const family = handle.body.querySelector('[data-card-family]');
     if (family) family.onchange = () => { state.family = family.value ? family.selectedOptions[0].dataset.family : null; renderCard(state, handle); };
     handle.body.querySelectorAll('[data-card-child]').forEach(box => {
@@ -347,6 +400,7 @@
         const [card] = await Promise.all([fetchCard(plmCode, fresh), loadTranslations()]);
         if (handle.closed) return;
         state.card = card;
+        state.characters = undefined; // marka değişmiş olabilir: liste yeniden alınır
         state.filled.clear();
         compare(state);
         const filled = fillEmpty(state);

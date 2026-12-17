@@ -37814,10 +37814,12 @@ function renderKol(){
         const placeholder=KOL_ASAS_CATALOG_KINDS.has(c.suggest)?(appLang==='en'?'Type or choose from ASAS…':'Yaz veya ASAS’tan seç…'):L('Yaz veya seç…');
         // ASAS veri tabanı listesinde olmayan serbest metin görünür şekilde işaretlenir.
         const unknown=Boolean(cur)&&kolCatalogValueUnknown(c.suggest,cur);
-        const unknownTitle=unknown?(appLang==='en'?`“${cur}” is not in the ASAS database list; formulas and rules may not recognise it.`:`“${cur}” ASAS veri tabanı listesinde yok; formüller ve kurallar bu değeri tanımayabilir.`):'';
-        const suggestInput=`<input type="text" autocomplete="off" class="editCell kolSuggestCell" data-id="${r.id}" data-k="${c.k}" data-kind="${escapeHtml(c.suggest)}" value="${escapeHtml(cur)}" placeholder="${escapeHtml(placeholder)}"${unknown?` aria-description="${escapeHtml(unknownTitle)}"`:''}>`;
+        // Boş License: arka plan PLM lisansı karakter bulamadıysa ya da ASAS karşılığı yoksa işaret.
+        const plmLicenceHint=!cur&&c.k==='lisans'?kolPlmLicenceHint(r):'';
+        const unknownTitle=unknown?(appLang==='en'?`“${cur}” is not in the ASAS database list; formulas and rules may not recognise it.`:`“${cur}” ASAS veri tabanı listesinde yok; formüller ve kurallar bu değeri tanımayabilir.`):plmLicenceHint;
+        const suggestInput=`<input type="text" autocomplete="off" class="editCell kolSuggestCell" data-id="${r.id}" data-k="${c.k}" data-kind="${escapeHtml(c.suggest)}" value="${escapeHtml(cur)}" placeholder="${escapeHtml(placeholder)}"${unknownTitle?` aria-description="${escapeHtml(unknownTitle)}"`:''}>`;
         // Licensor kural uyarısıyla aynı ⚠ + input düzeni (licensorDependencyCell) kullanılır.
-        html+=unknown
+        html+=unknown||plmLicenceHint
           ?`<td class="editTd submfr-fill kolRuleMissing kolCatalogUnknown"${rc} title="${escapeHtml(unknownTitle)}"><div class="licensorDependencyCell"><span class="kolCatalogWarningMark" aria-hidden="true">⚠</span>${suggestInput}</div></td>`
           :`<td class="editTd${cur?' submfr-fill':''}"${rc}>${suggestInput}</td>`;
       }else if(c.date){html+=`<td class="kolDateTd"${rc}><span class="exfDisplay kolDateDisplay" tabindex="0" data-id="${r.id}" data-k="${c.k}" title="${escapeHtml(L('Tarihi düzenle'))}">${escapeHtml(columnDateText('koleksiyon',c.k,val)||'—')}</span></td>`;
@@ -40123,33 +40125,101 @@ function kolPlmNormalizeDirectRecord(record){return window.BLCollectionModelGrou
    ekranı görürdü, Direct PLM'de görmüyordu. İki adapter AYNI normalize
    edilmiş modeli üretmeli VE AYNI onay adımlarından geçmeli (mimari
    gereği) — eksik olan tam olarak buydu. */
-/* Lisans PLM'den: model adından tahmin yerine PLM genel bilgisindeki lisans
-   markası/karakteri (lazy plm-license-resolver.js). PLM'e ulaşılamazsa ya da
-   PLM'de lisans girilmemişse satırlar dokunulmadan mevcut akışa kalır. */
-async function kolPlmApplyPlmLicenses(rows){
-  try{await window.BLPerf?.ensureFeature?.('plmLicense');}catch(error){console.warn('PLM lisans çözücüsü yüklenemedi:',error);return {cancelled:false,applied:0};}
-  const resolver=window.BLPlmLicenseResolver;
-  if(!resolver?.applyToRows)return {cancelled:false,applied:0};
-  // PLM istekleri sıralıdır; tam senkron her modeli tek tek sormasın diye kapsam
-  // dar tutulur: Koleksiyon'da olmayan (yeni) model her zaman sorulur. Mevcut
-  // modelde lisans doluysa kullanıcı girişi korunur ve sorulmaz; boşsa yalnız
-  // tasarım kaynağı lisanslı olduğunda (eski ad tahmininin çalıştığı durum) sorulur.
+/* Lisans PLM'den, içe aktarmadan SONRA arka planda (lazy plm-license-resolver.js):
+   içe aktarma lisans için PLM'yi beklemez, satırlar mevcut akışla (ad tahmini +
+   ASAS çevirisi) yazılır. Kapsam: Koleksiyon'da olmayan (yeni) model her zaman;
+   mevcut model yalnız lisansı boşsa ve tasarım kaynağı lisanslıysa. Lisansı daha
+   önce PLM'den gelen modelde ad tahmini artık yazılmaz ve sorulmaz (sonraki
+   senkron PLM lisansını tahminle ezmesin). Ağ çağrısı yok; yalnız kapsam. */
+function kolPlmPrepareLicences(rows){
   const effective=window.BLCollectionModelGroups?.effectiveValue;
   const existing=new Map();
-  (kolRows||[]).forEach(row=>{const id=kolPlmNormalizeId(row&&row.plmId);if(!id)return;const has=Boolean(norm(effective?effective(row,'lisans',kolRows):row.lisans));existing.set(id,(existing.get(id)||false)||has);});
-  const targets=(rows||[]).filter(row=>{
-    const id=kolPlmNormalizeId(row&&row.plmId);
-    if(!id||!existing.has(id))return true;
-    return !existing.get(id)&&kolPlmIsLicensedDesignSource(row&&row._plmSource&&row._plmSource.designSourceRaw);
+  (kolRows||[]).forEach(row=>{
+    const id=kolPlmNormalizeId(row&&row.plmId);if(!id)return;
+    const info=existing.get(id)||{has:false,plm:null};
+    const value=norm(effective?effective(row,'lisans',kolRows):row.lisans);
+    if(value)info.has=true;
+    if(!info.plm&&row._plmSource&&row._plmSource.licenseSource==='plm')info.plm={value,source:row._plmSource};
+    existing.set(id,info);
   });
-  if(!targets.length)return {cancelled:false,applied:0};
-  return resolver.applyToRows(targets,{translate:value=>kolPlmTranslate('license',value),onLinks:applyPlmStyleLinksPayload});
+  const targets=new Set();
+  (rows||[]).forEach(row=>{
+    const id=kolPlmNormalizeId(row&&row.plmId);if(!id)return;
+    const info=existing.get(id);
+    if(info&&info.plm){
+      const {licenseSource,licenseStatus,licenseBrand,licenseBrandId,licenseToken}=info.plm.source;
+      row.lisans=info.plm.value;
+      row._plmSource={...(row._plmSource||{}),brandToken:'',licenseSource,licenseStatus,licenseBrand,licenseBrandId,licenseToken};
+    }
+    if(!info||(!info.has&&kolPlmIsLicensedDesignSource(row&&row._plmSource&&row._plmSource.designSourceRaw)))targets.add(id);
+  });
+  return [...targets];
+}
+// PLM lisans adının ASAS karşılığı: onaylı çeviri → "olduğu gibi taşı" → ASAS kataloğu.
+function kolPlmLicenceAsasValue(token){
+  const raw=norm(token);if(!raw)return '';
+  const translated=kolPlmTranslate('license',raw);if(translated)return translated;
+  const remembered=kolPlmRememberedChoice('license',raw);if(remembered&&remembered.keepAsIs)return raw;
+  return kolCatalogMatch('license',raw)||'';
+}
+// Boş License hücresinin PLM işareti (arka plan lisansının bıraktığı iz).
+function kolPlmLicenceHint(row){
+  const source=row&&row._plmSource;if(!source||!source.licenseStatus)return '';
+  const brand=norm(source.licenseBrand),token=norm(source.licenseToken);
+  if(source.licenseStatus==='needs-character')return appLang==='en'
+    ?`Licence character missing: PLM has the licence brand${brand?` “${brand}”`:''} but no character. Choose it in the PLM card (right-click → PLM card).`
+    :`Lisans karakteri eksik: PLM'de lisans markası${brand?` “${brand}”`:''} var, karakter yok. PLM kartından seçin (sağ tık → PLM Kartı).`;
+  if(source.licenseStatus==='untranslated')return appLang==='en'
+    ?`PLM licence “${token}” has no approved ASAS value; enter the licence or approve the translation.`
+    :`PLM lisansı “${token}” için onaylı ASAS karşılığı yok; lisansı girin ya da çeviriyi onaylayın.`;
+  return '';
+}
+// Arka plan yazımı beklesin: görünür pencere, süren içe aktarma/senkron (aria-busy
+// düğme), sürükle-bırak ekleme ya da değeri değişmiş açık hücre editörü. index.html'de
+// gizli duran statik diyaloglar (aria-modal) yalnız görünürken sayılır.
+function kolPlmLicenceUiBusy(){
+  if(kolBulkPreparing)return true;
+  if([...document.querySelectorAll('.warnOverlay,.cpaModalOverlay,[aria-modal="true"]')].some(el=>el.getClientRects().length>0))return true;
+  if(document.querySelector('button[aria-busy="true"],label[aria-busy="true"],.blPlmDragBusy'))return true;
+  const active=document.activeElement;
+  return Boolean(active&&active.closest&&active.closest('#kolTable')&&('value' in active)&&'defaultValue' in active&&active.value!==active.defaultValue);
+}
+function kolPlmOpenCardForRowId(rowId){
+  const row=kolRows.find(item=>String(item&&item.id)===String(rowId));if(!row)return;
+  Promise.resolve(window.BLPerf?.ensureFeature?.('plmStyleCard')).then(()=>window.BLPlmStyleCard?.openForRow?.(row)).catch(error=>console.warn('PLM kartı açılamadı:',error));
+}
+function kolPlmLicenceDeps(){
+  let asasByPlm=null;
+  return {
+    normalizeId:kolPlmNormalizeId,
+    translate:kolPlmLicenceAsasValue,
+    // Aynı PLM ID'nin ASAS siparişindeki tek lisans, içe aktarma çevirisindeki gibi önceliklidir.
+    knownValue:plmId=>{if(!asasByPlm)asasByPlm=kolPlmAsasIndex();const values=kolPlmUniqueAsasValues(asasByPlm.get(plmId)||[],'license');return values.length===1?values[0]:'';},
+    onLinks:applyPlmStyleLinksPayload,
+    contextKey:()=>[kolWorkspaceMode,kolWorkspaceOwnerId,[...kolWorkspaceSelectedOwnerIds].sort().join(',')].join('|'),
+    isBusy:kolPlmLicenceUiBusy,
+    openCard:kolPlmOpenCardForRowId,
+  };
+}
+/* Kayıttan sonra çağrılır; beklenmez. Yalnız bu içe aktarmanın yazdığı
+   satırlardaki kapsam modelleri sıraya girer (atlanan mevcut model girmez). */
+function kolPlmQueueLicenceRefresh(targets,writtenRows){
+  const wanted=new Set(targets||[]);if(!wanted.size)return;
+  const items=new Map();
+  (writtenRows||[]).forEach(row=>{
+    const id=kolPlmNormalizeId(row&&row.plmId);if(!id||!wanted.has(id))return;
+    const styleId=norm(row._plmStyleId);
+    if(!items.has(id)||(!items.get(id).styleId&&styleId))items.set(id,{plmId:id,styleId});
+  });
+  if(!items.size)return;
+  Promise.resolve(window.BLPerf?.ensureFeature?.('plmLicense'))
+    .then(()=>window.BLPlmLicenseResolver?.enqueue?.([...items.values()],kolPlmLicenceDeps()))
+    .catch(error=>console.warn('PLM lisans çözücüsü yüklenemedi:',error));
 }
 async function kolPlmNormalizeAndTranslate(records,{reviewRemembered=true}={}){
   const expanded=window.BLPlmColourUtils?.expandDirectRecords?.(records||[])||(records||[]);
   const rows=expanded.map(kolPlmNormalizeDirectRecord);
-  const licences=await kolPlmApplyPlmLicenses(rows);
-  if(licences.cancelled)return {rows:null,cancelled:true};
+  const licenceTargets=kolPlmPrepareLicences(rows);
   // Çeviri adayları ASAS veri tabanının ana kataloğundan sıralanır.
   await ensureCollectionMasterCatalogLoaded();
   await kolPlmLoadApprovedTranslations();
@@ -40162,7 +40232,7 @@ async function kolPlmNormalizeAndTranslate(records,{reviewRemembered=true}={}){
     if(review.skippedFields?.length)kolPlmSkipTranslationFields(rows,review.skippedFields,translationInfo);
     else kolPlmApplyReviewedMappings(rows,review.mappings,translationInfo);
   }
-  return {rows,cancelled:false,translationInfo};
+  return {rows,cancelled:false,translationInfo,licenceTargets};
 }
 function kolBuildPlmImportPlan(parsedRows){return window.BLCollectionModelGroups.kolBuildPlmImportPlan(kolRows,parsedRows,{norm,turknorm,kolImportMatchKey,kolPlmNormalizeId,kolPlmImportColourKey,kolImportReadField,kolImportFieldLabel,knownByKey:{...Object.fromEntries(kolColDefs().filter(c=>!c.endeksmatik).map(c=>[c.k,c])),...kolStyleFieldMap()},touched:kolPlmImportTouchedKeys()});}
 function kolPlmMappingRows(parsedInfo){
@@ -40575,6 +40645,7 @@ async function importSelectedKolPlmModels(button,{downloadFile=false,language=''
     const message=appLang==='en'
       ?`${created.length} new · ${decisions.approved.length} updated · ${skipped} kept/skipped${imageSummary}${downloadFile?` · model files ${Number(files?.saved)||0}`:''}. Existing PLM IDs are duplicated only when “Add as a New” is explicitly chosen.`
       :`${created.length} yeni · ${decisions.approved.length} güncellendi · ${skipped} mevcut kaldı/atlandı${imageSummary}${downloadFile?` · model dosyaları ${Number(files?.saved)||0}`:''}. Mevcut PLM ID yalnız “Yeni olarak ekle” açıkça seçildiğinde ikinci ayrı satır olarak oluşturulur.`;
+    kolPlmQueueLicenceRefresh(translated.licenceTargets,fileRows);
     showToast(message,{icon:false});
     return {ok:true,applied:created.length+decisions.approved.length,images,files};
   }catch(err){
@@ -41970,6 +42041,7 @@ async function kolPlmListImportRun(button,config,{quietWhenEmpty=false}={}){
     :images?.skipped?'':(en?`Images synchronized${imageSaved?`: ${imageSaved}`:''}.`:`Görseller senkronize edildi${imageSaved?`: ${imageSaved}`:''}.`)+(config.downloadFile?(en?` Model files: ${Number(files?.saved)||0}.`:` Model dosyaları: ${Number(files?.saved)||0}.`):'');
   const createdModels=new Set(created.map(row=>kolPlmNormalizeId(row.plmId)).filter(Boolean)).size;
   const report={...baseReport,created:createdModels,createdRows:created.length,updated:decisions.approved.length,skipped:decisions.skipped.length+plan.ambiguous.length+plan.inputDuplicates.length,imageSummary};
+  kolPlmQueueLicenceRefresh(translated.licenceTargets,fileRows);
   const choice=await showKolPlmListImportReport(report);
   if(choice==='retry'&&notFound.length)return openKolPlmListImport(button,{initialIds:notFound});
   return {ok:true,applied:created.length+decisions.approved.length,report,images,files};
@@ -42384,6 +42456,7 @@ async function kolPlmSyncRun(mode,button,options={}){
     const message=appLang==='en'
       ?`${summary.checked} checked · all up to date${summary.notFound.length?` · ${summary.notFound.length} not found`:''}${summary.errors.length?` · ${summary.errors.length} error(s)`:''}.`
       :`${summary.checked} kontrol edildi · hepsi güncel${summary.notFound.length?` · ${summary.notFound.length} bulunamadı`:''}${summary.errors.length?` · ${summary.errors.length} hata`:''}.`;
+    kolPlmQueueLicenceRefresh(translated.licenceTargets,targetRows);
     showToast(message+kolPlmSyncArtworkSuffix(artworkChanged)+kolPlmSyncBomSuffix(fetchResult)+kolPlmSyncImageSuffix(images),{icon:false,duration:9000});
     return {ok:true,applied:0,summary,images};
   }
@@ -42409,6 +42482,7 @@ async function kolPlmSyncRun(mode,button,options={}){
     ?`${summary.checked} checked · ${summary.changed.length} updated · ${summary.unchanged.length} unchanged${summary.notFound.length?` · ${summary.notFound.length} not found`:''}${summary.errors.length?` · ${summary.errors.length} error(s)`:''}.`
     :`${summary.checked} kontrol edildi · ${summary.changed.length} güncellendi · ${summary.unchanged.length} değişmedi${summary.notFound.length?` · ${summary.notFound.length} bulunamadı`:''}${summary.errors.length?` · ${summary.errors.length} hata`:''}.`;
   const colourSuffix=addedColours.length?(appLang==='en'?` · ${addedColours.length} new colour row(s) added`:` · ${addedColours.length} yeni renk satırı eklendi`):'';
+  kolPlmQueueLicenceRefresh(translated.licenceTargets,[...targetRows,...addedColours]);
   showToast(message+colourSuffix+kolPlmSyncArtworkSuffix(artworkChanged)+kolPlmSyncBomSuffix(fetchResult)+kolPlmSyncImageSuffix(images),{icon:false,duration:12000});
   return {ok:true,applied:summary.changed.length,addedColours:addedColours.length,summary,images};
 }
@@ -42486,7 +42560,7 @@ async function importKolPlmExcelFile(file){
     for(let ri=0;ri<Math.min(20,matrix.length)&&imageCol<0;ri++)(matrix[ri]||[]).forEach((value,ci)=>{if(aliases[kolPlmHeaderKey(value)]==='image')imageCol=ci;});
     const images=await kolPlmExtractEmbeddedImages(buffer,imageCol),parsed=kolPlmParseWorkbook(wb,matrix,images);
     if(!parsed.rows.length)throw new Error(appLang==='en'?'No PLM models were found.':'PLM model satırı bulunamadı.');
-    const licences=await kolPlmApplyPlmLicenses(parsed.rows);if(licences.cancelled)return;
+    const licenceTargets=kolPlmPrepareLicences(parsed.rows);
     await ensureCollectionMasterCatalogLoaded();
     await kolPlmLoadApprovedTranslations();
     const inferredTranslations=kolPlmInferTranslationSuggestions(parsed.rows);
@@ -42537,6 +42611,7 @@ async function importKolPlmExcelFile(file){
     const message=appLang==='en'
       ? `${created.length} new · ${decisions.approved.length} updated · ${skippedCount} kept/skipped · ${imageSaved} image(s)${learnedText}. Existing PLM IDs are duplicated only when “Add as a New” is explicitly chosen.${learnWarning}`
       : `${created.length} yeni · ${decisions.approved.length} güncellendi · ${skippedCount} mevcut kaldı/atlandı · ${imageSaved} görsel${learnedText}. Mevcut PLM ID yalnız “Yeni olarak ekle” açıkça seçildiğinde ikinci ayrı satır olarak oluşturulur.${learnWarning}`;
+    kolPlmQueueLicenceRefresh(licenceTargets,[...created,...decisions.approved.map(item=>item.target)]);
     showToast(message,{icon:false});
   }catch(err){showToast((appLang==='en'?'PLM import failed: ':'PLM içe aktarımı başarısız: ')+(err?.message||String(err)));}
   finally{if(input)input.value='';if(label){label.style.pointerEvents='';label.removeAttribute('aria-busy');}if(labelText)labelText.textContent=oldText;}

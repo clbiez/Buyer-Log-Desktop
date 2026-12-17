@@ -74,21 +74,27 @@ app.post('/api/plm/license/resolve', userAccess.requireArea('koleksiyon'), expre
     if (!raw) return res.status(400).json({ error: 'items (dizi) zorunlu.', code: 'VALIDATION_ERROR' });
     if (raw.length > LICENSE_RESOLVE_MAX_ITEMS) return res.status(413).json({ error: `En fazla ${LICENSE_RESOLVE_MAX_ITEMS} model tek istekte çözülür.`, code: 'PLM_LICENSE_BATCH_TOO_LARGE' });
     const api = plm.forUser(req.currentUser.id);
+    // Arka plan işi iptal edilince (istemci isteği keser) kalan modeller
+    // PLM'den okunmaz; sıradaki çağrı kuyruğa girmeden durur.
+    const controller = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) controller.abort(); });
+    const signal = controller.signal;
     const results = [];
     const newLinks = [];
     const seen = new Set();
     for (const item of raw) {
+      if (signal.aborted) break;
       const plmId = normalizePlmId(item && item.plmId);
       if (!plmId || seen.has(plmId)) continue;
       seen.add(plmId);
       try {
         let styleId = Number(item && item.styleId) > 0 ? Number(item.styleId) : linkedStyleId(plmId);
         if (!styleId) {
-          const row = await api.findStyleByPlmCode(plmId);
+          const row = await api.findStyleByPlmCode(plmId, { signal });
           styleId = row.styleId;
           newLinks.push({ plmId, styleId: String(styleId), styleName: row.styleName, specialCode: row.specialCode, season: row.seasonName || '' });
         }
-        const general = await api.generalInfo(styleId);
+        const general = await api.generalInfo(styleId, { signal });
         const license = plm.license.resolveLicense(general);
         results.push({ plmId, styleId, ...license });
       } catch (error) {
@@ -97,8 +103,12 @@ app.post('/api/plm/license/resolve', userAccess.requireArea('koleksiyon'), expre
       }
     }
     const styleLinks = newLinks.length ? changedLinksPayload(upsertPlmStyleLinks(newLinks, req.currentUser)) : null;
+    if (signal.aborted) return;
     res.set('Cache-Control', 'no-store').json({ ok: true, results, styleLinks });
-  } catch (err) { automationError(res, err, 'PLM lisans bilgisi okunamadı.'); }
+  } catch (err) {
+    if (res.writableEnded || res.destroyed) return;
+    automationError(res, err, 'PLM lisans bilgisi okunamadı.');
+  }
 });
 
 return { LICENSE_RESOLVE_MAX_ITEMS };

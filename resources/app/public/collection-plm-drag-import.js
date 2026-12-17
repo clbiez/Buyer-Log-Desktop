@@ -263,7 +263,8 @@
   }
 
   /* Ortak ekleme hattı: sürükle-bırak ve "PLM koduyla ekle" aynı yoldan
-     geçer (fetch → normalize/çeviri/lisans → plan → yeni satır → görsel).
+     geçer (fetch → normalize/çeviri → plan → yeni satır → görsel → PLM
+     lisansı arka planda).
      Her zaman EKLEME komutudur: Koleksiyon'da olan PLM değiştirilmez. Hata
      çağırana atılır; çağıran kendi mesajını gösterir. */
   async function createFromPlmIds(plmIds, options = {}) {
@@ -308,6 +309,9 @@
       row.img = '';
       row.imgRef = '';
       delete row._plmImportRow;
+      // PLM'den oluşturulan satır izli başlar (diğer içe aktarmalarla aynı):
+      // sonraki senkron ve arka plan lisansı elle girilen değeri buradan ayırır.
+      row._plmValues = kolPlmValuesOf(row);
       const next = kolApplyNewModelDefaults(migrateKolRow(row));
       kolApplyRulePricing(next);
       return next;
@@ -335,6 +339,8 @@
 
     saveKolRows();
     renderKol();
+    // Lisans PLM'den arka planda (içe aktarma beklemez).
+    if (typeof kolPlmQueueLicenceRefresh === 'function') kolPlmQueueLicenceRefresh(translated.licenceTargets, created);
     showToast(appLang === 'en'
       ? `${created.length} Collection row(s) created from PLM ${label}.`
       : `PLM ${label} Koleksiyona eklendi · ${created.length} satır oluşturuldu.`, { icon: false, duration: 7000 });
