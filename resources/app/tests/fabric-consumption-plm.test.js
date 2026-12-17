@@ -119,6 +119,23 @@ test('every BOM material is a fabric line: roles, usage, and an unrecognised typ
   assert.equal(lines[0].materialId, '900001');
 });
 
+test('fabric row, material id and main fabric follow the PLM fabric summary rule (one rule, one place)', () => {
+  const summary = require('../public/plm-fabric-summary.js');
+  const components = fetchers.normalizers.bomInformation(bomCore(77)).components;
+  const lines = fabricLines(components);
+  const rows = components.filter(summary.isMaterialRow);
+  assert.equal(lines.length, rows.length, 'exactly the summary\'s fabric rows');
+  const expected = rows.map(row => [summary.materialIdOf(row), summary.isMain(row)])
+    .sort((a, b) => Number(b[1]) - Number(a[1]));
+  assert.deepEqual(lines.map(line => [line.materialId, line.isMain]), expected);
+  const lib = fs.readFileSync(path.join(__dirname, '../server/lib/fabric-consumption-plm.js'), 'utf8');
+  assert.match(lib, /require\('\.\.\/\.\.\/public\/plm-fabric-summary\.js'\)/);
+  assert.match(lib, /fabricSummary\.isMaterialRow\(/);
+  assert.match(lib, /fabricSummary\.isMain\(/);
+  assert.match(lib, /fabricSummary\.materialIdOf\(/);
+  assert.doesNotMatch(lib, /MAIN FABRIC|ANA KUMAS|'MATERIAL'/, 'no second copy of the fabric rules');
+});
+
 test('PLM inputs use the linked styleId, check it against the model PLM code and read widths from the fabric library', async () => {
   const { calls, deps } = fakePlm({ links: { 2172888: { plmId: '2172888', styleId: '2628028' } } });
   const result = await fetchPlmInputs({ plmId: '2172888' }, deps);
