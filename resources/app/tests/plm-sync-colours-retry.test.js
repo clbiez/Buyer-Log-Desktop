@@ -228,6 +228,9 @@ test('istemci 401 hatası yalnız token kuşağını taşır, token değerini ta
   const client = read('server/lib/corenectum-api-client.js');
   assert.match(client, /const generation = settings\.currentTokenGeneration\(\);/);
   assert.match(client, /\{remoteStatus:response\.status,tokenGeneration:generation\}/);
+  const plmClient = read('server/lib/plm/plm-client.js');
+  assert.match(plmClient, /const generation = settings\.currentTokenGeneration\(\);/);
+  assert.match(plmClient, /\{ remoteStatus: response\.status, tokenGeneration: generation \}/);
   const route = read('server/routes/plm-sync-routes.js');
   assert.match(route, /if \(coreNectumApiSettings\.currentTokenGeneration\(\) > baseline && coreNectumApiSettings\.getToken\(profile\.id\)\) return Promise\.resolve\(true\);/);
 });
@@ -268,7 +271,8 @@ test('LCW AI geçici hatası en az 3 kez denenir; oturum hatası tekrarlanmaz', 
 });
 
 test('Style List partisi tüm bölmelerden sonra da başarısızsa iş durmaz; yalnız o PLM’ler yeniden sorulur', async t => {
-  const client = require('../server/lib/corenectum-api-client');
+  // Bağlayıcı Style List'i yeni PLM veri katmanının toplu şeridinden okur.
+  const client = require('../server/lib/plm/plm-client');
   const connector = require('../server/lib/agent-browser-connector');
   const original = client.postJson;
   t.after(() => { client.postJson = original; });

@@ -115,8 +115,15 @@ test('a BOM answering for another style stops the request', async () => {
 
 test('the measurement endpoint is an allow-listed read and the route stores nothing', () => {
   assert.match(measurementApi.GET_STYLE_MEASUREMENT_DETAIL_URL, /\/corenectum\/service\/api\/StyleMainInformation\/GetStyleMeasurementDetail$/);
-  const client = fs.readFileSync(path.join(__dirname, '../server/lib/corenectum-api-client.js'), 'utf8');
-  assert.match(client, /ALLOWED_ENDPOINTS = new Set\(\[[^\]]*measurementApi\.GET_STYLE_MEASUREMENT_DETAIL_URL/);
+  // Rota, server.js'in verdiği yeni PLM istemcisini kullanır; izin listesi onun
+  // salt-okuma kayıt defterindedir (yazma fiili olan uç orada eklenemez).
+  const plmEndpoints = require('../server/lib/plm/plm-endpoints');
+  const def = plmEndpoints.endpoint(measurementApi.GET_STYLE_MEASUREMENT_DETAIL_URL);
+  assert.ok(def && plmEndpoints.ALLOWED_ENDPOINTS.has(def.url), 'measurement detail must be allow-listed');
+  assert.match(plmEndpoints.actionName(def.path), /^Get/);
+  assert.ok(plmEndpoints.endpoint(bomApi.GET_STYLE_BOM_INFORMATION_URL), 'BOM information must be allow-listed');
+  const server = fs.readFileSync(path.join(__dirname, '../server/server.js'), 'utf8');
+  assert.match(server, /const coreNectumApiClient = require\('\.\/lib\/plm\/plm-client'\)/);
   const route = fs.readFileSync(path.join(__dirname, '../server/routes/fabric-consumption-routes.js'), 'utf8');
   assert.match(route, /app\.post\('\/api\/fabric-consumption\/plm-inputs', userAccess\.requireAnyArea\('koleksiyon', 'cp', 'orders'\)/);
   const lib = fs.readFileSync(path.join(__dirname, '../server/lib/fabric-consumption-plm.js'), 'utf8');

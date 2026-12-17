@@ -235,6 +235,17 @@
     // PLM BOM / Baskı Detayı: Collection, CP ve Orders aynı PLM kanıtını
     // okur. BOM yalnız PLM Sync sırasında alınır; sağ tık yeni ağ taraması yapmaz.
     const plmBom = window.BLPlmBom;
+    // PLM Kartı: Koleksiyon modelinin PLM alanları, fark uyarısı ve renkleri.
+    // Pencere ilk açılışta yüklenir; açılışta sunucu önbelleği kullanılır.
+    if (plmBom && row && config.module === 'collection' && plmBom.plmIdOfRow(row, 'collection')) {
+      items.push({
+        label: T('PLM Kartı', 'PLM card'),
+        run: async () => {
+          try { await window.BLPerf.ensureFeature('plmStyleCard'); window.BLPlmStyleCard.openForRow(row); }
+          catch (error) { window.showToast?.(T('PLM kartı açılamadı: ', 'PLM card could not be opened: ') + String(error && error.message || error), { icon: false }); }
+        },
+      });
+    }
     if (plmBom && row && plmBom.plmIdOfRow(row, config.module)) {
       items.push({
         label: T('PLM BOM / Baskı Detayı', 'PLM BOM / Print Details'),
