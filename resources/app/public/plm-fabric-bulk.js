@@ -3,6 +3,8 @@
 
    Buyer Log'daki modelleri PLM BOM kumaş satırlarının materialId'sine göre
    gruplar: aynı kumaşı kullanan modeller, sezonları ve BL'deki adetleri.
+   Ayrıca PLM "kumaşın kullanıldığı modeller" cevabının görünüm modelini
+   (whereUsedView) üretir.
 
    Kurallar:
    - Kumaş satırı tanıma ve materialId kanonik biçimi tek yerden gelir
@@ -211,10 +213,61 @@
     return Array.from(seen.values()).sort(function (a, b) { return a.localeCompare(b, 'tr'); });
   }
 
+  /* "Bu kumaşı kullanan diğer modeller": PLM fabricWhereUsed cevabının
+     (docs/plm/README.md, WhereUsed) görünüm modeli.
+     - Açık modelin kendisi listeden çıkarılır (styleId ya da PLM kodu).
+     - BL'de olan modeller işaretlenir (PLM kodu = BL PLM ID).
+     - Sezon filtresi istemcide, alınan sayfa üzerinde uygulanır; PLM toplamı
+       alınan satırlardan büyükse sonuç `partial` işaretlenir.
+     - quantity alanının anlamı doğrulanmadı: arayüzde "PLM adedi" diye
+       etiketlenir; BL adetleriyle toplanmaz. */
+  function whereUsedView(response, options) {
+    var source = response || {};
+    var opts = options || {};
+    var currentStyleId = summary.canonicalId(opts.currentStyleId);
+    var currentPlm = plmIdOf(opts.currentPlmCode);
+    var inBl = new Set([].concat(opts.blPlmIds instanceof Set ? Array.from(opts.blPlmIds) : opts.blPlmIds || []).map(plmIdOf).filter(Boolean));
+    var filter = new Set([].concat(opts.seasons || [], opts.season || []).map(seasonKey).filter(Boolean));
+    var all = (Array.isArray(source.rows) ? source.rows : []).filter(function (row) { return row && typeof row === 'object'; });
+    var seasons = new Map(), rows = [], excludedCurrent = 0;
+    all.forEach(function (row) {
+      var styleId = summary.canonicalId(row.styleId);
+      var plm = plmIdOf(row.plmCode);
+      if ((currentStyleId && styleId === currentStyleId) || (currentPlm && plm === currentPlm)) { excludedCurrent += 1; return; }
+      var key = seasonKey(row.seasonName);
+      if (key && !seasons.has(key)) seasons.set(key, clean(row.seasonName));
+      if (filter.size && !filter.has(key)) return;
+      var quantity = typeof row.quantity === 'number' ? (Number.isFinite(row.quantity) ? row.quantity : null) : quantityOf(row.quantity);
+      rows.push({
+        styleId: styleId,
+        plmCode: clean(row.plmCode),
+        styleName: clean(row.styleName),
+        seasonName: clean(row.seasonName),
+        workflowStatusName: clean(row.workflowStatusName),
+        buyerGroupName: clean(row.buyerGroupName),
+        plmQuantity: quantity,
+        inBl: Boolean(plm && inBl.has(plm)),
+      });
+    });
+    var known = rows.filter(function (row) { return row.plmQuantity != null; });
+    var totalStyleCount = Number(source.totalStyleCount);
+    return {
+      rows: rows,
+      seasons: Array.from(seasons.values()).sort(function (a, b) { return a.localeCompare(b, 'tr'); }),
+      plmQuantity: known.length ? known.reduce(function (sum, row) { return sum + row.plmQuantity; }, 0) : null,
+      unknownQuantityRows: rows.length - known.length,
+      inBlCount: rows.filter(function (row) { return row.inBl; }).length,
+      excludedCurrent: excludedCurrent,
+      totalStyleCount: Number.isFinite(totalStyleCount) ? totalStyleCount : null,
+      partial: Number.isFinite(totalStyleCount) && totalStyleCount > all.length,
+    };
+  }
+
   return Object.freeze({
     plmIdOf: plmIdOf,
     quantityOf: quantityOf,
     group: group,
     seasonsOf: seasonsOf,
+    whereUsedView: whereUsedView,
   });
 }));

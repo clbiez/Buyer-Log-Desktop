@@ -138,3 +138,43 @@ test('tarayıcı: UMD global BLPlmFabricBulk, özet motorunu global üzerinden k
   const src = fs.readFileSync(path.join(root, 'plm-fabric-bulk.js'), 'utf8');
   assert.doesNotMatch(src, /\bdocument\.|\bwindow\.|fetch\(/);
 });
+
+/* fabricWhereUsed cevabı: docs/plm/README.md WhereUsed biçimi (PR #1412), sentetik değerler. */
+function whereUsed() {
+  return {
+    totalStyleCount: 4,
+    totalQuantity: 9999,
+    rows: [
+      { styleId: 501, plmCode: '1001', styleName: 'Synthetic A', seasonName: 'SS27', quantity: 1200, workflowStatusName: 'Synthetic status', buyerGroupName: 'Synthetic group' },
+      { styleId: 502, plmCode: '1002', styleName: 'Synthetic B', seasonName: 'SS27', quantity: null, workflowStatusName: '', buyerGroupName: '' },
+      { styleId: 503, plmCode: '2001', styleName: 'Synthetic C', seasonName: 'AW27', quantity: 300, workflowStatusName: '', buyerGroupName: '' },
+      { styleId: 504, plmCode: '2002', styleName: 'Synthetic D', seasonName: 'AW26', quantity: 40, workflowStatusName: '', buyerGroupName: '' },
+    ],
+  };
+}
+
+test('kullanılan modeller: açık model çıkarılır, BL modelleri işaretlenir, PLM adedi bilinmeyeni 0 saymaz', () => {
+  const view = bulk.whereUsedView(whereUsed(), { currentStyleId: 501, blPlmIds: new Set(['1002', '_2001']) });
+  assert.deepEqual(view.rows.map(row => [row.plmCode, row.inBl]), [['1002', true], ['2001', true], ['2002', false]]);
+  assert.equal(view.excludedCurrent, 1);
+  assert.equal(view.inBlCount, 2);
+  assert.equal(view.plmQuantity, 340);
+  assert.equal(view.unknownQuantityRows, 1);
+  assert.deepEqual(view.seasons, ['AW26', 'AW27', 'SS27']);
+  assert.equal(view.totalStyleCount, 4);
+  assert.equal(view.partial, false);
+  // Açık model PLM koduyla da tanınır.
+  assert.equal(bulk.whereUsedView(whereUsed(), { currentPlmCode: '2002' }).rows.some(row => row.plmCode === '2002'), false);
+});
+
+test('kullanılan modeller: sezon filtresi ve PLM toplamı sayfadan büyükse kısmi sonuç', () => {
+  const view = bulk.whereUsedView(whereUsed(), { season: 'ss27', blPlmIds: ['1001'] });
+  assert.deepEqual(view.rows.map(row => row.plmCode), ['1001', '1002']);
+  assert.equal(view.plmQuantity, 1200);
+  assert.deepEqual(view.seasons, ['AW26', 'AW27', 'SS27']);
+  const page = whereUsed();
+  page.totalStyleCount = 120;
+  assert.equal(bulk.whereUsedView(page).partial, true);
+  const empty = bulk.whereUsedView({});
+  assert.deepEqual([empty.rows.length, empty.plmQuantity, empty.totalStyleCount, empty.partial], [0, null, null, false]);
+});
