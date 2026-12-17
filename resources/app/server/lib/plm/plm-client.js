@@ -295,7 +295,9 @@ function createPlmClient(deps = {}) {
       if (useCache) cache.set(key, value, ttlMs, [entityTag(userId, entity.type, entity.id)]);
       return value;
     }, options.signal);
-    pendingCalls.set(key, task);
+    // İptal edilebilir çağrı paylaşılmaz: sahibinin iptali, aynı veriyi bekleyen
+    // başka bir isteği (ör. açık PLM kartı) iptal hatasıyla düşürmesin.
+    if (!options.signal) pendingCalls.set(key, task);
     try { return structuredClone(await task); }
     finally { if (pendingCalls.get(key) === task) pendingCalls.delete(key); }
   }

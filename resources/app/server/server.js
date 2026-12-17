@@ -5939,6 +5939,15 @@ const agentPlmSyncService=require('./routes/plm-sync-routes')(app, {
   getModelImageSettings,
   plmPriority,
 });
+/* Sarfiyat Hesaplama: PLM ölçü tablosu + BOM kumaş satırları (salt okunur). */
+require('./routes/fabric-consumption-routes')(app, {
+  automationError,
+  coreNectumApiClient,
+  express,
+  loadPlmStyleLinks,
+  normalizePlmId,
+  userAccess,
+});
 /* PLM numune talepleri (CoreNectum Requests sekmesi) → CP kontrol listesi. */
 const sampleRequestStore = require('./lib/plm-sample-requests-store');
 const sampleRequestSync = require('./lib/plm-sample-request-sync');

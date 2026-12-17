@@ -438,7 +438,7 @@ function routeDeps(plm, links = {}) {
   };
 }
 async function invoke(handlers, req) {
-  const res = { statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, set() { return this; }, json(payload) { this.body = payload; return this; } };
+  const res = { statusCode: 200, body: null, on() { return this; }, status(code) { this.statusCode = code; return this; }, set() { return this; }, json(payload) { this.body = payload; return this; } };
   await handlers[handlers.length - 1]({ currentUser: { id: 'u1' }, query: {}, ...req }, res);
   return res;
 }
@@ -501,25 +501,237 @@ test('lisans çözüm route\'u: sıralı, öğe hatası mevcut akışa düşer, 
 });
 
 /* ---------------- İstemci (tarayıcı) sözleşmeleri ---------------- */
-test('içe aktarmada lisans: PLM sonucu satıra uygulanır; PLM\'e ulaşılamazsa mevcut akış aynen kalır', async t => {
-  const originalFetch = global.fetch;
-  t.after(() => { global.fetch = originalFetch; delete global.BLPlmLicenseResolver; });
+const modelGroups = require('../public/collection-model-groups');
+
+function freshResolver() {
   delete global.BLPlmLicenseResolver;
   delete require.cache[require.resolve('../public/plm-license-resolver')];
-  const resolver = require('../public/plm-license-resolver');
-  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true, results: [{ plmId: '1', status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } }, { plmId: '2', status: 'unlicensed', token: '', brand: { id: 199, name: 'No License' } }, { plmId: '3', status: 'missing' }] }) });
-  const rows = [{ plmId: '1', lisans: 'guess' }, { plmId: '2', lisans: 'guess' }, { plmId: '3', lisans: 'guess' }];
-  const result = await resolver.applyToRows(rows, { translate: token => `ASAS:${token}` });
-  assert.deepEqual(rows.map(row => row.lisans), ['ASAS:Hero One', '', 'guess']);
-  assert.equal(rows[0]._plmSource.brandToken, 'Hero One');
+  return require('../public/plm-license-resolver');
+}
+/* Koleksiyon köprüsünün sahtesi: batchEdit değerleri yazar ve kaynağını kaydeder;
+   bağlı renk satırı 'linked' ile reddedilir (gerçek köprüdeki gibi). */
+function fakeCollection(t, rows, options = {}) {
+  const calls = { edits: [], saves: 0, renders: 0, toasts: [] };
+  const saved = { bridge: global.BLCollectionSpreadsheetBridge, groups: global.BLCollectionModelGroups, toast: global.showToast };
+  global.BLCollectionModelGroups = modelGroups;
+  global.BLCollectionSpreadsheetBridge = {
+    rows: () => rows,
+    canEdit: () => options.canEdit !== false,
+    canEditRow: () => true,
+    validateValue: rowId => (rows.find(row => row.id === rowId).linked ? { ok: false, reason: 'linked' } : { ok: true }),
+    batchEdit(ops, summary) {
+      calls.edits.push({ ops, source: summary.source });
+      ops.forEach(op => { rows.find(row => row.id === op.rowId)[op.key] = op.value; });
+      return { ok: true, changed: ops.length };
+    },
+    saveRows: () => { calls.saves += 1; return true; },
+    render: () => { calls.renders += 1; },
+  };
+  global.showToast = (message, opts) => { calls.toasts.push({ message, opts }); return () => {}; };
+  t.after(() => {
+    global.BLCollectionSpreadsheetBridge = saved.bridge;
+    global.BLCollectionModelGroups = saved.groups;
+    global.showToast = saved.toast;
+    delete global.BLPlmLicenseResolver;
+  });
+  return calls;
+}
+const licenceResults = [
+  { plmId: '1', status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } },
+  { plmId: '2', status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } },
+  { plmId: '3', status: 'needs-character', token: null, brand: { id: 12, name: 'Brand X' } },
+  { plmId: '4', status: 'unlicensed', token: '', brand: { id: 199, name: 'No License' } },
+  { plmId: '5', status: 'resolved', token: 'Unknown Hero', brand: { id: 12, name: 'Brand X' } },
+  { plmId: '6', status: 'missing' },
+  { plmId: '7', status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } },
+];
+
+test('arka plan lisansı: PLM değeri boş ya da içe aktarmanın yazdığı lisansa yazılır; kullanıcı değeri ezilmez; karakter eksikse işaretlenir', t => {
+  const rows = [
+    { id: 1, plmId: '1', lisans: 'GUESS', _plmValues: { lisans: 'GUESS' } },            // içe aktarmanın yazdığı tahmin
+    { id: 2, plmId: '2', lisans: 'USER VALUE', _plmValues: { lisans: 'GUESS' } },        // kullanıcı değiştirmiş
+    { id: 3, plmId: '3', lisans: '' },                                                  // karakter eksik
+    { id: 4, plmId: '4', lisans: 'GUESS', _plmValues: { lisans: 'GUESS' } },            // PLM: lisanssız
+    { id: 5, plmId: '5', lisans: '' },                                                  // ASAS karşılığı yok
+    { id: 6, plmId: '6', lisans: 'GUESS', _plmValues: { lisans: 'GUESS' } },            // PLM'de lisans bilgisi yok
+    { id: 7, plmId: '7', lisans: 'GUESS', _plmValues: { lisans: 'GUESS' } },            // ASAS siparişi bu PLM'i biliyor
+    { id: 8, plmId: '1', lisans: '', linked: true },                                    // bağlı renk satırı
+  ];
+  const calls = fakeCollection(t, rows);
+  const resolver = freshResolver();
+  const out = resolver.applyResults(licenceResults, {
+    translate: token => (token === 'Hero One' ? 'ASAS HERO' : ''),
+    knownValue: plmId => (plmId === '7' ? 'ASAS ORDER LICENCE' : ''),
+  });
+  assert.deepEqual(rows.map(row => row.lisans), ['ASAS HERO', 'USER VALUE', '', '', '', 'GUESS', 'ASAS ORDER LICENCE', '']);
+  assert.equal(calls.edits.length, 1, 'tek geri alma adımı');
+  assert.equal(calls.edits[0].source, 'plm-licence');
+  assert.deepEqual(calls.edits[0].ops.map(op => op.rowId), [1, 4, 7], 'bağlı renk satırına ve kullanıcı değerine yazılmaz');
+  assert.equal(out.written, 3);
+  assert.equal(out.kept, 1);
+  assert.deepEqual(out.needsCharacter, [3]);
+  assert.deepEqual(out.untranslated, [5]);
+  assert.equal(out.missing, 1);
   assert.equal(rows[0]._plmSource.licenseSource, 'plm');
-  assert.equal(rows[2]._plmSource, undefined);
-  assert.equal(result.applied, 2);
-  global.fetch = async () => { throw new Error('offline'); };
-  const untouched = [{ plmId: '4', lisans: 'guess' }];
-  const offline = await resolver.applyToRows(untouched, {});
-  assert.equal(offline.unavailable, true);
-  assert.equal(untouched[0].lisans, 'guess');
+  assert.equal(rows[0]._plmValues.lisans, 'ASAS HERO', 'sonraki senkron yazılan PLM değerini PLM\'e ait sayar');
+  assert.equal(rows[1]._plmSource.licenseSource, undefined, 'kullanıcı değeri PLM kaynaklı sayılmaz');
+  assert.equal(rows[2]._plmSource.licenseStatus, 'needs-character');
+  assert.equal(rows[2]._plmSource.licenseBrand, 'Brand X');
+  assert.equal(rows[3]._plmValues.lisans, undefined);
+  assert.equal(rows[4]._plmSource.licenseStatus, 'untranslated');
+  assert.equal(rows[4]._plmSource.licenseToken, 'Unknown Hero');
+  assert.equal(rows[5]._plmSource, undefined, 'PLM\'de lisans yoksa satıra dokunulmaz');
+  assert.ok(calls.saves >= 1 && calls.renders >= 1);
+  // Kullanıcı kartta karakter seçer: sahiplik kuralı atlanır, çeviri yoksa ad olduğu gibi yazılır.
+  const chosen = resolver.applyChoice({ plmId: '2', brand: { id: 12, name: 'Brand X' }, character: { id: 5, name: 'Hero Two', displayName: 'Hero Two' } }, { translate: () => '' });
+  assert.equal(chosen.written, 1);
+  assert.equal(rows[1].lisans, 'Hero Two');
+  assert.equal(calls.edits.at(-1).source, 'plm-card-licence');
+  // Salt okunur çalışma alanında hiçbir şey yazılmaz.
+  const readonlyRows = [{ id: 1, plmId: '1', lisans: '' }];
+  const readonlyCalls = fakeCollection(t, readonlyRows, { canEdit: false });
+  assert.equal(freshResolver().applyResults(licenceResults, { translate: () => 'X' }).readonly, true);
+  assert.equal(readonlyCalls.edits.length, 0);
+});
+
+test('arka plan lisansı: sıralı küçük partiler, arayüz meşgulken bekler, tek yazım; içe aktarma beklenmez', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const rows = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, plmId: String(100 + i), lisans: '' }));
+  const calls = fakeCollection(t, rows);
+  const resolver = freshResolver();
+  let active = 0, peak = 0;
+  const bodies = [];
+  global.fetch = async (url, options) => {
+    active += 1; peak = Math.max(peak, active);
+    const items = JSON.parse(options.body).items;
+    bodies.push(items.length);
+    await new Promise(resolve => setTimeout(resolve, 2));
+    active -= 1;
+    return { ok: true, status: 200, json: async () => ({ ok: true, results: items.map(item => ({ plmId: item.plmId, status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } })) }) };
+  };
+  let busy = true;
+  setTimeout(() => { busy = false; }, 30);
+  const handle = resolver.enqueue(rows.map(row => ({ plmId: row.plmId })), { translate: () => 'ASAS HERO', isBusy: () => busy, contextKey: () => 'ws' });
+  assert.equal(handle.queued, 25);
+  assert.equal(calls.edits.length, 0, 'enqueue anında yazmaz; içe aktarma beklemeden biter');
+  await handle.done;
+  assert.deepEqual(bodies, [10, 10, 5]);
+  assert.equal(peak, 1, 'PLM lisans istekleri sıralı');
+  assert.equal(calls.edits.length, 1, 'meşguliyet bitince tek geri alınabilir yazım');
+  assert.ok(rows.every(row => row.lisans === 'ASAS HERO'));
+  assert.ok(calls.toasts.some(item => /Durdur|Stop/.test(JSON.stringify(item.opts.actions || []))), '20+ modelde durdurma eylemli ilerleme bildirimi');
+  assert.equal(resolver.isRunning(), false);
+});
+
+test('arka plan lisansı: iptal açık isteği keser ve hiçbir şey yazmaz; çalışma alanı değişirse sessizce durur; PLM\'e ulaşılamazsa tahmin kalır', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const rows = [{ id: 1, plmId: '1', lisans: 'GUESS', _plmValues: { lisans: 'GUESS' } }];
+  const calls = fakeCollection(t, rows);
+  let resolver = freshResolver();
+  let aborted = false;
+  global.fetch = (url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => { aborted = true; reject(Object.assign(new Error('aborted'), { name: 'AbortError' })); });
+  });
+  const handle = resolver.enqueue([{ plmId: '1' }], { translate: () => 'ASAS HERO' });
+  resolver.cancel('user');
+  await handle.done;
+  assert.equal(aborted, true);
+  assert.equal(calls.edits.length, 0);
+  assert.equal(rows[0].lisans, 'GUESS');
+  assert.match(calls.toasts.at(-1).message, /durduruldu/);
+
+  resolver = freshResolver();
+  let context = 'ws-a';
+  global.fetch = async (url, options) => {
+    context = 'ws-b'; // okuma sürerken kullanıcı başka çalışma alanına geçti
+    const items = JSON.parse(options.body).items;
+    return { ok: true, status: 200, json: async () => ({ ok: true, results: items.map(item => ({ plmId: item.plmId, status: 'resolved', token: 'Hero One', brand: { id: 12, name: 'Brand X' } })) }) };
+  };
+  const toastsBefore = calls.toasts.length;
+  await resolver.enqueue([{ plmId: '1' }], { translate: () => 'ASAS HERO', contextKey: () => context }).done;
+  assert.equal(calls.edits.length, 0, 'başka çalışma alanının satırlarına yazılmaz');
+  assert.equal(calls.toasts.length, toastsBefore, 'bağlam değişimi sessiz');
+
+  resolver = freshResolver();
+  global.fetch = async () => ({ ok: false, status: 409, json: async () => ({ ok: false, code: 'CORENECTUM_API_TOKEN_REQUIRED', error: 'token' }) });
+  await resolver.enqueue([{ plmId: '1' }], { translate: () => 'ASAS HERO' }).done;
+  assert.equal(calls.edits.length, 0);
+  assert.equal(rows[0].lisans, 'GUESS');
+  assert.match(calls.toasts.at(-1).message, /PLM oturumu yok/);
+});
+
+test('lisans kapsamı: yeni model her zaman, mevcut model yalnız lisans boş ve tasarım kaynağı lisanslıysa; PLM lisansı ad tahminiyle ezilmez', () => {
+  const app = read('public/app-main.js');
+  const source = app.slice(app.indexOf('function kolPlmPrepareLicences'), app.indexOf('// PLM lisans adının ASAS karşılığı'));
+  const kolRows = [
+    { id: 1, plmId: '10', lisans: 'USER' },                                                       // mevcut, dolu
+    { id: 2, plmId: '20', lisans: '' },                                                           // mevcut, boş
+    { id: 3, plmId: '30', lisans: 'PLM HERO', _plmSource: { licenseSource: 'plm', licenseStatus: 'resolved', licenseToken: 'Hero' } },
+  ];
+  const prepare = new Function('kolRows', 'norm', 'kolPlmNormalizeId', 'kolPlmIsLicensedDesignSource', 'window', `${source}; return kolPlmPrepareLicences;`)(
+    kolRows, value => String(value == null ? '' : value).trim(), value => String(value == null ? '' : value).trim(),
+    value => value === 'LICENCE', { BLCollectionModelGroups: modelGroups });
+  const parsed = [
+    { plmId: '10', lisans: 'GUESS', _plmSource: { designSourceRaw: 'LICENCE', brandToken: 'G' } },
+    { plmId: '20', lisans: 'GUESS', _plmSource: { designSourceRaw: 'LICENCE', brandToken: 'G' } },
+    { plmId: '21', lisans: '', _plmSource: { designSourceRaw: 'IN HOUSE', brandToken: '' } },
+    { plmId: '20', lisans: '', _plmSource: { designSourceRaw: 'IN HOUSE', brandToken: '' } },
+    { plmId: '30', lisans: 'GUESS', _plmSource: { designSourceRaw: 'LICENCE', brandToken: 'G' } },
+    { plmId: '40', lisans: 'GUESS', _plmSource: { designSourceRaw: 'LICENCE', brandToken: 'G' } },
+  ];
+  assert.deepEqual(prepare(parsed).sort(), ['20', '21', '40']);
+  // Lisansı PLM'den gelen model: tahmin yazılmaz ve çeviri sorusu çıkmaz (brandToken boş).
+  assert.equal(parsed[4].lisans, 'PLM HERO');
+  assert.equal(parsed[4]._plmSource.brandToken, '');
+  assert.equal(parsed[4]._plmSource.licenseSource, 'plm');
+  assert.equal(parsed[0].lisans, 'GUESS', 'diğer modellerde mevcut akış aynen');
+});
+
+test('lisans route\'u istemci bağlantıyı kesince kalan modelleri PLM\'den okumaz', async () => {
+  const seen = [];
+  const { EventEmitter } = require('node:events');
+  const res = Object.assign(new EventEmitter(), { statusCode: 200, body: null, writableFinished: false, writableEnded: false, destroyed: false,
+    status(code) { this.statusCode = code; return this; }, set() { return this; }, json(payload) { this.body = payload; this.writableEnded = true; return this; } });
+  const api = {
+    findStyleByPlmCode: async code => ({ styleId: Number(code), plmCode: code, styleName: 'S' }),
+    generalInfo: async (styleId, options) => {
+      seen.push({ styleId, signal: Boolean(options && options.signal) });
+      if (seen.length === 1) res.emit('close'); // istemci arka plan işini iptal etti
+      return { licenseBrandId: 199 };
+    },
+  };
+  const { deps } = routeDeps({ ...plmIndex, forUser: () => api }, { 1: { styleId: '1' }, 2: { styleId: '2' }, 3: { styleId: '3' } });
+  const app = fakeApp();
+  require('../server/routes/plm-data-routes')(app, deps);
+  const handlers = app.routes['POST /api/plm/license/resolve'];
+  await handlers[handlers.length - 1]({ currentUser: { id: 'u1' }, query: {}, body: { items: [{ plmId: '1' }, { plmId: '2' }, { plmId: '3' }] } }, res);
+  assert.deepEqual(seen, [{ styleId: 1, signal: true }]);
+  assert.equal(res.body, null, 'kapanmış bağlantıya yanıt yazılmaz');
+});
+
+test('iptal edilebilir PLM çağrısı paylaşılmaz: sahibinin iptali aynı veriyi bekleyen isteği düşürmez', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let fetches = 0;
+  const client = plmClient.createPlmClient({
+    settings: fixtureSettings(), sleep: async () => {},
+    fetch: (url, init) => new Promise((resolve, reject) => {
+      fetches += 1;
+      if (init && init.signal) init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      gate.then(() => resolve(response(envelope({ ok: 1 }))));
+    }),
+  });
+  const controller = new AbortController();
+  const options = { body: { styleId: 1 }, entity: { type: 'style', id: 1 }, normalize: core => core };
+  const cancellable = client.call('u1', 'GENERAL_INFO', { ...options, signal: controller.signal });
+  const plain = client.call('u1', 'GENERAL_INFO', options);
+  controller.abort();
+  release();
+  await assert.rejects(cancellable, error => error.code === 'PLM_REQUEST_CANCELLED' || error.name === 'AbortError');
+  assert.deepEqual(await plain, { ok: 1 });
+  assert.ok(fetches >= 1);
 });
 
 test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Koleksiyon köprüsünden geçer', () => {
@@ -530,14 +742,29 @@ test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Kolek
   const app = read('public/app-main.js');
   assert.match(app, /ensureFeature\('plmStyleCard'\)[\s\S]{0,200}openAddByCode\(\)/);
   assert.match(app, /ensureFeature\?\.\('plmLicense'\)/);
-  // Lisans çözümü içe aktarma ve PLM Excel yolunda mevcut çeviri/soru akışından önce çalışır;
-  // iptal içe aktarmayı durdurur. Senkron maliyeti: mevcut modelde yalnız lisans boş ve
-  // tasarım kaynağı lisanslıysa PLM'e sorulur.
-  const licence = app.slice(app.indexOf('async function kolPlmApplyPlmLicenses'), app.indexOf('async function kolPlmNormalizeAndTranslate'));
-  assert.match(licence, /if\(!id\|\|!existing\.has\(id\)\)return true;/);
-  assert.match(licence, /return !existing\.get\(id\)&&kolPlmIsLicensedDesignSource\(/);
-  assert.match(app, /const licences=await kolPlmApplyPlmLicenses\(rows\);\s*if\(licences\.cancelled\)return \{rows:null,cancelled:true\};/);
-  assert.match(app, /const licences=await kolPlmApplyPlmLicenses\(parsed\.rows\);if\(licences\.cancelled\)return;/);
+  // İçe aktarma lisans için PLM'yi beklemez: normalize ve Excel yolunda yalnız kapsam
+  // hesaplanır (ağ yok); PLM okuması kayıttan sonra arka plan kuyruğuna girer.
+  assert.doesNotMatch(app, /kolPlmApplyPlmLicenses/);
+  const normalize = app.slice(app.indexOf('async function kolPlmNormalizeAndTranslate'), app.indexOf('function kolBuildPlmImportPlan'));
+  assert.match(normalize, /const licenceTargets=kolPlmPrepareLicences\(rows\);/);
+  assert.doesNotMatch(normalize, /await[^;]*(Licen|license\/resolve)/);
+  const excel = app.slice(app.indexOf('async function importKolPlmExcelFile'), app.indexOf("document.getElementById('kolPlmImportFile')?.addEventListener"));
+  assert.match(excel, /const licenceTargets=kolPlmPrepareLicences\(parsed\.rows\);/);
+  assert.doesNotMatch(excel, /await[^;]*Licen/);
+  assert.match(excel, /kolPlmQueueLicenceRefresh\(licenceTargets,/);
+  assert.equal((app.match(/kolPlmQueueLicenceRefresh\(translated\.licenceTargets,/g) || []).length, 4, 'seçili, ID listesi ve senkronun iki dalı');
+  assert.match(read('public/collection-plm-drag-import.js'), /kolPlmQueueLicenceRefresh\(translated\.licenceTargets, created\)/);
+  assert.match(read('public/collection-plm-drag-import.js'), /row\._plmValues = kolPlmValuesOf\(row\);/);
+  // Arka plan yazımı açık pencere / süren içe aktarma / yazılmakta olan hücre varken bekler.
+  const busy = app.slice(app.indexOf('function kolPlmLicenceUiBusy'), app.indexOf('function kolPlmOpenCardForRowId'));
+  assert.match(busy, /cpaModalOverlay/);
+  // index.html'de gizli statik aria-modal diyaloglar var: yalnız görünür pencere sayılır, yoksa iş hiç yazmaz.
+  assert.match(busy, /\.some\(el=>el\.getClientRects\(\)\.length>0\)/);
+  assert.match(busy, /button\[aria-busy="true"\]/);
+  assert.match(busy, /blPlmDragBusy/);
+  // Boş License hücresinde karakter eksik / ASAS karşılığı yok işareti (mevcut ⚠ düzeni).
+  assert.match(app, /const plmLicenceHint=!cur&&c\.k==='lisans'\?kolPlmLicenceHint\(r\):'';/);
+  assert.match(app, /html\+=unknown\|\|plmLicenceHint/);
   assert.match(read('public/row-context-menu.js'), /ensureFeature\('plmStyleCard'\)[\s\S]{0,200}openForRow\(/);
   assert.match(read('public/index.html'), /id="kolPlmAddByCodeBtn"[^>]*data-i18n-en="Add by PLM Code"|data-i18n-en="Add by PLM Code"[^>]*id="kolPlmAddByCodeBtn"|id="kolPlmAddByCodeBtn"[\s\S]{0,400}Add by PLM Code/);
   const card = read('public/plm-style-card.js');
@@ -546,4 +773,19 @@ test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Kolek
   assert.match(card, /source: 'plm-card-take'/);
   assert.match(card, /createFromPlmIds\(/);
   assert.doesNotMatch(card, /\/api\/corenectum|kolRows\s*=/, 'kart PLM\'ye doğrudan bağlanmaz ve satırları doğrudan değiştirmez');
+});
+
+/* Sarfiyat (#1414) bu dalda yeni istemciyle çalışır: ölçü ve BOM okumaları
+   izin listesinden geçer, ikisi de toplu şeritte okunur. */
+test('sarfiyat PLM girdileri yeni istemcinin toplu şeridinden okunur', async () => {
+  const { fetchPlmInputs } = require('../server/lib/fabric-consumption-plm');
+  const { client, transport } = makeClient(() => envelope({}));
+  const result = await fetchPlmInputs('1000001', {
+    normalizePlmId: value => String(value || '').replace(/\D/g, ''),
+    loadLinks: () => ({ links: { 1000001: { plmId: '1000001', styleId: '9000001' } } }),
+    postJson: (url, body, options) => client.postJson('u1', url, body, options),
+  });
+  assert.equal(result.styleId, '9000001');
+  assert.deepEqual(transport.calls.map(call => call.url).sort(), [pathOf('MEASUREMENT_DETAIL'), pathOf('STYLE_BOM_INFORMATION')].sort());
+  assert.ok(transport.calls.every(call => call.method === 'POST'));
 });

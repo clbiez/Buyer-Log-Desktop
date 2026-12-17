@@ -220,16 +220,47 @@ yalnız `0` (eşit) veya `10` (listede; değer dizi ya da virgüllü metin), `pa
 Kaynak: **A** (`GetStyleGeneralInformation`) `licenseBrandId/Code/Name`,
 `licenseCharacterId/Name`. `suggestedLicenseBrand*` yalnız PLM'in AI önerisidir; okunmaz.
 
-| durum | koşul | BL davranışı |
+| durum | koşul | BL davranışı (arka plan) |
 |---|---|---|
-| `unlicensed` | marka id `199`, kod `"999"` ya da ad `No License` | lisans boş, soru yok |
-| `resolved` | marka lisanslı + karakter dolu | karakterin görünen adı lisans kaynağıdır; PLM→ASAS onaylı çeviri sözlüğünden geçer |
-| `needs-character` | marka lisanslı, karakter boş | yalnız bu modeller kullanıcıya sorulur; seçenekler `licenseCharacters(brandId)` |
-| `missing` | PLM'de marka yok | mevcut soru akışı (ad tahmini en fazla önseçim) |
-| `unavailable` | PLM'e ulaşılamadı / model bulunamadı | mevcut soru akışı |
+| `unlicensed` | marka id `199`, kod `"999"` ya da ad `No License` | lisans boşaltılır (sahiplik kuralı izin verirse) |
+| `resolved` | marka lisanslı + karakter dolu | ASAS değeri yazılır; karşılık yoksa yazılmaz, `untranslated` işareti |
+| `needs-character` | marka lisanslı, karakter boş | pencere açılmaz; satır işaretlenir, kullanıcı PLM kartında seçer |
+| `missing` | PLM'de marka yok | satıra dokunulmaz (ad tahmini kalır) |
+| `unavailable` | PLM'e ulaşılamadı / model bulunamadı | satıra dokunulmaz |
 
 Karakter adı `"Marka- Karakter"` gelebilir: marka adı biliniyorsa önek düşülür; bilinmiyorsa
 yalnız `"<metin>- <metin>"` ayracı bölünür (`"Web-Hero"` gibi tireli ad bölünmez).
+
+### İçe aktarmada lisans: PLM beklenmez (public/plm-license-resolver.js)
+
+İçe aktarma (PLM seçili, ID listesi, senkron, PLM Excel, sürükle-bırak, PLM koduyla ekle)
+lisans için PLM'yi **beklemez**: satırlar mevcut akışla (model adından tahmin + ASAS
+çevirisi) yazılır. Kayıttan sonra `kolPlmQueueLicenceRefresh` kapsamdaki modelleri arka
+plan kuyruğuna verir (`BLPlmLicenseResolver.enqueue`, lazy `plmLicense`).
+
+- **Kapsam** (`kolPlmPrepareLicences`, ağ yok): Koleksiyon'da olmayan model her zaman;
+  mevcut model yalnız lisansı boşsa ve tasarım kaynağı lisanslıysa. Yalnız bu içe
+  aktarmanın yazdığı satırlar (atlanan mevcut model girmez). Lisansı daha önce PLM'den
+  gelen (`_plmSource.licenseSource === 'plm'`) modelde ad tahmini yazılmaz ve sorulmaz;
+  sonraki senkron PLM lisansını tahminle ezmez.
+- **Sıra ve iptal**: istek başına 10 model, istekler arka arkaya; sunucu da modelleri tek
+  tek okur (serial şerit). Bildirimdeki "Durdur", `cancel()` ya da çalışma alanı değişimi
+  açık isteği keser; sunucu istemci bağlantıyı kesince kalan modelleri okumaz. Yazılmamış
+  sonuçlar atılır. İptal edilebilir PLM çağrısı birleştirmeye (dedupe) girmez.
+- **Yazma**: yalnız `BLCollectionSpreadsheetBridge.batchEdit` (`source: 'plm-licence'`,
+  geri alınabilir); 50 sonuçta bir ya da iş bitince. Açık pencere, `aria-busy` düğme
+  (süren içe aktarma/senkron), sürükle-bırak ya da değeri değişmiş hücre editörü varken
+  beklenir.
+- **Sahiplik**: lisans boşsa ya da içe aktarmanın yazdığı son PLM değerine
+  (`_plmValues.lisans`) eşitse yazılır (`kolPlmClassifyChanges` ile aynı kural);
+  kullanıcının girdiği değer ezilmez. Yazılan değer `_plmValues.lisans` olur.
+- **Değer**: aynı PLM ID'nin ASAS siparişindeki tek lisans → onaylı PLM→ASAS çevirisi →
+  "olduğu gibi taşı" → ASAS kataloğunda birebir ad. Hiçbiri yoksa yazılmaz.
+- **İşaret**: `needs-character` / `untranslated` satırda `_plmSource.licenseStatus`;
+  License hücresi boşsa mevcut ⚠ düzeniyle açıklama gösterilir. PLM kartı karakter
+  listesini (`licenseCharacters`) açar; seçim `applyChoice` ile yazılır
+  (`source: 'plm-card-licence'`, çeviri yoksa ad olduğu gibi).
+- **PLM'e ulaşılamazsa** (oturum yok dahil): satıra dokunulmaz, tek bildirim.
 
 ## 6 · Model kartı (plm-style-card.js + public/plm-card-engine.js)
 
@@ -267,7 +298,7 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 |---|---|---|
 | `POST /api/plm/style-card` | `{ plmCode \| styleId, fresh, language }` | `{ ok, card, styleLinks }` — kayıtlı styleId eskimişse PLM koduyla yeniden çözülür; `fresh` denetim kaydı `PLM_STYLE_CARD_REFRESH` |
 | `GET /api/plm/license-characters` | `?licenseBrandId=&brandName=` | `{ ok, items: { id, name, displayName }[] }` |
-| `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` |
+| `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100; istemci 10'ar gönderir) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` — bağlantı kesilirse kalan modeller okunmaz |
 
 ## 8 · Yeni uç eklerken
 
@@ -285,6 +316,7 @@ yalnız aşağıdaki temel fetcher'ları çağırır (`tests/plm-measurement-rea
 | Katman | Dosya | Görev |
 |---|---|---|
 | Adaptör | `server/lib/plm-measurement-table.js` | Temel normalize çıktısını (`measurementDetail`, `patternMeasurementDetail`, `measurementInfo`, `patternWhereUsed`) ortak tablo biçimine indirir. `require`/ağ yok. |
+| Sarfiyat | `server/lib/corenectum-measurement-api.js` | `normalizeMeasurement` yanıtı kendisi çözmez: temel `measurementDetail` + bu adaptör, sonra sarfiyat motorunun çizelge biçimine çevirir. Ölçü yanıtının tek çözüm yeri temel + adaptördür. |
 | Fark | `public/plm-measurement-diff.js` | Saf UMD modül (`window.BLPlmMeasurementDiff` / `require`). Ağ, DOM, saat, dil bilmez. |
 | Route | `server/routes/plm-measurement-routes.js` | `requireAnyArea('koleksiyon','cp','orders')`. |
 | Pencere | `public/plm-measurement.js` | `BLPlmMeasurement.openForRow(row, moduleId)` / `openForPlm(plmCode, title)`. |

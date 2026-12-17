@@ -157,6 +157,8 @@
     // yaratıyordu. Lazy grup yalnız gerçekten lazy bağımlılıkları içerir.
     backlogAnalysis:['backlog-delivery-engine.js','backlog-delivery-insights.js','backlog-delivery-analysis.js','backlog-plan-actual-report.js?rev=2','backlog-plan-actual.js?rev=3','backlog-presentation-report.js?rev=2','backlog-presentation.js?rev=2'],
     mbExFactoryCalculator:['mb-ex-factory-engine.js','mb-ex-factory-calculator.js'],
+    // Sarfiyat Hesaplama: yalnız Araçlar menüsünden açılınca; saf motor görünümden ÖNCE.
+    fabricConsumptionCalculator:['fabric-consumption-engine.js','fabric-consumption-calculator.js'],
     // Yol Süreleri › İthalat Yol Süresi Analizi: saf motor görünümden ÖNCE yüklenir.
     transitAnalysis:['transit-analysis.js','transit-stage-model.js','transit-analysis-ui.js'],
     /* v9.48 — CP üretim öncelikleri. Sıra önemli: iki saf motor görünümden
@@ -228,6 +230,7 @@
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
     mbExFactoryCalculator:['mb-ex-factory-calculator.css'],
+    fabricConsumptionCalculator:['fabric-consumption-calculator.css'],
     userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],plmMeasurement:['plm-measurement.css'],
   };
   const featureViews={
