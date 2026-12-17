@@ -320,8 +320,58 @@ function mergeAiAnalysis(base, aiObject) {
   return analysis;
 }
 
+/* Sarfiyat aracı için kumaş satırları. normalizeComponent/analyzeBom'dan
+   BİLEREK ayrıdır: onların çıktısı BOM deposuna yazılır ve parmak izi
+   (fullFingerprint) bütün modellerde senkron kararını verir; buraya eklenen
+   alanlar o çıktıyı değiştirmez. Sonuç saklanmaz.
+   Rol yalnız öneridir (kullanıcı değiştirebilir):
+     main → isMain (ribana örgülü ana beden de ana kumaştır)
+     rib  → kategori/ad ribana, kaşkorse ya da "rib" (kol ucu, etek ucu, yaka)
+     bag  → kullanım yeri cep/torba
+     other→ diğerleri (ense biyesi, farklı renk kol …) */
+const RIB_FABRIC = /\brib\b|\d\s*[*x]\s*\d\s*rib|ribana|kaşkorse|kaskorse/i; // i18n-ignore: PLM kumaş adı
+const POCKET_USE = /\bcep\b|torba|pocket/i; // i18n-ignore: PLM kullanım yeri metni
+function fabricLines(payload) {
+  const lines = [];
+  for (const item of bomComponents(payload)) {
+    if (!item || typeof item !== 'object') continue;
+    if (norm(item.componentType) !== 'material') continue;
+    const category = norm(item.mainCategoryName);
+    const construction = category === 'knit' ? 'knit' : category === 'woven' ? 'woven' : '';
+    if (!construction) continue;
+    const weight = Number(item.weight);
+    const categoryName = clean(item.categoryName, 160);
+    const name = clean(item.componentName, 300);
+    const usage = clean(item.description, 300);
+    const isMain = item.isMain === true;
+    const role = isMain ? 'main'
+      : RIB_FABRIC.test(`${categoryName} ${name}`) ? 'rib'
+        : POCKET_USE.test(usage) ? 'bag'
+          : 'other';
+    lines.push({
+      componentId: coreId(item.componentId),
+      componentCode: clean(item.componentCode, 120),
+      name,
+      construction,
+      categoryGroupName: clean(item.categoryGroupName, 160),
+      categoryName,
+      gsm: Number.isFinite(weight) && weight > 0 ? weight : null,
+      composition: (Array.isArray(item.compositionTypeNames) ? item.compositionTypeNames : []).map(value => clean(value, 80)).filter(Boolean).join(', ').slice(0, 300),
+      placement: clean(item.labelPlacementName, 80),
+      isMain,
+      usage,
+      role,
+    });
+  }
+  // Ana kumaş önce; sonra BOM sırası korunur.
+  return lines.map((line, index) => ({ line, index }))
+    .sort((a, b) => Number(b.line.isMain) - Number(a.line.isMain) || a.index - b.index)
+    .map(entry => entry.line);
+}
+
 module.exports = {
   GET_STYLE_BOM_INFORMATION_URL,
+  fabricLines,
   PLACEMENTS,
   clean,
   coreId,

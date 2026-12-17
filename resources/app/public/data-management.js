@@ -803,6 +803,11 @@
           hint: { tr: 'OPD tarih aralığı, sezon, üretim ülkesi, Licensor ve License bazlı royalty ve hologram hesapları.',
             en: 'Royalty and hologram calculations by OPD date range, season, production country, Licensor and License.' },
           run: () => openSuppFobRulesModal() },
+        { id: 'fabricConsumption', icon: 'i-calculator',
+          label: { tr: 'Sarfiyat Hesaplama', en: 'Fabric Consumption' },
+          hint: { tr: 'Pastal çıkmadan örme kumaş sarfiyatını PLM ölçü tablosu ve BOM kumaşlarından tahmin eder; birden çok hesabı yan yana kıyaslar.',
+            en: 'Estimates knit fabric consumption before a marker exists, from the PLM measurement chart and BOM fabrics; compares several calculations side by side.' },
+          run: () => openFabricConsumptionCalculator(root?.querySelector('[data-tool="fabricConsumption"]')) },
 
       ],
     },

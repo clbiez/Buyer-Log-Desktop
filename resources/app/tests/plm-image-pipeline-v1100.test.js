@@ -343,6 +343,12 @@ test('yetki bilgisi yalnız direct API RAM/env state içinde tutulur; dosyaya ve
   assert.doesNotMatch(settingsSource, /writeFile|localStorage|sessionStorage/);
   assert.match(clientSource, /Authorization:`Bearer \${token}`/);
   assert.doesNotMatch(clientSource, /writeFile|localStorage|sessionStorage/);
+  // Yeni PLM veri katmanı aynı kurala uyar: token yalnız istek başlığında, kalıcı yazım yok.
+  for (const name of ['plm-client.js', 'plm-fetchers.js', 'plm-endpoints.js', 'plm-normalize.js', 'plm-license.js', 'plm-style-card.js']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'plm', name), 'utf8');
+    assert.doesNotMatch(source, /writeFile|localStorage|sessionStorage/, name);
+  }
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'plm', 'plm-client.js'), 'utf8'), /Authorization: `Bearer \${token}`/);
 });
 
 test('iptal edilen iş cancelled biter ve yarım yazma bırakmaz', async () => {
