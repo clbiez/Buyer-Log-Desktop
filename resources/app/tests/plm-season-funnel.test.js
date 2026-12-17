@@ -31,22 +31,6 @@ function row(status, extra = {}) {
     ...extra,
   };
 }
-function pageOf(start, count) {
-  return Array.from({ length: count }, (_, i) => ({ styleId: 700000 + start + i, plmCode: 910000 + start + i, styleName: `DEMO-P${start + i}`, workflowStatusId: 13, workflowStatusName: '1- In Design Process' }));
-}
-function pager(pages, counters = {}) {
-  counters.calls = 0; counters.active = 0; counters.peak = 0; counters.requested = [];
-  return async ({ pageNumber, pageSize }) => {
-    counters.calls += 1; counters.active += 1; counters.peak = Math.max(counters.peak, counters.active);
-    counters.requested.push({ pageNumber, pageSize });
-    await new Promise(resolve => setImmediate(resolve));
-    counters.active -= 1;
-    const page = typeof pages === 'function' ? pages(pageNumber, pageSize) : pages[pageNumber - 1];
-    if (page instanceof Error) throw page;
-    return page == null ? [] : page;
-  };
-}
-
 test('stageOrderNumber reads the number from the name prefix only', () => {
   assert.equal(funnel.stageOrderNumber('1- In Design Process'), 1);
   assert.equal(funnel.stageOrderNumber('5-Approved / Create Product Card'), 5);
@@ -143,7 +127,7 @@ test('clicking a stage or segment returns its model list', () => {
   assert.deepEqual(funnel.modelsFor(result, 'w:999'), []);
 });
 
-test('duplicates, rows without identity and season filtering are counted, never silently dropped', () => {
+test('duplicates, rows without identity and local filters are counted, never silently dropped', () => {
   const a = row(STATUS.design);
   const other = row(STATUS.design, { seasonId: 72, seasonName: 'DEMO SEASON 2' });
   const noSeason = row(STATUS.design, { seasonId: null, seasonName: '' });
@@ -152,9 +136,40 @@ test('duplicates, rows without identity and season filtering are counted, never 
   assert.equal(all.total, 3);
   assert.equal(all.duplicates, 1);
   assert.equal(all.skipped, 1);
+  assert.equal(all.excluded, 0);
   const filtered = funnel.buildFunnel(rows, { seasonIds: ['71'] });
   assert.equal(filtered.total, 1);
   assert.equal(filtered.excluded, 2);
+});
+
+test('subgroup and buyer group filters apply to the BL rows locally and combine', () => {
+  const rows = [
+    row(STATUS.design, { merchSubGroupId: 501, buyerGroupId: 601 }),
+    row(STATUS.design, { merchSubGroupId: 502, merchSubGroupName: 'Demo Subgroup B', buyerGroupId: 601 }),
+    row(STATUS.handover, { merchSubGroupId: 501, buyerGroupId: 602, buyerGroupName: 'Demo Buyer Group 2' }),
+    row(STATUS.handover, { merchSubGroupId: null, merchSubGroupName: '', buyerGroupId: 601 }),
+  ];
+  const bySubgroup = funnel.buildFunnel(rows, { merchSubGroupIds: ['501'] });
+  assert.equal(bySubgroup.total, 2);
+  assert.equal(bySubgroup.excluded, 2);
+  const byBuyer = funnel.buildFunnel(rows, { buyerGroupIds: [601] });
+  assert.equal(byBuyer.total, 3);
+  const both = funnel.buildFunnel(rows, { merchSubGroupIds: [501, 502], buyerGroupIds: [601] });
+  assert.deepEqual(both.models.map(model => model.merchSubGroupId), ['501', '502']);
+  assert.equal(both.excluded, 2);
+  // Geçersiz ya da boş filtre değeri filtre sayılmaz.
+  assert.equal(funnel.buildFunnel(rows, { merchSubGroupIds: [] }).total, 4);
+});
+
+test('BL models whose PLM code returned no row are listed as not found', () => {
+  const a = row(STATUS.design);
+  const b = row(STATUS.approved);
+  const result = funnel.buildFunnel([a, b], { plmCodes: [String(a.plmCode), '900999', String(b.plmCode), '0900998'], merchSubGroupIds: [999] });
+  // Filtre dışında kalan model "bulunamadı" sayılmaz; yalnız PLM'den satırı gelmeyenler.
+  assert.deepEqual(result.notFound, ['900998', '900999']);
+  assert.equal(result.total, 0);
+  assert.equal(result.excluded, 2);
+  assert.deepEqual(funnel.buildFunnel([a]).notFound, []);
 });
 
 test('row normalization keeps only whitelisted fields, trims names and is idempotent', () => {
@@ -193,130 +208,16 @@ test('filter options come from the user rows; values without an id cannot be opt
   assert.deepEqual(options.withoutId, { seasons: 0, merchSubGroups: 1, buyerGroups: 0 });
 });
 
-test('whole-season scope requires a season and a subgroup or buyer group filter', () => {
-  const required = code => error => error.code === code && error.statusCode === 400 && Boolean(error.messageEn);
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'season', seasonIds: [71] }), required('PLM_FUNNEL_FILTER_REQUIRED'));
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'season', merchSubGroupIds: [501] }), required('PLM_FUNNEL_SEASON_REQUIRED'));
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'season', seasonIds: [71], workflowStatusIds: [13] }), required('PLM_FUNNEL_FILTER_REQUIRED'));
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'all' }), required('PLM_FUNNEL_INVALID_MODE'));
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'season', seasonIds: [71], buyerGroupIds: ['abc'] }), required('PLM_FUNNEL_INVALID_ID'));
-  const tooMany = Array.from({ length: funnel.MAX_FILTER_IDS + 1 }, (_, i) => 1000 + i);
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'season', seasonIds: [71], merchSubGroupIds: tooMany }), required('PLM_FUNNEL_FILTER_TOO_LARGE'));
-  const byBuyer = funnel.validateFunnelScope({ mode: 'season', seasonIds: ['71', 71, '071'], buyerGroupIds: [602, '601'] });
-  assert.deepEqual(byBuyer.seasonIds, ['71']);
-  assert.deepEqual(byBuyer.buyerGroupIds, ['601', '602']);
-  assert.deepEqual(byBuyer.merchSubGroupIds, []);
-});
-
-test('my-models scope requires PLM codes and caps their number', () => {
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'bl', plmCodes: [] }), error => error.code === 'PLM_FUNNEL_MODELS_REQUIRED');
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'bl', plmCodes: ['x1'] }), error => error.code === 'PLM_FUNNEL_INVALID_ID');
+test('scope requires BL PLM codes, caps their number and normalizes local filters', () => {
+  const code = expected => error => error.code === expected && error.statusCode === 400 && Boolean(error.messageEn);
+  assert.throws(() => funnel.validateFunnelScope({ plmCodes: [] }), code('PLM_FUNNEL_MODELS_REQUIRED'));
+  assert.throws(() => funnel.validateFunnelScope({}), code('PLM_FUNNEL_MODELS_REQUIRED'));
+  assert.throws(() => funnel.validateFunnelScope({ plmCodes: ['x1'] }), code('PLM_FUNNEL_INVALID_ID'));
   const many = Array.from({ length: funnel.MAX_BL_MODELS + 1 }, (_, i) => 900000 + i);
-  assert.throws(() => funnel.validateFunnelScope({ mode: 'bl', plmCodes: many }), error => error.code === 'PLM_FUNNEL_TOO_MANY_MODELS');
-  const scope = funnel.validateFunnelScope({ mode: 'bl', plmCodes: [900002, '900001', '900002'], seasonIds: [71] });
-  assert.deepEqual(scope.plmCodes, ['900001', '900002']);
-  assert.deepEqual(scope.seasonIds, ['71']);
-});
-
-test('whole-season filter criterias use operator 10 with sorted ids in a fixed column order', () => {
-  const criterias = funnel.seasonFilterCriterias({ mode: 'season', buyerGroupIds: [602, 601], seasonIds: [71], merchSubGroupIds: [502, 501], workflowStatusIds: [13] });
-  assert.deepEqual(criterias, [
-    { filterColumnName: 'seasonId', filterOperator: 10, filterValue: '71' },
-    { filterColumnName: 'merchSubGroupId', filterOperator: 10, filterValue: '501,502' },
-    { filterColumnName: 'buyerGroupId', filterOperator: 10, filterValue: '601,602' },
-    { filterColumnName: 'workflowStatusId', filterOperator: 10, filterValue: '13' },
-  ]);
-  assert.throws(() => funnel.seasonFilterCriterias({ mode: 'bl', plmCodes: [900001] }), error => error.code === 'PLM_FUNNEL_INVALID_MODE');
-  assert.throws(() => funnel.seasonFilterCriterias({ mode: 'season', seasonIds: [71] }), error => error.code === 'PLM_FUNNEL_FILTER_REQUIRED');
-});
-
-test('pages are read one at a time and a short page ends the list', async () => {
-  const counters = {};
-  const result = await funnel.collectPages(pager([pageOf(0, 50), pageOf(50, 50), pageOf(100, 7)], counters));
-  assert.equal(counters.calls, 3);
-  assert.equal(counters.peak, 1);
-  assert.deepEqual(counters.requested.map(item => item.pageNumber), [1, 2, 3]);
-  assert.ok(counters.requested.every(item => item.pageSize === 50));
-  assert.equal(result.rows.length, 107);
-  assert.equal(result.partial, false);
-  assert.equal(result.stopReason, 'short-page');
-  assert.equal(result.error, null);
-});
-
-test('an exact multiple of the page size ends on the empty page', async () => {
-  const counters = {};
-  const result = await funnel.collectPages(pager([pageOf(0, 50), pageOf(50, 50), []], counters));
-  assert.equal(counters.calls, 3);
-  assert.equal(result.rows.length, 100);
-  assert.equal(result.partial, false);
-  assert.equal(result.stopReason, 'short-page');
-});
-
-test('a server that ignores the page number stops after one repeated page and is marked partial', async () => {
-  const counters = {};
-  const result = await funnel.collectPages(pager(() => pageOf(0, 50), counters));
-  assert.equal(counters.calls, 2);
-  assert.equal(result.rows.length, 50);
-  assert.equal(result.duplicates, 50);
-  assert.equal(result.partial, true);
-  assert.equal(result.stopReason, 'repeated-page');
-});
-
-test('the page limit stops reading and marks the result partial instead of cutting silently', async () => {
-  const counters = {};
-  const result = await funnel.collectPages(pager(pageNumber => pageOf(pageNumber * 100, 20), counters), { pageSize: 20, maxPages: 3 });
-  assert.equal(counters.calls, 3);
-  assert.equal(result.rows.length, 60);
-  assert.equal(result.partial, true);
-  assert.equal(result.stopReason, 'max-pages');
-  assert.equal(funnel.DEFAULT_MAX_PAGES, 60);
-});
-
-test('a reported total stops without an extra request, and fewer records than the total is partial', async () => {
-  const counters = {};
-  const complete = await funnel.collectPages(pager([{ records: pageOf(0, 50), totalCount: 100 }, { records: pageOf(50, 50), totalCount: 100 }], counters));
-  assert.equal(counters.calls, 2);
-  assert.equal(complete.stopReason, 'total-reached');
-  assert.equal(complete.partial, false);
-  assert.equal(complete.totalCount, 100);
-  const short = await funnel.collectPages(pager([{ records: pageOf(0, 50), totalCount: 120 }, { records: pageOf(50, 10), totalCount: 120 }]));
-  assert.equal(short.stopReason, 'short-page');
-  assert.equal(short.partial, true);
-});
-
-test('a failure after the first page keeps the rows already read and marks the result partial', async () => {
-  const failure = Object.assign(new Error('CoreNectum API isteği zaman aşımına uğradı.'), { code: 'CORENECTUM_API_TIMEOUT', details: { secret: 'never-copied' } });
-  const result = await funnel.collectPages(pager([pageOf(0, 50), failure]));
-  assert.equal(result.rows.length, 50);
-  assert.equal(result.partial, true);
-  assert.equal(result.stopReason, 'error');
-  assert.deepEqual(Object.keys(result.error), ['code', 'message']);
-  assert.equal(result.error.code, 'CORENECTUM_API_TIMEOUT');
-  assert.equal(JSON.stringify(result).includes('never-copied'), false);
-});
-
-test('a failure on the first page is thrown', async () => {
-  const failure = Object.assign(new Error('denied'), { code: 'CORENECTUM_API_TOKEN_INVALID' });
-  await assert.rejects(funnel.collectPages(pager([failure])), error => error.code === 'CORENECTUM_API_TOKEN_INVALID');
-});
-
-test('cancelling stops further page requests', async () => {
-  const controller = new AbortController();
-  const counters = {};
-  const read = pager(pageNumber => pageOf(pageNumber * 100, 50), counters);
-  const fetchPage = async args => { const page = await read(args); if (args.pageNumber === 2) controller.abort(); return page; };
-  await assert.rejects(funnel.collectPages(fetchPage, { signal: controller.signal }), error => error.name === 'AbortError');
-  assert.equal(counters.calls, 2);
-  const already = new AbortController(); already.abort();
-  const idle = {};
-  await assert.rejects(funnel.collectPages(pager([pageOf(0, 5)], idle), { signal: already.signal }));
-  assert.equal(idle.calls, 0);
-});
-
-test('records from a raw GetStyleList response envelope are read too', async () => {
-  const envelope = { data: { coreNectumResultData: { styleListResult: pageOf(0, 3) } } };
-  const result = await funnel.collectPages(pager([envelope]));
-  assert.equal(result.rows.length, 3);
-  assert.equal(result.totalCount, null);
-  assert.equal(result.stopReason, 'short-page');
+  assert.throws(() => funnel.validateFunnelScope({ plmCodes: many }), code('PLM_FUNNEL_TOO_MANY_MODELS'));
+  assert.throws(() => funnel.validateFunnelScope({ plmCodes: [900001], buyerGroupIds: ['abc'] }), code('PLM_FUNNEL_INVALID_ID'));
+  const tooMany = Array.from({ length: funnel.MAX_FILTER_IDS + 1 }, (_, i) => 1000 + i);
+  assert.throws(() => funnel.validateFunnelScope({ plmCodes: [900001], merchSubGroupIds: tooMany }), code('PLM_FUNNEL_FILTER_TOO_LARGE'));
+  const scope = funnel.validateFunnelScope({ plmCodes: [900002, '900001', '900002'], seasonIds: ['71', 71, '071'], buyerGroupIds: [602, '601'] });
+  assert.deepEqual(scope, { plmCodes: ['900001', '900002'], seasonIds: ['71'], merchSubGroupIds: [], buyerGroupIds: ['601', '602'] });
 });

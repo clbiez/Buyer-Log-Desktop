@@ -1,12 +1,12 @@
 'use strict';
 
-/* PLM Sezon Hunisi — SAF motor.
+/* PLM Sezon Hunisi — SAF motor ("BL'deki modellerim").
  *
- * Ağ, oturum, dosya sistemi bilmez. Sayfa okuması dışarıdan verilen
- * `fetchPage({ pageNumber, pageSize, signal })` ile yapılır; ağ tarafı ve
- * GetStyleList gövdesinin geri kalanı PLM veri katmanındadır. Böylece aşama
- * sırası, gruplama ve sayfa döngüsünün durma koşulları belirlenimci olarak
- * sınanır.
+ * Ağ, oturum, dosya sistemi bilmez. Satırlar kullanıcının BL'deki
+ * modellerinin PLM kodlarıyla GetStyleList'ten 100'lük partilerle okunur;
+ * parti bölme ve istek gövdesi mevcut Style List katmanındadır
+ * (corenectum-style-api splitBatches + styleListBatchBody), burada
+ * yinelenmez. "PLM'de tüm sezon" modu kullanıcı kararıyla yoktur (yük).
  *
  * Aşama sırası: CoreNectum iş akışı durumu id'leri sıralı DEĞİLDİR
  * ("1- In Design Process" id 13, "5-Approved / Create Product Card" id 14).
@@ -22,29 +22,17 @@
  * alanlar (tasarımcı, alıcı, oluşturan…) hiçbir koşulda dışarı çıkmaz.
  */
 
-const { coreId, styleListRecords } = require('./corenectum-style-api');
+const { coreId } = require('./corenectum-style-api');
 
-// 10 = "virgülle ayrılmış listede var" (canlı trafikte görüldü).
-const FILTER_OPERATOR_IN = 10;
-const DEFAULT_PAGE_SIZE = 50;
-const MAX_PAGE_SIZE = 200;
-/* 60 × 50 = 3000 satır. Sınır aşılırsa sonuç sessizce kesilmez, "kısmi"
-   olarak işaretlenir. */
-const DEFAULT_MAX_PAGES = 60;
-const MAX_PAGES_LIMIT = 500;
 const MAX_BL_MODELS = 2000;
 const MAX_FILTER_IDS = 200;
 const UNKNOWN_KEY = '__unknown__';
-const MODES = Object.freeze(['bl', 'season']);
 const BREAKDOWNS = Object.freeze(['merchSubGroup', 'orderStatus']);
-const STOP_REASONS = Object.freeze(['short-page', 'total-reached', 'repeated-page', 'max-pages', 'error']);
-// Sorgu gövdesindeki kolon sırası sabittir: aynı kapsam → aynı gövde.
-const SEASON_FILTER_COLUMNS = Object.freeze([
+// Huni filtreleri BL satırlarına yerel uygulanır; PLM'ye ek sorgu gitmez.
+const FILTER_FIELDS = Object.freeze([
   ['seasonIds', 'seasonId'],
   ['merchSubGroupIds', 'merchSubGroupId'],
   ['buyerGroupIds', 'buyerGroupId'],
-  ['workflowStatusIds', 'workflowStatusId'],
-  ['productTypeIds', 'productTypeId'],
 ]);
 const ROW_FIELDS = Object.freeze([
   'key', 'styleId', 'plmCode', 'styleName',
@@ -147,13 +135,16 @@ function idSet(values) {
 }
 
 /* Huni: aşama (iş akışı durumu) × kırılım (alt grup ya da sipariş aşaması).
-   options.seasonIds verilirse yalnız o sezonlar; sezonsuz/dış sezon satırlar
-   `excluded` sayısında görünür, sessizce kaybolmaz. */
+   Filtreler (seasonIds, merchSubGroupIds, buyerGroupIds) BL satırlarına
+   yerel uygulanır; dışarıda kalanlar `excluded` sayısında görünür.
+   options.plmCodes (istenen BL modelleri) verilirse PLM'de satırı gelmeyen
+   kodlar `notFound` listesinde döner: hiçbir model sessizce kaybolmaz. */
 function buildFunnel(rows, options = {}) {
   const breakdown = options.breakdown == null ? 'merchSubGroup' : options.breakdown;
   if (!BREAKDOWNS.includes(breakdown)) throw funnelError('PLM_FUNNEL_INVALID_BREAKDOWN', 'Geçersiz huni kırılımı.', 'Invalid funnel breakdown.');
-  const seasons = idSet(options.seasonIds);
+  const filters = FILTER_FIELDS.map(([option, field]) => [field, idSet(options[option])]).filter(([, ids]) => ids.size);
   const seen = new Set();
+  const foundCodes = new Set();
   const models = [];
   let duplicates = 0, skipped = 0, excluded = 0;
   for (const raw of Array.isArray(rows) ? rows : []) {
@@ -161,10 +152,12 @@ function buildFunnel(rows, options = {}) {
     if (!row) { skipped += 1; continue; }
     if (seen.has(row.key)) { duplicates += 1; continue; }
     seen.add(row.key);
-    if (seasons.size && !seasons.has(row.seasonId)) { excluded += 1; continue; }
+    if (row.plmCode) foundCodes.add(row.plmCode);
+    if (filters.some(([field, ids]) => !ids.has(row[field]))) { excluded += 1; continue; }
     models.push(row);
   }
   models.sort(compareModels);
+  const notFound = [...idSet(options.plmCodes)].filter(code => !foundCodes.has(code)).sort(compareText);
 
   const stageMap = new Map();
   const segmentTotals = new Map();
@@ -198,7 +191,7 @@ function buildFunnel(rows, options = {}) {
     modelKeys: stage.modelKeys,
     segments: [...stage.segments.values()].sort((a, b) => segmentRank.get(a.key) - segmentRank.get(b.key)),
   }));
-  return { breakdown, total: models.length, duplicates, skipped, excluded, stages, segments, models };
+  return { breakdown, total: models.length, duplicates, skipped, excluded, notFound, stages, segments, models };
 }
 
 /* Huni parçasına tıklama → model listesi. segmentKey yoksa aşamanın tümü. */
@@ -257,132 +250,31 @@ function normalizeIdList(values, field) {
   return [...ids].sort((a, b) => compareText(a, b));
 }
 
-/* İstek kapsamını doğrular ve normalize eder (sıralı, tekil id'ler).
-   "season" (PLM'de tüm sezon): sezon + en az bir alt grup ya da buyer grup
-   ZORUNLU (PLM yükü). "bl" (BL'deki modellerim): PLM kodu listesi zorunlu. */
+/* İstek kapsamı: BL modellerinin PLM kodları (zorunlu, en çok
+   MAX_BL_MODELS) ve isteğe bağlı yerel filtreler. Sıralı, tekil id'ler:
+   aynı kapsam → aynı sonuç ve aynı önbellek anahtarı. */
 function validateFunnelScope(input = {}) {
-  const mode = input && input.mode;
-  if (!MODES.includes(mode)) throw funnelError('PLM_FUNNEL_INVALID_MODE', 'Geçersiz huni modu.', 'Invalid funnel mode.');
-  const scope = { mode };
-  for (const [field] of SEASON_FILTER_COLUMNS) scope[field] = normalizeIdList(input[field], field);
-  if (mode === 'bl') {
-    const list = Array.isArray(input.plmCodes) ? input.plmCodes : [];
-    const codes = new Set();
-    for (const value of list) {
-      const code = coreId(value);
-      if (!code) throw funnelError('PLM_FUNNEL_INVALID_ID', 'Geçersiz PLM kodu.', 'Invalid PLM code.', { field: 'plmCodes' });
-      codes.add(code);
-    }
-    if (!codes.size) throw funnelError('PLM_FUNNEL_MODELS_REQUIRED', 'Hunide gösterilecek PLM kodlu model yok.', 'There are no models with a PLM code to show in the funnel.');
-    if (codes.size > MAX_BL_MODELS) throw funnelError('PLM_FUNNEL_TOO_MANY_MODELS', 'Huni için çok fazla model seçildi.', 'Too many models were selected for the funnel.', { max: MAX_BL_MODELS });
-    scope.plmCodes = [...codes].sort((a, b) => compareText(a, b));
-  } else {
-    if (!scope.seasonIds.length) throw funnelError('PLM_FUNNEL_SEASON_REQUIRED', 'Sezon seçin.', 'Select a season.');
-    if (!scope.merchSubGroupIds.length && !scope.buyerGroupIds.length) {
-      throw funnelError('PLM_FUNNEL_FILTER_REQUIRED', 'Tüm sezon için en az bir alt grup ya da buyer grup seçin.', 'For the whole season, select at least one subgroup or buyer group.');
-    }
+  const source = input && typeof input === 'object' ? input : {};
+  const scope = {};
+  const list = Array.isArray(source.plmCodes) ? source.plmCodes : [];
+  const codes = new Set();
+  for (const value of list) {
+    const code = coreId(value);
+    if (!code) throw funnelError('PLM_FUNNEL_INVALID_ID', 'Geçersiz PLM kodu.', 'Invalid PLM code.', { field: 'plmCodes' });
+    codes.add(code);
   }
+  if (!codes.size) throw funnelError('PLM_FUNNEL_MODELS_REQUIRED', 'Hunide gösterilecek PLM kodlu model yok.', 'There are no models with a PLM code to show in the funnel.');
+  if (codes.size > MAX_BL_MODELS) throw funnelError('PLM_FUNNEL_TOO_MANY_MODELS', 'Huni için çok fazla model seçildi.', 'Too many models were selected for the funnel.', { max: MAX_BL_MODELS });
+  scope.plmCodes = [...codes].sort((a, b) => compareText(a, b));
+  for (const [option] of FILTER_FIELDS) scope[option] = normalizeIdList(source[option], option);
   return scope;
 }
 
-/* "season" kapsamı → GetStyleList filterCriterias. Gövdenin geri kalanı
-   (sayfa, searchCriteria…) PLM veri katmanındadır. */
-function seasonFilterCriterias(scopeInput) {
-  const scope = validateFunnelScope(scopeInput);
-  if (scope.mode !== 'season') throw funnelError('PLM_FUNNEL_INVALID_MODE', 'Bu filtre yalnız tüm sezon modu içindir.', 'This filter is only for the whole-season mode.');
-  return SEASON_FILTER_COLUMNS
-    .filter(([field]) => scope[field].length)
-    .map(([field, column]) => ({ filterColumnName: column, filterOperator: FILTER_OPERATOR_IN, filterValue: scope[field].join(',') }));
-}
-
-function clampInt(value, min, max, fallback) {
-  const number = Math.trunc(Number(value));
-  if (!Number.isFinite(number) || number < min) return fallback;
-  return Math.min(max, number);
-}
-
-function isAbortError(error) {
-  return Boolean(error && (error.name === 'AbortError' || error.code === 'ABORT_ERR'));
-}
-
-function abortReason(signal) {
-  if (signal && signal.reason !== undefined) return signal.reason;
-  const error = new Error('İşlem iptal edildi.');
-  error.name = 'AbortError';
-  return error;
-}
-
-/* fetchPage dönüşü: kayıt dizisi, { records, totalCount } ya da ham
-   GetStyleList yanıtı. Ham yanıtta toplam alanı bilinmediği için null. */
-function pageRecords(page) {
-  if (Array.isArray(page)) return { records: page, totalCount: null };
-  if (page && Array.isArray(page.records)) {
-    const total = Number(page.totalCount);
-    return { records: page.records, totalCount: Number.isSafeInteger(total) && total >= 0 ? total : null };
-  }
-  return { records: styleListRecords(page), totalCount: null };
-}
-
-/* Sayfaları SIRAYLA okur (eşzamanlı istek yok). Durma koşulları:
-   - short-page: sayfa pageSize'dan kısa → liste bitti;
-   - total-reached: bildirilen toplam kadar kayıt alındı;
-   - repeated-page: sayfa hiç yeni model getirmedi (sunucu sayfa numarasını
-     yok sayıyor olabilir) → sonsuz döngü yerine KISMİ;
-   - max-pages: üst sınır doldu ve son sayfa doluydu → KISMİ;
-   - error: 2. ve sonraki sayfada hata → alınanlar korunur, KISMİ.
-   İlk sayfadaki hata ve iptal fırlatılır. */
-async function collectPages(fetchPage, options = {}) {
-  if (typeof fetchPage !== 'function') throw new TypeError('fetchPage gerekli.');
-  const pageSize = clampInt(options.pageSize, 1, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE);
-  const maxPages = clampInt(options.maxPages, 1, MAX_PAGES_LIMIT, DEFAULT_MAX_PAGES);
-  const signal = options.signal || null;
-  const rows = [];
-  const seen = new Set();
-  let pages = 0, received = 0, duplicates = 0, skipped = 0, totalCount = null;
-  const finish = (stopReason, partial, error) => ({
-    rows, pages, received, duplicates, skipped, totalCount, partial, stopReason,
-    error: error ? { code: String(error.code || 'PLM_FUNNEL_PAGE_FAILED'), message: clean(error.message, 240) } : null,
-  });
-  for (let pageNumber = 1; ; pageNumber += 1) {
-    if (signal && signal.aborted) throw abortReason(signal);
-    if (pageNumber > maxPages) return finish('max-pages', true);
-    let page;
-    try {
-      page = await fetchPage({ pageNumber, pageSize, signal });
-    } catch (error) {
-      if ((signal && signal.aborted) || isAbortError(error) || pageNumber === 1) throw error;
-      return finish('error', true, error);
-    }
-    if (signal && signal.aborted) throw abortReason(signal);
-    pages += 1;
-    const { records, totalCount: total } = pageRecords(page);
-    if (total != null) totalCount = total;
-    received += records.length;
-    let added = 0;
-    for (const raw of records) {
-      const row = normalizeFunnelRow(raw);
-      if (!row) { skipped += 1; continue; }
-      if (seen.has(row.key)) { duplicates += 1; continue; }
-      seen.add(row.key);
-      rows.push(row);
-      added += 1;
-    }
-    if (records.length < pageSize) return finish('short-page', totalCount != null && received < totalCount);
-    if (totalCount != null && received >= totalCount) return finish('total-reached', false);
-    if (!added) return finish('repeated-page', true);
-  }
-}
-
 module.exports = {
-  FILTER_OPERATOR_IN,
-  DEFAULT_PAGE_SIZE,
-  DEFAULT_MAX_PAGES,
   MAX_BL_MODELS,
   MAX_FILTER_IDS,
   UNKNOWN_KEY,
-  MODES,
   BREAKDOWNS,
-  STOP_REASONS,
   ROW_FIELDS,
   normalizeFunnelRow,
   stageOrderNumber,
@@ -390,6 +282,4 @@ module.exports = {
   modelsFor,
   filterOptions,
   validateFunnelScope,
-  seasonFilterCriterias,
-  collectPages,
 };
