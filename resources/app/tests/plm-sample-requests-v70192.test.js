@@ -68,8 +68,10 @@ test('v7.0.192 GetRequestList gövdesi canlı ölçülen biçimle birebir aynı'
     filterCriterias: [{ filterColumnName: 'styleId', filterOperator: 0, filterValue: '2366351' }],
   });
   assert.throws(() => requestApi.requestListBody(''), /Style ID/);
-  // Uç nokta izinli listede olmalı; aksi hâlde istemci isteği reddeder.
-  assert.match(read('server/lib/corenectum-api-client.js'), /ALLOWED_ENDPOINTS = new Set\(\[[^\]]*requestApi\.GET_REQUEST_LIST_URL\]/);
+  // Uç nokta yeni PLM veri katmanının izinli listesinde olmalı; aksi hâlde
+  // istemci isteği reddeder (istek listesi server/lib/plm'e taşındı).
+  assert.ok(require('../server/lib/plm/plm-client').ALLOWED_ENDPOINTS.has(requestApi.GET_REQUEST_LIST_URL));
+  assert.equal(require('../server/lib/plm/plm-endpoints').endpoint(requestApi.GET_REQUEST_LIST_URL).key, 'REQUEST_LIST');
 });
 
 test('v7.0.192 canlı yanıt normalize edilir ve alt tipler kontrol kalemlerine eşlenir', () => {

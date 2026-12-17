@@ -273,7 +273,8 @@ test('Koleksiyon akışları arka plan BOM modunu ister ve işi izleyip Artwork�
 });
 
 test('Style List partileri gerçekten paralel ve sınırlı sorulur; ilk yetki hatasında yeni parti başlamaz', async t => {
-  const client = require('../server/lib/corenectum-api-client');
+  // Bağlayıcı Style List'i yeni PLM veri katmanının toplu şeridinden okur.
+  const client = require('../server/lib/plm/plm-client');
   const styleApi = require('../server/lib/corenectum-style-api');
   const connector = require('../server/lib/agent-browser-connector');
   const original = client.postJson;

@@ -1,23 +1,26 @@
 'use strict';
 
-/* Direct CoreNectum API transport. No Edge, CDP, DOM or browser session is
- * involved. The request shape mirrors PLM_Image_Test_v2.ps1 supplied by the
- * user: Bearer Authorization + Origin/Referer and JSON POST bodies. */
+/* ESKİ CoreNectum istemcisi — YALNIZ eski BOM kontrolü (plm-bom-sync) için.
+ *
+ * Yeni PLM veri katmanı server/lib/plm/ altındadır (plm-client.js tek
+ * istemci). Görsel, Style List, teknik föy, numune talebi ve bağlantı testi
+ * oraya taşındı; bu dosyada yalnız BOM senkronunun okuduğu üç uç ve BOM
+ * işine özel iptal/okuma denetimi (bomReadControl) kaldı. plm-kontrol
+ * oturumu BOM kontrolünü sıfırdan yazarken bu dosyayı SİLECEK.
+ * Bu modüle yeni çağıran EKLENMEZ (tests/plm-data-layer.test.js bekçisi). */
 const settings = require('./corenectum-api-settings');
 const { createHash } = require('crypto');
 const styleApi = require('./corenectum-style-api');
-const requestApi = require('./corenectum-request-api');
 const bomApi = require('./corenectum-bom-api');
 const setStyleApi = require('./corenectum-set-style-api');
 
 const ORIGIN = 'https://corenectum.lcwaikiki.com';
 const REFERER = 'https://corenectum.lcwaikiki.com/';
-const TECHNICAL_SHEET_URL = 'https://mym-api.lcwaikiki.com/lcw/live/corenectum/service/api/ReportOperations/CreateTechnicalSheetReport';
-const ALLOWED_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, TECHNICAL_SHEET_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, requestApi.GET_REQUEST_LIST_URL]);
+const ALLOWED_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL]);
 const DEFAULT_TIMEOUT_MS = 90000;
 const DEFAULT_RETRIES = 3;
 // Only overlap is shared: there is no completed-response cache or report reuse.
-const SHARED_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, requestApi.GET_REQUEST_LIST_URL]);
+const SHARED_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL]);
 // Opt-in cancellation is limited to the BOM pipeline's read-only operations.
 const BOM_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL]);
 const pendingReads = new Map();
@@ -151,15 +154,4 @@ async function postJson(userId, url, body, options = {}) {
 async function getJson(userId, url, query, options = {}) {
   return readJson(userId, url, null, { ...options, method:'GET', query, accept:options.accept || 'application/json, text/plain, */*' });
 }
-async function postBuffer(userId, url, body, options = {}) {
-  const response = await request(userId, url, body, { ...options, accept:options.accept || 'application/pdf, application/octet-stream, */*' });
-  return { buffer:Buffer.from(await response.arrayBuffer()), contentType:String(response.headers.get('content-type')||'').toLowerCase(), status:response.status };
-}
-async function testConnection(userId, tokenOverride) {
-  const impossible = '999999999999999';
-  const payload = await postJson(userId, styleApi.GET_STYLE_LIST_URL, styleApi.styleListBatchBody([impossible], { pageSize:150 }), { token:tokenOverride, retries:1, timeoutMs:30000 });
-  const status = settings.publicSettings(userId);
-  return { ok:true, records:styleApi.styleListRecords(payload).length, mode:status.mode, source:status.source };
-}
-
-module.exports = { ORIGIN, REFERER, TECHNICAL_SHEET_URL, postJson, getJson, postBuffer, testConnection };
+module.exports = { ORIGIN, REFERER, ALLOWED_ENDPOINTS, postJson, getJson };

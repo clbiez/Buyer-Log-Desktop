@@ -1,0 +1,32 @@
+/* Buyer Log — PLM model kartı (yalnız yerleşim ve geometri; renk/tipografi ortak
+   cpaModal / cpaTable / cpaPlm / kolColourDot kurallarından gelir) */
+
+.plmCardModal{width:min(980px,96vw)}
+.plmCardForm{display:flex;align-items:flex-end;gap:var(--ui-space-2);padding:var(--ui-space-3) var(--ui-space-4) 0}
+.plmCardForm label{display:grid;gap:4px;flex:1 1 auto;min-width:0}
+.plmCardForm input{height:32px;min-width:0;padding:0 var(--ui-space-2);box-sizing:border-box}
+
+.plmCardSection{display:grid;gap:6px;min-width:0}
+.plmCardSection h3,.plmCardSection h4{margin:0}
+.plmCardSectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ui-space-2)}
+.plmCardInline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2)}
+
+.plmCardFields{table-layout:auto}
+.plmCardFields th[scope="row"]{white-space:nowrap}
+.plmCardFields td{vertical-align:middle}
+.plmCardFields .cpaPlm{white-space:normal}
+
+.plmCardFilter{display:inline-flex;align-items:center;gap:6px}
+.plmCardFilter select{height:30px;max-width:240px}
+
+.plmCardSwatchGroup{display:grid;gap:4px}
+.plmCardSwatches{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.plmCardSwatch{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:260px;padding:3px 8px 3px 4px}
+.plmCardSwatch .kolColourDot{flex:0 0 auto;width:18px;height:18px;margin:0}
+.plmCardSwatch span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.plmCardOpenExisting{justify-self:start}
+
+.plmCardChildren{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.plmCardChild{display:flex;align-items:center;gap:var(--ui-space-2);min-width:0}
+.plmCardChild span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

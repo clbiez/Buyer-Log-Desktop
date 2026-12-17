@@ -184,6 +184,12 @@
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['bom-control-engine.js?rev=1','bom-control.js?rev=1'],
+    /* PLM Kartı ve "PLM koduyla ekle": yalnız sağ tık / PLM SYNC menüsünden
+       açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
+    plmStyleCard:['plm-card-engine.js?rev=1','plm-style-card.js?rev=1'],
+    /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
+       sırasında yüklenir. */
+    plmLicense:['plm-license-resolver.js?rev=1'],
     // Overview'un ilk çizimine gerekmeyen yardımcılar UI_READY sonrasında
     // ortak lazy-loader ile yüklenir. Sekmeye geçiş bunları aynı promise ile
     // bekler; böylece işlevler kaybolmaz, yalnız açılış kritik yolundan çıkar.
@@ -219,7 +225,7 @@
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
     mbExFactoryCalculator:['mb-ex-factory-calculator.css'],
-    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],
+    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],
   };
   const featureViews={
     openCosting:'#view-opencosting',automations:'#view-automations',lfl:'#view-lfl',
