@@ -128,7 +128,7 @@
     };
   }
 
-  /* Üst: göğüs eni + boy; alt: bel/kalça eni + ağ ve iç bacak. İkisi de varsa
+  /* Üst: göğüs eni + boy; alt: W20 uyluk (bacak) eni + ağ ve iç bacak. İkisi de varsa
      karar kullanıcınındır (null). */
   function detectFamily(chart) {
     const { map } = indexChart(chart);
@@ -224,7 +224,8 @@
       }
       return area;
     }
-    const seat = need('W20');
+    // W20 PLM'de THIGH WIDTH: paçanın ağ hizasındaki eni (v2.2 referansıyla aynı kullanım).
+    const thigh = need('W20');
     const inseam = need('L23', 'L128');
     const hemRib = get('L34') || 0;
     const waistband = get('B04') || 0;
@@ -232,11 +233,11 @@
     if (get('L23') && get('W51') && get('W22')) {
       const knee = get('W51');
       const kneeWidth = get('W22');
-      leg = knee * (seat + kneeWidth) / 2 + (inseam - hemRib - knee) * (kneeWidth + need('W39g', 'W40')) / 2 + 2 * inseam;
+      leg = knee * (thigh + kneeWidth) / 2 + (inseam - hemRib - knee) * (kneeWidth + need('W39g', 'W40')) / 2 + 2 * inseam;
     } else {
-      leg = inseam * (seat + (get('W117') || seat)) / 2 + 2 * inseam;
+      leg = inseam * (thigh + (get('W117') || thigh)) / 2 + 2 * inseam;
     }
-    for (const rise of [need('L19'), need('L21')]) area += 2 * ((rise - waistband + 1) * (seat + 2) + leg);
+    for (const rise of [need('L19'), need('L21')]) area += 2 * ((rise - waistband + 1) * (thigh + 2) + leg);
     area += (2 * waistband + 1) * (2 * need('W11g') + 2);
     if (hemRib && !structure.ribSeparate) area += 2 * (2 * hemRib + 1) * (2 * need('W40') + 2);
     if (!structure.bagSeparate) area += bagArea(family, r);

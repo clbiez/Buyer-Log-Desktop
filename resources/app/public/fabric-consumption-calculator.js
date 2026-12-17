@@ -205,7 +205,7 @@
         setStatus(calc, 'ok', M(`PLM’den alındı · ${calc.chart.poms.length} ölçü, ${calc.chart.sizes.length} beden`, `Taken from PLM · ${calc.chart.poms.length} measurements, ${calc.chart.sizes.length} sizes`));
       } else {
         calc.chart = null;
-        setStatus(calc, 'error', M('PLM’de bu model için ölçü tablosu yok. PLM Excel ölçü dışa aktarımını seçebilirsiniz.', 'PLM has no measurement chart for this model. You can choose the PLM measurement Excel export.'));
+        setStatus(calc, 'error', M('PLM’de bu model için ölçü tablosu yok. Takım koduysa parçaların PLM ID’lerini ayrı ayrı girin; ya da PLM Excel ölçü dışa aktarımını seçin.', 'PLM has no measurement chart for this model. If this is a set code, enter each piece’s PLM ID separately, or choose the PLM measurement Excel export.'));
       }
     } catch (error) {
       if (calcs.includes(calc)) setStatus(calc, 'error', plmErrorText('', error && error.message));
