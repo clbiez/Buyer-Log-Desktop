@@ -5965,6 +5965,15 @@ require('./routes/plm-data-routes')(app, {
   upsertPlmStyleLinks,
   userAccess,
 });
+/* PLM ölçü tablosu: model ölçüsü, kopya kaynağıyla fark, blok kalıp karşılaştırması (yalnız okuma). */
+require('./routes/plm-measurement-routes')(app, {
+  automationError,
+  express,
+  loadPlmStyleLinks,
+  normalizePlmId,
+  upsertPlmStyleLinks,
+  userAccess,
+});
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.
    PASS'e (LC Waikiki intranet raporlama sistemi) bağlanıp

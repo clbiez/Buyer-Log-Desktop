@@ -1,0 +1,24 @@
+/* Buyer Log — PLM ölçü tablosu (yalnız yerleşim ve geometri; renk/tipografi ortak
+   cpaModal / cpaTable / cpaPlm / cpaSeg / cpaChips kurallarından gelir) */
+
+.plmMeasureModal{width:min(1180px,96vw)}
+/* cpaModalBody grid'dir; taşan içerikte overflow:hidden öğelerin (cpaSeg, cpaScroll)
+   otomatik asgari yüksekliği 0 olur ve satırları ezilir: satırlar içerik boyunda kalır. */
+.plmMeasureBody{grid-auto-rows:max-content;align-content:start;min-width:0}
+
+.plmMeasureSection{display:grid;gap:6px;min-width:0}
+.plmMeasureSection h3{margin:0}
+.plmMeasureNote{margin:0;white-space:pre-line}
+
+.plmMeasureBar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2);min-width:0}
+.plmMeasureBar label{display:inline-flex;align-items:center;gap:6px}
+.plmMeasureBar input[type="number"]{width:72px;height:30px;box-sizing:border-box}
+.plmMeasureBar select{height:30px;max-width:180px}
+
+.plmMeasureScroll{max-height:min(56vh,620px);overflow:auto}
+.plmMeasureGrid{table-layout:auto}
+.plmMeasureGrid th,.plmMeasureGrid td{white-space:nowrap;vertical-align:top}
+.plmMeasureGrid .plmMeasureName{white-space:normal;min-width:180px;max-width:320px}
+.plmMeasureGrid .plmMeasureNum{text-align:right}
+.plmMeasureGrid td small{display:block}
+.plmMeasureGrid .cpaPlm{white-space:nowrap}

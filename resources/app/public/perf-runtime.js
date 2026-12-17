@@ -187,6 +187,9 @@
     /* PLM Kartı ve "PLM koduyla ekle": yalnız sağ tık / PLM SYNC menüsünden
        açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
     plmStyleCard:['plm-card-engine.js?rev=1','plm-style-card.js?rev=1'],
+    /* PLM Ölçü Tablosu: yalnız sağ tık menüsünden açılınca yüklenir. Saf fark
+       modülü görünümden ÖNCE gelir. */
+    plmMeasurement:['plm-measurement-diff.js?rev=1','plm-measurement.js?rev=1'],
     /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
        sırasında yüklenir. */
     plmLicense:['plm-license-resolver.js?rev=1'],
@@ -225,7 +228,7 @@
     backlogAnalysis:['backlog-delivery-analysis.css','backlog-plan-actual.css','backlog-presentation.css'],
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
     mbExFactoryCalculator:['mb-ex-factory-calculator.css'],
-    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],
+    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],plmMeasurement:['plm-measurement.css'],
   };
   const featureViews={
     openCosting:'#view-opencosting',automations:'#view-automations',lfl:'#view-lfl',

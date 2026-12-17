@@ -713,6 +713,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-measurement-table-diff",
+      "type": "feature",
+      "module": {
+        "tr": "Koleksiyon / CP / Siparişler / PLM",
+        "en": "Collection / CP / Orders / PLM"
+      },
+      "title": {
+        "tr": "PLM ölçü tablosu, kopya farkı ve blok kalıp karşılaştırması",
+        "en": "PLM measurement table, copy difference and block pattern comparison"
+      },
+      "body": {
+        "tr": "Satıra sağ tıklayıp “PLM Ölçü Tablosu”nu açın: POM × beden ölçüleri baz beden vurgulu, tolerans sütunlarıyla görünür; pasif bedenler gizlidir, grade adımları isteğe bağlı açılır. Başlıkta beden aralığı, baz beden, fit, blok kalıp, revizyon numarası ve teknik toplantı notu yer alır; tablo Excel'e aktarılabilir. Model PLM'de başka bir modelden kopyalandıysa “Kopya farkı” iki tabloyu karşılaştırır: eşiği aşan farklar (varsayılan 0,5 cm, değiştirilebilir) ve tolerans dışı farklar ayrı işaretlenir; eklenen/çıkan POM ve bedenler ile baz beden değişimi gösterilir. “Blok kalıp” modelin kalıptan sapmasını kritik POM'lar önde gösterir, aynı bloğu kullanan modelleri listeler ve seçilenleri bir bedende yan yana karşılaştırır. PLM'ye yalnız okuma yapılır.",
+        "en": "Right-click a row and open “PLM Measurements”: POM × size measurements appear with the base size highlighted and tolerance columns; passive sizes are hidden and grade steps can be shown. The header shows the size range, base size, fit, block pattern, revision number and technical meeting note; the table can be exported to Excel. If the style was copied from another style in PLM, “Copy difference” compares the two tables: differences over the threshold (default 0.5 cm, adjustable) and differences outside tolerance are marked separately; added/removed POMs and sizes and a change of base size are shown. “Block pattern” shows how the style deviates from its pattern with critical POMs first, lists the styles that use the same block and compares the selected ones side by side in one size. PLM is only read, never written."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

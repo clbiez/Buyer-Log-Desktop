@@ -5,8 +5,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { diffMeasurementTables, alignMany, DEFAULT_THRESHOLD } = require('../public/plm-measurement-diff.js');
-const normalize = require('../server/lib/plm-measurement-normalize.js');
+const measurementTable = require('../server/lib/plm-measurement-table.js');
+const { normalizers: N } = require('../server/lib/plm').fetchers;
 const fixture = require('./fixtures/plm-measurement-synthetic.json');
+const core = name => structuredClone(fixture[name].data.coreNectumResultData);
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -207,9 +209,9 @@ test('sade tablo biçimi kabul edilir: sizes/baseSize adları ve düz sayı değ
   assert.deepEqual(diffMeasurementTables(null, undefined).rows, []);
 });
 
-test('uçtan uca: kopya kaynağı (referans) → yeni model (hedef), sentetik PLM yanıtlarıyla', () => {
-  const target = normalize.normalizeStyleMeasurementDetail(structuredClone(fixture.styleDetail), { styleId: 900001 });
-  const reference = normalize.normalizeStyleMeasurementDetail(structuredClone(fixture.copiedFromDetail), { styleId: 900000 });
+test('uçtan uca: kopya kaynağı (referans) → yeni model (hedef); sentetik yanıt → temel normalize → adaptör → fark', () => {
+  const target = measurementTable.styleTable(N.measurementDetail(core('styleDetail')), { styleId: 900001 });
+  const reference = measurementTable.styleTable(N.measurementDetail(core('copiedFromDetail')), { styleId: 900000 });
   const diff = diffMeasurementTables(reference, target);
   assert.deepEqual(diff.baseSize, { reference: '7-8Y', target: '9-10Y', changed: true, known: true });
   assert.deepEqual(diff.sizes.added, []);
@@ -237,9 +239,9 @@ test('uçtan uca: kopya kaynağı (referans) → yeni model (hedef), sentetik PL
 });
 
 test('uçtan uca: blok kalıp (referans) → model, kritik POM önde', () => {
-  const info = normalize.normalizePatternMeasurementInformation(structuredClone(fixture.patternInformation));
-  const pattern = normalize.normalizePatternMeasurementDetail(structuredClone(fixture.patternDetail), { patternId: info.patternId, baseSizeCode: info.baseSize.code });
-  const model = normalize.normalizeStyleMeasurementDetail(structuredClone(fixture.styleDetail));
+  const info = measurementTable.patternHeader(N.patternMeasurementInfo(core('patternInformation')));
+  const pattern = measurementTable.patternTable(N.patternMeasurementDetail(core('patternDetail')), { patternId: info.patternId, baseSizeCode: info.baseSize.code });
+  const model = measurementTable.styleTable(N.measurementDetail(core('styleDetail')));
   const diff = diffMeasurementTables(pattern, model, { criticalFirst: true });
   assert.deepEqual(diff.rows.slice(0, 2).map(row => [row.key, row.critical]), [['B01#1', true], ['C01#1', true]]);
   const chest = rowOf(diff, 'B01#1');

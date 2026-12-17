@@ -1,6 +1,6 @@
 /* Buyer Log — PLM ölçü tablosu fark modülü (saf, yeniden kullanılabilir).
 
-   Girdi iki normalize ölçü tablosudur (server/lib/plm-measurement-normalize.js
+   Girdi iki normalize ölçü tablosudur (server/lib/plm-measurement-table.js
    biçimi); ağ, DOM, saat ve dil bilmez. Aynı dosya tarayıcıda
    window.BLPlmMeasurementDiff, Node'da require() ile kullanılır: model ↔ kopya
    kaynağı, model ↔ blok kalıp ve plm-pano carry-over analizi aynı kuralı okur.

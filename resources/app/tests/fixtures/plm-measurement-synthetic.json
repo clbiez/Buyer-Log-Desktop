@@ -1,6 +1,6 @@
 {
-  "_synthetic": "SENTETİK VERİ — gerçek PLM yanıtı, model, ölçü, kalıp veya kişi bilgisi içermez. Alan adları 2026-12-17 salt okunur tarayıcı keşfindeki yanıt şemasını izler; değerler uydurmadır.",
-  "_whereUsedAssumption": "GetPatternWhereUsedList yanıt şeması yakalanmadı. Bu fixture VARSAYIMDIR: coreNectumResultData = { totalCount, items:[{ styleId, plmCode, styleName, seasonName }] }. Normalizer ayrıca dizinin kendisini ve items/list/records/rows/styles/... anahtarlarını dener; styleId yoksa (yalnız id) satır alınmaz.",
+  "_synthetic": "SENTETİK VERİ — gerçek PLM yanıtı, model, ölçü, kalıp veya kişi bilgisi içermez. Alan adları 2026-12-17 salt okunur tarayıcı keşfindeki yanıt şemasını izler; değerler uydurmadır. Testler bu ham yanıtları önce temel katmanın normalize edicilerinden geçirir.",
+  "_whereUsedAssumption": "GetPatternWhereUsedList yanıt şeması yakalanmadı. Bu fixture VARSAYIMDIR: coreNectumResultData = { totalCount, items:[{ styleId, plmCode, styleName, seasonName }] }. Temel katman (plm-fetchers normalizePatternWhereUsed) bilinen anahtarları, yoksa styleId/plmCode taşıyan ilk diziyi okur; ne styleId ne plmCode taşıyan satır (yalnız genel id) alınmaz.",
   "styleInformation": {
     "data": {
       "coreNectumResultData": {
@@ -30,82 +30,308 @@
         "baseProductSizeId": 103,
         "baseProductSizeCode": null,
         "sizeColumns": [
-          { "productSizeId": 101, "productSizeCode": "5-6Y" },
-          { "productSizeId": 102, "productSizeCode": "7-8Y" },
-          { "productSizeId": 103, "productSizeCode": "9-10Y" },
-          { "productSizeId": 104, "productSizeCode": "11-12Y" },
-          { "productSizeId": 105, "productSizeCode": "13-14Y" },
-          { "productSizeId": 106, "productSizeCode": "15-16Y" },
-          { "productSizeId": 107, "productSizeCode": "17-18Y" }
+          {
+            "productSizeId": 101,
+            "productSizeCode": "5-6Y"
+          },
+          {
+            "productSizeId": 102,
+            "productSizeCode": "7-8Y"
+          },
+          {
+            "productSizeId": 103,
+            "productSizeCode": "9-10Y"
+          },
+          {
+            "productSizeId": 104,
+            "productSizeCode": "11-12Y"
+          },
+          {
+            "productSizeId": 105,
+            "productSizeCode": "13-14Y"
+          },
+          {
+            "productSizeId": 106,
+            "productSizeCode": "15-16Y"
+          },
+          {
+            "productSizeId": 107,
+            "productSizeCode": "17-18Y"
+          }
         ],
         "hasPassiveSizes": true,
-        "passiveProductSizeIds": [106],
+        "passiveProductSizeIds": [
+          106
+        ],
         "poms": [
           {
-            "sequence": 2, "pomId": 9002, "styleMeasurementPomId": 80002, "pomCode": "B01 ", "pomName": "Chest width",
-            "description": "1 cm below armhole", "descriptionEn": "1 cm below armhole", "pomPartId": 1, "pomPartName": "Body",
-            "gradeRuleId": 11, "gradeRuleName": "GR-A", "toleranceMinusMetric": -1, "tolerancePlusMetric": 1,
+            "sequence": 2,
+            "pomId": 9002,
+            "styleMeasurementPomId": 80002,
+            "pomCode": "B01 ",
+            "pomName": "Chest width",
+            "description": "1 cm below armhole",
+            "descriptionEn": "1 cm below armhole",
+            "pomPartId": 1,
+            "pomPartName": "Body",
+            "gradeRuleId": 11,
+            "gradeRuleName": "GR-A",
+            "toleranceMinusMetric": -1,
+            "tolerancePlusMetric": 1,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 34, "gradeRuleSizeValue": -2, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 36, "gradeRuleSizeValue": -2, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 38, "gradeRuleSizeValue": 38, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 40, "gradeRuleSizeValue": 2, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 42, "gradeRuleSizeValue": 2, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 106, "productSizeCode": "15-16Y", "pomSizeValue": 44, "gradeRuleSizeValue": 2, "styleMeasurementSizeIsDeleted": false },
-              { "productSizeId": 107, "productSizeCode": "17-18Y", "pomSizeValue": 46, "gradeRuleSizeValue": 2, "styleMeasurementSizeIsDeleted": true }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 34,
+                "gradeRuleSizeValue": -2,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 36,
+                "gradeRuleSizeValue": -2,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 38,
+                "gradeRuleSizeValue": 38,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 40,
+                "gradeRuleSizeValue": 2,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 42,
+                "gradeRuleSizeValue": 2,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 106,
+                "productSizeCode": "15-16Y",
+                "pomSizeValue": 44,
+                "gradeRuleSizeValue": 2,
+                "styleMeasurementSizeIsDeleted": false
+              },
+              {
+                "productSizeId": 107,
+                "productSizeCode": "17-18Y",
+                "pomSizeValue": 46,
+                "gradeRuleSizeValue": 2,
+                "styleMeasurementSizeIsDeleted": true
+              }
             ]
           },
           {
-            "sequence": 1, "pomId": 9001, "styleMeasurementPomId": 80001, "pomCode": "A01", "pomName": "Body length",
-            "description": "From HPS", "descriptionEn": "From HPS", "pomPartId": 1, "pomPartName": "Body",
-            "gradeRuleId": null, "gradeRuleName": null, "toleranceMinusMetric": 1.5, "tolerancePlusMetric": 1.5,
+            "sequence": 1,
+            "pomId": 9001,
+            "styleMeasurementPomId": 80001,
+            "pomCode": "A01",
+            "pomName": "Body length",
+            "description": "From HPS",
+            "descriptionEn": "From HPS",
+            "pomPartId": 1,
+            "pomPartName": "Body",
+            "gradeRuleId": null,
+            "gradeRuleName": null,
+            "toleranceMinusMetric": 1.5,
+            "tolerancePlusMetric": 1.5,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 40, "gradeRuleSizeValue": null },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 43, "gradeRuleSizeValue": null },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": "46,0", "gradeRuleSizeValue": null },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 49, "gradeRuleSizeValue": null },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 52, "gradeRuleSizeValue": null }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 40,
+                "gradeRuleSizeValue": null
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 43,
+                "gradeRuleSizeValue": null
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": "46,0",
+                "gradeRuleSizeValue": null
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 49,
+                "gradeRuleSizeValue": null
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 52,
+                "gradeRuleSizeValue": null
+              }
             ]
           },
           {
-            "sequence": 3, "pomId": 9003, "styleMeasurementPomId": 80003, "pomCode": "PRT01  ", "pomName": "Print position",
-            "description": "Front print from HPS", "descriptionEn": "Front print from HPS", "pomPartId": 3, "pomPartName": "Print",
-            "gradeRuleId": 12, "gradeRuleName": "GR-P", "toleranceMinusMetric": 0.5, "tolerancePlusMetric": 0.5,
+            "sequence": 3,
+            "pomId": 9003,
+            "styleMeasurementPomId": 80003,
+            "pomCode": "PRT01  ",
+            "pomName": "Print position",
+            "description": "Front print from HPS",
+            "descriptionEn": "Front print from HPS",
+            "pomPartId": 3,
+            "pomPartName": "Print",
+            "gradeRuleId": 12,
+            "gradeRuleName": "GR-P",
+            "toleranceMinusMetric": 0.5,
+            "tolerancePlusMetric": 0.5,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 10, "gradeRuleSizeValue": -0.5 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 10.5, "gradeRuleSizeValue": -0.5 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 11, "gradeRuleSizeValue": 11 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 11.5, "gradeRuleSizeValue": 0.5 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 12, "gradeRuleSizeValue": 0.5 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 10,
+                "gradeRuleSizeValue": -0.5
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 10.5,
+                "gradeRuleSizeValue": -0.5
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 11,
+                "gradeRuleSizeValue": 11
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 11.5,
+                "gradeRuleSizeValue": 0.5
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 12,
+                "gradeRuleSizeValue": 0.5
+              }
             ]
           },
           {
-            "sequence": 4, "pomId": 9003, "styleMeasurementPomId": 80004, "pomCode": "PRT01", "pomName": "Print position",
-            "description": "Back print from CB", "descriptionEn": "Back print from CB", "pomPartId": 3, "pomPartName": "Print",
-            "gradeRuleId": 12, "gradeRuleName": "GR-P", "toleranceMinusMetric": 0.5, "tolerancePlusMetric": 0.5,
+            "sequence": 4,
+            "pomId": 9003,
+            "styleMeasurementPomId": 80004,
+            "pomCode": "PRT01",
+            "pomName": "Print position",
+            "description": "Back print from CB",
+            "descriptionEn": "Back print from CB",
+            "pomPartId": 3,
+            "pomPartName": "Print",
+            "gradeRuleId": 12,
+            "gradeRuleName": "GR-P",
+            "toleranceMinusMetric": 0.5,
+            "tolerancePlusMetric": 0.5,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 12, "gradeRuleSizeValue": 0 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 12, "gradeRuleSizeValue": -0.5 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 12.5, "gradeRuleSizeValue": 12.5 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 13, "gradeRuleSizeValue": 0.5 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 13, "gradeRuleSizeValue": 0 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 12,
+                "gradeRuleSizeValue": 0
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 12,
+                "gradeRuleSizeValue": -0.5
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 12.5,
+                "gradeRuleSizeValue": 12.5
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 13,
+                "gradeRuleSizeValue": 0.5
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 13,
+                "gradeRuleSizeValue": 0
+              }
             ]
           },
           {
-            "sequence": 5, "pomId": 9005, "styleMeasurementPomId": 80005, "pomCode": "C01", "pomName": "Sleeve length",
-            "description": "From shoulder point", "descriptionEn": "From shoulder point", "pomPartId": 2, "pomPartName": "Sleeve",
-            "gradeRuleId": 13, "gradeRuleName": "GR-S", "toleranceMinusMetric": 1, "tolerancePlusMetric": 1,
+            "sequence": 5,
+            "pomId": 9005,
+            "styleMeasurementPomId": 80005,
+            "pomCode": "C01",
+            "pomName": "Sleeve length",
+            "description": "From shoulder point",
+            "descriptionEn": "From shoulder point",
+            "pomPartId": 2,
+            "pomPartName": "Sleeve",
+            "gradeRuleId": 13,
+            "gradeRuleName": "GR-S",
+            "toleranceMinusMetric": 1,
+            "tolerancePlusMetric": 1,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 12, "gradeRuleSizeValue": -1 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 13, "gradeRuleSizeValue": -1 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 14, "gradeRuleSizeValue": 14 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 15, "gradeRuleSizeValue": 1 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 16, "gradeRuleSizeValue": 1, "styleMeasurementSizeIsDeleted": true }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 12,
+                "gradeRuleSizeValue": -1
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 13,
+                "gradeRuleSizeValue": -1
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 14,
+                "gradeRuleSizeValue": 14
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 15,
+                "gradeRuleSizeValue": 1
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 16,
+                "gradeRuleSizeValue": 1,
+                "styleMeasurementSizeIsDeleted": true
+              }
             ]
           },
           {
-            "sequence": 6, "pomId": 9006, "styleMeasurementPomId": 80006, "pomCode": "   ", "pomName": "Code-less row",
-            "sizeValues": [{ "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 1 }]
+            "sequence": 6,
+            "pomId": 9006,
+            "styleMeasurementPomId": 80006,
+            "pomCode": "   ",
+            "pomName": "Code-less row",
+            "sizeValues": [
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 1
+              }
+            ]
           }
         ]
       }
@@ -117,63 +343,199 @@
         "styleMeasurementId": 50000,
         "baseProductSizeId": 102,
         "baseProductSizeCode": null,
-        "sizeColumns": ["5-6Y", "7-8Y", "9-10Y", "11-12Y", "13-14Y"],
+        "sizeColumns": [
+          "5-6Y",
+          "7-8Y",
+          "9-10Y",
+          "11-12Y",
+          "13-14Y"
+        ],
         "hasPassiveSizes": false,
         "passiveProductSizeIds": [],
         "poms": [
           {
-            "sequence": 1, "styleMeasurementPomId": 70001, "pomCode": "A01", "pomName": "Body length",
-            "gradeRuleId": null, "gradeRuleName": null, "toleranceMinusMetric": 1.5, "tolerancePlusMetric": 1.5,
+            "sequence": 1,
+            "styleMeasurementPomId": 70001,
+            "pomCode": "A01",
+            "pomName": "Body length",
+            "gradeRuleId": null,
+            "gradeRuleName": null,
+            "toleranceMinusMetric": 1.5,
+            "tolerancePlusMetric": 1.5,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 40 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 43 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 45.5 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 48.5 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 51.5 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 40
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 43
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 45.5
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 48.5
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 51.5
+              }
             ]
           },
           {
-            "sequence": 2, "styleMeasurementPomId": 70002, "pomCode": "B01", "pomName": "Chest width",
-            "gradeRuleId": 11, "gradeRuleName": "GR-A", "toleranceMinusMetric": 1, "tolerancePlusMetric": 1,
+            "sequence": 2,
+            "styleMeasurementPomId": 70002,
+            "pomCode": "B01",
+            "pomName": "Chest width",
+            "gradeRuleId": 11,
+            "gradeRuleName": "GR-A",
+            "toleranceMinusMetric": 1,
+            "tolerancePlusMetric": 1,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 34 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 36 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 37 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 39 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 40.5 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 34
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 36
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 37
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 39
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 40.5
+              }
             ]
           },
           {
-            "sequence": 3, "styleMeasurementPomId": 70003, "pomCode": "PRT01", "pomName": "Print position",
-            "gradeRuleId": 12, "gradeRuleName": "GR-P", "toleranceMinusMetric": 0.5, "tolerancePlusMetric": 0.5,
+            "sequence": 3,
+            "styleMeasurementPomId": 70003,
+            "pomCode": "PRT01",
+            "pomName": "Print position",
+            "gradeRuleId": 12,
+            "gradeRuleName": "GR-P",
+            "toleranceMinusMetric": 0.5,
+            "tolerancePlusMetric": 0.5,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 10 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 10.5 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 11 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 11.5 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 12 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 10
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 10.5
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 11
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 11.5
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 12
+              }
             ]
           },
           {
-            "sequence": 4, "styleMeasurementPomId": 70004, "pomCode": "D01", "pomName": "Hem width",
-            "gradeRuleId": 14, "gradeRuleName": "GR-H", "toleranceMinusMetric": 1, "tolerancePlusMetric": 1,
+            "sequence": 4,
+            "styleMeasurementPomId": 70004,
+            "pomCode": "D01",
+            "pomName": "Hem width",
+            "gradeRuleId": 14,
+            "gradeRuleName": "GR-H",
+            "toleranceMinusMetric": 1,
+            "tolerancePlusMetric": 1,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 33 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 35 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 37 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 39 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 41 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 33
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 35
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 37
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 39
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 41
+              }
             ]
           },
           {
-            "sequence": 5, "styleMeasurementPomId": 70005, "pomCode": "C01", "pomName": "Sleeve length",
-            "gradeRuleId": 13, "gradeRuleName": "GR-S", "toleranceMinusMetric": 1, "tolerancePlusMetric": 1,
+            "sequence": 5,
+            "styleMeasurementPomId": 70005,
+            "pomCode": "C01",
+            "pomName": "Sleeve length",
+            "gradeRuleId": 13,
+            "gradeRuleName": "GR-S",
+            "toleranceMinusMetric": 1,
+            "tolerancePlusMetric": 1,
             "sizeValues": [
-              { "productSizeId": 101, "productSizeCode": "5-6Y", "pomSizeValue": 12 },
-              { "productSizeId": 102, "productSizeCode": "7-8Y", "pomSizeValue": 13 },
-              { "productSizeId": 103, "productSizeCode": "9-10Y", "pomSizeValue": 14 },
-              { "productSizeId": 104, "productSizeCode": "11-12Y", "pomSizeValue": 15 },
-              { "productSizeId": 105, "productSizeCode": "13-14Y", "pomSizeValue": 16 }
+              {
+                "productSizeId": 101,
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 12
+              },
+              {
+                "productSizeId": 102,
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 13
+              },
+              {
+                "productSizeId": 103,
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 14
+              },
+              {
+                "productSizeId": 104,
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 15
+              },
+              {
+                "productSizeId": 105,
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 16
+              }
             ]
           }
         ]
@@ -196,36 +558,117 @@
       "coreNectumResultData": {
         "poms": [
           {
-            "sequence": 1, "pomCode": "A01", "pomName": "Body length", "pomDetail": "From HPS", "criticalPom": false,
-            "tolerancePlus": 1, "toleranceMinus": 1, "gradeRuleId": null, "gradeRuleName": null,
+            "sequence": 1,
+            "pomCode": "A01",
+            "pomName": "Body length",
+            "pomDetail": "From HPS",
+            "criticalPom": false,
+            "tolerancePlus": 1,
+            "toleranceMinus": 1,
+            "gradeRuleId": null,
+            "gradeRuleName": null,
             "sizeValues": [
-              { "productSizeCode": "5-6Y", "pomSizeValue": 40, "gradeRuleSizeValue": -3 },
-              { "productSizeCode": "7-8Y", "pomSizeValue": 43, "gradeRuleSizeValue": -3 },
-              { "productSizeCode": "9-10Y", "pomSizeValue": 46, "gradeRuleSizeValue": 46 },
-              { "productSizeCode": "11-12Y", "pomSizeValue": 49, "gradeRuleSizeValue": 3 },
-              { "productSizeCode": "13-14Y", "pomSizeValue": 52, "gradeRuleSizeValue": 3 }
+              {
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 40,
+                "gradeRuleSizeValue": -3
+              },
+              {
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 43,
+                "gradeRuleSizeValue": -3
+              },
+              {
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 46,
+                "gradeRuleSizeValue": 46
+              },
+              {
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 49,
+                "gradeRuleSizeValue": 3
+              },
+              {
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 52,
+                "gradeRuleSizeValue": 3
+              }
             ]
           },
           {
-            "sequence": 2, "pomCode": "B01 ", "pomName": "Chest width", "pomDetail": "1 cm below armhole", "criticalPom": true,
-            "tolerancePlus": 0.5, "toleranceMinus": -0.5, "gradeRuleId": 11, "gradeRuleName": "GR-A",
+            "sequence": 2,
+            "pomCode": "B01 ",
+            "pomName": "Chest width",
+            "pomDetail": "1 cm below armhole",
+            "criticalPom": true,
+            "tolerancePlus": 0.5,
+            "toleranceMinus": -0.5,
+            "gradeRuleId": 11,
+            "gradeRuleName": "GR-A",
             "sizeValues": [
-              { "productSizeCode": "5-6Y", "pomSizeValue": 33, "gradeRuleSizeValue": -2 },
-              { "productSizeCode": "7-8Y", "pomSizeValue": 35, "gradeRuleSizeValue": -2 },
-              { "productSizeCode": "9-10Y", "pomSizeValue": 37, "gradeRuleSizeValue": 37 },
-              { "productSizeCode": "11-12Y", "pomSizeValue": 39, "gradeRuleSizeValue": 2 },
-              { "productSizeCode": "13-14Y", "pomSizeValue": 41, "gradeRuleSizeValue": 2 }
+              {
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 33,
+                "gradeRuleSizeValue": -2
+              },
+              {
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 35,
+                "gradeRuleSizeValue": -2
+              },
+              {
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 37,
+                "gradeRuleSizeValue": 37
+              },
+              {
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 39,
+                "gradeRuleSizeValue": 2
+              },
+              {
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 41,
+                "gradeRuleSizeValue": 2
+              }
             ]
           },
           {
-            "sequence": 3, "pomCode": "C01", "pomName": "Sleeve length", "pomDetail": "From shoulder point", "criticalPom": "true",
-            "tolerancePlus": 1, "toleranceMinus": 1, "gradeRuleId": 13, "gradeRuleName": "GR-S",
+            "sequence": 3,
+            "pomCode": "C01",
+            "pomName": "Sleeve length",
+            "pomDetail": "From shoulder point",
+            "criticalPom": "true",
+            "tolerancePlus": 1,
+            "toleranceMinus": 1,
+            "gradeRuleId": 13,
+            "gradeRuleName": "GR-S",
             "sizeValues": [
-              { "productSizeCode": "5-6Y", "pomSizeValue": 12, "gradeRuleSizeValue": -1 },
-              { "productSizeCode": "7-8Y", "pomSizeValue": 13, "gradeRuleSizeValue": -1 },
-              { "productSizeCode": "9-10Y", "pomSizeValue": 14, "gradeRuleSizeValue": 14 },
-              { "productSizeCode": "11-12Y", "pomSizeValue": 15, "gradeRuleSizeValue": 1 },
-              { "productSizeCode": "13-14Y", "pomSizeValue": 16, "gradeRuleSizeValue": 1 }
+              {
+                "productSizeCode": "5-6Y",
+                "pomSizeValue": 12,
+                "gradeRuleSizeValue": -1
+              },
+              {
+                "productSizeCode": "7-8Y",
+                "pomSizeValue": 13,
+                "gradeRuleSizeValue": -1
+              },
+              {
+                "productSizeCode": "9-10Y",
+                "pomSizeValue": 14,
+                "gradeRuleSizeValue": 14
+              },
+              {
+                "productSizeCode": "11-12Y",
+                "pomSizeValue": 15,
+                "gradeRuleSizeValue": 1
+              },
+              {
+                "productSizeCode": "13-14Y",
+                "pomSizeValue": 16,
+                "gradeRuleSizeValue": 1
+              }
             ]
           }
         ]
@@ -237,10 +680,28 @@
       "coreNectumResultData": {
         "totalCount": 3,
         "items": [
-          { "styleId": 900001, "plmCode": 1000001, "styleName": "SYNTHETIC STYLE A", "seasonName": "S27" },
-          { "styleId": 900002, "plmCode": 1000002, "styleName": "SYNTHETIC STYLE B", "seasonName": "S27" },
-          { "styleId": 900001, "plmCode": 1000001, "styleName": "SYNTHETIC STYLE A", "seasonName": "S27" },
-          { "id": 55, "styleName": "SYNTHETIC ROW WITHOUT STYLE ID" }
+          {
+            "styleId": 900001,
+            "plmCode": 1000001,
+            "styleName": "SYNTHETIC STYLE A",
+            "seasonName": "S27"
+          },
+          {
+            "styleId": 900002,
+            "plmCode": 1000002,
+            "styleName": "SYNTHETIC STYLE B",
+            "seasonName": "S27"
+          },
+          {
+            "styleId": 900001,
+            "plmCode": 1000001,
+            "styleName": "SYNTHETIC STYLE A",
+            "seasonName": "S27"
+          },
+          {
+            "id": 55,
+            "styleName": "SYNTHETIC ROW WITHOUT STYLE ID"
+          }
         ]
       }
     }
