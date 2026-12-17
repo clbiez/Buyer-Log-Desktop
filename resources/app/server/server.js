@@ -5974,6 +5974,15 @@ require('./routes/plm-data-routes')(app, {
   upsertPlmStyleLinks,
   userAccess,
 });
+/* PLM ölçü tablosu: model ölçüsü, kopya kaynağıyla fark, blok kalıp karşılaştırması (yalnız okuma). */
+require('./routes/plm-measurement-routes')(app, {
+  automationError,
+  express,
+  loadPlmStyleLinks,
+  normalizePlmId,
+  upsertPlmStyleLinks,
+  userAccess,
+});
 /* PLM kumaş: model kartı kumaş özeti, kumaşı kullanan modeller, toplu alım. */
 require('./routes/plm-fabric-routes')(app, {
   automationError,
