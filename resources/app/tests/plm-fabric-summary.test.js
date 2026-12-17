@@ -13,12 +13,13 @@ const summary = require('../public/plm-fabric-summary.js');
 function material(overrides) {
   return {
     componentType: 'Material',
-    mainCategoryName: 'Fabric',
+    mainCategoryName: 'Knit',
+    categoryGroupName: 'Circular',
     componentId: '900001',
     componentCode: 'SYN-001',
     componentName: '',
+    prefix: '',
     categoryName: 'Three Thread',
-    categoryGroupName: '',
     labelPlacementName: 'Main Fabric',
     isMain: true,
     weight: 260,
@@ -27,21 +28,35 @@ function material(overrides) {
   };
 }
 const BOM = [
-  material({ composition: '35% Polyester 65% Cotton' }),
+  material({ compositionTypeNames: ['35,00% Polyester', '65,00% Cotton'] }),
   { componentType: 'Trim', mainCategoryName: 'Trims', componentId: '800001', componentName: 'Synthetic label' },
   { componentType: 'Embellishment', mainCategoryName: 'Embellishment', componentId: '800002', componentName: 'Synthetic print' },
   material({ componentId: '900003', componentCode: 'SYN-003', componentName: 'Jersey 150 gsm %100 Pamuk', categoryName: 'Jersey', labelPlacementName: '3.Fabric', isMain: false, weight: 0, description: 'CEP TORBASI' }),
-  material({ componentId: '900002.0', componentCode: 'SYN-002', categoryName: '2*2 Rib', labelPlacementName: '2.Fabric', isMain: false, weight: '380', composition: '95% Cotton 5% Elastane', description: 'YAKA' }),
-  material({ componentId: '_900002', componentCode: 'SYN-002', categoryName: '2*2 Rib', labelPlacementName: '2.Fabric', isMain: false, weight: 380, composition: '', description: 'KOL UCU + ETEK UCU' }),
+  material({ componentId: '900002.0', componentCode: 'SYN-002', categoryName: '2*2 Rib', labelPlacementName: '2.Fabric', isMain: false, weight: '380', compositionTypeNames: ['95,00% Cotton', '5,00% Elastane'], description: 'YAKA' }),
+  material({ componentId: '_900002', componentCode: 'SYN-002', categoryName: '2*2 Rib', labelPlacementName: '2.Fabric', isMain: false, weight: 380, compositionTypeNames: [], description: 'KOL UCU + ETEK UCU' }),
 ];
 
-test('kumaş satırı tanıma: Material/Fabric kabul, aksesuar ve baskı red', () => {
+test('kumaş satırı tanıma: yalnız componentType "Material"; ana kategori (ör. Knit) kumaş işareti değildir', () => {
   assert.equal(summary.isMaterialRow(material()), true);
-  assert.equal(summary.isMaterialRow({ componentType: 'Fabric' }), true);
-  assert.equal(summary.isMaterialRow({ mainCategoryName: 'Kumaş' }), true);
-  assert.equal(summary.isMaterialRow({ componentType: 'Trim', mainCategoryName: 'Trims' }), false);
-  assert.equal(summary.isMaterialRow({ mainCategoryName: 'Embellishment' }), false);
+  assert.equal(summary.isMaterialRow({ componentType: ' material ' }), true);
+  assert.equal(summary.isMaterialRow({ componentType: 'Trim', mainCategoryName: 'Knit' }), false);
+  assert.equal(summary.isMaterialRow({ componentType: 'Embellishment', mainCategoryName: 'Embellishment' }), false);
+  assert.equal(summary.isMaterialRow({ mainCategoryName: 'Knit' }), false);
   assert.equal(summary.isMaterialRow(null), false);
+});
+
+test('karışım: compositionTypeNames "65,00% Cotton" biçimi normalize edilir, büyükten küçüğe sıralanır', () => {
+  const [item] = summary.summarize([material({ compositionTypeNames: ['32,50% Polyester', '%67,5 Cotton', 'not a share', '0,00% Viscose'] })]).items;
+  assert.equal(item.composition, '67.5% Cotton 32.5% Polyester');
+  assert.equal(item.compositionSource, 'bom');
+});
+
+test('yedek: weight ve compositionTypeNames yoksa prefix metninden okunur', () => {
+  const [item] = summary.summarize([material({ weight: 0, prefix: '30/1 Ne Compact 180 gsm 100% Cotton', compositionTypeNames: undefined })]).items;
+  assert.equal(item.gsm, 180);
+  assert.equal(item.gsmSource, 'name');
+  assert.equal(item.composition, '100% Cotton');
+  assert.equal(item.compositionSource, 'name');
 });
 
 test('materialId kanonik: alt çizgi, .0 ve baştaki sıfır atılır; materialId alanı önceliklidir', () => {
@@ -73,10 +88,10 @@ test('özet: gramaj BOM weight yoksa kumaş adındaki birimli değerden okunur; 
   assert.equal(jersey.composition, '100% Pamuk');
   assert.equal(jersey.compositionSource, 'name');
 
-  const [bare] = summary.summarize([material({ weight: null, componentName: 'Synthetic fabric', composition: '' })]).items;
+  const [bare] = summary.summarize([material({ weight: null, componentName: 'Synthetic fabric' })]).items;
   assert.equal(bare.gsm, null);
   assert.equal(bare.composition, '');
-  const line = summary.format([material({ weight: 0, componentName: '', composition: '' })], 'tr');
+  const line = summary.format([material({ weight: 0, componentName: '' })], 'tr');
   assert.doesNotMatch(line, /\b0 gsm/);
   assert.equal(line, 'Ana: Three Thread (GÖVDE)');
 });
@@ -110,7 +125,7 @@ test('rol etiketleri: türü tanınmayan kumaş yerleşim numarasıyla, tekrarla
 });
 
 test('ana kumaş isMain bayrağı yoksa yerleşim adından tanınır; ondalık gramaj dile göre yazılır', () => {
-  const [item] = summary.summarize([material({ isMain: undefined, labelPlacementName: 'Main Fabric', weight: 182.5, composition: '' , componentName: '' })]).items;
+  const [item] = summary.summarize([material({ isMain: undefined, labelPlacementName: 'Main Fabric', weight: 182.5, componentName: '' })]).items;
   assert.equal(item.role, 'main');
   assert.equal(summary.formatItem(item, 'tr'), 'Ana: Three Thread 182,5 gsm (GÖVDE)');
   assert.equal(summary.formatItem(item, 'en'), 'Main: Three Thread 182.5 gsm (GÖVDE)');

@@ -6,10 +6,10 @@
      "Ana: Three Thread 260 gsm 65% Pamuk 35% Polyester (GÖVDE) · Ribana: …"
 
    Kurallar:
-   - Değer UYDURULMAZ. Gramaj BOM satırının `weight` alanından, yoksa kumaş
-     adındaki birimli gramajdan okunur; ikisi de yoksa boş kalır (0 gsm
-     yazılmaz). Karışım açık `composition` metninden, yoksa kumaş adından
-     okunur.
+   - Değer UYDURULMAZ. Gramaj BOM satırının `weight` alanından, yoksa
+     `prefix` / kumaş adındaki birimli gramajdan okunur; hiçbiri yoksa boş
+     kalır (0 gsm yazılmaz). Karışım `compositionTypeNames` dizisinden
+     (["65,00% Cotton", "35,00% Polyester"]), yoksa aynı metinlerden okunur.
    - Karışım biçimi ve TR/EN terimleri Koleksiyon kumaş kartlarıyla aynı
      kuraldan gelir (public/fabric-cards-engine.js); ikinci sözlük yok.
    - Kullanım yeri (`description`) PLM verisidir; dile göre çevrilmez.
@@ -19,11 +19,13 @@
      yerdir; toplu alım gruplaması (plm-fabric-bulk.js) ve PLM pano
      carry-over analizi bunu kullanır.
 
-   Girdi satırı, CoreNectum GetStyleBomInformation bileşen alanlarını
-   taşıyan düz nesnedir: componentType / mainCategoryName, componentId
-   (= materialId), componentCode, componentName, categoryName,
-   categoryGroupName, labelPlacementName, isMain, weight, description,
-   isteğe bağlı composition. Ham PLM cevabı saklanmaz.
+   Girdi satırı, CoreNectum GetStyleBomInformation styleBomComponents[]
+   alanlarını taşıyan düz nesnedir: componentType ("Material" = kumaş;
+   "Trim" ve "Embellishment" değil), componentId (= materialId),
+   componentCode, componentName, prefix, categoryName, categoryGroupName,
+   labelPlacementName, isMain, weight, description, compositionTypeNames.
+   mainCategoryName kumaşın türüdür (ör. "Knit"), kumaş işareti değildir.
+   Ham PLM cevabı saklanmaz.
 
    Bu dosya DOM'a dokunmaz.
    =================================================================== */
@@ -46,8 +48,8 @@
     interlock: Object.freeze({ tr: 'Interlok', en: 'Interlock' }),
     fabric: Object.freeze({ tr: 'Kumaş', en: 'Fabric' }),
   });
-  // BOM'da kumaş satırını işaretleyen ana kategori / bileşen tipi adları.
-  var MATERIAL_KINDS = Object.freeze(['MATERIAL', 'FABRIC', 'KUMAS']); // i18n-ignore — PLM kategori adları
+  // BOM'da kumaş satırının bileşen tipi (canlı PLM cevabında doğrulandı, 2026-12-17).
+  var MATERIAL_TYPE = 'MATERIAL';
 
   var TR_FOLD = { 'ı': 'I', 'İ': 'I', 'ş': 'S', 'Ş': 'S', 'ğ': 'G', 'Ğ': 'G', 'ü': 'U', 'Ü': 'U', 'ö': 'O', 'Ö': 'O', 'ç': 'C', 'Ç': 'C' };
   function clean(value) { return String(value == null ? '' : value).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -73,9 +75,7 @@
   }
 
   function isMaterialRow(row) {
-    if (!row || typeof row !== 'object') return false;
-    var kinds = [row.componentType, row.mainCategoryName].map(fold);
-    return kinds.some(function (kind) { return MATERIAL_KINDS.indexOf(kind) >= 0; });
+    return Boolean(row && typeof row === 'object' && fold(row.componentType) === MATERIAL_TYPE);
   }
 
   function typeOf(row) {
@@ -107,9 +107,22 @@
     if (fromText && Number(fromText[1]) > 0) return { value: Number(fromText[1]), source: 'name' };
     return { value: null, source: '' };
   }
+  /* "65,00% Cotton" / "%65 Cotton" / "65 % Cotton" → "65% Cotton".
+     Yüzde sayısının gereksiz ondalık sıfırları atılır (32,50 → 32.5). */
+  function percentPart(value) {
+    var text = clean(value);
+    var match = /^(?:%\s*(\d{1,3}(?:[.,]\d+)?)|(\d{1,3}(?:[.,]\d+)?)\s*%)\s*(.+)$/.exec(text);
+    if (!match) return '';
+    var number = Number(String(match[1] || match[2]).replace(',', '.'));
+    if (!Number.isFinite(number) || number <= 0 || number > 100) return '';
+    return String(Math.round(number * 100) / 100) + '% ' + clean(match[3]);
+  }
   function compositionOf(row, parsed) {
-    var explicit = clean(row.composition);
-    if (explicit) return { value: cards ? cards.normalizeComposition(explicit) : explicit, source: 'bom' };
+    var list = Array.isArray(row.compositionTypeNames) ? row.compositionTypeNames.map(percentPart).filter(Boolean) : [];
+    if (list.length) {
+      var joined = list.join(' ');
+      return { value: cards ? cards.normalizeComposition(joined) : joined, source: 'bom' };
+    }
     var fromText = clean(parsed && parsed.composition);
     return fromText ? { value: fromText, source: 'name' } : { value: '', source: '' };
   }
@@ -118,7 +131,9 @@
   function normalizeRow(row, index) {
     if (!isMaterialRow(row)) return null;
     var name = clean(row.componentName);
-    var parsed = cards && name ? cards.ruleCard(name).details : null;
+    // prefix iplik/gramaj metnini taşır; yedek ayrıştırma ikisini birlikte okur.
+    var text = [clean(row.prefix), name].filter(Boolean).join(', ');
+    var parsed = cards && text ? cards.ruleCard(text).details : null;
     var gsm = gsmOf(row, parsed);
     var composition = compositionOf(row, parsed);
     return {

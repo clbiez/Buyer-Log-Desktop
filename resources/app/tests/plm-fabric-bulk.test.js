@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const bulk = require('../public/plm-fabric-bulk.js');
 
 function fabric(id, overrides) {
-  return { componentType: 'Material', mainCategoryName: 'Fabric', componentId: id, categoryName: 'Three Thread', labelPlacementName: 'Main Fabric', isMain: true, weight: 260, description: 'GÖVDE', ...overrides };
+  return { componentType: 'Material', mainCategoryName: 'Knit', categoryGroupName: 'Circular', componentId: id, categoryName: 'Three Thread', labelPlacementName: 'Main Fabric', isMain: true, weight: 260, description: 'GÖVDE', ...overrides };
 }
 const RIB = fabric('900002', { categoryName: '2*2 Rib', labelPlacementName: '2.Fabric', isMain: false, weight: 380, description: 'YAKA' });
 const TRIM = { componentType: 'Trim', mainCategoryName: 'Trims', componentId: '800001' };
