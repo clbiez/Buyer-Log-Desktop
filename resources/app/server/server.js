@@ -5939,10 +5939,10 @@ const agentPlmSyncService=require('./routes/plm-sync-routes')(app, {
   getModelImageSettings,
   plmPriority,
 });
-/* Sarfiyat Hesaplama: PLM ölçü tablosu + BOM kumaş satırları (salt okunur). */
+/* Sarfiyat Hesaplama: PLM ölçü tablosu, blok kalıp ölçüsü ve BOM kumaş
+   satırları — yeni PLM veri katmanından (salt okunur). */
 require('./routes/fabric-consumption-routes')(app, {
   automationError,
-  coreNectumApiClient,
   express,
   loadPlmStyleLinks,
   normalizePlmId,
