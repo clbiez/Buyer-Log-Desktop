@@ -694,6 +694,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-sample-requests-no-person-names",
+      "type": "improvement",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "PLM numune talepleri kişi adı saklamıyor",
+        "en": "PLM sample requests no longer store person names"
+      },
+      "body": {
+        "tr": "PLM Numune Talepleri penceresinden Sorumlu sütunu kaldırıldı. Talebin sorumlu ve onaylayan kişi adları PLM'den alınmaz ve Buyer Log'da saklanmaz. Önceki senkronlarda saklanan adlar, güncellemeden sonra numune verisi ilk yüklendiğinde dosyadan ve yedeğinden silinir; yeniden senkron gerekmez. Tedarikçi, durum, tip ve tarih sütunları aynen kalır.",
+        "en": "The Responsible column was removed from the PLM Sample Requests window. The names of the people responsible for and approving a request are no longer taken from PLM or stored in Buyer Log. Names saved by earlier syncs are removed from the file and its backup the first time sample data is loaded after the update; no new sync is needed. Supplier, status, type and date columns stay as they were."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

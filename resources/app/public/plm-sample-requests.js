@@ -253,7 +253,6 @@
           <td>${esc(item.typeName)}</td>
           <td>${esc(item.subTypeName)}${item.iteration > 1 ? ` <small>#${esc(item.iteration)}</small>` : ''}</td>
           <td>${esc(item.supplierName)}</td>
-          <td>${esc(item.responsibleUserName)}</td>
           <td>${esc(dateText(item.createdDate))}</td>
           <td>${esc(dateText(item.modifiedDate || item.approvedDate))}</td>
         </tr>`).join('');
@@ -264,7 +263,7 @@
           : rows
             ? `<div class="cpaScroll"><table class="cpaTable"><thead><tr>
                 <th>${esc(L('Talep Kodu', 'Request Code'))}</th><th>${esc(L('Durum', 'Status'))}</th><th>${esc(L('Numune Değerlendirme', 'Sample Evaluation'))}</th><th>${esc(L('Tip', 'Type'))}</th>
-                <th>${esc(L('Alt Tip', 'Sub Type'))}</th><th>${esc(L('Tedarikçi', 'Supplier'))}</th><th>${esc(L('Sorumlu', 'Responsible'))}</th>
+                <th>${esc(L('Alt Tip', 'Sub Type'))}</th><th>${esc(L('Tedarikçi', 'Supplier'))}</th>
                 <th>${esc(L('Oluşturma', 'Created'))}</th><th>${esc(L('Son Değişiklik', 'Modified'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<p class="cpaEmpty">${esc(L('PLM\'de bu model için numune talebi yok.', 'There are no sample requests for this style in PLM.'))}</p>`;
       modal.innerHTML = `<div class="cpaModal"><header>

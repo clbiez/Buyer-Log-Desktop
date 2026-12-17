@@ -91,6 +91,17 @@
     return '';
   }
 
+  /* Kişi adı alanları (sorumlu/onaylayan) Buyer Log'a alınmaz, saklanmaz ve
+     gösterilmez (2026-12-17 ürün sahibi kararı). Eski sürümün yazdığı depo
+     okunurken atılır. Alan yoksa nesne aynen döner (ölçüldü: kopya/delete
+     her okumada depo yüklemesini yavaşlatıyordu). */
+  function withoutPersonFields(item) {
+    if (!item || typeof item !== 'object'
+      || (item.responsibleUserName === undefined && item.approverUserName === undefined)) return item;
+    const { responsibleUserName, approverUserName, ...rest } = item; // eslint-disable-line no-unused-vars
+    return rest;
+  }
+
   function normalizeRequest(record) {
     if (!record || typeof record !== 'object') return null;
     const requestCode = numericId(record.requestCode);
@@ -115,8 +126,7 @@
       milestone: classifyMilestone(record.requestSubTypeId, subTypeName),
       iteration: Math.max(0, Math.trunc(Number(record.iteration)) || 0),
       supplierName: clean(record.supplierName, 200),
-      responsibleUserName: clean(record.responsibleUserName, 200),
-      approverUserName: clean(record.approverUserName, 200),
+      // Sorumlu/onaylayan kişi adı alınmaz: bkz. withoutPersonFields.
       sizeName: clean(record.sizeName, 60),
       createdDate: isoOrNull(record.createdDate),
       requestDate: isoOrNull(record.requestDate),
@@ -161,8 +171,8 @@
 
   /* Bir modelin talepleri → kilometre taşı özeti.
 
-     PLM'deki kullanıcı karışıklığına dayanıklı kural (canlı örnek: Artwork
-     4609404 onaylı, sonra 4609804/4611322/4614717 "Evaluated" açılmış):
+     PLM'deki kullanıcı karışıklığına dayanıklı kural (canlı örnek, kodlar
+     sentetik: Artwork 5000002 onaylı, sonra 5000003/5000004/5000007 "Evaluated" açılmış):
        1) Bir alt tipte (ör. Artwork, Perfect Pre Production Fitting) ONAYLI
           bir giriş varsa o alt tip onaylıdır; sonradan açılan onaysız
           girişler dikkate alınmaz.
@@ -266,7 +276,7 @@
   return {
     STATUS, STATUS_BY_ID, MILESTONES, MILESTONE_BY_SUBTYPE_ID, STATUS_LABELS,
     IMPLIES, POST_PRODUCTION_STAGES,
-    numericId, classifyStatus, requestStatus, evaluationApproves, classifyMilestone, normalizeRequest, statusDate,
+    numericId, classifyStatus, requestStatus, evaluationApproves, classifyMilestone, normalizeRequest, withoutPersonFields, statusDate,
     summarizeMilestones, applyOrderStage, isPostProductionStage, evidenceFor,
   };
 });

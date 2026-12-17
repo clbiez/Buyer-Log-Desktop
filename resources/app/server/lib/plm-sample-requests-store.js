@@ -22,13 +22,23 @@ const MAX_REQUESTS_PER_MODEL = 500;
 
 function emptyStore() { return { schemaVersion: 1, models: {}, _revision: 0, _updatedAt: null }; }
 
-function normalizeEntry(raw, fallbackPlmId) {
+/* Eski sürüm talep kayıtlarında sorumlu/onaylayan kişi adlarını saklıyordu.
+   Okunurken atılır; bu işaret load()'a dosyayı bir kez temizlemesini söyler.
+   Sembol ve sayılamaz: JSON'a ve kopyalara girmez. */
+const LEGACY_PERSON_FIELDS = Symbol('legacyPersonFields');
+
+function normalizeEntry(raw, fallbackPlmId, seen) {
   const plmId = engine.numericId(raw && raw.plmId) || engine.numericId(fallbackPlmId);
   const styleId = engine.numericId(raw && raw.styleId);
   if (!plmId) return null;
   const requests = (Array.isArray(raw && raw.requests) ? raw.requests : [])
     .slice(0, MAX_REQUESTS_PER_MODEL)
-    .map(item => (item && item.requestCode ? { ...item, ...reclassify(item) } : null))
+    .map(item => {
+      if (!item || !item.requestCode) return null;
+      const kept = engine.withoutPersonFields(item);
+      if (kept !== item && seen) seen.personFields = true;
+      return { ...kept, ...reclassify(item) };
+    })
     .filter(Boolean);
   return { plmId, styleId, fetchedAt: String(raw && raw.fetchedAt || '') || null, requests };
 }
@@ -49,20 +59,38 @@ function normalizeStore(raw) {
   out._updatedAt = raw._updatedAt ? String(raw._updatedAt) : null;
   const entries = raw.models && typeof raw.models === 'object' && !Array.isArray(raw.models)
     ? Object.entries(raw.models).slice(0, MAX_MODELS) : [];
+  const seen = { personFields: false };
   for (const [plmId, value] of entries) {
-    const entry = normalizeEntry(value, plmId);
+    const entry = normalizeEntry(value, plmId, seen);
     if (entry) out.models[entry.plmId] = entry;
   }
+  if (seen.personFields) Object.defineProperty(out, LEGACY_PERSON_FIELDS, { value: true });
   return out;
 }
 
 function createStore(file = DEFAULT_FILE) {
   function load() {
-    return readJsonWithValidatedBackup(file, {
+    const store = readJsonWithValidatedBackup(file, {
       fallback: emptyStore,
       normalize: normalizeStore,
       restore: value => atomicWriteJson(file, value),
     });
+    if (store[LEGACY_PERSON_FIELDS]) purgeLegacyPersonFields(store);
+    return store;
+  }
+
+  /* Numune senkronu yalnız kullanıcı butonuyla çalıştığından eski kişi adları
+     bir sonraki senkronu beklemeden, ilk okumada bir kez diskten silinir.
+     Yazıcı değiştirmeden önce mevcut dosyayı .bak'a kopyalar: ilk yazım ana
+     dosyayı, ikincisi yedeği temizler. Revizyon değişmez (talepler aynı).
+     Yazılamazsa okuma bozulmaz; sonraki okumada yeniden denenir. */
+  function purgeLegacyPersonFields(store) {
+    try {
+      atomicWriteJson(file, store);
+      atomicWriteJson(file, store);
+    } catch (error) {
+      console.warn('[plm-sample-requests] eski kişi alanları diskten temizlenemedi:', error && error.code || error && error.message); // i18n-ignore
+    }
   }
 
   /* results: [{ plmId, styleId, requests }] — yalnız BAŞARILI istekler. */
