@@ -15534,7 +15534,7 @@ html[data-ui-system="manifest"] .workspaceTableFooter .uiPersistenceRegion{margi
 /* Buyer Log 7.0.294 surface and spreadsheet restoration.
    Deliberately uses Manifest tokens; no separate theme or table logic. */
 html[data-ui-system="manifest"] :is(.panel,.cardBox,.modalCard,.lcFloatingFob,.psHead,.psBar,.psRail,.psStatus,.psFloat,.psPop,.psThumbPage,.psSeg,.psGroupBoard,.mfrCard,.todoCard,.globalSearchCard,.nonDtrMfrCard,.modelFilesCard,.appBlockingCard,.sourcebar,.tablewrap,.cpaFrame,.cpaSeg,.lflCard,.lflScenarioCard,.lflPeriodCard,.lflPeriodMonth,.lflChainNode,.lflChainTotal,/* Ürün sahibi kararı: modül kapsayıcıları ve KPI kartları da çerçevelidir; boş durum yamadır (.uiState--empty). */
-  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.ocKpi,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.autoComposer,.autoCard,.autoPlanCard,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
+  .mfpBar,.mfpList,.mfpCard,.mfpPanel,.mfpTile,.mfpStat,.psaBar,.psaPanel,.psaCard,.psaKpi,.pdTopBar,.pdSubBar,.pricingMetric,.ocSidebar,.ocWorkspace,.ocKpi,.dmPanel,.dmSummary,.autoSidebar,.autoWorkspace,.autoSection,.autoStatChip,.autoComposer,.autoCard,.autoPlanCard,.lcwaiChatSide,.lcwaiChatMain,.lcTable,.uiState:not(.uiState--empty),.lflInsight,.kpiGroup,.gfKpi,.mbCalc,.mbCalcResults,.fccCalc,.fccDock),html[data-ui-system="manifest"] .ovHome > [data-overview-widget],/* Backlog adapters need the migrated scope to survive the shared panel reset. */
 html[data-ui-system="manifest"] [data-ui-migrated="plan-execute"]:where(#view-backlog,.blvFilterRoot,.bpaDrawerRoot) :is(.panel,.bpaCardBox,.bpaSection,.bpaControlGroup,.bpaRing,.bdaSection,.blvFilterDrawer,.bpaDrawer,.blvExportMenu) {
   border:1px solid var(--ui-group-divider) !important;
 }
@@ -15936,10 +15936,10 @@ html[data-ui-system="manifest"] .plmSyncColourWarn{background:var(--ui-warning-b
 /* Unified license workspace: shared surfaces, typography and data layer. */
 html[data-ui-system="manifest"] .lcQuick,html[data-ui-system="manifest"] .lcCreate{background:var(--ui-surface-soft) !important}
 html[data-ui-system="manifest"] .lcQuick small{font-size:var(--ui-font-xs) !important;color:var(--ui-text-muted) !important}
-html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc){z-index:var(--ui-z-popover);background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-overlay)}
-html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc){font:var(--ui-font-sm) var(--ui-font-body)}
-html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead){background:var(--ui-surface-soft)}
-html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead) h2{font:600 var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc,.fccCalc,.fccDock){z-index:var(--ui-z-popover);background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-overlay)}
+html[data-ui-system="manifest"] :is(.lcFloatingFob,.mbCalc,.fccCalc,.fccDock){font:var(--ui-font-sm) var(--ui-font-body)}
+html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead,.fccCalcHead){background:var(--ui-surface-soft)}
+html[data-ui-system="manifest"] :is(.lcFloatingHead,.mbCalcHead,.fccCalcHead) h2{font:600 var(--ui-font-sm) var(--ui-font-body)}
 html[data-ui-system="manifest"] .lcFloatingPrices input{font:600 var(--ui-font-sm) var(--ui-font-mono)}
 html[data-ui-system="manifest"] .lcFloatingBody small{color:var(--ui-text-secondary);font-size:var(--ui-font-xs)}
 html[data-ui-system="manifest"] .lcContractFilters{z-index:var(--ui-z-data);background:var(--ui-surface) !important}
@@ -16390,6 +16390,29 @@ html[data-ui-system="manifest"] .mbCalc thead th {
   font-size:var(--ui-font-xs);
 }
 html[data-ui-system="manifest"] .mbCalc tbody th {font-weight:500;text-transform:none;}
+/* Fabric consumption calculator: same shared floating surface; module CSS is layout only. */
+html[data-ui-system="manifest"] .fccTag {background:var(--ui-surface-soft);color:var(--ui-text-secondary);font-weight:600;font-size:var(--ui-font-xs);}
+html[data-ui-system="manifest"] .fccSection h3 {font:600 var(--ui-font-xs) var(--ui-font-body);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .fccField {font-size:var(--ui-font-xs);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .fccCalc input:not([type="checkbox"]),html[data-ui-system="manifest"] .fccCalc select {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .fccCheck {font-size:var(--ui-font-xs);}
+html[data-ui-system="manifest"] .fccSrc {font-size:var(--ui-font-xs);color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .fccBadge {background:var(--ui-warning-bg);color:var(--ui-warning);font-size:var(--ui-font-xs);}
+html[data-ui-system="manifest"] .fccSize {font-size:var(--ui-font-xs);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .fccSize .isBase {font-weight:600;color:var(--ui-text);}
+html[data-ui-system="manifest"] .fccCalc td {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .fccCalc tbody th small {font-weight:400;font-size:var(--ui-font-xs);color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .fccOut tr.isSelected > * {background:var(--ui-selected);color:var(--ui-selected-ink);}
+html[data-ui-system="manifest"] .fccStatus,html[data-ui-system="manifest"] .fccHint {font-size:var(--ui-font-xs);color:var(--ui-text-muted);}
+html[data-ui-system="manifest"] .fccStatus[data-kind="error"],html[data-ui-system="manifest"] .fccCalc .isWarn {color:var(--ui-danger);}
+html[data-ui-system="manifest"] .fccStatus[data-kind="ok"] {color:var(--ui-success);}
+html[data-ui-system="manifest"] .fccTotal {font-variant-numeric:tabular-nums;}
+html[data-ui-system="manifest"] .fccTotal strong {font-size:var(--ui-font-lg);}
+html[data-ui-system="manifest"] .fccTotal span {color:var(--ui-text-secondary);font-size:var(--ui-font-xs);}
+html[data-ui-system="manifest"] .fccWarnings {font-size:var(--ui-font-xs);color:var(--ui-warning);}
+html[data-ui-system="manifest"] .fccDetails summary {font-size:var(--ui-font-xs);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .fccDockLabel {font:600 var(--ui-font-xs) var(--ui-font-body);color:var(--ui-text-secondary);}
+html[data-ui-system="manifest"] .fccChipValue {font-variant-numeric:tabular-nums;color:var(--ui-text-secondary);}
 /* Ekip renkleri (Fiyat Masası, v2026-11-29): kişi → --ui-chart-1…8. Renk tek başına
    anlam taşımaz; ad ve baş harf her zaman yazılır. Seçici .blTeamColor sınıfına bağlıdır. */
 html[data-ui-system="manifest"] .blTeamColor[data-team-color="1"] {--ui-team-color:var(--ui-chart-1)

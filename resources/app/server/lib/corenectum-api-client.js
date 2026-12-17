@@ -9,15 +9,17 @@ const styleApi = require('./corenectum-style-api');
 const requestApi = require('./corenectum-request-api');
 const bomApi = require('./corenectum-bom-api');
 const setStyleApi = require('./corenectum-set-style-api');
+const measurementApi = require('./corenectum-measurement-api');
 
 const ORIGIN = 'https://corenectum.lcwaikiki.com';
 const REFERER = 'https://corenectum.lcwaikiki.com/';
 const TECHNICAL_SHEET_URL = 'https://mym-api.lcwaikiki.com/lcw/live/corenectum/service/api/ReportOperations/CreateTechnicalSheetReport';
-const ALLOWED_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, TECHNICAL_SHEET_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, requestApi.GET_REQUEST_LIST_URL]);
+// Ölçü tablosu (GetStyleMeasurementDetail) salt okunur; sarfiyat aracı içindir.
+const ALLOWED_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, TECHNICAL_SHEET_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, measurementApi.GET_STYLE_MEASUREMENT_DETAIL_URL, requestApi.GET_REQUEST_LIST_URL]);
 const DEFAULT_TIMEOUT_MS = 90000;
 const DEFAULT_RETRIES = 3;
 // Only overlap is shared: there is no completed-response cache or report reuse.
-const SHARED_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, requestApi.GET_REQUEST_LIST_URL]);
+const SHARED_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, styleApi.GET_STYLE_IMAGES_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL, requestApi.GET_REQUEST_LIST_URL, measurementApi.GET_STYLE_MEASUREMENT_DETAIL_URL]);
 // Opt-in cancellation is limited to the BOM pipeline's read-only operations.
 const BOM_READ_ENDPOINTS = new Set([styleApi.GET_STYLE_LIST_URL, bomApi.GET_STYLE_BOM_INFORMATION_URL, setStyleApi.SET_STYLE_CHILD_ASSOCIATION_URL]);
 const pendingReads = new Map();
