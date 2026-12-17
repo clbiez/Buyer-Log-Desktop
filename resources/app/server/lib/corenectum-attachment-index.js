@@ -10,7 +10,7 @@
  */
 
 const styleApi = require('./corenectum-style-api');
-const apiClient = require('./corenectum-api-client');
+const apiClient = require('./plm/plm-client'); // yeni PLM veri katmanı (toplu şerit)
 const apiSettings = require('./corenectum-api-settings');
 
 const DEFAULT_MAX_PAGES = 1000;

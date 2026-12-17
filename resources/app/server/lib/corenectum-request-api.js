@@ -8,7 +8,7 @@
  *   yanıt: data.coreNectumResultData.requestListResult[] + totalCount
  *
  * Bu modül BİLEREK saftır (ağ yok): gövde ve yanıt ayrıştırma belirlenimci
- * sınanır. Ağ çağrısı corenectum-api-client'tan (izinli uç nokta listesi) geçer.
+ * sınanır. Ağ çağrısı plm/plm-client'tan (izinli uç nokta listesi) geçer.
  * Yalnız ölçülmüş biçim kullanılır; "virgüllü liste" operatörü (10) bu uçta
  * ölçülmediği için model başına tek istek atılır. */
 

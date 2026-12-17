@@ -1,0 +1,116 @@
+// Gerçek Buyer Log arayüzünde sarfiyat aracı; yalnız sentetik ölçü/kumaş verisi, dış istek yok.
+// Çalıştırma: node tests/helpers/fabric-consumption-calculator.browser.cjs
+// (PLAYWRIGHT_MODULE ve CHROMIUM_PATH isteğe bağlı; sonuçta "fabric consumption UI ok" yazar.)
+'use strict';
+const assert = require('node:assert/strict'), path = require('node:path'), os = require('node:os'), fs = require('node:fs');
+const APP = path.resolve(__dirname, '../..');
+const express = require(path.join(APP, 'node_modules/express')), XLSX = require(path.join(APP, 'node_modules/xlsx'));
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const LABELS = ['7-8Y', '8-9Y', '9-10Y', '10-11Y', '11-12Y', '12-13Y', '13-14Y', '14-15Y'];
+const BASE = { W170: [40, 2], L04: [50, 3], A476: [6, 0], S65: [44, 3], S87: [16, 0.5], S22: [9, 0.5], S26: [6, 0], C13: [17, 0.5], C11: [7, 0.25], C12: [2, 0], W01: [34, 1], S01: [18, 1], H01: [24, 1], H02: [33, 1], P81: [16, 1], P80: [20, 1], C22: [2, 0] };
+const value = (code, i) => +(BASE[code][0] + BASE[code][1] * (i - 2)).toFixed(2);
+const chart = { baseSize: '9-10Y', sizes: LABELS, poms: Object.keys(BASE).map((code, n) => ({ key: `k${n}`, code, name: `Demo ${code}`, values: Object.fromEntries(LABELS.map((label, i) => [label, value(code, i)])) })) };
+const fabric = (role, categoryName, gsm) => ({ componentId: gsm, componentCode: `F${gsm}`, name: `Demo ${categoryName}`, categoryName, gsm, role, isMain: role === 'main', usage: role === 'main' ? 'Ana' : 'Yaka', mainCategory: 'knit' }); // i18n-ignore: sentetik PLM verisi
+const PLM = {
+  777001: { chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280)] }, // i18n-ignore: sentetik PLM verisi
+  888001: { chart, fabrics: [fabric('main', 'İnterlok', 220)] }, // i18n-ignore: sentetik PLM verisi
+};
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-fcc-'));
+const xlsxPath = path.join(tmp, 'measurement-777001.xlsx');
+const aoa = [['PLM Code', '777001'], ['Style Name', 'DEMO TEE'], ['Base Size', '9-10Y'], [], ['Sequence', 'POM Code', 'POM Name', 'Tol +', 'Tol -', ...LABELS]];
+Object.keys(BASE).forEach((code, n) => aoa.push([n + 1, code, `Demo ${code}`, 1, 1, ...LABELS.map((_, i) => value(code, i))]));
+const book = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(aoa), 'Measurement');
+XLSX.writeFile(book, xlsxPath);
+
+const app = express();
+const plmCalls = [];
+app.post('/api/fabric-consumption/plm-inputs', express.json(), (req, res) => {
+  plmCalls.push(req.body.plmId);
+  const item = PLM[req.body.plmId];
+  if (!item) return res.status(404).json({ code: 'PLM_NOT_FOUND', error: 'not found' });
+  res.json({ plmId: req.body.plmId, styleId: 55, chart: item.chart, chartError: '', fabrics: item.fabrics, fetchedAt: '2026-12-17T10:00:00Z' });
+});
+app.use(express.static(path.join(APP, 'public')));
+app.use('/api', (_req, res) => res.json({ ok: true, rows: [], rules: [], items: [], revision: 0, answers: {}, templates: [], tombstones: {} }));
+
+(async () => {
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const errors = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => (['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort()));
+    await page.addInitScript(() => { window.BL_USER_CONTEXT = { id: 'demo', displayName: 'Demo Buyer', role: 'moderator', systemRole: 'moderator', permissions: {}, accessAreas: { cp: true, orders: true, overview: true, source: true, koleksiyon: true } }; });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.getByRole('button', { name: "Buyer Log'a devam et" }).click({ timeout: 60000 });
+    await page.waitForFunction(() => !blOverlayOpen());
+    assert.deepEqual(await page.evaluate(() => [!!window.BLFabricConsumptionEngine, !!window.BLFabricConsumptionCalculator]), [false, false], 'lazy: nothing loads before use');
+
+    // Koleksiyon seçiminden açılış: seçili her model kendi penceresinde, PLM'den otomatik.
+    await page.evaluate(() => {
+      state.currentUser = window.BL_USER_CONTEXT;
+      kolRows = [{ id: 1, modelKod: 'DEMO-1', plmId: '777001', modelName: 'DEMO TEE', _collectionOwnerId: 'demo' }, { id: 2, modelKod: 'DEMO-2', plmId: '404404', modelName: 'DEMO MISSING', _collectionOwnerId: 'demo' }];
+      kolWorkspaceOwnerId = 'demo'; kolWorkspaceMode = 'single'; switchTab('koleksiyon'); kolSelected.add(1); kolSelected.add(2);
+    });
+    await page.locator('#kolToolsBtn').click();
+    await page.locator('#kolToolsMenu [data-fabric-consumption]').click();
+    const [a, b] = [page.locator('.fccCalc').nth(0), page.locator('.fccCalc').nth(1)];
+    await page.waitForFunction(() => document.querySelectorAll('.fccCalc .fccStatus[data-kind="ok"], .fccCalc .fccStatus[data-kind="error"]').length === 2);
+    const boxes = await page.locator('.fccCalc').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(r => [r.left, r.right]));
+    assert.ok(boxes[1][1] <= boxes[0][0], 'two windows open side by side when they fit');
+    assert.match(await a.locator('.fccStatus').innerText(), /PLM’den alındı · 17 ölçü, 8 beden/);
+    assert.match(await b.locator('.fccStatus').innerText(), /bulunamadı/);
+    assert.match(await a.innerText(), /302 g\/adet/);
+    assert.equal(await a.locator('.fccGrip').innerText(), 'DEMO-1');
+
+    // Başka PLM ID yüklenince eski model adı ve eski modelin PLM kumaşı taşınmaz.
+    await b.locator('input').first().fill('888001');
+    assert.equal(await b.locator('.fccGrip').innerText(), 'DEMO-2', 'typing alone does not relabel the result');
+    await b.locator('button', { hasText: 'PLM’den al' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.fccCalc')[1].querySelector('.fccGrip').textContent === 'PLM 888001');
+    const rib = b.locator('label', { hasText: 'Ribana ayrı kumaş' }).locator('input');
+    assert.equal(await rib.isChecked(), false);
+    await rib.check();
+    assert.doesNotMatch((await b.locator('.fccSection', { hasText: 'Kumaşlar' }).innerText()).replace(/\s+/g, ' '), /280/, 'no rib GSM carried over from another model');
+
+    // Excel yedeği: başka modelin dosyası reddedilir; aynı modelinki kabul edilir.
+    await b.locator('input[type=file]').setInputFiles(xlsxPath);
+    await page.waitForFunction(() => /başka bir modele ait/.test(document.querySelectorAll('.fccCalc')[1].querySelector('.fccStatus').textContent));
+    await a.locator('input[type=file]').setInputFiles(xlsxPath);
+    await page.waitForFunction(() => /Excel’den alındı/.test(document.querySelector('.fccCalc .fccStatus').textContent));
+
+    // Kıyas: işaretli hesap yokken açık hesapların tümü.
+    await page.locator('.fccDock button', { hasText: 'Kıyasla (0)' }).click();
+    const compareText = await page.locator('.fccCompare').innerText();
+    assert.match(compareText, /DEMO-1/);
+    assert.match(compareText, /PLM 888001/);
+    assert.doesNotMatch(compareText, /DEMO-2/);
+
+    // Dil değişimi durum satırını ve kıyası etkin dilde yeniden yazar.
+    await page.evaluate(() => applyLanguage('en'));
+    await page.waitForFunction(() => /Taken from Excel/.test(document.querySelector('.fccCalc .fccStatus').textContent));
+    assert.match(await b.locator('.fccStatus').innerText(), /belongs to another model/);
+    assert.match(await page.locator('.fccCompare').innerText(), /Consumption comparison/);
+
+    // Esc pencere içindeki herhangi bir tıklamadan sonra küçültür; şeritten geri gelir.
+    await a.locator('.fccTag').click();
+    await page.keyboard.press('Escape');
+    assert.equal(await a.isHidden(), true);
+    await page.locator('.fccDock .fccChip').first().click();
+    assert.equal(await a.isVisible(), true);
+
+    assert.deepEqual(plmCalls, ['777001', '404404', '888001']);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => /fabric|sarfiyat|fcc/i.test(key))), [], 'nothing is persisted');
+    assert.deepEqual(errors, []);
+    console.log('fabric consumption UI ok');
+  } finally {
+    await browser.close();
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+})().catch(error => { console.error(error); process.exit(1); });
