@@ -168,9 +168,25 @@ test('PLM measurement Excel export is read into the same chart shape', () => {
 });
 
 test('size labels normalise to the PLM size code', () => {
-  for (const [label, code] of [['9', '9y-10y'], ['9-10', '9y-10y'], ['9/10', '9y-10y'], ['9y-10y', '9y-10y'], [' 14Y-15Y ', '14y-15y'], ['S', 'S'], ['9-12', '9-12']]) {
+  for (const [label, code] of [['9', '9y-10y'], ['9-10', '9y-10y'], ['9/10', '9y-10y'], ['9y-10y', '9y-10y'], [' 14Y-15Y ', '14y-15y'], ['S', 'S'], ['9-12', '9-12'], ['34', '34'], ['28-29', '28-29'], ['16', '16y-17y']]) {
     assert.equal(E.normalizeSizeCode(label), code, label);
   }
   assert.equal(E.sizeAge('11y-12y'), 11);
   assert.equal(E.sizeAge('M'), null);
+});
+
+test('normalizeChart maps PLM size labels to one size code form for both sources', () => {
+  const raw = {
+    baseSize: '9-10Y',
+    sizes: ['9-10Y', '10Y-11Y', '11/12', 'XL', '10-11y'],
+    poms: [{ key: 'p1', code: 'W170', values: { '9-10Y': 40, '10Y-11Y': 42, '11/12': 44, XL: 50, '10-11y': 99 } }],
+  };
+  const chart = E.normalizeChart(raw);
+  assert.deepEqual(chart.sizes, ['9y-10y', '10y-11y', '11y-12y', 'XL']);
+  assert.equal(chart.baseSize, '9y-10y');
+  assert.deepEqual(chart.poms[0].values, { '9y-10y': 40, '10y-11y': 42, '11y-12y': 44, XL: 50 });
+  assert.equal(raw.sizes[0], '9-10Y', 'input is not mutated');
+  assert.deepEqual(E.normalizeChart(chart), chart, 'idempotent');
+  assert.deepEqual(Object.keys(E.defaultAssortment(chart)), ['9y-10y', '10y-11y', '11y-12y']);
+  assert.equal(E.normalizeChart(null), null);
 });

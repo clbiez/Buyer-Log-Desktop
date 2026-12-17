@@ -49,6 +49,8 @@
     if (!match) return text;
     const from = Number(match[1]);
     const to = match[2] ? Number(match[2]) : from + 1;
+    // 'y' yazılmamış 16 üstü sayı çocuk yaşı değil (ör. 28/34 yetişkin bedeni).
+    if (!/y/i.test(text) && from > 16) return text;
     return to === from + 1 ? `${from}y-${to}y` : text;
   }
   function sizeAge(code) {
@@ -388,10 +390,32 @@
     };
   }
 
+  /* PLM API ve Excel aynı bedeni farklı yazabilir (9-10Y, 9Y-10Y, 9y-10y).
+     Hesap ve varsayılan asorti tek biçime bağlıdır; tablo buradan geçer.
+     Aynı bedene düşen ikinci sütun yok sayılır (ilk değer korunur). */
+  function normalizeChart(chart) {
+    if (!chart || typeof chart !== 'object') return chart;
+    const sizes = [];
+    for (const label of Array.isArray(chart.sizes) ? chart.sizes : []) {
+      const size = normalizeSizeCode(label);
+      if (size && !sizes.includes(size)) sizes.push(size);
+    }
+    const poms = (Array.isArray(chart.poms) ? chart.poms : []).map(pom => {
+      const values = {};
+      for (const [label, value] of Object.entries((pom && pom.values) || {})) {
+        const size = normalizeSizeCode(label);
+        if (size && !Object.prototype.hasOwnProperty.call(values, size)) values[size] = value;
+      }
+      return { ...pom, values };
+    });
+    return { ...chart, baseSize: normalizeSizeCode(chart.baseSize || ''), sizes, poms };
+  }
+
   return {
     CONSTANTS,
     normalizeSizeCode,
     sizeAge,
+    normalizeChart,
     chartFromSheetRows,
     detectFamily,
     defaultAssortment,
