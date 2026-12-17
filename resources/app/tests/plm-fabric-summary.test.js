@@ -154,3 +154,18 @@ test('tarayıcı: UMD global BLPlmFabricSummary, BLFabricCards üzerinden aynı 
   const src = fs.readFileSync(path.join(root, 'plm-fabric-summary.js'), 'utf8');
   assert.doesNotMatch(src, /\bdocument\.|\bwindow\.|fetch\(/);
 });
+
+test('plm-temel BomComponent biçimi: sayısal componentId, null gramaj, üç durumlu isMain, library nesnesi', () => {
+  // server/lib/plm/plm-fetchers.js normalizeBomComponent çıktısının biçimi (PR #1412, sentetik değerler).
+  const rows = [
+    { styleBomComponentId: 11, componentType: 'Material', componentId: 900001, componentCode: '', componentName: 'Synthetic fleece', mainCategoryName: 'Knit', categoryGroupName: 'Circular', categoryName: 'Three Thread', weight: 260, compositionTypeNames: ['65,00% Cotton', '35,00% Polyester'], labelPlacementName: 'Main Fabric', isMain: null, description: 'GÖVDE', prefix: '30/1 Ne', gauge: '', quantity: 1, library: { kind: 'material', materialId: 900001 } },
+    { styleBomComponentId: 12, componentType: 'Material', componentId: 900002, componentCode: '', componentName: 'Synthetic rib', mainCategoryName: 'Knit', categoryGroupName: 'Circular', categoryName: '2*2 Rib', weight: null, compositionTypeNames: [], labelPlacementName: '2.Fabric', isMain: false, description: 'YAKA', prefix: '', gauge: '', quantity: 1, library: { kind: 'material', materialId: 900002 } },
+    { styleBomComponentId: 13, componentType: 'Trim', componentId: 800001, componentName: 'Synthetic label', isMain: null, quantity: 1, library: { kind: 'trim', trimId: 800001 } },
+  ];
+  const result = summary.summarize(rows);
+  assert.deepEqual(result.items.map(item => [item.materialId, item.role, item.gsm]), [['900001', 'main', 260], ['900002', 'rib', null]]);
+  assert.equal(result.missingWeight, 1);
+  assert.equal(result.missingComposition, 1);
+  assert.equal(summary.format(rows, 'tr'), 'Ana: Three Thread 260 gsm 65% Pamuk 35% Polyester (GÖVDE) · Ribana: 2*2 Rib (YAKA)');
+  assert.equal(summary.signature(rows), '900001@260|900002@');
+});
