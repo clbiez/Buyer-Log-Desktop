@@ -1,0 +1,121 @@
+'use strict';
+
+/* PLM ürün kartı hazırlığı: sentetik alan değerleri; gerçek model verisi yok. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const R = require('../public/plm-product-card-readiness.js');
+
+const complete = (extra = {}) => ({
+  rfIdTypeId: 3, rfIdTrimId: 50, productMainDefinitionId: 12, licenseBrandId: 199, licenseCharacterId: null,
+  ceSignId: 1, rfIdFeatureIds: [2], washInformationId: 7, labelSilhouetteValueId: 4,
+  isHasSideSeams: false, isHasWaistBandOrBelt: true, isMetalDetectorExempt: false,
+  productMainDefinitionStatusId: 2, blockFitId: 9, fitThreeDimensionValueId: 5, ipStateId: 4,
+  ...extra,
+});
+const statusOf = (result, id) => result.items.find(item => item.id === id).status;
+
+test('stage order comes from the name prefix, not from the lookup id', () => {
+  const lookup = [
+    { id: 14, name: '5-Approved / Create Product Card' },
+    { id: 10, name: '4- Ready to Handover' },
+    { id: 13, name: '1- In Design Process' },
+    { id: 11, name: '3- Measurement Table Ready' },
+    { id: 12, name: '2- Design Done' },
+  ];
+  assert.deepEqual(R.sortStages(lookup).map(item => item.id), [13, 12, 11, 10, 14]);
+  assert.equal(R.stageNumber('5-Approved / Create Product Card'), 5);
+  assert.equal(R.stageNumber(' 1- In Design Process'), 1);
+  assert.equal(R.stageNumber('Approved'), null);
+});
+
+test('the list is shown before stage 5 and when the stage is unknown, hidden from stage 5 on', () => {
+  assert.equal(R.evaluate(complete(), { stageName: '4- Ready to Handover' }).visible, true);
+  assert.equal(R.evaluate(complete(), { stageName: '5-Approved / Create Product Card' }).visible, false);
+  const unknown = R.evaluate(complete(), {});
+  assert.equal(unknown.visible, true);
+  assert.equal(unknown.stage.known, false);
+});
+
+test('a complete card is ready and lists nothing', () => {
+  const result = R.evaluate(complete(), { stageName: '3- Measurement Table Ready' });
+  assert.equal(result.ready, true);
+  assert.equal(result.blocking, 0);
+  assert.deepEqual(result.bySection, []);
+  assert.equal(statusOf(result, 'licenseCharacterId'), 'notRequired');
+});
+
+test('yes/no questions: null is missing, false is a valid answer', () => {
+  const result = R.evaluate(complete({ isHasSideSeams: null, isHasWaistBandOrBelt: false, isMetalDetectorExempt: undefined }));
+  assert.equal(statusOf(result, 'isHasSideSeams'), 'missing');
+  assert.equal(statusOf(result, 'isHasWaistBandOrBelt'), 'ok');
+  assert.equal(statusOf(result, 'isMetalDetectorExempt'), 'missing');
+  assert.equal(result.ready, false);
+  assert.equal(result.blocking, 2);
+});
+
+test('lookup fields: any chosen value counts (No CE Marking included); empty, 0 and empty lists are missing', () => {
+  assert.equal(statusOf(R.evaluate(complete({ ceSignId: { id: 1, name: 'No CE Marking' } })), 'ceSignId'), 'ok');
+  assert.equal(statusOf(R.evaluate(complete({ ceSignId: null })), 'ceSignId'), 'missing');
+  assert.equal(statusOf(R.evaluate(complete({ washInformationId: 0 })), 'washInformationId'), 'missing');
+  assert.equal(statusOf(R.evaluate(complete({ rfIdFeatureIds: [] })), 'rfIdFeatureIds'), 'missing');
+  assert.equal(statusOf(R.evaluate(complete({ rfIdFeatureIds: null })), 'rfIdFeatureIds'), 'missing');
+});
+
+test('product main definition status accepts only Approved (2) and Approved via list (4)', () => {
+  assert.equal(statusOf(R.evaluate(complete({ productMainDefinitionStatusId: 4 })), 'productMainDefinitionStatusId'), 'ok');
+  assert.equal(statusOf(R.evaluate(complete({ productMainDefinitionStatusId: { id: 2, name: '' } })), 'productMainDefinitionStatusId'), 'ok');
+  const rejected = R.evaluate(complete({ productMainDefinitionStatusId: 3, productMainDefinitionDescription: ' synthetic reason ' }));
+  const item = rejected.items.find(entry => entry.id === 'productMainDefinitionStatusId');
+  assert.equal(item.status, 'notApproved');
+  assert.equal(item.reason, 'synthetic reason');
+  assert.equal(statusOf(R.evaluate(complete({ productMainDefinitionStatusId: 1 })), 'productMainDefinitionStatusId'), 'notApproved');
+  assert.equal(statusOf(R.evaluate(complete({ productMainDefinitionStatusId: 5 })), 'productMainDefinitionStatusId'), 'unrecognized');
+  assert.equal(statusOf(R.evaluate(complete({ productMainDefinitionStatusId: null })), 'productMainDefinitionStatusId'), 'missing');
+});
+
+test('IP status must be IP4-Approved (4)', () => {
+  assert.equal(statusOf(R.evaluate(complete({ ipStateId: 3 })), 'ipStateId'), 'notApproved');
+  assert.equal(statusOf(R.evaluate(complete({ ipStateId: 7 })), 'ipStateId'), 'unrecognized');
+  assert.equal(statusOf(R.evaluate(complete({ ipStateId: null })), 'ipStateId'), 'missing');
+});
+
+test('license character is required only for licensed models; unknown licence is unverifiable', () => {
+  assert.equal(statusOf(R.evaluate(complete({ licenseBrandId: 10 })), 'licenseCharacterId'), 'missing');
+  assert.equal(statusOf(R.evaluate(complete({ licenseBrandId: 10, licenseCharacterId: 31 })), 'licenseCharacterId'), 'ok');
+  const unknown = R.evaluate(complete({ licenseBrandId: null }));
+  assert.equal(statusOf(unknown, 'licenseCharacterId'), 'unverified');
+  assert.equal(unknown.ready, false);
+  assert.equal(unknown.blocking, 0);
+  assert.equal(unknown.unverified, 1);
+});
+
+test('missing fields are grouped by PLM section in tab order with the PLM screen label', () => {
+  const result = R.evaluate(complete({ ipStateId: null, blockFitId: null, ceSignId: null, rfIdTypeId: null }));
+  assert.deepEqual(result.bySection.map(group => group.section), ['general', 'extra', 'measurement', 'fmh']);
+  assert.deepEqual(result.bySection.map(group => group.items.map(item => item.label)), [['RFID Type'], ['CE Marking'], ['Block Fit'], ['IP Status']]);
+  assert.deepEqual(result.bySection[3].label, { tr: 'FMH Information', en: 'FMH Information' });
+});
+
+test('the default required list is the single source and can be narrowed or replaced', () => {
+  const expected = {
+    general: ['rfIdTypeId', 'rfIdTrimId', 'productMainDefinitionId', 'licenseCharacterId'],
+    extra: ['ceSignId', 'rfIdFeatureIds', 'washInformationId', 'labelSilhouetteValueId', 'isHasSideSeams', 'isHasWaistBandOrBelt', 'isMetalDetectorExempt', 'productMainDefinitionStatusId'],
+    measurement: ['blockFitId', 'fitThreeDimensionValueId'],
+    fmh: ['ipStateId'],
+  };
+  for (const [section, ids] of Object.entries(expected)) {
+    assert.deepEqual(R.DEFAULT_REQUIRED_FIELDS.filter(item => item.section === section).map(item => item.id), ids);
+  }
+  assert.ok(Object.isFrozen(R.DEFAULT_REQUIRED_FIELDS) && Object.isFrozen(R.DEFAULT_REQUIRED_FIELDS[0]));
+  const narrowed = R.evaluate({}, { requiredFields: ['ceSignId', 'unknownField'] });
+  assert.deepEqual(narrowed.items.map(item => item.id), ['ceSignId']);
+  const custom = R.evaluate({ seasonId: 4 }, { requiredFields: [{ id: 'seasonId', section: 'general', label: 'Season', check: 'filled' }, { id: 'bad', section: 'nowhere', check: 'filled' }] });
+  assert.deepEqual(custom.items.map(item => [item.id, item.status]), [['seasonId', 'ok']]);
+});
+
+test('every status text has Turkish and English', () => {
+  for (const [key, text] of Object.entries(R.STATUS_TEXT)) {
+    assert.ok(text.tr && text.en, key);
+  }
+});
