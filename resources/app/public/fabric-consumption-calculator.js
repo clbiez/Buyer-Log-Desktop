@@ -60,6 +60,7 @@
   function emptyLine(id) {
     return { gsm: null, widthM: DEFAULT_WIDTH[id], fire: engine.CONSTANTS.defaultFire, extraGrams: null, name: '', source: { gsm: '', widthM: 'default', fire: 'default' } };
   }
+  const emptyBlock = () => ({ state: 'idle', chart: null, name: '', key: '' });
   function newCalc(seed = {}) {
     seq += 1;
     return {
@@ -70,9 +71,14 @@
       plmInput: String(seed.plmInput ?? seed.plmId ?? ''),
       modelName: String(seed.modelName || ''),
       namePlmId: String(seed.namePlmId ?? seed.plmId ?? ''),
-      styleId: '',
+      // styleId: yalnız sunucunun doğruladığı eşleşme (takım yanıtındaki parça dahil).
+      styleId: String(seed.styleId || ''),
       chart: null,
       chartSource: '',
+      // Blok kalıp ölçüsü: model ölçüsü yoksa ya da hesapta eksik kalırsa istenir.
+      block: emptyBlock(),
+      // Takım kodundan açılan parça: { plmId, name, count } (kıyasta takım toplamı).
+      setGroup: seed.setGroup || null,
       fabrics: [],
       family: '',
       familyAuto: false,
@@ -92,6 +98,9 @@
       styleId: source.styleId,
       chart: source.chart,
       chartSource: source.chartSource,
+      block: { ...source.block },
+      // Çoğaltılan pencere takım toplamına girmez (aynı parça iki kez sayılmasın).
+      setGroup: null,
       fabrics: source.fabrics,
       family: source.family,
       familyAuto: source.familyAuto,
@@ -111,6 +120,8 @@
     if (!calc.chart) return { ok: false, error: 'noChart' };
     return engine.estimate({
       chart: calc.chart,
+      chartSource: calc.chartSource === 'block' ? 'block' : '',
+      blockChart: calc.chartSource !== 'block' && calc.block.state === 'ready' ? calc.block.chart : null,
       family: calc.family,
       assortment: calc.assortment,
       assortmentIsDefault: calc.assortmentIsDefault,
@@ -139,11 +150,20 @@
       const line = calc.lines[id];
       if (!fabric) {
         if (line.source.gsm === 'plm') { line.gsm = null; line.source.gsm = ''; line.name = ''; }
+        if (line.source.widthM === 'plm') { line.widthM = DEFAULT_WIDTH[id]; line.source.widthM = 'default'; }
         continue;
       }
       line.name = [fabric.categoryName, fabric.usage].filter(Boolean).join(' · ');
       line.gsm = fabric.gsm;
       line.source.gsm = fabric.gsm ? 'plm' : '';
+      // En PLM kumaş kütüphanesinden (cm); yoksa varsayılan kalır ya da geri gelir.
+      if (fabric.widthM) {
+        line.widthM = fabric.widthM;
+        line.source.widthM = 'plm';
+      } else if (line.source.widthM === 'plm') {
+        line.widthM = DEFAULT_WIDTH[id];
+        line.source.widthM = 'default';
+      }
     }
   }
 
@@ -153,6 +173,8 @@
     const id = String(plmId || '').trim();
     if (plmKey(id) !== plmKey(calc.plmId)) {
       calc.styleId = '';
+      calc.block = emptyBlock();
+      calc.setGroup = null;
       applyFabrics(calc, []);
     }
     calc.plmId = id;
@@ -174,43 +196,145 @@
       case 'CORENECTUM_API_TOKEN_INVALID': return M('PLM oturumu hazır değil; kurumsal oturum yenilenince tekrar deneyin.', 'The PLM session is not ready; try again once the corporate sign-in refreshes.');
       case 'CORENECTUM_API_TIMEOUT':
       case 'CORENECTUM_API_NETWORK_ERROR': return M('PLM’e ulaşılamadı. VPN veya kurumsal ağ bağlantısını kontrol edin.', 'PLM could not be reached. Check the VPN or corporate network connection.');
-      case 'PLM_BOM_STYLE_MISMATCH': return M('PLM başka bir modelin verisini döndürdü; hesap yapılmadı.', 'PLM returned another model’s data; nothing was calculated.');
+      case 'PLM_BOM_STYLE_MISMATCH':
+      case 'PLM_STYLE_MISMATCH': return M('PLM başka bir modelin verisini döndürdü; hesap yapılmadı.', 'PLM returned another model’s data; nothing was calculated.');
+      case 'PLM_STYLE_NOT_FOUND': return M('Model PLM listesinde bulunamadı.', 'The model was not found in the PLM list.');
+      case 'PLM_STYLE_AMBIGUOUS': return M('PLM ID birden çok modele eşleşti; otomatik seçim yapılmadı.', 'The PLM ID matched several models; none was chosen automatically.');
       default: {
         const suffix = code ? ` (${code})` : fallback ? ` (${fallback})` : '';
         return M(`PLM verisi alınamadı${suffix}`, `PLM data could not be retrieved${suffix}`);
       }
     }
   }
+  const postJson = (url, body) => fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(window.BL_CLIENT_ID ? { 'X-Client-Id': window.BL_CLIENT_ID } : {}) },
+    body: JSON.stringify(body),
+  });
+  const chartCounts = calc => M(`${calc.chart.poms.length} ölçü, ${calc.chart.sizes.length} beden`, `${calc.chart.poms.length} measurements, ${calc.chart.sizes.length} sizes`);
+  const blockLabel = calc => (calc.block.name ? ` (${calc.block.name})` : '');
+  function useBlockChart(calc) {
+    setChart(calc, calc.block.chart, 'block');
+    const counts = chartCounts(calc);
+    setStatus(calc, 'warn', M(`Model ölçü tablosu yok · blok kalıp ölçüsü kullanılıyor${blockLabel(calc)} · ${counts.tr}`, `No style measurement chart · using the block pattern measurements${blockLabel(calc)} · ${counts.en}`));
+  }
+
   async function fetchPlm(calc) {
     if (calc.busy) return;
     const plmId = calc.plmInput.trim();
     if (!plmId) return setStatus(calc, 'error', M('Önce PLM ID girin.', 'Enter a PLM ID first.'));
     if (!window.SERVER_BACKED) return setStatus(calc, 'error', M('PLM bağlantısı için Buyer Log sunucusu gerekli.', 'The Buyer Log server is required for the PLM connection.'));
     calc.busy = true;
+    let next = '';
     setStatus(calc, 'busy', M('PLM’den ölçü tablosu ve kumaşlar alınıyor…', 'Getting the measurement chart and fabrics from PLM…'));
     try {
-      const response = await fetch('/api/fabric-consumption/plm-inputs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(window.BL_CLIENT_ID ? { 'X-Client-Id': window.BL_CLIENT_ID } : {}) },
-        body: JSON.stringify({ plmId }),
-      });
+      // Aynı model yeniden istenince doğrulanmış styleId gider; sunucu yine PLM koduyla eşleştirir.
+      const styleId = plmKey(plmId) === plmKey(calc.plmId) ? calc.styleId : '';
+      const response = await postJson('/api/fabric-consumption/plm-inputs', { plmId, ...(styleId ? { styleId } : {}) });
       const data = await response.json().catch(() => ({}));
       if (!calcs.includes(calc)) return;
       if (!response.ok) { setStatus(calc, 'error', plmErrorText(data.code, data.error)); return; }
-      setIdentity(calc, String(data.plmId || plmId));
+      if (data.kind === 'set') {
+        // Takımdan açılan parça yine takım dönerse ikinci kez açılmaz (döngü yok).
+        if (calc.setGroup && plmKey(plmId) === plmKey(calc.plmId)) { setStatus(calc, 'error', M('Takım parçası PLM’de yine takım kodu olarak görünüyor; açılmadı.', 'The set piece shows up as a set code again in PLM; it was not opened.')); return; }
+        next = openSet(calc, data) ? 'fetch' : '';
+        return;
+      }
+      setIdentity(calc, String(data.plmId || plmId), data.styleName);
+      if (String(data.styleId || '') !== calc.styleId) calc.block = emptyBlock();
       calc.styleId = String(data.styleId || '');
       applyFabrics(calc, data.fabrics);
       if (data.chart) {
         setChart(calc, data.chart, 'plm');
-        setStatus(calc, 'ok', M(`PLM’den alındı · ${calc.chart.poms.length} ölçü, ${calc.chart.sizes.length} beden`, `Taken from PLM · ${calc.chart.poms.length} measurements, ${calc.chart.sizes.length} sizes`));
+        const counts = chartCounts(calc);
+        setStatus(calc, 'ok', M(`PLM’den alındı · ${counts.tr}`, `Taken from PLM · ${counts.en}`));
+      } else if (calc.block.state === 'ready') {
+        useBlockChart(calc);
       } else {
         calc.chart = null;
-        setStatus(calc, 'error', M('PLM’de bu model için ölçü tablosu yok. Takım koduysa parçaların PLM ID’lerini ayrı ayrı girin; ya da PLM Excel ölçü dışa aktarımını seçin.', 'PLM has no measurement chart for this model. If this is a set code, enter each piece’s PLM ID separately, or choose the PLM measurement Excel export.'));
+        calc.chartSource = '';
+        next = 'block';
       }
     } catch (error) {
       if (calcs.includes(calc)) setStatus(calc, 'error', plmErrorText('', error && error.message));
     } finally {
       calc.busy = false;
+      if (calcs.includes(calc)) {
+        rebuild(calc);
+        if (next === 'fetch') void fetchPlm(calc);
+        if (next === 'block') void loadBlock(calc);
+      }
+    }
+  }
+
+  /* Takım kodu: ölçü ve BOM parçalardadır. Bu pencere ilk parçayı, yeni
+     pencereler diğer parçaları açar; hepsi kıyasa girer ve kıyasta takım
+     toplamı görünür. Açılmış parça penceresi yenisini açtırmaz. */
+  function openSet(calc, data) {
+    const children = Array.isArray(data.children) ? data.children.filter(child => child && child.plmId) : [];
+    if (!children.length) return false;
+    const group = { plmId: String(data.plmId || ''), name: String(data.styleName || ''), count: children.length };
+    const [first, ...rest] = children;
+    setIdentity(calc, String(first.plmId), first.styleName);
+    calc.styleId = String(first.styleId || '');
+    calc.setGroup = group;
+    calc.inCompare = true;
+    calc.chart = null;
+    calc.chartSource = '';
+    let skipped = 0;
+    for (const child of rest) {
+      const existing = calcs.find(item => plmKey(item.plmId) === plmKey(child.plmId));
+      if (existing) {
+        existing.setGroup = group;
+        existing.inCompare = true;
+        continue;
+      }
+      if (calcs.length >= MAX_WINDOWS) { skipped += 1; continue; }
+      const part = newCalc({ plmId: child.plmId, modelName: child.styleName, styleId: child.styleId, setGroup: group });
+      part.inCompare = true;
+      openCalc(part, { fetch: true });
+    }
+    setStatus(calc, 'busy', M(`Takım kodu ${group.plmId}: ${children.length} parça ayrı pencerelerde açılıyor…`, `Set code ${group.plmId}: opening ${children.length} pieces in separate windows…`));
+    if (skipped) window.showToast?.(T(`${skipped} parça açılmadı: en fazla ${MAX_WINDOWS} hesap açık olabilir.`, `${skipped} pieces were not opened: at most ${MAX_WINDOWS} calculations can be open.`));
+    if (calcs.filter(item => item.inCompare).length >= 2) openCompare();
+    refreshAll();
+    return true;
+  }
+
+  /* Blok kalıp ölçüsü (yedek). Model tablosu yoksa tablonun yerine geçer;
+     varsa motor yalnız eksik kalan hücreleri ondan doldurur. Pencere başına
+     ve model başına bir kez istenir. */
+  async function loadBlock(calc) {
+    if (calc.block.state !== 'idle' || !calc.styleId || !calc.plmId || !window.SERVER_BACKED) return;
+    const key = `${plmKey(calc.plmId)}:${calc.styleId}`;
+    const replace = !calc.chart;
+    calc.block = { ...emptyBlock(), state: 'loading', key };
+    if (replace) setStatus(calc, 'busy', M('PLM’de model ölçü tablosu yok; blok kalıp ölçüsü aranıyor…', 'PLM has no style measurement chart; looking up the block pattern measurements…'));
+    else update(calc);
+    const noChart = M('PLM’de bu model için ne ölçü tablosu ne de blok kalıp ölçüsü var. Takım koduysa parçaların PLM ID’lerini girin; ya da PLM Excel ölçü dışa aktarımını seçin.', 'PLM has neither a measurement chart nor block pattern measurements for this model. For a set code, enter the pieces’ PLM IDs, or choose the PLM measurement Excel export.');
+    try {
+      const response = await postJson('/api/fabric-consumption/block-chart', { plmId: calc.plmId, styleId: calc.styleId });
+      const data = await response.json().catch(() => ({}));
+      if (!calcs.includes(calc) || calc.block.key !== key) return;
+      if (!response.ok) {
+        calc.block = { ...emptyBlock(), state: 'error', key };
+        if (replace) setStatus(calc, 'error', plmErrorText(data.code, data.error));
+        return;
+      }
+      const name = String((data.block && (data.block.name || data.block.id)) || '');
+      if (!data.chart) {
+        calc.block = { ...emptyBlock(), state: 'none', name, key };
+        if (replace) setStatus(calc, 'error', noChart);
+        return;
+      }
+      calc.block = { state: 'ready', chart: engine.normalizeChart(data.chart), name, key };
+      if (!calc.chart) useBlockChart(calc);
+    } catch (error) {
+      if (calcs.includes(calc) && calc.block.key === key) {
+        calc.block = { ...emptyBlock(), state: 'error', key };
+        if (replace) setStatus(calc, 'error', plmErrorText('', error && error.message));
+      }
+    } finally {
       if (calcs.includes(calc)) rebuild(calc);
     }
   }
@@ -562,6 +686,14 @@
       );
       section.append(note);
     }
+    const unknown = calc.fabrics.filter(item => !item.construction);
+    if (unknown.length) {
+      const names = unknown.map(item => `${item.name || item.categoryName || item.componentCode || '—'} (${item.typeName || '—'})`).join('; ');
+      section.append(h('p', 'fccHint isWarn', T(
+        `PLM’de türü tanınmayan kumaş (örme/dokuma değil): ${names}. Tahmin örme kumaş içindir; satırı kontrol edin.`,
+        `Fabric with an unrecognised type in PLM (neither knit nor woven): ${names}. The estimate is for knitted fabric; check the line.`,
+      )));
+    }
     const woven = calc.fabrics.some(item => item.construction === 'woven');
     if (woven) section.append(h('p', 'fccHint isWarn', T('BOM’da dokuma kumaş var; model yalnız örme ile sınandı.', 'The BOM has woven fabric; the model was only tested on knits.')));
     return section;
@@ -574,7 +706,16 @@
     return section;
   }
 
-  function errorText(result) {
+  function blockNote(calc) {
+    switch (calc.block.state) {
+      case 'loading': return M(' Blok kalıp ölçüsü aranıyor…', ' Looking up the block pattern measurements…');
+      case 'ready': return M(' Blok kalıp ölçüsünde de yok.', ' Not in the block pattern measurements either.');
+      case 'none': return M(' Modelin blok kalıp ölçüsü yok.', ' The style has no block pattern measurements.');
+      case 'error': return M(' Blok kalıp ölçüsü alınamadı.', ' The block pattern measurements could not be retrieved.');
+      default: return M('', '');
+    }
+  }
+  function errorText(result, calc) {
     switch (result.error) {
       case 'noChart': return T('Ölçü tablosunu PLM’den alın ya da PLM Excel ölçü dışa aktarımını seçin.', 'Get the measurement chart from PLM or choose the PLM measurement Excel export.');
       case 'family': return T('Ürünün üst mü alt mı olduğunu seçin.', 'Choose whether the product is a top or a bottom.');
@@ -583,13 +724,16 @@
       case 'missingMeasurements': {
         const list = result.missing.slice(0, 6).map(item => `${item.code} (${item.size})`).join(', ');
         const more = result.missing.length > 6 ? ` +${result.missing.length - 6}` : '';
-        return T(`Ölçü tablosunda eksik ölçü: ${list}${more}. Eksik ölçü sıfır sayılmaz.`, `Missing measurements in the chart: ${list}${more}. A missing measurement is not counted as zero.`);
+        const note = calc.chartSource === 'block' ? M('', '') : blockNote(calc);
+        return T(`Ölçü tablosunda eksik ölçü: ${list}${more}. Eksik ölçü sıfır sayılmaz.${note.tr}`, `Missing measurements in the chart: ${list}${more}. A missing measurement is not counted as zero.${note.en}`);
       }
       default: return T('Hesaplanamadı.', 'Could not be calculated.');
     }
   }
-  function warningText(item) {
+  function warningText(item, calc) {
     switch (item.code) {
+      case 'blockChart': return T(`Modelin ölçü tablosu yok; blok kalıp ölçüsü kullanıldı${blockLabel(calc)}. Tahmin modeli blok ölçüsüyle sınanmadı; aralık geniş (±%15).`, `The style has no measurement chart; the block pattern measurements were used${blockLabel(calc)}. The estimate model was not tested on block measurements; the range is wide (±15%).`);
+      case 'blockFill': return T(`Modelde eksik ölçüler blok kalıptan alındı${blockLabel(calc)}: ${item.detail}. Aralık geniş (±%15).`, `Measurements missing on the style were taken from the block pattern${blockLabel(calc)}: ${item.detail}. The range is wide (±15%).`);
       case 'defaultAssortment': return T('Asorti varsayılan (9y-10y … 14y-15y eşit). Gerçek asortiyi girin; yalnız baz bedenle hesap yaklaşık %15 eksik çıkar.', 'Default assortment (9y-10y … 14y-15y, equal). Enter the real assortment; the base size alone comes out about 15% low.');
       case 'sleeveless': return T('Kolsuz model: sınamada yaklaşık %9 eksik tahmin görüldü.', 'Sleeveless model: estimates ran about 9% low in testing.');
       case 'layered': return T('Katmanlı kol: sınamada yaklaşık %9 fazla tahmin görüldü.', 'Layered sleeve: estimates ran about 9% high in testing.');
@@ -608,9 +752,11 @@
     calc.lastResult = result;
     section.replaceChildren();
     if (!result.ok) {
-      section.append(h('p', calc.chart ? 'fccHint isWarn' : 'fccHint', errorText(result)));
+      section.append(h('p', calc.chart ? 'fccHint isWarn' : 'fccHint', errorText(result, calc)));
       renderDock();
       renderCompare();
+      // Eksik ölçü: blok kalıp ölçüsü bir kez istenir; gelince hesap yeniden yapılır.
+      if (result.error === 'missingMeasurements' && calc.chartSource !== 'block' && calc.block.state === 'idle') void loadBlock(calc);
       return;
     }
     const total = h('p', 'fccTotal');
@@ -651,7 +797,7 @@
     section.append(total, table);
     if (result.warnings.length) {
       const list = h('ul', 'fccWarnings');
-      for (const item of result.warnings) list.append(h('li', '', warningText(item)));
+      for (const item of result.warnings) list.append(h('li', '', warningText(item, calc)));
       section.append(list);
     }
     section.append(perSizeDetails(calc, result));
@@ -693,16 +839,52 @@
   }
 
   /* ---------- kıyas ve şerit ---------- */
+  /* Takım toplamı: kıyastaki parçaların sonuçlarının toplamı. Bir parçada
+     hesaplanamayan satır toplamı boş bırakır (eksik sıfır sayılmaz); parçada
+     hiç olmayan satır (ör. ribanasız alt) sıfırdır. */
+  function setTotals(list) {
+    const groups = new Map();
+    for (const calc of list) {
+      if (!calc.setGroup) continue;
+      const key = plmKey(calc.setGroup.plmId);
+      if (!groups.has(key)) groups.set(key, { group: calc.setGroup, members: [] });
+      groups.get(key).members.push(calc);
+    }
+    return [...groups.values()].map(({ group, members }) => {
+      const results = members.map(calc => calc.lastResult);
+      const sum = pick => (results.every(result => result && result.ok && pick(result) != null) ? results.reduce((total, result) => total + pick(result), 0) : null);
+      const lines = LINE_IDS.map(id => {
+        if (!results.some(result => result && result.ok && result.lines.some(line => line.id === id))) return null;
+        const grams = sum(result => {
+          const line = result.lines.find(item => item.id === id);
+          return !line ? 0 : line.status === 'ok' ? line.grams : null;
+        });
+        return { id, status: grams == null ? 'needsInput' : 'ok', grams };
+      }).filter(Boolean);
+      return {
+        isSetTotal: true,
+        letter: 'Σ',
+        setGroup: group,
+        members,
+        plmId: group.plmId,
+        modelName: group.name,
+        family: 'set',
+        lastResult: { ok: results.every(result => result && result.ok), lines, total: sum(result => result.total), totalLow: sum(result => result.totalLow), totalHigh: sum(result => result.totalHigh) },
+      };
+    });
+  }
   function compareRows(list) {
     const first = list[0] && list[0].lastResult;
     const lineGrams = (result, id) => {
       const line = result && result.ok && result.lines.find(item => item.id === id);
       return line && line.status === 'ok' ? line.grams : null;
     };
+    const sets = list.some(calc => calc.setGroup);
     return [
-      [T('Model', 'Model'), calc => title(calc)],
+      [T('Model', 'Model'), calc => (calc.isSetTotal ? T(`Takım toplamı${calc.modelName ? ` · ${calc.modelName}` : ''}`, `Set total${calc.modelName ? ` · ${calc.modelName}` : ''}`) : title(calc))],
       ['PLM ID', calc => calc.plmId || '—'],
-      [T('Ürün', 'Product'), calc => familyLabel(calc.family)],
+      ...(sets ? [[T('Takım', 'Set'), calc => (calc.isSetTotal ? T(`${calc.members.length}/${calc.setGroup.count} parça`, `${calc.members.length}/${calc.setGroup.count} pieces`) : calc.setGroup ? calc.setGroup.plmId : '—')]] : []),
+      [T('Ürün', 'Product'), calc => (calc.isSetTotal ? T('Takım', 'Set') : familyLabel(calc.family))],
       [T('Pastal adedi', 'Marker garments'), calc => (calc.lastResult && calc.lastResult.ok ? fmt(calc.lastResult.markerCount) : '—')],
       ...LINE_IDS.map(id => [`${lineLabel(id)} g`, calc => fmt(lineGrams(calc.lastResult, id))]),
       [T('Toplam g/adet', 'Total g/garment'), calc => fmt(calc.lastResult && calc.lastResult.ok ? calc.lastResult.total : null)],
@@ -710,7 +892,7 @@
       [T(`Fark (${list[0] ? list[0].letter : ''})`, `Difference (${list[0] ? list[0].letter : ''})`), calc => {
         const base = first && first.ok ? first.total : null;
         const value = calc.lastResult && calc.lastResult.ok ? calc.lastResult.total : null;
-        if (!base || value == null || calc === list[0]) return '—';
+        if (!base || value == null || calc === list[0] || calc.isSetTotal) return '—';
         const delta = (value / base - 1) * 100;
         return `${delta > 0 ? '+' : ''}${fmt(delta, 1)}%`;
       }],
@@ -726,9 +908,15 @@
       compare.body.replaceChildren(h('p', 'fccHint', T('Kıyas için en az iki hesabı pencere başlığındaki tablo düğmesiyle ekleyin.', 'Add at least two calculations with the table button in their window header.')));
       return;
     }
+    const columns = [...list, ...setTotals(list)];
     const table = h('table', 'miniTable fccOut');
     const head = h('tr');
-    head.append(h('th'), ...list.map(calc => { const th = h('th', '', calc.letter); th.scope = 'col'; return th; }));
+    head.append(h('th'), ...columns.map(calc => {
+      const th = h('th', '', calc.letter);
+      th.scope = 'col';
+      if (calc.isSetTotal) th.title = T(`Takım ${calc.plmId} toplamı`, `Set ${calc.plmId} total`);
+      return th;
+    }));
     const thead = h('thead');
     thead.append(head);
     const tbody = h('tbody');
@@ -736,7 +924,7 @@
       const row = h('tr');
       const name = h('th', '', label);
       name.scope = 'row';
-      row.append(name, ...list.map(calc => h('td', '', value(calc))));
+      row.append(name, ...columns.map(calc => h('td', '', value(calc))));
       tbody.append(row);
     }
     table.append(thead, tbody);

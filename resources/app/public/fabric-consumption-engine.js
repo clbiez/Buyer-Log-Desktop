@@ -32,6 +32,7 @@
   // Bu oturumun pastal verisinde en sık beden aralığı 9y-10y … 14y-15y. Yalnız
   // baz bedenle hesap ~%15 eksik çıkar; varsayılan asla tek beden değildir.
   const DEFAULT_AGE_RANGE = Object.freeze([9, 14]);
+  const MAX_BLOCK_FILL_ROUNDS = 200;
 
   const finite = value => typeof value === 'number' && Number.isFinite(value);
   const toNumber = value => {
@@ -297,9 +298,53 @@
        assortment: { beden: adet }, assortmentIsDefault: boolean,
        structure: { ribSeparate, bagSeparate, layered, patternMatching },
        lines: { main: { gsm, widthM, fire, extraGrams }, rib?, bag? },
-     } */
+       chartSource?: 'block'   — tablo modelin değil blok kalıbın ölçüsü,
+       blockChart?: ölçü tablosu — modelde eksik kalan hücrelerin yedeği,
+     }
+     Blok kalıp ölçüsü kalibrasyonda kullanılmadı: kullanılırsa uyarı ve zayıf
+     aralık (±%15) gelir. Yedek yalnız hesabın gerçekten eksik bulduğu hücreyi
+     doldurur; modelde olan ölçü ve seçim kuralları (kol boyu, paça) değişmez. */
   function estimate(input) {
-    const chart = input && input.chart;
+    let result = estimateOnce(input, input && input.chart, []);
+    const block = input && input.blockChart;
+    if (!block || input.chartSource === 'block' || result.ok || result.error !== 'missingMeasurements') return result;
+    const blockMap = indexChart(block).map;
+    let chart = input.chart;
+    const filled = [];
+    for (let round = 0; round < MAX_BLOCK_FILL_ROUNDS && !result.ok && result.error === 'missingMeasurements'; round += 1) {
+      const next = fillFromBlock(chart, blockMap, result.missing, filled);
+      if (!next) break;
+      chart = next;
+      result = estimateOnce(input, chart, filled);
+    }
+    if (!result.ok && filled.length) result.blockFilled = filled.slice();
+    return result;
+  }
+
+  /* Eksik hücreyi ({ code: 'W39g|W40', size }) blok kalıptan doldurur: ilk
+     seçenekten değeri olan alınır. Satır modelde varsa yalnız o beden hücresi,
+     yoksa yalnız o hücreyi taşıyan yeni satır eklenir. Dolduracak bir şey
+     yoksa null. */
+  function fillFromBlock(chart, blockMap, missing, filled) {
+    const poms = chart.poms.map(pom => ({ ...pom, values: { ...(pom.values || {}) } }));
+    let changed = false;
+    for (const item of missing) {
+      const code = String(item.code).split('|').find(option => {
+        const values = blockMap.get(option);
+        return values && toNumber(values[item.size]);
+      });
+      if (!code) continue;
+      const value = toNumber(blockMap.get(code)[item.size]);
+      const row = poms.find(pom => cleanCode(pom.code) === code);
+      if (row) row.values[item.size] = value;
+      else poms.push({ key: `block:${code}`, code, name: '', values: { [item.size]: value } });
+      if (!filled.some(entry => entry.code === code && entry.size === item.size)) filled.push({ code, size: item.size });
+      changed = true;
+    }
+    return changed ? { ...chart, poms } : null;
+  }
+
+  function estimateOnce(input, chart, blockFilled) {
     const family = input && input.family;
     if (!chart || !Array.isArray(chart.poms) || !chart.poms.length) return { ok: false, error: 'noChart' };
     if (family !== 'top' && family !== 'bottom') return { ok: false, error: 'family' };
@@ -351,10 +396,13 @@
     if (structure.layered) warnings.push({ code: 'layered' });
     if (structure.patternMatching) warnings.push({ code: 'patternMatching' });
     if (input.assortmentIsDefault) warnings.push({ code: 'defaultAssortment' });
+    if (input.chartSource === 'block') warnings.push({ code: 'blockChart' });
+    const blockUsed = blockFilled.filter(entry => used.has(entry.code));
+    if (blockUsed.length) warnings.push({ code: 'blockFill', detail: blockUsed.map(entry => `${entry.code} (${entry.size})`).join(', '), cells: blockUsed.slice() });
     if (!sizes.every(size => sizeAge(size) != null)) warnings.push({ code: 'outsideCalibration' });
     const duplicateUsed = [...indexed.duplicates].filter(code => used.has(code));
     if (duplicateUsed.length) warnings.push({ code: 'duplicatePom', detail: duplicateUsed.join(', ') });
-    const weak = warnings.some(item => ['sleeveless', 'layered', 'patternMatching', 'defaultAssortment', 'outsideCalibration', 'duplicatePom'].includes(item.code));
+    const weak = warnings.some(item => ['sleeveless', 'layered', 'patternMatching', 'defaultAssortment', 'outsideCalibration', 'duplicatePom', 'blockChart', 'blockFill'].includes(item.code));
     const band = weak ? CONSTANTS.band.weak : CONSTANTS.band[family];
 
     const lines = [];
