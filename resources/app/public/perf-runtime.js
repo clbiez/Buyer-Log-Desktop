@@ -189,6 +189,9 @@
     /* PLM Kartı ve "PLM koduyla ekle": yalnız sağ tık / PLM SYNC menüsünden
        açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
     plmStyleCard:['plm-card-engine.js?rev=1','plm-style-card.js?rev=1'],
+    /* PLM Sezon Hunisi: yalnız Koleksiyon › Araçlar menüsünden açılınca yüklenir.
+       Saf motor görünümden ÖNCE gelir. */
+    plmSeasonFunnel:['plm-season-funnel-engine.js?rev=1','plm-season-funnel.js?rev=1'],
     /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
        sırasında yüklenir. */
     plmLicense:['plm-license-resolver.js?rev=1'],
@@ -228,7 +231,7 @@
     excelImport:['excel-import.css'],presentationStudio:['presentation-studio.css'],dataManagement:['data-maintenance.css','data-management.css'],
     mbExFactoryCalculator:['mb-ex-factory-calculator.css'],
     fabricConsumptionCalculator:['fabric-consumption-calculator.css'],
-    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],
+    userManagement:['user-management.css'],exceptionInbox:['exception-inbox.css'],bomControl:['bom-control.css'],plmStyleCard:['plm-style-card.css'],plmSeasonFunnel:['plm-season-funnel.css'],
   };
   const featureViews={
     openCosting:'#view-opencosting',automations:'#view-automations',lfl:'#view-lfl',

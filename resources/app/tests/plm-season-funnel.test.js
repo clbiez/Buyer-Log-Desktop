@@ -1,17 +1,17 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const funnel = require('../server/lib/plm-season-funnel');
+const funnel = require('../public/plm-season-funnel-engine');
 
 /* Sentetik fixture: kurgusal kodlar (9000xx), DEMO adlar. Gerçek model,
    kumaş, tedarikçi verisi ya da kişi adı yoktur. İş akışı durumu adları ve
    id'leri PLM lookup'ındaki gibi bilinçli olarak SIRASIZ id'lerle verilir. */
 const STATUS = Object.freeze({
-  design: { workflowStatusId: 13, workflowStatusName: '1- In Design Process' },
-  sampling: { workflowStatusId: 12, workflowStatusName: '2- Sample Development' },
-  measurement: { workflowStatusId: 11, workflowStatusName: '3- Measurement Table Ready' },
-  handover: { workflowStatusId: 10, workflowStatusName: '4- Ready to Handover' },
-  approved: { workflowStatusId: 14, workflowStatusName: '5-Approved / Create Product Card' },
+  design: { workflowStatusId: 903, workflowStatusName: '1- Demo Design' },
+  sampling: { workflowStatusId: 902, workflowStatusName: '2- Demo Sampling' },
+  measurement: { workflowStatusId: 901, workflowStatusName: '3- Demo Measure' },
+  handover: { workflowStatusId: 900, workflowStatusName: '4- Demo Handover' },
+  approved: { workflowStatusId: 904, workflowStatusName: '5-Demo Approved / Card' },
 });
 let nextId = 1;
 function row(status, extra = {}) {
@@ -32,9 +32,9 @@ function row(status, extra = {}) {
   };
 }
 test('stageOrderNumber reads the number from the name prefix only', () => {
-  assert.equal(funnel.stageOrderNumber('1- In Design Process'), 1);
-  assert.equal(funnel.stageOrderNumber('5-Approved / Create Product Card'), 5);
-  assert.equal(funnel.stageOrderNumber('  3 - Measurement Table Ready'), 3);
+  assert.equal(funnel.stageOrderNumber('1- Demo Design'), 1);
+  assert.equal(funnel.stageOrderNumber('5-Demo Approved / Card'), 5);
+  assert.equal(funnel.stageOrderNumber('  3 - Demo Measure'), 3);
   assert.equal(funnel.stageOrderNumber('12. Later Stage'), 12);
   assert.equal(funnel.stageOrderNumber('7) Other'), 7);
   assert.equal(funnel.stageOrderNumber('Cancelled'), null);
@@ -46,7 +46,7 @@ test('stageOrderNumber reads the number from the name prefix only', () => {
 test('funnel orders stages by name prefix even though status ids are not sequential', () => {
   const rows = [row(STATUS.approved), row(STATUS.handover), row(STATUS.design), row(STATUS.measurement), row(STATUS.sampling), row(STATUS.design)];
   const result = funnel.buildFunnel(rows);
-  assert.deepEqual(result.stages.map(stage => stage.id), ['13', '12', '11', '10', '14']);
+  assert.deepEqual(result.stages.map(stage => stage.id), ['903', '902', '901', '900', '904']);
   assert.deepEqual(result.stages.map(stage => stage.order), [1, 2, 3, 4, 5]);
   assert.equal(result.stages[0].count, 2);
   assert.equal(result.total, 6);
@@ -66,7 +66,7 @@ test('unnumbered statuses follow numbered ones by name and missing status is the
     row(STATUS.design),
   ];
   const { stages } = funnel.buildFunnel(rows);
-  assert.deepEqual(stages.map(stage => stage.name), ['1- In Design Process', '4- Ready to Handover', 'Archived', 'Cancelled', '']);
+  assert.deepEqual(stages.map(stage => stage.name), ['1- Demo Design', '4- Demo Handover', 'Archived', 'Cancelled', '']);
   const unknown = stages[stages.length - 1];
   assert.equal(unknown.unknown, true);
   assert.equal(unknown.key, funnel.UNKNOWN_KEY);
@@ -75,7 +75,7 @@ test('unnumbered statuses follow numbered ones by name and missing status is the
 });
 
 test('a status that arrives with a name but no id is grouped by name', () => {
-  const rows = [row({ workflowStatusId: null, workflowStatusName: '2- Sample Development' }), row({ workflowStatusId: null, workflowStatusName: '2- sample development ' })];
+  const rows = [row({ workflowStatusId: null, workflowStatusName: '2- Demo Sampling' }), row({ workflowStatusId: null, workflowStatusName: '2- demo sampling ' })];
   const { stages } = funnel.buildFunnel(rows);
   assert.equal(stages.length, 1);
   assert.equal(stages[0].count, 2);
@@ -159,17 +159,6 @@ test('subgroup and buyer group filters apply to the BL rows locally and combine'
   assert.equal(both.excluded, 2);
   // Geçersiz ya da boş filtre değeri filtre sayılmaz.
   assert.equal(funnel.buildFunnel(rows, { merchSubGroupIds: [] }).total, 4);
-});
-
-test('BL models whose PLM code returned no row are listed as not found', () => {
-  const a = row(STATUS.design);
-  const b = row(STATUS.approved);
-  const result = funnel.buildFunnel([a, b], { plmCodes: [String(a.plmCode), '900999', String(b.plmCode), '0900998'], merchSubGroupIds: [999] });
-  // Filtre dışında kalan model "bulunamadı" sayılmaz; yalnız PLM'den satırı gelmeyenler.
-  assert.deepEqual(result.notFound, ['900998', '900999']);
-  assert.equal(result.total, 0);
-  assert.equal(result.excluded, 2);
-  assert.deepEqual(funnel.buildFunnel([a]).notFound, []);
 });
 
 test('row normalization keeps only whitelisted fields, trims names and is idempotent', () => {

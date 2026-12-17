@@ -5974,6 +5974,12 @@ require('./routes/plm-data-routes')(app, {
   upsertPlmStyleLinks,
   userAccess,
 });
+/* PLM Sezon Hunisi (Koleksiyon › Araçlar): BL modellerinin PLM iş akışı durumu. */
+require('./routes/plm-season-funnel-routes')(app, {
+  automationError,
+  express,
+  userAccess,
+});
 /* ===================================================================
    OAB (Order-Assortment-Budget) — Overview modülü.
    PASS'e (LC Waikiki intranet raporlama sistemi) bağlanıp
