@@ -299,6 +299,7 @@ yapılmaz (`untranslated`). Yazım yalnız `BLCollectionSpreadsheetBridge.batchE
 | `POST /api/plm/style-card` | `{ plmCode \| styleId, fresh, language }` | `{ ok, card, styleLinks }` — kayıtlı styleId eskimişse PLM koduyla yeniden çözülür; `fresh` denetim kaydı `PLM_STYLE_CARD_REFRESH` |
 | `GET /api/plm/license-characters` | `?licenseBrandId=&brandName=` | `{ ok, items: { id, name, displayName }[] }` |
 | `POST /api/plm/license/resolve` | `{ items: { plmId, styleId? }[] }` (en çok 100; istemci 10'ar gönderir) | `{ ok, results: { plmId, styleId, status, brand, character, token, error? }[], styleLinks }` — bağlantı kesilirse kalan modeller okunmaz |
+| `POST /api/plm/season-funnel` | `{ plmCodes: string[], fresh }` (en çok 2000) | `{ ok, requested, rows, notFound, ambiguous, unreadable, errors, requests, fetchedAt }` — ayrı dosya `plm-season-funnel-routes.js`, aynı alan yetkisi; bkz. §11 |
 
 Kumaş route'ları ayrı dosyadadır (`plm-fabric-routes.js`), bkz. §10.
 
@@ -470,3 +471,40 @@ Grup: `{ materialId, code, name, category, gsm, composition, models[], modelCoun
 Sarfiyat aracının `fabricLines` (`server/lib/corenectum-bom-api.js`) kumaş satırını
 ayrıca `mainCategoryName` Knit/Woven ile süzer; iki tanımın tek yerde birleşmesi
 (`isMaterialRow` / `materialIdOf`) sarfiyat tarafının işidir.
+
+## 11 · Sezon Hunisi (Koleksiyon › Araçlar)
+
+BL'deki modellerin PLM iş akışı durumuna göre dağılımı. Tek mod: **BL'deki modellerim**
+(Koleksiyon'da seçili satırlar, seçim yoksa görünen satırlar; kimlik kanonik `plmId`).
+PLM'de tüm sezonu tarayan mod yoktur. PLM'ye yalnız okuma yapılır;
+`ReportBuilder/RunStyleReport` kullanılmaz.
+
+| katman | dosya | görev |
+|---|---|---|
+| saf motor (UMD) | `public/plm-season-funnel-engine.js` | `coreId`, satır beyaz listesi (`normalizeFunnelRow`), kapsam doğrulama (`validateFunnelScope`: en çok 2000 kod), `buildFunnel`, `modelsFor`, `filterOptions`. İstemci ve sunucu aynı kuralı kullanır. |
+| sunucu servisi | `server/lib/plm-season-funnel-service.js` | `loadFunnelRows(api, { plmCodes }, { fresh, signal })` |
+| route | `server/routes/plm-season-funnel-routes.js` | `POST /api/plm/season-funnel`, `requireArea('koleksiyon')`; istemci bağlantıyı keserse okuma durur; yalnız `fresh` okuma `PLM_SEASON_FUNNEL_REFRESH` denetim kaydı yazar |
+| pencere | `public/plm-season-funnel.js` + `.css` | tembel özellik `plmSeasonFunnel` (perf-runtime) |
+
+**Okuma.** Kodlar 100'lük partilerle, sıralı şeritte `styleList` ile okunur:
+`filters:[{ column:'plmCode', operator:10, value:[…] }]`, `includeSetChildParts:true`,
+sayfa 200, parti başına en çok 5 sayfa. Her kod tek bir listeye düşer:
+- `rows`: tek styleId'li eşleşme.
+- `ambiguous`: koda birden çok styleId döndü; hunide yer almaz.
+- `notFound`: parti tam okundu, kod gelmedi.
+- `unreadable`: parti hata verdi ya da sayfa sınırına takıldı; "bulunamadı" sayılmaz.
+
+Token eksik/geçersiz ve iptal hataları okumayı durdurur. Diğer parti hataları
+`errors` listesine yalnız `{ code, message }` olarak girer (en çok 5).
+
+**Önbellek.** Ayrı önbellek yoktur: veri katmanının liste önbelleği (2 dk) kullanılır.
+"PLM'den yenile" `fresh:true` ile atlar. Kırılım (alt grup / sipariş aşaması) ve
+sezon, alt grup ve buyer grup filtreleri istemcide `buildFunnel` ile yeniden hesaplanır.
+Bu işlemler PLM'ye yeni çağrı yapmaz.
+
+**Aşama sırası.** İş akışı durum id'leri sıralı değildir. Sıra ad önekindeki sayıdan
+gelir (`"10 - …"`). Numarasız durumlar sonra, ada göre gelir; durumu olmayan modeller en sondadır.
+
+**Görsel.** Kategorik renk paleti kullanılmaz. Biçim aşama × kırılım matrisidir:
+aşama toplamı tek tonlu vurgu çubuğu, hücreler tıklanabilir sayılardır. Hücreye
+tıklayınca o hücrenin model listesi açılır (en çok 500 satır gösterilir).

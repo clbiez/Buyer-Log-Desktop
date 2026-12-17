@@ -18211,6 +18211,32 @@ async function openFabricConsumptionCalculator(opener){
     console.warn('Fabric consumption calculator:',error);
   }
 }
+/* PLM Sezon Hunisi (Koleksiyon › Araçlar): seçili satırlar, seçim yoksa görünen
+   (filtrelenmiş) satırlar; model kimliği kanonik plmId bağlamasıdır. Koleksiyon
+   satırları değiştirilmez; PLM'den yalnız okunur. */
+function plmSeasonFunnelScope(){
+  const selected=kolValidSelectedRows();
+  const rows=selected.length?selected:filteredKol();
+  const {value}=window.BLCanonicalFields;
+  const seen=new Set(),models=[];
+  for(const row of rows){
+    const plmId=String(value(row,'collection','plmId')??'').trim();
+    if(!plmId||seen.has(plmId))continue;
+    seen.add(plmId);
+    models.push({plmId});
+  }
+  return {scope:selected.length?'selected':'filtered',models};
+}
+async function openPlmSeasonFunnel(trigger){
+  try{
+    const {scope,models}=plmSeasonFunnelScope();
+    await window.BLPerf.ensureFeature('plmSeasonFunnel');
+    window.BLPlmSeasonFunnelWindow.open({models,scope,trigger});
+  }catch(error){
+    showToast(appLang==='en'?'The season funnel could not be opened.':'Sezon hunisi açılamadı.');
+    console.warn('PLM season funnel:',error);
+  }
+}
 function transitRuleDateLabel(rule){return `${rule&&rule.exfStart?fmtDate(rule.exfStart):'−∞'} – ${rule&&rule.exfEnd?fmtDate(rule.exfEnd):'+∞'}`;}
 function transitRuleMatchCount(rule){
   return ((state.cp&&state.cp.rows)||[]).filter(row=>isProductionStatus(row.STATUS)&&findTransitRule(row['Ex-factory'],row.Season,row.Country,row['Del. Type'],[rule])).length;
@@ -23171,6 +23197,15 @@ document.querySelectorAll('[data-fabric-consumption]').forEach(item=>{
     if(menu)menu.hidden=true;
     opener?.setAttribute('aria-expanded','false');
     void openFabricConsumptionCalculator(opener||item);
+  });
+});
+document.querySelectorAll('[data-plm-season-funnel]').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const menu=item.closest('.toolbarMoreMenu');
+    const opener=menu?.parentElement.querySelector('[aria-expanded]');
+    if(menu)menu.hidden=true;
+    opener?.setAttribute('aria-expanded','false');
+    void openPlmSeasonFunnel(opener||item);
   });
 });
 document.querySelectorAll('[data-mb-ex-factory]').forEach(item=>{

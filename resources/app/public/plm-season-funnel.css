@@ -1,0 +1,33 @@
+/* Buyer Log — PLM Sezon Hunisi (yalnız yerleşim ve geometri; renk/tipografi ui-components.css'tedir) */
+
+.psfModal{width:min(1240px,96vw);height:min(820px,92vh);max-height:92vh}
+.psfToolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ui-space-3);padding:var(--ui-space-2) var(--ui-space-4)}
+.psfToolbar:empty{display:none}
+.psfGroup,.psfField{display:flex;flex-direction:column;gap:4px;min-width:0}
+.psfField select{height:30px;min-width:160px;max-width:240px}
+.psfBody{display:flex;flex-direction:column;gap:var(--ui-space-2);flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ui-space-2) var(--ui-space-4)}
+/* Gövde tek kaydırma alanıdır: matris ve liste küçülüp kendi içinde satır gizlemez. */
+.psfBody>*{flex:0 0 auto}
+.psfLoading{display:grid;gap:var(--ui-space-2);max-width:420px}
+.psfNotice{display:grid;gap:4px}
+.psfNotice summary{cursor:pointer}
+.psfCodes{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;max-height:120px;overflow:auto}
+.psfHint{margin:0}
+.psfScroll{overflow-x:auto}
+.psfCaption{caption-side:top;text-align:left;padding:0 0 6px}
+.psfTable{width:auto;min-width:100%}
+.psfTable th:first-child{min-width:200px;max-width:280px;white-space:normal}
+.psfTable tbody :is(th,td){vertical-align:middle}
+.psfNum{text-align:right;white-space:nowrap}
+.psfHead{display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.psfTotalCell{min-width:220px}
+.psfTotal{display:grid;grid-template-columns:minmax(120px,1fr) auto;align-items:center;gap:8px;width:100%;min-height:28px;padding:2px 4px;text-align:right;cursor:pointer}
+.psfBar{display:block;height:10px;overflow:hidden}
+.psfBar>i{display:block;height:100%;width:var(--psf-w,0%);min-width:2px}
+.psfCell{min-width:36px;min-height:28px;padding:2px 6px;text-align:right;cursor:pointer}
+.psfList{display:flex;flex-direction:column;gap:6px;min-height:0}
+.psfListHead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2)}
+.psfListHead .cpaBtn{margin-left:auto}
+.psfModels td{vertical-align:top}
+
+@media(max-width:900px){.psfField select{min-width:0}.psfTotalCell{min-width:160px}.psfTotal{grid-template-columns:minmax(72px,1fr) auto}}
