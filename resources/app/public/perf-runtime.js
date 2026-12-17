@@ -185,7 +185,7 @@
     orderChecklists:['cp-rules-engine.js','order-checklists.js?rev=1','order-checklists-ui.js?rev=1'],
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
-    bomControl:['bom-control-engine.js?rev=1','bom-control.js?rev=1'],
+    bomControl:['plm-bom-control-engine.js?rev=1','bom-control.js?rev=2'],
     /* PLM Kartı ve "PLM koduyla ekle": yalnız sağ tık / PLM SYNC menüsünden
        açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
     plmStyleCard:['plm-card-engine.js?rev=1','plm-style-card.js?rev=1'],

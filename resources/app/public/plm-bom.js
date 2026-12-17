@@ -65,12 +65,12 @@
     } catch (_) { return {}; }
   }
   async function bomControlEngine() {
-    if (window.BLBomControlEngine) return window.BLBomControlEngine;
+    if (window.BLPlmBomControlEngine) return window.BLPlmBomControlEngine;
     try {
       // perf-runtime 'bomControl' özelliğiyle aynı dize: dosya tek kez yüklenir.
-      await window.BLPerf?._loadScript?.('bom-control-engine.js?rev=1');
+      await window.BLPerf?._loadScript?.('plm-bom-control-engine.js?rev=1');
     } catch (_) { /* işaretsiz liste gösterilir */ }
-    return window.BLBomControlEngine || null;
+    return window.BLPlmBomControlEngine || null;
   }
   async function renderFullBom(body, entry) {
     const full = Array.isArray(entry && entry.fullComponents) ? entry.fullComponents : [];
@@ -90,8 +90,8 @@
     /* Liste motoru beklemeden hemen çizilir (kategori gruplu, işaretsiz); motor
        ilk kez yükleniyorsa geldiğinde aynı bölüm işaret sütunuyla yenilenir. */
     body.appendChild(section);
-    drawFullBom(section, full, window.BLBomControlEngine || null);
-    if (!window.BLBomControlEngine) {
+    drawFullBom(section, full, window.BLPlmBomControlEngine || null);
+    if (!window.BLPlmBomControlEngine) {
       const engine = await bomControlEngine();
       if (engine && section.isConnected) drawFullBom(section, full, engine);
     }
