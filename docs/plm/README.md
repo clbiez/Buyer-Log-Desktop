@@ -316,7 +316,6 @@ yalnız aşağıdaki temel fetcher'ları çağırır (`tests/plm-measurement-rea
 | Katman | Dosya | Görev |
 |---|---|---|
 | Adaptör | `server/lib/plm-measurement-table.js` | Temel normalize çıktısını (`measurementDetail`, `patternMeasurementDetail`, `measurementInfo`, `patternWhereUsed`) ortak tablo biçimine indirir. `require`/ağ yok. |
-| Sarfiyat | `server/lib/corenectum-measurement-api.js` | `normalizeMeasurement` yanıtı kendisi çözmez: temel `measurementDetail` + bu adaptör, sonra sarfiyat motorunun çizelge biçimine çevirir. Ölçü yanıtının tek çözüm yeri temel + adaptördür. |
 | Fark | `public/plm-measurement-diff.js` | Saf UMD modül (`window.BLPlmMeasurementDiff` / `require`). Ağ, DOM, saat, dil bilmez. |
 | Route | `server/routes/plm-measurement-routes.js` | `requireAnyArea('koleksiyon','cp','orders')`. |
 | Pencere | `public/plm-measurement.js` | `BLPlmMeasurement.openForRow(row, moduleId)` / `openForPlm(plmCode, title)`. |
@@ -333,6 +332,17 @@ yalnız aşağıdaki temel fetcher'ları çağırır (`tests/plm-measurement-rea
 
 Pasif bedenler (`passiveProductSizeIds` / `isPassive`) ve `isDeleted` hücreler
 tabloya girmez; yalnız silinmiş hücrelerde görünen beden sütun olmaz.
+
+**Açık iş — ikinci ölçü normalizer'ı:** Sarfiyat (`server/lib/corenectum-measurement-api.js`
+→ `normalizeMeasurement`) aynı `GetStyleMeasurementDetail` yanıtını kendisi çözer.
+Temel + bu adaptörden geçirmek denendi: sarfiyat testleri değişmeden geçti, ama
+120 POM × 12 beden yanıtta çağrı başına süre 0,15 ms → ~1,0 ms çıktı (temel
+normalize ~0,54 ms + adaptör ~0,70 ms). Tekrarlanabilir gerileme olduğu için
+birleştirilmedi. Ortaklaştırmadan önce temel normalize ve adaptör maliyeti
+düşürülmeli ya da sarfiyat temelin önbellekli `measurementDetail` fetcher'ına
+taşınmalı (ağ yolu değişir; ayrı iş). Bilinen fark: sarfiyat normalizer'ı nesne
+biçimli `sizeColumns` gelirse `"[object Object]"` sütunu üretir ve toleransı
+işaretiyle taşır; canlı yanıtta sütunlar metin olduğundan bugün tetiklenmez.
 
 **Fark modülü imzası** (plm-pano carry-over dahil yeniden kullanım için):
 

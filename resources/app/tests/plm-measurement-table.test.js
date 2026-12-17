@@ -166,22 +166,3 @@ test('WhereUsed (şema varsayımı): tekilleştirme, styleId ya da plmCode, sayf
   assert.equal(table.whereUsedPage(noTotal, 1, 3).hasMore, false);
   assert.deepEqual(table.whereUsedPage(null, 1, 50), { items: [], total: null, pageNumber: 1, pageSize: 50, hasMore: false });
 });
-
-test('tek ölçü normalizer\'ı: sarfiyat çizelgesi temel + ortak adaptörden gelir; nesne sütun ve pasif beden sızmaz', () => {
-  const fabric = require('../server/lib/corenectum-measurement-api.js');
-  const source = require('node:fs').readFileSync(require.resolve('../server/lib/corenectum-measurement-api.js'), 'utf8');
-  assert.match(source, /require\('\.\/plm\/plm-fetchers'\)/);
-  assert.match(source, /require\('\.\/plm-measurement-table'\)/);
-  assert.doesNotMatch(source, /sizeValues|styleMeasurementSizeIsDeleted/, 'yanıt hücreleri ikinci kez çözülmez');
-
-  const result = fabric.normalizeMeasurement(fixture.styleDetail);
-  assert.equal(result.ok, true);
-  const expected = styleTable();
-  assert.equal(result.chart.baseSize, expected.baseSizeCode);
-  assert.deepEqual(result.chart.sizes, expected.sizeCodes, 'pasif ve yalnız silinmiş bedenler yok');
-  assert.ok(!result.chart.sizes.some(size => /object/i.test(size)), 'nesne biçimli sizeColumns kod olarak okunur');
-  assert.deepEqual(result.chart.poms.map(pom => [pom.key, pom.code]), expected.poms.map(pom => [pom.key.replace(/^smp:/, ''), pom.code]));
-  const a01 = result.chart.poms.find(pom => pom.code === 'A01');
-  assert.deepEqual(a01.values, Object.fromEntries(Object.entries(expected.poms.find(pom => pom.code === 'A01').values).map(([size, cell]) => [size, cell.value])));
-  assert.deepEqual(fabric.normalizeMeasurement({ data: { coreNectumResultData: { poms: [] } } }), { ok: false, error: 'noMeasurement' });
-});
