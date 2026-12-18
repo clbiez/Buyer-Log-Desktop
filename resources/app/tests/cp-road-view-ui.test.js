@@ -32,6 +32,14 @@ test('app-main wires the view to the current CP page and keeps Report and Road m
   assert.match(adapter, /ref:row=>lineKeyOfRow\(row\)/);
   assert.match(adapter, /identity:row=>\(\{orderCode:lineCodeOfRow\(row\),\.\.\.lineIdentity\(row\)\}\)/);
   assert.match(adapter, /canManageTemplate:\(\)=>window\.BLHasPermission\?\.\('manageBusinessRules'\)===true/);
+  // Model görseli: CP tablosunun satır kaynağı + ortak detay görseli (tembel yükleme, büyük önizleme).
+  // Yol her taş okumasında yeniden çizilir; tüm satırlardan görsel dizini kurmak bu yolda yasaktır.
+  assert.match(adapter, /imageHtml:cpRoadImageHtml,/);
+  const image = main.slice(main.indexOf('function cpRoadImageHtml(row){'), main.indexOf('function ensureCpRoadView(){'));
+  assert.match(image, /const \{modelId,colourCode,source\}=tableRowImageSource\(row\);/);
+  assert.match(image, /detailImageThumbHtml\(source,[^;]*allowEmpty:true\}\)/);
+  assert.doesNotMatch(image + view, /buildIndex|buildDetailImageIndex|BLDetailImages/);
+  assert.match(view, /html=adapter\.imageHtml\?\.\(row\)\|\|'';/);
   assert.match(main, /if\(tableKey==='cp'&&!window\.BLTableReportInline\.isActive\('cp'\)&&window\.BLCpRoadView\?\.isActive\(\)\)window\.BLCpRoadView\.setMode\(false\);/);
   assert.match(main, /if\(!api\.isActive\(\)&&window\.BLTableReportInline\?\.isActive\('cp'\)&&ensureTableReportAdapters\(\)\)window\.BLTableReportInline\.setMode\('cp',false\);/);
   // Sayfa aralığı (filtre / sıralama / sayfa) değişince yeniden çizilir; kayıtlı mod ilk CP çiziminde yüklenir.
@@ -45,7 +53,7 @@ test('live signals refresh milestones and the shared template without carrying v
   assert.match(main, /if\(changed\.has\('cpRoadTemplate'\)&&!liveSyncConnected\)window\.dispatchEvent\(new CustomEvent\('bl:cp-road-template-changed'\)\);/);
   // Ortak senkronla gelen kayıt 'orders' yenilemesiyle gelir: açık görünüm taşları yeniden okur.
   assert.match(main, /if\(window\.BLCpRoadView\?\.isActive\(\)\)window\.dispatchEvent\(new CustomEvent\('bl:cp-milestones-changed'\)\);/);
-  assert.match(view, /root\.addEventListener\('bl:cp-milestones-changed',\(\)=>\{if\(isActive\(\)\|\|editor\)invalidate\(\);\}\);/);
+  assert.match(view, /root\.addEventListener\('bl:cp-milestones-changed',\(\)=>\{if\(isActive\(\)\|\|pop\)invalidate\(\);\}\);/);
   assert.match(view, /root\.addEventListener\('bl:production-calendar-change',\(\)=>\{scopes\.clear\(\);schedule\(\);\}\);/);
 });
 
@@ -64,20 +72,29 @@ test('the view talks only to the CP Road routes and never stores milestone data 
   assert.match(view, /runtime\.assess\(country,iso,\{makers\}\)/);
 });
 
-test('editor saves only touched milestones against the freshly read server record', () => {
-  // Düzenleyici açılınca güncel kayıt okunur (karşılaştırma tabanı), taslak sıfırlanır.
-  assert.match(view, /try\{await readOne\(lane\);\}catch\(err\)/);
-  assert.match(view, /state\.loading=false;state\.draft=\{\};state\.touched\.clear\(\);state\.baseOf=\{\};renderEditor\(\);/);
-  // Yalnız dokunulan taş karşılaştırılır; değişmeyen değer gönderilmez.
-  assert.match(view, /if\(!state\.touched\.has\(id\)\|\|!state\.draft\[id\]\)continue;/);
-  assert.match(view, /if\(!editor\.touched\.has\(id\)\)return;/);
-  assert.match(view, /if\(JSON\.stringify\(check\.value\)!==contentOf\(id,base\)\)changes\[id\]=\{base,next:check\.value\};/);
-  // Taban ilk dokunuşta sabitlenir; canlı yenileme dokunulmuş taşın tabanını değiştirmez.
-  assert.match(view, /if\(!state\.touched\.has\(id\)\)\{state\.touched\.add\(id\);state\.baseOf\[id\]=\(cache\.get\(state\.ref\)\|\|\{\}\)\[id\]\|\|null;\}/);
-  assert.match(view, /const next=cleanRaw\(state\.draft\[id\]\),check=R\.validateEntry\(id,next\),base=state\.baseOf\[id\]\|\|null;/);
+test('on-graph editing writes one milestone against the record pinned when the box opened', () => {
+  // Taşa tıklama / Enter kutuyu açar; sürükleme yalnız düzenlenebilir taşta ve bırakınca kaydetmez.
+  assert.match(view, /if\(node\)\{openNode\(node\);return;\}/);
+  assert.match(view, /if\(event\.key!=='Enter'&&event\.key!==' '\)return;/);
+  assert.match(view, /\$\{movable\?' data-road-drag':''\}/);
+  assert.match(view, /void openPop\(state\.ref,state\.id,\{field:state\.field,from:state\.from,at:state\.at\},null\);/);
+  assert.doesNotMatch(view.slice(view.indexOf('function onDragEnd('), view.indexOf('function cancelDrag(')), /savePop|fetch\(/);
+  // Yolda boş yere tıklama o güne taş ekler; tıklama zaman penceresiyle değil tek seferlik yutulur.
+  assert.match(view, /if\(track&&track\.classList\.contains\('is-editable'\)&&lastAxis\)\{/);
+  assert.doesNotMatch(view, /suppressClickUntil/);
+  // Karşılaştırma tabanı kutu açılırken sabitlenir; canlı yenileme yalnız yazılmamış kutuyu tazeler.
+  assert.match(view, /try\{state\.base=await baseFor\(state\);\}/);
+  assert.match(view, /if\(pop\.mode==='edit'&&!pop\.dirty&&!pop\.saving&&cache\.has\(pop\.ref\)\)\{/);
+  // Yalnız bu taş gönderilir; değişmeyen değer gönderilmez.
+  assert.match(view, /const next=cleanRaw\(state\.draft\),check=R\.validateEntry\(state\.id,next\),base=state\.base\|\|null;/);
+  assert.match(view, /if\(JSON\.stringify\(check\.value\)===contentOf\(state\.id,base\)\)\{/);
+  assert.match(view, /const id=identityOf\(state\.lane\.row\),changes=\{\[state\.id\]:\{base,next:check\.value\}\};/);
   assert.match(view, /body:JSON\.stringify\(\{items:\[\{\.\.\.id,changes\}\]\}\)/);
   // Çakışmada güncel kayıt gösterilir, kullanıcının değeri korunur; sessiz ezme yok.
-  assert.match(view, /if\(conflict\)\{\s*cache\.set\(state\.ref,R\.normalizeEntries\(conflict\.current\)\);\s*state\.conflicts=new Set\(conflict\.ids\|\|\[\]\);/);
+  assert.match(view, /if\(conflict\)\{\s*cache\.set\(state\.ref,R\.normalizeEntries\(conflict\.current\)\);[\s\S]{0,200}state\.base=current;/);
+  // Yazılmış değer dışarı tıklamayla ya da sürüklemeyle sessizce atılmaz.
+  assert.match(view, /if\(!force&&state\.dirty\)\{/);
+  assert.match(view, /if\(pop&&pop\.dirty\)\{cancelDrag\(\);return;\}/);
   // Şablonu yalnız iş kuralı yetkisi olan kaydeder; revizyon kilidi If-Match ile.
   assert.match(view, /if\(!dialog\|\|dialog\.saving\|\|!canManageTemplate\(\)\)return;/);
   assert.match(view, /'If-Match':String\(dialog\.revision\)/);
@@ -90,6 +107,14 @@ test('visible text is bilingual and styles stay on the design system split', () 
   const css = read('public/cp-road.css');
   assert.doesNotMatch(css, /(?:^|[;{])\s*(?:color|background(?:-color)?|font(?:-size|-weight|-family)?)\s*:/m, 'görünüm ui-components.css içindedir');
   const components = read('public/ui-components.css');
-  assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadNode\.is-late \{background:var\(--ui-danger\) !important\n\}/);
-  assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadBand\.is-period \{background:color-mix\(in srgb,var\(--ui-danger\) 30%,transparent\) !important\n\}/);
+  // Yol lojistik akışının çizgi + kare düğüm dilini kullanır; her süreç ayrı grafik rengi.
+  const phases = { dev: 3, production: 5, logistics: 1, sales: 4 };
+  for (const [phase, chart] of Object.entries(phases))
+    assert.match(components, new RegExp(`html\\[data-ui-system="manifest"\\] \\.cpFlowSeg\\.cpRoadSeg\\.is-done\\.is-p-${phase} \\{background:var\\(--ui-chart-${chart}\\) !important\\n\\}`), phase);
+  assert.equal(new Set(Object.values(phases)).size, 4);
+  assert.match(components, /html\[data-ui-system="manifest"\] \.cpFlowNode\.cpRoadNode\.is-late \{background:var\(--ui-danger\) !important\n\}/);
+  assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadPop \{z-index:var\(--ui-z-popover\);/);
+  assert.match(view, /class="cpFlowTrack cpRoadTrack/);
+  assert.match(view, /class="\$\{cls\}"[^`]*data-road-node/);
+  assert.match(view, /const cls=`cpFlowNode cpRoadNode /);
 });

@@ -6499,6 +6499,13 @@ function syncCpRoadButtons(){
 }
 function cpRoadDateIso(value){const d=dateOrdinal(value);if(d==null)return '';const u=new Date(d*86400000);return `${u.getUTCFullYear()}-${String(u.getUTCMonth()+1).padStart(2,'0')}-${String(u.getUTCDate()).padStart(2,'0')}`;}
 let cpRoadLoad=null;
+// Yol şeridindeki model görseli: CP tablosunun gösterdiği kaynağın aynısı (satır başına doğrudan,
+// tüm satırlardan görsel dizini kurulmaz). Öğe ortak detay görselidir: tembel yükleme, üzerine
+// gelince büyük önizleme ve "eksikleri tamamla" kapsamı aynı katmandan gelir.
+function cpRoadImageHtml(row){
+  const {modelId,colourCode,source}=tableRowImageSource(row);
+  return detailImageThumbHtml(source,{modelId,colourCode,plmId:normalizePlmLinkId(modelId)?modelId:''},{classes:'detailModelThumb cpRoadThumbImg',allowEmpty:true});
+}
 function ensureCpRoadView(){
   if(window.BLCpRoadView)return Promise.resolve(window.BLCpRoadView);
   if(cpRoadLoad)return cpRoadLoad;
@@ -6514,6 +6521,7 @@ function ensureCpRoadView(){
       serverBacked:()=>window.SERVER_BACKED===true,
       canEdit:row=>!(row&&row._canEdit===false),
       canManageTemplate:()=>window.BLHasPermission?.('manageBusinessRules')===true,
+      imageHtml:cpRoadImageHtml,
       changed:on=>{syncCpRoadButtons();if(!on)renderCP();}
     });
     syncCpRoadButtons();
