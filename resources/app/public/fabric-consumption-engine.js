@@ -29,6 +29,14 @@
   const SLEEVE_LENGTH = Object.freeze(['S65', 'S53', 'S09', 'S82', 'S100']); // uzun kol öncelikli
   const SLEEVE_BICEP = Object.freeze(['S87', 'S11']);
   const SLEEVE_HEM = Object.freeze(['S22', 'S16', 'S15', 'S19']);
+  /* Kol boyu olduğu bilinen ama hesabı sınanmamış ölçüler: kol sıfır sayılıp
+     "kolsuz" sonuç verilmez, hesap durur. S95 reglan kısa kol (yakadan); tek
+     kör örnekte kolsuz sayılınca −%21,6 saptı (2026-12-18). Adı kol boyu olan
+     tanınmayan kod da aynı kuralla durur. */
+  const UNSUPPORTED_SLEEVE_LENGTH = Object.freeze(['S95']);
+  const SLEEVE_LENGTH_NAME = /^(SLEEVE|ARM) LENGTH\b/i; // i18n-ignore: PLM ölçü adı
+  // Eski PLM beden adı "9/10 YAS" (yaş). Ay bedenleri ("6/9 AY") dokunulmaz.
+  const AGE_SUFFIXES = Object.freeze(['YAS', 'YAŞ']); // i18n-ignore: PLM beden adı
   // Bu oturumun pastal verisinde en sık beden aralığı 9y-10y … 14y-15y. Yalnız
   // baz bedenle hesap ~%15 eksik çıkar; varsayılan asla tek beden değildir.
   const DEFAULT_AGE_RANGE = Object.freeze([9, 14]);
@@ -43,16 +51,21 @@
   };
   const cleanCode = value => String(value == null ? '' : value).trim();
 
-  /* "9", "9-10", "9/10", "9y-10y" → "9y-10y". Tanınmayan etiket olduğu gibi döner. */
+  /* "9", "9-10", "9/10", "9y-10y", "9/10 YAS" → "9y-10y". Tanınmayan etiket olduğu gibi döner. */
   function normalizeSizeCode(label) {
-    const text = String(label == null ? '' : label).trim();
+    const raw = String(label == null ? '' : label).trim();
+    // Her hücre etiketi buradan geçer: önce son harf (s/S/ş/Ş), yalnız o zaman son üç harf.
+    const last = raw.charCodeAt(raw.length - 1);
+    const aged = (last === 115 || last === 83 || last === 351 || last === 350)
+      && raw.length >= 3 && AGE_SUFFIXES.includes(raw.slice(-3).toUpperCase());
+    const text = aged ? raw.slice(0, -3).trim() : raw;
     const match = /^(\d{1,2})\s*y?\s*(?:[-/]\s*(\d{1,2})\s*y?)?$/i.exec(text);
-    if (!match) return text;
+    if (!match) return raw;
     const from = Number(match[1]);
     const to = match[2] ? Number(match[2]) : from + 1;
-    // 'y' yazılmamış 16 üstü sayı çocuk yaşı değil (ör. 28/34 yetişkin bedeni).
-    if (!/y/i.test(text) && from > 16) return text;
-    return to === from + 1 ? `${from}y-${to}y` : text;
+    // 'y' ya da "YAS" yazılmamış 16 üstü sayı çocuk yaşı değil (ör. 28/34 yetişkin bedeni).
+    if (!aged && !/y/i.test(text) && from > 16) return raw;
+    return to === from + 1 ? `${from}y-${to}y` : raw;
   }
   function sizeAge(code) {
     const match = /^(\d{1,2})y-(\d{1,2})y$/.exec(String(code || ''));
@@ -119,6 +132,17 @@
         poms,
       },
     };
+  }
+
+  /* Desteklenen kol boyu yokken tablodaki kol boyu ölçüleri (kod ya da ad). */
+  function unsupportedSleeveCodes(chart) {
+    const codes = [];
+    for (const pom of chart.poms) {
+      const code = cleanCode(pom && pom.code);
+      if (!code || SLEEVE_LENGTH.includes(code) || codes.includes(code)) continue;
+      if (UNSUPPORTED_SLEEVE_LENGTH.includes(code) || SLEEVE_LENGTH_NAME.test(cleanCode(pom.name))) codes.push(code);
+    }
+    return codes;
   }
 
   function sleeveKeys(map) {
@@ -365,6 +389,10 @@
 
     const indexed = indexChart(chart);
     const map = family === 'bottom' ? withHemFix(indexed.map) : indexed.map;
+    if (family === 'top' && !sleeveKeys(map).length) {
+      const codes = unsupportedSleeveCodes(chart);
+      if (codes.length) return { ok: false, error: 'unsupportedSleeve', codes };
+    }
     const used = new Set();
     const wanted = [['main', true], ['rib', structure.ribSeparate], ['bag', structure.bagSeparate]];
     const areaOf = {

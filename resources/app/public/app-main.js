@@ -8158,7 +8158,7 @@ function cpLogisticSegmentTitle(segment){
 // (satırdaki fark yazısıyla aynı parsiyel: sunucu latestStage). Satır anahtarıyla
 // tutulur; yeniden yüklemede _id değişse de odak korunur.
 const cpLogisticFocus={cp:new Map(),orders:new Map()};
-const CP_FLOW_LABEL_FULL=15,CP_FLOW_LABEL_SHORT=6,CP_FLOW_NODE_GAP=15;
+const CP_FLOW_NODE_GAP=15;
 function cpLogisticFocusMap(tableKey){ return tableKey==='orders'?cpLogisticFocus.orders:cpLogisticFocus.cp; }
 function cpLogisticFocusKey(row){ return lineKeyOfRow(row)||`#${row&&row._id}`; }
 function cpLogisticLatestStageSegment(segments){
@@ -8220,12 +8220,25 @@ function cpFlowTrackHtml(axis,today,row,spec){
     const a=x(spec.plan.a),b=x(spec.plan.b);
     html+=`<span class="cpFlowPlan" style="left:${cpFlowPct(Math.min(a,b))};width:${cpFlowPct(Math.abs(b-a))}" title="${escapeHtml(spec.plan.title)}"></span><span class="cpFlowPlanEnd" style="left:${cpFlowPct(b)}" title="${escapeHtml(spec.plan.title)}"></span><span class="cpFlowPlanLabel${b>88?' is-end':''}" style="left:${cpFlowPct(b)}">${escapeHtml(spec.plan.label)}</span>`;
   }
-  for(const seg of spec.segments){
-    if(seg.a==null||seg.b==null||seg.b<seg.a)continue;
-    const a=x(seg.a),w=x(seg.b)-a;
-    const label=w>=CP_FLOW_LABEL_FULL?seg.label:(w>=CP_FLOW_LABEL_SHORT?seg.short:'');
-    html+=`<span class="cpFlowSeg is-${seg.style} is-${seg.tone}" style="left:${cpFlowPct(a)};width:${cpFlowPct(Math.max(w,.6))}" title="${escapeHtml(seg.title||'')}">${label?`<em>${escapeHtml(label)}</em>`:''}</span>`;
-  }
+  /* Segment etiketi: sığan en uzun biçim (tam → kısa → yalnız sapma) CSS'te seçilir
+     (app.css .cpFlowSeg>em). Yeri segmentin kendisi ve etiketsiz komşu ya da şerit
+     kenarı boşluğudur; etiket ortalandığı için iki yandan dar olanı kadar. Sığmayan
+     biçimin genişliği 0'dır: dar pencerede komşu etiketler birleşmez ("+5−2") ve
+     pencere boyu değişince biçim kendiliğinden uyar. */
+  const segs=spec.segments.filter(seg=>seg.a!=null&&seg.b!=null&&seg.b>=seg.a);
+  const texts=segs.map(seg=>[seg.label,seg.short,seg.tiny].filter((t,k,all)=>t&&all.indexOf(t)===k));
+  segs.forEach((seg,i)=>{
+    const a=x(seg.a),b=x(seg.b),w=b-a,own=texts[i],prev=segs[i-1],next=segs[i+1];
+    let room='';
+    if(own.length){
+      const left=prev?a-x(prev.b)+(texts[i-1].length?0:x(prev.b)-x(prev.a)):a;
+      const right=next?x(next.a)-b+(texts[i+1].length?0:x(next.b)-x(next.a)):100-b;
+      room=`;--room:${Math.round((w+2*Math.max(0,Math.min(left,right)))*100)/100}`;
+    }
+    // Etiketler BMP içi (· − ş): .length karakter sayısıdır.
+    const labels=own.map((t,k)=>`<em style="--n:${t.length}${k?`;--p:${own[k-1].length}`:''}">${escapeHtml(t)}</em>`).join('');
+    html+=`<span class="cpFlowSeg is-${seg.style} is-${seg.tone}" style="left:${cpFlowPct(a)};width:${cpFlowPct(Math.max(w,.6))}${room}" title="${escapeHtml(seg.title||'')}">${labels}</span>`;
+  });
   let lastLabel=Infinity;
   const nodes=[...spec.nodes].filter(node=>node.d!=null).sort((p,q)=>q.d-p.d);
   for(const node of nodes){
@@ -8240,6 +8253,14 @@ function cpFlowTrackHtml(axis,today,row,spec){
   return `<div class="cpFlowTrack" role="img" aria-label="${escapeHtml(aria||'—')}">${html}</div>`;
 }
 const cpFlowTone=days=>days>0?'late':days<0?'early':'ok';
+/* Şerit etiketi: adımın ortalamadan sapması işaretli — "+3 g" ortalamadan uzun,
+   "−2 g" kısa (2026-12-18 kullanıcı talebi). Süre sapmasında işaret doğal okunur;
+   plana göre farklar ve kırılım listesi yön kelimesiyle kalır, lejant işareti yazar. */
+function cpFlowDevText(days,unit=true){
+  const n=Math.round(Number(days));
+  if(!Number.isFinite(n)||n===0)return '';
+  return `${n>0?'+':'−'}${Math.abs(n)}${unit?` ${appLang==='en'?'d':'g'}`:''}`;
+}
 // Yoldaki parsiyel (aşama modeli var): gerçekleşen → şu an → tarife → aşama ETA'sı.
 function cpFlowStageSpec(segment,today){
   const en=appLang==='en',lang=en?'en':'tr',g=en?'d':'g',msl=m=>CP_STAGE_MILESTONE_LABELS[lang][m]||m;
@@ -8252,21 +8273,24 @@ function cpFlowStageSpec(segment,today){
     nodes.push({d:p.d,kind:'done',label:`${msl(p.m)} ${cpFlowFmt(p.d)}`});
     if(!i)return;
     const prev=done[i-1],dur=p.d-prev.d,item=items.find(it=>it&&it.kind==='done'&&it.to===p.m&&Number(it.days));
+    const dev=item?cpFlowDevText(item.days):'';
     segments.push({a:prev.d,b:p.d,style:'done',tone:item?cpFlowTone(Number(item.days)):'ok',
-      label:item?`${dur} ${g} · ${cpDaysEffectText(item.days)}`:`${dur} ${g}`,short:`${dur} ${g}`,
+      label:dev?`${dur} ${g} · ${dev}`:`${dur} ${g}`,short:dev?`${dur} ${g} ${cpFlowDevText(item.days,false)}`:`${dur} ${g}`,tiny:item?cpFlowDevText(item.days,false):'',
       title:`${msl(prev.m)} → ${msl(p.m)}: ${dur} ${g}${item?` · ${cpStageItemText(item,st).detail} · ${cpDaysEffectText(item.days)}`:''}`});
   });
   const last=done[done.length-1];
   let cur=last?last.d:null;
   if(last&&today>last.d){
-    const run=st.days!=null&&st.mean!=null?`${st.days}/${st.mean} ${g}`:'';
-    segments.push({a:last.d,b:today,style:'run',tone:Number(st.over)>0?'late':'ok',label:run?(en?`now ${run}`:`şu an ${run}`):'',short:run,title:cpStageRunTitle(st)});
+    // Koşan adımda sapma yalnız ortalama aşılınca yazılır: süre henüz bitmedi.
+    const run=st.days!=null&&st.mean!=null?`${st.days}/${st.mean} ${g}`:'',over=Number(st.over)>0?Number(st.over):0;
+    segments.push({a:last.d,b:today,style:'run',tone:over?'late':'ok',
+      label:run?`${en?`now ${run}`:`şu an ${run}`}${over?` · ${cpFlowDevText(over)}`:''}`:'',short:run&&over?`${run} ${cpFlowDevText(over,false)}`:run,tiny:over?cpFlowDevText(over,false):'',title:cpStageRunTitle(st)});
     cur=today;
   }
   for(const p of next){
     const item=items.find(it=>it&&it.kind==='plan'&&it.milestone===p.m&&Number(it.days));
     if(cur!=null)segments.push({a:cur,b:p.d,style:'next',tone:item?cpFlowTone(Number(item.days)):'ok',
-      label:item?(en?`schedule · ${cpDaysEffectText(item.days)}`:`tarife · ${cpDaysEffectText(item.days)}`):'',short:item?cpDaysEffectText(item.days):'',
+      label:item?`${en?'schedule':'tarife'} · ${cpFlowDevText(item.days)}`:'',short:item?cpFlowDevText(item.days):'',tiny:item?cpFlowDevText(item.days,false):'',
       title:item?(()=>{const t=cpStageItemText(item,st);return `${t.label}${t.detail?` · ${t.detail}`:''} · ${cpDaysEffectText(item.days)}`;})():`${msl(p.m)} ${cpFlowFmt(p.d)} (IAS)`});
     nodes.push({d:p.d,kind:'next',label:en?`${msl(p.m)} ${cpFlowFmt(p.d)} (schedule)`:`${msl(p.m)} ${cpFlowFmt(p.d)} (tarife)`});
     cur=p.d;
@@ -8405,7 +8429,7 @@ function cpLogisticDetailCardHtml(row,tableKey='cp'){
   const breakdown=focus?cpStageBreakdown(focus.stage.vsRule,focus.stage.why,focus.stage):null;
   const axis=cpFlowAxis(row,segments,today);
   const lanes=segments.filter(Boolean).map(segment=>cpFlowLaneHtml(row,segment,segments,axis,today,breakdown?focus:null)).join('');
-  const legend=`<div class="cpFlowLegend"><span class="is-late"><i></i>${en?'longer than expected':'beklenenden uzun'}</span><span class="is-early"><i></i>${en?'shorter than expected':'beklenenden kısa'}</span><span class="is-gap"><i></i>${en?'plan gap':'plan farkı'}</span><span class="is-ok"><i></i>${en?'realized':'gerçekleşen'}</span><span class="is-next"><i></i>${en?'forecast / schedule':'tahmin / tarife'}</span></div>`;
+  const legend=`<div class="cpFlowLegend"><span class="is-late"><i></i>${en?'+d longer than average':'+g ortalamadan uzun'}</span><span class="is-early"><i></i>${en?'−d shorter than average':'−g ortalamadan kısa'}</span><span class="is-gap"><i></i>${en?'plan gap':'plan farkı'}</span><span class="is-ok"><i></i>${en?'realized':'gerçekleşen'}</span><span class="is-next"><i></i>${en?'forecast / schedule':'tahmin / tarife'}</span></div>`;
   return `<div class="cpLogisticDetailCard cpFlowCard">
     <div class="cpLogisticDetailHead"><div><strong>${en?'Logistics flow':'Lojistik akışı'}</strong><span>${fmtInt(loaded)} / ${fmtInt(total)} ${en?'loaded':'yüklendi'}${remaining?` · ${fmtInt(remaining)} ${en?'remaining':'kalan'}`:''}${shortage?` · ${fmtInt(shortage)} ${en?'shortage':'eksik yükleme'}`:''}</span></div>${legend}</div>
     ${breakdown?cpFlowSummaryHtml(row,focus,breakdown,focus===cpLogisticLatestStageSegment(segments)):''}

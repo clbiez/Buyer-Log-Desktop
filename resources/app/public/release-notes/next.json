@@ -810,6 +810,63 @@
       }
     },
     {
+      "id": "cp-logistics-flow-average-deviation",
+      "type": "improvement",
+      "module": {
+        "tr": "CP / Siparişler",
+        "en": "CP / Orders"
+      },
+      "title": {
+        "tr": "Lojistik akışında adımların ortalamadan sapması +/− gün olarak görünür",
+        "en": "Logistics flow shows each step's deviation from average as +/− days"
+      },
+      "body": {
+        "tr": "Lojistik alt detayındaki zaman şeridinde her adımın gün bilgisinin yanında ortalamaya göre sapması yazılır. Örneğin “9 g · +5 g” adımın ortalamadan 5 gün uzun sürdüğünü, “−2” ise 2 gün kısa sürdüğünü gösterir. Taşıyıcı tarifesi “tarife · +18 g” olarak görünür. Ortalamayı aşmış, hâlâ süren adım “şu an 45/40 g · +5 g” olarak görünür. Lejant işaretin anlamını açıklar. Etiket şeride sığan en uzun biçimde gösterilir (tam, kısa ya da yalnız sapma); dar pencerede etiketler birbirine karışmaz. Plana göre farklar ve kırılım listesi yön kelimesiyle (“5 g geç”) yazılmaya devam eder.",
+        "en": "The timeline in the logistics detail now shows each step's deviation from average next to its day count. For example, “9 d · +5 d” means the step took 5 days longer than average, and “−2” means it took 2 days less. The carrier schedule appears as “schedule · +18 d”. A step still in progress that has exceeded its average appears as “now 45/40 d · +5 d”. The legend explains the signs. Each label is shown in the longest form that fits the lane (full, short or deviation only), so labels do not run together in narrow windows. Differences against plan and the breakdown list keep using words (“5 d late”)."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "plm-technical-sheet-parallel-download",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "Teknik föyler artık aynı anda 4 model indiriliyor",
+        "en": "Technical sheets now download 4 models at a time"
+      },
+      "body": {
+        "tr": "PLM teknik föy indirmesi modelleri tek tek beklemek yerine aynı anda en fazla 4 model indirir; büyük partiler daha kısa sürer. PLM sunucusunu zorlamamak için sınır 4 tutuldu. Dosyalar ve hata listesi seçilen model sırasıyla gelir; Durdur yeni indirme başlatmaz ve sürmekte olanların bitmesini bekler.",
+        "en": "Technical sheet download from PLM now fetches up to 4 models at the same time instead of waiting for each model in turn, so large batches finish sooner. The limit is kept at 4 so the PLM server is not overloaded. Files and the failure list follow the order of the selected models; Stop starts no new downloads and waits for those in progress to finish."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "fabric-consumption-raglan-old-sizes",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon / Siparişler / CP / Veri Yönetimi",
+        "en": "Collection / Orders / CP / Data Management"
+      },
+      "title": {
+        "tr": "Sarfiyat Hesaplama: tanınmayan kol ölçüsü ve eski beden adları",
+        "en": "Fabric Consumption: unrecognised sleeve measurement and older size names"
+      },
+      "body": {
+        "tr": "Ölçü tablosunda henüz hesaplanmayan bir kol boyu ölçüsü varsa (ör. reglan kısa kol S95) model artık kolsuz sayılmaz; hangi ölçünün tanınmadığı yazılır ve sonuç gösterilmez. Önceden kol sıfır sayıldığı için tahmin yaklaşık %20 düşük çıkıyordu. Eski PLM modellerindeki “9/10 YAS” biçimli bedenler 9-10 yaş olarak okunur; bu modeller artık sınama aralığı dışında sayılmaz ve varsayılan asorti doğru bedenlerden kurulur.",
+        "en": "When the measurement chart has a sleeve-length measurement that is not supported yet (e.g. raglan short sleeve S95), the style is no longer treated as sleeveless; the unrecognised measurement is named and no result is shown. Previously the sleeve counted as zero and the estimate came out about 20% low. Sizes written as “9/10 YAS” in older PLM styles are read as ages 9-10; these styles are no longer treated as outside the tested range, and the default assortment uses the right sizes."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "cp-road-view",
       "type": "feature",
       "module": {
