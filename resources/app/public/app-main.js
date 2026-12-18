@@ -6484,8 +6484,58 @@ function ensureTableReportAdapters(){
 }
 function openTableReportView(tableKey){
   if(!TABLE_REPORT_TABLE_IDS[tableKey]||!ensureTableReportAdapters())return false;
+  // CP'de Rapor ve Yol görünümü aynı tablo alanını kullanır: biri açılınca diğeri kapanır.
+  if(tableKey==='cp'&&!window.BLTableReportInline.isActive('cp')&&window.BLCpRoadView?.isActive())window.BLCpRoadView.setMode(false);
   return window.BLTableReportInline.toggle(tableKey);
 }
+/* CP Yol görünümü (cp-road-view.js · lazy 'cpRoad'). Satırlar tablonun o anki filtre,
+   sıralama ve sayfa aralığından gelir; görünüm yalnız seçilince ya da kayıtlı mod
+   açıkken CP çizilirken yüklenir. Kayıt ve yetki kontrolü sunucudadır. */
+const CP_ROAD_MODE_KEY='buyerlog.cpRoadMode.v1';
+function cpRoadSaved(){try{return (window.BLStorage||localStorage).getItem(CP_ROAD_MODE_KEY)==='1';}catch(_){return false;}}
+function syncCpRoadButtons(){
+  const on=Boolean(window.BLCpRoadView?.isActive());
+  document.querySelectorAll('[data-cp-road-toggle]').forEach(button=>button.setAttribute('aria-pressed',String(on)));
+}
+function cpRoadDateIso(value){const d=dateOrdinal(value);if(d==null)return '';const u=new Date(d*86400000);return `${u.getUTCFullYear()}-${String(u.getUTCMonth()+1).padStart(2,'0')}-${String(u.getUTCDate()).padStart(2,'0')}`;}
+let cpRoadLoad=null;
+function ensureCpRoadView(){
+  if(window.BLCpRoadView)return Promise.resolve(window.BLCpRoadView);
+  if(cpRoadLoad)return cpRoadLoad;
+  const perf=window.BLPerf;
+  cpRoadLoad=(perf&&perf.ensureFeature?perf.ensureFeature('cpRoad'):Promise.reject(new Error('BLPerf unavailable'))).then(()=>{
+    const api=window.BLCpRoadView;if(!api)throw new Error('BLCpRoadView not loaded');
+    api.register({
+      table:()=>document.getElementById('cpTable'),
+      rows:()=>tableRangeVisibleRows('cp'),total:()=>tableRangeTotalRows('cp'),
+      ref:row=>lineKeyOfRow(row),
+      identity:row=>({orderCode:lineCodeOfRow(row),...lineIdentity(row)}),
+      dateIso:cpRoadDateIso,
+      serverBacked:()=>window.SERVER_BACKED===true,
+      canEdit:row=>!(row&&row._canEdit===false),
+      canManageTemplate:()=>window.BLHasPermission?.('manageBusinessRules')===true,
+      changed:on=>{syncCpRoadButtons();if(!on)renderCP();}
+    });
+    syncCpRoadButtons();
+    return api;
+  }).catch(err=>{cpRoadLoad=null;throw err;});
+  return cpRoadLoad;
+}
+function openCpRoadView(){
+  return ensureCpRoadView().then(api=>{
+    if(!api.isActive()&&window.BLTableReportInline?.isActive('cp')&&ensureTableReportAdapters())window.BLTableReportInline.setMode('cp',false);
+    api.toggle();
+  }).catch(err=>{console.warn('[CP Yol] görünüm açılamadı',err);showToast(appLang==='en'?'Road view could not be opened.':'Yol görünümü açılamadı.');});
+}
+// Sayfa aralığı her çizildiğinde: yüklüyse yeniden çiz, kayıtlı mod açıksa ilk kez yükle.
+function scheduleCpRoadView(){
+  if(window.BLCpRoadView){window.BLCpRoadView.schedule();return;}
+  if(cpRoadSaved()&&!cpRoadLoad)void ensureCpRoadView().then(api=>{if(window.BLTableReportInline?.isActive('cp')&&api.isActive())api.setMode(false);else api.schedule();}).catch(err=>console.warn('[CP Yol] görünüm yüklenemedi',err));
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-cp-road-toggle]');if(!button)return;
+  void openCpRoadView();
+});
 document.addEventListener('click',event=>{
   const button=event.target.closest?.('[data-table-report]');if(!button)return;
   openTableReportView(button.dataset.tableReport);
@@ -10433,6 +10483,7 @@ function renderTableRangeControls(table,tableKey,rows,rerender,extra){
   view.visibleRows=range.rows;
   // Tablo içi Rapor görünümü aynı sayfa aralığını izler (sayfa/boyut/filtre/sıralama).
   if(ensureTableReportAdapters())window.BLTableReportInline.schedule(tableKey);
+  if(tableKey==='cp')scheduleCpRoadView();
   return range.rows;
 }
 
@@ -48859,6 +48910,11 @@ function initLiveSync(){
       void refreshSharedMasterClient(payload.area).catch(()=>{});
     }else if(payload.area==='tableReportLayouts'){
       void window.BLTableReportInline?.refreshShared(true);
+    }else if(payload.area==='cpMilestones'){
+      // CP Yol: değer taşımayan sinyal; açık görünüm görünen satırların taşlarını yeniden okur.
+      window.dispatchEvent(new CustomEvent('bl:cp-milestones-changed'));
+    }else if(payload.area==='cpRoadTemplate'){
+      window.dispatchEvent(new CustomEvent('bl:cp-road-template-changed'));
     }else if(payload.area==='cpManagedRules'||payload.area==='master-rules'){
       // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP kuralları.
       window.dispatchEvent(new CustomEvent('bl:cp-managed-rules-changed'));
@@ -48872,6 +48928,8 @@ function initLiveSync(){
       // Yapısal değişiklik: HAFİF yeniden yükleme. Tam kaynak yenilemesi değil —
       // ekip arkadaşının düzenlemesi ASAS/Antrepo verisini değiştirmez.
       if(typeof loadFromServer==='function')loadFromServer(false).catch(()=>{});
+      // Ortak senkronla gelen kilometre taşları da bu yoldan gelir (açık Yol görünümü yeniden okur).
+      if(window.BLCpRoadView?.isActive())window.dispatchEvent(new CustomEvent('bl:cp-milestones-changed'));
     }else if(payload.area==='fabric-cards'){
       void kolFabricCardsRefresh().catch(()=>{});
     }else if(payload.area==='collection'){
@@ -49014,6 +49072,7 @@ window.addEventListener('bl-shared-revision',event=>{
   if(changed.has('collection')&&kolWorkspaceOwnerId&&!liveSyncConnected)void kolHandleRemoteChange(kolWorkspaceOwnerId);
   if(changed.has('tableReportLayouts')&&!liveSyncConnected)void window.BLTableReportInline?.refreshShared(true);
   if(changed.has('cpManagedRules')&&!liveSyncConnected)window.dispatchEvent(new CustomEvent('bl:cp-managed-rules-changed'));
+  if(changed.has('cpRoadTemplate')&&!liveSyncConnected)window.dispatchEvent(new CustomEvent('bl:cp-road-template-changed'));
   if(changed.has('quotation'))void window.BL_QUOTATIONS?.refresh?.();
   if(changed.has('modelImages')&&!liveSyncConnected)void refreshModelImageRegistryFromServer().catch(()=>{});
   if(changed.has('licenseCards')&&!liveSyncConnected)window.BLLicenseCardsPage?.invalidate?.();

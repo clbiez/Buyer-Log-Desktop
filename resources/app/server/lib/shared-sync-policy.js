@@ -15,13 +15,15 @@ const MASTER_OVERRIDE_FIELDS = new Set([
   'importanceSettings',
   // Üretim takvimi (haftalık tatil + fabrika kapanış dönemleri): Ex-F. uyarısı ekipçe aynı kuralı okur.
   'productionCalendar',
+  // CP Yol görünümü T&A şablonu (taş başına çapa + gün ofseti): ekip aynı plan hedefini okur.
+  'cpRoadTemplate',
   'storeRevisionMeta',
   // v7.0.290 — Moderatörün tüm kullanıcılara yayımladığı CP öncelik kuralı seti.
   'cpManagedRules', 'tableReportLayouts',
 ]);
 const CP_OVERRIDE_FIELDS = new Set([
   'notesmap', 'submap', 'suppfobmap', 'suppfobmetamap', 'delmap', 'licensormap',
-  'noteColumnValues', 'datemap', 'shortagemap', 'statusmap', 'importancemap',
+  'noteColumnValues', 'datemap', 'shortagemap', 'statusmap', 'importancemap', 'milestonemap',
 ]);
 const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
 
@@ -33,7 +35,8 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
    geçer:
      - cp-order:*            → Ex-Factory revizeleri (dates), Sub-Manufacturer,
                                Supp. FOB (+ meta), Importance, manuel statü,
-                               eksik adet işareti, sipariş notları (Notes / Ek Not).
+                               eksik adet işareti, sipariş notları (Notes / Ek Not),
+                               CP Yol kilometre taşları (milestones).
                                Kullanıcı tanımlı not sütunları, teslim tipi vb. yereldir.
      - store:email-groups    → Manufacturers e-posta rehberi (kimlikle
                                birleşir, aynı alan yarışı çakışma üretmez).
@@ -46,10 +49,13 @@ const DEVICE_SETTING_FIELDS = new Set(['sourceFolder', 'sourceFolders']);
 // kullanıcılar aynı siparişi "Üretimde" görüyordu. Ekipçe paylaşılır, yazma sipariş sahibindedir.
 // 'notes': sipariş notu (notesmap: Notes + Ek Not, yazar/tarih damgalı). Yerel kalınca ekip arkadaşının notu
 // CP'de ve Backlog 'buying note' sütununda görünmüyordu (2026-12-08). Ekipçe paylaşılır.
-const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage', 'notes']);
-/* Paylaşılan ama sahibe bağlı OLMAYAN alanlar: not, siparişi düzenleme kapsamı olan herkesin yazabildiği
-   ortak alandır (istemci de notu _canEditShared ile kilitlemez). Eşzamanlı yazım alan çakışması üretir. */
-const COLLABORATIVE_CP_FIELDS = new Set(['notes']);
+// 'milestones': CP Yol görünümünün elle girilen kilometre taşları (milestonemap: Dummy PO, LD/Kumaş/Aksesuar,
+// Fit/PPS/GS, final inspection, fabrika kapanışı …; 2026-12-18 ürün sahibi kararı: ekip ortak). Her taş ayrı alt
+// alandır (local-db COMPOSITE_FIELDS): iki kişinin farklı taşları aynı anda yazması çakışmaz.
+const PEER_CP_FIELDS = new Set(['dates', 'subManufacturer', 'suppFob', 'suppFobMeta', 'importance', 'status', 'shortage', 'notes', 'milestones']);
+/* Paylaşılan ama sahibe bağlı OLMAYAN alanlar: not ve kilometre taşları, siparişi düzenleme kapsamı olan herkesin
+   yazabildiği ortak alanlardır (istemci de _canEditShared ile kilitlemez). Eşzamanlı yazım alan çakışması üretir. */
+const COLLABORATIVE_CP_FIELDS = new Set(['notes', 'milestones']);
 /* Yazması sipariş sahibine ait paylaşılan alanlar. Tek kaynak: local-db SHARED_CP_FIELDS,
    server.js rejectSharedOwnerWrites ve Shared Hub sahip filtresi bu kümeyi okur. */
 const OWNER_CP_FIELDS = new Set([...PEER_CP_FIELDS].filter(field => !COLLABORATIVE_CP_FIELDS.has(field)));

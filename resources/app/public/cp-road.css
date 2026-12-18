@@ -1,0 +1,78 @@
+/* Buyer Log — CP Yol görünümü (yalnız yerleşim ve geometri; renk/tipografi ui-components.css'tedir) */
+
+.tablewrap.cpRoadMode>table:not(.blTableReportTable),.tablewrap.cpRoadMode>.blTableReportInline{display:none!important}
+.cpRoadView{display:flex;flex-direction:column;min-width:760px}
+.cpRoadBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px}
+.cpRoadCount{flex:1 1 auto;min-width:0}
+.cpRoadZoom{display:inline-flex;gap:2px}
+.cpRoadLegend{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.cpRoadLegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.cpRoadKey{display:inline-block;width:9px;height:9px}
+.cpRoadBarActions{display:inline-flex;gap:6px}
+.cpRoadNotice{padding:6px 12px}
+.cpRoadNotice .tbtn{margin-left:6px}
+
+/* Ortak ızgara: bilgi · yol · sonuç. Eksen satırı kaydırmada üstte kalır. */
+.cpRoadAxisRow,.cpRoadLane{display:grid;grid-template-columns:minmax(200px,240px) minmax(360px,1fr) minmax(170px,210px);column-gap:16px;align-items:center;padding:0 12px}
+.cpRoadAxisRow{position:sticky;top:0;padding-top:6px;padding-bottom:4px}
+.cpRoadHead.is-end{text-align:right}
+.cpRoadAxis{position:relative;height:16px}
+.cpRoadAxis.is-inline{margin:0 0 2px}
+.cpRoadTickLabel,.cpRoadNowLabel,.cpRoadLabel{position:absolute;white-space:nowrap}
+.cpRoadTickLabel{top:0;padding-left:3px}
+.cpRoadTickLabel.is-end{transform:translateX(-100%);padding:0 3px 0 0}
+.cpRoadNowLabel{top:0;transform:translateX(-50%)}
+.cpRoadNowLabel.is-end{transform:translateX(-100%)}
+
+.cpRoadLane{position:relative;min-height:66px;padding-top:4px;padding-bottom:4px;cursor:pointer}
+.cpRoadLane::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.cpRoadInfo,.cpRoadResult{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cpRoadInfo :is(strong,small),.cpRoadResult :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpRoadResult{align-items:flex-end;text-align:right}
+
+/* Şerit: üstte ekip taşlarının etiketleri, ortada yol, altta sistem tarihleri. */
+.cpRoadTrack{position:relative;height:58px;min-width:0;overflow:hidden}
+.cpRoadTrack.is-large{height:62px}
+.cpRoadTick,.cpRoadMark{position:absolute;top:0;bottom:0;width:1px}
+.cpRoadMark{width:2px;margin-left:-1px}
+.cpRoadBand{position:absolute;top:22px;height:14px;min-width:2px}
+.cpRoadBand.is-period{top:19px;height:20px}
+.cpRoadSeg{position:absolute;top:22px;height:14px;overflow:hidden}
+.cpRoadSeg>em{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap}
+.cpRoadSlip{position:absolute;top:17px;height:2px}
+.cpRoadTarget{position:absolute;top:14px;width:2px;height:8px;margin-left:-1px}
+.cpRoadNode{position:absolute;top:23px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box}
+.cpRoadNode.is-gate{top:24px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg)}
+.cpRoadNode.is-gate.is-target{transform:rotate(45deg) scale(.7)}
+.cpRoadNode.is-event.is-target{transform:scale(.7)}
+.cpRoadNode.is-fact{top:25px;width:8px;height:8px;margin-left:-4px}
+.cpRoadLabel{transform:translateX(-50%)}
+.cpRoadLabel.is-top{top:1px}
+.cpRoadLabel.is-bottom{top:41px}
+.cpRoadLabel.is-start{transform:translateX(-3px)}
+.cpRoadLabel.is-end{transform:translateX(calc(-100% + 3px))}
+.cpRoadMore,.cpRoadEmpty{padding:10px 12px}
+
+/* Düzenleyici ve T&A şablonu (ortak cpaModal iskeleti). */
+.cpRoadModal{width:min(1180px,96vw);max-height:92vh}
+.cpRoadTplModal{width:min(640px,94vw);max-height:90vh}
+.cpRoadEditBody{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ui-space-2) var(--ui-space-4)}
+.cpRoadEditBody>*{flex:0 0 auto}
+.cpRoadEditNotes p{margin:0 0 2px}
+.cpRoadEditScroll{overflow-x:auto}
+.cpRoadEditTable{width:100%;border-collapse:collapse}
+.cpRoadEditTable :is(th,td){padding:4px 6px;vertical-align:top;text-align:left}
+.cpRoadEditTable tbody th{min-width:170px;max-width:240px}
+.cpRoadEditTable :is(th,td) small{display:block;margin-top:2px}
+.cpRoadEditTable input[type="date"]{width:132px}
+.cpRoadEditTable input[type="text"]{width:100%;min-width:150px}
+.cpRoadEditTable select{min-width:120px}
+.cpRoadEditDates{white-space:nowrap}
+.cpRoadDash{padding:0 4px}
+.cpRoadEditMeta{min-width:140px;max-width:220px}
+.cpRoadEditPhase th{padding-top:10px}
+.cpRoadModal>footer,.cpRoadTplModal>footer{align-items:center}
+.cpRoadEditMsg{flex:1 1 auto;min-width:0;margin:0}
+.cpRoadTplTable input[type="number"]{width:90px}
+.cpRoadTplTable label{display:inline-flex;align-items:center;gap:6px}
+.cpRoadTplShift label{display:flex;align-items:flex-start;gap:6px}

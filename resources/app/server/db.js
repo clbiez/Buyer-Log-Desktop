@@ -12,6 +12,7 @@ const BLFreight = require('../public/freight-calc');
 const BLTransitStageModel = require('../public/transit-stage-model');
 const BLOrderImportance = require('../public/order-importance');
 const BLProductionCalendar = require('../public/production-calendar');
+const BLCpRoad = require('../public/cp-road-engine');
 const modelHorizon = require('./lib/modelHorizon');
 const modelScopes = require('./lib/model-scopes');
 const modelFields = require('./lib/model-fields');
@@ -306,6 +307,12 @@ function defaultOverrides() {
     // Üretim takvimi: ülke bazlı haftalık tatil + fabrika kapanış dönemleri
     // (CP Ex-F. uyarısı). null = ön tanımlı haftalık tatiller, kapanış yok.
     productionCalendar: null,
+    // CP Yol görünümü: elle girilen kilometre taşları (Dummy PO, LD/Kumaş/Aksesuar, Fit/PPS/GS, final
+    // inspection, fabrika kapanışı …). { [satırAnahtarı]: { [taşKimliği]: {date,until,target,status,note,label,
+    // by,byName,at,history} } }. Ekipçe paylaşılır (cp-order 'milestones', ortak alan; taş başına alt alan).
+    milestonemap: {},
+    // CP Yol görünümü T&A şablonu (taş → {anchor, offset}). null = örnek şablon (public/cp-road-engine.js).
+    cpRoadTemplate: null,
     pricingRules: [], transitRules: [], nonDtrManufacturers: [],
     // Koleksiyon Landed hesaplarında satır bazlı değer girilmezse kullanılan ortak varsayılanlar.
     landedMultipliers: { tr: 1.05, overseas: 1.11 },
@@ -338,7 +345,7 @@ function defaultOverrides() {
     // Master kural yayınıyla dağılır; kullanıcıların kendi kurallarına dokunmaz.
     tableReportLayouts: {version:1,slots:{}},
     cpManagedRules: { version: 1, rules: [], deletedRuleIds: [] },
-    _revision: 0, _revisions: { cpManagedRules: 0, orders: 0, suppFob: 0, pricingRules: 0, transitRules: 0, nonDtrManufacturers: 0, landedMultipliers: 0, freightRates: 0, transitAnalysis: 0, antrepoMatchRule: 0, antrepoSourceMode: 0, asasSourceMode: 0, lflSourceMode: 0, noteColumnDefs: 0, importanceSettings: 0, productionCalendar: 0 },
+    _revision: 0, _revisions: { cpManagedRules: 0, orders: 0, suppFob: 0, pricingRules: 0, transitRules: 0, nonDtrManufacturers: 0, landedMultipliers: 0, freightRates: 0, transitAnalysis: 0, antrepoMatchRule: 0, antrepoSourceMode: 0, asasSourceMode: 0, lflSourceMode: 0, noteColumnDefs: 0, importanceSettings: 0, productionCalendar: 0, cpRoadTemplate: 0, cpMilestones: 0 },
   };
 }
 /* ===================================================================
@@ -1055,6 +1062,27 @@ function replaceProductionCalendar(value, expectedRevision = null) {
   return { settings: BLProductionCalendar.normalizeSettings(saved.productionCalendar), revision: saved._revisions.productionCalendar };
 }
 
+/* CP Yol T&A şablonu: ekip kuralıdır (Üretim takvimi gibi). Geçersiz değer
+   kaydedilmez; kaydedilen şablon normalize edilmiş biçimdir. */
+function replaceCpRoadTemplate(value, expectedRevision = null) {
+  const check = BLCpRoad.validateTemplate(value);
+  if (!check.ok) {
+    const err = new Error('T&A şablonu geçersiz. / The T&A template is invalid.');
+    err.code = 'VALIDATION_ERROR';
+    err.statusCode = 400;
+    err.details = check.errors.slice(0, 20);
+    throw err;
+  }
+  const ov = loadOverrides();
+  const current = Number(ov._revisions.cpRoadTemplate) || 0;
+  const wanted = expectedNumber(expectedRevision);
+  if (wanted != null && wanted !== current) throw new RevisionConflictError('T&A şablonu', wanted, current, 'cpRoadTemplate');
+  ov.cpRoadTemplate = BLCpRoad.normalizeTemplate(value);
+  ov._revisions.cpRoadTemplate = current + 1;
+  const saved = saveOverrides(ov, ov._revision);
+  return { template: BLCpRoad.normalizeTemplate(saved.cpRoadTemplate), revision: saved._revisions.cpRoadTemplate };
+}
+
 // "Eksik Adet" işareti: truthy → kaydet (yazar oturumdan), null/false → kaldır.
 function applyShortagePatch(ov, oc, value, options) {
   ov.shortagemap = ov.shortagemap && typeof ov.shortagemap === 'object' ? ov.shortagemap : {};
@@ -1282,6 +1310,68 @@ function patchOrderOverrideRows(items, options = null) {
     for(const item of writes)cpSharedStore.mirrorPatchDetached(item.key,cpSharedStore.patchFromOrderPatch(saved,item.key,item.patch),{actor:options&&options.actor,subfields:cpSharedStore.subfieldsFromOrderPatch(item.patch)});
     for(const item of applied)item.current=currentOrderLineValues(saved,item.orderCode,item.key);
     return {applied,conflicts,revision:saved._revisions.orders,revisions:{orders:saved._revisions.orders,suppFob:saved._revisions.suppFob},updated:writes.length};
+  }
+}
+
+/* CP Yol kilometre taşı kaydı: taş bazlı karşılaştırmalı yazma (notlardaki satır kaydı modeli).
+   items: [{orderCode, model, ccode, changes:{[taş]:{base, next}}}]
+     next == base                     → taşa dokunulmaz
+     kayıtlı == base || kayıtlı == next → yazılır (yazar/zaman damgası + kısa geçmiş)
+     aksi halde                       → o sipariş satırı çakışır (güncel taşlar döner, hiçbir taşı yazılmaz)
+   Global `_revisions.orders` CAS'ına girmez (ekip ortak alan; başka siparişin yazımı reddettirmez) ve
+   onu artırmaz (eski yol yazmalarını boşuna 409'a düşürmez); ayrı `cpMilestones` revizyonu tutulur.
+   Yalnız satır anahtarıyla (sipariş + model + renk kodu) yazılır. */
+function cpMilestoneContent(id, value) {
+  if (value == null) return 'null';
+  const check = BLCpRoad.validateEntry(id, value);
+  return check.ok ? JSON.stringify(check.value) : 'invalid';
+}
+function patchCpMilestones(items, options = null) {
+  const list = Array.isArray(items) ? items : [];
+  const actor = options && options.actor && typeof options.actor === 'object' ? options.actor : null;
+  const prepared = list.map(item => {
+    const orderCode = Number(item && item.orderCode), model = String(item && item.model || '').trim(), ccode = String(item && item.ccode || '').trim();
+    const changes = item && item.changes && typeof item.changes === 'object' && !Array.isArray(item.changes) ? item.changes : null;
+    if (!Number.isFinite(orderCode) || !model || !ccode || !changes || !Object.keys(changes).length) throw Object.assign(new Error('Sipariş satırı ve değişiklik zorunlu. / Order line and changes are required.'), { code: 'VALIDATION_ERROR', statusCode: 400 });
+    const units = Object.entries(changes).map(([id, change]) => {
+      const next = BLCpRoad.validateEntry(id, change && change.next);
+      if (!next.ok) throw Object.assign(new Error(next.errors.map(e => e.tr).join(' ') + ' / ' + next.errors.map(e => e.en).join(' ')), { code: 'VALIDATION_ERROR', statusCode: 400, details: next.errors });
+      return { id, next: next.value, nextKey: next.value ? JSON.stringify(next.value) : 'null', baseKey: cpMilestoneContent(id, change && change.base) };
+    });
+    return { orderCode, model, ccode, key: orderLineKey(orderCode, model, ccode), units };
+  });
+  for (let attempt = 1; ; attempt++) {
+    const ov = loadOverrides();
+    ov.milestonemap = ov.milestonemap && typeof ov.milestonemap === 'object' && !Array.isArray(ov.milestonemap) ? ov.milestonemap : {};
+    const applied = [], conflicts = [];
+    for (const item of prepared) {
+      const stored = ov.milestonemap[item.key] && typeof ov.milestonemap[item.key] === 'object' ? ov.milestonemap[item.key] : {};
+      const units = item.units.filter(unit => unit.nextKey !== unit.baseKey).map(unit => ({ ...unit, currentKey: cpMilestoneContent(unit.id, stored[unit.id]) }));
+      const losing = units.filter(unit => unit.currentKey !== unit.baseKey && unit.currentKey !== unit.nextKey);
+      if (losing.length) { conflicts.push({ orderCode: item.orderCode, model: item.model, ccode: item.ccode, key: String(item.key), ids: losing.map(unit => unit.id), current: BLCpRoad.normalizeEntries(stored) }); continue; }
+      applied.push({ ...item, writes: units.filter(unit => unit.currentKey !== unit.nextKey) });
+    }
+    const writes = applied.filter(item => item.writes.length);
+    const result = saved => applied.map(item => ({ orderCode: item.orderCode, model: item.model, ccode: item.ccode, key: String(item.key), milestones: BLCpRoad.normalizeEntries(saved.milestonemap && saved.milestonemap[item.key]) }));
+    if (!writes.length) return { applied: result(ov), conflicts, updated: 0, revision: Number(ov._revisions.cpMilestones) || 0 };
+    const now = new Date().toISOString();
+    for (const item of writes) {
+      const record = { ...(ov.milestonemap[item.key] || {}) };
+      for (const unit of item.writes) {
+        if (!unit.next) delete record[unit.id];
+        else record[unit.id] = BLCpRoad.stampEntry(record[unit.id], unit.next, actor, now);
+      }
+      if (Object.keys(record).length) ov.milestonemap[item.key] = record; else delete ov.milestonemap[item.key];
+    }
+    ov._revisions.cpMilestones = (Number(ov._revisions.cpMilestones) || 0) + 1;
+    let saved;
+    try { saved = saveOverrides(ov, ov._revision); }
+    catch (error) { if (error && error.code === 'REVISION_CONFLICT' && attempt < 8) continue; throw error; }
+    for (const item of writes) {
+      const patch = { model: item.model, ccode: item.ccode, milestones: Object.fromEntries(item.writes.map(unit => [unit.id, unit.next])) };
+      cpSharedStore.mirrorPatchDetached(item.key, cpSharedStore.patchFromOrderPatch(saved, item.key, patch), { actor, subfields: cpSharedStore.subfieldsFromOrderPatch(patch) });
+    }
+    return { applied: result(saved), conflicts, updated: writes.length, revision: saved._revisions.cpMilestones };
   }
 }
 
@@ -2382,7 +2472,7 @@ module.exports = {
   mutateSharedResource,mutateSettings,mutateModelConnections,attachDeltaStore, DELTA_STORE_COLLECTION, deltaStoreId, deltaSeedPayload, userBackupStoreSnapshot, restoreUserBackupStores, cpExFactoryRevisionSnapshot, restoreCpExFactoryRevisions,
   RevisionConflictError, revisionOf, expectedNumber, applyDatePatch, overrideWriteKey, normalizeLandedMultipliers, landedMultipliersOf, landedVehicleStandardsOf,
   NOTE_AUTHOR_FIELDS, LEGACY_NOTE_AUTHOR_ID, LEGACY_NOTE_AUTHOR_NAME, backfillLegacyNoteAuthors,
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceCpManagedRules, normalizeCpManagedRules, replaceTableReportLayout, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, normalizeNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, replaceCpRoadTemplate, patchOrderOverride, patchOrderOverrides, patchOrderOverrideRows, patchCpMilestones, CP_ROW_SAVE_FIELDS, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, mergeCpUpdateOverrides, defaultOverrides, loadSettings, saveSettings,
   normalizeMapping, normalizeCustomFields, normalizeCpModelColumns, normalizeModelConnection, normalizeModelConnections, loadModelConnections, replaceModelConnections, recordModelConnectionRun, MODEL_CONNECTION_LIMIT, MODEL_CONNECTION_DEFAULT_SEASONS,
   loadRefreshGroups, replaceRefreshGroups,
   loadHorizonFieldPairs, upsertHorizonFieldPairs,

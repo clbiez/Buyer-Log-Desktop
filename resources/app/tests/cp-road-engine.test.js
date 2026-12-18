@@ -1,0 +1,201 @@
+'use strict';
+/* CP Yol görünümü saf motoru: kilometre taşı doğrulaması, T&A hedefleri
+   (tatile düşen hedef önceki iş gününe), PLM kanıtı, sistem tarihleri ve
+   tatil/kapanış bantları. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../public/cp-road-engine');
+
+test('catalog ids are stable composite subfields; editable set equals MANUAL_IDS', () => {
+  assert.deepEqual([...R.MANUAL_IDS], ['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3']);
+  assert.deepEqual(R.CATALOG.filter(item => item.editable).map(item => item.id).sort(), [...R.MANUAL_IDS].sort());
+  for (const item of R.CATALOG) {
+    assert.ok(item.label.tr && item.label.en, item.id + ' TR/EN label');
+    assert.ok(item.short.tr && item.short.en, item.id + ' TR/EN short label');
+  }
+  // Sistem taşları elle düzenlenmez.
+  for (const id of ['opd', 'exFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) assert.equal(R.BY_ID[id].editable, false, id);
+});
+
+test('validateEntry: dates, status per type, period and custom label rules', () => {
+  assert.deepEqual(R.validateEntry('ld', { date: '2026-10-01', status: 'done', note: '  B shade  ' }), { ok: true, value: { date: '2026-10-01', status: 'done', note: 'B shade' }, errors: [] });
+  // Boş kayıt silme demektir.
+  assert.deepEqual(R.validateEntry('ld', { date: '', status: '', note: ' ' }), { ok: true, value: null, errors: [] });
+  assert.deepEqual(R.validateEntry('ld', null), { ok: true, value: null, errors: [] });
+  // Onay/red tarihsiz olamaz; yorum tarihsiz olabilir.
+  assert.equal(R.validateEntry('fit', { status: 'done' }).errors[0].code, 'MILESTONE_DATE_REQUIRED');
+  assert.equal(R.validateEntry('inspection', { status: 'failed' }).errors[0].code, 'MILESTONE_DATE_REQUIRED');
+  assert.deepEqual(R.validateEntry('fit', { status: 'open', note: 'Bel 1 cm dar' }).value, { status: 'open', note: 'Bel 1 cm dar' });
+  // Olay tipinde "reddedildi" yoktur.
+  assert.equal(R.validateEntry('dummyPo', { date: '2026-09-01', status: 'failed' }).errors[0].code, 'MILESTONE_STATUS_INVALID');
+  assert.equal(R.validateEntry('ld', { date: '2026-02-30' }).errors[0].code, 'MILESTONE_DATE_INVALID');
+  // Sistem / PLM-yalnız taşlar elle yazılmaz.
+  assert.equal(R.validateEntry('exFactory', { date: '2026-10-01' }).errors[0].code, 'MILESTONE_UNKNOWN');
+  assert.equal(R.validateEntry('soff', { date: '2026-10-01' }).errors[0].code, 'MILESTONE_UNKNOWN');
+  // Kapanış: başlangıç + bitiş, sıra, en çok 120 gün; hedef alanı yok.
+  assert.equal(R.validateEntry('closure', { date: '2026-10-01' }).errors[0].code, 'MILESTONE_PERIOD_INCOMPLETE');
+  assert.equal(R.validateEntry('closure', { date: '2026-10-05', until: '2026-10-01' }).errors[0].code, 'MILESTONE_PERIOD_ORDER');
+  assert.equal(R.validateEntry('closure', { date: '2026-01-01', until: '2026-06-01' }).errors[0].code, 'MILESTONE_PERIOD_LONG');
+  assert.deepEqual(R.validateEntry('closure', { date: '2026-10-01', until: '2026-10-04', target: '2026-09-01', note: 'Enerji kesintisi' }).value, { date: '2026-10-01', until: '2026-10-04', note: 'Enerji kesintisi' });
+  // Diğer olay adı zorunlu; ad uzunluğu sınırlı.
+  assert.equal(R.validateEntry('custom1', { date: '2026-10-01' }).errors[0].code, 'MILESTONE_LABEL_REQUIRED');
+  assert.equal(R.validateEntry('custom1', { date: '2026-10-01', label: 'x'.repeat(80) }).value.label.length, R.LIMITS.label);
+  // Hata TR ve EN taşır.
+  for (const error of R.validateEntry('closure', { date: '2026-10-05', until: '2026-10-01' }).errors) assert.ok(error.tr && error.en);
+});
+
+test('normalizeEntries drops unknown keys and invalid records, keeps stamps', () => {
+  const out = R.normalizeEntries({
+    ld: { date: '2026-10-01', status: 'done', by: 'u1', byName: 'Ayşe', at: '2026-10-01T10:00:00.000Z' },
+    fit: { status: 'done' }, // tarihsiz onay → düşer
+    exFactory: { date: '2026-10-01' }, // sistem taşı → düşer
+    hack: { date: '2026-10-01' },
+  });
+  assert.deepEqual(Object.keys(out), ['ld']);
+  assert.equal(out.ld.byName, 'Ayşe');
+  assert.deepEqual(R.normalizeEntries(['x']), {});
+});
+
+test('stampEntry stamps author/time and keeps a short history when status or date changes', () => {
+  const first = R.stampEntry(null, { date: '2026-11-20', status: 'failed', note: 'AQL 2.5 fail' }, { id: 7, name: 'Mert' }, '2026-11-20T09:00:00.000Z');
+  assert.deepEqual(first, { date: '2026-11-20', status: 'failed', note: 'AQL 2.5 fail', by: '7', byName: 'Mert', at: '2026-11-20T09:00:00.000Z' });
+  const second = R.stampEntry(first, { date: '2026-11-24', status: 'done' }, { id: 8, name: 'Selin' }, '2026-11-24T09:00:00.000Z');
+  assert.equal(second.status, 'done');
+  assert.deepEqual(second.history, [{ status: 'failed', date: '2026-11-20', note: 'AQL 2.5 fail', byName: 'Mert', at: '2026-11-20T09:00:00.000Z' }]);
+  // Yalnız not değişirse geçmiş büyümez.
+  const third = R.stampEntry(second, { date: '2026-11-24', status: 'done', note: 'Re-inspection OK' }, { id: 8, name: 'Selin' }, '2026-11-25T09:00:00.000Z');
+  assert.equal(third.history.length, 1);
+  assert.equal(R.stampEntry(first, null, { id: 1 }, 'x'), null);
+});
+
+test('template: validation, normalization and null means example template', () => {
+  assert.deepEqual(R.normalizeTemplate(null).items.ld, { anchor: 'exFactory', offset: -75 });
+  assert.equal(R.validateTemplate({ items: { ld: { anchor: 'exFactory', offset: -75 } } }).ok, true);
+  assert.equal(R.validateTemplate({ items: { ld: { anchor: 'retail', offset: -75 } } }).errors[0].code, 'TEMPLATE_ANCHOR_INVALID');
+  assert.equal(R.validateTemplate({ items: { ld: { anchor: 'opd', offset: 1.5 } } }).errors[0].code, 'TEMPLATE_OFFSET_INVALID');
+  assert.equal(R.validateTemplate({ items: { exFactory: { anchor: 'opd', offset: 1 } } }).errors[0].code, 'TEMPLATE_MILESTONE_UNKNOWN');
+  assert.equal(R.validateTemplate('x').ok, false);
+  // Kayıtlı şablonda olmayan taş hedefsizdir (örnek değerler geri gelmez).
+  assert.deepEqual(R.normalizeTemplate({ items: { pps: { anchor: 'exFactory', offset: -21 } } }), { items: { pps: { anchor: 'exFactory', offset: -21 } }, shiftToWorkday: true });
+});
+
+test('targetFor: manual target wins; template target on a non-working day moves to the previous working day', () => {
+  const template = R.normalizeTemplate({ items: { pps: { anchor: 'exFactory', offset: -21 }, dummyPo: { anchor: 'opd', offset: -10 } } });
+  const facts = { exFactory: '2026-12-31', opd: '2026-09-10' };
+  // 2026-12-10 Perşembe; 9–10 Aralık tatil → 8 Aralık.
+  const off = iso => (iso === '2026-12-10' || iso === '2026-12-09' ? { level: 'holiday', label: 'Bayram' } : null);
+  const target = R.targetFor('pps', facts, template, null, { isOff: off });
+  assert.equal(target.date, '2026-12-08');
+  assert.equal(target.shiftedFrom, '2026-12-10');
+  assert.equal(target.shiftReason.label, 'Bayram');
+  assert.equal(R.targetFor('dummyPo', facts, template, null, null).date, '2026-08-31');
+  assert.deepEqual(R.targetFor('pps', facts, template, { target: '2026-12-01' }, { isOff: off }), { date: '2026-12-01', source: 'manual', shiftedFrom: '', shiftReason: null });
+  // Çapa yoksa hedef yok; şablonda yoksa hedef yok.
+  assert.equal(R.targetFor('pps', {}, template, null, null), null);
+  assert.equal(R.targetFor('ld', facts, template, null, null), null);
+  // Kaydırma kapalıysa hedef olduğu gibi kalır.
+  assert.equal(R.targetFor('pps', facts, { ...template, shiftToWorkday: false }, null, { isOff: off }).date, '2026-12-10');
+});
+
+test('buildRoad: manual entries beat PLM evidence; overdue, late and failed tones; system dates', () => {
+  const road = R.buildRoad({
+    today: '2026-12-18',
+    facts: { opd: '2026-09-10', exFactory: '2027-01-20', originalExFactory: '2027-01-10', retail: '2027-02-20', arrival: '2027-02-25' },
+    template: { items: { ld: { anchor: 'exFactory', offset: -75 }, pps: { anchor: 'exFactory', offset: -21 }, fit: { anchor: 'exFactory', offset: -60 }, inspection: { anchor: 'exFactory', offset: -3 } } },
+    entries: {
+      ld: { date: '2026-11-15', status: 'done' }, // hedef 2026-11-06 → 9 g geç
+      fit: { status: 'open', note: 'Kol boyu' }, // hedef 2026-11-21 geçti → gecikmiş
+      dummyPo: { date: '2026-09-01' },
+    },
+    plm: { pps: { state: 'approved', date: '2026-12-01T08:00:00.000Z', requestCode: 'R-1', statusName: 'Approved' }, artwork: { state: 'rejected', date: '2026-10-01T08:00:00.000Z' } },
+  });
+  const byId = Object.fromEntries(road.milestones.map(m => [m.id, m]));
+  assert.equal(byId.ld.status, 'done');
+  assert.equal(byId.ld.delta, 9);
+  assert.equal(byId.ld.tone, 'late');
+  assert.equal(byId.fit.status, 'open');
+  assert.equal(byId.fit.overdue, true);
+  assert.equal(byId.fit.tone, 'late');
+  assert.equal(byId.pps.source, 'plm');
+  assert.equal(byId.pps.date, '2026-12-01');
+  assert.equal(byId.pps.tone, 'ok'); // hedef 2026-12-30, 1 Aralık'ta onaylı
+  assert.equal(byId.artwork.status, 'failed');
+  assert.equal(byId.inspection.status, 'pending'); // hedef 2027-01-17 henüz gelmedi
+  assert.equal(byId.inspection.delta, -30);
+  // Sistem: Ex-F. orijinale göre +10 g revize; antrepo retail'den 5 g sonra.
+  assert.equal(byId.exFactory.delta, 10);
+  assert.equal(byId.arrival.delta, 5);
+  assert.equal(byId.arrival.tone, 'late');
+  assert.equal(byId.opd.status, 'done');
+  // PLM-yalnız taş kanıt yoksa yolda yok; hiç verisi olmayan taş yolda yok.
+  assert.equal(byId.soff, undefined);
+  assert.equal(byId.gs, undefined);
+  assert.deepEqual(road.summary.overdue, ['fit']);
+  assert.deepEqual(road.summary.failed, ['artwork']);
+  assert.deepEqual(road.summary.late, ['ld']);
+  assert.equal(road.summary.next.id, 'inspection');
+  assert.equal(road.summary.exShift, 10);
+  assert.equal(road.summary.retailGap, 5);
+  assert.equal(road.span.min, '2026-09-01');
+  assert.equal(road.span.max, '2027-02-25');
+});
+
+test('buildRoad: manual record overrides PLM; inspection fail then pass keeps the fail in history', () => {
+  const failed = R.stampEntry(null, { date: '2026-12-10', status: 'failed', note: 'Ölçü' }, { id: 1, name: 'A' }, '2026-12-10T08:00:00.000Z');
+  const passed = R.stampEntry(failed, { date: '2026-12-14', status: 'done' }, { id: 1, name: 'A' }, '2026-12-14T08:00:00.000Z');
+  const road = R.buildRoad({
+    today: '2026-12-18', facts: { exFactory: '2026-12-20' }, template: { items: {} },
+    entries: { pps: { date: '2026-11-01', status: 'failed', note: 'Yıkama' }, inspection: passed },
+    plm: { pps: { state: 'approved', date: '2026-12-01' } },
+  });
+  const byId = Object.fromEntries(road.milestones.map(m => [m.id, m]));
+  assert.equal(byId.pps.source, 'manual');
+  assert.equal(byId.pps.status, 'failed');
+  assert.equal(byId.inspection.status, 'done');
+  assert.equal(byId.inspection.history[0].status, 'failed');
+});
+
+/* Alarm yorgunluğu kuralı: Ex-F. gerçekleşmiş (üretim bitmiş) siparişte kaydı olmayan
+   önceki taşlar "gecikmiş" sayılmaz, "kayıt yok" olur. Elle açık bırakılan (yorum/bekliyor)
+   taş ise gecikmiş kalır: ekip onu bilerek izliyor. */
+test('buildRoad: untracked milestones before a completed system step are unrecorded, not overdue', () => {
+  const template = { items: { ld: { anchor: 'exFactory', offset: -75 }, pps: { anchor: 'exFactory', offset: -21 }, inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
+  const shipped = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2026-11-30', retail: '2027-01-20' }, template, entries: { pps: { status: 'open', note: 'yorum bekliyor' } } });
+  const by = id => shipped.milestones.find(m => m.id === id);
+  assert.equal(by('ld').status, 'unrecorded');
+  assert.equal(by('ld').overdue, undefined);
+  assert.equal(by('ld').tone, 'muted');
+  assert.equal(by('inspection').status, 'unrecorded');
+  assert.equal(by('pps').overdue, true, 'elle izlenen açık taş gecikmiş kalır');
+  assert.deepEqual(shipped.summary.overdue, ['pps']);
+  // Ex-F. henüz gelmediyse hedefi geçmiş kayıtsız taş gecikmiştir.
+  const open = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2027-01-10' }, template });
+  assert.equal(open.milestones.find(m => m.id === 'ld').status, 'overdue');
+  assert.deepEqual(open.summary.overdue, ['ld']);
+});
+
+test('closure periods and Dummy PO after OPD warning', () => {
+  const road = R.buildRoad({ today: '2026-12-18', facts: { opd: '2026-09-10' }, template: { items: {} },
+    entries: { closure: { date: '2026-12-20', until: '2026-12-27', note: 'Kış tatili' }, dummyPo: { date: '2026-09-15' } } });
+  assert.deepEqual(road.periods.map(p => [p.from, p.to, p.note]), [['2026-12-20', '2026-12-27', 'Kış tatili']]);
+  assert.equal(road.summary.warnings[0].code, 'DUMMY_PO_AFTER_OPD');
+  assert.equal(road.span.max, '2026-12-27');
+});
+
+test('offBands merges consecutive holiday/closure days and ignores weekly rest', () => {
+  const info = iso => ({ '2027-03-20': { level: 'holiday', label: 'Ramazan Bayramı' }, '2027-03-21': { level: 'holiday', label: 'Ramazan Bayramı' }, '2027-03-22': { level: 'weekly' },
+    '2027-03-23': { level: 'closure', label: 'Fabrika' }, '2027-03-24': { level: 'closure', label: 'Fabrika' } })[iso] || null;
+  assert.deepEqual(R.offBands('2027-03-18', '2027-03-26', info), [
+    { from: '2027-03-20', to: '2027-03-21', level: 'holiday', labels: ['Ramazan Bayramı'] },
+    { from: '2027-03-23', to: '2027-03-24', level: 'closure', labels: ['Fabrika'] },
+  ]);
+  assert.deepEqual(R.offBands('2027-03-26', '2027-03-18', info), []);
+});
+
+test('isoDate is timezone-free and rejects impossible dates', () => {
+  assert.equal(R.isoDate('2026-02-29'), '');
+  assert.equal(R.isoDate('2028-02-29T00:00:00.000Z'), '2028-02-29');
+  assert.equal(R.isoDate(new Date(2026, 0, 5)), '2026-01-05');
+  assert.equal(R.diffDays('2026-03-01', '2026-02-27'), 2);
+  assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
+});
