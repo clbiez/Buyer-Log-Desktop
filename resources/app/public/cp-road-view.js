@@ -72,6 +72,10 @@ function host(create){
   el=doc.createElement('div');el.className='cpRoadView';el.dataset.cpRoadView='';
   // TR/EN metni görünüm kendisi çizer; genel çeviri sözlüğü (Antrepo/Depo eşanlamlıları) içeriğe dokunmaz.
   el.dataset.noI18n='';
+  /* Yol kutusunda overlay yok (düzenleme kutusu body'ye eklenir): şerit yazımları tüm belgeyi tarayan
+     workspace-blur eşitlemesini tetiklemez (Sunum Stüdyosu / Teklif matrisi ile aynı işaret). Ölçüm:
+     30k satırda yol açıkken aramada bu tarama ~75 ms tutuyordu. */
+  el.dataset.blurSkip='';
   el.innerHTML='<div class="cpRoadBar"><b data-road-title></b><span class="cpRoadCount" data-road-count></span>'+
     '<span class="cpRoadZoom" role="group" data-road-zoom></span>'+
     '<span class="cpRoadBarActions"><button type="button" class="tbtn" data-road-template></button><button type="button" class="tbtn" data-road-exit></button></span>'+
@@ -104,9 +108,10 @@ function onHostClick(event){
   if(node){openNode(node);return;}
   if(target.closest('[data-road-add]')){openAdd(laneEl.dataset.roadRef,R.ordinal(todayIso()),target.closest('[data-road-add]'));return;}
   const track=target.closest('[data-road-track]');
-  if(track&&track.classList.contains('is-editable')&&lastAxis){
+  const axis=laneAxis(laneEl);
+  if(track&&track.classList.contains('is-editable')&&axis){
     const r=track.getBoundingClientRect();
-    const o=Math.round(lastAxis.min+Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(r.width,1)))*(lastAxis.max-lastAxis.min));
+    const o=Math.round(axis.min+Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(r.width,1)))*(axis.max-axis.min));
     openAdd(laneEl.dataset.roadRef,o,null);
   }
 }
@@ -118,7 +123,7 @@ function setMode(on){
   on=Boolean(on);active=on;writeStore(MODE_KEY,on?'1':null);limit=CHUNK;
   const el=host(false),wrap=wrapOf();
   if(on){playEntrance=true;readGeneration++;cache.clear();failed.clear();render();}
-  else{renderJob++;if(el)el.hidden=true;wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
+  else{renderJob++;if(el){el.hidden=true;clearLanes(el);}wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
   try{adapter?.changed?.(on);}catch(_){}
   return true;
 }
@@ -433,18 +438,20 @@ function thumbOf(row){
   return `<span class="cpRoadThumb">${html}</span>`;
 }
 function laneEditable(lane){return canEditRow(lane.row)&&identityComplete(identityOf(lane.row));}
-function laneHtml(lane,axis,today){
+/* Şerit kutusu listede yerinde kalır; sınıfı, satır anahtarı ve içeriği ayrı yazılır (paintLanes). */
+function laneParts(lane,axis,today){
   const info=laneInfo(lane.row),result=resultOf(lane.road),editable=laneEditable(lane);
   const state=failed.has(lane.ref)?`<small class="cpRoadState is-late">${esc(L('Taşlar okunamadı','Milestones unavailable'))}</small>`:
     loading.has(lane.ref)&&!cache.has(lane.ref)?`<small class="cpRoadState">${esc(L('Taşlar yükleniyor…','Loading milestones…'))}</small>`:'';
   const facts=[lane.facts.exFactory?'Ex-F. '+fmt(lane.facts.exFactory):'',lane.facts.retail?'Retail '+fmt(lane.facts.retail):''].filter(Boolean).join(' · ');
   const add=editable?`<button type="button" class="cpRoadAdd" data-road-add title="${esc(L('Bu siparişe kilometre taşı ekle','Add a milestone to this order'))}">${esc('+ '+L('Taş ekle','Add'))}</button>`:'';
-  return `<div class="cpFlowLane cpRoadLane is-${result.tone}" data-road-ref="${esc(lane.ref)}">`+
-    `<div class="cpFlowLaneInfo cpRoadInfo">${thumbOf(lane.row)}<div class="cpRoadInfoText"><div class="cpFlowLaneTitle"><strong title="${esc(info.title)}">${esc(info.title)}</strong></div>`+
+  const cls=`cpFlowLane cpRoadLane is-${result.tone}`;
+  const inner=`<div class="cpFlowLaneInfo cpRoadInfo">${thumbOf(lane.row)}<div class="cpRoadInfoText"><div class="cpFlowLaneTitle"><strong title="${esc(info.title)}">${esc(info.title)}</strong></div>`+
     `<div class="cpFlowLaneMeta"><span>${esc(info.meta||'—')}</span></div><small>${esc(facts||'—')}${add}</small>${state}</div></div>`+
     trackHtml(lane,axis,today)+
     `<div class="cpFlowResult cpRoadResult"><span class="cpFlowResultKey">${esc(result.key)}</span><strong class="is-${result.tone}">${esc(result.main)}</strong>`+
-    `${result.note?`<small class="is-${result.tone}">${esc(result.note)}</small>`:''}${result.detail?`<small>${esc(result.detail)}</small>`:''}</div></div>`;
+    `${result.note?`<small class="is-${result.tone}">${esc(result.note)}</small>`:''}${result.detail?`<small>${esc(result.detail)}</small>`:''}</div>`;
+  return {cls,ref:String(lane.ref),inner,key:cls+'\n'+lane.ref+'\n'+inner};
 }
 function axisHtml(axis,today){
   const t=R.ordinal(today);
@@ -487,78 +494,118 @@ function render(){
      zorunlu, ikinci bir yerleşim hesabı yaptırır. Görünüm gizliyken önceki ölçü kullanılır. */
   if(!el.hidden&&wrap.classList.contains('cpRoadMode')){const measured=el.querySelector('.cpRoadLane .cpRoadTrack')?.clientWidth;if(measured)trackWidth=measured;}
   if(!wrap.classList.contains('cpRoadMode'))wrap.classList.add('cpRoadMode');
+  const justShown=el.hidden;
   if(el.hidden)el.hidden=false;
   let rows=[];try{rows=adapter.rows()||[];}catch(err){console.warn('[CP Yol] satırlar alınamadı',err);}
   const lanes=lanesOf(rows),today=todayIso();
   void ensureTemplate();
   const shown=lanes.slice(0,limit);
   requestMissing(shown);
-  el.querySelector('[data-road-title]').textContent=L('Yol görünümü','Road view');
+  setText(el.querySelector('[data-road-title]'),L('Yol görünümü','Road view'));
   let total=lanes.length;try{total=Number(adapter.total?.())||lanes.length;}catch(_){}
-  el.querySelector('[data-road-count]').textContent=`${num(lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page');
+  setText(el.querySelector('[data-road-count]'),`${num(lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page'));
   el.querySelector('[data-road-zoom]').setAttribute('aria-label',L('Zaman aralığı','Time range'));
-  el.querySelector('[data-road-zoom]').innerHTML=ZOOMS.map(value=>`<button type="button" class="tbtn" data-road-zoom-value="${value}" aria-pressed="${zoom===value}">${esc(value==='fit'?L('Sığdır','Fit'):L(`${value} ay`,`${value} mo`))}</button>`).join('');
-  el.querySelector('[data-road-legend]').innerHTML=legendHtml();
-  el.querySelector('[data-road-hint]').textContent=adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'';
+  setHtml(el.querySelector('[data-road-zoom]'),ZOOMS.map(value=>`<button type="button" class="tbtn" data-road-zoom-value="${value}" aria-pressed="${zoom===value}">${esc(value==='fit'?L('Sığdır','Fit'):L(`${value} ay`,`${value} mo`))}</button>`).join(''));
+  setHtml(el.querySelector('[data-road-legend]'),legendHtml());
+  setText(el.querySelector('[data-road-hint]'),adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'');
   const tplButton=el.querySelector('[data-road-template]');
-  tplButton.textContent=L('T&A şablonu','T&A template');
+  setText(tplButton,L('T&A şablonu','T&A template'));
   tplButton.title=L('Kilometre taşı hedeflerini Ex-F. / OPD tarihine göre üreten ekip şablonu','Team template that derives milestone targets from the Ex-F. / OPD date');
-  el.querySelector('[data-road-exit]').textContent=L('Tablo görünümüne dön','Back to table view');
+  setText(el.querySelector('[data-road-exit]'),L('Tablo görünümüne dön','Back to table view'));
   const notice=el.querySelector('[data-road-notice]'),notes=[];
   if(!adapter.serverBacked?.())notes.push(esc(L('Manuel kilometre taşları sunucu bağlantısıyla okunur ve kaydedilir; şu an yalnız sistem tarihleri gösteriliyor.','Manual milestones are read and saved through the server connection; only system dates are shown now.')));
   if(failed.size)notes.push(esc(L('Bazı satırların kilometre taşları okunamadı.','Milestones of some rows could not be read.'))+` <button type="button" class="tbtn" data-road-retry>${esc(L('Yeniden dene','Retry'))}</button>`);
   if(templateFailed)notes.push(esc(L('T&A şablonu okunamadı; hedefler gösterilmiyor.','The T&A template could not be read; targets are not shown.')));
   else if(template&&template.example)notes.push(esc(L('Hedefler örnek T&A şablonundan hesaplanıyor; ekip kuralınıza göre “T&A şablonu”ndan düzenleyin.','Targets come from the example T&A template; adjust them under “T&A template” to match your team rule.')));
   const noticeHtml=notes.join(' · ');
-  if(notice._html!==noticeHtml){notice.innerHTML=noticeHtml;notice._html=noticeHtml;}
+  setHtml(notice,noticeHtml);
   notice.hidden=!noticeHtml;
   const rest=lanes.length-shown.length;
   const tail=rest>0?`<div class="cpRoadMore"><button type="button" class="tbtn" data-road-more>${esc(L('Daha fazla göster','Show more'))} · ${num(rest)} ${esc(L('satır kaldı','rows left'))}</button></div>`:'';
-  paintLanes(el,shown,today,tail,++renderJob);
+  paintLanes(el,shown,today,tail,++renderJob,justShown);
 }
-/* Şeritler zaman dilimli partilerle kurulur ve çizilir: 200 şeritlik sayfada tek görev
-   110–150 ms sürüyordu (ölçüm). Önce tüm yollar kurulur (Sığdır ekseni hepsine bağlı), sonra
-   HTML partilerle eklenir. Yeni çizim başlarsa eski iş bırakılır. */
-// Dilim: HTML üretimi; tarayıcının ayrıştırması yaklaşık aynı süreyi ekler (ölçüm: 24 ms → görev ~50 ms).
-const SLICE_MS=14;
+/* Şeritler zaman dilimli partilerle kurulur, sonra YERİNDE güncellenir (ölçüm, 30k satır, 50 şerit):
+   - Önce tüm yollar kurulur (Sığdır ekseni hepsine bağlı); kurulum 14 ms'lik dilimlerle yapılır.
+   - Şerit kutuları listede konumlarında kalır; yalnız içeriği değişen kutu yeniden yazılır. Listenin
+     ortasına şerit eklemek / şeridi değiştirmek, uygulamanın konumsal (:nth-child) kuralları yüzünden
+     sonraki TÜM şeritleri yeniden stillendiriyordu: 6 şerit başa eklenince 18 ms, sona eklenince 0,3 ms.
+     Bu yüzden liste yalnız sonundan büyür ya da kısalır.
+   - Görünür şeridin yerleşimi birkaç ms (ekran dışı şerit content-visibility ile atlanır); bir karede en
+     fazla WRITES_PER_FRAME şerit yazılır.
+   - Kurulum ana iş parçacığı boşalınca başlar (en fazla IDLE_WAIT_MS bekler): arama/filtre sonrası gizli
+     tablonun ertelenmiş işleri (alt toplam, KPI, başlık grupları, yükseklik) ~100 ms sürüyor; yol kareleri
+     onlarla aynı karelere düşünce kare 50 ms'yi aşıyordu.
+   Yeni çizim başlarsa eski iş bırakılır; yarım kalan liste yeni çizimin karşılaştırmasıyla tamamlanır. */
+const SLICE_MS=14,WRITES_PER_FRAME=4,IDLE_WAIT_MS=200;
 let renderJob=0;
 const clock=()=>root.performance?.now?.()??Date.now();
 function later(fn){root.setTimeout(fn,0);}
-function paintLanes(el,shown,today,tail,job){
-  const lanesEl=el.querySelector('[data-road-lanes]');
+function idle(fn){if(root.requestIdleCallback)root.requestIdleCallback(()=>fn(),{timeout:IDLE_WAIT_MS});else later(fn);}
+function nextFrame(fn){if(root.requestAnimationFrame)root.requestAnimationFrame(fn);else root.setTimeout(fn,16);}
+// Şeridin çizildiği eksen: kısmi güncellemede henüz yenilenmemiş şerit eski eksenle çizilmiştir;
+// tıklama / sürükleme konumu o şeridin kendi ekseniyle tarihe çevrilir.
+const drawnAxis=new WeakMap();
+function laneAxis(laneEl){return (laneEl&&drawnAxis.get(laneEl))||lastAxis;}
+function setHtml(node,html){if(node&&node._roadHtml!==html){node.innerHTML=html;node._roadHtml=html;}}
+function setText(node,text){if(node&&node.textContent!==text)node.textContent=text;}
+function writeLane(slot,part){
+  if(slot.className!==part.cls)slot.className=part.cls;
+  if(slot.dataset.roadRef!==part.ref)slot.dataset.roadRef=part.ref;
+  slot.innerHTML=part.inner;slot._roadKey=part.key;
+}
+function clearLanes(el){const lanesEl=el?.querySelector('[data-road-lanes]');if(lanesEl){lanesEl.textContent='';lanesEl._roadHtml=null;}}
+function paintLanes(el,shown,today,tail,job,justShown){
+  const lanesEl=el.querySelector('[data-road-lanes]'),axisEl=el.querySelector('[data-road-axis]');
   if(!shown.length){
     lanesByRef=new Map();lastAxis=axisOf(shown,today);
-    el.querySelector('[data-road-axis]').innerHTML=axisHtml(lastAxis,today);
-    lanesEl.innerHTML=`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`;
+    setHtml(axisEl,axisHtml(lastAxis,today));
+    setHtml(lanesEl,`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`);
     syncPop();return;
   }
-  let built=0,painted=0,axis=null,first=true;
+  let built=0,prepared=0,painted=0,axis=null,axisMarkup='',parts=null,first=true;
   const build=()=>{
     if(job!==renderJob)return;
     const until=clock()+SLICE_MS;
-    do{buildLane(shown[built],today);built++;}while(built<shown.length&&clock()<until);
-    if(built<shown.length){later(build);return;}
-    axis=axisOf(shown,today);
-    later(paint); // kurulumun son dilimi ile ilk çizim aynı görevde birikmez
+    if(!parts){
+      do{buildLane(shown[built],today);built++;}while(built<shown.length&&clock()<until);
+      if(built<shown.length){later(build);return;}
+      axis=axisOf(shown,today);axisMarkup=axisHtml(axis,today);parts=new Array(shown.length);
+    }
+    // Şerit HTML'i de boşta hazırlanır: çizim karesi yalnız değişen kutuyu DOM'a yazar
+    // (karede üretilince 4 şeritlik karede JS 15 ms'yi buluyordu).
+    while(prepared<shown.length&&clock()<until){parts[prepared]=laneParts(shown[prepared],axis,today);prepared++;}
+    if(prepared<shown.length){later(build);return;}
+    // Görünüm bu çizimde açıldıysa ilk şeritler tablonun gizlendiği karede değil, sonrakinde yazılır.
+    nextFrame(justShown?()=>nextFrame(paint):paint);
   };
   const paint=()=>{
     if(job!==renderJob)return;
-    const until=clock()+SLICE_MS;let html='';
-    do{html+=laneHtml(shown[painted],axis,today);painted++;}while(painted<shown.length&&clock()<until);
-    const done=painted>=shown.length;
-    if(done)html+=tail;
-    // İlk parti eski şeritlerin ve eksenin yerini alır, sonrakiler sona eklenir.
+    // Sürükleme sürerken şerit değiştirilmez; bırakınca yeniden çizilir.
+    if(drag&&drag.moved){renderPending=true;return;}
     if(first){
       first=false;
       lanesByRef=new Map(shown.map(lane=>[lane.ref,lane]));lastAxis=axis;
-      el.querySelector('[data-road-axis]').innerHTML=axisHtml(axis,today);
-      lanesEl.innerHTML=html;
-    }else lanesEl.insertAdjacentHTML('beforeend',html);
-    if(playEntrance){playEntrance=false;if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',lanesEl);}
-    if(!done){later(paint);return;}
+      setHtml(axisEl,axisMarkup);
+      // Boş durum yazısı ve "daha fazla" satırı listenin sonundadır; kaldırmak şeritleri kaydırmaz.
+      if(lanesEl._roadHtml!=null){lanesEl.textContent='';lanesEl._roadHtml=null;}
+      const end=lanesEl.lastElementChild;if(end&&!end.classList.contains('cpRoadLane'))end.remove();
+      if(playEntrance){playEntrance=false;if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',lanesEl);}
+    }
+    const until=clock()+SLICE_MS;let writes=0;
+    while(painted<shown.length&&writes<WRITES_PER_FRAME&&clock()<until){
+      const index=painted++,part=parts[index];
+      let slot=lanesEl.children[index];
+      if(!slot){slot=doc.createElement('div');lanesEl.appendChild(slot);}
+      if(slot._roadKey!==part.key){writeLane(slot,part);writes++;}
+      drawnAxis.set(slot,axis);
+    }
+    if(painted<shown.length){nextFrame(paint);return;}
+    // Fazla kalan eski şeritler sondan kalkar; "daha fazla" satırı sona eklenir.
+    while(lanesEl.children.length>shown.length)lanesEl.lastElementChild.remove();
+    if(tail)lanesEl.insertAdjacentHTML('beforeend',tail);
     syncPop();
   };
-  build();
+  idle(build);
 }
 
 /* ---------- grafik üstü düzenleme: küçük kutu ---------- */
@@ -610,9 +657,9 @@ function popAnchorRect(){
   const el=host(false);if(!pop||!el)return null;
   const laneEl=el.querySelector(`[data-road-ref="${cssEsc(pop.ref)}"]`);if(!laneEl)return null;
   if(pop.mode!=='add'){const node=laneEl.querySelector(`[data-road-node="${pop.id}"]`);if(node)return node.getBoundingClientRect();}
-  const track=laneEl.querySelector('[data-road-track]');if(!track||!lastAxis)return null;
+  const track=laneEl.querySelector('[data-road-track]'),axis=laneAxis(laneEl);if(!track||!axis)return null;
   const r=track.getBoundingClientRect(),o=pop.at!=null?pop.at:R.ordinal(todayIso());
-  const px=r.left+Math.max(0,Math.min(100,lastAxis.x(o)))/100*r.width;
+  const px=r.left+Math.max(0,Math.min(100,axis.x(o)))/100*r.width;
   return {left:px-5,right:px+5,top:r.top+22,bottom:r.top+32};
 }
 function placePop(){
@@ -861,8 +908,9 @@ function onDragStart(event){
   const node=event.target.closest?.('[data-road-drag]');if(!node)return;
   const laneEl=node.closest('[data-road-ref]'),track=node.closest('[data-road-track]');
   const from=Number(node.dataset.roadAt);
-  if(!laneEl||!track||!lastAxis||!Number.isFinite(from))return;
-  drag={ref:laneEl.dataset.roadRef,id:node.dataset.roadNode,field:node.dataset.roadField||'date',node,track,startX:event.clientX,left:node.style.left,from,at:from,moved:false,pointerId:event.pointerId,tip:null};
+  const axis=laneAxis(laneEl);
+  if(!laneEl||!track||!axis||!Number.isFinite(from))return;
+  drag={axis,ref:laneEl.dataset.roadRef,id:node.dataset.roadNode,field:node.dataset.roadField||'date',node,track,startX:event.clientX,left:node.style.left,from,at:from,moved:false,pointerId:event.pointerId,tip:null};
   try{node.setPointerCapture(event.pointerId);}catch(_){}
 }
 function onDragMove(event){
@@ -875,10 +923,10 @@ function onDragMove(event){
     drag.moved=true;drag.node.classList.add('is-dragging');
     drag.tip=doc.createElement('span');drag.tip.className='cpRoadDragTip';drag.track.appendChild(drag.tip);
   }
-  const r=drag.track.getBoundingClientRect(),span=lastAxis.max-lastAxis.min;
-  const at=Math.max(lastAxis.min,Math.min(lastAxis.max,drag.from+Math.round(dx/Math.max(r.width,1)*span)));
+  const axis=drag.axis,r=drag.track.getBoundingClientRect(),span=axis.max-axis.min;
+  const at=Math.max(axis.min,Math.min(axis.max,drag.from+Math.round(dx/Math.max(r.width,1)*span)));
   drag.at=at;
-  const p=pct(lastAxis.x(at));
+  const p=pct(axis.x(at));
   drag.node.style.left=p;drag.tip.style.left=p;
   drag.tip.textContent=fmt(R.fromOrdinal(at))+(at!==drag.from?` (${signed(at-drag.from)} ${dayUnit()})`:'');
 }

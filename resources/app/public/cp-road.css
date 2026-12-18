@@ -3,7 +3,13 @@
    burada yalnız yola özgü parçalar (tatil hâlesi, kapanış dönemi, düzenleme kutusu) vardır. */
 
 .tablewrap.cpRoadMode>table:not(.blTableReportTable),.tablewrap.cpRoadMode>.blTableReportInline{display:none!important}
-.cpRoadView{display:flex;flex-direction:column;min-width:940px}
+/* Yol, tablo alanını doldurur ve kendi içinde kayar; yerleşim sınırıdır (contain:strict). Şeritteki
+   bir değişiklik belgenin tamamını kökten yeniden yerleştirmez. Ölçüm (30k satır, 50 şerit): tek şerit
+   değişimi belge kökünden 16–30 ms → sınırla 8 ms altı. Kutu boyutu içerikten değil tablo alanından gelir. */
+/* Yükseklik fitTableHeights'ın satır içi min/max değeridir; o henüz yazılmadıysa yol kutusu 0 px kalmaz. */
+.tablewrap.cpRoadMode{position:relative;min-height:60vh}
+.cpRoadView{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;contain:strict;display:flex;flex-direction:column}
+.cpRoadView>*{flex:0 0 auto;min-width:940px}
 .cpRoadBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px}
 .cpRoadCount{flex:1 1 auto;min-width:0}
 .cpRoadZoom{display:inline-flex;gap:2px}

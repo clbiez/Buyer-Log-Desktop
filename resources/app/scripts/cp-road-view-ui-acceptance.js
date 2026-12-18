@@ -60,6 +60,8 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(()=>window.BLCpRoadView?.isActive()&&document.querySelectorAll('.cpRoadLane').length>0,null,{timeout:30000});
   assert.equal(await page.evaluate(()=>window.BLTableReportInline.isActive('cp')),false,'Yol açılınca Rapor kapanır');
   await page.waitForFunction(()=>!document.querySelector('.cpRoadState'),null,{timeout:20000});
+  // Şeritler kare kare yazılır (kare başına en fazla 6): görünen her satırın şeridi tamamlanınca ölç.
+  await page.waitForFunction(()=>document.querySelectorAll('.cpRoadLane').length===new Set(tableRangeVisibleRows('cp').map(row=>lineKeyOfRow(row))).size,null,{timeout:20000});
   // Grafik: lojistik akışındaki çizgi + kare düğüm dili, süreç başına ayrı renk.
   const view=await page.evaluate(()=>{
     const segs=[...document.querySelectorAll('.cpRoadLane .cpRoadSeg')];
@@ -85,11 +87,23 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
     };
   });
   assert.ok(view.lanes>0&&view.lanes<=view.rows,'şerit sayısı görünen satırlardan gelir');
-  assert.ok(view.tableHidden,'tablo gizlenir');assert.equal(view.pressed,'true');assert.equal(view.title,'Yol görünümü');
+  assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.cpRoadLane')].map(el=>el.dataset.roadRef)).size),view.lanes,'her satır tek şerit (yerinde güncellemede çift şerit kalmaz)');
+  assert.ok(view.tableHidden,'tablo gizlenir');
+  const hostBox=await page.evaluate(()=>{const host=document.querySelector('[data-cp-road-view]'),wrap=host.parentElement,h=host.getBoundingClientRect(),w=wrap.getBoundingClientRect(),css=getComputedStyle(host);return {contain:css.contain,fill:Math.abs(h.height-wrap.clientHeight)<=1&&h.height>200,scrolls:host.scrollHeight>host.clientHeight,wrapScrolls:wrap.scrollHeight>wrap.clientHeight+1};});
+  assert.ok(hostBox.contain.includes('strict')||hostBox.contain.includes('size'),'yol kutusu yerleşim sınırıdır');
+  assert.ok(hostBox.fill&&hostBox.scrolls&&!hostBox.wrapScrolls,'yol tablo alanını doldurur ve kendi içinde kayar: '+JSON.stringify(hostBox));assert.equal(view.pressed,'true');assert.equal(view.title,'Yol görünümü');
   assert.ok(view.ticks>=2&&view.nodes>=view.lanes&&view.segments>=view.lanes&&view.results===view.lanes,'eksen, taş, yol ve sonuç sütunu çizilir');
   assert.match(view.tickText,/^\d{2}\.\d{2}\.\d{2}$/,'eksen GG.AA.YY');
   assert.equal(view.thumbs,view.lanes,'her şeritte model görseli (yoksa kimlikli yer tutucu)');
   assert.ok(view.thumbsWithImage>=3,'görseli olan model gerçek kaynağıyla basılır');
+  // Veri değişmeden yeniden çizim: şeritlere dokunulmaz (yalnız değişen şerit yazılır).
+  const untouched=await page.evaluate(async()=>{
+    const before=[...document.querySelectorAll('.cpRoadLane')];
+    window.BLCpRoadView.schedule();await new Promise(r=>setTimeout(r,800));
+    const after=[...document.querySelectorAll('.cpRoadLane')];
+    return before.length===after.length&&before.every((el,i)=>el===after[i]&&el.isConnected);
+  });
+  assert.ok(untouched,'değişmeyen şerit yeniden yazılmaz');
   const thumb=page.locator('.cpRoadLane .cpRoadThumb img[data-src*="road-demo"]').first();
   await page.waitForFunction(()=>{const img=document.querySelector('.cpRoadLane .cpRoadThumb img[data-src*="road-demo"]');return img&&img.complete&&img.naturalWidth===120&&!/^data:image\/svg/.test(img.currentSrc||img.src);},null,{timeout:15000});
   const thumbBox=await thumb.boundingBox();
@@ -240,7 +254,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.equal(en.exit,'Back to table view');assert.equal(en.head,'Order · style');assert.match(en.hint,/Click a milestone/);
   await page.click('[data-road-zoom-value="fit"]');
   if(shot){
-    await page.evaluate(()=>{applyLanguage('tr');document.querySelector('.tablewrap.cpRoadMode')?.scrollTo(0,0);});
+    await page.evaluate(()=>{applyLanguage('tr');document.querySelector('[data-cp-road-view]')?.scrollTo(0,0);});
     await page.waitForFunction(()=>document.querySelector('[data-road-title]').textContent==='Yol görünümü');
     await page.waitForTimeout(400);
     // Görünüm kaydırma alanının içindedir: öğe değil, görünen alanı çek.
@@ -256,8 +270,11 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   // Rapor açılınca Yol kapanır; tablo geri gelir.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>!window.BLCpRoadView.isActive()&&window.BLTableReportInline.isActive('cp'));
+  // Kapanan yol kutusu görünmez kalır (hidden özniteliği yerleşim kuralıyla ezilmez).
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','kapalı yol kutusu gizli');
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('cpTable')).display!=='none');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','tabloya dönünce yol kutusu gizli');
   assert.deepEqual(errors,[],'sayfa hatası yok');
   console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,root},null,1));
 })().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{

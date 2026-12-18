@@ -80,7 +80,13 @@ test('on-graph editing writes one milestone against the record pinned when the b
   assert.match(view, /void openPop\(state\.ref,state\.id,\{field:state\.field,from:state\.from,at:state\.at\},null\);/);
   assert.doesNotMatch(view.slice(view.indexOf('function onDragEnd('), view.indexOf('function cancelDrag(')), /savePop|fetch\(/);
   // Yolda boş yere tıklama o güne taş ekler; tıklama zaman penceresiyle değil tek seferlik yutulur.
-  assert.match(view, /if\(track&&track\.classList\.contains\('is-editable'\)&&lastAxis\)\{/);
+  assert.match(view, /if\(track&&track\.classList\.contains\('is-editable'\)&&axis\)\{/);
+  // Tıklama / sürükleme konumu şeridin ÇİZİLDİĞİ eksenle tarihe çevrilir (kısmi güncellemede eski şerit eski eksendedir).
+  assert.match(view, /function laneAxis\(laneEl\)\{return \(laneEl&&drawnAxis\.get\(laneEl\)\)\|\|lastAxis;\}/);
+  assert.match(view, /drag=\{axis,ref:laneEl\.dataset\.roadRef,/);
+  assert.match(view, /const axis=drag\.axis,r=drag\.track\.getBoundingClientRect\(\),span=axis\.max-axis\.min;/);
+  assert.doesNotMatch(view.slice(view.indexOf('function onHostClick('), view.indexOf('function openNode(')), /lastAxis/);
+  assert.doesNotMatch(view.slice(view.indexOf('function onDragStart('), view.indexOf('function cancelDrag(')), /lastAxis/);
   assert.doesNotMatch(view, /suppressClickUntil/);
   // Karşılaştırma tabanı kutu açılırken sabitlenir; canlı yenileme yalnız yazılmamış kutuyu tazeler.
   assert.match(view, /try\{state\.base=await baseFor\(state\);\}/);
@@ -101,18 +107,50 @@ test('on-graph editing writes one milestone against the record pinned when the b
 });
 
 test('road rendering stays within the main-thread budget on large pages', () => {
-  // 200 şeritte tek görev 110–150 ms ölçüldü: kurulum ve çizim zaman dilimli partilerle yapılır.
-  assert.match(view, /const SLICE_MS=14;/);
+  // Kurulum zaman dilimli (200 şeritte tek görev 110–150 ms ölçülmüştü).
+  assert.match(view, /const SLICE_MS=14,WRITES_PER_FRAME=4,IDLE_WAIT_MS=200;/);
+  // Kurulum ana iş parçacığı boşalınca başlar: arama sonrası gizli tablonun ertelenmiş işleriyle aynı kareye düşmez.
+  assert.match(view, /function idle\(fn\)\{if\(root\.requestIdleCallback\)root\.requestIdleCallback\(\(\)=>fn\(\),\{timeout:IDLE_WAIT_MS\}\);else later\(fn\);\}/);
   assert.match(view, /do\{buildLane\(shown\[built\],today\);built\+\+;\}while\(built<shown\.length&&clock\(\)<until\);/);
-  assert.match(view, /later\(paint\); \/\/ kurulumun son dilimi/);
-  assert.match(view, /do\{html\+=laneHtml\(shown\[painted\],axis,today\);painted\+\+;\}while\(painted<shown\.length&&clock\(\)<until\);/);
-  assert.equal((view.match(/if\(job!==renderJob\)return;/g) || []).length, 2, 'eski çizim işi bırakılır');
-  assert.match(view, /else\{renderJob\+\+;if\(el\)el\.hidden=true;/);
+  // Görünür şeridin stil + yerleşimi kare başına sınırlı: bir karede en fazla 4 şerit yazılır, yazımlar kare kare ilerler.
+  assert.match(view, /while\(painted<shown\.length&&writes<WRITES_PER_FRAME&&clock\(\)<until\)\{/);
+  assert.match(view, /if\(painted<shown\.length\)\{nextFrame\(paint\);return;\}/);
+  // Görünüm açıldığı çizimde ilk şeritler tablonun gizlendiği karede yazılmaz.
+  assert.match(view, /nextFrame\(justShown\?\(\)=>nextFrame\(paint\):paint\);/);
+  // Şerit kutuları konumlarında kalır; yalnız içeriği değişen kutu yazılır, aynı kalana dokunulmaz.
+  const paint = view.slice(view.indexOf('function paintLanes('), view.indexOf('/* ---------- grafik üstü düzenleme'));
+  // Şerit HTML'i boşta hazırlanır; çizim karesi yalnız hazır parçayı yazar.
+  assert.match(paint, /while\(prepared<shown\.length&&clock\(\)<until\)\{parts\[prepared\]=laneParts\(shown\[prepared\],axis,today\);prepared\+\+;\}/);
+  assert.match(paint, /const index=painted\+\+,part=parts\[index\];/);
+  assert.equal((paint.match(/laneParts\(/g) || []).length, 1, 'çizim karesinde şerit HTML üretilmez');
+  assert.match(paint, /let slot=lanesEl\.children\[index\];\s*if\(!slot\)\{slot=doc\.createElement\('div'\);lanesEl\.appendChild\(slot\);\}\s*if\(slot\._roadKey!==part\.key\)\{writeLane\(slot,part\);writes\+\+;\}/);
+  assert.match(view, /function writeLane\(slot,part\)\{\s*if\(slot\.className!==part\.cls\)slot\.className=part\.cls;\s*if\(slot\.dataset\.roadRef!==part\.ref\)slot\.dataset\.roadRef=part\.ref;\s*slot\.innerHTML=part\.inner;slot\._roadKey=part\.key;\s*\}/);
+  // Liste yalnız sonundan büyür / kısalır: ortaya ekleme ya da değiştirme, uygulamanın konumsal
+  // (:nth-child) kuralları yüzünden sonraki tüm şeritleri yeniden stillendiriyordu (6 şerit: 18 ms → 0,3 ms).
+  assert.doesNotMatch(paint, /\.replaceWith\(|\.insertBefore\(|\.prepend\(|insertAdjacentHTML\('(?:beforebegin|afterbegin|afterend)'/);
+  assert.match(paint, /while\(lanesEl\.children\.length>shown\.length\)lanesEl\.lastElementChild\.remove\(\);/);
+  assert.match(paint, /const end=lanesEl\.lastElementChild;if\(end&&!end\.classList\.contains\('cpRoadLane'\)\)end\.remove\(\);/);
+  assert.doesNotMatch(paint, /lanesEl\.innerHTML=/, 'şeritler toptan yeniden yazılmaz');
+  // Sürükleme sürerken şerit değiştirilmez; eski çizim işi bırakılır.
+  assert.match(paint, /if\(drag&&drag\.moved\)\{renderPending=true;return;\}/);
+  assert.equal((paint.match(/if\(job!==renderJob\)return;/g) || []).length, 2, 'eski çizim işi bırakılır');
+  assert.match(paint, /\n  idle\(build\);\n\}\s*$/);
+  // Kapanınca şeritler temizlenir: yeniden açılışta eski şeritler tablonun gizlendiği karede yerleşmez.
+  assert.match(view, /else\{renderJob\+\+;if\(el\)\{el\.hidden=true;clearLanes\(el\);\}/);
+  // Çubuk metinleri değişmediyse yeniden yazılmaz.
+  const render = view.slice(view.indexOf('function render(){'), view.indexOf('/* Şeritler zaman dilimli partilerle kurulur'));
+  assert.ok(render.length > 200);
+  assert.doesNotMatch(render, /\.innerHTML=|\]'\)\.textContent=/);
   // Genişlik, tablo gizlenmeden ÖNCE okunur (zorunlu ikinci yerleşim yok).
-  const render = view.slice(view.indexOf('function render(){'), view.indexOf('function paintLanes('));
   assert.ok(render.indexOf('.clientWidth') > 0 && render.indexOf('.clientWidth') < render.indexOf("wrap.classList.add('cpRoadMode')"));
+  // Şerit yazımları belgeyi tarayan workspace-blur eşitlemesini tetiklemez (mevcut işaret).
+  assert.match(view, /el\.dataset\.blurSkip='';/);
+  assert.match(read('public/workspace-blur.js'), /closest\('\[data-blur-skip\]'\)/);
   // Ekran dışındaki şerit yerleşime girmez (CP tablo satırlarıyla aynı yöntem).
   assert.match(read('public/cp-road.css'), /\.cpRoadLane\{content-visibility:auto;contain-intrinsic-size:auto 76px\}/);
+  // Yol kutusu yerleşim sınırıdır: şerit değişimi belgeyi kökten yeniden yerleştirmez (16–30 ms → <8 ms).
+  assert.match(read('public/cp-road.css'), /\.cpRoadView\{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;contain:strict;display:flex;flex-direction:column\}/);
+  assert.match(read('public/cp-road.css'), /\.tablewrap\.cpRoadMode\{position:relative;min-height:60vh\}/);
 });
 
 test('visible text is bilingual and styles stay on the design system split', () => {
