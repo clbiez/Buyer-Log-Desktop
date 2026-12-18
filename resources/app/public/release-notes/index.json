@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.47",
+      "publishedAt": "2026-12-15",
+      "title": {
+        "tr": "Hızlı filtreler Alanlar çekmecesinde; fiyat onayı filtresi",
+        "en": "Quick filters in the Fields drawer; price approval filter"
+      },
+      "stats": {
+        "features": 15,
+        "improvements": 19,
+        "fixes": 15
+      },
+      "file": "release-notes/8.0.47/release.json"
+    },
+    {
       "version": "8.0.44",
       "publishedAt": "2026-12-14",
       "title": {
