@@ -145,8 +145,10 @@ test('PLM SYNC menüsünde tek ekleme girişi: PLM ID ile Ekle bu akışı açar
 });
 
 test('PLM ID ile eklenen yeni satırlar kural fiyatlamasından geçer (sürükle-bırak ile aynı)', () => {
+  // Fiyat, PLM'den yeni satır oluşturan her yolun ortak son adımında; ayrıntı:
+  // tests/plm-new-row-finalize.test.js. Kullanıcı varsayılanları fiyattan ÖNCE yazılır.
   const run = APP.slice(APP.indexOf('async function kolPlmListImportRun('), APP.indexOf('async function openKolPlmListImport('));
-  assert.match(run, /const next=kolPlmListApplyNewRowValues\(kolApplyNewModelDefaults\(migrateKolRow\(row\)\),config\.defaults,config\.valuesById\);\s*(?:\/\/[^\n]*\n\s*)?kolApplyRulePricing\(next\);\s*return next;/);
+  assert.match(run, /return kolPlmListApplyNewRowValues\(kolApplyNewModelDefaults\(migrateKolRow\(row\)\),config\.defaults,config\.valuesById\);[\s\S]*created=kolPlmFinalizeNewRows\(created\);\s*saveKolRows\(\);/);
 });
 
 test('motor app-main.js’ten önce yüklenir; kişisel anahtarlar kullanıcıya ayrılır', () => {

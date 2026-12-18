@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-new-rows-same-finalize",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "PLM'den eklenen model, ekleme yolundan bağımsız aynı sonucu verir",
+        "en": "A style added from PLM ends up the same whichever way you add it"
+      },
+      "body": {
+        "tr": "PLM'den Koleksiyon'a yeni model eklemenin her yolu (PLM ID ile Ekle, PLM'de seçili modelleri aktarma, PLM Excel, PLM Sync'te yeni renk, sürükle-bırak ve PLM Kartı'ndan alt model) artık aynı son adımdan geçer. Mevcut modelin yeni rengi o modele bağlanır ve fiyat kuralındaki Royalty, Hologram ve FOB satıra ilk kayıtta yazılır. Sürükle-bırak ya da PLM Kartı ile eklenen modellerde eksik kumaş kartları da arka planda oluşturulur. Görsel, tablo filtresi yeni satırı gizlese bile indirilir.",
+        "en": "Every way of adding a new style from PLM to Collection (Add by PLM ID, importing the styles selected in PLM, PLM Excel, a new colour in PLM Sync, drag and drop, and a sub-style from the PLM card) now goes through the same final step. A new colour of an existing style is linked to that style, and Royalty, Hologram and FOB from the pricing rule are written with the first save. Styles added by drag and drop or from the PLM card also get their missing fabric cards in the background. Their image is downloaded even when a table filter hides the new row."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

@@ -263,8 +263,9 @@
   }
 
   /* Ortak ekleme hattı: sürükle-bırak ve PLM Kartı'ndaki set alt modeli
-     ekleme aynı yoldan geçer (fetch → normalize/çeviri → plan → yeni satır → görsel → PLM
-     lisansı arka planda).
+     ekleme aynı yoldan geçer (fetch → normalize/çeviri → plan → yeni satır →
+     ortak son adım kolPlmFinalizeNewRows → kumaş kartı → görsel → PLM lisansı
+     arka planda).
      Her zaman EKLEME komutudur: Koleksiyon'da olan PLM değiştirilmez. Hata
      çağırana atılır; çağıran kendi mesajını gösterir. */
   async function createFromPlmIds(plmIds, options = {}) {
@@ -312,17 +313,19 @@
       // PLM'den oluşturulan satır izli başlar (diğer içe aktarmalarla aynı):
       // sonraki senkron ve arka plan lisansı elle girilen değeri buradan ayırır.
       row._plmValues = kolPlmValuesOf(row);
-      const next = kolApplyNewModelDefaults(migrateKolRow(row));
-      kolApplyRulePricing(next);
-      return next;
+      return kolApplyNewModelDefaults(migrateKolRow(row));
     });
     created = kolLinkImportedColourVariants(created);
     if (!created.length) throw new Error(appLang === 'en' ? 'No new Collection row was produced.' : 'Yeni Koleksiyon satırı üretilemedi.');
 
     kolRows = [...created, ...kolRows];
     kolSelected = new Set(created.map(row => row.id));
+    // Diğer PLM eklemeleriyle aynı son adım (yeni renk bağlama → kural fiyatı)
+    // ve eksik kumaş kartları arka planda: sonuç ekleme yoluna bağlı değildir.
+    created = kolPlmFinalizeNewRows(created);
     saveKolRows();
     renderKol();
+    kolFabricCardsAfterImport(created);
 
     // "Olduğu gibi taşı" dahil tüm seçimler kaydedilir; bir sonraki eklemede işaretli gelir.
     const teachable = translated.translationInfo && translated.translationInfo.reviewedMappings || [];
@@ -332,7 +335,8 @@
     }
 
     let images = null;
-    try { images = await updateModelImages({ source: MODEL_ASSET_SOURCE_PLM, mode: 'selected', button: null }); }
+    // Kapsam yazılan satırların kendisidir: etkin bir filtre yeni satırı gizlese de görsel istenir.
+    try { images = await updateModelImages({ source: MODEL_ASSET_SOURCE_PLM, mode: 'selected', button: null, scope: kolImportedRowsImageScope(created) }); }
     catch (error) { console.warn('PLM drag image sync failed:', error); }
     let fallbackSaved = false;
     if (!images || images.ok === false) fallbackSaved = await fallbackDraggedImage(created, options.file);
