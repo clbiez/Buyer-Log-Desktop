@@ -16,6 +16,8 @@
 .blDualDateDay{min-width:0;cursor:pointer}
 .blDualDateDay:disabled{opacity:.35;cursor:not-allowed}
 .blDualDateFoot{display:flex;justify-content:flex-end;gap:6px;padding:6px 7px}
+/* Production calendar legend (country holidays) under the grid. */
+.blDualDatePicker .pcCalendarLegend{margin:0;padding:7px}
 @media(max-width:560px){
   .blDualDatePicker{left:8px!important;right:8px!important;width:auto!important}
   .blDualDateWeekdays,.blDualDateWeekRow{grid-template-columns:64px repeat(7,1fr)}

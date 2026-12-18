@@ -1,6 +1,9 @@
 /* Buyer Log dual week date picker.
  * Replaces Chromium's opaque week context with a Buyer Log picker that keeps
  * Gregorian dates but shows LCW Merch Week and GLB/ISO Week side by side.
+ * Chromium's own picker never opens next to it (click/keyboard are taken over).
+ * An input with data-exf-cal-country (+ optional data-exf-cal-makers) shows the
+ * production calendar marks of that country, as the CP Ex-Factory calendar does.
  */
 (() => {
   'use strict';
@@ -9,9 +12,11 @@
   let input = null;
   let cursor = null;
 
-  const en = () => typeof window.appLang !== 'undefined' && window.appLang === 'en';
+  // appLang is app-main's script-scope binding, not a window property.
+  const en = () => (typeof appLang !== 'undefined' ? appLang : document.documentElement.lang) === 'en';
   const T = (tr, english) => en() ? english : tr;
   const pad = value => String(value).padStart(2, '0');
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
   const iso = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const localDate = value => {
     const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -87,6 +92,9 @@
     const weekdays = en()
       ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
       : ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+    const runtime = window.BLProductionCalendarRuntime;
+    const country = runtime ? String(input.dataset.exfCalCountry || '') : '';
+    const makers = country ? String(input.dataset.exfCalMakers || '').split('~').filter(Boolean) : [];
 
     let rows = '';
     for (let weekIndex = 0; weekIndex < 6; weekIndex++) {
@@ -106,8 +114,11 @@
         const selectedDay = sameDay(date, selected);
         const todayDay = sameDay(date, today);
         const disabled = !allowed(value);
+        // Warning, not a block: a non-working day stays selectable (CP rule).
+        const off = country ? runtime.calendarDay(country, value, makers) : null;
+        const offAttrs = off ? ` data-cal-off="${off.level}"${off.estimated ? ' data-cal-estimated="1"' : ''} title="${esc(off.title)}"` : '';
         days += `<button type="button" class="blDualDateDay${outside ? ' isOutside' : ''}${selectedDay ? ' isSelected' : ''}${todayDay ? ' isToday' : ''}"
-          data-date="${value}"${disabled ? ' disabled' : ''} aria-label="${date.toLocaleDateString(en() ? 'en-GB' : 'tr-TR')}">${date.getDate()}</button>`;
+          data-date="${value}"${disabled ? ' disabled' : ''}${offAttrs} aria-label="${esc(off ? off.title : date.toLocaleDateString(en() ? 'en-GB' : 'tr-TR'))}">${date.getDate()}</button>`;
       }
       rows += `<div class="blDualDateWeekRow">
         <div class="blDualDateWeekNo" title="${weekTitle}" aria-label="${weekTitle}"><strong>${lcw}</strong><span>/</span><strong>${glb}</strong></div>
@@ -124,6 +135,7 @@
       <div class="blDualDateLegend"><span>LCW / GLB</span><small>${T('Merch hafta / global hafta','Merch week / global week')}</small></div>
       <div class="blDualDateWeekdays"><span>LCW / GLB</span>${weekdays.map(day => `<span>${day}</span>`).join('')}</div>
       <div class="blDualDateGrid">${rows}</div>
+      ${country ? runtime.calendarLegendHtml(country, [iso(gridStart), iso(add(gridStart, 41))]) : ''}
       <div class="blDualDateFoot">
         <button type="button" class="tbtn blDualDateToday" data-today>${T('Bugün','Today')}</button>
         <button type="button" class="tbtn" data-close>${T('Kapat','Close')}</button>
@@ -183,7 +195,8 @@
     const day = event.target.closest('[data-date]');
     if (day && !day.disabled) { choose(day.dataset.date); return; }
     if (event.target.closest('[data-today]')) { choose(iso(new Date())); return; }
-    if (event.target.closest('[data-close]')) close();
+    // The production calendar runtime opens its settings from the document listener.
+    if (event.target.closest('[data-close],[data-pc-open-settings]')) close();
   }
 
   document.addEventListener('pointerdown', event => {
@@ -194,10 +207,16 @@
     openFor(target);
   }, true);
 
+  // pointerdown's preventDefault does not cancel the click, and Chromium opens
+  // its own picker from the calendar icon on click: two pickers at once.
+  document.addEventListener('click', event => {
+    if (isVisibleDateInput(event.target)) event.preventDefault();
+  }, true);
+
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && input) { event.preventDefault(); close(); return; }
     if (!isVisibleDateInput(event.target)) return;
-    if (event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown')) {
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'F4' || (event.altKey && event.key === 'ArrowDown')) {
       event.preventDefault();
       openFor(event.target);
     }
@@ -211,6 +230,7 @@
   window.addEventListener('resize', position);
   window.addEventListener('scroll', position, true);
   window.addEventListener('bl:merch-calendar-change', () => { if (input) render(); });
+  window.addEventListener('bl:production-calendar-change', () => { if (input?.dataset.exfCalCountry) render(); });
 
   window.BLDualWeekDatePicker = { open:openFor, close, render };
 })();
