@@ -18,6 +18,10 @@ concurrency:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     steps:
       - uses: actions/checkout@v4
       - name: Resolve promotion request

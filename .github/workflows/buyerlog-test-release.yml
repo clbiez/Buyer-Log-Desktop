@@ -23,6 +23,10 @@ jobs:
   release-access:
     name: Verify release credentials before regression
     runs-on: ubuntu-latest
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 2
     steps:
       - name: Verify release repository access and signing setup
@@ -107,6 +111,10 @@ jobs:
     # ubuntu-latest moved to 26.04, which Playwright 1.56.1 cannot provision
     # (run 43714658335). Pin the LTS image the browser acceptance supports.
     runs-on: ubuntu-24.04
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     steps:
       - name: Checkout release request
         uses: actions/checkout@v4

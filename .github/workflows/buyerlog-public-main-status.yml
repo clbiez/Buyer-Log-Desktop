@@ -1,7 +1,7 @@
 name: Buyer Log Public Main Status (metadata only)
 on:
   push:
-    branches: [main, tools/public-main-status-safe-updater-20261026]
+    branches: [main]
     paths:
       - resources/app/public/**
       - resources/app/server/**
@@ -23,6 +23,10 @@ jobs:
     # No fork or PR-head checkout. Publication is metadata ONLY.
     if: github.event_name != 'pull_request_target' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 10
     steps:
       - name: Checkout trusted main

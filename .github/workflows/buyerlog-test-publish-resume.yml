@@ -23,6 +23,10 @@ concurrency:
 jobs:
   resume:
     runs-on: ubuntu-latest
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     steps:
       - name: Checkout CI-only publisher
         uses: actions/checkout@v4
