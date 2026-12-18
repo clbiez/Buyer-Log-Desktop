@@ -250,6 +250,8 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.equal(await page.getAttribute('[data-road-zoom-value="6"]','aria-pressed'),'true');
   await page.evaluate(()=>applyLanguage('en'));
   await page.waitForFunction(()=>document.querySelector('[data-road-title]').textContent==='Road view');
+  // Eksen ve şeritler boşta hazırlanıp sonraki karede yazılır (çubuk metni hemen değişir).
+  await page.waitForFunction(()=>document.querySelector('.cpRoadHead')?.textContent==='Order · style');
   const en=await page.evaluate(()=>({exit:document.querySelector('[data-road-exit]').textContent,head:document.querySelector('.cpRoadHead').textContent,hint:document.querySelector('[data-road-hint]').textContent}));
   assert.equal(en.exit,'Back to table view');assert.equal(en.head,'Order · style');assert.match(en.hint,/Click a milestone/);
   await page.click('[data-road-zoom-value="fit"]');
