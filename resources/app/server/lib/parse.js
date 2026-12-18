@@ -1755,6 +1755,13 @@ const ANTREPO_COLUMN_RULES = {
     aliases: ['GEMIAD', 'GEMIADI', 'VESSELNAME', 'SHIPNAME'],
     contains: ['GEMIAD', 'VESSELNAME', 'SHIPNAME'],
   },
+  // Gemi Hat Bilgisi (Süveyş Kanalı / Ümit Burnu). Zorunlu değildir; yalnız
+  // Global Flow'un deniz koridorunu seçmesi için parsiyele taşınır.
+  seaRoute: {
+    exact: ['Gemi Hat Bilgisi'],
+    aliases: ['GEMIHATBILGISI', 'SEAROUTE', 'SHIPPINGROUTE'],
+    contains: ['GEMIHAT', 'SHIPPINGROUTE'],
+  },
   ocode: {
     exact: ['Sipariş Kod'],
     aliases: ['SIPARISKOD', 'SIPARISKODU', 'SIPARISNO', 'ORDERCODE', 'ORDERNO', 'ORDERNUMBER'],
@@ -1943,6 +1950,7 @@ function* parseAntrepoMatrixSteps(rows, ruleValue) {
     const importFile = norm(cell(row, 'importFile'));
     const containerNo = norm(cell(row, 'containerNo'));
     const vesselName = norm(cell(row, 'vesselName'));
+    const seaRoute = norm(cell(row, 'seaRoute'));
     const colour = norm(cell(row, 'colour'));
     const model = norm(cell(row, 'model'));
     const ccode = extractCcode(row);
@@ -1980,7 +1988,7 @@ function* parseAntrepoMatrixSteps(rows, ruleValue) {
     if (iasOrderQtyInvalid && blankIasOrderQtyRows.length < warningDetailLimit) blankIasOrderQtyRows.push(warningRow());
     const incoming = {
       ocode: orderCodeKey(oc), _matchOcode: exactOrderCodeKey(oc), colour, model, ccode,
-      importFile, containerNo, vesselName,
+      importFile, containerNo, vesselName, seaRoute,
       statu, arr, vasita, handover,
       loadedQty: Number.isFinite(loadedQty) && loadedQty >= 0 ? loadedQty : null,
       iasOrderQty: Number.isFinite(iasOrderQty) && iasOrderQty > 0 ? iasOrderQty : null,
@@ -2213,16 +2221,18 @@ function cpLogisticPriority(segment) {
   if (statusKey === 'DEPODA' || statusKey === 'RETAILE AKTARIM BEKLENIYOR') return 3;
   return 2;
 }
-// Eski çalışma zamanı anlık görüntülerinde (vesselName alanı eklenmeden önce
-// parse edilmiş IAS satırları) gemi adı _sourceFields başlıklarından aynı
-// ANTREPO_COLUMN_RULES.vesselName kuralıyla çözülür; paralel eşleme yoktur.
-function antrepoVesselName(ias) {
+// Eski çalışma zamanı anlık görüntülerinde (alan eklenmeden önce parse edilmiş
+// IAS satırları) gemi adı ve gemi hattı _sourceFields başlıklarından aynı
+// ANTREPO_COLUMN_RULES kuralıyla çözülür; paralel eşleme yoktur.
+function antrepoVesselName(ias) { return antrepoIasText(ias, 'vesselName'); }
+function antrepoSeaRoute(ias) { return antrepoIasText(ias, 'seaRoute'); }
+function antrepoIasText(ias, field) {
   if (!ias) return '';
-  if (ias.vesselName != null) return norm(ias.vesselName) || '';
+  if (ias[field] != null) return norm(ias[field]) || '';
   const fields = ias._sourceFields && typeof ias._sourceFields === 'object' ? ias._sourceFields : null;
   if (!fields) return '';
   const headers = Object.keys(fields).map(name => norm(name));
-  const at = resolveAntrepoColumn(headers, ANTREPO_COLUMN_RULES.vesselName);
+  const at = resolveAntrepoColumn(headers, ANTREPO_COLUMN_RULES[field]);
   return at >= 0 ? (norm(fields[Object.keys(fields)[at]]) || '') : '';
 }
 /* Lojistik akış sırası — TEK tanım: özet segment ({ id, priority, arrival }) üzerinde çalışır; tam kurulum
@@ -2282,6 +2292,7 @@ function cpLogisticSegmentsForOrder(segments, opts = {}) {
       importFile: ias ? (norm(ias.importFile) || '') : '',
       containerNo: ias ? (norm(ias.containerNo) || '') : '',
       vesselName: antrepoVesselName(ias),
+      seaRoute: antrepoSeaRoute(ias),
     };
   }).sort(compareCpLogisticSegments);
 }
@@ -4353,6 +4364,7 @@ function backlogTemplateRowsFromSegments(sourceSegments, overrides, cpMap, extra
         importFile: ias ? (norm(ias.importFile) || '') : '',
         containerNo: ias ? (norm(ias.containerNo) || '') : '',
         vesselName: antrepoVesselName(ias),
+        seaRoute: antrepoSeaRoute(ias),
         sourceRow: ias && Number.isFinite(Number(ias._sourceRow)) ? Number(ias._sourceRow) : null,
       },
       _backlogExcel: {
