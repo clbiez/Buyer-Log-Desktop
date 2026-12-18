@@ -175,6 +175,46 @@ test('size labels normalise to the PLM size code', () => {
   assert.equal(E.sizeAge('M'), null);
 });
 
+test('older PLM size labels with a "YAS" suffix are the same kids sizes', () => {
+  for (const [label, code] of [['9/10 YAS', '9y-10y'], ['13/14 YAS', '13y-14y'], ['5/6 YAŞ', '5y-6y'], ['9-10 yaş', '9y-10y'], ['9/10YAS', '9y-10y'], ['6/9 AY', '6/9 AY'], ['YAS', 'YAS']]) {
+    assert.equal(E.normalizeSizeCode(label), code, label);
+  }
+  const old = E.normalizeChart({
+    baseSize: '9/10 YAS',
+    sizes: ['8/9 YAS', '9/10 YAS', '10/11 YAS', '11/12 YAS', '12/13 YAS', '13/14 YAS', '14/15 YAS', '15/16 YAS'],
+    poms: [{ key: 'p1', code: 'W170', values: { '9/10 YAS': 40 } }],
+  });
+  assert.equal(old.baseSize, '9y-10y');
+  assert.ok(old.sizes.every(size => E.sizeAge(size) != null), 'inside the tested kids range');
+  assert.deepEqual(Object.keys(E.defaultAssortment(old)), ['9y-10y', '10y-11y', '11y-12y', '12y-13y', '13y-14y', '14y-15y']);
+  assert.deepEqual(old.poms[0].values, { '9y-10y': 40 });
+});
+
+test('a sleeve-length measurement the model does not support stops the estimate instead of a sleeveless result', () => {
+  const { S65, ...noSupportedLength } = TOP;
+  const raglan = chart(noSupportedLength);
+  raglan.poms.push({ key: 'S95#x', code: 'S95', name: 'ARM LENGTH-SHORT SLEEVE-RAGLANE-COLLAR FROM THE HOUSE', values: { '9y-10y': 30, '10y-11y': 31, '11y-12y': 32, '12y-13y': 33 } });
+  const result = E.estimate({ chart: raglan, family: 'top', assortment: MIX, lines: { main: line(150, 1.8) } });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'unsupportedSleeve');
+  assert.deepEqual(result.codes, ['S95']);
+  // Kodu bilinmeyen ama adı kol boyu olan ölçü de sessizce kolsuz sayılmaz.
+  const named = chart(noSupportedLength);
+  named.poms.push({ key: 'S777#x', code: 'S777', name: 'SLEEVE LENGTH-NEW METHOD', values: { '9y-10y': 40 } });
+  assert.deepEqual(E.estimate({ chart: named, family: 'top', assortment: MIX, lines: { main: line(150, 1.8) } }).codes, ['S777']);
+  // Desteklenen kol boyu varken ek bir ölçü hesabı değiştirmez; gerçekten kolsuz tablo kolsuz kalır.
+  const both = chart(TOP);
+  both.poms.push({ key: 'S95#y', code: 'S95', name: 'ARM LENGTH-SHORT SLEEVE-RAGLANE', values: { '9y-10y': 30 } });
+  const plain = E.estimate({ chart: chart(TOP), family: 'top', assortment: MIX, lines: { main: line(240, 1.8) } });
+  close(E.estimate({ chart: both, family: 'top', assortment: MIX, lines: { main: line(240, 1.8) } }).lines[0].grams, plain.lines[0].grams, 'supported length wins');
+  const { S87, S22, S26, ...sleeveless } = noSupportedLength;
+  assert.ok(E.estimate({ chart: chart(sleeveless), family: 'top', assortment: MIX, lines: { main: line(150, 1.8) } }).warnings.some(item => item.code === 'sleeveless'));
+  // Alt ürün etkilenmez.
+  const bottom = chart(BOTTOM);
+  bottom.poms.push({ key: 'S95#z', code: 'S95', name: 'ARM LENGTH-SHORT SLEEVE-RAGLANE', values: { '9y-10y': 30 } });
+  assert.equal(E.estimate({ chart: bottom, family: 'bottom', assortment: MIX, lines: { main: line(240, 1.5) } }).ok, true);
+});
+
 test('normalizeChart maps PLM size labels to one size code form for both sources', () => {
   const raw = {
     baseSize: '9-10Y',

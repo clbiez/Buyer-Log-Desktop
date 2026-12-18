@@ -79,3 +79,13 @@ test('block pattern measurements are a visible fallback, asked once per model', 
   assert.match(view, /case 'blockChart':/);
   assert.match(view, /case 'blockFill':/);
 });
+
+test('every estimate error code of the engine has its own TR/EN message in the window', () => {
+  const engine = read('public/fabric-consumption-engine.js');
+  const body = engine.slice(engine.indexOf('function estimateOnce'), engine.indexOf('function normalizeChart'));
+  const codes = [...new Set([...body.matchAll(/ok: false, error: '(\w+)'/g)].map(match => match[1]))];
+  assert.ok(codes.includes('unsupportedSleeve') && codes.includes('missingMeasurements'), codes.join(','));
+  const view = read('public/fabric-consumption-calculator.js');
+  const errorText = view.slice(view.indexOf('function errorText'), view.indexOf('function warningText'));
+  for (const code of codes) assert.match(errorText, new RegExp(`case '${code}': (?:\\{[\\s\\S]*?)?return T\\(`), code);
+});
