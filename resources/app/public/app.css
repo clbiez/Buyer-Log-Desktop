@@ -2124,12 +2124,17 @@ button.cpStageShift{margin-left:auto;padding:0;text-align:inherit;cursor:pointer
 .cpFlowMarkLabel{bottom:0;}
 .cpFlowMarkLabel.is-after{transform:translateX(4px);}
 .cpFlowMarkLabel.is-before{transform:translateX(calc(-100% - 4px));}
-.cpFlowTrack{position:relative;height:64px;min-width:0;}
+.cpFlowTrack{position:relative;height:64px;min-width:0;container-type:inline-size;}
 .cpFlowTick,.cpFlowMark{position:absolute;top:0;bottom:0;width:1px;}
 .cpFlowMark{width:2px;margin-left:-1px;}
 .cpFlowSeg{position:absolute;top:24px;height:6px;}
 .cpFlowSeg.is-next{top:25px;height:4px;}
-.cpFlowSeg>em{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;}
+.cpFlowSeg>em{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;overflow:hidden;text-align:center;}
+/* Sığan en uzun biçim: kendisi sığıyor ve bir öncekisi (daha uzunu) sığmıyorsa genişlik
+   metni kadar, değilse 0. --room şerit yüzdesi (1cqw = şeridin yüzde biri), --n / --p
+   biçimin ve bir öncekinin karakter sayısı (eş aralıklı yazı: 1ch = bir karakter). */
+@supports(width:1cqw){.cpFlowSeg>em{--fit:calc(var(--room,0) * 1cqw);--need:calc(var(--n,0) * 1ch + 6px);--longer:calc(var(--p,999) * 1ch + 6px);width:clamp(0px,min((var(--fit) - var(--need) + 0.5px) * 1000,(var(--longer) - var(--fit) - 0.5px) * 1000),var(--need));}}
+@supports not (width:1cqw){.cpFlowSeg>em+em{display:none;}}
 .cpFlowNode{position:absolute;top:22px;width:10px;height:10px;margin-left:-5px;box-sizing:border-box;}
 .cpFlowNodeLabel{top:46px;transform:translateX(-50%);}
 .cpFlowNodeLabel.is-start{transform:translateX(-5px);}
