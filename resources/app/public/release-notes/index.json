@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.48",
+      "publishedAt": "2026-12-18",
+      "title": {
+        "tr": "PLM ID ile Ekle: tek ID ya da liste, tek pencere",
+        "en": "Add by PLM ID: one ID or a list, one window"
+      },
+      "stats": {
+        "features": 0,
+        "improvements": 1,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.48/release.json"
+    },
+    {
       "version": "8.0.47",
       "publishedAt": "2026-12-15",
       "title": {
