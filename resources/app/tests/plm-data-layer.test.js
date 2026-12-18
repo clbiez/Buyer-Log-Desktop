@@ -737,11 +737,12 @@ test('iptal edilebilir PLM çağrısı paylaşılmaz: sahibinin iptali aynı ver
 test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Koleksiyon köprüsünden geçer', () => {
   const perf = read('public/perf-runtime.js');
   // Kart motoru önce; ürün kartı hazırlığı ve BOM kontrolü bölümleri kartla aynı lazy pakette.
-  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=2'\]/);
+  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=3'\]/);
   assert.match(perf, /plmLicense:\['plm-license-resolver\.js\?rev=1'\]/);
   assert.match(perf, /plmStyleCard:\['plm-style-card\.css'\]/);
   const app = read('public/app-main.js');
-  assert.match(app, /ensureFeature\('plmStyleCard'\)[\s\S]{0,200}openAddByCode\(\)/);
+  // PLM koduyla ekleme ayrı pencere değildir: PLM ID ile Ekle akışıdır (kol-plm-list-import testi).
+  assert.doesNotMatch(app, /openAddByCode/);
   assert.match(app, /ensureFeature\?\.\('plmLicense'\)/);
   // İçe aktarma lisans için PLM'yi beklemez: normalize ve Excel yolunda yalnız kapsam
   // hesaplanır (ağ yok); PLM okuması kayıttan sonra arka plan kuyruğuna girer.
@@ -767,7 +768,7 @@ test('özellikler lazy yüklenir ve kart yazımı yalnız geri alınabilir Kolek
   assert.match(app, /const plmLicenceHint=!cur&&c\.k==='lisans'\?kolPlmLicenceHint\(r\):'';/);
   assert.match(app, /html\+=unknown\|\|plmLicenceHint/);
   assert.match(read('public/row-context-menu.js'), /ensureFeature\('plmStyleCard'\)[\s\S]{0,200}openForRow\(/);
-  assert.match(read('public/index.html'), /id="kolPlmAddByCodeBtn"[^>]*data-i18n-en="Add by PLM Code"|data-i18n-en="Add by PLM Code"[^>]*id="kolPlmAddByCodeBtn"|id="kolPlmAddByCodeBtn"[\s\S]{0,400}Add by PLM Code/);
+  assert.doesNotMatch(read('public/index.html'), /kolPlmAddByCodeBtn/);
   const card = read('public/plm-style-card.js');
   assert.match(card, /batchEdit\(/);
   assert.match(card, /source: 'plm-card-fill'/);

@@ -1,5 +1,5 @@
 'use strict';
-/* Koleksiyon › PLM ID Listesinden Ekle.
+/* Koleksiyon › PLM ID ile Ekle (tek ID ya da liste; eski adı PLM ID Listesinden Ekle).
    - Saf motor (public/kol-plm-list-import.js) canlı test edilir.
    - LCW AI 'plm-id-extract' sözleşmesi tek AI yolundan (lcwai-prompt) geçer.
    - app-main.js akışı mevcut PLM SYNC ekleme hattını yeniden kullanır
@@ -126,6 +126,27 @@ test('Koleksiyon akışı mevcut PLM SYNC ekleme hattını yeniden kullanır', (
   // Bekleyen liste Model Detayları senkronundan sonra yeniden denenir.
   const flow = APP.slice(APP.indexOf('async function runPlmUpdateFlow('), APP.indexOf('async function runCollectionPlmUpdateFlow('));
   assert.match(flow, /if\(collection&&props\.details\)await kolPlmPendingAutoRetry\(root,language\)/);
+});
+
+/* Tek PLM ekleme penceresi: eskiden ayrı bir "PLM Koduyla Ekle" penceresi aynı işi
+   (tek kodla) daha dar yapıyordu. Artık PLM SYNC menüsündeki "PLM ID ile Ekle"
+   tek ID'yi de listeyi de bu akışla ekler; ikinci pencere/yol yoktur. */
+test('PLM SYNC menüsünde tek ekleme girişi: PLM ID ile Ekle bu akışı açar', () => {
+  assert.match(HTML, /id="kolPlmAddByIdBtn"[\s\S]{0,600}data-i18n-tr="PLM ID ile Ekle" data-i18n-en="Add by PLM ID"/);
+  assert.doesNotMatch(HTML, /kolPlmAddByCodeBtn|Add by PLM Code/);
+  assert.match(APP, /getElementById\('kolPlmAddByIdBtn'\)\?\.addEventListener\('click',\(\)=>\{plmSyncCloseRootMenu\('kol'\);void openKolPlmListImport\(plmSyncRootButton\('kol'\)\);\}\);/);
+  assert.doesNotMatch(APP, /openAddByCode|kolPlmAddByCodeBtn/);
+  const card = fs.readFileSync(path.join(__dirname, '../public/plm-style-card.js'), 'utf8');
+  assert.doesNotMatch(card, /openAddByCode|PLM Koduyla Ekle/);
+  // Senkron akışındaki kapsam seçeneği aynı adı taşır (iki ad, iki pencere yok).
+  assert.match(APP, /id:'import-list',label:en\?'Add by PLM ID':'PLM ID ile Ekle'/);
+  const dialog = APP.slice(APP.indexOf('function showKolPlmListImportDialog('), APP.indexOf('function showKolPlmListImportReport('));
+  assert.match(dialog, /en\?'Add by PLM ID':'PLM ID ile Ekle'/);
+});
+
+test('PLM ID ile eklenen yeni satırlar kural fiyatlamasından geçer (sürükle-bırak ile aynı)', () => {
+  const run = APP.slice(APP.indexOf('async function kolPlmListImportRun('), APP.indexOf('async function openKolPlmListImport('));
+  assert.match(run, /const next=kolPlmListApplyNewRowValues\(kolApplyNewModelDefaults\(migrateKolRow\(row\)\),config\.defaults,config\.valuesById\);\s*(?:\/\/[^\n]*\n\s*)?kolApplyRulePricing\(next\);\s*return next;/);
 });
 
 test('motor app-main.js’ten önce yüklenir; kişisel anahtarlar kullanıcıya ayrılır', () => {

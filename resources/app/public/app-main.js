@@ -41846,17 +41846,17 @@ function showKolPlmListImportDialog({initialIds=[],trigger=null}={}){
     const modal=document.createElement('div');modal.id='_kolPlmListModal';modal.className='warnOverlay';modal.dataset.uiMigrated='dialog';
     const opt=(value,label,current)=>`<option value="${value}"${value===current?' selected':''}>${escapeHtml(label)}</option>`;
     modal.innerHTML=`<div class="modalCard verHistCard plmImportCard plmListCard" role="dialog" aria-modal="true" aria-labelledby="_kolPlmListTitle">
-      <div class="verHistHead"><div><strong id="_kolPlmListTitle">${escapeHtml(en?'Add from PLM ID List':'PLM ID Listesinden Ekle')}</strong>
-        <div class="muted">${escapeHtml(en?'Give Buyer Log a list of PLM IDs; PLM SYNC finds every model in PLM and adds it to this Collection after your preview and approval.':'Buyer Log’a PLM ID listesi verin; PLM SYNC her modeli PLM’de bulur ve önizleme ile onayınızdan sonra bu Koleksiyon’a ekler.')}</div></div></div>
+      <div class="verHistHead"><div><strong id="_kolPlmListTitle">${escapeHtml(en?'Add by PLM ID':'PLM ID ile Ekle')}</strong>
+        <div class="muted">${escapeHtml(en?'Give Buyer Log one PLM ID or a list; PLM SYNC finds every model in PLM and adds it to this Collection after your preview and approval.':'Buyer Log’a tek bir PLM ID ya da bir liste verin; PLM SYNC her modeli PLM’de bulur ve önizleme ile onayınızdan sonra bu Koleksiyon’a ekler.')}</div></div></div>
       <div class="plmListTabs" role="tablist" aria-label="${escapeHtml(en?'List source':'Liste kaynağı')}">
-        <button type="button" class="tbtn" role="tab" data-plmlist-tab="paste" aria-selected="true"><svg class="ic"><use href="#i-copy"/></svg><span>${escapeHtml(en?'Paste list':'Liste yapıştır')}</span></button>
+        <button type="button" class="tbtn" role="tab" data-plmlist-tab="paste" aria-selected="true"><svg class="ic"><use href="#i-copy"/></svg><span>${escapeHtml(en?'Type or paste':'Yaz ya da yapıştır')}</span></button>
         <button type="button" class="tbtn" role="tab" data-plmlist-tab="file" aria-selected="false"><svg class="ic"><use href="#i-file-import"/></svg><span>${escapeHtml(en?'Excel / CSV file':'Excel / CSV dosyası')}</span></button>
         <button type="button" class="tbtn" role="tab" data-plmlist-tab="ai" aria-selected="false"><svg class="ic"><use href="#i-bl-sync"/></svg><span>${escapeHtml(en?'Extract with LCW AI':'LCW AI ile ayıkla')}</span></button>
       </div>
       <div class="plmImportBody">
         <section class="plmListPane" data-plmlist-pane="paste">
           <label class="plmListLabel" for="_kolPlmListText">${escapeHtml(en?'PLM IDs — one per line, or separated by comma, semicolon, tab or space':'PLM ID’ler — her satıra bir tane ya da virgül, noktalı virgül, sekme veya boşlukla ayrılmış')}</label>
-          <textarea id="_kolPlmListText" class="plmListText" rows="7" spellcheck="false" placeholder="${escapeHtml(en?'e.g. paste a column copied from Excel':'ör. Excel’den kopyaladığınız sütunu yapıştırın')}"></textarea>
+          <textarea id="_kolPlmListText" class="plmListText" rows="7" spellcheck="false" placeholder="${escapeHtml(en?'e.g. type one PLM ID or paste a column copied from Excel':'ör. tek bir PLM ID yazın ya da Excel’den kopyaladığınız sütunu yapıştırın')}"></textarea>
         </section>
         <section class="plmListPane" data-plmlist-pane="file" hidden>
           <div class="plmListFileRow"><button type="button" class="tbtn" data-plmlist="pick-file"><svg class="ic"><use href="#i-folder"/></svg><span>${escapeHtml(en?'Choose file…':'Dosya seç…')}</span></button><span class="muted" data-plmlist-file-name>${escapeHtml(en?'No file selected':'Dosya seçilmedi')}</span><input type="file" accept=".xlsx,.xls,.csv" hidden data-plmlist-file></div>
@@ -42093,7 +42093,7 @@ function showKolPlmListImportReport(report){
     const stat=(label,value)=>`<div class="kolPlanStat"><span>${escapeHtml(label)}</span><strong>${value}</strong></div>`;
     const notFound=report.notFound||[];
     modal.innerHTML=`<div class="modalCard verHistCard plmImportCard plmListReportCard" role="dialog" aria-modal="true" aria-labelledby="_kolPlmListReportTitle">
-      <div class="verHistHead"><div><strong id="_kolPlmListReportTitle">${escapeHtml(en?'PLM ID list · result':'PLM ID listesi · sonuç')}</strong><div class="muted">${escapeHtml(report.imageSummary||'')}</div></div></div>
+      <div class="verHistHead"><div><strong id="_kolPlmListReportTitle">${escapeHtml(en?'Add by PLM ID · result':'PLM ID ile Ekle · sonuç')}</strong><div class="muted">${escapeHtml(report.imageSummary||'')}</div></div></div>
       <div class="kolPlanStats">${stat(en?'Requested':'İstenen',report.requested)}${stat(en?'Models added':'Eklenen model',report.created)}${stat(en?'Updated':'Güncellendi',report.updated)}${stat(en?'Kept / skipped':'Mevcut kaldı / atlandı',report.skipped)}${stat(en?'Not found in PLM':'PLM’de bulunamadı',notFound.length)}</div>
       <div class="plmImportBody">
         ${report.created?`<div class="plmExistingNotice">${escapeHtml(en?`${report.createdRows||report.created} new Collection row(s) are selected; you can edit them in bulk, send them to pricing or download their files right away.`:`Yeni ${report.createdRows||report.created} Koleksiyon satırı seçili; hemen toplu düzenleyebilir, fiyatlamaya gönderebilir ya da dosyalarını indirebilirsiniz.`)}</div>`:''}
@@ -42155,7 +42155,7 @@ async function kolPlmListImportRun(button,config,{quietWhenEmpty=false}={}){
   if(translated.cancelled)return {ok:true,applied:0,cancelled:true};
   const parsed={rows:translated.rows,mapped:KOL_PLM_DIRECT_MAPPED_FIELDS};
   const plan=kolPlmDropSilentKeeps(kolBuildPlmImportPlan(translated.rows));
-  const approved=await showKolPlmImportPreview(plan,parsed,translated.translationInfo||{matchedPlm:0},0,en?'Add from PLM ID List':'PLM ID Listesinden Ekle',{existingMode:config.existingMode});
+  const approved=await showKolPlmImportPreview(plan,parsed,translated.translationInfo||{matchedPlm:0},0,en?'Add by PLM ID':'PLM ID ile Ekle',{existingMode:config.existingMode});
   if(!approved)return {ok:true,applied:0,cancelled:true};
   let decisions;
   if(config.existingMode==='update')decisions={cancelled:false,approved:plan.existing.slice(),skipped:[],added:[]};
@@ -42169,7 +42169,10 @@ async function kolPlmListImportRun(button,config,{quietWhenEmpty=false}={}){
   const createInputs=[...plan.creates,...decisions.added.map(item=>item.parsed)];
   let created=createInputs.map(row=>{
     row.id=kolAllocRowId();row.img='';row.imgRef='';delete row._plmImportRow;row._plmValues=kolPlmValuesOf(row);
-    return kolPlmListApplyNewRowValues(kolApplyNewModelDefaults(migrateKolRow(row)),config.defaults,config.valuesById);
+    const next=kolPlmListApplyNewRowValues(kolApplyNewModelDefaults(migrateKolRow(row)),config.defaults,config.valuesById);
+    // Royalty/Hologram/FOB kuraldan hemen gelir (sürükle-bırak ve diğer PLM eklemeleriyle aynı).
+    kolApplyRulePricing(next);
+    return next;
   });
   created=kolLinkImportedColourVariants(created);
   if(created.length)kolRows=[...created,...kolRows];
@@ -42201,7 +42204,7 @@ async function openKolPlmListImport(button,{initialIds=[]}={}){
   if(button){button.disabled=true;button.setAttribute('aria-busy','true');}
   try{ return await kolPlmListImportRun(button,config); }
   catch(err){
-    showToast((appLang==='en'?'Adding from the PLM ID list failed: ':'PLM ID listesinden ekleme başarısız: ')+(err?.message||String(err)));
+    showToast((appLang==='en'?'Adding by PLM ID failed: ':'PLM ID ile ekleme başarısız: ')+(err?.message||String(err)));
     return {ok:false,reason:'import-failed',error:err};
   }
   finally{ if(button){button.disabled=false;button.removeAttribute('aria-busy');} }
@@ -42650,7 +42653,7 @@ document.getElementById('kolPlmSyncMissingBtn')?.addEventListener('click',event=
 document.getElementById('kolPlmSyncAllBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void kolPlmSyncButtonRun('all',event.currentTarget);});
 document.getElementById('kolPlmSyncSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void kolPlmSyncButtonRun('selected',event.currentTarget);});
 document.getElementById('kolPlmImportSelectedBtn')?.addEventListener('click',event=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');void importSelectedKolPlmModels(event.currentTarget);});
-document.getElementById('kolPlmAddByCodeBtn')?.addEventListener('click',async()=>{document.getElementById('kolPlmSyncMenu')?.setAttribute('hidden','');if(!kolRequireWorkspaceEdit())return;try{await window.BLPerf.ensureFeature('plmStyleCard');window.BLPlmStyleCard.openAddByCode();}catch(error){showToast((appLang==='en'?'PLM add window could not be opened: ':'PLM ekleme penceresi açılamadı: ')+(error?.message||error),{icon:false});}});
+document.getElementById('kolPlmAddByIdBtn')?.addEventListener('click',()=>{plmSyncCloseRootMenu('kol');void openKolPlmListImport(plmSyncRootButton('kol'));});
 /* Toplu alım fırsatları: BL Koleksiyon + Siparişler satırları PLM SYNC'in yerel
    BOM deposundaki kumaş kimliğiyle gruplanır; PLM'ye istek atılmaz. Siparişler
    yüklenmemişse sipariş adedi "yok" değil "yüklenmedi" olarak gösterilir. */
@@ -44103,7 +44106,7 @@ function plmSyncScopeActions(scope,{collection=false}={}){
   if(collection)actions.push({id:'import-selected',label:en?'Import PLM-Selected Models to Buyer Log':"PLM'de Seçili Olan Modelleri Buyer Log'a Aktar",description:en?'Add the models selected in PLM to Buyer Log':'PLM’de seçili modelleri Buyer Log’a ekle',icon:'i-file-import'});
   if(collection){
     const pending=kolPlmPendingLoad().length;
-    actions.push({id:'import-list',label:en?'Add from PLM ID List':'PLM ID Listesinden Ekle',description:(en?'Paste IDs, read an Excel/CSV or extract them with LCW AI':'ID yapıştır, Excel/CSV oku ya da LCW AI ile ayıkla')+(pending?(en?` · ${pending} waiting`:` · ${pending} bekleyen`):''),icon:'i-file-import'});
+    actions.push({id:'import-list',label:en?'Add by PLM ID':'PLM ID ile Ekle',description:(en?'Type one ID or paste a list, read an Excel/CSV or extract them with LCW AI':'Tek ID yaz ya da liste yapıştır, Excel/CSV oku veya LCW AI ile ayıkla')+(pending?(en?` · ${pending} waiting`:` · ${pending} bekleyen`):''),icon:'i-file-import'});
   }
   return actions;
 }

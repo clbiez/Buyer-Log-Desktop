@@ -186,9 +186,9 @@
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['plm-bom-control-engine.js?rev=2','bom-control.js?rev=3'],
-    /* PLM Kartı ve "PLM koduyla ekle": yalnız sağ tık / PLM SYNC menüsünden
-       açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
-    plmStyleCard:['plm-card-engine.js?rev=1','plm-product-card-readiness.js?rev=1','plm-card-checks.js?rev=1','plm-style-card.js?rev=2'],
+    /* PLM Kartı: yalnız sağ tık menüsünden (ya da PLM SYNC'teki toplu alım
+       penceresinden) açılınca yüklenir. Saf motor görünümden ÖNCE gelir. */
+    plmStyleCard:['plm-card-engine.js?rev=1','plm-product-card-readiness.js?rev=1','plm-card-checks.js?rev=1','plm-style-card.js?rev=3'],
     /* PLM Ölçü Tablosu: yalnız sağ tık menüsünden açılınca yüklenir. Saf fark
        modülü görünümden ÖNCE gelir. */
     plmMeasurement:['plm-measurement-diff.js?rev=1','plm-measurement.js?rev=1'],

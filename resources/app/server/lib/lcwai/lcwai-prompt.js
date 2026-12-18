@@ -122,7 +122,7 @@ const CONTRACTS = Object.freeze({
     }),
     example: { mode: 'build', name: 'Portal girişi', formula: '=AND([Line]="DTR",IN([License],"A","B","C","D","E"))', steps: ['Talep edildi', 'Girildi', 'Onaylandı'], question: '', options: [], assumptions: ['…'], explanation: '…', warnings: [] },
   }),
-  /* Koleksiyon › PLM ID Listesinden Ekle: serbest metinden (mail, not, PDF
+  /* Koleksiyon › PLM ID ile Ekle: serbest metinden (mail, not, PDF
      metni) PLM Code ayıklama. AI yalnız ADAY üretir; public/kol-plm-list-import.js
      validateAiIds her adayı normalize edip kaynak metinde geçtiğini
      doğrulamadan hiçbir ID listeye girmez. */

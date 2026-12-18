@@ -1,5 +1,5 @@
 'use strict';
-// Gerçek Buyer Log (anonim demo veri) Koleksiyonunda "PLM ID Listesinden Ekle"
+// Gerçek Buyer Log (anonim demo veri) Koleksiyonunda "PLM ID ile Ekle"
 // penceresini doğrular ve sürüm notu görselini üretir: Buyer serbest metin
 // değildir; ASAS Buyer kataloğundan seçilir ve varsayılan olarak kullanıcının
 // adı (ASAS yazımıyla) seçili gelir. Ex-Factory · Retail Date · MB Date

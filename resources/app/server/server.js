@@ -5965,7 +5965,7 @@ const plmRequestService=require('./routes/plm-request-routes')(app, {
   userAccess,
   withPlmJob,
 });
-/* Yeni PLM veri katmanı: model kartı, PLM koduyla ekleme, lisans çözümü. */
+/* Yeni PLM veri katmanı: model kartı (set alt modeli ekleme dahil), lisans çözümü. */
 require('./routes/plm-data-routes')(app, {
   automationError,
   express,

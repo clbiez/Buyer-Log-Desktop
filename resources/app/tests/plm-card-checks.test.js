@@ -136,7 +136,7 @@ test('every finding the engine can produce has Turkish and English text', t => {
 
 test('wiring: lazy with the PLM card, single endpoint, read-only, shared motion API', () => {
   const perf = read('public/perf-runtime.js');
-  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=2'\]/);
+  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=3'\]/);
   const html = read('public/index.html');
   assert.doesNotMatch(html, /plm-card-checks\.js|plm-product-card-readiness\.js/, 'kartla birlikte lazy yüklenir');
   const card = read('public/plm-style-card.js');
