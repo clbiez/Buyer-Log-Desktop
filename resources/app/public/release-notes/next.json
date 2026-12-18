@@ -886,6 +886,25 @@
       }
     },
     {
+      "id": "transit-calculator-single-date-picker",
+      "type": "fix",
+      "module": {
+        "tr": "CP / Siparişler / Koleksiyon",
+        "en": "CP / Orders / Collection"
+      },
+      "title": {
+        "tr": "Yol Süresi Hesaplama: tek tarih seçici, belirgin çerçeve ve ülke tatilleri",
+        "en": "Transit Time Calculator: one date picker, a clear frame and country holidays"
+      },
+      "body": {
+        "tr": "Tarih alanına tıklayınca artık yalnız LCW / GLB haftalı Buyer Log takvimi açılır; tarayıcının haftasız takvimi yanında ikinci bir pencere olarak açılmaz. Takvimin kenarlığı ve gölgesi arka plandan ayrılır, ay adı ve metinleri seçili dilde görünür. Ülke seçildiğinde Ex-Factory takvimi CP'deki gibi o ülkenin resmi tatillerini, fabrika kapanışlarını, haftalık tatilini ve dönüş riskini işaretler. Yazılan ya da Retail'den hesaplanan Ex-Factory çalışılmayan bir güne düşerse hesaplayıcı bunu nedeniyle birlikte gösterir.",
+        "en": "Clicking a date field now opens only the Buyer Log calendar with LCW / GLB weeks; the browser's calendar without weeks no longer opens beside it as a second window. The calendar's edge and shadow stand out from the background, and the month name and texts follow the selected language. Once a country is selected, the Ex-Factory calendar marks that country's public holidays, factory closures, weekly rest day and restart risk, as in CP. If a typed Ex-Factory, or one calculated from Retail, falls on a non-working day, the calculator shows it with the reason."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "cp-road-view",
       "type": "feature",
       "module": {
