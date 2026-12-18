@@ -11,6 +11,7 @@ const path = require('path');
 const { SERVER_DATA_ROOT, atomicWriteBuffer } = require('../user-data');
 const { readJsonWithValidatedBackup } = require('./safe-json-read');
 const bomApi = require('./corenectum-bom-api');
+const { attachmentUrl } = require('./corenectum-style-api');
 const fabricSummary = require('../../public/plm-fabric-summary.js');
 
 const DEFAULT_FILE = path.join(SERVER_DATA_ROOT, 'plm-bom.json');
@@ -245,8 +246,15 @@ function isFullBom(entry) {
   return entry.fullCoverage === 'all-normalized' || (Array.isArray(entry.fullComponents) && entry.fullComponents.length > 0);
 }
 
-function bomControlModel(entry) {
+/* options.include(component): yalnız istenen satırlar (CP BOM Kontrol kumaş
+   ve süsleme dışı kalemleri ister; kural motordadır: isCheckedItem). Kalem
+   görseli yalnız doğrulanmış PLM ek adresiyse verilir (başka adres arayüzde
+   <img> olarak açılmaz); görseli olmayan satırda alan hiç yazılmaz.
+   options.image(item) adresi değiştirebilir ('' = taşınmaz). */
+function bomControlModel(entry, options = {}) {
   if (!entry || typeof entry !== 'object') return null;
+  const include = typeof options.include === 'function' ? options.include : () => true;
+  const image = typeof options.image === 'function' ? options.image : item => attachmentUrl(item.imageUrl);
   const fullList = Array.isArray(entry.fullComponents) ? entry.fullComponents : [];
   const full = isFullBom(entry);
   return {
@@ -255,18 +263,48 @@ function bomControlModel(entry) {
     fetchedAt: entry.fetchedAt || null,
     bom: {
       status: full ? 'full' : 'partial',
-      components: full ? fullList.map(item => ({
-        componentCode: item.componentCode || '',
-        componentName: item.componentName || '',
-        description: item.description || '',
-        mainCategoryName: item.mainCategoryName || '',
-        categoryGroupName: item.categoryGroupName || '',
-        categoryName: item.categoryName || '',
-        quantity: Number.isFinite(Number(item.quantity)) && item.quantity != null ? Number(item.quantity) : null,
-        setPart: item.setPart || '',
-      })) : [],
+      components: full ? fullList.filter(item => item && include(item)).map(item => {
+        const out = {
+          componentType: item.componentType || '',
+          componentCode: item.componentCode || '',
+          componentName: item.componentName || '',
+          description: item.description || '',
+          mainCategoryName: item.mainCategoryName || '',
+          categoryGroupName: item.categoryGroupName || '',
+          categoryName: item.categoryName || '',
+          quantity: Number.isFinite(Number(item.quantity)) && item.quantity != null ? Number(item.quantity) : null,
+          setPart: item.setPart || '',
+        };
+        const imageUrl = image(item);
+        if (imageUrl) out.imageUrl = imageUrl;
+        return out;
+      }) : [],
     },
   };
+}
+
+/* CP BOM Kontrol yanıtı: istenen kimliklerin kayıtlı BOM'ları (kaydı olmayan
+   atlanır). Aynı kalemin görseli yanıtta yalnız ilk satırda kalır: pencere
+   görseli kalem başına gösterir, her modelde tekrar eden uzun ek adresi
+   taşınmaz. Anahtar ham kod/ad/kategori alanları + adrestir: ham alanlar
+   eşitse motorun kalem kimliği de eşittir, ayrı bir kalemin görseli düşmez. */
+function bomControlModels(storeModels, plmIds, options = {}) {
+  const models = {};
+  if (!storeModels || typeof storeModels !== 'object') return models;
+  const seenImages = new Set();
+  const image = item => {
+    if (!item.imageUrl) return '';
+    const key = `${item.imageUrl}\u0001${item.componentCode}\u0001${item.componentName}\u0001${item.description}\u0001${item.mainCategoryName}\u0001${item.categoryGroupName}\u0001${item.categoryName}`;
+    if (seenImages.has(key)) return '';
+    seenImages.add(key);
+    return attachmentUrl(item.imageUrl);
+  };
+  for (const plmId of Array.isArray(plmIds) ? plmIds : []) {
+    const entry = Object.prototype.hasOwnProperty.call(storeModels, plmId) ? storeModels[plmId] : null;
+    const model = entry ? bomControlModel(entry, { include: options.include, image }) : null;
+    if (model) models[plmId] = model;
+  }
+  return models;
 }
 
 /* Toplu alım fırsatları için model başına yalnız kumaş (Material) satırları:
@@ -380,6 +418,7 @@ module.exports = {
   summaryEntry,
   isFullBom,
   bomControlModel,
+  bomControlModels,
   fabricEntry,
   createStore,
   load: defaultStore.load,

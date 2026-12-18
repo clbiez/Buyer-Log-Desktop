@@ -865,6 +865,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-bom-control-items-rules",
+      "type": "feature",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "BOM Kontrol yenilendi: kalemler, klasman sapmaları ve kalem kuralları tek ekranda",
+        "en": "BOM Check redesigned: items, class deviations and item rules on one screen"
+      },
+      "body": {
+        "tr": "CP → Araçlar → BOM Kontrol artık kumaş ve baskı/nakış dışındaki BOM kalemlerini (etiket, askılık, aksesuar…) PLM görseliyle tek bir tabloda gösterir: her kalemin hangi kategoride (Ürün Klasman) kaç modelde olduğu, kategorinin ortak kodundan farklı veya eksik kalan modeller renkle işaretlenir. Modeller görünümü sorunlu ürünleri nedenleriyle listeler. Kurallar görünümünde “Lisans etiketi yalnız lisanslı ürünlerde”, “S7 sezon etiketi W7’de olmamalı” gibi kurallar yazılır; ihlal eden modeller anında görünür. Gruplama lisans, sezon, ürün grubu gibi alanlara da çevrilebilir. İşaretler, gruplama ve kurallar hesabınızla senkron kalır; önceki işaretler korunur.",
+        "en": "CP → Tools → BOM Check now shows the BOM items other than fabric and print/embroidery (labels, hangtags, trims…) in one table with their PLM images: how many styles carry each item per category (product class), with styles that differ from or lack the category's common code highlighted. The Styles view lists styles with issues and their reasons. In the Rules view you can write rules such as “License label only on licensed products” or “S7 season label must not be on W7”; violating styles show up immediately. Grouping can also be switched to license, season, product group and other fields. Marks, grouping and rules sync with your account; earlier marks are kept."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
