@@ -95,6 +95,7 @@ const FIELD_CATALOGUE = {
     { header: 'İthalat Dosya No', required: true, usedBy: 'IAS Satır Tablosu', aliases: ['ITHALAT DOSYA NO', 'IMPORT FILE NO', 'IMPORT FILE NUMBER', 'DOSYA NO'] },
     { header: 'Konteyner No', usedBy: 'IAS Parsiyel Detayı', aliases: ['KONTEYNER NUMARASI', 'CONTAINER NO', 'CONTAINER NUMBER'] },
     { header: 'Gemi Ad', usedBy: 'IAS Parsiyel Kimliği', aliases: ['GEMI ADI', 'VESSEL NAME', 'SHIP NAME'] },
+    { header: 'Gemi Hat Bilgisi', usedBy: 'IAS Parsiyel Kimliği', aliases: ['GEMI HAT BILGISI', 'SEA ROUTE', 'SHIPPING ROUTE'] },
     { header: 'Supplier Portal Statü Detay', usedBy: 'IAS Parsiyel Kimliği', aliases: ['SUPPLIER PORTAL STATUS DETAIL', 'STATU DETAY', 'STATUS DETAIL'] },
     { header: 'Yükleme Talep Tarih', usedBy: 'IAS Parsiyel Kimliği', aliases: ['YUKLEME TALEP TARIHI', 'LOADING REQUEST DATE'] },
     { header: 'Yükleme İthalat Onay Tarih', usedBy: 'IAS Parsiyel Kimliği', aliases: ['YUKLEME ITHALAT ONAY TARIHI', 'IMPORT APPROVAL DATE'] },

@@ -66,6 +66,21 @@
   const MALACCA=[[104.6,1.5],[104.4,1.3],[104.3,1.25],[104.1,1.22],[103.9,1.2],[103.7,1.2],[103.55,1.16],[103.3,1.2],[102.1,2],[101.5,2.5],[100.7,3.7],[100,4.5],[99.1,5.3],[97.5,6.2],[94,6],[85,5.3],...SOUTH_SRI_LANKA.slice(1)];
   const WEST_MED=[[-5.5,35.9],[-3.5,36],[1,38],[6,38.3],[10,38.6],[11,37.5],[16,36.3],[22,35.3],...WEST_AEGEAN];
   const HORMUZ=[[64,16],[61,21.5],[60.5,23],[59,24],[57,25],[56.55,26.5],[56.15,26.6],[55.5,25.7],[54.95,25.4],[54.95,25.15],DUBAI_PORT];
+  /* Cape of Good Hope diversion (IAS Gemi Hat Bilgisi "Ümit Burnu"): the reference
+     corridor leaves the Suez route in the open Indian Ocean, passes south of the
+     Chagos, Mauritius/Reunion and Madagascar, rounds Cape Agulhas and follows the
+     West Africa coast to Gibraltar. It is not a vessel's booked track. */
+  const CAPE_ATLANTIC=[[5,-28],[-2,-15],[-5,0],[-18,5],[-24,15],[-22,25],[-16,32],[-9,35],...WEST_MED];
+  const CAPE_FROM_MASCARENE=[[62,-18],[55,-27],[45,-31],[35,-34.3],[26,-35.4],[20,-36],[17.6,-35],...CAPE_ATLANTIC];
+  const CAPE_FROM_SRI_LANKA=[[78,-2],[70,-12],...CAPE_FROM_MASCARENE];
+  const CAPE_BRANCH=Object.freeze({
+    'Sri Lanka':{at:[79.5,6.5],tail:CAPE_FROM_SRI_LANKA},
+    India:{at:[72.7,18.65],tail:[[68,5],[65,-8],...CAPE_FROM_MASCARENE]},
+    Pakistan:{at:[66.6,24.4],tail:[[65,15],[66,5],[65,-8],...CAPE_FROM_MASCARENE]},
+    UAE:{at:[61,21.5],tail:[[62,12],[65,-8],...CAPE_FROM_MASCARENE]},
+  });
+  const CAPE_DEFAULT_BRANCH=Object.freeze({at:[80,5.3],tail:CAPE_FROM_SRI_LANKA});
+  const CAPE_ORIGINS=Object.freeze(['Bangladesh','China','Vietnam','Cambodia','Myanmar','Indonesia','Japan','South Korea','Sri Lanka','India','Pakistan','UAE']);
   function sea(country){
     const port=PORTS[country];if(!port)return [];
     let route;
@@ -95,7 +110,7 @@
       case 'Bulgaria':route=[port,[28.2,43.1],[29,42],[29.15,41.3],...sea('Georgia').filter(p=>p.lat<41.3)];break;
       case 'Germany':route=[port,[8.4,53.7],[8.2,53.9],[7.5,54],[6,54.2],[4,54],[3,53],[2,52],[1.8,51.3],[1.5,50.9],[0,50.5],[-2,49.8],[-5.5,49.5],[-8,46],[-11,44],[-11,40],[-9.6,37.1],[-9,36.5],...WEST_MED];break;
       case 'United Kingdom':route=[port,[1.8,51.7],[1.8,51.3],[1.5,50.9],[0,50.5],[-2,49.8],[-5.5,49.5],[-8,46],[-11,44],[-11,40],[-9.6,37.1],[-9,36.5],...WEST_MED];break;
-      case 'South Africa':route=[port,[18.1,-34.3],[5,-28],[-2,-15],[-5,0],[-18,5],[-24,15],[-22,25],[-16,32],[-9,35],...WEST_MED];break;
+      case 'South Africa':route=[port,[18.1,-34.3],...CAPE_ATLANTIC];break;
       case 'Australia':route=[port,[115.3,-32],[100,-25],[88,-10],[80,2],...INDIAN_OCEAN];break;
       case 'USA':route=[port,[-74.05,40.45],[-73.5,40.25],[-70,39],[-50,39],[-30,40],[-20,39],[-12,36],...WEST_MED];break;
       case 'Mexico':route=[port,[-95.6,19.3],[-90,24],[-85,24],[-83.7,23.4],[-82,23.7],[-80,24],[-79,26],[-79.4,27.8],[-78,28.5],[-75,29],[-60,33],[-30,35],[-20,36],[-12,36],...WEST_MED];break;
@@ -103,6 +118,14 @@
       default:return [];
     }
     return coordinates(route);
+  }
+  /* Same origin port and Suez prefix up to the branch point, then the Cape
+     corridor. Origins outside the Indian Ocean have no Cape variant: []. */
+  function capeSea(country){
+    if(!CAPE_ORIGINS.includes(country))return [];
+    const full=sea(country),branch=CAPE_BRANCH[country]||CAPE_DEFAULT_BRANCH;
+    const index=full.findIndex(p=>Math.abs(p.lon-branch.at[0])<.01&&Math.abs(p.lat-branch.at[1])<.01);
+    return index>=0?coordinates([...full.slice(0,index+1),...branch.tail]):[];
   }
   function colomboSea(country){
     if(country==='Bangladesh')return coordinates([PORTS.Bangladesh,[90,17],[88,15],[85,10],[82,6],[81,5.5],[80,5.3],[79.5,6.1],[79.6,6.7],COLOMBO_PORT]);
@@ -130,5 +153,5 @@
   });
   return {PORTS,AIRPORTS,ARRIVAL_PORT,ARRIVAL_AIRPORT,COLOMBO_PORT,COLOMBO_AIRPORT,DUBAI_PORT,DUBAI_AIRPORT,
     terminals:[...Object.values(PORTS),...Object.values(AIRPORTS),ARRIVAL_PORT,ARRIVAL_AIRPORT,point('Thoothukudi',78.203,8.752)],
-    sea,colomboSea,dubaiSea,road:country=>coordinates(ROADS[country]||[])};
+    sea,capeSea,colomboSea,dubaiSea,road:country=>coordinates(ROADS[country]||[])};
 });
