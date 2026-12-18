@@ -41,7 +41,7 @@ test('Report view switches the table in place instead of opening the right drawe
   assert.match(body, /return window\.BLTableReportInline\.toggle\(tableKey\);/);
   assert.doesNotMatch(body, /BLDetailDrawer|openDrilldown/);
   // Rows are exactly the table's current filtered, sorted page.
-  assert.match(app, /view\.visibleRows=range\.rows;\n  \/\/ Tablo içi Rapor görünümü aynı sayfa aralığını izler \(sayfa\/boyut\/filtre\/sıralama\)\.\n  if\(ensureTableReportAdapters\(\)\)window\.BLTableReportInline\.schedule\(tableKey\);\n  return range\.rows;/);
+  assert.match(app, /view\.visibleRows=range\.rows;\n  \/\/ Tablo içi Rapor görünümü aynı sayfa aralığını izler \(sayfa\/boyut\/filtre\/sıralama\)\.\n  if\(ensureTableReportAdapters\(\)\)window\.BLTableReportInline\.schedule\(tableKey\);\n  if\(tableKey==='cp'\)scheduleCpRoadView\(\);\n  return range\.rows;/);
   const adapters = app.slice(app.indexOf('function ensureTableReportAdapters(){'), app.indexOf('function openTableReportView('));
   assert.match(adapters, /rows:\(\)=>tableRangeVisibleRows\(key\)/);
   assert.match(adapters, /rows:\(\)=>tableRangeVisibleRows\('koleksiyon'\)/);

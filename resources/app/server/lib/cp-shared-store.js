@@ -25,7 +25,10 @@ const FIELDS = Object.freeze({
   shortage: 'shortagemap',
   status: 'statusmap',
   importance: 'importancemap',
+  milestones: 'milestonemap',
 });
+// Kilometre taşı kimlikleri (alt alanlar) tek kaynaktan: CP Yol motoru.
+const MILESTONE_IDS = require('../../public/cp-road-engine').MANUAL_IDS;
 
 let deltaStore = null;
 
@@ -109,6 +112,7 @@ function patchFromOrderPatch(overrides, id, patch) {
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'shortage')) out.shortage = fieldValue(overrides, id, 'shortage') ?? null;
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'status')) out.status = fieldValue(overrides, id, 'status') ?? null;
   if (patch && Object.prototype.hasOwnProperty.call(patch, 'importance')) out.importance = fieldValue(overrides, id, 'importance') ?? null;
+  if (patch && patch.milestones && typeof patch.milestones === 'object') out.milestones = fieldValue(overrides, id, 'milestones') ?? null;
   return out;
 }
 
@@ -118,14 +122,24 @@ function patchFromOrderPatch(overrides, id, patch) {
    sayılan) değer bildirilmez, yazarın eski değeri başkasının revizyonunu ezmez. */
 const DATE_SUBFIELDS = Object.freeze({ exFactory: 'ex', retailDate: 'retail', inStoreDate: 'mb' });
 function subfieldsFromOrderPatch(patch) {
+  const out = {};
   const dates = patch && patch.dates;
-  if (!dates || typeof dates !== 'object') return null;
-  const list = Object.entries(DATE_SUBFIELDS).filter(([incoming]) => {
-    if (!own(dates, incoming)) return false;
-    const value = dates[incoming];
-    return value == null || value === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(value).trim());
-  }).map(([, stored]) => stored);
-  return list.length ? { dates: list } : null;
+  if (dates && typeof dates === 'object') {
+    const list = Object.entries(DATE_SUBFIELDS).filter(([incoming]) => {
+      if (!own(dates, incoming)) return false;
+      const value = dates[incoming];
+      return value == null || value === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(value).trim());
+    }).map(([, stored]) => stored);
+    if (list.length) out.dates = list;
+  }
+  /* Kilometre taşları: yalnız bu yazımın gerçekten değiştirdiği taşlar alt alan olarak bildirilir;
+     eşin aynı siparişte başka bir taşa yazdığı değer ezilmez. */
+  const milestones = patch && patch.milestones;
+  if (milestones && typeof milestones === 'object' && !Array.isArray(milestones)) {
+    const list = MILESTONE_IDS.filter(id => own(milestones, id));
+    if (list.length) out.milestones = list;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 async function mirrorPatch(id, patch, { actor = null, subfields = null } = {}) {

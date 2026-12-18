@@ -903,6 +903,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-road-view",
+      "type": "feature",
+      "module": {
+        "tr": "CP",
+        "en": "CP"
+      },
+      "title": {
+        "tr": "CP'de Yol görünümü: siparişin süreç taşları tek bir zaman yolunda",
+        "en": "Road view in CP: an order's process milestones on one timeline"
+      },
+      "body": {
+        "tr": "Görünüm menüsündeki Yol görünümü, tablo ve raporun yanında her siparişi lojistik akışıyla aynı dilde bir yol olarak çizer: ince çizgi, kare taşlar, bugünden sonrası noktalı, Bugün ve Retail çizgileri, solda model görseli ve sipariş bilgisi (görselin üzerine gelince büyük önizleme), sağda durum. Geliştirme, üretim, lojistik ve satış süreçleri yolda ayrı renklerle görünür. Düzenleme doğrudan grafikte yapılır: taşa tıklayınca küçük bir kutu açılır (tarih, elle hedef, durum, not); taşı sürükleyince tarihi kayar ve kutu yeni tarihle açılır, Kaydet ya da Enter ile yazılır; yolda boş bir yere tıklayınca o güne taş eklenir. Dummy PO tarihi (OPD'den önce olabilir), LD, kumaş, aksesuar, artwork, Fit/PPS/GS onayı veya yorumu, final inspection sonucu ve fabrika kapanışı böyle girilir; kayıtlar ekiple paylaşılır, kimin ne zaman değiştirdiği saklanır ve aynı taşı iki kişi aynı anda değiştirirse üzerine yazmadan uyarır. Hedef tarihler T&A şablonundan (Ex-F. veya OPD'ye göre gün farkı) hesaplanır; şablonu iş kuralı yetkisi olanlar düzenler. Geciken ve kalan taşlar kırmızı, yorum bekleyenler hardal tonunda görünür; ülke ve üretici takvimindeki resmî tatil ve kapanışlar yolun üzerinde işaretlenir. PLM'deki numune durumu ipucu olarak gösterilir.",
+        "en": "Road view in the view menu, next to the table and the report, draws each order as a road in the same style as the logistics flow: a thin line, square milestones, a dotted part after today, Today and Retail lines, the model image and order details on the left (hover the image for a large preview) and status on the right. Development, production, logistics and sales show in different colours on the road. Editing happens directly on the chart: clicking a milestone opens a small box (date, manual target, status, note); dragging a milestone moves its date and opens the box with the new date, which Save or Enter writes; clicking an empty spot on the road adds a milestone on that day. The Dummy PO date (which can be before OPD), LD, fabric, trims, artwork, Fit/PPS/GS approval or comment, final inspection result and factory closure are entered this way; entries are shared with the team, who changed what and when is kept, and if two people change the same milestone at once you are warned instead of being overwritten. Target dates come from the T&A template (days from Ex-F. or OPD), which users with the business rules permission can edit. Late and failed milestones are red and those awaiting comments mustard; public holidays and closures from the country and maker calendar are marked on the road. PLM sample status is shown as a hint."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

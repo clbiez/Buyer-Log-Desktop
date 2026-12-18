@@ -1,0 +1,434 @@
+/* Buyer Log — CP Yol görünümü saf motoru (2026-12-18).
+ *
+ * Siparişin uçtan uca yolu: Dummy PO → OPD → LD / Artwork / Fit / Kumaş /
+ * Aksesuar / PPS / GS onayları → Üretim → Final inspection → Ex-Factory →
+ * Yükleme onayı → Handover → Antrepo → In-Store / Retail.
+ *
+ * Üç kaynak tek yolda birleşir:
+ *  - Sistem tarihleri (OPD, Ex-F., yükleme onayı, handover, antrepo, retail):
+ *    CP satırından okunur, burada değiştirilmez.
+ *  - PLM numune kanıtı (PPS / Artwork / S-Off / Kritik numune): yalnız gerçek
+ *    talep varsa kanıttır; talep yoksa "onay yok" DEMEK DEĞİLDİR.
+ *  - Elle girilen kilometre taşları (ekip ortak, cp-order 'milestones' alanı):
+ *    PLM kanıtının önüne geçer. Her taş ayrı alt alandır; iki kişinin farklı
+ *    taşları aynı anda düzenlemesi çakışmaz.
+ *
+ * Plan hedefi (T&A şablonu): taş başına çapa (Ex-F. ya da OPD) + gün ofseti.
+ * Hedef tatil / haftalık tatil / kapanış gününe düşerse önceki iş gününe
+ * alınır (Ex-F. uyarısıyla aynı yön: güvenli taraf). Siparişe özel hedef
+ * elle girilirse şablonun önüne geçer.
+ *
+ * SAF: DOM yok, fetch yok, saat yok (today girdi), AI yok. Sunucu (doğrulama)
+ * ve istemci (çizim) aynı kuralı kullanır.
+ */
+(function (root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.BLCpRoad = api;
+})(typeof window !== 'undefined' ? window : null, function () {
+  'use strict';
+
+  const DAY_MS = 86400000;
+  const LIMITS = Object.freeze({ note: 300, label: 40, offset: 400, shiftDays: 30, history: 6 });
+
+  /* Elle düzenlenebilen taşlar. Sıra ve kimlikler SABİTTİR: ortak kayıtta
+     alt alan kimliğidir (server/lib/local-db.js COMPOSITE_FIELDS). Yeni taş
+     sona eklenir; kimlik yeniden adlandırılmaz. */
+  const MANUAL_IDS = Object.freeze(['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3']);
+  const CUSTOM_IDS = Object.freeze(['custom1', 'custom2', 'custom3']);
+
+  /* type: approval (onay/red/yorum) | inspection (geçti/kaldı) | event (gerçekleşti) | period (başlangıç–bitiş)
+     source: manual | system | plm (+manual: PLM kanıtı, elle girilen kayıt öne geçer) */
+  const CATALOG = Object.freeze([
+    { id: 'dummyPo', phase: 'dev', type: 'event', source: 'manual', label: { tr: 'Dummy PO', en: 'Dummy PO' }, short: { tr: 'Dummy PO', en: 'Dummy PO' } },
+    { id: 'opd', phase: 'dev', type: 'event', source: 'system', label: { tr: 'Sipariş açılışı (OPD)', en: 'Order placement (OPD)' }, short: { tr: 'OPD', en: 'OPD' } },
+    { id: 'ld', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'LD onayı', en: 'Lab dip approval' }, short: { tr: 'LD', en: 'LD' } },
+    { id: 'artwork', phase: 'dev', type: 'approval', source: 'plm', plm: 'artwork', label: { tr: 'Artwork onayı', en: 'Artwork approval' }, short: { tr: 'Artwork', en: 'Artwork' } },
+    { id: 'fit', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Fit onayı', en: 'Fit approval' }, short: { tr: 'Fit', en: 'Fit' } },
+    { id: 'criticalSample', phase: 'dev', type: 'approval', source: 'plm', plm: 'criticalSample', plmOnly: true, label: { tr: 'Kritik numune', en: 'Critical sample' }, short: { tr: 'Kritik', en: 'Critical' } },
+    { id: 'fabric', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Kumaş onayı', en: 'Fabric approval' }, short: { tr: 'Kumaş', en: 'Fabric' } },
+    { id: 'trims', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Aksesuar onayı', en: 'Trims approval' }, short: { tr: 'Aksesuar', en: 'Trims' } },
+    { id: 'soff', phase: 'dev', type: 'approval', source: 'plm', plm: 'soff', plmOnly: true, label: { tr: 'S-Off', en: 'S-Off' }, short: { tr: 'S-Off', en: 'S-Off' } },
+    { id: 'pps', phase: 'dev', type: 'approval', source: 'plm', plm: 'pps', label: { tr: 'PPS onayı', en: 'PPS approval' }, short: { tr: 'PPS', en: 'PPS' } },
+    { id: 'gs', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'GS onayı', en: 'GS approval' }, short: { tr: 'GS', en: 'GS' } },
+    { id: 'production', phase: 'production', type: 'event', source: 'manual', label: { tr: 'Üretim başlangıcı', en: 'Production start' }, short: { tr: 'Üretim', en: 'Prod.' } },
+    { id: 'inspection', phase: 'production', type: 'inspection', source: 'manual', label: { tr: 'Final inspection', en: 'Final inspection' }, short: { tr: 'Final', en: 'Final' } },
+    { id: 'exFactory', phase: 'production', type: 'event', source: 'system', label: { tr: 'Ex-Factory', en: 'Ex-Factory' }, short: { tr: 'Ex-F.', en: 'Ex-F.' } },
+    { id: 'loading', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Yükleme onayı', en: 'Loading approval' }, short: { tr: 'Yükleme', en: 'Loading' } },
+    { id: 'handover', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Handover', en: 'Handover' }, short: { tr: 'Handover', en: 'Handover' } },
+    { id: 'arrival', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Antrepo', en: 'Warehouse' }, short: { tr: 'Antrepo', en: 'Warehouse' } },
+    { id: 'inStore', phase: 'sales', type: 'event', source: 'system', label: { tr: 'In-Store', en: 'In-Store' }, short: { tr: 'In-Store', en: 'In-Store' } },
+    { id: 'retail', phase: 'sales', type: 'event', source: 'system', label: { tr: 'Retail', en: 'Retail' }, short: { tr: 'Retail', en: 'Retail' } },
+    { id: 'closure', phase: 'production', type: 'period', source: 'manual', label: { tr: 'Fabrika kapanışı', en: 'Factory closure' }, short: { tr: 'Kapanış', en: 'Closure' } },
+    { id: 'custom1', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom2', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom3', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
+  ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
+  const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
+
+  /* Durumlar. Etiket taş tipine göre değişir (onay → Onaylandı, inspection → Geçti). */
+  const STATUSES = Object.freeze({
+    approval: ['done', 'failed', 'open'],
+    inspection: ['done', 'failed', 'open'],
+    event: ['done', 'open'],
+    period: [],
+  });
+  const STATUS_LABELS = Object.freeze({
+    approval: { done: { tr: 'Onaylandı', en: 'Approved' }, failed: { tr: 'Reddedildi', en: 'Rejected' }, open: { tr: 'Yorum / bekliyor', en: 'Comment / pending' } },
+    inspection: { done: { tr: 'Geçti', en: 'Passed' }, failed: { tr: 'Kaldı (fail)', en: 'Failed' }, open: { tr: 'Yorum / bekliyor', en: 'Comment / pending' } },
+    event: { done: { tr: 'Gerçekleşti', en: 'Done' }, open: { tr: 'Not / bekliyor', en: 'Note / pending' } },
+    period: {},
+  });
+
+  /* T&A şablonu: taş → {anchor, offset}. Değerler EKİP KURALIDIR ve Moderatör
+     yayımıyla dağılır; buradakiler yalnız ilk açılış örneğidir. */
+  const ANCHORS = Object.freeze(['exFactory', 'opd']);
+  const TEMPLATE_IDS = Object.freeze(['dummyPo', 'ld', 'artwork', 'fit', 'fabric', 'trims', 'pps', 'gs', 'production', 'inspection']);
+  const DEFAULT_TEMPLATE = Object.freeze({
+    items: Object.freeze({
+      ld: Object.freeze({ anchor: 'exFactory', offset: -75 }),
+      artwork: Object.freeze({ anchor: 'exFactory', offset: -60 }),
+      fit: Object.freeze({ anchor: 'exFactory', offset: -60 }),
+      fabric: Object.freeze({ anchor: 'exFactory', offset: -45 }),
+      trims: Object.freeze({ anchor: 'exFactory', offset: -40 }),
+      production: Object.freeze({ anchor: 'exFactory', offset: -30 }),
+      pps: Object.freeze({ anchor: 'exFactory', offset: -21 }),
+      gs: Object.freeze({ anchor: 'exFactory', offset: -14 }),
+      inspection: Object.freeze({ anchor: 'exFactory', offset: -3 }),
+    }),
+    shiftToWorkday: true,
+  });
+
+  /* ---------- tarih yardımcıları (UTC gün sırası; saat dilimi etkisiz) ---------- */
+  const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  function isoDate(value) {
+    if (value == null || value === '') return '';
+    if (value instanceof Date) {
+      if (!Number.isFinite(value.getTime())) return '';
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+    }
+    const text = String(value).trim().slice(0, 10);
+    const m = ISO_RE.exec(text);
+    if (!m) return '';
+    const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const d = new Date(t);
+    return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? text : '';
+  }
+  function ordinal(iso) { const d = isoDate(iso); return d ? Math.round(Date.parse(d + 'T00:00:00Z') / DAY_MS) : null; }
+  function fromOrdinal(n) { return Number.isFinite(n) ? new Date(n * DAY_MS).toISOString().slice(0, 10) : ''; }
+  function addDays(iso, days) { const n = ordinal(iso); return n == null ? '' : fromOrdinal(n + days); }
+  function diffDays(a, b) { const x = ordinal(a), y = ordinal(b); return x == null || y == null ? null : x - y; }
+  const text = (value, max) => String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+  const T = (pair, lang) => (pair ? (lang === 'en' ? pair.en : pair.tr) : '');
+
+  /* ---------- elle girilen taş: doğrulama ---------- */
+  function statusLabel(id, status, lang) {
+    const item = BY_ID[id];
+    return item ? T(STATUS_LABELS[item.type][status], lang) : '';
+  }
+  function entryLabel(id, entry, lang) {
+    const item = BY_ID[id];
+    if (!item) return String(id || '');
+    if (item.custom && entry && text(entry.label, LIMITS.label)) return text(entry.label, LIMITS.label);
+    return T(item.label, lang);
+  }
+
+  /* raw → {ok, value, errors}. value null = kayıt silinir (hiç bilgi yok).
+     Yazar ve zaman damgası çağıranın işidir (sunucu oturumdan yazar). */
+  function validateEntry(id, raw) {
+    const item = BY_ID[id];
+    const errors = [];
+    const err = (code, tr, en) => errors.push({ code, tr, en });
+    if (!item || !item.editable) { err('MILESTONE_UNKNOWN', 'Bilinmeyen kilometre taşı.', 'Unknown milestone.'); return { ok: false, value: null, errors }; }
+    if (raw == null) return { ok: true, value: null, errors };
+    if (typeof raw !== 'object' || Array.isArray(raw)) { err('MILESTONE_INVALID', 'Kilometre taşı kaydı geçersiz.', 'Invalid milestone record.'); return { ok: false, value: null, errors }; }
+    const value = {};
+    const dateField = (key, label) => {
+      if (raw[key] == null || raw[key] === '') return '';
+      const iso = isoDate(raw[key]);
+      if (!iso) err('MILESTONE_DATE_INVALID', `${label.tr} tarihi geçersiz.`, `${label.en} date is invalid.`);
+      return iso;
+    };
+    const date = dateField('date', { tr: 'Gerçekleşen', en: 'Actual' });
+    const target = item.type === 'period' ? '' : dateField('target', { tr: 'Hedef', en: 'Target' });
+    const until = item.type === 'period' ? dateField('until', { tr: 'Bitiş', en: 'End' }) : '';
+    const status = text(raw.status, 12);
+    const note = text(raw.note, LIMITS.note);
+    const label = item.custom ? text(raw.label, LIMITS.label) : '';
+    if (status && !STATUSES[item.type].includes(status)) err('MILESTONE_STATUS_INVALID', 'Durum bu kilometre taşı için geçersiz.', 'Status is not valid for this milestone.');
+    if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Onay, red, geçti ya da kaldı için tarih girin.', 'Enter a date for an approval, rejection, pass or fail.');
+    if (item.type === 'period') {
+      if ((date || until) && !(date && until)) err('MILESTONE_PERIOD_INCOMPLETE', 'Kapanış için başlangıç ve bitiş girin.', 'Enter a start and an end for the closure.');
+      if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
+      if (date && until && diffDays(until, date) > 120) err('MILESTONE_PERIOD_LONG', 'Kapanış en çok 120 gün olabilir.', 'A closure can last at most 120 days.');
+    }
+    if (item.custom && (date || target || status || note) && !label) err('MILESTONE_LABEL_REQUIRED', 'Diğer olay için kısa bir ad girin.', 'Enter a short name for the other event.');
+    if (errors.length) return { ok: false, value: null, errors };
+    if (date) value.date = date;
+    if (until) value.until = until;
+    if (target) value.target = target;
+    if (status) value.status = status;
+    if (note) value.note = note;
+    if (label) value.label = label;
+    if (!value.date && !value.target && !value.status && !value.note) return { ok: true, value: null, errors };
+    return { ok: true, value, errors };
+  }
+
+  /* Kayıtlı değeri okurken: bilinmeyen anahtar ve geçersiz kayıt düşer (eski
+     sürüm / elle bozulmuş veri çizimi kırmaz). Damga alanları korunur. */
+  function normalizeEntries(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const id of MANUAL_IDS) {
+      if (!Object.prototype.hasOwnProperty.call(raw, id)) continue;
+      const check = validateEntry(id, raw[id]);
+      if (!check.ok || !check.value) continue;
+      const stamp = raw[id] || {};
+      out[id] = { ...check.value, ...stampOf(stamp) };
+    }
+    return out;
+  }
+  function stampOf(raw) {
+    const out = {};
+    const by = text(raw && raw.by, 80), byName = text(raw && raw.byName, 120), at = text(raw && raw.at, 40);
+    if (by) out.by = by;
+    if (byName) out.byName = byName;
+    if (at && Number.isFinite(Date.parse(at))) out.at = at;
+    if (Array.isArray(raw && raw.history)) {
+      const history = raw.history.map(item => ({ status: text(item && item.status, 12), date: isoDate(item && item.date), note: text(item && item.note, LIMITS.note), byName: text(item && item.byName, 120), at: text(item && item.at, 40) }))
+        .filter(item => item.status || item.date || item.note).slice(-LIMITS.history);
+      if (history.length) out.history = history;
+    }
+    return out;
+  }
+
+  /* Sunucu yazımı: önceki kayda göre yeni kayıt (damga + kısa geçmiş).
+     Durum/tarih değiştiyse önceki hâl geçmişe eklenir (ör. inspection önce
+     kaldı, sonra geçti: iki olay da görünür). */
+  function stampEntry(previous, value, actor, nowIso) {
+    if (!value) return null;
+    const prev = previous && typeof previous === 'object' ? previous : null;
+    const out = { ...value };
+    const by = actor && actor.id != null ? text(actor.id, 80) : '';
+    const byName = actor && actor.name != null ? text(actor.name, 120) : '';
+    if (by) out.by = by;
+    if (byName) out.byName = byName;
+    out.at = text(nowIso, 40);
+    let history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
+    const changed = prev && (prev.status || prev.date) && (prev.status !== value.status || prev.date !== value.date);
+    if (changed) history.push({ status: prev.status || '', date: prev.date || '', note: prev.note || '', byName: prev.byName || '', at: prev.at || '' });
+    history = history.slice(-LIMITS.history);
+    if (history.length) out.history = history;
+    return out;
+  }
+
+  /* ---------- T&A şablonu ---------- */
+  function validateTemplate(raw) {
+    const errors = [];
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    if (!source) return { ok: false, errors: [{ code: 'TEMPLATE_INVALID', tr: 'Şablon geçersiz.', en: 'Invalid template.' }] };
+    const items = source.items && typeof source.items === 'object' && !Array.isArray(source.items) ? source.items : {};
+    for (const [id, item] of Object.entries(items)) {
+      if (!TEMPLATE_IDS.includes(id)) { errors.push({ code: 'TEMPLATE_MILESTONE_UNKNOWN', tr: `Bilinmeyen taş: ${id}`, en: `Unknown milestone: ${id}` }); continue; }
+      if (item == null) continue;
+      if (typeof item !== 'object' || !ANCHORS.includes(item.anchor)) errors.push({ code: 'TEMPLATE_ANCHOR_INVALID', tr: `${T(BY_ID[id].label, 'tr')}: çapa Ex-Factory ya da OPD olmalı.`, en: `${T(BY_ID[id].label, 'en')}: anchor must be Ex-Factory or OPD.` });
+      const offset = Number(item && item.offset);
+      if (!Number.isInteger(offset) || Math.abs(offset) > LIMITS.offset) errors.push({ code: 'TEMPLATE_OFFSET_INVALID', tr: `${T(BY_ID[id].label, 'tr')}: gün ofseti −${LIMITS.offset} ile +${LIMITS.offset} arasında tam sayı olmalı.`, en: `${T(BY_ID[id].label, 'en')}: the day offset must be a whole number between −${LIMITS.offset} and +${LIMITS.offset}.` });
+    }
+    return { ok: !errors.length, errors };
+  }
+  /* null/eksik → örnek şablon. Kayıtlı şablonda bir taşın null olması "hedef yok" demektir. */
+  function normalizeTemplate(raw) {
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    if (!source) return { items: { ...DEFAULT_TEMPLATE.items }, shiftToWorkday: true };
+    const items = {};
+    const rawItems = source.items && typeof source.items === 'object' && !Array.isArray(source.items) ? source.items : {};
+    for (const id of TEMPLATE_IDS) {
+      const item = rawItems[id];
+      if (!item || typeof item !== 'object' || !ANCHORS.includes(item.anchor)) continue;
+      const offset = Number(item.offset);
+      if (!Number.isInteger(offset) || Math.abs(offset) > LIMITS.offset) continue;
+      items[id] = { anchor: item.anchor, offset };
+    }
+    return { items, shiftToWorkday: source.shiftToWorkday !== false };
+  }
+
+  /* Hedef tarih: elle girilen hedef > şablon. calendar.isOff(iso) → null | {level,label}.
+     Şablon hedefi çalışılmayan güne düşerse önceki iş gününe alınır. */
+  function targetFor(id, facts, template, entry, calendar) {
+    const manual = entry && isoDate(entry.target);
+    if (manual) return { date: manual, source: 'manual', shiftedFrom: '', shiftReason: null };
+    const rule = template && template.items && template.items[id];
+    if (!rule) return null;
+    const anchor = isoDate(facts && facts[rule.anchor]);
+    if (!anchor) return null;
+    let date = addDays(anchor, rule.offset), shiftedFrom = '', shiftReason = null;
+    const off = calendar && typeof calendar.isOff === 'function' ? calendar.isOff : null;
+    if (off && template.shiftToWorkday !== false) {
+      let reason = off(date);
+      if (reason) {
+        shiftedFrom = date; shiftReason = reason;
+        for (let step = 0; step < LIMITS.shiftDays && reason; step++) { date = addDays(date, -1); reason = off(date); }
+        if (reason) { date = shiftedFrom; shiftedFrom = ''; shiftReason = null; }
+      }
+    }
+    return { date, source: 'template', anchor: rule.anchor, offset: rule.offset, shiftedFrom, shiftReason };
+  }
+
+  /* ---------- yol ---------- */
+  /* input: {facts, entries, plm, template, today, calendar}
+     facts: {opd, exFactory, originalExFactory, loading, handover, arrival, inStore, retail} (ISO ya da Date)
+     plm: BLPlmSampleRequestsEngine.summarizeMilestones çıktısı (milestone → {state, date, ...}) ya da null
+     Dönüş: {milestones, periods, summary, span} */
+  function buildRoad(input) {
+    const source = input || {};
+    const facts = {};
+    for (const key of ['opd', 'exFactory', 'originalExFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) facts[key] = isoDate(source.facts && source.facts[key]);
+    const entries = normalizeEntries(source.entries);
+    const plm = source.plm && typeof source.plm === 'object' ? source.plm : {};
+    const template = normalizeTemplate(source.template === undefined ? null : source.template);
+    const today = isoDate(source.today);
+    const calendar = source.calendar || null;
+    const milestones = [], periods = [];
+    for (const item of CATALOG) {
+      if (item.type === 'period') {
+        const entry = entries[item.id];
+        if (entry && entry.date && entry.until) periods.push({ id: item.id, from: entry.date, to: entry.until, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', source: 'manual' });
+        continue;
+      }
+      if (item.source === 'system') { const m = systemMilestone(item, facts, today); if (m) milestones.push(m); continue; }
+      const entry = entries[item.id] || null;
+      const evidence = item.plm && plm[item.plm] && typeof plm[item.plm] === 'object' ? plm[item.plm] : null;
+      if (item.plmOnly && !evidence) continue;
+      const target = item.plmOnly ? null : targetFor(item.id, facts, template, entry, calendar);
+      const m = trackedMilestone(item, entry, evidence, target, today);
+      if (m) milestones.push(m);
+    }
+    settleUntracked(milestones);
+    const dated = milestones.filter(m => m.date || (m.target && m.target.date));
+    const points = [];
+    for (const m of dated) { if (m.date) points.push(m.date); if (m.target && m.target.date) points.push(m.target.date); }
+    for (const p of periods) points.push(p.from, p.to);
+    if (today) points.push(today);
+    points.sort();
+    return { milestones, periods, summary: summarize(milestones, facts, today, entries), span: points.length ? { min: points[0], max: points[points.length - 1] } : null };
+  }
+
+  /* Alarm yorgunluğunu önler: sonraki bir sistem adımı (ör. Ex-F.) gerçekleştiyse, ondan
+     önceki ve hiç kaydı olmayan (yalnız şablon hedefi olan) taş "gecikmiş" değil "kayıt yok"tur.
+     Elle açık bırakılan ya da PLM'de açık görünen taş bilerek izlendiği için gecikmiş kalır. */
+  function settleUntracked(milestones) {
+    const index = id => CATALOG.findIndex(item => item.id === id);
+    let reached = -1;
+    for (const m of milestones) if (m.source === 'system' && m.status === 'done') reached = Math.max(reached, index(m.id));
+    if (reached < 0) return;
+    for (const m of milestones) {
+      if (m.source !== 'template' || !m.overdue || index(m.id) >= reached) continue;
+      delete m.overdue;
+      m.status = 'unrecorded'; m.tone = 'muted'; m.delta = null;
+    }
+  }
+
+  function systemMilestone(item, facts, today) {
+    const date = facts[item.id];
+    if (!date) return null;
+    const out = { id: item.id, phase: item.phase, type: item.type, source: 'system', editable: false, date, target: null, status: today && date <= today ? 'done' : 'planned', tone: 'muted', delta: null, note: '' };
+    if (item.id === 'exFactory' && facts.originalExFactory && facts.originalExFactory !== date) {
+      out.target = { date: facts.originalExFactory, source: 'original' };
+      out.delta = diffDays(date, facts.originalExFactory);
+      out.tone = out.delta > 0 ? 'late' : 'early';
+    }
+    if (item.id === 'arrival' && facts.retail) {
+      out.target = { date: facts.retail, source: 'retail' };
+      out.delta = diffDays(date, facts.retail);
+      out.tone = out.delta > 0 ? 'late' : 'ok';
+    }
+    return out;
+  }
+
+  function trackedMilestone(item, entry, evidence, target, today) {
+    const base = { id: item.id, phase: item.phase, type: item.type, editable: item.editable, label: entry && entry.label || '', target, note: '', byName: '', at: '', history: [] };
+    if (entry && (entry.date || entry.status || entry.note)) {
+      const status = entry.status || (entry.date ? 'done' : 'open');
+      const date = entry.date || '';
+      return finish({ ...base, source: 'manual', date, status, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', history: entry.history || [] }, today);
+    }
+    if (evidence) {
+      const state = evidence.state === 'approved' ? 'done' : evidence.state === 'rejected' ? 'failed' : evidence.state === 'cancelled' ? '' : 'open';
+      if (state) {
+        const date = state === 'open' ? '' : isoDate(evidence.date);
+        return finish({ ...base, source: 'plm', date, status: state, note: [evidence.requestCode, evidence.statusName].filter(Boolean).join(' · '), inferredFrom: evidence.inferredFrom || '' }, today);
+      }
+    }
+    if (target && target.date) return finish({ ...base, source: entry ? 'manual' : 'template', date: '', status: 'pending' }, today);
+    return null;
+  }
+
+  /* Ton: gerçekleşen tarih hedefin ötesindeyse geç, öncesi/aynı gün zamanında.
+     Açık taş hedefi geçtiyse "gecikmiş" (overdue). */
+  function finish(m, today) {
+    const target = m.target && m.target.date;
+    m.delta = null; m.tone = 'muted';
+    if (m.status === 'failed') { m.tone = 'late'; if (target && m.date) m.delta = diffDays(m.date, target); return m; }
+    if (m.status === 'done' && m.date) {
+      if (target) { m.delta = diffDays(m.date, target); m.tone = m.delta > 0 ? 'late' : 'ok'; } else m.tone = 'ok';
+      return m;
+    }
+    // Açık (yorum/bekliyor) ya da hiç girilmemiş: hedefe göre.
+    if (target && today) {
+      if (target < today) { m.overdue = true; m.delta = diffDays(today, target); m.tone = 'late'; if (m.status === 'pending') m.status = 'overdue'; }
+      else { m.delta = -diffDays(target, today); m.tone = m.status === 'open' ? 'warn' : 'muted'; }
+    } else if (m.status === 'open') m.tone = 'warn';
+    return m;
+  }
+
+  function summarize(milestones, facts, today, entries) {
+    const overdue = milestones.filter(m => m.overdue).map(m => m.id);
+    const failed = milestones.filter(m => m.status === 'failed').map(m => m.id);
+    const late = milestones.filter(m => m.status === 'done' && m.delta > 0 && m.source !== 'system').map(m => m.id);
+    const upcoming = milestones.filter(m => !m.overdue && m.status !== 'done' && m.status !== 'failed' && m.source !== 'system' && m.target && m.target.date && (!today || m.target.date >= today))
+      .sort((a, b) => a.target.date.localeCompare(b.target.date));
+    const next = upcoming[0] ? { id: upcoming[0].id, date: upcoming[0].target.date, days: today ? diffDays(upcoming[0].target.date, today) : null } : null;
+    const warnings = [];
+    const dummy = entries.dummyPo && entries.dummyPo.date;
+    if (dummy && facts.opd && dummy > facts.opd) warnings.push({ code: 'DUMMY_PO_AFTER_OPD', tr: 'Dummy PO tarihi OPD\'den sonra.', en: 'The Dummy PO date is after the OPD.' });
+    const exShift = facts.exFactory && facts.originalExFactory ? diffDays(facts.exFactory, facts.originalExFactory) : null;
+    const retailGap = facts.arrival && facts.retail ? diffDays(facts.arrival, facts.retail) : null;
+    const tracked = milestones.filter(m => m.source !== 'system');
+    const done = tracked.filter(m => m.status === 'done').length;
+    return { overdue, failed, late, next, warnings, exShift, retailGap, done, total: tracked.length };
+  }
+
+  /* ---------- tatil / kapanış bantları ----------
+     dayInfo(iso) → null | {level:'holiday'|'closure'|'weekly', label}
+     Haftalık tatil bant çizmez (her hafta tekrar eden gürültü); yalnız hedef kaydırmada sayılır.
+     Ardışık aynı seviyedeki günler tek banda birleşir. */
+  function offBands(fromIso, toIso, dayInfo, maxDays = 800) {
+    const from = ordinal(fromIso), to = ordinal(toIso);
+    if (from == null || to == null || to < from || typeof dayInfo !== 'function') return [];
+    const bands = [];
+    let current = null;
+    for (let n = from; n <= Math.min(to, from + maxDays); n++) {
+      const iso = fromOrdinal(n), info = dayInfo(iso);
+      const level = info && (info.level === 'holiday' || info.level === 'closure') ? info.level : '';
+      if (!level) { current = null; continue; }
+      const label = text(info.label, 160);
+      if (current && current.level === level && ordinal(current.to) === n - 1) {
+        current.to = iso;
+        if (label && !current.labels.includes(label)) current.labels.push(label);
+      } else {
+        current = { from: iso, to: iso, level, labels: label ? [label] : [] };
+        bands.push(current);
+      }
+    }
+    return bands;
+  }
+
+  return Object.freeze({
+    MANUAL_IDS, CUSTOM_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
+    isoDate, ordinal, fromOrdinal, addDays, diffDays,
+    statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
+    validateTemplate, normalizeTemplate, targetFor, buildRoad, offBands,
+  });
+});

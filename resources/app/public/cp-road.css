@@ -1,0 +1,80 @@
+/* Buyer Log — CP Yol görünümü (yalnız yerleşim ve geometri; renk/tipografi ui-components.css'tedir).
+   Şerit, CP lojistik akışı alt detayının .cpFlow* geometrisini (app.css) olduğu gibi kullanır;
+   burada yalnız yola özgü parçalar (tatil hâlesi, kapanış dönemi, düzenleme kutusu) vardır. */
+
+.tablewrap.cpRoadMode>table:not(.blTableReportTable),.tablewrap.cpRoadMode>.blTableReportInline{display:none!important}
+/* Yol, tablo alanını doldurur ve kendi içinde kayar; yerleşim sınırıdır (contain:strict). Şeritteki
+   bir değişiklik belgenin tamamını kökten yeniden yerleştirmez. Ölçüm (30k satır, 50 şerit): tek şerit
+   değişimi belge kökünden 16–30 ms → sınırla 8 ms altı. Kutu boyutu içerikten değil tablo alanından gelir. */
+/* Yükseklik fitTableHeights'ın satır içi min/max değeridir; o henüz yazılmadıysa yol kutusu 0 px kalmaz. */
+.tablewrap.cpRoadMode{position:relative;min-height:60vh}
+.cpRoadView{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;contain:strict;display:flex;flex-direction:column}
+.cpRoadView>*{flex:0 0 auto;min-width:940px}
+.cpRoadBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px}
+.cpRoadCount{flex:1 1 auto;min-width:0}
+.cpRoadZoom{display:inline-flex;gap:2px}
+.cpRoadBarActions{display:inline-flex;gap:6px}
+.cpRoadLegend{flex:1 1 auto;justify-content:flex-start}
+.cpRoadHint{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpRoadLegend .is-node i{width:8px;height:8px}
+.cpRoadLegend .is-target i{position:relative}
+.cpRoadLegend .is-target i::after{content:'';position:absolute;inset:2px}
+.cpRoadNotice{padding:6px 12px}
+.cpRoadNotice .tbtn{margin-left:6px}
+
+/* Eksen satırı kaydırmada üstte kalır (lojistik akışının eksen satırı). */
+.cpRoadAxisRow{position:sticky;top:0}
+.cpRoadHead.is-end{text-align:right}
+/* Ekran dışındaki şerit yerleşime/boyamaya girmez (CP tablo satırlarıyla aynı yöntem): 200 şeritte
+   her şerit kapsayıcı sorgulu etiket hesabı yapar; ölçüm 50 şeritte 44.7 → 0.8 ms. */
+.cpRoadLane{content-visibility:auto;contain-intrinsic-size:auto 76px}
+/* Sol sütun: model görseli + sipariş bilgisi; şerit, eksen satırıyla aynı sütun ölçüsünü kullanır. */
+.cpRoadAxisRow,.cpRoadLane{grid-template-columns:minmax(260px,300px) minmax(360px,1fr) minmax(180px,220px)}
+.cpRoadInfo{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:10px;align-items:center;min-width:0}
+.cpRoadInfoText{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cpRoadThumb{display:flex;align-items:center;justify-content:center;width:48px;height:60px;overflow:hidden}
+.cpRoadThumb img{display:block;max-width:48px;max-height:60px;object-fit:contain;cursor:zoom-in}
+.cpRoadThumb img.isPlaceholder{max-width:22px;max-height:22px;cursor:default}
+.cpRoadInfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpRoadAdd{margin-left:8px;padding:0;cursor:pointer}
+.cpRoadState{display:block}
+
+/* Şerit: yolda boş yere tıklama taş ekler; taş tıklanır / sürüklenir. */
+.cpRoadTrack.is-editable{cursor:copy}
+.cpRoadBand{position:absolute;top:19px;height:16px;min-width:2px}
+.cpRoadPeriod{position:absolute;top:21px;height:12px;min-width:4px;cursor:pointer}
+.cpRoadNode{cursor:pointer}
+.cpRoadNode:hover,.cpRoadNode:focus-visible,.cpRoadPeriod:focus-visible{transform:scale(1.45)}
+.cpRoadNode.is-target::after{content:'';position:absolute;inset:2px}
+:is(.cpRoadNode,.cpRoadPeriod)[data-road-drag]{cursor:grab;touch-action:none}
+:is(.cpRoadNode,.cpRoadPeriod).is-dragging{cursor:grabbing;transform:scale(1.45)}
+.cpRoadDragTip{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;padding:0 5px;pointer-events:none}
+.cpRoadMore,.cpRoadEmpty{padding:10px 12px}
+
+/* Grafik üstü düzenleme kutusu: taşın altında (yer yoksa üstünde) açılır. */
+.cpRoadPop{position:fixed;left:0;top:0;width:308px;max-width:calc(100vw - 16px);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+.cpRoadPopHead{display:flex;align-items:center;gap:8px;min-width:0}
+.cpRoadPopHead>b,.cpRoadPopHead>input{flex:1 1 auto;min-width:0}
+.cpRoadPopX{flex:0 0 auto;padding:0 4px;cursor:pointer}
+.cpRoadPopHint,.cpRoadPopMeta,.cpRoadPopLine{display:block}
+.cpRoadPopDates{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cpRoadPopField{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cpRoadPopField :is(input,.dateFieldWrap){width:100%;min-width:0;box-sizing:border-box}
+.cpRoadPopStatus,.cpRoadPopChips{display:flex;flex-wrap:wrap;gap:4px}
+.cpRoadPopNote{width:100%;box-sizing:border-box}
+.cpRoadPopMsg{margin:0}
+.cpRoadPopActions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* T&A şablonu (ortak cpaModal iskeleti). */
+.cpRoadTplModal{width:min(640px,94vw);max-height:90vh}
+.cpRoadEditBody{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ui-space-2) var(--ui-space-4)}
+.cpRoadEditBody>*{flex:0 0 auto}
+.cpRoadEditNotes p{margin:0 0 2px}
+.cpRoadEditScroll{overflow-x:auto}
+.cpRoadEditTable{width:100%;border-collapse:collapse}
+.cpRoadEditTable :is(th,td){padding:4px 6px;vertical-align:top;text-align:left}
+.cpRoadTplModal>footer{align-items:center}
+.cpRoadEditMsg{flex:1 1 auto;min-width:0;margin:0}
+.cpRoadTplTable input[type="number"]{width:90px}
+.cpRoadTplTable label{display:inline-flex;align-items:center;gap:6px}
+.cpRoadTplShift label{display:flex;align-items:flex-start;gap:6px}

@@ -41,7 +41,9 @@ function compareEventOrder(a, b) {
    bildirir; alıcı yalnız onları birleştirir ve alt alan başına son yazanı
    (_subfieldWriters/_subfieldOrders) tutar. `subfields` taşımayan eski sürüm
    olayı nesnenin tamamını yazar: eski davranış aynen korunur. */
-const COMPOSITE_FIELDS = Object.freeze({ dates: Object.freeze(['ex', 'retail', 'mb']) });
+/* Alt alan saatli bileşik alanlar: dates (ex/retail/mb) ve CP Yol kilometre taşları (taş başına).
+   Taş kimlikleri tek kaynaktan (public/cp-road-engine.js MANUAL_IDS) okunur. */
+const COMPOSITE_FIELDS = Object.freeze({ dates: Object.freeze(['ex', 'retail', 'mb']), milestones: Object.freeze([...require('../../public/cp-road-engine').MANUAL_IDS]) });
 function normalizeSubfields(patch, subfields) {
   if (!subfields || typeof subfields !== 'object' || !patch || typeof patch !== 'object') return null;
   const out = {};

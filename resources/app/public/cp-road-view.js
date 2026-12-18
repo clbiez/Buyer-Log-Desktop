@@ -1,0 +1,1062 @@
+/* Buyer Log — CP Yol görünümü (2026-12-18).
+ * Tablo ve Rapor görünümüne ek üçüncü CP görünümü: her sipariş satırı ortak zaman
+ * ekseninde bir yoldur. Şerit, CP lojistik akışı alt detayının dilini (.cpFlow*:
+ * ince yol, kare düğüm, üstte süre, altta tarih, gelecek noktalı) olduğu gibi kullanır;
+ * yol segmentleri sürece göre renklenir (Geliştirme / Üretim / Lojistik / Satış),
+ * taşın rengi durumunu söyler (gerçekleşti / geç–fail / yorum / hedef).
+ * Sistem tarihleri (OPD, Ex-F., Yükleme onayı, Handover, Antrepo, In-Store, Retail)
+ * salt okunurdur; manuel taşlar (Dummy PO, LD, Kumaş, Aksesuar, Artwork, Fit / PPS /
+ * GS, Üretim, Final inspection, Fabrika kapanışı, Diğer olay) doğrudan grafikte
+ * düzenlenir: taşa tıkla (küçük kutu), sürükle (tarih), yolda boş yere tıkla (ekle).
+ * Kayıtlar ekiple paylaşılır ve taş bazlı karşılaştırmayla yazılır
+ * (/api/cp-road/milestones). Resmî tatil ve kapanışlar Üretim takviminden gelir.
+ * Satırlar tablonun o anki filtre, sıralama ve sayfa aralığından gelir; görünmeyen
+ * sekmede çizim yapılmaz. Saf kurallar cp-road-engine.js'tedir (BLCpRoad).
+ */
+(function(root){
+'use strict';
+const doc=root.document;if(!doc)return;
+const R=root.BLCpRoad;if(!R)return;
+const MODE_KEY='buyerlog.cpRoadMode.v1',ZOOM_KEY='buyerlog.cpRoadZoom.v1';
+const CHUNK=200,READ_BATCH=500,MAX_SPAN=800,DRAG_SLOP=4;
+const ZOOMS=['fit','3','6','12'];
+const PHASES=['dev','production','logistics','sales'];
+const PHASE_LABELS={dev:{tr:'Geliştirme',en:'Development'},production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
+const ANCHOR_LABELS={exFactory:{tr:'Ex-F.',en:'Ex-F.'},opd:{tr:'OPD',en:'OPD'}};
+const FIELDS=['date','until','target','status','note','label'];
+
+// appLang app-main.js'te global let bağıdır; pencere nesnesinin özelliği değildir.
+const isEn=()=>{try{return typeof appLang!=='undefined'?appLang==='en':doc.documentElement.lang==='en';}catch(_){return false;}};
+const L=(tr,en)=>isEn()?en:tr;
+const T=pair=>pair?(isEn()?pair.en:pair.tr):'';
+const lang=()=>isEn()?'en':'tr';
+const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const clean=value=>String(value==null?'':value).replace(/\s+/g,' ').trim();
+const locale=()=>isEn()?'en-GB':'tr-TR';
+const num=value=>Number(value||0).toLocaleString(locale());
+function fmt(iso){if(!iso)return '—';const [y,m,d]=String(iso).split('-');return `${d}.${m}.${String(y).slice(-2)}`;}
+const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
+const dayUnit=()=>L('g','d');
+function relDays(n){if(n==null)return '';if(n===0)return L('bugün','today');return n>0?L(`${n} g sonra`,`in ${n} d`):L(`${-n} g önce`,`${-n} d ago`);}
+function store(){return root.BLStorage||root.localStorage;}
+function readStore(key){try{return store().getItem(key);}catch(_){return null;}}
+function writeStore(key,value){try{if(value==null)store().removeItem(key);else store().setItem(key,value);}catch(_){}}
+function headers(){return {'Content-Type':'application/json',...(root.BL_CLIENT_ID?{'X-Client-Id':root.BL_CLIENT_ID}:{})};}
+function toast(message){try{if(typeof root.showToast==='function')root.showToast(message);}catch(_){}}
+const todayIso=()=>R.isoDate(new Date());
+const cssEsc=value=>root.CSS&&root.CSS.escape?root.CSS.escape(String(value)):String(value).replace(/["\\]/g,'\\$&');
+
+let adapter=null,frame=0,limit=CHUNK,active=null,playEntrance=false;
+let zoom=ZOOMS.includes(readStore(ZOOM_KEY))?readStore(ZOOM_KEY):'fit';
+const cache=new Map(),loading=new Set(),failed=new Set();
+let readGeneration=0;
+let template=null,templateRequest=null,templateFailed=false;
+const scopes=new Map();
+let lanesByRef=new Map(),trackWidth=640,lastAxis=null;
+let pop=null,drag=null,renderPending=false,templateDialog=null;
+/* Sürükleme bırakılınca ya da açık kutu dışarı tıklamayı geri çevirince tarayıcının ardından
+   ürettiği tek "click" yutulur. Zaman penceresi değil: bir sonraki basışta kendiliğinden kalkar. */
+function swallowNextClick(){
+  const off=()=>{doc.removeEventListener('click',onClick,true);doc.removeEventListener('pointerdown',off,true);};
+  const onClick=event=>{off();event.preventDefault();event.stopPropagation();};
+  doc.addEventListener('click',onClick,true);doc.addEventListener('pointerdown',off,true);
+}
+
+/* ---------- mod ---------- */
+function isActive(){if(active===null)active=readStore(MODE_KEY)==='1';return active;}
+function wrapOf(){return adapter?.table?.()?.closest?.('.tablewrap')||null;}
+function host(create){
+  const wrap=wrapOf();if(!wrap)return null;
+  let el=wrap.querySelector(':scope > [data-cp-road-view]');
+  if(el||!create)return el;
+  el=doc.createElement('div');el.className='cpRoadView';el.dataset.cpRoadView='';
+  // TR/EN metni görünüm kendisi çizer; genel çeviri sözlüğü (Antrepo/Depo eşanlamlıları) içeriğe dokunmaz.
+  el.dataset.noI18n='';
+  /* Yol kutusunda overlay yok (düzenleme kutusu body'ye eklenir): şerit yazımları tüm belgeyi tarayan
+     workspace-blur eşitlemesini tetiklemez (Sunum Stüdyosu / Teklif matrisi ile aynı işaret). Ölçüm:
+     30k satırda yol açıkken aramada bu tarama ~75 ms tutuyordu. */
+  el.dataset.blurSkip='';
+  el.innerHTML='<div class="cpRoadBar"><b data-road-title></b><span class="cpRoadCount" data-road-count></span>'+
+    '<span class="cpRoadZoom" role="group" data-road-zoom></span>'+
+    '<span class="cpRoadBarActions"><button type="button" class="tbtn" data-road-template></button><button type="button" class="tbtn" data-road-exit></button></span>'+
+    '<span class="cpFlowLegend cpRoadLegend" data-road-legend></span><span class="cpRoadHint" data-road-hint></span></div>'+
+    '<div class="cpRoadNotice" data-road-notice hidden></div><div class="cpFlowAxisRow cpRoadAxisRow" data-road-axis></div><div class="cpRoadLanes" data-road-lanes></div>';
+  wrap.appendChild(el);
+  el.addEventListener('click',onHostClick);
+  el.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    const node=event.target.closest?.('[data-road-node]');
+    if(!node||event.target!==node)return;
+    event.preventDefault();openNode(node);
+  });
+  el.addEventListener('pointerdown',onDragStart);
+  el.addEventListener('pointermove',onDragMove);
+  el.addEventListener('pointerup',onDragEnd);
+  el.addEventListener('pointercancel',()=>cancelDrag());
+  return el;
+}
+function onHostClick(event){
+  const target=event.target;
+  if(target.closest('[data-road-exit]')){setMode(false);return;}
+  const z=target.closest('[data-road-zoom-value]');
+  if(z){zoom=z.dataset.roadZoomValue;writeStore(ZOOM_KEY,zoom==='fit'?null:zoom);render();return;}
+  if(target.closest('[data-road-template]')){void openTemplate(target.closest('[data-road-template]'));return;}
+  if(target.closest('[data-road-retry]')){invalidate();return;}
+  if(target.closest('[data-road-more]')){limit+=CHUNK;render();return;}
+  const laneEl=target.closest('[data-road-ref]');if(!laneEl)return;
+  const node=target.closest('[data-road-node]');
+  if(node){openNode(node);return;}
+  if(target.closest('[data-road-add]')){openAdd(laneEl.dataset.roadRef,R.ordinal(todayIso()),target.closest('[data-road-add]'));return;}
+  const track=target.closest('[data-road-track]');
+  const axis=laneAxis(laneEl);
+  if(track&&track.classList.contains('is-editable')&&axis){
+    const r=track.getBoundingClientRect();
+    const o=Math.round(axis.min+Math.max(0,Math.min(1,(event.clientX-r.left)/Math.max(r.width,1)))*(axis.max-axis.min));
+    openAdd(laneEl.dataset.roadRef,o,null);
+  }
+}
+function openNode(node){
+  const laneEl=node.closest('[data-road-ref]');if(!laneEl)return;
+  void openPop(laneEl.dataset.roadRef,node.dataset.roadNode,null,node);
+}
+function setMode(on){
+  on=Boolean(on);active=on;writeStore(MODE_KEY,on?'1':null);limit=CHUNK;
+  const el=host(false),wrap=wrapOf();
+  if(on){playEntrance=true;readGeneration++;cache.clear();failed.clear();render();}
+  else{renderJob++;if(el){el.hidden=true;clearLanes(el);}wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
+  try{adapter?.changed?.(on);}catch(_){}
+  return true;
+}
+function toggle(){return setMode(!isActive());}
+function register(value){adapter=value;if(isActive())schedule();}
+function flush(){
+  frame=0;
+  if(!adapter||!isActive())return;
+  if(doc.body?.dataset?.activeTab!=='cp')return; // Sekme açılınca tablo yeniden çizilir ve buraya döner.
+  // Sürüklenen taşın altındaki şerit yeniden çizilmez; bırakınca çizilir.
+  if(drag&&drag.moved){renderPending=true;return;}
+  render();
+}
+function schedule(){
+  if(!isActive())return;
+  if(!frame)frame=root.requestAnimationFrame?root.requestAnimationFrame(flush):root.setTimeout(flush,0);
+}
+function invalidate(){readGeneration++;cache.clear();loading.clear();failed.clear();schedule();}
+function invalidateTemplate(){template=null;templateFailed=false;schedule();}
+
+/* ---------- veri ---------- */
+function dateIso(value){if(value==null||value==='')return '';try{return adapter?.dateIso?adapter.dateIso(value)||'':R.isoDate(value);}catch(_){return '';}}
+function canonical(row,id){const F=root.BLCanonicalFields;try{return F?F.value(row,'cp',id):undefined;}catch(_){return undefined;}}
+// Ortak alanlar kanonik kimlikle; CP'ye özgü lojistik alanlar CP satır anahtarıyla okunur.
+function factsOf(row){
+  return {
+    opd:dateIso(canonical(row,'orderPlacementDate')),exFactory:dateIso(canonical(row,'exFactory')),
+    originalExFactory:dateIso(row&&row['Original Ex-factory']),loading:dateIso(row&&row['Buying Son Onay Tarihi']),
+    handover:dateIso(row&&row['HANDOVER Tarihi']),arrival:dateIso(row&&row['Ant. Arrival']),
+    inStore:dateIso(canonical(row,'inStore')),retail:dateIso(canonical(row,'retailDate')),
+  };
+}
+function plmOf(row){
+  const api=root.BLPlmSampleRequests;if(!api)return {};
+  try{return api.orderMilestones(api.plmIdOfRow(row,'cp'),api.rowStage(row))||{};}catch(_){return {};}
+}
+function identityOf(row){const id=adapter.identity(row)||{};return {orderCode:id.orderCode,model:clean(id.model),ccode:clean(id.ccode)};}
+const identityComplete=id=>Boolean(id.orderCode&&id.model&&id.ccode);
+function canEditRow(row){try{return Boolean(adapter.serverBacked?.())&&adapter.canEdit(row)!==false;}catch(_){return false;}}
+
+function requestMissing(lanes){
+  if(!adapter.serverBacked?.())return;
+  const want=[];
+  for(const lane of lanes){
+    if(cache.has(lane.ref)||loading.has(lane.ref)||failed.has(lane.ref))continue;
+    const id=identityOf(lane.row);
+    if(!identityComplete(id)){cache.set(lane.ref,{});continue;}
+    want.push({ref:lane.ref,...id});if(want.length>=READ_BATCH)break;
+  }
+  if(!want.length)return;
+  const generation=readGeneration;
+  want.forEach(item=>loading.add(item.ref));
+  root.fetch('/api/cp-road/milestones/read',{method:'POST',headers:headers(),body:JSON.stringify({items:want})})
+    .then(response=>response.ok?response.json():Promise.reject(new Error('read '+response.status)))
+    .then(data=>{
+      if(generation!==readGeneration)return;
+      const got=new Map((Array.isArray(data&&data.items)?data.items:[]).map(item=>[String(item.ref),item.milestones]));
+      // Yanıtta olmayan satır: görülemeyen sipariş ya da kaydı yok → boş.
+      for(const item of want)cache.set(item.ref,R.normalizeEntries(got.get(item.ref)));
+    })
+    .catch(err=>{if(generation===readGeneration)want.forEach(item=>failed.add(item.ref));console.warn('[CP Yol] kilometre taşları okunamadı',err);})
+    .finally(()=>{want.forEach(item=>loading.delete(item.ref));schedule();});
+}
+async function readOne(lane){
+  const id=identityOf(lane.row);
+  if(!adapter.serverBacked?.()||!identityComplete(id))return cache.get(lane.ref)||{};
+  const response=await root.fetch('/api/cp-road/milestones/read',{method:'POST',headers:headers(),body:JSON.stringify({items:[{ref:lane.ref,...id}]})});
+  if(!response.ok)throw new Error('read '+response.status);
+  const data=await response.json();
+  const item=(data.items||[]).find(entry=>String(entry.ref)===lane.ref);
+  const entries=R.normalizeEntries(item&&item.milestones);
+  cache.set(lane.ref,entries);failed.delete(lane.ref);
+  return entries;
+}
+function ensureTemplate(force){
+  if(templateRequest)return templateRequest;
+  if(template&&!force)return Promise.resolve(template);
+  if(!adapter?.serverBacked?.()){template={value:null,revision:0,example:true};return Promise.resolve(template);}
+  templateRequest=root.fetch('/api/cp-road/template',{cache:'no-store'})
+    .then(response=>response.ok?response.json():Promise.reject(new Error('template '+response.status)))
+    .then(data=>{template={value:R.normalizeTemplate(data.template),revision:Number(data.revision)||0,example:data.example===true};templateFailed=false;return template;})
+    .catch(err=>{templateFailed=true;console.warn('[CP Yol] T&A şablonu okunamadı',err);template=template||{value:{items:{},shiftToWorkday:true},revision:0,example:false,failed:true};return template;})
+    .finally(()=>{templateRequest=null;schedule();});
+  return templateRequest;
+}
+
+/* ---------- üretim takvimi: kapsam (ülke + üretici kapanışı) ---------- */
+function scopeOf(row){
+  const runtime=root.BLProductionCalendarRuntime;
+  let country='',makers=[];
+  try{country=runtime?runtime.rowCountry(row,'cp'):'';makers=runtime?runtime.rowMakers(row,'cp'):[];}catch(_){}
+  const key=country+'|'+(runtime&&country?runtime.makerKeys(makers).join('~'):'');
+  let scope=scopes.get(key);
+  if(scope)return scope;
+  const days=new Map(),bands=new Map();
+  const info=iso=>{
+    if(!runtime||!country)return null;
+    if(days.has(iso))return days.get(iso);
+    let out=null;
+    try{
+      const r=runtime.assess(country,iso,{makers}).result;
+      if(r)out={level:r.level,label:r.level==='closure'?(r.closures||[]).map(item=>clean(item.label)||L('Kapanış dönemi','Closure period')).join(', '):(r.holidays||[]).map(item=>clean(item.name)).join(', ')};
+    }catch(_){out=null;}
+    days.set(iso,out);return out;
+  };
+  scope={key,country,info,bands,calendar:country?{isOff:iso=>info(iso)}:null};
+  scopes.set(key,scope);
+  return scope;
+}
+function bandsOf(scope,axis){
+  if(!scope.country)return [];
+  const id=axis.min+'|'+axis.max;
+  if(!scope.bands.has(id))scope.bands.set(id,R.offBands(R.fromOrdinal(axis.min),R.fromOrdinal(axis.max),scope.info,MAX_SPAN+60));
+  return scope.bands.get(id);
+}
+
+/* ---------- eksen ---------- */
+function axisOf(lanes,today){
+  const t=R.ordinal(today);
+  let lo=t,hi=t;
+  for(const lane of lanes){const span=lane.road.span;if(!span)continue;lo=Math.min(lo,R.ordinal(span.min));hi=Math.max(hi,R.ordinal(span.max));}
+  let min,max;
+  if(zoom==='fit'){
+    min=lo-5;max=hi+7;
+    if(max-min<45){const pad=45-(max-min);min-=Math.floor(pad/2);max+=Math.ceil(pad/2);}
+    if(max-min>MAX_SPAN){min=Math.max(min,t-Math.round(MAX_SPAN*.45));max=min+MAX_SPAN;}
+  }else{
+    const length=Math.round(Number(zoom)*30.44);
+    min=t-Math.round(length*.3);max=min+length;
+  }
+  const x=o=>(o-min)/(max-min)*100;
+  return {min,max,x,ticks:ticksOf(min,max)};
+}
+// Ay başları; etiket sayısı şerit genişliğine göre seyreltilir (GG.AA.YY, lojistik akışıyla aynı).
+function ticksOf(min,max){
+  const out=[],start=new Date(R.fromOrdinal(min)+'T00:00:00Z');
+  let y=start.getUTCFullYear(),m=start.getUTCMonth()+1;
+  for(let i=0;i<40;i++){
+    if(m>11){m=0;y++;}
+    const o=Math.round(Date.UTC(y,m,1)/86400000);
+    if(o>max)break;
+    out.push(o);m++;
+  }
+  const most=Math.max(3,Math.floor(trackWidth/88));
+  const step=out.length>most?Math.ceil(out.length/most):1;
+  return out.filter((_,i)=>i%step===0);
+}
+const pct=value=>(Math.round(value*100)/100)+'%';
+
+/* ---------- metin ---------- */
+function milestoneLabel(id,entry,short){
+  const item=R.BY_ID[id];if(!item)return id;
+  if(item.custom&&entry&&clean(entry.label))return clean(entry.label);
+  return T(short?item.short:item.label);
+}
+function statusText(m){
+  if(m.source==='system')return m.status==='done'?L('Gerçekleşti','Happened'):L('Planlı','Planned');
+  if(m.status==='overdue')return L('Hedef geçti','Past target');
+  if(m.status==='unrecorded')return L('Kayıt yok','No record');
+  if(m.status==='pending')return L('Bekleniyor','Pending');
+  if(m.status==='planned')return L('Planlı','Planned');
+  return R.statusLabel(m.id,m.status,lang())||m.status;
+}
+function nodeTitle(m){
+  const parts=[milestoneLabel(m.id,m,false),statusText(m)];
+  if(m.date)parts.push(fmt(m.date));
+  if(m.target&&m.target.date)parts.push(L('Hedef','Target')+' '+fmt(m.target.date)+(m.delta!=null&&m.delta!==0?` (${signed(m.delta)} ${dayUnit()})`:''));
+  if(m.source==='plm')parts.push('PLM');
+  if(m.note)parts.push(m.note);
+  if(m.byName)parts.push(m.byName);
+  return parts.join(' · ');
+}
+// Düğüm etiketi: ad + tarih; sapma lojistik akışındaki gibi işaretli gün ("+12 g").
+function nodeLabel(m,hollow){
+  const date=hollow?m.target&&m.target.date:m.date;
+  let text=`${milestoneLabel(m.id,m,true)} ${fmt(date)}`;
+  if(m.delta&&(m.tone==='late'||m.tone==='early'))text+=` · ${signed(m.delta)} ${dayUnit()}`;
+  return text;
+}
+function resultOf(road){
+  const s=road.summary,find=id=>road.milestones.find(m=>m.id===id),label=id=>milestoneLabel(id,find(id),true);
+  let key,main,note='',tone;
+  if(s.failed.length){tone='late';key=L('Sorun','Issue');main=s.failed.map(label).join(', ');note=s.failed.map(id=>label(id)+' '+R.statusLabel(id,'failed',lang())).join(', ');}
+  else if(s.overdue.length){
+    tone='late';key=L(`${s.overdue.length} gecikmiş`,`${s.overdue.length} overdue`);
+    main=s.overdue.slice(0,2).map(label).join(', ')+(s.overdue.length>2?` +${s.overdue.length-2}`:'');
+    const first=find(s.overdue[0]);
+    if(first&&first.target&&first.target.date)note=L('hedef','target')+` ${fmt(first.target.date)} · ${signed(first.delta)} ${dayUnit()}`;
+  }
+  else if(s.next){tone=s.next.days!=null&&s.next.days<=7?'warn':'muted';key=L('Sıradaki','Next')+' · '+label(s.next.id);main=fmt(s.next.date);note=relDays(s.next.days);}
+  else if(s.total&&s.done===s.total){tone='ok';key=L('Taşlar','Milestones');main=L('Tamam','Done');}
+  else{tone='muted';key=L('Taşlar','Milestones');main='—';}
+  const detail=[];
+  if(s.total)detail.push(L(`${s.done}/${s.total} tamam`,`${s.done}/${s.total} done`));
+  if(s.exShift)detail.push(`Ex-F. ${signed(s.exShift)} ${dayUnit()}`);
+  if(s.late.length)detail.push(L(`${s.late.length} geç onay`,`${s.late.length} late`));
+  for(const w of s.warnings)detail.push(T(w));
+  return {tone,key,main,note,detail:detail.join(' · ')};
+}
+
+/* ---------- şerit ---------- */
+// Süreç bölümleri: her süreç ilk taşından bir sonraki sürecin ilk taşına kadar (yol kesintisiz).
+function phaseSections(road){
+  const starts=[];
+  for(const phase of PHASES){
+    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(m=>R.ordinal(m.date||(m.target&&m.target.date))).filter(v=>v!=null);
+    if(points.length)starts.push({phase,a:Math.min(...points),z:Math.max(...points)});
+  }
+  return starts.map((item,i)=>({phase:item.phase,a:item.a,b:i+1<starts.length?Math.max(item.a,starts[i+1].a):item.z}));
+}
+// Yürünen kısım dolu, bugünden sonrası noktalı; süreç adı + süresi en geniş parçanın üstünde.
+function segmentsOf(road,axis,t){
+  const out=[];
+  for(const section of phaseSections(road)){
+    const name=T(PHASE_LABELS[section.phase]),days=section.b-section.a;
+    const pieces=[];
+    if(section.a<t)pieces.push({a:section.a,b:Math.min(section.b,t),style:'done'});
+    if(section.b>t)pieces.push({a:Math.max(section.a,t),b:section.b,style:'next'});
+    if(!pieces.length)pieces.push({a:section.a,b:section.b,style:'done'});
+    const shown=pieces.map(piece=>({...piece,a:Math.max(axis.min,piece.a),b:Math.min(axis.max,piece.b)})).filter(piece=>piece.b>=piece.a);
+    if(!shown.length)continue;
+    const widest=shown.reduce((p,q)=>q.b-q.a>p.b-p.a?q:p);
+    const title=`${name}: ${fmt(R.fromOrdinal(section.a))} – ${fmt(R.fromOrdinal(section.b))} · ${days} ${dayUnit()}`;
+    for(const piece of shown)out.push({...piece,phase:section.phase,title,texts:piece===widest&&days>0?[`${name} · ${days} ${dayUnit()}`,name,`${days} ${dayUnit()}`]:[]});
+  }
+  return out;
+}
+/* Etiket yerleşimi önceliklidir: önce geç/fail, sonra Ex-F., yorum, gerçekleşen manuel taş,
+   sistem tarihleri, en son hedefler. Çakışan etiket düşer (taşın ipucunda ve kutusunda kalır). */
+function placeLabels(items){
+  const placed=[],out=[];
+  const ordered=[...items].sort((p,q)=>p.rank-q.rank||p.pos-q.pos);
+  for(const item of ordered){
+    const width=(item.text.length*6.1+8)/Math.max(trackWidth,160)*100;
+    let left=item.pos-width/2,edge='';
+    if(left<0){left=Math.max(0,item.pos-.8);edge=' is-start';}
+    if(left+width>100){left=Math.min(100,item.pos+.8)-width;edge=' is-end';}
+    if(placed.some(box=>left<box.right+.8&&left+width>box.left-.8))continue;
+    placed.push({left,right:left+width});out.push({...item,edge});
+  }
+  return out;
+}
+function labelRank(m,hollow){
+  if(m.tone==='late')return 0;
+  if(m.id==='exFactory')return 1;
+  if(m.tone==='warn')return 2;
+  if(!hollow&&m.source!=='system')return 3;
+  if(m.source==='system')return 4;
+  return 5;
+}
+function trackHtml(lane,axis,today){
+  const {road}=lane,x=axis.x,t=R.ordinal(today),editable=laneEditable(lane);
+  const inside=o=>o!=null&&o>=axis.min&&o<=axis.max;
+  let html='';
+  for(const tick of axis.ticks)html+=`<span class="cpFlowTick" style="left:${pct(x(tick))}"></span>`;
+  // Resmî tatil ve kapanış: yalnız bu siparişin yolunun uzandığı aralıkta, yolun altında ince hale.
+  const spanLo=road.span?R.ordinal(road.span.min)-3:null,spanHi=road.span?R.ordinal(road.span.max)+4:null;
+  for(const band of spanLo==null?[]:bandsOf(lane.scope,axis)){
+    const a=Math.max(spanLo,R.ordinal(band.from)),b=Math.min(spanHi,R.ordinal(band.to)+1);
+    if(b<=a)continue;
+    const kind=band.level==='closure'?L('Üretim kapanışı','Production closure'):L('Resmî tatil','Public holiday');
+    html+=`<span class="cpRoadBand is-${band.level}" style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.25))}" title="${esc(kind+': '+fmt(band.from)+(band.to!==band.from?' – '+fmt(band.to):'')+(band.labels.length?' · '+band.labels.join(', '):''))}"></span>`;
+  }
+  const retail=R.ordinal(lane.facts.retail);
+  if(inside(retail))html+=`<span class="cpFlowMark is-retail" style="left:${pct(x(retail))}" title="${esc('Retail '+fmt(lane.facts.retail))}"></span>`;
+  if(inside(t))html+=`<span class="cpFlowMark is-today" style="left:${pct(x(t))}" title="${esc(L('Bugün','Today')+' '+fmt(today))}"></span>`;
+  /* Segment etiketi lojistik akışındaki gibi CSS'te seçilir (app.css .cpFlowSeg>em):
+     sığan en uzun biçim (süreç · süre → süreç → süre); yeri segment + etiketsiz komşu boşluğu. */
+  const segs=segmentsOf(road,axis,t);
+  segs.forEach((seg,i)=>{
+    const a=x(seg.a),b=x(seg.b),w=b-a,own=seg.texts,prev=segs[i-1],next=segs[i+1];
+    let room='';
+    if(own.length){
+      const left=prev?a-x(prev.b)+(prev.texts.length?0:x(prev.b)-x(prev.a)):a;
+      const right=next?x(next.a)-b+(next.texts.length?0:x(next.b)-x(next.a)):100-b;
+      room=`;--room:${Math.round((w+2*Math.max(0,Math.min(left,right)))*100)/100}`;
+    }
+    const ems=own.map((text,k)=>`<em style="--n:${text.length}${k?`;--p:${own[k-1].length}`:''}">${esc(text)}</em>`).join('');
+    html+=`<span class="cpFlowSeg cpRoadSeg is-${seg.style} is-p-${seg.phase}" style="left:${pct(a)};width:${pct(Math.max(w,.6))}${room}" title="${esc(seg.title)}">${ems}</span>`;
+  });
+  // Fabrika kapanışı (elle girilen dönem): yol üzerinde tıklanır / sürüklenir.
+  for(const period of road.periods){
+    const from=R.ordinal(period.from),a=Math.max(axis.min,from),b=Math.min(axis.max,R.ordinal(period.to)+1);
+    if(b<=a)continue;
+    const title=L('Fabrika kapanışı','Factory closure')+': '+fmt(period.from)+' – '+fmt(period.to)+(period.note?' · '+period.note:'');
+    html+=`<span class="cpRoadPeriod" role="button" tabindex="0" data-road-node="${period.id}" data-road-at="${from}" data-road-field="date"${editable?' data-road-drag':''} style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.4))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
+  }
+  const labels=[];
+  for(const m of road.milestones){
+    const actual=R.ordinal(m.date),target=R.ordinal(m.target&&m.target.date),hollow=actual==null;
+    const at=hollow?target:actual;
+    if(!inside(at))continue;
+    const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
+    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${hollow?' is-target':''}`;
+    const title=nodeTitle(m);
+    html+=`<span class="${cls}" role="button" tabindex="0" data-road-node="${m.id}" data-road-at="${at}" data-road-field="${hollow?'target':'date'}"${movable?' data-road-drag':''} style="left:${pct(x(at))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
+    labels.push({pos:x(at),text:nodeLabel(m,hollow),tone:m.tone,rank:labelRank(m,hollow)});
+  }
+  for(const item of placeLabels(labels))html+=`<span class="cpFlowNodeLabel cpRoadNodeLabel is-${item.tone}${item.edge}" style="left:${pct(item.pos)}">${esc(item.text)}</span>`;
+  const name=laneInfo(lane.row).title;
+  return `<div class="cpFlowTrack cpRoadTrack${editable?' is-editable':''}" data-road-track role="group" aria-label="${esc(name+' — '+L('kilometre taşları','milestones'))}">${html}</div>`;
+}
+function laneInfo(row){
+  const read=key=>clean(row&&row[key]);
+  const code=read('Order Code'),model=read('Model Name'),color=[read('C.Code'),read('Colour')].filter(Boolean).join(' ');
+  const meta=[color,read('Country'),read('Manufacturer')].filter(Boolean).join(' · ');
+  return {title:[code,model].filter(Boolean).join(' · ')||'—',meta};
+}
+// Model görseli uygulamanın ortak görsel katmanından gelir (CP tablosundaki görselin aynısı).
+function thumbOf(row){
+  let html='';try{html=adapter.imageHtml?.(row)||'';}catch(_){html='';}
+  return `<span class="cpRoadThumb">${html}</span>`;
+}
+function laneEditable(lane){return canEditRow(lane.row)&&identityComplete(identityOf(lane.row));}
+/* Şerit kutusu listede yerinde kalır; sınıfı, satır anahtarı ve içeriği ayrı yazılır (paintLanes). */
+function laneParts(lane,axis,today){
+  const info=laneInfo(lane.row),result=resultOf(lane.road),editable=laneEditable(lane);
+  const state=failed.has(lane.ref)?`<small class="cpRoadState is-late">${esc(L('Taşlar okunamadı','Milestones unavailable'))}</small>`:
+    loading.has(lane.ref)&&!cache.has(lane.ref)?`<small class="cpRoadState">${esc(L('Taşlar yükleniyor…','Loading milestones…'))}</small>`:'';
+  const facts=[lane.facts.exFactory?'Ex-F. '+fmt(lane.facts.exFactory):'',lane.facts.retail?'Retail '+fmt(lane.facts.retail):''].filter(Boolean).join(' · ');
+  const add=editable?`<button type="button" class="cpRoadAdd" data-road-add title="${esc(L('Bu siparişe kilometre taşı ekle','Add a milestone to this order'))}">${esc('+ '+L('Taş ekle','Add'))}</button>`:'';
+  const cls=`cpFlowLane cpRoadLane is-${result.tone}`;
+  const inner=`<div class="cpFlowLaneInfo cpRoadInfo">${thumbOf(lane.row)}<div class="cpRoadInfoText"><div class="cpFlowLaneTitle"><strong title="${esc(info.title)}">${esc(info.title)}</strong></div>`+
+    `<div class="cpFlowLaneMeta"><span>${esc(info.meta||'—')}</span></div><small>${esc(facts||'—')}${add}</small>${state}</div></div>`+
+    trackHtml(lane,axis,today)+
+    `<div class="cpFlowResult cpRoadResult"><span class="cpFlowResultKey">${esc(result.key)}</span><strong class="is-${result.tone}">${esc(result.main)}</strong>`+
+    `${result.note?`<small class="is-${result.tone}">${esc(result.note)}</small>`:''}${result.detail?`<small>${esc(result.detail)}</small>`:''}</div>`;
+  return {cls,ref:String(lane.ref),inner,key:cls+'\n'+lane.ref+'\n'+inner};
+}
+function axisHtml(axis,today){
+  const t=R.ordinal(today);
+  // GG.AA.YY etiketi tik çizgisinden sağa yazılır; sağ kenara sığmayan son etiket sola alınır,
+  // önceki etikete çarpacaksa yazılmaz (çizgi kalır).
+  const W=Math.max(trackWidth,1),LABEL=58;let lastEnd=-Infinity;
+  const ticks=axis.ticks.map(o=>{
+    const px=axis.x(o)/100*W,end=px+LABEL<=W;
+    const from=end?px:px-LABEL;
+    if(from<lastEnd+6)return '';
+    lastEnd=end?px+LABEL:px;
+    return `<span class="cpFlowTickLabel${end?'':' is-end'}" style="left:${pct(axis.x(o))}">${esc(fmt(R.fromOrdinal(o)))}</span>`;
+  }).join('');
+  const now=t>=axis.min&&t<=axis.max?`<span class="cpFlowMarkLabel is-today ${axis.x(t)>88?'is-before':'is-after'}" style="left:${pct(axis.x(t))}">${esc(L('Bugün','Today'))}</span>`:'';
+  return `<span class="cpRoadHead">${esc(L('Sipariş · model','Order · style'))}</span><div class="cpFlowAxis" aria-hidden="true">${ticks}${now}</div><span class="cpRoadHead is-end">${esc(L('Durum','Status'))}</span>`;
+}
+function legendHtml(){
+  const item=(cls,text)=>`<span class="${cls}"><i></i>${esc(text)}</span>`;
+  return PHASES.map(phase=>item('is-p-'+phase,T(PHASE_LABELS[phase]))).join('')+
+    item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
+    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'));
+}
+function lanesOf(rows){
+  const seen=new Set(),lanes=[];
+  for(const row of rows||[]){const ref=String(adapter.ref(row)||'');if(!ref||seen.has(ref))continue;seen.add(ref);lanes.push({row,ref});}
+  return lanes;
+}
+function buildLane(lane,today){
+  lane.facts=factsOf(lane.row);lane.scope=scopeOf(lane.row);lane.plm=plmOf(lane.row);
+  const tpl=template&&template.value?template.value:{items:{},shiftToWorkday:true};
+  lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null});
+  return lane;
+}
+function render(){
+  if(!adapter)return;
+  const el=host(true);if(!el)return;
+  renderPending=false;
+  const wrap=el.parentElement;
+  /* Şerit genişliği DOM'a yazmadan ÖNCE okunur: tabloyu gizleyip hemen ölçmek büyük belgede
+     zorunlu, ikinci bir yerleşim hesabı yaptırır. Görünüm gizliyken önceki ölçü kullanılır. */
+  if(!el.hidden&&wrap.classList.contains('cpRoadMode')){const measured=el.querySelector('.cpRoadLane .cpRoadTrack')?.clientWidth;if(measured)trackWidth=measured;}
+  if(!wrap.classList.contains('cpRoadMode'))wrap.classList.add('cpRoadMode');
+  const justShown=el.hidden;
+  if(el.hidden)el.hidden=false;
+  let rows=[];try{rows=adapter.rows()||[];}catch(err){console.warn('[CP Yol] satırlar alınamadı',err);}
+  const lanes=lanesOf(rows),today=todayIso();
+  void ensureTemplate();
+  const shown=lanes.slice(0,limit);
+  requestMissing(shown);
+  setText(el.querySelector('[data-road-title]'),L('Yol görünümü','Road view'));
+  let total=lanes.length;try{total=Number(adapter.total?.())||lanes.length;}catch(_){}
+  setText(el.querySelector('[data-road-count]'),`${num(lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page'));
+  el.querySelector('[data-road-zoom]').setAttribute('aria-label',L('Zaman aralığı','Time range'));
+  setHtml(el.querySelector('[data-road-zoom]'),ZOOMS.map(value=>`<button type="button" class="tbtn" data-road-zoom-value="${value}" aria-pressed="${zoom===value}">${esc(value==='fit'?L('Sığdır','Fit'):L(`${value} ay`,`${value} mo`))}</button>`).join(''));
+  setHtml(el.querySelector('[data-road-legend]'),legendHtml());
+  setText(el.querySelector('[data-road-hint]'),adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'');
+  const tplButton=el.querySelector('[data-road-template]');
+  setText(tplButton,L('T&A şablonu','T&A template'));
+  tplButton.title=L('Kilometre taşı hedeflerini Ex-F. / OPD tarihine göre üreten ekip şablonu','Team template that derives milestone targets from the Ex-F. / OPD date');
+  setText(el.querySelector('[data-road-exit]'),L('Tablo görünümüne dön','Back to table view'));
+  const notice=el.querySelector('[data-road-notice]'),notes=[];
+  if(!adapter.serverBacked?.())notes.push(esc(L('Manuel kilometre taşları sunucu bağlantısıyla okunur ve kaydedilir; şu an yalnız sistem tarihleri gösteriliyor.','Manual milestones are read and saved through the server connection; only system dates are shown now.')));
+  if(failed.size)notes.push(esc(L('Bazı satırların kilometre taşları okunamadı.','Milestones of some rows could not be read.'))+` <button type="button" class="tbtn" data-road-retry>${esc(L('Yeniden dene','Retry'))}</button>`);
+  if(templateFailed)notes.push(esc(L('T&A şablonu okunamadı; hedefler gösterilmiyor.','The T&A template could not be read; targets are not shown.')));
+  else if(template&&template.example)notes.push(esc(L('Hedefler örnek T&A şablonundan hesaplanıyor; ekip kuralınıza göre “T&A şablonu”ndan düzenleyin.','Targets come from the example T&A template; adjust them under “T&A template” to match your team rule.')));
+  const noticeHtml=notes.join(' · ');
+  setHtml(notice,noticeHtml);
+  notice.hidden=!noticeHtml;
+  const rest=lanes.length-shown.length;
+  const tail=rest>0?`<div class="cpRoadMore"><button type="button" class="tbtn" data-road-more>${esc(L('Daha fazla göster','Show more'))} · ${num(rest)} ${esc(L('satır kaldı','rows left'))}</button></div>`:'';
+  paintLanes(el,shown,today,tail,++renderJob,justShown);
+}
+/* Şeritler zaman dilimli partilerle kurulur, sonra YERİNDE güncellenir (ölçüm, 30k satır, 50 şerit):
+   - Önce tüm yollar kurulur (Sığdır ekseni hepsine bağlı); kurulum 14 ms'lik dilimlerle yapılır.
+   - Şerit kutuları listede konumlarında kalır; yalnız içeriği değişen kutu yeniden yazılır. Listenin
+     ortasına şerit eklemek / şeridi değiştirmek, uygulamanın konumsal (:nth-child) kuralları yüzünden
+     sonraki TÜM şeritleri yeniden stillendiriyordu: 6 şerit başa eklenince 18 ms, sona eklenince 0,3 ms.
+     Bu yüzden liste yalnız sonundan büyür ya da kısalır.
+   - Görünür şeridin yerleşimi birkaç ms (ekran dışı şerit content-visibility ile atlanır); bir karede en
+     fazla WRITES_PER_FRAME şerit yazılır.
+   - Kurulum ana iş parçacığı boşalınca başlar (en fazla IDLE_WAIT_MS bekler): arama/filtre sonrası gizli
+     tablonun ertelenmiş işleri (alt toplam, KPI, başlık grupları, yükseklik) ~100 ms sürüyor; yol kareleri
+     onlarla aynı karelere düşünce kare 50 ms'yi aşıyordu.
+   Yeni çizim başlarsa eski iş bırakılır; yarım kalan liste yeni çizimin karşılaştırmasıyla tamamlanır. */
+const SLICE_MS=14,WRITES_PER_FRAME=4,IDLE_WAIT_MS=200;
+let renderJob=0;
+const clock=()=>root.performance?.now?.()??Date.now();
+function later(fn){root.setTimeout(fn,0);}
+function idle(fn){if(root.requestIdleCallback)root.requestIdleCallback(()=>fn(),{timeout:IDLE_WAIT_MS});else later(fn);}
+function nextFrame(fn){if(root.requestAnimationFrame)root.requestAnimationFrame(fn);else root.setTimeout(fn,16);}
+// Şeridin çizildiği eksen: kısmi güncellemede henüz yenilenmemiş şerit eski eksenle çizilmiştir;
+// tıklama / sürükleme konumu o şeridin kendi ekseniyle tarihe çevrilir.
+const drawnAxis=new WeakMap();
+function laneAxis(laneEl){return (laneEl&&drawnAxis.get(laneEl))||lastAxis;}
+function setHtml(node,html){if(node&&node._roadHtml!==html){node.innerHTML=html;node._roadHtml=html;}}
+function setText(node,text){if(node&&node.textContent!==text)node.textContent=text;}
+function writeLane(slot,part){
+  if(slot.className!==part.cls)slot.className=part.cls;
+  if(slot.dataset.roadRef!==part.ref)slot.dataset.roadRef=part.ref;
+  slot.innerHTML=part.inner;slot._roadKey=part.key;
+}
+function clearLanes(el){const lanesEl=el?.querySelector('[data-road-lanes]');if(lanesEl){lanesEl.textContent='';lanesEl._roadHtml=null;}}
+function paintLanes(el,shown,today,tail,job,justShown){
+  const lanesEl=el.querySelector('[data-road-lanes]'),axisEl=el.querySelector('[data-road-axis]');
+  if(!shown.length){
+    lanesByRef=new Map();lastAxis=axisOf(shown,today);
+    setHtml(axisEl,axisHtml(lastAxis,today));
+    setHtml(lanesEl,`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`);
+    syncPop();return;
+  }
+  let built=0,prepared=0,painted=0,axis=null,axisMarkup='',parts=null,first=true;
+  const build=()=>{
+    if(job!==renderJob)return;
+    const until=clock()+SLICE_MS;
+    if(!parts){
+      do{buildLane(shown[built],today);built++;}while(built<shown.length&&clock()<until);
+      if(built<shown.length){later(build);return;}
+      axis=axisOf(shown,today);axisMarkup=axisHtml(axis,today);parts=new Array(shown.length);
+    }
+    // Şerit HTML'i de boşta hazırlanır: çizim karesi yalnız değişen kutuyu DOM'a yazar
+    // (karede üretilince 4 şeritlik karede JS 15 ms'yi buluyordu).
+    while(prepared<shown.length&&clock()<until){parts[prepared]=laneParts(shown[prepared],axis,today);prepared++;}
+    if(prepared<shown.length){later(build);return;}
+    // Görünüm bu çizimde açıldıysa ilk şeritler tablonun gizlendiği karede değil, sonrakinde yazılır.
+    nextFrame(justShown?()=>nextFrame(paint):paint);
+  };
+  const paint=()=>{
+    if(job!==renderJob)return;
+    // Sürükleme sürerken şerit değiştirilmez; bırakınca yeniden çizilir.
+    if(drag&&drag.moved){renderPending=true;return;}
+    if(first){
+      first=false;
+      lanesByRef=new Map(shown.map(lane=>[lane.ref,lane]));lastAxis=axis;
+      setHtml(axisEl,axisMarkup);
+      // Boş durum yazısı ve "daha fazla" satırı listenin sonundadır; kaldırmak şeritleri kaydırmaz.
+      if(lanesEl._roadHtml!=null){lanesEl.textContent='';lanesEl._roadHtml=null;}
+      const end=lanesEl.lastElementChild;if(end&&!end.classList.contains('cpRoadLane'))end.remove();
+      if(playEntrance){playEntrance=false;if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',lanesEl);}
+    }
+    const until=clock()+SLICE_MS;let writes=0;
+    while(painted<shown.length&&writes<WRITES_PER_FRAME&&clock()<until){
+      const index=painted++,part=parts[index];
+      let slot=lanesEl.children[index];
+      if(!slot){slot=doc.createElement('div');lanesEl.appendChild(slot);}
+      if(slot._roadKey!==part.key){writeLane(slot,part);writes++;}
+      drawnAxis.set(slot,axis);
+    }
+    if(painted<shown.length){nextFrame(paint);return;}
+    // Fazla kalan eski şeritler sondan kalkar; "daha fazla" satırı sona eklenir.
+    while(lanesEl.children.length>shown.length)lanesEl.lastElementChild.remove();
+    if(tail)lanesEl.insertAdjacentHTML('beforeend',tail);
+    syncPop();
+  };
+  idle(build);
+}
+
+/* ---------- grafik üstü düzenleme: küçük kutu ---------- */
+/* Kutu tek taşı düzenler. Karşılaştırma tabanı kutu açıldığı andaki kayıttır ve
+   kutu açıkken değişmez: arada başkası kaydettiyse sunucu çakışma döndürür, değer
+   sessizce ezilmez. Kullanıcı bir şey yazmadıysa canlı yenileme kutuyu tazeler. */
+function rawOf(entry){const raw={};FIELDS.forEach(key=>{raw[key]=entry&&entry[key]||'';});return raw;}
+function cleanRaw(raw){
+  const out={};
+  for(const key of FIELDS){const value=clean(raw&&raw[key]);if(value)out[key]=value;}
+  return Object.keys(out).length?out:null;
+}
+const contentOf=(id,value)=>JSON.stringify(R.validateEntry(id,value||null).value);
+function stampText(entry){
+  if(!entry||!(entry.byName||entry.at))return '';
+  const at=entry.at?new Date(entry.at):null;
+  const when=at&&Number.isFinite(at.getTime())?at.toLocaleString(locale(),{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  return [entry.byName,when].filter(Boolean).join(' · ');
+}
+function historyText(id,entry){
+  const list=Array.isArray(entry&&entry.history)?entry.history:[];
+  return list.map(item=>[R.statusLabel(id,item.status,lang())||'',fmt(item.date),item.byName||''].filter(value=>value&&value!=='—').join(' · ')).filter(Boolean).join('\n');
+}
+const PLM_STATES={approved:{tr:'Onaylı',en:'Approved'},open:{tr:'Açık',en:'Open'},rejected:{tr:'Reddedildi',en:'Rejected'},cancelled:{tr:'İptal',en:'Cancelled'}};
+// PLM numune kanıtı: manuel kayıt olsa da bilgi olarak gösterilir (manuel kayıt önceliklidir).
+function evidenceText(item,lane){
+  const ev=item&&item.plm&&lane.plm?lane.plm[item.plm]:null;
+  if(!ev||typeof ev!=='object'||!ev.state)return '';
+  return 'PLM: '+[T(PLM_STATES[ev.state])||ev.state,ev.date?fmt(R.isoDate(ev.date)):'',ev.requestCode,ev.statusName].filter(Boolean).join(' · ');
+}
+function targetHint(m){
+  const target=m&&m.target;
+  if(!target||!target.date||target.source==='manual')return '';
+  if(target.source==='template'){
+    const anchor=T(ANCHOR_LABELS[target.anchor])||target.anchor;
+    let text=L('Şablon hedefi','Template target')+' '+fmt(target.date)+` (${anchor} ${signed(target.offset)} ${dayUnit()})`;
+    if(target.shiftedFrom)text+=' · '+L(`${fmt(target.shiftedFrom)} çalışılmayan gün`,`${fmt(target.shiftedFrom)} is a non-working day`);
+    return text;
+  }
+  return '';
+}
+function readOnlyReason(lane){
+  if(!adapter.serverBacked?.())return L('Sunucu bağlantısı olmadan kilometre taşı kaydedilemez.','Milestones cannot be saved without the server connection.');
+  if(!identityComplete(identityOf(lane.row)))return L('Model adı ya da renk kodu olmayan satırda kilometre taşı tutulamaz.','Milestones need a style name and a colour code on the row.');
+  if(!canEditRow(lane.row))return L('Bu siparişi düzenleme yetkin yok; kayıt salt okunur.','You cannot edit this order; the record is read-only.');
+  return '';
+}
+function popAnchorRect(){
+  const el=host(false);if(!pop||!el)return null;
+  const laneEl=el.querySelector(`[data-road-ref="${cssEsc(pop.ref)}"]`);if(!laneEl)return null;
+  if(pop.mode!=='add'){const node=laneEl.querySelector(`[data-road-node="${pop.id}"]`);if(node)return node.getBoundingClientRect();}
+  const track=laneEl.querySelector('[data-road-track]'),axis=laneAxis(laneEl);if(!track||!axis)return null;
+  const r=track.getBoundingClientRect(),o=pop.at!=null?pop.at:R.ordinal(todayIso());
+  const px=r.left+Math.max(0,Math.min(100,axis.x(o)))/100*r.width;
+  return {left:px-5,right:px+5,top:r.top+22,bottom:r.top+32};
+}
+function placePop(){
+  if(!pop)return;
+  const rect=popAnchorRect();
+  if(!rect){if(!pop.dirty&&!pop.saving)closePop(true);return;}
+  const el=pop.el,w=el.offsetWidth,h=el.offsetHeight,vw=root.innerWidth||1200,vh=root.innerHeight||800,gap=8;
+  let left=(rect.left+rect.right)/2-w/2;left=Math.max(gap,Math.min(vw-w-gap,left));
+  let top=rect.bottom+gap;if(top+h>vh-gap&&rect.top-gap-h>=gap)top=rect.top-gap-h;
+  top=Math.max(gap,Math.min(vh-h-gap,top));
+  el.style.left=Math.round(left)+'px';el.style.top=Math.round(top)+'px';
+}
+// Şerit yeniden çizildi (canlı yenileme, filtre, dil): kutu yeni düğüme yaslanır.
+function syncPop(){
+  if(!pop)return;
+  const lane=lanesByRef.get(pop.ref);if(lane)pop.lane=lane;
+  if(pop.mode==='edit'&&!pop.dirty&&!pop.saving&&cache.has(pop.ref)){
+    const fresh=(cache.get(pop.ref)||{})[pop.id]||null;
+    if(contentOf(pop.id,fresh)!==contentOf(pop.id,pop.base)||stampText(fresh)!==stampText(pop.base)){pop.base=fresh;pop.draft=rawOf(fresh);renderPop();return;}
+  }
+  placePop();
+}
+function captureDraft(){
+  if(!pop||!pop.draft)return;
+  // Uygulama tarih alanlarını GG.AA.YY metin kopyasıyla zenginleştirir (data-f kopyalanır);
+  // değerin kaynağı gizli yerel type=date alanıdır.
+  pop.el.querySelectorAll('[data-f]:not(.dateKeyboardInput)').forEach(input=>{pop.draft[input.dataset.f]=input.value;});
+}
+function editHtml(state){
+  const item=R.BY_ID[state.id],lane=state.lane,d=state.draft,m=lane.road.milestones.find(x=>x.id===state.id)||null;
+  const dis=state.saving?' disabled':'';
+  const head=item.custom?`<input type="text" data-f="label" maxlength="${R.LIMITS.label}" value="${esc(d.label||'')}" placeholder="${esc(L('Olay adı','Event name'))}" aria-label="${esc(L('Olay adı','Event name'))}"${dis}>`:`<b>${esc(T(item.label))}</b>`;
+  const field=(f,label)=>`<label class="cpRoadPopField"><span>${esc(label)}</span><input type="date" data-f="${f}" value="${esc(d[f]||'')}"${dis}></label>`;
+  const dates=item.type==='period'?field('date',L('Başlangıç','Start'))+field('until',L('Bitiş','End')):field('date',L('Tarih','Date'))+field('target',L('Hedef (elle)','Target (manual)'));
+  const statuses=R.STATUSES[item.type]||[];
+  const chips=statuses.length?`<div class="cpRoadPopStatus" role="group" aria-label="${esc(L('Durum','Status'))}">${statuses.map(value=>`<button type="button" class="tbtn is-${value}" data-pop-status="${value}" aria-pressed="${d.status===value}"${dis}>${esc(R.statusLabel(state.id,value,lang()))}</button>`).join('')}</div>`:'';
+  const hints=[targetHint(m),evidenceText(item,lane)].filter(Boolean);
+  const entry=state.base,history=historyText(state.id,entry);
+  const meta=[stampText(entry),history?L(`${entry.history.length} önceki kayıt`,`${entry.history.length} earlier`):''].filter(Boolean).join(' · ');
+  return `<div class="cpRoadPopHead">${head}<button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
+    (hints.length?`<small class="cpRoadPopHint">${hints.map(esc).join('<br>')}</small>`:'')+
+    `<div class="cpRoadPopDates">${dates}</div>${chips}`+
+    `<input type="text" class="cpRoadPopNote" data-f="note" maxlength="${R.LIMITS.note}" value="${esc(d.note||'')}" placeholder="${esc(L('Not / yorum','Note / comment'))}" aria-label="${esc(L('Not / yorum','Note / comment'))}"${dis}>`+
+    (meta?`<small class="cpRoadPopMeta"${history?` title="${esc(history)}"`:''}>${esc(meta)}</small>`:'')+
+    (state.message?`<p class="cpRoadPopMsg is-${state.tone||'muted'}" role="status">${esc(state.message)}</p>`:'')+
+    `<div class="cpRoadPopActions"><button type="button" class="tbtn" data-pop-clear${dis}>${esc(L('Temizle','Clear'))}</button><button type="button" class="cpaBtn" data-pop-save${dis}>${esc(state.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save'))}</button></div>`;
+}
+function infoHtml(state){
+  const item=R.BY_ID[state.id],lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
+  const period=lane.road.periods.find(p=>p.id===state.id)||null;
+  const lines=[];
+  if(period)lines.push(fmt(period.from)+' – '+fmt(period.to));
+  else if(m){
+    lines.push([m.date?fmt(m.date):'',statusText(m)].filter(Boolean).join(' · '));
+    if(m.target&&m.target.date&&m.target.source==='original'&&m.delta!=null)lines.push(L('Orijinal','Original')+' '+fmt(m.target.date)+` (${signed(m.delta)} ${dayUnit()})`);
+    else if(m.target&&m.target.date&&m.target.source==='retail'&&m.delta!=null)lines.push(L('Retail farkı','Retail gap')+` ${signed(m.delta)} ${dayUnit()}`);
+    else if(m.target&&m.target.date)lines.push(L('Hedef','Target')+' '+fmt(m.target.date));
+  }
+  const note=(period&&period.note)||(m&&m.note)||'';
+  if(note)lines.push(note);
+  const evidence=evidenceText(item,lane);if(evidence)lines.push(evidence);
+  const stamp=stampText((cache.get(state.ref)||{})[state.id]);if(stamp)lines.push(stamp);
+  const reason=item&&item.editable?readOnlyReason(lane):L('Sistem tarihi: CP satırından gelir, burada değiştirilmez.','System date: it comes from the CP row and is not changed here.');
+  return `<div class="cpRoadPopHead"><b>${esc(item?T(item.label):state.id)}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
+    lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+(reason?`<small class="cpRoadPopHint">${esc(reason)}</small>`:'');
+}
+function addHtml(state){
+  const entries=cache.get(state.ref)||{};
+  const items=R.CATALOG.filter(item=>item.editable&&!item.custom&&!entries[item.id]);
+  const custom=R.CUSTOM_IDS.find(id=>!entries[id]);
+  const chips=items.map(item=>`<button type="button" class="tbtn" data-pop-add="${item.id}">${esc(T(item.short))}</button>`).join('')+
+    (custom?`<button type="button" class="tbtn" data-pop-add="${custom}">${esc(L('Diğer olay','Other event'))}</button>`:'');
+  return `<div class="cpRoadPopHead"><b>${esc(L('Taş ekle','Add milestone'))} · ${esc(fmt(R.fromOrdinal(state.at)))}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
+    (chips?`<div class="cpRoadPopChips">${chips}</div>`:`<small class="cpRoadPopHint">${esc(L('Bu siparişin tüm taşları girilmiş; düzenlemek için taşa tıkla.','Every milestone of this order is entered; click a milestone to edit it.'))}</small>`);
+}
+function renderPop(){
+  const state=pop;if(!state)return;
+  const el=state.el,focused=doc.activeElement&&el.contains(doc.activeElement)?doc.activeElement:null;
+  const focusKey=focused?(focused.dataset.f&&!focused.classList.contains('dateKeyboardInput')?'[data-f="'+focused.dataset.f+'"]':focused.dataset.popStatus?'[data-pop-status="'+focused.dataset.popStatus+'"]':''):'';
+  if(state.mode==='edit')captureDraft();
+  el.setAttribute('aria-label',state.mode==='add'?L('Taş ekle','Add milestone'):T(R.BY_ID[state.id]?.label)||'');
+  el.innerHTML=state.mode==='add'?addHtml(state):state.mode==='info'?infoHtml(state):editHtml(state);
+  placePop();
+  if(focusKey)el.querySelector(focusKey)?.focus?.();
+}
+function closePop(force){
+  const state=pop;if(!state)return false;
+  if(!force&&state.dirty){state.message=L('Kaydedilmemiş değişiklik var: Kaydet’e ya da vazgeçmek için Esc’e bas.','You have unsaved changes: press Save, or Esc to discard.');state.tone='warn';renderPop();return false;}
+  pop=null;
+  // Sürüklenip vazgeçilen taş eski yerine döner.
+  if(state.fromDrag)schedule();
+  const hadFocus=doc.activeElement&&state.el.contains(doc.activeElement);
+  state.el.remove();state.detach();
+  if(hadFocus||state.returnFocus){
+    try{
+      const laneEl=host(false)?.querySelector(`[data-road-ref="${cssEsc(state.ref)}"]`);
+      const target=state.trigger&&state.trigger.isConnected?state.trigger:laneEl?.querySelector(`[data-road-node="${state.id}"]`)||laneEl?.querySelector('[data-road-add]');
+      target?.focus?.();
+    }catch(_){}
+  }
+  return true;
+}
+function showPop(state){
+  closePop(true);
+  const el=doc.createElement('div');
+  el.className='cpRoadPop';el.dataset.noI18n='';el.setAttribute('role','dialog');
+  state.el=el;pop=state;
+  el.addEventListener('click',onPopClick);
+  el.addEventListener('input',event=>{if(event.target.closest?.('[data-f]')&&pop===state){state.dirty=true;}});
+  el.addEventListener('change',event=>{if(event.target.closest?.('[data-f]')&&pop===state)state.dirty=true;});
+  el.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();state.returnFocus=true;closePop(true);return;}
+    if(event.key==='Enter'&&state.mode==='edit'&&event.target.matches?.('input')){
+      // Tarih alanının GG.AA.YY kopyası Enter'da değeri işler; kayıt bir sonraki adımda okunur.
+      event.preventDefault();root.setTimeout(()=>{if(pop===state)void savePop();},0);
+    }
+  });
+  const outside=event=>{
+    if(pop!==state)return;
+    const target=event.target;
+    if(el.contains(target)||target.closest?.('.dateCalendarPopup'))return;
+    // Başka taşa / yola tıklama yeni kutuyu açar; yazılmış değer sorulmadan atılmaz.
+    // Yazılmış değer varsa kutu açık kalır; bu tıklama başka kutu açmaz, sürükleme başlatmaz.
+    if(!closePop(false)){event.preventDefault();event.stopPropagation();swallowNextClick();}
+  };
+  const onKey=event=>{if(event.key==='Escape'&&pop===state&&!templateDialog){state.returnFocus=true;closePop(true);}};
+  const onMove=()=>{if(pop===state)placePop();};
+  doc.addEventListener('pointerdown',outside,true);
+  doc.addEventListener('keydown',onKey);
+  root.addEventListener('scroll',onMove,true);
+  root.addEventListener('resize',onMove);
+  state.detach=()=>{doc.removeEventListener('pointerdown',outside,true);doc.removeEventListener('keydown',onKey);root.removeEventListener('scroll',onMove,true);root.removeEventListener('resize',onMove);};
+  doc.body.appendChild(el);
+  renderPop();
+  if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',el);
+  const first=el.querySelector(state.mode==='add'?'[data-pop-add]':'[data-f]:not([disabled]),[data-pop-status]:not([disabled])')||el.querySelector('[data-pop-close]');
+  first?.focus?.();
+}
+function newState(lane,mode,id,at,trigger){
+  return {ref:lane.ref,lane,mode,id,at,trigger,base:null,draft:null,dirty:false,saving:false,message:'',tone:'',el:null,detach:()=>{},returnFocus:false};
+}
+async function baseFor(state){
+  if(cache.has(state.ref))return (cache.get(state.ref)||{})[state.id]||null;
+  const entries=await readOne(state.lane);
+  return entries[state.id]||null;
+}
+/* preset: sürüklemeden {field, at} — kutu o tarihle (kaydedilmemiş) açılır. */
+async function openPop(ref,id,preset,trigger){
+  const lane=lanesByRef.get(String(ref)),item=R.BY_ID[id];
+  if(!lane||!item)return;
+  const editable=item.editable&&laneEditable(lane);
+  const state=newState(lane,editable?'edit':'info',id,null,trigger||null);
+  if(!editable){showPop(state);return;}
+  try{state.base=await baseFor(state);}
+  catch(err){state.mode='info';showPop(state);toast(L('Güncel kayıt okunamadı.','The current record could not be read.'));return;}
+  state.draft=rawOf(state.base);
+  if(preset){
+    const iso=R.fromOrdinal(preset.at),delta=preset.at-preset.from;
+    if(item.type==='period'&&state.draft.date&&state.draft.until){state.draft.date=R.addDays(state.draft.date,delta);state.draft.until=R.addDays(state.draft.until,delta);}
+    else state.draft[preset.field==='target'?'target':'date']=iso;
+    state.dirty=true;state.fromDrag=true;
+  }
+  showPop(state);
+}
+function openAdd(ref,at,trigger){
+  const lane=lanesByRef.get(String(ref));if(!lane||!laneEditable(lane)||at==null)return;
+  showPop(newState(lane,'add',null,at,trigger));
+}
+async function chooseAdd(id){
+  const state=pop;if(!state||state.mode!=='add')return;
+  const item=R.BY_ID[id];if(!item||!item.editable)return;
+  state.id=id;
+  try{state.base=await baseFor(state);}catch(_){state.base=null;}
+  if(pop!==state)return;
+  state.mode='edit';state.draft=rawOf(state.base);state.draft.date=R.fromOrdinal(state.at);state.dirty=true;
+  renderPop();
+  const focus=item.custom?'[data-f="label"]':item.type==='period'?'input[type="date"][data-f="until"]':'[data-pop-status],[data-f="note"]';
+  state.el.querySelector(focus)?.focus?.();
+}
+function onPopClick(event){
+  const state=pop;if(!state)return;
+  const target=event.target;
+  if(target.closest('[data-pop-close]')){state.returnFocus=true;closePop(true);return;}
+  const add=target.closest('[data-pop-add]');if(add){void chooseAdd(add.dataset.popAdd);return;}
+  if(state.mode!=='edit'||state.saving)return;
+  if(target.closest('[data-pop-save]')){void savePop();return;}
+  if(target.closest('[data-pop-clear]')){
+    captureDraft();FIELDS.forEach(key=>{state.draft[key]='';});state.dirty=true;state.message='';
+    state.el.querySelectorAll('[data-f]:not(.dateKeyboardInput)').forEach(input=>{input.value='';try{if(input.type==='date'&&typeof root.syncEnhancedDateDisplay==='function')root.syncEnhancedDateDisplay(input);}catch(_){}});
+    state.el.querySelectorAll('[data-pop-status]').forEach(button=>button.setAttribute('aria-pressed','false'));
+    return;
+  }
+  const chip=target.closest('[data-pop-status]');
+  if(chip){
+    const value=chip.dataset.popStatus,on=state.draft.status!==value;
+    state.draft.status=on?value:'';state.dirty=true;
+    state.el.querySelectorAll('[data-pop-status]').forEach(button=>button.setAttribute('aria-pressed',String(button===chip&&on)));
+    // Onay/ret/geçti/kaldı seçilip tarih boşsa bugün önerilir (kullanıcı görür, değiştirebilir).
+    const date=state.el.querySelector('input[type="date"][data-f="date"]');
+    if(on&&date&&!date.value&&(value==='done'||value==='failed')){
+      date.value=todayIso();
+      try{if(typeof root.syncEnhancedDateDisplay==='function')root.syncEnhancedDateDisplay(date);}catch(_){}
+    }
+  }
+}
+async function savePop(){
+  const state=pop;if(!state||state.mode!=='edit'||state.saving)return;
+  captureDraft();
+  const next=cleanRaw(state.draft),check=R.validateEntry(state.id,next),base=state.base||null;
+  if(!check.ok){state.message=check.errors.map(T).join(' ');state.tone='late';renderPop();return;}
+  if(JSON.stringify(check.value)===contentOf(state.id,base)){state.dirty=false;state.returnFocus=true;closePop(true);return;}
+  state.saving=true;state.message='';renderPop();
+  const id=identityOf(state.lane.row),changes={[state.id]:{base,next:check.value}};
+  try{
+    const response=await root.fetch('/api/cp-road/milestones',{method:'POST',headers:headers(),body:JSON.stringify({items:[{...id,changes}]})});
+    const data=await response.json().catch(()=>({}));
+    if(response.status===400&&Array.isArray(data.details)){state.message=data.details.map(detail=>T(detail)||detail.message||'').filter(Boolean).join(' ')||data.error||L('Kayıt geçersiz.','Invalid record.');state.tone='late';return;}
+    if(!response.ok&&response.status!==409){state.message=data.error||L('Kilometre taşı kaydedilemedi.','The milestone could not be saved.');state.tone='late';return;}
+    const applied=(data.applied||[])[0],conflict=(data.conflicts||[])[0];
+    if(conflict){
+      cache.set(state.ref,R.normalizeEntries(conflict.current));
+      // Kullanıcı güncel kaydı gördü: ikinci Kaydet bilinçli olarak onun üzerine yazar.
+      const current=(cache.get(state.ref)||{})[state.id]||null;
+      state.base=current;
+      const summary=current?[R.statusLabel(state.id,current.status,lang()),fmt(current.date),current.note,current.byName].filter(value=>value&&value!=='—').join(' · '):L('kayıt silindi','record removed');
+      state.message=L(`Siz düzenlerken başkası değiştirdi (${summary}). Kendi değerinizi yazmak için yeniden Kaydet’e basın.`,`Someone else changed this while you were editing (${summary}). Press Save again to write your value.`);
+      state.tone='warn';
+      schedule();return;
+    }
+    if(applied)cache.set(state.ref,R.normalizeEntries(applied.milestones));
+    state.dirty=false;state.returnFocus=true;
+    closePop(true);schedule();
+    toast(L('Kilometre taşı kaydedildi.','Milestone saved.'));
+  }catch(err){
+    console.warn('[CP Yol] kayıt başarısız',err);
+    if(pop===state){state.message=L('Kilometre taşı kaydedilemedi. Bağlantıyı kontrol edin.','The milestone could not be saved. Check the connection.');state.tone='late';}
+  }finally{
+    if(pop===state){state.saving=false;renderPop();}
+  }
+}
+
+/* ---------- sürükle: tarihi kaydır ---------- */
+// Bırakınca kayıt yapılmaz: kutu yeni tarihle açılır, Kaydet (Enter) ile yazılır.
+function onDragStart(event){
+  if(event.button!==0||drag)return;
+  const node=event.target.closest?.('[data-road-drag]');if(!node)return;
+  const laneEl=node.closest('[data-road-ref]'),track=node.closest('[data-road-track]');
+  const from=Number(node.dataset.roadAt);
+  const axis=laneAxis(laneEl);
+  if(!laneEl||!track||!axis||!Number.isFinite(from))return;
+  drag={axis,ref:laneEl.dataset.roadRef,id:node.dataset.roadNode,field:node.dataset.roadField||'date',node,track,startX:event.clientX,left:node.style.left,from,at:from,moved:false,pointerId:event.pointerId,tip:null};
+  try{node.setPointerCapture(event.pointerId);}catch(_){}
+}
+function onDragMove(event){
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  const dx=event.clientX-drag.startX;
+  if(!drag.moved&&Math.abs(dx)<DRAG_SLOP)return;
+  if(!drag.moved){
+    if(pop&&pop.dirty){cancelDrag();return;}
+    closePop(true);
+    drag.moved=true;drag.node.classList.add('is-dragging');
+    drag.tip=doc.createElement('span');drag.tip.className='cpRoadDragTip';drag.track.appendChild(drag.tip);
+  }
+  const axis=drag.axis,r=drag.track.getBoundingClientRect(),span=axis.max-axis.min;
+  const at=Math.max(axis.min,Math.min(axis.max,drag.from+Math.round(dx/Math.max(r.width,1)*span)));
+  drag.at=at;
+  const p=pct(axis.x(at));
+  drag.node.style.left=p;drag.tip.style.left=p;
+  drag.tip.textContent=fmt(R.fromOrdinal(at))+(at!==drag.from?` (${signed(at-drag.from)} ${dayUnit()})`:'');
+}
+function onDragEnd(event){
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  const state=drag;drag=null;
+  try{state.node.releasePointerCapture(event.pointerId);}catch(_){}
+  if(!state.moved)return; // tıklama: kutuyu "click" açar
+  swallowNextClick(); // kutu zaten sürüklenen tarihle açılıyor
+  state.tip?.remove();state.node.classList.remove('is-dragging');
+  if(state.at===state.from){state.node.style.left=state.left;if(renderPending)schedule();return;}
+  if(renderPending)render();
+  void openPop(state.ref,state.id,{field:state.field,from:state.from,at:state.at},null);
+}
+function cancelDrag(){
+  if(!drag)return;
+  const state=drag;drag=null;
+  state.tip?.remove();state.node.classList.remove('is-dragging');state.node.style.left=state.left;
+  if(renderPending)schedule();
+}
+
+/* ---------- T&A şablonu ---------- */
+function canManageTemplate(){try{return Boolean(adapter?.serverBacked?.())&&adapter?.canManageTemplate?.()===true;}catch(_){return false;}}
+function templateRowsHtml(dialog,readOnly){
+  const dis=readOnly?' disabled':'';
+  return R.TEMPLATE_IDS.map(id=>{
+    const item=R.BY_ID[id],rule=dialog.draft.items[id]||null;
+    const anchor=rule?rule.anchor:'exFactory',offset=rule?rule.offset:'';
+    return `<tr data-road-tpl-id="${id}"><th scope="row"><label><input type="checkbox" data-t="on"${rule?' checked':''}${dis}> ${esc(T(item.label))}</label></th>`+
+      `<td><select data-t="anchor"${dis}>${R.ANCHORS.map(value=>`<option value="${value}"${anchor===value?' selected':''}>${esc(T(ANCHOR_LABELS[value]))}</option>`).join('')}</select></td>`+
+      `<td><input type="number" data-t="offset" step="1" min="-${R.LIMITS.offset}" max="${R.LIMITS.offset}" value="${esc(offset)}" aria-label="${esc(L('Gün ofseti','Day offset'))}"${dis}></td></tr>`;
+  }).join('');
+}
+function captureTemplate(){
+  const dialog=templateDialog;if(!dialog)return;
+  const items={};
+  dialog.overlay.querySelectorAll('[data-road-tpl-id]').forEach(row=>{
+    const id=row.dataset.roadTplId;
+    if(!row.querySelector('[data-t="on"]').checked)return;
+    const raw=row.querySelector('[data-t="offset"]').value;
+    items[id]={anchor:row.querySelector('[data-t="anchor"]').value,offset:raw===''?NaN:Number(raw)};
+  });
+  dialog.draft={items,shiftToWorkday:dialog.overlay.querySelector('[data-t="shift"]').checked};
+}
+function renderTemplate(){
+  const dialog=templateDialog;if(!dialog)return;
+  const {overlay}=dialog,readOnly=!canManageTemplate()||dialog.saving;
+  overlay.querySelector('[data-road-tpl-title]').textContent=L('T&A şablonu','T&A template');
+  overlay.querySelector('[data-road-tpl-sub]').textContent=dialog.example?L('Örnek şablon — ekip kuralı henüz kaydedilmedi','Example template — no team rule saved yet'):L(`Ekip kuralı · sürüm ${dialog.revision}`,`Team rule · revision ${dialog.revision}`);
+  const close=overlay.querySelectorAll('[data-road-tpl-close]');close[0].setAttribute('aria-label',L('Kapat','Close'));close[0].textContent='×';close[1].textContent=L('Vazgeç','Cancel');
+  const save=overlay.querySelector('[data-road-tpl-save]');save.textContent=dialog.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save');save.disabled=readOnly;save.hidden=!canManageTemplate();
+  const reset=overlay.querySelector('[data-road-tpl-reset]');reset.textContent=L('Örnek değerler','Example values');reset.hidden=!canManageTemplate();reset.disabled=readOnly;
+  overlay.querySelector('[data-road-tpl-intro]').innerHTML=`<p>${esc(L('Her taş için hedef tarih, seçilen çapa tarihine (Ex-F. ya da OPD) gün ofseti eklenerek bulunur; −21, çapadan 21 gün önce demektir. Satırda elle girilen hedef şablonun önüne geçer.','Each target is the anchor date (Ex-F. or OPD) plus the day offset; −21 means 21 days before the anchor. A target entered on the row overrides the template.'))}</p>`+
+    (canManageTemplate()?'':`<p>${esc(L('Şablonu yalnız iş kuralı yönetim yetkisi olanlar değiştirebilir.','Only users who manage business rules can change the template.'))}</p>`)+
+    (dialog.example?`<p>${esc(L('Örnek ofsetler başlangıç önerisidir; ekip takviminize göre doğrulayın.','The example offsets are a starting point; check them against your team calendar.'))}</p>`:'');
+  overlay.querySelector('[data-road-tpl-table]').innerHTML=`<thead><tr><th scope="col">${esc(L('Kilometre taşı','Milestone'))}</th><th scope="col">${esc(L('Çapa','Anchor'))}</th><th scope="col">${esc(L('Gün ofseti','Day offset'))}</th></tr></thead><tbody>${templateRowsHtml(dialog,readOnly)}</tbody>`;
+  const shift=overlay.querySelector('[data-road-tpl-shift]');
+  shift.innerHTML=`<label><input type="checkbox" data-t="shift"${dialog.draft.shiftToWorkday!==false?' checked':''}${readOnly?' disabled':''}> ${esc(L('Resmî tatile, kapanışa ya da hafta tatiline düşen hedefi önceki iş gününe al','Move a target that falls on a public holiday, closure or weekly rest day to the previous working day'))}</label>`;
+  const msg=overlay.querySelector('[data-road-tpl-msg]');msg.textContent=dialog.message||'';msg.hidden=!dialog.message;msg.className='cpRoadEditMsg'+(dialog.messageTone?' is-'+dialog.messageTone:'');
+}
+function closeTemplate(){
+  if(!templateDialog)return;
+  const dialog=templateDialog;templateDialog=null;
+  dialog.release();dialog.overlay.remove();doc.removeEventListener('bl:language-changed',dialog.onLanguage);
+  try{dialog.trigger?.isConnected&&dialog.trigger.focus?.();}catch(_){}
+}
+async function openTemplate(trigger){
+  closeTemplate();
+  const current=await ensureTemplate(true);
+  if(templateFailed){toast(L('T&A şablonu okunamadı.','The T&A template could not be read.'));return;}
+  const overlay=doc.createElement('div');
+  overlay.className='cpaModalOverlay cpRoadOverlay';overlay.dataset.noI18n='';
+  const titleId='cpRoadTplTitle'+Date.now().toString(36);
+  overlay.innerHTML=`<div class="cpaModal cpRoadTplModal" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
+    <header><div><b id="${titleId}" data-road-tpl-title></b><small data-road-tpl-sub></small></div><button type="button" data-road-tpl-close></button></header>
+    <section class="cpRoadEditBody"><div class="cpRoadEditNotes" data-road-tpl-intro></div><div class="cpRoadEditScroll"><table class="cpRoadEditTable cpRoadTplTable" data-road-tpl-table></table></div><div class="cpRoadTplShift" data-road-tpl-shift></div></section>
+    <footer><button type="button" class="cpaBtn ghost" data-road-tpl-reset></button><p class="cpRoadEditMsg" data-road-tpl-msg role="status" hidden></p><button type="button" class="cpaBtn ghost" data-road-tpl-close></button><button type="button" class="cpaBtn" data-road-tpl-save></button></footer></div>`;
+  const value=R.normalizeTemplate(current.value);
+  const dialog={overlay,trigger,draft:{items:{...value.items},shiftToWorkday:value.shiftToWorkday},revision:current.revision,example:current.example,saving:false,message:'',messageTone:'',release:()=>{},onLanguage:null};
+  templateDialog=dialog;
+  dialog.onLanguage=()=>{if(templateDialog===dialog){captureTemplate();renderTemplate();}};
+  overlay.querySelectorAll('[data-road-tpl-close]').forEach(button=>{button.onclick=closeTemplate;});
+  overlay.addEventListener('click',event=>{if(event.target===overlay)closeTemplate();});
+  overlay.querySelector('[data-road-tpl-reset]').onclick=()=>{dialog.draft={items:{...R.DEFAULT_TEMPLATE.items},shiftToWorkday:true};dialog.message='';renderTemplate();};
+  overlay.querySelector('[data-road-tpl-save]').onclick=()=>{void saveTemplate();};
+  doc.addEventListener('bl:language-changed',dialog.onLanguage);
+  doc.body.appendChild(overlay);
+  dialog.release=root.BLUI?.bindDialogKeyboard?.(overlay,{onEscape:closeTemplate})||(()=>{});
+  renderTemplate();
+  if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',overlay.querySelector('.cpRoadTplModal'));
+}
+async function saveTemplate(){
+  const dialog=templateDialog;if(!dialog||dialog.saving||!canManageTemplate())return;
+  captureTemplate();
+  const items={};
+  for(const id of R.TEMPLATE_IDS)items[id]=dialog.draft.items[id]||null;
+  const value={items,shiftToWorkday:dialog.draft.shiftToWorkday};
+  const check=R.validateTemplate(value);
+  if(!check.ok){dialog.message=check.errors.map(T).join(' ');dialog.messageTone='late';renderTemplate();return;}
+  dialog.saving=true;dialog.message='';renderTemplate();
+  try{
+    const response=await root.fetch('/api/cp-road/template',{method:'PUT',headers:{...headers(),'If-Match':String(dialog.revision)},body:JSON.stringify({template:value})});
+    const data=await response.json().catch(()=>({}));
+    if(response.status===409){
+      const fresh=await ensureTemplate(true);
+      dialog.revision=fresh.revision;dialog.example=fresh.example;
+      dialog.message=L('Şablon siz düzenlerken değişti; güncel sürüm yüklendi. Değişikliğinizi kontrol edip yeniden kaydedin.','The template changed while you were editing; the current revision was loaded. Review your change and save again.');
+      dialog.messageTone='warn';return;
+    }
+    if(!response.ok){dialog.message=Array.isArray(data.details)&&data.details.length?data.details.map(T).join(' '):(data.error||L('Şablon kaydedilemedi.','The template could not be saved.'));dialog.messageTone='late';return;}
+    template={value:R.normalizeTemplate(data.template),revision:Number(data.revision)||0,example:false};templateFailed=false;
+    schedule();
+    if(pop)renderPop();
+    closeTemplate();
+    toast(L('T&A şablonu kaydedildi.','T&A template saved.'));
+  }catch(err){
+    console.warn('[CP Yol] şablon kaydı başarısız',err);
+    dialog.message=L('Şablon kaydedilemedi. Bağlantıyı kontrol edin.','The template could not be saved. Check the connection.');dialog.messageTone='late';
+  }finally{
+    if(templateDialog===dialog){dialog.saving=false;renderTemplate();}
+  }
+}
+
+/* ---------- canlı değişiklikler ---------- */
+// Başka kullanıcının kaydı (değer taşımayan sinyal) ya da ortak senkronla gelen sipariş yenilemesi.
+root.addEventListener('bl:cp-milestones-changed',()=>{if(isActive()||pop)invalidate();});
+root.addEventListener('bl:cp-road-template-changed',()=>{invalidateTemplate();});
+// Tatil yılı geldiğinde ya da takvim ayarı değiştiğinde bantlar ve hedef kaydırma yeniden hesaplanır.
+root.addEventListener('bl:production-calendar-change',()=>{scopes.clear();schedule();});
+doc.addEventListener('bl:language-changed',()=>{schedule();if(pop)renderPop();});
+
+root.BLCpRoadView=Object.freeze({register,schedule,setMode,toggle,isActive,invalidate,invalidateTemplate,openMilestone:(ref,id)=>openPop(ref,id,null,null)});
+})(typeof window!=='undefined'?window:globalThis);

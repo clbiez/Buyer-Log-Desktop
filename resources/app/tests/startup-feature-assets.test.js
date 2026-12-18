@@ -91,7 +91,7 @@ test('startup omits optional scripts and blocking module styles while preserving
   }
   const anchors=[...html.matchAll(/<template data-bl-style="([^"]+)"/g)].map(m=>m[1]);
   const calculatorStyles=['mb-ex-factory-calculator.css','fabric-consumption-calculator.css'];
-  assert.equal(anchors.filter(file=>!calculatorStyles.includes(file)).length,23);
+  assert.equal(anchors.filter(file=>!calculatorStyles.includes(file)).length,24);
   for(const file of calculatorStyles)assert.equal(anchors.filter(anchor=>anchor===file).length,1,file);
   for(const file of anchors){assert.doesNotMatch(html,new RegExp('<link[^>]+href="'+file.replaceAll('.','\\.')+'[?]'));assert.ok(source.includes("'"+file+"'"));}
   for(const file of ['excel-import-mapping','backlog-chart','backlog-v3-report','backlog-overview'])assert.ok(html.includes('<script src="'+file+'.js?'));

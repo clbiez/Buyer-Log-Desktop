@@ -472,7 +472,7 @@ const planActualCapture = require('./lib/backlog-plan-actual-capture');
 const modelImageRegistry = require('./lib/model-image-registry');
 const { scopedCpImageRegistry } = require('./lib/cp-image-startup-registry');
 const {
-  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
+  loadOverrides, loadOverridesStamp, saveOverrides, replacePricingRules, replaceTransitRules, replaceNonDtrManufacturers, replaceLandedMultipliers, replaceFreightRates, replaceTransitAnalysis, replaceAntrepoMatchRule, replaceAntrepoSourceMode, replaceAsasSourceMode, replaceAsasFabricMode, replaceLflSourceMode, replaceNoteColumnDefs, replaceImportanceSettings, replaceProductionCalendar, replaceCpRoadTemplate, patchCpMilestones, patchOrderOverride, patchOrderOverrides, patchPlmImageLinks, clearAllModelImageLinks, patchSuppFobOverrides, clearDeliveryOverrides, clearDeliveryOverridesForOrders, getUserSourceFolder, setUserSourceFolder,
   loadViews, addView, updateView, deleteView, setFavoriteView, markUsedView,
   loadFilterProfiles, addFilterProfile, updateFilterProfile, deleteFilterProfile, setFavoriteFilterProfile, markUsedFilterProfile,
   loadShipping, addShippingRows, patchShippingRow, deleteShippingRows,
@@ -1094,7 +1094,7 @@ async function changedMasterEntities(remoteRecords, localRecords, ids) {
     const before = local[id], after = remote[id];
     if (!different(before, after)) continue;
     if (id === 'store:overrides.json') {
-      for (const field of ['pricingRules','licenseCards','transitRules','transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','productionCalendar','cpManagedRules','tableReportLayouts']) {
+      for (const field of ['pricingRules','licenseCards','transitRules','transitAnalysis','nonDtrManufacturers','landedMultipliers','freightRates','antrepoSourceMode','asasSourceMode','asasFabricMode','lflSourceMode','noteColumnDefs','importanceSettings','productionCalendar','cpRoadTemplate','cpManagedRules','tableReportLayouts']) {
         if (different(before && before[field], after && after[field])) changed.add(field);
       }
       // Vasıta standartları ayrı anahtarda saklanır; istemci için landedMultipliers alanıdır.
@@ -10953,6 +10953,8 @@ liveEvents.setReloadAuthorizer((entry, event, meta) => {
   }
   // Otomasyon bildirimi kişiseldir: yalnız otomasyonun sahibine gider.
   if (event.area === 'automation-notices') return Boolean(event.ownerId) && String(profile.id) === String(event.ownerId);
+  // CP Yol kilometre taşı sinyali (değer taşımaz) yalnız CP alanına gider.
+  if (event.area === 'cpMilestones') return userAccess.hasArea(profile, 'cp');
   // Değersiz görsel kaydı sinyali yalnız model görseli gösteren alanlara gider.
   if (event.area === 'model-images') return ['koleksiyon', 'cp', 'orders'].some(area => userAccess.hasArea(profile, area));
   return true;
@@ -13988,6 +13990,24 @@ require('./routes/holiday-routes')(app, {
   loadOverrides,
   publishSharedMasterChange,
   replaceProductionCalendar,
+  requestRevision,
+  userAccess,
+});
+
+// ---- CP Yol görünümü: T&A şablonu + ekip ortak kilometre taşları ----
+require('./routes/cp-road-routes')(app, {
+  apiError,
+  canViewOrderCode: (profile, code) => !profile ? false : userAccess.hasPermission(profile, 'manageAllOrders') || userAccess.authoritativeOrderRows(code).some(order => userAccess.canEditOrder(profile, order)),
+  express,
+  lineKeyOf: parseLib.orderLineKey,
+  liveEvents,
+  loadOverrides,
+  noteActorOf,
+  patchCpMilestones,
+  publishSharedMasterChange,
+  rejectUnauthorizedOrders,
+  replaceCpRoadTemplate,
+  requestClientId,
   requestRevision,
   userAccess,
 });

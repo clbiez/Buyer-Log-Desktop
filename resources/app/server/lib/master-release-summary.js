@@ -21,6 +21,7 @@ const ENTITY_LABELS = Object.freeze({
   noteColumnDefs: { tr: 'Not sütunları', en: 'Note columns' },
   importanceSettings: { tr: 'Önem etiketleri', en: 'Importance tags' },
   productionCalendar: { tr: 'Üretim takvimi', en: 'Production calendar' },
+  cpRoadTemplate: { tr: 'CP T&A şablonu', en: 'CP T&A template' },
   cpManagedRules: { tr: 'CP Moderatör kuralları', en: 'CP Moderator rules' },
   tableReportLayouts: { tr: 'Rapor düzenleri', en: 'Report layouts' },
   fx: { tr: 'Döviz kurları', en: 'FX rates' },
