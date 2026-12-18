@@ -17,6 +17,15 @@
  *    parça ayrı denetlenir. Onay değerleri bilinmiyorsa kural "doğrulanamadı"
  *    döner; tahminle hata üretilmez.
  *
+ * 3) Kalem görünümü ve kalem kuralları (CP BOM Kontrol penceresi). Yalnız
+ *    kumaş (Material) ve süsleme (baskı/nakış: Embellishment) dışındaki
+ *    kalemler (etiket, askılık, düğme, ambalaj…) değerlendirilir
+ *    (isCheckedItem — tek yer). itemMatrix() 1. katmanın kurallarını her grup
+ *    (ör. klasman) içinde ayrı çalıştırır: bir klasmanda baskın olan koddan
+ *    sapan model, tüm kapsamda çoğunluk oluşmasa da yakalanır. Kalem kuralları
+ *    (evaluateRules) kullanıcının yazdığı açık beklentilerdir: "X yalnız şu
+ *    lisanslarda", "Y şu sezonda olmamalı" gibi.
+ *
  * Girdi sözleşmesi (normalize; ham PLM yanıtı buraya gelmez, adaptör üretir):
  *   model = {
  *     plmId, label, dims,                  // CP satırlarından (modelsFromRows)
@@ -60,7 +69,6 @@
   const MARKS = Object.freeze(['common', 'model']);
   const AUTO_COMMON_RATIO = 0.6;
   const MIN_AUTO_GROUP = 3;
-  const EMPTY_VALUE = '\u0000';
   const MAX_MARKS = 2000;
   const BOM_STATUSES = Object.freeze(['full', 'partial', 'missing']);
   const RULES = Object.freeze(['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'Y7', 'Y8', 'Y9']);
@@ -71,8 +79,23 @@
   function clean(value, max = 300) {
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
   }
+  /* tr-TR küçük harf ICU üzerinden çağrı başına ~3 µs sürer ve aynı kategori/
+     kod metinleri binlerce satırda tekrar eder (1500 model × 24 kalemde soğuk
+     hesabın yarısı). Saf dönüşüm olduğu için kısa metinlerin sonucu sınırlı bir
+     tabloda tutulur; tablo dolunca boşaltılır (çıktı değişmez). */
+  const NORM_CACHE_LIMIT = 10000;
+  const NORM_CACHE_MAX_LENGTH = 160;
+  const normCache = new Map();
   function norm(value) {
-    return clean(value, 500).toLocaleLowerCase('tr-TR');
+    const text = clean(value, 500);
+    if (text.length > NORM_CACHE_MAX_LENGTH) return text.toLocaleLowerCase('tr-TR');
+    let out = normCache.get(text);
+    if (out === undefined) {
+      out = text.toLocaleLowerCase('tr-TR');
+      if (normCache.size >= NORM_CACHE_LIMIT) normCache.clear();
+      normCache.set(text, out);
+    }
+    return out;
   }
   function slotLevel(value) {
     return SLOT_LEVELS.includes(value) ? value : 'category';
@@ -333,40 +356,10 @@
     return evaluate(aggregate(models, options.slotLevel), options);
   }
 
-  /* Kırılım ağacı. levels: model.dims anahtarları (sırayla). Boş değerler
-     kendi düğümünde toplanır; çağıran etiketi (Boş) olarak çevirir. */
-  function buildTree(models, levels) {
-    const keys = (Array.isArray(levels) ? levels : []).map(item => clean(item, 120)).filter(Boolean);
-    const rootNode = { id: '', depth: 0, field: '', value: '', path: [], models: [], children: [] };
-    const byId = new Map([['', rootNode]]);
-    for (const model of Array.isArray(models) ? models : []) {
-      rootNode.models.push(model);
-      let parent = rootNode;
-      keys.forEach((field, index) => {
-        const value = clean(model && model.dims && model.dims[field], 300) || EMPTY_VALUE;
-        const path = parent.path.concat([value]);
-        const id = JSON.stringify(path);
-        let node = byId.get(id);
-        if (!node) {
-          node = { id, depth: index + 1, field, value: value === EMPTY_VALUE ? '' : value, path, models: [], children: [] };
-          byId.set(id, node);
-          parent.children.push(node);
-        }
-        node.models.push(model);
-        parent = node;
-      });
-    }
-    const sortNode = node => {
-      node.children.sort((a, b) => (a.value === '') - (b.value === '') || compare(a.value, b.value));
-      node.children.forEach(sortNode);
-    };
-    sortNode(rootNode);
-    return { root: rootNode, byId };
-  }
-
   /* CP satırları model/renk bazlıdır; BOM model (PLM ID) bazlıdır. Aynı PLM
-     ID'nin satırları tek modelde birleşir; bir kırılım alanında farklı
-     değerler varsa sıralı birleşik değer kullanılır. */
+     ID'nin satırları tek modelde birleşir; bir alanda farklı değerler varsa
+     görüntü için sıralı birleşik değer (dims), kural eşleşmesi için değer
+     listesi (dimValues) verilir. Boş değer ikisine de girmez. */
   function modelsFromRows(rows, options = {}) {
     const plmIdOf = typeof options.plmIdOf === 'function' ? options.plmIdOf : row => clean(row && row['PLM ID'], 40);
     const labelOf = typeof options.labelOf === 'function' ? options.labelOf : row => clean(row && row['Model Name'], 200);
@@ -392,8 +385,12 @@
     }
     return [...byId.values()].map(model => {
       const dims = {};
-      for (const [field, values] of model.values) dims[field] = [...values].sort((a, b) => compare(a, b)).join(' / ');
-      return { plmId: model.plmId, label: model.label, rowCount: model.rowCount, dims };
+      const dimValues = {};
+      for (const [field, values] of model.values) {
+        dimValues[field] = [...values].sort((a, b) => compare(a, b));
+        dims[field] = dimValues[field].join(' / ');
+      }
+      return { plmId: model.plmId, label: model.label, rowCount: model.rowCount, dims, dimValues };
     });
   }
 
@@ -671,9 +668,258 @@
     };
   }
 
+
+  /* ---------------- 3) Kalem görünümü ve kalem kuralları ---------------- */
+
+  /* BOM Kontrol'ün değerlendirdiği kalem: kumaş (Material) ve süsleme (baskı,
+     nakış, aplike: Embellishment) dışındaki her satır. Tür yoksa (eski kayıt)
+     ana kategoriye bakılır. Tanınmayan tür (ör. ambalaj) değerlendirilir. */
+  const EXCLUDED_ITEM_TYPES = Object.freeze(['material', 'embellishment']);
+  const EXCLUDED_ITEM_MAIN_CATEGORIES = Object.freeze(['embellishment', 'fabric']);
+  function asciiKey(value) {
+    return clean(value, 160).toLowerCase();
+  }
+  function isCheckedItem(component) {
+    if (!component || typeof component !== 'object') return false;
+    const type = asciiKey(component.componentType);
+    if (type) return !EXCLUDED_ITEM_TYPES.includes(type);
+    return !EXCLUDED_ITEM_MAIN_CATEGORIES.includes(asciiKey(component.mainCategoryName));
+  }
+  /* Modelin değerlendirilen kalemleri. Takım parçaları tek listede ve parça
+     etiketi olmadan: "ürün bu kalemi taşıyor mu" sorusu model düzeyindedir;
+     parçada eski kod kalmışsa model iki kodu birden taşır ve yine yakalanır.
+     Liste BOM nesnesi başına bir kez üretilir (slot/kod önbelleği tutsun). */
+  const checkedCache = new WeakMap();
+  function checkedComponents(model) {
+    if (!model || typeof model !== 'object') return [];
+    const cacheKey = model.bom && typeof model.bom === 'object' ? model.bom : model;
+    const cached = checkedCache.get(cacheKey);
+    if (cached) return cached;
+    const all = componentsOf(model.bom).concat(...childrenOf(model).map(child => componentsOf(child.bom)));
+    const list = all.filter(isCheckedItem).map(component => (clean(component.setPart, 20) ? { ...component, setPart: '' } : component));
+    checkedCache.set(cacheKey, list);
+    return list;
+  }
+  const ITEM_SEP = '\u0001';
+  /* Kalem kimliği: kategori yolu (kategori düzeyi) + kod. Matris satırı ve
+     model ayrıntısındaki kalem bağlantısı aynı kimliği kullanır. */
+  function itemIdOf(component) {
+    const code = codeOf(component);
+    return code ? slotOf(component, 'category').markKey + ITEM_SEP + code.key : '';
+  }
+  const STATE_RANK = Object.freeze({ odd: 3, gap: 2, mixed: 1, ok: 0, free: 0 });
+
+  /* Kalem × grup matrisi. options.groupOf(model) → grup değeri ('' = boş);
+     verilmezse tek grup. Her grupta aggregate/evaluate (1. katman) ayrı
+     çalışır; hücre durumu:
+       ok    — grupta baskın kod, eksik model yok
+       gap   — grupta baskın kod; taşımayan model(ler) var (flagged)
+       odd   — baskın başka bir kodken bu kodu taşıyan model(ler) (flagged)
+       mixed — "Ortak" işaretli ama baskın kod yok
+       free  — kalem bu grupta modele göre değişiyor (karşılaştırılmaz)
+     Önem: kullanıcı "Ortak" işaretlediyse error, otomatik ise warning. */
+  function itemMatrix(models, options = {}) {
+    const list = (Array.isArray(models) ? models : []).filter(model => model && typeof model === 'object');
+    const groupOf = typeof options.groupOf === 'function' ? options.groupOf : () => '';
+    const marks = normalizeMarks(options.marks);
+    const prepared = list.map(model => ({ plmId: model.plmId, label: model.label, bom: { status: bomStatus(model), components: checkedComponents(model) } }));
+    const images = new Map();
+    for (const model of prepared) {
+      for (const component of model.bom.components) {
+        const id = itemIdOf(component);
+        const url = clean(component.imageUrl, 2000);
+        if (id && url && !images.has(id)) images.set(id, url);
+      }
+    }
+    const grouped = new Map();
+    prepared.forEach((model, index) => {
+      const key = clean(groupOf(list[index]), 300);
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(model);
+    });
+    const groupKeys = [...grouped.keys()].sort((a, b) => (a === '') - (b === '') || compare(a, b));
+    const items = new Map();
+    const slots = new Map();
+    const suspects = new Map();
+    const groups = [];
+    let errors = 0, warnings = 0;
+    for (const key of groupKeys) {
+      const groupModels = grouped.get(key);
+      const result = evaluate(aggregate(groupModels, 'category'), { marks, autoRatio: options.autoRatio });
+      const n = result.bomModelCount;
+      groups.push({ key, plmIds: groupModels.map(model => model.plmId), bomCount: n });
+      for (const slot of result.slots) {
+        let slotEntry = slots.get(slot.markKey);
+        if (!slotEntry) {
+          slotEntry = { markKey: slot.markKey, label: slot.label, mark: slot.mark, itemIds: [] };
+          slots.set(slot.markKey, slotEntry);
+        }
+        const severity = slot.mode === 'common' ? 'error' : slot.mode === 'auto-common' ? 'warning' : '';
+        const compared = slot.mode === 'common' || slot.mode === 'auto-common';
+        for (const code of slot.codes) {
+          const id = slot.markKey + ITEM_SEP + code.key;
+          let item = items.get(id);
+          if (!item) {
+            item = { id, markKey: slot.markKey, slotLabel: slot.label, code: code.code, name: code.name, description: code.description, imageUrl: images.get(id) || '', plmIds: new Set(), cells: new Map() };
+            items.set(id, item);
+            slotEntry.itemIds.push(id);
+          }
+          if (!item.name && code.name) item.name = code.name;
+          code.plmIds.forEach(plmId => item.plmIds.add(plmId));
+          let state = 'free', flagged = [];
+          if (compared && code.majority) {
+            flagged = slot.findings.filter(finding => finding.missing.includes(code.code)).map(finding => finding.plmId);
+            state = flagged.length ? 'gap' : 'ok';
+          } else if (compared) {
+            state = 'odd';
+            flagged = code.plmIds.slice();
+          } else if (slot.mode === 'scattered') state = 'mixed';
+          item.cells.set(key, { count: code.count, n, state, severity: state === 'free' || state === 'ok' ? '' : (severity || 'warning'), plmIds: code.plmIds, flagged });
+        }
+        for (const finding of slot.findings) {
+          if (finding.severity === 'error') errors += 1; else warnings += 1;
+          if (!suspects.has(finding.plmId)) suspects.set(finding.plmId, []);
+          suspects.get(finding.plmId).push({ group: key, markKey: slot.markKey, slotLabel: slot.label, kind: finding.kind, missing: finding.missing, extra: finding.extra, severity: finding.severity });
+        }
+      }
+    }
+    const bomCount = prepared.filter(model => model.bom.status === 'full').length;
+    const out = [...items.values()].map(item => {
+      let worst = 'ok', severity = '';
+      for (const cell of item.cells.values()) {
+        if (STATE_RANK[cell.state] > STATE_RANK[worst]) worst = cell.state;
+        if (cell.severity === 'error' || (cell.severity === 'warning' && !severity)) severity = cell.severity;
+      }
+      if (worst === 'ok' && [...item.cells.values()].every(cell => cell.state === 'free')) worst = 'free';
+      return { ...item, count: item.plmIds.size, n: bomCount, plmIds: [...item.plmIds], worst, severity };
+    });
+    const slotOrder = new Map([...slots.values()].sort((a, b) => compare(a.label, b.label)).map((slot, index) => [slot.markKey, index]));
+    out.sort((a, b) => slotOrder.get(a.markKey) - slotOrder.get(b.markKey) || b.count - a.count || compare(a.code, b.code));
+    const notFull = prepared.filter(model => model.bom.status !== 'full');
+    return {
+      groups,
+      items: out,
+      slots: [...slots.values()].sort((a, b) => slotOrder.get(a.markKey) - slotOrder.get(b.markKey)),
+      suspects,
+      summary: { items: out.length, flaggedItems: out.filter(item => STATE_RANK[item.worst] > 0).length, suspectModels: suspects.size, errors, warnings },
+      scope: { modelCount: prepared.length, bomCount, noBom: notFull.map(model => model.plmId), partial: notFull.filter(model => model.bom.status === 'partial').map(model => model.plmId) },
+    };
+  }
+
+  /* Kalem kuralı: { id, code, name, field, values[], type, enabled }.
+     field bir model alanıdır (ör. canonical 'license', 'season', 'category');
+     değer '' "(Boş)" demektir. Model alanın değerlerinden biri seçili
+     değerlerdeyse "kapsamda"dır. Tipler:
+       only    — kapsamda olmalı, dışında olmamalı
+       except  — kapsamda olmamalı, dışında olmalı
+       require — kapsamda olmalı (dışı serbest)
+       forbid  — kapsamda olmamalı (dışı serbest)
+     Kalem kimliği kalemin kodudur (codeOf anahtarı). BOM'u tam okunmamış
+     model doğrulanamadı sayılır, ihlal üretmez. */
+  const RULE_TYPES = Object.freeze(['only', 'except', 'require', 'forbid']);
+  const MAX_RULES = 300;
+  const MAX_RULE_VALUES = 100;
+  /* Kural eşleşmesi büyük/küçük harf ve I/ı farkına duyarsızdır: tr-TR küçük
+     harfte "DISNEY" → "dısney", "Disney" → "disney" olur; ikisi aynı değerdir. */
+  function looseKey(value) {
+    return norm(value).replace(/\u0131/g, 'i');
+  }
+  function normalizeRules(raw) {
+    const out = [];
+    const ids = new Set();
+    for (const item of (Array.isArray(raw) ? raw : []).slice(0, MAX_RULES)) {
+      if (!item || typeof item !== 'object') continue;
+      const id = clean(item.id, 80);
+      const code = clean(item.code, 120);
+      const key = looseKey(code);
+      const field = clean(item.field, 80);
+      const type = RULE_TYPES.includes(item.type) ? item.type : '';
+      const values = [];
+      const seen = new Set();
+      for (const value of (Array.isArray(item.values) ? item.values : []).slice(0, MAX_RULE_VALUES)) {
+        const text = clean(value, 300);
+        if (seen.has(looseKey(text))) continue;
+        seen.add(looseKey(text));
+        values.push(text);
+      }
+      if (!id || ids.has(id) || !key || !field || !type || !values.length) continue;
+      ids.add(id);
+      out.push({ id, code, key, name: clean(item.name, 300), field, values, type, enabled: item.enabled !== false });
+    }
+    return out;
+  }
+  function ruleExpectation(type, inScope) {
+    if (type === 'only') return inScope ? 'present' : 'absent';
+    if (type === 'except') return inScope ? 'absent' : 'present';
+    if (type === 'require') return inScope ? 'present' : null;
+    if (type === 'forbid') return inScope ? 'absent' : null;
+    return null;
+  }
+  /* Modelin kalem kodlarının kural anahtarları; BOM nesnesi başına bir kez
+     (kural formundaki canlı önizleme her değişiklikte yeniden değerlendirir).
+     codeOf anahtarı zaten norm'dan geçmiştir; yalnız I/ı farkı kaldırılır. */
+  const ruleKeysCache = new WeakMap();
+  function ruleKeysOf(model) {
+    const cacheKey = model.bom && typeof model.bom === 'object' ? model.bom : model;
+    let keys = ruleKeysCache.get(cacheKey);
+    if (!keys) {
+      keys = new Set();
+      for (const component of checkedComponents(model)) {
+        const code = codeOf(component);
+        if (code) keys.add(code.key.replace(/\u0131/g, 'i'));
+      }
+      ruleKeysCache.set(cacheKey, keys);
+    }
+    return keys;
+  }
+  /* options.valuesOf(model, field) → değer listesi (boş liste = '' değeri). */
+  function evaluateRules(models, rules, options = {}) {
+    const valuesOf = typeof options.valuesOf === 'function'
+      ? options.valuesOf
+      : (model, field) => (model && model.dimValues && model.dimValues[field]) || [];
+    const prepared = (Array.isArray(models) ? models : []).filter(model => model && typeof model === 'object').map(model => {
+      const full = bomStatus(model) === 'full';
+      return { model, full, keys: full ? ruleKeysOf(model) : null };
+    });
+    /* Alan değerleri modeller arasında çok tekrar eder (lisans, sezon). */
+    const looseValues = new Map();
+    const loose = value => {
+      let key = looseValues.get(value);
+      if (key === undefined) { key = looseKey(value); looseValues.set(value, key); }
+      return key;
+    };
+    const byModel = new Map();
+    let violationCount = 0;
+    const results = normalizeRules(rules).map(rule => {
+      const entry = { rule, enabled: rule.enabled, checked: 0, inScope: 0, unverified: 0, violations: [] };
+      if (!rule.enabled) return entry;
+      const wanted = new Set(rule.values.map(looseKey));
+      for (const item of prepared) {
+        const raw = valuesOf(item.model, rule.field);
+        const values = Array.isArray(raw) && raw.length ? raw : [''];
+        const inScope = values.some(value => wanted.has(loose(value)));
+        const expect = ruleExpectation(rule.type, inScope);
+        if (!expect) continue;
+        if (!item.full) { entry.unverified += 1; continue; }
+        entry.checked += 1;
+        if (inScope) entry.inScope += 1;
+        const has = item.keys.has(rule.key);
+        if ((expect === 'present') === has) continue;
+        const violation = { ruleId: rule.id, plmId: item.model.plmId, expect };
+        entry.violations.push(violation);
+        if (!byModel.has(violation.plmId)) byModel.set(violation.plmId, []);
+        byModel.get(violation.plmId).push(violation);
+        violationCount += 1;
+      }
+      return entry;
+    });
+    return { rules: results, byModel, violationCount };
+  }
+
   return Object.freeze({
-    SLOT_LEVELS, MARKS, AUTO_COMMON_RATIO, MIN_AUTO_GROUP, BOM_STATUSES, RULES,
-    slotOf, codeOf, normalizeMarks, bomStatus, aggregate, evaluate, analyze, buildTree, modelsFromRows,
+    SLOT_LEVELS, MARKS, AUTO_COMMON_RATIO, MIN_AUTO_GROUP, BOM_STATUSES, RULES, RULE_TYPES,
+    slotOf, codeOf, normalizeMarks, bomStatus, aggregate, evaluate, analyze, modelsFromRows,
     licenceKind, libraryRequests, integrityOf, analyzeIntegrity,
+    isCheckedItem, checkedComponents, itemIdOf, itemMatrix, normalizeRules, evaluateRules, ruleKey: looseKey,
   });
 });

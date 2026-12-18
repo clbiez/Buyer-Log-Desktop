@@ -68,7 +68,7 @@
     if (window.BLPlmBomControlEngine) return window.BLPlmBomControlEngine;
     try {
       // perf-runtime 'bomControl' özelliğiyle aynı dize: dosya tek kez yüklenir.
-      await window.BLPerf?._loadScript?.('plm-bom-control-engine.js?rev=1');
+      await window.BLPerf?._loadScript?.('plm-bom-control-engine.js?rev=2');
     } catch (_) { /* işaretsiz liste gösterilir */ }
     return window.BLPlmBomControlEngine || null;
   }
@@ -98,7 +98,8 @@
   }
   function drawFullBom(section, full, engine) {
     const prefs = bomControlPrefs();
-    const level = engine && engine.SLOT_LEVELS.includes(prefs.slotLevel) ? prefs.slotLevel : 'category';
+    // BOM Kontrol işaretleri kategori düzeyindedir (pencere ile aynı kalem yeri).
+    const level = 'category';
     const marks = engine ? engine.normalizeMarks(prefs.marks) : {};
     const groups = new Map();
     for (const component of full) {

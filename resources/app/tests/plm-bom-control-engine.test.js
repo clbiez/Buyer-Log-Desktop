@@ -86,7 +86,7 @@ test('set style parts compare separately but share the same mark key', () => {
   assert.equal(E.slotOf(fabric('F'), 'main').markKey, 'main:fabric');
 });
 
-test('rows collapse to one model per PLM ID and build a multi-level breakdown tree', () => {
+test('rows collapse to one model per PLM ID with joined display values and raw value lists', () => {
   const rows = [
     { 'PLM ID': '1', 'Model Name': 'Tee', Category: 'T-Shirt', License: 'Brand A', Colour: 'Red' },
     { 'PLM ID': '1', 'Model Name': 'Tee', Category: 'T-Shirt', License: 'Brand A', Colour: 'Blue' },
@@ -98,13 +98,11 @@ test('rows collapse to one model per PLM ID and build a multi-level breakdown tr
   assert.equal(models.length, 3);
   assert.equal(models[0].rowCount, 2);
   assert.equal(models[0].dims.Colour, 'Blue / Red');
-  const { root, byId } = E.buildTree(models, ['Category', 'License']);
-  assert.equal(root.models.length, 3);
-  assert.deepEqual(root.children.map(node => node.value), ['Sweatshirt', 'T-Shirt']);
-  const tshirt = byId.get(JSON.stringify(['T-Shirt']));
-  assert.deepEqual(tshirt.children.map(node => node.value), ['Brand A', 'Brand B']);
-  const blank = byId.get(JSON.stringify(['Sweatshirt'])).children[0];
-  assert.equal(blank.value, '');
+  assert.deepEqual(models[0].dimValues.Colour, ['Blue', 'Red']);
+  // Boş değer listede yer almaz; kural motoru onu "(Boş)" olarak eşler.
+  assert.equal(models[2].dims.License, undefined);
+  assert.deepEqual(models[2].dimValues.License, undefined);
+  assert.equal(typeof E.buildTree, 'undefined');
 });
 
 test('one aggregate is re-evaluated per mark change without re-aggregating', () => {
@@ -420,6 +418,157 @@ test('analyzeIntegrity summarises per model, per rule and the approval configura
   assert.deepEqual(result.approval, { libraryWorkflow: 'configured', graphic: 'unknown' });
   assert.equal(result.models.get('501').errors, 1);
   assert.equal(result.models.get('500').findings.length, 0);
+});
+
+/* ---------- Kalem görünümü: kumaş ve süsleme hariç kalemler, klasman bazlı matris ---------- */
+
+const care = code => ({ componentType: 'Trim', componentCode: code, componentName: 'Care Label', mainCategoryName: 'Trims', categoryGroupName: 'Label', categoryName: 'Care Label', quantity: 1, imageUrl: 'https://mym-api.lcwaikiki.com/lcw/live/corenectum/service/api/Attachment/GetAttachment/' + code });
+const hangtag = code => ({ componentType: 'Trim', componentCode: code, componentName: 'Hangtag', mainCategoryName: 'Trims', categoryGroupName: 'Packaging', categoryName: 'Hangtag', quantity: 1 });
+const klasModel = (plmId, klasman, components, extra = {}) => ({ plmId, label: 'M' + plmId, dims: { category: klasman, ...(extra.dims || {}) }, dimValues: { category: klasman ? [klasman] : [], ...(extra.dimValues || {}) }, bom: { status: extra.status || 'full', components } });
+
+test('only non-fabric, non-decoration rows are checked items', () => {
+  assert.equal(E.isCheckedItem(care('C')), true);
+  assert.equal(E.isCheckedItem({ ...fabric('F'), componentType: 'Material' }), false);
+  assert.equal(E.isCheckedItem({ ...print('P'), componentType: 'Embellishment' }), false);
+  assert.equal(E.isCheckedItem({ componentType: 'EMBELLISHMENT', componentCode: 'E' }), false);
+  // Tür yoksa kategori: kumaş ve süsleme ana kategorisi dışarıda kalır.
+  assert.equal(E.isCheckedItem(fabric('F')), false);
+  assert.equal(E.isCheckedItem(print('P')), false);
+  assert.equal(E.isCheckedItem(label('L')), true);
+  // Tanınmayan tür (ör. ambalaj) kontrol edilir.
+  assert.equal(E.isCheckedItem({ componentType: 'Packaging', componentCode: 'BOX' }), true);
+  assert.equal(E.isCheckedItem(null), false);
+});
+
+test('item matrix flags a stale code inside its klasman that whole-scope comparison would miss', () => {
+  const models = [
+    ...['1', '2', '3', '4'].map(id => klasModel(id, 'TRIKO', [care('CL-1'), hangtag('HT-1'), fabric('F'), print('P' + id)])),
+    klasModel('5', 'TRIKO', [care('CL-OLD'), hangtag('HT-1'), fabric('F')]),
+    ...['6', '7', '8', '9'].map(id => klasModel(id, 'SWEAT', [care('CL-2'), fabric('F')])),
+  ];
+  const m = E.itemMatrix(models, { groupOf: model => model.dims.category });
+  assert.deepEqual(m.groups.map(g => [g.key, g.bomCount]), [['SWEAT', 4], ['TRIKO', 5]]);
+  // Kumaş ve baskı kalem listesine girmez.
+  assert.deepEqual(m.items.map(item => item.code).sort(), ['CL-1', 'CL-2', 'CL-OLD', 'HT-1']);
+  const byCode = code => m.items.find(item => item.code === code);
+  const cl1 = byCode('CL-1').cells.get('TRIKO');
+  assert.deepEqual([cl1.state, cl1.count, cl1.n, cl1.severity, cl1.flagged], ['gap', 4, 5, 'warning', ['5']]);
+  const old = byCode('CL-OLD').cells.get('TRIKO');
+  assert.deepEqual([old.state, old.flagged], ['odd', ['5']]);
+  assert.equal(byCode('CL-2').cells.get('SWEAT').state, 'ok');
+  assert.equal(byCode('CL-2').cells.has('TRIKO'), false);
+  // Askılık SWEAT'te hiç yok: o klasmanda ortak kalem değildir, eksik sayılmaz.
+  assert.equal(byCode('HT-1').cells.get('TRIKO').state, 'ok');
+  assert.equal(byCode('HT-1').cells.has('SWEAT'), false);
+  assert.equal(byCode('CL-OLD').worst, 'odd');
+  assert.equal(byCode('CL-1').imageUrl.endsWith('/CL-1'), true);
+  assert.deepEqual([byCode('CL-1').count, byCode('CL-1').n], [4, 9]);
+  assert.deepEqual([...m.suspects.keys()], ['5']);
+  assert.deepEqual(m.suspects.get('5').map(s => [s.group, s.kind, s.missing, s.extra, s.severity]), [['TRIKO', 'different', ['CL-1'], ['CL-OLD'], 'warning']]);
+  assert.deepEqual(m.summary, { items: 4, flaggedItems: 2, suspectModels: 1, errors: 0, warnings: 1 });
+
+  // Tek grup (klasman yok sayılır): iki kod da çoğunluk değil, işaret çıkmaz.
+  const flat = E.itemMatrix(models, {});
+  assert.deepEqual(flat.groups.map(g => g.key), ['']);
+  assert.equal(flat.summary.suspectModels, 0);
+});
+
+test('item marks: common turns findings into errors, model-specific silences the slot', () => {
+  const models = [
+    ...['1', '2', '3'].map(id => klasModel(id, 'K', [care('CL-1')])),
+    klasModel('4', 'K', [care('CL-OLD')]),
+  ];
+  const key = E.slotOf(care('x'), 'category').markKey;
+  const common = E.itemMatrix(models, { groupOf: () => 'K', marks: { [key]: 'common' } });
+  assert.equal(common.items.find(item => item.code === 'CL-OLD').cells.get('K').severity, 'error');
+  assert.equal(common.summary.errors, 1);
+  assert.equal(common.slots.find(slot => slot.markKey === key).mark, 'common');
+  const silenced = E.itemMatrix(models, { groupOf: () => 'K', marks: { [key]: 'model' } });
+  assert.equal(silenced.items.find(item => item.code === 'CL-OLD').cells.get('K').state, 'free');
+  assert.equal(silenced.summary.suspectModels, 0);
+});
+
+test('item matrix: set parts count once per model, unread BOMs stay out and are listed', () => {
+  const setModel = { plmId: '3', label: 'Set', dims: {}, dimValues: {}, bom: { status: 'full', components: [{ ...care('CL-1'), setPart: 'A' }, { ...care('CL-1'), setPart: 'B' }] } };
+  const models = [klasModel('1', '', [care('CL-1')]), klasModel('2', '', [care('CL-1')]), setModel,
+    klasModel('8', '', [], { status: 'partial' }), klasModel('9', '', [], { status: 'missing' })];
+  const m = E.itemMatrix(models, {});
+  assert.equal(m.items.length, 1);
+  assert.deepEqual([m.items[0].count, m.items[0].n, m.items[0].cells.get('').state], [3, 3, 'ok']);
+  assert.deepEqual(m.scope, { modelCount: 5, bomCount: 3, noBom: ['8', '9'], partial: ['8'] });
+  // Takım parçası kalemi ana model kartında yeniden sayılmaz; tam BOM'u boş olan model eksik sayılır.
+  const withEmpty = E.itemMatrix([...models.slice(0, 3), klasModel('7', '', [])], {});
+  assert.deepEqual(withEmpty.items[0].cells.get('').flagged, ['7']);
+});
+
+/* ---------- Kalem kuralları ---------- */
+
+const ruleModels = () => [
+  klasModel('1', 'K', [care('CL-1'), hangtag('LIC-TAG')], { dimValues: { license: ['Batman'], season: ['S7'] } }),
+  klasModel('2', 'K', [care('CL-1')], { dimValues: { license: ['Batman'], season: ['W7'] } }),
+  klasModel('3', 'K', [care('CL-1'), hangtag('LIC-TAG')], { dimValues: { license: ['Disney'], season: ['W7'] } }),
+  klasModel('4', 'K', [care('CL-1')], { dimValues: { season: ['W7'] } }),
+  klasModel('5', 'K', [], { status: 'missing', dimValues: { license: ['Batman'] } }),
+];
+const valuesOf = (model, field) => (model.dimValues && model.dimValues[field]) || [];
+const violations = (result, id) => result.rules.find(item => item.rule.id === id).violations.map(v => [v.plmId, v.expect]);
+
+test('rule "only": present exactly in the selected values', () => {
+  const rules = E.normalizeRules([{ id: 'r1', code: 'LIC-TAG', field: 'license', values: ['Batman'], type: 'only' }]);
+  const result = E.evaluateRules(ruleModels(), rules, { valuesOf });
+  // 2 Batman ama etiket yok; 3 Disney ama etiket var. 5'in BOM'u okunmadı: doğrulanamadı.
+  assert.deepEqual(violations(result, 'r1'), [['2', 'present'], ['3', 'absent']]);
+  const r = result.rules[0];
+  assert.deepEqual([r.checked, r.inScope, r.unverified], [4, 2, 1]);
+  assert.deepEqual(result.byModel.get('3').map(v => v.ruleId), ['r1']);
+  assert.equal(result.violationCount, 2);
+});
+
+test('rule "except" with the blank value covers "every licensed product"', () => {
+  const rules = E.normalizeRules([{ id: 'r2', code: 'LIC-TAG', field: 'license', values: [''], type: 'except' }]);
+  const result = E.evaluateRules(ruleModels(), rules, { valuesOf });
+  // Lisansı boş model (4) etikette olmamalı; lisanslı modeller (1,2,3) olmalı.
+  assert.deepEqual(violations(result, 'r2'), [['2', 'present']]);
+});
+
+test('rules "require" and "forbid" leave the other values free; season swap is two rules', () => {
+  const rules = E.normalizeRules([
+    { id: 'r3', code: 'CL-1', field: 'season', values: ['W7'], type: 'forbid' },
+    { id: 'r4', code: 'LIC-TAG', field: 'season', values: ['S7'], type: 'require' },
+  ]);
+  const result = E.evaluateRules(ruleModels(), rules, { valuesOf });
+  assert.deepEqual(violations(result, 'r3'), [['2', 'absent'], ['3', 'absent'], ['4', 'absent']]);
+  assert.deepEqual(violations(result, 'r4'), []);
+  // Değer ve kod karşılaştırması büyük/küçük harf, I/ı ve boşluk duyarsızdır.
+  const loose = E.evaluateRules(ruleModels(), E.normalizeRules([{ id: 'x', code: 'lic-tag', field: 'license', values: [' BATMAN '], type: 'only' }]), { valuesOf });
+  assert.deepEqual(violations(loose, 'x'), [['2', 'present'], ['3', 'absent']]);
+});
+
+test('rule normalization keeps valid rules only and disabled rules are not evaluated', () => {
+  const rules = E.normalizeRules([
+    { id: 'ok', code: 'A', name: 'Brand', field: 'license', values: ['X', 'X', ''], type: 'only', enabled: false },
+    { id: 'bad-type', code: 'A', field: 'license', values: ['X'], type: 'sometimes' },
+    { id: 'no-values', code: 'A', field: 'license', values: [], type: 'only' },
+    { id: 'no-code', code: ' ', field: 'license', values: ['X'], type: 'only' },
+    { id: 'no-field', code: 'A', field: '', values: ['X'], type: 'only' },
+    null,
+  ]);
+  assert.deepEqual(rules, [{ id: 'ok', code: 'A', key: 'a', name: 'Brand', field: 'license', values: ['X', ''], type: 'only', enabled: false }]);
+  assert.deepEqual(E.RULE_TYPES, ['only', 'except', 'require', 'forbid']);
+  const result = E.evaluateRules(ruleModels(), rules, { valuesOf });
+  assert.equal(result.rules[0].enabled, false);
+  assert.deepEqual(result.rules[0].violations, []);
+  assert.equal(result.violationCount, 0);
+});
+
+test('Turkish-aware item keys stay exact past the lowercase memo limit and for long text', () => {
+  // Bellek tablosu dolup boşalsa da anahtar tr-TR küçük harfin aynısıdır.
+  for (let i = 0; i < 10050; i++) E.codeOf({ componentCode: 'MEMO-' + i });
+  for (const code of ['IŞIK-İPEK 1', 'MEMO-3', 'MEMO-10049', 'Ä'.repeat(170) + 'I']) {
+    assert.equal(E.codeOf({ componentCode: code }).key, code.slice(0, 120).toLocaleLowerCase('tr-TR'));
+  }
+  assert.equal(E.slotOf({ mainCategoryName: 'TRIMS', categoryGroupName: 'İç Etiket', categoryName: 'I'.repeat(200) }, 'category').markKey,
+    'category:trıms>iç etiket>' + 'ı'.repeat(160));
 });
 
 /* ---------- Sözleşme ---------- */

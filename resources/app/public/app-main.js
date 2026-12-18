@@ -2008,8 +2008,8 @@ document.querySelectorAll('[data-order-license-atlas]').forEach(button=>button.a
   finally{delete button.dataset.atlasLoading;updateShippingBtnVisibility();}
 }));
 /* CP BOM Kontrol: seçili satır varsa onlar, yoksa görünen (filtrelenmiş) CP
-   satırları kapsamdır. Kırılım alanları tablonun sütunlarıdır; değer tablo
-   hücresinin düz metniyle aynıdır (filtre ile aynı görünüm). */
+   satırları kapsamdır. Gruplama ve kural alanları (klasman, lisans, sezon…)
+   pencerede ortak alan sözlüğünden okunur. */
 document.getElementById('cpBomControlBtn')?.addEventListener('click',async event=>{
   const button=event.currentTarget;button.disabled=true;
   const menu=document.getElementById('cpToolsMenu');if(menu)menu.hidden=true;
@@ -2017,16 +2017,8 @@ document.getElementById('cpBomControlBtn')?.addEventListener('click',async event
   try{
     const visible=filteredCP();
     const selected=state.cpSelected.size?visible.filter(row=>state.cpSelected.has(row._id)):[];
-    const rows=selected.length?selected:visible;
-    const skip=new Set(['priority','plmSample','cpImage']);
-    const cols=(COLS_BY_TABLE.cp||CP_COLS).filter(col=>col&&col.k&&!skip.has(col.type)&&!String(col.k).startsWith('__'));
-    const colByKey=new Map(cols.map(col=>[col.k,col]));
     await window.BLPerf.ensureFeature('bomControl');
-    window.BLBomControl.open({
-      rows,scope:selected.length?'selected':'filtered',trigger:document.getElementById('cpToolsBtn'),
-      columns:cols.map(col=>({key:col.k,label:tableColumnLabel('cp',col)})),
-      getValue:(row,key)=>{const col=colByKey.get(key);return col?cellPlainText(col,row):row&&row[key];}
-    });
+    window.BLBomControl.open({rows:selected.length?selected:visible,scope:selected.length?'selected':'filtered',trigger:document.getElementById('cpToolsBtn')});
   }catch(error){showToast((appLang==='en'?'BOM Check could not be opened: ':'BOM Kontrol açılamadı: ')+(error&&error.message||error));}
   finally{button.disabled=false;}
 });
