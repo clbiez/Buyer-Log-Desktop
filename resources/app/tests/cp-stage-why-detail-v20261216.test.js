@@ -93,12 +93,12 @@ function constSource(name) {
   }
   return APP.slice(start, i + 1);
 }
-const CONSTS = ['STATUS_EN', 'STATUS_TR', 'CP_STAGE_SHORT_LABELS', 'CP_STAGE_SPANS', 'CP_STAGE_MILESTONE_LABELS', 'CP_STAGE_MILESTONE_ORDER', 'CP_STAGE_GROUPS', 'CP_STAGE_GROUP_ORDER', 'cpRealizedCache', 'cpLogisticFocus', 'CP_FLOW_LABEL_FULL', 'cpFlowTone'];
+const CONSTS = ['STATUS_EN', 'STATUS_TR', 'CP_STAGE_SHORT_LABELS', 'CP_STAGE_SPANS', 'CP_STAGE_MILESTONE_LABELS', 'CP_STAGE_MILESTONE_ORDER', 'CP_STAGE_GROUPS', 'CP_STAGE_GROUP_ORDER', 'cpRealizedCache', 'cpLogisticFocus', 'CP_FLOW_NODE_GAP', 'cpFlowTone'];
 const FUNCTIONS = ['escapeHtml', 'fmtDate', 'coerceDateLoose', 'makeDateOnly', 'dateOnlyFromDateObject', 'excelSerialToDateOnly', 'norm', 'dateOrdinal', 'toNum', 'fmtInt', 'nfIntTR',
   'statusDisplay', 'statusTone', 'badge', 'transitDelTypeDisplay', 'normalizeTransitDelType', 'turknorm', 'lineKeyOfRow', 'isWarehouseShortageStatus', 'isShortageStatus',
   'cpLogisticSegments', 'cpLogisticHasDetails', 'cpLogisticExpandedSet', 'cpLogisticSegmentTitle', 'cpLogisticPriorityText', 'cpShortageActionHtml', 'cpManualStatusActionHtml', 'cpManualStatusEditable', 'cpManualStatusSource',
   'cpSegmentRealized', 'cpRealizedWhyText', 'resolveTransitDaysForValues', 'cpStageRunText', 'cpStageRunTitle', 'cpStageShiftText', 'cpStageShiftHtml', 'cpPartialViewShiftHtml',
-  'cpStageGroupLabel', 'cpStageGroupsBetween', 'cpDaysEffectText', 'cpStageBreakdown', 'cpStageItemText', 'cpStageWhyText',
+  'cpStageGroupLabel', 'cpStageGroupsBetween', 'cpDaysEffectText', 'cpFlowDevText', 'cpStageBreakdown', 'cpStageItemText', 'cpStageWhyText',
   'cpLogisticFocusMap', 'cpLogisticFocusKey', 'cpLogisticLatestStageSegment', 'cpLogisticFocusSegment', 'cpFlowDateOf', 'cpFlowFmt', 'cpFlowPct', 'cpFlowAxis', 'cpFlowTicks', 'cpFlowMarks', 'cpFlowAxisHtml',
   'cpFlowTrackHtml', 'cpFlowStageSpec', 'cpFlowRealizedSpec', 'cpFlowPlainSpec', 'cpFlowLaneInfoHtml', 'cpFlowRetailText', 'cpFlowResultHtml', 'cpFlowLaneHtml', 'cpFlowSummaryHtml', 'cpFlowWhyHtml',
   'cpLogisticDetailCardHtml', 'cpLogisticDetailRowHtml'];
@@ -271,4 +271,63 @@ test('sözleşme: istemci aşama grupları modelin STAGES gruplarıyla aynı; es
   assert.match(UI, /html\[data-ui-system="manifest"\] button\.cpStageShift\.cpFlowWhyBtn\[aria-pressed\] \{background:transparent !important;/);
   // Sipariş satırı kendi TR/EN metnini taşır; sözlük ağı "Retail"i "Retail Depo"ya çevirmez.
   assert.match(APP, /<div class="cpFlowOrderLine" data-no-i18n>/);
+});
+
+// 2026-12-18 kullanıcı talebi: şeritte gün bilgisinin yanında ortalamadan sapma
+// "+X g" (ortalamadan uzun) / "−Y g" (kısa). Plana göre farklar ve kırılım listesi
+// yön kelimesiyle kalır (ürün kararı); işaretin anlamını lejant yazar.
+test('istemci: şerit etiketleri ortalamaya göre sapmayı işaretli gösterir (+ uzun, − kısa)', () => {
+  const c = loadClient('tr');
+  assert.equal(c.cpFlowDevText(5), '+5 g');
+  assert.equal(c.cpFlowDevText(-2), '−2 g');
+  assert.equal(c.cpFlowDevText(0), '');
+  assert.equal(c.cpFlowDevText(3, false), '+3');
+  const row = clientRow(), [p1] = partials(row), today = c.dateOrdinal(iso(0));
+  const segs = c.cpFlowStageSpec(p1, today).segments;
+  const pick = seg => [seg.label, seg.short, seg.tiny];
+  // Handover → Cut Off 9 g, ortalama 4 g.
+  assert.deepEqual(pick(segs.find(seg => seg.style === 'done' && seg.tone === 'late')), ['9 g · +5 g', '9 g +5', '+5']);
+  // Taşıyıcı tarifesi: Fiili Yükleme → ETA 56 g, ortalama 40 g.
+  assert.deepEqual(pick(segs.find(seg => seg.style === 'next' && seg.tone === 'late')), ['tarife · +16 g', '+16 g', '+16']);
+  // Koşan adım: ortalama aşılmadıysa sapma yok; aşıldıysa aşım "+N g".
+  const run = st => pick(c.cpFlowStageSpec({ ...p1, stage: { ...p1.stage, ...st } }, today).segments.find(seg => seg.style === 'run'));
+  assert.deepEqual(run({ days: 30, mean: 40, over: 0 }), ['şu an 30/40 g', '30/40 g', '']);
+  assert.deepEqual(run({ days: 45, mean: 40, over: 5 }), ['şu an 45/40 g · +5 g', '45/40 g +5', '+5']);
+  const e = loadClient('en'), en = e.cpFlowStageSpec(p1, today).segments;
+  assert.equal(en.find(seg => seg.style === 'done' && seg.tone === 'late').label, '9 d · +5 d');
+  assert.equal(en.find(seg => seg.style === 'next' && seg.tone === 'late').label, 'schedule · +16 d');
+});
+
+test('istemci: segment etiketinin biçimleri ve sığacağı yer (komşu etiketlerle birleşmez)', () => {
+  const c = loadClient('tr');
+  const axis = { min: 0, max: 100, x: d => Math.max(0, Math.min(100, d)) };
+  const seg = (a, b, label = '', short = '', tiny = '') => ({ a, b, style: 'done', tone: 'late', label, short, tiny, title: '' });
+  const parse = html => [...html.matchAll(/<span class="cpFlowSeg [^"]*" style="([^"]*)"[^>]*>(.*?)<\/span>/g)].map(([, style, inner]) => ({
+    room: /--room:([\d.]+)/.exec(style)?.[1] ?? null,
+    ems: [...inner.matchAll(/<em style="([^"]*)">([^<]*)<\/em>/g)].map(([, st, t]) => [t, st]),
+  }));
+  // Etiketli komşu: yer yalnız segmentin kendisi; şerit başı boşluğu tek yanda olduğu için kullanılmaz.
+  const tight = parse(c.cpFlowTrackHtml(axis, 50, {}, { segments: [seg(10, 20, '9 g · +5 g', '9 g +5', '+5'), seg(20, 24, '4 g · −2 g', '4 g −2', '−2'), seg(24, 50, 'şu an 26/40 g', '26/40 g'), seg(50, 80)], nodes: [], plan: null }));
+  assert.deepEqual(tight.map(s => s.room), ['10', '4', '26', null]);
+  assert.deepEqual(tight[0].ems, [['9 g · +5 g', '--n:10'], ['9 g +5', '--n:6;--p:10'], ['+5', '--n:2;--p:6']], 'uzundan kısaya; her biçim bir öncekinin uzunluğunu taşır');
+  assert.deepEqual(tight[2].ems, [['şu an 26/40 g', '--n:13'], ['26/40 g', '--n:7;--p:13']]);
+  assert.deepEqual(tight[3].ems, [], 'etiketsiz segment');
+  // Etiketsiz komşular arasında: segment + iki yana eşit boşluk (dar olan yan).
+  const free = parse(c.cpFlowTrackHtml(axis, 50, {}, { segments: [seg(0, 40), seg(40, 45, '5 g · +1 g', '5 g +1', '+1'), seg(45, 100)], nodes: [], plan: null }));
+  assert.equal(free[1].room, '85');
+  // Biçim seçimi CSS'te: şerit sorgu kabı, sığmayan biçimin genişliği 0.
+  assert.match(CSS, /\.cpFlowTrack\{position:relative;height:64px;min-width:0;container-type:inline-size;\}/);
+  assert.match(CSS, /@supports\(width:1cqw\)\{\.cpFlowSeg>em\{--fit:calc\(var\(--room,0\) \* 1cqw\);--need:calc\(var\(--n,0\) \* 1ch \+ 6px\);--longer:calc\(var\(--p,999\) \* 1ch \+ 6px\);width:clamp\(0px,min\(\(var\(--fit\) - var\(--need\) \+ 0\.5px\) \* 1000,\(var\(--longer\) - var\(--fit\) - 0\.5px\) \* 1000\),var\(--need\)\);\}\}/);
+  assert.match(CSS, /@supports not \(width:1cqw\)\{\.cpFlowSeg>em\+em\{display:none;\}\}/);
+});
+
+test('istemci: lejant + / − işaretinin ortalamaya göre olduğunu yazar (TR/EN)', () => {
+  for (const [lang, late, early] of [['tr', '+g ortalamadan uzun', '−g ortalamadan kısa'], ['en', '+d longer than average', '−d shorter than average']]) {
+    const c = loadClient(lang);
+    const row = clientRow();
+    row._id = 11;
+    c.cpLogisticExpandedSet('cp').add(11);
+    const flat = text(c.cpLogisticDetailRowHtml(row, [], false, 'cp'));
+    assert.ok(flat.includes(late) && flat.includes(early), lang);
+  }
 });
