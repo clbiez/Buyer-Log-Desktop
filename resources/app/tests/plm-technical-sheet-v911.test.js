@@ -99,10 +99,99 @@ test('teknik föy partisi tarayıcı sayfası yerine doğrudan CoreNectum API cl
   const block = CONNECTOR.slice(start, end);
   assert.doesNotMatch(block, /pageForCoreNectumReport|coreNectumBulkApiScan|coreNectumListCapture/);
   assert.match(block, /coreNectumApiClient\.postBuffer\(ownerId,CORENECTUM_TECHNICAL_SHEET_API/);
-  assert.match(block, /for\(let index=0;index<pending\.length;index\+=1\)/);
   assert.match(block, /throwIfCancelled\(\)/, 'iptal kontrolü parti ve istek sonrasında korunmalı');
   assert.match(block, /CORENECTUM_API_TOKEN_REQUIRED/);
   assert.match(block, /CORENECTUM_API_TOKEN_INVALID/);
+});
+
+/* Teknik föy partisi sınırlı eşzamanlılıkla iner. Sahte PLM istemcisi gerçek
+   indiriciyi koşturur: aynı anda uçan istek sayısı, sonuç sırası, iptal ve
+   token hatası davranışı ölçülür (kaynak eşleştirmesi değil). */
+const plmClient = require(path.join(root, 'server/lib/plm/plm-client.js'));
+const PDF = Buffer.from('%PDF-1.4 test');
+async function withFakeTechnicalSheetClient(handler, run) {
+  const original = plmClient.postBuffer;
+  const state = { active: 0, maxActive: 0, started: [] };
+  plmClient.postBuffer = async (ownerId, url, body, options) => {
+    state.active += 1;
+    state.maxActive = Math.max(state.maxActive, state.active);
+    state.started.push(body.styleId);
+    try { return await handler(body, state, options); } finally { state.active -= 1; }
+  };
+  try { return await run(state); } finally { plmClient.postBuffer = original; }
+}
+const tick = ms => new Promise(resolve => setTimeout(resolve, ms));
+const sheetItems = count => Array.from({ length: count }, (_, i) => ({ plmId: String(2100000 + i), styleId: String(2400000 + i) }));
+
+test('teknik föy partisi sınırlı eşzamanlılıkla iner; sonuç sırası istek sırasıdır', async () => {
+  const limit = connector.CORENECTUM_TECHNICAL_SHEET_CONCURRENCY;
+  assert.ok(Number.isInteger(limit) && limit > 1 && limit <= plmClient.BULK_MAX_CONCURRENT, 'eşzamanlılık 1\'den büyük ve toplu şerit tavanının altında olmalı');
+  const items = sheetItems(10);
+  await withFakeTechnicalSheetClient(async body => {
+    // Ters gecikme: önce başlayan sonra biter; sonuç sırası yine istek sırası kalmalı.
+    await tick(5 + (2400010 - body.styleId) * 2);
+    return { buffer: PDF, contentType: 'application/pdf' };
+  }, async state => {
+    const progress = [];
+    const out = await connector.downloadCoreNectumTechnicalSheets('user-1', items, { language: 'en', onProgress: p => progress.push(p) });
+    assert.equal(state.maxActive, limit, 'aynı anda tam sınır kadar istek uçmalı');
+    assert.deepEqual(out.files.map(file => file.plmId), items.map(item => item.plmId));
+    assert.equal(out.failed.length, 0);
+    assert.equal(out.requested, 10);
+    const counts = progress.map(p => p.current);
+    assert.deepEqual(counts, [...counts].sort((a, b) => a - b), 'ilerleme geri gitmemeli');
+    assert.equal(progress[progress.length - 1].current, 10);
+    assert.ok(counts.every(n => n >= 0 && n <= 10));
+  });
+});
+
+test('teknik föy: tek modelin hatası partiyi durdurmaz, PDF olmayan yanıt başarısız sayılır', async () => {
+  const items = sheetItems(5);
+  await withFakeTechnicalSheetClient(async body => {
+    if (body.styleId === 2400001) throw Object.assign(new Error('HTTP 500'), { code: 'CORENECTUM_API_HTTP_ERROR' });
+    if (body.styleId === 2400003) return { buffer: Buffer.from('<html>'), contentType: 'text/html' };
+    return { buffer: PDF, contentType: 'application/pdf' };
+  }, async () => {
+    const out = await connector.downloadCoreNectumTechnicalSheets('user-1', items, { language: 'en' });
+    assert.deepEqual(out.files.map(file => file.plmId), ['2100000', '2100002', '2100004']);
+    assert.deepEqual(out.failed.map(item => [item.plmId, item.code]), [['2100001', 'CORENECTUM_API_HTTP_ERROR'], ['2100003', 'PLM_TP_INVALID_PDF']]);
+  });
+});
+
+test('teknik föy: iptal yeni istek başlatmaz ve uçan istekler bitmeden dönmez', async () => {
+  const items = sheetItems(12);
+  let cancelled = false;
+  await withFakeTechnicalSheetClient(async (body, state) => {
+    if (state.started.length === 2) cancelled = true;
+    await tick(20);
+    return { buffer: PDF, contentType: 'application/pdf' };
+  }, async state => {
+    await assert.rejects(
+      connector.downloadCoreNectumTechnicalSheets('user-1', items, { language: 'en', isCancelled: () => cancelled }),
+      error => error && error.code === 'PLM_JOB_CANCELLED'
+    );
+    const startedAtReturn = state.started.length;
+    assert.equal(state.active, 0, 'iş bittiğinde arkada uçan PLM isteği kalmamalı');
+    assert.ok(startedAtReturn < items.length, 'iptalden sonra kuyruk boşaltılmamalı');
+    await tick(60);
+    assert.equal(state.started.length, startedAtReturn, 'dönüşten sonra yeni istek başlamamalı');
+  });
+});
+
+test('teknik föy: token hatası partiyi durdurur ve kalan modeller istenmez', async () => {
+  const items = sheetItems(12);
+  await withFakeTechnicalSheetClient(async body => {
+    await tick(10);
+    if (body.styleId === 2400001) throw Object.assign(new Error('401'), { code: 'CORENECTUM_API_TOKEN_INVALID' });
+    return { buffer: PDF, contentType: 'application/pdf' };
+  }, async state => {
+    await assert.rejects(
+      connector.downloadCoreNectumTechnicalSheets('user-1', items, { language: 'en' }),
+      error => error && error.code === 'CORENECTUM_API_TOKEN_INVALID'
+    );
+    assert.equal(state.active, 0);
+    assert.ok(state.started.length < items.length, 'token reddedildikten sonra kalan modeller istenmemeli');
+  });
 });
 
 test('takılan PLM teknik föy isteği bir dakika içinde sonlandırılır', () => {
