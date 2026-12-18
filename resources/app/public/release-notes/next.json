@@ -808,6 +808,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "plm-technical-sheet-parallel-download",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "Teknik föyler artık aynı anda 4 model indiriliyor",
+        "en": "Technical sheets now download 4 models at a time"
+      },
+      "body": {
+        "tr": "PLM teknik föy indirmesi modelleri tek tek beklemek yerine aynı anda en fazla 4 model indirir; büyük partiler daha kısa sürer. PLM sunucusunu zorlamamak için sınır 4 tutuldu. Dosyalar ve hata listesi seçilen model sırasıyla gelir; Durdur yeni indirme başlatmaz ve sürmekte olanların bitmesini bekler.",
+        "en": "Technical sheet download from PLM now fetches up to 4 models at the same time instead of waiting for each model in turn, so large batches finish sooner. The limit is kept at 4 so the PLM server is not overloaded. Files and the failure list follow the order of the selected models; Stop starts no new downloads and waits for those in progress to finish."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

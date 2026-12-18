@@ -1462,8 +1462,20 @@ async function pageForCoreNectumReport(context){
      gösteriyorsa orada açılır (masaüstü sürümde Buyer Log sekmesi yoktur). */
   return {page:await pageInBoundProfile(context,CORENECTUM_STYLE_LIST_URL,binding),ownsPage:true};
 }
+/* Teknik föy partisinde aynı anda uçan PLM isteği sayısı.
+ *
+ * Eski sıralı döngü tek tarayıcı sayfasından indirmenin kalıntısıydı; föy artık
+ * doğrudan PLM istemcisinin toplu şeridinden iner ve her istek bağımsızdır.
+ * "Hepsi aynı anda" seçilmedi: föy PLM tarafında model başına üretilen ~2 MB'lık
+ * bir PDF'tir; 24–500 eşzamanlı rapor isteği PLM'yi 429/5xx'e ve zaman aşımına
+ * iter, toplu şerit de zaten en fazla BULK_MAX_CONCURRENT (8) isteğe izin verir.
+ * 4, görsel/talep işlerinin 5'inden bilinçli olarak düşüktür (rapor üretimi
+ * JSON okumasından ağırdır). Gerçek PLM'de ölçülmedi; ayar yalnız buradadır. */
+const CORENECTUM_TECHNICAL_SHEET_CONCURRENCY=4;
 /* items: [{plmId, styleId}] — styleId ZORUNLUDUR (bkz. yukarıdaki not).
-   Tek sayfa açılır, tüm parti o sayfada sırayla indirilir. */
+   Sonuç sırası istek sırasıdır (eşzamanlılıktan bağımsız, deterministik).
+   İptal veya token hatası yeni istek başlatmaz; işlev, uçan istekler bitmeden
+   dönmez — iş bittiğinde arkada PLM isteği kalmaz. */
 async function downloadCoreNectumTechnicalSheets(ownerId,items,{language='en',onProgress,isCancelled}={}){
   const throwIfCancelled=()=>{
     if(typeof isCancelled==='function'&&isCancelled())
@@ -1473,33 +1485,46 @@ async function downloadCoreNectumTechnicalSheets(ownerId,items,{language='en',on
     plmId:coreNectumId(item&&item.plmId),
     styleId:coreNectumId(item&&item.styleId),
   }));
-  const files=[],failed=[];
+  const failed=[];
   const pending=queue.filter(item=>{
     if(!item.styleId){failed.push({plmId:item.plmId,error:'Bu model için Style ID bulunamadı. Önce PLM Sync ile model linklerini alın.',code:'CORENECTUM_STYLE_ID_REQUIRED'});return false;}
     return true;
   });
-  if(!pending.length)return {files,failed,requested:queue.length};
+  if(!pending.length)return {files:[],failed,requested:queue.length};
   const languageId=coreNectumTechnicalSheetLanguageId(language);
-  for(let index=0;index<pending.length;index+=1){
-    throwIfCancelled();
-    const item=pending[index];
-    if(typeof onProgress==='function')onProgress({phase:'Teknik föy indiriliyor',current:index,total:pending.length,model:item.plmId});
+  // Her model kendi yuvasına yazılır; sonuç tamamlanma sırasına göre değişmez.
+  const slots=new Array(pending.length);
+  let cursor=0,done=0,fatal=null;
+  const report=model=>{if(typeof onProgress==='function')onProgress({phase:'Teknik föy indiriliyor',current:done,total:pending.length,model});};
+  async function downloadOne(item){
     try{
       const result=await coreNectumApiClient.postBuffer(ownerId,CORENECTUM_TECHNICAL_SHEET_API,{styleId:Number(item.styleId),languageId},{timeoutMs:90000,retries:3,accept:'application/pdf, application/octet-stream, */*'});
       throwIfCancelled();
       const buffer=result&&Buffer.isBuffer(result.buffer)?result.buffer:Buffer.alloc(0);
       const contentType=clean(result&&result.contentType).toLowerCase();
-      if(!buffer.length||buffer.subarray(0,5).toString('ascii')!=='%PDF-'){
-        failed.push({plmId:item.plmId,styleId:item.styleId,code:'PLM_TP_INVALID_PDF',error:`PLM beklenen PDF yerine ${contentType||'geçersiz/boş içerik'} döndürdü.`});
-        continue;
-      }
-      files.push({plmId:item.plmId,styleId:item.styleId,base64:buffer.toString('base64'),contentType:contentType||'application/pdf'});
+      if(!buffer.length||buffer.subarray(0,5).toString('ascii')!=='%PDF-')
+        return {failed:{plmId:item.plmId,styleId:item.styleId,code:'PLM_TP_INVALID_PDF',error:`PLM beklenen PDF yerine ${contentType||'geçersiz/boş içerik'} döndürdü.`}};
+      return {file:{plmId:item.plmId,styleId:item.styleId,base64:buffer.toString('base64'),contentType:contentType||'application/pdf'}};
     }catch(error){
-      if(error&&['CORENECTUM_API_TOKEN_REQUIRED','CORENECTUM_API_TOKEN_INVALID'].includes(error.code))throw error;
-      failed.push({plmId:item.plmId,styleId:item.styleId,error:String(error&&error.message||error).slice(0,300),code:error&&error.code||'PLM_TP_HTTP_ERROR'});
+      if(error&&['CORENECTUM_API_TOKEN_REQUIRED','CORENECTUM_API_TOKEN_INVALID','PLM_JOB_CANCELLED'].includes(error.code))throw error;
+      return {failed:{plmId:item.plmId,styleId:item.styleId,error:String(error&&error.message||error).slice(0,300),code:error&&error.code||'PLM_TP_HTTP_ERROR'}};
     }
   }
-  if(typeof onProgress==='function')onProgress({phase:'Teknik föy indiriliyor',current:pending.length,total:pending.length,model:''});
+  async function worker(){
+    while(!fatal&&cursor<pending.length){
+      try{throwIfCancelled();}catch(error){fatal=fatal||error;return;}
+      const index=cursor++,item=pending[index];
+      report(item.plmId);
+      try{slots[index]=await downloadOne(item);}
+      catch(error){fatal=fatal||error;return;}
+      done+=1;
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(CORENECTUM_TECHNICAL_SHEET_CONCURRENCY,pending.length)},()=>worker()));
+  if(fatal)throw fatal;
+  const files=[];
+  for(const slot of slots){if(slot&&slot.file)files.push(slot.file);else if(slot&&slot.failed)failed.push(slot.failed);}
+  report('');
   return {files,failed,requested:queue.length};
 }
 async function coreNectumStyleListReady(page,timeoutMs=30000,isCancelled){
@@ -3361,7 +3386,7 @@ async function status(ownerId=''){
   return{engine:portableWebEngine.engineStatus(),browserFound:Boolean(edgePath()),edgeRunning:running,browser:'Microsoft Edge',managedPort:managedCdpPort(),existingProfileReady:Boolean(existing),sameWindowReady:Boolean(existing),profileMode:existing?'existing-edge-profile':'existing-edge-profile-required',openMode:existing?'current-profile-new-tab':'current-profile-setup-required',edgeUserDataDir:edgeUserDataDir(),edgeUserDataDirCandidates:edgeUserDataDirCandidates(),managedFallbackEnabled:managedFallbackEnabled(),allowedHosts:allowedHosts(),operation:browserOperationStatus(ownerId),recording:rec&&!rec.stopped?{id:rec.id,steps:rec.steps.length,startedAt:rec.createdAt}:null};
 }
 
-module.exports={status,diagnose,cdpProbe,cdpReady,cdpWebSocketReady,looksLikeDevTools,tcpOpen,edgeUserDataDirCandidates,openConnection,openPowerBiImportDashboardSession,isPowerBiNavigationAbort,isPowerBiSessionRedirectUrl,isPowerBiDashboardUrl,sanitizePowerBiUrl,powerBiNavigationFailure,CORENECTUM_STYLE_LIST_URL,startRecording,recordingState,stopRecording,run,collectCoreNectumStyleLinks,coreNectumSelectedStyleRows,coreNectumRestoreSelectedStyleRows,collectAsasTechnicalImages,CORENECTUM_SCAN_PAGE_BUDGET,coreNectumScanExpression,powerBiSchemaWaitDecision,POWERBI_SCHEMA_QUIET_MS,downloadCoreNectumTechnicalSheets,coreNectumTechnicalSheetExpression,coreNectumTechnicalSheetLanguageId,CORENECTUM_TECHNICAL_SHEET_LANGUAGES,coreNectumId,coreNectumColourImageKey,coreNectumResolveRequestedImage,coreNectumImageRecordPlan,coreNectumImageSelectionPlan,pimTechnicalImageUrl,pimTechnicalImageFetchExpression,downloadUmbrellaQtx,umbrellaQtxDownloadExpression,coreNectumRecordsOf,coreNectumColourVariants,coreNectumMergeColourVariants,coreNectumStyleListRows,coreNectumAttachmentUrl,coreNectumRefreshImageUrl,coreNectumListCapture,coreNectumImageMime,coreNectumDirectApiScan,coreNectumUnfilteredRequestBody,coreNectumBulkApiScan,coreNectumBulkImages,coreNectumImageFetchExpression,coreNectumImageFromUrl,coreNectumWaitCapturedImage,coreNectumStyleListRowImage,coreNectumNextListPage,assertAllowedUrl,appendRecordedStep,normalizeStep,recorderInstaller,managedCdpPort,managedProfileDir,edgeUserDataDir,readDevToolsActivePort,connectExistingEdge,discoverExistingEdge,connectPreferredEdge,remoteDebuggingListening,cachedEndpointIfAlive,forgetEndpoint,rememberEndpoint,resetDiscoveryCooldown,discoveryCoolingDown,DISCOVERY_COOLDOWN_MS,browserOperationStatus,BROWSER_OPERATION_TIMEOUTS,USER_APPROVAL_MESSAGE,openExistingEdgeDebugSetup,pageForCurrentBuyerLogProfile,dashboardTemplateScore,managedFallbackEnabled,interpolateItem,itemValue,
+module.exports={status,diagnose,cdpProbe,cdpReady,cdpWebSocketReady,looksLikeDevTools,tcpOpen,edgeUserDataDirCandidates,openConnection,openPowerBiImportDashboardSession,isPowerBiNavigationAbort,isPowerBiSessionRedirectUrl,isPowerBiDashboardUrl,sanitizePowerBiUrl,powerBiNavigationFailure,CORENECTUM_STYLE_LIST_URL,startRecording,recordingState,stopRecording,run,collectCoreNectumStyleLinks,coreNectumSelectedStyleRows,coreNectumRestoreSelectedStyleRows,collectAsasTechnicalImages,CORENECTUM_SCAN_PAGE_BUDGET,coreNectumScanExpression,powerBiSchemaWaitDecision,POWERBI_SCHEMA_QUIET_MS,downloadCoreNectumTechnicalSheets,CORENECTUM_TECHNICAL_SHEET_CONCURRENCY,coreNectumTechnicalSheetExpression,coreNectumTechnicalSheetLanguageId,CORENECTUM_TECHNICAL_SHEET_LANGUAGES,coreNectumId,coreNectumColourImageKey,coreNectumResolveRequestedImage,coreNectumImageRecordPlan,coreNectumImageSelectionPlan,pimTechnicalImageUrl,pimTechnicalImageFetchExpression,downloadUmbrellaQtx,umbrellaQtxDownloadExpression,coreNectumRecordsOf,coreNectumColourVariants,coreNectumMergeColourVariants,coreNectumStyleListRows,coreNectumAttachmentUrl,coreNectumRefreshImageUrl,coreNectumListCapture,coreNectumImageMime,coreNectumDirectApiScan,coreNectumUnfilteredRequestBody,coreNectumBulkApiScan,coreNectumBulkImages,coreNectumImageFetchExpression,coreNectumImageFromUrl,coreNectumWaitCapturedImage,coreNectumStyleListRowImage,coreNectumNextListPage,assertAllowedUrl,appendRecordedStep,normalizeStep,recorderInstaller,managedCdpPort,managedProfileDir,edgeUserDataDir,readDevToolsActivePort,connectExistingEdge,discoverExistingEdge,connectPreferredEdge,remoteDebuggingListening,cachedEndpointIfAlive,forgetEndpoint,rememberEndpoint,resetDiscoveryCooldown,discoveryCoolingDown,DISCOVERY_COOLDOWN_MS,browserOperationStatus,BROWSER_OPERATION_TIMEOUTS,USER_APPROVAL_MESSAGE,openExistingEdgeDebugSetup,pageForCurrentBuyerLogProfile,dashboardTemplateScore,managedFallbackEnabled,interpolateItem,itemValue,
   passAuthStatus,passStorageAuthStatus,capturePassAuthorization,createPassAuthCaptureTracker,passStoredTokenPresentExpression,captureExistingPassAuthorization,captureExistingPassAuthorizationFromContext,fetchPassSeasons,fetchPassMagOptions,fetchPassBuyerGroupOptions,fetchPassReportData,passBuyerGroupParam,passReplayHeaders,passAuthorizationHeader,oabExtractOptionList,passRequestExpression,passViewerUrl,PASS_API_ROOT,PASS_VIEWER_BASE,PASS_UI_HOST,PASS_API_HOST,
   CORENECTUM_EXTRA_FIELDS,coreNectumExtraFields,CORENECTUM_EXTRA_FIELDS_JS,
   coreNectumFetchOptimizeExpression,coreNectumFetchOptimizedImage,imageTargetBytes,IMAGE_TARGET_BYTES,IMAGE_DIMENSION_CAP,IMAGE_QUALITY_FLOOR,
