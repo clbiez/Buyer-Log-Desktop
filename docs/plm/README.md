@@ -234,7 +234,7 @@ yalnız `"<metin>- <metin>"` ayracı bölünür (`"Web-Hero"` gibi tireli ad bö
 
 ### İçe aktarmada lisans: PLM beklenmez (public/plm-license-resolver.js)
 
-İçe aktarma (PLM seçili, ID listesi, senkron, PLM Excel, sürükle-bırak, PLM koduyla ekle)
+İçe aktarma (PLM seçili, PLM ID ile Ekle — tek ID ya da liste, senkron, PLM Excel, sürükle-bırak)
 lisans için PLM'yi **beklemez**: satırlar mevcut akışla (model adından tahmin + ASAS
 çevirisi) yazılır. Kayıttan sonra `kolPlmQueueLicenceRefresh` kapsamdaki modelleri arka
 plan kuyruğuna verir (`BLPlmLicenseResolver.enqueue`, lazy `plmLicense`).

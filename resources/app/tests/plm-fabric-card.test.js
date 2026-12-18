@@ -108,7 +108,7 @@ test('sunucu metni HTML olarak çizilmez', () => {
 
 test('PLM kartı bağlantısı: ayrı tembel grup, satır kartında yüklenir, temel grup değişmez', () => {
   const perf = read('public/perf-runtime.js');
-  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=2'\]/);
+  assert.match(perf, /plmStyleCard:\['plm-card-engine\.js\?rev=1','plm-product-card-readiness\.js\?rev=1','plm-card-checks\.js\?rev=1','plm-style-card\.js\?rev=3'\]/);
   assert.match(perf, /plmFabric:\['plm-fabric-summary\.js\?rev=1','plm-fabric-bulk\.js\?rev=1','plm-fabric-card\.js\?rev=1'\]/);
   const card = read('public/plm-style-card.js');
   assert.match(card, /fabricSlot\(state\),\n    \]\.join\(''\)/);
@@ -116,7 +116,7 @@ test('PLM kartı bağlantısı: ayrı tembel grup, satır kartında yüklenir, t
   assert.match(card, /global\.BLPlmFabricCard\?\.bind\(handle\.body, state\);/);
   assert.match(card, /renderCard\(state, handle\);\n        loadFabrics\(state, handle, fresh\);/);
   assert.match(card, /ensureFeature\?\.\('plmFabric'\)/);
-  assert.match(card, /const api = \{ openForRow, openAddByCode, errorText, openModal \};/);
+  assert.match(card, /const api = \{ openForRow, errorText, openModal \};/);
   const view = read('public/plm-fabric-card.js');
   assert.match(view, /postJson\('\/api\/plm\/style-fabrics', \{ styleId, fresh: Boolean\(fresh\) \}\)/);
   assert.match(view, /postJson\('\/api\/plm\/fabric-where-used', \{ materialId \}\)/);

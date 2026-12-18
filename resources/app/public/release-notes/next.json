@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-18",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "PLM ID ile Ekle: tek ID ya da liste, tek pencere",
+    "en": "Add by PLM ID: one ID or a list, one window"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "PLM'den model eklemenin tek penceresi “PLM ID ile Ekle”: doğrudan PLM SYNC menüsünde, tek ID'yi de listeyi de aynı önizleme ve onay akışıyla ekler. Ayrı “PLM Koduyla Ekle” penceresi kaldırıldı; set modellerin alt modelleri PLM Kartı'ndan eklenir.",
+    "en": "The single window for adding styles from PLM is “Add by PLM ID”: it sits directly in the PLM SYNC menu and adds one ID or a whole list through the same preview and approval flow. The separate “Add by PLM Code” window was removed; sub-styles of set styles are added from the PLM card."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "plm-add-by-id-single-entry",
+      "type": "improvement",
+      "module": {
+        "tr": "Koleksiyon / PLM",
+        "en": "Collection / PLM"
+      },
+      "title": {
+        "tr": "PLM ID ile Ekle: tek ID ya da liste, tek pencere",
+        "en": "Add by PLM ID: one ID or a list, one window"
+      },
+      "body": {
+        "tr": "PLM'den model eklemenin tek penceresi artık “PLM ID ile Ekle” (eski adı PLM ID Listesinden Ekle). Doğrudan PLM SYNC menüsünde durur; Senkronizasyon adımlarından geçmeniz gerekmez. Tek bir PLM ID yazabilir, liste yapıştırabilir, Excel/CSV okuyabilir ya da LCW AI ile metinden ayıklayabilirsiniz; önizleme, Koleksiyon'da olan modeller için güncelle/atla seçimi, renk satırları, PLM veri dili, model dosyaları, Durum/Buyer/tarih/not varsayılanları ve PLM'de bulunamayanların bekleyen listesi her eklemede aynıdır. Ayrı “PLM Koduyla Ekle” penceresi kaldırıldı. Yeni satırlara fiyat kuralındaki Royalty ve Hologram hemen yazılır; fiyat varsa FOB da hesaplanır. Set modellerin alt modelleri PLM Kartı'ndan eklenir.",
+        "en": "The single window for adding styles from PLM is now “Add by PLM ID” (formerly Add from PLM ID List). It sits directly in the PLM SYNC menu; you no longer go through the Synchronization steps. You can type one PLM ID, paste a list, read an Excel/CSV or extract IDs from text with LCW AI; the preview, the update/skip choice for styles already in Collection, colour rows, PLM data language, model files, Status/Buyer/date/note defaults and the waiting list of IDs not found in PLM are the same for every add. The separate “Add by PLM Code” window was removed. New rows get Royalty and Hologram from the pricing rule right away; FOB is calculated too when a price exists. Sub-styles of set styles are added from the PLM card."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

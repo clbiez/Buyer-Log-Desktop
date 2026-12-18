@@ -262,8 +262,8 @@
     }
   }
 
-  /* Ortak ekleme hattı: sürükle-bırak ve "PLM koduyla ekle" aynı yoldan
-     geçer (fetch → normalize/çeviri → plan → yeni satır → görsel → PLM
+  /* Ortak ekleme hattı: sürükle-bırak ve PLM Kartı'ndaki set alt modeli
+     ekleme aynı yoldan geçer (fetch → normalize/çeviri → plan → yeni satır → görsel → PLM
      lisansı arka planda).
      Her zaman EKLEME komutudur: Koleksiyon'da olan PLM değiştirilmez. Hata
      çağırana atılır; çağıran kendi mesajını gösterir. */
