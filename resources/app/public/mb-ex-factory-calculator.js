@@ -171,13 +171,29 @@
       if (body.hidden) return;
       const days = typedDays();
       field('exRetail').classList.toggle('isLate', days != null && days < 0);
-      const status = result('status');
-      status.textContent = days != null && days < 0
-        ? T('Retail, Ex-Factory tarihinden önce.', 'Retail is before the Ex-Factory date.')
-        : '';
-      status.hidden = !status.textContent;
+      renderStatus(days);
       renderAverages(days);
       keepInView();
+    }
+
+    /* Seçili ülke, CP Ex-F. takvimiyle aynı kanonik eşlemeyle ("Bangladesh" → BD)
+       Ex-Factory takvimine verilir; takvim tatil/kapanış günlerini işaretler.
+       Retail mağaza tarihidir: üretim ülkesinin tatili ona uygulanmaz. Yazılan ya
+       da Retail'den türetilen Ex-Factory çalışılmayan güne düşerse burada söylenir. */
+    function renderStatus(days = typedDays()) {
+      const runtime = window.BLProductionCalendarRuntime;
+      const country = runtime?.rowCountry({ country: field('country').value }, 'cp') || '';
+      const exInput = field('ex');
+      if (country) exInput.dataset.exfCalCountry = country;
+      else delete exInput.dataset.exfCalCountry;
+      const lines = [];
+      if (days != null && days < 0) lines.push(T('Retail, Ex-Factory tarihinden önce.', 'Retail is before the Ex-Factory date.'));
+      const ex = validDate('ex');
+      const off = country && ex ? runtime.calendarDay(country, ex, []) : null;
+      if (off) lines.push(label('ex') + ' ' + off.title.split('\n').join(' · '));
+      const status = result('status');
+      status.replaceChildren(...lines.flatMap((line, index) => index ? [document.createElement('br'), line] : [line]));
+      status.hidden = !lines.length;
     }
 
     function renderAverages(days) {
@@ -283,6 +299,8 @@
     });
     window.addEventListener('resize', keepInView, { signal });
     window.addEventListener('bl-refresh-finished', () => active?.refresh(), { signal });
+    // Tatil verisi ülke × yıl başına geç gelir; yalnız durum satırı yenilenir.
+    window.addEventListener('bl:production-calendar-change', () => { if (!body.hidden) renderStatus(); }, { signal });
 
     active = {
       localize,
