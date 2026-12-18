@@ -808,6 +808,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "fabric-consumption-raglan-old-sizes",
+      "type": "fix",
+      "module": {
+        "tr": "Koleksiyon / Siparişler / CP / Veri Yönetimi",
+        "en": "Collection / Orders / CP / Data Management"
+      },
+      "title": {
+        "tr": "Sarfiyat Hesaplama: tanınmayan kol ölçüsü ve eski beden adları",
+        "en": "Fabric Consumption: unrecognised sleeve measurement and older size names"
+      },
+      "body": {
+        "tr": "Ölçü tablosunda henüz hesaplanmayan bir kol boyu ölçüsü varsa (ör. reglan kısa kol S95) model artık kolsuz sayılmaz; hangi ölçünün tanınmadığı yazılır ve sonuç gösterilmez. Önceden kol sıfır sayıldığı için tahmin yaklaşık %20 düşük çıkıyordu. Eski PLM modellerindeki “9/10 YAS” biçimli bedenler 9-10 yaş olarak okunur; bu modeller artık sınama aralığı dışında sayılmaz ve varsayılan asorti doğru bedenlerden kurulur.",
+        "en": "When the measurement chart has a sleeve-length measurement that is not supported yet (e.g. raglan short sleeve S95), the style is no longer treated as sleeveless; the unrecognised measurement is named and no result is shown. Previously the sleeve counted as zero and the estimate came out about 20% low. Sizes written as “9/10 YAS” in older PLM styles are read as ages 9-10; these styles are no longer treated as outside the tested range, and the default assortment uses the right sizes."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

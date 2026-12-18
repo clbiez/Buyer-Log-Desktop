@@ -11,6 +11,11 @@ const LABELS = ['7-8Y', '8-9Y', '9-10Y', '10-11Y', '11-12Y', '12-13Y', '13-14Y',
 const BASE = { W170: [40, 2], L04: [50, 3], A476: [6, 0], S65: [44, 3], S87: [16, 0.5], S22: [9, 0.5], S26: [6, 0], C13: [17, 0.5], C11: [7, 0.25], C12: [2, 0], W01: [34, 1], S01: [18, 1], H01: [24, 1], H02: [33, 1], P81: [16, 1], P80: [20, 1], C22: [2, 0] };
 const value = (code, i) => +(BASE[code][0] + BASE[code][1] * (i - 2)).toFixed(2);
 const chart = { baseSize: '9-10Y', sizes: LABELS, poms: Object.keys(BASE).map((code, n) => ({ key: `k${n}`, code, name: `Demo ${code}`, values: Object.fromEntries(LABELS.map((label, i) => [label, value(code, i)])) })) };
+// Reglan kısa kol (S95) ve eski "YAS" beden adları: kol sıfır sayılmaz, hesap durur.
+const YAS = ['8/9 YAS', '9/10 YAS', '10/11 YAS', '11/12 YAS', '12/13 YAS', '13/14 YAS']; // i18n-ignore: sentetik PLM beden adı
+const RAGLAN = { ...BASE, S95: [30, 1] };
+delete RAGLAN.S65;
+const raglanChart = { baseSize: '9/10 YAS', sizes: YAS, poms: Object.keys(RAGLAN).map((code, n) => ({ key: `r${n}`, code, name: code === 'S95' ? 'ARM LENGTH-SHORT SLEEVE-RAGLANE' : `Demo ${code}`, values: Object.fromEntries(YAS.map((label, i) => [label, +(RAGLAN[code][0] + RAGLAN[code][1] * (i - 1)).toFixed(2)])) })) };
 const fabric = (role, categoryName, gsm, extra = {}) => ({ materialId: String(gsm), componentCode: `F${gsm}`, name: `Demo ${categoryName}`, categoryName, gsm, widthM: null, role, isMain: role === 'main', usage: role === 'main' ? 'Ana' : 'Yaka', construction: 'knit', typeName: 'Knit', ...extra }); // i18n-ignore: sentetik PLM verisi
 const PLM = {
   777001: { styleId: '55', chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280)] }, // i18n-ignore: sentetik PLM verisi
@@ -19,6 +24,7 @@ const PLM = {
   999000: { styleId: '90', kind: 'set', styleName: 'DEMO SET', children: [{ plmId: '999001', styleId: '91', styleName: 'DEMO SET TOP' }, { plmId: '999002', styleId: '92', styleName: 'DEMO SET TOP 2' }] },
   999001: { styleId: '91', styleName: 'DEMO SET TOP', chart, fabrics: [fabric('main', 'Süprem', 180), fabric('rib', 'Ribana', 280, { widthM: 1.25 }), fabric('other', 'Tulle', 40, { construction: '', typeName: 'Lace', usage: 'Etek' })] }, // i18n-ignore: sentetik PLM verisi
   999002: { styleId: '92', styleName: 'DEMO SET TOP 2', chart: null, fabrics: [fabric('main', 'Süprem', 180)] }, // i18n-ignore: sentetik PLM verisi
+  666001: { styleId: '66', styleName: 'DEMO RAGLAN', chart: raglanChart, fabrics: [fabric('main', 'Süprem', 150)] }, // i18n-ignore: sentetik PLM verisi
 };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bl-fcc-'));
@@ -148,6 +154,19 @@ app.use('/api', (_req, res) => res.json({ ok: true, rows: [], rules: [], items: 
 
     assert.deepEqual(plmCalls.slice(0, 4), ['777001', '404404', '888001', '999000']);
     assert.deepEqual(plmCalls.slice(4).sort(), ['999001', '999002']);
+
+    // Desteklenmeyen kol boyu: kolsuz sonuç yerine ölçü adıyla açık uyarı; eski "YAS" bedenleri okunur.
+    // Bu noktada arayüz İngilizcedir: EN metni de burada denetlenir.
+    const r = b;
+    await r.locator('input').first().fill('666001');
+    await r.locator('button', { hasText: 'Get from PLM' }).click();
+    await page.waitForFunction(() => /Taken from PLM/.test(document.querySelectorAll('.fccCalc:not(.fccCompare)')[1].querySelector('.fccStatus').textContent));
+    assert.match(await r.locator('.fccStatus').innerText(), /17 measurements, 6 sizes/);
+    const raglanText = await r.innerText();
+    assert.match(raglanText, /This sleeve-length measurement is not supported yet: S95\. The sleeve is not counted as zero, so no result is shown\./);
+    assert.doesNotMatch(raglanText, /g\/garment/, 'no number is shown for an unsupported sleeve');
+    assert.match(raglanText, /9y-10y/, 'YAS sizes are read as kids size codes');
+    assert.doesNotMatch(raglanText, /\bYAS\b/);
     assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => /fabric|sarfiyat|fcc/i.test(key))), [], 'nothing is persisted');
     assert.deepEqual(errors, []);
     console.log('fabric consumption UI ok');

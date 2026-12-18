@@ -727,6 +727,7 @@
         const note = calc.chartSource === 'block' ? M('', '') : blockNote(calc);
         return T(`Ölçü tablosunda eksik ölçü: ${list}${more}. Eksik ölçü sıfır sayılmaz.${note.tr}`, `Missing measurements in the chart: ${list}${more}. A missing measurement is not counted as zero.${note.en}`);
       }
+      case 'unsupportedSleeve': return T(`Bu kol boyu ölçüsü henüz hesaplanmıyor: ${result.codes.join(', ')}. Kol sıfır sayılmadığı için sonuç gösterilmedi.`, `This sleeve-length measurement is not supported yet: ${result.codes.join(', ')}. The sleeve is not counted as zero, so no result is shown.`);
       default: return T('Hesaplanamadı.', 'Could not be calculated.');
     }
   }
