@@ -346,7 +346,8 @@ function normalizeRecord(row,source,index,resolver,deferPriority){
     shipmentFile:clean(partial&&partial.importFile||get(src,'shipmentFile')),
     containerNo:clean(partial&&partial.containerNo||get(src,'containerNo')),
     vesselName:clean(partial&&partial.vesselName||get(src,'vesselName')),
-    seaRoute:clean(partial&&partial.seaRoute||get(src,'seaRoute')),
+    // Harita yalnız rota türünü taşır ('cape'|'suez'|''): okuma modeli yükü ham metinle büyümez.
+    seaRoute:seaRouteKind(partial&&partial.seaRoute||get(src,'seaRoute')),
     partialKind:partial?clean(partial.kind):'',
     partialNo:partial&&partial.partialNo!=null?partial.partialNo:null,
     sourceRow:partial&&partial.sourceRow!=null?partial.sourceRow:null,
@@ -430,7 +431,7 @@ function expandSourceRow(row,source,index,resolver,deferPriority){
     rec.basisDates=segment.basisDates&&typeof segment.basisDates==='object'?segment.basisDates:null;
     rec.eta=dateText(segment.arrival)||base.eta;
     rec.shipmentFile=clean(segment.importFile);rec.containerNo=clean(segment.containerNo);
-    rec.vesselName=clean(segment.vesselName);rec.vesselKey=vesselKey(rec.vesselName);rec.seaRoute=clean(segment.seaRoute);
+    rec.vesselName=clean(segment.vesselName);rec.vesselKey=vesselKey(rec.vesselName);rec.seaRoute=seaRouteKind(segment.seaRoute);
     rec.state=classifyState(rec.status,rec.mode,null,0);
     rec.id=partialIdentity(rec,segmentIndex);
     return rec;

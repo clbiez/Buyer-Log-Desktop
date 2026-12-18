@@ -160,10 +160,10 @@ test('IAS Gemi Hat Bilgisi CP segmentine, Backlog parsiyeline ve harita kaydına
   const partials=cp[0]._logisticSegments.filter(s=>s.kind==='partial');
   assert.deepEqual(partials.map(s=>[s.importFile,s.seaRoute]).sort(),[['IMP-1','Ümit Burnu'],['IMP-2','']]);
   const records=flow.shipmentPartialsFromRows(cp,'cp');
-  assert.ok(records.some(r=>r.shipmentFile==='IMP-1'&&r.seaRoute==='Ümit Burnu'&&r.state==='transit'));
+  assert.ok(records.some(r=>r.shipmentFile==='IMP-1'&&r.seaRoute==='cape'&&r.state==='transit'));
   const backlog=parse.buildBacklogTemplateRows(orders,map,ov,{},[]);
   assert.ok(backlog.some(row=>row._partial&&row._partial.importFile==='IMP-1'&&row._partial.seaRoute==='Ümit Burnu'));
-  assert.ok(flow.shipmentPartialsFromRows(backlog,'backlog').some(r=>r.shipmentFile==='IMP-1'&&r.seaRoute==='Ümit Burnu'));
+  assert.ok(flow.shipmentPartialsFromRows(backlog,'backlog').some(r=>r.shipmentFile==='IMP-1'&&r.seaRoute==='cape'));
 });
 
 test('eski IAS anlık görüntüsü Gemi Hat Bilgisi’ni kaynak alanlarından aynı kuralla çözer',()=>{
@@ -189,6 +189,6 @@ test('okuma modeli Gemi Hat Bilgisi’ni taşır ve eski alan listesini reddeder
   const payload=flow.encodeReadModelRecords([cpRow({_logisticSegments:[segment({vesselName:'MSC AURORA',seaRoute:'Ümit Burnu'})]})],'cp',{sourceRevision:'r1'});
   const wire=JSON.parse(JSON.stringify(payload));
   const [rec]=flow.hydrateReadModelRecords(wire);
-  assert.equal(rec.seaRoute,'Ümit Burnu');
+  assert.equal(rec.seaRoute,'cape','harita kaydı yalnız rota türünü taşır');
   assert.throws(()=>flow.hydrateReadModelRecords({...wire,fields:wire.fields.filter(f=>f!=='seaRoute')}),/contract mismatch/);
 });
