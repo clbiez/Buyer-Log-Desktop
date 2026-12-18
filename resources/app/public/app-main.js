@@ -40763,7 +40763,7 @@ async function importSelectedKolPlmModels(button,{downloadFile=false,language=''
     created=kolLinkImportedColourVariants(created);
     if(created.length)kolRows=[...created,...kolRows];
     kolSelected=new Set([...created.map(row=>row.id),...decisions.approved.map(item=>item.target.id)]);
-    kolPlmJoinColourRowsToModels(kolPlmNewColourRowIds(created));
+    created=kolPlmFinalizeNewRows(created);
     saveKolRows();renderKol();renderCP();renderOrders();
     kolFabricCardsAfterImport([...created,...decisions.approved.map(item=>item.target)]);
     const teachable=translated.translationInfo?.reviewedMappings||[];
@@ -42169,15 +42169,12 @@ async function kolPlmListImportRun(button,config,{quietWhenEmpty=false}={}){
   const createInputs=[...plan.creates,...decisions.added.map(item=>item.parsed)];
   let created=createInputs.map(row=>{
     row.id=kolAllocRowId();row.img='';row.imgRef='';delete row._plmImportRow;row._plmValues=kolPlmValuesOf(row);
-    const next=kolPlmListApplyNewRowValues(kolApplyNewModelDefaults(migrateKolRow(row)),config.defaults,config.valuesById);
-    // Royalty/Hologram/FOB kuraldan hemen gelir (sürükle-bırak ve diğer PLM eklemeleriyle aynı).
-    kolApplyRulePricing(next);
-    return next;
+    return kolPlmListApplyNewRowValues(kolApplyNewModelDefaults(migrateKolRow(row)),config.defaults,config.valuesById);
   });
   created=kolLinkImportedColourVariants(created);
   if(created.length)kolRows=[...created,...kolRows];
   kolSelected=new Set([...created.map(row=>row.id),...decisions.approved.map(item=>item.target.id)]);
-  kolPlmJoinColourRowsToModels(kolPlmNewColourRowIds(created));
+  created=kolPlmFinalizeNewRows(created);
   saveKolRows();renderKol();renderCP();renderOrders();
   kolFabricCardsAfterImport([...created,...decisions.approved.map(item=>item.target)]);
   const teachable=translated.translationInfo?.reviewedMappings||[];
@@ -42273,11 +42270,10 @@ function kolPlmSyncBuildSummary(targetRows,parsedRows,fetchResult){
    işleminin kullandığı aynı mergeGroups yoluyla bağlanır. */
 function kolPlmSyncAddNewColours(newColours){
   if(!Array.isArray(newColours)||!newColours.length)return [];
-  let created=newColours.map(parsed=>{const row={...parsed};delete row._plmNewColour;row.id=kolAllocRowId();row.img='';row.imgRef='';delete row._plmImportRow;row._plmValues=kolPlmValuesOf(row);return kolApplyNewModelDefaults(migrateKolRow(row));});
+  // Hepsi mevcut bir modelin yeni rengidir; ortak son adım onları o modele bağlar.
+  const created=newColours.map(parsed=>{const row={...parsed,_plmNewColour:true};row.id=kolAllocRowId();row.img='';row.imgRef='';delete row._plmImportRow;row._plmValues=kolPlmValuesOf(row);return kolApplyNewModelDefaults(migrateKolRow(row));});
   kolRows=[...kolRows,...created];
-  kolPlmJoinColourRowsToModels(created.map(row=>row.id));
-  const ids=new Set(created.map(row=>row.id));
-  return kolRows.filter(row=>ids.has(row.id));
+  return kolPlmFinalizeNewRows(created);
 }
 /* Mevcut bir modelin yeni renk satırlarını o modelin renk grubuna bağlar.
    mergeGroups satırları KOPYALAR: çağıran, bu adımdan sonra eski satır
@@ -42306,6 +42302,26 @@ function kolPlmJoinColourRowsToModels(rowIds){
   });
 }
 function kolPlmNewColourRowIds(rows){return (rows||[]).filter(row=>row&&row._plmNewColour).map(row=>{delete row._plmNewColour;return row.id;});}
+/* PLM'den oluşturulan YENİ Koleksiyon satırlarının ortak son adımı (tek kural,
+   tek yer). PLM ID ile Ekle, PLM'de seçili modeller, PLM Excel, PLM Sync yeni
+   renk ve sürükle-bırak / PLM Kartı alt modeli buradan geçer; sonuç ekleme
+   yoluna bağlı değildir. Satırlar kolRows'a girdikten sonra, kayıttan önce:
+   1) mevcut modelin yeni rengi o modelin grubuna bağlanır (model değerleri oradan);
+   2) Royalty/Hologram/FOB kuraldan hemen hesaplanır — bağlamadan SONRA, devralınan
+      değerler üzerinde; ilk kayıt fiyatsız satır taşımaz.
+   mergeGroups satırları kopyaladığı için güncel satırlar (giriş sırasıyla) döner;
+   çağıran eski referansları bırakır. Güncellenen mevcut satırlar burada
+   yeniden fiyatlanmaz. */
+function kolPlmFinalizeNewRows(rows){
+  const list=(Array.isArray(rows)?rows:[]).filter(Boolean);
+  if(!list.length)return [];
+  kolPlmJoinColourRowsToModels(kolPlmNewColourRowIds(list));
+  const ids=new Set(list.map(row=>String(row.id))),live=new Map();
+  kolRows.forEach(row=>{if(row&&ids.has(String(row.id)))live.set(String(row.id),row);});
+  const finalRows=list.map(row=>live.get(String(row.id))).filter(Boolean);
+  finalRows.forEach(row=>kolApplyRulePricing(row));
+  return finalRows;
+}
 function kolPlmSyncStampStatus(targetRows,summary,{applied}){
   const now=new Date().toISOString();
   const changedIds=new Set(summary.changed.map(item=>item.target.id));
@@ -42620,8 +42636,9 @@ async function kolPlmSyncRun(mode,button,options={}){
   // Yalnız kullanıcının model model işaretlediği renkler eklenir (varsayılan: hiçbiri).
   const addedColours=kolPlmSyncAddNewColours(approved.colours);
   // PLM Excel importer'ıyla BİREBİR AYNI kayıt/çizim adımları — davranış
-  // farkı oluşmasın diye burada FAZLADAN bir adım (ör. fiyat kuralı
-  // yeniden hesaplama) eklenmez.
+  // farkı oluşmasın diye güncellenen mevcut satırlar için FAZLADAN bir adım
+  // (ör. fiyat kuralı yeniden hesaplama) eklenmez; yeni renk satırları her
+  // PLM eklemesindeki ortak son adımdan (kolPlmFinalizeNewRows) geçti.
   saveKolRows();renderKol();renderCP();renderOrders();
   kolFabricCardsAfterImport([...targetRows,...summary.changed.map(item=>item.target),...addedColours]);
   // Görseller alan yazımından SONRA çekilir: yazma hızlı ve geri alınabilir
@@ -42758,7 +42775,7 @@ async function importKolPlmExcelFile(file){
       delete pair.row._plmImage;delete pair.row._plmImportRow;
     }
     kolSelected=new Set([...created.map(row=>row.id),...decisions.approved.map(item=>item.target.id)]);
-    kolPlmJoinColourRowsToModels(kolPlmNewColourRowIds(created));
+    created=kolPlmFinalizeNewRows(created);
     saveKolRows();renderKol();renderCP();renderOrders();
     kolFabricCardsAfterImport([...created,...decisions.approved.map(item=>item.target)]);
     // Legacy test anchor: await kolPlmSaveApprovedTranslations(translationReview.mappings)

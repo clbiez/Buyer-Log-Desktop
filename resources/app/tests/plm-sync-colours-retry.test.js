@@ -76,8 +76,11 @@ test('Koleksiyon PLM Sync satır bazında eşler, PLM’de olmayan rengi hata sa
   assert.match(block, /parsed\._plmNewColour&&targetPlm\.has/);
   assert.match(app, /api\.mergeGroups\(kolRows,\[anchor\.id,\.\.\.ids\],anchor\.id\)/, 'yeni renk mevcut model grubuna bağlanır');
   // Excel, seçili ve liste içe aktarmaları da yeni renk satırını mevcut modele bağlar;
-  // satır referansları kullanıldıktan sonra, kayıttan hemen önce.
-  assert.equal((app.match(/kolPlmJoinColourRowsToModels\(kolPlmNewColourRowIds\(created\)\);\s*saveKolRows\(\);/g) || []).length, 3);
+  // satır referansları kullanıldıktan sonra, kayıttan hemen önce. Bağlama ortak
+  // son adımdadır (kolPlmFinalizeNewRows; bkz. plm-new-row-finalize.test.js).
+  assert.equal((app.match(/created=kolPlmFinalizeNewRows\(created\);\s*saveKolRows\(\);/g) || []).length, 3);
+  assert.match(app, /function kolPlmFinalizeNewRows\(rows\)\{[\s\S]{0,120}kolPlmJoinColourRowsToModels\(kolPlmNewColourRowIds\(list\)\);/);
+  assert.match(app, /const row=\{\.\.\.parsed,_plmNewColour:true\};[\s\S]{0,260}kolRows=\[\.\.\.kolRows,\.\.\.created\];\s*return kolPlmFinalizeNewRows\(created\);/, 'PLM Sync yeni renkleri de aynı adımla bağlanır');
   assert.match(app, /const addedColours=kolPlmSyncAddNewColours\(approved\.colours\);/, 'yalnız seçilen renkler eklenir');
   assert.match(app, /if\(!summary\.changed\.length&&!\(summary\.newColours\|\|\[\]\)\.length\)\{/);
 });
