@@ -36,6 +36,10 @@ jobs:
   publish:
     if: inputs.publish_approved == true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Release secrets live only in the main-only `release` environment.
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 45
     env:
       APPROVED_SOURCE_SHA: ${{ inputs.approved_source_sha }}
