@@ -14,7 +14,10 @@
  * Konum canlı GPS/AIS değildir: Handover + ülke/yükleme tipi yol süresi
  * kuralından hesaplanan operasyonel ilerlemedir. Aynı "Gemi Ad" taşıyan
  * parsiyeller aynı gemi + aynı rota ayağında tek araçta toplanır; gemi adı
- * yoksa yakın ilerlemedeki parsiyeller kümelenir.
+ * yoksa yakın ilerlemedeki parsiyeller kümelenir. Gemi Hat Bilgisi "Ümit Burnu"
+ * olan deniz parsiyeli Ümit Burnu koridorundan çizilir; aynı gemide çoğunluk
+ * kazanır. Gemi detayı gemiyi kullanıcının tarayıcısında VesselFinder
+ * aramasıyla açar; Buyer Log siteden veri okumaz.
  */
 
 const ROUTING=typeof module==='object'&&module.exports?require('./overview-flow-routes.js'):globalThis.BLOverviewFlowRoutes;
@@ -37,6 +40,7 @@ const FIELD_CANDIDATES=Object.freeze({
   shipmentFile:['İhracat Dosya No','İhracat Dosya Numarası','Export File No','Export File Number','Export File','İthalat Dosya No','İthalat Dosya Numarası','Import File No','Import File Number','Import File'],
   containerNo:['Konteyner No','Konteyner Numarası','Container No','Container Number'],
   vesselName:['Gemi Ad','Gemi Adı','Vessel Name','Ship Name'],
+  seaRoute:['Gemi Hat Bilgisi','Sea Route','Shipping Route'],
   model:['Model Adı','Model Name','Model','Style Name','Style'],
   plmId:['PLM ID','PLM Id','PLMID','Style ID','StyleId'],
   colourCode:['Renk Kod','Renk Kodu','Colour Code','Color Code'],
@@ -302,6 +306,20 @@ function backlogEnginePriority(row){
 }
 function backlogActionPriority(row){return actionPriorityCode(backlogEnginePriority(row));}
 function vesselKey(value){return norm(value);}
+/* Sefer kodu ayıklanmış gemi gövdesi adı. Yalnız VesselFinder araması için;
+   araç gruplama anahtarı (vesselKey) değişmez. IAS'ta ölçülen biçimler:
+   "AD / 123E", "AD ( 2W51R)", "AD - 2AB3CD1EF", "AD-123E", "AD V.A1234B", "AD AB123C". */
+function vesselHullName(value){
+  let s=clean(value).replace(/\s+/g,' ');if(!s)return '';
+  s=s.replace(/\s*\(.*$/,'').replace(/\s*\/.*$/,'').replace(/\s+-\s+.*$/,'').replace(/\s+V\.\s*\S+$/i,'').replace(/-(?=[A-Z0-9]*\d)[A-Z0-9]{3,9}$/i,'').trim();
+  const parts=s.split(' ');
+  while(parts.length>1&&/^(?=[A-Z0-9]*\d)[A-Z0-9]{3,9}$/i.test(parts[parts.length-1]))parts.pop();
+  return parts.join(' ');
+}
+const VESSELFINDER_SEARCH_URL='https://www.vesselfinder.com/vessels?name=';
+function vesselFinderUrl(value){const hull=vesselHullName(value);return hull?VESSELFINDER_SEARCH_URL+encodeURIComponent(hull):'';}
+/* IAS Gemi Hat Bilgisi: "Ümit Burnu" → cape, "Süveyş Kanalı" → suez; boş veya tanınmayan → ''. */
+function seaRouteKind(value){const s=norm(value);if(!s)return '';if(/umit burnu|good hope|\bcape\b/.test(s))return 'cape';if(/suveys|suez/.test(s))return 'suez';return '';}
 function orderKeyOf(rec){
   const order=norm(rec&&rec.orderCode);if(!order)return '';
   return order+'|'+norm(rec&&rec.model)+'|'+norm(rec&&rec.colourCode);
@@ -328,6 +346,7 @@ function normalizeRecord(row,source,index,resolver,deferPriority){
     shipmentFile:clean(partial&&partial.importFile||get(src,'shipmentFile')),
     containerNo:clean(partial&&partial.containerNo||get(src,'containerNo')),
     vesselName:clean(partial&&partial.vesselName||get(src,'vesselName')),
+    seaRoute:clean(partial&&partial.seaRoute||get(src,'seaRoute')),
     partialKind:partial?clean(partial.kind):'',
     partialNo:partial&&partial.partialNo!=null?partial.partialNo:null,
     sourceRow:partial&&partial.sourceRow!=null?partial.sourceRow:null,
@@ -411,7 +430,7 @@ function expandSourceRow(row,source,index,resolver,deferPriority){
     rec.basisDates=segment.basisDates&&typeof segment.basisDates==='object'?segment.basisDates:null;
     rec.eta=dateText(segment.arrival)||base.eta;
     rec.shipmentFile=clean(segment.importFile);rec.containerNo=clean(segment.containerNo);
-    rec.vesselName=clean(segment.vesselName);rec.vesselKey=vesselKey(rec.vesselName);
+    rec.vesselName=clean(segment.vesselName);rec.vesselKey=vesselKey(rec.vesselName);rec.seaRoute=clean(segment.seaRoute);
     rec.state=classifyState(rec.status,rec.mode,null,0);
     rec.id=partialIdentity(rec,segmentIndex);
     return rec;
@@ -432,7 +451,7 @@ function shipmentPartialsFromRows(rows,source){
    öncelik alanları istemcideki ortak CP öncelik dizinine bağlı olduğu için
    applyRecordPriority ile istemcide çözülür. */
 const READ_MODEL_VERSION=1;
-const READ_MODEL_RECORD_FIELDS=Object.freeze(['id','rowIndex','source','orderCode','shipmentFile','containerNo','vesselName','partialKind','partialNo','sourceRow',
+const READ_MODEL_RECORD_FIELDS=Object.freeze(['id','rowIndex','source','orderCode','shipmentFile','containerNo','vesselName','seaRoute','partialKind','partialNo','sourceRow',
   'model','plmId','colourCode','colour','season','mag','mmyg','line','category','license','buyer','buyingGroup','manufacturer','country','status','operationalStage',
   'mode','modeRaw','qty','eta','handover','exFactory','transitDays','priority','vesselKey','orderKey','state']);
 const READ_MODEL_PRIORITY_FIELDS=Object.freeze(['trackingTags','priorityTags','backlog']);
@@ -632,9 +651,13 @@ function routeLeg(mode,from,to,points){
   const pts=(points||[]).map(p=>({lon:Number(p.lon),lat:Number(p.lat)}));
   return {mode,from,to,points:pts,key:mode+':'+(pts.length?pointKey(pts[0])+'>'+pointKey(pts[pts.length-1]):'')+'#'+pts.length};
 }
-function routeLegsFor(countryValue,mode){
+function routeLegsFor(countryValue,mode,seaRoute){
   const origin=countryCoordinate(countryValue);if(!origin||origin.name===ISTANBUL.name)return [];
-  if(mode==='sea'){const sea=seaRouteCoordinates(countryValue);return sea.length>1?[routeLeg('sea',origin.name,ISTANBUL.name,sea)]:[];}
+  if(mode==='sea'){
+    const cape=seaRouteKind(seaRoute)==='cape'?ROUTING.capeSea(origin.name):[];
+    if(cape.length>1){const leg=routeLeg('sea',origin.name,ISTANBUL.name,cape);leg.seaRoute='cape';return [leg];}
+    const sea=seaRouteCoordinates(countryValue);return sea.length>1?[routeLeg('sea',origin.name,ISTANBUL.name,sea)]:[];
+  }
   if(mode==='sea-air'){
     const colombo=usesColomboTransit(countryValue,mode),sea=colombo?colomboSeaCoordinates(countryValue):seaAirRouteCoordinates(countryValue);
     if(sea.length<2)return [];
@@ -715,15 +738,31 @@ function pointAlongLeg(leg,progress){
 /* Parsiyelin rota ayağı ve ayak içi ilerlemesi. Tek ayaklı rotada toplam
    ilerlemenin aynısıdır; Gemi+Uçak'ta toplam yol süresi deniz ayağı +
    SEA_AIR_AIR_LEG_DAYS hava ayağı olarak bölünür. */
-function transitPlacement(rec,rules,now){
-  const legs=routeLegsFor(rec&&rec.country,rec&&rec.mode);if(!legs.length)return null;
+function transitPlacement(rec,rules,now,seaRoute){
+  const route=seaRoute===undefined?rec&&rec.seaRoute:seaRoute,legs=routeLegsFor(rec&&rec.country,rec&&rec.mode,route);if(!legs.length)return null;
   const meta=recordRouteProgress(rec,rules,now);let legIndex=0,legProgress=meta.progress;
   if(legs.length>1&&meta.known){
     const airDays=Math.min(SEA_AIR_AIR_LEG_DAYS,meta.leadDays/2),seaDays=Math.max(.5,meta.leadDays-airDays);
     if(meta.elapsedDays<seaDays)legProgress=meta.elapsedDays/seaDays;
     else {legIndex=1;legProgress=Math.min(1,(meta.elapsedDays-seaDays)/Math.max(.5,airDays));}
   }
-  return {rec,legs,legIndex,leg:legs[legIndex],legProgress:Math.max(0,Math.min(1,legProgress)),meta};
+  return {rec,legs,legIndex,leg:legs[legIndex],legProgress:Math.max(0,Math.min(1,legProgress)),meta,seaRoute:legs[legIndex].seaRoute||''};
+}
+/* Aynı gemi tek koridorda çizilir: IAS aynı gemi-sefer için iki rota yazabiliyor
+   (Aralık 2026 IAS örnekleri: rotası dolu 111 gemi-seferin 15'i, 347'nin 67'si). Yoldaki deniz parsiyellerinde
+   Gemi Hat Bilgisi çoğunluğu kazanır; eşitlikte bugünkü Süveyş koridoru. Ümit
+   Burnu varyantı olmayan çıkışların (ör. Mısır, Akdeniz rotası) oyu sayılmaz. */
+function vesselSeaRoutes(records){
+  const counts=new Map(),out=new Map(),capeOrigins=new Map();
+  (records||[]).forEach(rec=>{
+    if(!rec||rec.state!=='transit'||rec.mode!=='sea'||!rec.vesselKey||!rec.origin)return;
+    const kind=seaRouteKind(rec.seaRoute);if(!kind)return;
+    let capable=capeOrigins.get(rec.origin.name);if(capable===undefined){capable=ROUTING.capeSea(rec.origin.name).length>1;capeOrigins.set(rec.origin.name,capable);}
+    if(!capable)return;
+    const count=counts.get(rec.vesselKey)||{cape:0,suez:0};count[kind]++;counts.set(rec.vesselKey,count);
+  });
+  counts.forEach((count,key)=>out.set(key,count.cape>count.suez?'cape':'suez'));
+  return out;
 }
 function makeVehicle(leg,items,vessel){
   const records=items.map(p=>p.rec),mean=list=>list.length?list.reduce((a,b)=>a+b,0)/list.length:null;
@@ -735,7 +774,7 @@ function makeVehicle(leg,items,vessel){
   const first=[...items].sort((a,b)=>a.rec.id<b.rec.id?-1:a.rec.id>b.rec.id?1:0)[0];
   return {
     id:'veh:'+leg.key+'|'+(vessel?'v:'+vessel.key:'p:'+first.rec.id),leg,legKey:leg.key,mode:leg.mode,
-    vesselName:vessel?vessel.name:'',vesselKey:vessel?vessel.key:'',progress,geo:pointAlongLeg(leg,progress),records,
+    vesselName:vessel?vessel.name:'',vesselKey:vessel?vessel.key:'',seaRoute:first.seaRoute||'',progress,geo:pointAlongLeg(leg,progress),records,
     qty:records.reduce((sum,r)=>sum+(Number(r.qty)||0),0),elapsedDays:elapsed.length?mean(elapsed):null,elapsedCount:elapsed.length,
     leadDays:mean(items.map(p=>p.meta.leadDays)),known:items.some(p=>p.meta.known),
     origins:[...new Set(records.map(r=>r.origin&&r.origin.name).filter(Boolean))],
@@ -774,11 +813,11 @@ const ARRIVAL_STAGES=Object.freeze(['AWAITING_RETAIL_TRANSFER','CUSTOMS','IN_WAR
 const ORIGIN_STAGES=Object.freeze(['PRODUCTION','LOADING']);
 function buildFlowModel(records,options){
   const opts=options||{},rules=opts.rules||[],now=opts.now==null?Date.now():opts.now;
-  const origins=new Map(),arrival={key:'arrival:istanbul',kind:'arrival',location:ISTANBUL,records:[],stages:new Map()},placements=[],unplaced=[];
+  const origins=new Map(),arrival={key:'arrival:istanbul',kind:'arrival',location:ISTANBUL,records:[],stages:new Map()},placements=[],unplaced=[],vesselRoutes=vesselSeaRoutes(records);
   (records||[]).forEach(rec=>{
     const stage=rec.operationalStage||operationalStage(rec.status);
     if(rec.state==='arrived'){arrival.records.push(rec);if(ARRIVAL_STAGES.includes(stage)){if(!arrival.stages.has(stage))arrival.stages.set(stage,[]);arrival.stages.get(stage).push(rec);}return;}
-    if(rec.state==='transit'){const placement=rec.origin?transitPlacement(rec,rules,now):null;if(placement)placements.push(placement);else unplaced.push(rec);return;}
+    if(rec.state==='transit'){const placement=rec.origin?transitPlacement(rec,rules,now,rec.vesselKey&&vesselRoutes.has(rec.vesselKey)?vesselRoutes.get(rec.vesselKey):rec.seaRoute):null;if(placement)placements.push(placement);else unplaced.push(rec);return;}
     if(!rec.origin){unplaced.push(rec);return;}
     const key='origin:'+rec.origin.name;if(!origins.has(key))origins.set(key,{key,kind:'origin',location:rec.origin,records:[],stages:new Map()});
     const bundle=origins.get(key);bundle.records.push(rec);if(ORIGIN_STAGES.includes(stage)){if(!bundle.stages.has(stage))bundle.stages.set(stage,[]);bundle.stages.get(stage).push(rec);}
@@ -1029,7 +1068,7 @@ if(typeof document==='undefined'){
     normalizeRecord,applyRecordPriority,expandSourceRow,shipmentPartialsFromRows,encodeReadModelRecords,hydrateReadModelRecords,readModelPayloadValid,READ_MODEL_RECORD_FIELDS,READ_MODEL_VERSION,projectBacklogMapRows,resolveMapDetailRecords,partialIdentity,recordKey,dedupeRecords,aggregateRecords,uniqueValues,
     parseDateMs,resolveRecordTransitDays,recordRouteProgress,distancePointToSegment,distanceToPolyline,decodeWorldTopology,
     seaRouteCoordinates,seaAirRouteCoordinates,colomboSeaCoordinates,usesColomboTransit,routeLegsFor,routeEdges,routeCorridorKey,pointAlongLeg,
-    transitPlacement,groupTransitPlacements,buildFlowModel,resolveSymbolCollisions,clusterVehicleSymbols,vehicleClusterDistanceForZoom,routeRecordGroups,routeTransportModes,globeDragDelta,pickHit,routeHighlightEdges,
+    transitPlacement,vesselSeaRoutes,vesselHullName,vesselFinderUrl,seaRouteKind,groupTransitPlacements,buildFlowModel,resolveSymbolCollisions,clusterVehicleSymbols,vehicleClusterDistanceForZoom,routeRecordGroups,routeTransportModes,globeDragDelta,pickHit,routeHighlightEdges,
     normalizeQuickFilterItems,quickFilterMatch,normalizeFilters,createPanelFilter,FILTER_KEYS,priorityTagSummary,
     MAP_ENGINES,EARTH_LAYER_KEYS,normalizeEarthPrefs,viewportFrom2d,view2dFromViewport,viewportFrom3d,view3dFromViewport,heightForSpan,spanForHeight,hitIdentity,edgeSamples,geoInterpolate};
 }
@@ -1906,6 +1945,7 @@ function showTooltip(hit,event){
     lines.push(Math.round(v.progress*100)+'% '+L('ayak ilerlemesi','leg progress')+(v.elapsedDays!=null&&v.leadDays!=null?' · '+Math.floor(v.elapsedDays)+' / '+Math.round(v.leadDays)+' '+L('gün','days'):''));
     if(v.overdue)lines.push(L('Ortalama yol süresi doldu; sevkiyat hâlâ yolda statüsünde.','Average transit time elapsed; shipment is still marked in transit.'));
     if(v.vesselName)lines.push(L('Gemi','Vessel')+': '+v.vesselName);
+    if(v.seaRoute==='cape')lines.push(L('Rota: Ümit Burnu','Route: Cape of Good Hope'));
     summaryRecords=v.records;mode=v.mode;progress=v.progress;critical=v.critical;
   }else if(hit.type==='route'){
     const edge=hit.edge;title=edgeTitle(edge);
@@ -2048,7 +2088,7 @@ function drawerDetailState(title,subtitle,kind){
   drawer.classList.add('is-open');drawer.setAttribute('aria-hidden','false');drawer.querySelector('[data-gf-drawer-close]')?.addEventListener('click',closeDrawer);
   if(flowMotionAllowed())window.BLMotionPlus?.play?.('overlay',drawer);
 }
-async function openRecordsDrawer(title,records,subtitle){
+async function openRecordsDrawer(title,records,subtitle,options){
   const generation=++detailRequestGeneration;detailRequestAbort?.abort();detailRequestAbort=null;
   let rows=(records||[]).filter(Boolean);if(!rows.length)return;
   if(rows.some(record=>record.source==='backlog'&&record.raw?._flowThin===1)){
@@ -2062,7 +2102,10 @@ async function openRecordsDrawer(title,records,subtitle){
   }
   if(window.BLDetailDrawer&&typeof window.BLDetailDrawer.open==='function'){
     const actions=rows.length===1?[{label:L('Kaynakta Aç','Open source'),run:()=>jumpToSource(rows[0])}]:[];
-    window.BLDetailDrawer.open({storageKey:'overview.globalFlow.detail',pageScope:'overview.globalFlow',moduleId:'cp',source:'global-flow',tableSetup:'cp',title,subtitle:subtitle||'',rows:cpDetailRows(rows),columns:detailContextColumns(),images:true,fileName:'Global_Flow_'+title,actions,note:L('Araç konumu canlı GPS/AIS değildir; parsiyel Handover tarihi ve ülke/yükleme yol süresi kuralından hesaplanan operasyonel ilerlemedir. Aynı Gemi Ad taşıyan parsiyeller tek araçta gösterilir.','Vehicle position is not live GPS/AIS; it is operational progress calculated from the partial Handover date and the country/transport lead-time rule. Partials with the same vessel name are shown as one vehicle.')});return;
+    // Canlı konum kullanıcının tarayıcısında, VesselFinder'ın kendi sayfasında görülür; Buyer Log siteden veri okumaz.
+    const vesselUrl=options&&options.vesselUrl||'';
+    if(vesselUrl)actions.push({label:L('VesselFinder’da Aç','Open in VesselFinder'),run:()=>{window.open(vesselUrl,'_blank','noopener,noreferrer');}});
+    window.BLDetailDrawer.open({storageKey:'overview.globalFlow.detail',pageScope:'overview.globalFlow',moduleId:'cp',source:'global-flow',tableSetup:'cp',title,subtitle:subtitle||'',rows:cpDetailRows(rows),columns:detailContextColumns(),images:true,fileName:'Global_Flow_'+title,actions,note:L('Araç konumu canlı GPS/AIS değildir; parsiyel Handover tarihi ve ülke/yükleme yol süresi kuralından hesaplanan operasyonel ilerlemedir. Aynı Gemi Ad taşıyan parsiyeller tek araçta gösterilir; Gemi Hat Bilgisi Ümit Burnu olan gemi Ümit Burnu koridorunda çizilir. Gemiyi VesselFinder’da açarak canlı konumuna sitede bakabilirsiniz.','Vehicle position is not live GPS/AIS; it is operational progress calculated from the partial Handover date and the country/transport lead-time rule. Partials with the same vessel name are shown as one vehicle; a vessel whose route is the Cape of Good Hope is drawn on the Cape corridor. Open the vessel in VesselFinder to see its live position on that site.')});return;
   }
   const drawer=$('globalFlowDrawer');if(!drawer)return;drawer.innerHTML='<div class="gfDrawerHead"><div><b>'+esc(title)+'</b><span>'+esc(subtitle||'')+'</span></div><button type="button" data-gf-drawer-close>×</button></div><div class="gfDrawerBody"><div class="gfDrawerTableWrap"><table class="gfDrawerTable"><thead><tr><th>'+esc(L('Sipariş','Order'))+'</th><th>'+esc(L('Parsiyel','Partial'))+'</th><th>'+esc(L('Model','Model'))+'</th><th>'+esc(L('Statü','Status'))+'</th><th>'+esc(L('Adet','Qty'))+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.orderCode||'—')+'</td><td>'+esc(partialLabel(r))+'</td><td>'+esc(r.model||'—')+'</td><td>'+esc(r.status||'—')+'</td><td class="num">'+nf().format(r.qty||0)+'</td></tr>').join('')+'</tbody></table></div></div>';
   drawer.classList.add('is-open');drawer.setAttribute('aria-hidden','false');drawer.querySelector('[data-gf-drawer-close]')?.addEventListener('click',closeDrawer);
@@ -2084,12 +2127,12 @@ function openRouteChoice(edge,records){
 function openHitDetail(hit){
   if(!hit)return;
   if(hit.type==='vehicleCluster'){openRecordsDrawer(L('Gruplanmış araçlar','Grouped vehicles')+' · '+hit.cluster.vehicles.length,hit.records,L('Yakınlaştırarak tekil araçlara ayrıştırabilirsin.','Zoom in to separate individual vehicles.'));return;}
-  if(hit.type==='vehicle'){const v=hit.vehicle,title=v.vesselName||(v.files.length===1?v.files[0]:L('Gruplanmış sevkiyatlar','Grouped shipments')+' · '+v.files.length);openRecordsDrawer(title,v.records,modeLabel(v.mode)+' · '+v.leg.from+' → '+v.leg.to+' · '+Math.round(v.progress*100)+'%');return;}
+  if(hit.type==='vehicle'){const v=hit.vehicle,title=v.vesselName||(v.files.length===1?v.files[0]:L('Gruplanmış sevkiyatlar','Grouped shipments')+' · '+v.files.length);openRecordsDrawer(title,v.records,modeLabel(v.mode)+' · '+v.leg.from+' → '+v.leg.to+' · '+Math.round(v.progress*100)+'%',{vesselUrl:vesselFinderUrl(v.vesselName)});return;}
   if(hit.type==='route'){openRouteChoice(hit.edge,hit.records);return;}
   if(hit.type==='stage'){openRecordsDrawer(stageLabel(hit.stage),hit.records,hit.nodeKey==='arrival:istanbul'?ISTANBUL.name:'');return;}
   if(hit.type==='node'){openRecordsDrawer(hit.bundle.kind==='arrival'?ISTANBUL.name:hit.bundle.location.name,hit.records,L('Operasyon durumları','Operational stages'));return;}
   if(hit.type==='hub'){openRecordsDrawer(hitTitle(hit),hit.records,L('Bu noktadan geçen yoldaki parsiyeller','Partials in transit via this point'));return;}
-  if(hit.type==='shipment'){const p=hit.placement;openRecordsDrawer(hitTitle(hit),[hit.rec],p?modeLabel(p.leg.mode)+' · '+p.leg.from+' → '+p.leg.to+' · '+Math.round(p.meta.progress*100)+'%':'');return;}
+  if(hit.type==='shipment'){const p=hit.placement;openRecordsDrawer(hitTitle(hit),[hit.rec],p?modeLabel(p.leg.mode)+' · '+p.leg.from+' → '+p.leg.to+' · '+Math.round(p.meta.progress*100)+'%':'',{vesselUrl:p&&p.leg.mode==='sea'?vesselFinderUrl(hit.rec.vesselName):''});return;}
   if(hit.type==='cluster')openRecordsDrawer(hitTitle(hit),hit.records,L('Kümelenmiş araçlar','Clustered vehicles'));
 }
 function hitTitle(hit){
