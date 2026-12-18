@@ -456,6 +456,11 @@ const READ_MODEL_RECORD_FIELDS=Object.freeze(['id','rowIndex','source','orderCod
   'model','plmId','colourCode','colour','season','mag','mmyg','line','category','license','buyer','buyingGroup','manufacturer','country','status','operationalStage',
   'mode','modeRaw','qty','eta','handover','exFactory','transitDays','priority','vesselKey','orderKey','state']);
 const READ_MODEL_PRIORITY_FIELDS=Object.freeze(['trackingTags','priorityTags','backlog']);
+/* Hidrasyon kaydı hızlı (fast-properties) bir şablondan kopyalanır. Boş nesneye
+   anahtarlı atama döngüsü kaydı V8 sözlük kipine düşürüyordu; her yeni alan sözlük
+   kapasitesini büyütüp (44. özellikte 64→128) bellek ve erişim maliyetini artırıyordu.
+   Anahtarlar, sıraları ve değerler aynıdır. */
+const READ_MODEL_RECORD_TEMPLATE=JSON.parse(JSON.stringify(Object.fromEntries(READ_MODEL_RECORD_FIELDS.map(field=>[field,null]))));
 function encodeReadModelRecords(rows,source,meta){
   const resolver=createFieldResolver(source),out=[];
   (Array.isArray(rows)?rows:[]).forEach((row,index)=>{
@@ -476,7 +481,7 @@ function hydrateReadModelRecords(payload){
   if(!readModelPayloadValid(payload))throw new Error('Harita okuma modeli sözleşmesi uyumsuz. / Map read model contract mismatch.');
   const width=READ_MODEL_RECORD_FIELDS.length,origins=new Map(),revision=payload.sourceRevision,thin=payload.source==='backlog';
   return payload.rows.map(values=>{
-    const rec={};
+    const rec={...READ_MODEL_RECORD_TEMPLATE};
     for(let i=0;i<width;i++)rec[READ_MODEL_RECORD_FIELDS[i]]=values[i];
     let origin=origins.get(rec.country);if(origin===undefined){origin=countryCoordinate(rec.country);origins.set(rec.country,origin);}
     rec.origin=origin?{...origin}:null;
