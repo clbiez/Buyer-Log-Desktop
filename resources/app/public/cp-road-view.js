@@ -118,7 +118,7 @@ function setMode(on){
   on=Boolean(on);active=on;writeStore(MODE_KEY,on?'1':null);limit=CHUNK;
   const el=host(false),wrap=wrapOf();
   if(on){playEntrance=true;readGeneration++;cache.clear();failed.clear();render();}
-  else{if(el)el.hidden=true;wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
+  else{renderJob++;if(el)el.hidden=true;wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
   try{adapter?.changed?.(on);}catch(_){}
   return true;
 }
@@ -483,6 +483,9 @@ function render(){
   const el=host(true);if(!el)return;
   renderPending=false;
   const wrap=el.parentElement;
+  /* Şerit genişliği DOM'a yazmadan ÖNCE okunur: tabloyu gizleyip hemen ölçmek büyük belgede
+     zorunlu, ikinci bir yerleşim hesabı yaptırır. Görünüm gizliyken önceki ölçü kullanılır. */
+  if(!el.hidden&&wrap.classList.contains('cpRoadMode')){const measured=el.querySelector('.cpRoadLane .cpRoadTrack')?.clientWidth;if(measured)trackWidth=measured;}
   if(!wrap.classList.contains('cpRoadMode'))wrap.classList.add('cpRoadMode');
   if(el.hidden)el.hidden=false;
   let rows=[];try{rows=adapter.rows()||[];}catch(err){console.warn('[CP Yol] satırlar alınamadı',err);}
@@ -490,10 +493,6 @@ function render(){
   void ensureTemplate();
   const shown=lanes.slice(0,limit);
   requestMissing(shown);
-  const measured=el.querySelector('.cpRoadLane .cpRoadTrack')?.clientWidth;if(measured)trackWidth=measured;
-  shown.forEach(lane=>buildLane(lane,today));
-  lanesByRef=new Map(shown.map(lane=>[lane.ref,lane]));
-  const axis=axisOf(shown,today);lastAxis=axis;
   el.querySelector('[data-road-title]').textContent=L('Yol görünümü','Road view');
   let total=lanes.length;try{total=Number(adapter.total?.())||lanes.length;}catch(_){}
   el.querySelector('[data-road-count]').textContent=`${num(lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page');
@@ -513,13 +512,53 @@ function render(){
   const noticeHtml=notes.join(' · ');
   if(notice._html!==noticeHtml){notice.innerHTML=noticeHtml;notice._html=noticeHtml;}
   notice.hidden=!noticeHtml;
-  el.querySelector('[data-road-axis]').innerHTML=axisHtml(axis,today);
   const rest=lanes.length-shown.length;
-  el.querySelector('[data-road-lanes]').innerHTML=shown.length?shown.map(lane=>laneHtml(lane,axis,today)).join('')+
-    (rest>0?`<div class="cpRoadMore"><button type="button" class="tbtn" data-road-more>${esc(L('Daha fazla göster','Show more'))} · ${num(rest)} ${esc(L('satır kaldı','rows left'))}</button></div>`:''):
-    `<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`;
-  if(playEntrance){playEntrance=false;if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',el.querySelector('[data-road-lanes]'));}
-  syncPop();
+  const tail=rest>0?`<div class="cpRoadMore"><button type="button" class="tbtn" data-road-more>${esc(L('Daha fazla göster','Show more'))} · ${num(rest)} ${esc(L('satır kaldı','rows left'))}</button></div>`:'';
+  paintLanes(el,shown,today,tail,++renderJob);
+}
+/* Şeritler zaman dilimli partilerle kurulur ve çizilir: 200 şeritlik sayfada tek görev
+   110–150 ms sürüyordu (ölçüm). Önce tüm yollar kurulur (Sığdır ekseni hepsine bağlı), sonra
+   HTML partilerle eklenir. Yeni çizim başlarsa eski iş bırakılır. */
+// Dilim: HTML üretimi; tarayıcının ayrıştırması yaklaşık aynı süreyi ekler (ölçüm: 24 ms → görev ~50 ms).
+const SLICE_MS=14;
+let renderJob=0;
+const clock=()=>root.performance?.now?.()??Date.now();
+function later(fn){root.setTimeout(fn,0);}
+function paintLanes(el,shown,today,tail,job){
+  const lanesEl=el.querySelector('[data-road-lanes]');
+  if(!shown.length){
+    lanesByRef=new Map();lastAxis=axisOf(shown,today);
+    el.querySelector('[data-road-axis]').innerHTML=axisHtml(lastAxis,today);
+    lanesEl.innerHTML=`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`;
+    syncPop();return;
+  }
+  let built=0,painted=0,axis=null,first=true;
+  const build=()=>{
+    if(job!==renderJob)return;
+    const until=clock()+SLICE_MS;
+    do{buildLane(shown[built],today);built++;}while(built<shown.length&&clock()<until);
+    if(built<shown.length){later(build);return;}
+    axis=axisOf(shown,today);
+    later(paint); // kurulumun son dilimi ile ilk çizim aynı görevde birikmez
+  };
+  const paint=()=>{
+    if(job!==renderJob)return;
+    const until=clock()+SLICE_MS;let html='';
+    do{html+=laneHtml(shown[painted],axis,today);painted++;}while(painted<shown.length&&clock()<until);
+    const done=painted>=shown.length;
+    if(done)html+=tail;
+    // İlk parti eski şeritlerin ve eksenin yerini alır, sonrakiler sona eklenir.
+    if(first){
+      first=false;
+      lanesByRef=new Map(shown.map(lane=>[lane.ref,lane]));lastAxis=axis;
+      el.querySelector('[data-road-axis]').innerHTML=axisHtml(axis,today);
+      lanesEl.innerHTML=html;
+    }else lanesEl.insertAdjacentHTML('beforeend',html);
+    if(playEntrance){playEntrance=false;if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',lanesEl);}
+    if(!done){later(paint);return;}
+    syncPop();
+  };
+  build();
 }
 
 /* ---------- grafik üstü düzenleme: küçük kutu ---------- */

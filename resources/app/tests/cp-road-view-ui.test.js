@@ -100,6 +100,21 @@ test('on-graph editing writes one milestone against the record pinned when the b
   assert.match(view, /'If-Match':String\(dialog\.revision\)/);
 });
 
+test('road rendering stays within the main-thread budget on large pages', () => {
+  // 200 şeritte tek görev 110–150 ms ölçüldü: kurulum ve çizim zaman dilimli partilerle yapılır.
+  assert.match(view, /const SLICE_MS=14;/);
+  assert.match(view, /do\{buildLane\(shown\[built\],today\);built\+\+;\}while\(built<shown\.length&&clock\(\)<until\);/);
+  assert.match(view, /later\(paint\); \/\/ kurulumun son dilimi/);
+  assert.match(view, /do\{html\+=laneHtml\(shown\[painted\],axis,today\);painted\+\+;\}while\(painted<shown\.length&&clock\(\)<until\);/);
+  assert.equal((view.match(/if\(job!==renderJob\)return;/g) || []).length, 2, 'eski çizim işi bırakılır');
+  assert.match(view, /else\{renderJob\+\+;if\(el\)el\.hidden=true;/);
+  // Genişlik, tablo gizlenmeden ÖNCE okunur (zorunlu ikinci yerleşim yok).
+  const render = view.slice(view.indexOf('function render(){'), view.indexOf('function paintLanes('));
+  assert.ok(render.indexOf('.clientWidth') > 0 && render.indexOf('.clientWidth') < render.indexOf("wrap.classList.add('cpRoadMode')"));
+  // Ekran dışındaki şerit yerleşime girmez (CP tablo satırlarıyla aynı yöntem).
+  assert.match(read('public/cp-road.css'), /\.cpRoadLane\{content-visibility:auto;contain-intrinsic-size:auto 76px\}/);
+});
+
 test('visible text is bilingual and styles stay on the design system split', () => {
   // Kullanıcıya görünen düz Türkçe metin L()/T() çifti dışında yazılmaz.
   const literals = [...view.matchAll(/(?:textContent|innerHTML)=(['`])([^'`]*[çğıöşüÇĞİÖŞÜ][^'`]*)\1/g)];

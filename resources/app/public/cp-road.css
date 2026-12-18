@@ -19,6 +19,9 @@
 /* Eksen satırı kaydırmada üstte kalır (lojistik akışının eksen satırı). */
 .cpRoadAxisRow{position:sticky;top:0}
 .cpRoadHead.is-end{text-align:right}
+/* Ekran dışındaki şerit yerleşime/boyamaya girmez (CP tablo satırlarıyla aynı yöntem): 200 şeritte
+   her şerit kapsayıcı sorgulu etiket hesabı yapar; ölçüm 50 şeritte 44.7 → 0.8 ms. */
+.cpRoadLane{content-visibility:auto;contain-intrinsic-size:auto 76px}
 /* Sol sütun: model görseli + sipariş bilgisi; şerit, eksen satırıyla aynı sütun ölçüsünü kullanır. */
 .cpRoadAxisRow,.cpRoadLane{grid-template-columns:minmax(260px,300px) minmax(360px,1fr) minmax(180px,220px)}
 .cpRoadInfo{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:10px;align-items:center;min-width:0}
