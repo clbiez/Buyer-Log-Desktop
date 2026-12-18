@@ -311,6 +311,17 @@ Kartın altına iki bölüm eklenir; ikisi de yalnız gösterir, PLM'e yazmaz.
   denetlenir. Kütüphane/grafik "onaylı" değerleri bilinmediğinden
   `server/lib/plm-bom-check.js` → `APPROVAL = {}`; Y5/Y6 bu tanımlanana kadar
   doğrulanamadı döner.
+- **CP BOM Kontrol penceresi** — `public/bom-control.js`, kural katmanı motorun 3.
+  bölümü. Yalnız kumaş (Material) ve süsleme (Embellishment) dışındaki kalemler
+  (`isCheckedItem`; sunucu `/api/plm-sync/bom/control` yükünü aynı süzgeçle daraltır ve
+  kalem görselini yalnız doğrulanmış PLM ek adresiyse ve yanıtta kalem başına bir kez
+  verir — `bomControlModels`). `itemMatrix` modeller
+  arası kuralları her grupta (varsayılan: kategori = Ürün Klasman) ayrı çalıştırır;
+  `evaluateRules` kullanıcının kalem kurallarıdır (`only` / `except` / `require` /
+  `forbid`, alan + değerler; boş değer "(Boş)"). Gruplama ve kural alanları ortak alan
+  sözlüğündendir. İşaret, gruplama ve kurallar kişiseldir, hesapla senkron
+  `lcw.cp.bomControl.v1` altında; eski sürüm alanları korunur. Gerçek uygulama kabulü:
+  `scripts/bom-control-ui-acceptance.js`.
 
 ## 7 · HTTP route'ları (plm-data-routes.js, hepsi `requireArea('koleksiyon')`)
 
