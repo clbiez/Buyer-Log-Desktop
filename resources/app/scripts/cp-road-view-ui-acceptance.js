@@ -4,6 +4,9 @@
  * Doğrulanan: Tablo/Rapor/Yol geçişi; lojistik akışı biçiminde şerit (kare düğüm, noktalı
  * plan, süreç başına renk); grafik üstü kutu: ekle, taşa tıkla, yolda boş yere tıkla, sürükle;
  * yalnız düzenlenen taşın yazılması, eşzamanlı kayıtta çakışma ve korunma, T&A şablonu, EN dili.
+ * 2026-12-19: kaydırmada sabit üst çubuk/eksen; sağ sütunda tablonun STATUS'u; Sütunlar kutusu
+ * (özet alanları, tablo başlık filtresi ve sıralaması); PLM numune seçeneği; işaretsiz şablon
+ * satırının kapalı ofseti; kişisel checklist'in T&A kuralıyla yolda taş olması ve işaretlenmesi.
  * Kullanım: node scripts/cp-road-view-ui-acceptance.js [ekran-görüntüsü.png]
  */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
@@ -152,7 +155,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   let saved=await read();
   assert.equal(saved.inspection.status,'failed');assert.equal(saved.inspection.note,'AQL 2.5 — ölçü');assert.ok(saved.inspection.byName?.length>0);
   await page.waitForFunction(sel=>document.querySelector(sel+' [data-road-node="inspection"].is-late'),laneSel(ref));
-  await page.waitForFunction(sel=>document.querySelector(sel+' .cpRoadResult strong.is-late'),laneSel(ref));
+  await page.waitForFunction(sel=>document.querySelector(sel+' .cpRoadResult small.is-late')&&document.querySelector(sel).classList.contains('is-late'),laneSel(ref));
 
   // 2) Yolda boş yere tıkla → o tarihte ekle → Dummy PO; tarih elle OPD öncesine yazılır.
   const spot=await page.evaluate(sel=>{
@@ -254,6 +257,142 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.equal(tpl.example,false);assert.deepEqual(tpl.template.items.pps,{anchor:'exFactory',offset:-25});
   await page.waitForFunction(()=>!/örnek T&A/.test(document.querySelector('[data-road-notice]').textContent));
 
+  const settle=()=>page.waitForFunction(()=>document.querySelectorAll('.cpRoadLane').length===new Set(tableRangeVisibleRows('cp').map(row=>lineKeyOfRow(row))).size&&[...document.querySelectorAll('.cpRoadLane')].every((el,i)=>el.dataset.roadRef===lineKeyOfRow(tableRangeVisibleRows('cp').filter((r,j,a)=>a.findIndex(x=>lineKeyOfRow(x)===lineKeyOfRow(r))===j)[i])),null,{timeout:20000});
+  // Kaydırmada üst çubuk ve eksen görünür kalır; düğmeler tıklanabilir.
+  const sticky=await page.evaluate(async()=>{
+    const host=document.querySelector('[data-cp-road-view]'),bar=host.querySelector('.cpRoadBar'),axis=host.querySelector('.cpRoadAxisRow'),cols=host.querySelector('[data-road-columns]');
+    host.scrollTop=host.scrollHeight;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const h=host.getBoundingClientRect(),b=bar.getBoundingClientRect(),a=axis.getBoundingClientRect(),c=cols.getBoundingClientRect();
+    const out={scrolled:host.scrollTop,barTop:Math.round(b.top-h.top),axisBelowBar:a.top>=b.bottom-1,colsHit:document.elementFromPoint(c.left+c.width/2,c.top+c.height/2)?.closest('[data-road-columns]')===cols};
+    host.scrollTop=0;return out;
+  });
+  assert.ok(sticky.scrolled>0&&Math.abs(sticky.barTop)<=1&&sticky.axisBelowBar&&sticky.colsHit,'üst çubuk ve eksen kaydırmada görünür: '+JSON.stringify(sticky));
+
+  // Sağ sütun: tablonun STATUS hücresi (aynı metin, aynı başlık).
+  const statuses=await page.evaluate(()=>{const col=COLS_BY_TABLE.cp.find(c=>c.k==='STATUS');return [...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);return {key:document.querySelector('.cpRoadHead.is-end').textContent,label:tableColumnLabel('cp',col),road:[...lane.querySelectorAll('.cpRoadStatus .badge')].map(b=>b.textContent.replace(/\s+/g,' ').trim()).join(' | '),table:cellPlainText(col,row,null)};});});
+  assert.ok(statuses.length>0&&statuses.every(s=>s.key===s.label&&s.road&&s.road===s.table),'sağ sütun tablodaki Status: '+JSON.stringify(statuses.filter(s=>!(s.key===s.label&&s.road&&s.road===s.table)).slice(0,3)));
+
+  // Sipariş özeti: varsayılan alanlar; Sütunlar kutusundan alan eklenir / çıkarılır (kullanıcı başına kayıt).
+  const fieldsOf=()=>page.evaluate(ref=>document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent,ref);
+  const rowValue=key=>page.evaluate(([ref,key])=>norm(tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===ref)[key]),[ref,key]);
+  const country=await rowValue('Country'),season=await rowValue('Season'),maker=await rowValue('Manufacturer');
+  assert.ok(country&&season&&maker,'demo satırında ülke, sezon, üretici var');
+  const exfLabel=await page.evaluate(()=>tableColumnLabel('cp',COLS_BY_TABLE.cp.find(c=>c.k==='Ex-factory')));
+  let fields=await fieldsOf();
+  assert.ok(fields.includes(country)&&fields.includes(maker)&&new RegExp(exfLabel+' \\d{2}\\.\\d{2}\\.\\d{2}').test(fields)&&!fields.includes(season),'varsayılan özet: '+fields);
+  await page.click('[data-road-columns]');
+  await page.waitForSelector('.cpRoadCols [data-cols-key="Season"]');
+  assert.equal(await page.getAttribute('[data-road-columns]','aria-expanded'),'true');
+  const seasonLabel=await page.evaluate(()=>tableColumnLabel('cp',COLS_BY_TABLE.cp.find(c=>c.k==='Season')));
+  await page.fill('.cpRoadCols [data-cols-search]',seasonLabel);
+  assert.ok(await page.locator('.cpRoadCols [data-cols-key="Season"]').count()===1&&await page.locator('.cpRoadCols [data-cols-key="Country"]').count()===0,'arama listeyi süzer');
+  await page.check('.cpRoadCols [data-cols-key="Season"] input[data-cols-field]');
+  await page.fill('.cpRoadCols [data-cols-search]','');
+  await page.uncheck('.cpRoadCols [data-cols-key="Manufacturer"] input[data-cols-field]');
+  await page.waitForFunction(([ref,season])=>{const t=document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent;return t.includes(season);},[ref,season]);
+  fields=await fieldsOf();
+  assert.ok(fields.includes(season)&&!fields.includes(maker),'seçilen alan özete girer, çıkarılan düşer: '+fields);
+  const savedFields=JSON.parse(await page.evaluate(()=>BLStorage.getItem('buyerlog.cpRoadFields.v1')));
+  assert.ok(savedFields.includes('Season')&&!savedFields.includes('Manufacturer'),'özet kullanıcı başına kaydedilir: '+savedFields);
+
+  // Filtre: Sütunlar kutusundaki "Filtre" tablonun başlık filtresi panelini açar; yol süzülür.
+  const lanesBefore=await page.locator('.cpRoadLane').count();
+  await page.click('.cpRoadCols [data-cols-key="Country"] [data-cols-filter]');
+  await page.waitForSelector('.colFilterPanel .cfpItem');
+  await page.click('.colFilterPanel .cfpAll[data-v="none"]');
+  await page.locator('.colFilterPanel .cfpItem input').first().check();
+  const picked=await page.locator('.colFilterPanel .cfpItem input').first().getAttribute('value');
+  await page.click('.colFilterPanel .cfpApplySelection');
+  await page.waitForFunction(picked=>tableRangeVisibleRows('cp').every(r=>norm(r.Country)===picked),picked);
+  await settle();
+  const filtered=await page.evaluate(()=>({lanes:document.querySelectorAll('.cpRoadLane').length,button:document.querySelector('[data-road-columns]').textContent,active:document.querySelector('[data-road-columns]').classList.contains('is-active'),mark:document.querySelector('.cpRoadCols [data-cols-key="Country"] .cpRoadColsMark')?.textContent||'',open:Boolean(document.querySelector('.cpRoadCols'))}));
+  assert.ok(filtered.lanes>0&&filtered.lanes<lanesBefore,'yol tablo filtresiyle süzülür: '+JSON.stringify(filtered));
+  assert.ok(filtered.button==='Sütunlar · 1 filtre'&&filtered.active&&filtered.mark==='●'&&filtered.open,'etkin filtre çubukta ve listede görünür; kutu açık kalır: '+JSON.stringify(filtered));
+  // Sıralama: ↕ başlığa tıklamakla aynı döngü (artan → azalan → kapalı); yol sırası tablonunkiyle aynı.
+  await page.click('.cpRoadCols [data-cols-key="Manufacturer"] [data-cols-sort]');
+  await page.waitForFunction(()=>state.cpSort.key==='Manufacturer'&&state.cpSort.dir===1);
+  await page.waitForFunction(()=>document.querySelector('.cpRoadCols [data-cols-key="Manufacturer"] [data-cols-sort]')?.textContent==='↑');
+  await page.click('.cpRoadCols [data-cols-key="Manufacturer"] [data-cols-sort]');
+  await page.waitForFunction(()=>state.cpSort.key==='Manufacturer'&&state.cpSort.dir===-1);
+  // Tablo yeniden çizimi kareye bağlıdır: önce tablonun kendisi azalan sıraya geçer, sonra yol onu izler.
+  await page.waitForFunction(()=>{const m=tableRangeVisibleRows('cp').map(r=>norm(r.Manufacturer));return m.length>1&&m[0]!==m[m.length-1]&&m.every((v,i)=>i===0||m[i-1].localeCompare(v,'tr')>=0);});
+  await settle();
+  const makers=await page.evaluate(()=>[...document.querySelectorAll('.cpRoadLane')].map(lane=>norm(tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef).Manufacturer)));
+  assert.ok(makers.length>1&&makers.every((m,i)=>i===0||makers[i-1].localeCompare(m,'tr')>=0),'yol azalan üreticiye göre sıralı: '+makers.join(','));
+  await page.waitForFunction(()=>document.querySelector('.cpRoadCols [data-cols-key="Manufacturer"] [data-cols-sort]')?.textContent==='↓');
+  await page.click('.cpRoadCols [data-cols-key="Manufacturer"] [data-cols-sort]');
+  await page.waitForFunction(()=>state.cpSort.key===null);
+  // Filtreyi temizle: yol yeniden tüm satırlar.
+  await page.click('.cpRoadCols [data-cols-key="Country"] [data-cols-filter]');
+  await page.click('.colFilterPanel .cfpRemoveSelection');
+  await page.waitForFunction(n=>document.querySelectorAll('.cpRoadLane').length===n&&!document.querySelector('[data-road-columns]').classList.contains('is-active'),lanesBefore);
+  if(shot){
+    await page.click('.cpRoadCols [data-cols-key="Country"] [data-cols-filter]');
+    await page.waitForSelector('.colFilterPanel .cfpItem');
+    await page.screenshot({path:shot.replace(/\.png$/,'-columns.png'),clip:{x:760,y:0,width:840,height:760}});
+    await page.mouse.click(40,940);
+  }
+  await page.keyboard.press('Escape').catch(()=>{});
+  if(await page.locator('.cpRoadCols').count())await page.click('.cpRoadCols [data-cols-close]');
+  await page.waitForSelector('.cpRoadCols',{state:'detached'});
+  await settle();
+
+  // T&A: işaretsiz satırın çapa/ofseti kapalı ve "—"; işaretleyince örnek ofset gelir. PLM seçeneği kaydedilir.
+  const revision=(await okJson('/api/cp-road/template')).revision;
+  await page.click('[data-road-template]');
+  await page.waitForSelector('.cpRoadTplModal [data-t="plm"]');
+  const tplRow='.cpRoadTplModal [data-road-tpl-id="pps"]';
+  await page.uncheck(`${tplRow} input[data-t="on"]`);
+  assert.ok(await page.locator(`${tplRow} input[data-t="offset"]`).isDisabled()&&await page.locator(`${tplRow} select[data-t="anchor"]`).isDisabled(),'işaretsiz satırın ofseti kapalı');
+  assert.equal(await page.getAttribute(`${tplRow} input[data-t="offset"]`,'placeholder'),'—');
+  await page.check(`${tplRow} input[data-t="on"]`);
+  assert.equal(await page.inputValue(`${tplRow} input[data-t="offset"]`),'-25','yeniden işaretleyince değer korunur');
+  const offsetBox=await page.locator(`${tplRow} input[data-t="offset"]`).boundingBox();
+  assert.ok(offsetBox&&offsetBox.width>=60&&offsetBox.height>=16,'ofset alanı görünür: '+JSON.stringify(offsetBox));
+  assert.equal(await page.isChecked('.cpRoadTplModal [data-t="plm"]'),true,'PLM numune durumu varsayılan açık');
+  await page.uncheck('.cpRoadTplModal [data-t="plm"]');
+  assert.match(await page.locator('.cpRoadTplModal [data-road-tpl-chk]').textContent(),/Henüz checklist yok/);
+  await page.click('.cpRoadTplModal [data-road-tpl-save]');
+  await page.waitForSelector('.cpRoadTplModal',{state:'detached'});
+  const plmOff=await okJson('/api/cp-road/template');
+  assert.equal(plmOff.template.showPlm,false);assert.equal(plmOff.revision,revision+1);
+
+  // Kişisel checklist: tanım (checklist penceresinin yazdığı depo) → T&A'de kural → yolda taş → işaretle.
+  await page.evaluate(()=>BLStorage.setItem('bl.orderChecklists.v1.defs',JSON.stringify({v:1,items:[
+    {id:'chk_fabric01',name:'Kumaş geliş',formula:'=TRUE',steps:[],enabled:true},
+    {id:'chk_portal01',name:'Portal upload',formula:'=TRUE',steps:['Foto','Ölçü'],enabled:true}]})));
+  await page.evaluate(()=>cpChecklistEnsure());
+  await page.waitForFunction(()=>document.querySelector('.cpRoadLane .cpRoadChk')?.textContent.includes('Portal upload'));
+  await page.click('[data-road-template]');
+  await page.waitForSelector('.cpRoadTplModal [data-road-chk-id="chk_fabric01"]');
+  const chkRow='.cpRoadTplModal [data-road-chk-id="chk_fabric01"]';
+  assert.ok(await page.locator(`${chkRow} input[data-t="offset"]`).isDisabled(),'kuralı olmayan checklist kapalı');
+  await page.check(`${chkRow} input[data-t="on"]`);
+  assert.equal(await page.inputValue(`${chkRow} input[data-t="offset"]`),'0');
+  await page.fill(`${chkRow} input[data-t="offset"]`,'-30');
+  if(shot)await page.locator('.cpRoadTplModal').screenshot({path:shot.replace(/\.png$/,'-template.png')});
+  await page.click('.cpRoadTplModal [data-road-tpl-save]');
+  await page.waitForSelector('.cpRoadTplModal',{state:'detached'});
+  assert.equal((await okJson('/api/cp-road/template')).revision,revision+1,'yalnız kişisel kural değişince ekip şablonu yazılmaz');
+  assert.deepEqual(JSON.parse(await page.evaluate(()=>BLStorage.getItem('bl.orderChecklists.v1.defs'))).items[0].ta,{anchor:'exFactory',offset:-30});
+  await page.waitForFunction(()=>document.querySelector('.cpRoadLane [data-road-node="chk:chk_fabric01"]'),null,{timeout:10000}).catch(()=>{});
+  const chkLane=await page.evaluate(()=>{const node=document.querySelector('.cpRoadLane [data-road-node="chk:chk_fabric01"]');return node?node.closest('.cpRoadLane').dataset.roadRef:'';});
+  assert.ok(chkLane,'checklist yolda taş olur: '+JSON.stringify(await page.evaluate(()=>{const row=tableRangeVisibleRows('cp')[0];return {items:window.BLOrderChecklistsUI?.roadItems?.(row),loose:document.querySelector('.cpRoadLane .cpRoadChk')?.textContent,exf:row&&row['Ex-factory']};})));
+  const chkNode=`${laneSel(chkLane)} [data-road-node="chk:chk_fabric01"]`;
+  const chkInfo=await page.evaluate(sel=>{const n=document.querySelector(sel),lane=n.closest('.cpRoadLane'),exf=lane.querySelector('[data-road-node="exFactory"]');return {cls:n.className,title:n.title,left:parseFloat(n.style.left),exf:exf?parseFloat(exf.style.left):null,legend:[...document.querySelectorAll('.cpRoadLegend .is-chk')].map(e=>e.textContent),loose:lane.querySelector('.cpRoadChk')?.textContent||''};},chkNode);
+  assert.ok(/is-chk/.test(chkInfo.cls)&&/Kumaş geliş/.test(chkInfo.title)&&/Checklist/.test(chkInfo.title),'checklist taşı: '+JSON.stringify(chkInfo));
+  assert.ok(chkInfo.exf==null||chkInfo.left<chkInfo.exf,'Ex-F. −30 g hedefi Ex-F.\'den önce');
+  assert.deepEqual(chkInfo.legend,['Checklist']);assert.match(chkInfo.loose,/Portal upload/);assert.doesNotMatch(chkInfo.loose,/Kumaş geliş/);
+  await page.locator(chkNode).press('Enter');
+  await page.waitForSelector(`${popSel} [data-pop-chk-step="1"]`);
+  assert.match(await page.locator(`${popSel} .cpRoadPopHead b`).textContent(),/Kumaş geliş/);
+  await page.click(`${popSel} [data-pop-chk-step="1"]`);
+  await page.waitForFunction(sel=>document.querySelector(sel)?.classList.contains('is-done'),chkNode);
+  const progress=JSON.parse(await page.evaluate(()=>BLStorage.getItem('bl.orderChecklists.v1.progress')));
+  assert.equal(progress.p[chkLane].chk_fabric01.d,1,'işaret kişisel depoya, Checklist sütunuyla aynı kayda yazılır');
+  await page.waitForSelector(`${popSel} [data-pop-chk-step="-1"]`);
+  await page.keyboard.press('Escape');await closed();
+
   // Yakınlık ve dil.
   await page.click('[data-road-zoom-value="6"]');
   assert.equal(await page.getAttribute('[data-road-zoom-value="6"]','aria-pressed'),'true');
@@ -261,9 +400,10 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(()=>document.querySelector('[data-road-title]').textContent==='Road view');
   // Eksen ve şeritler boşta hazırlanıp sonraki karede yazılır (çubuk metni hemen değişir).
   await page.waitForFunction(()=>document.querySelector('.cpRoadHead')?.textContent==='Order · style');
-  const en=await page.evaluate(()=>({exit:document.querySelector('[data-road-exit]').textContent,head:document.querySelector('.cpRoadHead').textContent,hint:document.querySelector('[data-road-hint]').textContent,legend:[...document.querySelectorAll('.cpRoadLegend [class*="is-p-"]')].map(el=>el.textContent)}));
+  const en=await page.evaluate(()=>({cols:document.querySelector('[data-road-columns]').textContent,status:document.querySelector('.cpRoadHead.is-end').textContent,exit:document.querySelector('[data-road-exit]').textContent,head:document.querySelector('.cpRoadHead').textContent,hint:document.querySelector('[data-road-hint]').textContent,legend:[...document.querySelectorAll('.cpRoadLegend [class*="is-p-"]')].map(el=>el.textContent)}));
   assert.equal(en.exit,'Back to table view');assert.equal(en.head,'Order · style');assert.match(en.hint,/Click a milestone/);
   assert.deepEqual(en.legend,['Production','After Ex-F.']);
+  assert.equal(en.cols,'Columns');assert.equal(en.status,'Status');
   await page.click('[data-road-zoom-value="fit"]');
   if(shot){
     await page.evaluate(()=>{applyLanguage('tr');document.querySelector('[data-cp-road-view]')?.scrollTo(0,0);});
@@ -289,6 +429,6 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','tabloya dönünce yol kutusu gizli');
   assert.deepEqual(errors,[],'sayfa hatası yok');
   console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,root},null,1));
-})().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{
+})().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({filter:document.querySelector('.colFilterPanel')?.outerHTML?.slice(0,1500)||null,cols:document.querySelector('.cpRoadCols')?.outerHTML?.slice(0,600)||null,pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{
   try{await browser?.close();}finally{if(server&&server.exitCode===null){const done=new Promise(resolve=>server.once('exit',resolve));server.kill('SIGTERM');await Promise.race([done,delay(10000)]);if(server.exitCode===null){server.kill('SIGKILL');await done;}}}
 });

@@ -21,7 +21,7 @@ test('Road view is a lazy third CP view next to Table and Report, with TR/EN lab
   assert.doesNotMatch(html, /<link[^>]+cp-road\.css/);
   assert.equal((html.match(/<template data-bl-style="cp-road\.css"/g) || []).length, 1);
   // Saf motor görünümden ÖNCE gelir; stil yalnız özellikle yüklenir.
-  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=1','cp-road-view\.js\?rev=1'\]/);
+  assert.match(perf, /cpRoad:\['cp-road-engine\.js\?rev=2','cp-road-view\.js\?rev=2'\]/);
   assert.match(perf, /cpRoad:\['cp-road\.css'\]/);
 });
 
@@ -60,8 +60,8 @@ test('live signals refresh milestones and the shared template without carrying v
 test('the view talks only to the CP Road routes and never stores milestone data locally', () => {
   assert.deepEqual([...new Set([...view.matchAll(/fetch\('([^']+)'/g)].map(m => m[1]))].sort(),
     ['/api/cp-road/milestones', '/api/cp-road/milestones/read', '/api/cp-road/template']);
-  // Yerelde yalnız görünüm tercihi (mod, yakınlık) tutulur; taş değerleri sunucudadır.
-  assert.deepEqual([...view.matchAll(/writeStore\(([A-Z_]+)/g)].map(m => m[1]).sort(), ['MODE_KEY', 'ZOOM_KEY']);
+  // Yerelde yalnız görünüm tercihi (mod, yakınlık, özet alanları) tutulur; taş değerleri sunucudadır.
+  assert.deepEqual([...view.matchAll(/writeStore\(([A-Z_]+)/g)].map(m => m[1]).sort(), ['FIELDS_KEY', 'MODE_KEY', 'ZOOM_KEY']);
   assert.doesNotMatch(view, /BuyerLogAI|\/api\/lcwai|sessionStorage|window\.appLang|root\.appLang/);
   // Kurallar tek yerde: doğrulama, durumlar, hedef ve tatil bantları motordan gelir.
   for (const name of ['buildRoad', 'validateEntry', 'normalizeEntries', 'offBands', 'validateTemplate', 'normalizeTemplate', 'statusLabel'])
@@ -101,8 +101,9 @@ test('on-graph editing writes one milestone against the record pinned when the b
   // Yazılmış değer dışarı tıklamayla ya da sürüklemeyle sessizce atılmaz.
   assert.match(view, /if\(!force&&state\.dirty\)\{/);
   assert.match(view, /if\(pop&&pop\.dirty\)\{cancelDrag\(\);return;\}/);
-  // Şablonu yalnız iş kuralı yetkisi olan kaydeder; revizyon kilidi If-Match ile.
-  assert.match(view, /if\(!dialog\|\|dialog\.saving\|\|!canManageTemplate\(\)\)return;/);
+  // Ekip şablonunu yalnız iş kuralı yetkisi olan kaydeder (kişisel checklist kuralı herkesindir); revizyon kilidi If-Match ile.
+  assert.match(view, /const team=canManageTemplate\(\),mine=Boolean\(dialog\.checklists&&dialog\.checklists\.length\);\s*if\(!team&&!mine\)return;/);
+  assert.match(view, /const teamChanged=team&&\(dialog\.example\|\|JSON\.stringify\(R\.normalizeTemplate\(value\)\)!==dialog\.baseTeam\);/);
   assert.match(view, /'If-Match':String\(dialog\.revision\)/);
 });
 
@@ -181,4 +182,60 @@ test('visible text is bilingual and styles stay on the design system split', () 
   assert.match(view, /class="cpFlowTrack cpRoadTrack/);
   assert.match(view, /class="\$\{cls\}"[^`]*data-road-node/);
   assert.match(view, /const cls=`cpFlowNode cpRoadNode /);
+});
+
+/* 2026-12-19: sabit üst bölüm, tablo STATUS'u, seçilebilir özet, tablo filtresi/sıralaması,
+   isteğe bağlı PLM numune durumu ve kişisel checklist taşları. */
+test('the bar, notice and axis stay on top while lanes scroll', () => {
+  assert.match(view, /el\.innerHTML='<div class="cpRoadTop"><div class="cpRoadBar">[\s\S]*?<div class="cpFlowAxisRow cpRoadAxisRow" data-road-axis><\/div><\/div><div class="cpRoadLanes" data-road-lanes><\/div>';/);
+  const css = read('public/cp-road.css');
+  assert.match(css, /\.cpRoadTop\{position:sticky;top:0\}/);
+  assert.doesNotMatch(css, /\.cpRoadAxisRow\{position:sticky/);
+  assert.match(read('public/ui-components.css'), /\.cpRoadTop \{z-index:var\(--ui-z-sticky\);background:var\(--ui-surface\) !important/);
+});
+
+test('right column is the CP table Status; the order summary is the user\'s choice of CP columns', () => {
+  const app = read('public/app-main.js');
+  const status = app.match(/function cpRoadStatus\(row\)\{[\s\S]*?\n\}/)[0];
+  assert.match(status, /row\._partialViewActive/);
+  assert.match(status, /cpLogisticHasDetails\(row\)\?cpLogisticStatusGroups\(row\):\[\]/);
+  assert.match(status, /label:statusDisplay\(row\.STATUS\),tone:statusTone\(row\.STATUS\)/);
+  assert.match(status, /if\(cpManualStatusLive\(row\)\)/);
+  assert.match(view, /`<div class="cpFlowResult cpRoadResult">\$\{statusHtml\(lane\.row\)\}`/);
+  assert.match(view, /<span class="cpRoadHead is-end">\$\{esc\(statusLabel\)\}<\/span>/, 'column header is the table’s Status label');
+  assert.match(view, /badge b-\$\{BADGE_TONES\.has\(item\.tone\)\?item\.tone:'gray'\}/);
+  // Özet: tablonun sütun sırası, TR/EN etiketi ve hücre metni; kullanıcı başına kayıt.
+  assert.match(app, /function cpRoadFieldText\(row,key\)\{[\s\S]{0,200}tableCellDisplayText\('cp',column,row,/);
+  assert.match(app, /const snapshot=detailTableViewSnapshot\('cp'\);/);
+  assert.match(view, /const DEFAULT_SUMMARY=Object\.freeze\(\['C\.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date'\]\),MAX_SUMMARY=8;/);
+  assert.match(read('public/user-storage.js'), /'buyerlog\.cpRoadFields\.'/);
+});
+
+test('filter and sort are the table\'s own header filter and sort state', () => {
+  const app = read('public/app-main.js');
+  assert.match(app, /openFilter:\(key,anchor\)=>openHeaderFilter\('cp',key,anchor,renderCP\)/);
+  assert.match(app, /sort:\(key,dir\)=>\{state\.cpSort=dir\?\{key,dir:dir<0\?-1:1\}:\{key:null,dir:1\};renderCP\(\);\}/);
+  assert.match(view, /adapter\.sort\?\.\(sort\.closest\('\[data-cols-key\]'\)\.dataset\.colsKey,now===0\?1:now>0\?-1:0\)/);
+  assert.match(app, /columnState:key=>\(\{filtered:colFilterActive\('cp',key\),sort:state\.cpSort&&state\.cpSort\.key===key/);
+  assert.match(view, /adapter\.openFilter\?\.\(filter\.closest\('\[data-cols-key\]'\)\.dataset\.colsKey,filter\)/);
+  // Filtre paneli body'dedir; oradaki seçim Sütunlar kutusunu kapatmaz. Yol, tablo yeniden çizilince güncellenir.
+  assert.match(view, /target\.closest\?\.\('\.colFilterPanel'\)\)return;closeCols\(false\);/);
+  assert.match(view, /if\(colsPop\)renderCols\(\);/);
+  assert.doesNotMatch(view, /state\.cpSort|colFilters/, 'the view never touches table state directly');
+});
+
+test('PLM sample statuses are optional in the team template and personal checklists join the road', () => {
+  assert.match(view, /<input type="checkbox" data-t="plm"/);
+  assert.match(view, /lane\.plm=tpl\.showPlm===false\?\{\}:plmOf\(lane\.row\);/);
+  assert.match(view, /R\.buildRoad\(\{facts:lane\.facts,entries:cache\.get\(lane\.ref\)\|\|\{\},plm:lane\.plm,checklists:lane\.checklists,/);
+  // Unchecked row: anchor/offset disabled with a dash; checking fills the example offset.
+  assert.match(view, /placeholder="—"/);
+  assert.match(view, /anchor\.disabled=offset\.disabled=!box\.checked;/);
+  // Checklist rules are validated by the road engine and saved through the checklist module (personal store).
+  assert.match(view, /rule=raw\?R\.checklistRule\(raw\):null;/);
+  assert.match(view, /adapter\.setChecklistRules\?\.\(rules\)===true/);
+  const app = read('public/app-main.js');
+  assert.match(app, /checklists:row=>\{const ui=window\.BLOrderChecklistsUI;if\(ui\?\.roadItems\)return ui\.roadItems\(row\);if\(cpChecklistDefined\(\)\)void cpChecklistEnsure\(\);return \[\];\}/, 'checklist files load only for users who have checklists');
+  assert.match(view, /if\(step\)\{stepChecklist\(state,Number\(step\.dataset\.popChkStep\)\);return;\}/);
+  assert.match(read('public/cp-road.css'), /\.cpRoadNode\.is-chk,\.cpRoadLegend \.is-chk i\{clip-path:polygon/);
 });

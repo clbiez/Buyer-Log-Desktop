@@ -486,7 +486,7 @@
     const now = new Date().toISOString();
     const candidate = {
       id: existing ? existing.id : C.newId(), name: draft.name, note: draft.note, formula: draftFormula(catalog),
-      steps: draft.steps, enabled: existing ? existing.enabled : true, createdAt: existing ? existing.createdAt : now, updatedAt: now,
+      steps: draft.steps, enabled: existing ? existing.enabled : true, ta: existing ? existing.ta : null, createdAt: existing ? existing.createdAt : now, updatedAt: now,
     };
     const check = C.validateDraft(candidate, { fieldIds: session.fieldIds, existing: defs.items, Rules: R });
     if (!check.ok) { draft.errors = check.errors; renderDraft(); return; }
@@ -787,9 +787,52 @@
     Object.assign(session, { request: '', conversation: [], ai: null, busy: false, error: '', errorAction: '', controller: null, draft: null, rows: null, catalog: null, aiCatalog: null, fieldIds: null, preview: null, counts: null });
   }
 
+  /* ------------------------------------------------- CP Yol görünümü
+     Satırın checklist'leri T&A kuralıyla yolda taş olur (cp-road-engine.js checklistMilestones).
+     Tamamlanma günü işaretin yerel günüdür; kural ve işaret kişiseldir (aynı depo). */
+  const localDay = t => { const d = new Date(Number(t)); return Number.isFinite(d.getTime()) && Number(t) > 0 ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''; };
+  function roadItems(row) {
+    const tags = tagsOfRow(row, false);
+    if (!tags.length) return [];
+    const byId = new Map(defs.items.map(item => [item.id, item]));
+    const marks = progress.p[keyOf(row)] || {};
+    return tags.map(tag => ({
+      id: tag.id, name: tag.name, state: tag.state, done: tag.done, total: tag.total, steps: tag.steps.slice(),
+      lastStep: tag.lastStep, nextStep: tag.nextStep,
+      doneAt: tag.state === 'done' && marks[tag.id] ? localDay(marks[tag.id].t) : '',
+      rule: (byId.get(tag.id) || {}).ta || null,
+    }));
+  }
+  function roadDefs() { return defs.items.map(item => ({ id: item.id, name: item.name, enabled: item.enabled, steps: item.steps.slice(), rule: item.ta || null })); }
+  /* rules: { <id>: {anchor, offset} | null }; listede olmayan checklist'e dokunulmaz. */
+  function setRoadRules(rules) {
+    const source = rules && typeof rules === 'object' ? rules : {};
+    let changed = false;
+    const items = defs.items.map(item => {
+      if (!Object.prototype.hasOwnProperty.call(source, item.id)) return item;
+      const ta = C.normalizeChecklist({ ...item, ta: source[item.id] }).ta;
+      if (JSON.stringify(ta) === JSON.stringify(item.ta || null)) return item;
+      changed = true;
+      return { ...item, ta, updatedAt: new Date().toISOString() };
+    });
+    return changed ? Boolean(persistDefs(items)) : true;
+  }
+  /* Sıradaki adımı işaretler (+1) ya da son adımı geri alır (−1); yalnız satıra uyan checklist'te. */
+  function stepRow(row, id, delta) {
+    const tag = tagsOfRow(row, true).find(item => item.id === id);
+    const def = defs.items.find(item => item.id === id);
+    const key = keyOf(row);
+    if (!tag || !def || !key) return false;
+    const value = Math.max(0, Math.min(tag.total, tag.done + (delta < 0 ? -1 : 1)));
+    if (value === tag.done) return true;
+    setDone(key, def, value);
+    return (progress.p[key] && progress.p[key][id] ? progress.p[key][id].d : 0) === value;
+  }
+
   load();
   window.BLOrderChecklistsUI = Object.freeze({
     cellHtml, plainText, filterTokens, sortValue, hasChecklists, openManager, closeManager,
+    roadItems, roadDefs, setRoadRules, stepRow,
     reload() { load(); },
   });
 })();

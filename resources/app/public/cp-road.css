@@ -22,8 +22,8 @@
 .cpRoadNotice{padding:6px 12px}
 .cpRoadNotice .tbtn{margin-left:6px}
 
-/* Eksen satırı kaydırmada üstte kalır (lojistik akışının eksen satırı). */
-.cpRoadAxisRow{position:sticky;top:0}
+/* Üst bölüm (çubuk, uyarı, eksen satırı) kaydırmada üstte kalır; şeritler altından geçer. */
+.cpRoadTop{position:sticky;top:0}
 .cpRoadHead.is-end{text-align:right}
 /* Ekran dışındaki şerit yerleşime/boyamaya girmez (CP tablo satırlarıyla aynı yöntem): 200 şeritte
    her şerit kapsayıcı sorgulu etiket hesabı yapar; ölçüm 50 şeritte 44.7 → 0.8 ms. */
@@ -36,6 +36,13 @@
 .cpRoadThumb img{display:block;max-width:48px;max-height:60px;object-fit:contain;cursor:zoom-in}
 .cpRoadThumb img.isPlaceholder{max-width:22px;max-height:22px;cursor:default}
 .cpRoadInfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Sipariş özeti kullanıcının seçtiği alanlardır: en çok iki satır, taşan kısım kesilir (tamamı ipucunda). */
+.cpRoadFields{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;min-width:0}
+.cpRoadStatus{display:flex;flex-wrap:wrap;gap:3px;min-width:0}
+.cpRoadStatus .badge{white-space:nowrap}
+/* Kişisel checklist taşı baklava biçimindedir (köşe yuvarlatma yok): rengi yine durumunu söyler. */
+.cpRoadNode.is-chk{top:21px;width:12px;height:12px;margin-left:-6px}
+.cpRoadNode.is-chk,.cpRoadLegend .is-chk i{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .cpRoadAdd{margin-left:8px;padding:0;cursor:pointer}
 .cpRoadState{display:block}
 
@@ -64,6 +71,16 @@
 .cpRoadPopNote{width:100%;box-sizing:border-box}
 .cpRoadPopMsg{margin:0}
 .cpRoadPopActions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cpRoadPopSteps{margin:0;padding-left:18px}
+
+/* Sütunlar kutusu: özet alanı seçimi ve tablo başlık filtresine geçiş (filtre paneli tablonundur). */
+.cpRoadCols{position:fixed;left:0;top:0;width:340px;max-width:calc(100vw - 16px);max-height:min(72vh,560px);box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+.cpRoadColsSearch{width:100%;box-sizing:border-box}
+.cpRoadColsList{list-style:none;margin:0;padding:0;overflow:auto;flex:1 1 auto;min-height:0}
+.cpRoadColsList>li{display:flex;align-items:center;gap:6px;padding:2px 0}
+.cpRoadColsList label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
+.cpRoadColsList label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpRoadColsList .tbtn,.cpRoadColsMark{flex:0 0 auto}
 
 /* T&A şablonu (ortak cpaModal iskeleti). */
 .cpRoadTplModal{width:min(640px,94vw);max-height:90vh}
@@ -77,4 +94,10 @@
 .cpRoadEditMsg{flex:1 1 auto;min-width:0;margin:0}
 .cpRoadTplTable input[type="number"]{width:90px}
 .cpRoadTplTable label{display:inline-flex;align-items:center;gap:6px}
+.cpRoadTplShift{display:flex;flex-direction:column;gap:6px}
 .cpRoadTplShift label{display:flex;align-items:flex-start;gap:6px}
+.cpRoadTplShift label small{display:block}
+.cpRoadTplChk{display:flex;flex-direction:column;gap:6px}
+.cpRoadTplChk p{margin:0}
+.cpRoadTplChkHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.cpRoadTplChkHead>small{flex:1 1 240px;min-width:0}

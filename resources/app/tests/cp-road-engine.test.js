@@ -85,7 +85,59 @@ test('template: validation, normalization and null means example template', () =
   assert.equal(R.validateTemplate({ items: { exFactory: { anchor: 'opd', offset: 1 } } }).errors[0].code, 'TEMPLATE_MILESTONE_UNKNOWN');
   assert.equal(R.validateTemplate('x').ok, false);
   // Kayıtlı şablonda olmayan taş hedefsizdir (örnek değerler geri gelmez).
-  assert.deepEqual(R.normalizeTemplate({ items: { pps: { anchor: 'exFactory', offset: -21 } } }), { items: { pps: { anchor: 'exFactory', offset: -21 } }, shiftToWorkday: true });
+  assert.deepEqual(R.normalizeTemplate({ items: { pps: { anchor: 'exFactory', offset: -21 } } }), { items: { pps: { anchor: 'exFactory', offset: -21 } }, shiftToWorkday: true, showPlm: true });
+  // PLM numune durumları ekip kuralıyla kapatılabilir; varsayılan açık (önceki davranış).
+  assert.equal(R.normalizeTemplate(null).showPlm, true);
+  assert.equal(R.normalizeTemplate({ items: {}, showPlm: false }).showPlm, false);
+  assert.equal(R.validateTemplate({ items: {}, showPlm: 'no' }).errors[0].code, 'TEMPLATE_OPTION_INVALID');
+});
+
+test('buildRoad: PLM sample statuses are hidden when the team template turns them off', () => {
+  const input = {
+    today: '2026-12-18', facts: { opd: '2026-09-10', exFactory: '2027-01-20' },
+    entries: { artwork: { date: '2026-10-05', status: 'done' } },
+    plm: { pps: { state: 'approved', date: '2026-12-01' }, criticalSample: { state: 'open' }, artwork: { state: 'rejected', date: '2026-10-01' } },
+  };
+  const on = Object.fromEntries(R.buildRoad({ ...input, template: { items: { pps: { anchor: 'exFactory', offset: -21 } } } }).milestones.map(m => [m.id, m]));
+  assert.equal(on.pps.source, 'plm');
+  assert.ok(on.criticalSample);
+  const off = Object.fromEntries(R.buildRoad({ ...input, template: { items: { pps: { anchor: 'exFactory', offset: -21 } }, showPlm: false } }).milestones.map(m => [m.id, m]));
+  assert.equal(off.criticalSample, undefined, 'yalnız PLM taşı gizlenir');
+  assert.equal(off.pps.source, 'template', 'PLM kanıtı yerine şablon hedefi kalır');
+  assert.equal(off.pps.status, 'pending');
+  assert.equal(off.artwork.source, 'manual', 'elle girilen kayıt etkilenmez');
+});
+
+test('buildRoad: personal checklists become milestones with T&A targets', () => {
+  const road = R.buildRoad({
+    today: '2026-12-18', facts: { opd: '2026-09-10', exFactory: '2027-01-20' }, template: { items: {} },
+    checklists: [
+      { id: 'chk_fabric01', name: 'Kumaş geliş', state: 'done', done: 1, total: 1, doneAt: '2026-12-10T09:00:00.000Z', rule: { anchor: 'exFactory', offset: -45 } },
+      { id: 'chk_portal01', name: 'Portal numune upload', state: 'progress', done: 1, total: 3, lastStep: 'Foto', nextStep: 'Upload', rule: { anchor: 'opd', offset: 30 } },
+      { id: 'chk_later01', name: 'Etiket', state: 'open', done: 0, total: 1, rule: { anchor: 'exFactory', offset: -5 } },
+      { id: 'chk_norule1', name: 'Kuralı yok', state: 'open', done: 0, total: 1, rule: null },
+      { id: 'bad id', name: 'Geçersiz', state: 'done', doneAt: '2026-12-01', rule: null },
+    ],
+  });
+  const byId = Object.fromEntries(road.milestones.map(m => [m.id, m]));
+  // Tamamlanan checklist tamamlandığı günde; hedefine göre 4 g geç (hedef 2026-12-06).
+  assert.equal(byId['chk:chk_fabric01'].date, '2026-12-10');
+  assert.equal(byId['chk:chk_fabric01'].status, 'done');
+  assert.equal(byId['chk:chk_fabric01'].delta, 4);
+  assert.equal(byId['chk:chk_fabric01'].tone, 'late');
+  assert.equal(byId['chk:chk_fabric01'].source, 'checklist');
+  assert.equal(byId['chk:chk_fabric01'].label, 'Kumaş geliş');
+  assert.equal(byId['chk:chk_fabric01'].editable, false);
+  // Süren checklist: hedef 2026-10-10 geçti → gecikmiş; not ilerlemeyi söyler.
+  assert.equal(byId['chk:chk_portal01'].overdue, true);
+  assert.equal(byId['chk:chk_portal01'].note, '1/3 · Foto');
+  assert.equal(byId['chk:chk_later01'].status, 'pending');
+  assert.equal(byId['chk:chk_later01'].target.date, '2027-01-15');
+  // Kuralsız açık checklist'in tarihi yok: yolda yer almaz. Geçersiz kimlik düşer.
+  assert.equal(byId['chk:chk_norule1'], undefined);
+  assert.equal(road.milestones.some(m => m.id.includes('bad')), false);
+  assert.deepEqual(road.summary.overdue, ['chk:chk_portal01']);
+  assert.equal(road.summary.next.id, 'chk:chk_later01');
 });
 
 test('targetFor: manual target wins; template target on a non-working day moves to the previous working day', () => {

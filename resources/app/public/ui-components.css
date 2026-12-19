@@ -14387,7 +14387,31 @@ html[data-ui-system="manifest"] .cpRoadPeriod:hover,html[data-ui-system="manifes
 }
 html[data-ui-system="manifest"] .cpRoadNotice {background:var(--ui-warning-bg) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
 }
-html[data-ui-system="manifest"] .cpRoadAxisRow {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
+html[data-ui-system="manifest"] .cpRoadTop {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .cpRoadAxisRow {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] [data-road-columns].is-active {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .cpRoadFields {font-size:var(--ui-font-2xs) !important;line-height:1.35 !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpRoadChk {color:var(--ui-chart-5) !important
+}
+html[data-ui-system="manifest"] .cpRoadCols {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;color:var(--ui-text) !important;box-shadow:var(--ui-shadow-overlay) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .cpRoadColsMark {color:var(--ui-accent) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .cpRoadColsList .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .cpRoadColsEmpty,html[data-ui-system="manifest"] .cpRoadTplShift label small,html[data-ui-system="manifest"] .cpRoadTplChkHead>small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpRoadPopSteps>li.is-done {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpRoadPopSteps>li.is-next {font-weight:650 !important
+}
+html[data-ui-system="manifest"] .cpRoadLegend .is-chk i {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpRoadTplTable :is(input,select):disabled {opacity:.55 !important
 }
 html[data-ui-system="manifest"] .cpRoadHead {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted) !important
 }

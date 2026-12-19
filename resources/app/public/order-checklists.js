@@ -60,6 +60,14 @@
     return steps;
   }
 
+  /* Yol görünümü T&A kuralı (isteğe bağlı, kişisel): { anchor, offset }. Çapa listesi, ofset
+     sınırı ve hedef hesabı cp-road-engine.js'tedir (checklistRule); burada yalnız biçim korunur. */
+  function cleanTa(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const anchor = text(raw.anchor).slice(0, 20), offset = Number(raw.offset);
+    return anchor && Number.isSafeInteger(offset) ? { anchor, offset } : null;
+  }
+
   function normalizeChecklist(raw) {
     const item = raw && typeof raw === 'object' ? raw : {};
     const id = ID_RE.test(text(item.id)) ? text(item.id) : newId();
@@ -71,6 +79,7 @@
       formula: String(item.formula == null ? '' : item.formula).trim().slice(0, LIMITS.formula),
       steps: cleanSteps(item.steps),
       enabled: item.enabled !== false,
+      ta: cleanTa(item.ta),
       createdAt: text(item.createdAt).slice(0, 40),
       updatedAt: text(item.updatedAt).slice(0, 40),
     };

@@ -182,7 +182,7 @@
     /* Sipariş checklist'leri (CP › Checklist): yalnız kullanıcının kayıtlı checklist'i varken
        ya da Checklist penceresi açılınca yüklenir. Koşul dili CP kural motorudur (aynı dosya,
        cpAssistant ile tek kez yüklenir); türetilmiş alan gerekirse cpAssistant ayrıca istenir. */
-    orderChecklists:['cp-rules-engine.js','order-checklists.js?rev=1','order-checklists-ui.js?rev=1'],
+    orderChecklists:['cp-rules-engine.js','order-checklists.js?rev=2','order-checklists-ui.js?rev=2'],
     /* CP BOM Kontrol: yalnız Araçlar menüsünden açılınca yüklenir. Saf motor
        görünümden ÖNCE gelir. */
     bomControl:['plm-bom-control-engine.js?rev=2','bom-control.js?rev=3'],
@@ -201,7 +201,7 @@
     plmSeasonFunnel:['plm-season-funnel-engine.js?rev=1','plm-season-funnel.js?rev=1'],
     /* CP Yol görünümü: yalnız CP görünüm menüsünden açılınca ya da kayıtlı mod açıkken
        CP çizilirken yüklenir. Saf motor görünümden ÖNCE gelir. */
-    cpRoad:['cp-road-engine.js?rev=1','cp-road-view.js?rev=1'],
+    cpRoad:['cp-road-engine.js?rev=2','cp-road-view.js?rev=2'],
     /* İçe aktarmada PLM lisans çözümü: yalnız PLM içe aktarma/senkron
        sırasında yüklenir. */
     plmLicense:['plm-license-resolver.js?rev=1'],

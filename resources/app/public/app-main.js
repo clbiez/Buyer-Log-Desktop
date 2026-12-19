@@ -6498,6 +6498,38 @@ function cpRoadImageHtml(row){
   const {modelId,colourCode,source}=tableRowImageSource(row);
   return detailImageThumbHtml(source,{modelId,colourCode,plmId:normalizePlmLinkId(modelId)?modelId:''},{classes:'detailModelThumb cpRoadThumbImg',allowEmpty:true});
 }
+/* Yol görünümü sağ sütunu: CP tablosundaki STATUS hücresinin aynısı (parsiyel görünüm, lojistik
+   grupları ve adetleri, manuel statü işareti), aynı ton kuralıyla (statusTone). */
+function cpRoadStatus(row){
+  if(!row)return [];
+  if(row._partialViewActive)return [{label:statusDisplay(row.STATUS),tone:statusTone(row.STATUS),quantity:row._partialViewStatusQuantity}].filter(item=>item.label);
+  const groups=cpLogisticHasDetails(row)?cpLogisticStatusGroups(row):[];
+  if(!groups.length)return [{label:statusDisplay(row.STATUS),tone:statusTone(row.STATUS)}].filter(item=>item.label);
+  const list=groups.map(group=>({label:statusDisplay(group.status),tone:statusTone(group.status),quantity:group.quantity})).filter(item=>item.label);
+  if(cpManualStatusLive(row))list.push({label:appLang==='en'?'Manual':'Manuel',tone:'blue',manual:true});
+  return list;
+}
+/* Yol görünümünün sipariş özeti ve "Sütunlar" listesi CP tablosunun sütunlarıdır: sıra, TR/EN
+   etiket ve hücre metni tablodakiyle aynıdır (tableCellDisplayText). Tarih ve sayı alanı
+   özette etiketiyle yazılır ("Ex-factory 12.03.27"); metin alanı yalnız değeriyle. */
+const CP_ROAD_NUMERIC_TYPES=new Set(['int','num','money','moneyEdit','pct']);
+let cpRoadColumnIndex={list:null,map:null};
+function cpRoadColumnDef(key){
+  const list=COLS_BY_TABLE.cp||[];
+  if(cpRoadColumnIndex.list!==list)cpRoadColumnIndex={list,map:new Map(list.map(column=>[column.k,column]))};
+  return cpRoadColumnIndex.map.get(key)||null;
+}
+function cpRoadColumns(){
+  const snapshot=detailTableViewSnapshot('cp');if(!snapshot)return [];
+  return snapshot.columns.map(column=>{
+    const def=cpRoadColumnDef(column.key);
+    return {key:column.key,label:column.label,group:column.group,labelled:Boolean(def&&(isTableDateDisplayColumn(def)||CP_ROAD_NUMERIC_TYPES.has(def.type)))};
+  });
+}
+function cpRoadFieldText(row,key){
+  const column=cpRoadColumnDef(key);if(!column||!row)return '';
+  try{return norm(tableCellDisplayText('cp',column,row,column.type==='num'?computeFlags(row):null));}catch(_){return '';}
+}
 function ensureCpRoadView(){
   if(window.BLCpRoadView)return Promise.resolve(window.BLCpRoadView);
   if(cpRoadLoad)return cpRoadLoad;
@@ -6514,6 +6546,22 @@ function ensureCpRoadView(){
       canEdit:row=>!(row&&row._canEdit===false),
       canManageTemplate:()=>window.BLHasPermission?.('manageBusinessRules')===true,
       imageHtml:cpRoadImageHtml,
+      status:cpRoadStatus,
+      columns:cpRoadColumns,
+      fieldText:cpRoadFieldText,
+      // Filtre ve sıralama tablonun kendisidir: başlık filtresi paneli ve state.cpSort.
+      columnState:key=>({filtered:colFilterActive('cp',key),sort:state.cpSort&&state.cpSort.key===key?(state.cpSort.dir===-1?-1:1):0}),
+      filterCount:()=>Object.values(state.colFilters?.cp||{}).filter(Boolean).length,
+      openFilter:(key,anchor)=>openHeaderFilter('cp',key,anchor,renderCP),
+      // Başlığa tıklamakla aynı sıralama durumu (cpRMSortClick); 0 sıralamayı kaldırır.
+      sort:(key,dir)=>{state.cpSort=dir?{key,dir:dir<0?-1:1}:{key:null,dir:1};renderCP();},
+      // Kişisel checklist'ler (order-checklists-ui.js): tanım yoksa dosyası yüklenmez.
+      hasChecklists:()=>Boolean(window.BLOrderChecklistsUI?.hasChecklists?.()),
+      checklists:row=>{const ui=window.BLOrderChecklistsUI;if(ui?.roadItems)return ui.roadItems(row);if(cpChecklistDefined())void cpChecklistEnsure();return [];},
+      checklistDefs:()=>cpChecklistDefined()?cpChecklistEnsure().then(ok=>ok&&window.BLOrderChecklistsUI.roadDefs?window.BLOrderChecklistsUI.roadDefs():[]):Promise.resolve([]),
+      setChecklistRules:rules=>Boolean(window.BLOrderChecklistsUI?.setRoadRules?.(rules)),
+      checklistStep:(row,id,delta)=>Boolean(window.BLOrderChecklistsUI?.stepRow?.(row,id,delta)),
+      openChecklists:()=>openCpChecklistManager(),
       changed:on=>{syncCpRoadButtons();if(!on)renderCP();}
     });
     syncCpRoadButtons();
@@ -47116,12 +47164,13 @@ document.getElementById('cpChecklistRulesBtn')?.addEventListener('click',async()
   }catch(error){showToast(error.message);}
 });
 // CP araç çubuğundaki Checklist düğmesi: kişisel sipariş checklist'leri penceresi (LCW AI ile kurulum).
-document.getElementById('cpOrderChecklistsBtn')?.addEventListener('click',async()=>{
+async function openCpChecklistManager(){
   try{
     if(!(await cpChecklistEnsure()))throw new Error(appLang==='en'?'Checklists could not be loaded.':'Checklist modülü yüklenemedi.');
     window.BLOrderChecklistsUI.openManager();
   }catch(error){showToast(error.message);}
-});
+}
+document.getElementById('cpOrderChecklistsBtn')?.addEventListener('click',()=>{void openCpChecklistManager();});
 document.getElementById('cpHologramRequestBtn')?.addEventListener('click',async()=>{
   const btn=document.getElementById('cpHologramRequestBtn');btn.disabled=true;window.BLTableToolbarActionCleanup?.begin?.(btn);
   try{const name=await createHologramRequestExcel(selectedCpRowsForAction());window.BLTableToolbarActionCleanup?.finish?.(btn,Boolean(name));}

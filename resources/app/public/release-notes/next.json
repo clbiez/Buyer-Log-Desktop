@@ -48,6 +48,63 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-road-table-status-columns",
+      "type": "feature",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Yol görünümünde tablo Status’u, seçilebilir özet, filtre ve sıralama",
+        "en": "Table Status, selectable summary, filters and sorting on the Road view"
+      },
+      "body": {
+        "tr": "Sağ sütun artık CP tablosundaki Status hücresinin aynısını gösterir (parsiyel statüler ve adetleri dahil); kilometre taşı özeti altında küçük satır olarak kalır. Yeni “Sütunlar” düğmesiyle soldaki sipariş özetinde hangi CP sütunlarının görüneceğini seçebilirsiniz (en çok 8; seçim size özeldir, “Varsayılan özet” geri getirir). Aynı listede ↕ tablodaki gibi sıralar, “Filtre” tablonun sütun filtresi panelini açar; yol tablonun filtre ve sıralamasını izler ve etkin filtre sayısı düğmede görünür.",
+        "en": "The right column now shows the same Status as the CP table cell (partial statuses and quantities included); the milestone summary stays below it as a small line. With the new “Columns” button you choose which CP columns appear in the order summary on the left (up to 8; the choice is yours only, “Default summary” restores it). In the same list ↕ sorts as in the table and “Filter” opens the table’s column filter panel; the road follows the table’s filters and sorting, and the number of active filters shows on the button."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-road-sticky-top",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Yol görünümünde üst düğmeler kaydırırken görünür kalır",
+        "en": "Road view buttons stay visible while scrolling"
+      },
+      "body": {
+        "tr": "Siparişleri aşağı kaydırınca üstteki düğmeler (yakınlık, Sütunlar, T&A şablonu, Tablo görünümüne dön), lejant ve tarih ekseni artık gizlenmez; şeritler bunların altından geçer.",
+        "en": "When you scroll down the orders, the buttons at the top (zoom, Columns, T&A template, Back to table view), the legend and the date axis no longer scroll away; the lanes pass underneath them."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-road-ta-plm-checklists",
+      "type": "feature",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "T&A şablonunda PLM numune seçeneği ve kişisel checklist’ler",
+        "en": "PLM sample option and personal checklists in the T&A template"
+      },
+      "body": {
+        "tr": "T&A şablonunda “PLM numune durumlarını yolda göster” seçeneği var; ekip kapatırsa numune taşları yalnız elle girilen kayıtla görünür. İşaretsiz taşın çapa ve gün ofseti artık kapalı ve “—” olarak görünür; işaretleyince örnek ofset dolar. Yeni “Checklist’lerim” bölümünde kendi checklist’lerinize (ör. kumaş geliş, portal numune upload) Ex-F. ya da OPD’ye göre gün ofseti verirsiniz: koşuluna uyan siparişlerin yolunda baklava biçiminde taş olarak görünür, taşa tıklayıp sıradaki adımı işaretleyebilirsiniz. Kural ve işaretler size özeldir ve CP’deki Checklist sütunuyla aynı kayıttır; kuralı olmayan checklist şeritte tarihsiz listelenir.",
+        "en": "The T&A template has a “Show PLM sample statuses on the road” option; if the team turns it off, sample milestones show only what is entered by hand. An unticked milestone’s anchor and day offset are now disabled and shown as “—”; ticking it fills in the example offset. In the new “My checklists” section you give your own checklists (e.g. fabric arrival, portal sample upload) a day offset from Ex-F. or OPD: they appear as diamond milestones on the road of matching orders, and you can click one to tick the next step. Rules and ticks are yours only and are the same record as the Checklist column in CP; a checklist without a rule is listed on the lane without a date."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }
