@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.50",
+      "publishedAt": "2026-12-19",
+      "title": {
+        "tr": "Yolda kayıp zaman, renkli ana tarihler, statüye göre Ex-F.",
+        "en": "Lost time on the road, coloured key dates, Ex-F. by status"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 1,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.50/release.json"
+    },
+    {
       "version": "8.0.49",
       "publishedAt": "2026-12-19",
       "title": {
