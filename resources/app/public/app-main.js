@@ -4826,7 +4826,7 @@ const CP_COLS = [
   {k:'LT', label:'Ür. Sür.', type:'num', weight:6, group:'Tarihler'},
   {k:'Retail Date', label:'Retail Date', type:'retailEdit', weight:9, group:'Tarihler'},
   {k:'Ex→Retail', label:'Ex→Retail', type:'num', weight:7, group:'Tarihler'},
-  {k:'In-Store (Model Budget)', label:'In-Store', type:'instoreEdit', weight:8, group:'Tarihler'},
+  {k:'In-Store (Model Budget)', label:'MB', type:'instoreEdit', weight:8, group:'Tarihler'},
   {k:'Kumaş Tipi', label:'Kumaş Tipi', type:'ro', weight:10, group:'Kumaş Detayları'},
   {k:'Kumaş Kategorisi', label:'Kumaş Kategorisi', type:'ro', weight:12, group:'Kumaş Detayları'},
   {k:'Kumaşçı Ülkesi', label:'Kumaşçı Ülkesi', type:'ro', weight:11, group:'Kumaş Detayları'},
@@ -25551,7 +25551,7 @@ function renderBacklog(data){
   document.getElementById('backlogExFactoryTo').value = data.exFactoryTo || '';
   window.BLBacklogDateRange?.sync();
   const backlogRangeLabel=document.getElementById('backlogRangeLabel');
-  if(backlogRangeLabel) backlogRangeLabel.textContent = `Retail: ${dateDisplayFromISO(data.retailFrom)||'—'} → ${dateDisplayFromISO(data.retailTo)||'—'} · In Store: ${dateDisplayFromISO(data.inStoreFrom)||'—'} → ${dateDisplayFromISO(data.inStoreTo)||'—'} · ${fmtQty(data.totalOrders)} ${appLang==="en"?"orders":"sipariş"}`;
+  if(backlogRangeLabel) backlogRangeLabel.textContent = `Retail: ${dateDisplayFromISO(data.retailFrom)||'—'} → ${dateDisplayFromISO(data.retailTo)||'—'} · MB: ${dateDisplayFromISO(data.inStoreFrom)||'—'} → ${dateDisplayFromISO(data.inStoreTo)||'—'} · ${fmtQty(data.totalOrders)} ${appLang==="en"?"orders":"sipariş"}`;
 
   document.getElementById('backlogKpi').innerHTML = `
     <div class="kpi tone-navy"><div class="n">${fmtQty(data.totalQty)}</div><div class="l">Toplam Adet</div></div>
@@ -26320,7 +26320,7 @@ function backlogSettingsKeyValues(){
   const g = id => document.getElementById(id)?.value || '—';
   kv.push(['Retail tarih aralığı', `${dateDisplayFromISO(g('backlogFrom'))||'—'} → ${dateDisplayFromISO(g('backlogTo'))||'—'}`]);
   kv.push([appLang==='en'?'Exfactory date range':'Exfactory tarih aralığı', `${dateDisplayFromISO(g('backlogExFactoryFrom'))||'—'} → ${dateDisplayFromISO(g('backlogExFactoryTo'))||'—'}`]);
-  kv.push(['In Store tarih aralığı', `${dateDisplayFromISO(g('backlogInStoreFrom'))||'—'} → ${dateDisplayFromISO(g('backlogInStoreTo'))||'—'}`]);
+  kv.push([appLang==='en'?'MB date range':'MB tarih aralığı', `${dateDisplayFromISO(g('backlogInStoreFrom'))||'—'} → ${dateDisplayFromISO(g('backlogInStoreTo'))||'—'}`]);
   kv.push(['Antrepo tarih aralığı', `${dateDisplayFromISO(g('backlogAntrepoFrom'))||'—'} → ${dateDisplayFromISO(g('backlogAntrepoTo'))||'—'}`]);
   kv.push(['Buyer Grup seçimi', backlogBuyerGrupSelected.size ? [...backlogBuyerGrupSelected].join(', ') : 'Tümü']);
   kv.push(['Satır alanı', backlogGroupBy.length ? backlogGroupBy.map(d=>BACKLOG_DIM_LABELS_FE[d]).join(' → ') : '—']);
@@ -26707,7 +26707,7 @@ document.getElementById('backlogExportBtn').addEventListener('click', exportBack
 function backlogV3FilterText(){
   const en=appLang==='en',raw=buildBacklogParams(),parts=[];
   const range=(label,a,b)=>{if(a||b)parts.push(`${label}: ${dateDisplayFromISO(a)||'…'} → ${dateDisplayFromISO(b)||'…'}`);};
-  range('Retail',raw.retailFrom,raw.retailTo);range('In Store',raw.inStoreFrom,raw.inStoreTo);range('Exfactory',raw.exFactoryFrom,raw.exFactoryTo);range(en?'Warehouse':'Antrepo',raw.antrepoFrom,raw.antrepoTo);
+  range('Retail',raw.retailFrom,raw.retailTo);range('MB',raw.inStoreFrom,raw.inStoreTo);range('Exfactory',raw.exFactoryFrom,raw.exFactoryTo);range(en?'Warehouse':'Antrepo',raw.antrepoFrom,raw.antrepoTo);
   if(raw.buyerGrup)parts.push('Buyer Grup: '+raw.buyerGrup);
   if(raw.dimFilters){try{Object.entries(JSON.parse(raw.dimFilters)).forEach(([dim,values])=>{parts.push(`${dim}: ${Array.isArray(values)?values.join(', '):(values&&values.values||[]).join(', ')}`);});}catch(_){}}
   for(const filter of window.BLBacklogOverview?.queryFilters?.()||[])parts.push(`${filter.label||filter.header}: ${filter.from||filter.to?[filter.from||'…',filter.to||'…'].join(' → '):(filter.values||[]).join(', ')}`);
@@ -32240,7 +32240,7 @@ function kolApplyInStoreSchedule(row,schedule){
   ],{source:'picker'});
   if(!result?.ok)return false;
   const month=kolMonthDisplay(schedule.inStoreMonth),week=kolWeekDisplay(schedule.inStoreWeek),date=fmtDate(schedule.inStore);
-  showToast(appLang==='en'?`In Store set: ${month} · Week ${week} · ${date}`:`Mağaza dönemi: ${month} · ${week}. hafta · ${date}`);
+  showToast(appLang==='en'?`MB set: ${month} · Week ${week} · ${date}`:`MB dönemi: ${month} · ${week}. hafta · ${date}`);
   return true;
 }
 let _kolPeriodDrawer=null;
@@ -32281,7 +32281,7 @@ function openKolPeriodDrawer(rowId,mode){
     const secondary=mode==='week'?[glbText,month,date].filter(Boolean).join(' · '):[appLang==='en'?`LCW Week ${week}`:`LCW ${week}. hafta`,glbText,date].filter(Boolean).join(' · ');
     return `<button type="button" class="kolPeriodOption${isCurrent?' isCurrent':''}${isSelected?' isSelected':''}" data-period-week="${escapeHtml(schedule.inStoreWeek)}" data-period-month="${escapeHtml(schedule.inStoreMonth)}"><span class="kolPeriodPrimary">${escapeHtml(primary)}</span><span class="kolPeriodSecondary">${escapeHtml(secondary)}</span>${isCurrent?`<em>${escapeHtml(appLang==='en'?'CURRENT':'GÜNCEL')}</em>`:''}</button>`;
   }).join('');
-  panel.innerHTML=`<div class="kolPeriodDrawerHead"><div><small>${escapeHtml(appLang==='en'?'IN STORE PERIOD':'MAĞAZA DÖNEMİ')}</small><h3>${escapeHtml(title)}</h3></div><button type="button" class="kolPeriodDrawerClose" aria-label="${escapeHtml(appLang==='en'?'Close':'Kapat')}">×</button></div><div class="kolPeriodCurrent"><span>${escapeHtml(appLang==='en'?'Current week':'Bulunduğumuz hafta')}</span><strong>${escapeHtml(currentText)}</strong></div><div class="kolPeriodDrawerList">${rows}</div>`;
+  panel.innerHTML=`<div class="kolPeriodDrawerHead"><div><small>${escapeHtml(appLang==='en'?'MB PERIOD':'MB DÖNEMİ')}</small><h3>${escapeHtml(title)}</h3></div><button type="button" class="kolPeriodDrawerClose" aria-label="${escapeHtml(appLang==='en'?'Close':'Kapat')}">×</button></div><div class="kolPeriodCurrent"><span>${escapeHtml(appLang==='en'?'Current week':'Bulunduğumuz hafta')}</span><strong>${escapeHtml(currentText)}</strong></div><div class="kolPeriodDrawerList">${rows}</div>`;
   backdrop.appendChild(panel);document.body.appendChild(backdrop);document.body.classList.add('kolPeriodDrawerOpen');_kolPeriodDrawer=backdrop;
   backdrop.addEventListener('mousedown',event=>{if(event.target===backdrop)closeKolPeriodDrawer();});
   panel.querySelector('.kolPeriodDrawerClose').addEventListener('click',closeKolPeriodDrawer);
@@ -32580,6 +32580,8 @@ async function openEndeksmatikModal({mode='collection',row}={}){
   const savedSetId=ctx.setId&&endeksmatikSetById(ctx.setId)?ctx.setId:'';
   let selectedSet=endeksmatikSetById(savedSetId||status.activeSetId)||endeksmatikSetById(status.setId)||null;
   const retailDepot='RETAIL Depo';
+  // Doğrulama, hata ve sonuç metinleri de aynı adla gösterilir (alan adları teknik olarak inStore kalır).
+  const depotText=text=>String(text==null?'':text).replace(/In Store/g,retailDepot);
   const overlay=document.createElement('div');overlay.id='_endeksmatikModal';overlay.className='warnOverlay endeksmatikOverlay';overlay.dataset.uiMigrated='dialog';
   const pickerMin=endeksmatikMonthPickerValue(status.firstMonth),pickerMax=endeksmatikMonthPickerValue(status.lastMonth);
   const calendarSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v3M17 2v3M3.5 9h17M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V6A1.5 1.5 0 0 1 5 4.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -32701,7 +32703,7 @@ async function openEndeksmatikModal({mode='collection',row}={}){
     }
     overlay.querySelectorAll('[data-em-month-wrap]').forEach(el=>el.classList.remove('isInvalid'));
     let message='';
-    for(const [laterName,earlierName,text] of pairs){const later=monthCodeOf(laterName),earlier=monthCodeOf(earlierName);if(later&&earlier&&later<earlier){message=text;overlay.querySelector(`[data-em-month-wrap="${laterName}"]`)?.classList.add('isInvalid');break;}}
+    for(const [laterName,earlierName,text] of pairs){const later=monthCodeOf(laterName),earlier=monthCodeOf(earlierName);if(later&&earlier&&later<earlier){message=depotText(text);overlay.querySelector(`[data-em-month-wrap="${laterName}"]`)?.classList.add('isInvalid');break;}}
     if(validationEl){validationEl.hidden=!message;validationEl.textContent=message;}
     if(calcBtn)calcBtn.disabled=Boolean(message);
     setPickerBounds();if(message&&toast)showToast(message);return !message;
@@ -32711,7 +32713,7 @@ async function openEndeksmatikModal({mode='collection',row}={}){
     if(separate&&seed){if(!monthCodeOf('previousTryOrderMonth'))setMonth('previousTryOrderMonth',monthCodeOf('previousOrderMonth'));if(!monthCodeOf('previousTryInStoreMonth'))setMonth('previousTryInStoreMonth',monthCodeOf('previousInStoreMonth'));}
     validateChronology();
   };
-  const month=(name,label)=>{const code=monthCodeOf(name);if(!code)throw new Error(`${label}: ${en?'enter a valid month':'geçerli bir ay girin'}`);return code;};
+  const month=(name,label)=>{const code=monthCodeOf(name);if(!code)throw new Error(depotText(`${label}: ${en?'enter a valid month':'geçerli bir ay girin'}`));return code;};
   const buildPayload=()=>{
     if(!validateChronology({toast:true}))throw new Error(validationEl?.textContent||'Invalid date order');
     const separate=Boolean(separateToggle&&separateToggle.checked);
@@ -32850,7 +32852,7 @@ async function openEndeksmatikModal({mode='collection',row}={}){
         const supplies=data.details&&Array.isArray(data.details.supplyGroups)&&data.details.supplyGroups.length?(en?` Options: ${data.details.supplyGroups.join(', ')}`:` Seçenekler: ${data.details.supplyGroups.join(', ')}`):'';
         throw Object.assign(new Error((data.error||res.statusText)+hint+supplies),{details:data.details||null});
       }
-      const resultEl=overlay.querySelector('#_endeksmatikResult');if(resultEl)resultEl.innerHTML=endeksmatikResultHtml(data);
+      const resultEl=overlay.querySelector('#_endeksmatikResult');if(resultEl)resultEl.innerHTML=depotText(endeksmatikResultHtml(data));
       const supply=overlay.querySelector('[data-em-field="supplyGroup"]');if(supply&&!supply.value)supply.value=data.class&&data.class.supplyGroup||'';const adjustmentInput=overlay.querySelector('[data-em-field="adjustmentPct"]');if(adjustmentInput&&data.indexes&&Number.isFinite(Number(data.indexes.adjustmentPct)))adjustmentInput.value=String(data.indexes.adjustmentPct);
       if(mode==='collection'){
         if(!kolRequireWorkspaceEdit())return;
@@ -32858,7 +32860,7 @@ async function openEndeksmatikModal({mode='collection',row}={}){
         kolPushUndo();row=kolWriteGroupedStorageValue(row,'endeksmatikData',nextEndeksmatik);
         saveKolRows();renderKol();showToast(en?'Endeksmatik benchmark saved to Collection.':'Endeksmatik benchmark Koleksiyon’a kaydedildi.');
       }
-    }catch(err){const message=(en?'Endeksmatik calculation failed: ':'Endeksmatik hesabı yapılamadı: ')+(err?.message||String(err));const resultEl=overlay.querySelector('#_endeksmatikResult');if(resultEl)resultEl.textContent=message;showToast(message);}
+    }catch(err){const message=depotText((en?'Endeksmatik calculation failed: ':'Endeksmatik hesabı yapılamadı: ')+(err?.message||String(err)));const resultEl=overlay.querySelector('#_endeksmatikResult');if(resultEl)resultEl.textContent=message;showToast(message);}
     finally{if(calcBtn.isConnected){controls.forEach(([el,disabled])=>{el.disabled=disabled;});calcBtn.textContent=old;validateChronology();}}
   });
   if(directionSelect){
@@ -37336,7 +37338,7 @@ window.BLCollection={
           return;
         }
         if(field==='inStoreMonth'){
-          const value=norm(raw),display=value?kolMonthDisplay(value):'';if(value&&!kolMonthCode(value))throw new Error(appLang==='en'?'Enter a valid In-Store month.':'Geçerli bir In-Store ayı girin.');set(row,'inStoreMonth',display,field);return;
+          const value=norm(raw),display=value?kolMonthDisplay(value):'';if(value&&!kolMonthCode(value))throw new Error(appLang==='en'?'Enter a valid MB month.':'Geçerli bir MB ayı girin.');set(row,'inStoreMonth',display,field);return;
         }
         if(field==='quantity'){
           const value=Number(raw);if(!(value>0))throw new Error(appLang==='en'?'Quantity must be greater than zero.':'Adet sıfırdan büyük olmalıdır.');set(row,'quantity',String(Math.max(1,Math.round(value))),field);return;
@@ -38957,7 +38959,7 @@ const CP_IMPORT_WRITABLE_FIELDS=[
   {id:'Supp. FOB',label:'Supp. FOB',dataType:'currency',currency:'USD',aliases:['Supp. FOB','Supplier FOB','Tedarikçi FOB']},
   {id:'Ex-factory',label:'Ex-factory',dataType:'date',aliases:['Ex-factory','Ex Factory','Exfactory','Ex-Fabrika']},
   {id:'Retail Date',label:'Retail Date',dataType:'date',aliases:['Retail Date','Retail','Perakende Tarihi']},
-  {id:'In-Store (Model Budget)',label:'In-Store',dataType:'date',aliases:['In-Store','In Store','In-Store (Model Budget)','Mağaza Tarihi']},
+  {id:'In-Store (Model Budget)',label:'MB',dataType:'date',aliases:['In-Store','In Store','In-Store (Model Budget)','Mağaza Tarihi']},
   {id:'Del. Type',label:'Del. Type',dataType:'text',aliases:['Del. Type','Delivery Type','Teslimat Tipi']},
   {id:'Notes',label:'Notes',dataType:'text',aliases:['Notes','Not','Notlar']},
   {id:'Ek Not',label:'Ek Notlar',dataType:'text',aliases:['Ek Not','Ek Notlar','Additional Note']},
@@ -40496,7 +40498,7 @@ function showKolPlmImportPreview(plan,parsedInfo,translationInfo,imageCount,sour
       </div>
       <div class="plmImportBody">
         ${plan.existing.length&&existingMode!=='ask'?`<div class="plmExistingNotice">${escapeHtml(existingMode==='update'?(en?`${plan.existing.length} PLM ID already exist in Collection and will be updated with PLM data; Buyer Log user data is kept.`:`${plan.existing.length} PLM ID Koleksiyon'da zaten mevcut ve PLM verisiyle güncellenecek; Buyer Log kullanıcı verisi korunur.`):(en?`${plan.existing.length} PLM ID already exist in Collection and will be skipped.`:`${plan.existing.length} PLM ID Koleksiyon'da zaten mevcut ve atlanacak.`))}</div>`:''}
-        ${plan.existing.length&&existingMode==='ask'?`<div class="plmExistingNotice">${escapeHtml(en?`${plan.existing.length} PLM ID already exist in Collection. After this screen, Buyer Log will ask you one by one whether each model should be updated, kept, or added as a new row. “Add as a New” deliberately creates a second independent Collection row for another In Store period.`:`${plan.existing.length} PLM ID Koleksiyon'da zaten mevcut. Bu ekrandan sonra Buyer Log her modeli tek tek soracak: güncelle, mevcut bırak veya yeni satır olarak ekle. “Yeni olarak ekle” farklı bir In Store dönemi için bilinçli olarak ikinci, bağımsız bir Koleksiyon satırı oluşturur.`)}</div>`:''}
+        ${plan.existing.length&&existingMode==='ask'?`<div class="plmExistingNotice">${escapeHtml(en?`${plan.existing.length} PLM ID already exist in Collection. After this screen, Buyer Log will ask you one by one whether each model should be updated, kept, or added as a new row. “Add as a New” deliberately creates a second independent Collection row for another MB period.`:`${plan.existing.length} PLM ID Koleksiyon'da zaten mevcut. Bu ekrandan sonra Buyer Log her modeli tek tek soracak: güncelle, mevcut bırak veya yeni satır olarak ekle. “Yeni olarak ekle” farklı bir MB dönemi için bilinçli olarak ikinci, bağımsız bir Koleksiyon satırı oluşturur.`)}</div>`:''}
         ${(plan.ambiguous.length||plan.inputDuplicates.length)?`<div class="plmExistingWarning">${escapeHtml(en?`${plan.ambiguous.length} ambiguous existing PLM ID(s) and ${plan.inputDuplicates.length} duplicate PLM row(s) in the Excel will be skipped; no duplicate Collection model will be created.`:`Koleksiyon'da ${plan.ambiguous.length} belirsiz mevcut PLM ID ve Excel içinde ${plan.inputDuplicates.length} tekrar PLM satırı atlanacak; ikinci Koleksiyon modeli oluşturulmayacak.`)}</div>`:''}
         <h4>${escapeHtml(en?'Direct field mapping':'Doğrudan alan eşlemesi')}</h4>
         <div class="plmImportTableWrap"><table class="plmImportTable"><thead><tr><th>PLM</th><th></th><th>Buyer Log</th><th>${escapeHtml(en?'Status':'Durum')}</th></tr></thead><tbody>${directRows}</tbody></table></div>
@@ -46895,9 +46897,9 @@ async function kolExportWithImages(rows,fileBase){
         const text=kolExportSingleLineText(endeksmatikExcelText(r));cell.value=text;cell.alignment={vertical:'middle',wrapText:true};
         if(text){const result=r&&r.endeksmatikData&&r.endeksmatikData.result,months=result&&result.months||{};cell.note=[
           `${lang==='en'?'Previous order':'Eski sipariş'}: ${kolMonthDisplay(months.previousOrderMonth,lang)||months.previousOrderMonth||'—'}`,
-          `${lang==='en'?'Previous In Store':'Eski In Store'}: ${kolMonthDisplay(months.previousInStoreMonth,lang)||months.previousInStoreMonth||'—'}`,
+          `${lang==='en'?'Previous MB':'Eski MB'}: ${kolMonthDisplay(months.previousInStoreMonth,lang)||months.previousInStoreMonth||'—'}`,
           `${lang==='en'?'New order':'Yeni sipariş'}: ${kolMonthDisplay(months.newOrderMonth,lang)||months.newOrderMonth||'—'}`,
-          `${lang==='en'?'New In Store':'Yeni In Store'}: ${kolMonthDisplay(months.newInStoreMonth,lang)||months.newInStoreMonth||'—'}`,
+          `${lang==='en'?'New MB':'Yeni MB'}: ${kolMonthDisplay(months.newInStoreMonth,lang)||months.newInStoreMonth||'—'}`,
         ].join('\n');}
       }
       else if(c.ydLanded){if(landed&&Number.isFinite(landed.ydLanded)){cell.value=landed.ydLanded;cell.numFmt='"$"#,##0.00';cell.alignment={horizontal:'right',vertical:'middle'};const src=landed.supp?`${landed.supp.source}${landed.supp.name?' · '+landed.supp.name:''} · $${kolMoney2(landed.supp.price)}`:(appLang==='en'?'No source price':'Kaynak fiyat yok');

@@ -3788,7 +3788,7 @@
         </div>
       </div>
       <div class="qhTools">
-        <input type="search" id="qhSearch" placeholder="${qhEsc(en?'Model, category, PLM ID, season, in-store…':'Model, kategori, PLM ID, sezon, in-store…')}">
+        <input type="search" id="qhSearch" placeholder="${qhEsc(en?'Model, category, PLM ID, season, MB…':'Model, kategori, PLM ID, sezon, MB…')}">
         <select id="qhSeason"><option value="">${qhEsc(en?'All seasons':'Tüm sezonlar')}</option>${[...new Set(models.map(m=>m.season).filter(Boolean))].sort(BLBusinessRules.compareSeasonNumberThenLetter).map(value=>`<option value="${qhEsc(value)}">${qhEsc(value)}</option>`).join('')}</select>
         <select id="qhMfr"><option value="">${qhEsc(en?'All manufacturers':'Tüm üreticiler')}</option>${manufacturers.map(m=>`<option value="${qhEsc(m)}">${qhEsc(m)}</option>`).join('')}</select>
         <label class="qhChk"><input type="checkbox" id="qhUnder"> ${qhEsc(en?'Only at/below target':'Yalnız hedefin altındakiler')}</label>

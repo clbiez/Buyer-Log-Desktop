@@ -100,7 +100,7 @@
   const DATE_SYNC_FIELDS = Object.freeze([
     Object.freeze({ key: 'exFactory', current: 'exFactory', baseline: 'asasExFactory', tr: 'Ex-Factory', en: 'Ex-Factory' }),
     Object.freeze({ key: 'retail', current: 'retail', baseline: 'asasRetail', tr: 'Retail Depo', en: 'Retail Warehouse' }),
-    Object.freeze({ key: 'inStore', current: 'inStore', baseline: 'asasInStore', tr: 'In Store', en: 'In Store' }),
+    Object.freeze({ key: 'inStore', current: 'inStore', baseline: 'asasInStore', tr: 'MB', en: 'MB' }),
   ]);
 
   function dateSyncOf(row, ord) {

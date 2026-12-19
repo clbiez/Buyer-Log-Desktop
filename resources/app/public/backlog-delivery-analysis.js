@@ -123,7 +123,7 @@
     try { return typeof lastBacklogData !== 'undefined' ? lastBacklogData : null; } catch (_) { return null; }
   }
 
-  /* Hedefe göre dönem filtresi: seçili hedefin (Retail Depo / In Store)
+  /* Hedefe göre dönem filtresi: seçili hedefin (Retail Depo / MB)
      TARİHİNE göre satırları daraltır. Bu, Backlog'un filtresinin yerine
      geçmez — onun döndürdüğü kümeyi daraltır; başlıkta açıkça yazılır. */
   function periodBounds() {
@@ -641,7 +641,7 @@
   }
 
   function renderHeader() {
-    const targetLabel = state.settings.targetType === 'inStore' ? L('Model Bütçe / In Store', 'Model Budget / In Store') : L('Retail Depo', 'Retail Warehouse');
+    const targetLabel = state.settings.targetType === 'inStore' ? L('Model Bütçe (MB)', 'Model Budget (MB)') : L('Retail Depo', 'Retail Warehouse');
     return `<div class="bdaHead">
       <div>
         <button type="button" class="bdaTitle bdaTitleToggle" data-action="toggleAnalysis" aria-expanded="${state.collapsed ? 'false' : 'true'}">
@@ -654,7 +654,7 @@
         <label class="bdaControl"><span>${esc(L('Hedef', 'Target'))}</span>
           <select data-control="targetType">
             <option value="retail"${state.settings.targetType === 'retail' ? ' selected' : ''}>${esc(L('Retail Depo', 'Retail Warehouse'))}</option>
-            <option value="inStore"${state.settings.targetType === 'inStore' ? ' selected' : ''}>${esc(L('Model Bütçe / In Store', 'Model Budget / In Store'))}</option>
+            <option value="inStore"${state.settings.targetType === 'inStore' ? ' selected' : ''}>${esc(L('Model Bütçe (MB)', 'Model Budget (MB)'))}</option>
           </select></label>
         <label class="bdaControl" title="${esc(L('Aşama modeli ETA istatistiği. Ortalama: geçmiş parsiyellerin ortalama kalan süresi. P80: parsiyellerin %80\'inin vardığı süre (temkinli).', 'Stage model ETA statistic. Average: mean remaining time of past partials. P80: the time within which 80% of partials arrived (conservative).'))}"><span data-no-i18n>${esc(L('Aşama ETA', 'Stage ETA'))}</span>
           <select data-control="etaStat">
@@ -827,7 +827,7 @@
   function copySummary() {
     const model = state.model;
     if (!model) return;
-    const target = state.settings.targetType === 'inStore' ? L('Model Bütçe / In Store', 'Model Budget / In Store') : L('Retail Depo', 'Retail Warehouse');
+    const target = state.settings.targetType === 'inStore' ? L('Model Bütçe (MB)', 'Model Budget (MB)') : L('Retail Depo', 'Retail Warehouse');
     const lines = [
       L('BACKLOG TESLİMAT ÖZETİ', 'BACKLOG DELIVERY SUMMARY'),
       `${L('Hedef', 'Target')}: ${target}`,
@@ -871,7 +871,7 @@
           <div class="bdaFieldRow">
             <label class="bdaControl"><span>${esc(L('Riskli tampon (gün)', 'At-risk buffer (days)'))}</span>
               <input type="number" min="0" max="120" data-setting="atRiskBufferDays" value="${esc(state.settings.atRiskBufferDays)}"></label>
-            <label class="bdaControl"><span>${esc(L('In Store gerekli tampon (gün)', 'In-Store required buffer (days)'))}</span>
+            <label class="bdaControl"><span>${esc(L('MB gerekli tampon (gün)', 'MB required buffer (days)'))}</span>
               <input type="number" min="0" max="120" data-setting="requiredBufferInStore" value="${esc(state.settings.requiredBufferInStore)}"></label>
             <label class="bdaControl"><span>${esc(L('Transit toleransı (gün)', 'Transit tolerance (days)'))}</span>
               <input type="number" min="0" max="120" data-setting="transitToleranceDays" value="${esc(state.settings.transitToleranceDays)}"></label>
@@ -881,8 +881,8 @@
           <label class="bdaCheck bdaCheckWide"><input type="checkbox" data-setting-flag="requireTransitRule"${state.settings.requireTransitRule !== false ? ' checked' : ''}>
             <span>${esc(L('Yol süresi kuralı tanımlı değilse hesaplama yapma (bilgi eksik uyarısı ver)',
               'Do not calculate when no transit-time rule is defined (report missing information)'))}</span></label>
-          <p class="bdaMuted">${esc(L('Varsayılanlar uygulamanın kendi iş kurallarından gelir: In Store 14 gün, üretim gecikmesi 9 gün, riskli tampon 5 gün.',
-            'Defaults come from the application\'s own business rules: In-Store 14 days, production delay 9 days, at-risk buffer 5 days.'))}</p>
+          <p class="bdaMuted">${esc(L('Varsayılanlar uygulamanın kendi iş kurallarından gelir: MB 14 gün, üretim gecikmesi 9 gün, riskli tampon 5 gün.',
+            'Defaults come from the application\'s own business rules: MB 14 days, production delay 9 days, at-risk buffer 5 days.'))}</p>
         </div>
       </div>
       <div class="modalFoot"><span></span>

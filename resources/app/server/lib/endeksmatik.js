@@ -145,20 +145,20 @@ function requireMonthOrder(later,earlier,laterLabel,earlierLabel){
 function calculateLegacy(input,runtime=loadSnapshot()){
   const record=resolveRecord(input,runtime);
   const previousOrderMonth=requireMonth(input.previousOrderMonth,'Geçen sipariş ayı',runtime);
-  const previousInStoreMonth=requireMonth(input.previousInStoreMonth,'Geçen In Store ayı',runtime);
+  const previousInStoreMonth=requireMonth(input.previousInStoreMonth,'Geçen RETAIL Depo ayı',runtime);
   const newOrderMonth=requireMonth(input.newOrderMonth,'Yeni sipariş ayı',runtime);
-  const newInStoreMonth=requireMonth(input.newInStoreMonth,'Yeni In Store ayı',runtime);
+  const newInStoreMonth=requireMonth(input.newInStoreMonth,'Yeni RETAIL Depo ayı',runtime);
   const separateTryPeriods=Boolean(input.separateTryPeriods);
   const previousTryOrderMonth=separateTryPeriods?requireMonth(input.previousTryOrderMonth,'TR geçen sipariş ayı',runtime):previousOrderMonth;
-  const previousTryInStoreMonth=separateTryPeriods?requireMonth(input.previousTryInStoreMonth,'TR geçen In Store ayı',runtime):previousInStoreMonth;
+  const previousTryInStoreMonth=separateTryPeriods?requireMonth(input.previousTryInStoreMonth,'TR geçen RETAIL Depo ayı',runtime):previousInStoreMonth;
 
   // Tarih güvenliği hem UI'da hem sunucuda deterministic olarak uygulanır.
-  requireMonthOrder(previousInStoreMonth,previousOrderMonth,'Geçen In Store ayı','Geçen sipariş ayı');
-  requireMonthOrder(newInStoreMonth,newOrderMonth,'Yeni In Store ayı','Yeni sipariş ayı');
-  requireMonthOrder(newInStoreMonth,previousInStoreMonth,'Yeni In Store ayı','Geçen In Store ayı');
+  requireMonthOrder(previousInStoreMonth,previousOrderMonth,'Geçen RETAIL Depo ayı','Geçen sipariş ayı');
+  requireMonthOrder(newInStoreMonth,newOrderMonth,'Yeni RETAIL Depo ayı','Yeni sipariş ayı');
+  requireMonthOrder(newInStoreMonth,previousInStoreMonth,'Yeni RETAIL Depo ayı','Geçen RETAIL Depo ayı');
   if(separateTryPeriods){
-    requireMonthOrder(previousTryInStoreMonth,previousTryOrderMonth,'TR geçen In Store ayı','TR geçen sipariş ayı');
-    requireMonthOrder(newInStoreMonth,previousTryInStoreMonth,'Yeni In Store ayı','TR geçen In Store ayı');
+    requireMonthOrder(previousTryInStoreMonth,previousTryOrderMonth,'TR geçen RETAIL Depo ayı','TR geçen sipariş ayı');
+    requireMonthOrder(newInStoreMonth,previousTryInStoreMonth,'Yeni RETAIL Depo ayı','TR geçen RETAIL Depo ayı');
   }
 
   const weights=record.slice(5,9).map(numberValue);
@@ -223,7 +223,7 @@ function calculateLegacy(input,runtime=loadSnapshot()){
   const overseas=buildIndex(previousOrderMonth,previousInStoreMonth);
   const domestic=separateTryPeriods?buildIndex(previousTryOrderMonth,previousTryInStoreMonth):overseas;
   const fx=runtime.snapshot.fx||{},oldFx=numberValue(fx[previousInStoreMonth]),newFx=numberValue(fx[newInStoreMonth]);
-  if(!Number.isFinite(oldFx)||oldFx<=0||!Number.isFinite(newFx)||newFx<=0)throw Object.assign(new Error('Seçilen Overseas In Store aylarından biri için USD/TL kuru bulunamadı.'),{code:'FX_MISSING',statusCode:422,details:{previousInStoreMonth,newInStoreMonth}});
+  if(!Number.isFinite(oldFx)||oldFx<=0||!Number.isFinite(newFx)||newFx<=0)throw Object.assign(new Error('Seçilen Overseas RETAIL Depo aylarından biri için USD/TL kuru bulunamadı.'),{code:'FX_MISSING',statusCode:422,details:{previousInStoreMonth,newInStoreMonth}});
   const usdIndex=(1+overseas.tlIndex)/(newFx/oldFx)-1;
   const targetUsdIndex=(1+usdIndex)*(1-a)-1;
   const previousTryPrice=numberValue(input.previousTryPrice),previousUsdPrice=numberValue(input.previousUsdPrice);

@@ -61,7 +61,8 @@ test('v5.66 UI state, API sorgusu, detay ve Excel export aynı In Store aralığ
   assert.match(APP, /inStoreFrom:\s*document\.getElementById\('backlogInStoreFrom'\)/);
   assert.match(APP, /inStoreTo:\s*document\.getElementById\('backlogInStoreTo'\)/);
   assert.match(APP, /setVal\('backlogInStoreFrom',saved\.inStoreFrom\)/);
-  assert.match(APP, /In Store tarih aralığı/);
+  // Görünen ad MB (ürün sahibi 2026-12-19: Buyer Log'da In-Store yazmaz); detay satırı aynı aralığı taşır.
+  assert.match(APP, /appLang==='en'\?'MB date range':'MB tarih aralığı'/);
   assert.match(SERVER, /inStoreFrom: body\.inStoreFrom \|\| '', inStoreTo: body\.inStoreTo \|\| ''/);
   const capture=require('./helpers/computed-backlog-request'),from='2026-11-01',to='2026-11-30';
   for(const [route,format,task]of [['/api/backlog','json','backlog-grouped'],['/api/backlog-export','json','backlog-export'],['/api/backlog-export','xlsx','backlog-workbook']]){
