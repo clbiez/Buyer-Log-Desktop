@@ -202,7 +202,10 @@ test('right column is the CP table Status; the order summary is the user\'s choi
   assert.match(status, /label:statusDisplay\(row\.STATUS\),tone:statusTone\(row\.STATUS\)/);
   assert.match(status, /if\(cpManualStatusLive\(row\)\)/);
   assert.match(view, /`<div class="cpFlowResult cpRoadResult">\$\{statusHtml\(lane\.row\)\}`/);
-  assert.match(view, /<span class="cpRoadHead is-end">\$\{esc\(statusLabel\)\}<\/span>/, 'column header is the table’s Status label');
+  assert.match(view, /<span class="cpRoadHead is-end">\$\{esc\(statusHead\(\)\)\}<\/span>/, 'column header is the table’s Status label');
+  // Başlık eksenle aynı anda okunur: dil değişiminde önceki çizimin etiketi yeni dilin metniyle karışmaz.
+  assert.match(view, /function statusHead\(\)\{return \(columnsList\(\)\.find\(column=>column\.key==='STATUS'\)\|\|\{\}\)\.label\|\|L\('Durum','Status'\);\}/);
+  assert.doesNotMatch(view, /let statusLabel=/, 'no label cached from an earlier render');
   assert.match(view, /badge b-\$\{BADGE_TONES\.has\(item\.tone\)\?item\.tone:'gray'\}/);
   // Özet: tablonun sütun sırası, TR/EN etiketi ve hücre metni; kullanıcı başına kayıt.
   assert.match(app, /function cpRoadFieldText\(row,key\)\{[\s\S]{0,200}tableCellDisplayText\('cp',column,row,/);
@@ -238,4 +241,66 @@ test('PLM sample statuses are optional in the team template and personal checkli
   assert.match(app, /checklists:row=>\{const ui=window\.BLOrderChecklistsUI;if\(ui\?\.roadItems\)return ui\.roadItems\(row\);if\(cpChecklistDefined\(\)\)void cpChecklistEnsure\(\);return \[\];\}/, 'checklist files load only for users who have checklists');
   assert.match(view, /if\(step\)\{stepChecklist\(state,Number\(step\.dataset\.popChkStep\)\);return;\}/);
   assert.match(read('public/cp-road.css'), /\.cpRoadNode\.is-chk,\.cpRoadLegend \.is-chk i\{clip-path:polygon/);
+});
+
+/* Saha 2026-12-19: STATUS "In Production" iken Ex-F. "Happened" ve Ex-F.'ye orijinal tarihten bir "Target"
+   gösteriliyordu. Gerçekleşme satırın operasyon aşamasından (tablodaki STATUS) okunur; orijinal Ex-F. bilgi
+   olarak kalır ama adı "Target" değil "Original Ex-Factory"dir. */
+test('system dates follow the row stage from the table Status; the original Ex-F. is not called a target', () => {
+  const stage = main.match(/function cpRoadStage\(row\)\{[\s\S]*?\n\}/)[0];
+  assert.match(stage, /BR\.isLoadingApprovalGivenStatus\?\.\(status\)\?'LOADING_APPROVAL':\(BR\.operationalStageOf\(status\)\|\|''\)/);
+  assert.match(stage, /status=row&&row\.STATUS/);
+  assert.match(main, /status:cpRoadStatus,\n\s*stage:cpRoadStage,/);
+  assert.match(view, /let stage='';try\{stage=adapter\.stage\?\.\(lane\.row\)\|\|'';\}catch\(_\)\{stage='';\}/);
+  assert.match(view, /calendar:tpl\.shiftToWorkday\?lane\.scope\.calendar:null,stage\}\);/);
+  assert.match(view, /m\.status==='overdue'\?L\('Gerçekleşmedi · tarih geçti','Not happened · date passed'\)/);
+  assert.match(view, /const ring=hollow\|\|\(m\.source==='system'&&m\.status==='overdue'\);/);
+  assert.match(view, /L\(`Ex-F\. revize \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`,`Ex-F\. revised \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`\)/);
+  assert.match(view, /if\(source==='original'\)return L\('Original Ex-Factory','Original Ex-Factory'\);/);
+  assert.match(view, /parts\.push\(targetName\(m\)\+' '\+fmt\(m\.target\.date\)/);
+});
+
+test('key dates (Ex-F. / loading approval, MB, Retail) have their own colours and a larger marker; the inner square keeps the status', () => {
+  const css = read('public/cp-road.css'), ui = read('public/ui-components.css'), tokens = read('public/ui-tokens.css');
+  // Kullanıcı yükleme onayı ile Ex-F.'yi tek grup saydı: aynı renk.
+  assert.match(view, /const KEY_DATES=Object\.freeze\(\{exFactory:'exf',loading:'exf',inStore:'mb',retail:'retail'\}\);/);
+  assert.match(view, /\$\{key\?` is-key is-key-\$\{key\}`:''\}/);
+  assert.match(view, /item\('is-node is-key is-key-exf',L\('Ex-F\. \/ Yükleme onayı','Ex-F\. \/ Loading approval'\)\)\+item\('is-node is-key is-key-mb',L\('MB','MB'\)\)\+item\('is-node is-key is-key-retail',L\('Retail','Retail'\)\)/);
+  assert.match(css, /\.cpRoadNode\.is-key\{top:20px;width:14px;height:14px;margin-left:-7px\}/);
+  assert.match(css, /\.cpRoadNode\.is-key:is\(\.is-target,\.is-planned,\.is-late,\.is-warn,\.is-early\)::after\{content:'';position:absolute;inset:3px\}/);
+  for (const key of ['exf', 'mb', 'retail'])
+    assert.match(ui, new RegExp(`\\.cpFlowNode\\.cpRoadNode\\.is-key-${key},html\\[data-ui-system="manifest"\\] \\.cpRoadLegend \\.is-key-${key} i \\{background:var\\(--ui-road-key-${key}\\) !important`));
+  for (const [tone, color] of [['late', 'danger'], ['warn', 'warning'], ['early', 'success']])
+    assert.match(ui, new RegExp(`\\.cpFlowLane\\.cpRoadLane \\.cpFlowNode\\.cpRoadNode\\.is-key\\.is-${tone}::after \\{background:var\\(--ui-${color}\\) !important`));
+  // Durum rengi çift şeritteki içi boş kuralından sonra gelir (eşit özgüllükte sonraki kazanır).
+  assert.ok(ui.indexOf('.cpFlowLane.cpRoadLane:nth-child(even) .cpRoadNode.is-key:is(.is-target,.is-planned)::after') < ui.indexOf('.cpFlowLane.cpRoadLane .cpFlowNode.cpRoadNode.is-key.is-late::after'));
+  // Retail çizgisi yolda geç (kırmızı) ile karışmaz; lojistik akışındaki kırmızı çizgi değişmez.
+  assert.match(ui, /\.cpRoadTrack \.cpFlowMark\.is-retail \{background:color-mix\(in srgb,var\(--ui-road-key-retail\) 70%,transparent\) !important/);
+  assert.match(ui, /\] \.cpFlowMark\.is-retail \{background:color-mix\(in srgb,var\(--ui-danger\) 70%,transparent\) !important/);
+  assert.match(tokens, /:root\{[\s\S]*?--ui-road-key-exf:var\(--ui-accent\);--ui-road-key-mb:var\(--ui-thread-strong\);--ui-road-key-retail:#[0-9a-f]{6};/);
+  assert.match(tokens, /:root\[data-theme="dark"\]\{[\s\S]*?--ui-road-key-retail:#[0-9a-f]{6};\n\}/);
+});
+
+test('lost time: red range on the road, added from any milestone or the add chooser, tied to a process, with a reason', () => {
+  const css = read('public/cp-road.css'), ui = read('public/ui-components.css');
+  assert.match(view, /const FIELDS=\['date','until','target','status','note','label','process'\];/);
+  assert.match(view, /<span class="cpRoadPeriod\$\{lost\?' is-lost':''\}" role="button"/);
+  assert.match(view, /if\(lost\)labels\.push\(\{pos:\(x\(a\)\+x\(b\)\)\/2,text:lostLabel\(lane,period\),tone:'late',rank:1\}\);/);
+  assert.match(view, /return L\('Kayıp zaman','Lost time'\)\+\(name\?' · '\+name:''\)\+': '\+fmt\(period\.from\)\+' – '\+fmt\(period\.to\)/);
+  assert.match(view, /if\(s\.lostDays\)detail\.push\(L\(`kayıp zaman \$\{num\(s\.lostDays\)\} g`,`lost time \$\{num\(s\.lostDays\)\} d`\)\);/);
+  // Süreç seçimi + gerekçe; taş kutusundan (sistem taşı dahil) aynı sürece bağlı kayıt açılır.
+  assert.match(view, /<select data-f="process"\$\{dis\}>\$\{processOptions\(lane,d\.process\)\}<\/select>/);
+  assert.match(view, /L\('Genel \(sürece bağlı değil\)','General \(no process\)'\)/);
+  assert.match(view, /L\('Gerekçe \(ör\. numune geç geldi\)','Reason \(e\.g\. sample arrived late\)'\)/);
+  assert.match(view, /function lostButton\(state\)\{\n  const item=R\.BY_ID\[state\.id\];\n  if\(!item\|\|item\.type==='period'\|\|!laneEditable\(state\.lane\)\|\|!freeLost\(state\.lane\)\)return '';/);
+  assert.match(view, /lines\.filter\(Boolean\)\.map\(text=>`<span class="cpRoadPopLine">\$\{esc\(text\)\}<\/span>`\)\.join\(''\)\+\(reason\?`<small class="cpRoadPopHint">\$\{esc\(reason\)\}<\/small>`:''\)\+lostButton\(state\);/);
+  assert.match(view, /if\(target&&date&&date>target\)return \{from:R\.addDays\(target,1\),to:date\};/);
+  // Yazılmış değer sorulmadan atılmaz.
+  assert.match(view, /async function openLost\(\)\{\n  const state=pop;if\(!state\)return;\n[^\n]*\n  if\(state\.dirty\)\{closePop\(false\);return;\}/);
+  // Boş kimlik kayıt okunduktan sonra seçilir (dolu aralığın üzerine yazılmaz).
+  assert.match(view, /if\(!cache\.has\(lane\.ref\)\)\{\n    try\{await readOne\(lane\);\}[^\n]*\n    if\(pop!==state\)return;\n  \}\n  const id=freeLost\(lane\);/);
+  assert.match(view, /\(lost\?`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`:''\)/);
+  assert.match(view, /item\('is-lost',L\('Kayıp zaman','Lost time'\)\)/);
+  assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
+  assert.match(ui, /\.cpRoadPeriod\.is-lost,html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-lost i \{background:var\(--ui-danger\) !important/);
 });

@@ -50,9 +50,16 @@
 .cpRoadTrack.is-editable{cursor:copy}
 .cpRoadBand{position:absolute;top:19px;height:16px;min-width:2px}
 .cpRoadPeriod{position:absolute;top:21px;height:12px;min-width:4px;cursor:pointer}
+/* Kayıp zaman: yolun üstünde kırmızı boyanan aralık (çizgiyle aynı yükseklik bandı, taşların altında). */
+.cpRoadPeriod.is-lost{top:23px;height:8px}
 .cpRoadNode{cursor:pointer}
 .cpRoadNode:hover,.cpRoadNode:focus-visible,.cpRoadPeriod:focus-visible{transform:scale(1.45)}
 .cpRoadNode.is-target::after{content:'';position:absolute;inset:2px}
+/* Ana tarih (Ex-F. / yükleme onayı, MB, Retail): büyük kare. Dış renk hangi tarih olduğunu, iç kare durumu
+   söyler: planlı / gerçekleşmemiş içi boş; geç, uyarı, erken içi durum rengi; zamanında gerçekleşen tam dolu. */
+.cpRoadNode.is-key{top:20px;width:14px;height:14px;margin-left:-7px}
+.cpRoadNode.is-key:is(.is-target,.is-planned,.is-late,.is-warn,.is-early)::after{content:'';position:absolute;inset:3px}
+.cpRoadLegend .is-key i{width:10px;height:10px}
 :is(.cpRoadNode,.cpRoadPeriod)[data-road-drag]{cursor:grab;touch-action:none}
 :is(.cpRoadNode,.cpRoadPeriod).is-dragging{cursor:grabbing;transform:scale(1.45)}
 .cpRoadDragTip{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;padding:0 5px;pointer-events:none}
@@ -66,7 +73,7 @@
 .cpRoadPopHint,.cpRoadPopMeta,.cpRoadPopLine{display:block}
 .cpRoadPopDates{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cpRoadPopField{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cpRoadPopField :is(input,.dateFieldWrap){width:100%;min-width:0;box-sizing:border-box}
+.cpRoadPopField :is(input,select,.dateFieldWrap){width:100%;min-width:0;box-sizing:border-box}
 .cpRoadPopStatus,.cpRoadPopChips{display:flex;flex-wrap:wrap;gap:4px}
 .cpRoadPopNote{width:100%;box-sizing:border-box}
 .cpRoadPopMsg{margin:0}

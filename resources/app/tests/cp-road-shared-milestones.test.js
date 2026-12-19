@@ -203,3 +203,20 @@ test('rotalar: CP alanı, kapsam kontrolü, iş kuralı yetkisi ve Moderatör ya
   assert.match(server, /'productionCalendar','cpRoadTemplate','cpManagedRules','tableReportLayouts'\]\) \{/);
   assert.match(server, /if \(event\.area === 'cpMilestones'\) return userAccess\.hasArea\(profile, 'cp'\);/);
 });
+
+test('kayıp zaman ortak kayıtta ayrı taş alt alanıdır; eski sürümün tanımadığı kimlik başka taş yazılınca silinmez', () => {
+  const code = 5100077, line = { orderCode: code, model: 'MODEL-L', ccode: 'C07' };
+  const lost = { date: '2026-11-02', until: '2026-11-11', process: 'pps', note: 'PPS geç geldi' };
+  const first = db.patchCpMilestones([{ ...line, changes: { lost1: { base: null, next: lost } } }], { actor: { id: 'u1', name: 'Ayşe' } });
+  assert.deepEqual({ ...first.applied[0].milestones.lost1, at: undefined }, { ...lost, by: 'u1', byName: 'Ayşe', at: undefined });
+  assert.throws(() => db.patchCpMilestones([{ ...line, changes: { lost2: { base: null, next: { date: '2026-11-02', until: '2026-11-03', process: 'closure' } } } }]), error => error.code === 'VALIDATION_ERROR');
+  // Sonradan eklenecek bir kimlik (bu sürüm tanımaz) kayıtta durur; başka taşın yazımı onu silmez.
+  const key = first.applied[0].key, ov = db.loadOverrides();
+  ov.milestonemap[key].lost9 = { date: '2026-12-01', until: '2026-12-02' };
+  db.saveOverrides(ov);
+  db.patchCpMilestones([{ ...line, changes: { lost1: { base: first.applied[0].milestones.lost1, next: null }, ld: { base: null, next: { date: '2026-11-15', status: 'done' } } } }], { actor: { id: 'u2' } });
+  const stored = db.loadOverrides().milestonemap[key];
+  assert.deepEqual(Object.keys(stored).sort(), ['ld', 'lost9']);
+  // Alt alan bildirimi ve birleştirme izinli listesi tek kaynaktan (MANUAL_IDS).
+  assert.deepStrictEqual(cpStore.subfieldsFromOrderPatch({ milestones: { lost3: {}, ld: null } }), { milestones: ['ld', 'lost3'] });
+});

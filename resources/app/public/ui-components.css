@@ -14385,6 +14385,8 @@ html[data-ui-system="manifest"] .cpRoadPeriod {background:color-mix(in srgb,var(
 }
 html[data-ui-system="manifest"] .cpRoadPeriod:hover,html[data-ui-system="manifest"] .cpRoadPeriod.is-dragging {background:color-mix(in srgb,var(--ui-danger) 65%,transparent) !important
 }
+html[data-ui-system="manifest"] .cpRoadPeriod.is-lost,html[data-ui-system="manifest"] .cpRoadLegend .is-lost i {background:var(--ui-danger) !important
+}
 html[data-ui-system="manifest"] .cpRoadNotice {background:var(--ui-warning-bg) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
 }
 html[data-ui-system="manifest"] .cpRoadTop {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
@@ -14462,6 +14464,24 @@ html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-warn {background:var(-
 html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-early {background:var(--ui-success) !important
 }
 html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-unrecorded {opacity:.55 !important
+}
+html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-key-exf,html[data-ui-system="manifest"] .cpRoadLegend .is-key-exf i {background:var(--ui-road-key-exf) !important
+}
+html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-key-mb,html[data-ui-system="manifest"] .cpRoadLegend .is-key-mb i {background:var(--ui-road-key-mb) !important
+}
+html[data-ui-system="manifest"] .cpFlowNode.cpRoadNode.is-key-retail,html[data-ui-system="manifest"] .cpRoadLegend .is-key-retail i {background:var(--ui-road-key-retail) !important
+}
+html[data-ui-system="manifest"] .cpRoadNode.is-key:is(.is-target,.is-planned)::after {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .cpFlowLane.cpRoadLane:nth-child(even) .cpRoadNode.is-key:is(.is-target,.is-planned)::after {background:var(--ui-surface-soft) !important
+}
+html[data-ui-system="manifest"] .cpFlowLane.cpRoadLane .cpFlowNode.cpRoadNode.is-key.is-late::after {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpFlowLane.cpRoadLane .cpFlowNode.cpRoadNode.is-key.is-warn::after {background:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] .cpFlowLane.cpRoadLane .cpFlowNode.cpRoadNode.is-key.is-early::after {background:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpRoadTrack .cpFlowMark.is-retail {background:color-mix(in srgb,var(--ui-road-key-retail) 70%,transparent) !important
 }
 html[data-ui-system="manifest"] .cpRoadDragTip {background:var(--ui-text) !important;color:var(--ui-surface) !important;font-family:var(--ui-font-mono) !important;font-size:var(--ui-font-2xs) !important
 }

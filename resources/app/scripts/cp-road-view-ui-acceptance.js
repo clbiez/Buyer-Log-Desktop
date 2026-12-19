@@ -238,6 +238,51 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   saved=await read();
   assert.equal(saved.inspection.note,'AQL 2.5 — tekrar');assert.ok(saved.inspection.history.length>=1,'önceki durum geçmişte');
 
+  // 6b) Kayıp zaman: LD kutusundan "+ Kayıp zaman" → aralık önerilir, süreç LD; kaydet → yolda kırmızı bant.
+  await page.locator(`${laneSel(ref)} [data-road-node="ld"]`).press('Enter');
+  await page.waitForSelector(`${popSel} [data-pop-lost]`);
+  await page.click(`${popSel} [data-pop-lost]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  assert.equal(await page.locator(`${popSel} .cpRoadPopHead b`).textContent(),'Kayıp zaman');
+  assert.equal(await page.inputValue(`${popSel} select[data-f="process"]`),'ld','süreç açıldığı taş');
+  const lostFrom=await popDate('date').inputValue(),lostTo=await popDate('until').inputValue();
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(lostFrom)&&lostTo>=lostFrom,'aralık önerilir: '+lostFrom+' – '+lostTo);
+  await page.fill(`${popSel} input[data-f="note"]`,'Lab dip tekrar');
+  await page.click(`${popSel} [data-pop-save]`);
+  await closed();
+  saved=await read();
+  assert.deepEqual([saved.lost1.process,saved.lost1.note,saved.lost1.date,saved.lost1.until],['ld','Lab dip tekrar',lostFrom,lostTo]);
+  await page.waitForSelector(`${laneSel(ref)} .cpRoadPeriod.is-lost[data-road-node="lost1"]`);
+  const lostView=await page.evaluate(sel=>{const lane=document.querySelector(sel),band=lane.querySelector('.cpRoadPeriod.is-lost');
+    return {title:band.title,bg:getComputedStyle(band).backgroundColor,danger:getComputedStyle(document.documentElement).getPropertyValue('--ui-danger').trim(),
+      labels:[...lane.querySelectorAll('.cpRoadNodeLabel')].map(el=>el.textContent),detail:lane.querySelector('.cpRoadResult').textContent};},laneSel(ref));
+  assert.match(lostView.title,/^Kayıp zaman · LD onayı: \d{2}\.\d{2}\.\d{2} – \d{2}\.\d{2}\.\d{2} · \d+ g · Lab dip tekrar$/);
+  assert.match(lostView.detail,/kayıp zaman \d+ g/,'şerit özeti toplam kaybı yazar');
+  assert.notEqual(lostView.bg,'rgba(0, 0, 0, 0)','kırmızı bant boyanır');
+  // "+ Taş ekle" → Kayıp zaman (ikinci aralık) → bitiş ve süreç seçilir.
+  await page.locator(`${laneSel(ref)} [data-road-add]`).click();
+  await page.waitForSelector(`${popSel} [data-pop-add="lost2"]`);
+  assert.equal(await page.locator(`${popSel} [data-pop-add^="lost"]`).count(),1,'tek kayıp zaman çipi (ilk boş kimlik)');
+  await page.click(`${popSel} [data-pop-add="lost2"]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  const start=await popDate('date').inputValue(),[y,mo,d]=start.split('-').map(Number),end=new Date(Date.UTC(y,mo-1,d+6));
+  await popText('until').fill(String(end.getUTCDate()).padStart(2,'0')+'.'+String(end.getUTCMonth()+1).padStart(2,'0')+'.'+String(end.getUTCFullYear()).slice(2));
+  await popText('until').press('Tab');
+  await page.selectOption(`${popSel} select[data-f="process"]`,'fabric');
+  await page.click(`${popSel} [data-pop-save]`);
+  await closed();
+  saved=await read();
+  assert.equal(saved.lost2.process,'fabric');assert.equal(saved.lost2.until,end.toISOString().slice(0,10));
+  await page.waitForSelector(`${laneSel(ref)} .cpRoadPeriod.is-lost[data-road-node="lost2"]`);
+  // Sistem taşının (salt okunur) kutusundan da kayıp zaman açılır.
+  await page.locator(`${laneSel(ref)} .cpRoadNode[data-road-node="exFactory"]`).press('Enter');
+  await page.waitForSelector(`${popSel} [data-pop-lost]`);
+  await page.click(`${popSel} [data-pop-lost]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  assert.equal(await page.inputValue(`${popSel} select[data-f="process"]`),'exFactory');
+  await page.keyboard.press('Escape');await closed();
+  assert.equal((await read()).lost3,undefined,'vazgeçilen kayıp zaman yazılmaz');
+
   // 7) Sistem tarihi (ör. OPD) salt okunur bilgi kutusu açar.
   const fact=page.locator(`${laneSel(ref)} .cpRoadNode.is-fact`).first();
   if(await fact.count()){
@@ -271,6 +316,36 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   // Sağ sütun: tablonun STATUS hücresi (aynı metin, aynı başlık).
   const statuses=await page.evaluate(()=>{const col=COLS_BY_TABLE.cp.find(c=>c.k==='STATUS');return [...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);return {key:document.querySelector('.cpRoadHead.is-end').textContent,label:tableColumnLabel('cp',col),road:[...lane.querySelectorAll('.cpRoadStatus .badge')].map(b=>b.textContent.replace(/\s+/g,' ').trim()).join(' | '),table:cellPlainText(col,row,null)};});});
   assert.ok(statuses.length>0&&statuses.every(s=>s.key===s.label&&s.road&&s.road===s.table),'sağ sütun tablodaki Status: '+JSON.stringify(statuses.filter(s=>!(s.key===s.label&&s.road&&s.road===s.table)).slice(0,3)));
+
+  // Sistem taşları satırın aşamasını izler: üretimdeki siparişte Ex-F. gerçekleşmiş görünmez; tarihi geçtiyse
+  // gecikmiştir. Orijinal Ex-F. "Hedef" değil "Original Ex-Factory" diye yazılır.
+  const exf=await page.evaluate(()=>[...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);const node=lane.querySelector('.cpRoadNode[data-road-node="exFactory"]');return node&&{stage:cpRoadStage(row),cls:node.className,title:node.title,past:BLCpRoad.isoDate(row['Ex-factory'])<new Date().toISOString().slice(0,10)};}).filter(Boolean));
+  const inProduction=exf.filter(item=>item.stage==='PRODUCTION');
+  assert.ok(inProduction.length>0,'demo verisinde üretimdeki sipariş var');
+  assert.ok(inProduction.every(item=>!/\bis-done\b/.test(item.cls)&&/\bis-(overdue|planned)\b/.test(item.cls)),'üretimdeki siparişte Ex-F. gerçekleşmedi: '+JSON.stringify(inProduction.filter(item=>/\bis-done\b/.test(item.cls)).slice(0,2)));
+  assert.ok(inProduction.filter(item=>item.past).every(item=>/\bis-overdue\b/.test(item.cls)&&/\bis-late\b/.test(item.cls)&&/\bis-target\b/.test(item.cls)),'tarihi geçmiş Ex-F. gecikmiş (içi boş, kırmızı)');
+  assert.ok(exf.every(item=>!/Hedef|Target/.test(item.title)),'Ex-F. taşında "Hedef/Target" yazmaz: '+JSON.stringify(exf.filter(item=>/Hedef|Target/.test(item.title)).slice(0,2)));
+  assert.ok(exf.some(item=>/Original Ex-Factory \d/.test(item.title)),'revize Ex-F. orijinal tarihi "Original Ex-Factory" diye gösterir');
+
+  // Ana tarihler kendi renginde ve büyük: Ex-F. / yükleme onayı aynı renk, MB ve Retail ayrı; geç olanın iç karesi kırmızı.
+  const keys=await page.evaluate(()=>{
+    const color=(el,pseudo)=>getComputedStyle(el,pseudo||null).backgroundColor;
+    const first=id=>document.querySelector(`.cpRoadLane .cpRoadNode[data-road-node="${id}"]`);
+    const out={};
+    for(const id of ['exFactory','loading','inStore','retail']){const el=first(id);out[id]=el&&{cls:el.className,bg:color(el),w:el.getBoundingClientRect().width};}
+    const late=document.querySelector('.cpRoadLane .cpRoadNode.is-key.is-late');
+    out.late=late&&{inner:color(late,'::after'),danger:getComputedStyle(document.documentElement).getPropertyValue('--ui-danger').trim()};
+    const mark=document.querySelector('.cpRoadLane .cpFlowMark.is-retail');out.mark=mark&&color(mark);
+    out.legend=[...document.querySelectorAll('.cpRoadLegend .is-key')].map(el=>({text:el.textContent,bg:color(el.querySelector('i'))}));
+    return out;
+  });
+  for(const id of ['exFactory','loading','inStore','retail'])assert.ok(keys[id]&&/\bis-key\b/.test(keys[id].cls)&&Math.round(keys[id].w)===14,id+' ana tarih işareti 14 px: '+JSON.stringify(keys[id]));
+  assert.equal(keys.exFactory.bg,keys.loading.bg,'Ex-F. ve yükleme onayı aynı renk');
+  assert.equal(new Set([keys.exFactory.bg,keys.inStore.bg,keys.retail.bg]).size,3,'Ex-F., MB ve Retail ayrı renk: '+JSON.stringify(keys));
+  assert.ok(keys.late&&keys.late.inner!=='rgba(0, 0, 0, 0)','geç ana tarihin iç karesi durum rengi: '+JSON.stringify(keys.late));
+  assert.ok(keys.mark&&keys.mark!==keys.late.inner,'yoldaki Retail çizgisi geç kırmızısı değil');
+  assert.deepEqual(keys.legend.map(item=>item.text),['Ex-F. / Yükleme onayı','MB','Retail']);
+  assert.equal(new Set(keys.legend.map(item=>item.bg)).size,3,'lejant üç ana tarih rengini gösterir');
 
   // Sipariş özeti: varsayılan alanlar; Sütunlar kutusundan alan eklenir / çıkarılır (kullanıcı başına kayıt).
   const fieldsOf=()=>page.evaluate(ref=>document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent,ref);
@@ -428,7 +503,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('cpTable')).display!=='none');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','tabloya dönünce yol kutusu gizli');
   assert.deepEqual(errors,[],'sayfa hatası yok');
-  console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,root},null,1));
+  console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,exFactory:{production:inProduction.length,pastOverdue:inProduction.filter(item=>item.past).length,stages:[...new Set(exf.map(item=>item.stage))]},root},null,1));
 })().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({filter:document.querySelector('.colFilterPanel')?.outerHTML?.slice(0,1500)||null,cols:document.querySelector('.cpRoadCols')?.outerHTML?.slice(0,600)||null,pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{
   try{await browser?.close();}finally{if(server&&server.exitCode===null){const done=new Promise(resolve=>server.once('exit',resolve));server.kill('SIGTERM');await Promise.race([done,delay(10000)]);if(server.exitCode===null){server.kill('SIGKILL');await done;}}}
 });

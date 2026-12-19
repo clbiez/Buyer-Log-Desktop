@@ -7,12 +7,17 @@ const assert = require('node:assert/strict');
 const R = require('../public/cp-road-engine');
 
 test('catalog ids are stable composite subfields; editable set equals MANUAL_IDS', () => {
-  assert.deepEqual([...R.MANUAL_IDS], ['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3']);
+  // Yeni kimlik yalnız sona eklenir (ortak kayıtta alt alan kimliği).
+  assert.deepEqual([...R.MANUAL_IDS], ['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3', 'lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
   assert.deepEqual(R.CATALOG.filter(item => item.editable).map(item => item.id).sort(), [...R.MANUAL_IDS].sort());
   for (const item of R.CATALOG) {
     assert.ok(item.label.tr && item.label.en, item.id + ' TR/EN label');
     assert.ok(item.short.tr && item.short.en, item.id + ' TR/EN short label');
   }
+  // "In-Store" Buyer Log'da görünmez: tablodaki gibi Model Bütçe / MB (ürün sahibi 2026-12-19).
+  assert.deepEqual(R.BY_ID.inStore.label, { tr: 'Model Bütçe', en: 'MB' });
+  assert.deepEqual(R.BY_ID.inStore.short, { tr: 'MB', en: 'MB' });
+  for (const item of R.CATALOG) assert.doesNotMatch(JSON.stringify([item.label, item.short]), /In[- ]?Store/i, item.id);
   // Sistem taşları elle düzenlenmez.
   for (const id of ['opd', 'exFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) assert.equal(R.BY_ID[id].editable, false, id);
 });
@@ -183,7 +188,8 @@ test('buildRoad: manual entries beat PLM evidence; overdue, late and failed tone
   assert.equal(byId.artwork.status, 'failed');
   assert.equal(byId.inspection.status, 'pending'); // hedef 2027-01-17 henüz gelmedi
   assert.equal(byId.inspection.delta, -30);
-  // Sistem: Ex-F. orijinale göre +10 g revize; antrepo retail'den 5 g sonra.
+  // Sistem: Ex-F. orijinale göre +10 g revize (görünümde "Original Ex-Factory"); antrepo retail'den 5 g sonra.
+  assert.deepEqual(byId.exFactory.target, { date: '2027-01-10', source: 'original' });
   assert.equal(byId.exFactory.delta, 10);
   assert.equal(byId.arrival.delta, 5);
   assert.equal(byId.arrival.tone, 'late');
@@ -235,6 +241,63 @@ test('buildRoad: untracked milestones before a completed system step are unrecor
   assert.deepEqual(open.summary.overdue, ['ld']);
 });
 
+/* Saha 2026-12-19: STATUS "In Production" iken Ex-F. tarihi (18.12) geçtiği için Yol "Ex-Factory ·
+   Happened" gösteriyordu. Sistem tarihleri plan da olabilir; gerçekleşip gerçekleşmediğini satırın
+   operasyon aşaması (tablodaki STATUS → BLBusinessRules.operationalStageOf) söyler. Aşama kesin
+   bilgi vermiyorsa (bilinmiyor, yükleme operasyonu, gümrük) eski tarih kuralı geçerlidir. */
+test('buildRoad: system dates follow the order stage — Ex-F. is not happened while in production', () => {
+  const template = { items: { ld: { anchor: 'exFactory', offset: -75 }, inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
+  const facts = { exFactory: '2026-12-18', originalExFactory: '2026-12-05', handover: '2026-12-17', arrival: '2026-12-10', retail: '2027-03-01' };
+  const road = stage => R.buildRoad({ today: '2026-12-19', facts, template, stage });
+  const by = (r, id) => r.milestones.find(m => m.id === id);
+
+  const production = road('PRODUCTION');
+  for (const id of ['exFactory', 'handover', 'arrival']) {
+    assert.equal(by(production, id).status, 'overdue', id + ' üretimdeyken gerçekleşmedi, tarihi geçti');
+    assert.equal(by(production, id).overdue, true, id);
+    assert.equal(by(production, id).tone, 'late', id);
+  }
+  assert.equal(by(production, 'exFactory').overdueDays, 1);
+  assert.equal(by(production, 'exFactory').date, '2026-12-18', 'taş planlanan tarihinde kalır');
+  assert.equal(by(production, 'exFactory').target.source, 'original', 'orijinal Ex-F. bilgi olarak kalır');
+  assert.equal(by(production, 'exFactory').delta, 13);
+  assert.equal(production.summary.exShift, 13);
+  // Ex-F. gerçekleşmediği için kayıtsız taşlar "kayıt yok" değil gecikmiştir.
+  assert.equal(by(production, 'ld').status, 'overdue');
+  assert.deepEqual(production.summary.overdue, ['ld', 'inspection', 'exFactory', 'handover', 'arrival']);
+  // Tarihi gelmemiş sistem taşı planlıdır; aynı gün geç sayılmaz.
+  const future = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2026-12-18', arrival: '2027-01-10' }, template: { items: {} }, stage: 'PRODUCTION' });
+  assert.equal(by(future, 'exFactory').status, 'planned');
+  assert.equal(by(future, 'exFactory').overdue, undefined);
+  assert.equal(by(future, 'arrival').status, 'planned');
+
+  // Yolda: Ex-F. ve handover gerçekleşti; antrepo tarihi geçmiş ama varış yok → gecikmiş.
+  const transit = road('IN_TRANSIT');
+  assert.equal(by(transit, 'exFactory').status, 'done');
+  assert.equal(by(transit, 'handover').status, 'done');
+  assert.equal(by(transit, 'arrival').status, 'overdue');
+  assert.equal(by(transit, 'ld').status, 'unrecorded');
+  // Depoda: hepsi gerçekleşti (aşama tarihten önce gelir).
+  const warehouse = R.buildRoad({ today: '2026-12-19', facts: { exFactory: '2026-12-01', arrival: '2026-12-25' }, template: { items: {} }, stage: 'IN_WAREHOUSE' });
+  assert.equal(by(warehouse, 'arrival').status, 'done');
+  // Yükleme onayı verildi: Ex-F. yükleme onayı tarihidir (tarih kuralı); handover/antrepo henüz yok.
+  const approved = road('LOADING_APPROVAL');
+  assert.equal(by(approved, 'exFactory').status, 'done');
+  assert.equal(by(approved, 'handover').status, 'overdue');
+  // Kesin bilgi vermeyen aşama ya da bilinmeyen statü: tarih kuralı (eski davranış).
+  for (const stage of ['LOADING', 'UNKNOWN', '', undefined]) {
+    const r = road(stage);
+    assert.equal(by(r, 'exFactory').status, 'done', String(stage));
+    assert.equal(by(r, 'exFactory').overdue, undefined, String(stage));
+  }
+  assert.equal(by(road('LOADING'), 'arrival').status, 'overdue', 'yükleme operasyonundaki sipariş antrepoya varmadı');
+  assert.equal(by(road('CUSTOMS'), 'arrival').status, 'done', 'gümrük: tarih kuralı');
+  assert.equal(by(road('SHORTAGE'), 'exFactory').status, 'done');
+  // Sistem dışı taşlar ve sistem tarihi olmayan taşlar aşamadan etkilenmez.
+  assert.equal(by(road('PRODUCTION'), 'retail').status, 'planned');
+  assert.equal(by(road('PRODUCTION'), 'opd'), undefined);
+});
+
 test('closure periods and Dummy PO after OPD warning', () => {
   const road = R.buildRoad({ today: '2026-12-18', facts: { opd: '2026-09-10' }, template: { items: {} },
     entries: { closure: { date: '2026-12-20', until: '2026-12-27', note: 'Kış tatili' }, dummyPo: { date: '2026-09-15' } } });
@@ -259,4 +322,51 @@ test('isoDate is timezone-free and rejects impossible dates', () => {
   assert.equal(R.isoDate(new Date(2026, 0, 5)), '2026-01-05');
   assert.equal(R.diffDays('2026-03-01', '2026-02-27'), 2);
   assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
+});
+
+test('lost time: red date ranges, at most five per order, optionally tied to a process', () => {
+  assert.deepEqual([...R.LOST_IDS], ['lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
+  for (const id of R.LOST_IDS) {
+    const item = R.BY_ID[id];
+    assert.equal(item.type, 'period'); assert.equal(item.lost, true); assert.equal(item.editable, true);
+    assert.deepEqual(item.label, { tr: 'Kayıp zaman', en: 'Lost time' });
+  }
+  assert.deepEqual(R.validateEntry('lost1', { date: '2026-11-02', until: '2026-11-14', process: 'pps', note: 'Numune geç geldi', status: '' }).value,
+    { date: '2026-11-02', until: '2026-11-14', note: 'Numune geç geldi', process: 'pps' });
+  // Sistem taşı da süreç olabilir; dönem ve bilinmeyen kimlik olamaz.
+  assert.equal(R.validateEntry('lost2', { date: '2026-11-02', until: '2026-11-03', process: 'exFactory' }).ok, true);
+  for (const process of ['closure', 'lost1', 'nope']) assert.equal(R.validateEntry('lost2', { date: '2026-11-02', until: '2026-11-03', process }).errors[0].code, 'MILESTONE_PROCESS_INVALID', process);
+  // Süreç yalnız kayıp zamanda tutulur.
+  assert.equal(R.validateEntry('pps', { date: '2026-11-02', process: 'fit' }).value.process, undefined);
+  const code = raw => R.validateEntry('lost1', raw).errors.map(e => e.code);
+  assert.deepEqual(code({ date: '2026-11-02' }), ['MILESTONE_PERIOD_INCOMPLETE']);
+  assert.deepEqual(code({ process: 'pps', note: 'x' }), ['MILESTONE_PERIOD_INCOMPLETE']);
+  assert.deepEqual(code({ date: '2026-11-05', until: '2026-11-01' }), ['MILESTONE_PERIOD_ORDER']);
+  assert.deepEqual(code({ date: '2026-01-01', until: '2027-01-02' }), ['MILESTONE_PERIOD_LONG']);
+  assert.equal(R.validateEntry('lost1', { date: '2026-01-01', until: '2026-12-31' }).ok, true, '365 gün sınırında');
+  for (const error of R.validateEntry('lost1', { date: '2026-11-02' }).errors) assert.match(error.tr + error.en, /Kayıp zaman.*lost time/);
+  assert.equal(R.validateEntry('lost1', {}).value, null, 'boş kayıt silinir');
+  // Kapanışın kuralları değişmedi.
+  assert.equal(R.validateEntry('closure', { date: '2026-01-01', until: '2026-06-01' }).errors[0].code, 'MILESTONE_PERIOD_LONG');
+});
+
+test('lost time on the road: kind, process and days per range; the summary counts overlapping days once', () => {
+  const road = R.buildRoad({
+    today: '2026-12-19', facts: { exFactory: '2027-01-20' },
+    entries: {
+      closure: { date: '2026-11-20', until: '2026-11-22' },
+      lost1: { date: '2026-11-02', until: '2026-11-11', process: 'pps', note: 'PPS geç' },
+      lost2: { date: '2026-11-08', until: '2026-11-15' },
+      lost3: { date: '2026-12-01', until: '2026-12-01', process: 'exFactory' },
+    },
+  });
+  const byId = Object.fromEntries(road.periods.map(p => [p.id, p]));
+  assert.deepEqual({ ...byId.lost1, at: undefined, byName: undefined }, { id: 'lost1', kind: 'lost', from: '2026-11-02', to: '2026-11-11', days: 10, process: 'pps', note: 'PPS geç', byName: undefined, at: undefined, source: 'manual' });
+  assert.equal(byId.lost3.days, 1);
+  assert.equal(byId.closure.kind, 'closure');
+  // 02–15 Kasım (14 gün, çakışma bir kez) + 1 Aralık; kapanış sayılmaz.
+  assert.equal(road.summary.lostDays, 15);
+  assert.equal(R.buildRoad({ today: '2026-12-19', facts: {}, entries: {} }).summary.lostDays, 0);
+  // Kayıp zaman yolun zaman aralığına girer.
+  assert.equal(road.span.min, '2026-11-02');
 });
