@@ -904,13 +904,18 @@ async function openLost(){
   const state=pop;if(!state)return;
   // Yazılmış değer sorulmadan atılmaz (closePop uyarıyı kutuda gösterir).
   if(state.dirty){closePop(false);return;}
-  const lane=state.lane,id=freeLost(lane),process=state.id;
-  if(!id||!laneEditable(lane))return;
+  const lane=state.lane,process=state.id;
+  if(!laneEditable(lane))return;
+  // Boş kimlik güncel kayıttan seçilir: okunmamış kayıtta dolu bir aralığın üzerine yazılmaz.
+  if(!cache.has(lane.ref)){
+    try{await readOne(lane);}catch(_){toast(L('Güncel kayıt okunamadı.','The current record could not be read.'));return;}
+    if(pop!==state)return;
+  }
+  const id=freeLost(lane);
+  if(!id){toast(L('Bu siparişte 5 kayıp zaman aralığı dolu.','This order already has 5 lost-time ranges.'));return;}
   const m=lane.road.milestones.find(x=>x.id===process)||null,range=lostRange(m,todayIso());
   const next=newState(lane,'edit',id,null,state.trigger||null);
-  try{next.base=await baseFor(next);}catch(_){next.base=null;}
-  if(pop!==state)return;
-  next.draft=rawOf(next.base);Object.assign(next.draft,{date:range.from,until:range.to,process});next.dirty=true;
+  next.draft=rawOf(null);Object.assign(next.draft,{date:range.from,until:range.to,process});next.dirty=true;
   showPop(next);
   next.el.querySelector('input[type="date"][data-f="until"]')?.focus?.();
 }

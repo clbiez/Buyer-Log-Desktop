@@ -297,6 +297,8 @@ test('lost time: red range on the road, added from any milestone or the add choo
   assert.match(view, /if\(target&&date&&date>target\)return \{from:R\.addDays\(target,1\),to:date\};/);
   // Yazılmış değer sorulmadan atılmaz.
   assert.match(view, /async function openLost\(\)\{\n  const state=pop;if\(!state\)return;\n[^\n]*\n  if\(state\.dirty\)\{closePop\(false\);return;\}/);
+  // Boş kimlik kayıt okunduktan sonra seçilir (dolu aralığın üzerine yazılmaz).
+  assert.match(view, /if\(!cache\.has\(lane\.ref\)\)\{\n    try\{await readOne\(lane\);\}[^\n]*\n    if\(pop!==state\)return;\n  \}\n  const id=freeLost\(lane\);/);
   assert.match(view, /\(lost\?`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`:''\)/);
   assert.match(view, /item\('is-lost',L\('Kayıp zaman','Lost time'\)\)/);
   assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
