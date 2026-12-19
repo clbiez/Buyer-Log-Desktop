@@ -28,7 +28,7 @@ const ZOOMS=['fit','3','6','12'];
 const PHASES=['production','logistics','sales'];
 const PHASE_LABELS={production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
 const ANCHOR_LABELS={exFactory:{tr:'Ex-F.',en:'Ex-F.'},opd:{tr:'OPD',en:'OPD'}};
-const FIELDS=['date','until','target','status','note','label'];
+const FIELDS=['date','until','target','status','note','label','process'];
 // Sipariş özeti: kullanıcının seçtiği CP sütunları, tablodaki sırayla. Varsayılan eski sabit özettir.
 const DEFAULT_SUMMARY=Object.freeze(['C.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date']),MAX_SUMMARY=8;
 const FALLBACK_TEMPLATE=Object.freeze({items:Object.freeze({}),shiftToWorkday:true,showPlm:true});
@@ -286,6 +286,22 @@ function ticksOf(min,max){
 const pct=value=>(Math.round(value*100)/100)+'%';
 
 /* ---------- metin ---------- */
+/* Kayıp zaman: bağlı olduğu sürecin adı (diğer olayda kullanıcının adı) + gün. */
+function processName(lane,id,short){
+  if(!id)return '';
+  const m=lane&&lane.road?lane.road.milestones.find(item=>item.id===id):null;
+  return milestoneLabel(id,m||(cache.get(lane&&lane.ref)||{})[id]||null,short);
+}
+function lostDaysText(days){return L(`${num(days)} g`,`${num(days)} d`);}
+function lostLabel(lane,period){
+  const name=processName(lane,period.process,true);
+  return (name?name+' · ':'')+L('kayıp','lost')+' '+lostDaysText(period.days);
+}
+function periodTitle(lane,period){
+  if(period.kind!=='lost')return L('Fabrika kapanışı','Factory closure')+': '+fmt(period.from)+' – '+fmt(period.to)+(period.note?' · '+period.note:'');
+  const name=processName(lane,period.process,false);
+  return L('Kayıp zaman','Lost time')+(name?' · '+name:'')+': '+fmt(period.from)+' – '+fmt(period.to)+' · '+lostDaysText(period.days)+(period.note?' · '+period.note:'');
+}
 function milestoneLabel(id,entry,short){
   const item=R.BY_ID[id];if(!item)return entry&&clean(entry.label)?clean(entry.label):id; // checklist taşı: kullanıcının adı
   if(item.custom&&entry&&clean(entry.label))return clean(entry.label);
@@ -347,6 +363,7 @@ function resultOf(road){
   if(s.total)detail.push(L(`${s.done}/${s.total} tamam`,`${s.done}/${s.total} done`));
   if(s.exShift)detail.push(L(`Ex-F. revize ${signed(s.exShift)} ${dayUnit()}`,`Ex-F. revised ${signed(s.exShift)} ${dayUnit()}`));
   if(s.late.length)detail.push(L(`${s.late.length} geç onay`,`${s.late.length} late`));
+  if(s.lostDays)detail.push(L(`kayıp zaman ${num(s.lostDays)} g`,`lost time ${num(s.lostDays)} d`));
   for(const w of s.warnings)detail.push(T(w));
   return {tone,key,main,note,detail:detail.join(' · ')};
 }
@@ -437,14 +454,15 @@ function trackHtml(lane,axis,today){
     const ems=own.map((text,k)=>`<em style="--n:${text.length}${k?`;--p:${own[k-1].length}`:''}">${esc(text)}</em>`).join('');
     html+=`<span class="cpFlowSeg cpRoadSeg is-${seg.style} is-p-${seg.phase}" style="left:${pct(a)};width:${pct(Math.max(w,.6))}${room}" title="${esc(seg.title)}">${ems}</span>`;
   });
-  // Fabrika kapanışı (elle girilen dönem): yol üzerinde tıklanır / sürüklenir.
+  // Elle girilen dönem: fabrika kapanışı ya da kayıp zaman (kırmızı, yolun üstünde). Tıklanır / sürüklenir.
+  const labels=[];
   for(const period of road.periods){
     const from=R.ordinal(period.from),a=Math.max(axis.min,from),b=Math.min(axis.max,R.ordinal(period.to)+1);
     if(b<=a)continue;
-    const title=L('Fabrika kapanışı','Factory closure')+': '+fmt(period.from)+' – '+fmt(period.to)+(period.note?' · '+period.note:'');
-    html+=`<span class="cpRoadPeriod" role="button" tabindex="0" data-road-node="${period.id}" data-road-at="${from}" data-road-field="date"${editable?' data-road-drag':''} style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.4))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
+    const lost=period.kind==='lost',title=periodTitle(lane,period);
+    html+=`<span class="cpRoadPeriod${lost?' is-lost':''}" role="button" tabindex="0" data-road-node="${period.id}" data-road-at="${from}" data-road-field="date"${editable?' data-road-drag':''} style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.4))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
+    if(lost)labels.push({pos:(x(a)+x(b))/2,text:lostLabel(lane,period),tone:'late',rank:1});
   }
-  const labels=[];
   for(const m of road.milestones){
     const actual=R.ordinal(m.date),target=R.ordinal(m.target&&m.target.date),hollow=actual==null;
     const at=hollow?target:actual;
@@ -553,7 +571,7 @@ function legendHtml(){
   return item('is-p-production',T(PHASE_LABELS.production))+item('is-p-post',L('Ex-F. sonrası','After Ex-F.'))+
     item('is-node is-key is-key-exf',L('Ex-F. / Yükleme onayı','Ex-F. / Loading approval'))+item('is-node is-key is-key-mb',L('MB','MB'))+item('is-node is-key is-key-retail',L('Retail','Retail'))+
     item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
-    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'))+
+    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'))+item('is-lost',L('Kayıp zaman','Lost time'))+
     (hasChecklists()?item('is-node is-chk',L('Checklist','Checklist')):'');
 }
 function hasChecklists(){try{return adapter?.hasChecklists?.()===true;}catch(_){return false;}}
@@ -791,6 +809,8 @@ function editHtml(state){
   const head=item.custom?`<input type="text" data-f="label" maxlength="${R.LIMITS.label}" value="${esc(d.label||'')}" placeholder="${esc(L('Olay adı','Event name'))}" aria-label="${esc(L('Olay adı','Event name'))}"${dis}>`:`<b>${esc(T(item.label))}</b>`;
   const field=(f,label)=>`<label class="cpRoadPopField"><span>${esc(label)}</span><input type="date" data-f="${f}" value="${esc(d[f]||'')}"${dis}></label>`;
   const dates=item.type==='period'?field('date',L('Başlangıç','Start'))+field('until',L('Bitiş','End')):field('date',L('Tarih','Date'))+field('target',L('Hedef (elle)','Target (manual)'));
+  const process=item.lost?`<label class="cpRoadPopField"><span>${esc(L('Süreç','Process'))}</span><select data-f="process"${dis}>${processOptions(lane,d.process)}</select></label>`:'';
+  const notePlaceholder=item.lost?L('Gerekçe (ör. numune geç geldi)','Reason (e.g. sample arrived late)'):L('Not / yorum','Note / comment');
   const statuses=R.STATUSES[item.type]||[];
   const chips=statuses.length?`<div class="cpRoadPopStatus" role="group" aria-label="${esc(L('Durum','Status'))}">${statuses.map(value=>`<button type="button" class="tbtn is-${value}" data-pop-status="${value}" aria-pressed="${d.status===value}"${dis}>${esc(R.statusLabel(state.id,value,lang()))}</button>`).join('')}</div>`:'';
   const hints=[targetHint(m),evidenceText(item,lane)].filter(Boolean);
@@ -798,8 +818,9 @@ function editHtml(state){
   const meta=[stampText(entry),history?L(`${entry.history.length} önceki kayıt`,`${entry.history.length} earlier`):''].filter(Boolean).join(' · ');
   return `<div class="cpRoadPopHead">${head}<button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
     (hints.length?`<small class="cpRoadPopHint">${hints.map(esc).join('<br>')}</small>`:'')+
-    `<div class="cpRoadPopDates">${dates}</div>${chips}`+
-    `<input type="text" class="cpRoadPopNote" data-f="note" maxlength="${R.LIMITS.note}" value="${esc(d.note||'')}" placeholder="${esc(L('Not / yorum','Note / comment'))}" aria-label="${esc(L('Not / yorum','Note / comment'))}"${dis}>`+
+    `<div class="cpRoadPopDates">${dates}</div>${process}${chips}`+
+    `<input type="text" class="cpRoadPopNote" data-f="note" maxlength="${R.LIMITS.note}" value="${esc(d.note||'')}" placeholder="${esc(notePlaceholder)}" aria-label="${esc(notePlaceholder)}"${dis}>`+
+    lostButton(state)+
     (meta?`<small class="cpRoadPopMeta"${history?` title="${esc(history)}"`:''}>${esc(meta)}</small>`:'')+
     (state.message?`<p class="cpRoadPopMsg is-${state.tone||'muted'}" role="status">${esc(state.message)}</p>`:'')+
     `<div class="cpRoadPopActions"><button type="button" class="tbtn" data-pop-clear${dis}>${esc(L('Temizle','Clear'))}</button><button type="button" class="cpaBtn" data-pop-save${dis}>${esc(state.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save'))}</button></div>`;
@@ -836,7 +857,10 @@ function infoHtml(state){
   if(!item&&m&&m.source==='checklist')return checklistInfoHtml(state,m);
   const period=lane.road.periods.find(p=>p.id===state.id)||null;
   const lines=[];
-  if(period)lines.push(fmt(period.from)+' – '+fmt(period.to));
+  if(period){
+    lines.push(fmt(period.from)+' – '+fmt(period.to)+(period.kind==='lost'?' · '+lostDaysText(period.days):''));
+    const name=period.kind==='lost'?processName(lane,period.process,false):'';if(name)lines.push(L('Süreç','Process')+': '+name);
+  }
   else if(m){
     lines.push([m.date?fmt(m.date):'',statusText(m)].filter(Boolean).join(' · '));
     // Sistem taşının gerçekleşmesini veren statü.
@@ -851,14 +875,52 @@ function infoHtml(state){
   const stamp=stampText((cache.get(state.ref)||{})[state.id]);if(stamp)lines.push(stamp);
   const reason=item&&item.editable?readOnlyReason(lane):L('Sistem tarihi: CP satırından gelir, burada değiştirilmez.','System date: it comes from the CP row and is not changed here.');
   return `<div class="cpRoadPopHead"><b>${esc(item?T(item.label):state.id)}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
-    lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+(reason?`<small class="cpRoadPopHint">${esc(reason)}</small>`:'');
+    lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+(reason?`<small class="cpRoadPopHint">${esc(reason)}</small>`:'')+lostButton(state);
+}
+/* Kayıp zaman: süreç seçimi yoldaki taşlardan (diğer olayda kullanıcının adı); kayıtlı süreç yolda yoksa da listede kalır. */
+function processOptions(lane,selected){
+  const ids=[];
+  for(const m of lane.road.milestones){const item=R.BY_ID[m.id];if(item&&item.type!=='period'&&!ids.includes(m.id))ids.push(m.id);}
+  if(selected&&R.BY_ID[selected]&&!ids.includes(selected))ids.push(selected);
+  return `<option value="">${esc(L('Genel (sürece bağlı değil)','General (no process)'))}</option>`+
+    ids.map(id=>`<option value="${esc(id)}"${id===selected?' selected':''}>${esc(processName(lane,id,false))}</option>`).join('');
+}
+function freeLost(lane){const entries=cache.get(lane.ref)||{};return R.LOST_IDS.find(id=>!entries[id])||'';}
+// Taşın kutusundan bu sürece bağlı kayıp zaman açılır (sipariş başına en çok 5).
+function lostButton(state){
+  const item=R.BY_ID[state.id];
+  if(!item||item.type==='period'||!laneEditable(state.lane)||!freeLost(state.lane))return '';
+  return `<div class="cpRoadPopChips"><button type="button" class="tbtn" data-pop-lost${state.saving?' disabled':''}>${esc('+ '+L('Kayıp zaman','Lost time'))}</button></div>`;
+}
+/* Önerilen aralık: hedeften sonra gerçekleştiyse hedefin ertesi günü → gerçekleşen gün (gecikme kadar);
+   gerçekleşmeden hedef geçtiyse hedefin ertesi günü → bugün; aksi halde taşın günü. Kullanıcı değiştirir. */
+function lostRange(m,today){
+  const target=m&&m.target&&m.target.date||'',date=m&&m.date||'';
+  if(target&&date&&date>target)return {from:R.addDays(target,1),to:date};
+  if(target&&!date&&today&&target<today)return {from:R.addDays(target,1),to:today};
+  const day=date||target||today;return {from:day,to:day};
+}
+async function openLost(){
+  const state=pop;if(!state)return;
+  // Yazılmış değer sorulmadan atılmaz (closePop uyarıyı kutuda gösterir).
+  if(state.dirty){closePop(false);return;}
+  const lane=state.lane,id=freeLost(lane),process=state.id;
+  if(!id||!laneEditable(lane))return;
+  const m=lane.road.milestones.find(x=>x.id===process)||null,range=lostRange(m,todayIso());
+  const next=newState(lane,'edit',id,null,state.trigger||null);
+  try{next.base=await baseFor(next);}catch(_){next.base=null;}
+  if(pop!==state)return;
+  next.draft=rawOf(next.base);Object.assign(next.draft,{date:range.from,until:range.to,process});next.dirty=true;
+  showPop(next);
+  next.el.querySelector('input[type="date"][data-f="until"]')?.focus?.();
 }
 function addHtml(state){
   const entries=cache.get(state.ref)||{};
-  const items=R.CATALOG.filter(item=>item.editable&&!item.custom&&!entries[item.id]);
-  const custom=R.CUSTOM_IDS.find(id=>!entries[id]);
+  const items=R.CATALOG.filter(item=>item.editable&&!item.custom&&!item.lost&&!entries[item.id]);
+  const custom=R.CUSTOM_IDS.find(id=>!entries[id]),lost=R.LOST_IDS.find(id=>!entries[id]);
   const chips=items.map(item=>`<button type="button" class="tbtn" data-pop-add="${item.id}">${esc(T(item.short))}</button>`).join('')+
-    (custom?`<button type="button" class="tbtn" data-pop-add="${custom}">${esc(L('Diğer olay','Other event'))}</button>`:'');
+    (custom?`<button type="button" class="tbtn" data-pop-add="${custom}">${esc(L('Diğer olay','Other event'))}</button>`:'')+
+    (lost?`<button type="button" class="tbtn" data-pop-add="${lost}">${esc(L('Kayıp zaman','Lost time'))}</button>`:'');
   return `<div class="cpRoadPopHead"><b>${esc(L('Taş ekle','Add milestone'))} · ${esc(fmt(R.fromOrdinal(state.at)))}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
     (chips?`<div class="cpRoadPopChips">${chips}</div>`:`<small class="cpRoadPopHint">${esc(L('Bu siparişin tüm taşları girilmiş; düzenlemek için taşa tıkla.','Every milestone of this order is entered; click a milestone to edit it.'))}</small>`);
 }
@@ -973,6 +1035,7 @@ function onPopClick(event){
   if(target.closest('[data-pop-close]')){state.returnFocus=true;closePop(true);return;}
   const add=target.closest('[data-pop-add]');if(add){void chooseAdd(add.dataset.popAdd);return;}
   const step=target.closest('[data-pop-chk-step]');if(step){stepChecklist(state,Number(step.dataset.popChkStep));return;}
+  if(target.closest('[data-pop-lost]')){if(!state.saving)void openLost();return;}
   if(state.mode!=='edit'||state.saving)return;
   if(target.closest('[data-pop-save]')){void savePop();return;}
   if(target.closest('[data-pop-clear]')){

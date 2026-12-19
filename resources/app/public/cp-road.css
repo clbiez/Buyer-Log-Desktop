@@ -50,6 +50,8 @@
 .cpRoadTrack.is-editable{cursor:copy}
 .cpRoadBand{position:absolute;top:19px;height:16px;min-width:2px}
 .cpRoadPeriod{position:absolute;top:21px;height:12px;min-width:4px;cursor:pointer}
+/* Kayıp zaman: yolun üstünde kırmızı boyanan aralık (çizgiyle aynı yükseklik bandı, taşların altında). */
+.cpRoadPeriod.is-lost{top:23px;height:8px}
 .cpRoadNode{cursor:pointer}
 .cpRoadNode:hover,.cpRoadNode:focus-visible,.cpRoadPeriod:focus-visible{transform:scale(1.45)}
 .cpRoadNode.is-target::after{content:'';position:absolute;inset:2px}
@@ -71,7 +73,7 @@
 .cpRoadPopHint,.cpRoadPopMeta,.cpRoadPopLine{display:block}
 .cpRoadPopDates{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cpRoadPopField{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cpRoadPopField :is(input,.dateFieldWrap){width:100%;min-width:0;box-sizing:border-box}
+.cpRoadPopField :is(input,select,.dateFieldWrap){width:100%;min-width:0;box-sizing:border-box}
 .cpRoadPopStatus,.cpRoadPopChips{display:flex;flex-wrap:wrap;gap:4px}
 .cpRoadPopNote{width:100%;box-sizing:border-box}
 .cpRoadPopMsg{margin:0}

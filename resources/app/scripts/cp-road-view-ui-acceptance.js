@@ -238,6 +238,51 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   saved=await read();
   assert.equal(saved.inspection.note,'AQL 2.5 — tekrar');assert.ok(saved.inspection.history.length>=1,'önceki durum geçmişte');
 
+  // 6b) Kayıp zaman: LD kutusundan "+ Kayıp zaman" → aralık önerilir, süreç LD; kaydet → yolda kırmızı bant.
+  await page.locator(`${laneSel(ref)} [data-road-node="ld"]`).press('Enter');
+  await page.waitForSelector(`${popSel} [data-pop-lost]`);
+  await page.click(`${popSel} [data-pop-lost]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  assert.equal(await page.locator(`${popSel} .cpRoadPopHead b`).textContent(),'Kayıp zaman');
+  assert.equal(await page.inputValue(`${popSel} select[data-f="process"]`),'ld','süreç açıldığı taş');
+  const lostFrom=await popDate('date').inputValue(),lostTo=await popDate('until').inputValue();
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(lostFrom)&&lostTo>=lostFrom,'aralık önerilir: '+lostFrom+' – '+lostTo);
+  await page.fill(`${popSel} input[data-f="note"]`,'Lab dip tekrar');
+  await page.click(`${popSel} [data-pop-save]`);
+  await closed();
+  saved=await read();
+  assert.deepEqual([saved.lost1.process,saved.lost1.note,saved.lost1.date,saved.lost1.until],['ld','Lab dip tekrar',lostFrom,lostTo]);
+  await page.waitForSelector(`${laneSel(ref)} .cpRoadPeriod.is-lost[data-road-node="lost1"]`);
+  const lostView=await page.evaluate(sel=>{const lane=document.querySelector(sel),band=lane.querySelector('.cpRoadPeriod.is-lost');
+    return {title:band.title,bg:getComputedStyle(band).backgroundColor,danger:getComputedStyle(document.documentElement).getPropertyValue('--ui-danger').trim(),
+      labels:[...lane.querySelectorAll('.cpRoadNodeLabel')].map(el=>el.textContent),detail:lane.querySelector('.cpRoadResult').textContent};},laneSel(ref));
+  assert.match(lostView.title,/^Kayıp zaman · LD onayı: \d{2}\.\d{2}\.\d{2} – \d{2}\.\d{2}\.\d{2} · \d+ g · Lab dip tekrar$/);
+  assert.match(lostView.detail,/kayıp zaman \d+ g/,'şerit özeti toplam kaybı yazar');
+  assert.notEqual(lostView.bg,'rgba(0, 0, 0, 0)','kırmızı bant boyanır');
+  // "+ Taş ekle" → Kayıp zaman (ikinci aralık) → bitiş ve süreç seçilir.
+  await page.locator(`${laneSel(ref)} [data-road-add]`).click();
+  await page.waitForSelector(`${popSel} [data-pop-add="lost2"]`);
+  assert.equal(await page.locator(`${popSel} [data-pop-add^="lost"]`).count(),1,'tek kayıp zaman çipi (ilk boş kimlik)');
+  await page.click(`${popSel} [data-pop-add="lost2"]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  const start=await popDate('date').inputValue(),[y,mo,d]=start.split('-').map(Number),end=new Date(Date.UTC(y,mo-1,d+6));
+  await popText('until').fill(String(end.getUTCDate()).padStart(2,'0')+'.'+String(end.getUTCMonth()+1).padStart(2,'0')+'.'+String(end.getUTCFullYear()).slice(2));
+  await popText('until').press('Tab');
+  await page.selectOption(`${popSel} select[data-f="process"]`,'fabric');
+  await page.click(`${popSel} [data-pop-save]`);
+  await closed();
+  saved=await read();
+  assert.equal(saved.lost2.process,'fabric');assert.equal(saved.lost2.until,end.toISOString().slice(0,10));
+  await page.waitForSelector(`${laneSel(ref)} .cpRoadPeriod.is-lost[data-road-node="lost2"]`);
+  // Sistem taşının (salt okunur) kutusundan da kayıp zaman açılır.
+  await page.locator(`${laneSel(ref)} .cpRoadNode[data-road-node="exFactory"]`).press('Enter');
+  await page.waitForSelector(`${popSel} [data-pop-lost]`);
+  await page.click(`${popSel} [data-pop-lost]`);
+  await page.waitForSelector(`${popSel} select[data-f="process"]`);
+  assert.equal(await page.inputValue(`${popSel} select[data-f="process"]`),'exFactory');
+  await page.keyboard.press('Escape');await closed();
+  assert.equal((await read()).lost3,undefined,'vazgeçilen kayıp zaman yazılmaz');
+
   // 7) Sistem tarihi (ör. OPD) salt okunur bilgi kutusu açar.
   const fact=page.locator(`${laneSel(ref)} .cpRoadNode.is-fact`).first();
   if(await fact.count()){

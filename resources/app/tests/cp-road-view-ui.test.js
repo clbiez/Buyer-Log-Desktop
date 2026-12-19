@@ -280,3 +280,25 @@ test('key dates (Ex-F. / loading approval, MB, Retail) have their own colours an
   assert.match(tokens, /:root\{[\s\S]*?--ui-road-key-exf:var\(--ui-accent\);--ui-road-key-mb:var\(--ui-thread-strong\);--ui-road-key-retail:#[0-9a-f]{6};/);
   assert.match(tokens, /:root\[data-theme="dark"\]\{[\s\S]*?--ui-road-key-retail:#[0-9a-f]{6};\n\}/);
 });
+
+test('lost time: red range on the road, added from any milestone or the add chooser, tied to a process, with a reason', () => {
+  const css = read('public/cp-road.css'), ui = read('public/ui-components.css');
+  assert.match(view, /const FIELDS=\['date','until','target','status','note','label','process'\];/);
+  assert.match(view, /<span class="cpRoadPeriod\$\{lost\?' is-lost':''\}" role="button"/);
+  assert.match(view, /if\(lost\)labels\.push\(\{pos:\(x\(a\)\+x\(b\)\)\/2,text:lostLabel\(lane,period\),tone:'late',rank:1\}\);/);
+  assert.match(view, /return L\('Kayıp zaman','Lost time'\)\+\(name\?' · '\+name:''\)\+': '\+fmt\(period\.from\)\+' – '\+fmt\(period\.to\)/);
+  assert.match(view, /if\(s\.lostDays\)detail\.push\(L\(`kayıp zaman \$\{num\(s\.lostDays\)\} g`,`lost time \$\{num\(s\.lostDays\)\} d`\)\);/);
+  // Süreç seçimi + gerekçe; taş kutusundan (sistem taşı dahil) aynı sürece bağlı kayıt açılır.
+  assert.match(view, /<select data-f="process"\$\{dis\}>\$\{processOptions\(lane,d\.process\)\}<\/select>/);
+  assert.match(view, /L\('Genel \(sürece bağlı değil\)','General \(no process\)'\)/);
+  assert.match(view, /L\('Gerekçe \(ör\. numune geç geldi\)','Reason \(e\.g\. sample arrived late\)'\)/);
+  assert.match(view, /function lostButton\(state\)\{\n  const item=R\.BY_ID\[state\.id\];\n  if\(!item\|\|item\.type==='period'\|\|!laneEditable\(state\.lane\)\|\|!freeLost\(state\.lane\)\)return '';/);
+  assert.match(view, /lines\.filter\(Boolean\)\.map\(text=>`<span class="cpRoadPopLine">\$\{esc\(text\)\}<\/span>`\)\.join\(''\)\+\(reason\?`<small class="cpRoadPopHint">\$\{esc\(reason\)\}<\/small>`:''\)\+lostButton\(state\);/);
+  assert.match(view, /if\(target&&date&&date>target\)return \{from:R\.addDays\(target,1\),to:date\};/);
+  // Yazılmış değer sorulmadan atılmaz.
+  assert.match(view, /async function openLost\(\)\{\n  const state=pop;if\(!state\)return;\n[^\n]*\n  if\(state\.dirty\)\{closePop\(false\);return;\}/);
+  assert.match(view, /\(lost\?`<button type="button" class="tbtn" data-pop-add="\$\{lost\}">\$\{esc\(L\('Kayıp zaman','Lost time'\)\)\}<\/button>`:''\)/);
+  assert.match(view, /item\('is-lost',L\('Kayıp zaman','Lost time'\)\)/);
+  assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
+  assert.match(ui, /\.cpRoadPeriod\.is-lost,html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-lost i \{background:var\(--ui-danger\) !important/);
+});

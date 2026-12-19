@@ -30,13 +30,16 @@
   'use strict';
 
   const DAY_MS = 86400000;
-  const LIMITS = Object.freeze({ note: 300, label: 40, offset: 400, shiftDays: 30, history: 6 });
+  const LIMITS = Object.freeze({ note: 300, label: 40, offset: 400, shiftDays: 30, history: 6, lostDays: 365 });
 
   /* Elle düzenlenebilen taşlar. Sıra ve kimlikler SABİTTİR: ortak kayıtta
      alt alan kimliğidir (server/lib/local-db.js COMPOSITE_FIELDS). Yeni taş
      sona eklenir; kimlik yeniden adlandırılmaz. */
-  const MANUAL_IDS = Object.freeze(['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3']);
+  const MANUAL_IDS = Object.freeze(['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3', 'lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
   const CUSTOM_IDS = Object.freeze(['custom1', 'custom2', 'custom3']);
+  /* Kayıp zaman: sürecin kaybettiği tarih aralığı yolda kırmızı boyanır (sipariş başına en çok 5).
+     Fabrika kapanışından farkı: hedef hesabını kaydırmaz; isteğe bağlı olarak bir sürece bağlanır. */
+  const LOST_IDS = Object.freeze(['lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
 
   /* type: approval (onay/red/yorum) | inspection (geçti/kaldı) | event (gerçekleşti) | period (başlangıç–bitiş)
      source: manual | system | plm (+manual: PLM kanıtı, elle girilen kayıt öne geçer) */
@@ -64,6 +67,7 @@
     { id: 'custom1', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
     { id: 'custom2', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
     { id: 'custom3', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
+    ...LOST_IDS.map(id => ({ id, phase: 'production', type: 'period', source: 'manual', lost: true, label: { tr: 'Kayıp zaman', en: 'Lost time' }, short: { tr: 'Kayıp zaman', en: 'Lost time' } })),
   ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
   const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
 
@@ -156,9 +160,16 @@
     const status = text(raw.status, 12);
     const note = text(raw.note, LIMITS.note);
     const label = item.custom ? text(raw.label, LIMITS.label) : '';
+    // Kayıp zamanın bağlı olduğu süreç: dönem olmayan bir taş kimliği (boş = genel).
+    const process = item.lost ? text(raw.process, 24) : '';
+    if (process && !(BY_ID[process] && BY_ID[process].type !== 'period')) err('MILESTONE_PROCESS_INVALID', 'Kayıp zamanın süreci geçersiz.', 'The process of the lost time is not valid.');
     if (status && !STATUSES[item.type].includes(status)) err('MILESTONE_STATUS_INVALID', 'Durum bu kilometre taşı için geçersiz.', 'Status is not valid for this milestone.');
     if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Onay, red, geçti ya da kaldı için tarih girin.', 'Enter a date for an approval, rejection, pass or fail.');
-    if (item.type === 'period') {
+    if (item.type === 'period' && item.lost) {
+      if (!(date && until) && (date || until || process || note)) err('MILESTONE_PERIOD_INCOMPLETE', 'Kayıp zaman için başlangıç ve bitiş girin.', 'Enter a start and an end for the lost time.');
+      if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
+      if (date && until && diffDays(until, date) > LIMITS.lostDays) err('MILESTONE_PERIOD_LONG', `Kayıp zaman en çok ${LIMITS.lostDays} gün olabilir.`, `Lost time can last at most ${LIMITS.lostDays} days.`);
+    } else if (item.type === 'period') {
       if ((date || until) && !(date && until)) err('MILESTONE_PERIOD_INCOMPLETE', 'Kapanış için başlangıç ve bitiş girin.', 'Enter a start and an end for the closure.');
       if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
       if (date && until && diffDays(until, date) > 120) err('MILESTONE_PERIOD_LONG', 'Kapanış en çok 120 gün olabilir.', 'A closure can last at most 120 days.');
@@ -171,6 +182,7 @@
     if (status) value.status = status;
     if (note) value.note = note;
     if (label) value.label = label;
+    if (process) value.process = process;
     if (!value.date && !value.target && !value.status && !value.note) return { ok: true, value: null, errors };
     return { ok: true, value, errors };
   }
@@ -303,7 +315,7 @@
     for (const item of CATALOG) {
       if (item.type === 'period') {
         const entry = entries[item.id];
-        if (entry && entry.date && entry.until) periods.push({ id: item.id, from: entry.date, to: entry.until, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', source: 'manual' });
+        if (entry && entry.date && entry.until) periods.push({ id: item.id, kind: item.lost ? 'lost' : 'closure', from: entry.date, to: entry.until, days: diffDays(entry.until, entry.date) + 1, process: entry.process || '', note: entry.note || '', byName: entry.byName || '', at: entry.at || '', source: 'manual' });
         continue;
       }
       if (item.source === 'system') { const m = systemMilestone(item, facts, today, stage); if (m) milestones.push(m); continue; }
@@ -322,7 +334,9 @@
     for (const p of periods) points.push(p.from, p.to);
     if (today) points.push(today);
     points.sort();
-    return { milestones, periods, summary: summarize(milestones, facts, today, entries), span: points.length ? { min: points[0], max: points[points.length - 1] } : null };
+    const summary = summarize(milestones, facts, today, entries);
+    summary.lostDays = lostDays(periods);
+    return { milestones, periods, summary, span: points.length ? { min: points[0], max: points[points.length - 1] } : null };
   }
 
   /* Kişisel checklist'ler (public/order-checklists.js; tanım ve ilerleme kullanıcınındır): siparişe
@@ -460,6 +474,18 @@
     return { overdue, failed, late, next, warnings, exShift, retailGap, done, total: tracked.length };
   }
 
+  /* Kayıp zaman toplamı: çakışan aralıklar bir kez sayılır (takvim günü). */
+  function lostDays(periods) {
+    const spans = periods.filter(p => p.kind === 'lost').map(p => [ordinal(p.from), ordinal(p.to)]).sort((a, b) => a[0] - b[0]);
+    let total = 0, end = -Infinity;
+    for (const [from, to] of spans) {
+      if (to <= end) continue;
+      total += to - Math.max(from, end + 1) + 1;
+      end = to;
+    }
+    return total;
+  }
+
   /* ---------- tatil / kapanış bantları ----------
      dayInfo(iso) → null | {level:'holiday'|'closure'|'weekly', label}
      Haftalık tatil bant çizmez (her hafta tekrar eden gürültü); yalnız hedef kaydırmada sayılır.
@@ -486,7 +512,7 @@
   }
 
   return Object.freeze({
-    MANUAL_IDS, CUSTOM_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
+    MANUAL_IDS, CUSTOM_IDS, LOST_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
     statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
     validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands,

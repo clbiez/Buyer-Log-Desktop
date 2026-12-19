@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 const R = require('../public/cp-road-engine');
 
 test('catalog ids are stable composite subfields; editable set equals MANUAL_IDS', () => {
-  assert.deepEqual([...R.MANUAL_IDS], ['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3']);
+  // Yeni kimlik yalnız sona eklenir (ortak kayıtta alt alan kimliği).
+  assert.deepEqual([...R.MANUAL_IDS], ['dummyPo', 'ld', 'fabric', 'trims', 'artwork', 'fit', 'pps', 'gs', 'production', 'inspection', 'closure', 'custom1', 'custom2', 'custom3', 'lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
   assert.deepEqual(R.CATALOG.filter(item => item.editable).map(item => item.id).sort(), [...R.MANUAL_IDS].sort());
   for (const item of R.CATALOG) {
     assert.ok(item.label.tr && item.label.en, item.id + ' TR/EN label');
@@ -321,4 +322,51 @@ test('isoDate is timezone-free and rejects impossible dates', () => {
   assert.equal(R.isoDate(new Date(2026, 0, 5)), '2026-01-05');
   assert.equal(R.diffDays('2026-03-01', '2026-02-27'), 2);
   assert.equal(R.addDays('2026-12-31', 1), '2027-01-01');
+});
+
+test('lost time: red date ranges, at most five per order, optionally tied to a process', () => {
+  assert.deepEqual([...R.LOST_IDS], ['lost1', 'lost2', 'lost3', 'lost4', 'lost5']);
+  for (const id of R.LOST_IDS) {
+    const item = R.BY_ID[id];
+    assert.equal(item.type, 'period'); assert.equal(item.lost, true); assert.equal(item.editable, true);
+    assert.deepEqual(item.label, { tr: 'Kayıp zaman', en: 'Lost time' });
+  }
+  assert.deepEqual(R.validateEntry('lost1', { date: '2026-11-02', until: '2026-11-14', process: 'pps', note: 'Numune geç geldi', status: '' }).value,
+    { date: '2026-11-02', until: '2026-11-14', note: 'Numune geç geldi', process: 'pps' });
+  // Sistem taşı da süreç olabilir; dönem ve bilinmeyen kimlik olamaz.
+  assert.equal(R.validateEntry('lost2', { date: '2026-11-02', until: '2026-11-03', process: 'exFactory' }).ok, true);
+  for (const process of ['closure', 'lost1', 'nope']) assert.equal(R.validateEntry('lost2', { date: '2026-11-02', until: '2026-11-03', process }).errors[0].code, 'MILESTONE_PROCESS_INVALID', process);
+  // Süreç yalnız kayıp zamanda tutulur.
+  assert.equal(R.validateEntry('pps', { date: '2026-11-02', process: 'fit' }).value.process, undefined);
+  const code = raw => R.validateEntry('lost1', raw).errors.map(e => e.code);
+  assert.deepEqual(code({ date: '2026-11-02' }), ['MILESTONE_PERIOD_INCOMPLETE']);
+  assert.deepEqual(code({ process: 'pps', note: 'x' }), ['MILESTONE_PERIOD_INCOMPLETE']);
+  assert.deepEqual(code({ date: '2026-11-05', until: '2026-11-01' }), ['MILESTONE_PERIOD_ORDER']);
+  assert.deepEqual(code({ date: '2026-01-01', until: '2027-01-02' }), ['MILESTONE_PERIOD_LONG']);
+  assert.equal(R.validateEntry('lost1', { date: '2026-01-01', until: '2026-12-31' }).ok, true, '365 gün sınırında');
+  for (const error of R.validateEntry('lost1', { date: '2026-11-02' }).errors) assert.match(error.tr + error.en, /Kayıp zaman.*lost time/);
+  assert.equal(R.validateEntry('lost1', {}).value, null, 'boş kayıt silinir');
+  // Kapanışın kuralları değişmedi.
+  assert.equal(R.validateEntry('closure', { date: '2026-01-01', until: '2026-06-01' }).errors[0].code, 'MILESTONE_PERIOD_LONG');
+});
+
+test('lost time on the road: kind, process and days per range; the summary counts overlapping days once', () => {
+  const road = R.buildRoad({
+    today: '2026-12-19', facts: { exFactory: '2027-01-20' },
+    entries: {
+      closure: { date: '2026-11-20', until: '2026-11-22' },
+      lost1: { date: '2026-11-02', until: '2026-11-11', process: 'pps', note: 'PPS geç' },
+      lost2: { date: '2026-11-08', until: '2026-11-15' },
+      lost3: { date: '2026-12-01', until: '2026-12-01', process: 'exFactory' },
+    },
+  });
+  const byId = Object.fromEntries(road.periods.map(p => [p.id, p]));
+  assert.deepEqual({ ...byId.lost1, at: undefined, byName: undefined }, { id: 'lost1', kind: 'lost', from: '2026-11-02', to: '2026-11-11', days: 10, process: 'pps', note: 'PPS geç', byName: undefined, at: undefined, source: 'manual' });
+  assert.equal(byId.lost3.days, 1);
+  assert.equal(byId.closure.kind, 'closure');
+  // 02–15 Kasım (14 gün, çakışma bir kez) + 1 Aralık; kapanış sayılmaz.
+  assert.equal(road.summary.lostDays, 15);
+  assert.equal(R.buildRoad({ today: '2026-12-19', facts: {}, entries: {} }).summary.lostDays, 0);
+  // Kayıp zaman yolun zaman aralığına girer.
+  assert.equal(road.span.min, '2026-11-02');
 });

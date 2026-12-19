@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-19",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Yolda Ex-F. statüyü izler; ana tarihler kendi renginde",
-    "en": "Ex-F. on the road follows the status; key dates in their own colours"
+    "tr": "Yolda kayıp zaman, renkli ana tarihler, statüye göre Ex-F.",
+    "en": "Lost time on the road, coloured key dates, Ex-F. by status"
   },
   "summary": {
-    "tr": "CP Yol görünümünde üretimdeki siparişin Ex-F.’si tarihi geçti diye gerçekleşmiş görünmez; orijinal tarih “Original Ex-Factory”, In-Store “MB” olarak yazılır.",
-    "en": "In the CP Road view, an order still in production no longer shows Ex-F. as happened just because the date passed; the original date reads “Original Ex-Factory” and In-Store reads “MB”."
+    "tr": "CP Yol görünümünde kayıp zaman aralıkları kırmızı boyanır; Ex-F. / Yükleme onayı, MB ve Retail kendi renginde; üretimdeki siparişte Ex-F. tarihi geçti diye gerçekleşmiş görünmez; orijinal tarih “Original Ex-Factory”, In-Store “MB” olarak yazılır.",
+    "en": "In the CP Road view, lost-time ranges are painted red; Ex-F. / Loading approval, MB and Retail have their own colours; an order still in production no longer shows Ex-F. as happened just because the date passed; the original date reads “Original Ex-Factory” and In-Store reads “MB”."
   },
   "changes": [
     {
@@ -44,6 +44,25 @@
       "body": {
         "tr": "Ana tarihler yolda daha büyük ve kendi renginde çizilir: Ex-F. ile Yükleme onayı petrol, MB hardal, Retail gül rengi; Retail çizgisi de aynı renktedir. Dış renk hangi tarih olduğunu, iç kare durumunu söyler: zamanında gerçekleşen tam dolu, planlı olan içi boş, geç olanın içi kırmızı. Renkler lejantta yazılıdır.",
         "en": "Key dates are drawn larger and in their own colours: Ex-F. and Loading approval in petrol, MB in mustard, Retail in rose, and the Retail line matches. The outer colour tells which date it is, the inner square its status: solid when it happened on time, hollow when planned, red inside when late. The legend names the colours."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-road-lost-time-ranges",
+      "type": "feature",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Yolda kayıp zaman: tarih aralığını kırmızıya boyayın",
+        "en": "Lost time on the road: paint a date range red"
+      },
+      "body": {
+        "tr": "Bir süreçte kaybedilen zamanı göstermek için tarih aralığı yolda kırmızı boyanır. Taşın kutusundaki “+ Kayıp zaman” ile açılır: süreç o taştır, aralık hedeften gerçekleşen güne (ya da bugüne) kadar önerilir; başlangıç, bitiş, süreç ve gerekçe değiştirilebilir. “+ Taş ekle” içinden de eklenir. Sipariş başına en çok 5 aralık girilir; bant sürüklenerek kaydırılır. Ekip ortak kaydıdır; şerit özeti toplam kayıp günü yazar. Fabrika kapanışından farkı: hedef tarihleri kaydırmaz.",
+        "en": "To show time lost in a process, a date range is painted red on the road. Open it with “+ Lost time” in a milestone’s box: the process is that milestone and the range is suggested from its target to the day it happened (or today); start, end, process and reason can be changed. It can also be added from “+ Add milestone”. Up to 5 ranges per order; drag the band to move it. It is a shared team record, and the lane summary shows the total lost days. Unlike a factory closure, it does not move target dates."
       },
       "visual": {
         "kind": "none"

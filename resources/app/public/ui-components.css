@@ -14385,6 +14385,8 @@ html[data-ui-system="manifest"] .cpRoadPeriod {background:color-mix(in srgb,var(
 }
 html[data-ui-system="manifest"] .cpRoadPeriod:hover,html[data-ui-system="manifest"] .cpRoadPeriod.is-dragging {background:color-mix(in srgb,var(--ui-danger) 65%,transparent) !important
 }
+html[data-ui-system="manifest"] .cpRoadPeriod.is-lost,html[data-ui-system="manifest"] .cpRoadLegend .is-lost i {background:var(--ui-danger) !important
+}
 html[data-ui-system="manifest"] .cpRoadNotice {background:var(--ui-warning-bg) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
 }
 html[data-ui-system="manifest"] .cpRoadTop {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
