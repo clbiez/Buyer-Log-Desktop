@@ -97,7 +97,7 @@ const CONSTS = ['STATUS_EN', 'STATUS_TR', 'CP_STAGE_SHORT_LABELS', 'CP_STAGE_SPA
 const FUNCTIONS = ['escapeHtml', 'fmtDate', 'coerceDateLoose', 'makeDateOnly', 'dateOnlyFromDateObject', 'excelSerialToDateOnly', 'norm', 'dateOrdinal', 'toNum', 'fmtInt', 'nfIntTR',
   'statusDisplay', 'statusTone', 'badge', 'transitDelTypeDisplay', 'normalizeTransitDelType', 'turknorm', 'lineKeyOfRow', 'isWarehouseShortageStatus', 'isShortageStatus',
   'cpLogisticSegments', 'cpLogisticHasDetails', 'cpLogisticExpandedSet', 'cpLogisticSegmentTitle', 'cpLogisticPriorityText', 'cpShortageActionHtml', 'cpManualStatusActionHtml', 'cpManualStatusEditable', 'cpManualStatusSource',
-  'cpSegmentRealized', 'cpRealizedWhyText', 'resolveTransitDaysForValues', 'cpStageRunText', 'cpStageRunTitle', 'cpStageShiftText', 'cpStageShiftHtml', 'cpPartialViewShiftHtml',
+  'cpSegmentArrived', 'cpSegmentRealized', 'cpVesselLinkHtml', 'cpRealizedWhyText', 'resolveTransitDaysForValues', 'cpStageRunText', 'cpStageRunTitle', 'cpStageShiftText', 'cpStageShiftHtml', 'cpPartialViewShiftHtml',
   'cpStageGroupLabel', 'cpStageGroupsBetween', 'cpDaysEffectText', 'cpFlowDevText', 'cpStageBreakdown', 'cpStageItemText', 'cpStageWhyText',
   'cpLogisticFocusMap', 'cpLogisticFocusKey', 'cpLogisticLatestStageSegment', 'cpLogisticFocusSegment', 'cpFlowDateOf', 'cpFlowFmt', 'cpFlowPct', 'cpFlowAxis', 'cpFlowTicks', 'cpFlowMarks', 'cpFlowAxisHtml',
   'cpFlowTrackHtml', 'cpFlowStageSpec', 'cpFlowRealizedSpec', 'cpFlowPlainSpec', 'cpFlowLaneInfoHtml', 'cpFlowRetailText', 'cpFlowResultHtml', 'cpFlowLaneHtml', 'cpFlowSummaryHtml', 'cpFlowWhyHtml',

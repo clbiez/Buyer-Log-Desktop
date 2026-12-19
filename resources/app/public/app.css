@@ -2153,6 +2153,8 @@ button.cpStageShift{margin-left:auto;padding:0;text-align:inherit;cursor:pointer
 .cpFlowWhyTag{padding:1px 6px;white-space:nowrap;}
 .cpFlowWhyDays{text-align:right;white-space:nowrap;}
 .cpShortageAction{align-self:flex-start;margin-top:4px;padding:2px 8px;cursor:pointer;}
+.cpVesselLink{align-self:flex-start;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration-thickness:1px;text-underline-offset:2px;cursor:pointer;}
+.cpVesselLink:hover{text-decoration-thickness:2px;}
 .cpShortageAction.is-busy{cursor:progress;opacity:.65;}
 /* Manuel statü (statusmap): STATUS hücresi işareti ve çakışma penceresi satırları; ortak tokenlar. */
 .cpManualStatusMark{align-self:center;margin-left:6px;}
