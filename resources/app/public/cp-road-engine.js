@@ -2,7 +2,7 @@
  *
  * Siparişin uçtan uca yolu: Dummy PO → OPD → LD / Artwork / Fit / Kumaş /
  * Aksesuar / PPS / GS onayları → Üretim → Final inspection → Ex-Factory →
- * Yükleme onayı → Handover → Antrepo → In-Store / Retail.
+ * Yükleme onayı → Handover → Antrepo → Model Bütçe (MB) / Retail.
  *
  * Üç kaynak tek yolda birleşir:
  *  - Sistem tarihleri (OPD, Ex-F., yükleme onayı, handover, antrepo, retail):
@@ -58,7 +58,7 @@
     { id: 'loading', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Yükleme onayı', en: 'Loading approval' }, short: { tr: 'Yükleme', en: 'Loading' } },
     { id: 'handover', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Handover', en: 'Handover' }, short: { tr: 'Handover', en: 'Handover' } },
     { id: 'arrival', phase: 'logistics', type: 'event', source: 'system', label: { tr: 'Antrepo', en: 'Warehouse' }, short: { tr: 'Antrepo', en: 'Warehouse' } },
-    { id: 'inStore', phase: 'sales', type: 'event', source: 'system', label: { tr: 'In-Store', en: 'In-Store' }, short: { tr: 'In-Store', en: 'In-Store' } },
+    { id: 'inStore', phase: 'sales', type: 'event', source: 'system', label: { tr: 'Model Bütçe', en: 'MB' }, short: { tr: 'MB', en: 'MB' } },
     { id: 'retail', phase: 'sales', type: 'event', source: 'system', label: { tr: 'Retail', en: 'Retail' }, short: { tr: 'Retail', en: 'Retail' } },
     { id: 'closure', phase: 'production', type: 'period', source: 'manual', label: { tr: 'Fabrika kapanışı', en: 'Factory closure' }, short: { tr: 'Kapanış', en: 'Closure' } },
     { id: 'custom1', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
@@ -390,14 +390,19 @@
     const reached = stageReached(item.id, stage);
     const status = reached === true ? 'done' : reached === false ? (today && date < today ? 'overdue' : 'planned') : (today && date <= today ? 'done' : 'planned');
     const out = { id: item.id, phase: item.phase, type: item.type, source: 'system', editable: false, date, target: null, status, tone: 'muted', delta: null, note: '' };
-    // Ex-F. planın kendisidir, hedefi yoktur (ürün sahibi 2026-12-19): orijinal Ex-F.'ye göre revizyon taşı
-    // geç/erken boyamaz; özet satırında "Ex-F. revize ±N g" olarak kalır (summary.exShift).
+    // Orijinal Ex-F. ile karşılaştırma (revizyon): görünümde "Hedef" değil "Original Ex-Factory" diye yazılır
+    // (ürün sahibi 2026-12-19); target.source === 'original'.
+    if (item.id === 'exFactory' && facts.originalExFactory && facts.originalExFactory !== date) {
+      out.target = { date: facts.originalExFactory, source: 'original' };
+      out.delta = diffDays(date, facts.originalExFactory);
+      out.tone = out.delta > 0 ? 'late' : 'early';
+    }
     if (item.id === 'arrival' && facts.retail) {
       out.target = { date: facts.retail, source: 'retail' };
       out.delta = diffDays(date, facts.retail);
       out.tone = out.delta > 0 ? 'late' : 'ok';
     }
-    // Tarihi geçmiş ama aşaması gelmemiş: gecikmiş (kaç gün geçtiği ayrı; antrepoda delta retail farkıdır).
+    // Tarihi geçmiş ama aşaması gelmemiş: gecikmiş (kaç gün geçtiği ayrı; delta orijinal Ex-F./retail farkıdır).
     if (status === 'overdue') { out.overdue = true; out.overdueDays = diffDays(today, date); out.tone = 'late'; }
     return out;
   }

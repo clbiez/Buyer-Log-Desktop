@@ -273,13 +273,14 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.ok(statuses.length>0&&statuses.every(s=>s.key===s.label&&s.road&&s.road===s.table),'sağ sütun tablodaki Status: '+JSON.stringify(statuses.filter(s=>!(s.key===s.label&&s.road&&s.road===s.table)).slice(0,3)));
 
   // Sistem taşları satırın aşamasını izler: üretimdeki siparişte Ex-F. gerçekleşmiş görünmez; tarihi geçtiyse
-  // gecikmiştir. Ex-F.'nin hedefi yoktur (orijinal Ex-F. hedef değildir).
+  // gecikmiştir. Orijinal Ex-F. "Hedef" değil "Original Ex-Factory" diye yazılır.
   const exf=await page.evaluate(()=>[...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);const node=lane.querySelector('.cpRoadNode[data-road-node="exFactory"]');return node&&{stage:cpRoadStage(row),cls:node.className,title:node.title,past:BLCpRoad.isoDate(row['Ex-factory'])<new Date().toISOString().slice(0,10)};}).filter(Boolean));
   const inProduction=exf.filter(item=>item.stage==='PRODUCTION');
   assert.ok(inProduction.length>0,'demo verisinde üretimdeki sipariş var');
   assert.ok(inProduction.every(item=>!/\bis-done\b/.test(item.cls)&&/\bis-(overdue|planned)\b/.test(item.cls)),'üretimdeki siparişte Ex-F. gerçekleşmedi: '+JSON.stringify(inProduction.filter(item=>/\bis-done\b/.test(item.cls)).slice(0,2)));
   assert.ok(inProduction.filter(item=>item.past).every(item=>/\bis-overdue\b/.test(item.cls)&&/\bis-late\b/.test(item.cls)&&/\bis-target\b/.test(item.cls)),'tarihi geçmiş Ex-F. gecikmiş (içi boş, kırmızı)');
-  assert.ok(exf.every(item=>!/Hedef|Target/.test(item.title)),'Ex-F. taşında hedef yok: '+JSON.stringify(exf.filter(item=>/Hedef|Target/.test(item.title)).slice(0,2)));
+  assert.ok(exf.every(item=>!/Hedef|Target/.test(item.title)),'Ex-F. taşında "Hedef/Target" yazmaz: '+JSON.stringify(exf.filter(item=>/Hedef|Target/.test(item.title)).slice(0,2)));
+  assert.ok(exf.some(item=>/Original Ex-Factory \d/.test(item.title)),'revize Ex-F. orijinal tarihi "Original Ex-Factory" diye gösterir');
 
   // Sipariş özeti: varsayılan alanlar; Sütunlar kutusundan alan eklenir / çıkarılır (kullanıcı başına kayıt).
   const fieldsOf=()=>page.evaluate(ref=>document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent,ref);

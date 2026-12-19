@@ -13,6 +13,10 @@ test('catalog ids are stable composite subfields; editable set equals MANUAL_IDS
     assert.ok(item.label.tr && item.label.en, item.id + ' TR/EN label');
     assert.ok(item.short.tr && item.short.en, item.id + ' TR/EN short label');
   }
+  // "In-Store" Buyer Log'da görünmez: tablodaki gibi Model Bütçe / MB (ürün sahibi 2026-12-19).
+  assert.deepEqual(R.BY_ID.inStore.label, { tr: 'Model Bütçe', en: 'MB' });
+  assert.deepEqual(R.BY_ID.inStore.short, { tr: 'MB', en: 'MB' });
+  for (const item of R.CATALOG) assert.doesNotMatch(JSON.stringify([item.label, item.short]), /In[- ]?Store/i, item.id);
   // Sistem taşları elle düzenlenmez.
   for (const id of ['opd', 'exFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) assert.equal(R.BY_ID[id].editable, false, id);
 });
@@ -183,11 +187,9 @@ test('buildRoad: manual entries beat PLM evidence; overdue, late and failed tone
   assert.equal(byId.artwork.status, 'failed');
   assert.equal(byId.inspection.status, 'pending'); // hedef 2027-01-17 henüz gelmedi
   assert.equal(byId.inspection.delta, -30);
-  // Sistem: Ex-F. orijinale göre +10 g revize — Ex-F.'nin hedefi yok, taş boyanmaz (revizyon özette);
-  // antrepo retail'den 5 g sonra.
-  assert.equal(byId.exFactory.target, null);
-  assert.equal(byId.exFactory.delta, null);
-  assert.equal(byId.exFactory.tone, 'muted');
+  // Sistem: Ex-F. orijinale göre +10 g revize (görünümde "Original Ex-Factory"); antrepo retail'den 5 g sonra.
+  assert.deepEqual(byId.exFactory.target, { date: '2027-01-10', source: 'original' });
+  assert.equal(byId.exFactory.delta, 10);
   assert.equal(byId.arrival.delta, 5);
   assert.equal(byId.arrival.tone, 'late');
   assert.equal(byId.opd.status, 'done');
@@ -256,8 +258,9 @@ test('buildRoad: system dates follow the order stage — Ex-F. is not happened w
   }
   assert.equal(by(production, 'exFactory').overdueDays, 1);
   assert.equal(by(production, 'exFactory').date, '2026-12-18', 'taş planlanan tarihinde kalır');
-  assert.equal(by(production, 'exFactory').target, null, 'Ex-F.\'nin hedefi yok (orijinal Ex-F. hedef değildir)');
-  assert.equal(production.summary.exShift, 13, 'revizyon özette kalır');
+  assert.equal(by(production, 'exFactory').target.source, 'original', 'orijinal Ex-F. bilgi olarak kalır');
+  assert.equal(by(production, 'exFactory').delta, 13);
+  assert.equal(production.summary.exShift, 13);
   // Ex-F. gerçekleşmediği için kayıtsız taşlar "kayıt yok" değil gecikmiştir.
   assert.equal(by(production, 'ld').status, 'overdue');
   assert.deepEqual(production.summary.overdue, ['ld', 'inspection', 'exFactory', 'handover', 'arrival']);

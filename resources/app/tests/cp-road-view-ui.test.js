@@ -202,7 +202,10 @@ test('right column is the CP table Status; the order summary is the user\'s choi
   assert.match(status, /label:statusDisplay\(row\.STATUS\),tone:statusTone\(row\.STATUS\)/);
   assert.match(status, /if\(cpManualStatusLive\(row\)\)/);
   assert.match(view, /`<div class="cpFlowResult cpRoadResult">\$\{statusHtml\(lane\.row\)\}`/);
-  assert.match(view, /<span class="cpRoadHead is-end">\$\{esc\(statusLabel\)\}<\/span>/, 'column header is the table’s Status label');
+  assert.match(view, /<span class="cpRoadHead is-end">\$\{esc\(statusHead\(\)\)\}<\/span>/, 'column header is the table’s Status label');
+  // Başlık eksenle aynı anda okunur: dil değişiminde önceki çizimin etiketi yeni dilin metniyle karışmaz.
+  assert.match(view, /function statusHead\(\)\{return \(columnsList\(\)\.find\(column=>column\.key==='STATUS'\)\|\|\{\}\)\.label\|\|L\('Durum','Status'\);\}/);
+  assert.doesNotMatch(view, /let statusLabel=/, 'no label cached from an earlier render');
   assert.match(view, /badge b-\$\{BADGE_TONES\.has\(item\.tone\)\?item\.tone:'gray'\}/);
   // Özet: tablonun sütun sırası, TR/EN etiketi ve hücre metni; kullanıcı başına kayıt.
   assert.match(app, /function cpRoadFieldText\(row,key\)\{[\s\S]{0,200}tableCellDisplayText\('cp',column,row,/);
@@ -241,8 +244,9 @@ test('PLM sample statuses are optional in the team template and personal checkli
 });
 
 /* Saha 2026-12-19: STATUS "In Production" iken Ex-F. "Happened" ve Ex-F.'ye orijinal tarihten bir "Target"
-   gösteriliyordu. Gerçekleşme satırın operasyon aşamasından (tablodaki STATUS) okunur; Ex-F.'nin hedefi yok. */
-test('system dates follow the row stage from the table Status; Ex-F. has no target', () => {
+   gösteriliyordu. Gerçekleşme satırın operasyon aşamasından (tablodaki STATUS) okunur; orijinal Ex-F. bilgi
+   olarak kalır ama adı "Target" değil "Original Ex-Factory"dir. */
+test('system dates follow the row stage from the table Status; the original Ex-F. is not called a target', () => {
   const stage = main.match(/function cpRoadStage\(row\)\{[\s\S]*?\n\}/)[0];
   assert.match(stage, /BR\.isLoadingApprovalGivenStatus\?\.\(status\)\?'LOADING_APPROVAL':\(BR\.operationalStageOf\(status\)\|\|''\)/);
   assert.match(stage, /status=row&&row\.STATUS/);
@@ -252,6 +256,6 @@ test('system dates follow the row stage from the table Status; Ex-F. has no targ
   assert.match(view, /m\.status==='overdue'\?L\('Gerçekleşmedi · tarih geçti','Not happened · date passed'\)/);
   assert.match(view, /const ring=hollow\|\|\(m\.source==='system'&&m\.status==='overdue'\);/);
   assert.match(view, /L\(`Ex-F\. revize \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`,`Ex-F\. revised \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`\)/);
-  assert.doesNotMatch(view, /target\.source==='original'/, 'Ex-F. has no target');
-  assert.doesNotMatch(read('public/cp-road-engine.js'), /source: 'original'/);
+  assert.match(view, /if\(source==='original'\)return L\('Original Ex-Factory','Original Ex-Factory'\);/);
+  assert.match(view, /parts\.push\(targetName\(m\)\+' '\+fmt\(m\.target\.date\)/);
 });
