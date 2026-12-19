@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.49",
+      "publishedAt": "2026-12-19",
+      "title": {
+        "tr": "Lojistik detayında Gemi nerede?",
+        "en": "Where is the vessel? in the logistics detail"
+      },
+      "stats": {
+        "features": 3,
+        "improvements": 1,
+        "fixes": 1
+      },
+      "file": "release-notes/8.0.49/release.json"
+    },
+    {
       "version": "8.0.48",
       "publishedAt": "2026-12-18",
       "title": {

@@ -1,110 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-19",
+  "publishedAt": "",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Lojistik detayında Gemi nerede?",
-    "en": "Where is the vessel? in the logistics detail"
+    "tr": "",
+    "en": ""
   },
   "summary": {
-    "tr": "CP ve Siparişler’in lojistik alt detayında yoldaki deniz parsiyeli Gemi nerede? bağlantısıyla gemiyi VesselFinder’da, kendi tarayıcınızda açar.",
-    "en": "In the CP and Orders logistics detail, a partial at sea opens its vessel in VesselFinder, in your own browser, through a Where is the vessel? link."
+    "tr": "",
+    "en": ""
   },
-  "changes": [
-    {
-      "id": "cp-orders-vessel-link",
-      "type": "feature",
-      "module": {
-        "tr": "CP Tracker · Siparişler",
-        "en": "CP Tracker · Orders"
-      },
-      "title": {
-        "tr": "Lojistik detayında Gemi nerede?",
-        "en": "Where is the vessel? in the logistics detail"
-      },
-      "body": {
-        "tr": "CP ve Siparişler’de lojistik alt detayı açıldığında, yoldaki deniz parsiyelinin bilgisinde Gemi nerede? bağlantısı ve gemi adı görünür. Bağlantı, Küresel Akış Haritası’ndaki gibi gemiyi sefer kodu ayıklanmış adıyla VesselFinder’ın arama sayfasında, kendi tarayıcınızda açar; canlı konumuna orada bakarsınız. Buyer Log siteden veri okumaz; siteye yalnız gemi adı gider. Antrepoya girmiş, uçakla gelen veya IAS’ta gemi adı olmayan parsiyelde bağlantı gösterilmez.",
-        "en": "When the logistics detail is open in CP and Orders, a partial at sea shows a Where is the vessel? link with the vessel name. As on the Global Flow Map, the link opens the vessel on VesselFinder’s search page in your own browser, by its name without the voyage code, and you see its live position there. Buyer Log reads no data from the site; only the vessel name is sent to it. Partials already in the warehouse, shipped by air or without a vessel name in IAS show no link."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "cp-road-two-processes",
-      "type": "improvement",
-      "module": {
-        "tr": "CP Tracker · Yol görünümü",
-        "en": "CP Tracker · Road view"
-      },
-      "title": {
-        "tr": "Yol görünümünde Üretim ve Ex-F. sonrası ayrı renkte",
-        "en": "Production and after Ex-F. in separate colours on the Road view"
-      },
-      "body": {
-        "tr": "Yol görünümünde ayrı bir Geliştirme süreci yok: sipariş başından (Dummy PO, OPD, onaylar, PPS/GS, üretim, final inspection) Ex-Factory’ye kadar yol Üretim olarak mavi çizilir. Ex-Factory’den sonrası (lojistik ve satış) karşıt, sıcak tek renktedir ve renk tam Ex-Factory taşında değişir; yükleme onayı Ex-F.’den önce girilmiş olsa bile geçiş Ex-F.’dedir. Lojistik ve Satış bölüm adları ile süreleri yolun üstünde kalır; lejant iki süreci gösterir.",
-        "en": "The Road view no longer has a separate Development process: from the start of the order (Dummy PO, OPD, approvals, PPS/GS, production, final inspection) up to Ex-Factory the road is drawn blue as Production. After Ex-Factory (logistics and sales) it uses one contrasting warm colour, and the colour changes exactly at the Ex-Factory milestone, even when the loading approval was entered before Ex-F. The Logistics and Sales section names and durations stay above the road; the legend shows the two processes."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "cp-road-table-status-columns",
-      "type": "feature",
-      "module": {
-        "tr": "CP Tracker · Yol görünümü",
-        "en": "CP Tracker · Road view"
-      },
-      "title": {
-        "tr": "Yol görünümünde tablo Status’u, seçilebilir özet, filtre ve sıralama",
-        "en": "Table Status, selectable summary, filters and sorting on the Road view"
-      },
-      "body": {
-        "tr": "Sağ sütun artık CP tablosundaki Status hücresinin aynısını gösterir (parsiyel statüler ve adetleri dahil); kilometre taşı özeti altında küçük satır olarak kalır. Yeni “Sütunlar” düğmesiyle soldaki sipariş özetinde hangi CP sütunlarının görüneceğini seçebilirsiniz (en çok 8; seçim size özeldir, “Varsayılan özet” geri getirir). Aynı listede ↕ tablodaki gibi sıralar, “Filtre” tablonun sütun filtresi panelini açar; yol tablonun filtre ve sıralamasını izler ve etkin filtre sayısı düğmede görünür.",
-        "en": "The right column now shows the same Status as the CP table cell (partial statuses and quantities included); the milestone summary stays below it as a small line. With the new “Columns” button you choose which CP columns appear in the order summary on the left (up to 8; the choice is yours only, “Default summary” restores it). In the same list ↕ sorts as in the table and “Filter” opens the table’s column filter panel; the road follows the table’s filters and sorting, and the number of active filters shows on the button."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "cp-road-sticky-top",
-      "type": "fix",
-      "module": {
-        "tr": "CP Tracker · Yol görünümü",
-        "en": "CP Tracker · Road view"
-      },
-      "title": {
-        "tr": "Yol görünümünde üst düğmeler kaydırırken görünür kalır",
-        "en": "Road view buttons stay visible while scrolling"
-      },
-      "body": {
-        "tr": "Siparişleri aşağı kaydırınca üstteki düğmeler (yakınlık, Sütunlar, T&A şablonu, Tablo görünümüne dön), lejant ve tarih ekseni artık gizlenmez; şeritler bunların altından geçer.",
-        "en": "When you scroll down the orders, the buttons at the top (zoom, Columns, T&A template, Back to table view), the legend and the date axis no longer scroll away; the lanes pass underneath them."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "cp-road-ta-plm-checklists",
-      "type": "feature",
-      "module": {
-        "tr": "CP Tracker · Yol görünümü",
-        "en": "CP Tracker · Road view"
-      },
-      "title": {
-        "tr": "T&A şablonunda PLM numune seçeneği ve kişisel checklist’ler",
-        "en": "PLM sample option and personal checklists in the T&A template"
-      },
-      "body": {
-        "tr": "T&A şablonunda “PLM numune durumlarını yolda göster” seçeneği var; ekip kapatırsa numune taşları yalnız elle girilen kayıtla görünür. İşaretsiz taşın çapa ve gün ofseti artık kapalı ve “—” olarak görünür; işaretleyince örnek ofset dolar. Yeni “Checklist’lerim” bölümünde kendi checklist’lerinize (ör. kumaş geliş, portal numune upload) Ex-F. ya da OPD’ye göre gün ofseti verirsiniz: koşuluna uyan siparişlerin yolunda baklava biçiminde taş olarak görünür, taşa tıklayıp sıradaki adımı işaretleyebilirsiniz. Kural ve işaretler size özeldir ve CP’deki Checklist sütunuyla aynı kayıttır; kuralı olmayan checklist şeritte tarihsiz listelenir.",
-        "en": "The T&A template has a “Show PLM sample statuses on the road” option; if the team turns it off, sample milestones show only what is entered by hand. An unticked milestone’s anchor and day offset are now disabled and shown as “—”; ticking it fills in the example offset. In the new “My checklists” section you give your own checklists (e.g. fabric arrival, portal sample upload) a day offset from Ex-F. or OPD: they appear as diamond milestones on the road of matching orders, and you can click one to tick the next step. Rules and ticks are yours only and are the same record as the Checklist column in CP; a checklist without a rule is listed on the lane without a date."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    }
-  ]
+  "changes": []
 }
