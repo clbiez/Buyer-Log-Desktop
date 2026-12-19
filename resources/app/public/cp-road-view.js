@@ -2,7 +2,8 @@
  * Tablo ve Rapor görünümüne ek üçüncü CP görünümü: her sipariş satırı ortak zaman
  * ekseninde bir yoldur. Şerit, CP lojistik akışı alt detayının dilini (.cpFlow*:
  * ince yol, kare düğüm, üstte süre, altta tarih, gelecek noktalı) olduğu gibi kullanır;
- * yol segmentleri sürece göre renklenir (Geliştirme / Üretim / Lojistik / Satış),
+ * yol iki süreç rengindedir: sipariş başından Ex-F.'ye kadar Üretim, Ex-F. sonrası
+ * (Lojistik → Satış) karşıt renk; bölüm adları ve süreleri yolun üstünde kalır,
  * taşın rengi durumunu söyler (gerçekleşti / geç–fail / yorum / hedef).
  * Sistem tarihleri (OPD, Ex-F., Yükleme onayı, Handover, Antrepo, In-Store, Retail)
  * salt okunurdur; manuel taşlar (Dummy PO, LD, Kumaş, Aksesuar, Artwork, Fit / PPS /
@@ -12,18 +13,26 @@
  * (/api/cp-road/milestones). Resmî tatil ve kapanışlar Üretim takviminden gelir.
  * Satırlar tablonun o anki filtre, sıralama ve sayfa aralığından gelir; görünmeyen
  * sekmede çizim yapılmaz. Saf kurallar cp-road-engine.js'tedir (BLCpRoad).
+ * 2026-12-19: üst çubuk ve eksen kaydırmada sabit; sağ sütun tablonun STATUS hücresidir;
+ * soldaki sipariş özeti kullanıcının seçtiği CP sütunlarıdır ("Sütunlar"), filtre ve sıralama
+ * tablonun başlık filtresi panelidir; kişisel checklist'ler T&A kuralıyla yolda taş olur;
+ * PLM numune durumları ekip şablonunda isteğe bağlıdır.
  */
 (function(root){
 'use strict';
 const doc=root.document;if(!doc)return;
 const R=root.BLCpRoad;if(!R)return;
-const MODE_KEY='buyerlog.cpRoadMode.v1',ZOOM_KEY='buyerlog.cpRoadZoom.v1';
+const MODE_KEY='buyerlog.cpRoadMode.v1',ZOOM_KEY='buyerlog.cpRoadZoom.v1',FIELDS_KEY='buyerlog.cpRoadFields.v1';
 const CHUNK=200,READ_BATCH=500,MAX_SPAN=800,DRAG_SLOP=4;
 const ZOOMS=['fit','3','6','12'];
-const PHASES=['dev','production','logistics','sales'];
-const PHASE_LABELS={dev:{tr:'Geliştirme',en:'Development'},production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
+const PHASES=['production','logistics','sales'];
+const PHASE_LABELS={production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
 const ANCHOR_LABELS={exFactory:{tr:'Ex-F.',en:'Ex-F.'},opd:{tr:'OPD',en:'OPD'}};
 const FIELDS=['date','until','target','status','note','label'];
+// Sipariş özeti: kullanıcının seçtiği CP sütunları, tablodaki sırayla. Varsayılan eski sabit özettir.
+const DEFAULT_SUMMARY=Object.freeze(['C.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date']),MAX_SUMMARY=8;
+const FALLBACK_TEMPLATE=Object.freeze({items:Object.freeze({}),shiftToWorkday:true,showPlm:true});
+const BADGE_TONES=new Set(['green','gray','orange','blue','red']);
 
 // appLang app-main.js'te global let bağıdır; pencere nesnesinin özelliği değildir.
 const isEn=()=>{try{return typeof appLang!=='undefined'?appLang==='en':doc.documentElement.lang==='en';}catch(_){return false;}};
@@ -54,6 +63,7 @@ let template=null,templateRequest=null,templateFailed=false;
 const scopes=new Map();
 let lanesByRef=new Map(),trackWidth=640,lastAxis=null;
 let pop=null,drag=null,renderPending=false,templateDialog=null;
+let summary=null,summaryColumns=[],colsPop=null;
 /* Sürükleme bırakılınca ya da açık kutu dışarı tıklamayı geri çevirince tarayıcının ardından
    ürettiği tek "click" yutulur. Zaman penceresi değil: bir sonraki basışta kendiliğinden kalkar. */
 function swallowNextClick(){
@@ -76,11 +86,12 @@ function host(create){
      workspace-blur eşitlemesini tetiklemez (Sunum Stüdyosu / Teklif matrisi ile aynı işaret). Ölçüm:
      30k satırda yol açıkken aramada bu tarama ~75 ms tutuyordu. */
   el.dataset.blurSkip='';
-  el.innerHTML='<div class="cpRoadBar"><b data-road-title></b><span class="cpRoadCount" data-road-count></span>'+
+  // Çubuk, uyarı ve eksen tek sabit üst bölümdür: şeritler kaydırılırken düğmeler ve eksen görünür kalır.
+  el.innerHTML='<div class="cpRoadTop"><div class="cpRoadBar"><b data-road-title></b><span class="cpRoadCount" data-road-count></span>'+
     '<span class="cpRoadZoom" role="group" data-road-zoom></span>'+
-    '<span class="cpRoadBarActions"><button type="button" class="tbtn" data-road-template></button><button type="button" class="tbtn" data-road-exit></button></span>'+
+    '<span class="cpRoadBarActions"><button type="button" class="tbtn" data-road-columns aria-haspopup="dialog" aria-expanded="false"></button><button type="button" class="tbtn" data-road-template></button><button type="button" class="tbtn" data-road-exit></button></span>'+
     '<span class="cpFlowLegend cpRoadLegend" data-road-legend></span><span class="cpRoadHint" data-road-hint></span></div>'+
-    '<div class="cpRoadNotice" data-road-notice hidden></div><div class="cpFlowAxisRow cpRoadAxisRow" data-road-axis></div><div class="cpRoadLanes" data-road-lanes></div>';
+    '<div class="cpRoadNotice" data-road-notice hidden></div><div class="cpFlowAxisRow cpRoadAxisRow" data-road-axis></div></div><div class="cpRoadLanes" data-road-lanes></div>';
   wrap.appendChild(el);
   el.addEventListener('click',onHostClick);
   el.addEventListener('keydown',event=>{
@@ -100,6 +111,7 @@ function onHostClick(event){
   if(target.closest('[data-road-exit]')){setMode(false);return;}
   const z=target.closest('[data-road-zoom-value]');
   if(z){zoom=z.dataset.roadZoomValue;writeStore(ZOOM_KEY,zoom==='fit'?null:zoom);render();return;}
+  if(target.closest('[data-road-columns]')){toggleCols(target.closest('[data-road-columns]'));return;}
   if(target.closest('[data-road-template]')){void openTemplate(target.closest('[data-road-template]'));return;}
   if(target.closest('[data-road-retry]')){invalidate();return;}
   if(target.closest('[data-road-more]')){limit+=CHUNK;render();return;}
@@ -123,7 +135,7 @@ function setMode(on){
   on=Boolean(on);active=on;writeStore(MODE_KEY,on?'1':null);limit=CHUNK;
   const el=host(false),wrap=wrapOf();
   if(on){playEntrance=true;readGeneration++;cache.clear();failed.clear();render();}
-  else{renderJob++;if(el){el.hidden=true;clearLanes(el);}wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);}
+  else{renderJob++;if(el){el.hidden=true;clearLanes(el);}wrap?.classList.remove('cpRoadMode');cancelDrag();closePop(true);closeCols();}
   try{adapter?.changed?.(on);}catch(_){}
   return true;
 }
@@ -205,7 +217,7 @@ function ensureTemplate(force){
   templateRequest=root.fetch('/api/cp-road/template',{cache:'no-store'})
     .then(response=>response.ok?response.json():Promise.reject(new Error('template '+response.status)))
     .then(data=>{template={value:R.normalizeTemplate(data.template),revision:Number(data.revision)||0,example:data.example===true};templateFailed=false;return template;})
-    .catch(err=>{templateFailed=true;console.warn('[CP Yol] T&A şablonu okunamadı',err);template=template||{value:{items:{},shiftToWorkday:true},revision:0,example:false,failed:true};return template;})
+    .catch(err=>{templateFailed=true;console.warn('[CP Yol] T&A şablonu okunamadı',err);template=template||{value:FALLBACK_TEMPLATE,revision:0,example:false,failed:true};return template;})
     .finally(()=>{templateRequest=null;schedule();});
   return templateRequest;
 }
@@ -275,12 +287,17 @@ const pct=value=>(Math.round(value*100)/100)+'%';
 
 /* ---------- metin ---------- */
 function milestoneLabel(id,entry,short){
-  const item=R.BY_ID[id];if(!item)return id;
+  const item=R.BY_ID[id];if(!item)return entry&&clean(entry.label)?clean(entry.label):id; // checklist taşı: kullanıcının adı
   if(item.custom&&entry&&clean(entry.label))return clean(entry.label);
   return T(short?item.short:item.label);
 }
 function statusText(m){
   if(m.source==='system')return m.status==='done'?L('Gerçekleşti','Happened'):L('Planlı','Planned');
+  if(m.source==='checklist'){
+    if(m.status==='done')return L('Tamamlandı','Done');
+    if(m.status==='open')return m.overdue?L('Sürüyor · hedef geçti','In progress · past target'):L('Sürüyor','In progress');
+    return m.status==='overdue'?L('Hedef geçti','Past target'):L('Bekleniyor','Pending');
+  }
   if(m.status==='overdue')return L('Hedef geçti','Past target');
   if(m.status==='unrecorded')return L('Kayıt yok','No record');
   if(m.status==='pending')return L('Bekleniyor','Pending');
@@ -292,6 +309,7 @@ function nodeTitle(m){
   if(m.date)parts.push(fmt(m.date));
   if(m.target&&m.target.date)parts.push(L('Hedef','Target')+' '+fmt(m.target.date)+(m.delta!=null&&m.delta!==0?` (${signed(m.delta)} ${dayUnit()})`:''));
   if(m.source==='plm')parts.push('PLM');
+  if(m.source==='checklist')parts.push(L('Checklist','Checklist'));
   if(m.note)parts.push(m.note);
   if(m.byName)parts.push(m.byName);
   return parts.join(' · ');
@@ -326,11 +344,17 @@ function resultOf(road){
 
 /* ---------- şerit ---------- */
 // Süreç bölümleri: her süreç ilk taşından bir sonraki sürecin ilk taşına kadar (yol kesintisiz).
+// Üretim ile Ex-F. sonrası arasındaki renk değişimi tam Ex-Factory taşındadır: yükleme onayı
+// Ex-F.'den önce girilmiş olsa bile lojistik bölümü Ex-F.'de başlar.
+const when=m=>m?R.ordinal(m.date||(m.target&&m.target.date)):null;
 function phaseSections(road){
-  const starts=[];
+  const starts=[],exf=when(road.milestones.find(m=>m.id==='exFactory'));
   for(const phase of PHASES){
-    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(m=>R.ordinal(m.date||(m.target&&m.target.date))).filter(v=>v!=null);
-    if(points.length)starts.push({phase,a:Math.min(...points),z:Math.max(...points)});
+    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(when).filter(v=>v!=null);
+    if(!points.length)continue;
+    let a=Math.min(...points);
+    if(phase==='logistics'&&exf!=null)a=exf;
+    starts.push({phase,a,z:Math.max(a,...points)});
   }
   return starts.map((item,i)=>({phase:item.phase,a:item.a,b:i+1<starts.length?Math.max(item.a,starts[i+1].a):item.z}));
 }
@@ -417,7 +441,7 @@ function trackHtml(lane,axis,today){
     const at=hollow?target:actual;
     if(!inside(at))continue;
     const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
-    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${hollow?' is-target':''}`;
+    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${hollow?' is-target':''}`;
     const title=nodeTitle(m);
     html+=`<span class="${cls}" role="button" tabindex="0" data-road-node="${m.id}" data-road-at="${at}" data-road-field="${hollow?'target':'date'}"${movable?' data-road-drag':''} style="left:${pct(x(at))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
     labels.push({pos:x(at),text:nodeLabel(m,hollow),tone:m.tone,rank:labelRank(m,hollow)});
@@ -428,10 +452,42 @@ function trackHtml(lane,axis,today){
 }
 function laneInfo(row){
   const read=key=>clean(row&&row[key]);
-  const code=read('Order Code'),model=read('Model Name'),color=[read('C.Code'),read('Colour')].filter(Boolean).join(' ');
-  const meta=[color,read('Country'),read('Manufacturer')].filter(Boolean).join(' · ');
-  return {title:[code,model].filter(Boolean).join(' · ')||'—',meta};
+  return {title:[read('Order Code'),read('Model Name')].filter(Boolean).join(' · ')||'—'};
 }
+/* Özet alanları tablonun hücre metnidir (adapter.fieldText); tarih ve sayı etiketiyle yazılır. */
+function summaryKeys(){
+  if(summary)return summary;
+  let list=null;try{list=JSON.parse(readStore(FIELDS_KEY)||'null');}catch(_){list=null;}
+  summary=Array.isArray(list)?[...new Set(list.filter(key=>typeof key==='string'&&key&&key.length<=120))].slice(0,MAX_SUMMARY):DEFAULT_SUMMARY.slice();
+  return summary;
+}
+function saveSummary(list){
+  summary=list.slice(0,MAX_SUMMARY);
+  const same=summary.length===DEFAULT_SUMMARY.length&&summary.every((key,i)=>key===DEFAULT_SUMMARY[i]);
+  writeStore(FIELDS_KEY,same?null:JSON.stringify(summary));
+}
+function columnsList(){let list=[];try{list=adapter?.columns?.()||[];}catch(_){list=[];}return Array.isArray(list)?list:[];}
+function fieldsHtml(row){
+  const parts=[];
+  for(const column of summaryColumns){
+    let value='';try{value=clean(adapter.fieldText?.(row,column.key));}catch(_){value='';}
+    if(!value)continue;
+    parts.push(`<span title="${esc(column.label+': '+value)}">${esc(column.labelled?column.label+' '+value:value)}</span>`);
+  }
+  return parts.join(' · ');
+}
+// Sağ sütun: CP tablosundaki STATUS hücresinin aynısı (grup, adet, manuel işareti; aynı ton).
+function statusHtml(row){
+  let list=[];try{list=adapter.status?.(row)||[];}catch(_){list=[];}
+  if(!list.length)return '<strong>—</strong>';
+  return `<span class="cpRoadStatus">${list.map(item=>`<span class="badge b-${BADGE_TONES.has(item.tone)?item.tone:'gray'}">${esc(item.label)}${item.quantity!=null&&item.quantity!==''?` <b>${esc(num(item.quantity))}</b>`:''}</span>`).join('')}</span>`;
+}
+// T&A kuralı olmayan (tarihsiz) checklist'ler yolda yer tutmaz; şerit bilgisinde adlarıyla listelenir.
+function looseChecklists(lane){
+  const placed=new Set(lane.road.milestones.filter(m=>m.source==='checklist').map(m=>m.id));
+  return (lane.checklists||[]).filter(item=>!placed.has('chk:'+item.id));
+}
+function checklistOf(lane,id){return (lane&&lane.checklists||[]).find(item=>'chk:'+item.id===id)||null;}
 // Model görseli uygulamanın ortak görsel katmanından gelir (CP tablosundaki görselin aynısı).
 function thumbOf(row){
   let html='';try{html=adapter.imageHtml?.(row)||'';}catch(_){html='';}
@@ -439,18 +495,21 @@ function thumbOf(row){
 }
 function laneEditable(lane){return canEditRow(lane.row)&&identityComplete(identityOf(lane.row));}
 /* Şerit kutusu listede yerinde kalır; sınıfı, satır anahtarı ve içeriği ayrı yazılır (paintLanes). */
+let statusLabel='Status';
 function laneParts(lane,axis,today){
   const info=laneInfo(lane.row),result=resultOf(lane.road),editable=laneEditable(lane);
   const state=failed.has(lane.ref)?`<small class="cpRoadState is-late">${esc(L('Taşlar okunamadı','Milestones unavailable'))}</small>`:
     loading.has(lane.ref)&&!cache.has(lane.ref)?`<small class="cpRoadState">${esc(L('Taşlar yükleniyor…','Loading milestones…'))}</small>`:'';
-  const facts=[lane.facts.exFactory?'Ex-F. '+fmt(lane.facts.exFactory):'',lane.facts.retail?'Retail '+fmt(lane.facts.retail):''].filter(Boolean).join(' · ');
+  const loose=looseChecklists(lane);
+  const chk=loose.length?`<span class="cpRoadChk" title="${esc(L('T&A tarihi olmayan checklist’ler — tarih kuralını “T&A şablonu”ndan verin','Checklists without a T&A date — give them a date rule under “T&A template”'))}">${esc('☐ '+loose.map(item=>(item.state==='done'?'✓ ':'')+item.name+(item.state==='progress'?` ${item.done}/${item.total}`:'')).join(' · '))}</span>`:'';
   const add=editable?`<button type="button" class="cpRoadAdd" data-road-add title="${esc(L('Bu siparişe kilometre taşı ekle','Add a milestone to this order'))}">${esc('+ '+L('Taş ekle','Add'))}</button>`:'';
   const cls=`cpFlowLane cpRoadLane is-${result.tone}`;
   const inner=`<div class="cpFlowLaneInfo cpRoadInfo">${thumbOf(lane.row)}<div class="cpRoadInfoText"><div class="cpFlowLaneTitle"><strong title="${esc(info.title)}">${esc(info.title)}</strong></div>`+
-    `<div class="cpFlowLaneMeta"><span>${esc(info.meta||'—')}</span></div><small>${esc(facts||'—')}${add}</small>${state}</div></div>`+
+    `<div class="cpRoadFields">${fieldsHtml(lane.row)||'—'}</div>${chk||add?`<small>${chk}${add}</small>`:''}${state}</div></div>`+
     trackHtml(lane,axis,today)+
-    `<div class="cpFlowResult cpRoadResult"><span class="cpFlowResultKey">${esc(result.key)}</span><strong class="is-${result.tone}">${esc(result.main)}</strong>`+
-    `${result.note?`<small class="is-${result.tone}">${esc(result.note)}</small>`:''}${result.detail?`<small>${esc(result.detail)}</small>`:''}</div>`;
+    // Sütun başlığı eksen satırındadır (tablodaki Status başlığı); şerit yalnız değeri taşır.
+    `<div class="cpFlowResult cpRoadResult">${statusHtml(lane.row)}`+
+    `<small class="is-${result.tone}">${esc([result.key,result.main,result.note].filter(Boolean).join(' · '))}</small>${result.detail?`<small>${esc(result.detail)}</small>`:''}</div>`;
   return {cls,ref:String(lane.ref),inner,key:cls+'\n'+lane.ref+'\n'+inner};
 }
 function axisHtml(axis,today){
@@ -466,23 +525,29 @@ function axisHtml(axis,today){
     return `<span class="cpFlowTickLabel${end?'':' is-end'}" style="left:${pct(axis.x(o))}">${esc(fmt(R.fromOrdinal(o)))}</span>`;
   }).join('');
   const now=t>=axis.min&&t<=axis.max?`<span class="cpFlowMarkLabel is-today ${axis.x(t)>88?'is-before':'is-after'}" style="left:${pct(axis.x(t))}">${esc(L('Bugün','Today'))}</span>`:'';
-  return `<span class="cpRoadHead">${esc(L('Sipariş · model','Order · style'))}</span><div class="cpFlowAxis" aria-hidden="true">${ticks}${now}</div><span class="cpRoadHead is-end">${esc(L('Durum','Status'))}</span>`;
+  return `<span class="cpRoadHead">${esc(L('Sipariş · model','Order · style'))}</span><div class="cpFlowAxis" aria-hidden="true">${ticks}${now}</div><span class="cpRoadHead is-end">${esc(statusLabel)}</span>`;
 }
 function legendHtml(){
   const item=(cls,text)=>`<span class="${cls}"><i></i>${esc(text)}</span>`;
-  return PHASES.map(phase=>item('is-p-'+phase,T(PHASE_LABELS[phase]))).join('')+
+  return item('is-p-production',T(PHASE_LABELS.production))+item('is-p-post',L('Ex-F. sonrası','After Ex-F.'))+
     item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
-    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'));
+    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'))+
+    (hasChecklists()?item('is-node is-chk',L('Checklist','Checklist')):'');
 }
+function hasChecklists(){try{return adapter?.hasChecklists?.()===true;}catch(_){return false;}}
 function lanesOf(rows){
   const seen=new Set(),lanes=[];
   for(const row of rows||[]){const ref=String(adapter.ref(row)||'');if(!ref||seen.has(ref))continue;seen.add(ref);lanes.push({row,ref});}
   return lanes;
 }
 function buildLane(lane,today){
-  lane.facts=factsOf(lane.row);lane.scope=scopeOf(lane.row);lane.plm=plmOf(lane.row);
-  const tpl=template&&template.value?template.value:{items:{},shiftToWorkday:true};
-  lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null});
+  const tpl=template&&template.value?template.value:FALLBACK_TEMPLATE;
+  lane.facts=factsOf(lane.row);lane.scope=scopeOf(lane.row);
+  // PLM numune durumu ekip şablonunda kapalıysa okunmaz bile.
+  lane.plm=tpl.showPlm===false?{}:plmOf(lane.row);
+  let checklists=[];try{checklists=adapter.checklists?.(lane.row)||[];}catch(_){checklists=[];}
+  lane.checklists=Array.isArray(checklists)?checklists:[];
+  lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,checklists:lane.checklists,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null});
   return lane;
 }
 function render(){
@@ -508,6 +573,14 @@ function render(){
   setHtml(el.querySelector('[data-road-zoom]'),ZOOMS.map(value=>`<button type="button" class="tbtn" data-road-zoom-value="${value}" aria-pressed="${zoom===value}">${esc(value==='fit'?L('Sığdır','Fit'):L(`${value} ay`,`${value} mo`))}</button>`).join(''));
   setHtml(el.querySelector('[data-road-legend]'),legendHtml());
   setText(el.querySelector('[data-road-hint]'),adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'');
+  const columns=columnsList(),wanted=new Set(summaryKeys());
+  summaryColumns=columns.filter(column=>wanted.has(column.key));
+  statusLabel=(columns.find(column=>column.key==='STATUS')||{}).label||'Status';
+  const colsButton=el.querySelector('[data-road-columns]');
+  setText(colsButton,colsButtonText());
+  colsButton.title=L('Özette gösterilecek alanlar, sütun filtresi ve sıralama','Fields in the order summary, column filters and sorting');
+  colsButton.classList.toggle('is-active',filterCount()>0);
+  if(colsPop)renderCols();
   const tplButton=el.querySelector('[data-road-template]');
   setText(tplButton,L('T&A şablonu','T&A template'));
   tplButton.title=L('Kilometre taşı hedeflerini Ex-F. / OPD tarihine göre üreten ekip şablonu','Team template that derives milestone targets from the Ex-F. / OPD date');
@@ -707,8 +780,35 @@ function editHtml(state){
     (state.message?`<p class="cpRoadPopMsg is-${state.tone||'muted'}" role="status">${esc(state.message)}</p>`:'')+
     `<div class="cpRoadPopActions"><button type="button" class="tbtn" data-pop-clear${dis}>${esc(L('Temizle','Clear'))}</button><button type="button" class="cpaBtn" data-pop-save${dis}>${esc(state.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save'))}</button></div>`;
 }
+/* Kişisel checklist taşı: durum, hedef, adımlar; sıradaki adım burada da işaretlenir (Checklist sütunuyla aynı kayıt). */
+function checklistInfoHtml(state,m){
+  const c=checklistOf(state.lane,state.id),lines=[[m.date?fmt(m.date):'',statusText(m)].filter(Boolean).join(' · ')];
+  if(m.target&&m.target.date)lines.push(targetHint(m)||L('Hedef','Target')+' '+fmt(m.target.date));
+  if(m.target&&m.target.date&&m.delta&&m.status!=='done')lines.push(m.delta>0?L(`${m.delta} g gecikmiş`,`${m.delta} d overdue`):relDays(-m.delta));
+  const steps=c&&c.steps.length?`<ol class="cpRoadPopSteps">${c.steps.map((step,i)=>`<li class="${i<c.done?'is-done':i===c.done?'is-next':''}">${esc((i<c.done?'✓ ':'')+step)}</li>`).join('')}</ol>`:'';
+  const next=c&&c.state!=='done'?`<button type="button" class="cpaBtn" data-pop-chk-step="1">${esc(c.nextStep?L(`“${c.nextStep}” yapıldı`,`Mark “${c.nextStep}” done`):L('Yapıldı','Mark done'))}</button>`:'';
+  const undo=c&&c.done>0?`<button type="button" class="tbtn" data-pop-chk-step="-1">${esc(L('Son işareti geri al','Undo last tick'))}</button>`:'';
+  return `<div class="cpRoadPopHead"><b>${esc(m.label)}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
+    lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+steps+
+    `<small class="cpRoadPopHint">${esc(L('Kişisel checklist: yalnız size görünür; işaretler CP’deki Checklist sütunuyla aynıdır. Tarih kuralı “T&A şablonu”ndadır.','Personal checklist: only you see it; ticks are shared with the Checklist column in CP. Its date rule is under “T&A template”.'))}</small>`+
+    (next||undo?`<div class="cpRoadPopActions">${undo||'<span></span>'}${next}</div>`:'');
+}
+function stepChecklist(state,delta){
+  const c=checklistOf(state.lane,state.id);if(!c)return;
+  let ok=false;try{ok=adapter.checklistStep?.(state.lane.row,c.id,delta)===true;}catch(_){ok=false;}
+  if(!ok){toast(L('İşaret kaydedilemedi.','The tick could not be saved.'));return;}
+  buildLane(state.lane,todayIso());
+  if(state.lane.road.milestones.some(m=>m.id===state.id))renderPop();else{state.returnFocus=true;closePop(true);}
+  schedule();
+}
+function popLabel(state){
+  if(state.mode==='add')return L('Taş ekle','Add milestone');
+  const item=R.BY_ID[state.id];if(item)return T(item.label);
+  return (state.lane.road.milestones.find(m=>m.id===state.id)||{}).label||'';
+}
 function infoHtml(state){
   const item=R.BY_ID[state.id],lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
+  if(!item&&m&&m.source==='checklist')return checklistInfoHtml(state,m);
   const period=lane.road.periods.find(p=>p.id===state.id)||null;
   const lines=[];
   if(period)lines.push(fmt(period.from)+' – '+fmt(period.to));
@@ -740,7 +840,7 @@ function renderPop(){
   const el=state.el,focused=doc.activeElement&&el.contains(doc.activeElement)?doc.activeElement:null;
   const focusKey=focused?(focused.dataset.f&&!focused.classList.contains('dateKeyboardInput')?'[data-f="'+focused.dataset.f+'"]':focused.dataset.popStatus?'[data-pop-status="'+focused.dataset.popStatus+'"]':''):'';
   if(state.mode==='edit')captureDraft();
-  el.setAttribute('aria-label',state.mode==='add'?L('Taş ekle','Add milestone'):T(R.BY_ID[state.id]?.label)||'');
+  el.setAttribute('aria-label',popLabel(state));
   el.innerHTML=state.mode==='add'?addHtml(state):state.mode==='info'?infoHtml(state):editHtml(state);
   placePop();
   if(focusKey)el.querySelector(focusKey)?.focus?.();
@@ -809,7 +909,8 @@ async function baseFor(state){
 /* preset: sürüklemeden {field, at} — kutu o tarihle (kaydedilmemiş) açılır. */
 async function openPop(ref,id,preset,trigger){
   const lane=lanesByRef.get(String(ref)),item=R.BY_ID[id];
-  if(!lane||!item)return;
+  if(!lane)return;
+  if(!item){if(lane.road.milestones.some(m=>m.id===id&&m.source==='checklist')){if(colsPop)closeCols(false);showPop(newState(lane,'info',id,null,trigger||null));}return;}
   const editable=item.editable&&laneEditable(lane);
   const state=newState(lane,editable?'edit':'info',id,null,trigger||null);
   if(!editable){showPop(state);return;}
@@ -844,6 +945,7 @@ function onPopClick(event){
   const target=event.target;
   if(target.closest('[data-pop-close]')){state.returnFocus=true;closePop(true);return;}
   const add=target.closest('[data-pop-add]');if(add){void chooseAdd(add.dataset.popAdd);return;}
+  const step=target.closest('[data-pop-chk-step]');if(step){stepChecklist(state,Number(step.dataset.popChkStep));return;}
   if(state.mode!=='edit'||state.saving)return;
   if(target.closest('[data-pop-save]')){void savePop();return;}
   if(target.closest('[data-pop-clear]')){
@@ -948,28 +1050,137 @@ function cancelDrag(){
   if(renderPending)schedule();
 }
 
+/* ---------- Sütunlar: sipariş özeti, filtre ve sıralama ---------- */
+/* Filtre ve sıralama tablonun kendi başlık filtresi panelidir (adapter.openFilter): aynı değer
+   listesi, aynı A→Z / Z→A, aynı kayıt. Yol satırları tablonun o anki aralığından geldiği için
+   süzme ve sıralama yola kendiliğinden yansır; ayrı bir filtre motoru yoktur. */
+function filterCount(){try{return Number(adapter?.filterCount?.())||0;}catch(_){return 0;}}
+function colsButtonText(){
+  const n=filterCount();
+  return L('Sütunlar','Columns')+(n?' · '+L(`${num(n)} filtre`,`${num(n)} ${n===1?'filter':'filters'}`):'');
+}
+function colsListHtml(){
+  const query=clean(colsPop.query).toLocaleLowerCase(locale()),chosen=new Set(summaryKeys()),full=chosen.size>=MAX_SUMMARY;
+  const items=colsPop.list.filter(column=>!query||`${column.label} ${column.group||''}`.toLocaleLowerCase(locale()).includes(query));
+  if(!items.length)return `<li class="cpRoadColsEmpty">${esc(L('Eşleşen sütun yok.','No matching column.'))}</li>`;
+  return items.map(column=>{
+    let st={};try{st=adapter.columnState?.(column.key)||{};}catch(_){st={};}
+    const on=chosen.has(column.key);
+    const mark=st.filtered?`<span class="cpRoadColsMark" title="${esc(L('Filtreli','Filtered'))}">●</span>`:'';
+    const sortTitle=st.sort>0?L('Artan sıralı · tıkla: azalan','Sorted ascending · click: descending'):st.sort<0?L('Azalan sıralı · tıkla: sıralamayı kaldır','Sorted descending · click: remove sorting'):L('Sırala (artan)','Sort (ascending)');
+    return `<li data-cols-key="${esc(column.key)}"><label title="${esc(column.group||'')}"><input type="checkbox" data-cols-field${on?' checked':''}${!on&&full?' disabled':''}> <span>${esc(column.label)}</span></label>${mark}`+
+      `<button type="button" class="tbtn" data-cols-sort="${st.sort||0}" aria-pressed="${Boolean(st.sort)}" title="${esc(sortTitle)}" aria-label="${esc(column.label+' — '+sortTitle)}">${st.sort>0?'↑':st.sort<0?'↓':'↕'}</button>`+
+      `<button type="button" class="tbtn" data-cols-filter aria-pressed="${Boolean(st.filtered)}" aria-label="${esc(column.label+' — '+L('filtrele','filter'))}">${esc(L('Filtre','Filter'))}</button></li>`;
+  }).join('');
+}
+function renderCols(){
+  if(!colsPop)return;
+  const {el}=colsPop;colsPop.list=columnsList();
+  setText(el.querySelector('[data-cols-title]'),L('Sütunlar','Columns'));
+  setText(el.querySelector('[data-cols-sub]'),L(`Sipariş özetinde gösterilecek alanları seçin (en çok ${MAX_SUMMARY}). ↕ ve “Filtre”, tablodaki sıralama ve sütun filtresidir.`,`Choose the fields shown in the order summary (up to ${MAX_SUMMARY}). ↕ and “Filter” are the table’s sorting and column filter.`));
+  const search=el.querySelector('[data-cols-search]');
+  search.placeholder=L('Sütun ara…','Search columns…');search.setAttribute('aria-label',L('Sütun ara','Search columns'));
+  el.querySelector('[data-cols-close]').setAttribute('aria-label',L('Kapat','Close'));
+  el.setAttribute('aria-label',L('Sütunlar','Columns'));
+  setText(el.querySelector('[data-cols-reset]'),L('Varsayılan özet','Default summary'));
+  const list=el.querySelector('[data-cols-list]'),top=list.scrollTop;
+  setHtml(list,colsListHtml());list.scrollTop=top;
+  placeCols();
+}
+function placeCols(){
+  if(!colsPop)return;
+  const {el,trigger}=colsPop;
+  if(!trigger.isConnected){closeCols();return;}
+  const r=trigger.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vw=root.innerWidth||1200,vh=root.innerHeight||800,gap=8;
+  const left=Math.max(gap,Math.min(vw-w-gap,r.right-w));
+  let top=r.bottom+6;if(top+h>vh-gap)top=Math.max(gap,vh-h-gap);
+  el.style.left=Math.round(left)+'px';el.style.top=Math.round(top)+'px';
+}
+function closeCols(focus){
+  const state=colsPop;if(!state)return;
+  colsPop=null;state.detach();state.el.remove();
+  state.trigger.setAttribute('aria-expanded','false');
+  if(focus&&state.trigger.isConnected)state.trigger.focus?.();
+}
+function toggleCols(trigger){
+  if(colsPop){closeCols(true);return;}
+  if(pop&&!closePop(false))return;
+  const el=doc.createElement('div');
+  el.className='cpRoadCols';el.dataset.noI18n='';el.setAttribute('role','dialog');
+  el.innerHTML='<div class="cpRoadPopHead"><b data-cols-title></b><button type="button" class="cpRoadPopX" data-cols-close>×</button></div>'+
+    '<small class="cpRoadPopHint" data-cols-sub></small><input type="search" class="cpRoadColsSearch" data-cols-search>'+
+    '<ul class="cpRoadColsList" data-cols-list></ul><div class="cpRoadPopActions"><button type="button" class="tbtn" data-cols-reset></button></div>';
+  const state={el,trigger,query:'',list:[],detach:()=>{}};colsPop=state;
+  el.addEventListener('click',event=>{
+    const target=event.target;
+    if(target.closest('[data-cols-close]')){closeCols(true);return;}
+    if(target.closest('[data-cols-reset]')){saveSummary(DEFAULT_SUMMARY);render();return;}
+    // Sıralama döngüsü başlığa tıklamakla aynı: artan → azalan → kapalı.
+    const sort=target.closest('[data-cols-sort]');
+    if(sort){const now=Number(sort.dataset.colsSort)||0;try{adapter.sort?.(sort.closest('[data-cols-key]').dataset.colsKey,now===0?1:now>0?-1:0);}catch(err){console.warn('[CP Yol] sıralanamadı',err);}return;}
+    const filter=target.closest('[data-cols-filter]');
+    if(filter){try{adapter.openFilter?.(filter.closest('[data-cols-key]').dataset.colsKey,filter);}catch(err){console.warn('[CP Yol] filtre açılamadı',err);}}
+  });
+  el.addEventListener('change',event=>{
+    const box=event.target.closest?.('[data-cols-field]');if(!box)return;
+    const key=box.closest('[data-cols-key]').dataset.colsKey,chosen=new Set(summaryKeys());
+    if(box.checked)chosen.add(key);else chosen.delete(key);
+    // Kayıt tablo sırasındadır; listede artık olmayan (kaldırılmış) sütun düşer.
+    const order=state.list.map(column=>column.key);
+    saveSummary(order.filter(k=>chosen.has(k)));
+    render();
+  });
+  el.addEventListener('input',event=>{if(event.target.matches?.('[data-cols-search]')){state.query=event.target.value;setHtml(el.querySelector('[data-cols-list]'),colsListHtml());}});
+  el.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeCols(true);}});
+  // Tablonun başlık filtresi paneli (body'de) bu kutunun parçası sayılır: orada yapılan seçim kutuyu kapatmaz.
+  const outside=event=>{const target=event.target;if(colsPop!==state||el.contains(target)||trigger.contains(target)||target.closest?.('.colFilterPanel'))return;closeCols(false);};
+  const onMove=()=>{if(colsPop===state)placeCols();};
+  doc.addEventListener('pointerdown',outside,true);root.addEventListener('resize',onMove);root.addEventListener('scroll',onMove,true);
+  state.detach=()=>{doc.removeEventListener('pointerdown',outside,true);root.removeEventListener('resize',onMove);root.removeEventListener('scroll',onMove,true);};
+  doc.body.appendChild(el);
+  trigger.setAttribute('aria-expanded','true');
+  renderCols();
+  if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',el);
+  el.querySelector('[data-cols-search]')?.focus?.();
+}
+
 /* ---------- T&A şablonu ---------- */
 function canManageTemplate(){try{return Boolean(adapter?.serverBacked?.())&&adapter?.canManageTemplate?.()===true;}catch(_){return false;}}
-function templateRowsHtml(dialog,readOnly){
-  const dis=readOnly?' disabled':'';
-  return R.TEMPLATE_IDS.map(id=>{
-    const item=R.BY_ID[id],rule=dialog.draft.items[id]||null;
-    const anchor=rule?rule.anchor:'exFactory',offset=rule?rule.offset:'';
-    return `<tr data-road-tpl-id="${id}"><th scope="row"><label><input type="checkbox" data-t="on"${rule?' checked':''}${dis}> ${esc(T(item.label))}</label></th>`+
-      `<td><select data-t="anchor"${dis}>${R.ANCHORS.map(value=>`<option value="${value}"${anchor===value?' selected':''}>${esc(T(ANCHOR_LABELS[value]))}</option>`).join('')}</select></td>`+
-      `<td><input type="number" data-t="offset" step="1" min="-${R.LIMITS.offset}" max="${R.LIMITS.offset}" value="${esc(offset)}" aria-label="${esc(L('Gün ofseti','Day offset'))}"${dis}></td></tr>`;
-  }).join('');
+/* Kural satırı (ekip taşı ya da kişisel checklist): işaretsiz satırın çapa ve ofseti kapalıdır ve
+   "—" gösterir; işaretlenince örnek ofsetle (yoksa 0) dolar. */
+function ruleRowHtml(attr,id,label,rule,readOnly){
+  const dis=readOnly?' disabled':'',off=readOnly||!rule?' disabled':'';
+  const anchor=rule?rule.anchor:'exFactory',offset=rule&&Number.isFinite(rule.offset)?rule.offset:'';
+  return `<tr ${attr}="${esc(id)}"><th scope="row"><label><input type="checkbox" data-t="on"${rule?' checked':''}${dis}> ${esc(label)}</label></th>`+
+    `<td><select data-t="anchor" aria-label="${esc(L('Çapa','Anchor'))}"${off}>${R.ANCHORS.map(value=>`<option value="${value}"${anchor===value?' selected':''}>${esc(T(ANCHOR_LABELS[value]))}</option>`).join('')}</select></td>`+
+    `<td><input type="number" data-t="offset" step="1" min="-${R.LIMITS.offset}" max="${R.LIMITS.offset}" value="${esc(offset)}" placeholder="—" aria-label="${esc(L('Gün ofseti','Day offset'))}"${off}></td></tr>`;
+}
+const ruleHeadHtml=first=>`<thead><tr><th scope="col">${esc(first)}</th><th scope="col">${esc(L('Çapa','Anchor'))}</th><th scope="col">${esc(L('Gün ofseti','Day offset'))}</th></tr></thead>`;
+function captureRules(overlay,attr){
+  const out={};
+  overlay.querySelectorAll(`[${attr}]`).forEach(row=>{
+    if(!row.querySelector('[data-t="on"]').checked)return;
+    const raw=row.querySelector('[data-t="offset"]').value;
+    out[row.getAttribute(attr)]={anchor:row.querySelector('[data-t="anchor"]').value,offset:raw===''?NaN:Number(raw)};
+  });
+  return out;
 }
 function captureTemplate(){
   const dialog=templateDialog;if(!dialog)return;
-  const items={};
-  dialog.overlay.querySelectorAll('[data-road-tpl-id]').forEach(row=>{
-    const id=row.dataset.roadTplId;
-    if(!row.querySelector('[data-t="on"]').checked)return;
-    const raw=row.querySelector('[data-t="offset"]').value;
-    items[id]={anchor:row.querySelector('[data-t="anchor"]').value,offset:raw===''?NaN:Number(raw)};
-  });
-  dialog.draft={items,shiftToWorkday:dialog.overlay.querySelector('[data-t="shift"]').checked};
+  const {overlay}=dialog,plm=overlay.querySelector('[data-t="plm"]');
+  dialog.draft={items:captureRules(overlay,'data-road-tpl-id'),shiftToWorkday:overlay.querySelector('[data-t="shift"]').checked,showPlm:plm?plm.checked:dialog.draft.showPlm!==false};
+  if(dialog.checklists)dialog.chkDraft=captureRules(overlay,'data-road-chk-id');
+}
+const draftKey=dialog=>JSON.stringify([dialog.draft,dialog.chkDraft]);
+/* Kişisel checklist'ler: kural yalnız sahibine aittir ve ekip şablonu yetkisi gerektirmez. */
+function checklistSectionHtml(dialog){
+  const head=`<div class="cpRoadTplChkHead"><b>${esc(L('Checklist’lerim','My checklists'))}</b><small>${esc(L('Yalnız size görünür: kumaş geliş, portal numune upload gibi kendi süreçleriniz.','Visible only to you: your own processes such as fabric arrival or portal sample upload.'))}</small>`+
+    `<button type="button" class="tbtn" data-road-tpl-chk-manage${dialog.saving?' disabled':''}>${esc(L('Checklist ekle / düzenle','Add / edit checklists'))}</button></div>`;
+  if(dialog.checklists==null)return head+`<p>${esc(L('Checklist’ler yükleniyor…','Loading checklists…'))}</p>`;
+  if(!dialog.checklists.length)return head+`<p>${esc(L('Henüz checklist yok. Eklediğiniz checklist, koşuluna uyan siparişlerin yolunda burada verdiğiniz tarih kuralıyla görünür.','No checklists yet. A checklist you add appears on the road of matching orders with the date rule you give here.'))}</p>`;
+  const rows=dialog.checklists.map(def=>ruleRowHtml('data-road-chk-id',def.id,def.name+(def.enabled?'':` (${L('kapalı','off')})`),dialog.chkDraft[def.id]||null,dialog.saving)).join('');
+  return head+`<div class="cpRoadEditScroll"><table class="cpRoadEditTable cpRoadTplTable">${ruleHeadHtml(L('Checklist','Checklist'))}<tbody>${rows}</tbody></table></div>`+
+    `<p>${esc(L('Kuralı olmayan checklist yolda tarihsiz listelenir; tamamlanan, işaretlendiği gün görünür.','A checklist without a rule is listed without a date on the road; a finished one appears on the day it was ticked.'))}</p>`;
 }
 function renderTemplate(){
   const dialog=templateDialog;if(!dialog)return;
@@ -977,14 +1188,17 @@ function renderTemplate(){
   overlay.querySelector('[data-road-tpl-title]').textContent=L('T&A şablonu','T&A template');
   overlay.querySelector('[data-road-tpl-sub]').textContent=dialog.example?L('Örnek şablon — ekip kuralı henüz kaydedilmedi','Example template — no team rule saved yet'):L(`Ekip kuralı · sürüm ${dialog.revision}`,`Team rule · revision ${dialog.revision}`);
   const close=overlay.querySelectorAll('[data-road-tpl-close]');close[0].setAttribute('aria-label',L('Kapat','Close'));close[0].textContent='×';close[1].textContent=L('Vazgeç','Cancel');
-  const save=overlay.querySelector('[data-road-tpl-save]');save.textContent=dialog.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save');save.disabled=readOnly;save.hidden=!canManageTemplate();
+  const canSave=canManageTemplate()||Boolean(dialog.checklists&&dialog.checklists.length);
+  const save=overlay.querySelector('[data-road-tpl-save]');save.textContent=dialog.saving?L('Kaydediliyor…','Saving…'):L('Kaydet','Save');save.disabled=dialog.saving||!canSave;save.hidden=!canSave;
   const reset=overlay.querySelector('[data-road-tpl-reset]');reset.textContent=L('Örnek değerler','Example values');reset.hidden=!canManageTemplate();reset.disabled=readOnly;
   overlay.querySelector('[data-road-tpl-intro]').innerHTML=`<p>${esc(L('Her taş için hedef tarih, seçilen çapa tarihine (Ex-F. ya da OPD) gün ofseti eklenerek bulunur; −21, çapadan 21 gün önce demektir. Satırda elle girilen hedef şablonun önüne geçer.','Each target is the anchor date (Ex-F. or OPD) plus the day offset; −21 means 21 days before the anchor. A target entered on the row overrides the template.'))}</p>`+
     (canManageTemplate()?'':`<p>${esc(L('Şablonu yalnız iş kuralı yönetim yetkisi olanlar değiştirebilir.','Only users who manage business rules can change the template.'))}</p>`)+
     (dialog.example?`<p>${esc(L('Örnek ofsetler başlangıç önerisidir; ekip takviminize göre doğrulayın.','The example offsets are a starting point; check them against your team calendar.'))}</p>`:'');
-  overlay.querySelector('[data-road-tpl-table]').innerHTML=`<thead><tr><th scope="col">${esc(L('Kilometre taşı','Milestone'))}</th><th scope="col">${esc(L('Çapa','Anchor'))}</th><th scope="col">${esc(L('Gün ofseti','Day offset'))}</th></tr></thead><tbody>${templateRowsHtml(dialog,readOnly)}</tbody>`;
+  overlay.querySelector('[data-road-tpl-table]').innerHTML=ruleHeadHtml(L('Kilometre taşı','Milestone'))+`<tbody>${R.TEMPLATE_IDS.map(id=>ruleRowHtml('data-road-tpl-id',id,T(R.BY_ID[id].label),dialog.draft.items[id]||null,readOnly)).join('')}</tbody>`;
   const shift=overlay.querySelector('[data-road-tpl-shift]');
-  shift.innerHTML=`<label><input type="checkbox" data-t="shift"${dialog.draft.shiftToWorkday!==false?' checked':''}${readOnly?' disabled':''}> ${esc(L('Resmî tatile, kapanışa ya da hafta tatiline düşen hedefi önceki iş gününe al','Move a target that falls on a public holiday, closure or weekly rest day to the previous working day'))}</label>`;
+  shift.innerHTML=`<label><input type="checkbox" data-t="shift"${dialog.draft.shiftToWorkday!==false?' checked':''}${readOnly?' disabled':''}> ${esc(L('Resmî tatile, kapanışa ya da hafta tatiline düşen hedefi önceki iş gününe al','Move a target that falls on a public holiday, closure or weekly rest day to the previous working day'))}</label>`+
+    `<label><input type="checkbox" data-t="plm"${dialog.draft.showPlm!==false?' checked':''}${readOnly?' disabled':''}> <span>${esc(L('PLM numune durumlarını yolda göster','Show PLM sample statuses on the road'))}<small>${esc(L('Kapalıyken numune taşları yalnız elle girilen kayıtla görünür.','When off, sample milestones show only what is entered by hand.'))}</small></span></label>`;
+  setHtml(overlay.querySelector('[data-road-tpl-chk]'),checklistSectionHtml(dialog));
   const msg=overlay.querySelector('[data-road-tpl-msg]');msg.textContent=dialog.message||'';msg.hidden=!dialog.message;msg.className='cpRoadEditMsg'+(dialog.messageTone?' is-'+dialog.messageTone:'');
 }
 function closeTemplate(){
@@ -1002,15 +1216,40 @@ async function openTemplate(trigger){
   const titleId='cpRoadTplTitle'+Date.now().toString(36);
   overlay.innerHTML=`<div class="cpaModal cpRoadTplModal" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
     <header><div><b id="${titleId}" data-road-tpl-title></b><small data-road-tpl-sub></small></div><button type="button" data-road-tpl-close></button></header>
-    <section class="cpRoadEditBody"><div class="cpRoadEditNotes" data-road-tpl-intro></div><div class="cpRoadEditScroll"><table class="cpRoadEditTable cpRoadTplTable" data-road-tpl-table></table></div><div class="cpRoadTplShift" data-road-tpl-shift></div></section>
+    <section class="cpRoadEditBody"><div class="cpRoadEditNotes" data-road-tpl-intro></div><div class="cpRoadEditScroll"><table class="cpRoadEditTable cpRoadTplTable" data-road-tpl-table></table></div><div class="cpRoadTplShift" data-road-tpl-shift></div><div class="cpRoadTplChk" data-road-tpl-chk></div></section>
     <footer><button type="button" class="cpaBtn ghost" data-road-tpl-reset></button><p class="cpRoadEditMsg" data-road-tpl-msg role="status" hidden></p><button type="button" class="cpaBtn ghost" data-road-tpl-close></button><button type="button" class="cpaBtn" data-road-tpl-save></button></footer></div>`;
   const value=R.normalizeTemplate(current.value);
-  const dialog={overlay,trigger,draft:{items:{...value.items},shiftToWorkday:value.shiftToWorkday},revision:current.revision,example:current.example,saving:false,message:'',messageTone:'',release:()=>{},onLanguage:null};
+  const dialog={overlay,trigger,draft:{items:{...value.items},shiftToWorkday:value.shiftToWorkday,showPlm:value.showPlm},checklists:null,chkDraft:{},initial:'',baseTeam:JSON.stringify(value),revision:current.revision,example:current.example,saving:false,message:'',messageTone:'',release:()=>{},onLanguage:null};
+  dialog.initial=draftKey(dialog);
   templateDialog=dialog;
+  // Kişisel checklist'ler ayrı dosyadadır: tanımı olmayan kullanıcıda hiç yüklenmez.
+  Promise.resolve().then(()=>adapter.checklistDefs?.()).then(list=>{
+    if(templateDialog!==dialog)return;
+    captureTemplate();
+    dialog.checklists=Array.isArray(list)?list:[];
+    dialog.chkDraft=Object.fromEntries(dialog.checklists.filter(def=>def.rule).map(def=>[def.id,def.rule]));
+    dialog.initial=JSON.stringify([JSON.parse(dialog.initial)[0],dialog.chkDraft]); // ekip kısmı açılıştaki hâli
+    renderTemplate();
+  }).catch(err=>{console.warn('[CP Yol] checklist’ler okunamadı',err);if(templateDialog===dialog){dialog.checklists=[];renderTemplate();}});
+  overlay.addEventListener('change',event=>{
+    const box=event.target.closest?.('[data-t="on"]');if(!box)return;
+    const row=box.closest('tr'),offset=row.querySelector('[data-t="offset"]'),anchor=row.querySelector('[data-t="anchor"]');
+    anchor.disabled=offset.disabled=!box.checked;
+    if(!box.checked)return;
+    if(offset.value===''){const example=R.DEFAULT_TEMPLATE.items[row.dataset.roadTplId];if(example){anchor.value=example.anchor;offset.value=String(example.offset);}else offset.value='0';}
+    offset.focus();offset.select?.();
+  });
+  overlay.addEventListener('click',event=>{
+    if(!event.target.closest?.('[data-road-tpl-chk-manage]')||dialog.saving)return;
+    captureTemplate();
+    if(draftKey(dialog)!==dialog.initial&&!root.confirm(L('Kaydedilmemiş T&A değişiklikleri atılacak. Devam edilsin mi?','Unsaved T&A changes will be discarded. Continue?')))return;
+    closeTemplate();
+    void adapter.openChecklists?.();
+  });
   dialog.onLanguage=()=>{if(templateDialog===dialog){captureTemplate();renderTemplate();}};
   overlay.querySelectorAll('[data-road-tpl-close]').forEach(button=>{button.onclick=closeTemplate;});
   overlay.addEventListener('click',event=>{if(event.target===overlay)closeTemplate();});
-  overlay.querySelector('[data-road-tpl-reset]').onclick=()=>{dialog.draft={items:{...R.DEFAULT_TEMPLATE.items},shiftToWorkday:true};dialog.message='';renderTemplate();};
+  overlay.querySelector('[data-road-tpl-reset]').onclick=()=>{captureTemplate();dialog.draft={items:{...R.DEFAULT_TEMPLATE.items},shiftToWorkday:true,showPlm:true};dialog.message='';renderTemplate();};
   overlay.querySelector('[data-road-tpl-save]').onclick=()=>{void saveTemplate();};
   doc.addEventListener('bl:language-changed',dialog.onLanguage);
   doc.body.appendChild(overlay);
@@ -1018,14 +1257,33 @@ async function openTemplate(trigger){
   renderTemplate();
   if(root.BLMotionPlus?.enabled?.())root.BLMotionPlus.play('overlay',overlay.querySelector('.cpRoadTplModal'));
 }
+/* Kaydet: önce her şey doğrulanır, sonra kişisel checklist kuralları (yerel, çakışmasız) ve
+   gerekiyorsa ekip şablonu (sürüm kontrollü PUT) yazılır. Ekip kısmı değişmediyse PUT yapılmaz;
+   örnek şablon ise Kaydet onu ekip kuralı olarak benimser (önceki davranış). */
 async function saveTemplate(){
-  const dialog=templateDialog;if(!dialog||dialog.saving||!canManageTemplate())return;
+  const dialog=templateDialog;if(!dialog||dialog.saving)return;
+  const team=canManageTemplate(),mine=Boolean(dialog.checklists&&dialog.checklists.length);
+  if(!team&&!mine)return;
   captureTemplate();
+  const rules={},bad=[];
+  if(mine)for(const def of dialog.checklists){
+    const raw=dialog.chkDraft[def.id]||null,rule=raw?R.checklistRule(raw):null;
+    if(raw&&!rule)bad.push(def.name);
+    rules[def.id]=rule;
+  }
+  if(bad.length){dialog.message=L(`Checklist kuralı geçersiz: ${bad.join(', ')}. Gün ofseti −${R.LIMITS.offset} ile ${R.LIMITS.offset} arasında tam sayı olmalı.`,`Invalid checklist rule: ${bad.join(', ')}. The day offset must be a whole number between −${R.LIMITS.offset} and ${R.LIMITS.offset}.`);dialog.messageTone='late';renderTemplate();return;}
   const items={};
   for(const id of R.TEMPLATE_IDS)items[id]=dialog.draft.items[id]||null;
-  const value={items,shiftToWorkday:dialog.draft.shiftToWorkday};
-  const check=R.validateTemplate(value);
-  if(!check.ok){dialog.message=check.errors.map(T).join(' ');dialog.messageTone='late';renderTemplate();return;}
+  const value={items,shiftToWorkday:dialog.draft.shiftToWorkday,showPlm:dialog.draft.showPlm!==false};
+  if(team){const check=R.validateTemplate(value);if(!check.ok){dialog.message=check.errors.map(T).join(' ');dialog.messageTone='late';renderTemplate();return;}}
+  if(mine&&dialog.checklists.some(def=>JSON.stringify(def.rule||null)!==JSON.stringify(rules[def.id]))){
+    let ok=false;try{ok=adapter.setChecklistRules?.(rules)===true;}catch(_){ok=false;}
+    if(!ok){dialog.message=L('Checklist kuralları kaydedilemedi.','Checklist rules could not be saved.');dialog.messageTone='late';renderTemplate();return;}
+    dialog.checklists=dialog.checklists.map(def=>({...def,rule:rules[def.id]}));
+    schedule();
+  }
+  const teamChanged=team&&(dialog.example||JSON.stringify(R.normalizeTemplate(value))!==dialog.baseTeam);
+  if(!teamChanged){closeTemplate();toast(L('T&A kuralları kaydedildi.','T&A rules saved.'));return;}
   dialog.saving=true;dialog.message='';renderTemplate();
   try{
     const response=await root.fetch('/api/cp-road/template',{method:'PUT',headers:{...headers(),'If-Match':String(dialog.revision)},body:JSON.stringify({template:value})});
@@ -1033,6 +1291,7 @@ async function saveTemplate(){
     if(response.status===409){
       const fresh=await ensureTemplate(true);
       dialog.revision=fresh.revision;dialog.example=fresh.example;
+      dialog.baseTeam=JSON.stringify(R.normalizeTemplate(fresh.value));
       dialog.message=L('Şablon siz düzenlerken değişti; güncel sürüm yüklendi. Değişikliğinizi kontrol edip yeniden kaydedin.','The template changed while you were editing; the current revision was loaded. Review your change and save again.');
       dialog.messageTone='warn';return;
     }

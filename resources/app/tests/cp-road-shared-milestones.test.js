@@ -178,9 +178,12 @@ test('db.patchCpMilestones: damga + geçmiş, taş bazlı karşılaştırma, ord
 test('db.replaceCpRoadTemplate: geçerli şablon kaydedilir, geçersiz reddedilir; null örnek şablondur', () => {
   assert.equal(db.loadOverrides().cpRoadTemplate, null);
   const saved = db.replaceCpRoadTemplate({ items: { pps: { anchor: 'exFactory', offset: -25 }, ld: null } }, 0);
-  assert.deepEqual(saved.template, { items: { pps: { anchor: 'exFactory', offset: -25 } }, shiftToWorkday: true });
+  assert.deepEqual(saved.template, { items: { pps: { anchor: 'exFactory', offset: -25 } }, shiftToWorkday: true, showPlm: true });
+  // PLM numune seçimi ekip kuralıyla saklanır ve geri okunur.
+  assert.equal(db.replaceCpRoadTemplate({ items: { pps: { anchor: 'exFactory', offset: -25 } }, showPlm: false }, 1).template.showPlm, false);
+  assert.equal(R.normalizeTemplate(db.loadOverrides().cpRoadTemplate).showPlm, false);
   assert.equal(saved.revision, 1);
-  assert.throws(() => db.replaceCpRoadTemplate({ items: { pps: { anchor: 'retail', offset: -25 } } }, 1), error => error.code === 'VALIDATION_ERROR' && error.details.length === 1);
+  assert.throws(() => db.replaceCpRoadTemplate({ items: { pps: { anchor: 'retail', offset: -25 } } }, 2), error => error.code === 'VALIDATION_ERROR' && error.details.length === 1);
   assert.throws(() => db.replaceCpRoadTemplate({ items: {} }, 0), error => error.code === 'REVISION_CONFLICT');
   assert.deepEqual(R.normalizeTemplate(db.loadOverrides().cpRoadTemplate).items, { pps: { anchor: 'exFactory', offset: -25 } });
 });

@@ -14350,7 +14350,7 @@ html[data-ui-system="manifest"] .cpFlowWhyList>li.is-early .cpFlowWhyDays {color
 }
 html[data-ui-system="manifest"] .cpFlowWhyList>li.is-gap .cpFlowWhyDays {color:var(--ui-warning) !important
 }
-/* CP Yol görünümü — geometri cp-road.css; şerit Lojistik akışının .cpFlow* dilidir. Süreç tonları --ui-chart-* (durum renkleri taşlarda). */
+/* CP Yol görünümü — geometri cp-road.css; şerit Lojistik akışının .cpFlow* dilidir. İki süreç tonu --ui-chart-*: Ex-F.'ye kadar Üretim soğuk mavi (3), Ex-F. sonrası lojistik + satış karşıt sıcak (4); durum renkleri taşlarda. */
 html[data-ui-system="manifest"] .cpRoadView {background:var(--ui-surface) !important;color:var(--ui-text) !important
 }
 html[data-ui-system="manifest"] .cpRoadBar {background:var(--ui-surface) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
@@ -14361,13 +14361,9 @@ html[data-ui-system="manifest"] .cpRoadHint {font-size:var(--ui-font-2xs) !impor
 }
 html[data-ui-system="manifest"] .cpRoadZoom .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
-html[data-ui-system="manifest"] .cpRoadLegend .is-p-dev i {background:var(--ui-chart-3) !important
+html[data-ui-system="manifest"] .cpRoadLegend .is-p-production i {background:var(--ui-chart-3) !important
 }
-html[data-ui-system="manifest"] .cpRoadLegend .is-p-production i {background:var(--ui-chart-5) !important
-}
-html[data-ui-system="manifest"] .cpRoadLegend .is-p-logistics i {background:var(--ui-chart-1) !important
-}
-html[data-ui-system="manifest"] .cpRoadLegend .is-p-sales i {background:var(--ui-chart-4) !important
+html[data-ui-system="manifest"] .cpRoadLegend .is-p-post i {background:var(--ui-chart-4) !important
 }
 html[data-ui-system="manifest"] .cpRoadLegend .is-node-done i {background:var(--ui-text) !important
 }
@@ -14391,7 +14387,31 @@ html[data-ui-system="manifest"] .cpRoadPeriod:hover,html[data-ui-system="manifes
 }
 html[data-ui-system="manifest"] .cpRoadNotice {background:var(--ui-warning-bg) !important;color:var(--ui-text-secondary) !important;font-size:var(--ui-font-xs) !important
 }
-html[data-ui-system="manifest"] .cpRoadAxisRow {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
+html[data-ui-system="manifest"] .cpRoadTop {z-index:var(--ui-z-sticky);background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] .cpRoadAxisRow {background:var(--ui-surface) !important
+}
+html[data-ui-system="manifest"] [data-road-columns].is-active {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .cpRoadFields {font-size:var(--ui-font-2xs) !important;line-height:1.35 !important;color:var(--ui-text-secondary) !important
+}
+html[data-ui-system="manifest"] .cpRoadChk {color:var(--ui-chart-5) !important
+}
+html[data-ui-system="manifest"] .cpRoadCols {z-index:var(--ui-z-popover);background:var(--ui-surface) !important;color:var(--ui-text) !important;box-shadow:var(--ui-shadow-overlay) !important;font-size:var(--ui-font-xs) !important
+}
+html[data-ui-system="manifest"] .cpRoadColsMark {color:var(--ui-accent) !important;font-weight:700 !important
+}
+html[data-ui-system="manifest"] .cpRoadColsList .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
+}
+html[data-ui-system="manifest"] .cpRoadColsEmpty,html[data-ui-system="manifest"] .cpRoadTplShift label small,html[data-ui-system="manifest"] .cpRoadTplChkHead>small {font-size:var(--ui-font-2xs) !important;color:var(--ui-text-muted) !important
+}
+html[data-ui-system="manifest"] .cpRoadPopSteps>li.is-done {color:var(--ui-success) !important
+}
+html[data-ui-system="manifest"] .cpRoadPopSteps>li.is-next {font-weight:650 !important
+}
+html[data-ui-system="manifest"] .cpRoadLegend .is-chk i {background:var(--ui-text) !important
+}
+html[data-ui-system="manifest"] .cpRoadTplTable :is(input,select):disabled {opacity:.55 !important
 }
 html[data-ui-system="manifest"] .cpRoadHead {font-size:var(--ui-font-2xs) !important;font-weight:700 !important;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-text-muted) !important
 }
@@ -14419,17 +14439,13 @@ html[data-ui-system="manifest"] .cpRoadResult strong.is-ok,html[data-ui-system="
 }
 html[data-ui-system="manifest"] .cpRoadNodeLabel.is-muted {color:var(--ui-text-muted) !important
 }
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-dev {background:var(--ui-chart-3) !important
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-production {background:var(--ui-chart-3) !important
 }
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-next.is-p-dev,html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-p-dev>em {color:var(--ui-chart-3) !important
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-next.is-p-production,html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-p-production>em {color:var(--ui-chart-3) !important
 }
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-production {background:var(--ui-chart-5) !important
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-logistics {background:var(--ui-chart-4) !important
 }
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-next.is-p-production,html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-p-production>em {color:var(--ui-chart-5) !important
-}
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-logistics {background:var(--ui-chart-1) !important
-}
-html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-next.is-p-logistics,html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-p-logistics>em {color:var(--ui-chart-1) !important
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-next.is-p-logistics,html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-p-logistics>em {color:var(--ui-chart-4) !important
 }
 html[data-ui-system="manifest"] .cpFlowSeg.cpRoadSeg.is-done.is-p-sales {background:var(--ui-chart-4) !important
 }

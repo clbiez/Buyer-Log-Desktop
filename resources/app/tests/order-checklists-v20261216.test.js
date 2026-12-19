@@ -252,3 +252,45 @@ test('wiring: CP-only lazy column, client-side filter/sort fallback, toolbar ent
   assert.match(assistant, /function warmRuleFacts\(rows\)[\s\S]{0,200}decisionRuntime\.computeAsync\(rows, baseDecisionContext\(\)\)/);
   assert.match(read('public/cp-decision-runtime.js'), /function analysis\(value,context\)\{begin\(\);return row\(value,context\);\}/);
 });
+
+/* Yol görünümü (2026-12-19): checklist'ler T&A şablonundaki kişisel kuralla yolda taş olur.
+   Kural tanımla birlikte saklanır; anlamı ve sınırları cp-road-engine.js'tedir. */
+test('road T&A rule is kept with the definition in shape only and survives editing', () => {
+  const item = C.normalizeChecklist({ id: 'chk_ta1', name: 'Kumaş geliş', formula: '=TRUE', ta: { anchor: 'exFactory', offset: -30 } });
+  assert.deepEqual(item.ta, { anchor: 'exFactory', offset: -30 });
+  assert.equal(C.normalizeChecklist({ name: 'x', formula: '=TRUE' }).ta, null, 'no rule → not on the time axis');
+  assert.equal(C.normalizeChecklist({ name: 'x', formula: '=TRUE', ta: { anchor: 'opd', offset: 1.5 } }).ta, null);
+  assert.equal(C.normalizeChecklist({ name: 'x', formula: '=TRUE', ta: 'exFactory' }).ta, null);
+  assert.deepEqual(C.parseDefs(C.serializeDefs({ items: [item] })).items[0].ta, item.ta, 'round-trips');
+  // Checklist penceresinde düzenleme kuralı düşürmez.
+  const save = read('public/order-checklists-ui.js').match(/async function saveDraft\(\) \{[\s\S]*?\n  \}/)[0];
+  assert.match(save, /ta: existing \? existing\.ta : null/);
+});
+
+test('UI: road items carry state, steps, done day and rule; rules and ticks are personal', () => {
+  const defs = C.serializeDefs({ items: [
+    { id: 'chk_fab1', name: 'Kumaş geliş', formula: '=[Line]="DTR"', steps: [], ta: { anchor: 'exFactory', offset: -30 } },
+    { id: 'chk_port1', name: 'Portal upload', formula: '=[Line]="DTR"', steps: ['Foto', 'Ölçü'] },
+    { id: 'chk_kb1', name: 'KB only', formula: '=[Line]="KB"', steps: [] },
+  ] });
+  const doneAt = new Date(2026, 11, 10, 15, 30).getTime();
+  const progress = C.serializeProgress(C.setProgress({ p: {} }, '41001', 'chk_fab1', 1, doneAt, 1));
+  const { ui, store } = loadUi({ storage: { [C.DEFS_KEY]: defs, [C.PROGRESS_KEY]: progress } });
+  const row = { 'Order Code': '41001', Line: 'DTR' };
+  const items = plain(ui.roadItems(row));
+  assert.deepEqual(items.map(item => [item.id, item.state, item.doneAt, item.rule]), [
+    ['chk_fab1', 'done', '2026-12-10', { anchor: 'exFactory', offset: -30 }],
+    ['chk_port1', 'open', '', null],
+  ], 'done day is the local day of the tick; KB-only checklist does not match');
+  assert.deepEqual(items[1].steps, ['Foto', 'Ölçü']);
+  assert.deepEqual(plain(ui.roadDefs()).map(def => [def.id, def.name, def.rule]), [
+    ['chk_fab1', 'Kumaş geliş', { anchor: 'exFactory', offset: -30 }], ['chk_port1', 'Portal upload', null], ['chk_kb1', 'KB only', null]]);
+  assert.equal(ui.setRoadRules({ chk_port1: { anchor: 'opd', offset: 14 }, chk_fab1: null }), true);
+  assert.deepEqual(plain(ui.roadDefs()).map(def => def.rule), [null, { anchor: 'opd', offset: 14 }, null]);
+  assert.deepEqual(JSON.parse(store.get(C.DEFS_KEY)).items[1].ta, { anchor: 'opd', offset: 14 }, 'saved in the personal store');
+  assert.equal(ui.stepRow(row, 'chk_port1', 1), true);
+  assert.deepEqual(plain(ui.roadItems(row)).find(item => item.id === 'chk_port1').done, 1);
+  assert.equal(ui.stepRow(row, 'chk_port1', -1), true);
+  assert.equal(plain(ui.roadItems(row)).find(item => item.id === 'chk_port1').state, 'open');
+  assert.equal(ui.stepRow(row, 'chk_kb1', 1), false, 'a checklist that does not match the row is not ticked');
+});

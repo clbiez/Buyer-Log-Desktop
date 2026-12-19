@@ -41,17 +41,17 @@
   /* type: approval (onay/red/yorum) | inspection (geçti/kaldı) | event (gerçekleşti) | period (başlangıç–bitiş)
      source: manual | system | plm (+manual: PLM kanıtı, elle girilen kayıt öne geçer) */
   const CATALOG = Object.freeze([
-    { id: 'dummyPo', phase: 'dev', type: 'event', source: 'manual', label: { tr: 'Dummy PO', en: 'Dummy PO' }, short: { tr: 'Dummy PO', en: 'Dummy PO' } },
-    { id: 'opd', phase: 'dev', type: 'event', source: 'system', label: { tr: 'Sipariş açılışı (OPD)', en: 'Order placement (OPD)' }, short: { tr: 'OPD', en: 'OPD' } },
-    { id: 'ld', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'LD onayı', en: 'Lab dip approval' }, short: { tr: 'LD', en: 'LD' } },
-    { id: 'artwork', phase: 'dev', type: 'approval', source: 'plm', plm: 'artwork', label: { tr: 'Artwork onayı', en: 'Artwork approval' }, short: { tr: 'Artwork', en: 'Artwork' } },
-    { id: 'fit', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Fit onayı', en: 'Fit approval' }, short: { tr: 'Fit', en: 'Fit' } },
-    { id: 'criticalSample', phase: 'dev', type: 'approval', source: 'plm', plm: 'criticalSample', plmOnly: true, label: { tr: 'Kritik numune', en: 'Critical sample' }, short: { tr: 'Kritik', en: 'Critical' } },
-    { id: 'fabric', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Kumaş onayı', en: 'Fabric approval' }, short: { tr: 'Kumaş', en: 'Fabric' } },
-    { id: 'trims', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Aksesuar onayı', en: 'Trims approval' }, short: { tr: 'Aksesuar', en: 'Trims' } },
-    { id: 'soff', phase: 'dev', type: 'approval', source: 'plm', plm: 'soff', plmOnly: true, label: { tr: 'S-Off', en: 'S-Off' }, short: { tr: 'S-Off', en: 'S-Off' } },
-    { id: 'pps', phase: 'dev', type: 'approval', source: 'plm', plm: 'pps', label: { tr: 'PPS onayı', en: 'PPS approval' }, short: { tr: 'PPS', en: 'PPS' } },
-    { id: 'gs', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'GS onayı', en: 'GS approval' }, short: { tr: 'GS', en: 'GS' } },
+    { id: 'dummyPo', phase: 'production', type: 'event', source: 'manual', label: { tr: 'Dummy PO', en: 'Dummy PO' }, short: { tr: 'Dummy PO', en: 'Dummy PO' } },
+    { id: 'opd', phase: 'production', type: 'event', source: 'system', label: { tr: 'Sipariş açılışı (OPD)', en: 'Order placement (OPD)' }, short: { tr: 'OPD', en: 'OPD' } },
+    { id: 'ld', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'LD onayı', en: 'Lab dip approval' }, short: { tr: 'LD', en: 'LD' } },
+    { id: 'artwork', phase: 'production', type: 'approval', source: 'plm', plm: 'artwork', label: { tr: 'Artwork onayı', en: 'Artwork approval' }, short: { tr: 'Artwork', en: 'Artwork' } },
+    { id: 'fit', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Fit onayı', en: 'Fit approval' }, short: { tr: 'Fit', en: 'Fit' } },
+    { id: 'criticalSample', phase: 'production', type: 'approval', source: 'plm', plm: 'criticalSample', plmOnly: true, label: { tr: 'Kritik numune', en: 'Critical sample' }, short: { tr: 'Kritik', en: 'Critical' } },
+    { id: 'fabric', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Kumaş onayı', en: 'Fabric approval' }, short: { tr: 'Kumaş', en: 'Fabric' } },
+    { id: 'trims', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Aksesuar onayı', en: 'Trims approval' }, short: { tr: 'Aksesuar', en: 'Trims' } },
+    { id: 'soff', phase: 'production', type: 'approval', source: 'plm', plm: 'soff', plmOnly: true, label: { tr: 'S-Off', en: 'S-Off' }, short: { tr: 'S-Off', en: 'S-Off' } },
+    { id: 'pps', phase: 'production', type: 'approval', source: 'plm', plm: 'pps', label: { tr: 'PPS onayı', en: 'PPS approval' }, short: { tr: 'PPS', en: 'PPS' } },
+    { id: 'gs', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'GS onayı', en: 'GS approval' }, short: { tr: 'GS', en: 'GS' } },
     { id: 'production', phase: 'production', type: 'event', source: 'manual', label: { tr: 'Üretim başlangıcı', en: 'Production start' }, short: { tr: 'Üretim', en: 'Prod.' } },
     { id: 'inspection', phase: 'production', type: 'inspection', source: 'manual', label: { tr: 'Final inspection', en: 'Final inspection' }, short: { tr: 'Final', en: 'Final' } },
     { id: 'exFactory', phase: 'production', type: 'event', source: 'system', label: { tr: 'Ex-Factory', en: 'Ex-Factory' }, short: { tr: 'Ex-F.', en: 'Ex-F.' } },
@@ -61,9 +61,9 @@
     { id: 'inStore', phase: 'sales', type: 'event', source: 'system', label: { tr: 'In-Store', en: 'In-Store' }, short: { tr: 'In-Store', en: 'In-Store' } },
     { id: 'retail', phase: 'sales', type: 'event', source: 'system', label: { tr: 'Retail', en: 'Retail' }, short: { tr: 'Retail', en: 'Retail' } },
     { id: 'closure', phase: 'production', type: 'period', source: 'manual', label: { tr: 'Fabrika kapanışı', en: 'Factory closure' }, short: { tr: 'Kapanış', en: 'Closure' } },
-    { id: 'custom1', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
-    { id: 'custom2', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
-    { id: 'custom3', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom1', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom2', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom3', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
   ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
   const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
 
@@ -236,12 +236,13 @@
       const offset = Number(item && item.offset);
       if (!Number.isInteger(offset) || Math.abs(offset) > LIMITS.offset) errors.push({ code: 'TEMPLATE_OFFSET_INVALID', tr: `${T(BY_ID[id].label, 'tr')}: gün ofseti −${LIMITS.offset} ile +${LIMITS.offset} arasında tam sayı olmalı.`, en: `${T(BY_ID[id].label, 'en')}: the day offset must be a whole number between −${LIMITS.offset} and +${LIMITS.offset}.` });
     }
+    if ('showPlm' in source && typeof source.showPlm !== 'boolean') errors.push({ code: 'TEMPLATE_OPTION_INVALID', tr: 'PLM numune seçimi açık ya da kapalı olmalı.', en: 'The PLM sample option must be on or off.' });
     return { ok: !errors.length, errors };
   }
   /* null/eksik → örnek şablon. Kayıtlı şablonda bir taşın null olması "hedef yok" demektir. */
   function normalizeTemplate(raw) {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
-    if (!source) return { items: { ...DEFAULT_TEMPLATE.items }, shiftToWorkday: true };
+    if (!source) return { items: { ...DEFAULT_TEMPLATE.items }, shiftToWorkday: true, showPlm: true };
     const items = {};
     const rawItems = source.items && typeof source.items === 'object' && !Array.isArray(source.items) ? source.items : {};
     for (const id of TEMPLATE_IDS) {
@@ -251,7 +252,8 @@
       if (!Number.isInteger(offset) || Math.abs(offset) > LIMITS.offset) continue;
       items[id] = { anchor: item.anchor, offset };
     }
-    return { items, shiftToWorkday: source.shiftToWorkday !== false };
+    // showPlm: PLM numune kanıtı (Kritik, S-Off, PLM onay tarihleri) yolda gösterilir; ekip kapatabilir.
+    return { items, shiftToWorkday: source.shiftToWorkday !== false, showPlm: source.showPlm !== false };
   }
 
   /* Hedef tarih: elle girilen hedef > şablon. calendar.isOff(iso) → null | {level,label}.
@@ -261,11 +263,15 @@
     if (manual) return { date: manual, source: 'manual', shiftedFrom: '', shiftReason: null };
     const rule = template && template.items && template.items[id];
     if (!rule) return null;
+    return ruleTarget(rule, facts, template.shiftToWorkday !== false, calendar);
+  }
+  // Kural hedefi (şablon taşı ya da kişisel checklist): çapa + gün; çalışılmayan güne düşerse önceki iş günü.
+  function ruleTarget(rule, facts, shift, calendar) {
     const anchor = isoDate(facts && facts[rule.anchor]);
     if (!anchor) return null;
     let date = addDays(anchor, rule.offset), shiftedFrom = '', shiftReason = null;
     const off = calendar && typeof calendar.isOff === 'function' ? calendar.isOff : null;
-    if (off && template.shiftToWorkday !== false) {
+    if (off && shift) {
       let reason = off(date);
       if (reason) {
         shiftedFrom = date; shiftReason = reason;
@@ -286,8 +292,8 @@
     const facts = {};
     for (const key of ['opd', 'exFactory', 'originalExFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) facts[key] = isoDate(source.facts && source.facts[key]);
     const entries = normalizeEntries(source.entries);
-    const plm = source.plm && typeof source.plm === 'object' ? source.plm : {};
     const template = normalizeTemplate(source.template === undefined ? null : source.template);
+    const plm = template.showPlm && source.plm && typeof source.plm === 'object' ? source.plm : {};
     const today = isoDate(source.today);
     const calendar = source.calendar || null;
     const milestones = [], periods = [];
@@ -305,6 +311,7 @@
       const m = trackedMilestone(item, entry, evidence, target, today);
       if (m) milestones.push(m);
     }
+    milestones.push(...checklistMilestones(source.checklists, facts, template, calendar, today));
     settleUntracked(milestones);
     const dated = milestones.filter(m => m.date || (m.target && m.target.date));
     const points = [];
@@ -313,6 +320,32 @@
     if (today) points.push(today);
     points.sort();
     return { milestones, periods, summary: summarize(milestones, facts, today, entries), span: points.length ? { min: points[0], max: points[points.length - 1] } : null };
+  }
+
+  /* Kişisel checklist'ler (public/order-checklists.js; tanım ve ilerleme kullanıcınındır): siparişe
+     uyan checklist, kişisel T&A kuralı varsa hedefiyle, tamamlandıysa tamamlandığı günde taş olur.
+     Kuralı olmayan açık checklist'in tarihi yoktur: yolda yer almaz. Kimlik "chk:<id>". */
+  const CHECKLIST_ID_RE = /^chk_[a-z0-9]{1,24}$/;
+  function checklistRule(rule) {
+    if (!rule || typeof rule !== 'object' || !ANCHORS.includes(rule.anchor)) return null;
+    const offset = Number(rule.offset);
+    return Number.isInteger(offset) && Math.abs(offset) <= LIMITS.offset ? { anchor: rule.anchor, offset } : null;
+  }
+  function checklistMilestones(list, facts, template, calendar, today) {
+    const out = [];
+    for (const c of Array.isArray(list) ? list : []) {
+      const name = String(c && c.name || '').trim().slice(0, 60);
+      if (!c || !CHECKLIST_ID_RE.test(String(c.id)) || !name) continue;
+      const rule = checklistRule(c.rule);
+      const target = rule ? ruleTarget(rule, facts, template.shiftToWorkday !== false, calendar) : null;
+      const done = c.state === 'done', date = done ? isoDate(c.doneAt) : '';
+      if (!date && !(target && target.date)) continue;
+      const total = Math.max(1, Number(c.total) || 1), count = Math.max(0, Math.min(total, Number(c.done) || 0));
+      const note = c.state === 'progress' ? [`${count}/${total}`, String(c.lastStep || '').trim()].filter(Boolean).join(' · ') : '';
+      const status = done ? 'done' : c.state === 'progress' ? 'open' : 'pending';
+      out.push(finish({ id: 'chk:' + c.id, phase: null, type: 'checklist', source: 'checklist', editable: false, label: name, target, date, status, note, byName: '', at: '', history: [] }, today));
+    }
+    return out;
   }
 
   /* Alarm yorgunluğunu önler: sonraki bir sistem adımı (ör. Ex-F.) gerçekleştiyse, ondan
@@ -429,6 +462,6 @@
     MANUAL_IDS, CUSTOM_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
     statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
-    validateTemplate, normalizeTemplate, targetFor, buildRoad, offBands,
+    validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, buildRoad, offBands,
   });
 });
