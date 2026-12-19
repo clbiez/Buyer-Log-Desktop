@@ -272,6 +272,15 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   const statuses=await page.evaluate(()=>{const col=COLS_BY_TABLE.cp.find(c=>c.k==='STATUS');return [...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);return {key:document.querySelector('.cpRoadHead.is-end').textContent,label:tableColumnLabel('cp',col),road:[...lane.querySelectorAll('.cpRoadStatus .badge')].map(b=>b.textContent.replace(/\s+/g,' ').trim()).join(' | '),table:cellPlainText(col,row,null)};});});
   assert.ok(statuses.length>0&&statuses.every(s=>s.key===s.label&&s.road&&s.road===s.table),'sağ sütun tablodaki Status: '+JSON.stringify(statuses.filter(s=>!(s.key===s.label&&s.road&&s.road===s.table)).slice(0,3)));
 
+  // Sistem taşları satırın aşamasını izler: üretimdeki siparişte Ex-F. gerçekleşmiş görünmez; tarihi geçtiyse
+  // gecikmiştir. Ex-F.'nin hedefi yoktur (orijinal Ex-F. hedef değildir).
+  const exf=await page.evaluate(()=>[...document.querySelectorAll('.cpRoadLane')].map(lane=>{const row=tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===lane.dataset.roadRef);const node=lane.querySelector('.cpRoadNode[data-road-node="exFactory"]');return node&&{stage:cpRoadStage(row),cls:node.className,title:node.title,past:BLCpRoad.isoDate(row['Ex-factory'])<new Date().toISOString().slice(0,10)};}).filter(Boolean));
+  const inProduction=exf.filter(item=>item.stage==='PRODUCTION');
+  assert.ok(inProduction.length>0,'demo verisinde üretimdeki sipariş var');
+  assert.ok(inProduction.every(item=>!/\bis-done\b/.test(item.cls)&&/\bis-(overdue|planned)\b/.test(item.cls)),'üretimdeki siparişte Ex-F. gerçekleşmedi: '+JSON.stringify(inProduction.filter(item=>/\bis-done\b/.test(item.cls)).slice(0,2)));
+  assert.ok(inProduction.filter(item=>item.past).every(item=>/\bis-overdue\b/.test(item.cls)&&/\bis-late\b/.test(item.cls)&&/\bis-target\b/.test(item.cls)),'tarihi geçmiş Ex-F. gecikmiş (içi boş, kırmızı)');
+  assert.ok(exf.every(item=>!/Hedef|Target/.test(item.title)),'Ex-F. taşında hedef yok: '+JSON.stringify(exf.filter(item=>/Hedef|Target/.test(item.title)).slice(0,2)));
+
   // Sipariş özeti: varsayılan alanlar; Sütunlar kutusundan alan eklenir / çıkarılır (kullanıcı başına kayıt).
   const fieldsOf=()=>page.evaluate(ref=>document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent,ref);
   const rowValue=key=>page.evaluate(([ref,key])=>norm(tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===ref)[key]),[ref,key]);
@@ -428,7 +437,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('cpTable')).display!=='none');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','tabloya dönünce yol kutusu gizli');
   assert.deepEqual(errors,[],'sayfa hatası yok');
-  console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,root},null,1));
+  console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,exFactory:{production:inProduction.length,pastOverdue:inProduction.filter(item=>item.past).length,stages:[...new Set(exf.map(item=>item.stage))]},root},null,1));
 })().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({filter:document.querySelector('.colFilterPanel')?.outerHTML?.slice(0,1500)||null,cols:document.querySelector('.cpRoadCols')?.outerHTML?.slice(0,600)||null,pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{
   try{await browser?.close();}finally{if(server&&server.exitCode===null){const done=new Promise(resolve=>server.once('exit',resolve));server.kill('SIGTERM');await Promise.race([done,delay(10000)]);if(server.exitCode===null){server.kill('SIGKILL');await done;}}}
 });

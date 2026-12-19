@@ -283,7 +283,9 @@
   }
 
   /* ---------- yol ---------- */
-  /* input: {facts, entries, plm, template, today, calendar}
+  /* input: {facts, entries, plm, template, today, calendar, stage}
+     stage: satırın operasyon aşaması (BLBusinessRules.operationalStageOf(STATUS); yükleme onayı verilmiş
+     üretim bakiyesi 'LOADING_APPROVAL'). Boş/bilinmiyorsa sistem tarihleri yalnız tarihle değerlendirilir.
      facts: {opd, exFactory, originalExFactory, loading, handover, arrival, inStore, retail} (ISO ya da Date)
      plm: BLPlmSampleRequestsEngine.summarizeMilestones çıktısı (milestone → {state, date, ...}) ya da null
      Dönüş: {milestones, periods, summary, span} */
@@ -296,6 +298,7 @@
     const plm = template.showPlm && source.plm && typeof source.plm === 'object' ? source.plm : {};
     const today = isoDate(source.today);
     const calendar = source.calendar || null;
+    const stage = String(source.stage == null ? '' : source.stage).trim().toUpperCase();
     const milestones = [], periods = [];
     for (const item of CATALOG) {
       if (item.type === 'period') {
@@ -303,7 +306,7 @@
         if (entry && entry.date && entry.until) periods.push({ id: item.id, from: entry.date, to: entry.until, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', source: 'manual' });
         continue;
       }
-      if (item.source === 'system') { const m = systemMilestone(item, facts, today); if (m) milestones.push(m); continue; }
+      if (item.source === 'system') { const m = systemMilestone(item, facts, today, stage); if (m) milestones.push(m); continue; }
       const entry = entries[item.id] || null;
       const evidence = item.plm && plm[item.plm] && typeof plm[item.plm] === 'object' ? plm[item.plm] : null;
       if (item.plmOnly && !evidence) continue;
@@ -363,20 +366,39 @@
     }
   }
 
-  function systemMilestone(item, facts, today) {
+  /* Ex-F., Handover ve Antrepo (Ant. Arrival) tarihleri plan ya da tahmin olabilir: bugünden önce olmaları
+     gerçekleştikleri anlamına gelmez (saha 2026-12-19: "In Production" siparişte Ex-F. "Happened").
+     Gerçekleşmeyi satırın operasyon aşaması söyler; yalnız KESİN olan aşamalar yazılır:
+       before → henüz gerçekleşmedi (tarihi geçtiyse gecikmiş), after → gerçekleşti (tarihten bağımsız).
+     Listede olmayan aşama (yükleme operasyonu, gümrük, eksik yükleme, bilinmiyor) tarih kuralıyla kalır:
+     ör. yükleme operasyonunda malın fabrikadan çıkıp çıkmadığı statüden kesin okunmaz. */
+  const STAGE_FACTS = Object.freeze({
+    exFactory: Object.freeze({ before: ['PRODUCTION'], after: ['IN_TRANSIT', 'CUSTOMS', 'IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER', 'SHORTAGE'] }),
+    handover: Object.freeze({ before: ['PRODUCTION', 'LOADING_APPROVAL'], after: ['IN_TRANSIT', 'CUSTOMS', 'IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER'] }),
+    arrival: Object.freeze({ before: ['PRODUCTION', 'LOADING_APPROVAL', 'LOADING', 'IN_TRANSIT'], after: ['IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER'] }),
+  });
+  function stageReached(id, stage) {
+    const rule = STAGE_FACTS[id];
+    if (!rule || !stage) return null;
+    if (rule.after.includes(stage)) return true;
+    if (rule.before.includes(stage)) return false;
+    return null;
+  }
+  function systemMilestone(item, facts, today, stage) {
     const date = facts[item.id];
     if (!date) return null;
-    const out = { id: item.id, phase: item.phase, type: item.type, source: 'system', editable: false, date, target: null, status: today && date <= today ? 'done' : 'planned', tone: 'muted', delta: null, note: '' };
-    if (item.id === 'exFactory' && facts.originalExFactory && facts.originalExFactory !== date) {
-      out.target = { date: facts.originalExFactory, source: 'original' };
-      out.delta = diffDays(date, facts.originalExFactory);
-      out.tone = out.delta > 0 ? 'late' : 'early';
-    }
+    const reached = stageReached(item.id, stage);
+    const status = reached === true ? 'done' : reached === false ? (today && date < today ? 'overdue' : 'planned') : (today && date <= today ? 'done' : 'planned');
+    const out = { id: item.id, phase: item.phase, type: item.type, source: 'system', editable: false, date, target: null, status, tone: 'muted', delta: null, note: '' };
+    // Ex-F. planın kendisidir, hedefi yoktur (ürün sahibi 2026-12-19): orijinal Ex-F.'ye göre revizyon taşı
+    // geç/erken boyamaz; özet satırında "Ex-F. revize ±N g" olarak kalır (summary.exShift).
     if (item.id === 'arrival' && facts.retail) {
       out.target = { date: facts.retail, source: 'retail' };
       out.delta = diffDays(date, facts.retail);
       out.tone = out.delta > 0 ? 'late' : 'ok';
     }
+    // Tarihi geçmiş ama aşaması gelmemiş: gecikmiş (kaç gün geçtiği ayrı; antrepoda delta retail farkıdır).
+    if (status === 'overdue') { out.overdue = true; out.overdueDays = diffDays(today, date); out.tone = 'late'; }
     return out;
   }
 
@@ -462,6 +484,6 @@
     MANUAL_IDS, CUSTOM_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
     statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
-    validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, buildRoad, offBands,
+    validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands,
   });
 });

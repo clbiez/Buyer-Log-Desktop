@@ -292,7 +292,8 @@ function milestoneLabel(id,entry,short){
   return T(short?item.short:item.label);
 }
 function statusText(m){
-  if(m.source==='system')return m.status==='done'?L('Gerçekleşti','Happened'):L('Planlı','Planned');
+  // Sistem tarihi: gerçekleşme satırın statüsünden okunur; tarihi geçip statüsü gelmeyen taş gerçekleşmemiştir.
+  if(m.source==='system')return m.status==='done'?L('Gerçekleşti','Happened'):m.status==='overdue'?L('Gerçekleşmedi · tarih geçti','Not happened · date passed'):L('Planlı','Planned');
   if(m.source==='checklist'){
     if(m.status==='done')return L('Tamamlandı','Done');
     if(m.status==='open')return m.overdue?L('Sürüyor · hedef geçti','In progress · past target'):L('Sürüyor','In progress');
@@ -329,14 +330,15 @@ function resultOf(road){
     tone='late';key=L(`${s.overdue.length} gecikmiş`,`${s.overdue.length} overdue`);
     main=s.overdue.slice(0,2).map(label).join(', ')+(s.overdue.length>2?` +${s.overdue.length-2}`:'');
     const first=find(s.overdue[0]);
-    if(first&&first.target&&first.target.date)note=L('hedef','target')+` ${fmt(first.target.date)} · ${signed(first.delta)} ${dayUnit()}`;
+    if(first&&first.source==='system'&&first.overdueDays!=null)note=L('tarih','date')+` ${fmt(first.date)} · ${signed(first.overdueDays)} ${dayUnit()}`;
+    else if(first&&first.target&&first.target.date)note=L('hedef','target')+` ${fmt(first.target.date)} · ${signed(first.delta)} ${dayUnit()}`;
   }
   else if(s.next){tone=s.next.days!=null&&s.next.days<=7?'warn':'muted';key=L('Sıradaki','Next')+' · '+label(s.next.id);main=fmt(s.next.date);note=relDays(s.next.days);}
   else if(s.total&&s.done===s.total){tone='ok';key=L('Taşlar','Milestones');main=L('Tamam','Done');}
   else{tone='muted';key=L('Taşlar','Milestones');main='—';}
   const detail=[];
   if(s.total)detail.push(L(`${s.done}/${s.total} tamam`,`${s.done}/${s.total} done`));
-  if(s.exShift)detail.push(`Ex-F. ${signed(s.exShift)} ${dayUnit()}`);
+  if(s.exShift)detail.push(L(`Ex-F. revize ${signed(s.exShift)} ${dayUnit()}`,`Ex-F. revised ${signed(s.exShift)} ${dayUnit()}`));
   if(s.late.length)detail.push(L(`${s.late.length} geç onay`,`${s.late.length} late`));
   for(const w of s.warnings)detail.push(T(w));
   return {tone,key,main,note,detail:detail.join(' · ')};
@@ -441,7 +443,9 @@ function trackHtml(lane,axis,today){
     const at=hollow?target:actual;
     if(!inside(at))continue;
     const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
-    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${hollow?' is-target':''}`;
+    // Gerçekleşmemiş (tarihi geçmiş) sistem taşı da içi boş çizilir: yerinde planlanan tarihi durur.
+    const ring=hollow||(m.source==='system'&&m.status==='overdue');
+    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${ring?' is-target':''}`;
     const title=nodeTitle(m);
     html+=`<span class="${cls}" role="button" tabindex="0" data-road-node="${m.id}" data-road-at="${at}" data-road-field="${hollow?'target':'date'}"${movable?' data-road-drag':''} style="left:${pct(x(at))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
     labels.push({pos:x(at),text:nodeLabel(m,hollow),tone:m.tone,rank:labelRank(m,hollow)});
@@ -481,6 +485,10 @@ function statusHtml(row){
   let list=[];try{list=adapter.status?.(row)||[];}catch(_){list=[];}
   if(!list.length)return '<strong>—</strong>';
   return `<span class="cpRoadStatus">${list.map(item=>`<span class="badge b-${BADGE_TONES.has(item.tone)?item.tone:'gray'}">${esc(item.label)}${item.quantity!=null&&item.quantity!==''?` <b>${esc(num(item.quantity))}</b>`:''}</span>`).join('')}</span>`;
+}
+function statusPlain(row){
+  let list=[];try{list=adapter.status?.(row)||[];}catch(_){list=[];}
+  return list.map(item=>item.label+(item.quantity!=null&&item.quantity!==''?' '+num(item.quantity):'')).join(' · ');
 }
 // T&A kuralı olmayan (tarihsiz) checklist'ler yolda yer tutmaz; şerit bilgisinde adlarıyla listelenir.
 function looseChecklists(lane){
@@ -547,7 +555,10 @@ function buildLane(lane,today){
   lane.plm=tpl.showPlm===false?{}:plmOf(lane.row);
   let checklists=[];try{checklists=adapter.checklists?.(lane.row)||[];}catch(_){checklists=[];}
   lane.checklists=Array.isArray(checklists)?checklists:[];
-  lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,checklists:lane.checklists,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null});
+  // Operasyon aşaması (tablodaki STATUS): Ex-F. / Handover / Antrepo gerçekleşti mi?
+  let stage='';try{stage=adapter.stage?.(lane.row)||'';}catch(_){stage='';}
+  lane.stage=stage;
+  lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,checklists:lane.checklists,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null,stage});
   return lane;
 }
 function render(){
@@ -806,6 +817,7 @@ function popLabel(state){
   const item=R.BY_ID[state.id];if(item)return T(item.label);
   return (state.lane.road.milestones.find(m=>m.id===state.id)||{}).label||'';
 }
+const STAGE_DATES=new Set(['exFactory','handover','arrival']);
 function infoHtml(state){
   const item=R.BY_ID[state.id],lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
   if(!item&&m&&m.source==='checklist')return checklistInfoHtml(state,m);
@@ -814,8 +826,10 @@ function infoHtml(state){
   if(period)lines.push(fmt(period.from)+' – '+fmt(period.to));
   else if(m){
     lines.push([m.date?fmt(m.date):'',statusText(m)].filter(Boolean).join(' · '));
-    if(m.target&&m.target.date&&m.target.source==='original'&&m.delta!=null)lines.push(L('Orijinal','Original')+' '+fmt(m.target.date)+` (${signed(m.delta)} ${dayUnit()})`);
-    else if(m.target&&m.target.date&&m.target.source==='retail'&&m.delta!=null)lines.push(L('Retail farkı','Retail gap')+` ${signed(m.delta)} ${dayUnit()}`);
+    // Sistem taşının gerçekleşmesini veren statü; Ex-F.'nin ilk tarihi yalnız bilgi (hedef değildir).
+    if(STAGE_DATES.has(m.id)){const text=statusPlain(lane.row);if(text)lines.push(L('Statü','Status')+': '+text);}
+    if(m.id==='exFactory'&&lane.facts.originalExFactory&&lane.facts.originalExFactory!==m.date)lines.push(L('İlk Ex-F.','Original Ex-F.')+' '+fmt(lane.facts.originalExFactory)+' · '+L('revize','revised')+` ${signed(R.diffDays(m.date,lane.facts.originalExFactory))} ${dayUnit()}`);
+    if(m.target&&m.target.date&&m.target.source==='retail'&&m.delta!=null)lines.push(L('Retail farkı','Retail gap')+` ${signed(m.delta)} ${dayUnit()}`);
     else if(m.target&&m.target.date)lines.push(L('Hedef','Target')+' '+fmt(m.target.date));
   }
   const note=(period&&period.note)||(m&&m.note)||'';

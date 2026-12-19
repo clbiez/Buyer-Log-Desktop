@@ -239,3 +239,19 @@ test('PLM sample statuses are optional in the team template and personal checkli
   assert.match(view, /if\(step\)\{stepChecklist\(state,Number\(step\.dataset\.popChkStep\)\);return;\}/);
   assert.match(read('public/cp-road.css'), /\.cpRoadNode\.is-chk,\.cpRoadLegend \.is-chk i\{clip-path:polygon/);
 });
+
+/* Saha 2026-12-19: STATUS "In Production" iken Ex-F. "Happened" ve Ex-F.'ye orijinal tarihten bir "Target"
+   gösteriliyordu. Gerçekleşme satırın operasyon aşamasından (tablodaki STATUS) okunur; Ex-F.'nin hedefi yok. */
+test('system dates follow the row stage from the table Status; Ex-F. has no target', () => {
+  const stage = main.match(/function cpRoadStage\(row\)\{[\s\S]*?\n\}/)[0];
+  assert.match(stage, /BR\.isLoadingApprovalGivenStatus\?\.\(status\)\?'LOADING_APPROVAL':\(BR\.operationalStageOf\(status\)\|\|''\)/);
+  assert.match(stage, /status=row&&row\.STATUS/);
+  assert.match(main, /status:cpRoadStatus,\n\s*stage:cpRoadStage,/);
+  assert.match(view, /let stage='';try\{stage=adapter\.stage\?\.\(lane\.row\)\|\|'';\}catch\(_\)\{stage='';\}/);
+  assert.match(view, /calendar:tpl\.shiftToWorkday\?lane\.scope\.calendar:null,stage\}\);/);
+  assert.match(view, /m\.status==='overdue'\?L\('Gerçekleşmedi · tarih geçti','Not happened · date passed'\)/);
+  assert.match(view, /const ring=hollow\|\|\(m\.source==='system'&&m\.status==='overdue'\);/);
+  assert.match(view, /L\(`Ex-F\. revize \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`,`Ex-F\. revised \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`\)/);
+  assert.doesNotMatch(view, /target\.source==='original'/, 'Ex-F. has no target');
+  assert.doesNotMatch(read('public/cp-road-engine.js'), /source: 'original'/);
+});

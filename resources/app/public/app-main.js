@@ -6509,6 +6509,14 @@ function cpRoadStatus(row){
   if(cpManualStatusLive(row))list.push({label:appLang==='en'?'Manual':'Manuel',tone:'blue',manual:true});
   return list;
 }
+/* Yol görünümünde Ex-F. / Handover / Antrepo tarihinin gerçekleşip gerçekleşmediğini satırın operasyon
+   aşaması söyler (tablodaki STATUS, operationalStageOf); tarih plan da olabilir. "Yükleme Onayı Verildi"
+   hesapta üretim bakiyesidir ama Ex-F. tarihi yükleme onayından gelir: ayrı işaretlenir. */
+function cpRoadStage(row){
+  const BR=window.BLBusinessRules,status=row&&row.STATUS;
+  if(!BR||typeof BR.operationalStageOf!=='function')return '';
+  try{return BR.isLoadingApprovalGivenStatus?.(status)?'LOADING_APPROVAL':(BR.operationalStageOf(status)||'');}catch(_){return '';}
+}
 /* Yol görünümünün sipariş özeti ve "Sütunlar" listesi CP tablosunun sütunlarıdır: sıra, TR/EN
    etiket ve hücre metni tablodakiyle aynıdır (tableCellDisplayText). Tarih ve sayı alanı
    özette etiketiyle yazılır ("Ex-factory 12.03.27"); metin alanı yalnız değeriyle. */
@@ -6547,6 +6555,7 @@ function ensureCpRoadView(){
       canManageTemplate:()=>window.BLHasPermission?.('manageBusinessRules')===true,
       imageHtml:cpRoadImageHtml,
       status:cpRoadStatus,
+      stage:cpRoadStage,
       columns:cpRoadColumns,
       fieldText:cpRoadFieldText,
       // Filtre ve sıralama tablonun kendisidir: başlık filtresi paneli ve state.cpSort.

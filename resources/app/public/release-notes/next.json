@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-19",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yolda Ex-F. siparişin statüsünü izler",
+    "en": "Ex-F. on the road follows the order status"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "CP Yol görünümünde üretimdeki siparişin Ex-F.’si tarihi geçti diye gerçekleşmiş görünmez; Ex-F. taşında hedef yok.",
+    "en": "In the CP Road view, an order still in production no longer shows Ex-F. as happened just because the date passed; the Ex-F. milestone has no target."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "cp-road-system-dates-follow-status",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Yolda Ex-F., Handover ve Antrepo artık siparişin statüsüne göre",
+        "en": "Ex-F., Handover and Warehouse on the road now follow the order status"
+      },
+      "body": {
+        "tr": "Statüsü “Üretimde” olan siparişte, Ex-F. tarihi geçti diye taş “Gerçekleşti” görünüyordu. Artık Ex-F., Handover ve Antrepo taşının gerçekleşip gerçekleşmediğini tablodaki Status söyler: sipariş üretimdeyse Ex-F. gerçekleşmemiştir, tarihi geçtiyse içi boş kırmızı taş ve “Gerçekleşmedi · tarih geçti” olarak gecikmiş sayılır. Yolda veya depodaki siparişte bu adımlar tarihten bağımsız gerçekleşmiş görünür. Ex-F. taşında “Hedef” artık yok: orijinal Ex-F. bir hedef değildir. Revizyon sağ sütunda “Ex-F. revize ±N g” olarak, ilk Ex-F. tarihi de taşa tıklayınca bilgi olarak görünür.",
+        "en": "An order with status “In Production” showed Ex-F. as “Happened” once its date had passed. Whether the Ex-F., Handover and Warehouse milestones happened now comes from the table’s Status: while the order is in production, Ex-F. has not happened, and once its date has passed it counts as overdue, shown as a hollow red milestone marked “Not happened · date passed”. For orders in transit or in the warehouse these steps show as happened whatever the date. The Ex-F. milestone no longer has a “Target”: the original Ex-F. is not a target. The revision appears as “Ex-F. revised ±N d” in the right column, and the original Ex-F. date shows as information when you click the milestone."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

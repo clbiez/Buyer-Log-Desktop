@@ -183,8 +183,11 @@ test('buildRoad: manual entries beat PLM evidence; overdue, late and failed tone
   assert.equal(byId.artwork.status, 'failed');
   assert.equal(byId.inspection.status, 'pending'); // hedef 2027-01-17 henüz gelmedi
   assert.equal(byId.inspection.delta, -30);
-  // Sistem: Ex-F. orijinale göre +10 g revize; antrepo retail'den 5 g sonra.
-  assert.equal(byId.exFactory.delta, 10);
+  // Sistem: Ex-F. orijinale göre +10 g revize — Ex-F.'nin hedefi yok, taş boyanmaz (revizyon özette);
+  // antrepo retail'den 5 g sonra.
+  assert.equal(byId.exFactory.target, null);
+  assert.equal(byId.exFactory.delta, null);
+  assert.equal(byId.exFactory.tone, 'muted');
   assert.equal(byId.arrival.delta, 5);
   assert.equal(byId.arrival.tone, 'late');
   assert.equal(byId.opd.status, 'done');
@@ -233,6 +236,62 @@ test('buildRoad: untracked milestones before a completed system step are unrecor
   const open = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2027-01-10' }, template });
   assert.equal(open.milestones.find(m => m.id === 'ld').status, 'overdue');
   assert.deepEqual(open.summary.overdue, ['ld']);
+});
+
+/* Saha 2026-12-19: STATUS "In Production" iken Ex-F. tarihi (18.12) geçtiği için Yol "Ex-Factory ·
+   Happened" gösteriyordu. Sistem tarihleri plan da olabilir; gerçekleşip gerçekleşmediğini satırın
+   operasyon aşaması (tablodaki STATUS → BLBusinessRules.operationalStageOf) söyler. Aşama kesin
+   bilgi vermiyorsa (bilinmiyor, yükleme operasyonu, gümrük) eski tarih kuralı geçerlidir. */
+test('buildRoad: system dates follow the order stage — Ex-F. is not happened while in production', () => {
+  const template = { items: { ld: { anchor: 'exFactory', offset: -75 }, inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
+  const facts = { exFactory: '2026-12-18', originalExFactory: '2026-12-05', handover: '2026-12-17', arrival: '2026-12-10', retail: '2027-03-01' };
+  const road = stage => R.buildRoad({ today: '2026-12-19', facts, template, stage });
+  const by = (r, id) => r.milestones.find(m => m.id === id);
+
+  const production = road('PRODUCTION');
+  for (const id of ['exFactory', 'handover', 'arrival']) {
+    assert.equal(by(production, id).status, 'overdue', id + ' üretimdeyken gerçekleşmedi, tarihi geçti');
+    assert.equal(by(production, id).overdue, true, id);
+    assert.equal(by(production, id).tone, 'late', id);
+  }
+  assert.equal(by(production, 'exFactory').overdueDays, 1);
+  assert.equal(by(production, 'exFactory').date, '2026-12-18', 'taş planlanan tarihinde kalır');
+  assert.equal(by(production, 'exFactory').target, null, 'Ex-F.\'nin hedefi yok (orijinal Ex-F. hedef değildir)');
+  assert.equal(production.summary.exShift, 13, 'revizyon özette kalır');
+  // Ex-F. gerçekleşmediği için kayıtsız taşlar "kayıt yok" değil gecikmiştir.
+  assert.equal(by(production, 'ld').status, 'overdue');
+  assert.deepEqual(production.summary.overdue, ['ld', 'inspection', 'exFactory', 'handover', 'arrival']);
+  // Tarihi gelmemiş sistem taşı planlıdır; aynı gün geç sayılmaz.
+  const future = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2026-12-18', arrival: '2027-01-10' }, template: { items: {} }, stage: 'PRODUCTION' });
+  assert.equal(by(future, 'exFactory').status, 'planned');
+  assert.equal(by(future, 'exFactory').overdue, undefined);
+  assert.equal(by(future, 'arrival').status, 'planned');
+
+  // Yolda: Ex-F. ve handover gerçekleşti; antrepo tarihi geçmiş ama varış yok → gecikmiş.
+  const transit = road('IN_TRANSIT');
+  assert.equal(by(transit, 'exFactory').status, 'done');
+  assert.equal(by(transit, 'handover').status, 'done');
+  assert.equal(by(transit, 'arrival').status, 'overdue');
+  assert.equal(by(transit, 'ld').status, 'unrecorded');
+  // Depoda: hepsi gerçekleşti (aşama tarihten önce gelir).
+  const warehouse = R.buildRoad({ today: '2026-12-19', facts: { exFactory: '2026-12-01', arrival: '2026-12-25' }, template: { items: {} }, stage: 'IN_WAREHOUSE' });
+  assert.equal(by(warehouse, 'arrival').status, 'done');
+  // Yükleme onayı verildi: Ex-F. yükleme onayı tarihidir (tarih kuralı); handover/antrepo henüz yok.
+  const approved = road('LOADING_APPROVAL');
+  assert.equal(by(approved, 'exFactory').status, 'done');
+  assert.equal(by(approved, 'handover').status, 'overdue');
+  // Kesin bilgi vermeyen aşama ya da bilinmeyen statü: tarih kuralı (eski davranış).
+  for (const stage of ['LOADING', 'UNKNOWN', '', undefined]) {
+    const r = road(stage);
+    assert.equal(by(r, 'exFactory').status, 'done', String(stage));
+    assert.equal(by(r, 'exFactory').overdue, undefined, String(stage));
+  }
+  assert.equal(by(road('LOADING'), 'arrival').status, 'overdue', 'yükleme operasyonundaki sipariş antrepoya varmadı');
+  assert.equal(by(road('CUSTOMS'), 'arrival').status, 'done', 'gümrük: tarih kuralı');
+  assert.equal(by(road('SHORTAGE'), 'exFactory').status, 'done');
+  // Sistem dışı taşlar ve sistem tarihi olmayan taşlar aşamadan etkilenmez.
+  assert.equal(by(road('PRODUCTION'), 'retail').status, 'planned');
+  assert.equal(by(road('PRODUCTION'), 'opd'), undefined);
 });
 
 test('closure periods and Dummy PO after OPD warning', () => {
