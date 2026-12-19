@@ -160,11 +160,22 @@ test('visible text is bilingual and styles stay on the design system split', () 
   const css = read('public/cp-road.css');
   assert.doesNotMatch(css, /(?:^|[;{])\s*(?:color|background(?:-color)?|font(?:-size|-weight|-family)?)\s*:/m, 'görünüm ui-components.css içindedir');
   const components = read('public/ui-components.css');
-  // Yol lojistik akışının çizgi + kare düğüm dilini kullanır; her süreç ayrı grafik rengi.
-  const phases = { dev: 3, production: 5, logistics: 1, sales: 4 };
-  for (const [phase, chart] of Object.entries(phases))
+  // Yol lojistik akışının çizgi + kare düğüm dilini kullanır. İki süreç rengi (2026-12-19 ürün kararı):
+  // Ex-Factory'ye kadar Üretim (soğuk mavi), Ex-F. sonrası lojistik + satış tek karşıt sıcak renk.
+  const phases = { production: 3, logistics: 4, sales: 4 };
+  for (const [phase, chart] of Object.entries(phases)) {
     assert.match(components, new RegExp(`html\\[data-ui-system="manifest"\\] \\.cpFlowSeg\\.cpRoadSeg\\.is-done\\.is-p-${phase} \\{background:var\\(--ui-chart-${chart}\\) !important\\n\\}`), phase);
-  assert.equal(new Set(Object.values(phases)).size, 4);
+    assert.match(components, new RegExp(`\\.cpFlowSeg\\.cpRoadSeg\\.is-next\\.is-p-${phase}[^{]*\\{color:var\\(--ui-chart-${chart}\\) !important`), phase + ' plan');
+  }
+  assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-p-production i \{background:var\(--ui-chart-3\) !important\n\}/);
+  assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-p-post i \{background:var\(--ui-chart-4\) !important\n\}/);
+  assert.doesNotMatch(components, /cpRoad[^{]*is-p-dev/);
+  assert.doesNotMatch(view, /'dev'|Geliştirme|Development/);
+  assert.match(view, /const PHASES=\['production','logistics','sales'\];/);
+  // Lejant iki süreç; Ex-F. sonrası tam Ex-Factory taşında başlar (yükleme onayı daha erken olsa bile).
+  assert.match(view, /item\('is-p-production',T\(PHASE_LABELS\.production\)\)\+item\('is-p-post',L\('Ex-F\. sonrası','After Ex-F\.'\)\)/);
+  assert.match(view, /,exf=when\(road\.milestones\.find\(m=>m\.id==='exFactory'\)\);/);
+  assert.match(view, /if\(phase==='logistics'&&exf!=null\)a=exf;/);
   assert.match(components, /html\[data-ui-system="manifest"\] \.cpFlowNode\.cpRoadNode\.is-late \{background:var\(--ui-danger\) !important\n\}/);
   assert.match(components, /html\[data-ui-system="manifest"\] \.cpRoadPop \{z-index:var\(--ui-z-popover\);/);
   assert.match(view, /class="cpFlowTrack cpRoadTrack/);

@@ -41,17 +41,17 @@
   /* type: approval (onay/red/yorum) | inspection (geçti/kaldı) | event (gerçekleşti) | period (başlangıç–bitiş)
      source: manual | system | plm (+manual: PLM kanıtı, elle girilen kayıt öne geçer) */
   const CATALOG = Object.freeze([
-    { id: 'dummyPo', phase: 'dev', type: 'event', source: 'manual', label: { tr: 'Dummy PO', en: 'Dummy PO' }, short: { tr: 'Dummy PO', en: 'Dummy PO' } },
-    { id: 'opd', phase: 'dev', type: 'event', source: 'system', label: { tr: 'Sipariş açılışı (OPD)', en: 'Order placement (OPD)' }, short: { tr: 'OPD', en: 'OPD' } },
-    { id: 'ld', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'LD onayı', en: 'Lab dip approval' }, short: { tr: 'LD', en: 'LD' } },
-    { id: 'artwork', phase: 'dev', type: 'approval', source: 'plm', plm: 'artwork', label: { tr: 'Artwork onayı', en: 'Artwork approval' }, short: { tr: 'Artwork', en: 'Artwork' } },
-    { id: 'fit', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Fit onayı', en: 'Fit approval' }, short: { tr: 'Fit', en: 'Fit' } },
-    { id: 'criticalSample', phase: 'dev', type: 'approval', source: 'plm', plm: 'criticalSample', plmOnly: true, label: { tr: 'Kritik numune', en: 'Critical sample' }, short: { tr: 'Kritik', en: 'Critical' } },
-    { id: 'fabric', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Kumaş onayı', en: 'Fabric approval' }, short: { tr: 'Kumaş', en: 'Fabric' } },
-    { id: 'trims', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'Aksesuar onayı', en: 'Trims approval' }, short: { tr: 'Aksesuar', en: 'Trims' } },
-    { id: 'soff', phase: 'dev', type: 'approval', source: 'plm', plm: 'soff', plmOnly: true, label: { tr: 'S-Off', en: 'S-Off' }, short: { tr: 'S-Off', en: 'S-Off' } },
-    { id: 'pps', phase: 'dev', type: 'approval', source: 'plm', plm: 'pps', label: { tr: 'PPS onayı', en: 'PPS approval' }, short: { tr: 'PPS', en: 'PPS' } },
-    { id: 'gs', phase: 'dev', type: 'approval', source: 'manual', label: { tr: 'GS onayı', en: 'GS approval' }, short: { tr: 'GS', en: 'GS' } },
+    { id: 'dummyPo', phase: 'production', type: 'event', source: 'manual', label: { tr: 'Dummy PO', en: 'Dummy PO' }, short: { tr: 'Dummy PO', en: 'Dummy PO' } },
+    { id: 'opd', phase: 'production', type: 'event', source: 'system', label: { tr: 'Sipariş açılışı (OPD)', en: 'Order placement (OPD)' }, short: { tr: 'OPD', en: 'OPD' } },
+    { id: 'ld', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'LD onayı', en: 'Lab dip approval' }, short: { tr: 'LD', en: 'LD' } },
+    { id: 'artwork', phase: 'production', type: 'approval', source: 'plm', plm: 'artwork', label: { tr: 'Artwork onayı', en: 'Artwork approval' }, short: { tr: 'Artwork', en: 'Artwork' } },
+    { id: 'fit', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Fit onayı', en: 'Fit approval' }, short: { tr: 'Fit', en: 'Fit' } },
+    { id: 'criticalSample', phase: 'production', type: 'approval', source: 'plm', plm: 'criticalSample', plmOnly: true, label: { tr: 'Kritik numune', en: 'Critical sample' }, short: { tr: 'Kritik', en: 'Critical' } },
+    { id: 'fabric', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Kumaş onayı', en: 'Fabric approval' }, short: { tr: 'Kumaş', en: 'Fabric' } },
+    { id: 'trims', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'Aksesuar onayı', en: 'Trims approval' }, short: { tr: 'Aksesuar', en: 'Trims' } },
+    { id: 'soff', phase: 'production', type: 'approval', source: 'plm', plm: 'soff', plmOnly: true, label: { tr: 'S-Off', en: 'S-Off' }, short: { tr: 'S-Off', en: 'S-Off' } },
+    { id: 'pps', phase: 'production', type: 'approval', source: 'plm', plm: 'pps', label: { tr: 'PPS onayı', en: 'PPS approval' }, short: { tr: 'PPS', en: 'PPS' } },
+    { id: 'gs', phase: 'production', type: 'approval', source: 'manual', label: { tr: 'GS onayı', en: 'GS approval' }, short: { tr: 'GS', en: 'GS' } },
     { id: 'production', phase: 'production', type: 'event', source: 'manual', label: { tr: 'Üretim başlangıcı', en: 'Production start' }, short: { tr: 'Üretim', en: 'Prod.' } },
     { id: 'inspection', phase: 'production', type: 'inspection', source: 'manual', label: { tr: 'Final inspection', en: 'Final inspection' }, short: { tr: 'Final', en: 'Final' } },
     { id: 'exFactory', phase: 'production', type: 'event', source: 'system', label: { tr: 'Ex-Factory', en: 'Ex-Factory' }, short: { tr: 'Ex-F.', en: 'Ex-F.' } },
@@ -61,9 +61,9 @@
     { id: 'inStore', phase: 'sales', type: 'event', source: 'system', label: { tr: 'In-Store', en: 'In-Store' }, short: { tr: 'In-Store', en: 'In-Store' } },
     { id: 'retail', phase: 'sales', type: 'event', source: 'system', label: { tr: 'Retail', en: 'Retail' }, short: { tr: 'Retail', en: 'Retail' } },
     { id: 'closure', phase: 'production', type: 'period', source: 'manual', label: { tr: 'Fabrika kapanışı', en: 'Factory closure' }, short: { tr: 'Kapanış', en: 'Closure' } },
-    { id: 'custom1', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
-    { id: 'custom2', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
-    { id: 'custom3', phase: 'dev', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom1', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 1', en: 'Other event 1' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom2', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 2', en: 'Other event 2' }, short: { tr: 'Olay', en: 'Event' } },
+    { id: 'custom3', phase: 'production', type: 'event', source: 'manual', custom: true, label: { tr: 'Diğer olay 3', en: 'Other event 3' }, short: { tr: 'Olay', en: 'Event' } },
   ].map(item => Object.freeze({ ...item, editable: MANUAL_IDS.includes(item.id) })));
   const BY_ID = Object.freeze(Object.fromEntries(CATALOG.map(item => [item.id, item])));
 

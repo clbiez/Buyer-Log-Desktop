@@ -66,7 +66,10 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   const view=await page.evaluate(()=>{
     const segs=[...document.querySelectorAll('.cpRoadLane .cpRoadSeg')];
     const phaseOf=el=>[...el.classList].find(c=>c.startsWith('is-p-'));
-    const colors={};for(const el of segs.filter(s=>s.classList.contains('is-done'))){const p=phaseOf(el);if(p&&!colors[p])colors[p]=getComputedStyle(el).backgroundColor;}
+    // Sürecin rengi: yürünen kısımda dolgu, plan kısmında noktalı çizginin rengi (ikisi aynı grafik tonu).
+    const colors={};for(const el of segs){const p=phaseOf(el);if(p&&!colors[p])colors[p]=el.classList.contains('is-done')?getComputedStyle(el).backgroundColor:getComputedStyle(el).color;}
+    // Üretim → Ex-F. sonrası geçişi tam Ex-Factory taşında.
+    const boundary=[...document.querySelectorAll('.cpRoadLane')].map(lane=>{const exf=lane.querySelector('[data-road-node="exFactory"]'),post=lane.querySelector('.cpRoadSeg.is-p-logistics');return exf&&post?{exf:parseFloat(exf.style.left),post:parseFloat(post.style.left)}:null;}).filter(Boolean);
     const node=document.querySelector('.cpRoadLane .cpRoadNode'),track=document.querySelector('.cpRoadLane .cpRoadTrack');
     return {
       lanes:document.querySelectorAll('.cpRoadLane').length,rows:tableRangeVisibleRows('cp').length,
@@ -75,7 +78,8 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
       ticks:document.querySelectorAll('.cpRoadAxisRow .cpFlowTickLabel').length,
       tickText:document.querySelector('.cpRoadAxisRow .cpFlowTickLabel')?.textContent||'',
       nodes:document.querySelectorAll('.cpRoadLane .cpRoadNode').length,segments:segs.length,
-      phases:[...new Set(segs.map(phaseOf))].sort(),colors,
+      phases:[...new Set(segs.map(phaseOf))].sort(),colors,boundary,
+      legend:[...document.querySelectorAll('.cpRoadLegend [class*="is-p-"]')].map(el=>el.className+':'+el.textContent),
       dotted:segs.filter(s=>s.classList.contains('is-next')).length,
       nodeBox:node?{w:node.getBoundingClientRect().width,h:node.getBoundingClientRect().height,radius:getComputedStyle(node).borderRadius}:null,
       trackH:track?track.getBoundingClientRect().height:0,
@@ -113,8 +117,13 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.mouse.move(5,5);
   assert.ok(view.nodeBox&&view.nodeBox.w===10&&view.nodeBox.h===10&&view.nodeBox.radius==='0px','kare düğüm (lojistik akışı)');
   assert.equal(view.trackH,64,'yol yüksekliği lojistik akışıyla aynı');
-  const shown=Object.keys(view.colors);
-  assert.ok(shown.length>=2&&new Set(Object.values(view.colors)).size===shown.length,'her süreç ayrı renk: '+JSON.stringify(view.colors));
+  // İki süreç rengi (2026-12-19): Ex-F.'ye kadar Üretim, sonrası lojistik + satış tek karşıt renk; Geliştirme yok.
+  assert.ok(view.phases.every(p=>['is-p-production','is-p-logistics','is-p-sales'].includes(p)),'yalnız Üretim / Lojistik / Satış bölümleri: '+view.phases);
+  const post=[view.colors['is-p-logistics'],view.colors['is-p-sales']].filter(Boolean);
+  assert.ok(view.colors['is-p-production']&&post.length,'Üretim ve Ex-F. sonrası çizilir: '+JSON.stringify(view.colors));
+  assert.ok(post.every(c=>c===post[0])&&post[0]!==view.colors['is-p-production'],'Ex-F. sonrası tek renk, Üretimden ayrı: '+JSON.stringify(view.colors));
+  assert.deepEqual(view.legend,['is-p-production:Üretim','is-p-post:Ex-F. sonrası'],'lejant iki süreç');
+  assert.ok(view.boundary.length>0&&view.boundary.every(b=>Math.abs(b.exf-b.post)<0.05||b.post<=0.01),'Ex-F. sonrası Ex-Factory taşında başlar: '+JSON.stringify(view.boundary.slice(0,5)));
   assert.ok(view.dotted>0,'gelecek kısım noktalı');
   assert.match(view.notice,/örnek T&A şablonundan/);assert.match(view.hint,/Taşa tıkla/);
 
@@ -252,8 +261,9 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(()=>document.querySelector('[data-road-title]').textContent==='Road view');
   // Eksen ve şeritler boşta hazırlanıp sonraki karede yazılır (çubuk metni hemen değişir).
   await page.waitForFunction(()=>document.querySelector('.cpRoadHead')?.textContent==='Order · style');
-  const en=await page.evaluate(()=>({exit:document.querySelector('[data-road-exit]').textContent,head:document.querySelector('.cpRoadHead').textContent,hint:document.querySelector('[data-road-hint]').textContent}));
+  const en=await page.evaluate(()=>({exit:document.querySelector('[data-road-exit]').textContent,head:document.querySelector('.cpRoadHead').textContent,hint:document.querySelector('[data-road-hint]').textContent,legend:[...document.querySelectorAll('.cpRoadLegend [class*="is-p-"]')].map(el=>el.textContent)}));
   assert.equal(en.exit,'Back to table view');assert.equal(en.head,'Order · style');assert.match(en.hint,/Click a milestone/);
+  assert.deepEqual(en.legend,['Production','After Ex-F.']);
   await page.click('[data-road-zoom-value="fit"]');
   if(shot){
     await page.evaluate(()=>{applyLanguage('tr');document.querySelector('[data-cp-road-view]')?.scrollTo(0,0);});

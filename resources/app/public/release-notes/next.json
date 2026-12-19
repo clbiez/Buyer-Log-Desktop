@@ -29,6 +29,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "cp-road-two-processes",
+      "type": "improvement",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Yol görünümünde Üretim ve Ex-F. sonrası ayrı renkte",
+        "en": "Production and after Ex-F. in separate colours on the Road view"
+      },
+      "body": {
+        "tr": "Yol görünümünde ayrı bir Geliştirme süreci yok: sipariş başından (Dummy PO, OPD, onaylar, PPS/GS, üretim, final inspection) Ex-Factory’ye kadar yol Üretim olarak mavi çizilir. Ex-Factory’den sonrası (lojistik ve satış) karşıt, sıcak tek renktedir ve renk tam Ex-Factory taşında değişir; yükleme onayı Ex-F.’den önce girilmiş olsa bile geçiş Ex-F.’dedir. Lojistik ve Satış bölüm adları ile süreleri yolun üstünde kalır; lejant iki süreci gösterir.",
+        "en": "The Road view no longer has a separate Development process: from the start of the order (Dummy PO, OPD, approvals, PPS/GS, production, final inspection) up to Ex-Factory the road is drawn blue as Production. After Ex-Factory (logistics and sales) it uses one contrasting warm colour, and the colour changes exactly at the Ex-Factory milestone, even when the loading approval was entered before Ex-F. The Logistics and Sales section names and durations stay above the road; the legend shows the two processes."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

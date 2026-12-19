@@ -17,6 +17,15 @@ test('catalog ids are stable composite subfields; editable set equals MANUAL_IDS
   for (const id of ['opd', 'exFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) assert.equal(R.BY_ID[id].editable, false, id);
 });
 
+test('processes: everything up to Ex-Factory is Production, then Logistics and Sales (no Development)', () => {
+  // Ürün sahibi kararı (2026-12-19): ayrı bir geliştirme süreci yok; sipariş başından Ex-F.'ye kadar Üretim.
+  assert.deepEqual([...new Set(R.CATALOG.map(item => item.phase))].sort(), ['logistics', 'production', 'sales']);
+  for (const id of ['dummyPo', 'opd', 'ld', 'artwork', 'fit', 'criticalSample', 'fabric', 'trims', 'soff', 'pps', 'gs', 'production', 'inspection', 'exFactory', 'closure', 'custom1', 'custom2', 'custom3'])
+    assert.equal(R.BY_ID[id].phase, 'production', id);
+  for (const id of ['loading', 'handover', 'arrival']) assert.equal(R.BY_ID[id].phase, 'logistics', id);
+  for (const id of ['inStore', 'retail']) assert.equal(R.BY_ID[id].phase, 'sales', id);
+});
+
 test('validateEntry: dates, status per type, period and custom label rules', () => {
   assert.deepEqual(R.validateEntry('ld', { date: '2026-10-01', status: 'done', note: '  B shade  ' }), { ok: true, value: { date: '2026-10-01', status: 'done', note: 'B shade' }, errors: [] });
   // Boş kayıt silme demektir.

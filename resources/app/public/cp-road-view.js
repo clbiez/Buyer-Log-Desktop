@@ -2,7 +2,8 @@
  * Tablo ve Rapor görünümüne ek üçüncü CP görünümü: her sipariş satırı ortak zaman
  * ekseninde bir yoldur. Şerit, CP lojistik akışı alt detayının dilini (.cpFlow*:
  * ince yol, kare düğüm, üstte süre, altta tarih, gelecek noktalı) olduğu gibi kullanır;
- * yol segmentleri sürece göre renklenir (Geliştirme / Üretim / Lojistik / Satış),
+ * yol iki süreç rengindedir: sipariş başından Ex-F.'ye kadar Üretim, Ex-F. sonrası
+ * (Lojistik → Satış) karşıt renk; bölüm adları ve süreleri yolun üstünde kalır,
  * taşın rengi durumunu söyler (gerçekleşti / geç–fail / yorum / hedef).
  * Sistem tarihleri (OPD, Ex-F., Yükleme onayı, Handover, Antrepo, In-Store, Retail)
  * salt okunurdur; manuel taşlar (Dummy PO, LD, Kumaş, Aksesuar, Artwork, Fit / PPS /
@@ -20,8 +21,8 @@ const R=root.BLCpRoad;if(!R)return;
 const MODE_KEY='buyerlog.cpRoadMode.v1',ZOOM_KEY='buyerlog.cpRoadZoom.v1';
 const CHUNK=200,READ_BATCH=500,MAX_SPAN=800,DRAG_SLOP=4;
 const ZOOMS=['fit','3','6','12'];
-const PHASES=['dev','production','logistics','sales'];
-const PHASE_LABELS={dev:{tr:'Geliştirme',en:'Development'},production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
+const PHASES=['production','logistics','sales'];
+const PHASE_LABELS={production:{tr:'Üretim',en:'Production'},logistics:{tr:'Lojistik',en:'Logistics'},sales:{tr:'Satış',en:'Sales'}};
 const ANCHOR_LABELS={exFactory:{tr:'Ex-F.',en:'Ex-F.'},opd:{tr:'OPD',en:'OPD'}};
 const FIELDS=['date','until','target','status','note','label'];
 
@@ -326,11 +327,17 @@ function resultOf(road){
 
 /* ---------- şerit ---------- */
 // Süreç bölümleri: her süreç ilk taşından bir sonraki sürecin ilk taşına kadar (yol kesintisiz).
+// Üretim ile Ex-F. sonrası arasındaki renk değişimi tam Ex-Factory taşındadır: yükleme onayı
+// Ex-F.'den önce girilmiş olsa bile lojistik bölümü Ex-F.'de başlar.
+const when=m=>m?R.ordinal(m.date||(m.target&&m.target.date)):null;
 function phaseSections(road){
-  const starts=[];
+  const starts=[],exf=when(road.milestones.find(m=>m.id==='exFactory'));
   for(const phase of PHASES){
-    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(m=>R.ordinal(m.date||(m.target&&m.target.date))).filter(v=>v!=null);
-    if(points.length)starts.push({phase,a:Math.min(...points),z:Math.max(...points)});
+    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(when).filter(v=>v!=null);
+    if(!points.length)continue;
+    let a=Math.min(...points);
+    if(phase==='logistics'&&exf!=null)a=exf;
+    starts.push({phase,a,z:Math.max(a,...points)});
   }
   return starts.map((item,i)=>({phase:item.phase,a:item.a,b:i+1<starts.length?Math.max(item.a,starts[i+1].a):item.z}));
 }
@@ -470,7 +477,7 @@ function axisHtml(axis,today){
 }
 function legendHtml(){
   const item=(cls,text)=>`<span class="${cls}"><i></i>${esc(text)}</span>`;
-  return PHASES.map(phase=>item('is-p-'+phase,T(PHASE_LABELS[phase]))).join('')+
+  return item('is-p-production',T(PHASE_LABELS.production))+item('is-p-post',L('Ex-F. sonrası','After Ex-F.'))+
     item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
     item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'));
 }
