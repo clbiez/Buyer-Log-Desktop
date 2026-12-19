@@ -69,6 +69,9 @@
  /* Ink colors used by all categorical charts; labels carry category meaning. */
  --ui-chart-1:var(--ui-accent);--ui-chart-2:var(--ui-warning);--ui-chart-3:#356a96;--ui-chart-4:#81523e;
  --ui-chart-5:#665b35;--ui-chart-6:var(--ui-success);--ui-chart-7:var(--ui-danger);--ui-chart-8:#536478;
+ /* CP yol görünümünün ana tarih işaretleri (Ex-F. / yükleme onayı, MB, Retail): üretim (chart-3) ve
+    Ex-F. sonrası (chart-4) şeritleri ile durum renklerinden (geç / uyarı / erken) ayrışır. */
+ --ui-road-key-exf:var(--ui-accent);--ui-road-key-mb:var(--ui-thread-strong);--ui-road-key-retail:#b04a72;
  /* Ekip rengi: kişi → --ui-chart-1…8 (ui-components .blTeamColor); kişisiz varsayılan. */
  --ui-team-color:var(--ui-text-muted);
  --ui-table-row-height:32px;--ui-table-group-height:29px;--ui-table-head-padding:8px;--ui-table-cell-padding:7px;
@@ -147,6 +150,7 @@
  --ui-filter-mark-active:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' width='12' height='10'%3E%3Cpath d='M1 1h10L6 9z' fill='%23fff' stroke='%23e0b85a' stroke-width='1' stroke-dasharray='2 1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
  --ui-scrollbar-thumb:color-mix(in srgb,var(--ui-text-muted) 30%,var(--ui-surface));--ui-scrollbar-thumb-reach:color-mix(in srgb,var(--ui-text-muted) 55%,var(--ui-surface));
  --ui-chart-3:#8fbfe8;--ui-chart-4:#d5b493;--ui-chart-5:#c9c39a;--ui-chart-8:#b2c0d2;
+ --ui-road-key-retail:#ec94b4;
 }
 :root[data-ui-scale="compact"]{--ui-topbar-height:48px;--ui-scale:.9;--ui-font-add:-1px;--ui-control-height:30px;--ui-table-row-height:28px;--ui-table-group-height:25px;--ui-table-head-padding:6px;--ui-table-cell-padding:5px;}
 :root[data-ui-scale="standard"]{--ui-scale:1;--ui-font-add:0px;--ui-control-height:34px;}

@@ -3,8 +3,8 @@
   "publishedAt": "2026-12-19",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Yolda Ex-F. siparişin statüsünü izler",
-    "en": "Ex-F. on the road follows the order status"
+    "tr": "Yolda Ex-F. statüyü izler; ana tarihler kendi renginde",
+    "en": "Ex-F. on the road follows the status; key dates in their own colours"
   },
   "summary": {
     "tr": "CP Yol görünümünde üretimdeki siparişin Ex-F.’si tarihi geçti diye gerçekleşmiş görünmez; orijinal tarih “Original Ex-Factory”, In-Store “MB” olarak yazılır.",
@@ -23,8 +23,27 @@
         "en": "Ex-F., Handover and Warehouse on the road now follow the order status; MB instead of In-Store"
       },
       "body": {
-        "tr": "Statüsü “Üretimde” olan siparişte, Ex-F. tarihi geçti diye taş “Gerçekleşti” görünüyordu. Artık Ex-F., Handover ve Antrepo taşının gerçekleşip gerçekleşmediğini tablodaki Status söyler: sipariş üretimdeyse Ex-F. gerçekleşmemiştir, tarihi geçtiyse içi boş kırmızı taş ve “Gerçekleşmedi · tarih geçti” olarak gecikmiş sayılır. Yolda veya depodaki siparişte bu adımlar tarihten bağımsız gerçekleşmiş görünür. Ex-F. taşında orijinal tarih artık “Hedef” değil, “Original Ex-Factory” olarak yazılır. Antrepo taşında karşılaştırılan tarih “Retail” olarak yazılır. In-Store taşı, tablodaki gibi “Model Bütçe” / “MB” adını taşır.",
-        "en": "An order with status “In Production” showed Ex-F. as “Happened” once its date had passed. Whether the Ex-F., Handover and Warehouse milestones happened now comes from the table’s Status: while the order is in production, Ex-F. has not happened, and once its date has passed it counts as overdue, shown as a hollow red milestone marked “Not happened · date passed”. For orders in transit or in the warehouse these steps show as happened whatever the date. On the Ex-F. milestone the original date now reads “Original Ex-Factory” instead of “Target”. On the Warehouse milestone the date it is compared with reads “Retail”. The In-Store milestone is now called “MB”, as in the table."
+        "tr": "Statüsü “Üretimde” olan siparişte, Ex-F. tarihi geçti diye taş “Gerçekleşti” görünüyordu. Artık Ex-F., Handover ve Antrepo taşının gerçekleşip gerçekleşmediğini tablodaki Status söyler: sipariş üretimdeyse Ex-F. gerçekleşmemiştir, tarihi geçtiyse içi kırmızı taş ve “Gerçekleşmedi · tarih geçti” olarak gecikmiş sayılır. Yolda veya depodaki siparişte bu adımlar tarihten bağımsız gerçekleşmiş görünür. Ex-F. taşında orijinal tarih artık “Hedef” değil, “Original Ex-Factory” olarak yazılır. Antrepo taşında karşılaştırılan tarih “Retail” olarak yazılır. In-Store taşı, tablodaki gibi “Model Bütçe” / “MB” adını taşır.",
+        "en": "An order with status “In Production” showed Ex-F. as “Happened” once its date had passed. Whether the Ex-F., Handover and Warehouse milestones happened now comes from the table’s Status: while the order is in production, Ex-F. has not happened, and once its date has passed it counts as overdue, shown as a milestone with a red centre marked “Not happened · date passed”. For orders in transit or in the warehouse these steps show as happened whatever the date. On the Ex-F. milestone the original date now reads “Original Ex-Factory” instead of “Target”. On the Warehouse milestone the date it is compared with reads “Retail”. The In-Store milestone is now called “MB”, as in the table."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "cp-road-key-date-colours",
+      "type": "improvement",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Ex-F. / Yükleme onayı, MB ve Retail yolda kendi renginde",
+        "en": "Ex-F. / Loading approval, MB and Retail in their own colours on the road"
+      },
+      "body": {
+        "tr": "Ana tarihler yolda daha büyük ve kendi renginde çizilir: Ex-F. ile Yükleme onayı petrol, MB hardal, Retail gül rengi; Retail çizgisi de aynı renktedir. Dış renk hangi tarih olduğunu, iç kare durumunu söyler: zamanında gerçekleşen tam dolu, planlı olan içi boş, geç olanın içi kırmızı. Renkler lejantta yazılıdır.",
+        "en": "Key dates are drawn larger and in their own colours: Ex-F. and Loading approval in petrol, MB in mustard, Retail in rose, and the Retail line matches. The outer colour tells which date it is, the inner square its status: solid when it happened on time, hollow when planned, red inside when late. The legend names the colours."
       },
       "visual": {
         "kind": "none"

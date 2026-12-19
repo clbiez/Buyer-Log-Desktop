@@ -282,6 +282,26 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.ok(exf.every(item=>!/Hedef|Target/.test(item.title)),'Ex-F. taşında "Hedef/Target" yazmaz: '+JSON.stringify(exf.filter(item=>/Hedef|Target/.test(item.title)).slice(0,2)));
   assert.ok(exf.some(item=>/Original Ex-Factory \d/.test(item.title)),'revize Ex-F. orijinal tarihi "Original Ex-Factory" diye gösterir');
 
+  // Ana tarihler kendi renginde ve büyük: Ex-F. / yükleme onayı aynı renk, MB ve Retail ayrı; geç olanın iç karesi kırmızı.
+  const keys=await page.evaluate(()=>{
+    const color=(el,pseudo)=>getComputedStyle(el,pseudo||null).backgroundColor;
+    const first=id=>document.querySelector(`.cpRoadLane .cpRoadNode[data-road-node="${id}"]`);
+    const out={};
+    for(const id of ['exFactory','loading','inStore','retail']){const el=first(id);out[id]=el&&{cls:el.className,bg:color(el),w:el.getBoundingClientRect().width};}
+    const late=document.querySelector('.cpRoadLane .cpRoadNode.is-key.is-late');
+    out.late=late&&{inner:color(late,'::after'),danger:getComputedStyle(document.documentElement).getPropertyValue('--ui-danger').trim()};
+    const mark=document.querySelector('.cpRoadLane .cpFlowMark.is-retail');out.mark=mark&&color(mark);
+    out.legend=[...document.querySelectorAll('.cpRoadLegend .is-key')].map(el=>({text:el.textContent,bg:color(el.querySelector('i'))}));
+    return out;
+  });
+  for(const id of ['exFactory','loading','inStore','retail'])assert.ok(keys[id]&&/\bis-key\b/.test(keys[id].cls)&&Math.round(keys[id].w)===14,id+' ana tarih işareti 14 px: '+JSON.stringify(keys[id]));
+  assert.equal(keys.exFactory.bg,keys.loading.bg,'Ex-F. ve yükleme onayı aynı renk');
+  assert.equal(new Set([keys.exFactory.bg,keys.inStore.bg,keys.retail.bg]).size,3,'Ex-F., MB ve Retail ayrı renk: '+JSON.stringify(keys));
+  assert.ok(keys.late&&keys.late.inner!=='rgba(0, 0, 0, 0)','geç ana tarihin iç karesi durum rengi: '+JSON.stringify(keys.late));
+  assert.ok(keys.mark&&keys.mark!==keys.late.inner,'yoldaki Retail çizgisi geç kırmızısı değil');
+  assert.deepEqual(keys.legend.map(item=>item.text),['Ex-F. / Yükleme onayı','MB','Retail']);
+  assert.equal(new Set(keys.legend.map(item=>item.bg)).size,3,'lejant üç ana tarih rengini gösterir');
+
   // Sipariş özeti: varsayılan alanlar; Sütunlar kutusundan alan eklenir / çıkarılır (kullanıcı başına kayıt).
   const fieldsOf=()=>page.evaluate(ref=>document.querySelector(`.cpRoadLane[data-road-ref="${ref}"] .cpRoadFields`).textContent,ref);
   const rowValue=key=>page.evaluate(([ref,key])=>norm(tableRangeVisibleRows('cp').find(r=>lineKeyOfRow(r)===ref)[key]),[ref,key]);

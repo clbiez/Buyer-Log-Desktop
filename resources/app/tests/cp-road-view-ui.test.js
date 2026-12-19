@@ -259,3 +259,24 @@ test('system dates follow the row stage from the table Status; the original Ex-F
   assert.match(view, /if\(source==='original'\)return L\('Original Ex-Factory','Original Ex-Factory'\);/);
   assert.match(view, /parts\.push\(targetName\(m\)\+' '\+fmt\(m\.target\.date\)/);
 });
+
+test('key dates (Ex-F. / loading approval, MB, Retail) have their own colours and a larger marker; the inner square keeps the status', () => {
+  const css = read('public/cp-road.css'), ui = read('public/ui-components.css'), tokens = read('public/ui-tokens.css');
+  // Kullanıcı yükleme onayı ile Ex-F.'yi tek grup saydı: aynı renk.
+  assert.match(view, /const KEY_DATES=Object\.freeze\(\{exFactory:'exf',loading:'exf',inStore:'mb',retail:'retail'\}\);/);
+  assert.match(view, /\$\{key\?` is-key is-key-\$\{key\}`:''\}/);
+  assert.match(view, /item\('is-node is-key is-key-exf',L\('Ex-F\. \/ Yükleme onayı','Ex-F\. \/ Loading approval'\)\)\+item\('is-node is-key is-key-mb',L\('MB','MB'\)\)\+item\('is-node is-key is-key-retail',L\('Retail','Retail'\)\)/);
+  assert.match(css, /\.cpRoadNode\.is-key\{top:20px;width:14px;height:14px;margin-left:-7px\}/);
+  assert.match(css, /\.cpRoadNode\.is-key:is\(\.is-target,\.is-planned,\.is-late,\.is-warn,\.is-early\)::after\{content:'';position:absolute;inset:3px\}/);
+  for (const key of ['exf', 'mb', 'retail'])
+    assert.match(ui, new RegExp(`\\.cpFlowNode\\.cpRoadNode\\.is-key-${key},html\\[data-ui-system="manifest"\\] \\.cpRoadLegend \\.is-key-${key} i \\{background:var\\(--ui-road-key-${key}\\) !important`));
+  for (const [tone, color] of [['late', 'danger'], ['warn', 'warning'], ['early', 'success']])
+    assert.match(ui, new RegExp(`\\.cpFlowLane\\.cpRoadLane \\.cpFlowNode\\.cpRoadNode\\.is-key\\.is-${tone}::after \\{background:var\\(--ui-${color}\\) !important`));
+  // Durum rengi çift şeritteki içi boş kuralından sonra gelir (eşit özgüllükte sonraki kazanır).
+  assert.ok(ui.indexOf('.cpFlowLane.cpRoadLane:nth-child(even) .cpRoadNode.is-key:is(.is-target,.is-planned)::after') < ui.indexOf('.cpFlowLane.cpRoadLane .cpFlowNode.cpRoadNode.is-key.is-late::after'));
+  // Retail çizgisi yolda geç (kırmızı) ile karışmaz; lojistik akışındaki kırmızı çizgi değişmez.
+  assert.match(ui, /\.cpRoadTrack \.cpFlowMark\.is-retail \{background:color-mix\(in srgb,var\(--ui-road-key-retail\) 70%,transparent\) !important/);
+  assert.match(ui, /\] \.cpFlowMark\.is-retail \{background:color-mix\(in srgb,var\(--ui-danger\) 70%,transparent\) !important/);
+  assert.match(tokens, /:root\{[\s\S]*?--ui-road-key-exf:var\(--ui-accent\);--ui-road-key-mb:var\(--ui-thread-strong\);--ui-road-key-retail:#[0-9a-f]{6};/);
+  assert.match(tokens, /:root\[data-theme="dark"\]\{[\s\S]*?--ui-road-key-retail:#[0-9a-f]{6};\n\}/);
+});

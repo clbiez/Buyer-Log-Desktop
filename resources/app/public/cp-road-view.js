@@ -452,7 +452,8 @@ function trackHtml(lane,axis,today){
     const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
     // Gerçekleşmemiş (tarihi geçmiş) sistem taşı da içi boş çizilir: yerinde planlanan tarihi durur.
     const ring=hollow||(m.source==='system'&&m.status==='overdue');
-    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${ring?' is-target':''}`;
+    const key=KEY_DATES[m.id];
+    const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${ring?' is-target':''}${key?` is-key is-key-${key}`:''}`;
     const title=nodeTitle(m);
     html+=`<span class="${cls}" role="button" tabindex="0" data-road-node="${m.id}" data-road-at="${at}" data-road-field="${hollow?'target':'date'}"${movable?' data-road-drag':''} style="left:${pct(x(at))}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
     labels.push({pos:x(at),text:nodeLabel(m,hollow),tone:m.tone,rank:labelRank(m,hollow)});
@@ -544,9 +545,13 @@ function axisHtml(axis,today){
   const now=t>=axis.min&&t<=axis.max?`<span class="cpFlowMarkLabel is-today ${axis.x(t)>88?'is-before':'is-after'}" style="left:${pct(axis.x(t))}">${esc(L('Bugün','Today'))}</span>`:'';
   return `<span class="cpRoadHead">${esc(L('Sipariş · model','Order · style'))}</span><div class="cpFlowAxis" aria-hidden="true">${ticks}${now}</div><span class="cpRoadHead is-end">${esc(statusHead())}</span>`;
 }
+/* Ana tarihler (Ex-F. / yükleme onayı, MB, Retail) kendi renginde ve daha büyük çizilir; durum yine
+   okunur: gerçekleşen dolu, planlı içi boş, geç / tarihi geçmiş olanın çevresinde durum rengi halka. */
+const KEY_DATES=Object.freeze({exFactory:'exf',loading:'exf',inStore:'mb',retail:'retail'});
 function legendHtml(){
   const item=(cls,text)=>`<span class="${cls}"><i></i>${esc(text)}</span>`;
   return item('is-p-production',T(PHASE_LABELS.production))+item('is-p-post',L('Ex-F. sonrası','After Ex-F.'))+
+    item('is-node is-key is-key-exf',L('Ex-F. / Yükleme onayı','Ex-F. / Loading approval'))+item('is-node is-key is-key-mb',L('MB','MB'))+item('is-node is-key is-key-retail',L('Retail','Retail'))+
     item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
     item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'))+
     (hasChecklists()?item('is-node is-chk',L('Checklist','Checklist')):'');
