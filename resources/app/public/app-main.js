@@ -8095,11 +8095,14 @@ function cpStageShiftHtml(r){
    taşıdığı Handover ve antrepo tarihinden hesaplanır (CP kurulumuna maliyet yok);
    segment başına önbelleklenir. Kural yoksa yalnız süre gösterilir. */
 const cpRealizedCache=new WeakMap();
+// Parsiyel antrepoya girdi mi (DEPODA / Retail'e aktarım bekleniyor): gerçekleşen süre ve gemi bağlantısı ortak kuralı.
+function cpSegmentArrived(segment){
+  const key=turknorm(segment&&segment.status||'');
+  return key.includes('DEPO')||(key.includes('RETAIL')&&(key.includes('AKTAR')||key.includes('BEKLE')));
+}
 function cpSegmentRealized(row,segment){
   if(!segment||segment.kind!=='partial'||segment.synthetic||segment.partialNo==null)return null;
-  const key=turknorm(segment.status||'');
-  const arrived=key.includes('DEPO')||(key.includes('RETAIL')&&(key.includes('AKTAR')||key.includes('BEKLE')));
-  if(!arrived)return null;
+  if(!cpSegmentArrived(segment))return null;
   const rules=state.overrides.transitRules;
   const cached=cpRealizedCache.get(segment);
   if(cached&&cached.rules===rules)return cached.value;
@@ -8330,12 +8333,26 @@ function cpFlowPlainSpec(row,segment,today){
   if(end!=null)nodes.push({d:end,kind:end<=today&&!calculated?'done':'end',label:calculated?(en?`Antrepo ${cpFlowFmt(end)} (calculated)`:`Antrepo ${cpFlowFmt(end)} (hesap)`):`Antrepo ${cpFlowFmt(end)} (IAS)`});
   return {segments,nodes,plan:null};
 }
+/* "Gemi nerede?": yoldaki deniz parsiyelinin IAS Gemi Ad'ı gemiyi kullanıcının tarayıcısında
+   VesselFinder aramasıyla açar (Global Flow ile aynı adres ve sefer kodu ayıklaması; tek yer
+   BLOverviewGlobalFlow.vesselFinderUrl). Buyer Log siteden veri okumaz; siteye yalnız gemi adı gider.
+   Antrepoya girmiş parsiyelde gösterilmez: yük artık gemide değildir. */
+function cpVesselLinkHtml(segment){
+  if(!segment||segment.kind!=='partial'||!segment.vesselName||cpSegmentArrived(segment))return '';
+  if(normalizeTransitDelType(segment.delType)==='Uçak')return ''; // i18n-ignore — kanonik yükleme tipi anahtarı
+  const flow=window.BLOverviewGlobalFlow;
+  const url=flow&&typeof flow.vesselFinderUrl==='function'?flow.vesselFinderUrl(segment.vesselName):'';
+  if(!url)return '';
+  const en=appLang==='en',hull=flow.vesselHullName(segment.vesselName);
+  const title=en?`${segment.vesselName} · open in VesselFinder (the live position is shown on that site)`:`${segment.vesselName} · VesselFinder’da aç (canlı konum sitede görülür)`;
+  return `<a class="cpVesselLink" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(title)}">${en?'Where is the vessel?':'Gemi nerede?'} <b data-no-i18n>${escapeHtml(hull)}</b> ↗</a>`;
+}
 function cpFlowLaneInfoHtml(row,segment,segments){
   const en=appLang==='en',priority=Number(segment.priority)||2;
   return `<div class="cpFlowLaneInfo cpLogisticDetailName">
       <div class="cpFlowLaneTitle"><b class="cpFlowRank" title="${escapeHtml(cpLogisticPriorityText(priority))}">${priority}</b><strong>${escapeHtml(cpLogisticSegmentTitle(segment))}</strong>${segment.sourceRow?`<small>IAS #${segment.sourceRow}</small>`:''}</div>
       <div class="cpFlowLaneMeta"><span class="cpLogisticQty">${fmtInt(segment.quantity)} <small>${en?'units':'adet'}</small></span>${badge(escapeHtml(statusDisplay(segment.status)||'—'),statusTone(segment.status))}<span>${escapeHtml(segment.delType?transitDelTypeDisplay(segment.delType):'—')}</span></div>
-      ${segment.handover?`<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>`:''}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}
+      ${segment.handover?`<small>Handover ${fmtDate(coerceDateLoose(segment.handover))}</small>`:''}${cpVesselLinkHtml(segment)}${cpShortageActionHtml(row,segment,segments)}${cpManualStatusActionHtml(row,segment)}
     </div>`;
 }
 function cpFlowRetailText(row,eta){
