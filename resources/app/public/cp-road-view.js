@@ -817,7 +817,10 @@ function syncPop(){
   // Canlı yenilemede sistem taşının açık bilgi kutusu eski gerçekleşme durumunu göstermesin.
   if(lane&&pop.mode==='info'&&R.BY_ID[pop.id]?.source==='system'){
     if(!lane.road.milestones.some(m=>m.id===pop.id)){closePop(true);return;}
-    renderPop();return;
+    const focus=pop.el.contains(doc.activeElement)?(doc.activeElement.hasAttribute('data-pop-lost')?'[data-pop-lost]':'[data-pop-close]'):null;
+    renderPop();
+    if(focus&&pop)(pop.el.querySelector(focus)||pop.el.querySelector('[data-pop-close]'))?.focus({preventScroll:true});
+    return;
   }
   if(pop.mode==='edit'&&!pop.dirty&&!pop.saving&&cache.has(pop.ref)){
     const fresh=(cache.get(pop.ref)||{})[pop.id]||null;
