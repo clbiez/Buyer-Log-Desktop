@@ -308,7 +308,9 @@ function milestoneLabel(id,entry,short){
   return T(short?item.short:item.label);
 }
 function statusText(m){
-  // Sistem tarihi: gerçekleşme satırın statüsünden okunur; tarihi geçip statüsü gelmeyen taş gerçekleşmemiştir.
+  if(m.statusOnly)return L('Statüyle doğrulandı · CP tarihi','Confirmed by status · CP date');
+  if(m.status==='unconfirmed')return L('Tarih geçti · gerçekleşme doğrulanmadı','Date passed · completion unconfirmed');
+  if(m.source==='system'&&m.phase==='sales'&&m.status==='overdue')return L('Hedef geçti','Past target');
   if(m.source==='system')return m.status==='done'?L('Gerçekleşti','Happened'):m.status==='overdue'?L('Gerçekleşmedi · tarih geçti','Not happened · date passed'):L('Planlı','Planned');
   if(m.source==='checklist'){
     if(m.status==='done')return L('Tamamlandı','Done');
@@ -347,19 +349,23 @@ function nodeLabel(m,hollow){
 }
 function resultOf(road){
   const s=road.summary,find=id=>road.milestones.find(m=>m.id===id),label=id=>milestoneLabel(id,find(id),true);
+  const overdueText=L(`${s.overdue.length} gecikmiş`,`${s.overdue.length} overdue`);
   let key,main,note='',tone;
   if(s.failed.length){tone='late';key=L('Sorun','Issue');main=s.failed.map(label).join(', ');note=s.failed.map(id=>label(id)+' '+R.statusLabel(id,'failed',lang())).join(', ');}
   else if(s.overdue.length){
-    tone='late';key=L(`${s.overdue.length} gecikmiş`,`${s.overdue.length} overdue`);
+    tone='late';key=overdueText;
     main=s.overdue.slice(0,2).map(label).join(', ')+(s.overdue.length>2?` +${s.overdue.length-2}`:'');
     const first=find(s.overdue[0]);
     if(first&&first.source==='system'&&first.overdueDays!=null)note=L('tarih','date')+` ${fmt(first.date)} · ${signed(first.overdueDays)} ${dayUnit()}`;
     else if(first&&first.target&&first.target.date)note=L('hedef','target')+` ${fmt(first.target.date)} · ${signed(first.delta)} ${dayUnit()}`;
   }
+  else if(s.unconfirmed.length){tone='warn';key=L('Doğrulanmadı','Unconfirmed');main=s.unconfirmed.map(label).join(', ');}
   else if(s.next){tone=s.next.days!=null&&s.next.days<=7?'warn':'muted';key=L('Sıradaki','Next')+' · '+label(s.next.id);main=fmt(s.next.date);note=relDays(s.next.days);}
-  else if(s.total&&s.done===s.total){tone='ok';key=L('Taşlar','Milestones');main=L('Tamam','Done');}
+  else if(s.total&&s.done===s.total){tone='ok';key=L('Takip edilen adımlar','Tracked steps');main=L('Tamam','Done');}
   else{tone='muted';key=L('Taşlar','Milestones');main='—';}
   const detail=[];
+  if(s.failed.length&&s.overdue.length)detail.push(overdueText+' · '+s.overdue.map(label).join(', '));
+  if(s.unconfirmed.length&&(s.failed.length||s.overdue.length))detail.push(L('Doğrulanmadı','Unconfirmed')+' · '+s.unconfirmed.map(label).join(', '));
   if(s.total)detail.push(L(`${s.done}/${s.total} tamam`,`${s.done}/${s.total} done`));
   if(s.exShift)detail.push(L(`Ex-F. revize ${signed(s.exShift)} ${dayUnit()}`,`Ex-F. revised ${signed(s.exShift)} ${dayUnit()}`));
   if(s.late.length)detail.push(L(`${s.late.length} geç onay`,`${s.late.length} late`));
@@ -376,22 +382,35 @@ const when=m=>m?R.ordinal(m.date||(m.target&&m.target.date)):null;
 function phaseSections(road){
   const starts=[],exf=when(road.milestones.find(m=>m.id==='exFactory'));
   for(const phase of PHASES){
-    const points=road.milestones.filter(m=>m.phase===phase&&!R.BY_ID[m.id]?.custom).map(when).filter(v=>v!=null);
+    const points=[];
+    let confirmed=-Infinity;
+    for(const m of road.milestones){
+      if(m.phase!==phase||R.BY_ID[m.id]?.custom)continue;
+      const day=when(m);if(day==null)continue;
+      points.push(day);
+      if(m.status==='done'&&m.date)confirmed=Math.max(confirmed,day);
+    }
     if(!points.length)continue;
     let a=Math.min(...points);
     if(phase==='logistics'&&exf!=null)a=exf;
-    starts.push({phase,a,z:Math.max(a,...points)});
+    starts.push({phase,a,z:Math.max(a,...points),confirmed});
   }
-  return starts.map((item,i)=>({phase:item.phase,a:item.a,b:i+1<starts.length?Math.max(item.a,starts[i+1].a):item.z}));
+  // Erken Retail hedefi, sonraki Antrepo planını çizginin dışında bırakmasın.
+  const logistics=starts.find(s=>s.phase==='logistics'),sales=starts.find(s=>s.phase==='sales');
+  if(logistics&&sales){
+    if(logistics.z>sales.z)starts.pop(); // Tüm satış hedefleri antrepodan önce: hayali satış aralığı çizme.
+    else sales.a=Math.max(sales.a,logistics.z);
+  }
+  return starts.map((item,i)=>({phase:item.phase,a:item.a,b:Math.max(item.a,starts[i+1]?.a??item.z),confirmed:item.confirmed}));
 }
-// Yürünen kısım dolu, bugünden sonrası noktalı; süreç adı + süresi en geniş parçanın üstünde.
+// Dolu çizgi son doğrulanan adıma kadar uzanır. Bugün çizgisi tek başına ilerleme değildir.
 function segmentsOf(road,axis,t){
   const out=[];
   for(const section of phaseSections(road)){
     const name=T(PHASE_LABELS[section.phase]),days=section.b-section.a;
-    const pieces=[];
-    if(section.a<t)pieces.push({a:section.a,b:Math.min(section.b,t),style:'done'});
-    if(section.b>t)pieces.push({a:Math.max(section.a,t),b:section.b,style:'next'});
+    const pieces=[],until=Math.min(section.confirmed,t);
+    if(section.a<until)pieces.push({a:section.a,b:Math.min(section.b,until),style:'done'});
+    if(section.b>until)pieces.push({a:Math.max(section.a,until),b:section.b,style:'next'});
     if(!pieces.length)pieces.push({a:section.a,b:section.b,style:'done'});
     const shown=pieces.map(piece=>({...piece,a:Math.max(axis.min,piece.a),b:Math.min(axis.max,piece.b)})).filter(piece=>piece.b>=piece.a);
     if(!shown.length)continue;
@@ -468,8 +487,8 @@ function trackHtml(lane,axis,today){
     const at=hollow?target:actual;
     if(!inside(at))continue;
     const item=R.BY_ID[m.id],movable=editable&&item&&item.editable;
-    // Gerçekleşmemiş (tarihi geçmiş) sistem taşı da içi boş çizilir: yerinde planlanan tarihi durur.
-    const ring=hollow||(m.source==='system'&&m.status==='overdue');
+    // Plan ve doğrulanmamış tarihler, kendi gününde içi boş bir işaretle kalır.
+    const ring=hollow||(m.source==='system'&&m.status!=='done');
     const key=KEY_DATES[m.id];
     const cls=`cpFlowNode cpRoadNode is-${m.tone} is-${m.status}${m.source==='system'?' is-fact':''}${m.source==='checklist'?' is-chk':''}${ring?' is-target':''}${key?` is-key is-key-${key}`:''}`;
     const title=nodeTitle(m);
@@ -545,7 +564,7 @@ function laneParts(lane,axis,today){
     trackHtml(lane,axis,today)+
     // Sütun başlığı eksen satırındadır (tablodaki Status başlığı); şerit yalnız değeri taşır.
     `<div class="cpFlowResult cpRoadResult">${statusHtml(lane.row)}`+
-    `<small class="is-${result.tone}">${esc([result.key,result.main,result.note].filter(Boolean).join(' · '))}</small>${result.detail?`<small>${esc(result.detail)}</small>`:''}</div>`;
+    `<small class="is-${result.tone}">${esc([result.key,result.main,result.note].filter(Boolean).join(' · '))}</small>${result.detail?`<small title="${esc(result.detail)}">${esc(result.detail)}</small>`:''}</div>`;
   return {cls,ref:String(lane.ref),inner,key:cls+'\n'+lane.ref+'\n'+inner};
 }
 function axisHtml(axis,today){
@@ -590,6 +609,10 @@ function buildLane(lane,today){
   // Operasyon aşaması (tablodaki STATUS): Ex-F. / Handover / Antrepo gerçekleşti mi?
   let stage='';try{stage=adapter.stage?.(lane.row)||'';}catch(_){stage='';}
   lane.stage=stage;
+  if(R.stageReached('arrival',stage)){
+    const primary=root.BLBusinessRules?.selectPrimaryLogisticSegment?.(lane.row._logisticSegments);
+    if(primary?.entry&&!primary.synthetic)lane.facts.entry=dateIso(primary.entry);
+  }
   lane.road=R.buildRoad({facts:lane.facts,entries:cache.get(lane.ref)||{},plm:lane.plm,checklists:lane.checklists,template:tpl,today,calendar:tpl.shiftToWorkday?lane.scope.calendar:null,stage});
   return lane;
 }
@@ -851,7 +874,7 @@ function popLabel(state){
   const item=R.BY_ID[state.id];if(item)return T(item.label);
   return (state.lane.road.milestones.find(m=>m.id===state.id)||{}).label||'';
 }
-const STAGE_DATES=new Set(['exFactory','handover','arrival']);
+const STAGE_DATES=new Set(['exFactory','loading','handover','arrival','retail','inStore']);
 function infoHtml(state){
   const item=R.BY_ID[state.id],lane=state.lane,m=lane.road.milestones.find(x=>x.id===state.id)||null;
   if(!item&&m&&m.source==='checklist')return checklistInfoHtml(state,m);
@@ -862,8 +885,9 @@ function infoHtml(state){
     const name=period.kind==='lost'?processName(lane,period.process,false):'';if(name)lines.push(L('Süreç','Process')+': '+name);
   }
   else if(m){
-    lines.push([m.date?fmt(m.date):'',statusText(m)].filter(Boolean).join(' · '));
-    // Sistem taşının gerçekleşmesini veren statü.
+    lines.push([statusText(m),m.date?fmt(m.date):''].filter(Boolean).join(' · '));
+    if(m.id==='retail')lines.push(L('Retail tarihi hedeftir. Antrepo girişi Retail’e aktarımı doğrulamaz.','Retail is a target date. Warehouse entry does not confirm transfer to Retail.'));
+    if(m.id==='inStore')lines.push(L('MB, mağaza girişi için bütçelenen tarihtir.','MB is the budgeted date for store entry.'));
     if(STAGE_DATES.has(m.id)){const text=statusPlain(lane.row);if(text)lines.push(L('Statü','Status')+': '+text);}
     if(m.target&&m.target.date&&m.target.source==='original'&&m.delta!=null)lines.push(targetName(m)+' '+fmt(m.target.date)+` (${signed(m.delta)} ${dayUnit()})`);
     else if(m.target&&m.target.date&&m.target.source==='retail'&&m.delta!=null)lines.push(L('Retail farkı','Retail gap')+` ${signed(m.delta)} ${dayUnit()}`);
@@ -895,6 +919,10 @@ function lostButton(state){
 /* Önerilen aralık: hedeften sonra gerçekleştiyse hedefin ertesi günü → gerçekleşen gün (gecikme kadar);
    gerçekleşmeden hedef geçtiyse hedefin ertesi günü → bugün; aksi halde taşın günü. Kullanıcı değiştirir. */
 function lostRange(m,today){
+  if(m&&m.source==='system'&&m.status!=='done'){
+    if(m.overdue)return {from:R.addDays(m.date,1),to:today};
+    return {from:m.date,to:m.date};
+  }
   const target=m&&m.target&&m.target.date||'',date=m&&m.date||'';
   if(target&&date&&date>target)return {from:R.addDays(target,1),to:date};
   if(target&&!date&&today&&target<today)return {from:R.addDays(target,1),to:today};

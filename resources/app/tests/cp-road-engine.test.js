@@ -227,7 +227,7 @@ test('buildRoad: manual record overrides PLM; inspection fail then pass keeps th
    taş ise gecikmiş kalır: ekip onu bilerek izliyor. */
 test('buildRoad: untracked milestones before a completed system step are unrecorded, not overdue', () => {
   const template = { items: { ld: { anchor: 'exFactory', offset: -75 }, pps: { anchor: 'exFactory', offset: -21 }, inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
-  const shipped = R.buildRoad({ today: '2026-12-18', facts: { exFactory: '2026-11-30', retail: '2027-01-20' }, template, entries: { pps: { status: 'open', note: 'yorum bekliyor' } } });
+  const shipped = R.buildRoad({ stage: 'IN_TRANSIT', today: '2026-12-18', facts: { exFactory: '2026-11-30', retail: '2027-01-20' }, template, entries: { pps: { status: 'open', note: 'yorum bekliyor' } } });
   const by = id => shipped.milestones.find(m => m.id === id);
   assert.equal(by('ld').status, 'unrecorded');
   assert.equal(by('ld').overdue, undefined);
@@ -243,8 +243,7 @@ test('buildRoad: untracked milestones before a completed system step are unrecor
 
 /* Saha 2026-12-19: STATUS "In Production" iken Ex-F. tarihi (18.12) geçtiği için Yol "Ex-Factory ·
    Happened" gösteriyordu. Sistem tarihleri plan da olabilir; gerçekleşip gerçekleşmediğini satırın
-   operasyon aşaması (tablodaki STATUS → BLBusinessRules.operationalStageOf) söyler. Aşama kesin
-   bilgi vermiyorsa (bilinmiyor, yükleme operasyonu, gümrük) eski tarih kuralı geçerlidir. */
+   operasyon aşaması (tablodaki STATUS → BLBusinessRules.operationalStageOf) söyler. Belirsiz aşama gerçekleşme kanıtı değildir. */
 test('buildRoad: system dates follow the order stage — Ex-F. is not happened while in production', () => {
   const template = { items: { ld: { anchor: 'exFactory', offset: -75 }, inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
   const facts = { exFactory: '2026-12-18', originalExFactory: '2026-12-05', handover: '2026-12-17', arrival: '2026-12-10', retail: '2027-03-01' };
@@ -280,22 +279,91 @@ test('buildRoad: system dates follow the order stage — Ex-F. is not happened w
   // Depoda: hepsi gerçekleşti (aşama tarihten önce gelir).
   const warehouse = R.buildRoad({ today: '2026-12-19', facts: { exFactory: '2026-12-01', arrival: '2026-12-25' }, template: { items: {} }, stage: 'IN_WAREHOUSE' });
   assert.equal(by(warehouse, 'arrival').status, 'done');
-  // Yükleme onayı verildi: Ex-F. yükleme onayı tarihidir (tarih kuralı); handover/antrepo henüz yok.
+  // Yükleme onayı verildi: Ex-F. onay statüsüyle doğrulanır; handover/antrepo henüz yok.
   const approved = road('LOADING_APPROVAL');
   assert.equal(by(approved, 'exFactory').status, 'done');
   assert.equal(by(approved, 'handover').status, 'overdue');
-  // Kesin bilgi vermeyen aşama ya da bilinmeyen statü: tarih kuralı (eski davranış).
+  // Belirsiz statüden kesin gerçekleşme ya da gecikme çıkarılmaz.
   for (const stage of ['LOADING', 'UNKNOWN', '', undefined]) {
     const r = road(stage);
-    assert.equal(by(r, 'exFactory').status, 'done', String(stage));
+    assert.equal(by(r, 'exFactory').status, 'unconfirmed', String(stage));
     assert.equal(by(r, 'exFactory').overdue, undefined, String(stage));
   }
   assert.equal(by(road('LOADING'), 'arrival').status, 'overdue', 'yükleme operasyonundaki sipariş antrepoya varmadı');
-  assert.equal(by(road('CUSTOMS'), 'arrival').status, 'done', 'gümrük: tarih kuralı');
+  assert.equal(by(road('CUSTOMS'), 'arrival').status, 'overdue', 'gümrükteki sipariş henüz antrepoya varmadı');
   assert.equal(by(road('SHORTAGE'), 'exFactory').status, 'done');
   // Sistem dışı taşlar ve sistem tarihi olmayan taşlar aşamadan etkilenmez.
   assert.equal(by(road('PRODUCTION'), 'retail').status, 'planned');
   assert.equal(by(road('PRODUCTION'), 'opd'), undefined);
+});
+
+test('past Retail target with a later warehouse plan stays overdue, including while awaiting transfer', () => {
+  const facts = { retail: '2026-12-14', arrival: '2027-01-06', inStore: '2026-12-28' };
+  const input = { today: '2026-12-20', facts, template: { items: {} } };
+  for (const stage of ['PRODUCTION', 'LOADING_APPROVAL', 'LOADING', 'IN_TRANSIT', 'CUSTOMS']) {
+    const road = R.buildRoad({ ...input, stage });
+    const by = id => road.milestones.find(m => m.id === id);
+    assert.equal(by('retail').status, 'overdue', stage);
+    assert.equal(by('retail').overdueDays, 6);
+    assert.equal(by('retail').date, facts.retail);
+    assert.equal(by('arrival').status, 'planned');
+    assert.equal(by('arrival').delta, 23);
+    assert.equal(by('inStore').status, 'planned');
+    assert.deepEqual(road.summary.overdue, ['retail']);
+  }
+  const waiting = R.buildRoad({ ...input, stage: 'AWAITING_RETAIL_TRANSFER', facts: { ...facts, arrival: '2026-12-09' } });
+  assert.equal(waiting.milestones.find(m => m.id === 'arrival').status, 'done');
+  assert.deepEqual(waiting.summary.overdue, ['retail']);
+});
+
+test('Retail and MB are targets, never proof of a sale or transfer, even after warehouse entry', () => {
+  const date = '2026-12-14';
+  for (const stage of ['IN_WAREHOUSE', 'UNKNOWN', '', 'SHORTAGE', 'NEW_STATUS', 'IN_TRANSIT']) {
+    for (const today of ['', '2026-12-13', date, '2026-12-15']) {
+      const road = R.buildRoad({ today, stage, facts: { retail: date, inStore: date }, template: { items: {} } });
+      const expected = today <= date ? 'planned' : stage === 'IN_TRANSIT' ? 'overdue' : 'unconfirmed';
+      assert.deepEqual(road.milestones.map(m => m.status), [expected, expected], stage + ' ' + today);
+      assert.deepEqual(road.summary.unconfirmed, expected === 'unconfirmed' ? ['inStore', 'retail'] : []);
+    }
+  }
+});
+
+test('unconfirmed plans cannot hide missed T&A steps or be mistaken for dated confirmations', () => {
+  const date = '2026-12-14', today = '2026-12-20';
+  const template = { items: { inspection: { anchor: 'exFactory', offset: -3 } }, shiftToWorkday: false };
+  const facts = { opd: date, exFactory: date, handover: date, arrival: date, retail: date, inStore: date };
+  const road = R.buildRoad({ facts, template, today });
+  assert.deepEqual(road.milestones.filter(m => m.status === 'done').map(m => m.id), ['opd']);
+  assert.deepEqual(road.summary.overdue, ['inspection']);
+  assert.deepEqual(road.summary.unconfirmed, ['exFactory', 'handover', 'arrival', 'inStore', 'retail']);
+  const balance = R.buildRoad({ stage: 'PRODUCTION', facts: { ...facts, loading: date }, template, today });
+  assert.ok(balance.summary.overdue.includes('inspection'), 'eski parsiyel onayı üretim bakiyesini kapatmaz');
+  const approved = R.buildRoad({ stage: 'LOADING_APPROVAL', facts: { loading: today, opd: date }, template, today });
+  assert.deepEqual(approved.milestones.map(m => m.status), ['done', 'done']);
+  const future = R.buildRoad({ stage: 'LOADING_APPROVAL', facts: { loading: today, opd: today, exFactory: today }, template: { items: {} }, today: date });
+  assert.deepEqual(future.milestones.map(m => m.status), ['planned', 'planned', 'planned']);
+});
+
+test('the actual warehouse entry supersedes an estimate only for an arrived shipment', () => {
+  const facts = { arrival: '2027-01-06', entry: '2026-12-09', retail: '2026-12-14' };
+  const road = (stage, overrides) => R.buildRoad({ today: '2026-12-20', stage, facts: { ...facts, ...overrides }, template: { items: {} } });
+  const arrival = r => r.milestones.find(m => m.id === 'arrival');
+  const waiting = road('AWAITING_RETAIL_TRANSFER');
+  assert.equal(arrival(waiting).date, facts.entry);
+  assert.equal(waiting.summary.retailGap, -5);
+  assert.deepEqual(waiting.summary.overdue, ['retail']);
+  assert.equal(arrival(road('IN_WAREHOUSE', { arrival: '' })).date, facts.entry);
+  assert.equal(arrival(road('IN_WAREHOUSE', { entry: '2027-03-01' })).statusOnly, true);
+  assert.equal(arrival(road('IN_TRANSIT')).date, facts.arrival);
+  assert.equal(arrival(road('IN_TRANSIT')).status, 'planned');
+});
+
+test('an explicit approval without a recorded date is not simultaneously overdue', () => {
+  const road = R.buildRoad({ today: '2026-12-20', facts: { exFactory: '2026-12-14' }, template: { items: { pps: { anchor: 'exFactory', offset: -5 } } },
+    plm: { pps: { state: 'approved' } } });
+  assert.equal(road.milestones.find(m => m.id === 'pps').status, 'done');
+  assert.deepEqual(road.summary.overdue, []);
+  assert.deepEqual(road.summary.late, []);
 });
 
 test('closure periods and Dummy PO after OPD warning', () => {

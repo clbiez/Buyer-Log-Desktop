@@ -297,14 +297,14 @@
   /* ---------- yol ---------- */
   /* input: {facts, entries, plm, template, today, calendar, stage}
      stage: satırın operasyon aşaması (BLBusinessRules.operationalStageOf(STATUS); yükleme onayı verilmiş
-     üretim bakiyesi 'LOADING_APPROVAL'). Boş/bilinmiyorsa sistem tarihleri yalnız tarihle değerlendirilir.
-     facts: {opd, exFactory, originalExFactory, loading, handover, arrival, inStore, retail} (ISO ya da Date)
+     üretim bakiyesi 'LOADING_APPROVAL'). Boş/bilinmiyorsa plan tarihinden gerçekleşme çıkarılmaz.
+     facts: {opd, exFactory, originalExFactory, loading, handover, arrival, entry, inStore, retail} (ISO ya da Date)
      plm: BLPlmSampleRequestsEngine.summarizeMilestones çıktısı (milestone → {state, date, ...}) ya da null
      Dönüş: {milestones, periods, summary, span} */
   function buildRoad(input) {
     const source = input || {};
     const facts = {};
-    for (const key of ['opd', 'exFactory', 'originalExFactory', 'loading', 'handover', 'arrival', 'inStore', 'retail']) facts[key] = isoDate(source.facts && source.facts[key]);
+    for (const key of ['opd', 'exFactory', 'originalExFactory', 'loading', 'handover', 'arrival', 'entry', 'inStore', 'retail']) facts[key] = isoDate(source.facts && source.facts[key]);
     const entries = normalizeEntries(source.entries);
     const template = normalizeTemplate(source.template === undefined ? null : source.template);
     const plm = template.showPlm && source.plm && typeof source.plm === 'object' ? source.plm : {};
@@ -380,16 +380,20 @@
     }
   }
 
-  /* Ex-F., Handover ve Antrepo (Ant. Arrival) tarihleri plan ya da tahmin olabilir: bugünden önce olmaları
-     gerçekleştikleri anlamına gelmez (saha 2026-12-19: "In Production" siparişte Ex-F. "Happened").
-     Gerçekleşmeyi satırın operasyon aşaması söyler; yalnız KESİN olan aşamalar yazılır:
-       before → henüz gerçekleşmedi (tarihi geçtiyse gecikmiş), after → gerçekleşti (tarihten bağımsız).
-     Listede olmayan aşama (yükleme operasyonu, gümrük, eksik yükleme, bilinmiyor) tarih kuralıyla kalır:
-     ör. yükleme operasyonunda malın fabrikadan çıkıp çıkmadığı statüden kesin okunmaz. */
+  /* Plan tarihi kanıt değildir. before: süreç henüz bu aşamaya gelmedi, after: statü
+     gerçekleşmeyi doğruluyor. Diğer durumlarda geçen tarihin sonucu belirsizdir.
+     Depoda ve Retaile Aktarım Bekleniyor antrepo girişini doğrular. CP'deki Retail
+     ve MB tarihleri ise hedeftir; antrepo girişi Retail'e aktarım veya mağaza girişi değildir. */
+  const SALES_TARGET = Object.freeze({
+    before: ['PRODUCTION', 'LOADING_APPROVAL', 'LOADING', 'IN_TRANSIT', 'CUSTOMS', 'AWAITING_RETAIL_TRANSFER'],
+    after: [],
+  });
   const STAGE_FACTS = Object.freeze({
-    exFactory: Object.freeze({ before: ['PRODUCTION'], after: ['IN_TRANSIT', 'CUSTOMS', 'IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER', 'SHORTAGE'] }),
+    exFactory: Object.freeze({ before: ['PRODUCTION'], after: ['LOADING_APPROVAL', 'IN_TRANSIT', 'CUSTOMS', 'IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER', 'SHORTAGE'] }),
     handover: Object.freeze({ before: ['PRODUCTION', 'LOADING_APPROVAL'], after: ['IN_TRANSIT', 'CUSTOMS', 'IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER'] }),
-    arrival: Object.freeze({ before: ['PRODUCTION', 'LOADING_APPROVAL', 'LOADING', 'IN_TRANSIT'], after: ['IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER'] }),
+    arrival: Object.freeze({ before: ['PRODUCTION', 'LOADING_APPROVAL', 'LOADING', 'IN_TRANSIT', 'CUSTOMS'], after: ['IN_WAREHOUSE', 'AWAITING_RETAIL_TRANSFER'] }),
+    retail: SALES_TARGET,
+    inStore: SALES_TARGET,
   });
   function stageReached(id, stage) {
     const rule = STAGE_FACTS[id];
@@ -398,12 +402,26 @@
     if (rule.before.includes(stage)) return false;
     return null;
   }
+  function systemStatus(id, date, today, stage) {
+    // OPD ve Buying Son Onay kayıt tarihleridir. Üretimde kalan bakiyeye önceki
+    // parsiyelin onayını taşımayız (business-rules.loadingApprovalBalanceStatus).
+    if (id === 'opd' || (id === 'loading' && stage !== 'PRODUCTION')) {
+      return today && date <= today ? 'done' : 'planned';
+    }
+    if (id === 'exFactory' && stage === 'LOADING_APPROVAL' && (!today || date > today)) return 'planned';
+    const reached = stageReached(id, stage);
+    if (reached === true) return 'done';
+    if (!today || date >= today) return 'planned';
+    return reached === false ? 'overdue' : 'unconfirmed';
+  }
   function systemMilestone(item, facts, today, stage) {
-    const date = facts[item.id];
+    // Yalnız varmış birincil parsiyelin gerçekleşen antrepo girişi tahminin önüne geçer.
+    const entry = item.id === 'arrival' && facts.entry && today && facts.entry <= today && stageReached('arrival', stage);
+    const date = entry ? facts.entry : facts[item.id];
     if (!date) return null;
-    const reached = stageReached(item.id, stage);
-    const status = reached === true ? 'done' : reached === false ? (today && date < today ? 'overdue' : 'planned') : (today && date <= today ? 'done' : 'planned');
+    const status = systemStatus(item.id, date, today, stage);
     const out = { id: item.id, phase: item.phase, type: item.type, source: 'system', editable: false, date, target: null, status, tone: 'muted', delta: null, note: '' };
+    if (status === 'done' && ((item.id === 'arrival' && !entry) || (today && date > today))) out.statusOnly = true;
     // Orijinal Ex-F. ile karşılaştırma (revizyon): görünümde "Hedef" değil "Original Ex-Factory" diye yazılır
     // (ürün sahibi 2026-12-19); target.source === 'original'.
     if (item.id === 'exFactory' && facts.originalExFactory && facts.originalExFactory !== date) {
@@ -418,6 +436,7 @@
     }
     // Tarihi geçmiş ama aşaması gelmemiş: gecikmiş (kaç gün geçtiği ayrı; delta orijinal Ex-F./retail farkıdır).
     if (status === 'overdue') { out.overdue = true; out.overdueDays = diffDays(today, date); out.tone = 'late'; }
+    if (status === 'unconfirmed') out.tone = 'warn';
     return out;
   }
 
@@ -445,7 +464,8 @@
     const target = m.target && m.target.date;
     m.delta = null; m.tone = 'muted';
     if (m.status === 'failed') { m.tone = 'late'; if (target && m.date) m.delta = diffDays(m.date, target); return m; }
-    if (m.status === 'done' && m.date) {
+    if (m.status === 'done') {
+      if (!m.date) return m; // Onay var, tarihi yok: gecikme ya da sapma hesaplanamaz.
       if (target) { m.delta = diffDays(m.date, target); m.tone = m.delta > 0 ? 'late' : 'ok'; } else m.tone = 'ok';
       return m;
     }
@@ -458,20 +478,30 @@
   }
 
   function summarize(milestones, facts, today, entries) {
-    const overdue = milestones.filter(m => m.overdue).map(m => m.id);
-    const failed = milestones.filter(m => m.status === 'failed').map(m => m.id);
-    const late = milestones.filter(m => m.status === 'done' && m.delta > 0 && m.source !== 'system').map(m => m.id);
+    const overdue = [], unconfirmed = [], failed = [], late = [];
+    let total = 0, done = 0, exShift = null, retailGap = null;
+    for (const m of milestones) {
+      if (m.overdue) overdue.push(m.id);
+      if (m.status === 'unconfirmed') unconfirmed.push(m.id);
+      if (m.status === 'failed') failed.push(m.id);
+      if (m.source === 'system') {
+        if (m.id === 'exFactory' && facts.originalExFactory) exShift = m.delta ?? 0;
+        if (m.id === 'arrival') retailGap = m.delta;
+        continue;
+      }
+      total++;
+      if (m.status === 'done') {
+        done++;
+        if (m.delta > 0) late.push(m.id);
+      }
+    }
     const upcoming = milestones.filter(m => !m.overdue && m.status !== 'done' && m.status !== 'failed' && m.source !== 'system' && m.target && m.target.date && (!today || m.target.date >= today))
       .sort((a, b) => a.target.date.localeCompare(b.target.date));
     const next = upcoming[0] ? { id: upcoming[0].id, date: upcoming[0].target.date, days: today ? diffDays(upcoming[0].target.date, today) : null } : null;
     const warnings = [];
     const dummy = entries.dummyPo && entries.dummyPo.date;
     if (dummy && facts.opd && dummy > facts.opd) warnings.push({ code: 'DUMMY_PO_AFTER_OPD', tr: 'Dummy PO tarihi OPD\'den sonra.', en: 'The Dummy PO date is after the OPD.' });
-    const exShift = facts.exFactory && facts.originalExFactory ? diffDays(facts.exFactory, facts.originalExFactory) : null;
-    const retailGap = facts.arrival && facts.retail ? diffDays(facts.arrival, facts.retail) : null;
-    const tracked = milestones.filter(m => m.source !== 'system');
-    const done = tracked.filter(m => m.status === 'done').length;
-    return { overdue, failed, late, next, warnings, exShift, retailGap, done, total: tracked.length };
+    return { overdue, unconfirmed, failed, late, next, warnings, exShift, retailGap, done, total };
   }
 
   /* Kayıp zaman toplamı: çakışan aralıklar bir kez sayılır (takvim günü). */

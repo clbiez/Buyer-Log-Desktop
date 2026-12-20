@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-20",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "CP Yol görünümünde gerçekleşme kontrolü",
+    "en": "Milestone confirmation in CP Road view"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Geçmiş hedefler artık tamamlanmış adımlar gibi gösterilmez.",
+    "en": "Past targets no longer appear as completed steps."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "cp-road-confirmed-milestones",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker · Yol görünümü",
+        "en": "CP Tracker · Road view"
+      },
+      "title": {
+        "tr": "Geçmiş plan tarihleri artık gerçekleşmiş görünmüyor",
+        "en": "Past plans no longer appear as completed milestones"
+      },
+      "body": {
+        "tr": "Retail ve MB hedefleri, tarihleri geçtiğinde otomatik olarak tamamlanmaz. Sipariş hâlâ yoldaysa geçen Retail hedefi gecikmiş görünür. Varsa gerçek antrepo giriş tarihi tahminin yerini alır. Antrepo girişi tek başına Retail’e aktarımı doğrulamaz. Yol çizgisi, bilgi kutuları ve özet artık kesinleşen adımları, gecikmeleri ve doğrulanmamış tarihleri ayırır.",
+        "en": "Retail and MB targets no longer count as completed when their dates pass. A missed Retail target appears as overdue while the order is in transit. The recorded warehouse entry date replaces the estimate when available. Warehouse entry alone does not confirm transfer to Retail. The road, milestone details and summary now distinguish confirmed steps, delays and unconfirmed dates."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }
