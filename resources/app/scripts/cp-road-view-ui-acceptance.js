@@ -512,15 +512,17 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await retail.press('Enter');
   await page.waitForSelector(popSel+' .cpRoadPopLine');
   assert.match(await page.locator(popSel).innerText(),/Past target.*Warehouse entry does not confirm/s);
-  await page.keyboard.press('Escape');await closed();
-  // Yeniden çizim: antrepoya giriş, Retail ya da MB gerçekleşmesi sayılmaz.
+  // Açık bilgi kutusu da yenilenir. Antrepo girişi Retail ya da MB gerçekleşmesi sayılmaz.
   await page.evaluate(()=>{
     const row=tableRangeVisibleRows('cp')[0],today=BLCpRoad.isoDate(new Date());
     const entry=BLCpRoad.addDays(today,-9);
     Object.assign(row,{STATUS:'Depoda',_logisticSegments:[{kind:'partial',partialNo:1,status:'Depoda',quantity:10,entry}],
       'In-Store (Model Budget)':BLCpRoad.addDays(today,-1)});
-    applyLanguage('tr');BLCpRoadView.schedule();
+    BLCpRoadView.schedule();
   });
+  await page.locator(popSel+' .cpRoadPopLine').filter({hasText:'completion unconfirmed'}).waitFor();
+  await page.keyboard.press('Escape');await closed();
+  await page.evaluate(()=>applyLanguage('tr'));
   await sampleLane.locator('[data-road-node="retail"].is-unconfirmed[title*="doğrulanmadı"]').waitFor();
   assert.ok(await sampleLane.locator('[data-road-node="arrival"].is-done[title*="−3 g"]').count(),'antrepo için tahmin yerine gerçek giriş tarihi');
   assert.ok(await sampleLane.locator('[data-road-node="inStore"].is-unconfirmed.is-target').count());

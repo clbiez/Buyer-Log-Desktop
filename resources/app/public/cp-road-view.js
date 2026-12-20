@@ -814,6 +814,11 @@ function placePop(){
 function syncPop(){
   if(!pop)return;
   const lane=lanesByRef.get(pop.ref);if(lane)pop.lane=lane;
+  // Canlı yenilemede sistem taşının açık bilgi kutusu eski gerçekleşme durumunu göstermesin.
+  if(lane&&pop.mode==='info'&&R.BY_ID[pop.id]?.source==='system'){
+    if(!lane.road.milestones.some(m=>m.id===pop.id)){closePop(true);return;}
+    renderPop();return;
+  }
   if(pop.mode==='edit'&&!pop.dirty&&!pop.saving&&cache.has(pop.ref)){
     const fresh=(cache.get(pop.ref)||{})[pop.id]||null;
     if(contentOf(pop.id,fresh)!==contentOf(pop.id,pop.base)||stampText(fresh)!==stampText(pop.base)){pop.base=fresh;pop.draft=rawOf(fresh);renderPop();return;}
