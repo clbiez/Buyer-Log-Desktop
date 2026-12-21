@@ -3,12 +3,12 @@
   "publishedAt": "2026-12-21",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Yol görünümünde paralel süreçler",
-    "en": "Parallel processes in Road view"
+    "tr": "Yol görünümünde paralel süreçler ve LFL maliyetleri",
+    "en": "Parallel processes in Road view and LFL costs"
   },
   "summary": {
-    "tr": "Onay sürelerini ayrı çizgilerde izleyin. Ana yol her gün kendiliğinden ilerler.",
-    "en": "Track approval times on separate lines. The main road advances automatically each day."
+    "tr": "Onay sürelerini ayrı çizgilerde izleyin. Ana yol her gün kendiliğinden ilerler. LFL maliyet kıyaslamaları artık Siparişler verisini kullanır.",
+    "en": "Track approval times on separate lines. The main road advances automatically each day. LFL cost comparisons now use Orders data."
   },
   "changes": [
     {
@@ -44,6 +44,25 @@
       "body": {
         "tr": "PPS onayı artık OPD’den onay tarihine kadar bir çizgi oluşturmaz. Ana yol bugüne kadar dolu, ileri tarihlerde noktalı görünür. Kilometre taşları kendi durumlarını korur.",
         "en": "PPS approval no longer draws a line from OPD to the approval date. The main road is solid up to today and dotted in the future. Each milestone keeps its own status."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "lfl-orders-cost-comparisons",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL maliyet kıyaslamaları Siparişler verisini kullanıyor",
+        "en": "LFL cost comparisons use Orders data"
+      },
+      "body": {
+        "tr": "Landed, FOB sonrası maliyet, Integral ve maliyet oranları için LFL artık Siparişler’deki sipariş ve renk bazlı değerleri kullanır. Genel Bakış sorgusunun satır sınırı yüzünden eski sezonların eksik görünmesi düzeltildi. Her dönem için değeri bulunan adetlerin yüzdesini görebilirsiniz.",
+        "en": "LFL now uses Orders values by order and colour for landed, post-FOB, integral and cost rate comparisons. The Overview row limit could previously leave older seasons out of the results. You can see the share of units with a value for each period."
       },
       "visual": {
         "kind": "none"

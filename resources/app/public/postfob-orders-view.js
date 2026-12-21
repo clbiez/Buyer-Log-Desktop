@@ -187,7 +187,11 @@
      Anahtar: sipariş kodu (yalnız rakamlar, baştaki sıfırsız) + renk kodu. */
   const clean=value=>String(value==null?'':value).trim();
   function orderKey(value){return clean(value).replace(/\D+/g,'').replace(/^0+(?=\d)/,'');}
-  function colourKey(value){return clean(value).toLocaleUpperCase('tr-TR').replace(/\s+/g,'');}
+  function colourKey(value){
+    // ASAS renk kodlarının yaygın biçimi zaten büyük harfli ve boşluksuz.
+    const code=clean(value);
+    return /^[A-Z0-9]+$/.test(code)?code:code.toLocaleUpperCase('tr-TR').replace(/\s+/g,'');
+  }
   function lineKey(order,colour){const o=orderKey(order),c=colourKey(colour);return o&&c?`${o}|${c}`:'';}
   // Öngörü sapması pakette kesirdir (0,14); satıra yüzde puanı yazılır (14), 3 ondalık.
   const PERCENT_DIGITS=Object.freeze({forecastGap:3});
