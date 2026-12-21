@@ -105,6 +105,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "pricing-desk-option-dialog",
+      "type": "fix",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Fiyat opsiyonlarını küçük bir pencerede düzenleyin",
+        "en": "Edit price options in a compact dialog"
+      },
+      "body": {
+        "tr": "Matriste veya listede OPS düğmesine basın, fiyatı yazın ve Enter ile kaydedin. Etiket ve not isteğe bağlıdır. Arka planda yenileme olduğunda opsiyonlar güncel teklif satırına kaydedilir. Teklif başka bir yerde değiştiyse pencere açık kalır ve uyarı gösterilir.",
+        "en": "Click OPT in the matrix or list, enter a price and press Enter to save. Labels and notes are optional. After a background refresh, options are saved to the current offer line. If the offer changed elsewhere, the dialog stays open and shows a warning."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

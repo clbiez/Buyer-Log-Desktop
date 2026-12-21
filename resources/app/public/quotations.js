@@ -575,11 +575,10 @@
     qSaveQueue=qSaveQueue.then(task,task);
     return qSaveQueue;
   }
-  function qSave(requests=null){
+  function qSave(requests=null,optionSwapId=null){
     qPersistLocal();
     const list=(Array.isArray(requests)?requests:[requests]).filter(Boolean);
     if(!list.length)return true;
-    const structural=[];
     // Fiyat/onay/drop değişiklikleri satır olayı olarak gider (PATCH); yalnız
     // talep alanı (not, kapasite, üretici, satır kümesi) değiştiyse tam kayıt
     // yapılır. Fark çağrı anında çıkarılır: sonradan gelen bir yanıt bu
@@ -587,7 +586,12 @@
     list.forEach(req=>{
       const plan=qPlanSave(req);
       let structural=plan.structural;
-      plan.ops.forEach(op=>{if(qServerKnowsLine(req.id,op.lineId))qQueueLineOp(req,op,qNextLineSource);else structural=true;});
+      plan.ops.forEach(op=>{
+        // Ana fiyat ve alternatifleri aynı revizyonda değiştir. Önce PATCH gönderilirse
+        // revizyon ilerler ve sunucu sonraki PUT içindeki alternatifleri reddeder.
+        if(op.lineId===optionSwapId||!qServerKnowsLine(req.id,op.lineId))structural=true;
+        else qQueueLineOp(req,op,qNextLineSource);
+      });
       if(structural)qSendStructural(req);
     });
     return true;
@@ -621,6 +625,14 @@
         // Sayaç yanıt birleştirilmeden önce düşer: birleşme yalnız bekleyen başka yapı kaydı yoksa yapılır.
         qStructuralSave(req.id,-1);
         if(data.request)qReplaceRequest(data.request);
+        // Çevrimdışıyken ana fiyat yapılan opsiyon da ancak sunucu onayından sonra yansır.
+        if(data.request&&retry?.optionSwaps){
+          for(const [id,price] of retry.optionSwaps){
+            const saved=data.request.items.find(item=>item.id===id),live=req.items.find(item=>item.id===id);
+            if(saved&&live&&qSamePriceText(saved.price,price)&&qSamePriceText(live.price,price))qWritePriceToCollection(req,live);
+          }
+          qRefreshCollection();
+        }
         qSyncEmit();return;
       }
       qSaveFailureSerial++;qSaveFailureError=err;
@@ -2613,7 +2625,7 @@
         <div class="quotationHeadActions">${viewToggle}<button type="button" class="tbtn" data-pd-columns aria-expanded="false">${qEsc(qLang('Sütunlar','Columns'))}</button>${plmSyncAction}${workspaceReminder}${activeFilterCount?`<button type="button" class="tbtn quotationClearFilters" title="${qEsc(qLang('Tüm tablo filtrelerini kaldır','Remove all table filters'))}">${qEsc(qLang('Filtreleri Temizle','Clear Filters'))}</button>`:''}<div class="toolbarMoreWrap quotationMoreWrap"><button type="button" class="tbtn quotationMoreBtn" data-q-more aria-haspopup="true" aria-expanded="false" title="${qEsc(qLang('Diğer işlemler','More actions'))}"><svg class="ic"><use href="#i-dots"/></svg><span>${qEsc(qLang('Diğer','More'))}</span></button><div class="toolbarMoreMenu quotationMoreMenu" data-q-more-menu hidden>${moreItems}</div></div></div>
       </div>
       <div class="pdColumnsPanel" data-pd-columns-panel hidden></div>
-      ${matrixMode?`<div class="quotationTableWrap pdMatrixWrap" data-pd-matrix data-blur-skip></div>`:`<div class="pdOptionsPanel" data-pd-options-panel hidden></div><div class="quotationTableWrap"><table class="quotationTable" style="width:${tableWidth}px;min-width:${tableWidth}px"><colgroup>${columnGroup}</colgroup><thead><tr>${headers}</tr></thead><tbody>${rows||`<tr><td colspan="${qListColumns().length}"><div class="quotationFilteredEmpty">${qEsc(qLang('Seçili filtrelere uyan satır yok.','No rows match the selected filters.'))}</div></td></tr>`}</tbody></table></div>`}
+      ${matrixMode?`<div class="quotationTableWrap pdMatrixWrap" data-pd-matrix data-blur-skip></div>`:`<dialog class="pdOptionsPanel" data-pd-options-panel hidden></dialog><div class="quotationTableWrap"><table class="quotationTable" style="width:${tableWidth}px;min-width:${tableWidth}px"><colgroup>${columnGroup}</colgroup><thead><tr>${headers}</tr></thead><tbody>${rows||`<tr><td colspan="${qListColumns().length}"><div class="quotationFilteredEmpty">${qEsc(qLang('Seçili filtrelere uyan satır yok.','No rows match the selected filters.'))}</div></td></tr>`}</tbody></table></div>`}
       ${(!requestCanEdit?`<div class="quotationCpNotice">${qEsc(qLang(`Bu kayıt ${qOwnerLabel(req)} tarafından oluşturuldu. Görüntüleyebilirsiniz; düzenleme için kayıt sahibinin yetki vermesi gerekir.`,`This record was created by ${qOwnerLabel(req)}. You can view it; the owner must grant editing permission.`))}</div>`:(req.source==='cp'?`<div class="quotationCpNotice">${qEsc(qLang('CP quotation kayıtları takip amaçlıdır. Buradaki fiyat ve onay değişiklikleri CP tablosuna geri aktarılmaz.','CP quotations are for tracking. Price and approval changes here are not written back to the CP table.'))}</div>`:''))}`;
     qBindDetail(req);
     qBindDeskColumns(host,req);
@@ -2634,14 +2646,16 @@
     }
   }
 
-  function qApplyPrice(req,line,inputValue){
+  function qApplyPrice(req,line,inputValue,withOptions=false){
     let value=qNorm(inputValue);
     if(value){const n=qMoneyNumber(value);if(Number.isFinite(n)) value=qMoneyDisplay(n);}
     line.price=value;
     if(!qValidPrice(value)) line.approved=false;
     req.updatedAt=qNow();
-    if(req.source==='collection') qWritePriceToCollection(req,line);
-    qSave(req);qRefreshCollection();
+    // Opsiyon değişiminde Koleksiyon'a yalnız sunucunun doğruladığı fiyat yansır.
+    if(!withOptions&&req.source==='collection') qWritePriceToCollection(req,line);
+    qSave(req,withOptions?line.id:null);
+    if(!withOptions)qRefreshCollection();
     return value;
   }
   /* Tablodan üretici / satır ekleme. Send to Pricing kullanmadan fiyat veren
@@ -2677,24 +2691,58 @@
   }
   /* Alternatif fiyatların kaydı. Ana fiyat matristen girilir; burada ana
      fiyatın etiketi/notu ile alternatif listesi yazılır (tam talep kaydı). */
-  function qSaveLineOptions(req,line,{priceLabel='',priceNote='',options=[]}={}){
+  function qSaveLineOptions(req,line,{priceLabel='',priceNote='',options=[]}={},mainPrice=null){
     if(!req||!line||!qCanEditLine(req,line)){qViewOnlyNotice(req);return false;}
     line.priceLabel=qNorm(priceLabel).slice(0,120);line.priceNote=qNorm(priceNote).slice(0,500);
     line.options=qNormalizeOptions(options).map(option=>({...option,price:qValidPrice(option.price)?qMoneyDisplay(option.price):option.price}));
-    req.updatedAt=qNow();qSave(req);return true;
-  }
-  /* Bir alternatifi ana fiyat yapar: alternatif ile ana fiyat yer değiştirir,
-     önceki ana fiyat alternatif olarak saklanır (veri kaybı yok). Önce yapı
-     kaydı kuyruğa girer, ardından fiyat satır olayı olarak deftere yazılır. */
-  function qPromoteLineOption(req,line,optionId,source='matrix'){
-    if(!req||!line||!qCanEditLine(req,line)){qViewOnlyNotice(req);return false;}
-    const option=(line.options||[]).find(item=>item.id===optionId);
-    if(!option||!qValidPrice(option.price))return false;
-    const previous={id:option.id,label:qNorm(line.priceLabel),price:qNorm(line.price),note:qNorm(line.priceNote)};
-    const keepPrevious=Boolean(previous.price||previous.label||previous.note);
-    qSaveLineOptions(req,line,{priceLabel:option.label,priceNote:option.note,options:(line.options||[]).map(item=>item.id===option.id?(keepPrevious?previous:null):item).filter(Boolean)});
-    qWithLineSource(source,()=>qApplyPrice(req,line,option.price));
+    if(mainPrice!=null)qApplyPrice(req,line,mainPrice,true);
+    else{req.updatedAt=qNow();qSave(req);}
     return true;
+  }
+  // Taslak ayrıca kaydedilmez. Önceki ana fiyat, taslaktaki etiketi ve notuyla saklanır.
+  function qPromoteLineOption(req,line,optionId,draft=line){
+    if(!req||!line||!qCanEditLine(req,line)){qViewOnlyNotice(req);return false;}
+    const option=(draft.options||[]).find(item=>item.id===optionId);
+    if(line.dropped||!option||!qValidPrice(option.price))return false;
+    const previous={id:option.id,label:qNorm(draft.priceLabel),price:qNorm(line.price),note:qNorm(draft.priceNote)};
+    const keepPrevious=Boolean(previous.price||previous.label||previous.note);
+    const options=draft.options.map(item=>item.id===option.id?(keepPrevious?previous:null):item).filter(Boolean);
+    return qSaveLineOptions(req,line,{priceLabel:option.label,priceNote:option.note,options},option.price);
+  }
+  // Ana fiyat girişiyle açılan pencere, PATCH yanıtından sonra eski satırı tutabilir.
+  // Yalnız düzenlenen alanları karşılaştır; revizyon veya başka bir hücre değişebilir.
+  function qOptionState(line){
+    return line&&JSON.stringify([line.modelKey,line.manufacturer,!!line.dropped,qValidPrice(line.price)?qMoneyDisplay(line.price):qNorm(line.price),qNorm(line.priceLabel),qNorm(line.priceNote),line.options||[]]);
+  }
+  async function qCommitLineOptions(request,opened,draft,promoteId=null){
+    const initial=qOptionState(opened);
+    await qFlushSaves();
+    const req=qLoad().requests.find(item=>item.id===request.id);
+    const findLine=record=>record?.items.find(item=>item.id===opened.id);
+    const line=findLine(req);
+    if(!line||qOptionState(line)!==initial)return 'conflict';
+    if(qLineUnsaved(req.id,line.id))return 'failed';
+    const failures=qSaveFailureSerial;
+    const accepted=promoteId?qPromoteLineOption(req,line,promoteId,draft):qSaveLineOptions(req,line,draft);
+    if(!accepted)return 'failed';
+    const expected=qOptionState(line);
+    await qFlushSaves();
+    const retry=qStructuralRetries.get(req.id);
+    if(retry?.pending){
+      if(promoteId&&req.source==='collection'){
+        if(!retry.optionSwaps)retry.optionSwaps=new Map();
+        retry.optionSwaps.set(line.id,line.price);
+      }
+      return 'pending';
+    }
+    if(qSaveFailureSerial!==failures)return 'failed';
+    const saved=findLine(qServerState.get(req.id));
+    if(qOptionState(saved)!==expected)return 'conflict';
+    if(promoteId){
+      if(req.source==='collection')qWritePriceToCollection(req,findLine(req));
+      qRefreshCollection();
+    }
+    return 'saved';
   }
   async function qApplyPricesBatch(requestId,changes,source='import'){
     const preview=qLoad().requests.find(item=>item.id===requestId),batch=changes.map(change=>{const line=preview?.items.find(item=>item.id===change.lineId);return {...change,identity:Object.fromEntries(['modelKey','rowId','manufacturer','plmId','modelCode','orderCode'].map(key=>[key,line?.[key]]))};});
@@ -4235,8 +4283,8 @@
     applyPricesBatch:qApplyPricesBatch,
     manufacturerSuggestions:qManufacturerSuggestions,
     addManufacturer(req,manufacturer,options){return qAddManufacturerLines(req,manufacturer,options);},
-    saveLineOptions(req,line,value){return qSaveLineOptions(req,line,value);},
-    promoteOption(req,line,optionId,source='matrix'){return qPromoteLineOption(req,line,optionId,source);},
+    saveLineOptions(req,line,value){return qCommitLineOptions(req,line,value);},
+    promoteOption(req,line,optionId,draft){return qCommitLineOptions(req,line,draft,optionId);},
     setApproval(req,line,approved,source='matrix'){if(!req||!line||(line.approved===true)===Boolean(approved))return false;qWithLineSource(source,()=>qToggleApproval(req,line));return true;},
     selectRequest(id){qActiveId=id||null;qWorkspaceSelectedLineId='';},activeRequestId:()=>qActiveId,activeRequest:()=>qActiveRequest(),
     setStatusFilter(key){qStatusFilter=key||'active';},

@@ -226,7 +226,7 @@ test('istemci normalizasyonu ve masa API sözleşmesi', () => {
   assert.match(DESK, /data-pd-options=/);
   assert.match(DESK, /if\(key==='o'\)/);
   assert.match(DESK, /api\.addManufacturer\(req,\{name:typed,email:clean\(email\.value\)\}\)/);
-  assert.match(DESK, /api\.promoteOption\(req,line,id,'matrix'\)/);
+  assert.match(DESK, /api\.promoteOption\(req,line,id,draft\)/);
   // Ortak Motion+ API'si kullanılır; ayrı animasyon motoru yok.
   assert.match(DESK, /BLMotionPlus\?\.play\?\.\('card',panel\)/);
 });
@@ -253,7 +253,7 @@ test('liste görünümü alternatifleri teklif fiyatının altında gösterir ve
   assert.equal(run({ id: 'l2', price: '5', options: [] }, false, true), '', 'yetkisiz ve alternatifsiz satırda boş');
   assert.match(run({ id: 'l3', price: '5', options: [] }, true, true), /\+ OPS/);
   assert.match(QUOTES, /\$\{qOptionsMarkup\(item,lineCanEdit&&!dropped\)\}<\/td>/);
-  assert.match(QUOTES, /<div class="pdOptionsPanel" data-pd-options-panel hidden><\/div><div class="quotationTableWrap">/);
+  assert.match(QUOTES, /<dialog class="pdOptionsPanel" data-pd-options-panel hidden><\/dialog><div class="quotationTableWrap">/);
   assert.match(QUOTES, /window\.BLPricingDesk\?\.openOptions\?\.\(host,req,line\)/);
   assert.match(DESK, /window\.BLPricingDesk=\{openOptions:openOptionsPanel,/);
 });

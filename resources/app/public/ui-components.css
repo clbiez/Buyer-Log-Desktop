@@ -8962,7 +8962,10 @@ html[data-ui-system="manifest"] .pdLegendOut {background:var(--ui-warning-bg) !i
 
 html[data-ui-system="manifest"] .pdImportPanel,html[data-ui-system="manifest"] .pdMfrPanel,html[data-ui-system="manifest"] .pdOptionsPanel,html[data-ui-system="manifest"] .pdColumnsPanel {background:var(--ui-surface) !important;box-shadow:var(--ui-shadow-overlay) !important;animation:none !important
 }
-html[data-ui-system="manifest"] .pdOptHeadRow {font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;color:var(--ui-text-muted) !important;text-transform:uppercase;letter-spacing:.04em;min-height:20px !important
+html[data-ui-system="manifest"] .pdOptionsPanel {border:0;border-radius:var(--ui-radius);color:var(--ui-text)}
+html[data-ui-system="manifest"] .pdOptionsPanel::backdrop {background:var(--ui-backdrop-tint)}
+html[data-ui-system="manifest"] .pdOptError {color:var(--ui-danger);font-size:var(--ui-font-sm)}
+html[data-ui-system="manifest"] .pdOptHeadRow {background:var(--ui-surface);font:600 var(--ui-font-2xs)/1.2 var(--ui-font-body) !important;color:var(--ui-text-muted) !important;text-transform:uppercase;letter-spacing:.04em;min-height:20px !important
 }
 html[data-ui-system="manifest"] .pdOptRow input,html[data-ui-system="manifest"] .pdMfrFields .pdField input {background:var(--ui-surface-soft) !important;color:var(--ui-text) !important;border:0 !important;border-radius:var(--ui-radius) !important;font:400 var(--ui-font-sm) var(--ui-font-body) !important
 }

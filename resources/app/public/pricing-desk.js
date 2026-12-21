@@ -442,7 +442,7 @@
      Yapı değiştiyse false döner ve çağıran tam yenilemeyi odak çıkana kadar erteler. */
   const lineSignature=line=>JSON.stringify([line.rev||0,line.price,!!line.approved,!!line.dropped,(line.options||[]).length,line.updatedBy||'']);
   const matrixStructure=req=>JSON.stringify([(req.items||[]).map(item=>[item.id,item.modelKey,item.manufacturer]),(req.manufacturers||[]).map(item=>item.name),(req.models||[]).map(item=>item.modelKey)]);
-  function patchMatrix(host,req){
+  function patchMatrix(host,req,editedLineId=null){
     const api=Q(),view=host&&matrixViews.get(host);
     if(!api||!view||!req||view.req?.id!==req.id||!host.isConnected)return false;
     if(view.structure!==matrixStructure(req)||view.canEdit!==api.canEdit(req))return false;
@@ -450,7 +450,7 @@
     const fresh=new Map(E.requestMatrix(req).models.map(model=>[model.modelKey,model]));
     view.matrix.models=view.matrix.models.map(model=>fresh.get(model.modelKey)||model);
     view.req=req;view.items=req.items;
-    const changed=(req.items||[]).filter(item=>before.get(item.id)!==lineSignature(item));
+    const changed=(req.items||[]).filter(item=>item.id===editedLineId||before.get(item.id)!==lineSignature(item));
     if(!changed.length)return true;
     const active=document.activeElement;
     [...new Set(changed.map(item=>item.modelKey))].forEach(modelKey=>refreshModelRow(host,req,modelKey));
@@ -987,7 +987,7 @@
       </div>
       <div class="pdImportPanel" data-pd-import-panel hidden></div>
       <div class="pdMfrPanel" data-pd-mfr-panel hidden></div>
-      <div class="pdOptionsPanel" data-pd-options-panel hidden></div>
+      <dialog class="pdOptionsPanel" data-pd-options-panel hidden></dialog>
       <div class="pdMatrixScroll" tabindex="0"><table class="pdMatrix" style="${matrixTableStyle(columnKeys)}" aria-rowcount="${matrix.models.length+1}" aria-colcount="${columnKeys.length}" aria-label="${esc(L('Model × üretici teklif matrisi','Model × manufacturer quotation matrix'))}">
         <colgroup>${columnKeys.map(key=>`<col data-pd-col="${esc(key)}" style="width:${colWidth(key)}px">`).join('')}</colgroup>
         <thead><tr><th scope="col" class="pdModelHead${filteredDim(modelDims)?' columnFilterActive':''}"${ariaSort(['model'])}><span class="pdSelectAllWrap"><input type="checkbox" class="rowChk pdSelectAll" data-pd-select-all tabindex="-1" aria-label="${esc(L('Görünen tüm modelleri seç','Select all visible models'))}"></span>${sortLabel('model',L('Model','Model'))}${filterButton(modelDims,L('Model','Model'),filteredDim(modelDims))}${resizeHandle('model')}</th>${context.summary.length?`<th scope="col" class="pdSummary${filteredDim(summaryDims)?' columnFilterActive':''}"${ariaSort(context.summary.map(key=>'field:'+key))}><span class="pdHeadSorts">${context.summary.map(key=>sortLabel('field:'+key,api.columnLabel(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${filterButton(summaryDims,context.summary.map(key=>api.columnLabel(key)).join(' / '),filteredDim(summaryDims))}${hideButton('summary',context.summary.map(key=>api.columnLabel(key)).join(' / '))}${resizeHandle('summary')}</th>`:''}${fixedShown('target')?`<th scope="col" class="pdNum pdTarget"${ariaSort(['target'])}>${sortLabel('target',L('Hedef Fiyat','Target Price'))}${hideButton('target',L('Hedef Fiyat','Target Price'))}${resizeHandle('target')}</th>`:''}${fixedShown('quotes')?`<th scope="col" class="pdQuotesCol"${ariaSort(['quotes'])}>${sortLabel('quotes',L('Teklif & Onay','Quotes & Approval'))}${hideButton('quotes',L('Teklif & Onay','Quotes & Approval'))}${resizeHandle('quotes')}</th>`:''}${fixedShown('refs')?`<th scope="col" class="pdRefsCol" title="${esc(REF_KEYS.map(key=>`${refShort(key)} = ${refLabel(key)}`).join('\n'))}"${ariaSort(REF_KEYS.map(key=>'ref:'+key))}><span class="pdHeadSorts">${REF_KEYS.map(key=>sortLabel('ref:'+key,refShort(key))).join('<span class="pdHeadSep" aria-hidden="true"> / </span>')}</span>${hideButton('refs',REF_KEYS.map(refLabel).join(' / '))}${resizeHandle('refs')}</th>`:''}${contextHeads}${heads}${otherHead}${addHead}</tr></thead>
@@ -1345,59 +1345,107 @@
      opsiyon 2). Ana fiyat en iyi teklif, onay ve Koleksiyon hesabına girer;
      alternatif "Ana fiyat yap" ile seçilir, önceki ana fiyat alternatif olarak kalır. */
   function openOptionsPanel(host,req,line){
-    const api=Q(),panel=host.querySelector('[data-pd-options-panel]');if(!api||!panel||!line)return;
-    if(!panel.hidden&&panel.dataset.pdLine===line.id){panel.hidden=true;return;}
+    const api=Q(),panel=host.querySelector('[data-pd-options-panel]');
+    if(!api||!panel||panel.open||!line)return;
     closeSiblingPanels(host,panel);
-    const canEdit=api.canEdit(req),info=lineInfo(req,line);
-    const blank=()=>({id:`opt-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,label:'',price:'',note:''});
-    const draft={priceLabel:clean(line.priceLabel),priceNote:clean(line.priceNote),options:E.lineOptions(line).map(option=>({id:option.id||blank().id,label:option.label,price:option.value!=null?moneyPlain(option.value):option.price,note:option.note}))};
-    if(!draft.options.length&&canEdit)draft.options.push(blank());
-    const mainValue=E.price(line.price);
+    // Kapanışta eski hücreye odak dönerse yeniden çizim sırasında blur eski fiyatı
+    // tekrar kaydeder. Açan rozet, hücre kaydı sırasında yenilenmiş olabilir.
+    if(document.activeElement?.classList.contains('pdCellInput'))host.querySelector(`[data-pd-options="${CSS.escape(line.id)}"]`)?.focus({preventScroll:true});
+    const canEdit=api.canEdit(req),info=lineInfo(req,line),mainValue=E.price(line.price);
     const dis=canEdit?'':'disabled';
-    const render=focusIndex=>{
-      panel.innerHTML=`<div class="pdPanelHead"><b>${esc(L('Alternatif fiyatlar','Alternative prices'))} · ${esc(info.model)} · ${esc(line.manufacturer)}</b><span>${esc(L('Üretici aynı model için farklı koşullarla fiyat verebilir (ör. kumaş gramajı ya da işçilik değişirse opsiyon 1, değişmezse opsiyon 2). En iyi teklif, onay ve Koleksiyon yalnız ana fiyatı kullanır; bir alternatifi “Ana fiyat yap” ile seçebilirsin.','A manufacturer may quote the same model under different conditions (e.g. option 1 if fabric weight or workmanship changes, option 2 if not). Best offer, approval and Collection use only the main price; pick an alternative with “Make main price”.'))}</span></div>
-        <div class="pdOptGrid" role="table" aria-label="${esc(L('Alternatif fiyat listesi','Alternative price list'))}">
-          <div class="pdOptRow pdOptHeadRow" role="row"><span role="columnheader">${esc(L('Seçenek','Option'))}</span><span role="columnheader" class="pdNum">${esc(L('Fiyat (USD)','Price (USD)'))}</span><span role="columnheader">${esc(L('Koşul / not','Condition / note'))}</span><span role="columnheader"></span></div>
-          <div class="pdOptRow isMain" role="row"><input type="text" maxlength="120" data-pd-main-label value="${esc(draft.priceLabel)}" placeholder="${esc(L('Ana teklif','Main offer'))}" aria-label="${esc(L('Ana fiyat etiketi','Main price label'))}" ${dis}><span class="pdNum pdOptMainPrice" title="${esc(L('Ana fiyat matristeki hücreden girilir','The main price is entered in the matrix cell'))}">${esc(mainValue!=null?money(mainValue):'—')}</span><input type="text" maxlength="500" data-pd-main-note value="${esc(draft.priceNote)}" placeholder="${esc(L('ör. mevcut gramaj, mevcut işçilik','e.g. current fabric weight and workmanship'))}" aria-label="${esc(L('Ana fiyat notu','Main price note'))}" ${dis}><span class="pdOptMainTag">${esc(L('ANA FİYAT','MAIN PRICE'))}</span></div>
-          ${draft.options.map((option,i)=>{const value=E.price(option.price);return `<div class="pdOptRow" role="row" data-pd-opt-row="${i}"><input type="text" maxlength="120" data-pd-opt-label="${i}" value="${esc(option.label)}" placeholder="${esc(L(`Opsiyon ${i+1}`,`Option ${i+1}`))}" aria-label="${esc(L(`Opsiyon ${i+1} etiketi`,`Option ${i+1} label`))}" ${dis}><input type="text" inputmode="decimal" class="pdNum" data-pd-opt-price="${i}" value="${esc(option.price)}" placeholder="—" aria-label="${esc(L(`Opsiyon ${i+1} fiyatı`,`Option ${i+1} price`))}" ${dis}><input type="text" maxlength="500" data-pd-opt-note="${i}" value="${esc(option.note)}" placeholder="${esc(L('ör. 160 gr kumaş, nakışsız','e.g. 160 gsm fabric, no embroidery'))}" aria-label="${esc(L(`Opsiyon ${i+1} notu`,`Option ${i+1} note`))}" ${dis}><span class="pdOptActions">${canEdit?`<button type="button" class="tbtn" data-pd-opt-promote="${i}" ${value!=null&&!line.dropped?'':'disabled'} title="${esc(L('Bu alternatifi ana fiyat yap; mevcut ana fiyat alternatif olarak saklanır','Make this alternative the main price; the current main price is kept as an alternative'))}">${esc(L('Ana fiyat yap','Make main price'))}</button><button type="button" class="pdOptRemove" data-pd-opt-remove="${i}" title="${esc(L('Alternatifi sil','Remove alternative'))}" aria-label="${esc(L(`Opsiyon ${i+1} sil`,`Remove option ${i+1}`))}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>`:''}</span></div>`;}).join('')}
+    panel.innerHTML=`<form class="pdOptForm" autocomplete="off">
+      <div class="pdPanelHead"><b>${esc(L('Fiyat opsiyonları','Price options'))}</b><span>${esc(info.model)} · ${esc(line.manufacturer)}</span></div>
+      <div class="pdOptGrid">
+        <div class="pdOptRow pdOptHeadRow" aria-hidden="true"><span>${esc(L('Etiket','Label'))}</span><span class="pdNum">${esc(L('Fiyat ($)','Price ($)'))}</span><span>${esc(L('Koşul / not','Condition / note'))}</span></div>
+        <div class="pdOptRow isMain">
+          <input maxlength="120" data-pd-main-label value="${esc(line.priceLabel)}" placeholder="${esc(L('Ana teklif','Main offer'))}" aria-label="${esc(L('Ana fiyat etiketi','Main price label'))}" ${dis}>
+          <span class="pdNum pdOptMainPrice" title="${esc(L('Ana fiyatı tabloda düzenleyin','Edit the main price in the table'))}">${esc(mainValue!=null?money(mainValue):'—')}</span>
+          <input maxlength="500" data-pd-main-note value="${esc(line.priceNote)}" placeholder="${esc(L('Not','Note'))}" aria-label="${esc(L('Ana fiyat notu','Main price note'))}" ${dis}>
+          <span class="pdOptMainTag">${esc(L('ANA FİYAT','MAIN PRICE'))}</span>
         </div>
-        <div class="pdPanelActions">${canEdit?`<button type="button" class="tbtn" data-pd-opt-add ${draft.options.length>=10?'disabled':''}><svg class="ic"><use href="#i-plus"/></svg>${esc(L('Alternatif ekle','Add alternative'))}</button><span class="pdBarSpacer"></span>`:''}<button type="button" class="tbtn" data-pd-opt-cancel>${esc(canEdit?L('Vazgeç','Cancel'):L('Kapat','Close'))}</button>${canEdit?`<button type="button" class="tbtn primary" data-pd-opt-save>${esc(L('Kaydet','Save'))}</button>`:''}</div>`;
-      panel.dataset.pdLine=line.id;
-      panel.querySelector('[data-pd-main-label]')?.addEventListener('input',event=>{draft.priceLabel=event.target.value;});
-      panel.querySelector('[data-pd-main-note]')?.addEventListener('input',event=>{draft.priceNote=event.target.value;});
-      panel.querySelectorAll('[data-pd-opt-label],[data-pd-opt-price],[data-pd-opt-note]').forEach(input=>input.addEventListener('input',()=>{
-        const i=Number(input.dataset.pdOptLabel??input.dataset.pdOptPrice??input.dataset.pdOptNote),field=input.hasAttribute('data-pd-opt-label')?'label':input.hasAttribute('data-pd-opt-price')?'price':'note';
-        if(draft.options[i])draft.options[i][field]=input.value;
-        if(field==='price'){const promote=panel.querySelector(`[data-pd-opt-promote="${i}"]`);if(promote)promote.disabled=E.price(input.value)==null||!!line.dropped;}
-      }));
-      panel.querySelectorAll('[data-pd-opt-remove]').forEach(button=>button.addEventListener('click',()=>{draft.options.splice(Number(button.dataset.pdOptRemove),1);render();}));
-      panel.querySelector('[data-pd-opt-add]')?.addEventListener('click',()=>{if(draft.options.length>=10)return;draft.options.push(blank());render(draft.options.length-1);});
-      panel.querySelector('[data-pd-opt-cancel]')?.addEventListener('click',()=>{panel.hidden=true;});
-      panel.querySelector('[data-pd-opt-save]')?.addEventListener('click',()=>{if(save())toast(L('Alternatif fiyatlar kaydedildi.','Alternative prices saved.'));});
-      panel.querySelectorAll('[data-pd-opt-promote]').forEach(button=>button.addEventListener('click',()=>{
-        const option=draft.options[Number(button.dataset.pdOptPromote)];if(!option)return;
-        const id=option.id;if(!save({render:false}))return;
-        if(api.promoteOption(req,line,id,'matrix')){state.flash.add(line.id);toast(L('Alternatif ana fiyat yapıldı; önceki ana fiyat alternatif olarak saklandı.','Alternative is now the main price; the previous main price is kept as an alternative.'));}
-        api.renderDetail();
-      }));
-      if(focusIndex!=null)panel.querySelector(`[data-pd-opt-label="${focusIndex}"]`)?.focus();
+      </div>
+      <div class="pdOptError" role="alert"></div>
+      <div class="pdPanelActions">
+        ${canEdit?`<button type="button" class="tbtn" data-pd-opt-add><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>${esc(L('Opsiyon ekle','Add option'))}</button><span class="pdBarSpacer"></span>`:''}
+        <button type="button" class="tbtn" data-pd-opt-cancel>${esc(canEdit?L('Vazgeç','Cancel'):L('Kapat','Close'))}</button>
+        ${canEdit?`<button type="submit" class="tbtn primary" data-pd-opt-save>${esc(L('Kaydet','Save'))}</button>`:''}
+      </div>
+    </form>`;
+    const form=panel.querySelector('form'),grid=form.querySelector('.pdOptGrid'),error=form.querySelector('.pdOptError');
+    const add=form.querySelector('[data-pd-opt-add]'),save=form.querySelector('[data-pd-opt-save]');
+    const rows=()=>[...grid.querySelectorAll('[data-pd-opt-row]')];
+    const close=()=>{panel.close();panel.hidden=true;panel.replaceChildren();panel.oncancel=null;};
+    const name=i=>L(`Opsiyon ${i+1}`,`Option ${i+1}`);
+    const valid=value=>api.validPrice(value)&&api.validPrice(api.moneyDisplay(value));
+    const addRow=(option={})=>{
+      const current=rows();if(current.length>=10)return;
+      let i=0;
+      while(current.some(item=>item.querySelector(`[data-pd-opt-price="${i}"]`)))i++;
+      const row=document.createElement('div');
+      row.className='pdOptRow';row.dataset.pdOptRow=option.id||`opt-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+      row.innerHTML=`<input maxlength="120" data-pd-opt-label="${i}" value="${esc(option.label)}" placeholder="${esc(name(i))}" aria-label="${esc(L(`Opsiyon ${i+1} etiketi`,`Option ${i+1} label`))}" ${dis}>
+        <input inputmode="decimal" class="pdNum" data-pd-opt-price="${i}" value="${esc(option.value!=null?moneyPlain(option.value):option.price)}" placeholder="—" aria-label="${esc(L(`Opsiyon ${i+1} fiyatı`,`Option ${i+1} price`))}" ${dis}>
+        <input maxlength="500" data-pd-opt-note="${i}" value="${esc(option.note)}" placeholder="${esc(L('Not','Note'))}" aria-label="${esc(L(`Opsiyon ${i+1} notu`,`Option ${i+1} note`))}" ${dis}>
+        ${canEdit?`<span class="pdOptActions">
+          <button type="button" class="tbtn" data-pd-opt-promote title="${esc(L('Önceki ana fiyat opsiyon olarak saklanır','The previous main price is kept as an option'))}">${esc(L('Ana fiyat yap','Make main'))}</button>
+          <button type="button" class="pdOptRemove" data-pd-opt-remove aria-label="${esc(L(`Opsiyon ${i+1} sil`,`Remove option ${i+1}`))}"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </span>`:''}`;
+      grid.append(row);
+      if(!canEdit)return;
+      const input=row.querySelector('[data-pd-opt-price]'),promote=row.querySelector('[data-pd-opt-promote]');
+      const update=()=>{promote.disabled=!!line.dropped||!valid(input.value);};
+      input.oninput=update;update();
+      promote.onclick=()=>submit(row.dataset.pdOptRow);
+      row.querySelector('[data-pd-opt-remove]').onclick=()=>{row.remove();error.textContent='';add.disabled=false;add.focus();};
+      add.disabled=current.length+1>=10;
+      if(panel.open)input.focus();
     };
-    // Boş satırlar atılır; fiyat yazılmışsa geçerli olmalıdır. Etiketsiz alternatif sırasıyla adlandırılır.
-    const save=({render:rerender=true}={})=>{
+    const submit=async id=>{
+      if(!canEdit||form.inert)return;
       const options=[];
-      for(const option of draft.options){
-        const label=clean(option.label),price=clean(option.price),note=clean(option.note);
+      for(const row of rows()){
+        const input=row.querySelector('[data-pd-opt-price]'),price=clean(input.value);
+        const label=clean(row.querySelector('[data-pd-opt-label]').value),note=clean(row.querySelector('[data-pd-opt-note]').value);
         if(!label&&!price&&!note)continue;
-        if(price&&E.price(price)==null){toast(L(`Geçersiz fiyat: “${price}”. Sayı olarak yaz (ör. 4,15).`,`Invalid price: “${price}”. Enter a number (e.g. 4.15).`));return false;}
-        options.push({id:option.id,label:label||L(`Opsiyon ${options.length+1}`,`Option ${options.length+1}`),price,note});
+        if(price&&!valid(price)){
+          error.textContent=L('Geçerli bir fiyat girin (ör. 2,35).','Enter a valid price (e.g. 2.35).');
+          input.setAttribute('aria-invalid','true');input.focus();input.select();return;
+        }
+        options.push({id:row.dataset.pdOptRow,label:label||name(Number(input.dataset.pdOptPrice)),price,note});
       }
-      if(!api.saveLineOptions(req,line,{priceLabel:draft.priceLabel,priceNote:draft.priceNote,options}))return false;
-      if(rerender){panel.hidden=true;state.focus={requestId:req.id,lineId:line.id,select:false};api.renderDetail();}
-      return true;
+      const draft={priceLabel:form.querySelector('[data-pd-main-label]').value,priceNote:form.querySelector('[data-pd-main-note]').value,options};
+      form.inert=true;save.textContent=L('Kaydediliyor…','Saving…');
+      let result;
+      try{result=await (id?api.promoteOption(req,line,id,draft):api.saveLineOptions(req,line,draft));}
+      catch(_){result='failed';}
+      finally{form.inert=false;save.textContent=L('Kaydet','Save');}
+      if(!panel.isConnected)return;
+      if(result!=='saved'&&result!=='pending'){
+        error.textContent=result==='conflict'?L('Teklif değişti. Güncel fiyatları görmek için pencereyi kapatıp yeniden açın.','This offer changed. Close and reopen to see the latest prices.'):L('Kaydedilemedi. Girişlerinizi kontrol edip tekrar deneyin.','Could not save. Check your entries and try again.');
+        save.focus();return;
+      }
+      // Kaydedilen satır yerinde değişmiş olabilir. İmza aynı görünse bile rozeti yenile.
+      const patched=patchMatrix(host,req,line.id);
+      close();
+      if(patched)host.querySelector(`[data-pd-input="${CSS.escape(line.id)}"]`)?.focus({preventScroll:true});
+      else api.renderDetail();
+      if(result==='pending')toast(L('Kayıt bekliyor. Bağlantı kurulduğunda tekrar denenecek.','Save pending. Will retry when connected.'));
+      else toast(id?L('Ana fiyat güncellendi.','Main price updated.'):L('Fiyat opsiyonları kaydedildi.','Price options saved.'));
     };
-    panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();panel.hidden=true;}};
-    render();panel.hidden=false;playPanel(panel);
-    if(canEdit)panel.querySelector(draft.options.length===1&&!draft.options[0].label?'[data-pd-opt-label="0"]':'[data-pd-main-label]')?.focus();
+    form.onsubmit=event=>{event.preventDefault();submit();};
+    form.oninput=event=>{error.textContent='';event.target.removeAttribute('aria-invalid');};
+    if(add)add.onclick=()=>addRow();
+    form.querySelector('[data-pd-opt-cancel]').onclick=close;
+    panel.oncancel=event=>{event.preventDefault();if(!form.inert)close();};
+    panel.setAttribute('aria-labelledby','pdOptTitle');
+    form.querySelector('.pdPanelHead b').id='pdOptTitle';
+    const options=E.lineOptions(line);
+    options.forEach(addRow);
+    if(canEdit&&!options.length)addRow();
+    const first=form.querySelector('[data-pd-opt-price]');
+    if(canEdit&&first)first.autofocus=true;
+    panel.hidden=false;panel.showModal();playPanel(form);
+    if(canEdit)first?.select();
   }
   function bindMatrixRows(host,req,root=host){
     const api=Q();
@@ -1442,6 +1490,10 @@
     const api=Q();bindMatrixRows(host,req);
     host.querySelector('[data-pd-add-mfr]')?.addEventListener('click',()=>openManufacturerPanel(host,req));
     // Hücre içi rozet/boş hücre düğmeleri kısmi yenilemede yeniden çizildiği için tablo kabında dinlenir.
+    // Blur satırın rozetlerini yeniler. Tıklama tamamlanana kadar giriş odağını koru.
+    host.querySelector('.pdMatrixScroll')?.addEventListener('mousedown',event=>{
+      if(event.target.closest('[data-pd-options]'))event.preventDefault();
+    });
     host.querySelector('.pdMatrixScroll')?.addEventListener('click',event=>{
       const optionButton=event.target.closest('[data-pd-options]');
       if(optionButton){event.preventDefault();const active=document.activeElement;if(active?.classList?.contains('pdCellInput'))commitInput(host,req,active);openOptionsPanel(host,req,lineOf(req,optionButton.dataset.pdOptions));return;}
