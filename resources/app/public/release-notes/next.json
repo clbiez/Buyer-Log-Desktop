@@ -1,14 +1,34 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-21",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "LFL maliyet kıyaslamaları",
+    "en": "LFL cost comparisons"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "LFL’de her dönem için maliyet verisi bulunan siparişlerin adet bazında payını görebilirsiniz.",
+    "en": "LFL shows the share of units with cost data for each period."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "lfl-orders-cost-comparisons",
+      "type": "fix",
+      "module": {
+        "tr": "LFL Analizi",
+        "en": "LFL Analysis"
+      },
+      "title": {
+        "tr": "LFL maliyet kıyaslamaları Siparişler verisini kullanıyor",
+        "en": "LFL cost comparisons use Orders data"
+      },
+      "body": {
+        "tr": "Landed, FOB sonrası maliyet, Integral ve maliyet oranları için LFL artık Siparişler’deki sipariş ve renk bazlı değerleri kullanır. Genel Bakış sorgusunun satır sınırı yüzünden eski sezonların eksik görünmesi düzeltildi. Her dönem için değeri bulunan adetlerin yüzdesini görebilirsiniz.",
+        "en": "LFL now uses Orders values by order and colour for landed, post-FOB, integral and cost rate comparisons. The Overview row limit could previously leave older seasons out of the results. You can see the share of units with a value for each period."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

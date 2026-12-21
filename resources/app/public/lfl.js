@@ -192,10 +192,10 @@
     showFabricDetails:false,
     lflMethod:'fisher',
     // Kıyas alanı: varsayılan FOB; diğer alanlar BLLflCalculationEngine.METRICS'tedir.
-    // cost: Fiyat Maliyet Kontrol (FOB Sonrası) anlık görüntüsünden kurulan sipariş × renk
+    // cost: Siparişler ile ortak FOB Sonrası paketinden kurulan sipariş × renk
     // dizini; yalnız maliyet kaynaklı bir alan seçilince istenir, satırlara yazılmaz.
     metric:window.BLLflCalculationEngine.DEFAULT_METRIC,
-    cost:{status:'idle',index:null,rows:0,fetchedAt:null,error:'',seasons:[],truncated:false},
+    cost:EMPTY_COST(),
     // true: NON-DTR siparişler (Non-DTR üretici listesi, dtrTypeForRow) analizden çıkarılır.
     excludeNonDtr:false,
     breakdown:[...window.BLLflCalculationEngine.DEFAULT_BREAKDOWN],
@@ -3024,26 +3024,60 @@
   }
 
   /* ---- Kıyas alanı (FOB varsayılan · Supp FOB · FOB Sonrası maliyet alanları) ---- */
-  const EMPTY_COST=()=>({status:'idle',index:null,rows:0,fetchedAt:null,error:'',seasons:[],truncated:false});
+  function EMPTY_COST(){return {status:'idle',index:null,rows:0,fetchedAt:null,error:'',source:'',seasons:[]};}
+  function resetCost(){
+    state.cost.controller?.abort();
+    state.cost=EMPTY_COST();
+  }
+  // Ortak yenilemenin FOB sonrası işi LFL'den sonra bitebilir. Gizli sekme
+  // tekrar açılınca okur; önceki istek yeni paketin üzerine yazamaz.
+  window.invalidateLflPostFob=function(visible){
+    if(state.cost.status==='idle')return;
+    resetCost();
+    if(activeMetric().source!=='cost')return;
+    invalidateMetricCaches();
+    if(visible&&state.initialized&&!state.loading)render();
+  };
+  async function readCostSource(signal){
+    const options={cache:'no-store',headers:{Accept:'application/json'},signal};
+    if(window.BLCanAccessArea?.('orders')!==false){
+      const res=await fetch('/api/orders-postfob',options);
+      if(res.status===401||res.status===403)return {...EMPTY_COST(),status:'forbidden'};
+      if(!res.ok)throw new Error(`HTTP ${res.status}`);
+      if(res.status!==204){
+        const pack=await res.json();
+        if(pack.truncated)return {...EMPTY_COST(),status:'truncated'};
+        const index=lflEngine.buildOrdersCostIndex(pack,window.BLPostFobOrders);
+        if(!index)throw new Error(isEn()?'Invalid Orders data.':'Siparişler verisi geçersiz.');
+        return {...EMPTY_COST(),status:index.size?'ready':'empty',source:'orders',index,rows:index.size,fetchedAt:pack.fetchedAt};
+      }
+    }
+    // Siparişler paketi olmayan kullanıcılar için eski, kendi yetkisiyle
+    // korunan kaynak. İki farklı kapsamı karıştırma veya kesik sonuç kullanma.
+    const res=await fetch('/api/postfob/state',options);
+    let next;
+    if(res.status===401||res.status===403)next={...EMPTY_COST(),status:'forbidden'};
+    else{
+      const data=await res.json();
+      if(!res.ok||data.ok===false)throw new Error(norm(isEn()?(data.errorEn||data.error):data.error)||`HTTP ${res.status}`);
+      const snapshot=data.snapshot,rows=Array.isArray(snapshot?.rows)?snapshot.rows:[];
+      if(snapshot?.truncated||(snapshot?.rowLimit>0&&rows.length>=snapshot.rowLimit))return {...EMPTY_COST(),status:'truncated'};
+      next=rows.length
+        ?{...EMPTY_COST(),status:'ready',source:'overview',index:lflEngine.buildCostIndex(rows),rows:rows.length,fetchedAt:snapshot.fetchedAt,seasons:[...new Set(rows.map(row=>norm(row&&row.season)).filter(Boolean))].sort(seasonSort)}
+        :{...EMPTY_COST(),status:'empty'};
+    }
+    return next;
+  }
   async function loadCostIndex(){
     if(state.cost.status==='loading')return;
-    state.cost={...EMPTY_COST(),status:'loading'};renderMetricControl();
+    const controller=new AbortController();
+    state.cost={...EMPTY_COST(),status:'loading',controller};renderMetricControl();
     let next;
-    try{
-      // FOB Sonrası verisi kendi yetkisiyle korunur; LFL bu korumayı aşmaz.
-      const res=await fetch('/api/postfob/state',{cache:'no-store',headers:{Accept:'application/json'}});
-      if(res.status===401||res.status===403)next={...EMPTY_COST(),status:'forbidden'};
-      else{
-        const data=await res.json().catch(()=>({}));
-        if(!res.ok||data.ok===false)throw new Error(norm(isEn()?(data.errorEn||data.error):data.error)||`HTTP ${res.status}`);
-        const snapshot=data.snapshot&&typeof data.snapshot==='object'?data.snapshot:null,rows=snapshot&&Array.isArray(snapshot.rows)?snapshot.rows:[];
-        next=rows.length
-          ?{...EMPTY_COST(),status:'ready',index:lflEngine.buildCostIndex(rows),rows:rows.length,fetchedAt:snapshot.fetchedAt||null,seasons:[...new Set(rows.map(row=>norm(row&&row.season)).filter(Boolean))].sort(seasonSort),truncated:snapshot.truncated===true}
-          :{...EMPTY_COST(),status:'empty'};
-      }
-    }catch(err){next={...EMPTY_COST(),status:'error',error:norm(err&&err.message)};}
+    try{next=await readCostSource(controller.signal);}
+    catch(err){next={...EMPTY_COST(),status:'error',error:norm(err&&err.message)};}
+    if(controller.signal.aborted)return;
     state.cost=next;invalidateMetricCaches();
-    if(state.initialized)render();
+    if(state.initialized&&activeMetric().source==='cost')render();
   }
   /* Supp FOB, LFL Excel'inde yoktur; seçilince sunucu iş kuralıyla (CP/Backlog
      ile aynı) satır sırasına hizalı hesaplar. Durum ASAS yükleme nesnesinde
@@ -3073,7 +3107,7 @@
     const next=lflEngine.normalizeMetric(value);if(next===state.metric)return;
     if(next==='supplierFob'&&state.asas&&state.asas.supplierFob&&state.asas.supplierFob.status==='error')state.asas.supplierFob={status:'idle',error:''};
     // Boş/hatalı maliyet okuması kalıcı değildir: maliyet alanı yeniden seçilince tekrar denenir.
-    if(lflEngine.metricDef(next).source==='cost'&&(state.cost.status==='empty'||state.cost.status==='error'))state.cost=EMPTY_COST();
+    if(lflEngine.metricDef(next).source==='cost'&&['empty','error','truncated'].includes(state.cost.status))state.cost=EMPTY_COST();
     state.metric=next;invalidateMetricCaches();saveFilters();render();
   }
   function setExcludeNonDtr(value){
@@ -3092,15 +3126,17 @@
     return en?'Supp FOB as in CP/Backlog: value applied to the order > License Royalty rule > FOB for DTR. Rows without a matching rule are left out of the comparison.':'Supp FOB, CP/Backlog ile aynı kuralla: siparişe uygulanmış değer > License Royalty kuralı > DTR\'de FOB. Kuralı olmayan satırlar kıyas dışında kalır.';
   }
   function costStatusText(){
-    const cost=state.cost,en=isEn();
+    const cost=state.cost,en=isEn(),T=(tr,eng)=>en?eng:tr;
     if(cost.status==='loading'||cost.status==='idle')return en?'Reading Price Cost Control data…':'Fiyat Maliyet Kontrol verisi okunuyor…';
     if(cost.status==='forbidden')return en?'This field needs access to Overview › Post-FOB Cost; your account cannot read that data.':'Bu alan Genel Bakış › FOB Sonrası Maliyet erişimi gerektirir; hesabınız bu veriyi okuyamıyor.';
-    if(cost.status==='empty')return en?'No Price Cost Control data yet. Query the current and comparison seasons in Overview › Post-FOB Cost, then select this field again.':'Henüz Fiyat Maliyet Kontrol verisi yok. Genel Bakış › FOB Sonrası Maliyet\'te güncel ve kıyas sezonlarını sorgulayıp bu alanı yeniden seçin.';
+    if(cost.status==='empty')return en?'No post-FOB data yet. Refresh Orders and wait for the cost update to finish.':'Henüz FOB sonrası verisi yok. Siparişler’i yenileyip maliyet güncellemesinin tamamlanmasını bekleyin.';
+    if(cost.status==='truncated')return en?'The cost data reached its row limit. Comparison paused to avoid partial results. Refresh Orders or narrow the source filters.':'Maliyet verisi satır sınırına ulaştı. Eksik sonuç vermemek için kıyaslama durduruldu. Siparişler’i yenileyin veya kaynak filtrelerini daraltın.';
     if(cost.status==='error')return (en?'Price Cost Control data could not be read: ':'Fiyat Maliyet Kontrol verisi okunamadı: ')+(cost.error||'—');
-    const seasons=cost.seasons.length?cost.seasons.join(', '):'—';
+    const source=cost.source==='orders'?T('Siparişler','Orders'):T('Genel Bakış','Overview')+' · '+(cost.seasons.join(', ')||'—');
+    const stamp=cost.fetchedAt?' · '+dateTimeShort(cost.fetchedAt):'';
     return en
-      ?`Source: Post-FOB Cost snapshot · ${integer(cost.rows)} rows · seasons ${seasons} · ${dateTimeShort(cost.fetchedAt)}. Matched by order × colour; values are USD.${cost.truncated?' The snapshot hit its row limit, some orders may be missing.':''}`
-      :`Kaynak: FOB Sonrası Maliyet anlık görüntüsü · ${integer(cost.rows)} satır · sezonlar ${seasons} · ${dateTimeShort(cost.fetchedAt)}. Sipariş × renk ile eşlenir; değerler USD'dir.${cost.truncated?' Anlık görüntü satır sınırına ulaştı, bazı siparişler eksik olabilir.':''}`;
+      ?`Source: ${source} · Post-FOB · ${integer(cost.rows)} rows${stamp}. Matched by order × colour, in USD.`
+      :`Kaynak: ${source} · FOB Sonrası · ${integer(cost.rows)} satır${stamp}. Sipariş × renk ile eşlenir, değerler USD'dir.`;
   }
   function renderMetricControl(a=null){
     const select=$('lflMetricSelect'),hint=$('lflMetricHint');
@@ -3121,8 +3157,12 @@
     else if(metric.key==='supplierFob')parts.push(supplierFobStatusText());
     if(metric.mode==='difference')parts.push(isEn()?'Rates are compared as a difference in the same unit (Δ), not as a percentage change.':'Oranlar yüzde değişim olarak değil, aynı birimde fark (Δ) olarak kıyaslanır.');
     if(a&&metric.key!==lflEngine.DEFAULT_METRIC){
-      const fmt=v=>v==null?'—':isEn()?`${Math.round(v)}%`:`%${Math.round(v)}`,current=fmt(metricCoverage(a.currentRows)),compare=fmt(metricCoverage(a.compareRows));
-      parts.push(isEn()?`Quantity with a value: current ${current} · comparison ${compare}; the rest is left out of the comparison.`:`Değeri olan adet: güncel ${current} · kıyas ${compare}; kalanı kıyas dışında kalır.`);
+      const coverage=(season,rows)=>{
+        const v=metricCoverage(rows);
+        return `${season} ${v==null?'—':isEn()?`${Math.round(v)}%`:`%${Math.round(v)}`}`;
+      };
+      const periods=[coverage(a.currentSeason,a.currentRows),coverage(a.compareSeason,a.compareRows),...(a.chain||[]).map(step=>coverage(step.season,step.rows))].join(' · ');
+      parts.push(isEn()?`Quantity with a value: ${periods}. Other units are excluded.`:`Değeri olan adet: ${periods}. Kalan adetler kıyas dışında kalır.`);
     }
     hint.textContent=parts.join(' ');hint.hidden=!parts.length;
   }
@@ -3140,7 +3180,9 @@
     updateAllFilterButtons();
     renderPeriodStrip();
     if(state.metric==='supplierFob'&&state.serverRows.length&&state.asas&&state.asas.supplierFob&&state.asas.supplierFob.status==='idle')void loadSupplierFob();
-    if(activeMetric().source==='cost'&&state.cost.status==='idle')void loadCostIndex();
+    if(state.serverRows.length&&(!document.body?.dataset?.activeTab||document.body.dataset.activeTab==='lfl')){
+      if(activeMetric().source==='cost'&&state.cost.status==='idle')void loadCostIndex();
+    }
     renderMetricControl();
     if(!state.rows.length){$('lflContent').hidden=true;$('lflEmpty').hidden=false;updatePortfolioAccessButtons(null);renderSource();return;}
     $('lflContent').hidden=false;$('lflEmpty').hidden=true;
@@ -3252,8 +3294,7 @@
     const preserved=options.preserveOnError?{serverRows:state.serverRows,rows:state.rows,meta:state.meta,source:state.source,loadedAt:state.loadedAt,trialRows:state.trial.rows,asas:state.asas}:null;
     state.loading=true;const btn=$('lflRefreshBtn'),old=btn?.innerHTML;if(btn){btn.disabled=true;btn.innerHTML='<span>'+(isEn()?'Refreshing…':'Yenileniyor…')+'</span>';}
     analysisDatasetRevision+=1;lflAnalysisCache.clear();lflScenarioCache.clear();
-    // FOB Sonrası anlık görüntüsü bu arada değişmiş olabilir: maliyet alanı seçiliyse yeniden okunur.
-    if(state.cost.status!=='loading')state.cost=EMPTY_COST();ROW_META_CACHE=new WeakMap();
+    resetCost();ROW_META_CACHE=new WeakMap();
     if(state.initialized&&!state.serverRows.length)setLoadingView(true);
     try{
       if(window.BLFX&&BLFX.load)await BLFX.load();

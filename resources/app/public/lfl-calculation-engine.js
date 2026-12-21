@@ -67,6 +67,24 @@
       return values.get(`${order}|${colourMatchKey(row&&row.colourCode)}`)||orderValues.get(order)||null;
     }};
   }
+  /* Siparişler paketi zaten sipariş × renk düzeyinde ağırlıklandırılmıştır.
+     Özellikle postFob yalnız iki fiyatı da olan satırlardan hesaplanır.
+     LFL için gereken sütunları al, paketin geri kalanını bellekte tutma. */
+  function buildOrdersCostIndex(pack,view){
+    if(!view.isPack(pack)||pack.values.length!==pack.keys.length*pack.fields.length)return null;
+    const width=pack.fields.length,qty=pack.fields.indexOf('qty');
+    const columns=METRICS.filter(m=>m.source==='cost').map(m=>[m.key,pack.fields.indexOf(m.key)]);
+    if(qty<0||columns.some(([,offset])=>offset<0))return null;
+    const values=new Map();
+    pack.keys.forEach((key,i)=>{
+      const base=i*width;
+      if(!(pack.values[base+qty]>0))return;
+      const item={};
+      for(const [name,offset] of columns)item[name]=pack.values[base+offset];
+      values.set(key,item);
+    });
+    return {size:values.size,lookup:row=>values.get(view.lineKey(row.orderCode,row.colourCode))||null};
+  }
   /* Seçili kıyas alanının satırdaki birim değeri (null = bu satırda değer yok). */
   function metricValue(row,key,costIndex){
     const metric=metricDef(key);if(!row||typeof row!=='object')return null;
@@ -74,7 +92,7 @@
     // İş kuralı Supp FOB'u (CP/Backlog ile aynı: override > kural > DTR'de FOB; /api/lfl/supplier-fob)
     // önce gelir; yoksa kaynakta Supp FOB sütunu varsa o değer kullanılır.
     if(metric.key==='supplierFob'){const system=finite(row.systemSupplierFob);if(system!=null&&system>0)return system;return row.fobIsSupplier?finite(row.fob):finite(row.supplierFob);}
-    if(metric.source==='cost'){const found=costIndex&&typeof costIndex.lookup==='function'?costIndex.lookup(row):null;return found?finite(found[metric.key]):null;}
+    if(metric.source==='cost'&&!row.isTrial){const found=costIndex&&typeof costIndex.lookup==='function'?costIndex.lookup(row):null;return found?finite(found[metric.key]):null;}
     return null;
   }
   /* Excel ROUND / hücre gösterimiyle aynı yuvarlama: Excel değeri 15 anlamlı haneyle tutar ve
@@ -223,5 +241,5 @@
         :'Geçerli kayıt: FOB > 0 ve adet > 0. Türkiye TRY, diğer ülkeler USD; para birimleri birlikte ortalanmaz. Değişim = (güncel/kıyas - 1)*100; iyileşme ters işaretlidir. Genel değişim varsayılan olarak Fisher LFL ile hesaplanır (ortak çiftlerde güncel ve kıyas adet karmalı fiyat endekslerinin geometrik ortalaması; ürün karması kayması işareti çeviremez); her dönemin kendi adet karmasıyla ağırlıklı ortalama da raporlanır. Para birimi değişimleri güncel karşılaştırılabilir adetle birleştirilir. Varsayılan dönem: Buyer Log sezon kurallarına göre son sezon ve aynı önekli önceki sezon. Kıyas sezonu yoksa dönem sorulur; aynı sezon kendisiyle karşılaştırılmaz.'
     ].join('\n');
   }
-  return {DEFAULT_BREAKDOWN,METRICS,DEFAULT_METRIC,metricDef,normalizeMetric,buildCostIndex,metricValue,metricValueValid,excelRound,metricCurrency,countryKey,isTurkeyCountry,currencyForRow,summary,metricBetween,comparablePeriodRows,comparableChanges,fisherDetail,fisherDetailFromSummaries,fisherChange,aiKnowledge};
+  return {DEFAULT_BREAKDOWN,METRICS,DEFAULT_METRIC,metricDef,normalizeMetric,buildCostIndex,buildOrdersCostIndex,metricValue,metricValueValid,excelRound,metricCurrency,countryKey,isTurkeyCountry,currencyForRow,summary,metricBetween,comparablePeriodRows,comparableChanges,fisherDetail,fisherDetailFromSummaries,fisherChange,aiKnowledge};
 });
