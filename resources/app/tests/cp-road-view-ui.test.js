@@ -254,7 +254,7 @@ test('system dates follow the row stage from the table Status; the original Ex-F
   assert.match(view, /let stage='';try\{stage=adapter\.stage\?\.\(lane\.row\)\|\|'';\}catch\(_\)\{stage='';\}/);
   assert.match(view, /calendar:tpl\.shiftToWorkday\?lane\.scope\.calendar:null,stage\}\);/);
   assert.match(view, /m\.status==='overdue'\?L\('Gerçekleşmedi · tarih geçti','Not happened · date passed'\)/);
-  assert.match(view, /const ring=hollow\|\|\(m\.source==='system'&&m\.status==='overdue'\);/);
+  assert.match(view, /const ring=hollow\|\|\(m\.source==='system'&&m\.status!=='done'\);/);
   assert.match(view, /L\(`Ex-F\. revize \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`,`Ex-F\. revised \$\{signed\(s\.exShift\)\} \$\{dayUnit\(\)\}`\)/);
   assert.match(view, /if\(source==='original'\)return L\('Original Ex-Factory','Original Ex-Factory'\);/);
   assert.match(view, /parts\.push\(targetName\(m\)\+' '\+fmt\(m\.target\.date\)/);

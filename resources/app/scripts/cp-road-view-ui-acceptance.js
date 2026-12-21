@@ -494,6 +494,39 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
     await page.screenshot({path:shot.replace(/\.png$/,'-editor.png'),clip:{x,y,width:Math.min(1600-x,Math.max(lane.x+lane.width,pb.x+pb.width)-x+16),height:Math.max(lane.y+lane.height,pb.y+pb.height)-y+16}});
     await page.keyboard.press('Escape');await closed();
   }
+  // Saha: Retail altı gün önce, antrepo 17 gün sonra. Yalnız demo satırını bellekte değiştir.
+  const sample=await page.evaluate(()=>{
+    const row=tableRangeVisibleRows('cp')[0],today=BLCpRoad.isoDate(new Date());
+    Object.assign(row,{STATUS:'In Transit',_logisticSegments:[],'Retail Date':BLCpRoad.addDays(today,-6),
+      'Ant. Arrival':BLCpRoad.addDays(today,17),'In-Store (Model Budget)':BLCpRoad.addDays(today,8)});
+    BLCpRoadView.schedule();
+    return lineKeyOfRow(row);
+  });
+  const sampleLane=page.locator(laneSel(sample)),retail=sampleLane.locator('[data-road-node="retail"]');
+  await sampleLane.locator('[data-road-node="arrival"][title*="(+23 d)"].is-planned.is-target').waitFor();
+  assert.match(await retail.getAttribute('title'),/^Retail · Past target · /);
+  assert.equal(await retail.getAttribute('aria-label'),await retail.getAttribute('title'));
+  assert.ok(await sampleLane.locator('[data-road-node="retail"].is-overdue.is-late.is-target').count());
+  assert.equal(await sampleLane.locator('.cpRoadSeg.is-p-sales.is-done').count(),0);
+  assert.match(await sampleLane.locator('.cpRoadResult').innerText(),/overdue.*Retail/s);
+  await retail.press('Enter');
+  await page.waitForSelector(popSel+' .cpRoadPopLine');
+  assert.match(await page.locator(popSel).innerText(),/Past target.*Warehouse entry does not confirm/s);
+  // Açık bilgi kutusu da yenilenir. Antrepo girişi Retail ya da MB gerçekleşmesi sayılmaz.
+  await page.evaluate(()=>{
+    const row=tableRangeVisibleRows('cp')[0],today=BLCpRoad.isoDate(new Date());
+    const entry=BLCpRoad.addDays(today,-9);
+    Object.assign(row,{STATUS:'Depoda',_logisticSegments:[{kind:'partial',partialNo:1,status:'Depoda',quantity:10,entry}],
+      'In-Store (Model Budget)':BLCpRoad.addDays(today,-1)});
+    BLCpRoadView.schedule();
+  });
+  await page.locator(popSel+' .cpRoadPopLine').filter({hasText:'completion unconfirmed'}).waitFor();
+  await page.keyboard.press('Escape');await closed();
+  await page.evaluate(()=>applyLanguage('tr'));
+  await sampleLane.locator('[data-road-node="retail"].is-unconfirmed[title*="doğrulanmadı"]').waitFor();
+  assert.ok(await sampleLane.locator('[data-road-node="arrival"].is-done[title*="−3 g"]').count(),'antrepo için tahmin yerine gerçek giriş tarihi');
+  assert.ok(await sampleLane.locator('[data-road-node="inStore"].is-unconfirmed.is-target').count());
+  assert.match(await sampleLane.locator('.cpRoadResult').innerText(),/Doğrulanmadı/);
   // Rapor açılınca Yol kapanır; tablo geri gelir.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>!window.BLCpRoadView.isActive()&&window.BLTableReportInline.isActive('cp'));
