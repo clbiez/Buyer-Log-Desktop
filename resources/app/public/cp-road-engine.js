@@ -154,7 +154,11 @@
       if (!iso) err('MILESTONE_DATE_INVALID', `${label.tr} tarihi geçersiz.`, `${label.en} date is invalid.`);
       return iso;
     };
+    // Tek tarihli eski taşlarda date gerçekleşen günü tutar. Aralık eklendiğinde
+    // aynı alan bitiştir. Kapanış ve kayıp zamanın date / until biçimi değişmez.
+    const start = item.type === 'period' ? '' : dateField('start', { tr: 'Başlangıç', en: 'Start' });
     const date = dateField('date', { tr: 'Gerçekleşen', en: 'Actual' });
+    if (start && date && date < start) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
     const target = item.type === 'period' ? '' : dateField('target', { tr: 'Hedef', en: 'Target' });
     const until = item.type === 'period' ? dateField('until', { tr: 'Bitiş', en: 'End' }) : '';
     const status = text(raw.status, 12);
@@ -165,6 +169,7 @@
     if (process && !(BY_ID[process] && BY_ID[process].type !== 'period')) err('MILESTONE_PROCESS_INVALID', 'Kayıp zamanın süreci geçersiz.', 'The process of the lost time is not valid.');
     if (status && !STATUSES[item.type].includes(status)) err('MILESTONE_STATUS_INVALID', 'Durum bu kilometre taşı için geçersiz.', 'Status is not valid for this milestone.');
     if ((status === 'done' || status === 'failed') && !date) err('MILESTONE_DATE_REQUIRED', 'Onay, red, geçti ya da kaldı için tarih girin.', 'Enter a date for an approval, rejection, pass or fail.');
+    if (start && date && status === 'open') err('MILESTONE_OPEN_END', 'Bekleyen süreçte bitişi boş bırakın veya sonucu seçin.', 'Leave End blank for a pending process or select its outcome.');
     if (item.type === 'period' && item.lost) {
       if (!(date && until) && (date || until || process || note)) err('MILESTONE_PERIOD_INCOMPLETE', 'Kayıp zaman için başlangıç ve bitiş girin.', 'Enter a start and an end for the lost time.');
       if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
@@ -174,8 +179,9 @@
       if (date && until && until < date) err('MILESTONE_PERIOD_ORDER', 'Bitiş başlangıçtan önce olamaz.', 'The end cannot be before the start.');
       if (date && until && diffDays(until, date) > 120) err('MILESTONE_PERIOD_LONG', 'Kapanış en çok 120 gün olabilir.', 'A closure can last at most 120 days.');
     }
-    if (item.custom && (date || target || status || note) && !label) err('MILESTONE_LABEL_REQUIRED', 'Diğer olay için kısa bir ad girin.', 'Enter a short name for the other event.');
+    if (item.custom && (start || date || target || status || note) && !label) err('MILESTONE_LABEL_REQUIRED', 'Diğer olay için kısa bir ad girin.', 'Enter a short name for the other event.');
     if (errors.length) return { ok: false, value: null, errors };
+    if (start) value.start = start;
     if (date) value.date = date;
     if (until) value.until = until;
     if (target) value.target = target;
@@ -183,7 +189,7 @@
     if (note) value.note = note;
     if (label) value.label = label;
     if (process) value.process = process;
-    if (!value.date && !value.target && !value.status && !value.note) return { ok: true, value: null, errors };
+    if (!value.start && !value.date && !value.target && !value.status && !value.note) return { ok: true, value: null, errors };
     return { ok: true, value, errors };
   }
 
@@ -208,8 +214,11 @@
     if (byName) out.byName = byName;
     if (at && Number.isFinite(Date.parse(at))) out.at = at;
     if (Array.isArray(raw && raw.history)) {
-      const history = raw.history.map(item => ({ status: text(item && item.status, 12), date: isoDate(item && item.date), note: text(item && item.note, LIMITS.note), byName: text(item && item.byName, 120), at: text(item && item.at, 40) }))
-        .filter(item => item.status || item.date || item.note).slice(-LIMITS.history);
+      const history = raw.history.map(item => {
+        const start = isoDate(item && item.start);
+        return { ...(start ? { start } : {}), status: text(item && item.status, 12), date: isoDate(item && item.date), note: text(item && item.note, LIMITS.note), byName: text(item && item.byName, 120), at: text(item && item.at, 40) };
+      })
+        .filter(item => item.start || item.status || item.date || item.note).slice(-LIMITS.history);
       if (history.length) out.history = history;
     }
     return out;
@@ -228,8 +237,8 @@
     if (byName) out.byName = byName;
     out.at = text(nowIso, 40);
     let history = prev && Array.isArray(prev.history) ? prev.history.slice() : [];
-    const changed = prev && (prev.status || prev.date) && (prev.status !== value.status || prev.date !== value.date);
-    if (changed) history.push({ status: prev.status || '', date: prev.date || '', note: prev.note || '', byName: prev.byName || '', at: prev.at || '' });
+    const changed = prev && (prev.start || prev.status || prev.date) && (prev.start !== value.start || prev.status !== value.status || prev.date !== value.date);
+    if (changed) history.push({ ...(prev.start ? { start: prev.start } : {}), status: prev.status || '', date: prev.date || '', note: prev.note || '', byName: prev.byName || '', at: prev.at || '' });
     history = history.slice(-LIMITS.history);
     if (history.length) out.history = history;
     return out;
@@ -328,9 +337,13 @@
     }
     milestones.push(...checklistMilestones(source.checklists, facts, template, calendar, today));
     settleUntracked(milestones);
-    const dated = milestones.filter(m => m.date || (m.target && m.target.date));
+
     const points = [];
-    for (const m of dated) { if (m.date) points.push(m.date); if (m.target && m.target.date) points.push(m.target.date); }
+    for (const m of milestones) {
+      if (m.date) points.push(m.date);
+      if (m.target && m.target.date) points.push(m.target.date);
+      if (m.interval) points.push(m.interval.from, m.interval.to);
+    }
     for (const p of periods) points.push(p.from, p.to);
     if (facts.originalExFactory) points.push(facts.originalExFactory);
     if (today) points.push(today);
@@ -441,11 +454,22 @@
     return out;
   }
 
+  // Yalnız açıkça girilen başlangıç paralel yol oluşturur. Hedef geçerse
+  // bekleme süresi bugüne kadar uzar, otomatik onay veya kayıp zaman yazılmaz.
+  function processInterval(from, end, target, today) {
+    const now = today || from;
+    const latest = now > from ? now : from;
+    const to = end || (target && target.date > latest ? target.date : latest);
+    const elapsed = Math.max(0, diffDays(now < to ? now : to, from));
+    return { from, to, elapsed, remaining: diffDays(to, from) - elapsed, closed: !!end };
+  }
+
   function trackedMilestone(item, entry, evidence, target, today) {
     const base = { id: item.id, phase: item.phase, type: item.type, editable: item.editable, label: entry && entry.label || '', target, note: '', byName: '', at: '', history: [] };
-    if (entry && (entry.date || entry.status || entry.note)) {
+    if (entry && (entry.start || entry.date || entry.status || entry.note)) {
       const status = entry.status || (entry.date ? 'done' : 'open');
       const date = entry.date || '';
+      if (entry.start) base.interval = processInterval(entry.start, date, target, today);
       return finish({ ...base, source: 'manual', date, status, note: entry.note || '', byName: entry.byName || '', at: entry.at || '', history: entry.history || [] }, today);
     }
     if (evidence) {

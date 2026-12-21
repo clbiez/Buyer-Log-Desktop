@@ -14364,6 +14364,16 @@ html[data-ui-system="manifest"] .cpRoadHint {font-size:var(--ui-font-2xs) !impor
 }
 html[data-ui-system="manifest"] .cpRoadZoom .tbtn[aria-pressed="true"] {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
+html[data-ui-system="manifest"] .cpRoadLegend .is-elapsed i {background:var(--ui-chart-3) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadPart.is-elapsed,html[data-ui-system="manifest"] .cpRoadEnd {background:var(--ui-accent) !important
+}
+html[data-ui-system="manifest"] .cpFlowSeg.cpRoadPart.is-next {color:var(--ui-accent) !important
+}
+html[data-ui-system="manifest"] .cpRoadIntervalAxis.is-late .cpRoadEnd:not(.is-start) {background:var(--ui-danger) !important
+}
+html[data-ui-system="manifest"] .cpRoadEnd::after {background:var(--ui-surface) !important
+}
 html[data-ui-system="manifest"] .cpRoadRange {background:color-mix(in srgb,var(--ui-accent) 14%,transparent) !important
 }
 html[data-ui-system="manifest"] .cpRoadRange::before,html[data-ui-system="manifest"] .cpRoadRange::after {background:var(--ui-accent) !important

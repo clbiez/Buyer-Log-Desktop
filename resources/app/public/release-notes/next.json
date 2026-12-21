@@ -1,14 +1,53 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "",
+  "publishedAt": "2026-12-21",
   "bootstrapVisual": false,
   "title": {
-    "tr": "",
-    "en": ""
+    "tr": "Yol görünümünde paralel süreçler",
+    "en": "Parallel processes in Road view"
   },
   "summary": {
-    "tr": "",
-    "en": ""
+    "tr": "Onay sürelerini ayrı çizgilerde izleyin. Ana yol her gün kendiliğinden ilerler.",
+    "en": "Track approval times on separate lines. The main road advances automatically each day."
   },
-  "changes": []
+  "changes": [
+    {
+      "id": "road-process-intervals",
+      "type": "feature",
+      "module": {
+        "tr": "CP Tracker · Siparişler",
+        "en": "CP Tracker · Orders"
+      },
+      "title": {
+        "tr": "Başlangıç ve bitişle süreç süresini izleyin",
+        "en": "Track process duration with Start and End"
+      },
+      "body": {
+        "tr": "CP Tracker’da PPS gibi bir sürece başlangıç girin. Bitişi boş bırakırsanız alt çizgi hedefe kadar kesik uzanır. Hedef geçtiğinde gecikme günlerini, bitiş girildiğinde gerçekleşen süreyi görürsünüz. Siparişler’de aynı çizgileri salt okunur izleyebilirsiniz.",
+        "en": "Enter a start date for a process such as PPS in CP Tracker. Leave End blank to see a dashed line to the target. The line shows overdue days after the target passes and the actual duration once you enter End. The same lines are available in read-only mode in Orders."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "road-elapsed-time",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker · Siparişler",
+        "en": "CP Tracker · Orders"
+      },
+      "title": {
+        "tr": "Ana çizgi geçen zamanı gösterir",
+        "en": "The main road shows elapsed time"
+      },
+      "body": {
+        "tr": "PPS onayı artık OPD’den onay tarihine kadar bir çizgi oluşturmaz. Ana yol bugüne kadar dolu, ileri tarihlerde noktalı görünür. Kilometre taşları kendi durumlarını korur.",
+        "en": "PPS approval no longer draws a line from OPD to the approval date. The main road is solid up to today and dotted in the future. Each milestone keeps its own status."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    }
+  ]
 }

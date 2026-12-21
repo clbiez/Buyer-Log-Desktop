@@ -462,3 +462,39 @@ test('original Ex-Factory extends the axis even without a current date and never
   assert.equal(road.milestones.length,0);
   assert.deepEqual(road.summary.overdue,[]);
 });
+
+test('an optional process start is kept independently from the actual end and target', () => {
+  for (const id of R.MANUAL_IDS.filter(id=>R.BY_ID[id].type!=='period')) {
+    const start={start:'2026-12-03',...(R.BY_ID[id].custom?{label:'Test'}:{})};
+    assert.deepEqual(R.normalizeEntries({[id]: start})[id], start);
+    assert.equal(R.validateEntry(id,{...start,start:'2026-02-29'}).ok,false);
+    assert.equal(R.validateEntry(id,{...start,date:'2026-12-02'}).ok,false);
+    assert.equal(R.validateEntry(id,{...start,status:'done'}).ok,false);
+  }
+  assert.equal(R.validateEntry('custom1',{start:'2026-12-03'}).ok,false);
+  assert.deepEqual(R.validateEntry('pps',{date:'2026-12-04'}).value,{date:'2026-12-04'});
+  assert.equal(R.validateEntry('pps',{start:'2026-12-03',date:'2026-12-03'}).ok,true);
+});
+
+test('parallel processes have independent elapsed, forecast and actual times; no inferred OPD start', () => {
+  const today='2026-12-10',start='2026-12-03';
+  const build=(pps,day=today)=>R.buildRoad({today:day,facts:{opd:'2026-12-06',exFactory:'2026-12-21'},
+    template:{items:{pps:{anchor:'exFactory',offset:-6}},shiftToWorkday:false},entries:{pps,ld:{start:'2026-12-08'}}});
+  const road=build({start}),at=(r,id='pps')=>r.milestones.find(m=>m.id===id);
+  assert.equal(road.span.min,start);
+  assert.equal(at(road).status,'open');
+  assert.deepEqual(at(road).interval,{from:start,to:'2026-12-15',elapsed:7,remaining:5,closed:false});
+  assert.deepEqual(at(road,'ld').interval,{from:'2026-12-08',to:today,elapsed:2,remaining:0,closed:false});
+  assert.equal(road.summary.lostDays,0);
+  assert.equal(at(build({date:today})).interval,undefined);
+  const late=at(build({start,target:'2026-12-05'}));
+  assert.equal(late.overdue,true);
+  assert.deepEqual(late.interval,{from:start,to:today,elapsed:7,remaining:0,closed:false});
+  assert.equal(at(build({start},'2026-12-16')).interval.elapsed,13);
+  assert.equal(at(build({start},'2026-12-16')).status,'open');
+  const closed=at(build({start,date:'2026-12-07'}));
+  assert.deepEqual(closed.interval,{from:start,to:'2026-12-07',elapsed:4,remaining:0,closed:true});
+  assert.equal(closed.status,'done');
+  assert.equal(at(build({start,date:start,status:'failed'})).interval.elapsed,0);
+  assert.equal(at(build({start:'2026-12-13'})).interval.elapsed,0);
+});
