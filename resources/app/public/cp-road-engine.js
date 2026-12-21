@@ -332,6 +332,7 @@
     const points = [];
     for (const m of dated) { if (m.date) points.push(m.date); if (m.target && m.target.date) points.push(m.target.date); }
     for (const p of periods) points.push(p.from, p.to);
+    if (facts.originalExFactory) points.push(facts.originalExFactory);
     if (today) points.push(today);
     points.sort();
     const summary = summarize(milestones, facts, today, entries);
@@ -516,6 +517,22 @@
     return total;
   }
 
+  // Yol sürelerinde başlangıç anından itibaren geçen günler sayılır. Aynı gün
+  // birden çok takvimde kapalı olsa bile iş günlerinden yalnız bir kez düşer.
+  function measureDays(start, end, isOff, periods = [], includeFirst = false) {
+    const a = ordinal(start), b = ordinal(end);
+    if (a == null || b == null) return null;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    const first = includeFirst ? lo : lo + 1, total = hi - first + 1;
+    const closure = periods.find(p => p.kind === 'closure');
+    let off = 0;
+    for (let day = first; day <= hi; day++) {
+      const iso = fromOrdinal(day);
+      if (isOff(iso) || (closure && iso >= closure.from && iso <= closure.to)) off++;
+    }
+    return {from: fromOrdinal(lo), to: fromOrdinal(hi), total, off, working: total - off};
+  }
+
   /* ---------- tatil / kapanış bantları ----------
      dayInfo(iso) → null | {level:'holiday'|'closure'|'weekly', label}
      Haftalık tatil bant çizmez (her hafta tekrar eden gürültü); yalnız hedef kaydırmada sayılır.
@@ -545,6 +562,6 @@
     MANUAL_IDS, CUSTOM_IDS, LOST_IDS, CATALOG, BY_ID, STATUSES, STATUS_LABELS, ANCHORS, TEMPLATE_IDS, DEFAULT_TEMPLATE, LIMITS,
     isoDate, ordinal, fromOrdinal, addDays, diffDays,
     statusLabel, entryLabel, validateEntry, normalizeEntries, stampEntry,
-    validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands,
+    validateTemplate, normalizeTemplate, targetFor, ruleTarget, checklistRule, stageReached, buildRoad, offBands, measureDays,
   });
 });

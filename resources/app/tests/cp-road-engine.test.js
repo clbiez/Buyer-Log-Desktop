@@ -438,3 +438,27 @@ test('lost time on the road: kind, process and days per range; the summary count
   // Kayıp zaman yolun zaman aralığına girer.
   assert.equal(road.span.min, '2026-11-02');
 });
+
+test('road ruler counts elapsed days in either direction; overlapping days off count once', () => {
+  const from = '2026-12-30', to = '2027-01-04';
+  const off = day => ['2026-12-30', '2027-01-01', '2027-01-03'].includes(day);
+  const periods = [
+    { kind: 'closure', from: '2026-12-31', to: '2027-01-01' },
+    { kind: 'lost', from: '2027-01-02', to: '2027-01-04' },
+  ];
+  for (const [a, b] of [[from,to],[to,from]]) {
+    assert.deepEqual(R.measureDays(a,b,off,periods), {from,to,total:5,off:3,working:2});
+    assert.deepEqual(R.measureDays(a,b,off,periods,true), {from,to,total:6,off:4,working:2});
+  }
+  assert.equal(R.measureDays(from,from,off).total,0);
+  assert.equal(R.measureDays(from,from,off,[],true).off,1);
+  assert.equal(R.measureDays('2028-02-28','2028-03-01',()=>false).working,2);
+  assert.equal(R.measureDays('2026-02-29',to,off),null);
+});
+
+test('original Ex-Factory extends the axis even without a current date and never completes a step', () => {
+  const road = R.buildRoad({today:'2026-12-20',facts:{originalExFactory:'2026-08-02'},template:{items:{}}});
+  assert.equal(road.span.min,'2026-08-02');
+  assert.equal(road.milestones.length,0);
+  assert.deepEqual(road.summary.overdue,[]);
+});

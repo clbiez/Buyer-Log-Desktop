@@ -67,6 +67,44 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "road-date-ruler",
+      "type": "feature",
+      "module": {
+        "tr": "CP Tracker · Siparişler",
+        "en": "CP Tracker · Orders"
+      },
+      "title": {
+        "tr": "Yol üzerinde iş günlerini ölçün",
+        "en": "Measure working days in Road view"
+      },
+      "body": {
+        "tr": "Cetveli açıp aynı sipariş satırında iki noktaya tıklayın veya sürükleyin. Toplam gün, tatil ve iş günü sayılarını görün. Başlangıç gününü sayabilir ve üretim takvimine Türkiye resmî tatillerini ekleyebilirsiniz. Çakışan tatil ve kapanışlar tek gün sayılır.",
+        "en": "Open the ruler and click two points or drag along one order to see total days, days off and working days. You can include the start date and add Turkish public holidays to the production calendar. Overlapping holidays and closures count only once."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "road-original-and-labels",
+      "type": "fix",
+      "module": {
+        "tr": "CP Tracker · Siparişler",
+        "en": "CP Tracker · Orders"
+      },
+      "title": {
+        "tr": "Çakışan tarihler ayrı satırlarda görünür",
+        "en": "Overlapping dates stay visible on separate lines"
+      },
+      "body": {
+        "tr": "Orijinal Ex-Factory tarihi yolda ayrı bir işaretle gösterilir. Güncel tarihle aynı olsa bile iki etiket de okunabilir. Sığmayan süreç adları ve süreler ek satırlara taşınır.",
+        "en": "The original Ex-Factory date has its own marker. Both labels stay visible even when the dates coincide. Process names and durations move to extra lines when space is tight."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

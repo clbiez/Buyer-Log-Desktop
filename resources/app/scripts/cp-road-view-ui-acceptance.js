@@ -479,6 +479,7 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.equal(en.exit,'Back to table view');assert.equal(en.head,'Order · style');assert.match(en.hint,/Click a milestone/);
   assert.deepEqual(en.legend,['Production','After Ex-F.']);
   assert.equal(en.cols,'Columns');assert.equal(en.status,'Status');
+  assert.equal(await page.locator('[data-road-ruler]').innerText(),'Ruler');
   await page.click('[data-road-zoom-value="fit"]');
   if(shot){
     await page.evaluate(()=>{applyLanguage('tr');document.querySelector('[data-cp-road-view]')?.scrollTo(0,0);});
@@ -527,6 +528,89 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   assert.ok(await sampleLane.locator('[data-road-node="arrival"].is-done[title*="−3 g"]').count(),'antrepo için tahmin yerine gerçek giriş tarihi');
   assert.ok(await sampleLane.locator('[data-road-node="inStore"].is-unconfirmed.is-target').count());
   assert.match(await sampleLane.locator('.cpRoadResult').innerText(),/Doğrulanmadı/);
+  // Eş tarihli hedefler ve referans tarih, kendi etiketlerini korur.
+  const setOriginal=async offset=>{
+    const at=await page.evaluate(({sample,offset})=>{
+      const row=tableRangeVisibleRows('cp').find(row=>lineKeyOfRow(row)===sample);
+      row.Country='India';
+      row['Original Ex-factory']=BLCpRoad.addDays(row['Ex-factory'],offset);
+      BLCpRoadView.schedule();
+      return BLCpRoad.ordinal(row['Original Ex-factory']);
+    },{sample,offset});
+    assert.ok(at);
+    await sampleLane.locator(`[data-road-original][data-road-at="${at}"]`).waitFor();
+  };
+  await page.locator('[data-road-zoom-value="fit"]').click();
+  await setOriginal(0);
+  const originalLabel=sampleLane.locator('[data-road-label="originalExFactory"]');
+  const currentLabel=sampleLane.locator('[data-road-label="exFactory"]');
+  assert.match(await originalLabel.innerText(),/Orijinal Ex-F\./);
+  assert.equal(await originalLabel.getAttribute('data-road-at'),await currentLabel.getAttribute('data-road-at'));
+  const checkLabels=async()=>{
+    await sampleLane.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const issues=await sampleLane.evaluate(el=>{
+      const area=el.querySelector('.cpRoadTimeline').getBoundingClientRect(),out=[];
+      const labels=[...el.querySelectorAll('.cpRoadLabelRows > span')];
+      if(el.querySelectorAll('[data-road-node],[data-road-original]').length!==el.querySelectorAll('[data-road-label]').length)out.push('missing label');
+      const rects=labels.map(label=>label.getBoundingClientRect());
+      rects.forEach((r,i)=>{
+        if(!r.width||!r.height||r.left<area.left-1||r.right>area.right+1||labels[i].scrollWidth>labels[i].clientWidth+1)out.push('overflow '+labels[i].innerText);
+        rects.slice(0,i).forEach((b,j)=>{
+          if(Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1&&Math.min(r.right,b.right)-Math.max(r.left,b.left)>1)out.push(labels[i].innerText+' / '+labels[j].innerText);
+        });
+      });
+      return out;
+    });
+    assert.deepEqual(issues,[]);
+  };
+  await checkLabels();
+  await originalLabel.click();
+  assert.equal(await page.locator(popSel).count(),0);
+  await currentLabel.click();
+  await page.waitForSelector(popSel);
+  await page.keyboard.press('Escape');await closed();
+  await setOriginal(-7);
+  await page.locator('[data-road-ruler]').click();
+  const rangeSummary=page.locator('[data-range-summary]');
+  await originalLabel.click();
+  assert.match(await rangeSummary.innerText(),/Bitiş/);
+  await currentLabel.click();
+  assert.match(await rangeSummary.innerText(),/Toplam 7 gün · \d+ tatil günü · \d+ iş günü/);
+  await page.locator('[data-range-first]').check();
+  assert.match(await rangeSummary.innerText(),/Toplam 8 gün/);
+  // Seçim, dar ekrana ve takvim güncellemelerine uyum sağlar.
+  const normalSize=page.viewportSize();
+  await page.setViewportSize({width:1060,height:790});
+  await checkLabels();
+  await page.locator('[data-range-tr]').uncheck();
+  const oldCalendar=await page.evaluate(sample=>{
+    const cal=BLProductionCalendarRuntime,row=tableRangeVisibleRows('cp').find(row=>lineKeyOfRow(row)===sample);
+    const saved=cal.settings(),country=cal.rowCountry(row,'cp');
+    cal.setSettings({closures:[{country,from:row['Original Ex-factory'],to:BLCpRoad.isoDate(row['Ex-factory'])}]});
+    return saved;
+  },sample);
+  await page.waitForFunction(()=>document.querySelector('[data-range-summary]').textContent.includes('8 tatil günü · 0 iş günü'));
+  await checkLabels();
+  await page.evaluate(saved=>BLProductionCalendarRuntime.setSettings(saved),oldCalendar);
+  await page.setViewportSize(normalSize);
+  await page.locator('[data-clear-range]').click();
+  assert.equal(await page.locator('.cpRoadRange').count(),0);
+  await checkLabels();
+  const rulerBox=await sampleLane.locator('[data-road-track]').boundingBox();
+  await page.mouse.move(rulerBox.x+rulerBox.width*.7,rulerBox.y+19);
+  await page.mouse.down();
+  await page.mouse.move(rulerBox.x+rulerBox.width*.4,rulerBox.y+19,{steps:5});
+  await page.mouse.up();
+  const counts=(await rangeSummary.innerText()).match(/Toplam (\d+) gün · (\d+) tatil günü · (\d+) iş günü/);
+  assert.ok(counts);
+  const [totalDays,offDays,workingDays]=counts.slice(1).map(Number);
+  assert.ok(totalDays>1);
+  assert.equal(totalDays,offDays+workingDays);
+  assert.equal(await sampleLane.locator('.cpRoadRange').count(),1);
+  assert.equal(await page.locator(popSel).count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('[data-road-measure]').isVisible(),false);
+  assert.equal(await page.locator('.cpRoadRange').count(),0);
   // Rapor açılınca Yol kapanır; tablo geri gelir.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>!window.BLCpRoadView.isActive()&&window.BLTableReportInline.isActive('cp'));
@@ -535,6 +619,18 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>getComputedStyle(document.getElementById('cpTable')).display!=='none');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-cp-road-view]')).display),'none','tabloya dönünce yol kutusu gizli');
+  // Aynı cetvel salt okunur Siparişler görünümünde de tarihleri değiştirmez.
+  await page.evaluate(()=>switchTab('orders'));
+  await page.waitForFunction(()=>document.querySelector('#ordersTable tbody tr'));
+  await page.evaluate(()=>document.querySelector('[data-orders-road-toggle]').click());
+  const ordersRoad=page.locator('[data-cp-road-view="orders"]');
+  const orderLabel=ordersRoad.locator('[data-road-label="exFactory"]').first();
+  await orderLabel.waitFor();
+  await ordersRoad.locator('[data-road-ruler]').click();
+  await orderLabel.click();
+  await orderLabel.click();
+  assert.match(await ordersRoad.locator('[data-range-summary]').innerText(),/Toplam 0 gün · 0 tatil günü · 0 iş günü/);
+  assert.equal(await page.locator(popSel).count(),0);
   assert.deepEqual(errors,[],'sayfa hatası yok');
   console.log(JSON.stringify({ok:true,view,saved:Object.keys(saved).sort(),template:tpl.template.items.pps,exFactory:{production:inProduction.length,pastOverdue:inProduction.filter(item=>item.past).length,stages:[...new Set(exf.map(item=>item.stage))]},root},null,1));
 })().catch(async error=>{console.error(error);process.exitCode=1;if(process.env.CP_ROAD_DEBUG&&page){try{console.error(await page.evaluate(()=>({filter:document.querySelector('.colFilterPanel')?.outerHTML?.slice(0,1500)||null,cols:document.querySelector('.cpRoadCols')?.outerHTML?.slice(0,600)||null,pop:document.querySelector('.cpRoadPop')?.outerHTML||null,active:document.activeElement?.outerHTML?.slice(0,200)})));await page.screenshot({path:process.env.CP_ROAD_DEBUG});}catch(_){}}}).finally(async()=>{
