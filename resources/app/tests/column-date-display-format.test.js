@@ -136,7 +136,13 @@ test('modül app-main\'den önce yüklenir', () => {
 test('CP/Orders tarih hücreleri, revizyonu ve dışa aktarımı sütun görünümünü kullanır', () => {
   const cell = fnBody(APP, 'cellHtml');
   for (const kind of ['retail', 'date']) assert.match(cell, new RegExp(`case '${kind}': return \`<td>\\$\\{escapeHtml\\(columnDateText\\(tableKey,c\\.k,v\\)\\)\\}</td>\`;`));
-  assert.equal((cell.match(/revisionHtml\(c\.k, rev, undefined, tableKey\)/g) || []).length, 3, 'Ex-factory / Retail / In-Store revizyonları');
+  // Retail ve MB aynı gövdeyi kullanır. Her alanın kendi yürütme yolunu denetle.
+  for (const kind of ['exfactory', 'retailEdit', 'instoreEdit']) {
+    const branch = cell.match(new RegExp(`case '${kind}':\\s*(?:case '[^']+':\\s*)*\\{([\\s\\S]*?)\\n    \\}`));
+    assert.ok(branch, kind);
+    assert.match(branch[1], /const dateText = columnDateText\(tableKey,c\.k,v\);/, kind);
+    assert.match(branch[1], /const body = rev \? revisionHtml\(c\.k, rev, undefined, tableKey\) : \(escapeHtml\(dateText\)\|\|'—'\);/, kind);
+  }
   // Tek kalan fmtDate serbest metin sütunundaki Date değeri içindir; tarih tipleri kullanmaz.
   assert.equal((cell.match(/fmtDate\(/g) || []).length, 1, 'tarih tipleri doğrudan GG.AA.YY yazmaz');
   assert.match(fnBody(APP, 'revisionText'), /columnDateText\(tableKey,key,value\)/);
