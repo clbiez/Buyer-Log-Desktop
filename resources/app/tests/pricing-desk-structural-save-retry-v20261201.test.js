@@ -203,3 +203,68 @@ test('uzun kesintide kullanıcı bir kez açıkça uyarılır; değişiklik bır
   assert.equal(c.toasts.filter(text => text.includes('uzun süredir')).length >= 1, true);
   assert.equal(c.api.qLoad().requests[0].items[0].price, '4');
 });
+
+// Opsiyon penceresi açıkken hydrate ve önceki fiyatın PATCH yanıtı satır nesnesini değiştirir.
+function optionsClient(c) {
+  vm.runInContext(`
+    const qCanEditLine=()=>true,qViewOnlyNotice=()=>{},qNow=()=>new Date().toISOString(),qRefreshCollection=()=>{},qWritePriceToCollection=(req,line)=>{this.projected=line.price;};
+    const qValidPrice=v=>qMoneyNumber(v)>0,qMoneyDisplay=v=>qMoneyNumber(v).toFixed(2);
+    ${slice('  function qNormalizeOptions(', '  /* Üreticisi')}
+    ${slice('  async function qFlushSaves(', '\n  qReady=')}
+    ${slice('  function qApplyPrice(', '  /* Tablodan')}
+    ${slice('  function qSaveLineOptions(', '  async function qApplyPricesBatch')}
+    this.commit=qCommitLineOptions;
+  `, c.ctx);
+  return c.ctx.commit;
+}
+const draft = { priceLabel: 'Standart', priceNote: '250 gsm', options: [{ id: 'x', label: 'Hafif', price: '2,35', note: '230 gsm' }] };
+
+test('opsiyon kaydı önceki fiyatın yanıtını bekler ve güncel satıra bir kez yazar', async () => {
+  const { server, c, req } = await setup(), commit = optionsClient(c);
+  const line = req.items[0];
+  line.price='2.45';c.api.qSave(req);
+  assert.equal(await commit(req, line, draft), 'saved');
+  assert.notEqual(line,req.items[0]);
+  const saved = server.requests.get(req.id).items[0];
+  assert.equal(saved.price,'2.45');
+  assert.deepEqual(saved.options,[{...draft.options[0],price:'2.35'}]);
+  assert.equal(server.calls.filter(x=>x.startsWith('PUT')).length,1);
+  await c.api.qHydrateShared(true);
+  assert.equal(req.items[0].priceNote,'250 gsm');
+});
+
+test('ana fiyat yap, yeni taslağı tek PUT ile değiştirir ve eski fiyatı saklar', async () => {
+  const { server, c, req } = await setup(), commit = optionsClient(c);
+  const line = req.items[0];
+  await c.api.qHydrateShared(true);
+  assert.equal(await commit(req,line,draft,'x'),'saved');
+  assert.deepEqual(server.calls.filter(x=>/^(PUT|PATCH)/.test(x)),['PUT /api/quotations/q1']);
+  const saved = server.requests.get(req.id).items[0];
+  assert.equal(saved.price,'2.35');
+  assert.equal(saved.priceNote,'230 gsm');
+  assert.deepEqual(saved.options,[{id:'x',label:'Standart',price:'3.00',note:'250 gsm'}]);
+});
+
+test('uzaktan değişmiş opsiyon ezilmez, bağlantı hatası başarılı kayıt sayılmaz', async () => {
+  const { server, c, req } = await setup(), commit = optionsClient(c);
+  const line = req.items[0];
+  server.requests.get(req.id).items[0].priceNote='remote';
+  await c.api.qHydrateShared(true);
+  assert.equal(await commit(req,line,draft),'conflict');
+  assert.equal(server.calls.filter(x=>x.startsWith('PUT')).length,0);
+  server.down=true;
+  assert.equal(await commit(req,req.items[0],draft),'pending');
+  server.down=false;
+  await c.advance(5000);
+  assert.equal(server.requests.get(req.id).items[0].options[0].price,'2.35');
+});
+
+test('bağlantı geri geldiğinde ana fiyat sunucuda doğrulanıp Koleksiyona yansır', async () => {
+  const { server, c, req } = await setup(), commit = optionsClient(c);
+  server.down=true;
+  assert.equal(await commit(req,req.items[0],draft,'x'),'pending');
+  assert.equal(c.ctx.projected,undefined);
+  server.down=false;
+  await c.advance(5000);
+  assert.equal(c.ctx.projected,'2.35');
+});

@@ -94,7 +94,7 @@ test('kuyrukta gönderilmemiş yapı kaydı olan talep hydrate ile ezilmez (Code
 });
 
 test('yapı kaydı sayacı sunucu yanıtından sonra, hydrate/birleştirmeden önce düşer', () => {
-  const body = slice('  function qSave(requests=null){', '\n  // Quotation içeriği');
+  const body = slice('  function qSave(requests=null,optionSwapId=null){', '\n  // Quotation içeriği');
   const put = body.slice(body.indexOf('qQueue(async()=>{'));
   const done = put.indexOf('qStructuralSave(req.id,-1)');
   assert.ok(body.indexOf('qStructuralSave(req.id,1)') > 0 && body.indexOf('qStructuralSave(req.id,1)') < body.indexOf('qQueue(async()=>{'), 'kayıt kuyruğa girerken işaretlenir');
