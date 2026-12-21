@@ -860,6 +860,6 @@
   window.BLProductionCalendarRuntime = Object.freeze({
     turkeyHoliday, assess, restart, evaluator, settled, whenSettled, previousWorkingDay, describe, describeRestart, rowCountry, rowMakers, makerKeys, cellParts, markHtml, patchDom,
     calendarDay, calendarLegendHtml, confirmExFactory, openSettings, openConflicts, reloadSettings, setSettings,
-    settings: () => state.settings, countryName,
+    settings: () => state.settings, settingsStatus: () => state.settingsStatus, countryName,
   });
 })();

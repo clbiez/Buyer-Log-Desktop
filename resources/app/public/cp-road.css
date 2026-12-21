@@ -111,3 +111,24 @@
 .cpRoadTplChk p{margin:0}
 .cpRoadTplChkHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .cpRoadTplChkHead>small{flex:1 1 240px;min-width:0}
+
+/* Başlıklar ve tarihler gerektiğinde kendi satırlarını açar; 64 px'lik yol
+   ve tarih sürükleme koordinatları sabit kalır. */
+.cpRoadTimeline{min-width:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.cpRoadLabelRows{display:grid;grid-template-columns:minmax(0,1fr);margin-top:-19px;position:relative;row-gap:2px}
+.cpRoadLabelRows.is-phases{margin:0 0 -12px}
+.cpRoadLabelRows>span{grid-column:1;justify-self:start;box-sizing:border-box;min-width:0;padding:0 2px;text-align:center;white-space:normal;overflow-wrap:anywhere;position:static;transform:none}
+.cpRoadLabelRows [data-road-label]:not([data-road-label="originalExFactory"]){cursor:pointer}
+.cpRoadLabelRows [data-road-label]:hover{text-decoration:underline}
+.cpRoadLegend .is-original i{transform:rotate(45deg)}
+.cpRoadOriginal{position:absolute;top:35px;width:7px;height:7px;margin-left:-3.5px;transform:rotate(45deg);cursor:help}
+
+.cpRoadMeasure:not([hidden]){display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:6px 12px}
+.cpRoadMeasure output{flex:1 1 350px}
+.cpRoadMeasure label:not([hidden]){display:inline-flex;gap:5px;align-items:center}
+.cpRoadView.is-measuring .cpRoadTimeline,.cpRoadView.is-measuring .cpRoadTimeline *{cursor:crosshair;user-select:none;touch-action:pan-y}
+.cpRoadView.is-measuring :is(.cpRoadHint,[data-road-add]){visibility:hidden}
+.cpRoadRange{position:absolute;top:5px;bottom:12px;box-sizing:border-box;min-width:2px;pointer-events:none}
+.cpRoadRange::before,.cpRoadRange::after{content:"";position:absolute;inset-block:0;width:1px}
+.cpRoadRange::before{left:0}
+.cpRoadRange::after{right:0}
