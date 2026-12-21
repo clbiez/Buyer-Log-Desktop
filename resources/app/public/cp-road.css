@@ -49,6 +49,9 @@
 /* Şerit: yolda boş yere tıklama taş ekler; taş tıklanır / sürüklenir. */
 .cpRoadTrack.is-editable{cursor:copy}
 .cpRoadBand{position:absolute;top:19px;height:16px;min-width:2px}
+/* Aynı gün iki ülkede de tatilse renkler üst üste binmez. */
+.cpRoadBand.is-turkey{top:13px;height:10px}
+.cpRoadBand.is-holiday{top:31px;height:10px}
 .cpRoadPeriod{position:absolute;top:21px;height:12px;min-width:4px;cursor:pointer}
 /* Kayıp zaman: yolun üstünde kırmızı boyanan aralık (çizgiyle aynı yükseklik bandı, taşların altında). */
 .cpRoadPeriod.is-lost{top:23px;height:8px}

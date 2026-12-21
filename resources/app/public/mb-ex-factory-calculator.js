@@ -55,9 +55,9 @@
           </tr></thead>
           <tbody><tr>
             <td><select data-field="country" aria-labelledby="mbCalcColCountry"></select></td>
-            <td><input type="date" data-date-native data-field="ex" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColEx"></td>
+            <td><input type="date" data-date-native data-field="ex" data-cal-tr-only="1" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColEx"></td>
             <td><input type="number" data-field="exRetail" step="1" inputmode="numeric" aria-labelledby="mbCalcColExRetail"></td>
-            <td><input type="date" data-date-native data-field="retail" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColRetail"></td>
+            <td><input type="date" data-date-native data-field="retail" data-cal-tr-only="1" min="1800-01-01" max="9999-12-31" aria-labelledby="mbCalcColRetail"></td>
           </tr></tbody>
         </table>
         <p class="mbCalcHint" data-result="status" role="status" aria-live="polite"></p>
@@ -189,8 +189,19 @@
       const lines = [];
       if (days != null && days < 0) lines.push(T('Retail, Ex-Factory tarihinden önce.', 'Retail is before the Ex-Factory date.'));
       const ex = validDate('ex');
-      const off = country && ex ? runtime.calendarDay(country, ex, []) : null;
-      if (off) lines.push(label('ex') + ' ' + off.title.split('\n').join(' · '));
+      const off = runtime && ex ? runtime.calendarDay(country, ex, []) : null;
+      const retail = validDate('retail');
+      const retailOff = runtime && retail ? runtime.calendarDay('', retail) : null;
+      for (const [name, warning] of [['ex', off], ['retail', retailOff]]) {
+        if (!warning) continue;
+        const line = document.createElement('span');
+        const mark = document.createElement('span');
+        mark.className = 'exfCalMark';
+        mark.dataset.level = warning.level;
+        if (warning.turkey) mark.dataset.calTr = '1';
+        line.append(mark, ' ' + label(name) + ' ' + warning.title.split('\n').join(' · '));
+        lines.push(line);
+      }
       const status = result('status');
       status.replaceChildren(...lines.flatMap((line, index) => index ? [document.createElement('br'), line] : [line]));
       status.hidden = !lines.length;

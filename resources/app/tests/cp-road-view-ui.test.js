@@ -52,7 +52,7 @@ test('live signals refresh milestones and the shared template without carrying v
   assert.match(main, /payload\.area==='cpRoadTemplate'\)\{\s*window\.dispatchEvent\(new CustomEvent\('bl:cp-road-template-changed'\)\)/);
   assert.match(main, /if\(changed\.has\('cpRoadTemplate'\)&&!liveSyncConnected\)window\.dispatchEvent\(new CustomEvent\('bl:cp-road-template-changed'\)\);/);
   // Ortak senkronla gelen kayıt 'orders' yenilemesiyle gelir: açık görünüm taşları yeniden okur.
-  assert.match(main, /if\(window\.BLCpRoadView\?\.isActive\(\)\)window\.dispatchEvent\(new CustomEvent\('bl:cp-milestones-changed'\)\);/);
+  assert.match(main, /if\(window\.BLCpRoadView\?\.isActive\(\)\|\|window\.BLOrdersRoadView\?\.isActive\(\)\)window\.dispatchEvent\(new CustomEvent\('bl:cp-milestones-changed'\)\);/);
   assert.match(view, /root\.addEventListener\('bl:cp-milestones-changed',\(\)=>\{if\(isActive\(\)\|\|pop\)invalidate\(\);\}\);/);
   assert.match(view, /root\.addEventListener\('bl:production-calendar-change',\(\)=>\{scopes\.clear\(\);schedule\(\);\}\);/);
 });
@@ -208,8 +208,10 @@ test('right column is the CP table Status; the order summary is the user\'s choi
   assert.doesNotMatch(view, /let statusLabel=/, 'no label cached from an earlier render');
   assert.match(view, /badge b-\$\{BADGE_TONES\.has\(item\.tone\)\?item\.tone:'gray'\}/);
   // Özet: tablonun sütun sırası, TR/EN etiketi ve hücre metni; kullanıcı başına kayıt.
-  assert.match(app, /function cpRoadFieldText\(row,key\)\{[\s\S]{0,200}tableCellDisplayText\('cp',column,row,/);
-  assert.match(app, /const snapshot=detailTableViewSnapshot\('cp'\);/);
+  assert.match(app, /function roadFieldText\(tableKey,row,key\)\{[\s\S]{0,200}tableCellDisplayText\(tableKey,column,row,/);
+  assert.match(app, /const snapshot=detailTableViewSnapshot\(tableKey\);/);
+  assert.match(app, /columns:\(\)=>roadColumns\('cp'\),\s*fieldText:\(row,key\)=>roadFieldText\('cp',row,key\)/);
+  assert.match(app, /columns:\(\)=>roadColumns\('orders'\),fieldText:\(row,key\)=>roadFieldText\('orders',row,key\)/);
   assert.match(view, /const DEFAULT_SUMMARY=Object\.freeze\(\['C\.Code','Colour','Country','Manufacturer','Ex-factory','Retail Date'\]\),MAX_SUMMARY=8;/);
   assert.match(read('public/user-storage.js'), /'buyerlog\.cpRoadFields\.'/);
 });
@@ -303,4 +305,35 @@ test('lost time: red range on the road, added from any milestone or the add choo
   assert.match(view, /item\('is-lost',L\('Kayıp zaman','Lost time'\)\)/);
   assert.match(css, /\.cpRoadPeriod\.is-lost\{top:23px;height:8px\}/);
   assert.match(ui, /\.cpRoadPeriod\.is-lost,html\[data-ui-system="manifest"\] \.cpRoadLegend \.is-lost i \{background:var\(--ui-danger\) !important/);
+});
+
+test('Orders has a separate read-only Road view using the current Orders page and permissions', () => {
+  const menu = html.slice(html.indexOf('id="ordersViewPickerMenu"'), html.indexOf('id="ordersActiveFilters"'));
+  assert.match(menu, /data-table-report="orders"[\s\S]*data-orders-road-toggle[^>]*aria-pressed="false"[\s\S]*data-i18n-tr="Yol görünümü" data-i18n-en="Road view"/);
+  assert.match(main, /tableRangeVisibleRows\('orders'\)/);
+  assert.match(main, /tableRangeTotalRows\('orders'\)/);
+  assert.match(main, /canEdit:\(\)=>false/);
+  assert.match(main, /canReadMilestones:\(\)=>window\.BLCanAccessArea\?\.\('cp'\)===true/);
+  assert.match(view, /activeTab!==tableKey/);
+  assert.match(view, /F\.value\(row,tableKey,id\)/);
+  assert.match(view, /runtime\.rowCountry\(row,tableKey\)/);
+  assert.match(read('public/user-storage.js'), /'buyerlog.ordersRoadMode.','buyerlog.ordersRoadZoom.','buyerlog.ordersRoadFields.'/);
+});
+
+test('Orders resolves window placeholders in page order and only requests missing windows once per draw', () => {
+  const start = main.indexOf('function ordersRoadRows(');
+  const end = main.indexOf('function ensureOrdersRoadView(', start);
+  const requests = [], pending = index => ({ _rmPending: true, _rmIndex: index });
+  const pinned = { _id: 12 }, loaded = { _id: 401 };
+  const store = { rows: { 401: loaded, 601: pending(601), 605: pending(605) } };
+  const read = new Function('ordersRMWindowedActive', 'ordersRM', 'ORDERS_RM_WINDOW', 'ordersRMEnsureWindow',
+    main.slice(start, end) + ';return ordersRoadRows;')(() => true, store, 200, index => requests.push(index));
+  const page = [pinned, pending(601), pending(401), pending(605)];
+  assert.deepEqual(read(page), [pinned, loaded]);
+  assert.deepEqual(requests, [3]);
+  store.rows[601] = { _id: 601 };
+  store.rows[605] = { _id: 605 };
+  assert.deepEqual(read(page).map(row => row._id), [12, 601, 401, 605]);
+  assert.deepEqual(requests, [3]);
+  assert.ok(page[1]._rmPending, 'the road view does not mutate the table slice');
 });

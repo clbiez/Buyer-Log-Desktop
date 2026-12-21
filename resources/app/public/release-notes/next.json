@@ -3,14 +3,52 @@
   "publishedAt": "2026-12-20",
   "bootstrapVisual": false,
   "title": {
-    "tr": "CP Yol görünümünde gerçekleşme kontrolü",
-    "en": "Milestone confirmation in CP Road view"
+    "tr": "Sipariş ve CP takvimleri ile Yol görünümü",
+    "en": "Orders and CP calendars and Road view"
   },
   "summary": {
-    "tr": "Geçmiş hedefler artık tamamlanmış adımlar gibi gösterilmez.",
-    "en": "Past targets no longer appear as completed steps."
+    "tr": "Yol görünümü artık Siparişler’de de var. Türkiye ve üretim ülkesi tatilleri ayrı renklerde gösterilir. Geçmiş hedefler tamamlanmış sayılmaz.",
+    "en": "Road view is now available in Orders. Turkish and production country holidays have separate colors. Past targets no longer count as completed milestones."
   },
   "changes": [
+    {
+      "id": "orders-road-view",
+      "type": "feature",
+      "module": {
+        "tr": "Siparişler",
+        "en": "Orders"
+      },
+      "title": {
+        "tr": "Siparişleri Yol görünümünde izleyin",
+        "en": "Track orders in Road view"
+      },
+      "body": {
+        "tr": "Görünüm menüsünden Yol görünümünü seçerek açık sayfadaki siparişlerin tarihlerini, durumlarını ve tatilleri aynı zaman ekseninde görebilirsiniz. Filtreleme ve sıralama tabloyla ortaktır. Bu görünüm salt okunurdur. CP erişiminiz varsa ortak kilometre taşlarını da görebilirsiniz.",
+        "en": "Choose Road view from the view menu to see dates, statuses and holidays on a shared timeline for the current page. Filters and sorting follow the table. This view is read-only. With CP access, you can also see shared milestones."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
+      "id": "order-calendar-tr-holidays",
+      "type": "improvement",
+      "module": {
+        "tr": "CP Tracker · Siparişler · Yol Süresi Hesaplama",
+        "en": "CP Tracker · Orders · Transit Time Calculator"
+      },
+      "title": {
+        "tr": "Türkiye tatilleri mavi, diğer ülkelerin tatilleri kehribar",
+        "en": "Turkish holidays in blue and other countries’ holidays in amber"
+      },
+      "body": {
+        "tr": "Ex-Factory takviminde ve her iki Yol görünümünde iki ülkede de tatil olan günlerde iki rengi birlikte görürsünüz. Retail ve MB yalnız Türkiye’nin resmi tatillerini gösterir. CP’de tarih girerken veya yapıştırırken otomatik hesaplanan bağlı tarih de kontrol edilir. Uyarıya rağmen seçtiğiniz tarihi kaydedebilirsiniz.",
+        "en": "The Ex-Factory calendar and both Road views show both colors on shared holidays. Retail and MB show only Turkish public holidays. When you edit or paste dates in CP, the linked date is checked too. You can still save your chosen date."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
     {
       "id": "cp-road-confirmed-milestones",
       "type": "fix",

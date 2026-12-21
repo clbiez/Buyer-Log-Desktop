@@ -28,6 +28,7 @@
     'buyerlog.tableReportMode.',
     // v2026-12-18 — CP Yol görünümü açık/kapalı, yakınlık ve (2026-12-19) sipariş özeti alanları kullanıcı başınadır (taşlar ortak veridir, burada değil).
     'buyerlog.cpRoadMode.','buyerlog.cpRoadZoom.','buyerlog.cpRoadFields.',
+    'buyerlog.ordersRoadMode.','buyerlog.ordersRoadZoom.','buyerlog.ordersRoadFields.',
     // v2026-11-19 — Siparişler okuma modeli pilot anahtarı kullanıcı başınadır (#1076).
     'bl.ordersReadModel.',
     // v2026-11-20 — CP hesaplanmış sütunlar pilot anahtarı kullanıcı başınadır (#1078).
