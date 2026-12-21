@@ -1,8 +1,8 @@
-/* Buyer Log — Üretim takvimi çalışma katmanı (CP / Orders Ex-Factory).
+/* Buyer Log — Üretim takvimi çalışma katmanı (CP / Orders Ex-Factory, Retail, MB).
  *
  * Kural public/production-calendar.js'tedir (BLProductionCalendar). Burada:
  *  - Ortak ayar (haftalık tatil + fabrika kapanış dönemleri) okunur/kaydedilir.
- *  - Ülke tatilleri ülke × yıl başına bir kez, yalnız bir Ex-F. hücresi ya da
+ *  - Ülke tatilleri ülke × yıl başına bir kez, yalnız bir tarih hücresi ya da
  *    takvim onları sorduğunda toplu istenir (açılışta indirme yok).
  *  - Hücre işareti, takvim gün işareti, kayıt öncesi onay penceresi ve ayar
  *    penceresi üretilir. Kayıt ENGELLENMEZ; kullanıcı onaylar ya da önceki
@@ -206,18 +206,29 @@
     if (!code || !date) return null;
     return PC.restartRisk({ country: code, date, settings: state.settings, holidays: holidaysFor(code), makers });
   }
-  // Ayar ve ilgili yılın tatilleri okunduysa (başarısız olsa bile) değerlendirme kesindir.
+  // Türkiye katmanı yalnız ulusal tatillerden oluşur. Fabrika kuralları ve
+  // haftalık tatil yalnız üretim ülkesinin assess sonucunda kalır.
+  const publicOnly = { weeklyRest: { TR: [] }, closures: [] };
+  function turkeyHoliday(iso, request = true) {
+    const year = Number(iso.slice(0, 4)), entry = holidayEntry('TR', year);
+    if (!entry && request) requestHolidays('TR', year);
+    const rows = entry?.index?.get(iso);
+    return rows ? PC.assess({ country: 'TR', date: iso, holidays: rows, settings: publicOnly }) : null;
+  }
+  function calendarCodes(code) { return code && code !== 'TR' ? [code, 'TR'] : ['TR']; }
   function settled(country, iso) {
     const code = PC.countryCode(country), date = PC.isoDate(iso);
-    if (!code || !date) return true;
-    if (!state.settingsSeen) return false;
-    const entry = holidayEntry(code, Number(date.slice(0, 4)));
-    return !!entry && entry.status !== 'loading';
+    if (!date) return true;
+    if (code && !state.settingsSeen) return false;
+    return calendarCodes(code).every(cc => {
+      const entry = holidayEntry(cc, Number(date.slice(0, 4)));
+      return !!entry && entry.status !== 'loading';
+    });
   }
-  // Kayıt öncesi kısa bekleme: ilk düzenlemede tatil verisi henüz gelmediyse uyarı
-  // kaçmasın. Süre dolarsa eldeki bilgiyle (kapanış + haftalık tatil) devam edilir.
   function whenSettled(country, iso, timeoutMs = 2500) {
-    assess(country, iso);
+    if (!PC.isoDate(iso)) return Promise.resolve(true);
+    if (country) assess(country, iso);
+    if (country !== 'TR') turkeyHoliday(iso);
     if (settled(country, iso)) return Promise.resolve(true);
     return new Promise(resolve => {
       const done = ok => { clearTimeout(timer); window.removeEventListener('bl:production-calendar-change', check); resolve(ok); };
@@ -251,7 +262,9 @@
   }
   function previousWorkingDay(country, iso, makers) {
     const code = PC.countryCode(country);
-    return PC.previousWorkingDay({ country: code, date: iso, settings: state.settings, holidays: holidaysFor(code), makers });
+    const production = holidaysFor(code), tr = holidaysFor('TR');
+    const holidays = code === 'TR' ? production : day => production(day).concat(tr(day));
+    return PC.previousWorkingDay({ country: code, date: iso, settings: state.settings, holidays, makers });
   }
   // Ülke kanonik alan + modül bağlamasıyla okunur ("Bangladesh" → BD).
   function rowCountry(row, moduleId) {
@@ -305,12 +318,24 @@
   }
 
   /* ---------- hücre işareti ---------- */
-  function markHtml(result, risk) {
-    const level = result ? result.level : risk ? 'restart' : '';
-    if (!level) return '';
-    const info = result ? describe(result) : describeRestart(risk, risk.country);
-    const text = [info.title].concat(info.lines).join('\n');
-    return `<span class="exfCalMark" data-level="${esc(level)}" role="img" title="${esc(text)}" aria-label="${esc(levelLabel(level) + ' · ' + info.lines.join(' · '))}"></span>`;
+  function dayWarning(result, risk, tr, iso) {
+    if (!result && !risk && !tr) return null;
+    const info = result ? describe(result) : risk ? describeRestart(risk, risk.country) : null;
+    const turkey = !!tr || (result?.country === 'TR' && result.holidays.length > 0);
+    const level = result?.level || (risk ? 'restart' : 'holiday');
+    const text = [];
+    if (info) text.push(risk ? displayDate(iso) + ' · ' + info.title : info.title, ...info.lines);
+    if (tr) {
+      const extra = describe(tr);
+      text.push(extra.title, ...extra.lines);
+    }
+    return { level: level === 'holiday' && (!result || result.country === 'TR') ? 'turkey' : level, turkey, estimated: !!(result?.estimatedOnly || tr?.estimatedOnly), title: text.join('\n') };
+  }
+  function markHtml(result, risk, tr, iso) {
+    const off = dayWarning(result, risk, tr, iso);
+    if (!off) return '';
+    const text = esc(off.title);
+    return `<span class="exfCalMark" data-level="${off.level}"${off.turkey ? ' data-cal-tr="1"' : ''} role="img" title="${text}" aria-label="${text}"></span>`;
   }
   const EMPTY_CELL = Object.freeze({ attr: '', mark: '' });
   // Hücre durumu: çalışılmayan gün ya da (değilse) tatil sonrası dönüş riski.
@@ -340,23 +365,28 @@
     }
     return value;
   }
+  function cellMark(code, date, keys, request) {
+    const tr = code === 'TR' ? null : turkeyHoliday(date, request);
+    if (!code) return tr ? markHtml(null, null, tr) : '';
+    const { result, risk } = cellState(code, date, keys, request);
+    return markHtml(result, risk, tr, date);
+  }
+  // Boş üretim ülkesi: Retail / MB veya ülkesi henüz bilinmeyen Ex-F.
   function cellParts(country, iso, makers) {
     const code = PC.countryCode(country), date = PC.isoDate(iso);
-    if (!code || !date) return EMPTY_CELL;
-    const keys = makerKeys(makers);
-    const { result, risk } = cellState(code, date, keys);
-    return { attr: ` data-exf-cal="${code}|${date}|${esc(keys.join('~'))}"`, mark: markHtml(result, risk) };
+    if (!date) return EMPTY_CELL;
+    const keys = code ? makerKeys(makers) : [];
+    return { attr: ` data-exf-cal="${code}|${date}|${esc(keys.join('~'))}"`, mark: cellMark(code, date, keys, true) };
   }
   function patchDom(root) {
     const scope = root && root.querySelectorAll ? root : document;
     for (const el of scope.querySelectorAll('[data-exf-cal]')) {
       const [code, date, keys] = String(el.dataset.exfCal || '').split('|');
-      const { result, risk } = cellState(code, date, keys ? keys.split('~') : [], false);
+      if (!date) continue;
       const current = el.querySelector('.exfCalMark');
-      const html = markHtml(result, risk);
+      const html = cellMark(code, date, keys ? keys.split('~') : [], false);
       if (!html) { if (current) current.remove(); continue; }
-      const level = result ? result.level : 'restart';
-      if (current && current.dataset.level === level && current.outerHTML === html) continue;
+      if (current && current.outerHTML === html) continue;
       const tpl = document.createElement('template');
       tpl.innerHTML = html;
       const next = tpl.content.firstElementChild;
@@ -366,36 +396,34 @@
   }
 
   /* ---------- tarih seçici ---------- */
-  function calendarDay(country, iso, makers) {
-    const { result } = assess(country, iso, { makers });
-    if (!result) {
-      const risk = restart(country, iso, makers);
-      if (!risk) return null;
-      const info = describeRestart(risk, country);
-      return { level: 'restart', estimated: false, title: [displayDate(iso) + ' · ' + info.title].concat(info.lines).join('\n') };
-    }
-    const info = describe(result);
-    return { level: result.level, estimated: result.estimatedOnly, title: [info.title].concat(info.lines).join('\n') };
+  function calendarDay(country, iso, makers, includeRestart = true) {
+    if (!PC.isoDate(iso)) return null;
+    const code = PC.countryCode(country);
+    const result = code ? assess(code, iso, { makers }).result : null;
+    const risk = includeRestart && code && !result ? restart(code, iso, makers) : null;
+    return dayWarning(result, risk, code === 'TR' ? null : turkeyHoliday(iso), iso);
   }
   function calendarLegendHtml(country, isoDates) {
     const code = PC.countryCode(country);
-    if (!code) return '';
     const years = [...new Set((isoDates || []).map(iso => Number(String(iso).slice(0, 4))).filter(Number.isInteger))];
-    const statuses = years.map(year => { const entry = holidayEntry(code, year); if (!entry) requestHolidays(code, year); return entry ? entry.status : 'loading'; });
-    let note = '';
-    if (statuses.includes('loading')) note = L('Resmi tatiller yükleniyor…', 'Loading public holidays…');
-    else if (statuses.includes('error')) note = L('Resmi tatiller alınamadı; yalnız kapanış dönemleri ve haftalık tatil gösteriliyor.', 'Public holidays could not be loaded; only closure periods and weekly rest days are shown.');
-    else if (statuses.includes('unavailable')) note = L('Tatil kaynağına ulaşılamadı; yalnız tahmini bayramlar, kapanış dönemleri ve haftalık tatil gösteriliyor.', 'Holiday source unreachable; only estimated Eid dates, closure periods and weekly rest days are shown.');
+    const notes = [];
+    for (const cc of calendarCodes(code)) {
+      const statuses = years.map(year => {
+        const entry = holidayEntry(cc, year);
+        if (!entry) requestHolidays(cc, year);
+        return entry ? entry.status : 'loading';
+      });
+      if (statuses.includes('loading')) notes.push(countryName(cc) + ' · ' + L('Resmi tatiller yükleniyor…', 'Loading public holidays…'));
+      else if (statuses.includes('error') || statuses.includes('unavailable')) notes.push(countryName(cc) + ' · ' + L('Tatil listesi eksik olabilir.', 'The holiday list may be incomplete.'));
+    }
     const chip = (level, label) => `<span class="pcLegendItem" data-level="${level}"><i aria-hidden="true"></i>${esc(label)}</span>`;
-    return `<div class="pcCalendarLegend" data-pc-country="${code}">`
-      + `<strong>${esc(countryName(code))}</strong>`
-      + chip('holiday', L('Resmi tatil', 'Public holiday'))
-      + chip('closure', L('Kapanış', 'Closure'))
-      + chip('weekly', L('Haftalık tatil', 'Weekly rest'))
-      + chip('restart', L('Dönüş riski', 'Restart risk'))
-      + (note ? `<small class="pcLegendNote" role="status">${esc(note)}</small>` : '')
-      + `<button type="button" class="pcLegendSettings" data-pc-open-settings="${code}">${esc(L('Takvim ayarları', 'Calendar settings'))}</button>`
-      + `</div>`;
+    const holiday = cc => chip(cc === 'TR' ? 'turkey' : 'holiday', countryName(cc) + ' · ' + L('Resmi tatil', 'Public holiday'));
+    return `<div class="pcCalendarLegend" data-pc-country="${code || 'TR'}">`
+      + (code && code !== 'TR' ? holiday(code) : '') + holiday('TR')
+      + (code ? chip('closure', L('Kapanış', 'Closure')) + chip('weekly', L('Haftalık tatil', 'Weekly rest')) + chip('restart', L('Dönüş riski', 'Restart risk')) : '')
+      + (notes.length ? `<small class="pcLegendNote" role="status">${esc(notes.join(' · '))}</small>` : '')
+      + (code ? `<button type="button" class="pcLegendSettings" data-pc-open-settings="${code}">${esc(L('Takvim ayarları', 'Calendar settings'))}</button>` : '')
+      + '</div>';
   }
 
   /* ---------- kayıt öncesi onay ---------- */
@@ -403,23 +431,30 @@
   function confirmExFactory(input) {
     if (confirmOpen) confirmOpen('cancel');
     const source = input || {};
-    const result = source.result;
+    const { warnings, date } = source;
     const code = PC.countryCode(source.country);
-    const info = describe(result);
-    const previous = previousWorkingDay(code, result.date, source.makers);
+    const candidate = code ? previousWorkingDay(code, date, source.makers) : '';
+    // Yıl değiştiğinde henüz yüklenmemiş bir günü iş günü diye önermeyelim.
+    const previous = candidate && settled(code, candidate) ? candidate : '';
+    const title = code ? L('Ex-Factory çalışılmayan güne denk geliyor', 'Ex-Factory falls on a non-working day')
+      : L('Resmi tatil uyarısı', 'Public holiday warning');
+    const items = warnings.map(({ label, off }) => {
+      const [heading, ...lines] = off.title.split('\n');
+      return `<li><span class="exfCalMark" data-level="${off.level}"${off.turkey ? ' data-cal-tr="1"' : ''} aria-hidden="true"></span> <b>${esc(label)} · ${esc(heading)}</b><br>${lines.map(esc).join('<br>')}</li>`;
+    }).join('');
     return new Promise(resolve => {
       const overlay = document.createElement('div');
       overlay.className = 'warnOverlay pcConfirmOverlay';
       overlay.dataset.uiMigrated = 'dialog';
       const titleId = 'pcConfirmTitle' + Date.now();
-      const estimatedNote = result.estimatedOnly
+      const estimatedNote = warnings.some(item => item.off.estimated)
         ? `<p class="pcConfirmNote">${esc(L('Bayram tarihi ay gözlemine göre ±1 gün kayabilir; resmi ilanı kontrol edin.', 'The Eid date may shift by ±1 day with the moon sighting; check the official announcement.'))}</p>` : '';
-      overlay.innerHTML = `<div class="modalCard pcConfirmCard" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="${titleId}">
-        <div class="modalTitle" id="${titleId}">${esc(L('Ex-Factory çalışılmayan güne denk geliyor', 'Ex-Factory falls on a non-working day'))}</div>
-        <p class="pcConfirmLead">${esc(source.orderLabel ? source.orderLabel + ' · ' : '')}${esc(info.title)}</p>
-        <ul class="pcConfirmList">${info.lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
+      overlay.innerHTML = `<div class="modalCard pcConfirmCard blMotionEnter" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="${titleId}">
+        <div class="modalTitle" id="${titleId}">${esc(title)}</div>
+        ${source.orderLabel ? `<p class="pcConfirmLead">${esc(source.orderLabel)}</p>` : ''}
+        <ul class="pcConfirmList">${items}</ul>
         ${estimatedNote}
-        <p class="pcConfirmNote">${esc(L('Kayıt engellenmez; fabrikayla teyit edilmiş bir tarihse yine de kaydedebilirsiniz.', 'Saving is not blocked; if the factory confirmed this date you can still save it.'))}</p>
+        <p class="pcConfirmNote">${esc(L('Kayıt engellenmez. Tarihi koruyabilir veya geri dönüp değiştirebilirsiniz.', 'You can keep the date or go back and change it.'))}</p>
         <div class="pcConfirmFoot">
           ${previous ? `<button type="button" class="tbtn primary" data-pc-choice="previous">${esc(L('Önceki iş gününe al', 'Move to previous working day'))}: ${esc(displayDate(previous))} · ${esc(weekdayName(PC.weekday(previous), 'short'))}</button>` : ''}
           <button type="button" class="tbtn${previous ? '' : ' primary'}" data-pc-choice="keep">${esc(L('Yine de kaydet', 'Save anyway'))}</button>
@@ -434,7 +469,7 @@
         confirmOpen = null;
         unbind();
         overlay.remove();
-        resolve(choice === 'previous' ? { action: 'previous', date: previous } : { action: choice === 'keep' ? 'keep' : 'cancel', date: choice === 'keep' ? result.date : '' });
+        resolve(choice === 'previous' ? { action: 'previous', date: previous } : { action: choice === 'keep' ? 'keep' : 'cancel', date: choice === 'keep' ? date : '' });
       };
       confirmOpen = finish;
       overlay.addEventListener('click', event => {
@@ -823,7 +858,7 @@
   });
 
   window.BLProductionCalendarRuntime = Object.freeze({
-    assess, restart, evaluator, settled, whenSettled, previousWorkingDay, describe, describeRestart, rowCountry, rowMakers, makerKeys, cellParts, markHtml, patchDom,
+    turkeyHoliday, assess, restart, evaluator, settled, whenSettled, previousWorkingDay, describe, describeRestart, rowCountry, rowMakers, makerKeys, cellParts, markHtml, patchDom,
     calendarDay, calendarLegendHtml, confirmExFactory, openSettings, openConflicts, reloadSettings, setSettings,
     settings: () => state.settings, countryName,
   });

@@ -22,7 +22,7 @@ test('v7.0.200 Orders salt-okunur Ex-Factory revizyonunda orijinal → revize ta
   assert.match(cell, /const viewOnly = \(value, renderedHtml, hover=\x27\x27, extraAttrs=\x27\x27\) =>/);
   assert.match(cell, /const body = renderedHtml == null \? escapeHtml\(text\) : String\(renderedHtml\)/);
 
-  const ex = sliceBetween("case 'exfactory': {", "case 'retailEdit': {");
+  const ex = sliceBetween("case 'exfactory': {", "case 'retailEdit':");
   // Tarih metni sütunun tarih görünümüyle (GG.AA.YY / Ay / Hafta) hazırlanır.
   assert.match(ex, /const dateText = columnDateText\(tableKey,c\.k,v\);/);
   assert.match(ex, /const body = rev \? revisionHtml\(c\.k, rev, undefined, tableKey\) : \(escapeHtml\(dateText\)\|\|'—'\);/);
@@ -35,8 +35,9 @@ test('v7.0.200 Orders salt-okunur Ex-Factory revizyonunda orijinal → revize ta
 });
 
 test('v7.0.200 diğer doğrudan tarih revizyonları da salt-okunur satırda geçmişi korur', () => {
-  const retail = sliceBetween("case 'retailEdit': {", "case 'instoreEdit': {");
-  const instore = sliceBetween("case 'instoreEdit': {", "case 'money': {");
-  assert.match(retail, /viewOnly\(dateText, body\)/);
-  assert.match(instore, /viewOnly\(dateText, body\)/);
+  const targets = sliceBetween("case 'retailEdit':", "case 'money': {");
+  assert.match(targets, /case 'retailEdit':\s*case 'instoreEdit': \{/);
+  assert.match(targets, /const body = rev \? revisionHtml\(c\.k, rev, undefined, tableKey\)/);
+  assert.match(targets, /cellParts\('',toISODate\(v\)\)/);
+  assert.match(targets, /viewOnly\(dateText, body\+holiday\.mark, '', holiday\.attr\)/);
 });

@@ -159,3 +159,21 @@ test("the picker follows app-main's appLang binding (not window.appLang) in TR a
   env.picker.render();
   assert.match(env.host().innerHTML, /Ocak 2027[\s\S]*Merch hafta \/ global hafta[\s\S]*<span>Pzt<\/span>[\s\S]*Bugün[\s\S]*Kapat/);
 });
+
+test('Retail without a production country refreshes Turkish holidays and keeps the date selectable', () => {
+  let loaded = false;
+  const runtime = {
+    calendarDay(country, iso) {
+      assert.equal(country, '');
+      return loaded && iso === '2027-05-19' ? { level: 'turkey', turkey: true, title: 'Türkiye · 19 Mayıs' } : null;
+    },
+    calendarLegendHtml(country) { assert.equal(country, ''); return '<div class="pcCalendarLegend">Türkiye</div>'; },
+  };
+  const env = load({ runtime });
+  env.picker.open(new env.HTMLInputElement({ value: '2027-05-15', dataset: { calTrOnly: '1' } }));
+  assert.doesNotMatch(env.host().innerHTML, /data-cal-off/);
+  loaded = true;
+  env.emit('bl:production-calendar-change');
+  assert.match(env.host().innerHTML, /data-date="2027-05-19" data-cal-off="turkey" data-cal-tr="1" title="Türkiye · 19 Mayıs"/);
+  assert.match(env.host().innerHTML, /pcCalendarLegend">Türkiye/);
+});

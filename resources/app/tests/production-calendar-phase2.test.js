@@ -151,6 +151,7 @@ test('istemci sözleşmesi: CP Araçlar girişi, satır kaynağı, panel TR/EN v
 function loadRuntime(holidayItems, env = {}) {
   const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, BLProductionCalendar: PC, ...(env.window || {}) };
   const fetch = url => {
+    env.requests?.push(String(url));
     const body = String(url).startsWith('/api/production-calendar') && !String(url).includes('holiday')
       ? { settings: {}, revision: 1 }
       : { items: holidayItems.filter(item => String(url).includes(item.countryCode)) };
@@ -245,4 +246,92 @@ test('düzeltme: yapıştırma önizlemesi tarihleri sütun biçimiyle; takvim a
   assert.doesNotMatch(app, /value:String\(\(op\.target==='deltype'\?cpEditableDelType\(row\):row\?\.\[op\.column\.k\]\)\?\?''\)/, 'ham Date metni yazılmaz');
   const keydown = app.slice(app.indexOf("  display.addEventListener('keydown',e=>{"), app.indexOf("  display.addEventListener('blur',e=>{"));
   assert.match(keydown, /if\(e\.key==='Escape'\)\{\s*e\.preventDefault\(\); e\.stopPropagation\(\);[\s\S]{0,260}if\(dateCalendarIsOpenFor\(display\)\)\{ closeDateCalendarPopup\(false\); return; \}/);
+});
+
+test('Ex-F. iki ülkeyi, Retail ve MB yalnız Türkiye genelindeki resmi tatilleri gösterir', async () => {
+  const rt = loadRuntime([
+    { countryCode: 'BD', year: 2027, ok: true, rows: [{ date: '2027-05-01', name: 'Labour Day' }] },
+    { countryCode: 'TR', year: 2027, ok: true, rows: [
+      { date: '2027-05-01', name: 'Emek' }, { date: '2027-05-19', name: 'Gençlik' },
+      { date: '2027-05-20', name: 'Regional', global: false },
+      { date: '2027-05-21', name: 'Optional', holidayTypes: ['Optional'] },
+    ] },
+  ]);
+  rt.setSettings({ closures: [{ country: 'TR', from: '2027-05-03', to: '2027-05-04', label: 'Bakım' }] }, 1);
+  rt.cellParts('BD', '2027-05-01', []);
+  await settle();
+  const both = rt.calendarDay('BD', '2027-05-01');
+  assert.equal(both.level, 'holiday');
+  assert.equal(both.turkey, true);
+  assert.match(both.title, /Bangladeş.*Labour Day.*Türkiye.*Emek/s);
+  assert.match(rt.cellParts('BD', '2027-05-01', []).mark, /data-cal-tr/);
+  assert.equal(rt.calendarDay('BD', '2027-05-19').level, 'turkey');
+  assert.equal(rt.assess('BD', '2027-05-19').result, null, 'üretim hedefleri değişmez');
+  assert.equal(rt.previousWorkingDay('BD', '2027-05-20'), '2027-05-18');
+  assert.equal(rt.calendarDay('TR', '2027-05-01').title.match(/Emek/g).length, 1);
+  assert.equal(rt.calendarDay('TR', '2027-05-02').level, 'weekly');
+  assert.equal(rt.calendarDay('TR', '2027-05-03').level, 'closure');
+  for (const iso of ['2027-05-02', '2027-05-03', '2027-05-20', '2027-05-21']) {
+    assert.equal(rt.calendarDay('', iso), null);
+    assert.equal(rt.cellParts('', iso).mark, '');
+  }
+  assert.equal(levelOf(rt.cellParts('', '2027-05-19')), 'turkey');
+  assert.doesNotMatch(rt.calendarLegendHtml('', ['2027-05-19']), /weekly|closure|restart|open-settings/);
+  assert.match(rt.calendarLegendHtml('BD', ['2027-05-19']), /Bangladeş.*Türkiye/s);
+});
+
+test('aynı yıldaki tatiller tek istekte toplanır, Retail/MB yıl sınırında bağlı tarihi de kontrol eder', async () => {
+  const requests = [];
+  const listeners = new Set();
+  const rt = loadRuntime([
+    { countryCode: 'TR', year: 2027, ok: true, rows: [{ date: '2027-01-01', name: 'New Year' }] },
+    { countryCode: 'TR', year: 2026, ok: true, rows: [] },
+    { countryCode: 'BD', year: 2026, ok: true, rows: [{ date: '2026-12-16', name: 'Victory Day' }] },
+  ], {
+    requests, document: { documentElement: { lang: 'en' } },
+    window: {
+      BLCanonicalFields: { normalizedValue: row => row.country, value: () => '' },
+      addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn),
+      dispatchEvent: () => listeners.forEach(fn => fn()),
+    },
+  });
+  const row = { _id: 1, country: 'BD' };
+  const app = read('public/app-main.js');
+  const ctx = { appLang: 'en', state: { cp: { rows: [row] } }, window: { BLProductionCalendar: PC, BLProductionCalendarRuntime: rt } };
+  vm.runInNewContext(app.slice(app.indexOf('function cpLinkedDateOffset('), app.indexOf('function bindEditHandlers(')), ctx);
+  const ops = [
+    { row, target: 'retail', value: '2026-12-18' }, // MB 1 Ocak
+    { row, target: 'instore', value: '2027-01-15' }, // Retail 1 Ocak
+    { row, target: 'retail', value: '2026-12-16' }, // yalnız BD tatil
+    { row, target: 'exfactory', value: '2026-12-16' },
+  ];
+  const out = await ctx.exfCalendarPasteConflicts(ops);
+  assert.match(out.get(ops[0]), /MB Date.*2027-01-01.*New Year/);
+  assert.match(out.get(ops[1]), /Retail Date.*2027-01-01.*New Year/);
+  assert.equal(out.has(ops[2]), false);
+  assert.match(out.get(ops[3]), /Bangladesh.*Victory Day/);
+  assert.equal(requests.filter(url => url.includes('holidays')).length, 1);
+  assert.equal(listeners.size, 0);
+});
+
+test('Yol görünümünde Türkiye bantları paylaşılır, üretici Türkiye ise çift tatil çizilmez', async () => {
+  const rt = loadRuntime(['TR', 'BD'].map(countryCode => ({ countryCode, year: 2027, ok: true, rows: [
+    { date: '2027-05-01', name: countryCode + ' May' },
+    ...(countryCode === 'TR' ? [{ date: '2027-05-19', name: 'Youth Day' }] : []),
+  ] })), { window: { BLCanonicalFields: { normalizedValue: row => row.country, value: () => '' } } });
+  rt.calendarDay('BD', '2027-05-01');
+  await settle();
+  const view = read('public/cp-road-view.js');
+  const R = require('../public/cp-road-engine');
+  const ctx = { R, tableKey: 'cp', root: { BLProductionCalendarRuntime: rt }, scopes: new Map(), MAX_SPAN: 800, clean: String };
+  vm.runInNewContext(view.slice(view.indexOf('function scopeOf('), view.indexOf('function axisOf(')), ctx);
+  const axis = { min: R.ordinal('2027-05-01'), max: R.ordinal('2027-05-31') };
+  const foreign = ctx.scopeOf({ country: 'BD' });
+  const bands = ctx.bandsOf(foreign, axis);
+  assert.deepEqual(Array.from(bands, band => band.level), ['holiday', 'turkey', 'turkey']);
+  assert.equal(foreign.calendar.isOff('2027-05-19'), null);
+  for (const country of ['TR', '']) {
+    const scope = ctx.scopeOf({ country });
+    assert.deepEqual(Array.from(ctx.bandsOf(scope, axis), band => band.level), ['turkey', 'turkey']);
+  }
 });

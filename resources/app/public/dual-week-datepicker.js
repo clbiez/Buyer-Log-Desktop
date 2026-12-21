@@ -3,7 +3,8 @@
  * Gregorian dates but shows LCW Merch Week and GLB/ISO Week side by side.
  * Chromium's own picker never opens next to it (click/keyboard are taken over).
  * An input with data-exf-cal-country (+ optional data-exf-cal-makers) shows the
- * production calendar marks of that country, as the CP Ex-Factory calendar does.
+ * production calendar alongside Turkish public holidays. Without a production
+ * country, data-cal-tr-only enables just Turkish public holidays.
  */
 (() => {
   'use strict';
@@ -94,6 +95,7 @@
       : ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
     const runtime = window.BLProductionCalendarRuntime;
     const country = runtime ? String(input.dataset.exfCalCountry || '') : '';
+    const calendar = runtime && (country || input.dataset.calTrOnly);
     const makers = country ? String(input.dataset.exfCalMakers || '').split('~').filter(Boolean) : [];
 
     let rows = '';
@@ -115,8 +117,8 @@
         const todayDay = sameDay(date, today);
         const disabled = !allowed(value);
         // Warning, not a block: a non-working day stays selectable (CP rule).
-        const off = country ? runtime.calendarDay(country, value, makers) : null;
-        const offAttrs = off ? ` data-cal-off="${off.level}"${off.estimated ? ' data-cal-estimated="1"' : ''} title="${esc(off.title)}"` : '';
+        const off = calendar ? runtime.calendarDay(country, value, makers) : null;
+        const offAttrs = off ? ` data-cal-off="${off.level}"${off.turkey ? ' data-cal-tr="1"' : ''}${off.estimated ? ' data-cal-estimated="1"' : ''} title="${esc(off.title)}"` : '';
         days += `<button type="button" class="blDualDateDay${outside ? ' isOutside' : ''}${selectedDay ? ' isSelected' : ''}${todayDay ? ' isToday' : ''}"
           data-date="${value}"${disabled ? ' disabled' : ''}${offAttrs} aria-label="${esc(off ? off.title : date.toLocaleDateString(en() ? 'en-GB' : 'tr-TR'))}">${date.getDate()}</button>`;
       }
@@ -135,7 +137,7 @@
       <div class="blDualDateLegend"><span>LCW / GLB</span><small>${T('Merch hafta / global hafta','Merch week / global week')}</small></div>
       <div class="blDualDateWeekdays"><span>LCW / GLB</span>${weekdays.map(day => `<span>${day}</span>`).join('')}</div>
       <div class="blDualDateGrid">${rows}</div>
-      ${country ? runtime.calendarLegendHtml(country, [iso(gridStart), iso(add(gridStart, 41))]) : ''}
+      ${calendar ? runtime.calendarLegendHtml(country, [iso(gridStart), iso(add(gridStart, 41))]) : ''}
       <div class="blDualDateFoot">
         <button type="button" class="tbtn blDualDateToday" data-today>${T('Bugün','Today')}</button>
         <button type="button" class="tbtn" data-close>${T('Kapat','Close')}</button>
@@ -230,7 +232,7 @@
   window.addEventListener('resize', position);
   window.addEventListener('scroll', position, true);
   window.addEventListener('bl:merch-calendar-change', () => { if (input) render(); });
-  window.addEventListener('bl:production-calendar-change', () => { if (input?.dataset.exfCalCountry) render(); });
+  window.addEventListener('bl:production-calendar-change', () => { if (input?.dataset.exfCalCountry || input?.dataset.calTrOnly) render(); });
 
   window.BLDualWeekDatePicker = { open:openFor, close, render };
 })();

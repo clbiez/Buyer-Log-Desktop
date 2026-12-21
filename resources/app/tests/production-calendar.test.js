@@ -187,14 +187,17 @@ test('CP bağlantıları: hücre işareti, takvim lejantı, kayıt onayı ve yap
   assert.match(app, /bl:production-calendar-change/);
 
   const handler = app.slice(app.indexOf('function bindEditHandlers(tableId){'), app.indexOf('function bindEditHandlers(tableId){') + 400);
-  assert.match(handler, /if\(t\.dataset\.kind==='exfactory'&&exfCalendarGate\(t\)\)return;\s*commitCpEditor\(t, \{refresh:true\}\);/);
-  const gate = app.slice(app.indexOf('function exfCalendarGate(editor){'), app.indexOf('function exfCalendarPasteConflicts('));
-  assert.match(gate, /runtime\.settled\(country,iso\)&&!runtime\.assess\(country,iso,\{makers\}\)\.result/, 'çakışma yoksa kayıt eşzamanlı kalır');
-  assert.match(gate, /runtime\.confirmExFactory\(\{country,makers,result,orderLabel\}\)/, 'üreticiye özel kapanış önceki iş günü önerisine de girer');
+  assert.match(handler, /commitCpEditor\(t, \{refresh:true\}\);/);
+  const gate = app.slice(app.indexOf('function cpCalendarChecks('), app.indexOf('function exfCalendarPasteConflicts('));
+  assert.match(gate, /checks.every\(item=>runtime\.settled\(item.country,item.iso\)\)/);
+  assert.match(gate, /if\(ready&&!warnings.length\)return false;/, 'çakışma yoksa kayıt eşzamanlı kalır');
+  assert.match(gate, /makers:runtime.rowMakers\(row,'cp'\)/);
+  assert.match(gate, /runtime\.confirmExFactory\(\{country,makers,date:iso,warnings,orderLabel\}\)/, 'üreticiye özel kapanış önceki iş günü önerisine de girer');
   assert.match(gate, /editor\._exfCalendarPending=true/);
   assert.match(gate, /choice\.action==='keep'\)commitCpEditor\(snapshot/);
   assert.match(gate, /choice\.action==='previous'&&choice\.date\)commitCpEditor\(\{\.\.\.snapshot,value:choice\.date\}/);
-  const commit = app.slice(app.indexOf('function commitCpEditor(t, options={}){'), app.indexOf('function commitCpEditor(t, options={}){') + 1400);
+  const commit = app.slice(app.indexOf('function commitCpEditor(t, options={}){'), app.indexOf('function commitCpEditor(t, options={}){') + 1700);
+  assert.match(commit, /t\._nativeDateInput && \['exfactory','retail','instore'\].includes\(kind\) && exfCalendarGate\(t\)/, 'change ve odak kaybı ortak kapıdan geçer');
   assert.match(commit, /if\(t\._exfCalendarPending\)return false;/, 'güvenlik ağı yolları onayı atlayamaz');
 
   assert.match(app, /const calendarConflicts=await exfCalendarPasteConflicts\(plan\.ops\);/);

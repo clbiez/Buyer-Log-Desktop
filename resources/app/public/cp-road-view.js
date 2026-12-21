@@ -1,5 +1,5 @@
-/* Buyer Log — CP Yol görünümü (2026-12-18).
- * Tablo ve Rapor görünümüne ek üçüncü CP görünümü: her sipariş satırı ortak zaman
+/* Buyer Log — CP / Siparişler Yol görünümü (2026-12-18).
+ * Tablo ve Rapor görünümüne ek üçüncü görünüm: her sipariş satırı ortak zaman
  * ekseninde bir yoldur. Şerit, CP lojistik akışı alt detayının dilini (.cpFlow*:
  * ince yol, kare düğüm, üstte süre, altta tarih, gelecek noktalı) olduğu gibi kullanır;
  * yol iki süreç rengindedir: sipariş başından Ex-F.'ye kadar Üretim, Ex-F. sonrası
@@ -9,6 +9,7 @@
  * salt okunurdur; manuel taşlar (Dummy PO, LD, Kumaş, Aksesuar, Artwork, Fit / PPS /
  * GS, Üretim, Final inspection, Fabrika kapanışı, Diğer olay) doğrudan grafikte
  * düzenlenir: taşa tıkla (küçük kutu), sürükle (tarih), yolda boş yere tıkla (ekle).
+ * Siparişler aynı çizimi salt okunur kullanır; seçimler ve durum tabloya özeldir.
  * Kayıtlar ekiple paylaşılır ve taş bazlı karşılaştırmayla yazılır
  * (/api/cp-road/milestones). Resmî tatil ve kapanışlar Üretim takviminden gelir.
  * Satırlar tablonun o anki filtre, sıralama ve sayfa aralığından gelir; görünmeyen
@@ -22,7 +23,10 @@
 'use strict';
 const doc=root.document;if(!doc)return;
 const R=root.BLCpRoad;if(!R)return;
-const MODE_KEY='buyerlog.cpRoadMode.v1',ZOOM_KEY='buyerlog.cpRoadZoom.v1',FIELDS_KEY='buyerlog.cpRoadFields.v1';
+// Yalnız açılan modül kendi görünüm durumunu ve dinleyicilerini kurar.
+root.BLCreateRoadView=function createRoadView(tableKey){
+const orders=tableKey==='orders';
+const MODE_KEY='buyerlog.'+tableKey+'RoadMode.v1',ZOOM_KEY='buyerlog.'+tableKey+'RoadZoom.v1',FIELDS_KEY='buyerlog.'+tableKey+'RoadFields.v1';
 const CHUNK=200,READ_BATCH=500,MAX_SPAN=800,DRAG_SLOP=4;
 const ZOOMS=['fit','3','6','12'];
 const PHASES=['production','logistics','sales'];
@@ -79,7 +83,7 @@ function host(create){
   const wrap=wrapOf();if(!wrap)return null;
   let el=wrap.querySelector(':scope > [data-cp-road-view]');
   if(el||!create)return el;
-  el=doc.createElement('div');el.className='cpRoadView';el.dataset.cpRoadView='';
+  el=doc.createElement('div');el.className='cpRoadView';el.dataset.cpRoadView=tableKey;
   // TR/EN metni görünüm kendisi çizer; genel çeviri sözlüğü (Antrepo/Depo eşanlamlıları) içeriğe dokunmaz.
   el.dataset.noI18n='';
   /* Yol kutusunda overlay yok (düzenleme kutusu body'ye eklenir): şerit yazımları tüm belgeyi tarayan
@@ -112,7 +116,7 @@ function onHostClick(event){
   const z=target.closest('[data-road-zoom-value]');
   if(z){zoom=z.dataset.roadZoomValue;writeStore(ZOOM_KEY,zoom==='fit'?null:zoom);render();return;}
   if(target.closest('[data-road-columns]')){toggleCols(target.closest('[data-road-columns]'));return;}
-  if(target.closest('[data-road-template]')){void openTemplate(target.closest('[data-road-template]'));return;}
+  if(!orders&&target.closest('[data-road-template]')){void openTemplate(target.closest('[data-road-template]'));return;}
   if(target.closest('[data-road-retry]')){invalidate();return;}
   if(target.closest('[data-road-more]')){limit+=CHUNK;render();return;}
   const laneEl=target.closest('[data-road-ref]');if(!laneEl)return;
@@ -144,7 +148,7 @@ function register(value){adapter=value;if(isActive())schedule();}
 function flush(){
   frame=0;
   if(!adapter||!isActive())return;
-  if(doc.body?.dataset?.activeTab!=='cp')return; // Sekme açılınca tablo yeniden çizilir ve buraya döner.
+  if(doc.body?.dataset?.activeTab!==tableKey)return; // Sekme açılınca tablo yeniden çizilir ve buraya döner.
   // Sürüklenen taşın altındaki şerit yeniden çizilmez; bırakınca çizilir.
   if(drag&&drag.moved){renderPending=true;return;}
   render();
@@ -158,7 +162,7 @@ function invalidateTemplate(){template=null;templateFailed=false;schedule();}
 
 /* ---------- veri ---------- */
 function dateIso(value){if(value==null||value==='')return '';try{return adapter?.dateIso?adapter.dateIso(value)||'':R.isoDate(value);}catch(_){return '';}}
-function canonical(row,id){const F=root.BLCanonicalFields;try{return F?F.value(row,'cp',id):undefined;}catch(_){return undefined;}}
+function canonical(row,id){const F=root.BLCanonicalFields;try{return F?F.value(row,tableKey,id):undefined;}catch(_){return undefined;}}
 // Ortak alanlar kanonik kimlikle; CP'ye özgü lojistik alanlar CP satır anahtarıyla okunur.
 function factsOf(row){
   return {
@@ -169,15 +173,16 @@ function factsOf(row){
   };
 }
 function plmOf(row){
+  if(orders)return {};
   const api=root.BLPlmSampleRequests;if(!api)return {};
-  try{return api.orderMilestones(api.plmIdOfRow(row,'cp'),api.rowStage(row))||{};}catch(_){return {};}
+  try{return api.orderMilestones(api.plmIdOfRow(row,tableKey),api.rowStage(row))||{};}catch(_){return {};}
 }
 function identityOf(row){const id=adapter.identity(row)||{};return {orderCode:id.orderCode,model:clean(id.model),ccode:clean(id.ccode)};}
 const identityComplete=id=>Boolean(id.orderCode&&id.model&&id.ccode);
 function canEditRow(row){try{return Boolean(adapter.serverBacked?.())&&adapter.canEdit(row)!==false;}catch(_){return false;}}
 
 function requestMissing(lanes){
-  if(!adapter.serverBacked?.())return;
+  if(!adapter.serverBacked?.()||adapter.canReadMilestones?.()===false)return;
   const want=[];
   for(const lane of lanes){
     if(cache.has(lane.ref)||loading.has(lane.ref)||failed.has(lane.ref))continue;
@@ -226,7 +231,7 @@ function ensureTemplate(force){
 function scopeOf(row){
   const runtime=root.BLProductionCalendarRuntime;
   let country='',makers=[];
-  try{country=runtime?runtime.rowCountry(row,'cp'):'';makers=runtime?runtime.rowMakers(row,'cp'):[];}catch(_){}
+  try{country=runtime?runtime.rowCountry(row,tableKey):'';makers=runtime?runtime.rowMakers(row,tableKey):[];}catch(_){}
   const key=country+'|'+(runtime&&country?runtime.makerKeys(makers).join('~'):'');
   let scope=scopes.get(key);
   if(scope)return scope;
@@ -245,11 +250,27 @@ function scopeOf(row){
   scopes.set(key,scope);
   return scope;
 }
+// Türkiye tatilleri aynı eksendeki bütün siparişler için ortaktır. Yalnız
+// gösterim katmanına eklenir, T&A hedef kaydırması üretim takvimini kullanır.
+const turkeyBands=new WeakMap();
 function bandsOf(scope,axis){
-  if(!scope.country)return [];
   const id=axis.min+'|'+axis.max;
-  if(!scope.bands.has(id))scope.bands.set(id,R.offBands(R.fromOrdinal(axis.min),R.fromOrdinal(axis.max),scope.info,MAX_SPAN+60));
-  return scope.bands.get(id);
+  if(!turkeyBands.has(axis)){
+    const runtime=root.BLProductionCalendarRuntime;
+    const info=iso=>{
+      const tr=runtime?.turkeyHoliday(iso);
+      return tr?{level:'holiday',label:tr.holidays.map(item=>item.name).join(', ')}:null;
+    };
+    const bands=R.offBands(R.fromOrdinal(axis.min),R.fromOrdinal(axis.max),info,MAX_SPAN+60);
+    turkeyBands.set(axis,bands.map(band=>({...band,level:'turkey'})));
+  }
+  const tr=turkeyBands.get(axis);
+  if(!scope.country)return tr;
+  if(!scope.bands.has(id)){
+    const bands=R.offBands(R.fromOrdinal(axis.min),R.fromOrdinal(axis.max),scope.info,MAX_SPAN+60);
+    scope.bands.set(id,scope.country==='TR'?bands.filter(band=>band.level==='closure'):bands);
+  }
+  return scope.bands.get(id).concat(tr);
 }
 
 /* ---------- eksen ---------- */
@@ -308,6 +329,7 @@ function milestoneLabel(id,entry,short){
   return T(short?item.short:item.label);
 }
 function statusText(m){
+  if(m.statusOnly&&orders)return L('Statüyle doğrulandı · Sipariş tarihi','Confirmed by status · Order date');
   if(m.statusOnly)return L('Statüyle doğrulandı · CP tarihi','Confirmed by status · CP date');
   if(m.status==='unconfirmed')return L('Tarih geçti · gerçekleşme doğrulanmadı','Date passed · completion unconfirmed');
   if(m.source==='system'&&m.phase==='sales'&&m.status==='overdue')return L('Hedef geçti','Past target');
@@ -453,8 +475,10 @@ function trackHtml(lane,axis,today){
   for(const band of spanLo==null?[]:bandsOf(lane.scope,axis)){
     const a=Math.max(spanLo,R.ordinal(band.from)),b=Math.min(spanHi,R.ordinal(band.to)+1);
     if(b<=a)continue;
+    const country=band.level==='turkey'?'TR':lane.scope.country;
+    const region=root.BLProductionCalendarRuntime.countryName(country);
     const kind=band.level==='closure'?L('Üretim kapanışı','Production closure'):L('Resmî tatil','Public holiday');
-    html+=`<span class="cpRoadBand is-${band.level}" style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.25))}" title="${esc(kind+': '+fmt(band.from)+(band.to!==band.from?' – '+fmt(band.to):'')+(band.labels.length?' · '+band.labels.join(', '):''))}"></span>`;
+    html+=`<span class="cpRoadBand is-${band.level}" style="left:${pct(x(a))};width:${pct(Math.max(x(b)-x(a),.25))}" title="${esc(region+' · '+kind+' · '+fmt(band.from)+(band.to!==band.from?' – '+fmt(band.to):'')+(band.labels.length?' · '+band.labels.join(', '):''))}"></span>`;
   }
   const retail=R.ordinal(lane.facts.retail);
   if(inside(retail))html+=`<span class="cpFlowMark is-retail" style="left:${pct(x(retail))}" title="${esc('Retail '+fmt(lane.facts.retail))}"></span>`;
@@ -590,7 +614,8 @@ function legendHtml(){
   return item('is-p-production',T(PHASE_LABELS.production))+item('is-p-post',L('Ex-F. sonrası','After Ex-F.'))+
     item('is-node is-key is-key-exf',L('Ex-F. / Yükleme onayı','Ex-F. / Loading approval'))+item('is-node is-key is-key-mb',L('MB','MB'))+item('is-node is-key is-key-retail',L('Retail','Retail'))+
     item('is-node is-node-done',L('Gerçekleşti','Done'))+item('is-node is-node-late',L('Geç / fail','Late / failed'))+item('is-node is-node-warn',L('Yorum / açık','Comment / open'))+
-    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-holiday',L('Tatil / kapanış','Holiday / closure'))+item('is-lost',L('Kayıp zaman','Lost time'))+
+    item('is-node is-target',L('Hedef','Target'))+item('is-next',L('Plan','Plan'))+item('is-turkey',L('Türkiye tatili','Turkish public holiday'))+
+    item('is-holiday',L('Diğer ülke tatili','Other country holiday'))+item('is-closure',L('Kapanış','Closure'))+item('is-lost',L('Kayıp zaman','Lost time'))+
     (hasChecklists()?item('is-node is-chk',L('Checklist','Checklist')):'');
 }
 function hasChecklists(){try{return adapter?.hasChecklists?.()===true;}catch(_){return false;}}
@@ -628,17 +653,22 @@ function render(){
   const justShown=el.hidden;
   if(el.hidden)el.hidden=false;
   let rows=[];try{rows=adapter.rows()||[];}catch(err){console.warn('[CP Yol] satırlar alınamadı',err);}
+  // Siparişler pencereli veri kullanır. Yalnız ekrana alınacak bölümün
+  // eksik pencerelerini isteriz; boş satırdan sipariş anahtarı üretilmez.
+  const pageSize=rows.length;
+  if(orders)rows=adapter.loadedRows(rows.slice(0,limit));
+  const pendingRows=orders&&rows.length<Math.min(pageSize,limit);
   const lanes=lanesOf(rows),today=todayIso();
   void ensureTemplate();
   const shown=lanes.slice(0,limit);
   requestMissing(shown);
   setText(el.querySelector('[data-road-title]'),L('Yol görünümü','Road view'));
   let total=lanes.length;try{total=Number(adapter.total?.())||lanes.length;}catch(_){}
-  setText(el.querySelector('[data-road-count]'),`${num(lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page'));
+  setText(el.querySelector('[data-road-count]'),`${num(orders?pageSize:lanes.length)} / ${num(total)} `+L('satır · geçerli filtre, sıralama ve sayfa','rows · current filters, sorting and page'));
   el.querySelector('[data-road-zoom]').setAttribute('aria-label',L('Zaman aralığı','Time range'));
   setHtml(el.querySelector('[data-road-zoom]'),ZOOMS.map(value=>`<button type="button" class="tbtn" data-road-zoom-value="${value}" aria-pressed="${zoom===value}">${esc(value==='fit'?L('Sığdır','Fit'):L(`${value} ay`,`${value} mo`))}</button>`).join(''));
   setHtml(el.querySelector('[data-road-legend]'),legendHtml());
-  setText(el.querySelector('[data-road-hint]'),adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'');
+  setText(el.querySelector('[data-road-hint]'),orders?L('Salt okunur · Ayrıntılar için bir kilometre taşına tıklayın.','Read-only · Click a milestone for details.'):adapter.serverBacked?.()?L('Taşa tıkla: düzenle · Sürükle: tarihi kaydır · Yolda boş yere tıkla: taş ekle','Click a milestone to edit · Drag to move its date · Click an empty spot on the road to add'):'');
   const columns=columnsList(),wanted=new Set(summaryKeys());
   summaryColumns=columns.filter(column=>wanted.has(column.key));
   const colsButton=el.querySelector('[data-road-columns]');
@@ -647,20 +677,24 @@ function render(){
   colsButton.classList.toggle('is-active',filterCount()>0);
   if(colsPop)renderCols();
   const tplButton=el.querySelector('[data-road-template]');
+  tplButton.hidden=orders;
   setText(tplButton,L('T&A şablonu','T&A template'));
   tplButton.title=L('Kilometre taşı hedeflerini Ex-F. / OPD tarihine göre üreten ekip şablonu','Team template that derives milestone targets from the Ex-F. / OPD date');
   setText(el.querySelector('[data-road-exit]'),L('Tablo görünümüne dön','Back to table view'));
   const notice=el.querySelector('[data-road-notice]'),notes=[];
   if(!adapter.serverBacked?.())notes.push(esc(L('Manuel kilometre taşları sunucu bağlantısıyla okunur ve kaydedilir; şu an yalnız sistem tarihleri gösteriliyor.','Manual milestones are read and saved through the server connection; only system dates are shown now.')));
+  if(orders&&adapter.serverBacked?.()&&!adapter.canReadMilestones())notes.push(esc(L('Manuel kilometre taşlarını görmek için CP erişimi gerekir.','CP access is required to view manual milestones.')));
+  if(pendingRows)notes.push(esc(L('Bazı siparişler henüz yüklenmedi.','Some orders have not loaded yet.'))+` <button type="button" class="tbtn" data-road-retry>${esc(L('Yeniden dene','Retry'))}</button>`);
   if(failed.size)notes.push(esc(L('Bazı satırların kilometre taşları okunamadı.','Milestones of some rows could not be read.'))+` <button type="button" class="tbtn" data-road-retry>${esc(L('Yeniden dene','Retry'))}</button>`);
   if(templateFailed)notes.push(esc(L('T&A şablonu okunamadı; hedefler gösterilmiyor.','The T&A template could not be read; targets are not shown.')));
+  else if(template?.example&&orders)notes.push(esc(L('Hedefler örnek T&A şablonundan hesaplanıyor.','Targets use the example T&A template.')));
   else if(template&&template.example)notes.push(esc(L('Hedefler örnek T&A şablonundan hesaplanıyor; ekip kuralınıza göre “T&A şablonu”ndan düzenleyin.','Targets come from the example T&A template; adjust them under “T&A template” to match your team rule.')));
   const noticeHtml=notes.join(' · ');
   setHtml(notice,noticeHtml);
   notice.hidden=!noticeHtml;
-  const rest=lanes.length-shown.length;
+  const rest=orders?pageSize-limit:lanes.length-shown.length;
   const tail=rest>0?`<div class="cpRoadMore"><button type="button" class="tbtn" data-road-more>${esc(L('Daha fazla göster','Show more'))} · ${num(rest)} ${esc(L('satır kaldı','rows left'))}</button></div>`:'';
-  paintLanes(el,shown,today,tail,++renderJob,justShown);
+  paintLanes(el,shown,today,tail,++renderJob,justShown,pendingRows);
 }
 /* Şeritler zaman dilimli partilerle kurulur, sonra YERİNDE güncellenir (ölçüm, 30k satır, 50 şerit):
    - Önce tüm yollar kurulur (Sığdır ekseni hepsine bağlı); kurulum 14 ms'lik dilimlerle yapılır.
@@ -692,12 +726,12 @@ function writeLane(slot,part){
   slot.innerHTML=part.inner;slot._roadKey=part.key;
 }
 function clearLanes(el){const lanesEl=el?.querySelector('[data-road-lanes]');if(lanesEl){lanesEl.textContent='';lanesEl._roadHtml=null;}}
-function paintLanes(el,shown,today,tail,job,justShown){
+function paintLanes(el,shown,today,tail,job,justShown,pendingRows){
   const lanesEl=el.querySelector('[data-road-lanes]'),axisEl=el.querySelector('[data-road-axis]');
   if(!shown.length){
     lanesByRef=new Map();lastAxis=axisOf(shown,today);
     setHtml(axisEl,axisHtml(lastAxis,today));
-    setHtml(lanesEl,`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`);
+    setHtml(lanesEl,pendingRows?'':`<div class="cpRoadEmpty">${esc(L('Gösterilecek satır yok.','No rows to display.'))}</div>`);
     syncPop();return;
   }
   let built=0,prepared=0,painted=0,axis=null,axisMarkup='',parts=null,first=true;
@@ -905,7 +939,7 @@ function infoHtml(state){
   if(note)lines.push(note);
   const evidence=evidenceText(item,lane);if(evidence)lines.push(evidence);
   const stamp=stampText((cache.get(state.ref)||{})[state.id]);if(stamp)lines.push(stamp);
-  const reason=item&&item.editable?readOnlyReason(lane):L('Sistem tarihi: CP satırından gelir, burada değiştirilmez.','System date: it comes from the CP row and is not changed here.');
+  const reason=orders?L('Siparişler yol görünümü salt okunurdur.','The Orders road view is read-only.'):item&&item.editable?readOnlyReason(lane):L('Sistem tarihi: CP satırından gelir, burada değiştirilmez.','System date: it comes from the CP row and is not changed here.');
   return `<div class="cpRoadPopHead"><b>${esc(item?T(item.label):state.id)}</b><button type="button" class="cpRoadPopX" data-pop-close aria-label="${esc(L('Kapat','Close'))}">×</button></div>`+
     lines.filter(Boolean).map(text=>`<span class="cpRoadPopLine">${esc(text)}</span>`).join('')+(reason?`<small class="cpRoadPopHint">${esc(reason)}</small>`:'')+lostButton(state);
 }
@@ -1122,7 +1156,10 @@ async function savePop(){
       state.tone='warn';
       schedule();return;
     }
-    if(applied)cache.set(state.ref,R.normalizeEntries(applied.milestones));
+    if(applied){
+      cache.set(state.ref,R.normalizeEntries(applied.milestones));
+      root.BLOrdersRoadView?.invalidate();
+    }
     state.dirty=false;state.returnFocus=true;
     closePop(true);schedule();
     toast(L('Kilometre taşı kaydedildi.','Milestone saved.'));
@@ -1428,6 +1465,7 @@ async function saveTemplate(){
     }
     if(!response.ok){dialog.message=Array.isArray(data.details)&&data.details.length?data.details.map(T).join(' '):(data.error||L('Şablon kaydedilemedi.','The template could not be saved.'));dialog.messageTone='late';return;}
     template={value:R.normalizeTemplate(data.template),revision:Number(data.revision)||0,example:false};templateFailed=false;
+    root.BLOrdersRoadView?.invalidateTemplate();
     schedule();
     if(pop)renderPop();
     closeTemplate();
@@ -1448,5 +1486,6 @@ root.addEventListener('bl:cp-road-template-changed',()=>{invalidateTemplate();})
 root.addEventListener('bl:production-calendar-change',()=>{scopes.clear();schedule();});
 doc.addEventListener('bl:language-changed',()=>{schedule();if(pop)renderPop();});
 
-root.BLCpRoadView=Object.freeze({register,schedule,setMode,toggle,isActive,invalidate,invalidateTemplate,openMilestone:(ref,id)=>openPop(ref,id,null,null)});
+return Object.freeze({register,schedule,setMode,toggle,isActive,invalidate,invalidateTemplate,openMilestone:(ref,id)=>openPop(ref,id,null,null)});
+};
 })(typeof window!=='undefined'?window:globalThis);

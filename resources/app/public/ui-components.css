@@ -14377,9 +14377,11 @@ html[data-ui-system="manifest"] .cpRoadLegend .is-target i::after,html[data-ui-s
 }
 html[data-ui-system="manifest"] .cpFlowLane.cpRoadLane:nth-child(even) .cpRoadNode.is-target::after {background:var(--ui-surface-soft) !important
 }
-html[data-ui-system="manifest"] .cpRoadLegend .is-holiday i,html[data-ui-system="manifest"] .cpRoadBand.is-holiday {background:color-mix(in srgb,var(--ui-warning) 26%,transparent) !important
+html[data-ui-system="manifest"] .cpRoadLegend .is-holiday i,html[data-ui-system="manifest"] .cpRoadBand.is-holiday {background:color-mix(in srgb,var(--ui-warning) 55%,transparent) !important
 }
-html[data-ui-system="manifest"] .cpRoadBand.is-closure {background:color-mix(in srgb,var(--ui-danger) 20%,transparent) !important
+html[data-ui-system="manifest"] .cpRoadLegend .is-turkey i,html[data-ui-system="manifest"] .cpRoadBand.is-turkey {background:color-mix(in srgb,var(--ui-chart-3) 55%,transparent) !important
+}
+html[data-ui-system="manifest"] .cpRoadLegend .is-closure i,html[data-ui-system="manifest"] .cpRoadBand.is-closure {background:color-mix(in srgb,var(--ui-danger) 30%,transparent) !important
 }
 html[data-ui-system="manifest"] .cpRoadPeriod {background:color-mix(in srgb,var(--ui-danger) 45%,transparent) !important
 }
@@ -16739,7 +16741,13 @@ html[data-ui-system="manifest"] :is(.vfMenuTrigger,.lcwaiBtn)>.uiChevron {margin
 /* Simge setinden çizilen oklar (i-chevron-down) aynı boyut, çizgi kalınlığı ve rengi taşır. */
 html[data-ui-system="manifest"] :is([aria-haspopup],[popovertarget],.lflDimBtn,.lflBreakdownBtn,.dimFilterBtn)>svg.ic:has(>use[href="#i-chevron-down"]) {flex:none;width:var(--ui-chevron-size) !important;height:var(--ui-chevron-size) !important;stroke-width:1.75 !important;color:var(--ui-chevron-color) !important
 }
-/* Üretim takvimi: resmi tatil = uyarı, fabrika kapanışı = tehlike, haftalık tatil = sessiz ton. */
+/* Türkiye tatilleri mavi, diğer ülke tatilleri kehribar. */
+html[data-ui-system="manifest"] .exfCalMark[data-level="turkey"],html[data-ui-system="manifest"] .pcLegendItem[data-level="turkey"] i {background:var(--ui-chart-3) !important
+}
+html[data-ui-system="manifest"] .exfCalMark[data-cal-tr]:not([data-level="turkey"]) {position:relative;width:12px
+}
+html[data-ui-system="manifest"] .exfCalMark[data-cal-tr]:not([data-level="turkey"])::before {content:"";position:absolute;inset:0 50% 0 0;background:var(--ui-chart-3) !important
+}
 html[data-ui-system="manifest"] .exfCalMark[data-level="holiday"],html[data-ui-system="manifest"] .pcLegendItem[data-level="holiday"] i {background:var(--ui-warning) !important
 }
 html[data-ui-system="manifest"] .exfCalMark[data-level="closure"],html[data-ui-system="manifest"] .pcLegendItem[data-level="closure"] i {background:var(--ui-danger) !important
@@ -16758,6 +16766,14 @@ html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-of
 html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-off="weekly"] {background:var(--ui-surface-soft) !important;color:var(--ui-text-muted) !important
 }
 html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-estimated] {background:color-mix(in srgb,var(--ui-warning-bg) 55%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-off="turkey"] {background:color-mix(in srgb,var(--ui-chart-3) 18%,var(--ui-surface)) !important
+}
+html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-off] {position:relative
+}
+html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-off="holiday"]::after {content:"";position:absolute;inset:auto 15% 0;height:3px;background:var(--ui-warning) !important
+}
+html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-tr]::before {content:"";position:absolute;inset:0 15% auto;height:3px;background:var(--ui-chart-3) !important
 }
 html[data-ui-system="manifest"] :is(.dateCalendarDay,.blDualDateDay)[data-cal-off]:hover {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
