@@ -14231,6 +14231,7 @@ function ordersPostfobSync(){
    değilse hiçbir şey yüklenmez; sonraki açılış yeni paketi okur. */
 function ordersPostfobChanged(){
   ordersPostfob.stale=true;
+  window.invalidateLflPostFob?.(currentActiveTab()==='lfl');
   if(!ordersPostfobNeeded())return;
   ordersRMInvalidate('postfob');
   if(currentActiveTab()==='orders')renderOrders();
