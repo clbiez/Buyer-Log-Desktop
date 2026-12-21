@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.51",
+      "publishedAt": "2026-12-20",
+      "title": {
+        "tr": "Sipariş ve CP takvimleri ile Yol görünümü",
+        "en": "Orders and CP calendars and Road view"
+      },
+      "stats": {
+        "features": 2,
+        "improvements": 1,
+        "fixes": 3
+      },
+      "file": "release-notes/8.0.51/release.json"
+    },
+    {
       "version": "8.0.50",
       "publishedAt": "2026-12-19",
       "title": {

@@ -1,129 +1,14 @@
 {
   "schemaVersion": 1,
-  "publishedAt": "2026-12-20",
+  "publishedAt": "",
   "bootstrapVisual": false,
   "title": {
-    "tr": "Sipariş ve CP takvimleri ile Yol görünümü",
-    "en": "Orders and CP calendars and Road view"
+    "tr": "",
+    "en": ""
   },
   "summary": {
-    "tr": "Yol görünümü artık Siparişler’de de var. Türkiye ve üretim ülkesi tatilleri ayrı renklerde gösterilir. Geçmiş hedefler tamamlanmış sayılmaz.",
-    "en": "Road view is now available in Orders. Turkish and production country holidays have separate colors. Past targets no longer count as completed milestones."
+    "tr": "",
+    "en": ""
   },
-  "changes": [
-    {
-      "id": "orders-road-view",
-      "type": "feature",
-      "module": {
-        "tr": "Siparişler",
-        "en": "Orders"
-      },
-      "title": {
-        "tr": "Siparişleri Yol görünümünde izleyin",
-        "en": "Track orders in Road view"
-      },
-      "body": {
-        "tr": "Görünüm menüsünden Yol görünümünü seçerek açık sayfadaki siparişlerin tarihlerini, durumlarını ve tatilleri aynı zaman ekseninde görebilirsiniz. Filtreleme ve sıralama tabloyla ortaktır. Bu görünüm salt okunurdur. CP erişiminiz varsa ortak kilometre taşlarını da görebilirsiniz.",
-        "en": "Choose Road view from the view menu to see dates, statuses and holidays on a shared timeline for the current page. Filters and sorting follow the table. This view is read-only. With CP access, you can also see shared milestones."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "order-calendar-tr-holidays",
-      "type": "improvement",
-      "module": {
-        "tr": "CP Tracker · Siparişler · Yol Süresi Hesaplama",
-        "en": "CP Tracker · Orders · Transit Time Calculator"
-      },
-      "title": {
-        "tr": "Türkiye tatilleri mavi, diğer ülkelerin tatilleri kehribar",
-        "en": "Turkish holidays in blue and other countries’ holidays in amber"
-      },
-      "body": {
-        "tr": "Ex-Factory takviminde ve her iki Yol görünümünde iki ülkede de tatil olan günlerde iki rengi birlikte görürsünüz. Retail ve MB yalnız Türkiye’nin resmi tatillerini gösterir. CP’de tarih girerken veya yapıştırırken otomatik hesaplanan bağlı tarih de kontrol edilir. Uyarıya rağmen seçtiğiniz tarihi kaydedebilirsiniz.",
-        "en": "The Ex-Factory calendar and both Road views show both colors on shared holidays. Retail and MB show only Turkish public holidays. When you edit or paste dates in CP, the linked date is checked too. You can still save your chosen date."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "cp-road-confirmed-milestones",
-      "type": "fix",
-      "module": {
-        "tr": "CP Tracker · Yol görünümü",
-        "en": "CP Tracker · Road view"
-      },
-      "title": {
-        "tr": "Geçmiş plan tarihleri artık gerçekleşmiş görünmüyor",
-        "en": "Past plans no longer appear as completed milestones"
-      },
-      "body": {
-        "tr": "Retail ve MB hedefleri, tarihleri geçtiğinde otomatik olarak tamamlanmaz. Sipariş hâlâ yoldaysa geçen Retail hedefi gecikmiş görünür. Varsa gerçek antrepo giriş tarihi tahminin yerini alır. Antrepo girişi tek başına Retail’e aktarımı doğrulamaz. Yol çizgisi, bilgi kutuları ve özet artık kesinleşen adımları, gecikmeleri ve doğrulanmamış tarihleri ayırır.",
-        "en": "Retail and MB targets no longer count as completed when their dates pass. A missed Retail target appears as overdue while the order is in transit. The recorded warehouse entry date replaces the estimate when available. Warehouse entry alone does not confirm transfer to Retail. The road, milestone details and summary now distinguish confirmed steps, delays and unconfirmed dates."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "road-date-ruler",
-      "type": "feature",
-      "module": {
-        "tr": "CP Tracker · Siparişler",
-        "en": "CP Tracker · Orders"
-      },
-      "title": {
-        "tr": "Yol üzerinde iş günlerini ölçün",
-        "en": "Measure working days in Road view"
-      },
-      "body": {
-        "tr": "Cetveli açıp aynı sipariş satırında iki noktaya tıklayın veya sürükleyin. Toplam gün, tatil ve iş günü sayılarını görün. Başlangıç gününü sayabilir ve üretim takvimine Türkiye resmî tatillerini ekleyebilirsiniz. Çakışan tatil ve kapanışlar tek gün sayılır.",
-        "en": "Open the ruler and click two points or drag along one order to see total days, days off and working days. You can include the start date and add Turkish public holidays to the production calendar. Overlapping holidays and closures count only once."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "road-original-and-labels",
-      "type": "fix",
-      "module": {
-        "tr": "CP Tracker · Siparişler",
-        "en": "CP Tracker · Orders"
-      },
-      "title": {
-        "tr": "Çakışan tarihler ayrı satırlarda görünür",
-        "en": "Overlapping dates stay visible on separate lines"
-      },
-      "body": {
-        "tr": "Orijinal Ex-Factory tarihi yolda ayrı bir işaretle gösterilir. Güncel tarihle aynı olsa bile iki etiket de okunabilir. Sığmayan süreç adları ve süreler ek satırlara taşınır.",
-        "en": "The original Ex-Factory date has its own marker. Both labels stay visible even when the dates coincide. Process names and durations move to extra lines when space is tight."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    },
-    {
-      "id": "pricing-desk-option-dialog",
-      "type": "fix",
-      "module": {
-        "tr": "Fiyat Masası",
-        "en": "Pricing Desk"
-      },
-      "title": {
-        "tr": "Fiyat opsiyonlarını küçük bir pencerede düzenleyin",
-        "en": "Edit price options in a compact dialog"
-      },
-      "body": {
-        "tr": "Matriste veya listede OPS düğmesine basın, fiyatı yazın ve Enter ile kaydedin. Etiket ve not isteğe bağlıdır. Arka planda yenileme olduğunda opsiyonlar güncel teklif satırına kaydedilir. Teklif başka bir yerde değiştiyse pencere açık kalır ve uyarı gösterilir.",
-        "en": "Click OPT in the matrix or list, enter a price and press Enter to save. Labels and notes are optional. After a background refresh, options are saved to the current offer line. If the offer changed elsewhere, the dialog stays open and shows a warning."
-      },
-      "visual": {
-        "kind": "none"
-      }
-    }
-  ]
+  "changes": []
 }
