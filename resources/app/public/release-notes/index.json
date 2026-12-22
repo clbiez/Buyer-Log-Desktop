@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "8.0.52",
+      "publishedAt": "2026-12-21",
+      "title": {
+        "tr": "Yol görünümünde paralel süreçler ve LFL maliyetleri",
+        "en": "Parallel processes in Road view and LFL costs"
+      },
+      "stats": {
+        "features": 1,
+        "improvements": 0,
+        "fixes": 2
+      },
+      "file": "release-notes/8.0.52/release.json"
+    },
+    {
       "version": "8.0.51",
       "publishedAt": "2026-12-20",
       "title": {
