@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "buyer-log-desktop",
-      "version": "8.0.52"
+      "version": "8.0.53"
     },
     "properties": [
       {
@@ -19,7 +19,7 @@
       },
       {
         "name": "buyerlog:package-lock-sha256",
-        "value": "52c41825ba34fecbb5711fd927866d8e420e64472b5eeac8912b29c3f9aa5f4d"
+        "value": "25841c8247ea1bb6a729e3b6aeac7e061e8b0eb58e6c1cbc88456089e9579057"
       }
     ]
   },
