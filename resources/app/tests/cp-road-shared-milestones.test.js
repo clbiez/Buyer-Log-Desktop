@@ -220,3 +220,19 @@ test('kayıp zaman ortak kayıtta ayrı taş alt alanıdır; eski sürümün tan
   // Alt alan bildirimi ve birleştirme izinli listesi tek kaynaktan (MANUAL_IDS).
   assert.deepStrictEqual(cpStore.subfieldsFromOrderPatch({ milestones: { lost3: {}, ld: null } }), { milestones: ['ld', 'lost3'] });
 });
+
+test('start-only PPS survives shared storage, rejects stale edits and keeps start history', () => {
+  const line={orderCode:9088721,model:'PPS-1',ccode:'PP'};
+  const save=(base,next)=>db.patchCpMilestones([{...line,changes:{pps:{base,next}}}]);
+  const start='2026-12-01',first=save(null,{start}).applied[0].milestones.pps;
+  assert.equal(first.start,start);
+  const second=save(first,{start:'2026-12-02',target:'2026-12-12'}).applied[0].milestones.pps;
+  assert.equal(second.history[0].start,start);
+  assert.deepEqual(save(first,{start,date:'2026-12-06'}).conflicts[0].ids,['pps']);
+  assert.throws(()=>save(second,{start,date:'2026-11-01'}),{code:'VALIDATION_ERROR'});
+  const final=save(second,{...second,date:'2026-12-09',status:'done'}).applied[0].milestones.pps;
+  assert.equal(final.start,'2026-12-02');
+  assert.equal(final.date,'2026-12-09');
+  assert.equal(final.target,'2026-12-12');
+  assert.equal(save(final,null).applied[0].milestones.pps,undefined);
+});

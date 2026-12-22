@@ -132,3 +132,20 @@
 .cpRoadRange::before,.cpRoadRange::after{content:"";position:absolute;inset-block:0;width:1px}
 .cpRoadRange::before{left:0}
 .cpRoadRange::after{right:0}
+
+/* Bağımsız süreler ana yolla aynı x koordinatlarını ve etiket düzenini kullanır. */
+.cpRoadPop:has(.cpRoadPopDates.is-process){width:402px;max-height:calc(100vh - 16px);overflow:auto}
+.cpRoadPopDates.is-process{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:400px){.cpRoadPopDates.is-process{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cpRoadInterval{min-width:0;margin-top:4px}
+.cpRoadInterval>.cpRoadLabelRows{margin-top:0}
+.cpRoadIntervalAxis{position:relative;height:18px;cursor:pointer}
+.cpRoadIntervalAxis .cpRoadPart{top:7px;height:4px;min-width:1px}
+.cpRoadIntervalAxis .cpRoadPart.is-next{top:8px;height:2px}
+.cpRoadEnd{position:absolute;top:5px;width:8px;height:8px;margin-left:-4px}
+.cpRoadEnd.is-target::after,.cpRoadEnd.is-open::after{content:"";position:absolute;inset:2px}
+.cpRoadEnd.is-open{transform:rotate(45deg)}
+.cpRoadEnd[data-road-drag]{cursor:grab;touch-action:none}
+.cpRoadEnd[data-road-drag]:hover,.cpRoadEnd.is-dragging{transform:scale(1.4)}
+.cpRoadIntervalAxis .cpRoadDragTip{top:-13px}
+.cpRoadIntervalAxis .cpRoadRange{inset-block:0}

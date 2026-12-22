@@ -285,7 +285,7 @@ test('key dates (Ex-F. / loading approval, MB, Retail) have their own colours an
 
 test('lost time: red range on the road, added from any milestone or the add chooser, tied to a process, with a reason', () => {
   const css = read('public/cp-road.css'), ui = read('public/ui-components.css');
-  assert.match(view, /const FIELDS=\['date','until','target','status','note','label','process'\];/);
+  assert.match(view, /const FIELDS=\['start','date','until','target','status','note','label','process'\];/);
   assert.match(view, /<span class="cpRoadPeriod\$\{lost\?' is-lost':''\}" role="button"/);
   assert.match(view, /labels\.push\(\{pos:\(x\(a\)\+x\(b\)\)\/2,id:period\.id,at:from,title,text:lost\?lostLabel\(lane,period\):[^\n]+,tone:lost\?'late':'warn',rank:1\}\);/);
   assert.match(view, /return L\('Kayıp zaman','Lost time'\)\+\(name\?' · '\+name:''\)\+': '\+fmt\(period\.from\)\+' – '\+fmt\(period\.to\)/);

@@ -611,6 +611,91 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('[data-road-measure]').isVisible(),false);
   assert.equal(await page.locator('.cpRoadRange').count(),0);
+  // PPS kendi satırında başlar. Ana üretim çizgisini yalnız OPD, bugün ve Ex-F. belirler.
+  const processLane=page.locator(laneSel(ref));
+  const days=await page.evaluate(ref=>{
+    const row=tableRangeVisibleRows('cp').find(row=>lineKeyOfRow(row)===ref);
+    const now=BLCpRoad.isoDate(new Date()),day=n=>BLCpRoad.addDays(now,n);
+    Object.assign(row,{OPD:day(-30),'Ex-factory':day(30),STATUS:'In Production'});
+    BLCpRoadView.schedule();
+    return {now,start:day(-10),target:day(5),end:day(-3),tomorrow:day(1),opd:BLCpRoad.ordinal(day(-30))};
+  },ref);
+  await processLane.locator(`[data-road-node="opd"][data-road-at="${days.opd}"]`).waitFor();
+  const checkElapsed=async()=>{
+    const positions=await processLane.evaluate(el=>{
+      const pos=sel=>parseFloat(el.querySelector(sel).style.left);
+      const seg=el.querySelector('.cpRoadSeg.is-p-production.is-done');
+      return [pos('[data-road-node="opd"]'),parseFloat(seg.style.left),parseFloat(seg.style.left)+parseFloat(seg.style.width),
+        pos('.cpFlowMark.is-today'),pos('.cpRoadSeg.is-p-production.is-next')];
+    });
+    assert.ok(Math.abs(positions[0]-positions[1])<.03&&Math.abs(positions[2]-positions[3])<.03&&Math.abs(positions[3]-positions[4])<.03,JSON.stringify(positions));
+    return positions;
+  };
+  const beforePps=await checkElapsed();
+  const fillDay=async(field,iso)=>{
+    await popText(field).fill(iso?iso.slice(8)+'.'+iso.slice(5,7)+'.'+iso.slice(2,4):'');
+    await popText(field).press('Tab');
+    assert.equal(await popDate(field).inputValue(),iso);
+  };
+  const saveInterval=async()=>{await page.click(popSel+' [data-pop-save]');await closed();};
+  await processLane.locator('[data-road-node="pps"]').press('Enter');
+  await page.waitForSelector(popSel+' [data-pop-save]');
+  assert.deepEqual(await page.locator(popSel+' .cpRoadPopField>span:first-child').allTextContents(),['Başlangıç','Bitiş','Hedef (elle)']);
+  await fillDay('start',days.start);
+  await fillDay('target',days.target);
+  await saveInterval();
+  const ppsTrack=processLane.locator('[data-road-process="pps"]');
+  await ppsTrack.locator('.cpRoadPart.is-next').waitFor();
+  assert.match(await ppsTrack.innerText(),/10 g · 5 g kaldı/);
+  assert.equal((await read()).pps.date,undefined);
+  assert.equal((await read()).pps.start,days.start);
+  assert.equal(await processLane.locator('.cpRoadTrack [data-road-node="pps"]').count(),0);
+  assert.deepEqual(await checkElapsed(),beforePps);
+  await page.locator('[data-road-ruler]').click();
+  await ppsTrack.locator('[data-road-node]').press('Enter');
+  await page.locator('[data-range-first]').uncheck();
+  assert.match(await rangeSummary.innerText(),/Toplam 15 gün/);
+  await page.keyboard.press('Escape');
+  // Başlangıç tutamacı yalnız kendi tarihini değiştirir. Esc çizgiyi ve veriyi korur.
+  const handle=ppsTrack.locator('[data-road-field="start"]');
+  await handle.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const initialPosition=await handle.evaluate(el=>el.style.left),handleBox=await handle.boundingBox();
+  await page.mouse.move(handleBox.x+4,handleBox.y+4);
+  await page.mouse.down();
+  await page.mouse.move(handleBox.x-16,handleBox.y+4,{steps:5});
+  await page.mouse.up();
+  await page.waitForSelector(popSel+' [data-pop-save]');
+  assert.ok(await popDate('start').inputValue()<days.start);
+  assert.equal(await popDate('target').inputValue(),days.target);
+  assert.equal(await popDate('date').inputValue(),'');
+  await page.keyboard.press('Escape');await closed();
+  assert.equal(await handle.evaluate(el=>el.style.left),initialPosition);
+  assert.equal((await read()).pps.start,days.start);
+  await ppsTrack.locator('[data-road-label]').click();
+  await fillDay('target',days.end);
+  await saveInterval();
+  await ppsTrack.locator('.cpRoadPart.is-late').waitFor();
+  assert.match(await ppsTrack.innerText(),/10 g · 3 g gecikme/);
+  await ppsTrack.locator('[data-road-node]').press('Enter');
+  await page.click(popSel+' [data-pop-status="done"]');
+  await fillDay('date',days.end);
+  await saveInterval();
+  await ppsTrack.locator('[data-road-field="date"]').waitFor();
+  assert.match(await ppsTrack.innerText(),/Onaylandı · 7 g/);
+  assert.equal(await ppsTrack.locator('.cpRoadPart.is-next').count(),0);
+  assert.deepEqual(await checkElapsed(),beforePps);
+  await ppsTrack.locator('[data-road-node]').press('Enter');
+  await fillDay('start','');
+  await saveInterval();
+  await processLane.locator('.cpRoadTrack [data-road-node="pps"].is-done').waitFor();
+  assert.equal(await ppsTrack.count(),0);
+  assert.deepEqual(await checkElapsed(),beforePps,'tek başına onay tarihi ana yolu boyamaz');
+  // Uyku sonrası yeni gün. Kayıt veya şablon değişikliği olmadan dolgu ilerler.
+  await page.clock.setFixedTime(new Date(days.tomorrow+'T12:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(({sel,prev})=>parseFloat(document.querySelector(sel+' .cpFlowMark.is-today').style.left)>prev,{sel:laneSel(ref),prev:beforePps[3]});
+  await checkElapsed();
+  assert.equal((await read()).pps.date,days.end);
   // Rapor açılınca Yol kapanır; tablo geri gelir.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>!window.BLCpRoadView.isActive()&&window.BLTableReportInline.isActive('cp'));
