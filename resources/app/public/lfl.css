@@ -81,6 +81,7 @@
 .lflKpiSub{margin-top:4px;}
 .lflKpiHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .lflMethodSeg{display:inline-flex;gap:4px;}
+.lflKpiHead .lflMethodSeg{max-width:100%;flex-wrap:wrap;}
 .lflMethodSeg>button{min-height:24px;padding:2px 8px;cursor:pointer;white-space:nowrap;}
 
 /* ---- Yorum ve kaynak blokları ---- */

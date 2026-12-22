@@ -190,7 +190,8 @@
     // "Kıyas" tarafıdır (lflCompareSeason + filters.compareMonth); iki dönemli yollar onu kullanır.
     extraPeriods:[],
     showFabricDetails:false,
-    lflMethod:'fisher',
+    sharedOnly:false, // Özet varsayılan olarak tüm adetleri kullanır.
+    lflMethod:'fisher', // Ortak kırılımların yöntemi (üretici ve senaryolar dahil).
     // Kıyas alanı: varsayılan FOB; diğer alanlar BLLflCalculationEngine.METRICS'tedir.
     // cost: Siparişler ile ortak FOB Sonrası paketinden kurulan sipariş × renk
     // dizini; yalnız maliyet kaynaklı bir alan seçilince istenir, satırlara yazılmaz.
@@ -326,7 +327,7 @@
     return {};
   }
   function saveFilters(){
-    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),...periodChainSnapshot(),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails,metric:lflEngine.normalizeMetric(state.metric),excludeNonDtr:!!state.excludeNonDtr,lflMethod:normalizeLflMethod(state.lflMethod)};
+    const data={currentSeason:$('lflCurrentSeason')?.value||'',compareSeason:$('lflCompareSeason')?.value||'',currentDateField:normalizeDateField(state.periods.current.dateField),compareDateField:normalizeDateField(state.periods.compare.dateField),...periodChainSnapshot(),breakdown:[...state.breakdown],showFabricDetails:!!state.showFabricDetails,sharedOnly:state.sharedOnly,metric:lflEngine.normalizeMetric(state.metric),excludeNonDtr:!!state.excludeNonDtr,lflMethod:normalizeLflMethod(state.lflMethod)};
     FILTER_DIMS.forEach(dim=>{data[dim]=[...state.filters[dim]];});
     try{BLStorage.setItem(STORAGE_KEY,JSON.stringify(data));}catch(e){}
   }
@@ -862,6 +863,7 @@
       state.periods.current.dateField=normalizeDateField(saved.currentDateField);
       state.periods.compare.dateField=normalizeDateField(saved.compareDateField);
       state.showFabricDetails=saved.showFabricDetails===true;
+      state.sharedOnly=saved.sharedOnly===true;
       state.lflMethod=normalizeLflMethod(saved.lflMethod);
       state.metric=lflEngine.normalizeMetric(saved.metric);
       state.excludeNonDtr=saved.excludeNonDtr===true;
@@ -1187,7 +1189,15 @@
      comparablePeriodRows'un tek geçişte biriktirdiği ortak toplamlardan üretilir. */
   function normalizeLflMethod(value){return value==='weighted'?'weighted':'fisher';}
   function fisherChangeRows(currentRows,referenceRows,groupBy=state.breakdown,type='change'){return window.BLLflCalculationEngine.fisherChange(currentRows,referenceRows,groupBy,{rowMeta,groupValue},type,metricMode());}
-  function lflMethodLabel(method=state.lflMethod){return normalizeLflMethod(method)==='fisher'?(isEn()?'Fisher LFL':'Fisher LFL'):(isEn()?'Weighted avg.':'Ağırlıklı ort.');}
+  function lflMethodLabel(method=state.lflMethod){
+    if(method==='all')return isEn()?'All units':'Tüm adetler';
+    return normalizeLflMethod(method)==='fisher'?'Fisher LFL':(isEn()?'Weighted avg.':'Ağırlıklı ort.');
+  }
+  function summaryScopeText(method){
+    return method==='all'
+      ?(isEn()?'Each period uses all units with a valid value, weighted by quantity within each currency.':'Her dönemde geçerli değeri olan tüm adetler, para birimi bazında ağırlıklı ortalamaya girer.')
+      :(isEn()?'Only breakdowns with a valid value in the same currency in both periods are compared.':'Yalnızca iki dönemde de aynı para biriminde geçerli değeri olan kırılımlar kıyaslanır.');
+  }
   // Üretici × para birimi × kırılım LFL toplamları (comparablePeriodRows ile aynı anahtar kuralı).
   function addManufacturerCell(cells,row,group,side){
     const meta=rowMeta(row);if(!meta.valid||!group)return;const manufacturer=norm(row&&row.manufacturer);if(!manufacturer)return;
@@ -1317,11 +1327,28 @@
     if(metricMode()==='difference')return steps.reduce((sum,value)=>sum+value,0);
     return (steps.reduce((acc,value)=>acc*(1+value/100),1)-1)*100;
   }
+  // Kırılımı kaldırmakla aynı hesap: hazır dönem ortalamalarını para birimi içinde
+  // kıyasla. Detaylar ve ortak kırılımlara ait iki endeks değişmeden paylaşılır.
+  function allUnitsSummary(a){
+    const priceChange=metricBetween(a.current,a.previous);
+    let prior=a.previous;
+    const chain=a.chain.map(step=>{
+      const change=metricBetween(prior,step.summary);
+      prior=step.summary;
+      return {...step,lflMethod:'all',priceChange:change};
+    });
+    const direct=chain.length?metricBetween(a.current,prior):null;
+    const chainDirect=chain.length?{...a.chainDirect,method:'all',selected:direct,improvement:direct==null?null:-direct}:null;
+    return {...a,lflMethod:'all',priceChange,improvement:priceChange==null?null:-priceChange,
+      baselinePriceChange:metricBetween(a.baselineCurrent,a.previous),chain,chainDirect};
+  }
   function compute(){
     const currentPeriod=comparisonPeriod('current'),comparePeriod=comparisonPeriod('compare'),currentSeason=currentPeriod.season,compareSeason=comparePeriod.season,currentMonths=currentPeriod.selectedPeriods,compareMonths=comparePeriod.selectedPeriods;
     const dims={};SHARED_DIMS.forEach(dim=>{dims[dim]=state.filters[dim];});
     const extraPeriods=extraPeriodDescriptors();
-    const cacheKey=lflAnalysisCacheKey(currentPeriod,comparePeriod,dims,extraPeriods),cached=lflAnalysisCache.get(cacheKey);if(cached)return cached;
+    const cacheKey=lflAnalysisCacheKey(currentPeriod,comparePeriod,dims,extraPeriods),cached=lflAnalysisCache.get(cacheKey);
+    const scope=state.sharedOnly?'shared':'all';
+    if(cached)return cached[scope];
     const realRows=Array.isArray(state.serverRows)?state.serverRows:[];
     const baselineCurrentRows=filterRows(realRows,{season:currentSeason,dateField:currentPeriod.dateField,periods:currentMonths,...dims});
     const compareRows=filterRows(realRows,{season:compareSeason,dateField:comparePeriod.dateField,periods:compareMonths,...dims});
@@ -1337,10 +1364,14 @@
     const chainRows=extraPeriods.map(period=>filterRows(realRows,{season:period.season,dateField:period.dateField,periods:period.selectedPeriods,...dims}));
     chainRows.forEach((rows,k)=>{for(const row of rows){const key=groupValue(row,groupBy);if(!key)continue;let item=groupMap.get(key);if(!item){item={currentRows:[],previousRows:[]};groupMap.set(key,item);}const list=item.chainRows||(item.chainRows=[]);(list[k]||(list[k]=[])).push(row);}});
     const groups=unique([...groupMap.keys()]).map(key=>{const item=groupMap.get(key),c=summary(item.currentRows),p=summary(item.previousRows);return {key,current:c,previous:p,currentRows:item.currentRows,previousRows:item.previousRows,currentAvg:c.avg,previousAvg:p.avg,priceChange:metricBetween(c,p,'change'),improvement:metricBetween(c,p,'improvement'),qty:c.qty,previousQty:p.qty,orders:c.orders,rows:c.rows,chain:groupChainCells(item,p,extraPeriods.length)};}).filter(g=>g.current.currencies.length||g.previous.currencies.length||g.chain.some(cell=>cell.summary.currencies.length));
-    const comparable=comparablePeriodRows(currentRows,compareRows,groupBy),baselineComparable=sameRows?comparable:comparablePeriodRows(baselineCurrentRows,compareRows,groupBy),baselineComparableCurrent=summary(baselineComparable.currentRows),baselineComparablePrevious=summary(baselineComparable.referenceRows);
+    const comparable=comparablePeriodRows(currentRows,compareRows,groupBy),set=lflChangeSet(comparable);
+    // Trial yoksa aynı ortak satırları tekrar özetlemeye gerek yok.
+    const baselinePriceChange=sameRows?set.weighted:comparableMetricBetweenRows(baselineCurrentRows,compareRows,groupBy);
     const chain=periodChainSteps(extraPeriods,chainRows,compareRows,groupBy),chainDirect=chain.length?lflChangeSet(comparablePeriodRows(currentRows,chain[chain.length-1].rows,groupBy)):null;
-    const result={chain,chainDirect,currentPeriod,comparePeriod,currentSeason,compareSeason,currentDateField:currentPeriod.dateField,compareDateField:comparePeriod.dateField,currentMonths,compareMonths,dims,currentRows,compareRows,baselineCurrentRows,trialCurrentRows,baselineCurrent,current,previous,comparableCurrentRows:comparable.currentRows,comparableCompareRows:comparable.referenceRows,baselinePriceChange:metricBetween(baselineComparableCurrent,baselineComparablePrevious,'change'),manufacturerCells,...(()=>{const set=lflChangeSet(comparable);return {lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected,improvement:set.improvement};})(),groupBy,groups};
-    lflAnalysisCache.set(cacheKey,result);return result;
+    const result={chain,chainDirect,currentPeriod,comparePeriod,currentSeason,compareSeason,currentDateField:currentPeriod.dateField,compareDateField:comparePeriod.dateField,currentMonths,compareMonths,dims,currentRows,compareRows,baselineCurrentRows,trialCurrentRows,baselineCurrent,current,previous,comparableCurrentRows:comparable.currentRows,comparableCompareRows:comparable.referenceRows,baselinePriceChange,manufacturerCells,
+      lflMethod:set.method,weightedPriceChange:set.weighted,fisherPriceChange:set.fisher,priceChange:set.selected,improvement:set.improvement,groupBy,groups};
+    const summaries={shared:result,all:allUnitsSummary(result)};
+    lflAnalysisCache.set(cacheKey,summaries);return summaries[scope];
   }
   function kpi(label,value,sub,cls=''){return `<div class="lflKpi lflCard"><div class="lflKpiLabel">${esc(label)}</div><div class="lflKpiValue ${cls}">${value}</div><div class="lflKpiSub">${esc(sub)}</div></div>`;}
   function metricClass(value,goodWhenPositive=true){if(value==null||Math.abs(value)<.05)return 'isNeutral';return (value>0)===goodWhenPositive?'isGood':'isBad';}
@@ -1361,18 +1392,31 @@
   function dtrScopeText(sum){if(!sum||!sum.hasDtrBreakdown)return '';const orders=isEn()?'orders':'sipariş';return [`DTR ${integer(sum.dtrOrders.dtr)} ${orders}`,`NON-DTR ${integer(sum.dtrOrders.nonDtr)} ${orders}`].join(' · ');}
   function scopeSub(sum){return [`${integer(sum.models)} ${isEn()?'models':'model'}`,`${integer(sum.qty)} ${isEn()?'units':'adet'}`,dtrScopeText(sum)].filter(Boolean).join(' · ');}
   function fobChangeKpi(a){
-    const method=normalizeLflMethod(a.lflMethod||state.lflMethod),other=method==='fisher'?'weighted':'fisher',otherValue=other==='fisher'?a.fisherPriceChange:a.weightedPriceChange;
+    const method=a.lflMethod||state.lflMethod,other=method==='fisher'?'weighted':'fisher',otherValue=other==='fisher'?a.fisherPriceChange:a.weightedPriceChange;
     // FOB dışı alanlarda "fiyat" yerine seçili alanın adı kullanılır (ör. navlun oranı düşüşü).
     const isFob=state.metric===lflEngine.DEFAULT_METRIC,name=metricShortLabel();
-    const direction=a.priceChange==null?(isEn()?'No comparable data':'Kıyaslanacak veri yok'):a.priceChange<0?(isFob?(isEn()?'Lower price than the comparison season':'Kıyas sezonuna göre fiyat iyileşmesi'):(isEn()?`${name} lower than the comparison season`:`Kıyas sezonuna göre ${name} düşüşü`)):(isFob?(isEn()?'Higher price than the comparison season':'Kıyas sezonuna göre fiyat artışı'):(isEn()?`${name} higher than the comparison season`:`Kıyas sezonuna göre ${name} artışı`));
-    const sub=otherValue==null?direction:`${direction} · ${lflMethodLabel(other)}: ${comparablePct(otherValue)}`;
-    const hint=method==='fisher'
+    const direction=a.priceChange==null?(isEn()?'No comparable data':'Kıyaslanacak veri yok'):a.priceChange===0?(isEn()?'No change':'Değişim yok'):a.priceChange<0?(isFob?(isEn()?'Lower price than the comparison season':'Kıyas sezonuna göre fiyat iyileşmesi'):(isEn()?`${name} lower than the comparison season`:`Kıyas sezonuna göre ${name} düşüşü`)):(isFob?(isEn()?'Higher price than the comparison season':'Kıyas sezonuna göre fiyat artışı'):(isEn()?`${name} higher than the comparison season`:`Kıyas sezonuna göre ${name} artışı`));
+    const scope=method==='all'?(isEn()?'Quantity-weighted average':'Adet ağırlıklı ortalama'):(isEn()?'Shared breakdowns':'Ortak kırılımlar');
+    const sub=[scope,direction,method!=='all'&&otherValue!=null?`${lflMethodLabel(other)}: ${comparablePct(otherValue)}`:''].filter(Boolean).join(' · ');
+    const hint=value=>value==='all'?summaryScopeText(value):value==='fisher'
       ?(isEn()?'Fisher LFL: mix-neutral price change on breakdowns present in both periods (geometric mean of current-mix and comparison-mix price indices).':'Fisher LFL: her iki dönemde bulunan kırılımlarda adet karması etkisinden arındırılmış fiyat değişimi (güncel ve kıyas karmalı fiyat endekslerinin geometrik ortalaması).')
       :(isEn()?`Weighted avg.: each period's quantity-weighted ${metricShortLabel()} on breakdowns present in both periods; product-mix shifts are included.`:`Ağırlıklı ort.: her iki dönemde bulunan kırılımlarda her dönemin kendi adet ağırlıklı ${metricShortLabel()} ortalaması; ürün karması değişimi sonuca dahildir.`);
-    const btn=(value,label)=>`<button type="button" data-lfl-method="${value}" aria-pressed="${method===value?'true':'false'}">${esc(label)}</button>`;
-    return `<div class="lflKpi lflCard lflKpi--method" title="${esc(hint)}"><div class="lflKpiHead"><div class="lflKpiLabel">${esc(metricChangeLabel())}</div><div class="lflMethodSeg" role="group" aria-label="${esc(isEn()?'LFL calculation method':'LFL hesaplama yöntemi')}">${btn('weighted',lflMethodLabel('weighted'))}${btn('fisher',lflMethodLabel('fisher'))}</div></div><div class="lflKpiValue ${priceDeltaClass(a.priceChange)}">${comparablePct(a.priceChange)}</div><div class="lflKpiSub">${esc(sub)}</div></div>`;
+    const btn=value=>`<button type="button" data-lfl-method="${value}" aria-pressed="${method===value?'true':'false'}" title="${esc(hint(value))}">${esc(lflMethodLabel(value))}</button>`;
+    return `<div class="lflKpi lflCard lflKpi--method" title="${esc(hint(method))}"><div class="lflKpiHead"><div class="lflKpiLabel">${esc(metricChangeLabel())}</div><div class="lflMethodSeg" role="group" aria-label="${esc(isEn()?'LFL calculation method':'LFL hesaplama yöntemi')}">${btn('all')}${btn('weighted')}${btn('fisher')}</div></div><div class="lflKpiValue ${priceDeltaClass(a.priceChange)}">${comparablePct(a.priceChange)}</div><div class="lflKpiSub">${esc(sub)}</div></div>`;
   }
-  function setLflMethod(value){const next=normalizeLflMethod(value);if(next===state.lflMethod)return;state.lflMethod=next;saveFilters();render();}
+  function setLflMethod(value){
+    const sharedOnly=value!=='all',next=sharedOnly?normalizeLflMethod(value):state.lflMethod;
+    if(sharedOnly===state.sharedOnly&&next===state.lflMethod)return;
+    state.sharedOnly=sharedOnly;
+    if(next!==state.lflMethod){
+      state.lflMethod=next;
+      render(); // Üretici ve bağımsız senaryo yöntemleri de değişti.
+    }else{
+      const a=state.analysis=compute();
+      renderKpis(a);renderPeriodChain(a);renderInsights(a);saveFilters();
+    }
+    $('lflKpis')?.querySelector('[data-lfl-method][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
   function renderKpis(a){
     $('lflKpis').innerHTML=[
       kpi(`${a.currentSeason} ${weightedMetricLabel()}`,moneySummary(a.current),monthSelectionLabel(a.currentMonths)),
@@ -1396,12 +1440,14 @@
     const steps=[a.priceChange,...a.chain.map(step=>step.priceChange)];
     const word=value=>value==null?T('Kıyaslanacak veri yok','No comparable data'):changeNeutral(value)?T('Değişim yok','No change'):value<0?T('İyileşme','Improvement'):T('Artış','Increase');
     const nodeHtml=n=>`<div class="lflChainNode"><small>${esc(n.tag)}</small><strong>${esc(n.season)}</strong><span>${esc(dateFieldLabel(n.dateField))} · ${esc(shortMonthList(n.months))}</span><b>${moneySummary(n.sum)}</b><em>${esc(`${integer(n.sum.qty)} ${T('adet','units')} · ${integer(n.sum.orders)} ${T('sipariş','orders')}`)}</em></div>`;
-    const stepHtml=(value,newer,older)=>`<div class="lflChainStep ${tablePriceClass(value)}" title="${esc(T(`${newer} dönemi ${older} dönemine göre; yalnız iki dönemde de bulunan kırılım/para birimi çiftleri.`,`${newer} versus ${older}; only breakdown/currency pairs present in both periods.`))}"><small>${esc(newer)} / ${esc(older)}</small><strong>${esc(comparablePct(value)||'—')}</strong><em>${esc(word(value))}</em></div>`;
+    const scopeText=summaryScopeText(a.lflMethod);
+    const stepHtml=(value,newer,older)=>`<div class="lflChainStep ${tablePriceClass(value)}" title="${esc(scopeText)}"><small>${esc(newer)} / ${esc(older)}</small><strong>${esc(comparablePct(value)||'—')}</strong><em>${esc(word(value))}</em></div>`;
     const track=nodes.map((node,i)=>i===0?nodeHtml(node):stepHtml(steps[i-1],nodes[i-1].season,node.season)+nodeHtml(node)).join('');
     const direct=a.chainDirect?a.chainDirect.selected:null,linked=chainLinkedChange(a);
-    const totalTitle=T('Doğrudan: güncel dönem son kıyas dönemiyle, ikisinde de bulunan kırılımlar üzerinden kıyaslanır. Zincirleme: adım değişimlerinin bileşimidir; her adım kendi ortak kırılımlarını kullandığı için doğrudan değerden ayrışabilir.','Direct: the current period against the last comparison period over breakdowns present in both. Chained: the compounded step changes; each step uses its own shared breakdowns, so it can differ from the direct value.');
+    const totalTitle=T('Doğrudan değişim ilk ve son dönemi kıyaslar. Zincirleme değişim tüm adımların birleşimidir.','Direct compares the first and last periods. Chained combines the changes across all steps.');
+    const description=T(`${metricChangeLabel()} (${lflMethodLabel(a.lflMethod)}) her adımda bir önceki döneme göre hesaplanır. ${scopeText} Negatif değer iyileşmedir.`,`${metricChangeLabel()} (${lflMethodLabel(a.lflMethod)}) at each step against the previous period. ${scopeText} A negative value is an improvement.`);
     host.hidden=false;
-    host.innerHTML=`<div class="lflSectionHead"><div><h3>${esc(T('Dönem Zinciri','Period Chain'))}</h3><p>${esc(T(`${metricChangeLabel()} (${lflMethodLabel()}) her adımda bir önceki dönemle; yalnız iki dönemde de bulunan kırılımlar kıyaslanır. Negatif değer iyileşmedir.`,`${metricChangeLabel()} (${lflMethodLabel()}) at each step against the previous period, over breakdowns present in both. A negative value is an improvement.`))}</p></div></div><div class="lflChainBody"><div class="lflChainTrack">${track}</div><div class="lflChainTotal ${tablePriceClass(direct)}" title="${esc(totalTitle)}"><small>${esc(`${a.currentSeason} / ${last.season} · ${T('doğrudan','direct')}`)}</small><strong>${esc(comparablePct(direct)||'—')}</strong><em>${esc(`${T('Zincirleme','Chained')}: ${comparablePct(linked)||'—'}`)}</em></div></div>`;
+    host.innerHTML=`<div class="lflSectionHead"><div><h3>${esc(T('Dönem Zinciri','Period Chain'))}</h3><p>${esc(description)}</p></div></div><div class="lflChainBody"><div class="lflChainTrack">${track}</div><div class="lflChainTotal ${tablePriceClass(direct)}" title="${esc(totalTitle)}"><small>${esc(`${a.currentSeason} / ${last.season} · ${T('doğrudan','direct')}`)}</small><strong>${esc(comparablePct(direct)||'—')}</strong><em>${esc(`${T('Zincirleme','Chained')}: ${comparablePct(linked)||'—'}`)}</em></div></div>`;
   }
   function selectedFxMonths(a){
     const chosen=[...a.currentMonths,...a.compareMonths,...(a.chain||[]).flatMap(step=>[...step.selectedPeriods])].filter(v=>/^\d{4}-\d{2}$/.test(v));
@@ -1446,10 +1492,10 @@
   function renderInsights(a){
     const items=[];
     if(!a.current.currencies.length)items.push(['!',isEn()?`No current-period rows with a valid ${metricShortLabel()} and quantity were found for the selected conditions.`:`Seçili koşullarda güncel dönem için geçerli ${metricShortLabel()} ve miktar satırı bulunamadı.`]);
-    else if(a.priceChange!=null)items.push([a.priceChange<0?'↓':'↑',`${a.currentSeason} güncel dönem ağırlıklı fiyatı ${a.compareSeason} kıyas dönemine göre ${pct(a.priceChange)} ${a.priceChange<0?'değişti; negatif değer fiyat iyileşmesini gösterir.':'değişti; pozitif değer fiyat artışını gösterir.'}`]);
-    if(a.chain&&a.chain.length){const parts=[`${a.currentSeason}/${a.compareSeason} ${comparablePct(a.priceChange)||'—'}`,...a.chain.map((step,k)=>`${k===0?a.compareSeason:a.chain[k-1].season}/${step.season} ${comparablePct(step.priceChange)||'—'}`)],direct=a.chainDirect?a.chainDirect.selected:null,last=a.chain[a.chain.length-1].season;items.push(['⇢',isEn()?`Period chain (${lflMethodLabel()}): ${parts.join(' · ')}. ${a.currentSeason}/${last} direct: ${comparablePct(direct)||'—'}.`:`Dönem zinciri (${lflMethodLabel()}): ${parts.join(' · ')}. ${a.currentSeason}/${last} doğrudan: ${comparablePct(direct)||'—'}.`]);}
+    else if(a.priceChange!=null)items.push([a.priceChange===0?'=':a.priceChange<0?'↓':'↑',`${a.currentSeason} / ${a.compareSeason} · ${metricChangeLabel()} (${lflMethodLabel(a.lflMethod)}): ${comparablePct(a.priceChange)}`]);
+    if(a.chain&&a.chain.length){const parts=[`${a.currentSeason}/${a.compareSeason} ${comparablePct(a.priceChange)||'—'}`,...a.chain.map((step,k)=>`${k===0?a.compareSeason:a.chain[k-1].season}/${step.season} ${comparablePct(step.priceChange)||'—'}`)],direct=a.chainDirect?a.chainDirect.selected:null,last=a.chain[a.chain.length-1].season;items.push(['⇢',isEn()?`Period chain (${lflMethodLabel(a.lflMethod)}): ${parts.join(' · ')}. ${a.currentSeason}/${last} direct: ${comparablePct(direct)||'—'}.`:`Dönem zinciri (${lflMethodLabel(a.lflMethod)}): ${parts.join(' · ')}. ${a.currentSeason}/${last} doğrudan: ${comparablePct(direct)||'—'}.`]);}
     if(a.current.currencies.length>1)items.push(['₺/$','Türkiye ve diğer ülkeler aynı fiyat ortalamasında karıştırılmadı; TRY ve USD sonuçları ayrı gösteriliyor. Yüzde kıyasları para birimi içinde hesaplanıp miktarla ağırlıklandırılıyor.']);
-    items.push(['◫',isEn()?`Current ${dateFieldLabel(a.currentDateField)} scope: ${monthSelectionLabel(a.currentMonths)}. Comparison ${dateFieldLabel(a.compareDateField)} scope: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} uses only breakdown and currency pairs with a valid ${metricShortLabel()} in both periods.`:`Güncel ${dateFieldLabel(a.currentDateField)} kapsamı: ${monthSelectionLabel(a.currentMonths)}. Kıyas ${dateFieldLabel(a.compareDateField)} kapsamı: ${monthSelectionLabel(a.compareMonths)}. ${metricChangeLabel()} yalnız her iki dönemde de geçerli ${metricShortLabel()} bulunan aynı kırılım ve para birimi çiftleri üzerinden hesaplanır.`]);
+    items.push(['◫',isEn()?`Current ${dateFieldLabel(a.currentDateField)} scope: ${monthSelectionLabel(a.currentMonths)}. Comparison ${dateFieldLabel(a.compareDateField)} scope: ${monthSelectionLabel(a.compareMonths)}. ${summaryScopeText(a.lflMethod)}`:`Güncel ${dateFieldLabel(a.currentDateField)} kapsamı: ${monthSelectionLabel(a.currentMonths)}. Kıyas ${dateFieldLabel(a.compareDateField)} kapsamı: ${monthSelectionLabel(a.compareMonths)}. ${summaryScopeText(a.lflMethod)}`]);
     items.push(['DTR',isEn()?'DTR classification uses only the Non-DTR manufacturer list: listed manufacturers are NON-DTR and every other order is DTR.':'DTR sınıflandırması yalnız Non-DTR üretici listesine göre yapılır: listedeki üreticiler NON-DTR, diğer tüm siparişler DTR kabul edilir.']);
     const fxReports=fxRateReport(a);fxReports.forEach(report=>items.push(['$',(isEn()?'USD rate by country and month: ':'Ülke ve ay bazlı Dolar kuru: ')+report.text]));
     const volume=volumeRatioInsightText(a.current,a.previous);if(volume)items.push(['#',volume]);
@@ -3224,10 +3270,10 @@
       }
       kpis.push(row(T('Kıyas Alanı','Comparison Field'),text(metricLabel())),
         row('NON-DTR',text(state.excludeNonDtr?T('Hesaplamadan çıkarıldı','Excluded from calculation'):T('Hesaplamaya dahil','Included in calculation'))),
-        row(T('LFL Yöntemi','LFL Method'),text(normalizeLflMethod(a.lflMethod)==='fisher'?'Fisher LFL':T('Ağırlıklı ortalama','Weighted average'))),
+        row(T('LFL Yöntemi','LFL Method'),text(a.lflMethod==='all'?T('Tüm adetler · Ağırlıklı ortalama','All units · Weighted average'):lflMethodLabel(a.lflMethod))),
         row(changeHead,lflChangeCell(a.priceChange,'metric')),
-        row(`${changeHead} · ${T('Ağırlıklı ortalama','Weighted average')}`,lflChangeCell(a.weightedPriceChange,'metric')),
-        row(`${changeHead} · Fisher LFL`,lflChangeCell(a.fisherPriceChange,'metric')));
+        row(`${changeHead} · ${T('Ortak kırılımlar · Ağırlıklı ortalama','Shared breakdowns · Weighted average')}`,lflChangeCell(a.weightedPriceChange,'metric')),
+        row(`${changeHead} · ${T('Ortak kırılımlar','Shared breakdowns')} · Fisher LFL`,lflChangeCell(a.fisherPriceChange,'metric')));
       const scopeRows=(season,sum)=>{
         const out=[row(T(`${season} Sipariş Sayısı`,`${season} Orders`),count(sum.orders)),row(T(`${season} Model Sayısı`,`${season} Models`),count(sum.models)),row(T(`${season} Ürün Adedi`,`${season} Units`),count(sum.qty))];
         if(sum.hasDtrBreakdown)out.push(row(T(`${season} DTR Sipariş Sayısı`,`${season} DTR Orders`),count(sum.dtrOrders.dtr)),row(T(`${season} NON-DTR Sipariş Sayısı`,`${season} NON-DTR Orders`),count(sum.dtrOrders.nonDtr)));
