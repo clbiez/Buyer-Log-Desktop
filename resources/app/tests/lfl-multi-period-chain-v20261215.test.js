@@ -30,7 +30,7 @@ function loadApi({ currentSeason = 'W7', compareSeason = 'W6', lang = 'tr' } = {
     localStorage: { getItem() { return null; }, setItem() {} },
     console, setTimeout, clearTimeout,
   };
-  vm.runInNewContext(LFL, context, { filename: 'public/lfl.js' });
+  vm.runInNewContext(LFL.replace('window.__lflTest={', 'window.__lflTest={state,compute,'), context, { filename: 'public/lfl.js' });
   return { api: context.window.__lflTest, controls };
 }
 
@@ -258,4 +258,60 @@ test('English month label does not repeat the word month (MB Month months)', () 
   const html = api.periodMonthsHtml({ key: 'compare', id: 'compare', season: 'W6', dateField: 'inStore', months: new Set(), auto: true }, { months: ['2026-07'], qty: new Map([['2026-07', 10]]), total: 10 });
   assert.match(html, /Months · MB Month/);
   assert.doesNotMatch(html, /MB Month months/);
+});
+
+test('summary defaults to all units, independently of the breakdown, including disjoint periods', () => {
+  const { api, controls } = loadApi({ lang: 'en' });
+  const rows = [
+    row('1', 'W7', '08', 'BODY', 2.188223, 54386),
+    row('2', 'W7', '08', 'CARDIGAN', 5.01226, 1632),
+    row('3', 'W6', '08', 'BODY', 2.654, 15834),
+    row('4', 'W5', '08', 'CARDIGAN', 6.1364, 6196),
+    row('5', 'W7', '07', 'BODY', 77, 50000),
+    row('6', 'W6', '08', 'BODY', 0, 10000),
+  ];
+  api.setPeriodStateForTest({ rows, breakdown: ['classification', 'mmyg'], currentMonths: ['2027-08'],
+    extraPeriods: [{ season: 'W5', months: ['2025-08'] }] });
+  const a = api.compute();
+  assert.equal(a.current.qty, 56018);
+  assert.equal(a.previous.qty, 15834);
+  assert.equal(a.priceChange.toFixed(2), '-14.45');
+  assert.equal(a.chain[0].priceChange.toFixed(2), '-56.75');
+  close(a.chainDirect.selected, api.metricBetween(a.current, a.chain[0].summary), 'direct');
+  close(api.chainLinkedChange(a), a.chainDirect.selected, 'linked');
+  close(a.improvement, -a.priceChange, 'improvement');
+  assert.equal(a.groups.length, 2);
+  assert.equal(a.groups.find(g => g.key.includes('CARDIGAN')).priceChange, null);
+  assert.equal(a.groups.find(g => g.key.includes('BODY')).priceChange.toFixed(2), '-17.55');
+  assert.match(api.fobChangeKpi(a), /data-lfl-method="all" aria-pressed="true"[^>]*>All units/);
+  controls.lflPeriodChain = {};
+  api.renderPeriodChain(a);
+  assert.match(controls.lflPeriodChain.innerHTML, /All units/);
+  assert.doesNotMatch(controls.lflPeriodChain.innerHTML, /present in both|No comparable data/);
+  for (const method of ['weighted', 'fisher']) {
+    api.state.lflMethod = method;
+    api.state.sharedOnly = true;
+    const shared = api.compute();
+    assert.equal(shared.priceChange.toFixed(2), '-17.55');
+    assert.equal(shared.chain[0].priceChange, null);
+    assert.equal(api.chainLinkedChange(shared), null);
+    assert.match(api.fobChangeKpi(shared), new RegExp('data-lfl-method="' + method + '" aria-pressed="true"'));
+    api.state.sharedOnly = false;
+    close(api.compute().priceChange, a.priceChange, 'switch back');
+  }
+  api.setPeriodStateForTest({ breakdown: ['mmyg'] });
+  close(api.compute().priceChange, a.priceChange, 'coarser breakdown');
+});
+
+test('all units respects currency boundaries, missing values and rate differences including zero', () => {
+  const { api } = loadApi();
+  const current = row('1', 'W7', '08', 'NEW', 20, 100);
+  const previous = { ...row('2', 'W6', '08', 'OLD', 2, 100), country: 'TURKIYE' };
+  api.setPeriodStateForTest({ rows: [current, previous] });
+  assert.equal(api.compute().priceChange, null);
+  api.applyMetricForTest('customsRate', [{ order: '1', qty: 100, customsRate: 0 }, { order: '2', qty: 100, customsRate: .12 }]);
+  close(api.compute().priceChange, -.12, 'USD rate difference');
+  assert.match(api.fobChangeKpi(api.compute()), /Tüm adetler/);
+  api.applyMetricForTest('integralLast', [{ order: '1', qty: 100, integralLast: 5 }]);
+  assert.equal(api.compute().priceChange, null);
 });
