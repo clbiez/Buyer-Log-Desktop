@@ -48,6 +48,25 @@
       "visual": {
         "kind": "none"
       }
+    },
+    {
+      "id": "quotation-main-option-gap",
+      "type": "improvement",
+      "module": {
+        "tr": "Fiyat Masası",
+        "en": "Pricing Desk"
+      },
+      "title": {
+        "tr": "Ana opsiyonu ve fiyat farkını hücrede görün",
+        "en": "See the main option and price difference in the cell"
+      },
+      "body": {
+        "tr": "Matris artık ana opsiyonun adını ve alternatifin ana fiyattan ne kadar pahalı (+) veya ucuz (−) olduğunu gösterir. Birden fazla alternatif varsa en düşük geçerli fiyat kullanılır. Tüm fiyatları ve notları görmek için ana opsiyonun üzerine gelin.",
+        "en": "The matrix now shows the main option and how much more (+) or less (−) the alternative costs. With multiple alternatives, the lowest valid price is used. Hover over the main option to see all prices and notes."
+      },
+      "visual": {
+        "kind": "none"
+      }
     }
   ]
 }

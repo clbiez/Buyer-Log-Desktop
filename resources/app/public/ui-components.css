@@ -8991,6 +8991,16 @@ html[data-ui-system="manifest"] .pdOptBadge {background:var(--ui-surface-soft) !
 }
 html[data-ui-system="manifest"] .pdOptBadge.hasOptions {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important
 }
+html[data-ui-system="manifest"] .pdCellOpt .pdOptBadge.hasOptions {letter-spacing:normal;font-size:min(var(--ui-font-2xs),12px) !important
+}
+html[data-ui-system="manifest"] .pdCellOpt .pdOptBadge b {font-size:min(var(--ui-font-xs),13px)
+}
+html[data-ui-system="manifest"] .pdOptGap {color:var(--ui-accent);font:700 min(var(--ui-font-2xs),12px)/1 var(--ui-font-body);font-variant-numeric:tabular-nums
+}
+html[data-ui-system="manifest"] .pdOptGap::before {font-weight:500;color:var(--ui-text-secondary)
+}
+html[data-ui-system="manifest"] .pdOptionStatus :is(.pdApprovedMark,.pdHistoryTag,.pdCarriedTag) {font-size:min(var(--ui-font-2xs),11px) !important
+}
 html[data-ui-system="manifest"] .pdAddMfr {background:var(--ui-surface) !important;color:var(--ui-header-ink) !important;border:0 !important;border-radius:var(--ui-radius) !important;font:600 var(--ui-font-xs) var(--ui-font-body) !important;transition:transform var(--ui-motion-fast),opacity var(--ui-motion-fast)
 }
 html[data-ui-system="manifest"] .pdAddMfr:hover,html[data-ui-system="manifest"] .pdAddMfr:focus-visible {background:var(--ui-selected) !important;color:var(--ui-selected-ink) !important

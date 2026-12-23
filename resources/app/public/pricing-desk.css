@@ -65,7 +65,17 @@
 .pdOptRemove{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;cursor:pointer}
 .pdOptRemove .ic{width:14px;height:14px}
 .pdCellOpt{position:absolute;left:3px;right:3px;top:1px;display:flex;pointer-events:none}
-.pdCellOpt .pdOptBadge.hasOptions{pointer-events:auto}
+.pdWithOptions .pdCellOpt{bottom:1px;align-items:flex-start}
+.pdCellOpt .pdOptBadge.hasOptions{pointer-events:auto;flex:1;min-width:0;justify-content:space-between;gap:3px;height:15px}
+.pdCellOpt .pdOptBadge b{overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:right}
+.pdOptGap{position:absolute;bottom:0;left:2px;right:2px;display:flex;justify-content:space-between;gap:2px;white-space:nowrap;pointer-events:auto}
+.pdOptGap::before{content:attr(data-caption);overflow:hidden;text-overflow:ellipsis}
+.pdWithOptions .pdCellInput{height:24px}
+/* Alt kenarda onay veya fiyat geçmişi etiketi varsa ayrı satır bırak. */
+.pdOptionStatus .pdOptGap{bottom:12px}
+.pdOptionStatus .pdCellMain{top:-4px}
+.pdOptionStatus .pdCellInput,.pdOptionStatus .pdCellMain .pdApprove{height:18px}
+.pdWithOptions .pdCellInput{padding-left:1px}
 .pdOptBadge{display:inline-flex;align-items:center;height:13px;padding:0 4px;cursor:pointer;white-space:nowrap}
 .pdCellOpt .pdOptBadge:not(.hasOptions){opacity:0;pointer-events:none}
 .pdCell:hover .pdOptBadge,.pdCell:focus-within .pdOptBadge{opacity:1;pointer-events:auto}
