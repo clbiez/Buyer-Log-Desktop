@@ -14,7 +14,9 @@
 .cpRoadCount{flex:1 1 auto;min-width:0}
 .cpRoadZoom{display:inline-flex;gap:2px}
 .cpRoadBarActions{display:inline-flex;gap:6px}
-.cpRoadLegend{flex:1 1 auto;justify-content:flex-start}
+.cpFlowLegend.cpRoadLegend{flex:1 1 auto;justify-content:flex-start;gap:2px 4px}
+.cpRoadLegend button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;padding:3px 5px;min-height:24px}
+.cpRoadLegend button[hidden]{display:none!important}
 .cpRoadHint{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpRoadLegend .is-node i{width:8px;height:8px}
 .cpRoadLegend .is-target i{position:relative}

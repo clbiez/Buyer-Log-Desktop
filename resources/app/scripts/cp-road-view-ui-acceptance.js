@@ -139,6 +139,15 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   const popText=f=>page.locator(`${popSel} input.dateKeyboardInput[data-f="${f}"]`);
   const closed=()=>page.waitForSelector(popSel,{state:'detached'});
 
+  // Boş sonuçtan çıkış ve klavye: ilk kayıp zaman henüz girilmedi.
+  const roadFilter=key=>page.locator(`[data-road-filter="${key}"]`);
+  assert.equal(await roadFilter('lost').count(),1);
+  await roadFilter('lost').press('Enter');
+  await page.locator('.cpRoadEmpty').waitFor();
+  assert.equal(await roadFilter('lost').getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(n=>document.querySelectorAll('.cpRoadLane').length===n,view.lanes);
+
   // 1) "+ Taş ekle" → kutuda çipler → Final inspection → Kaldı (tarih bugün önerilir) + not → Enter.
   await page.locator(`${laneSel(ref)} [data-road-add]`).click();
   await page.waitForSelector(`${popSel} [data-pop-add="inspection"]`);
@@ -696,6 +705,30 @@ async function okJson(url,body,method){const r=await api(url,body,method);assert
   await page.waitForFunction(({sel,prev})=>parseFloat(document.querySelector(sel+' .cpFlowMark.is-today').style.left)>prev,{sel:laneSel(ref),prev:beforePps[3]});
   await checkElapsed();
   assert.equal((await read()).pps.date,days.end);
+  // İki kayıp zaman aynı siparişte. Başka bir siparişe orijinal tarih vererek birleşimi sına.
+  const refs=await page.evaluate(ref=>{
+    const rows=tableRangeVisibleRows('cp');
+    for(const row of rows)row['Original Ex-factory']='';
+    rows.find(row=>lineKeyOfRow(row)!==ref)['Original Ex-factory']=BLCpRoad.isoDate(new Date());
+    BLCpRoadView.schedule();
+    return [...new Set(rows.map(row=>lineKeyOfRow(row)))];
+  },ref);
+  const expectRefs=expected=>page.waitForFunction(list=>{
+    const lanes=[...document.querySelectorAll('.cpRoadLane')];
+    return lanes.length===list.length&&lanes.every((lane,i)=>lane.dataset.roadRef===list[i]);
+  },expected);
+  await roadFilter('lost').click();
+  await expectRefs([ref]);
+  await roadFilter('original').click();
+  const other=refs.find(key=>key!==ref);
+  await expectRefs(refs.filter(key=>key===ref||key===other));
+  assert.equal(await page.locator('[data-road-filter][aria-pressed="true"]').count(),2);
+  await roadFilter('lost').click();
+  await expectRefs([other]);
+  await page.locator('[data-road-clear-filters]').click();
+  await expectRefs(refs);
+  assert.equal((await read()).pps.date,days.end);
+
   // Rapor açılınca Yol kapanır; tablo geri gelir.
   await page.evaluate(()=>document.querySelector('[data-table-report="cp"]').click());
   await page.waitForFunction(()=>!window.BLCpRoadView.isActive()&&window.BLTableReportInline.isActive('cp'));

@@ -12,6 +12,25 @@
   },
   "changes": [
     {
+      "id": "road-view-legend-filters",
+      "type": "feature",
+      "module": {
+        "tr": "CP ve Siparişler",
+        "en": "CP and Orders"
+      },
+      "title": {
+        "tr": "Yol görünümünde renkli başlıklarla filtreleyin",
+        "en": "Filter orders using the Road view legend"
+      },
+      "body": {
+        "tr": "Bir veya daha fazla başlık seçtiğinizde yalnızca seçtiklerinizden en az birini içeren siparişler görünür. Seçimi kaldırmak için başlığa yeniden tıklayın veya tüm yol filtrelerini temizleyin. Tablodaki arama ve sıralama korunur.",
+        "en": "Select one or more labels to show orders matching any of them. Click a label again to deselect it or clear all road filters. Your table search and sort order stay in place."
+      },
+      "visual": {
+        "kind": "none"
+      }
+    },
+    {
       "id": "lfl-all-units-summary",
       "type": "feature",
       "module": {
